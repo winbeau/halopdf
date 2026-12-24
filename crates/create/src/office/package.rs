@@ -7,8 +7,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use craft_xml::{Canonical, El, Node, Options};
-use craft_zip::{Archive, Compression, Writer};
+use halopdf_xml::{Canonical, El, Node, Options};
+use halopdf_zip::{Archive, Compression, Writer};
 
 use super::pictures::{Source, Thumbnail};
 use super::{KeptPicture, WhyKept};
@@ -80,7 +80,7 @@ pub(super) struct Package<'a> {
 impl<'a> Package<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Self, String> {
         let archive =
-            Archive::open(bytes, craft_zip::Limits { max_entries: MAX_ENTRIES, max_total_bytes: MAX_UNPACKED }).map_err(|e| e.to_string())?;
+            Archive::open(bytes, halopdf_zip::Limits { max_entries: MAX_ENTRIES, max_total_bytes: MAX_UNPACKED }).map_err(|e| e.to_string())?;
         if archive.has_duplicate_names() {
             return Err("two files in the package have the same name".into());
         }
@@ -365,7 +365,7 @@ pub(super) fn plain_copy(bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
 }
 
 fn document(root: &El) -> Vec<u8> {
-    format!("{}{}", craft_xml::DECL_STANDALONE, root.to_xml()).into_bytes()
+    format!("{}{}", halopdf_xml::DECL_STANDALONE, root.to_xml()).into_bytes()
 }
 
 /// Whether an Office file needs a password to open: a package is then wrapped in an old-style file

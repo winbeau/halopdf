@@ -13,17 +13,12 @@
 //!   unreadable checkout, no selected face, or a requested script without a face is an [`Error`].
 //!
 //! Add this crate both as a build-dependency (for [`Embed`]) and as a dependency (for
-//! [`EmbeddedFace`]). The build-dependency enables the `subset` feature for `Embed::subset_to`,
-//! which cuts the CJK interface faces to the translation catalogs' characters; the dependency
-//! leaves it off, so the subsetter is not part of the app. In `build.rs`'s `main`:
+//! [`EmbeddedFace`]). In `build.rs`'s `main`:
 //!
 //! ```ignore
 //! println!("cargo::rerun-if-changed=build.rs");
 //! let wasm = craft_fonts_build::target_is_wasm();
-//! let catalogs: Vec<std::path::PathBuf> = /* the app's translation catalogs */;
 //! let embedded = craft_fonts_build::Embed::new()
-//!     // CJK faces only as the interface faces, cut to the characters the catalogs use.
-//!     .subset_to(catalogs)
 //!     // Web builds have a size budget: embed only the Japanese interface face there.
 //!     .filter(move |face| !wasm || face.has_script("Jpan"))
 //!     .write("craft_fonts.rs");
@@ -56,8 +51,6 @@ mod cmap;
 pub mod coverage;
 mod embed;
 mod manifest;
-#[cfg(feature = "subset")]
-mod sha256;
 #[cfg(test)]
 mod tests;
 

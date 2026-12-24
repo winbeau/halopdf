@@ -14,7 +14,6 @@ repository = "https://github.com/winbeau/halopdf"
 [workspace.dependencies]
 # The framework facade: every framework crate is reached through it (contract head); its features pick the crates.
 craft = { path = "vendor/craft-libs/crates/craft", version = "0.1.0", default-features = false }
-craft-markdown = { path = "vendor/craft-libs/crates/markdown", version = "0.1.0" }
 # Small, revision-bound UI drafts (MIT OR Apache-2.0, no dependencies); the existing engine remains the owner of PDF edits/history.
 edit-session = "1.0.0"
 # Shared frontend components; engines remain independent of egui.
@@ -32,7 +31,6 @@ craft-i18n = { path = "vendor/craft-libs/crates/i18n", version = "0.1.0" }
 craft-print = { path = "vendor/craft-libs/crates/print", version = "0.1.0" }
 # ICC transforms for app-managed print colour; at craft-print's commit, so one craft-libs checkout.
 craft-cms = { path = "vendor/craft-libs/crates/cms", version = "0.1.0" }
-craft-zip = { path = "vendor/craft-libs/crates/zip", version = "0.1.0" }
 # Whether a path stored in a document may be opened (GoToR link targets).
 craft-docpath = { path = "vendor/craft-libs/crates/docpath", version = "0.1.0" }
 # The installed-font catalog the engine reads faces from (Edit ▸ Add text, font embedding).
@@ -41,19 +39,21 @@ craft-font-catalog = { path = "vendor/craft-libs/crates/font-catalog", version =
 # tree through craft-ui.
 craft-fonts-build = { path = "vendor/craft-libs/crates/fonts-build", version = "0.1.0" }
 craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "0.1.0", features = ["cos", "crypt", "filters", "fonts"] }
-# The writers the Word and RTF exports map onto (storytold/craft-libs#793), at storytold/craft-libs#1467:
-# its font and colour lookups take constant time, as HaloPDF's own writer did. craft-rtf, craft-wordmodel and
-# craft-docx move together: craft_rtf::doc::export takes its own revision's Document.
-craft-rtf = { path = "vendor/craft-libs/crates/rtf", version = "0.1.0" }
-craft-csv = { path = "vendor/craft-libs/crates/csv", version = "0.1.0" }
-craft-xml = { path = "vendor/craft-libs/crates/xml", version = "0.1.0" }
 craft-image-codecs = { path = "vendor/craft-libs/crates/image-codecs", version = "0.1.0" }
 craft-tiff = { path = "vendor/craft-libs/crates/tiff", version = "0.1.0" }
 craft-jpeg = { path = "vendor/craft-libs/crates/jpeg", version = "0.1.0" }
-craft-docx = { path = "vendor/craft-libs/crates/docx", version = "0.1.0" }
-craft-wordmodel = { path = "vendor/craft-libs/crates/wordmodel", version = "0.1.0" }
-craft-pptx = { path = "vendor/craft-libs/crates/pptx", version = "0.1.0" }
 # internal
+halopdf-xml = { path = "crates/xml", version = "0.23.1" }
+halopdf-zip = { path = "crates/zip", version = "0.23.1" }
+halopdf-codepage = { path = "crates/codepage", version = "0.23.1" }
+halopdf-opc = { path = "crates/opc", version = "0.23.1" }
+halopdf-math = { path = "crates/math", version = "0.23.1" }
+halopdf-drawingml = { path = "crates/drawingml", version = "0.23.1" }
+halopdf-wordmodel = { path = "crates/wordmodel", version = "0.23.1" }
+halopdf-flow = { path = "crates/flow", version = "0.23.1" }
+halopdf-docx = { path = "crates/docx", version = "0.23.1" }
+halopdf-pptx = { path = "crates/pptx", version = "0.23.1" }
+halopdf-rtf = { path = "crates/rtf", version = "0.23.1" }
 halopdf-geom = { path = "crates/geom", version = "0.23.1" }
 halopdf-cutout = { path = "crates/cutout", version = "0.23.1" }
 halopdf-filters = { path = "crates/filters", version = "0.23.1" }

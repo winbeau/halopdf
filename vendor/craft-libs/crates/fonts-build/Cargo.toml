@@ -8,10 +8,6 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
-[features]
-# Cut the `role ui` faces to the catalogs' characters (`Embed::subset_to`). Enable it only in an
-# app's `[build-dependencies]`, so the subsetter stays out of the app itself.
-
 [dependencies]
 
 [dev-dependencies]

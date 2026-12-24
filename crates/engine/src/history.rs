@@ -75,6 +75,8 @@ pub(crate) fn scope_of(edit: &Edit) -> Scope {
         | Edit::SetFieldImage { .. }
         | Edit::SetFieldImageTarget { .. }
         | Edit::ApplyScriptChanges { .. } => Scope::Form,
+        // What goes down for a longer paragraph takes its links and notes along.
+        Edit::EditTextBlock { style, .. } if style.room => Scope::Full,
         // Page content, resources and added content/marks only: the page tree, annotations,
         // fields, links and document metadata are untouched (see `refresh_content`).
         Edit::MoveObjects { .. }

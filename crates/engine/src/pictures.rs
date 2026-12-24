@@ -68,12 +68,15 @@ pub(crate) fn placed_box(natural: (f64, f64), page: (f64, f64), centre: [f64; 2]
     [x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0]
 }
 
+/// The bytes of the file `name`, a HEIC photo as a JPEG, which every computer reads. Says why when it can't be read.
+pub fn plain_photo(name: &str, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    if halopdf_create::is_heic(&bytes) { halopdf_create::heic_to_jpeg(name, &bytes).map_err(|e| e.to_string()) } else { Ok(bytes) }
+}
+
 /// The bytes of the picture file `name` as they can be put on a page: a HEIC photo as a JPEG, any other as it is. Says why
 /// for a file that is no picture.
 pub fn ready_picture(name: &str, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
-    if halopdf_create::is_heic(&bytes) {
-        return halopdf_create::heic_to_jpeg(name, &bytes).map_err(|e| e.to_string());
-    }
+    let bytes = plain_photo(name, bytes)?;
     match halopdf_create::source_kind(name, &bytes) {
         Some(halopdf_create::SourceKind::Image | halopdf_create::SourceKind::Pdf) => Ok(bytes),
         _ => Err(format!("{name}: use a PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF or JPEG 2000 picture, or a PDF")),

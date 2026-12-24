@@ -21,6 +21,7 @@
 //! copy first, so the edit returned is exactly what will apply: [`Edit::Batch`] for Replace all,
 //! one undo step.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
@@ -35,6 +36,25 @@ pub struct Replace {
     pub with: String,
     pub case_sensitive: bool,
     pub whole_words: bool,
+}
+
+impl Replace {
+    /// What takes the place of `found`, as Word has it: in capitals where all of that is, with a capital first where that has one,
+    /// and else as it was typed. Always as typed when the case is to match.
+    fn with_for(&self, found: &str) -> Cow<'_, str> {
+        let mut cased = found.chars().filter(|c| c.is_uppercase() || c.is_lowercase());
+        let Some(first) = cased.next().filter(|first| first.is_uppercase() && !self.case_sensitive) else { return Cow::Borrowed(&self.with) };
+        // One capital alone is how a word begins.
+        let mut rest = cased.peekable();
+        if rest.peek().is_some() && rest.all(char::is_uppercase) {
+            return Cow::Owned(self.with.to_uppercase());
+        }
+        let begins = found.chars().find(|c| c.is_alphanumeric()) == Some(first);
+        match self.with.chars().next().filter(|c| begins && c.is_lowercase()) {
+            Some(own) => Cow::Owned(own.to_uppercase().chain(self.with.chars().skip(1)).collect()),
+            None => Cow::Borrowed(&self.with),
+        }
+    }
 }
 
 /// Which matches to replace.
@@ -226,7 +246,7 @@ impl Document {
                     out.skip(Skip::ScannedText, count);
                     continue;
                 }
-                let Some((text, sources)) = block.replaced(&ranges, &query.with) else {
+                let Some((text, sources)) = block.replaced_by(&ranges, |found| query.with_for(found)) else {
                     out.skip(Skip::Refused, count);
                     continue;
                 };

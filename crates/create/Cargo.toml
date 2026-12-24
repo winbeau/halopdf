@@ -17,8 +17,8 @@ craft-image-codecs = { workspace = true }
 craft-jpeg = { workspace = true }
 craft-tiff = { workspace = true }
 # The parts of a PowerPoint file and their XML, both read within limits.
-craft-zip = { workspace = true }
-craft-xml = { workspace = true }
+halopdf-zip = { workspace = true }
+halopdf-xml = { workspace = true }
 # Tells whether two pictures or streams are the same.
 sha2 = "0.11"
 # Keep `image` (no codec features) only for `imageops::resize` of soft masks in `extract.rs` and of the

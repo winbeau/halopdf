@@ -82,7 +82,7 @@ fn exporting_to_powerpoint_keeps_the_shapes_a_page_draws() {
     let id = s.open("shapes.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
     let export = s.get(id).unwrap().export_office_checked(OfficeFormat::Pptx);
     assert!(export.truncated_pages.is_empty());
-    let mut package = craft_zip_read(&export.bytes);
+    let mut package = halopdf_zip_read(&export.bytes);
     let slide = package("ppt/slides/slide1.xml");
     let colours = |hex: &str| slide.matches(&format!("<a:srgbClr val=\"{hex}\"/>")).count();
     let place = |x: i64, y: i64, w: i64, h: i64| {
@@ -101,8 +101,8 @@ fn exporting_to_powerpoint_keeps_the_shapes_a_page_draws() {
 }
 
 /// Reads parts of a package by name.
-fn craft_zip_read(bytes: &[u8]) -> impl FnMut(&str) -> String {
-    let mut archive = craft_zip::Archive::open_owned(bytes.to_vec(), craft_zip::Limits { max_entries: 1000, max_total_bytes: 1 << 26 }).unwrap();
+fn halopdf_zip_read(bytes: &[u8]) -> impl FnMut(&str) -> String {
+    let mut archive = halopdf_zip::Archive::open_owned(bytes.to_vec(), halopdf_zip::Limits { max_entries: 1000, max_total_bytes: 1 << 26 }).unwrap();
     move |name| String::from_utf8(archive.read(name, 1 << 24).unwrap().unwrap()).unwrap()
 }
 
@@ -132,8 +132,8 @@ fn exported_chinese_text_names_a_chinese_font() {
     let mut s = Session::new();
     let id = s.open("zh.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
     let document = s.get(id).unwrap();
-    let slide = craft_zip_read(&document.export_office(OfficeFormat::Pptx))("ppt/slides/slide1.xml");
-    let word = craft_zip_read(&document.export_office(OfficeFormat::Docx))("word/document.xml");
+    let slide = halopdf_zip_read(&document.export_office(OfficeFormat::Pptx))("ppt/slides/slide1.xml");
+    let word = halopdf_zip_read(&document.export_office(OfficeFormat::Docx))("word/document.xml");
     for (text, font) in [("城市", "SimSun"), ("图书", "Microsoft YaHei")] {
         let run = |xml: &str, from: &str| {
             xml.get(xml[..xml.find(text).unwrap_or_else(|| panic!("{text}: {xml}"))].rfind(from).unwrap()..xml.find(text).unwrap())
@@ -160,7 +160,7 @@ fn exporting_to_powerpoint_crops_pictures_as_the_page_does() {
     ];
     let mut s = Session::new();
     let id = s.open("crop.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
-    let slide = craft_zip_read(&s.get(id).unwrap().export_office(OfficeFormat::Pptx))("ppt/slides/slide1.xml");
+    let slide = halopdf_zip_read(&s.get(id).unwrap().export_office(OfficeFormat::Pptx))("ppt/slides/slide1.xml");
     assert!(slide.contains("<a:srcRect l=\"25000\" t=\"0\" r=\"0\" b=\"0\"/>"), "{slide}");
     let points = |v: i64| v * 12_700;
     assert!(

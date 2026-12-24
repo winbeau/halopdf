@@ -1,7 +1,7 @@
-//! The pages as a `craft_wordmodel::Document`, the model craft-libs' word-processing writers take
+//! The pages as a `halopdf_wordmodel::Document`, the model craft-libs' word-processing writers take
 //! (storytold/craft-libs#793): paragraphs with their runs and heading levels, tables, pictures,
-//! and a section per page with that page's size. RTF writes it with craft-rtf's full writer, every
-//! page flowing ([`flow_doc`]); Word writes it with craft-docx, pages that can't flow kept as
+//! and a section per page with that page's size. RTF writes it with halopdf-rtf's full writer, every
+//! page flowing ([`flow_doc`]); Word writes it with halopdf-docx, pages that can't flow kept as
 //! positioned text boxes and pictures ([`word_doc`]).
 
 mod pictures;
@@ -9,9 +9,9 @@ mod pictures;
 use super::as_docx::{rgb8, room_for};
 use super::as_html::{allowed, language_tag};
 use super::layout::{Face, Image, Item, Page, Run, Table, body_size, items, line_layout, reading_order};
-use craft_wordmodel::para::{Anchor, Float, ShapeKind, Wrap};
-use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps, VAlign};
-use craft_wordmodel::{Block, CharProps, Document, InlineObject, ParaProps, Paragraph, PartKind, Rgb, SectionProps, Style, StyleSheet, TextColor};
+use halopdf_wordmodel::para::{Anchor, Float, ShapeKind, Wrap};
+use halopdf_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps, VAlign};
+use halopdf_wordmodel::{Block, CharProps, Document, InlineObject, ParaProps, Paragraph, PartKind, Rgb, SectionProps, Style, StyleSheet, TextColor};
 
 /// A run's formatting: its size, bold, italic and colour (none for black, the default).
 fn chr(size: f64, bold: bool, italic: bool, color: [f64; 3]) -> CharProps {
@@ -47,7 +47,7 @@ fn push_text(p: &mut Paragraph, text: &str, props: CharProps) {
 
 /// A table: its grid from the column edges, ruled where the PDF draws rules, one paragraph per
 /// cell.
-pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
+pub(crate) fn table(t: &Table) -> halopdf_wordmodel::Table {
     let mut edges = t.cols.clone();
     edges.push(t.rect[2]);
     // Whole twips, at least 20 pt wide, and within Word's range of 3 pt to 22 inches.
@@ -77,26 +77,26 @@ pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
                 let w: f32 = widths.iter().skip(column).take(span).sum();
                 let mut p = Paragraph::new();
                 push_text(&mut p, &c.text, in_face(chr(c.size, c.bold, c.italic, c.color), c.face, &c.text));
-                cells.push(craft_wordmodel::Cell {
+                cells.push(halopdf_wordmodel::Cell {
                     // In the middle, as nearly every table has it; Chinese letters and digits stand level then.
                     props: CellProps { width: Some(w), span: span as u32, valign: Some(VAlign::Center), ..CellProps::default() },
-                    blocks: vec![craft_wordmodel::para_block(p)],
+                    blocks: vec![halopdf_wordmodel::para_block(p)],
                     ..Default::default()
                 });
                 column = column.saturating_add(span);
             }
             // A short row is padded to the grid, as Word expects every row to fill it.
             for w in widths.iter().skip(column) {
-                cells.push(craft_wordmodel::Cell {
+                cells.push(halopdf_wordmodel::Cell {
                     props: CellProps { width: Some(*w), ..CellProps::default() },
-                    blocks: vec![craft_wordmodel::para_block(Paragraph::new())],
+                    blocks: vec![halopdf_wordmodel::para_block(Paragraph::new())],
                     ..Default::default()
                 });
             }
-            craft_wordmodel::Row { cells, ..Default::default() }
+            halopdf_wordmodel::Row { cells, ..Default::default() }
         })
         .collect();
-    craft_wordmodel::Table { props, grid: widths, rows, ..Default::default() }
+    halopdf_wordmodel::Table { props, grid: widths, rows, ..Default::default() }
 }
 
 /// The least margin a page gets: printers need a quarter inch, or a little less.
@@ -469,7 +469,7 @@ fn positioned_page<'a>(b: &mut Builder<'a>, page: &'a Page) {
         let mut p = Paragraph::new();
         p.props = ParaProps { space_before: Some(0.0), space_after: Some(0.0), ..ParaProps::default() };
         push_text(&mut p, &bl.text, in_face(chr(bl.size, bl.bold, bl.italic, bl.color), bl.face, &bl.text));
-        let story = b.doc.add_part(PartKind::TextBox, vec![craft_wordmodel::para_block(p)]);
+        let story = b.doc.add_part(PartKind::TextBox, vec![halopdf_wordmodel::para_block(p)]);
         if let Some(part) = b.doc.parts.get_mut(&story) {
             // No inset, and the box grows to fit its text.
             part.body.inset = Some([0; 4]);

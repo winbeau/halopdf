@@ -4,10 +4,8 @@ The Craft design system's theme model. A theme is a few seeds and optional pins;
 it, with an appearance (mode, contrast, size, text size), into tokens that apps map onto their
 own styles.
 
-Pure data and functions: no egui, no I/O, no threads, and it builds for wasm. Theme files on
-disk, the suite folder and change watching belong to `craft-theme-store`; `craft_ui::style`
-converts tokens for egui. [docs/suite-themes.md](../../docs/suite-themes.md) is the reference for
-theme authors and app developers.
+Pure data and functions: no egui, no I/O, no threads, and it builds for wasm. `craft_ui::style` converts
+tokens for egui.
 
 ```rust
 use craft_theme::{Appearance, Contrast, Mode, Size, TextSize, builtins, resolve};

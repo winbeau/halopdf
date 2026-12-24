@@ -1,6 +1,6 @@
-//! Zip writer for Office files using `craft-zip`.
+//! Zip writer for Office files using `halopdf-zip`.
 
-use craft_zip::{Compression, Writer};
+use halopdf_zip::{Compression, Writer};
 
 /// Zip archive writer wrapping [`Writer`].
 #[derive(Default)]

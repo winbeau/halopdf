@@ -24,7 +24,9 @@ mod as_word;
 mod clip;
 mod flow;
 mod grid;
+mod html_writer;
 mod layout;
+mod markdown_writer;
 
 #[cfg(test)]
 use as_docx::MAX_MEDIA;
@@ -36,12 +38,12 @@ pub use as_markdown::markdown;
 use as_markdown::{emphasis, paragraph};
 pub use as_rtf::{rtf, rtf_with_title, rtf_with_title_checked};
 pub use clip::{ClipBuilder, ClipSpan, ClipStyle, ClipText, MAX_CLIP_HTML_BYTES, MAX_CLIP_SPANS, MAX_CLIP_TEXT_BYTES, clip_html, font_family};
-pub(crate) use craft_html::standalone::esc;
-#[cfg(test)]
-use craft_html::standalone::{allowed, base64};
 #[cfg(test)]
 use flow::list_item;
 pub use flow::without_line_ends;
+pub(crate) use html_writer::esc;
+#[cfg(test)]
+use html_writer::{allowed, base64};
 pub use layout::{Block, Cell, Drawing, Drawn, Face, Image, Page, Step, Table};
 #[cfg(test)]
 use layout::{LOOKUP_STEPS, MAX_COLS, body_size};

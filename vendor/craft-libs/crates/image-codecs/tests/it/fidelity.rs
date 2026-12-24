@@ -132,25 +132,9 @@ fn in_range_float_not_clipped() {
     assert!(!w.contains(&W::RangeClipped));
 }
 #[test]
-fn hdr_float_to_fits_clips() {
-    let img = Image::from_f32(2, 1, ChannelLayout::Gray, &[0.5, 3.0]).unwrap();
-    assert!(warns(&img, Format::Fits).contains(&W::RangeClipped));
-    assert!(!warns(&test_image(ChannelLayout::Gray, SampleType::F32), Format::Fits).contains(&W::RangeClipped));
-}
-#[test]
-fn float_to_exr_and_tiff_is_clean() {
-    for f in [Format::OpenExr, Format::Tiff, Format::Pnm] {
+fn float_to_tiff_and_pnm_is_clean() {
+    for f in [Format::Tiff, Format::Pnm] {
         assert!(warns(&test_image(ChannelLayout::Rgb, SampleType::F32), f).is_empty(), "{f:?}");
-    }
-}
-#[test]
-fn f16_to_exr_is_clean() {
-    assert!(warns(&test_image(ChannelLayout::Rgba, SampleType::F16), Format::OpenExr).is_empty());
-}
-#[test]
-fn integer_to_exr_is_lossless() {
-    for s in [SampleType::U8, SampleType::U16] {
-        assert!(warns(&test_image(ChannelLayout::Rgb, s), Format::OpenExr).is_empty(), "{s:?}");
     }
 }
 #[test]
@@ -164,13 +148,6 @@ fn gif_quantizes_and_binarizes() {
     assert!(w.contains(&W::PaletteQuantized));
     assert!(w.contains(&W::AlphaBinarized));
     assert!(!w.contains(&W::LossyCompression));
-}
-#[test]
-fn iff_binarizes_alpha_and_reduces_16_bit() {
-    assert_eq!(warns(&test_image(ChannelLayout::Rgba, SampleType::U8), Format::Iff), vec![W::AlphaBinarized]);
-    let w = warns(&test_image(ChannelLayout::Rgb, SampleType::U16), Format::Iff);
-    assert!(w.contains(&W::DepthReduced { from: SampleType::U16, to: SampleType::U8 }));
-    assert!(warns(&test_image(ChannelLayout::Rgb, SampleType::U8), Format::Iff).is_empty());
 }
 #[test]
 fn hdr_is_lossy() {
@@ -194,7 +171,6 @@ fn every_warning_has_a_message() {
     let all = [
         W::WriteUnsupported { format: Format::Avif },
         W::DepthReduced { from: SampleType::F32, to: SampleType::F16 },
-        W::BitsReduced { from: SampleType::U16, bits: 10 },
         W::RangeClipped,
         W::AlphaDiscarded,
         W::AlphaBinarized,
@@ -224,19 +200,9 @@ fn warnings_match_actual_roundtrip_behaviour() {
                 let img = test_image(l, s);
                 let w = warns(&img, f);
                 let back = decode(&encode(&img, f, &EncodeOptions::default()).unwrap()).unwrap();
-                let depth_reduced = w.iter().any(|w| match w {
-                    W::DepthReduced { .. } => true,
-                    W::BitsReduced { from, .. } => from.is_float(),
-                    _ => false,
-                });
+                let depth_reduced = w.iter().any(|w| matches!(w, W::DepthReduced { .. }));
                 let lost_depth = back.sample_type() != s && back.sample_type() != SampleType::F32 && s != SampleType::U8;
                 assert_eq!(depth_reduced, lost_depth, "{f:?} {l:?} {s:?} {w:?} -> {:?}", back.sample_type());
-                // Cineon stores 10 bits: 16-bit samples come back changed exactly when warned.
-                if f == Format::Cineon && s == SampleType::U16 && back.sample_type() == s {
-                    let bits_reduced = w.iter().any(|w| matches!(w, W::BitsReduced { .. }));
-                    let changed = back.to_u16_samples() != img.convert(back.layout(), s).to_u16_samples();
-                    assert_eq!(bits_reduced, changed, "{f:?} {l:?} {w:?}");
-                }
                 let alpha_lost = l.has_alpha() && !back.layout().has_alpha();
                 assert_eq!(w.contains(&W::AlphaDiscarded), alpha_lost, "{f:?} {l:?} {s:?}");
                 let cmyk_lost = l.is_cmyk() && !back.layout().is_cmyk();

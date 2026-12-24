@@ -8,7 +8,7 @@ impl HaloPdfApp {
     /// the runtime hands over what it gathered since the last frame (the commands fired) and takes this frame's root values,
     /// command states and host. eframe calls the hook once per frame, before the first pass, so
     /// a second pass of the same frame runs on what this call set and fires nothing twice.
-    pub(super) fn prepare_raw_input(&mut self, ctx: &egui::Context, _raw: &mut egui::RawInput) {
+    pub(super) fn prepare_raw_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         // The toolkit gives the undecorated window its caption back whenever it changes the window's flags (maximize,
         // restore, ...): take it off again before the frame is laid out.
         #[cfg(target_os = "windows")]
@@ -37,6 +37,7 @@ impl HaloPdfApp {
             let commands = crate::commands::catalog::command_input(self, ctx);
             FrameInput::new(self.root_env(ctx)).commands(commands).host(self.host.clone())
         });
+        crate::format_text_ui::keys::take_presses(self, ctx, raw);
         self.last_frame_active = self.active_ids().map(|(_, id)| id);
     }
 

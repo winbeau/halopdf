@@ -47,6 +47,8 @@ pub(super) struct MeasuredDraft {
     pub(super) rect: Option<[f64; 4]>,
     /// It lies over other text of the page, which the paragraph itself didn't.
     pub(super) over_text: bool,
+    /// A part of it is past the edge of the page, where the paragraph itself wasn't.
+    pub(super) off_page: bool,
 }
 
 /// A paragraph editor's text as last drawn: its laid-out rows, where they were on the page (in
@@ -163,7 +165,8 @@ impl TextBackground {
             draft_key.1.ranges.iter_mut().for_each(|range| range.fonts = Default::default());
             if self.draft_key.as_ref() != Some(&draft_key) {
                 let layout = doc.text_edit_layout(ed.page, ed.block, &ed.text, &draft_key.1).ok();
-                self.draft = layout.map(|layout| MeasuredDraft { rect: layout.draft_rect, over_text: layout.over_text });
+                self.draft =
+                    layout.map(|layout| MeasuredDraft { rect: layout.draft_rect, over_text: layout.over_text, off_page: layout.leaves_page() });
                 self.draft_key = Some(draft_key);
             }
         }

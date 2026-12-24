@@ -104,20 +104,12 @@ fn ico_metadata() {
     check_format(Format::Ico);
 }
 #[test]
-fn fits_metadata() {
-    check_format(Format::Fits);
-}
-#[test]
 fn pnm_metadata() {
     check_format(Format::Pnm);
 }
 #[test]
 fn qoi_metadata() {
     check_format(Format::Qoi);
-}
-#[test]
-fn exr_metadata() {
-    check_format(Format::OpenExr);
 }
 #[test]
 fn hdr_metadata() {

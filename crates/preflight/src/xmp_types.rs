@@ -23,8 +23,8 @@
 use std::collections::BTreeMap;
 
 use crate::xmp::NsScope;
-use craft_xml::El;
 use halopdf_cos::{DecodeBudget, ObjRef, Object};
+use halopdf_xml::El;
 
 /// How deep arrays, structures and qualifiers are followed. No type nests nearly this deep, so a
 /// value nested deeper doesn't have its type.

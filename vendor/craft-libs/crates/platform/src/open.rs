@@ -27,9 +27,6 @@ use craft_host::Wake;
 
 pub use craft_docpath::names::natural_cmp;
 
-#[cfg(all(target_os = "macos", feature = "apple-events"))]
-pub mod apple_events;
-
 use crate::PlatformText;
 
 /// "Couldn't open {name}: {error}", shown in the status bar and as an error notice.
@@ -120,49 +117,7 @@ const _: () = {
     sendable::<IntakeSender>();
 };
 
-/// A source of OS requests that lives on the UI thread (the Apple-event inbox is not `Send`),
-/// emptied into its [`IntakeSender`] by [`FileIntake::take`].
-#[cfg(any(test, all(target_os = "macos", feature = "apple-events")))]
-struct RegisteredDrain {
-    queue: std::sync::Weak<Mutex<VecDeque<Intake>>>,
-    drain: std::rc::Rc<dyn Fn(&IntakeSender)>,
-}
-
-#[cfg(any(test, all(target_os = "macos", feature = "apple-events")))]
-thread_local! {
-    static DRAINS: std::cell::RefCell<Vec<RegisteredDrain>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// Keeps a drain registered on the thread that registered it; dropping it unregisters.
-#[cfg(any(test, all(target_os = "macos", feature = "apple-events")))]
-pub(crate) struct DrainRegistration {
-    drain: std::rc::Rc<dyn Fn(&IntakeSender)>,
-}
-
-#[cfg(any(test, all(target_os = "macos", feature = "apple-events")))]
-impl Drop for DrainRegistration {
-    fn drop(&mut self) {
-        DRAINS.with(|drains| drains.borrow_mut().retain(|d| !std::rc::Rc::ptr_eq(&d.drain, &self.drain)));
-    }
-}
-
 impl IntakeSender {
-    /// Wakes the UI without queueing anything: for a source that must not drain where it hears
-    /// the OS (it may hold its own lock there) and is drained by [`FileIntake::take`] instead.
-    #[cfg(any(test, all(target_os = "macos", feature = "apple-events")))]
-    pub(crate) fn wake_ui(&self) {
-        self.wake.wake();
-    }
-
-    /// Registers `drain`, which [`FileIntake::take`] runs on the calling thread before it returns,
-    /// to move the requests a thread-bound source collected into this intake.
-    #[cfg(any(test, all(target_os = "macos", feature = "apple-events")))]
-    pub(crate) fn register_drain(&self, drain: impl Fn(&IntakeSender) + 'static) -> DrainRegistration {
-        let drain: std::rc::Rc<dyn Fn(&IntakeSender)> = std::rc::Rc::new(drain);
-        DRAINS.with(|drains| drains.borrow_mut().push(RegisteredDrain { queue: Arc::downgrade(&self.queue), drain: std::rc::Rc::clone(&drain) }));
-        DrainRegistration { drain }
-    }
-
     /// Queues an OS open request and wakes the UI (`wake` is the app's `request_repaint`).
     pub fn open(&self, paths: Vec<PathBuf>) {
         if paths.is_empty() {
@@ -257,20 +212,6 @@ impl FileIntake {
     /// The requests in arrival order, emptied.
     // pc: crates/ui-egui/src/file_open.rs:157 open_paths (absolute, sorted)
     pub fn take(&self) -> Vec<Intake> {
-        #[cfg(any(test, all(target_os = "macos", feature = "apple-events")))]
-        {
-            let mine: Vec<_> = DRAINS.with(|drains| {
-                drains
-                    .borrow()
-                    .iter()
-                    .filter(|d| d.queue.upgrade().is_some_and(|q| Arc::ptr_eq(&q, &self.queue)))
-                    .map(|d| std::rc::Rc::clone(&d.drain))
-                    .collect()
-            });
-            for drain in mine {
-                drain(&self.sender);
-            }
-        }
         let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
         queue.drain(..).collect()
     }

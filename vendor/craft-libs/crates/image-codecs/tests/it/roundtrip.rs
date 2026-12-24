@@ -131,20 +131,8 @@ mod ico {
 mod pnm {
     cases!(Format::Pnm);
 }
-mod fits {
-    cases!(Format::Fits);
-}
-mod dpx {
-    cases!(Format::Dpx);
-}
-mod dds {
-    cases!(Format::Dds);
-}
 mod qoi {
     cases!(Format::Qoi);
-}
-mod exr {
-    cases!(Format::OpenExr);
 }
 mod hdr {
     cases!(Format::Hdr);
@@ -159,7 +147,7 @@ mod hdr {
 fn hdr_values_survive_float_formats() {
     let vals: Vec<f32> = (0..16 * 8 * 3).map(|i| (i as f32 - 40.0) * 0.37).collect();
     let img = Image::from_f32(16, 8, ChannelLayout::Rgb, &vals).unwrap();
-    for f in [Format::Tiff, Format::OpenExr, Format::Pnm] {
+    for f in [Format::Tiff, Format::Pnm] {
         let back = decode(&encode(&img, f, &EncodeOptions::default()).unwrap()).unwrap();
         assert_eq!(back.to_f32_samples().unwrap(), vals, "{f:?}");
     }
@@ -177,17 +165,6 @@ fn hdr_format_keeps_bright_values_approximately() {
         for (a, b) in pa.iter().zip(pb) {
             assert!((a - b).abs() <= m * 0.01, "{a} vs {b}");
         }
-    }
-}
-
-#[test]
-fn f16_exr_is_bit_exact() {
-    let vals: Vec<f16> = (0..20 * 10 * 4).map(|i| f16::from_f32(i as f32 * 0.013 - 1.0)).collect();
-    let img = Image::from_f16(20, 10, ChannelLayout::Rgba, &vals).unwrap();
-    for comp in [ExrCompression::None, ExrCompression::Rle, ExrCompression::Zip1, ExrCompression::Zip16, ExrCompression::Piz] {
-        let opts = EncodeOptions { exr_compression: comp, ..Default::default() };
-        let back = decode(&encode(&img, Format::OpenExr, &opts).unwrap()).unwrap();
-        assert_eq!(back.to_f16_samples().unwrap(), vals, "{comp:?}");
     }
 }
 

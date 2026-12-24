@@ -44,7 +44,7 @@ fn listing(name: &str, page: usize, rect: [f64; 4]) -> SignatureInfo {
 fn field(name: &str, page: usize, rect: [f64; 4]) -> FormField {
     FormField {
         name: name.into(),
-        obj: halopdf_cos::ObjRef::new(4, 0),
+        obj: halopdf_engine::ObjRef::new(4, 0),
         kind: FormFieldKind::Signature,
         value: Vec::new(),
         default: Vec::new(),
@@ -59,7 +59,7 @@ fn field(name: &str, page: usize, rect: [f64; 4]) -> FormField {
         widgets: vec![FormWidget {
             mouse_up_script: None,
             mouse_down: false,
-            obj: halopdf_cos::ObjRef::new(4, 0),
+            obj: halopdf_engine::ObjRef::new(4, 0),
             page: Some(page),
             rect,
             on_state: None,

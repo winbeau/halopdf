@@ -328,4 +328,15 @@ mod tests {
         let narrow = Across { pages: vec![0, 1, 2], ..one };
         assert_eq!(narrow.strips(&info, 2), Err(AcrossError::Strips));
     }
+
+    /// A picture of a rare kind under a picture's name is recognised, and refused saying which kind it is.
+    #[test]
+    fn a_rare_picture_kind_is_named_when_refused() {
+        let texture = [&b"DDS "[..], &[0; 124]].concat();
+        for (bytes, kind) in [(&texture[..], "Dds"), (b"SIMPLE  =                    T", "Fits"), (b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf", "Avif")]
+        {
+            assert_eq!(read_picture("seal.png", bytes).unwrap_err(), format!("seal.png: {kind}: decoding is not available for this format"));
+        }
+        assert_eq!(read_picture("seal.png", b"nothing of the kind").unwrap_err(), "seal.png: this is not a picture HaloPDF can read");
+    }
 }

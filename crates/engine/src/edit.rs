@@ -566,6 +566,17 @@ pub enum Edit {
     ClearTextFormat {
         place: crate::TextPlace,
     },
+    /// Moves what stands below a paragraph down, for one that gets longer ([`Document::with_room`](crate::Document::with_room)).
+    MakeRoom {
+        page: usize,
+        block: usize,
+        /// How far, in points.
+        by: f64,
+        /// As much as the paragraph is longer already, over what goes down now.
+        owed: f64,
+        /// The paragraph goes down as well.
+        along: bool,
+    },
     /// Expose supported grouped source text on one page for direct editing.
     PrepareText {
         page: usize,

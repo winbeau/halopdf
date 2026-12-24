@@ -17,12 +17,12 @@ pub enum Format {
     Pnm,
     /// ZSoft Paintbrush: 1/2/4-bit planar palettes, 8-bit indexed and 24-bit RGB.
     Pcx,
-    /// X PixMap icons (XPM2 plain text and XPM3 C-string arrays).
+    /// X PixMap icons: recognised, but neither read nor written here.
     Xpm,
-    /// DirectDraw Surface: a 2D texture, uncompressed or BC1–BC5. Reading takes the top mip
-    /// level; writing can add the full mip chain ([`crate::DdsOptions`]).
+    /// DirectDraw Surface textures: recognised, but neither read nor written here.
     Dds,
     Qoi,
+    /// OpenEXR: recognised, but neither read nor written here.
     OpenExr,
     /// Radiance RGBE.
     Hdr,
@@ -30,21 +30,21 @@ pub enum Format {
     Avif,
     /// HEIF/HEIC (HEVC-coded): recognised, but neither read nor written here.
     Heif,
-    /// FITS (Flexible Image Transport System), the astronomy format: gray or RGB image data.
+    /// FITS (Flexible Image Transport System), the astronomy format: recognised, but neither read nor written here.
     Fits,
-    /// DPX (SMPTE 268M Digital Picture Exchange): luma, RGB or RGBA film and video frames.
+    /// DPX (SMPTE 268M Digital Picture Exchange) film and video frames: recognised, but neither read nor written here.
     Dpx,
     /// JPEG XL: recognised, but neither read nor written here.
     Jxl,
-    /// Kodak Cineon (`.cin`, the 10-bit film-scan format DPX grew from).
+    /// Kodak Cineon (`.cin`) film scans: recognised, but neither read nor written here.
     Cineon,
-    /// DICOM single-frame images (uncompressed): read-only.
+    /// DICOM medical images: recognised, but neither read nor written here.
     Dicom,
-    /// Amiga IFF/ILBM (`FORM ... ILBM`): planar bitplanes with a palette or 24-bit RGB.
+    /// Amiga IFF/ILBM (`FORM ... ILBM`): recognised, but neither read nor written here.
     Iff,
     /// JPEG 2000 (JP2 container or raw J2K codestream): read-only; see [`ASYMMETRIC_EXCEPTIONS`].
     Jp2,
-    /// JPEG-LS (`.jls`): lossless and near-lossless gray and RGB.
+    /// JPEG-LS (`.jls`): recognised, but neither read nor written here.
     JpegLs,
 }
 
@@ -74,21 +74,25 @@ pub struct FormatCaps {
     pub lossy: bool,
 }
 
+/// Why a rare format is only recognised.
+const RECOGNISED_ONLY: &str = "Recognised, so that opening one says what it is; it is neither read nor written.";
+
 /// Formats that are enabled but intentionally not symmetric, with the reason.
 /// The test-suite asserts that every other enabled format is read+write.
 pub const ASYMMETRIC_EXCEPTIONS: &[(Format, &str)] = &[
     (
-        Format::Xpm,
-        "XPM is a legacy Unix icon interchange format. Reading existing XPM icons is supported; writing modern image assets should use PNG instead.",
-    ),
-    (
-        Format::Dicom,
-        "DICOM single-frame images are imported for medical review; this crate has no DICOM writer, so save an imported frame as TIFF or PNG instead.",
-    ),
-    (
         Format::Pcx,
         "PCX is supported for opening legacy paint and clipart assets. New files should use PNG; writing obsolete indexed and planar variants is intentionally not provided.",
     ),
+    (Format::Xpm, RECOGNISED_ONLY),
+    (Format::Dds, RECOGNISED_ONLY),
+    (Format::OpenExr, RECOGNISED_ONLY),
+    (Format::Fits, RECOGNISED_ONLY),
+    (Format::Dpx, RECOGNISED_ONLY),
+    (Format::Cineon, RECOGNISED_ONLY),
+    (Format::Dicom, RECOGNISED_ONLY),
+    (Format::Iff, RECOGNISED_ONLY),
+    (Format::JpegLs, RECOGNISED_ONLY),
     (Format::Avif, "AVIF is recognised, so that opening one says what is missing; it is neither read nor written."),
     (Format::Jxl, "JPEG XL is recognised, so that opening one says what is missing; it is neither read nor written."),
     (Format::Heif, "HEIF is recognised, so that opening one says what is missing; it is neither read nor written."),
@@ -232,7 +236,7 @@ impl Format {
     /// Maximum encodable dimensions, if the format has a hard limit.
     pub fn max_dimensions(self) -> Option<(u32, u32)> {
         match self {
-            Format::Jpeg | Format::Gif | Format::Iff | Format::JpegLs => Some((65535, 65535)),
+            Format::Jpeg | Format::Gif => Some((65535, 65535)),
             Format::WebP => Some((16384, 16384)),
             Format::Ico => Some((256, 256)),
             _ => None,
@@ -283,22 +287,15 @@ pub fn caps(format: Format) -> FormatCaps {
         Format::Ico => FormatCaps { layouts: &[L::Rgba], ..base },
         Format::Pnm => FormatCaps { depths: &[S::U8, S::U16, S::F32], layouts: ALL_LAYOUTS, ..base },
         Format::Pcx => FormatCaps { read: true, write: false, layouts: &[L::Rgb], alpha: false, ..base },
-        Format::Xpm => FormatCaps { read: true, write: false, layouts: &[L::Rgba], ..base },
-        // Uncompressed by default; a block compression is lossy (see `fidelity_warnings_with`).
-        Format::Dds => FormatCaps { layouts: RGB_GRAY, ..base },
         Format::Qoi => base,
-        Format::OpenExr => FormatCaps { depths: &[S::F16, S::F32], layouts: RGB_GRAY, ..base },
         Format::Hdr => FormatCaps { depths: &[S::F32], layouts: &[L::Rgb], alpha: false, lossy: true, ..base },
         Format::Avif => FormatCaps { read: false, write: false, lossy: true, ..base },
+        // Recognised only.
+        Format::Xpm | Format::Dds | Format::OpenExr | Format::Fits | Format::Dpx | Format::Cineon | Format::Dicom | Format::Iff | Format::JpegLs => {
+            FormatCaps { read: false, write: false, ..base }
+        }
         Format::Heif => FormatCaps { read: false, write: false, depths: &[S::U8, S::U16], icc: true, exif: true, xmp: true, lossy: true, ..base },
-        Format::Fits => FormatCaps { depths: &[S::U8, S::U16, S::F32], layouts: &[L::Gray, L::Rgb], alpha: false, text: true, ..base },
-        // `text`: the DPX header fields only (see `fidelity_warnings_with`).
-        Format::Dpx => FormatCaps { depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb, L::Rgba], text: true, ..base },
         Format::Jxl => FormatCaps { read: false, write: false, depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb, L::Rgba], ..base },
-        Format::Cineon => FormatCaps { depths: &[S::U16], layouts: &[L::Gray, L::Rgb], alpha: false, ..base },
-        Format::Dicom => FormatCaps { read: true, write: false, depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb], alpha: false, ..base },
-        Format::Iff => FormatCaps { depths: &[S::U8], layouts: &[L::Rgb, L::Rgba], alpha: true, ..base },
-        Format::JpegLs => FormatCaps { depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb], alpha: false, ..base },
         Format::Jp2 => FormatCaps { read: true, write: false, layouts: &[L::Gray, L::GrayA, L::Rgb, L::Rgba, L::Cmyk, L::CmykA], icc: true, ..base },
     }
 }
@@ -423,13 +420,13 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
     if b.starts_with(b"SDPX") || b.starts_with(b"XPDS") {
         return Some(Format::Dpx);
     }
-    if crate::codecs::dpx::is_cineon(b) {
+    if b.starts_with(&[0x80, 0x2A, 0x5F, 0xD7]) {
         return Some(Format::Cineon);
     }
-    if crate::codecs::dicom::is_dicom(b) {
+    if b.get(128..132) == Some(b"DICM") {
         return Some(Format::Dicom);
     }
-    if crate::codecs::iff::looks_like_iff(b) {
+    if b.starts_with(b"FORM") && matches!(b.get(8..12), Some(b"ILBM" | b"PBM ")) {
         return Some(Format::Iff);
     }
     if b.starts_with(b"SIMPLE  =") {

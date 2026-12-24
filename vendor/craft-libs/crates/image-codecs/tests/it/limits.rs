@@ -607,54 +607,9 @@ fn pcx_header_declaring_gigabytes_needs_a_plausible_file_size() {
 }
 
 #[test]
-fn xpm_rows_shorter_than_the_header_declares_are_refused_before_allocating() {
-    let b = b"/* XPM */\nstatic char *x[] = {\n\"30000 30000 1 1\",\n\". c #000000\",\n\".\",\n};\n".to_vec();
-    match decode(&b) {
-        Err(CodecError::Malformed { .. }) => {}
-        other => panic!("expected a malformed-row error, got {:?}", other.map(|i| (i.width(), i.height()))),
-    }
-}
-
-#[test]
-fn exr_header_declaring_gigabytes_needs_a_plausible_file_size() {
-    let mut b = encoded(Format::OpenExr);
-    // dataWindow: name, type, size, then xMin, yMin, xMax, yMax (little-endian i32).
-    let at = find(&b, b"dataWindow\0box2i\0") + b"dataWindow\0box2i\0".len() + 4;
-    b[at + 8..at + 12].copy_from_slice(&15999i32.to_le_bytes());
-    b[at + 12..at + 16].copy_from_slice(&15999i32.to_le_bytes());
-    refused_as_implausible(Format::OpenExr, &b);
-}
-
-#[test]
-fn a_dwab_exr_gets_a_looser_file_size_bound() {
-    // DWA passes 2^16:1 (a flat 8K frame with 12 alpha-scheme mattes is about 30 KB), so a DWAB
-    // part may declare 4 times more than a ZIP part from the same file, and no more.
-    let img = synth(1, 1, ChannelLayout::Rgba, SampleType::U8, 1, 0.1);
-    let mut b = encode(&img, Format::OpenExr, &EncodeOptions::default()).unwrap();
-    let at = find(&b, b"dataWindow\0box2i\0") + b"dataWindow\0box2i\0".len() + 4;
-    let c = find(&b, b"compression\0compression\0") + b"compression\0compression\0".len() + 4;
-    // RGBA as f32: 16 bytes a pixel against a file of a few hundred bytes.
-    let size = |b: &mut Vec<u8>, side: i32| {
-        b[at + 8..at + 12].copy_from_slice(&(side - 1).to_le_bytes());
-        b[at + 12..at + 16].copy_from_slice(&(side - 1).to_le_bytes());
-    };
-    let refused = |b: &[u8]| matches!(exr_info(b, &Limits::default()), Err(CodecError::LimitExceeded(m)) if m.contains("cannot hold"));
-    size(&mut b, 2048);
-    b[c] = 3; // ZIP
-    assert!(refused(&b), "{} bytes", b.len());
-    for dwa in [8, 9] {
-        b[c] = dwa; // DWAA, DWAB
-        let parts = exr_info(&b, &Limits::default()).unwrap();
-        assert_eq!((parts[0].width, parts[0].height), (2048, 2048));
-    }
-    size(&mut b, 4096);
-    assert!(refused(&b), "{} bytes", b.len());
-}
-
-#[test]
 fn highly_compressible_jpeg_and_gif_still_decode() {
     let img = Image::from_u8(3000, 3000, ChannelLayout::Rgba, vec![255u8; 3000 * 3000 * 4]).unwrap();
-    for f in [Format::Jpeg, Format::Gif, Format::Qoi, Format::OpenExr] {
+    for f in [Format::Jpeg, Format::Gif, Format::Qoi] {
         let b = encode(&img, f, &EncodeOptions::default()).unwrap();
         assert_eq!(decode(&b).unwrap().width(), 3000, "{f:?}");
     }

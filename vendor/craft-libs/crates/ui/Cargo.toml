@@ -31,10 +31,6 @@ testing = [
 ]
 # `craft_ui::testing::snapshot`: stories rendered to images offscreen (desktop only).
 snapshot = ["testing", "craft-ui-contract/snapshot"]
-# Draw colour glyphs (COLR, sbix, CBDT), e.g. colour emoji.
-color_fonts = ["craft-ui-contract/color_fonts"]
-# Find installed fonts for characters the app's faces lack (desktop only).
-system_fonts = ["craft-ui-contract/system_fonts"]
 
 [dependencies]
 craft-ui-contract = { workspace = true }

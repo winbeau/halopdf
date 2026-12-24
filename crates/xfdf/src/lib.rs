@@ -22,18 +22,21 @@ use halopdf_forms::{FieldKind, FieldValue};
 
 mod appearance;
 mod common;
+mod csv;
 mod fdf;
+mod fields;
+mod grammar;
 mod xfdf;
 
 #[cfg(test)]
 use common::{MAX_DEPTH, MAX_XML_DEPTH, arr, nums_of, parse_hex, text_of, xml_nesting_depth};
 use common::{check_form_xml_depth, el_text, esc, parse_form_xml, xml_name};
-use craft_xfdf::grammar::SUBTYPES;
-pub use craft_xfdf::grammar::is_xfdf_comments;
 pub use fdf::export_fdf;
 use fdf::{ImportBudget, fdf_body, import_fdf, walk_fdf};
 #[cfg(test)]
 use fdf::{MAX_FDF_BYTES, MAX_FDF_OBJECTS};
+use grammar::SUBTYPES;
+pub use grammar::is_xfdf_comments;
 #[cfg(test)]
 use xfdf::{LOCKED, find_by_name};
 pub use xfdf::{Outline, comment_count, comment_outlines, comments_bounds, export_xfdf, export_xfdf_comments, import_comments};
@@ -129,7 +132,7 @@ pub fn export_data(doc: &Document, format: Format) -> String {
                     format!("\"{}\"", s.replace('"', "\"\""))
                 } else {
                     let mut out = String::new();
-                    craft_csv::push_field(&mut out, &s, ',');
+                    csv::push_field(&mut out, &s, ',');
                     out
                 }
             };
@@ -181,10 +184,7 @@ pub fn data_values(bytes: &[u8]) -> Result<Vec<(String, Vec<String>)>, DataError
             })
             .collect());
     }
-    craft_xfdf::read_fields(bytes).map_err(|error| match error {
-        craft_xfdf::Error::UnknownFormat => DataError::UnknownFormat,
-        craft_xfdf::Error::Malformed(message) => DataError::Malformed(message),
-    })
+    fields::read_fields(bytes)
 }
 
 /// Merge Data Files into Spreadsheet: one CSV row per file, one column per field name (in the
@@ -215,7 +215,7 @@ pub fn merge_csv_with_columns(files: &[Vec<(String, Vec<String>)>]) -> (String, 
             format!("\"{}\"", s.replace('"', "\"\""))
         } else {
             let mut out = String::new();
-            craft_csv::push_field(&mut out, &s, ',');
+            csv::push_field(&mut out, &s, ',');
             out
         }
     };

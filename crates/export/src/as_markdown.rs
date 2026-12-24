@@ -1,9 +1,9 @@
 //! PDF layout mapping into the shared extracted-text Markdown writer.
 use super::layout::{Cell, Item, Page, items};
-use craft_markdown::extracted::{TableCell, Writer};
+use super::markdown_writer::{TableCell, Writer};
 
 #[cfg(test)]
-pub(crate) use craft_markdown::extracted::{emphasis, paragraph};
+pub(crate) use super::markdown_writer::{emphasis, paragraph};
 
 impl TableCell for Cell {
     fn text(&self) -> &str {
@@ -66,5 +66,5 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn shared_table_span_limit_matches_layout_contract() {
-    assert_eq!(craft_markdown::extracted::MAX_SPAN, super::layout::MAX_COLS);
+    assert_eq!(super::markdown_writer::MAX_SPAN, super::layout::MAX_COLS);
 }
