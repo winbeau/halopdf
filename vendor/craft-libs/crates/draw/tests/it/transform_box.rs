@@ -8,8 +8,6 @@ use craft_behavior::{CanvasView, EditEvent, GesturePhase, RulerUnits, Ticks};
 use craft_draw::ui::transform::{LineEnd, LineEndDrag, LineEnds, LineLook, RotateZone, TransformBox};
 use craft_keymap::{Mods, Platform};
 use craft_ui::canvas::{Canvas, RulerText, Snap};
-use craft_ui::canvas::{Guide, GuideKey};
-use craft_ui::canvas_controls::Guides;
 use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft_ui::runtime::env::UnitKind;
 use craft_ui::testing::{Fixture, pointer, trial};
@@ -40,7 +38,6 @@ struct Config {
     mods: Option<Mods>,
     rotation: f64,
     flip: bool,
-    guides: bool,
     snap: bool,
     /// The box is `TransformBox::text_frame`; `rules`, `zone`, `inside_moves` and `reference_point` are then unused.
     text_frame: bool,
@@ -54,7 +51,7 @@ struct Config {
     centre_mark: bool,
     round_handles: bool,
     line: Option<LineLook>,
-    /// Snap targets beside the guides at [`SNAP_XS`].
+    /// Snap targets at [`SNAP_XS`].
     targets: Vec<SnapTarget>,
     /// The key that suspends the canvas's snapping.
     suspend: SnapSuspend,
@@ -75,7 +72,6 @@ struct Host {
     clicks: Vec<(BoxPart, Point)>,
     id: egui::Id,
     view: CanvasView,
-    guide_events: usize,
     /// The snap lines the last pass reported.
     snapped: usize,
     /// Every free line end drag the passes reported.
@@ -99,7 +95,6 @@ fn defaults() -> Config {
         mods: None,
         rotation: 0.0,
         flip: false,
-        guides: false,
         snap: false,
         text_frame: false,
         hover_frame: false,
@@ -138,12 +133,10 @@ fn harness(state: BoxState, setup: impl FnOnce(&mut Config)) -> Harness {
         clicks: Vec::new(),
         id: egui::Id::NULL,
         view: CanvasView::new(egui::Rect::NOTHING, Point::ZERO, 1.0),
-        guide_events: 0,
         snapped: 0,
         line_ends: Vec::new(),
     }));
     let shown_host = Rc::clone(&host);
-    let mut guides = vec![Guide::new(GuideKey::new(1), craft_behavior::Axis::Y, 300.0)];
     let mut targets = SnapTargets::new();
     for x in SNAP_XS {
         targets.add(SnapTarget::new(craft_behavior::Axis::Y, x, SnapKind::Guide));
@@ -177,11 +170,6 @@ fn harness(state: BoxState, setup: impl FnOnce(&mut Config)) -> Harness {
             canvas = canvas.rulers(ruler, ruler);
         }
         let canvas = canvas.show(ui, |ui, body| {
-            let mut guide_edits = 0;
-            if config.guides {
-                let output = Guides::new("Guides", canvas_id, Bind::bound(&mut guides)).interactive(true).show_at(ui, body.rect);
-                guide_edits = usize::from(!output.edit.events.is_empty());
-            }
             let frame_id = egui::Id::unique("hover frame");
             let frame_rect = egui::Rect::from_two_pos(view.to_screen(RECT.origin()), view.to_screen(Point::new(RECT.x1, RECT.y1))).expand(8.0);
             let hovered = ui.ctx().pointer_hover_pos().is_some_and(|pos| frame_rect.contains(pos));
@@ -208,15 +196,14 @@ fn harness(state: BoxState, setup: impl FnOnce(&mut Config)) -> Harness {
             if config.hover_frame {
                 control = control.id(frame_id);
             }
-            Some((control.show_at(ui, body.rect), guide_edits))
+            Some(control.show_at(ui, body.rect))
         });
         if config.twice && ui.ctx().current_pass_index() == 0 {
             ui.ctx().request_discard("the frame runs twice");
         }
-        if let Some(Some((output, guide_edits))) = canvas.inner {
+        if let Some(Some(output)) = canvas.inner {
             let mut host = shown_host.borrow_mut();
             host.shown = output.edit.shown.as_ref().and_then(|value| value.same()).map(|value| **value);
-            host.guide_events += guide_edits;
             host.snapped = output.snapped.len();
             if let Some(drag) = output.line_end {
                 host.line_ends.push(drag);
