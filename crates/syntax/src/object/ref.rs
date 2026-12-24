@@ -78,7 +78,6 @@ impl<T> MaybeRef<T> {
     }
 }
 
-#[allow(private_bounds)]
 impl<'a, T> MaybeRef<T>
 where
     T: ObjectLike<'a>,

@@ -167,7 +167,7 @@ impl<'a> Type3<'a> {
         let decoded = crate::context::decode_content(program)?;
         let mut iter = TypedIter::new(decoded.as_ref());
         let mut width = None;
-        while let Some(op) = iter.next() {
+        while let Some(op) = iter.next_op() {
             match op {
                 TypedInstruction::ColorGlyph(d0) => width = Some(d0.0.as_f32()),
                 TypedInstruction::ShapeGlyph(d1) => width = Some(d1.0.as_f32()),
@@ -246,7 +246,7 @@ impl<'a> Type3<'a> {
             let mut iter = iter.clone();
             let mut is_shape_glyph = true;
 
-            while let Some(op) = iter.next() {
+            while let Some(op) = iter.next_op() {
                 match op {
                     TypedInstruction::ShapeGlyph(_) => {
                         break;

@@ -425,7 +425,7 @@ fn renderer_image_end(data: &[u8], bi: usize) -> Option<(usize, usize, usize)> {
     use halopdf_syntax::content::ops::{InlineImage, TypedInstruction};
     let tail = data.get(bi..)?;
     let mut iter = TypedIter::new(tail);
-    let (start, len) = match iter.next()? {
+    let (start, len) = match iter.next_op()? {
         TypedInstruction::InlineImage(InlineImage(stream)) => match stream.raw_data() {
             // The data is a slice of `tail`: its offset is where it starts.
             std::borrow::Cow::Borrowed(samples) => ((samples.as_ptr() as usize).checked_sub(tail.as_ptr() as usize)?, samples.len()),

@@ -70,7 +70,6 @@ impl<'a> Dict<'a> {
 
     /// Returns the entry of a key as a specific object, or try to resolve it in case it's
     /// an object reference.
-    #[allow(private_bounds, reason = "users shouldn't be able to implement `ObjectLike` for custom objects.")]
     pub fn get<T>(&self, key: impl AsRef<[u8]>) -> Option<T>
     where
         T: ObjectLike<'a>,
@@ -109,7 +108,6 @@ impl<'a> Dict<'a> {
     }
 
     /// Return the raw entry for a specific key.
-    #[allow(private_bounds)]
     pub fn get_raw<T>(&self, key: impl AsRef<[u8]>) -> Option<MaybeRef<T>>
     where
         T: Readable<'a>,
@@ -532,10 +530,10 @@ mod lazy_index_tests {
 }
 
 /// A collection of possible keys in a PDF dictionary. Copied and adapted from `PDFBox`.
-#[allow(missing_docs)]
 pub mod keys {
     macro_rules! key {
         ($i:ident, $e:expr) => {
+            /// The name as it is in a file, without its solidus.
             pub const $i: &'static [u8] = $e;
         };
     }

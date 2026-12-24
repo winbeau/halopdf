@@ -123,7 +123,6 @@ pub enum CancellableLoadError {
     Load(LoadPdfError),
 }
 
-#[allow(clippy::len_without_is_empty)]
 impl Pdf {
     /// Try to read the given PDF file.
     ///
@@ -227,11 +226,6 @@ impl Pdf {
     /// table from the file's objects.
     pub fn rebuilt_unlinked_update(&self) -> bool {
         self.rebuilt_unlinked_update
-    }
-
-    /// Return the number of objects present in the PDF file.
-    pub fn len(&self) -> usize {
-        self.xref.len()
     }
 
     /// Return an iterator over all objects defined in the PDF file.

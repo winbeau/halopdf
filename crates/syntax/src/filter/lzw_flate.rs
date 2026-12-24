@@ -5,7 +5,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 pub(crate) mod flate {
-    use super::*;
+    use super::{Vec, vec};
     use crate::filter::lzw_flate::{PredictorParams, apply_predictor, untagged_png_rows};
 
     pub(crate) use fallback::FlateState;
@@ -1151,11 +1151,8 @@ fn undo_tiff_bytes(mut data: Vec<u8>, row_len: usize, pixel_len: usize, sample_l
         };
         for px in pixels {
             if sample_len == 2 {
-                for (c, l) in px.chunks_exact_mut(2).zip(left.chunks_exact(2)) {
-                    if let ([c0, c1], [l0, l1]) = (c, l) {
-                        let sum = u16::from_be_bytes([*c0, *c1]).wrapping_add(u16::from_be_bytes([*l0, *l1]));
-                        [*c0, *c1] = sum.to_be_bytes();
-                    }
+                for (c, l) in px.as_chunks_mut::<2>().0.iter_mut().zip(left.as_chunks::<2>().0) {
+                    *c = u16::from_be_bytes(*c).wrapping_add(u16::from_be_bytes(*l)).to_be_bytes();
                 }
             } else {
                 for (c, l) in px.iter_mut().zip(left.iter()) {

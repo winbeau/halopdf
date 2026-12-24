@@ -19,18 +19,17 @@ h
 f";
 
 let mut iter = TypedIter::new(content_stream);
-assert!(matches!(iter.next(), Some(TypedInstruction::Transform(_))));
-assert!(matches!(iter.next(), Some(TypedInstruction::NonStrokeColorDeviceRgb(_))));
-assert!(matches!(iter.next(), Some(TypedInstruction::MoveTo(_))));
-assert!(matches!(iter.next(), Some(TypedInstruction::LineTo(_))));
-assert!(matches!(iter.next(), Some(TypedInstruction::LineTo(_))));
-assert!(matches!(iter.next(), Some(TypedInstruction::LineTo(_))));
-assert!(matches!(iter.next(), Some(TypedInstruction::ClosePath(_))));
-assert!(matches!(iter.next(), Some(TypedInstruction::FillPathNonZero(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::Transform(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::NonStrokeColorDeviceRgb(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::MoveTo(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::LineTo(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::LineTo(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::LineTo(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::ClosePath(_))));
+assert!(matches!(iter.next_op(), Some(TypedInstruction::FillPathNonZero(_))));
 ```
 */
 
-#[allow(missing_docs)]
 pub mod ops;
 
 use crate::content::ops::TypedInstruction;
@@ -167,8 +166,7 @@ impl<'a> UntypedIter<'a> {
     }
 
     /// Return the next instruction.
-    #[allow(clippy::should_implement_trait)]
-    pub fn next(&mut self) -> Option<Instruction<'_, 'a>> {
+    pub fn next_op(&mut self) -> Option<Instruction<'_, 'a>> {
         self.stack.clear();
         self.operator = None;
         self.needs_more = false;
@@ -185,40 +183,8 @@ impl<'a> UntypedIter<'a> {
         while !self.reader.at_end() {
             // I believe booleans/null never appear as an operator?
             if matches!(self.reader.peek_byte()?, b'/' | b'.' | b'+' | b'-' | b'0'..=b'9' | b'[' | b'<' | b'(') {
-                // See issue 994. In all sane scenarios, if the next byte is a number
-                // it has to be an operand (a number). However, it's possible that
-                // the number is followed by a regular character, in which case it
-                // should behave more like an operator (even though there exists
-                // no operator that starts with a number). In order to preserve
-                // similar behavior to Acrobat and Chromium, we try to consume
-                // such an operator and then simply skip it.
-                if let Some(object) = self.reader.read_without_context::<Object<'_>>() {
-                    if self.undecided() {
-                        return None;
-                    }
-                    self.stack.push(object);
-                } else if self.reader.read_without_context::<Operator<'_>>().is_some() {
-                    if self.undecided() {
-                        return None;
-                    }
-                    self.stack.clear();
-                } else if self.undecided() {
-                    return None;
-                } else if !self.lookahead && self.reader.peek_byte() == Some(b'/') && self.skip_bad_token() {
-                    // PdfCraft patch: a name the lexer cannot read -- a malformed `#` escape, as
-                    // in `/C#2 gs` -- used to end the stream, losing the rest of the page. Step
-                    // over it and carry on, as the edit reader and other readers do (#3568).
-                    //
-                    // Only a name. An operand that is well formed but refused by a resource cap
-                    // (a dictionary nested past the limit) still ends the stream, which is what
-                    // `dictionaries_nested_without_keys_are_read_up_to_the_nesting_cap` in
-                    // pdfcraft's renderer asserts: reading on there would draw a page whose
-                    // content was deliberately not parsed.
-                    warn!("skipped an unreadable name in content stream");
-                    self.stack.clear();
+                if self.read_operand()? == Step::Again {
                     continue;
-                } else {
-                    return None;
                 }
             } else {
                 let operator = match self.reader.read_without_context::<Operator<'_>>() {
@@ -247,198 +213,7 @@ impl<'a> UntypedIter<'a> {
 
                 // Inline images need special casing...
                 if operator.as_ref() == b"BI" {
-                    // The ID operator will already be consumed by this.
-                    let Some(inline_dict) = self.reader.read_without_context::<InlineImageDict<'_>>() else {
-                        self.undecided();
-                        return None;
-                    };
-                    let dict = inline_dict.get_dict().clone();
-
-                    // One whitespace after "ID".
-                    if self.reader.read_white_space().is_none() {
-                        self.undecided();
-                        return None;
-                    }
-
-                    let stream_data = self.reader.tail()?;
-                    let start_offset = self.reader.offset();
-                    let mut candidates = 0;
-                    // PdfCraft patch: set when a look-ahead below ran into the end of the window.
-                    let mut lookahead_touched = false;
-                    let mut accepted = false;
-
-                    // PdfCraft patch: an unfiltered inline image's byte length is determined by
-                    // its parameters (and `/L` or `/Length` when present and consistent), so
-                    // `EI` inside its samples does not cut the image short (#3107, PR #3438).
-                    match unfiltered_image_end(stream_data, &dict, self.complete, start_offset.saturating_sub(self.committed)) {
-                        UnfilteredEnd::Found(end_data, end_after_ei) => {
-                            let image_data = stream_data.get(..end_data)?;
-                            let stream = Stream::new(image_data, dict.clone());
-                            self.stack.push(Object::Stream(stream));
-                            self.reader.read_bytes(end_after_ei)?;
-                            self.reader.skip_white_spaces();
-                            accepted = true;
-                        }
-                        UnfilteredEnd::NeedsMore => {
-                            self.needs_more = true;
-                            return None;
-                        }
-                        UnfilteredEnd::Fallback => {}
-                    }
-
-                    'outer: while !accepted && let Some(pos) = find_needle(self.reader.tail()?, b"EI") {
-                        self.reader.read_bytes(pos)?;
-
-                        if self.reader.peek_bytes(2) == Some(b"EI") {
-                            // PdfCraft patch: if the following character is a regular character,
-                            // then the token is not `EI` (white space and delimiters both end it).
-                            if self.reader.peek_bytes(3).is_some_and(|b| is_regular_character(b[2])) {
-                                self.reader.read_bytes(3)?;
-
-                                continue;
-                            }
-
-                            let end_offset = self.reader.offset() - start_offset;
-                            let image_data = &stream_data[..end_offset];
-
-                            let stream = Stream::new(image_data, dict.clone());
-
-                            // Note that there is a possibility that the encoded stream data
-                            // contains the "EI" operator as part of the data, in which case we
-                            // cannot confidently know whether we have hit the actual end of the
-                            // stream. See also <https://github.com/pdf-association/pdf-issues/issues/543>
-                            // PDF 2.0 does have a `/Length` attribute we can read, but since it's relatively
-                            // new we don't bother trying to read it.
-                            let tail = &self.reader.tail()?[2..];
-                            let mut find_reader = Reader::new(tail);
-                            // PdfCraft patch: bounded (see `MAX_EI_CANDIDATES`).
-                            candidates += 1;
-                            let mut steps = 0;
-                            let heuristic = !self.lookahead && candidates <= MAX_EI_CANDIDATES;
-
-                            while heuristic && steps < MAX_EI_LOOKAHEAD_STEPS {
-                                if find_reader.at_end() {
-                                    lookahead_touched = true;
-                                    break;
-                                }
-                                steps += 1;
-                                let remaining = find_reader.tail()?;
-                                let next_ei = find_needle(remaining, b"EI");
-                                let next_bi = find_needle(remaining, b"BI");
-
-                                let (next_pos, is_ei) = match (next_ei, next_bi) {
-                                    (Some(ei), Some(bi)) if ei <= bi => (ei, true),
-                                    (Some(_), Some(bi)) => (bi, false),
-                                    (Some(ei), None) => (ei, true),
-                                    (None, Some(bi)) => (bi, false),
-                                    (None, None) => {
-                                        lookahead_touched = true;
-                                        break;
-                                    }
-                                };
-
-                                find_reader.read_bytes(next_pos)?;
-
-                                if is_ei {
-                                    // PdfCraft patch: a byte above 0x7F between the two "EI"s
-                                    // used to reject the candidate ("binary data in-between, so
-                                    // we for sure have not reached the end"). When the candidate
-                                    // is the real end, those bytes are the content stream that
-                                    // follows the image, and a content stream carries bytes above
-                                    // 0x7F inside its strings: WinAnsi text such as `(Grüße) Tj`,
-                                    // or the two-byte codes of any Type 0 font. A page whose text
-                                    // held one, with a capital "EI" in a later word (EINGANG,
-                                    // BEI, KLEIN), had no valid candidate left, so the image data
-                                    // ran to the end of the stream and nothing after the image
-                                    // was drawn or extracted. The operator check below is the
-                                    // discriminator, and `MAX_EI_CANDIDATES` already bounds how
-                                    // often it runs.
-
-                                    // The only possibility that we reached an
-                                    // "EI", even though the previous one was valid, is
-                                    // that it's part of a string in the content
-                                    // stream that follows the inline image. Therefore,
-                                    // it should be valid to interpret `tail` as a content
-                                    // stream and there should be at least one text-related
-                                    // operator that can be parsed correctly.
-
-                                    let mut iter =
-                                        TypedIter::from_untyped(UntypedIter { lookahead: true, ..UntypedIter::new_window(tail, self.complete) });
-                                    let mut found = false;
-                                    let mut counter = 0;
-
-                                    while let Some(op) = iter.next() {
-                                        // If we have read more than 20 valid operators, it should be
-                                        // safe to assume that we are in a content stream, so abort
-                                        // early. The only situation where this could reasonably
-                                        // be violated is if we have 20 subsequent instances of
-                                        // q/Q in the image data, which seems very unlikely.
-                                        if counter >= 20 {
-                                            found = true;
-                                            break;
-                                        }
-
-                                        if matches!(
-                                            op,
-                                            TypedInstruction::NextLineAndShowText(_)
-                                                | TypedInstruction::ShowText(_)
-                                                | TypedInstruction::ShowTexts(_)
-                                                | TypedInstruction::ShowTextWithParameters(_)
-                                        ) {
-                                            // Now it should be safe to assume that the
-                                            // previous `EI` was the correct one.
-                                            found = true;
-                                            break;
-                                        }
-
-                                        counter += 1;
-                                    }
-                                    lookahead_touched |= iter.needs_more() || iter.untyped.reader.looked_past_end();
-
-                                    if !found {
-                                        // Seems like the data in-between is not a valid content
-                                        // stream, so we are likely still within the image data.
-                                        self.reader.read_bytes(2)?;
-                                        continue 'outer;
-                                    }
-                                } else {
-                                    // Possibly another inline image, if so, the previously found "EI"
-                                    // is indeed the end of data.
-                                    let mut cloned = find_reader.clone();
-                                    cloned.read_bytes(2)?;
-                                    let is_inline_image_dict = cloned.read_without_context::<InlineImageDict<'_>>().is_some();
-                                    lookahead_touched |= cloned.looked_past_end();
-                                    if is_inline_image_dict {
-                                        break;
-                                    }
-                                }
-
-                                find_reader.read_byte()?;
-                            }
-
-                            // PdfCraft patch: the end is only certain if no look-ahead needed bytes
-                            // past the window. Otherwise read more and decide again.
-                            if !self.complete && (lookahead_touched || self.reader.looked_past_end()) {
-                                self.needs_more = true;
-                                return None;
-                            }
-
-                            self.stack.push(Object::Stream(stream));
-
-                            self.reader.read_bytes(2)?;
-                            self.reader.skip_white_spaces();
-
-                            accepted = true;
-
-                            break;
-                        }
-                    }
-
-                    // PdfCraft patch: without an accepted "EI" the image may still end in later data.
-                    if !accepted && !self.complete {
-                        self.needs_more = true;
-                        return None;
-                    }
+                    self.read_inline_image()?;
                 }
 
                 self.operator = Some(operator);
@@ -457,6 +232,150 @@ impl<'a> UntypedIter<'a> {
         }
 
         None
+    }
+
+    /// Read the operand at the reader onto the stack. `None` ends the stream, or the window.
+    fn read_operand(&mut self) -> Option<Step> {
+        // See issue 994. In all sane scenarios, if the next byte is a number
+        // it has to be an operand (a number). However, it's possible that
+        // the number is followed by a regular character, in which case it
+        // should behave more like an operator (even though there exists
+        // no operator that starts with a number). In order to preserve
+        // similar behavior to Acrobat and Chromium, we try to consume
+        // such an operator and then simply skip it.
+        if let Some(object) = self.reader.read_without_context::<Object<'_>>() {
+            if self.undecided() {
+                return None;
+            }
+            self.stack.push(object);
+        } else if self.reader.read_without_context::<Operator<'_>>().is_some() {
+            if self.undecided() {
+                return None;
+            }
+            self.stack.clear();
+        } else if self.undecided() {
+            return None;
+        } else if !self.lookahead && self.reader.peek_byte() == Some(b'/') && self.skip_bad_token() {
+            // PdfCraft patch: a name the lexer cannot read -- a malformed `#` escape, as
+            // in `/C#2 gs` -- used to end the stream, losing the rest of the page. Step
+            // over it and carry on, as the edit reader and other readers do (#3568).
+            //
+            // Only a name. An operand that is well formed but refused by a resource cap
+            // (a dictionary nested past the limit) still ends the stream, which is what
+            // `dictionaries_nested_without_keys_are_read_up_to_the_nesting_cap` in
+            // pdfcraft's renderer asserts: reading on there would draw a page whose
+            // content was deliberately not parsed.
+            warn!("skipped an unreadable name in content stream");
+            self.stack.clear();
+            return Some(Step::Again);
+        } else {
+            return None;
+        }
+        Some(Step::PastBlanks)
+    }
+
+    /// Read an inline image after its `BI`, as a stream onto the stack. `None` ends the stream, or the
+    /// window.
+    fn read_inline_image(&mut self) -> Option<()> {
+        // The ID operator will already be consumed by this.
+        let Some(inline_dict) = self.reader.read_without_context::<InlineImageDict<'_>>() else {
+            self.undecided();
+            return None;
+        };
+        let dict = inline_dict.get_dict().clone();
+
+        // One whitespace after "ID".
+        if self.reader.read_white_space().is_none() {
+            self.undecided();
+            return None;
+        }
+
+        let stream_data = self.reader.tail()?;
+        let start_offset = self.reader.offset();
+        let mut candidates = 0;
+        // PdfCraft patch: set when a look-ahead below ran into the end of the window.
+        let mut lookahead_touched = false;
+        let mut accepted = false;
+
+        // PdfCraft patch: an unfiltered inline image's byte length is determined by
+        // its parameters (and `/L` or `/Length` when present and consistent), so
+        // `EI` inside its samples does not cut the image short (#3107, PR #3438).
+        match unfiltered_image_end(stream_data, &dict, self.complete, start_offset.saturating_sub(self.committed)) {
+            UnfilteredEnd::Found(end_data, end_after_ei) => {
+                let image_data = stream_data.get(..end_data)?;
+                let stream = Stream::new(image_data, dict.clone());
+                self.stack.push(Object::Stream(stream));
+                self.reader.read_bytes(end_after_ei)?;
+                self.reader.skip_white_spaces();
+                accepted = true;
+            }
+            UnfilteredEnd::NeedsMore => {
+                self.needs_more = true;
+                return None;
+            }
+            UnfilteredEnd::Fallback => {}
+        }
+
+        while !accepted && let Some(pos) = find_needle(self.reader.tail()?, b"EI") {
+            self.reader.read_bytes(pos)?;
+
+            if self.reader.peek_bytes(2) == Some(b"EI") {
+                // PdfCraft patch: if the following character is a regular character,
+                // then the token is not `EI` (white space and delimiters both end it).
+                if self.reader.peek_bytes(3).is_some_and(|b| is_regular_character(b[2])) {
+                    self.reader.read_bytes(3)?;
+
+                    continue;
+                }
+
+                let end_offset = self.reader.offset() - start_offset;
+                let image_data = &stream_data[..end_offset];
+
+                let stream = Stream::new(image_data, dict.clone());
+
+                // Note that there is a possibility that the encoded stream data
+                // contains the "EI" operator as part of the data, in which case we
+                // cannot confidently know whether we have hit the actual end of the
+                // stream. See also <https://github.com/pdf-association/pdf-issues/issues/543>
+                // PDF 2.0 does have a `/Length` attribute we can read, but since it's relatively
+                // new we don't bother trying to read it.
+                let tail = &self.reader.tail()?[2..];
+                // PdfCraft patch: bounded (see `MAX_EI_CANDIDATES`).
+                candidates += 1;
+                let heuristic = !self.lookahead && candidates <= MAX_EI_CANDIDATES;
+
+                if heuristic && !follows_an_image(tail, self.complete, &mut lookahead_touched)? {
+                    // Seems like the data in-between is not a valid content
+                    // stream, so we are likely still within the image data.
+                    self.reader.read_bytes(2)?;
+                    continue;
+                }
+
+                // PdfCraft patch: the end is only certain if no look-ahead needed bytes
+                // past the window. Otherwise read more and decide again.
+                if !self.complete && (lookahead_touched || self.reader.looked_past_end()) {
+                    self.needs_more = true;
+                    return None;
+                }
+
+                self.stack.push(Object::Stream(stream));
+
+                self.reader.read_bytes(2)?;
+                self.reader.skip_white_spaces();
+
+                accepted = true;
+
+                break;
+            }
+        }
+
+        // PdfCraft patch: without an accepted "EI" the image may still end in later data.
+        if !accepted && !self.complete {
+            self.needs_more = true;
+            return None;
+        }
+
+        Some(())
     }
 
     /// PdfCraft patch: skips the blanks and comments before an instruction, as
@@ -522,7 +441,7 @@ impl<'a> UntypedIter<'a> {
 
 impl<'a> ContentTokenizer<'a> for UntypedIter<'a> {
     fn next_instruction<'b>(&'b mut self) -> Option<Instruction<'b, 'a>> {
-        self.next()
+        self.next_op()
     }
 
     fn judging_only(&self) -> bool {
@@ -577,8 +496,7 @@ where
     }
 
     /// Return the next typed instruction.
-    #[allow(clippy::should_implement_trait)]
-    pub fn next(&mut self) -> Option<TypedInstruction<'_, 'a>> {
+    pub fn next_op(&mut self) -> Option<TypedInstruction<'_, 'a>> {
         // Read before the instruction borrows the tokenizer.
         let judging = self.untyped.judging_only();
         let op = self.untyped.next_instruction()?;
@@ -606,6 +524,126 @@ where
             }
         }
     }
+}
+
+/// How [`UntypedIter::next_op`] goes on after an operand.
+#[derive(PartialEq)]
+enum Step {
+    /// Past the blanks and comments that follow it.
+    PastBlanks,
+    /// At once: what was there was no operand, and has been skipped.
+    Again,
+}
+
+/// Whether the `EI` before `tail` can be the end of an inline image, as far as what follows tells:
+/// a content stream, or another inline image. `complete` says that no data follows `tail`, and
+/// `touched` is set when the answer hung on where it ends.
+fn follows_an_image(tail: &[u8], complete: bool, touched: &mut bool) -> Option<bool> {
+    let mut find_reader = Reader::new(tail);
+    let mut steps = 0;
+
+    while steps < MAX_EI_LOOKAHEAD_STEPS {
+        if find_reader.at_end() {
+            *touched = true;
+            break;
+        }
+        steps += 1;
+        let remaining = find_reader.tail()?;
+        let next_ei = find_needle(remaining, b"EI");
+        let next_bi = find_needle(remaining, b"BI");
+
+        let (next_pos, is_ei) = match (next_ei, next_bi) {
+            (Some(ei), Some(bi)) if ei <= bi => (ei, true),
+            (Some(_), Some(bi)) => (bi, false),
+            (Some(ei), None) => (ei, true),
+            (None, Some(bi)) => (bi, false),
+            (None, None) => {
+                *touched = true;
+                break;
+            }
+        };
+
+        find_reader.read_bytes(next_pos)?;
+
+        if is_ei {
+            // PdfCraft patch: a byte above 0x7F between the two "EI"s
+            // used to reject the candidate ("binary data in-between, so
+            // we for sure have not reached the end"). When the candidate
+            // is the real end, those bytes are the content stream that
+            // follows the image, and a content stream carries bytes above
+            // 0x7F inside its strings: WinAnsi text such as `(Grüße) Tj`,
+            // or the two-byte codes of any Type 0 font. A page whose text
+            // held one, with a capital "EI" in a later word (EINGANG,
+            // BEI, KLEIN), had no valid candidate left, so the image data
+            // ran to the end of the stream and nothing after the image
+            // was drawn or extracted. The operator check below is the
+            // discriminator, and `MAX_EI_CANDIDATES` already bounds how
+            // often it runs.
+
+            // The only possibility that we reached an
+            // "EI", even though the previous one was valid, is
+            // that it's part of a string in the content
+            // stream that follows the inline image. Therefore,
+            // it should be valid to interpret `tail` as a content
+            // stream and there should be at least one text-related
+            // operator that can be parsed correctly.
+
+            if !reads_as_content(tail, complete, touched) {
+                return Some(false);
+            }
+        } else {
+            // Possibly another inline image, if so, the previously found "EI"
+            // is indeed the end of data.
+            let mut cloned = find_reader.clone();
+            cloned.read_bytes(2)?;
+            let is_inline_image_dict = cloned.read_without_context::<InlineImageDict<'_>>().is_some();
+            *touched |= cloned.looked_past_end();
+            if is_inline_image_dict {
+                break;
+            }
+        }
+
+        find_reader.read_byte()?;
+    }
+
+    Some(true)
+}
+
+/// Whether `data` reads as a content stream that shows text, or goes on for twenty operators.
+fn reads_as_content(data: &[u8], complete: bool, touched: &mut bool) -> bool {
+    let mut iter = TypedIter::from_untyped(UntypedIter { lookahead: true, ..UntypedIter::new_window(data, complete) });
+    let mut found = false;
+    let mut counter = 0;
+
+    while let Some(op) = iter.next_op() {
+        // If we have read more than 20 valid operators, it should be
+        // safe to assume that we are in a content stream, so abort
+        // early. The only situation where this could reasonably
+        // be violated is if we have 20 subsequent instances of
+        // q/Q in the image data, which seems very unlikely.
+        if counter >= 20 {
+            found = true;
+            break;
+        }
+
+        if matches!(
+            op,
+            TypedInstruction::NextLineAndShowText(_)
+                | TypedInstruction::ShowText(_)
+                | TypedInstruction::ShowTexts(_)
+                | TypedInstruction::ShowTextWithParameters(_)
+        ) {
+            // Now it should be safe to assume that the
+            // previous `EI` was the correct one.
+            found = true;
+            break;
+        }
+
+        counter += 1;
+    }
+    *touched |= iter.needs_more() || iter.untyped.reader.looked_past_end();
+
+    found
 }
 
 /// An instruction (= operator and its operands) in a content stream.
@@ -1245,15 +1283,15 @@ mod tests {
         // Blanks alone decide nothing, so a window of them can be dropped whole.
         let blanks = vec![b' '; 4096];
         let mut tokenizer = UntypedIter::new_window(&blanks, false);
-        assert!(tokenizer.next().is_none());
+        assert!(tokenizer.next_op().is_none());
         assert!(tokenizer.needs_more);
         assert_eq!(tokenizer.committed, blanks.len());
 
         // The window ends in a comment: it is kept, from its `%`, for the next window.
         let data = b"1 0 0 1 0 0 cm  % a comment that goes on";
         let mut tokenizer = UntypedIter::new_window(data, false);
-        assert!(tokenizer.next().is_some());
-        assert!(tokenizer.next().is_none());
+        assert!(tokenizer.next_op().is_some());
+        assert!(tokenizer.next_op().is_none());
         assert!(tokenizer.needs_more);
         assert_eq!(tokenizer.committed, data.iter().position(|&b| b == b'%').expect("a comment"));
     }

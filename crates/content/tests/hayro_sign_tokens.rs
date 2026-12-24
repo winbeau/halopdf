@@ -81,16 +81,16 @@ fn a_failed_typed_read_leaves_the_unreadable_slot_in_place() {
     for (src, is_name) in [("[0 /N 7]", true), ("[0 (x) 7]", false)] {
         let array = Array::from_bytes(src.as_bytes()).unwrap_or_else(|| panic!("{src} parses"));
         let mut iter = array.flex_iter();
-        assert_eq!(iter.next::<f32>(), Some(0.0), "{src}");
-        assert_eq!(iter.next::<f32>(), None, "{src}: non-number");
-        let slot = iter.next::<Object<'_>>();
+        assert_eq!(iter.next_item::<f32>(), Some(0.0), "{src}");
+        assert_eq!(iter.next_item::<f32>(), None, "{src}: non-number");
+        let slot = iter.next_item::<Object<'_>>();
         if is_name {
             assert!(matches!(slot, Some(Object::Name(_))), "{src}: {slot:?}");
         } else {
             assert!(matches!(slot, Some(Object::String(_))), "{src}: {slot:?}");
         }
-        assert_eq!(iter.next::<f32>(), Some(7.0), "{src}");
-        assert_eq!(iter.next::<f32>(), None, "{src}");
+        assert_eq!(iter.next_item::<f32>(), Some(7.0), "{src}");
+        assert_eq!(iter.next_item::<f32>(), None, "{src}");
     }
 }
 

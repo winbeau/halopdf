@@ -19,7 +19,11 @@ pub(crate) use lzw_flate::flate::{FlateState, is_plain as flate_is_plain};
 
 use crate::object::Dict;
 use crate::object::Name;
-use crate::object::dict::keys::*;
+use crate::object::dict::keys::{
+    ASCII_HEX_DECODE, ASCII_HEX_DECODE_ABBREVIATION, ASCII85_DECODE, ASCII85_DECODE_ABBREVIATION, CCITTFAX_DECODE, CCITTFAX_DECODE_ABBREVIATION,
+    CRYPT, DCT_DECODE, DCT_DECODE_ABBREVIATION, FLATE_DECODE, FLATE_DECODE_ABBREVIATION, JBIG2_DECODE, JPX_DECODE, LZW_DECODE,
+    LZW_DECODE_ABBREVIATION, RUN_LENGTH_DECODE, RUN_LENGTH_DECODE_ABBREVIATION,
+};
 use crate::object::stream::{DecodeFailure, FilterResult, ImageDecodeParams};
 use core::ops::Deref;
 

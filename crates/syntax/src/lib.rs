@@ -11,7 +11,7 @@
 //! let pdf = Pdf::new(data.to_vec()).unwrap();
 //! for page in pdf.pages().iter() {
 //!     let mut ops = page.typed_operations();
-//!     while let Some(op) = ops.next() {
+//!     while let Some(op) = ops.next_op() {
 //!         println!("{op:?}");
 //!     }
 //! }

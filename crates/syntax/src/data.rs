@@ -37,6 +37,9 @@ impl From<Vec<u8>> for PdfData {
     }
 }
 
+/// The `(object number, offset)` pairs at the start of an object stream.
+type ObjectOffsets = Arc<Vec<(u32, usize)>>;
+
 /// A structure for storing the data of the PDF.
 // To explain further: This crate uses a zero-parse approach, meaning that objects like
 // dictionaries or arrays always store the underlying data and parse objects lazily as needed,
@@ -57,7 +60,7 @@ pub(crate) struct Data {
     // PdfCraft patch: each object stream's header pairs, parsed once. Looking up every object of
     // a stream otherwise reparsed all /N pairs per lookup, quadratic in /N. An entry is at most
     // one pair per four decoded bytes, and decoded streams are kept for the document anyway.
-    object_offsets: Mutex<HashMap<ObjectIdentifier, Arc<Vec<(u32, usize)>>>>,
+    object_offsets: Mutex<HashMap<ObjectIdentifier, ObjectOffsets>>,
 }
 
 impl Debug for Data {
@@ -98,6 +101,7 @@ impl Data {
     pub(crate) fn enter_loading(&self, id: ObjectIdentifier) -> Option<LoadGuard<'_>> {
         self.loading.enter(id)
     }
+
     /// Get access to the data of a decoded object stream.
     pub(crate) fn get_with(&self, id: ObjectIdentifier, ctx: &ReaderContext<'_>) -> Option<&[u8]> {
         // PdfCraft patch: (#307, see vendor/README.md hayro-syntax (10)) register exactly once:
@@ -150,11 +154,27 @@ impl LoadGate {
         if state.failed || state.active.len() >= 64 || state.active.contains(&id) {
             return None;
         }
-        {
-            state.owner = Some(std::thread::current().id());
-        }
+        state.owner = Some(std::thread::current().id());
         state.active.push(id);
         Some(LoadGuard(self))
+    }
+}
+
+pub(crate) struct LoadGuard<'a>(&'a LoadGate);
+
+impl Drop for LoadGuard<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.state.get();
+        state.active.pop();
+        {
+            // OnceLock itself permits a retry after a panic. The parser does not:
+            // wake all waiters and fail closed until the caller replaces the Pdf.
+            state.failed |= std::thread::panicking();
+            if state.active.is_empty() {
+                state.owner = None;
+            }
+            self.0.ready.notify_all();
+        }
     }
 }
 
@@ -231,23 +251,5 @@ mod tests {
         }
         assert!(gate.enter(ObjectIdentifier::new(1, 0)).is_none());
         assert!(gate.enter(ObjectIdentifier::new(3, 0)).is_none());
-    }
-}
-
-pub(crate) struct LoadGuard<'a>(&'a LoadGate);
-
-impl Drop for LoadGuard<'_> {
-    fn drop(&mut self) {
-        let mut state = self.0.state.get();
-        state.active.pop();
-        {
-            // OnceLock itself permits a retry after a panic. The parser does not:
-            // wake all waiters and fail closed until the caller replaces the Pdf.
-            state.failed |= std::thread::panicking();
-            if state.active.is_empty() {
-                state.owner = None;
-            }
-            self.0.ready.notify_all();
-        }
     }
 }

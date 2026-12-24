@@ -32,7 +32,6 @@ impl<'a> Array<'a> {
     }
 
     /// Returns an iterator over the resolved objects of the array.
-    #[allow(private_bounds, reason = "users shouldn't be able to implement `ObjectLike` for custom objects.")]
     pub fn iter<T>(&self) -> ResolvedArrayIter<'a, T>
     where
         T: ObjectLike<'a>,
@@ -165,7 +164,7 @@ where
     type Item = T;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.flex_iter.next::<T>()
+        self.flex_iter.next_item::<T>()
     }
 }
 
@@ -180,10 +179,8 @@ impl<'a> FlexArrayIter<'a> {
         Self { reader: Reader::new(data), ctx: ctx.clone() }
     }
 
-    #[allow(private_bounds, reason = "users shouldn't be able to implement `ObjectLike` for custom objects.")]
-    #[allow(clippy::should_implement_trait)]
     /// Try reading the next item as a specific object from the array.
-    pub fn next<T: ObjectLike<'a>>(&mut self) -> Option<T> {
+    pub fn next_item<T: ObjectLike<'a>>(&mut self) -> Option<T> {
         self.reader.skip_white_spaces_and_comments();
 
         if !self.reader.at_end() {

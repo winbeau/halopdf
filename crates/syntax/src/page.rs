@@ -8,7 +8,10 @@ use crate::object::Name;
 use crate::object::Rect;
 use crate::object::Stream;
 use crate::object::array::ArrayIter;
-use crate::object::dict::keys::*;
+use crate::object::dict::keys::{
+    COLORSPACE, CONTENTS, CROP_BOX, EXT_G_STATE, FONT, KIDS, MEDIA_BOX, PAGES, PATTERN, PROPERTIES, RESOURCES, ROTATE, SHADING, TYPE, USER_UNIT,
+    XOBJECT,
+};
 use crate::object::stream::Incremental;
 use crate::object::{MaybeRef, Object, ObjectLike};
 use crate::reader::ReaderContext;
@@ -712,15 +715,6 @@ impl<'a> Resources<'a> {
         Self::new(resources, Some(parent), &ctx)
     }
 
-    // PdfCraft patch: page-tree inheritance stops at any present Resources dictionary.
-    fn for_page(resources: Option<Dict<'a>>, parent: Self) -> Self {
-        let properties = resources.as_ref().map_or_else(|| parent.properties.clone(), |dict| dict.get::<Dict<'_>>(PROPERTIES).unwrap_or_default());
-        let mut result = Self::from_parent(resources.unwrap_or_default(), parent);
-        result.properties = properties.clone();
-        result.page_properties = properties;
-        result
-    }
-
     /// Create form resources, using page Properties only when Resources is absent.
     /// Other resource categories retain their existing parent-chain lookup.
     // PdfCraft patch: ISO 32000-2, 7.8.3 and Table 93 require the page origin.
@@ -914,7 +908,7 @@ mod page_tree_tests {
         let pdf = Pdf::new_with_limits(pdf_bytes(&objects), limits).unwrap();
         assert_eq!(pdf.pages().len(), 1);
         let page = &pdf.pages()[0];
-        assert_eq!(page.raw().obj_id().unwrap().obj_number, (depth + 2) as i32);
+        assert_eq!(page.raw().obj_id().unwrap().obj_number, depth + 2);
         let media = page.media_box();
         assert_eq!((media.x0, media.y0, media.x1, media.y1), (0.0, 0.0, 300.0, 400.0));
         let crop = page.crop_box();

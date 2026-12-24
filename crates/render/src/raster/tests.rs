@@ -4283,7 +4283,7 @@ fn nesting_at_the_cap_fits_a_512_kib_stack() {
                 next = match object {
                     Object::Array(array) => {
                         assert_eq!(array.raw_iter().count(), 1, "{kind}: raw_iter");
-                        assert!(array.flex_iter().next::<Object<'_>>().is_some(), "{kind}: flex_iter");
+                        assert!(array.flex_iter().next_item::<Object<'_>>().is_some(), "{kind}: flex_iter");
                         array.iter::<Object<'_>>().next()
                     }
                     Object::Dict(dict) => dict.get::<Object<'_>>("N"),
@@ -4313,7 +4313,7 @@ fn inline_images_with_ei_in_their_data_parse_in_linear_time() {
     std::thread::spawn(move || {
         let mut iter = halopdf_raster::halopdf_syntax::content::TypedIter::new(&content);
         let mut ops = 0usize;
-        while iter.next().is_some() {
+        while iter.next_op().is_some() {
             ops += 1;
         }
         let _ = tx.send(ops);

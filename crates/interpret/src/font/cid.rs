@@ -681,7 +681,7 @@ fn read_widths(arr: &Array<'_>) -> Option<HashMap<u32, f32>> {
     let mut iter = arr.flex_iter();
 
     loop {
-        if let Some((mut first, range)) = iter.next::<(u32, Array<'_>)>() {
+        if let Some((mut first, range)) = iter.next_item::<(u32, Array<'_>)>() {
             for width in range.iter::<f32>() {
                 if first > MAX_CID {
                     break;
@@ -689,7 +689,7 @@ fn read_widths(arr: &Array<'_>) -> Option<HashMap<u32, f32>> {
                 map.insert(first, width);
                 first = first.checked_add(1)?;
             }
-        } else if let Some((first, second, width)) = iter.next::<(u32, u32, f32)>() {
+        } else if let Some((first, second, width)) = iter.next_item::<(u32, u32, f32)>() {
             // PdfCraft patch: CIDs stop at 65535. A corrupt range such as
             // `0 4294967295 500` inserted billions of entries (found by fuzzing).
             for i in first..=second.min(MAX_CID) {
@@ -708,7 +708,7 @@ fn read_widths2(arr: &Array<'_>) -> Option<HashMap<u32, [f32; 3]>> {
     let mut iter = arr.flex_iter();
 
     loop {
-        if let Some((mut first, range)) = iter.next::<(u32, Array<'_>)>() {
+        if let Some((mut first, range)) = iter.next_item::<(u32, Array<'_>)>() {
             let mut iter = range.iter::<f32>();
 
             while let Some(w) = iter.next() {
@@ -723,7 +723,7 @@ fn read_widths2(arr: &Array<'_>) -> Option<HashMap<u32, [f32; 3]>> {
                 map.insert(first, [w, v1, v2]);
                 first = first.checked_add(1)?;
             }
-        } else if let Some((first, second, w, v1, v2)) = iter.next::<(u32, u32, f32, f32, f32)>() {
+        } else if let Some((first, second, w, v1, v2)) = iter.next_item::<(u32, u32, f32, f32, f32)>() {
             // PdfCraft patch: as in `read_widths`.
             for i in first..=second.min(MAX_CID) {
                 map.insert(i, [w, v1, v2]);

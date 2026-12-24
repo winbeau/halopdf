@@ -127,7 +127,7 @@ fn content(data: &[u8]) -> Vec<Tok> {
 fn hayro(data: &[u8]) -> Vec<Tok> {
     let mut iter = UntypedIter::new(data);
     let mut out = Vec::new();
-    while let Some(instr) = iter.next() {
+    while let Some(instr) = iter.next_op() {
         out.push(Tok { op: String::from_utf8_lossy(instr.operator).into_owned(), operands: instr.operands().map(norm_hayro).collect() });
     }
     out
@@ -138,7 +138,7 @@ fn hayro(data: &[u8]) -> Vec<Tok> {
 fn hayro_typed_len(data: &[u8]) -> usize {
     let mut iter = TypedIter::new(data);
     let mut n = 0;
-    while iter.next().is_some() {
+    while iter.next_op().is_some() {
         n += 1;
     }
     n
@@ -206,7 +206,7 @@ fn surplus_operands_are_read_from_the_end_by_hayro_and_either_way_by_the_content
     assert_eq!(tc.num(0), Some(0.0), "the i-th from the front");
     let mut iter = TypedIter::new(data);
     let mut typed_tc = None;
-    while let Some(instr) = iter.next() {
+    while let Some(instr) = iter.next_op() {
         if let TypedInstruction::CharacterSpacing(c) = instr {
             typed_tc = Some(c.0.as_f64());
         }
@@ -307,7 +307,7 @@ fn inline_bytes(data: &[u8]) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
     let c = parsed.ops.iter().find_map(|op| op.inline.as_ref().map(|(_, d)| d.clone()));
     let mut iter = UntypedIter::new(data);
     let mut h = None;
-    while let Some(instr) = iter.next() {
+    while let Some(instr) = iter.next_op() {
         if let Some(HObject::Stream(s)) = instr.operands().next() {
             h = Some(s.raw_data().to_vec());
             break;

@@ -187,11 +187,11 @@ impl ColorSpaceType {
             return Self::new_from_name(&name);
         } else if let Object::Array(color_array) = object {
             let mut iter = color_array.flex_iter();
-            let name = iter.next::<Name<'_>>()?;
+            let name = iter.next_item::<Name<'_>>()?;
 
             match name.deref() {
                 ICC_BASED => {
-                    let icc_stream = iter.next::<Stream<'_>>()?;
+                    let icc_stream = iter.next_item::<Stream<'_>>()?;
                     let dict = icc_stream.dict();
                     let num_components = dict.get::<usize>(N)?;
 
@@ -230,18 +230,18 @@ impl ColorSpaceType {
                 }
                 CALCMYK => return Some(Self::DeviceCmyk),
                 CALGRAY => {
-                    let cal_dict = iter.next::<Dict<'_>>()?;
+                    let cal_dict = iter.next_item::<Dict<'_>>()?;
                     return Some(Self::CalGray(CalGray::new(&cal_dict)?));
                 }
                 CALRGB => {
-                    let cal_dict = iter.next::<Dict<'_>>()?;
+                    let cal_dict = iter.next_item::<Dict<'_>>()?;
                     return Some(Self::CalRgb(CalRgb::new(&cal_dict)?));
                 }
                 DEVICE_RGB | RGB => return Some(Self::DeviceRgb),
                 DEVICE_GRAY | G => return Some(Self::DeviceGray),
                 DEVICE_CMYK | CMYK => return Some(Self::DeviceCmyk),
                 LAB => {
-                    let lab_dict = iter.next::<Dict<'_>>()?;
+                    let lab_dict = iter.next_item::<Dict<'_>>()?;
                     return Some(Self::Lab(Lab::new(&lab_dict)?));
                 }
                 INDEXED | I => {
@@ -256,7 +256,7 @@ impl ColorSpaceType {
                 PATTERN => {
                     // PdfCraft patch (72): the family is already read. Reading a name here too took
                     // the underlying space when it was a name or a reference.
-                    let cs = iter.next::<Object<'_>>().and_then(|o| ColorSpace::within(o, cache, depth + 1)).unwrap_or(ColorSpace::device_rgb());
+                    let cs = iter.next_item::<Object<'_>>().and_then(|o| ColorSpace::within(o, cache, depth + 1)).unwrap_or(ColorSpace::device_rgb());
                     return Some(Self::Pattern(cs));
                 }
                 _ => {
@@ -301,7 +301,7 @@ impl ColorSpace {
     /// handle it (see `Indexed::new`). Every other space is read as by `new`.
     pub(crate) fn new_allowing_tableless(object: Object<'_>, cache: &Cache) -> Option<Self> {
         if let Object::Array(array) = &object
-            && array.flex_iter().next::<Name<'_>>().is_some_and(|family| matches!(family.deref(), INDEXED | I))
+            && array.flex_iter().next_item::<Name<'_>>().is_some_and(|family| matches!(family.deref(), INDEXED | I))
         {
             return Indexed::new(array, cache, 0, true).map(|indexed| Self(Arc::new(ColorSpaceType::Indexed(indexed))));
         }
@@ -479,7 +479,7 @@ impl DeviceFamily {
     pub(crate) fn of_object(object: &Object<'_>) -> Option<Self> {
         match object {
             Object::Name(name) => Self::of_name(name),
-            Object::Array(array) => array.flex_iter().next::<Name<'_>>().and_then(|name| Self::of_name(&name)),
+            Object::Array(array) => array.flex_iter().next_item::<Name<'_>>().and_then(|name| Self::of_name(&name)),
             _ => None,
         }
     }
@@ -999,9 +999,9 @@ impl Indexed {
     fn new(array: &Array<'_>, cache: &Cache, depth: u32, allow_tableless: bool) -> Option<Self> {
         let mut iter = array.flex_iter();
         // Skip name
-        let _ = iter.next::<Name<'_>>()?;
-        let base_color_space = ColorSpace::within(iter.next::<Object<'_>>()?, cache, depth + 1)?;
-        let (hival, hival_recovered) = indexed_hival(iter.next::<object::Number>()?)?;
+        let _ = iter.next_item::<Name<'_>>()?;
+        let base_color_space = ColorSpace::within(iter.next_item::<Object<'_>>()?, cache, depth + 1)?;
+        let (hival, hival_recovered) = indexed_hival(iter.next_item::<object::Number>()?)?;
 
         // At most 255 components (a `u8`), and at most 256 entries.
         let num_components = usize::from(base_color_space.num_components());
@@ -1010,7 +1010,7 @@ impl Indexed {
         // PdfCraft patch (80): read once and then by type, so a string lookup given by an
         // indirect reference is found (a failed stream read had already consumed the
         // reference).
-        let data = iter.next::<Object<'_>>().and_then(|o| indexed_lookup(o, cache));
+        let data = iter.next_item::<Object<'_>>().and_then(|o| indexed_lookup(o, cache));
         let tableless = data.is_none();
         if tableless && !allow_tableless {
             return None;
@@ -1049,11 +1049,11 @@ pub(crate) fn has_unusable_hival(object: &Object<'_>) -> bool {
         return false;
     };
     let mut iter = array.flex_iter();
-    if !iter.next::<Name<'_>>().is_some_and(|family| matches!(family.deref(), INDEXED | I)) {
+    if !iter.next_item::<Name<'_>>().is_some_and(|family| matches!(family.deref(), INDEXED | I)) {
         return false;
     }
-    let _base = iter.next::<Object<'_>>();
-    iter.next::<object::Number>().and_then(indexed_hival).is_none()
+    let _base = iter.next_item::<Object<'_>>();
+    iter.next_item::<object::Number>().and_then(indexed_hival).is_none()
 }
 
 /// PdfCraft patch (80): an Indexed space's lookup table, a byte string or a stream (ISO 32000-2
@@ -1125,12 +1125,12 @@ impl Separation {
     fn new(array: &Array<'_>, cache: &Cache, depth: u32) -> Option<Self> {
         let mut iter = array.flex_iter();
         // Skip `/Separation`
-        let _ = iter.next::<Name<'_>>()?;
-        let name = iter.next::<Name<'_>>()?;
-        let alternate_space = ColorSpace::within(iter.next::<Object<'_>>()?, cache, depth + 1)?;
+        let _ = iter.next_item::<Name<'_>>()?;
+        let name = iter.next_item::<Name<'_>>()?;
+        let alternate_space = ColorSpace::within(iter.next_item::<Object<'_>>()?, cache, depth + 1)?;
         // PdfCraft patch (55): an unreadable tint transform keeps the space (see
         // `eval_tint_transform`).
-        let tint_transform = iter.next::<Object<'_>>().and_then(|f| Function::new(&f));
+        let tint_transform = iter.next_item::<Object<'_>>().and_then(|f| Function::new(&f));
         let is_none_separation = name.as_str() == "None";
         let colorant = Colorant::from_name(name.deref());
         // PdfCraft patch (66): `All` names every colourant of the output device at once
@@ -1182,15 +1182,15 @@ impl DeviceN {
     fn new(array: &Array<'_>, cache: &Cache, depth: u32) -> Option<Self> {
         let mut iter = array.flex_iter();
         // Skip `/DeviceN`
-        let _ = iter.next::<Name<'_>>()?;
+        let _ = iter.next_item::<Name<'_>>()?;
         // Skip `Name`.
-        let names = iter.next::<Array<'_>>()?.iter::<Name<'_>>().collect::<Vec<_>>();
+        let names = iter.next_item::<Array<'_>>()?.iter::<Name<'_>>().collect::<Vec<_>>();
         let num_components = u8::try_from(names.len()).ok()?;
         let all_none = names.iter().all(|n| n.as_str() == "None");
-        let alternate_space = ColorSpace::within(iter.next::<Object<'_>>()?, cache, depth + 1)?;
+        let alternate_space = ColorSpace::within(iter.next_item::<Object<'_>>()?, cache, depth + 1)?;
         // PdfCraft patch (55): an unreadable tint transform keeps the space (see
         // `eval_tint_transform`).
-        let tint_transform = iter.next::<Object<'_>>().and_then(|f| Function::new(&f));
+        let tint_transform = iter.next_item::<Object<'_>>().and_then(|f| Function::new(&f));
 
         if num_components == 0 {
             return None;
