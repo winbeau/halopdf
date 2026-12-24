@@ -1387,17 +1387,10 @@ name = "craft-draw"
 version = "0.1.0"
 dependencies = [
  "craft-behavior",
- "craft-color-ui",
- "craft-host",
- "craft-i18n",
  "craft-keymap",
- "craft-settings",
  "craft-theme",
  "craft-ui",
  "egui",
- "kurbo 0.13.1",
- "serde",
- "serde_json",
 ]
 
 [[package]]

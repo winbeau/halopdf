@@ -1,8 +1,6 @@
-//! Vector and shape tools: gradient editing, the Pen and path editing, strokes and corners, shapes, slices, artboards and connectors, Crop and Perspective Crop, Free Transform, measure, symmetry and brush presets.
+//! The box that moves, resizes and turns an object on the canvas, and the quad that marks a page seen at an angle: `ui`.
 #![warn(missing_docs)]
 
-pub mod geometry;
-pub mod stroke;
 #[cfg(feature = "ui")]
 pub mod ui;
 

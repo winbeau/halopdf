@@ -471,18 +471,6 @@ impl Component for PerspectiveCropQuad<'_> {
     }
 }
 
-/// Four points in quad order: clockwise on screen about their centre, starting at the smallest x + y (the top left of
-/// an upright box).
-pub fn ordered(points: [Point; 4]) -> [Point; 4] {
-    let c = Point::new(points.iter().map(|p| p.x).sum::<f64>() / 4.0, points.iter().map(|p| p.y).sum::<f64>() / 4.0);
-    let mut v = points;
-    // y grows downwards, so an increasing angle runs clockwise on screen.
-    v.sort_by(|a, b| (a.y - c.y).atan2(a.x - c.x).total_cmp(&(b.y - c.y).atan2(b.x - c.x)));
-    let first = (0..4).min_by(|&i, &j| (v[i].x + v[i].y).total_cmp(&(v[j].x + v[j].y))).unwrap_or(0);
-    v.rotate_left(first);
-    v
-}
-
 /// Whether `q` (top left, top right, bottom right, bottom left of the crop it maps onto) is a usable perspective crop
 /// quad: finite, strictly convex in either winding, every corner angle above about 0.06 degrees and at least one
 /// unit^2 in area. A quad wound counter-clockwise on screen (a box flipped on one axis) applies mirrored.
