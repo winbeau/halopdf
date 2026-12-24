@@ -608,8 +608,8 @@ fn control_polygon_length(path: &BezPath) -> (f64, usize) {
 }
 
 /// PdfCraft patch: how far, in user space, drawing may place geometry outside a path's exact
-/// outline. vello expands strokes to a tolerance of at most 0.25 user units (`TOL / max(|a|, |d|,
-/// 1)` in vello_common's `flatten::stroke`), and kurbo approximates round joins and caps to 1e-3.
+/// outline. [`Canvas`] expands strokes to a tolerance of at most 0.25 user units, and kurbo
+/// approximates round joins and caps to 1e-3.
 /// Fills are flattened into chords, which stay inside the outline's bounds.
 const DRAW_SLACK: f64 = 0.5;
 
@@ -836,7 +836,7 @@ pub(crate) struct Renderer {
     pub(crate) scaler: Scaler,
     /// PdfCraft patch: low-detail preview render (see `InterpreterSettings::preview`).
     pub(crate) preview: bool,
-    // TODO: Remove this once vello_cpu bug with non-transparent images is fixed
+    // vello_cpu 0.0.8 painted an opaque image without the mask or blend mode; 0.5 no longer does.
     image_transparency_stack: Vec<bool>,
     /// PdfCraft patch (27): set while this renderer draws one ink pass of a group blending
     /// in `DeviceCMYK` (see [`Renderer::draw_isolated_cmyk_group`]).
@@ -1480,7 +1480,7 @@ impl Renderer {
             erase_groups: 0,
             knockout_passes: Vec::new(),
         };
-        // The pass draws inside a layer of its own. On the bare canvas, vello_cpu fills a tile
+        // The pass draws inside a layer of its own. On the bare canvas, vello_cpu 0.0.8 filled a tile
         // that a paint covers completely without the blend mode, so the middle of a group wider
         // than about two tiles lost its blend (#3777).
         renderer.ctx.push_layer(None, None, None);
@@ -1674,12 +1674,13 @@ impl Renderer {
 
                         // PdfCraft patch (backport of hayro 0.8): axial and radial shadings
                         // become native gradients instead of a texture sampled pixel by pixel.
-                        // Upstream also shifts by half a pixel for vello_cpu 0.3; 0.0.8 already
-                        // evaluates gradients at pixel centres, like the texture below.
-                        // PdfCraft patch (#2128): vello_cpu 0.0.8 copies an opaque gradient
+                        // Upstream also shifts by half a pixel; vello_cpu evaluates gradients at
+                        // pixel centres, like the texture below.
+                        // PdfCraft patch (#2128): vello_cpu 0.0.8 copied an opaque gradient
                         // over fully covered tiles without applying the mask or blend mode, and
                         // a gradient can't be flagged transparent like the texture below, so
-                        // under a soft mask or blend mode the shading is sampled instead.
+                        // under a soft mask or blend mode the shading is sampled instead. 0.5
+                        // applies them; the shading is still sampled, so pages look as before.
                         if !self.force_images_may_have_transparency()
                             && let Some(native) = encoded.as_svg_gradient(bbox, NATIVE_GRADIENT_TOLERANCE)
                         {

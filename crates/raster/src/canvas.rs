@@ -21,6 +21,10 @@ const MAX_COVERAGE: usize = 3 << 29;
 const TILE: f64 = 4.0;
 const TILE_VALUES: usize = 16;
 
+/// What each path costs besides its coverage. vello_cpu keeps about 500 bytes for one, however small,
+/// so the budget ends at 12 million paths: they take less memory than the coverage it allows does.
+const PATH_COST: usize = 128;
+
 /// The width of the columns images are painted in, in tiles: 256 pixels.
 ///
 /// vello_cpu finds the first sample of a row and then adds the step from pixel to pixel in `f32`, so
@@ -44,7 +48,7 @@ pub struct Canvas {
     strokes: StrokeCtx,
     /// The clip paths in force, each cut to the ones before it.
     clips: Vec<Extent>,
-    /// The most coverage the scene's paths can have stored.
+    /// The most coverage the scene's paths can have stored, and [`PATH_COST`] for each.
     coverage: usize,
     max_coverage: usize,
     coverage_full: bool,
@@ -114,7 +118,7 @@ impl Canvas {
     fn draw(&mut self, extent: Extent, fill: impl Fn(&mut RenderContext)) {
         let columns = extent.x0 / COLUMN..=(extent.x1 - 1) / COLUMN;
         if columns.start() == columns.end() || !matches!(self.ctx.paint(), PaintType::Image(_)) {
-            self.coverage += extent.values();
+            self.coverage += PATH_COST + extent.values();
             fill(&mut self.ctx);
             return;
         }
@@ -123,7 +127,7 @@ impl Canvas {
             let (x0, x1) = (column * COLUMN, (column + 1) * COLUMN);
             // vello_cpu stores the right edge of a rectangle that ends between tiles in the next one.
             let clip = Extent { x0, y0: 0, x1: x1 + 1, y1: usize::MAX, edges: 0, rectangle: true };
-            self.coverage += extent.within(&clip).map_or(0, |part| part.values());
+            self.coverage += PATH_COST + extent.within(&clip).map_or(0, |part| part.values());
             self.ctx.set_transform(Affine::IDENTITY);
             self.ctx.push_clip_rect(&Rect::new(x0 as f64 * TILE, 0.0, x1 as f64 * TILE, f64::from(self.ctx.height())));
             self.ctx.set_transform(transform);
@@ -166,7 +170,7 @@ impl Canvas {
     /// be drawn into it any more either.
     pub fn push_clip_layer(&mut self, clip: &BezPath) {
         if self.has_room() {
-            self.coverage += self.painted(clip).map_or(0, |extent| extent.values());
+            self.coverage += PATH_COST + self.painted(clip).map_or(0, |extent| extent.values());
             self.ctx.push_clip_layer(clip);
         } else {
             self.push_layer(None, None, None);
@@ -481,7 +485,7 @@ fn near_segment(p: Point, a: Point, b: Point, tolerance: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Canvas, Extent, MAX_COVERAGE, TOLERANCE, expand_stroke};
+    use super::{Canvas, Extent, MAX_COVERAGE, PATH_COST, TOLERANCE, expand_stroke};
     use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, Rect, Shape, Stroke, StrokeCtx};
     use std::fmt::Write;
     use std::sync::Arc;
@@ -628,7 +632,8 @@ mod tests {
                 _ => canvas.fill_path(&path),
             }
             let stored = stored(&canvas.ctx);
-            assert!(stored <= canvas.coverage, "round {round}: {stored} values stored, {} worked out for {path:?}", canvas.coverage);
+            let worked_out = canvas.coverage.saturating_sub(PATH_COST);
+            assert!(stored <= worked_out, "round {round}: {stored} values stored, {worked_out} worked out for {path:?}");
             kept += stored;
         }
         assert!(kept > 1_000_000, "the paths do reach the canvas: {kept} values");
@@ -651,8 +656,8 @@ mod tests {
             canvas.set_transform(Affine::IDENTITY);
             canvas.fill_rect(&Rect::new(20.0, f64::from(line) * 21.7 + 46.3, 960.0, f64::from(line) * 21.7 + 47.1));
         }
-        let stored = stored(&canvas.ctx);
-        assert!(stored <= canvas.coverage && canvas.coverage < 2 * stored, "{} values worked out for {stored}", canvas.coverage);
+        let (stored, worked_out) = (stored(&canvas.ctx), canvas.coverage - 60 * 71 * PATH_COST);
+        assert!(stored <= worked_out && worked_out < 2 * stored, "{worked_out} values worked out for {stored}");
     }
 
     /// A path that paints nothing is not handed on: vello_cpu would keep a record of each.
