@@ -10,7 +10,7 @@ use craft::host::{FileFilter, WriteIntent};
 use craft::host::{PickId, PickRequest, Picked};
 #[cfg(not(target_arch = "wasm32"))]
 use craft::ui::dialog::{DialogId, PromptChoice, StandardPrompt};
-use halopdf_engine::{DocId, EditError, PagesMissing};
+use halopdf_engine::{DocId, EditError, PagesMissing, redacted_file_name, unredacted_file_name};
 
 use super::HaloPdfApp;
 #[cfg(not(target_arch = "wasm32"))]
@@ -156,14 +156,14 @@ impl HaloPdfApp {
             return false;
         };
         let (name, path, saved) = (doc.name.clone(), doc.path.clone(), doc.saved_bytes());
-        // After Apply redactions, Save asks where and proposes the name with `_Redacted`.
+        // After Apply redactions, Save asks where and proposes the name with `_Redacted`, in the interface's language.
         let redacted = self.views.get(index).is_some_and(|v| v.redactions_applied > 0);
         let not_delivered = self.views.get(index).is_some_and(|v| v.redactions_applied > v.redactions_downloaded);
-        let name = if redacted { halopdf_engine::redacted_file_name(&name) } else { name };
+        let name = if redacted { redacted_file_name(&name, tl!("_Redacted")) } else { name };
         // Undo past a saved Apply redactions brings back content that the file on disk has
         // redacted: ask where instead of writing it over that file.
         let unredacted = self.views.get(index).is_some_and(restores_saved_redactions);
-        // The restored content is not a redacted copy: propose the name without `_Redacted`, so
+        // The restored content is not a redacted copy: propose the name without `_Redacted`, in any language, so
         // the dialog's default is not the redacted file.
         let name = if unredacted && !redacted { unredacted_file_name(&name) } else { name };
         // A path read back from a recovery sidecar is not written until a save confirms it:
@@ -640,20 +640,6 @@ impl HaloPdfApp {
 /// is undone, cannot be redone, or fewer steps are in effect than were delivered.
 fn restores_saved_redactions(view: &crate::DocView) -> bool {
     view.redactions_undone_after_save > 0 || view.saved_redactions_cut_off || view.redactions_applied < view.redactions_downloaded
-}
-
-/// `name` without the `_Redacted` that [`halopdf_engine::redacted_file_name`] adds before the
-/// extension ("contract_Redacted.pdf" gives "contract.pdf"). Any other name is returned as it is.
-pub(crate) fn unredacted_file_name(name: &str) -> String {
-    let cut = name.len().saturating_sub(4);
-    let (stem, ext) = match (name.get(..cut), name.get(cut..)) {
-        (Some(stem), Some(ext)) if ext.eq_ignore_ascii_case(".pdf") => (stem, ext),
-        _ => (name, ""),
-    };
-    match stem.strip_suffix("_Redacted") {
-        Some(base) if !base.is_empty() => format!("{base}{ext}"),
-        _ => name.to_string(),
-    }
 }
 
 /// The file name of `path`, for the notice after a save.

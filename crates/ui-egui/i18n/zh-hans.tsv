@@ -636,6 +636,7 @@ ribbon tab	Review	审阅
 	Apply redactions…	应用涂黑…
 	Auto-size text to fit redaction region	自动调整文本大小以适应涂黑区域
 	Clear redaction marks	清除涂黑标记
+	_Redacted	_已涂黑
 	Find text and redact	查找文本并涂黑
 	Find text and redact…	查找文本并涂黑…
 	I understand that the redacted content is removed for good	我了解被涂黑的内容将被永久删除
@@ -1377,6 +1378,11 @@ preferences	Saving	保存
 	Shows all comments of the document in a list.	用列表显示文档里的所有批注。
 	Shows what differs between two versions of a document.	显示两个版本之间的不同。
 	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
+	Takes all the marks away; the content stays.	去掉所有标记，内容不变。
+	More for redaction	更多涂黑操作
+	Marks whole pages, or sets how the redacted areas look.	标记整页，或设置涂黑后的样子。
+@plural	{n} area to redact|{n} areas to redact	{n} 处待涂黑
+	What is marked is still in the file. Applies the marks, after asking.	标出的内容还在文件里。点按后先询问，再涂黑。
 	Removes what is marked for good.	把标出的内容永久删除。
 	Finds words, numbers or addresses and marks them.	查找词语、号码或地址，并标出来。
 	Removes hidden information such as metadata and comments.	删除隐藏的信息，例如元数据和批注。

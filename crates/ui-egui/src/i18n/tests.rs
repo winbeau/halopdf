@@ -769,6 +769,18 @@ fn the_engines_translated_errors_are_still_worded_so() {
     }
 }
 
+/// A redacted copy is told by its name, so no language may name it in a way the engine doesn't know.
+#[test]
+fn every_language_names_a_redacted_copy_as_the_engine_knows_it() {
+    for lang in Lang::all() {
+        let suffix = tr(lang, "_Redacted");
+        assert!(halopdf_engine::REDACTED_SUFFIXES.contains(&suffix), "{}: {suffix}", lang.code());
+    }
+    if let Some(zh) = Lang::from_code("zh-hans").filter(|_| catalogs_embedded()) {
+        assert_eq!(tr(zh, "_Redacted"), "_已涂黑");
+    }
+}
+
 #[test]
 fn an_error_of_the_engine_is_told_in_the_interface_language() {
     let Some(zh) = Lang::from_code("zh-hans").filter(|_| catalogs_embedded()) else { return };

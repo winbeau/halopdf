@@ -155,10 +155,10 @@ pub use halopdf_redact::codes::{CODE_SETS as REDACTION_CODE_SETS, CodeSet as Red
 pub use halopdf_redact::patterns::{
     MAX_WORDS as REDACT_MAX_WORDS, PATTERNS as REDACT_PATTERNS, Pattern as RedactPattern, find as find_pattern, word_list as redact_word_list,
 };
-pub use halopdf_redact::redacted_file_name;
 pub use halopdf_redact::sanitize::{HIDDEN, Hidden};
 pub use halopdf_redact::user_regex::{UserRegex as RedactRegex, VALIDATORS as REDACT_VALIDATORS, Validator as RedactValidator};
 pub use halopdf_redact::{Claim as RedactionClaim, Identification as RedactionIdentification};
+pub use halopdf_redact::{REDACTED_SUFFIXES, redacted_file_name, unredacted_file_name};
 pub use halopdf_sign as sign;
 pub use halopdf_sign::{SignOptions, SignatureInfo, Status as SignatureStatus, StatusCaptions, TrustStore};
 pub use halopdf_xfdf::Format as DataFormat;
