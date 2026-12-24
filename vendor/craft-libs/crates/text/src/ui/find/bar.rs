@@ -176,92 +176,105 @@ impl<'a> FindBar<'a> {
             while let Some((command, _)) = cx.take_command::<FindStep>() {
                 step = Some(command == FindStep::Previous);
             }
+            // The two fields in one column and their buttons in another, so that Tab goes from the query to what replaces
+            // it, and then to the buttons.
+            let replacing = open.as_deref().copied() == Some(true);
+            let mut submitted = false;
             Row::new().show(ui, |ui, _| {
-                let edit = TextField::search(words.find_text.clone(), Bind::given(query.clone()))
-                    .clear_button(false)
-                    .placeholder(words.find_text.clone())
-                    .select_all(to_query)
-                    .show(ui);
-                if to_query {
-                    focus::request(ui.ctx(), FocusTarget::Id(edit.response.id));
-                    // Asking again each run until the field holds focus keeps the request across the measuring run.
-                    // The field's focus sits on its text part, so the egui response of the field never reports it.
-                    if focus::is_focused(ui.ctx(), edit.response.id)
-                        && let Some(state) = state.as_deref_mut()
-                    {
-                        state.served();
-                    }
-                }
-                if let Some(value) = edit.events.value()
-                    && value != &*query
-                {
-                    query.clone_from(value);
-                    out.search = true;
-                }
-                if edit.submitted {
-                    step = Some(edit.submit_mods.shift);
-                }
-                let text = count_text(&words, &units, query.trim().is_empty(), matches, progress);
-                if !text.is_empty() {
-                    Text::new(text).show(ui);
-                }
-                if clicked(&IconButton::command(IconId::new("chevron_up"), FindStep::Previous).label(words.find_previous.clone()).show(ui)) {
-                    step = Some(true);
-                }
-                if clicked(&IconButton::command(IconId::new("chevron_down"), FindStep::Next).label(words.find_next.clone()).show(ui)) {
-                    step = Some(false);
-                }
-                if let Some(open) = open.as_deref_mut()
-                    && clicked(&IconButton::new(IconId::new("swap_horizontal")).label(words.show_replace.clone()).selected(*open).show(ui))
-                {
-                    *open = !*open;
-                }
-                let active = options.match_case || options.whole_word;
-                let button =
-                    IconButton::new(IconId::new("adjustments")).label(words.options.clone()).popup(PopupKind::Menu).selected(active).show(ui);
-                let entries = [
-                    Entry::new(BarOption::WholeWords, words.whole_words_only.clone()).checked(options.whole_word),
-                    Entry::new(BarOption::MatchCase, words.case_sensitive.clone()).checked(options.match_case),
-                ];
-                match Menu::new(words.options.clone()).opened_by(&button, Trigger::Press).pick(ui, &entries).picked {
-                    Some(BarOption::WholeWords) => {
-                        options.whole_word = !options.whole_word;
-                        out.search = true;
-                    }
-                    Some(BarOption::MatchCase) => {
-                        options.match_case = !options.match_case;
-                        out.search = true;
-                    }
-                    None => {}
-                }
-                if clicked(&IconButton::new(IconId::new("close")).label(words.close.clone()).show(ui)) {
-                    out.closed = true;
-                }
-            });
-            if let (Some(with), Some(true)) = (with.as_deref_mut(), open.as_deref().copied()) {
-                Row::new().show(ui, |ui, _| {
-                    let edit = TextField::new(words.replace_with.clone(), Bind::given(with.clone())).submits().select_all(to_with).show(ui);
-                    if to_with {
+                Stack::new().id_salt("fields").show(ui, |ui, _| {
+                    let edit = TextField::search(words.find_text.clone(), Bind::given(query.clone()))
+                        .clear_button(false)
+                        .placeholder(words.find_text.clone())
+                        .select_all(to_query)
+                        .show(ui);
+                    if to_query {
                         focus::request(ui.ctx(), FocusTarget::Id(edit.response.id));
+                        // Asking again each run until the field holds focus keeps the request across the measuring run.
+                        // The field's focus sits on its text part, so the egui response of the field never reports it.
                         if focus::is_focused(ui.ctx(), edit.response.id)
                             && let Some(state) = state.as_deref_mut()
                         {
                             state.served();
                         }
                     }
-                    if let Some(value) = edit.events.value() {
-                        with.clone_from(value);
+                    if let Some(value) = edit.events.value()
+                        && value != &*query
+                    {
+                        query.clone_from(value);
+                        out.search = true;
                     }
-                    let current = matches.current().is_some();
-                    let pressed = clicked(&Button::new(words.replace.clone()).enabled(current).show(ui));
-                    if pressed || (edit.submitted && current) {
-                        out.request = Some(FindRequest::replace(query.clone(), with.clone(), *options));
+                    if edit.submitted {
+                        step = Some(edit.submit_mods.shift);
                     }
-                    if clicked(&Button::new(words.replace_all.clone()).enabled(!query.is_empty()).show(ui)) {
-                        out.request = Some(FindRequest::replace_all(query.clone(), with.clone(), *options));
+                    if let Some(with) = with.as_deref_mut().filter(|_| replacing) {
+                        let edit = TextField::new(words.replace_with.clone(), Bind::given(with.clone())).submits().select_all(to_with).show(ui);
+                        if to_with {
+                            focus::request(ui.ctx(), FocusTarget::Id(edit.response.id));
+                            if focus::is_focused(ui.ctx(), edit.response.id)
+                                && let Some(state) = state.as_deref_mut()
+                            {
+                                state.served();
+                            }
+                        }
+                        if let Some(value) = edit.events.value() {
+                            with.clone_from(value);
+                        }
+                        submitted = edit.submitted;
                     }
                 });
-            }
+                Stack::new().id_salt("buttons").show(ui, |ui, _| {
+                    Row::new().id_salt("steps").show(ui, |ui, _| {
+                        let text = count_text(&words, &units, query.trim().is_empty(), matches, progress);
+                        if !text.is_empty() {
+                            Text::new(text).show(ui);
+                        }
+                        if clicked(&IconButton::command(IconId::new("chevron_up"), FindStep::Previous).label(words.find_previous.clone()).show(ui)) {
+                            step = Some(true);
+                        }
+                        if clicked(&IconButton::command(IconId::new("chevron_down"), FindStep::Next).label(words.find_next.clone()).show(ui)) {
+                            step = Some(false);
+                        }
+                        if let Some(open) = open.as_deref_mut()
+                            && clicked(&IconButton::new(IconId::new("swap_horizontal")).label(words.show_replace.clone()).selected(*open).show(ui))
+                        {
+                            *open = !*open;
+                        }
+                        let active = options.match_case || options.whole_word;
+                        let button =
+                            IconButton::new(IconId::new("adjustments")).label(words.options.clone()).popup(PopupKind::Menu).selected(active).show(ui);
+                        let entries = [
+                            Entry::new(BarOption::WholeWords, words.whole_words_only.clone()).checked(options.whole_word),
+                            Entry::new(BarOption::MatchCase, words.case_sensitive.clone()).checked(options.match_case),
+                        ];
+                        match Menu::new(words.options.clone()).opened_by(&button, Trigger::Press).pick(ui, &entries).picked {
+                            Some(BarOption::WholeWords) => {
+                                options.whole_word = !options.whole_word;
+                                out.search = true;
+                            }
+                            Some(BarOption::MatchCase) => {
+                                options.match_case = !options.match_case;
+                                out.search = true;
+                            }
+                            None => {}
+                        }
+                        if clicked(&IconButton::new(IconId::new("close")).label(words.close.clone()).show(ui)) {
+                            out.closed = true;
+                        }
+                    });
+                    if let Some(with) = with.as_deref().filter(|_| replacing) {
+                        Row::new().id_salt("replace").show(ui, |ui, _| {
+                            let current = matches.current().is_some();
+                            let pressed = clicked(&Button::new(words.replace.clone()).enabled(current).show(ui));
+                            if pressed || (submitted && current) {
+                                out.request = Some(FindRequest::replace(query.clone(), with.clone(), *options));
+                            }
+                            if clicked(&Button::new(words.replace_all.clone()).enabled(!query.is_empty()).show(ui)) {
+                                out.request = Some(FindRequest::replace_all(query.clone(), with.clone(), *options));
+                            }
+                        });
+                    }
+                });
+            });
             // The query field takes the Esc that clears it; an Esc a field passes on closes the bar.
             if cx.take_cancel() {
                 out.closed = true;

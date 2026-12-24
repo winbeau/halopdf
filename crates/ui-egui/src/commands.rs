@@ -553,7 +553,6 @@ impl HaloPdfApp {
                 if let Some(i) = active {
                     self.quick_tool = crate::QuickTool::EditText;
                     self.left = crate::LeftPanel::Tool("edit");
-                    self.reveal_tools();
                     self.views[i].open_replace();
                 }
             }

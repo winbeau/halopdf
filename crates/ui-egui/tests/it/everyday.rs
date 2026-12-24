@@ -78,6 +78,24 @@ fn tab_goes_from_the_password_to_its_repetition() {
     assert!(app.session.get(app.views[0].id).unwrap().info.encrypted, "Enter protects");
 }
 
+/// Tab went through the buttons beside the query first.
+#[test]
+fn tab_goes_from_what_is_looked_for_to_what_replaces_it() {
+    let mut h = harness(pdf_pages(1));
+    settle(&mut h);
+    assert!(h.execute("edit.replace"));
+    h.run_steps(4);
+    type_text(&mut h, "quick");
+    press_key(&mut h, Key::Tab, egui::Modifiers::NONE);
+    assert_eq!(focused(&h).as_deref(), Some("Replace with:"));
+    type_text(&mut h, "slow");
+    settle(&mut h);
+    press_key(&mut h, Key::Enter, egui::Modifiers::NONE);
+    settle(&mut h);
+    let texts = crate::support::drive::page_texts(h.state());
+    assert!(texts[0].contains("slow") && !texts[0].contains("quick"), "{texts:?}");
+}
+
 #[test]
 fn a_new_comment_is_on_the_text_selected_before() {
     let mut h = harness(pdf_pages(1));
