@@ -42,6 +42,13 @@
 //! allocations are checked against the [`Limits`] first.
 //! Damaged entropy-coded data stops that scan; what was decoded is kept and the caller is told
 //! through [`Decoded::damaged`].
+//!
+//! A file of under a hundred bytes can declare a frame that fills the default limits, and decoding
+//! it still renders every sample: callers that decode for a window or a preview should pass a
+//! `max_alloc` well below the default.
+//!
+//! `fuzz/` is a cargo-fuzz crate of its own; its seeds are the small streams in `fuzz/corpus/decode`
+//! and the test pictures in `vendor/craft-libs/test-data/jpeg-fuzz-seeds`.
 #![warn(missing_docs)]
 
 /// Why a stream could not be decoded.

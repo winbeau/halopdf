@@ -6,7 +6,7 @@
 //!   encodings (`ASCII85Decode`, `ASCIIHexDecode`, `RunLengthDecode`; PackBits).
 //! - [`predictor`]: TIFF horizontal differencing and the PNG row filters.
 //! - [`ccitt`]: CCITT Group 3 and Group 4 fax decoding, bounded, and Group 4 encoding.
-//! - [`jbig2`]: JBIG2 decoding through `hayro-jbig2`, bounded, and lossless encoding (generic
+//! - [`jbig2`]: JBIG2 decoding through `halopdf-jbig2`, bounded, and lossless encoding (generic
 //!   regions, symbol dictionaries, a dictionary shared by a group of images).
 //!
 //! The crate knows no container: a caller hands it bytes and parameters. A PDF `/Filter` chain

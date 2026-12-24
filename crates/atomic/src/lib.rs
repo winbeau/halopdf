@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! Crash-safe file replacement: the unified atomic save engine for the Craft suite.
+//! Crash-safe file replacement: how HaloPDF saves documents and settings.
 //!
 //! [`atomic_write`] never truncates the destination file in place. It writes a temporary file
 //! in the **same directory** as the destination, flushes it to non-volatile storage (`sync_all`),
@@ -32,6 +32,8 @@
 //! Use [`WriteOptions`] with [`NewFilePermissions::Private`] for settings or sensitive payloads.
 //! Existing destinations always stage privately and retain their original Unix mode. Restoring
 //! an already-matching mode needs no chmod, including on fixed-mode network filesystems.
+//! A stage with normal permissions can be read by others while it is written, and stays behind after
+//! a crash: choose `Private` before the first byte of anything secret, not inside the callback.
 //!
 //! ### Attributes
 //! A replaced file is the same document: its stage gets the file's extended attributes (macOS),

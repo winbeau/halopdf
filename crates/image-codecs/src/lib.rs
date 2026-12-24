@@ -1,5 +1,4 @@
-//! `halopdf-image-codecs`: symmetric, depth- and metadata-preserving codecs for
-//! flat raster image formats.
+//! Symmetric, depth- and metadata-preserving codecs for flat raster image formats.
 //!
 //! * Every format we **write** we can also **read** (see
 //!   [`ASYMMETRIC_EXCEPTIONS`] for the documented, feature-gated exception).
@@ -9,6 +8,13 @@
 //!   tells the UI exactly what an export will lose.
 //! * APIs use bytes or caller-provided readers, with no ambient filesystem access,
 //!   and build for `wasm32-unknown-unknown`. Decoders enforce [`Limits`].
+//!
+//! Conversions between colour models here (CMYK to RGB, RGB to gray) are plain formulas; `halopdf-cms`
+//! converts through profiles. JPEG is written with `jpeg-encoder`, whose notices are in this crate's
+//! `NOTICE` and have to go with the program.
+//!
+//! With the `corpus` feature the tests also read the PngSuite pictures from `corpus/pngsuite` at the
+//! repository's root; `tests/it/common/pngsuite.tsv` names the archive and every file with its SHA-256.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]

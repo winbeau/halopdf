@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! Colour management for the Craft suite: a pure-Rust ICC v2/v4 colour management module.
+//! Colour management: a pure-Rust ICC v2/v4 colour management module.
 //!
 //! * [`Profile`] parses ICC profiles (matrix/TRC RGB, gray TRC, `mft1`/`mft2`/`mAB `/`mBA `
 //!   LUT profiles incl. CMYK↔Lab, `curv`/`para` curves) and writes ICC v4 profiles.
@@ -13,6 +13,33 @@
 //!
 //! Implemented from the public ICC.1:2010 (v4.3) and ICC.1:2001-04 (v2) specifications,
 //! CIE 15, and Adobe's published black point compensation paper.
+//!
+//! # The built-in profiles
+//!
+//! They are all made by this crate and CC0-1.0. Their descriptions and copyright texts keep the
+//! PhotoCraft and craft-cms names they were first published with: they are embedded in users' files,
+//! which must go on matching byte for byte. **Do not rename them.**
+//!
+//! `profiles/photocraft-coated-cmyk.icc` comes from a Yule–Nielsen modified Neugebauer model of the 16
+//! overprints with the Lab aims of ISO 12647-2 for coated paper ([`synth`]): plausible, not measured.
+//! `profiles/craft-coated-fogra39.icc` reproduces Coated FOGRA39 and ISO Coated v2: the same model
+//! fitted to the 1617 patches of Fogra's FOGRA39 data, corrected by a kernel regression of what
+//! remained (mean ΔE00 0.07 against the patches, 0.53 at most). The tests make both again and compare
+//! them; to write them anew:
+//!
+//! ```sh
+//! CRAFT_CMS_REGEN_PROFILES=1 cargo test -p halopdf-cms --release -- integration::regen integration::fogra39
+//! ```
+//!
+//! # Evaluation
+//!
+//! Float buffers go through the exact pipeline unless [`TransformOptions::precise_float`] is off.
+//! Integer buffers use tables: chains of matrices and curves one table per input and output, chains with
+//! a colour table a device link of 33³ nodes (17⁴ for four inputs). Except in absolute colorimetric, the
+//! source's device white comes out as exactly the destination's on every path.
+//!
+//! Not implemented: `mpet` tags, named colour, device-link and abstract profiles as end points of a
+//! transform, and Adobe's curve fit for black point compensation of ill-behaved profiles.
 #![forbid(unsafe_code)]
 
 pub mod builtin;

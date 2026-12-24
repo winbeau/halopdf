@@ -1,4 +1,4 @@
-//! TIFF / IFD reading and writing for the Craft apps (moved from LightCraft's `lightcraft-tiff`).
+//! TIFF / IFD reading and writing.
 //!
 //! - [`Tiff::parse`] reads classic TIFF and BigTIFF in both byte orders, following the IFD chain,
 //!   `SubIFDs`, and the Exif / GPS / Interoperability IFD pointers. All field types of TIFF 6.0,
@@ -13,6 +13,8 @@
 //! detected, nesting depth / IFD count are limited, at most 65,536 directory entry slots are read
 //! across the main chain and child IFDs, and decoded value bytes are capped relative to the input
 //! size (so overlapping tables cannot multiply entry-vector allocations without bound).
+//! [`Tiff::parse_with_status`] also says whether anything was left out: truncated tables, skipped
+//! values, unresolved pointers or an incomplete chain.
 //!
 //! Sources: TIFF 6.0 specification (Adobe, 1992), TIFF Technical Note / supplements, the BigTIFF
 //! design notes (AWare Systems), Adobe DNG specification 1.7 (tag numbers), CIPA DC-008 (Exif 2.32).

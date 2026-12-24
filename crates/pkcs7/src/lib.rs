@@ -21,6 +21,10 @@
 //! What a signature means for a document or a message (which bytes it covers, what changed
 //! after it, whom the reader trusts) is the caller's.
 //!
+//! Weak algorithms are read, not refused, because old signed documents use them:
+//! [`DigestAlg::weakness`] and [`PublicKey::weakness`] say when one is weak. A certificate extension
+//! that is present but unreadable restricts: an unreadable key usage allows no usage.
+//!
 //! Input is hostile: nesting is bounded, lengths are checked against what is there, and
 //! nothing here panics on any bytes.
 
