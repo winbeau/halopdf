@@ -7,6 +7,12 @@ pub mod tiffgen;
 
 use craft_image_codecs::*;
 
+/// `CRAFT_HOSTILE_DIVISOR`: 1/N of the hostile inputs. A value that is not a whole number above zero panics.
+pub fn hostile_divisor() -> usize {
+    let Ok(value) = std::env::var("CRAFT_HOSTILE_DIVISOR") else { return 1 };
+    value.trim().parse().ok().filter(|n| *n > 0).unwrap_or_else(|| panic!("CRAFT_HOSTILE_DIVISOR is not a whole number above zero: {value:?}"))
+}
+
 /// SplitMix64 — tiny deterministic PRNG.
 pub struct Rng(u64);
 

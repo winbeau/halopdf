@@ -66,7 +66,6 @@ craft-wordmodel = { workspace = true, optional = true }
 craft-xml = { workspace = true, optional = true }
 craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
-craft-dds = { workspace = true, optional = true }
 craft-cloud-ui = { workspace = true, optional = true }
 craft-xfdf = { workspace = true, optional = true }
 
@@ -148,9 +147,6 @@ codepage = ["dep:craft-codepage"]
 color-ui = ["dep:craft-color-ui", "keymap", "settings", "window", "platform"]
 
 csv = ["dep:craft-csv"]
-
-dds = ["dep:craft-dds"]
-dds-parallel = ["dds", "craft-dds/parallel"]
 
 dialogs = ["dep:craft-dialogs", "browse"] # native only: rfd's folder picker and file paths
 

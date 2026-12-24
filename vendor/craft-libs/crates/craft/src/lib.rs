@@ -21,8 +21,6 @@ pub use craft_codepage as codepage;
 pub use craft_color_ui as color_ui;
 #[cfg(feature = "csv")]
 pub use craft_csv as csv;
-#[cfg(feature = "dds")]
-pub use craft_dds as dds;
 #[cfg(feature = "dialogs")]
 pub use craft_dialogs as dialogs;
 #[cfg(feature = "docpath")]

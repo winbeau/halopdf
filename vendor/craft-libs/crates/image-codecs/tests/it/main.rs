@@ -3,16 +3,9 @@
 mod bmp_resolution;
 mod camera_raw;
 mod common;
-mod dds;
-mod dds_oracle;
-mod dds_write;
 mod decode_warnings;
-mod deep_exr;
 mod detect_caps;
-mod dpx;
-mod exr_multipart;
 mod fidelity;
-mod jpegls_oracle;
 mod limits;
 mod malformed;
 mod metadata;
@@ -35,6 +28,5 @@ mod tiff_pyramid;
 mod tiff_regressions;
 mod tiff_ycbcr;
 mod webp_lossy;
-mod xpm;
 
 mod jxl;

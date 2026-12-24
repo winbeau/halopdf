@@ -52,7 +52,7 @@ fn truncated_files_mostly_error() {
     // Chopping off the second half must not silently succeed for formats
     // with length-checked rasters.
     for (f, bytes) in samples() {
-        if matches!(f, Format::Png | Format::Pnm | Format::Fits | Format::Dpx | Format::Qoi | Format::OpenExr | Format::Tiff | Format::Bmp) {
+        if matches!(f, Format::Png | Format::Pnm | Format::Qoi | Format::Tiff | Format::Bmp) {
             let r = decode_as_with(f, &bytes[..bytes.len() / 2], &tight());
             assert!(r.is_err(), "{f:?} decoded half a file");
         }
@@ -69,7 +69,7 @@ fn truncated_files_mostly_error() {
 #[test]
 fn bit_flips_never_panic() {
     // CRAFT_HOSTILE_DIVISOR=N (pull requests) runs 1/N of the flips.
-    let rounds = 150usize.div_ceil(craft_media_testkit::hostile::divisor());
+    let rounds = 150usize.div_ceil(common::hostile_divisor());
     let mut rng = common::Rng::new(42);
     for (f, bytes) in samples() {
         for _ in 0..rounds {
@@ -88,7 +88,7 @@ fn bit_flips_never_panic() {
 fn byte_overwrites_in_header_never_panic() {
     // CRAFT_HOSTILE_DIVISOR=N (pull requests) overwrites every N-th byte, from a different offset
     // for each sample, so the samples together still reach every header position.
-    let step = craft_media_testkit::hostile::divisor();
+    let step = common::hostile_divisor();
     for (k, (f, bytes)) in samples().into_iter().enumerate() {
         for i in (0..bytes.len().min(64)).filter(|i| (i + k) % step == 0) {
             for v in [0x00, 0x7F, 0xFF] {
