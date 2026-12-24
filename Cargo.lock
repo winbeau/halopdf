@@ -1216,7 +1216,10 @@ dependencies = [
 
 [[package]]
 name = "craft-codepage"
-version = "0.1.0"
+version = "0.23.1"
+dependencies = [
+ "encoding_rs",
+]
 
 [[package]]
 name = "craft-color-ui"
@@ -1278,7 +1281,7 @@ dependencies = [
 
 [[package]]
 name = "craft-docx"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "chrono",
  "craft-drawingml",
@@ -1286,10 +1289,14 @@ dependencies = [
  "craft-opc",
  "craft-wordmodel",
  "craft-xml",
+ "image",
  "log",
+ "proptest",
  "quick-xml 0.41.0",
+ "serde_json",
  "thiserror 2.0.21",
  "unicode-bidi",
+ "zip",
 ]
 
 [[package]]
@@ -1305,18 +1312,19 @@ dependencies = [
 
 [[package]]
 name = "craft-drawingml"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "chrono",
  "craft-xml",
  "kurbo 0.13.1",
  "log",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "craft-flow"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "craft-wordmodel",
  "image",
@@ -1459,11 +1467,13 @@ version = "0.1.0"
 
 [[package]]
 name = "craft-math"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "craft-xml",
+ "proptest",
  "roxmltree 0.21.2",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1489,12 +1499,13 @@ version = "0.1.0"
 
 [[package]]
 name = "craft-opc"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "craft-xml",
  "craft-zip",
  "log",
  "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]
@@ -1600,7 +1611,7 @@ dependencies = [
 
 [[package]]
 name = "craft-pptx"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "craft-drawingml",
  "craft-opc",
@@ -1663,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "craft-rtf"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "craft-codepage",
  "craft-flow",
@@ -1944,10 +1955,11 @@ dependencies = [
 
 [[package]]
 name = "craft-wordmodel"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "base64 0.23.1",
  "craft-math",
+ "proptest",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1963,7 +1975,7 @@ dependencies = [
 
 [[package]]
 name = "craft-xml"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "quick-xml 0.41.0",
  "thiserror 2.0.21",
@@ -1971,8 +1983,9 @@ dependencies = [
 
 [[package]]
 name = "craft-zip"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
+ "craft-zip",
  "flate2",
  "thiserror 2.0.21",
  "zip",

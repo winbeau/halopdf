@@ -17,7 +17,7 @@ doc = ["dep:craft-flow", "dep:craft-wordmodel", "dep:image"]
 [dependencies]
 craft-codepage = { workspace = true }
 # The East Asian multibyte code pages (932, 936, 949, 950).
-encoding_rs = { workspace = true }
+encoding_rs = "0.8"
 
 # The word-model reader and writer (`doc`).
 craft-flow = { workspace = true, optional = true }
