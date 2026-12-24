@@ -507,7 +507,7 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, &'static str)>
     if paragraphs.is_none() {
         out.extend([(FormatControl::Superscript, not_yet), (FormatControl::Subscript, not_yet)]);
     }
-    let part_of_several = |ed: &LineEditor| part_of(ed).is_some() && !ed.is_one_paragraph();
+    let part_of_several = |ed: &LineEditor| part_of(ed).is_some_and(|part| !part.is_empty()) && !ed.is_one_paragraph();
     if paragraphs.is_some_and(|p| !p.tidy && p.selected().is_some()) || target.paragraphs_of_page().iter().any(part_of_several) {
         out.push((FormatControl::Align, not_yet));
     }

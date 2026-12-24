@@ -15,7 +15,7 @@ use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
 use craft::behavior::value::{EditEvent, GestureId, Mixed};
 use craft::draw::ui::transform::TransformBox;
 use craft::pages::ui::PageBody;
-use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
+use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection, click_selection};
 use craft::theme::variant::Tone;
 use craft::ui::canvas_controls::SelectionOutline;
 use craft::ui::contract::{Bind, Props as _, Show as _};
@@ -95,6 +95,17 @@ pub(crate) fn selected_bytes(text: &str, selection: &TextSelection) -> Range<usi
 /// The selection of `bytes` of `text`, in chars: what [`selected_bytes`] turns back.
 pub(crate) fn char_range(text: &str, bytes: &Range<usize>) -> TextSelection {
     TextSelection::new(char_of(text, bytes.start), char_of(text, bytes.end))
+}
+
+/// The word, in chars of `text`, that a click nearest char `at` is on: on the one before `at` with `before`. Chinese and Japanese
+/// are parted by a dictionary, other writing at its spaces and signs.
+pub(crate) fn word_near(text: &str, at: usize, before: bool) -> Range<usize> {
+    let letter = |n: usize| halopdf_engine::unspaced_word(text, byte_of(text, n));
+    let on = if before { at.checked_sub(1) } else { Some(at) };
+    // At the end of the text, or before a sign, it is the word that ends there.
+    let word =
+        on.and_then(letter).or_else(|| at.checked_sub(1).filter(|_| !text.chars().nth(at).is_some_and(char::is_alphanumeric)).and_then(letter));
+    word.map_or_else(|| click_selection(text, at, before, 0..0, 2), |bytes| char_of(text, bytes.start)..char_of(text, bytes.end))
 }
 
 /// How many letters `text` has: rows and spaces come and go as it wraps elsewhere, and its letters stay.
@@ -378,6 +389,8 @@ pub struct LineEditor {
     typed: Vec<Dressed>,
     /// The box's own Undo and Redo, which starts from the text the page has.
     pub(crate) history: TypingHistory,
+    /// The word that two clicks selected, while the button is down: a drag goes on by words.
+    by_word: Option<Range<usize>>,
     /// Applied, it moves what is below it down by as much as it got longer.
     make_room: bool,
     /// Where the card with that offer is on screen. A press there doesn't leave the text.
@@ -474,6 +487,7 @@ impl LineEditor {
             form: Default::default(),
             typing: None,
             typed: Vec::new(),
+            by_word: None,
             make_room: false,
             offer: None,
         };
@@ -917,9 +931,6 @@ fn look_of_line(l: &halopdf_engine::TextLine) -> halopdf_engine::AddedText {
 /// How far beyond a closed paragraph's box its frame is caught (screen pixels), along all of it: wide enough to catch without
 /// aiming for the hairline (#2203). The hover that shows the width frame reaches as far.
 const EDGE_REACH: f32 = 8.0;
-/// How far outside its box a paragraph's width frame stands, and how far either side of its line it is caught (screen
-/// pixels): up to the letters, and not over them, where a press is for their selection.
-const WIDTH_FRAME: (f32, f32) = (4.0, 6.25);
 /// How far outside an open paragraph's frame the pointer still means the frame (screen pixels):
 /// the frame's Move cursor shows, and a press there takes hold of the box (`object_ui`).
 pub(crate) const FRAME_REACH: f32 = 8.0;
@@ -1050,7 +1061,7 @@ pub(crate) fn paragraph_controls(
     doc: &halopdf_engine::Document,
     parts: &PagePartsOutput,
     geo: PageGeometry<'_>,
-    _adding_text: bool,
+    tool: crate::QuickTool,
 ) -> Option<Edit> {
     let press = parts.press.as_ref().filter(|p| matches!(p.owner, Owner::Paragraph { .. }));
     let hovered = match parts.hovered {
@@ -1066,7 +1077,7 @@ pub(crate) fn paragraph_controls(
         open_waiting(session, doc, page, &blocks, &boxes, geo);
         press::settle(session);
         outline_closed(ui, body, session, page, (&blocks, &boxes), xf.rect.intersect(geo.viewport));
-        draw_move(ui, body, session, doc, (page, &blocks), (press, geo));
+        draw_move(ui, body, session, doc, (page, &blocks), (press, geo), tool);
         let held = blocks
             .iter()
             .enumerate()
@@ -1076,6 +1087,18 @@ pub(crate) fn paragraph_controls(
             .filter(|(p, _)| *p == page)
             .and_then(|(_, block)| blocks.get(block).zip(boxes.get(block).copied()).map(|(l, b)| (block, l, b)))
             .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l, session.stacked.get(&page).copied()).is_none());
+        // Over the letters a press is for them: the handles wait for the pointer at a side.
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        let framed = match framed {
+            Some((_, _, b)) if held.is_none() && !pointer.is_some_and(|at| press::at_side(b, at)) => {
+                if session.line_editor.as_ref().is_none_or(|ed| ed.page != page) && !session.objects.holds(page) && !session.brush.on {
+                    let line = [rect_path(doc_rect(&body.view, b))];
+                    let _ = SelectionOutline::solid(tl!("Edit text & images").to_string(), &line).show_at(ui, xf.rect.intersect(geo.viewport));
+                }
+                None
+            }
+            framed => framed,
+        };
         let mut clicked = None;
         edit = edit.or_else(|| width_frame(ui, body, session, doc, page, framed, geo, &mut clicked));
         match clicked {
@@ -1203,9 +1226,7 @@ fn width_frame(
     if open_here || session.brush.on || !has_edges(info, page) || session.objects.holds(page) {
         return None;
     }
-    let (block, l, bounds) = framed?;
-    let (outside, reach) = WIDTH_FRAME;
-    let b = bounds.expand2(vec2(outside, 0.0));
+    let (block, l, b) = framed?;
     let start = doc_rect(&body.view, b);
     let state = BoxState::from_rect(start);
     // `TransformBox::text_frame`'s rules, showing the left and right handles only, each side grabbed
@@ -1214,16 +1235,16 @@ fn width_frame(
         .with_scale(ScaleRule::Free)
         .with_aspect_linked(false)
         .with_allow(BoxAllow::new(false, false, false).with_warp(false))
-        .with_min_side(4.0 + body.view.doc_len(2.0 * outside))
+        .with_min_side(4.0)
         .with_handles(BoxHandles::Sides)
-        .with_edge_band(reach);
+        .with_edge_band(EDGE_REACH);
     let output = TransformBox::text_frame(tl!("Width").to_string(), Bind::given(state), start)
         .id(width_frame_id(ui, page, block))
         .rules(rules)
         .round_handles(true)
         .show_at(ui, body.rect);
     if let Some((_, point)) = output.clicked {
-        *clicked = Some((block, bounds.contains(body.view.to_screen(point))));
+        *clicked = Some((block, b.contains(body.view.to_screen(point))));
     }
     let after = output.edit.events.iter().find_map(|event| match event {
         EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } => Some(*after),
@@ -1361,6 +1382,36 @@ impl ParagraphHost<'_> {
             cursor.prefer_next_row = true;
         }
         cursor
+    }
+
+    /// The word at `at` on screen.
+    fn word_on(&mut self, at: Pos2) -> Range<usize> {
+        let at = self.view.to_doc(at);
+        let (offset, line) = self.hit(at);
+        let before = self.caret(offset, Some(line)).is_some_and(|caret| at.x < caret.top.x.min(caret.bottom.x));
+        word_near(&self.ed.text, offset, before)
+    }
+
+    /// Two clicks select a word of the dictionary in writing without spaces between words, where the editor takes all of it up
+    /// to a sign, and a drag from there goes on by words. `given` was the `selection` before this pass.
+    fn select_by_word(&mut self, ctx: &egui::Context, given: TextSelection, selection: &mut TextSelection) {
+        let (pressed, down, at) = ctx.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down(), i.pointer.latest_pos()));
+        let Some(at) = at.filter(|_| down) else {
+            self.ed.by_word = None;
+            return;
+        };
+        if pressed {
+            let (word, taken) = (self.word_on(at), selection.range());
+            // Three clicks can take the same letters as two would.
+            let second = !selection.is_empty() && *selection != given && given.range() != word;
+            let whole = click_selection(&self.ed.text, word.start, false, 0..0, 2);
+            self.ed.by_word = Some(word.clone()).filter(|word| second && taken == whole && *word != whole);
+        }
+        if let Some(from) = self.ed.by_word.clone() {
+            let to = self.word_on(at);
+            *selection =
+                if to.start < from.start { TextSelection::new(from.end, to.start) } else { TextSelection::new(from.start, to.end.max(from.end)) };
+        }
     }
 
     /// The screen-pixel rows `range` covers, from the galley's top left, as `(left, right, top, bottom)`.
@@ -1617,12 +1668,14 @@ fn editor_session(
                 ctx.request_repaint();
             }
         }
+        let given = selection;
         // Escape cancels and selects the paragraph's box (Acrobat); ⌘Enter and a press on the page
         // background apply.
         // The focus reveal and hit area must stay on this page, even when the paragraph extends beyond it.
         let editor = TextEditor::new(tl!("Text editing line").to_string(), &mut host, Bind::bound(&mut selection)).esc_commits(false);
         let editor = if fresh { editor.request_focus(FocusRequest::Take) } else { editor };
         let output = crate::format_text_ui::keys::show_at(editor, ui, editor_rect, &mut session.format_keys);
+        host.select_by_word(&ctx, given, &mut selection);
         let placed = matches!(host.setter, Setter::Scan(_)).then(|| host.placed());
         let galley = host.galley();
         (output, galley, placed)
@@ -2069,6 +2122,7 @@ mod tests {
             typing: None,
             typed: Vec::new(),
             history: TypingHistory::new(Typed::of(block.text.clone(), None, vec![None, None])),
+            by_word: None,
             make_room: false,
             offer: None,
         };
@@ -2339,6 +2393,7 @@ mod tests {
             extras: Extras::default(),
             extras0: Extras::default(),
             history: TypingHistory::new(Typed::of(text.into(), None, Vec::new())),
+            by_word: None,
             make_room: false,
             offer: None,
         }

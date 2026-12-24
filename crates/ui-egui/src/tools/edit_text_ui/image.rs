@@ -789,22 +789,15 @@ pub(crate) fn picture_parts(
 }
 
 /// A press that went to a picture: a click selects it, or on grouped artwork with text prepares
-/// the page so the paragraph clicked opens. A drag over the letters of such artwork that isn't selected prepares it too, and
-/// selects them; one that is selected takes its presses itself and moves.
+/// the page so the paragraph clicked opens (a drag still moves the group selected).
 pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Document, press: &PagePress, geo: PageGeometry<'_>) -> Option<Edit> {
     let Owner::Picture { index } = press.owner else { return None };
     let start = press.phase.start().filter(|s| s.button == PointerButton::Primary)?;
-    let craft::behavior::PressPhase::Release { pos, click, .. } = press.phase else { return None };
+    if !press.phase.is_click() {
+        return None;
+    }
     let page = press.page;
     let xf = session.page_xform(page, geo);
-    // Where the press went on the page. One that ended elsewhere than it began is for the letters it began on.
-    let stroke = xf.map(|xf| Stroke::before_its_paragraph(page, xf.screen_to_view(start.origin), xf.screen_to_view(pos)));
-    if !click {
-        let on_letters = |stroke: &Stroke| session.texts.get(&page).is_some_and(|text| text.glyph_at(stroke.from.0, stroke.from.1).is_some());
-        if session.line_editor.is_some() || !stroke.as_ref().is_some_and(on_letters) {
-            return None;
-        }
-    }
     (session.lying, session.open_reread) = (None, None);
     // A click on a picture leaves the paragraph that is open, as one on the paper does: on a scan the picture is the page.
     // It does no more than that when there is text to apply.
@@ -821,11 +814,9 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         let (x, y) = screen_to_user(&xf, &doc.info, page, start.origin);
         session.image_selection = None;
         session.grouped_text_click = Some((page, [x, y]));
-        session.stroke = stroke;
+        // The caret goes where the click is, once the paragraph is there.
+        session.stroke = Some(Stroke::before_its_paragraph(page, xf.screen_to_view(start.origin)));
         return Some(Edit::PrepareText { page });
-    }
-    if !click {
-        return None;
     }
     let waiting = xf.and_then(|xf| waiting_for_text(session, doc, page, &xf, start.origin));
     session.image_selection = Some(ImageSelection { waiting, ..ImageSelection::at(page, index) });

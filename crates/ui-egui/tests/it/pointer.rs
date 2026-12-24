@@ -311,6 +311,7 @@ fn rectangle_tool_over_a_link_shows_its_crosshair() {
     assert_eq!(on, off, "a drag over the link draws a rectangle, as it does off the link");
 }
 
+/// Edit text doesn't follow links: over a linked word it is text as beside it, and the frame above it moves the paragraph.
 #[test]
 fn edit_text_over_a_linked_word_offers_the_move_arrow() {
     let mut h = open(linked_text_pdf(), "150", false);
@@ -322,16 +323,20 @@ fn edit_text_over_a_linked_word_offers_the_move_arrow() {
     // One paragraph, one line: a word outside the link, then a word inside it.
     let plain = at(&h, 230.0, 303.0);
     let linked = at(&h, 60.0, 303.0);
-    let off = wait_for_cursor(&mut h, plain, |c| c == egui::CursorIcon::Move);
+    let off = wait_for_cursor(&mut h, plain, |c| c == egui::CursorIcon::Text);
     let on = cursor_at(&mut h, linked);
+    assert_eq!((on, off), (egui::CursorIcon::Text, egui::CursorIcon::Text), "the letters are there to be selected, linked or not");
     let id = h.state().views[0].id;
     let before = h.state().session.get(id).unwrap().text_blocks(0)[0].rect;
     let k = page(&h).width() / 300.0;
+    let (plain, linked) = [230.0, 60.0].map(|x| at(&h, x, before[3] as f32) - egui::vec2(0.0, 4.0)).into();
+    let off = wait_for_cursor(&mut h, plain, |c| c == egui::CursorIcon::Move);
+    let on = cursor_at(&mut h, linked);
     mouse_drag(&mut h, linked, egui::vec2(20.0 * k, 0.0));
     let after = h.state().session.get(id).unwrap().text_blocks(0)[0].rect;
-    assert_eq!(off, egui::CursorIcon::Move, "a closed paragraph offers the four-way arrow (#1717)");
-    assert!((after[0] - before[0] - 20.0).abs() < 1.5, "a drag from the linked word moves the paragraph: {before:?} → {after:?}");
-    assert_eq!(on, off, "the linked words belong to the same paragraph, and a drag there moves it too");
+    assert_eq!(off, egui::CursorIcon::Move, "a closed paragraph's frame offers the four-way arrow (#1717)");
+    assert!((after[0] - before[0] - 20.0).abs() < 1.5, "a drag from above the linked word moves the paragraph: {before:?} → {after:?}");
+    assert_eq!(on, off, "the linked words belong to the same paragraph, and a drag of its frame there moves it too");
 }
 
 #[test]
@@ -1652,8 +1657,9 @@ fn a_drag_past_a_pages_edge_under_its_open_paragraph_is_the_next_pages() {
     let line = egui::pos2(one.min.x + 60.0, one.max.y - 8.0);
     mouse_click(&mut h, line);
     assert!(h.state().views[0].session.line_editor.is_some(), "the bottom line is open");
-    let below = egui::pos2(one.min.x + 60.0, two.min.y + 3.0);
-    mouse_drag(&mut h, below, egui::vec2(200.0, 30.0));
+    // Beside page 2's own line, whose frame would take the press.
+    let below = egui::pos2(one.min.x + 98.0, two.min.y + 3.0);
+    mouse_drag(&mut h, below, egui::vec2(-70.0, 30.0));
     // What the area selection took, Delete removes.
     h.key_press(egui::Key::Delete);
     h.run_steps(4);

@@ -260,6 +260,15 @@ fn starts_list_item(row: &[usize], lines: &[TextLine]) -> bool {
     row.iter().filter_map(|i| lines.get(*i)).map(|l| l.text.trim_start()).find(|t| !t.is_empty()).is_some_and(opens_with_marker)
 }
 
+/// Whether `line` goes on in the middle of a row of Chinese or Japanese that `prev` begins. macOS writes a justified row in many
+/// text objects, each where the one before it ends; that writing has no spaces to tell that the row goes on.
+fn run_on(prev: &TextLine, line: &TextLine) -> bool {
+    let (Some(before), Some(after)) = (prev.text.chars().next_back(), line.text.chars().next()) else { return false };
+    let level = (prev.frame_origin().1 - line.frame_origin().1).abs() < line.size * 0.01;
+    let unspaced = crate::linebreak::ideographic(before) || crate::linebreak::ideographic(after);
+    level && unspaced && !before.is_whitespace() && !after.is_whitespace()
+}
+
 fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
     let mut rows: Vec<Vec<usize>> = Vec::new();
     for (i, line) in lines.iter().enumerate() {
@@ -292,6 +301,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 && (prev.origin.bt_op == line.origin.bt_op
                     || line.goes_on
                     || gap > prev.size.min(line.size) * 0.01
+                    || run_on(prev, line)
                     || !same_style(prev, line)
                     || prev.text.ends_with(char::is_whitespace)
                     || line.text.starts_with(char::is_whitespace))

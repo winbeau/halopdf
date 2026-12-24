@@ -63,12 +63,12 @@ fn frame(h: &App, place: (f64, f64, f64)) -> Pos2 {
 fn a_drag_over_closed_text_selects_it() {
     let mut h = harness();
     let before = blocks(&h);
-    let (from, to) = (at(&h, PLAIN_AT, 0.0, 0.0), at(&h, PLAIN_AT, 2.4, 0.0));
+    let (from, to) = (at(&h, PLAIN_AT, 0.0, 0.0), at(&h, PLAIN_AT, 2.25, 0.0));
     assert_eq!(cursor(&mut h, from + vec2(6.0, 0.0)), CursorIcon::Text);
-    drag(&mut h, from + vec2(1.0, 0.0), to);
+    drag(&mut h, from + vec2(4.0, 0.0), to);
     assert_eq!((selected(&h).as_str(), open(&h).as_deref()), ("Plain", Some(PLAIN)));
     // Another one, from its second row back up to its first.
-    let (from, to) = (at(&h, ROWS_AT, 3.2, 1.0), at(&h, ROWS_AT, 1.8, 0.0));
+    let (from, to) = (at(&h, ROWS_AT, 3.05, 1.0), at(&h, ROWS_AT, 1.8, 0.0));
     drag(&mut h, from, to);
     let (taken, whole) = (selected(&h).replace('\n', " "), ROWS.join(" "));
     assert!(taken.starts_with("first row") && taken.ends_with("so that") && whole.contains(&taken), "{taken:?}");
@@ -84,10 +84,10 @@ fn a_drag_over_closed_text_selects_it() {
 #[test]
 fn the_selection_follows_the_pointer() {
     let mut h = harness();
-    let from = at(&h, PLAIN_AT, 0.0, 0.0) + vec2(1.0, 0.0);
+    let from = at(&h, PLAIN_AT, 0.0, 0.0) + vec2(4.0, 0.0);
     press(&mut h, from);
     assert_eq!((open(&h).as_deref(), selected(&h).as_str()), (Some(PLAIN), ""), "open as soon as it is pressed");
-    let to = at(&h, PLAIN_AT, 2.4, 0.0);
+    let to = at(&h, PLAIN_AT, 2.25, 0.0);
     h.hover_at(to);
     h.run_steps(2);
     assert_eq!(selected(&h), "Plain");
@@ -108,17 +108,31 @@ fn the_selection_follows_the_pointer() {
 #[test]
 fn clicks_on_closed_text_go_where_they_are() {
     let mut h = harness();
-    let p = at(&h, PLAIN_AT, 2.4, 0.0);
+    let p = at(&h, PLAIN_AT, 2.25, 0.0);
     clicks(&mut h, p, 1);
     h.event(egui::Event::Text("er".into()));
     h.run_steps(4);
     assert_eq!(open(&h).unwrap(), PLAIN.replace("Plain", "Plainer"));
-    for (count, taken) in [(2, "Word"), (3, super::text_format::MIXED)] {
+    // 用Word编辑文档，很快。
+    for (x, count, taken) in [(2.0, 2, "Word"), (5.8, 2, "文档"), (2.0, 3, super::text_format::MIXED), (9.0, 3, super::text_format::MIXED)] {
         let mut h = harness();
-        let p = at(&h, MIXED_AT, 2.0, 0.0);
+        let p = at(&h, MIXED_AT, x, 0.0);
         clicks(&mut h, p, count);
-        assert_eq!(selected(&h), taken, "{count} clicks");
+        assert_eq!(selected(&h), taken, "{count} clicks at {x}");
     }
+    // A drag from the second click on goes by words.
+    let mut h = harness();
+    let (from, to) = (at(&h, MIXED_AT, 5.8, 0.0), at(&h, MIXED_AT, 3.6, 0.0));
+    clicks(&mut h, from, 1);
+    h.drag_at(from);
+    h.step();
+    assert_eq!(selected(&h), "文档");
+    h.hover_at(to);
+    h.run_steps(2);
+    assert_eq!(selected(&h), "编辑文档");
+    h.drop_at(to);
+    h.run_steps(3);
+    assert_eq!(selected(&h), "编辑文档");
 }
 
 /// With changes in another paragraph, those go on the page first, and the letters that were dragged over are selected all the
@@ -126,11 +140,11 @@ fn clicks_on_closed_text_go_where_they_are() {
 #[test]
 fn a_drag_from_a_changed_paragraph_to_another_keeps_both() {
     let mut h = harness();
-    let p = at(&h, PLAIN_AT, 2.4, 0.0);
+    let p = at(&h, PLAIN_AT, 2.25, 0.0);
     clicks(&mut h, p, 1);
     h.event(egui::Event::Text("er".into()));
     h.run_steps(4);
-    let (from, to) = (at(&h, ROWS_AT, 0.0, 1.0) + vec2(1.0, 0.0), at(&h, ROWS_AT, 3.2, 1.0));
+    let (from, to) = (at(&h, ROWS_AT, 0.0, 1.0) + vec2(4.0, 0.0), at(&h, ROWS_AT, 3.05, 1.0));
     drag(&mut h, from, to);
     assert_eq!((selected(&h).as_str(), depth(&h)), ("so that", 1));
     assert!(blocks(&h).iter().any(|block| block.editor_text == PLAIN.replace("Plain", "Plainer")));
@@ -154,7 +168,7 @@ fn the_frame_moves_a_paragraph_and_a_click_on_it_selects_its_box() {
 
     clicks(&mut h, edge, 1);
     assert!(boxed(&h) && open(&h).is_none());
-    let (from, to) = (at(&h, PLAIN_AT, 0.0, 0.0) + vec2(1.0, 0.0), at(&h, PLAIN_AT, 2.4, 0.0));
+    let (from, to) = (at(&h, PLAIN_AT, 0.0, 0.0) + vec2(4.0, 0.0), at(&h, PLAIN_AT, 2.25, 0.0));
     assert_eq!(cursor(&mut h, to), CursorIcon::Text);
     drag(&mut h, from, to);
     assert_eq!((selected(&h).as_str(), boxed(&h), depth(&h)), ("Plain", false, 0));
@@ -172,12 +186,12 @@ fn a_paragraphs_first_letter_is_not_its_edge() {
     let letters = blocks(&h).into_iter().find(|block| block.rows.len() == 3).unwrap().rect;
     let r = h.state().views[0].page_screen_rect(0).unwrap();
     let left = r.left() + letters[0] as f32 * r.width() / 400.0;
-    // Pointed at first, so that the frame with its handles is there.
+    // Pointed at first, so that the handles are there.
     let beside = egui::pos2(left - 6.0, row.y);
     assert_eq!(cursor(&mut h, beside), CursorIcon::ResizeHorizontal);
-    let first = egui::pos2(left + 3.0, row.y);
+    let first = egui::pos2(left + 4.0, row.y);
     assert_eq!(cursor(&mut h, first), CursorIcon::Text);
-    let to = at(&h, ROWS_AT, 3.2, 1.0);
+    let to = at(&h, ROWS_AT, 3.05, 1.0);
     drag(&mut h, first, to);
     assert_eq!((selected(&h).as_str(), depth(&h)), ("so that", 0));
 }
@@ -211,7 +225,7 @@ fn rects(h: &App, kind: ObjectKind) -> Vec<[f64; 4]> {
 fn recognized_words_stay_on_their_picture() {
     let mut h = scan();
     let was = rects(&h, ObjectKind::Text);
-    let (from, to) = (at(&h, WORDS_AT, 0.0, 0.0) + vec2(1.0, 0.0), at(&h, WORDS_AT, 5.2, 0.0));
+    let (from, to) = (at(&h, WORDS_AT, 0.0, 0.0) + vec2(4.0, 0.0), at(&h, WORDS_AT, 5.2, 0.0));
     assert_eq!(cursor(&mut h, from), CursorIcon::Text);
     drag(&mut h, from, to);
     assert_eq!((selected(&h).as_str(), depth(&h)), ("Recognized", 0));
@@ -284,7 +298,7 @@ fn the_frame_goes_round_the_text_of_a_turned_page() {
     let r = boxes(&h);
     assert_eq!(cursor(&mut h, r.center()), CursorIcon::Text);
     drag(&mut h, r.center(), r.center() + vec2(0.0, 60.0));
-    assert!(!selected(&h).is_empty());
+    assert_eq!((open(&h).as_deref(), depth(&h)), (Some(PLAIN), steps + 2), "over the letters it opens");
 }
 
 /// The box of which paragraph the keyboard is on.

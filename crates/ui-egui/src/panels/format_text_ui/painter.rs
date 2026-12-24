@@ -8,7 +8,7 @@
 
 use std::ops::Range;
 
-use craft::text::ui::editor::{TextSelection, click_selection};
+use craft::text::ui::editor::TextSelection;
 use halopdf_engine::{DocId, Edit, FormatNote, TextPaint, TextPlace};
 
 use super::{Current, Target, current};
@@ -94,7 +94,7 @@ pub(super) fn stretch(ed: &LineEditor, whole: bool) -> Range<usize> {
     if whole {
         return 0..ed.text.len();
     }
-    let word = click_selection(&ed.text, selection.caret, false, 0..0, 2);
+    let word = crate::edit_text_ui::word_near(&ed.text, selection.caret, false);
     selected_bytes(&ed.text, &TextSelection::new(word.start, word.end))
 }
 

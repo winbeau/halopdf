@@ -4716,7 +4716,7 @@ fn add_text_opens_a_paragraph_from_just_inside_its_edge() {
     assert!(h.state().views[0].session.content.draft.is_none(), "and starts no text box");
 }
 
-/// With Add text a paragraph dragged off its own box still moves to where the button comes up, as
+/// With Add text a paragraph dragged by its frame off its own box still moves to where the button comes up, as
 /// with Edit text. Add text acted on the page's paragraphs only while the pointer was over one, so
 /// the drag was left hanging, to land wherever the pointer next met a paragraph.
 #[test]
@@ -4728,8 +4728,9 @@ fn add_text_finishes_a_paragraph_drag_that_leaves_its_box() {
     let before = h.state().session.get(id).unwrap().text_blocks(0)[0].rect;
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let k = r.width() / 200.0;
-    let from = egui::pos2(r.left() + ((before[0] + before[2]) / 2.0) as f32 * k, r.top() + (300.0 - ((before[1] + before[3]) / 2.0) as f32) * k);
-    // The drag starts in the box (8 px down), then goes 60 pt down, onto the blank page under it.
+    // On the box's line, a pixel above the letters.
+    let from = egui::pos2(r.left() + ((before[0] + before[2]) / 2.0) as f32 * k, r.top() + (300.0 - before[3] as f32) * k - 1.0);
+    // The drag starts on the box (8 px down), then goes 60 pt down, onto the blank page under it.
     h.hover_at(from);
     h.run_steps(1);
     h.drag_at(from);
@@ -5530,7 +5531,7 @@ fn selected_text_formatting_keeps_the_rest_of_the_paragraph_and_reopens() {
     h.run_steps(1);
     h.drop_at(at);
     h.run_steps(4);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::ArrowRight);
+    h.key_press(Key::End);
     h.run_steps(1);
     h.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
     h.run_steps(2);
@@ -5575,10 +5576,10 @@ fn dragging_a_paragraph_moves_it_and_its_edge_rewraps_it() {
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let k = r.width() / 200.0;
     let screen = |x: f64, y: f64| egui::pos2(r.left() + x as f32 * k, r.top() + (300.0 - y as f32) * k);
-    // Move "Page 1" 30 pt right and 50 pt up.
+    // Move "Page 1" 30 pt right and 50 pt up, by the frame above its letters.
     let before = block(&h);
-    let mid = screen((before.rect[0] + before.rect[2]) / 2.0, (before.rect[1] + before.rect[3]) / 2.0);
-    drag(&mut h, mid, mid + egui::vec2(30.0 * k, -50.0 * k));
+    let frame = screen((before.rect[0] + before.rect[2]) / 2.0, before.rect[3]) - egui::vec2(0.0, 4.0);
+    drag(&mut h, frame, frame + egui::vec2(30.0 * k, -50.0 * k));
     assert!(h.state().views[0].session.line_editor.is_none(), "dragging moves the box; it doesn't open it for typing");
     let moved = block(&h);
     assert_eq!(moved.text, "Page 1");
@@ -5958,15 +5959,25 @@ fn paragraph_drag_points(h: &Harness<'static, HaloPdfApp>, text: &str, offset: [
     (xf.user_rect(&doc.info, 0, b.rect.map(|v| v as f32)).center(), xf.user_rect(&doc.info, 0, moved).center())
 }
 
-fn drag_paragraph(h: &mut Harness<'static, HaloPdfApp>, text: &str, offset: [f64; 2]) {
+/// [`paragraph_drag_points`] on the paragraph's frame, above the middle of its letters on screen, by which a drag moves it.
+fn paragraph_frame_points(h: &Harness<'static, HaloPdfApp>, text: &str, offset: [f64; 2]) -> (egui::Pos2, egui::Pos2) {
     let (from, to) = paragraph_drag_points(h, text, offset);
+    let app = h.state();
+    let doc = app.session.get(app.views[0].id).unwrap();
+    let b = doc.text_blocks(0).into_iter().rfind(|b| b.text == text).unwrap();
+    let up = app.views[0].page_xform(0).unwrap().user_rect(&doc.info, 0, b.rect.map(|v| v as f32)).height() / 2.0 + 4.0;
+    (from - egui::vec2(0.0, up), to - egui::vec2(0.0, up))
+}
+
+fn drag_paragraph(h: &mut Harness<'static, HaloPdfApp>, text: &str, offset: [f64; 2]) {
+    let (from, to) = paragraph_frame_points(h, text, offset);
     assert!(
         h.query_all_by_label_contains("object selected").next().is_none() && h.query_all_by_label_contains("objects selected").next().is_none(),
         "no objects selected"
     );
     assert!(h.state().views[0].session.line_editor.is_none());
     drag(h, from, to);
-    assert!(h.state().views[0].session.line_editor.is_none(), "a body drag must not open the typing editor");
+    assert!(h.state().views[0].session.line_editor.is_none(), "a drag by the frame must not open the typing editor");
     assert!(
         h.query_all_by_label_contains("object selected").next().is_none() && h.query_all_by_label_contains("objects selected").next().is_none(),
         "no objects selected"
@@ -6308,7 +6319,7 @@ fn a_refused_delete_keeps_the_object_selection() {
 fn an_ordinary_paragraph_drag_cannot_reuse_an_index_after_an_edit() {
     let content = "BT /F1 12 Tf 60 120 Td (Discard) Tj ET BT /F1 12 Tf 60 320 Td (Moving alpha) Tj ET BT /F1 12 Tf 60 220 Td (Keep here) Tj ET";
     let mut h = paragraph_drag_harness(paragraph_drag_fixture(content, 0, 1), 0);
-    let (from, to) = paragraph_drag_points(&h, "Moving alpha", [30.0, -20.0]);
+    let (from, to) = paragraph_frame_points(&h, "Moving alpha", [30.0, -20.0]);
     h.hover_at(from);
     h.run_steps(1);
     h.drag_at(from);
@@ -7843,9 +7854,8 @@ fn private_new_chinese_keyboard_input_preserves_font_layout_and_saved_pixels() {
     println!("verified Chinese keyboard insertion/deletion and save/reopen rendering on {pages} pages");
 }
 
-/// Moving text shows the four-way arrow wherever a drag would move it (#1520 follow-up): over a
-/// closed paragraph, on the frame of an open one, and while dragging. Inside the open one the
-/// pointer reads as text; on a closed one's edge, as the rewrap handle.
+/// Moving text shows the four-way arrow wherever a drag would move it (#1520 follow-up): on the frame of a paragraph, closed
+/// or open, and while dragging. Inside it the pointer reads as text; on a closed one's side, as the rewrap handle.
 #[test]
 fn moving_text_offers_the_four_way_arrow() {
     let mut h = harness(2, |_| {});
@@ -7864,7 +7874,9 @@ fn moving_text_offers_the_four_way_arrow() {
         h.run_steps(2);
         h.output().platform_output.cursor_icon
     };
-    // A closed paragraph: a drag moves it; its left edge rewraps it.
+    // A closed paragraph: a drag of its frame moves it, one over its letters selects them; its left edge rewraps it.
+    assert_eq!(cursor_at(&mut h, centre), egui::CursorIcon::Text);
+    let centre = screen((block.rect[0] + block.rect[2]) / 2.0, block.rect[3]) - egui::vec2(0.0, 4.0);
     assert_eq!(cursor_at(&mut h, centre), egui::CursorIcon::Move);
     assert_eq!(cursor_at(&mut h, screen(block.rect[0], (block.rect[1] + block.rect[3]) / 2.0)), egui::CursorIcon::ResizeHorizontal);
     // While it is being dragged.
@@ -8001,7 +8013,7 @@ fn cursor_over(h: &mut Harness<'static, HaloPdfApp>, p: egui::Pos2) -> egui::Cur
 
 /// Crop mode holds every press on its page, and its cursor stays there: the grips show theirs and
 /// the box kept the hand that drags it, and on the next page the pointer shows what a press there
-/// takes (a paragraph's move arrow). Crop mode's cursor used to win on every page.
+/// takes (a paragraph's letters). Crop mode's cursor used to win on every page.
 #[test]
 fn crop_modes_cursor_stays_on_its_page() {
     let mut h = picture_pages(true);
@@ -8010,7 +8022,7 @@ fn crop_modes_cursor_stays_on_its_page() {
         (0, 160.0, 170.0, egui::CursorIcon::ResizeNwSe, "a corner grip"),
         (0, 95.0, 210.0, egui::CursorIcon::Grab, "the box kept"),
         (0, 65.0, 134.0, egui::CursorIcon::Default, "crop mode holds its page's paragraphs"),
-        (1, 65.0, 134.0, egui::CursorIcon::Move, "the next page's paragraph"),
+        (1, 65.0, 134.0, egui::CursorIcon::Text, "the next page's paragraph"),
     ] {
         let p = page_at(&h, page, x, y);
         assert_eq!(cursor_over(&mut h, p), cursor, "{what}");
@@ -8761,7 +8773,7 @@ fn a_crop_grip_past_the_page_edge_drags() {
 fn delete_removes_the_selected_picture_with_the_pointer_on_a_paragraph() {
     let mut h = picture_pages(false);
     let caption = page_at(&h, 0, 65.0, 134.0);
-    assert_eq!(cursor_over(&mut h, caption), egui::CursorIcon::Move, "on the caption's paragraph");
+    assert_eq!(cursor_over(&mut h, caption), egui::CursorIcon::Text, "on the caption's paragraph");
     h.key_press(Key::Delete);
     h.run_steps(3);
     let id = h.state().views[0].id;
@@ -10839,7 +10851,9 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
     assert!(text.contains("Paragraph"), "text is {text}");
 
-    // Select the 12 pt paragraph text "Paragraph" via keyboard selection in the TextEdit
+    // Select the 12 pt paragraph text "Paragraph" via keyboard selection in the TextEdit, from the row's end
+    h.key_press(Key::End);
+    h.run_steps(1);
     h.key_press_modifiers(Modifiers::COMMAND, Key::ArrowRight);
     h.run_steps(1);
     for _ in 0.."Paragraph".len() {

@@ -10,6 +10,7 @@ use egui::{Pos2, Rect, Vec2};
 use halopdf_engine::{Document, Edit, ObjectKind, ObjectTarget};
 
 use super::{EDGE_REACH, ROOM, blocks_of, doc_rect, has_edges, open_by_click, open_editor, paragraph_box, rect_path, user_box};
+use crate::QuickTool;
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
 
@@ -31,9 +32,9 @@ pub(crate) struct Stroke {
 }
 
 impl Stroke {
-    /// A press from `from` to `to` on `page` that is over already, on text that has no paragraph yet.
-    pub(super) fn before_its_paragraph(page: usize, from: (f32, f32), to: (f32, f32)) -> Self {
-        Stroke { page, block: usize::MAX, part: None, from, to, released: true }
+    /// A click at `at` on `page`, on text that has no paragraph yet.
+    pub(super) fn before_its_paragraph(page: usize, at: (f32, f32)) -> Self {
+        Stroke { page, block: usize::MAX, part: None, from: at, to: at, released: true }
     }
 
     /// Takes the `phase` of the press, on `page` as `xf` places it. `None` when the press was taken away.
@@ -91,16 +92,33 @@ fn turned(rect: Rect) -> Rect {
     Rect { min: egui::pos2(rect.min.y, rect.min.x), max: egui::pos2(rect.max.y, rect.max.x) }
 }
 
-/// Whether `at` is on the frame of the paragraph box `b` rather than on its letters: above or below them on an upright page,
-/// where the sides set the width, else anywhere around them. What is too small to have both is letters.
-fn on_frame(b: Rect, upright: bool, at: Pos2) -> bool {
-    let letters = b.shrink(ROOM.min(b.width().min(b.height()) / 6.0));
+/// Where a paragraph's frame begins, from its box inward (screen pixels): at the line itself under Edit text, whose frame
+/// reaches out from there, and at the letters under Add text, whose presses beside the box start a new text.
+pub(crate) fn frame_inside(tool: QuickTool) -> Option<f32> {
+    match tool {
+        QuickTool::EditText => Some(0.5),
+        QuickTool::AddText => Some(ROOM),
+        _ => None,
+    }
+}
+
+/// Whether `at` is on the frame of the paragraph box `b`, which begins `inside` it, rather than on its letters: above or below
+/// them on an upright page, where the sides set the width, else anywhere around them.
+fn on_frame(b: Rect, inside: f32, upright: bool, at: Pos2) -> bool {
+    let letters = b.shrink(inside);
     if upright { !letters.y_range().contains(at.y) } else { !letters.contains(at) }
 }
 
+/// Whether `at` is at a side of the paragraph box `b`, which sets its width: beside its letters, and a hair over the first and
+/// the last one.
+pub(super) fn at_side(b: Rect, at: Pos2) -> bool {
+    let inside = (ROOM + 2.0).min(b.width() / 4.0) + 0.5;
+    b.expand(EDGE_REACH).contains(at) && !(b.left() + inside..=b.right() - inside).contains(&at.x)
+}
+
 /// The parts of Edit text's closed paragraphs on `page`: one for each, over its box and its edges'
-/// reach. The open paragraph has none: its editor takes the pointer over its own rect. Under Edit text a paragraph has a
-/// frame that moves it, which the cursor says where `pointer` is on it: where a press that is held began, else the pointer.
+/// reach. The open paragraph has none: its editor takes the pointer over its own rect. A paragraph has a frame that moves it,
+/// which the cursor says where `pointer` is on it: where a press that is held began, else the pointer.
 // PLAN: A-4 gives `page_parts(view, page, placed)`, but a paragraph's box needs the page's crop and
 // turn (`doc.info`), which the session has no way to reach; `doc` is a parameter, as in A-5's
 // `picture_parts` (pdf-canvas-w9 passes it).
@@ -109,7 +127,7 @@ pub(crate) fn page_parts(
     doc: &Document,
     placed: &PlacedPage,
     geo: PageGeometry<'_>,
-    adding_text: bool,
+    tool: QuickTool,
     pointer: Option<Pos2>,
 ) -> Vec<PagePart> {
     let page = placed.page;
@@ -123,29 +141,29 @@ pub(crate) fn page_parts(
     let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, info, page, l.rect)).collect();
     let upright = has_edges(info, page);
     let sideways: Vec<Rect> = if upright { Vec::new() } else { boxes.iter().copied().map(turned).collect() };
-    let adding_text = adding_text || painting;
-    let framed = !adding_text && movable(session, page);
+    let tight = tool == QuickTool::AddText || painting;
+    let frame = frame_inside(tool).filter(|_| !painting && movable(session, page));
     let mut parts: Vec<PagePart> = blocks
         .iter()
         .zip(&boxes)
         .enumerate()
         .filter(|(block, _)| Some(*block) != open)
         .filter_map(|(block, (text, &bounds))| {
-            let framed = framed && !text.invisible;
-            let reach = match (adding_text, upright) {
+            let frame = frame.filter(|_| !text.invisible);
+            let reach = match (tight, upright) {
                 (true, _) => bounds,
                 (false, true) => reach_of(&boxes, block),
-                (false, false) if framed => turned(reach_of(&sideways, block)),
+                (false, false) if frame.is_some() => turned(reach_of(&sideways, block)),
                 (false, false) => bounds,
             };
             let reach = reach.intersect(placed.rect);
             if !reach.is_positive() {
                 return None;
             }
-            let shape = if framed || adding_text || !upright { HitShape::Rect(reach) } else { beside_corners(bounds, reach) };
+            let shape = if frame.is_some() || tight || !upright { HitShape::Rect(reach) } else { beside_corners(bounds, reach) };
             let cursor = match pointer {
                 _ if painting => CursorIcon::Crosshair,
-                Some(at) if framed && reach.contains(at) && on_frame(bounds, upright, at) => CursorIcon::Move,
+                Some(at) if reach.contains(at) && frame.is_some_and(|inside| on_frame(bounds, inside, upright, at)) => CursorIcon::Move,
                 _ => CursorIcon::Text,
             };
             Some(PagePart::new(Owner::Paragraph { block }, page, shape, PageLayer::Text).cursor(cursor))
@@ -188,18 +206,18 @@ fn movable(session: &PageSession, page: usize) -> bool {
     session.line_editor.as_ref().is_none_or(|e| e.page != page) && session.content.blocked().is_none()
 }
 
-/// The box on screen of paragraph `block` of `blocks` when a press that began at `start` is on its frame. A paragraph's number
+/// The box on screen of the paragraph `block` when a press that began at `start` is on its frame, which begins `inside` it. A paragraph's number
 /// belongs to the document where the press began: after an edit it may name another one, which the press isn't on. Recognized
 /// text has no frame: it lies unseen over the picture of its words, and moved alone it would be found and copied elsewhere.
-fn frame_at(doc: &Document, xf: &PageXform, page: usize, block: Option<&halopdf_engine::TextBlock>, start: Pos2) -> Option<Rect> {
+fn frame_at(doc: &Document, xf: &PageXform, page: usize, block: Option<&halopdf_engine::TextBlock>, (inside, start): (f32, Pos2)) -> Option<Rect> {
     let b = paragraph_box(xf, &doc.info, page, block.filter(|block| !block.invisible)?.rect);
-    (b.expand(EDGE_REACH).contains(start) && on_frame(b, has_edges(&doc.info, page), start)).then_some(b)
+    (b.expand(EDGE_REACH).contains(start) && on_frame(b, inside, has_edges(&doc.info, page), start)).then_some(b)
 }
 
 /// A press on a paragraph's part. On its letters it opens the paragraph (or, when another has changes, applies that one and
-/// opens this next frame) and selects what it goes over ([`Stroke`]). On the frame it has when `framed`, a click selects the
-/// box and a drag moves it on release, which [`draw_move`] shows from the same press.
-pub(crate) fn paragraph_press(session: &mut PageSession, doc: &Document, press: &PagePress, geo: PageGeometry<'_>, framed: bool) -> Option<Edit> {
+/// opens this next frame) and selects what it goes over ([`Stroke`]). On the frame it has under `tool`, a drag moves it on
+/// release, which [`draw_move`] shows from the same press, and a click under Edit text selects its box.
+pub(crate) fn paragraph_press(session: &mut PageSession, doc: &Document, press: &PagePress, geo: PageGeometry<'_>, tool: QuickTool) -> Option<Edit> {
     let Owner::Paragraph { block } = press.owner else { return None };
     if session.objects.input_blocked() {
         session.stroke = None;
@@ -214,10 +232,14 @@ pub(crate) fn paragraph_press(session: &mut PageSession, doc: &Document, press: 
             open_editor(session, doc, page, block, geo);
         }
     } else {
-        if framed && session.stroke.is_none() && movable(session, page) {
+        if let Some(inside) = frame_inside(tool).filter(|_| session.stroke.is_none() && movable(session, page)) {
             let start = press.phase.start()?;
             let blocks = blocks_of(session, doc, page);
-            if let Some(b) = frame_at(doc, &xf, page, blocks.get(block), start.origin) {
+            if let Some(b) = frame_at(doc, &xf, page, blocks.get(block), (inside, start.origin)) {
+                // Boxes are selected under Edit text only.
+                if press.phase.is_click() && tool != QuickTool::EditText {
+                    return open_by_click(session, doc, page, block, geo);
+                }
                 return frame_press(session, doc, (page, block, b), &press.phase, &xf);
             }
         }
@@ -275,12 +297,14 @@ pub(super) fn draw_move(
     doc: &Document,
     (page, blocks): (usize, &[halopdf_engine::TextBlock]),
     (press, geo): (Option<&PagePress>, PageGeometry<'_>),
+    tool: QuickTool,
 ) {
     let Some(press) = press.filter(|p| p.page == page && session.stroke.is_none()) else { return };
     let Owner::Paragraph { block } = press.owner else { return };
     let (PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. }) = &press.phase else { return };
     let Some(xf) = session.page_xform(page, geo).filter(|_| movable(session, page)) else { return };
-    let Some(b) = frame_at(doc, &xf, page, blocks.get(block), start.origin) else { return };
+    let Some(inside) = frame_inside(tool) else { return };
+    let Some(b) = frame_at(doc, &xf, page, blocks.get(block), (inside, start.origin)) else { return };
     let path = [rect_path(doc_rect(&body.view, b.translate(*pos - start.origin)))];
     let _ = SelectionOutline::solid(tl!("Edit text & images").to_string(), &path).show_at(ui, body.rect);
 }

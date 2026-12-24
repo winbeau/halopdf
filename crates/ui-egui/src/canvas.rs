@@ -1060,7 +1060,7 @@ fn page_parts_of(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSessi
         let pressed = ui.input(|i| i.pointer.press_origin().or(i.pointer.latest_pos()));
         for placed in body.pages.iter().filter(|placed| Some(placed.page) != cropping) {
             if cx.can_modify && matches!(cx.tool, QuickTool::EditText | QuickTool::AddText) {
-                parts.extend(crate::edit_text_ui::page_parts(session, cx.doc, placed, geo, cx.tool == QuickTool::AddText, pressed));
+                parts.extend(crate::edit_text_ui::page_parts(session, cx.doc, placed, geo, cx.tool, pressed));
             }
         }
         for placed in body.pages.iter().filter(|placed| Some(placed.page) != cropping) {
@@ -1522,7 +1522,7 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
             crate::edit_text_ui::picture_controls(ui, body, session, cx.doc, cx.info, geo),
             crate::object_ui::object_controls(ui, body, session, cx.info, parts_out.press.as_slice(), geo),
             crate::content_ui::content_controls(ui, body, session, cx.doc, added_hovered, cx.view_key),
-            crate::edit_text_ui::paragraph_controls(ui, body, session, cx.doc, parts_out, geo, cx.tool == QuickTool::AddText),
+            crate::edit_text_ui::paragraph_controls(ui, body, session, cx.doc, parts_out, geo, cx.tool),
         ];
         // One edit per pass, the first control's that made one, as each control's own `or` keeps its first.
         if let Some(edit) = edits.into_iter().flatten().next() {

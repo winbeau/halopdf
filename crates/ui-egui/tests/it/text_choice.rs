@@ -91,7 +91,7 @@ fn selected_text_takes_a_format_without_edit_text() {
 #[test]
 fn the_letters_dragged_over_are_those_that_change() {
     let mut h = selecting(harness());
-    let (from, to) = (at(&h, ROWS_AT, 1.9, 0.0), at(&h, ROWS_AT, 3.0, 1.0));
+    let (from, to) = (at(&h, ROWS_AT, 2.3, 0.0), at(&h, ROWS_AT, 2.9, 1.0));
     drag(&mut h, from, to);
     let taken = chosen(&h).unwrap().replace('\n', " ");
     assert!(taken.starts_with("first row") && taken.ends_with("so that"), "{taken:?}");
@@ -109,7 +109,7 @@ fn a_selection_over_paragraphs_takes_a_format_in_one_step() {
     let mut h = selecting(harness());
     let text = |h: &App| h.state().session.docs()[0].text_blocks(0).iter().map(|b| b.editor_text.replace('\n', " ")).collect::<Vec<_>>();
     let was = text(&h);
-    let (from, to) = (at(&h, PLAIN_AT, 2.6, 0.0), at(&h, ROWS_AT, 3.7, 0.0));
+    let (from, to) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.3, 0.0));
     drag(&mut h, from, to);
     let taken = chosen(&h).unwrap();
     assert!(taken.starts_with("words") && taken.contains("heavy") && taken.ends_with("first"), "{taken:?}");
@@ -154,7 +154,7 @@ fn the_painter_takes_the_format_of_a_selection() {
     clicks(&mut h, heavy, 2);
     press(&mut h, "Format painter");
     assert_eq!((on(&h, "Format painter"), chosen(&h)), (Toggled::True, None));
-    let (from, to) = (at(&h, ROWS_AT, 0.0, 1.0) + egui::vec2(1.0, 0.0), at(&h, ROWS_AT, 3.2, 1.0));
+    let (from, to) = (at(&h, ROWS_AT, 0.0, 1.0) + egui::vec2(4.0, 0.0), at(&h, ROWS_AT, 3.05, 1.0));
     drag(&mut h, from, to);
     assert_eq!((run(&h, "so that").0, run(&h, "first").0, depth(&h)), (true, false, 1));
 }
@@ -167,9 +167,9 @@ fn what_cannot_be_formatted_says_why() {
     let ctx = h.ctx.clone();
     assert!(h.state_mut().apply_edit(&ctx, Edit::DuplicatePages { pages: vec![0], at: Some(1) }));
     let mut h = selecting(h);
-    wait_until(&mut h, "both pages", |app| app.views[0].has_page_text(1));
     let two = craft::pages::ui::TextSelection::new(0, craft::pages::ui::TextSpan::run(3, 1, 4));
     h.state_mut().views[0].session.text.selection = Some(two);
+    wait_until(&mut h, "both pages", |app| app.views[0].has_page_text(1));
     h.run_steps(4);
     assert!(!enabled(&h, "Bold") && !enabled(&h, "Format painter"));
     assert!(says(&mut h, "Bold", "several pages") && says(&mut h, "Format painter", "several pages"));
@@ -222,7 +222,7 @@ fn clicks_with_the_select_tool_take_words_and_paragraphs() {
     clicks(&mut h, plain, 3);
     assert_eq!(chosen(&h).as_deref(), Some(PLAIN));
     // 用Word编辑文档，很快。
-    for (x, word) in [(1.5, "Word"), (3.8, "编辑"), (5.8, "文档"), (8.0, "很快")] {
+    for (x, word) in [(1.5, "Word"), (3.8, "编辑"), (5.8, "文档"), (7.8, "，"), (9.0, "很快")] {
         let p = at(&h, MIXED_AT, x, 0.0);
         clicks(&mut h, p, 2);
         assert_eq!(chosen(&h).as_deref(), Some(word));
