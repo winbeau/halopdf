@@ -1,17 +1,8 @@
-/*!
-A memory-safe, pure-Rust JBIG2 decoder.
+//! JBIG2 decoding (ITU-T T.88, ISO/IEC 14492), the compression of scanned black-and-white pages in PDF files, within limits
+//! on the size of what a stream names and on the work it takes.
+//!
+//! Began as hayro-jbig2 0.3.0; `crates/raster/CHANGES.md` has its history.
 
-`hayro-jbig2` decodes JBIG2 images as specified in ITU-T T.88 (also known as
-ISO/IEC 14492). JBIG2 is a bi-level image compression standard commonly used
-in PDF documents for compressing scanned text documents.
-
-The crate is `no_std` compatible but requires an allocator to be available.
-
-# Safety
-This crate forbids unsafe code via a crate-level attribute.
-*/
-
-#![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
 #![allow(missing_docs)]
 
@@ -51,9 +42,6 @@ pub trait Decoder {
     fn next_line(&mut self);
 }
 
-#[cfg(feature = "image")]
-pub mod integration;
-
 mod arithmetic_decoder;
 mod bitmap;
 mod decode;
@@ -62,7 +50,6 @@ mod file;
 mod gray_scale;
 mod huffman_table;
 mod integer_decoder;
-mod lazy;
 mod page_info;
 mod reader;
 mod segment;

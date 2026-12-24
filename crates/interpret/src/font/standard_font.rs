@@ -158,7 +158,6 @@ impl StandardFont {
     /// You can use the result of this method in your implementation of [`FontResolverFn`].
     ///
     /// [`FontResolverFn`]: crate::FontResolverFn
-    #[cfg(feature = "embed-fonts")]
     pub fn get_font_data(&self) -> (FontData, u32) {
         use std::sync::Arc;
 

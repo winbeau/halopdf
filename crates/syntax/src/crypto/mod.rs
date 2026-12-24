@@ -504,19 +504,12 @@ fn aes256_passwords(password: &[u8]) -> Vec<Vec<u8>> {
 /// `PdfCraft` patch: `password` processed with `SASLprep`, in UTF-8 and truncated to 127 bytes,
 /// as pdfcraft-crypt does it: a password `SASLprep` refuses (one with prohibited or unassigned
 /// characters) is taken as given. `None` when `password` isn't UTF-8.
-#[cfg(feature = "std")]
 fn sasl_prepared(password: &[u8]) -> Option<Vec<u8>> {
     let text = core::str::from_utf8(password).ok()?;
     let prepared = stringprep::saslprep(text).map_or_else(|_| text.to_string(), |p| p.into_owned());
     let mut bytes = prepared.into_bytes();
     bytes.truncate(127);
     Some(bytes)
-}
-
-/// `PdfCraft` patch: without `std`, which stringprep needs, passwords are taken as given.
-#[cfg(not(feature = "std"))]
-fn sasl_prepared(_: &[u8]) -> Option<Vec<u8>> {
-    None
 }
 
 /// Algorithm 2: Computing a file encryption key in order to encrypt a document (revision 4 and earlier)
@@ -750,7 +743,6 @@ mod pdfcraft_password_tests {
     }
 
     #[test]
-    #[cfg(feature = "std")]
     fn aes256_passwords_are_tried_in_their_saslprep_form_then_as_given() {
         let both = |prepared: &str, given: &str| [prepared.into(), given.as_bytes().to_vec()];
         assert_eq!(aes256_passwords(b"pw"), [b"pw".to_vec()]);
@@ -773,7 +765,6 @@ mod pdfcraft_password_tests {
 
     /// A revision 5 or 6 `/Encrypt` dictionary whose user and owner passwords are the bytes
     /// `user` and `owner` and whose file key is `key` (ISO 32000-2 Algorithms 8 and 9).
-    #[cfg(feature = "std")]
     fn rev56_dict(revision: u8, user: &[u8], owner: &[u8], key: &[u8; 32]) -> Vec<u8> {
         let hash = |password: &[u8], salt: &[u8], u: Option<&[u8]>| compute_hash_rev56(password, salt, u, revision).unwrap();
         // AES-256 in CBC mode without padding: `encrypt_cbc` pads, which only adds a block.
@@ -795,7 +786,6 @@ mod pdfcraft_password_tests {
     }
 
     /// The file key that `password` unlocks in the `/Encrypt` dictionary `dict`.
-    #[cfg(feature = "std")]
     fn unlock(dict: &[u8], password: &str) -> Result<Vec<u8>, DecryptionError> {
         use crate::reader::{Reader, ReaderContext, ReaderExt};
         let dict = Reader::new(dict).read_with_context::<Dict<'_>>(&ReaderContext::dummy());
@@ -806,7 +796,6 @@ mod pdfcraft_password_tests {
     }
 
     #[test]
-    #[cfg(feature = "std")]
     fn aes256_passwords_open_as_typed_and_in_their_saslprep_form() {
         let key = [9; 32];
         // As typed, and the SASLprep form that ISO 32000-2 keys the file on (and pdfcraft-crypt
@@ -836,7 +825,6 @@ mod pdfcraft_password_tests {
     }
 
     #[test]
-    #[cfg(feature = "std")]
     fn legacy_key_length_above_128_bits_is_refused_not_a_panic() {
         use crate::reader::{Reader, ReaderContext, ReaderExt};
         let hex32 = "00".repeat(32);

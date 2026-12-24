@@ -3,7 +3,6 @@ use alloc::vec::Vec;
 
 use halopdf_postscript::{Object, Scanner};
 
-#[cfg(feature = "embed-cmaps")]
 use crate::bcmap;
 use crate::{
     BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CodespaceRange, MAX_NESTING_DEPTH, Metadata, PartitionedRanges, Range,
@@ -25,7 +24,6 @@ pub(crate) fn parse_inner<'a>(data: &[u8], get_cmap: impl Fn(CMapName<'_>) -> Op
     }
 
     // Check if it's in our custom embedded cmap format.
-    #[cfg(feature = "embed-cmaps")]
     if data.starts_with(b"bcmap") {
         return bcmap::parse(data, get_cmap, depth);
     }

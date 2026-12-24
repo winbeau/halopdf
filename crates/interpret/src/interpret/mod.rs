@@ -151,17 +151,11 @@ pub struct InterpreterSettings {
 impl Default for InterpreterSettings {
     fn default() -> Self {
         Self {
-            #[cfg(not(feature = "embed-fonts"))]
-            font_resolver: Arc::new(|_| None),
-            #[cfg(feature = "embed-fonts")]
             font_resolver: Arc::new(|query| match query {
                 FontQuery::Standard(s) => Some(s.get_font_data()),
                 FontQuery::Fallback(f) => Some(f.pick_standard_font().get_font_data()),
             }),
-            #[cfg(feature = "embed-cmaps")]
             cmap_resolver: Arc::new(halopdf_cmap::load_embedded),
-            #[cfg(not(feature = "embed-cmaps"))]
-            cmap_resolver: Arc::new(|_| None),
             warning_sink: Arc::new(|_| {}),
             extended_warning_sink: Arc::new(|_| {}),
             render_annotations: true,

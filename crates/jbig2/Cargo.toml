@@ -7,48 +7,6 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
-[features]
-default = ["std", "simd"]
-image = ["dep:image", "std"]
-simd = ["dep:fearless_simd", "std"]
-std = []
-
 [dependencies]
-fearless_simd = { version = "0.4", optional = true }
+fearless_simd = "0.4"
 hayro-ccitt = { workspace = true }
-image = { version = "0.25", default-features = false, optional = true }
-
-[lints.clippy]
-collection_is_never_read = "warn"
-dbg_macro = "warn"
-debug_assert_with_mut_call = "warn"
-default_trait_access = "warn"
-doc_markdown = "warn"
-fn_to_numeric_cast_any = "warn"
-infinite_loop = "warn"
-large_stack_arrays = "warn"
-mismatching_type_param_order = "warn"
-negative_feature_names = "warn"
-redundant_feature_names = "warn"
-same_functions_in_if_condition = "warn"
-semicolon_if_nothing_returned = "warn"
-todo = "warn"
-too_many_arguments = "allow"
-unseparated_literal_suffix = "warn"
-use_self = "warn"
-wildcard_dependencies = "warn"
-
-[lints.rust]
-elided_lifetimes_in_paths = "warn"
-keyword_idents_2024 = "forbid"
-missing_docs = "warn"
-non_ascii_idents = "forbid"
-non_local_definitions = "forbid"
-trivial_numeric_casts = "warn"
-unnameable_types = "warn"
-unreachable_pub = "warn"
-unsafe_op_in_unsafe_fn = "forbid"
-unused_import_braces = "warn"
-unused_lifetimes = "warn"
-unused_macro_rules = "warn"
-unused_qualifications = "warn"

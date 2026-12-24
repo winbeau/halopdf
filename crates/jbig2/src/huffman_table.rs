@@ -3,10 +3,10 @@
 use alloc::rc::Rc;
 use alloc::vec;
 use alloc::vec::Vec;
+use core::cell::OnceCell;
 use core::num::NonZeroU32;
 
 use crate::error::{HuffmanError, ParseError, Result, bail};
-use crate::lazy::Lazy;
 use crate::reader::Reader;
 
 include!("huffman_tables_generated.rs");
@@ -415,126 +415,99 @@ enum InnerHuffmanTable {
     Dynamic { nodes: Vec<HuffmanNode> },
 }
 
-/// Standard Huffman tables (`TABLE_A` through `TABLE_O`).
-#[derive(Debug)]
+/// Standard Huffman tables (`TABLE_A` through `TABLE_O`), each built when first asked for.
+#[derive(Debug, Default)]
 pub(crate) struct StandardHuffmanTables {
-    table_a: Lazy<HuffmanTable>,
-    table_b: Lazy<HuffmanTable>,
-    table_c: Lazy<HuffmanTable>,
-    table_d: Lazy<HuffmanTable>,
-    table_e: Lazy<HuffmanTable>,
-    table_f: Lazy<HuffmanTable>,
-    table_g: Lazy<HuffmanTable>,
-    table_h: Lazy<HuffmanTable>,
-    table_i: Lazy<HuffmanTable>,
-    table_j: Lazy<HuffmanTable>,
-    table_k: Lazy<HuffmanTable>,
-    table_l: Lazy<HuffmanTable>,
-    table_m: Lazy<HuffmanTable>,
-    table_n: Lazy<HuffmanTable>,
-    table_o: Lazy<HuffmanTable>,
-}
-
-impl Default for StandardHuffmanTables {
-    fn default() -> Self {
-        Self::new()
-    }
+    table_a: OnceCell<HuffmanTable>,
+    table_b: OnceCell<HuffmanTable>,
+    table_c: OnceCell<HuffmanTable>,
+    table_d: OnceCell<HuffmanTable>,
+    table_e: OnceCell<HuffmanTable>,
+    table_f: OnceCell<HuffmanTable>,
+    table_g: OnceCell<HuffmanTable>,
+    table_h: OnceCell<HuffmanTable>,
+    table_i: OnceCell<HuffmanTable>,
+    table_j: OnceCell<HuffmanTable>,
+    table_k: OnceCell<HuffmanTable>,
+    table_l: OnceCell<HuffmanTable>,
+    table_m: OnceCell<HuffmanTable>,
+    table_n: OnceCell<HuffmanTable>,
+    table_o: OnceCell<HuffmanTable>,
 }
 
 impl StandardHuffmanTables {
-    /// Create a new instance.
-    pub(crate) fn new() -> Self {
-        Self {
-            table_a: Lazy::new(|| HuffmanTable::from_inline(TABLE_A)),
-            table_b: Lazy::new(|| HuffmanTable::from_inline(TABLE_B)),
-            table_c: Lazy::new(|| HuffmanTable::from_inline(TABLE_C)),
-            table_d: Lazy::new(|| HuffmanTable::from_inline(TABLE_D)),
-            table_e: Lazy::new(|| HuffmanTable::from_inline(TABLE_E)),
-            table_f: Lazy::new(|| HuffmanTable::from_inline(TABLE_F)),
-            table_g: Lazy::new(|| HuffmanTable::from_inline(TABLE_G)),
-            table_h: Lazy::new(|| HuffmanTable::from_inline(TABLE_H)),
-            table_i: Lazy::new(|| HuffmanTable::from_inline(TABLE_I)),
-            table_j: Lazy::new(|| HuffmanTable::from_inline(TABLE_J)),
-            table_k: Lazy::new(|| HuffmanTable::from_inline(TABLE_K)),
-            table_l: Lazy::new(|| HuffmanTable::from_inline(TABLE_L)),
-            table_m: Lazy::new(|| HuffmanTable::from_inline(TABLE_M)),
-            table_n: Lazy::new(|| HuffmanTable::from_inline(TABLE_N)),
-            table_o: Lazy::new(|| HuffmanTable::from_inline(TABLE_O)),
-        }
-    }
-
     /// Get Table B.1 (`TABLE_A`).
     pub(crate) fn table_a(&self) -> &HuffmanTable {
-        self.table_a.get(|| HuffmanTable::from_inline(TABLE_A))
+        self.table_a.get_or_init(|| HuffmanTable::from_inline(TABLE_A))
     }
 
     /// Get Table B.2 (`TABLE_B`).
     pub(crate) fn table_b(&self) -> &HuffmanTable {
-        self.table_b.get(|| HuffmanTable::from_inline(TABLE_B))
+        self.table_b.get_or_init(|| HuffmanTable::from_inline(TABLE_B))
     }
 
     /// Get Table B.3 (`TABLE_C`).
     pub(crate) fn table_c(&self) -> &HuffmanTable {
-        self.table_c.get(|| HuffmanTable::from_inline(TABLE_C))
+        self.table_c.get_or_init(|| HuffmanTable::from_inline(TABLE_C))
     }
 
     /// Get Table B.4 (`TABLE_D`).
     pub(crate) fn table_d(&self) -> &HuffmanTable {
-        self.table_d.get(|| HuffmanTable::from_inline(TABLE_D))
+        self.table_d.get_or_init(|| HuffmanTable::from_inline(TABLE_D))
     }
 
     /// Get Table B.5 (`TABLE_E`).
     pub(crate) fn table_e(&self) -> &HuffmanTable {
-        self.table_e.get(|| HuffmanTable::from_inline(TABLE_E))
+        self.table_e.get_or_init(|| HuffmanTable::from_inline(TABLE_E))
     }
 
     /// Get Table B.6 (`TABLE_F`).
     pub(crate) fn table_f(&self) -> &HuffmanTable {
-        self.table_f.get(|| HuffmanTable::from_inline(TABLE_F))
+        self.table_f.get_or_init(|| HuffmanTable::from_inline(TABLE_F))
     }
 
     /// Get Table B.7 (`TABLE_G`).
     pub(crate) fn table_g(&self) -> &HuffmanTable {
-        self.table_g.get(|| HuffmanTable::from_inline(TABLE_G))
+        self.table_g.get_or_init(|| HuffmanTable::from_inline(TABLE_G))
     }
 
     /// Get Table B.8 (`TABLE_H`).
     pub(crate) fn table_h(&self) -> &HuffmanTable {
-        self.table_h.get(|| HuffmanTable::from_inline(TABLE_H))
+        self.table_h.get_or_init(|| HuffmanTable::from_inline(TABLE_H))
     }
 
     /// Get Table B.9 (`TABLE_I`).
     pub(crate) fn table_i(&self) -> &HuffmanTable {
-        self.table_i.get(|| HuffmanTable::from_inline(TABLE_I))
+        self.table_i.get_or_init(|| HuffmanTable::from_inline(TABLE_I))
     }
 
     /// Get Table B.10 (`TABLE_J`).
     pub(crate) fn table_j(&self) -> &HuffmanTable {
-        self.table_j.get(|| HuffmanTable::from_inline(TABLE_J))
+        self.table_j.get_or_init(|| HuffmanTable::from_inline(TABLE_J))
     }
 
     /// Get Table B.11 (`TABLE_K`).
     pub(crate) fn table_k(&self) -> &HuffmanTable {
-        self.table_k.get(|| HuffmanTable::from_inline(TABLE_K))
+        self.table_k.get_or_init(|| HuffmanTable::from_inline(TABLE_K))
     }
 
     /// Get Table B.12 (`TABLE_L`).
     pub(crate) fn table_l(&self) -> &HuffmanTable {
-        self.table_l.get(|| HuffmanTable::from_inline(TABLE_L))
+        self.table_l.get_or_init(|| HuffmanTable::from_inline(TABLE_L))
     }
 
     /// Get Table B.13 (`TABLE_M`).
     pub(crate) fn table_m(&self) -> &HuffmanTable {
-        self.table_m.get(|| HuffmanTable::from_inline(TABLE_M))
+        self.table_m.get_or_init(|| HuffmanTable::from_inline(TABLE_M))
     }
 
     /// Get Table B.14 (`TABLE_N`).
     pub(crate) fn table_n(&self) -> &HuffmanTable {
-        self.table_n.get(|| HuffmanTable::from_inline(TABLE_N))
+        self.table_n.get_or_init(|| HuffmanTable::from_inline(TABLE_N))
     }
 
     /// Get Table B.15 (`TABLE_O`).
     pub(crate) fn table_o(&self) -> &HuffmanTable {
-        self.table_o.get(|| HuffmanTable::from_inline(TABLE_O))
+        self.table_o.get_or_init(|| HuffmanTable::from_inline(TABLE_O))
     }
 }

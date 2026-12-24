@@ -41,32 +41,19 @@ pub(crate) struct Control(Arc<Inner>);
 #[derive(Debug)]
 struct Inner {
     state: Mutex<State>,
-    #[cfg(feature = "std")]
     active: core::sync::atomic::AtomicBool,
-    #[cfg(not(feature = "std"))]
-    active: core::cell::Cell<bool>,
 }
 
 impl Control {
     pub(crate) fn new(callback: &Cancellation) -> Self {
         Self(Arc::new(Inner {
             state: Mutex::new(State { callback: Some(callback.clone()), stopped: false }),
-            #[cfg(feature = "std")]
             active: core::sync::atomic::AtomicBool::new(true),
-            #[cfg(not(feature = "std"))]
-            active: core::cell::Cell::new(true),
         }))
     }
 
     pub(crate) fn active(&self) -> bool {
-        #[cfg(feature = "std")]
-        {
-            self.0.active.load(core::sync::atomic::Ordering::Relaxed)
-        }
-        #[cfg(not(feature = "std"))]
-        {
-            self.0.active.get()
-        }
+        self.0.active.load(core::sync::atomic::Ordering::Relaxed)
     }
 
     pub(crate) fn check(&self) -> Option<()> {
@@ -91,10 +78,7 @@ impl Control {
 
     fn finish(&self) {
         let callback = self.0.state.get().callback.take();
-        #[cfg(feature = "std")]
         self.0.active.store(false, core::sync::atomic::Ordering::Relaxed);
-        #[cfg(not(feature = "std"))]
-        self.0.active.set(false);
         drop(callback);
     }
 }
@@ -132,21 +116,18 @@ impl Drop for Scope {
     }
 }
 
-#[cfg(feature = "unsafe")]
 pub(crate) struct Input<'a, R> {
     inner: R,
     control: Option<&'a Control>,
     left: usize,
 }
 
-#[cfg(feature = "unsafe")]
 impl<'a, R> Input<'a, R> {
     pub(crate) fn new(inner: R, control: Option<&'a Control>) -> Self {
         Self { inner, control, left: 0 }
     }
 }
 
-#[cfg(feature = "unsafe")]
 impl<R: std::io::Read> std::io::Read for Input<'_, R> {
     fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
         if self.control.is_none() {

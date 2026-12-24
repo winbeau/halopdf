@@ -38,6 +38,7 @@ impl PagesContext {
 }
 
 /// A structure holding the pages of a PDF document.
+#[derive(yoke::Yokeable)]
 pub struct Pages<'a> {
     pages: Vec<Page<'a>>,
     xref: &'a XRef,
@@ -809,23 +810,12 @@ pub const LETTER: Rect = Rect { x0: 0.0, y0: 0.0, x1: 8.5 * POINTS_PER_INCH, y1:
 pub(crate) mod cached {
     use crate::page::{MAX_PAGE_TREE_WORK, PageTreeError, Pages};
     use crate::reader::ReaderContext;
+    pub(crate) use crate::sync::Arc;
     use crate::xref::XRef;
-    use core::ops::Deref;
+    use yoke::Yoke;
 
-    // Keep in sync with the implementation in `sync`. We duplicate it here
-    // to make it more visible since we have unsafe code here.
-    #[cfg(feature = "std")]
-    pub(crate) use std::sync::Arc;
-
-    #[cfg(not(feature = "std"))]
-    pub(crate) use alloc::rc::Rc as Arc;
-
-    pub(crate) struct CachedPages {
-        pages: Pages<'static>,
-        // NOTE: `pages` references the data in `xref`, so it's important that `xref`
-        // appears after `pages` in the struct definition to ensure correct drop order.
-        _xref: Arc<XRef>,
-    }
+    /// The pages, kept together with the cross-reference table whose data they borrow.
+    pub(crate) struct CachedPages(Yoke<Pages<'static>, Arc<XRef>>);
 
     impl CachedPages {
         pub(crate) fn new(xref: Arc<XRef>) -> Option<Self> {
@@ -833,32 +823,25 @@ pub(crate) mod cached {
         }
 
         pub(super) fn new_with_limit(xref: Arc<XRef>, work_limit: usize) -> Option<Self> {
-            // SAFETY:
-            // - The XRef's location is stable in memory:
-            //   - We wrapped it in a `Arc` (or `Rc` in `no_std`), which implements `StableDeref`.
-            //   - The struct owns the `Arc`, ensuring that the inner value is not dropped during the whole
-            //     duration.
-            // - The internal 'static lifetime is not leaked because its rewritten
-            //   to the self-lifetime in `pages()`.
-            let xref_reference: &'static XRef = unsafe { core::mem::transmute(xref.deref()) };
-
-            let ctx = ReaderContext::new(xref_reference, false);
-            let pages = match xref_reference.get_with(xref.trailer_data().pages_ref, &ctx) {
-                Some(p) => match Pages::new(&p, &ctx, xref_reference, work_limit) {
-                    Ok(pages) => pages,
-                    Err(PageTreeError::Malformed) => Pages::new_brute_force(&ctx, xref_reference)?,
-                    // A limit is a failed load, never permission to bypass the bound
-                    // or return a partially walked page tree through repair.
-                    Err(PageTreeError::Limit | PageTreeError::Cancelled) => return None,
-                },
-                None => Pages::new_brute_force(&ctx, xref_reference)?,
-            };
-
-            Some(Self { pages, _xref: xref })
+            Yoke::try_attach_to_cart(xref, |xref| read(xref, work_limit).ok_or(())).ok().map(Self)
         }
 
         pub(crate) fn get(&self) -> &Pages<'_> {
-            &self.pages
+            self.0.get()
+        }
+    }
+
+    fn read(xref: &XRef, work_limit: usize) -> Option<Pages<'_>> {
+        let ctx = ReaderContext::new(xref, false);
+        match xref.get_with(xref.trailer_data().pages_ref, &ctx) {
+            Some(p) => match Pages::new(&p, &ctx, xref, work_limit) {
+                Ok(pages) => Some(pages),
+                Err(PageTreeError::Malformed) => Pages::new_brute_force(&ctx, xref),
+                // A limit is a failed load, never permission to bypass the bound
+                // or return a partially walked page tree through repair.
+                Err(PageTreeError::Limit | PageTreeError::Cancelled) => None,
+            },
+            None => Pages::new_brute_force(&ctx, xref),
         }
     }
 }

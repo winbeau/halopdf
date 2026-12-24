@@ -210,10 +210,7 @@ impl<'a> Readable<'a> for Dict<'a> {
 const EAGER_DICT_ENTRIES: usize = 32;
 
 fn new_offsets() -> FxHashMap<Name<'static>, usize> {
-    #[cfg(feature = "std")]
-    return FxHashMap::with_capacity_and_hasher(8, rustc_hash::FxBuildHasher);
-    #[cfg(not(feature = "std"))]
-    FxHashMap::new()
+    FxHashMap::with_capacity_and_hasher(8, rustc_hash::FxBuildHasher)
 }
 
 pub(crate) type SharedIndex = Arc<OnceLock<FxHashMap<Name<'static>, usize>>>;

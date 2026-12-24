@@ -19,12 +19,10 @@ pub(crate) mod flate {
 
     /// PdfCraft patch: `limit` is the most bytes inflated (see `filter::decode_limit`), and `rows`
     /// the `/Height` of the image the data is the samples of, if it is (see [`untagged_png_rows`]).
-    #[cfg(feature = "unsafe")]
     pub(crate) fn decode(data: &[u8], params: &Dict<'_>, limit: usize, rows: Option<usize>) -> Option<Vec<u8>> {
         decode_controlled(data, params, limit, None, rows)
     }
 
-    #[cfg(feature = "unsafe")]
     pub(crate) fn decode_controlled(
         data: &[u8],
         params: &Dict<'_>,
@@ -58,29 +56,6 @@ pub(crate) mod flate {
 
             fallback::decode(data, limit, control)
         })?;
-        // PdfCraft patch: output cut at the limit is reported, never dropped silently.
-        if decoded.len() >= limit {
-            warn!("flate stream stopped at its decode limit of {limit} bytes");
-        }
-        let mut params = PredictorParams::from_params(params);
-        params.control = control.cloned();
-        undo_predictor(decoded, &params, rows)
-    }
-
-    #[cfg(not(feature = "unsafe"))]
-    pub(crate) fn decode(data: &[u8], params: &Dict<'_>, limit: usize, rows: Option<usize>) -> Option<Vec<u8>> {
-        decode_controlled(data, params, limit, None, rows)
-    }
-
-    #[cfg(not(feature = "unsafe"))]
-    pub(crate) fn decode_controlled(
-        data: &[u8],
-        params: &Dict<'_>,
-        limit: usize,
-        control: Option<&crate::cancel::Control>,
-        rows: Option<usize>,
-    ) -> Option<Vec<u8>> {
-        let decoded = fallback::decode(data, limit, control)?;
         // PdfCraft patch: output cut at the limit is reported, never dropped silently.
         if decoded.len() >= limit {
             warn!("flate stream stopped at its decode limit of {limit} bytes");
@@ -1116,7 +1091,7 @@ fn apply_predictor(data: Vec<u8>, params: &PredictorParams) -> Option<Vec<u8>> {
                 return Some(undo_tiff_bytes(data, row_len, pixel_len, sample_len));
             }
 
-            #[cfg(all(test, feature = "std"))]
+            #[cfg(test)]
             BIT_LEVEL_TIFF_ROWS.with(|rows| rows.set(rows.get().saturating_add(num_rows)));
 
             let (bit_size, chunk_len) = (params.bits_per_component, params.colors as usize);
@@ -1194,7 +1169,7 @@ fn undo_tiff_bytes(mut data: Vec<u8>, row_len: usize, pixel_len: usize, sample_l
     data
 }
 
-#[cfg(all(test, feature = "std"))]
+#[cfg(test)]
 std::thread_local! {
     /// PdfCraft patch tests: rows the bit-level TIFF predictor path has undone on this thread.
     static BIT_LEVEL_TIFF_ROWS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -1204,12 +1179,12 @@ std::thread_local! {
 
 /// PdfCraft patch: whether whole-byte TIFF samples must take the bit-level path (only when a
 /// test compares the two paths).
-#[cfg(all(test, feature = "std"))]
+#[cfg(test)]
 fn bit_level_only() -> bool {
     BIT_LEVEL_ONLY.with(core::cell::Cell::get)
 }
 
-#[cfg(not(all(test, feature = "std")))]
+#[cfg(not(test))]
 fn bit_level_only() -> bool {
     false
 }
@@ -1723,7 +1698,7 @@ mod pdfcraft_png_predictor_tests {
 
 /// PdfCraft patch tests: TIFF predictor 2 on 8- and 16-bit samples is undone on byte rows
 /// (`undo_tiff_bytes`), with the same output as the bit-level path.
-#[cfg(all(test, feature = "std"))]
+#[cfg(test)]
 mod pdfcraft_tiff_predictor_tests {
     use super::{BIT_LEVEL_ONLY, BIT_LEVEL_TIFF_ROWS};
     use crate::filter::lzw_flate::{PredictorParams, apply_predictor};

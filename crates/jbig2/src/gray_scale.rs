@@ -9,7 +9,7 @@ use crate::bitmap::{Bitmap, MAX_DIMENSION, WORD_BITS};
 use crate::decode::generic::{ContextGatherer, decode_bitmap_mmr};
 use crate::decode::{AdaptiveTemplatePixel, Template};
 use crate::error::{OverflowError, Result, bail};
-use crate::simd::{self, Level, Simd, u32x8};
+use crate::simd::{self, Level, Simd, U32x8};
 
 /// Input parameters to the gray-scale image decoding procedure (Table C.1).
 #[derive(Debug, Clone)]
@@ -201,8 +201,8 @@ fn xor_planes<S: Simd>(simd: S, plane: &mut [u32], prev: &[u32]) {
 
     for i in (0..simd_end).step_by(simd::SIMD_WIDTH) {
         let chunk = &mut plane[i..i + simd::SIMD_WIDTH];
-        let mut a = u32x8::from_slice(simd, chunk);
-        let b = u32x8::from_slice(simd, &prev[i..i + simd::SIMD_WIDTH]);
+        let mut a = U32x8::from_slice(simd, chunk);
+        let b = U32x8::from_slice(simd, &prev[i..i + simd::SIMD_WIDTH]);
         a ^= b;
         a.store(chunk);
     }
@@ -226,8 +226,8 @@ fn extract_bits<S: Simd>(simd: S, data: &[u32], values: &mut [u32], width: u32, 
         masks
     };
 
-    let bit_value = u32x8::splat(simd, 1_u32 << j);
-    let zero = u32x8::splat(simd, 0);
+    let bit_value = U32x8::splat(simd, 1_u32 << j);
+    let zero = U32x8::splat(simd, 0);
     let simd_end = (width as usize) & !7;
 
     for y in 0..height as usize {
@@ -239,13 +239,13 @@ fn extract_bits<S: Simd>(simd: S, data: &[u32], values: &mut [u32], width: u32, 
             let word = data[row_data + x / 32];
             let bit_offset = x % 32;
 
-            let splatted = u32x8::splat(simd, word);
-            let masks = u32x8::from_slice(simd, &BIT_MASKS[bit_offset..bit_offset + simd::SIMD_WIDTH]);
+            let splatted = U32x8::splat(simd, word);
+            let masks = U32x8::from_slice(simd, &BIT_MASKS[bit_offset..bit_offset + simd::SIMD_WIDTH]);
             let extracted = splatted & masks;
             let nonzero = extracted.simd_gt(zero);
             let contribution = nonzero.select(bit_value, zero);
             let vals = &mut values[row_vals + x..row_vals + x + simd::SIMD_WIDTH];
-            let current = u32x8::from_slice(simd, vals);
+            let current = U32x8::from_slice(simd, vals);
             (current | contribution).store(vals);
         }
 

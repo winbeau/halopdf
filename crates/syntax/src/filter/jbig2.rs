@@ -16,7 +16,6 @@ use core::iter;
 /// it to decode and a quarter for its page, and ordinary ones are far below that.
 pub const MAX_PAGE_JBIG2_WORK: u64 = 1 << 30;
 
-#[cfg(feature = "std")]
 std::thread_local! {
     // Unbounded until a page says otherwise: what isn't drawing a page has no page to run out on.
     static PAGE_WORK_LEFT: core::cell::Cell<u64> = const { core::cell::Cell::new(u64::MAX) };
@@ -28,10 +27,8 @@ std::thread_local! {
 /// PdfCraft patch (31): a limit the stream reaches by itself, whatever ran before it (a bitmap's
 /// size, a dictionary's symbols, the bitmaps retained and the like), so decoding it again is
 /// refused again.
-#[cfg(feature = "std")]
 const STREAM_LIMIT: u8 = 1;
 /// PdfCraft patch (31): the decoding work, which may be what the page or run had left.
-#[cfg(feature = "std")]
 const WORK_LIMIT: u8 = 2;
 
 /// PdfCraft patch (31): whether the JBIG2 image decoded last on this thread was refused by one of
@@ -40,40 +37,23 @@ const WORK_LIMIT: u8 = 2;
 /// file damaged leaves its image whole (#6722). A size or count the file damaged can read as past
 /// a limit, and is taken for one: it can't be told from a hostile one, and leaving the image out
 /// is the safe side.
-#[cfg(feature = "std")]
 pub fn jbig2_limited() -> bool {
     LIMITED.with(core::cell::Cell::get) != 0
-}
-
-#[cfg(not(feature = "std"))]
-pub fn jbig2_limited() -> bool {
-    false
 }
 
 /// PdfCraft patch (31): whether the refusal [`jbig2_limited`] reports came from a limit the stream
 /// reaches by itself, not from the decoding work, so the same stream is refused again whenever it
 /// is decoded.
-#[cfg(feature = "std")]
 pub fn jbig2_limited_by_stream() -> bool {
     LIMITED.with(core::cell::Cell::get) == STREAM_LIMIT
 }
 
-#[cfg(not(feature = "std"))]
-pub fn jbig2_limited_by_stream() -> bool {
-    false
-}
-
 /// PdfCraft patch (31): forget what refused the image decoded last, before decoding another
 /// through filters that may fail before JBIG2 is reached.
-#[cfg(feature = "std")]
 pub fn clear_jbig2_limited() {
     LIMITED.with(|limited| limited.set(0));
 }
 
-#[cfg(not(feature = "std"))]
-pub fn clear_jbig2_limited() {}
-
-#[cfg(feature = "std")]
 fn note_limited(error: Option<&halopdf_jbig2::DecodeError>) {
     let refused = match error {
         Some(halopdf_jbig2::DecodeError::Overflow(halopdf_jbig2::OverflowError::DecodingWork)) => WORK_LIMIT,
@@ -83,11 +63,7 @@ fn note_limited(error: Option<&halopdf_jbig2::DecodeError>) {
     LIMITED.with(|limited| limited.set(refused));
 }
 
-#[cfg(not(feature = "std"))]
-fn note_limited(_: Option<&halopdf_jbig2::DecodeError>) {}
-
 /// PdfCraft patch (31): what the JBIG2 images decoded next on this thread may take, for a new page.
-#[cfg(feature = "std")]
 pub fn set_page_jbig2_work(work: u64) {
     PAGE_WORK_LEFT.with(|left| left.set(work));
     clear_jbig2_limited();
@@ -97,7 +73,6 @@ pub fn set_page_jbig2_work(work: u64) {
 /// An image that doesn't decode isn't always kept (not past the page's allowance, nor drawn under a
 /// transfer function: hayro-interpret patch 91), so a page drawing it again and again can read it
 /// again.
-#[cfg(feature = "std")]
 fn charge_page_reading(bytes: usize) -> Option<()> {
     let mut left = PAGE_WORK_LEFT.with(core::cell::Cell::get);
     let charged = halopdf_jbig2::charge_reading(&mut left, bytes);
@@ -105,13 +80,7 @@ fn charge_page_reading(bytes: usize) -> Option<()> {
     charged.ok()
 }
 
-#[cfg(not(feature = "std"))]
-fn charge_page_reading(_: usize) -> Option<()> {
-    Some(())
-}
-
 /// `image` decoded through `decoder`, spending what the page has left, if there is anything.
-#[cfg(feature = "std")]
 fn decode_for_page<D: halopdf_jbig2::Decoder>(image: &halopdf_jbig2::Image<'_>, decoder: &mut D) -> Option<()> {
     let mut left = PAGE_WORK_LEFT.with(core::cell::Cell::get);
     let decoded = image.decode_within(decoder, &mut left);
@@ -120,22 +89,12 @@ fn decode_for_page<D: halopdf_jbig2::Decoder>(image: &halopdf_jbig2::Image<'_>, 
     decoded.ok()
 }
 
-#[cfg(not(feature = "std"))]
-fn decode_for_page<D: halopdf_jbig2::Decoder>(image: &halopdf_jbig2::Image<'_>, decoder: &mut D) -> Option<()> {
-    image.decode(decoder).ok()
-}
-
 /// PdfCraft patch (31): whether the page has nothing left for another image, which then isn't read
 /// at all.
-#[cfg(feature = "std")]
 pub fn page_jbig2_work_spent() -> bool {
     PAGE_WORK_LEFT.with(core::cell::Cell::get) == 0
 }
 
-#[cfg(not(feature = "std"))]
-pub fn page_jbig2_work_spent() -> bool {
-    false
-}
 /// Decode JBIG2 data from a PDF stream.
 ///
 /// The `params` dictionary may contain a `JBIG2Globals` entry pointing to

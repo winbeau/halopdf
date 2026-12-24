@@ -2,17 +2,11 @@
 
 mod ascii_85;
 pub(crate) mod ascii_hex;
-#[cfg(feature = "images")]
 mod ccitt;
-#[cfg(feature = "images")]
 mod dct;
-#[cfg(feature = "images")]
 mod jbig2;
-#[cfg(all(feature = "images", feature = "std"))]
 pub use jbig2::set_page_jbig2_work;
-#[cfg(feature = "images")]
 pub use jbig2::{MAX_PAGE_JBIG2_WORK, clear_jbig2_limited, jbig2_limited, jbig2_limited_by_stream, page_jbig2_work_spent};
-#[cfg(feature = "images")]
 mod jpx;
 mod lzw_flate;
 mod run_length;
@@ -97,7 +91,7 @@ impl Filter {
         &self,
         data: &[u8],
         params: &Dict<'_>,
-        #[cfg_attr(not(feature = "images"), allow(unused))] image_params: &ImageDecodeParams,
+        image_params: &ImageDecodeParams,
         limit: usize,
         control: Option<&crate::cancel::Control>,
         rows: Option<usize>,
@@ -131,19 +125,10 @@ impl Filter {
             })
             .map(FilterResult::from_data)
             .ok_or(DecodeFailure::StreamDecode),
-            #[cfg(feature = "images")]
             Self::DctDecode => dct::decode(data, params, image_params).ok_or(DecodeFailure::ImageDecode),
-            #[cfg(feature = "images")]
             Self::CcittFaxDecode => ccitt::decode(data, params, image_params, limit).ok_or(DecodeFailure::ImageDecode),
-            #[cfg(feature = "images")]
             Self::Jbig2Decode => jbig2::decode(data, params, image_params, limit).ok_or(DecodeFailure::ImageDecode),
-            #[cfg(feature = "images")]
             Self::JpxDecode => jpx::decode(data, image_params, limit).ok_or(DecodeFailure::ImageDecode),
-            #[cfg(not(feature = "images"))]
-            Self::DctDecode | Self::CcittFaxDecode | Self::Jbig2Decode | Self::JpxDecode => {
-                warn!("image decoding is not supported (enable the `images` feature)");
-                Err(DecodeFailure::ImageDecode)
-            }
             // PdfCraft patch (30): `Stream::raw_data` decrypted the data with the filter this names.
             Self::Crypt => Ok(FilterResult::from_data(data.to_vec())),
         };
@@ -206,14 +191,13 @@ const MAX_CCITT_PIXELS: u64 = 1 << 28;
 
 /// PdfCraft patch: the most rows of `columns` pixels, `row_bytes` bytes each once decoded, that fit
 /// both `limit` bytes and the pixel cap; at least one when one row fits.
-#[cfg(feature = "images")]
 pub(crate) fn ccitt_max_rows(columns: u32, row_bytes: u32, limit: usize) -> u32 {
     let by_pixels = MAX_CCITT_PIXELS / u64::from(columns.max(1));
     let by_bytes = u64::try_from(limit).unwrap_or(u64::MAX) / u64::from(row_bytes.max(1));
     u32::try_from(by_pixels.min(by_bytes)).unwrap_or(u32::MAX)
 }
 
-#[cfg(all(test, feature = "images"))]
+#[cfg(test)]
 mod ccitt_tests {
     use super::ccitt_max_rows;
 

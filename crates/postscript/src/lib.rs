@@ -1,18 +1,7 @@
-/*!
-A lightweight PostScript scanner.
-
-This crate provides a scanner for tokenizing PostScript programs into typed objects.
-It currently only implements a very small subset of the PostScript language,
-with the main goal of being enough to parse CMAP files, but the scope _might_
-be expanded upon in the future.
-
-The supported types include integers and real numbers, name objects, strings and arrays.
-Unsupported is anything else, including dictionaries, procedures, etc. An error
-will be returned in case any of these is encountered.
-
-## Safety
-This crate forbids unsafe code via a crate-level attribute.
-*/
+//! A scanner for the little PostScript that CMaps are written in: numbers, names, strings and arrays. Dictionaries'
+//! delimiters are stepped over; procedures are refused.
+//!
+//! Began as hayro-postscript 0.1.0; `crates/raster/CHANGES.md` has its history.
 
 #![no_std]
 #![forbid(unsafe_code)]

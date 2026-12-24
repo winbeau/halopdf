@@ -1,34 +1,17 @@
-/*!
-A parser for cmap files, as they are found in PDFs.
+//! CMaps of composite fonts (ISO 32000-2 §9.7.5): character codes to CIDs, and CIDs to Unicode, with Adobe's predefined
+//! CMaps built in.
+//!
+//! Began as hayro-cmap 0.1.0; `crates/raster/CHANGES.md` has its history.
 
-This crate provides a parser for cmap files and allows you to
-- Map character codes from text-showing operators to CID identifiers.
-- Map CIDs to Unicode characters or strings.
-
-## Safety
-This crate forbids unsafe code via a crate-level attribute.
-*/
-
-#![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 extern crate alloc;
 
-#[cfg(feature = "embed-cmaps")]
 mod bcmap;
 mod parse;
 
-#[cfg(feature = "embed-cmaps")]
 pub use bcmap::load_embedded;
-
-/// Look up an embedded binary cmap by name.
-///
-/// Returns `None` when the `embed-cmaps` feature is not enabled.
-#[cfg(not(feature = "embed-cmaps"))]
-pub fn load_embedded(_name: CMapName<'_>) -> Option<&'static [u8]> {
-    None
-}
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -751,7 +734,6 @@ endcodespacerange
     }
 
     /// PdfCraft patch test: a binary CMap whose `usecmap` names itself stops at the nesting limit.
-    #[cfg(feature = "embed-cmaps")]
     #[test]
     fn self_referencing_binary_usecmap_stops_at_the_nesting_limit() {
         // Header (magic, version, file length 19), then one usecmap segment (length 9) naming "Self".
@@ -1469,7 +1451,7 @@ endbfrange
     }
 }
 
-#[cfg(all(test, feature = "embed-cmaps"))]
+#[cfg(test)]
 mod bcmap_tests {
     use super::*;
 

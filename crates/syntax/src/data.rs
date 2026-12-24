@@ -10,10 +10,7 @@ use core::fmt::{Debug, Formatter};
 /// A container for the bytes of a PDF file.
 #[derive(Clone)]
 pub struct PdfData {
-    #[cfg(feature = "std")]
     inner: Arc<dyn AsRef<[u8]> + Send + Sync>,
-    #[cfg(not(feature = "std"))]
-    inner: Arc<dyn AsRef<[u8]>>,
 }
 
 impl Debug for PdfData {
@@ -28,15 +25,7 @@ impl AsRef<[u8]> for PdfData {
     }
 }
 
-#[cfg(feature = "std")]
 impl<T: AsRef<[u8]> + Send + Sync + 'static> From<Arc<T>> for PdfData {
-    fn from(data: Arc<T>) -> Self {
-        Self { inner: data }
-    }
-}
-
-#[cfg(not(feature = "std"))]
-impl<T: AsRef<[u8]> + 'static> From<Arc<T>> for PdfData {
     fn from(data: Arc<T>) -> Self {
         Self { inner: data }
     }
@@ -142,14 +131,12 @@ impl Data {
 #[derive(Default)]
 struct LoadGate {
     state: Mutex<LoadState>,
-    #[cfg(feature = "std")]
     ready: std::sync::Condvar,
 }
 
 #[derive(Default)]
 struct LoadState {
     active: Vec<ObjectIdentifier>,
-    #[cfg(feature = "std")]
     owner: Option<std::thread::ThreadId>,
     failed: bool,
 }
@@ -157,14 +144,12 @@ struct LoadState {
 impl LoadGate {
     fn enter(&self, id: ObjectIdentifier) -> Option<LoadGuard<'_>> {
         let mut state = self.state.get();
-        #[cfg(feature = "std")]
         while !state.failed && state.owner.is_some_and(|owner| owner != std::thread::current().id()) {
             state = self.ready.wait(state).unwrap_or_else(|p| p.into_inner());
         }
         if state.failed || state.active.len() >= 64 || state.active.contains(&id) {
             return None;
         }
-        #[cfg(feature = "std")]
         {
             state.owner = Some(std::thread::current().id());
         }
@@ -190,7 +175,6 @@ mod tests {
         assert!(gate.enter(ObjectIdentifier::new(0, 0)).is_some());
     }
 
-    #[cfg(feature = "std")]
     #[test]
     fn competing_dependency_chains_cannot_wait_on_each_other() {
         let gate = Arc::new(LoadGate::default());
@@ -213,7 +197,6 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "std")]
     #[test]
     fn panicking_initializer_wakes_waiters_and_prevents_retries() {
         use std::{
@@ -257,7 +240,6 @@ impl Drop for LoadGuard<'_> {
     fn drop(&mut self) {
         let mut state = self.0.state.get();
         state.active.pop();
-        #[cfg(feature = "std")]
         {
             // OnceLock itself permits a retry after a panic. The parser does not:
             // wake all waiters and fail closed until the caller replaces the Pdf.

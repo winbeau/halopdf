@@ -797,7 +797,7 @@ mod tests {
         let header = parse(&mut Reader::new(&data)).unwrap();
         let symbol = Bitmap::new(32, 32).unwrap();
         let input = vec![&symbol; 1000];
-        let tables = StandardHuffmanTables::new();
+        let tables = StandardHuffmanTables::default();
         let words = symbol.words() as u64 * 1000;
         let decoded = decode(&header, &input, &[], &tables, None, words, &mut u64::MAX.clone()).unwrap();
         assert_eq!(decoded.exported_symbols.len(), 1000);

@@ -1,6 +1,5 @@
 //! Numbers.
 
-use crate::math::{powi_f64, trunc_f64};
 use crate::object::macros::object;
 use crate::object::{Object, ObjectLike};
 use crate::reader::Reader;
@@ -46,7 +45,7 @@ impl Number {
             InternalNumber::Real(r) => {
                 let res = r as i64;
 
-                if !(trunc_f64(r) == r) {
+                if !(r.trunc() == r) {
                     debug!("float {r} was truncated to {res}");
                 }
 
@@ -196,7 +195,7 @@ fn read_inner(r: &mut Reader<'_>) -> Option<Number> {
     // A value whose integer part overflowed `u64` is a real, scaled by the digits dropped and
     // kept finite.
     let scaled = |value: f64| -> f64 {
-        let value = if extra_int_digits > 0 { value * powi_f64(10.0, extra_int_digits) } else { value };
+        let value = if extra_int_digits > 0 { value * 10.0_f64.powi(extra_int_digits as i32) } else { value };
         if value.is_finite() { value } else { f64::MAX }
     };
 
@@ -226,7 +225,7 @@ fn read_inner(r: &mut Reader<'_>) -> Option<Number> {
             if decimal_shift < POWERS_OF_10.len() as u32 {
                 value /= POWERS_OF_10[decimal_shift as usize];
             } else {
-                value /= powi_f64(10.0, decimal_shift);
+                value /= 10.0_f64.powi(decimal_shift as i32);
             }
         }
 
