@@ -4,11 +4,11 @@ use craft_behavior::canvas::zoom;
 use craft_behavior::kurbo::{Point, Size};
 use craft_behavior::{CancelReason, CanvasView, GESTURE_GAP, MotionMode, ZoomLadder};
 use craft_keymap::{Mods, Platform};
+use craft_ui::buttons::ToggleButton;
 use craft_ui::canvas::{
     Autoscroll, Canvas, CanvasSpace, CanvasTool, MiddleAutoscrollFeel, MiddleButton, Momentary, MomentaryCommands, MomentaryTool, NavigationOptions,
     ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer, ViewCommands, ViewRequest, WheelNavigation, WheelScheme, tool_pass,
 };
-use craft_ui::choice::Checkbox;
 use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft_ui::primitives::Draw;
 use craft_ui::runtime::access::Role;
@@ -164,11 +164,11 @@ fn cmd_or_ctrl_with_page_down_on_a_focused_canvas_control_scrolls_the_canvas_sid
             .id(canvas)
             .document(Size::new(4000.0, 4000.0))
             .view(given)
-            .show(ui, |ui, _| Checkbox::new(Bind::given(false)).label("Level").show(ui));
+            .show(ui, |ui, _| ToggleButton::new("Level", Bind::given(false)).show(ui));
         shown.set(canvas.output.view.unwrap_or(given));
     });
     fixture.settle();
-    let shown = fixture.by_label("Level").expect("the check box is shown");
+    let shown = fixture.by_label("Level").expect("the button is shown");
     fixture.click(&shown);
     let control = fixture.focused_stop();
     assert!(control.is_some_and(|(id, _)| Some(id) != fixture.root_id()), "the click focuses the control, not the canvas");
