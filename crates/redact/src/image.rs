@@ -2,7 +2,7 @@
 //! whose footprint intersects a region is set to zero (no ink for image masks), and the result is
 //! written as a new image, Flate, or for a one-bit image of one component Group 4, or JBIG2 when it
 //! was JBIG2, whichever is smallest; the original object is untouched (other pages may use it).
-//! A JPEG stays one: only its blocks with covered pixels are coded again ([`craft_jpeg::clear`]).
+//! A JPEG stays one: only its blocks with covered pixels are coded again ([`halopdf_jpeg::clear`]).
 //! CCITT fax and JBIG2 images decode through `ImageBudget::decode`, but for Group 3 on
 //! bytes, which HaloPDF's renderer may draw as other rows, and a JBIG2 page of other rows than the
 //! image's. Images whose codec HaloPDF can't decode (JPX), JPEGs that are damaged or of another
@@ -243,7 +243,7 @@ fn clear_jpeg(doc: &Document, s: &Stream, at: usize, ctm: &Matrix, rects: &[[f64
     let mut spans = Vec::new();
     covered(ctm, rects, usize::try_from(w).ok()?, usize::try_from(h).ok()?, |row, columns| {
         let columns = u32::try_from(columns.start).ok()?..u32::try_from(columns.end).ok()?;
-        spans.push(craft_jpeg::Span { row: u32::try_from(row).ok()?, columns });
+        spans.push(halopdf_jpeg::Span { row: u32::try_from(row).ok()?, columns });
         Some(())
     })?;
     if spans.is_empty() {
@@ -258,9 +258,9 @@ fn clear_jpeg(doc: &Document, s: &Stream, at: usize, ctm: &Matrix, rects: &[[f64
     if !budget.pay_jpeg(pixels.saturating_mul(4), &data) {
         return None;
     }
-    let mut limits = craft_jpeg::Limits::default();
+    let mut limits = halopdf_jpeg::Limits::default();
     limits.max_pixels = pixels;
-    let cleared = craft_jpeg::clear(&data, &limits, (w, h), &spans, transform).ok()??;
+    let cleared = halopdf_jpeg::clear(&data, &limits, (w, h), &spans, transform).ok()??;
     let mut dict = dict_without_data(doc, s);
     dict.set(b"Filter".to_vec(), Object::name("DCTDecode"));
     if let Some(transform) = transform {

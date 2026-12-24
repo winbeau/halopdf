@@ -6680,12 +6680,12 @@ fn scan(w: usize, h: usize, n: usize, [x0, y0, x1, y1]: [usize; 4]) -> Vec<u8> {
 
 fn jpeg_of(px: &[u8], w: usize, h: usize, n: usize) -> Vec<u8> {
     let exif = (0xE1, b"Exif\0\0LEAK_THUMBNAIL".to_vec());
-    craft_jpeg::encode_baseline(px, w, h, n, 85, craft_jpeg::ChromaSubsampling::S420, &[exif]).unwrap()
+    halopdf_jpeg::encode_baseline(px, w, h, n, 85, halopdf_jpeg::ChromaSubsampling::S420, &[exif]).unwrap()
 }
 
 fn jpeg_samples(data: &[u8], transform: Option<u8>) -> Vec<u8> {
-    let decoded = craft_jpeg::decode(data, &craft_jpeg::Limits::default(), transform).unwrap();
-    let craft_jpeg::Samples::U8(px) = decoded.samples else { panic!("8-bit") };
+    let decoded = halopdf_jpeg::decode(data, &halopdf_jpeg::Limits::default(), transform).unwrap();
+    let halopdf_jpeg::Samples::U8(px) = decoded.samples else { panic!("8-bit") };
     px
 }
 

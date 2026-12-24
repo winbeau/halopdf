@@ -233,7 +233,7 @@ pub enum NewFilePermissions {
 /// for settings and other private data. Existing files always stage privately before replacement.
 ///
 /// ```
-/// use craft_atomic::{NewFilePermissions, WriteOptions};
+/// use halopdf_atomic::{NewFilePermissions, WriteOptions};
 /// let private = WriteOptions::default().with_new_file_permissions(NewFilePermissions::Private);
 /// # let _ = private;
 /// ```
@@ -892,7 +892,7 @@ fn is_cross_device(e: &io::Error) -> bool {
 mod tests;
 
 #[cfg(test)]
-extern crate self as craft_atomic;
+extern crate self as halopdf_atomic;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

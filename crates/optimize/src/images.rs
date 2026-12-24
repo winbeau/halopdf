@@ -690,13 +690,13 @@ fn jpeg_samples(data: &[u8], w: usize, h: usize, n: usize, ycc: bool) -> Option<
     if ycc && n == 3 && jpeg_header_info(data)?.1 {
         return None;
     }
-    let mut limits = craft_jpeg::Limits::default();
+    let mut limits = halopdf_jpeg::Limits::default();
     limits.max_pixels = MAX_PIXELS;
-    let dec = craft_jpeg::decode(data, &limits, if ycc { Some(1) } else { Some(0) }).ok()?;
+    let dec = halopdf_jpeg::decode(data, &limits, if ycc { Some(1) } else { Some(0) }).ok()?;
     if (dec.width as usize, dec.height as usize) != (w, h) || usize::from(dec.components) != n {
         return None;
     }
-    let craft_jpeg::Samples::U8(px) = dec.samples else {
+    let halopdf_jpeg::Samples::U8(px) = dec.samples else {
         return None;
     };
     (px.len() == w.checked_mul(h)?.checked_mul(n)?).then_some(px)
@@ -727,16 +727,16 @@ fn scaled<P: image::Pixel<Subpixel = u8> + 'static>(img: &image::ImageBuffer<P, 
 }
 
 pub(crate) fn jpeg(px: &[u8], n: usize, w: u32, h: u32, quality: u8) -> Option<Vec<u8>> {
-    let layout = if n == 1 { craft_image_codecs::ChannelLayout::Gray } else { craft_image_codecs::ChannelLayout::Rgb };
-    let img = craft_image_codecs::Image::from_u8(w, h, layout, px.to_vec()).ok()?;
-    let opts = craft_image_codecs::EncodeOptions {
+    let layout = if n == 1 { halopdf_image_codecs::ChannelLayout::Gray } else { halopdf_image_codecs::ChannelLayout::Rgb };
+    let img = halopdf_image_codecs::Image::from_u8(w, h, layout, px.to_vec()).ok()?;
+    let opts = halopdf_image_codecs::EncodeOptions {
         jpeg_quality: quality.clamp(1, 100),
-        jpeg_format: craft_image_codecs::JpegFormat::Optimized,
+        jpeg_format: halopdf_image_codecs::JpegFormat::Optimized,
         embed_icc: false,
         embed_metadata: false,
         ..Default::default()
     };
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &opts).ok()
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &opts).ok()
 }
 
 /// Whether [`pixels`] reads `s` as it is drawn: a codec it decodes, no decode array that

@@ -340,8 +340,8 @@ fn typing_moving_styling_and_deleting_added_content() {
     h.run_steps(3);
     assert!(added(&h).is_empty());
     // An image lands in the middle of the page, selected.
-    let img = craft_image_codecs::Image::from_u8(30, 20, craft_image_codecs::ChannelLayout::Rgb, vec![90u8; 1800]).unwrap();
-    let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let img = halopdf_image_codecs::Image::from_u8(30, 20, halopdf_image_codecs::ChannelLayout::Rgb, vec![90u8; 1800]).unwrap();
+    let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let ctx_h = h.ctx.clone();
     h.state_mut().add_image(&ctx_h, "logo.png".into(), png);
     h.run_steps(3);
@@ -982,8 +982,8 @@ fn a_resized_added_picture_shows_only_at_its_new_size() {
     let (mut h, jobs) = held_harness();
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
-    let img = craft_image_codecs::Image::from_u8(60, 60, craft_image_codecs::ChannelLayout::Rgb, [200u8, 30, 30].repeat(3600)).unwrap();
-    let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let img = halopdf_image_codecs::Image::from_u8(60, 60, halopdf_image_codecs::ChannelLayout::Rgb, [200u8, 30, 30].repeat(3600)).unwrap();
+    let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let ctx_h = h.ctx.clone();
     h.state_mut().add_image(&ctx_h, "red.png".into(), png);
     jobs.run_all();
@@ -1034,8 +1034,8 @@ fn added_picture_resizes_repeatedly_and_drags_back_from_out_of_bounds_without_sm
     let mut h = harness();
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
-    let img = craft_image_codecs::Image::from_u8(60, 60, craft_image_codecs::ChannelLayout::Rgb, [200u8, 30, 30].repeat(3600)).unwrap();
-    let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let img = halopdf_image_codecs::Image::from_u8(60, 60, halopdf_image_codecs::ChannelLayout::Rgb, [200u8, 30, 30].repeat(3600)).unwrap();
+    let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let ctx_h = h.ctx.clone();
     h.state_mut().add_image(&ctx_h, "red.png".into(), png);
     h.run_steps(3);
@@ -1147,8 +1147,8 @@ fn a_handle_in_the_viewport_below_a_short_page_starts_another_resize() {
     h.set_option("zoom", "50").unwrap();
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
-    let img = craft_image_codecs::Image::from_u8(60, 60, craft_image_codecs::ChannelLayout::Rgb, [200u8, 30, 30].repeat(3600)).unwrap();
-    let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let img = halopdf_image_codecs::Image::from_u8(60, 60, halopdf_image_codecs::ChannelLayout::Rgb, [200u8, 30, 30].repeat(3600)).unwrap();
+    let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let ctx_h = h.ctx.clone();
     h.state_mut().add_image(&ctx_h, "red.png".into(), png);
     h.run_steps(3);

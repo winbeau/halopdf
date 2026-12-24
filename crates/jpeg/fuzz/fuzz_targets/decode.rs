@@ -1,6 +1,6 @@
 #![no_main]
 
-use craft_jpeg::{Limits, Samples, decode, frame};
+use halopdf_jpeg::{Limits, Samples, decode, frame};
 use libfuzzer_sys::fuzz_target;
 
 fn fuzz_limits() -> Limits {

@@ -3,7 +3,7 @@
 
 use crate::common;
 use common::*;
-use craft_image_codecs::*;
+use halopdf_image_codecs::*;
 
 const W: u32 = 24;
 const H: u32 = 16;
@@ -312,7 +312,7 @@ fn warnings_survive_orientation() {
 /// Header-only inspection protects unretained source payloads while allowing stills and thumbnails.
 #[test]
 fn additional_images_probe_uses_container_structure_without_decoding_pixels() {
-    use craft_image_codecs::has_unretained_source_data;
+    use halopdf_image_codecs::has_unretained_source_data;
     let frames: Vec<_> = COLOURS.iter().take(2).map(|&c| solid(c)).collect();
     for (bytes, multiple) in [
         (gif(1), false),

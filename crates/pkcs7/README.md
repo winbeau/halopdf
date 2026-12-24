@@ -1,4 +1,4 @@
-# craft-pkcs7
+# halopdf-pkcs7
 
 The formats of digital signatures, read, verified and written: what a signed PDF, a signed mail
 message or a digital ID file is made of.

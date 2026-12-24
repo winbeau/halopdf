@@ -29,24 +29,22 @@ craft-keymap = { path = "vendor/craft-libs/crates/keymap", version = "0.1.0", de
 craft-i18n = { path = "vendor/craft-libs/crates/i18n", version = "0.1.0" }
 # Shared system spooler; document composition remains in halopdf-print.
 craft-print = { path = "vendor/craft-libs/crates/print", version = "0.1.0" }
-# ICC transforms for app-managed print colour; at craft-print's commit, so one craft-libs checkout.
-craft-cms = { path = "crates/cms", version = "0.23.1" }
-# Whether a path stored in a document may be opened (GoToR link targets).
-craft-docpath = { path = "crates/docpath", version = "0.23.1" }
 # The installed-font catalog the engine reads faces from (Edit ▸ Add text, font embedding).
 craft-font-catalog = { path = "vendor/craft-libs/crates/font-catalog", version = "0.1.0", default-features = false }
 # The craft-fonts manifest parser and `EmbeddedFace`, the face table the interface font stack takes; already in the
 # tree through craft-ui.
 craft-fonts-build = { path = "vendor/craft-libs/crates/fonts-build", version = "0.1.0" }
 craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "0.1.0", features = ["cos", "crypt", "filters", "fonts"] }
-craft-image-codecs = { path = "crates/image-codecs", version = "0.23.1" }
-craft-tiff = { path = "crates/tiff", version = "0.23.1" }
-craft-jpeg = { path = "crates/jpeg", version = "0.23.1" }
-craft-atomic = { path = "crates/atomic", version = "0.23.1" }
-craft-metadata = { path = "crates/metadata", version = "0.23.1" }
-craft-pkcs7 = { path = "crates/pkcs7", version = "0.23.1" }
-craft-stream-codecs = { path = "crates/stream-codecs", version = "0.23.1" }
 # internal
+halopdf-atomic = { path = "crates/atomic", version = "0.23.1" }
+halopdf-docpath = { path = "crates/docpath", version = "0.23.1" }
+halopdf-jpeg = { path = "crates/jpeg", version = "0.23.1" }
+halopdf-tiff = { path = "crates/tiff", version = "0.23.1" }
+halopdf-metadata = { path = "crates/metadata", version = "0.23.1" }
+halopdf-image-codecs = { path = "crates/image-codecs", version = "0.23.1" }
+halopdf-stream-codecs = { path = "crates/stream-codecs", version = "0.23.1" }
+halopdf-cms = { path = "crates/cms", version = "0.23.1" }
+halopdf-pkcs7 = { path = "crates/pkcs7", version = "0.23.1" }
 halopdf-xml = { path = "crates/xml", version = "0.23.1" }
 halopdf-zip = { path = "crates/zip", version = "0.23.1" }
 halopdf-codepage = { path = "crates/codepage", version = "0.23.1" }

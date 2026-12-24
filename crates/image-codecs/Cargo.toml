@@ -1,5 +1,5 @@
 [package]
-name = "craft-image-codecs"
+name = "halopdf-image-codecs"
 description = "Bounded, depth- and metadata-preserving codecs for flat raster image formats"
 version.workspace = true
 edition.workspace = true
@@ -25,8 +25,8 @@ image-webp = "0.2"
 zune-jpeg = "0.5"
 zune-core = "0.5"
 jpeg-encoder = "0.6"
-craft-jpeg = { workspace = true }
-craft-metadata = { workspace = true }
+halopdf-jpeg = { workspace = true }
+halopdf-metadata = { workspace = true }
 hayro-jpeg2000 = { version = "=0.3.5", default-features = false, features = ["std", "simd"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

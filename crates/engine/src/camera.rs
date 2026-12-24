@@ -167,23 +167,23 @@ impl Session {
         let (name, format, img) = match pixels {
             crate::camera_clean::Pixels::Rgb(rgb) => (
                 "camera.jpg",
-                craft_image_codecs::Format::Jpeg,
-                craft_image_codecs::Image::from_u8(out.width, out.height, craft_image_codecs::ChannelLayout::Rgb, rgb),
+                halopdf_image_codecs::Format::Jpeg,
+                halopdf_image_codecs::Image::from_u8(out.width, out.height, halopdf_image_codecs::ChannelLayout::Rgb, rgb),
             ),
             crate::camera_clean::Pixels::Grey(grey) if look == crate::camera_clean::Look::BlackWhite => (
                 "camera.png",
-                craft_image_codecs::Format::Png,
-                craft_image_codecs::Image::from_u8(out.width, out.height, craft_image_codecs::ChannelLayout::Gray, grey),
+                halopdf_image_codecs::Format::Png,
+                halopdf_image_codecs::Image::from_u8(out.width, out.height, halopdf_image_codecs::ChannelLayout::Gray, grey),
             ),
             crate::camera_clean::Pixels::Grey(grey) => (
                 "camera.jpg",
-                craft_image_codecs::Format::Jpeg,
-                craft_image_codecs::Image::from_u8(out.width, out.height, craft_image_codecs::ChannelLayout::Gray, grey),
+                halopdf_image_codecs::Format::Jpeg,
+                halopdf_image_codecs::Image::from_u8(out.width, out.height, halopdf_image_codecs::ChannelLayout::Gray, grey),
             ),
         };
         let img = img.map_err(|e| EditError::Invalid(format!("the straightened page could not be encoded: {e}")))?;
-        let opts = craft_image_codecs::EncodeOptions { jpeg_quality: QUALITY, ..Default::default() };
-        let encoded = craft_image_codecs::encode(&img, format, &opts)
+        let opts = halopdf_image_codecs::EncodeOptions { jpeg_quality: QUALITY, ..Default::default() };
+        let encoded = halopdf_image_codecs::encode(&img, format, &opts)
             .map_err(|e| EditError::Invalid(format!("the straightened page could not be encoded: {e}")))?;
         // One device pixel per `k` points keeps the page's physical size.
         let dpi = (k * 72.0).clamp(1.0, 1200.0);

@@ -2,7 +2,7 @@
 //! behaviour, intents, BPC, interpolation accuracy, real-world profiles and an independent
 //! oracle (moxcms, dev-dependency only).
 
-use craft_cms::{Builtin, Intent, Profile, Transform, TransformOptions};
+use halopdf_cms::{Builtin, Intent, Profile, Transform, TransformOptions};
 
 fn lab() -> &'static Profile {
     Builtin::LabD50.profile()
@@ -219,7 +219,7 @@ fn matrix_trc_blocks_match_per_pixel_eval() {
 /// `eval` is analytic) or `curv` tables (their `eval` interpolates inside the same loop).
 fn check_exact_core(src_profile: &Profile, curves_are_tables: bool) {
     let trc = src_profile.trc.as_ref().expect("matrix/TRC source");
-    assert!(trc.iter().all(|c| matches!(c, craft_cms::Curve::Table(_)) == curves_are_tables), "TRC kind");
+    assert!(trc.iter().all(|c| matches!(c, halopdf_cms::Curve::Table(_)) == curves_are_tables), "TRC kind");
     let t = Transform::new(src_profile, lab(), Intent::RelativeColorimetric, true).unwrap();
     let px = 256usize * 256;
     let src: Vec<u8> = (0..px as u32).flat_map(|i| [(i & 255) as u8, (i >> 8) as u8, (i.wrapping_mul(2654435761) >> 13) as u8, 200]).collect();
@@ -257,8 +257,8 @@ fn exact_core_u8_matches_exact_eval() {
 /// sRGB the way Photoshop embeds it: a v2 profile whose TRCs are 1024-entry 16-bit tables.
 fn srgb_as_v2_tables() -> Profile {
     let mut p = srgb().clone();
-    let table = |c: &craft_cms::Curve| {
-        craft_cms::Curve::Table((0..1024).map(|i| ((c.eval64(i as f64 / 1023.0) * 65535.0).round() / 65535.0) as f32).collect())
+    let table = |c: &halopdf_cms::Curve| {
+        halopdf_cms::Curve::Table((0..1024).map(|i| ((c.eval64(i as f64 / 1023.0) * 65535.0).round() / 65535.0) as f32).collect())
     };
     let trc = p.trc.clone().unwrap();
     p.trc = Some([table(&trc[0]), table(&trc[1]), table(&trc[2])]);
@@ -272,7 +272,7 @@ fn srgb_as_v2_tables() -> Profile {
 fn exact_core_u8_matches_exact_eval_with_table_trc() {
     // Distinct tables per channel, so a first stage applied to the wrong channel shows up.
     let mut p = srgb_as_v2_tables();
-    let table = |g: f64| craft_cms::Curve::Table((0..1024).map(|i| ((i as f64 / 1023.0).powf(g) * 65535.0).round() as f32 / 65535.0).collect());
+    let table = |g: f64| halopdf_cms::Curve::Table((0..1024).map(|i| ((i as f64 / 1023.0).powf(g) * 65535.0).round() as f32 / 65535.0).collect());
     p.trc = Some([table(1.8), table(2.2), table(2.6)]);
     let table_trc = Profile::parse(&p.with_encoded_bytes().to_bytes()).unwrap();
     check_exact_core(&table_trc, true);

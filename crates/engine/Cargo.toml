@@ -9,9 +9,9 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-craft-docpath = { workspace = true }
+halopdf-docpath = { workspace = true }
 craft-font-catalog = { workspace = true }
-craft-image-codecs = { workspace = true }
+halopdf-image-codecs = { workspace = true }
 halopdf-measure = { workspace = true }
 image = { version = "0.25", default-features = false }
 halopdf-render = { workspace = true }
@@ -63,8 +63,8 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 # Reads the parts of exported Office files.
 halopdf-zip = { workspace = true }
 # Synthetic printer profiles for the app-managed print colour tests.
-craft-cms = { workspace = true }
-craft-tiff = { workspace = true }
+halopdf-cms = { workspace = true }
+halopdf-tiff = { workspace = true }
 halopdf-testkit = { workspace = true }
 # JBIG2 fixtures (`encode_jbig2_generic`).
 halopdf-filters = { workspace = true }

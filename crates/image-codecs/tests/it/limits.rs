@@ -2,7 +2,7 @@
 
 use crate::common;
 use common::*;
-use craft_image_codecs::*;
+use halopdf_image_codecs::*;
 
 fn opts(l: Limits) -> DecodeOptions {
     DecodeOptions { limits: l, ..Default::default() }

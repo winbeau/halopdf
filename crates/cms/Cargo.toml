@@ -1,6 +1,6 @@
 [package]
 autotests = false
-name = "craft-cms"
+name = "halopdf-cms"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

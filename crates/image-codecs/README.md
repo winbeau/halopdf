@@ -1,7 +1,7 @@
-# craft-image-codecs
+# halopdf-image-codecs
 
 Codecs for flat raster image formats, written in pure Rust. This crate defines its own `Image`
-type and shares its baseline and extended JPEG decoders through `craft-jpeg`.
+type and shares its baseline and extended JPEG decoders through `halopdf-jpeg`.
 It builds for `wasm32-unknown-unknown` and does no filesystem I/O: decoders take `&[u8]` and
 encoders return `Vec<u8>`.
 
@@ -20,7 +20,7 @@ It follows the "Avoiding GIMP's hole" rules in `docs/architecture.md` §1.1:
   pages left out, or data that ended early.
 
 ```rust
-use craft_image_codecs::*;
+use halopdf_image_codecs::*;
 
 let img = decode(&bytes)?;                               // detect + decode (default Limits)
 for w in fidelity_warnings(&img, Format::Jpeg) {         // e.g. "16-bit will be reduced to 8-bit"
@@ -30,7 +30,7 @@ let out = encode(&img, Format::Tiff, &EncodeOptions::default())?;
 ```
 
 ```toml
-craft-image-codecs = { git = "https://github.com/storytold/craft-libs", rev = "<commit>" }
+halopdf-image-codecs = { git = "https://github.com/storytold/craft-libs", rev = "<commit>" }
 ```
 
 ## Capability matrix (default build)
@@ -179,7 +179,7 @@ PNG `cICP` and `cLLI` values are retained as image color metadata.
 
 ## Tests
 
-`cargo test -p craft-image-codecs` covers:
+`cargo test -p halopdf-image-codecs` covers:
 
 * the full round-trip matrix (every writable format × 4 sample types × 6 layouts), exact for
   lossless formats and above a PSNR threshold for lossy ones;

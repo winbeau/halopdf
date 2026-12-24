@@ -35,7 +35,7 @@ fn pnm_decode_peak_memory_stays_near_the_output_size() {
 }
 
 fn measure_peak_memory() {
-    use craft_image_codecs::*;
+    use halopdf_image_codecs::*;
 
     const SIDE: u32 = 4096; // 16 MiB of 8-bit gray output
     let out_bytes = (SIDE * SIDE) as u64;

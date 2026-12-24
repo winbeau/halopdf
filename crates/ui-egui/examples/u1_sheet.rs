@@ -342,8 +342,9 @@ fn main() -> Result<(), String> {
     harness.run_steps(4);
     let image = harness.render()?;
     let (w, h) = (image.width(), image.height());
-    let picture = craft_image_codecs::Image::from_u8(w, h, craft_image_codecs::ChannelLayout::Rgba, image.into_raw()).map_err(|e| e.to_string())?;
-    let encoded = craft_image_codecs::encode(&picture, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default())
+    let picture =
+        halopdf_image_codecs::Image::from_u8(w, h, halopdf_image_codecs::ChannelLayout::Rgba, image.into_raw()).map_err(|e| e.to_string())?;
+    let encoded = halopdf_image_codecs::encode(&picture, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default())
         .map_err(|e| e.to_string())?;
     std::fs::write(&out, encoded).map_err(|e| e.to_string())?;
     eprintln!("u1_sheet: wrote {out} ({w}×{h})");

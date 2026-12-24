@@ -1,4 +1,4 @@
-# craft-docpath
+# halopdf-docpath
 
 Decides whether a file path or file URL stored in a document may be opened, read or written, and
 makes safe file names from user text. No dependencies beyond the standard library.

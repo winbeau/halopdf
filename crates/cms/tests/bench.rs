@@ -1,6 +1,6 @@
-//! Throughput check: `cargo test -p craft-cms --release -- integration::bench --ignored --nocapture`.
+//! Throughput check: `cargo test -p halopdf-cms --release -- integration::bench --ignored --nocapture`.
 
-use craft_cms::{Builtin, Intent, Transform};
+use halopdf_cms::{Builtin, Intent, Transform};
 
 #[test]
 #[ignore]

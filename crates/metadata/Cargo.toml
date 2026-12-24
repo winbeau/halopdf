@@ -1,5 +1,5 @@
 [package]
-name = "craft-metadata"
+name = "halopdf-metadata"
 description = "Byte-preserving edits of the Exif and XMP blocks a picture carries: orientation, resolution and the thumbnail."
 version.workspace = true
 edition.workspace = true

@@ -1,6 +1,6 @@
 //! JPEG XL is recognised, and opening one says that it can't be read.
 
-use craft_image_codecs::{ASYMMETRIC_EXCEPTIONS, CodecError, Format, caps, decode, detect, from_extension};
+use halopdf_image_codecs::{ASYMMETRIC_EXCEPTIONS, CodecError, Format, caps, decode, detect, from_extension};
 
 #[test]
 fn jpeg_xl_is_neither_read_nor_written_and_both_signatures_are_detected() {

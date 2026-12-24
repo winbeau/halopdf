@@ -1,4 +1,4 @@
-# craft-metadata
+# halopdf-metadata
 
 Byte-preserving edits of the Exif and XMP blocks a picture carries. Every byte that is not edited
 stays as it was. It has no dependencies.

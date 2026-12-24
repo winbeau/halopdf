@@ -1,4 +1,4 @@
-//! `craft_docpath::names`.
+//! `halopdf_docpath::names`.
 
 use crate::names::{CopyNumbering, MAX_NAME_BYTES, is_plain_file_name, safe_file_name, safe_file_stem, unique_file_name};
 

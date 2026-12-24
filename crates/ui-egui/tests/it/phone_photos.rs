@@ -16,14 +16,14 @@ type App = Harness<'static, HaloPdfApp>;
 /// A picture 200 pixels wide and 120 high, red to the left and blue to the right, taken with the camera turned: it is shown a
 /// quarter turn clockwise, 120 wide, with the red at the top.
 fn jpeg() -> Vec<u8> {
-    let picture = craft_image_codecs::Image::from_u8(
+    let picture = halopdf_image_codecs::Image::from_u8(
         200,
         120,
-        craft_image_codecs::ChannelLayout::Rgb,
+        halopdf_image_codecs::ChannelLayout::Rgb,
         (0..200 * 120).flat_map(|i| if i % 200 < 100 { [200, 30, 30] } else { [30, 40, 200] }).collect(),
     );
     let plain =
-        craft_image_codecs::encode(&picture.unwrap(), craft_image_codecs::Format::Jpeg, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        halopdf_image_codecs::encode(&picture.unwrap(), halopdf_image_codecs::Format::Jpeg, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
     exif.extend_from_slice(&[6, 0, 0, 0, 0, 0, 0, 0]);
     let mut out = plain[..2].to_vec();
@@ -53,8 +53,8 @@ fn heic() -> Vec<u8> {
 }
 
 fn webp() -> Vec<u8> {
-    let picture = craft_image_codecs::Image::from_u8(30, 20, craft_image_codecs::ChannelLayout::Rgb, vec![120; 30 * 20 * 3]).unwrap();
-    craft_image_codecs::encode(&picture, craft_image_codecs::Format::WebP, &craft_image_codecs::EncodeOptions::default()).unwrap()
+    let picture = halopdf_image_codecs::Image::from_u8(30, 20, halopdf_image_codecs::ChannelLayout::Rgb, vec![120; 30 * 20 * 3]).unwrap();
+    halopdf_image_codecs::encode(&picture, halopdf_image_codecs::Format::WebP, &halopdf_image_codecs::EncodeOptions::default()).unwrap()
 }
 
 /// Bytes that say they are a HEIC picture and aren't one.

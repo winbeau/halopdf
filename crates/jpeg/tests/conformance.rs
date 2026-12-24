@@ -1,6 +1,6 @@
 //! Decodes of the libjpeg-turbo test images (vendor/craft-libs/test-data/jpeg, see SOURCE.md there).
 
-use craft_jpeg::{Decoded, Limits, Samples, decode};
+use halopdf_jpeg::{Decoded, Limits, Samples, decode};
 
 fn fixture(name: &str) -> Vec<u8> {
     let path = format!("{}/../../vendor/craft-libs/test-data/jpeg/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -80,7 +80,7 @@ fn ppm16(bytes: &[u8]) -> (u32, u32, u32, Vec<u16>) {
 }
 
 /// testorig12.jpg against libjpeg-turbo's decode (testorig12.ppm, 12-bit RGB; SOURCE.md says how
-/// it was made). libjpeg-turbo uses an integer IDCT and integer color conversion, craft-jpeg
+/// it was made). libjpeg-turbo uses an integer IDCT and integer color conversion, halopdf-jpeg
 /// floats; the comparison is on the 12-bit scale.
 #[test]
 fn twelve_bit_image_matches_libjpeg_turbo() {

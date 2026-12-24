@@ -2,7 +2,7 @@
 //! (`vendor/craft-libs/test-data/cms/FOGRA39.txt`), conversions to sRGB against reference values, and its generator:
 //!
 //! ```sh
-//! CRAFT_CMS_REGEN_PROFILES=1 cargo test -p craft-cms --release -- integration::fogra39
+//! CRAFT_CMS_REGEN_PROFILES=1 cargo test -p halopdf-cms --release -- integration::fogra39
 //! ```
 //!
 //! The generator fits a Yule–Nielsen modified Neugebauer model (free 16 overprints, per-ink
@@ -11,9 +11,9 @@
 //! samples the result into the AToB table. The BToA tables invert that table
 //! ([`synth::cmyk_profile_from_model`]).
 
-use craft_cms::math::{self, delta_e2000};
-use craft_cms::synth::{self, CmykParams, Forward, GamutMapping};
-use craft_cms::{Builtin, Intent, Profile, Transform};
+use halopdf_cms::math::{self, delta_e2000};
+use halopdf_cms::synth::{self, CmykParams, Forward, GamutMapping};
+use halopdf_cms::{Builtin, Intent, Profile, Transform};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vendor/craft-libs/test-data/cms/FOGRA39.txt");
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/craft-coated-fogra39.icc");
@@ -334,7 +334,7 @@ fn regen_coated_fogra39() {
     eprintln!("model n {:.3}: mean ΔE00 {:.2} p95 {:.2} max {:.2} at {:?}", f.model.n, s.mean, s.p95, s.max, s.worst);
     let params = CmykParams {
         description: Builtin::CoatedFogra39.description().into(),
-        copyright: craft_cms::builtin::COATED_FOGRA39_COPYRIGHT.into(),
+        copyright: halopdf_cms::builtin::COATED_FOGRA39_COPYRIGHT.into(),
         tac: 3.3,
         gcr_curve: vec![[0.0, 0.0], [0.2, 0.05], [0.5, 0.205], [0.67, 0.5], [1.0, 0.95]],
         grid_b2a: 33,

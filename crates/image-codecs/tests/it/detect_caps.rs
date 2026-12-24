@@ -3,7 +3,7 @@
 
 use crate::common;
 use common::*;
-use craft_image_codecs::*;
+use halopdf_image_codecs::*;
 
 // ---------------------------------------------------------------------------
 // Symmetric guarantee

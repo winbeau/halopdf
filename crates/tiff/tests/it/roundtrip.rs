@@ -1,6 +1,6 @@
-use craft_tiff::image::{Layout, chunk_bytes};
-use craft_tiff::writer::{rational, srational};
-use craft_tiff::{ByteOrder, IfdBuilder, ImageData, ParseOptions, Tiff, TiffWriter, Value, parse_ifd_at, tags};
+use halopdf_tiff::image::{Layout, chunk_bytes};
+use halopdf_tiff::writer::{rational, srational};
+use halopdf_tiff::{ByteOrder, IfdBuilder, ImageData, ParseOptions, Tiff, TiffWriter, Value, parse_ifd_at, tags};
 use proptest::prelude::*;
 
 const ORDERS: [ByteOrder; 2] = [ByteOrder::Little, ByteOrder::Big];

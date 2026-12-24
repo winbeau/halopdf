@@ -39,10 +39,10 @@ fn image(doc: &mut Document, w: u32, h: u32, n: usize, jpeg: bool, smask: Option
         d.set(b"SMask".to_vec(), Object::Ref(m));
     }
     let s = if jpeg {
-        let layout = if n == 1 { craft_image_codecs::ChannelLayout::Gray } else { craft_image_codecs::ChannelLayout::Rgb };
-        let img = craft_image_codecs::Image::from_u8(w, h, layout, px).unwrap();
-        let opts = craft_image_codecs::EncodeOptions { jpeg_quality: 98, ..Default::default() };
-        let out = craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &opts).unwrap();
+        let layout = if n == 1 { halopdf_image_codecs::ChannelLayout::Gray } else { halopdf_image_codecs::ChannelLayout::Rgb };
+        let img = halopdf_image_codecs::Image::from_u8(w, h, layout, px).unwrap();
+        let opts = halopdf_image_codecs::EncodeOptions { jpeg_quality: 98, ..Default::default() };
+        let out = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &opts).unwrap();
         d.set(b"Filter".to_vec(), Object::name("DCTDecode"));
         Stream::from_raw(d, out)
     } else {
@@ -3887,9 +3887,9 @@ fn strip(doc: &mut Document, w: u32, v: u8, jpeg: bool) -> ObjRef {
     d.set(b"ColorSpace".to_vec(), Object::name("DeviceGray"));
     let px = vec![v; w as usize];
     let s = if jpeg {
-        let img = craft_image_codecs::Image::from_u8(w, 1, craft_image_codecs::ChannelLayout::Gray, px).unwrap();
-        let opts = craft_image_codecs::EncodeOptions { jpeg_quality: 95, ..Default::default() };
-        let out = craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &opts).unwrap();
+        let img = halopdf_image_codecs::Image::from_u8(w, 1, halopdf_image_codecs::ChannelLayout::Gray, px).unwrap();
+        let opts = halopdf_image_codecs::EncodeOptions { jpeg_quality: 95, ..Default::default() };
+        let out = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &opts).unwrap();
         d.set(b"Filter".to_vec(), Object::name("DCTDecode"));
         Stream::from_raw(d, out)
     } else {

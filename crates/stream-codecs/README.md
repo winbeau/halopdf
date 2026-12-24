@@ -1,4 +1,4 @@
-# craft-stream-codecs
+# halopdf-stream-codecs
 
 Byte-stream and bi-level image codecs that PDF, PostScript and TIFF share. The crate knows no
 container: a caller hands it bytes and parameters. A PDF `/Filter` chain (stage order, limits

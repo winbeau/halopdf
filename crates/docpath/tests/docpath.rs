@@ -1,8 +1,8 @@
-//! Integration tests of craft-docpath: docpath.
+//! Integration tests of halopdf-docpath: docpath.
 
 use std::path::Path;
 
-use craft_docpath::{PathKind, Refused, classify, is_local, resolve};
+use halopdf_docpath::{PathKind, Refused, classify, is_local, resolve};
 
 fn check(kind: PathKind, cases: &[&str]) {
     for raw in cases {

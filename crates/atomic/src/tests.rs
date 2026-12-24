@@ -11,7 +11,7 @@ impl TempDir {
         let pid = std::process::id();
         #[cfg(target_arch = "wasm32")]
         let pid = 0;
-        let d = std::env::temp_dir().join(format!("craft-atomic-{tag}-{pid}-{}", N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!("halopdf-atomic-{tag}-{pid}-{}", N.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).ok();
         Self(d)

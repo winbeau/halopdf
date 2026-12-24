@@ -11,7 +11,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-craft-cms = { workspace = true }
+halopdf-cms = { workspace = true }
 halopdf-xml = { workspace = true }
 halopdf-content = { workspace = true }
 halopdf-cos = { workspace = true }

@@ -5,7 +5,7 @@
 pub mod pngsuite;
 pub mod tiffgen;
 
-use craft_image_codecs::*;
+use halopdf_image_codecs::*;
 
 /// `CRAFT_HOSTILE_DIVISOR`: 1/N of the hostile inputs. A value that is not a whole number above zero panics.
 pub fn hostile_divisor() -> usize {

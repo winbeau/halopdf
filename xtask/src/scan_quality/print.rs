@@ -1,7 +1,7 @@
 //! Prints lines of text in a real typeface and makes the page look scanned or taken from a screen.
 
 use anyhow::{Context, Result, anyhow, bail};
-use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
+use halopdf_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 
 /// Where a sample's text starts, in pixels from the page's left edge.
 const LEFT: f64 = 40.0;
@@ -20,14 +20,14 @@ impl Page {
     }
 
     pub fn png(&self) -> Result<Vec<u8>> {
-        Ok(craft_image_codecs::encode(&self.image()?, Format::Png, &EncodeOptions::default())?)
+        Ok(halopdf_image_codecs::encode(&self.image()?, Format::Png, &EncodeOptions::default())?)
     }
 
     /// The page as it is after it was saved as a JPEG file.
     fn compressed(&self, quality: u8, whole_colour: bool) -> Result<Page> {
         let options = EncodeOptions { jpeg_quality: quality, jpeg_chroma_subsampling: !whole_colour, ..EncodeOptions::default() };
-        let file = craft_image_codecs::encode(&self.image()?, Format::Jpeg, &options)?;
-        let image = craft_image_codecs::decode(&file)?;
+        let file = halopdf_image_codecs::encode(&self.image()?, Format::Jpeg, &options)?;
+        let image = halopdf_image_codecs::decode(&file)?;
         if image.layout() != ChannelLayout::Rgb || image.dimensions() != (self.w as u32, self.h as u32) {
             bail!("the sample came back from JPEG as something else");
         }

@@ -1,5 +1,5 @@
 [package]
-name = "craft-jpeg-fuzz"
+name = "halopdf-jpeg-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2024"
@@ -9,7 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-craft-jpeg = { path = ".." }
+halopdf-jpeg = { path = ".." }
 
 # Its own workspace: cargo-fuzz needs nightly and sanitizer flags, so this crate stays out of the
 # craft-libs workspace and its lockfile.

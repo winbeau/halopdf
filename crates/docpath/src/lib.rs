@@ -69,7 +69,7 @@
 //!
 //! ```
 //! use std::path::Path;
-//! use craft_docpath::{resolve, resolve_absolute, Refused};
+//! use halopdf_docpath::{resolve, resolve_absolute, Refused};
 //!
 //! let doc = Path::new(r"\\server\share\docs\report.doc");
 //! assert!(resolve(r"img\logo.png", Some(doc)).is_ok());
@@ -660,7 +660,7 @@ fn join_native(doc: &Path, comps: &[String]) -> Result<PathBuf, Refused> {
 }
 
 #[cfg(test)]
-extern crate self as craft_docpath;
+extern crate self as halopdf_docpath;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

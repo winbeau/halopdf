@@ -103,7 +103,7 @@ pub(crate) fn check_len(what: &str, len: usize, n: usize) -> Result<(), CmsError
 }
 
 #[cfg(test)]
-extern crate self as craft_cms;
+extern crate self as halopdf_cms;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

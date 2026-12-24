@@ -1,6 +1,6 @@
 # Craft CMS
 
-`craft-cms` is a pure-Rust ICC colour management module for the Craft suite: profile parsing
+`halopdf-cms` is a pure-Rust ICC colour management module for the Craft suite: profile parsing
 and writing, transforms between profiles, rendering intents, black point compensation, soft
 proofing, gamut checks, 3D LUTs and a set of built-in profiles. No C, no `unsafe`, and no
 dependency on other craft-libs crates. Implemented from the public ICC.1:2010 (v4.3) and
@@ -13,7 +13,7 @@ Extracted from PhotoCraft's `crates/cms` at
 ## API
 
 ```rust
-use craft_cms::{Builtin, Intent, Profile, Transform};
+use halopdf_cms::{Builtin, Intent, Profile, Transform};
 
 let src = Profile::parse(&icc_bytes)?;                    // v2/v4: matrix/TRC, gray TRC, mft1/mft2/mAB/mBA
 let dst = Builtin::CoatedCmyk.profile();
@@ -130,7 +130,7 @@ left out of the published crate, as only the tests read it.
 Regenerate the profiles with
 
 ```sh
-CRAFT_CMS_REGEN_PROFILES=1 cargo test -p craft-cms --release -- integration::regen integration::fogra39
+CRAFT_CMS_REGEN_PROFILES=1 cargo test -p halopdf-cms --release -- integration::regen integration::fogra39
 ```
 
 Use your printer's profile for production print.

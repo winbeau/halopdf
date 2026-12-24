@@ -1,8 +1,8 @@
-//! Integration tests of craft-atomic: atomic tests.
+//! Integration tests of halopdf-atomic: atomic tests.
 
 #![cfg(unix)]
 
-use craft_atomic::{atomic_write, atomic_write_with};
+use halopdf_atomic::{atomic_write, atomic_write_with};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -11,7 +11,7 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(tag: &str) -> Self {
         static N: AtomicU64 = AtomicU64::new(0);
-        let d = std::env::temp_dir().join(format!("craft-atomic-int-{tag}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!("halopdf-atomic-int-{tag}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).ok();
         Self(d)

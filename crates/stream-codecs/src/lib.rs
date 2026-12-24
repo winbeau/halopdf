@@ -18,18 +18,18 @@
 //! shares across a run of images ([`pay`]); neither decodes without one:
 //!
 //! ```compile_fail
-//! let _ = craft_stream_codecs::decode_jbig2(&[], None, 1, 1, 1 << 20);
+//! let _ = halopdf_stream_codecs::decode_jbig2(&[], None, 1, 1, 1 << 20);
 //! ```
 //!
 //! ```compile_fail
-//! let _ = craft_stream_codecs::decode_ccitt(&[], &craft_stream_codecs::CcittParams::default(), 1);
+//! let _ = halopdf_stream_codecs::decode_ccitt(&[], &halopdf_stream_codecs::CcittParams::default(), 1);
 //! ```
 //!
 //! ```
 //! let mut work = 1 << 20;
-//! assert!(craft_stream_codecs::decode_jbig2_within(&[], None, 1, 1, 1 << 20, &mut work).is_err());
-//! let p = craft_stream_codecs::CcittParams { columns: 8, ..Default::default() };
-//! assert!(craft_stream_codecs::decode_ccitt_within(&[], &p, 1, &mut work).is_ok());
+//! assert!(halopdf_stream_codecs::decode_jbig2_within(&[], None, 1, 1, 1 << 20, &mut work).is_err());
+//! let p = halopdf_stream_codecs::CcittParams { columns: 8, ..Default::default() };
+//! assert!(halopdf_stream_codecs::decode_ccitt_within(&[], &p, 1, &mut work).is_ok());
 //! ```
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 

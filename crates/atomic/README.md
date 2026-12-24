@@ -1,6 +1,6 @@
 # Craft Atomic
 
-`craft-atomic` provides crash-safe atomic file writing and replacement for the Craft suite.
+`halopdf-atomic` provides crash-safe atomic file writing and replacement for the Craft suite.
 
 Extracted from the storage engine in **PhotoCraft** (refs #2, #14), it guarantees that a failed save or abnormal termination never leaves user documents truncated, corrupted, or missing.
 
@@ -24,7 +24,7 @@ A replaced file is a new file (a new inode), so its owner and group, extended at
 
 ```rust
 use std::path::Path;
-use craft_atomic::atomic_write;
+use halopdf_atomic::atomic_write;
 
 let path = Path::new("project.craft");
 let data = b"precious document state";
@@ -39,7 +39,7 @@ atomic_write(path, data).expect("safe atomic write");
 ```rust
 use std::io::Write;
 use std::path::Path;
-use craft_atomic::atomic_write_with;
+use halopdf_atomic::atomic_write_with;
 
 let path = Path::new("large_project.craft");
 
@@ -54,7 +54,7 @@ atomic_write_with(path, |file| {
 
 ```rust
 use std::path::Path;
-use craft_atomic::write_new;
+use halopdf_atomic::write_new;
 
 let path = Path::new("export.png");
 
@@ -77,7 +77,7 @@ credentials and recovery data must opt into private creation **before writing an
 
 ```rust
 use std::path::Path;
-use craft_atomic::{NewFilePermissions, WriteOptions};
+use halopdf_atomic::{NewFilePermissions, WriteOptions};
 
 fn save_private_data() -> std::io::Result<()> {
     let private = WriteOptions::default().with_new_file_permissions(NewFilePermissions::Private);
@@ -122,7 +122,7 @@ The options API supports the same injection for byte and streaming writes:
 
 ```rust
 use std::path::Path;
-use craft_atomic::{AtomicFs, NewFilePermissions, RenameRetry, WriteOptions};
+use halopdf_atomic::{AtomicFs, NewFilePermissions, RenameRetry, WriteOptions};
 
 fn save_with_faults(fs: &dyn AtomicFs, path: &Path) -> std::io::Result<()> {
     let options = WriteOptions::default().with_new_file_permissions(NewFilePermissions::Private);

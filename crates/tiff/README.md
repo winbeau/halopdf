@@ -1,4 +1,4 @@
-# craft-tiff
+# halopdf-tiff
 
 The TIFF / IFD reader and writer underneath raw decoding (DNG, CR2, NEF, ARW…) and Exif. Moved from
 LightCraft's `lightcraft-tiff` as the first step of shared RAW support (craft-libs#783, #587). It depends

@@ -489,12 +489,12 @@ fn sheet(out: &str, columns: usize, pictures: &[String]) -> Result<(), String> {
     let mut placed = Vec::new();
     let (mut tops, mut widths) = (vec![GAP; columns.max(1)], vec![0_u32; columns.max(1)]);
     for (at, path) in pictures.iter().enumerate() {
-        let image = craft_image_codecs::decode(&std::fs::read(path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
+        let image = halopdf_image_codecs::decode(&std::fs::read(path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
         let (w, h) = (image.width(), image.height());
         let samples = image.as_u8().ok_or("the picture is not of 8 bits")?;
         let whole = match image.layout() {
-            craft_image_codecs::ChannelLayout::Rgba => image::RgbaImage::from_raw(w, h, samples.to_vec()),
-            craft_image_codecs::ChannelLayout::Rgb => {
+            halopdf_image_codecs::ChannelLayout::Rgba => image::RgbaImage::from_raw(w, h, samples.to_vec()),
+            halopdf_image_codecs::ChannelLayout::Rgb => {
                 image::RgbaImage::from_raw(w, h, samples.chunks(3).flat_map(|rgb| [rgb[0], rgb[1], rgb[2], 255]).collect())
             }
             other => return Err(format!("{path}: {other:?}")),
@@ -634,8 +634,8 @@ fn draw(h: &mut Shell, out: &str, crop: bool) -> Result<(), String> {
 fn save(image: image::RgbaImage, out: &str) -> Result<(), String> {
     let (w, height) = (image.width(), image.height());
     let picture =
-        craft_image_codecs::Image::from_u8(w, height, craft_image_codecs::ChannelLayout::Rgba, image.into_raw()).map_err(|e| e.to_string())?;
-    let png = craft_image_codecs::encode(&picture, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default());
+        halopdf_image_codecs::Image::from_u8(w, height, halopdf_image_codecs::ChannelLayout::Rgba, image.into_raw()).map_err(|e| e.to_string())?;
+    let png = halopdf_image_codecs::encode(&picture, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default());
     std::fs::write(out, png.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     println!("{out} ({w}×{height})");
     Ok(())

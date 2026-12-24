@@ -19,14 +19,14 @@
 //! arithmetic-coded files and the Huffman-coded ones that aren't 8-bit:
 //!
 //! ```
-//! fn use_craft_jpeg(bytes: &[u8]) -> bool {
-//!     match craft_jpeg::frame(bytes) {
+//! fn use_halopdf_jpeg(bytes: &[u8]) -> bool {
+//!     match halopdf_jpeg::frame(bytes) {
 //!         Some(f) if (0xC9..=0xCB).contains(&f.marker) => true,
 //!         Some(f) if matches!(f.marker, 0xC0 | 0xC1) => f.precision != 8,
 //!         _ => false,
 //!     }
 //! }
-//! # assert!(!use_craft_jpeg(&[0xFF, 0xD8]));
+//! # assert!(!use_halopdf_jpeg(&[0xFF, 0xD8]));
 //! ```
 //!
 //! Every scan is decoded into a whole-image buffer of quantized coefficients (Annex F for the
@@ -71,7 +71,7 @@ fn unsupported(m: impl Into<String>) -> Error {
 /// allocated.
 ///
 /// ```
-/// let mut limits = craft_jpeg::Limits::default();
+/// let mut limits = halopdf_jpeg::Limits::default();
 /// limits.max_alloc = 512 << 20;
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -235,7 +235,7 @@ mod clear;
 pub use clear::{Span, clear};
 
 #[cfg(test)]
-extern crate self as craft_jpeg;
+extern crate self as halopdf_jpeg;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

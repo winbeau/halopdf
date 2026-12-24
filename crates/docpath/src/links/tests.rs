@@ -92,7 +92,7 @@ fn relink_to_folder_matches_only_the_plain_name_in_that_folder() {
 #[cfg(unix)]
 #[test]
 fn the_search_never_follows_directory_links_and_stops_at_the_limit() {
-    let root = std::env::temp_dir().join(format!("craft-docpath-index-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("halopdf-docpath-index-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("sub")).unwrap();
     std::fs::write(root.join("A.png"), b"1").unwrap();

@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-craft-cms = { workspace = true }
+halopdf-cms = { workspace = true }
 craft-print = { workspace = true }
 log = { workspace = true }
 halopdf-cos = { workspace = true }

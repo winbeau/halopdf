@@ -4,7 +4,7 @@
 
 use crate::common;
 use common::*;
-use craft_image_codecs::*;
+use halopdf_image_codecs::*;
 
 fn with_tags(layout: ChannelLayout, sample: SampleType) -> Image {
     let mut img = synth(9, 7, layout, sample, 5, 0.3);

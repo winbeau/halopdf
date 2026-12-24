@@ -41,19 +41,20 @@ fn read(name: &str, bytes: &[u8]) -> Result<Picture, String> {
     } else {
         bytes
     };
-    let limits = craft_image_codecs::Limits { max_pixels: halopdf_cutout::MAX_PIXELS, max_alloc: 1 << 30, ..Default::default() };
-    let options = craft_image_codecs::DecodeOptions { keep_orientation: false, limits };
-    let format = craft_image_codecs::detect(bytes).ok_or_else(|| format!("{name}: this is not a picture HaloPDF can read"))?;
-    let image = craft_image_codecs::decode_as_with(format, bytes, &options).map_err(|e| format!("{name}: {e}"))?;
+    let limits = halopdf_image_codecs::Limits { max_pixels: halopdf_cutout::MAX_PIXELS, max_alloc: 1 << 30, ..Default::default() };
+    let options = halopdf_image_codecs::DecodeOptions { keep_orientation: false, limits };
+    let format = halopdf_image_codecs::detect(bytes).ok_or_else(|| format!("{name}: this is not a picture HaloPDF can read"))?;
+    let image = halopdf_image_codecs::decode_as_with(format, bytes, &options).map_err(|e| format!("{name}: {e}"))?;
     Picture::new(image.width(), image.height(), image.to_rgba8()).map_err(|e| format!("{name}: {e}"))
 }
 
 /// `picture` as a PNG file.
 pub fn png_of(picture: &Picture) -> Result<Vec<u8>, String> {
     let image =
-        craft_image_codecs::Image::from_u8(picture.width(), picture.height(), craft_image_codecs::ChannelLayout::Rgba, picture.rgba().to_vec());
+        halopdf_image_codecs::Image::from_u8(picture.width(), picture.height(), halopdf_image_codecs::ChannelLayout::Rgba, picture.rgba().to_vec());
     let image = image.map_err(|e| e.to_string())?;
-    craft_image_codecs::encode(&image, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).map_err(|e| e.to_string())
+    halopdf_image_codecs::encode(&image, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default())
+        .map_err(|e| e.to_string())
 }
 
 /// The width in millimetres of a seal that looks like `mark`: a company's is 42 mm across, an invoice seal 40 by 30, a
