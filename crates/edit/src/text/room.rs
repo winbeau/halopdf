@@ -40,10 +40,10 @@ struct Clip {
 
 /// A paragraph that things below give way to.
 struct Above {
-    /// Where it ended before it got longer, and its sides.
+    /// Where it ended before it got longer, or begins when it goes down as well, and its sides.
     line: f64,
     span: [f64; 2],
-    /// The operators that draw it, with the lines along its text.
+    /// The operators that draw it, with the lines along its text; none when it goes down as well.
     ops: HashSet<usize>,
 }
 
@@ -77,10 +77,20 @@ pub fn space_below(doc: &Document, page: usize, block: usize, owed: f64) -> Resu
     Ok(tops.iter().filter(under).map(|p| above.line - p.rect[3]).reduce(f64::min))
 }
 
+/// Moves paragraph `block` of `page` down by `by` with all that is below it, for letters that reach up over what stands above it.
+pub fn move_down(doc: &mut Document, page: usize, block: usize, by: f64) -> Result<(), EditError> {
+    let own = super::text_blocks(doc, page)?.into_iter().nth(block).ok_or_else(|| refused("the paragraph no longer exists"))?;
+    go_down(doc, page, Above { line: own.rect[3], span: [own.rect[0], own.rect[2]], ops: HashSet::new() }, by)
+}
+
 /// Moves what is below paragraph `block` of `page` down by `by`: all that is under it, and under that in turn. The footer stays.
 /// The paragraph may have got `owed` points longer already, over what goes down now.
 pub fn make_room(doc: &mut Document, page: usize, block: usize, by: f64, owed: f64) -> Result<(), EditError> {
     let above = Above::of(doc, page, block, owed)?;
+    go_down(doc, page, above, by)
+}
+
+fn go_down(doc: &mut Document, page: usize, above: Above, by: f64) -> Result<(), EditError> {
     let (line, span) = (above.line, above.span);
     if !(by.is_finite() && line.is_finite() && by > 0.0) {
         return Ok(());

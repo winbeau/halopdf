@@ -244,3 +244,36 @@ fn paragraphs_that_are_read_together_stay_chosen() {
     let again: String = chosen(&h).expect("the selection is back").split_whitespace().collect();
     assert_eq!((again, depth(&h)), (taken.split_whitespace().collect::<String>(), 1));
 }
+
+/// Letters much larger reach up over the row above as well: the paragraph goes down with what is below it, as in Word.
+#[test]
+fn letters_that_reach_up_go_down_with_the_rest() {
+    let content = "BT /F2 12 Tf 30 270 Td (A row that stands close above it) Tj ET\n\
+                   BT /F1 12 Tf 30 250 Td (A short title) Tj ET\n\
+                   BT /F2 12 Tf 30 225 Td (Below it stands another one) Tj ET\n";
+    let bytes = halopdf_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 300] >>")
+        .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>")
+        .stream("", content.as_bytes())
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>")
+        .build();
+    let mut h = selecting(opened(bytes));
+    let before = rows(&h);
+    let title = at(&h, (30.0, 250.0, 12.0), 1.5, 0.0);
+    clicks(&mut h, title, 3);
+    for points in ["24", "40"] {
+        size(&mut h, points);
+    }
+    take_offer(&mut h);
+    assert_apart(&h);
+    let (above, title, below) = (block(&h, "A row").rect, block(&h, "A short").rect, block(&h, "Below").rect);
+    assert!(above[1] > title[3] - 2.0 && title[1] > below[3] - 2.0, "{above:?} {title:?} {below:?}");
+    assert_eq!((rows(&h)[0].clone(), depth(&h)), (before[0].clone(), 2), "what is above stays");
+    for _ in 0..2 {
+        assert!(h.execute("edit.undo"));
+        h.run_steps(4);
+    }
+    assert_eq!(rows(&h), before);
+}

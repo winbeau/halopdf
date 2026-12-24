@@ -112,6 +112,8 @@ pub struct TextEditLayout {
     pub overflow: bool,
     /// Whether the draft lies over other text of the page that the paragraph didn't lie over.
     pub over_text: bool,
+    /// Whether some of that text stands above the paragraph.
+    pub over_above: bool,
     /// Whether it lies over a picture, a rule or a fill that the paragraph didn't lie over.
     pub over_drawing: bool,
 }
@@ -179,6 +181,11 @@ pub fn changed_layout(before: &Document, after: &Document, page: usize, block: u
 }
 
 impl TextEditLayout {
+    /// How much further up the page the paragraph begins, in points.
+    pub fn higher(&self) -> f64 {
+        self.draft_rect.map_or(0.0, |rect| rect[3] - self.source_rect[3])
+    }
+
     /// How much further down the page the paragraph ends, in points.
     pub fn lower(&self) -> f64 {
         self.draft_rect.map_or(0.0, |rect| self.source_rect[1] - rect[1])
@@ -192,10 +199,15 @@ impl TextEditLayout {
             r[0] < source.rect[0] - 0.5 || r[1] < source.rect[1] - 0.5 || r[2] > source.rect[2] + 0.5 || r[3] > source.rect[3] + 0.5
         });
         let old: Vec<[f64; 4]> = source.lines.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect).collect();
-        let mut others = lines.iter().enumerate().filter(|(i, l)| !source.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
-        let over_text = others.any(|other| rows.iter().any(|r| lies_over(*r, other)) && !old.iter().any(|r| lies_over(*r, other)));
+        let others = lines.iter().enumerate().filter(|(i, l)| !source.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
+        let new = |other: &[f64; 4]| rows.iter().any(|r| lies_over(*r, *other)) && !old.iter().any(|r| lies_over(*r, *other));
+        let over: Vec<[f64; 4]> = others.filter(new).collect();
+        let middle = |r: [f64; 4]| (r[1] + r[3]) / 2.0;
+        let over_above =
+            over.iter().any(|other| middle(*other) > middle(old.iter().copied().fold([f64::MIN; 4], |a, b| if b[3] > a[3] { b } else { a })));
+        let over_text = !over.is_empty();
         let over_drawing = overflow && super::room::over_drawings(doc, page, &old, &rows).unwrap_or(false);
-        TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text, over_drawing }
+        TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text, over_above, over_drawing }
     }
 }
 
@@ -216,6 +228,7 @@ pub(crate) fn layout_draft(
             draft_rect: Some(source.rect),
             overflow: false,
             over_text: false,
+            over_above: false,
             over_drawing: false,
         });
     }

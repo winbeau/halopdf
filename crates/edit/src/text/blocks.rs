@@ -371,6 +371,13 @@ impl BlockKey {
         Self { text: block.text.clone(), rect: block.rect }
     }
 
+    /// The paragraph once it is `by` points further down its page.
+    pub fn lowered(mut self, by: f64) -> Self {
+        self.rect[1] -= by;
+        self.rect[3] -= by;
+        self
+    }
+
     /// The paragraph's box when it was recorded (user space).
     pub fn rect(&self) -> [f64; 4] {
         self.rect

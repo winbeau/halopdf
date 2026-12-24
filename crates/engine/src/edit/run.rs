@@ -849,7 +849,8 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             let done = halopdf_edit::clear_format(doc, place.as_edit())?;
             (cx.format_notes, cx.nothing_changed) = (done.notes, !done.changed);
         }
-        Edit::MakeRoom { page, block, by, owed } => halopdf_edit::text::make_room(doc, *page, *block, *by, *owed)?,
+        Edit::MakeRoom { page, block, by, along: true, .. } => halopdf_edit::text::move_down(doc, *page, *block, *by)?,
+        Edit::MakeRoom { page, block, by, owed, .. } => halopdf_edit::text::make_room(doc, *page, *block, *by, *owed)?,
         Edit::PrepareText { page } => {
             let result = halopdf_edit::text::forms::prepare(doc, *page)?;
             if result.expanded == 0 && result.repaired_fonts == 0 {

@@ -435,16 +435,20 @@ impl PartialEq for LineEditor {
 /// What changes of a paragraph's format, which are on the page at once, did to what stands below it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Crowded {
-    /// How much longer they made the paragraph, in points, without moving anything down.
-    owed: f64,
+    /// How much longer they made the paragraph, without moving anything down.
+    grown: halopdf_engine::Grown,
     /// It lies over text, or over a picture, a rule or a fill, since.
     text: bool,
     drawing: bool,
 }
 
 impl Crowded {
-    /// Shorter than this it is in nobody's way.
-    const LEAST: f64 = 1.0;
+    /// Whether it is in the way of anything.
+    fn reaches_out(&self) -> bool {
+        /// Longer by less it isn't, in points.
+        const LEAST: f64 = 1.0;
+        self.grown.lower > LEAST || self.grown.over_above && self.grown.higher > LEAST
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -686,7 +690,7 @@ impl LineEditor {
             style.ranges = self.stepped(up);
         }
         style.ranges = typing::laid_over(&self.typed, style.ranges);
-        (style.room, style.owed) = (self.make_room, if self.make_room { self.crowded.owed } else { 0.0 });
+        (style.room, style.owed) = (self.make_room, if self.make_room { self.crowded.grown.lower } else { 0.0 });
         style
     }
 
@@ -777,18 +781,18 @@ impl LineEditor {
 
     /// A change of its format is on the page, which has the paragraph as `now` tells.
     pub(crate) fn grew(&mut self, now: &halopdf_engine::TextEditLayout) {
-        let owed = self.crowded.owed + now.lower();
-        let over = owed > Crowded::LEAST;
-        self.crowded = Crowded {
-            owed,
-            text: over && (self.crowded.text || now.over_text || !self.ran_over.is_empty()),
-            drawing: over && (self.crowded.drawing || now.over_drawing),
-        };
+        let Crowded { grown, text, drawing } = &mut self.crowded;
+        (grown.lower, grown.higher) = (grown.lower + now.lower(), grown.higher + now.higher());
+        grown.over_above |= now.over_above;
+        (*text, *drawing) = (*text || now.over_text || !self.ran_over.is_empty(), *drawing || now.over_drawing);
+        if !self.crowded.reaches_out() {
+            self.crowded = Crowded { grown: halopdf_engine::Grown { over_above: false, ..self.crowded.grown }, ..Crowded::default() };
+        }
     }
 
-    /// How much longer changes of its format made it over what is below, in points.
-    pub(crate) fn owed(&self) -> f64 {
-        self.crowded.owed
+    /// How much longer changes of its format made it without room for that.
+    pub(crate) fn grown(&self) -> halopdf_engine::Grown {
+        self.crowded.grown
     }
 
     /// Whether changes of its format made it run over what is below: over text, and over anything drawn.
@@ -1810,7 +1814,7 @@ fn editor_session(
         over_drawing.then(|| (Tone::Warn, tl!("This text runs over what is drawn below or beside it."))),
     ];
     // What is below can go down where the paragraph got longer.
-    let lower = live.bottom() > ed.rect.bottom() + 1.0 || ed.crowded.owed > Crowded::LEAST;
+    let lower = live.bottom() > ed.rect.bottom() + 1.0 || ed.crowded.reaches_out();
     let offer = ((over_text || over_drawing) && lower && !ed.over_scan() && info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0))
         .then(|| tl!("Move what is below down"));
     let (card, taken) = editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>(), offer);

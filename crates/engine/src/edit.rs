@@ -574,6 +574,8 @@ pub enum Edit {
         by: f64,
         /// As much as the paragraph is longer already, over what goes down now.
         owed: f64,
+        /// The paragraph goes down as well.
+        along: bool,
     },
     /// Expose supported grouped source text on one page for direct editing.
     PrepareText {

@@ -33,6 +33,17 @@ pub struct PageLetters {
     starts: Vec<Vec<usize>>,
 }
 
+/// How changes of its format that are on the page already made a paragraph grow without room for it, in points.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Grown {
+    /// Down, over what is below it.
+    pub lower: f64,
+    /// And up.
+    pub higher: f64,
+    /// Over text above it.
+    pub over_above: bool,
+}
+
 /// Why glyphs aren't text of the page's paragraphs that a change can be made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unfit {
@@ -219,7 +230,7 @@ impl Document {
         let editor = self.editor.as_ref().ok_or_else(|| EditError::ReadOnly(self.read_only_reason.clone().unwrap_or_default()))?;
         let mut work = editor.cos.clone();
         let (mut out, mut layouts) = (Vec::with_capacity(edits.len()), Vec::with_capacity(edits.len()));
-        for mut one in planned(&work, edits.into_iter().map(|edit| (edit, 0.0)).collect())? {
+        for mut one in planned(&work, edits.into_iter().map(|edit| (edit, Grown::default())).collect())? {
             let at = one.place(&work)?;
             let before = work.clone();
             run_checked_edit(&mut work, &one.edit, &mut EditCtx::new(None, 0))?;
@@ -238,9 +249,9 @@ impl Document {
     }
 
     /// The last edit, which was `edits`, each of another paragraph of a page, made anew with room below every paragraph that got
-    /// longer: what stands under it goes down as far. Each comes with how much longer its paragraph was already, over what is
-    /// below it. Made of the page as it was before that edit. Refused as a whole, with the reason, where there is no room.
-    pub fn with_room(&self, edits: Vec<(Edit, f64)>) -> Result<Edit, EditError> {
+    /// longer: what stands under it goes down as far. Each comes with how its paragraph had grown before that. Made of
+    /// the page as it was before that edit. Refused as a whole, with the reason, where there is no room.
+    pub fn with_room(&self, edits: Vec<(Edit, Grown)>) -> Result<Edit, EditError> {
         let editor = self.editor.as_ref().ok_or_else(|| EditError::ReadOnly(self.read_only_reason.clone().unwrap_or_default()))?;
         let (_, first, ..) = editor.undo.last().ok_or(EditError::NothingToUndo)?;
         let label = if let [(one, _)] = edits.as_slice() { one.label().wording.to_owned() } else { FORMAT_SEVERAL.to_owned() };
@@ -255,12 +266,24 @@ impl Document {
             let mut changed = work.clone();
             run(&mut changed, &one.edit)?;
             let layout = layout_after(&work, &changed, one.page, at)?;
+            // Letters that reach up over what is above go down with the rest.
+            let up = layout.higher() + one.grown.higher;
+            if (layout.over_above || one.grown.over_above) && up > 0.5 {
+                let down = Edit::MakeRoom { page: one.page, block: at, by: up, owed: 0.0, along: true };
+                run(&mut work, &down)?;
+                out.push(down);
+                one.key = one.key.lowered(up);
+                one.place(&work)?;
+                changed = work.clone();
+                run(&mut changed, &one.edit)?;
+            }
+            let at = one.place(&work)?;
             // What went down for a paragraph beside it has left room for this one as well.
-            let space = |doc, block| halopdf_edit::text::space_below(doc, one.page, block, one.owed).ok().flatten();
+            let space = |doc, block| halopdf_edit::text::space_below(doc, one.page, block, one.grown.lower).ok().flatten();
             let given = space(&work, at).zip(space(first, one.was)).map_or(0.0, |(now, was)| (now - was).max(0.0));
-            let by = layout.lower() + one.owed - given;
+            let by = layout.lower() + one.grown.lower - given;
             if by > 0.5 {
-                let room = Edit::MakeRoom { page: one.page, block: at, by, owed: one.owed };
+                let room = Edit::MakeRoom { page: one.page, block: at, by, owed: one.grown.lower, along: false };
                 let mut moved = work.clone();
                 match run(&mut moved, &room) {
                     Ok(()) => {
@@ -271,7 +294,7 @@ impl Document {
                         continue;
                     }
                     // One that is over nothing can do without.
-                    Err(why) if layout.over_text || layout.over_drawing || one.owed > 0.0 => return Err(why),
+                    Err(why) if layout.over_text || layout.over_drawing || one.grown.lower > 0.0 => return Err(why),
                     Err(_) => {}
                 }
             }
@@ -295,7 +318,7 @@ struct Planned {
     /// Which paragraph it was, and how it is found again.
     was: usize,
     key: BlockKey,
-    owed: f64,
+    grown: Grown,
     edit: Edit,
 }
 
@@ -313,13 +336,13 @@ impl Planned {
 }
 
 /// `edits` of paragraphs of `doc`, the last first, which usually leaves those before it where they are.
-fn planned(doc: &halopdf_cos::Document, edits: Vec<(Edit, f64)>) -> Result<Vec<Planned>, EditError> {
+fn planned(doc: &halopdf_cos::Document, edits: Vec<(Edit, Grown)>) -> Result<Vec<Planned>, EditError> {
     let mut out = Vec::with_capacity(edits.len());
-    for (nth, (mut edit, owed)) in edits.into_iter().enumerate() {
+    for (nth, (mut edit, grown)) in edits.into_iter().enumerate() {
         let lost = || EditError::Invalid("the paragraph no longer exists".into());
         let (page, was) = paragraph_of(&mut edit).map(|(page, block)| (page, *block)).ok_or_else(lost)?;
         let key = halopdf_edit::text_blocks(doc, page)?.get(was).map(BlockKey::of).ok_or_else(lost)?;
-        out.push(Planned { nth, page, was, key, owed, edit });
+        out.push(Planned { nth, page, was, key, grown, edit });
     }
     out.sort_by_key(|one| std::cmp::Reverse((one.page, one.was)));
     Ok(out)

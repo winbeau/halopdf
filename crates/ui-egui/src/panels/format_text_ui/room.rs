@@ -75,7 +75,7 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
     shown.session.wants_room = false;
     let (id, Some(step)) = (shown.id, shown.session.format_step.take()) else { return };
     let Some(doc) = app.session.get(id).filter(|doc| doc.edit_generation() == step.generation) else { return };
-    let planned = doc.with_room(step.made.iter().map(|(ed, edit)| (edit.clone(), ed.owed())).collect());
+    let planned = doc.with_room(step.made.iter().map(|(ed, edit)| (edit.clone(), ed.grown())).collect());
     let edit = match planned {
         Ok(edit) => edit,
         Err(why) => {
