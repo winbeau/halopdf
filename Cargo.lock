@@ -1824,7 +1824,6 @@ dependencies = [
  "craft-host",
  "craft-i18n",
  "craft-keymap",
- "craft-pages",
  "craft-theme",
  "craft-ui",
  "egui",

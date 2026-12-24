@@ -43,7 +43,7 @@ pub use menus::{comments_filter_menu, comments_more_menu};
 use row::MORE;
 
 pub(super) use list::CardEvent;
-pub(super) use row::{CardActions, CommentRow};
+pub(super) use row::CommentRow;
 
 /// Ages under this many seconds (one week) read relative; older ones read as a date.
 pub(crate) const AGE_SHOWN_AS_DATE: u64 = 7 * 24 * 60 * 60;
