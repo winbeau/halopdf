@@ -72,6 +72,8 @@ struct Column {
     ctx: RenderContext,
     /// The clips in force, and the coverage of each; one that covers the column is not on the scene.
     clips: Vec<(u64, Option<usize>)>,
+    /// How many clips are on the scene.
+    cuts: usize,
     /// How many layers were pushed and not popped.
     layers: usize,
 }
@@ -124,22 +126,26 @@ pub(crate) struct Mask(Rc<[vello_cpu::Mask]>);
 impl From<vello_cpu::Mask> for Mask {
     fn from(mask: vello_cpu::Mask) -> Self {
         let (width, height) = (mask.width(), mask.height());
-        if width <= COLUMN {
-            return Self([mask].into());
-        }
-        let columns = (0..width).step_by(usize::from(COLUMN)).map(|x0| {
-            let x1 = x0.saturating_add(COLUMN).min(width);
-            let values = (0..height).flat_map(|y| (x0..x1).map(move |x| (x, y))).map(|(x, y)| mask.sample(x, y)).collect();
-            vello_cpu::Mask::from_parts(values, x1 - x0, height)
+        let columns = (0..width).step_by(usize::from(COLUMN)).map(|left| {
+            let scene = scene_width(width - left);
+            let value = |x: u16, y| if x < width - left { mask.sample(left + x, y) } else { 0 };
+            let values = (0..height).flat_map(|y| (0..scene).map(move |x| (x, y))).map(|(x, y)| value(x, y)).collect();
+            vello_cpu::Mask::from_parts(values, scene, height)
         });
         Self(columns.collect())
     }
 }
 
-/// What is filled.
+/// The width of the scene for a column with `rest` pixels of the canvas from its left side on: whole
+/// tiles, because vello_cpu 0.5 fails on a clipped path to the left of a scene narrower than one.
+fn scene_width(rest: u16) -> u16 {
+    COLUMN.min(rest).next_multiple_of(TILE as u16)
+}
+
+/// How a path is filled.
 #[derive(Clone, Copy)]
 enum Filled<'a> {
-    Path(&'a BezPath),
+    Path,
     Rect(&'a Rect),
 }
 
@@ -201,7 +207,7 @@ impl Canvas {
 
     /// Fills `path` with the current paint and fill rule.
     pub fn fill_path(&mut self, path: &BezPath) {
-        self.fill(path, Filled::Path(path));
+        self.fill(path, Filled::Path);
     }
 
     /// Fills `rect` with the current paint.
@@ -223,8 +229,10 @@ impl Canvas {
             self.coverage += PATH_COST + part.values();
             let Some(column) = self.column(index) else { continue };
             match filled {
-                Filled::Path(path) => column.ctx.fill_path(path),
-                Filled::Rect(rect) => column.ctx.fill_rect(rect),
+                // As a path it gives the same pixels; vello_cpu 0.5 fails on some rectangles that reach
+                // past the right side of the scene, once a clip is on it.
+                Filled::Rect(rect) if column.cuts == 0 => column.ctx.fill_rect(rect),
+                _ => column.ctx.fill_path(path),
             }
         }
     }
@@ -239,11 +247,11 @@ impl Canvas {
         }
     }
 
-    /// Where the column `index` starts, and its width.
+    /// Where the column `index` starts, and the width of its scene.
     fn span(&self, index: usize) -> (u16, u16) {
         // There are columns up to the canvas's width, so this fits.
         let left = (index * usize::from(COLUMN)) as u16;
-        (left, COLUMN.min(self.width.saturating_sub(left)))
+        (left, scene_width(self.width.saturating_sub(left)))
     }
 
     /// The column `index`, with the clips, layers and state of the canvas; `None` when there is no
@@ -253,15 +261,18 @@ impl Canvas {
         let column = self.columns.get_mut(index)?.get_or_insert_with(|| Column {
             ctx: RenderContext::new_with(width, self.height, RenderSettings { num_threads: 0, ..RenderSettings::default() }),
             clips: Vec::new(),
+            cuts: 0,
             layers: 0,
         });
         let shift = Affine::translate((-f64::from(left), 0.0));
         let kept = column.clips.iter().zip(&self.clips).take_while(|((id, _), clip)| *id == clip.id).count();
         for values in column.clips.drain(kept..).filter_map(|(_, values)| values) {
             column.ctx.pop_clip();
+            column.cuts -= 1;
             self.clip_coverage -= values;
         }
-        let area = Rect::new(f64::from(left), 0.0, f64::from(left) + f64::from(width), f64::from(self.height));
+        let right = left.saturating_add(width).min(self.width);
+        let area = Rect::new(f64::from(left), 0.0, f64::from(right), f64::from(self.height));
         for clip in self.clips.iter().skip(kept) {
             // Some files set a clip of the whole page for every object and never end one.
             if clip.covers.is_some_and(|covers| covers.contains_rect(area)) {
@@ -276,6 +287,7 @@ impl Canvas {
             clip.path.set(&mut column.ctx, shift);
             column.ctx.push_clip_path(&clip.path.path);
             column.clips.push((clip.id, Some(values)));
+            column.cuts += 1;
             self.clip_coverage += values;
         }
         // After the clips: they cut the clip a layer has.
@@ -727,12 +739,13 @@ fn near_segment(p: Point, a: Point, b: Point, tolerance: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Canvas, Extent, MAX_COVERAGE, PATH_COST, TOLERANCE, expand_stroke, rectangle};
+    use super::{BlendMode, Canvas, Compose, Extent, MAX_COVERAGE, Mask, PATH_COST, TOLERANCE, expand_stroke, rectangle};
     use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, Rect, Shape, Stroke, StrokeCtx};
     use std::fmt::Write;
     use std::sync::Arc;
     use vello_cpu::color::palette::css::RED;
-    use vello_cpu::peniko::{Compose, Extend, ImageAlphaType, ImageQuality, ImageSampler, Mix};
+    use vello_cpu::color::{AlphaColor, Srgb};
+    use vello_cpu::peniko::{Extend, ImageAlphaType, ImageQuality, ImageSampler, Mix};
     use vello_cpu::{Image, ImageSource, PixelMetadata, Pixmap, RenderContext};
 
     /// Counts the coverage values in the debug output of a [`RenderContext`]: it does not say how
@@ -907,6 +920,102 @@ mod tests {
         assert!(stored <= worked_out && worked_out < 2 * stored, "{worked_out} values worked out for {stored}");
     }
 
+    /// Random pictures of clips, layers and paths come out as they do in one scene of vello_cpu's, so
+    /// neither the columns nor what is left out of them shows.
+    #[test]
+    fn pictures_look_as_they_do_in_one_scene() {
+        let modes = [Mix::Normal, Mix::Multiply, Mix::Screen, Mix::Luminosity].map(|mix| BlendMode::new(mix, Compose::SrcOver));
+        let cuts = [Compose::Copy, Compose::DestOut, Compose::DestIn].map(|compose| BlendMode::new(Mix::Normal, compose));
+        let modes: Vec<BlendMode> = modes.into_iter().chain(cuts).collect();
+        let mut dice = Dice(0x2545_f491_4f6c_dd1d);
+        let (mut painted, mut off) = (0, 0);
+        for round in 0..1_500 {
+            let (width, height) = (200 + dice.below(500) as u16, 1 + dice.below(120) as u16);
+            let mut canvas = Canvas::new(width, height);
+            let mut scene = RenderContext::new(width, height);
+            // What is open: whether it is a layer, or else a clip.
+            let mut open = Vec::new();
+            for _ in 0..4 + dice.below(16) {
+                let path = dice.path(i32::from(width) / 2);
+                let mode = modes[dice.below(modes.len() as u64) as usize];
+                let color = AlphaColor::<Srgb>::from_rgba8(
+                    dice.below(256) as u8,
+                    dice.below(256) as u8,
+                    dice.below(256) as u8,
+                    [255, 128][dice.below(2) as usize],
+                );
+                match dice.below(9) {
+                    0 => {
+                        canvas.push_clip_path(&path);
+                        scene.push_clip_path(&path);
+                        open.push(false);
+                    }
+                    1 => {
+                        let mask = vello_cpu::Mask::from_parts(
+                            (0..usize::from(width) * usize::from(height)).map(|i| (i % 251) as u8).collect(),
+                            width,
+                            height,
+                        );
+                        let mask = (dice.below(3) == 0).then_some(mask);
+                        canvas.push_layer(Some(mode), Some(0.7), mask.clone().map(Mask::from));
+                        scene.push_layer(None, Some(mode), Some(0.7), mask, None);
+                        open.push(true);
+                    }
+                    2 => {
+                        canvas.push_clip_layer(&path);
+                        scene.push_clip_layer(&path);
+                        open.push(true);
+                    }
+                    3 => match open.pop() {
+                        Some(true) => {
+                            canvas.pop_layer();
+                            scene.pop_layer();
+                        }
+                        Some(false) => {
+                            canvas.pop_clip_path();
+                            scene.pop_clip();
+                        }
+                        None => {}
+                    },
+                    kind => {
+                        let mode = if dice.below(3) == 0 { mode } else { BlendMode::default() };
+                        canvas.set_paint(color);
+                        scene.set_paint(color);
+                        canvas.set_blend_mode(mode);
+                        scene.set_blend_mode(mode);
+                        if kind == 4 {
+                            canvas.stroke_path(&path);
+                            scene.stroke_path(&path);
+                        } else if kind == 5 {
+                            canvas.fill_rect(&path.bounding_box());
+                            scene.fill_path(&path.bounding_box().to_path(0.1));
+                        } else {
+                            canvas.fill_path(&path);
+                            scene.fill_path(&path);
+                        }
+                    }
+                }
+            }
+            // Clips may stay, layers may not.
+            for _ in open.iter().filter(|layer| **layer) {
+                canvas.pop_layer();
+                scene.pop_layer();
+            }
+            let (mut ours, mut theirs) = (Pixmap::new(width, height), Pixmap::new(width, height));
+            canvas.render_to_pixmap(&mut ours);
+            scene.render(&mut theirs, &mut vello_cpu::Resources::new());
+            painted += theirs.data().iter().filter(|p| p.a > 0).count();
+            // Where a path crosses itself within a pixel, its coverage depends on which other lines
+            // are on the scene, so single pixels differ.
+            let differs = |a: &[u8; 4], b: &[u8; 4]| a.iter().zip(b).any(|(a, b)| a.abs_diff(*b) > 4);
+            let (ours, theirs) = (ours.data_as_u8_slice().as_chunks::<4>().0, theirs.data_as_u8_slice().as_chunks::<4>().0);
+            let here = ours.iter().zip(theirs).filter(|(a, b)| differs(a, b)).count();
+            assert!(here <= 25, "round {round}, {width} x {height}: {here} pixels differ");
+            off += here;
+        }
+        assert!(painted > 5_000_000 && off < painted / 10_000, "{off} of {painted} pixels differ");
+    }
+
     /// A path that paints nothing is not handed on: vello_cpu would keep a record of each.
     #[test]
     fn paths_off_the_canvas_or_the_clip_cost_nothing() {
@@ -967,6 +1076,35 @@ mod tests {
         canvas.render_to_pixmap(&mut pixmap);
         let red = |x: u16| pixmap.sample(x, 50).r;
         assert_eq!([red(0), red(299), red(300), red(599)], [255, 255, 0, 0]);
+    }
+
+    /// The last column may be a pixel wide, and a path may lie around it: vello_cpu fails there when
+    /// the path is clipped (`next.x - x` in vello_common's `clip.rs`).
+    #[test]
+    fn a_narrow_last_column_is_drawn() {
+        for width in [1, 2, 3, 257, 258, 259] {
+            let mut canvas = Canvas::new(width, 40);
+            canvas.set_paint(RED);
+            canvas.push_clip_path(&Circle::new((100.0, 20.0), 400.0).to_path(0.1));
+            canvas.push_layer(None, Some(1.0), Some(vello_cpu::Mask::from_parts(vec![255; usize::from(width) * 40], width, 40).into()));
+            canvas.fill_path(&Circle::new((100.0, 20.0), 300.0).to_path(0.1));
+            canvas.pop_layer();
+            let mut pixmap = Pixmap::new(width, 40);
+            canvas.render_to_pixmap(&mut pixmap);
+            assert!(pixmap.data_as_u8_slice().as_chunks::<4>().0.iter().all(|p| *p == [255, 0, 0, 255]), "{width} pixels");
+        }
+    }
+
+    /// Found among a million random paths: the rectangle reaches past the canvas, and the clip has an
+    /// edge there. Drawn as a rectangle it made vello_cpu subtract with overflow.
+    #[test]
+    fn a_clipped_rectangle_past_the_right_side_is_drawn() {
+        let clip = "M4,0 C6.287,3.576 6.413,-5.988 0.211,3.164 C-3.789,-0.836 -1.096,6.317 -4.751,3.868 L-10.252,7.868 L-8.87,5.194 L-8.87,5.535 Z";
+        let mut canvas = Canvas::new(3, 130);
+        canvas.push_clip_path(&BezPath::from_svg(clip).expect("a path"));
+        canvas.fill_rect(&Rect::new(1.2559999999999998, 3.1050000000000004, 4.063, 3.8260000000000005));
+        canvas.pop_clip_path();
+        canvas.render_to_pixmap(&mut Pixmap::new(3, 130));
     }
 
     #[test]
@@ -1154,11 +1292,7 @@ mod tests {
             image: ImageSource::Pixmap(Arc::new(gray)),
             sampler: ImageSampler { x_extend: Extend::Repeat, y_extend: Extend::Repeat, quality: ImageQuality::Medium, alpha: 1.0 },
         };
-        for blend in [
-            vello_cpu::peniko::BlendMode::default(),
-            vello_cpu::peniko::BlendMode::new(Mix::Multiply, Compose::SrcOver),
-            vello_cpu::peniko::BlendMode::new(Mix::Normal, Compose::Copy),
-        ] {
+        for blend in [BlendMode::default(), BlendMode::new(Mix::Multiply, Compose::SrcOver), BlendMode::new(Mix::Normal, Compose::Copy)] {
             let draw = |image: Option<&Image>| {
                 let mut canvas = Canvas::new(700, 60);
                 canvas.push_clip_path(&Circle::new((350.0, 30.0), 345.0).to_path(0.1));
@@ -1170,7 +1304,7 @@ mod tests {
                 match image {
                     Some(image) => canvas.set_paint(image.clone()),
                     // The colour of the image, not premultiplied.
-                    None => canvas.set_paint(vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new([0.5, 0.5, 0.5, 180.0 / 255.0])),
+                    None => canvas.set_paint(AlphaColor::<Srgb>::new([0.5, 0.5, 0.5, 180.0 / 255.0])),
                 }
                 canvas.fill_rect(&Rect::new(3.3, 5.5, 690.7, 50.2));
                 canvas.pop_layer();
