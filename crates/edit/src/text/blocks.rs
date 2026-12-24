@@ -2,7 +2,7 @@ use super::interp::{Carry, interpret};
 use super::lines::{content_streams, joined, page_dict, reading_lines, rewritten_contents, show_side_effects, splice, text_lines};
 use super::restyle::LetterFonts;
 use super::rewrite::{LineEdit, coincident_ops, rewrite_block};
-use super::{Decor, Document, EditError, HashMap, Object, Op, TextLine, decor, group_blocks, regions};
+use super::{Decor, Document, EditError, HashMap, Object, Op, TextLine, decor, group_blocks, regions, spaces_between};
 
 /// An editable text region: adjacent runs on visual rows, followed by aligned rows.
 /// A region may contain several source fonts, sizes, colours and weights.
@@ -262,6 +262,25 @@ impl TextBlock {
             original.push(self.spans.get(span).or_else(|| self.spans.last()).map_or(0, |(_, i)| *i));
         }
         original
+    }
+
+    /// `editor_text` without the line breaks that only go on to the next row in writing that has no spaces between words, as
+    /// Chinese has: a word there can be on two rows. And where each byte of it is in `editor_text`.
+    pub fn running_text(&self) -> (String, Vec<usize>) {
+        let mut out = String::with_capacity(self.editor_text.len());
+        let mut at = Vec::with_capacity(self.editor_text.len() + 1);
+        for (byte, c) in self.editor_text.char_indices() {
+            let (above, below) = self.editor_text.split_at_checked(byte).unwrap_or_default();
+            let parted =
+                || !(above.ends_with('-') || above.ends_with(char::is_whitespace)) && spaces_between(above, below.get(1..).unwrap_or_default()) == 0;
+            if c == '\n' && self.wraps.contains(&byte) && parted() {
+                continue;
+            }
+            at.extend(byte..byte + c.len_utf8());
+            out.push(c);
+        }
+        at.push(self.editor_text.len());
+        (out, at)
     }
 
     /// `editor_text` with each of `ranges` (byte ranges in it, in order and not overlapping) put
@@ -581,6 +600,8 @@ pub struct BlockStyle {
     /// How far across [`BlockStyle::cover`] may reach, whatever its padding: the edges of the words
     /// on either side that stay (user space).
     pub cover_between: Option<[f64; 2]>,
+    /// What stands below the paragraph goes down by as much as it gets longer ([`super::room::make_room`]).
+    pub room: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

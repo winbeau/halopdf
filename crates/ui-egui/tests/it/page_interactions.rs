@@ -125,6 +125,8 @@ fn format_text_controls_have_accessible_labels() {
     let mut h = harness();
     // Text open for typing: the ribbon has the font and the size, the pane the spacing.
     run_command(&mut h, "edit.edit_text");
+    crate::support::open_tools(h.state_mut());
+    h.run_steps(2);
     h.run_steps(2);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let text = egui::pos2(r.left() + 40.0 / 200.0 * r.width(), r.top() + (300.0 - 158.0) / 300.0 * r.height());
@@ -145,6 +147,8 @@ fn format_text_controls_have_accessible_labels() {
 fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
     let mut h = harness();
     run_command(&mut h, "edit.edit_text");
+    crate::support::open_tools(h.state_mut());
+    h.run_steps(2);
     h.run_steps(2);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let text = egui::pos2(r.left() + 40.0 / 200.0 * r.width(), r.top() + (300.0 - 158.0) / 300.0 * r.height());

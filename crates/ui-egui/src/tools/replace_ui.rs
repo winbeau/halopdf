@@ -83,6 +83,10 @@ fn outcome(plan: &Replacement, all: bool) -> Option<String> {
     } else {
         crate::i18n::fmt(tl!("Replaced {n} on {pages}"), &[("n", &plan.replaced.to_string()), ("pages", &pages)])
     };
+    if !plan.stand_ins.is_empty() {
+        message =
+            crate::i18n::fmt(tl!("{done}. {left}"), &[("done", &message), ("left", tl!("Letters the font of the text lacks are in a similar font"))]);
+    }
     if skipped > 0 {
         let left = crate::i18n::fmt(tl!("{k} skipped: {why}"), &[("k", &skipped.to_string()), ("why", &why)]);
         message = crate::i18n::fmt(tl!("{done}. {left}"), &[("done", &message), ("left", &left)]);

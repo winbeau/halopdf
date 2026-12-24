@@ -517,7 +517,7 @@ impl OcrVerify {
             return false;
         }
         if language != self.dictionary_language {
-            self.message = "The dictionary language differs from the captured recognition".into();
+            self.message = tl!("The dictionary language differs from the captured recognition").into();
             return false;
         }
         let lower = word.trim().to_lowercase();
@@ -534,7 +534,7 @@ impl OcrVerify {
                 true
             }
             Err(why) => {
-                self.message = format!("OCR dictionary: {why}");
+                self.message = crate::i18n::fmt(tl!("OCR dictionary: {why}"), &[("why", &crate::i18n::engine_text(&why))]);
                 false
             }
         }
@@ -566,13 +566,13 @@ impl OcrVerify {
         let path = match dictionary_path(dir, &self.dictionary_language) {
             Ok(path) => path,
             Err(why) => {
-                self.message = why;
+                self.message = crate::i18n::engine_text(&why);
                 return;
             }
         };
         match read_dictionary(&path).and_then(|text| halopdf_engine::ocr::dictionary::words(&text)) {
             Ok(words) => self.review.dictionary = words,
-            Err(why) => self.message = format!("OCR dictionary: {why}"),
+            Err(why) => self.message = crate::i18n::fmt(tl!("OCR dictionary: {why}"), &[("why", &crate::i18n::engine_text(&why))]),
         }
     }
 
@@ -604,7 +604,7 @@ impl OcrVerify {
             Op::Dictionary { word } => match self.updated_dictionary(&[], &[&word]) {
                 Ok((entries, _)) => self.review.dictionary = entries,
                 Err(why) => {
-                    self.message = format!("OCR dictionary: {why}");
+                    self.message = crate::i18n::fmt(tl!("OCR dictionary: {why}"), &[("why", &crate::i18n::engine_text(&why))]);
                     self.review.history.push(Op::Dictionary { word });
                     return false;
                 }
@@ -704,7 +704,7 @@ impl OcrVerify {
             }
             Err(why) => {
                 self.phase = Phase::RecoverableError;
-                self.message = why.clone();
+                self.message = crate::i18n::engine_text(&why);
                 Err(why)
             }
         }
@@ -831,7 +831,7 @@ impl OcrVerify {
             }
             Err(why) => {
                 self.phase = Phase::RecoverableError;
-                self.message = why.clone();
+                self.message = crate::i18n::engine_text(&why);
                 Err(why)
             }
         }
@@ -1000,13 +1000,13 @@ impl OcrVerify {
         // The document changed since the review began: the reading may no longer fit the page
         // it was read from, so it is refused with the reason and the words stay.
         if let Some(why) = self.guard.as_ref().and_then(|g| app.session.stale_reason(g)) {
-            self.message = why.clone();
+            self.message = crate::i18n::engine_text(&why);
             app.notify_error(why);
             return;
         }
         match result {
             Err(why) => {
-                self.message = why.clone();
+                self.message = crate::i18n::engine_text(&why);
                 app.notify_error(why);
             }
             Ok(words) => {
@@ -1116,7 +1116,7 @@ impl OcrVerify {
     /// A run that failed: the cause is named and Run is enabled again.
     pub fn failed(&mut self, why: &str) {
         self.phase = Phase::RecoverableError;
-        self.message = why.to_string();
+        self.message = crate::i18n::engine_text(why);
     }
 
     pub(crate) fn start_run(&mut self, app: &mut HaloPdfApp) {
@@ -1134,7 +1134,7 @@ impl OcrVerify {
             return;
         }
         if let Some(why) = app.session.get(id).and_then(|d| d.read_only_reason.clone()) {
-            self.message = why;
+            self.message = crate::i18n::engine_text(&why);
             self.phase = Phase::RecoverableError;
             return;
         }

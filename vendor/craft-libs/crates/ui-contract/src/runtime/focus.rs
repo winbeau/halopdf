@@ -242,6 +242,13 @@ pub fn host_canvas(ctx: &Context, id: Id, keys: KeyUse) {
     register_stop(ctx, Stop::new(id, keys.with_chrome_key(true)).host());
 }
 
+/// Registers the app's own egui widget `id`, drawn in the running pass, as a focus stop: Tab reaches it at its place among
+/// the framework's own controls, which it would otherwise pass over. Its other keys stay in egui's input: Enter and Space
+/// click it as egui does. Call it each pass the widget shows.
+pub fn host_stop(ctx: &Context, id: Id) {
+    register_stop(ctx, Stop::new(id, KeyUse::HOST).host());
+}
+
 /// The keys of the document canvas `viewport` registered in its last pass (`KeyUse::chrome_key`), framework or the
 /// app's own. Read before the begin hook rotates the registrations, by the input hook and the begin hook's Tab moves.
 pub(crate) fn canvas_keys(ctx: &Context, viewport: ViewportId) -> Option<KeyUse> {

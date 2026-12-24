@@ -184,6 +184,9 @@ fn clear_formatting_leaves_the_letters_as_the_rest() {
     let mut h = harness();
     let p = at(&h, ROWS_AT, 1.0, 0.0);
     clicks(&mut h, p, 1);
+    // The font box starts reading them when it first shows, and says so until it has them.
+    wait_until(&mut h, "the installed fonts", |app| !app.installed_fonts_pending());
+    h.run_steps(4);
     let was = all_text(&h);
     select(&mut h, "second row");
     for name in ["Bold", "Italic", "Underline", "Strikethrough", "Increase font size"] {

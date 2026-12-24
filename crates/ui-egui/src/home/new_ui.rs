@@ -23,6 +23,7 @@ pub enum NewCard {
     Blank,
     Images,
     Word,
+    PowerPoint,
     Clipboard,
     Combine,
     Scan,
@@ -30,7 +31,8 @@ pub enum NewCard {
 }
 
 impl NewCard {
-    pub(super) const ALL: [NewCard; 7] = [Self::Blank, Self::Images, Self::Word, Self::Clipboard, Self::Combine, Self::Scan, Self::More];
+    pub(super) const ALL: [NewCard; 8] =
+        [Self::Blank, Self::Images, Self::Word, Self::PowerPoint, Self::Clipboard, Self::Combine, Self::Scan, Self::More];
 
     pub(super) fn id(self) -> Id {
         Id::unique(("home-new", self as u8))
@@ -41,6 +43,7 @@ impl NewCard {
             Self::Blank => tl!("Blank document"),
             Self::Images => tl!("From images"),
             Self::Word => tl!("From Word"),
+            Self::PowerPoint => tl!("From PowerPoint"),
             Self::Clipboard => tl!("From clipboard"),
             Self::Combine => tl!("Combine files"),
             Self::Scan => tl!("Recognize scans"),
@@ -53,6 +56,7 @@ impl NewCard {
             Self::Blank => "conv-blank-pdf",
             Self::Images => "conv-img-pdf",
             Self::Word => "conv-word-pdf",
+            Self::PowerPoint => "conv-ppt-pdf",
             Self::Clipboard => "conv-clip-pdf",
             Self::Combine => "fluent-merge-24",
             Self::Scan => "fluent-scan-text-24",
@@ -70,6 +74,7 @@ impl NewCard {
             // Picks files and recognizes their text; the current document's command needs one open.
             Self::Scan => "ocr.recognize_batch",
             Self::Word => return pick_office_to_pdf(app, OfficePickKind::Word),
+            Self::PowerPoint => return pick_office_to_pdf(app, OfficePickKind::PowerPoint),
             Self::More => return,
         };
         app.execute(ctx, command);
@@ -77,12 +82,11 @@ impl NewCard {
 }
 
 /// The rows of More's menu.
-const MORE: [(&str, &str); 3] = [("create.excel", "From Excel…"), ("create.ppt", "From PowerPoint…"), ("create.multiple", "From several files…")];
+const MORE: [(&str, &str); 2] = [("create.excel", "From Excel…"), ("create.multiple", "From several files…")];
 
 pub(super) fn run_more(app: &mut HaloPdfApp, ctx: &egui::Context, which: &str) {
     match which {
         "create.excel" => pick_office_to_pdf(app, OfficePickKind::Excel),
-        "create.ppt" => pick_office_to_pdf(app, OfficePickKind::PowerPoint),
         command => {
             app.execute(ctx, command);
         }
@@ -107,7 +111,7 @@ impl Page<'_> {
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let rect = Rect::from_min_size(row.min, vec2(words.size().x + 32.0, height));
         let id = Id::unique("home-new-head");
-        self.ids.push(id);
+        self.stop(ui, id);
         let response = ui.interact(rect, id, Sense::click());
         let open = !self.state.new_collapsed;
         let fold = if open { tl!("Collapse {name}") } else { tl!("Expand {name}") };
@@ -141,7 +145,16 @@ impl Page<'_> {
 
     fn card(&mut self, ui: &mut Ui, rect: Rect, card: NewCard) {
         let id = card.id();
-        self.ids.push(id);
+        // One of them is a Tab stop, the selected one or else the first; the arrows go along them.
+        let stop = match self.state.selected {
+            Some(Pick::New(selected)) => selected == card,
+            _ => card == NewCard::Blank,
+        };
+        if stop {
+            self.stop(ui, id);
+        } else {
+            self.ids.push(id);
+        }
         let response = ui.interact(rect, id, Sense::click());
         let selected = self.state.selected == Some(Pick::New(card));
         response.widget_info(|| WidgetInfo::labeled(egui::Role::ListItem, true, card.label()));
@@ -150,8 +163,12 @@ impl Page<'_> {
             response.request_focus();
             response.scroll_to_me(None);
         }
-        if response.has_focus() && !selected {
-            self.state.selected = Some(Pick::New(card));
+        if response.has_focus() {
+            // The arrows move along the thumbnails, not egui's focus.
+            ui.memory_mut(|m| m.set_focus_lock_filter(id, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
+            if !selected {
+                self.state.selected = Some(Pick::New(card));
+            }
         }
         if response.clicked() {
             self.state.selected = Some(Pick::New(card));
@@ -235,7 +252,7 @@ impl Page<'_> {
                     let words = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), Color32::PLACEHOLDER)).size().x;
                     let (rect, _) = ui.allocate_exact_size(vec2(words + 58.0, height), Sense::hover());
                     let id = Id::unique(("home-pinned", group.id));
-                    self.ids.push(id);
+                    self.stop(ui, id);
                     let response = ui.interact(rect, id, Sense::click());
                     response.widget_info(|| WidgetInfo::labeled(egui::Role::ListItem, true, label));
                     let corners = CornerRadius::same(6);
@@ -251,7 +268,7 @@ impl Page<'_> {
                     let close_id = Id::unique(("home-unpin-tool", group.id));
                     let mut unpin = false;
                     if over || response.has_focus() || ui.memory(|m| m.has_focus(close_id)) {
-                        self.ids.push(close_id);
+                        self.stop(ui, close_id);
                         let button = ui.interact(close, close_id, Sense::click());
                         button.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, tl!("Unpin")));
                         focus_ring(ui, &button, close, corners, &self.tokens);

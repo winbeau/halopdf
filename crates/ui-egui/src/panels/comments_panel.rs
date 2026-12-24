@@ -272,6 +272,8 @@ impl crate::HaloPdfApp {
         view.session.comments.select_only(key);
         view.session.comments.reveal = true;
         view.reveal_rect(key.0, rect, info);
+        // What it says is in the pane: the page only shows where it is.
+        self.choose_right_panel(Some(crate::RightPanel::Comments));
     }
 }
 

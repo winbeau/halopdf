@@ -112,10 +112,71 @@ pub struct TextEditLayout {
     pub overflow: bool,
     /// Whether the draft lies over other text of the page that the paragraph didn't lie over.
     pub over_text: bool,
+    /// Whether it lies over a picture, a rule or a fill that the paragraph didn't lie over.
+    pub over_drawing: bool,
 }
 
 pub fn text_edit_layout(doc: &Document, page: usize, block: usize, text: &str, style: &BlockStyle) -> Result<TextEditLayout, EditError> {
     TextSession::open(doc, page, block)?.layout(text, style)
+}
+
+/// A paragraph with a draft applied, on a copy of its document.
+pub(super) struct Rewritten {
+    pub(super) document: Document,
+    /// The page's lines then, and which of them are the paragraph's.
+    pub(super) lines: Vec<TextLine>,
+    pub(super) own: Vec<usize>,
+}
+
+/// Paragraph `source` (number `block` among the page's `lines`) with `text` in it: the rewrite Apply runs, on a copy of `doc`.
+pub(super) fn rewritten(
+    doc: &Document,
+    page: usize,
+    lines: &[TextLine],
+    source: &TextBlock,
+    block: usize,
+    text: &str,
+    style: &BlockStyle,
+) -> Result<Rewritten, EditError> {
+    if text == source.editor_text && *style == BlockStyle::default() {
+        return Ok(Rewritten { document: doc.clone(), lines: lines.to_vec(), own: source.lines.clone() });
+    }
+    // Subtract the untouched runs by value, rather than by operator offsets: a rewrite may
+    // split BT/ET or add font resources. Coincident repeated text counts as often as it is there.
+    // Text after the paragraph in its text object is placed anew, which can change the last digits.
+    const SAME: f64 = 0.02;
+    let key = |line: &TextLine| (line.text.clone(), line.font.clone(), line.color.map(f64::to_bits));
+    let mut untouched: std::collections::BTreeMap<_, Vec<([f64; 4], f64)>> = std::collections::BTreeMap::new();
+    for (_, line) in lines.iter().enumerate().filter(|(index, _)| !source.lines.contains(index)) {
+        untouched.entry(key(line)).or_default().push((line.rect, line.size));
+    }
+    let mut document = doc.clone();
+    rewrite_block_from(&mut document, page, lines.to_vec(), block, Some(text), style, MAX_TYPE3_GLYPHS)?;
+    let now = text_lines(&document, page)?;
+    let own = now.iter().enumerate().filter(|(_, line)| {
+        let Some(known) = untouched.get_mut(&key(line)) else { return true };
+        let same = |(rect, size): &([f64; 4], f64)| rect.iter().zip(line.rect).all(|(a, b)| (a - b).abs() < SAME) && (size - line.size).abs() < SAME;
+        let found = known.iter().position(same);
+        found.map(|i| known.swap_remove(i)).is_none()
+    });
+    let own = own.map(|(i, _)| i).collect();
+    Ok(Rewritten { document, lines: now, own })
+}
+
+impl TextEditLayout {
+    /// How paragraph `source` of `page` of `doc`, whose lines are `lines`, lies once its lines are those of `now` that `own` names.
+    pub(super) fn of((doc, page): (&Document, usize), source: &TextBlock, lines: &[TextLine], now: &[TextLine], own: &[usize]) -> TextEditLayout {
+        let rows: Vec<[f64; 4]> = own.iter().filter_map(|i| now.get(*i)).map(shown_rect).collect();
+        let rect = rows.iter().copied().reduce(super::union);
+        let overflow = rect.is_some_and(|r| {
+            r[0] < source.rect[0] - 0.5 || r[1] < source.rect[1] - 0.5 || r[2] > source.rect[2] + 0.5 || r[3] > source.rect[3] + 0.5
+        });
+        let old: Vec<[f64; 4]> = source.lines.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect).collect();
+        let mut others = lines.iter().enumerate().filter(|(i, l)| !source.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
+        let over_text = others.any(|other| rows.iter().any(|r| lies_over(*r, other)) && !old.iter().any(|r| lies_over(*r, other)));
+        let over_drawing = overflow && super::room::over_drawings(doc, page, &old, &rows).unwrap_or(false);
+        TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text, over_drawing }
+    }
 }
 
 /// A draft of paragraph `source` (number `block` among the page's `lines`) laid out by the rewrite
@@ -130,39 +191,16 @@ pub(crate) fn layout_draft(
     style: &BlockStyle,
 ) -> Result<TextEditLayout, EditError> {
     if text == source.editor_text && *style == BlockStyle::default() {
-        return Ok(TextEditLayout { source_rect: source.rect, draft_rect: Some(source.rect), overflow: false, over_text: false });
+        return Ok(TextEditLayout {
+            source_rect: source.rect,
+            draft_rect: Some(source.rect),
+            overflow: false,
+            over_text: false,
+            over_drawing: false,
+        });
     }
-    // Subtract the untouched runs by value, rather than by operator offsets: a rewrite may
-    // split BT/ET or add font resources. A multiset also handles coincident repeated text.
-    let key =
-        |line: &TextLine| (line.text.clone(), line.font.clone(), line.rect.map(f64::to_bits), line.size.to_bits(), line.color.map(f64::to_bits));
-    let mut untouched = std::collections::BTreeMap::new();
-    for (index, line) in lines.iter().enumerate() {
-        if !source.lines.contains(&index) {
-            *untouched.entry(key(line)).or_insert(0_usize) += 1;
-        }
-    }
-    let mut draft = doc.clone();
-    rewrite_block_from(&mut draft, page, lines.to_vec(), block, Some(text), style, MAX_TYPE3_GLYPHS)?;
-    let mut rect: Option<[f64; 4]> = None;
-    let mut rows = Vec::new();
-    for line in text_lines(&draft, page)? {
-        if let Some(count) = untouched.get_mut(&key(&line))
-            && *count > 0
-        {
-            *count -= 1;
-            continue;
-        }
-        let r = shown_rect(&line);
-        rows.push(r);
-        rect = Some(rect.map_or(r, |a| [a[0].min(r[0]), a[1].min(r[1]), a[2].max(r[2]), a[3].max(r[3])]));
-    }
-    let overflow = rect
-        .is_some_and(|r| r[0] < source.rect[0] - 0.5 || r[1] < source.rect[1] - 0.5 || r[2] > source.rect[2] + 0.5 || r[3] > source.rect[3] + 0.5);
-    let old: Vec<[f64; 4]> = source.lines.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect).collect();
-    let mut others = lines.iter().enumerate().filter(|(i, l)| !source.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
-    let over_text = others.any(|other| rows.iter().any(|r| lies_over(*r, other)) && !old.iter().any(|r| lies_over(*r, other)));
-    Ok(TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text })
+    let now = rewritten(doc, page, lines, source, block, text, style)?;
+    Ok(TextEditLayout::of((doc, page), source, lines, &now.lines, &now.own))
 }
 
 /// Where `line` shows letters. Spaces typed after a row's last word are drawn but show nothing, so an upright row is

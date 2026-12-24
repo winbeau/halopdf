@@ -104,6 +104,12 @@ fn page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant() {
     assert!(!shown(&h), "top-right: hidden");
     h.event(egui::Event::PointerMoved(area.left_bottom() + egui::vec2(80.0, -80.0)));
     h.run_steps(3);
+    assert!(!shown(&h), "the status bar says it");
+    assert!(h.execute(halopdf_ui_egui::viewer_prefs::TOGGLE));
+    h.run_steps(3);
+    let area = h.state().views[0].viewport_rect();
+    h.event(egui::Event::PointerMoved(area.left_bottom() + egui::vec2(80.0, -80.0)));
+    h.run_steps(3);
     assert!(shown(&h), "bottom-left: shown");
     if let Ok(dir) = std::env::var("HALOPDF_SHOT_DIR") {
         let _gpu = crate::gpu();

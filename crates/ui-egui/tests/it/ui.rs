@@ -2314,6 +2314,9 @@ fn page_rail_value_is_centred_and_page_size_hint_fits() {
     assert_eq!(h.state().views[0].current(), 1, "the centred field still navigates");
     check(&h, "2");
 
+    // The hint is for a window without the status bar, which says the size all the time.
+    assert!(h.execute(halopdf_ui_egui::viewer_prefs::TOGGLE));
+    h.run_steps(3);
     let area = h.state().views[0].viewport_rect();
     let size = {
         let app = h.state();
@@ -2322,7 +2325,6 @@ fn page_rail_value_is_centred_and_page_size_hint_fits() {
     };
     h.event(egui::Event::PointerMoved(area.left_bottom() + egui::vec2(80.0, -80.0)));
     h.run_steps(3);
-    // The status bar shows the size under the document all the time; the hint is the one over the page.
     let text = painted_text(&h).into_iter().find(|(s, _, r)| s == &size && area.intersects(*r)).expect("the page size hint is painted");
     assert!(!text.1 && area.contains_rect(text.2), "whole size {text:?} inside {area:?}");
 }

@@ -90,6 +90,8 @@ fn harness_copying_step(clipping: bool, background: bool, step: f32) -> (Harness
             app.session.mark_saved(id, saved, None).unwrap();
             app.set_option(&egui::Context::default(), "zoom", "100").unwrap();
             assert!(app.execute(&egui::Context::default(), "edit.edit_text"));
+            // Its pane counts what is selected.
+            crate::support::open_tools(&mut app);
             app
         }
     });

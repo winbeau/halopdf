@@ -225,7 +225,7 @@ impl HaloPdfApp {
                 use craft::behavior::DockSide;
                 let side = if id == "view.rail.left" { DockSide::Start } else { DockSide::End };
                 if let Err(e) = crate::side_panels::set_rail_side(self, side) {
-                    self.notify(e);
+                    self.notify_error(e);
                 }
             }
             "home.unpin_tool" => {
@@ -542,7 +542,7 @@ impl HaloPdfApp {
         match id {
             "ui.dock.reset" => {
                 if let Err(e) = crate::side_panels::command(self, true, &serde_json::Value::Null) {
-                    self.notify(e);
+                    self.notify_error(e);
                 }
             }
             "view.select_tool" => self.quick_tool = crate::QuickTool::Select,
@@ -553,7 +553,6 @@ impl HaloPdfApp {
                 if let Some(i) = active {
                     self.quick_tool = crate::QuickTool::EditText;
                     self.left = crate::LeftPanel::Tool("edit");
-                    self.reveal_tools();
                     self.views[i].open_replace();
                 }
             }
@@ -771,6 +770,16 @@ impl HaloPdfApp {
             "comment.list" => self.choose_right_panel(Some(RightPanel::Comments)),
             tool if crate::comments::CommentTool::from_command(tool).is_some() => {
                 let Some(tool) = crate::comments::CommentTool::from_command(tool) else { return Some(false) };
+                // With text selected a new comment is on that text, as in Word: its box opens at once, and the tool in
+                // hand stays.
+                if tool == crate::comments::CommentTool::Note
+                    && let Some(view) = active.and_then(|i| self.views.get_mut(i))
+                    && let Some(doc) = self.session.get(view.id)
+                    && doc.allows_annotation()
+                    && view.write_on_selection(&doc.info)
+                {
+                    return Some(true);
+                }
                 self.comment_prefs.group_tool[tool.group()] = tool;
                 self.quick_tool = crate::QuickTool::Comment(tool);
                 // Acrobat opens the Comments panel with the commenting tools, unless the user closed it.
@@ -848,9 +857,18 @@ impl HaloPdfApp {
             "ocr.recognize_batch" => self.ocr_files_dialog(),
             "ocr.correct" => self.ocr_verify.open = true,
             "edit.edit_text" => {
-                self.quick_tool = crate::QuickTool::EditText;
+                let in_hand = std::mem::replace(&mut self.quick_tool, crate::QuickTool::EditText) == crate::QuickTool::EditText;
+                // What was selected for copying would stay marked beside what is selected in the open text.
+                if let Some(view) = active.and_then(|i| self.views.get_mut(i)) {
+                    view.clear_selection();
+                }
+                // Its pane doesn't open for this: the page would get smaller and the text move away from the pointer, and
+                // the ribbon has the text's controls. With the tool in hand already it is the pane that is asked for (#8526),
+                // and the Edit workspace is that pane.
                 self.left = crate::LeftPanel::Tool("edit");
-                self.reveal_tools();
+                if in_hand || self.mode == crate::Mode::Edit {
+                    self.reveal_tools();
+                }
                 self.notify_tr("Click text or an image to edit it");
             }
             "edit.advanced_search" => {

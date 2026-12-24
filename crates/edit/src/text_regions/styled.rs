@@ -4,16 +4,16 @@ use halopdf_fonts::installed::{Letters, Sought};
 
 use super::super::clips;
 use super::super::fallback::{draws, face_name, glyph_path, glyphs_of, made_bold, shows_nothing};
-use super::super::interp::{TextState, straight};
+use super::super::interp::{Carry, Origin, TextState, interpret, straight};
 use super::emphasis::Emphasis;
 use super::grouping::{across, is_centred, row_rect};
 use super::reflow::{self, Filled, Layout, Placed, Reflow, changes_widths, row_break_marker, spread};
 use super::{
     Beside, BlockStyle, Decor, Dict, Document, EditError, EmbeddedFace, Given, HashMap, Lent, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object,
     Op, PdfString, Pieces, RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, decor,
-    fallback_face, has_kana, japanese_glyph_from, needs_type3, no_fallback_font, no_glyph_for, page_dict, reveal_ops, rewritten_contents, row_break,
-    same_base_font, source_encodes, source_family, source_program, source_show, source_space, source_width, splice, type3_faces, type3_glyph,
-    write_type3_glyphs,
+    fallback_face, has_kana, japanese_glyph_from, needs_type3, no_fallback_font, no_glyph_for, page_dict, paragraph_separator, reveal_ops,
+    rewritten_contents, row_break, same_base_font, source_encodes, source_family, source_program, source_show, source_space, source_width, splice,
+    type3_faces, type3_glyph, write_type3_glyphs,
 };
 
 // The draft is capped at 4 MiB; also bound the outline data prepared across all fallback faces.
@@ -70,6 +70,17 @@ fn scaled(glyph: GlyphOutline, by: f64) -> GlyphOutline {
 /// punctuation and symbols, whose shapes don't depend on their neighbours.
 fn stands_alone(c: char) -> bool {
     matches!(u32::from(c), 0x21..=0x2FF | 0x370..=0x58F | 0x1E00..=0x2BFF) && !shows_nothing(c)
+}
+
+/// The name of a font that is drawn for one size, without the size, and that: `cmr12` is `cmr` for 12 points.
+fn drawn_for(key: &str) -> Option<(String, u32)> {
+    let digits: String = key.chars().skip_while(|c| !c.is_ascii_digit()).take_while(char::is_ascii_digit).collect();
+    let family: String = key.chars().filter(|c| !c.is_ascii_digit()).collect();
+    let size: u32 = digits.parse().ok()?;
+    // Some say it in hundredths. Other numbers are weights.
+    let size = if size >= 500 { size / 100 } else { size };
+    let tex = ["cm", "lm", "ec", "sf", "eu", "ms"].iter().any(|start| family.starts_with(start));
+    (tex && (5..=17).contains(&size) && family.len() + digits.len() == key.len()).then_some((family, size))
 }
 
 impl<'a> FontResolver<'a> {
@@ -157,6 +168,17 @@ impl<'a> FontResolver<'a> {
         let parts: Vec<String> = self.metrics.iter().filter(|(_, m)| part(m)).map(|(name, _)| name.clone()).collect();
         if let Some(name) = parts.into_iter().find(|name| self.shows(name, text)) {
             return Ok(Some(name));
+        }
+        // The same letters drawn for another size, as TeX has them, are nearer than those of any other font.
+        if let Some((family, size)) = drawn_for(&own) {
+            let apart = |m: &Metrics| {
+                drawn_for(&halopdf_fonts::embedding::face_key(&m.base_font)).filter(|(other, _)| *other == family).map(|(_, own)| own.abs_diff(size))
+            };
+            let mut kin: Vec<(u32, String)> = self.metrics.iter().filter_map(|(name, m)| Some((apart(m)?, name.clone()))).collect();
+            kin.sort();
+            if let Some((_, name)) = kin.into_iter().find(|(_, name)| self.shows(name, text)) {
+                return Ok(Some(name));
+            }
         }
         if let Some(face) =
             halopdf_fonts::embedding::matching_faces(&source.base_font).into_iter().find(|face| halopdf_fonts::embedding::covers(face.bytes, text))
@@ -1818,25 +1840,47 @@ struct Arranged {
 }
 
 impl DraftRows<'_> {
-    fn arrange(&self, chars: Vec<StyledChar>, decor: &[Decor]) -> Result<Arranged, EditError> {
+    fn arrange(&self, mut chars: Vec<StyledChar>, decor: &[Decor]) -> Result<Arranged, EditError> {
         let Self { block, style, width, layout, stretched, even, .. } = *self;
-        // Rows that only go on from one another are filled again when letters of them get wider or narrower. Those that reach the
-        // edge are when it moves, or when they are to and have other letters.
+        // A tab that the font has no glyph for takes the room of a space.
+        for c in chars.iter_mut().filter(|c| c.0 != ' ' && !row_break(c.0) && paragraph_separator(c.0)) {
+            if self.metrics.get(&c.2).is_some_and(|m| m.encode(c.0.encode_utf8(&mut [0; 4])).is_none()) {
+                c.0 = ' ';
+            }
+        }
+        // Rows that only go on from one another are filled again when they get other letters, or wider or narrower ones. Those
+        // that reach the edge are when it moves, too.
         let wraps = layout.map(|layout| layout.wraps_in(block, self.draft)).unwrap_or_default();
         let draft_lines = reflow::split(&chars);
         let same = untouched_rows(block, self.draft, &draft_lines);
-        let asked = style.align == Some(crate::added::Align::Justify) && self.draft != block.editor_text;
-        let refills = (changes_widths(style) || asked) && style.width.is_none() || even && style.width.is_some();
+        let refills = (changes_widths(style) || self.draft != block.editor_text) && style.width.is_none() || even && style.width.is_some();
         let refills = refills && style.line_spacing.is_none() && style.paragraph_spacing.is_none();
         let flow = layout.filter(|_| refills).map(|layout| {
             let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();
             Reflow::new(layout, &row_sources(block, self.draft, &draft_lines, &starts))
         });
+        let changed = self.changed(&chars, &draft_lines, &same);
         let Filled { chars, from, lines: line_of, wraps } = match &flow {
-            Some(flow) => flow.fill(&chars, &wraps, &self.changed(&chars, &draft_lines, &same), self.measure)?,
+            Some(flow) => flow.fill(&chars, &wraps, &changed, self.measure)?,
             None => Filled::draft(chars, wraps),
         };
-        let room = |line: usize, first: bool| flow.as_ref().map_or(width, |flow| flow.room(line_of.get(line).copied().unwrap_or(0), first));
+        // A line of the text that is a row of the page as it was: that one had room, though its letters may be set closer than they
+        // are measured.
+        let as_it_was: Vec<bool> = reflow::split(&chars)
+            .into_iter()
+            .enumerate()
+            .map(|(line, range)| {
+                let source = line_of.get(line).copied().unwrap_or(usize::MAX);
+                let own = from.get(range).unwrap_or_default().iter().copied();
+                changed.get(source) == Some(&false) && draft_lines.get(source).is_some_and(|row| own.eq(row.clone().map(Some)))
+            })
+            .collect();
+        let as_it_was = |line: usize| flow.is_some() && as_it_was.get(line) == Some(&true);
+        let room = |line: usize, first: bool| match &flow {
+            _ if as_it_was(line) => f64::INFINITY,
+            Some(flow) => flow.room(line_of.get(line).copied().unwrap_or(0), first),
+            None => width,
+        };
         let mut wrapped = wrap_styled_rows(&chars, &room, &|_| false, self.measure)?;
         // A break of the page that only goes on to the next row still does.
         for (soft, range) in wrapped.soft.iter_mut().zip(&wrapped.ranges) {
@@ -2022,11 +2066,11 @@ fn set_apart(
 }
 
 /// For each output row (a range of the draft's characters), whether it is exactly the source row
-/// at the same position: the same characters, none of them inserted or changed by the edit.
+/// at the same position: the same characters. Which of them the edit put there doesn't matter: of a row that ends as the
+/// one put in below it does, a comparison of the texts takes the end for new.
 pub(super) fn untouched_rows(block: &TextBlock, draft: &str, rows: &[std::ops::Range<usize>]) -> Vec<bool> {
     let old: Vec<char> = block.editor_text.chars().collect();
     let new: Vec<char> = draft.chars().collect();
-    let origins = Origins::new(&old, &new);
     let mut source_rows = Vec::new();
     let mut start = 0;
     for (i, ch) in old.iter().enumerate() {
@@ -2040,11 +2084,18 @@ pub(super) fn untouched_rows(block: &TextBlock, draft: &str, rows: &[std::ops::R
     if source_rows.len() != block.rows.len() {
         return vec![false; rows.len()];
     }
+    // Spaces at its end that went, as those a break was put before do, leave a row as it was.
+    let inked = |text: &[char], range: &std::ops::Range<usize>| {
+        let blank = text.get(range.clone()).unwrap_or_default().iter().rev().take_while(|c| c.is_whitespace()).count();
+        range.start..range.end - blank
+    };
     rows.iter()
         .enumerate()
         .map(|(r, range)| {
             source_rows.get(r).is_some_and(|source| {
-                !range.is_empty() && range.len() == source.len() && range.clone().zip(source.clone()).all(|(i, j)| origins.of(i) == Some(j))
+                let (is, was) = (inked(&new, range), inked(&old, source));
+                let same = is.len() == was.len() && new.get(is) == old.get(was);
+                !range.is_empty() && range.len() <= source.len() && same
             })
         })
         .collect()
@@ -2221,22 +2272,44 @@ fn holds_whole_marks(ops: &[Op], range: std::ops::Range<usize>) -> bool {
     depth == 0
 }
 
-struct RewriteAnchor<'a> {
-    lead: &'a TextLine,
+/// Where the rows that are written again go in the page's content.
+struct RewriteAnchor {
+    /// What is in force there.
+    origin: Origin,
     drop: std::collections::HashSet<usize>,
     start: usize,
     split: bool,
 }
 
-fn rewrite_anchor<'a>(
+/// The operator that opens the innermost marked sequence around operator `at`, when that says with `/ActualText` what is shown in
+/// it: anything put there would be read as that.
+fn said_around(ops: &[Op], at: usize) -> Option<usize> {
+    let mut open = Vec::new();
+    for (i, op) in ops.iter().enumerate().take(at) {
+        if op.is("BMC") || op.is("BDC") {
+            open.push(i);
+        } else if op.is("EMC") {
+            open.pop();
+        }
+    }
+    open.pop().filter(|i| ops.get(*i).and_then(|op| op.operands.get(1)?.as_dict()).is_some_and(|list| list.get(b"ActualText").is_some()))
+}
+
+fn rewrite_anchor(
+    (doc, res): (&Document, &Dict),
     block: &TextBlock,
-    lines: &'a [TextLine],
-    first: &'a TextLine,
+    lines: &[TextLine],
+    first: &TextLine,
     ops: &[Op],
     kept_lines: &std::collections::HashSet<usize>,
     kept: &mut [bool],
-) -> RewriteAnchor<'a> {
+) -> RewriteAnchor {
     let rewritten: Vec<&TextLine> = block.lines.iter().filter(|index| !kept_lines.contains(index)).filter_map(|index| lines.get(*index)).collect();
+    if rewritten.is_empty()
+        && let Some(anchor) = block.lines.last().and_then(|index| after_line((doc, res), lines.get(*index)?, ops))
+    {
+        return anchor;
+    }
     let lead = rewritten
         .last()
         .copied()
@@ -2250,18 +2323,47 @@ fn rewrite_anchor<'a>(
             (all, last)
         }
     };
-    let origin = &lead.origin;
+    let mut origin = lead.origin.clone();
     let mut drop = coincident_ops(lines, &members);
     drop.extend(members.iter().flat_map(|line| line.ops.iter().copied().chain(line.marks.iter().cloned().flatten())));
     drop.extend(members.iter().flat_map(|line| line.break_ops(ops)));
-    let start = lead.ops.first().copied().unwrap_or(origin.bt_op);
-    let split = ops
-        .get(origin.bt_op..start)
-        .unwrap_or_default()
-        .iter()
-        .enumerate()
-        .any(|(index, op)| matches!(op.op.as_slice(), b"Tj" | b"TJ" | b"'" | b"\"") && !drop.contains(&(origin.bt_op + index)));
-    RewriteAnchor { lead, drop, start, split }
+    let start = lead.ops.iter().copied().find(|op| ops.get(*op).is_some_and(shows)).unwrap_or(origin.bt_op);
+    let split =
+        ops.get(origin.bt_op..start).unwrap_or_default().iter().enumerate().any(|(index, op)| shows(op) && !drop.contains(&(origin.bt_op + index)));
+    if let Some(open) = said_around(ops, origin.bt_op).filter(|open| open + 1 == origin.bt_op) {
+        origin.bt_op = open;
+    }
+    RewriteAnchor { origin, drop, start, split }
+}
+
+fn shows(op: &Op) -> bool {
+    matches!(op.op.as_slice(), b"Tj" | b"TJ" | b"'" | b"\"")
+}
+
+/// Right after the last operator that shows `line`, where nothing of the page goes: rows are only added.
+fn after_line((doc, res): (&Document, &Dict), line: &TextLine, ops: &[Op]) -> Option<RewriteAnchor> {
+    let last = line.ops.iter().copied().filter(|op| ops.get(*op).is_some_and(shows)).max()?;
+    let shown = interpret(doc, ops, res, &mut HashMap::new(), &mut Carry::new(), None, None).ok()?;
+    let s = shown.iter().find(|s| s.op == last).filter(|s| s.state.vertical.is_none())?;
+    let mut origin = Origin { state: TextState::of(&s.state), ..line.origin.clone() };
+    let past = |mut at: usize| {
+        while ops.get(at).is_some_and(|op| op.is("EMC")) && said_around(ops, at).is_some() {
+            at += 1;
+        }
+        at
+    };
+    let mut at = past(last + 1);
+    if ops.get(at)?.is("ET") {
+        // After its text object. What was set in it still is.
+        at = past(at + 1);
+        said_around(ops, at).is_none().then_some(())?;
+        (origin.bt_op, origin.bt_state) = (at, origin.state.clone());
+        return Some(RewriteAnchor { origin, drop: Default::default(), start: at, split: false });
+    }
+    said_around(ops, at).is_none().then_some(())?;
+    // The text object goes on: the pen is put back to where this leaves it.
+    (origin.tlm, origin.tm) = (s.tlm.0, Matrix([1.0, 0.0, 0.0, 1.0, s.advance, 0.0]).then(&s.tm).0);
+    Some(RewriteAnchor { origin, drop: Default::default(), start: at, split: true })
 }
 
 /// Which source character each draft character is, where the edit left it alone. The text is
@@ -2442,36 +2544,33 @@ fn splice_with_marker(
     drop: &std::collections::HashSet<usize>,
     mut left_behind: impl FnMut(usize, bool) -> Vec<Op>,
 ) -> Vec<Vec<u8>> {
-    let data = splice(pieces, ops, |i| {
+    let close = marker.map(|(_, next, close)| next.unwrap_or(close));
+    let mut data = splice(pieces, ops, |i| {
         let mut insert = Vec::new();
-        if let Some((start_at, next, close)) = marker {
-            if i == start_at {
-                insert.push(Op::new("BMC", vec![Object::name("P")]));
-            }
-            if next.is_none() && i == close {
-                insert.push(Op::new("EMC", vec![]));
-            }
-            if next == Some(i) {
-                insert.push(Op::new("EMC", vec![]));
-            }
+        if marker.is_some_and(|(open, ..)| i == open) {
+            insert.push(Op::new("BMC", vec![Object::name("P")]));
         }
+        // Rows at the end of the paragraph are in it.
         if i == at {
             insert.append(&mut block_ops);
+        }
+        if close == Some(i) {
+            insert.push(Op::new("EMC", vec![]));
         }
         let keep = !drop.contains(&i);
         insert.extend(left_behind(i, keep));
         (insert, keep)
     });
-    if !marker.is_some_and(|(_, next, close)| next.is_none() && close >= ops.len()) {
-        return data;
+    // `splice` never visits `ops.len()`: what goes after the last operator is appended.
+    let mut last_ops = if at >= ops.len() { block_ops } else { Vec::new() };
+    if marker.is_some_and(|(_, next, close)| next.is_none() && close >= ops.len()) {
+        last_ops.push(Op::new("EMC", vec![]));
     }
-    let mut data = data;
-    if let Some(last) = data.last_mut() {
+    if let Some(last) = data.last_mut().filter(|_| !last_ops.is_empty()) {
         if last.last().is_some_and(|byte| !byte.is_ascii_whitespace()) {
             last.push(b'\n');
         }
-        // `splice` never visits `ops.len()`, so a close after the final operator is appended.
-        last.extend_from_slice(&halopdf_content::serialize_ops(&[Op::new("EMC", vec![])]));
+        last.extend_from_slice(&halopdf_content::serialize_ops(&last_ops));
     }
     data
 }
@@ -2556,7 +2655,7 @@ pub(crate) fn rewrite_styled_block(
     let crop = p.crop(doc);
     let layout = Layout::of(block, lines, crop).filter(|_| !block.invisible);
     // Rows that reach the edge do so again when they are filled anew, with other letters or in another width.
-    let fills = style.width.is_some() || changes_widths(style);
+    let fills = style.width.is_some() || changes_widths(style) || draft != block.editor_text;
     let reach = !draft.chars().any(crate::bidi::is_rtl) && layout.as_ref().is_some_and(|layout| layout.stretched(block, lines, crop));
     let even = reach && style.align.is_none();
     let stretched = style.align == Some(crate::added::Align::Justify) || even && fills;
@@ -2710,9 +2809,9 @@ pub(crate) fn rewrite_styled_block(
     let mut kept: Vec<bool> = kept_rows.iter().map(Option::is_some).collect();
     // The rewrite is placed after the last rewritten row unless a text-show operator there
     // would make a kept following row depend on that position.
-    let anchor = rewrite_anchor(block, lines, first, &ops, &kept_lines, &mut kept);
-    let RewriteAnchor { lead, drop, start, split } = anchor;
-    let o = &lead.origin;
+    let anchor = rewrite_anchor((doc, &res), block, lines, first, &ops, &kept_lines, &mut kept);
+    let RewriteAnchor { origin, drop, start, split } = anchor;
+    let o = &origin;
     // What is in force where the rewrite is drawn, and what the text after it expects.
     let after = if split { &o.state } else { &o.bt_state };
     let at = if split { start } else { o.bt_op };
@@ -2919,7 +3018,13 @@ pub(crate) fn rewrite_styled_block(
     // A kept source row sits outside `block_ops`. Bound the whole paragraph when a marker is
     // safe. The close is not part of `block_ops`: that vector can end inside a text object
     // when the rewrite splits one, and a kept row's operators come later in the stream.
-    let marker = if marked { None } else { paragraph_marker(block, lines, &ops).filter(|(from, _, to)| holds_whole_marks(&ops, *from..*to)) };
+    let marker = if marked { None } else { paragraph_marker(block, lines, &ops) };
+    // Rows that were only added stand after the paragraph's own. A sequence that says what is in it is held whole.
+    let marker = marker.map(|(from, next, to)| {
+        let from = said_around(&ops, from).filter(|open| open + 1 == from).unwrap_or(from);
+        (from, next, if drop.is_empty() { to.max(at) } else { to })
+    });
+    let marker = marker.filter(|(from, _, to)| holds_whole_marks(&ops, *from..*to));
     // A dropped `'` or `"` leaves its line move and spacing, and a dropped show its advance.
     let mut advances = crate::text::dropped_advances(doc, &ops, &res, &drop);
     let split_at = split.then_some(start);

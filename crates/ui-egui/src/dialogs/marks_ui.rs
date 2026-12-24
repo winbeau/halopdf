@@ -432,6 +432,8 @@ const DATE_FORMATS: [&str; 11] = [
     "<<d.m.yyyy>>",
     "<<dd.mm.yy>>",
 ];
+/// The place of `yyyy-mm-dd` in [`DATE_FORMATS`].
+const YEAR_FIRST: usize = 3;
 const BOX_NAMES: [&str; 6] =
     ["Left Header Text", "Center Header Text", "Right Header Text", "Left Footer Text", "Center Footer Text", "Right Footer Text"];
 
@@ -752,9 +754,10 @@ fn percent(key: &str, label: &'static str, default: f64) -> Param {
 }
 
 /// The six text boxes of Header & Footer: the box with focus is kept under `hf.focused`, which
-/// Insert Page Number and Insert Date type into.
+/// Insert Page Number and Insert Date type into. The dialog opens with the keyboard in it (`hf.entered` says it has been
+/// given), so a header is typed without a click first.
 fn boxes_row() -> Param {
-    let companions: Vec<String> = (0..6).map(|k| format!("hf.text.{k}")).chain(["hf.focused".to_string()]).collect();
+    let companions: Vec<String> = (0..6).map(|k| format!("hf.text.{k}")).chain(["hf.focused", "hf.entered"].map(String::from)).collect();
     Param::custom("hf.boxes", tl!("Header and footer text"), |ui, fields, cx| {
         let mut out: Option<egui::Response> = None;
         // Two rows of three, the header's boxes over the footer's, then the buttons that type into the box that had the
@@ -776,8 +779,19 @@ fn boxes_row() -> Param {
                             .width_chars(16);
                         let r = field.show(ui).response;
                         // The field's focus stop is the component: egui's focus sits on its text part.
-                        if craft::ui::runtime::focus::is_focused(ui.ctx(), r.id) {
-                            fields.set("hf.focused", FieldValue::Int(k as i64));
+                        use craft::ui::runtime::focus;
+                        let focused = focus::is_focused(ui.ctx(), r.id);
+                        if fields.int("hf.entered").is_some() {
+                            if focused {
+                                fields.set("hf.focused", FieldValue::Int(k as i64));
+                            }
+                        } else if fields.int("hf.focused").is_none_or(|first| first == k as i64) {
+                            // Asked for until it has it: the first pass only measures the dialog.
+                            if focused {
+                                fields.set("hf.entered", FieldValue::Int(1));
+                            } else {
+                                focus::request(ui.ctx(), focus::FocusTarget::Id(r.id));
+                            }
                         }
                         if text != before {
                             fields.set(key, FieldValue::Text(text));
@@ -835,7 +849,7 @@ fn rows(kind: MarkKind, g: &Geometry, which: Option<&[(String, String)]>) -> Vec
             rows.push(Param::new("date_format", tl!("Date format"), choice(list(&DATE_FORMATS), "0")));
             rows.push(Param::card("card.look"));
             rows.push(Param::new("font", tl!("Font:"), choice(FACES.iter().map(|(id, f)| ((*id).to_string(), f.label().to_string())), "helvetica")));
-            rows.push(Param::number("hf.size", tl!("Size"), 12.0, 0.5, 1).bounds(Some(4.0), Some(72.0)));
+            rows.push(Param::number("hf.size", tl_ctx!("font", "Size"), 12.0, 0.5, 1).bounds(Some(4.0), Some(72.0)));
             rows.push(Param::new("hf.underline", tl!("Underline"), ParamKind::bool(false)).beside_previous());
             rows.push(Param::new("marks.hf.colour", tl!("Colour"), ParamKind::color(None)).beside_previous());
             let m = g.units;
@@ -856,9 +870,9 @@ fn rows(kind: MarkKind, g: &Geometry, which: Option<&[(String, String)]>) -> Vec
                     .options_in_row(),
             );
             file_rows(&mut rows);
-            rows.push(Param::new("wm.text", tl!("Text"), ParamKind::text("")).multiline(2).hint("CONFIDENTIAL").enabled_when("source", "text"));
+            rows.push(Param::new("wm.text", tl!("Text"), ParamKind::text("")).multiline(2).hint(tl!("CONFIDENTIAL")).enabled_when("source", "text"));
             // The size counts only while the text is not fitted to the page, so the two share a line.
-            rows.push(Param::number("wm.size", tl!("Size"), 72.0, 1.0, 0).bounds(Some(6.0), Some(300.0)).enabled_when("wm.fit", false));
+            rows.push(Param::number("wm.size", tl_ctx!("font", "Size"), 72.0, 1.0, 0).bounds(Some(6.0), Some(300.0)).enabled_when("wm.fit", false));
             rows.push(Param::new("wm.fit", tl!("Fit to page"), ParamKind::bool(true)).enabled_when("source", "text").beside_previous());
             rows.push(Param::new("marks.wm.colour", tl!("Colour"), ParamKind::color(None)));
             rows.push(Param::card("card.look"));
@@ -1296,6 +1310,11 @@ impl HaloPdfApp {
         self.marks_draft.update_choices(choices);
         self.marks_draft.opened(kind);
         self.marks_draft.preview = None;
+        // Year first where dates are written so, until another format is chosen for a header that has text.
+        let year_first = matches!(crate::i18n::current().code().split('-').next(), Some("zh" | "ja" | "ko"));
+        if kind == MarkKind::HeaderFooter && !replace && year_first && self.marks_draft.hf.text.iter().all(String::is_empty) {
+            self.marks_draft.date_format = YEAR_FIRST;
+        }
         let units = MarginUnits::of(self.units);
         let geometry = Geometry { count, current, units };
         let fields = opening_fields(&self.marks_draft, kind, &units);
@@ -1334,7 +1353,9 @@ impl HaloPdfApp {
             }
             dialog
         });
-        // The pager row is there from the first pass, so the dialog is sized with its row.
+        // The preview and its pager are there from the first pass, so the dialog is sized with them: rows that moved to make
+        // room for them would lose the keyboard.
+        dialog.set_preview(Some(PreviewState::Pending(None)));
         dialog.set_preview_pager(Some(PanePager { shown: current + 1, count, shown_label: None, back: false, next: false, unit: PagerUnit::Page }));
         self.dialogs.open(dialog);
         self.marks_preview = Some(MarksPreview::new(kind, self.host.jobs_shared().clone(), self.wake.clone()));

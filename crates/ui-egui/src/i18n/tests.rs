@@ -743,3 +743,39 @@ fn what_is_wrong_with_a_file_is_told_in_chinese() {
     }
     set_current(Lang::EN);
 }
+
+/// Every error of the engine that has a translation is still worded so somewhere in the crates below the UI: a changed
+/// wording would show in English without a word.
+#[test]
+fn the_engines_translated_errors_are_still_worded_so() {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut sources = String::new();
+    let mut folders: Vec<_> =
+        std::fs::read_dir(&crates).unwrap().flatten().filter(|e| e.file_name() != "ui-egui").map(|e| e.path().join("src")).collect();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                sources.push_str(&std::fs::read_to_string(&path).unwrap());
+            }
+        }
+    }
+    for template in ENGINE_TEMPLATES {
+        // What stands in the holes differs between the two.
+        let parts: Vec<&str> = template.split(['{', '}']).step_by(2).filter(|part| part.len() > 3).collect();
+        assert!(parts.iter().all(|part| sources.contains(part)), "{template:?} is not among the engine's texts any more");
+    }
+}
+
+#[test]
+fn an_error_of_the_engine_is_told_in_the_interface_language() {
+    let Some(zh) = Lang::from_code("zh-hans").filter(|_| catalogs_embedded()) else { return };
+    set_current(zh);
+    let refused = halopdf_engine::EditError::NotPermitted("page changes").to_string();
+    assert_eq!(engine_text(&refused), "文档的安全设置不允许更改页面；要做这项更改，请用所有者密码打开");
+    assert_eq!(engine_text("page 12 is out of range (1–6)"), "第 12 页超出范围（1–6）");
+    assert_eq!(engine_text("something nobody translated"), "something nobody translated");
+    set_current(Lang::EN);
+}

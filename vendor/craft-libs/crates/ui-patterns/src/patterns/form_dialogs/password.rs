@@ -299,7 +299,8 @@ impl<'a> PasswordFields<'a> {
         self
     }
 
-    /// The fields keep to the label column of the group around them ([`FieldGroup::joined`]), among a dialog's other rows.
+    /// The fields keep to the label column of the group around them ([`FieldGroup::joined`]), among a dialog's other rows,
+    /// with the strength in words alone.
     pub fn joined(mut self) -> Self {
         self.joined = true;
         self
@@ -319,6 +320,7 @@ impl<'a> PasswordFields<'a> {
             let strength = (retyped.is_some() && !typed.is_empty()).then(|| PasswordStrength::of(&typed));
             let group = FieldGroup::new(words.fields.clone());
             if joined { group.joined() } else { group }.show(ui, |ui, _| {
+                let (mut typing, mut beside) = (None, None);
                 let mut field = Field::new(label.clone());
                 if bare {
                     field = field.layout(FieldLayout::Inside);
@@ -342,18 +344,9 @@ impl<'a> PasswordFields<'a> {
                         if !revealed {
                             text = text.masked();
                         }
-                        let text = text.show(ui);
-                        let name = if revealed { words.hide.clone() } else { words.show.clone() };
-                        let reveal = ToggleButton::new(name, Bind::bound(&mut revealed))
-                            .icon(IconId::new("eye"))
-                            .on_icon(IconId::new("eye_off"))
-                            .icon_only()
-                            .show(ui);
-                        // Typing goes on in the field: the reveal button hands the focus back, as does a press that left
-                        // nothing focused.
-                        if clicked(reveal.response()) || focus::focused_rec(ui.ctx()).is_none() {
-                            focus::request(ui.ctx(), FocusTarget::Id(text.response().id));
-                        }
+                        typing = Some(text.show(ui).response().id);
+                        let side = env.tokens.size.control.md;
+                        beside = Some(ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::hover()).0);
                     });
                 });
                 if let (Some(confirm), Some(retyped)) = (confirm.as_mut(), &retyped) {
@@ -370,8 +363,23 @@ impl<'a> PasswordFields<'a> {
                         text.show(ui);
                     });
                 }
+                // The reveal button comes after the fields, so that Tab goes from the password to its repetition.
+                if let (Some(text), Some(rect)) = (typing, beside) {
+                    let name = if revealed { words.hide.clone() } else { words.show.clone() };
+                    let reveal = ToggleButton::new(name, Bind::bound(&mut revealed))
+                        .icon(IconId::new("eye"))
+                        .on_icon(IconId::new("eye_off"))
+                        .icon_only()
+                        .show_at(ui, rect);
+                    // Typing goes on in the field: the reveal button hands the focus back, as does a press that left
+                    // nothing focused.
+                    if clicked(reveal.response()) || focus::focused_rec(ui.ctx()).is_none() {
+                        focus::request(ui.ctx(), FocusTarget::Id(text));
+                    }
+                }
             });
-            if let Some(strength) = strength {
+            // Among a dialog's other rows the words under the field say it; a bar would stand below all of them.
+            if let Some(strength) = strength.filter(|_| !joined) {
                 let (filled, variant) = match strength {
                     PasswordStrength::Weak => (1.0 / 3.0, Variant::DANGER),
                     PasswordStrength::Medium => (2.0 / 3.0, Variant::look(Emphasis::Solid, Tone::Warn)),

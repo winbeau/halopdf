@@ -9,17 +9,17 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use craft::ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
 use halopdf_engine::scan_text::{FirstRead, ScanRead, ScanText, SetText};
-use halopdf_engine::{BlockStyle, Edit, TextBlock, TextLine};
+use halopdf_engine::{BlockStyle, DraftPreview, Edit, TextBlock, TextLine};
 use halopdf_render::Tile;
 
+use super::letters::Letters;
 use super::{LineEditor, PageXform};
 use crate::canvas::pictures::{AskedPictures, PagePicture};
 
 /// The document generation, the page and the paragraph a scan was read for.
-type ScanKey = (u64, usize, usize);
+pub(super) type ScanKey = (u64, usize, usize);
 
-/// The store of the pictures that go over the scan: each lives from the first change of its phrase until the page is
-/// drawn with it.
+/// The store of the pictures of drafts: each lives from the first change of its text until the page is drawn with it.
 fn store(ctx: &egui::Context) -> TextureStore<ScanKey> {
     TextureStore::in_context(ctx, "pdf-scan-draft", TextureStoreOptions::pages())
 }
@@ -44,7 +44,7 @@ pub(super) struct ScanRow {
     pub(super) top: f32,
     pub(super) bottom: f32,
     /// Where its text starts.
-    left: f32,
+    pub(super) left: f32,
     /// The left, right, top and bottom of each of its chars: on a page scanned askew each stands a little higher or lower
     /// than the one before it, and the row's own top and bottom hold them all.
     pub(super) cells: Vec<[f32; 4]>,
@@ -72,11 +72,18 @@ impl ScanRow {
     }
 }
 
-/// A draft set over the scan, with its rows by char offset.
-#[derive(Debug)]
+/// What a draft looks like.
+pub(super) enum Picture {
+    /// Set in a scan's own letters.
+    Scan(Box<SetText>),
+    /// In the fonts of the page.
+    Letters(Box<DraftPreview>),
+}
+
+/// A draft set on its page, with its rows by char offset.
 pub(super) struct Placed {
-    draft: String,
-    set: SetText,
+    pub(super) draft: String,
+    pub(super) picture: Picture,
     pub(super) rows: Vec<ScanRow>,
 }
 
@@ -85,7 +92,7 @@ impl Placed {
     pub(super) fn of(reading: &ScanText, draft: &str) -> Option<Arc<Placed>> {
         let set = reading.compose(draft)?;
         let rows = rows_of(&set, draft);
-        (!rows.is_empty()).then(|| Arc::new(Placed { draft: draft.to_owned(), set, rows }))
+        (!rows.is_empty()).then(|| Arc::new(Placed { draft: draft.to_owned(), picture: Picture::Scan(Box::new(set)), rows }))
     }
 
     /// The box round the rows, in view space: at least wide enough for a caret to be aimed at.
@@ -172,17 +179,17 @@ fn rows_of(set: &SetText, draft: &str) -> Vec<ScanRow> {
 }
 
 /// A set draft's picture over its page.
-struct Patch {
-    key: ScanKey,
-    placed: Arc<Placed>,
+pub(super) struct Patch {
+    pub(super) key: ScanKey,
+    pub(super) placed: Arc<Placed>,
     /// The page's size in points.
-    size: [f32; 2],
-    shown: Option<Shown>,
+    pub(super) size: [f32; 2],
+    pub(super) shown: Option<Shown>,
 }
 
 /// A patch's picture in the store.
 #[derive(Clone, Copy)]
-struct Shown {
+pub(super) struct Shown {
     revision: Revision,
     texture: CachedTexture,
     at: Place,
@@ -198,23 +205,30 @@ enum Place {
 }
 
 impl Patch {
-    fn new(key: ScanKey, placed: Arc<Placed>, size: [f32; 2]) -> Self {
+    pub(super) fn new(key: ScanKey, placed: Arc<Placed>, size: [f32; 2]) -> Self {
         Patch { key, placed, size, shown: None }
     }
 
     /// Puts the picture in the store when it isn't there, drawn as `page`, the page's own picture, will show it: nothing
     /// changes on screen when the draft is applied. Where that can't be drawn, zoomed in very far, the scan's own pixels
     /// do.
-    fn upload(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, page: PagePicture) {
+    pub(super) fn upload(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, page: PagePicture) {
         let store = store(ctx);
-        let set = &self.placed.set;
         let revision = Revision::of(&(&self.placed.draft, page.scale.to_bits(), page.tile));
         if self.shown.is_some_and(|shown| shown.revision == revision) && matches!(store.state(ctx, &self.key, revision), TextureState::Ready(_)) {
             return;
         }
-        let (image, at) = if let Some((tile, drawn)) = doc.draw_scan_draft(self.key.1, set, page.scale, page.tile) {
+        let drawn = match &self.placed.picture {
+            Picture::Scan(set) => doc.draw_scan_draft(self.key.1, set, page.scale, page.tile),
+            Picture::Letters(preview) => preview.draw(page.scale, page.tile),
+        };
+        let (image, at) = if let Some((tile, drawn)) = drawn {
             (crate::canvas::texture_image([drawn.width as usize, drawn.height as usize], drawn.rgba), Place::Picture(page, tile))
         } else {
+            let Picture::Scan(set) = &self.placed.picture else {
+                self.shown = None;
+                return;
+            };
             let size = [set.patch.width as usize, set.patch.height as usize];
             if size[0] * size[1] * 3 != set.patch.rgb.len() {
                 return;
@@ -226,13 +240,28 @@ impl Patch {
         self.shown = Some(Shown { revision, texture: store.put(ctx, self.key, revision, image), at });
     }
 
-    fn paint(&self, painter: &egui::Painter, xf: &PageXform) {
-        let Some(Shown { texture, at, .. }) = self.shown else { return };
-        let (xf, [left, top, right, bottom]) = match at {
-            Place::Picture(page, tile) => page.place(xf, painter.pixels_per_point(), tile),
+    /// Where its picture goes with the page at `xf` on screen.
+    fn place(&self, xf: &PageXform, pixels_per_point: f32) -> Option<(egui::TextureId, PageXform, [f32; 4])> {
+        let Shown { texture, at, .. } = self.shown?;
+        let (xf, at) = match at {
+            Place::Picture(page, tile) => page.place(xf, pixels_per_point, tile),
             Place::Page(at) => (*xf, at),
         };
-        xf.paint_image(painter, texture.id, left, top, right, bottom);
+        Some((texture.id, xf, at))
+    }
+
+    pub(super) fn paint(&self, painter: &egui::Painter, xf: &PageXform) {
+        if let Some((texture, xf, [left, top, right, bottom])) = self.place(xf, painter.pixels_per_point()) {
+            xf.paint_image(painter, texture, left, top, right, bottom);
+        }
+    }
+
+    /// Its picture on an upright view of the page at `xf`.
+    pub(super) fn shape(&self, xf: &PageXform, pixels_per_point: f32) -> Option<egui::Shape> {
+        let (texture, xf, [left, top, right, bottom]) = self.place(xf, pixels_per_point).filter(|_| xf.rot == 0)?;
+        let rect = egui::Rect::from_min_max(xf.norm_to_screen(left, top), xf.norm_to_screen(right, bottom));
+        let all = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+        Some(egui::Shape::image(texture, rect, all, egui::Color32::WHITE))
     }
 }
 
@@ -286,6 +315,8 @@ pub(super) struct ScanDraft {
     size: [f32; 2],
     /// When the reading began, by the interface's clock.
     asked: f64,
+    /// The draft of a paragraph that isn't over a scan.
+    pub(super) letters: Letters,
 }
 
 /// How long a reading goes on, in seconds, before the user is told of it: most are done by then.
@@ -314,9 +345,11 @@ impl ScanDraft {
     /// The pass's step, before anything is painted: reads the scan under a phrase that opened, sets a draft that
     /// changed and brings its picture up to date.
     pub(super) fn prepare(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, editor: Option<&LineEditor>, scale: f32) {
-        for key in self.spent.drain(..) {
+        for key in self.spent.drain(..).chain(self.letters.spent.drain(..)) {
             store(ctx).forget(ctx, &key);
         }
+        let pages = self.pages.clone();
+        self.letters.prepare(ctx, doc, editor, &|page| pages.of(page).unwrap_or_else(|| PagePicture::whole(scale)));
         for patch in &mut self.settled {
             let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
             patch.upload(ctx, doc, page);
@@ -438,6 +471,10 @@ impl ScanDraft {
     /// An edit was applied. The open phrase's own keeps its picture up until its page is drawn again; the pictures of
     /// earlier ones stay through it too, and any other edit ends them all.
     pub(super) fn committed(&mut self, edit: &Edit) {
+        match edit {
+            Edit::EditTextBlock { page, block, .. } => self.letters.committed(*page, *block),
+            _ => self.letters.committed(usize::MAX, usize::MAX),
+        }
         let settled = match edit {
             Edit::EditTextBlock { page, block, text, style } => {
                 let key = self.key.filter(|(_, p, b)| (p, b) == (page, block) && *style == BlockStyle::default());
@@ -461,12 +498,14 @@ impl ScanDraft {
 
     /// The raster of `page` is of the document as it is now.
     pub(super) fn page_received(&mut self, page: usize) {
+        self.letters.page_received(page);
         self.spent.extend(self.settled.iter().map(|patch| patch.key).filter(|key| key.1 == page));
         self.settled.retain(|patch| patch.key.1 != page);
     }
 
-    /// Paints the pictures that go over the scan on `page`.
+    /// Paints the pictures of drafts on `page`.
     pub(super) fn paint(&self, painter: &egui::Painter, xf: &PageXform, page: usize, editor: Option<&LineEditor>) {
+        self.letters.paint(painter, xf, page, editor);
         for patch in self.settled.iter().filter(|patch| patch.key.1 == page) {
             patch.paint(painter, xf);
         }
@@ -755,7 +794,8 @@ mod tests {
             let applied = h.render().unwrap();
             // The letters, without the caret among them and the frames round them.
             let mut compared = 0;
-            for [left, top, right, bottom] in set.set.chars.iter().map(|c| c.rect.map(|v| v as f32)) {
+            let Picture::Scan(scan) = &set.picture else { panic!("the page is a scan") };
+            for [left, top, right, bottom] in scan.chars.iter().map(|c| c.rect.map(|v| v as f32)) {
                 let inset = 0.12 * (right - left);
                 let area = egui::Rect::from_two_pos(place(&h, left + inset, top + 4.0), place(&h, right - inset, bottom - 4.0));
                 let area = area.intersect(egui::Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 850.0)));
@@ -1063,7 +1103,7 @@ mod tests {
             let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
             let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars: chars.collect(), rows: vec![[0.0, 12.0 + 3.0 * step, 0.0]] };
             let rows = rows_of(&set, "abcd");
-            Placed { draft: "abcd".into(), set, rows }
+            Placed { draft: "abcd".into(), picture: Picture::Scan(Box::new(set)), rows }
         };
         let (level, slanted) = (placed(0.0), placed(3.0));
         assert_eq!(slanted.rows[0].caret(0), [0.0, 12.0]);
@@ -1081,7 +1121,7 @@ mod tests {
             let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
             let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars, rows: (0..rows).map(|r| [r as f64, r as f64 + 1.0, 0.0]).collect() };
             let rows = rows_of(&set, draft);
-            Placed { draft: draft.into(), set, rows }
+            Placed { draft: draft.into(), picture: Picture::Scan(Box::new(set)), rows }
         };
         let gap = set("a\n\nb", vec![cell(0, 0), cell(3, 2)], 3);
         assert_eq!(gap.rows.iter().map(|r| r.chars.clone()).collect::<Vec<_>>(), [0..1, 2..2, 3..4]);

@@ -1417,7 +1417,7 @@ pub(crate) fn rewrite_block_from(
     let ruled = decor::wanted(&b, drafted, style);
     let crop = p.crop(doc);
     // Wider or narrower letters fill the rows again: a break that only goes on to the next one isn't part of the text.
-    let refills = text.is_some() && style.width.is_none() && changes_widths(style);
+    let refills = style.width.is_none() && text.is_some_and(|text| changes_widths(style) || text != b.editor_text);
     let running = layout.as_ref().filter(|_| refills).map(|layout| layout.running(&b, drafted));
     let mut text = paragraph_text(running.as_deref().or(text).unwrap_or(&b.text));
     // The characters to show, for choosing fonts: the breaks are moves, not glyphs.
@@ -1833,6 +1833,60 @@ pub(crate) fn show_starts(doc: &Document, ops: &[Op], resources: &Dict) -> Resul
     Ok(shown.into_iter().map(|s| (s.op, (s.tm, s.state.render_mode))).collect())
 }
 
+/// Shows what `s`, one of `ops`, does as it does, moved by `offset` (user space), and leaves the pen and the text state as they are after it.
+pub(super) fn moved_show(s: &super::interp::Shown, ops: &[Op], offset: [f64; 2]) -> Result<Vec<Op>, EditError> {
+    // Keep full precision: a tiny rounded text-space change can be magnified by a CTM,
+    // and restoring rise/spacing must not alter following unselected text.
+    let n = Object::Real;
+    let inverse = s.tm.then(&s.state.ctm).invert().ok_or_else(|| EditError::Invalid("a selected paragraph has no area".into()))?;
+    let [a, b, c, d, _, _] = inverse.0;
+    let (dx, dy) = (a * offset[0] + c * offset[1], b * offset[0] + d * offset[1]);
+    let denominator = s.state.size * s.state.scale;
+    let shift = if dx == 0.0 {
+        0.0
+    } else if denominator.abs() > 1e-12 {
+        -1000.0 * dx / denominator
+    } else {
+        return Err(EditError::Invalid("a selected paragraph has no horizontal advance".into()));
+    };
+    let rise = s.state.rise + dy;
+    if ![shift, rise, dx, dy].iter().all(|v| v.is_finite() && v.abs() <= 1e12) {
+        return Err(EditError::Invalid("the paragraph move is too large".into()));
+    }
+    let original = ops.get(s.op).ok_or_else(|| EditError::Invalid("a selected text operation is missing".into()))?;
+    let mut replacement = Vec::new();
+    let show = if original.is("'") || original.is("\"") {
+        if original.is("\"") {
+            let spacing = original
+                .operands
+                .get(..2)
+                .filter(|a| a.iter().all(|o| o.as_f64().is_some()))
+                .ok_or_else(|| EditError::Invalid("a text operation has invalid spacing".into()))?;
+            for (operator, operand) in ["Tw", "Tc"].into_iter().zip(spacing) {
+                replacement.push(Op::new(operator, vec![operand.clone()]));
+            }
+        }
+        replacement.push(Op::new("T*", vec![]));
+        Op::new("Tj", vec![original.operands.last().cloned().ok_or_else(|| EditError::Invalid("a text operation has no string".into()))?])
+    } else {
+        original.clone()
+    };
+    if dy != 0.0 {
+        replacement.push(Op::new("Ts", vec![n(rise)]));
+    }
+    if shift != 0.0 {
+        replacement.push(Op::new("TJ", vec![Object::Array(vec![n(shift)])]));
+    }
+    replacement.push(show);
+    if shift != 0.0 {
+        replacement.push(Op::new("TJ", vec![Object::Array(vec![n(-shift)])]));
+    }
+    if dy != 0.0 {
+        replacement.push(Op::new("Ts", vec![n(s.state.rise)]));
+    }
+    Ok(replacement)
+}
+
 /// Translate paragraphs together without re-encoding glyphs, changing fonts or reflowing.
 /// Numeric TJ offsets and text rise temporarily move each selected show operation, then
 /// restore both advances and rise. The PDF reader advances the original glyph bytes itself:
@@ -1850,9 +1904,6 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
     let ops = pieces.parse().ops;
     let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None)?;
     let mut edits = Edits::new();
-    // Keep full precision: a tiny rounded text-space change can be magnified by a CTM,
-    // and restoring rise/spacing must not alter following unselected text.
-    let n = Object::Real;
     for s in shown.iter().filter(|s| selected.contains(&s.op)) {
         if !(0..=3).contains(&s.state.render_mode) {
             return Err(EditError::Invalid("text used as a clipping path cannot be moved in a group".into()));
@@ -1865,53 +1916,7 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
         if vertical_encoding(doc, &font)? {
             return Err(EditError::Invalid("vertical text cannot be moved in a group".into()));
         }
-        let inverse = s.tm.then(&s.state.ctm).invert().ok_or_else(|| EditError::Invalid("a selected paragraph has no area".into()))?;
-        let [a, b, c, d, _, _] = inverse.0;
-        let (dx, dy) = (a * offset[0] + c * offset[1], b * offset[0] + d * offset[1]);
-        let denominator = s.state.size * s.state.scale;
-        let shift = if dx == 0.0 {
-            0.0
-        } else if denominator.abs() > 1e-12 {
-            -1000.0 * dx / denominator
-        } else {
-            return Err(EditError::Invalid("a selected paragraph has no horizontal advance".into()));
-        };
-        let rise = s.state.rise + dy;
-        if ![shift, rise, dx, dy].iter().all(|v| v.is_finite() && v.abs() <= 1e12) {
-            return Err(EditError::Invalid("the paragraph move is too large".into()));
-        }
-        let original = ops.get(s.op).ok_or_else(|| EditError::Invalid("a selected text operation is missing".into()))?;
-        let mut replacement = Vec::new();
-        let show = if original.is("'") || original.is("\"") {
-            if original.is("\"") {
-                let spacing = original
-                    .operands
-                    .get(..2)
-                    .filter(|a| a.iter().all(|o| o.as_f64().is_some()))
-                    .ok_or_else(|| EditError::Invalid("a text operation has invalid spacing".into()))?;
-                for (operator, operand) in ["Tw", "Tc"].into_iter().zip(spacing) {
-                    replacement.push(Op::new(operator, vec![operand.clone()]));
-                }
-            }
-            replacement.push(Op::new("T*", vec![]));
-            Op::new("Tj", vec![original.operands.last().cloned().ok_or_else(|| EditError::Invalid("a text operation has no string".into()))?])
-        } else {
-            original.clone()
-        };
-        if dy != 0.0 {
-            replacement.push(Op::new("Ts", vec![n(rise)]));
-        }
-        if shift != 0.0 {
-            replacement.push(Op::new("TJ", vec![Object::Array(vec![n(shift)])]));
-        }
-        replacement.push(show);
-        if shift != 0.0 {
-            replacement.push(Op::new("TJ", vec![Object::Array(vec![n(-shift)])]));
-        }
-        if dy != 0.0 {
-            replacement.push(Op::new("Ts", vec![n(s.state.rise)]));
-        }
-        edits.insert(s.op, (replacement, false));
+        edits.insert(s.op, (moved_show(s, &ops, offset)?, false));
     }
     if edits.len() != selected.len() {
         return Err(EditError::Invalid("a selected text operation cannot be moved".into()));
