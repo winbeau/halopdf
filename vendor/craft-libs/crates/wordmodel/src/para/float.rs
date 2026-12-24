@@ -275,18 +275,6 @@ impl Float {
     pub fn is_bare_turn(&self) -> bool {
         self.bare_turn && self.wrap == Wrap::Inline && self.effect_extent() == [0.0; 4]
     }
-    /// The room an inline `w` × `h` object's line keeps past its frame on each side (x, y) for its
-    /// turn: its rotated bounds ([`Float::spin_pad`]) — or, for a [`Float::is_bare_turn`], none, except
-    /// that Word 2013+ layout (`modern`) exchanges the frame's width and height from 45° up to 135°
-    /// and from 225° up to 315°.
-    pub fn line_pad(&self, w: f32, h: f32, modern: bool) -> (f32, f32) {
-        if !self.is_bare_turn() {
-            return self.spin_pad(w, h);
-        }
-        let (w, h) = (crate::geom::finite(w).clamp(0.0, 4000.0), crate::geom::finite(h).clamp(0.0, 4000.0));
-        let deg = crate::geom::normalize_degrees(self.rot);
-        if modern && ((45.0..135.0).contains(&deg) || (225.0..315.0).contains(&deg)) { ((h - w) / 2.0, (w - h) / 2.0) } else { (0.0, 0.0) }
-    }
     /// The rotation overhang `wp:effectExtent` records (x, y). From 45° up to 135° and from 225°
     /// up to 315° Word measures the rotated bounds against the frame with width and height
     /// exchanged, so a quarter turn records nothing; elsewhere this is [`Float::spin_pad`]. The

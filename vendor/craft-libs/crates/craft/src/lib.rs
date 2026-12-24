@@ -11,8 +11,6 @@ pub use craft_atomic as atomic;
 pub use craft_behavior as behavior;
 #[cfg(feature = "browse")]
 pub use craft_browse as browse;
-#[cfg(feature = "cfb")]
-pub use craft_cfb as cfb;
 #[cfg(feature = "cloud-ui")]
 pub use craft_cloud_ui as cloud_ui;
 #[cfg(feature = "cms")]
@@ -63,12 +61,6 @@ pub use craft_math as math;
 pub use craft_menu as menu;
 #[cfg(feature = "metadata")]
 pub use craft_metadata as metadata;
-#[cfg(feature = "metafile")]
-pub use craft_metafile as metafile;
-#[cfg(feature = "mime")]
-pub use craft_mime as mime;
-#[cfg(feature = "offcrypto")]
-pub use craft_offcrypto as offcrypto;
 #[cfg(feature = "opc")]
 pub use craft_opc as opc;
 #[cfg(feature = "pages")]

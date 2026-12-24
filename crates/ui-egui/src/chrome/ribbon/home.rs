@@ -2,10 +2,10 @@
 
 use craft::behavior::IconId;
 use craft::keymap::CommandRef;
+use craft::menu::RibbonGroup;
 use craft::menu::ribbon::{SmallRows, small_rows};
-use craft::menu::{RibbonGroup, RibbonRow};
 use craft::ui::buttons::IconButton;
-use craft::ui::contract::{Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
+use craft::ui::contract::{Gap, MemoProps, Outbox, Props as _, Show as _, ShowContainer as _};
 use craft::ui::layout_components::Row;
 use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape, StrokeWidth, TextLayout};
 use craft::ui::style::DataColor;
@@ -14,7 +14,7 @@ use halopdf_engine::{StampKind, StampWords};
 
 use super::items::{Item, choice, columns, large, small};
 use super::samples::{gallery, highlighter, on_card};
-use super::{RibbonAction, RibbonState, airy, airy_group};
+use super::{Groups, RibbonAction, RibbonState, airy, airy_group};
 use crate::HaloPdfApp;
 use crate::commands::catalog::{TEXT_FONT, TEXT_PARAGRAPH};
 use crate::comments::CommentTool;
@@ -206,7 +206,7 @@ impl Word {
     }
 }
 
-pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn home_tab(row: &mut Groups<'_, '_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
     let none = state.format.is_none().then(format::Shown::off);
     let Some(shown) = state.format.as_ref().or(none.as_ref()) else { return };
     airy_group(row, "home.clipboard", tl!("Clipboard"), "fluent-clipboard-paste-24", |ui| {
@@ -216,7 +216,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         let painter = Item::act(RibbonAction::Format(format::Pick::Painter), tl!("Format painter"), ("fluent-paint-brush", "fluent-paint-brush"))
             .keyed(shown.tip(ui, tl!("Format painter"), Some(format::FormatKey::CopyFormat)))
             .about(tl!("Copies the format of the text to the text you drag over or the word you click. Double-click to use it more than once."))
-            .unless((!shown.painting && !shown.can_copy).then_some(nothing))
+            .unless((!shown.painting && !shown.can_copy).then_some(shown.not.unwrap_or(nothing)))
             .on(shown.painting);
         let done = columns(
             ui,
@@ -257,17 +257,12 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
     });
 
     let markups = RibbonGroup::new("home.markup", tl!("Comments"), IconId::new("fluent-highlight-24").into()).first_to_shrink();
-    row.group(markups, |ui| {
-        ui.add_space(6.0);
-        Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).sizing(Sizing::FillHeight).show(ui, |ui, _| {
-            let words = if state.chinese_stamps { StampWords::Chinese } else { StampWords::English };
-            if let Some(markup) =
-                gallery(ui, tl!("Ready-made comments"), &Markup::all(), state.markup, |markup, cx, rect| markup.paint(words, cx, rect))
-            {
-                actions.send(RibbonAction::TakeMarkup(markup));
-            }
-        });
-        ui.add_space(6.0);
+    airy(row, markups, |ui| {
+        let words = if state.chinese_stamps { StampWords::Chinese } else { StampWords::English };
+        if let Some(markup) = gallery(ui, tl!("Ready-made comments"), &Markup::all(), state.markup, |markup, cx, rect| markup.paint(words, cx, rect))
+        {
+            actions.send(RibbonAction::TakeMarkup(markup));
+        }
     });
 
     airy_group(row, "home.tools", tl!("Tools"), "fluent-text-edit-style-24", |ui| {

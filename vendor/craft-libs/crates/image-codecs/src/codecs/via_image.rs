@@ -1,5 +1,5 @@
 //! Formats delegated to the `image` crate (pure-Rust features only):
-//! GIF, BMP, TGA, ICO, QOI, Radiance HDR, and AVIF encode (feature `avif`). Targa is written by
+//! GIF, BMP, TGA, ICO, QOI, Radiance HDR. Targa is written by
 //! [`super::tga`] and only read here.
 
 use std::io::{Cursor, Read};
@@ -31,35 +31,6 @@ fn map_err(f: Format, e: image::ImageError) -> CodecError {
         image::ImageError::Unsupported(u) => CodecError::unsupported(f, u.to_string()),
         e => CodecError::malformed(f, e),
     }
-}
-
-pub(crate) fn bmp_palette(bytes: &[u8]) -> Result<Option<Vec<[u8; 3]>>, CodecError> {
-    let decoder = image::codecs::bmp::BmpDecoder::new(Cursor::new(bytes)).map_err(|e| map_err(Format::Bmp, e))?;
-    let mut palette = decoder.get_palette().map(|palette| palette.to_vec());
-    // The decoder always hands back 256 entries (it pads a short table with black to survive
-    // corrupt files); the file's own count is what the document's colour table should hold.
-    if let (Some(p), Some(n)) = (palette.as_mut(), bmp_palette_len(bytes)) {
-        p.truncate(n.max(1));
-    }
-    Ok(palette)
-}
-
-/// How many colours a palette BMP's header declares: `biClrUsed`, or 2^bits when it is 0.
-/// `None` for a header this does not recognise, which leaves the table as decoded.
-fn bmp_palette_len(bytes: &[u8]) -> Option<usize> {
-    let u16_at = |at: usize| bytes.get(at..at + 2).and_then(|b| b.try_into().ok()).map(u16::from_le_bytes);
-    let u32_at = |at: usize| bytes.get(at..at + 4).and_then(|b| b.try_into().ok()).map(u32::from_le_bytes);
-    let (bit_count, used) = match u32_at(14)? {
-        // OS/2 BITMAPCOREHEADER: no colour count, the bit depth sets the table size.
-        12 => (u16_at(24)?, 0),
-        n if n >= 40 => (u16_at(28)?, u32_at(46)?),
-        _ => return None,
-    };
-    if !(1..=8).contains(&bit_count) {
-        return None;
-    }
-    let max = 1usize << bit_count;
-    Some(if used == 0 { max } else { (used as usize).min(max) })
 }
 
 /// Writes an 8-bit palette BMP: `indices` row-major, `palette` RGB entries (1..=256). The
@@ -359,99 +330,10 @@ pub(crate) fn encode(f: Format, src: &Image, plan: Plan, opts: &EncodeOptions) -
     let dynimg = to_dynamic(&img)?;
     let mut cursor = Cursor::new(Vec::new());
     match f {
-        #[cfg(feature = "avif")]
-        Format::Avif => {
-            let enc = image::codecs::avif::AvifEncoder::new_with_speed_quality(&mut cursor, 8, opts.jpeg_quality.clamp(1, 100));
-            dynimg.write_with_encoder(enc).map_err(|e| CodecError::encode(f, e))?;
-        }
         _ => {
             let _ = opts;
             dynimg.write_to(&mut cursor, fmt).map_err(|e| CodecError::encode(f, e))?;
         }
     }
     Ok(cursor.into_inner())
-}
-
-#[cfg(test)]
-mod indexed_tests {
-    use super::*;
-
-    #[test]
-    fn palette_bmp_roundtrips_its_table_and_pixels() {
-        // 3 px wide: rows are padded to 4 bytes, so a wrong stride shows in the second row.
-        let pal = [[255, 0, 0], [0, 0, 255], [10, 20, 30]];
-        let idx = [0u8, 1, 2, 2, 1, 0];
-        let bytes = encode_bmp_indexed(3, 2, &idx, &pal).unwrap();
-        assert_eq!(bmp_palette(&bytes).unwrap().as_deref(), Some(&pal[..]), "the table survives, not a 256-entry grey ramp");
-        let img = decode(Format::Bmp, &bytes, &Limits::default()).unwrap();
-        assert_eq!(img.dimensions(), (3, 2));
-        let rgb = img.convert(ChannelLayout::Rgb, SampleType::U8);
-        let want: Vec<u8> = idx.iter().flat_map(|&i| pal[usize::from(i)]).collect();
-        assert_eq!(rgb.data(), want.as_slice());
-    }
-
-    #[test]
-    fn palette_len_follows_the_header() {
-        let mut bytes = encode_bmp_indexed(2, 1, &[0, 1], &[[1, 2, 3], [4, 5, 6]]).unwrap();
-        assert_eq!(bmp_palette_len(&bytes), Some(2));
-        // biClrUsed = 0 means the full 2^bits table.
-        bytes[46..50].copy_from_slice(&0u32.to_le_bytes());
-        assert_eq!(bmp_palette_len(&bytes), Some(256));
-        // A short or unknown header leaves the decoded table alone instead of panicking.
-        assert_eq!(bmp_palette_len(&bytes[..30]), None);
-        bytes[14..18].copy_from_slice(&7u32.to_le_bytes());
-        assert_eq!(bmp_palette_len(&bytes), None);
-    }
-
-    /// A 64x48 icon holding one PNG with an iCCP chunk of `profile` bytes (zeros).
-    fn icon_with_profile(profile: usize) -> Vec<u8> {
-        use std::io::Write;
-        let img = Image::from_u8(64, 48, ChannelLayout::Rgba, vec![128; 64 * 48 * 4]).unwrap();
-        let png = crate::encode(&img, Format::Png, &EncodeOptions::default()).unwrap();
-        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
-        z.write_all(&vec![0u8; profile]).unwrap();
-        let mut data = b"icc\0\0".to_vec();
-        data.extend_from_slice(&z.finish().unwrap());
-        let mut crc = flate2::Crc::new();
-        crc.update(b"iCCP");
-        crc.update(&data);
-        let mut chunk = (data.len() as u32).to_be_bytes().to_vec();
-        chunk.extend_from_slice(b"iCCP");
-        chunk.extend_from_slice(&data);
-        chunk.extend_from_slice(&crc.sum().to_be_bytes());
-        // Signature (8) and IHDR (25), then the profile.
-        let mut png_icc = png[..33].to_vec();
-        png_icc.extend_from_slice(&chunk);
-        png_icc.extend_from_slice(&png[33..]);
-        let mut ico = vec![0, 0, 1, 0, 1, 0, 64, 48, 0, 0, 1, 0, 32, 0];
-        ico.extend_from_slice(&(png_icc.len() as u32).to_le_bytes());
-        ico.extend_from_slice(&22u32.to_le_bytes());
-        ico.extend_from_slice(&png_icc);
-        ico
-    }
-
-    #[test]
-    fn an_icon_profile_inflating_past_the_cap_is_refused_before_the_png_opens() {
-        let small = icon_with_profile(4096);
-        let img = decode(Format::Ico, &small, &Limits::default()).unwrap();
-        assert_eq!(img.dimensions(), (64, 48));
-        let huge = icon_with_profile(MAX_ICO_ICC_BYTES as usize + 1);
-        assert!(huge.len() < 64 << 10, "{} bytes", huge.len());
-        for r in [decode(Format::Ico, &huge, &Limits::default()).map(|_| ()), probe(Format::Ico, &huge, &Limits::default()).map(|_| ())] {
-            assert!(matches!(&r, Err(CodecError::LimitExceeded(m)) if m.contains("colour profile")), "{r:?}");
-        }
-        // max_alloc lowers the cap.
-        let tight = Limits { max_alloc: 2048, ..Limits::default() };
-        assert!(matches!(decode(Format::Ico, &small, &tight), Err(CodecError::LimitExceeded(_))));
-    }
-
-    #[test]
-    fn palette_bmp_rejects_bad_input() {
-        let pal = [[0, 0, 0], [255, 255, 255]];
-        assert!(encode_bmp_indexed(3, 2, &[0; 5], &pal).is_err(), "size mismatch");
-        assert!(encode_bmp_indexed(0, 2, &[], &pal).is_err(), "empty");
-        assert!(encode_bmp_indexed(2, 1, &[0, 2], &pal).is_err(), "index past the table");
-        assert!(encode_bmp_indexed(1, 1, &[0], &[]).is_err(), "no colours");
-        assert!(encode_bmp_indexed(1, 1, &[0], &[[0; 3]; 257]).is_err(), "more than 256 colours");
-    }
 }

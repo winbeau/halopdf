@@ -28,7 +28,7 @@ assert_eq!(read(rtf.as_bytes()).unwrap(), doc);
 | --- | --- | --- |
 | `Tokens` | The tokens of a file: `{`, `}`, control words with their parameter, `\*`, `\'hh`, control symbols, text runs, `\bin` data. | Any reader. |
 | `TextDecoder`, `codepage` | 8-bit text in a code page, `\uN` and its fallback characters. | Any reader. |
-| `esc`, `esc_font`, `date_words`, `iso_to_dttm` | Escaping and dates. | Any writer. |
+| `esc`, `esc_font`, `iso_to_dttm` | Escaping and dates. | Any writer. |
 | `read`, `write`, `Document` | A file to and from a small model. | An app that needs text with basic formatting. |
 
 A reader that keeps more than the model holds (styles, lists, fields, notes, tracked changes,
@@ -78,17 +78,6 @@ elsewhere are kept. `\sect` ends a paragraph.
 
 The reader does not recurse, and what it returns is never larger than a small multiple of the
 file: each character of text costs the file at least one byte.
-
-## Outlook bodies (feature `outlook`)
-
-`outlook::decompress_rtf` undoes the compression of `PidTagRtfCompressed` ([MS-OXRTFCP]: `LZFu`
-with its CRC checked, or `MELA` stored as is), never allocating past the caller's cap.
-`outlook::rtf_text` gives the text a mail body shows (font charsets and `\ansicpg` decoded through
-`craft_mime::charset`, `\uN` with its fallback skipped, destinations dropped), and
-`outlook::rtf_html` the HTML of an encapsulated-HTML body ([MS-OXRTFEX], `\fromhtml1`). Groups nest
-at most `MAX_RTF_DEPTH` (256) deep. From MailCraft `crates/pst/src/rtf.rs` at
-[a44a450](https://github.com/UCS-Care-Group/mailcraft/commit/a44a45013d1c6396229c40ab60172d1882b368d5),
-by Martin Ball and the MailCraft contributors.
 
 ## The word model (`doc` feature)
 

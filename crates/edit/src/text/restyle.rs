@@ -273,8 +273,23 @@ pub struct ParagraphForm {
 
 /// How paragraph `block` of `page` is set.
 pub fn paragraph_form(doc: &Document, page: usize, block: usize) -> Result<ParagraphForm, EditError> {
-    let paragraph = Paragraph::read(doc, page, block)?;
-    let set = set_out(doc, page, &paragraph).unwrap_or_default();
+    Ok(paragraph_forms(doc, page, &[block])?.pop().unwrap_or_default())
+}
+
+/// How each of the paragraphs `which` of `page` is set; the page is read once.
+pub fn paragraph_forms(doc: &Document, page: usize, which: &[usize]) -> Result<Vec<ParagraphForm>, EditError> {
+    let Some(first) = which.first() else { return Ok(Vec::new()) };
+    let mut paragraph = Paragraph::read(doc, page, *first)?;
+    let mut out = Vec::with_capacity(which.len());
+    for at in which {
+        paragraph.at = *at;
+        out.push(form_of(doc, page, &paragraph)?);
+    }
+    Ok(out)
+}
+
+fn form_of(doc: &Document, page: usize, paragraph: &Paragraph) -> Result<ParagraphForm, EditError> {
+    let set = set_out(doc, page, paragraph).unwrap_or_default();
     let Some(block) = paragraph.block() else { return Ok(ParagraphForm::default()) };
     let layout = Layout::of(block, &paragraph.lines, page_dict(doc, page)?.crop(doc));
     let starts: Vec<usize> =

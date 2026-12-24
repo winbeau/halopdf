@@ -1,6 +1,6 @@
 //! Colours, fills, lines and effects.
 
-use crate::color::{ColorScheme, ColorTransform, Rgba, SchemeSlot};
+use crate::color::{ColorTransform, Rgba, SchemeSlot};
 use serde::{Deserialize, Serialize};
 
 use crate::MediaId;
@@ -43,26 +43,6 @@ impl ColorRef {
     pub fn with(mut self, m: ColorTransform) -> Self {
         self.mods.push(m);
         self
-    }
-    /// Resolve against a colour scheme; `ph` substitutes `phClr` (style matrix colour).
-    pub fn resolve(&self, scheme: &ColorScheme, ph: Option<Rgba>) -> Rgba {
-        let base = match &self.base {
-            ColorBase::Rgb { rgb } => *rgb,
-            ColorBase::Scheme { slot: SchemeSlot::PhClr } => ph.unwrap_or_else(|| scheme.get(SchemeSlot::Accent1)),
-            ColorBase::Scheme { slot } => scheme.get(*slot),
-            ColorBase::Preset { name } => crate::color::preset(name).unwrap_or(Rgba::BLACK),
-            ColorBase::System { last, .. } => *last,
-        };
-        crate::color::apply(base, &self.mods)
-    }
-    /// Alpha (0–1) from the `alpha`, `alphaMod` and `alphaOff` transforms, applied in order.
-    pub fn alpha(&self) -> f64 {
-        self.mods.iter().fold(1.0, |a, m| match m {
-            ColorTransform::Alpha(v) => (*v as f64 / 100_000.0).clamp(0.0, 1.0),
-            ColorTransform::AlphaMod(v) => (a * *v as f64 / 100_000.0).clamp(0.0, 1.0),
-            ColorTransform::AlphaOff(v) => (a + *v as f64 / 100_000.0).clamp(0.0, 1.0),
-            _ => a,
-        })
     }
 }
 
@@ -265,9 +245,6 @@ impl Fill {
     pub fn solid(c: ColorRef) -> Self {
         Fill::Solid { color: c }
     }
-    pub fn is_none(&self) -> bool {
-        matches!(self, Fill::None)
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -358,25 +335,6 @@ pub enum Dash {
 impl Dash {
     pub const PRESETS: [&str; 11] =
         ["solid", "sysDot", "sysDash", "dash", "dashDot", "lgDash", "lgDashDot", "lgDashDotDot", "dot", "sysDashDot", "sysDashDotDot"];
-    /// Dash/space lengths in multiples of the line width.
-    pub fn pattern(&self) -> Vec<f64> {
-        match self {
-            Dash::Custom { pattern } => pattern.iter().flat_map(|(d, s)| [*d, *s]).collect(),
-            Dash::Preset { name } => match name.as_str() {
-                "dot" => vec![1.0, 3.0],
-                "dash" => vec![4.0, 3.0],
-                "lgDash" => vec![8.0, 3.0],
-                "dashDot" => vec![4.0, 3.0, 1.0, 3.0],
-                "lgDashDot" => vec![8.0, 3.0, 1.0, 3.0],
-                "lgDashDotDot" => vec![8.0, 3.0, 1.0, 3.0, 1.0, 3.0],
-                "sysDash" => vec![3.0, 1.0],
-                "sysDot" => vec![1.0, 1.0],
-                "sysDashDot" => vec![3.0, 1.0, 1.0, 1.0],
-                "sysDashDotDot" => vec![3.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-                _ => vec![],
-            },
-        }
-    }
 }
 
 /// Arrowhead at a line end.
@@ -415,30 +373,6 @@ pub struct Line {
 impl Line {
     pub fn solid(c: ColorRef, width: f64) -> Self {
         Line { fill: Some(Fill::solid(c)), width: Some(width), ..Default::default() }
-    }
-    pub fn none() -> Self {
-        Line { fill: Some(Fill::None), ..Default::default() }
-    }
-    /// Fill unset fields from `parent`.
-    pub fn inherit(&mut self, parent: &Line) {
-        if self.fill.is_none() {
-            self.fill.clone_from(&parent.fill);
-        }
-        self.width = self.width.or(parent.width);
-        if self.dash.is_none() {
-            self.dash.clone_from(&parent.dash);
-        }
-        self.cap = self.cap.or(parent.cap);
-        self.join = self.join.or(parent.join);
-        self.miter_limit = self.miter_limit.or(parent.miter_limit);
-        self.align = self.align.or(parent.align);
-        self.compound = self.compound.or(parent.compound);
-        if self.head.is_none() {
-            self.head.clone_from(&parent.head);
-        }
-        if self.tail.is_none() {
-            self.tail.clone_from(&parent.tail);
-        }
     }
 }
 
@@ -546,18 +480,6 @@ pub struct FillOverlay {
     pub fill: Fill,
 }
 
-impl Effects {
-    pub fn is_empty(&self) -> bool {
-        self.outer_shadow.is_none()
-            && self.inner_shadow.is_none()
-            && self.glow.is_none()
-            && self.soft_edge.is_none()
-            && self.reflection.is_none()
-            && self.bevel.is_none()
-            && self.fill_overlay.is_none()
-    }
-}
-
 /// A shape's theme style references (`p:style`): which fill/line/effect of the theme's format scheme
 /// to use, with which colour, and the theme font and colour for its text.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -568,25 +490,4 @@ pub struct ShapeStyle {
     pub effect_ref: (u32, ColorRef),
     /// `major`, `minor` or `none`, with the text colour.
     pub font_ref: (String, Option<ColorRef>),
-}
-
-impl ShapeStyle {
-    /// The default for newly drawn shapes: accent 1 fill, darker accent 1 outline, light text.
-    pub fn accent(slot: SchemeSlot) -> Self {
-        ShapeStyle {
-            line_ref: (2, ColorRef::scheme(slot).with(ColorTransform::Shade(50000))),
-            fill_ref: (1, ColorRef::scheme(slot)),
-            effect_ref: (0, ColorRef::scheme(slot)),
-            font_ref: ("minor".into(), Some(ColorRef::scheme(SchemeSlot::Lt1))),
-        }
-    }
-    /// The default for lines/connectors.
-    pub fn line(slot: SchemeSlot) -> Self {
-        ShapeStyle {
-            line_ref: (1, ColorRef::scheme(slot)),
-            fill_ref: (0, ColorRef::scheme(slot)),
-            effect_ref: (0, ColorRef::scheme(slot)),
-            font_ref: ("minor".into(), Some(ColorRef::scheme(SchemeSlot::Tx1))),
-        }
-    }
 }

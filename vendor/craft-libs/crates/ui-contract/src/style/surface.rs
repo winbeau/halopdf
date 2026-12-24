@@ -126,7 +126,8 @@ pub(crate) fn surface_style(tokens: &UiTokens, kind: SurfaceKind) -> SurfaceStyl
         K::Floating => r.window,
     };
     let shadow = match kind {
-        K::Popup | K::Dialog => shadow(tokens.elevation.popup),
+        K::Popup => shadow(tokens.elevation.popup),
+        K::Dialog => shadow(tokens.elevation.dialog),
         K::Floating => shadow(tokens.elevation.floating),
         K::Knob => shadow(tokens.elevation.knob),
         _ => None,
@@ -135,7 +136,8 @@ pub(crate) fn surface_style(tokens: &UiTokens, kind: SurfaceKind) -> SurfaceStyl
     let stroke = |c: Rgba| SurfaceEdge::Border(Stroke::new(width, color(c)));
     let edge = match (tokens.shape.edge, kind) {
         (_, K::Background | K::Canvas | K::Chrome | K::Panel | K::Scrim | K::Brand | K::Card) => SurfaceEdge::None,
-        (_, K::Popup | K::Dialog | K::Floating | K::Frame) => stroke(c.line.border),
+        (_, K::Dialog) => stroke(c.line.dialog),
+        (_, K::Popup | K::Floating | K::Frame) => stroke(c.line.border),
         (Edge::Flat, K::Raised) => stroke(c.line.border),
         (Edge::Flat, K::Sunken | K::Pressed | K::Well) => stroke(c.line.control_edge),
         (Edge::Flat, K::Knob) => stroke(c.line.knob_edge),

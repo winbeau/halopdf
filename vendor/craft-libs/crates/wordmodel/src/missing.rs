@@ -37,23 +37,6 @@ impl MissingPictureReason {
             Self::UnsupportedFormat => "unsupported format",
         }
     }
-
-    /// The reason a [`code`](Self::code) names.
-    pub fn from_code(code: &str) -> Option<Self> {
-        [Self::MissingPart, Self::ExternalTarget, Self::LinkOnly, Self::Undecodable, Self::UnsupportedFormat].into_iter().find(|r| r.code() == code)
-    }
-
-    /// The stable snake_case code the JSON report carries (`"missing_part"`, `"external_target"`,
-    /// `"link_only"`, `"undecodable"`, `"unsupported_format"`); never reworded.
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::MissingPart => "missing_part",
-            Self::ExternalTarget => "external_target",
-            Self::LinkOnly => "link_only",
-            Self::Undecodable => "undecodable",
-            Self::UnsupportedFormat => "unsupported_format",
-        }
-    }
 }
 
 /// One picture that is missing.

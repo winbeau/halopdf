@@ -8,15 +8,14 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
+use craft::behavior::CanvasView;
 use craft::behavior::edit_history::{EditHistory, Step};
 use craft::behavior::geometry::quad::{BoxAllow, BoxHandles, BoxRules, BoxState, ScaleRule};
-use craft::behavior::hit::HitShape;
 use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
 use craft::behavior::value::{EditEvent, GestureId, Mixed};
-use craft::behavior::{CanvasView, CursorIcon, PressPhase};
 use craft::draw::ui::transform::TransformBox;
-use craft::pages::ui::{PageBody, PlacedPage};
-use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
+use craft::pages::ui::PageBody;
+use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection, click_selection};
 use craft::theme::variant::Tone;
 use craft::ui::canvas_controls::SelectionOutline;
 use craft::ui::contract::{Bind, Props as _, Show as _};
@@ -24,10 +23,10 @@ use craft::ui::fonts::FontRef;
 use craft::ui::runtime::focus::FocusRequest;
 use egui::epaint::text::CharIndex;
 use egui::{Pos2, Rect, Vec2, pos2, vec2};
-use halopdf_engine::{Edit, FontSource, LetterFonts, ObjectKind, ObjectTarget, TextFormat};
+use halopdf_engine::{Edit, FontSource, LetterFonts, TextFormat};
 use halopdf_render::DocInfo;
 
-use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePartsOutput, PagePress};
+use crate::canvas::page_parts::{Owner, PagePartsOutput};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
 use crate::format_text_ui::format::Format;
 use crate::format_text_ui::painter;
@@ -39,6 +38,7 @@ mod draft;
 mod image;
 mod layout;
 mod letters;
+mod press;
 mod scan;
 mod sideways;
 mod typing;
@@ -55,6 +55,8 @@ pub(crate) use layout::editor_font;
 use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};
 use layout::{color32, editor_galley, line_shapes, look_of, source_look};
 use letters::Letters;
+use press::draw_move;
+pub(crate) use press::{Stroke, page_parts, paragraph_press};
 use scan::{Picture, Placed};
 pub(crate) use sideways::{Lying, Reread};
 pub(crate) use typing::Look;
@@ -93,6 +95,17 @@ pub(crate) fn selected_bytes(text: &str, selection: &TextSelection) -> Range<usi
 /// The selection of `bytes` of `text`, in chars: what [`selected_bytes`] turns back.
 pub(crate) fn char_range(text: &str, bytes: &Range<usize>) -> TextSelection {
     TextSelection::new(char_of(text, bytes.start), char_of(text, bytes.end))
+}
+
+/// The word, in chars of `text`, that a click nearest char `at` is on: on the one before `at` with `before`. Chinese and Japanese
+/// are parted by a dictionary, other writing at its spaces and signs.
+pub(crate) fn word_near(text: &str, at: usize, before: bool) -> Range<usize> {
+    let letter = |n: usize| halopdf_engine::unspaced_word(text, byte_of(text, n));
+    let on = if before { at.checked_sub(1) } else { Some(at) };
+    // At the end of the text, or before a sign, it is the word that ends there.
+    let word =
+        on.and_then(letter).or_else(|| at.checked_sub(1).filter(|_| !text.chars().nth(at).is_some_and(char::is_alphanumeric)).and_then(letter));
+    word.map_or_else(|| click_selection(text, at, before, 0..0, 2), |bytes| char_of(text, bytes.start)..char_of(text, bytes.end))
 }
 
 /// How many letters `text` has: rows and spaces come and go as it wraps elsewhere, and its letters stay.
@@ -342,7 +355,7 @@ pub struct LineEditor {
     /// stays attached while the page is zoomed, scrolled, or rotated.
     source_rect: [f32; 4],
     multiline: bool,
-    source: Option<(halopdf_engine::TextBlock, Vec<halopdf_engine::TextLine>)>,
+    source: Option<(halopdf_engine::TextBlock, Arc<Vec<halopdf_engine::TextLine>>)>,
     /// The draft extends outside the source container; its frame follows the live draft bounds.
     pub overflow: bool,
     /// The initial source container width in screen pixels.
@@ -376,6 +389,8 @@ pub struct LineEditor {
     typed: Vec<Dressed>,
     /// The box's own Undo and Redo, which starts from the text the page has.
     pub(crate) history: TypingHistory,
+    /// The word that two clicks selected, while the button is down: a drag goes on by words.
+    by_word: Option<Range<usize>>,
     /// Applied, it moves what is below it down by as much as it got longer.
     make_room: bool,
     /// Where the card with that offer is on screen. A press there doesn't leave the text.
@@ -434,6 +449,52 @@ impl Default for Extras {
 }
 
 impl LineEditor {
+    /// Paragraph `l`, which is `block` of `page` and set as `form` says, as it opens. `lines` are the page's.
+    pub(crate) fn of(
+        (page, block): (usize, usize),
+        l: &halopdf_engine::TextBlock,
+        lines: Arc<Vec<halopdf_engine::TextLine>>,
+        form: halopdf_engine::ParagraphForm,
+    ) -> Self {
+        let (text, look) = (l.editor_text.clone(), look_of(l));
+        let mut ed = LineEditor {
+            selection: None,
+            font_resource: None,
+            font_file: None,
+            font_name: None,
+            page,
+            block,
+            history: TypingHistory::new(Typed::of(text.clone(), None, look.aligns.clone())),
+            text: text.clone(),
+            original: text,
+            rect: Rect::ZERO,
+            source_rect: l.rect.map(|v| v as f32),
+            multiline: l.rows.len() > 1,
+            source: Some((l.clone(), lines)),
+            overflow: false,
+            max_width: 0.0,
+            size: l.size as f32,
+            focus: true,
+            look: look.clone(),
+            look0: look,
+            family_chosen: false,
+            ran_over: Vec::new(),
+            size_chosen: false,
+            color_chosen: false,
+            size_step: None,
+            extras: Extras::default(),
+            extras0: Extras::default(),
+            form: Default::default(),
+            typing: None,
+            typed: Vec::new(),
+            by_word: None,
+            make_room: false,
+            offer: None,
+        };
+        ed.set_as(form);
+        ed
+    }
+
     /// What Format text's font list shows: the chosen page font, a standard family picked
     /// instead, or the paragraph's own font (its `/BaseFont` without the subset tag).
     pub(crate) fn font_shown(&self, sources: &[(String, String)]) -> String {
@@ -611,6 +672,17 @@ impl LineEditor {
         style
     }
 
+    /// The edit that gives the paragraph what was picked for it.
+    pub(crate) fn format_edit(&self) -> Edit {
+        Edit::EditTextBlock { page: self.page, block: self.block, text: self.text.clone(), style: self.style() }
+    }
+
+    /// The paragraph with [`Self::format_edit`].
+    pub(crate) fn with_its_edit(self) -> (Self, Edit) {
+        let edit = self.format_edit();
+        (self, edit)
+    }
+
     /// A picked colour is the text's even where it is the one shown for a selection of several.
     pub(crate) fn choose_color(&mut self, rgb: [f64; 3]) {
         self.look.set_color(rgb);
@@ -680,7 +752,7 @@ impl LineEditor {
 
     /// Takes the paragraph up as the page has it after a change of its format, with the same letters selected. `ahead` is
     /// [`Self::letters_ahead`] from before the change. Whether the page has it.
-    pub(crate) fn take_up(&mut self, blocks: &[halopdf_engine::TextBlock], ahead: usize, lines: Vec<halopdf_engine::TextLine>) -> bool {
+    pub(crate) fn take_up(&mut self, blocks: &[halopdf_engine::TextBlock], ahead: usize, lines: Arc<Vec<halopdf_engine::TextLine>>) -> bool {
         let before = self.text.clone();
         let found = found_again(blocks, ahead, &before, self.selection);
         let at = found.map_or(self.block, |(at, _)| at);
@@ -830,7 +902,7 @@ impl LineEditor {
 const SEVERAL: f64 = f64::MIN;
 
 /// What the formats `a` and `b` share.
-fn shared(a: TextFormat, b: TextFormat) -> TextFormat {
+pub(crate) fn shared(a: TextFormat, b: TextFormat) -> TextFormat {
     fn same<T: PartialEq>(a: Option<T>, b: &Option<T>) -> Option<T> {
         a.filter(|a| b.as_ref() == Some(a))
     }
@@ -856,18 +928,19 @@ fn look_of_line(l: &halopdf_engine::TextLine) -> halopdf_engine::AddedText {
     source_look(&l.base_font, l.size, l.color, l.bold, l.italic)
 }
 
-/// How far a closed paragraph's edge grabs either side of its line (screen pixels), along its whole
-/// height: wide enough to catch without aiming for the hairline (#2203). The width frame's edge band
-/// (`BoxRules::with_edge_band`) and the paragraph part's reach are both this wide, so the hover that
-/// shows the frame covers the band its press lands on.
+/// How far beyond a closed paragraph's box its frame is caught (screen pixels), along all of it: wide enough to catch without
+/// aiming for the hairline (#2203). The hover that shows the width frame reaches as far.
 const EDGE_REACH: f32 = 8.0;
 /// How far outside an open paragraph's frame the pointer still means the frame (screen pixels):
 /// the frame's Move cursor shows, and a press there takes hold of the box (`object_ui`).
 pub(crate) const FRAME_REACH: f32 = 8.0;
 
+/// The room between a paragraph's letters and its box (screen pixels).
+const ROOM: f32 = 2.0;
+
 /// A paragraph's box on screen: its text rect (user space), with a little room around it.
-fn paragraph_box(xf: &PageXform, info: &DocInfo, page: usize, rect: [f64; 4]) -> Rect {
-    xf.user_rect(info, page, rect.map(|v| v as f32)).expand(2.0)
+pub(crate) fn paragraph_box(xf: &PageXform, info: &DocInfo, page: usize, rect: [f64; 4]) -> Rect {
+    xf.user_rect(info, page, rect.map(|v| v as f32)).expand(ROOM)
 }
 
 /// The width handles need the page upright (or upside down): on a quarter-turned page the
@@ -884,7 +957,7 @@ pub(crate) fn user_box(xf: &PageXform, info: &DocInfo, page: usize, r: Rect) -> 
 }
 
 /// The paragraphs of `page` as the document has them now.
-fn blocks_of(session: &PageSession, doc: &halopdf_engine::Document, page: usize) -> Vec<halopdf_engine::TextBlock> {
+pub(crate) fn blocks_of(session: &PageSession, doc: &halopdf_engine::Document, page: usize) -> Vec<halopdf_engine::TextBlock> {
     match session.edit_lines.get(&page) {
         Some((generation, blocks)) if *generation == doc.edit_generation() => blocks.clone(),
         _ => doc.text_blocks(page),
@@ -898,172 +971,14 @@ fn page_blocks(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
     blocks
 }
 
-/// Where a press at the closed paragraph `i` of `boxes` reaches: its box and, on an upright page, the
-/// reach of its edges ([`EDGE_REACH`]). Where that reach runs toward a box above or below, it ends
-/// halfway between them: of two boxes the pointer is level with the nearer one, and the arena's own
-/// tie rule (the nearest centre) would not say that.
-fn reach_of(boxes: &[Rect], i: usize, upright: bool) -> Rect {
-    let Some(b) = boxes.get(i).copied() else { return Rect::NOTHING };
-    if !upright {
-        return b;
-    }
-    let mut reach = b.expand(EDGE_REACH);
-    for (j, other) in boxes.iter().enumerate() {
-        if j == i || other.right() + EDGE_REACH < reach.left() || other.left() - EDGE_REACH > reach.right() {
-            continue;
-        }
-        if other.top() >= b.bottom() {
-            reach.max.y = reach.max.y.min((b.bottom() + other.top()) / 2.0);
-        } else if other.bottom() <= b.top() {
-            reach.min.y = reach.min.y.max((other.bottom() + b.top()) / 2.0);
-        } else {
-            // An overlapping box owns points inside its height ahead of this box's extended reach.
-            if other.top() < b.top() {
-                reach.min.y = reach.min.y.max(b.top());
-            }
-            if other.bottom() > b.bottom() {
-                reach.max.y = reach.max.y.min(b.bottom());
-            }
-        }
-    }
-    reach
-}
-
-/// The parts of Edit text's closed paragraphs on `page`: one for each, over its box and its edges'
-/// reach, taking a click (opens it) and a drag (moves it). The open paragraph has none: its editor
-/// takes the pointer over its own rect.
-// PLAN: A-4 gives `page_parts(view, page, placed)`, but a paragraph's box needs the page's crop and
-// turn (`doc.info`), which the session has no way to reach; `doc` is a parameter, as in A-5's
-// `picture_parts` (pdf-canvas-w9 passes it).
-pub(crate) fn page_parts(
-    session: &PageSession,
+/// A click on paragraph `block` of `page`.
+pub(crate) fn open_by_click(
+    session: &mut PageSession,
     doc: &halopdf_engine::Document,
     page: usize,
-    placed: &PlacedPage,
+    block: usize,
     geo: PageGeometry<'_>,
-    adding_text: bool,
-) -> Vec<PagePart> {
-    let Some(xf) = session.page_xform(page, geo) else { return Vec::new() };
-    let info = &doc.info;
-    let painting = session.brush.on;
-    // The part a press of the brush began on stays there to the release, though its paragraph is open by then.
-    let held = session.brush.stroke.filter(|stroke| stroke.page == page).map(|stroke| stroke.block);
-    let open = session.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block).filter(|open| held != Some(*open));
-    let blocks = blocks_of(session, doc, page);
-    let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, info, page, l.rect)).collect();
-    let upright = has_edges(info, page);
-    let adding_text = adding_text || painting;
-    let cursor = match open {
-        _ if painting => CursorIcon::Crosshair,
-        Some(_) => CursorIcon::Text,
-        None => CursorIcon::Move,
-    };
-    let recognized = |block: usize| blocks.get(block).is_some_and(|b| b.invisible);
-    boxes
-        .iter()
-        .enumerate()
-        .filter(|(block, _)| Some(*block) != open)
-        .filter_map(|(block, &bounds)| {
-            let reach = if adding_text { bounds } else { reach_of(&boxes, block, upright) }.intersect(placed.rect);
-            if !reach.is_positive() {
-                return None;
-            }
-            let shape = if adding_text || !upright {
-                HitShape::Rect(reach)
-            } else {
-                let inner = (bounds.width() / 4.0).min(EDGE_REACH);
-                let left = (bounds.left() + inner).clamp(reach.left(), reach.right());
-                let right = (bounds.right() - inner).clamp(reach.left(), reach.right());
-                let top = bounds.top().clamp(reach.top(), reach.bottom());
-                let bottom = bounds.bottom().clamp(reach.top(), reach.bottom());
-                HitShape::Polygon(vec![
-                    egui::pos2(reach.left(), reach.top()),
-                    egui::pos2(left, reach.top()),
-                    egui::pos2(left, top),
-                    egui::pos2(right, top),
-                    egui::pos2(right, reach.top()),
-                    egui::pos2(reach.right(), reach.top()),
-                    egui::pos2(reach.right(), reach.bottom()),
-                    egui::pos2(right, reach.bottom()),
-                    egui::pos2(right, bottom),
-                    egui::pos2(left, bottom),
-                    egui::pos2(left, reach.bottom()),
-                    egui::pos2(reach.left(), reach.bottom()),
-                ])
-            };
-            let cursor = if cursor == CursorIcon::Move && recognized(block) { CursorIcon::Text } else { cursor };
-            Some(PagePart::new(Owner::Paragraph { block }, page, shape, PageLayer::Text).cursor(cursor))
-        })
-        .collect()
-}
-
-/// Whether a drag may move a paragraph on `page`: not while a paragraph there is open for typing, nor
-/// while text that can't be drawn where it is being typed (#125) keeps the box where it is.
-fn movable(session: &PageSession, page: usize) -> bool {
-    session.line_editor.as_ref().is_none_or(|e| e.page != page) && session.content.blocked().is_none()
-}
-
-/// A press on a paragraph's part. A click opens the paragraph (or, when another has changes, applies
-/// that one and opens this next frame); a drag of the body moves it on release, and nothing moves
-/// when the pointer is released where it began. Recognized text lies unseen over the picture of its
-/// words: moved alone it would be found and copied where they are not, so a drag opens it too. The drag is the press's own phases: nothing is held
-/// between passes, and [`paragraph_controls`] draws the preview from the same press.
-pub(crate) fn paragraph_press(session: &mut PageSession, doc: &halopdf_engine::Document, press: &PagePress, geo: PageGeometry<'_>) -> Option<Edit> {
-    let Owner::Paragraph { block } = press.owner else { return None };
-    let page = press.page;
-    if session.objects.input_blocked() {
-        return None;
-    }
-    if session.brush.on {
-        brush_press(session, doc, page, block, &press.phase, geo);
-        return None;
-    }
-    let PressPhase::Release { start, pos, click, .. } = &press.phase else { return None };
-    if *click {
-        return open_by_click(session, doc, page, block, geo);
-    }
-    if !movable(session, page) {
-        return None;
-    }
-    let delta = *pos - start.origin;
-    // Translation must keep the selected source operators. Rewriting unchanged text
-    // would also remove unrelated paragraphs that now overlap this one (#594).
-    let xf = session.page_xform(page, geo)?;
-    doc.info.pages.get(page)?;
-    let blocks = blocks_of(session, doc, page);
-    let b = paragraph_box(&xf, &doc.info, page, blocks.get(block)?.rect);
-    // A paragraph index belongs to the document where the press began: after an edit it may name
-    // another paragraph, which the press did not start on.
-    if !b.expand(EDGE_REACH).contains(start.origin) {
-        return None;
-    }
-    if blocks.get(block)?.invisible {
-        return open_by_click(session, doc, page, block, geo);
-    }
-    let (from, to) = (user_box(&xf, &doc.info, page, b), user_box(&xf, &doc.info, page, b.translate(delta)));
-    (delta != Vec2::ZERO).then(|| Edit::MoveObjects {
-        page,
-        objects: vec![ObjectTarget { kind: ObjectKind::Text, index: block }],
-        offset: [to[0] - from[0], to[1] - from[1]],
-    })
-}
-
-/// A press on closed paragraph `block` of `page` with Format painter's brush: it opens at once, and the brush goes over its
-/// letters ([`editor_session`]).
-fn brush_press(session: &mut PageSession, doc: &halopdf_engine::Document, page: usize, block: usize, phase: &PressPhase, geo: PageGeometry<'_>) {
-    let open = |session: &PageSession| session.line_editor.as_ref().is_some_and(|ed| (ed.page, ed.block) == (page, block));
-    if !painter::stroke_on(session, page, block, phase) || open(session) {
-        return;
-    }
-    open_editor(session, doc, page, block, geo);
-    if !open(session) {
-        // Text that lies on its side says so instead.
-        session.brush.stroke = None;
-    }
-}
-
-/// A click on paragraph `block` of `page`.
-fn open_by_click(session: &mut PageSession, doc: &halopdf_engine::Document, page: usize, block: usize, geo: PageGeometry<'_>) -> Option<Edit> {
+) -> Option<Edit> {
     let blocks = page_blocks(session, doc, page);
     session.image_selection = None;
     // Text being typed is finished first; text that can't be drawn stays where it is being typed (#125).
@@ -1108,50 +1023,17 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         session.lying = Some(lying);
         return;
     }
-    let b = paragraph_box(&xf, &doc.info, page, l.rect);
     session.image_selection = None;
-    let text = l.editor_text.clone();
+    // Where it is on screen is worked out each frame, as it is shown.
+    let mut ed = LineEditor::of((page, block), l, Arc::new(source_lines), doc.paragraph_form(page, block).unwrap_or_default());
+    let b = paragraph_box(&xf, &doc.info, page, l.rect);
     // Screen pixels per point, from the box's width.
-    let scale = (b.width() - 4.0) / ((l.rect[2] - l.rect[0]).max(1.0) as f32);
+    let scale = (b.width() - 2.0 * ROOM) / ((l.rect[2] - l.rect[0]).max(1.0) as f32);
     // How far the editor box may grow: a single-line paragraph's rewrite grows to the
     // page's right edge, a multi-line paragraph rewraps to its own width.
     let right = xf.rect.right().min(geo.viewport.right()) - 6.0;
-    let max_width = if l.rows.len() == 1 { (right - b.left()).max(b.width()) } else { b.width() };
-    let look = look_of(l);
-    let mut ed = LineEditor {
-        selection: None,
-        font_resource: None,
-        font_file: None,
-        font_name: None,
-        page,
-        block,
-        history: TypingHistory::new(Typed::of(text.clone(), None, look.aligns.clone())),
-        text: text.clone(),
-        original: text,
-        rect: b,
-        source_rect: l.rect.map(|v| v as f32),
-        multiline: l.rows.len() > 1,
-        source: Some((l.clone(), source_lines)),
-        overflow: false,
-        max_width,
-        size: (l.size as f32 * scale).clamp(8.0, 72.0),
-        focus: true,
-        look: look.clone(),
-        look0: look,
-        family_chosen: false,
-        ran_over: Vec::new(),
-        size_chosen: false,
-        color_chosen: false,
-        size_step: None,
-        extras: Extras::default(),
-        extras0: Extras::default(),
-        form: Default::default(),
-        typing: None,
-        typed: Vec::new(),
-        make_room: false,
-        offer: None,
-    };
-    ed.set_as(doc.paragraph_form(page, block).unwrap_or_default());
+    (ed.rect, ed.max_width) = (b, if l.rows.len() == 1 { (right - b.left()).max(b.width()) } else { b.width() });
+    ed.size = (l.size as f32 * scale).clamp(8.0, 72.0);
     session.line_editor = Some(ed);
 }
 
@@ -1179,7 +1061,7 @@ pub(crate) fn paragraph_controls(
     doc: &halopdf_engine::Document,
     parts: &PagePartsOutput,
     geo: PageGeometry<'_>,
-    _adding_text: bool,
+    tool: crate::QuickTool,
 ) -> Option<Edit> {
     let press = parts.press.as_ref().filter(|p| matches!(p.owner, Owner::Paragraph { .. }));
     let hovered = match parts.hovered {
@@ -1193,8 +1075,9 @@ pub(crate) fn paragraph_controls(
         let blocks = page_blocks(session, doc, page);
         let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, &doc.info, page, l.rect)).collect();
         open_waiting(session, doc, page, &blocks, &boxes, geo);
+        press::settle(session);
         outline_closed(ui, body, session, page, (&blocks, &boxes), xf.rect.intersect(geo.viewport));
-        draw_move(ui, body, session, page, (&blocks, &boxes), press);
+        draw_move(ui, body, session, doc, (page, &blocks), (press, geo), tool);
         let held = blocks
             .iter()
             .enumerate()
@@ -1204,11 +1087,25 @@ pub(crate) fn paragraph_controls(
             .filter(|(p, _)| *p == page)
             .and_then(|(_, block)| blocks.get(block).zip(boxes.get(block).copied()).map(|(l, b)| (block, l, b)))
             .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l, session.stacked.get(&page).copied()).is_none());
+        // Over the letters a press is for them: the handles wait for the pointer at a side.
+        let (pointer, pressing) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down() || i.pointer.primary_released()));
+        let framed = match framed {
+            Some((_, _, b)) if !(held.is_some() && pressing) && !pointer.is_some_and(|at| press::at_side(b, at)) => {
+                if session.line_editor.as_ref().is_none_or(|ed| ed.page != page) && !session.objects.holds(page) && !session.brush.on {
+                    let line = [rect_path(doc_rect(&body.view, b))];
+                    let _ = SelectionOutline::solid(tl!("Edit text & images").to_string(), &line).show_at(ui, xf.rect.intersect(geo.viewport));
+                }
+                None
+            }
+            framed => framed,
+        };
         let mut clicked = None;
         edit = edit.or_else(|| width_frame(ui, body, session, doc, page, framed, geo, &mut clicked));
-        // A click beside the first or the last letters is one on the text, not on its edge.
-        if let Some(block) = clicked {
-            edit = edit.or_else(|| open_by_click(session, doc, page, block, geo));
+        match clicked {
+            // A click beside the first or the last letters is one on the text, not on its edge.
+            Some((block, true)) => edit = edit.or_else(|| open_by_click(session, doc, page, block, geo)),
+            Some((block, false)) => crate::object_ui::select_box(session, doc, page, block),
+            None => {}
         }
     }
     let edit = edit.or_else(|| editor_session(ui, body, session, doc, geo)).or_else(|| sideways::ask(ui, body, session, doc, geo));
@@ -1245,7 +1142,10 @@ fn open_waiting(
         // The edit may have regrouped the page: open the paragraph that was clicked, wherever it
         // is now, and none if it was merged into another (#2516).
         match key.find(blocks, 0) {
-            Some(block) => open_editor(session, doc, page, block, geo),
+            Some(block) => {
+                open_editor(session, doc, page, block, geo);
+                press_is_on(session, page, block);
+            }
             None => session.pending_text_open = None,
         }
     }
@@ -1269,12 +1169,20 @@ fn open_waiting(
         && let Some(block) = boxes.iter().rposition(|b| b.contains(at))
     {
         open_editor(session, doc, page, block, geo);
+        press_is_on(session, page, block);
+    }
+}
+
+/// The press that waited for its paragraph has it: `block` of `page`.
+fn press_is_on(session: &mut PageSession, page: usize, block: usize) {
+    if let Some(stroke) = session.stroke.as_mut().filter(|stroke| stroke.page == page) {
+        stroke.block = block;
     }
 }
 
 /// Whether a paragraph may only be artwork that text recognition took for a letter or two. It could
 /// be a page number as well, so it still opens; only its outline waits for the pointer.
-fn maybe_artwork(block: &halopdf_engine::TextBlock) -> bool {
+pub(crate) fn maybe_artwork(block: &halopdf_engine::TextBlock) -> bool {
     block.invisible && block.text.chars().filter(|c| !c.is_whitespace()).count() <= 3
 }
 
@@ -1295,33 +1203,10 @@ fn outline_closed(
     }
 }
 
-/// The box of the paragraph being dragged, where the pass's press has taken it.
-fn draw_move(
-    ui: &mut egui::Ui,
-    body: &PageBody<'_>,
-    session: &PageSession,
-    page: usize,
-    (blocks, boxes): (&[halopdf_engine::TextBlock], &[Rect]),
-    press: Option<&PagePress>,
-) {
-    let Some(press) = press.filter(|p| p.page == page) else { return };
-    let Owner::Paragraph { block } = press.owner else { return };
-    let (PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. }) = &press.phase else { return };
-    if !movable(session, page) || blocks.get(block).is_none_or(|b| b.invisible) {
-        return;
-    }
-    let Some(b) = boxes.get(block) else { return };
-    // The press began on this paragraph's box, as at its release.
-    if !b.expand(EDGE_REACH).contains(start.origin) {
-        return;
-    }
-    let path = [rect_path(doc_rect(&body.view, b.translate(*pos - start.origin)))];
-    let _ = SelectionOutline::solid(tl!("Edit text & images").to_string(), &path).show_at(ui, body.rect);
-}
-
 /// The width frame of `framed`, the paragraph under the pointer and its box: the left and right edge
 /// handles, no corners. The box keeps its own drag between passes, so nothing is held here. Its
-/// release rewraps the paragraph to the new width, moving it with its left side. Not while a
+/// release rewraps the paragraph to the new width, moving it with its left side. `clicked` is the paragraph a click on it was
+/// at, and whether that was on its box rather than beside it. Not while a
 /// paragraph is open on the page, nor while the objects selected together or added content being moved
 /// hold the page.
 #[allow(clippy::too_many_arguments)]
@@ -1333,7 +1218,7 @@ fn width_frame(
     page: usize,
     framed: Option<(usize, &halopdf_engine::TextBlock, Rect)>,
     geo: PageGeometry<'_>,
-    clicked: &mut Option<usize>,
+    clicked: &mut Option<(usize, bool)>,
 ) -> Option<Edit> {
     let info = &doc.info;
     let xf = session.page_xform(page, geo)?;
@@ -1358,8 +1243,8 @@ fn width_frame(
         .rules(rules)
         .round_handles(true)
         .show_at(ui, body.rect);
-    if output.clicked.is_some_and(|(_, point)| b.contains(body.view.to_screen(point))) {
-        *clicked = Some(block);
+    if let Some((_, point)) = output.clicked {
+        *clicked = Some((block, b.contains(body.view.to_screen(point))));
     }
     let after = output.edit.events.iter().find_map(|event| match event {
         EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } => Some(*after),
@@ -1497,6 +1382,36 @@ impl ParagraphHost<'_> {
             cursor.prefer_next_row = true;
         }
         cursor
+    }
+
+    /// The word at `at` on screen.
+    fn word_on(&mut self, at: Pos2) -> Range<usize> {
+        let at = self.view.to_doc(at);
+        let (offset, line) = self.hit(at);
+        let before = self.caret(offset, Some(line)).is_some_and(|caret| at.x < caret.top.x.min(caret.bottom.x));
+        word_near(&self.ed.text, offset, before)
+    }
+
+    /// Two clicks select a word of the dictionary in writing without spaces between words, where the editor takes all of it up
+    /// to a sign, and a drag from there goes on by words. `given` was the `selection` before this pass.
+    fn select_by_word(&mut self, ctx: &egui::Context, given: TextSelection, selection: &mut TextSelection) {
+        let (pressed, down, at) = ctx.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down(), i.pointer.latest_pos()));
+        let Some(at) = at.filter(|_| down) else {
+            self.ed.by_word = None;
+            return;
+        };
+        if pressed {
+            let (word, taken) = (self.word_on(at), selection.range());
+            // Three clicks can take the same letters as two would.
+            let second = !selection.is_empty() && *selection != given && given.range() != word;
+            let whole = click_selection(&self.ed.text, word.start, false, 0..0, 2);
+            self.ed.by_word = Some(word.clone()).filter(|word| second && taken == whole && *word != whole);
+        }
+        if let Some(from) = self.ed.by_word.clone() {
+            let to = self.word_on(at);
+            *selection =
+                if to.start < from.start { TextSelection::new(from.end, to.start) } else { TextSelection::new(from.start, to.end.max(from.end)) };
+        }
     }
 
     /// The screen-pixel rows `range` covers, from the galley's top left, as `(left, right, top, bottom)`.
@@ -1742,20 +1657,25 @@ fn editor_session(
                 None => Setter::Editor,
             },
         };
-        if let Some(stroke) = session.brush.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
-            let mut at = |pos: Pos2| host.hit(body.view.to_doc(pos)).0;
+        if let Some(stroke) = session.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
+            let mut at = |(x, y): (f32, f32)| host.hit(host.page_to_doc(x, y)).0;
             selection = TextSelection::new(at(stroke.from), at(stroke.to));
             if stroke.released {
-                (session.brush.stroke, session.brush.done) = (None, Some(painter::Painted::Text));
+                session.stroke = None;
+                if session.brush.on {
+                    session.brush.done = Some(painter::Painted::Text);
+                }
                 ctx.request_repaint();
             }
         }
+        let given = selection;
         // Escape cancels and selects the paragraph's box (Acrobat); ⌘Enter and a press on the page
         // background apply.
         // The focus reveal and hit area must stay on this page, even when the paragraph extends beyond it.
         let editor = TextEditor::new(tl!("Text editing line").to_string(), &mut host, Bind::bound(&mut selection)).esc_commits(false);
         let editor = if fresh { editor.request_focus(FocusRequest::Take) } else { editor };
         let output = crate::format_text_ui::keys::show_at(editor, ui, editor_rect, &mut session.format_keys);
+        host.select_by_word(&ctx, given, &mut selection);
         let placed = matches!(host.setter, Setter::Scan(_)).then(|| host.placed());
         let galley = host.galley();
         (output, galley, placed)
@@ -1771,7 +1691,7 @@ fn editor_session(
     let on_offer =
         ed.offer.is_some_and(|card| ctx.input(|i| i.pointer.press_origin().or(i.pointer.interact_pos()).is_some_and(|at| card.contains(at))));
     let ended = output.ended.filter(|end| !((fresh || on_offer) && *end == EditorEnd::Commit));
-    let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, &output, ended) } else { ended };
+    let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, session.stroke.is_some(), &output, ended) } else { ended };
     if session.brush.stop {
         ed.focus = true;
     }
@@ -1838,10 +1758,11 @@ fn editor_session(
 fn brush_over(
     ctx: &egui::Context,
     brush: &mut painter::Brush,
+    pressed_closed: bool,
     output: &craft::text::ui::editor::TextEditorOutput,
     ended: Option<EditorEnd>,
 ) -> Option<EditorEnd> {
-    brush.in_editor |= output.response.is_pointer_button_down_on() && brush.stroke.is_none();
+    brush.in_editor |= output.response.is_pointer_button_down_on() && !pressed_closed;
     if brush.in_editor && ctx.input(|i| i.pointer.primary_released()) {
         (brush.in_editor, brush.done) = (false, Some(painter::Painted::Text));
         ctx.request_repaint();
@@ -1862,6 +1783,9 @@ pub(crate) fn refusal(error: &halopdf_engine::EditError) -> Option<&'static str>
         }
         "the text beside it goes on below, so what is below can't be moved by itself" => {
             Some(tl!("the text beside it goes on below, so what is below can't be moved by itself"))
+        }
+        "the paragraphs moved after the first one was changed" => {
+            Some(tl!("the selected paragraphs can't be changed together. Change them one at a time"))
         }
         other if other.contains("what is below") => Some(tl!("what is below can't be moved on this page")),
         _ => None,
@@ -2201,6 +2125,7 @@ mod tests {
             typing: None,
             typed: Vec::new(),
             history: TypingHistory::new(Typed::of(block.text.clone(), None, vec![None, None])),
+            by_word: None,
             make_room: false,
             offer: None,
         };
@@ -2322,7 +2247,7 @@ mod tests {
         ed.original = block.editor_text.clone();
         ed.look = look_of(&block);
         ed.look0 = look_of(&block);
-        ed.source = Some((block, doc.text_lines(0)));
+        ed.source = Some((block, Arc::new(doc.text_lines(0))));
 
         let ctx = egui::Context::default();
         let mut sizes = Vec::new();
@@ -2471,6 +2396,7 @@ mod tests {
             extras: Extras::default(),
             extras0: Extras::default(),
             history: TypingHistory::new(Typed::of(text.into(), None, Vec::new())),
+            by_word: None,
             make_room: false,
             offer: None,
         }
@@ -2499,7 +2425,7 @@ mod tests {
         ed.look = look_of(&block);
         ed.look0 = ed.look.clone();
         let width = (block.rect[2] - block.rect[0]) as f32 + 2.0;
-        ed.source = Some((block, lines));
+        ed.source = Some((block, Arc::new(lines)));
         let steps = |ed: &LineEditor| -> Vec<f32> {
             let galley = editor_galley(&h.ctx, ed, &Default::default(), &ed.text, 1.0, width);
             galley.rows.windows(2).map(|pair| (pair[1].pos.y - pair[0].pos.y).round()).collect()

@@ -45,8 +45,6 @@ craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "0.1.0", features
 # its font and colour lookups take constant time, as HaloPDF's own writer did. craft-rtf, craft-wordmodel and
 # craft-docx move together: craft_rtf::doc::export takes its own revision's Document.
 craft-rtf = { path = "vendor/craft-libs/crates/rtf", version = "0.1.0" }
-# Shared Base64 encoder; use the existing RTF revision to reuse its codepage dependency.
-craft-mime = { path = "vendor/craft-libs/crates/mime", version = "0.1.0" }
 craft-csv = { path = "vendor/craft-libs/crates/csv", version = "0.1.0" }
 craft-xml = { path = "vendor/craft-libs/crates/xml", version = "0.1.0" }
 craft-image-codecs = { path = "vendor/craft-libs/crates/image-codecs", version = "0.1.0" }

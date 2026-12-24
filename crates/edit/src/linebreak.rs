@@ -58,7 +58,7 @@ fn thai_breaks(word: &str) -> Vec<usize> {
 }
 
 /// Writing with no spaces between words, where a row may end between two characters (UAX #14 ID).
-fn ideographic(c: char) -> bool {
+pub(crate) fn ideographic(c: char) -> bool {
     matches!(c,
         '\u{2e80}'..='\u{2fdf}' // CJK radicals, Kangxi radicals
         | '\u{3000}'..='\u{303f}' // CJK symbols and punctuation

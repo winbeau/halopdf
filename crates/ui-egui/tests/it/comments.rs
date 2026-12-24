@@ -3470,45 +3470,40 @@ fn the_opacity_set_for_a_tool_goes_into_its_new_comments() {
     h.get_by_label("Opacity");
 }
 
-/// #225: comment tools open the Comments panel until the user closes it; then it stays closed,
-/// across restarts, until they open it again.
+/// Taking a comment or drawing tool, or using it, leaves the Comments panel as it is, open or closed, so the page keeps its
+/// size. The Comments button and going from comment to comment open it.
 #[test]
-fn a_closed_comments_panel_stays_closed_when_picking_comment_tools() {
+fn comment_tools_leave_the_comments_panel_as_it_is() {
     use halopdf_ui_egui::RightPanel;
     let mut h = harness(|_| {});
-    assert_eq!(crate::ui::right(h.state()), None);
-    assert!(h.execute("comment.highlight"));
-    h.run_steps(2);
-    assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments), "Acrobat opens Comments with the tools");
-    // The status bar's button closes the navigation pane.
-    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
-    h.run_steps(2);
-    assert_eq!(crate::ui::right(h.state()), None);
-    for tool in ["select", "comment.underline", "comment.note", "comment.highlight"] {
-        if tool == "select" {
-            h.state_mut().quick_tool = QuickTool::Select;
-        } else {
-            assert!(h.execute(tool));
-        }
+    let page = |h: &Harness<'static, HaloPdfApp>| h.state().views[0].page_screen_rect(0).expect("on screen");
+    let before = page(&h);
+    let tools = ["comment.highlight", "comment.underline", "comment.note", "comment.ink", "comment.square", "comment.freetext"];
+    for tool in tools {
+        assert!(h.execute(tool));
         h.run_steps(2);
-        assert_eq!(crate::ui::right(h.state()), None, "{tool} reopened the closed Comments panel");
+        assert_eq!(crate::ui::right(h.state()), None, "{tool} opened a panel");
+        assert_eq!(page(&h), before, "{tool} moved the page");
     }
-    let mut again = crate::support::apps::new_app();
-    again.apply_settings(&h.state().settings_snapshot());
-    assert!(again.comments_panel_closed, "the choice survives a restart");
-    // Opening it again lets the tools open it once more.
-    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
-    h.run_steps(2);
-    assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments));
-    assert!(!h.state().comments_panel_closed);
-    // What the rail and View menu call; "Bookmarks" labels two controls on screen.
-    h.state_mut().choose_right_panel(Some(RightPanel::Bookmarks));
-    h.state_mut().choose_right_panel(None);
-    h.run_steps(2);
-    assert!(!h.state().comments_panel_closed, "switching to and closing another panel isn't closing Comments");
+    h.state_mut().quick_tool = QuickTool::Select;
+    h.state_mut().views[0].select_text(0, 4, 8);
     assert!(h.execute("comment.strikeout"));
+    h.run_steps(3);
+    assert_eq!(comments(&h).len(), 1);
+    assert_eq!((crate::ui::right(h.state()), page(&h)), (None, before), "a new comment opens nothing either");
+    h.set_option("ribbon-tab", "review").unwrap();
     h.run_steps(2);
-    assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments));
+    for opens in ["Comments", "Next comment"] {
+        h.query_all_by_role_and_label(Role::Button, opens).next().expect("a button of the Review tab").click();
+        h.run_steps(3);
+        assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments), "{opens}");
+        // A tool leaves an open panel open, too.
+        assert!(h.execute("comment.highlight"));
+        h.run_steps(2);
+        assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments));
+        h.state_mut().choose_right_panel(None);
+        h.run_steps(2);
+    }
 }
 
 #[test]

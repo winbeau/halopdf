@@ -30,7 +30,7 @@ const TABS: [(&str, &str); 8] = [
     ("Convert", "convert"),
     ("View", "view"),
 ];
-const NO_TEXT: &str = "Choose Edit text and click the text to format, or select added text";
+const NO_TEXT: &str = "Select the text to format first";
 
 fn harness_at(size: egui::Vec2) -> App {
     harness_with(size, 0.25)
@@ -504,6 +504,7 @@ fn the_tabs_are_all_in_chinese() {
         ("表单与签名", "更多：认证", ""),
         ("审阅", "标记", ""),
         ("审阅", "更多", ""),
+        ("审阅", "选项", "涂黑页面…"),
         ("视图", "更多：导航", "书签"),
     ] {
         h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();
@@ -602,6 +603,30 @@ fn a_collapsed_ribbon_opens_for_one_command() {
     h.execute("view.collapse_ribbon");
     h.run_steps(3);
     assert!(!shows(&h));
+}
+
+/// While a dialog is open every control of the ribbon is off, whether it runs a command or something of the ribbon's own
+/// (Markup, Pin, More and Shapes, the galleries), and comes back when the dialog closes.
+#[test]
+fn an_open_dialog_turns_the_whole_ribbon_off() {
+    let mut h = harness();
+    for (tab, some) in [("Home", "Paste"), ("Insert", "Shapes"), ("Draw", "Options"), ("Review", "Pin")] {
+        ribbon_tab(&h, tab).click();
+        h.run_steps(4);
+        let on = |h: &App| -> Vec<String> {
+            let card = card(h);
+            let shown = h.query_all_by(|n| CONTROLS.contains(&n.role())).filter(|n| card.contains(n.rect().center()));
+            shown.filter(|n| !n.accesskit_node().is_disabled()).filter_map(|n| n.accesskit_node().label()).collect()
+        };
+        let before = on(&h);
+        assert!(before.iter().any(|name| name == some), "{tab}: {before:?}");
+        assert!(h.execute("edit.watermark"));
+        h.run_steps(4);
+        assert_eq!(on(&h), Vec::<String>::new(), "{tab} under a dialog");
+        h.key_press(egui::Key::Escape);
+        h.run_steps(6);
+        assert_eq!(on(&h), before, "{tab} after the dialog");
+    }
 }
 
 /// A tooltip says the name with its shortcut and what the button does; one that is off says why as well.

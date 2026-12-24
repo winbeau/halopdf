@@ -480,6 +480,8 @@ fn main() -> Result<(), String> {
     let language = rest.iter().find(|a| Lang::from_code(a).is_some()).cloned().unwrap_or_else(|| "zh-hans".into());
     let theme = if rest.iter().any(|a| a == "dark") { "dark" } else { "light" };
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    // As the app does when it starts.
+    halopdf_engine::use_installed_fonts();
     let files = Arc::new(WalkFiles { folder: PathBuf::from(folder), ..Default::default() });
     let panels = files.clone();
     let mut h: App = Harness::builder().with_size(size).with_pixels_per_point(scale).allow_missing_glyphs().build_eframe(move |cc| {

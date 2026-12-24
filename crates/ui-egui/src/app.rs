@@ -352,7 +352,6 @@ impl HaloPdfApp {
             toolbar_room: 0.0,
             default_tools_width: crate::panels::side_panels::TOOLS_WIDTH,
             right_before_read: None,
-            comments_panel_closed: false,
             right_panel_closed: false,
             portfolio_initial: None,
             portfolio_seen: None,
@@ -927,7 +926,13 @@ impl HaloPdfApp {
         // PLAN: assumed chrome::shell(&mut HaloPdfApp, &mut egui::Ui), the AppShell pass: menu bar, tab strip, mode bar, window edges and captions (pdf-chrome-w10).
         // The shell's body is the dock, whose document panel draws the page area or what takes its place
         // (`side_panels::document_view`).
+        let held = ctx.input(|i| i.pointer.any_down());
+        crate::format_text_ui::chosen::follow(self, held);
         chrome::shell(self, ui);
+        // The ribbon was drawn before the page: what was selected in it shows in the next pass.
+        if !held && crate::format_text_ui::chosen::is_behind(self) {
+            ctx.request_repaint();
+        }
         // The keys the app reads itself, once the shell's pass has fired the commands and the tool host has taken
         // its tools' keys; leaving full screen is followed in this same pass.
         self.shortcuts(&ctx);

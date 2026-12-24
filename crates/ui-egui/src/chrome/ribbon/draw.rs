@@ -1,16 +1,15 @@
 //! The Draw tab: pens ready to use, shapes and measuring.
 
 use craft::behavior::IconId;
-use craft::menu::{RibbonGroup, RibbonRow};
-use craft::ui::contract::{MemoProps, Outbox, Pad, PadEdges, Props as _, ShowContainer as _, Sizing};
-use craft::ui::layout_components::Row;
+use craft::menu::RibbonGroup;
+use craft::ui::contract::{MemoProps, Outbox};
 use craft::ui::primitives::{ContentPainterCx, PaintShape};
 use craft::ui::style::DataColor;
 use egui::{CornerRadius, Rect, Shape, Stroke, pos2, vec2};
 
 use super::items::{Item, choice, large, named, small};
 use super::samples::{gallery, highlighter, on_card};
-use super::{RibbonAction, RibbonState, airy_group};
+use super::{Groups, RibbonAction, RibbonState, airy, airy_group};
 use crate::HaloPdfApp;
 use crate::comments::CommentTool;
 
@@ -98,16 +97,12 @@ impl Pen {
     }
 }
 
-pub(super) fn draw_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn draw_tab(row: &mut Groups<'_, '_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
     let pens = RibbonGroup::new("draw.pens", tl!("Pens"), IconId::new("fluent-ink-stroke-24").into()).first_to_shrink();
-    row.group(pens, |ui| {
-        ui.add_space(6.0);
-        Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).sizing(Sizing::FillHeight).show(ui, |ui, _| {
-            if let Some(pen) = gallery(ui, tl!("Pens"), &Pen::all(), state.pen, Pen::paint) {
-                actions.send(RibbonAction::TakePen(pen));
-            }
-        });
-        ui.add_space(6.0);
+    airy(row, pens, |ui| {
+        if let Some(pen) = gallery(ui, tl!("Pens"), &Pen::all(), state.pen, Pen::paint) {
+            actions.send(RibbonAction::TakePen(pen));
+        }
     });
 
     let tool = |command: &'static str, label, icons| Item::tool(command, state.comment_tool == Some(command), label, icons);

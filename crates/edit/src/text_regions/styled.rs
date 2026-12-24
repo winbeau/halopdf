@@ -540,9 +540,8 @@ impl FallbackBuilder {
                 Some(face) => face,
                 None => own()?,
             };
-            // Beside letters an outline makes bold: these take none from the page.
-            let typeface =
-                if source.thickened() && !face.style.contains("Bold") { Typeface::made_bold(&face_name(face)) } else { Typeface::of(face, false) };
+            // Beside letters an outline makes bold as well: these take none from the page.
+            let typeface = Typeface::as_heavy(face, false, source.bold || source.thickened());
             let index = self.group(Some(face), typeface, 1.0, false);
             self.names.insert(key, index);
             index
@@ -1889,10 +1888,14 @@ impl DraftRows<'_> {
         let decor: Vec<Decor> = from.iter().map(|at| at.and_then(|at| decor.get(at)).copied().unwrap_or_default()).collect();
         let placed = flow.as_ref().map(|flow| flow.place(&wrapped, &line_of, &wrapped.rows.iter().map(|row| self.largest(row)).collect::<Vec<_>>()));
         let kept = self.kept(&wrapped, &line_of, &same, placed.as_deref());
+        let lines_of = wrapped.lines.clone();
         let room = (0..wrapped.rows.len())
             .map(|r| {
                 let own = kept.get(r).copied().flatten().or(Some(r)).and_then(|r| block.rows.get(r)).and_then(|row| row_rect(row, self.lines));
+                // One that is given an alignment has all of the paragraph's width.
+                let aligned = lines_of.get(r).and_then(|line| style.aligns.get(*line)).copied().flatten().or(style.align).is_some();
                 let left = match (placed.as_ref().and_then(|placed| placed.get(r)), own) {
+                    _ if aligned => block.rect[0],
                     (Some(placed), _) => placed.left,
                     (None, Some(rect)) if style.width.is_none() => rect[0],
                     _ => block.rect[0],
@@ -2602,6 +2605,8 @@ struct RowPlace {
     /// The middle of rows that are centred, and where the row starts when it is filled anew.
     middle: Option<f64>,
     left: Option<f64>,
+    /// Where rows end that are aligned to the right.
+    right: Option<f64>,
 }
 
 /// Where row `row`, from line `line` of the draft, starts: `width` is the paragraph's and `own` the row's.
@@ -2617,6 +2622,9 @@ fn row_start(
     let asked = line.and_then(|l| style.aligns.get(l)).copied().flatten().or(style.align);
     let asked = asked.filter(|align| *align != Align::Justify || !place.even);
     let align = asked.unwrap_or(if place.centered { Align::Center } else { Align::Left });
+    if let Some(right) = place.right.filter(|_| asked.is_none()) {
+        return right - own;
+    }
     let original = block.rows.get(row).and_then(|row| row_rect(row, lines)).unwrap_or(block.rect);
     let (left, available) = if style.width.is_none() && asked.is_none() { (original[0], original[2] - original[0]) } else { (block.rect[0], width) };
     let start = match place.middle.filter(|_| asked.is_none()) {
@@ -2868,6 +2876,7 @@ pub(crate) fn rewrite_styled_block(
     let initial = TextState::initial();
     let drawn_from = if over { &initial } else { after };
     let starts_even = layout.as_ref().is_some_and(Layout::starts_even);
+    let ends_at = layout.as_ref().filter(|_| style.width.is_none()).and_then(Layout::right_edge);
     let mut baseline = first.origin.baseline - first.rise();
     for (row_index, row) in rows.iter().enumerate() {
         let anchor;
@@ -2883,7 +2892,7 @@ pub(crate) fn rewrite_styled_block(
             block_ops.extend(arranged.marker(row_index));
         }
         let w = measured.get(row_index).copied().unwrap_or(0.0);
-        let place = RowPlace { centered, even: starts_even, middle: *centre, left: placed.map(|placed| placed.left) };
+        let place = RowPlace { centered, even: starts_even, middle: *centre, left: placed.map(|placed| placed.left), right: ends_at };
         let mut x = row_start((block, lines, style), (row_index, row_lines.get(row_index).copied()), (width, w), place);
         let apart = match edges.get(row_index).copied().flatten() {
             Some(edge) => {

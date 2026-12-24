@@ -222,6 +222,38 @@ fn a_command_hint_is_the_tooltips_second_line() {
     assert!(plain.is_empty(), "with no hint a button that paints its label shows no tooltip: {plain:?}");
 }
 
+/// The tooltip of a control that is off says its name, what it does and why it is off as three runs, their lines evenly set,
+/// however the control says why: by its command's hint, by the tooltip's reason, or by its disabled text.
+#[trial]
+fn a_disabled_controls_tooltip_sets_its_name_its_use_and_its_reason_apart() {
+    use craft_ui::contract::TooltipSpec;
+    const USE: &str = "Bold\nMakes the letters heavier";
+    const WHY: &str = "Select some text first";
+    type Show = fn(&mut Ui) -> Rect;
+    let cases: [(Show, bool); 3] = [
+        (|ui| Button::command(HintCommand::Bold).tooltip(USE).show(ui).rect, true),
+        (|ui| Button::new("B").enabled(false).tooltip(TooltipSpec::new(USE).reason(WHY)).show(ui).rect, true),
+        (|ui| Button::new("B").enabled(false).tooltip(TooltipSpec::new("Bold").disabled_text("Bold\nSelect some text first")).show(ui).rect, false),
+    ];
+    for (at, (show, three)) in cases.into_iter().enumerate() {
+        let place = Rc::new(Cell::new(Rect::NOTHING));
+        let seen = Rc::clone(&place);
+        let mut fixture = Fixture::new(move |ui| seen.set(show(ui)));
+        fixture.command_state(HintCommand::Bold, CommandState::new().enabled(false).hint(WHY));
+        fixture.settle();
+        let before = fixture.texts().len();
+        fixture.frame(vec![moved(place.get().center())]);
+        fixture.advance(DELAY);
+        fixture.settle();
+        let runs: Vec<(String, f32)> = fixture.texts()[before..].iter().map(|run| (run.text.clone(), run.baseline)).collect();
+        assert_eq!(runs.len(), if three { 3 } else { 2 }, "case {at}: {runs:?}");
+        assert!(runs[0].0.starts_with("Bold") && !runs[0].0.contains('\n'), "case {at}: the name first: {runs:?}");
+        assert!(runs.last().is_some_and(|(text, _)| text == WHY), "case {at}: why it is off last: {runs:?}");
+        let steps: Vec<f32> = runs.windows(2).map(|pair| pair[1].1 - pair[0].1).collect();
+        assert!(steps.iter().all(|step| *step > 14.0 && (step - steps[0]).abs() < 0.6), "case {at}: evenly set lines: {steps:?}");
+    }
+}
+
 /// The stops Tab reaches, in order, among the buttons Before, Bold (disabled, bound to `HintCommand::Bold`) and After,
 /// and the texts the tooltip adds once the keyboard rests on Bold.
 fn tab_through_disabled(hint: Option<&'static str>) -> (Vec<&'static str>, Vec<String>) {

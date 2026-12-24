@@ -388,6 +388,23 @@ fn a_wrapped_paragraph_is_told_from_typed_breaks() {
     assert_eq!(block.paragraph_in(&block.editor_text, 1), 0..end, "the row that ends early ends the paragraph");
 }
 
+/// A last row that is nearly full tells by the space below it that the paragraph ends. Three clicks took the next one as well.
+#[test]
+fn more_space_below_a_row_ends_the_paragraph() {
+    for (down, whole) in [(20, false), (14, true)] {
+        let doc = open(helvetica(&format!(
+            "BT /F1 12 Tf 14 TL 72 700 Td (A first paragraph with two rows of which the last) Tj T* (is not much shorter than the other one.) Tj \
+             0 -{down} Td (The second paragraph stands a little lower down,) Tj T* (which tells it from the first.) Tj ET"
+        )));
+        let blocks = text_blocks(&doc, 0).unwrap();
+        assert_eq!(blocks.len(), 1, "{blocks:?}");
+        let text = &blocks[0].editor_text;
+        let end = if whole { text.len() } else { text.find("other one.").unwrap() + 10 };
+        assert_eq!(blocks[0].paragraph_in(text, 3), 0..end, "{down} points down: {text:?}");
+        assert_eq!(blocks[0].paragraph_in(text, text.len()), if whole { 0 } else { end + 1 }..text.len());
+    }
+}
+
 /// How a stretch of text is set, as the formatting controls show it: what its letters share, and at a caret what the
 /// letter before it has.
 #[test]

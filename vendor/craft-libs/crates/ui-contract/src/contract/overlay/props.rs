@@ -247,11 +247,12 @@ impl Overlay {
         overlay
     }
 
-    /// A dialog: modal with a dimmed backdrop, floating, movable and resizable.
+    /// A dialog: modal, floating, movable and resizable. The window under it is not dimmed: its edge and shadow set it
+    /// off.
     /// `.modeless()` gives rank `Window`.
     pub fn dialog() -> Overlay {
         let mut overlay = Overlay::base(
-            Rank::modal(Backdrop::Scrim),
+            Rank::modal(Backdrop::None),
             Place::Float(FloatPlace::centred()),
             OverlayFit::ContentCapped(DIALOG_SHARE),
             OwnerClass::Dialog,
@@ -266,7 +267,6 @@ impl Overlay {
     /// A modal over the whole window: a modal rank with no backdrop, from its content, with `focus` as its scope.
     pub fn full_window(focus: FocusPolicy) -> Overlay {
         let mut overlay = Overlay::modal().fit(OverlayFit::Content).focus(focus);
-        overlay.rank = Rank::modal(Backdrop::None);
         overlay.full_window = true;
         overlay
     }
@@ -279,7 +279,6 @@ impl Overlay {
     /// A modal: centred, content capped.
     pub fn modal() -> Overlay {
         let mut overlay = Overlay::dialog();
-        overlay.rank = Rank::modal(Backdrop::None);
         overlay.movable = false;
         overlay.resize = Resize::NONE;
         overlay

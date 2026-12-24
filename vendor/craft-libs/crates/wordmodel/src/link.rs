@@ -2,14 +2,6 @@
 //! document: followed by the OS, or written into an exported HTML/Markdown file where a browser
 //! would run them.
 
-/// Whether Ctrl/⌘+click may hand a document's hyperlink to the system: web and email links only,
-/// so a document can't launch `file:` paths, programs or custom-scheme handlers. Exact: a leading
-/// space or a control character makes it not a link.
-pub fn is_web_or_mail_link(url: &str) -> bool {
-    let Some((scheme, _)) = url.split_once(':') else { return false };
-    ["http", "https", "mailto"].iter().any(|s| scheme.eq_ignore_ascii_case(s))
-}
-
 /// Whether a hyperlink may be written as an `href` (or Markdown destination, RTF `HYPERLINK`
 /// field, ODT `xlink:href`, LaTeX `\href`) in an exported file: a web or email link, a bookmark
 /// (`#name`) or a relative path. Scripts (`javascript:`, `vbscript:`), `data:`, `file:` and every
@@ -159,27 +151,6 @@ mod tests {
             ("", None),
         ] {
             assert_eq!(hyperlink_target(code).as_deref(), want, "{code:?}");
-        }
-    }
-
-    #[test]
-    fn only_web_and_mail_links_are_followable() {
-        for ok in ["https://example.com/a?b#c", "http://example.com", "HTTPS://EXAMPLE.COM", "mailto:someone@example.com"] {
-            assert!(is_web_or_mail_link(ok), "{ok}");
-        }
-        for bad in [
-            "file:///etc/passwd",
-            "C:\\Windows\\System32\\calc.exe",
-            "/usr/bin/xterm",
-            "javascript:alert(1)",
-            "ms-msdt:/id",
-            " https://example.com",
-            "https\u{0}://example.com",
-            "",
-            "example.com",
-            "#top",
-        ] {
-            assert!(!is_web_or_mail_link(bad), "{bad:?}");
         }
     }
 

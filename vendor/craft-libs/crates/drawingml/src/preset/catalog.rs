@@ -108,33 +108,6 @@ pub enum Category {
     ActionButtons,
 }
 
-impl Category {
-    pub const ALL: [Category; 9] = [
-        Category::Lines,
-        Category::Rectangles,
-        Category::BasicShapes,
-        Category::BlockArrows,
-        Category::EquationShapes,
-        Category::Flowchart,
-        Category::StarsAndBanners,
-        Category::Callouts,
-        Category::ActionButtons,
-    ];
-    pub fn label(self) -> &'static str {
-        match self {
-            Category::Lines => "Lines",
-            Category::Rectangles => "Rectangles",
-            Category::BasicShapes => "Basic Shapes",
-            Category::BlockArrows => "Block Arrows",
-            Category::EquationShapes => "Equation Shapes",
-            Category::Flowchart => "Flowchart",
-            Category::StarsAndBanners => "Stars and Banners",
-            Category::Callouts => "Callouts",
-            Category::ActionButtons => "Action Buttons",
-        }
-    }
-}
-
 pub struct PresetInfo {
     pub name: &'static str,
     pub label: &'static str,
@@ -359,49 +332,4 @@ static UNLISTED_DEFAULTS: &[(&str, &[f64])] = &[
 /// or for a preset outside the gallery the spec's. Empty for a preset without adjust values.
 pub fn adjust_defaults(name: &str) -> &'static [f64] {
     info(name).map(|i| i.defaults).or_else(|| UNLISTED_DEFAULTS.iter().find(|(n, _)| *n == name).map(|(_, d)| *d)).unwrap_or(&[])
-}
-
-/// Whether PowerPoint joins this preset's outline with sharp (miter) corners when the line names
-/// no join (it rounds them otherwise). Observed per preset on its export: the plus, the right,
-/// up and down block arrows (not the left one), chevrons, stars from five points up, the
-/// equation shapes, curved ribbons and the action buttons are mitred.
-pub fn mitred_by_default(name: &str) -> bool {
-    matches!(
-        name,
-        "plus"
-            | "rightArrow"
-            | "upArrow"
-            | "downArrow"
-            | "upDownArrow"
-            | "leftUpArrow"
-            | "bentUpArrow"
-            | "stripedRightArrow"
-            | "notchedRightArrow"
-            | "chevron"
-            | "leftArrowCallout"
-            | "leftRightArrowCallout"
-            | "upDownArrowCallout"
-            | "quadArrowCallout"
-            | "mathPlus"
-            | "mathMinus"
-            | "mathMultiply"
-            | "mathEqual"
-            | "mathNotEqual"
-            | "star5"
-            | "star6"
-            | "star8"
-            | "star10"
-            | "star12"
-            | "star16"
-            | "star24"
-            | "star32"
-            | "ellipseRibbon"
-            | "ellipseRibbon2"
-    ) || name.starts_with("actionButton")
-}
-
-pub fn is_line_like(name: &str) -> bool {
-    matches!(name, "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "curvedConnector3" | "arc")
-        || name.starts_with("bentConnector")
-        || name.starts_with("curvedConnector")
 }

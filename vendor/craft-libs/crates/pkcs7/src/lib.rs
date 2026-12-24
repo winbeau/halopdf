@@ -29,7 +29,6 @@
 pub mod cms;
 pub mod der;
 mod ec512;
-pub mod inspection;
 pub mod keys;
 pub mod pkcs12;
 pub mod revocation;
@@ -40,7 +39,6 @@ pub mod x509;
 pub use der::Time;
 pub use keys::{DigestAlg, PrivateKey, PublicKey};
 pub use pkcs12::DigitalId;
-pub use timestamp::{TimestampAuthority, TimestampQuery, TimestampToken};
 pub use x509::{Certificate, Name};
 
 /// What went wrong reading, checking or writing one of these formats.

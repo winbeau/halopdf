@@ -57,8 +57,8 @@ mod scanned;
 #[cfg(test)]
 use blocks::wrap;
 pub use blocks::{
-    BlockKey, BlockStyle, RangeStyle, ReadingBlocks, RunSources, TextBlock, block_overlapping, clear_block, reading_blocks, reading_blocks_checked,
-    replace_block, text_blocks,
+    BlockKey, BlockStyle, RangeStyle, ReadingBlocks, RunSources, TextBlock, block_overlapping, clear_block, kept_letters, reading_blocks,
+    reading_blocks_checked, replace_block, text_blocks,
 };
 use blocks::{kept_words, paragraph_separator, row_break};
 pub use decor::Decor;
@@ -88,7 +88,7 @@ use lines::{page_dict, word_lines};
 pub use regions::Anchor;
 pub use restyle::{
     FontSource, FormatNote, LetterFonts, ParagraphForm, ParagraphPaint, Place, Reformatted, TextPaint, added_paint, clear_format, clears, paint_text,
-    painted_added, paints, paragraph_form, text_paint,
+    painted_added, paints, paragraph_form, paragraph_forms, text_paint,
 };
 use restyle::{Given, Lent};
 pub use rewrite::{LineEdit, replace_line, rewrite_block};

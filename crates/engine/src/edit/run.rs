@@ -1052,9 +1052,16 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             doc.remove_encryption();
         }
         Edit::Batch { edits, .. } => {
+            // Several texts that take a format: one that has it already is no reason to leave the others out.
+            let (mut notes, mut idle) = (Vec::new(), !edits.is_empty());
             for e in edits {
+                cx.nothing_changed = false;
                 run_edit(doc, e, cx)?;
+                let own = std::mem::take(&mut cx.format_notes);
+                notes.extend(own.into_iter().filter(|note| !notes.contains(note)).collect::<Vec<_>>());
+                idle &= cx.nothing_changed;
             }
+            (cx.format_notes, cx.nothing_changed) = (notes, idle);
         }
     }
     Ok(())

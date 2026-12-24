@@ -187,14 +187,15 @@ fn resolve_concrete(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId
     let radius = RadiusSet { button: seed.and_then(|s| s.button_radius).unwrap_or(radius.button), ..radius };
     let edge = seed.and_then(|s| s.edge).map_or(preset.edge, |e| e.resolve(&color));
 
-    // Geometry per use, colour per theme: every cast shadow has `surface.shadow`'s alpha.
+    // Geometry per use, colour per theme: every cast shadow has `surface.shadow`'s alpha, a dialog's its own.
     let shadow_alpha = f32::from(color.surface.shadow.a()) / 255.0;
     let popup = Elevation { alpha: shadow_alpha, ..values::POPUP_SHADOW };
+    let dialog = Elevation { alpha: f32::from(color.surface.dialog_shadow.a()) / 255.0, ..values::DIALOG_SHADOW };
     let floating = Elevation { alpha: shadow_alpha, ..values::WINDOW_SHADOW };
     // A bevel is the relief of a raised control, so a bevelled knob lies flat.
     let knob = if matches!(edge, Edge::Bevel { .. }) { Elevation::level(0) } else { values::KNOB_SHADOW };
 
-    let elevation = ElevationTokens { popup, floating, knob };
+    let elevation = ElevationTokens { popup, dialog, floating, knob };
 
     let motion = |d: super::scale::Duration| Motion { millis: if appearance.reduced_motion { 0 } else { d.millis() }, easing: values::MOTION_EASING };
     let (hover, open, move_) = values::MOTION_DURATIONS;

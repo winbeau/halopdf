@@ -7,8 +7,6 @@ use serde::{Deserialize, Serialize};
 pub const MAX_POINTS: usize = 5_000;
 /// Most paths one freeform keeps.
 pub const MAX_PATHS: usize = 256;
-/// Most ink strokes on one page: drawing more is refused.
-pub const MAX_INK_PER_PAGE: usize = 2_000;
 /// Largest coordinate kept, in the path's own coordinate space.
 const MAX_COORD: f32 = 1.0e6;
 
@@ -29,29 +27,6 @@ impl InkTool {
             "pencil" => Some(InkTool::Pencil),
             "highlighter" => Some(InkTool::Highlighter),
             _ => None,
-        }
-    }
-    pub fn name(self) -> &'static str {
-        match self {
-            InkTool::Pen => "pen",
-            InkTool::Pencil => "pencil",
-            InkTool::Highlighter => "highlighter",
-        }
-    }
-    /// The colour a new stroke gets (black pen, grey pencil, yellow highlighter).
-    pub fn default_color(self) -> crate::props::Rgb {
-        match self {
-            InkTool::Pen => crate::props::Rgb(0, 0, 0),
-            InkTool::Pencil => crate::props::Rgb(0x59, 0x59, 0x59),
-            InkTool::Highlighter => crate::props::Rgb(0xFF, 0xFF, 0x00),
-        }
-    }
-    /// The width a new stroke gets, points.
-    pub fn default_width(self) -> f32 {
-        match self {
-            InkTool::Pen => 1.5,
-            InkTool::Pencil => 1.0,
-            InkTool::Highlighter => 12.0,
         }
     }
     /// How opaque its strokes are: a highlighter's let the text show through, a pencil's are a
@@ -141,42 +116,6 @@ impl Freeform {
             .map(|p| (p.pts.iter().take(MAX_POINTS).map(|[px, py]| [x + px * sx, y + py * sy]).collect(), p.closed))
             .collect()
     }
-
-    /// Distance from (`px`, `py`) to the nearest path of this freeform placed on a frame at
-    /// (`x`, `y`), `fw` × `fh` (page points); `None` when it has no points.
-    pub fn distance(&self, x: f32, y: f32, fw: f32, fh: f32, px: f32, py: f32) -> Option<f32> {
-        let mut best: Option<f32> = None;
-        for (pts, closed) in self.placed(x, y, fw, fh) {
-            let n = pts.len();
-            let segs = if closed && n > 2 { n } else { n.saturating_sub(1) };
-            let mut consider = |a: [f32; 2], b: [f32; 2]| {
-                let d = seg_distance(a, b, [px, py]);
-                if d.is_finite() && best.is_none_or(|bd| d < bd) {
-                    best = Some(d);
-                }
-            };
-            if n == 1
-                && let Some(a) = pts.first()
-            {
-                consider(*a, *a);
-            }
-            for i in 0..segs {
-                if let (Some(a), Some(b)) = (pts.get(i), pts.get((i + 1) % n)) {
-                    consider(*a, *b);
-                }
-            }
-        }
-        best
-    }
-}
-
-/// Distance from `p` to the segment `a`–`b`.
-fn seg_distance(a: [f32; 2], b: [f32; 2], p: [f32; 2]) -> f32 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let len2 = dx * dx + dy * dy;
-    let t = if len2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
-    let (cx, cy) = (a[0] + t * dx, a[1] + t * dy);
-    ((p[0] - cx).powi(2) + (p[1] - cy).powi(2)).sqrt()
 }
 
 #[cfg(test)]
@@ -193,13 +132,5 @@ mod tests {
         assert_eq!(p.len(), MAX_POINTS);
         assert_eq!(p[0], [1.0, 2.0]);
         assert_eq!(p[1], [MAX_COORD, -MAX_COORD]);
-    }
-
-    #[test]
-    fn distance_to_a_stroke_scales_with_its_frame() {
-        let f = Freeform::ink(InkTool::Pen, 10.0, 10.0, vec![[0.0, 0.0], [10.0, 0.0]]);
-        // Frame twice the size at (100, 100): the stroke runs from (100,100) to (120,100).
-        assert_eq!(f.distance(100.0, 100.0, 20.0, 20.0, 110.0, 103.0), Some(3.0));
-        assert_eq!(Freeform::default().distance(0.0, 0.0, 1.0, 1.0, 0.0, 0.0), None);
     }
 }

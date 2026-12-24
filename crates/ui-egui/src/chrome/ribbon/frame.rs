@@ -1,6 +1,5 @@
 //! The size and angle of the selected picture or stamp, as fields of its tab.
 
-use craft::menu::RibbonRow;
 use craft::menu::ribbon::{SmallRows, small_rows};
 use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, Gap, MemoProps, Props as _, Show as _, ShowContainer as _};
@@ -12,7 +11,7 @@ use halopdf_content::Matrix;
 use halopdf_engine::{Edit, ImageEdit, PageImage, StampShape};
 use halopdf_render::PageInfo;
 
-use super::airy_group;
+use super::{Groups, airy_group};
 use crate::units::Unit;
 
 /// Points in an inch.
@@ -143,7 +142,7 @@ fn picture(image: &PageImage) -> (f64, f64, f64) {
 }
 
 /// The fields of `frame`; what the user changed.
-pub(super) fn frame_group(row: &mut RibbonRow<'_>, key: &'static str, frame: &Frame, off: Option<&'static str>) -> Option<FrameChange> {
+pub(super) fn frame_group(row: &mut Groups<'_, '_>, key: &'static str, frame: &Frame, off: Option<&'static str>) -> Option<FrameChange> {
     let mut change = None;
     let lengths = LengthUnits::new(UnitKind::Points, frame.unit.kind(), INCH);
     airy_group(row, key, tl!("Size"), "fluent-square-multiple", |ui| {

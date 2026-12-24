@@ -46,11 +46,6 @@ pub fn export_xmp(xmp: &str, ppi: Option<(f32, f32)>) -> Cow<'_, str> {
     craft_metadata::edit::export_xmp(xmp, ppi)
 }
 
-/// Resolution recorded by XMP or EXIF when a format-specific resolution field is absent.
-pub fn resolution(exif: Option<&[u8]>, xmp: Option<&str>) -> Option<(f32, f32)> {
-    craft_metadata::edit::resolution(exif, xmp)
-}
-
 /// Resolution a decoded file's EXIF and XMP blocks record, in precedence order.
 pub(crate) fn from_metadata(exif: Option<&[u8]>, xmp: Option<&str>) -> Option<(f32, f32)> {
     craft_metadata::edit::resolution(exif, xmp)

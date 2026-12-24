@@ -8,13 +8,11 @@
 
 use std::ops::Range;
 
-use craft::text::ui::editor::{TextSelection, click_selection};
-use egui::Pos2;
+use craft::text::ui::editor::TextSelection;
 use halopdf_engine::{DocId, Edit, FormatNote, TextPaint, TextPlace};
 
 use super::{Current, Target, current};
 use crate::HaloPdfApp;
-use crate::canvas::PageSession;
 use crate::edit_text_ui::{LineEditor, char_range, selected_bytes};
 
 /// How soon after the first press of the button another one keeps the brush, in seconds: as long as egui takes two clicks for
@@ -43,25 +41,12 @@ pub(crate) struct Painter {
 pub(crate) struct Brush {
     /// It is in hand: text is painted, not moved or opened to type in.
     pub(crate) on: bool,
-    /// The press on closed text, whose paragraph opened with it.
-    pub(crate) stroke: Option<Stroke>,
     /// A press that began in the open text.
     pub(crate) in_editor: bool,
     /// What was painted over, to be done once the pass has shown the page.
     pub(crate) done: Option<Painted>,
     /// Escape was pressed in the text.
     pub(crate) stop: bool,
-}
-
-/// A press on closed text while the brush is in hand.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Stroke {
-    pub(crate) page: usize,
-    pub(crate) block: usize,
-    /// On screen.
-    pub(crate) from: Pos2,
-    pub(crate) to: Pos2,
-    pub(crate) released: bool,
 }
 
 /// What the brush was put on.
@@ -78,8 +63,11 @@ fn copy(app: &HaloPdfApp) -> Option<Copied> {
     let Current { target, .. } = current(app)?;
     let (_, id) = app.active_ids()?;
     let doc = app.session.get(id)?;
+    let of = |ed: &LineEditor| doc.text_paint(&place(ed, ed.selection.map_or(ed.text.len()..ed.text.len(), |s| selected_bytes(&ed.text, &s))));
     let paint = match &target {
-        Target::Paragraph(ed) => doc.text_paint(&place(ed, ed.selection.map_or(ed.text.len()..ed.text.len(), |s| selected_bytes(&ed.text, &s)))),
+        Target::Paragraph(ed) => of(ed),
+        // As its first letters are set.
+        Target::Several(all) => all.first().and_then(of),
         Target::Draft(draft) => doc.added_paint(draft.page, &draft.style),
         Target::Added { page, text, .. } => doc.added_paint(*page, text),
         Target::Armed(_) => None,
@@ -106,7 +94,7 @@ pub(super) fn stretch(ed: &LineEditor, whole: bool) -> Range<usize> {
     if whole {
         return 0..ed.text.len();
     }
-    let word = click_selection(&ed.text, selection.caret, false, 0..0, 2);
+    let word = crate::edit_text_ui::word_near(&ed.text, selection.caret, false);
     selected_bytes(&ed.text, &TextSelection::new(word.start, word.end))
 }
 
@@ -134,6 +122,8 @@ fn take(app: &mut HaloPdfApp, ctx: &egui::Context, now: f64) {
         return;
     }
     app.quick_tool = crate::QuickTool::EditText;
+    // What was selected to take the format of would stay marked beside what is painted.
+    app.views[view].clear_selection();
     app.painter = Some(Painter { copied, stays: false, taken: now });
     let session = &mut app.views[view].session;
     session.brush = Brush { on: true, ..Brush::default() };
@@ -150,7 +140,7 @@ pub(crate) fn stop(app: &mut HaloPdfApp) {
         return;
     }
     for view in &mut app.views {
-        view.session.brush = Brush::default();
+        (view.session.brush, view.session.stroke) = (Brush::default(), None);
         if let Some(ed) = view.session.line_editor.as_mut() {
             ed.focus = true;
         }
@@ -228,7 +218,7 @@ pub(super) fn paste_key(app: &mut HaloPdfApp, ctx: &egui::Context) {
         copied.paint.fonts = Default::default();
     }
     match target {
-        Target::Paragraph(_) => {
+        Target::Paragraph(_) | Target::Several(_) => {
             paint_open(app, ctx, view, &copied);
         }
         Target::Draft(draft) => {
@@ -263,12 +253,24 @@ pub(super) fn clear(app: &mut HaloPdfApp, ctx: &egui::Context) {
                 ed.text.clone_from(&place.text);
             }
             let refused = !app.change_open_text(ctx, view, *ed, edit);
-            if refused && let Some(shown) = app.views.get_mut(view) {
+            if refused && let Some(open) = app.views.get_mut(view).and_then(|shown| shown.session.line_editor.as_mut()) {
                 // The page has its superscripts still.
-                shown.session.line_editor = Some(*own);
+                *open = *own;
             }
             let said = app.active_ids().and_then(|(_, id)| app.session.get(id)).is_some_and(|doc| !doc.edit_notices.is_empty());
             changed = refused || said || depth(app) != before;
+        }
+        Target::Several(all) => {
+            let plain = |mut ed: LineEditor| {
+                let range = ed.selection.map_or(0..ed.text.len(), |s| selected_bytes(&ed.text, &s));
+                let edit = Edit::clear_text_format(&place(&ed, range));
+                if let Edit::ClearTextFormat { place } = &edit {
+                    ed.text.clone_from(&place.text);
+                }
+                (ed, edit)
+            };
+            let refused = !app.format_several(ctx, view, all.into_iter().map(plain).collect());
+            changed = refused || depth(app) != before;
         }
         Target::Draft(draft) => {
             let style = plain_added(&draft.style);
@@ -311,24 +313,4 @@ pub(crate) fn note_text(note: FormatNote) -> &'static str {
         FormatNote::NoLinesOnAdded => tl!("Added text can't be underlined or struck through yet"),
         FormatNote::NearestFont => tl!("Added text can't use this font, so it has the standard font that is most like it."),
     }
-}
-
-/// A press on closed text while the brush is in hand: its paragraph opens at once, and the letters under the pointer are
-/// selected in it until the release ([`Brush::stroke`]).
-pub(crate) fn stroke_on(session: &mut PageSession, page: usize, block: usize, phase: &craft::behavior::PressPhase) -> bool {
-    use craft::behavior::PressPhase;
-    let (from, to, released) = match phase {
-        PressPhase::Down { start, .. } => (start.origin, start.origin, false),
-        PressPhase::Held { start, pos, .. } | PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. } => {
-            (start.origin, *pos, false)
-        }
-        PressPhase::Release { start, pos, .. } => (start.origin, *pos, true),
-        PressPhase::Cancel { .. } => {
-            session.brush.stroke = None;
-            return false;
-        }
-        _ => return false,
-    };
-    session.brush.stroke = Some(Stroke { page, block, from, to, released });
-    true
 }

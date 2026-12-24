@@ -285,8 +285,11 @@ pub struct Tooltip(Box<TooltipSpec>);
 pub struct TooltipSpec {
     /// The text.
     pub text: Label,
-    /// The text shown while the control is disabled; the control then stays focusable.
+    /// The text shown while the control is disabled; the control then stays focusable. After its first line, the
+    /// control's name, it says why.
     pub disabled_text: Option<Label>,
+    /// Why the control is disabled, shown under the text while it is; the control then stays focusable.
+    pub reason: Option<Label>,
     /// Where it appears.
     pub at: TooltipAt,
     /// When it appears.
@@ -316,12 +319,18 @@ pub enum TooltipWhen {
 impl TooltipSpec {
     /// A tooltip of `text` under the control, after the hover delay.
     pub fn new(text: impl Into<Label>) -> Self {
-        TooltipSpec { text: text.into(), disabled_text: None, at: TooltipAt::Control, when: TooltipWhen::Hover }
+        TooltipSpec { text: text.into(), disabled_text: None, reason: None, at: TooltipAt::Control, when: TooltipWhen::Hover }
     }
 
     /// The text shown while the control is disabled.
     pub fn disabled_text(mut self, text: impl Into<Label>) -> Self {
         self.disabled_text = Some(text.into());
+        self
+    }
+
+    /// Why the control is disabled, shown under the text while it is.
+    pub fn reason(mut self, reason: impl Into<Label>) -> Self {
+        self.reason = Some(reason.into());
         self
     }
 

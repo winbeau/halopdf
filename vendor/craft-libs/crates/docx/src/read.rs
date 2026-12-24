@@ -134,15 +134,10 @@ fn part_of(rels: &Rels, id: &str, kind: &str) -> Option<String> {
 
 /// Read a `.docx` package.
 pub fn read(bytes: &[u8]) -> Result<Document, DocxError> {
-    // A password-protected document is a compound file, not a zip: say so rather than failing
-    // as a broken zip (`read_with_password` opens it).
-    if crate::is_encrypted(bytes) {
-        return crate::read_with_password(bytes, None);
-    }
     read_package(bytes, None)
 }
 
-/// [`read`] for bytes known not to be an encrypted package; `chunks` imports alternative format
+/// [`read`] where `chunks` imports alternative format
 /// chunks in formats other than WordprocessingML.
 pub(crate) fn read_package(bytes: &[u8], chunks: Option<ChunkImporter>) -> Result<Document, DocxError> {
     read_opened(&Package::open(bytes)?, chunks)

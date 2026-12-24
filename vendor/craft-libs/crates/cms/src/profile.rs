@@ -11,7 +11,6 @@ use crate::{CmsError, Intent};
 
 mod parse;
 
-pub(crate) use parse::Reader;
 use parse::parse_profile;
 
 /// Profile/device class (header bytes 12..16).
@@ -229,128 +228,6 @@ pub struct Profile {
 }
 
 impl Profile {
-    /// Builds a matrix/TRC display profile from an already PCS D50-adapted colorant matrix,
-    /// a white point, and per-channel tone reproduction curves.
-    ///
-    /// # Matrix Coordinate Space
-    /// In accordance with ICC.1:2010 §9.2.35–37, the colorant matrix tags (`rXYZ`, `gXYZ`, `bXYZ`)
-    /// stored in an ICC profile must be chromatically adapted to the D50 Profile Connection Space (PCS).
-    /// `pcs_matrix` must therefore be expressed relative to D50 (e.g. as read directly from ICC profile tags).
-    ///
-    /// If `white` is not D50, the profile's `chad` tag is populated with the Bradford chromatic adaptation
-    /// matrix mapping `white` to D50.
-    pub fn matrix_shaper(white: [f64; 3], pcs_matrix: Mat3, trc: [Curve; 3]) -> Result<Profile, CmsError> {
-        for curve in &trc {
-            curve.validate_icc()?;
-        }
-        if !white.iter().all(|&c| math::fits_s15f16(c) && math::s15f16_round(c) > 0.0) {
-            return Err(CmsError::InvalidArgument("white point must remain positive and representable in ICC fixed point".into()));
-        }
-        if !pcs_matrix.iter().flatten().all(|&v| v.is_finite()) {
-            return Err(CmsError::InvalidArgument("matrix elements must be finite".into()));
-        }
-        if math::invert(&pcs_matrix).is_none() {
-            return Err(CmsError::InvalidArgument("colorant matrix must be invertible".into()));
-        }
-
-        let d50 = math::d50_quantized();
-        let is_d50 = (white[0] - math::D50[0]).abs() < 1e-4 && (white[1] - math::D50[1]).abs() < 1e-4 && (white[2] - math::D50[2]).abs() < 1e-4;
-
-        let chad = if is_d50 { None } else { Some(math::bradford(white, math::D50)) };
-
-        // Quantize and normalize to ensure (1, 1, 1) maps exactly to PCS D50
-        let mut q = pcs_matrix.map(|row| row.map(math::s15f16_round));
-        for (i, row) in q.iter_mut().enumerate() {
-            let err = d50[i] - row.iter().sum::<f64>();
-            let k = (0..3).max_by(|a, b| row[*a].abs().total_cmp(&row[*b].abs())).unwrap_or(0);
-            row[k] = math::s15f16_round(row[k] + err);
-        }
-        if !q.iter().flatten().all(|&v| math::fits_s15f16(v)) || math::invert(&q).is_none() {
-            return Err(CmsError::InvalidArgument("colorant matrix is singular or unrepresentable after quantization/normalization".into()));
-        }
-        let chad_quantized = chad.map(|a| a.map(|row| row.map(math::s15f16_round)));
-        // Positive finite XYZ inputs can still overflow Bradford cone ratios or quantization.
-        // Refuse invalid stored adaptation rather than serializing nonfinite coefficients.
-        if chad_quantized.as_ref().is_some_and(|a| !a.iter().flatten().all(|&v| math::fits_s15f16(v)) || math::invert(a).is_none()) {
-            return Err(CmsError::InvalidArgument("chromatic adaptation must remain representable and invertible after quantization".into()));
-        }
-
-        Ok(Profile {
-            version: (4, 0x30),
-            class: ProfileClass::Display,
-            color_space: ColorSpace::Rgb,
-            pcs: Pcs::Xyz,
-            rendering_intent: Intent::RelativeColorimetric,
-            description: "Parametric Matrix/TRC".into(),
-            copyright: "".into(),
-            white_point: if is_d50 { d50 } else { white },
-            black_point: None,
-            chad: chad_quantized,
-            matrix: Some(q),
-            trc: Some(trc),
-            gray_trc: None,
-            a2b: [None, None, None],
-            b2a: [None, None, None],
-            bytes: None,
-            hash: Default::default(),
-        })
-    }
-
-    /// Builds a matrix/TRC display profile from unadapted source primaries relative to `white`.
-    ///
-    /// The unadapted `source_matrix` (whose columns sum to `white`) is chromatically adapted to PCS D50
-    /// using the Bradford transform before storage in the profile's matrix tags.
-    pub fn from_source_matrix(white: [f64; 3], source_matrix: Mat3, trc: [Curve; 3]) -> Result<Profile, CmsError> {
-        if !white.iter().all(|&c| math::fits_s15f16(c) && math::s15f16_round(c) > 0.0) {
-            return Err(CmsError::InvalidArgument("white point must remain positive and representable in ICC fixed point".into()));
-        }
-        if !source_matrix.iter().flatten().all(|&v| v.is_finite()) {
-            return Err(CmsError::InvalidArgument("matrix elements must be finite".into()));
-        }
-        if math::invert(&source_matrix).is_none() {
-            return Err(CmsError::InvalidArgument("colorant matrix must be invertible".into()));
-        }
-
-        let is_d50 = (white[0] - math::D50[0]).abs() < 1e-4 && (white[1] - math::D50[1]).abs() < 1e-4 && (white[2] - math::D50[2]).abs() < 1e-4;
-        let pcs_matrix = if is_d50 {
-            source_matrix
-        } else {
-            let adapt = math::bradford(white, math::D50);
-            math::mul(&adapt, &source_matrix)
-        };
-
-        Self::matrix_shaper(white, pcs_matrix, trc)
-    }
-
-    /// Builds a monochrome profile from a white point and tone reproduction curve.
-    pub fn gray(white: [f64; 3], trc: Curve) -> Result<Profile, CmsError> {
-        trc.validate_icc()?;
-        if !white.iter().all(|&c| math::fits_s15f16(c) && math::s15f16_round(c) > 0.0) {
-            return Err(CmsError::InvalidArgument("white point must remain positive and representable in ICC fixed point".into()));
-        }
-        let is_d50 = (white[0] - math::D50[0]).abs() < 1e-4 && (white[1] - math::D50[1]).abs() < 1e-4 && (white[2] - math::D50[2]).abs() < 1e-4;
-
-        Ok(Profile {
-            version: (4, 0x30),
-            class: ProfileClass::Display,
-            color_space: ColorSpace::Gray,
-            pcs: Pcs::Xyz,
-            rendering_intent: Intent::RelativeColorimetric,
-            description: "Parametric Gray".into(),
-            copyright: "".into(),
-            white_point: if is_d50 { math::d50_quantized() } else { white },
-            black_point: None,
-            chad: None,
-            matrix: None,
-            trc: None,
-            gray_trc: Some(trc),
-            a2b: [None, None, None],
-            b2a: [None, None, None],
-            bytes: None,
-            hash: Default::default(),
-        })
-    }
-
     /// Parses ICC profile bytes.
     pub fn parse(bytes: &[u8]) -> Result<Profile, CmsError> {
         parse::reset_budgets();
@@ -450,35 +327,6 @@ impl Profile {
         self.white_point
     }
 
-    /// An RGB view of a gray TRC profile: each of R, G, B carries the gray curve and maps to a
-    /// third of the white, so `(v, v, v)` has exactly the colour of gray `v`. Used for
-    /// composites of gray documents, which are stored as replicated RGB.
-    pub fn gray_as_rgb(&self) -> Option<Profile> {
-        let c = self.gray_trc.clone()?;
-        if self.pcs != Pcs::Xyz {
-            return None;
-        }
-        let w = math::D50;
-        let m = [[w[0] / 3.0; 3], [w[1] / 3.0; 3], [w[2] / 3.0; 3]];
-        let mut p = self.clone();
-        p.color_space = ColorSpace::Rgb;
-        p.description = format!("{} (as RGB)", self.description);
-        p.matrix = Some(m);
-        p.trc = Some([c.clone(), c.clone(), c]);
-        p.gray_trc = None;
-        // The gray LUTs take one input channel; this profile is the matrix/TRC model above.
-        p.a2b = Default::default();
-        p.b2a = Default::default();
-        p.bytes = None;
-        p.hash = Default::default();
-        Some(p)
-    }
-
-    /// `true` for matrix/TRC RGB or gray TRC profiles without LUTs.
-    pub fn is_matrix_shaper(&self) -> bool {
-        self.a2b.iter().all(Option::is_none) && (self.matrix.is_some() && self.trc.is_some() || self.gray_trc.is_some())
-    }
-
     /// Whether colours can be converted into this profile for every intent. Input profiles with
     /// only AToB tables (Apple's Wide Color Sharing Profile on iPhone photos) can't: they
     /// describe a source but have no PCS → device path.
@@ -493,18 +341,6 @@ impl Profile {
             Intent::Saturation => 2,
         };
         luts[i].as_ref().or(luts[0].as_ref())
-    }
-
-    /// Whether the profile has a dedicated table for `intent` (matrix profiles support every
-    /// intent colorimetrically).
-    pub fn supports_intent(&self, intent: Intent, input: bool) -> bool {
-        let luts = if input { &self.a2b } else { &self.b2a };
-        let i = match intent {
-            Intent::Perceptual => 0,
-            Intent::RelativeColorimetric | Intent::AbsoluteColorimetric => 1,
-            Intent::Saturation => 2,
-        };
-        luts[i].is_some() || luts.iter().all(Option::is_none)
     }
 
     /// Stages mapping normalised device values to the float PCS.

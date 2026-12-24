@@ -367,6 +367,8 @@ pub struct PageSession {
     /// prepared, so one click on grouped text starts editing it.
     pub(crate) grouped_text_click: Option<(usize, [f64; 2])>,
     pub line_editor: Option<crate::edit_text_ui::LineEditor>,
+    /// Edit text: the press on the letters of a closed paragraph, which opens with it.
+    pub(crate) stroke: Option<crate::edit_text_ui::Stroke>,
     /// The paragraph editor whose edit was just queued. It opens again with its typing if the
     /// edit fails, as a refused form field does.
     pub(crate) applied_editor: Option<crate::edit_text_ui::LineEditor>,
@@ -387,6 +389,14 @@ pub struct PageSession {
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
     /// The keys pressed in the text being edited that ask for a format, until they are done.
     pub(crate) format_keys: Vec<crate::format_text_ui::keys::FormatKey>,
+    /// The page is to have the keyboard.
+    pub(crate) wants_keys: bool,
+    /// A command whose key the page's tool was given.
+    pub(crate) run: Option<&'static str>,
+    /// The text selected on the page, as Format text formats it, and what that was worked out from.
+    pub(crate) chosen: Option<crate::format_text_ui::chosen::Choice>,
+    pub(crate) kept: Option<crate::format_text_ui::chosen::Kept>,
+    pub(crate) read_letters: Option<crate::format_text_ui::chosen::Read>,
     /// Format painter on this page.
     pub(crate) brush: crate::format_text_ui::painter::Brush,
     /// The text in the font the font list is on.
@@ -482,6 +492,7 @@ impl PageSession {
             marks_across_pages: None,
             edit_lines: HashMap::new(),
             grouped_text_click: None,
+            stroke: None,
             line_editor: None,
             applied_editor: None,
             pending_text_open: None,
@@ -491,6 +502,11 @@ impl PageSession {
             open_reread: None,
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
+            wants_keys: false,
+            run: None,
+            chosen: None,
+            kept: None,
+            read_letters: None,
             brush: Default::default(),
             font_preview: Default::default(),
             text_background: Default::default(),
@@ -559,6 +575,8 @@ pub enum ViewAction {
     CameraLevel,
     /// After Enhance page: leave the tool for this command (Crop pages, Organize pages).
     CameraNext(&'static str),
+    /// Run this command.
+    Run(&'static str),
     /// The find bar's Replace (the highlighted match) or Replace all.
     Replace {
         all: bool,
@@ -628,6 +646,7 @@ impl DocView {
     /// that were already completed before cancellation.
     pub(crate) fn cancel_pointer_gestures(&mut self, ctx: &egui::Context) {
         self.session.comments.tool.cancel_drawing();
+        self.session.stroke = None;
         self.cancel_page_drags(ctx);
         craft::ui::primitives::cancel_press_of(ctx, page_parts::control_id(self.view_key()));
     }
@@ -1043,9 +1062,10 @@ fn page_parts_of(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSessi
         }
         // A picture being cropped holds every press on its page: its paragraphs and added text take none there.
         let cropping = session.image_selection.as_ref().filter(|s| s.crop.is_some()).map(|s| s.page);
+        let pressed = ui.input(|i| i.pointer.press_origin().or(i.pointer.latest_pos()));
         for placed in body.pages.iter().filter(|placed| Some(placed.page) != cropping) {
             if cx.can_modify && matches!(cx.tool, QuickTool::EditText | QuickTool::AddText) {
-                parts.extend(crate::edit_text_ui::page_parts(session, cx.doc, placed.page, placed, geo, cx.tool == QuickTool::AddText));
+                parts.extend(crate::edit_text_ui::page_parts(session, cx.doc, placed, geo, cx.tool, pressed));
             }
         }
         for placed in body.pages.iter().filter(|placed| Some(placed.page) != cropping) {
@@ -1424,7 +1444,7 @@ fn page_before(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallb
             background_context(ui, session, cx, body, request.at);
         }
         out.context = reply.context;
-        out.back_to_select = finish.back_to_select;
+        out.back_to_select = finish.back_to_select | session.objects.take_leave();
         out.snapshot = finish.snapshot;
         // Set Page Boxes opens on the current page: the page double-clicked becomes it first.
         if let Some(page) = finish.open_boxes {
@@ -1507,7 +1527,7 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
             crate::edit_text_ui::picture_controls(ui, body, session, cx.doc, cx.info, geo),
             crate::object_ui::object_controls(ui, body, session, cx.info, parts_out.press.as_slice(), geo),
             crate::content_ui::content_controls(ui, body, session, cx.doc, added_hovered, cx.view_key),
-            crate::edit_text_ui::paragraph_controls(ui, body, session, cx.doc, parts_out, geo, cx.tool == QuickTool::AddText),
+            crate::edit_text_ui::paragraph_controls(ui, body, session, cx.doc, parts_out, geo, cx.tool),
         ];
         // One edit per pass, the first control's that made one, as each control's own `or` keeps its first.
         if let Some(edit) = edits.into_iter().flatten().next() {
@@ -1861,6 +1881,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         rotation: state.rotation,
         viewport: Rect::NOTHING,
         view: CanvasView::new(Rect::NOTHING, craft::behavior::kurbo::Point::ORIGIN, 1.0),
+        current: state.current,
         button_held: false,
         text_style: &app.text_style,
         text_font_page: app.text_font_page,
@@ -1977,12 +1998,17 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     if out.scrolled {
         view.end_find_following();
     }
+    // Edit text was taken in hand: Tab goes from paragraph to paragraph, so the page has the keyboard.
+    if std::mem::take(&mut view.session.wants_keys) && view.session.line_editor.is_none() && view.session.content.draft.is_none() {
+        focus::request(ui.ctx(), FocusTarget::Id(out.canvas.response.id));
+    }
     // Full screen shows the page alone, so its keys are the page's: with nothing else holding the keyboard, the page
     // view takes it, and the presenter's keys reach the running tool.
     if presenting && ui.ctx().memory(|m| m.focused()).is_none() {
         focus::request(ui.ctx(), FocusTarget::Id(out.canvas.response.id));
     }
-    if let Some(action) = body_out.action.take() {
+    let run = view.session.run.take().map(ViewAction::Run);
+    if let Some(action) = body_out.action.take().or(run) {
         view.pending_action = Some(action);
     }
     match view.session.pending_page.take() {
@@ -2131,10 +2157,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     let mut image_action = pick.image;
     match pick.canvas {
         Some(comments::CanvasAction::Edit(e)) => app.views[index].session.pending_edit = Some(*e),
-        Some(comments::CanvasAction::OpenComments) => {
-            app.comments_panel_closed = false;
-            crate::side_panels::set_panel_visible(app, RightPanel::Comments.into(), true);
-        }
+        Some(comments::CanvasAction::OpenComments) => crate::side_panels::set_panel_visible(app, RightPanel::Comments.into(), true),
         Some(comments::CanvasAction::Command(id)) => {
             app.execute(ui.ctx(), id);
         }

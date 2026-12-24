@@ -88,6 +88,3 @@ pub struct BuildingBlock {
 
 /// The gallery Quick Parts saves to (`w:gallery w:val="docParts"`).
 pub const QUICK_PARTS_GALLERY: &str = "docParts";
-
-/// The AutoText gallery (`w:gallery w:val="autoTxt"`).
-pub const AUTO_TEXT_GALLERY: &str = "autoTxt";

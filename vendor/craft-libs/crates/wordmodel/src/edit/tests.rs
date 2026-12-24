@@ -27,17 +27,6 @@ fn paths_between_matches_every_path_filtered() {
 }
 
 #[test]
-fn split_and_join() {
-    let mut d = doc(&["Hello world"]);
-    let p = d.split_paragraph(&Pos::body(0, 5)).unwrap();
-    assert_eq!(p, Pos::body(1, 0));
-    assert_eq!(d.plain_text(StoryRef::Body), "Hello\n world");
-    let at = d.delete_range(&Pos::body(0, 5), &Pos::body(1, 0)).unwrap();
-    assert_eq!(at, Pos::body(0, 5));
-    assert_eq!(d.plain_text(StoryRef::Body), "Hello world");
-}
-
-#[test]
 fn delete_range_with_bad_end_leaves_document_unchanged() {
     let mut d = doc(&["one", "two", "three"]);
     let before = d.plain_text(StoryRef::Body);
@@ -104,20 +93,6 @@ fn format_across() {
     assert_eq!(p1.props_of_char(2).bold, None);
 }
 
-#[test]
-fn copy_paste_round_trip() {
-    let mut d = doc(&["alpha", "beta", "gamma"]);
-    let f = d.copy_range(&Pos::body(0, 2), &Pos::body(2, 3));
-    assert_eq!(f.plain_text(), "pha\nbeta\ngam");
-    let end = d.insert_fragment(&Pos::body(2, 5), &f).unwrap();
-    assert_eq!(d.plain_text(StoryRef::Body), "alpha\nbeta\ngammapha\nbeta\ngam");
-    assert_eq!(end, Pos::body(4, 3));
-    let one = Fragment::from_text("XY");
-    let e = d.insert_fragment(&Pos::body(0, 0), &one).unwrap();
-    assert_eq!(e, Pos::body(0, 2));
-    assert!(d.plain_text(StoryRef::Body).starts_with("XYalpha"));
-}
-
 /// The first paragraph of the deepest cell, following the first table at each level.
 fn deepest(d: &Document) -> Path {
     let (mut path, mut blocks) = (Vec::new(), &d.body);
@@ -131,17 +106,6 @@ fn deepest(d: &Document) -> Path {
 
 fn body_height(d: &Document) -> usize {
     d.body.iter().filter_map(|b| if let Block::Table(t) = &**b { Some(table_height(t)) } else { None }).max().unwrap_or(0)
-}
-
-/// How many times `c` is in `blocks`, the deepest cells too.
-fn count(blocks: &[Arc<Block>], c: char) -> usize {
-    blocks
-        .iter()
-        .map(|b| match &**b {
-            Block::Para(p) => p.text.matches(c).count(),
-            Block::Table(t) => t.rows.iter().flat_map(|r| &r.cells).map(|cell| count(&cell.blocks, c)).sum(),
-        })
-        .sum()
 }
 
 #[test]
@@ -167,24 +131,6 @@ fn tables_nest_at_most_max_table_depth() {
     assert_eq!(body_height(&d), MAX_TABLE_DEPTH);
 }
 
-#[test]
-fn pasting_a_table_into_its_own_cell_stops_at_max_table_depth() {
-    // #1596: copy everything and paste it into the deepest cell, again and again: each round
-    // doubled the nesting, until saving, copying or closing the document overflowed the stack.
-    let mut d = doc(&["x", ""]);
-    d.insert_block(StoryRef::Body, &Path::top(1), Block::Table(Table::new(1, 1, 100.0))).unwrap();
-    d.insert_text(&Pos { story: StoryRef::Body, path: Path(vec![1, 0, 0, 0]), off: 0 }, "a", &CharProps::default()).unwrap();
-    for _ in 0..8 {
-        let all = d.copy_range(&Pos::body(0, 0), &Pos::body(d.body.len() - 1, 0));
-        let at = deepest(&d);
-        let off = d.para(StoryRef::Body, &at).map_or(0, Paragraph::len);
-        d.insert_fragment(&Pos { story: StoryRef::Body, path: at, off }, &all).unwrap();
-    }
-    assert_eq!(body_height(&d), MAX_TABLE_DEPTH);
-    // Nothing is lost: every copy's text is there, below the limit as paragraphs.
-    assert_eq!((count(&d.body, 'x'), count(&d.body, 'a')), (256, 256));
-}
-
 fn text_box(d: &mut Document, pos: &Pos, text: &str) -> u32 {
     let id = d.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(text, CharProps::default()))]);
     d.insert_object(pos, box_shape(Some(id)), &CharProps::default()).unwrap();
@@ -204,145 +150,6 @@ fn box_shape(story: Option<u32>) -> InlineObject {
         freeform: None,
         effects: Default::default(),
         extra: Default::default(),
-    }
-}
-
-/// Story ids of the boxes in a body paragraph, in order.
-fn boxes_in(d: &Document, path: &Path) -> Vec<Option<u32>> {
-    let p = d.para(StoryRef::Body, path).unwrap();
-    p.objects.iter().filter_map(|o| if let InlineObject::Shape { story, .. } = o { Some(*story) } else { None }).collect()
-}
-
-#[test]
-fn pasted_text_box_gets_its_own_story() {
-    let mut d = doc(&["ab", "cd"]);
-    let id = text_box(&mut d, &Pos::body(0, 1), "Inside");
-    let f = d.copy_range(&Pos::body(0, 0), &Pos::body(0, 5));
-    assert_eq!(f.parts.keys().copied().collect::<Vec<_>>(), vec![id]);
-    // Edit the original after copying: the paste keeps the copied text.
-    d.insert_text(&Pos { story: StoryRef::Part(id), path: Path::top(0), off: 6 }, " later", &CharProps::default()).unwrap();
-    d.insert_fragment(&Pos::body(1, 2), &f).unwrap();
-    let pasted = boxes_in(&d, &Path::top(1));
-    let [Some(new)] = pasted[..] else { panic!("{pasted:?}") };
-    assert_ne!(new, id);
-    assert_eq!(d.parts.get(&new).map(|p| p.kind), Some(PartKind::TextBox));
-    assert_eq!(d.plain_text(StoryRef::Part(new)), "Inside");
-    assert_eq!(d.plain_text(StoryRef::Part(id)), "Inside later");
-    // Editing the copy leaves the original alone; a second paste is a third story.
-    d.insert_text(&Pos { story: StoryRef::Part(new), path: Path::top(0), off: 0 }, "Copy: ", &CharProps::default()).unwrap();
-    assert_eq!(d.plain_text(StoryRef::Part(id)), "Inside later");
-    d.insert_fragment(&Pos::body(1, 0), &f).unwrap();
-    let again = boxes_in(&d, &Path::top(1));
-    assert_eq!(again.len(), 2);
-    assert!(again.iter().all(|s| s.is_some_and(|s| s != id)) && again[0] != again[1], "{again:?}");
-    // Multi-paragraph pastes too.
-    let f2 = d.copy_range(&Pos::body(0, 0), &Pos::body(1, 1));
-    let before = d.parts.len();
-    d.insert_fragment(&Pos::body(1, 0), &f2).unwrap();
-    assert_eq!(d.parts.len(), before + 1);
-}
-
-#[test]
-fn text_box_pasted_into_another_document_brings_its_text() {
-    let mut src = doc(&["x"]);
-    let id = text_box(&mut src, &Pos::body(0, 1), "From the source");
-    let f = src.copy_range(&Pos::body(0, 0), &Pos::body(0, 1 + 3));
-    // The target already has a header with the same part id.
-    let mut dst = doc(&["target"]);
-    let hdr = dst.add_part(PartKind::Header, vec![para_block(Paragraph::with_text("Header text", CharProps::default()))]);
-    assert_eq!(hdr, id);
-    dst.insert_fragment(&Pos::body(0, 6), &f).unwrap();
-    let [Some(new)] = boxes_in(&dst, &Path::top(0))[..] else { panic!() };
-    assert_ne!(new, hdr);
-    assert_eq!(dst.plain_text(StoryRef::Part(new)), "From the source");
-    assert_eq!(dst.plain_text(StoryRef::Part(hdr)), "Header text");
-    // The whole body of a document, as Insert › Text from File uses it.
-    let mut dst2 = doc(&["t"]);
-    dst2.insert_fragment(&Pos::body(0, 1), &src.body_fragment()).unwrap();
-    let [Some(n2)] = boxes_in(&dst2, &Path::top(0))[..] else { panic!() };
-    assert_eq!(dst2.plain_text(StoryRef::Part(n2)), "From the source");
-}
-
-#[test]
-fn text_box_in_a_copied_table_gets_its_own_story() {
-    let mut d = doc(&["before", "after"]);
-    d.insert_block(StoryRef::Body, &Path::top(1), Block::Table(Table::new(1, 1, 200.0))).unwrap();
-    let cell = Pos { story: StoryRef::Body, path: Path(vec![1, 0, 0, 0]), off: 0 };
-    let id = text_box(&mut d, &cell, "In a cell");
-    let f = d.copy_range(&Pos::body(0, 0), &Pos::body(2, 5));
-    assert!(f.parts.contains_key(&id));
-    d.insert_fragment(&Pos::body(2, 5), &f).unwrap();
-    let ids: Vec<u32> = d
-        .para_paths(StoryRef::Body)
-        .iter()
-        .filter_map(|p| d.para(StoryRef::Body, p))
-        .flat_map(|p| p.objects.iter())
-        .filter_map(|o| if let InlineObject::Shape { story, .. } = o { *story } else { None })
-        .collect();
-    assert_eq!(ids.len(), 2, "{ids:?}");
-    assert_ne!(ids[0], ids[1]);
-    assert!(ids.iter().all(|i| d.plain_text(StoryRef::Part(*i)) == "In a cell"));
-}
-
-#[test]
-fn fragment_without_parts_never_shows_an_unrelated_story() {
-    let mut d = doc(&["x"]);
-    let hdr = d.add_part(PartKind::Header, Vec::new());
-    let own = d.add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text("Mine", CharProps::default()))]);
-    let mut p = Paragraph::new();
-    p.insert_object(0, box_shape(Some(hdr)), &CharProps::default()).unwrap();
-    p.insert_object(0, box_shape(Some(own)), &CharProps::default()).unwrap();
-    p.insert_object(0, box_shape(Some(999)), &CharProps::default()).unwrap();
-    let f = Fragment { blocks: vec![Block::Para(p)], ..Default::default() };
-    d.insert_fragment(&Pos::body(0, 1), &f).unwrap();
-    let got = boxes_in(&d, &Path::top(0));
-    assert_eq!(got.len(), 3);
-    assert_eq!(got[0], None, "missing story");
-    let Some(copy) = got[1] else { panic!("{got:?}") };
-    assert_ne!(copy, own);
-    assert_eq!(d.plain_text(StoryRef::Part(copy)), "Mine");
-    assert_eq!(got[2], None, "a header isn't a text box");
-}
-
-#[test]
-fn self_nested_text_box_paste_is_bounded() {
-    let mut d = doc(&["x"]);
-    let id = text_box(&mut d, &Pos::body(0, 1), "loop");
-    // The box contains a box showing itself.
-    d.insert_object(&Pos { story: StoryRef::Part(id), path: Path::top(0), off: 0 }, box_shape(Some(id)), &CharProps::default()).unwrap();
-    let f = d.copy_range(&Pos::body(0, 0), &Pos::body(0, 1 + 3));
-    let before = d.parts.len();
-    d.insert_fragment(&Pos::body(0, 0), &f).unwrap();
-    let added = d.parts.len() - before;
-    // The copy's inner box would show the story being copied: a cycle, so it gets none.
-    assert_eq!(added, 1);
-}
-
-/// A fragment whose body is one paragraph of `refs` text boxes all showing story 1.
-fn fan_out(story: Vec<Arc<Block>>, refs: usize) -> Fragment {
-    let mut p = Paragraph::new();
-    for _ in 0..refs {
-        p.insert_object(0, box_shape(Some(1)), &CharProps::default()).unwrap();
-    }
-    let mut parts = BTreeMap::new();
-    parts.insert(1, crate::Part { kind: PartKind::TextBox, blocks: story, body: Default::default() });
-    Fragment { blocks: vec![Block::Para(p)], parts }
-}
-
-#[test]
-fn pasted_boxes_share_the_blocks_they_need_not_copy() {
-    let big = para_block(Paragraph::with_text(&"x".repeat(100_000), CharProps::default()));
-    let f = fan_out(vec![big.clone()], 3);
-    let mut d = doc(&["x"]);
-    d.insert_fragment(&Pos::body(0, 1), &f).unwrap();
-    let got = boxes_in(&d, &Path::top(0));
-    assert_eq!(got.len(), 3);
-    let ids: Vec<u32> = got.into_iter().flatten().collect();
-    assert_eq!(ids.len(), 3, "each box has a story");
-    assert!(ids.windows(2).all(|w| w[0] != w[1]), "stories of their own: {ids:?}");
-    for id in ids {
-        let b = d.parts[&id].blocks.first().unwrap();
-        assert!(Arc::ptr_eq(b, &big), "no text box inside: shared, not copied");
     }
 }
 
@@ -374,98 +181,6 @@ fn a_box_over_the_budget_leaves_later_smaller_boxes_their_stories() {
 }
 
 #[test]
-fn many_boxes_sharing_one_story_paste_with_their_text() {
-    // Review of #3874: a document converted from PDF has thousands of boxes showing story
-    // data they share. 64 boxes x a 1 MiB block is 64 MiB counted per box (over the 32 MiB
-    // cap) but the block is shared, not copied, so every box keeps its text.
-    let big = para_block(Paragraph::with_text(&"x".repeat(1 << 20), CharProps::default()));
-    let f = fan_out(vec![big.clone()], 64);
-    let mut d = doc(&["x"]);
-    let (_, warned) = crate::test_log::warnings(|| d.insert_fragment(&Pos::body(0, 1), &f).unwrap());
-    assert!(!warned.iter().any(|w| w.contains("text boxes are left empty")), "{warned:?}");
-    let ids: Vec<u32> = boxes_in(&d, &Path::top(0)).into_iter().flatten().collect();
-    assert_eq!(ids.len(), 64, "every box keeps a story");
-    for id in ids {
-        let b = d.parts[&id].blocks.first().unwrap();
-        assert!(Arc::ptr_eq(b, &big), "shared, so not charged per box");
-        assert_eq!(d.parts[&id].blocks.len(), 1);
-    }
-}
-
-#[test]
-fn pasted_box_copies_are_capped_in_bytes() {
-    // Story 1 is a 1 MiB paragraph that holds a text box itself, so each box showing it needs
-    // its own copy; 64 of them used to copy 64 MiB.
-    let mut p = Paragraph::with_text(&"x".repeat(1 << 20), CharProps::default());
-    p.insert_object(0, box_shape(Some(999)), &CharProps::default()).unwrap();
-    let f = fan_out(vec![para_block(p)], 64);
-    let mut d = doc(&["x"]);
-    let before = d.parts.len();
-    let (_, warned) = crate::test_log::warnings(|| d.insert_fragment(&Pos::body(0, 1), &f).unwrap());
-    let added = d.parts.len() - before;
-    // The boxes left empty are said to be, once for the paste (review of #3874).
-    let empty: Vec<_> = warned.iter().filter(|w| w.contains("text boxes are left empty")).collect();
-    assert_eq!(empty.len(), 1, "{warned:?}");
-    assert!(empty[0].starts_with(&format!("paste: {} text boxes", 64 - added)), "{empty:?}");
-    let copied: usize = d.parts.values().flat_map(|p| p.blocks.iter()).map(|b| if let Block::Para(p) = &**b { p.text.len() } else { 0 }).sum();
-    assert!((1..64).contains(&added), "{added}");
-    assert!(copied <= MAX_PASTED_BOX_BYTES, "{copied}");
-    // The boxes past the cap keep no story rather than a shared one.
-    let got = boxes_in(&d, &Path::top(0));
-    assert_eq!(got.iter().flatten().count(), added);
-}
-
-#[test]
-fn pasted_box_copies_count_the_formatting_they_copy() {
-    // A story holding a text box and a run whose font name is 1 MiB: each copy clones the
-    // formatting too, so 64 copies used to copy 64 MiB of it past the 32 MiB cap.
-    let props = CharProps { font: Some("f".repeat(1 << 20)), ..CharProps::default() };
-    let mut p = Paragraph::with_text("x", props);
-    p.insert_object(0, box_shape(Some(999)), &CharProps::default()).unwrap();
-    let f = fan_out(vec![para_block(p)], 64);
-    let mut d = doc(&["x"]);
-    let before = d.parts.len();
-    d.insert_fragment(&Pos::body(0, 1), &f).unwrap();
-    let added = d.parts.len() - before;
-    let font = |p: &Paragraph| p.runs.iter().map(|r| r.props.font.as_ref().map_or(0, String::len)).sum::<usize>();
-    let copied: usize = d.parts.values().flat_map(|p| p.blocks.iter()).map(|b| if let Block::Para(p) = &**b { font(p) } else { 0 }).sum();
-    assert!((1..64).contains(&added), "{added}");
-    assert!(copied <= MAX_PASTED_BOX_BYTES, "{copied}");
-}
-
-#[test]
-fn pasted_box_copies_count_the_objects_they_copy() {
-    // #3614 review: a story holding a text box and a 1 MiB kept-for-round-trip object costs
-    // the object's XML too, not only its slot: 64 copies used to copy 64 MiB of it.
-    let mut p = Paragraph::with_text("x", CharProps::default());
-    p.insert_object(0, box_shape(Some(999)), &CharProps::default()).unwrap();
-    let opaque = InlineObject::Opaque { format: "docx".into(), xml: "x".repeat(1 << 20), text: String::new() };
-    p.insert_object(0, opaque, &CharProps::default()).unwrap();
-    let f = fan_out(vec![para_block(p)], 64);
-    let mut d = doc(&["x"]);
-    let before = d.parts.len();
-    d.insert_fragment(&Pos::body(0, 1), &f).unwrap();
-    let added = d.parts.len() - before;
-    let xml = |o: &InlineObject| if let InlineObject::Opaque { xml, .. } = o { xml.len() } else { 0 };
-    let copied: usize =
-        d.parts.values().flat_map(|p| p.blocks.iter()).map(|b| if let Block::Para(p) = &**b { p.objects.iter().map(xml).sum() } else { 0 }).sum();
-    assert!((1..64).contains(&added), "{added}");
-    assert!(copied <= MAX_PASTED_BOX_BYTES, "{copied}");
-    // Nested group members and equations count too.
-    let member = |obj| crate::para::GroupChild { x: 0.0, y: 0.0, obj };
-    let deep = InlineObject::Opaque { format: String::new(), xml: "y".repeat(5000), text: String::new() };
-    let inner = InlineObject::Group { w: 1.0, h: 1.0, float: Default::default(), ch_w: 1.0, ch_h: 1.0, children: vec![member(deep)], canvas: None };
-    let outer = InlineObject::Group { w: 1.0, h: 1.0, float: Default::default(), ch_w: 1.0, ch_h: 1.0, children: vec![member(inner)], canvas: None };
-    assert!(object_cost(&outer) >= 5000);
-    let eq = InlineObject::Equation {
-        linear: String::new(),
-        display: false,
-        math: crate::math::Math { nodes: crate::math::parse_linear(&"z".repeat(5000)), ..Default::default() },
-    };
-    assert!(object_cost(&eq) >= 5000);
-}
-
-#[test]
 fn tables_in_paths() {
     let mut d = doc(&["before", "after"]);
     d.insert_block(StoryRef::Body, &Path::top(1), Block::Table(Table::new(2, 2, 200.0))).unwrap();
@@ -484,47 +199,11 @@ fn tables_in_paths() {
     assert_eq!(Path(vec![1, 0, 1, 0]).cell(), Some((Path::top(1), 0, 1)));
 }
 
-fn para(text: &str) -> Block {
-    Block::Para(Paragraph::with_text(text, CharProps::default()))
-}
-
-#[test]
-fn appended_pieces_are_each_followed_by_one_paragraph_mark() {
-    let mut spike = Fragment::default();
-    spike.append_piece(Fragment { blocks: vec![para("a")], ..Default::default() });
-    spike.append_piece(Fragment { blocks: vec![para("b")], ..Default::default() });
-    assert_eq!(spike.plain_text(), "a\nb\n");
-    // A piece that already ends with its paragraph mark gets no second one.
-    let mut spike = Fragment::default();
-    spike.append_piece(Fragment { blocks: vec![para("a"), para("")], ..Default::default() });
-    assert_eq!(spike.plain_text(), "a\n");
-    spike.append_piece(Fragment { blocks: vec![para("b"), para("c")], ..Default::default() });
-    assert_eq!(spike.plain_text(), "a\nb\nc\n");
-}
-
-#[test]
-fn appended_pieces_keep_their_own_text_boxes() {
-    // Two documents give their first text box the same id.
-    let mut one = doc(&["x"]);
-    let id1 = text_box(&mut one, &Pos::body(0, 1), "One");
-    let mut two = doc(&["y"]);
-    let id2 = text_box(&mut two, &Pos::body(0, 1), "Two");
-    assert_eq!(id1, id2);
-    let mut spike = Fragment::default();
-    spike.append_piece(one.copy_range(&Pos::body(0, 0), &Pos::body(0, 1 + 3)));
-    spike.append_piece(two.copy_range(&Pos::body(0, 0), &Pos::body(0, 1 + 3)));
-    let mut dst = doc(&[""]);
-    dst.insert_fragment(&Pos::body(0, 0), &spike).unwrap();
-    let texts: Vec<String> = [0, 1].iter().flat_map(|i| boxes_in(&dst, &Path::top(*i))).map(|b| dst.plain_text(StoryRef::Part(b.unwrap()))).collect();
-    assert_eq!(texts, ["One", "Two"]);
-}
-
 #[test]
 fn bad_positions_error() {
     let mut d = doc(&["é"]);
     assert!(d.insert_text(&Pos::body(0, 1), "x", &CharProps::default()).is_err());
     assert!(d.insert_text(&Pos::body(5, 0), "x", &CharProps::default()).is_err());
-    assert!(d.split_paragraph(&Pos::body(0, 99)).is_err());
     let c = d.clamp(&Pos::body(9, 9));
     assert_eq!(c, Pos::body(0, 2));
     assert!(d.delete_range(&Pos { story: StoryRef::Part(3), path: Path::top(0), off: 0 }, &Pos::body(0, 0)).is_err());

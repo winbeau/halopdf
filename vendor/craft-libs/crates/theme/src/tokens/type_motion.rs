@@ -130,8 +130,10 @@ impl TypeTokens {
 /// Shadows of floating surfaces.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ElevationTokens {
-    /// Popups, menus and dialogs (PhotoCraft's dialogs are popup frames).
+    /// Popups and menus.
     pub popup: Elevation,
+    /// Dialogs, in `surface.dialog_shadow`'s alpha.
+    pub dialog: Elevation,
     /// Floating windows, panels and toolbars: PhotoCraft's `window_shadow`.
     pub floating: Elevation,
     /// Knobs on a track (`surface.knob`); level 0 in bevel themes, whose bevel draws the relief.

@@ -348,42 +348,6 @@ fn regen_coated_fogra39() {
     eprintln!("wrote {} bytes in {:?}", bytes.len(), t.elapsed());
 }
 
-/// Names [`Builtin::stand_in_for`] maps to [`Builtin::CoatedFogra39`] (all 330 % profiles).
-const FOGRA39_STAND_IN_NAMES: [&str; 3] = ["Coated FOGRA39 (ISO 12647-2:2004)", "Coated FOGRA39", "ISO Coated v2 (ECI)"];
-
-/// Total ink of every separation through a stand-in stays within the named profiles' 330 %
-/// limit: a 33³ sRGB grid, with BPC, for each intent the profile has tables for.
-#[test]
-fn stand_in_separations_respect_the_ink_limit() {
-    const N: usize = 33;
-    const LIMIT: f32 = 3.30 + 0.005;
-    let grid: Vec<f32> = (0..N * N * N).flat_map(|i| [i / (N * N), i / N % N, i % N].map(|v| v as f32 / (N - 1) as f32)).collect();
-    for name in FOGRA39_STAND_IN_NAMES {
-        let cmyk = Builtin::stand_in_for(name).unwrap().profile();
-        for intent in [Intent::Perceptual, Intent::RelativeColorimetric, Intent::Saturation] {
-            let t = Transform::new(Builtin::Srgb.profile(), cmyk, intent, true).unwrap();
-            let mut out = vec![0.0f32; N * N * N * 4];
-            t.convert_f32(&grid, 3, &mut out, 4, false).unwrap();
-            let (i, max) = out
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|c| c.iter().sum::<f32>())
-                .enumerate()
-                .fold((0, 0.0f32), |m, (i, s)| if s > m.1 { (i, s) } else { m });
-            eprintln!("{name}, {intent:?}: max total ink {:.2} % at sRGB {:?}", max * 100.0, &grid[i * 3..i * 3 + 3]);
-            assert!(max <= LIMIT, "{name}, {intent:?}: total ink {max} at sRGB {:?}", &grid[i * 3..i * 3 + 3]);
-
-            // sRGB black, the darkest separation (reviewed with perceptual: 329.75 %).
-            let mut black = [0.0f32; 4];
-            t.eval(&[0.0, 0.0, 0.0], &mut black).unwrap();
-            let total: f32 = black.iter().sum();
-            eprintln!("{name}, {intent:?}: sRGB black → {black:?}, total {:.2} %", total * 100.0);
-            assert!(total <= LIMIT, "{name}, {intent:?}: sRGB black total ink {total}");
-        }
-    }
-}
-
 /// sRGB patches and their separations by the reference application (Convert to Profile to
 /// Coated FOGRA39, dither on), CMYK % per intent: relative + BPC, relative, perceptual,
 /// saturation, absolute. Measured for storytold/photocraft#14267.

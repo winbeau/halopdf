@@ -74,19 +74,6 @@ fn clamp(v: f32, lo: f32, hi: f32, dflt: f32) -> f32 {
     if v.is_finite() { v.clamp(lo, hi) } else { dflt }
 }
 
-/// The outer-shadow presets (no perspective shadows): id, label.
-pub const SHADOW_PRESETS: [(&str, &str); 9] = [
-    ("offsetBottomRight", "Offset: Bottom Right"),
-    ("offsetBottom", "Offset: Bottom"),
-    ("offsetBottomLeft", "Offset: Bottom Left"),
-    ("offsetRight", "Offset: Right"),
-    ("offsetCenter", "Offset: Center"),
-    ("offsetLeft", "Offset: Left"),
-    ("offsetTopRight", "Offset: Top Right"),
-    ("offsetTop", "Offset: Top"),
-    ("offsetTopLeft", "Offset: Top Left"),
-];
-
 impl Shadow {
     /// A preset by id (see [`SHADOW_PRESETS`]).
     pub fn preset(id: &str) -> Option<Shadow> {
@@ -123,20 +110,12 @@ impl Shadow {
         let a = s.angle.to_radians();
         (s.distance * a.cos(), s.distance * a.sin())
     }
-    /// Opacity 0..1.
-    pub fn opacity(&self) -> f32 {
-        1.0 - self.sanitized().transparency / 100.0
-    }
 }
 
 impl Glow {
     /// Finite, in range.
     pub fn sanitized(self) -> Glow {
         Glow { color: self.color, size: clamp(self.size, 0.0, MAX_GLOW, 0.0), transparency: clamp(self.transparency, 0.0, 100.0, 60.0) }
-    }
-    /// Opacity 0..1.
-    pub fn opacity(&self) -> f32 {
-        1.0 - self.sanitized().transparency / 100.0
     }
 }
 
@@ -172,48 +151,9 @@ impl ShapeEffects {
     }
 }
 
-/// Bands approximating a blurred edge: `(grow, alpha)` pairs. Each is a copy of the silhouette
-/// grown outward by `grow` points (negative shrinks it), filled with opacity `alpha`; overlaid in
-/// any order, in one colour, they ramp linearly from `opacity` at `from` to nothing at `to`.
-pub fn bands(from: f32, to: f32, opacity: f32) -> Vec<(f32, f32)> {
-    let (from, to) = (clamp(from, -1000.0, 1000.0, 0.0), clamp(to, -1000.0, 1000.0, 0.0));
-    let opacity = clamp(opacity, 0.0, 1.0, 0.0);
-    if opacity <= 0.0 {
-        return Vec::new();
-    }
-    let span = (to - from).max(0.0);
-    if span < 0.25 {
-        return vec![((from + to) / 2.0, opacity)];
-    }
-    let n = ((span / 1.5).ceil() as usize).clamp(3, 12);
-    let nf = n as f32;
-    (1..=n)
-        .map(|m| {
-            // The m-th band from the outside: after it, coverage is opacity·m/n.
-            let grow = to - span * (m as f32 - 0.5) / nf;
-            let before = 1.0 - opacity * (m as f32 - 1.0) / nf;
-            let after = 1.0 - opacity * m as f32 / nf;
-            let alpha = if before > 0.0 { 1.0 - after / before } else { 1.0 };
-            (grow, alpha.clamp(0.0, 1.0))
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bands_ramp_to_the_requested_opacity() {
-        for (from, to, o) in [(-2.0, 2.0, 0.4), (-5.0, 0.0, 1.0), (0.0, 8.0, 0.6)] {
-            let b = bands(from, to, o);
-            assert!(b.iter().all(|(g, a)| *g > from && *g < to && (0.0..=1.0).contains(a)));
-            let covered = 1.0 - b.iter().map(|(_, a)| 1.0 - a).product::<f32>();
-            assert!((covered - o).abs() < 1e-4, "{covered} vs {o}");
-        }
-        assert_eq!(bands(0.0, 0.0, 0.5), vec![(0.0, 0.5)]);
-        assert!(bands(f32::NAN, f32::INFINITY, f32::NAN).is_empty());
-    }
 
     #[test]
     fn hostile_numbers_are_clamped() {

@@ -160,8 +160,8 @@ impl Item {
         item
     }
 
-    /// The tooltip: the full name, to which the framework adds the shortcut, and what the button does; for one that is
-    /// off, why. A command that is off says so below that.
+    /// The tooltip: the full name, to which the framework adds the shortcut, what the button does, and why it is off. A
+    /// command that is off says that itself.
     fn tip(&self) -> TooltipSpec {
         let name = self.keyed.clone().unwrap_or_else(|| self.full.unwrap_or(self.label).replace('\n', " "));
         let command = match &self.does {
@@ -169,9 +169,11 @@ impl Item {
             Does::Act(..) | Does::Menu(..) => None,
         };
         let about = self.about.or_else(|| command.and_then(|command| super::about::about(&command.id)));
-        let said = |more: Option<&str>| more.map_or_else(|| name.clone(), |more| format!("{name}\n{more}"));
-        let tip = TooltipSpec::new(said(about));
-        if self.off_because.is_some() { tip.disabled_text(said(self.off_because)) } else { tip }
+        let tip = TooltipSpec::new(about.map_or_else(|| name.clone(), |about| format!("{name}\n{about}")));
+        match self.off_because {
+            Some(why) => tip.reason(why),
+            None => tip,
+        }
     }
 
     /// Says `full` in the tooltip, for a label cut to one line.

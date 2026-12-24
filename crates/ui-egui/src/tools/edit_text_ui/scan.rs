@@ -119,7 +119,7 @@ impl Placed {
 
     /// Whether the draft lies over other text of the page, which the phrase `source`, one of the page's `lines`, didn't:
     /// what [`halopdf_engine::Document::text_edit_layout`] tells of a draft that isn't over a scan.
-    pub(super) fn runs_over(&self, info: &halopdf_render::PageInfo, (source, lines): &(TextBlock, Vec<TextLine>)) -> bool {
+    pub(super) fn runs_over(&self, info: &halopdf_render::PageInfo, (source, lines): &(TextBlock, std::sync::Arc<Vec<TextLine>>)) -> bool {
         let shown = |line: &TextLine| {
             let ([x0, y0], [x1, y1]) = (info.user_to_view_f64(line.rect[0], line.rect[1]), info.user_to_view_f64(line.rect[2], line.rect[3]));
             [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)].map(|v| v as f32)

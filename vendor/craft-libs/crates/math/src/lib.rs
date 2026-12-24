@@ -12,10 +12,6 @@
 //!   [`math_latex::to_latex`]), with the named symbols of [`math_symbols`].
 //! - [`omml`]: Office Math Markup, read ([`omml::read_omath`], [`omml::read_str`]) and written
 //!   ([`omml::write_equation`], [`omml::write_str`]).
-//! - [`mathml`]: presentation MathML, written ([`mathml::to_mathml`]) and read
-//!   ([`mathml::parse`], [`mathml::read`], [`mathml::to_tree`]).
-//! - [`latex_text`]: LaTeX math and the linear format converted as text, keeping the source's
-//!   spacing, for LaTeX documents ([`latex_text::latex_to_linear`], [`latex_text::linear_to_latex`]).
 //! - [`math_tree`]: the arguments of a node and a walk over every run.
 //! - [`symbol_fonts`]: text in symbol fonts (Symbol, Wingdings…) as Unicode, as OMML runs and
 //!   Word text need it.
@@ -25,7 +21,7 @@
 //! input.
 //!
 //! ```
-//! use craft_math::{math, math_latex, mathml, omml};
+//! use craft_math::{math, math_latex, omml};
 //!
 //! let tree = math::parse_linear("x=(-b±√(b^2-4ac))/2a");
 //! assert_eq!(math::to_linear(&tree), "x=(-b±√(b^2-4ac))/2a");
@@ -33,23 +29,18 @@
 //!
 //! let eq = math::Math { nodes: tree.clone(), ..Default::default() };
 //! let xml = omml::write_str("", false, &eq, None);
-//! assert_eq!(omml::read_str(&xml).map(|m| m.nodes), Some(tree.clone()));
-//!
-//! let ml = mathml::to_mathml(&tree, false, "");
-//! assert_eq!(mathml::parse(&ml).as_ref().map(mathml::to_tree), Some(tree));
+//! assert_eq!(omml::read_str(&xml).map(|m| m.nodes), Some(tree));
 //! ```
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct ReadmeExamples;
 
-pub mod latex_text;
 pub mod math;
 pub mod math_latex;
 pub mod math_linear;
 pub mod math_symbols;
 pub mod math_tree;
-pub mod mathml;
 pub mod omml;
 mod rgb;
 pub mod symbol_fonts;

@@ -98,6 +98,8 @@ pub(in crate::text) struct Layout {
     right: f64,
     /// The middle of rows that are centred, and how wide such a row may be.
     centre: Option<(f64, f64)>,
+    /// How wide a row may be of those that end at one edge and start where they happen to: they are aligned to the right.
+    to_right: Option<f64>,
     baselines: Vec<f64>,
     /// The size of the largest letters of each row.
     sizes: Vec<f64>,
@@ -147,6 +149,16 @@ impl Layout {
             let alone = if rows.len() == 1 { 2.0 * centred_reach(block, lines, crop, [0.0, 0.0]) } else { 0.0 };
             (0.5 * (block.rect[0] + block.rect[2]), widest.max(alone))
         });
+        let to_right = (centre.is_none() && first.upright() && aligned_right(&extents, size)).then(|| {
+            let least = left.iter().copied().fold(f64::MAX, f64::min);
+            told.iter().copied().fold(extents.iter().map(|e| e.1).fold(f64::MIN, f64::max) - least, f64::max)
+        });
+        // How wide a row might have been says where its edge is only when it starts at the other one.
+        if to_right.is_some() {
+            right = extents.iter().map(|e| e.1).fold(f64::MIN, f64::max);
+        } else if let Some((middle, widest)) = centre.filter(|_| rows.len() > 1) {
+            right = middle + 0.5 * widest;
+        }
         if rows.len() == 1 && first.upright() {
             // A row alone grows as far as the page's margin.
             right = right.max(crop[2] - 36.0);
@@ -214,7 +226,7 @@ impl Layout {
         // Rows that reach the edge say where it is better than the numbers beside them.
         let last = ends.iter().copied().fold(f64::MIN, f64::max);
         let right = if even == Some(true) && (right - last).abs() < even_within(size) { last } else { right };
-        Some(Layout { wraps, left, right, centre, baselines, sizes, spacing, even, full, narrow, most, marked, told: wide_told })
+        Some(Layout { wraps, left, right, centre, to_right, baselines, sizes, spacing, even, full, narrow, most, marked, told: wide_told })
     }
 
     /// Whether the rows of `block`, which this is of, are stretched to end at one edge. Where they are too few to tell, as in a
@@ -267,7 +279,7 @@ impl Layout {
         let body: Vec<f64> =
             (0..self.left.len()).filter(|r| self.wraps.get(*r).is_some_and(Option::is_some)).filter_map(|r| self.left.get(r)).copied().collect();
         let size = self.sizes.first().copied().unwrap_or(1.0);
-        self.centre.is_none() && body.first().is_none_or(|first| body.iter().all(|left| (left - first).abs() < 0.5 * size))
+        self.centre.is_none() && self.to_right.is_none() && body.first().is_none_or(|first| body.iter().all(|left| (left - first).abs() < 0.5 * size))
     }
 
     /// Where the rows may end.
@@ -340,8 +352,26 @@ impl Layout {
 
     /// How wide a row that starts at `left` may be.
     pub(super) fn room(&self, left: f64) -> f64 {
-        self.centre.map_or(self.right - left, |(_, widest)| widest)
+        self.centre.map(|(_, widest)| widest).or(self.to_right).unwrap_or(self.right - left)
     }
+
+    /// Where the rows end when they are aligned to the right.
+    pub(super) fn right_edge(&self) -> Option<f64> {
+        self.to_right.map(|_| self.right)
+    }
+}
+
+/// Whether rows of letters of `size` that take up `extents` are aligned to the right: they end at one edge, and start where they
+/// happen to. A first row that is set in over others that start at one edge says nothing of that.
+fn aligned_right(extents: &[(f64, f64)], size: f64) -> bool {
+    let apart = |at: &mut dyn Iterator<Item = f64>| {
+        let (low, high) = at.fold((f64::MAX, f64::MIN), |(low, high), at| (low.min(at), high.max(at)));
+        high - low
+    };
+    let Some(((first, _), rest)) = extents.split_first() else { return false };
+    let set_in =
+        apart(&mut rest.iter().map(|e| e.0)) < 0.5 * size && rest.first().is_some_and(|(left, _)| (0.0..4.0 * size).contains(&(first - left)));
+    !set_in && extents.len() > 1 && apart(&mut extents.iter().map(|e| e.1)) < 0.1 * size && apart(&mut extents.iter().map(|e| e.0)) > 0.5 * size
 }
 
 /// An empty marker before a row of a rewritten paragraph. `/PCHard` is a newline that was already in

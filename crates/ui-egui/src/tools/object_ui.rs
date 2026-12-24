@@ -19,6 +19,15 @@ use halopdf_render::DocInfo;
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{DocView, PageGeometry, PageSession, PageXform};
 
+/// The paragraphs Tab goes to, forward and back, each by its page and number, and what they were looked for from: the document's
+/// edits, the page shown and the paragraph whose box is selected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Beside {
+    pub(crate) from: (u64, usize, Option<(usize, usize)>),
+    pub(crate) next: Option<(usize, usize)>,
+    pub(crate) previous: Option<(usize, usize)>,
+}
+
 #[derive(Default)]
 pub(crate) struct ObjectSelection {
     generation: Option<u64>,
@@ -32,6 +41,13 @@ pub(crate) struct ObjectSelection {
     /// A paragraph (page, block) to select once the document is at hand: Esc in the inline
     /// editor asks for it, and the next `prepare` selects it.
     select_paragraph: Option<(usize, usize)>,
+    /// The box selected is the paragraph's the keyboard is on: Tab went to it, or Escape came back to it from its text. Escape
+    /// leaves the tool from there.
+    on_keys: bool,
+    /// The tool is to be put down.
+    leave: bool,
+    /// The paragraphs Tab goes to from here, forward and back.
+    pub(crate) beside: Option<Beside>,
     /// Modifiers held when a marquee drag started, so releasing Shift before the mouse button still extends.
     marquee_mods: Mods,
 }
@@ -100,6 +116,37 @@ impl ObjectSelection {
         self.selected.clear();
         self.pending = None;
         self.select_paragraph = None;
+        self.on_keys = false;
+    }
+
+    /// The page and the number of the paragraph whose box is selected by itself.
+    pub(crate) fn paragraph(&self) -> Option<(usize, usize)> {
+        let [object] = self.selected.as_slice() else { return None };
+        self.page.filter(|_| object.target.kind == ObjectKind::Text).map(|page| (page, object.target.index))
+    }
+
+    /// What the paragraph whose box is selected by itself says.
+    pub(crate) fn paragraph_text(&self) -> Option<&str> {
+        self.paragraph()?;
+        self.selected.first()?.text.as_deref()
+    }
+
+    /// The keyboard goes from paragraph to paragraph, and the box selected is where it is.
+    pub(crate) fn take_keys(&mut self) {
+        self.on_keys = true;
+    }
+
+    /// Escape on a box: whether there was one to let go. Where the keyboard goes from box to box the tool goes with it.
+    pub(crate) fn let_go(&mut self) -> bool {
+        let had = self.count() > 0;
+        self.leave = std::mem::take(&mut self.on_keys);
+        self.clear();
+        had
+    }
+
+    /// Whether the tool is to be put down ([`Self::let_go`]).
+    pub(crate) fn take_leave(&mut self) -> bool {
+        std::mem::take(&mut self.leave)
     }
 
     /// Select paragraph `block` of `page` as an object at the next `prepare`, as Acrobat does
@@ -153,17 +200,24 @@ impl ObjectSelection {
             self.clear();
             self.page = Some(page);
             self.selected.push(object);
+            self.on_keys = true;
         }
     }
 
-    /// The move of the whole selection by `offset` (user space). The selection follows it.
-    fn move_by(&mut self, page: usize, offset: [f64; 2]) -> Edit {
+    /// The move of the whole selection by `offset` (user space). The selection follows it. Recognized words are not moved
+    /// away from their picture, which the notice then says.
+    fn move_by(&mut self, doc: &Document, page: usize, offset: [f64; 2]) -> Option<Edit> {
+        if leaves_its_picture(&self.selected, &doc.text_blocks(page)) {
+            self.notice =
+                Some(tl!("These words were recognized in a picture and lie unseen over it. Select the picture too, and they move together.").into());
+            return None;
+        }
         let mut expected = self.selected.clone();
         for object in &mut expected {
             object.rect = [object.rect[0] + offset[0], object.rect[1] + offset[1], object.rect[2] + offset[0], object.rect[3] + offset[1]];
         }
         self.pending = Some(expected);
-        Edit::MoveObjects { page, objects: self.selected.iter().map(|o| o.target).collect(), offset }
+        Some(Edit::MoveObjects { page, objects: self.selected.iter().map(|o| o.target).collect(), offset })
     }
 
     /// The objects of `page` that can be selected together, as `doc.editable_objects` lists them, or
@@ -174,6 +228,18 @@ impl ObjectSelection {
         }
         self.cache.entry(page).or_insert_with(|| doc.editable_objects(page)).clone()
     }
+}
+
+/// Whether moving `objects` would take recognized text, one of the page's paragraphs `blocks`, away from the picture that shows
+/// its words: it lies there unseen, and would be found and copied where they are not.
+fn leaves_its_picture(objects: &[EditableObject], blocks: &[halopdf_engine::TextBlock]) -> bool {
+    let unseen = |o: &&EditableObject| o.target.kind == ObjectKind::Text && blocks.get(o.target.index).is_some_and(|block| block.invisible);
+    let over = |text: &EditableObject, picture: &EditableObject| {
+        let middle = [(text.rect[0] + text.rect[2]) / 2.0, (text.rect[1] + text.rect[3]) / 2.0];
+        (0..2).all(|i| (picture.rect[i]..=picture.rect[i + 2]).contains(&middle[i]))
+    };
+    let pictures: Vec<&EditableObject> = objects.iter().filter(|o| o.target.kind == ObjectKind::Image).collect();
+    objects.iter().filter(unseen).any(|text| !pictures.iter().any(|picture| over(text, picture)))
 }
 
 fn screen(xf: &PageXform, info: &DocInfo, page: usize, object: &EditableObject) -> Rect {
@@ -395,6 +461,19 @@ fn outline_path(body: &PageBody<'_>, rect: Rect) -> BezPath {
     path
 }
 
+/// Selects the box of paragraph `block` of `page` in place of what was selected: Delete removes it, the arrow keys move it and
+/// so does its frame.
+pub(crate) fn select_box(session: &mut PageSession, doc: &Document, page: usize, block: usize) {
+    let target = ObjectTarget { kind: ObjectKind::Text, index: block };
+    let object = session.objects.inventory(doc, page).ok().and_then(|objects| objects.into_iter().find(|o| o.target == target));
+    let Some(object) = object else { return };
+    session.objects.clear();
+    session.objects.page = Some(page);
+    session.objects.selected.push(object);
+    leave_single(session);
+    session.pending_page = Some((page, None));
+}
+
 /// The paragraph open for typing on `page` with no changes yet: its frame takes hold of the box.
 fn open_block(session: &PageSession, page: usize) -> Option<usize> {
     session.line_editor.as_ref().filter(|e| e.page == page && !e.has_changes()).map(|e| e.block)
@@ -429,20 +508,26 @@ pub(crate) fn object_controls(
                 _ => None,
             })
             .unwrap_or(Vec2::ZERO);
-        let rects: Vec<Rect> = s.selected.iter().map(|o| screen(&xf, info, page, o)).collect();
+        // A paragraph's is the box it has while it is closed.
+        let of_object = |o: &EditableObject| match o.target.kind {
+            ObjectKind::Text => crate::edit_text_ui::paragraph_box(&xf, info, page, o.rect),
+            _ => screen(&xf, info, page, o),
+        };
+        let rects: Vec<Rect> = s.selected.iter().map(of_object).collect();
         let shown: Vec<BezPath> = rects.iter().map(|r| outline_path(body, r.translate(offset))).collect();
-        SelectionOutline::solid(tl!("Selected object"), &shown).color(accent_ink(ui, 1.0)).show(ui);
+        // Heavier than the outline every paragraph has.
+        SelectionOutline::solid(tl!("Selected object"), &shown).show_at(ui, body.rect);
         if rects.len() > 1 {
             let union = rects.iter().fold(Rect::NOTHING, |u, r| u.union(*r)).translate(offset).expand(4.0);
             let group = [outline_path(body, union)];
-            SelectionOutline::faint(tl!("Selected objects"), &group).color(accent_ink(ui, 1.0)).show(ui);
+            SelectionOutline::faint(tl!("Selected objects"), &group).color(accent_ink(ui, 1.0)).show_at(ui, body.rect);
         }
     }
     None
 }
 
 /// The parts of the objects selected together on each page shown: one per object that a drag moves, and the frame
-/// band of the paragraph open for typing. [`object_controls`] draws their outlines and [`objects_press`] takes their
+/// band of the paragraph open for typing or selected by itself. [`object_controls`] draws their outlines and [`objects_press`] takes their
 /// presses.
 pub(crate) fn page_parts(
     out: &mut Vec<PagePart>,
@@ -466,14 +551,17 @@ pub(crate) fn page_parts(
             && let Ok(objects) = session.objects.inventory(doc, page)
             && let Some(object) = objects.iter().find(|o| o.target == ObjectTarget { kind: ObjectKind::Text, index: block })
         {
+            // A press there selects the box of recognized text as well, and no drag moves it.
+            let stays = leaves_its_picture(std::slice::from_ref(object), &doc.text_blocks(page));
+            let cursor = if stays { CursorIcon::Default } else { CursorIcon::Move };
             out.extend(frame_band(screen(&xf, info, page, object)).into_iter().enumerate().filter_map(|(side, band)| {
                 let band = band.intersect(placed.rect);
-                band.is_positive()
-                    .then(|| PagePart::new(Owner::Frame { block, side }, page, HitShape::Rect(band), PageLayer::Handle).cursor(CursorIcon::Move))
+                band.is_positive().then(|| PagePart::new(Owner::Frame { block, side }, page, HitShape::Rect(band), PageLayer::Handle).cursor(cursor))
             }));
         }
         let s = &session.objects;
-        if s.page != Some(page) || s.selected.is_empty() {
+        // The letters of a paragraph selected by itself are there to be selected: its frame moves it.
+        if s.page != Some(page) || s.selected.is_empty() || selected_block.is_some() {
             continue;
         }
         out.extend(s.selected.iter().enumerate().map(|(index, o)| {
@@ -490,17 +578,7 @@ pub(crate) fn objects_press(session: &mut PageSession, doc: &Document, _info: &D
     match press.phase {
         PressPhase::Down { .. } => {
             if let Owner::Frame { block, .. } = press.owner {
-                let object = session
-                    .objects
-                    .inventory(doc, page)
-                    .ok()
-                    .and_then(|objects| objects.into_iter().find(|o| o.target == ObjectTarget { kind: ObjectKind::Text, index: block }));
-                let object = object?;
-                session.objects.clear();
-                session.objects.page = Some(page);
-                session.objects.selected.push(object);
-                leave_single(session);
-                session.pending_page = Some((page, None));
+                select_box(session, doc, page, block);
             }
             None
         }
@@ -511,7 +589,7 @@ pub(crate) fn objects_press(session: &mut PageSession, doc: &Document, _info: &D
             let xf = session.page_xform(page, geo)?;
             let (a, b) = (xf.screen_to_view(start.origin), xf.screen_to_view(pos));
             match doc.object_move_offset(page, [f64::from(b.0 - a.0), f64::from(b.1 - a.1)]) {
-                Ok(offset) => Some(session.objects.move_by(page, offset)),
+                Ok(offset) => session.objects.move_by(doc, page, offset),
                 Err(_) => {
                     session.objects.notice = Some(tl!("These objects could not be moved. Select them again and try a smaller move.").into());
                     None
@@ -545,7 +623,7 @@ pub(crate) fn nudge(session: &mut PageSession, doc: &Document, direction: Vec2, 
     let delta = unit(egui::vec2(1.0, 0.0)) * step.x + unit(egui::vec2(0.0, 1.0)) * step.y;
     let offset = doc.object_move_offset(page, [f64::from(delta.x), f64::from(delta.y)]).ok()?;
     if objects.is_some() {
-        return Some(session.objects.move_by(page, offset));
+        return session.objects.move_by(doc, page, offset);
     }
     let (page, index) = image?;
     let r = doc.page_images(page).get(index).map(|im| im.rect)?;

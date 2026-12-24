@@ -31,7 +31,7 @@ assert!(matches!(&*doc.body[0], Block::Para(p) if p.text == "One"));
   DrawingML is `craft-drawingml`'s job, in the format crates.
 - `kept`: markup kept from the file a document was read from, so what is not edited is written
   back as it was.
-- `walk`, `work`, `geom`, `bidi`, `cluster`, `collate`, `locale_number`, `symbol_fonts`.
+- `walk`, `work`, `geom`, `bidi`, `symbol_fonts`.
 
 ## Not here
 

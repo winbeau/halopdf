@@ -26,16 +26,15 @@ pub enum Format {
     OpenExr,
     /// Radiance RGBE.
     Hdr,
-    /// Encoded behind the `avif` feature and decoded behind `avif-decode` (native targets); see
-    /// [`ASYMMETRIC_EXCEPTIONS`] for a build with only one of them.
+    /// Recognised, but neither read nor written here.
     Avif,
-    /// HEIF/HEIC (HEVC-coded): read-only; see [`ASYMMETRIC_EXCEPTIONS`].
+    /// HEIF/HEIC (HEVC-coded): recognised, but neither read nor written here.
     Heif,
     /// FITS (Flexible Image Transport System), the astronomy format: gray or RGB image data.
     Fits,
     /// DPX (SMPTE 268M Digital Picture Exchange): luma, RGB or RGBA film and video frames.
     Dpx,
-    /// JPEG XL: lossless export-only until the separate importer lands.
+    /// JPEG XL: recognised, but neither read nor written here.
     Jxl,
     /// Kodak Cineon (`.cin`, the 10-bit film-scan format DPX grew from).
     Cineon,
@@ -45,10 +44,6 @@ pub enum Format {
     Iff,
     /// JPEG 2000 (JP2 container or raw J2K codestream): read-only; see [`ASYMMETRIC_EXCEPTIONS`].
     Jp2,
-    /// Sun Raster (`.ras`): 1-, 8-, 24- and 32-bit, uncompressed or RLE.
-    SunRaster,
-    /// SGI image files (`.sgi`, `.rgb`, `.bw`): 8- and 16-bit gray, gray + alpha, RGB and RGBA.
-    Sgi,
     /// JPEG-LS (`.jls`): lossless and near-lossless gray and RGB.
     JpegLs,
 }
@@ -94,26 +89,9 @@ pub const ASYMMETRIC_EXCEPTIONS: &[(Format, &str)] = &[
         Format::Pcx,
         "PCX is supported for opening legacy paint and clipart assets. New files should use PNG; writing obsolete indexed and planar variants is intentionally not provided.",
     ),
-    (
-        Format::Avif,
-        "AVIF encode (ravif and rav1e, pure Rust) is behind the non-default `avif` feature and AVIF \
-         decode (craft-video's clean-room pure-Rust AV1 decoder) behind the non-default \
-         `avif-decode` feature, native targets only (on wasm32 a decoder panic would abort). A build \
-         with only one of them reads or writes AVIF, not both.",
-    ),
-    (
-        Format::Jxl,
-        "Lossless JPEG XL export uses the pure-Rust zune-jpegxl encoder in every build; JPEG XL decode \
-         (craft-jxl on jxl-oxide, pure Rust) is behind the non-default `jxl` feature, which official \
-         builds enable. Without the feature JPEG XL is written but not read.",
-    ),
-    (
-        Format::Heif,
-        "HEIC decode uses heic-rs (pure Rust, in the optional craft-heif crate behind the \
-         non-default `heif` feature, which official builds enable), so iPhone and Mac photos open; \
-         writing needs an HEVC encoder, and the mature ones (x265, libheif) are C, so write stays \
-         unsupported. Without the feature HEIF is detected but neither read nor written.",
-    ),
+    (Format::Avif, "AVIF is recognised, so that opening one says what is missing; it is neither read nor written."),
+    (Format::Jxl, "JPEG XL is recognised, so that opening one says what is missing; it is neither read nor written."),
+    (Format::Heif, "HEIF is recognised, so that opening one says what is missing; it is neither read nor written."),
     (Format::Jp2, "JPEG 2000 decode uses hayro-jpeg2000 (pure Rust); writing JPEG 2000 is not provided."),
 ];
 
@@ -127,7 +105,7 @@ const TIFF_LAYOUTS: &[ChannelLayout] = &[L::Gray, L::GrayA, L::Rgb, L::Rgba, L::
 
 impl Format {
     /// Every format known to the crate (enabled or not).
-    pub const ALL: [Format; 27] = [
+    pub const ALL: [Format; 25] = [
         Format::Png,
         Format::Jpeg,
         Format::Jp2,
@@ -152,19 +130,11 @@ impl Format {
         Format::Cineon,
         Format::Dicom,
         Format::Iff,
-        Format::SunRaster,
-        Format::Sgi,
         Format::JpegLs,
     ];
 
     pub fn caps(self) -> FormatCaps {
         caps(self)
-    }
-
-    /// Readable or writable in this build.
-    pub fn is_enabled(self) -> bool {
-        let c = caps(self);
-        c.read || c.write
     }
 
     pub fn name(self) -> &'static str {
@@ -193,8 +163,6 @@ impl Format {
             Format::Dicom => "DICOM",
             Format::Iff => "Amiga IFF",
             Format::Jp2 => "JPEG 2000",
-            Format::SunRaster => "Sun Raster",
-            Format::Sgi => "SGI",
             Format::JpegLs => "JPEG-LS",
         }
     }
@@ -227,8 +195,6 @@ impl Format {
             Format::Dicom => &["dcm", "dicom", "dc3"],
             Format::Iff => &["iff", "lbm", "ilbm"],
             Format::Jp2 => &["jp2", "j2k", "j2c", "jpf", "jpx"],
-            Format::SunRaster => &["ras", "sun"],
-            Format::Sgi => &["sgi", "rgb", "rgba", "bw"],
             Format::JpegLs => &["jls"],
         }
     }
@@ -259,8 +225,6 @@ impl Format {
             Format::Dicom => "application/dicom",
             Format::Iff => "image/x-iff",
             Format::Jp2 => "image/jp2",
-            Format::SunRaster => "image/x-sun-raster",
-            Format::Sgi => "image/x-sgi",
             Format::JpegLs => "image/jls",
         }
     }
@@ -268,7 +232,7 @@ impl Format {
     /// Maximum encodable dimensions, if the format has a hard limit.
     pub fn max_dimensions(self) -> Option<(u32, u32)> {
         match self {
-            Format::Jpeg | Format::Gif | Format::Iff | Format::Sgi | Format::JpegLs => Some((65535, 65535)),
+            Format::Jpeg | Format::Gif | Format::Iff | Format::JpegLs => Some((65535, 65535)),
             Format::WebP => Some((16384, 16384)),
             Format::Ico => Some((256, 256)),
             _ => None,
@@ -325,30 +289,15 @@ pub fn caps(format: Format) -> FormatCaps {
         Format::Qoi => base,
         Format::OpenExr => FormatCaps { depths: &[S::F16, S::F32], layouts: RGB_GRAY, ..base },
         Format::Hdr => FormatCaps { depths: &[S::F32], layouts: &[L::Rgb], alpha: false, lossy: true, ..base },
-        Format::Avif => {
-            FormatCaps { read: cfg!(all(feature = "avif-decode", not(target_arch = "wasm32"))), write: cfg!(feature = "avif"), lossy: true, ..base }
-        }
-        Format::Heif => {
-            FormatCaps { read: cfg!(feature = "heif"), write: false, depths: &[S::U8, S::U16], icc: true, exif: true, xmp: true, lossy: true, ..base }
-        }
+        Format::Avif => FormatCaps { read: false, write: false, lossy: true, ..base },
+        Format::Heif => FormatCaps { read: false, write: false, depths: &[S::U8, S::U16], icc: true, exif: true, xmp: true, lossy: true, ..base },
         Format::Fits => FormatCaps { depths: &[S::U8, S::U16, S::F32], layouts: &[L::Gray, L::Rgb], alpha: false, text: true, ..base },
         // `text`: the DPX header fields only (see `fidelity_warnings_with`).
         Format::Dpx => FormatCaps { depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb, L::Rgba], text: true, ..base },
-        // GrayA is widened to RGBA at the same depth; the 16-bit alpha header is corrected.
-        Format::Jxl => FormatCaps { read: cfg!(feature = "jxl"), depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb, L::Rgba], ..base },
+        Format::Jxl => FormatCaps { read: false, write: false, depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb, L::Rgba], ..base },
         Format::Cineon => FormatCaps { depths: &[S::U16], layouts: &[L::Gray, L::Rgb], alpha: false, ..base },
         Format::Dicom => FormatCaps { read: true, write: false, depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb], alpha: false, ..base },
         Format::Iff => FormatCaps { depths: &[S::U8], layouts: &[L::Rgb, L::Rgba], alpha: true, ..base },
-        Format::SunRaster => FormatCaps {
-            read: cfg!(feature = "sunraster"),
-            write: cfg!(feature = "sunraster"),
-            layouts: &[L::Gray, L::Rgb, L::Rgba],
-            alpha: true,
-            ..base
-        },
-        Format::Sgi => {
-            FormatCaps { read: cfg!(feature = "sgi"), write: cfg!(feature = "sgi"), depths: &[S::U8, S::U16], layouts: RGB_GRAY, alpha: true, ..base }
-        }
         Format::JpegLs => FormatCaps { depths: &[S::U8, S::U16], layouts: &[L::Gray, L::Rgb], alpha: false, ..base },
         Format::Jp2 => FormatCaps { read: true, write: false, layouts: &[L::Gray, L::GrayA, L::Rgb, L::Rgba, L::Cmyk, L::CmykA], icc: true, ..base },
     }
@@ -488,14 +437,6 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
     }
     if b.starts_with(b"/* XPM */") || b.starts_with(b"! XPM2\n") || b.starts_with(b"! XPM2\r\n") {
         return Some(Format::Xpm);
-    }
-    #[cfg(feature = "sunraster")]
-    if crate::codecs::sunraster::looks_like_sunraster(b) {
-        return Some(Format::SunRaster);
-    }
-    #[cfg(feature = "sgi")]
-    if crate::codecs::sgi::looks_like_sgi(b) {
-        return Some(Format::Sgi);
     }
     if crate::codecs::pcx::looks_like_pcx(b) {
         return Some(Format::Pcx);

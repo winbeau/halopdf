@@ -97,11 +97,6 @@ impl PicFx {
         PicFx::new(fx(2.0 * black), fx(c), 0)
     }
 
-    /// `gain` and `blacklevel` for VML (the inverse of [`PicFx::from_vml`]).
-    pub fn to_vml(&self) -> (f64, f64) {
-        (self.slope(), self.clamped().bright as f64 / FX_MAX as f64 / 2.0)
-    }
-
     /// The contrast slope `s` (capped at 255: contrast 100 % is a threshold).
     fn slope(&self) -> f64 {
         let c = self.contrast.clamp(-FX_MAX, FX_MAX) as f64 / FX_MAX as f64;

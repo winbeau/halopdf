@@ -5,7 +5,7 @@
 
 use craft::behavior::{IconId, Mixed, Preview};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup};
+use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow};
 use craft::text::ui::character::COLOR_KEY;
 use craft::theme::Srgba;
 use craft::ui::buttons::{IconButton, PopupMark, ToggleButton};
@@ -21,8 +21,8 @@ use egui::Ui;
 pub(crate) use super::keys::FormatKey;
 use super::{
     BaselinePosition, CHAR_SPACINGS, CharacterChange, Current, EditEvent, FontPick, FormatControl, FormatTextChange, HaloPdfApp, LINE_SPACINGS,
-    LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, current, font_rows, next_size, painter,
-    preview, recolour, unsupported, values,
+    LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, chosen, current, font_rows, next_size,
+    painter, preview, recolour, unsupported, values,
 };
 
 /// The alignments of a paragraph.
@@ -148,10 +148,17 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
             None => return,
         },
         (Pick::Step(up), None) => {
-            if let Target::Paragraph(mut ed) = target
-                && ed.step_sizes(up)
-            {
-                app.format_open_text(ctx, view, *ed);
+            match target {
+                Target::Paragraph(mut ed) => {
+                    if ed.step_sizes(up) {
+                        app.format_open_text(ctx, view, *ed);
+                    }
+                }
+                Target::Several(all) => {
+                    let stepped = all.into_iter().filter_map(|mut ed| ed.step_sizes(up).then(|| ed.with_its_edit())).collect();
+                    app.format_several(ctx, view, stepped);
+                }
+                _ => {}
             }
             return;
         }
@@ -189,6 +196,8 @@ pub(crate) struct Shown {
     /// Whether Format painter's brush is in hand, and whether there is a format to take.
     pub(crate) painting: bool,
     pub(crate) can_copy: bool,
+    /// Why the text selected on the page can't be formatted.
+    pub(crate) not: Option<&'static str>,
     /// Why there is no format to clear.
     clear_off: Option<String>,
     /// The keys that do the same as a control, as the keymap has them now, by what they do.
@@ -231,6 +240,8 @@ pub(crate) struct Fonts {
     scan: (usize, usize),
     /// The families picked before, the last one first.
     recent: Vec<String>,
+    /// The installed families Chinese is usually set in, each with its name in the interface.
+    usual: Vec<(String, String)>,
     /// The installed families.
     #[memo_props(covered_by = "scan", reason = "a scan makes a new catalogue, which nothing changes after")]
     catalog: std::sync::Arc<craft::font_catalog::Catalog>,
@@ -246,12 +257,13 @@ impl Fonts {
     pub(crate) fn of(app: &mut HaloPdfApp, target: &Target, font: Option<&FontPick>, sources: Vec<(String, String)>) -> Self {
         let recent = app.recent_fonts.clone();
         let mut fonts = Fonts {
-            keep_source: matches!(target, Target::Paragraph(_)),
+            keep_source: !target.paragraphs_of_page().is_empty(),
             current: font.map(FontPick::key),
             found: None,
             scan: (0, 0),
             catalog: no_fonts().clone(),
             recent,
+            usual: app.installed_document_fonts(false).map(super::names::usual).unwrap_or_default(),
             sources,
         };
         fonts.list(app.installed_document_fonts(false).map(Self::listed));
@@ -318,7 +330,9 @@ impl Shown {
     pub(crate) fn of(app: &mut HaloPdfApp, ctx: &egui::Context) -> Self {
         let painting = app.painter.is_some();
         let keys = FormatKey::ALL.into_iter().filter_map(|key| Some((key, key.chord(ctx)?))).collect();
-        let Some(Current { target, format, sources, .. }) = current(app) else { return Shown { painting, keys, ..Self::off() } };
+        let Some(Current { target, format, sources, .. }) = current(app) else {
+            return Shown { painting, keys, ..Self::off_for(chosen::why_not(app)) };
+        };
         let Values { character, paragraph, line_spacing, font } = values(&target, &format, &sources);
         let position = character.position;
         let is = |wanted: BaselinePosition| position.map(|position| position == wanted);
@@ -329,6 +343,7 @@ impl Shown {
         Shown {
             painting,
             can_copy: painter::can_copy(Some(&target)),
+            not: None,
             clear_off: matches!(&target, Target::Paragraph(ed) if ed.over_scan())
                 .then(|| tl!("Text on a scan has no formatting of its own to clear").to_owned()),
             keys,
@@ -358,10 +373,16 @@ impl Shown {
 
     /// Nothing to format: every control is off and says how to choose some text.
     pub(crate) fn off() -> Self {
-        let why = tl!("Choose Edit text and click the text to format, or select added text");
+        Self::off_for(None)
+    }
+
+    /// Every control off, for the reason `not` where text is selected that can't be formatted.
+    fn off_for(not: Option<&'static str>) -> Self {
+        let why = not.unwrap_or(tl!("Select the text to format first"));
         Shown {
             painting: false,
             can_copy: false,
+            not,
             clear_off: None,
             keys: Vec::new(),
             family: String::new(),
@@ -386,6 +407,7 @@ impl Shown {
                 found: None,
                 scan: (0, 0),
                 recent: Vec::new(),
+                usual: Vec::new(),
                 catalog: no_fonts().clone(),
             },
         }
@@ -491,6 +513,10 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     font_list(ui, &shown.fonts, (&shown.family, shown.reason(FormatControl::Font)), true)
 }
 
+/// What the key of a family among the usual ones starts with, before the family.
+#[cfg(not(target_arch = "wasm32"))]
+const USUAL: &str = "family:";
+
 /// The font box with the list of `fonts`, on `family` (empty for several), off for `reason`. With `all` its list can also load
 /// fonts and go back to the text's own.
 #[cfg(not(target_arch = "wasm32"))]
@@ -498,6 +524,10 @@ pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Opt
     use craft::font_manager::picker::HostFontKind;
     let name = tl!("Font");
     let mut groups = font_rows(&fonts.sources, (fonts.keep_source, fonts.current.as_deref()), fonts.found);
+    if !fonts.usual.is_empty() {
+        let rows = fonts.usual.iter().map(|(family, name)| HostFontRow::face(format!("{USUAL}{family}"), name.clone(), None)).collect();
+        groups.insert(1.min(groups.len()), (Some(tl!("Common Chinese fonts")), rows));
+    }
     if !all {
         groups.iter_mut().for_each(|(_, rows)| rows.retain(|row| matches!(row.kind, HostFontKind::Face(_))));
         groups.retain(|(_, rows)| !rows.is_empty());
@@ -516,7 +546,10 @@ pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Opt
     // Off the ribbon the box has its name beside it, and is as wide as the row.
     let out = if all { gated(picker, name, reason) } else { off_for(picker.sizing(Sizing::FillWidth), name, reason) }.show(ui);
     match (out.host_picked, out.picked, out.preview) {
-        (Some(key), ..) => Some(Pick::HostFont(key)),
+        (Some(key), ..) => Some(match key.strip_prefix(USUAL) {
+            Some(family) => Pick::Family(family.to_owned(), None),
+            None => Pick::HostFont(key),
+        }),
         (None, Some(family), _) => Some(Pick::Family(family, out.picked_style)),
         (None, None, Preview::Shows(family)) => Some(Pick::Preview(Some(family))),
         (None, None, Preview::Ended) => Some(Pick::Preview(None)),

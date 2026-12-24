@@ -109,13 +109,23 @@ fn held(ink: [f64; 4], size: f64, same: f64, rules: &Rules, others: &[[f64; 4]])
     })
 }
 
-/// The boxes of the ink of `lines`, but for those `without` names.
+/// The boxes of the ink of `lines`, but for those `without` names. The pieces of a row that was drawn in several are one.
 pub(super) fn ink_boxes(lines: &[TextLine], without: &dyn Fn(usize) -> bool) -> Vec<[f64; 4]> {
     let ink = |line: &TextLine| {
         let along = line.ink.iter().fold((f64::MAX, f64::MIN), |e, r| (e.0.min(r[0]), e.1.max(r[2])));
         if along.0 <= along.1 { [along.0, line.rect[1], along.1, line.rect[3]] } else { line.rect }
     };
-    lines.iter().enumerate().filter(|(i, line)| !without(*i) && line.upright()).map(|(_, line)| ink(line)).collect()
+    let mut out: Vec<[f64; 4]> = Vec::new();
+    let mut last: Option<&TextLine> = None;
+    for (_, line) in lines.iter().enumerate().filter(|(i, line)| !without(*i) && line.upright()) {
+        let goes_on = last.is_some_and(|prev| (line.rect[0] - prev.rect[2]).abs() < 0.2 * line.size && super::grouping::run_on(prev, line));
+        match out.last_mut().filter(|_| goes_on) {
+            Some(row) => *row = super::union(*row, ink(line)),
+            None => out.push(ink(line)),
+        }
+        last = Some(line);
+    }
+    out
 }
 
 /// The boxes of the entries of `lines`, but for those `without` names: what is further apart than words of a text are. Runs of

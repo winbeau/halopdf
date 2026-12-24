@@ -63,6 +63,7 @@ mod scan_colours;
 mod scan_fields;
 pub mod scan_text;
 pub mod seal;
+mod selected_text;
 mod session;
 pub mod signature_image;
 pub mod signature_scan;
@@ -83,7 +84,7 @@ pub mod word_count;
 
 use std::sync::Arc;
 
-pub use halopdf_edit::strip_subset_tag;
+pub use halopdf_edit::{strip_subset_tag, unspaced_word};
 pub use links::{
     MAX_REMOTE_DOCUMENT_BYTES, RemoteDocumentPathError, read_remote_document, remote_document_path_is_absolute, resolve_remote_document_path,
 };
@@ -155,10 +156,10 @@ pub use halopdf_redact::codes::{CODE_SETS as REDACTION_CODE_SETS, CodeSet as Red
 pub use halopdf_redact::patterns::{
     MAX_WORDS as REDACT_MAX_WORDS, PATTERNS as REDACT_PATTERNS, Pattern as RedactPattern, find as find_pattern, word_list as redact_word_list,
 };
-pub use halopdf_redact::redacted_file_name;
 pub use halopdf_redact::sanitize::{HIDDEN, Hidden};
 pub use halopdf_redact::user_regex::{UserRegex as RedactRegex, VALIDATORS as REDACT_VALIDATORS, Validator as RedactValidator};
 pub use halopdf_redact::{Claim as RedactionClaim, Identification as RedactionIdentification};
+pub use halopdf_redact::{REDACTED_SUFFIXES, redacted_file_name, unredacted_file_name};
 pub use halopdf_sign as sign;
 pub use halopdf_sign::{SignOptions, SignatureInfo, Status as SignatureStatus, StatusCaptions, TrustStore};
 pub use halopdf_xfdf::Format as DataFormat;
@@ -187,6 +188,7 @@ use pictures::{embed_image, fit_picture, mark_source, placed_picture};
 use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
+pub use selected_text::{FORMAT_SEVERAL, PageLetters, Unfit};
 pub use session::{RecoveryJob, RedactionLosses, RedactionLossesJob, Session};
 pub use sources::{CombineSource, Combined, combine_source_check, convert_office, office_to_pdf, source_page_count};
 use sources::{open_source, open_source_with};

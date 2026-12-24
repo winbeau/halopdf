@@ -63,28 +63,6 @@ impl Clut {
         Clut { inputs, outputs, grid, data, strides }
     }
 
-    /// Number of input channels.
-    pub fn inputs(&self) -> usize {
-        self.inputs
-    }
-    /// Number of output channels.
-    pub fn outputs(&self) -> usize {
-        self.outputs
-    }
-    /// Grid points per input dimension.
-    pub fn grid(&self) -> &[usize] {
-        &self.grid
-    }
-    /// Normalised node values, `outputs` per node, first input varying slowest.
-    pub fn data(&self) -> &[f32] {
-        &self.data
-    }
-
-    /// Number of nodes.
-    pub fn nodes(&self) -> usize {
-        self.data.len() / self.outputs
-    }
-
     /// Builds a table by sampling `f` at every node (inputs normalised to `[0, 1]`); the
     /// dimensions are checked as in [`Clut::new`].
     pub fn sample(grid: Vec<usize>, outputs: usize, mut f: impl FnMut(&[f32], &mut [f32])) -> Result<Self, CmsError> {
@@ -116,14 +94,6 @@ impl Clut {
         let p = v.clamp(0.0, 1.0) * (n - 1) as f32;
         let i = (p as usize).min(n - 2);
         (i * self.strides[d], p - i as f32, self.strides[d])
-    }
-
-    /// Interpolates at `input` (at least `inputs` values) into `out` (at least `outputs`
-    /// values).
-    pub fn eval(&self, input: &[f32], out: &mut [f32]) -> Result<(), CmsError> {
-        self.check_io(input, out)?;
-        self.interp(input, out);
-        Ok(())
     }
 
     fn check_io(&self, input: &[f32], out: &[f32]) -> Result<(), CmsError> {
@@ -210,14 +180,6 @@ impl Clut {
             let v3 = d[p3 + k];
             *o = v0 + (v1 - v0) * w1 + (v2 - v1) * w2 + (v3 - v2) * w3;
         }
-    }
-
-    /// Trilinear interpolation (3 inputs), kept as a reference for accuracy comparisons.
-    pub fn eval_trilinear(&self, input: &[f32], out: &mut [f32]) -> Result<(), CmsError> {
-        if self.inputs != 3 {
-            return Err(invalid_arg(format!("trilinear interpolation of a {}-input CLUT", self.inputs)));
-        }
-        self.eval_multilinear(input, out)
     }
 
     /// Multilinear interpolation over all 2^n cube corners.

@@ -300,15 +300,15 @@ fn selected_text_copy_keeps_the_formatting_as_html() {
         [("<p style=\"margin:0\"><span style=\"font-family:'Helvetica';font-size:14pt\">quick</span></p>\n".to_owned(), "quick".to_owned())]
     );
     assert!(!any_copy_text(&h), "egui's own text copy would replace the HTML");
-    // Three clicks: the line, a new copy.
+    // Three clicks: the paragraph, a new copy.
     h.run_steps(60);
     for _ in 0..3 {
         click(&mut h, at);
     }
     assert!(h.execute("edit.copy"));
     let last = html_sets(&clipboard).last().cloned().unwrap_or_default();
-    assert!(last.0.contains(">The quick brown fox</span>"), "{last:?}");
-    assert_eq!(last.1, "The quick brown fox");
+    assert!(last.0.contains(">The quick brown fox jumps over the dog</span>"), "{last:?}");
+    assert_eq!(last.1, "The quick brown fox\njumps over the dog");
 }
 
 /// When the system clipboard refuses the HTML, Copy still copies the plain text.

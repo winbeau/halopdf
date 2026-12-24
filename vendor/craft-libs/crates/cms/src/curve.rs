@@ -37,18 +37,6 @@ impl Curve {
         if (g - 1.0).abs() < 1e-6 { Ok(Curve::Identity) } else { Ok(Curve::Gamma(g)) }
     }
 
-    /// Creates an ICC parametric curve (types 0 to 4).
-    pub fn parametric(kind: u16, p: [f64; 7]) -> Result<Self, crate::CmsError> {
-        if kind > 4 {
-            return Err(crate::CmsError::InvalidArgument(format!("parametric curve kind {kind} must be <= 4")));
-        }
-        let count = Self::param_count(kind);
-        if !p.iter().take(count).all(|&v| crate::math::fits_s15f16(v)) {
-            return Err(crate::CmsError::InvalidArgument("parametric curve parameters must be representable in ICC fixed point".into()));
-        }
-        Ok(Curve::Parametric { kind, p })
-    }
-
     /// Creates a sampled lookup table curve over evenly spaced inputs in `[0, 1]`.
     pub fn from_table(samples: Vec<f32>) -> Result<Self, crate::CmsError> {
         if samples.len() < 2 {
@@ -60,16 +48,6 @@ impl Curve {
         Ok(Curve::Table(samples))
     }
 
-    /// Validate public enum variants before a profile stores them in ICC tags.
-    pub(crate) fn validate_icc(&self) -> Result<(), crate::CmsError> {
-        match self {
-            Self::Identity => Ok(()),
-            Self::Gamma(g) => Self::gamma(*g).map(|_| ()),
-            Self::Parametric { kind, p } => Self::parametric(*kind, *p).map(|_| ()),
-            Self::Table(t) if t.len() >= 2 && u32::try_from(t.len()).is_ok() && t.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)) => Ok(()),
-            Self::Table(_) => Err(crate::CmsError::InvalidArgument("sampled curve must contain representable finite normalized samples".into())),
-        }
-    }
     /// Number of parameters stored for a parametric function type.
     pub fn param_count(kind: u16) -> usize {
         match kind {
@@ -176,12 +154,6 @@ impl Curve {
     pub fn sample(&self, n: usize) -> Vec<f32> {
         let step = n.saturating_sub(1).max(1) as f64;
         (0..n).map(|i| self.eval64(i as f64 / step) as f32).collect()
-    }
-
-    /// `true` when the curve never decreases over `[0, 1]`.
-    pub fn is_monotonic(&self) -> bool {
-        let s = self.sample(1024);
-        s.windows(2).all(|w| w[1] >= w[0] - 1e-6) || s.windows(2).all(|w| w[1] <= w[0] + 1e-6)
     }
 }
 

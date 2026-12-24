@@ -5,9 +5,9 @@
 //! An application that turns pixels upright on open writes Orientation = 1 on export
 //! ([`upright_exif`], [`upright_xmp`]), so a viewer never rotates them a second time;
 //! [`export_exif`] and [`export_xmp`] also set the resolution and drop a thumbnail of the
-//! source image. [`exif_color_space`] reads the Exif ColorSpace tag.
+//! source image.
 //!
-//! These work on the raw entry tables rather than on a parsed [`craft_tiff::Tiff`], because they
+//! These work on the raw entry tables rather than on a parsed TIFF, because they
 //! rewrite values in place and keep duplicate and unknown entries exactly as stored.
 //!
 //! ## Orientation (tag 274)
@@ -24,13 +24,11 @@
 
 use std::borrow::Cow;
 
-mod color;
 mod resolution;
 
-pub use color::{EXIF_COLOR_SPACE_SRGB, exif_color_space};
 pub use resolution::{
-    exif_resolution, exif_with_pixel_size, exif_with_resolution, exif_with_resolution_adding_missing, export_exif,
-    export_exif_adding_missing_resolution, export_xmp, photoshop_resolution, resolution, xmp_resolution, xmp_with_resolution,
+    exif_resolution, exif_with_resolution, export_exif, export_exif_adding_missing_resolution, export_xmp, photoshop_resolution, resolution,
+    xmp_resolution, xmp_with_resolution,
 };
 
 /// The TIFF/EXIF Orientation tag.

@@ -76,6 +76,8 @@ pub(crate) struct PageToolCx<'a> {
     pub(crate) viewport: egui::Rect,
     /// The canvas view the pages are shown in this pass, filled from the body each run as `pages` is.
     pub(crate) view: craft::behavior::CanvasView,
+    /// The page shown.
+    pub(crate) current: usize,
     /// A pointer button is down this pass, filled from the body each run as `pages` is: a key waits for it to come
     /// up where the press held would then name another item.
     pub(crate) button_held: bool,
@@ -307,7 +309,16 @@ pub(crate) fn page_tool<'a>(
             Arm::Area(Box::new(PrepareTool::new(None, cx.can_modify, cx.form, &mut session.prepare, &session.placed, cx.info, xforms)))
         }
         QuickTool::Select | QuickTool::ColumnSelect | QuickTool::Comment(_) | QuickTool::Redact => {
-            let texts: &'a DocTexts<'a> = texts_slot.insert(DocTexts::new(&session.texts, &session.text_failed, cx.rotation, cx.sizes));
+            // Three clicks with the Select tool take a paragraph, as in Word; the markup tools take no more than a word.
+            let pressed = press.phase.start().filter(|start| tool == QuickTool::Select && start.clicks == 3);
+            let clicked = pressed.and_then(|start| cx.pages.iter().find(|placed| placed.rect.contains(start.origin))).map(|placed| placed.page);
+            let clicked = clicked.filter(|page| crate::format_text_ui::chosen::letters_on(session, cx.doc, *page).is_some());
+            let texts = DocTexts::new(&session.texts, &session.text_failed, cx.rotation, cx.sizes);
+            let letters = session.read_letters.as_ref().and_then(|read| read.letters.as_ref());
+            let texts: &'a DocTexts<'a> = texts_slot.insert(match clicked {
+                Some(page) => texts.by_paragraph(page, letters),
+                None => texts,
+            });
             let picks = PickSlots::new(&mut session.pending_pick, &mut session.picked_image, &mut session.actions_dismissed);
             let select = select_tool(&cx, &mut session.text, texts, picks, xforms, &mut session.select_dragged).cap_clicks(tool != QuickTool::Select);
             let over_text = {
@@ -403,9 +414,9 @@ pub(crate) fn page_tool<'a>(
         QuickTool::AddText => {
             Arm::Area(Box::new(crate::tools::content_ui::AddTextTool::new(session, cx.doc, cx.pages, cx.text_style, cx.text_font_page)))
         }
-        QuickTool::EditText => {
-            Arm::Area(Box::new(EditTextTool::new(session, cx.doc, cx.info, cx.pages, press, cx.geometry()).button_held(cx.button_held)))
-        }
+        QuickTool::EditText => Arm::Area(Box::new(
+            EditTextTool::new(session, cx.doc, cx.info, cx.pages, press, cx.geometry()).button_held(cx.button_held).current(cx.current),
+        )),
         QuickTool::Stamp(kind) => Arm::Stamp(StampTool::new(
             StampChoice::Builtin(kind, cx.stamp_words),
             cx.by_line.to_owned(),
@@ -583,7 +594,7 @@ pub(crate) fn edit_text_press(
     if session.brush.on {
         // Format painter's brush paints text and leaves everything else alone.
         match press.owner {
-            Owner::Paragraph { .. } => return crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo),
+            Owner::Paragraph { .. } => return crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo, tool),
             Owner::Added { index } if press.phase.is_click() => {
                 session.brush.done = Some(crate::format_text_ui::painter::Painted::Added(press.page, index));
             }
@@ -607,7 +618,7 @@ pub(crate) fn edit_text_press(
                 return match target.kind {
                     halopdf_engine::ObjectKind::Text => {
                         forwarded.owner = Owner::Paragraph { block: target.index };
-                        crate::tools::edit_text_ui::paragraph_press(session, doc, &forwarded, geo)
+                        crate::tools::edit_text_ui::paragraph_press(session, doc, &forwarded, geo, tool)
                     }
                     halopdf_engine::ObjectKind::Image => {
                         forwarded.owner = Owner::Picture { index: target.index };
@@ -623,7 +634,7 @@ pub(crate) fn edit_text_press(
             crate::tools::object_ui::objects_press(session, doc, info, press, geo)
         }
         Owner::Frame { .. } => crate::tools::object_ui::objects_press(session, doc, info, press, geo),
-        Owner::Paragraph { .. } => crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo),
+        Owner::Paragraph { .. } => crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo, tool),
         Owner::Added { .. } => {
             let edit_on_click = matches!(tool, QuickTool::AddText | QuickTool::EditText);
             crate::tools::content_ui::added_press(session, doc, pages, press, edit_on_click)

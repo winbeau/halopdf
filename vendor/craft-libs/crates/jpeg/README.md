@@ -2,8 +2,7 @@
 
 A clean-room JPEG decoder and 8-bit baseline encoder for the Craft apps, written from ITU-T T.81
 (ISO/IEC 10918-1). The decoder covers processes that common Rust JPEG decoders skip: 12-bit
-samples and arithmetic coding. It also decodes the common sequential 8-bit files a band of rows
-at a time ([`Bands`](#decoding-in-bands)), for images too large to decode into one buffer. The
+samples and arithmetic coding. The
 baseline encoder writes per-image optimized Huffman tables and supports grayscale and YCbCr 4:4:4,
 4:2:2 and 4:2:0.
 
@@ -120,46 +119,6 @@ let jpeg = encode_baseline(&rgb, width, height, 3, 90, ChromaSubsampling::S420, 
 Enable the `parallel` Cargo feature to encode restart-interval bands concurrently. The output is
 byte-stable across sequential and parallel execution.
 
-## Decoding in bands
-
-`Bands` decodes a sequential Huffman-coded (SOF0, SOF1) 8-bit file whose first scan holds every
-component, one line of MCUs at a time: a band is 8 rows times the largest vertical sampling
-factor (8 rows for a single-component frame, whatever its sampling factors), and the last band
-may be shorter. Its samples equal `decode`'s for the same rows (the same inverse transform, upsampling
-and colour conversion); only a few MCU lines are held at once. Other files return
-`Error::Unsupported`: decode them whole.
-
-```rust
-use craft_jpeg::{Bands, Limits};
-
-let mut limits = Limits::default();
-limits.max_pixels = 65_535 * 65_535; // the image is never held whole
-let bands = Bands::new(&bytes, &limits, adobe_transform)?;
-let mut reader = bands.reader();
-while let Some(band) = reader.next_band()? {
-    // band.y, band.rows, band.samples: interleaved like `Decoded::samples`
-}
-if reader.damaged() { /* warn: part of the image is missing */ }
-```
-
-- `limits.max_pixels` bounds the image; `limits.max_alloc` bounds one reader's buffers
-  (`Bands::reader_bytes`) and the upsampling maps, not the image.
-- **In parallel.** A band that starts a restart interval is a seek point once
-  `Bands::find_seek_points` has found the restart marker before it (one pass over the scan
-  data). The k-th marker in the data begins interval k, as a reader that reads in order pairs
-  them, so missing, misnumbered or added markers in a damaged file change nothing but which
-  bands are seek points. Readers on separate threads can `seek` to seek points and decode the
-  bands up to the next one. Files with a restart interval at every line of MCUs, common in files
-  Photoshop saved, decode on every core.
-- **Damaged data** leaves the rest of its restart interval at zero coefficients (mid grey) and
-  decoding resumes at the next restart marker; without restart intervals the rest of the scan
-  stays at zero, as in `decode`. An interval, or the scan, that leaves more than its padding
-  unread before the next marker counts as damaged too. `Reader::damaged` is set either way, and
-  the samples don't depend on where reading started. Damage never makes a read fail, also in the
-  first MCU (where `decode` reports that there is no image data). `Reader::damaged` does not
-  tell that case from later damage, and neither does the size of the scan: data that fails at
-  its first code can be any length.
-
 ## Boundaries
 
 - In scope: decoding the frames above into samples and encoding 8-bit baseline JPEG.
@@ -185,13 +144,6 @@ if reader.damaged() { /* warn: part of the image is missing */ }
     supplied at EOI) decodes undamaged and equal to its Huffman transcode.
   - `testorig12.jpg` matches libjpeg-turbo's 12-bit decode, within the float-against-integer
     IDCT difference (mean under 0.75, max 4).
-- `src/bands/tests.rs`: `Bands` against `decode`, sample for sample, over gray, YCbCr, CMYK and
-  YCCK streams from `jpeg-encoder` (4:4:4, 4:2:2, 4:2:0, 4:4:0; restart intervals of 1 and 7
-  MCUs and of one and two MCU lines) and over interleaved layouts from a test-only encoder
-  (factors of 3 and 4 across and down, four components), read in order and by seeking; against
-  `zune-jpeg`; on damaged data (with and without restarts, in the first interval, and bytes
-  added before a restart marker), limits, and the files it refuses.
-- `tests/conformance.rs` also decodes the Huffman-coded 8-bit test images in bands.
 - `tests/mutation.rs`: a seeded mutation run (truncations, bit flips, byte and frame-header
   overwrites, deleted and repeated spans) over the test images and the fuzz seeds. Decoding must
   not panic and must stay within small `Limits`. The band decoder gets the same mutations, and

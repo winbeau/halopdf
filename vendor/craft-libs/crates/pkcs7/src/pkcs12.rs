@@ -54,10 +54,6 @@ const PBE_SHA_RC2_40: &str = "1.2.840.113549.1.12.1.6";
 /// same count, because checking it alone tells whether a guessed password is right.
 pub const WRITE_ROUNDS: u32 = 600_000;
 
-/// The shortest password a new digital ID may have (NIST SP 800-63B). Opening an existing file
-/// takes any password, so nobody is locked out of an ID made before this minimum.
-pub const MIN_PASSWORD_CHARS: usize = 8;
-
 /// The most key-derivation work one [`open`] does, in hash blocks summed over every derivation
 /// in the file. The file names its own iteration counts, so without a budget a crafted file
 /// hangs the caller on the password check. A file written by [`fn@write`] needs about
