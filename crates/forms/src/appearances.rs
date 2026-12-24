@@ -116,7 +116,8 @@ pub fn draw_missing_field_appearances(
                 }
                 None => fresh.set(b"N".to_vec(), Object::Ref(ap)),
             }
-            let apd = merged_appearance(target, w.obj, &fresh);
+            // Kept from `doc`: `target` may show another field drawn already, where a damaged file has the two share.
+            let apd = merged_appearance(doc, w.obj, &fresh);
             // Fails only when the widget isn't a dictionary; that widget then keeps its own look.
             target
                 .update_dict(w.obj, |d| {

@@ -32,6 +32,7 @@ fn document() -> Vec<u8> {
             add(format!("<< /Type /Annot /Subtype /Square /Rect [350 600 390 620] /C [1 0 0] /AP {looks} 0 R >>")),
             add("<< /Type /Annot /Subtype /Stamp /Name /Approved /Rect [400 640 560 700] >>".into()),
             add("<< /Type /Annot /Subtype /Link /Rect [20 380 60 400] /Dest [7 0 R /Fit] >>".into()),
+            add(format!("<< /Type /Annot /Subtype /FileAttachment /Rect [500 20 520 40] /Contents (file {p}) /FS << /F (f{p}.txt) >> >>")),
         ];
         let widget = "/Type /Annot /Subtype /Widget /F 4";
         let value = add(format!("(value {p})"));
@@ -182,25 +183,22 @@ fn pictures(doc: &Document) -> Vec<Vec<u8>> {
 }
 
 /// What a refresh makes, spelled out: the inspection, the form, the links and the page lists of the display copy; and
-/// the pages as pictures. With `moved`, not where the inspection's links are among the annotations of their page: an
-/// edit of the comments leaves that as it was until everything is read again.
-fn state(doc: &Document, moved: bool) -> (Vec<String>, Vec<Vec<u8>>) {
-    let mut info = doc.info.clone();
-    info.links.iter_mut().filter(|_| moved).for_each(|link| link.index = 0);
-    let mut said = vec![format!("{info:#?}"), format!("{:#?}", doc.form), format!("{:#?}", doc.links())];
+/// the pages as pictures.
+fn state(doc: &Document) -> (Vec<String>, Vec<Vec<u8>>) {
+    let mut said = vec![format!("{:#?}", doc.info), format!("{:#?}", doc.form), format!("{:#?}", doc.links())];
     said.extend(shown(&doc.display));
     (said, pictures(doc))
 }
 
 /// [`state`] after a refresh of all of `doc` with nothing kept from before. `doc` goes on as it was.
-fn state_refreshed_in_full(doc: &mut Document, moved: bool) -> (Vec<String>, Vec<Vec<u8>>) {
+fn state_refreshed_in_full(doc: &mut Document) -> (Vec<String>, Vec<Vec<u8>>) {
     let kept = (doc.info.clone(), doc.form.clone(), doc.display.clone(), std::mem::take(&mut doc.links), doc.places_stale);
     let editor = doc.editor.as_mut().unwrap();
     let caches = (std::mem::take(&mut editor.display), std::mem::take(&mut editor.appearances), std::mem::take(&mut editor.field_appearances));
     let working = doc.bytes.clone();
     Session::refresh(doc).unwrap();
     assert!(doc.bytes == working, "the same document writes the same working file");
-    let full = state(doc, moved);
+    let full = state(doc);
     (doc.info, doc.form, doc.display, doc.links, doc.places_stale) = kept;
     let editor = doc.editor.as_mut().unwrap();
     (editor.display, editor.appearances, editor.field_appearances) = caches;
@@ -228,9 +226,8 @@ fn an_edit_shows_what_a_full_refresh_shows() {
             updated += crate::display_base::updates_on_this_thread() - before;
             let steps = || format!("seed {seed}, after {}", history.join("\n"));
             let doc = s.doc_mut(id).unwrap();
-            let moved = doc.places_stale;
-            let (said, pictures) = state(doc, moved);
-            let (full_said, full_pictures) = state_refreshed_in_full(doc, moved);
+            let (said, pictures) = state(doc);
+            let (full_said, full_pictures) = state_refreshed_in_full(doc);
             for (part, full) in said.iter().zip(&full_said) {
                 let differ = part.lines().zip(full.lines()).find(|(a, b)| a != b);
                 assert!(part == full, "{:?}\n{}", differ, steps());

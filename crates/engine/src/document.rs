@@ -61,8 +61,8 @@ pub struct Document {
     /// A content-only refresh keeps `info` from before the edit; an edit may have added or
     /// embedded fonts, so the font list is read again on demand ([`Session::refresh_fonts`]).
     pub(crate) fonts_stale: bool,
-    /// Comments changed since `info` was last read whole: its links and attachments may have other places among their
-    /// page's annotations by now.
+    /// Comments changed in a way that doesn't say where the links and attachments of `info` are now among the
+    /// annotations of their pages: the next refresh that could keep them reads everything again.
     pub(crate) places_stale: bool,
     /// What the last successful [`Session::apply`](crate::Session::apply) wants said (see
     /// [`EditNotice`]): text its fonts can't draw, pages whose own backdrop stays off, places

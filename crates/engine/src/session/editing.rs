@@ -258,6 +258,9 @@ impl Session {
             editor.undo.remove(0);
         }
         editor.redo.clear();
+        if let Some((_, before, ..)) = editor.undo.last().filter(|_| scope == Scope::Comments) {
+            doc.places_stale |= !follow_places(&mut doc.info, before, &editor.cos);
+        }
         Self::adopt_keys(doc);
         let refreshed = guard(|| if scope == Scope::Content { Self::refresh_content(doc, Some(&edit)) } else { Self::refresh_scoped(doc, scope) })
             .unwrap_or_else(|m| Err(EditError::Reopen(m)));
@@ -289,6 +292,9 @@ impl Session {
         let current = std::mem::replace(&mut editor.cos, prev);
         let current_keys = std::mem::replace(&mut editor.keys, keys);
         editor.redo.push((label.clone(), current, current_keys, scope));
+        if let Some((_, before, ..)) = editor.redo.last().filter(|_| scope == Scope::Comments) {
+            doc.places_stale |= !follow_places(&mut doc.info, before, &editor.cos);
+        }
         Self::adopt_keys(doc);
         let refreshed = guard(|| Self::refresh_restored(doc, scope)).unwrap_or_else(|m| Err(EditError::Reopen(m)));
         if let Err(e) = refreshed {
@@ -319,6 +325,9 @@ impl Session {
         let current = std::mem::replace(&mut editor.cos, next);
         let current_keys = std::mem::replace(&mut editor.keys, keys);
         editor.undo.push((label.clone(), current, current_keys, scope));
+        if let Some((_, before, ..)) = editor.undo.last().filter(|_| scope == Scope::Comments) {
+            doc.places_stale |= !follow_places(&mut doc.info, before, &editor.cos);
+        }
         Self::adopt_keys(doc);
         let refreshed = guard(|| Self::refresh_restored(doc, scope)).unwrap_or_else(|m| Err(EditError::Reopen(m)));
         if let Err(e) = refreshed {
@@ -423,7 +432,6 @@ impl Session {
                 doc.info.annotations = comment_list(&editor.cos).into();
                 // Link indexes are positions in /Annots, so comment insertion/deletion can move them.
                 doc.links = OnceLock::new();
-                doc.places_stale |= !doc.info.links.is_empty() || !doc.info.attachments.is_empty();
             }
             Scope::Form => {
                 // PERF: keystroke path, index once. A linear find per field is O(F^2);
@@ -656,6 +664,58 @@ impl Session {
         doc.bytes = bytes;
         Ok(())
     }
+}
+
+/// Gives the links and attachments of `info` the places their annotations have in `now`: comments added to `before`,
+/// deleted from it or put in another order move what comes after them in their page's `/Annots`. `false` when that
+/// can't be told, and `info` has to be read again to say it.
+fn follow_places(info: &mut halopdf_render::DocInfo, before: &halopdf_cos::Document, now: &halopdf_cos::Document) -> bool {
+    use halopdf_cos::{ObjRef, Object};
+    use halopdf_render::AttachmentSource;
+    let attached = |a: &halopdf_render::Attachment| matches!(a.source, AttachmentSource::Annotation { .. });
+    if info.links.is_empty() && !info.attachments.iter().any(attached) {
+        return true;
+    }
+    let Ok(pages) = halopdf_annot::page_refs(now) else { return false };
+    if before.source_identity() != now.source_identity() {
+        return false;
+    }
+    let listed = |doc: &halopdf_cos::Document, page: ObjRef| {
+        doc.get_without_piece_info(page).as_dict().and_then(|d| d.get(b"Annots")).map(|list| doc.resolve(list))
+    };
+    // For each page asked about, where each entry of its list went, or `None` when the list is as it was.
+    let mut went: std::collections::HashMap<usize, Option<Vec<Option<usize>>>> = std::collections::HashMap::new();
+    let mut follow = |page: usize, index: &mut usize| -> bool {
+        let Some(at) = pages.get(page) else { return false };
+        let went = went.entry(page).or_insert_with(|| {
+            let (old, new) = (listed(before, *at), listed(now, *at));
+            if old == new {
+                return None;
+            }
+            let entries = |list: &Option<Arc<Object>>| -> Vec<Option<ObjRef>> {
+                list.as_deref().and_then(Object::as_array).into_iter().flatten().map(Object::as_ref).collect()
+            };
+            let places: std::collections::HashMap<ObjRef, usize> = entries(&new).into_iter().enumerate().filter_map(|(i, r)| Some((r?, i))).collect();
+            Some(entries(&old).into_iter().map(|r| places.get(&r?).copied()).collect())
+        });
+        match went {
+            None => true,
+            Some(went) => went.get(*index).copied().flatten().map(|to| *index = to).is_some(),
+        }
+    };
+    let mut told = true;
+    for link in &mut info.links {
+        told &= follow(link.page, &mut link.index);
+    }
+    for attachment in &mut info.attachments {
+        if let AttachmentSource::Annotation { page, index } = &mut attachment.source {
+            told &= follow(*page, index);
+        }
+    }
+    // They are listed by place.
+    let places =
+        |a: &halopdf_render::Attachment| if let AttachmentSource::Annotation { page, index } = a.source { Some((page, index)) } else { None };
+    told && info.links.is_sorted_by_key(|link| (link.page, link.index)) && info.attachments.iter().filter_map(places).is_sorted()
 }
 
 /// The optional content groups `cos` lists as layers, in order (what the inspection reads: a group
