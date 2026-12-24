@@ -31,7 +31,7 @@ url = "2.5"
 unicode-bidi = "0.3"
 
 [dev-dependencies]
-# Existing backend-level regressions use the same pinned sources as the shared facade.
+# The renderer below craft-pdf, for the tests that reach into it.
 halopdf-raster = { workspace = true }
 halopdf-syntax = { workspace = true }
 # The content crate's parser, compared operator by operator against hayro's in

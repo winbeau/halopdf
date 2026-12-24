@@ -15,7 +15,7 @@ The parser is tolerant (unreadable bytes are skipped and counted, never fatal) a
 panics. `redact` and (later) `edit` build their interpreters on it; the graphics-state tracker
 and the `Patch` API of architecture §6 grow here.
 
-An inline image ends where the renderer's tokenizer (`hayro-syntax`) ends it, so the parser
+An inline image ends where the renderer's tokenizer (`halopdf-syntax`) ends it, so the parser
 and the renderer read the same operators after the image, and redaction removes what the page
 actually draws. Only where that tokenizer reads no image (its parameters don't read, or no `EI`
 passes its checks) does the parser locate `EI` by its own rules: unfiltered images with built-in

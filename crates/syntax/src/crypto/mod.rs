@@ -187,7 +187,7 @@ fn decryptor(dict: &Dict<'_>, id: &[u8], password: &[u8]) -> Result<Decryptor, D
     };
 
     let mut decryption_key = if revision <= 4 {
-        // PdfCraft patch: (see vendor/README.md hayro-syntax (14)) the password is tried as
+        // PdfCraft patch: (see crates/raster/CHANGES.md, hayro-syntax (14)) the password is tried as
         // given and then in PDFDocEncoding, which revisions 2–4 specify.
         let mut found = Err(DecryptionError::PasswordProtected);
         for candidate in legacy_passwords(password) {
@@ -199,7 +199,7 @@ fn decryptor(dict: &Dict<'_>, id: &[u8], password: &[u8]) -> Result<Decryptor, D
         }
         found?
     } else {
-        // PdfCraft patch: (see vendor/README.md hayro-syntax (16)) the password is tried in its
+        // PdfCraft patch: (see crates/raster/CHANGES.md, hayro-syntax (16)) the password is tried in its
         // SASLprep form, which revisions 5–6 specify, and then as given.
         let mut found = Err(DecryptionError::PasswordProtected);
         for candidate in aes256_passwords(password) {

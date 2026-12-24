@@ -42,7 +42,7 @@ pub mod page;
 pub mod transform;
 pub mod xref;
 
-// We only expose them so hayro-interpret can use them, but they are not intended
+// We only expose them so halopdf-interpret can use them, but they are not intended
 // to be used by others
 #[doc(hidden)]
 pub mod bit_reader;

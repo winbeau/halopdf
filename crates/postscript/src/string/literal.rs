@@ -1,4 +1,4 @@
-// Keep in sync with `hayro-syntax/src/object/string.rs` (`read_literal`).
+// Keep in sync with `crates/syntax/src/object/string.rs` (`read_literal`).
 
 use alloc::vec::Vec;
 

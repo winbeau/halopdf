@@ -1,4 +1,4 @@
-// Keep in sync with `hayro-syntax/src/filter/ascii_85.rs`.
+// Keep in sync with `crates/syntax/src/filter/ascii_85.rs`.
 
 use crate::reader::{Reader, is_whitespace};
 use alloc::vec::Vec;

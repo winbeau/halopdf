@@ -177,7 +177,7 @@ impl<'a> Image<'a> {
     /// Decode the image data through the given [`Decoder`] and [`DecoderContext`].
     ///
     /// This is useful in case you want to convert multiple JBIG2 images,
-    /// as it allows `hayro-jbig2` to reuse allocations during decoding.
+    /// as it lets the decoder reuse allocations during decoding.
     pub fn decode_with<D: Decoder>(&self, decoder: &mut D, ctx: &mut DecoderContext) -> Result<()> {
         let mut work_left = bitmap::MAX_WORK;
         decode_segments(&self.segments, self.height_from_stripes, ctx, &mut work_left)?;

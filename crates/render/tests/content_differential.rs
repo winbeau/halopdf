@@ -13,7 +13,7 @@
 //! MuPDF and pdftotext readings quoted in comments were taken by hand on one-page files built
 //! from the same bytes.
 //!
-//! Several tests pin what `vendor/hayro-syntax` does today, so a hayro upgrade or a new patch
+//! Several tests pin what `crates/syntax` does today, so a hayro upgrade or a new patch
 //! to it can fail them on purpose. When that happens, update the pinned side to the new
 //! behaviour and note the upstream change (the version or patch, and its PR) in that test's
 //! comment, as the tests under "divergences closed" do.
@@ -218,7 +218,7 @@ fn surplus_operands_are_read_from_the_end_by_hayro_and_either_way_by_the_content
 
 /// hayro's typed layer used to end the whole stream at a path operator whose operands don't
 /// convert, so the renderer and text extraction showed nothing after it.
-/// Closed by #3636 (30ed249a2): `TypedIter::next` (`vendor/hayro-syntax/src/content/mod.rs`)
+/// Closed by #3636 (30ed249a2): `TypedIter::next` (`crates/syntax/src/content/mod.rs`)
 /// now yields such an operator as `Fallback`, which adds nothing to the path, and reads on, as
 /// the content crate, MuPDF and pdftotext do (`After` is shown).
 #[test]
