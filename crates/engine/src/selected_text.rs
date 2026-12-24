@@ -6,6 +6,7 @@
 
 use std::ops::Range;
 
+use halopdf_edit::text::TextEditLayout;
 use halopdf_edit::{BlockKey, TextBlock, TextLine};
 use halopdf_render::{PageInfo, PageText};
 
@@ -205,29 +206,118 @@ impl Document {
     /// `edits`, each of another paragraph of one page as the page is now, as one edit: each finds its paragraph after those
     /// before it, which can give it another number. Refused as a whole, with the reason, when one of them is.
     pub fn format_several(&self, edits: Vec<Edit>) -> Result<Edit, EditError> {
-        let editor = self.editor.as_ref().ok_or_else(|| EditError::ReadOnly(self.read_only_reason.clone().unwrap_or_default()))?;
-        let mut keyed = Vec::with_capacity(edits.len());
-        for mut edit in edits {
-            let lost = || EditError::Invalid("the paragraph no longer exists".into());
-            let (page, block) = paragraph_of(&mut edit).map(|(page, block)| (page, *block)).ok_or_else(lost)?;
-            let key = editor.text_blocks(page)?.get(block).map(BlockKey::of).ok_or_else(lost)?;
-            keyed.push((page, block, key, edit));
-        }
-        // The last first, which usually leaves those before it where they are.
-        keyed.sort_by_key(|(page, block, ..)| std::cmp::Reverse((*page, *block)));
-        let mut work = editor.cos.clone();
-        let mut out = Vec::with_capacity(keyed.len());
-        for (page, was, key, mut edit) in keyed {
-            let now = halopdf_edit::text_blocks(&work, page)?;
-            let at = key.find(&now, was).ok_or_else(|| EditError::Invalid("the paragraphs moved after the first one was changed".into()))?;
-            if let Some((_, block)) = paragraph_of(&mut edit) {
-                *block = at;
-            }
-            run_checked_edit(&mut work, &edit, &mut EditCtx::new(None, 0))?;
-            out.push(edit);
-        }
-        Ok(Edit::Batch { label: FORMAT_SEVERAL.into(), edits: out })
+        self.plan_several(edits).map(|(edit, _)| edit)
     }
+
+    /// [`Self::format_several`], with how each of the paragraphs lies then.
+    pub fn plan_several(&self, edits: Vec<Edit>) -> Result<(Edit, Vec<TextEditLayout>), EditError> {
+        let editor = self.editor.as_ref().ok_or_else(|| EditError::ReadOnly(self.read_only_reason.clone().unwrap_or_default()))?;
+        let mut work = editor.cos.clone();
+        let (mut out, mut layouts) = (Vec::with_capacity(edits.len()), Vec::with_capacity(edits.len()));
+        for mut one in planned(&work, edits.into_iter().map(|edit| (edit, 0.0)).collect())? {
+            let at = one.place(&work)?;
+            let before = work.clone();
+            run_checked_edit(&mut work, &one.edit, &mut EditCtx::new(None, 0))?;
+            layouts.push((one.nth, layout_after(&before, &work, one.page, at)?));
+            out.push(one.edit);
+        }
+        layouts.sort_by_key(|(nth, _)| *nth);
+        Ok((Edit::Batch { label: FORMAT_SEVERAL.into(), edits: out }, layouts.into_iter().map(|(_, layout)| layout).collect()))
+    }
+
+    /// How paragraph `block` of `page`, of the page as it was before the last edit, which changed it alone, lies now.
+    pub fn changed_layout(&self, page: usize, block: usize) -> Option<TextEditLayout> {
+        let editor = self.editor.as_ref()?;
+        let (_, before, ..) = editor.undo.last()?;
+        layout_after(before, &editor.cos, page, block).ok()
+    }
+
+    /// The last edit, which was `edits`, each of another paragraph of a page, made anew with room below every paragraph that got
+    /// longer: what stands under it goes down as far. Each comes with how much longer its paragraph was already, over what is
+    /// below it. Made of the page as it was before that edit. Refused as a whole, with the reason, where there is no room.
+    pub fn with_room(&self, edits: Vec<(Edit, f64)>) -> Result<Edit, EditError> {
+        let editor = self.editor.as_ref().ok_or_else(|| EditError::ReadOnly(self.read_only_reason.clone().unwrap_or_default()))?;
+        let (_, first, ..) = editor.undo.last().ok_or(EditError::NothingToUndo)?;
+        let label = if let [(one, _)] = edits.as_slice() { one.label().wording.to_owned() } else { FORMAT_SEVERAL.to_owned() };
+        let run = |doc: &mut halopdf_cos::Document, edit: &Edit| run_checked_edit(doc, edit, &mut EditCtx::new(None, 0));
+        let mut work = first.clone();
+        let mut out = Vec::with_capacity(2 * edits.len());
+        // From the lowest one up: each then has below it what is there in the end.
+        let mut upwards = planned(first, edits)?;
+        upwards.sort_by(|a, b| a.key.rect()[1].total_cmp(&b.key.rect()[1]));
+        for mut one in upwards {
+            let at = one.place(&work)?;
+            let mut changed = work.clone();
+            run(&mut changed, &one.edit)?;
+            let layout = layout_after(&work, &changed, one.page, at)?;
+            // What went down for a paragraph beside it has left room for this one as well.
+            let space = |doc, block| halopdf_edit::text::space_below(doc, one.page, block, one.owed).ok().flatten();
+            let given = space(&work, at).zip(space(first, one.was)).map_or(0.0, |(now, was)| (now - was).max(0.0));
+            let by = layout.lower() + one.owed - given;
+            if by > 0.5 {
+                let room = Edit::MakeRoom { page: one.page, block: at, by, owed: one.owed };
+                let mut moved = work.clone();
+                match run(&mut moved, &room) {
+                    Ok(()) => {
+                        one.place(&moved)?;
+                        run(&mut moved, &one.edit)?;
+                        work = moved;
+                        out.extend([room, one.edit]);
+                        continue;
+                    }
+                    // One that is over nothing can do without.
+                    Err(why) if layout.over_text || layout.over_drawing || one.owed > 0.0 => return Err(why),
+                    Err(_) => {}
+                }
+            }
+            work = changed;
+            out.push(one.edit);
+        }
+        Ok(Edit::Batch { label, edits: out })
+    }
+}
+
+/// How paragraph `block` of `page` of `before` lies in `after`, that document after a change of it alone.
+fn layout_after(before: &halopdf_cos::Document, after: &halopdf_cos::Document, page: usize, block: usize) -> Result<TextEditLayout, EditError> {
+    Ok(guard(|| halopdf_edit::text::changed_layout(before, after, page, block)).map_err(EditError::Invalid)??)
+}
+
+/// A change of one paragraph, to make after others on its page.
+struct Planned {
+    /// Which of the changes it is.
+    nth: usize,
+    page: usize,
+    /// Which paragraph it was, and how it is found again.
+    was: usize,
+    key: BlockKey,
+    owed: f64,
+    edit: Edit,
+}
+
+impl Planned {
+    /// Finds the paragraph in `doc`, whose number the edit takes.
+    fn place(&mut self, doc: &halopdf_cos::Document) -> Result<usize, EditError> {
+        let now = halopdf_edit::text_blocks(doc, self.page)?;
+        let lost = || EditError::Invalid("the paragraphs moved after the first one was changed".into());
+        let at = self.key.find(&now, self.was).ok_or_else(lost)?;
+        if let Some((_, block)) = paragraph_of(&mut self.edit) {
+            *block = at;
+        }
+        Ok(at)
+    }
+}
+
+/// `edits` of paragraphs of `doc`, the last first, which usually leaves those before it where they are.
+fn planned(doc: &halopdf_cos::Document, edits: Vec<(Edit, f64)>) -> Result<Vec<Planned>, EditError> {
+    let mut out = Vec::with_capacity(edits.len());
+    for (nth, (mut edit, owed)) in edits.into_iter().enumerate() {
+        let lost = || EditError::Invalid("the paragraph no longer exists".into());
+        let (page, was) = paragraph_of(&mut edit).map(|(page, block)| (page, *block)).ok_or_else(lost)?;
+        let key = halopdf_edit::text_blocks(doc, page)?.get(was).map(BlockKey::of).ok_or_else(lost)?;
+        out.push(Planned { nth, page, was, key, owed, edit });
+    }
+    out.sort_by_key(|one| std::cmp::Reverse((one.page, one.was)));
+    Ok(out)
 }
 
 /// The page and the paragraph that `edit` gives a format.

@@ -185,9 +185,7 @@ impl HaloPdfApp {
 
     /// Create ▸ Images: several images, one page each, in one new document.
     pub(crate) fn create_from_images_dialog(&mut self) {
-        let request = PickRequest::open_many("create.images")
-            .title(tl!("Choose images"))
-            .filter(tl!("Images"), &["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"]);
+        let request = PickRequest::open_many("create.images").title(tl!("Choose images")).filter(tl!("Images"), &halopdf_engine::PICTURE_EXTENSIONS);
         self.pick_file(request, None, move |app, ctx, picked| {
             let images = match picked {
                 // The browser hands over the bytes with the names.

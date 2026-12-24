@@ -414,9 +414,8 @@ impl HaloPdfApp {
 
     /// Create ▸ choose a PDF or an image for a new custom stamp.
     pub(crate) fn pick_stamp_file(&mut self) {
-        let request = PickRequest::open("stamp")
-            .title(tl!("Select a file for the stamp"))
-            .filter(tl!("PDF or image"), &["pdf", "png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"]);
+        let kinds: Vec<&str> = std::iter::once("pdf").chain(halopdf_engine::PICTURE_EXTENSIONS).collect();
+        let request = PickRequest::open("stamp").title(tl!("Select a file for the stamp")).filter(tl!("PDF or image"), &kinds);
         self.pick_file(request, None, move |app, ctx, picked| match picked {
             Picked::Paths(paths) => {
                 let Some(path) = paths.into_iter().next() else { return };
@@ -443,7 +442,11 @@ impl HaloPdfApp {
             self.notify_fmt("{file} is too large for a stamp (at most {n} MB)", &[("file", &file), ("n", &(MAX_STAMP_BYTES >> 20).to_string())]);
             return;
         }
-
+        // A photo of a phone is kept as a JPEG, which is read at once and on any computer.
+        let bytes = match halopdf_engine::ready_picture(&file, bytes) {
+            Ok(bytes) => bytes,
+            Err(e) => return self.notify_error(e),
+        };
         let name = file.rsplit_once('.').map_or(file.as_str(), |(s, _)| s).to_string();
         let category = self.custom_stamps.last().map(|s| s.category.clone()).unwrap_or_else(|| tl!("My stamps").into());
         let existing = categories(&self.custom_stamps);

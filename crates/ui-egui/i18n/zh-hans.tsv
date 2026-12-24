@@ -316,6 +316,12 @@ font	Size	字号
 	the optimization was cancelled	优化已取消
 	regex is empty	正则表达式是空的
 	invalid or too complex regex: {a}	正则表达式无效或太复杂：{a}
+	{a}: {b}	{a}：{b}
+	the Mac could not read this HEIC picture ({a})	这台 Mac 读不出这张 HEIC 照片（{a}）
+	it is damaged or of an unknown kind	文件损坏，或者格式不认识
+	HEIC pictures can only be read on a Mac; save it as a JPEG or PNG first	HEIC 照片只能在 Mac 上读取，请先另存为 JPEG 或 PNG
+	the HEIC picture is too large	HEIC 照片太大
+	use a PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF or JPEG 2000 picture, or a PDF	请用 PNG、JPEG、HEIC、WebP、TIFF、BMP、GIF 或 JPEG 2000 图片，或者 PDF
 	invalid page size	页面大小无效
 	no images	没有图片
 	too many pages	页数太多

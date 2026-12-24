@@ -1,15 +1,16 @@
 //! The keys that format the text being edited, as Word's do. They are the open text's own: while it has the keyboard they
-//! come before the app's commands on the same keys (⌘B is New bookmark elsewhere, ⌘1 the actual size), and with the
-//! keyboard anywhere else they are the app's. They are bound in the keymap like any command, so a key given to another
+//! come before the app's commands on the same keys (⌘B is New bookmark elsewhere, ⌘1 the actual size), and so they do for the
+//! text selected on the page; with the keyboard anywhere else they are the app's. They are bound in the keymap like any command, so a key given to another
 //! command there is left to it.
 
+use craft::keymap::CommandRef;
 use craft::text::ui::editor::{TextEditor, TextEditorCommand, TextEditorOutput};
 use craft::ui::contract::{CommandSet, Props as _, Show as _};
-use craft::ui::runtime::commands::{CommandChain, declare_child, take_around};
+use craft::ui::runtime::commands::{CommandChain, bindings, declare_child, take_around};
 
 use super::ribbon::{Alignment, Pick};
-use super::{Current, Format, FormatControl, current, painter, ribbon};
-use crate::HaloPdfApp;
+use super::{Current, Format, FormatControl, chosen, current, painter, ribbon};
+use crate::{HaloPdfApp, QuickTool};
 
 /// What a key asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, CommandSet)]
@@ -88,7 +89,7 @@ impl FormatKey {
 
     /// The key as the keymap has it now, which the user can have changed; `None` when it has none.
     pub(crate) fn chord(self, ctx: &egui::Context) -> Option<craft::keymap::Chord> {
-        craft::ui::runtime::commands::bindings(ctx, &craft::keymap::CommandRef::from(self)).into_iter().next().map(|binding| binding.trigger.chord)
+        bindings(ctx, &CommandRef::from(self)).into_iter().next().map(|binding| binding.trigger.chord)
     }
 
     /// What it does, in the interface language.
@@ -161,12 +162,100 @@ pub(crate) fn show_at(editor: TextEditor<'_>, ui: &mut egui::Ui, rect: egui::Rec
     output
 }
 
+/// Whether the keys of Format text are for the text selected on the page: it has no editor that would take them.
+fn selection_has_keys(app: &mut HaloPdfApp, ctx: &egui::Context) -> bool {
+    if app.quick_tool != QuickTool::Select || app.modal_open() || app.palette_open || crate::menus::text_editing(ctx) {
+        return false;
+    }
+    if chosen::is_behind(app) {
+        chosen::follow(app, false);
+    }
+    let Some((view, _)) = app.active_ids() else { return false };
+    let Some(shown) = app.views.get(view) else { return false };
+    let open = shown.session.line_editor.is_some() || shown.session.content.draft.is_some() || shown.session.content.selected.is_some();
+    !open && (shown.all_text_active() || chosen::of(app, view).is_some())
+}
+
+/// Does what `key` asks for of the text selected on the page, or says why that text can't have it. A key that only shows the page
+/// another way in the rest of the app does that where the text can't change. Whether it was taken.
+fn press_on_selection(app: &mut HaloPdfApp, ctx: &egui::Context, key: FormatKey) -> bool {
+    let Some(why) = chosen::why_not(app) else {
+        if let Some(view) = app.active_ids().and_then(|(view, _)| app.views.get_mut(view)) {
+            view.session.format_keys.push(key);
+        }
+        return true;
+    };
+    let chord = key.chord(ctx);
+    let shows = halopdf_engine::commands::COMMANDS.iter().filter(|spec| spec.id.starts_with("view.") || spec.id == "file.properties");
+    let bound = |id: &str| bindings(ctx, &CommandRef::new(id)).into_iter().any(|binding| Some(binding.trigger.chord) == chord);
+    if shows.into_iter().any(|spec| bound(spec.id)) {
+        return false;
+    }
+    app.notify(why);
+    true
+}
+
+/// The key press that `event` is, with the modifiers `held`. The platform sends its copy and its paste for ⌘⇧C and ⌘⇧V, too.
+fn press_of(event: &egui::Event, held: egui::Modifiers) -> Option<egui::Event> {
+    let stands = |key| egui::Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: held };
+    match event {
+        egui::Event::Copy if held.shift => Some(stands(egui::Key::C)),
+        egui::Event::Paste(_) if held.shift => Some(stands(egui::Key::V)),
+        egui::Event::Key { pressed: true, modifiers, .. } if modifiers.command || modifiers.mac_cmd || modifiers.ctrl => Some(event.clone()),
+        _ => None,
+    }
+}
+
+/// Takes the keys of Format text out of `raw` while they are for the text selected on the page.
+pub(crate) fn take_presses(app: &mut HaloPdfApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
+    let mut held = ctx.input(|i| i.modifiers);
+    let mut presses = Vec::new();
+    for (n, event) in raw.events.iter().enumerate() {
+        if let egui::Event::ModifiersChanged(now) = event {
+            held = *now;
+        }
+        presses.extend(press_of(event, held).map(|press| (n, press)));
+    }
+    if presses.is_empty() || !selection_has_keys(app, ctx) {
+        return;
+    }
+    let os = craft::ui::runtime::windows::os_of(ctx);
+    let mut layout = craft::keymap::Layout::new();
+    layout.set_latin(raw.keyboard_layout_is_latin);
+    let bound: Vec<_> = FormatKey::ALL.into_iter().filter_map(|key| Some((key, key.chord(ctx)?))).collect();
+    let mut taken = Vec::new();
+    for (n, press) in presses {
+        let Some(input) = craft::keymap::KeyInput::from_egui(&press, os) else { continue };
+        let key = bound.iter().find(|(_, chord)| layout.matches(chord, &input, os)).map(|(key, _)| *key);
+        if key.is_some_and(|key| press_on_selection(app, ctx, key)) {
+            taken.push(n);
+        }
+    }
+    let mut n = 0;
+    raw.events.retain(|_| {
+        n += 1;
+        !taken.contains(&(n - 1))
+    });
+}
+
+/// Whether a key that ran `command` is one of Format text's for the text selected on the page, which it then is. The Mac's menu
+/// bar takes the keys of its commands before the window does.
+pub(crate) fn stands_for(app: &mut HaloPdfApp, ctx: &egui::Context, command: &CommandRef) -> bool {
+    let chords: Vec<_> = bindings(ctx, command).into_iter().map(|binding| binding.trigger.chord).collect();
+    let Some(key) = FormatKey::ALL.into_iter().find(|key| key.chord(ctx).is_some_and(|chord| chords.contains(&chord))) else { return false };
+    selection_has_keys(app, ctx) && press_on_selection(app, ctx, key)
+}
+
 /// Does what the keys pressed in the text of view `view` ask for, each one change, and what Format painter was put on. A key
 /// for something the text can't have says why.
 pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
     painter::run(app, ctx, view);
     #[cfg(not(target_arch = "wasm32"))]
     super::preview::poll(app, ctx, view);
+    super::room::run(app, ctx, view);
+    if let Some(pick) = app.views.get_mut(view).and_then(|v| v.session.format_pick.take()) {
+        ribbon::run(app, ctx, pick);
+    }
     let pressed = app.views.get_mut(view).map(|v| std::mem::take(&mut v.session.format_keys)).unwrap_or_default();
     for key in pressed {
         let Some(Current { target, format, .. }) = current(app).filter(|now| now.view == view) else { return };

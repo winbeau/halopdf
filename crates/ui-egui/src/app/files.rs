@@ -1045,7 +1045,7 @@ impl HaloPdfApp {
     /// No "All files" in the browser or on macOS, whose panel merges every type into one list
     /// rather than offering a choice.
     pub(crate) fn open_filters() -> Vec<FileFilter> {
-        let mut filters = vec![FileFilter::new("PDF", &["pdf"]), FileFilter::new(tl!("Images").to_string(), &halopdf_engine::IMAGE_EXTENSIONS)];
+        let mut filters = vec![FileFilter::new("PDF", &["pdf"]), FileFilter::new(tl!("Images").to_string(), &halopdf_engine::PICTURE_EXTENSIONS)];
         #[cfg(not(target_arch = "wasm32"))]
         filters.push(FileFilter::new(tl!("Office documents").to_string(), halopdf_engine::OFFICE_EXTENSIONS));
         filters.push(FileFilter::new(tl!("Text").to_string(), &halopdf_engine::TEXT_EXTENSIONS));

@@ -5,8 +5,10 @@ use std::collections::{HashMap, HashSet};
 
 use halopdf_content::Matrix;
 
+use super::blocks::TextBlock;
 use super::interp::{Carry, Shown, interpret, union};
-use super::lines::{ContentStream, Read, content_streams, joined, page_dict, rewritten_contents, splice};
+use super::lines::{ContentStream, Read, content_streams, joined, page_dict, rewritten_contents, splice, text_lines};
+use super::regions::group_blocks;
 use super::rewrite::moved_show;
 use super::{Dict, Document, EditError, Object, Op};
 
@@ -36,9 +38,50 @@ struct Clip {
     ctm: Matrix,
 }
 
-/// Moves what is below `line` on `page` down by `by`: all that is under what stands between the two sides `span`, and under
-/// that in turn. The footer stays.
-pub(crate) fn make_room(doc: &mut Document, page: usize, line: f64, by: f64, span: [f64; 2]) -> Result<(), EditError> {
+/// A paragraph that things below give way to.
+struct Above {
+    /// Where it ended before it got longer, and its sides.
+    line: f64,
+    span: [f64; 2],
+    /// The operators that draw it, with the lines along its text.
+    ops: HashSet<usize>,
+}
+
+impl Above {
+    /// Paragraph `block` of `page`, which got `owed` points longer without room made for that.
+    fn of(doc: &Document, page: usize, block: usize, owed: f64) -> Result<Self, EditError> {
+        let lines = text_lines(doc, page)?;
+        let own: TextBlock = group_blocks(&lines).into_iter().nth(block).ok_or_else(|| refused("the paragraph no longer exists"))?;
+        let rows = own.lines.iter().filter_map(|i| lines.get(*i));
+        let ops = rows.flat_map(|line| line.ops.iter().copied().chain(line.marks.iter().cloned().flatten())).collect();
+        Ok(Above { line: own.rect[1] + owed, span: [own.rect[0], own.rect[2]], ops })
+    }
+
+    /// `painted` without the paragraph itself.
+    fn others(&self, painted: Vec<Painted>) -> Vec<Painted> {
+        painted.into_iter().filter(|p| !p.ops.clone().any(|op| self.ops.contains(&op))).collect()
+    }
+}
+
+/// How far under the end of paragraph `block` of `page` the next thing is, by where the paragraph would end were it `owed` points
+/// shorter. `None` when nothing is under it.
+pub fn space_below(doc: &Document, page: usize, block: usize, owed: f64) -> Result<Option<f64>, EditError> {
+    let above = Above::of(doc, page, block, owed)?;
+    let p = page_dict(doc, page)?;
+    let resources = p.dict.get(b"Resources").and_then(|r| doc.dict(r)).unwrap_or_default();
+    let ops = joined(&content_streams(doc, &p.dict)?).parse().ops;
+    let shown = interpret(doc, &ops, &resources, &mut HashMap::new(), &mut Carry::new(), None, None)?;
+    let (painted, _) = inventory(doc, &ops, &resources, &shown)?;
+    let under = |p: &&Painted| p.rect[3] <= above.line + slack(p) && p.rect[2] > above.span[0] + TOUCH && p.rect[0] < above.span[1] - TOUCH;
+    let tops = above.others(painted);
+    Ok(tops.iter().filter(under).map(|p| above.line - p.rect[3]).reduce(f64::min))
+}
+
+/// Moves what is below paragraph `block` of `page` down by `by`: all that is under it, and under that in turn. The footer stays.
+/// The paragraph may have got `owed` points longer already, over what goes down now.
+pub fn make_room(doc: &mut Document, page: usize, block: usize, by: f64, owed: f64) -> Result<(), EditError> {
+    let above = Above::of(doc, page, block, owed)?;
+    let (line, span) = (above.line, above.span);
     if !(by.is_finite() && line.is_finite() && by > 0.0) {
         return Ok(());
     }
@@ -56,7 +99,16 @@ pub(crate) fn make_room(doc: &mut Document, page: usize, line: f64, by: f64, spa
     let ops = pieces.parse().ops;
     let shown = interpret(doc, &ops, &resources, &mut HashMap::new(), &mut Carry::new(), None, None)?;
     let (painted, clips) = inventory(doc, &ops, &resources, &shown)?;
+    let painted = above.others(painted);
     let moved = below(&painted, line, span, crop)?;
+    // The paragraph itself stays above the footer, and on the page.
+    let foot = |(i, p): &(usize, &Painted)| {
+        !moved.contains(i) && p.rect[3] <= (crop[1] + FOOTER).min(line) && p.rect[2] > span[0] + TOUCH && p.rect[0] < span[1] - TOUCH
+    };
+    let end = painted.iter().enumerate().filter(foot).map(|(_, p)| p.rect[3]).fold(crop[1], f64::max);
+    if line - by < end - 0.5 && line >= end {
+        return Err(refused("there isn't enough room at the end of the page for what is below"));
+    }
     let Some(all) = moved.iter().filter_map(|i| painted.get(*i)).map(|p| p.rect).reduce(union) else { return Ok(()) };
     let footer = painted.iter().enumerate().filter(|(i, p)| !moved.contains(i) && p.rect[3] <= crop[1] + FOOTER && p.rect[3] < all[1]);
     let floor = footer.map(|(_, p)| p.rect[3] + 6.0).fold(crop[1] + MARGIN, f64::max).min(all[1]);
@@ -220,12 +272,18 @@ fn boxed(ctm: &Matrix, [x0, y0, x1, y1]: [f64; 4]) -> [f64; 4] {
     [(x1, y0), (x0, y1), (x1, y1)].map(corner).into_iter().fold(first, union)
 }
 
+/// How far two boxes may cover each other that only touch.
+const TOUCH: f64 = 1.0;
+
+/// How far `p` may reach over a line that it is still under.
+fn slack(p: &Painted) -> f64 {
+    p.size.map_or(TOUCH, |size| 0.3 * size)
+}
+
 /// Which of `painted` go down: those below `line` under `span`, and under one another, with what is drawn up against them, as the
 /// cells and borders of a table are. What reaches across the line there stays when it is the page's background; anything else is
 /// a reason not to.
 fn below(painted: &[Painted], line: f64, span: [f64; 2], crop: [f64; 4]) -> Result<HashSet<usize>, EditError> {
-    /// How far two boxes may cover each other that only touch.
-    const TOUCH: f64 = 1.0;
     let (wide, high) = (crop[2] - crop[0], crop[3] - crop[1]);
     // A border stands right at the edge of what it is the border of.
     let under = |rect: &[f64; 4], span: [f64; 2]| {
@@ -233,7 +291,6 @@ fn below(painted: &[Painted], line: f64, span: [f64; 2], crop: [f64; 4]) -> Resu
         rect[2] > span[0] + inside && rect[0] < span[1] - inside
     };
     let touching = |a: &[f64; 4], b: &[f64; 4]| a[0] < b[2] + TOUCH && b[0] < a[2] + TOUCH && a[1] < b[3] + TOUCH && b[1] < a[3] + TOUCH;
-    let slack = |p: &Painted| p.size.map_or(TOUCH, |size| 0.3 * size);
     let candidates: Vec<usize> = (0..painted.len())
         .filter(|i| painted.get(*i).is_some_and(|p| p.rect[3] <= line + slack(p) && p.rect[3] > crop[1] + FOOTER && p.rect[1] < p.rect[3] + TOUCH))
         .collect();

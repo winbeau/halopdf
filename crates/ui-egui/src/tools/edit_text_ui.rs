@@ -373,6 +373,8 @@ pub struct LineEditor {
     family_chosen: bool,
     /// Where the page has text that changes of the format, which are on the page at once, made the paragraph run over.
     ran_over: Vec<[f64; 4]>,
+    /// What those changes did to what is below it.
+    crowded: Crowded,
     size_chosen: bool,
     color_chosen: bool,
     /// Letters of several sizes each take the next one up, or down.
@@ -430,6 +432,21 @@ impl PartialEq for LineEditor {
     }
 }
 
+/// What changes of a paragraph's format, which are on the page at once, did to what stands below it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Crowded {
+    /// How much longer they made the paragraph, in points, without moving anything down.
+    owed: f64,
+    /// It lies over text, or over a picture, a rule or a fill, since.
+    text: bool,
+    drawing: bool,
+}
+
+impl Crowded {
+    /// Shorter than this it is in nobody's way.
+    const LEAST: f64 = 1.0;
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Extras {
     pub underline: bool,
@@ -479,6 +496,7 @@ impl LineEditor {
             look0: look,
             family_chosen: false,
             ran_over: Vec::new(),
+            crowded: Crowded::default(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,
@@ -668,7 +686,7 @@ impl LineEditor {
             style.ranges = self.stepped(up);
         }
         style.ranges = typing::laid_over(&self.typed, style.ranges);
-        style.room = self.make_room;
+        (style.room, style.owed) = (self.make_room, if self.make_room { self.crowded.owed } else { 0.0 });
         style
     }
 
@@ -743,6 +761,38 @@ impl LineEditor {
     /// Whether all of the text is one paragraph.
     pub(crate) fn is_one_paragraph(&self) -> bool {
         self.source.as_ref().is_none_or(|(block, _)| block.paragraph_in(&self.text, 0).len() == self.text.len())
+    }
+
+    /// A change of its format is on the page, which has the paragraph as `now` tells.
+    pub(crate) fn grew(&mut self, now: &halopdf_engine::TextEditLayout) {
+        let owed = self.crowded.owed + now.lower();
+        let over = owed > Crowded::LEAST;
+        self.crowded = Crowded {
+            owed,
+            text: over && (self.crowded.text || now.over_text || !self.ran_over.is_empty()),
+            drawing: over && (self.crowded.drawing || now.over_drawing),
+        };
+    }
+
+    /// How much longer changes of its format made it over what is below, in points.
+    pub(crate) fn owed(&self) -> f64 {
+        self.crowded.owed
+    }
+
+    /// Whether changes of its format made it run over what is below: over text, and over anything drawn.
+    pub(crate) fn runs_over(&self) -> (bool, bool) {
+        (self.crowded.text, self.crowded.drawing)
+    }
+
+    /// What is below has gone down.
+    pub(crate) fn has_room(&mut self) {
+        self.crowded = Crowded::default();
+        self.ran_over.clear();
+    }
+
+    /// Where it is on its page (user space).
+    pub(crate) fn place(&self) -> [f32; 4] {
+        self.source_rect
     }
 
     /// How many letters of the page come before this paragraph's, of the page's `blocks`.
@@ -1715,7 +1765,9 @@ fn editor_session(
         ParagraphText::new(origin, Arc::clone(&galley), text_color, lined.clone()).show_at(ui, page_clip);
     }
     let over_text = over_text.or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect))).unwrap_or_default();
-    let over_drawing = over_drawing && !over_text;
+    // As the changes of its format left it; what is typed since tells for itself.
+    let over_text = over_text || ed.crowded.text && !ed.has_unsaved_text();
+    let over_drawing = (over_drawing || ed.crowded.drawing && live.bottom() > ed.rect.bottom() - 1.0) && !over_text;
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
         covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
@@ -1723,13 +1775,17 @@ fn editor_session(
         over_drawing.then(|| (Tone::Warn, tl!("This text runs over what is drawn below or beside it."))),
     ];
     // What is below can go down where the paragraph got longer.
-    let lower = live.bottom() > ed.rect.bottom() + 1.0;
+    let lower = live.bottom() > ed.rect.bottom() + 1.0 || ed.crowded.owed > Crowded::LEAST;
     let offer = ((over_text || over_drawing) && lower && !ed.over_scan() && info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0))
         .then(|| tl!("Move what is below down"));
     let (card, taken) = editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>(), offer);
     ed.offer = card.filter(|_| offer.is_some());
-    ed.make_room = taken;
-    let ended = if taken { Some(EditorEnd::Commit) } else { ended };
+    // With nothing typed since, the last change of its format is made again with room, and the paragraph stays open.
+    let again = taken && !ed.has_changes();
+    ed.make_room = taken && !again;
+    ed.focus |= again;
+    session.wants_room |= again;
+    let ended = if taken { Some(EditorEnd::Commit).filter(|_| !again) } else { ended };
     if redraws {
         session.text_background.no_look();
     } else if let Some(mut picture) = session.text_background.scan.letters.shape(&xf, ctx.pixels_per_point()).filter(|_| by_page && drawn) {
@@ -1795,7 +1851,13 @@ pub(crate) fn refusal(error: &halopdf_engine::EditError) -> Option<&'static str>
 /// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
 /// take no press and no key from the editor, but for a press on `offer`, a button of the last one. Where that is, and
 /// whether it was taken.
-fn editor_notes(ui: &mut egui::Ui, live: Rect, viewport: Rect, notes: &[(Tone, &'static str)], offer: Option<&'static str>) -> (Option<Rect>, bool) {
+pub(crate) fn editor_notes(
+    ui: &mut egui::Ui,
+    live: Rect,
+    viewport: Rect,
+    notes: &[(Tone, &'static str)],
+    offer: Option<&'static str>,
+) -> (Option<Rect>, bool) {
     use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
     /// The height of a note of one line, in points, and of one with a button.
     const NOTE: f32 = 48.0;
@@ -2116,6 +2178,7 @@ mod tests {
             look0: look_of(&block),
             family_chosen: false,
             ran_over: Vec::new(),
+            crowded: Crowded::default(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,
@@ -2387,6 +2450,7 @@ mod tests {
             size: 12.0,
             family_chosen: false,
             ran_over: Vec::new(),
+            crowded: Crowded::default(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,

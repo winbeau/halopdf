@@ -1,12 +1,15 @@
 use super::{Arc, DocInfo, DocView, Edit, PageGeometry, PageSession, PageText, Pos2, Range, Rect, comments};
 use crate::QuickTool;
 use craft::behavior::kurbo::{self, Point};
+use craft::behavior::overlay::Side;
 use craft::behavior::{IconId, Selection};
 use craft::pages::ui::{PageBody, PageTextSource, PageTexts, TextSelection, TextSpan as FwSpan};
 use craft::ui::buttons::IconButton;
 use craft::ui::canvas_controls::TaskBar;
 use craft::ui::contract::{Props as _, Show as _};
 use std::collections::{HashMap, HashSet};
+
+use crate::format_text_ui::ribbon::{Shown, bar_buttons};
 
 /// The text layer of a page that could not be read: a page with nothing to select, which a selection across
 /// pages passes over.
@@ -578,22 +581,40 @@ pub(super) fn bar_anchor(selection: &TextSelection, texts: &dyn PageTexts) -> Op
     })
 }
 
-/// Actions on an existing text selection, next to the selected words. Returns whether Copy was chosen; the caller
-/// copies once the session borrow ends. It works on the page session, as the page body does, and takes the view's
-/// `rotation` for where the words are shown.
-// PLAN: pdf-canvas-w8's body calls `selection_bar(ui, body, session, info, prefs, may_mark, can_copy)`; `rotation`
-// (`cx.rotation`) goes after `info`.
+/// The top and the bottom of what `selection` shows of itself in `body`, on screen. `None` when it leaves no room for a bar over it
+/// nor under it.
+fn rows_in_view(selection: &TextSelection, texts: &dyn PageTexts, body: &PageBody<'_>) -> Option<egui::Rangef> {
+    /// The height of the bar with the gap to the selection, in points.
+    const BAR: f32 = 48.0;
+    let mut shown = egui::Rangef::NOTHING;
+    for placed in body.pages.iter().filter(|placed| selection.pages().any(|page| page == placed.page)) {
+        let Some(text) = texts.page(placed.page) else { continue };
+        for row in selection.rects_on(placed.page, text) {
+            let corners = [Point::new(row.x0, row.y0), Point::new(row.x1, row.y0), Point::new(row.x1, row.y1), Point::new(row.x0, row.y1)];
+            let row = egui::Rect::from_points(&corners.map(|corner| placed.to_screen(corner))).intersect(body.rect);
+            if row.is_positive() {
+                shown = egui::Rangef::new(shown.min.min(row.top()), shown.max.max(row.bottom()));
+            }
+        }
+    }
+    (shown.min - BAR >= body.rect.top() || shown.max.is_finite() && shown.max + BAR <= body.rect.bottom()).then_some(shown)
+}
+
+/// Actions on an existing text selection, over the selected words: Bold and the text's colour first, as Format text has them.
+/// Returns whether Copy was chosen; the caller copies once the session borrow ends. It works on the page session, as the page
+/// body does, and takes the view's `rotation` for where the words are shown.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn selection_bar(
     ui: &mut egui::Ui,
     body: &PageBody<'_>,
     session: &mut PageSession,
-    info: &DocInfo,
+    doc: &halopdf_engine::Document,
     rotation: u16,
     prefs: &comments::CommentPrefs,
     can_comment: bool,
     can_copy: bool,
 ) -> bool {
+    let info = &doc.info;
     // An inline note draft may stay open after focus returns to the page.
     if body.pass.is_some_and(|p| p.press.phase.button_down()) || ui.ctx().text_edit_focused() || session.comments.composer.is_some() {
         return false;
@@ -614,16 +635,21 @@ pub(super) fn selection_bar(
         let Some((page, last)) = bar_anchor(&selection, &texts) else { return false };
         let Some(placed) = body.pages.iter().find(|p| p.page == page) else { return false };
         let corners = [Point::new(last.x0, last.y0), Point::new(last.x1, last.y0), Point::new(last.x1, last.y1), Point::new(last.x0, last.y1)];
-        let screen = corners.map(|c| placed.to_screen(c));
-        if !body.rect.intersects(egui::Rect::from_points(&screen)) {
+        let screen = egui::Rect::from_points(&corners.map(|c| placed.to_screen(c)));
+        if !body.rect.intersects(screen) {
             return false;
         }
-        screen.map(|p| body.view.to_doc(p)).to_vec()
+        // Clear of every row that is selected; where they fill the view, beside the one the drag ended on.
+        let rows = rows_in_view(&selection, &texts, body).unwrap_or(screen.y_range());
+        [rows.min, rows.max].map(|y| body.view.to_doc(egui::pos2(screen.center().x, y))).to_vec()
     };
     // A comment or a replacement sits on one page: across pages, only markup and Copy.
     let across_pages = selection.pages().start() != selection.pages().end();
     let mut chosen = None;
-    TaskBar::fixed(tl!("Selection"), &anchor).compact(true).show(ui, body.rect, |ui, _| {
+    let mut format = None;
+    let shown = Shown::of_selection(ui.ctx(), crate::format_text_ui::chosen::shown(session, doc.edit_generation()));
+    TaskBar::fixed(tl!("Selection"), &anchor).side(Side::Above).compact(true).show(ui, body.rect, |ui, _| {
+        format = bar_buttons(ui, &shown).or(format.take());
         for (icon, label, action) in [
             (comments::CommentTool::Note.icon(), tl!("Add comment"), SelectionAction::Note),
             (comments::CommentTool::Highlight.icon(), tl!("Highlight"), SelectionAction::Markup(comments::CommentTool::Highlight)),
@@ -641,6 +667,7 @@ pub(super) fn selection_bar(
             chosen = Some(SelectionAction::Copy);
         }
     });
+    session.format_pick = format.or(session.format_pick.take());
     let Some(action) = chosen else { return false };
     if let SelectionAction::Copy = action {
         // Copying closes the bar but keeps the words selected, for ⌘C or a second action.

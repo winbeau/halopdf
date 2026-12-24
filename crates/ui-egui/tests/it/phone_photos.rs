@@ -104,7 +104,7 @@ fn the_file_panels_offer_the_photos_of_a_phone() {
     let kinds = |asked: &ScriptedFiles| -> Vec<String> {
         asked.requests().last().expect("a file panel").filters.iter().flat_map(|filter| filter.extensions.clone()).collect()
     };
-    for command in ["create.images", "create.multiple", "file.combine", "file.open"] {
+    for command in ["create.images", "create.multiple", "page.combine", "file.open"] {
         let files = Arc::new(ScriptedFiles::new());
         let mut h = opened(files.clone(), true);
         assert!(h.execute(command), "{command}");
@@ -212,7 +212,7 @@ fn a_photo_becomes_a_watermark_and_a_background() {
         h.get_by_label("Browse…").click();
         h.run_steps(4);
         assert_eq!(h.get_by_role_and_label(Role::TextInput, "File").value().as_deref(), Some("photo.heic"));
-        h.get_by_label("OK").click();
+        h.get_by_role(Role::Dialog).get_by_label("Add").click();
         h.run_steps(4);
         let doc = &h.state().session.docs()[0];
         assert!(doc.can_undo().is_some_and(|label| label.starts_with("Add ")), "{command}: {:?}", shown_notice(&h));
@@ -232,10 +232,9 @@ fn photos_are_combined_with_other_files() {
     let folder = std::env::temp_dir().join(format!("halopdf-phone-folder-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("IMG_2.HEIC"), heic()).unwrap();
-    let mut h = app(false);
-    let ctx = h.ctx.clone();
-    h.state_mut().combine_paths(&ctx, &[folder.to_string_lossy().into_owned()]);
-    h.run_steps(4);
+    let mut h = opened(Arc::new(ScriptedFiles::answering([craft::host::Picked::Paths(vec![folder.clone()])])), false);
+    h.state_mut().combine_add_folder(false);
+    h.run_steps(6);
     let _ = std::fs::remove_dir_all(&folder);
     assert_eq!(h.state().combine_draft.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["IMG_2.HEIC"]);
 }

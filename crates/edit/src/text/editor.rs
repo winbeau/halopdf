@@ -141,6 +141,16 @@ pub(super) fn rewritten(
     if text == source.editor_text && *style == BlockStyle::default() {
         return Ok(Rewritten { document: doc.clone(), lines: lines.to_vec(), own: source.lines.clone() });
     }
+    let mut document = doc.clone();
+    rewrite_block_from(&mut document, page, lines.to_vec(), block, Some(text), style, MAX_TYPE3_GLYPHS)?;
+    let now = text_lines(&document, page)?;
+    let own = own_lines(lines, source, &now);
+    Ok(Rewritten { document, lines: now, own })
+}
+
+/// Which of `now`, the page's lines after a change of paragraph `source`, are that paragraph's: those that none of the other
+/// `lines` of the page before is.
+fn own_lines(lines: &[TextLine], source: &TextBlock, now: &[TextLine]) -> Vec<usize> {
     // Subtract the untouched runs by value, rather than by operator offsets: a rewrite may
     // split BT/ET or add font resources. Coincident repeated text counts as often as it is there.
     // Text after the paragraph in its text object is placed anew, which can change the last digits.
@@ -150,20 +160,30 @@ pub(super) fn rewritten(
     for (_, line) in lines.iter().enumerate().filter(|(index, _)| !source.lines.contains(index)) {
         untouched.entry(key(line)).or_default().push((line.rect, line.size));
     }
-    let mut document = doc.clone();
-    rewrite_block_from(&mut document, page, lines.to_vec(), block, Some(text), style, MAX_TYPE3_GLYPHS)?;
-    let now = text_lines(&document, page)?;
     let own = now.iter().enumerate().filter(|(_, line)| {
         let Some(known) = untouched.get_mut(&key(line)) else { return true };
         let same = |(rect, size): &([f64; 4], f64)| rect.iter().zip(line.rect).all(|(a, b)| (a - b).abs() < SAME) && (size - line.size).abs() < SAME;
         let found = known.iter().position(same);
         found.map(|i| known.swap_remove(i)).is_none()
     });
-    let own = own.map(|(i, _)| i).collect();
-    Ok(Rewritten { document, lines: now, own })
+    own.map(|(i, _)| i).collect()
+}
+
+/// How paragraph `block` of `page` of `before` lies in `after`, which is that document after a change of the paragraph alone.
+pub fn changed_layout(before: &Document, after: &Document, page: usize, block: usize) -> Result<TextEditLayout, EditError> {
+    let (lines, now) = (text_lines(before, page)?, text_lines(after, page)?);
+    let source = super::regions::group_blocks(&lines).into_iter().nth(block);
+    let source = source.ok_or_else(|| EditError::Invalid("the paragraph no longer exists".into()))?;
+    let own = own_lines(&lines, &source, &now);
+    Ok(TextEditLayout::of((before, page), &source, &lines, &now, &own))
 }
 
 impl TextEditLayout {
+    /// How much further down the page the paragraph ends, in points.
+    pub fn lower(&self) -> f64 {
+        self.draft_rect.map_or(0.0, |rect| self.source_rect[1] - rect[1])
+    }
+
     /// How paragraph `source` of `page` of `doc`, whose lines are `lines`, lies once its lines are those of `now` that `own` names.
     pub(super) fn of((doc, page): (&Document, usize), source: &TextBlock, lines: &[TextLine], now: &[TextLine], own: &[usize]) -> TextEditLayout {
         let rows: Vec<[f64; 4]> = own.iter().filter_map(|i| now.get(*i)).map(shown_rect).collect();

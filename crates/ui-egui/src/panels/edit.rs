@@ -412,11 +412,12 @@ impl HaloPdfApp {
         use crate::format_text_ui::chosen;
         let id = self.views[index].id;
         let Some(doc) = self.session.get(id).filter(|_| !paragraphs.is_empty()) else { return false };
+        let made = paragraphs.clone();
         let (paragraphs, edits): (Vec<_>, Vec<_>) = paragraphs.into_iter().unzip();
-        let planned = doc.format_several(edits);
+        let planned = doc.plan_several(edits);
         let ahead: Vec<usize> = paragraphs.iter().map(|ed| ed.letters_ahead(&doc.text_blocks(ed.page))).collect();
         let kept = chosen::keep(&self.views[index].session);
-        let edit = match planned {
+        let (edit, layouts) = match planned {
             Ok(edit) => edit,
             Err(e) => {
                 let label = halopdf_engine::Edit::Batch { label: halopdf_engine::FORMAT_SEVERAL.into(), edits: Vec::new() }.label();
@@ -427,13 +428,34 @@ impl HaloPdfApp {
         if !self.apply_edit(ctx, edit) {
             return false;
         }
-        let Some(doc) = self.session.get(id) else { return true };
-        let page = paragraphs.first().map_or(0, |ed| ed.page);
+        self.show_formatted(index, paragraphs.into_iter().zip(ahead).collect(), kept, Some(&layouts));
+        let generation = self.session.get(id).map_or(0, halopdf_engine::Document::edit_generation);
+        self.views[index].session.format_step = Some(crate::format_text_ui::room::FormatStep::new(generation, made));
+        true
+    }
+
+    /// Shows the page's selection, `kept` from before, with `paragraphs` as a change of their format left them, each with how
+    /// many letters came before it. `layouts` say how much longer they got; without them there was room made.
+    pub(crate) fn show_formatted(
+        &mut self,
+        index: usize,
+        paragraphs: Vec<(crate::edit_text_ui::LineEditor, usize)>,
+        kept: Option<crate::format_text_ui::chosen::Kept>,
+        layouts: Option<&[halopdf_engine::TextEditLayout]>,
+    ) {
+        use crate::format_text_ui::chosen;
+        let Some(doc) = self.session.get(self.views[index].id) else { return };
+        let page = paragraphs.first().map_or(0, |(ed, _)| ed.page);
         let (blocks, lines) = (doc.text_blocks(page), std::sync::Arc::new(doc.text_lines(page)));
         let mut now = Vec::with_capacity(paragraphs.len());
-        for (mut ed, ahead) in paragraphs.into_iter().zip(ahead) {
+        for (n, (mut ed, ahead)) in paragraphs.into_iter().enumerate() {
             ed.applied();
             if ed.take_up(&blocks, ahead, std::sync::Arc::clone(&lines)) {
+                match layouts.map(|layouts| layouts.get(n)) {
+                    Some(Some(layout)) => ed.grew(layout),
+                    Some(None) => {}
+                    None => ed.has_room(),
+                }
                 now.push(ed);
             }
         }
@@ -443,7 +465,6 @@ impl HaloPdfApp {
         if session.text.selection.is_none() && kept.is_some() {
             (session.kept, session.chosen) = (kept, Some(chosen::Choice::after(doc.edit_generation(), now)));
         }
-        true
     }
 
     /// Applies `edit`, which changes how the open paragraph `ed` looks; the paragraph stays open with the same letters
@@ -459,6 +480,7 @@ impl HaloPdfApp {
         let ahead = self.session.get(id).map_or(0, |doc| ed.letters_ahead(&doc.text_blocks(ed.page)));
         // Text selected on the page isn't open yet: the first change opens it, unless it is refused.
         let open = self.views[index].session.line_editor.is_some();
+        let (made, was) = ((ed.clone(), edit.clone()), (ed.page, ed.block, self.session.get(id).map(halopdf_engine::Document::edit_generation)));
         let applied = self.apply_edit(ctx, edit);
         if !open && !applied {
             return false;
@@ -469,6 +491,14 @@ impl HaloPdfApp {
                 && ed.take_up(&doc.text_blocks(ed.page), ahead, std::sync::Arc::new(doc.text_lines(ed.page)))
             {
                 ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
+                // A format it had already is no edit.
+                if was.2 != Some(doc.edit_generation()) && !ed.over_scan() {
+                    if let Some(layout) = doc.changed_layout(was.0, was.1) {
+                        ed.grew(&layout);
+                    }
+                    let step = crate::format_text_ui::room::FormatStep::new(doc.edit_generation(), vec![made]);
+                    self.views[index].session.format_step = Some(step);
+                }
                 // The page has the paragraph's text: its typing history restarts from it.
                 let now = crate::edit_text_ui::Typed::of(ed.text.clone(), ed.selection, ed.look.aligns.clone());
                 ed.history.restart(now);
@@ -476,6 +506,18 @@ impl HaloPdfApp {
         }
         self.open_as(index, ed);
         applied
+    }
+
+    /// Shows the paragraph `ed`, which `ahead` letters of its page came before, open as the page has it after the change of its
+    /// format was made with room below.
+    pub(crate) fn show_open_text(&mut self, index: usize, mut ed: crate::edit_text_ui::LineEditor, ahead: usize) {
+        let Some(doc) = self.session.get(self.views[index].id) else { return };
+        ed.applied();
+        if ed.take_up(&doc.text_blocks(ed.page), ahead, std::sync::Arc::new(doc.text_lines(ed.page))) {
+            ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
+        }
+        ed.has_room();
+        self.open_as(index, ed);
     }
 
     /// Shows `ed` as the open paragraph, with Edit text in hand.

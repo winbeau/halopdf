@@ -44,6 +44,8 @@ pub(crate) mod pane;
 pub(crate) mod preview;
 #[path = "format_text_ui/ribbon.rs"]
 pub(crate) mod ribbon;
+#[path = "format_text_ui/room.rs"]
+pub(crate) mod room;
 #[path = "format_text_ui/sample.rs"]
 pub(crate) mod sample;
 
@@ -306,6 +308,14 @@ pub(crate) fn current(app: &HaloPdfApp) -> Option<Current> {
     Some(now)
 }
 
+/// The paragraphs `all` with text selected on the page, as what Format text formats.
+fn selected_target(all: &[LineEditor]) -> Target {
+    match all {
+        [ed] => Target::Paragraph(Box::new(ed.clone())),
+        all => Target::Several(all.to_vec()),
+    }
+}
+
 /// [`current`], its fonts by the names the file has for them.
 fn found(app: &HaloPdfApp, armed: bool, page_fonts: impl Fn(usize, usize, bool) -> Vec<(String, String)>) -> Option<Current> {
     let Some((view, id)) = app.active_ids() else {
@@ -334,11 +344,7 @@ fn found(app: &HaloPdfApp, armed: bool, page_fonts: impl Fn(usize, usize, bool) 
     }
     if let Some(chosen::Chosen::Text(all)) = chosen::of(app, view) {
         let sources = all.first().map_or_else(Vec::new, |ed| page_fonts(view, ed.page, true));
-        let target = match all.as_slice() {
-            [ed] => Target::Paragraph(Box::new(ed.clone())),
-            all => Target::Several(all.to_vec()),
-        };
-        return Some(Current::of(view, target, sources));
+        return Some(Current::of(view, selected_target(all), sources));
     }
     if !armed {
         return None;

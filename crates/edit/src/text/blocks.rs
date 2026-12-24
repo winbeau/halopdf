@@ -607,6 +607,8 @@ pub struct BlockStyle {
     pub cover_between: Option<[f64; 2]>,
     /// What stands below the paragraph goes down by as much as it gets longer ([`super::room::make_room`]).
     pub room: bool,
+    /// With `room`: by this much more, which the paragraph got longer by before, over what is below (points).
+    pub owed: f64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

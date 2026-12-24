@@ -23,6 +23,11 @@ fn page(last: f64, more: &str) -> Vec<u8> {
          BT /F1 12 Tf 15 TL 30 225 Td (Below it stands another one that says) Tj T* (what has to stay readable.) Tj ET\n\
          BT /F1 12 Tf 30 {last} Td (The last row) Tj ET\n{more}"
     );
+    of(&content)
+}
+
+/// A page of 400 × 300 points that shows `content`.
+fn of(content: &str) -> Vec<u8> {
     halopdf_testkit::Pdf::new()
         .obj("<< /Type /Catalog /Pages 2 0 R >>")
         .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 300] >>")
@@ -106,7 +111,7 @@ fn one_press_makes_room_below_a_paragraph_set_larger() {
     let p = at(&h, FIRST, 3.0, 0.0);
     clicks(&mut h, p, 3);
     size(&mut h, "20");
-    assert_eq!((run(&h, "The first").1, depth(&h)), (20.0, 1));
+    assert_eq!((run(&h, "The first").1, depth(&h)), (20.0, 1), "one step");
     assert!(h.query_by_label(NOTE).is_some(), "the note is there: {:?}", rows(&h));
     take_offer(&mut h);
     assert_apart(&h);
@@ -149,16 +154,25 @@ fn room_is_made_for_every_change_since_the_text_ran_over() {
 /// Rows set further apart make a paragraph longer as larger letters do.
 #[test]
 fn room_is_made_for_rows_set_further_apart() {
-    let mut h = selecting(opened(page(180.0, "")));
+    let rows = [
+        "The first of four rows of this paragraph",
+        "with a second one that is as long as it,",
+        "a third one that is not much shorter",
+        "and the last.",
+    ];
+    let first = rows.map(|row| format!("({row}) Tj T* ")).concat();
+    let content = format!("BT /F1 12 Tf 15 TL 30 270 Td {first}ET\nBT /F1 12 Tf 30 195 Td (Below it stands another one) Tj ET\n");
+    let mut h = selecting(opened(of(&content)));
     let p = at(&h, FIRST, 3.0, 0.0);
     clicks(&mut h, p, 3);
     // It opens with the first change; the keys are its own then.
     press(&mut h, "Italic");
+    assert!(h.query_by_label(OFFER).is_none());
     key(&mut h, CMD, Key::Num2);
     take_offer(&mut h);
     assert_apart(&h);
     let first = block(&h, "The first").rect;
-    assert!(block(&h, "Below").rect[3] < first[1], "{first:?}");
+    assert!(first[3] - first[1] > 75.0 && block(&h, "Below").rect[3] < first[1], "{first:?}");
 }
 
 /// Two paragraphs set larger at once each push what is below them down, the second one along with what is under it.

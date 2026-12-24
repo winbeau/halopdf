@@ -59,10 +59,14 @@ fn letters_of(text: &PageText) -> impl Iterator<Item = (usize, char)> {
 /// What Format text formats of the page's selection in view `view`, as [`follow`] found it.
 pub(crate) fn of(app: &HaloPdfApp, view: usize) -> Option<&Chosen> {
     let shown = app.views.get(view).filter(|_| app.quick_tool == QuickTool::Select)?;
-    let (session, doc) = (&shown.session, app.session.get(shown.id)?);
+    self::shown(&shown.session, app.session.get(shown.id)?.edit_generation())
+}
+
+/// What the selection of `session` is, for the document as it is at `generation`.
+pub(crate) fn shown(session: &PageSession, generation: u64) -> Option<&Chosen> {
     let choice = session.chosen.as_ref()?;
     let now = choice.selection == session.text.selection && (choice.selection.is_some() || session.kept.is_some());
-    choice.chosen.as_ref().filter(|_| now && choice.generation == doc.edit_generation())
+    choice.chosen.as_ref().filter(|_| now && choice.generation == generation)
 }
 
 /// Why the text selected on the page can't be formatted; `None` when it can be, or when none is.

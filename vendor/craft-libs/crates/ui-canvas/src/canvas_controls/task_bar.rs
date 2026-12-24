@@ -88,9 +88,9 @@ pub struct TaskBar<'a> {
     /// What an outside press does to the bar.
     #[prop]
     dismiss: TaskBarDismiss,
-    /// The bar is compact: its members at the small control size in a tight frame with a popup's smaller corners, as
-    /// PdfCraft's text box bar shows Done and Discard (production's 24-point buttons in a 2-point frame). Off by
-    /// default.
+    /// The bar is compact: its members at the small control size in a tight frame with a popup's smaller corners, close
+    /// to its anchor, as PdfCraft's text box bar shows Done and Discard (production's 24-point buttons in a 2-point
+    /// frame). It has a dialog's edge and shadow, which set it apart from a page of its own colour. Off by default.
     #[prop]
     compact: bool,
 }
@@ -269,7 +269,7 @@ impl<'a> TaskBar<'a> {
                         bounds
                     })
                 });
-                let gap = env.tokens.space.gap.section;
+                let gap = if compact { env.tokens.space.gap.item } else { env.tokens.space.gap.section };
                 // A fixed bar keeps the gap on both sides of its anchor: it opens above when there is no room below.
                 let rect = if kind == TaskBarKind::Fixed { bounds.expand2(Vec2::new(0.0, gap)) } else { hang_rect(bounds, gap, side) };
                 (room && bounds.is_finite()).then_some((rect, Align::Center))
@@ -292,8 +292,9 @@ impl<'a> TaskBar<'a> {
         let mut shown = layer.show(ui, |ui, _| {
             // The bar is the one surface: the grip is its first member, on the members' line inside its padding.
             let bar = Bar::new(Label::Empty, BarKind::Tool).surface(SurfaceKind::Floating);
-            // A compact bar takes a popup's smaller corners and lighter shadow, as production's small frame.
-            let bar = if compact { bar.compact().surface(SurfaceKind::Popup) } else { bar };
+            // A compact bar takes a popup's smaller corners, which a dialog has too, and the dialog's edge: over a white
+            // page a popup's own doesn't show in every theme.
+            let bar = if compact { bar.compact().surface(SurfaceKind::Dialog) } else { bar };
             bar.show(ui, |ui, _| {
                 if let Some(grip) = &grip {
                     let _ = Icon::new(IconSpec::svg(IconId::new("grip"))).label(grip.clone()).show(ui);

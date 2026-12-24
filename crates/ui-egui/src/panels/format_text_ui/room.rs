@@ -1,0 +1,91 @@
+//! Room below text that a change of its format made longer: the note about what it runs over has a button that makes the change
+//! again with everything under the text moved down, as one step.
+
+use craft::pages::ui::PageBody;
+use craft::theme::variant::Tone;
+use halopdf_engine::{Document, Edit};
+
+use super::chosen::{self, Chosen};
+use crate::HaloPdfApp;
+use crate::canvas::{PageGeometry, PageSession};
+use crate::edit_text_ui::{LineEditor, editor_notes};
+
+/// The last change of format: the paragraphs as they were, with what was picked for them, and the edit of each.
+#[derive(Debug)]
+pub(crate) struct FormatStep {
+    /// The document's edits once it was made.
+    generation: u64,
+    made: Vec<(LineEditor, Edit)>,
+}
+
+impl FormatStep {
+    pub(crate) fn new(generation: u64, made: Vec<(LineEditor, Edit)>) -> Self {
+        FormatStep { generation, made }
+    }
+}
+
+/// Says beside the text selected on the page, several paragraphs of it, when a change of its format made it run over what is below,
+/// with the button that makes room. An open paragraph has the note at its box.
+pub(crate) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSession, doc: &Document, geo: PageGeometry<'_>) {
+    let Some(Chosen::Text(all)) = chosen::shown(session, doc.edit_generation()) else { return };
+    let (over_text, over_drawing) = all.iter().map(LineEditor::runs_over).fold((false, false), |a, b| (a.0 || b.0, a.1 || b.1));
+    if !(over_text || over_drawing) || session.line_editor.is_some() {
+        return;
+    }
+    let Some(page) = all.first().map(|ed| ed.page) else { return };
+    let Some(xf) = session.page_xform(page, geo) else { return };
+    let live = all.iter().map(|ed| xf.user_rect(&doc.info, page, ed.place())).fold(egui::Rect::NOTHING, egui::Rect::union);
+    if !live.intersects(body.rect) {
+        return;
+    }
+    let why = if over_text {
+        tl!("This text runs over the text below or beside it.")
+    } else {
+        tl!("This text runs over what is drawn below or beside it.")
+    };
+    let upright = doc.info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0);
+    let (_, taken) = editor_notes(ui, live, geo.viewport, &[(Tone::Warn, why)], upright.then(|| tl!("Move what is below down")));
+    session.wants_room |= taken;
+}
+
+/// Makes the last change of format of view `view` again where the note's button asked for that, with room below. Where there is
+/// none the page stays as it is, and the reason is given.
+pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
+    let Some(shown) = app.views.get_mut(view).filter(|shown| shown.session.wants_room) else { return };
+    shown.session.wants_room = false;
+    let (id, Some(step)) = (shown.id, shown.session.format_step.take()) else { return };
+    let Some(doc) = app.session.get(id).filter(|doc| doc.edit_generation() == step.generation) else { return };
+    let planned = doc.with_room(step.made.iter().map(|(ed, edit)| (edit.clone(), ed.owed())).collect());
+    let edit = match planned {
+        Ok(edit) => edit,
+        Err(why) => {
+            if let Some((_, edit)) = step.made.first() {
+                app.refuse_edit(&edit.label(), &why);
+            }
+            app.views[view].session.format_step = Some(step);
+            return;
+        }
+    };
+    let open = app.views[view].session.line_editor.is_some();
+    let session = &app.views[view].session;
+    let kept = chosen::keep(session).or_else(|| session.kept.clone());
+    // One step for both: the change goes, and comes again with room.
+    if app.session.undo(id).is_err() {
+        return;
+    }
+    let blocks = |page: usize| app.session.get(id).map(|doc| doc.text_blocks(page)).unwrap_or_default();
+    let paragraphs: Vec<_> = step.made.into_iter().map(|(ed, _)| (ed.letters_ahead(&blocks(ed.page)), ed)).map(|(ahead, ed)| (ed, ahead)).collect();
+    if !app.apply_edit(ctx, edit) {
+        // It could be made a moment ago; the change is there without room then, as it was.
+        let _ = app.session.redo(id);
+        if let (Some(doc), Some(shown)) = (app.session.get(id), app.views.get_mut(view)) {
+            shown.document_changed(ctx, &doc.info);
+        }
+        return;
+    }
+    match <[_; 1]>::try_from(paragraphs) {
+        Ok([(ed, ahead)]) if open => app.show_open_text(view, ed, ahead),
+        Ok(one) => app.show_formatted(view, one.into(), kept, None),
+        Err(all) => app.show_formatted(view, all, kept, None),
+    }
+}

@@ -389,6 +389,12 @@ pub struct PageSession {
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
     /// The keys pressed in the text being edited that ask for a format, until they are done.
     pub(crate) format_keys: Vec<crate::format_text_ui::keys::FormatKey>,
+    /// What was picked in the bar beside the text selected on the page, until it is done.
+    pub(crate) format_pick: Option<crate::format_text_ui::ribbon::Pick>,
+    /// The last change of format, which can be made again with room below the text that got longer.
+    pub(crate) format_step: Option<crate::format_text_ui::room::FormatStep>,
+    /// It is to be made again so.
+    pub(crate) wants_room: bool,
     /// The page is to have the keyboard.
     pub(crate) wants_keys: bool,
     /// A command whose key the page's tool was given.
@@ -502,6 +508,9 @@ impl PageSession {
             open_reread: None,
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
+            format_pick: None,
+            format_step: None,
+            wants_room: false,
             wants_keys: false,
             run: None,
             chosen: None,
@@ -1687,7 +1696,8 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
     }
     if cx.unobstructed && matches!(cx.tool, QuickTool::Select | QuickTool::ColumnSelect) {
         out.copy_selected =
-            selection::selection_bar(ui, body, session, cx.info, cx.rotation, cx.prefs, cx.allowed && !cx.comments_hidden, cx.can_copy);
+            selection::selection_bar(ui, body, session, cx.doc, cx.rotation, cx.prefs, cx.allowed && !cx.comments_hidden, cx.can_copy);
+        crate::format_text_ui::room::note(ui, body, session, cx.doc, cx.geometry(body));
     }
     if cx.unobstructed
         && !cx.status_bar

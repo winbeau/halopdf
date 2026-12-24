@@ -134,6 +134,7 @@ pub use halopdf_edit::{
 };
 pub use halopdf_measure as measure;
 
+pub use halopdf_edit::text::TextEditLayout;
 pub use halopdf_edit::{EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget};
 pub use object_clip::{ObjectClip, ObjectClipboard};
 

@@ -8,7 +8,7 @@ use halopdf_engine::Edit;
 
 use super::text_choice::{chosen, drag, selecting};
 use super::text_format::{App, PLAIN_AT, ROWS_AT, at, clicks, depth, harness, run, selected};
-use crate::support::wait_until;
+use crate::support::{AppHarness as _, wait_until};
 
 fn bar(h: &App) -> Rect {
     h.get_by_role_and_label(Role::Group, "Selection").rect()
@@ -45,8 +45,10 @@ fn the_bar_stands_over_the_selection_and_covers_none_of_it() {
     let shown = bar(&h);
     assert!(shown.bottom() <= row.top(), "{shown:?} over {row:?}");
     // Scrolled up under the top of the pages, the row has no room over it at last.
+    h.set_option("zoom", "300").unwrap();
+    h.run_steps(6);
     let mut under = false;
-    for _ in 0..80 {
+    for _ in 0..200 {
         h.event(egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
             delta: egui::vec2(0.0, -8.0),
@@ -74,7 +76,8 @@ fn the_bar_begins_with_bold_and_the_colour() {
     let place = |h: &App, name: &str| button(h, name).rect().left();
     let order = ["Bold", "Text color", "Add comment", "Highlight", "Copy"].map(|name| place(&h, name));
     assert!(order.is_sorted(), "{order:?}");
-    assert_eq!(button(&h, "Bold").accesskit_node().toggled(), Some(Toggled::True));
+    let bold = |h: &App| button(h, "Bold").accesskit_node().toggled().unwrap_or(Toggled::False);
+    assert_eq!(bold(&h), Toggled::True);
     button(&h, "Bold").click();
     h.run_steps(5);
     assert_eq!((run(&h, "heavy").0, run(&h, "ones").0, depth(&h), selected(&h).as_str()), (false, true, 1, "heavy"));
@@ -82,7 +85,7 @@ fn the_bar_begins_with_bold_and_the_colour() {
     let mut h = selecting(harness());
     let words = at(&h, PLAIN_AT, 3.5, 0.0);
     clicks(&mut h, words, 2);
-    assert_eq!(button(&h, "Bold").accesskit_node().toggled(), Some(Toggled::False));
+    assert_eq!(bold(&h), Toggled::False);
     button(&h, "Text color").click();
     h.run_steps(5);
     assert!(h.query_all_by_role_and_label(Role::Dialog, "Text color").next().is_some(), "the colour picker opens");
