@@ -5,7 +5,7 @@
 //! matching placeholder on its layout and master ([`placeholder::parents`]). Slides and masters
 //! sit behind `Arc`s, so a snapshot of the whole deck costs one clone of the slide list.
 //!
-//! DrawingML (fills, lines, text bodies, tables, charts, themes) comes from [`craft_drawingml`];
+//! DrawingML (fills, lines, text bodies, tables, charts, themes) comes from [`halopdf_drawingml`];
 //! [`anim`] holds transitions and animations. Media bytes live in [`Presentation::media`] and
 //! everything else names them by [`MediaId`]. The types derive serde with camelCase names, so a
 //! presentation can be stored as JSON.
@@ -22,14 +22,14 @@ pub use package::LIMITS;
 
 use std::sync::Arc;
 
-pub use craft_drawingml::color::{Rgba, SchemeSlot};
-pub use craft_drawingml::custgeom::CustomPath;
-pub use craft_drawingml::diagram::Diagram;
-pub use craft_drawingml::style::{self, ColorBase, ColorRef, Effects, Fill, Line, ShapeStyle};
-pub use craft_drawingml::table::{self, Table};
-pub use craft_drawingml::text::{self, TextBody};
-pub use craft_drawingml::theme::{self, Theme};
-pub use craft_drawingml::{MediaId, SlideId, Xfrm, chart, chart::Chart};
+pub use halopdf_drawingml::color::{Rgba, SchemeSlot};
+pub use halopdf_drawingml::custgeom::CustomPath;
+pub use halopdf_drawingml::diagram::Diagram;
+pub use halopdf_drawingml::style::{self, ColorBase, ColorRef, Effects, Fill, Line, ShapeStyle};
+pub use halopdf_drawingml::table::{self, Table};
+pub use halopdf_drawingml::text::{self, TextBody};
+pub use halopdf_drawingml::theme::{self, Theme};
+pub use halopdf_drawingml::{MediaId, SlideId, Xfrm, chart, chart::Chart};
 pub use kurbo::{Rect, Size};
 use serde::{Deserialize, Serialize};
 
@@ -95,7 +95,7 @@ impl Defaults for Plain {
 /// The part is looked up in the archive's central directory, not in the leading bytes: writers may
 /// store it anywhere in the archive (recent PowerPoint builds put it last, megabytes in).
 pub fn sniff(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"PK") && craft_opc::LazyPackage::open(bytes, &LIMITS).is_ok_and(|p| p.has("[Content_Types].xml"))
+    bytes.starts_with(b"PK") && halopdf_opc::LazyPackage::open(bytes, &LIMITS).is_ok_and(|p| p.has("[Content_Types].xml"))
 }
 
 /// Reads a `.pptx` / `.potx` / `.ppsx` package leniently: unknown parts are skipped, malformed

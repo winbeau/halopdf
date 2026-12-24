@@ -8,22 +8,22 @@ pub(super) const MAX_LEVEL_TEXT: usize = 256;
 #[derive(Clone, Debug)]
 pub(super) struct ListLevel {
     pub(super) ordered: bool,
-    pub(super) format: craft_wordmodel::section::NumFormat,
+    pub(super) format: halopdf_wordmodel::section::NumFormat,
     pub(super) start: u32,
     pub(super) text: String,
 }
 
 impl Default for ListLevel {
     fn default() -> Self {
-        ListLevel { ordered: true, format: craft_wordmodel::section::NumFormat::Decimal, start: 1, text: String::new() }
+        ListLevel { ordered: true, format: halopdf_wordmodel::section::NumFormat::Decimal, start: 1, text: String::new() }
     }
 }
 
 impl ListLevel {
     /// The number format of an RTF `\levelnfc` code, the MSONFC codes of Word's lists: 0x00 to
     /// 0x27 in the order of `NumFormat::ALL` (0x17 bullet), 0xFF none, any other decimal.
-    pub(super) fn format_of(nfc: i32) -> craft_wordmodel::section::NumFormat {
-        use craft_wordmodel::section::NumFormat;
+    pub(super) fn format_of(nfc: i32) -> halopdf_wordmodel::section::NumFormat {
+        use halopdf_wordmodel::section::NumFormat;
         match nfc {
             255 => NumFormat::None,
             0..=0x27 => usize::try_from(nfc).ok().and_then(|i| NumFormat::ALL.get(i)).copied().unwrap_or(NumFormat::Decimal),
@@ -53,13 +53,13 @@ impl ListLevel {
 
     /// The label the level's paragraphs show, when the file gave its level text: its format and
     /// text, or its bullet.
-    pub(super) fn label(&self) -> Option<craft_flow::Label> {
-        use craft_wordmodel::section::NumFormat;
+    pub(super) fn label(&self) -> Option<halopdf_flow::Label> {
+        use halopdf_wordmodel::section::NumFormat;
         let text = self.word_text();
         if text.is_empty() || self.format == NumFormat::None {
             return None;
         }
-        Some(craft_flow::Label::of_level(self.format, &text))
+        Some(halopdf_flow::Label::of_level(self.format, &text))
     }
 }
 
@@ -238,7 +238,7 @@ pub(super) struct St {
     /// (`\li`, `\ri`, `\fi`), twips.
     /// The paragraph's borders (`\brdrt`, `\brdrb`, `\brdrl`, `\brdrr`) and the side being
     /// described.
-    pub(super) borders: craft_wordmodel::props::Borders,
+    pub(super) borders: halopdf_wordmodel::props::Borders,
     pub(super) border_side: Option<char>,
     pub(super) sb: Option<i32>,
     pub(super) sa: Option<i32>,
@@ -293,7 +293,7 @@ pub(super) struct CellDef {
     pub(super) right: i32,
     /// The borders the cell names (`\clbrdrt` … `\clbrdrr`, each with its line style, `\brdrw`
     /// width and `\brdrcf` colour).
-    pub(super) borders: craft_wordmodel::props::Borders,
+    pub(super) borders: halopdf_wordmodel::props::Borders,
     pub(super) valign: Option<VAlign>,
 }
 
@@ -313,8 +313,8 @@ pub(super) struct PageGeom {
 
 impl PageGeom {
     /// The section properties these give, Word's defaults where the file names none.
-    fn section(&self) -> craft_wordmodel::SectionProps {
-        let mut s = craft_wordmodel::SectionProps::default();
+    fn section(&self) -> halopdf_wordmodel::SectionProps {
+        let mut s = halopdf_wordmodel::SectionProps::default();
         // Twips to points, ignoring nonsense (zero, negative, or beyond Word's 22").
         let pt = |v: Option<i32>, lo: f32, hi: f32| v.map(|t| t as f32 / 20.0).filter(|v| v.is_finite() && (lo..=hi).contains(v));
         if let Some(w) = pt(self.w, 72.0, 1584.0) {
@@ -340,7 +340,7 @@ impl PageGeom {
             }
         }
         // Margins that leave no room for text fall back to Word's.
-        let d = craft_wordmodel::SectionProps::default();
+        let d = halopdf_wordmodel::SectionProps::default();
         if s.page_w - s.margin_left - s.margin_right < 72.0 {
             (s.margin_left, s.margin_right) = (d.margin_left, d.margin_right);
         }
@@ -356,19 +356,19 @@ impl PageGeom {
 #[derive(Clone, Debug, Default)]
 pub(super) struct SecFmt {
     pub(super) page: PageGeom,
-    pub(super) start: craft_wordmodel::section::SectionStart,
+    pub(super) start: halopdf_wordmodel::section::SectionStart,
     pub(super) cols: Option<i32>,
     pub(super) colsx: Option<i32>,
     pub(super) linebetcol: bool,
     pub(super) pgn_restart: bool,
     pub(super) pgn_start: Option<i32>,
-    pub(super) pgn_fmt: craft_wordmodel::section::NumFormat,
+    pub(super) pgn_fmt: halopdf_wordmodel::section::NumFormat,
     pub(super) title_page: bool,
 }
 
 impl SecFmt {
     /// The section's properties over the document's page (`doc`); headers and footers unset.
-    pub(super) fn props(&self, doc: &PageGeom) -> craft_wordmodel::SectionProps {
+    pub(super) fn props(&self, doc: &PageGeom) -> halopdf_wordmodel::SectionProps {
         let p = &self.page;
         let page = PageGeom {
             w: p.w.or(doc.w),

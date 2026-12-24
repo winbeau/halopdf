@@ -3,7 +3,7 @@
 use crate::chart::{Chart, ChartDataTable, ChartType, ErrorBars, Series, Trendline, TrendlineType};
 use crate::style::Fill;
 
-use craft_xml::{El, Local, value};
+use halopdf_xml::{El, Local, value};
 
 use crate::read as dml;
 

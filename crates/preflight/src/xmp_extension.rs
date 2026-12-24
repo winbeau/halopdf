@@ -24,8 +24,8 @@
 //! (`pdfaSchema:schema` and the `description` entries) are Text and may be empty.
 
 use crate::xmp::NsScope;
-use craft_xml::El;
 use halopdf_cos::ObjRef;
+use halopdf_xml::El;
 
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const EXTENSION: &str = "http://www.aiim.org/pdfa/ns/extension/";
@@ -217,8 +217,8 @@ const NAMING: [&str; 6] = ["namespaceURI", "prefix", "name", "type", "valueType"
 fn is_empty(e: &El, scope: &NsScope<'_>) -> bool {
     let blank = |v: Option<&str>| v.is_none_or(|v| v.trim().is_empty());
     !e.children.iter().any(|c| match c {
-        craft_xml::Node::El(_) => true,
-        craft_xml::Node::Text(t) | craft_xml::Node::CData(t) => !t.trim().is_empty(),
+        halopdf_xml::Node::El(_) => true,
+        halopdf_xml::Node::Text(t) | halopdf_xml::Node::CData(t) => !t.trim().is_empty(),
         _ => false,
     }) && blank(scope.attr(e, RDF, "resource"))
         && blank(scope.attr(e, RDF, "value"))

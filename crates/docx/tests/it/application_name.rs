@@ -16,13 +16,13 @@ fn the_embedding_app_names_itself_in_app_xml() {
         assert!(output.status.success() && stdout.contains("application name verified"), "{stdout}\n{stderr}");
         return;
     }
-    assert_eq!(craft_docx::application_name(), "WordCraft", "the default");
-    craft_docx::set_application_name("Example Writer");
-    craft_docx::set_application_name("Other");
-    assert_eq!(craft_docx::application_name(), "Example Writer", "only the first call counts");
-    let mut d = craft_wordmodel::Document::new();
-    d.body = vec![craft_wordmodel::para_block(craft_wordmodel::Paragraph::with_text("Text", Default::default()))];
-    let bytes = craft_docx::write(&d).unwrap();
+    assert_eq!(halopdf_docx::application_name(), "WordCraft", "the default");
+    halopdf_docx::set_application_name("Example Writer");
+    halopdf_docx::set_application_name("Other");
+    assert_eq!(halopdf_docx::application_name(), "Example Writer", "only the first call counts");
+    let mut d = halopdf_wordmodel::Document::new();
+    d.body = vec![halopdf_wordmodel::para_block(halopdf_wordmodel::Paragraph::with_text("Text", Default::default()))];
+    let bytes = halopdf_docx::write(&d).unwrap();
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     let mut app = String::new();
     z.by_name("docProps/app.xml").unwrap().read_to_string(&mut app).unwrap();

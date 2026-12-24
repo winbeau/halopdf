@@ -18,11 +18,11 @@ mod wordart;
 
 use std::collections::{BTreeMap, HashMap};
 
-use craft_wordmodel::ParaProps;
-use craft_wordmodel::numbering::{Level, LevelSuffix};
-use craft_wordmodel::props::VAlign;
-use craft_wordmodel::styles::{Style, StyleKind, TablePart};
-use craft_wordmodel::{Blocks, Document, PartKind};
+use halopdf_wordmodel::ParaProps;
+use halopdf_wordmodel::numbering::{Level, LevelSuffix};
+use halopdf_wordmodel::props::VAlign;
+use halopdf_wordmodel::styles::{Style, StyleKind, TablePart};
+use halopdf_wordmodel::{Blocks, Document, PartKind};
 
 use crate::package::{MAX_VBA_RELATED, VBA_PROJECT_PART, VBA_RELATED, rt, zip_entries};
 use crate::xml::{self, W};
@@ -90,7 +90,7 @@ const FIRST_Z: u32 = 251_658_240;
 
 /// The `relativeHeight` the objects of `doc` that have none count up from, and the `relativeHeight`
 /// each stored order is written as when it isn't its own (wordcraft#2638). A stored order
-/// ([`craft_wordmodel::para::Float::z`]) is one more than the file's, and the new objects go above
+/// ([`halopdf_wordmodel::para::Float::z`]) is one more than the file's, and the new objects go above
 /// every stored one. When the stored orders leave no room for them below `u32::MAX` (a file using
 /// values that high; `u32::MAX` itself would read back as the order below it), the stored ones are
 /// numbered again from [`FIRST_Z`] in their order, so no two objects share an order and none goes
@@ -133,7 +133,7 @@ pub(crate) struct Writer<'d> {
     hf: Vec<(u32, String, bool)>,
     /// The headers each slot has so far in body order, with sections' empty slots linked to the
     /// ones before (as layout shows them): where a watermark needs a header of its own.
-    linked_headers: craft_wordmodel::section::HeaderSet,
+    linked_headers: halopdf_wordmodel::section::HeaderSet,
     /// The part id standing for a header written only to hold the watermark (no such part).
     wm_header: u32,
     /// The watermark shape to put at the start of the next top-level paragraph (a header's first).
@@ -147,7 +147,7 @@ pub(crate) struct Writer<'d> {
     /// Writing a TOC heading: its TOC field is held back so the entries become the field's result.
     toc_hold_end: bool,
     /// The held TOC field (instruction, locked, props), opened in the first entry as Word does.
-    toc_field: Option<(String, bool, bool, craft_wordmodel::props::CharProps)>,
+    toc_field: Option<(String, bool, bool, halopdf_wordmodel::props::CharProps)>,
     /// Open the held TOC field at the start of the paragraph being written.
     toc_begin_here: bool,
     /// Close the open TOC field at the end of the paragraph being written.
@@ -157,7 +157,7 @@ pub(crate) struct Writer<'d> {
     /// Media keys actually referenced by a written drawing.
     used_media: std::collections::BTreeSet<String>,
     /// Bounds writing text boxes inside text boxes (as layout shows them).
-    boxes: craft_wordmodel::BoxBudget,
+    boxes: halopdf_wordmodel::BoxBudget,
     /// Text box stories already written: a story shown by many shapes is written once, the other
     /// shapes get an empty box, so the file doesn't grow as shapes × story size.
     written_boxes: std::collections::HashSet<u32>,
@@ -195,7 +195,7 @@ pub fn write_as_with_options(doc: &Document, flavor: Flavor, options: WriteOptio
 
 impl Writer<'_> {
     /// The document's styles, for writers that need the resolved style chain.
-    pub(crate) fn styles(&self) -> &craft_wordmodel::styles::StyleSheet {
+    pub(crate) fn styles(&self) -> &halopdf_wordmodel::styles::StyleSheet {
         &self.doc.styles
     }
 
@@ -267,16 +267,16 @@ impl Writer<'_> {
         Some(rels.add(if footer { rt::FOOTER } else { rt::HEADER }, &file, false))
     }
 
-    fn take_para_id(&self, p: &craft_wordmodel::Paragraph) -> Option<String> {
+    fn take_para_id(&self, p: &halopdf_wordmodel::Paragraph) -> Option<String> {
         self.para_ids.get(&(p as *const _ as usize)).cloned()
     }
 
     /// Whether `p` holds a reference to the note being written.
-    fn holds_own_ref(&self, p: &craft_wordmodel::Paragraph) -> bool {
+    fn holds_own_ref(&self, p: &halopdf_wordmodel::Paragraph) -> bool {
         let Some((foot, id)) = self.current_note else { return false };
         p.objects.iter().any(|o| match o {
-            craft_wordmodel::InlineObject::NoteRef { kind, id: nid, .. } => {
-                *nid == id && (*kind == craft_wordmodel::para::NoteKind::Footnote) == foot
+            halopdf_wordmodel::InlineObject::NoteRef { kind, id: nid, .. } => {
+                *nid == id && (*kind == halopdf_wordmodel::para::NoteKind::Footnote) == foot
             }
             _ => false,
         })

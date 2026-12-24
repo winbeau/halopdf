@@ -43,12 +43,12 @@ fn the_identification_of_a_removed_packet_is_written_back() {
     assert_eq!(r.metadata, 1, "{r:?}");
     let text = text.expect("a packet is written back");
     assert!(!text.to_lowercase().contains("bluefin") && !text.contains("Lovelace"), "{text}");
-    const CANON: craft_xml::Canonical<'_> = craft_xml::Canonical::new(&[
+    const CANON: halopdf_xml::Canonical<'_> = halopdf_xml::Canonical::new(&[
         ("pdfaid", "http://www.aiim.org/pdfa/ns/id/"),
         ("pdfuaid", "http://www.aiim.org/pdfua/ns/id/"),
         ("pdfaSchema", "http://www.aiim.org/pdfa/ns/schema#"),
     ]);
-    let xml = craft_xml::Options::canonical(&CANON).strict().parse(text.as_bytes()).expect("well-formed");
+    let xml = halopdf_xml::Options::canonical(&CANON).strict().parse(text.as_bytes()).expect("well-formed");
     let value = |prefix: &str, local: &str| {
         let qname = format!("{prefix}:{local}");
         std::iter::once(&xml).chain(xml.descendants()).find(|n| n.name == qname).map(|n| n.text().into_owned())

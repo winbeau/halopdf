@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use crate::as_docx::{image_mime, room_for};
 use crate::{Block, Drawing, Drawn, Face, Image, Page, Run, Step, Table, hex};
-use craft_pptx::table::{Cell, Table as DmlTable};
-use craft_pptx::text::{Anchor, BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
-use craft_pptx::{
+use halopdf_pptx::table::{Cell, Table as DmlTable};
+use halopdf_pptx::text::{Anchor, BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
+use halopdf_pptx::{
     Background, ColorBase, ColorRef, CustomPath, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size,
     Slide, SlideId, Xfrm, style::PictureFill,
 };
@@ -258,7 +258,7 @@ fn pptx_table(shape_id: u32, t: &Table, placing: &Placing) -> Shape {
         for _ in used..t.cols.len() {
             cells.push(Cell { borders: borders.clone(), ..Default::default() });
         }
-        rows.push(craft_pptx::table::Row { height: row_h, cells });
+        rows.push(halopdf_pptx::table::Row { height: row_h, cells });
     }
 
     Shape {
@@ -423,7 +423,7 @@ pub fn pptx_with_drawings(pages: &[Page], drawn: &[Drawn], title: &str) -> Vec<u
     let mut pres = Presentation { slide_size: Size::new(sw, sh), slides, media, ..Default::default() };
     pres.props.title = title.to_string();
 
-    craft_pptx::export(&pres, &Plain).unwrap_or_default()
+    halopdf_pptx::export(&pres, &Plain).unwrap_or_default()
 }
 
 #[cfg(test)]

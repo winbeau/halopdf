@@ -297,7 +297,7 @@ impl Reader<'_> {
             // A linked picture holds no copy: nothing to draw, and nothing is fetched.
             if let Some(link) = blip.attr("r:link") {
                 let target = rels.by_id(link).map_or_else(|| link.to_string(), |r| r.target.clone());
-                self.note_missing_picture(&target, craft_wordmodel::MissingPictureReason::LinkOnly);
+                self.note_missing_picture(&target, halopdf_wordmodel::MissingPictureReason::LinkOnly);
             }
             return None;
         };
@@ -356,7 +356,7 @@ impl Reader<'_> {
             e.and_then(|f| f.child("a:solidFill")).and_then(|f| f.child("a:srgbClr")).and_then(|c| c.attr("val")).and_then(Rgb::parse)
         };
         let ln = c.child("wpc:whole").and_then(|e| e.child("a:ln"));
-        let style = craft_wordmodel::para::CanvasStyle {
+        let style = halopdf_wordmodel::para::CanvasStyle {
             fill: own_fill(c.child("wpc:bg"), &self.doc.settings.theme_colors, None).flatten(),
             stroke: solid(ln),
             stroke_width: ln.and_then(|l| l.attr("w")).and_then(|v| measure(v, 12_700.0)).unwrap_or(0.0).clamp(0.0, 100.0),
@@ -375,11 +375,11 @@ impl Reader<'_> {
         rels: &Rels,
         t: (f32, f32, f32, f32),
         depth: usize,
-        out: &mut Vec<craft_wordmodel::para::GroupChild>,
+        out: &mut Vec<halopdf_wordmodel::para::GroupChild>,
     ) {
         let (x0, y0, sx, sy) = t;
         for e in g.els() {
-            if out.len() >= craft_wordmodel::para::MAX_GROUP_CHILDREN {
+            if out.len() >= halopdf_wordmodel::para::MAX_GROUP_CHILDREN {
                 return;
             }
             // Native ink (`w14:contentPart`), alone or with a picture fallback: kept whole, in its
@@ -432,7 +432,7 @@ impl Reader<'_> {
                 continue;
             }
             let max = crate::units::MAX_LEN_PT;
-            let fit = |v: f32, lo: f32| craft_wordmodel::geom::finite(v).clamp(lo, max);
+            let fit = |v: f32, lo: f32| halopdf_wordmodel::geom::finite(v).clamp(lo, max);
             let (w, h) = (fit(ew * sx, 0.0), fit(eh * sy, 0.0));
             let nv = match e.name.as_str() {
                 "pic:pic" => e.find("pic:cNvPr"),
@@ -460,7 +460,7 @@ impl Reader<'_> {
                 o
             });
             if let Some(obj) = obj {
-                out.push(craft_wordmodel::para::GroupChild { x: fit(x0 + ox * sx, -max), y: fit(y0 + oy * sy, -max), obj });
+                out.push(halopdf_wordmodel::para::GroupChild { x: fit(x0 + ox * sx, -max), y: fit(y0 + oy * sy, -max), obj });
             }
         }
     }
@@ -518,19 +518,19 @@ impl Reader<'_> {
             && let Some(part) = self.doc.parts.get_mut(&id)
         {
             if let Some(v) = bp.attr("vert") {
-                part.body.vert = craft_wordmodel::props::TextVert::from_ooxml(v);
+                part.body.vert = halopdf_wordmodel::props::TextVert::from_ooxml(v);
             }
             if let Some(a) = bp.attr("anchor") {
-                part.body.anchor = craft_wordmodel::props::valign_from_anchor(a);
+                part.body.anchor = halopdf_wordmodel::props::valign_from_anchor(a);
             }
             // Internal margins, each defaulting to Word's (#743).
-            let mut inset = craft_wordmodel::TEXT_BOX_INSET;
+            let mut inset = halopdf_wordmodel::TEXT_BOX_INSET;
             for (slot, n) in inset.iter_mut().zip(["lIns", "tIns", "rIns", "bIns"]) {
                 if let Some(v) = bp.attr(n).and_then(int) {
-                    *slot = u32::try_from(v.clamp(0, i64::from(craft_wordmodel::MAX_TEXT_BOX_INSET))).unwrap_or(0);
+                    *slot = u32::try_from(v.clamp(0, i64::from(halopdf_wordmodel::MAX_TEXT_BOX_INSET))).unwrap_or(0);
                 }
             }
-            part.body.inset = (inset != craft_wordmodel::TEXT_BOX_INSET).then_some(inset);
+            part.body.inset = (inset != halopdf_wordmodel::TEXT_BOX_INSET).then_some(inset);
             part.body.auto_fit = bp.child("a:spAutoFit").is_some();
         }
         // The shape style's text colour (`a:fontRef`, often `lt1`: white on the accent fill).
@@ -543,7 +543,7 @@ impl Reader<'_> {
         }
         let mut extra = ShapeExtra {
             dash: crate::read::shape_style::line_dash(ln),
-            cap: craft_wordmodel::connector::LineCap::from_ooxml(ln.and_then(|e| e.attr("cap")).unwrap_or("flat")),
+            cap: halopdf_wordmodel::connector::LineCap::from_ooxml(ln.and_then(|e| e.attr("cap")).unwrap_or("flat")),
             outline_fill: paint.outline_fill,
             ..ShapeExtra::default()
         };
@@ -558,16 +558,16 @@ impl Reader<'_> {
             extra.corner = sppr
                 .and_then(|s| s.child("a:prstGeom"))
                 .and_then(|g| preset_adj(g, adj))
-                .and_then(|v| u32::try_from(v.clamp(0, i64::from(craft_wordmodel::connector::MAX_CORNER))).ok());
+                .and_then(|v| u32::try_from(v.clamp(0, i64::from(halopdf_wordmodel::connector::MAX_CORNER))).ok());
         }
         // Arrowheads: any end type but `none` (ECMA-376 §20.1.10.33) is drawn as a triangle of its
         // width and length.
         let arrow = |tag: &str| {
             let e = ln.and_then(|l| l.child(tag))?;
             let kind = e.attr("type").filter(|t| *t != "none")?;
-            let size = |name: &str| craft_wordmodel::connector::ArrowSize::from_ooxml(e.attr(name).unwrap_or("med"));
-            Some(craft_wordmodel::connector::ArrowStyle {
-                kind: craft_wordmodel::connector::ArrowKind::from_ooxml(kind),
+            let size = |name: &str| halopdf_wordmodel::connector::ArrowSize::from_ooxml(e.attr(name).unwrap_or("med"));
+            Some(halopdf_wordmodel::connector::ArrowStyle {
+                kind: halopdf_wordmodel::connector::ArrowKind::from_ooxml(kind),
                 width: size("w"),
                 length: size("len"),
             })
@@ -585,7 +585,7 @@ impl Reader<'_> {
             let end = |tag: &str| {
                 let e = cn.child(tag)?;
                 let id = e.attr("id").and_then(u32_of).filter(|v| *v != 0)?;
-                let site = e.attr("idx").and_then(u32_of).unwrap_or(0).min(craft_wordmodel::connector::MAX_SITE);
+                let site = e.attr("idx").and_then(u32_of).unwrap_or(0).min(halopdf_wordmodel::connector::MAX_SITE);
                 Some(ConnEnd { id, site })
             };
             extra.start = end("a:stCxn");
@@ -635,7 +635,7 @@ struct Frame<'a> {
     float: Float,
 }
 
-fn drawing_frame(d: &El, file_orders: craft_wordmodel::para::FileOrders) -> Option<Frame<'_>> {
+fn drawing_frame(d: &El, file_orders: halopdf_wordmodel::para::FileOrders) -> Option<Frame<'_>> {
     let (c, anchored) = match d.child("wp:inline") {
         Some(c) => (c, false),
         None => (d.child("wp:anchor")?, true),
@@ -678,7 +678,7 @@ fn nv_alt(p: Option<&El>) -> (String, AltText) {
     (descr, AltText { text: String::new(), title, decorative })
 }
 
-fn anchor_float(c: &El, orders: craft_wordmodel::para::FileOrders) -> Float {
+fn anchor_float(c: &El, orders: halopdf_wordmodel::para::FileOrders) -> Float {
     // `relativeHeight`: the stacking order Word draws floating objects in (higher on top), which
     // need not be their order in the file. Kept one more (see `Float::z`): 0, the lowest a file
     // can give, isn't the 0 of an object without one, which stacks above them all.
@@ -746,11 +746,11 @@ fn anchor_float(c: &El, orders: craft_wordmodel::para::FileOrders) -> Float {
 }
 
 /// A `wp:wrapPolygon`: `wp:start`, then the `wp:lineTo` points (ECMA-376 Part 1, §20.4.2.16).
-fn wrap_polygon(e: &El) -> Option<craft_wordmodel::wrap::WrapPolygon> {
+fn wrap_polygon(e: &El) -> Option<halopdf_wordmodel::wrap::WrapPolygon> {
     let pts = e
         .els()
         .filter(|k| k.name == "wp:start" || k.name == "wp:lineTo")
-        .take(craft_wordmodel::wrap::MAX_WRAP_POINTS + 1)
+        .take(halopdf_wordmodel::wrap::MAX_WRAP_POINTS + 1)
         .filter_map(|k| Some((int(k.attr("x")?)?, int(k.attr("y")?)?)));
     let mut pts: Vec<(i64, i64)> = pts.collect();
     // The last point usually repeats the start to close the polygon.
@@ -760,13 +760,13 @@ fn wrap_polygon(e: &El) -> Option<craft_wordmodel::wrap::WrapPolygon> {
     let edited = on_off_attr(e, "edited");
     // An unedited polygon round the whole frame says nothing the object doesn't (it's what we
     // write when there's no outline): keep deriving the outline.
-    let s = i64::from(craft_wordmodel::wrap::WRAP_SPACE);
+    let s = i64::from(halopdf_wordmodel::wrap::WRAP_SPACE);
     let mut corners = pts.clone();
     corners.sort_unstable();
     if !edited && corners == [(0, 0), (0, s), (s, 0), (s, s)] {
         return None;
     }
-    craft_wordmodel::wrap::WrapPolygon::new(edited, pts)
+    halopdf_wordmodel::wrap::WrapPolygon::new(edited, pts)
 }
 
 /// What a graphic's items cost to keep and draw: one per item, plus one per path segment.
@@ -847,12 +847,12 @@ struct Xfrm {
 
 /// The rotation and flips of the `a:xfrm` in shape properties `sppr` (ECMA-376 §20.1.7.6:
 /// `rot` in 60000ths of a degree, clockwise; `flipH`, `flipV`). None when missing or junk.
-fn xfrm_spin(sppr: Option<&El>) -> craft_wordmodel::geom::Spin {
+fn xfrm_spin(sppr: Option<&El>) -> halopdf_wordmodel::geom::Spin {
     let Some(x) = sppr.and_then(|s| if matches!(s.name.as_str(), "a:xfrm" | "w14:xfrm") { Some(s) } else { s.child("a:xfrm") }) else {
-        return craft_wordmodel::geom::Spin::default();
+        return halopdf_wordmodel::geom::Spin::default();
     };
     let rot = x.attr("rot").and_then(int).map(|v| v.rem_euclid(21_600_000) as f32 / 60_000.0).unwrap_or(0.0);
-    craft_wordmodel::geom::Spin::new(rot, on_off_attr(x, "flipH"), on_off_attr(x, "flipV"))
+    halopdf_wordmodel::geom::Spin::new(rot, on_off_attr(x, "flipH"), on_off_attr(x, "flipV"))
 }
 
 /// The `a:xfrm` in shape properties `sppr` (zeros when missing).

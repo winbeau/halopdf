@@ -2,9 +2,9 @@
 //! `w14:shadow`, `w14:glow`, `w14:reflection`). Lengths are EMUs, angles 60000ths of a degree,
 //! percentages 1000ths of a percent.
 
-use craft_wordmodel::effects::{Glow, Shadow};
-use craft_wordmodel::props::Rgb;
-use craft_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline};
+use halopdf_wordmodel::effects::{Glow, Shadow};
+use halopdf_wordmodel::props::Rgb;
+use halopdf_wordmodel::wordart::{GradStop, MAX_STOPS, Reflection, TextEffects, TextFill, TextOutline};
 
 use crate::units::{int, measure};
 use crate::xml::El;

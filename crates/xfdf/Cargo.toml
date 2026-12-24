@@ -15,7 +15,7 @@ halopdf-annot = { workspace = true }
 halopdf-forms = { workspace = true }
 halopdf-model = { workspace = true }
 craft-csv = { workspace = true }
-craft-xml = { workspace = true }
+halopdf-xml = { workspace = true }
 base64 = "0.23"
 thiserror = { workspace = true }
 

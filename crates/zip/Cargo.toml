@@ -1,5 +1,5 @@
 [package]
-name = "craft-zip"
+name = "halopdf-zip"
 description = "ZIP archives from untrusted files: a preflight of the end records and central directory before anything is indexed, entry reads that don't trust declared sizes, duplicate-name detection, and a deterministic writer."
 version.workspace = true
 edition.workspace = true
@@ -23,4 +23,4 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 test-support = []
 
 [dev-dependencies]
-craft-zip = { path = ".", features = ["test-support"] }
+halopdf-zip = { path = ".", features = ["test-support"] }

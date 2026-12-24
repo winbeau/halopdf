@@ -93,7 +93,7 @@ fn own_keys(d: &Dict) -> Option<String> {
 
 /// The `halopdf:keys` of an XFDF comment back as dictionary entries: HaloPDF's keys only, with
 /// values that mean the same here. Anything malformed is skipped.
-fn read_own_keys(node: &craft_xml::El, ns: &[(String, String)], d: &mut Dict) {
+fn read_own_keys(node: &halopdf_xml::El, ns: &[(String, String)], d: &mut Dict) {
     let mut keys_text = None;
     for (k, v) in &node.attrs {
         if let Some((prefix, "keys")) = k.split_once(':') {
@@ -182,7 +182,7 @@ fn format_attrs(doc: &Document, d: &Dict, sub: &[u8], attrs: &mut String) {
 
 /// The formatting attributes of an XFDF comment element back as dictionary entries (see
 /// [`format_attrs`]). Values that are not numbers, or out of range, are left out.
-fn read_format(node: &craft_xml::El, d: &mut Dict) {
+fn read_format(node: &halopdf_xml::El, d: &mut Dict) {
     let fmt = parse_format_attrs(node);
     if fmt.width.is_some() || fmt.border_style.is_some() || fmt.dashes.is_some() {
         let mut bs = Dict::new();
@@ -574,15 +574,15 @@ pub fn comment_outlines(text: &str) -> Vec<Outline> {
                 }
             }
             "polygon" | "polyline" => {
-                let points = node.child(craft_xml::Local("vertices")).map(|v| pairs(&v.text())).unwrap_or_default();
+                let points = node.child(halopdf_xml::Local("vertices")).map(|v| pairs(&v.text())).unwrap_or_default();
                 if points.len() >= 2 {
                     out.push(Outline::Poly { points, closed: tag == "polygon", color });
                 }
             }
             "ink" => {
                 let strokes: Vec<Vec<[f64; 2]>> = node
-                    .child(craft_xml::Local("inklist"))
-                    .map(|list| list.children(craft_xml::Local("gesture")).map(|g| pairs(&g.text())).filter(|s| !s.is_empty()).collect())
+                    .child(halopdf_xml::Local("inklist"))
+                    .map(|list| list.children(halopdf_xml::Local("gesture")).map(|g| pairs(&g.text())).filter(|s| !s.is_empty()).collect())
                     .unwrap_or_default();
                 if !strokes.is_empty() {
                     out.push(Outline::Ink { strokes, color });
@@ -628,10 +628,10 @@ pub fn comment_outlines(text: &str) -> Vec<Outline> {
                 // is its rect inset by the fringe).
                 if tag == "freetext"
                     && let Some(rect) = rect
-                    && let Some(text) = node.child(craft_xml::Local("contents")).map(|c| c.text().into_owned()).filter(|t| !t.trim().is_empty())
+                    && let Some(text) = node.child(halopdf_xml::Local("contents")).map(|c| c.text().into_owned()).filter(|t| !t.trim().is_empty())
                 {
                     let mut da = Dict::new();
-                    if let Some(el) = node.child(craft_xml::Local("defaultappearance")) {
+                    if let Some(el) = node.child(halopdf_xml::Local("defaultappearance")) {
                         let s = el.text();
                         if !s.is_empty() {
                             da.set(b"DA".to_vec(), PdfString::literal(s.as_bytes().to_vec()));
@@ -756,7 +756,7 @@ pub(crate) fn apply_values(doc: &mut Document, values: &[(String, Vec<String>)],
 }
 
 /// A new annotation dictionary from an XFDF element.
-fn annot_from_xml(node: &craft_xml::El, ns: &[(String, String)], subtype: &str, page_ref: ObjRef) -> Option<Dict> {
+fn annot_from_xml(node: &halopdf_xml::El, ns: &[(String, String)], subtype: &str, page_ref: ObjRef) -> Option<Dict> {
     let mut d = Dict::new();
     d.set(b"Type".to_vec(), Object::name("Annot"));
     d.set(b"Subtype".to_vec(), Object::name(subtype));
@@ -841,7 +841,7 @@ fn annot_from_xml(node: &craft_xml::El, ns: &[(String, String)], subtype: &str, 
             }
             "inklist" => {
                 let list: Vec<Object> = child
-                    .children(craft_xml::Local("gesture"))
+                    .children(halopdf_xml::Local("gesture"))
                     .map(|g| arr(&g.text().split(';').flat_map(|p| csv(p).into_iter()).collect::<Vec<_>>()))
                     .collect();
                 d.set(b"InkList".to_vec(), Object::Array(list));
@@ -857,12 +857,12 @@ fn annot_from_xml(node: &craft_xml::El, ns: &[(String, String)], subtype: &str, 
             _ => {}
         }
     }
-    if let Some(rich) = node.child(craft_xml::Local("contents-richtext")) {
+    if let Some(rich) = node.child(halopdf_xml::Local("contents-richtext")) {
         let mut rich_ns: Vec<(String, String)> = ns.to_vec();
         for (p, u) in node.ns_decls().chain(rich.ns_decls()) {
             rich_ns.push((p.to_string(), u.to_string()));
         }
-        read_rich_text(rich, &rich_ns, node.child(craft_xml::Local("contents")).is_some(), &mut d);
+        read_rich_text(rich, &rich_ns, node.child(halopdf_xml::Local("contents")).is_some(), &mut d);
     }
     read_own_keys(node, ns, &mut d);
     Some(d)
@@ -873,8 +873,8 @@ fn annot_from_xml(node: &craft_xml::El, ns: &[(String, String)], subtype: &str, 
 /// (`/Contents`) when the element comes alone; beside `<contents>` it is kept as `/RC` (rich text
 /// HaloPDF exported as text because it was not well-formed XML). Markup without `<contents>`
 /// gives `/Contents` its plain text too, so the comment's text shows where rich text is not read.
-fn read_rich_text(rich: &craft_xml::El, ns: &[(String, String)], has_contents: bool, d: &mut Dict) {
-    let elements: Vec<&craft_xml::El> = rich.elements().collect();
+fn read_rich_text(rich: &halopdf_xml::El, ns: &[(String, String)], has_contents: bool, d: &mut Dict) {
+    let elements: Vec<&halopdf_xml::El> = rich.elements().collect();
     if elements.is_empty() {
         let text = el_text(rich);
         if has_contents {
@@ -1148,14 +1148,14 @@ pub(crate) fn import_xfdf_with(
     // write, still gives two copies).
     let mut renamed: HashMap<String, String> = HashMap::new();
     let root_ns: Vec<(String, String)> = root.ns_decls().map(|(p, u)| (p.to_string(), u.to_string())).collect();
-    if let (Some(prefix), Some(annots)) = (fresh, root.child(craft_xml::Local("annots"))) {
+    if let (Some(prefix), Some(annots)) = (fresh, root.child(halopdf_xml::Local("annots"))) {
         for (n, node) in annots.elements().enumerate() {
             if let Some(nm) = node.attr("name") {
                 renamed.entry(nm.to_string()).or_insert_with(|| format!("{prefix}-{}", n + 1));
             }
         }
     }
-    if let Some(annots) = root.child(craft_xml::Local("annots")) {
+    if let Some(annots) = root.child(halopdf_xml::Local("annots")) {
         let mut annot_ns = root_ns;
         annot_ns.extend(annots.ns_decls().map(|(p, u)| (p.to_string(), u.to_string())));
         for (n, node) in annots.elements().enumerate() {
@@ -1166,7 +1166,7 @@ pub(crate) fn import_xfdf_with(
             let Some(mut d) = annot_from_xml(node, &annot_ns, subtype, page) else { continue };
             // The appearance the file carries (XFDF 3.0 "appearance"), when it can be read.
             // A redaction mark is always drawn by HaloPDF (see `place`): its appearance is not read.
-            if let Some(ap) = node.child(craft_xml::Local("appearance")).filter(|_| *subtype != "Redact") {
+            if let Some(ap) = node.child(halopdf_xml::Local("appearance")).filter(|_| *subtype != "Redact") {
                 let text = el_text(ap);
                 match super::appearance::decode(&text, &mut appearance_budget) {
                     Ok(tree) => {
@@ -1201,7 +1201,7 @@ pub(crate) fn import_xfdf_with(
                 };
             }
             // A pop-up window.
-            if let Some(pop) = node.child(craft_xml::Local("popup"))
+            if let Some(pop) = node.child(halopdf_xml::Local("popup"))
                 && let Some(mut rect) = pop.attr("rect").map(csv).filter(|r| r.len() == 4)
             {
                 if let Some([dx, dy]) = offset {
@@ -1224,7 +1224,7 @@ pub(crate) fn import_xfdf_with(
         return Ok(report);
     }
     // Fields.
-    if let Some(fields) = root.child(craft_xml::Local("fields")) {
+    if let Some(fields) = root.child(halopdf_xml::Local("fields")) {
         let mut values = Vec::new();
         walk_xfdf(fields, "", &mut values, 0, &mut 0)?;
         apply_values(doc, &values, &mut report);

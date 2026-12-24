@@ -270,11 +270,11 @@ pub(crate) fn decode(text: &str, budget: &mut usize) -> Result<Node, String> {
     Ok(node)
 }
 
-fn attr<'a>(node: &'a craft_xml::El, name: &str) -> Option<&'a str> {
+fn attr<'a>(node: &'a halopdf_xml::El, name: &str) -> Option<&'a str> {
     node.attrs.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }
 
-fn read(node: &craft_xml::El, depth: usize, values: &mut usize) -> Result<Node, String> {
+fn read(node: &halopdf_xml::El, depth: usize, values: &mut usize) -> Result<Node, String> {
     if depth > MAX_NESTING {
         return Err(format!("the appearance nests objects more than {MAX_NESTING} deep"));
     }

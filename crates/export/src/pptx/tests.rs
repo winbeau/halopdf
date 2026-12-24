@@ -2,11 +2,11 @@ use super::*;
 use crate::Block;
 use crate::tests::part;
 
-fn xml(text: &str) -> craft_xml::El {
-    craft_xml::parse(text.as_bytes()).expect("valid package XML")
+fn xml(text: &str) -> halopdf_xml::El {
+    halopdf_xml::parse(text.as_bytes()).expect("valid package XML")
 }
 
-fn relationship_target<'a>(rels: &'a craft_xml::El, id: &str) -> &'a str {
+fn relationship_target<'a>(rels: &'a halopdf_xml::El, id: &str) -> &'a str {
     rels.children("Relationship").find(|r| r.attr("Id") == Some(id)).and_then(|r| r.attr("Target")).expect("referenced relationship")
 }
 
@@ -524,7 +524,7 @@ fn pptx_bounds_distinct_pictures_and_reuses_media_across_slides() {
 fn shapes_of(bytes: &[u8]) -> Vec<(String, [i64; 4], i64, Option<String>)> {
     let slide = xml(&part(bytes, "ppt/slides/slide1.xml"));
     let tree = slide.find("p:spTree").expect("shapes");
-    let points = |e: &craft_xml::El, a: &str| (e.attr_f64(a).unwrap_or_default() / 12_700.0).round() as i64;
+    let points = |e: &halopdf_xml::El, a: &str| (e.attr_f64(a).unwrap_or_default() / 12_700.0).round() as i64;
     tree.elements()
         .filter(|e| ["p:sp", "p:pic", "p:graphicFrame"].iter().any(|n| e.is(*n)))
         .map(|e| {

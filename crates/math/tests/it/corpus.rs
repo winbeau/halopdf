@@ -2,7 +2,7 @@
 //! (`corpus/equations.tsv`), the MathLive-style LaTeX of `corpus/latex.tsv` and its OMML samples
 //! from WordCraft and DeckCraft files (`corpus/omml/`).
 
-use craft_math::{Math, math, math_latex, omml};
+use halopdf_math::{Math, math, math_latex, omml};
 
 const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/corpus");
 

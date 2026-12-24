@@ -32,7 +32,7 @@ kurbo = "0.13"
 thiserror = "2"
 craft-behavior = { path = "crates/behavior" }
 craft-atomic = { path = "crates/atomic" }
-craft-codepage = { path = "../../crates/codepage" }
+craft-codepage = { package = "halopdf-codepage", path = "../../crates/codepage" }
 craft-cms = { path = "crates/cms" }
 craft-color-ui = { path = "crates/color-ui" }
 craft-csv = { path = "crates/csv" }
@@ -83,8 +83,8 @@ craft-ui-test-kit = { path = "crates/ui-test-kit" }
 craft-ui-widgets = { path = "crates/ui-widgets" }
 craft-ui-macros = { path = "crates/ui-macros" }
 indd = { git = "https://github.com/storytold/indd-utils", rev = "7f3060e5bce78d21ea70e0d5eacb96edce15dfbe" }
-craft-xml = { path = "../../crates/xml" }
-craft-zip = { path = "../../crates/zip" }
+craft-xml = { package = "halopdf-xml", path = "../../crates/xml" }
+craft-zip = { package = "halopdf-zip", path = "../../crates/zip" }
 craft-web-api = { path = "crates/web-api" }
 craft-window = { path = "crates/window" }
 # egui's colour types alone, for crates that convert to and from them without egui.

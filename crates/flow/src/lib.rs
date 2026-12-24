@@ -11,14 +11,14 @@ struct ReadmeExamples;
 
 use std::sync::Arc;
 
-use craft_wordmodel::numbering::{AbstractNum, Level, ListKind, Num, levels_for};
-use craft_wordmodel::para::{InlineObject, OBJ, PAGE_BREAK, RubyAlign, Run, ruby_raise};
-use craft_wordmodel::props::{
+use halopdf_wordmodel::numbering::{AbstractNum, Level, ListKind, Num, levels_for};
+use halopdf_wordmodel::para::{InlineObject, OBJ, PAGE_BREAK, RubyAlign, Run, ruby_raise};
+use halopdf_wordmodel::props::{
     Border, BorderStyle, Borders, CellProps, CharProps, NumRef, ParaProps, PropChange, RowProps, TextColor, Underline, VAlign, VMerge, VertAlign,
 };
-use craft_wordmodel::section::NumFormat;
-use craft_wordmodel::styles::{Style, StyleKind};
-use craft_wordmodel::{Align, Block, Blocks, Document, Paragraph, Revision, RevisionKind, Rgb, Table, para_block};
+use halopdf_wordmodel::section::NumFormat;
+use halopdf_wordmodel::styles::{Style, StyleKind};
+use halopdf_wordmodel::{Align, Block, Blocks, Document, Paragraph, Revision, RevisionKind, Rgb, Table, para_block};
 
 mod from_doc;
 mod media;
@@ -50,10 +50,10 @@ mod tests {
     /// result they hold, from the document or from a flow with fields; ODT keeps it.
     #[test]
     fn ask_and_set_fields_export_no_text() {
-        let mut doc = craft_wordmodel::Document::from_text("Before after");
-        if let Ok(p) = doc.para_mut(craft_wordmodel::StoryRef::Body, &craft_wordmodel::Path::top(0)) {
+        let mut doc = halopdf_wordmodel::Document::from_text("Before after");
+        if let Ok(p) = doc.para_mut(halopdf_wordmodel::StoryRef::Body, &halopdf_wordmodel::Path::top(0)) {
             for instr in ["SET name other", "ASK other \"Prompt\""] {
-                let field = craft_wordmodel::para::InlineObject::Field {
+                let field = halopdf_wordmodel::para::InlineObject::Field {
                     instr: instr.into(),
                     result: "SECRETVALUE".into(),
                     locked: false,
@@ -78,7 +78,7 @@ mod tests {
     /// repeat it on each page, and HTML doesn't make it `th`. Repeat as header row still does.
     #[test]
     fn look_header_row_needs_a_table_style() {
-        use craft_wordmodel::{Block, Document, table::Table};
+        use halopdf_wordmodel::{Block, Document, table::Table};
         let first_row_header = |style: Option<&str>, repeat: bool| {
             let mut t = Table::new(2, 2, 200.0);
             t.props.style = style.map(str::to_string);

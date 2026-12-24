@@ -18,7 +18,7 @@ pub(super) fn uses_kind(blocks: &[FBlock], k: Kind, depth: usize) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Document → Flow
 
-pub use craft_wordmodel::font_kind::is_mono;
+pub use halopdf_wordmodel::font_kind::is_mono;
 
 fn is_code_style(doc: &Document, id: &str) -> bool {
     let names = |s: &str| {
@@ -134,7 +134,7 @@ fn extra_of(e: &CharProps) -> Option<Box<CharProps>> {
         hidden: set(e.hidden),
         spacing: e.spacing.filter(|v| *v != 0.0 && v.is_finite()),
         scale: e.scale.filter(|v| *v != 100.0 && v.is_finite()),
-        emphasis: e.emphasis.filter(|m| *m != craft_wordmodel::props::EmphasisMark::None),
+        emphasis: e.emphasis.filter(|m| *m != halopdf_wordmodel::props::EmphasisMark::None),
         position: e.position.filter(|v| *v != 0.0 && v.is_finite()),
         outline: set(e.outline),
         shadow: set(e.shadow),
@@ -161,7 +161,7 @@ fn extra_of(e: &CharProps) -> Option<Box<CharProps>> {
 pub fn is_custom_char_style(doc: &Document, id: &str) -> bool {
     let builtin =
         ["DefaultParagraphFont", "Hyperlink", "FollowedHyperlink", "FootnoteReference", "EndnoteReference", "CommentReference", "PlaceholderText"];
-    !builtin.contains(&id) && doc.styles.get(id).is_some_and(|s| s.kind == craft_wordmodel::styles::StyleKind::Character)
+    !builtin.contains(&id) && doc.styles.get(id).is_some_and(|s| s.kind == halopdf_wordmodel::styles::StyleKind::Character)
 }
 
 /// Whether paragraph style `id` of `doc` is one of its own rather than one the flow model's
@@ -172,7 +172,7 @@ pub fn is_custom_style(doc: &Document, id: &str) -> bool {
     let kinds =
         ["Normal", "Title", "Quote", super::types::CODE_STYLE, "FootnoteText", "EndnoteText", "Standard", "Footnote", "Endnote", "Quotations"];
     let heading = id.strip_prefix("Heading").is_some_and(|n| n.len() == 1 && n.chars().all(|c| c.is_ascii_digit()));
-    !heading && !kinds.contains(&id) && doc.styles.get(id).is_some_and(|s| s.kind == craft_wordmodel::styles::StyleKind::Paragraph)
+    !heading && !kinds.contains(&id) && doc.styles.get(id).is_some_and(|s| s.kind == halopdf_wordmodel::styles::StyleKind::Paragraph)
 }
 
 /// Whether `doc`'s tab stops are measured from each paragraph's indent (an ODF document whose
@@ -182,7 +182,7 @@ pub fn tabs_from_indent(doc: &Document) -> bool {
 }
 
 /// The paragraph formatting only [`Para::extra`] holds that `p` sets itself; `None` when none.
-fn para_extra(doc: &Document, p: &craft_wordmodel::props::ParaProps) -> Option<Box<craft_wordmodel::props::ParaProps>> {
+fn para_extra(doc: &Document, p: &halopdf_wordmodel::props::ParaProps) -> Option<Box<halopdf_wordmodel::props::ParaProps>> {
     let tabs = p.tabs.clone().filter(|t| !t.is_empty()).map(|mut tabs| {
         // Measured from the paragraph's indent where the document measures them so (ODT).
         if tabs_from_indent(doc) {
@@ -197,7 +197,7 @@ fn para_extra(doc: &Document, p: &craft_wordmodel::props::ParaProps) -> Option<B
     // Its own, else its custom style's: the kind doesn't say (it stops at Heading 6, and is the
     // heading style's where the style is based on one).
     let outline_level = p.outline_level.or_else(|| style.as_ref().and_then(|_| doc.styles.resolve_para(p).outline_level));
-    let x = craft_wordmodel::props::ParaProps {
+    let x = halopdf_wordmodel::props::ParaProps {
         tabs,
         shading: doc.styles.resolve_para(p).shading,
         style,
@@ -212,7 +212,7 @@ fn para_extra(doc: &Document, p: &craft_wordmodel::props::ParaProps) -> Option<B
         suppress_hyphens: (doc.settings.auto_hyphenation && p.suppress_hyphens != Some(true)).then_some(false),
         ..Default::default()
     };
-    (x != craft_wordmodel::props::ParaProps::default()).then(|| Box::new(x))
+    (x != halopdf_wordmodel::props::ParaProps::default()).then(|| Box::new(x))
 }
 
 /// Revision `i` as a flow mark (unknown author and date when there is none).
@@ -298,7 +298,7 @@ fn rich_inlines(doc: &Document, o: &InlineObject, f: &Fmt, opts: FlowOpts) -> Op
                     t.remove(0);
                 }
             }
-            let endnote = *kind == craft_wordmodel::para::NoteKind::Endnote;
+            let endnote = *kind == halopdf_wordmodel::para::NoteKind::Endnote;
             vec![Inline::Note { endnote, custom: custom.clone(), blocks, fmt: f.clone() }]
         }
         // The comment, then the replies in its thread (replies to replies too, each answering the
@@ -341,12 +341,12 @@ fn rich_inlines(doc: &Document, o: &InlineObject, f: &Fmt, opts: FlowOpts) -> Op
 }
 
 /// The freeform a `w` × `h` frame shape with border `corner` (see
-/// [`craft_wordmodel::connector::frame_width`]) draws: its outline clockwise and its hole the
+/// [`halopdf_wordmodel::connector::frame_width`]) draws: its outline clockwise and its hole the
 /// other way, so the hole stays empty under either fill rule.
-fn frame_freeform(corner: Option<u32>, w: f32, h: f32) -> craft_wordmodel::freeform::Freeform {
-    use craft_wordmodel::freeform::{FreePath, Freeform};
-    let (w, h) = (craft_wordmodel::geom::finite(w).max(0.0), craft_wordmodel::geom::finite(h).max(0.0));
-    let t = craft_wordmodel::connector::frame_width(corner, w, h);
+fn frame_freeform(corner: Option<u32>, w: f32, h: f32) -> halopdf_wordmodel::freeform::Freeform {
+    use halopdf_wordmodel::freeform::{FreePath, Freeform};
+    let (w, h) = (halopdf_wordmodel::geom::finite(w).max(0.0), halopdf_wordmodel::geom::finite(h).max(0.0));
+    let t = halopdf_wordmodel::connector::frame_width(corner, w, h);
     let mut paths = vec![FreePath { pts: vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]], closed: true }];
     if w - 2.0 * t > 0.0 && h - 2.0 * t > 0.0 {
         paths.push(FreePath { pts: vec![[t, t], [t, h - t], [w - t, h - t], [w - t, t]], closed: true });
@@ -361,7 +361,7 @@ fn frame_freeform(corner: Option<u32>, w: f32, h: f32) -> craft_wordmodel::freef
 /// box keeps its text, but not notes, comments or boxes of its own. `None` for what a flow has
 /// no drawing for: a freeform's paths, a picture whose data is missing.
 fn drawing_inline(doc: &Document, o: &InlineObject, opts: FlowOpts, depth: usize, scale: (f32, f32)) -> Option<Inline> {
-    use craft_wordmodel::para::ShapeKind;
+    use halopdf_wordmodel::para::ShapeKind;
     let (sx, sy) = scale;
     match o {
         // A freeform needs its paths.
@@ -436,12 +436,12 @@ fn drawing_inline(doc: &Document, o: &InlineObject, opts: FlowOpts, depth: usize
 
 /// Keep placement, transforms, and explicit stacking metadata even for inline drawings.
 /// Presence alone does not imply anchoring: the retained Float keeps its original wrap.
-fn kept_float(f: &craft_wordmodel::para::Float) -> Option<Box<craft_wordmodel::para::Float>> {
+fn kept_float(f: &halopdf_wordmodel::para::Float) -> Option<Box<halopdf_wordmodel::para::Float>> {
     let turned = f.rot.is_finite() && f.rot.rem_euclid(360.0) > 0.001 && f.rot.rem_euclid(360.0) < 359.999;
-    (f.wrap != craft_wordmodel::para::Wrap::Inline || turned || f.flip_h || f.flip_v || f.z != 0).then(|| Box::new(f.clone()))
+    (f.wrap != halopdf_wordmodel::para::Wrap::Inline || turned || f.flip_h || f.flip_v || f.z != 0).then(|| Box::new(f.clone()))
 }
 
-fn flow_comment(doc: &Document, c: &craft_wordmodel::Comment, parent: Option<u32>, opts: FlowOpts) -> FComment {
+fn flow_comment(doc: &Document, c: &halopdf_wordmodel::Comment, parent: Option<u32>, opts: FlowOpts) -> FComment {
     let story = doc.parts.get(&c.part).map(|p| &p.blocks);
     let blocks = story.map(|b| flow_blocks(doc, b, 0, FlowOpts { notes: false, comments: false, ..opts })).unwrap_or_default();
     FComment { author: c.author.clone(), initials: c.initials.clone(), date: c.date.clone(), resolved: c.resolved, parent, blocks }
@@ -451,7 +451,7 @@ fn flow_comment(doc: &Document, c: &craft_wordmodel::Comment, parent: Option<u32
 /// style's list, not a list of its own: it states that level, and the heading style of that level
 /// numbers with that list there. Past Heading 6 no such style gives the written outline a number.
 fn numbered_by_outline(doc: &Document, p: &Paragraph, li: &ListInfo) -> bool {
-    use craft_wordmodel::props::NumRef;
+    use halopdf_wordmodel::props::NumRef;
     p.props.outline_level == Some(li.level)
         && li.level < 6
         && doc.styles.para_style_props(&format!("Heading{}", li.level + 1)).0.numbering == Some(NumRef { num: li.list, level: li.level })
@@ -472,7 +472,7 @@ fn flow_list(doc: &Document, kind: Kind, list: Option<ListInfo>, p: &Paragraph, 
 }
 
 /// The spacing and indents a paragraph sets itself (its style's are not included).
-fn direct_spacing(p: &craft_wordmodel::props::ParaProps) -> Spacing {
+fn direct_spacing(p: &halopdf_wordmodel::props::ParaProps) -> Spacing {
     Spacing {
         before: p.space_before,
         after: p.space_after,
@@ -557,7 +557,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts) -> Vec<Para> {
                         let mut x = (**x).clone();
                         x.drop_cap = None;
                         x.drop_cap_distance = None;
-                        (x != craft_wordmodel::props::ParaProps::default()).then(|| Box::new(x))
+                        (x != halopdf_wordmodel::props::ParaProps::default()).then(|| Box::new(x))
                     });
                     let next = Para {
                         kind,
@@ -646,7 +646,7 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts) -> Vec<Para> {
                     }
                     // The linear format is the shared form; an equation known only by its
                     // structure gets it from there.
-                    let linear = if linear.is_empty() { craft_wordmodel::math::to_linear(&math.nodes) } else { linear.clone() };
+                    let linear = if linear.is_empty() { halopdf_wordmodel::math::to_linear(&math.nodes) } else { linear.clone() };
                     out.inlines.push(Inline::Equation { linear, display: *display });
                 }
                 Some(InlineObject::Ruby { base, ruby, .. }) => {
@@ -733,8 +733,8 @@ fn flow_paras_in(doc: &Document, p: &Paragraph, opts: FlowOpts) -> Vec<Para> {
 fn graphic_inline(
     doc: &Document,
     (alt, w, h): (&str, f32, f32),
-    float: &craft_wordmodel::para::Float,
-    graphic: &craft_wordmodel::graphic::Graphic,
+    float: &halopdf_wordmodel::para::Float,
+    graphic: &halopdf_wordmodel::graphic::Graphic,
     opts: FlowOpts,
 ) -> Option<Inline> {
     if let Some(spec) = graphic.chart.as_ref().filter(|_| opts.boxes) {
@@ -757,17 +757,17 @@ fn graphic_inline(
     (!alt.trim().is_empty()).then(|| Inline::Figure(alt.to_string()))
 }
 
-/// A graphic's drawing items ([`craft_wordmodel::graphic::GraphicItem`]) as a group `w` × `h`
+/// A graphic's drawing items ([`halopdf_wordmodel::graphic::GraphicItem`]) as a group `w` × `h`
 /// points: its shapes as shapes, its text as borderless text boxes centred on their places, its
 /// pictures as pictures. `None` when nothing in it can be drawn so (paths are left out).
 fn graphic_group(
     doc: &Document,
     (w, h): (f32, f32),
-    float: &craft_wordmodel::para::Float,
-    graphic: &craft_wordmodel::graphic::Graphic,
+    float: &halopdf_wordmodel::para::Float,
+    graphic: &halopdf_wordmodel::graphic::Graphic,
 ) -> Option<Inline> {
-    use craft_wordmodel::graphic::{GraphicItem, TextAlign};
-    use craft_wordmodel::para::ShapeKind;
+    use halopdf_wordmodel::graphic::{GraphicItem, TextAlign};
+    use halopdf_wordmodel::para::ShapeKind;
     let ratio = |outer: f32, inner: f32| {
         let r = outer / inner;
         if r.is_finite() && r > 0.0 { r } else { 1.0 }
@@ -783,7 +783,7 @@ fn graphic_group(
             GraphicItem::Shape { rect, kind, fill, stroke, stroke_width, alpha } if finite(rect) => {
                 let look = BoxLook {
                     fill: fill
-                        .map(|color| craft_wordmodel::fill::Fill::Solid {
+                        .map(|color| halopdf_wordmodel::fill::Fill::Solid {
                             color,
                             transparency: (1.0 - if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 1.0 }) * 100.0,
                         })
@@ -803,9 +803,9 @@ fn graphic_group(
                 let fmt = Fmt { bold: *bold, color: Some(*color), size: Some(size), font: font.as_deref().map(Arc::from), ..Fmt::default() };
                 let para = Para {
                     align: Some(match align {
-                        TextAlign::Left => craft_wordmodel::Align::Left,
-                        TextAlign::Right => craft_wordmodel::Align::Right,
-                        _ => craft_wordmodel::Align::Center,
+                        TextAlign::Left => halopdf_wordmodel::Align::Left,
+                        TextAlign::Right => halopdf_wordmodel::Align::Right,
+                        _ => halopdf_wordmodel::Align::Center,
                     }),
                     inlines: vec![Inline::Text(text.clone(), fmt)],
                     spacing: Spacing { before: Some(0.0), after: Some(0.0), ..Spacing::default() },
@@ -869,7 +869,7 @@ fn raise_drawings(inlines: &mut [Inline], from: usize, raise: Option<f32>) {
             _ => continue,
         };
         let f = float.get_or_insert_with(Default::default);
-        if f.wrap == craft_wordmodel::para::Wrap::Inline {
+        if f.wrap == halopdf_wordmodel::para::Wrap::Inline {
             f.y = r;
         }
     }
@@ -878,7 +878,7 @@ fn raise_drawings(inlines: &mut [Inline], from: usize, raise: Option<f32>) {
 /// A content control of plain text being read (formats with form controls): it, its text so
 /// far and that text's formatting.
 #[derive(Default)]
-struct OpenControl(Option<(Box<craft_wordmodel::control::ContentControl>, String, Option<Fmt>)>);
+struct OpenControl(Option<(Box<halopdf_wordmodel::control::ContentControl>, String, Option<Fmt>)>);
 
 impl OpenControl {
     /// Object `obj` comes: anything but the control's end makes the control its text after all.
@@ -937,8 +937,8 @@ impl OpenControl {
 }
 
 /// A content control that holds plain text, as a form control does.
-fn plain_control(kind: &craft_wordmodel::control::ControlKind) -> bool {
-    use craft_wordmodel::control::ControlKind as K;
+fn plain_control(kind: &halopdf_wordmodel::control::ControlKind) -> bool {
+    use halopdf_wordmodel::control::ControlKind as K;
     matches!(kind, K::Text { .. } | K::CheckBox { .. } | K::DropDown { .. } | K::ComboBox { .. } | K::Date { .. })
 }
 
@@ -949,7 +949,7 @@ fn kept_index(doc: &Document, bl: &Blocks, i: usize) -> Option<(usize, std::sync
     let p = bl.get(i)?.as_para()?;
     let (n, run, xml) = k.index(p)?;
     let paras: Vec<&Paragraph> = bl.get(i..i + n)?.iter().filter_map(|b| b.as_para()).collect();
-    (paras.len() == *n && craft_wordmodel::kept::run_fingerprint(paras.into_iter()) == *run).then(|| (*n, xml.clone()))
+    (paras.len() == *n && halopdf_wordmodel::kept::run_fingerprint(paras.into_iter()) == *run).then(|| (*n, xml.clone()))
 }
 
 fn flow_blocks(doc: &Document, bl: &Blocks, depth: usize, tracked: FlowOpts) -> Vec<FBlock> {
@@ -1002,18 +1002,18 @@ const WORD_CELL_MARGINS: [f32; 4] = [0.0, 5.4, 0.0, 5.4];
 /// edges (a side without a line is a "none" border), its vertical alignment, and its text's
 /// character formatting and alignment.
 struct StyledCell {
-    fill: Option<craft_wordmodel::props::Rgb>,
-    borders: craft_wordmodel::props::Borders,
-    v_align: Option<craft_wordmodel::props::VAlign>,
+    fill: Option<halopdf_wordmodel::props::Rgb>,
+    borders: halopdf_wordmodel::props::Borders,
+    v_align: Option<halopdf_wordmodel::props::VAlign>,
     chr: CharProps,
-    align: Option<craft_wordmodel::Align>,
+    align: Option<halopdf_wordmodel::Align>,
     /// The style's paragraph formatting (spacing, line spacing) under each paragraph's own.
     para: ParaProps,
 }
 
-fn styled_cell(t: &Table, style: Option<&craft_wordmodel::styles::TableStyleProps>, (ri, ci): (usize, usize), ncols: usize) -> Option<StyledCell> {
-    use craft_wordmodel::props::{Border, BorderStyle, Borders};
-    use craft_wordmodel::styles::{PartSet, TablePart};
+fn styled_cell(t: &Table, style: Option<&halopdf_wordmodel::styles::TableStyleProps>, (ri, ci): (usize, usize), ncols: usize) -> Option<StyledCell> {
+    use halopdf_wordmodel::props::{Border, BorderStyle, Borders};
+    use halopdf_wordmodel::styles::{PartSet, TablePart};
     let row = t.rows.get(ri)?;
     let cell = row.cells.get(ci)?;
     let nrows = t.rows.len();
@@ -1050,7 +1050,7 @@ fn styled_cell(t: &Table, style: Option<&craft_wordmodel::styles::TableStyleProp
     let cb = cell.props.borders.unwrap_or_default();
     let rowb = row.props.exceptions.as_ref().and_then(|e| e.borders).unwrap_or_default();
     let (first_g, last_g) = (g == row.first_grid(), g + span >= ncols.saturating_sub(row.grid_after()));
-    let rb = craft_wordmodel::styles::part_borders(&part_borders, (ri, nrows), (first_g, last_g));
+    let rb = halopdf_wordmodel::styles::part_borders(&part_borders, (ri, nrows), (first_g, last_g));
     let edge = |own: Option<Border>, outer: bool, outer_b: Option<Border>, inner_b: Option<Border>| own.or(if outer { outer_b } else { inner_b });
     let none = Border { style: BorderStyle::None, width: 0.0, color: None, space: 0.0 };
     let top = edge(cb.top.or(if ri == 0 { rowb.top } else { rowb.between }).or(rb.top), ri == 0, tb.top, tb.between);
@@ -1079,8 +1079,8 @@ fn styled_cell(t: &Table, style: Option<&craft_wordmodel::styles::TableStyleProp
 }
 
 /// `blocks` with what a table style's character and paragraph formatting changes (see
-/// [`craft_wordmodel::styles::StyleSheet::table_para_patch`]) stated on each paragraph and run.
-fn with_cell_text(doc: &Document, blocks: &Blocks, chr: &CharProps, align: Option<craft_wordmodel::Align>, para: &ParaProps) -> Blocks {
+/// [`halopdf_wordmodel::styles::StyleSheet::table_para_patch`]) stated on each paragraph and run.
+fn with_cell_text(doc: &Document, blocks: &Blocks, chr: &CharProps, align: Option<halopdf_wordmodel::Align>, para: &ParaProps) -> Blocks {
     if chr.is_empty() && align.is_none() && para.is_empty() {
         return blocks.clone();
     }
@@ -1182,12 +1182,12 @@ fn flow_table(doc: &Document, t: &Table, depth: usize, tracked: FlowOpts) -> FTa
         rows.push(cells);
     }
     // Without a table style and without visible table or cell borders the table shows no grid.
-    let visible = |b: &Option<craft_wordmodel::props::Borders>| b.as_ref().is_some_and(|b| b.any_visible());
+    let visible = |b: &Option<halopdf_wordmodel::props::Borders>| b.as_ref().is_some_and(|b| b.any_visible());
     let borderless =
         t.props.style.is_none() && !visible(&t.props.borders) && t.rows.iter().flat_map(|r| &r.cells).all(|c| !visible(&c.props.borders));
     // Formats that keep them get the table's alignment, width and row heights.
     let extra = tracked.paras.then(|| {
-        use craft_wordmodel::props::HeightRule;
+        use halopdf_wordmodel::props::HeightRule;
         let heights = t
             .rows
             .iter()
@@ -1230,7 +1230,7 @@ pub fn from_doc_tracked(doc: &Document) -> Flow {
 pub fn from_doc_with(doc: &Document, opts: FlowOpts) -> Flow {
     // Paragraphs kept as read are checked against the document's comments and page setup:
     // worked out once for the whole document, not once per paragraph.
-    craft_wordmodel::kept::while_writing(doc, || flow_of(doc, opts))
+    halopdf_wordmodel::kept::while_writing(doc, || flow_of(doc, opts))
 }
 
 fn flow_of(doc: &Document, tracked: FlowOpts) -> Flow {
@@ -1291,8 +1291,8 @@ impl ListCounter {
         }
         match li.level % 3 {
             0 => format!("{n}."),
-            1 => format!("{}.", craft_wordmodel::section::letters(n)),
-            _ => format!("{}.", craft_wordmodel::section::roman(n)),
+            1 => format!("{}.", halopdf_wordmodel::section::letters(n)),
+            _ => format!("{}.", halopdf_wordmodel::section::roman(n)),
         }
     }
 }
@@ -1301,7 +1301,7 @@ impl ListCounter {
 mod stacking_tests {
     #[test]
     fn explicit_inline_stacking_preserves_wrap_without_creating_an_anchor() {
-        use craft_wordmodel::para::{Float, Wrap};
+        use halopdf_wordmodel::para::{Float, Wrap};
         let f = Float { z: u32::MAX, ..Float::default() };
         assert_eq!(f.wrap, Wrap::Inline);
         let kept = super::kept_float(&f).unwrap();

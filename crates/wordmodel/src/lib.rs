@@ -34,7 +34,7 @@ pub mod graphic;
 pub mod kept;
 pub mod line_dash;
 pub mod link;
-pub use craft_math::{math, symbol_fonts};
+pub use halopdf_math::{math, symbol_fonts};
 pub mod numbering;
 pub mod para;
 pub mod picfx;

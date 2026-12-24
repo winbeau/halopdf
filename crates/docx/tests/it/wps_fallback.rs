@@ -5,9 +5,9 @@
 
 use std::io::Read;
 
-use craft_wordmodel::para::{Anchor, FloatAlign, ShapeKind, Wrap};
-use craft_wordmodel::props::TextVert;
-use craft_wordmodel::{Document, InlineObject, PartKind, TextBody, para_block};
+use halopdf_wordmodel::para::{Anchor, FloatAlign, ShapeKind, Wrap};
+use halopdf_wordmodel::props::TextVert;
+use halopdf_wordmodel::{Document, InlineObject, PartKind, TextBody, para_block};
 
 fn document_xml(bytes: &[u8]) -> String {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
@@ -17,7 +17,7 @@ fn document_xml(bytes: &[u8]) -> String {
 }
 
 fn shape(kind: ShapeKind, story: Option<u32>) -> InlineObject {
-    let float = craft_wordmodel::para::Float {
+    let float = halopdf_wordmodel::para::Float {
         wrap: Wrap::Square,
         h_rel: Anchor::Margin,
         h_align: Some(FloatAlign::End),
@@ -45,14 +45,14 @@ fn shape(kind: ShapeKind, story: Option<u32>) -> InlineObject {
 #[test]
 fn a_text_box_gets_a_vml_fallback_with_its_text() {
     let mut d = Document::from_text("a");
-    let id = d.add_part(PartKind::TextBox, vec![para_block(craft_wordmodel::Paragraph::with_text("29", Default::default()))]);
+    let id = d.add_part(PartKind::TextBox, vec![para_block(halopdf_wordmodel::Paragraph::with_text("29", Default::default()))]);
     d.parts.get_mut(&id).unwrap().body = TextBody { auto_fit: true, inset: Some([0; 4]), ..Default::default() };
     let mut o = shape(ShapeKind::TextBox, Some(id));
     if let InlineObject::Shape { float, .. } = &mut o {
         (float.dist, float.dist_top, float.dist_bottom) = (18.0, 12.0, 6.0);
     }
-    d.insert_object(&craft_wordmodel::Pos::body(0, 1), o, &Default::default()).unwrap();
-    let bytes = craft_docx::write(&d).unwrap();
+    d.insert_object(&halopdf_wordmodel::Pos::body(0, 1), o, &Default::default()).unwrap();
+    let bytes = halopdf_docx::write(&d).unwrap();
     let xml = document_xml(&bytes);
     assert!(xml.contains(r#"<mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>"#), "{xml}");
     assert!(!xml.contains("<w:r><w:drawing>"), "no bare Word 2010 shape: {xml}");
@@ -74,12 +74,12 @@ fn a_text_box_gets_a_vml_fallback_with_its_text() {
     assert_eq!(xml.matches(">29</w:t>").count(), 2, "the text in the choice and again in the fallback");
 
     // Read back: the choice, once.
-    let r = craft_docx::read(&bytes).unwrap();
+    let r = halopdf_docx::read(&bytes).unwrap();
     let mut boxes = Vec::new();
     r.objects_in_reading_order(&mut |o| boxes.extend(o.text_boxes()));
     boxes.retain(|id| r.parts.get(id).is_some_and(|p| p.kind == PartKind::TextBox));
     assert_eq!(boxes.len(), 1, "one text box, not the fallback as well");
-    assert_eq!(r.plain_text(craft_wordmodel::StoryRef::Part(boxes[0])), "29");
+    assert_eq!(r.plain_text(halopdf_wordmodel::StoryRef::Part(boxes[0])), "29");
 }
 
 /// The fallback keeps the box's own stacking order (not that of a floating object inside it),
@@ -87,12 +87,12 @@ fn a_text_box_gets_a_vml_fallback_with_its_text() {
 #[test]
 fn the_fallback_keeps_order_visibility_and_direction() {
     let mut d = Document::from_text("a");
-    let inner = d.add_part(PartKind::TextBox, vec![para_block(craft_wordmodel::Paragraph::with_text("inner", Default::default()))]);
+    let inner = d.add_part(PartKind::TextBox, vec![para_block(halopdf_wordmodel::Paragraph::with_text("inner", Default::default()))]);
     let mut nested = shape(ShapeKind::TextBox, Some(inner));
     if let InlineObject::Shape { float, .. } = &mut nested {
         float.z = 100;
     }
-    let mut p = craft_wordmodel::Paragraph::with_text("outer", Default::default());
+    let mut p = halopdf_wordmodel::Paragraph::with_text("outer", Default::default());
     p.insert_object(0, nested, &Default::default()).unwrap();
     let outer = d.add_part(PartKind::TextBox, vec![para_block(p)]);
     d.parts.get_mut(&outer).unwrap().body = TextBody { vert: TextVert::Vert270, ..Default::default() };
@@ -101,8 +101,8 @@ fn the_fallback_keeps_order_visibility_and_direction() {
         float.z = 10;
         float.hidden = true;
     }
-    d.insert_object(&craft_wordmodel::Pos::body(0, 1), o, &Default::default()).unwrap();
-    let xml = document_xml(&craft_docx::write(&d).unwrap());
+    d.insert_object(&halopdf_wordmodel::Pos::body(0, 1), o, &Default::default()).unwrap();
+    let xml = document_xml(&halopdf_docx::write(&d).unwrap());
     // The outer box's VML: the `v:rect` holding the vertical text box (the inner box's fallback
     // is copied into the outer one's text, so it comes after it).
     let tb = xml.find(r#"<v:textbox style="layout-flow:vertical;mso-layout-flow-alt:bottom-to-top">"#).expect("the outer box's text, turned");
@@ -123,9 +123,9 @@ fn behind_text_shapes_keep_their_order() {
             float.wrap = Wrap::BehindText;
             float.z = z;
         }
-        d.insert_object(&craft_wordmodel::Pos::body(0, 1), o, &Default::default()).unwrap();
+        d.insert_object(&halopdf_wordmodel::Pos::body(0, 1), o, &Default::default()).unwrap();
     }
-    let xml = document_xml(&craft_docx::write(&d).unwrap());
+    let xml = document_xml(&halopdf_docx::write(&d).unwrap());
     let mut got: Vec<i64> = xml
         .match_indices("z-index:")
         .map(|(i, m)| {
@@ -144,12 +144,12 @@ fn behind_text_shapes_keep_their_order() {
 #[test]
 fn a_shape_without_a_vml_form_is_not_guarded() {
     let mut d = Document::from_text("a");
-    d.insert_object(&craft_wordmodel::Pos::body(0, 1), shape(ShapeKind::Star, None), &Default::default()).unwrap();
-    let bytes = craft_docx::write(&d).unwrap();
+    d.insert_object(&halopdf_wordmodel::Pos::body(0, 1), shape(ShapeKind::Star, None), &Default::default()).unwrap();
+    let bytes = halopdf_docx::write(&d).unwrap();
     let xml = document_xml(&bytes);
     assert!(xml.contains("<w:r><w:drawing>") && xml.contains(r#"<a:prstGeom prst="star5">"#), "{xml}");
     assert!(!xml.contains("<mc:AlternateContent>"), "{xml}");
-    let r = craft_docx::read(&bytes).unwrap();
+    let r = halopdf_docx::read(&bytes).unwrap();
     let mut kinds = Vec::new();
     r.objects_in_reading_order(&mut |o| {
         if let InlineObject::Shape { kind, .. } = o {
@@ -165,13 +165,13 @@ fn linked_boxes_stay_bare_while_unlinked_boxes_keep_their_fallback() {
     let mut d = Document::from_text("a\nb\nc\nd");
     let mut ids = Vec::new();
     for (i, text) in ["Flows on", "", "", "Independent"].into_iter().enumerate() {
-        let id = d.add_part(PartKind::TextBox, vec![para_block(craft_wordmodel::Paragraph::with_text(text, Default::default()))]);
+        let id = d.add_part(PartKind::TextBox, vec![para_block(halopdf_wordmodel::Paragraph::with_text(text, Default::default()))]);
         ids.push(id);
-        d.insert_object(&craft_wordmodel::Pos::body(i, 1), shape(ShapeKind::TextBox, Some(id)), &Default::default()).unwrap();
+        d.insert_object(&halopdf_wordmodel::Pos::body(i, 1), shape(ShapeKind::TextBox, Some(id)), &Default::default()).unwrap();
     }
     d.parts.get_mut(&ids[0]).unwrap().body.next = Some(ids[1]);
     d.parts.get_mut(&ids[1]).unwrap().body.next = Some(ids[2]);
-    let bytes = craft_docx::write(&d).unwrap();
+    let bytes = halopdf_docx::write(&d).unwrap();
     let xml = document_xml(&bytes);
     assert_eq!(xml.matches("<mc:AlternateContent>").count(), 1, "{xml}");
     assert_eq!(xml.matches("<mc:Fallback>").count(), 1, "{xml}");
@@ -182,9 +182,9 @@ fn linked_boxes_stay_bare_while_unlinked_boxes_keep_their_fallback() {
     assert!(xml.contains(r#"<wps:txbx id="1">"#), "{xml}");
     assert!(xml.contains(r#"<wps:linkedTxbx id="1" seq="1"/>"#), "{xml}");
     assert!(xml.contains(r#"<wps:linkedTxbx id="1" seq="2"/>"#), "{xml}");
-    let read = craft_docx::read(&bytes).unwrap();
+    let read = halopdf_docx::read(&bytes).unwrap();
     let chains = read.text_box_chains();
     assert_eq!(chains.len(), 1);
     assert_eq!(chains[0].len(), 3);
-    assert_eq!(read.plain_text(craft_wordmodel::StoryRef::Part(chains[0][0])), "Flows on");
+    assert_eq!(read.plain_text(halopdf_wordmodel::StoryRef::Part(chains[0][0])), "Flows on");
 }

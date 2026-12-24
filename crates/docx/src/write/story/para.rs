@@ -8,7 +8,7 @@ impl Writer<'_> {
         let inline = std::mem::take(&mut self.inline_controls);
         // A drop cap is a separate framed paragraph holding the first character.
         if let Some(lines) = p.props.drop_cap.filter(|l| *l > 0)
-            && let Some(first) = p.text.chars().next().filter(|c| !matches!(*c, craft_wordmodel::para::OBJ | '\t' | '\n' | '\u{c}' | '\u{e}'))
+            && let Some(first) = p.text.chars().next().filter(|c| !matches!(*c, halopdf_wordmodel::para::OBJ | '\t' | '\n' | '\u{c}' | '\u{e}'))
             && p.text.len() > first.len_utf8()
         {
             let mut head = p.clone();
@@ -79,7 +79,7 @@ impl Writer<'_> {
             // `w:jc` encodes alignment and kashida length together. A justified paragraph
             // whose kashida is unset (`None`) still inherits a length from its style; writing
             // `both` would read back as `Some(Kashida::None)` and cancel that length.
-            if pp.align == Some(craft_wordmodel::props::Align::Justify) && pp.kashida.is_none() {
+            if pp.align == Some(halopdf_wordmodel::props::Align::Justify) && pp.kashida.is_none() {
                 pp.kashida = Some(self.styles().resolve_para(&pp).kashida);
             }
             ppr_inner(w, &pp, framed, num_change.as_ref());
@@ -164,7 +164,7 @@ impl Writer<'_> {
                     '\u{000E}' => Some(Piece::Br(Some("column"))),
                     '\u{2011}' => Some(Piece::NbHyphen),
                     '\u{00AD}' => Some(Piece::SoftHyphen),
-                    craft_wordmodel::para::OBJ => {
+                    halopdf_wordmodel::para::OBJ => {
                         let o = p.objects.get(k);
                         k += 1;
                         Some(match o {

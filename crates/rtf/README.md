@@ -1,4 +1,4 @@
-# craft-rtf
+# halopdf-rtf
 
 Rich Text Format, read and written. It replaces the RTF code each Craft app carried: the
 tokenizer, code pages, `\u` handling, dates and escaping come from WordCraft's reader and
@@ -6,7 +6,7 @@ writer; the small model covers what DesignCraft's text import, DeckCraft's outli
 export and PdfCraft's export read and write.
 
 ```rust
-use craft_rtf::{Block, CharFmt, Document, Para, Run, read, write};
+use halopdf_rtf::{Block, CharFmt, Document, Para, Run, read, write};
 
 let bold = CharFmt { bold: true, ..CharFmt::default() };
 let doc = Document {
@@ -81,8 +81,8 @@ file: each character of text costs the file at least one byte.
 
 ## The word model (`doc` feature)
 
-`craft_rtf::doc` reads RTF into the word model (`craft_wordmodel::Document`) and writes it
-back, through the text formats' flow (`craft_flow`): styles, lists, fields, bookmarks,
+`halopdf_rtf::doc` reads RTF into the word model (`halopdf_wordmodel::Document`) and writes it
+back, through the text formats' flow (`halopdf_flow`): styles, lists, fields, bookmarks,
 pictures (PNG, JPEG, metafiles; other formats re-encoded as PNG within a bounded decode),
 tables, notes, comments, tracked changes, sections, headers and footers. It is WordCraft's RTF
 reader and writer, on this crate's code pages, dates and escaping.

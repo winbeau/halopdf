@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
-use craft_zip::{Compression, Writer};
 use halopdf_cos::content::ops;
 use halopdf_cos::{Dict, Document, ObjRef, Object, SaveOptions, Stream, write_full};
+use halopdf_zip::{Compression, Writer};
 
 use super::check::{Replaced, check};
 use super::package::{Package, needs_password, plain_copy};
@@ -614,7 +614,7 @@ fn a_document_with_macros_is_opened_without_them() {
         ]
     };
     let plain = plain_copy(&zip(&entries(main))).unwrap().unwrap();
-    let mut read = craft_zip::Archive::open(&plain, craft_zip::Limits { max_entries: 100, max_total_bytes: 1 << 20 }).unwrap();
+    let mut read = halopdf_zip::Archive::open(&plain, halopdf_zip::Limits { max_entries: 100, max_total_bytes: 1 << 20 }).unwrap();
     let names: Vec<String> = read.names().map(|n| n.into_owned()).collect();
     assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "ppt/presentation.xml", "ppt/_rels/presentation.xml.rels"]);
     let text = |bytes: Option<Vec<u8>>| String::from_utf8(bytes.unwrap()).unwrap();

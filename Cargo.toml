@@ -32,7 +32,6 @@ craft-i18n = { path = "vendor/craft-libs/crates/i18n", version = "0.1.0" }
 craft-print = { path = "vendor/craft-libs/crates/print", version = "0.1.0" }
 # ICC transforms for app-managed print colour; at craft-print's commit, so one craft-libs checkout.
 craft-cms = { path = "vendor/craft-libs/crates/cms", version = "0.1.0" }
-craft-zip = { path = "crates/zip", version = "0.23.1" }
 # Whether a path stored in a document may be opened (GoToR link targets).
 craft-docpath = { path = "vendor/craft-libs/crates/docpath", version = "0.1.0" }
 # The installed-font catalog the engine reads faces from (Edit ▸ Add text, font embedding).
@@ -41,24 +40,22 @@ craft-font-catalog = { path = "vendor/craft-libs/crates/font-catalog", version =
 # tree through craft-ui.
 craft-fonts-build = { path = "vendor/craft-libs/crates/fonts-build", version = "0.1.0" }
 craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "0.1.0", features = ["cos", "crypt", "filters", "fonts"] }
-# The writers the Word and RTF exports map onto (storytold/craft-libs#793), at storytold/craft-libs#1467:
-# its font and colour lookups take constant time, as HaloPDF's own writer did. craft-rtf, craft-wordmodel and
-# craft-docx move together: craft_rtf::doc::export takes its own revision's Document.
-craft-rtf = { path = "crates/rtf", version = "0.23.1" }
 craft-csv = { path = "vendor/craft-libs/crates/csv", version = "0.1.0" }
-craft-xml = { path = "crates/xml", version = "0.23.1" }
 craft-image-codecs = { path = "vendor/craft-libs/crates/image-codecs", version = "0.1.0" }
 craft-tiff = { path = "vendor/craft-libs/crates/tiff", version = "0.1.0" }
 craft-jpeg = { path = "vendor/craft-libs/crates/jpeg", version = "0.1.0" }
-craft-docx = { path = "crates/docx", version = "0.23.1" }
-craft-wordmodel = { path = "crates/wordmodel", version = "0.23.1" }
-craft-pptx = { path = "crates/pptx", version = "0.23.1" }
-craft-drawingml = { path = "crates/drawingml", version = "0.23.1" }
-craft-flow = { path = "crates/flow", version = "0.23.1" }
-craft-math = { path = "crates/math", version = "0.23.1" }
-craft-opc = { path = "crates/opc", version = "0.23.1" }
-craft-codepage = { path = "crates/codepage", version = "0.23.1" }
 # internal
+halopdf-xml = { path = "crates/xml", version = "0.23.1" }
+halopdf-zip = { path = "crates/zip", version = "0.23.1" }
+halopdf-codepage = { path = "crates/codepage", version = "0.23.1" }
+halopdf-opc = { path = "crates/opc", version = "0.23.1" }
+halopdf-math = { path = "crates/math", version = "0.23.1" }
+halopdf-drawingml = { path = "crates/drawingml", version = "0.23.1" }
+halopdf-wordmodel = { path = "crates/wordmodel", version = "0.23.1" }
+halopdf-flow = { path = "crates/flow", version = "0.23.1" }
+halopdf-docx = { path = "crates/docx", version = "0.23.1" }
+halopdf-pptx = { path = "crates/pptx", version = "0.23.1" }
+halopdf-rtf = { path = "crates/rtf", version = "0.23.1" }
 halopdf-geom = { path = "crates/geom", version = "0.23.1" }
 halopdf-cutout = { path = "crates/cutout", version = "0.23.1" }
 halopdf-filters = { path = "crates/filters", version = "0.23.1" }

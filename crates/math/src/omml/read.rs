@@ -1,6 +1,6 @@
 //! OMML into the tree.
 
-use craft_xml::El;
+use halopdf_xml::El;
 
 use super::{measure_twips, on_off};
 use crate::math::{

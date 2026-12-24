@@ -21,7 +21,7 @@
 //! input.
 //!
 //! ```
-//! use craft_math::{math, math_latex, omml};
+//! use halopdf_math::{math, math_latex, omml};
 //!
 //! let tree = math::parse_linear("x=(-b±√(b^2-4ac))/2a");
 //! assert_eq!(math::to_linear(&tree), "x=(-b±√(b^2-4ac))/2a");

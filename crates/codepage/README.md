@@ -1,4 +1,4 @@
-# craft-codepage
+# halopdf-codepage
 
 Legacy 8-bit code pages, one table each, for every reader of old text in the Craft libraries:
 
@@ -12,10 +12,10 @@ Legacy 8-bit code pages, one table each, for every reader of old text in the Cra
   `encoding_rs` (`multibyte_encoding_name`).
 
 Everything is keyed by Windows code page number. Readers that name code pages another way map
-their names onto these: craft-dxf (`$DWGCODEPAGE` names such as `DOS850`), craft-rtf (`\ansicpg`, `\fcharset`).
+their names onto these: craft-dxf (`$DWGCODEPAGE` names such as `DOS850`), halopdf-rtf (`\ansicpg`, `\fcharset`).
 
 ```rust
-use craft_codepage::{code_page_byte, dos_upper, windows_byte};
+use halopdf_codepage::{code_page_byte, dos_upper, windows_byte};
 
 assert_eq!(windows_byte(1251, 0xC4), 'Д');
 assert_eq!(code_page_byte(850, 0x9B), 'ø');

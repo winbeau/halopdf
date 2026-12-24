@@ -12,14 +12,14 @@ workspace = true
 
 [dependencies]
 craft-markdown.workspace = true
-craft-rtf = { workspace = true, features = ["doc"] }
-craft-wordmodel.workspace = true
-craft-docx.workspace = true
+halopdf-rtf = { workspace = true, features = ["doc"] }
+halopdf-wordmodel.workspace = true
+halopdf-docx.workspace = true
 craft-html = { path = "../../vendor/craft-libs/crates/html", version = "0.1.0" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-craft-pptx.workspace = true
-craft-xml.workspace = true
-craft-zip.workspace = true
+halopdf-pptx.workspace = true
+halopdf-xml.workspace = true
+halopdf-zip.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true

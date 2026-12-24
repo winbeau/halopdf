@@ -1,6 +1,6 @@
 //! Escaping, serialising, the writer, and what a round trip keeps.
 
-use craft_xml::{El, Node, Options, Writer, is_xml_char, parse};
+use halopdf_xml::{El, Node, Options, Writer, is_xml_char, parse};
 
 /// Reads keeping everything the tree can hold.
 fn full() -> Options<'static> {

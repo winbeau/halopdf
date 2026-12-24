@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use craft_wordmodel::{Block, Blocks, Document};
+use halopdf_wordmodel::{Block, Blocks, Document};
 
 use super::story::StoryCtx;
 use super::{Reader, part_of};
@@ -181,7 +181,7 @@ impl<'a> ChunkState<'a> {
 mod tests {
     use std::io::Write;
 
-    use craft_wordmodel::{Block, Document, InlineObject};
+    use halopdf_wordmodel::{Block, Document, InlineObject};
 
     use super::ChunkState;
     use crate::package::{MAX_PART, MAX_TOTAL, Package};

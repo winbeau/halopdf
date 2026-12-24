@@ -1,4 +1,4 @@
-//! A small, bounded XML tree read with `craft-xml`, plus a string-building XML writer.
+//! A small, bounded XML tree read with `halopdf-xml`, plus a string-building XML writer.
 //!
 //! Element and attribute names are rewritten to *canonical prefixes* by namespace URI (`w:p`,
 //! `r:id`, `a:blip`…), so the reader doesn't care which prefixes a producer chose. Names in
@@ -352,7 +352,7 @@ fn parse_with(bytes: &[u8], extra: &[(&'static str, &str)], strict: bool, max: u
     // (wordcraft#3548): the WordprocessingDrawing namespace reads as Word 2010's several
     // ([`drawing_prefix`]), and Word's `wne:txbxContent` in a shape's text box reads as
     // `w:txbxContent`.
-    let element = |n: &craft_xml::NsName<'_>| -> Option<&'static str> {
+    let element = |n: &halopdf_xml::NsName<'_>| -> Option<&'static str> {
         match n.prefix {
             "wp" => Some(drawing_prefix(n.local, n.parent)),
             "?" if n.uri.as_bytes() == WNE && n.local == "txbxContent" && n.parent == Some("wps:txbx") => Some("w"),
@@ -360,7 +360,7 @@ fn parse_with(bytes: &[u8], extra: &[(&'static str, &str)], strict: bool, max: u
         }
     };
     // Requires holds namespace prefixes, not feature names: resolved while the scope exists.
-    let requires = |el: &str, attr: &str, value: &str, scope: &craft_xml::Scope<'_>| -> Option<String> {
+    let requires = |el: &str, attr: &str, value: &str, scope: &halopdf_xml::Scope<'_>| -> Option<String> {
         if el != "mc:Choice" || attr != "Requires" {
             return None;
         }
@@ -370,11 +370,11 @@ fn parse_with(bytes: &[u8], extra: &[(&'static str, &str)], strict: bool, max: u
         }
         Some(requirements.into_iter().map(|p| scope.uri(p).map_or("?", |u| requirement_prefix(u.as_bytes()))).collect::<Vec<_>>().join(" "))
     };
-    let canonical = craft_xml::Canonical { namespaces: &namespaces, unknown: "?", element: Some(&element), attr_value: Some(&requires) };
-    let limits = craft_xml::Limits {
+    let canonical = halopdf_xml::Canonical { namespaces: &namespaces, unknown: "?", element: Some(&element), attr_value: Some(&requires) };
+    let limits = halopdf_xml::Limits {
         // The flat (single-file) form of a package may be larger than any one part.
         max_input: 2 << 30,
-        // `MAX_DEPTH` open elements, and an empty element inside the deepest (craft-xml counts the
+        // `MAX_DEPTH` open elements, and an empty element inside the deepest (halopdf-xml counts the
         // empty one as a level).
         max_depth: MAX_DEPTH + 1,
         // Text stretches count as nodes too: two for each element.
@@ -385,50 +385,50 @@ fn parse_with(bytes: &[u8], extra: &[(&'static str, &str)], strict: bool, max: u
         max_attrs: MAX_ATTRS,
         max_attrs_total: 2 * MAX_ELEMENTS,
     };
-    let mut options = craft_xml::Options::canonical(&canonical).with_limits(limits);
+    let mut options = halopdf_xml::Options::canonical(&canonical).with_limits(limits);
     if strict {
         options = options.strict();
     }
     let root = options.parse(bytes).map_err(|e| match &e {
-        craft_xml::Error::TooManyElements(_) => DocxError::Limit(format!("over the XML element budget for this parse: at most {max} elements")),
+        halopdf_xml::Error::TooManyElements(_) => DocxError::Limit(format!("over the XML element budget for this parse: at most {max} elements")),
         e if e.is_limit() => DocxError::Limit(e.to_string()),
         e => DocxError::Xml(e.to_string()),
     })?;
     Ok(from_tree_counted(root))
 }
 
-/// The `craft-xml` tree as this module's (whose shape the reader was written against), with the
+/// The `halopdf-xml` tree as this module's (whose shape the reader was written against), with the
 /// number of elements the subtree holds (the caller charges it against a package-wide budget).
-// shortcut: one copy of each parsed part; read craft_xml::El directly when the reader is ported to it.
-fn from_tree_counted(e: craft_xml::El) -> (El, usize) {
+// shortcut: one copy of each parsed part; read halopdf_xml::El directly when the reader is ported to it.
+fn from_tree_counted(e: halopdf_xml::El) -> (El, usize) {
     let mut kids = Vec::with_capacity(e.children.len());
     let mut count = 1usize;
     for n in e.children {
         match n {
-            craft_xml::Node::El(c) => {
+            halopdf_xml::Node::El(c) => {
                 let (kid, built) = from_tree_counted(c);
                 count += built;
                 kids.push(Node::El(kid));
             }
-            craft_xml::Node::Text(t) | craft_xml::Node::CData(t) => match kids.last_mut() {
+            halopdf_xml::Node::Text(t) | halopdf_xml::Node::CData(t) => match kids.last_mut() {
                 Some(Node::Text(prev)) => prev.push_str(&t),
                 _ => kids.push(Node::Text(t)),
             },
-            craft_xml::Node::Pi { .. } | craft_xml::Node::Comment(_) => {}
+            halopdf_xml::Node::Pi { .. } | halopdf_xml::Node::Comment(_) => {}
         }
     }
     (El { name: e.name, attrs: e.attrs, kids }, count)
 }
 
-/// This module's tree as `craft-xml`'s, for the shared readers (`craft-drawingml`, `craft-math`)
+/// This module's tree as `halopdf-xml`'s, for the shared readers (`halopdf-drawingml`, `halopdf-math`)
 /// that take one. Both use the canonical prefixes.
-// shortcut: copies the subtree; goes when the reader reads craft_xml::El directly.
-pub(crate) fn to_craft(e: &El) -> craft_xml::El {
-    let mut out = craft_xml::El { name: e.name.clone(), attrs: e.attrs.clone(), children: Vec::with_capacity(e.kids.len()) };
+// shortcut: copies the subtree; goes when the reader reads halopdf_xml::El directly.
+pub(crate) fn to_craft(e: &El) -> halopdf_xml::El {
+    let mut out = halopdf_xml::El { name: e.name.clone(), attrs: e.attrs.clone(), children: Vec::with_capacity(e.kids.len()) };
     for k in &e.kids {
         out.children.push(match k {
-            Node::El(c) => craft_xml::Node::El(to_craft(c)),
-            Node::Text(t) => craft_xml::Node::Text(t.clone()),
+            Node::El(c) => halopdf_xml::Node::El(to_craft(c)),
+            Node::Text(t) => halopdf_xml::Node::Text(t.clone()),
         });
     }
     out

@@ -323,7 +323,7 @@ fn xml_exports_drop_xml_noncharacters() {
     let value = doc
         .descendants()
         .find(|n| n.local() == "field" && n.attr("name") == Some("Name"))
-        .and_then(|n| n.child(craft_xml::Local("value")))
+        .and_then(|n| n.child(halopdf_xml::Local("value")))
         .map(|n| n.text());
     assert_eq!(value.as_deref(), Some("abc"));
     let data = export_data(&src, Format::Xml);
@@ -2772,7 +2772,7 @@ fn shared_xfdf_fields_match_retained_reader() -> Result<(), Box<dyn std::error::
     ] {
         let root = parse_form_xml(xml)?;
         let mut expected = Vec::new();
-        if let Some(fields) = root.child(craft_xml::Local("fields")) {
+        if let Some(fields) = root.child(halopdf_xml::Local("fields")) {
             walk_xfdf(fields, "", &mut expected, 0, &mut 0)?;
         }
         assert_eq!(data_values(xml.as_bytes())?, expected);

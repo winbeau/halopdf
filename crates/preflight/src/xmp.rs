@@ -29,7 +29,7 @@ pub(crate) fn identifier(xmp: &str, namespace: &str, local: &str) -> Option<Stri
     }
 }
 
-/// Namespace scope tracking for `craft_xml::El` trees.
+/// Namespace scope tracking for `halopdf_xml::El` trees.
 #[derive(Clone)]
 pub(crate) struct NsScope<'a>(Vec<(&'a str, &'a str)>);
 
@@ -38,13 +38,13 @@ impl<'a> NsScope<'a> {
         Self(vec![("xml", "http://www.w3.org/XML/1998/namespace")])
     }
 
-    pub(crate) fn child(&self, el: &'a craft_xml::El) -> Self {
+    pub(crate) fn child(&self, el: &'a halopdf_xml::El) -> Self {
         let mut next = self.0.clone();
         next.extend(el.ns_decls());
         Self(next)
     }
 
-    pub(crate) fn el_ns(&self, el: &craft_xml::El) -> Option<&'a str> {
+    pub(crate) fn el_ns(&self, el: &halopdf_xml::El) -> Option<&'a str> {
         let prefix = el.prefix();
         self.0.iter().rfind(|(p, _)| *p == prefix).map(|(_, u)| *u).filter(|u| !u.is_empty())
     }
@@ -57,32 +57,32 @@ impl<'a> NsScope<'a> {
         self.0.iter().rfind(|(p, _)| *p == prefix).map(|(_, u)| *u).filter(|u| !u.is_empty())
     }
 
-    pub(crate) fn attr(&self, el: &'a craft_xml::El, ns: &str, local: &str) -> Option<&'a str> {
+    pub(crate) fn attr(&self, el: &'a halopdf_xml::El, ns: &str, local: &str) -> Option<&'a str> {
         el.attrs.iter().find_map(|(k, v)| {
             let (_, l) = k.split_once(':')?;
             (l == local && self.attr_ns(k) == Some(ns)).then_some(v.as_str())
         })
     }
 
-    pub(crate) fn is(&self, el: &craft_xml::El, ns: &str, local: &str) -> bool {
+    pub(crate) fn is(&self, el: &halopdf_xml::El, ns: &str, local: &str) -> bool {
         el.local() == local && self.el_ns(el) == Some(ns)
     }
 }
 
 /// `xmp` parsed within the depth, attribute and node limits; `None` when it can't be.
-pub(crate) fn parse(xmp: &str) -> Option<craft_xml::El> {
+pub(crate) fn parse(xmp: &str) -> Option<halopdf_xml::El> {
     if !xml_limits_ok(xmp) {
         return None;
     }
-    let options = craft_xml::Options { doctype: craft_xml::Doctype::Reject, ..craft_xml::Options::default() }
+    let options = halopdf_xml::Options { doctype: halopdf_xml::Doctype::Reject, ..halopdf_xml::Options::default() }
         .strict()
-        .with_limits(craft_xml::Limits { max_depth: 1024, max_nodes: 100_000, max_attrs_total: 100_000, ..craft_xml::Limits::DEFAULT });
+        .with_limits(halopdf_xml::Limits { max_depth: 1024, max_nodes: 100_000, max_attrs_total: 100_000, ..halopdf_xml::Limits::DEFAULT });
     options.parse(xmp.as_bytes()).ok()
 }
 
 /// [`identifier`] through an XML parser; `Err` when the packet can't be parsed within the limits.
 fn parsed_identifier(xmp: &str, namespace: &str, local: &str) -> Result<Option<String>, ()> {
-    fn walk<'a>(el: &'a craft_xml::El, parent: &NsScope<'a>, namespace: &str, local: &str) -> Result<Option<String>, ()> {
+    fn walk<'a>(el: &'a halopdf_xml::El, parent: &NsScope<'a>, namespace: &str, local: &str) -> Result<Option<String>, ()> {
         let scope = parent.child(el);
         let el_prefix = el.prefix();
         if !el_prefix.is_empty() && el_prefix != "xml" && scope.el_ns(el).is_none() {

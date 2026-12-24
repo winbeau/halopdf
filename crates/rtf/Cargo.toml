@@ -1,5 +1,5 @@
 [package]
-name = "craft-rtf"
+name = "halopdf-rtf"
 description = "Rich Text Format: a tokenizer, text decoding in the file's code pages, and a reader and writer for a small neutral model (paragraphs, character formatting, outline levels, tables)."
 version.workspace = true
 edition.workspace = true
@@ -11,15 +11,15 @@ repository.workspace = true
 workspace = true
 
 [features]
-# `doc`: RTF read into and written from the word model (craft-wordmodel), through craft-flow.
-doc = ["dep:craft-flow", "dep:craft-wordmodel", "dep:image"]
+# `doc`: RTF read into and written from the word model (halopdf-wordmodel), through halopdf-flow.
+doc = ["dep:halopdf-flow", "dep:halopdf-wordmodel", "dep:image"]
 
 [dependencies]
-craft-codepage = { workspace = true }
+halopdf-codepage = { workspace = true }
 # The East Asian multibyte code pages (932, 936, 949, 950).
 encoding_rs = "0.8"
 
 # The word-model reader and writer (`doc`).
-craft-flow = { workspace = true, optional = true }
-craft-wordmodel = { workspace = true, optional = true }
+halopdf-flow = { workspace = true, optional = true }
+halopdf-wordmodel = { workspace = true, optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "tiff", "webp"], optional = true }

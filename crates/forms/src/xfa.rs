@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::{Not as _, Range};
 
-use craft_xml::{El, Event};
+use halopdf_xml::{El, Event};
 
 use crate::{Dict, Document, Field, FieldKind, FormError, ObjRef, Object, PdfString, af, fields, flags};
 
@@ -40,7 +40,8 @@ pub fn has_xfa(doc: &Document) -> bool {
 /// can't be read counts as holding some.
 pub fn xfa_has_scripts(doc: &Document) -> bool {
     packet_streams(doc).into_iter().any(|packet| {
-        packet_text(doc, packet).is_none_or(|(xml, _)| craft_xml::Options::local().parse(&xml).is_ok_and(|root| root.find("script").is_none()).not())
+        packet_text(doc, packet)
+            .is_none_or(|(xml, _)| halopdf_xml::Options::local().parse(&xml).is_ok_and(|root| root.find("script").is_none()).not())
     })
 }
 
@@ -63,7 +64,7 @@ fn packet_text(doc: &Document, packet: ObjRef) -> Option<(Vec<u8>, bool)> {
     let object = doc.get(packet);
     let Object::Stream(stream) = &*object else { return None };
     let bytes = stream.decoded_within(MAX_PACKET_BYTES).ok()?;
-    let text = craft_xml::to_utf8(&bytes);
+    let text = halopdf_xml::to_utf8(&bytes);
     let wide = matches!(text, std::borrow::Cow::Owned(_));
     Some((text.into_owned(), wide))
 }
@@ -108,7 +109,7 @@ struct Open {
 /// The elements of a packet that hold text. A packet that can't be read to its end gives those
 /// before the damage.
 fn leaves(xml: &[u8]) -> Vec<Leaf> {
-    let options = craft_xml::Options::default();
+    let options = halopdf_xml::Options::default();
     let mut events = options.events(xml);
     let mut open: Vec<Open> = Vec::new();
     let mut out = Vec::new();
@@ -238,7 +239,7 @@ pub fn xfa_without_passwords(doc: &Document) -> Vec<(ObjRef, Object)> {
         names.insert(last_step(&f.name).to_string(), f.default.first().cloned().unwrap_or_default());
     }
     for (_, xml, _) in packets.iter().filter(|(_, xml, _)| xml.windows(12).any(|w| w == b"passwordEdit")) {
-        let Ok(root) = craft_xml::Options::local().parse(xml) else { continue };
+        let Ok(root) = halopdf_xml::Options::local().parse(xml) else { continue };
         for field in root.find_all("field").filter(|f| f.find("passwordEdit").is_some()) {
             let default = field.child("value").map(El::deep_text).unwrap_or_default().trim().to_string();
             let bound = field.child("bind").and_then(|b| b.attr("ref")).map(last_step);

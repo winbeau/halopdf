@@ -1,7 +1,7 @@
 //! The tests the Craft apps had for their own XML helpers, against this crate: each app's
 //! expectations, read the way that app reads (see the migration table in the README).
 
-use craft_xml::{Canonical, Doctype, El, Error, Event, Limits, Local, Node, NsName, Options, Scope, Writer, esc, esc_attr, parse, unescape};
+use halopdf_xml::{Canonical, Doctype, El, Error, Event, Limits, Local, Node, NsName, Options, Scope, Writer, esc, esc_attr, parse, unescape};
 
 // ------------------------------------------------------------------ WordCraft: canonical prefixes
 
@@ -123,7 +123,7 @@ fn word_deep_text_and_find() {
 // ------------------------------------------------------------------ GridCraft: local names, streaming
 
 fn grid(bytes: &[u8]) -> Result<El, Error> {
-    Options { unknown_entity: craft_xml::UnknownEntity::Literal, ..Options::local() }.parse(bytes)
+    Options { unknown_entity: halopdf_xml::UnknownEntity::Literal, ..Options::local() }.parse(bytes)
 }
 
 #[test]
@@ -201,12 +201,12 @@ fn grid_escaping() {
                 '<' => reference.push_str("&lt;"),
                 '>' => reference.push_str("&gt;"),
                 '\r' => reference.push_str("&#13;"),
-                c if craft_xml::is_xml_char(c) => reference.push(c),
+                c if halopdf_xml::is_xml_char(c) => reference.push(c),
                 _ => {}
             }
         }
         let mut s = String::from("x");
-        craft_xml::push_esc(&mut s, t);
+        halopdf_xml::push_esc(&mut s, t);
         assert_eq!(s, format!("x{reference}"), "{t:?}");
         assert_eq!(esc(t), reference);
     }
@@ -254,7 +254,7 @@ fn deck_truncated_and_garbage() {
 // ------------------------------------------------------------------ AniCraft: strict, indentation dropped, mixed content
 
 fn ani() -> Options<'static> {
-    Options { strict: true, drop_blank_text: true, unknown_entity: craft_xml::UnknownEntity::Literal, ..Options::default() }
+    Options { strict: true, drop_blank_text: true, unknown_entity: halopdf_xml::UnknownEntity::Literal, ..Options::default() }
 }
 
 /// Mixed content needs no special mode: text nodes keep their place among the elements.
@@ -281,7 +281,7 @@ fn light_references_are_resolved_once_and_strictly() {
     assert_eq!(unescape("C&#0000000097;non &#x0000041; &#000000065; &#X42;"), "Canon A A B");
     assert_eq!(unescape("&abc&#xyz;&;"), "&abc&#xyz;&;");
     assert_eq!(unescape("a &unknown; b &amp c"), "a &unknown; b &amp c");
-    use craft_xml::entity;
+    use halopdf_xml::entity;
     assert_eq!((entity("#+65"), entity("#x+41"), entity("#"), entity("#x"), entity("#-1")), (None, None, None, None, None));
     assert_eq!((entity("#65"), entity("#x41"), entity("apos"), entity("nbsp")), (Some('A'), Some('A'), Some('\''), None));
     assert_eq!((entity("#0"), entity("#1"), entity("#xD800"), entity("#x110000"), entity("#99999999999999999999")), (None, None, None, None, None));

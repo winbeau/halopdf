@@ -1,5 +1,5 @@
-//! Rich Text Format through craft-rtf's full writer (storytold/craft-libs#793): the pages are
-//! mapped onto a `craft_wordmodel::Document` ([`super::as_word`]), every page flowing.
+//! Rich Text Format through halopdf-rtf's full writer (storytold/craft-libs#793): the pages are
+//! mapped onto a `halopdf_wordmodel::Document` ([`super::as_word`]), every page flowing.
 
 use super::as_word::{Meta, flow_doc};
 use super::layout::Page;
@@ -26,5 +26,5 @@ pub fn rtf_with_title(pages: &[Page], title: &str) -> String {
 /// its pictures, or one it couldn't prepare. Those pages keep their other content.
 pub fn rtf_with_title_checked(pages: &[Page], title: &str) -> (String, Vec<usize>) {
     let (doc, omitted) = flow_doc(pages, &Meta { title, language: None, font: FONT });
-    (craft_rtf::doc::export_with_generator(&doc, GENERATOR), omitted)
+    (halopdf_rtf::doc::export_with_generator(&doc, GENERATOR), omitted)
 }

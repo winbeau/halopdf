@@ -1,7 +1,7 @@
 //! Reading archives within limits, duplicate names, and the writer.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use craft_zip::{Archive, Compression, Error, Limits, Writer, check_entry_count, zip64_entry_count_sample};
+use halopdf_zip::{Archive, Compression, Error, Limits, Writer, check_entry_count, zip64_entry_count_sample};
 
 const ROOMY: Limits = Limits { max_entries: 1000, max_total_bytes: 1 << 20 };
 
@@ -141,7 +141,7 @@ fn an_archive_declaring_too_many_entries_is_refused_before_it_is_indexed() {
 /// What the strict preflight accepts, the writer writes.
 #[test]
 fn written_archives_pass_the_strict_preflight() {
-    use craft_zip::preflight::{Limits, preflight};
+    use halopdf_zip::preflight::{Limits, preflight};
     let bytes = archive(&[("mimetype", b"x", Compression::Stored), ("a/b.xml", &[b'a'; 300], Compression::Deflated)]);
     let directory = preflight(&bytes, Limits { max_entries: 10, max_central_directory_bytes: 1 << 16, max_name_bytes: 256 }).unwrap();
     assert_eq!(directory.entries, 2);
