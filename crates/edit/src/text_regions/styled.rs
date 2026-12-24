@@ -2495,6 +2495,43 @@ pub(super) fn draft_sources(block: &TextBlock, draft: &str, style: &BlockStyle) 
     Ok(style.sources.clone())
 }
 
+/// What the rest of a paragraph says of where a row goes.
+struct RowPlace {
+    centered: bool,
+    /// The rows start at one edge.
+    even: bool,
+    /// The middle of rows that are centred, and where the row starts when it is filled anew.
+    middle: Option<f64>,
+    left: Option<f64>,
+}
+
+/// Where row `row`, from line `line` of the draft, starts: `width` is the paragraph's and `own` the row's.
+fn row_start(
+    (block, lines, style): (&TextBlock, &[TextLine], &BlockStyle),
+    (row, line): (usize, Option<usize>),
+    (width, own): (f64, f64),
+    place: RowPlace,
+) -> f64 {
+    use crate::added::Align;
+    // The row's own alignment, or the paragraph's. To reach the edge, a row stays where it starts if the others start at
+    // one edge too.
+    let asked = line.and_then(|l| style.aligns.get(l)).copied().flatten().or(style.align);
+    let asked = asked.filter(|align| *align != Align::Justify || !place.even);
+    let align = asked.unwrap_or(if place.centered { Align::Center } else { Align::Left });
+    let original = block.rows.get(row).and_then(|row| row_rect(row, lines)).unwrap_or(block.rect);
+    let (left, available) = if style.width.is_none() && asked.is_none() { (original[0], original[2] - original[0]) } else { (block.rect[0], width) };
+    let start = match place.middle.filter(|_| asked.is_none()) {
+        Some(middle) => middle - available / 2.0,
+        None => place.left.filter(|_| asked.is_none()).unwrap_or(left),
+    };
+    start
+        + match align {
+            Align::Center => (available - own) / 2.0,
+            Align::Right => available - own,
+            _ => 0.0,
+        }
+}
+
 /// Rewrite visual rows while keeping the source style on each surviving character. Resource
 /// names may differ between Unicode subsets of the same face; encoding searches those subsets.
 pub(crate) fn rewrite_styled_block(
@@ -2731,6 +2768,7 @@ pub(crate) fn rewrite_styled_block(
     let over = crate::revealed_under_paint(doc, page, block.invisible, reach.bounds(), &ops, at);
     let initial = TextState::initial();
     let drawn_from = if over { &initial } else { after };
+    let starts_even = layout.as_ref().is_some_and(Layout::starts_even);
     let mut baseline = first.origin.baseline - first.rise();
     for (row_index, row) in rows.iter().enumerate() {
         let anchor;
@@ -2746,24 +2784,8 @@ pub(crate) fn rewrite_styled_block(
             block_ops.extend(arranged.marker(row_index));
         }
         let w = measured.get(row_index).copied().unwrap_or(0.0);
-        // The row's own alignment, or the paragraph's. To reach the edge, a row stays where it starts if the others start at
-        // one edge too.
-        let asked = row_lines.get(row_index).and_then(|l| style.aligns.get(*l)).copied().flatten().or(style.align);
-        let asked = asked.filter(|align| *align != crate::added::Align::Justify || !layout.as_ref().is_some_and(Layout::starts_even));
-        let align = asked.unwrap_or(if centered { crate::added::Align::Center } else { crate::added::Align::Left });
-        let original_rect = block.rows.get(row_index).and_then(|row| row_rect(row, lines)).unwrap_or(block.rect);
-        let left = if style.width.is_none() && asked.is_none() { original_rect[0] } else { block.rect[0] };
-        let available = if style.width.is_none() && asked.is_none() { original_rect[2] - original_rect[0] } else { width };
-        let middle = centre.filter(|_| asked.is_none());
-        let left = placed.filter(|_| asked.is_none()).map_or(left, |placed| placed.left);
-        let mut x = match middle {
-            Some(middle) => middle - available / 2.0,
-            None => left,
-        } + match align {
-            crate::added::Align::Center => (available - w) / 2.0,
-            crate::added::Align::Right => available - w,
-            _ => 0.0,
-        };
+        let place = RowPlace { centered, even: starts_even, middle: *centre, left: placed.map(|placed| placed.left) };
+        let mut x = row_start((block, lines, style), (row_index, row_lines.get(row_index).copied()), (width, w), place);
         let apart = match edges.get(row_index).copied().flatten() {
             Some(edge) => {
                 let free = edge - x - inked.get(row_index).copied().unwrap_or(0.0);
