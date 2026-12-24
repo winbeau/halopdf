@@ -1,7 +1,7 @@
 //! The two content-stream parsers HaloPDF runs, operator by operator on the same bytes.
 //!
 //! The renderer, text extraction and Find read a page through hayro's tokenizer
-//! (`hayro_syntax::content::UntypedIter`, typed through `TypedIter`). Edit text, redaction,
+//! (`halopdf_syntax::content::UntypedIter`, typed through `TypedIter`). Edit text, redaction,
 //! the redaction audit, Office export, accessibility and the automation tools read it through
 //! `halopdf_content::parse`. Where the two disagree on the same bytes, a feature acts on a
 //! page the renderer never showed: #3107, #3108, #3111 and #3177 are that class.
@@ -13,7 +13,7 @@
 //! MuPDF and pdftotext readings quoted in comments were taken by hand on one-page files built
 //! from the same bytes.
 //!
-//! Several tests pin what `vendor/hayro-syntax` does today, so a hayro upgrade or a new patch
+//! Several tests pin what `crates/syntax` does today, so a hayro upgrade or a new patch
 //! to it can fail them on purpose. When that happens, update the pinned side to the new
 //! behaviour and note the upstream change (the version or patch, and its PR) in that test's
 //! comment, as the tests under "divergences closed" do.
@@ -21,9 +21,9 @@
 use std::fmt::Write as _;
 
 use halopdf_cos::Object as CObject;
-use hayro_syntax::content::ops::TypedInstruction;
-use hayro_syntax::content::{TypedIter, UntypedIter};
-use hayro_syntax::object::{MaybeRef, Object as HObject};
+use halopdf_syntax::content::ops::TypedInstruction;
+use halopdf_syntax::content::{TypedIter, UntypedIter};
+use halopdf_syntax::object::{MaybeRef, Object as HObject};
 
 /// One operator with its operands, normalized so the two parsers can be compared as text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,7 +127,7 @@ fn content(data: &[u8]) -> Vec<Tok> {
 fn hayro(data: &[u8]) -> Vec<Tok> {
     let mut iter = UntypedIter::new(data);
     let mut out = Vec::new();
-    while let Some(instr) = iter.next() {
+    while let Some(instr) = iter.next_op() {
         out.push(Tok { op: String::from_utf8_lossy(instr.operator).into_owned(), operands: instr.operands().map(norm_hayro).collect() });
     }
     out
@@ -138,7 +138,7 @@ fn hayro(data: &[u8]) -> Vec<Tok> {
 fn hayro_typed_len(data: &[u8]) -> usize {
     let mut iter = TypedIter::new(data);
     let mut n = 0;
-    while iter.next().is_some() {
+    while iter.next_op().is_some() {
         n += 1;
     }
     n
@@ -206,7 +206,7 @@ fn surplus_operands_are_read_from_the_end_by_hayro_and_either_way_by_the_content
     assert_eq!(tc.num(0), Some(0.0), "the i-th from the front");
     let mut iter = TypedIter::new(data);
     let mut typed_tc = None;
-    while let Some(instr) = iter.next() {
+    while let Some(instr) = iter.next_op() {
         if let TypedInstruction::CharacterSpacing(c) = instr {
             typed_tc = Some(c.0.as_f64());
         }
@@ -218,7 +218,7 @@ fn surplus_operands_are_read_from_the_end_by_hayro_and_either_way_by_the_content
 
 /// hayro's typed layer used to end the whole stream at a path operator whose operands don't
 /// convert, so the renderer and text extraction showed nothing after it.
-/// Closed by #3636 (30ed249a2): `TypedIter::next` (`vendor/hayro-syntax/src/content/mod.rs`)
+/// Closed by #3636 (30ed249a2): `TypedIter::next` (`crates/syntax/src/content/mod.rs`)
 /// now yields such an operator as `Fallback`, which adds nothing to the path, and reads on, as
 /// the content crate, MuPDF and pdftotext do (`After` is shown).
 #[test]
@@ -307,7 +307,7 @@ fn inline_bytes(data: &[u8]) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
     let c = parsed.ops.iter().find_map(|op| op.inline.as_ref().map(|(_, d)| d.clone()));
     let mut iter = UntypedIter::new(data);
     let mut h = None;
-    while let Some(instr) = iter.next() {
+    while let Some(instr) = iter.next_op() {
         if let Some(HObject::Stream(s)) = instr.operands().next() {
             h = Some(s.raw_data().to_vec());
             break;

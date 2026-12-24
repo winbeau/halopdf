@@ -1,0 +1,28 @@
+[package]
+name = "halopdf-interpret"
+description = "Runs PDF content streams against a drawing device: fonts, colours, images, shadings, transparency (from hayro-interpret 0.7.0)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+logging = ["dep:log", "halopdf-syntax/logging"]
+
+[dependencies]
+halopdf-cmap = { workspace = true }
+halopdf-syntax = { workspace = true }
+bitflags = "2.10"
+kurbo = { workspace = true }
+log = { workspace = true, optional = true }
+moxcms = "0.8.1"
+phf = { version = "0.13.1", default-features = false, features = ["macros"] }
+rustc-hash = "2"
+siphasher = "1"
+skrifa = "0.47"
+smallvec = "1"
+yoke = { version = "0.8", features = ["derive"] }

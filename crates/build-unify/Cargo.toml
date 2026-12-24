@@ -18,6 +18,7 @@ workspace = true
 aho-corasick-1-1-5 = { package = "aho-corasick", version = "=1.1.5", default-features = false, features = ["default", "perf-literal", "std"] }
 bitflags-2-13-2 = { package = "bitflags", version = "=2.13.2", default-features = false, features = ["serde", "serde_core", "std"] }
 bytemuck-1-25-2 = { package = "bytemuck", version = "=1.25.2", default-features = false, features = ["aarch64_simd", "bytemuck_derive", "derive", "extern_crate_alloc", "min_const_generics"] }
+cbc-0-2-1 = { package = "cbc", version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "default"] }
 chrono-0-4-45 = { package = "chrono", version = "=0.4.45", default-features = false, features = ["alloc", "clock", "iana-time-zone", "now", "std", "winapi", "windows-link"] }
 cipher-0-5-2 = { package = "cipher", version = "=0.5.2", default-features = false, features = ["alloc", "block-padding"] }
 core-foundation-0-10-1 = { package = "core-foundation", version = "=0.10.1", default-features = false, features = ["default", "link"] }
@@ -35,6 +36,7 @@ craft-ui-panels-0-1-0 = { package = "craft-ui-panels", path = "../../vendor/craf
 craft-ui-patterns-0-1-0 = { package = "craft-ui-patterns", path = "../../vendor/craft-libs/crates/ui-patterns", default-features = false, features = ["default", "testing"] }
 craft-ui-shell-0-1-0 = { package = "craft-ui-shell", path = "../../vendor/craft-libs/crates/ui-shell", default-features = false, features = ["app", "default", "testing"] }
 craft-ui-widgets-0-1-0 = { package = "craft-ui-widgets", path = "../../vendor/craft-libs/crates/ui-widgets", default-features = false, features = ["default", "testing"] }
+crc32fast-1-5-2 = { package = "crc32fast", version = "=1.5.2", default-features = false, features = ["default", "std"] }
 crossbeam-utils-0-8-23 = { package = "crossbeam-utils", version = "=0.8.23", default-features = false, features = ["default", "std"] }
 crypto-common-0-1-7 = { package = "crypto-common", version = "=0.1.7", default-features = false, features = ["std"] }
 crypto-common-0-2-2 = { package = "crypto-common", version = "=0.2.2", default-features = false, features = ["getrandom", "rand_core"] }
@@ -58,10 +60,6 @@ glutin-0-32-3 = { package = "glutin", version = "=0.32.3", default-features = fa
 glutin-winit-0-5-0 = { package = "glutin-winit", version = "=0.5.0", default-features = false, features = ["egl", "glx", "wayland", "wgl", "x11"] }
 half-2-7-1 = { package = "half", version = "=2.7.1", default-features = false, features = ["alloc", "default", "num-traits", "std"] }
 hashbrown-0-17-1 = { package = "hashbrown", version = "=0.17.1", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
-hayro-0-7-1 = { package = "hayro", version = "=0.7.1", default-features = false, features = ["default", "embed-cmaps", "embed-fonts"] }
-hayro-jbig2-0-3-0 = { package = "hayro-jbig2", version = "=0.3.0", default-features = false, features = ["fearless_simd", "simd", "std"] }
-hayro-jpeg2000-0-3-5 = { package = "hayro-jpeg2000", version = "=0.3.5", default-features = false, features = ["fearless_simd", "simd", "std"] }
-hayro-syntax-0-7-2 = { package = "hayro-syntax", version = "=0.7.2", default-features = false, features = ["default", "images", "std", "unsafe"] }
 hybrid-array-0-4-15 = { package = "hybrid-array", version = "=0.4.15", default-features = false, features = ["alloc", "subtle", "zeroize"] }
 icu_collections-2-3-0 = { package = "icu_collections", version = "=2.3.0", default-features = false, features = ["alloc", "serde"] }
 icu_locale_core-2-3-0 = { package = "icu_locale_core", version = "=2.3.0", default-features = false, features = ["alloc", "serde", "zerovec"] }
@@ -94,9 +92,11 @@ serde-1-0-229 = { package = "serde", version = "=1.0.229", default-features = fa
 serde_core-1-0-229 = { package = "serde_core", version = "=1.0.229", default-features = false, features = ["alloc", "default", "rc", "result", "std"] }
 serde_json-1-0-154 = { package = "serde_json", version = "=1.0.154", default-features = false, features = ["default", "float_roundtrip", "std"] }
 serde_spanned-1-1-1 = { package = "serde_spanned", version = "=1.1.1", default-features = false, features = ["alloc", "default", "serde", "std"] }
+simd-adler32-0-3-10 = { package = "simd-adler32", version = "=0.3.10", default-features = false, features = ["const-generics", "default", "std"] }
 skrifa-0-44-0 = { package = "skrifa", version = "=0.44.0", default-features = false, features = ["autohint_shaping", "default", "std"] }
 smallvec-1-16-2 = { package = "smallvec", version = "=1.16.2", default-features = false, features = ["const_generics", "const_new", "serde", "union"] }
 subtle-2-6-1 = { package = "subtle", version = "=2.6.1", default-features = false, features = ["const-generics", "i128"] }
+thiserror-2-0-21 = { package = "thiserror", version = "=2.0.21", default-features = false, features = ["default", "std"] }
 tinystr-0-8-4 = { package = "tinystr", version = "=0.8.4", default-features = false, features = ["alloc", "serde", "zerovec"] }
 toml-1-1-6-spec-1-1-0 = { package = "toml", version = "=1.1.6+spec-1.1.0", default-features = false, features = ["default", "display", "parse", "serde", "std"] }
 toml_datetime-1-1-1-spec-1-1-0 = { package = "toml_datetime", version = "=1.1.1+spec-1.1.0", default-features = false, features = ["alloc", "default", "serde", "std"] }

@@ -27,8 +27,8 @@ pub const MAX_JBIG2_PIXELS: u64 = 1 << 28;
 /// Decoding spends from `work`: what decoding may still cost across a run of images, in the
 /// decoder's count of steps. There is no way in without it, so a run of images can't decode them
 /// without sharing an allowance. Reading `data` and `globals` is charged first
-/// ([`hayro_jbig2::charge_reading`]), so an image that turns out not to decode has paid for that,
-/// then what decoding takes ([`hayro_jbig2::Image::decode_within`]). An image takes at most what
+/// ([`halopdf_jbig2::charge_reading`]), so an image that turns out not to decode has paid for that,
+/// then what decoding takes ([`halopdf_jbig2::Image::decode_within`]). An image takes at most what
 /// one decode may on top of its reading and its page, whatever `work` allows, and one that `work`
 /// can't pay for spends all of it. With nothing left an image isn't read at all, so the images after
 /// that one cost nothing but this check, however large their globals.
@@ -39,9 +39,9 @@ pub fn decode_jbig2_within(data: &[u8], globals: Option<&[u8]>, columns: u32, ro
     if *work == 0 {
         return Err(CodecError::Spent);
     }
-    hayro_jbig2::charge_reading(work, data.len().saturating_add(globals.map_or(0, <[u8]>::len))).map_err(|_| CodecError::Spent)?;
+    halopdf_jbig2::charge_reading(work, data.len().saturating_add(globals.map_or(0, <[u8]>::len))).map_err(|_| CodecError::Spent)?;
     let corrupt = |detail: String| CodecError::Corrupt { filter: "JBIG2Decode", detail };
-    let image = hayro_jbig2::Image::new_embedded(data, globals).map_err(|e| corrupt(e.to_string()))?;
+    let image = halopdf_jbig2::Image::new_embedded(data, globals).map_err(|e| corrupt(e.to_string()))?;
     let (width, height) = (image.width(), image.height());
     if (width, height) != (columns, rows) {
         return Err(corrupt(format!("a page of {width} × {height} pixels for an image of {columns} × {rows}")));
@@ -61,7 +61,7 @@ pub fn decode_jbig2_within(data: &[u8], globals: Option<&[u8]>, columns: u32, ro
 }
 
 /// JBIG2 codes black as 1, which `JBIG2Decode` gives as 0.
-impl hayro_jbig2::Decoder for Rows {
+impl halopdf_jbig2::Decoder for Rows {
     fn push_pixel(&mut self, black: bool) {
         self.push(!black, 1);
     }
@@ -82,9 +82,9 @@ mod tests {
     #[test]
     fn bounded_decoder_dependency_is_explicit_for_external_consumers() {
         let manifest = include_str!("../../Cargo.toml");
-        let dependency = manifest.lines().find(|line| line.starts_with("hayro-jbig2 =")).unwrap();
-        assert!(dependency.contains(r#"path = "../../vendor/hayro-jbig2""#));
-        assert!(dependency.contains(r#"version = "=0.3.0""#));
+        let dependency = manifest.lines().find(|line| line.starts_with("halopdf-jbig2 =")).unwrap();
+        assert!(dependency.contains(r#"path = "../../../../crates/jbig2""#));
+        assert!(!dependency.contains("version"), "a version would let a registry crate stand in");
     }
 
     /// [`decode_jbig2_within`] with no limit on the work.

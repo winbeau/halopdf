@@ -421,11 +421,11 @@ fn inline_image(data: &[u8], bi: usize, pos: usize) -> Inline {
 /// end of its data and the position after its `EI`. `None` when it reads no image there (its
 /// parameters don't read, or no `EI` passes its checks).
 fn renderer_image_end(data: &[u8], bi: usize) -> Option<(usize, usize, usize)> {
-    use hayro_syntax::content::TypedIter;
-    use hayro_syntax::content::ops::{InlineImage, TypedInstruction};
+    use halopdf_syntax::content::TypedIter;
+    use halopdf_syntax::content::ops::{InlineImage, TypedInstruction};
     let tail = data.get(bi..)?;
     let mut iter = TypedIter::new(tail);
-    let (start, len) = match iter.next()? {
+    let (start, len) = match iter.next_op()? {
         TypedInstruction::InlineImage(InlineImage(stream)) => match stream.raw_data() {
             // The data is a slice of `tail`: its offset is where it starts.
             std::borrow::Cow::Borrowed(samples) => ((samples.as_ptr() as usize).checked_sub(tail.as_ptr() as usize)?, samples.len()),

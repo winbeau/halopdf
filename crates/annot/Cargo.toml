@@ -19,7 +19,7 @@ halopdf-model = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-hayro-syntax = { workspace = true }
+halopdf-syntax = { workspace = true }
 # Property tests over generated annotation geometry and metadata (`tests/properties.rs`). Same
 # workspace dependency the sibling test suites already carry: `crates/cos/Cargo.toml` declares it as
 # `proptest = { workspace = true }`, and `crates/crypt`/`crates/filters` use the dotted form

@@ -3,8 +3,8 @@
 //! Paths are returned in page-oriented points with `/UserUnit`, rotation and crop origin applied.
 //! Text glyphs and raster images are counted as omitted content; clipping and paint are not applied.
 
-use hayro_interpret::font::Glyph;
-use hayro_interpret::{
+use halopdf_interpret::font::Glyph;
+use halopdf_interpret::{
     BlendMode, ClipPath, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, RectExt, SoftMask, TransformExt,
 };
 use kurbo::{Affine, BezPath, Rect};
@@ -83,7 +83,7 @@ fn import_selected(bytes: &[u8], limits: Limits, selected: Option<usize>) -> Res
     let truncation_flag = truncated.clone();
     let settings = InterpreterSettings {
         warning_sink: Arc::new(move |warning| {
-            if matches!(warning, hayro_interpret::InterpreterWarning::ContentTruncated) {
+            if matches!(warning, halopdf_interpret::InterpreterWarning::ContentTruncated) {
                 truncation_flag.store(true, Ordering::Relaxed);
             }
         }),
@@ -100,7 +100,7 @@ fn import_selected(bytes: &[u8], limits: Limits, selected: Option<usize>) -> Res
         let (width, height) = page.render_dimensions();
         let crop_box = Rect::new(0.0, 0.0, f64::from(width), f64::from(height));
         let initial_transform = page.initial_transform(true).to_kurbo();
-        let mut context = hayro_interpret::Context::new(initial_transform, source_crop_box, &cache, pdf.xref(), settings.clone());
+        let mut context = halopdf_interpret::Context::new(initial_transform, source_crop_box, &cache, pdf.xref(), settings.clone());
         let mut device = Collector {
             max_paths: if selected.is_some() { limits.max_paths } else { limits.max_paths.saturating_sub(total_paths) },
             max_elements: if selected.is_some() { limits.max_path_elements } else { limits.max_path_elements.saturating_sub(total_elements) },

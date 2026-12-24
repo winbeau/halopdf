@@ -42,6 +42,23 @@
 
 这是页面渲染的核心，补丁最多。多个 crate 的测试还把 `hayro-syntax` 当作对照解析器（`annot cos content create edit forms organize`），版本换了要一起通过。
 
+**进展（2026-12-23）**：六个 crate 已从 `vendor/` 并进工作区，和重构计划写的“合并成一个 crate”不同，仍是六个：
+
+| 原来 | 现在 | 层 | 为什么单独 |
+|---|---|---|---|
+| hayro-postscript | `crates/postscript` | L0 | 只给 cmap 用 |
+| hayro-cmap | `crates/cmap` | L0 | |
+| hayro-jbig2 | `crates/jbig2` | L0 | `cos` 的编解码也用它 |
+| hayro-syntax | `crates/syntax` | L0 | `content` 靠它判断行内图片在哪里结束，`cos` 等的测试拿它对照 |
+| hayro-interpret | `crates/interpret` | L2 | |
+| hayro | `crates/raster` | L3 | `render` 经 craft-pdf 用它 |
+
+- 根 `Cargo.toml` 里这六个的 `[patch.crates-io]` 已去掉；`cargo xtask pdf-deps` 检查官方版没有从别的依赖混进来。
+- 从来没有编译过的选项（no_std、不带图片、不带内置字体等）和里面的代码删掉了；页缓存的 `transmute` 改用 `yoke`，六个 crate 里没有 `unsafe`，也没有 `allow`。
+- 补丁的来历和说明在 `crates/raster/CHANGES.md`，代码注释里的补丁编号指的是它。
+- 调试编译时这六个仍按优化等级 2 编译（根 `Cargo.toml` 的 `profile.dev.package`），否则测试会变慢。
+- 比较两次编译的画面：把测试打开过的 PDF 存下来逐页求哈希，方法见 [t2-evaluation.md](t2-evaluation.md) 末尾。
+
 **第一步只做评估，结果先交给主会话**
 1. 在独立工作树里换成官方 0.10，编译，跑 `halopdf-render` 全部测试。
 2. 把失败按原因归类：接口变化、官方已修、官方没有的功能或修复、行为不同。

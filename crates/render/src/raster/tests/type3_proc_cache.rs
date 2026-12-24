@@ -3,9 +3,9 @@
 //! a fill pattern, one glyph drawn hundreds of thousands of times, took seconds a page.
 
 use super::image_cache_pdf;
-use hayro::hayro_interpret::font::Glyph;
-use hayro::hayro_interpret::hayro_syntax::Pdf;
-use hayro::hayro_interpret::{
+use halopdf_raster::halopdf_interpret::font::Glyph;
+use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+use halopdf_raster::halopdf_interpret::{
     BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask, TransformExt,
     interpret_page,
 };

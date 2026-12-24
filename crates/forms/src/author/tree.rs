@@ -460,7 +460,7 @@ mod tests {
 
     fn reopen(doc: &Document) -> Document {
         let bytes = halopdf_cos::write_incremental(doc, &halopdf_cos::SaveOptions::default()).unwrap();
-        hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+        halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
         Document::open(std::sync::Arc::new(bytes)).unwrap()
     }
 

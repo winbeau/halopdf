@@ -36,5 +36,5 @@ rustix = { version = "1", features = ["process"] }
 [dev-dependencies]
 # An independent CCITT decoder, to check Create PDF's Group 4 images.
 hayro-ccitt.workspace = true
-hayro-syntax = { workspace = true }
+halopdf-syntax = { workspace = true }
 halopdf-filters = { workspace = true }

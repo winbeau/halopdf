@@ -95,7 +95,7 @@ fn listed_fields(doc: &Document) -> Vec<String> {
 
 fn reopen(doc: &Document) -> Document {
     let bytes = write_full(doc, &SaveOptions::default()).expect("writes");
-    let independent = hayro_syntax::Pdf::new(bytes.clone()).expect("another reader opens it");
+    let independent = halopdf_syntax::Pdf::new(bytes.clone()).expect("another reader opens it");
     let reopened = Document::open(Arc::new(bytes)).expect("reopens");
     assert_eq!(independent.pages().len(), page_count(&reopened).unwrap(), "the readers agree on the pages");
     reopened
