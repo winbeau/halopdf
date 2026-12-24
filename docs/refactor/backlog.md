@@ -148,3 +148,9 @@
 - 预设形状的数据（`crates/drawingml` 的 `preset_text.txt`、测试用的 `preset_table.txt`）由 ECMA-376 标准附带的 XML 算出来，登记为
   MIT OR Apache-2.0；生成脚本的说明里提到 LibreOffice 源码里也有这份 XML。对外发布前再核对一次来源。
 - `vendor/craft-libs` 自己的工作区直接打不开（`Cargo.toml` 里还指着没有的 `vendor/krilla`），组件库自己的测试要绕一下才能跑；W4 之后就没有这个工作区了。
+
+## 合并第十一批时留下的（2026-12-24，`b9add457`）
+
+- `jpeg` 的测试图是 IJG 许可，`cms` 的测试数据 `FOGRA39.txt` 是 Fogra 自己的条款，都只给测试用、不随程序发布。许可表里没有这两种，
+  先放在 `vendor/craft-libs/test-data`；W4 删 `vendor/` 之前问用户：把 IJG 加进许可表，或换成自己生成的测试图。
+- 保存用的临时文件名结尾仍是 `.craft_tmp`，几个颜色配置文件的说明里还有 `PhotoCraft`、`craft-cms`：前者和旧版并存时要认得，后者写在用户文件里，都不改。
