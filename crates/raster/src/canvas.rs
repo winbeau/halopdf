@@ -687,7 +687,7 @@ fn expand_stroke(path: &BezPath, style: &Stroke, tolerance: f64, strokes: &mut S
     let options = StrokeOpts::default();
     kurbo::stroke_with(path, style, &options, tolerance, strokes);
     if !strokes.output().is_finite() {
-        kurbo::stroke_with(&strokable(path, tolerance), style, &options, tolerance, strokes);
+        kurbo::stroke_with(strokable(path, tolerance), style, &options, tolerance, strokes);
     }
 }
 
@@ -1164,7 +1164,7 @@ mod tests {
         assert!(canvas.coverage_full());
         assert_eq!(stored(&canvas), 0, "the path is left out");
         // The index still reaches past what the last path may add, on the largest canvas pages are drawn on.
-        assert!(MAX_COVERAGE + 8192 * 8192 < 1 << 31);
+        const { assert!(MAX_COVERAGE + 8192 * 8192 < 1 << 31) };
     }
 
     /// The outline `path` gets, or `None` when filling would drop it.
