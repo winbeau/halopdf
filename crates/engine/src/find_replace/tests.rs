@@ -150,47 +150,62 @@ fn a_match_spanning_two_paragraphs_is_skipped_and_counted() {
 }
 
 /// The subset in `F3` has glyphs for `a` and `b` only, from a face no computer has: a `c` would
-/// be drawn in Helvetica instead. That paragraph is left alone and counted, the other replaced.
+/// be drawn in Helvetica instead, as it is when it is typed, and the result names that font. The letters
+/// the subset has stay in it.
 #[test]
-fn a_character_the_font_cannot_draw_is_skipped_and_counted() {
+fn a_character_the_font_cannot_draw_comes_from_another_one() {
     let content = "BT /F3 12 Tf 72 700 Td (ab ba) Tj ET BT /F1 12 Tf 72 500 Td (ab in Helvetica) Tj ET";
     let (mut s, id) = open(pdf(content));
     let before = texts(&s, id, 0);
     assert_eq!(before, ["ab ba", "ab in Helvetica"]);
     let plan = replace_all(&mut s, id, &query("ab", "cb"));
-    assert_eq!(plan.replaced, 1);
-    assert_eq!(plan.skipped, BTreeMap::from([(Skip::MissingGlyphs, 1)]));
-    assert_eq!(texts(&s, id, 0), ["ab ba", "cb in Helvetica"]);
+    assert_eq!((plan.replaced, plan.skipped_total()), (2, 0));
+    assert_eq!(plan.stand_ins.iter().map(String::as_str).collect::<Vec<_>>(), ["Helvetica"]);
+    assert_eq!(texts(&s, id, 0), ["cb ba", "cb in Helvetica"]);
     let lines = s.get(id).unwrap().text_lines(0);
-    assert!(lines.iter().filter(|l| l.text.contains("ab ba")).all(|l| l.font == "F3"), "the subset paragraph keeps its font: {lines:?}");
-    // What the subset can draw still goes in.
-    let plan = replace_all(&mut s, id, &query("ab ba", "ba ab"));
-    assert_eq!((plan.replaced, plan.skipped_total()), (1, 0));
-    assert_eq!(texts(&s, id, 0)[0], "ba ab");
+    assert!(lines.iter().any(|l| l.text.contains("ba") && l.font == "F3"), "the subset's own letters keep their font: {lines:?}");
+    // What the subset can draw needs no other.
+    let plan = replace_all(&mut s, id, &query("ba", "ab"));
+    assert_eq!((plan.replaced, plan.skipped_total(), plan.stand_ins.len()), (1, 0, 0));
+    assert_eq!(texts(&s, id, 0)[0], "cb ab");
 }
 
-/// The styled rewrite (a paragraph of several runs) reports the missing character as the
+/// The styled rewrite (a paragraph of several runs) takes the missing character as the
 /// one-style rewrite above does.
 #[test]
-fn a_character_the_font_cannot_draw_is_skipped_in_a_paragraph_of_several_runs() {
+fn a_character_the_font_cannot_draw_comes_from_another_one_in_a_paragraph_of_several_runs() {
     let (mut s, id) = open(pdf("BT /F3 12 Tf 72 700 Td (ab ) Tj /F1 12 Tf (and Helvetica) Tj ET"));
     let plan = replace_all(&mut s, id, &query("ab", "cb"));
-    assert_eq!(plan.replaced, 0);
-    assert_eq!(plan.skipped, BTreeMap::from([(Skip::MissingGlyphs, 1)]));
-    assert!(plan.edit.is_none());
+    assert_eq!((plan.replaced, plan.skipped_total(), plan.stand_ins.len()), (1, 0, 1));
+    assert_eq!(texts(&s, id, 0), ["cb and Helvetica"]);
 }
 
-/// A character Helvetica has no code for is never written as a box or a `?`: whether another font
-/// has it or none does, the match is left alone and reported.
+/// Chinese has no spaces: a word can be on two rows, and is found and replaced there too, as the find bar shows it.
 #[test]
-fn a_replacement_outside_the_fonts_encoding_is_reported_and_changes_nothing() {
-    for with in ["\u{65E5}\u{672C}", "\u{1F600}"] {
-        let (mut s, id) = open(pdf("BT /F1 12 Tf 72 700 Td (one cat) Tj ET"));
-        let plan = replace_all(&mut s, id, &query("cat", with));
-        assert_eq!((plan.replaced, plan.skipped_total()), (0, 1), "{with}: {plan:?}");
-        assert!(plan.edit.is_none(), "{with}");
-        assert_eq!(texts(&s, id, 0), ["one cat"]);
-    }
+fn a_word_on_two_rows_is_replaced() {
+    let mut s = Session::new();
+    let text = "\u{6211}\u{4EEC}\u{8054}\u{7CFB}\u{91C7}\u{8D2D}\u{4E13}\u{5458}";
+    let bytes = s.create_from_text("t", &format!("{}\u{91C7}\u{8D2D}{}", text.repeat(6), text.repeat(6))).unwrap();
+    let id = s.open("rows.pdf", None, bytes, None).unwrap();
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    let rows: Vec<&str> = blocks.iter().flat_map(|b| b.editor_text.split('\n')).collect();
+    // The two characters at the end of a row and the start of the next.
+    let row = rows.windows(2).find(|r| !r[1].is_empty()).expect("several rows");
+    let word: String = row[0].chars().next_back().into_iter().chain(row[1].chars().next()).collect();
+    let all = blocks.iter().map(|b| b.editor_text.replace('\n', "").matches(&word).count()).sum::<usize>();
+    let plan = replace_all(&mut s, id, &query(&word, "\u{6211}"));
+    assert_eq!((plan.replaced, plan.skipped_total()), (all, 0), "{word}: {rows:?}");
+    assert!(s.get(id).unwrap().text_blocks(0).iter().all(|b| !b.editor_text.replace('\n', "").contains(&word)));
+}
+
+/// A character no font here has is never written as a box or a `?`: the match is left alone and reported.
+#[test]
+fn a_replacement_no_font_can_draw_is_reported_and_changes_nothing() {
+    let (mut s, id) = open(pdf("BT /F1 12 Tf 72 700 Td (one cat) Tj ET"));
+    let plan = replace_all(&mut s, id, &query("cat", "\u{1F600}"));
+    assert_eq!((plan.replaced, plan.skipped_total()), (0, 1), "{plan:?}");
+    assert!(plan.edit.is_none());
+    assert_eq!(texts(&s, id, 0), ["one cat"]);
 }
 
 /// The rects of the page's text lines holding `word`.

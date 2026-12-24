@@ -408,6 +408,7 @@ font	Embedded	已嵌入
 	Page {pages}	第 {pages} 页
 	Pages {pages}	第 {pages} 页
 	Replace it	替换
+	Letters the font of the text lacks are in a similar font	原字体里没有的字用了相近的字体
 	Replace All	全部替换
 	Replaces this header and footer, and no other.	只替换这一个页眉和页脚。
 	Right margin	右边距

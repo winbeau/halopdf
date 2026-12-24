@@ -977,6 +977,14 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
                                 .text_left
                                 .checked_sub(t.len())
                                 .ok_or_else(|| EditError::Invalid("the page's text is too large to read".into()))?;
+                            // macOS gives the end of a paragraph a glyph. It is no row of its own.
+                            let ended;
+                            let t = if t.contains(super::blocks::row_break) {
+                                ended = t.replace(super::blocks::row_break, " ");
+                                ended.as_str()
+                            } else {
+                                t
+                            };
                             text.push_str(t);
                             cells.put(t, x_text, m.width(code) * ts.size * ts.scale);
                         }
