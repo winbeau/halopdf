@@ -1,4 +1,4 @@
-use super::float::{Float, Wrap, cap_alt};
+use super::float::{Float, cap_alt};
 use super::inline_kinds::{NoteKind, PTabAlign, PTabBase, RubyAlign, ShapeKind};
 use super::{CharProps, Deserialize, Serialize};
 
@@ -234,10 +234,6 @@ pub struct CanvasStyle {
 }
 
 impl InlineObject {
-    /// A picture, chart or diagram, shape, text box or group: something drawn with a frame, sized and wrapped.
-    pub fn is_drawing(&self) -> bool {
-        matches!(self, InlineObject::Image { .. } | InlineObject::Graphic { .. } | InlineObject::Shape { .. } | InlineObject::Group { .. })
-    }
     /// A drawing's size and placement.
     pub fn frame(&self) -> Option<(f32, f32, &Float)> {
         match self {
@@ -257,32 +253,6 @@ impl InlineObject {
             | InlineObject::Group { float, .. } => Some(float),
             _ => None,
         }
-    }
-    /// Resize a drawing (a group's members scale with it; a canvas's keep their size and place).
-    pub fn set_size(&mut self, nw: f32, nh: f32) {
-        if let InlineObject::Image { w, h, .. }
-        | InlineObject::Graphic { w, h, .. }
-        | InlineObject::Shape { w, h, .. }
-        | InlineObject::Group { w, h, .. } = self
-        {
-            *w = nw;
-            *h = nh;
-        }
-        if let InlineObject::Group { ch_w, ch_h, canvas: Some(_), .. } = self {
-            *ch_w = nw;
-            *ch_h = nh;
-        }
-    }
-    /// A Drawing Canvas's background and outline (`None` for anything else).
-    pub fn canvas_style(&self) -> Option<&CanvasStyle> {
-        match self {
-            InlineObject::Group { canvas, .. } => canvas.as_ref(),
-            _ => None,
-        }
-    }
-    /// Whether this is a Drawing Canvas.
-    pub fn is_canvas(&self) -> bool {
-        self.canvas_style().is_some()
     }
     /// The text box story this object shows, if it is a text box.
     pub fn text_box(&self) -> Option<u32> {
@@ -311,45 +281,6 @@ impl InlineObject {
                 })
                 .collect(),
             _ => Vec::new(),
-        }
-    }
-    /// A group's members placed in a `w` × `h` box at (`x`, `y`): each member's rectangle
-    /// (x, y, w, h) and the member. Empty for anything else.
-    pub fn group_rects(&self, x: f32, y: f32, w: f32, h: f32) -> Vec<([f32; 4], &InlineObject)> {
-        let InlineObject::Group { children, .. } = self else { return Vec::new() };
-        self.member_rects(x, y, w, h).into_iter().filter_map(|(i, r)| Some((r, &children.get(i)?.obj))).collect()
-    }
-    /// [`InlineObject::group_rects`] with each member's index in `children` instead of the member.
-    pub fn member_rects(&self, x: f32, y: f32, w: f32, h: f32) -> Vec<(usize, [f32; 4])> {
-        let InlineObject::Group { children, .. } = self else { return Vec::new() };
-        let (sx, sy) = self.group_scale(w, h);
-        let fin = |v: f32| if v.is_finite() { v } else { 0.0 };
-        children
-            .iter()
-            .take(MAX_GROUP_CHILDREN)
-            .enumerate()
-            .filter_map(|(i, c)| {
-                let (cw, chh, _) = c.obj.frame()?;
-                let r = [x + fin(c.x) * sx, y + fin(c.y) * sy, (fin(cw) * sx).clamp(0.0, 4000.0), (fin(chh) * sy).clamp(0.0, 4000.0)];
-                (!matches!(c.obj, InlineObject::Group { .. })).then_some((i, r))
-            })
-            .collect()
-    }
-    /// How much a group drawn `w` × `h` scales its members' space (x, y): 1 for a canvas, whose
-    /// members keep their size.
-    pub fn group_scale(&self, w: f32, h: f32) -> (f32, f32) {
-        let InlineObject::Group { ch_w, ch_h, .. } = self else { return (1.0, 1.0) };
-        let fin = |v: f32| if v.is_finite() { v } else { 0.0 };
-        let sx = if fin(*ch_w) > 0.0 { fin(w) / ch_w } else { 1.0 };
-        let sy = if fin(*ch_h) > 0.0 { fin(h) / ch_h } else { 1.0 };
-        (sx, sy)
-    }
-    /// A legacy form field's definition (`FORMCHECKBOX`, `FORMTEXT`, `FORMDROPDOWN`), read from
-    /// the `w:ffData` it keeps; `None` for anything else.
-    pub fn legacy_form(&self) -> Option<crate::legacy_form::LegacyForm> {
-        match self {
-            InlineObject::Field { form, .. } if !form.is_empty() => crate::legacy_form::LegacyForm::parse(form),
-            _ => None,
         }
     }
     /// Zero-width markers don't take part in layout.
@@ -390,22 +321,6 @@ impl InlineObject {
     pub fn is_decorative(&self) -> bool {
         self.frame().is_some_and(|(_, _, f)| f.alt.decorative)
     }
-    pub fn is_floating(&self) -> bool {
-        match self {
-            InlineObject::Image { float, .. }
-            | InlineObject::Graphic { float, .. }
-            | InlineObject::Shape { float, .. }
-            | InlineObject::Group { float, .. } => float.wrap != Wrap::Inline,
-            _ => false,
-        }
-    }
-    /// The geometry of an ink stroke (a freeform shape drawn with a pen), if this is one.
-    pub fn ink(&self) -> Option<&crate::freeform::Freeform> {
-        match self {
-            InlineObject::Shape { freeform: Some(f), .. } if f.is_ink() => Some(f),
-            _ => None,
-        }
-    }
     /// The line a footnote or endnote separator draws (ECMA-376 §17.11: the `w:separator` and
     /// `w:continuationSeparator` run elements): a short line, or with `continuation` one across
     /// the column. Kept as the run element itself.
@@ -413,16 +328,11 @@ impl InlineObject {
         let el = if continuation { "w:continuationSeparator" } else { "w:separator" };
         InlineObject::Opaque { format: "docx".into(), xml: format!("<w:r><{el}/></w:r>"), text: String::new() }
     }
-    /// For a [`InlineObject::note_separator`]: whether it is the continuation separator.
-    pub fn as_note_separator(&self) -> Option<bool> {
-        match self {
-            InlineObject::Opaque { format, xml, .. } if format == "docx" => match xml.as_str() {
-                "<w:r><w:separator/></w:r>" => Some(false),
-                "<w:r><w:continuationSeparator/></w:r>" => Some(true),
-                _ => None,
-            },
-            _ => None,
-        }
+
+impl InlineObject {
+    /// A picture, chart or diagram, shape, text box or group: something drawn with a frame, sized and wrapped.
+    pub fn is_drawing(&self) -> bool {
+        matches!(self, InlineObject::Image { .. } | InlineObject::Graphic { .. } | InlineObject::Shape { .. } | InlineObject::Group { .. })
     }
     /// The text this object contributes to plain-text extraction.
     pub fn plain_text(&self) -> &str {

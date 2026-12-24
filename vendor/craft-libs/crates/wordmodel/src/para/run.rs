@@ -3,23 +3,8 @@ use super::{AtomicU64, CharProps, Deserialize, Ordering, Serialize};
 /// Object replacement character: marks an inline object in paragraph text.
 pub const OBJ: char = '\u{FFFC}';
 
-/// Manual line break (Shift+Enter).
-pub const LINE_BREAK: char = '\n';
-
 /// Page break (Ctrl+Enter).
 pub const PAGE_BREAK: char = '\u{000C}';
-
-/// Column break (Ctrl+Shift+Enter).
-pub const COLUMN_BREAK: char = '\u{000E}';
-
-/// Optional hyphen (Ctrl+-).
-pub const SOFT_HYPHEN: char = '\u{00AD}';
-
-/// Nonbreaking hyphen (Ctrl+Shift+-).
-pub const NB_HYPHEN: char = '\u{2011}';
-
-/// Nonbreaking space (Ctrl+Shift+Space).
-pub const NBSP: char = '\u{00A0}';
 
 static REV: AtomicU64 = AtomicU64::new(1);
 

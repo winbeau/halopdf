@@ -94,19 +94,6 @@ impl SmartArtLayout {
         }
     }
 
-    /// The gallery category it's shown under.
-    pub fn category(self) -> &'static str {
-        match self {
-            SmartArtLayout::BasicList => "List",
-            SmartArtLayout::Process => "Process",
-            SmartArtLayout::Cycle => "Cycle",
-            SmartArtLayout::Hierarchy => "Hierarchy",
-            SmartArtLayout::Pyramid => "Pyramid",
-            SmartArtLayout::Radial | SmartArtLayout::Venn => "Relationship",
-            SmartArtLayout::Matrix => "Matrix",
-        }
-    }
-
     /// What it's for, in a sentence (the picker shows it).
     pub fn description(self) -> &'static str {
         match self {
@@ -148,23 +135,6 @@ impl SmartArtColors {
         SmartArtColors::Accent6,
         SmartArtColors::Colorful,
     ];
-
-    pub fn id(self) -> &'static str {
-        match self {
-            SmartArtColors::Accent1 => "accent1",
-            SmartArtColors::Accent2 => "accent2",
-            SmartArtColors::Accent3 => "accent3",
-            SmartArtColors::Accent4 => "accent4",
-            SmartArtColors::Accent5 => "accent5",
-            SmartArtColors::Accent6 => "accent6",
-            SmartArtColors::Colorful => "colorful",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<SmartArtColors> {
-        let norm = id.chars().filter(|c| !c.is_whitespace() && *c != '-' && *c != '_').collect::<String>();
-        SmartArtColors::ALL.into_iter().find(|c| c.id().eq_ignore_ascii_case(&norm) || c.label().replace(' ', "").eq_ignore_ascii_case(&norm))
-    }
 
     /// The name shown for it.
     pub fn label(self) -> &'static str {
@@ -266,36 +236,6 @@ impl SmartArtSpec {
         }
     }
 
-    /// Whether any item has its own colour.
-    pub fn has_custom_colors(&self) -> bool {
-        self.items.iter().any(|it| it.color.is_some())
-    }
-
-    /// Give every item the style's colour again.
-    pub fn clear_custom_colors(&mut self) {
-        for it in &mut self.items {
-            it.color = None;
-            it.opacity = None;
-        }
-    }
-
-    /// The theme accent (1–6) the style gives item `i`; `None` when the item has no shape of
-    /// its own (it is text inside another item's shape).
-    pub fn style_accent(&self, i: usize) -> Option<usize> {
-        let it = self.items.get(i)?;
-        let tops = || self.items.iter().take(i).filter(|o| o.level == 0).count();
-        match self.layout {
-            SmartArtLayout::Hierarchy => Some(self.colors.accent(i)),
-            SmartArtLayout::Radial if i == 0 => Some(self.colors.accent(0)),
-            SmartArtLayout::Radial => {
-                let parents = self.parents();
-                let spoke = |j: usize| j > 0 && matches!(parents.get(j), Some(Some(0)) | Some(None));
-                spoke(i).then(|| self.colors.accent((1..i).filter(|j| spoke(*j)).count() + 1))
-            }
-            _ => (it.level == 0).then(|| self.colors.accent(tops())),
-        }
-    }
-
     /// The graphic after `sanitize`.
     pub fn sanitized(mut self) -> SmartArtSpec {
         self.sanitize();
@@ -365,9 +305,6 @@ mod tests {
         assert_eq!(SmartArtLayout::from_id("Basic Process"), Some(SmartArtLayout::Process));
         assert_eq!(SmartArtLayout::from_id("basic_cycle"), Some(SmartArtLayout::Cycle));
         assert_eq!(SmartArtLayout::from_id("list"), Some(SmartArtLayout::BasicList));
-        assert_eq!(SmartArtColors::from_id("colorful"), Some(SmartArtColors::Colorful));
-        assert_eq!(SmartArtColors::from_id("Accent 2"), Some(SmartArtColors::Accent2));
-        assert_eq!(SmartArtColors::from_id("accent-4"), Some(SmartArtColors::Accent4));
         assert_eq!(clean_text(&format!("{}Valid Text", " ".repeat(1500))), "Valid Text");
     }
 }

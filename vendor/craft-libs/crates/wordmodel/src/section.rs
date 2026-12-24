@@ -20,19 +20,6 @@ pub enum PageVAlign {
     Bottom,
 }
 
-impl PageVAlign {
-    /// From a command or file value: `top|center|justify|bottom` (also `both`, `justified`,
-    /// `middle`); anything else is Top.
-    pub fn parse(v: &str) -> PageVAlign {
-        match v {
-            "center" | "middle" => PageVAlign::Center,
-            "justify" | "justified" | "both" => PageVAlign::Justify,
-            "bottom" => PageVAlign::Bottom,
-            _ => PageVAlign::Top,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum SectionStart {
@@ -743,17 +730,6 @@ impl DocGrid {
     pub fn line_pitch(&self) -> f32 {
         if self.line_pitch.is_finite() { self.line_pitch.clamp(MIN_GRID_PITCH, MAX_GRID_PITCH) } else { 18.0 }
     }
-    /// The character pitch for a document whose default font is `font_size` points.
-    pub fn char_pitch(&self, font_size: f32) -> f32 {
-        let size = if font_size.is_finite() { font_size.clamp(MIN_GRID_PITCH, MAX_GRID_PITCH) } else { 10.5 };
-        (size + self.char_space.clamp(-MAX_CHAR_SPACE, MAX_CHAR_SPACE) as f32 / 4096.0).clamp(MIN_GRID_PITCH, MAX_GRID_PITCH)
-    }
-    /// The `w:charSpace` that gives `pitch` with the default font at `font_size` points.
-    pub fn char_space_for(pitch: f32, font_size: f32) -> i32 {
-        let pitch = if pitch.is_finite() { pitch.clamp(MIN_GRID_PITCH, MAX_GRID_PITCH) } else { font_size };
-        let size = if font_size.is_finite() { font_size.clamp(MIN_GRID_PITCH, MAX_GRID_PITCH) } else { 10.5 };
-        (((pitch - size) * 4096.0).round() as i32).clamp(-MAX_CHAR_SPACE, MAX_CHAR_SPACE)
-    }
 }
 
 /// Page setup and section-level settings.
@@ -904,9 +880,6 @@ impl SectionProps {
     pub fn text_width(&self) -> f32 {
         (self.page_w - self.margin_left - self.margin_right - self.gutter).max(18.0)
     }
-    pub fn text_height(&self) -> f32 {
-        (self.page_h - self.margin_top - self.margin_bottom).max(18.0)
-    }
     /// Swap to landscape/portrait (keeps margins relative to the paper as Word does: rotates them).
     pub fn set_landscape(&mut self, on: bool) {
         if on == self.landscape {
@@ -926,49 +899,6 @@ impl SectionProps {
             self.margin_bottom = l;
             self.margin_top = r;
         }
-    }
-    /// The line grid's pitch, points, when the section has a line grid (any grid but "no grid").
-    pub fn grid_line_pitch(&self) -> Option<f32> {
-        self.doc_grid.filter(|g| g.kind != DocGridType::Default).map(|g| g.line_pitch())
-    }
-    /// The character grid's pitch, points, when the section has one (`linesAndChars`,
-    /// `snapToChars`); `font_size` is the default font size (Normal style).
-    pub fn grid_char_pitch(&self, font_size: f32) -> Option<f32> {
-        self.doc_grid.filter(|g| matches!(g.kind, DocGridType::LinesAndChars | DocGridType::SnapToChars)).map(|g| g.char_pitch(font_size))
-    }
-    /// Lines per page the line pitch gives (at least 1).
-    pub fn grid_lines_per_page(&self) -> u32 {
-        let pitch = self.doc_grid.unwrap_or_default().line_pitch();
-        ((self.text_height() / pitch + 0.001).floor() as u32).max(1)
-    }
-    /// Characters per line the character pitch gives (at least 1).
-    pub fn grid_chars_per_line(&self, font_size: f32) -> u32 {
-        let pitch = self.doc_grid.unwrap_or_default().char_pitch(font_size);
-        ((self.text_width() / pitch + 0.001).floor() as u32).max(1)
-    }
-    /// Column (x offset from the text area's left, width) for each column, in reading order:
-    /// in a right-to-left section (`rtl`, `w:bidi`) the first column stands at the right edge
-    /// and the columns (with the space after each) run leftwards.
-    pub fn column_boxes(&self) -> Vec<(f32, f32)> {
-        let tw = self.text_width();
-        let n = self.columns.count.clamp(1, 45) as usize;
-        let boxes: Vec<(f32, f32)> = if !self.columns.widths.is_empty() && self.columns.widths.len() == n {
-            let mut x = 0.0;
-            self.columns
-                .widths
-                .iter()
-                .map(|(w, sp)| {
-                    let b = (x, w.max(18.0));
-                    x += w + sp;
-                    b
-                })
-                .collect()
-        } else {
-            let space = self.columns.space.max(0.0);
-            let w = ((tw - space * (n as f32 - 1.0)) / n as f32).max(18.0);
-            (0..n).map(|i| (i as f32 * (w + space), w)).collect()
-        };
-        if self.rtl { boxes.into_iter().map(|(x, w)| (tw - x - w, w)).collect() } else { boxes }
     }
 }
 
@@ -1049,43 +979,5 @@ mod tests {
         s.set_landscape(false);
         assert_eq!(s.margin_left, 50.0);
         assert_eq!((s.page_w, s.page_h), (612.0, 792.0));
-    }
-
-    #[test]
-    fn grid_pitches_are_clamped() {
-        let mut s = SectionProps::default();
-        assert_eq!(s.grid_line_pitch(), None);
-        s.doc_grid = Some(DocGrid { kind: DocGridType::Lines, line_pitch: 0.0, char_space: i32::MIN });
-        assert_eq!(s.grid_line_pitch(), Some(MIN_GRID_PITCH));
-        assert_eq!(s.grid_char_pitch(10.5), None);
-        s.doc_grid = Some(DocGrid { kind: DocGridType::LinesAndChars, line_pitch: f32::NAN, char_space: i32::MIN });
-        assert_eq!(s.grid_line_pitch(), Some(18.0));
-        assert_eq!(s.grid_char_pitch(10.5), Some(MIN_GRID_PITCH));
-        // 648 pt of text height at an 18 pt pitch: 36 lines; 468 pt / 13 pt = 36 characters.
-        s.doc_grid = Some(DocGrid { kind: DocGridType::LinesAndChars, line_pitch: 18.0, char_space: DocGrid::char_space_for(13.0, 10.5) });
-        assert_eq!(s.grid_lines_per_page(), 36);
-        assert_eq!(s.grid_chars_per_line(10.5), 36);
-    }
-
-    #[test]
-    fn columns_split() {
-        let s = SectionProps { columns: Columns { count: 2, space: 36.0, ..Default::default() }, ..Default::default() };
-        let b = s.column_boxes();
-        assert_eq!(b.len(), 2);
-        assert_eq!(b[0], (0.0, 216.0));
-        assert_eq!(b[1], (252.0, 216.0));
-    }
-
-    #[test]
-    fn rtl_columns_run_right_to_left() {
-        let s = SectionProps { rtl: true, columns: Columns { count: 2, space: 36.0, ..Default::default() }, ..Default::default() };
-        assert_eq!(s.column_boxes(), vec![(252.0, 216.0), (0.0, 216.0)]);
-        let s = SectionProps {
-            rtl: true,
-            columns: Columns { count: 2, widths: vec![(100.0, 20.0), (200.0, 0.0)], ..Default::default() },
-            ..Default::default()
-        };
-        // Text width 468: the first column hugs the right edge, the second sits 20pt to its left.
-        assert_eq!(s.column_boxes(), vec![(368.0, 100.0), (148.0, 200.0)]);
     }
 }

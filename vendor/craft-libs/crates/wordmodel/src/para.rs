@@ -20,10 +20,10 @@ mod inline_object;
 mod run;
 
 pub use file_orders::{FileOrderScan, FileOrders};
-pub use float::{AltText, Anchor, Float, FloatAlign, MAX_ALT_TEXT, Wrap, WrapText, cap_alt};
-pub use inline_kinds::{NoteKind, PTabAlign, PTabBase, RubyAlign, ShapeKind, ruby_offset, ruby_raise};
+pub use float::{AltText, Anchor, Float, FloatAlign, Wrap, WrapText, cap_alt};
+pub use inline_kinds::{NoteKind, PTabAlign, PTabBase, RubyAlign, ShapeKind, ruby_raise};
 pub use inline_object::{CanvasStyle, GroupChild, InlineObject, MAX_GROUP_CHILDREN};
-pub use run::{COLUMN_BREAK, LINE_BREAK, NB_HYPHEN, NBSP, OBJ, PAGE_BREAK, Run, SOFT_HYPHEN, next_rev};
+pub use run::{OBJ, PAGE_BREAK, Run, next_rev};
 
 /// A paragraph.
 #[derive(Clone, Serialize, Deserialize)]
@@ -255,13 +255,6 @@ impl Paragraph {
             return None;
         }
         self.objects.get(self.objects_before(off))
-    }
-    pub fn object_at_mut(&mut self, off: usize) -> Option<&mut InlineObject> {
-        if !self.text.get(off..)?.starts_with(OBJ) {
-            return None;
-        }
-        let k = self.objects_before(off);
-        self.objects.get_mut(k)
     }
     /// Byte offsets of all objects, in order.
     pub fn object_offsets(&self) -> Vec<usize> {
@@ -537,148 +530,11 @@ impl Paragraph {
         self.normalize();
         self.touch();
     }
-
-    /// Previous caret stop before `off` (0 at start): a grapheme boundary that doesn't split a
-    /// complex-script syllable ([`crate::cluster`]).
-    pub fn prev_boundary(&self, off: usize) -> usize {
-        crate::cluster::prev_cluster(&self.text, self.clamp(off))
-    }
-    /// Next caret stop after `off` (len at end), see [`Self::prev_boundary`].
-    pub fn next_boundary(&self, off: usize) -> usize {
-        crate::cluster::next_cluster(&self.text, self.clamp(off))
-    }
-    /// Where Backspace at `off` deletes from: one Arabic combining mark or one character in the
-    /// Brahmic scripts (Myanmar, Khmer, Devanagari, Thai…), otherwise the previous caret stop.
-    pub fn backspace_from(&self, off: usize) -> usize {
-        let off = self.clamp(off);
-        match self.text.get(..off).and_then(|t| t.char_indices().next_back()) {
-            Some((i, c)) if crate::cluster::backspaces_by_char(c) => i,
-            _ => self.prev_boundary(off),
-        }
-    }
-    /// Start of the word at or before `off` (Ctrl+Left).
-    pub fn word_start(&self, off: usize) -> usize {
-        let off = self.clamp(off);
-        let Some(before) = self.text.get(..off) else { return 0 };
-        let mut idx = off;
-        let mut seen_word = false;
-        for (i, c) in before.char_indices().rev() {
-            let w = crate::bidi::is_word_char(c);
-            if w {
-                seen_word = true;
-                idx = i;
-            } else if seen_word {
-                break;
-            } else {
-                idx = i;
-            }
-        }
-        idx
-    }
-    /// End of the word after `off`, including trailing spaces (Ctrl+Right, like Word).
-    pub fn word_end(&self, off: usize) -> usize {
-        let off = self.clamp(off);
-        let Some(after) = self.text.get(off..) else { return self.text.len() };
-        let it = after.char_indices().peekable();
-        let mut end = self.text.len();
-        let first_word = after.chars().next().is_some_and(|c| crate::bidi::is_word_char(c) && c != '\'');
-        let mut in_space = false;
-        for (i, c) in it {
-            let w = crate::bidi::is_word_char(c);
-            if c == ' ' || c == NBSP {
-                in_space = true;
-                continue;
-            }
-            if in_space || (first_word && !w) || (!first_word && i > 0) {
-                end = off + i;
-                break;
-            }
-        }
-        end
-    }
-    /// The word around `off` (double-click): (start, end) without trailing space.
-    pub fn word_at(&self, off: usize) -> (usize, usize) {
-        let off = self.clamp(off);
-        let is_w = |c: char| crate::bidi::is_word_char(c);
-        let mut a = off;
-        for (i, c) in self.text.get(..off).unwrap_or("").char_indices().rev() {
-            if !is_w(c) {
-                break;
-            }
-            a = i;
-        }
-        let mut b = off;
-        for (i, c) in self.text.get(off..).unwrap_or("").char_indices() {
-            if !is_w(c) {
-                if i == 0 && a == off {
-                    b = off + c.len_utf8();
-                }
-                break;
-            }
-            b = off + i + c.len_utf8();
-        }
-        // Word also selects the trailing spaces.
-        let mut e = b;
-        for (i, c) in self.text.get(b..).unwrap_or("").char_indices() {
-            if c != ' ' {
-                break;
-            }
-            e = b + i + 1;
-        }
-        (a, e)
-    }
-    /// Sentence around `off` (Ctrl+click): ends after `.`, `!`, `?` and following spaces.
-    pub fn sentence_at(&self, off: usize) -> (usize, usize) {
-        let off = self.clamp(off);
-        let t = &self.text;
-        let mut a = 0;
-        let mut prev_end = false;
-        for (i, c) in t.char_indices() {
-            if i > off {
-                break;
-            }
-            if prev_end && c != ' ' {
-                a = i;
-            }
-            if matches!(c, '.' | '!' | '?') {
-                prev_end = true;
-            } else if c != ' ' {
-                prev_end = false;
-            }
-        }
-        let mut b = t.len();
-        // A caret on the space right after a sentence's end belongs to that sentence; a terminator
-        // directly followed by text ("Hello.World") doesn't end the sentence the caret is in.
-        let mut ended = t.get(..off).unwrap_or("").ends_with(['.', '!', '?']) && t.get(off..).unwrap_or("").starts_with(' ');
-        for (i, c) in t.get(off..).unwrap_or("").char_indices() {
-            if ended && c != ' ' {
-                b = off + i;
-                break;
-            }
-            if matches!(c, '.' | '!' | '?') {
-                ended = true;
-            }
-        }
-        (a, b)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn sentence_at_sentence_start() {
-        let p = Paragraph::with_text("Hello. World", CharProps::default());
-        assert_eq!(p.sentence_at(0), (0, 7));
-        assert_eq!(p.sentence_at(6), (0, 7));
-        assert_eq!(p.sentence_at(7), (7, 12));
-        assert_eq!(p.sentence_at(8), (7, 12));
-        assert_eq!(p.sentence_at(99), (7, 12));
-        let p = Paragraph::with_text("Hello.World", CharProps::default());
-        assert_eq!(p.sentence_at(6), (6, 11));
-        assert_eq!(p.sentence_at(8), (6, 11));
-    }
 
     fn bold() -> CharProps {
         CharProps { bold: Some(true), ..Default::default() }
@@ -817,19 +673,6 @@ mod tests {
         p.mark.del = Some(7);
         p.delete(0, 5).unwrap();
         assert_eq!((p.mark.ins, p.mark.del), (None, Some(7)));
-    }
-
-    #[test]
-    fn words() {
-        let p = Paragraph::with_text("The quick  brown fox.", CharProps::default());
-        assert_eq!(p.word_end(0), 4);
-        assert_eq!(p.word_end(4), 11);
-        assert_eq!(p.word_start(10), 4);
-        assert_eq!(p.word_start(11), 4);
-        assert_eq!(p.word_at(5), (4, 11));
-        assert_eq!(p.sentence_at(3), (0, 21));
-        assert_eq!(p.next_boundary(0), 1);
-        assert_eq!(p.prev_boundary(0), 0);
     }
 
     proptest::proptest! {

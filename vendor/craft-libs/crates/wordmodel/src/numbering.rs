@@ -155,27 +155,6 @@ pub enum ListKind {
     Legal,
 }
 
-impl ListKind {
-    pub fn parse(s: &str) -> Option<ListKind> {
-        Some(match s {
-            "bullet" => ListKind::Bullet,
-            "numbered" | "number" => ListKind::Numbered,
-            "numberedParen" => ListKind::NumberedParen,
-            "outline" => ListKind::Outline,
-            "upperLetter" => ListKind::UpperLetter,
-            "lowerLetter" => ListKind::LowerLetter,
-            "lowerLetterDot" => ListKind::LowerLetterDot,
-            "lowerRoman" => ListKind::LowerRoman,
-            "legal" | "multilevel" => ListKind::Legal,
-            s if s.chars().count() == 1 => ListKind::BulletChar(s.chars().next()?),
-            _ => return None,
-        })
-    }
-    pub fn is_bullet(self) -> bool {
-        matches!(self, ListKind::Bullet | ListKind::BulletChar(_))
-    }
-}
-
 /// The bullet a level of a plain bulleted list shows: • ○ ▪ repeating (`level` is zero-based).
 pub fn default_bullet(level: usize) -> char {
     ['•', '○', '▪'][level % 3]
@@ -346,12 +325,6 @@ struct LevelFlags {
 }
 
 impl Counters {
-    /// The current value of each level of `num`'s list (0 for a level not counted yet).
-    pub fn values(&self, numbering: &Numbering, num: u32) -> Option<[u32; 9]> {
-        let abs = numbering.abstract_of(num)?;
-        Some(self.state.get(&abs.id).copied().unwrap_or([0; 9]))
-    }
-
     /// Advance the counter for `num`/`level` and return the label (`"1."`, `"a)"`, `"•"`).
     pub fn next_label(&mut self, numbering: &Numbering, num: u32, level: u8) -> Option<(String, Level)> {
         let n = numbering.num(num)?;
@@ -422,40 +395,6 @@ impl Counters {
         };
         self.labels.insert((abs.id, lv as u8), counted);
         Some((label, def))
-    }
-    /// Which levels of `num`'s list have counted a paragraph yet (a level never used has no
-    /// number of its own to show in a reference).
-    pub fn started(&self, numbering: &Numbering, num: u32) -> Option<[bool; 9]> {
-        let abs = numbering.abstract_of(num)?;
-        Some(std::array::from_fn(|k| self.labels.get(&(abs.id, k as u8)).is_some_and(|last| last.label.is_some())))
-    }
-
-    /// The label `level` of `num`'s list shows at this point of the walk, without counting: what
-    /// the last paragraph at that level showed (`"14."` while walking clause 14's sub-clauses).
-    /// `None` for a bullet or "none" level, or a level the list doesn't define.
-    pub fn current_label(&self, numbering: &Numbering, num: u32, level: u8) -> Option<String> {
-        let abs = numbering.abstract_of(num)?;
-        if let Some(last) = self.labels.get(&(abs.id, level.min(8))) {
-            return last.label.clone();
-        }
-        // A deeper item can count a level implicitly without rendering a paragraph there.
-        let def = numbering.level(num, level.min(8))?;
-        if matches!(def.format, NumFormat::None | NumFormat::Bullet) {
-            return None;
-        }
-        let vals = self.state.get(&abs.id).copied().unwrap_or([0; 9]);
-        let started = self.flags.get(&abs.id).copied().unwrap_or_default();
-        Some(render_label(numbering, num, def, &vals, &started))
-    }
-
-    /// Levels shown by the last rendered label, or the current definition for an implicit level.
-    pub fn current_template_levels(&self, numbering: &Numbering, num: u32, level: u8) -> Vec<usize> {
-        if let Some(abs) = numbering.abstract_of(num)
-            && let Some(last) = self.labels.get(&(abs.id, level.min(8)))
-        {
-            return last.levels.clone();
-        }
-        numbering.level(num, level.min(8)).map(|def| template_levels(&def.text)).unwrap_or_default()
     }
 }
 
@@ -553,45 +492,6 @@ mod tests {
         let without_metadata = with_metadata.clone();
         with_metadata.explicit_levels = Some([true; 9]);
         assert_eq!(with_metadata, without_metadata);
-    }
-
-    /// Read-only counter APIs retain the renderer's bounds and never advance a list.
-    #[test]
-    fn reference_labels_are_bounded_and_do_not_advance_counters() {
-        let mut n = Numbering::default();
-        let id = n.add_list(ListKind::Numbered);
-        if let Some(num) = n.nums.iter_mut().find(|x| x.id == id) {
-            num.level_overrides = vec![(0, Level { text: "%1".repeat(30_000), ..Level::default() })];
-        }
-        let mut c = Counters::default();
-        let label = c.next_label(&n, id, 0).unwrap().0;
-        let before = c.values(&n, id);
-        assert_eq!(c.current_label(&n, id, 0).as_deref(), Some(label.as_str()));
-        assert_eq!(c.values(&n, id), before);
-        assert!(label.len() <= 512);
-        assert_eq!(template_levels(&"%1%9".repeat(30_000)), [0, 8]);
-        assert!(c.started(&n, id).unwrap()[0]);
-    }
-
-    #[test]
-    fn last_ancestor_label_keeps_the_instance_that_rendered_it() {
-        let mut numbering = Numbering::default();
-        let first = numbering.add_list(ListKind::Numbered);
-        numbering.abstracts[0].levels[0].text = "Clause %1.".into();
-        let mut second = numbering.num(first).unwrap().clone();
-        second.id = first + 1;
-        second.level_overrides = vec![
-            (0, Level { text: "Part %1.%2.".into(), ..Level::default() }),
-            (1, Level { format: NumFormat::LowerLetter, text: "(%2)".into(), ..Level::default() }),
-        ];
-        let second_id = second.id;
-        numbering.nums.push(second);
-        let mut counters = Counters::default();
-        assert_eq!(counters.next_label(&numbering, first, 0).unwrap().0, "Clause 1.");
-        assert_eq!(counters.next_label(&numbering, second_id, 1).unwrap().0, "(a)");
-        assert_eq!(counters.current_label(&numbering, second_id, 0).as_deref(), Some("Clause 1."));
-        assert_eq!(counters.current_template_levels(&numbering, second_id, 0), vec![0]);
-        assert_eq!(counters.started(&numbering, second_id).unwrap()[..2], [true, true]);
     }
 
     #[test]

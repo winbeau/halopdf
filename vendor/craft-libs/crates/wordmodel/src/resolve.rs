@@ -134,32 +134,11 @@ impl ResolvedChar {
     pub fn complex(&self) -> ResolvedChar {
         ResolvedChar { font: self.font_cs.clone(), size: self.size_cs, bold: self.bold_cs, italic: self.italic_cs, ..self.clone() }
     }
-    /// Whether the text is kerned: Word kerns only a run with Kerning for fonts set (`w:kern`) at
-    /// a size of at least that many points, never by default (measured in Word for Windows).
-    pub fn kerned(&self) -> bool {
-        self.kern > 0.0 && self.size >= self.kern
-    }
     /// Does a character of this run use the complex-script properties? Every character of a
     /// right-to-left or complex-script run does; otherwise a complex-script character does,
     /// unless the run says it is not complex script.
     pub fn uses_complex(&self, c: char) -> bool {
         self.rtl || self.cs || (!self.cs_off && crate::bidi::is_complex_script(c))
-    }
-    /// The size glyphs are drawn and measured at. Word sets superscript and subscript text at
-    /// 0.65 of the run's size rounded to the half point, a font size the format can store
-    /// (measured in Word for Mac from digit advances: 8 pt → 5, 9 → 6, 11 → 7, 12 → 8,
-    /// 16 → 10.5, 24 → 15.5, 36 → 23.5).
-    pub fn draw_size(&self) -> f32 {
-        if self.vert_align == VertAlign::Baseline { self.size } else { (self.size * 0.65 * 2.0).round() / 2.0 }
-    }
-    /// Baseline shift, points (positive = up).
-    pub fn baseline_shift(&self) -> f32 {
-        self.position
-            + match self.vert_align {
-                VertAlign::Baseline => 0.0,
-                VertAlign::Superscript => self.size * 0.33,
-                VertAlign::Subscript => -self.size * 0.14,
-            }
     }
 }
 
@@ -242,13 +221,6 @@ pub struct ResolvedPara {
 const MAX_INDENT: f32 = 1584.0; // 22"
 
 impl ResolvedPara {
-    /// Visual (left, right) indents. Indents, like alignment, are logical: `indent_left` is the
-    /// start (leading) edge, which is the right edge of a right-to-left paragraph (ISO 29500
-    /// `w:ind/@w:start`, read from `w:left` too).
-    pub fn visual_indents(&self) -> (f32, f32) {
-        if self.bidi { (self.indent_right, self.indent_left) } else { (self.indent_left, self.indent_right) }
-    }
-
     /// Turn the indents given in characters into points, one character being `size` points: the
     /// size of the paragraph mark's font (as Word measures `w:firstLineChars` and friends).
     pub fn set_char_unit(&mut self, size: f32) {
@@ -467,32 +439,6 @@ fn diff_patch<T: Serialize + serde::de::DeserializeOwned + Default>(with: &T, wi
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Superscript and subscript sizes as Word for Mac sets them (measured from digit advances in
-    /// its PDF export): 0.65 of the size, rounded to the half point.
-    #[test]
-    fn raised_and_lowered_text_is_sized_to_the_half_point() {
-        for (size, want) in [
-            (8.0, 5.0),
-            (9.0, 6.0),
-            (10.0, 6.5),
-            (11.0, 7.0),
-            (12.0, 8.0),
-            (13.0, 8.5),
-            (14.0, 9.0),
-            (16.0, 10.5),
-            (20.0, 13.0),
-            (24.0, 15.5),
-            (36.0, 23.5),
-        ] {
-            for vert_align in [VertAlign::Superscript, VertAlign::Subscript] {
-                let rc = ResolvedChar { size, vert_align, ..StyleSheet::builtin().resolve_char(None, &CharProps::default()) };
-                assert_eq!(rc.draw_size(), want, "{size} pt {vert_align:?}");
-            }
-        }
-        let rc = StyleSheet::builtin().resolve_char(None, &CharProps { size: Some(11.0), ..Default::default() });
-        assert_eq!(rc.draw_size(), 11.0, "baseline text keeps its size");
-    }
 
     /// #2036: only a character itself (direct formatting) has a symbol font of its own; a
     /// style never gives one to its text.

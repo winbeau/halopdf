@@ -136,13 +136,6 @@ impl RubyAlign {
     }
 }
 
-/// Phonetic Guide's Offset for a ruby `raise` (baseline to baseline, points): the gap from the top
-/// of the base text to the bottom of the ruby text, taking letters as rising 0.8 em above their
-/// baseline and dropping 0.2 em below it.
-pub fn ruby_offset(raise: f32, base_size: f32, size: f32) -> f32 {
-    raise - 0.8 * base_size - 0.2 * size
-}
-
 /// The ruby raise (baseline to baseline, points) for a Phonetic Guide Offset (see [`ruby_offset`]).
 pub fn ruby_raise(offset: f32, base_size: f32, size: f32) -> f32 {
     offset + 0.8 * base_size + 0.2 * size

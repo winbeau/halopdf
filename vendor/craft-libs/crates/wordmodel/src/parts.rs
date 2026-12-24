@@ -124,10 +124,3 @@ pub struct PermRange {
     pub start: Pos,
     pub end: Pos,
 }
-
-impl PermRange {
-    /// Can everyone edit it (rather than one person or group)?
-    pub fn everyone(&self) -> bool {
-        self.group.eq_ignore_ascii_case("everyone")
-    }
-}
