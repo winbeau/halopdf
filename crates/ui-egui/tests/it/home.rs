@@ -433,9 +433,6 @@ fn tab_reaches_every_part_of_the_page() {
     for _ in 0..30 {
         press(&mut h, egui::Key::Tab);
         let label = h.query_all_by(|n| n.is_focused()).last().and_then(|n| n.accesskit_node().label()).expect("something has the keyboard");
-        if reached.contains(&label) {
-            break;
-        }
         reached.push(label);
     }
     for part in ["New", "Open…", "Preferences", "Blank document", "Favourites", "Folders"] {

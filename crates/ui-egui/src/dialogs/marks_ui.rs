@@ -779,12 +779,14 @@ fn boxes_row() -> Param {
                             .width_chars(16);
                         let r = field.show(ui).response;
                         // The field's focus stop is the component: egui's focus sits on its text part.
+                        use craft::ui::runtime::focus;
                         let first = fields.int("hf.focused").is_none_or(|focused| focused == k as i64);
-                        if first && fields.int("hf.entered").is_none() {
-                            fields.set("hf.entered", FieldValue::Int(1));
-                            craft::ui::runtime::focus::request(ui.ctx(), craft::ui::runtime::focus::FocusTarget::Id(r.id));
-                        } else if craft::ui::runtime::focus::is_focused(ui.ctx(), r.id) {
+                        if focus::is_focused(ui.ctx(), r.id) {
                             fields.set("hf.focused", FieldValue::Int(k as i64));
+                            fields.set("hf.entered", FieldValue::Int(1));
+                        } else if first && fields.int("hf.entered").is_none() {
+                            // Asked for until it has it: the first pass only measures the dialog.
+                            focus::request(ui.ctx(), focus::FocusTarget::Id(r.id));
                         }
                         if text != before {
                             fields.set(key, FieldValue::Text(text));

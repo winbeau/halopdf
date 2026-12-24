@@ -21,7 +21,7 @@ pub(crate) fn about(id: &str) -> Option<&'static str> {
         "edit.link" => tl!("Drag over an area to make it a link to a page or a website."),
         "bookmark.add" => tl!("Marks this place so that you can come back to it."),
         "edit.attach" => tl!("Puts a file inside the document."),
-        "comment.note" => tl!("Click the page to leave a note there."),
+        "comment.note" => tl!("Comments on the text you selected. With none selected, click the page to leave a note there."),
         "edit.header_footer" => tl!("Repeats text at the top or the bottom of the pages."),
         "page.number" => tl!("Changes the numbers the pages are called by, such as i, ii, iii."),
         "edit.bates" => tl!("Stamps a running number on every page, for legal and business files."),

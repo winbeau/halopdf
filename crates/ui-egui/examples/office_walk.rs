@@ -504,6 +504,7 @@ fn main() -> Result<(), String> {
         app.preview_opener = Some(Arc::new(|_| Ok(())));
         app
     });
+    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
     h.input_mut().max_texture_side = Some(8192);
     settle(&mut h);
     let mut walk = Walk { folder: PathBuf::from(folder), files, count: Count::default(), pointer: Pos2::ZERO };

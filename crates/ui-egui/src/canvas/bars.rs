@@ -13,7 +13,7 @@ pub(super) fn in_size_hint_zone(area: Rect, p: Pos2) -> bool {
 }
 
 /// The current page's size, floating at the bottom-left of the document area while the pointer is
-/// in that quadrant, as Acrobat does. Same formatter and unit as Document Properties. The pointer
+/// in that quadrant, as Acrobat does, where no status bar says it. Same formatter and unit as Document Properties. The pointer
 /// counts only when it is over the body in the body's own layer, so a dialog or popup above hides the hint.
 pub(super) fn page_size_hint(ui: &mut egui::Ui, body: &PageBody<'_>, page: &halopdf_render::PageInfo, units: crate::units::Unit) {
     let probe = ui.interact(body.rect, ui.scope_id().with("page-size-hint-zone"), egui::Sense::hover());

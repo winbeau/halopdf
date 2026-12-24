@@ -968,6 +968,8 @@ struct PageBodyCx<'a> {
     form: &'a Arc<Vec<halopdf_engine::FormField>>,
     today: (i64, u32, u32),
     units: crate::units::Unit,
+    /// The status bar is on screen, which says the page's size all the time.
+    status_bar: bool,
     shown_boxes: &'a [[Option<[f64; 4]>; 3]],
     find_marks: &'a [TextMark],
     table_preview: Option<&'a crate::field_table_ui::Preview>,
@@ -1668,6 +1670,7 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
             selection::selection_bar(ui, body, session, cx.info, cx.rotation, cx.prefs, cx.allowed && !cx.comments_hidden, cx.can_copy);
     }
     if cx.unobstructed
+        && !cx.status_bar
         && let Some(page) = cx.info.pages.get(cx.current)
     {
         page_size_hint(ui, body, page, cx.units);
@@ -1789,6 +1792,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     // Full screen shows the pages on black, as production does.
     let surround = if app.full_screen_document() { PasteboardColor::Black } else { PasteboardColor::Default };
     let stamp_words = app.stamp_words();
+    let status_bar = !app.hidden_interface().window_ui && !app.screen_mode.body_only();
     let view = &mut app.views[index];
     // PLAN: assumed `page_tools::seen_tool(&PageSession, QuickTool) -> QuickTool`, the placing rule `page_tool`
     // applies (copied comments on the pointer make the page see Select), so the parts gate on the same tool.
@@ -1916,6 +1920,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         form: &form,
         today: app.session.today(),
         units: app.units,
+        status_bar,
         shown_boxes: &shown_boxes,
         find_marks: &find_marks,
         table_preview: table_preview.as_ref(),

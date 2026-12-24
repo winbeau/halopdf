@@ -12,7 +12,7 @@ use halopdf_ui_egui::{HaloPdfApp, QuickTool, RightPanel};
 use crate::support::apps::{app_with_files, new_app};
 use crate::support::fixtures::{numbered_pages, pdf_of, pdf_pages};
 use crate::support::input::{press_key, type_text};
-use crate::support::{AppHarness as _, right, settle};
+use crate::support::{AppHarness as _, in_ribbon, right, settle, wait_until};
 
 type App = Harness<'static, HaloPdfApp>;
 
@@ -101,9 +101,10 @@ fn going_to_a_comment_shows_what_it_says() {
     }
     h.state_mut().views[0].session.comments.select_only((0, 1));
     h.set_option("panel", "none").unwrap();
+    h.set_option("ribbon-tab", "review").unwrap();
     h.run_steps(3);
     assert_eq!(right(h.state()), None);
-    assert!(h.execute("comment.next"));
+    in_ribbon(&h, "Next comment").click();
     h.run_steps(4);
     assert_eq!(right(h.state()), Some(RightPanel::Comments));
     assert_eq!(h.state().views[0].session.comments.primary(), Some((0, 0)));
@@ -130,9 +131,11 @@ fn picture(h: &App) -> Rect {
 fn a_picture_comes_where_the_page_is_seen() {
     let mut png = std::io::Cursor::new(Vec::new());
     image::RgbImage::from_pixel(80, 40, image::Rgb([200, 30, 30])).write_to(&mut png, image::ImageFormat::Png).unwrap();
-    let files = ScriptedFiles::new().with_file("/pictures/red.png", png.into_inner());
+    let path = std::env::temp_dir().join(format!("halopdf-everyday-{}.png", std::process::id()));
+    std::fs::write(&path, png.into_inner()).unwrap();
+    let files = ScriptedFiles::new();
     for _ in 0..2 {
-        files.queue(Picked::Paths(vec!["/pictures/red.png".into()]));
+        files.queue(Picked::Paths(vec![path.clone()]));
     }
     let mut h = harness_of(numbered_pages(1), Some(files));
     h.set_option("zoom", "600").unwrap();
@@ -150,7 +153,8 @@ fn a_picture_comes_where_the_page_is_seen() {
         h.run_steps(8);
         let before = h.state().views[0].page_screen_rect(0).unwrap();
         assert!(h.execute("edit.image"));
-        h.run_steps(6);
+        wait_until(&mut h, "the picture", |app| app.session.get(app.views[0].id).is_some_and(|doc| !doc.page_images(0).is_empty()));
+        h.run_steps(4);
         let (seen, now) = (picture(&h), h.state().views[0].viewport_rect());
         assert!(now.contains_rect(seen), "{seen:?} within {now:?}");
         let after = h.state().views[0].page_screen_rect(0).unwrap();
@@ -158,6 +162,7 @@ fn a_picture_comes_where_the_page_is_seen() {
         assert!(h.execute("edit.undo"));
         h.run_steps(4);
     }
+    std::fs::remove_file(path).unwrap();
 }
 
 /// A document with `count` fields, attached files and layers each.

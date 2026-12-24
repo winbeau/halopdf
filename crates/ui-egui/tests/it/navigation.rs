@@ -86,7 +86,7 @@ fn wheel_zoom_is_scoped_to_the_viewport_and_respects_existing_limits() {
 }
 
 #[test]
-fn page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant() {
+fn page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant_where_no_status_bar_says_it() {
     let mut h = harness();
     let area = h.state().views[0].viewport_rect();
     let shown = |h: &App| {
@@ -102,6 +102,12 @@ fn page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant() {
     h.event(egui::Event::PointerMoved(away));
     h.run_steps(3);
     assert!(!shown(&h), "top-right: hidden");
+    h.event(egui::Event::PointerMoved(area.left_bottom() + egui::vec2(80.0, -80.0)));
+    h.run_steps(3);
+    assert!(!shown(&h), "the status bar says it");
+    assert!(h.execute(halopdf_ui_egui::viewer_prefs::TOGGLE));
+    h.run_steps(3);
+    let area = h.state().views[0].viewport_rect();
     h.event(egui::Event::PointerMoved(area.left_bottom() + egui::vec2(80.0, -80.0)));
     h.run_steps(3);
     assert!(shown(&h), "bottom-left: shown");

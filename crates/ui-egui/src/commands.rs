@@ -863,8 +863,9 @@ impl HaloPdfApp {
                 if let Some(view) = active.and_then(|i| self.views.get_mut(i)) {
                     view.clear_selection();
                 }
+                // Its pane shows where the Tools pane is open; it doesn't open for this, which would make the page smaller
+                // and move the text away from the pointer. The ribbon has what it has.
                 self.left = crate::LeftPanel::Tool("edit");
-                self.reveal_tools();
                 self.notify_tr("Click text or an image to edit it");
             }
             "edit.advanced_search" => {

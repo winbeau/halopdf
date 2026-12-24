@@ -163,8 +163,12 @@ impl Page<'_> {
             response.request_focus();
             response.scroll_to_me(None);
         }
-        if response.has_focus() && !selected {
-            self.state.selected = Some(Pick::New(card));
+        if response.has_focus() {
+            // The arrows move along the thumbnails, not egui's focus.
+            ui.memory_mut(|m| m.set_focus_lock_filter(id, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
+            if !selected {
+                self.state.selected = Some(Pick::New(card));
+            }
         }
         if response.clicked() {
             self.state.selected = Some(Pick::New(card));

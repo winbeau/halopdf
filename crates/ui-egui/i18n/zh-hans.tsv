@@ -1305,7 +1305,7 @@ preferences	Saving	保存
 	Drag over an area to make it a link to a page or a website.	拖出一块区域，做成跳到某页或网站的链接。
 	Marks this place so that you can come back to it.	给这个位置做标记，方便以后回来。
 	Puts a file inside the document.	把一个文件放进文档里。
-	Click the page to leave a note there.	点一下页面，在那里留一条批注。
+	Comments on the text you selected. With none selected, click the page to leave a note there.	给选中的文字加批注；没有选中文字时，点一下页面留一条。
 	Repeats text at the top or the bottom of the pages.	在每页的顶部或底部重复显示文字。
 	Changes the numbers the pages are called by, such as i, ii, iii.	更改页面的编号方式，例如 i、ii、iii。
 	Stamps a running number on every page, for legal and business files.	在每页印上连续编号，用于法律和商务文件。

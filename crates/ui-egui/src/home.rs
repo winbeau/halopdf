@@ -344,7 +344,8 @@ impl Page<'_> {
             let next = if step(true) { at + 1 } else if step(false) { at.saturating_sub(1) } else { at };
             if let Some(card) = NewCard::ALL.get(next).filter(|_| next != at) {
                 self.state.selected = Some(Pick::New(*card));
-                self.focus = true;
+                // At once: the one that still has the keyboard would take the selection back.
+                ui.memory_mut(|m| m.request_focus(card.id()));
             }
         }
         // Enter on More opens its menu, as a press does.
