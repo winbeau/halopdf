@@ -142,31 +142,68 @@ fn a_seal_turns_and_grows_and_stays_so_when_saved() {
     assert!(red(200, 212) && !red(200, 188) && !red(188, 200), "turned a quarter counterclockwise as displayed");
 }
 
+/// A red square with a hole in the middle.
+fn square() -> Picture {
+    let square = (0..100u32 * 100).flat_map(|i| [200, 20, 30, if (40..60).contains(&(i % 100)) { 0 } else { 255 }]).collect();
+    Picture::new(100, 100, square).unwrap()
+}
+
+/// A page with a black bar that, as displayed, runs through its middle.
+fn barred(turn: u32) -> Vec<u8> {
+    let bodies = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Rotate {turn} /Contents 4 0 R >>").into_bytes(),
+        pdf::stream("", if turn == 90 { "0 g 95 0 10 200 re f" } else { "0 g 0 95 200 10 re f" }),
+    ];
+    pdf::build(&bodies, "")
+}
+
+/// The red and green of a [`barred`] page with a [`square`] in the middle: on the bar beside the hole, above the bar, in the
+/// hole, and on paper.
+fn look(s: &Session, id: DocId) -> [[u8; 2]; 4] {
+    let (w, px) = drawn(s, id, 0, 1.0);
+    [(70, 100), (70, 70), (100, 70), (30, 30)].map(|(x, y): (usize, usize)| [px[y * w + x][0], px[y * w + x][1]])
+}
+
+/// The seal and what it is stamped on both show.
+const SHOWN_THROUGH: [[u8; 2]; 4] = [[0, 0], [200, 20], [255, 255], [255, 255]];
+
+/// A certificate's signature with a seal as its picture lets the print show through too, and is valid. A picture with white
+/// of its own, such as a logo, covers what is under it.
+#[test]
+fn the_print_under_a_signature_shows_through_its_seal() {
+    use halopdf_engine::sign;
+    let p12 = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap();
+    let digital_id = sign::pkcs12::open(&p12, "test").unwrap();
+    let bare = sign::Appearance { name: false, date: false, reason: false, location: false, distinguished_name: false, labels: false };
+    let mut logo = square().into_rgba();
+    logo[..4 * 1500].fill(255);
+    for turn in [0, 90] {
+        for (picture, on_the_bar) in [(square().into_rgba(), [0, 0]), (logo.clone(), [200, 20])] {
+            let mut s = Session::new().with_clock(|| 1_800_000_000);
+            let id = s.open("pages.pdf", None, Arc::new(barred(turn)), None).unwrap();
+            let rect = upright_box(&s.get(id).unwrap().info.pages[0], [100.0, 100.0], (112.0, 112.0));
+            let graphic = Some(sign::Graphic::Image { width: 100, height: 100, rgba: Arc::new(picture) });
+            let options = sign::SignOptions { page: 0, rect: Some(rect), graphic, appearance: bare.clone(), ..Default::default() };
+            let signed = s.sign(id, &digital_id, options).unwrap();
+            let id = s.open("signed.pdf", None, signed, None).unwrap();
+            let signature = &s.get(id).unwrap().signatures[0];
+            assert_eq!((&signature.status, &signature.modification), (&sign::Status::Unknown, &sign::Modification::None), "{:?}", signature.details);
+            let right = [on_the_bar, SHOWN_THROUGH[1], SHOWN_THROUGH[2], SHOWN_THROUGH[3]];
+            assert_eq!(look(&s, id), right, "page turned by {turn}");
+        }
+    }
+}
+
 /// Real ink hides no print: a black bar under the seal stays black, whichever way the seal is stamped, turned, baked into the
 /// page or partly blacked out. A seal that covers hides it.
 #[test]
 fn the_print_under_a_seal_shows_through_its_ink() {
-    // A red square with a hole, over a black bar that runs through its middle.
-    let square = (0..100u32 * 100).flat_map(|i| [200, 20, 30, if (40..60).contains(&(i % 100)) { 0 } else { 255 }]).collect();
-    let square = Picture::new(100, 100, square).unwrap();
-    let page = |turn: u32| {
-        let bodies = [
-            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Rotate {turn} /Contents 4 0 R >>").into_bytes(),
-            pdf::stream("", if turn == 90 { "0 g 95 0 10 200 re f" } else { "0 g 0 95 200 10 re f" }),
-        ];
-        pdf::build(&bodies, "")
-    };
-    // On the bar beside the hole, above the bar, in the hole, and on paper: red and green.
-    let look = |s: &Session, id: DocId| {
-        let (w, px) = drawn(s, id, 0, 1.0);
-        [(70, 100), (70, 70), (100, 70), (30, 30)].map(|(x, y): (usize, usize)| [px[y * w + x][0], px[y * w + x][1]])
-    };
-    let right = [[0, 0], [200, 20], [255, 255], [255, 255]];
+    let (square, right) = (square(), SHOWN_THROUGH);
     for turn in [0, 90] {
         for ink in [true, false] {
-            let (mut s, id) = open(page(turn));
+            let (mut s, id) = open(barred(turn));
             let info = s.get(id).unwrap().info.clone();
             let place = upright_box(&info.pages[0], [100.0, 100.0], (100.0, 100.0));
             s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "S".into(), file: file_of(&square), author: "A".into(), ink }).unwrap();

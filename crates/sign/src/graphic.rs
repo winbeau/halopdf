@@ -95,9 +95,22 @@ impl Graphic {
         Ok(())
     }
 
+    /// Whether what is printed under the graphic shows through it, as through the ink of a stamped seal: a picture whose
+    /// paper was taken away. A photo or a logo, which has paper or white of its own, covers what it lies on.
+    fn is_ink(&self) -> bool {
+        let Graphic::Image { rgba, .. } = self else { return false };
+        let (mut clear, mut shown, mut white) = (0usize, 0usize, 0usize);
+        for [r, g, b, a] in rgba.as_chunks::<4>().0 {
+            clear += usize::from(*a < 16);
+            shown += usize::from(*a >= 128);
+            white += usize::from(*a >= 128 && *r.min(g).min(b) > 224);
+        }
+        clear > 0 && shown > 0 && white * 100 <= shown
+    }
+
     /// Check the graphic and draw it into `area` (`[x, y, w, h]` in the appearance's space):
-    /// content operators, and the image XObject added to `doc` that they name `/Im1`.
-    pub(crate) fn draw(&self, doc: &mut Document, area: [f64; 4]) -> Result<(String, Option<ObjRef>), SignError> {
+    /// content operators, and the resources they name, added to `doc`: `/Im1`, an image, and `/GS1`.
+    pub(crate) fn draw(&self, doc: &mut Document, area: [f64; 4]) -> Result<(String, Dict), SignError> {
         self.check()?;
         let n = crate::pdf::fmt;
         match self {
@@ -128,7 +141,7 @@ impl Graphic {
                     c.push_str("S\n");
                 }
                 c.push_str("Q\n");
-                Ok((c, None))
+                Ok((c, Dict::new()))
             }
             Graphic::Outlines(contours) => {
                 let closed: Vec<&Vec<[f64; 2]>> = contours.iter().filter(|c| c.len() > 2).collect();
@@ -142,13 +155,27 @@ impl Graphic {
                     c.push_str("h\n");
                 }
                 c.push_str("f\nQ\n");
-                Ok((c, None))
+                Ok((c, Dict::new()))
             }
             Graphic::Image { width, height, rgba } => {
                 let (w, h) = (f64::from(*width), f64::from(*height));
                 let (k, x, y) = fit([0.0, 0.0, w, h], area);
-                let image = image_xobject(doc, *width, *height, rgba);
-                Ok((format!("q {} 0 0 {} {} {} cm /Im1 Do Q\n", n(w * k), n(h * k), n(x), n(y)), Some(image)))
+                let only = |name: &str, value: Object| {
+                    let mut names = Dict::new();
+                    names.set(name.as_bytes().to_vec(), value);
+                    Object::Dict(names)
+                };
+                let mut resources = Dict::new();
+                resources.set(b"XObject".to_vec(), only("Im1", Object::Ref(image_xobject(doc, *width, *height, rgba))));
+                let mut through = "";
+                if self.is_ink() {
+                    let mut state = Dict::new();
+                    state.set(b"Type".to_vec(), Object::name("ExtGState"));
+                    state.set(b"BM".to_vec(), Object::name("Multiply"));
+                    resources.set(b"ExtGState".to_vec(), only("GS1", Object::Dict(state)));
+                    through = "/GS1 gs ";
+                }
+                Ok((format!("q {through}{} 0 0 {} {} {} cm /Im1 Do Q\n", n(w * k), n(h * k), n(x), n(y)), resources))
             }
         }
     }

@@ -698,6 +698,15 @@ fn visible_signatures_show_a_drawn_typed_or_image_graphic() {
         assert_eq!(im.decoded().unwrap().len(), 40 * 10 * 3);
         assert_eq!(im.dict.get(b"SMask").is_some(), translucent);
     }
+    // A seal lets the print under it show through; a picture with paper or white of its own doesn't.
+    let halved = |rest: [u8; 4]| Graphic::Image { width: 40, height: 10, rgba: Arc::new([[200, 20, 30, 255], rest].concat().repeat(200)) };
+    for (rest, through) in [([0, 0, 0, 0], true), ([255, 255, 255, 255], false), ([0, 0, 200, 90], false)] {
+        let signed = halopdf_sign::sign(&open(&fixture()), &id, &SignOptions { graphic: Some(halved(rest)), ..opts() }).unwrap();
+        let (content, res) = appearance_of(&signed, "Signature1");
+        assert_eq!(content.contains("q /GS1 gs 94 0 0 23.5 3 13.25 cm /Im1 Do Q"), through, "{rest:?}: {content}");
+        let states = res.get(b"ExtGState").and_then(|s| s.as_dict()).and_then(|s| s.get(b"GS1")).and_then(|s| s.as_dict());
+        assert_eq!(states.and_then(|s| s.name(b"BM")), through.then_some(&b"Multiply"[..]), "{rest:?}");
+    }
     // With no text at all, the graphic has the whole box (194 x 44): 176 x 44, centred.
     let bare = Appearance { name: false, date: false, reason: false, location: false, distinguished_name: false, labels: false };
     let signed = halopdf_sign::sign(&open(&fixture()), &id, &SignOptions { graphic: Some(picture(false)), appearance: bare, ..opts() }).unwrap();
