@@ -112,6 +112,24 @@ fn a_long_name_stays_inside_its_cell() {
     assert!(own.len() > 1 && own.iter().all(|l| l.rect[2] < RULES[1]), "rows of its own inside the cell: {own:?}");
 }
 
+/// A name that comes to stand close to the number in the next cell is a paragraph of its own still, and so is the number. Each of
+/// them can be changed again without the other.
+#[test]
+fn a_name_that_fills_its_cell_stays_apart_from_the_next_one() {
+    let rows = [("Region", "Total"), ("North", "61,204,000.5"), ("East", "905.2")];
+    let mut bytes = table(&rows, true);
+    for (old, new) in [("North", "Northern parts"), ("Northern parts", "Northern isles")] {
+        let doc = Document::open(Arc::new(bytes.clone())).unwrap();
+        let of = |doc: &Document| text_blocks(doc, 0).unwrap().iter().map(|b| b.editor_text.clone()).collect::<Vec<_>>();
+        let before = of(&doc).len();
+        let (saved, _) = typed(bytes, old, new);
+        let after = of(&Document::open(Arc::new(saved.clone())).unwrap());
+        assert_eq!(after.len(), before, "{after:?}");
+        assert!(after.iter().any(|text| text == new) && after.iter().any(|text| text == "61,204,000.5"), "{after:?}");
+        bytes = saved;
+    }
+}
+
 /// A row that one operator shows, with its entries set apart as TeX does, is a row of entries too: each stays in its column.
 #[test]
 fn entries_of_one_row_keep_their_columns() {

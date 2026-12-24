@@ -532,6 +532,11 @@ pub(in crate::text) fn rewrite_in_place(
     if edits.is_empty() || (moves && painted_between(&ops, &edits, block, lines)) {
         return None;
     }
+    if let ([_], Some(ink)) = (block.rows.as_slice(), placed.first().and_then(Line::ink))
+        && meets_another(block, lines, ink)
+    {
+        set_off(&source.shown_by(0).0, &ops, &mut edits)?;
+    }
     let new_fonts = fonts != own_fonts;
     res.set(b"Font".to_vec(), Object::Dict(fonts));
     // A row that got longer, or that went down, may need more room than the clip it is in.
@@ -547,6 +552,36 @@ pub(in crate::text) fn rewrite_in_place(
     update.ok()?;
     *doc = trial;
     Some(LineEdit { substituted, ..LineEdit::default() })
+}
+
+/// Whether the row of `block`, which now stands in `ink` along its baseline, comes so close to other text beside it that the two would
+/// be read as one row, which they weren't: a name that got longer in its cell, and the number in the next one.
+fn meets_another(block: &TextBlock, lines: &[TextLine], ink: (f64, f64)) -> bool {
+    /// What stands closer than this is read as one row (ems).
+    const NEAR: f64 = 1.6;
+    let own = |i: usize| block.lines.contains(&i);
+    let Some(was) = ink_boxes(lines, &|i| !own(i)).into_iter().reduce(super::union) else { return false };
+    let apart = |(from, to): (f64, f64), other: &[f64; 4]| (other[0] - to).max(from - other[2]);
+    let level = |other: &&[f64; 4]| other[1].max(was[1]) < other[3].min(was[3]) - 0.5 * (was[3] - was[1]).min(other[3] - other[1]);
+    let near = NEAR * block.size;
+    ink_boxes(lines, &own).iter().filter(level).any(|other| apart(ink, other) < near && apart((was[0], was[2]), other) >= near)
+}
+
+/// Marks what the operators `shows` show as a paragraph of its own, when they stand in one text object.
+fn set_off(shows: &HashSet<usize>, ops: &[Op], edits: &mut Edits) -> Option<()> {
+    let (first, last) = (shows.iter().copied().min()?, shows.iter().copied().max()?);
+    let parted = |op: &Op| matches!(op.op.as_slice(), b"BT" | b"ET" | b"q" | b"Q" | b"BMC" | b"BDC" | b"EMC");
+    if ops.get(first..=last)?.iter().any(parted) {
+        return Some(());
+    }
+    let (before, _) = edits.entry(first).or_insert((Vec::new(), true));
+    before.insert(0, Op::new("BMC", vec![Object::name("P")]));
+    let (after, keep) = edits.entry(last).or_insert((Vec::new(), true));
+    if std::mem::replace(keep, false) {
+        after.push(ops.get(last)?.clone());
+    }
+    after.push(Op::new("EMC", Vec::new()));
+    Some(())
 }
 
 /// Row `r` with what turns its text `old` into `new` laid out where it was, and what stands in for its font in it.
