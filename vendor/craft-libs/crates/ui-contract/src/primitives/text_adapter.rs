@@ -628,7 +628,9 @@ pub(crate) fn run(state: &mut TextState, mut input: AdapterIn<'_>) -> AdapterOut
     state.focused = shown.focused || input.held;
     let full = display;
     let layout = TextLayout::new(shown.galley, false, full);
-    let baseline = (!layout.full().is_empty()).then_some(shown.galley_pos.y + layout.first_baseline);
+    // A caption lines up with the first line of the box: text that scrolled up inside it leaves that line where it was.
+    let top = if input.options.multiline() { shown.galley_pos.y.max(input.rect.top()) } else { shown.galley_pos.y };
+    let baseline = (!layout.full().is_empty()).then_some(top + layout.first_baseline);
     AdapterOut { layout, focused: shown.focused, tab, clicked: shown.clicked, baseline }
 }
 

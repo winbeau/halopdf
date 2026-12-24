@@ -88,6 +88,9 @@ fn one_click_trust_stores_the_displayed_signer_not_the_embedded_root() {
     h.run_steps(1);
     h.key_press(egui::Key::ArrowRight);
     h.run_steps(2);
+    // The links under the details may be below the window's edge: the pane scrolls.
+    h.get_by_label("Add to trusted certificates").scroll_to_me();
+    h.run_steps(4);
     h.get_by_label("Add to trusted certificates").click();
     h.run_steps(3);
 

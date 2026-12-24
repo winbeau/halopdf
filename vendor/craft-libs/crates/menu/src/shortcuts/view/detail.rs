@@ -46,7 +46,7 @@ pub(super) fn summary(ui: &mut Ui, env: &Env<'_>, state: &DialogState) {
         Text::new(text).role(TypeRole::Caption).shade(Shade::Muted).elide(Elide::End).show(ui);
     };
     let Some(b) = selected else {
-        Text::new(words.select_a_command_to_see_and.clone()).shade(Shade::Muted).show(ui);
+        Text::new(words.select_a_command_to_see.clone()).shade(Shade::Muted).show(ui);
         line(ui, String::new());
         return;
     };

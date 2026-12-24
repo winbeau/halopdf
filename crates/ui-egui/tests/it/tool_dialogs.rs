@@ -694,10 +694,12 @@ fn painted(h: &App) -> Vec<Painted> {
 fn cut_texts(h: &App) -> Vec<Painted> {
     let dialog = top(h).expect("open");
     let title = dialog.accesskit_node().label().expect("a dialog has a title");
-    let typed: Vec<egui::Rect> = [TextInput, MultilineTextInput, PasswordInput, SpinButton, Role::Table, Role::TreeGrid, Role::Grid]
-        .into_iter()
-        .flat_map(|role| dialog.query_all_by_role(role).map(|node| node.rect()).collect::<Vec<_>>())
-        .collect();
+    let rects = |roles: &[Role]| -> Vec<egui::Rect> {
+        roles.iter().flat_map(|role| dialog.query_all_by_role(*role).map(|node| node.rect()).collect::<Vec<_>>()).collect()
+    };
+    let mut typed = rects(&[TextInput, MultilineTextInput, PasswordInput, SpinButton]);
+    // A table is built a row past its edge.
+    typed.extend(rects(&[Role::Table, Role::TreeGrid, Role::Grid, Role::Tree, Role::ListBox]).into_iter().map(|rect| rect.expand(24.0)));
     let frame = dialog.rect();
     let scrolls = frame.height() > h.ctx.content_rect().height() * 0.85;
     let mut texts = painted(h);
