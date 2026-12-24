@@ -35,7 +35,8 @@ neighbours end unevenly may stick out a little, as far as the next row's first w
 fitted on it; else its last words go on in the next row, and so on down the paragraph
 (`crates/edit/src/text_regions/in_place/flow.rs`), with a new row at its end when it needs one. A row
 that ends more than two letter sizes short of the column takes words of the next ones. A smaller hole
-stays, so that a small change moves nothing else. Words keep their glyphs as they move; a hyphen that
+stays, so that a small change moves nothing else; in justified text every row that got other words is stretched to the
+edge again. Words keep their glyphs as they move; a hyphen that
 only parted a word at the end of a row goes when the word is whole again. Changed rows of a justified
 paragraph are stretched to its edge again, and those of a centred one keep its middle. Where that can't
 be done (another number of rows, right-to-left or contextual scripts, a background painted between the
@@ -59,7 +60,16 @@ When a paragraph that got longer runs over what is below it, the note about that
 below down (`crates/edit/src/text/room.rs`): text, pictures, rules, clips and links under the paragraph,
 but not the footer, in one step with the edit. It is refused, with the reason, on turned pages, where
 something reaches across the place (a frame, a table), where a column beside it would be torn, and where
-the page has no room at its end.
+the page has no room at its end. What is drawn up against something that moves goes with it, so a table
+moves whole. Text that comes to lie over a picture, a rule or a fill is told as text over text is.
+
+A row put in below a paragraph is written after it, and all of its rows keep their operators. macOS writes
+a character whose glyph would read as a radical, and a tab, in a sequence of its own whose `/ActualText`
+says what it is: such rows are changed in place too, and the sequence of one that changes says what is
+there now.
+
+Replace all draws letters the paragraph's font lacks in a font like it, as typing them does, and says so in
+its message. In writing without spaces it finds a word that is parted at the end of a row.
 
 Letters that change width, by their size, font or weight, change where the rows end. From the first
 row that changes, the words are shared out over the rows again (`crates/edit/src/text_regions/reflow.rs`):
