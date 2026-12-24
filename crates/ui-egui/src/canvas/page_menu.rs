@@ -105,7 +105,7 @@ pub(crate) struct PageMenuCx<'a> {
     pub recent: &'a comments::RecentColours,
     pub tool: QuickTool,
     pub preparing: bool,
-    pub form: &'a std::sync::Arc<Vec<halopdf_engine::FormField>>,
+    pub form: &'a halopdf_engine::Form,
     pub can_copy: bool,
     pub can_paste_image: bool,
     /// Comments were copied (in this document or another), so Paste has something to place.
@@ -203,7 +203,7 @@ fn show_rows(ui: &mut egui::Ui, rows: &[PageMenuRow], pick: &mut PageMenuPick) {
 fn arrange_row(
     ui: &mut egui::Ui,
     view: &mut DocView,
-    form: &std::sync::Arc<Vec<halopdf_engine::FormField>>,
+    form: &halopdf_engine::Form,
     anchor: &(String, usize),
     others: &[(String, usize)],
     op: crate::prepare::Arrange,
@@ -219,7 +219,7 @@ fn arrange_row(
 fn field_rows(
     ui: &mut egui::Ui,
     view: &mut DocView,
-    form: &std::sync::Arc<Vec<halopdf_engine::FormField>>,
+    form: &halopdf_engine::Form,
     can_modify: bool,
     name: String,
     widget: usize,

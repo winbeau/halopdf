@@ -257,7 +257,7 @@ impl Session {
             dirty: false,
             generation: 0,
             read_only_reason,
-            form: Arc::new(form),
+            form,
             marker_scan: OnceLock::new(),
             links: OnceLock::new(),
             signatures: Arc::new(signatures),

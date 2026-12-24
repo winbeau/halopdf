@@ -86,7 +86,7 @@ pub(crate) fn show(
         let under = pick_at(&on_page, at, tolerance, icon_side, &markers).and_then(|id| on_page.iter().find(|a| a.id == id));
         if let Some(a) = under
             && let (page_of, index) = bridge::key_of(a.id)
-            && info.annotations.iter().any(|e| e.page == page_of && e.index == index && e.subtype == "Redact")
+            && info.annotations.on_page(page_of).any(|(_, e)| e.index == index && e.subtype == "Redact")
         {
             RedactionHover::new(redact_areas(&map, info, page_of, index), redaction_fill(hover.redact)).show_at(ui, body.rect);
         }
@@ -219,7 +219,7 @@ impl Component for RedactionHover {
 
 /// A redaction mark's areas on screen: one per marked quad, or its rectangle.
 fn redact_areas(map: &PageMap<'_>, info: &DocInfo, page: usize, index: usize) -> Vec<Rect> {
-    let Some(a) = info.annotations.iter().find(|a| a.page == page && a.index == index) else { return Vec::new() };
+    let Some(a) = info.annotations.at((page, index)) else { return Vec::new() };
     let Some(p) = info.pages.get(page) else { return Vec::new() };
     let boxes: Vec<[f32; 4]> = if a.quads.is_empty() {
         vec![a.shown_rect(p.rotation)]

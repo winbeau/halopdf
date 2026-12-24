@@ -1,15 +1,15 @@
 use super::appearances::{declares_pdfa, need_appearances};
-use super::read::{acroform, field_flags, fields, listed_indices, listing_fields_named, page_refs, selected_options};
+use super::read::{acroform, field_flags, fields, form, listed_indices, listing_fields_named, page_refs, selected_options};
 use super::{
-    Dict, Document, Field, FieldKind, FieldValue, FormError, ObjRef, Object, PdfString, Widget, af, appearance, author, calc_order, flags, invalid,
-    name_obj,
+    Dict, Document, Field, FieldKind, FieldValue, Form, FormError, ObjRef, Object, PdfString, Widget, af, appearance, author, calc_order, flags,
+    invalid, name_obj,
 };
 
 // ── writing ─────────────────────────────────────────────────────────────────────────────────
 
 /// Fill the field `name`.
 pub fn set_value(doc: &mut Document, name: &str, value: &FieldValue) -> Result<(), FormError> {
-    let all = fields(doc);
+    let all = form(doc);
     if all.is_empty() {
         return Err(FormError::NoForm);
     }
@@ -56,13 +56,13 @@ pub fn set_values(doc: &mut Document, values: &[(String, FieldValue)]) -> Result
 
 /// The form's fields, with the positions of each fully qualified name in them (in field order).
 struct NamedFields {
-    all: Vec<Field>,
+    all: Form,
     by_name: std::collections::HashMap<String, Vec<usize>>,
 }
 
 impl NamedFields {
     fn read(doc: &Document) -> Self {
-        let all = fields(doc);
+        let all = form(doc);
         let mut by_name: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
         for (i, f) in all.iter().enumerate() {
             by_name.entry(f.name.clone()).or_default().push(i);
@@ -191,10 +191,11 @@ pub fn recalculate(doc: &mut Document) -> Result<usize, FormError> {
 
 /// Evaluate fields in calculation order. When a redraw set is supplied, record changed fields for formatting after the pass.
 fn recalculate_values(doc: &mut Document, mut deferred: Option<&mut std::collections::HashSet<ObjRef>>) -> Result<usize, FormError> {
-    let mut all = fields(doc);
-    if !all.iter().any(calc_order::is_calculated) {
+    let read = form(doc);
+    if !read.iter().any(calc_order::is_calculated) {
         return Ok(0);
     }
+    let mut all = read.to_vec();
     // By object: two fields can share a name in a malformed form, and each calculates.
     let order: Vec<ObjRef> = calc_order::run_order(doc, &all).0.into_iter().filter_map(|(i, _)| all.get(i)).map(|f| f.obj).collect();
     let mut changed = 0;

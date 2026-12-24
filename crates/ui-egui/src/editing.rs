@@ -265,7 +265,7 @@ impl HaloPdfApp {
             _ => None,
         };
         let (form_before, page_count_before, had_xfa, signatures_before) = if let Some(d) = self.session.get(id) {
-            (Some(std::sync::Arc::clone(&d.form)), d.info.pages.len(), d.info.xfa.is_some(), Some(std::sync::Arc::clone(&d.signatures)))
+            (Some(d.form.clone()), d.info.pages.len(), d.info.xfa.is_some(), Some(std::sync::Arc::clone(&d.signatures)))
         } else {
             (None, 0, false, None)
         };

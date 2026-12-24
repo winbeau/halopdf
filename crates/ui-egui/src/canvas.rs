@@ -999,7 +999,7 @@ struct PageBodyCx<'a> {
     prefs: &'a comments::CommentPrefs,
     /// The user's Redaction Tool Properties hover colour and opacity, a data colour, not a theme role (L-90).
     redact_hover: ([f64; 3], f64),
-    form: &'a Arc<Vec<halopdf_engine::FormField>>,
+    form: &'a halopdf_engine::Form,
     today: (i64, u32, u32),
     units: crate::units::Unit,
     /// The status bar is on screen, which says the page's size all the time.
@@ -2243,7 +2243,7 @@ struct FrameRequests {
     drawn_crop: Option<(usize, [f64; 4])>,
     /// Fill & Sign needs a signature (`false`) or initials (`true`) first.
     open_signature: Option<bool>,
-    form: Arc<Vec<halopdf_engine::FormField>>,
+    form: halopdf_engine::Form,
     generation: u64,
 }
 

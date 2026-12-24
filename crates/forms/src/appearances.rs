@@ -1,4 +1,4 @@
-use super::read::{acroform, fields};
+use super::read::{acroform, fields, form};
 use super::values::merged_appearance;
 use super::{Dict, Document, Field, FieldKind, ObjRef, Object, Widget, appearance, name_bytes};
 
@@ -23,7 +23,7 @@ pub fn with_field_appearances(doc: &Document) -> Option<Document> {
 /// [`with_field_appearances`], reusing the appearances `cache` drew for widgets whose inputs are
 /// the same objects as then (see [`FieldAppearanceCache`]).
 pub fn with_field_appearances_cached(doc: &Document, cache: &mut FieldAppearanceCache) -> Option<Document> {
-    with_appearances_of(&fields(doc), doc, cache)
+    with_appearances_of(&form(doc), doc, cache)
 }
 
 /// [`with_field_appearances_cached`] for a `doc` whose form was read already, or that differs from

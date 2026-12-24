@@ -413,11 +413,11 @@ impl Session {
             doc.bytes = bytes;
             return Ok(());
         }
-        let form = Arc::new(halopdf_forms::fields(&editor.cos));
+        let form = halopdf_forms::form(&editor.cos);
         match scope {
             Scope::Metadata => return Ok(()),
             Scope::Comments => {
-                doc.info.annotations = comment_list(&editor.cos);
+                doc.info.annotations = comment_list(&editor.cos).into();
                 // Link indexes are positions in /Annots, so comment insertion/deletion can move them.
                 doc.links = OnceLock::new();
             }
@@ -604,7 +604,7 @@ impl Session {
         doc.info = info;
         doc.config.print_layers = print_preview_layers(Some(&editor.cos), &doc.info.layers);
         doc.fonts_stale = false;
-        doc.form = Arc::new(halopdf_forms::fields(&editor.cos));
+        doc.form = halopdf_forms::form(&editor.cos);
         if invalidate_markers {
             doc.marker_scan = OnceLock::new();
         }
@@ -665,7 +665,7 @@ fn settle_xfa(
         return Ok(None);
     }
     if halopdf_forms::has_xfa(next) {
-        if halopdf_forms::fields(prev) == halopdf_forms::fields(next) {
+        if halopdf_forms::form(prev) == halopdf_forms::form(next) {
             return Ok(None);
         }
         if unsupported {

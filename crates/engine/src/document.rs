@@ -35,7 +35,7 @@ pub struct Document {
     /// Why the document cannot be edited (e.g. encryption), if so.
     pub read_only_reason: Option<String>,
     /// Interactive form fields of the current state (empty without a form).
-    pub form: Arc<Vec<halopdf_forms::Field>>,
+    pub form: halopdf_forms::Form,
     pub(crate) marker_scan: OnceLock<halopdf_edit::MarkerScan>,
     pub(crate) links: OnceLock<Vec<halopdf_annot::links::LinkItem>>,
     /// Signature fields, validated against the session's trust store (Signatures panel).
@@ -266,10 +266,7 @@ pub(crate) fn undrawn_notices(prev: &halopdf_cos::Document, next: &halopdf_cos::
             }
             let field = (d.name(b"Subtype") == Some(b"Widget")).then(|| {
                 let names = names.get_or_insert_with(|| {
-                    halopdf_forms::fields(next)
-                        .into_iter()
-                        .flat_map(|f| f.widgets.iter().map(|w| (w.obj, f.name.clone())).collect::<Vec<_>>())
-                        .collect()
+                    halopdf_forms::form(next).iter().flat_map(|f| f.widgets.iter().map(|w| (w.obj, f.name.clone())).collect::<Vec<_>>()).collect()
                 });
                 names.get(&r).cloned().unwrap_or_default()
             });
@@ -895,7 +892,7 @@ pub(crate) fn display_bytes(
     let Some(e) = editor else { return bytes.clone() };
     let comments = halopdf_annot::with_missing_appearances_cached(&e.cos, &mut e.appearances);
     // The comments drawn above are no fields: the form reads as it does without them.
-    let form = halopdf_forms::fields(&e.cos);
+    let form = halopdf_forms::form(&e.cos);
     let fields = halopdf_forms::with_appearances_of(&form, comments.as_ref().unwrap_or(&e.cos), &mut e.field_appearances);
     if let Some(mut display) = fields.or(comments) {
         // Written whether or not a signature changed: the copy exists for the comments and fields.
