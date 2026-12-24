@@ -16,17 +16,10 @@ log = "0.4"
 # internal: add each crate here as `craft-<name> = { path = "crates/<name>" }`
 craft-platform = { path = "crates/platform" }
 craft-win32 = { path = "crates/win32" }
-craft-pdf = { path = "crates/pdf", version = "=0.1.0" }
 pdf-writer = "0.15"
 miniz_oxide = "0.8"
 weezl = "0.1"
 skrifa = "0.47"
-# HaloPDF's own reader and renderer (from hayro), beside this folder in the repository.
-halopdf-cmap = { path = "../../crates/cmap" }
-halopdf-interpret = { path = "../../crates/interpret" }
-halopdf-raster = { path = "../../crates/raster" }
-halopdf-syntax = { path = "../../crates/syntax" }
-bytemuck = "1"
 kurbo = "0.13"
 thiserror = "2"
 craft-behavior = { path = "crates/behavior" }
@@ -47,21 +40,15 @@ harfbuzz-subset-sys = { git = "https://github.com/storytold/harfbuzz.git", rev =
 craft-host = { path = "crates/host" }
 craft-i18n = { path = "crates/i18n" }
 craft-imaging = { path = "crates/imaging" }
-craft-jpeg = { package = "halopdf-jpeg", path = "../../crates/jpeg" }
 craft-keymap = { path = "crates/keymap" }
 craft-menu = { path = "crates/menu" }
-craft-pkcs7 = { package = "halopdf-pkcs7", path = "../../crates/pkcs7" }
 craft-pages = { path = "crates/pages" }
 craft-print = { path = "crates/print" }
-craft-image-codecs = { package = "halopdf-image-codecs", path = "../../crates/image-codecs" }
 craft-quit = { path = "crates/quit" }
 craft-review = { path = "crates/review" }
 craft-settings = { path = "crates/settings" }
 craft-svg = { path = "crates/svg" }
-craft-stream-codecs = { package = "halopdf-stream-codecs", path = "../../crates/stream-codecs" }
 craft-text = { path = "crates/text" }
-craft-tiff = { package = "halopdf-tiff", path = "../../crates/tiff" }
-craft-metadata = { package = "halopdf-metadata", path = "../../crates/metadata" }
 craft-theme = { path = "crates/theme" }
 craft-tracked = { path = "crates/tracked" }
 craft-ui = { path = "crates/ui" }
