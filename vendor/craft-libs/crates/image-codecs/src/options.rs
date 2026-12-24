@@ -133,15 +133,6 @@ pub enum PngStereo {
 }
 
 impl PngStereo {
-    /// The view for an `sTER` mode byte; reserved and unknown values are `None`.
-    pub fn from_mode(mode: u8) -> Option<Self> {
-        match mode {
-            0 => Some(Self::CrossFuse),
-            1 => Some(Self::DivergingFuse),
-            _ => None,
-        }
-    }
-
     /// The `sTER` mode byte.
     pub fn mode(self) -> u8 {
         match self {
@@ -214,17 +205,6 @@ pub enum DpxBits {
 }
 
 impl DpxBits {
-    /// `8`, `10`, `12` or `16` as [`DpxBits`]; any other number is `None`.
-    pub fn from_bits(bits: u64) -> Option<Self> {
-        match bits {
-            8 => Some(DpxBits::Bits8),
-            10 => Some(DpxBits::Bits10),
-            12 => Some(DpxBits::Bits12),
-            16 => Some(DpxBits::Bits16),
-            _ => None,
-        }
-    }
-
     /// The bits per sample.
     pub fn bits(self) -> u8 {
         match self {

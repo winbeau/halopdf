@@ -8,73 +8,37 @@
 //! * [`caps`] declares per-format capabilities and [`fidelity_warnings`]
 //!   tells the UI exactly what an export will lose.
 //! * APIs use bytes or caller-provided readers, with no ambient filesystem access,
-//!   and build for `wasm32-unknown-unknown`. Byte decoders enforce [`Limits`];
-//!   [`exr_stream`] instead bounds metadata and one decoded compression block.
+//!   and build for `wasm32-unknown-unknown`. Decoders enforce [`Limits`].
 
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-mod allocation;
-pub mod apng;
-pub mod bmp_probe;
 pub mod cicp;
 mod codecs;
 mod error;
-pub mod exif_color;
-pub mod exr_stream;
 mod fidelity;
 mod format;
 mod image;
-mod inspection;
 pub mod jp2_probe;
-pub mod jpeg_inks;
 pub mod jpeg_probe;
-pub mod jpeg_sef;
 mod lab;
 mod options;
 pub mod orientation;
-pub mod png_probe;
-pub mod raw_metadata;
 pub mod resolution;
 pub mod resolution_probe;
-pub mod source_settings;
-pub mod tiff_probe;
-pub mod web;
-pub mod webp_probe;
-pub use crate::allocation::{probe_allocation_size, probe_stored_size};
-pub use crate::cicp::Cicp;
-pub use crate::cicp::ContentLightLevel;
-pub use crate::codecs::exr_cryptomatte::{cryptomatte_id, cryptomatte_key, cryptomatte_preview_color};
-pub use crate::codecs::gif_frames::{AnimationFrame, MAX_GIF_FRAMES};
-pub use crate::codecs::jpeg::validate_jpeg_rgba8;
-pub use crate::codecs::png::{
-    PngDecodeRows, PngExtras, PngHeader, PngPalette, PngRowSink, PngRows, SharedBytes, encode_indexed as encode_png_indexed,
-    encode_pq as encode_png_pq, palette as png_palette, stereo as png_stereo,
-};
-pub use crate::codecs::tiff::{
-    PhotoshopTags as TiffPhotoshopTags, TiffBands, encode_plain_rgba16 as encode_tiff_plain_rgba16, photoshop_tags as tiff_photoshop_tags,
-    writes_little_endian as tiff_writes_little_endian,
-};
-pub use crate::codecs::tiff_ifd::{ExtraSampleKind, InkSet, TiffInfo, TiffPage, TiffPageKind};
+pub use crate::codecs::png::{PngDecodeRows, PngHeader, SharedBytes, encode_indexed as encode_png_indexed};
+pub use crate::codecs::tiff::{TiffBands, photoshop_tags as tiff_photoshop_tags, writes_little_endian as tiff_writes_little_endian};
+pub use crate::codecs::tiff_ifd::{ExtraSampleKind, InkSet, TiffInfo, TiffPageKind};
 pub use crate::error::CodecError;
-pub use crate::exif_color::{EXIF_COLOR_SPACE_SRGB, exif_color_space};
 pub use crate::fidelity::{FidelityWarning, fidelity_warnings, fidelity_warnings_with};
-pub use crate::format::{
-    ASYMMETRIC_EXCEPTIONS, Detection, Format, FormatCaps, PrefixDetector, caps, detect, detect_prefix, from_extension, ftyp_brands,
-};
-pub use crate::image::{
-    ChannelLayout, CryptomatteBuffer, CryptomatteLayer, DecodeWarning, DeepChannel, DeepImage, ExrChannelInfo, ExrPartInfo, ExtraSample, Image,
-    MAX_EXTRA_SAMPLES, Metadata, SampleType, convert_samples,
-};
-pub use crate::inspection::{RasterColorType, RasterInspection, ToneClass, classify_tone, embedded_icc, inspect_raster};
+pub use crate::format::{ASYMMETRIC_EXCEPTIONS, Detection, Format, PrefixDetector, caps, detect, detect_prefix, from_extension, ftyp_brands};
+pub use crate::image::{ChannelLayout, DecodeWarning, DeepImage, ExrPartInfo, ExtraSample, Image, MAX_EXTRA_SAMPLES, Metadata, SampleType};
 pub use crate::options::{
-    DdsCompression, DdsOptions, DecodeOptions, DpxBits, EncodeOptions, ExrCompression, JpegFormat, Limits, PngCompression, PngStereo,
-    TIFF_PYRAMID_MIN, TiffCompression,
+    DdsCompression, DdsOptions, DecodeOptions, DpxBits, EncodeOptions, ExrCompression, JpegFormat, Limits, PngCompression, TIFF_PYRAMID_MIN,
+    TiffCompression,
 };
 pub use crate::orientation::{OrientSteps, exif_orientation, upright_exif, upright_xmp};
-pub use crate::resolution::{exif_resolution, export_exif, export_xmp, photoshop_resolution, xmp_resolution};
-pub use crate::resolution_probe::file_resolution;
-pub use crate::source_settings::{WebpEncoding, jpeg_quality, webp_encoding};
+pub use crate::resolution::{exif_resolution, export_exif, photoshop_resolution, xmp_resolution};
 pub use half::f16;
 
 use crate::codecs::{bmp, dds, dicom, dpx, exr, fits, heif, iff, jp2, jpeg, jpegls, jxl, pcx, png, pnm, tiff, via_image, webp, xpm};
@@ -195,26 +159,6 @@ fn finish_format(format: Format, bytes: &[u8], mut img: Image, opts: &DecodeOpti
     finish_decode(img, o, opts)
 }
 
-/// Decodes a PNG a group of rows at a time, for a caller that builds its own pixel storage and
-/// never needs the whole decoded image. `begin` gets the [`PngHeader`] once and returns whether to go on, then `rows(y0, data)`
-/// gets whole rows `y0..` (`group` of them, fewer in the last call; native-endian) in final order, holding exactly the
-/// samples [`decode`] would return. The result is the metadata, complete once the file is read.
-///
-/// `Ok(None)`, with no row delivered, means the rows can't be had in final order (an
-/// interlaced or animated PNG) or `begin` returned false: use [`decode_as_with`]. Damaged files fail as [`decode_as_with`]
-/// fails them, possibly after some rows. The limits are checked before the first row; the
-/// orientation is not applied, so [`PngExtras::orientation`] other than 1 is for the caller to
-/// handle (or to fall back to [`decode_as_with`], which turns the image upright).
-pub fn decode_png_rows<E: From<CodecError>>(
-    bytes: &[u8],
-    opts: &DecodeOptions,
-    group: u32,
-    begin: &mut dyn FnMut(&PngHeader) -> Result<bool, E>,
-    rows: &mut PngRowSink<'_, E>,
-) -> Result<Option<PngExtras>, E> {
-    png::decode_rows(bytes, &opts.limits, group, begin, rows)
-}
-
 /// The upright pixel size [`decode`] would return, read from the file's header without decoding
 /// pixels, for PNG, JPEG, TIFF (the page [`decode`] opens), WebP, OpenEXR (flat) and the GIF/BMP/TGA/ICO/QOI/HDR family. It runs the same header reads and size
 /// checks as the decoder (default [`Limits`]) and swaps the size for an orientation of 5–8 (EXIF,
@@ -244,12 +188,6 @@ pub fn probe_size(bytes: &[u8]) -> Result<(u32, u32), CodecError> {
     Ok(if (5..=8).contains(&o) { (h, w) } else { (w, h) })
 }
 
-/// Classify classic TIFF camera RAWs using LightCraft's historical bounded heuristic.
-/// This compatibility policy differs from the decoder's own RAW rejection policy.
-pub fn legacy_tiff_raw_hint(bytes: &[u8]) -> bool {
-    tiff::legacy_camera_raw(bytes)
-}
-
 /// A JPEG's frame as its header declares it, read without decoding pixels: the stored size, the
 /// layout [`decode`] returns, whether [`decode`] hands the file to its whole-coefficient
 /// decoder (arithmetic-coded, lossless or 12-bit frames), whose working set is several times the
@@ -266,42 +204,6 @@ pub struct JpegInfo {
     /// its components. Every block of every component at its own sampling, 64 16-bit values
     /// each; 0 for the frames it decodes a line of MCUs at a time.
     pub held_coefficients: u64,
-}
-
-/// [`JpegInfo`] of `bytes`; `None` without a readable frame of 1, 3 or 4 components.
-pub fn jpeg_info(bytes: &[u8]) -> Option<JpegInfo> {
-    jpeg::info(bytes)
-}
-
-/// Bytes of DCT coefficients to budget for a JPEG before decoding it: never less than
-/// [`JpegInfo::held_coefficients`] nor than the whole-picture estimate of every progressive
-/// frame header (SOF2, SOF6, SOF10, SOF14 at any precision, sampling clamped to 1..=4), and the
-/// costliest frame at the first size read when the header can't be followed. 0 without a
-/// readable frame. See the function body's rules for the precise charges.
-pub fn jpeg_worst_case_coefficients(bytes: &[u8]) -> u64 {
-    jpeg::worst_case_coefficients(bytes)
-}
-
-/// PCX's dimensions are available from its fixed-size header without decoding the RLE rows.
-pub fn pcx_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
-    codecs::pcx::dimensions(bytes)
-}
-
-/// The X11 color-name lookup used by XPM files, expressed as normalized sRGB.
-pub fn xpm_named_color_rgb(name: &str) -> Option<[f32; 3]> {
-    let rgb = codecs::xpm::exact_x11_name(name)?;
-    Some(rgb.map(|channel| f32::from(channel) / 255.0))
-}
-
-/// The colour table of a GIF's first frame (its Local Color Table, else the Global one) and the
-/// entry its Graphic Control Extension makes transparent, read without decoding pixels.
-pub fn gif_palette(bytes: &[u8]) -> Option<(Vec<[u8; 3]>, Option<u8>)> {
-    crate::codecs::gif_palette::palette(bytes)
-}
-
-/// Returns the embedded colour table for an indexed BMP, if it has one.
-pub fn bmp_palette(bytes: &[u8]) -> Result<Option<Vec<[u8; 3]>>, CodecError> {
-    via_image::bmp_palette(bytes)
 }
 
 /// Encodes `indices` (row-major, one byte per pixel) as an 8-bit palette BMP with the colour
@@ -338,24 +240,6 @@ pub fn tiff_info(bytes: &[u8]) -> Result<TiffInfo, CodecError> {
 pub fn decode_tiff_page(bytes: &[u8], page: usize, opts: &DecodeOptions) -> Result<Image, CodecError> {
     let img = tiff::decode_page(bytes, Some(page), &opts.limits)?;
     finish_decode(img, tiff::orientation(bytes, Some(page)), opts)
-}
-
-/// Decodes every frame of a GIF (a still GIF yields one), each a full RGBA8 picture of the
-/// logical screen with its delay. [`decode`] keeps the first frame only. See
-/// [`MAX_GIF_FRAMES`] and `opts.limits` for what is refused.
-pub fn decode_gif_frames(bytes: &[u8], opts: &DecodeOptions) -> Result<Vec<AnimationFrame>, CodecError> {
-    crate::codecs::gif_frames::decode(bytes, opts)
-}
-
-/// Decodes every frame of a WebP (a still one yields one frame with a 0 delay, as [`decode`]
-/// reads it), each a full picture of the canvas with its duration and the file's ICC profile.
-/// [`decode`] keeps the first frame only. See [`MAX_GIF_FRAMES`] and `opts.limits` for what is
-/// refused.
-pub fn decode_webp_frames(bytes: &[u8], opts: &DecodeOptions) -> Result<Vec<AnimationFrame>, CodecError> {
-    match crate::codecs::webp::decode_frames(bytes, &opts.limits)? {
-        Some(frames) => Ok(frames),
-        None => Ok(vec![AnimationFrame { image: decode_as_with(Format::WebP, bytes, opts)?, delay_ms: 0 }]),
-    }
 }
 
 /// Whether `bytes` is an animated WebP of more than one frame (which [`decode`] opens as its
@@ -405,24 +289,6 @@ pub fn tiff_orientation(bytes: &[u8]) -> u16 {
     tiff::orientation(bytes, None)
 }
 
-/// The Orientation (1–8) of page `page` (an index into [`tiff_info`]'s `pages`); 1 when it is
-/// absent, malformed or out of range, or the page does not exist.
-pub fn tiff_page_orientation(bytes: &[u8], page: usize) -> u16 {
-    tiff::orientation(bytes, Some(page))
-}
-
-/// The EXIF block (`Metadata::exif`) of a camera raw built on TIFF (NEF, ARW, CR2, DNG,
-/// Panasonic RW2), for the image developed from it: IFD0's descriptive tags (make, model,
-/// date…) and the Exif and GPS directories, as a TIFF opens with. Orientation is not part of
-/// it, nor the Exif directory's pixel dimensions (the sensor's or the preview's size). When those
-/// were all its Exif directory held, the block is IFD0's tags alone, so the camera's make and
-/// model are still kept. `None` when the file is not built on a classic TIFF stream or has none
-/// of these tags.
-pub fn raw_exif(bytes: &[u8]) -> Option<Vec<u8>> {
-    let dirs = crate::codecs::tiff_exif::read_raw(bytes).filter(|d| d.has_directories() || !d.ifd0.is_empty())?;
-    Some(crate::codecs::tiff_exif::block(&dirs))
-}
-
 /// The limits check and the orientation, shared by every decoder.
 fn finish_decode(img: Image, o: u16, opts: &DecodeOptions) -> Result<Image, CodecError> {
     let l = &opts.limits;
@@ -451,29 +317,6 @@ pub fn exr_info(bytes: &[u8], limits: &Limits) -> Result<Vec<ExrPartInfo>, Codec
 /// Deep parts stay with [`decode_deep_exr`]; a file that has any is refused here.
 pub fn decode_exr_part(bytes: &[u8], part: usize, opts: &DecodeOptions) -> Result<Image, CodecError> {
     let img = exr::decode_part(bytes, part, &opts.limits)?;
-    finish_decode(img, 1, opts)
-}
-
-/// Lists every Cryptomatte layer of an EXR file (specification 1.2: object/material IDs
-/// with coverage, as written by Arnold, V-Ray, Redshift, Mantra/Karma and Cycles) from the
-/// headers alone: name, metadata key, channels and the parsed embedded manifest. The
-/// samples come from [`decode_cryptomatte`]; names hash to IDs with [`cryptomatte_id`].
-pub fn cryptomatte_layers(bytes: &[u8], limits: &Limits) -> Result<Vec<CryptomatteLayer>, CodecError> {
-    codecs::exr_cryptomatte::layers(bytes, limits)
-}
-
-/// Decodes the samples of the Cryptomatte layer called `layer_name` (a
-/// [`CryptomatteLayer::name`]): per pixel its (ID, coverage) pairs, coverage above zero,
-/// sorted by descending coverage.
-pub fn decode_cryptomatte(bytes: &[u8], layer_name: &str, limits: &Limits) -> Result<CryptomatteBuffer, CodecError> {
-    codecs::exr_cryptomatte::decode(bytes, layer_name, limits)
-}
-
-/// Decodes the named channels of one part (exact names as the file stores them, e.g.
-/// `diffuse.R`) into an image: R/G/B (plus A when named) give Rgba, a lone Y gives Gray.
-/// This renders a channel group without the part's other channels in the way.
-pub fn decode_exr_channels(bytes: &[u8], part: usize, names: &[&str], opts: &DecodeOptions) -> Result<Image, CodecError> {
-    let img = exr::decode_channels(bytes, part, names, &opts.limits)?;
     finish_decode(img, 1, opts)
 }
 
@@ -520,9 +363,8 @@ pub fn encode(image: &Image, format: Format, opts: &EncodeOptions) -> Result<Vec
         Format::Iff => iff::encode(image, plan),
         Format::JpegLs => jpegls::encode(image, plan),
         Format::OpenExr => exr::encode(image, plan, opts),
-        Format::Heif => Err(CodecError::unsupported(format, "encoding is not available in this build")),
+        Format::Heif | Format::Jxl => Err(CodecError::unsupported(format, "encoding is not available in this build")),
         Format::Jp2 => Err(CodecError::unsupported(format, "JPEG 2000 is import-only; save as PNG or TIFF instead")),
-        Format::Jxl => jxl::encode(image, plan),
         // The `image` crate leaves a BMP's resolution fields 0; Photoshop fills them in. They are
         // part of the header, not metadata, so they are written whatever `embed_metadata` says.
         Format::Bmp => via_image::encode(format, image, plan, opts).map(|mut bytes| {

@@ -16,14 +16,12 @@ default = []
 
 [dependencies]
 craft-dds = { workspace = true }
-crc32fast = "1.5"
 thiserror = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "gif", "bmp", "tga", "ico", "qoi", "hdr"] }
 png = "0.18"
 tiff = { version = "0.11", default-features = false, features = ["deflate", "fax", "jpeg", "lzw"] }
 exr = { version = "1.73", default-features = false }
 half = "2"
-serde_json = { workspace = true }
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs", "runtime_detection"] }
 image-webp = "0.2"
 zune-jpeg = "0.5"
@@ -31,8 +29,6 @@ zune-core = "0.5"
 jpeg-encoder = "0.6"
 craft-jpeg = { workspace = true }
 craft-metadata = { workspace = true }
-craft-tiff = { workspace = true, features = ["plain-rgba16"] }
-zune-jpegxl = { version = "=0.5.2", default-features = false, features = ["std"] }
 hayro-jpeg2000 = { version = "=0.3.5", default-features = false, features = ["std", "simd"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -46,6 +42,3 @@ proptest = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff"] }
 sha2 = { version = "0.10", default-features = false, features = ["std"] }
 craft-media-testkit = { workspace = true }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-jxl-oxide = { version = "=0.12.6", default-features = false, features = ["rayon"] }

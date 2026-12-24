@@ -51,7 +51,6 @@ craft-image-codecs = { git = "https://github.com/storytold/craft-libs", rev = "<
 | OpenEXR | yes | yes | F16, F32 | Y, YA, RGB, RGBA | yes | no | no | no | no | no | no | `exr` |
 | Radiance HDR | yes | yes | F32 | RGB | no | no | no | no | no | no | yes (RGBE) | `image` |
 | FITS | yes | yes | U8, U16, F32 | Gray, RGB | no | no | no | no | no | yes (header cards) | no | built in |
-| JPEG XL (.jxl) | **no** (see #2868) | yes | U8, U16 | Gray, RGB, RGBA (GrayA expands to RGBA) | yes | no (bare codestream) | no | no | no | no | no | `zune-jpegxl` |
 | DPX | yes | yes | U8, U16 (10/12-bit code values read and written exactly through U16) | Gray, RGB, RGBA | yes | no | no | no | no | DPX header fields only (creator, project, copyright, creation time, transfer, colorimetric, frame position, frame rate, time code) | no | built in |
 | Cineon | yes | yes | U16 (10-bit code values read and written exactly through U16) | Gray, RGB | no | no | no | no | no | no | no | built in |
 | DICOM | yes | **no** | U8, U16 | Gray, RGB | no | no | no | no | no | no | n/a | built in |
@@ -71,23 +70,12 @@ the encode plan, and `fidelity_warnings` reports the conversion when it loses in
 `Image::convert` applies the same ICC rule: it keeps the profile only when the colour model stays
 the same.
 
-Palette BMP and PNG pixels decode as RGB(A) in `Image`; `bmp_palette` and `png_palette` expose the
-embedded table (and a PNG's transparent entry) so `photocraft-io` can open them in Indexed Color mode.
-`bmp_palette` returns the colours the header declares, not the decoder's 256-entry padding.
-`encode_bmp_indexed` writes the inverse: indices plus a table as an 8-bit palette BMP;
-`encode_bmp_indexed_with_dpi` also writes a resolution in the header.
+Palette BMP and PNG pixels decode as RGB(A) in `Image`.
 
 ## Documented asymmetries and limitations
 
-* **JPEG XL export.** Writes lossless 8/16-bit bare codestreams with `zune-jpegxl`.
-  Native layouts are Gray, RGB and RGBA. GrayA is expanded to RGBA at the
-  original depth. For 16-bit RGBA (including expanded GrayA), we correct
-  zune-jpegxl 0.5.2's extra-channel header, which otherwise describes the
-  16-bit alpha samples as 8-bit. This preserves alpha precision; the independent
-  jxl-oxide decoder test checks the actual gray and alpha samples. The expansion
-  is not a native GrayA layout. No ICC, EXIF, XMP or DPI container boxes are written; the
-  document pipeline converts tagged images to sRGB and reports metadata loss.
-  JPEG XL files are not read.
+* **JPEG XL** is recognised, and decoding returns `CodecError::Unsupported`. It is listed in
+  `ASYMMETRIC_EXCEPTIONS`.
 
 * **DDS** (through [`craft-dds`](../dds/README.md), whose `DdsCompression` and `DdsOptions` are
   re-exported). The top mip level of a 2D texture: uncompressed pixels described by channel masks
@@ -191,13 +179,7 @@ embedded table (and a PNG's transparent entry) so `photocraft-io` can open them 
   `DecodeWarning::MoreFrames` / `MorePages` in `Image::warnings`, with the total when the file
   states it (frames and TIFF directories are counted without decoding them; reduced-resolution
   TIFF directories and transparency masks are not pages). Any TIFF page can still be opened
-  with `decode_tiff_page` (and `photocraft_io::import_tiff_page`). Every frame of a GIF comes
-  from `decode_gif_frames`: each frame composited onto the logical screen with the disposal
-  methods applied, as RGBA8 with its delay in milliseconds, within `Limits` and
-  `MAX_GIF_FRAMES`. Every frame of an animated WebP comes from `decode_webp_frames` the same
-  way, composited onto its canvas, with its duration in milliseconds and the file's ICC profile.
-  The video-layer commands use both (`photocraft_io::import_gif_frames`,
-  `photocraft_io::import_webp_frames`).
+  with `decode_tiff_page` (and `photocraft_io::import_tiff_page`).
 * **EXIF in TIFF** is stored as a sub-IFD rather than a blob, so it is not preserved yet.
   `caps.exif = false` for TIFF, and a warning is raised.
 * **Orientation** (EXIF tag 274 in JPEG, PNG `eXIf` and WebP; the decoded page's tag in TIFF and
@@ -220,11 +202,6 @@ embedded table (and a PNG's transparent entry) so `photocraft-io` can open them 
   the EXIF and XMP resolution are rewritten to the image's (`export_exif`, `export_xmp`): the
   RATIONAL values in place, ResolutionUnit set to 2, an entry that can't be rewritten removed
   from IFD0 without moving any other data. IFD1 (the thumbnail's) is left as it is.
-* **Resolution without decoding** (module `resolution_probe`): `file_resolution(bytes)` reads
-  the pixels per inch a JPEG, PNG, WebP, BMP or classic TIFF records from its headers alone, for
-  placing a picture at its physical size before (or without) decoding it. JPEG, PNG, WebP and
-  TIFF answer as `decode` would; BMP reads the info header's pixels per metre. Values outside
-  1–100 000 ppi count as none.
 * **JPEG**
   * 8-bit only. Neither decoder backend supports 12-bit.
   * A file cut off inside its image data decodes leniently (a baseline JPEG's missing rows come
@@ -283,12 +260,6 @@ embedded table (and a PNG's transparent entry) so `photocraft-io` can open them 
   * Reads at full resolution, from the data window.
   * Channel names are matched by suffix, so `layer.R` counts as `R`.
   * Subsampled channels are unsupported.
-  * Cryptomatte layers (specification 1.2, as written by Arnold, V-Ray, Redshift, Mantra/Karma
-    and Cycles) are listed and decoded structurally: `cryptomatte_layers` reads the header
-    attributes, channels and embedded manifest without pixels, `decode_cryptomatte` returns the
-    per-pixel (ID, coverage) pairs, and `cryptomatte_id`/`cryptomatte_key`/`cryptomatte_preview_color`
-    hash names to IDs the way the reference implementation does (official test vectors in the
-    test suite).
   * Deep data (scanlines or single-level tiles, compressed NONE, RLE or ZIPS) opens as a flat
     image: each pixel's samples are composited into one, with
     `DecodeWarning::DeepFlattened` because per-pixel depth is not kept. Deep ZIP (16-line
@@ -310,8 +281,7 @@ PNG also bounds the aggregate decoded text and XMP (UTF-8 keywords and values) b
 including chunks after IDAT. This budget is separate from pixels, not a total process-memory cap.
 `Image::to_rgba_f32(&limits)` checks its output buffer against the same `Limits` and returns
 `CodecError::LimitExceeded` before allocating when the RGBA f32 copy would exceed them.
-PNG `cICP` and `cLLI` values are retained as image color metadata. `encode_png_pq` writes linear-light
-Rec. 2020 RGB as 16-bit BT.2100 PQ, with measured content-light levels and the required chunks.
+PNG `cICP` and `cLLI` values are retained as image color metadata.
 
 ## Tests
 

@@ -74,11 +74,6 @@ fn camera_raw(b: &[u8]) -> bool {
     camera_raw_mode(b, false)
 }
 
-/// The older LightCraft RAW/TIFF classification policy, sharing this bounded directory walk.
-pub(crate) fn legacy_camera_raw(b: &[u8]) -> bool {
-    camera_raw_mode(b, true)
-}
-
 fn camera_raw_mode(b: &[u8], legacy: bool) -> bool {
     if legacy && b.get(8..10) == Some(b"CR") {
         return true;
@@ -257,11 +252,6 @@ macro_rules! custom_colortype {
 
 use PhotometricInterpretation as PI;
 
-/// Encode plain classic RGBA16 TIFF for callers that need the legacy file layout.
-pub fn encode_plain_rgba16(width: u32, height: u32, samples: &[u16]) -> Result<Vec<u8>, CodecError> {
-    craft_tiff::plain::encode_rgba16(width, height, samples).map_err(|error| CodecError::encode(F, error))
-}
-
 mod bands;
 mod decode;
 mod encode;
@@ -274,7 +264,7 @@ pub(crate) use encode::encode;
 #[cfg(test)]
 use encode::{Extras, try_with_capacity};
 use tags::F;
-pub use tags::{PhotoshopTags, photoshop_tags, writes_little_endian};
+pub use tags::{photoshop_tags, writes_little_endian};
 custom_colortype!(GrayA8, u8, PI::BlackIsZero, &[8, 8], &[SampleFormat::Uint; 2], int);
 custom_colortype!(GrayA16, u16, PI::BlackIsZero, &[16, 16], &[SampleFormat::Uint; 2], int);
 custom_colortype!(GrayA32F, f32, PI::BlackIsZero, &[32, 32], &[SampleFormat::IEEEFP; 2], float);
