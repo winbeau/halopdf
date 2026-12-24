@@ -333,3 +333,47 @@ fn any_paragraph_can_be_justified() {
         }
     }
 }
+
+/// Words that get shorter or longer leave all rows but the last at the edge, also where no word of the next row has room on the
+/// one that changed, and so after one more change.
+#[test]
+fn rows_reach_the_edge_after_a_change_of_their_words() {
+    for by in [By::Moves, By::Spacing] {
+        for steps in [[("had asked", "asked"), ("yearly", "whole yearly")], [("on Monday", "today"), ("members", "many members")]] {
+            let mut doc = open(latin_page(&latin(by, &LATIN, 640.0)));
+            let first = rows(&doc, 0)[0].left;
+            for (old, new) in steps {
+                let case = format!("{by:?}, {old} to {new}");
+                let draft = text_blocks(&doc, 0).unwrap()[0].editor_text.replacen(old, new, 1);
+                rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+                doc = open(saved(&doc));
+                let is = stretched(&doc, 0, &case);
+                assert_eq!(letters(&is.iter().map(|row| row.text.as_str()).collect::<String>()), letters(&draft), "{case}");
+                assert!(is.iter().all(|row| (row.left - first).abs() < 1.5), "{case}: {is:#?}");
+            }
+        }
+    }
+}
+
+/// A row whose words were set closer to end at the edge isn't parted when a row is put in below the paragraph.
+#[test]
+fn rows_set_closer_stay_whole_when_a_row_is_put_in() {
+    let own = [
+        "The committee met on Monday and read all",
+        "of the yearly report. Two of its members had",
+        "asked for more time before it was",
+        "decided on Tuesday.",
+    ];
+    for by in [By::Moves, By::Spacing] {
+        for more in ["\n", "\nAnd more."] {
+            let mut doc = open(latin_page(&latin(by, &own, 640.0)));
+            let was = rows(&doc, 0);
+            let draft = text_blocks(&doc, 0).unwrap()[0].editor_text.clone() + more;
+            rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+            let is = rows(&open(saved(&doc)), 0);
+            let first = |rows: &[Row]| rows.iter().take(4).map(|row| row.text.trim().to_owned()).collect::<Vec<_>>();
+            assert_eq!(first(&is), first(&was), "{by:?} {more:?}");
+            assert_eq!(is.len(), 4 + usize::from(more.len() > 1), "{by:?} {more:?}: {is:#?}");
+        }
+    }
+}

@@ -67,3 +67,41 @@ fn text_that_runs_over_other_text_is_told_while_it_does() {
     assert_eq!(text(&h), "Centred title with");
     assert!(h.query_by_label(NOTE).is_none(), "it fits again");
 }
+
+const OFFER: &str = "Move what is below down";
+
+/// The rows of the page, as the text and where its baseline is.
+fn rows(h: &Harness<'static, HaloPdfApp>) -> Vec<(String, f64)> {
+    let view = &h.state().views[0];
+    let lines = h.state().session.get(view.id).unwrap().text_lines(0);
+    lines.iter().map(|line| (line.text.clone(), line.baseline()[1])).collect()
+}
+
+#[test]
+fn one_press_makes_room_below_a_text_that_got_longer() {
+    let mut h = editing_title();
+    let body = |h: &Harness<'static, HaloPdfApp>| {
+        rows(h).into_iter().filter(|(text, _)| text.starts_with("Body") || text.starts_with("for a")).collect::<Vec<_>>()
+    };
+    let before = body(&h);
+    assert!(h.query_by_label(OFFER).is_none(), "nothing is in the way yet");
+    crate::support::input::type_text(&mut h, LONG.strip_prefix("Centred title").unwrap());
+    h.run_steps(3);
+    let offer = h.get_by_label(OFFER).rect().center();
+    crate::support::input::click_at(&mut h, offer, crate::support::input::Button::Primary);
+    h.run_steps(4);
+    // The title is on the page, and the paragraph below it further down, both rows as far.
+    assert!(h.state().views[0].session.line_editor.is_none(), "the press applies the text");
+    let after = body(&h);
+    assert_eq!(before.iter().map(|row| &row.0).collect::<Vec<_>>(), after.iter().map(|row| &row.0).collect::<Vec<_>>());
+    let down: Vec<f64> = before.iter().zip(&after).map(|(a, b)| a.1 - b.1).collect();
+    assert!(down[0] > 15.0 && (down[0] - down[1]).abs() < 0.01, "{down:?}");
+    let titles: Vec<_> = rows(&h).into_iter().filter(|(text, _)| !text.starts_with("Body") && !text.starts_with("for a")).collect();
+    assert_eq!(titles.iter().map(|row| row.0.trim()).collect::<Vec<_>>().join(" "), LONG);
+    assert!(titles.iter().all(|row| row.1 > after[0].1 + 10.0), "{titles:?} over {after:?}");
+    // It is one step to undo.
+    assert!(h.execute("edit.undo"));
+    h.run_steps(4);
+    assert_eq!(body(&h), before);
+    assert!(rows(&h).iter().any(|(text, _)| text == "Centred title"));
+}

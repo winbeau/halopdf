@@ -395,7 +395,7 @@ impl HaloPdfApp {
                 let message = if matches!(edit, Edit::MoveObjects { .. }) {
                     crate::object_ui::move_error(&e)
                 } else {
-                    crate::object_ui::hidden_text(&e).map_or_else(|| e.to_string(), str::to_owned)
+                    crate::object_ui::hidden_text(&e).or_else(|| crate::edit_text_ui::refusal(&e)).map_or_else(|| e.to_string(), str::to_owned)
                 };
                 let text = crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &crate::i18n::edit_label(&label)), ("e", &message)]);
                 self.last_edit_refusal = Some(text.clone());

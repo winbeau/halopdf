@@ -306,12 +306,28 @@ fn ownership(strength: &[f32], (faint, strong): (f32, f32), line: Box4, (w, h): 
         let small = (part.bottom - part.top).max(0.6 * (part.right - part.left)) <= 0.35 * (bottom - top);
         small && standing(row).any(|letter| near(&letter))
     };
+    // A comma hangs from the line. In one of digits, or of capitals, nothing else reaches as low.
+    let tail = |part: &Part| {
+        let high = bottom - top;
+        let small = (part.bottom - part.top).max(0.6 * (part.right - part.left)) <= 0.5 * high;
+        let hangs = part.top >= row && part.top < bottom - 0.05 * high && part.bottom <= bottom + 0.35 * high;
+        small && hangs && 2 * part.pixels.iter().filter(|i| across(**i)).count() >= part.pixels.len()
+    };
+    // The rule between two cells runs on above and below the line, where no letter of it does.
+    let beyond = 0.3 * (bottom - top);
+    let run = (top - beyond).max(0.0) as usize..((bottom + beyond).ceil() as usize).min(h);
+    let ruled: Vec<bool> = (0..w)
+        .map(|x| {
+            let inked = |y: usize| (x.saturating_sub(1)..=(x + 1).min(w - 1)).any(|x| core(y * w + x));
+            !run.is_empty() && run.clone().all(inked)
+        })
+        .collect();
     for part in &parts {
         let held = part.pixels.iter().filter(|i| inside(**i)).count() as f32 / part.pixels.len() as f32;
         // Letters of two lines that touch, or a rule through the line, are the line's where the
         // line is; anything smaller is all the line's or none of it.
         for i in &part.pixels {
-            let ours = if whole(part) { held >= 0.8 || dot(part) } else { inside(*i) };
+            let ours = if whole(part) { held >= 0.8 || dot(part) || tail(part) } else { inside(*i) && !ruled[i % w] };
             owner[*i] = if ours { 1 } else { 2 };
         }
     }

@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use halopdf_render::{PageRenderer, RenderConfig, RenderPool, RenderRequest, RenderedPage};
+use halopdf_cos::Object;
+use halopdf_edit::text::{DraftRow, TextEditLayout};
+use halopdf_render::{PageRenderer, RenderConfig, RenderPool, RenderRequest, RenderedPage, Tile};
 
 use crate::{Document, guard};
 
@@ -20,6 +22,51 @@ impl TextEditPreview {
 
     pub fn render_background(&self, scale: f32) -> Result<RenderedPage, String> {
         render_one(&self.bytes, &self.config, self.page, scale)
+    }
+}
+
+/// A paragraph as a draft of it will be on the page ([`Document::text_draft`]).
+pub struct DraftPreview {
+    pub layout: TextEditLayout,
+    /// Its rows from top to bottom, as the page is seen: points from its left and top, so a row's `top` is less than its
+    /// `bottom`. None on a turned page, for turned text and where the letters can't be told apart.
+    pub rows: Vec<DraftRow>,
+    /// A page as large, with only the paragraph on it.
+    bytes: Arc<Vec<u8>>,
+    config: RenderConfig,
+    size: [f32; 2],
+}
+
+impl DraftPreview {
+    /// The most device pixels a picture may have on a side: a tile of the renderer.
+    const MAX_DRAWN: f32 = 4096.0;
+
+    /// The paragraph at `scale` (device pixels per point) on nothing, and which of the page's pixels these are: those it may
+    /// show on that are inside `within`. Fast enough for every letter that is typed.
+    pub fn draw(&self, scale: f32, within: Option<Tile>) -> Option<(Tile, RenderedPage)> {
+        let [left, bottom, right, top] = self.layout.draft_rect.map(|r| r.map(|v| v as f32))?;
+        let (wide, high) = (right - left, top - bottom);
+        let ends = self.rows.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, row| {
+            let ends = [row.left, row.cells.last().map_or(row.left, |cell| cell[1])].map(|v| v as f32);
+            [b[0].min(ends[0]), b[1].min(row.top as f32), b[2].max(ends[1]), b[3].max(row.bottom as f32)]
+        });
+        // Letters reach over the box of their row a little.
+        let over = 0.5 * high.min(wide).clamp(4.0, 40.0);
+        let area = [ends[0] - over, ends[1] - over, ends[2] + over, ends[3] + over];
+        let [mut x0, mut y0, mut x1, mut y1] =
+            [area[0].max(0.0), area[1].max(0.0), area[2].min(self.size[0]), area[3].min(self.size[1])].map(|v| v * scale);
+        if let Some(Tile { x, y, w, h }) = within {
+            (x0, y0) = (x0.max(x as f32), y0.max(y as f32));
+            (x1, y1) = (x1.min(x as f32 + w as f32), y1.min(y as f32 + h as f32));
+        }
+        let [x0, y0, x1, y1] = [x0.floor(), y0.floor(), x1.ceil(), y1.ceil()];
+        if !((1.0..=Self::MAX_DRAWN).contains(&(x1 - x0)) && (1.0..=Self::MAX_DRAWN).contains(&(y1 - y0))) {
+            return None;
+        }
+        let tile = Tile { x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32 };
+        let request = RenderRequest { page: 0, tile: Some(tile), scale, ..Default::default() };
+        let out = guard(|| PageRenderer::new(self.bytes.clone(), self.config.clone()).render(request)).ok()?;
+        out.error.is_none().then_some((tile, out))
     }
 }
 
@@ -116,6 +163,48 @@ impl Document {
         guard(|| {
             let editor = self.editor.as_ref().ok_or("the document can't be read")?;
             halopdf_edit::text::text_edit_layout(&editor.cos, page, block, text, style).map_err(|e| e.to_string())
+        })?
+    }
+
+    /// Paragraph `block` of `page` as the page will have it once `text`, formatted by `style`, is applied: where its letters go
+    /// and how it looks. Changes nothing.
+    pub fn text_draft(&self, page: usize, block: usize, text: &str, style: &halopdf_edit::BlockStyle) -> Result<DraftPreview, String> {
+        guard(|| {
+            let editor = self.editor.as_ref().ok_or("the document can't be read")?;
+            let info = self.info.pages.get(page).ok_or("there is no such page")?;
+            let draft = halopdf_edit::text::text_draft(&editor.cos, page, block, text, style).map_err(|e| e.to_string())?;
+            let source = halopdf_model::page_at(&editor.cos, page).ok_or("there is no such page")?;
+            // A page of the same boxes, so that the paragraph is at the same pixels.
+            let mut alone = halopdf_create::blank(100.0, 100.0, 1).map_err(|e| e.to_string())?;
+            let resources = halopdf_organize::import_value(&mut alone, &draft.document, &Object::Dict(draft.resources)).map_err(|e| e.to_string())?;
+            let content = alone.add(Object::Stream(halopdf_cos::Stream::flate(Default::default(), &draft.content)));
+            let own = halopdf_model::page_at(&alone, 0).ok_or("the draft has no page")?.obj;
+            alone
+                .update_dict(own, |d| {
+                    for key in [b"MediaBox".as_slice(), b"CropBox", b"Rotate", b"UserUnit"] {
+                        if let Some(value) = source.dict.get(key) {
+                            d.set(key.to_vec(), Object::clone(&editor.cos.resolve(value)));
+                        }
+                    }
+                    d.set(b"Resources".to_vec(), resources);
+                    d.set(b"Contents".to_vec(), Object::Ref(content));
+                })
+                .map_err(|e| e.to_string())?;
+            let bytes = Arc::new(halopdf_cos::write_full(&alone, &halopdf_cos::SaveOptions::default()).map_err(|e| e.to_string())?);
+            let seen = |row: DraftRow| {
+                let [left, top] = info.user_to_view_f64(row.left, row.top);
+                let [_, bottom] = info.user_to_view_f64(row.left, row.bottom);
+                let cells = row.cells.iter().map(|cell| cell.map(|x| info.user_to_view_f64(x, row.bottom)[0])).collect();
+                DraftRow { cells, left, bottom, top, ..row }
+            };
+            let rows = if info.rotation % 360 == 0 { draft.rows.into_iter().map(seen).collect() } else { Vec::new() };
+            let config = RenderConfig {
+                reading_colors: self.config.reading_colors,
+                system_fonts: self.config.system_fonts,
+                transparent: true,
+                ..RenderConfig::default()
+            };
+            Ok(DraftPreview { layout: draft.layout, rows, bytes, config, size: [info.width, info.height] })
         })?
     }
 

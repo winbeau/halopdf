@@ -4,8 +4,8 @@
 //! that document has changed since.
 
 use super::{
-    BlockStyle, Document, EditError, LineEdit, MAX_TYPE3_GLYPHS, TextBlock, TextEditLayout, TextLine, group_blocks, layout_draft, rewrite_block_from,
-    text_lines,
+    BlockStyle, Document, EditError, LineEdit, MAX_TYPE3_GLYPHS, TextBlock, TextEditLayout, TextLine, group_blocks, layout_draft, make_room,
+    rewrite_block_from, text_lines,
 };
 
 /// One paragraph being edited: the document as it was opened, and the page's lines then.
@@ -69,6 +69,19 @@ impl TextSession {
         }
         // A change that turns out to have no room is refused after its fonts were added.
         let mut trial = doc.clone();
+        if style.room {
+            let style = BlockStyle { room: false, ..style.clone() };
+            let [left, bottom, right, _] = self.source.rect;
+            let grown = self.layout(text.unwrap_or(&self.source.editor_text), &style)?.draft_rect.map_or(0.0, |r| bottom - r[1]);
+            make_room(&mut trial, self.page, bottom, grown, [left, right])?;
+            let moved = TextSession::open(&trial, self.page, self.block)?;
+            if moved.source.editor_text != self.source.editor_text {
+                return Err(EditError::Invalid("what is below the paragraph can't be moved by itself".into()));
+            }
+            let edit = moved.commit_with_limit(&mut trial, text, &style, max_glyphs)?;
+            *doc = trial;
+            return Ok(edit);
+        }
         let edit = rewrite_block_from(&mut trial, self.page, self.lines.clone(), self.block, text, style, max_glyphs)?;
         *doc = trial;
         Ok(edit)

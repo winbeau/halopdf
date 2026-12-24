@@ -251,28 +251,38 @@ impl Page<'_> {
     }
 
     pub(super) fn show(&self, rows: &[&str]) -> Vec<u8> {
+        self.show_at(rows, &vec![60.0; rows.len()])
+    }
+
+    /// The page with each of `rows` where `lefts` says it starts.
+    pub(super) fn show_at(&self, rows: &[&str], lefts: &[f64]) -> Vec<u8> {
         let chars = if self.chars.is_empty() { rows.concat() } else { self.chars.to_owned() };
         let mut content = format!("q {} cm\n", self.turned);
         // LaTeX moves from row to row in one text object, the others start each at its place.
         if self.writer == Writer::Latex {
-            content.push_str(&format!("BT /F1 {SIZE} Tf 60 700 Td "));
+            content.push_str(&format!("BT /F1 {SIZE} Tf {} 700 Td ", lefts[0]));
         }
         for (i, row) in rows.iter().enumerate() {
             let shown = array(self.writer, row, self.spread.get(i).copied().unwrap_or(0.0));
             content.push_str(&match self.writer {
                 Writer::Latex if i == 0 => shown,
-                Writer::Latex => format!("0 -{LEADING} Td {shown}"),
-                _ => format!("BT /F1 {SIZE} Tf 1 0 0 1 60 {} Tm {shown}ET\n", 700.0 - LEADING * i as f64),
+                Writer::Latex => format!("{} -{LEADING} Td {shown}", lefts[i] - lefts[i - 1]),
+                _ => format!("BT /F1 {SIZE} Tf 1 0 0 1 {} {} Tm {shown}ET\n", lefts[i], 700.0 - LEADING * i as f64),
             });
         }
         content.push_str(if self.writer == Writer::Latex { "ET\nQ" } else { "Q" });
+        self.with_content(&content, &chars)
+    }
+
+    /// A page that `content` draws, whose font has `chars`.
+    pub(super) fn with_content(&self, content: &str, chars: &str) -> Vec<u8> {
         let mut objects = vec![
             b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
             b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
             stream("", content.as_bytes()),
         ];
-        objects.extend(font_objects(self.writer, self.font, &chars));
+        objects.extend(font_objects(self.writer, self.font, chars));
         let (mut out, mut offsets) = (b"%PDF-1.7\n".to_vec(), Vec::new());
         for (i, body) in objects.iter().enumerate() {
             offsets.push(out.len());
@@ -340,7 +350,7 @@ pub(super) fn advance(text: &str, by: f64) -> f64 {
 }
 
 /// The page with `old` changed to `new`, what the edit says, and the text the page has then.
-fn edited(page: Vec<u8>, old: &str, new: &str) -> (Vec<u8>, Option<String>, String) {
+pub(super) fn edited(page: Vec<u8>, old: &str, new: &str) -> (Vec<u8>, Option<String>, String) {
     let mut doc = Document::open(Arc::new(page)).unwrap();
     let blocks = text_blocks(&doc, 0).unwrap();
     assert_eq!(blocks.len(), 1, "{blocks:?}");
@@ -451,37 +461,6 @@ fn in_a_process_with_the_font() {
                 _ => assert_eq!(told.as_deref(), Some("Arial Type3")),
             }
             assert!(apart < 0.08, "{writer:?}: {apart}");
-        }
-    }
-}
-
-/// A row that gets longer than the column goes on in a row of its own. The rows below move down as they
-/// are, and all letters keep their shape and what stands between them.
-#[test]
-fn a_row_without_room_goes_on_below_and_no_letter_changes() {
-    let new = "Monday, on Tara or on Wyatt";
-    for writer in WRITERS {
-        for turned in [UPRIGHT, TURNED] {
-            for even in [false, true] {
-                let edge = advance(ROWS[1], 0.0) + 15.0;
-                let spread = |row: &str| (edge - advance(row, 0.0)) / row.matches(' ').count() as f64 / SIZE * 1000.0;
-                let spreads = if even { [spread(ROWS[0]), spread(ROWS[1]), 0.0] } else { [0.0; 3] };
-                let page = Page { turned, spread: spreads, ..Page::new(writer) }.show(&ROWS);
-                let was = Print::of(page.clone());
-                let (saved, told, text) = edited(page, "Monday", new);
-                let case = format!("{writer:?} {turned} {even}");
-                assert_eq!((told, text), (None, ROWS.join(" ").replace("Monday", new)), "{case}");
-                let is = Print::of(saved);
-                for row in [1.0, 2.0] {
-                    let (a, b) = (was.part((0.0, 590.0, row), turned), is.part((0.0, 590.0, row + 1.0), turned));
-                    // The renderer rounds a place 26 points lower a little differently.
-                    assert_eq!(differ(&a, &b, 1), 0, "{case}: row {row} is as it was, one row down");
-                }
-                if !even {
-                    let before = (0.0, 60.0 + advance("The committee met on Monday", 0.0) - 1.0, 0.0);
-                    assert_eq!(differ(&was.part(before, turned), &is.part(before, turned), 0), 0, "{case}: the letters before the change");
-                }
-            }
         }
     }
 }

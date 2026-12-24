@@ -14,9 +14,10 @@
 //! without being reported. A word wider than the width stays whole, past the box.
 //!
 //! A match is left alone, and counted, when it runs from one paragraph into the next, lies in
-//! invisible text over a scan, would need another font (the paragraph's own can't draw the new
-//! text, see [`halopdf_edit::LineEdit::substituted`]) or is not page text the paragraphs hold
-//! (a form field, a comment, text drawn inside a form XObject). Each paragraph is rewritten on a
+//! invisible text over a scan, has letters no font here can draw or is not page text the paragraphs
+//! hold (a form field, a comment, text drawn inside a form XObject). Letters the paragraph's own font
+//! lacks are drawn in one that looks like it, as they are when they are typed, and the result says so
+//! ([`Replacement::stand_ins`]). Each paragraph is rewritten on a
 //! copy first, so the edit returned is exactly what will apply: [`Edit::Batch`] for Replace all,
 //! one undo step.
 
@@ -68,7 +69,7 @@ pub enum Skip {
     SpansParagraphs,
     /// It is invisible text over a scanned image (recognized text).
     ScannedText,
-    /// The paragraph's font can't draw the new text; another font would have stepped in.
+    /// No font here can draw the new text.
     MissingGlyphs,
     /// The paragraph couldn't be rewritten (see [`Replacement::refusals`]).
     Refused,
@@ -115,6 +116,8 @@ pub struct Replacement {
     pub pages: Vec<usize>,
     /// Matches left alone, by reason.
     pub skipped: BTreeMap<Skip, usize>,
+    /// The fonts that letters were drawn in which a paragraph's own font lacks.
+    pub stand_ins: std::collections::BTreeSet<String>,
     /// What the engine said about the paragraphs it refused (at most [`MAX_REFUSALS`]).
     pub refusals: Vec<String>,
 }
@@ -184,7 +187,7 @@ impl Document {
                     continue;
                 }
             };
-            let matches: Vec<Vec<Range<usize>>> = blocks.iter().map(|b| find(&b.editor_text, query, usize::MAX)).collect();
+            let matches: Vec<Vec<Range<usize>>> = blocks.iter().map(|b| find_in(b, query)).collect();
             // Paragraph `k`'s matches to replace now.
             let mut chosen: BTreeMap<usize, Vec<Range<usize>>> = BTreeMap::new();
             match which {
@@ -235,7 +238,8 @@ impl Document {
                 let style = halopdf_edit::BlockStyle { sources, ..Default::default() };
                 let mut trial = work.clone();
                 match guard(|| halopdf_edit::rewrite_block(&mut trial, page, k, Some(&text), &style)) {
-                    Ok(Ok(halopdf_edit::LineEdit { substituted: None, .. })) => {
+                    Ok(Ok(halopdf_edit::LineEdit { substituted, .. })) => {
+                        out.stand_ins.extend(substituted);
                         work = trial;
                         rewrote = true;
                         edits.push(Edit::EditTextBlock { page, block: k, text, style });
@@ -244,7 +248,6 @@ impl Document {
                             out.pages.push(page);
                         }
                     }
-                    Ok(Ok(halopdf_edit::LineEdit { substituted: Some(_), .. })) => out.skip(Skip::MissingGlyphs, count),
                     Ok(Err(e)) => refused(&mut out, count, page, e.to_string()),
                     Err(panic) => refused(&mut out, count, page, panic),
                 }
@@ -258,6 +261,14 @@ impl Document {
         };
         Ok(out)
     }
+}
+
+/// The matches in a paragraph's text, a word that is parted at the end of a row among them.
+fn find_in(block: &halopdf_edit::TextBlock, query: &Replace) -> Vec<Range<usize>> {
+    let (text, at) = block.running_text();
+    // Up to the end of its last character: a break may stand after that.
+    let own = |r: Range<usize>| Some(*at.get(r.start)?..*at.get(r.end.checked_sub(1)?)? + 1);
+    find(&text, query, usize::MAX).into_iter().filter_map(own).collect()
 }
 
 fn find(text: &str, query: &Replace, limit: usize) -> Vec<Range<usize>> {

@@ -41,6 +41,7 @@ mod row_style;
 mod blocks;
 mod clips;
 mod decor;
+mod draft;
 mod editor;
 mod fallback;
 mod format;
@@ -49,6 +50,7 @@ mod interp;
 mod lines;
 mod restyle;
 mod rewrite;
+mod room;
 mod scan_patches;
 mod scanned;
 
@@ -60,6 +62,7 @@ pub use blocks::{
 };
 use blocks::{kept_words, paragraph_separator, row_break};
 pub use decor::Decor;
+pub use draft::{DraftRow, TextDraft, text_draft};
 pub use editor::{TextEditLayout, TextEditorFont, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{
@@ -82,6 +85,7 @@ pub(crate) use lines::{
 };
 pub use lines::{MAX_FORM_DEPTH, MAX_FORM_VISITS, glyph_text_lines, glyph_text_lines_with_blank_clips, text_lines};
 use lines::{page_dict, word_lines};
+pub use regions::Anchor;
 pub use restyle::{
     FontSource, FormatNote, LetterFonts, ParagraphForm, ParagraphPaint, Place, Reformatted, TextPaint, added_paint, clear_format, clears, paint_text,
     painted_added, paints, paragraph_form, text_paint,
@@ -92,8 +96,9 @@ use rewrite::{coincident_ops, rewrite_block_from};
 #[cfg(test)]
 pub(crate) use rewrite::{laid_out, replace_line_with_limit, rewrite_block_with_limit};
 pub(crate) use rewrite::{paragraph_marks, paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
+use room::make_room;
 pub(crate) use scanned::PATCH_TAG;
-pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block};
+pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block, scanned_anchor};
 
 /// One line of existing text.
 #[derive(Clone, Debug, PartialEq)]

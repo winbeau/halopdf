@@ -3649,6 +3649,27 @@ fn deleting_a_draft_does_not_show_the_original_text_underneath() {
     assert_eq!(page_texts(h.state()), ["Page 1"]);
 }
 
+/// How the open paragraph looks on screen while it is typed in: the rows of ink in its frame from top to bottom, each with how high
+/// it is, and whether some ink of the frame is `like` it is told. The caret, at `caret`, isn't ink.
+fn rows_on_screen(h: &mut Harness<'_, HaloPdfApp>, caret: f32, like: impl Fn([u8; 4]) -> bool) -> (Vec<u32>, bool) {
+    let frame = h.get_by_label("Text editing line").rect().shrink(1.0);
+    let image = h.render().unwrap();
+    let (mut rows, mut found, mut above) = (Vec::new(), false, false);
+    for y in frame.top().ceil() as u32..frame.bottom() as u32 {
+        let across = (frame.left().ceil() as u32..frame.right() as u32).filter(|x| (*x as f32 - caret).abs() > 3.0);
+        let ink: Vec<[u8; 4]> = across.map(|x| image.get_pixel(x, y).0).filter(|p| p[..3].iter().any(|v| *v < 120)).collect();
+        found |= ink.iter().any(|p| like(*p));
+        if !ink.is_empty() {
+            match rows.last_mut().filter(|_| above) {
+                Some(high) => *high += 1,
+                None => rows.push(1),
+            }
+        }
+        above = !ink.is_empty();
+    }
+    (rows, found)
+}
+
 #[test]
 fn switching_from_a_narrow_editor_keeps_one_frame_and_a_wide_heading_on_one_line() {
     let _gpu = gpu();
@@ -3690,25 +3711,17 @@ fn switching_from_a_narrow_editor_keeps_one_frame_and_a_wide_heading_on_one_line
     // Unchanged text is painted by the page; an edit exposes the editor's layout.
     h.state_mut().views[0].session.line_editor.as_mut().unwrap().text.push('!');
     h.run_steps(3);
-    let heading = h
-        .output()
-        .shapes
-        .iter()
-        .find_map(|shape| match &shape.shape {
-            egui::Shape::Text(text) if text.galley.text() == "Editable PDF heading!" => {
-                Some((text.galley.rect.translate(text.pos.to_vec2()), &text.galley))
-            }
-            _ => None,
-        })
-        .expect("the heading editor is painted");
-    assert_eq!(heading.1.rows.len(), 1, "opening a wider block must not reuse the previous editor's narrow width");
+    crate::support::settle(&mut h);
+    let frame = h.get_by_label("Text editing line").rect();
+    let (rows, _) = rows_on_screen(&mut h, f32::MIN, |_| false);
+    assert_eq!(rows.len(), 1, "opening a wider block must not reuse the previous editor's narrow width: {rows:?}");
     let frame_stroke = h
         .output()
         .shapes
         .iter()
         .rev()
         .find_map(|shape| match &shape.shape {
-            egui::Shape::Path(path) if path.closed && egui::Rect::from_points(&path.points).contains(heading.0.min) => Some(path.stroke.clone()),
+            egui::Shape::Path(path) if path.closed && egui::Rect::from_points(&path.points).contains(frame.center()) => Some(path.stroke.clone()),
             _ => None,
         })
         .expect("the heading has an outline");
@@ -4553,16 +4566,9 @@ fn text_tool_mixed_style_row_grows_in_the_editor_and_saved_pdf() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.event(egui::Event::Text(" with more words".into()));
     h.run_steps(4);
-    let galley = h
-        .output()
-        .shapes
-        .iter()
-        .find_map(|s| match &s.shape {
-            egui::Shape::Text(t) if t.galley.text() == replacement => Some(&t.galley),
-            _ => None,
-        })
-        .expect("the draft is painted");
-    assert_eq!(galley.rows.len(), 1, "mixed source runs grow as one visual row");
+    crate::support::settle(&mut h);
+    let (rows, _) = rows_on_screen(&mut h, f32::MIN, |_| false);
+    assert_eq!(rows.len(), 1, "mixed source runs grow as one visual row: {rows:?}");
     if let Ok(path) = std::env::var("HALOPDF_MIXED_ROW_SHOT") {
         h.render().unwrap().save(path).unwrap();
     }
@@ -6728,45 +6734,20 @@ fn one_editor_contains_mixed_styles_and_visual_rows() {
     // Unchanged text is painted by the page. An edit makes the editor paint its styled layout.
     h.state_mut().views[0].session.line_editor.as_mut().unwrap().text.push('!');
     h.run_steps(3);
-    let galley = h
-        .output()
-        .shapes
-        .iter()
-        .find_map(|shape| match &shape.shape {
-            egui::Shape::Text(t) if t.galley.text().starts_with("Heading\n") => Some(&t.galley),
-            _ => None,
-        })
-        .expect("one galley contains the whole region");
-    assert_eq!(galley.rows.len(), 3);
-    assert!(galley.job.sections.iter().any(|s| s.format.color == egui::Color32::BLACK));
-    assert!(galley.job.sections.iter().any(|s| s.format.color == egui::Color32::from_rgb(0, 51, 128)));
-    assert!(galley.job.sections.iter().any(|s| s.format.font_id.size > galley.job.sections.last().unwrap().format.font_id.size));
+    crate::support::settle(&mut h);
+    // Three rows, in the two colours the page has them in, and the heading's letters are larger than the last row's.
+    let near = |p: [u8; 4], to: [u8; 3]| p.iter().zip(to).all(|(a, b)| a.abs_diff(b) < 24);
+    let (rows, black) = rows_on_screen(&mut h, f32::MIN, |p| near(p, [0, 0, 0]));
+    let (_, blue) = rows_on_screen(&mut h, f32::MIN, |p| near(p, [0, 51, 128]));
+    assert!(rows.len() == 3 && black && blue, "{rows:?}, black {black}, blue {blue}");
+    assert!(rows[0] > rows[2] + 2, "{rows:?}");
     h.state_mut().views[0].session.line_editor.as_mut().unwrap().text.pop();
     let original_text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
     h.state_mut().views[0].session.line_editor.as_mut().unwrap().text.push_str("\nAdditional row\nAnother row");
     h.run_steps(3);
-    let visible = h
-        .output()
-        .shapes
-        .iter()
-        .find_map(|s| match &s.shape {
-            egui::Shape::Text(t) if t.galley.text().ends_with("Another row") => Some(t.galley.rect.translate(t.pos.to_vec2())),
-            _ => None,
-        })
-        .unwrap();
-    let frame = h
-        .output()
-        .shapes
-        .iter()
-        .find_map(|s| match &s.shape {
-            egui::Shape::Path(path) if path.closed => {
-                let rect = egui::Rect::from_points(&path.points);
-                (rect.width() > 50.0 && rect.contains(visible.min)).then_some(rect)
-            }
-            _ => None,
-        })
-        .unwrap();
-    assert!(frame.contains_rect(visible), "fallback font rows remain inside the growing frame");
+    crate::support::settle(&mut h);
+    let (rows, _) = rows_on_screen(&mut h, f32::MIN, |_| false);
+    assert_eq!(rows.len(), 5, "the rows put in are inside the growing frame: {rows:?}");
     h.state_mut().views[0].session.line_editor.as_mut().unwrap().text = original_text;
     h.run_steps(3);
     if let Ok(path) = std::env::var("HALOPDF_RICH_FRAME_SHOT") {
@@ -7057,9 +7038,9 @@ fn private_document_regions_open_as_one_editor() {
 
 #[test]
 fn inline_editor_preserves_source_font_and_previews_live_bounds() {
+    let _gpu = gpu();
     use halopdf_cos::{Dict, Document, Object, Stream, write_incremental};
     use skrifa::MetadataProvider as _;
-    let _gpu = gpu();
     let mut cos = Document::open(std::sync::Arc::new(source_font_fixture_with_text(
         "BT /F1 18 Tf 20 220 Td (Stable source text) Tj ET BT /F1 12 Tf 20 194 Td (The second row stays here) Tj ET",
     )))
@@ -7108,7 +7089,6 @@ fn inline_editor_preserves_source_font_and_previews_live_bounds() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     let source = h.state().session.get(h.state().views[0].id).unwrap().text_blocks(0)[0].clone();
-    let lines = h.state().session.get(h.state().views[0].id).unwrap().text_lines(0);
     let page = h.state().views[0].page_screen_rect(0).unwrap();
     let scale = page.width() / 300.0;
     let point = egui::pos2(page.left() + 30.0 * scale, page.top() + 75.0 * scale);
@@ -7119,29 +7099,29 @@ fn inline_editor_preserves_source_font_and_previews_live_bounds() {
     h.drop_at(point);
     h.run_steps(8);
     assert!(!h.state().views[0].session.line_editor.as_ref().unwrap().overflow);
-    // The page paints unchanged text. Change only its colour to exercise the editor's
-    // source-font layout without changing the text or its geometry.
+    // The page paints unchanged text. In another colour the editor does, with the same letters at the same places.
+    crate::support::settle(&mut h);
+    let inside = h.get_by_label("Text editing line").rect().shrink(1.0);
+    // Which pixels are covered by at least half, for ink as dark as `ink` in red. The caret is at the click.
+    let covered = |h: &mut Harness<'_, HaloPdfApp>, ink: f32| -> Vec<bool> {
+        let image = h.render().unwrap();
+        let mut out = Vec::new();
+        for y in inside.top().ceil() as u32..inside.bottom() as u32 {
+            for x in (inside.left().ceil() as u32..inside.right() as u32).filter(|x| (*x as f32 - point.x).abs() > 8.0) {
+                out.push((255.0 - f32::from(image.get_pixel(x, y).0[0])) / (255.0 - ink) > 0.5);
+            }
+        }
+        out
+    };
+    let page_draws = covered(&mut h, 0.0);
     let original_color = h.state().views[0].session.line_editor.as_ref().unwrap().look.color;
     h.state_mut().views[0].session.line_editor.as_mut().unwrap().look.color = [0.2, 0.3, 0.4];
     h.run_steps(3);
-    let shape = h
-        .output()
-        .shapes
-        .iter()
-        .find_map(|s| match &s.shape {
-            egui::Shape::Text(t) if t.galley.text() == source.editor_text => Some(t),
-            _ => None,
-        })
-        .unwrap();
-    assert_eq!(shape.galley.rows.len(), 2);
-    for (row, source_row) in shape.galley.rows.iter().zip(&source.rows) {
-        let line = &lines[source_row[0]];
-        let y = shape.pos.y + row.pos.y + row.glyphs[0].pos.y;
-        assert!((y - (page.top() + (300.0 - line.baseline()[1] as f32) * scale)).abs() < 1.0);
-    }
-    for section in &shape.galley.job.sections {
-        assert!(matches!(&section.format.font_id.family,egui::FontFamily::Name(name) if name.starts_with("face:pdf-source-")));
-    }
+    crate::support::settle(&mut h);
+    let editor_draws = covered(&mut h, 51.0);
+    let ink = page_draws.iter().filter(|ink| **ink).count();
+    let moved = page_draws.iter().zip(&editor_draws).filter(|(a, b)| a != b).count();
+    assert!(ink > 200 && moved * 50 < ink, "{moved} of {ink} pixels of ink are elsewhere");
     h.state_mut().views[0].session.line_editor.as_mut().unwrap().look.color = original_color;
     h.run_steps(3);
     let frame = |h: &Harness<'_, HaloPdfApp>| h.get_by_label("Text editing line").rect().expand(2.0);

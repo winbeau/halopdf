@@ -589,7 +589,7 @@ pub(super) fn found_along(straight: &Straight, named: &[Mark], shown: &[Shown]) 
 
 /// Where each character of `s` starts and ends along its baseline (user space): from its glyphs, or, when its text is
 /// not what they say (`/ActualText`), from the boxes of its words, or else shared out evenly.
-fn cells(s: &Shown) -> Vec<(f64, f64)> {
+pub(super) fn cells(s: &Shown) -> Vec<(f64, f64)> {
     let count = s.text.chars().count();
     if s.cells.len() == count {
         let trm = s.tm.then(&s.state.ctm);
@@ -811,8 +811,8 @@ pub(super) struct Span<'a> {
     /// Along the baseline (user space).
     pub(super) from: f64,
     pub(super) to: f64,
-    /// How many rows further down than the text it is shown with.
-    pub(super) row: usize,
+    /// How much further down than the text it is shown with (user space).
+    pub(super) down: f64,
     /// The text they are part of, or are drawn like.
     pub(super) shown: &'a Shown,
 }
@@ -846,7 +846,7 @@ pub(super) fn spans<'a>(
                 }
                 let here = text.get(at) == Some(&c);
                 if here {
-                    out.push(Span { chars: start + at..start + at + 1, from, to, row: 0, shown: s });
+                    out.push(Span { chars: start + at..start + at + 1, from, to, down: 0.0, shown: s });
                     at += 1;
                 }
                 // A space at the end of a piece whose next one starts with a word may be left out of the text.
@@ -863,14 +863,13 @@ pub(super) fn spans<'a>(
             return None;
         }
         let ends = own.iter().map(|s| (s.frame[0], s.frame[2])).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))?;
-        out.push(Span { chars: start..start + text.len(), from: ends.0, to: ends.1, row: 0, shown: own[0] });
+        out.push(Span { chars: start..start + text.len(), from: ends.0, to: ends.1, down: 0.0, shown: own[0] });
     }
     Some(out)
 }
 
-/// Draws the lines `decor` gives the characters of a row, which are at `spans`, in the space `ctm`. `step` is from one
-/// row down to the next.
-pub(super) fn row_ops(spans: &[Span<'_>], decor: &[Decor], step: f64, ctm: &Matrix) -> Option<Vec<Op>> {
+/// Draws the lines `decor` gives the characters of a row, which are at `spans`, in the space `ctm`.
+pub(super) fn row_ops(spans: &[Span<'_>], decor: &[Decor], ctm: &Matrix) -> Option<Vec<Op>> {
     let mut out = Vec::new();
     let raised = row_rise(spans.iter().map(|span| (span.shown.size, baseline(span.shown).1)));
     for rule in Rule::ALL {
@@ -878,7 +877,7 @@ pub(super) fn row_ops(spans: &[Span<'_>], decor: &[Decor], step: f64, ctm: &Matr
         let mut runs: Vec<(f64, f64, usize, &Span<'_>)> = Vec::new();
         for span in spans.iter().filter(|span| on(span.chars.start)) {
             let joined = runs.last_mut().filter(|(.., end, last)| {
-                last.row == span.row && alike(last.shown, span.shown) && *end <= span.chars.start && (*end..span.chars.start).all(on)
+                last.down == span.down && alike(last.shown, span.shown) && *end <= span.chars.start && (*end..span.chars.start).all(on)
             });
             match joined {
                 Some((from, to, end, _)) => (*from, *to, *end) = (from.min(span.from), to.max(span.to), span.chars.end),
@@ -886,7 +885,7 @@ pub(super) fn row_ops(spans: &[Span<'_>], decor: &[Decor], step: f64, ctm: &Matr
             }
         }
         for (from, to, _, span) in runs.into_iter().filter(|(from, to, ..)| to > from) {
-            out.extend(stretch_ops(rule, (from, to), raised - step * span.row as f64, span.shown, ctm)?);
+            out.extend(stretch_ops(rule, (from, to), raised - span.down, span.shown, ctm)?);
         }
     }
     Some(out)

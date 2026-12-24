@@ -510,6 +510,13 @@ comment sort	Color	颜色
 	scanned text	扫描件里的文字，没有改
 	Chinese	中文
 	This text runs over the text below or beside it.	这段文字压到了下方或旁边的文字。
+	This text runs over what is drawn below or beside it.	这段文字压到了下方或旁边的图形或表格。
+	the source font cannot show the replacement text	原文的字体显示不了新打的字
+	there isn't enough room at the end of the page for what is below	页面底部放不下下面的内容
+	something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself	页面上有内容从这段旁边一直连到下面，没法只移动下面的内容
+	the text beside it goes on below, so what is below can't be moved by itself	旁边的文字一直接到下面，没法只移动下面的内容
+	what is below can't be moved on this page	这一页下面的内容没法移动
+	Move what is below down	把下面的内容往下移
 
 # Copied pages.
 	The digital signatures on the copied pages stayed behind. Only what they show was kept, as stamps.	所复制页面上的数字签名没有带过来，只保留了签名显示的图样，作为图章。
@@ -766,6 +773,8 @@ font	Embedded	已嵌入
 	Page {pages}	第 {pages} 页
 	Pages {pages}	第 {pages} 页
 	Replace it	替换
+	Letters the font of the text lacks are in a similar font	原字体里没有的字用了相近的字体
+	Replace All	全部替换
 	Replaces this header and footer, and no other.	只替换这一个页眉和页脚。
 	Right margin	右边距
 	Supported files	支持的文件
