@@ -11,7 +11,7 @@
 //! edit name | old words | new     opens the paragraph with a click, selects the words, types the new ones, applies
 //! before name | words | new       types in front of the words; `after` behind them
 //! paste name | words | new        as `edit`, with one paste; `ime` composes the new words and commits them
-//! erase name | words              selects the words and presses Backspace; `*` for the words is the whole paragraph
+//! erase name | words              selects the words and presses Backspace; `*` before words is the whole paragraph they are in
 //! keys name | words | Shift+Right Backspace    puts the caret before the words and presses the keys
 //! room                            the next step moves what is below down, by the button of the note, instead of applying with a key
 //! compose name | words | text     pictures the window while an input method composes the text
@@ -225,6 +225,7 @@ impl Walk {
 
     /// Opens the paragraph with `words` by a click on it, and selects them.
     fn select(&mut self, words: &str) -> Result<[f64; 4], String> {
+        let (whole, words) = words.strip_prefix('*').map_or((false, words), |words| (true, words));
         if !self.again {
             let blocks = self.blocks();
             let flat = |s: &str| s.replace('\n', "");
@@ -240,7 +241,7 @@ impl Walk {
         }
         let ed = self.h.state_mut().views[0].session.line_editor.as_mut().ok_or("the paragraph doesn't open")?;
         let chars: Vec<char> = ed.text.chars().collect();
-        let range = if words == "*" {
+        let range = if whole {
             0..chars.len()
         } else {
             // The words may be on two rows of the page.
