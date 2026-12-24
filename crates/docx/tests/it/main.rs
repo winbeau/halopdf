@@ -1,6 +1,9 @@
+//! The crate's integration tests, linked into one test binary.
 // The code came from an app whose lints allow this.
 #![allow(clippy::type_complexity)]
+
 mod alt_chunks;
+mod application_name;
 mod bidi;
 mod bidi_runs;
 mod border_lines;
@@ -29,8 +32,10 @@ mod legacy_forms;
 mod ligatures;
 mod line_numbering;
 mod locked_canvas;
+mod mail_merge;
 mod malformed;
 mod math_normal_text;
+mod matrix_save_size;
 mod missing_pictures;
 mod nested_block_controls;
 mod note_comments;
@@ -39,9 +44,11 @@ mod passthrough;
 mod picture_links;
 mod positional_tabs;
 mod privacy;
+mod protection;
 mod roundtrip;
 mod row_property_exceptions;
 mod run_props;
+mod screentips;
 mod section_form_protection;
 mod section_metadata_preservation;
 mod section_page_number_type;
@@ -58,7 +65,3 @@ mod twips_wrap;
 mod undefined_style;
 mod vml_shapes;
 mod wps_fallback;
-
-mod application_name;
-mod matrix_save_size;
-mod protection;

@@ -5,7 +5,7 @@ use halopdf_drawingml::preset::{adjust_defaults as defaults, build, info};
 
 #[test]
 fn presets_follow_preset_shape_definitions() {
-    let table = include_str!("fixtures/preset_table.txt");
+    let table = include_str!("../fixtures/preset_table.txt");
     let sizes = [(200.0, 100.0), (100.0, 200.0), (144.0, 144.0)];
     let mut bad = vec![];
     let mut checked = 0;
