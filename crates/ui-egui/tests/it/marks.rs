@@ -795,7 +795,7 @@ fn update_previews_the_page_without_the_marks_it_replaces() {
             set_field(h, kind, field, value.clone());
         }
         h.steps(2);
-        press_ok(&h);
+        press_ok(h);
         h.steps(3);
     };
     // A pale yellow background, a red watermark and a blue header.
