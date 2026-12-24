@@ -4,13 +4,10 @@
 //! magenta is green; drawn into a layer of its own starting transparent, it stayed white.
 //! Adapted from PdfCraft #4898 (`it::knockout_backdrop` in pdfcraft-render at
 //! 6a76d280168ebad42198de184d03ac11bf31f647, MIT OR Apache-2.0).
-#![cfg(feature = "raster")]
 
-use craft_pdf::interpret::InterpreterSettings;
-use craft_pdf::{
-    open_slice,
-    raster::{self, Options, RenderCache},
-};
+use halopdf_interpret::InterpreterSettings;
+use halopdf_render::page_raster::{self as raster, Options, RenderCache};
+use halopdf_render::reader::open_slice;
 
 const MAGENTA: [u8; 3] = [255, 0, 255];
 const GREEN: [u8; 3] = [0, 255, 0];
@@ -99,8 +96,7 @@ fn check(at: &impl Fn(u32, u32) -> [u8; 3], x: u32, y: u32, want: [u8; 3], what:
 const NON_ISOLATED: &str = "/I false /K true";
 const SQUARES: &str = "/D gs 1 1 1 rg 20 20 110 110 re f 70 70 110 110 re f";
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_non_isolated_knockout_group_blends_each_element_with_the_page() {
     let squares = render(NON_ISOLATED, SQUARES);
     check(&squares, 40, 40, GREEN, "first square");
@@ -110,8 +106,7 @@ fn a_non_isolated_knockout_group_blends_each_element_with_the_page() {
     check(&squares, 190, 10, MAGENTA, "page outside the group's elements");
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn the_last_element_over_a_point_decides_its_blend_mode() {
     // Normal blue at 50 % after a Difference square: blue over the page where they overlap.
     let blue_last = render(NON_ISOLATED, "/D gs 1 1 1 rg 20 20 110 110 re f /N gs 0 0 1 rg q /H gs 70 70 110 110 re f Q");
@@ -124,24 +119,21 @@ fn the_last_element_over_a_point_decides_its_blend_mode() {
     check(&white_last, 100, 100, GREEN, "Difference last");
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_nested_group_in_a_non_isolated_knockout_group_blends_with_the_page() {
     let nested = render(NON_ISOLATED, "0 0 1 rg 20 20 160 160 re f /D gs /W Do");
     check(&nested, 100, 100, GREEN, "nested group drawn with Difference over the knocked-out blue");
     check(&nested, 30, 30, [0, 0, 255], "blue beside the nested group");
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn an_isolated_knockout_group_still_starts_transparent() {
     let isolated = render("/I true /K true", SQUARES);
     check(&isolated, 40, 40, WHITE, "isolated: nothing to blend with");
     check(&isolated, 100, 100, WHITE, "isolated overlap");
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn an_image_and_a_partly_transparent_element_blend_with_the_page() {
     let image = render(NON_ISOLATED, "/D gs q 120 0 0 120 40 40 cm /Img Do Q");
     check(&image, 100, 100, GREEN, "white image drawn with Difference");
@@ -153,8 +145,7 @@ fn an_image_and_a_partly_transparent_element_blend_with_the_page() {
 
 /// A knockout group nested in another one's element is drawn first in that element's erase
 /// pass, which must leave the outer group's passes alone.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_knockout_group_inside_an_element_keeps_the_outer_groups_passes() {
     let nested = render(NON_ISOLATED, "/D gs 1 1 1 rg 10 10 50 50 re f /N gs /Nest Do /D gs 1 1 1 rg 140 140 50 50 re f");
     check(&nested, 30, 30, GREEN, "Difference square before the nested groups");
@@ -164,16 +155,14 @@ fn a_knockout_group_inside_an_element_keeps_the_outer_groups_passes() {
 /// A masked image (or, below, a stencil) in another pass than its own replaces what is under
 /// its mask there too: a blue image over a white Difference square stays blue where its mask is
 /// opaque, and leaves the square to blend with the page where it is transparent.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_masked_image_replaces_what_is_under_its_mask_in_every_pass() {
     let masked = render(NON_ISOLATED, "/D gs 1 1 1 rg 40 40 120 120 re f /N gs q 120 0 0 120 40 40 cm /Img2 Do Q");
     check(&masked, 60, 100, [0, 0, 255], "image over the square, mask opaque");
     check(&masked, 140, 100, GREEN, "square under the transparent half of the mask");
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_stencil_replaces_what_is_under_it_in_every_pass() {
     let stencil = render(NON_ISOLATED, "/D gs 1 1 1 rg 40 40 120 120 re f /N gs 0 0 1 rg q 120 0 0 120 40 40 cm /St Do Q");
     check(&stencil, 60, 100, [0, 0, 255], "stencil over the square");
@@ -181,8 +170,7 @@ fn a_stencil_replaces_what_is_under_it_in_every_pass() {
 }
 
 /// A shading that paints nothing (a mesh off the page) replaces nothing in another pass either.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_shading_that_paints_nothing_clears_nothing_in_another_pass() {
     let mesh = render(NON_ISOLATED, "0 0 1 rg 20 20 160 160 re f /D gs /Sh0 sh");
     check(&mesh, 100, 100, [0, 0, 255], "blue under an off-page Difference mesh");
@@ -191,8 +179,7 @@ fn a_shading_that_paints_nothing_clears_nothing_in_another_pass() {
 /// A shading replaces only what is under the part it paints: a small mesh triangle over a
 /// square leaves the rest of the square, in its own pass, in another pass and in an isolated
 /// knockout group.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_small_mesh_replaces_only_what_is_under_its_triangle() {
     let square = "0 0 1 rg 20 20 160 160 re f";
     for (group, mode) in [(NON_ISOLATED, ""), (NON_ISOLATED, "/D gs"), ("/K true", "")] {

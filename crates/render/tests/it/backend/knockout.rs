@@ -1,13 +1,10 @@
 //! Knockout transparency groups through the raster path. Adapted from storytold/pdfcraft#2974 by mtlcl410
 //! (`raster::tests::knockout_groups_replace_what_their_elements_cover` in pdfcraft-render at
 //! bae69819594a6385a027fec1f67e6b3c36c259b4, MIT OR Apache-2.0).
-#![cfg(feature = "raster")]
 
-use craft_pdf::interpret::InterpreterSettings;
-use craft_pdf::{
-    open_slice,
-    raster::{self, Options, RenderCache},
-};
+use halopdf_interpret::InterpreterSettings;
+use halopdf_render::page_raster::{self as raster, Options, RenderCache};
+use halopdf_render::reader::open_slice;
 
 /// A 300 × 200 pt page that draws form `Fm1` (a transparency group with `group` entries and
 /// content `form`), then a green square at 50 % opacity.
@@ -92,8 +89,7 @@ fn check(page: &[u8], x: usize, y: usize, want: [u8; 3], what: &str) {
 /// image's shape is its mask, so its transparent part leaves what is under it) and for a nested
 /// group (its shape is the union of its elements' shapes, while its own elements still blend with
 /// each other).
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn knockout_groups_replace_what_their_elements_cover() {
     let red = "/A gs 1 0 0 rg 20 20 150 150 re f ";
     let ko = "/I true /K true";

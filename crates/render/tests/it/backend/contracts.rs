@@ -1,11 +1,7 @@
-//! Integration tests of craft-pdf: contracts.
+//! What a caller can rely on: geometry, tiles, alpha, warnings and the bound on coverage.
 
-#![cfg(feature = "raster")]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use craft_pdf::{
-    interpret::InterpreterSettings,
-    raster::{self, Options, RenderCache},
-};
+use halopdf_interpret::InterpreterSettings;
+use halopdf_render::page_raster::{self as raster, Options, RenderCache};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -37,10 +33,9 @@ fn assemble(objects: &[String]) -> Arc<Vec<u8>> {
     Arc::new(bytes)
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[test]
 fn cropped_rotated_geometry_and_tile_match_full_raster() {
-    let doc = craft_pdf::open(pdf("1 0 0 rg 0 0 40 20 re f", "/CropBox [10 0 40 20] /Rotate 90"), None).unwrap();
+    let doc = halopdf_render::reader::open(pdf("1 0 0 rg 0 0 40 20 re f", "/CropBox [10 0 40 20] /Rotate 90"), None).unwrap();
     let page = &doc.pages()[0];
     assert_eq!(raster::dimensions(page, &Options::default()).unwrap(), [20, 30]);
     let full = raster::render(page, &RenderCache::new(), &InterpreterSettings::default(), &Options::default()).unwrap();
@@ -56,10 +51,9 @@ fn cropped_rotated_geometry_and_tile_match_full_raster() {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[test]
 fn alpha_is_premultiplied_exactly_once() {
-    let doc = craft_pdf::open(pdf("/G gs 0 0 1 rg 0 0 40 20 re f", "/Resources << /ExtGState << /G << /ca 0.5 >> >> >>"), None).unwrap();
+    let doc = halopdf_render::reader::open(pdf("/G gs 0 0 1 rg 0 0 40 20 re f", "/Resources << /ExtGState << /G << /ca 0.5 >> >> >>"), None).unwrap();
     let r = raster::render(&doc.pages()[0], &RenderCache::new(), &InterpreterSettings::default(), &Options::default()).unwrap();
     assert_eq!(&r.bytes()[0..4], &[0, 0, 128, 128]);
 }
@@ -84,12 +78,12 @@ fn doubling_forms_pdf(levels: usize, leaf: &str, after: &str) -> Arc<Vec<u8>> {
 }
 
 fn render_with_coverage_budget(bytes: Arc<Vec<u8>>, max_coverage: Option<usize>) -> (raster::Raster, usize) {
-    let doc = craft_pdf::open(bytes, None).unwrap();
+    let doc = halopdf_render::reader::open(bytes, None).unwrap();
     let warnings = Arc::new(AtomicUsize::new(0));
     let count = warnings.clone();
     let settings = InterpreterSettings {
         warning_sink: Arc::new(move |w| {
-            if matches!(w, craft_pdf::interpret::InterpreterWarning::ContentTruncated) {
+            if matches!(w, halopdf_interpret::InterpreterWarning::ContentTruncated) {
                 count.fetch_add(1, Ordering::Relaxed);
             }
         }),
@@ -101,8 +95,7 @@ fn render_with_coverage_budget(bytes: Arc<Vec<u8>>, max_coverage: Option<usize>)
     (raster, warnings.load(Ordering::Relaxed))
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[test]
 fn max_coverage_omits_excess_fills_preserving_earlier_content_and_warns() {
     let circle = "0 0 1 rg 100 160 m 133 160 160 133 160 100 c 160 67 133 40 100 40 c 67 40 40 67 40 100 c 40 133 67 160 100 160 c f";
     let marker = "1 0 0 rg 170.5 10.5 20 20 re f";
@@ -124,8 +117,7 @@ fn max_coverage_omits_excess_fills_preserving_earlier_content_and_warns() {
     assert_eq!(red(kept.bytes()), 0);
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[test]
 fn max_coverage_omits_excess_strokes_and_fast_rects() {
     let cases = [
         (

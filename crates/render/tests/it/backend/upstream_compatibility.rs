@@ -1,6 +1,4 @@
 //! Observable resource, object-depth and text-paint compatibility contracts.
-#![cfg(feature = "read")]
-#![allow(clippy::unwrap_used, clippy::panic)]
 
 fn object(bytes: &mut Vec<u8>, number: usize, body: &[u8]) -> usize {
     let offset = bytes.len();
@@ -24,8 +22,8 @@ fn assemble(objects: &[Vec<u8>]) -> Vec<u8> {
 
 mod page_trees {
     use super::assemble;
-    use craft_pdf::syntax::object::{FromBytes, Name};
-    use craft_pdf::syntax::page::{Page, Rotation};
+    use halopdf_syntax::object::{FromBytes, Name};
+    use halopdf_syntax::page::{Page, Rotation};
 
     fn assert_page(page: &Page<'_>, id: i32, media: [f64; 4], crop: [f64; 4], rotation: i32, user_unit: f32) {
         assert_eq!(page.raw().get::<i32>(b"ContractPage"), Some(id));
@@ -43,10 +41,9 @@ mod page_trees {
         assert_eq!(page.user_unit(), user_unit);
     }
 
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[test]
     fn cyclic_page_trees_keep_valid_sibling_order_and_deduplicate_leaves() {
-        let pdf = craft_pdf::open_slice(
+        let pdf = halopdf_render::reader::open_slice(
             &assemble(&[
                 b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
                 b"<< /Type /Pages /Count 3 /Kids [3 0 R 6 0 R 5 0 R 4 0 R 6 0 R] /MediaBox [0 0 100 200] /CropBox [1 2 90 180] /Rotate 90 /Resources << /Font << /Root << /BaseFont /Helvetica >> >> >> >>".to_vec(),

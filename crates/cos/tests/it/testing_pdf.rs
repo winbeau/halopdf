@@ -1,12 +1,10 @@
 //! `Pdf`, the builder of the tests' files: a file it builds opens in the object layer with every object where the
 //! cross-reference table says.
-#![cfg(feature = "cos")]
-#![allow(clippy::unwrap_used, clippy::panic)]
 
 use std::sync::Arc;
 
-use crate::cos::testkit::Pdf;
-use craft_pdf::cos::{Document, ObjRef, Object, XrefEntry};
+use halopdf_cos::{Document, ObjRef, Object, XrefEntry};
+use halopdf_testkit::Pdf;
 
 fn one_page() -> Pdf {
     Pdf::new()
@@ -19,8 +17,7 @@ fn one_page() -> Pdf {
         .obj("<< /Title (Fixture) >>")
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[test]
 fn a_built_file_opens_without_repair() {
     let bytes = one_page().build();
     assert!(bytes.starts_with(b"%PDF-1.4\n"));
@@ -40,8 +37,7 @@ fn a_built_file_opens_without_repair() {
     assert_eq!(doc.trailer().get(b"Info"), Some(&Object::Ref(ObjRef::new(5, 0))));
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[test]
 fn next_obj_names_the_object_added_next() {
     let pdf = one_page();
     assert_eq!(pdf.next_obj(), 6);

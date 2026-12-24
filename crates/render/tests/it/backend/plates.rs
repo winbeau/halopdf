@@ -1,14 +1,11 @@
 //! Plate mode through the raster path: each ink's separation drawn as a gray film.
 //! Adapted from storytold/pdfcraft#2770 by Guillem Hermida (`separations::tests` in pdfcraft-render at
 //! 6fcf2a4aca29e943e28cb69017ff8f87d00656c6, MIT OR Apache-2.0).
-#![cfg(feature = "raster")]
 
-use craft_pdf::interpret::InterpreterSettings;
-use craft_pdf::interpret::color::{CmykSimulation, Ink, Plate};
-use craft_pdf::{
-    open_slice,
-    raster::{self, Options, RenderCache},
-};
+use halopdf_interpret::InterpreterSettings;
+use halopdf_interpret::color::{CmykSimulation, Ink, Plate};
+use halopdf_render::page_raster::{self as raster, Options, RenderCache};
+use halopdf_render::reader::open_slice;
 
 /// A 40 × 40 pt page with `content` and `resources`, and `objects` numbered from 5 (each a
 /// whole object body: a dictionary, or a dictionary and its stream).
@@ -100,16 +97,14 @@ fn gold_resource() -> String {
     format!("/ColorSpace << /CS0 {GOLD} >>")
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_spot_color_paints_its_own_plate_and_knocks_out_the_process_plates() {
     let s = separate(&page_pdf("0 0 0 1 k 0 0 40 40 re f /CS0 cs 0.5 scn 10 10 20 20 re f", &gold_resource(), &[]));
     assert_eq!(s.at(20, 20), [0, 0, 0, 0, 50], "knocked out under the spot color");
     assert_eq!(s.at(2, 2), [0, 0, 0, 100, 0]);
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn overprinting_keeps_the_plates_a_color_does_not_specify() {
     let resources = format!("{} /ExtGState << /GS1 << /op true >> >>", gold_resource());
     let pdf = page_pdf("0 0 0 1 k 0 0 40 40 re f /GS1 gs /CS0 cs 0.5 scn 10 10 20 20 re f", &resources, &[]);
@@ -117,8 +112,7 @@ fn overprinting_keeps_the_plates_a_color_does_not_specify() {
     assert_eq!(plates(&pdf, &inks(&["Gold"]), false, None).at(20, 20), [0, 0, 0, 0, 50], "overprint simulation off: knocked out");
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn nonzero_overprint_mode_leaves_zero_device_cmyk_components() {
     let resources = "/ExtGState << /M1 << /OP true /OPM 1 >> /M0 << /OP true /OPM 0 >> >>";
     let pdf = |gs: &str| page_pdf(&format!("1 0 0 0 k 0 0 40 40 re f /{gs} gs 0 1 0 0 k 10 10 20 20 re f"), resources, &[]);
@@ -130,8 +124,7 @@ fn nonzero_overprint_mode_leaves_zero_device_cmyk_components() {
 /// A knockout group (`/K true`, pdfcraft #2974) of two process squares at 50 % opacity separates
 /// with only the top square where they overlap: its plates replace the bottom square's there.
 /// Without `/K` the two blend on every plate.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_knockout_group_separates_with_only_the_top_object_in_the_overlap() {
     let group = |entries: &str| {
         let form = "/A gs 1 0 0 0 k 0 0 25 25 re f 0 1 0 0 k 15 15 25 25 re f";
@@ -160,8 +153,7 @@ fn a_knockout_group_separates_with_only_the_top_object_in_the_overlap() {
 /// its own blend mode (ISO 32000-2 §11.4.6, §11.4.8). Magenta, then cyan over it, both Multiply,
 /// over a yellow page keep the yellow under them, and the cyan replaces the magenta where they
 /// overlap. Drawn into a layer starting transparent, the yellow was knocked out.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn a_non_isolated_knockout_group_multiplies_each_element_with_its_backdrop() {
     let form = "/M gs 0 1 0 0 k 5 5 20 20 re f 1 0 0 0 k 15 15 20 20 re f";
     let pdf = page_pdf(

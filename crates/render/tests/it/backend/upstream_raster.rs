@@ -1,10 +1,7 @@
 //! Portable regressions adapted from PdfCraft 7437bde378f43856eada40af25b983812e615e8a and
 //! a2ec27b4775f53c40cad3456936d9406611e3a8d (MIT OR Apache-2.0).
-#![cfg(feature = "raster")]
-use craft_pdf::{
-    open_slice,
-    raster::{self, Options, RenderCache},
-};
+use halopdf_render::page_raster::{self as raster, Options, RenderCache};
+use halopdf_render::reader::open_slice;
 
 struct Pixels {
     width: u32,
@@ -21,8 +18,7 @@ fn render(bytes: &[u8]) -> Pixels {
 
 /// An axial shading fills a pattern cell even when the page is rendered smaller than the cell
 /// or the caller requests just a tile. The upper and lower corners show opposite gradient ends.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn shading_covers_pattern_cell_at_each_viewport_scale() {
     let content = "/Pattern cs /P scn 5 6 150 108 re f";
     let bytes = format!(
@@ -90,18 +86,16 @@ fn check_white(white: &str, expected: [[u8; 3]; 4]) {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn lab_bradford_d50_neutral_and_chromatic_oracles() {
     check_white("[0.96422 1 0.82521]", D50);
 }
 
 // Fixed zlib streams encode the two known rows in each case. These values are
 // independent of the decoder and preserve packed row padding in 1/2/4-bit RGB.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn tiff_predictor_packed_rgb_rows_keep_their_byte_boundaries() {
-    use craft_pdf::syntax::object::{FromBytes, Object};
+    use halopdf_syntax::object::{FromBytes, Object};
     struct RowCase {
         bpc: u8,
         columns: u32,
@@ -191,8 +185,7 @@ fn type4_mesh_page(data: &[u8]) -> Pixels {
 /// PdfCraft ledger hayro-interpret (36) (#3035): two triangles of a mesh that share an edge cover it
 /// together. Testing only each pixel's corner, strictly inside a triangle, left the shared
 /// diagonal white, and a pixel row or column along the mesh's own sides.
-#[cfg_attr(not(target_arch = "wasm32"), test)]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn mesh_triangles_sharing_an_edge_leave_no_seam() {
     // A red square from 10 to 40 on a 50 × 50 page, cut along its diagonal; in device space
     // the diagonal runs through pixel centers and corners alike.
@@ -402,8 +395,7 @@ mod icc_profile_cache {
 
     /// Each square is drawn through its own profile, whether the profile is an object or
     /// written in its array, and object 5 looked up again and its copy still draw red.
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[test]
     fn icc_profiles_with_identical_dictionaries_draw_their_own_colors() {
         let (content, resources, objects) = page();
         let points: Vec<_> = (0..6).map(|i| (12 + 21 * i, 35)).collect();

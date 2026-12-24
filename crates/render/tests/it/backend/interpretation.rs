@@ -1,11 +1,7 @@
-//! Integration tests of craft-pdf: interpretation.
+//! What an app's own device is told: clips, paths, and pictures' samples.
 
-#![cfg(feature = "read")]
-#![allow(clippy::unwrap_used, clippy::panic)]
-
-#[cfg(feature = "interpret")]
 mod device {
-    use craft_pdf::interpret::{
+    use halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask,
         TransformExt, font::Glyph,
     };
@@ -43,7 +39,7 @@ mod device {
     }
 
     fn interpret_clips(bytes: &str) -> ClipDevice {
-        let pdf = craft_pdf::open_slice(bytes.as_bytes(), None).unwrap();
+        let pdf = halopdf_render::reader::open_slice(bytes.as_bytes(), None).unwrap();
         let page = &pdf.pages()[0];
         let cache = InterpreterCache::new();
         let mut context = Context::new(
@@ -54,7 +50,7 @@ mod device {
             InterpreterSettings::default(),
         );
         let mut device = ClipDevice::default();
-        craft_pdf::interpret_page(page, &mut context, &mut device).unwrap();
+        halopdf_render::reader::interpret_page(page, &mut context, &mut device).unwrap();
         device
     }
 
@@ -108,8 +104,7 @@ trailer << /Root 1 0 R >>
     ///
     /// A text object that shows no glyph at all is a different case: there the clipping path is
     /// unchanged, as readers leave it.
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[test]
     fn a_glyph_shown_in_a_clipping_mode_clips_even_with_no_outline() {
         // `7 Tr` is clip-only, and the glyph shown has no outline: the clip is empty.
         let empty = clips_of("q BT 7 Tr /F1 12 Tf 4 4 Td ( ) Tj ET 1 0 0 rg 0 0 40 20 re f Q");
@@ -142,9 +137,8 @@ trailer << /Root 1 0 R >>
 
 /// What the clip does to the page, rendered: the device test above shows the clip the interpreter
 /// sets, this shows the pixels it leaves (noted in review).
-#[cfg(all(feature = "raster", not(target_arch = "wasm32")))]
 mod rendered {
-    use craft_pdf::raster::{self, Options, RenderCache};
+    use halopdf_render::page_raster::{self as raster, Options, RenderCache};
 
     /// The share of a 40 x 20 pt page painted red (the fill), after `text` and then the fill.
     fn red_share(text: &str) -> f64 {
@@ -153,7 +147,7 @@ mod rendered {
             "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 40 20] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n4 0 obj << /Length {} >> stream\n{content}\nendstream endobj\n5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
             content.len()
         );
-        let pdf = craft_pdf::open_slice(bytes.as_bytes(), None).unwrap();
+        let pdf = halopdf_render::reader::open_slice(bytes.as_bytes(), None).unwrap();
         let page = raster::render(&pdf.pages()[0], &RenderCache::new(), &Default::default(), &Options { background: [255; 4], ..Default::default() })
             .unwrap();
         let pixels = page.bytes().as_chunks::<4>().0;
@@ -174,9 +168,8 @@ mod rendered {
 /// A path reaches the device as a rectangle only when it is one. A five-point open polyline whose
 /// points reach every corner of its own bounding box (VectorCraft #2920, a zigzag in an `.ai`
 /// file) used to be drawn as that box.
-#[cfg(feature = "interpret")]
 mod rectangles {
-    use craft_pdf::interpret::{
+    use halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask,
         TransformExt, font::Glyph,
     };
@@ -213,7 +206,7 @@ mod rectangles {
             "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 120 60] /Contents 4 0 R >> endobj\n4 0 obj << /Length {} >> stream\n{content}\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
             content.len()
         );
-        let pdf = craft_pdf::open_slice(bytes.as_bytes(), None).unwrap();
+        let pdf = halopdf_render::reader::open_slice(bytes.as_bytes(), None).unwrap();
         let page = &pdf.pages()[0];
         let cache = InterpreterCache::new();
         let mut context = Context::new(
@@ -224,12 +217,11 @@ mod rectangles {
             InterpreterSettings::default(),
         );
         let mut shapes = Shapes::default();
-        craft_pdf::interpret_page(page, &mut context, &mut shapes).unwrap();
+        halopdf_render::reader::interpret_page(page, &mut context, &mut shapes).unwrap();
         shapes
     }
 
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[test]
     fn a_closed_path_through_the_corners_out_of_order_is_not_a_rectangle() {
         // A bow tie: every point is a corner of the bounding box, but two sides are diagonals.
         let shapes = draw("0 0 0 RG 10 10 m 50 40 l 10 40 l 50 10 l h S");
@@ -238,13 +230,12 @@ mod rectangles {
     }
 }
 
-#[cfg(feature = "interpret")]
 mod image_limits {
-    use craft_pdf::interpret::{
+    use halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, ImageData, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask,
         TransformExt, font::Glyph,
     };
-    use craft_pdf::syntax::DecodeLimits;
+    use halopdf_syntax::DecodeLimits;
     use kurbo::{Affine, BezPath, Rect};
 
     /// The RGB samples and alpha of a raster image.
@@ -305,19 +296,18 @@ mod image_limits {
             content.len(),
             hex.len() + 1
         );
-        let options = craft_pdf::OpenOptions { decode_limits: limits, ..Default::default() };
-        let pdf = craft_pdf::open_slice_with_options(bytes.as_bytes(), None, &options).unwrap();
+        let options = halopdf_render::reader::OpenOptions { decode_limits: limits, ..Default::default() };
+        let pdf = halopdf_render::reader::open_slice_with_options(bytes.as_bytes(), None, &options).unwrap();
         let page = &pdf.pages()[0];
         let cache = InterpreterCache::new();
         let mut context =
             Context::new(page.initial_transform(true).to_kurbo(), Rect::new(0.0, 0.0, 4.0, 2.0), &cache, page.xref(), InterpreterSettings::default());
         let mut images = Images::default();
-        craft_pdf::interpret_page(page, &mut context, &mut images).unwrap();
+        halopdf_render::reader::interpret_page(page, &mut context, &mut images).unwrap();
         images
     }
 
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[test]
     fn device_rgb_samples_arrive_as_written() {
         assert_eq!(draw(DecodeLimits::default()).0, [Some(((0..24).collect::<Vec<u8>>(), None))]);
         // An inverted `/Decode` inverts them.
@@ -325,16 +315,14 @@ mod image_limits {
         assert_eq!(draw_with(DecodeLimits::default(), &format!("{RGB} /Decode [1 0 1 0 1 0]")).rgb(), [Some(inverted)]);
     }
 
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[test]
     fn a_color_key_mask_reads_device_rgb_samples() {
         // Pixels 0 (0, 1, 2) and 1 (3, 4, 5) have every sample in 0 to 5, so they are masked out.
         let images = draw_with(DecodeLimits::default(), &format!("{RGB} /Mask [0 5 0 5 0 5]"));
         assert_eq!(images.0, [Some(((0..24).collect::<Vec<u8>>(), Some(vec![0, 0, 255, 255, 255, 255, 255, 255])))]);
     }
 
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[test]
     fn a_color_key_mask_of_an_emptied_gray_image_reads_its_padding() {
         // A 1-bit inverted gray image whose samples the byte limit leaves out: the missing samples
         // read as 0, white once inverted, and inside the key range, so every pixel is masked out.
@@ -343,15 +331,13 @@ mod image_limits {
         assert_eq!(images.0, [Some((vec![255; 24], Some(vec![0; 8])))]);
     }
 
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[test]
     fn the_pixel_limit_comes_from_the_document() {
         assert_eq!(draw(DecodeLimits::default().with_max_image_pixels(7)).0, [None], "8 pixels are past a limit of 7");
         assert_eq!(draw(DecodeLimits::default().with_max_image_pixels(8)).rgb(), [Some((0..24).collect::<Vec<u8>>())]);
     }
 
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[test]
     fn the_image_byte_limit_comes_from_the_document() {
         // The run-length filter stops at 10 bytes: one row is left, its last two samples zero.
         let cut: Vec<u8> = (0..10).chain([0, 0]).collect();
