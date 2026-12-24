@@ -33,9 +33,11 @@ use egui::{Rect, Response, Vec2};
 use serde::{Deserialize, Serialize};
 
 use crate::missing::{DocumentFont, FontStatus, MissingFontsWords, document_fonts};
-use crate::panel::browse::SCAN_POLL_SECONDS;
 pub use rank::FamilyInfos;
 use rank::{Info, shown_name};
+
+/// How often the open list looks whether the scan of the installed fonts has ended.
+const SCAN_POLL_SECONDS: f64 = 0.1;
 
 craft_ui::words! {
     /// The picker's words, English by default.
@@ -533,12 +535,6 @@ struct Typing {
 /// The interface language code of the host, English without one.
 fn ui_language(env: &EnvView<'_>) -> String {
     env.host().and_then(|host| host.i18n_shared().map(|i18n| i18n.code(host.lang()).to_owned())).unwrap_or_else(|| "en".to_owned())
-}
-
-/// Writes `event` to `bind` as the pipeline would: the binding's check and policy apply, and a given binding takes
-/// nothing. Returns whether the value changed.
-pub(crate) fn write_event<T: Value>(bind: &mut Bind<'_, T>, cx: &mut impl StageAccess, event: &EditEvent<T>) -> bool {
-    bind.reborrow().write(cx, event)
 }
 
 /// Writes `after` to `bind` as one change named `label`.
