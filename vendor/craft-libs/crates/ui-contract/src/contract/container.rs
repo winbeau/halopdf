@@ -14,9 +14,7 @@ use craft_behavior::{CanvasTransform, Roving};
 use craft_theme::ControlSize;
 use egui::Rect;
 
-pub use crate::runtime::env::InBar; /*G6*/
-pub use crate::runtime::env::PaneEdge; /*G6*/
-pub use crate::runtime::env::ThemeScope; /*G6*/
+pub use crate::runtime::env::{InBar, PaneEdge, ThemeScope};
 pub use crate::style::BandFill;
 
 /// Where a container lives.
@@ -439,7 +437,7 @@ impl FooterRegion {
     }
 
     /// Whether a rule separates the footer from the content beside it.
-    pub(in crate) const fn rule(mut self, on: bool) -> Self {
+    pub const fn rule(mut self, on: bool) -> Self {
         self.rule = on;
         self
     }

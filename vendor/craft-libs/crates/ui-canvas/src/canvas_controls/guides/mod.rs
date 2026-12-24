@@ -4,12 +4,11 @@
 mod place;
 pub mod reading;
 
-pub(in crate) use reading::GuideReading;
+pub use reading::GuideReading;
 
 use super::words::CanvasControlWords;
 use crate::canvas::{
-    CanvasSpace, Guide, GuideDrag, GuideKey, GuideLine, LABEL_STEP_MIN, NUDGE, NUDGE_FAR, Snap, canvas_snap, canvas_space, context_menu, readout,
-    ruler_guide,
+    CanvasSpace, Guide, GuideDrag, GuideKey, GuideLine, LABEL_STEP_MIN, Snap, canvas_snap, canvas_space, context_menu, readout, ruler_guide,
 };
 use crate::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Focus as _, MeasureCx, Name, Numeric, Outcome, PaintUi, PartsCx,
@@ -38,7 +37,7 @@ pub(super) const GUIDE: PartKey = PartKey::new("guide");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
 #[command(prefix = "canvasGuides")]
 #[non_exhaustive]
-pub(in crate) enum GuideCommands {
+pub enum GuideCommands {
     /// Open the dialog that places a guide by its numbers.
     #[command(label = "New Guide…")]
     New,
@@ -84,7 +83,7 @@ impl GuideCommands {
 /// The style of the guides.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct GuideStyle {
+pub struct GuideStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// A guide that has no colour of its own.
@@ -141,7 +140,7 @@ struct HeldGuide;
 ///   the note the drag sets on its gesture.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(canvas_control, content_painter)]
-pub(in crate) struct Guides<'a> {
+pub struct Guides<'a> {
     #[common]
     common: Common,
     guides: Bind<'a, Vec<Guide>>,
@@ -167,32 +166,7 @@ pub(in crate) struct Guides<'a> {
     report: Report,
 }
 
-/// The id of the guides of the canvas `canvas`: [`Guides::new`] shows them under it and [`running`] reads their drag
-/// by it.
-pub(crate) fn guides_id(canvas: egui::Id) -> egui::Id {
-    crate::runtime::memory::sub(canvas, "guides")
-}
-
 impl<'a> Guides<'a> {
-    /// The guides named `label` over `guides`, in document units, on the canvas `canvas` (the id of the `Canvas` whose
-    /// body shows them): they take their id from it, so
-    /// [`running`](reading::running) finds their drag by the canvas.
-    pub(in crate) fn new(label: impl Into<Label>, canvas: egui::Id, guides: Bind<'a, Vec<Guide>>) -> Self {
-        Guides {
-            common: Common::new(),
-            guides,
-            selected: None,
-            interactive: false,
-            moves_with_command: false,
-            bounds: None,
-            step: NUDGE,
-            big_step: NUDGE_FAR,
-            report: Report::default(),
-        }
-        .label(label)
-        .id(guides_id(canvas))
-    }
-
     /// `position` snapped: to the ruler's minor ticks with Shift, otherwise by the canvas's snap.
     fn snapped(space: &CanvasSpace, snap: Option<&Snap>, along: Axis, position: f64, mods: Mods) -> f64 {
         if mods.shift {
@@ -400,18 +374,18 @@ impl<'a> Guides<'a> {
 /// What the guides report: the edit of the vector and what the guides ask the app to do.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct GuidesOutput {
+pub struct GuidesOutput {
     /// The edit of the guide vector: a drag is one `Begin` to `Commit`; a nudge or a delete is a `Set`.
-    pub(in crate) edit: EditResponse<Vec<Guide>>,
+    pub edit: EditResponse<Vec<Guide>>,
     /// The selection the guides ask for: `Some(None)` deselects.
-    pub(in crate) select: Option<Option<GuideKey>>,
+    pub select: Option<Option<GuideKey>>,
     /// A guide released where it was pressed: its key, the modifiers held (Alt-click turns a guide) and the document
     /// point.
-    pub(in crate) clicked: Option<(GuideKey, Mods, Point)>,
+    pub clicked: Option<(GuideKey, Mods, Point)>,
     /// A guide pressed twice, for the guide dialog.
-    pub(in crate) double_clicked: Option<GuideKey>,
+    pub double_clicked: Option<GuideKey>,
     /// A guide clicked with the secondary button, for the app's guide menu, and where it was asked for the menu.
-    pub(in crate) context: Option<(GuideKey, Pos2)>,
+    pub context: Option<(GuideKey, Pos2)>,
 }
 
 impl Outcome for GuidesOutput {

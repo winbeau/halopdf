@@ -161,7 +161,7 @@ impl<'a, C: Codec + Clone + 'static> TextField<'a, C> {
     /// A chevron at the end of the field, for a field that opens a popup (a picker): the text does not run under it.
     /// The host senses the click over the end square of the field's rect.
     #[must_use]
-    pub(in crate) fn trailing_arrow(mut self) -> Self {
+    pub fn trailing_arrow(mut self) -> Self {
         self.arrow = true;
         self
     }
@@ -256,7 +256,7 @@ impl<'a, C: Codec + Clone + 'static> TextField<'a, C> {
     /// Tab keeps focus and is reported in the edit response (`EditResponse::tab`): `Some(true)` for Tab, `Some(false)`
     /// for Shift+Tab.
     #[must_use]
-    pub(in crate) fn tab_reports(mut self) -> Self {
+    pub fn tab_reports(mut self) -> Self {
         self.options.tab = TabKey::Reports;
         self
     }

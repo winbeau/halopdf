@@ -15,13 +15,8 @@ mod wheel;
 
 pub(crate) use autoscroll::{MiddleAutoscroll, paint_mark};
 pub use keys::PageKey;
-pub use options::MiddleAutoscrollFeel; /*G21*/
-pub use options::MiddleButton; /*G21*/
-pub use options::NavigationOptions; /*G21*/
-pub use options::WheelScheme; /*G21*/
-pub use wheel::WheelAction; /*G22*/
-pub use wheel::WheelInput; /*G22*/
-pub use wheel::WheelNavigation; /*G22*/
+pub use options::{MiddleAutoscrollFeel, MiddleButton, NavigationOptions, WheelScheme};
+pub use wheel::{WheelAction, WheelInput, WheelNavigation};
 
 use super::frame_step;
 use craft_behavior::kurbo::{Rect as DocRect, Size, Vec2 as DocVec};

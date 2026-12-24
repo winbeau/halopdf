@@ -162,15 +162,15 @@ fn id_of(name: &'static str) -> Id {
 /// What one part read this pass.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct PartReport {
+pub struct PartReport {
     /// The part.
-    pub(in crate) key: PartKey,
+    pub key: PartKey,
     /// Its repeat.
-    pub(in crate) index: Option<u64>,
+    pub index: Option<u64>,
     /// Its press state.
-    pub(in crate) press: PressState,
+    pub press: PressState,
     /// The pointer is over it.
-    pub(in crate) hovered: bool,
+    pub hovered: bool,
 }
 
 /// What a member, or a root's own shape and parts, read this pass.
@@ -178,11 +178,11 @@ pub(in crate) struct PartReport {
 #[non_exhaustive]
 pub struct SenseReport {
     /// The component's id.
-    pub(in crate) id: Id,
+    pub id: Id,
     /// The press state of its own shape.
     pub press: PressState,
     /// Its parts.
-    pub(in crate) parts: Vec<PartReport>,
+    pub parts: Vec<PartReport>,
     /// A click activated the component's own shape or one of its parts.
     pub activated: bool,
     /// The `Response` reports a click.
@@ -214,9 +214,9 @@ pub struct RootReport {
     /// The member a click activated.
     pub activated_member: Option<Id>,
     /// The members, in show order.
-    pub(in crate) members: Vec<SenseReport>,
+    pub members: Vec<SenseReport>,
     /// The body layer's transform, for a transformed root.
-    pub(in crate) body: Option<TSTransform>,
+    pub body: Option<TSTransform>,
 }
 
 impl RootReport {

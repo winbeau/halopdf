@@ -40,7 +40,7 @@ impl CanvasView {
 
     /// The same view turned `degrees` clockwise.
     #[must_use]
-    pub(in crate) const fn rotation(mut self, degrees: f64) -> Self {
+    pub const fn rotation(mut self, degrees: f64) -> Self {
         self.rotation = degrees;
         self
     }
@@ -54,7 +54,7 @@ impl CanvasView {
 
     /// The same view with a document unit `aspect` times as wide as it is tall.
     #[must_use]
-    pub(in crate) const fn aspect(mut self, aspect: f64) -> Self {
+    pub const fn aspect(mut self, aspect: f64) -> Self {
         self.aspect = aspect;
         self
     }

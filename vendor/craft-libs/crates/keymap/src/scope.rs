@@ -73,7 +73,7 @@ impl CommandScope {
     }
 
     /// The matching [`Scope`], `None` when the name is not a valid scope name.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn scope(self) -> Option<Scope> {
+    pub fn scope(self) -> Option<Scope> {
         Scope::new(self.0)
     }
 }
@@ -151,7 +151,7 @@ impl Scopes {
 
     /// Two panels that show the same thing and share their shortcuts (EffectCraft's Timeline and
     /// Composition).
-    pub(in crate) fn with_share(mut self, a: &str, b: &str) -> Scopes {
+    pub fn with_share(mut self, a: &str, b: &str) -> Scopes {
         if !self.shares(a, b) {
             self.shares.push((a.to_string(), b.to_string()));
         }
@@ -160,7 +160,7 @@ impl Scopes {
 
     /// Whether another panel's shortcut still runs when nothing nearer claims the chord. On by
     /// default.
-    pub(in crate) fn with_panel_fallthrough(mut self, on: bool) -> Scopes {
+    pub fn with_panel_fallthrough(mut self, on: bool) -> Scopes {
         self.panel_fallthrough = on;
         self
     }

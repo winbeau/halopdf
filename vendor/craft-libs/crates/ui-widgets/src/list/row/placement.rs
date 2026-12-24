@@ -636,13 +636,13 @@ pub fn indent_steps(row: &ListRow<'_>) -> usize {
 #[non_exhaustive]
 pub struct RowPlacement {
     /// The label and detail.
-    pub(in crate) label: Rect,
+    pub label: Rect,
     /// The trailing items, `None` for one that dropped out.
-    pub(in crate) items: Vec<Option<Rect>>,
+    pub items: Vec<Option<Rect>>,
     /// The disclosure column of a group row.
-    pub(in crate) disclosure: Option<Rect>,
+    pub disclosure: Option<Rect>,
     /// The label's least width under the fixed sizes.
-    pub(in crate) min_label: f32,
+    pub min_label: f32,
 }
 
 /// How a status cell's pieces measure: the text's width and the action link's.

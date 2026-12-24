@@ -6,14 +6,8 @@ mod credits;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use contributors::ContributorSort; /*G5*/
-pub use contributors::NameMode; /*G5*/
-pub use credits::AboutImage; /*G6*/
-pub use credits::AboutInfo; /*G6*/
-pub use credits::AboutLink; /*G6*/
-pub use credits::Contributor; /*G6*/
-pub use credits::Credits; /*G6*/
-pub use credits::ModelCredit; /*G6*/
+pub use contributors::{ContributorSort, NameMode};
+pub use credits::{AboutImage, AboutInfo, AboutLink, Contributor, Credits, ModelCredit};
 
 use crate::buttons::{Button, IconButton, Link};
 use crate::choice::Segmented;
@@ -145,7 +139,7 @@ pub struct AboutAppTab {
 
 impl AboutAppTab {
     /// A tab named `name` in the hosted dialog's `tab` field, titled `title`, whose content `body` draws.
-    pub(in crate) fn new(name: &'static str, title: impl Into<Label>, body: impl FnMut(&mut Ui) + Send + 'static) -> Self {
+    pub fn new(name: &'static str, title: impl Into<Label>, body: impl FnMut(&mut Ui) + Send + 'static) -> Self {
         AboutAppTab { name, title: title.into(), body: Box::new(body) }
     }
 }
@@ -274,7 +268,7 @@ pub struct AboutDialog<'a> {
 
 impl<'a> AboutDialog<'a> {
     /// The dialog over `info` and `credits`, opening on the About tab.
-    pub(in crate) fn new(info: &'a AboutInfo, credits: &'a Credits) -> Self {
+    pub fn new(info: &'a AboutInfo, credits: &'a Credits) -> Self {
         AboutDialog { info, credits, open: None, tab: None, app_tabs: None, layout: AboutLayout::default() }
     }
 
@@ -651,7 +645,7 @@ impl HostedAbout {
 
     /// Adds an app tab after Models.
     #[must_use]
-    pub(in crate) fn app_tab(mut self, tab: AboutAppTab) -> Self {
+    pub fn app_tab(mut self, tab: AboutAppTab) -> Self {
         self.app_tabs.push(tab);
         self
     }
@@ -665,7 +659,7 @@ impl HostedAbout {
 
     /// How the About tab lays out the info ([`AboutDialog::layout`]).
     #[must_use]
-    pub(in crate) fn layout(mut self, layout: AboutLayout) -> Self {
+    pub fn layout(mut self, layout: AboutLayout) -> Self {
         self.layout = layout;
         self
     }

@@ -91,7 +91,7 @@ impl KeyInput {
     }
 
     /// Sets [`latin`](Self::latin).
-    pub(in crate) const fn with_latin(mut self, c: char) -> KeyInput {
+    pub const fn with_latin(mut self, c: char) -> KeyInput {
         self.latin = Some(c);
         self
     }
@@ -165,12 +165,12 @@ fn is_latin_letter(c: char) -> bool {
 
 impl Layout {
     /// Nothing known yet: the layout counts as Latin until the platform or typing says otherwise.
-    pub(in crate) fn new() -> Layout {
+    pub fn new() -> Layout {
         Layout::default()
     }
 
     /// Whether the layout is Latin, as the platform reports it.
-    pub(in crate) fn with_latin(mut self, latin: bool) -> Layout {
+    pub fn with_latin(mut self, latin: bool) -> Layout {
         self.reported_latin = Some(latin);
         self
     }

@@ -5,11 +5,9 @@ use craft_host::InlineJobs;
 use craft_host::target::ShellInfo;
 use std::sync::Arc;
 
-pub use crate::runtime::egui::fixture::FullOutput; /*G114*/
-pub use crate::runtime::egui::fixture::RawInput; /*G114*/
+pub use crate::runtime::egui::fixture::{FullOutput, RawInput};
 
-pub use craft_window::system::FakeSystem; /*G115*/
-pub use craft_window::system::NoWindows; /*G115*/
+pub use craft_window::system::{FakeSystem, NoWindows};
 
 /// An install spec for the running build's shell and a system with no OS services, with the stories' command sets.
 /// Background work runs inline, so what a pass asks for lands in the next pass on every machine and a settled frame
@@ -26,6 +24,6 @@ pub fn set_os(ctx: &egui::Context, os: craft_host::target::Os) {
 
 /// Whether the app runs the move of `viewport`'s window from its move band (`Overlay::moved_by_app`), as the window
 /// host knows it in the running pass.
-pub(in crate) fn moved_by_app(ctx: &egui::Context, viewport: egui::ViewportId) -> bool {
+pub fn moved_by_app(ctx: &egui::Context, viewport: egui::ViewportId) -> bool {
     crate::runtime::windows::app_moves(ctx, viewport)
 }

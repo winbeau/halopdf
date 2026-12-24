@@ -33,9 +33,9 @@ pub struct NodeStyle {
 #[non_exhaustive]
 pub struct NodeOutput<E = ()> {
     /// The node's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The event of this pass.
-    pub(in crate) event: Option<NodeEvent<E>>,
+    pub event: Option<NodeEvent<E>>,
 }
 
 impl<E> Outcome for NodeOutput<E> {
@@ -61,13 +61,6 @@ pub struct Node<'r, E: 'static = ()> {
     id: NodeId,
     kind: &'r dyn NodeKind<E>,
     event: Option<NodeEvent<E>>,
-}
-
-impl<'r, E: 'static> Node<'r, E> {
-    /// The node `id` of `kind`; its title names it.
-    pub(in crate) fn new(id: NodeId, kind: &'r dyn NodeKind<E>) -> Self {
-        Node { common: Common::new(), id, kind, event: None }.label(kind.title().to_owned())
-    }
 }
 
 /// Where port `port` of a node at `rect` sits.

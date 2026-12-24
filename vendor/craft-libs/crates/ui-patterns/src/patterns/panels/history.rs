@@ -2,7 +2,7 @@
 
 /// The footer buttons, in the order they stand.
 #[derive(Clone, Copy)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ enum Slot {
+enum Slot {
     Delete,
     NewSnapshot,
     NewDocument,

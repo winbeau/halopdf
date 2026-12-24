@@ -6,24 +6,9 @@ mod loader;
 mod store;
 mod words;
 
-pub use limits::MAX_TEXTURE; /*G68*/
-pub use limits::texture_factor; /*G68*/
-pub use limits::texture_side; /*G68*/
-pub use loader::LoadFailure; /*G69*/
-pub use loader::LoadResult; /*G69*/
-pub use loader::LoadedPicture; /*G69*/
-pub use loader::LoaderOptions; /*G69*/
-pub use loader::Priority; /*G69*/
-pub use loader::TextureLoader; /*G69*/
-pub use store::CachedTexture; /*G70*/
-pub use store::Revision; /*G70*/
-pub use store::Serials; /*G70*/
-pub use store::TextureBudget; /*G70*/
-pub(in crate) use store::TextureKey; /*G70*/
-pub use store::TextureState; /*G70*/
-pub use store::TextureStatistics; /*G70*/
-pub use store::TextureStore; /*G70*/
-pub use store::TextureStoreOptions; /*G70*/
+pub use limits::{MAX_TEXTURE, texture_factor, texture_side};
+pub use loader::{LoadFailure, LoadResult, LoadedPicture, LoaderOptions, Priority, TextureLoader};
+pub use store::{CachedTexture, Revision, Serials, TextureBudget, TextureKey, TextureState, TextureStatistics, TextureStore, TextureStoreOptions};
 pub use words::TextureWords;
 
 /// The tint that leaves a texture's own colours as they are: every texel is multiplied by white.
@@ -35,16 +20,7 @@ mod thumbnails;
 pub use thumbnails::FakeThumbSource;
 #[cfg(feature = "testing")]
 pub(crate) use thumbnails::fake_thumb_image;
-pub use thumbnails::StateLook; /*G71*/
-pub(in crate) use thumbnails::ThumbFit; /*G71*/
-pub use thumbnails::ThumbJob; /*G71*/
-pub use thumbnails::ThumbPaint; /*G71*/
-pub use thumbnails::ThumbRender; /*G71*/
-pub use thumbnails::ThumbRequest; /*G71*/
-pub use thumbnails::ThumbSource; /*G71*/
-pub use thumbnails::ThumbnailOptions; /*G71*/
-pub use thumbnails::Thumbnails; /*G71*/
-pub use thumbnails::fit_rect; /*G71*/
+pub use thumbnails::{StateLook, ThumbFit, ThumbJob, ThumbPaint, ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails, fit_rect};
 
 use crate::runtime::egui::{memory, pass, textures};
 use egui::{Color32, ColorImage, Context, TextureHandle, TextureId, TextureOptions};
@@ -133,10 +109,5 @@ impl TextureCache {
             loaded.evict(frame);
             id
         })
-    }
-
-    /// The number of textures the context holds.
-    pub fn len(ctx: &Context) -> usize {
-        memory::with(ctx, |loaded: &mut Loaded| loaded.handles.len())
     }
 }

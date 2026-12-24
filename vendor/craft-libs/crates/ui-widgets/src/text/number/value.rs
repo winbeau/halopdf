@@ -77,14 +77,6 @@ impl NumberValue for Option<f64> {
     }
 }
 
-/// A name a [`NamedOr`] value holds, tied to a `NumberPick::Choice` id of the field's presets.
-pub(in crate) trait NumberName: Value + Copy {
-    /// The id of the `NumberPick::Choice` row that names it.
-    fn id(self) -> u32;
-    /// The name behind a row id, `None` for an id that names nothing.
-    fn from_id(id: u32) -> Option<Self>;
-}
-
 /// What a number field reports: the edit and the preset row picked this pass.
 #[non_exhaustive]
 pub struct NumberOutput<V: NumberValue = Option<f64>> {

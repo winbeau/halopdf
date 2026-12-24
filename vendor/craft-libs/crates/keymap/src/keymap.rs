@@ -26,12 +26,8 @@ pub const MAX_CONFLICTS: usize = 4096;
 mod binding;
 mod command;
 
-pub use binding::Binding; /*G0*/
-pub use binding::BindingError; /*G0*/
-pub use command::CommandDef; /*G1*/
-pub use command::CommandKind; /*G1*/
-pub use command::ModalRule; /*G1*/
-pub use command::TypingRule; /*G1*/
+pub use binding::{Binding, BindingError};
+pub use command::{CommandDef, CommandKind, ModalRule, TypingRule};
 
 mod editing;
 pub use editing::text_editing_chords;
@@ -317,14 +313,14 @@ impl Keymap {
 
     /// Chords that cannot be assigned or bound, e.g. [`reserved::system`](crate::reserved::system).
     /// Without this call the keymap reserves no chord.
-    pub(in crate) fn with_reserved(mut self, chords: Vec<Chord>) -> Keymap {
+    pub fn with_reserved(mut self, chords: Vec<Chord>) -> Keymap {
         self.reserved = chords;
         self.reload();
         self
     }
 
     /// Loads `overrides` ([`Keymap::set_overrides`]).
-    pub(in crate) fn with_overrides(mut self, overrides: Overrides) -> Keymap {
+    pub fn with_overrides(mut self, overrides: Overrides) -> Keymap {
         self.set_overrides(overrides);
         self
     }
@@ -456,7 +452,7 @@ impl Keymap {
     /// How many times the keymap worked out the chords it shows ([`shown_chord`](Self::shown_chord)): once when it is
     /// built and once per change to its bindings, never per call.
     #[doc(hidden)]
-    pub(in crate) fn shown_builds(&self) -> u64 {
+    pub fn shown_builds(&self) -> u64 {
         self.shown_builds
     }
 

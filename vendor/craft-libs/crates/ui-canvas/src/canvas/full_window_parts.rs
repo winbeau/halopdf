@@ -3,9 +3,5 @@
 
 pub(crate) mod canvas;
 pub(crate) mod side;
-mod view;
 
-pub(in crate) use canvas::FullWindowCanvas; /*G1*/
-pub(in crate) use canvas::RasterOverlay; /*G1*/
-pub(in crate) use side::SideFooter;
-pub(in crate) use view::FullWindowView;
+pub use side::SideFooter;

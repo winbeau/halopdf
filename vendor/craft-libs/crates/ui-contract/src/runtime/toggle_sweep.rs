@@ -77,7 +77,7 @@ struct CompletedSweep {
 }
 
 #[derive(Default)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ struct Record {
+struct Record {
     pass: u64,
     sweep: Option<Sweep>,
     path: Arc<Vec<Segment>>,

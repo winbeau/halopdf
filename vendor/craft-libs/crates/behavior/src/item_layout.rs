@@ -142,13 +142,13 @@ pub struct LineIndex {
 
 impl LineIndex {
     /// `count` lines of `size` each (negative or NaN sizes count as `0.0`).
-    pub(in crate) fn uniform(size: f32, count: u32) -> Self {
+    pub fn uniform(size: f32, count: u32) -> Self {
         Self::from_sorted(size, count, std::iter::empty())
     }
 
     /// `custom`: the lines whose size isn't `default` (`0.0` for a hidden line); `count` lines in all (1,048,576
     /// rows and 16,384 columns in Excel). Lines at or past `count` are ignored.
-    pub(in crate) fn new(custom: &BTreeMap<u32, f32>, default: f32, count: u32) -> Self {
+    pub fn new(custom: &BTreeMap<u32, f32>, default: f32, count: u32) -> Self {
         Self::from_sorted(default, count, custom.iter().map(|(&line, &size)| (line, size)))
     }
 
@@ -781,7 +781,7 @@ impl ItemLayout for SheetLayout {
 #[non_exhaustive]
 pub struct FreeLayout {
     /// One rect per item, in content coordinates.
-    pub(in crate) rects: Vec<Rect>,
+    pub rects: Vec<Rect>,
 }
 
 impl FreeLayout {

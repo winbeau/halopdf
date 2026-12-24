@@ -557,7 +557,7 @@ fn add_modifier(mods: &mut Mods, m: Modifier, written: &str) -> Result<(), Parse
 
 impl Chord {
     /// A chord of `key` held with `mods`.
-    #[allow(dead_code, unused_imports)]/*K*/ pub const fn new(mods: Mods, key: Key) -> Chord {
+    pub const fn new(mods: Mods, key: Key) -> Chord {
         Chord { mods, key }
     }
 

@@ -10,7 +10,7 @@
 //! [`ZoomLadder::clamp`], so no control can pull the zoom into a narrower range of its own.
 
 use super::view::CanvasView;
-use emath::{Pos2, Rect as ScreenRect, Vec2 as ScreenVec};
+use emath::Pos2;
 use kurbo::{Point, Rect, Size, Vec2};
 use std::ops::RangeInclusive;
 
@@ -132,7 +132,7 @@ fn shown_extent(view: &CanvasView, size: Size) -> (f64, f64, f64, f64) {
 /// each side, never past 100 % (one document pixel per device pixel, so a 150 % display does not open
 /// documents magnified). `size` is in document units; the view's [`aspect`](CanvasView::aspect) and rotation
 /// are taken into account.
-pub(in crate) fn fit(view: &mut CanvasView, size: Size, pixels_per_point: f32, margin: f64) {
+pub fn fit(view: &mut CanvasView, size: Size, pixels_per_point: f32, margin: f64) {
     fit_up_to(view, size, pixels_per_point, 1.0, margin);
 }
 
@@ -158,14 +158,6 @@ fn fit_rect_up_to(view: &mut CanvasView, rect: Rect, size: Size, pixels_per_poin
     let device = ZoomLadder::clamp((scale * f64::from(pixels_per_point)).min(max_device), size);
     view.zoom = CanvasView::points_per_unit(device, pixels_per_point);
     view.center = rect.center();
-}
-
-/// The window-canvas size at which the zoomed document fits: the canvas size less the view's
-/// rect size plus the screen extent of the whole document. The difference between `canvas` and
-/// the view's rect (the rulers and scrollbars) stays, so the view's rect becomes the document's
-/// turned box. A document window sizes itself to it with `DocumentWindow::wrap_in`.
-pub(in crate) fn wrapped_canvas(view: &CanvasView, document: Size, canvas: ScreenRect) -> ScreenVec {
-    canvas.size() - view.rect.size() + view.extent(Rect::from_origin_size(Point::ORIGIN, document))
 }
 
 /// Fill Screen: centre the document and zoom until it covers `view.rect`; one axis may extend

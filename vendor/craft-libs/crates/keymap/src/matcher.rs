@@ -73,7 +73,7 @@ pub struct Matcher {
 
 impl Matcher {
     /// A matcher with Delete and Backspace standing for each other.
-    pub(in crate) fn new() -> Matcher {
+    pub fn new() -> Matcher {
         Matcher::default()
     }
 

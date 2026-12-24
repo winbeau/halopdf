@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 /// The canvas a tool story shows: its name, the picture under the document, and the view of it.
-pub(in crate) struct ToolStory<'a> {
+pub struct ToolStory<'a> {
     label: &'static str,
     picture: &'a dyn RasterSource,
     view: StoryZoom,
@@ -30,14 +30,14 @@ pub(in crate) struct ToolStory<'a> {
 /// A button of a tool story ([`ToolStory::buttons`]): its label, which [`ToolRun::pressed`] reports, and whether it
 /// takes a press in this pass (an app's Undo with nothing to undo does not).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate) struct StoryButton {
+pub struct StoryButton {
     label: &'static str,
     enabled: bool,
 }
 
 impl StoryButton {
     /// An enabled button labelled `label`.
-    pub(in crate) const fn new(label: &'static str) -> Self {
+    pub const fn new(label: &'static str) -> Self {
         StoryButton { label, enabled: true }
     }
 }
@@ -53,7 +53,7 @@ enum StoryZoom {
 
 impl<'a> ToolStory<'a> {
     /// A canvas named `label` over `picture` (shown on the story document's ground), at 100 % centred on the picture.
-    pub(in crate) fn new(label: &'static str, picture: &'a dyn RasterSource) -> Self {
+    pub fn new(label: &'static str, picture: &'a dyn RasterSource) -> Self {
         let size = picture.size();
         let centre = Point::new(f64::from(size.width) / 2.0, f64::from(size.height) / 2.0);
         ToolStory { label, picture, view: StoryZoom::At(centre, 100.0), turn: (0.0, false, 1.0), play: None, buttons: &[] }
@@ -62,7 +62,7 @@ impl<'a> ToolStory<'a> {
     /// The same canvas with a Play button under it that sends `script` to the tool as a hand would, through
     /// [`ToolHost::inject`].
     #[must_use]
-    pub(in crate) fn play(mut self, script: ToolScript) -> Self {
+    pub fn play(mut self, script: ToolScript) -> Self {
         self.play = Some(script);
         self
     }
@@ -85,7 +85,7 @@ impl<'a> ToolStory<'a> {
 
 /// A gesture a tool story's Play button sends, in document points, spread over its duration.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct ToolScript {
+pub struct ToolScript {
     steps: Vec<ScriptStep>,
     seconds: f64,
 }
@@ -102,14 +102,14 @@ const MOVES_PER_SEGMENT: usize = 12;
 
 impl ToolScript {
     /// An empty script that takes `seconds` to play.
-    pub(in crate) fn new(seconds: f64) -> Self {
+    pub fn new(seconds: f64) -> Self {
         ToolScript { steps: Vec::new(), seconds }
     }
 
     /// Adds a press of `button` at the first point of `path` with `press` held, moves along it and the release at its
     /// last point with `held` held (a marquee's Shift after the press).
     #[must_use]
-    pub(in crate) fn stroke(self, button: PointerButton, path: &[Point], press: Mods, held: Mods) -> Self {
+    pub fn stroke(self, button: PointerButton, path: &[Point], press: Mods, held: Mods) -> Self {
         let (Some(&first), Some(&last)) = (path.first(), path.last()) else { return self };
         self.press(button, first, press).moves(&path[1..], held).release(last, held)
     }
@@ -123,7 +123,7 @@ impl ToolScript {
 
     /// Adds moves from the script's last point through each point of `path`, in even steps, with `mods` held.
     #[must_use]
-    pub(in crate) fn moves(mut self, path: &[Point], mods: Mods) -> Self {
+    pub fn moves(mut self, path: &[Point], mods: Mods) -> Self {
         for &to in path {
             let Some(from) = self.last_point() else {
                 self.steps.push(ScriptStep::Move(to, mods));
@@ -168,23 +168,23 @@ struct Playing {
 /// One pass of a tool story, after the canvas showed: the kept tool, the kept document, what the body reported and
 /// the story button pressed. The story applies the tool's events and its buttons' edits to the document here.
 #[non_exhaustive]
-pub(in crate) struct ToolRun<'a, T, D, R> {
+pub struct ToolRun<'a, T, D, R> {
     /// The tool, kept across passes.
-    pub(in crate) tool: &'a mut T,
+    pub tool: &'a mut T,
     /// The document the tool edits, kept across passes as the story's value `"document"`.
-    pub(in crate) document: &'a mut D,
+    pub document: &'a mut D,
     /// What the body returned in the drawing pass: the outputs of the document's canvas controls and what the tool
     /// reported.
-    pub(in crate) shown: Option<R>,
+    pub shown: Option<R>,
     /// The view the canvas showed.
-    pub(in crate) view: CanvasView,
+    pub view: CanvasView,
     /// The story button ([`ToolStory::buttons`]) pressed this pass.
-    pub(in crate) pressed: Option<&'static str>,
+    pub pressed: Option<&'static str>,
 }
 
 /// The tool host of a tool story's canvas body for one pass: the body runs its tool through it after the canvas
 /// controls and before what shows the tool's state.
-pub(in crate) struct StoryHost {
+pub struct StoryHost {
     /// `None` in a measuring run, where no tool runs.
     pass: Option<ToolPass>,
 }

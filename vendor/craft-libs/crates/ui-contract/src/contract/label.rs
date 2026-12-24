@@ -11,12 +11,6 @@ mod step;
 pub use leaf::colon_of;
 pub(crate) use place::{control_after, label_gap};
 pub(crate) use props::inside;
-pub use props::FieldLayout; /*G11*/
-pub use props::GlyphLabel; /*G11*/
-pub use props::InsideLabel; /*G11*/
-pub use props::LabelKind; /*G11*/
-pub use props::LabelScheme; /*G11*/
-pub use props::Scrub; /*G11*/
-pub use props::SideLabel; /*G11*/
+pub use props::{FieldLayout, GlyphLabel, InsideLabel, LabelKind, LabelScheme, Scrub, SideLabel};
 pub use step::reserve_caption;
 pub(crate) use step::{LabelIn, LeafLabel, Trailing, flow_leaf, in_column, leaf, leaf_under, report_after_reach, run, show_leaf_in_flow};

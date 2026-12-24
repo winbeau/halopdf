@@ -162,22 +162,9 @@ impl FaceList {
         self.faces.insert(name.to_owned(), data);
     }
 
-    /// Whether the list has data for the face called `name`.
-    pub fn contains(&self, name: &str) -> bool {
-        self.faces.contains_key(name)
-    }
-
     /// The data of the face called `name`, with its tweak.
     pub fn get(&self, name: &str) -> Option<&FontData> {
         self.faces.get(name)
-    }
-
-    /// Removes the face called `name` and drops it from every chain.
-    pub fn remove(&mut self, name: &str) {
-        self.faces.remove(name);
-        for chain in self.chains.values_mut() {
-            chain.retain(|n| n != name);
-        }
     }
 }
 

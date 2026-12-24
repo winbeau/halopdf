@@ -470,7 +470,7 @@ impl Hasher for Feed<'_> {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ macro_rules! bytes {
+macro_rules! bytes {
     ($($t:ty),* $(,)?) => {
         $(impl MemoProps for $t {
             fn key(&self, key: &mut MemoKey) {

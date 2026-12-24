@@ -42,10 +42,7 @@ pub mod windows;
 pub mod words;
 
 pub use ::egui::RecordShift;
-pub use install::InstallError; /*G92*/
-pub use install::InstallSpec; /*G92*/
-pub use install::install; /*G92*/
+pub use install::{InstallError, InstallSpec, install};
 #[doc(hidden)]
 pub use replay::journal;
-pub use shift::Clip; /*G93*/
-pub use shift::Shift; /*G93*/
+pub use shift::{Clip, Shift};

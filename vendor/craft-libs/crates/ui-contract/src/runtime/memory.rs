@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A value kept in memory. `Clone` is required because egui's temp store clones on insert; large caches hold `Arc`s.
-#[allow(dead_code, unused_imports)]/*K*/ pub trait Slot: Clone + Default + Send + Sync + 'static {}
+pub trait Slot: Clone + Default + Send + Sync + 'static {}
 impl<T: Clone + Default + Send + Sync + 'static> Slot for T {}
 
 /// A slot that also lives in saved state.

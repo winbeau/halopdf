@@ -6,11 +6,6 @@ use egui::{Context, Id, Shape};
 
 pub use crate::runtime::egui::fixture::ImeSeen;
 
-/// The run node and character index a position maps to among runs given as `(line, bytes, text)`.
-pub(in crate) fn run_end(owner: Id, runs: &[(usize, std::ops::Range<usize>, &str)], pos: craft_behavior::TextPos) -> Option<(Id, usize)> {
-    crate::runtime::access::text::end_of_runs(owner, runs, pos)
-}
-
 /// The egui widget id of the text part `key` of component `id`.
 pub fn widget_id(id: Id, key: PartKey) -> Id {
     text_adapter::text_id(id, key)

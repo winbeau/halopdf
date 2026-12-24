@@ -6,7 +6,6 @@
 pub(crate) mod badge;
 pub(crate) mod divider;
 pub(crate) mod icon;
-pub(crate) mod inspect_overlay;
 pub(crate) mod kbd;
 pub(crate) mod picture;
 pub(crate) mod progress;
@@ -18,17 +17,12 @@ mod words;
 pub use badge::Badge;
 pub use divider::Divider;
 pub use icon::Icon;
-pub(in crate) use inspect_overlay::InspectOverlay;
-pub use kbd::ChordWrite; /*G12*/
-pub use kbd::Kbd; /*G12*/
-pub use picture::Picture; /*G13*/
-pub use picture::PictureSize; /*G13*/
+pub use kbd::{ChordWrite, Kbd};
+pub use picture::{Picture, PictureSize};
 pub use progress::Progress;
 pub use spinner::Spinner;
 pub use target_mark::TargetMark;
-pub use text::Elide; /*G14*/
-pub use text::Shade; /*G14*/
-pub use text::Text; /*G14*/
+pub use text::{Elide, Shade, Text};
 pub use words::DisplayWords;
 
 use crate::contract::Common;

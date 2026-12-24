@@ -14,7 +14,7 @@ use crate::runtime::access::Access;
 use crate::runtime::env::{Env, Label};
 use crate::runtime::focus::Initial;
 use crate::runtime::memory::sub;
-use crate::runtime::overlay::{self, Backdrop, CloseReason, Rank};
+use crate::runtime::overlay::{self, CloseReason};
 use crate::runtime::windows::{self, WindowHost};
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
@@ -189,17 +189,6 @@ impl<'a> Dialog<'a> {
     #[must_use]
     pub fn modeless(self) -> Self {
         self.overlay(Overlay::modeless)
-    }
-
-    /// What is drawn behind a modal dialog.
-    #[must_use]
-    pub fn backdrop(self, backdrop: Backdrop) -> Self {
-        self.overlay(|mut overlay| {
-            if overlay.rank.is_modal() {
-                overlay.rank = Rank::modal(backdrop);
-            }
-            overlay
-        })
     }
 
     /// Whether edge grips resize the dialog, and the size the user leaves it at is saved.

@@ -35,7 +35,7 @@ fn with_item_facts<R>(ui: &mut Ui, at: crate::runtime::access::SetPosition, body
 }
 
 /// Measures `item` as the item at `at` of a set, under the id and the item facts [`show_item`] shows it with.
-pub(in crate) fn measure_item<C>(ui: &mut Ui, item: &mut C, at: crate::runtime::access::SetPosition, proposal: craft_behavior::Proposal) -> Vec2
+pub fn measure_item<C>(ui: &mut Ui, item: &mut C, at: crate::runtime::access::SetPosition, proposal: craft_behavior::Proposal) -> Vec2
 where
     C: super::Component + super::Props + super::Show,
 {
@@ -43,7 +43,7 @@ where
 }
 
 /// Shows `item` in `rect` as the item at `at` of a set, with the item facts a collection installs.
-pub(in crate) fn show_item<C>(ui: &mut Ui, rect: Rect, item: C, at: crate::runtime::access::SetPosition) -> C::Output
+pub fn show_item<C>(ui: &mut Ui, rect: Rect, item: C, at: crate::runtime::access::SetPosition) -> C::Output
 where
     C: super::Component + super::Props + super::Show,
 {
@@ -51,7 +51,7 @@ where
 }
 
 /// Shows `item` in the flow of `ui` as the item at `at` of a set, taking the room the flow gives it.
-pub(in crate) fn show_item_in_flow<C>(ui: &mut Ui, item: C, at: crate::runtime::access::SetPosition) -> C::Output
+pub fn show_item_in_flow<C>(ui: &mut Ui, item: C, at: crate::runtime::access::SetPosition) -> C::Output
 where
     C: super::Component + super::Props + super::Show,
 {
@@ -65,8 +65,7 @@ pub(crate) mod header;
 mod marquee;
 mod request;
 
-pub use drag::SweepApply; /*G10*/
-pub use drag::SweepStep; /*G10*/
+pub use drag::{SweepApply, SweepStep};
 pub use header::ColumnCommands;
 pub(crate) use header::HeaderFacts;
 #[doc(hidden)]

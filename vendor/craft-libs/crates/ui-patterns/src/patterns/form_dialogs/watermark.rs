@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub(in crate) enum WatermarkStyle {
+pub enum WatermarkStyle {
     /// Watermark text.
     Text(String),
     /// The image file's path.
@@ -24,23 +24,23 @@ pub(in crate) enum WatermarkStyle {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub(in crate) struct WatermarkSettings {
+pub struct WatermarkSettings {
     /// Text or image.
-    pub(in crate) style: WatermarkStyle,
+    pub style: WatermarkStyle,
     /// Lays text out vertically instead of horizontally.
-    pub(in crate) vertical: bool,
+    pub vertical: bool,
     /// One of the nine anchors.
-    pub(in crate) position: Anchor9,
+    pub position: Anchor9,
     /// 0, 90, 180 or 270 degrees.
-    pub(in crate) rotation: u16,
+    pub rotation: u16,
     /// 1 to 15 percent.
-    pub(in crate) size: f32,
+    pub size: f32,
     /// 5 to 100 percent.
-    pub(in crate) opacity: f32,
+    pub opacity: f32,
     /// 0 to 40 percent each, across and down.
-    pub(in crate) inset: [f32; 2],
+    pub inset: [f32; 2],
     /// Draws a drop shadow behind the watermark.
-    pub(in crate) shadow: bool,
+    pub shadow: bool,
 }
 
 impl Default for WatermarkSettings {
@@ -68,7 +68,7 @@ impl Default for WatermarkSettings {
 /// - The preview stays the export dialog's.
 #[must_use = "show the rows with `show`"]
 #[derive(crate::contract::Pattern)]
-pub(in crate) struct Watermark<'a> {
+pub struct Watermark<'a> {
     label: Label,
     value: Bind<'a, WatermarkSettings>,
 }

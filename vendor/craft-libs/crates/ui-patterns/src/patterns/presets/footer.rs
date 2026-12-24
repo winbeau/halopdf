@@ -97,7 +97,7 @@ impl<'a> PresetFooterOptions<'a> {
     }
 
     /// Whether the size slider is shown (default yes).
-    pub(in crate) fn slider(mut self, slider: bool) -> Self {
+    pub fn slider(mut self, slider: bool) -> Self {
         self.slider = slider;
         self
     }
@@ -109,13 +109,13 @@ impl<'a> PresetFooterOptions<'a> {
     }
 
     /// Whether the New Group button is shown (default yes).
-    pub(in crate) fn new_group(mut self, new_group: bool) -> Self {
+    pub fn new_group(mut self, new_group: bool) -> Self {
         self.new_group = new_group;
         self
     }
 
     /// A host action before New Group, reported as [`PresetFooterEvent::Custom`] with its index.
-    pub(in crate) fn action(mut self, action: FooterAction) -> Self {
+    pub fn action(mut self, action: FooterAction) -> Self {
         self.actions.push(action);
         self
     }
@@ -168,7 +168,7 @@ impl<'a, K> PresetFooter<'a, K> {
 
 /// Which footer button an index of the shown actions is.
 #[derive(Clone, Copy)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ enum Slot {
+enum Slot {
     Custom(usize),
     NewGroup,
     New,

@@ -15,64 +15,28 @@ pub(crate) mod text_measure;
 mod tokens;
 
 pub use cache::accepted_variant;
-pub use craft_behavior::ControlMetrics; /*G98*/
-pub use craft_behavior::Insets; /*G98*/
-pub use craft_behavior::Metrics; /*G98*/
+pub use craft_behavior::{ControlMetrics, Insets, Metrics};
 #[doc(hidden)]
 pub use craft_theme::GroupValues;
 pub use craft_theme::LetterCase;
-pub use craft_theme::FlagMask; /*G99*/
-pub use craft_theme::Flags; /*G99*/
-pub use craft_theme::Mix; /*G99*/
-pub use craft_theme::Resolve; /*G99*/
-pub use craft_theme::State; /*G99*/
-pub use craft_theme::StateMix; /*G99*/
-pub use craft_theme::Stateful; /*G99*/
-pub use craft_theme::States; /*G99*/
-pub use craft_theme::TokenGroup; /*G99*/
-pub use craft_theme::Tokens; /*G99*/
-pub use craft_theme::TypeRole; /*G99*/
-pub use craft_theme::Variant; /*G99*/
+pub use craft_theme::{FlagMask, Flags, Mix, Resolve, State, StateMix, Stateful, States, TokenGroup, Tokens, TypeRole, Variant};
 pub use craft_ui_macros::ComponentStyle;
 pub(crate) use cx::control_metrics;
-pub use cx::GlyphRole; /*G100*/
-pub use cx::StyleCx; /*G100*/
-pub use cx::VariantParts; /*G100*/
-pub use key::EnvKey; /*G101*/
-pub use key::Ink; /*G101*/
-pub use key::StyleKey; /*G101*/
+pub use cx::{GlyphRole, StyleCx, VariantParts};
+pub use key::{EnvKey, Ink, StyleKey};
 pub(crate) use look::StyleView;
-pub use look::ComponentStyle; /*G102*/
-pub use look::Corners; /*G102*/
-pub use look::DataColor; /*G102*/
-pub use look::FocusLook; /*G102*/
-pub use look::IconLook; /*G102*/
-pub use look::StyleColor; /*G102*/
-pub use look::SurfaceKind; /*G102*/
-pub use look::SurfaceLook; /*G102*/
-pub use look::TextLook; /*G102*/
-pub use look::TrackLook; /*G102*/
-pub use paint::AutoScrollMarkLook; /*G103*/
-pub use paint::HandleLook; /*G103*/
-pub use paint::MarkerLook; /*G103*/
-pub use paint::ResetMarkLook; /*G103*/
-pub use paint::ResizeLineLook; /*G103*/
-pub use paint::RuleKind; /*G103*/
-pub use paint::RuleLook; /*G103*/
-pub use paint::RuleWidth; /*G103*/
-pub use paint::ScrollBarKind; /*G103*/
-pub use paint::ScrollBarLook; /*G103*/
-pub use paint::resize_line_look; /*G103*/
+pub use look::{ComponentStyle, Corners, DataColor, FocusLook, IconLook, StyleColor, SurfaceKind, SurfaceLook, TextLook, TrackLook};
+pub use paint::{
+    AutoScrollMarkLook, HandleLook, MarkerLook, ResetMarkLook, ResizeLineLook, RuleKind, RuleLook, RuleWidth, ScrollBarKind, ScrollBarLook,
+    resize_line_look,
+};
 pub(crate) use paint::{auto_scroll_mark_look, min_thumb, scroll_bar_look};
-pub use replacements::DuplicateStyle; /*G104*/
-pub use replacements::StyleReplacements; /*G104*/
+pub use replacements::{DuplicateStyle, StyleReplacements};
 pub use span::Span;
 pub use state::StateSet;
-pub use surface::BandFill; /*G105*/
-pub use surface::SurfaceEdge; /*G105*/
-pub use surface::SurfaceStyle; /*G105*/
+pub use surface::{BandFill, SurfaceEdge, SurfaceStyle};
 pub use surround::SurroundLook;
-#[allow(dead_code, unused_imports)]/*K*/ pub use tokens::UiTokens;
+pub use tokens::UiTokens;
 pub(crate) use tokens::log_once;
 
 #[doc(hidden)]

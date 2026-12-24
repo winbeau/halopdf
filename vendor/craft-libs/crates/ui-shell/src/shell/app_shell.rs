@@ -429,7 +429,7 @@ impl<'a, S> AppShell<'a, S> {
     /// A shell shown inside a region of another window (a story cell, a preview). Its screen modes act inside its
     /// region: full screen hides and reveals its slots there and never asks the OS window for anything. `window` keys
     /// its state, its Tab toggle and its dialog host, so two embedded shells need two keys.
-    pub(in crate) fn embedded(window: WindowKey) -> Self {
+    pub fn embedded(window: WindowKey) -> Self {
         AppShell { embedded: true, ..Self::new(window) }
     }
 
@@ -446,7 +446,7 @@ impl<'a, S> AppShell<'a, S> {
     }
 
     /// The options bar, a top slot keyed `"options"` that reveals in body-only mode.
-    pub(in crate) fn options_bar(mut self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+    pub fn options_bar(mut self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         let slot = Slot::new(keys::OPTIONS).visible(visible).reveal();
         self.slots.push(Placed { slot, edge: PaneEdge::Top, title: false, named: Some(|words| words.options.clone()), add: Box::new(add) });
         self
@@ -465,7 +465,7 @@ impl<'a, S> AppShell<'a, S> {
     }
 
     /// A bottom slot, above the ones added before it.
-    pub(in crate) fn bottom(self, slot: Slot, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+    pub fn bottom(self, slot: Slot, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         self.place(PaneEdge::Bottom, slot, add)
     }
 

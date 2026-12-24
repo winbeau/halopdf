@@ -117,9 +117,6 @@ pub enum UnitKind {
 }
 
 impl UnitKind {
-    /// The kinds that measure a length, which [`per_inch`](Self::per_inch) answers for: what a length field offers.
-    pub(in crate) const LENGTHS: [UnitKind; 5] = [UnitKind::Inches, UnitKind::Centimetres, UnitKind::Millimetres, UnitKind::Points, UnitKind::Picas];
-
     /// The kind a [`Reader`](craft_behavior::Reader) tag names: the tags `reader_over` registers are indexes of `ALL`.
     #[doc(hidden)]
     pub fn from_tag(tag: u32) -> Option<UnitKind> {

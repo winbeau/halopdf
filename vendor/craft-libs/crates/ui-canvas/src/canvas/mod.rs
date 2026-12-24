@@ -24,90 +24,38 @@ mod words;
 mod tool;
 mod tool_host;
 
-pub use crate::canvas_data::Guide; /*G2*/
-pub use crate::canvas_data::GuideColor; /*G2*/
-pub use crate::canvas_data::GuideDrag; /*G2*/
-pub use crate::canvas_data::GuideKey; /*G2*/
-pub use crate::canvas_data::GuideLine; /*G2*/
-pub use crate::canvas_data::NavigatorOptions; /*G2*/
-pub use crate::canvas_data::NavigatorSettings; /*G2*/
-pub use crate::canvas_data::ProxyColor; /*G2*/
-pub use craft_behavior::FRAME_STEP_MAX; /*G3*/
-pub use craft_behavior::frame_step; /*G3*/
-pub use crop::CropApply; /*G4*/
-pub use crop::CropOutside; /*G4*/
-pub use crop::CropOverlay; /*G4*/
-pub(in crate) use crop::CropScope; /*G4*/
-pub use crop::CropShield; /*G4*/
-pub use crop::paint_outside; /*G4*/
+pub use crate::canvas_data::{Guide, GuideColor, GuideDrag, GuideKey, GuideLine, NavigatorOptions, NavigatorSettings, ProxyColor};
+pub use craft_behavior::{FRAME_STEP_MAX, frame_step};
+pub use crop::{CropApply, CropOutside, CropOverlay, CropScope, CropShield, paint_outside};
 pub(crate) use march::{MARCH_SECONDS, MARCH_TICK, march_shift};
-pub(in crate) use readout::ShowReadouts; /*G5*/
-pub use readout::readout; /*G5*/
-pub use space::CanvasSpace; /*G6*/
-pub use space::RulerText; /*G6*/
-pub use space::canvas_space; /*G6*/
-pub use space::pixel_aligned; /*G6*/
-pub(in crate) use space::ruler_guide; /*G6*/
-pub use space::with_canvas_space; /*G6*/
+pub use readout::{ShowReadouts, readout};
+pub use space::{CanvasSpace, RulerText, canvas_space, pixel_aligned, ruler_guide, with_canvas_space};
 pub use words::CanvasWords;
 
 #[doc(hidden)]
-pub(in crate) use tool::tool_probe;
-pub use tool::CanvasTool; /*G7*/
-pub(in crate) use tool::NoTool; /*G7*/
-pub use tool::ToolAccess; /*G7*/
-pub use tool::ToolAction; /*G7*/
-pub use tool::ToolClaims; /*G7*/
-pub use tool::ToolContext; /*G7*/
-pub use tool::ToolKey; /*G7*/
-pub use tool::ToolPointer; /*G7*/
-pub use tool::ToolRegion; /*G7*/
-pub use tool_host::ContextRequest; /*G8*/
-pub(in crate) use tool_host::ContextSource; /*G8*/
-pub(in crate) use tool_host::StandInKey; /*G8*/
-pub use tool_host::ToolHost; /*G8*/
-pub(in crate) use tool_host::ToolHostResponse; /*G8*/
-pub(in crate) use tool_host::ToolInput; /*G8*/
-pub use tool_host::tool_pass; /*G8*/
+pub use tool::tool_probe;
+pub use tool::{CanvasTool, NoTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPointer, ToolRegion};
+pub use tool_host::{ContextRequest, ContextSource, StandInKey, ToolHost, ToolHostResponse, ToolInput, tool_pass};
 
 mod raster_source;
-pub use raster_source::PixelRect; /*G9*/
-pub use raster_source::RasterSource; /*G9*/
+pub use raster_source::{PixelRect, RasterSource};
 
 pub(crate) mod pasteboard;
 pub(crate) mod split;
-pub use pasteboard::PageBorder; /*G10*/
-pub use pasteboard::PageFrame; /*G10*/
-pub use pasteboard::Pasteboard; /*G10*/
-pub use pasteboard::PasteboardColor; /*G10*/
-pub use pasteboard::PasteboardOutput; /*G10*/
-pub use split::PanePress; /*G11*/
-pub use split::SplitAt; /*G11*/
-pub use split::SplitLayout; /*G11*/
-pub use split::SplitViews; /*G11*/
-pub(in crate) use split::TabDrop; /*G11*/
-pub use split::TabDropTarget; /*G11*/
+pub use pasteboard::{PageBorder, PageFrame, Pasteboard, PasteboardColor, PasteboardOutput};
+pub use split::{PanePress, SplitAt, SplitLayout, SplitViews, TabDrop, TabDropTarget};
 
 mod app_paint;
 pub(crate) mod raster;
 pub use app_paint::AppPaint;
-pub use raster::DetailPlan; /*G12*/
-pub(in crate) use raster::Extent; /*G12*/
-pub use raster::RasterDisplay; /*G12*/
+pub use raster::{DetailPlan, Extent, RasterDisplay};
 
 // l4d-space
 mod snap;
-pub use rulers::NUDGE; /*G13*/
-pub use rulers::NUDGE_FAR; /*G13*/
-pub use snap::GestureSnap; /*G14*/
-pub use snap::Snap; /*G14*/
-pub use snap::canvas_snap; /*G14*/
-pub use snap::snap_tolerance; /*G14*/
+pub use rulers::{NUDGE, NUDGE_FAR};
+pub use snap::{GestureSnap, Snap, canvas_snap, snap_tolerance};
 pub(crate) use space::context_menu;
-pub use space::BackgroundPress; /*G15*/
-pub use space::BodyKeys; /*G15*/
-pub use space::CanvasRulers; /*G15*/
-pub use space::context_click; /*G15*/
+pub use space::{BackgroundPress, BodyKeys, CanvasRulers, context_click};
 // End of l4d-space.
 
 // canvas-navigate-a
@@ -117,44 +65,21 @@ pub(crate) mod rotate;
 mod tools;
 mod zoom_motion;
 
-pub use momentary::Momentary; /*G16*/
-pub(in crate) use momentary::MomentaryCommands; /*G16*/
-pub(in crate) use momentary::MomentaryTool; /*G16*/
-pub use navigate::Autoscroll; /*G17*/
-pub use navigate::MiddleAutoscrollFeel; /*G17*/
-pub use navigate::MiddleButton; /*G17*/
-pub use navigate::NavigationOptions; /*G17*/
-pub use navigate::PageKey; /*G17*/
-pub use navigate::WheelAction; /*G17*/
-pub use navigate::WheelInput; /*G17*/
-pub use navigate::WheelNavigation; /*G17*/
-pub use navigate::WheelScheme; /*G17*/
-pub use navigate::pan; /*G17*/
+pub use momentary::{Momentary, MomentaryCommands, MomentaryTool};
+pub use navigate::{
+    Autoscroll, MiddleAutoscrollFeel, MiddleButton, NavigationOptions, PageKey, WheelAction, WheelInput, WheelNavigation, WheelScheme, pan,
+};
 pub use rotate::ViewTurn;
-pub use tools::HandTool; /*G18*/
-pub use tools::LayerBounds; /*G18*/
-pub(in crate) use tools::RotateViewTool; /*G18*/
-pub use tools::ViewCommands; /*G18*/
-pub use tools::ViewRequest; /*G18*/
-pub use tools::ViewTarget; /*G18*/
-pub use tools::ZoomTool; /*G18*/
+pub use tools::{HandTool, LayerBounds, RotateViewTool, ViewCommands, ViewRequest, ViewTarget, ZoomTool};
 
 pub(crate) mod rulers;
 pub(crate) mod scrollbars;
-pub(in crate) use rulers::INCH_EIGHTHS; /*G19*/
-pub(in crate) use rulers::INCH_SIXTEENTHS; /*G19*/
-pub(in crate) use rulers::LABEL_STEP_MIN; /*G19*/
-pub use rulers::Rulers; /*G19*/
-pub use rulers::RulersOutput; /*G19*/
-pub(in crate) use rulers::StepLadder; /*G19*/
-pub(in crate) use rulers::TickRule; /*G19*/
+pub use rulers::{INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, Rulers, RulersOutput, StepLadder, TickRule};
 pub use scrollbars::CanvasScrollbars;
 
 // canvas-navigator-a
 pub(crate) mod navigator;
-pub use navigator::Navigator; /*G20*/
-pub use navigator::NavigatorPreview; /*G20*/
-pub use navigator::NavigatorZoomRow; /*G20*/
+pub use navigator::{Navigator, NavigatorPreview, NavigatorZoomRow};
 // End of canvas-navigator-a.
 // l4e-navprev
 // End of l4e-navprev.
@@ -437,7 +362,7 @@ impl<'a> Canvas<'a> {
     /// on the tool host). `anchor` keeps a document point under a screen point along the way. With Animated Zoom off,
     /// or when the wheel or a pan moves the view in the same pass, the view jumps.
     #[must_use]
-    pub(in crate) fn ease_from(mut self, from: CanvasView, anchor: Option<(Point, Pos2)>) -> Self {
+    pub fn ease_from(mut self, from: CanvasView, anchor: Option<(Point, Pos2)>) -> Self {
         self.ease = Some(Steer::Ease { from, anchor });
         self
     }
@@ -445,7 +370,7 @@ impl<'a> Canvas<'a> {
     /// The app moved the view itself since its last pass (a pan of its own): an ease running stops at the view given
     /// this pass, as for a pan of the canvas's own.
     #[must_use]
-    pub(in crate) fn jumped(mut self) -> Self {
+    pub fn jumped(mut self) -> Self {
         self.ease = Some(Steer::Stop);
         self
     }
@@ -794,7 +719,7 @@ impl<'a> Canvas<'a> {
     /// once. A canvas that publishes none measures in pixels from the document's origin. Whether the strips show, and
     /// so where the view lies, is [`with_rulers`](Self::with_rulers).
     #[must_use]
-    pub(in crate) fn rulers(mut self, x: RulerText, y: RulerText) -> Self {
+    pub fn rulers(mut self, x: RulerText, y: RulerText) -> Self {
         self.rulers = Some(CanvasRulers::new(x, y, Point::ZERO));
         self
     }

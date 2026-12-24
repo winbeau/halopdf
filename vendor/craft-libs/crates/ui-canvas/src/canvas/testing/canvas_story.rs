@@ -7,7 +7,6 @@ use crate::contract::{Show as _, ShowContainer as _};
 use crate::primitives::Revision;
 use crate::runtime::env::Env;
 use crate::testing::{StoryOutput, stage};
-use craft_behavior::geometry::quad::Homography;
 use craft_behavior::kurbo::{Line, ParamCurveNearest as _, PathEl, Point, Rect as DocRect, Shape as KurboShape, flatten};
 use craft_behavior::{CanvasView, PixelSize};
 use egui::{Color32, ColorImage, Rect, Ui};
@@ -15,23 +14,23 @@ use egui::{Color32, ColorImage, Rect, Ui};
 /// A document with no picture: the ground shows over all of it. [`StoryDocument::STANDARD`] is the document of a
 /// story that shows no picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate) struct StoryDocument(PixelSize);
+pub struct StoryDocument(PixelSize);
 
 impl StoryDocument {
     /// The story document: 640 by 400 pixels.
-    pub(in crate) const STANDARD: StoryDocument = StoryDocument(PixelSize::new(640, 400));
+    pub const STANDARD: StoryDocument = StoryDocument(PixelSize::new(640, 400));
 
     /// The side of a ground square, in document pixels.
-    pub(in crate) const SQUARE: f64 = 40.0;
+    pub const SQUARE: f64 = 40.0;
 
     /// The ground's colour at the document point `p`: grey squares on white, the first square grey.
-    pub(in crate) fn ground(p: Point) -> Color32 {
+    pub fn ground(p: Point) -> Color32 {
         let (column, row) = ((p.x / Self::SQUARE).floor() as i64, (p.y / Self::SQUARE).floor() as i64);
         if (column + row).rem_euclid(2) == 0 { GROUND_DARK } else { GROUND_LIGHT }
     }
 
     /// A transparent document of `width` by `height` pixels.
-    pub(in crate) const fn new(width: u32, height: u32) -> Self {
+    pub const fn new(width: u32, height: u32) -> Self {
         StoryDocument(PixelSize::new(width, height))
     }
 
@@ -41,7 +40,7 @@ impl StoryDocument {
     }
 
     /// The document's middle, in document units.
-    pub(in crate) fn centre(&self) -> Point {
+    pub fn centre(&self) -> Point {
         self.rect().center()
     }
 
@@ -85,7 +84,7 @@ fn each_pixel(region: PixelRect, factor: u32, out: &mut ColorImage, mut paint: i
 }
 
 /// `picture` on the story document's ground: the picture's pixels over [`StoryDocument::ground`].
-pub(in crate) fn on_ground(picture: &dyn RasterSource) -> impl RasterSource + '_ {
+pub fn on_ground(picture: &dyn RasterSource) -> impl RasterSource + '_ {
     OnGround(picture)
 }
 
@@ -112,19 +111,19 @@ impl RasterSource for OnGround<'_> {
 
 /// A view of `room` with the document point `centre` at its middle, at `percent` of one device pixel per document
 /// unit (100: one device pixel per document pixel) for `pixels_per_point` device pixels per point.
-pub(in crate) fn story_view(room: Rect, pixels_per_point: f32, centre: Point, percent: f64) -> CanvasView {
+pub fn story_view(room: Rect, pixels_per_point: f32, centre: Point, percent: f64) -> CanvasView {
     CanvasView::new(room, centre, percent / 100.0 / f64::from(pixels_per_point))
 }
 
 /// Shows `control` as the only canvas control of a canvas over the [`stage`] of `ui`, over [`StoryDocument::STANDARD`]
 /// at 100 % centred on its middle ([`story_view`]), and returns the control's output. The control gets the canvas's
 /// rect and the view it shows.
-pub(in crate) fn on_canvas<R: Into<StoryOutput>>(ui: &mut Ui, control: impl FnMut(&mut Ui, Rect, &CanvasView) -> R) -> StoryOutput {
+pub fn on_canvas<R: Into<StoryOutput>>(ui: &mut Ui, control: impl FnMut(&mut Ui, Rect, &CanvasView) -> R) -> StoryOutput {
     on_picture(ui, &StoryDocument::STANDARD, control)
 }
 
 /// The same over `picture`, at 100 % centred on its middle.
-pub(in crate) fn on_picture<R: Into<StoryOutput>>(
+pub fn on_picture<R: Into<StoryOutput>>(
     ui: &mut Ui,
     picture: &dyn RasterSource,
     control: impl FnMut(&mut Ui, Rect, &CanvasView) -> R,
@@ -136,7 +135,7 @@ pub(in crate) fn on_picture<R: Into<StoryOutput>>(
 
 /// The same over the view `view` makes of the room left in `ui` and its pixels per point, and over `document`
 /// ([`on_canvas_with`]).
-pub(in crate) fn on_canvas_view<R: Into<StoryOutput>>(
+pub fn on_canvas_view<R: Into<StoryOutput>>(
     ui: &mut Ui,
     view: impl FnOnce(Rect, f32) -> CanvasView,
     document: Option<&dyn RasterSource>,
@@ -151,7 +150,7 @@ pub(in crate) fn on_canvas_view<R: Into<StoryOutput>>(
 /// `document` (none: the bare canvas, for a story that draws its own document), and returns the control's output.
 /// The body runs once to measure and once to draw, so `control` builds the control on each call. The document shows
 /// only under a canvas with a view.
-pub(in crate) fn on_canvas_with<R: Into<StoryOutput>>(
+pub fn on_canvas_with<R: Into<StoryOutput>>(
     ui: &mut Ui,
     room: Rect,
     canvas: Canvas<'_>,
@@ -169,7 +168,7 @@ pub(in crate) fn on_canvas_with<R: Into<StoryOutput>>(
 
 /// Shows `canvas`, which shows its own rulers ([`Canvas::with_rulers`]), over `room` and `document` as
 /// [`on_canvas_with`] does, with no control in its body, and returns what the rulers reported.
-pub(in crate) fn on_ruled_canvas(ui: &mut Ui, room: Rect, canvas: Canvas<'_>, document: Option<&dyn RasterSource>) -> StoryOutput {
+pub fn on_ruled_canvas(ui: &mut Ui, room: Rect, canvas: Canvas<'_>, document: Option<&dyn RasterSource>) -> StoryOutput {
     let shown = canvas.show_at(ui, room, |ui, body| {
         if let Some(document) = document {
             show_document(ui, body.rect, document);
@@ -180,13 +179,13 @@ pub(in crate) fn on_ruled_canvas(ui: &mut Ui, room: Rect, canvas: Canvas<'_>, do
 
 /// Shows `document` on the story document's ground ([`on_ground`]) at the canvas rect `at`, in the body of a canvas
 /// with a view, under the canvas controls shown after it.
-pub(in crate) fn show_document(ui: &mut Ui, at: Rect, document: &dyn RasterSource) {
+pub fn show_document(ui: &mut Ui, at: Rect, document: &dyn RasterSource) {
     RasterDisplay::new("", &on_ground(document)).show_at(ui, at);
 }
 
 /// A story's picture: `width` by `height` pixels, each the colour `paint` gives for the document point at its centre.
 /// A picture that changes takes a new [`revision`](Self::revision) with each change.
-pub(in crate) struct StoryPicture<F> {
+pub struct StoryPicture<F> {
     size: PixelSize,
     revision: Revision,
     paint: F,
@@ -194,7 +193,7 @@ pub(in crate) struct StoryPicture<F> {
 
 impl<F: Fn(Point) -> Color32> StoryPicture<F> {
     /// A picture of `width` by `height` pixels painted by `paint`.
-    pub(in crate) fn new(width: u32, height: u32, paint: F) -> Self {
+    pub fn new(width: u32, height: u32, paint: F) -> Self {
         StoryPicture { size: PixelSize::new(width, height), revision: Revision::new(1), paint }
     }
 }
@@ -218,16 +217,16 @@ impl<F: Fn(Point) -> Color32> RasterSource for StoryPicture<F> {
 }
 
 /// The outline width of a story's objects, in document pixels.
-pub(in crate) const OUTLINE: f64 = 2.0;
+pub const OUTLINE: f64 = 2.0;
 
 /// The colour story objects are drawn in: the theme's accent at `strength` (0 to 1) of its opacity.
-pub(in crate) fn accent(ui: &Ui, strength: f32) -> Color32 {
+pub fn accent(ui: &Ui, strength: f32) -> Color32 {
     crate::style::rgba_color(Env::of(ui).tokens.color.accent.solid).gamma_multiply(strength)
 }
 
 /// A shape on a story's picture ([`paint_shapes`]), in document pixels: filled, outlined, or both.
 #[derive(Clone, Debug)]
-pub(in crate) struct StoryShape {
+pub struct StoryShape {
     /// The edges of the shape's subpaths, each closed for the fill.
     fill_edges: Vec<Line>,
     /// The edges the outline follows: an open subpath is not closed.
@@ -239,7 +238,7 @@ pub(in crate) struct StoryShape {
 
 impl StoryShape {
     /// `shape` filled with `fill`.
-    pub(in crate) fn filled(shape: &impl KurboShape, fill: Color32) -> Self {
+    pub fn filled(shape: &impl KurboShape, fill: Color32) -> Self {
         let (mut fill_edges, mut outline_edges) = (Vec::new(), Vec::new());
         let (mut first, mut last) = (None, Point::ZERO);
         let close = |first: &mut Option<Point>, last: Point, fill_edges: &mut Vec<Line>| {
@@ -281,7 +280,7 @@ impl StoryShape {
 
     /// The same shape with an outline of `width` document pixels of `color`, centred on its edge.
     #[must_use]
-    pub(in crate) fn outlined(mut self, width: f64, color: Color32) -> Self {
+    pub fn outlined(mut self, width: f64, color: Color32) -> Self {
         self.outline = Some((width, color));
         self
     }
@@ -318,14 +317,6 @@ fn crosses(edge: &Line, p: Point) -> bool {
 }
 
 /// `shapes` over `under` at the document point `p`, each later shape over the earlier ones.
-pub(in crate) fn paint_shapes(shapes: &[StoryShape], under: Color32, p: Point) -> Color32 {
+pub fn paint_shapes(shapes: &[StoryShape], under: Color32, p: Point) -> Color32 {
     shapes.iter().fold(under, |color, shape| shape.over(color, p))
-}
-
-/// Shows `picture`, named `label`, filling the document quad `quad` (its corners clockwise from the top left) at the
-/// canvas rect `at`, over the document and under the canvas controls shown after it. A quad with no area shows nothing.
-pub(in crate) fn show_quad(ui: &mut Ui, at: Rect, label: &'static str, quad: [Point; 4], picture: &dyn RasterSource) {
-    if let Some(frame) = Homography::unit_to_quad(quad) {
-        RasterDisplay::new(label, picture).mapped(frame, 1).show_at(ui, at);
-    }
 }

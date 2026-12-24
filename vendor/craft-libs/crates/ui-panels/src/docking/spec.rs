@@ -245,7 +245,7 @@ impl PanelSpec {
 
     /// The heights the panel asks for in a dock column.
     #[must_use]
-    pub(in crate) fn heights(mut self, heights: DockHeights) -> Self {
+    pub fn heights(mut self, heights: DockHeights) -> Self {
         self.heights = Some(heights);
         self
     }

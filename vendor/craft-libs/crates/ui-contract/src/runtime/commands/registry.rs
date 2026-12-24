@@ -117,12 +117,12 @@ pub enum CommandDefError {
 
 impl CommandDefError {
     #[doc(hidden)]
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn binding(command: &'static str, error: BindingError) -> Self {
+    pub fn binding(command: &'static str, error: BindingError) -> Self {
         CommandDefError::Binding { command, error }
     }
 
     #[doc(hidden)]
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn scope(command: &'static str) -> Self {
+    pub fn scope(command: &'static str) -> Self {
         CommandDefError::Scope { command }
     }
 }
@@ -223,7 +223,7 @@ pub(crate) struct Registry {
 
 impl Registry {
     /// Loads every linked set; the stories' sets only with `stories`.
-    #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn load(stories: bool) -> Result<Registry, CommandDefError> {
+    pub(crate) fn load(stories: bool) -> Result<Registry, CommandDefError> {
         Self::load_selected(stories, &[])
     }
 
@@ -267,13 +267,13 @@ impl Registry {
         Ok(slot.get_or_init(|| registry).clone())
     }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn add(&mut self, def: CommandDef) -> Result<(), CommandDefError> {
+    fn add(&mut self, def: CommandDef) -> Result<(), CommandDefError> {
         index_id(&mut self.index, &def.command.id, self.defs.len())?;
         self.defs.push(def);
         Ok(())
     }
 
-    #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn get(&self, id: &str) -> Option<&CommandDef> {
+    pub(crate) fn get(&self, id: &str) -> Option<&CommandDef> {
         self.index.get(id).map(|&i| &self.defs[i])
     }
 

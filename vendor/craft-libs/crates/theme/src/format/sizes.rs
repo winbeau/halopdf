@@ -266,7 +266,7 @@ impl SizeSet {
 /// The file as pretty-printed JSON ending in a newline. Known values come from `file.set`;
 /// unknown keys come from the file that was parsed. Fails with [`SizeSet::validate`]'s errors,
 /// so the text always parses.
-pub(in crate) fn write_sizes(file: &SizeSetFile) -> Result<String, FormatErrors> {
+pub fn write_sizes(file: &SizeSetFile) -> Result<String, FormatErrors> {
     file.set.validate()?;
     let mut raw = file.raw.clone();
     raw.insert("schema".to_owned(), SIZES_SCHEMA.into());

@@ -47,7 +47,7 @@ pub struct PickerHead<'a>(PickerHeadFn<'a>);
 
 impl<'a> PickerHead<'a> {
     /// The head that runs `content`.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
+    pub fn new(content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
         PickerHead(Box::new(content))
     }
 }

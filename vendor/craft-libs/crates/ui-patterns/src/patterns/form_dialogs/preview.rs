@@ -135,7 +135,7 @@ impl PreviewView {
 
     /// The same view with the zoom kept inside `range`.
     #[must_use]
-    pub(in crate) fn zoom_range(mut self, range: RangeInclusive<f32>) -> Self {
+    pub fn zoom_range(mut self, range: RangeInclusive<f32>) -> Self {
         self.range = range;
         self
     }
@@ -316,7 +316,7 @@ pub struct PreviewPane<'a> {
 
 impl PreviewPane<'_> {
     /// A pane named `label` showing `texture` through `view`.
-    pub(in crate) fn new(label: impl Into<Label>, texture: SizedTexture, view: &PreviewView) -> Self {
+    pub fn new(label: impl Into<Label>, texture: SizedTexture, view: &PreviewView) -> Self {
         Self::state(label, PreviewState::Ready(texture), view)
     }
 

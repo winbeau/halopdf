@@ -57,7 +57,7 @@ pub fn builtin(size: Size) -> &'static SizeSet {
 }
 
 /// The JSON form of one value in a set.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) enum Slot<'a> {
+pub(crate) enum Slot<'a> {
     /// A number.
     Num(&'a mut f32),
     /// A number or `"full"`.

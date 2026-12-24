@@ -195,7 +195,7 @@ impl<S: Default + Send + 'static> Service<S> {
 
 /// Runs `f` on the context's service of type `S`.
 #[doc(hidden)]
-#[allow(dead_code, unused_imports)]/*K*/ pub fn with<S: Default + Send + 'static, R>(ctx: &Context, f: impl FnOnce(&mut S) -> R) -> R {
+pub fn with<S: Default + Send + 'static, R>(ctx: &Context, f: impl FnOnce(&mut S) -> R) -> R {
     Service::<S>::run(ctx, f)
 }
 

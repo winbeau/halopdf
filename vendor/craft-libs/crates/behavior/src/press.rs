@@ -575,7 +575,7 @@ impl<T> Default for PressMachine<T> {
 
 impl<T: Copy> PressMachine<T> {
     /// A machine with no press.
-    pub(in crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         PressMachine { open: None, aside: None }
     }
 

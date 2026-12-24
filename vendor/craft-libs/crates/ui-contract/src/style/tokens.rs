@@ -33,7 +33,7 @@ fn theme_icons(pack: Option<&IconPackId>) -> IconSet {
 /// was resolved under and the icon set its theme draws, and the key covers them. It derefs to the craft-theme tokens, which
 /// only `style` reads.
 #[derive(Clone, Debug)]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct UiTokens {
+pub struct UiTokens {
     tokens: Arc<Tokens>,
     groups: Arc<GroupValues>,
     contrast: Contrast,

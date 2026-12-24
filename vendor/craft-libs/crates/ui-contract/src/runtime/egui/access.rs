@@ -15,15 +15,13 @@ use std::collections::HashMap;
 
 use super::{memory, pass};
 
-pub(in crate) use accesskit::TreeUpdate;
+pub use accesskit::TreeUpdate;
 pub(crate) use node::{NodeAction, NodeSpec, Toggle, write_node};
 pub(crate) use patch::{write_label_patch, write_merge_patch, write_set_position, write_status};
 pub(crate) use text::{
     NodeEnd, RunLink, RunNode, TextNode, fold_widget, is_text_request, requested_selection, requested_value, write_run, write_selection, write_text,
 };
-pub use tree::AccessTree; /*G77*/
-pub use tree::Declared; /*G77*/
-pub use tree::NodeKey; /*G77*/
+pub use tree::{AccessTree, Declared, NodeKey};
 
 /// The rect `id`'s response had in the last finished pass, converted as the node's bounds are; `None` when absent,
 /// without area, or behind the open modal. The ids it answers are component and item widget ids; parts have none.

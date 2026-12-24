@@ -17,7 +17,7 @@ use web_time::Instant;
 
 /// What `run` needs of the app.
 #[non_exhaustive]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct AppSpec {
+pub struct AppSpec {
     /// The root window's title.
     pub title: String,
     /// The app id: the Wayland app id and the name eframe stores the app under.
@@ -39,7 +39,7 @@ use web_time::Instant;
 impl AppSpec {
     /// A spec for `app_id` titled `title`, with the running build's shell on the backend winit opens by default (the one
     /// `run` opens its windows on) and an in-memory placement store.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(app_id: impl Into<String>, title: impl Into<String>, defaults: Defaults) -> Self {
+    pub fn new(app_id: impl Into<String>, title: impl Into<String>, defaults: Defaults) -> Self {
         AppSpec {
             title: title.into(),
             app_id: app_id.into(),
@@ -53,39 +53,39 @@ impl AppSpec {
     }
 
     /// Loads the stories' command sets too, for an app that shows stories (the gallery).
-    pub(in crate) fn stories(mut self) -> Self {
+    pub fn stories(mut self) -> Self {
         self.stories = true;
         self
     }
 
     /// Sets the placement store, shared by every window of the app.
-    pub(in crate) fn placement(mut self, store: Arc<Mutex<Store>>) -> Self {
+    pub fn placement(mut self, store: Arc<Mutex<Store>>) -> Self {
         self.placement = store;
         self
     }
 
     /// Sets the OS services the window host reads.
-    pub(in crate) fn window_system(mut self, window_system: Arc<dyn WindowSystem>) -> Self {
+    pub fn window_system(mut self, window_system: Arc<dyn WindowSystem>) -> Self {
         self.window_system = window_system;
         self
     }
 
     /// Sets the decision on who draws the root window's frame. The native options decorate the window by it and
     /// the runtime reads the window's chrome from it.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn frame(mut self, decision: Decision) -> Self {
+    pub fn frame(mut self, decision: Decision) -> Self {
         self.frame = Some(decision);
         self
     }
 
     /// Sets the shell info.
-    pub(in crate) fn shell_info(mut self, shell_info: ShellInfo) -> Self {
+    pub fn shell_info(mut self, shell_info: ShellInfo) -> Self {
         self.shell_info = shell_info;
         self
     }
 }
 
 /// The app `run` drives.
-#[allow(dead_code, unused_imports)]/*K*/ pub trait ShellApp {
+pub trait ShellApp {
     /// What the runtime reads before each pass.
     fn frame_input(&mut self) -> FrameInput;
 
@@ -145,7 +145,7 @@ impl<A: ShellApp> eframe::App for Driver<A> {
 
 /// The native options for the root window: its saved placement, else the defaults.
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate) fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
+pub fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
     use craft_behavior::placement::place;
     use craft_window::policy::apply;
     use craft_window::restore::MAIN;
@@ -172,7 +172,7 @@ pub(in crate) fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
 
 /// Installs the runtime on eframe's context, then builds the app with `make`. An install error (two style
 /// replacements for one style key) ends the start with it.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn create<A: ShellApp + 'static>(
+fn create<A: ShellApp + 'static>(
     spec: AppSpec,
     make: impl FnOnce(&Context) -> A + 'static,
 ) -> impl FnOnce(&eframe::CreationContext<'_>) -> Result<Box<dyn eframe::App>, Box<dyn std::error::Error + Send + Sync>> {
@@ -196,7 +196,7 @@ pub(in crate) fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
 /// Opens the root window and runs `make`'s app until it closes. The runtime is installed on eframe's context
 /// before `make` runs; an install error ends the run with it.
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate) fn run<A: ShellApp + 'static>(spec: AppSpec, make: impl FnOnce(&Context) -> A + 'static) -> eframe::Result {
+pub fn run<A: ShellApp + 'static>(spec: AppSpec, make: impl FnOnce(&Context) -> A + 'static) -> eframe::Result {
     let options = native_options(&spec);
     let title = spec.app_id.clone();
     eframe::run_native(&title, options, Box::new(create(spec, make)))
@@ -205,7 +205,7 @@ pub(in crate) fn run<A: ShellApp + 'static>(spec: AppSpec, make: impl FnOnce(&Co
 /// Runs `make`'s app on `canvas`. The runtime is installed on eframe's context before `make` runs. The returned
 /// runner owns the running app; dropping it does not stop the app, `destroy` does.
 #[cfg(target_arch = "wasm32")]
-#[allow(dead_code, unused_imports)]/*K*/ pub async fn start_web<A: ShellApp + 'static>(
+pub async fn start_web<A: ShellApp + 'static>(
     canvas: eframe::web_sys::HtmlCanvasElement,
     spec: AppSpec,
     make: impl FnOnce(&Context) -> A + 'static,

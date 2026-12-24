@@ -162,7 +162,7 @@ impl Profiles {
     }
 
     /// The user's sets.
-    pub(in crate) fn sets(&self) -> &BTreeMap<String, Overrides> {
+    pub fn sets(&self) -> &BTreeMap<String, Overrides> {
         &self.sets
     }
 

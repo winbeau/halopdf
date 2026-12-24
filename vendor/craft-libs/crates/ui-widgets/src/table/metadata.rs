@@ -29,16 +29,16 @@ const NAME_SHARE: f32 = 1.0 / 3.0;
 #[non_exhaustive]
 pub struct MetadataRow {
     /// "Exposure Time", "dc:creator".
-    pub(in crate) name: String,
+    pub name: String,
     /// "1/250 s"; may run to several lines, which wrap.
-    pub(in crate) value: String,
+    pub value: String,
     /// What the column picker stores for this field, when that is not the name (the name may be translated or
     /// renamed).
     #[prop(into)]
-    pub(in crate) key: Option<String>,
+    pub key: Option<String>,
     /// The column picker shows the field checked and its check can't be changed.
     #[prop(flag)]
-    pub(in crate) locked: bool,
+    pub locked: bool,
 }
 
 impl MetadataRow {
@@ -48,7 +48,7 @@ impl MetadataRow {
     }
 
     /// What the column picker stores for this field: its key, else its name.
-    pub(in crate) fn picker_key(&self) -> &str {
+    pub fn picker_key(&self) -> &str {
         self.key.as_deref().unwrap_or(&self.name)
     }
 
@@ -63,9 +63,9 @@ impl MetadataRow {
 #[non_exhaustive]
 pub struct MetadataGroup {
     /// The group's title, or empty for a group without a title row.
-    pub(in crate) name: String,
+    pub name: String,
     /// The group's fields, in display order.
-    pub(in crate) rows: Vec<MetadataRow>,
+    pub rows: Vec<MetadataRow>,
 }
 
 impl MetadataGroup {
@@ -78,7 +78,7 @@ impl MetadataGroup {
 /// Where an entry of the table sits in the caller's groups; it does not change while the filter does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum FieldKey {
+pub enum FieldKey {
     /// The title row of group `group`.
     Group(usize),
     /// Field `field` of group `group`.
@@ -88,24 +88,24 @@ pub(in crate) enum FieldKey {
 /// A field's check changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct Checked {
+pub struct Checked {
     /// The field's [`picker_key`](MetadataRow::picker_key).
-    pub(in crate) key: String,
+    pub key: String,
     /// Whether it is chosen now.
-    pub(in crate) on: bool,
+    pub on: bool,
 }
 
 /// What the table reported this pass.
 #[non_exhaustive]
-pub(in crate) struct MetadataTableOutput {
+pub struct MetadataTableOutput {
     /// The response of the whole: the search field and the table.
     pub response: Response,
     /// The table's response, its events and its visible range; `None` in a pass that did not show the rows.
     pub table: Option<CollectionResponse<FieldKey, RowEvent>>,
     /// The search text changed.
-    pub(in crate) filter_changed: bool,
+    pub filter_changed: bool,
     /// The checks the user changed this pass, in order; a bound chosen list already holds them.
-    pub(in crate) checked: Vec<Checked>,
+    pub checked: Vec<Checked>,
 }
 
 impl MetadataTableOutput {}

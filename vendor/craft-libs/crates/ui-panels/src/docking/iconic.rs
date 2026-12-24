@@ -301,7 +301,7 @@ impl<'a, P: Value + Hash + Debug + 'static> IconicColumn<'a, P> {
 
     /// Shows the column; `view` measures the group of an open flyout at the width it gets and returns its height
     /// (`None` takes the flyout's least height), then shows it in the rect it gets.
-    pub(in crate) fn show_flyouts(
+    pub fn show_flyouts(
         mut self,
         ui: &mut Ui,
         view: impl FnMut(&Group<P>, GroupAt, &mut Ui, &mut BodyCx<'_>) -> Option<f32> + 'a,

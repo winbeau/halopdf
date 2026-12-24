@@ -64,22 +64,15 @@ impl ViewTarget {
 
     /// The artboard Fit Artboard on Screen shows.
     #[must_use]
-    pub(in crate) fn artboard(mut self, artboard: Rect) -> Self {
+    pub fn artboard(mut self, artboard: Rect) -> Self {
         self.artboard = Some(artboard);
         self
     }
 
     /// The document's resolution, for Print Size.
     #[must_use]
-    pub(in crate) fn ppi(mut self, ppi: f64) -> Self {
+    pub fn ppi(mut self, ppi: f64) -> Self {
         self.ppi = Some(ppi);
-        self
-    }
-
-    /// The highest device zoom Fit on Screen reaches.
-    #[must_use]
-    pub(in crate) fn fit_ceiling(mut self, device: f64) -> Self {
-        self.fit_ceiling = device;
         self
     }
 
@@ -573,7 +566,7 @@ impl CanvasTool for ZoomTool {
 /// The Rotate View tool: a drag turns the view about the canvas centre ([`ViewTurn`]); a double click or Escape (with
 /// no drag running) resets the angle to 0.
 #[derive(Clone, Debug, Default)]
-pub(in crate) struct RotateViewTool {
+pub struct RotateViewTool {
     drag: Option<(ViewTurn, CanvasView)>,
 }
 

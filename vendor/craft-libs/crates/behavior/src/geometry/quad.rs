@@ -790,7 +790,7 @@ impl BoxState {
     /// The part at `p`: the nearest of the corners, edge midpoints and reference point within
     /// `tol` (on a small box their reaches overlap), else inside or outside the box. In whatever
     /// space the box is in: overlays test a box mapped to the screen.
-    pub(in crate) fn part_at(&self, p: Point, tol: f64) -> BoxPart {
+    pub fn part_at(&self, p: Point, tol: f64) -> BoxPart {
         let q = &self.quad;
         let corners = (0..4u8).map(|i| (q[usize::from(i)], BoxPart::Corner(i)));
         let edges = (0..4u8).map(|i| (q[usize::from(i)].midpoint(q[(usize::from(i) + 1) % 4]), BoxPart::Edge(i)));
@@ -844,7 +844,7 @@ impl BoxState {
     }
 
     /// Turned by `radians` about the reference point.
-    pub(in crate) fn turned_about_pivot(&self, radians: f64) -> Self {
+    pub fn turned_about_pivot(&self, radians: f64) -> Self {
         let turn = Affine::rotate_about(radians, self.pivot);
         BoxState { quad: self.quad.map(|q| turn * q), pivot: self.pivot }
     }

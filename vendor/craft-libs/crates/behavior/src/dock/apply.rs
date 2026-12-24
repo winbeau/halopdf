@@ -14,7 +14,7 @@ use super::{
 
 impl<P: Clone + Eq + Hash> Layout<P> {
     /// [`Self::apply_with_permissions`] with default permissions.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn apply(&mut self, action: Action<P>) -> Result<Vec<P>, DockError> {
+    pub fn apply(&mut self, action: Action<P>) -> Result<Vec<P>, DockError> {
         self.apply_with_permissions(action, |_| Permissions::default())
     }
 
@@ -162,7 +162,7 @@ impl<P: Clone + Eq + Hash> Layout<P> {
 
     /// Apply every action in order, or none: the first rejection leaves the layout unchanged.
     /// Returns every panel the actions closed, in order.
-    pub(in crate) fn apply_all(&mut self, actions: impl IntoIterator<Item = Action<P>>, permissions: impl Fn(&P) -> Permissions) -> Result<Vec<P>, DockError> {
+    pub fn apply_all(&mut self, actions: impl IntoIterator<Item = Action<P>>, permissions: impl Fn(&P) -> Permissions) -> Result<Vec<P>, DockError> {
         let mut proposed = self.clone();
         let mut closed = Vec::new();
         for action in actions {

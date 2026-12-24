@@ -144,7 +144,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
     }
 
     /// No up, down and More buttons while every item shows at the level: nothing is left to step to.
-    pub(in crate) fn spare_buttons(mut self) -> Self {
+    pub fn spare_buttons(mut self) -> Self {
         self.spare_buttons = true;
         self
     }

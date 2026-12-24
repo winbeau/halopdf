@@ -6,7 +6,6 @@ use crate::contract::{
     Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, MeasureCx, OverlayUi, PaintUi, PartsCx, Props as _, Role, WordSetCx as _,
 };
 use crate::primitives::{TextOptions, TextRun};
-use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Flags, StyleCx, SurfaceLook};
 use craft_behavior::{Codec, Metrics, Mixed, NotAValue, PartKey, Proposal, Sense};
 use egui::{Rect, Vec2, pos2, vec2};
@@ -37,9 +36,9 @@ craft_ui::words! {
 #[non_exhaustive]
 pub struct AltText {
     /// The description; empty when none is set.
-    pub(in crate) text: Mixed<String>,
+    pub text: Mixed<String>,
     /// `true` when the object is decorative and needs no description.
-    pub(in crate) decorative: Mixed<bool>,
+    pub decorative: Mixed<bool>,
 }
 
 impl Default for AltText {
@@ -50,7 +49,7 @@ impl Default for AltText {
 
 impl AltText {
     /// A description of `text`, not decorative.
-    pub(in crate) fn new(text: impl Into<String>) -> Self {
+    pub fn new(text: impl Into<String>) -> Self {
         AltText { text: Mixed::Same(text.into()), decorative: Mixed::Same(false) }
     }
 
@@ -104,13 +103,6 @@ pub struct AltTextField<'a> {
     #[common]
     common: Common,
     value: Bind<'a, AltText>,
-}
-
-impl<'a> AltTextField<'a> {
-    /// An alt text field named `label` over `value`.
-    pub(in crate) fn new(label: impl Into<Label>, value: Bind<'a, AltText>) -> Self {
-        AltTextField { common: Common::new(), value }.label(label)
-    }
 }
 
 /// The check as a face over `on`.

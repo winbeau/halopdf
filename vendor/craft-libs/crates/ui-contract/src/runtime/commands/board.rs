@@ -500,7 +500,7 @@ struct Vantage {
     inactive: Option<EditSet>,
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Board) -> R) -> R {
+fn with<R>(ctx: &Context, f: impl FnOnce(&mut Board) -> R) -> R {
     pass_state::with::<Board, _>(ctx, f)
 }
 
@@ -900,7 +900,7 @@ thread_local! {
 /// per report.
 #[cfg(feature = "testing")]
 #[doc(hidden)]
-pub(in crate) fn chord_text_builds() -> u64 {
+pub fn chord_text_builds() -> u64 {
     CHORD_TEXT_BUILDS.with(std::cell::Cell::get)
 }
 

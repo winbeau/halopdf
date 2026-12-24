@@ -38,13 +38,13 @@ pub struct ToolFixture<T: CanvasTool + 'static> {
 
 impl<T: CanvasTool + 'static> ToolFixture<T> {
     /// A canvas named `label` whose active tool is `tool`.
-    pub(in crate) fn new(label: &'static str, tool: T) -> Self {
+    pub fn new(label: &'static str, tool: T) -> Self {
         Self::with_body(label, tool, |_, _| {})
     }
 
     /// A canvas named `label` whose body `body` fills: canvas controls shown at the body's rect join the canvas's
     /// arena, and a press on one of their parts never reaches the tool.
-    pub(in crate) fn with_body(label: &'static str, tool: T, body: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'static) -> Self {
+    pub fn with_body(label: &'static str, tool: T, body: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'static) -> Self {
         Self::shown(label, tool, None, None, None, body)
     }
 
@@ -61,7 +61,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
 
     /// [`ToolFixture::with_view`] over a canvas that snaps with `snap` ([`Canvas::snap`]): the tool's
     /// `ToolContext::snap` and `snap_rect`, and the body's controls through `canvas_snap`, snap to its targets.
-    pub(in crate) fn with_snap(
+    pub fn with_snap(
         label: &'static str,
         tool: T,
         view: impl Fn(Rect) -> CanvasView + 'static,
@@ -74,7 +74,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
     /// [`ToolFixture::with_snap`] over a canvas that shows rulers whose zero point is `zero`
     /// ([`Canvas::with_rulers`]): the body is the view inside the strips, and the guide a drag out of a strip places
     /// reaches the body's controls through [`ruler_guide`](crate::canvas::ruler_guide).
-    pub(in crate) fn with_rulers(
+    pub fn with_rulers(
         label: &'static str,
         tool: T,
         view: impl Fn(Rect) -> CanvasView + 'static,
@@ -133,7 +133,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
     }
 
     /// The tool.
-    pub(in crate) fn tool(&self) -> Ref<'_, T> {
+    pub fn tool(&self) -> Ref<'_, T> {
         self.tool.borrow()
     }
 
@@ -151,7 +151,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
 
     /// The canvas's id, which keys the host's state: what [`ToolHost::inject`], [`ToolHost::cancel`] and
     /// [`ToolHost::in_gesture`] take.
-    pub(in crate) fn canvas_id(&self) -> Id {
+    pub fn canvas_id(&self) -> Id {
         self.canvas.get()
     }
 

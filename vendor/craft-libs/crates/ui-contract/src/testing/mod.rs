@@ -45,67 +45,30 @@ pub mod text;
 pub mod wheel;
 pub mod windows;
 
-pub use crate::contract::Probe; /*G108*/
-pub use crate::contract::Registration; /*G108*/
+pub use crate::contract::{Probe, Registration};
 #[cfg(feature = "testing")]
 pub use crate::fonts::document::set_budget as document_face_budget;
-pub use crate::runtime::audit::in_run as in_audit_run; /*G109*/
-pub use crate::runtime::audit::set as audit_replays; /*G109*/
+pub use crate::runtime::audit::{in_run as in_audit_run, set as audit_replays};
 #[cfg(feature = "testing")]
 pub use crate::runtime::layout_memory::forget_kept as forget_measurements;
 #[cfg(feature = "testing")]
 pub use crate::runtime::layout_memory::kept_leaves as kept_measurement_leaves;
-pub use crate::runtime::measure::MemoRun; /*G110*/
-pub use crate::runtime::measure::active as is_measuring; /*G110*/
-pub use crate::runtime::measure::body_runs as measuring_runs; /*G110*/
-pub use crate::runtime::measure::contributions as measured_contributions; /*G110*/
-pub(in crate) use crate::runtime::measure::last_frame_derived_builds; /*G110*/
-pub use crate::runtime::measure::last_frame_memo_runs; /*G110*/
-pub use crate::runtime::measure::last_pass_access_builds; /*G110*/
-pub use crate::runtime::measure::last_pass_body_runs as last_pass_measuring_runs; /*G110*/
-pub use crate::runtime::measure::last_pass_derived_builds; /*G110*/
-pub use crate::runtime::measure::last_pass_memo_key_bytes; /*G110*/
-pub use crate::runtime::measure::last_pass_memo_runs; /*G110*/
-pub use crate::runtime::measure::last_pass_runs; /*G110*/
-pub use crate::runtime::measure::last_pass_text_layouts; /*G110*/
-pub use crate::runtime::measure::last_pass_tip_texts; /*G110*/
-pub use crate::runtime::measure::least_runs as shrink_least_runs; /*G110*/
-pub use crate::runtime::measure::row_builds; /*G110*/
-pub use crate::runtime::measure::row_measures; /*G110*/
-pub use crate::runtime::measure::run as measuring_run; /*G110*/
-pub(in crate) use crate::runtime::measure::take_effects; /*G110*/
-pub use crate::runtime::measure::widest_runs; /*G110*/
-pub use craft_ui_macros::story; /*G111*/
-pub use craft_ui_macros::trial; /*G111*/
-pub use fixture::Fixture; /*G112*/
-pub use fixture::Room; /*G112*/
-pub use fixture::Target; /*G112*/
+pub use crate::runtime::measure::{
+    MemoRun, active as is_measuring, body_runs as measuring_runs, contributions as measured_contributions, last_frame_derived_builds,
+    last_frame_memo_runs, last_pass_access_builds, last_pass_body_runs as last_pass_measuring_runs, last_pass_derived_builds,
+    last_pass_memo_key_bytes, last_pass_memo_runs, last_pass_runs, last_pass_text_layouts, last_pass_tip_texts, least_runs as shrink_least_runs,
+    row_builds, row_measures, run as measuring_run, take_effects, widest_runs,
+};
+pub use craft_ui_macros::{story, trial};
+pub use fixture::{Fixture, Room, Target};
 pub use frames::Frames;
 #[cfg(feature = "suite")]
 pub use registry::{Registered, Registry};
 pub use stage::stage;
 #[doc(hidden)]
-pub use story::Drive; /*G113*/
-#[doc(hidden)]
-pub use story::EditKind; /*G113*/
-#[doc(hidden)]
-pub use story::Grip; /*G113*/
-#[doc(hidden)]
-pub use story::Required; /*G113*/
-#[doc(hidden)]
-pub use story::Story; /*G113*/
-#[doc(hidden)]
-pub use story::StoryData; /*G113*/
-#[doc(hidden)]
-pub use story::StoryOutput; /*G113*/
-#[doc(hidden)]
-pub use story::StoryRegistration; /*G113*/
-#[doc(hidden)]
-pub use story::ValueAt; /*G113*/
-#[doc(hidden)]
-pub use story::show_as_only_item; /*G113*/
-#[doc(hidden)]
-pub use story::show_as_only_item_across; /*G113*/
+pub use story::{
+    Drive, EditKind, Grip, Required, Story, StoryData, StoryOutput, StoryRegistration, ValueAt, show_as_only_item, show_as_only_item_across,
+};
 pub use windows::install_spec;
 
 /// One registered trial.
@@ -113,13 +76,13 @@ pub use windows::install_spec;
 #[non_exhaustive]
 pub struct Trial {
     /// The module path of the function, crate name first.
-    pub(in crate) module: &'static str,
+    pub module: &'static str,
     /// The function's name.
     pub name: &'static str,
     /// The trial; it fails by panicking.
-    pub(in crate) run: fn(),
+    pub run: fn(),
     /// Whether it runs only when asked for (`--ignored`): a fixture that another trial starts as a subprocess.
-    pub(in crate) ignored: bool,
+    pub ignored: bool,
 }
 
 impl Trial {
@@ -129,7 +92,7 @@ impl Trial {
     }
 
     /// The name filters match: the module path below the crate, then the function.
-    pub(in crate) fn full_name(&self) -> String {
+    pub fn full_name(&self) -> String {
         match self.module.split_once("::") {
             Some((_, below)) => format!("{below}::{}", self.name),
             None => self.name.to_owned(),

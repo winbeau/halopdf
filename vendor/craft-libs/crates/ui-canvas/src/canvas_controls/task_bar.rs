@@ -40,7 +40,7 @@ pub struct TaskBarPlace {
 
 impl TaskBarPlace {
     /// A place that is pinned or follows the anchor, with the top left corner `at` once moved.
-    pub(in crate) const fn new(pinned: bool, at: Option<[f32; 2]>) -> Self {
+    pub const fn new(pinned: bool, at: Option<[f32; 2]>) -> Self {
         Self { pinned, at }
     }
 
@@ -159,7 +159,7 @@ impl TaskBarCx<'_> {
     /// Places the More menu button here, before the members that follow it (the Crop bar puts Cancel and Done after
     /// it); without the call the button comes after the body. A selection or fixed bar has no More menu: the call places
     /// nothing.
-    pub(in crate) fn more_menu(&mut self, ui: &mut Ui) {
+    pub fn more_menu(&mut self, ui: &mut Ui) {
         self.menu.place(ui);
     }
 }
@@ -208,7 +208,7 @@ impl MoreMenu {
 
 impl<'a> TaskBar<'a> {
     /// A bar named `label` hung below the screen bounds of `anchor` (document points) until `place` moves it.
-    pub(in crate) fn new(label: impl Into<Label>, anchor: &'a [Point], place: Bind<'a, TaskBarPlace>) -> Self {
+    pub fn new(label: impl Into<Label>, anchor: &'a [Point], place: Bind<'a, TaskBarPlace>) -> Self {
         TaskBar {
             label: label.into(),
             hang: Hang::Points(anchor),

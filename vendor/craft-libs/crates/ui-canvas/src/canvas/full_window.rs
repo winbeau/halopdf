@@ -3,15 +3,13 @@
 use super::full_window_parts::SideFooter;
 use crate::canvas::ViewCommands;
 use crate::contract::{
-    Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, EndRegion, FooterPlace, FooterRegion, Mount, Overlay, Pad, Props as _,
-    Role,
+    Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, FooterPlace, FooterRegion, Mount, Pad, Props as _, Role,
 };
 use crate::dialog::frame::{self, DialogOutput, FOOTER, FooterFn, FooterHooks};
 use crate::edit::outer::{self, OuterEnd};
 use crate::runtime::commands::{self, CommandSet as _};
 use crate::runtime::focus::{EnterRule, FocusPolicy};
 use crate::runtime::overlay::CloseReason;
-use crate::runtime::windows::WindowSpec;
 use crate::sections::FooterButton;
 use crate::style::{ComponentStyle, StyleCx};
 use craft_behavior::{Metrics, Sense};
@@ -20,7 +18,7 @@ use egui::Ui;
 /// The style of a full-window dialog: the surface comes from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct FullWindowDialogStyle {
+pub struct FullWindowDialogStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -49,7 +47,7 @@ type SettleFn<'a> = Box<dyn FnMut(&mut BodyCx<'_>, &mut [FooterButton]) + 'a>;
 ///   says otherwise.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container)]
-pub(in crate) struct FullWindowDialog<'a> {
+pub struct FullWindowDialog<'a> {
     #[common]
     common: Common,
     #[container(surface, live, end, position, collection_body)]
@@ -84,24 +82,6 @@ pub(in crate) struct FullWindowDialog<'a> {
 }
 
 impl<'a> FullWindowDialog<'a> {
-    /// Shows the dialog in its own OS window described by `spec`, resizable, opening at the saved placement; where
-    /// viewports are unavailable it fills the main window. The dialog's focus policy moves into the fallback overlay.
-    #[must_use]
-    pub(in crate) fn own_window(mut self, spec: WindowSpec) -> Self {
-        // A viewport mount takes its scope from the fallback overlay and holds `props.focus` at none.
-        let focus = std::mem::replace(self.focus_mut(), FocusPolicy::NONE);
-        self.props.mount = Mount::viewport_with(Overlay::full_window(focus), spec);
-        self
-    }
-
-    /// Who gets Enter: the dialog's submit, or the body.
-    #[must_use]
-    pub(in crate) fn enter(mut self, rule: EnterRule) -> Self {
-        let focus = self.focus_mut();
-        *focus = FocusPolicy { enter: rule, ..*focus };
-        self
-    }
-
     /// The dialog's focus policy, wherever its mount keeps it: the fallback overlay's in its own window, else the
     /// container's. Every builder and the footer go through it, so the order of `own_window` and the others does not
     /// matter.
@@ -123,28 +103,9 @@ impl<'a> FullWindowDialog<'a> {
         self
     }
 
-    /// The side columns: `content` fills the region at the end edge, as high as the dialog under the title row and
-    /// as wide as what it shows, before the body takes the rest of the width. It shows the columns
-    /// ([`FullWindowSide`](crate::dialog::FullWindowSide)) side by side in reading order, and the dialog's footer
-    /// sits among them.
-    #[must_use]
-    pub fn sides(mut self, content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
-        self.props = self.props.end(EndRegion::new().full_height(true).rule(true));
-        self.sides = Some(Box::new(content));
-        self.place_footer()
-    }
-
     /// The footer region: among the side columns when there are any, else across the dialog's foot.
     fn footer_region(&self) -> FooterRegion {
         FOOTER.inset(Pad::Regular).place(if self.sides.is_some() { self.side_footer.place() } else { FooterPlace::Across })
-    }
-
-    fn place_footer(mut self) -> Self {
-        if self.props.footer.is_some() {
-            let region = self.footer_region();
-            self.props = self.props.footer(region);
-        }
-        self
     }
 }
 

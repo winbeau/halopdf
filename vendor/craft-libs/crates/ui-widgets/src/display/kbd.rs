@@ -99,7 +99,7 @@ impl Kbd {
 
     /// `chord` in the platform's notation, each key from `Chord::parts_for` with the key-cap words of
     /// `DisplayWords`; a screen reader hears `Chord::spoken`.
-    pub(in crate) fn chord(chord: Chord) -> Self {
+    pub fn chord(chord: Chord) -> Self {
         Kbd { shown: Some(chord), ..Kbd::new(Label::Empty) }
     }
 

@@ -184,7 +184,7 @@ impl HostRequests {
     }
 
     /// The folder listing that was requested, once.
-    pub(in crate) fn take_listing(&mut self) -> Option<ListingRequest> {
+    pub fn take_listing(&mut self) -> Option<ListingRequest> {
         self.listing.take()
     }
 

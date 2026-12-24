@@ -16,36 +16,10 @@ pub use craft_ui_panels::registry;
 #[doc(hidden)]
 pub use craft_ui_panels::story_kit;
 #[doc(hidden)]
-pub use craft_ui_panels::__private; /*G0*/
-#[doc(hidden)]
-pub use craft_ui_panels::__register_command_set; /*G0*/
-#[doc(hidden)]
-pub(in crate) use craft_ui_panels::__register_contract; /*G0*/
-#[doc(hidden)]
-pub(in crate) use craft_ui_panels::__register_pattern; /*G0*/
-pub use craft_ui_panels::InstallError; /*G1*/
-pub use craft_ui_panels::InstallSpec; /*G1*/
-pub use craft_ui_panels::contract; /*G1*/
-pub use craft_ui_panels::fonts; /*G1*/
-pub use craft_ui_panels::install; /*G1*/
-pub use craft_ui_panels::layout; /*G1*/
-pub use craft_ui_panels::primitives; /*G1*/
-pub use craft_ui_panels::runtime; /*G1*/
-pub use craft_ui_panels::style; /*G1*/
-pub use craft_ui_panels::words; /*G1*/
-pub(in crate) use craft_ui_panels::bars; /*G2*/
-pub use craft_ui_panels::buttons; /*G2*/
-pub(in crate) use craft_ui_panels::choice; /*G2*/
-pub use craft_ui_panels::display; /*G2*/
-pub use craft_ui_panels::layout_components; /*G2*/
-pub(in crate) use craft_ui_panels::menu; /*G2*/
-pub use craft_ui_panels::notices; /*G2*/
-pub(in crate) use craft_ui_panels::tabs; /*G2*/
-pub(in crate) use craft_ui_panels::text; /*G2*/
-pub use craft_ui_panels::dialog; /*G3*/
-pub use craft_ui_panels::docking; /*G3*/
-pub use craft_ui_panels::rails; /*G3*/
-pub use craft_ui_panels::sections; /*G3*/
+pub use craft_ui_panels::{__private, __register_command_set, __register_contract, __register_pattern};
+pub use craft_ui_panels::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
+pub use craft_ui_panels::{bars, buttons, choice, display, layout_components, menu, notices, tabs, text};
+pub use craft_ui_panels::{dialog, docking, rails, sections};
 
 pub mod shell;
 

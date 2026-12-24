@@ -29,38 +29,19 @@ mod arrange;
 mod rect_serde;
 mod windows;
 mod workspace;
-mod workspaces;
 
-pub use action::Action; /*G2*/
-pub use action::DockPlacement; /*G2*/
-#[allow(dead_code, unused_imports)]/*K*/ pub use action::Location; /*G2*/
+pub use action::{Action, DockPlacement, Location};
 pub use edit::node_at;
-pub use groups::Column; /*G3*/
-pub use groups::DockEdge; /*G3*/
-pub use groups::Group; /*G3*/
-pub use groups::PanelPlace; /*G3*/
-pub use groups::PanelState; /*G3*/
-pub use groups::Target; /*G3*/
+pub use groups::{Column, DockEdge, Group, PanelPlace, PanelState, Target};
 pub use layout::Layout;
-pub use node::Floating; /*G4*/
-pub use node::Node; /*G4*/
-pub use policy::DockError; /*G5*/
-pub use policy::Permissions; /*G5*/
+pub use node::{Floating, Node};
+pub use policy::{DockError, Permissions};
 pub use split::SplitSize;
-pub use zones::SIDE_ZONE_DEPTH_SHARE; /*G6*/
-pub use zones::SIDE_ZONE_FRACTION; /*G6*/
-pub use zones::ZoneSize; /*G6*/
-pub use zones::zones; /*G6*/
+pub use zones::{SIDE_ZONE_DEPTH_SHARE, SIDE_ZONE_FRACTION, ZoneSize, zones};
 
-pub use arrange::Arrangement; /*G7*/
-pub use arrange::arrange_rects; /*G7*/
+pub use arrange::{Arrangement, arrange_rects};
 pub use windows::DocumentWindows;
 pub use workspace::Workspace;
-pub(in crate) use workspaces::NamedWorkspace; /*G8*/
-pub(in crate) use workspaces::WorkspaceChrome; /*G8*/
-pub(in crate) use workspaces::WorkspaceError; /*G8*/
-pub(in crate) use workspaces::WorkspaceKeeps; /*G8*/
-pub(in crate) use workspaces::WorkspaceSet; /*G8*/
 
 /// The side of a group a dropped panel docks on, in reading order: `Start` is the left half in a left-to-right
 /// window and the right half in a right-to-left one. Saved layouts and actions written with the physical names

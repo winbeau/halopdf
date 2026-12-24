@@ -86,7 +86,7 @@ impl Momentary {
 
     /// Tells the set whether the selected tool is the Hand: with the Hand selected and no Space held, Cmd and Alt at a
     /// press give Zoom In and Zoom Out with the same latch.
-    pub(in crate) fn hand_selected(&mut self, selected: bool) {
+    pub fn hand_selected(&mut self, selected: bool) {
         self.hand_selected = selected;
     }
 

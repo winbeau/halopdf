@@ -9,7 +9,7 @@ pub const LOCK_HYSTERESIS_DEGREES: f64 = 8.0;
 
 /// How near an axis, in degrees, a ⇧ line or anchor drag must point to snap onto the axis rather than the diagonal
 /// ([`axis_or_diagonal`]).
-pub(in crate) const AXIS_BAND_DEGREES: f64 = 30.0;
+pub const AXIS_BAND_DEGREES: f64 = 30.0;
 
 /// The directions ⇧ locks a move to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -44,7 +44,7 @@ pub fn round_to_direction(angle: f64, directions: Directions) -> f64 {
 /// Shift's rule for the Line tool and anchor drags: within [`AXIS_BAND_DEGREES`] of an axis, `point` moves onto the
 /// axis through `from` and keeps its offset along it; otherwise onto the 45° diagonal, at the shorter of its two
 /// offsets on both axes. `point` itself for a zero or non-finite offset.
-pub(in crate) fn axis_or_diagonal(from: Point, point: Point) -> Point {
+pub fn axis_or_diagonal(from: Point, point: Point) -> Point {
     // Photoshop flattens a 26.6° drag and keeps a 39.8° one diagonal (#13243); anchors stay on the axis at a 5:12
     // slope (22.6°) and go diagonal at 45° (#13207).
     let delta = point - from;

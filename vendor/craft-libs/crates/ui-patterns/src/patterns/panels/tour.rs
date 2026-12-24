@@ -7,14 +7,14 @@ use egui::Rect;
 /// One step of a tour: what it says and the part of the window it points at.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct TourStep {
+pub struct TourStep {
     /// The part the step points at, in window coordinates. The card sits beside it; a step without one shows its card
     /// in the middle of the window.
-    pub(in crate) target: Option<Rect>,
+    pub target: Option<Rect>,
     /// The step's heading.
-    pub(in crate) title: Label,
+    pub title: Label,
     /// The step's text.
-    pub(in crate) text: Label,
+    pub text: Label,
 }
 
 /// A guided tour of the interface: a card with the step count and a close button, the step's heading and text, Skip,
@@ -28,7 +28,7 @@ pub(in crate) struct TourStep {
 /// - Keys: Next has the focus when the step opens, so Enter goes on; Right and Left step forward and back (mirrored
 ///   in a right-to-left interface); Escape skips; Tab reaches the other buttons.
 #[derive(Pattern, Props)]
-pub(in crate) struct Tour<'a> {
+pub struct Tour<'a> {
     label: Label,
     steps: &'a [TourStep],
     index: Bind<'a, usize>,

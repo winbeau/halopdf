@@ -45,7 +45,7 @@ pub(crate) fn recording(ctx: &Context) -> bool {
 use crate::runtime::egui::fixture::driving as fixture_frame;
 
 #[cfg(not(feature = "testing"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn fixture_frame() -> bool {
+fn fixture_frame() -> bool {
     false
 }
 
@@ -140,14 +140,6 @@ pub struct Element {
     pub command: Option<CommandRef>,
 }
 
-impl Element {
-    /// The id of the access node the element stands for: the component's own id, or the sub-node of its part. A
-    /// member of a collection's run is recorded as such a part of the collection.
-    pub(in crate) fn node(&self) -> Id {
-        self.part.map_or(self.id, |part| crate::runtime::access::sub_node_id(self.id, part))
-    }
-}
-
 /// A hit area the sensing core registered for a component of the region.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -202,19 +194,6 @@ impl Recorded {
         let hit = self.hits.iter().find(|hit| hit.owner == element.id && hit.part == element.part);
         Some(hit.map_or(element.rect, |hit| hit.rect))
     }
-
-    /// The stop rect of the element at `index` (as [`Recorded::stop_rect`]) mapped into the layer `target`.
-    ///
-    /// A region on another layer than its reader (a title bar's toolbar read from the ribbon's layer) has rects in
-    /// its own layer's points; this maps them through the screen, so the reader never composes transforms itself.
-    pub(in crate) fn rect_in(&self, ctx: &Context, index: usize, target: areas::LayerKey) -> Option<Rect> {
-        let rect = self.stop_rect(index)?;
-        if target == self.layer {
-            return Some(rect);
-        }
-        let to_target = areas::layer_to_screen(ctx, target).inverse() * areas::layer_to_screen(ctx, self.layer);
-        Some(to_target * rect)
-    }
 }
 
 /// A region being recorded.
@@ -244,7 +223,7 @@ const KEEP_PASSES: u64 = 4;
 ///
 /// A record that differs from the kept one, after something earlier in the pass read it, reruns the pass, so a
 /// reader shown before the region gets this pass's record.
-#[allow(dead_code, unused_imports)]/*K*/ pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
+pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
     let ctx = ui.ctx().clone();
     if ui.is_sizing_pass() || measure::active(&ctx) {
         return (body(ui), None);

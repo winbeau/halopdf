@@ -106,12 +106,12 @@ impl<T> ToolbarEdit<T> {
     }
 
     /// Remove the occurrence at `index` in `slot`.
-    pub(in crate) fn remove_from(slot: SlotId, index: usize) -> Self {
+    pub fn remove_from(slot: SlotId, index: usize) -> Self {
         ToolbarEdit::RemoveFrom { slot, index }
     }
 
     /// Move the occurrence at `index` in `slot` to `at`.
-    pub(in crate) fn move_from(slot: SlotId, index: usize, at: DropAt) -> Self {
+    pub fn move_from(slot: SlotId, index: usize, at: DropAt) -> Self {
         ToolbarEdit::MoveFrom { slot, index, at }
     }
 }

@@ -12,14 +12,14 @@ type LeadingFn<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
 /// top (Filter Gallery), with an optional leading slot (a Reset icon button) at the reading start of the footer row.
 /// The buttons are the dialog's own (`FullWindowDialog::buttons`).
 #[must_use = "pass the footer to `FullWindowDialog::side_footer`"]
-pub(in crate) struct SideFooter<'a> {
+pub struct SideFooter<'a> {
     top: bool,
     leading: Option<LeadingFn<'a>>,
 }
 
 impl<'a> SideFooter<'a> {
     /// The footer at the bottom of the side columns, under their content.
-    pub(in crate) fn bottom() -> Self {
+    pub fn bottom() -> Self {
         SideFooter { top: false, leading: None }
     }
 

@@ -46,7 +46,7 @@ use crate::model::{
 /// menu bar. It replaces an app menu from [`install_app_menu`].
 ///
 /// craft-menu owns the process's menu event handler.
-pub(in crate) fn install(ctx: &egui::Context, bar: &MenuBar) -> Option<NativeMenu> {
+pub fn install(ctx: &egui::Context, bar: &MenuBar) -> Option<NativeMenu> {
     install_with(ctx, bar, MacOptions::default())
 }
 

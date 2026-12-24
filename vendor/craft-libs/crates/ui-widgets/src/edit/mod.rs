@@ -21,7 +21,7 @@ pub struct StepName {
     /// The resolved label ("Opacity" for "Undo Opacity").
     pub label: Arc<str>,
     /// The component's document key.
-    pub(in crate) doc_key: Option<DocKey>,
+    pub doc_key: Option<DocKey>,
 }
 
 /// An undo history that can name where it stands, go back there, and fold what came after into one named step.
@@ -100,7 +100,7 @@ impl<U: UndoMarks> GestureHost<U> {
     }
 
     /// Whether a gesture is under way, an outer gesture included.
-    pub(in crate) fn is_active(&self) -> bool {
+    pub fn is_active(&self) -> bool {
         self.active.is_some() || self.outer.is_some()
     }
 
@@ -149,7 +149,7 @@ impl<U: UndoMarks> GestureHost<U> {
     /// ran, as a `Cancel` with `CancelReason::Removed` does. The app passes each frame's `FrameOutput` to every host it
     /// keeps: each host opens an outer gesture against its own document, and one whose document the dialog did not edit
     /// keeps no step. A host ignores the removals of gestures it does not own.
-    pub(in crate) fn handle_output(&mut self, output: &FrameOutput, doc: &mut U) {
+    pub fn handle_output(&mut self, output: &FrameOutput, doc: &mut U) {
         for edit in &output.outer_edits {
             match edit {
                 OuterEdit::Begin { id, label, doc_key } => {

@@ -218,7 +218,7 @@ fn number_width(resolved: &Resolved<'_>, style: &UnitSelectStyle) -> f32 {
 
 /// The number field's and the select's rects in a room of `size`, in logical coordinates from the start edge: the
 /// number field first, the select in the room after it.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn arrange(size: Vec2, gap: f32, number_width: f32) -> (Rect, Rect) {
+fn arrange(size: Vec2, gap: f32, number_width: f32) -> (Rect, Rect) {
     let number = number_width.min(size.x);
     let select = (size.x - number - gap).max(0.0);
     let rect = |x: f32, width: f32| Rect::from_min_size(pos2(x, 0.0), Vec2::new(width, size.y));

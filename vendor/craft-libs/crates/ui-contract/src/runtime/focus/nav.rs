@@ -38,7 +38,7 @@ const MAX_NESTING: usize = 8;
 
 /// One member of a roving group: a stop, or a nested group that the group steps over as a whole.
 #[derive(Clone)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ enum Slot {
+enum Slot {
     Stop(StopRec),
     Group(Id),
 }

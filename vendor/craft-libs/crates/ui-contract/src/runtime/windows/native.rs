@@ -235,7 +235,7 @@ fn native_of(ctx: &Context, viewport: ViewportId) -> Option<NativeWindow> {
 /// Routes the Windows hit test of `viewport`'s window to its hit sink, once, when the OS window exists and the app
 /// draws its frame. A platform without the routing leaves the sink uninstalled, so the app moves and resizes the
 /// window itself.
-#[allow(dead_code, unused_imports)]/*K*/ pub(super) fn route_hit_test(ctx: &Context, viewport: ViewportId) {
+pub(super) fn route_hit_test(ctx: &Context, viewport: ViewportId) {
     if hit_sink_installed(ctx, viewport) || PerViewport::<Record>::with(ctx, viewport, |record| record.moved_by_app) {
         return;
     }
@@ -251,7 +251,7 @@ fn native_of(ctx: &Context, viewport: ViewportId) -> Option<NativeWindow> {
 /// is routed then.
 #[cfg(windows)]
 #[doc(hidden)]
-#[allow(dead_code, unused_imports)]/*K*/ pub fn route_root(ctx: &Context, handle: impl FnOnce() -> Option<NativeWindow>) {
+pub fn route_root(ctx: &Context, handle: impl FnOnce() -> Option<NativeWindow>) {
     if PerViewport::<Record>::with(ctx, ViewportId::ROOT, |record| record.native.is_none()) {
         let Some(native) = handle() else { return };
         PerViewport::<Record>::with(ctx, ViewportId::ROOT, |record| record.native = Some(native));

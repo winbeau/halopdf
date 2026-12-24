@@ -33,7 +33,7 @@ impl PresetReorder {
     }
 
     /// Presets and groups move.
-    pub(in crate) fn items_and_groups() -> Self {
+    pub fn items_and_groups() -> Self {
         PresetReorder { groups: true, nest: 0 }
     }
 

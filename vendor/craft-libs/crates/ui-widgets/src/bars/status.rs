@@ -85,7 +85,7 @@ impl StatusMessage {
 /// What a task's progress reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct StatusProgressOutput {
+pub struct StatusProgressOutput {
     /// The progress bar's response.
     pub response: Response,
     /// The cancel button was clicked this pass.
@@ -118,7 +118,7 @@ impl StatusProgress {
 
     /// Shows the cancel button disabled, with `reason` as the tooltip that says why the task cannot be cancelled.
     #[must_use]
-    pub(in crate) fn cancel_refused(mut self, reason: impl Into<Label>) -> Self {
+    pub fn cancel_refused(mut self, reason: impl Into<Label>) -> Self {
         self.refused = Some(reason.into());
         self
     }

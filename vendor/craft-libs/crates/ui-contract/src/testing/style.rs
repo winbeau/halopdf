@@ -19,7 +19,7 @@ pub fn tokens(mode: Mode, contrast: Contrast) -> UiTokens {
 
 /// The built-in theme `craft.<name>` resolved for `mode` and `contrast`. The built-ins are static, so each set is
 /// resolved once per thread and cloned after.
-pub(in crate) fn tokens_named(name: &str, mode: Mode, contrast: Contrast) -> UiTokens {
+pub fn tokens_named(name: &str, mode: Mode, contrast: Contrast) -> UiTokens {
     type Kept = Vec<((String, Mode, Contrast), UiTokens)>;
     thread_local! {
         static RESOLVED: RefCell<Kept> = const { RefCell::new(Vec::new()) };
@@ -46,7 +46,7 @@ fn resolve_named(name: &str, mode: Mode, contrast: Contrast) -> UiTokens {
 
 /// Every built-in theme in each mode it has, at `contrast`, as (`<theme>.<mode>`, tokens). Built once per thread and
 /// contrast.
-pub(in crate) fn themes_at(contrast: Contrast) -> Vec<(String, UiTokens)> {
+pub fn themes_at(contrast: Contrast) -> Vec<(String, UiTokens)> {
     type Kept = Vec<(Contrast, Vec<(String, UiTokens)>)>;
     thread_local! {
         static BUILT: RefCell<Kept> = const { RefCell::new(Vec::new()) };
@@ -79,7 +79,7 @@ fn build_themes_at(contrast: Contrast) -> Vec<(String, UiTokens)> {
 }
 
 /// The `EnvKey` of `tokens` in a left-to-right Linux window at scale 1 with no style-affecting app values.
-pub(in crate) fn env_key(tokens: &UiTokens) -> EnvKey {
+pub fn env_key(tokens: &UiTokens) -> EnvKey {
     EnvKey::new(tokens.key(), Direction::Ltr, Scale::default(), Os::Linux, true, 0)
 }
 
@@ -118,9 +118,9 @@ pub fn face_id(composite: &str, part: craft_behavior::PartRef) -> egui::Id {
 #[non_exhaustive]
 pub struct Recorded {
     /// The full text of the first elided run.
-    pub(in crate) elided: Option<String>,
+    pub elided: Option<String>,
     /// The first baseline.
-    pub(in crate) baseline: Option<f32>,
+    pub baseline: Option<f32>,
 }
 
 /// Runs one frame in which `paint` draws through a `Draw` over the root `Ui`'s painter, in `direction` and on
@@ -178,7 +178,7 @@ pub struct StyleLooks {
 
 impl StyleLooks {
     /// Whether `other` is the same style, in every field.
-    pub(in crate) fn same_as(&self, other: &StyleLooks) -> bool {
+    pub fn same_as(&self, other: &StyleLooks) -> bool {
         (self.equal)(&*self.style, &*other.style)
     }
 }
@@ -222,7 +222,7 @@ pub struct StyleSeen {
 
 impl StyleSeen {
     /// The style of the same component, from the same style key, under another style context.
-    pub(in crate) fn resolve_in(&self, cx: &crate::style::StyleCx<'_>) -> StyleLooks {
+    pub fn resolve_in(&self, cx: &crate::style::StyleCx<'_>) -> StyleLooks {
         (self.again)(cx)
     }
 }
@@ -234,7 +234,7 @@ pub(crate) struct StyleRecord {
 
 /// Records the style step 2 resolved for `C`, once per style key, env, variant and size, in frames a test fixture
 /// drives.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record<C: crate::contract::Component>(ctx: &Context, scx: &crate::style::StyleCx<'_>, key: C::StyleKey, style: &C::Style) {
+pub(crate) fn record<C: crate::contract::Component>(ctx: &Context, scx: &crate::style::StyleCx<'_>, key: C::StyleKey, style: &C::Style) {
     use std::hash::{Hash, Hasher};
     if !crate::runtime::egui::fixture::driving() {
         return;

@@ -16,15 +16,10 @@ mod state;
 // The picker and the named row.
 pub(crate) mod picker;
 
-pub(in crate) use browser::PresetBrowser;
-pub(in crate) use event::PresetEvent;
-pub(in crate) use footer::PresetFooterOptions;
-pub use model::PresetKind; /*G22*/
-pub use model::PresetRow; /*G22*/
-pub(in crate) use model::PresetTiles; /*G22*/
-pub(in crate) use picker::PickerField; /*G23*/
-pub use picker::PresetPicker; /*G23*/
-pub use source::PresetFns; /*G24*/
-pub use source::PresetSource; /*G24*/
-pub(in crate) use state::PresetState; /*G25*/
-pub(in crate) use state::PresetView; /*G25*/
+pub use browser::PresetBrowser;
+pub use event::PresetEvent;
+pub use footer::PresetFooterOptions;
+pub use model::{PresetKind, PresetRow, PresetTiles};
+pub use picker::{PickerField, PresetPicker};
+pub use source::{PresetFns, PresetSource};
+pub use state::{PresetState, PresetView};

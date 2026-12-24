@@ -28,8 +28,7 @@ use craft_keymap::{Chord, Key, Mods};
 use egui::{Pos2, Rect, Response, Vec2};
 use gesture::{Drag, Kind, Rules};
 
-pub use shield::CropShield; /*G0*/
-pub use shield::paint_outside; /*G0*/
+pub use shield::{CropShield, paint_outside};
 
 /// A part of the frame: `FRAME.at(part.index())` with the whole frame at 0, the corners at 1 to 4 and the edges at 5
 /// to 8, so the keyboard order is the whole frame and then the corners and the edges clockwise.
@@ -234,7 +233,7 @@ pub enum CropScope {
 
 impl CropScope {
     /// One placed picture bounded by `source`.
-    pub(in crate) const fn object(source: DocRect) -> Self {
+    pub const fn object(source: DocRect) -> Self {
         CropScope::Object { source }
     }
 }

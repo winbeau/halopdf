@@ -79,7 +79,7 @@ pub(crate) struct Reads {
 #[derive(Default)]
 pub(crate) struct Runs(Vec<Id>);
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Reads) -> R) -> R {
+fn with<R>(ctx: &Context, f: impl FnOnce(&mut Reads) -> R) -> R {
     let viewport = pass::current_viewport(ctx);
     let pass_nr = pass::pass_nr(ctx, viewport);
     PerViewport::<Stamped<Reads>>::with_pass(ctx, viewport, pass_nr, |reads, _| *reads = Reads::default(), f)

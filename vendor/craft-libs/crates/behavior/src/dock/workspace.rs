@@ -96,7 +96,7 @@ impl<P> Workspace<P> {
     }
 
     /// The closed panels, and panels the application does not register now, with where each one goes back.
-    pub(in crate) fn hidden(&self) -> &[(P, Location<P>)] {
+    pub fn hidden(&self) -> &[(P, Location<P>)] {
         &self.hidden
     }
 
@@ -115,13 +115,6 @@ impl<P> Workspace<P> {
         self.generation
     }
 
-    /// The workspace with its arrangement replaced by `layout`, for a stored set whose saved arrangement is kept apart.
-    pub(super) fn with_layout(mut self, layout: Layout<P>) -> Self {
-        self.layout = layout;
-        self.touch();
-        self
-    }
-
     /// Keeps the ids of new floating windows at or above `floor`. A dock that showed windows below `floor` raises a
     /// workspace an undo brings back to it, so no id, and no OS window, goes to a second window.
     pub fn raise_window_floor(&mut self, floor: u64) {
@@ -131,7 +124,7 @@ impl<P> Workspace<P> {
     }
 
     /// Drops the closed-panel records of the panels `forget` names, so reopening them does not restore their place.
-    pub(in crate) fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
+    pub fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
         let before = self.hidden.len();
         self.hidden.retain(|(panel, _)| !forget(panel));
         if self.hidden.len() != before {
@@ -430,7 +423,7 @@ impl<P: Clone + Eq + Hash> Workspace<P> {
     /// ([`Permissions::docks_outside_columns`]) moves from a frame to a dock column. Pass the panels' own permissions, not
     /// [`Permissions::locked`] ones.
     /// `hidden` keeps at most [`MAX_PANELS`] entries, dropping the oldest unregistered ones first.
-    pub(in crate) fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
+    pub fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
         let before = self.clone();
         self.reconcile_parts(registered, permissions, default);
         if *self != before {

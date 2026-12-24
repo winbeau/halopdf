@@ -173,33 +173,33 @@ pub enum ToolInput {
 
 impl ToolInput {
     /// A mouse press of `button` at `pos`, with no modifiers.
-    pub(in crate) const fn down(button: PointerButton, pos: Pos2) -> Self {
+    pub const fn down(button: PointerButton, pos: Pos2) -> Self {
         ToolInput::Down { button, pos, sample: None, mods: Mods::NONE }
     }
 
     /// A mouse move to `pos`, with no modifiers.
-    pub(in crate) const fn moved(pos: Pos2) -> Self {
+    pub const fn moved(pos: Pos2) -> Self {
         ToolInput::Move { pos, sample: None, mods: Mods::NONE }
     }
 
     /// The button coming up at `pos`, with no modifiers.
-    pub(in crate) const fn up(pos: Pos2) -> Self {
+    pub const fn up(pos: Pos2) -> Self {
         ToolInput::Up { pos, mods: Mods::NONE }
     }
 
     /// `key` going down, held until its [`ToolInput::let_go`].
-    pub(in crate) const fn hold(key: Key) -> Self {
+    pub const fn hold(key: Key) -> Self {
         ToolInput::Hold { key }
     }
 
     /// `key`, held by an earlier [`ToolInput::hold`], coming up.
-    pub(in crate) const fn let_go(key: Key) -> Self {
+    pub const fn let_go(key: Key) -> Self {
         ToolInput::LetGo { key }
     }
 
     /// The input with the modifiers `held`; a held key carries none.
     #[must_use]
-    pub(in crate) fn mods(mut self, held: Mods) -> Self {
+    pub fn mods(mut self, held: Mods) -> Self {
         match &mut self {
             ToolInput::Down { mods, .. } | ToolInput::Move { mods, .. } | ToolInput::Up { mods, .. } => *mods = held,
             ToolInput::Hold { .. } | ToolInput::LetGo { .. } => {}
@@ -470,7 +470,7 @@ impl<'m> ToolHost<'m> {
     /// The tool a press runs when `key` is held at the press and the selected tool does not take it, latched for the
     /// gesture. Order: `Momentary` first, then Command, then Alt.
     #[must_use]
-    pub(in crate) fn stand_in(mut self, key: StandInKey, tool: &'m mut (dyn CanvasTool + 'm)) -> Self {
+    pub fn stand_in(mut self, key: StandInKey, tool: &'m mut (dyn CanvasTool + 'm)) -> Self {
         match key {
             StandInKey::Command => self.command_stand_in = Some(tool),
             StandInKey::Alt => self.alt_stand_in = Some(tool),
@@ -480,7 +480,7 @@ impl<'m> ToolHost<'m> {
 
     /// The user's Smart Guide colour; `None` is the guides' own `data.magenta`.
     #[must_use]
-    pub(in crate) fn smart_guide_color(mut self, color: Option<DataColor>) -> Self {
+    pub fn smart_guide_color(mut self, color: Option<DataColor>) -> Self {
         self.smart_guide_color = color;
         self
     }
@@ -759,7 +759,7 @@ impl<'m> ToolHost<'m> {
 
     /// Whether the canvas `canvas` has a gesture in progress: the app finishes a drag with the tool it started
     /// with, whatever tool a key or command selects meanwhile, and starts no momentary tool during one.
-    pub(in crate) fn in_gesture(ctx: &Context, canvas: Id) -> bool {
+    pub fn in_gesture(ctx: &Context, canvas: Id) -> bool {
         with_session(ctx, state_id(canvas), |state: &mut HostState| state.gesture.is_some())
     }
 

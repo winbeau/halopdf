@@ -224,7 +224,7 @@ impl ParamKind {
 
     /// An angle dial with its field over `min` to `max` degrees at `decimals` digits: Global Light's -360 to 360 in
     /// whole degrees. A range wider than a turn does not wrap, so 180 stays 180.
-    pub(in crate) fn angle_in(min: f64, max: f64, default: f64, decimals: u32) -> Self {
+    pub fn angle_in(min: f64, max: f64, default: f64, decimals: u32) -> Self {
         ParamKind::Angle { default, min, max, decimals }
     }
 
@@ -239,7 +239,7 @@ impl ParamKind {
     }
 
     /// A point in percent of the image.
-    pub(in crate) fn point(default: [f64; 2]) -> Self {
+    pub fn point(default: [f64; 2]) -> Self {
         ParamKind::Point { default }
     }
 
@@ -249,17 +249,17 @@ impl ParamKind {
     }
 
     /// A number that a check box switches on.
-    pub(in crate) fn optional_number(min: f64, max: f64, default: Option<f64>, initial: f64, decimals: u32) -> Self {
+    pub fn optional_number(min: f64, max: f64, default: Option<f64>, initial: f64, decimals: u32) -> Self {
         ParamKind::OptionalNumber { min, max, default, initial, decimals }
     }
 
     /// A select of blend `modes` with their keys; `default` is the id of the mode shown at first.
-    pub(in crate) fn blend(modes: Vec<(BlendKeyEntry<String>, Label)>, default: Option<String>) -> Self {
+    pub fn blend(modes: Vec<(BlendKeyEntry<String>, Label)>, default: Option<String>) -> Self {
         ParamKind::Blend { modes, default }
     }
 
     /// A pattern chosen from the dialog's pattern list; `default` is the id shown at first.
-    pub(in crate) fn pattern(default: Option<String>) -> Self {
+    pub fn pattern(default: Option<String>) -> Self {
         ParamKind::Pattern { default }
     }
 
@@ -607,7 +607,7 @@ impl Param {
 
     /// Whether a [`Param::files`] row picks one folder instead of files.
     #[must_use]
-    pub(in crate) fn folder_mode(mut self, on: bool) -> Self {
+    pub fn folder_mode(mut self, on: bool) -> Self {
         if let ParamKind::Files { folder_mode, .. } = &mut self.kind {
             *folder_mode = on;
         }
@@ -625,7 +625,7 @@ impl Param {
 
     /// Shows the options `ids` of a choice row disabled.
     #[must_use]
-    pub(in crate) fn disabled_options(mut self, ids: impl IntoIterator<Item = impl Into<String>>) -> Self {
+    pub fn disabled_options(mut self, ids: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.options.get_or_insert_default().disabled_options = ids.into_iter().map(Into::into).collect();
         self
     }
@@ -677,7 +677,7 @@ impl Param {
 
     /// Gives a choice row's select a search field.
     #[must_use]
-    pub(in crate) fn searchable(mut self) -> Self {
+    pub fn searchable(mut self) -> Self {
         self.options.get_or_insert_default().searchable = true;
         self
     }
@@ -698,7 +698,7 @@ impl Param {
     /// row's value to a different one, through the row, automation (`set_param_field`) or a host answer, removes them,
     /// so those rows start over from their default. Setting the value it holds keeps them.
     #[must_use]
-    pub(in crate) fn resets(mut self, keys: impl IntoIterator<Item = impl Into<String>>) -> Self {
+    pub fn resets(mut self, keys: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.options.get_or_insert_default().resets.extend(keys.into_iter().map(Into::into));
         self
     }
@@ -810,7 +810,7 @@ impl Param {
     /// The result holds the base-unit value under the row's key and the chosen unit's [`id`](NumberUnit::id) as text
     /// under [`Param::unit_key`] (`"{key}.unit"`). [`Param::bounds`] are in base units. Both keys are remembered with
     /// the form.
-    pub(in crate) fn number_with_units(key: impl Into<String>, label: impl Into<Label>, base: f64, step: f64, decimals: u32, units: Vec<NumberUnit>) -> Self {
+    pub fn number_with_units(key: impl Into<String>, label: impl Into<Label>, base: f64, step: f64, decimals: u32, units: Vec<NumberUnit>) -> Self {
         let key = key.into();
         let mut param = Self::number(key.clone(), label, base, step, decimals);
         param.options.get_or_insert_default().units = Some(UnitChoices { units, key: format!("{key}.unit"), initial: 0, shared: false });
@@ -889,7 +889,7 @@ impl Param {
 
     /// Shows a [`ParamKind::Text`] row's text in the monospace face.
     #[must_use]
-    pub(in crate) fn mono(mut self) -> Self {
+    pub fn mono(mut self) -> Self {
         self.options.get_or_insert_default().mono = true;
         self
     }
@@ -934,7 +934,7 @@ impl Param {
 
     /// Shows a Range row's slider in a linear popup opened from the number field.
     #[must_use]
-    pub(in crate) fn popup_slider(mut self) -> Self {
+    pub fn popup_slider(mut self) -> Self {
         self.options.get_or_insert_default().popup_slider = true;
         self
     }
@@ -951,7 +951,7 @@ impl Param {
     /// its widest value, so the row takes its content's width rather than the form's (production's Opacity). Other
     /// kinds and a popup slider are unchanged.
     #[must_use]
-    pub(in crate) fn short_slider(mut self) -> Self {
+    pub fn short_slider(mut self) -> Self {
         self.options.get_or_insert_default().short_slider = true;
         self
     }
@@ -1081,7 +1081,7 @@ impl Param {
     /// is `Cell Size`, `bpc` is `Black Point Compensation`;
     /// `{"radius":0.1..1000=1,"method":"spin|zoom","monochromatic":bool,"seed":u32=0}`). Apps with their own command
     /// registry build [`Param`]s directly.
-    pub(in crate) fn parse_list(spec: &str) -> Vec<Param> {
+    pub fn parse_list(spec: &str) -> Vec<Param> {
         parse::list(spec)
     }
 

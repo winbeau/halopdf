@@ -3,7 +3,7 @@
 /// Why a library change was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-#[allow(dead_code, unused_imports)]/*K*/ pub enum PresetError {
+pub enum PresetError {
     /// The name is empty or all blank.
     EmptyName,
     /// Another preset (or a sibling group) has the name, ignoring case.

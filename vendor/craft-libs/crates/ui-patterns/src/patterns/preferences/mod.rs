@@ -20,14 +20,8 @@ mod words;
 mod model;
 mod search;
 
-pub use model::GroupSpec; /*G19*/
-pub use model::PageSpec; /*G19*/
-pub use model::PrefValue; /*G19*/
-pub use model::PreferencesDraft; /*G19*/
-pub use model::PreferencesModel; /*G19*/
-pub use model::RowKind; /*G19*/
-pub use model::RowSpec; /*G19*/
-pub(in crate) use words::PreferencesWords;
+pub use model::{GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesModel, RowKind, RowSpec};
+pub use words::PreferencesWords;
 
 // The page, the window around it and their rows.
 mod categories;
@@ -35,9 +29,6 @@ pub(crate) mod page;
 mod rows;
 pub(crate) mod window;
 
-pub use page::PreferencesLayout; /*G20*/
-pub(in crate) use page::PreferencesPage; /*G20*/
+pub use page::{PreferencesLayout, PreferencesPage};
 
-pub use window::PreferencesMode; /*G21*/
-pub use window::PreferencesState; /*G21*/
-pub use window::PreferencesWindow; /*G21*/
+pub use window::{PreferencesMode, PreferencesState, PreferencesWindow};

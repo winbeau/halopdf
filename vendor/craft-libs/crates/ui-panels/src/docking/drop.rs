@@ -279,7 +279,7 @@ fn under_pointer<P>(space: &FloatSpace<P>, at: Pos2, size: Vec2) -> Rect {
 
 /// The action a release of `drag` at `at` makes in the dock `dock`, by the spots of the previous pass; `None` where
 /// no spot takes the drag. Call it from the dock's `DropTarget::accept` only (see `DockTargets::resolve`).
-pub(in crate) fn resolve_drop<P, D>(
+pub fn resolve_drop<P, D>(
     ctx: &Context,
     dock: Id,
     layout: &Layout<P>,

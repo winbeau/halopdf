@@ -9,13 +9,11 @@
 //! - [`paint_contour`]: a contour curve, as a contour preset shows.
 //! - [`test_card`]: colour bars over a grey ramp, as a video frame whose fit and crop show.
 
-use std::f32::consts::PI;
-
 use craft_behavior::PixelSize;
-use egui::{ColorImage, Context, Pos2, Rect, Shape, Stroke, pos2};
+use egui::{ColorImage, Context, Rect};
 
+use crate::primitives::ContentPainterCx;
 use crate::primitives::textures::{FakeThumbSource, Priority, ThumbFit, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, fake_thumb_image};
-use crate::primitives::{ContentPainterCx, StrokeWidth};
 
 /// The photos of the stories in one context, keyed by a number: the same key shows the same picture everywhere.
 #[derive(Clone)]
@@ -44,18 +42,4 @@ impl StoryPictures {
 /// The photo of `key` as an image `size` pixels wide and high: the picture [`StoryPictures::thumb`] paints.
 pub fn sample_picture(key: u64, [width, height]: [u32; 2]) -> ColorImage {
     fake_thumb_image(&key, PixelSize::new(width, height))
-}
-
-/// Contour `n` across `rect` in the ink of the surface: a power curve for even `n`, a cosine wave for odd.
-pub(in crate) fn paint_contour(cx: &ContentPainterCx, rect: Rect, n: u32) {
-    let area = rect.shrink(rect.width() * 0.1);
-    let power = 0.6 + (n % 5) as f32 * 0.35;
-    let points: Vec<Pos2> = (0..=20)
-        .map(|i| {
-            let t = i as f32 / 20.0;
-            let y = if n.is_multiple_of(2) { t.powf(power) } else { 0.5 - 0.5 * (t * PI * (1.0 + (n % 3) as f32)).cos() };
-            pos2(area.left() + t * area.width(), area.bottom() - y * area.height())
-        })
-        .collect();
-    cx.painter.add(Shape::line(points, Stroke::new(cx.stroke_width(StrokeWidth::Thin), cx.ink())));
 }

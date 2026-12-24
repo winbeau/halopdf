@@ -414,7 +414,7 @@ impl Moment {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, moment: &Moment, f: impl FnOnce(&mut Entries) -> R) -> R {
+fn with<R>(ctx: &Context, moment: &Moment, f: impl FnOnce(&mut Entries) -> R) -> R {
     let (out, asked) = PerViewport::<Entries>::with(ctx, moment.viewport, |memory| {
         let asks = memory.asks;
         let out = f(memory);
@@ -456,7 +456,7 @@ pub(crate) fn peeking<R>(ctx: &Context, f: impl FnOnce(&dyn Fn(Id) -> Option<Vec
 
 /// Records the size a block measured this pass. A change asks for a discard pass only under the tolerance
 /// rule: this pass placed with the old value, and the size did not also change in the previous frame.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record(ctx: &Context, id: Id, real: Vec2) {
+pub(crate) fn record(ctx: &Context, id: Id, real: Vec2) {
     crate::runtime::replay::note_layout_keep(ctx, id);
     let moment = Moment::of(ctx);
     let tolerance = measure_tolerance(crate::runtime::egui::scale::pixels_per_point(ctx));
@@ -482,7 +482,7 @@ pub(crate) fn peeking<R>(ctx: &Context, f: impl FnOnce(&dyn Fn(Id) -> Option<Vec
 }
 
 /// Whether this pass is a real run's: no measuring run is open and egui does not run a sizing pass.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn real(ctx: &Context) -> bool {
+fn real(ctx: &Context) -> bool {
     !crate::runtime::measure::active(ctx)
 }
 

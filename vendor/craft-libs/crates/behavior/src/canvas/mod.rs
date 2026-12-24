@@ -6,10 +6,8 @@ mod units;
 mod view;
 pub mod zoom;
 
-pub use units::RulerUnits; /*G0*/
-pub use units::Ticks; /*G0*/
-pub use view::CanvasView; /*G1*/
-pub use view::resize_cursor; /*G1*/
+pub use units::{RulerUnits, Ticks};
+pub use view::{CanvasView, resize_cursor};
 pub use zoom::ZoomLadder;
 
 /// A canvas body's mapping from canvas coordinates to its layer: `screen = canvas * scale + offset`.

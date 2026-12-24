@@ -4,10 +4,7 @@ use crate::runtime::access::{FieldLabel, scope};
 use egui::{Context, Id};
 
 pub use crate::runtime::access::layer_root;
-pub use crate::runtime::egui::access::AccessTree; /*G106*/
-pub use crate::runtime::egui::access::Declared; /*G106*/
-pub use crate::runtime::egui::access::NodeKey; /*G106*/
-pub use crate::runtime::egui::access::prune_controls; /*G106*/
+pub use crate::runtime::egui::access::{AccessTree, Declared, NodeKey, prune_controls};
 
 /// The AccessKit tree a finished pass of a viewport produced, taken out of its output; empty when it made none.
 pub fn tree_of(output: &mut crate::runtime::egui::fixture::FullOutput) -> AccessTree {
@@ -26,7 +23,7 @@ pub fn focused_key(tree: &AccessTree) -> NodeKey {
 }
 
 /// Whether the node declares an action a user can take: focus, click or a value change.
-pub(in crate) fn is_interactive(tree: &AccessTree, key: NodeKey) -> bool {
+pub fn is_interactive(tree: &AccessTree, key: NodeKey) -> bool {
     [Declared::Focus, Declared::Click, Declared::Increment, Declared::Decrement, Declared::SetValue, Declared::Expand, Declared::Collapse]
         .into_iter()
         .any(|action| tree.declares_key(key, action))
@@ -34,14 +31,14 @@ pub(in crate) fn is_interactive(tree: &AccessTree, key: NodeKey) -> bool {
 
 /// The accessible name of the node, when it has a non-empty one: its own, else the first non-empty name of the nodes
 /// that label it (`labelled_by`).
-#[allow(dead_code, unused_imports)]/*K*/ pub fn name(tree: &AccessTree, key: NodeKey) -> Option<&str> {
+pub fn name(tree: &AccessTree, key: NodeKey) -> Option<&str> {
     let named = |key: NodeKey| tree.name_of(key).filter(|name| !name.trim().is_empty());
     named(key).or_else(|| tree.labelled_by_key(key).into_iter().find_map(named))
 }
 
 /// The rule violations of a frame: interactive nodes with no name, and every finding the runtime's role rules
 /// reported on `ctx`.
-pub(in crate) fn violations(ctx: &Context, tree: &AccessTree) -> Vec<String> {
+pub fn violations(ctx: &Context, tree: &AccessTree) -> Vec<String> {
     let mut found: Vec<String> = tree
         .keys()
         .into_iter()

@@ -69,7 +69,7 @@ impl Default for WheelModifiers {
 
 impl InstallSpec {
     /// A spec for `shell_info` and `window_system`, with no ghost-layer painter.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(shell_info: ShellInfo, window_system: Arc<dyn WindowSystem>) -> Self {
+    pub fn new(shell_info: ShellInfo, window_system: Arc<dyn WindowSystem>) -> Self {
         InstallSpec {
             shell_info,
             window_system,
@@ -112,13 +112,13 @@ impl InstallSpec {
     }
 
     /// Sets the reader of the OS's appearance; the host starts it (`SystemReader::start`) with a wake that repaints.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn system(mut self, reader: SystemReader) -> Self {
+    pub fn system(mut self, reader: SystemReader) -> Self {
         self.system = reader;
         self
     }
 
     /// Sets the root window's decided frame (`craft_window::policy::decide_for`).
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn frame(mut self, decision: Decision) -> Self {
+    pub fn frame(mut self, decision: Decision) -> Self {
         self.frame = Some(decision);
         self
     }

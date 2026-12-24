@@ -7,20 +7,10 @@ pub(crate) mod on_demand;
 pub(crate) mod script;
 pub(crate) mod system;
 
-pub use defaults::deflated_default_definitions; /*G42*/
-pub use defaults::emoji_icon_font; /*G42*/
-pub use defaults::noto_emoji; /*G42*/
-pub use document::FaceBytes; /*G43*/
-pub use document::FaceState; /*G43*/
-pub use faces::FaceList; /*G44*/
-pub use faces::RegularWeight; /*G44*/
-pub use faces::set_weight; /*G44*/
-pub use on_demand::FontCandidates; /*G45*/
-pub use on_demand::MAX_SCRIPT_READS; /*G45*/
-pub use on_demand::NoCandidates; /*G45*/
-pub use on_demand::SystemCandidates; /*G45*/
-pub use on_demand::han_for_locale; /*G45*/
-pub use on_demand::on_demand_registered; /*G45*/
+pub use defaults::{deflated_default_definitions, emoji_icon_font, noto_emoji};
+pub use document::{FaceBytes, FaceState};
+pub use faces::{FaceList, RegularWeight, set_weight};
+pub use on_demand::{FontCandidates, MAX_SCRIPT_READS, NoCandidates, SystemCandidates, han_for_locale, on_demand_registered};
 pub use system::system_font_provider;
 
 mod language;
@@ -29,16 +19,8 @@ mod stack;
 
 pub use craft_fonts_build::EmbeddedFace;
 pub use language::I18nScripts;
-pub use served::loader::FetchDone; /*G46*/
-pub use served::loader::FetchWake; /*G46*/
-pub use served::loader::FontFetcher; /*G46*/
-pub use stack::CjkRows; /*G47*/
-pub use stack::Emoji; /*G47*/
-pub use stack::Family; /*G47*/
-pub use stack::SEMIBOLD; /*G47*/
-pub use stack::Stack; /*G47*/
-pub use stack::SystemFonts; /*G47*/
-pub use stack::UiFonts; /*G47*/
+pub use served::loader::{FetchDone, FetchWake, FontFetcher};
+pub use stack::{CjkRows, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 pub(crate) use stack::{StackFacts, stack_facts};
 
 use crate::runtime::egui::fonts as egui_fonts;

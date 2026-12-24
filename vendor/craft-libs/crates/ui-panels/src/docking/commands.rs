@@ -10,11 +10,5 @@
 mod arrange;
 mod dock;
 
-#[allow(dead_code, unused_imports)]/*K*/ pub use arrange::arrange;
-pub use dock::DockCommands; /*G11*/
-pub use dock::DockScene; /*G11*/
-pub use dock::DockTo; /*G11*/
-pub use dock::actions; /*G11*/
-pub use dock::dock_states; /*G11*/
-pub use dock::move_actions; /*G11*/
-pub use dock::named_states; /*G11*/
+pub use arrange::arrange;
+pub use dock::{DockCommands, DockScene, DockTo, actions, dock_states, move_actions, named_states};

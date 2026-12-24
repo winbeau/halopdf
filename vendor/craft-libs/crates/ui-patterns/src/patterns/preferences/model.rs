@@ -54,7 +54,7 @@ pub struct PageSpec<'a> {
 
 impl<'a> PageSpec<'a> {
     /// A plain page of one untitled group.
-    pub(in crate) fn new(id: &'a str, title: &'a str, rows: Vec<RowSpec<'a>>) -> Self {
+    pub fn new(id: &'a str, title: &'a str, rows: Vec<RowSpec<'a>>) -> Self {
         Self { groups: vec![GroupSpec::new(None, rows)], custom: false, ..Self::custom(id, title) }
     }
 
@@ -85,7 +85,7 @@ impl<'a> PageSpec<'a> {
 
     /// Adds `group` under a custom page's own part, where the search sees its rows.
     #[must_use]
-    pub(in crate) fn group(mut self, group: GroupSpec<'a>) -> Self {
+    pub fn group(mut self, group: GroupSpec<'a>) -> Self {
         self.groups.push(group);
         self
     }
@@ -248,14 +248,14 @@ impl<'a> RowKind<'a> {
     }
 
     /// A number field limited to `range`, showing `decimals` decimal places.
-    pub(in crate) fn float(value: f64, range: RangeInclusive<f64>, decimals: u8) -> Self {
+    pub fn float(value: f64, range: RangeInclusive<f64>, decimals: u8) -> Self {
         RowKind::Float { value, range, decimals, unit: None }
     }
 
     /// What an integer or number field counts, shown after it, or what the ids of a choice count (the choice labels its
     /// options with them); other kinds ignore it.
     #[must_use]
-    pub(in crate) fn counting(mut self, kind: UnitKind) -> Self {
+    pub fn counting(mut self, kind: UnitKind) -> Self {
         if let RowKind::Int { unit, .. } | RowKind::Float { unit, .. } | RowKind::Choice { unit, .. } = &mut self {
             *unit = Some(kind);
         }

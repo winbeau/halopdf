@@ -117,7 +117,7 @@ impl Frames {
         Self::on(fixture::bare_context())
     }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn on(ctx: Context) -> Self {
+    fn on(ctx: Context) -> Self {
         Frames {
             ctx,
             time: 0.0,
@@ -203,7 +203,7 @@ impl Frames {
 
     /// One frame with no `set_input`, as an app that never calls it would drive it: the root values and the
     /// interface scale stay as they were. Returns whether the frame sent a close command.
-    pub(in crate) fn frame_without_input(&mut self, events: Vec<Event>, ui: impl FnMut(&mut Ui)) -> bool {
+    pub fn frame_without_input(&mut self, events: Vec<Event>, ui: impl FnMut(&mut Ui)) -> bool {
         self.run(egui::ViewportId::ROOT, events, ui)
     }
 
@@ -340,7 +340,7 @@ impl Frames {
     }
 
     /// The texts the last frame put on the clipboard.
-    pub(in crate) fn copied(&self) -> &[String] {
+    pub fn copied(&self) -> &[String] {
         &self.copied
     }
 
@@ -355,12 +355,12 @@ impl Frames {
     }
 
     /// The visual bounds of the shapes the last frame painted.
-    pub(in crate) fn shape_bounds(&self) -> &[egui::Rect] {
+    pub fn shape_bounds(&self) -> &[egui::Rect] {
         &self.bounds
     }
 
     /// Half the stroke width of the shape behind each of `shape_bounds`.
-    pub(in crate) fn shape_overshoot(&self) -> &[f32] {
+    pub fn shape_overshoot(&self) -> &[f32] {
         &self.overshoot
     }
 

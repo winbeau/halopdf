@@ -300,7 +300,7 @@ impl<'a> ToolContext<'a> {
     }
 
     /// Whether the tool shows its precise cursor now: the canvas's [`CanvasSpace::precise`]; never without a space.
-    pub(in crate) fn precise(&self) -> bool {
+    pub fn precise(&self) -> bool {
         self.space.is_some_and(|space| space.precise())
     }
 
@@ -397,13 +397,13 @@ impl<'a> ToolContext<'a> {
 
     /// The offset that moves `rect` (document units) onto a View > Snap To target with the modifiers held now; zero
     /// when Control suspends snapping or the canvas has no snap.
-    pub(in crate) fn snap_rect(&mut self, rect: kurbo::Rect) -> kurbo::Vec2 {
+    pub fn snap_rect(&mut self, rect: kurbo::Rect) -> kurbo::Vec2 {
         self.snap_rect_of(rect, SnapKinds::ALL)
     }
 
     /// [`snap_rect`](Self::snap_rect) to the targets of a kind in `kinds` only: moving a selection leaves out the
     /// selection's own edges.
-    pub(in crate) fn snap_rect_of(&mut self, rect: kurbo::Rect, kinds: SnapKinds) -> kurbo::Vec2 {
+    pub fn snap_rect_of(&mut self, rect: kurbo::Rect, kinds: SnapKinds) -> kurbo::Vec2 {
         let Some(snap) = self.snap else { return kurbo::Vec2::ZERO };
         let (offset, lines) = snap.rect_of(rect, self.mods, kinds);
         self.requests.snapped.extend(lines);
@@ -418,7 +418,7 @@ impl<'a> ToolContext<'a> {
 
     /// A canvas control the tool shows asks the app to scroll: the host reports `past_edge` for `pointer` through the
     /// tool's drag rule.
-    pub(in crate) fn autoscroll_at(&mut self, pointer: Pos2) {
+    pub fn autoscroll_at(&mut self, pointer: Pos2) {
         self.requests.autoscroll_at = Some(pointer);
     }
 
@@ -474,18 +474,18 @@ impl<'a> ToolContext<'a> {
     /// Whether `key` is down now, whatever the tool kept: a marquee that sizes from its centre while Space is held
     /// reads `held(Key::Space)` on every drag. The host withholds Space from the app's shortcuts while a gesture
     /// runs, so a momentary Hand does not take over mid-drag.
-    pub(in crate) fn held(&self, key: Key) -> bool {
+    pub fn held(&self, key: Key) -> bool {
         self.down.contains(&key)
     }
 
     /// Labelled values to show beside the pointer this pass (a marquee's W and H). The last request of a pass wins.
-    pub(in crate) fn readout(&mut self, rows: Vec<(Label, String)>) {
+    pub fn readout(&mut self, rows: Vec<(Label, String)>) {
         self.requests.readout = Some(rows);
     }
 
     /// Labelled values to show beside the pointer this pass, never gated by Show Transformation Values (brush size
     /// readouts). The last request of a pass wins. A hud asked for in the same pass as a readout replaces it.
-    pub(in crate) fn hud(&mut self, rows: Vec<(Label, String)>) {
+    pub fn hud(&mut self, rows: Vec<(Label, String)>) {
         self.requests.hud = Some(rows);
     }
 
@@ -493,7 +493,7 @@ impl<'a> ToolContext<'a> {
     /// [`CanvasTool::hover`]. The host shows it through the framework tooltip, with its look and delay, while no
     /// gesture runs, and drops it when the pointer leaves the canvas or a press starts. The last request of a pass
     /// wins, and a hover that asks for none drops the tip.
-    pub(in crate) fn tip(&mut self, tip: impl Into<Tooltip>) {
+    pub fn tip(&mut self, tip: impl Into<Tooltip>) {
         self.requests.tip = Some(tip.into());
     }
 
@@ -548,7 +548,7 @@ impl ToolClaims {
 
     /// The same claims with the canvas's plain keys.
     #[must_use]
-    pub(in crate) const fn keyboard(mut self) -> Self {
+    pub const fn keyboard(mut self) -> Self {
         self.keyboard = true;
         self
     }
@@ -773,7 +773,7 @@ impl<T: CanvasTool + ?Sized> CanvasTool for &mut T {
 /// The suite's probe of the canvas tool `T`: `#[pattern(tool)]` registers through it, so only a `CanvasTool` takes
 /// the attribute.
 #[doc(hidden)]
-pub(in crate) const fn tool_probe<T: CanvasTool + Pattern + 'static>(
+pub const fn tool_probe<T: CanvasTool + Pattern + 'static>(
     crate_name: &'static str,
     crate_target: &'static str,
     module: &'static str,
@@ -784,7 +784,7 @@ pub(in crate) const fn tool_probe<T: CanvasTool + Pattern + 'static>(
 
 /// The tool of a canvas that has none: it takes no press and paints nothing, and its keyboard path is freehand.
 #[derive(Clone, Copy, Debug, Default)]
-pub(in crate) struct NoTool;
+pub struct NoTool;
 
 impl CanvasTool for NoTool {
     fn press(&mut self, _: &ToolPointer, _: &mut ToolContext<'_>) -> ToolAction {

@@ -18,8 +18,7 @@ mod detail;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use detail::DetailPlan; /*G24*/
-pub use detail::snap_to_texels; /*G24*/
+pub use detail::{DetailPlan, snap_to_texels};
 
 use super::{AppPaint, PixelRect, RasterSource, canvas_space};
 use crate::contract::{Access, Common, Component, Cx, NoValue, Outcome, PaintUi, Props as _, Role};
@@ -369,18 +368,9 @@ impl<'a> RasterDisplay<'a> {
     /// its whole-document texture alone: the detail texture of a flat display has no place on a mesh, and neither has
     /// the region of [`Extent::Region`]. [`Extent::Tiled`] repeats the area.
     #[must_use]
-    pub(in crate) fn mapped(mut self, frame: Homography, cells: u32) -> Self {
+    pub fn mapped(mut self, frame: Homography, cells: u32) -> Self {
         let placed = self.mapping.map_or(Rect64::new(0.0, 0.0, 1.0, 1.0), |mapping| mapping.placed);
         self.mapping = Some(Mapping { frame, cells: cells.max(1), placed });
-        self
-    }
-
-    /// Where the image lies in the mapped frame's unit square (default: all of it). A mapped display only.
-    #[must_use]
-    pub fn placed(mut self, placed: Rect64) -> Self {
-        if let Some(mapping) = self.mapping.as_mut() {
-            mapping.placed = placed;
-        }
         self
     }
 

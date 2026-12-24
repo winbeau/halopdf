@@ -13,32 +13,15 @@ pub(crate) mod word_run;
 mod words;
 pub(crate) mod zoom_field;
 
-pub use adorn::Adornment; /*G49*/
-pub use adorn::place; /*G49*/
-pub use adorn::reserve; /*G49*/
-pub(in crate) use alt_text::AltText; /*G50*/
-pub(in crate) use alt_text::AltTextField; /*G50*/
-pub(in crate) use chips::ChipCodec; /*G51*/
-pub(in crate) use chips::ChipField; /*G51*/
+pub use adorn::{Adornment, place, reserve};
 pub use hex::HexField;
-pub use linked::LinkMode; /*G52*/
-pub(in crate) use linked::LinkedFields; /*G52*/
-pub use linked::LinkedWords; /*G52*/
-pub use linked::link_toggle; /*G52*/
-pub use number::NumberField; /*G53*/
-pub(in crate) use number::NumberName; /*G53*/
-pub use number::NumberPick; /*G53*/
-pub use number::RangeAlert; /*G53*/
-pub use number::UnitPlacement; /*G53*/
+pub use linked::{LinkMode, link_toggle};
+pub use number::{NumberField, NumberPick, RangeAlert, UnitPlacement};
 pub use selectable_text::SelectableText;
 pub use text_field::TextField;
-pub use word_run::RunWord; /*G54*/
-pub use word_run::WordRun; /*G54*/
-pub use word_run::WordState; /*G54*/
+pub use word_run::{RunWord, WordRun, WordState};
 pub use words::TextWords;
-pub use zoom_field::InvalidZoom; /*G55*/
-pub use zoom_field::ZoomField; /*G55*/
-pub use zoom_field::ZoomScale; /*G55*/
+pub use zoom_field::{InvalidZoom, ZoomField, ZoomScale};
 
 use crate::contract::{Bind, EditResponse};
 use crate::primitives::TextKey;

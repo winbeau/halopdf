@@ -73,12 +73,12 @@ pub struct ForeignEntry {
 
 impl ForeignSet {
     /// A set without a name.
-    pub(in crate) fn new(entries: Vec<ForeignEntry>) -> ForeignSet {
+    pub fn new(entries: Vec<ForeignEntry>) -> ForeignSet {
         ForeignSet { entries, ..ForeignSet::default() }
     }
 
     /// The set's name as the source gives it.
-    pub(in crate) fn with_name(mut self, name: impl Into<String>) -> ForeignSet {
+    pub fn with_name(mut self, name: impl Into<String>) -> ForeignSet {
         self.name = Some(name.into());
         self
     }
@@ -86,30 +86,30 @@ impl ForeignSet {
 
 impl ForeignEntry {
     /// An entry without keys.
-    pub(in crate) fn new<S: Into<String>>(menu: Option<&str>, path: impl IntoIterator<Item = S>) -> ForeignEntry {
+    pub fn new<S: Into<String>>(menu: Option<&str>, path: impl IntoIterator<Item = S>) -> ForeignEntry {
         ForeignEntry { menu: menu.map(str::to_string), path: path.into_iter().map(Into::into).collect(), ..ForeignEntry::default() }
     }
 
     /// Marks the entry as selecting a tool.
-    pub(in crate) fn tool(mut self) -> ForeignEntry {
+    pub fn tool(mut self) -> ForeignEntry {
         self.is_tool = true;
         self
     }
 
     /// Names the command by its id ([`ForeignEntry::id`]).
-    pub(in crate) fn with_id(mut self, id: impl Into<String>) -> ForeignEntry {
+    pub fn with_id(mut self, id: impl Into<String>) -> ForeignEntry {
         self.id = Some(id.into());
         self
     }
 
     /// Adds a key after the others.
-    pub(in crate) fn with_key(mut self, key: ForeignKey) -> ForeignEntry {
+    pub fn with_key(mut self, key: ForeignKey) -> ForeignEntry {
         self.keys.push(key);
         self
     }
 
     /// The entry's line in the source file.
-    pub(in crate) fn at_line(mut self, line: usize) -> ForeignEntry {
+    pub fn at_line(mut self, line: usize) -> ForeignEntry {
         self.line = Some(line);
         self
     }
@@ -511,7 +511,7 @@ fn toggle_name(s: &str) -> String {
 }
 
 /// Matches `set` to the keymap's commands. Pure: the keymap is not changed.
-#[allow(dead_code, unused_imports)]/*K*/ pub fn plan(set: &ForeignSet, keymap: &Keymap, options: &ImportOptions) -> ImportPlan {
+pub fn plan(set: &ForeignSet, keymap: &Keymap, options: &ImportOptions) -> ImportPlan {
     let mut cut = 0usize;
     let mut report = ImportReport { set: set.name.as_deref().map(|n| cap_text(n, &mut cut)), ..ImportReport::default() };
     cut = cut.saturating_add(set.entries.len().saturating_sub(MAX_IMPORT_ENTRIES)).saturating_add(set.truncated);

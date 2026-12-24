@@ -218,13 +218,13 @@ pub struct DocRun<'a> {
 #[non_exhaustive]
 pub struct FaceRun<'a> {
     /// The text.
-    pub(in crate) text: &'a str,
+    pub text: &'a str,
     /// The face's key among the context's document faces.
-    pub(in crate) key: &'a str,
+    pub key: &'a str,
     /// The size in points on screen.
-    pub(in crate) size: f32,
+    pub size: f32,
     /// The colour, from data.
-    pub(in crate) color: DataColor,
+    pub color: DataColor,
 }
 
 impl<'a> FaceRun<'a> {

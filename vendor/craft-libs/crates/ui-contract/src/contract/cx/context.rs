@@ -231,12 +231,6 @@ pub struct CxCore<'a> {
 }
 
 impl<C: Component> Cx<'_, C> {
-    /// The part a reset aimed at, when it declared `own_reset`; `update` proposes the value with that part at its
-    /// default. Reads `None` when the reset was the whole binding's, which step 9 applied.
-    pub fn reset_part(&self) -> Option<PartRef> {
-        self.core.reset_part
-    }
-
     /// Asks the platform to open `url`, in a new tab where the platform has tabs and `new_tab` is set.
     pub fn open_url(&mut self, url: &str, new_tab: bool) {
         crate::runtime::egui::output::open_url(&self.core.ctx, url, new_tab);

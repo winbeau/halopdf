@@ -46,7 +46,7 @@ pub enum AspectHold {
 
 impl CropBox {
     /// The frame `rect` turned `angle` degrees about its centre.
-    pub(in crate) const fn new(rect: Rect, angle: f64) -> Self {
+    pub const fn new(rect: Rect, angle: f64) -> Self {
         Self { rect, angle }
     }
 
@@ -277,7 +277,7 @@ impl CropBox {
 
     /// The largest frame with this one's proportions that fits a canvas of `canvas` at `angle` degrees, centred on
     /// the canvas. `None` when a size or the angle is not a positive finite number.
-    pub(in crate) fn fitted(&self, canvas: Size, angle: f64) -> Option<CropBox> {
+    pub fn fitted(&self, canvas: Size, angle: f64) -> Option<CropBox> {
         let r = self.rect.abs();
         let (w, h, cw, ch) = (r.width(), r.height(), canvas.width, canvas.height);
         if ![w, h, cw, ch, angle].iter().all(|v| v.is_finite()) || w <= 0.0 || h <= 0.0 || cw <= 0.0 || ch <= 0.0 {

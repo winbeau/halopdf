@@ -6,7 +6,3 @@ mod hide;
 pub(crate) mod panes;
 
 pub use area::DockArea;
-pub(in crate) use panes::PaneArea; /*G4*/
-pub(in crate) use panes::PaneContent; /*G4*/
-pub(in crate) use panes::PaneSpec; /*G4*/
-pub(in crate) use panes::PaneState; /*G4*/

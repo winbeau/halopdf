@@ -212,7 +212,7 @@ impl DockSizes {
     /// which only its steps set. Apply them together
     /// ([`Workspace::apply_all`](craft_behavior::dock::Workspace::apply_all)). Empty when the side has no dock or the
     /// columns already add up to the width; a column without panels keeps its width.
-    pub(in crate) fn resize_side<P: Clone + Eq + std::hash::Hash>(
+    pub fn resize_side<P: Clone + Eq + std::hash::Hash>(
         &self,
         layout: &Layout<P>,
         side: DockEdge,

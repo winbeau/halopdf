@@ -50,7 +50,7 @@ pub fn poll_system_ui_face(ctx: &Context) -> Poll<Option<&'static SystemUiFace>>
 }
 
 /// The face if it has resolved, without waiting or starting the index.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn resolved() -> Option<Option<&'static SystemUiFace>> {
+pub(crate) fn resolved() -> Option<Option<&'static SystemUiFace>> {
     Some(None)
 }
 

@@ -119,14 +119,14 @@ impl<'a> MenuBarUi<'a> {
     /// Preferred mnemonics, each for a menu or submenu by its title as shown or for an item by its command id:
     /// the row takes that letter when its label has it and no row before it in its menu took it. Every other row
     /// takes the first unused letter of its label, word starts first.
-    pub(in crate) fn mnemonics(mut self, preferred: &'a [(&'a str, char)]) -> MenuBarUi<'a> {
+    pub fn mnemonics(mut self, preferred: &'a [(&'a str, char)]) -> MenuBarUi<'a> {
         self.preferred = preferred;
         self
     }
 
     /// Start the [`MenuRole::Help`] menu with a search field over every command of the bar
     /// ([`MenuBar::help_entries`]). A bar with no Help menu has no field.
-    pub(in crate) fn help_search(mut self, on: bool) -> MenuBarUi<'a> {
+    pub fn help_search(mut self, on: bool) -> MenuBarUi<'a> {
         self.help_search = on;
         self
     }

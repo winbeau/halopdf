@@ -23,7 +23,7 @@ use super::memory::Service;
 use super::{pass, repaint};
 
 /// One frame's events.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) type Frame = Vec<Event>;
+pub(crate) type Frame = Vec<Event>;
 
 /// The pointer moving to `pos`.
 pub(crate) fn pointer_moved(pos: Pos2) -> Event {
@@ -184,7 +184,7 @@ impl From<Frame> for Step {
 
 /// The steps of one request, written from what is held before it. A request names the modifiers held during it:
 /// they are announced with its first step when they differ from the held ones.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ struct Request {
+struct Request {
     held: Held,
     steps: Vec<Step>,
 }

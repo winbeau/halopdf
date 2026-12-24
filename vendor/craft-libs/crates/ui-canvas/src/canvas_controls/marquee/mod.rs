@@ -18,7 +18,7 @@ const HALO_ALPHA: f32 = 0.55;
 /// How a marquee is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum MarqueeLook {
+pub enum MarqueeLook {
     /// Marching ants laid out in device pixels, for selections, marquee drags and zoom boxes.
     #[default]
     Ants,
@@ -35,7 +35,7 @@ pub(in crate) enum MarqueeLook {
 /// What a marquee outlines, in document units.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum MarqueeShape {
+pub enum MarqueeShape {
     /// A rectangle.
     Rect(Rect),
     /// The ellipse inscribed in a rectangle.
@@ -62,7 +62,7 @@ impl MarqueeShape {
     }
 
     /// The outline's runs on the screen under `view`; `look` decides whether a polygon is closed.
-    pub(in crate) fn runs(&self, view: &CanvasView, look: MarqueeLook) -> Vec<Run> {
+    pub fn runs(&self, view: &CanvasView, look: MarqueeLook) -> Vec<Run> {
         let map = |points: &[Point]| points.iter().map(|&point| view.to_screen(point)).collect::<Vec<_>>();
         match self {
             MarqueeShape::Rect(rect) => vec![Run { points: view.quad(rect.abs()).to_vec(), closed: true }],
@@ -81,17 +81,17 @@ impl MarqueeShape {
 /// One run of an outline on the screen.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Run {
+pub struct Run {
     /// The vertices, in screen points.
-    pub(in crate) points: Vec<Pos2>,
+    pub points: Vec<Pos2>,
     /// Whether the last vertex joins the first.
-    pub(in crate) closed: bool,
+    pub closed: bool,
 }
 
 /// The style of a marquee.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct MarqueeStyle {
+pub struct MarqueeStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The band's line and the halo of an outline being drawn.
@@ -113,7 +113,7 @@ pub(in crate) struct MarqueeStyle {
 /// With reduced motion the ants stand still.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(canvas_control, content_painter)]
-pub(in crate) struct Marquee {
+pub struct Marquee {
     #[common]
     common: Common,
     shape: MarqueeShape,

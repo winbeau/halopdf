@@ -449,17 +449,8 @@ fn rounded_columns(marks: &[(f32, Color32)], corners: &[(f32, bool)], length: f3
 /// Most lines a grid draws along one axis.
 pub const MAX_LINES: usize = 10_000;
 
-/// The smallest step, in screen points, at which a grid axis draws.
-const MIN_STEP: f64 = 6.0;
-
-/// The smallest major step, in screen points, at which crossings draw.
-const CROSSING_MIN: f64 = 8.0;
-
 /// Minor lines' share of the major colour's alpha.
 const MINOR_SHARE: f32 = 0.45;
-
-/// How many times a thinned grid doubles its step before it gives up.
-const MAX_DOUBLINGS: u32 = 32;
 
 /// What a grid does when its lines come closer than the minimum step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -482,49 +473,6 @@ pub struct GridAxis {
     pub major: Vec<f64>,
 }
 
-/// The major step an axis draws at `zoom`: `step` when it is at least [`MIN_STEP`] screen points; else, for `Thin`, the
-/// step doubled (at most 32 times) until it is; `None` when the axis draws nothing. Lines and crossings both read it, so
-/// crossings follow what is drawn.
-fn fitted_step(step: f64, zoom: f64, crowding: GridCrowding) -> Option<f64> {
-    if !(step.is_finite() && step > 0.0 && zoom.is_finite() && zoom > 0.0) {
-        return None;
-    }
-    let mut step = step;
-    if crowding == GridCrowding::Thin {
-        for _ in 0..MAX_DOUBLINGS {
-            if step * zoom >= MIN_STEP || !step.is_finite() {
-                break;
-            }
-            step *= 2.0;
-        }
-    }
-    (step.is_finite() && step * zoom >= MIN_STEP).then_some(step)
-}
-
-impl GridAxis {
-    /// The lines of one axis between `lo` and `hi`: majors every `step` from `origin`, minors between them when the
-    /// minor step is at least [`MIN_STEP`] screen points at `zoom`. An axis whose major step is under `MIN_STEP`
-    /// draws nothing; at most [`MAX_LINES`] lines are given.
-    fn spaced(step: f64, subdivisions: u32, origin: f64, (lo, hi): (f64, f64), zoom: f64, crowding: GridCrowding) -> GridAxis {
-        let Some(step) = fitted_step(step, zoom, crowding) else {
-            return GridAxis::default();
-        };
-        let subdivided = subdivisions > 1 && step / f64::from(subdivisions) * zoom >= MIN_STEP;
-        let pitch = if subdivided { step / f64::from(subdivisions) } else { step };
-        let every = if subdivided { i64::from(subdivisions) } else { 1 };
-        let (first, last) = (((lo - origin) / pitch).ceil(), ((hi - origin) / pitch).floor());
-        let mut lines = GridAxis::default();
-        if !(first.is_finite() && last.is_finite()) || last < first {
-            return lines;
-        }
-        for i in (first as i64..=last as i64).take(MAX_LINES) {
-            let at = origin + i as f64 * pitch;
-            if i.rem_euclid(every) == 0 { lines.major.push(at) } else { lines.minor.push(at) }
-        }
-        lines
-    }
-}
-
 /// The lines of a grid, as [`grid_lines`] draws them: vertical lines (by x) and horizontal lines (by y), each
 /// running across `extent`. The positions are in document units under `view`, or in screen points without one.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -540,26 +488,6 @@ pub struct GridLines {
     pub crossings: bool,
     /// The view that maps the positions to the screen.
     pub view: Option<CanvasView>,
-}
-
-impl GridLines {
-    /// The lines of a grid in document units: majors every `spacing` from `origin`, `subdivisions` steps to a major
-    /// (1 or 0 is no minor lines), across `extent` as `view` shows it.
-    pub fn document(
-        view: &CanvasView,
-        extent: kurbo::Rect,
-        spacing: kurbo::Vec2,
-        origin: kurbo::Point,
-        subdivisions: u32,
-        crowding: GridCrowding,
-    ) -> Self {
-        let subdivisions = subdivisions.max(1);
-        let x = GridAxis::spaced(spacing.x, subdivisions, origin.x, (extent.x0, extent.x1), view.zoom_x(), crowding);
-        let y = GridAxis::spaced(spacing.y, subdivisions, origin.y, (extent.y0, extent.y1), view.zoom, crowding);
-        let wide = |step: f64, zoom: f64| fitted_step(step, zoom, crowding).is_some_and(|fitted| fitted * zoom >= CROSSING_MIN);
-        let crossings = wide(spacing.x, view.zoom_x()) && wide(spacing.y, view.zoom);
-        GridLines { x, y, extent: Some(extent), crossings, view: Some(*view) }
-    }
 }
 
 /// How the lines of a grid are drawn.

@@ -131,7 +131,7 @@ impl DropMark {
 /// A file the OS drags over the window or drops on it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct OsFile {
+pub struct OsFile {
     /// The file's name; empty while the OS tells only a hovered file's type.
     pub name: String,
     /// Where the file is, on platforms that give a path.

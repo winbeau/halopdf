@@ -50,21 +50,6 @@ pub enum State {
     Disabled,
 }
 
-impl State {
-    /// Every state, in path order.
-    pub const ALL: [State; 4] = [State::Rest, State::Hover, State::Pressed, State::Disabled];
-
-    /// The path segment, e.g. `"hover"`.
-    pub const fn name(self) -> &'static str {
-        match self {
-            State::Rest => "rest",
-            State::Hover => "hover",
-            State::Pressed => "pressed",
-            State::Disabled => "disabled",
-        }
-    }
-}
-
 /// One value per [`State`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct States<T> {

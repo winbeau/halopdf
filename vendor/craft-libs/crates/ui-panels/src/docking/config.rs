@@ -158,7 +158,7 @@ impl DockConfig {
 
     /// Whether a floating window's title bar docks it.
     #[must_use]
-    pub(in crate) fn title_bar_docks(mut self, on: bool) -> Self {
+    pub fn title_bar_docks(mut self, on: bool) -> Self {
         self.title_bar_docks = on;
         self
     }

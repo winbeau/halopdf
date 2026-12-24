@@ -40,20 +40,14 @@ pub use placement::indent_steps;
 #[cfg(feature = "testing")]
 #[doc(hidden)]
 pub use placement::placement_under_fixed_sizes;
-pub use style::ListRowStyle; /*G25*/
-pub use style::RowStyleCx; /*G25*/
+pub use style::{ListRowStyle, RowStyleCx};
 pub(crate) use thumb::RowThumb;
 pub(super) use thumb::Thumb;
 use thumb::ThumbPayload;
-pub use thumb::ThumbAspect; /*G26*/
-pub use thumb::ThumbPaint; /*G26*/
-pub use thumb::ThumbSize; /*G26*/
-pub use thumb::ThumbTarget; /*G26*/
-pub use thumb::ThumbTargets; /*G26*/
+pub use thumb::{ThumbAspect, ThumbPaint, ThumbSize, ThumbTarget, ThumbTargets};
 use trailing::Hosted;
 pub(super) use trailing::{Trailing, TrailingItem};
-pub use trailing::TrailingFace; /*G27*/
-pub use trailing::TrailingPart; /*G27*/
+pub use trailing::{TrailingFace, TrailingPart};
 
 /// Where on a row a drag of its own starts instead of the row's ([`ListRow::part_drag`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -206,7 +200,7 @@ type LeadPaintFn<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
 
 /// One row of a list.
 #[derive(crate::contract::Component, crate::contract::Props)]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct ListRow<'a> {
+pub struct ListRow<'a> {
     #[common]
     pub(super) common: Common,
     /// The label in the strong weight (`body_strong`), for a row that heads the others.
@@ -580,7 +574,7 @@ impl<'a> ListRow<'a> {
     /// The wrapped text of the column `column` (`cell_lines`) can be selected and copied: a press on it focuses the
     /// text instead of acting on the row, and Tab passes over it.
     #[must_use]
-    pub(in crate) fn cell_selectable(mut self, column: ColumnKey) -> Self {
+    pub fn cell_selectable(mut self, column: ColumnKey) -> Self {
         self.selectable.push(column);
         self
     }
@@ -622,7 +616,7 @@ impl<'a> ListRow<'a> {
 
     /// Like `cell`, with the text wrapped to the column's width; the row is as high as its tallest wrapped cell.
     #[must_use]
-    pub(in crate) fn cell_lines(mut self, column: ColumnKey, text: impl Into<Label>) -> Self {
+    pub fn cell_lines(mut self, column: ColumnKey, text: impl Into<Label>) -> Self {
         self.texts.push(TextCell { column, text: text.into(), wrap: true });
         self
     }
@@ -649,7 +643,7 @@ impl<'a> ListRow<'a> {
     /// A thumbnail after the first and any earlier extra ones, of the same size and frame (a layer's mask). Extra
     /// thumbnails never drop out for width: the label is cut first. Nothing is drawn without a first thumbnail.
     #[must_use]
-    pub(in crate) fn extra_thumb(mut self, paint: impl FnOnce(&ContentPainterCx, Rect) + 'a) -> Self {
+    pub fn extra_thumb(mut self, paint: impl FnOnce(&ContentPainterCx, Rect) + 'a) -> Self {
         self.extras.push(Thumb { paint: Some(Box::new(paint)), link: None });
         self
     }
@@ -658,7 +652,7 @@ impl<'a> ListRow<'a> {
     /// [`RowEvent::LinkToggled`]. `name` is its name for a screen reader, a whole pattern with `{row}` for the
     /// row's label. Does nothing before an [`extra_thumb`](ListRow::extra_thumb).
     #[must_use]
-    pub(in crate) fn thumb_link(mut self, linked: bool, name: impl Into<Label>) -> Self {
+    pub fn thumb_link(mut self, linked: bool, name: impl Into<Label>) -> Self {
         if let Some(thumb) = self.extras.last_mut() {
             thumb.link = Some((linked, name.into()));
         }

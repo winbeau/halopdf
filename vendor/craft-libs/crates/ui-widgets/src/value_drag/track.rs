@@ -7,7 +7,7 @@ use crate::runtime::env::Label;
 use crate::style::{StyleColor, StyleCx, SurfaceEdge, SurfaceKind, SurfaceStyle, TextLook, TrackLook, TypeRole, UiTokens};
 use craft_behavior::intent::{MoveMods, NavMove};
 use craft_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
-use craft_behavior::{Flow, PartKey, PartRef, PressPhase, PressState, ValueDrag, Wheel, wheel_step};
+use craft_behavior::{Flow, PartKey, PartRef, PressState, ValueDrag, Wheel, wheel_step};
 use craft_theme::{KnobShape, Rgba, Stateful, States};
 use egui::{CornerRadius, Pos2, Rangef, Rect, Vec2};
 use std::ops::{Range, RangeInclusive};
@@ -123,7 +123,7 @@ impl Marks {
         self.values = values.iter().copied().filter(|value| value.is_finite()).collect();
     }
 
-    pub(in crate) fn set_labelled<L: Into<Label>>(&mut self, marks: impl IntoIterator<Item = (f64, L)>) {
+    pub fn set_labelled<L: Into<Label>>(&mut self, marks: impl IntoIterator<Item = (f64, L)>) {
         self.labels = marks.into_iter().map(|(value, label)| (value, label.into())).filter(|(value, _)| value.is_finite()).collect();
         self.values = self.labels.iter().map(|(value, _)| *value).collect();
     }
@@ -431,16 +431,6 @@ pub(crate) enum Press {
 }
 
 impl Press {
-    /// The thumb the press moves with the pointer at `x`, from `origin`.
-    pub fn thumb(self, origin: f32, x: f32) -> Option<usize> {
-        match self {
-            Press::Grab(i) | Press::Jump(i) => Some(i),
-            Press::Either { first, .. } if x < origin => Some(first),
-            Press::Either { last, .. } if x > origin => Some(last),
-            Press::Either { .. } | Press::Span => None,
-        }
-    }
-
     /// The press moves a thumb by the pointer's travel instead of taking it to the pointer.
     pub fn grabs(self) -> bool {
         !matches!(self, Press::Jump(_))
@@ -520,16 +510,6 @@ pub(crate) fn grown(points: &[Pos2], out: f32) -> Vec<Pos2> {
     }
     let k = (radius + out) / radius;
     points.iter().map(|p| centre + (*p - centre) * k).collect()
-}
-
-/// Where the pointer was when the press began and where it is, once a drag has started.
-pub(crate) fn pointer(state: &PressState) -> Option<(Pos2, Pos2)> {
-    match state.phase {
-        PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. } | PressPhase::Release { start, pos, .. } => {
-            Some((start.origin, pos))
-        }
-        _ => None,
-    }
 }
 
 /// Which thumb a press at a point moves, for thumbs at given places along a track.

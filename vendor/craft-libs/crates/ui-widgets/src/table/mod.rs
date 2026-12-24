@@ -7,8 +7,6 @@ pub(crate) mod stories;
 pub(crate) mod view;
 mod words;
 
-pub use metadata::MetadataGroup; /*G44*/
-pub use metadata::MetadataRow; /*G44*/
-pub use metadata::MetadataTable; /*G44*/
+pub use metadata::{MetadataGroup, MetadataRow, MetadataTable};
 pub use sort::sort_rows;
 pub use view::Table;

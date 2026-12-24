@@ -21,11 +21,11 @@ use std::ops::RangeInclusive;
 /// The display order of a grid whose row keys are their positions (a sheet, a document table): `key(at) == at`, and
 /// `index_of` answers without a scan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate) struct Positions(u32);
+pub struct Positions(u32);
 
 impl Positions {
     /// The order of `rows` rows.
-    pub(in crate) const fn new(rows: u32) -> Self {
+    pub const fn new(rows: u32) -> Self {
         Positions(rows)
     }
 }
@@ -46,7 +46,7 @@ impl DisplayOrder<u32> for Positions {
 
 impl CellRange<u32> {
     /// One cell.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn cell(c: CellAt<u32>) -> Self {
+    pub fn cell(c: CellAt<u32>) -> Self {
         Self::rect(c.row, c.row, c.column, c.column)
     }
 
@@ -81,7 +81,7 @@ impl CellRange<u32> {
     }
 
     /// Whether `c` lies in the range.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn contains(&self, c: CellAt<u32>) -> bool {
+    pub fn contains(&self, c: CellAt<u32>) -> bool {
         self.rows().contains(&c.row) && self.column_span().contains(&c.column)
     }
 
@@ -191,7 +191,7 @@ impl<'a, K: Value> CellSpace<'a, K> {
     }
 
     /// The merged cells, each as its range, by position. They don't overlap.
-    pub(in crate) fn merges(mut self, merges: &'a [CellRange<u32>]) -> Self {
+    pub fn merges(mut self, merges: &'a [CellRange<u32>]) -> Self {
         self.merges = merges;
         self
     }
@@ -471,7 +471,7 @@ impl<K: Value> CellSelection<K> {
     /// Cmd+click (Ctrl+click) on a cell no range holds: a new range at `c` (its merged cell whole) after the others;
     /// `c` becomes active and the anchor. A drag from there extends the new range. A held cell is taken out by
     /// [`toggle`](Self::toggle) instead. Ends a Tab run.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn add(&mut self, c: CellAt<K>, space: &CellSpace<'_, K>) -> bool {
+    pub fn add(&mut self, c: CellAt<K>, space: &CellSpace<'_, K>) -> bool {
         let Some(placed) = Placed::of(self, space) else {
             return self.select(c, space);
         };

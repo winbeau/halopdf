@@ -92,7 +92,7 @@ impl From<Label> for Cow<'static, str> {
 /// `Tone::Bad`; `effective_tone` is the one place that default is decided.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct Message {
+pub struct Message {
     /// The text.
     pub text: Label,
     /// The tone, when it is not the one the kind of validity implies.

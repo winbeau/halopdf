@@ -15,7 +15,7 @@ use super::repaint;
 use crate::runtime::windows::KeyEquivalent;
 
 #[derive(Default)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ struct Pending {
+struct Pending {
     by_viewport: HashMap<ViewportId, Vec<KeyEquivalent>>,
 }
 

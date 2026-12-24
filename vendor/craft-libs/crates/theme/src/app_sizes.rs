@@ -71,7 +71,7 @@ impl AppSizes {
     }
 
     /// The block as `sizes.json` text, which [`AppSizes::parse`] reads back.
-    pub(in crate) fn to_json(&self) -> String {
+    pub fn to_json(&self) -> String {
         format::write_app_sizes(self)
     }
 

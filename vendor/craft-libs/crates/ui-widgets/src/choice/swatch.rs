@@ -158,7 +158,7 @@ pub struct SwatchImage {
 
 impl SwatchImage {
     /// The picture of `pixels`.
-    pub(in crate) fn new(pixels: ColorImage) -> Self {
+    pub fn new(pixels: ColorImage) -> Self {
         use std::hash::{Hash as _, Hasher as _};
         let mut hasher = std::hash::DefaultHasher::new();
         pixels.size.hash(&mut hasher);
@@ -627,14 +627,14 @@ pub(super) fn hexagon(rect: Rect) -> Vec<Pos2> {
 /// what a non-cell `Swatch` of the same colour paints, from the style that `Swatch` resolves, with the selected
 /// ring when `selected`.
 #[derive(Clone, Copy, Debug)]
-pub(in crate) struct SwatchFace {
+pub struct SwatchFace {
     color: Mixed<Option<Srgba>>,
     selected: bool,
 }
 
 impl SwatchFace {
     /// The face of `color`, not selected.
-    pub(in crate) fn new(color: impl Into<Mixed<Srgba>>) -> Self {
+    pub fn new(color: impl Into<Mixed<Srgba>>) -> Self {
         let color = match color.into() {
             Mixed::Same(color) => Mixed::Same(Some(color)),
             Mixed::Mixed => Mixed::Mixed,
