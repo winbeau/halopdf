@@ -6,7 +6,7 @@
 //! The pages go as converted pictures, so the driver's own colour management should be off for
 //! the job; otherwise the printer converts them a second time.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 pub use craft_cms::Intent;
@@ -14,9 +14,6 @@ use craft_cms::{Builtin, ColorSpace, Profile, TransformOptions};
 
 /// The largest profile read from disk. Printer profiles with large tables are a few megabytes.
 pub const MAX_PROFILE_BYTES: u64 = 32 << 20;
-
-/// How many files the installed-profile listing looks at, at most.
-const MAX_LISTED: usize = 2000;
 
 /// An ICC profile pages can be printed into: an RGB or grey profile that can be a destination.
 #[derive(Clone, Debug, PartialEq)]
@@ -120,104 +117,6 @@ impl ManagedColour {
     }
 }
 
-/// A profile installed on this computer that pages can be printed into.
-#[derive(Clone, Debug, PartialEq)]
-pub struct InstalledProfile {
-    pub path: PathBuf,
-    /// Its description, else its file name.
-    pub name: String,
-    pub gray: bool,
-}
-
-/// The folders the system keeps colour profiles in, those that exist.
-pub fn profile_folders() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if cfg!(windows) {
-        let root = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
-        dirs.push(root.join("System32").join("spool").join("drivers").join("color"));
-    } else if cfg!(target_os = "macos") {
-        dirs.push("/System/Library/ColorSync/Profiles".into());
-        dirs.push("/Library/ColorSync/Profiles".into());
-        if let Some(home) = std::env::var_os("HOME") {
-            dirs.push(PathBuf::from(home).join("Library/ColorSync/Profiles"));
-        }
-    } else {
-        dirs.push("/usr/share/color/icc".into());
-        dirs.push("/usr/local/share/color/icc".into());
-        if let Some(home) = std::env::var_os("HOME") {
-            dirs.push(PathBuf::from(&home).join(".local/share/color/icc"));
-            dirs.push(PathBuf::from(home).join(".color/icc"));
-        }
-    }
-    dirs.retain(|d| d.is_dir());
-    dirs
-}
-
-/// The RGB and grey profiles in `folders` and their immediate subfolders that pages can be
-/// printed into, sorted by name. Files that aren't such a profile are skipped.
-pub fn installed_profiles_in(folders: &[PathBuf]) -> Vec<InstalledProfile> {
-    installed_profiles_where(folders, &|_| true)
-}
-
-/// [`installed_profiles_in`], reading only the files `allow` passes (a caller confined to some
-/// folders checks each file, links followed, before it is opened).
-pub fn installed_profiles_where(folders: &[PathBuf], allow: &dyn Fn(&Path) -> bool) -> Vec<InstalledProfile> {
-    let mut files: Vec<PathBuf> = Vec::new();
-    for dir in folders {
-        collect(dir, 1, &mut files);
-    }
-    let mut out: Vec<InstalledProfile> = files
-        .into_iter()
-        .filter(|path| allow(path))
-        .filter_map(|path| {
-            let p = PrinterProfile::read(&path).ok()?;
-            let name = if p.name().is_empty() { path.file_name()?.to_string_lossy().into_owned() } else { p.name().to_string() };
-            Some(InstalledProfile { gray: p.is_gray(), name, path })
-        })
-        .collect();
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.path.cmp(&b.path)));
-    out
-}
-
-/// The profiles the system has installed (see [`profile_folders`]).
-pub fn installed_profiles() -> Vec<InstalledProfile> {
-    installed_profiles_in(&profile_folders())
-}
-
-/// The `.icc` and `.icm` regular files in `dir` (links followed), descending `depth` more levels,
-/// up to [`MAX_LISTED`]. A FIFO or device with such a name is skipped: reading it can block.
-fn collect(dir: &Path, depth: u32, files: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
-        if files.len() >= MAX_LISTED {
-            return;
-        }
-        let path = entry.path();
-        let Ok(kind) = entry.file_type() else { continue };
-        if kind.is_dir() {
-            if depth > 0 {
-                collect(&path, depth - 1, files);
-            }
-        } else if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("icc") || e.eq_ignore_ascii_case("icm"))
-            && std::fs::metadata(&path).is_ok_and(|m| m.is_file())
-        {
-            files.push(path);
-        }
-    }
-}
-
-/// The installed profile `name` names: its description or its file name, ignoring case.
-pub fn find_installed<'a>(profiles: &'a [InstalledProfile], name: &str) -> Option<&'a InstalledProfile> {
-    let name = name.trim();
-    profiles.iter().find(|p| p.name.eq_ignore_ascii_case(name)).or_else(|| {
-        profiles.iter().find(|p| {
-            let file = p.path.file_name().map(|f| f.to_string_lossy()).unwrap_or_default();
-            let stem = p.path.file_stem().map(|f| f.to_string_lossy()).unwrap_or_default();
-            file.eq_ignore_ascii_case(name) || stem.eq_ignore_ascii_case(name)
-        })
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,8 +132,7 @@ mod tests {
         assert_eq!(rest.len(), 89, "read the limit and one byte more");
     }
 
-    /// A FIFO named like a profile is neither listed nor opened: opening it for reading would wait
-    /// for a writer that never comes.
+    /// A FIFO named like a profile is not opened: opening it for reading would wait for a writer that never comes.
     #[cfg(unix)]
     #[test]
     fn a_fifo_named_like_a_profile_is_skipped() {
@@ -249,14 +147,13 @@ mod tests {
         }
         // On a thread, so that a read which blocks fails the test instead of hanging it.
         let (tx, rx) = std::sync::mpsc::channel();
-        let (folders, path) = (vec![dir.clone()], fifo.clone());
+        let path = fifo.clone();
         std::thread::spawn(move || {
-            let _ = tx.send((installed_profiles_in(&folders).len(), PrinterProfile::read(&path).err()));
+            let _ = tx.send(PrinterProfile::read(&path).err());
         });
         let outcome = rx.recv_timeout(std::time::Duration::from_secs(10));
         let _ = std::fs::remove_dir_all(&dir);
-        let (listed, refused) = outcome.expect("reading the FIFO blocked");
-        assert_eq!(listed, 0, "the listing skipped the FIFO");
+        let refused = outcome.expect("reading the FIFO blocked");
         assert!(refused.is_some_and(|e| e.contains("not a regular file")), "the FIFO was refused before it was opened");
     }
 
@@ -309,30 +206,5 @@ mod tests {
         assert!(PrinterProfile::from_bytes(&cmyk).is_err_and(|e| e.contains("RGB or grey")));
         assert!(PrinterProfile::from_bytes(b"not a profile").is_err());
         assert!(PrinterProfile::from_bytes(&[]).is_err());
-    }
-
-    /// The listing finds RGB and grey profiles one folder deep, by description, and skips CMYK
-    /// profiles, other files and broken ones; a name finds one by description or file name.
-    #[test]
-    fn installed_profiles_are_rgb_and_grey_ones() {
-        let dir = std::env::temp_dir().join(format!("halopdf-print-profiles-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("vendor").join("deeper")).unwrap();
-        std::fs::write(dir.join("office.ICC"), Builtin::Srgb.profile().to_bytes().as_slice()).unwrap();
-        std::fs::write(dir.join("vendor").join("matte.icm"), lifted_black_grey()).unwrap();
-        std::fs::write(dir.join("vendor").join("deeper").join("hidden.icc"), Builtin::Srgb.profile().to_bytes().as_slice()).unwrap();
-        std::fs::write(dir.join("press.icc"), Builtin::CoatedCmyk.profile().to_bytes().as_slice()).unwrap();
-        std::fs::write(dir.join("broken.icc"), b"acsp?").unwrap();
-        std::fs::write(dir.join("notes.txt"), b"hello").unwrap();
-        let found = installed_profiles_in(std::slice::from_ref(&dir));
-        let names: Vec<(&str, bool)> = found.iter().map(|p| (p.name.as_str(), p.gray)).collect();
-        assert_eq!(names.len(), 2, "{found:?}");
-        assert!(names.contains(&("Lifted black grey", true)), "{names:?}");
-        assert!(found.iter().any(|p| !p.gray && p.path.ends_with("office.ICC")), "{found:?}");
-        assert!(find_installed(&found, "lifted BLACK grey").is_some_and(|p| p.gray));
-        assert!(find_installed(&found, "matte").is_some_and(|p| p.gray), "by file stem");
-        assert!(find_installed(&found, "office.icc").is_some_and(|p| !p.gray), "by file name");
-        assert!(find_installed(&found, "press").is_none());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
