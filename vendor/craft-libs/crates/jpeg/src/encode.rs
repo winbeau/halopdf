@@ -500,8 +500,6 @@ fn encode_impl(
         (false, ChromaSubsampling::S422) => (2, 1),
         (false, ChromaSubsampling::S420) => (2, 2),
     };
-    #[cfg(feature = "parallel")]
-    use rayon::prelude::*;
     // colour conversion (JFIF YCbCr, full range, level-shifted) of the pixel rows `rows`, one band's worth at a
     // time (in the band's task: the planes of the whole image would be ~290 MB at 24 MP, written and read back
     // once): 4:4:4 Y, Cb, Cr at full resolution in one pass; 4:2:0 Y, and chroma (rows `crows` of the
@@ -605,9 +603,6 @@ fn encode_impl(
         low_memory_tests::record_tokens(tokens.len());
         (tokens, freq)
     };
-    #[cfg(feature = "parallel")]
-    let tokenized: Vec<(Vec<Token>, [Freq; 4])> = if low_memory { Vec::new() } else { bands.par_iter().map(tokenize_band).collect() };
-    #[cfg(not(feature = "parallel"))]
     let tokenized: Vec<(Vec<Token>, [Freq; 4])> = if low_memory { Vec::new() } else { bands.iter().map(tokenize_band).collect() };
     // the tables: DC luma, AC luma, DC chroma, AC chroma
     let tables: [([u8; 16], Vec<u8>); 4] = if optimize {
@@ -638,9 +633,6 @@ fn encode_impl(
     };
     let huff = tables.each_ref().map(|(bits, vals)| Huff::new(bits, vals));
     // second pass: code the symbols
-    #[cfg(feature = "parallel")]
-    let coded: Vec<Vec<u8>> = if low_memory { Vec::new() } else { tokenized.into_par_iter().map(|(t, _)| write_tokens(&t, &huff)).collect() };
-    #[cfg(not(feature = "parallel"))]
     let coded: Vec<Vec<u8>> = if low_memory { Vec::new() } else { tokenized.into_iter().map(|(t, _)| write_tokens(&t, &huff)).collect() };
 
     // headers

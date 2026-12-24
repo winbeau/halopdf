@@ -194,7 +194,6 @@ image-codecs-threads = ["image-codecs", "craft-image-codecs/threads"]
 imaging = ["dep:craft-imaging", "color-ui", "keymap"]
 
 jpeg = ["dep:craft-jpeg"]
-jpeg-parallel = ["jpeg", "craft-jpeg/parallel"]
 
 keymap = ["dep:craft-keymap"]
 keymap-egui = ["keymap", "craft-keymap/egui"]
