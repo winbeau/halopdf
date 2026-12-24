@@ -10,7 +10,7 @@ use crate::Format;
 use crate::error::CodecError;
 use crate::fidelity::Plan;
 use crate::image::{ChannelLayout, DecodeWarning, Image, SampleType};
-use crate::options::{EncodeOptions, Limits};
+use crate::options::Limits;
 
 fn image_format(f: Format) -> Option<ImageFormat> {
     Some(match f {
@@ -315,7 +315,7 @@ fn to_dynamic(img: &Image) -> Result<DynamicImage, CodecError> {
     })
 }
 
-pub(crate) fn encode(f: Format, src: &Image, plan: Plan, opts: &EncodeOptions) -> Result<Vec<u8>, CodecError> {
+pub(crate) fn encode(f: Format, src: &Image, plan: Plan) -> Result<Vec<u8>, CodecError> {
     let fmt = image_format(f).ok_or_else(|| CodecError::unsupported(f, "not handled by image backend"))?;
     if let Some((mw, mh)) = f.max_dimensions()
         && (src.width() > mw || src.height() > mh)
@@ -329,11 +329,6 @@ pub(crate) fn encode(f: Format, src: &Image, plan: Plan, opts: &EncodeOptions) -
     }
     let dynimg = to_dynamic(&img)?;
     let mut cursor = Cursor::new(Vec::new());
-    match f {
-        _ => {
-            let _ = opts;
-            dynimg.write_to(&mut cursor, fmt).map_err(|e| CodecError::encode(f, e))?;
-        }
-    }
+    dynimg.write_to(&mut cursor, fmt).map_err(|e| CodecError::encode(f, e))?;
     Ok(cursor.into_inner())
 }

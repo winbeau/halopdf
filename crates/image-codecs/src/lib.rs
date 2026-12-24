@@ -320,11 +320,11 @@ pub fn encode(image: &Image, format: Format, opts: &EncodeOptions) -> Result<Vec
         Format::Jp2 => Err(CodecError::unsupported(format, "JPEG 2000 is import-only; save as PNG or TIFF instead")),
         // The `image` crate leaves a BMP's resolution fields 0; Photoshop fills them in. They are
         // part of the header, not metadata, so they are written whatever `embed_metadata` says.
-        Format::Bmp => via_image::encode(format, image, plan, opts).map(|mut bytes| {
+        Format::Bmp => via_image::encode(format, image, plan).map(|mut bytes| {
             bmp::set_resolution(&mut bytes, image.meta.dpi);
             bytes
         }),
-        Format::Gif | Format::Tga | Format::Ico | Format::Qoi | Format::Hdr | Format::Avif => via_image::encode(format, image, plan, opts),
+        Format::Gif | Format::Tga | Format::Ico | Format::Qoi | Format::Hdr | Format::Avif => via_image::encode(format, image, plan),
         _ => Err(CodecError::unsupported(format, "encoding is not available in this build")),
     }
 }
