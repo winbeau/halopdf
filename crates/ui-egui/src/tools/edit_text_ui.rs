@@ -1766,12 +1766,14 @@ fn editor_session(
     }
     // A drag that began in the open text goes on into the next paragraph.
     let (origin_of_press, pointer, up) = ctx.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos(), i.pointer.primary_released()));
-    let dragged = origin_of_press.zip(pointer).filter(|(from, to)| {
-        let held = output.response.is_pointer_button_down_on() || up && session.text.selection.is_some();
-        held && session.stroke.is_none() && !session.brush.on && editor_rect.contains(*from) && from.distance(*to) > 4.0
-    });
+    if output.response.is_pointer_button_down_on() && session.stroke.is_none() && !session.brush.on {
+        let began = origin_of_press.filter(|from| editor_rect.contains(*from));
+        session.drag_from = began.map(|from| xf.screen_to_view(from)).or(session.drag_from);
+    }
+    let dragged = session.drag_from.zip(pointer).filter(|(from, to)| xf.norm_to_screen(from.0 / xf.pw, from.1 / xf.ph).distance(*to) > 4.0);
+    session.drag_from = session.drag_from.filter(|_| !up);
     if let Some((from, to)) = dragged {
-        let over = press::go_over(session, doc, page, (xf.screen_to_view(from), xf.screen_to_view(to)), up);
+        let over = press::go_over(session, doc, page, (from, xf.screen_to_view(to)), up);
         ctx.request_repaint();
         if over && up {
             return None;

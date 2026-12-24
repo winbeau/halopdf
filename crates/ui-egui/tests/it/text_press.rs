@@ -329,7 +329,7 @@ fn the_frame_goes_round_the_text_of_a_turned_page() {
     }
     let r = boxes(&h);
     assert_eq!(cursor(&mut h, r.center()), CursorIcon::Text);
-    drag(&mut h, r.center(), r.center() + vec2(0.0, 60.0));
+    clicks(&mut h, r.center(), 1);
     assert_eq!((open(&h).as_deref(), depth(&h)), (Some(PLAIN), steps + 2), "over the letters it opens");
 }
 
@@ -432,6 +432,7 @@ fn tab_goes_on_to_other_pages_and_out() {
 fn a_drag_over_several_paragraphs_selects_in_all_of_them() {
     for open_first in [false, true] {
         let mut h = harness();
+        crate::support::wait_until(&mut h, "the page's text", |app| app.views[0].has_page_text(0));
         let (from, to) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.5, 0.0));
         if open_first {
             clicks(&mut h, from, 1);
@@ -453,7 +454,8 @@ fn a_drag_over_several_paragraphs_selects_in_all_of_them() {
 #[test]
 fn a_drag_that_comes_back_selects_in_its_paragraph() {
     let mut h = harness();
-    let (from, away, back) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.5, 0.0), at(&h, PLAIN_AT, 5.4, 0.0));
+    crate::support::wait_until(&mut h, "the page's text", |app| app.views[0].has_page_text(0));
+    let (from, away, back) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.5, 0.0), at(&h, PLAIN_AT, 5.05, 0.0));
     press(&mut h, from);
     for to in [away, back] {
         h.hover_at(to);

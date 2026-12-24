@@ -397,6 +397,8 @@ pub struct PageSession {
     pub(crate) wants_room: bool,
     /// Text of several paragraphs was selected under Edit text: the Select tool goes on with it.
     pub(crate) wants_select: bool,
+    /// Where a press began that is held in the open paragraph, in its page's view space.
+    pub(crate) drag_from: Option<(f32, f32)>,
     /// The page is to have the keyboard.
     pub(crate) wants_keys: bool,
     /// A command whose key the page's tool was given.
@@ -514,6 +516,7 @@ impl PageSession {
             format_step: None,
             wants_room: false,
             wants_select: false,
+            drag_from: None,
             wants_keys: false,
             run: None,
             chosen: None,
