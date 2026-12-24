@@ -1727,3 +1727,4 @@ vendor/craft-libs/crates/zip::test::it	lenient_zip_split_volumes::zip64_does_not
 vendor/craft-libs/crates/zip::test::it	lenient_zip_split_volumes::zip64_end_records_and_locators_must_also_describe_one_volume	the lenient ZIP reader was never switched on
 vendor/craft-libs/crates/zip::test::it	lenient_zip_stored_cap::a_stored_entry_cannot_understate_its_size_to_bypass_the_output_limit	the lenient ZIP reader was never switched on
 vendor/craft-libs/crates/zip::test::it	lenient_zip_stored_cap::stored_entries_at_the_limit_and_empty_entries_still_read	the lenient ZIP reader was never switched on
+crates/ui-egui::test::it	comments::a_closed_comments_panel_stays_closed_when_picking_comment_tools	renamed to comment_tools_leave_the_comments_panel_as_it_is: the tools no longer open the panel at all
