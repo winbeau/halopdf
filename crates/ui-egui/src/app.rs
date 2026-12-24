@@ -195,6 +195,7 @@ impl HaloPdfApp {
     pub fn with_intake(ctx: &egui::Context, intake: FileIntake) -> Self {
         let services = AppServices::system(ctx, intake);
         let (files, panels) = craft::dialogs::service::FileService::new(services.wake.clone());
+        let files = persist::unfinished::NotedFiles { files, notes: services.recovery_dir.as_deref().map(persist::unfinished::notes_beside) };
         let host = Host::builder(APP_INFO).files(Arc::new(files)).i18n(i18n::host_catalogs()).build();
         let mut app = Self::with_host(Arc::new(host), services);
         app.file_panels = Some(panels);
@@ -248,6 +249,7 @@ impl HaloPdfApp {
             #[cfg(not(target_arch = "wasm32"))]
             watch,
         } = services;
+        let unfinished = recovery_dir.as_deref().map(persist::unfinished::notes_beside);
         #[cfg(not(target_arch = "wasm32"))]
         let store = recovery_dir.and_then(|dir| match RecoveryStore::open(dir) {
             Ok(store) => Some(Arc::new(store)),
@@ -276,7 +278,7 @@ impl HaloPdfApp {
             pending_destinations: Vec::new(),
             pinned_jobs: queue(&host, &wake, "halopdf-pinned-folders"),
             losses_jobs: queue(&host, &wake, "halopdf-redaction-losses"),
-            recent_check: persist::recent_check::RecentCheck::new(queue(&host, &wake, "halopdf-recent-check")),
+            recent_check: persist::recent_check::RecentCheck::new(queue(&host, &wake, "halopdf-recent-check")).noted_in(unfinished),
             text_copies: queue(&host, &wake, "halopdf-copy-text"),
             reveal_jobs: queue(&host, &wake, "halopdf-reveal"),
             ocr_runs: queue(&host, &wake, "halopdf-ocr"),

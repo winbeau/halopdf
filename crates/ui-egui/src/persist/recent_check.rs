@@ -11,6 +11,8 @@
 //! The same job removes what a save that was cut short left beside the file: the next save of the
 //! file would, but there may never be one.
 
+use std::path::{Path, PathBuf};
+
 use craft::host::queue::{JobQueue, Priority};
 
 use crate::HaloPdfApp;
@@ -23,12 +25,25 @@ pub struct RecentCheck {
     checks: JobQueue<String, bool>,
     /// Paths opened while a check was pending: the file is there now, whatever the job found.
     opened: Vec<String>,
+    /// The notes of folders that were being written to ([`super::unfinished`]), looked at on the next frame.
+    notes: Option<PathBuf>,
 }
 
 impl RecentCheck {
     /// A check whose jobs run on `checks`.
     pub(crate) fn new(checks: JobQueue<String, bool>) -> Self {
-        Self { unchecked: Vec::new(), checks, opened: Vec::new() }
+        Self { unchecked: Vec::new(), checks, opened: Vec::new(), notes: None }
+    }
+
+    /// The same, looking also into the folders that `notes` holds a note of.
+    pub(crate) fn noted_in(self, notes: Option<PathBuf>) -> Self {
+        Self { notes, ..self }
+    }
+
+    /// Runs the jobs that wait, for a test.
+    #[cfg(test)]
+    pub(super) fn run_now(&mut self) {
+        self.checks.run_inline(10);
     }
 
     /// Settings just restored these recent files: check them once the window is up.
@@ -57,7 +72,7 @@ fn gone(path: &str) -> bool {
 
 /// How long nobody wrote to the unfinished file of a save before it is taken for abandoned, far
 /// longer than any save, in another window or on another computer, takes.
-const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+pub(super) const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 /// Whether `name` is one an unfinished save gives its file: `.report.pdf.4242-0.craft_tmp`.
 fn is_unfinished(name: &str) -> bool {
@@ -69,16 +84,24 @@ fn is_unfinished(name: &str) -> bool {
 /// Removes the unfinished files that saves cut short left in the folder of `path`, those of files
 /// saved there under other names too. Best effort: they only take up room.
 fn remove_unfinished(path: &str) {
+    if let Some(folder) = Path::new(path).parent() {
+        remove_unfinished_in(folder);
+    }
+}
+
+/// Removes them in `folder`, and says how many may still be written to; `None` when it can't be looked into.
+pub(super) fn remove_unfinished_in(folder: &Path) -> Option<usize> {
     /// A folder with more than this many files is not looked through to the end.
     const MAX_ENTRIES: usize = 10_000;
-    let Some(entries) = std::path::Path::new(path).parent().and_then(|dir| std::fs::read_dir(dir).ok()) else { return };
+    let entries = std::fs::read_dir(folder).ok()?;
+    let mut left = 0;
     for entry in entries.take(MAX_ENTRIES).flatten().filter(|entry| entry.file_name().to_str().is_some_and(is_unfinished)) {
         // Of a link, this is the link itself, which no save makes.
         let unused = entry.metadata().ok().filter(std::fs::Metadata::is_file).and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok());
-        if unused.is_some_and(|time| time >= ABANDONED_AFTER) {
-            let _ = std::fs::remove_file(entry.path());
-        }
+        let removed = unused.is_some_and(|time| time >= ABANDONED_AFTER) && std::fs::remove_file(entry.path()).is_ok();
+        left += usize::from(!removed);
     }
+    Some(left)
 }
 
 impl HaloPdfApp {
@@ -86,6 +109,12 @@ impl HaloPdfApp {
     /// far (called each frame).
     pub(crate) fn check_restored_recent(&mut self) {
         let paths = std::mem::take(&mut self.recent_check.unchecked);
+        if let Some(notes) = self.recent_check.notes.take() {
+            self.recent_check.checks.submit(notes.to_string_lossy().into_owned(), Priority::BACKGROUND, move |_| {
+                super::unfinished::clear(&notes);
+                false
+            });
+        }
         // The web build's recent files aren't paths on a file system.
         if !cfg!(target_arch = "wasm32") {
             for path in paths {

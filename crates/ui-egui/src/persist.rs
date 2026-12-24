@@ -3,4 +3,5 @@ pub mod last_view;
 pub mod paper;
 pub(crate) mod recent_check;
 pub(super) mod recovery;
+pub(crate) mod unfinished;
 pub mod units;
