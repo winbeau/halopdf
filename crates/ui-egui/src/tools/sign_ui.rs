@@ -495,7 +495,7 @@ impl HaloPdfApp {
             signed => signed.map_err(|e| e.to_string()),
         };
         if let Err(e) = signed.and_then(|signed| self.save_signed(signed, signing, &path)) {
-            self.notify(e);
+            self.notify_error(e);
         }
     }
 
@@ -668,7 +668,7 @@ impl HaloPdfApp {
         }
         let from = doc.name.clone();
         let bytes = doc.bytes[..end].to_vec();
-        let name = format!("{} (signed version)", Self::file_stem(&from));
+        let name = crate::i18n::fmt(tl!("{name} (signed version)"), &[("name", &Self::file_stem(&from))]);
         match self.session.open(format!("{name}.pdf"), None, std::sync::Arc::new(bytes), doc.password.clone().as_deref()) {
             Ok(new) => {
                 // The reading-colours preference is app-wide: the newly opened copy starts with it.

@@ -80,7 +80,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>)
         }
         parts.join("  ·  ")
     };
-    let out = List::<usize>::new(tl!("Attachments").to_string()).select(SelectMode::Single).natural_height(true).show_items(
+    let out = List::<usize>::new(tl!("Attachments").to_string()).select(SelectMode::Single).show_items(
         ui,
         &Attached(info.attachments.len()),
         &mut |key, _| {

@@ -424,3 +424,32 @@ fn a_folder_heading_folds_and_unpins_by_key() {
     assert!(h.state().pinned.folders.is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Tab goes through the whole page, stopping once at the thumbnails, along which the arrows go.
+#[test]
+fn tab_reaches_every_part_of_the_page() {
+    let mut h = harness(three);
+    let mut reached = Vec::new();
+    for _ in 0..30 {
+        press(&mut h, egui::Key::Tab);
+        let label = h.query_all_by(|n| n.is_focused()).last().and_then(|n| n.accesskit_node().label()).expect("something has the keyboard");
+        if reached.contains(&label) {
+            break;
+        }
+        reached.push(label);
+    }
+    for part in ["New", "Open…", "Preferences", "Blank document", "Favourites", "Folders"] {
+        assert!(reached.iter().any(|label| label == part), "{part} among {reached:?}");
+    }
+    assert!(reached.iter().any(|label| label.starts_with("alpha.pdf")), "the list among {reached:?}");
+    assert!(!reached.iter().any(|label| label == "From images"), "one stop for the thumbnails: {reached:?}");
+    while !h.query_all_by(|n| n.is_focused()).any(|n| n.accesskit_node().label().as_deref() == Some("Blank document")) {
+        press(&mut h, egui::Key::Tab);
+    }
+    for _ in 0..3 {
+        press(&mut h, egui::Key::ArrowRight);
+    }
+    assert_eq!(h.state().home.selected, Some(halopdf_ui_egui::Pick::New(halopdf_ui_egui::NewCard::PowerPoint)));
+    press(&mut h, egui::Key::ArrowLeft);
+    assert_eq!(h.state().home.selected, Some(halopdf_ui_egui::Pick::New(halopdf_ui_egui::NewCard::Word)));
+}

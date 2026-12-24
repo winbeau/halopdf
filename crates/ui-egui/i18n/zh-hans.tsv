@@ -2,6 +2,322 @@
 # Columns, separated by a TAB: context, English source text, translation. A row here replaces craft-i18n's for the same text.
 # After a change: its sha256 in ATTRIBUTION.toml, then `cargo xtask assets --write`.
 
+# The words Word for Mac uses: 批注 for a comment or note (not 注释, 附注) and 图片 for a picture (not 图像). These rows replace
+# craft-i18n's.
+	A placed signature is a comment until it is locked: anyone with a PDF editor can move or remove it. Locking makes your Fill & Sign text, marks and signatures part of the page.	放置的签名在锁定前只是批注：任何有 PDF 编辑器的人都能移动或删除它。锁定后，“填写和签名”的文字、标记和签名会成为页面的一部分。
+	Add a sticky note	添加批注
+	Add a sticky note here	在此处添加批注
+	Add an image field	添加图片字段
+	Add comment	添加批注
+	Add comments	添加批注
+	Add image	添加图片
+	Add image…	添加图片…
+	Added 1 comment	已添加 1 条批注
+	Added {n} comments	已添加 {n} 条批注
+	Adding images arrives on the web with file pickers for images	Web 端添加图片将使用图片文件选择器
+	Adds invisible text over each word; the page image is not changed	在每个词上添加不可见文本；页面图片保持不变
+	All annotations are tagged	所有批注都已标记
+	Alternate text on an element that contains a link or field hides that annotation from assistive technology. Move the alternate text.	包含链接或字段的元素上的替代文本会向辅助技术隐藏该批注。请移动替代文本。
+	Alternate text should not hide annotation	替代文本不应隐藏批注
+	An image asks to be interpolated	图片要求进行插值
+	An image has alternates or OPI information	图片包含替代图片或 OPI 信息
+	Annotation	批注
+	Annotations, form fill-in, and digital signatures	批注、填写表单和数字签名
+	Arrange image	排列图片
+	Balanced and Compact reduce image quality to make a smaller file. Text and forms stay editable.	“均衡”和“紧凑”会降低图片质量以缩小文件。文本和表单仍可编辑。
+	Behind text and images	在文本和图片后方
+	Change comment properties	更改批注属性
+	Changes here apply to all {n} selected comments	此处的更改将应用于所有 {n} 条选中的批注
+	Checked when applied: 1 region found clear of the removed text. Text that exists only as pixels of an image is not searched.	应用时已检查：1 个区域中未发现已删除的文本。仅以图片像素形式存在的文本不会被搜索。
+	Checked when applied: {n} regions found clear of the removed text. Text that exists only as pixels of an image is not searched.	应用时已检查：{n} 个区域中未发现已删除的文本。仅以图片像素形式存在的文本不会被搜索。
+	Choose a PNG or JPEG image (up to 4 MiB). Transparency is preserved.	选择 PNG 或 JPEG 图片（最大 4 MiB）。透明度会保留。
+	Choose an image	选择图片
+	Choose images	选择图片
+	Choose image…	选择图片…
+	Click text or an image to edit it	单击文本或图片进行编辑
+	Click where the copied comments go; Escape lets them go	点击复制的批注要放置的位置；按 Escape 放弃
+	Close comment pop-up	关闭批注弹出窗口
+	Color Images	彩色图片
+	Comment and form data	批注和表单数据
+	Comment list	批注列表
+	Commenting	批注
+	Commenting, filling in form fields, and signing existing signature fields	批注、填写表单域并签署现有签名字段
+	Comments & Forms	批注和表单
+	Comments & Markup	批注与标记
+	Comments and form fields	批注和表单字段
+	Comments and markups	批注和标记
+	Comments only	仅批注
+	Comments panel	批注面板
+	Comments, links and fields must be in the tag tree to be announced. Tag the annotations.	批注、链接和字段必须位于标记树中才能被播报。请标记批注。
+	Comments: {n}	批注：{n}
+	Copy a text box or an image first	请先复制一个文本框或图片
+	Copy comment	复制批注
+	Copy comments	复制批注
+	Copy comments first	请先复制批注
+	Copy Image	复制图片
+	Copy Image in Original Format	以原始格式复制图片
+	Couldn't copy the image: {e}	无法复制图片：{e}
+	Couldn't import the signature image: {e}	无法导入签名图片：{e}
+	Couldn't save the image: {e}	无法保存图片：{e}
+	Couldn't summarize comments: {e}	无法汇总批注：{e}
+	Create PDF Comment Summary	创建 PDF 批注摘要
+	Create PDF comment summary…	创建 PDF 批注摘要…
+	Create PDF from images	从图片创建 PDF
+	Create PDF from images…	从图片创建 PDF…
+	Created a comment summary	已创建批注摘要
+	Crop Image	裁剪图片
+	Custom stamps arrive on the web with file pickers for images	Web 端自定义图章将使用图片文件选择器
+	Cut Image	剪切图片
+	Delete comment	删除批注
+	Delete comments	删除批注
+	Delete image	删除图片
+	Discard all comments, forms and multimedia	丢弃所有批注、表单和多媒体
+	Discard alternate images	丢弃备用图片
+	Document is not image-only PDF	文档不是纯图片 PDF
+	DPI sets the printed page size without resampling the image.	DPI 用于设置打印页面尺寸，不会对图片重新采样。
+	Drop PDFs, images, text files or folders here, or choose them.	将 PDF、图片、文本文件或文件夹拖放到此处，或选择它们。
+	Each image is measured where pages draw it; an image is replaced only if the result is smaller.	按页面绘制位置测量每张图片；仅在结果更小时替换图片。
+	Each image once, named after the document and page. JPEG images are saved unchanged; others as PNG.	每张图片一次，以文档和页面命名。JPEG 图片原样保存，其他为 PNG。
+	Edit comment	编辑批注
+	Edit image	编辑图片
+	Edit text & images	编辑文本和图片
+	Enable copying of text, images, and other content	允许复制文本、图片和其他内容
+	Enhance camera image	增强相机图片
+	Every PDF, image and text file in the folder	文件夹中的所有 PDF、图片和文本文件
+	Every PDF, image and text file in the folder and the folders inside it	文件夹及其子文件夹中的所有 PDF、图片和文本文件
+	Exclude images smaller than	排除小于以下尺寸的图片
+	Export all comments to data file…	将所有批注导出到数据文件…
+	Export All Images	导出所有图片
+	Export all images	导出所有图片
+	Export all images…	导出所有图片…
+	Export comments	导出批注
+	Export to Image	导出为图片
+	Export to image…	导出为图片…
+	Exported 1 image	已导出 1 张图片
+	Exported {n} images	已导出{n}张图片
+	Filter comments	筛选批注
+	Flatten comments	拼合批注
+	Flatten comments and form fields	拼合批注和表单域
+	Flip image	翻转图片
+	for images above	（高于此分辨率的图片）
+	From a PDF page or an image	来自 PDF 页面或图片
+	Grayscale Images	灰度图片
+	Handwriting requires upright horizontal lines in one text column. Columns, tables and marginal notes are not supported.	手写内容必须为方向正确的水平行，且只有一列文字。不支持多列、表格和页边批注。
+	Hide all comments	隐藏所有批注
+	Hides annotation	隐藏批注
+	Higher image quality trades off against smaller file size. A copy is saved only if it is smaller.	更高的图片质量意味着更大的文件。仅在文件变小时保存副本。
+	Higher quality, usually larger files. JPEG photos above 450 ppi are reduced to 300 ppi, quality 85. Lossless graphics and masked images keep their pixels.	质量更高，文件通常更大。超过 450 ppi 的 JPEG 照片缩小到 300 ppi，质量为 85。无损图形和带蒙版的图片保留原有像素。
+	Image (PNG)	图片 (PNG)
+	Image field	图片字段
+	Image pasted	已粘贴图片
+	Image-only PDF	纯图片 PDF
+	Images and text	图片和文本
+	Images and text (converted to PDF)	图片和文本（转换为 PDF）
+	Import comments…	导入批注…
+	It is certified: filling in forms, signing and commenting are allowed; other changes invalidate the certification.	它已认证：允许填写表单、签名和添加批注；其他更改会使认证失效。
+	Lock comment	锁定批注
+	Mark as comments	标记为批注
+	Merge image fragments	合并图片碎片
+	Monochrome Images	单色图片
+	Move comment	移动批注
+	Move comment pop-up	移动批注弹出窗口
+	Move comments	移动批注
+	Move image	移动图片
+	Name on new comments	新批注的作者姓名
+	New {tool} comments will look like this one	新的{tool}批注将采用此外观
+	No comments match.	没有匹配的批注。
+	No comments yet.	尚无批注。
+	No image on clipboard to paste	剪贴板中没有可粘贴的图片
+	No PDFs, images or text files found in {folder}	在 {folder} 中未找到 PDF、图片或文本文件
+	No signature was found. Adjust the ink sensitivity or keep the original image.	未找到签名。请调整墨迹灵敏度或保留原始图片。
+	None of those files can be made into a PDF; use PDFs, images or .txt files	这些文件都无法转换为 PDF；请使用 PDF、图片或 .txt 文件
+	Note	批注
+	On the web, open or drop an image to convert it	在 Web 端，打开或拖入图片进行转换
+	Only the page content changes: links, comments, form fields and bookmarks on the original pages stay.	仅更改页面内容：原页面的链接、批注、表单域和书签保留。
+	Open comment pop-up	打开批注弹出窗口
+	Optimizing… image {d} of {t}	正在优化…第{d}张图片，共{t}张
+	Optimizing… merging image fragments	正在优化… 正在合并图片碎片
+	Pages that use Type 3 fonts print as images, because Windows can close HaloPDF while printing them. The other pages print as usual.	使用 Type 3 字体的页面将作为图片打印，因为打印这些页面时 Windows 可能会关闭 HaloPDF。其他页面照常打印。
+	Pages with links, comments or fields should tab in structure order. The fix sets each page's tab order to Use Document Structure.	包含链接、批注或字段的页面应按结构顺序 Tab。修复操作将每页的 Tab 顺序设为“使用文档结构”。
+	Paste comments	粘贴批注
+	Paste Image	粘贴图片
+	PDF or image	PDF 或图片
+	PDF, images and text	PDF、图片和文本
+	PDF, images, text and Office documents	PDF、图片、文本和 Office 文档
+	Print as image	作为图片打印
+	Read and comment	阅读与批注
+	Remove hidden information and flatten comments and form fields, so recipients see only the pages.	删除隐藏信息并拼合批注和表单域，使接收者仅看到页面。
+	Replace image	替换图片
+	Replace Image…	替换图片…
+	Replacing images arrives on the web with image file pickers	Web 端替换图片将使用图片文件选择器
+	Replacing images on page {p} arrives on the web with image pickers ({i})	在 Web 端替换第{p}页的图片将使用图片选择器（{i}）
+	Reshape comment	更改批注形状
+	Resize comment	调整批注大小
+	Rotate comment	旋转批注
+	Rotate image	旋转图片
+	Sanitizing removes hidden information from the document: metadata, file attachments, comments, form fields (flattened), hidden text and layers, bookmarks, links, actions and scripts, and private application data.	清理将删除文档中的隐藏信息：元数据、文件附件、批注、表单域（拼合）、隐藏文本和图层、书签、链接、动作和脚本，以及私有应用程序数据。
+	Save as image	另存为图片
+	Save as image…	另存为图片…
+	Save image	保存图片
+	Save Image As…	图片另存为…
+	Search comments	搜索批注
+	Searchable Image	可搜索的图片
+	Searchable Image (Exact)	可搜索图片（精确）
+	Select a text box or an image first	请先选择一个文本框或图片
+	Select text, a text box or an image first	请先选择文本、文本框或图片
+	Selected image files: {count}	已选择的图片文件：{count}
+	Set the image of {name}	设置 {name} 的图片
+	Show all comments	显示所有批注
+	Smaller files for screens and email. Images above 225 ppi are reduced to 150 ppi, JPEG quality 60; line art may lose detail.	适合屏幕和电子邮件的小文件。超过 225 ppi 的图片缩小到 150 ppi，JPEG 质量为 60；线条图可能丢失细节。
+	Some pages contain no countable text. Scanned images need OCR first.	部分页面没有可统计的文本。扫描图片需要先进行OCR识别。
+	Sort comments by:	批注排序依据：
+	Sticky note	批注
+	Store JPEG images as JPEG XL (smaller, can be undone; needs a reader that supports JPEG XL)	将 JPEG 图片存储为 JPEG XL（更小，可撤销；需要支持 JPEG XL 的阅读器）
+	Summarize comments	汇总批注
+	Tag annotation	标记批注
+	Tagged annotations	标记的批注
+	Text in images isn't found; recognise text (OCR) first.	图片中的文本无法找到；请先识别文本（OCR）。
+	Text, marks and signatures become part of the page. Other comments stay editable.	文字、标记和签名会成为页面内容。其他批注仍可编辑。
+	The clipboard has no image or text	剪贴板没有图片或文本
+	The clipboard holds no comments	剪贴板中没有批注
+	The comment being edited no longer exists, so its text was not saved.	正在编辑的批注已不存在，因此其文本未保存。
+	The copied comments are larger than this page; they were placed as they are	复制的批注比此页面大，已按原样放置
+	The document's security settings don't allow copying text and images	文档安全设置不允许复制文本和图片
+	The driver may accept a turn and leave the picture as it was.	驱动可能接受旋转设置，却仍按原样返回图片。
+	The image couldn't be used as an icon: {e}	无法将该图片用作图标：{e}
+	The image has been copied ({w} × {h} pixels)	图片已复制（{w} × {h} 像素）
+	The image has been copied as a {ext} file	图片已复制为 {ext} 文件
+	the image is empty	图片为空
+	The page has changed; select the image again	页面已更改；请重新选择图片
+	The signature font can't draw “{c}” ({code}). Type it in Latin, Cyrillic or Greek letters, or use Draw or Image.	签名字体无法显示“{c}”（{code}）。请使用拉丁、西里尔或希腊字母输入，或改用“绘制”或“图片”。
+	This comment's appearance can't be changed yet.	此批注的外观尚无法更改。
+	This document has no comments to flatten	本文档没有可拼合的批注
+	This is a picture of a signature, not a digital signature: only the mark on the page goes. The original file is kept as it is.	这是签名的图片，不是数字签名：只会移除页面上的标记。原始文件保持不变。
+	This page has an opaque background of its own, which hides the image behind it.	此页面有自己的不透明背景，会遮住其后的图片。
+	Transform image	变换图片
+	Turn JPEG XL images back into the JPEGs they were made from	将 JPEG XL 图片还原为生成它们的 JPEG
+	Uncertain orientations are left unchanged. Deskew fits the full image inside the page.	方向不确定时保持不变。倾斜校正会将整张图片保留在页面内。
+	Unlock comment	解锁批注
+	Use each image's embedded DPI; use 72 DPI when it is absent.	使用各图片内嵌的 DPI；若未指定，则使用 72 DPI。
+	Use image resolution	使用图片分辨率
+	Use it when a printer skips text, shading or transparency. The print is no longer searchable text; with Print in grayscale, the pictures are grey.	当打印机漏印文字、渐变或透明效果时使用。打印结果不再是可搜索的文字；配合灰度打印时图片为灰色。
+	Video, sound and rich media must be tagged to be announced. Tag the multimedia annotations.	视频、声音和富媒体必须标记才能被播报。请标记多媒体批注。
+	{names} certifies this document without allowing comments, and will report this change.	{names} 认证此文档且不允许批注，会报告此更改。
+	{name}: choosing images arrives on the web with file pickers for images	{name}：在 Web 端选择图片将使用图片文件选择器
+	Add a comment	添加批注
+	Comments	批注
+	Image	图片
+	Image Size	图片大小
+	Images	图片
+	Number pages	页码
+	Connected lines	折线
+	Reverse	逆序
+	From PowerPoint	从 PPT
+font	Size	字号
+
+# Errors of the engine that a user can meet (`engine_text` in src/i18n.rs), and names and notices around them.
+	{name} (signed version)	{name}（签名时的版本）
+	{name} (revision {n})	{name}（修订 {n}）
+	The selected image field identity is invalid	选中的图片字段无效
+	The document changed while choosing the image; the picture was not applied	选择图片期间文档已更改，图片没有放进去
+	The dictionary language differs from the captured recognition	词典的语言和识别时的语言不同
+	OCR dictionary: {why}	识别词典：{why}
+	the document's security settings don't allow {a}; open it with the owner password to make this change	文档的安全设置不允许{a}；要做这项更改，请用所有者密码打开
+	copying text and images	复制文字和图片
+	printing	打印
+	extracting pages	提取页面
+	splitting the document	拆分文档
+	page changes	更改页面
+	changes to the document	更改文档
+	changing security	更改安全设置
+	comments	添加批注
+	filling in form fields	填写表单域
+	this document can't be edited: {a}	无法编辑本文档：{a}
+	the password is wrong	密码不正确
+	the document is not open	文档已关闭
+	the edited document could not be written: {a}	无法写出改过的文档：{a}
+	the edited document could not be reopened: {a}	改过的文档无法重新打开：{a}
+	couldn't use {a}	无法使用 {a}
+	{a} isn't possible in a signed document: it would rewrite the file and invalidate the signatures	文档已签名，不能做“{a}”：这会重写文件，使签名失效
+	this is a dynamic XFA form, which HaloPDF can't fill in or change	这是动态 XFA 表单，HaloPDF 无法填写或更改
+	page {a} does not exist	没有第 {a} 页
+	there is no page {a}	没有第 {a} 页
+	page {a} not found	没有第 {a} 页
+	there are no links to remove	没有可移除的链接
+	no web addresses were found	没有找到网址
+	there is nothing to find	没有要查找的内容
+	there is nothing to remove	没有可移除的内容
+	nothing on those pages needed converting	这些页面上没有需要转换的内容
+	no hairlines found on those pages	这些页面上没有找到细线
+	the clipboard holds no comments	剪贴板中没有批注
+	the document isn't protected	文档没有密码保护
+	the comment is locked	批注已锁定
+	only drawings can be erased	只能擦除手绘线条
+	choose a page or a web address	请选择页面或网址
+	type the web address first	请先输入网址
+	select the text to replace first	请先选中要替换的文字
+	invalid rectangle (too small)	画出的范围太小
+	the link area is too small or too large	链接的范围太小或太大
+	the attached file needs a name	附件需要文件名
+	type some text first	请先输入文字
+	type the header or footer text first	请先输入页眉或页脚文字
+	type the watermark text first	请先输入水印文字
+	the paragraph no longer exists	这段文字已不存在
+	the paragraph changed while it was being edited	编辑期间这段文字已被更改
+	the text box is too narrow	文本框太窄
+	the font can't be read	无法读取这个字体
+	the replacement text is too large	替换的文字太长
+	the paragraph can't be moved that far	这段文字不能移动到那么远
+	formatting part of turned text, or choosing a document font for it, isn't supported yet	还不能只改旋转文字的一部分，也不能为它选用文档中的字体
+	the image has no area	图片没有大小
+	the image is too small	图片太小
+	the crop box has no area	裁剪范围没有大小
+	not an image	这不是图片
+	that item is not an image	选中的不是图片
+	the header and footer margins leave no room for the page content to shrink into	页眉和页脚的边距太大，页面内容没有地方可缩
+	that header and footer is no longer in the document	文档中已没有这个页眉和页脚
+	choose at least one kind of mark	请至少选择一种标记
+	the page's text is too large to read	页面上的文字太多，无法读取
+	the page's content changed	页面内容已更改
+	this change is in a content stream that is damaged partway, and rewriting it would lose what follows the damage	这处更改所在的页面内容有损坏，重写会丢掉损坏处之后的内容
+	this change is in a content stream that can't be decoded, and rewriting it would lose it	这处更改所在的页面内容无法解码，重写会丢掉它
+	the page has unreadable content; grouped text was left unchanged	页面有无法读取的内容，组合的文字没有更改
+	choose the pages to stamp	请选择要盖章的页面
+	cancelled	已取消
+	Choose a PNG or JPEG image.	请选择 PNG 或 JPEG 图片。
+	Choose a PNG or JPEG photo.	请选择 PNG 或 JPEG 照片。
+	Choose an image smaller than 4 MiB and 32 megapixels (at most 8192 pixels per side).	请选择小于 4 MiB、3200 万像素（每边最多 8192 像素）的图片。
+	Choose a photo smaller than 4 MiB and 32 megapixels (at most 8192 pixels per side).	请选择小于 4 MiB、3200 万像素（每边最多 8192 像素）的照片。
+	the start number must be at least 1	起始编号至少为 1
+	the number of digits must be from 1 to 12	位数须在 1 到 12 之间
+	a file name can't contain {a}	文件名不能包含 {a}
+	the range selects more than {a} pages	范围超过了 {a} 页
+	page {a} is out of range (1–{b})	第 {a} 页超出范围（1–{b}）
+	the selected area is empty or not on one page	选定的区域是空的，或不在同一页上
+	the page grid does not fit on the paper	纸上放不下这样的页面排列
+	the scale must be more than 0%	缩放比例必须大于 0%
+	page {a} has more content than can be printed	第 {a} 页内容太多，无法打印
+	there are no bookmarks to add	没有可添加的书签
+	reversing needs at least two pages	至少要有两页才能逆序
+	the attachment needs a file name	附件需要文件名
+	a custom property needs a name	自定义属性需要名称
+	this document has no tagged headings to make bookmarks from	文档没有带标记的标题，无法据此生成书签
+	the document's page tree lists no pages: the file is damaged	文档里没有页面：文件已损坏
+	the text recognition models are not installed (reinstall HaloPDF, or set HALOPDF_MODELS to the folder that holds them)	没有安装文字识别模型（请重新安装 HaloPDF，或把 HALOPDF_MODELS 设为模型所在的文件夹）
+	text recognition failed: {a}	文字识别失败：{a}
+	the optimization was cancelled	优化已取消
+	regex is empty	正则表达式是空的
+	invalid or too complex regex: {a}	正则表达式无效或太复杂：{a}
+	invalid page size	页面大小无效
+	no images	没有图片
+	too many pages	页数太多
+	the document already has a structure tree; review its existing tags instead	文档已有结构树，请检查现有标记
+	the document has no text objects to tag	文档没有可标记的文字
+	the document can't be read	无法读取文档
+	the saved file can't be opened	存储的文件无法打开
+	it is password-protected	它有密码保护
+	its security settings don't allow copying pages	它的安全设置不允许复制页面
+
 # Files that can't be opened: the reasons are those of `what_is_wrong` in crates/render/src/backend.rs.
 	the file is not a readable PDF: {reason}	无法作为 PDF 读取：{reason}
 	the document is protected by a password	文档有密码保护
@@ -89,8 +405,8 @@ comment sort	Color	颜色
 	Illustrations	插图
 	Add text to the page	在页面上添加文字
 	More of {name}	更多：{name}
-	Ready-made comments	常用注释
-	Comment	注释
+	Ready-made comments	常用批注
+	Comment	批注
 	Previous row	上一行
 	Next row	下一行
 	Yellow highlight	黄色高亮
@@ -140,9 +456,9 @@ comment sort	Color	颜色
 	Pages can't be read and aren't shown before page 1 and after page {pages}.	第 1 页前面和第 {pages} 页后面都有页面无法读取，没有显示。
 	Pages can't be read and aren't shown before page 1 and after pages {pages}.	第 1 页前面和以下各页后面都有页面无法读取，没有显示：{pages}。
 	Pages can't be read and aren't shown after pages {pages}.	以下各页后面都有页面无法读取，没有显示：{pages}。
-	A comment, link or form field can't be read and isn't shown.	有 1 处注释、链接或表单域无法读取，没有显示。
-	{n} comments, links or form fields can't be read and aren't shown.	有 {n} 处注释、链接或表单域无法读取，没有显示。
-	Some comments, links or form fields can't be read and aren't shown.	有些注释、链接或表单域无法读取，没有显示。
+	A comment, link or form field can't be read and isn't shown.	有 1 处批注、链接或表单域无法读取，没有显示。
+	{n} comments, links or form fields can't be read and aren't shown.	有 {n} 处批注、链接或表单域无法读取，没有显示。
+	Some comments, links or form fields can't be read and aren't shown.	有些批注、链接或表单域无法读取，没有显示。
 	page {pages}	第 {pages} 页
 	pages {pages}	以下各页（{pages}）
 	A picture on {pages} can't be read and isn't shown.	{pages}有 1 张图片无法读取，没有显示。
@@ -151,8 +467,8 @@ comment sort	Color	颜色
 	{n} transparency masks on {pages} can't be read, so what they cover is drawn wrongly.	{pages}有 {n} 个透明蒙版无法读取，它们遮住的地方显示有误。
 	A pattern or gradient on {pages} can't be read and isn't shown.	{pages}有 1 处底纹或渐变无法读取，没有显示。
 	{n} patterns or gradients on {pages} can't be read and aren't shown.	{pages}有 {n} 处底纹或渐变无法读取，没有显示。
-	A comment or form field on {pages} isn't shown as it should be: its look can't be read.	{pages}有 1 处注释或表单域的外观无法读取，显示不完整。
-	{n} comments or form fields on {pages} aren't shown as they should be: their look can't be read.	{pages}有 {n} 处注释或表单域的外观无法读取，显示不完整。
+	A comment or form field on {pages} isn't shown as it should be: its look can't be read.	{pages}有 1 处批注或表单域的外观无法读取，显示不完整。
+	{n} comments or form fields on {pages} aren't shown as they should be: their look can't be read.	{pages}有 {n} 处批注或表单域的外观无法读取，显示不完整。
 	The list of pictures and fonts for {pages} can't be read, so pictures may be missing and fonts replaced.	{pages}的图片和字体列表无法读取，可能缺少图片，字体也可能换了样子。
 	This file is damaged and was reconstructed. The last changes made to it may be missing, and something deleted from it may show again.	这个文件已损坏，内容是重建出来的：最近的更改可能不全，以前删掉的内容可能又会显示出来。
 	A form field is calculated by a script. HaloPDF runs no scripts, so it keeps its value when you change others.	有 1 个表单域靠脚本计算。HaloPDF 不运行脚本，你改了别的内容，它也不会跟着更新。
@@ -160,10 +476,10 @@ comment sort	Color	颜色
 
 	One object of the file could not be read; what it holds is not listed.	文件里有 1 个对象无法读取，其中的内容没有列出。
 	{n} objects of the file could not be read; what they hold is not listed.	文件里有 {n} 个对象无法读取，其中的内容没有列出。
-	The document has too many damaged objects to look for them all; some bookmarks, comments, fields or attachments are not listed.	文档里损坏的对象太多，无法全部查找；有些书签、注释、表单域或附件没有列出。
-	The document structure is larger than inspection reads ({n} MiB); some bookmarks, comments, fields or attachments are not listed.	文档结构超过了检查的上限（{n} MiB）；有些书签、注释、表单域或附件没有列出。
+	The document has too many damaged objects to look for them all; some bookmarks, comments, fields or attachments are not listed.	文档里损坏的对象太多，无法全部查找；有些书签、批注、表单域或附件没有列出。
+	The document structure is larger than inspection reads ({n} MiB); some bookmarks, comments, fields or attachments are not listed.	文档结构超过了检查的上限（{n} MiB）；有些书签、批注、表单域或附件没有列出。
 	This file's last update has no link (/Prev) to its earlier revisions; its pages were found by rebuilding the cross-reference data.	文件的最后一次更新没有指向早先版本的链接（/Prev）；页面是通过重建交叉引用数据找到的。
-	Some document structure (bookmarks, comments, fields) could not be read: {n}	文档的部分结构（书签、注释、表单域）无法读取：{n}
+	Some document structure (bookmarks, comments, fields) could not be read: {n}	文档的部分结构（书签、批注、表单域）无法读取：{n}
 	Document structure inspection crashed and was skipped: {n}	检查文档结构时出错，已跳过：{n}
 	Page labels: {n}.	页面标签：{n}。
 	Page labels were skipped: {n}; using physical page numbers.	已跳过页面标签：{n}；改用实际页码。
@@ -193,7 +509,7 @@ comment sort	Color	颜色
 # Apply redactions.
 	More than the marks cover is removed:	除了标记盖住的内容，还会删除：
 	(no name)	（无名称）
-@plural	{n} comment|{n} comments, counting the replies to them	{n} 条注释（含回复）
+@plural	{n} comment|{n} comments, counting the replies to them	{n} 条批注（含回复）
 @plural	{n} link|{n} links	{n} 个链接
 @plural	{n} form field, with its value, on every page: {names}|{n} form fields, with their values, on every page: {names}	{n} 个表单域及其内容，各页上的都会删除：{names}
 @plural	{n} whole picture, because it can't be cut|{n} whole pictures, because they can't be cut	{n} 张图片会整张删除，因为无法只裁掉一部分
@@ -235,10 +551,10 @@ ribbon tab	Review	审阅
 	Prepare form	准备表单
 	Signature field	签名字段
 	More fields	更多字段
-	New comment	新建注释
+	New comment	新建批注
 	Mark up text	标记文字
-	Previous comment	上一条注释
-	Next comment	下一条注释
+	Previous comment	上一条批注
+	Next comment	下一条批注
 	Check document	检查文档
 	Create PDF from Word	由 Word 创建 PDF
 	Create PDF from Excel	由 Excel 创建 PDF
@@ -248,7 +564,7 @@ ribbon tab	Review	审阅
 	Enhance scanned file…	增强扫描文件…
 	Picture Format	图片格式
 	Shape Format	形状格式
-	Comment Format	注释格式
+	Comment Format	批注格式
 	Field Format	字段格式
 	Picture	图片
 	Save as	另存为
@@ -297,7 +613,7 @@ ribbon tab	Review	审阅
 	{who} in this document tried to open an address HaloPDF won't open: {e}. Only web (http, https) and email (mailto) links open from documents.	这份文档里的{who}想打开一个 HaloPDF 不会打开的地址：{e}。文档里只有网页（http、https）和电子邮件（mailto）链接可以打开。
 
 # Redaction: blacking out, not the ciphertext the shared words say.
-	A signature that is part of a page's content, like a scanned page, is not a field or an annotation, so it can't be removed on its own, and HaloPDF doesn't erase parts of a page to hide it. To take it out, redact that area (Redact), or delete the picture with Edit PDF when the signature is an image of its own.	属于页面内容一部分的签名（例如扫描页面上的签名）既不是字段也不是注释，因此无法单独移除，HaloPDF 也不会为隐藏它而擦除页面的某些部分。要去掉它，请对该区域进行涂黑处理（涂黑），如果签名是一张独立的图像，也可以用“编辑 PDF”删除该图像。
+	A signature that is part of a page's content, like a scanned page, is not a field or an annotation, so it can't be removed on its own, and HaloPDF doesn't erase parts of a page to hide it. To take it out, redact that area (Redact), or delete the picture with Edit PDF when the signature is an image of its own.	属于页面内容一部分的签名（例如扫描页面上的签名）既不是字段也不是批注，因此无法单独移除，HaloPDF 也不会为隐藏它而擦除页面的某些部分。要去掉它，请对该区域进行涂黑处理（涂黑），如果签名是一张独立的图片，也可以用“编辑 PDF”删除该图片。
 	Add redaction mark	添加涂黑标记
 	Applied 1 redaction mark. Save to remove the content from the file.	已应用 1 个涂黑标记。保存以从文件中删除内容。
 	Applied {n} redaction marks. Save to remove the content from the file.	已应用 {n} 个涂黑标记。保存以从文件中删除内容。
@@ -312,10 +628,10 @@ ribbon tab	Review	审阅
 	Redact	涂黑
 	Redact a PDF	涂黑 PDF
 	Redact all	全部涂黑
-	Redact Image	涂黑图像
+	Redact Image	涂黑图片
 	Redact pages	涂黑页面
 	Redact pages…	涂黑页面…
-	Redact text and images	涂黑文本和图像
+	Redact text and images	涂黑文本和图片
 	Redacted area fill colour:	涂黑区域填充颜色：
 	Redaction checklist	涂黑清单
 	Redaction code:	涂黑代码：
@@ -330,8 +646,8 @@ ribbon tab	Review	审阅
 	there are no redaction marks to apply	没有可应用的涂黑标记
 	This cannot be undone: applying redactions clears the undo history.	此操作无法撤销：应用涂黑标记会清除撤销历史。
 	Words or phrases to redact	要涂黑的单词或短语
-	You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 1 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
-	You are about to apply {n} redaction marks. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 {n} 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
+	You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 1 个涂黑标记。标记下的文本、图片和绘图，以及与其重叠的批注和表单域，将被永久删除。
+	You are about to apply {n} redaction marks. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 {n} 个涂黑标记。标记下的文本、图片和绘图，以及与其重叠的批注和表单域，将被永久删除。
 	{n} match(es) marked for redaction.	已标记 {n} 处匹配，等待涂黑。
 
 # Protect Using Password.
@@ -373,8 +689,8 @@ font	Embedded	已嵌入
 	The new width must be more than zero.	新宽度必须大于零。
 	Undo brings them back until the document is closed.	关闭文档之前，可以用“撤销”找回。
 	Verify to see what the document needs.	点“验证”查看文档还缺什么。
-	Exclude image/OCR text	排除图像和 OCR 文本
-	Exclusions use PDF tags. Untagged tables and code remain included. Image exclusion also removes invisible text.	按 PDF 标签排除，没有标签的表格和代码仍会计入。排除图像时，不可见的文本也不计入。
+	Exclude image/OCR text	排除图片和 OCR 文本
+	Exclusions use PDF tags. Untagged tables and code remain included. Image exclusion also removes invisible text.	按 PDF 标签排除，没有标签的表格和代码仍会计入。排除图片时，不可见的文本也不计入。
 	Their appearances as well as the page.	连同它们的外观一起转换。
 	Re-encoded in the target space; JPEGs stay JPEG.	按目标颜色重新编码，JPEG 仍是 JPEG。
 	Pictures too	图片
@@ -389,8 +705,8 @@ font	Embedded	已嵌入
 	All Commands	所有命令
 	Discard embedded search index	丢弃嵌入的搜索索引
 	Discard external cross-references	丢弃外部交叉引用
-	{n} image optimized	已优化 {n} 张图像
-	{n} images optimized	已优化 {n} 张图像
+	{n} image optimized	已优化 {n} 张图片
+	{n} images optimized	已优化 {n} 张图片
 	{n} item discarded	已丢弃 {n} 项
 	{n} items discarded	已丢弃 {n} 项
 
@@ -485,7 +801,7 @@ button	Number	编号
 	PDF/A problems	PDF/A 问题
 	Edit toolbar	编辑工具栏
 	Toolbar	工具栏
-	Comments of this kind have no tool to set defaults for	这类注释没有对应的工具，无法设置默认值
+	Comments of this kind have no tool to set defaults for	这类批注没有对应的工具，无法设置默认值
 	By name at time, date	按名称、时间、日期
 	Has scripts, which HaloPDF doesn't run	含有脚本，HaloPDF 不会运行
 	Format painter	格式刷
@@ -550,7 +866,7 @@ paragraph	Alignment	对齐方式
 	Change form fields	更改表单域
 	Change marked text	更改标记的文本
 	Create links	创建链接
-	Crop image	裁剪图像
+	Crop image	裁剪图片
 	Flatten Fill & Sign	拼合填写与签名
 	Import bookmarks	导入书签
 	Mark differences	标记差异
@@ -567,10 +883,10 @@ paragraph	Alignment	对齐方式
 	Search results	搜索结果
 	Mark the selected text instead	改为标记所选文本
 	Select the text it should mark first	请先选择要标记的文本
-	Comment under the pointer	指针下的注释
+	Comment under the pointer	指针下的批注
 	Added text frame	添加的文本框
 	Text box actions	文本框操作
-	The image is marked for redaction. Apply it with Redact a PDF	图像已标记涂黑。请用“涂黑 PDF”应用
+	The image is marked for redaction. Apply it with Redact a PDF	图片已标记涂黑。请用“涂黑 PDF”应用
 	Pictures	图片
 	The field table could not be added.	无法添加字段表格。
 	There is not enough space beside this field for the copies.	这个字段旁边放不下这些副本。
@@ -790,13 +1106,13 @@ link	Color	颜色
 	Figure	图
 	Rules	规则
 	Switch to List view to change the pages it takes	切换到列表视图可更改要取用的页面
-	Not added: {names}. Combine takes PDFs, images and text files.	未添加：{names}。合并支持 PDF、图像和文本文件。
+	Not added: {names}. Combine takes PDFs, images and text files.	未添加：{names}。合并支持 PDF、图片和文本文件。
 	Card size	卡片大小
 	Drop to add the files	松开即可添加文件
 	Differences	差异
 	Enter valid page numbers	请输入有效的页码
-	Create PDF from Images	从图像创建 PDF
-	Image resolution	图像分辨率
+	Create PDF from Images	从图片创建 PDF
+	Image resolution	图片分辨率
 	the new document could not be opened	无法打开新文档
 @plural	{n} pixel|{n} pixels	{n} 像素
 
@@ -833,7 +1149,7 @@ printed in	Colour	彩色
 	Save as PDF…	存储为 PDF…
 	Open in Preview	用“预览”打开
 	Couldn't open the PDF in Preview: {e}	无法用“预览”打开 PDF：{e}
-	Use it when a printer skips text, shading or transparency. The print is no longer searchable text; printed in grayscale, the pictures are grey.	打印机漏印文字、底纹或透明效果时使用。印出的内容不再是可搜索的文字；灰度打印时图像也是灰的。
+	Use it when a printer skips text, shading or transparency. The print is no longer searchable text; printed in grayscale, the pictures are grey.	打印机漏印文字、底纹或透明效果时使用。印出的内容不再是可搜索的文字；灰度打印时图片也是灰的。
 	PDF	PDF
 	{p} / {n}	{p} / {n}
 
@@ -924,7 +1240,7 @@ preferences	Saving	保存
 	Export to RTF	导出为 RTF
 	Save as PDF/A	另存为 PDF/A
 	Snaps to the drawing, shows the results or exports them.	对齐图形、查看或导出测量结果。
-	Adds a list, a button, a picture, a date or a table of fields.	添加列表框、按钮、图像、日期或字段表格。
+	Adds a list, a button, a picture, a date or a table of fields.	添加列表框、按钮、图片、日期或字段表格。
 	Draws lines, arrows, boxes and other shapes.	画直线、箭头、方框等形状。
 	Puts several files together as one PDF.	把几个文件合成一个 PDF。
 	This is a drawing of several parts, not one picture. Ungroup it first.	这是由几部分组成的图形，不是一张图片。请先取消组合。
@@ -945,18 +1261,18 @@ preferences	Saving	保存
 	Puts it under the next thing below it.	往下移一层。
 	Makes the picture a link to a page or a website.	把图片做成跳到某页或网站的链接。
 	Marks the picture to be blacked out.	标记这张图片，准备涂黑。
-	A comment of this kind can't change its look, or the document doesn't allow it.	这类注释不能改外观，或者文档不允许修改。
-	The document doesn't allow changes to its comments.	文档不允许修改注释。
+	A comment of this kind can't change its look, or the document doesn't allow it.	这类批注不能改外观，或者文档不允许修改。
+	The document doesn't allow changes to its comments.	文档不允许修改批注。
 	Chooses any colour.	选择任意颜色。
 	How thick its lines are.	线条有多粗。
-	A comment of this kind has no lines.	这类注释没有线条。
+	A comment of this kind has no lines.	这类批注没有线条。
 	How much of the page shows through.	能透出多少页面内容。
-	New comments of this kind look like this one.	以后新建的同类注释都用这个外观。
-	Changes what the comment says.	修改注释里的文字。
-	Answers the comment.	回复这条注释。
+	New comments of this kind look like this one.	以后新建的同类批注都用这个外观。
+	Changes what the comment says.	修改批注里的文字。
+	Answers the comment.	回复这条批注。
 	Shows its author, date and look.	查看作者、日期和外观。
-	Takes the comment and the replies to it away.	删除这条注释和它的回复。
-	This comment can't be deleted.	这条注释不能删除。
+	Takes the comment and the replies to it away.	删除这条批注和它的回复。
+	This comment can't be deleted.	这条批注不能删除。
 	The document doesn't allow changes to its form.	文档不允许修改表单。
 	Select several fields first: hold Shift and click them.	请先选择几个字段：按住 Shift 依次点击。
 	Only one text field or check box can be copied into a grid.	一次只能把一个文本字段或复选框复制成网格。
@@ -967,10 +1283,10 @@ preferences	Saving	保存
 	Lines the fields up with the one selected first.	和最先选中的字段对齐。
 	Puts the same space between the fields.	让字段之间的间隔相等。
 	Makes the fields as large as the one selected first.	让字段和最先选中的一样大。
-	The tool in hand stays in hand after each comment.	每加一条注释后，工具仍留在手里。
-	More for comments	更多注释操作
-	Imports, exports, summarizes or flattens the comments.	导入、导出、汇总或拼合注释。
-	The document has no comments	文档里没有注释
+	The tool in hand stays in hand after each comment.	每加一条批注后，工具仍留在手里。
+	More for comments	更多批注操作
+	Imports, exports, summarizes or flattens the comments.	导入、导出、汇总或拼合批注。
+	The document has no comments	文档里没有批注
 	Turn off so that only Ctrl+L (⌃⌘F on macOS) leaves full screen, as for a kiosk display.	关闭后，只有 Ctrl+L（macOS 上为 ⌃⌘F）能退出全屏，适合展示用的屏幕。
 	Checking what the marks remove… {percent}%	正在检查会删除哪些内容… {percent}%
 	Collapse the ribbon	收起功能区
@@ -978,7 +1294,7 @@ preferences	Saving	保存
 	Takes the selection away and keeps it for pasting.	移走所选内容，留着粘贴。
 	Keeps a copy of the selection for pasting.	复制所选内容，留着粘贴。
 	Click text or a picture on the page to change it. Scanned pages work too.	点页面上的文字或图片就能修改，扫描的页面也可以。
-	Selects text, comments and pictures.	选择文字、注释和图片。
+	Selects text, comments and pictures.	选择文字、批注和图片。
 	Moves the page by dragging it.	拖动来移动页面。
 	Finds words in the document.	在文档里查找文字。
 	Finds words and puts others in their place.	查找文字并换成别的。
@@ -1039,14 +1355,14 @@ preferences	Saving	保存
 	Signs as the author and says which changes are allowed.	以作者身份签名，并说明允许哪些改动。
 	Checks who signed and whether the document changed since.	检查是谁签的，签名后有没有改动。
 	Lists the signatures of the document.	列出文档里的签名。
-	Goes to the comment before this one.	转到前一条注释。
-	Goes to the comment after this one.	转到后一条注释。
-	Shows all comments of the document in a list.	用列表显示文档里的所有注释。
+	Goes to the comment before this one.	转到前一条批注。
+	Goes to the comment after this one.	转到后一条批注。
+	Shows all comments of the document in a list.	用列表显示文档里的所有批注。
 	Shows what differs between two versions of a document.	显示两个版本之间的不同。
 	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
 	Removes what is marked for good.	把标出的内容永久删除。
 	Finds words, numbers or addresses and marks them.	查找词语、号码或地址，并标出来。
-	Removes hidden information such as metadata and comments.	删除隐藏的信息，例如元数据和注释。
+	Removes hidden information such as metadata and comments.	删除隐藏的信息，例如元数据和批注。
 	Asks for a password to open or to change the document.	打开或修改文档时需要密码。
 	Shows what the document allows, and changes it.	查看和更改文档允许的操作。
 	Checks whether people who use a screen reader can read the document.	检查使用读屏软件的人能不能读这个文档。
@@ -1093,7 +1409,7 @@ preferences	Saving	保存
 	This is a dynamic XFA form, which HaloPDF doesn't support. What you see is the file's placeholder page.	这是动态 XFA 表单，HaloPDF 不支持。你看到的是文件自带的占位页。
 	a Type 3 font has no widths, so its glyphs are spaced by their procedures	一个 Type 3 字体没有宽度信息，字距按字形自身的描述来定
 	a colour couldn't be computed, so part of the page is painted in a fallback colour	有一种颜色无法计算，页面的一部分用替代颜色显示
-	an image's colour table is malformed, so it may be drawn wrongly or not at all	一张图像的颜色表有错误，可能显示不对或不显示
+	an image's colour table is malformed, so it may be drawn wrongly or not at all	一张图片的颜色表有错误，可能显示不对或不显示
 	part of the content isn't drawn	有一部分内容没有显示
 	{n} pages have render warnings, page {page} first: {what}.	{n} 页有显示问题，最先是第 {page} 页：{what}。
 	Page content	页面内容
@@ -1185,7 +1501,7 @@ preferences	Saving	保存
 	Optimizing… reading page {d} of {t}	正在优化…读取第 {d} 页，共 {t} 页
 	Optimizing… reading the pages	正在优化…读取页面
 	Scanned pages are already being enhanced	正在增强扫描页面
-@plural	{n} image optimized|{n} images optimized	优化了 {n} 张图像
+@plural	{n} image optimized|{n} images optimized	优化了 {n} 张图片
 @plural	{n} item discarded|{n} items discarded	去掉了 {n} 项
 	A form field has text that can't be kept yet.	有一个表单字段里的文字还不能保存。
 	The browser's print dialog decides copies, two-sided printing and colour.	份数、双面和颜色由浏览器的打印窗口决定。
@@ -1201,7 +1517,7 @@ preferences	Saving	保存
 	Columns and rows must each be 1 to 99.	列数和行数都必须在 1 到 99 之间。
 	The creep moves the innermost sheet's pages too far for this many pages. Reduce Creep.	页数这么多时，爬移量会让最里面一张的页面移动过多。请减小爬移。
 	Background removal	去除底色
-	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	直接清理扫描图片：页面上识别出的文字、注释和链接保持不变。
+	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	直接清理扫描图片：页面上识别出的文字、批注和链接保持不变。
 	Despeckle	去除杂点
 	Edge shadow removal	去除边缘阴影
 	Enhance	增强
@@ -1215,7 +1531,7 @@ preferences	Saving	保存
 	Removes isolated dark specks such as dust and scanner noise. The only filter black and white scans take.	去除灰尘、噪点等孤立的黑点。黑白扫描件只能用这一项。
 	There are no pages in that range	这个范围里没有页面
 @plural	Cleaned up the scan on {n} page.|Cleaned up the scans on {n} pages.	已清理 {n} 页扫描件。
-@plural	{n} image was left as it was (page {p}: {why}).|{n} images were left as they were (page {p}: {why}, …).	{n} 张图像保持原样（第 {p} 页：{why}）。
+@plural	{n} image was left as it was (page {p}: {why}).|{n} images were left as they were (page {p}: {why}, …).	{n} 张图片保持原样（第 {p} 页：{why}）。
 @plural	{n} page is not a scan.|{n} pages are not scans.	有 {n} 页不是扫描件。
 	@{login}: {prs}, {commits}, +{added} / −{deleted} lines (Δ {delta}), +{binAdded} / −{binDeleted} binary assets, {first} – {last}	@{login}：{prs}，{commits}，+{added} / −{deleted} 行（Δ {delta}），+{binAdded} / −{binDeleted} 个二进制文件，{first} – {last}
 	Contributors: {contributors} · Commits: {commits}	贡献者：{contributors} · 提交：{commits}
@@ -1236,7 +1552,7 @@ preferences	Saving	保存
 	The document isn't tagged, so none of its content is	文档没有标签，所以内容都没有标签
 	The security settings don't allow screen readers to read the text	安全设置不允许读屏软件读取文字
 	The window shows the file name, not the title (Initial View > Show)	窗口显示的是文件名，不是标题（初始视图 > 显示）
-	alternate text hides an annotation inside it	替代文字盖住了里面的注释
+	alternate text hides an annotation inside it	替代文字盖住了里面的批注
 	alternate text on an element with no page content	没有页面内容的元素带有替代文字
 	its alternate text is inside another element's and will never be read	它的替代文字在另一个元素的替代文字里面，不会被读到
 	no alternate text	没有替代文字
@@ -1251,7 +1567,7 @@ preferences	Saving	保存
 	{n} pages and no bookmarks	有 {n} 页，但没有书签
 	{ty} element on page {p}: {what}	第 {p} 页的 {ty} 元素：{what}
 	{ty} element: {what}	{ty} 元素：{what}
-	{} annotation on page {p} isn't tagged	第 {p} 页的 {} 注释没有标签
+	{} annotation on page {p} isn't tagged	第 {p} 页的 {} 批注没有标签
 	Accessibility Report	无障碍检查报告
 	Detailed Report	详细报告
 	Filename	文件名
@@ -1346,7 +1662,7 @@ preferences	Saving	保存
 	Recent files to keep	保留的最近文件数
 	Lowering this forgets the oldest files. At 0 there is no list.	调小后会忘掉最早的文件。设为 0 时不显示列表。
 	Resolution (ppi)	分辨率（ppi）
-	For images above (ppi)	仅处理高于此值的图像（ppi）
+	For images above (ppi)	仅处理高于此值的图片（ppi）
 	Advanced Options	高级选项
 	Shortcut	快捷键
 	Search:	搜索：
@@ -1359,7 +1675,7 @@ preferences	Saving	保存
 	A number between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的数。已填入最接近的值。
 	A value between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的值。已填入最接近的值。
 	An integer between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的整数。已填入最接近的值。
-	Add Annotation	添加注释
+	Add Annotation	添加批注
 	Add Open Files	添加已打开的文件
 	Add reaction	添加表情回应
 	Add the files to load	添加要载入的文件
@@ -1367,7 +1683,7 @@ preferences	Saving	保存
 	Align and distribute	对齐和分布
 	All Tools	所有工具
 	Alt text	替代文字
-	Annotation tools	注释工具
+	Annotation tools	批注工具
 	Appearance Mode	外观模式
 	Applies at next launch.	下次启动时生效。
 	Auto-Collapse Iconic Panels	自动收起图标面板
@@ -1391,9 +1707,9 @@ preferences	Saving	保存
 	Expand column	展开这一列
 	Comfortable	宽松
 	Commands	命令
-	Comment by {author}	{author} 的注释
-	Comment by {author}: {words}	{author} 的注释：{words}
-	Comments {n}	注释 {n}
+	Comment by {author}	{author} 的批注
+	Comment by {author}: {words}	{author} 的批注：{words}
+	Comments {n}	批注 {n}
 	Confirm	确认
 	Copy link	复制链接
 	Couldn't save preferences: {error}. Retrying…	无法保存首选项：{error}。正在重试…
@@ -1413,8 +1729,8 @@ preferences	Saving	保存
 	Month	月
 	Year	年
 	Minutes	分钟
-	Delete Annotations	删除注释
-	Delete thread	删除整串注释
+	Delete Annotations	删除批注
+	Delete thread	删除整串批注
 	Delete {name}?	删除 {name}？
 	Delete {things}? {names}	删除{things}？{names}
 	Density:	密度：
@@ -1459,7 +1775,7 @@ preferences	Saving	保存
 	Vertical guide	垂直参考线
 	Vertical ruler	垂直标尺
 	Vertical scroll bar	垂直滚动条
-	Image box	图像框
+	Image box	图片框
 	Larger Thumbnails	放大缩略图
 	Smaller Thumbnails	缩小缩略图
 	Last Opened	上次打开
@@ -1479,14 +1795,14 @@ preferences	Saving	保存
 	More actions	更多操作
 	More chips	更多标签
 	More tabs	更多标签页
-	Move Annotations	移动注释
+	Move Annotations	移动批注
 	Move Panel To	把面板移到
 	Move to Other Side	移到另一侧
 	Move bar	移动工具栏
 	Move panel column	移动面板列
 	Move panel window	移动面板窗口
 	Move tab group	移动标签组
-	New Annotation	新注释
+	New Annotation	新批注
 	No errors	没有错误
 	No events.	没有事件。
 	No fields match	没有匹配的字段
@@ -1502,7 +1818,7 @@ preferences	Saving	保存
 	No properties	没有属性
 	One-sided	单面
 	Two-sided	双面
-	Open Annotation	打开注释
+	Open Annotation	打开批注
 	Open Anyway	仍然打开
 	Open path	不闭合的路径
 	Output To	输出到
@@ -1518,7 +1834,7 @@ preferences	Saving	保存
 	Strength: {strength}	强度：{strength}
 	Pasteboard	页面周围
 	Pick a date	选择日期
-	Pick an annotation tool, or type above.	选择一个注释工具，或在上面输入。
+	Pick an annotation tool, or type above.	选择一个批注工具，或在上面输入。
 	Pin Folder…	固定文件夹…
 	Pin bar position	固定工具栏位置
 	Pin the folders you open often.	把常用的文件夹固定在这里。
@@ -1582,8 +1898,8 @@ preferences	Saving	保存
 	Reset bar position	重置工具栏位置
 	Reset to default	恢复默认
 	Reset to default: {value}	恢复默认：{value}
-	Reshape Annotation	改变注释形状
-	Resize Annotation	调整注释大小
+	Reshape Annotation	改变批注形状
+	Resize Annotation	调整批注大小
 	Resize views	调整视图大小
 	Resolve	解决
 	Restore Defaults	恢复默认设置
@@ -1603,7 +1919,7 @@ preferences	Saving	保存
 	Search menus	搜索菜单
 	Search printers	搜索打印机
 	Search settings	搜索设置
-	Select Annotations	选择注释
+	Select Annotations	选择批注
 	Select a printer	选择打印机
 	Select {name}	选择 {name}
 	Set Password	设置密码
@@ -1665,7 +1981,7 @@ preferences	Saving	保存
 	{name} margins	{name}边距
 	{name} vertical	{name}（垂直）
 	{name}, some of the selection	{name}，部分选中
-	{n} comments	{n} 条注释
+	{n} comments	{n} 条批注
 	{n} match	{n} 个匹配
 	{n} matches	{n} 个匹配
 	{n} of {total}	第 {n} 个，共 {total} 个

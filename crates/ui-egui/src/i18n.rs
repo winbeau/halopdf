@@ -597,6 +597,54 @@ pub(crate) fn refusal(text: &str) -> Option<String> {
     })
 }
 
+/// The engine's errors with a value in them, as catalog keys. A test checks that the engine still words them so.
+const ENGINE_TEMPLATES: [&str; 15] = [
+    "the document's security settings don't allow {a}; open it with the owner password to make this change",
+    "this document can't be edited: {a}",
+    "the edited document could not be written: {a}",
+    "the edited document could not be reopened: {a}",
+    "couldn't use {a}",
+    "{a} isn't possible in a signed document: it would rewrite the file and invalidate the signatures",
+    "page {a} does not exist",
+    "there is no page {a}",
+    "page {a} not found",
+    "a file name can't contain {a}",
+    "the range selects more than {a} pages",
+    "page {a} is out of range (1–{b})",
+    "page {a} has more content than can be printed",
+    "text recognition failed: {a}",
+    "invalid or too complex regex: {a}",
+];
+
+/// What the engine says went wrong, in the current language: looked up whole, or as one of [`ENGINE_TEMPLATES`] with what
+/// is in it looked up as well. An error that has no translation stays as the engine words it.
+pub(crate) fn engine_text(text: &str) -> String {
+    fn holes<'a>(template: &str, text: &'a str) -> Option<Vec<&'a str>> {
+        let mut parts = template.split(['{', '}']).step_by(2);
+        let (mut rest, mut values) = (text.strip_prefix(parts.next()?)?, Vec::new());
+        let mut parts = parts.peekable();
+        while let Some(part) = parts.next() {
+            let at = if parts.peek().is_none() { rest.strip_suffix(part)?.len() } else { rest.find(part)? };
+            values.push(rest.get(..at)?);
+            rest = rest.get(at + part.len()..)?;
+        }
+        Some(values)
+    }
+    if let Some(told) = refusal(text) {
+        return told;
+    }
+    let whole = t(text);
+    if whole != text {
+        return whole.to_owned();
+    }
+    let filled = ENGINE_TEMPLATES.iter().filter(|template| t(template) != **template).find_map(|template| {
+        let values: Vec<String> = holes(template, text)?.into_iter().map(engine_text).collect();
+        let args: Vec<(&str, &str)> = ["a", "b"].into_iter().zip(values.iter().map(String::as_str)).collect();
+        Some(fmt(t(template), &args))
+    });
+    filled.unwrap_or_else(|| text.to_owned())
+}
+
 /// A warning of the renderer's about a document as a whole, in the current language: a sentence looked up whole, or one of
 /// those with a number or a reason in it.
 pub(crate) fn document_warning(text: &str) -> String {

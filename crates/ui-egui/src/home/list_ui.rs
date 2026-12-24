@@ -152,7 +152,7 @@ impl Page<'_> {
             let galley = ui.fonts_mut(|fonts| fonts.layout_no_wrap(shown, super::font(size), ink));
             let rect = Rect::from_min_size(pos2(x - 4.0, row.top()), vec2(galley.size().x + 8.0, height));
             let id = Id::unique(("home-head", label));
-            self.ids.push(id);
+            self.stop(ui, id);
             let response = ui.interact(rect, id, Sense::click());
             response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, label));
             super::say_selected(ui, id, selected);
@@ -198,7 +198,11 @@ impl Page<'_> {
     fn row(&mut self, ui: &mut Ui, at: usize, file: &Row, selected: bool, stop: bool) {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
         let id = row_id(&file.path);
-        self.ids.push(id);
+        if stop {
+            self.stop(ui, id);
+        } else {
+            self.ids.push(id);
+        }
         let response = ui.interact(rect, id, if stop { Sense::click() } else { Sense::CLICK });
         let said = [file.name.as_str(), file.under.as_str(), file.end.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
         response.widget_info(|| WidgetInfo::labeled(egui::Role::ListItem, true, said.clone()));
@@ -294,7 +298,7 @@ impl Page<'_> {
     /// One of a row's buttons; true when pressed.
     fn action(&mut self, ui: &mut Ui, rect: Rect, path: &str, name: &'static str, words: &'static str) -> bool {
         let id = id_of_action(path, name);
-        self.ids.push(id);
+        self.stop(ui, id);
         let response = ui.interact(rect, id, Sense::click());
         response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, words));
         let corners = radius(self.tokens.shape.radius.control);
@@ -397,7 +401,7 @@ impl Page<'_> {
         let c = self.tokens.color;
         let collapsed = app.pinned.collapsed.iter().any(|f| f == folder);
         let id = Id::unique(("home-folder", folder));
-        self.ids.push(id);
+        self.stop(ui, id);
         let head = Rect::from_min_max(rect.min, pos2(rect.right() - ACTION - 8.0, rect.bottom()));
         let response = ui.interact(head, id, Sense::click());
         let said = crate::i18n::fmt(if collapsed { tl!("Expand {name}") } else { tl!("Collapse {name}") }, &[("name", name)]);
@@ -450,7 +454,7 @@ impl Page<'_> {
         let close = Rect::from_center_size(pos2(rect.right() - ACTION / 2.0, rect.center().y), vec2(ACTION, ACTION));
         let unpin = crate::i18n::fmt(tl!("Unpin {name}"), &[("name", name)]);
         let id = Id::unique(("home-unpin", folder));
-        self.ids.push(id);
+        self.stop(ui, id);
         let button = ui.interact(close, id, Sense::click());
         button.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, unpin.clone()));
         let corners = CornerRadius::same(4);

@@ -258,6 +258,15 @@ fn run(app: &mut HaloPdfApp, ctx: &egui::Context, ask: Asked) {
 }
 
 impl Page<'_> {
+    /// Notes the widget `id` as the page's own, and lets Tab reach it.
+    fn stop(&mut self, ui: &Ui, id: Id) {
+        self.ids.push(id);
+        // The page is also drawn to be measured, where nothing takes the keyboard.
+        if ui.is_enabled() && !ui.is_sizing_pass() {
+            focus::host_stop(ui.ctx(), id);
+        }
+    }
+
     /// The keys that act on the page as a whole: typing narrows the lists, Escape clears that, the arrows move the
     /// selection through the files and Enter opens it. They are left alone while the keyboard is elsewhere (a menu, a
     /// panel's field), which `ids`, the page's widgets of the last pass, tell.
@@ -329,6 +338,15 @@ impl Page<'_> {
         {
             self.asked.push(Asked::Remove(row.path.clone()));
         }
+        // Along the thumbnails, of which Tab reaches one.
+        if let Some(at) = NewCard::ALL.iter().position(|card| Some(card.id()) == focused) {
+            let step = |forward| ui.input_mut(|i| i.consume_key(Modifiers::NONE, if forward { Key::ArrowRight } else { Key::ArrowLeft }));
+            let next = if step(true) { at + 1 } else if step(false) { at.saturating_sub(1) } else { at };
+            if let Some(card) = NewCard::ALL.get(next).filter(|_| next != at) {
+                self.state.selected = Some(Pick::New(*card));
+                self.focus = true;
+            }
+        }
         // Enter on More opens its menu, as a press does.
         if let Some(card) = NewCard::ALL.iter().find(|card| on_card && **card != NewCard::More && Some(card.id()) == focused)
             && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter))
@@ -385,7 +403,7 @@ impl Page<'_> {
 
     fn rail_item(&mut self, ui: &mut Ui, rect: Rect, salt: &str, label: &'static str, name: &'static str, selected: bool) -> bool {
         let id = Id::unique(("home-rail", salt));
-        self.ids.push(id);
+        self.stop(ui, id);
         let response = ui.interact(rect, id, Sense::click());
         // The places of the page are links; Open asks for a file, as a button that says it asks.
         let (role, said) = if salt == "open" { (egui::Role::Button, tl!("Open…")) } else { (egui::Role::Link, label) };
@@ -489,7 +507,7 @@ impl Page<'_> {
         let galley = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), ink));
         let rect = Rect::from_min_size(at, vec2(galley.size().x + 4.0, height));
         let id = Id::unique(("home-tab", tab as u8));
-        self.ids.push(id);
+        self.stop(ui, id);
         let response = ui.interact(rect, id, Sense::click());
         response.widget_info(|| WidgetInfo::labeled(egui::Role::Tab, true, label));
         say_selected(ui, id, selected);

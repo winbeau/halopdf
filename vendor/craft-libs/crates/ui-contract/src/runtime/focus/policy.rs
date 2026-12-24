@@ -380,6 +380,9 @@ impl KeyUse {
         type_ahead: false,
         holds_drafts: false,
     };
+    /// A plain widget of the app's own ([`host_stop`](super::host_stop)): the framework moves the focus with Tab and
+    /// leaves every other key in egui's input for the widget.
+    pub(crate) const HOST: KeyUse = KeyUse { keep: KeepKeys::None, chrome_key: false, nudge: false, ..KeyUse::CANVAS };
     /// A divider between panes: it takes the arrows as moves of its value, but it is no document and no canvas tool, so
     /// it marks no window as showing a document and takes no nudges.
     pub const SPLITTER: KeyUse = KeyUse { chrome_key: false, nudge: false, ..KeyUse::CANVAS.with_moves() };

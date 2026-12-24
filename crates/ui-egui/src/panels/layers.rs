@@ -89,7 +89,6 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
     let out = List::<usize>::new(tl!("Layers").to_string())
         .header(false)
         .tree(true)
-        .natural_height(true)
         .select(SelectMode::Single)
         .columns(columns)
         .show_items(ui, &order, &mut |key, icx| {

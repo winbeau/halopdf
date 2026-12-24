@@ -473,7 +473,7 @@ fn the_question_and_the_notice_are_in_chinese() {
         return;
     }
     let (mut h, _files) = harness("zh-hans", file(3, &[1], 4, "/Annots [8 0 R 9 0 R]"), vec![to(COPY)]);
-    let notice = "第 1 页后面有 2 页无法读取，没有显示。有 2 处注释、链接或表单域无法读取，没有显示。";
+    let notice = "第 1 页后面有 2 页无法读取，没有显示。有 2 处批注、链接或表单域无法读取，没有显示。";
     assert!(told(&h, "无法读取").iter().any(|text| text == notice), "{:?}", told(&h, "无法读取"));
     // The renderer's own warning of the same objects.
     h.get_by_label("文件里有 3 个对象无法读取，其中的内容没有列出。");

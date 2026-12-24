@@ -128,9 +128,12 @@ impl<'a> ComboBox<'a> {
         }
     }
 
+    /// The field's text is selected when it takes the focus, by a click as well, so that typing replaces it: a value is
+    /// put in whole, as in a number box, rather than written on.
     fn text_options(&self) -> TextOptions {
         let mut options = TextOptions::new();
         options.placeholder = self.placeholder.clone();
+        options.select_on_focus = true;
         options
     }
 

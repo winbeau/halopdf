@@ -61,7 +61,7 @@ pub(crate) fn save_text(app: &mut HaloPdfApp, request: PickRequest, text: String
         };
         match written {
             Ok(said) => app.notify(said),
-            Err(e) => app.notify(e),
+            Err(e) => app.notify_error(e),
         }
     });
 }

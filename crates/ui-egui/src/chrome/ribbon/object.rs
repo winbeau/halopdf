@@ -100,6 +100,10 @@ impl Object {
         }
         let (page, index) = session.comments.primary()?;
         let props = doc.comment_props(page, index)?;
+        // A mark for redaction is no comment to format: what is done with it, Apply above all, is on the Review tab.
+        if props.subtype == "Redact" {
+            return None;
+        }
         let near = |a: &[f64; 3], b: &[f64; 3]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.02);
         Some(Object::Comment(Comment {
             page,

@@ -678,23 +678,24 @@ impl HaloPdfApp {
         self.notify(tl!(text).to_string());
     }
 
-    /// Notify with an error's own text. Engine and OS messages are not translated: matching their
-    /// English wording would break silently whenever it changes.
+    /// Notify with an error's own text, in the UI language where the catalog has it ([`i18n::engine_text`]).
     /// A refusal to write a file that would lose content is worded in the UI language and stays until it is closed.
     pub fn notify_error(&mut self, error: impl std::fmt::Display) {
         let error = error.to_string();
         match i18n::refusal(&error) {
             Some(told) => self.posted_notices.push(craft::ui::notices::PostedNotice::new(told).sticky()),
-            None => self.notify(error),
+            None => self.notify(i18n::engine_text(&error)),
         }
     }
 
     /// Notify with a `{name}`-style template in the UI language (placeholders filled once). A refusal among the
-    /// arguments is treated as [`notify_error`](Self::notify_error) treats it.
+    /// arguments, and an error (`e`), is treated as [`notify_error`](Self::notify_error) treats it.
     pub fn notify_fmt(&mut self, template: &str, args: &[(&str, &str)]) {
         let told: Vec<Option<String>> = args.iter().map(|(_, value)| i18n::refusal(value)).collect();
         if told.iter().all(Option::is_none) {
-            return self.notify(i18n::fmt(tl!(template), args));
+            let errors: Vec<Option<String>> = args.iter().map(|(name, value)| (*name == "e").then(|| i18n::engine_text(value))).collect();
+            let args: Vec<_> = args.iter().zip(&errors).map(|((name, value), error)| (*name, error.as_deref().unwrap_or(value))).collect();
+            return self.notify(i18n::fmt(tl!(template), &args));
         }
         let args: Vec<(&str, &str)> = args.iter().zip(&told).map(|((name, value), told)| (*name, told.as_deref().unwrap_or(value))).collect();
         self.posted_notices.push(craft::ui::notices::PostedNotice::new(i18n::fmt(tl!(template), &args)).sticky());

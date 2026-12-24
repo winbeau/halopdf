@@ -160,7 +160,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
         None,
     );
     let mode = if preparing { SelectMode::Multi } else { SelectMode::None };
-    let out = List::<FieldRow>::new(tl!("Fields").to_string()).select(mode).selection(Bind::given(shown)).natural_height(true).show_items(
+    let out = List::<FieldRow>::new(tl!("Fields").to_string()).select(mode).selection(Bind::given(shown)).show_items(
         ui,
         &rows,
         &mut |key, _| {

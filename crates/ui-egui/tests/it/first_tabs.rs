@@ -495,7 +495,7 @@ fn the_tabs_are_all_in_chinese() {
     let rows = |h: &App| -> Vec<String> { h.query_all_by(|n| MENU_ROWS.contains(&n.role())).filter_map(|n| n.accesskit_node().label()).collect() };
     for (tab, opener, row) in [
         ("插入", "形状", "画直线"),
-        ("插入", "更多：注释", ""),
+        ("插入", "更多：批注", ""),
         ("插入", "更多：签名", ""),
         ("绘图", "更多：距离", "周长"),
         ("绘图", "选项", ""),

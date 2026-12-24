@@ -1366,7 +1366,7 @@ impl crate::HaloPdfApp {
     /// Keep the clicked document and field identity through the asynchronous image picker.
     pub fn choose_field_image_target(&mut self, id: halopdf_engine::DocId, name: &str, identity: Option<u64>) {
         if identity.is_some_and(|key| key >= 1u64 << 48) {
-            self.notify("The selected image field identity is invalid");
+            self.notify_tr("The selected image field identity is invalid");
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -1375,7 +1375,7 @@ impl crate::HaloPdfApp {
             let Some(generation) = self.session.get(id).map(|d| d.edit_generation()) else { return };
             self.pick_image(tl!("Select Icon"), false, move |app, ctx, _, bytes| {
                 if app.session.get(id).is_none_or(|d| d.edit_generation() != generation) {
-                    app.notify("The document changed while choosing the image; the picture was not applied");
+                    app.notify_tr("The document changed while choosing the image; the picture was not applied");
                     return;
                 }
                 let image = std::sync::Arc::new(bytes);
@@ -1393,7 +1393,7 @@ impl crate::HaloPdfApp {
                             view.document_changed(ctx, &doc.info);
                         }
                     }
-                    Err(e) => app.notify(e.to_string()),
+                    Err(e) => app.notify_error(e),
                 }
             });
         }
@@ -1416,7 +1416,7 @@ impl crate::HaloPdfApp {
         }
     }
 
-    /// Place image `bytes` in the middle of the current page and select it.
+    /// Place image `bytes` in the middle of what is seen of the current page and select it.
     pub fn add_image(&mut self, ctx: &egui::Context, name: String, bytes: Vec<u8>) {
         let Some((i, _)) = self.active_ids() else { return };
         let page = self.views[i].current();
@@ -1464,9 +1464,22 @@ impl crate::HaloPdfApp {
         Some([x, f64::from(info.height) - y])
     }
 
+    /// The middle of the part of `page` that is on screen, as [`Self::display_point`] gives a point; `None` when none of it
+    /// is.
+    fn middle_in_view(&self, page: usize) -> Option<[f64; 2]> {
+        let (index, id) = self.active_ids()?;
+        let (view, doc) = (self.views.get(index)?, self.session.get(id)?);
+        let seen = view.page_screen_rect(page)?.intersect(view.viewport_rect());
+        if !seen.is_positive() {
+            return None;
+        }
+        let (on, user) = view.session.user_point_at(view.geometry(), &doc.info, seen.center())?;
+        (on == page).then(|| self.display_point(page, user)).flatten()
+    }
+
     /// Puts the picture `bytes` of the file `name` on `page` and selects it, with its middle at `at` (as
-    /// [`Self::display_point`] gives it) or the middle of the page: however it came, as large as its resolution says and at
-    /// most half the page.
+    /// [`Self::display_point`] gives it) or in the middle of what is seen of the page: however it came, as large as its
+    /// resolution says and at most half the page.
     fn place_picture(&mut self, ctx: &egui::Context, page: usize, at: Option<[f64; 2]>, name: String, bytes: Vec<u8>) -> bool {
         match halopdf_engine::ready_picture(&name, bytes) {
             Ok(bytes) => self.place_ready_picture(ctx, page, at.map(|[x, y]| [x, y, x, y]), name, bytes),
@@ -1479,6 +1492,9 @@ impl crate::HaloPdfApp {
 
     fn place_ready_picture(&mut self, ctx: &egui::Context, page: usize, rect: Option<[f64; 4]>, name: String, bytes: Vec<u8>) -> bool {
         let Some((i, id)) = self.active_ids() else { return false };
+        // Where the user looks, and the page then stays where it is: the middle of a page larger than the window may be
+        // out of sight.
+        let rect = rect.or_else(|| self.middle_in_view(page).map(|[x, y]| [x, y, x, y]));
         let before: std::collections::HashSet<_> =
             self.session.get(id).into_iter().flat_map(|doc| doc.added()).filter(|item| item.page == page).map(|item| item.obj).collect();
         if !self.apply_edit(ctx, Edit::AddImage { page, rect, name, bytes: std::sync::Arc::new(bytes) }) {
@@ -1495,7 +1511,9 @@ impl crate::HaloPdfApp {
             Some((added, placed))
         });
         if let Some(v) = self.views.get_mut(i) {
-            v.go_to_page(page);
+            if v.page_screen_rect(page).is_none_or(|on_screen| !on_screen.intersects(v.viewport_rect())) {
+                v.go_to_page(page);
+            }
             v.session.content.selected = selection.map(|(added, _)| (page, added));
             v.session.content.select_added = v.session.content.selected;
             v.session.image_selection = selection.map(|(_, image)| crate::edit_text_ui::ImageSelection::at(page, image));

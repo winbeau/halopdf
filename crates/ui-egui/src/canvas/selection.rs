@@ -234,6 +234,24 @@ impl PageSession {
             .collect()
     }
 
+    /// Opens the box for a comment on the selected text, or for what replaces it (`replace`), in place of the selection,
+    /// whose `marks` are those of [`Self::selection_quads`]. A comment is on one page: with text on several, or none,
+    /// nothing opens and the answer is false.
+    pub(crate) fn write_on_selection(&mut self, marks: Vec<(usize, Vec<[f64; 8]>)>, replace: bool) -> bool {
+        let Ok([(page, quads)]) = <[_; 1]>::try_from(marks) else { return false };
+        let last = quads.last().copied().unwrap_or_default();
+        let at = [last[2].max(last[6]), last[1].max(last[3])];
+        self.clear_selection();
+        let kind = if replace {
+            self.comments.replace = Some(quads);
+            comments::ComposerKind::Replace
+        } else {
+            comments::ComposerKind::TextNote { quads }
+        };
+        self.comments.composer = Some(comments::Composer { page, at, kind, text: String::new(), focus: true });
+        true
+    }
+
     /// Drops the selection, with the bar and the marks that waited on it.
     pub(crate) fn clear_selection(&mut self) {
         self.text.selection = None;
@@ -345,6 +363,12 @@ impl DocView {
 
     pub(crate) fn clear_selection(&mut self) {
         self.session.clear_selection();
+    }
+
+    /// Opens the box for a comment on the selected text; false when none is selected, or text on several pages.
+    pub(crate) fn write_on_selection(&mut self, info: &DocInfo) -> bool {
+        let marks = self.session.selection_quads(info, self.view.rotation);
+        self.session.write_on_selection(marks, false)
     }
 
     /// The text selection as markup quadrilaterals in user space when all of it is on `page` and
@@ -579,19 +603,9 @@ pub(super) fn selection_bar(
         return false;
     }
     match action {
+        // Disabled across pages (above).
         SelectionAction::Note | SelectionAction::Replace => {
-            // Disabled across pages (above).
-            let Ok([(page, quads)]) = <[_; 1]>::try_from(marks) else { return false };
-            let last = quads.last().copied().unwrap_or_default();
-            let at = [last[2].max(last[6]), last[1].max(last[3])];
-            session.clear_selection();
-            let kind = if matches!(action, SelectionAction::Replace) {
-                session.comments.replace = Some(quads);
-                comments::ComposerKind::Replace
-            } else {
-                comments::ComposerKind::TextNote { quads }
-            };
-            session.comments.composer = Some(comments::Composer { page, at, kind, text: String::new(), focus: true });
+            session.write_on_selection(marks, matches!(action, SelectionAction::Replace));
         }
         SelectionAction::Markup(tool) => {
             // Every markup button carries a markup tool; anything else adds nothing.

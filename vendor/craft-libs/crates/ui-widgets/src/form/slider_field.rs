@@ -19,6 +19,8 @@ use std::ops::{Deref, RangeInclusive};
 const SHORT_RANGE: f64 = 10.0;
 const SHORT_STEP: f64 = 0.01;
 const LONG_STEP: f64 = 1.0;
+/// The least room the slider of a line as long as a text field keeps where the line gets less than that.
+const SHORTEST_TRACK: f32 = 80.0;
 
 /// How a slider field arranges its caption, number field and slider.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -340,7 +342,17 @@ impl Component for SliderField<'_> {
             self.field_width = field.x;
         }
         match self.layout {
-            SliderFieldLayout::Inline if self.field_length => Vec2::new(cx.style.width, slider.y.max(field.y)),
+            // Beside a long caption the line gives up some of its slider, never its number.
+            SliderFieldLayout::Inline if self.field_length => {
+                let least = SHORTEST_TRACK + cx.style.gap(true) + field.x;
+                let wide = match cx.proposal {
+                    Proposal::Min => least,
+                    Proposal::Width(room) => cx.style.width.min(room).max(least),
+                    Proposal::Size(room) => cx.style.width.min(room.x).max(least),
+                    _ => cx.style.width,
+                };
+                Vec2::new(wide, slider.y.max(field.y))
+            }
             SliderFieldLayout::Inline => Vec2::new(slider.x + cx.style.inline_gap + field.x, slider.y.max(field.y)),
             SliderFieldLayout::Stacked => Vec2::new(slider.x.max(cx.style.width), cx.style.row.max(field.y) + cx.gap() + slider.y),
         }

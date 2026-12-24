@@ -254,3 +254,20 @@ fn next_and_previous_go_through_the_comments() {
     press(&mut h, "Previous comment");
     assert_eq!(selected(&h), "4 at 200");
 }
+
+/// A mark for redaction is no comment to format, and Apply stays in sight.
+#[test]
+fn a_mark_for_redaction_brings_no_tab() {
+    let mut h = harness(numbered_pages(1));
+    h.set_option("ribbon-tab", "review").unwrap();
+    assert!(h.execute("redact.mark"));
+    h.run_steps(3);
+    let page = h.state().views[0].page_screen_rect(0).expect("on screen");
+    let (from, to) = (page.min + page.size() * 0.2, page.min + page.size() * 0.4);
+    crate::support::input::drag_between(&mut h, from, to, 6, Default::default(), crate::support::input::Button::Primary);
+    h.run_steps(4);
+    assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().redaction_marks(), 1);
+    assert_eq!(h.state().views[0].session.comments.primary(), Some((0, 0)), "it is selected");
+    assert!(in_front(&h, "Review") && !tabs(&h).iter().any(|tab| tab.ends_with("Format")), "{:?}", tabs(&h));
+    assert!(!button(&h, "Apply").accesskit_node().is_disabled());
+}

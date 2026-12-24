@@ -136,13 +136,20 @@ pub(crate) fn tab_label(app: &HaloPdfApp, index: usize) -> Option<String> {
 /// A snapshot's tab name from its source title, file name and marker. Pure so the
 /// tab strip, window title and picker cannot disagree with each other.
 pub(crate) fn snapshot_tab_name(title: &str, file_name: &str, snapshot: &Snapshot) -> String {
-    if title == file_name {
+    let named = |name: &str| match snapshot.kind {
+        SnapshotKind::SignedVersion => crate::i18n::fmt(tl!("{name} (signed version)"), &[("name", name)]),
+        SnapshotKind::Revision => crate::i18n::fmt(tl!("{name} (revision {n})"), &[("name", name), ("n", &snapshot.revision.to_string())]),
+    };
+    if title != file_name {
+        return named(title);
+    }
+    if file_name == snapshot.from {
         return file_name.into();
     }
-    if snapshot.kind == SnapshotKind::SignedVersion {
-        format!("{title} (signed version)")
-    } else {
-        format!("{title} (revision {})", snapshot.revision)
+    // The copy's file name says it too, but in the engine's English.
+    match snapshot.from.rsplit_once('.') {
+        Some((stem, end)) if end.eq_ignore_ascii_case("pdf") => format!("{}.{end}", named(stem)),
+        _ => named(&snapshot.from),
     }
 }
 

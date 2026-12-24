@@ -547,3 +547,18 @@ fn a_larger_size_keeps_the_same_letters_selected() {
     let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
     assert_eq!(words.split(' ').take(4).collect::<Vec<_>>(), ["The", "first", "X", "row"], "the text has the keyboard");
 }
+
+/// A size is typed over the one shown: a click used to put the caret into it, so that 24 made 1624, which was dropped
+/// without a word.
+#[test]
+fn a_size_typed_into_the_box_replaces_the_one_there() {
+    let mut h = harness();
+    let at = at(&h, PLAIN_AT, 1.0, 0.0);
+    clicks(&mut h, at, 3);
+    let field = h.get_by_role_and_label(Role::ComboBox, "Font size").rect();
+    clicks(&mut h, field.left_center() + egui::vec2(12.0, 0.0), 1);
+    h.event(egui::Event::Text("24".into()));
+    h.run_steps(3);
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert_eq!(h.get_by_role_and_label(Role::ComboBox, "Font size").value().as_deref(), Some("24"));
+}
