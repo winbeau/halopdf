@@ -1172,6 +1172,7 @@ pub(crate) fn paragraph_controls(
     doc: &halopdf_engine::Document,
     parts: &PagePartsOutput,
     geo: PageGeometry<'_>,
+    _adding_text: bool,
 ) -> Option<Edit> {
     let press = parts.press.as_ref().filter(|p| matches!(p.owner, Owner::Paragraph { .. }));
     let hovered = match parts.hovered {
