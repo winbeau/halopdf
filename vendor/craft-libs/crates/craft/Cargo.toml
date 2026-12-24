@@ -69,7 +69,6 @@ craft-xml = { workspace = true, optional = true }
 craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
 craft-dds = { workspace = true, optional = true }
-craft-cloud-ui = { workspace = true, optional = true }
 craft-xfdf = { workspace = true, optional = true }
 
 [features]
@@ -129,11 +128,6 @@ suite = [
 atomic = ["dep:craft-atomic"]
 
 cfb = ["dep:craft-cfb"]
-
-cloud-ui = ["dep:craft-cloud-ui"]
-cloud-ui-cloud = ["cloud-ui", "craft-cloud-ui/cloud"]
-cloud-ui-esign = ["cloud-ui", "craft-cloud-ui/esign"]
-cloud-ui-share = ["cloud-ui", "craft-cloud-ui/share"]
 
 cms = ["dep:craft-cms"]
 
@@ -277,10 +271,7 @@ tracked = ["dep:craft-tracked"]
 tracked-serde = ["tracked", "craft-tracked/serde"]
 
 ui-app = ["ui", "craft-ui/app"]
-ui-cloud = ["ui", "craft-ui/cloud"]
 ui-color_fonts = ["ui", "craft-ui/color_fonts"]
-ui-esign = ["ui", "craft-ui/esign"]
-ui-share = ["ui", "craft-ui/share"]
 ui-snapshot = ["ui", "craft-ui/snapshot"]
 ui-system_fonts = ["ui", "craft-ui/system_fonts"]
 ui-testing = ["ui", "craft-ui/testing"]

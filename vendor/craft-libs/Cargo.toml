@@ -36,7 +36,6 @@ craft-atomic = { path = "crates/atomic" }
 craft-cfb = { path = "crates/cfb" }
 craft-codepage = { path = "crates/codepage" }
 craft-cms = { path = "crates/cms" }
-craft-cloud-ui = { path = "crates/cloud-ui" }
 craft-color-ui = { path = "crates/color-ui" }
 craft-csv = { path = "crates/csv" }
 craft-browse = { path = "crates/browse" }

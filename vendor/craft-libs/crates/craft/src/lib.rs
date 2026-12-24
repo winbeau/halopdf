@@ -11,8 +11,6 @@ pub use craft_atomic as atomic;
 pub use craft_behavior as behavior;
 #[cfg(feature = "cfb")]
 pub use craft_cfb as cfb;
-#[cfg(feature = "cloud-ui")]
-pub use craft_cloud_ui as cloud_ui;
 #[cfg(feature = "cms")]
 pub use craft_cms as cms;
 #[cfg(feature = "codepage")]

@@ -1246,13 +1246,6 @@ name = "craft-cfb"
 version = "0.1.0"
 
 [[package]]
-name = "craft-cloud-ui"
-version = "0.1.0"
-dependencies = [
- "egui",
-]
-
-[[package]]
 name = "craft-cms"
 version = "0.1.0"
 dependencies = [
