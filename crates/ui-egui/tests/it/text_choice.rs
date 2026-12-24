@@ -332,3 +332,53 @@ fn a_format_key_on_text_that_cannot_change_says_why() {
     assert!(said(&h).contains("protected against changes"), "{:?}", said(&h));
     assert_eq!(depth(&h), 0);
 }
+
+/// Paragraphs that stand close are edited together. One of them is aligned alone when the selection is in it, and the others
+/// stay where they are; two of them when it reaches over both.
+#[test]
+fn one_of_several_paragraphs_edited_together_is_aligned_alone() {
+    let rows =
+        ["The first paragraph fills its first row", "and ends here.", "The second one stands right below, too", "long for one row.", "A third."];
+    let content = format!("BT /F1 12 Tf 14 TL 30 250 Td {}ET", rows.map(|row| format!("({row}) Tj T* ")).concat());
+    let bytes = halopdf_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 300] >>")
+        .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
+        .stream("", content.as_bytes())
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .build();
+    let mut h = selecting(opened(bytes));
+    assert_eq!(h.state().session.docs()[0].text_blocks(0).len(), 1, "one box");
+    // Where each row starts and ends.
+    let sides = |h: &App| {
+        let lines = h.state().session.docs()[0].text_lines(0);
+        rows.map(|row| lines.iter().find(|l| l.text.trim() == row).map(|l| [l.rect[0], l.rect[2]]).unwrap_or_else(|| panic!("{row:?} in {lines:?}")))
+    };
+    let before = sides(&h);
+    let near = |a: f64, b: f64| (a - b).abs() < 0.6;
+    let right = before.iter().map(|row| row[1]).fold(0.0, f64::max);
+    let centred = |row: [f64; 2]| near(row[0] - 30.0, right - row[1]);
+    let place = (30.0, 250.0 - 42.0, 12.0);
+    let word = at(&h, place, 1.0, 0.0);
+    clicks(&mut h, word, 2);
+    assert_eq!(chosen(&h).as_deref(), Some("long"));
+    assert!(enabled(&h, "Center"));
+    press(&mut h, "Center");
+    let now = sides(&h);
+    assert!(centred(now[2]) && centred(now[3]) && now[3][0] > 60.0, "{now:?}");
+    assert!([0, 1, 4].into_iter().all(|row| near(now[row][0], before[row][0]) && near(now[row][1], before[row][1])), "{now:?}");
+    assert_eq!((selected(&h).as_str(), depth(&h), on(&h, "Center")), ("long", 1, Toggled::True));
+    h.execute("edit.undo");
+    h.run_steps(4);
+    assert_eq!(sides(&h), before);
+
+    // From the end of the second one into the third.
+    assert!(h.execute("view.select_tool"));
+    read(&mut h);
+    let (from, to) = (at(&h, place, 1.0, 0.0), at(&h, (30.0, 250.0 - 56.0, 12.0), 2.0, 0.0));
+    drag(&mut h, from, to);
+    press(&mut h, "Align right");
+    let now = sides(&h);
+    assert!([2, 3, 4].into_iter().all(|row| near(now[row][1], right)), "{now:?}");
+    assert!([0, 1].into_iter().all(|row| near(now[row][0], 30.0)), "{now:?}");
+}

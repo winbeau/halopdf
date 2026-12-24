@@ -113,11 +113,13 @@ fn on_frame(b: Rect, inside: f32, upright: bool, at: Pos2) -> bool {
     if upright { !letters.y_range().contains(at.y) } else { !letters.contains(at) }
 }
 
-/// Whether `at` is at a side of the paragraph box `b`, which sets its width: beside its letters, and a hair over the first and
-/// the last one.
+/// Whether `at` is at a side of the paragraph box `b`, which sets its width: on the line there, or outside it. All that is inside
+/// is the letters', the first and the last one whole.
 pub(super) fn at_side(b: Rect, at: Pos2) -> bool {
-    let inside = (ROOM + 2.0).min(b.width() / 4.0) + 0.5;
-    b.expand(EDGE_REACH).contains(at) && !(b.left() + inside..=b.right() - inside).contains(&at.x)
+    /// Half as wide as the line is caught (screen pixels).
+    const LINE: f32 = 0.5;
+    let inside = b.shrink(LINE);
+    b.expand(EDGE_REACH).contains(at) && !(inside.left() < at.x && at.x < inside.right())
 }
 
 /// The parts of Edit text's closed paragraphs on `page`: one for each, over its box and its edges'

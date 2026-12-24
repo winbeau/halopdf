@@ -763,6 +763,18 @@ impl LineEditor {
         self.source.as_ref().is_none_or(|(block, _)| block.paragraph_in(&self.text, 0).len() == self.text.len())
     }
 
+    /// Whether the selection is in some only of the paragraphs that are edited together here, and these can be aligned alone.
+    /// Text on a scan can't, nor text that is turned.
+    pub(crate) fn aligns_alone(&self) -> bool {
+        let touched = || {
+            let (block, _) = self.source.as_ref().filter(|(block, _)| !block.invisible && block.rotation.abs() < 0.5)?;
+            let picked = selected_bytes(&self.text, &self.selection.filter(|s| !s.is_empty())?);
+            let last = self.text.get(picked.clone())?.char_indices().next_back()?.0 + picked.start;
+            Some(block.paragraph_in(&self.text, picked.start).start..block.paragraph_in(&self.text, last).end)
+        };
+        touched().is_some_and(|touched| touched != (0..self.text.len()))
+    }
+
     /// A change of its format is on the page, which has the paragraph as `now` tells.
     pub(crate) fn grew(&mut self, now: &halopdf_engine::TextEditLayout) {
         let owed = self.crowded.owed + now.lower();
@@ -991,6 +1003,11 @@ const ROOM: f32 = 2.0;
 /// A paragraph's box on screen: its text rect (user space), with a little room around it.
 pub(crate) fn paragraph_box(xf: &PageXform, info: &DocInfo, page: usize, rect: [f64; 4]) -> Rect {
     xf.user_rect(info, page, rect.map(|v| v as f32)).expand(ROOM)
+}
+
+/// The box of the paragraph `ed` on its page as a path, for an outline.
+pub(crate) fn paragraph_outline(view: &CanvasView, xf: &PageXform, info: &DocInfo, ed: &LineEditor) -> BezPath {
+    rect_path(doc_rect(view, xf.user_rect(info, ed.page, ed.source_rect).expand(ROOM)))
 }
 
 /// The width handles need the page upright (or upside down): on a quarter-turned page the

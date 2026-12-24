@@ -213,3 +213,34 @@ fn a_page_without_room_says_so_and_loses_nothing() {
     assert_eq!((rows(&h), letters(&h), depth(&h)), (larger, spelled, 1));
     assert!(h.query_by_label(NOTE).is_some(), "it still runs over");
 }
+
+/// Rows that lie on one another are read letter by letter across both, which no selection of the paragraphs alone is: they
+/// stay chosen for the next change, and for the room, which gives the selection back.
+#[test]
+fn paragraphs_that_are_read_together_stay_chosen() {
+    let content = "BT /F1 18 Tf 30 250 Td (A heading over it) Tj ET\n\
+                   BT /F1 12 Tf 15 TL 30 220 Td (The first paragraph has words enough here) Tj T* (to fill two rows of the page.) Tj ET\n\
+                   BT /F2 12 Tf 30 178 Td (Below it stands another one that says) Tj ET\n";
+    let bytes = halopdf_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 300] >>")
+        .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>")
+        .stream("", content.as_bytes())
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>")
+        .build();
+    let mut h = selecting(opened(bytes));
+    let (from, to) = (at(&h, (30.0, 250.0, 18.0), 0.1, 0.0), at(&h, (30.0, 205.0, 12.0), 13.0, 0.0));
+    drag(&mut h, from, to);
+    let taken = chosen(&h).unwrap();
+    assert!(taken.starts_with("A heading") && taken.ends_with("page."), "{taken:?}");
+    size(&mut h, "17");
+    read(&mut h);
+    assert_eq!((chosen(&h), depth(&h)), (None, 1), "read in another order");
+    assert_eq!(control(&h, "Font size").value().as_deref(), Some("17"));
+    take_offer(&mut h);
+    read(&mut h);
+    assert_apart(&h);
+    let again: String = chosen(&h).expect("the selection is back").split_whitespace().collect();
+    assert_eq!((again, depth(&h)), (taken.split_whitespace().collect::<String>(), 1));
+}

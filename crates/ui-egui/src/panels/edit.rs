@@ -416,7 +416,8 @@ impl HaloPdfApp {
         let (paragraphs, edits): (Vec<_>, Vec<_>) = paragraphs.into_iter().unzip();
         let planned = doc.plan_several(edits);
         let ahead: Vec<usize> = paragraphs.iter().map(|ed| ed.letters_ahead(&doc.text_blocks(ed.page))).collect();
-        let kept = chosen::keep(&self.views[index].session);
+        let session = &self.views[index].session;
+        let kept = chosen::keep(session).or_else(|| session.kept.clone().map(chosen::Kept::anew));
         let (edit, layouts) = match planned {
             Ok(edit) => edit,
             Err(e) => {

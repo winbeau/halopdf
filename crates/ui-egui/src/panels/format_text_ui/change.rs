@@ -264,6 +264,12 @@ pub(crate) fn give_font_file(ctx: &egui::Context, app: &mut HaloPdfApp, page: us
     true
 }
 
+/// The edit that sets the paragraphs of `ed` that its selection is in as `align` says, and leaves the others.
+pub(super) fn align_alone(ed: &LineEditor, align: TextAlign) -> Edit {
+    let paint = Paragraph { align: Some(align), ..Paragraph::default() }.paint();
+    Edit::PaintText { place: place_of(ed, None), paint: Box::new(paint) }
+}
+
 /// Gives the paragraph being formatted what was picked for it, whatever of it is selected.
 pub(crate) fn give_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, picked: &Paragraph) {
     if *picked == Paragraph::default() {
@@ -271,6 +277,17 @@ pub(crate) fn give_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, picked: 
     }
     let Some(Current { view, target, .. }) = current(app) else { return };
     match target {
+        // Of several paragraphs edited together only those with the selection are aligned.
+        Target::Paragraph(ed) if picked.align.is_some() && ed.aligns_alone() => {
+            let rest = Paragraph { align: None, ..*picked };
+            if rest != Paragraph::default() {
+                give_paragraph(ctx, app, &rest);
+            }
+            let Some(open) = app.views.get(view).and_then(|shown| shown.session.line_editor.clone()).or(Some(*ed)) else { return };
+            let ed = app.with_letters_down(ctx, view, open);
+            let edit = align_alone(&ed, picked.align.unwrap_or_default());
+            app.change_open_text(ctx, view, ed, edit);
+        }
         Target::Paragraph(ed) if !ed.over_scan() => {
             let mut ed = app.with_letters_down(ctx, view, *ed);
             let place = TextPlace { range: 0..ed.text.len(), ..painter::place(&ed, 0..0) };
@@ -284,6 +301,12 @@ pub(crate) fn give_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, picked: 
         Target::Paragraph(ed) => app.apply_line_format(ctx, view, picked.of(&ed)),
         Target::Several(all) => {
             let edit = |ed: LineEditor| {
+                if let Some(align) =
+                    picked.align.filter(|_| ed.aligns_alone() && *picked == Paragraph { align: picked.align, ..Paragraph::default() })
+                {
+                    let edit = align_alone(&ed, align);
+                    return (ed, edit);
+                }
                 let place = TextPlace { range: 0..ed.text.len(), ..painter::place(&ed, 0..0) };
                 let picked = Edit::PaintText { place, paint: Box::new(picked.paint()) };
                 (ed, picked)

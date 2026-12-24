@@ -11,7 +11,7 @@ use crate::canvas::canvas_space;
 use crate::contract::overlay::{Anchor, Dismiss, Outside, Place, PlacementChange, PlacementKind};
 use crate::contract::{
     Bind, BindMut, Common, Component, Container, ContainerProps, Cx, DragBand, HeaderRegion, Inner, Mount, NoValue, Outcome, Overlay, Pad, PopupKind,
-    Props as _, Role, Show as _, ShowContainer as _, Sizing, Trigger,
+    PaintUi, Props as _, Role, Show as _, ShowContainer as _, Sizing, Trigger,
 };
 use crate::display::Icon;
 use crate::menu::{Menu, MenuItem};
@@ -90,7 +90,7 @@ pub struct TaskBar<'a> {
     dismiss: TaskBarDismiss,
     /// The bar is compact: its members at the small control size in a tight frame with a popup's smaller corners, close
     /// to its anchor, as PdfCraft's text box bar shows Done and Discard (production's 24-point buttons in a 2-point
-    /// frame). It has a dialog's edge and shadow, which set it apart from a page of its own colour. Off by default.
+    /// frame). It has a dialog's edge, which sets it apart from a page of its own colour. Off by default.
     #[prop]
     compact: bool,
 }
@@ -285,16 +285,15 @@ impl<'a> TaskBar<'a> {
             TaskBarKind::Selection => selection_overlay(hung.map(|(rect, _)| rect), area, dismiss, side),
             TaskBarKind::Task | TaskBarKind::Fixed => layer_overlay(&held, hung, area, side, movable),
         };
-        let layer = TaskBarLayer::new(label, overlay, shows, kind);
+        let layer = TaskBarLayer { edged: compact, ..TaskBarLayer::new(label, overlay, shows, kind) };
         let mut menu = MoreMenu { words: Arc::clone(&words), offered: movable, placed: false, pick: None };
         // Only the task bar moves, so only it starts with the grip.
         let grip = movable.then(|| words.task_bar_move.clone());
         let mut shown = layer.show(ui, |ui, _| {
             // The bar is the one surface: the grip is its first member, on the members' line inside its padding.
             let bar = Bar::new(Label::Empty, BarKind::Tool).surface(SurfaceKind::Floating);
-            // A compact bar takes a popup's smaller corners, which a dialog has too, and the dialog's edge: over a white
-            // page a popup's own doesn't show in every theme.
-            let bar = if compact { bar.compact().surface(SurfaceKind::Dialog) } else { bar };
+            // A compact bar takes a popup's smaller corners and lighter shadow, as production's small frame.
+            let bar = if compact { bar.compact().surface(SurfaceKind::Popup) } else { bar };
             bar.show(ui, |ui, _| {
                 if let Some(grip) = &grip {
                     let _ = Icon::new(IconSpec::svg(IconId::new("grip"))).label(grip.clone()).show(ui);
@@ -432,6 +431,8 @@ struct TaskBarLayer {
     props: ContainerProps,
     /// Open while the bar shows; the caller shows the bar again each pass it wants it.
     open: Bind<'static, bool>,
+    /// The bar has a dialog's edge over its own: a popup's doesn't show on a white page in every theme.
+    edged: bool,
     /// Where a move by the grip ended in this pass. The layer host shows the bar under the pointer while the move
     /// runs, so the place is written once, on the drop.
     moved: Option<Rect>,
@@ -451,7 +452,7 @@ impl TaskBarLayer {
             TaskBarKind::Selection => "selection-bar",
             TaskBarKind::Fixed => "task-bar",
         };
-        TaskBarLayer { common: Common::new(), props, open: Bind::given(open), moved: None, closed: None }.label(label).id_salt(salt)
+        TaskBarLayer { common: Common::new(), props, open: Bind::given(open), edged: false, moved: None, closed: None }.label(label).id_salt(salt)
     }
 }
 
@@ -461,6 +462,18 @@ impl Component for TaskBarLayer {
     const STOPS: bool = false;
     type Style = TaskBarLayerStyle;
     type Output = TaskBarLayerOutput;
+
+    /// The bar in it casts a shadow.
+    fn paint_outset(tokens: &crate::style::UiTokens) -> f32 {
+        let reach = |shadow: craft_theme::Elevation| shadow.offset[0].abs().max(shadow.offset[1].abs()) + shadow.blur + shadow.spread;
+        reach(tokens.elevation.popup).max(reach(tokens.elevation.floating))
+    }
+
+    fn paint_over(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
+        if self.edged {
+            ui.draw().surface_edge(cx.rect, SurfaceKind::Dialog);
+        }
+    }
 
     fn style(_: &StyleCx<'_>, _: TaskBarLayerStyleKey) -> TaskBarLayerStyle {
         TaskBarLayerStyle::default()

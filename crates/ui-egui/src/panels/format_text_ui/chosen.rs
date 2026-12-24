@@ -41,6 +41,9 @@ pub(crate) struct Kept {
     page: usize,
     letters: String,
     range: Range<usize>,
+    /// The page is read, and has its letters in another order: text that runs over other text is read together with it. No
+    /// selection takes them then, and the paragraphs stay chosen without one.
+    lost: bool,
 }
 
 /// Where the glyphs of a page's text layer are in its paragraphs, for the document as it was when it was worked out.
@@ -108,8 +111,16 @@ pub(crate) fn follow(app: &mut HaloPdfApp, held: bool) {
                 session.kept = Some(kept);
                 return;
             }
+            Some(_) if kept.lost => {
+                session.kept = Some(kept);
+                return;
+            }
             Some(text) => {
                 session.text.selection = again(&kept, text);
+                if session.text.selection.is_none() {
+                    session.kept = Some(Kept { lost: true, ..kept });
+                    return;
+                }
                 if let Some(choice) = session.chosen.as_mut() {
                     choice.selection = session.text.selection;
                 }
@@ -202,7 +213,19 @@ pub(crate) fn keep(session: &PageSession) -> Option<Kept> {
     let letters: Vec<(usize, char)> = letters_of(text).collect();
     let from = letters.partition_point(|(glyph, _)| *glyph < anchor.min(head));
     let to = letters.partition_point(|(glyph, _)| *glyph <= anchor.max(head));
-    Some(Kept { page: selection.page, letters: letters.into_iter().map(|(_, c)| c).collect(), range: from..to })
+    Some(Kept { page: selection.page, letters: letters.into_iter().map(|(_, c)| c).collect(), range: from..to, lost: false })
+}
+
+impl Kept {
+    /// To be looked for again on the page as it is read next.
+    pub(crate) fn anew(self) -> Self {
+        Kept { lost: false, ..self }
+    }
+
+    /// Whether the letters are chosen without a selection that shows them.
+    pub(crate) fn is_lost(&self) -> bool {
+        self.lost
+    }
 }
 
 impl Choice {

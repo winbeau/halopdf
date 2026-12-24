@@ -232,7 +232,7 @@ impl Target {
                 let selection = draft.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&draft.text, s));
                 Some(Paragraphs { text: &draft.text, selection, tidy: true, one: false })
             }
-            // Each is aligned as a whole.
+            // Each is aligned as a whole, or what is selected of its paragraphs.
             Target::Several(all) => all.first().map(|ed| Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false, one: true }),
             Target::Added { .. } | Target::Armed(_) => None,
         }
@@ -505,7 +505,7 @@ pub(crate) fn values(target: &Target, format: &Format, sources: &[(String, Strin
 
 /// The controls `target` can't apply, each with why: underline, line and paragraph spacing and scale for added text; bold and
 /// italic when added text uses an explicit document font; superscript and subscript for text that is not open for typing;
-/// alignment while a part of a paragraph is selected.
+/// alignment of a part of the paragraphs of a scan.
 pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, &'static str)> {
     let not_yet = tl!("This isn't available for the selected text yet");
     let mut out = Vec::new();
@@ -527,8 +527,11 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, &'static str)>
     if paragraphs.is_none() {
         out.extend([(FormatControl::Superscript, not_yet), (FormatControl::Subscript, not_yet)]);
     }
-    let part_of_several = |ed: &LineEditor| part_of(ed).is_some_and(|part| !part.is_empty()) && !ed.is_one_paragraph();
-    if paragraphs.is_some_and(|p| !p.tidy && p.selected().is_some()) || target.paragraphs_of_page().iter().any(part_of_several) {
+    let part_of_several = |ed: &LineEditor| part_of(ed).is_some_and(|part| !part.is_empty()) && !ed.is_one_paragraph() && !ed.aligns_alone();
+    let alone = |ed: &LineEditor| ed.aligns_alone();
+    if paragraphs.is_some_and(|p| !p.tidy && p.selected().is_some() && !target.paragraphs_of_page().iter().any(alone))
+        || target.paragraphs_of_page().iter().any(part_of_several)
+    {
         out.push((FormatControl::Align, not_yet));
     }
     out
@@ -861,7 +864,17 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, targ
     if changes.is_empty() {
         return;
     }
+    // An alignment is for the paragraphs that the selection is in, of those that are edited together.
+    let align = match changes.as_slice() {
+        [FormatTextChange::Paragraph(ParagraphChange::Align(align))] => Some(engine_align(*align)),
+        _ => None,
+    };
     match target {
+        Target::Paragraph(ed) if align.is_some() && ed.aligns_alone() => {
+            let ed = app.with_letters_down(ctx, view, *ed);
+            let edit = change::align_alone(&ed, align.unwrap_or_default());
+            app.change_open_text(ctx, view, ed, edit);
+        }
         Target::Paragraph(mut ed) => {
             if apply_paragraph(app, &mut ed, &changes) {
                 app.format_open_text(ctx, view, *ed);
@@ -874,7 +887,13 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, targ
                 app.pick_files(crate::files::FilePurpose::TextFont { page: ed.page }, false);
                 return;
             }
-            let changed = all.into_iter().filter_map(|mut ed| apply_paragraph(app, &mut ed, &changes).then(|| ed.with_its_edit()));
+            let changed = all.into_iter().filter_map(|mut ed| match align.filter(|_| ed.aligns_alone()) {
+                Some(align) => {
+                    let edit = change::align_alone(&ed, align);
+                    Some((ed, edit))
+                }
+                None => apply_paragraph(app, &mut ed, &changes).then(|| ed.with_its_edit()),
+            });
             let changed = changed.collect();
             app.format_several(ctx, view, changed);
         }

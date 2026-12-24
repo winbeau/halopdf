@@ -201,6 +201,33 @@ fn a_paragraphs_first_letter_is_not_its_edge() {
     assert_eq!((selected(&h).as_str(), depth(&h)), ("so that", 0));
 }
 
+/// All of the first and the last letter is text, to its very edge: a drag from there selects, and the caret can be put there.
+/// The width is set from the line around the letters.
+#[test]
+fn the_edges_of_the_letters_are_text() {
+    let mut h = harness();
+    let row = at(&h, ROWS_AT, 0.0, 0.0);
+    let letters = blocks(&h).into_iter().find(|block| block.rows.len() == 3).unwrap().rect;
+    let r = h.state().views[0].page_screen_rect(0).unwrap();
+    let side = |x: f64| r.left() + x as f32 * r.width() / 400.0;
+    let (first, last) = (egui::pos2(side(letters[0]) + 0.5, row.y), egui::pos2(side(letters[2]) - 0.5, row.y));
+    for edge in [first, last] {
+        h.hover_at(edge + vec2(0.0, 40.0));
+        h.run_steps(2);
+        assert_eq!(cursor(&mut h, edge), CursorIcon::Text, "{edge:?}");
+    }
+    // Behind "The first row".
+    let to = at(&h, ROWS_AT, 5.55, 0.0);
+    drag(&mut h, first, to);
+    assert_eq!((selected(&h).as_str(), depth(&h)), ("The first row", 0));
+    let mut h = harness();
+    let line = egui::pos2(side(letters[2]) + 2.0, row.y);
+    assert_eq!(cursor(&mut h, line), CursorIcon::ResizeHorizontal);
+    drag(&mut h, line, line - vec2(60.0, 0.0));
+    let now = blocks(&h).into_iter().find(|block| block.editor_text.starts_with("The first")).unwrap().rect;
+    assert!(now[2] < letters[2] - 10.0 && (now[0] - letters[0]).abs() < 0.5, "narrower: {letters:?}, {now:?}");
+}
+
 /// A scan: its picture with the words that were recognized in it unseen over it, and a printed row beside it.
 fn scan() -> App {
     let page =

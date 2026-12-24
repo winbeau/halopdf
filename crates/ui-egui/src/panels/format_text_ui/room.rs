@@ -3,6 +3,8 @@
 
 use craft::pages::ui::PageBody;
 use craft::theme::variant::Tone;
+use craft::ui::canvas_controls::SelectionOutline;
+use craft::ui::contract::Show as _;
 use halopdf_engine::{Document, Edit};
 
 use super::chosen::{self, Chosen};
@@ -28,8 +30,17 @@ impl FormatStep {
 /// with the button that makes room. An open paragraph has the note at its box.
 pub(crate) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSession, doc: &Document, geo: PageGeometry<'_>) {
     let Some(Chosen::Text(all)) = chosen::shown(session, doc.edit_generation()) else { return };
+    // Letters read in another order have no selection that shows them: their paragraphs are framed.
+    let framed = session.kept.as_ref().is_some_and(chosen::Kept::is_lost);
+    if framed && let Some(xf) = all.first().and_then(|ed| session.page_xform(ed.page, geo)) {
+        let boxes: Vec<_> = all.iter().map(|ed| crate::edit_text_ui::paragraph_outline(&body.view, &xf, &doc.info, ed)).collect();
+        let _ = SelectionOutline::solid(tl!("Selection"), &boxes).show_at(ui, xf.rect.intersect(body.rect));
+    }
     let (over_text, over_drawing) = all.iter().map(LineEditor::runs_over).fold((false, false), |a, b| (a.0 || b.0, a.1 || b.1));
     if !(over_text || over_drawing) || session.line_editor.is_some() {
+        if framed && pressed_off(ui, body.rect, None) {
+            (session.kept, session.chosen) = (None, None);
+        }
         return;
     }
     let Some(page) = all.first().map(|ed| ed.page) else { return };
@@ -44,8 +55,17 @@ pub(crate) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSes
         tl!("This text runs over what is drawn below or beside it.")
     };
     let upright = doc.info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0);
-    let (_, taken) = editor_notes(ui, live, geo.viewport, &[(Tone::Warn, why)], upright.then(|| tl!("Move what is below down")));
+    let (card, taken) = editor_notes(ui, live, geo.viewport, &[(Tone::Warn, why)], upright.then(|| tl!("Move what is below down")));
     session.wants_room |= taken;
+    if framed && pressed_off(ui, body.rect, card) {
+        (session.kept, session.chosen) = (None, None);
+    }
+}
+
+/// Whether a press on the page beside `card`, or Escape, puts away what is chosen there.
+fn pressed_off(ui: &egui::Ui, page: egui::Rect, card: Option<egui::Rect>) -> bool {
+    let beside = |at: egui::Pos2| page.contains(at) && !card.is_some_and(|card| card.contains(at));
+    ui.input(|i| i.pointer.primary_pressed() && i.pointer.interact_pos().is_some_and(beside) || i.key_pressed(egui::Key::Escape))
 }
 
 /// Makes the last change of format of view `view` again where the note's button asked for that, with room below. Where there is
@@ -68,7 +88,7 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
     };
     let open = app.views[view].session.line_editor.is_some();
     let session = &app.views[view].session;
-    let kept = chosen::keep(session).or_else(|| session.kept.clone());
+    let kept = chosen::keep(session).or_else(|| session.kept.clone().map(chosen::Kept::anew));
     // One step for both: the change goes, and comes again with room.
     if app.session.undo(id).is_err() {
         return;
