@@ -54,7 +54,6 @@ epaint-0-37-0 = { package = "epaint", version = "=0.37.0", default-features = fa
 epaint_default_fonts-0-37-0 = { package = "epaint_default_fonts", version = "=0.37.0", default-features = false, features = ["default", "monochrome_emoji_fonts"] }
 errno-0-3-14 = { package = "errno", version = "=0.3.14", default-features = false, features = ["default", "std"] }
 flate2-1-1-10 = { package = "flate2", version = "=1.1.10", default-features = false, features = ["any_impl", "any_zlib", "default", "miniz_oxide", "runtime_detection", "rust_backend", "zlib-rs"] }
-font-types-0-12-5 = { package = "font-types", version = "=0.12.5", default-features = false, features = ["bytemuck", "serde", "std"] }
 getrandom-0-4-3 = { package = "getrandom", version = "=0.4.3", default-features = false, features = ["std", "sys_rng"] }
 glutin-0-32-3 = { package = "glutin", version = "=0.32.3", default-features = false, features = ["egl", "glutin_egl_sys", "glutin_glx_sys", "glutin_wgl_sys", "glx", "libloading", "wayland", "wayland-sys", "wgl", "windows-sys", "x11", "x11-dl"] }
 glutin-winit-0-5-0 = { package = "glutin-winit", version = "=0.5.0", default-features = false, features = ["egl", "glx", "wayland", "wgl", "x11"] }
