@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "1d70f11c0c01ed928031edd7ba18ce6ea740b6c321795ec39291fdbb2d820b25"
+sha256 = "a8df9c79f74ae81443ae77a54e79368f49b894b67042d15d4f9a0e3bd1ad026c"
 
 [[document]]
 source = "licenses/edit-session/LICENSE-MIT"
@@ -31,6 +31,13 @@ licences = ["Apache-2.0"]
 destination = "licenses/edit-session/LICENSE-APACHE"
 sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 origin = "https://static.crates.io/crates/edit-session/edit-session-1.0.0.crate#LICENSE-APACHE"
+
+[[document]]
+source = "licenses/craft-libs/LICENSE-MIT"
+licences = ["MIT"]
+destination = "licenses/craft-libs/LICENSE-MIT"
+sha256 = "2f42c0cafc8ad394d91373fe1f342aee5453850b151a51405c68cae9ada86d26"
+origin = "https://github.com/storytold/craft-libs/blob/main/LICENSE-MIT"
 
 [[document]]
 source = "licenses/pptx-precise-mac/LICENSE"

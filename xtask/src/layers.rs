@@ -42,8 +42,21 @@ pub const TABLE: &[(&str, Class)] = &[
     ("cmap", Class::Standalone(0)),
     ("jbig2", Class::Standalone(0)),
     ("syntax", Class::Standalone(0)),
+    // What the office formats are made of (from craft-libs), used by PDF features that read XML or write packages too.
+    ("zip", Class::Standalone(0)),
+    ("xml", Class::Standalone(0)),
+    ("codepage", Class::Standalone(0)),
     // L1 object layer
     ("cos", Class::Standalone(1)),
+    // Office documents (from craft-libs), below the exports: each at the lowest layer its dependencies allow
+    ("opc", Class::Layer(1)),
+    ("math", Class::Layer(1)),
+    ("drawingml", Class::Layer(1)),
+    ("wordmodel", Class::Layer(2)),
+    ("pptx", Class::Layer(2)),
+    ("flow", Class::Layer(3)),
+    ("docx", Class::Layer(3)),
+    ("rtf", Class::Layer(3)),
     // L2 core model
     ("content", Class::Layer(2)),
     ("model", Class::Layer(2)),
@@ -109,6 +122,8 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("cmap", "postscript"),
     ("syntax", "jbig2"),
     ("render", "raster"),
+    // RTF is read into and written from the flow model, and `export` (L4) needs it a layer below itself.
+    ("rtf", "flow"),
     ("redact", "edit"),
     ("audit", "edit"),
     ("a11y", "preflight"),

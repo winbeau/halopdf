@@ -177,6 +177,51 @@ debug = false
 opt-level = 2
 debug = false
 
+# So do the office crates: their tests read and write thousands of documents.
+[profile.dev.package.halopdf-xml]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-zip]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-codepage]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-opc]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-math]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-drawingml]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-wordmodel]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-flow]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-docx]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-pptx]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-rtf]
+opt-level = 2
+debug = false
+
 [profile.dev.package.halopdf-ui-egui]
 incremental = true
 
