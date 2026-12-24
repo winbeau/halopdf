@@ -1,7 +1,6 @@
 //! The catalog: every installed face, found by any of its names, loaded once.
 
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock, Weak};
@@ -100,15 +99,6 @@ pub struct FontData {
     pub index: u32,
 }
 
-/// A loaded face ([`Catalog::load_family`]).
-#[derive(Clone, Debug)]
-pub struct LoadedFace {
-    /// The face.
-    pub info: FaceInfo,
-    /// Its data.
-    pub data: FontData,
-}
-
 /// A face the scan can't find again, as an alias records it.
 #[derive(Clone, Debug)]
 enum Alias {
@@ -129,8 +119,6 @@ struct Index {
     by_family: HashMap<String, Vec<usize>>,
     aliases: HashMap<String, Vec<Alias>>,
     postscript: HashMap<String, usize>,
-    /// A hash of each family's faces by lowercase name, for [`Catalog::changes_since`].
-    signatures: HashMap<String, u64>,
 }
 
 impl Index {
@@ -185,33 +173,7 @@ impl Index {
         }
         families.sort_by_cached_key(|f| (f.to_lowercase(), f.clone()));
         let infos: Arc<[FaceInfo]> = faces.iter().map(|f| f.info.clone()).collect();
-        let mut index = Self { faces, infos, families: families.into(), by_family, aliases, postscript, signatures: HashMap::new() };
-        index.signatures = index.family_signatures();
-        index
-    }
-
-    fn family_signatures(&self) -> HashMap<String, u64> {
-        self.by_family
-            .iter()
-            .map(|(key, faces)| {
-                let mut h = DefaultHasher::new();
-                for f in faces.iter().filter_map(|i| self.face(*i)) {
-                    let i = &f.info;
-                    (&i.family, &i.style, &i.postscript_name, &i.path, i.index, i.blob, i.source, i.italic).hash(&mut h);
-                    (i.weight.to_bits(), i.width.to_bits()).hash(&mut h);
-                    for (tag, value) in &i.variations {
-                        (tag, value.to_bits()).hash(&mut h);
-                    }
-                }
-                (key.clone(), h.finish())
-            })
-            .collect()
-    }
-
-    /// The name of the family with lowercase name `key`.
-    fn family_named(&self, key: &str) -> Option<&str> {
-        let i = *self.by_family.get(key)?.first()?;
-        self.face(i).map(|f| f.info.family.as_str())
+        Self { faces, infos, families: families.into(), by_family, aliases, postscript }
     }
 
     fn face(&self, i: usize) -> Option<&Face> {
@@ -282,67 +244,6 @@ impl Index {
     }
 }
 
-/// How many changes of the family set the history keeps ([`Catalog::changes_since`]).
-const HISTORY_CHANGES: usize = 64;
-/// How many family names the history holds in all. A change naming more (the first scan of a
-/// large system) clears the history.
-const HISTORY_NAMES: usize = 4096;
-
-/// How a family changed between two indexes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Change {
-    Added,
-    Removed,
-    Changed,
-}
-
-/// A family's lowercase name, its name and how it changed.
-type FamilyChange = (String, String, Change);
-
-/// The families each recent generation added, removed or changed.
-#[derive(Default)]
-struct History {
-    /// Each generation that changed a family, oldest first.
-    changes: VecDeque<(u64, Vec<FamilyChange>)>,
-    names: usize,
-    /// The oldest generation [`Catalog::changes_since`] can start from: the history holds every
-    /// change after it.
-    floor: u64,
-}
-
-impl History {
-    fn record(&mut self, generation: u64, old: &Index, new: &Index) {
-        let mut changes = Vec::new();
-        for (key, sig) in &new.signatures {
-            let change = match old.signatures.get(key) {
-                None => Change::Added,
-                Some(old) if old != sig => Change::Changed,
-                Some(_) => continue,
-            };
-            changes.push((key.clone(), new.family_named(key).unwrap_or(key).to_owned(), change));
-        }
-        for key in old.signatures.keys().filter(|k| !new.signatures.contains_key(*k)) {
-            changes.push((key.clone(), old.family_named(key).unwrap_or(key).to_owned(), Change::Removed));
-        }
-        if changes.is_empty() {
-            return;
-        }
-        if changes.len() > HISTORY_NAMES {
-            self.changes.clear();
-            self.names = 0;
-            self.floor = generation;
-            return;
-        }
-        self.names += changes.len();
-        self.changes.push_back((generation, changes));
-        while self.changes.len() > HISTORY_CHANGES || self.names > HISTORY_NAMES {
-            let Some((generation, changes)) = self.changes.pop_front() else { break };
-            self.names -= changes.len();
-            self.floor = generation;
-        }
-    }
-}
-
 /// A style name as compared: normalized, with no style meaning `Regular`.
 fn style_key(style: &str) -> String {
     let ns = norm(style);
@@ -351,7 +252,6 @@ fn style_key(style: &str) -> String {
 
 /// What the catalog reads besides the platform's font folders.
 struct Config {
-    app_dirs: Vec<PathBuf>,
     listers: Vec<Lister>,
     font_service: bool,
 }
@@ -368,19 +268,6 @@ struct ScanState {
     files: HashMap<PathBuf, Cached>,
 }
 
-/// What a change check compares with.
-#[derive(Default)]
-struct Stamp {
-    app_dirs: Vec<PathBuf>,
-    /// Every folder the scan listed, and the folders holding the files listers named, with their
-    /// modification times (`None`: missing).
-    dirs: Vec<(PathBuf, Option<SystemTime>)>,
-    /// The font store's folders among `dirs`.
-    store_dirs: Vec<(PathBuf, Option<SystemTime>)>,
-    /// The fonts registered with Windows.
-    registered: Vec<PathBuf>,
-}
-
 #[derive(Default)]
 struct Added {
     faces: Vec<Face>,
@@ -388,16 +275,11 @@ struct Added {
     next_blob: u64,
 }
 
-/// A family's faces, loaded once ([`Catalog::load_family`]).
-type FamilyLoad = Arc<OnceLock<Arc<[LoadedFace]>>>;
-
 /// The installed fonts: the platform's font folders, the files its font service knows, the font
-/// store and the app's own folders, plus faces added from files or bytes.
+/// store, plus faces added from files or bytes.
 ///
 /// The first scan runs on first use or on a background thread ([`Catalog::scan_in_background`]);
 /// lookups wait for it. Lookups read an immutable snapshot, so they never wait for a rescan.
-/// Each family's files load once ([`Catalog::load_family`]): other threads asking for the same
-/// family wait for that load, other families load at the same time.
 pub struct Catalog {
     id: u64,
     env: FontEnv,
@@ -407,12 +289,8 @@ pub struct Catalog {
     /// The first scan was started on a background thread.
     scanning: AtomicBool,
     scan: Mutex<ScanState>,
-    stamp: Mutex<Stamp>,
     generation: AtomicU64,
-    /// Locked while [`Catalog::publish`] moves the generation on, so it and the history agree.
-    history: Mutex<History>,
     added: Mutex<Added>,
-    loaded: Mutex<HashMap<String, FamilyLoad>>,
     /// The bytes of each file read, while a face of it is loaded. A file's own lock is held while it is read, so faces of
     /// one collection loading on several threads read it once and share the bytes.
     files: Mutex<HashMap<PathBuf, FileSlot>>,
@@ -425,10 +303,6 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn modified(path: &Path) -> Option<SystemTime> {
-    std::fs::metadata(path).and_then(|m| m.modified()).ok()
-}
-
 impl Catalog {
     /// A catalog of the fonts installed on the system `env` describes, the font store, and the
     /// files the platform's font service lists (with the `system` feature).
@@ -437,16 +311,13 @@ impl Catalog {
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             env,
-            config: RwLock::new(Config { app_dirs: Vec::new(), listers: Vec::new(), font_service: cfg!(feature = "system") }),
+            config: RwLock::new(Config { listers: Vec::new(), font_service: cfg!(feature = "system") }),
             index: RwLock::new(Arc::new(Index::default())),
             ready: OnceLock::new(),
             scanning: AtomicBool::new(false),
             scan: Mutex::new(ScanState::default()),
-            stamp: Mutex::new(Stamp::default()),
             generation: AtomicU64::new(0),
-            history: Mutex::new(History::default()),
             added: Mutex::new(Added::default()),
-            loaded: Mutex::new(HashMap::new()),
             files: Mutex::new(HashMap::new()),
         }
     }
@@ -542,12 +413,9 @@ impl Catalog {
     }
 
     fn publish(&self, index: Index) {
-        let mut history = lock(&self.history);
-        let new = Arc::new(index);
-        let old = std::mem::replace(&mut *self.index.write().unwrap_or_else(PoisonError::into_inner), Arc::clone(&new));
-        lock(&self.loaded).clear();
-        let generation = self.generation.fetch_add(1, Ordering::AcqRel) + 1;
-        history.record(generation, &old, &new);
+        let mut shown = self.index.write().unwrap_or_else(PoisonError::into_inner);
+        *shown = Arc::new(index);
+        self.generation.fetch_add(1, Ordering::AcqRel);
     }
 
     /// The family names, sorted ignoring case. Private system families are among them ([`is_private_family`]): a
@@ -674,47 +542,33 @@ impl Catalog {
 
     fn scan_now(&self, refresh: bool) {
         let mut state = lock(&self.scan);
-        let (app_dirs, listers, service) = {
+        let (listers, service) = {
             let c = self.read_config();
-            (c.app_dirs.clone(), c.listers.clone(), c.font_service)
+            (c.listers.clone(), c.font_service)
         };
         let ignore_case = self.env.os == Os::Windows;
         let mut roots: Vec<(PathBuf, Source)> = font_dirs(&self.env).into_iter().map(|d| (d, Source::System)).collect();
         roots.extend(font_store_dir(&self.env).map(|d| (d, Source::Store)));
-        roots.extend(app_dirs.iter().map(|d| (d.clone(), Source::App)));
 
         let mut named: Vec<PathBuf> = Vec::new();
-        let mut registered = Vec::new();
         if service {
             named.extend(crate::system::font_files(refresh));
             if self.env.os == Os::Windows {
-                registered = crate::registry::registered_font_files();
-                named.extend(registered.iter().cloned());
+                named.extend(crate::registry::registered_font_files());
             }
         }
         for lister in &listers {
             named.extend(lister());
         }
 
-        let mut walk = Walk { ignore_case, seen_dirs: HashSet::new(), seen_files: HashSet::new(), entries: 0, dirs: Vec::new(), files: Vec::new() };
-        let mut store_dirs = Vec::new();
+        let mut walk = Walk { ignore_case, seen_dirs: HashSet::new(), seen_files: HashSet::new(), entries: 0, files: Vec::new() };
         for (root, source) in &roots {
-            let first = walk.dirs.len();
             walk.dir(root, *source, 0);
-            if *source == Source::Store {
-                store_dirs.extend(walk.dirs.iter().skip(first).cloned());
-            }
         }
-        let mut parents = HashSet::new();
         for file in named {
             if file.is_dir() {
                 walk.dir(&file, Source::System, 0);
                 continue;
-            }
-            if let Some(parent) = file.parent()
-                && parents.insert(parent.to_path_buf())
-            {
-                walk.dirs.push((parent.to_path_buf(), modified(parent)));
             }
             walk.file(file, Source::System, true);
         }
@@ -742,7 +596,6 @@ impl Catalog {
         state.files = files;
         drop(state);
 
-        *lock(&self.stamp) = Stamp { app_dirs, dirs: walk.dirs, store_dirs, registered };
         if unchanged {
             return;
         }
@@ -758,7 +611,6 @@ struct Walk {
     seen_dirs: HashSet<PathBuf>,
     seen_files: HashSet<PathBuf>,
     entries: usize,
-    dirs: Vec<(PathBuf, Option<SystemTime>)>,
     /// Each file with where it was found and whether a lister named it.
     files: Vec<(PathBuf, Source, bool)>,
 }
@@ -774,8 +626,6 @@ impl Walk {
         if !self.seen_dirs.insert(key) {
             return;
         }
-        // Stamped before it is listed: a font installed meanwhile changes it after this.
-        self.dirs.push((dir.to_path_buf(), modified(dir)));
         let Ok(entries) = std::fs::read_dir(dir) else { return };
         let mut paths: Vec<(PathBuf, bool)> = Vec::new();
         for e in entries.flatten() {

@@ -1248,12 +1248,8 @@ name = "craft-font-catalog"
 version = "0.1.0"
 dependencies = [
  "fontique",
- "harfrust 0.13.3",
- "kurbo 0.13.1",
  "skrifa 0.47.0",
  "thiserror 2.0.21",
- "unicode-bidi",
- "unicode-segmentation",
  "windows-registry",
 ]
 
@@ -1403,7 +1399,6 @@ dependencies = [
  "clipboard-win",
  "core-graphics2",
  "craft-host",
- "craft-i18n",
  "craft-theme",
  "futures-lite",
  "halopdf-atomic",
@@ -1484,7 +1479,6 @@ dependencies = [
  "halopdf-atomic",
  "log",
  "serde",
- "serde_json",
  "toml",
  "toml_edit",
  "web-sys",
@@ -1709,7 +1703,6 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "raw-window-handle",
- "serde",
  "serde_json",
  "wayland-client",
  "winsafe",
@@ -2426,7 +2419,7 @@ dependencies = [
  "emath",
  "epaint_default_fonts",
  "font-types",
- "harfrust 0.12.0",
+ "harfrust",
  "log",
  "nohash-hasher",
  "parking_lot",
@@ -3520,7 +3513,7 @@ dependencies = [
  "craft-fonts-build",
  "craft-pdf",
  "halopdf-cos",
- "harfrust 0.12.0",
+ "harfrust",
  "skrifa 0.44.0",
  "unicode-bidi",
 ]
@@ -4057,19 +4050,6 @@ dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
  "read-fonts 0.41.0",
- "smallvec",
-]
-
-[[package]]
-name = "harfrust"
-version = "0.13.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "948d0741125ba89cd3e1c23e5642415b6ade7e1d29d67ba25fb925b533e989d6"
-dependencies = [
- "bitflags 2.13.2",
- "bytemuck",
- "once_cell",
- "read-fonts 0.43.3",
  "smallvec",
 ]
 
@@ -6572,17 +6552,6 @@ name = "read-fonts"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
-dependencies = [
- "bytemuck",
- "font-types",
- "once_cell",
-]
-
-[[package]]
-name = "read-fonts"
-version = "0.43.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "005c8acf251756c478b0bf402885bfd88a1476020c4c7e6060edc1aa68da38ea"
 dependencies = [
  "bytemuck",
  "font-types",

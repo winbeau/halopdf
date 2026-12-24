@@ -1,5 +1,4 @@
-//! The app's log: `log::` records go to standard error and to a log file a bug report can attach,
-//! and [`crash`] writes panics to a crash log.
+//! The app's log: `log::` records go to standard error and to a log file a bug report can attach.
 //!
 //! A launch from a desktop menu has no terminal, so without the file every `log::warn!` (a GPU
 //! fallback, a lost device, a panicked worker) is gone. The file is `<dir>/<app>.log` in a
@@ -20,18 +19,14 @@
 //! ```ignore
 //! const NAMES: LogNames = LogNames::new("photocraft");
 //! let logger = craft_platform::logs::install(NAMES);
-//! logs::crash::install("PhotoCraft", VERSION, None);
 //! // after argument parsing, once the settings directory is known:
 //! if let (Some(logger), Some(dir)) = (logger, config_dir()) {
 //!     match logger.attach_dir(&dir.join("logs")) {
 //!         Ok(path) => log::info!("PhotoCraft {version}, log file {}", path.display()),
 //!         Err(e) => log::warn!("no log file: {e}"),
 //!     }
-//!     logs::crash::install("PhotoCraft", VERSION, Some(dir.join("logs")));
 //! }
 //! ```
-
-pub mod crash;
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs::{File, OpenOptions, TryLockError};

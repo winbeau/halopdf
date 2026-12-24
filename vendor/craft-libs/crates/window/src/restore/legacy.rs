@@ -84,23 +84,3 @@ fn escaped(text: &str, from: usize) -> (String, usize) {
     }
     (s, text.len())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn settings(width: f32, height: f32) -> String {
-        format!("(outer_position_pixels:Some((x:200.0,y:200.0)),inner_size_points:Some((x:{width:.1},y:{height:.1})))")
-    }
-
-    /// Closing a minimized window stored egui's floor, and the next start reopened at it in the screen's corner.
-    #[test]
-    fn a_window_at_eguis_floor_restores_no_size() {
-        assert!(eframe_window_settings(&settings(64.0, 64.0), 1.0).is_none(), "the floor in both directions");
-        assert!(eframe_window_settings(&settings(10.0, 0.0), 1.0).is_none(), "under the floor in both directions");
-        assert!(eframe_window_settings(&settings(64.0, 820.0), 1.0).is_some(), "a narrow window someone chose stays");
-        assert!(eframe_window_settings(&settings(820.0, 64.0), 1.0).is_some(), "a short window someone chose stays");
-        let app_ron = format!("{{\"window\": {:?}}}", settings(64.0, 64.0));
-        assert!(eframe_app_ron(&app_ron).is_none(), "the app.ron reader refuses it too");
-    }
-}

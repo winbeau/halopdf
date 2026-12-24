@@ -214,8 +214,6 @@ mod tests {
 
     use super::*;
 
-    const APP: AppInfo = AppInfo { id: "test", name: "Test", version: "1.0" };
-
     /// A write to a path set with `failing_writes` returns the refused-write error and keeps what the path held; every
     /// other path writes: a refusal that wrote anyway, or that refused every path, would test a failed save on the
     /// wrong path.
@@ -273,15 +271,5 @@ mod tests {
             let _ = std::fs::remove_file(&on_disk);
             let _ = std::fs::remove_dir(&dir);
         }
-    }
-
-    #[cfg(feature = "ui")]
-    #[test]
-    fn installed_host_survives_a_memory_reset() {
-        let ctx = egui::Context::default();
-        assert!(Host::try_of_ctx(&ctx).is_none());
-        Host::builder(APP).lang(Lang::PSEUDO).install(&ctx);
-        ctx.memory_mut(|m| *m = Default::default());
-        assert_eq!(Host::try_of_ctx(&ctx).map(|h| h.lang()), Some(Lang::PSEUDO));
     }
 }

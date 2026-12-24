@@ -1,6 +1,5 @@
-//! The autosave timer and its interval choices.
+//! The autosave timer.
 
-use serde::Deserialize;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -53,6 +52,17 @@ impl Autosave {
     /// `None` turns autosave off (PhotoCraft's `fileHandling.autosave = false`).
     pub fn new(interval: Option<Duration>) -> Self {
         Self { interval, next: None, saved: HashMap::new(), in_flight: HashMap::new(), due_now: false, pending: false }
+    }
+
+    /// A changed preference; the next deadline moves to now plus the new interval.
+    ///
+    /// The clock restarts at the next [`due`](Self::due) call, which is the caller's "now"; an
+    /// unchanged interval leaves it running.
+    pub fn set_interval(&mut self, interval: Option<Duration>) {
+        if self.interval != interval {
+            self.interval = interval;
+            self.next = None;
+        }
     }
 
     /// Makes the next [`due`](Self::due) call autosave every dirty document that has no autosave

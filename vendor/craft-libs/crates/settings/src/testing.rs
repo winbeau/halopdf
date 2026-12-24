@@ -25,6 +25,11 @@ impl MemoryFiles {
         Self::default()
     }
 
+    /// The text last written to `path`; `None` when nothing was.
+    pub fn text(&self, path: &Path) -> Option<String> {
+        self.files().get(path).cloned()
+    }
+
     /// While `fail` is on, every write and backup fails with an I/O error and keeps the old text.
     pub fn fail_writes(&self, fail: bool) {
         self.fail_writes.store(fail, Ordering::SeqCst);

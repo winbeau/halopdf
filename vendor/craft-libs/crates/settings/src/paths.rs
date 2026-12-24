@@ -146,6 +146,13 @@ pub fn resolve_named(app_id: &str, folder: &str, portable: &Portable, location: 
     resolve_checked(app_id, folder, portable, location, probe, ensure_writable)
 }
 
+/// [`resolve_named`] without changing the disk: the portable folder is judged by its permissions (see
+/// [`accepts_files`]) instead of creating it and writing a probe, with the same fallback to the platform folder.
+/// For [`SettingsStore::read`](crate::SettingsStore::read), which writes nothing.
+pub(crate) fn resolve_unprobed(app_id: &str, folder: &str, portable: &Portable, location: &Location, probe: &Probe) -> Resolved {
+    resolve_checked(app_id, folder, portable, location, probe, accepts_files)
+}
+
 /// The folder rules, with `writable` deciding whether a portable folder is used.
 fn resolve_checked(
     app_id: &str,
@@ -211,6 +218,20 @@ fn ensure_writable(dir: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Whether `dir`, or for a folder that doesn't exist yet its nearest existing ancestor (where
+/// [`ensure_writable`] would create it), is a folder with write permission. Reads metadata only.
+fn accepts_files(dir: &Path) -> std::io::Result<()> {
+    let existing = dir.ancestors().find(|ancestor| ancestor.exists()).unwrap_or(dir);
+    let meta = std::fs::metadata(existing)?;
+    if !meta.is_dir() {
+        return Err(std::io::Error::new(std::io::ErrorKind::NotADirectory, format!("{} is not a folder", existing.display())));
+    }
+    if meta.permissions().readonly() {
+        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, format!("{} is read-only", existing.display())));
+    }
+    Ok(())
+}
+
 /// The marker found and the folder it points at, when `exe_dir` has one.
 ///
 /// On macOS the executable sits in `X.app/Contents/MacOS`; the marker is looked for next to the
@@ -233,4 +254,30 @@ fn bundle_parent(exe_dir: &Path) -> Option<&Path> {
         return None;
     }
     bundle.parent()
+}
+
+/// The platform cache folder for `app_id` (`%LOCALAPPDATA%` on Windows, so it does not roam).
+pub fn cache_dir(app_id: &str) -> Option<PathBuf> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        dirs::cache_dir().map(|d| d.join(app_id))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = app_id;
+        None
+    }
+}
+
+/// The platform data folder for `app_id`, for recovery files and other non-settings state.
+pub fn data_dir(app_id: &str) -> Option<PathBuf> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        dirs::data_local_dir().map(|d| d.join(app_id))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = app_id;
+        None
+    }
 }

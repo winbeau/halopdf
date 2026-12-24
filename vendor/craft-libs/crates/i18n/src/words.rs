@@ -29,6 +29,11 @@ impl Word {
         Word { id, english, context: "" }
     }
 
+    /// A word looked up by its English text alone.
+    pub const fn plain(english: &'static str) -> Word {
+        Word { id: "", english, context: "" }
+    }
+
     /// A word whose translation is only the row of `context`, English where there is none.
     pub const fn in_context(context: &'static str, english: &'static str) -> Word {
         Word { id: "", english, context }

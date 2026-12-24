@@ -21,13 +21,8 @@ pub mod clock;
 pub mod default_app;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod default_app_tests;
-pub mod dialog_outcome;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod dialogs;
 pub mod logs;
 mod message;
-#[cfg(test)]
-mod message_tests;
 pub mod open;
 #[cfg(test)]
 mod open_tests;

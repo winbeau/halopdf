@@ -81,6 +81,11 @@ impl SystemReader {
         Self { watcher: None, reported: Reported::default() }
     }
 
+    /// Whether a desktop watcher is running.
+    pub fn watching(&self) -> bool {
+        self.watcher.is_some()
+    }
+
     /// Enables or suppresses the watcher's change notifications; see [`Watcher::set_active`]. The host
     /// calls it with `true` when its root window gains focus, which on Windows re-reads the animation
     /// effects setting the user may have changed in Settings meanwhile. Nothing happens where no
@@ -104,6 +109,13 @@ impl SystemReader {
         reported.set(&reported.contrast, if contrast == Contrast::High { 2 } else { 1 });
     }
 
+    /// Takes a reduced-motion preference in place of an OS source.
+    #[cfg(feature = "testing")]
+    pub fn report_reduced_motion(&self, reduced: bool) {
+        let reported = &self.reported;
+        reported.set(&reported.motion, if reduced { 2 } else { 1 });
+    }
+
     /// Takes a desktop text scale in place of an OS source; `None` is no scaling. A value that is not a positive,
     /// finite factor is no scaling, as the watcher treats an out-of-range one.
     #[cfg(feature = "testing")]
@@ -118,6 +130,18 @@ impl SystemReader {
     /// [`SystemReader::read`]: the watcher stores a value before it raises the generation.
     pub fn generation(&self) -> u64 {
         self.watcher.as_ref().map_or(0, Watcher::generation) + self.reported.generation.load(Ordering::Acquire)
+    }
+
+    /// GNOME's `button-layout` as the watcher last heard it; see [`Watcher::button_layout`].
+    /// `None` on the web and where no watcher runs.
+    pub fn button_layout(&self) -> Option<String> {
+        self.watcher.as_ref().and_then(Watcher::button_layout)
+    }
+
+    /// GNOME's `icon-theme` name as the watcher last heard it; see [`Watcher::icon_theme`].
+    /// `None` on the web and where no watcher runs.
+    pub fn icon_theme(&self) -> Option<String> {
+        self.watcher.as_ref().and_then(Watcher::icon_theme)
     }
 
     /// The desktop text scale as the watcher last heard it; see [`Watcher::text_scale`]. `None` where the platform

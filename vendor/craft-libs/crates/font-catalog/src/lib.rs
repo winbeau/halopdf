@@ -4,7 +4,7 @@
 //! style or by any other name, and loading shared between threads.
 //!
 //! A [`Catalog`] scans the platform's font folders ([`font_dirs`]), the suite's font store
-//! ([`font_store_dir`]), the app's own folders ([`Catalog::set_app_dirs`]) and, with the `system`
+//! ([`font_store_dir`]) and, with the `system`
 //! feature, the files the platform's font service knows ([`system`]): CoreText on macOS,
 //! DirectWrite on Windows, fontconfig on Linux and FreeBSD. On Windows it also reads the
 //! registry's font list. The scan reads each file's table directory and its `name`, `OS/2` and

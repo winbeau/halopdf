@@ -3,6 +3,7 @@
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
+use web_time::Instant;
 
 /// Why a schema migration step failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,6 +12,13 @@ pub struct MigrateError {
     pub from: u32,
     /// What went wrong.
     pub message: String,
+}
+
+impl MigrateError {
+    /// A failure migrating from version `from`.
+    pub fn new(from: u32, message: impl Into<String>) -> Self {
+        Self { from, message: message.into() }
+    }
 }
 
 impl fmt::Display for MigrateError {
@@ -104,6 +112,13 @@ pub struct LoadReport {
     pub read_only: Option<ReadOnlyReason>,
 }
 
+impl LoadReport {
+    /// True when something should be shown to the user.
+    pub fn has_problems(&self) -> bool {
+        self.damaged.is_some() || self.broken_moved_to.is_some() || !self.section_errors.is_empty() || self.read_only.is_some()
+    }
+}
+
 /// A save failure.
 #[derive(Debug)]
 pub enum SettingsError {
@@ -131,4 +146,27 @@ impl From<io::Error> for SettingsError {
     fn from(e: io::Error) -> Self {
         Self::Io(e)
     }
+}
+
+/// Outcome of one [`crate::SettingsStore::tick`].
+#[derive(Debug)]
+pub enum SaveStatus {
+    /// Nothing to save.
+    Idle,
+    /// Changes are waiting for the debounce or retry delay.
+    Pending,
+    /// A save just succeeded.
+    Saved,
+    /// A save just failed; it will be retried.
+    Failed(SettingsError),
+}
+
+/// What [`crate::SettingsStore::tick`] returns.
+#[derive(Debug)]
+pub struct TickResult {
+    /// What happened this tick.
+    pub status: SaveStatus,
+    /// When to call `tick` again so a pending save happens even if the app is idle.
+    /// Pass it to `egui::Context::request_repaint_after`.
+    pub next_deadline: Option<Instant>,
 }

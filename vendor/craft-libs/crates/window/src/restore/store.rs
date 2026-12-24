@@ -100,6 +100,16 @@ impl Store {
         Self { path: None, windows: BTreeMap::new(), extra: Map::new(), read_only: None, generation: 0, saved: 0, moved_aside: None }
     }
 
+    /// Where a damaged file was moved to while opening, if one was.
+    pub fn moved_aside(&self) -> Option<&Path> {
+        self.moved_aside.as_deref()
+    }
+
+    /// Why [`save`](Self::save) writes nothing, if so.
+    pub fn read_only(&self) -> Option<&ReadOnly> {
+        self.read_only.as_ref()
+    }
+
     /// The placement saved under `key`; `None` when absent or not a placement.
     pub fn get(&self, key: &str) -> Option<Placement> {
         serde_json::from_value(self.windows.get(key)?.clone()).ok()

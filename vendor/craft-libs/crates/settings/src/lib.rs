@@ -49,7 +49,7 @@ pub mod store;
 pub mod testing;
 
 pub use document::MergeRule;
-pub use error::{MigrateError, SectionError};
+pub use error::{LoadReport, MigrateError, ReadOnlyReason, SaveStatus, SectionError, SettingsError, Source, TickResult};
 #[cfg(not(target_arch = "wasm32"))]
 pub use files::DiskFiles;
 #[cfg(target_arch = "wasm32")]
@@ -60,9 +60,10 @@ pub use files::LocalStorageFiles;
 pub type BrowserFiles = LocalStorageFiles;
 pub use files::SettingsFiles;
 pub use migrate::LegacyFile;
-pub use paths::{Location, Probe, Resolved, Rule};
-pub use remember::Remembered;
-pub use store::{OpenOptions, SettingsStore};
+pub use paths::{Location, Portable, Probe, Resolved, Rule};
+#[cfg(not(target_arch = "wasm32"))]
+pub use remember::{Remembered, RememberedSection};
+pub use store::{OpenOptions, SettingsStore, SharedSettings};
 pub use toml_edit::DocumentMut;
 
 use serde::Serialize;

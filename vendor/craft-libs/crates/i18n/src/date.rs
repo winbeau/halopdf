@@ -105,6 +105,15 @@ impl CalendarDate {
     pub fn add_days(self, n: i64) -> CalendarDate {
         CalendarDate::from_days(self.days() + n)
     }
+
+    /// `n` months later, the day clamped to the new month's length (Jan 31 + 1 month is Feb 28
+    /// or 29), as calendar pickers step months.
+    pub fn add_months(self, n: i64) -> CalendarDate {
+        let index = i128::from(self.year) * 12 + i128::from(self.month - 1) + i128::from(n);
+        let year = index.div_euclid(12).clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64;
+        let month = index.rem_euclid(12) as u8 + 1;
+        CalendarDate { year, month, day: self.day.min(CalendarDate::days_in_month(year, month)) }
+    }
 }
 
 /// A day of the week.
@@ -296,14 +305,6 @@ struct Names {
     weekdays: [[String; 7]; 4],
 }
 
-/// Which field comes first, second and third in a numeric date.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Field {
-    Year,
-    Month,
-    Day,
-}
-
 #[derive(Debug, Default)]
 struct Cache {
     /// By date length (none, short, medium, long, full) times time precision (none, minutes,
@@ -316,7 +317,6 @@ struct Cache {
     year_offset: OnceLock<Option<i32>>,
     local_year_month: OnceLock<Option<DateTimeFormatter<YM>>>,
     local_months: OnceLock<Option<[[String; 12]; 2]>>,
-    order: OnceLock<[Field; 3]>,
 }
 
 /// The text a formatter writes, with the byte range of its year: a year past what ICU4X holds is

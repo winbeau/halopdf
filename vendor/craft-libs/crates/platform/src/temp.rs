@@ -56,6 +56,23 @@ impl TempDir {
         &self.path
     }
 
+    /// A new file `name` inside, created exclusively with mode `0600`. `name` is a plain file
+    /// name (no separators); make one from user text with `craft_docpath::names::safe_file_name`.
+    // cadcraft: crates/ui-egui/src/control.rs:598 create_private_file
+    pub fn create(&self, name: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
+        check_plain(name)?;
+        let path = self.path.join(name);
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            options.mode(0o600);
+        }
+        let file = options.open(&path)?;
+        Ok((path, file))
+    }
+
     /// Leaves the folder on disk when dropped (the system viewer still reads the file). The app
     /// removes it later with [`TempFiles`] or at its next start.
     pub fn keep(mut self) -> PathBuf {
@@ -143,4 +160,15 @@ impl Drop for TempFiles {
     fn drop(&mut self) {
         self.cleanup();
     }
+}
+
+/// Whether `meta` is a folder the app may reuse: a directory, not a symlink, with no group or
+/// other permission bits (always true for a directory on platforms without Unix modes). `meta`
+/// must come from `std::fs::symlink_metadata`: `std::fs::metadata` follows a symlink, so its
+/// `is_symlink()` is never true.
+// cadcraft: crates/ui-egui/src/control.rs:609 is_private_shot_dir
+pub fn is_private_dir(meta: &Metadata) -> bool {
+    // A real directory, so nothing is followed, whose mode grants group and other nothing; the
+    // mode comes off this same snapshot, never a second stat.
+    meta.is_dir() && !meta.file_type().is_symlink() && has_private_mode(meta)
 }

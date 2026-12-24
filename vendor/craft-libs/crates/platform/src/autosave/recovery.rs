@@ -156,6 +156,11 @@ impl RecoveryStore {
         Ok(Self { dir, session, adopted: std::sync::Mutex::new(HashMap::new()), instance, lock })
     }
 
+    /// The recovery folder.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     /// The key document `id` autosaves under.
     // pc: crates/format/src/autosave.rs:380 (doc-<session>-<id>)
     pub fn key(&self, id: u64) -> String {

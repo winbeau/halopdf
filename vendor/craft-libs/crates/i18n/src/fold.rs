@@ -46,6 +46,12 @@ impl Folder {
         }
     }
 
+    /// Accents count: `é` no longer matches `e`, and a match can't end on a letter whose accent it
+    /// leaves out.
+    pub fn keep_accents(self) -> Folder {
+        Folder { accents: true, ..self }
+    }
+
     /// Whether the locale is Turkic (`tr`, `az`): `I` folds to `ı` and `İ` to `i`.
     pub fn turkic(&self) -> bool {
         self.turkic

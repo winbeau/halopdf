@@ -101,6 +101,12 @@ impl<D: Clone + PartialEq> CloseGuard<D> {
         self.pending.front()
     }
 
+    /// How many documents still wait, the current one included; the prompt shows "Apply to All"
+    /// when it is more than one.
+    pub fn remaining(&self) -> usize {
+        self.pending.len()
+    }
+
     /// The user answered for the current document.
     // pc: crates/ui-egui/src/dialogs/discard_ui.rs:343 `apply` and :149 `advance`.
     pub fn answer(&mut self, answer: CloseAnswer) -> GuardStep<D> {
@@ -155,6 +161,29 @@ impl<D: Clone + PartialEq> CloseGuard<D> {
     // pc: crates/ui-egui/src/dialogs/discard_ui.rs:210 `save` (the `false` branch).
     pub fn save_failed(&mut self) -> GuardStep<D> {
         self.cancel()
+    }
+
+    /// The save failed for real: the saving document returns to the front of the pending ones,
+    /// the apply-to-all answer clears, and the guard asks about that document again.
+    pub fn retry_after_failure(&mut self) -> GuardStep<D> {
+        let Some(doc) = self.saving.take() else { return self.cancel() };
+        // A save keeps its document at the front until `saved`; only a document forgotten while
+        // the save ran needs putting back.
+        if self.pending.front() != Some(&doc) {
+            self.pending.push_front(doc.clone());
+        }
+        self.apply_to_all = None;
+        GuardStep::Ask(doc)
+    }
+
+    /// Whether no document is left to ask about or save, or the operation was cancelled.
+    pub fn is_finished(&self) -> bool {
+        self.cancelled || (self.pending.is_empty() && self.saving.is_none())
+    }
+
+    /// Whether the operation was cancelled.
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled
     }
 
     /// Ends the operation; the documents not yet answered stay open.

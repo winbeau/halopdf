@@ -7,9 +7,12 @@
 //! Palettes, manual choices and the fallback when no preference exists belong to the host.
 mod reader;
 pub use reader::{Reading, SystemReader};
-use std::sync::{
-    Arc, Condvar, Mutex, PoisonError,
-    atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering},
+use std::{
+    sync::{
+        Arc, Condvar, Mutex, PoisonError,
+        atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering},
+    },
+    time::Duration,
 };
 
 /// Desktop color preference observed independently of the application palette.
@@ -224,6 +227,29 @@ impl Watcher {
     pub fn generation(&self) -> u64 {
         self.shared.generation.load(Ordering::Acquire)
     }
+    /// GNOME's `org.gnome.desktop.wm.preferences` `button-layout` as the desktop reports it, such
+    /// as `appmenu:minimize,close`; an empty string is an answer too. `None` until the portal or
+    /// the `gsettings` fallback has answered, and on targets without a desktop watcher.
+    ///
+    /// It comes over the same connection as the theme, and a change runs the same wake callback.
+    /// Only a GNOME-family window manager follows this setting; `craft_window::policy::LayoutWatch`
+    /// decides when it applies. [`Watcher::wait_first`] does not wait for it.
+    pub fn button_layout(&self) -> Option<String> {
+        self.shared.layout.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+    /// GNOME's `org.gnome.desktop.interface` `icon-theme` name as the desktop reports it, such as
+    /// `Adwaita`. `None` until the portal or the `gsettings` fallback has answered, on targets
+    /// without a desktop watcher, and always off GNOME-like desktops (`XDG_CURRENT_DESKTOP` names
+    /// GNOME), where the key holds the schema's default rather than the user's choice. Other
+    /// desktops keep the name in their own files; read those with
+    /// `craft_window::Desktop::icon_theme`.
+    ///
+    /// It comes over the same connection as the theme, a change runs the same wake callback, and
+    /// [`Watcher::wait_first`] does not wait for it. A name that is empty or has no theme folder is
+    /// the caller's to ignore.
+    pub fn icon_theme(&self) -> Option<String> {
+        self.shared.icons.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
     /// The desktop's contrast preference, from the portal's `org.freedesktop.appearance`
     /// `contrast`. `None` until the portal answers, when it has no such key, and on targets
     /// without a desktop watcher.
@@ -272,6 +298,21 @@ impl Watcher {
     pub fn text_scale(&self) -> Option<f32> {
         let bits = self.shared.text_scale.load(Ordering::Acquire);
         (bits != 0).then(|| f32::from_bits(bits))
+    }
+    /// Block until the first answer is known, then return it; at most `timeout`.
+    ///
+    /// Returns early, with `current()`, when the portal is absent and the `gsettings` fallback
+    /// found nothing, or when the desktop reports no preference; on Windows and macOS after the
+    /// first read of the animation setting, always with `None`. Call it once while building the
+    /// first frame so a light desktop does not flash dark:
+    ///
+    /// ```ignore
+    /// let theme = watcher.wait_first(std::time::Duration::from_millis(250));
+    /// ```
+    pub fn wait_first(&self, timeout: Duration) -> Option<Theme> {
+        let settled = self.shared.settled.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(self.shared.settled_changed.wait_timeout_while(settled, timeout, |settled| !*settled).unwrap_or_else(PoisonError::into_inner));
+        self.current()
     }
     /// Enable or suppress future change notifications without stopping observation.
     /// Changing this flag does not itself wake the host or clear the cached preference.
