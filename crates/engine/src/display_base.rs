@@ -105,7 +105,7 @@ impl DisplayBase {
         }
         let base = Arc::new(Base { doc: doc.clone(), form: form.clone(), shown, own, index: OnceLock::new() });
         #[cfg(not(target_arch = "wasm32"))]
-        if doc.object_numbers().len() > MANY_OBJECTS {
+        if base.shown.is_some() && doc.object_numbers().len() > MANY_OBJECTS {
             let ahead = base.clone();
             // Without the thread the first edit waits for the index.
             let _ = std::thread::Builder::new().name("halopdf-looks".into()).spawn(move || {

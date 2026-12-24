@@ -57,13 +57,12 @@ fn document() -> Vec<u8> {
         let list = if p % 2 == 0 { format!("[{list}]") } else { format!("{} 0 R", add(format!("[{list}]"))) };
         pages.push((parent, kids, list));
     }
-    let page = |p: usize| 3 + p + usize::from(p >= 2) * 0;
     for (p, (parent, kids, list)) in pages.iter().enumerate() {
         for kid in kids {
             objects[kid - 1] = objects[kid - 1].replace("PARENT", &parent.to_string());
         }
         let up = if p < 2 { 9 } else { 2 };
-        objects[page(p) - 1] = format!("<< /Type /Page /Parent {up} 0 R /Resources << >> /Annots {list} >>");
+        objects[2 + p] = format!("<< /Type /Page /Parent {up} 0 R /Resources << >> /Annots {list} >>");
     }
     objects[0] = "<< /Type /Catalog /Pages 2 0 R /AcroForm 10 0 R /PageLabels << /Nums [0 << /S /r >> 2 << /S /D >>] >> >>".into();
     objects[1] = "<< /Type /Pages /Kids [9 0 R 5 0 R 6 0 R 7 0 R 8 0 R] /Count 6 /MediaBox [0 0 600 800] >>".into();
@@ -99,41 +98,39 @@ impl Dice {
 }
 
 enum Step {
-    Make(Edit),
+    Make(Box<Edit>),
     Undo,
     Redo,
 }
 
 /// A change someone may make to `doc`, chosen by `dice`.
 fn step(dice: &mut Dice, doc: &Document, n: usize) -> Step {
+    let make = |edit| Step::Make(Box::new(edit));
     let comments = &doc.info.annotations;
     let pages = doc.info.pages.len();
     let page = dice.below(pages);
     let (at, index) = comments.get(dice.below(comments.len())).map_or((0, 0), |a| (a.page, a.index));
     let place = 50.0 + dice.below(400) as f64;
-    let shape = |shape| {
-        Step::Make(Edit::AddAnnotation(NewAnnotation { page, shape, contents: format!("new {n}"), author: "Ann".into(), style: Style::default() }))
-    };
+    let shape =
+        |shape| make(Edit::AddAnnotation(NewAnnotation { page, shape, contents: format!("new {n}"), author: "Ann".into(), style: Style::default() }));
     let field = |kind: FormFieldKind, dice: &mut Dice| {
         let fields: Vec<_> = doc.form.iter().filter(|f| f.kind == kind).collect();
         fields.get(dice.below(fields.len())).map_or_else(String::new, |f| f.name.clone())
     };
     match dice.below(20) {
-        0..=3 => Step::Make(Edit::SetFieldValue { name: field(FormFieldKind::Text, dice), value: FieldValue::Text(format!("typed {n}")) }),
-        4 => Step::Make(Edit::SetFieldValue { name: field(FormFieldKind::Combo, dice), value: FieldValue::Choice(vec!["c".into()]) }),
-        5 => Step::Make(Edit::SetFieldValue { name: field(FormFieldKind::CheckBox, dice), value: FieldValue::Check(n % 2 == 0) }),
+        0..=3 => make(Edit::SetFieldValue { name: field(FormFieldKind::Text, dice), value: FieldValue::Text(format!("typed {n}")) }),
+        4 => make(Edit::SetFieldValue { name: field(FormFieldKind::Combo, dice), value: FieldValue::Choice(vec!["c".into()]) }),
+        5 => make(Edit::SetFieldValue { name: field(FormFieldKind::CheckBox, dice), value: FieldValue::Check(n.is_multiple_of(2)) }),
         6 => shape(Shape::Rectangle { rect: [place, place, place + 60.0, place + 30.0] }),
         7 => shape(Shape::Note { at: [place, place], icon: NoteIcon::Comment }),
-        8 => Step::Make(Edit::SetAnnotationContents { page: at, index, text: format!("said {n}") }),
-        9 => Step::Make(Edit::DeleteAnnotation { page: at, index }),
-        10 => Step::Make(Edit::MoveAnnotation { page: at, index, dx: 5.0, dy: -7.0 }),
-        11 => {
-            Step::Make(Edit::StyleAnnotation { page: at, index, color: Some([0.2, 0.4, 0.6].into()), opacity: None, width: Some(2.0), endings: None })
-        }
-        12 | 13 => Step::Make(Edit::RotatePages { pages: vec![page, (page + 2) % pages], degrees: if n % 2 == 0 { 90 } else { 180 } }),
-        14 => Step::Make(Edit::SetInfo { key: "Title".into(), value: format!("title {n}") }),
-        15 if pages > 3 => Step::Make(Edit::MovePages { pages: vec![page], to: 0 }),
-        16 if pages > 4 && n % 3 == 0 => Step::Make(Edit::DeletePages { pages: vec![page] }),
+        8 => make(Edit::SetAnnotationContents { page: at, index, text: format!("said {n}") }),
+        9 => make(Edit::DeleteAnnotation { page: at, index }),
+        10 => make(Edit::MoveAnnotation { page: at, index, dx: 5.0, dy: -7.0 }),
+        11 => make(Edit::StyleAnnotation { page: at, index, color: Some([0.2, 0.4, 0.6]), opacity: None, width: Some(2.0), endings: None }),
+        12 | 13 => make(Edit::RotatePages { pages: vec![page, (page + 2) % pages], degrees: if n.is_multiple_of(2) { 90 } else { 180 } }),
+        14 => make(Edit::SetInfo { key: "Title".into(), value: format!("title {n}") }),
+        15 if pages > 3 => make(Edit::MovePages { pages: vec![page], to: 0 }),
+        16 if pages > 4 && n.is_multiple_of(3) => make(Edit::DeletePages { pages: vec![page] }),
         17 => Step::Redo,
         _ => Step::Undo,
     }
@@ -218,7 +215,7 @@ fn an_edit_shows_what_a_full_refresh_shows() {
             match step(&mut dice, s.get(id).unwrap(), n) {
                 Step::Make(edit) => {
                     let said = format!("{edit:?}");
-                    history.push(format!("{said}: {:?}", s.apply(id, edit).err()));
+                    history.push(format!("{said}: {:?}", s.apply(id, *edit).err()));
                 }
                 Step::Undo => history.push(format!("undo: {:?}", s.undo(id))),
                 Step::Redo => history.push(format!("redo: {:?}", s.redo(id))),
