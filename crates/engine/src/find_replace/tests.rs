@@ -140,7 +140,7 @@ fn whole_words_and_case_follow_the_find_options() {
     assert_eq!(texts(&s, id, 0), ["dog Cats concat DOG"]);
     // An empty replacement deletes the match.
     replace_all(&mut s, id, &query(" concat", ""));
-    assert_eq!(texts(&s, id, 0), ["dog Cats dog"]);
+    assert_eq!(texts(&s, id, 0), ["dog Cats DOG"]);
 }
 
 #[test]
