@@ -320,6 +320,7 @@ fn a_line_that_may_be_a_tables_is_left_alone() {
     let under = "129.8 697 m 183.1 697 l S";
     let cases = [
         ("longer than the word it starts at", "60 697 m 183.1 697 l S".to_owned()),
+        ("a short bar under part of the word", "135 697 m 160 697 l S".to_owned()),
         ("past the end of the text", "129.8 697 m 236 697 l S".to_owned()),
         ("as low as a table's rule", "129.8 692.5 m 183.1 692.5 l S".to_owned()),
         ("too thick", "3 w 129.8 697 m 183.1 697 l S".to_owned()),

@@ -419,11 +419,11 @@ impl Line {
         ((a.1 - b.1).abs() <= 0.05).then(|| ([a.0.min(b.0), a.0.max(b.0)], 0.5 * (a.1 + b.1)))
     }
 
-    /// What it is to the text of `rows`: a line of one of the two kinds all along its letters, in their colour, and no longer
-    /// than they are.
+    /// What it is to the text of `rows`: a line of one of the two kinds all along its letters, in their colour, from
+    /// one letter to another and no longer than they are.
     fn of_text(&self, rows: &[Rows<'_>]) -> Option<(Rule, (f64, f64))> {
         let mut found: Option<(Rule, &Rows<'_>)> = None;
-        let mut covered: Vec<[f64; 2]> = Vec::new();
+        let mut covered: Vec<&Shown> = Vec::new();
         let (mut size, mut own_colour) = (0.0f64, false);
         for rows in rows {
             let Some(([from, to], across)) = self.along(rows.dir) else { continue };
@@ -433,7 +433,7 @@ impl Line {
                 }
                 let at = |height: f64| Rule::ALL.into_iter().find(|rule| heights(*rule).contains(&(height / s.size)));
                 let Some(rule) = at(across - base - rise).or_else(|| at(across - base)) else { continue };
-                covered.push([s.frame[0], s.frame[2]]);
+                covered.push(s);
                 // Spaces that are a piece of their own have the line too, but a line under nothing else is a blank to fill in.
                 if blank(s) {
                     continue;
@@ -449,15 +449,15 @@ impl Line {
         }
         let (rule, rows) = found.filter(|_| own_colour)?;
         let ([from, to], across) = self.along(rows.dir)?;
-        covered.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        // It ends where letters end, and the gaps on its way are spaces.
+        covered.sort_by(|a, b| a.frame[0].total_cmp(&b.frame[0]));
+        // The gaps on its way are spaces, and it is no longer than the text.
         let (over, space) = (0.15 * size, 0.7 * size);
         let mut reached = from + over - space;
-        for [start, end] in covered {
-            if start - reached > space {
+        for s in &covered {
+            if s.frame[0] - reached > space {
                 return None;
             }
-            reached = reached.max(end);
+            reached = reached.max(s.frame[2]);
         }
         if to - reached > over {
             return None;
@@ -487,6 +487,15 @@ struct Rows<'a> {
 }
 
 impl<'a> Rows<'a> {
+    /// Whether a line at `across` that ends at `at` ends between two letters, or beside the text.
+    fn between_letters(&self, across: f64, at: f64) -> bool {
+        self.near(across).iter().map(|row| row.shown).all(|s| {
+            let near = |x: f64| (x - at).abs() <= 0.1 * s.size;
+            let along = Rule::ALL.into_iter().any(|rule| heights(rule).contains(&((across - baseline(s).0) / s.size)));
+            !along || at < s.frame[0] + s.size * 0.15 || at > s.frame[2] - s.size * 0.15 || cells(s).into_iter().any(|(a, b)| near(a) || near(b))
+        })
+    }
+
     /// The text of `shown` by its direction; only so many directions are looked at.
     fn of(shown: &'a [Shown]) -> Vec<Rows<'a>> {
         const MOST: usize = 8;
@@ -563,7 +572,14 @@ pub(super) fn found_along(straight: &Straight, named: &[Mark], shown: &[Shown]) 
                 .enumerate()
                 .filter(|(j, _)| *j != i)
                 .any(|(j, other)| meets(&other.ends) || (level(&other.ends) && kinds.get(j).is_none_or(Option::is_none)) || beside(j, other));
-        (!table).then_some(rule)
+        // Where no other line takes it up, a line along text ends where a letter does.
+        let ends_well = |end: f64| {
+            let goes_on =
+                |other: &Line| other.along(dir).is_some_and(|(ends, _)| ends.iter().any(|at| (at - end).abs() <= 2.0) && level(&other.ends));
+            lines.iter().enumerate().any(|(j, other)| j != i && goes_on(other))
+                || rows.iter().filter(|rows| rows.dir == dir).all(|rows| rows.between_letters(across, end))
+        };
+        (!table && ends_well(from) && ends_well(to)).then_some(rule)
     };
     let rules: Vec<Option<Rule>> = (0..lines.len()).map(alone).collect();
     // Of a path with several, all are or none is.
