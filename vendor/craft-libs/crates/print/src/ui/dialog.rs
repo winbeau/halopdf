@@ -1385,12 +1385,6 @@ impl HostedPrint {
         self.paper_px.take()
     }
 
-    /// Asks for a printer list again on the next pass, as Refresh does: the list the app sent was not the system's
-    /// (its spooler was busy).
-    pub fn request_refresh(&mut self) {
-        self.refresh = true;
-    }
-
     /// Takes the printer list the app sends; `false` while a discovery or a job runs.
     pub fn listen(&mut self, printers: Receiver<Vec<Printer>>) -> bool {
         self.state.listen(printers)
@@ -1399,11 +1393,6 @@ impl HostedPrint {
     /// This pass's layout, from the app.
     pub fn set_sheet(&mut self, sheet: PrintSheet) {
         self.sheet = Some(sheet);
-    }
-
-    /// The image box drags since the last call.
-    pub fn take_moves(&mut self) -> EditEvents<egui::Pos2> {
-        std::mem::take(&mut self.moves).into_iter().collect()
     }
 
     /// The sections' values, for the app to read and write.
@@ -1443,11 +1432,6 @@ impl HostedPrint {
         self.driver = driver;
     }
 
-    /// Whether the layout sets two-sided printing, leaving out the Two-sided row.
-    pub fn set_duplex_by_layout(&mut self, on: bool) {
-        self.duplex_by_layout = on;
-    }
-
     /// The pager under the sheet preview in the `Document` layout.
     pub fn set_preview_pager(&mut self, pager: Option<PanePager>) {
         self.preview_pager = pager;
@@ -1484,11 +1468,6 @@ impl HostedPrint {
     pub fn held_ok(mut self) -> Self {
         self.hold = true;
         self
-    }
-
-    /// Holds OK until the app answers it with `answer_ok`.
-    pub fn hold_ok(&mut self) {
-        self.hold = true;
     }
 
     /// The held OK's answer when OK was pressed, once.
