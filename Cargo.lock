@@ -1324,7 +1324,6 @@ dependencies = [
 name = "craft-docx"
 version = "0.1.0"
 dependencies = [
- "base64 0.23.1",
  "chrono",
  "craft-drawingml",
  "craft-math",
@@ -2061,11 +2060,9 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "craft-math",
- "log",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "unicode-segmentation",
 ]
 
 [[package]]

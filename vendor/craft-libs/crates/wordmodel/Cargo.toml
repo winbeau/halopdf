@@ -19,11 +19,9 @@ test-support = []
 # symbol_fonts and Rgb, re-exported here under the paths they had.
 craft-math = { workspace = true }
 base64 = "0.23"
-log = "0.4"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = { workspace = true }
-unicode-segmentation = "1"
 
 [dev-dependencies]
 proptest = "1"

@@ -16,7 +16,6 @@ craft-math = { workspace = true }
 craft-opc = { workspace = true }
 craft-wordmodel = { workspace = true }
 craft-xml = { workspace = true }
-base64 = "0.23"
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 log = "0.4"
 # The streaming reader of kept parts (not yet on craft-xml's pull reader).
