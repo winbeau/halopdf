@@ -270,7 +270,6 @@ An adoption keeps the variable name the app uses today.
 | Consumer | Code it replaces | State |
 |---|---|---|
 | `craft-media-testkit` | `hostile::hammer` (`CRAFT_MEDIA_HOSTILE_MULT`), called by the ISO BMFF, AVI, Matroska, MXF and MPEG TS hostile tests | Done |
-| `craft-cfb` | its `hostile_input_never_panics` test, through `craft-media-testkit` | Done |
 | CADCraft | the mutation loop of `hostile_files_never_panic` in `crates/fonts/src/shx/tests.rs` | Pending |
 | TextureCraft | the `hammer` of `malformed_meshes_are_errors` in `crates/formats/src/mesh_import/tests.rs` | Pending |
 

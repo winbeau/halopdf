@@ -45,7 +45,6 @@ craft-web-api = { workspace = true, optional = true }
 craft-web-host = { workspace = true, optional = true }
 craft-window = { workspace = true, optional = true }
 craft-ui = { workspace = true, optional = true }
-craft-cfb = { workspace = true, optional = true }
 craft-codepage = { workspace = true, optional = true }
 craft-csv = { workspace = true, optional = true }
 craft-docx = { workspace = true, optional = true }
@@ -56,7 +55,6 @@ craft-markdown = { workspace = true, optional = true }
 craft-math = { workspace = true, optional = true }
 craft-metadata = { workspace = true, optional = true }
 craft-metafile = { workspace = true, optional = true }
-craft-offcrypto = { workspace = true, optional = true }
 craft-opc = { workspace = true, optional = true }
 craft-pkcs7 = { workspace = true, optional = true }
 craft-pptx = { workspace = true, optional = true }
@@ -139,7 +137,6 @@ atomic = ["dep:craft-atomic"]
 
 browse = ["dep:craft-browse"]
 
-cfb = ["dep:craft-cfb"]
 
 cloud-ui = ["dep:craft-cloud-ui"]
 cloud-ui-cloud = ["cloud-ui", "craft-cloud-ui/cloud"]
@@ -200,8 +197,6 @@ menu = ["dep:craft-menu"]
 metadata = ["dep:craft-metadata"]
 
 metafile = ["dep:craft-metafile"]
-
-offcrypto = ["dep:craft-offcrypto"]
 
 opc = ["dep:craft-opc"]
 opc-test-support = ["opc", "craft-opc/test-support"]

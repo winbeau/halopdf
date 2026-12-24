@@ -32,7 +32,6 @@ kurbo = "0.13"
 thiserror = "2"
 craft-behavior = { path = "crates/behavior" }
 craft-atomic = { path = "crates/atomic" }
-craft-cfb = { path = "crates/cfb" }
 craft-codepage = { path = "crates/codepage" }
 craft-cms = { path = "crates/cms" }
 craft-cloud-ui = { path = "crates/cloud-ui" }
@@ -64,7 +63,6 @@ craft-math = { path = "crates/math" }
 craft-media-testkit = { path = "crates/media-testkit" }
 craft-menu = { path = "crates/menu" }
 craft-metafile = { path = "crates/metafile" }
-craft-offcrypto = { path = "crates/offcrypto" }
 craft-opc = { path = "crates/opc" }
 craft-pptx = { path = "crates/pptx" }
 craft-pkcs7 = { path = "crates/pkcs7" }
