@@ -10,6 +10,8 @@ use craft::ui::contract::Bind;
 use craft::ui::dialog::{DialogResult, dialog_id};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 
+use halopdf_engine::image_codecs;
+
 use crate::HaloPdfApp;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,8 +46,8 @@ pub(crate) fn png_from_rgba(width: usize, height: usize, rgba: &[u8]) -> Result<
     if w == 0 || h == 0 || width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE || expected != Some(rgba.len()) || rgba.len() > MAX_IMAGE_BYTES {
         return Err("the clipboard image is empty, malformed or exceeds size limits".into());
     }
-    let img = halopdf_image_codecs::Image::from_u8(w, h, halopdf_image_codecs::ChannelLayout::Rgba, rgba.to_vec()).map_err(|e| e.to_string())?;
-    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).map_err(|e| e.to_string())
+    let img = image_codecs::Image::from_u8(w, h, image_codecs::ChannelLayout::Rgba, rgba.to_vec()).map_err(|e| e.to_string())?;
+    image_codecs::encode(&img, image_codecs::Format::Png, &image_codecs::EncodeOptions::default()).map_err(|e| e.to_string())
 }
 
 fn stem(name: &str) -> &str {
