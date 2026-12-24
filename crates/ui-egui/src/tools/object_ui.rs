@@ -515,7 +515,8 @@ pub(crate) fn object_controls(
         };
         let rects: Vec<Rect> = s.selected.iter().map(of_object).collect();
         let shown: Vec<BezPath> = rects.iter().map(|r| outline_path(body, r.translate(offset))).collect();
-        SelectionOutline::solid(tl!("Selected object"), &shown).color(accent_ink(ui, 1.0)).show_at(ui, body.rect);
+        // Heavier than the outline every paragraph has.
+        SelectionOutline::solid(tl!("Selected object"), &shown).show_at(ui, body.rect);
         if rects.len() > 1 {
             let union = rects.iter().fold(Rect::NOTHING, |u, r| u.union(*r)).translate(offset).expand(4.0);
             let group = [outline_path(body, union)];

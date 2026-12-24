@@ -68,6 +68,10 @@ pub(crate) fn of(app: &HaloPdfApp, view: usize) -> Option<&Chosen> {
 /// Why the text selected on the page can't be formatted; `None` when it can be, or when none is.
 pub(crate) fn why_not(app: &HaloPdfApp) -> Option<&'static str> {
     let (view, _) = app.active_ids()?;
+    // Select All of a document takes all of its pages.
+    if app.quick_tool == QuickTool::Select && app.views.get(view)?.session.all_text {
+        return Some(over_pages());
+    }
     match of(app, view)? {
         Chosen::Not(why) => Some(why),
         Chosen::Text(_) => None,
@@ -135,7 +139,7 @@ pub(crate) fn letters_on<'s>(session: &'s mut PageSession, doc: &Document, page:
 fn choose(session: &mut PageSession, doc: &Document, selection: &PageSelection) -> Option<Chosen> {
     let page = selection.page;
     if selection.pages().start() != selection.pages().end() {
-        return Some(Chosen::Not(tl!("The selection is on several pages. Select text on one page to format it.")));
+        return Some(Chosen::Not(over_pages()));
     }
     if !doc.allows_modification() {
         return Some(Chosen::Not(tl!("This document is protected against changes, so its text can't be formatted.")));
@@ -166,6 +170,10 @@ fn choose(session: &mut PageSession, doc: &Document, selection: &PageSelection) 
         out.push(ed);
     }
     Some(Chosen::Text(out))
+}
+
+fn over_pages() -> &'static str {
+    tl!("The selection is on several pages. Select text on one page to format it.")
 }
 
 fn apart() -> &'static str {
