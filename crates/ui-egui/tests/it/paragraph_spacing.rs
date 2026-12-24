@@ -44,6 +44,7 @@ fn editing() -> Harness<'static, HaloPdfApp> {
     });
     crate::support::settle(&mut h);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(2);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let at = egui::pos2(r.left() + 40.0 / 200.0 * r.width(), r.top() + (300.0 - 158.0) / 300.0 * r.height());

@@ -1546,6 +1546,7 @@ fn a_shift_click_where_two_pages_touch_keeps_what_it_selected() {
     let mut h = open(bottom_line_pages_pdf(), "100", false);
     h.state_mut().views[0].view.page_gaps = false;
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(4);
     let (one, two) = {
         let v = &h.state().views[0];

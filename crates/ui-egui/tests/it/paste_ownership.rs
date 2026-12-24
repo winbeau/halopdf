@@ -180,10 +180,14 @@ fn check_delete_owner(original: bool, shared_added: bool) {
         assert_eq!(h.state().session.get(id).unwrap().page_images(0).len(), 2);
         assert!(h.state().session.get(id).unwrap().page_images(0).iter().all(|image| image.object == Some(object)));
         h.execute("edit.edit_text");
+        crate::support::open_tools(h.state_mut());
         h.state_mut().views[0].session.content.selected = Some((0, 0));
     } else {
         let mut png = Vec::new();
         image::RgbImage::from_pixel(40, 40, image::Rgb([0, 0, 255])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        // The whole page is seen, so that the picture comes in its middle.
+        h.set_option("zoom", "50").unwrap();
+        h.run_steps(3);
         let ctx_h = h.ctx.clone();
         h.state_mut().add_image(&ctx_h, "blue.png".into(), png);
     }
@@ -259,6 +263,7 @@ fn whole_page_actions_still_require_copy_permission() {
 fn legacy_text_delete_survives_switching_out_of_the_image_tool() {
     let mut h = harness(fixture(0, false, false));
     h.execute("edit.edit_text");
+    crate::support::open_tools(h.state_mut());
     // Edit text opens the Tools pane beside the page, which moves the page; the point is read from where it is now.
     h.run_steps(3);
     right_click(&mut h, [35.0, 35.0]);
@@ -286,6 +291,9 @@ fn leaving_image_controller_cannot_leave_hidden_image_owning_delete() {
     let mut h = harness(fixture(0, false, false));
     let mut png = Vec::new();
     image::RgbImage::from_pixel(40, 40, image::Rgb([0, 0, 255])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    // The whole page is seen, so that the picture comes in its middle.
+    h.set_option("zoom", "50").unwrap();
+    h.run_steps(3);
     let ctx_h = h.ctx.clone();
     h.state_mut().add_image(&ctx_h, "blue.png".into(), png);
     h.run_steps(3);

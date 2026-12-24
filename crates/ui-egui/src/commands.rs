@@ -858,14 +858,18 @@ impl HaloPdfApp {
             "ocr.recognize_batch" => self.ocr_files_dialog(),
             "ocr.correct" => self.ocr_verify.open = true,
             "edit.edit_text" => {
-                self.quick_tool = crate::QuickTool::EditText;
+                let in_hand = std::mem::replace(&mut self.quick_tool, crate::QuickTool::EditText) == crate::QuickTool::EditText;
                 // What was selected for copying would stay marked beside what is selected in the open text.
                 if let Some(view) = active.and_then(|i| self.views.get_mut(i)) {
                     view.clear_selection();
                 }
-                // Its pane shows where the Tools pane is open; it doesn't open for this, which would make the page smaller
-                // and move the text away from the pointer. The ribbon has what it has.
+                // Its pane doesn't open for this: the page would get smaller and the text move away from the pointer, and
+                // the ribbon has the text's controls. With the tool in hand already it is the pane that is asked for (#8526),
+                // and the Edit workspace is that pane.
                 self.left = crate::LeftPanel::Tool("edit");
+                if in_hand || self.mode == crate::Mode::Edit {
+                    self.reveal_tools();
+                }
                 self.notify_tr("Click text or an image to edit it");
             }
             "edit.advanced_search" => {

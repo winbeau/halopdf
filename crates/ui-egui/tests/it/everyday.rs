@@ -51,6 +51,17 @@ fn a_header_is_typed_as_soon_as_its_dialog_opens() {
     assert_eq!(focused(&h).as_deref(), Some("Right Header Text"));
 }
 
+/// The rows moved when the preview came, and the keyboard went to the Preview check box.
+#[test]
+fn a_watermark_is_typed_as_soon_as_its_dialog_opens() {
+    let mut h = harness(numbered_pages(2));
+    assert!(h.execute("edit.watermark"));
+    settle(&mut h);
+    type_text(&mut h, "Draft");
+    let field = [Role::TextInput, Role::MultilineTextInput];
+    assert_eq!(h.get_by(|n| n.label().as_deref() == Some("Text") && field.contains(&n.role())).value().as_deref(), Some("Draft"));
+}
+
 #[test]
 fn tab_goes_from_the_password_to_its_repetition() {
     let mut h = harness(numbered_pages(1));

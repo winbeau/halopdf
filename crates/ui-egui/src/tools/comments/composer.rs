@@ -13,6 +13,22 @@ pub(crate) fn composer(ui: &mut egui::Ui, view: &mut DocView, info: &DocInfo, pr
     let cx = PageCx { page, xf: &xf, info, prefs, allowed: true, hidden: false };
     let mut anchor = Some(cx.to_screen(c.at));
     let viewport = view.viewport_rect();
+    // The text it is about stays marked as selected while it is written, as in Word.
+    let about = match &c.kind {
+        ComposerKind::TextNote { quads } => quads.as_slice(),
+        ComposerKind::Replace => view.session.comments.replace.as_deref().unwrap_or_default(),
+        _ => &[],
+    };
+    let mark = {
+        let [r, g, b, a] = craft::ui::runtime::env::Env::of(ui).tokens.color.state.text_selection.0;
+        egui::Color32::from_rgba_unmultiplied(r, g, b, a)
+    };
+    let painter = ui.painter().with_clip_rect(viewport.intersect(ui.clip_rect()));
+    for [x0, y0, x1, y1, x2, y2, x3, y3] in about.iter().copied() {
+        // Its corners go left to right along the top, then along the bottom.
+        let corners = [[x0, y0], [x1, y1], [x3, y3], [x2, y2]].map(|at| cx.to_screen(at)).to_vec();
+        painter.add(egui::Shape::convex_polygon(corners, mark, egui::Stroke::NONE));
+    }
     let typewriter_edit = matches!(c.kind, ComposerKind::Edit(index) if info.annotations.iter().any(|a|
         a.page == page && a.index == index && a.subtype == "FreeText" && a.intent.as_deref() == Some("FreeTextTypeWriter")
     ));

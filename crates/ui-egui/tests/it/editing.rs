@@ -3578,6 +3578,7 @@ fn clicking_existing_text_selects_its_source_font_style() {
     let mut h = open_source_font_fixture();
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(2);
     let page = h.state().views[0].page_screen_rect(0).expect("on screen");
     let click = |x: f32, y: f32| egui::pos2(page.left() + x / 300.0 * page.width(), page.top() + (300.0 - y) / 300.0 * page.height());
@@ -3665,6 +3666,7 @@ fn switching_from_a_narrow_editor_keeps_one_frame_and_a_wide_heading_on_one_line
     });
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(2);
     let page = h.state().views[0].page_screen_rect(0).unwrap();
     for y in [128.0, 228.0] {
@@ -3806,6 +3808,7 @@ fn a_quick_click_into_another_paragraph_keeps_both_in_place() {
     });
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(2);
     let page = h.state().views[0].page_screen_rect(0).expect("on screen");
     let k = page.width() / 300.0;
@@ -3869,6 +3872,7 @@ fn switching_straight_to_another_box_applies_the_open_paragraph() {
     });
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(2);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let k = r.width() / 300.0;
@@ -5918,6 +5922,7 @@ fn paragraph_drag_harness(bytes: Vec<u8>, view_rotation: u16) -> Harness<'static
             app.set_option(&egui::Context::default(), "zoom", "75").unwrap();
             app.views[0].view.rotation = view_rotation;
             assert!(app.execute(&egui::Context::default(), "edit.edit_text"));
+            crate::support::open_tools(&mut app);
             app
         }
     });
@@ -7972,6 +7977,7 @@ fn picture_pages_of(pdf: Vec<u8>, crop: bool) -> Harness<'static, HaloPdfApp> {
     });
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(3);
     let id = h.state().views[0].id;
     let keep = h.state().session.get(id).unwrap().page_images(0)[0].visible_rect.unwrap();
@@ -8637,6 +8643,7 @@ fn in_crop_mode_a_right_click_on_another_picture_selects_it() {
     });
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(4);
     let id = h.state().views[0].id;
     let rect = h.state().session.get(id).unwrap().page_images(0)[0].rect;
@@ -8893,6 +8900,7 @@ fn dragging_the_rotate_knob_past_the_page_edge_turns_the_picture() {
     });
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(2);
     h.state_mut().views[0].session.image_selection = Some(halopdf_ui_egui::ImageSelection::at(0, 0));
     h.run_steps(3);
@@ -9176,7 +9184,8 @@ fn added_and_pasted_image_uses_refactored_image_edits() {
 
     // 2. Perform refactored crop on the added image
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
-    let c = r.center();
+    // It comes in the middle of what is seen of the page.
+    let c = r.intersect(h.state().views[0].viewport_rect()).center();
     h.hover_at(c);
     h.run_steps(1);
     h.event(egui::Event::PointerButton { pos: c, button: egui::PointerButton::Secondary, pressed: true, modifiers: Default::default() });
@@ -9613,6 +9622,7 @@ fn test_image_context_menu_crop_overlapping_image_and_handle() {
         assert_eq!(images.len(), 2);
         assert_eq!(images[0].rect, images[1].rect, "fixture images must overlap");
         assert!(h.execute("edit.edit_text"));
+        crate::support::open_tools(h.state_mut());
         h.run_steps(4);
         let mut selection = halopdf_ui_egui::ImageSelection::at(0, 0);
         selection.crop = Some(halopdf_ui_egui::CropMode::new(rect));
@@ -9649,6 +9659,7 @@ fn a_right_click_on_the_part_a_crop_cuts_away_keeps_crop_mode() {
     let id = h.state().views[0].id;
     let rect = h.state().session.get(id).unwrap().page_images(0)[0].rect;
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(4);
     // Keep the picture's left half.
     let mut selection = halopdf_ui_egui::ImageSelection::at(0, 0);
@@ -9874,6 +9885,7 @@ fn crop_action_pills_interactive_and_apply_cancel_reset() {
     });
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(2);
 
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
@@ -11629,6 +11641,7 @@ fn one_click_on_grouped_text_opens_it_for_editing() {
         (d.text_blocks(0).len(), d.page_images(0).len(), d.can_undo().map(str::to_string))
     };
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(6);
     assert_eq!(doc(&h), (0, 2, None), "nothing is prepared while the page is only shown");
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");

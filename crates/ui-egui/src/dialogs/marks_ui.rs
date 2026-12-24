@@ -780,13 +780,18 @@ fn boxes_row() -> Param {
                         let r = field.show(ui).response;
                         // The field's focus stop is the component: egui's focus sits on its text part.
                         use craft::ui::runtime::focus;
-                        let first = fields.int("hf.focused").is_none_or(|focused| focused == k as i64);
-                        if focus::is_focused(ui.ctx(), r.id) {
-                            fields.set("hf.focused", FieldValue::Int(k as i64));
-                            fields.set("hf.entered", FieldValue::Int(1));
-                        } else if first && fields.int("hf.entered").is_none() {
+                        let focused = focus::is_focused(ui.ctx(), r.id);
+                        if fields.int("hf.entered").is_some() {
+                            if focused {
+                                fields.set("hf.focused", FieldValue::Int(k as i64));
+                            }
+                        } else if fields.int("hf.focused").is_none_or(|first| first == k as i64) {
                             // Asked for until it has it: the first pass only measures the dialog.
-                            focus::request(ui.ctx(), focus::FocusTarget::Id(r.id));
+                            if focused {
+                                fields.set("hf.entered", FieldValue::Int(1));
+                            } else {
+                                focus::request(ui.ctx(), focus::FocusTarget::Id(r.id));
+                            }
                         }
                         if text != before {
                             fields.set(key, FieldValue::Text(text));
@@ -865,9 +870,9 @@ fn rows(kind: MarkKind, g: &Geometry, which: Option<&[(String, String)]>) -> Vec
                     .options_in_row(),
             );
             file_rows(&mut rows);
-            rows.push(Param::new("wm.text", tl!("Text"), ParamKind::text("")).multiline(2).hint("CONFIDENTIAL").enabled_when("source", "text"));
+            rows.push(Param::new("wm.text", tl!("Text"), ParamKind::text("")).multiline(2).hint(tl!("CONFIDENTIAL")).enabled_when("source", "text"));
             // The size counts only while the text is not fitted to the page, so the two share a line.
-            rows.push(Param::number("wm.size", tl!("Size"), 72.0, 1.0, 0).bounds(Some(6.0), Some(300.0)).enabled_when("wm.fit", false));
+            rows.push(Param::number("wm.size", tl_ctx!("font", "Size"), 72.0, 1.0, 0).bounds(Some(6.0), Some(300.0)).enabled_when("wm.fit", false));
             rows.push(Param::new("wm.fit", tl!("Fit to page"), ParamKind::bool(true)).enabled_when("source", "text").beside_previous());
             rows.push(Param::new("marks.wm.colour", tl!("Colour"), ParamKind::color(None)));
             rows.push(Param::card("card.look"));
@@ -1348,7 +1353,9 @@ impl HaloPdfApp {
             }
             dialog
         });
-        // The pager row is there from the first pass, so the dialog is sized with its row.
+        // The preview and its pager are there from the first pass, so the dialog is sized with them: rows that moved to make
+        // room for them would lose the keyboard.
+        dialog.set_preview(Some(PreviewState::Pending(None)));
         dialog.set_preview_pager(Some(PanePager { shown: current + 1, count, shown_label: None, back: false, next: false, unit: PagerUnit::Page }));
         self.dialogs.open(dialog);
         self.marks_preview = Some(MarksPreview::new(kind, self.host.jobs_shared().clone(), self.wake.clone()));

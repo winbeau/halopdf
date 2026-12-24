@@ -419,7 +419,9 @@ fn a_picture_comes_in_the_same_way_however_it_is_brought() {
     assert_eq!(h.state().views.len(), 1, "not opened as a document");
     near(image(&h), [45.0, 92.5, 195.0, 167.5]);
     delete(&mut h);
-    // Chosen with the Image button: in the middle.
+    // Chosen with the Image button: in the middle of what is seen of the page, here all of it.
+    h.set_option("zoom", "100").unwrap();
+    h.run_steps(4);
     files.queue(Picked::Paths(vec![write_temp("chosen", &picture(600, 300))]));
     assert!(h.execute("edit.image"));
     h.run_steps(6);

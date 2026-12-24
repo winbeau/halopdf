@@ -77,6 +77,7 @@ pub(super) fn harness() -> App {
     craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
     h.run_steps(4);
     h
 }
