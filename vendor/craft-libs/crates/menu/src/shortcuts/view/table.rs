@@ -549,6 +549,7 @@ impl CommandRow<'_> {
             let name = words.label_chord.fill(&[("label", &line.label), ("chord", none)]);
             if !editable {
                 // Nothing to press: most commands of a list have no shortcut, which recedes behind those that have.
+                let rect = Flow::new(rect, rtl).inset(Insets::horizontal(cx.style.pad));
                 ui.child(("none", line.key.as_str()), rect, Text::new(none.to_owned()).shade(Shade::Faint));
                 return;
             }

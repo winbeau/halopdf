@@ -555,6 +555,9 @@ fn certificate(h: &mut App) {
     let shows = |node: &egui_kittest::Node<'_>| {
         node.accesskit_node().label().is_some_and(|name| name == halopdf_ui_egui::i18n::t("Show certificate…"))
     };
+    // It is the last but one line of the pane, which may be longer than the window.
+    h.query_all_by_role(Role::Link).find(shows).expect("the link to the certificate").scroll_to_me();
+    h.run_steps(6);
     h.query_all_by_role(Role::Link).find(shows).expect("the link to the certificate").click();
 }
 
@@ -656,11 +659,43 @@ fn a_colour_is_one_well_that_opens_the_palette() {
     assert!(h.query_by_label("Red").is_none(), "no swatch shows before the well is pressed");
     control(&h, (Role::ColorWell, "Border Color")).expect("the well").click();
     h.run_steps(6);
-    h.get_by_label("No color");
+    h.get_by_role_and_label(Button, "No color");
     h.get_by_label("Red").click();
     h.run_steps(6);
     assert_ne!(held(&h), before);
     assert!(h.query_by_label("Red").is_none(), "the palette is closed");
+}
+
+/// The texts painted this frame, each with where it is and the part of the window it shows in.
+fn painted(h: &App) -> Vec<(String, egui::Rect, egui::Rect)> {
+    fn texts(shape: &egui::Shape, clip: egui::Rect, found: &mut Vec<(String, egui::Rect, egui::Rect)>) {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| texts(shape, clip, found)),
+            egui::Shape::Text(text) => found.push((text.galley.text().to_owned(), text.visual_bounding_rect(), clip)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    h.output().shapes.iter().for_each(|shape| texts(&shape.shape, shape.clip_rect, &mut found));
+    found
+}
+
+/// What a choice on a tab brings into it is drawn, although the card keeps its size.
+#[test]
+fn rows_that_come_into_a_tab_are_drawn() {
+    for (name, text) in [
+        ("Field Properties, Validate", "From:"),
+        ("Field Properties, Calculate", "Operation:"),
+        ("Field Properties, script", "Script:"),
+    ] {
+        let mut h = harness("en", ROOMY);
+        show(&mut h, LOOKS.iter().find(|look| look.name == name).expect("a look"));
+        let frame = top(&h).expect("open").rect();
+        let shown = painted(&h);
+        let drawn = shown.iter().any(|(said, rect, clip)| said == text && frame.contains_rect(*rect) && clip.contains_rect(*rect));
+        let dialog: Vec<_> = shown.iter().filter(|(_, rect, _)| frame.intersects(*rect)).collect();
+        assert!(drawn, "{name} draws {text}: {dialog:#?}");
+    }
 }
 
 /// Escape closes each dialog and changes nothing.

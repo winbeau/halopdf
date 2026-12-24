@@ -135,8 +135,8 @@ struct Transcript {
     key: Box<dyn Any + Send + Sync>,
     items: Vec<Item>,
     leaves: IdMap<Leaf>,
-    /// What the real run of the pass that measured found for the body's regions and its rows that run lazily: the
-    /// backstop for content that allocates without a component.
+    /// What the real run of the pass that measured, or the first after it, found for the body's regions and its rows that run
+    /// lazily: the backstop for content that allocates without a component.
     real: Mutex<Option<IdMap<Vec2>>>,
 }
 
@@ -1076,10 +1076,15 @@ pub(crate) fn open_content(ctx: &Context, body: Option<Id>, boundary: bool) {
     let pass = ctx.cumulative_pass_nr();
     with(ctx, &moment, |memory| {
         let served = body.and_then(|body| memory.served.get(&body).cloned());
-        let fresh = served.is_none().then(|| body.and_then(|body| memory.kept.get(&body))).flatten().and_then(|kept| {
-            let fresh = memory.measured.get(&body?).is_some_and(|found| found.pass == pass && found.kept.is_none());
-            fresh.then(|| kept.transcript.clone())
-        });
+        let fresh = match &served {
+            // The pass that measured did not show the content (a page that was hidden then): what its first real run finds is
+            // what later ones compare with, or a row that comes into it would never be noticed.
+            Some(served) => served.real.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_none().then(|| served.clone()),
+            None => body.and_then(|body| memory.kept.get(&body)).and_then(|kept| {
+                let fresh = memory.measured.get(&body?).is_some_and(|found| found.pass == pass && found.kept.is_none());
+                fresh.then(|| kept.transcript.clone())
+            }),
+        };
         memory.scopes.push(Scope { body, boundary: boundary || body.is_none(), served, fresh, ..Scope::boundary() });
     });
 }

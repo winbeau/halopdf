@@ -335,7 +335,7 @@ fn choice_options(ui: &mut egui::Ui, d: &mut FieldDraft) {
                     let delete = Label::from(crate::i18n::fmt(tl!("Delete {o}"), &[("o", name.as_str())]));
                     let mut item = ListRow::new(name).trailing_part(DELETE, TrailingFace::Icon(IconSpec::svg(IconId::new("trash-2"))), delete);
                     if *row > 0 {
-                        item = item.trailing_part(UP, TrailingFace::Icon(IconSpec::svg(IconId::new("chevron-up"))), tl!("Up"));
+                        item = item.trailing_part(UP, TrailingFace::Icon(IconSpec::svg(IconId::new("chevron_up"))), tl!("Up"));
                     }
                     item
                 },

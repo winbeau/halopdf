@@ -12,6 +12,7 @@ use craft::ui::{
     choice::{Checkbox, Segmented},
     contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing},
     form::{Field, SliderField},
+    layout_components::Stack,
     list::{List, ListRow},
     notices::Notice,
     pickers::{Select, UnitSelect},
@@ -646,10 +647,13 @@ pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     });
     Checkbox::new(Bind::bound(&mut state.snap_enabled)).label(tl!("Snap to drawing")).show(ui);
     if state.snap_enabled {
-        Checkbox::new(Bind::bound(&mut state.snaps.endpoints)).label(tl!("Endpoints")).show(ui);
-        Checkbox::new(Bind::bound(&mut state.snaps.midpoints)).label(tl!("Midpoints")).show(ui);
-        Checkbox::new(Bind::bound(&mut state.snaps.intersections)).label(tl!("Intersections")).show(ui);
-        Checkbox::new(Bind::bound(&mut state.snaps.paths)).label(tl!("Paths")).show(ui);
+        // What it snaps to belongs to the box above.
+        Stack::new().id_salt("measure-snaps").indent(1).show(ui, |ui, _| {
+            Checkbox::new(Bind::bound(&mut state.snaps.endpoints)).label(tl!("Endpoints")).show(ui);
+            Checkbox::new(Bind::bound(&mut state.snaps.midpoints)).label(tl!("Midpoints")).show(ui);
+            Checkbox::new(Bind::bound(&mut state.snaps.intersections)).label(tl!("Intersections")).show(ui);
+            Checkbox::new(Bind::bound(&mut state.snaps.paths)).label(tl!("Paths")).show(ui);
+        });
         SliderField::new(tl!("Sensitivity"), Bind::bound(&mut state.sensitivity), 1.0..=20.0).show(ui);
     }
     // "1:N" fills the fields below and applies at once, as does picking a common scale.

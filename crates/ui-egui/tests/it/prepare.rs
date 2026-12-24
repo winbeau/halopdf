@@ -2,7 +2,6 @@
 //! Field Properties and deleting.
 
 use crate::support::AppHarness as _;
-use crate::support::off_ribbon;
 use craft::ui::dialog::StackDialog;
 use craft::ui::runtime::env::WindowKey;
 use craft::ui::runtime::toast;
