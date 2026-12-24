@@ -13,6 +13,8 @@
 //! paste name | words | new        as `edit`, with one paste; `ime` composes the new words and commits them
 //! erase name | words              selects the words and presses Backspace; `*` for the words is the whole paragraph
 //! keys name | words | Shift+Right Backspace    puts the caret before the words and presses the keys
+//! room                            the next step moves what is below down, by the button of the note, instead of applying with a key
+//! compose name | words | text     pictures the window while an input method composes the text
 //! again                           what comes next continues in the paragraph that is open, instead of applying it first
 //! replace name | a | b            Replace all, from the find bar
 //! undo-all | redo-all | reopen | save out.pdf | look name | list
@@ -48,6 +50,8 @@ struct Walk {
     page: usize,
     /// The next step goes on in the open paragraph.
     again: bool,
+    /// The next step is applied by the button that makes room for it.
+    room: bool,
     /// The applied edits.
     done: usize,
     verbose: bool,
@@ -276,7 +280,13 @@ impl Walk {
             }
             return Ok(());
         }
-        key(&mut self.h, "Cmd+Enter")?;
+        if std::mem::take(&mut self.room) {
+            let offer = halopdf_ui_egui::i18n::t("Move what is below down");
+            let button = self.h.query_by_label(offer).map(|n| n.rect()).ok_or("nothing offers to make room")?;
+            self.click(button.center());
+        } else {
+            key(&mut self.h, "Cmd+Enter")?;
+        }
         settle(&mut self.h);
         self.h.run_steps(6);
         settle(&mut self.h);
@@ -326,16 +336,17 @@ impl Walk {
         let again = std::mem::take(&mut self.again);
         match verb {
             "again" => self.again = true,
+            "room" => (self.room, self.again) = (true, again),
             "page" => {
                 self.page = rest.parse::<usize>().map_err(|e| e.to_string())?.saturating_sub(1);
                 let page = self.page;
                 self.h.state_mut().views[0].go_to_page(page);
                 settle(&mut self.h);
             }
-            "edit" | "before" | "after" | "paste" | "ime" | "erase" | "keys" => {
+            "edit" | "before" | "after" | "paste" | "ime" | "compose" | "erase" | "keys" => {
                 self.again = again;
                 let verb = verb.to_owned();
-                self.edit(&name, &words, own, move |h| {
+                self.edit(&name, &words, own && verb != "compose", move |h| {
                     match verb.as_str() {
                         "before" => key(h, "ArrowLeft")?,
                         "after" => key(h, "ArrowRight")?,
@@ -351,7 +362,12 @@ impl Walk {
                             h.run_steps(2);
                             Ok(())
                         }
-                        "ime" | "compose" => {
+                        "compose" => {
+                            h.event(Event::Ime(egui::ImeEvent::Preedit { text: new, active_range_chars: None }));
+                            h.run_steps(4);
+                            Ok(())
+                        }
+                        "ime" => {
                             h.event(Event::Ime(egui::ImeEvent::Preedit { text: "zhong wen".into(), active_range_chars: None }));
                             h.run_steps(2);
                             h.event(Event::Ime(egui::ImeEvent::Commit(new)));
@@ -507,7 +523,7 @@ fn main() -> Result<(), String> {
     // As the desktop program does.
     halopdf_engine::use_installed_fonts();
     let h = open(bytes, options.clone(), size)?;
-    let mut walk = Walk { h, options, size, out: out.into(), page: 0, again: false, done: 0, verbose };
+    let mut walk = Walk { h, options, size, out: out.into(), page: 0, again: false, room: false, done: 0, verbose };
     for line in steps.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         if let Err(e) = walk.step(line) {
             println!("!! {line}: {e}");
