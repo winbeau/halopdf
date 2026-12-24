@@ -174,7 +174,7 @@ fn what_cannot_be_formatted_says_why() {
     assert!(!enabled(&h, "Bold") && !enabled(&h, "Format painter"));
     assert!(says(&mut h, "Bold", "several pages") && says(&mut h, "Format painter", "several pages"));
     // Select All takes them all, too: the reason was that nothing is selected.
-    assert!(h.execute("edit.select_all"));
+    assert!(h.state_mut().views[0].select_all());
     h.run_steps(4);
     assert!(h.state().views[0].all_text_active() && says(&mut h, "Bold", "several pages"));
 

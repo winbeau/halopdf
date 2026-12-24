@@ -69,7 +69,7 @@ pub(crate) fn of(app: &HaloPdfApp, view: usize) -> Option<&Chosen> {
 pub(crate) fn why_not(app: &HaloPdfApp) -> Option<&'static str> {
     let (view, _) = app.active_ids()?;
     // Select All of a document takes all of its pages.
-    if app.quick_tool == QuickTool::Select && app.views.get(view)?.session.all_text {
+    if app.quick_tool == QuickTool::Select && app.views.get(view)?.all_text_active() {
         return Some(over_pages());
     }
     match of(app, view)? {
