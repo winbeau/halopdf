@@ -66,7 +66,6 @@ pub use craft_metadata as metadata;
 #[cfg(feature = "metafile")]
 pub use craft_metafile as metafile;
 #[cfg(feature = "mime")]
-pub use craft_mime as mime;
 #[cfg(feature = "offcrypto")]
 pub use craft_offcrypto as offcrypto;
 #[cfg(feature = "opc")]

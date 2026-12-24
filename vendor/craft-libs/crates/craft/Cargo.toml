@@ -56,7 +56,6 @@ craft-markdown = { workspace = true, optional = true }
 craft-math = { workspace = true, optional = true }
 craft-metadata = { workspace = true, optional = true }
 craft-metafile = { workspace = true, optional = true }
-craft-mime = { workspace = true, optional = true }
 craft-offcrypto = { workspace = true, optional = true }
 craft-opc = { workspace = true, optional = true }
 craft-pkcs7 = { workspace = true, optional = true }
@@ -179,8 +178,6 @@ font-store = ["dep:craft-font-store"]
 font-store-bundled-index = ["font-store", "craft-font-store/bundled-index"]
 
 html = ["dep:craft-html"]
-html-flow = ["html", "craft-html/flow"]
-html-standalone = ["html", "craft-html/standalone"]
 
 i18n-collate = ["craft-i18n/collate"]
 
@@ -213,8 +210,6 @@ metadata = ["dep:craft-metadata"]
 metafile = ["dep:craft-metafile"]
 metafile-write = ["metafile", "craft-metafile/write"]
 
-mime = ["dep:craft-mime"]
-mime-detect = ["mime", "craft-mime/detect"]
 
 offcrypto = ["dep:craft-offcrypto"]
 
