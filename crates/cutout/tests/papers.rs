@@ -339,3 +339,72 @@ fn damaged_sizes_are_refused() {
         let _ = Prepared::new(&picture, Kind::Seal).and_then(|p| p.cut(Settings::default()));
     }
 }
+
+/// The strokes of characters, a few to each cell of 27 pixels: print as dense as a contract's.
+fn characters(x: usize, y: usize) -> bool {
+    let (cx, cy, x, y) = (x / 27, y / 34, x % 27, y % 34);
+    if y >= 24 || x >= 24 {
+        return false;
+    }
+    let of = (cx * 7 + cy * 13) % 5;
+    let across = [[3, 12, 21], [2, 9, 20], [6, 14, 22], [1, 11, 17], [4, 10, 21]][of].iter().any(|row| y.abs_diff(*row) <= 1);
+    let down = [[4, 12], [11, 20], [6, 17], [3, 21], [12, 19]][of].iter().any(|column| x.abs_diff(*column) <= 1);
+    across && (1..23).contains(&x) || down
+}
+
+/// `picture` as a phone takes it from further away: `side` pixels wide, kept as a JPEG of `quality`.
+fn from_afar(picture: &Picture, side: u32, quality: u8) -> Picture {
+    let small = picture.fitted(side);
+    let rgb = small.rgba().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let image = Image::from_u8(small.width(), small.height(), ChannelLayout::Rgb, rgb).unwrap();
+    let jpeg = craft_image_codecs::encode(&image, Format::Jpeg, &EncodeOptions { jpeg_quality: quality, ..EncodeOptions::default() }).unwrap();
+    Picture::new(small.width(), small.height(), craft_image_codecs::decode(&jpeg).unwrap().to_rgba8()).unwrap()
+}
+
+/// How much of the strokes is missing where print lies on them, how much where none does, and how much print is taken for ink,
+/// each as a share of the strokes there, or of the print beside them.
+fn gaps(side: u32, quality: u8) -> [f64; 3] {
+    let cover = coverage(seal);
+    let paper = Paper { colour: [0.93, 0.92, 0.89], light: |x, y| [0.98 - 0.12 * x - 0.06 * y; 3], noise: 3.0, jpeg: None };
+    let picture = photograph(&cover, RED, &paper, characters);
+    let cut = lifted(&from_afar(&picture, side, quality), Kind::Seal);
+    let mark = |v: &dyn Fn(usize) -> f64| {
+        let rgba = (0..SIDE * SIDE).flat_map(|i| [0, 0, 0, (v(i) * 255.0).round() as u8]).collect();
+        Picture::new(SIDE as u32, SIDE as u32, rgba).unwrap().fitted(side)
+    };
+    let (ink, print) = (mark(&|i| cover[i]), mark(&|i| f64::from(u8::from(characters(i % SIDE, i / SIDE)))));
+    let alpha = |p: &Picture, i: usize| f64::from(p.rgba()[i * 4 + 3]) / 255.0;
+    // The mark is trimmed: it lies where it agrees best.
+    let (w, h) = (cut.width() as i64, cut.height() as i64);
+    let at = |i: usize, dx: i64, dy: i64| {
+        let (x, y) = ((i % side as usize) as i64 - dx, (i / side as usize) as i64 - dy);
+        if x < 0 || y < 0 || x >= w || y >= h { 0.0 } else { alpha(&cut, (y * w + x) as usize) }
+    };
+    let all = (side * side) as usize;
+    let off = |dx: i64, dy: i64| (0..all).map(|i| (at(i, dx, dy) - alpha(&ink, i)).abs()).sum::<f64>();
+    let middle = i64::from(side) / 16;
+    let (dx, dy) = (0..2 * middle).flat_map(|x| (0..2 * middle).map(move |y| (x, y))).min_by(|a, b| off(a.0, a.1).total_cmp(&off(b.0, b.1))).unwrap();
+    let mut sums = [[0.0f64; 2]; 3];
+    for i in 0..all {
+        let (ink, print, got) = (alpha(&ink, i), alpha(&print, i), at(i, dx, dy));
+        if ink > 0.6 {
+            let k = usize::from(print < 0.3);
+            sums[k] = [sums[k][0] + (ink - got).max(0.0), sums[k][1] + ink];
+        } else if ink < 0.02 && print > 0.3 {
+            sums[2] = [sums[2][0] + got, sums[2][1] + print];
+        }
+    }
+    sums.map(|[missing, all]| missing / all.max(1.0))
+}
+
+/// A seal that is small in the photo has strokes as thin as the print over them, whose rows run on past the edge of the photo.
+#[test]
+fn a_small_seal_over_print_has_few_gaps() {
+    for (side, quality, most) in
+        [(400, 85, [0.07, 0.03, 0.02]), (300, 85, [0.08, 0.03, 0.03]), (220, 85, [0.10, 0.06, 0.06]), (220, 60, [0.15, 0.11, 0.08])]
+    {
+        let found = gaps(side, quality);
+        println!("{side} pixels at {quality}: {found:.3?}");
+        assert!(found.iter().zip(most).all(|(found, most)| *found < most), "{side} pixels at {quality}: {found:.3?}, not {most:?}");
+    }
+}
