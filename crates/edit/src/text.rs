@@ -50,6 +50,7 @@ mod interp;
 mod lines;
 mod restyle;
 mod rewrite;
+mod room;
 mod scan_patches;
 mod scanned;
 
@@ -89,6 +90,7 @@ pub use restyle::{
     painted_added, paints, paragraph_form, text_paint,
 };
 use restyle::{Given, Lent};
+use room::make_room;
 pub use rewrite::{LineEdit, replace_line, rewrite_block};
 use rewrite::{coincident_ops, rewrite_block_from};
 #[cfg(test)]

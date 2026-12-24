@@ -182,7 +182,7 @@ impl Document {
                 .update_dict(own, |d| {
                     for key in [b"MediaBox".as_slice(), b"CropBox", b"Rotate", b"UserUnit"] {
                         if let Some(value) = source.dict.get(key) {
-                            d.set(key.to_vec(), editor.cos.resolve(value).clone());
+                            d.set(key.to_vec(), Object::clone(&editor.cos.resolve(value)));
                         }
                     }
                     d.set(b"Resources".to_vec(), resources);

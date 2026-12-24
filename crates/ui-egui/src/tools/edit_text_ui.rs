@@ -376,6 +376,10 @@ pub struct LineEditor {
     typed: Vec<Dressed>,
     /// The box's own Undo and Redo, which starts from the text the page has.
     pub(crate) history: TypingHistory,
+    /// Applied, it moves what is below it down by as much as it got longer.
+    make_room: bool,
+    /// Where the card with that offer is on screen. A press there doesn't leave the text.
+    offer: Option<Rect>,
 }
 
 /// Two editors are equal when they hold the same paragraph in the same state: the history is a
@@ -603,6 +607,7 @@ impl LineEditor {
             style.ranges = self.stepped(up);
         }
         style.ranges = typing::laid_over(&self.typed, style.ranges);
+        style.room = self.make_room;
         style
     }
 
@@ -1136,6 +1141,8 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         form: Default::default(),
         typing: None,
         typed: Vec::new(),
+        make_room: false,
+        offer: None,
     };
     ed.set_as(doc.paragraph_form(page, block).unwrap_or_default());
     session.line_editor = Some(ed);
@@ -1165,7 +1172,6 @@ pub(crate) fn paragraph_controls(
     doc: &halopdf_engine::Document,
     parts: &PagePartsOutput,
     geo: PageGeometry<'_>,
-    adding_text: bool,
 ) -> Option<Edit> {
     let press = parts.press.as_ref().filter(|p| matches!(p.owner, Owner::Paragraph { .. }));
     let hovered = match parts.hovered {
@@ -1701,7 +1707,7 @@ fn editor_session(
         Picture::Scan(_) => None,
     });
     let (waiting, covers, by_page) = (scan.waiting, scan.covers, letters.is_some());
-    let (output, galley) = {
+    let (output, galley, placed) = {
         let mut host = ParagraphHost {
             ctx: &ctx,
             ed: &mut *ed,
@@ -1735,17 +1741,18 @@ fn editor_session(
         let output = crate::format_text_ui::keys::show_at(editor, ui, editor_rect, &mut session.format_keys);
         let placed = matches!(host.setter, Setter::Scan(_)).then(|| host.placed());
         let galley = host.galley();
-        if let Some(placed) = placed {
-            session.text_background.scan.keep(&host.ed.text, placed);
-        }
-        (output, galley)
+        (output, galley, placed)
     };
+    if let Some(placed) = placed {
+        session.text_background.scan.keep(&ed.text, placed);
+    }
     // What was picked at the caret is for what is typed there.
     if !output.changed && ed.selection.is_some_and(|was| was != selection) {
         ed.caret_moved();
     }
     ed.selection = Some(selection);
-    let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
+    let on_offer = ed.offer.is_some_and(|card| ctx.input(|i| i.pointer.press_origin().or(i.pointer.interact_pos()).is_some_and(|at| card.contains(at))));
+    let ended = output.ended.filter(|end| !((fresh || on_offer) && *end == EditorEnd::Commit));
     let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, &output, ended) } else { ended };
     if session.brush.stop {
         ed.focus = true;
@@ -1769,15 +1776,20 @@ fn editor_session(
         lined = line_shapes(ed, &galley);
         ParagraphText::new(origin, Arc::clone(&galley), text_color, lined.clone()).show_at(ui, page_clip);
     }
+    let over_text = over_text.or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect))).unwrap_or_default();
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
         covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
-        over_text
-            .or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect)))
-            .unwrap_or_default()
-            .then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
+        over_text.then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
     ];
-    editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>());
+    // What is below can go down where the paragraph got longer.
+    let lower = live.bottom() > ed.rect.bottom() + 1.0;
+    let offer = (over_text && lower && !ed.over_scan() && info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0))
+        .then(|| tl!("Move what is below down"));
+    let (card, taken) = editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>(), offer);
+    ed.offer = card.filter(|_| offer.is_some());
+    ed.make_room = taken;
+    let ended = if taken { Some(EditorEnd::Commit) } else { ended };
     if redraws {
         session.text_background.no_look();
     } else if let Some(mut picture) = session.text_background.scan.letters.shape(&xf, ctx.pixels_per_point()).filter(|_| by_page && drawn) {
@@ -1819,19 +1831,34 @@ fn brush_over(
 }
 
 /// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
-/// take no press and no key from the editor.
-fn editor_notes(ui: &mut egui::Ui, live: Rect, viewport: Rect, notes: &[(Tone, &'static str)]) {
-    use craft::ui::notices::{Notice, NoticeLayout};
-    if notes.is_empty() {
-        return;
-    }
-    /// The height of a note of one line, in points.
+/// take no press and no key from the editor, but for a press on `offer`, a button of the last one. Where that is, and
+/// whether it was taken.
+fn editor_notes(
+    ui: &mut egui::Ui,
+    live: Rect,
+    viewport: Rect,
+    notes: &[(Tone, &'static str)],
+    offer: Option<&'static str>,
+) -> (Option<Rect>, bool) {
+    use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
+    /// The height of a note of one line, in points, and of one with a button.
     const NOTE: f32 = 48.0;
-    beside(ui, live, viewport, NOTE * notes.len() as f32, |ui| {
-        for (tone, note) in notes {
-            Notice::new(*tone, *note).layout(NoticeLayout::Card).show(ui);
+    const OFFER: f32 = 84.0;
+    let Some(last) = notes.len().checked_sub(1) else { return (None, false) };
+    let high = NOTE * last as f32 + if offer.is_some() { OFFER } else { NOTE };
+    beside(ui, live, viewport, high, |ui| {
+        let mut out = (None, false);
+        for (i, (tone, note)) in notes.iter().enumerate() {
+            let notice = Notice::new(*tone, *note).layout(NoticeLayout::Card);
+            let notice = match offer.filter(|_| i == last) {
+                Some(offer) => notice.action(NoticeAction::new(offer)),
+                None => notice,
+            };
+            let shown = notice.show(ui);
+            out = (Some(shown.response.rect), shown.action.is_some());
         }
-    });
+        out
+    })
 }
 
 /// Shows `cards`, about `high` points together, beside the box `live`: under it, or over it where the view ends.
@@ -1879,7 +1906,7 @@ pub(crate) fn take_paragraph_edit(session: &mut PageSession) -> Option<Edit> {
     }
     let ed = session.line_editor.take()?;
     let edit = finished_edit(ed.clone())?;
-    session.applied_editor = Some(ed);
+    session.applied_editor = Some(LineEditor { make_room: false, ..ed });
     Some(edit)
 }
 
@@ -2142,6 +2169,8 @@ mod tests {
             typing: None,
             typed: Vec::new(),
             history: TypingHistory::new(Typed::of(block.text.clone(), None, vec![None, None])),
+            make_room: false,
+            offer: None,
         };
         (app, ed)
     }

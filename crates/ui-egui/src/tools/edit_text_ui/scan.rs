@@ -183,7 +183,7 @@ pub(super) struct Patch {
     pub(super) key: ScanKey,
     pub(super) placed: Arc<Placed>,
     /// The page's size in points.
-    size: [f32; 2],
+    pub(super) size: [f32; 2],
     pub(super) shown: Option<Shown>,
 }
 

@@ -186,6 +186,7 @@ comment sort	Color	颜色
 	scanned text	扫描件里的文字，没有改
 	Chinese	中文
 	This text runs over the text below or beside it.	这段文字压到了下方或旁边的文字。
+	Move what is below down	把下面的内容往下移
 
 # Copied pages.
 	The digital signatures on the copied pages stayed behind. Only what they show was kept, as stamps.	所复制页面上的数字签名没有带过来，只保留了签名显示的图样，作为图章。

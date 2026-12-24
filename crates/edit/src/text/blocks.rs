@@ -581,6 +581,8 @@ pub struct BlockStyle {
     /// How far across [`BlockStyle::cover`] may reach, whatever its padding: the edges of the words
     /// on either side that stay (user space).
     pub cover_between: Option<[f64; 2]>,
+    /// What stands below the paragraph goes down by as much as it gets longer ([`super::room::make_room`]).
+    pub room: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
