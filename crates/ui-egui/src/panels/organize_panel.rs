@@ -17,9 +17,10 @@ use craft::ui::layout_components::Row;
 use craft::ui::list::{List, ListRow, RowInk};
 use craft::ui::menu::Menu;
 use craft::ui::primitives::IconSpec;
+use craft::ui::sections::Section;
 use halopdf_engine::Edit;
 
-use super::tools::{Rows, caption_row};
+use super::tools::Rows;
 use crate::canvas::ViewAction;
 use crate::{HaloPdfApp, LeftPanel};
 
@@ -92,38 +93,41 @@ pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     let mut act: Option<Act> = None;
     let Some(view) = app.views.get_mut(index) else { return };
 
-    caption_row(ui, tl!("Pages selected"), true);
     let current = view.current();
     let selected: Vec<usize> = view.selected.items.clone();
     let entries = page_menu(info, n);
-    let picked = PageRangeField::new(tl!("Pages selected").to_owned(), &selected, n, current).menu(&entries).show(ui).picked;
+    let mut picked = None;
+    Section::fixed(tl!("Pages selected")).quiet_header().show(ui, |ui, _| {
+        picked = PageRangeField::new(tl!("Pages selected").to_owned(), &selected, n, current).menu(&entries).show(ui).picked;
+    });
     if let Some(pages) = picked {
         view.select_pages(&pages);
     }
 
     let targets = view.target_pages();
     let last = targets.last().copied().unwrap_or(0);
-    caption_row(ui, tl!("Page options"), true);
     // A document keeps at least one page.
     let can_delete = editable && targets.len() < n;
-    Row::new().show(ui, |ui, _| {
-        let buttons = [
-            (IconId::new("rotate_ccw"), "Rotate counterclockwise", editable),
-            (IconId::new("rotate_cw"), "Rotate clockwise", editable),
-            (IconId::new("trash-2"), "Delete pages (Delete)", can_delete),
-            (IconId::new("file-output"), "Extract pages to a new document", editable),
-        ];
-        for (at, (icon, label, enabled)) in buttons.into_iter().enumerate() {
-            if !IconButton::new(icon).label(tl!(label).to_owned()).enabled(enabled).show(ui).clicked() {
-                continue;
+    Section::fixed(tl!("Page options")).show(ui, |ui, _| {
+        Row::new().show(ui, |ui, _| {
+            let buttons = [
+                (IconId::new("rotate_ccw"), "Rotate counterclockwise", editable),
+                (IconId::new("rotate_cw"), "Rotate clockwise", editable),
+                (IconId::new("trash-2"), "Delete pages (Delete)", can_delete),
+                (IconId::new("file-output"), "Extract pages to a new document", editable),
+            ];
+            for (at, (icon, label, enabled)) in buttons.into_iter().enumerate() {
+                if !IconButton::new(icon).label(tl!(label).to_owned()).enabled(enabled).show(ui).clicked() {
+                    continue;
+                }
+                act = Some(match at {
+                    0 => Act::Edit(Box::new(Edit::RotatePages { pages: targets.clone(), degrees: -90 })),
+                    1 => Act::Edit(Box::new(Edit::RotatePages { pages: targets.clone(), degrees: 90 })),
+                    2 => Act::Edit(Box::new(Edit::DeletePages { pages: targets.clone() })),
+                    _ => Act::View(ViewAction::Extract),
+                });
             }
-            act = Some(match at {
-                0 => Act::Edit(Box::new(Edit::RotatePages { pages: targets.clone(), degrees: -90 })),
-                1 => Act::Edit(Box::new(Edit::RotatePages { pages: targets.clone(), degrees: 90 })),
-                2 => Act::Edit(Box::new(Edit::DeletePages { pages: targets.clone() })),
-                _ => Act::View(ViewAction::Extract),
-            });
-        }
+        })
     });
 
     // Insert: a blank page, pages from a file, or copies of the selected pages.
@@ -152,9 +156,9 @@ pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             Some(Line::Row { icon, label, enabled, later, space, .. }) => {
                 let mut row = ListRow::new(tl!(label).to_owned()).icon(IconSpec::svg(IconId::new(icon))).enabled(*enabled).space_above(*space);
                 if *label == "Insert" {
-                    row = row.row_menu();
+                    row = row.trailing_icon(IconSpec::svg(IconId::new("fluent-chevron-down")), tl!("Options"));
                 }
-                if *later { row.ink(RowInk::Dimmed).tooltip(tl!("Planned").to_owned()) } else { row }
+                if *later { row.ink(RowInk::Dimmed).tooltip(tl!("Not available yet")) } else { row }
             }
             None => ListRow::spacer(),
         });

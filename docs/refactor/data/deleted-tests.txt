@@ -1,1 +1,4 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/ui-egui::lib::halopdf_ui_egui	panels::side_panels::tests::side_panels_hide_collapsed_rail_and_toggle_from_status_bar	renamed: the status bar's row of panel icons is the switch of the navigation pane now; see the_navigation_pane_switches_between_its_panels
+crates/ui-egui::test::it	docking::the_rail_opens_a_panel_then_closes_the_open_one	renamed: the_status_bar_opens_the_navigation_pane_and_closes_it, whose one button took the place of the rail's icons
+crates/ui-egui::test::it	view::the_rail_zoom_field_sets_a_typed_zoom	renamed: the_zoom_dialog_sets_the_usual_sizes_and_a_typed_one, where a zoom is typed now

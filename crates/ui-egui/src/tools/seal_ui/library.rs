@@ -20,6 +20,7 @@ use egui::{Color32, Ui};
 use halopdf_engine::seal::SIDES_MM;
 use serde::{Deserialize, Serialize};
 
+use super::add::{INK, ink_row};
 use crate::HaloPdfApp;
 use crate::fill_sign::FillTool;
 
@@ -297,19 +298,20 @@ impl HaloPdfApp {
 
     /// Asks for another name, and of a seal another width.
     fn open_change(&mut self, ctx: &egui::Context, key: Kept) {
-        let (name, width) = match key {
+        let (name, width, ink) = match key {
             Kept::Seal(i) => match self.custom_stamps.get(i) {
-                Some(stamp) => (stamp.name.clone(), stamp.width_mm),
+                Some(stamp) => (stamp.name.clone(), stamp.width_mm, !stamp.covers),
                 None => return,
             },
             Kept::Signature(i) => match self.kept_signatures.get(i) {
-                Some(kept) => (kept.name.clone(), None),
+                Some(kept) => (kept.name.clone(), None, false),
                 None => return,
             },
         };
         let mut fields = DialogFields::from_pairs([(NAME, name.clone())]);
         if let Some(width) = width {
             fields.set(WIDTH, width);
+            fields.set(INK, ink);
         }
         let title = crate::i18n::fmt(tl!("Change {name}"), &[("name", &name)]);
         let dialog = HostedParamDialog::new(ctx, CHANGE, fields, move |fields| {
@@ -317,6 +319,7 @@ impl HaloPdfApp {
             if width.is_some() {
                 let row = Param::number(WIDTH, tl!("Width"), 42.0, 1.0, 1).bounds(Some(*SIDES_MM.start()), Some(*SIDES_MM.end()));
                 rows.push(row.unit(UnitKind::Millimetres).field_chars(6));
+                rows.push(ink_row());
             }
             let named = fields.text(NAME).is_some_and(|n| !n.trim().is_empty());
             ParamDialog::new(CHANGE, title.clone(), rows).ok_enabled(named).values(Bind::bound(fields))
@@ -333,6 +336,7 @@ impl HaloPdfApp {
                     stamp.name = name;
                     if let Some(width) = fields.number(WIDTH) {
                         stamp.width_mm = Some(width.clamp(*SIDES_MM.start(), *SIDES_MM.end()));
+                        stamp.covers = !fields.bool(INK).unwrap_or(true);
                     }
                 }
             }

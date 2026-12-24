@@ -1,4 +1,7 @@
-use super::{Dict, Object, PartOpacity, PdfString, Rgb, Stream, color, ext_gstate, form, literal, n, nums, rg, rg_stroke, text_width, win_ansi};
+use halopdf_fonts::CjkPlan;
+use halopdf_fonts::shaped_text::{self, Piece, ShapedFonts};
+
+use super::{Dict, Object, PartOpacity, PdfString, Rgb, Stream, color, ext_gstate, form, n, nums, rg, rg_stroke, text_width, win_ansi};
 
 /// The label and colour of a standard rubber stamp name (ISO 32000-2 Table 184), for a stamp
 /// another program wrote without an appearance. Names are matched byte for byte, as PDF names
@@ -270,6 +273,22 @@ pub(super) fn line_layout(d: &Dict, [a, b]: [(f64, f64); 2], w: f64) -> LineLayo
     if all_finite { out } else { plain }
 }
 
+/// `text` as a stamp draws it: Chinese and other scripts the standard fonts lack from a face of their own, bold for a label.
+pub(super) fn pieces(text: &str, bold: bool) -> Vec<Piece> {
+    let shaped = if bold && !text.is_empty() && text.chars().all(shaped_text::cjk_fallback) {
+        CjkPlan::new(text, false, true).shape(text).map(|clusters| vec![Piece::Shaped(clusters)])
+    } else {
+        shaped_text::fallback_pieces_with_cjk(text, true, true, true)
+    };
+    shaped.unwrap_or_else(|_| vec![Piece::Latin(text.to_owned())])
+}
+
+/// The fonts that draw what `lines` have shaped, embedded with their glyphs into `fonts`: no other program needs one.
+pub(super) fn shaped_fonts<'a>(lines: impl Iterator<Item = &'a Vec<Piece>>, fonts: &mut Dict) -> ShapedFonts {
+    let clusters = shaped_text::clusters(lines.map(Vec::as_slice));
+    ShapedFonts::new(clusters, halopdf_fonts::shaped_glyph, &Dict::new(), fonts, "PCSt", &mut |o| o).unwrap_or_default()
+}
+
 /// A rubber stamp: a rounded frame (a pointed tag for sign-here stamps) with the label in bold
 /// capitals, and the dynamic stamps' "By … at …" line.
 pub(super) fn stamp(label: &str, sign_here: bool, rect: [f64; 4], col: Rgb, by: Option<&str>, opacity: f64, mut res: Dict) -> Stream {
@@ -347,37 +366,18 @@ pub(super) fn stamp(label: &str, sign_here: bool, rect: [f64; 4], col: Rgb, by: 
             n(b0)
         ));
     }
+    let (title, line) = (pieces(label, true), by.map(|by| pieces(by, false)));
+    let title_width = |size: f64| shaped_text::pieces_width(&title, size, 0.0, |s, size| text_width(s, size) * 1.12);
     let (title_h, by_h) = if by.is_some() { (h * 0.5, h * 0.22) } else { (h * 0.52, 0.0) };
     let text_area = if sign_here { (x0 + h * 0.45, x1 - lw * 2.0) } else { (x0 + lw * 2.0, x1 - lw * 2.0) };
     let mut size = title_h;
-    let tw = text_width(label, size) * 1.12;
+    let tw = title_width(size);
     if tw > text_area.1 - text_area.0 - 4.0 {
         size *= (text_area.1 - text_area.0 - 4.0) / tw;
     }
-    let tw = text_width(label, size) * 1.12;
+    let tw = title_width(size);
     let text_col = if sign_here { [1.0, 1.0, 1.0] } else { col };
     let ty = if by.is_some() { y0 + h * 0.48 } else { y0 + (h - size * 0.72) / 2.0 };
-    let mut out = c.into_bytes();
-    out.extend(
-        format!("BT\n{}/HelvB {} Tf\n1 0 0 1 {} {} Tm ", rg(text_col), n(size), n(text_area.0 + (text_area.1 - text_area.0 - tw) / 2.0), n(ty))
-            .bytes(),
-    );
-    out.extend(literal(&win_ansi(label)));
-    out.extend_from_slice(b" Tj\n");
-    if let Some(b) = by {
-        let mut s = by_h;
-        let bw = text_width(b, s);
-        if bw > text_area.1 - text_area.0 - 4.0 {
-            s *= (text_area.1 - text_area.0 - 4.0) / bw;
-        }
-        let bw = text_width(b, s);
-        out.extend(
-            format!("/Helv {} Tf\n1 0 0 1 {} {} Tm ", n(s), n(text_area.0 + (text_area.1 - text_area.0 - bw) / 2.0), n(y0 + h * 0.18)).bytes(),
-        );
-        out.extend(literal(&win_ansi(b)));
-        out.extend_from_slice(b" Tj\n");
-    }
-    out.extend_from_slice(b"ET\n");
     let font = |base: &str| {
         let mut f = Dict::new();
         f.set(b"Type".to_vec(), Object::name("Font"));
@@ -389,6 +389,23 @@ pub(super) fn stamp(label: &str, sign_here: bool, rect: [f64; 4], col: Rgb, by: 
     let mut fonts = Dict::new();
     fonts.set(b"HelvB".to_vec(), font("Helvetica-Bold"));
     fonts.set(b"Helv".to_vec(), font("Helvetica"));
+    let shaped = shaped_fonts([&title].into_iter().chain(&line), &mut fonts);
+    let mut out = c.into_bytes();
+    out.extend(format!("BT\n{}/HelvB {} Tf\n", rg(text_col), n(size)).bytes());
+    let x = text_area.0 + (text_area.1 - text_area.0 - tw) / 2.0;
+    shaped.show_line(&mut out, &title, x, ty, size, "HelvB", win_ansi, |s| text_width(s, size) * 1.12, &mut None);
+    if let Some(line) = &line {
+        let width = |size: f64| shaped_text::pieces_width(line, size, 0.0, text_width);
+        let mut s = by_h;
+        let bw = width(s);
+        if bw > text_area.1 - text_area.0 - 4.0 {
+            s *= (text_area.1 - text_area.0 - 4.0) / bw;
+        }
+        let x = text_area.0 + (text_area.1 - text_area.0 - width(s)) / 2.0;
+        out.extend(format!("/Helv {} Tf\n", n(s)).bytes());
+        shaped.show_line(&mut out, line, x, y0 + h * 0.18, s, "Helv", win_ansi, |text| text_width(text, s), &mut None);
+    }
+    out.extend_from_slice(b"ET\n");
     res.set(b"Font".to_vec(), Object::Dict(fonts));
     form(rect, &out, res)
 }

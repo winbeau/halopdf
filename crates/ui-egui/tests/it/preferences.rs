@@ -121,12 +121,12 @@ fn cases() -> Vec<Case> {
             page: "General",
             edit: |h| {
                 // Each side row is a drop-down of Left and Right.
-                choose(h, "Tools panel side", "Right");
-                choose(h, "Navigation rail side", "Left");
+                choose(h, "Tools panel side", "Left");
+                choose(h, "Navigation rail side", "Right");
             },
             applied: |a| {
                 let dock = side_panels::state(a);
-                dock["tools_side"] == "right" && dock["rail_side"] == "left"
+                dock["tools_side"] == "left" && dock["rail_side"] == "right"
             },
         },
         Case {

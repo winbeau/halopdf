@@ -23,6 +23,7 @@ const PAPER: &str = "paper";
 const STRENGTH: &str = "strength";
 const ONE_INK: &str = "one_ink";
 const WIDTH: &str = "width";
+pub(super) const INK: &str = "ink";
 /// The preview picture in pixels, of the shape of the dialog's preview pane.
 const PREVIEW: (usize, usize) = (720, 960);
 
@@ -52,6 +53,11 @@ pub(crate) struct Adding {
     sized: bool,
 }
 
+/// Whether a lifted seal of this many pixels is too coarse to print well: under 180 dots an inch at 42 mm.
+fn coarse(width: u32, height: u32) -> bool {
+    width.max(height) < 300
+}
+
 fn said(error: CutoutError) -> String {
     match error {
         CutoutError::Size => tl!("The picture is empty or too large.").to_string(),
@@ -75,7 +81,14 @@ fn rows() -> Vec<Param> {
             .bounds(Some(*SIDES_MM.start()), Some(*SIDES_MM.end()))
             .unit(UnitKind::Millimetres)
             .field_chars(6),
+        ink_row(),
     ]
+}
+
+/// The switch for what is printed under the seal.
+pub(super) fn ink_row() -> Param {
+    Param::new(INK, tl!("Print under the seal shows through"), ParamKind::bool(true))
+        .tooltip(tl!("As through real ink. Without it the seal hides what it is stamped on."))
 }
 
 impl HaloPdfApp {
@@ -196,6 +209,7 @@ impl HaloPdfApp {
             data: Arc::new(data),
             line: None,
             width_mm: Some(width),
+            covers: !fields.bool(INK).unwrap_or(true),
             first,
         });
         let at = self.custom_stamps.len() - 1;
@@ -232,6 +246,9 @@ impl Adding {
         if self.ready.as_ref().is_some_and(|r| r.was_clear()) {
             notes.push(tl!("The picture has no paper: it is used as it is.").into());
         }
+        if wanted.is_some() && !self.ready.as_ref().is_some_and(|r| r.was_clear()) && coarse(picture.width(), picture.height()) {
+            notes.push(tl!("The seal is small in this picture and its lines may have gaps. A clear photo taken closer gives a better one.").into());
+        }
         dialog.set_notes(notes);
         if self.shown != at {
             self.shown = at;
@@ -241,7 +258,7 @@ impl Adding {
             let k = ((across - 40.0) / f64::from(picture.width())).min((down - 40.0) / f64::from(picture.height()));
             let (w, h) = (f64::from(picture.width()) * k, f64::from(picture.height()) * k);
             let (x, y) = ((across - w) / 2.0, (down - h) / 2.0);
-            sheet.mark([x, y, x + w, y + h], picture, (0, picture.width()));
+            sheet.mark([x, y, x + w, y + h], picture, (0, picture.width()), false);
             self.texture = Some(ctx.load_texture("seal-preview", sheet.into_image(), egui::TextureOptions::LINEAR));
         }
         if let Some(texture) = &self.texture {

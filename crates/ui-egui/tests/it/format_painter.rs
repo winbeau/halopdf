@@ -160,7 +160,7 @@ fn keys_copy_and_paste_the_format() {
 fn added_text_is_painted_too() {
     let mut h = harness();
     let id = h.state().views[0].id;
-    let text = AddedText { rect: [200.0, 40.0, 380.0, 60.0], text: "Added".into(), size: 12.0, ..Default::default() };
+    let text = AddedText { rect: [200.0, 125.0, 380.0, 145.0], text: "Added".into(), size: 12.0, ..Default::default() };
     h.state_mut().session.apply(id, Edit::AddText { page: 0, text }).unwrap();
     h.run_steps(6);
     let added = |h: &App| match &h.state().session.docs()[0].added()[0].content {
@@ -170,7 +170,7 @@ fn added_text_is_painted_too() {
     open_and_select(&mut h, PLAIN_AT, "heavy");
     let steps = depth(&h);
     press(&mut h, PAINTER);
-    let p = at(&h, (200.0, 45.0, 12.0), 0.8, 0.0);
+    let p = at(&h, (200.0, 130.0, 12.0), 0.8, 0.0);
     clicks(&mut h, p, 1);
     // In the very font of the page the format is from, which is bold by itself.
     let bold = h.state().session.docs()[0].text_lines(0).iter().find(|line| line.text.contains("heavy")).unwrap().font.clone();
@@ -377,11 +377,11 @@ fn the_pane_has_what_the_ribbon_has_not() {
         assert!(h.query_all_by_label("Spacing and scale").next().is_some(), "{group}");
         assert!(h.state().views[0].session.line_editor.is_some(), "{group}: the text stays open");
     }
+    // The pane is at the right edge of the window, below the ribbon.
     let pane = h.query_all_by_label("Spacing and scale").next().unwrap().rect().left() - 4.0;
     let numbers: Vec<(String, egui::Rect)> =
         h.query_all_by_role(Role::SpinButton).filter_map(|n| Some((n.accesskit_node().label()?, n.rect()))).collect();
-    let own: Vec<&str> =
-        numbers.iter().filter(|(_, r)| r.left() > pane && r.top() > 160.0 && r.right() < 400.0).map(|(name, _)| name.as_str()).collect();
+    let own: Vec<&str> = numbers.iter().filter(|(_, r)| r.left() > pane && r.top() > 160.0).map(|(name, _)| name.as_str()).collect();
     assert_eq!(own, ["Line spacing", "Paragraph spacing", "Horizontal scale", "Character spacing"]);
     for (name, typed, wide) in
         [("Character spacing", "1.5", true), ("Horizontal scale", "120", true), ("Paragraph spacing", "7", false), ("Line spacing", "1.7", false)]

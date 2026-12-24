@@ -87,7 +87,7 @@ fn fixture(n: usize) -> Vec<u8> {
     out
 }
 
-fn protected(user: &str, owner: &str, permissions: i32) -> Vec<u8> {
+pub(crate) fn protected(user: &str, owner: &str, permissions: i32) -> Vec<u8> {
     protected_with(halopdf_cos::Algorithm::Aes256, user, owner, permissions)
 }
 

@@ -980,7 +980,7 @@ fn signing_asks_before_pages_that_cannot_be_read_are_left_out() {
         h.run_steps(3);
         support::outside_menus(&h, "Sign").click();
         h.run_steps(6);
-        let question = h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Some pages can't be read");
+        let question = h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Some content can't be read");
         question.get_by_label_contains("2 pages before page 1 can't be read and aren't shown.");
         h.get_by_role_and_label(egui::accesskit::Role::Button, button).click();
         h.run_steps(6);

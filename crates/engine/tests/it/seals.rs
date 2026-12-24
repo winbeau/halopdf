@@ -103,7 +103,7 @@ fn a_seal_is_as_large_as_it_is_on_pages_of_any_turn() {
     // 100 points in from the right and up from the bottom.
     let first = &info.pages[0];
     let spot = Spot::of(first, [f64::from(first.width) - 100.0, f64::from(first.height) - 100.0]);
-    let mark = Mark { name: "Company", file: &file, author: "Ada" };
+    let mark = Mark { name: "Company", file: &file, author: "Ada", ink: true };
     s.apply(id, stamp_pages(&info, &[0, 1, 2, 3], spot, size, mark).unwrap()).unwrap();
     assert_eq!(s.get(id).unwrap().can_undo(), Some("Add stamp"));
     assert_eq!(images(&s, id).len(), 1, "the picture is stored once");
@@ -130,7 +130,7 @@ fn a_seal_turns_and_grows_and_stays_so_when_saved() {
     let seal = seal();
     let info = s.get(id).unwrap().info.clone();
     let place = upright_box(&info.pages[0], [200.0, 200.0], (100.0, 100.0));
-    s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "S".into(), file: file_of(&seal), author: "A".into() }).unwrap();
+    s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "S".into(), file: file_of(&seal), author: "A".into(), ink: true }).unwrap();
     let shape = s.get(id).unwrap().stamp_shape(0, 0).unwrap();
     assert!((shape.width - 100.0).abs() < 0.01 && (shape.turn - 90.0).abs() < 0.01, "{shape:?}");
     // A quarter turn counterclockwise and half as large: the bar goes below the middle.
@@ -142,6 +142,60 @@ fn a_seal_turns_and_grows_and_stays_so_when_saved() {
     assert!(red(200, 212) && !red(200, 188) && !red(188, 200), "turned a quarter counterclockwise as displayed");
 }
 
+/// Real ink hides no print: a black bar under the seal stays black, whichever way the seal is stamped, turned, baked into the
+/// page or partly blacked out. A seal that covers hides it.
+#[test]
+fn the_print_under_a_seal_shows_through_its_ink() {
+    // A red square with a hole, over a black bar that runs through its middle.
+    let square = (0..100u32 * 100).flat_map(|i| [200, 20, 30, if (40..60).contains(&(i % 100)) { 0 } else { 255 }]).collect();
+    let square = Picture::new(100, 100, square).unwrap();
+    let page = |turn: u32| {
+        let bodies = [
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Rotate {turn} /Contents 4 0 R >>").into_bytes(),
+            pdf::stream("", if turn == 90 { "0 g 95 0 10 200 re f" } else { "0 g 0 95 200 10 re f" }),
+        ];
+        pdf::build(&bodies, "")
+    };
+    // On the bar beside the hole, above the bar, in the hole, and on paper: red and green.
+    let look = |s: &Session, id: DocId| {
+        let (w, px) = drawn(s, id, 0, 1.0);
+        [(70, 100), (70, 70), (100, 70), (30, 30)].map(|(x, y): (usize, usize)| [px[y * w + x][0], px[y * w + x][1]])
+    };
+    let right = [[0, 0], [200, 20], [255, 255], [255, 255]];
+    for turn in [0, 90] {
+        for ink in [true, false] {
+            let (mut s, id) = open(page(turn));
+            let info = s.get(id).unwrap().info.clone();
+            let place = upright_box(&info.pages[0], [100.0, 100.0], (100.0, 100.0));
+            s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "S".into(), file: file_of(&square), author: "A".into(), ink }).unwrap();
+            if !ink {
+                assert_eq!(look(&s, id)[0], [200, 20], "a seal that covers hides the bar");
+                continue;
+            }
+            assert_eq!(look(&s, id), right, "stamped");
+            // Turned half round it is drawn anew.
+            let shape = s.get(id).unwrap().stamp_shape(0, 0).unwrap();
+            s.apply(id, Edit::ShapeStamp { page: 0, index: 0, shape: StampShape { turn: shape.turn + 180.0, ..shape } }).unwrap();
+            assert_eq!(look(&s, id), right, "turned");
+            let (mut s, id) = reopen(&s, id);
+            assert_eq!(look(&s, id), right, "saved and opened");
+            s.apply(id, Edit::Flatten { comments: true, fields: false }).unwrap();
+            assert!(s.get(id).unwrap().info.annotations.is_empty());
+            assert_eq!(look(&s, id), right, "part of the page");
+            // The right half blacked out, as displayed; the left half shows the bar still.
+            let quad = rect_quad(upright_box(&info.pages[0], [135.0, 100.0], (50.0, 120.0)));
+            let shape = halopdf_engine::Shape::Redact { quads: vec![quad], overlay: String::new(), look: Default::default() };
+            let style = halopdf_engine::Style::default_for(&shape);
+            let mark = halopdf_engine::NewAnnotation { page: 0, shape, style, contents: String::new(), author: String::new() };
+            s.apply(id, Edit::AddAnnotation(mark)).unwrap();
+            s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+            assert_eq!(look(&s, id), right, "beside what is blacked out");
+        }
+    }
+}
+
 /// The strips of the pages laid side by side are the seal: first as the pictures in the file, pixel for pixel, then as the pages
 /// show them.
 #[test]
@@ -150,7 +204,7 @@ fn a_seal_over_page_edges_is_whole_when_the_pages_meet() {
     for (side, per_seal, groups) in [(Side::Right, 20, 1), (Side::Left, 20, 1), (Side::Right, 3, 2)] {
         let (mut s, id) = open(pages(&[(300, 400, 0), (300, 400, 0), (400, 300, 90), (300, 400, 180), (300, 400, 0), (300, 400, 0)]));
         let info = s.get(id).unwrap().info.clone();
-        let across = Across { pages: (0..6).collect(), side, down: 150.0, per_seal, size: (105.0, 105.0) };
+        let across = Across { pages: (0..6).collect(), side, down: 150.0, per_seal, size: (105.0, 105.0), ink: true };
         let strips = across.strips(&info, seal.width()).unwrap();
         s.apply(id, across.edit(&info, &seal, "Company", "Ada").unwrap()).unwrap();
         assert_eq!(s.get(id).unwrap().can_undo(), Some("Stamp over page edges"));
@@ -366,11 +420,12 @@ fn a_picture_fades_and_comes_back() {
 fn a_seal_that_is_blacked_out_is_gone() {
     let (mut s, id) = open(pages(&[(400, 400, 0), (400, 400, 0)]));
     let seal = seal();
-    let across = Across { pages: vec![0, 1], side: Side::Right, down: 200.0, per_seal: 20, size: (100.0, 100.0) };
+    let across = Across { pages: vec![0, 1], side: Side::Right, down: 200.0, per_seal: 20, size: (100.0, 100.0), ink: true };
     let info = s.get(id).unwrap().info.clone();
     s.apply(id, across.edit(&info, &seal, "Company", "Ada").unwrap()).unwrap();
     let place = upright_box(&info.pages[0], [100.0, 100.0], (100.0, 100.0));
-    s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "Company".into(), file: file_of(&seal), author: "Ada".into() }).unwrap();
+    s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "Company".into(), file: file_of(&seal), author: "Ada".into(), ink: true })
+        .unwrap();
     assert_eq!(images(&s, id).len(), 3);
     for quad in [rect_quad([40.0, 240.0, 160.0, 360.0]), rect_quad([330.0, 140.0, 400.0, 260.0])] {
         let shape = halopdf_engine::Shape::Redact { quads: vec![quad], overlay: String::new(), look: Default::default() };
@@ -394,7 +449,8 @@ fn a_smaller_file_keeps_the_clear_edges_of_a_seal() {
     let seal = seal();
     let info = s.get(id).unwrap().info.clone();
     let place = upright_box(&info.pages[0], [200.0, 200.0], (42.0 * MM, 42.0 * MM));
-    s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "Company".into(), file: file_of(&seal), author: "Ada".into() }).unwrap();
+    s.apply(id, Edit::StampPages { places: vec![(0, place)], name: "Company".into(), file: file_of(&seal), author: "Ada".into(), ink: true })
+        .unwrap();
     let before = drawn(&s, id, 0, 3.0).1;
     for preset in [optimize::Preset::Standard, optimize::Preset::Mobile] {
         let (small, _) = s.optimized_bytes(id, &preset.settings(), &[]).unwrap();

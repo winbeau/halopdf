@@ -154,7 +154,7 @@ const EDIT: &[&str] = &[
     "app.preferences",
 ];
 const ZOOM: &[&str] = &[ACTUAL_SIZE, PAGE_LEVEL, FIT_WIDTH, FIT_HEIGHT, "view.fit_visible", SEP, ZOOM_IN, ZOOM_OUT, SEP, "view.marquee_zoom"];
-const NAVIGATION: &[&str] = &["view.focus_page_input", SEP, "view.previous_view", "view.next_view"];
+const NAVIGATION: &[&str] = &["view.focus_page_input", SEP, "view.previous_page", "view.next_page", SEP, "view.previous_view", "view.next_view"];
 const DISPLAY: &[&str] = &[
     "view.layout.single",
     "view.layout.two_up",

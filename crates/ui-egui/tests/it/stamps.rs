@@ -257,3 +257,55 @@ fn a_dynamic_custom_stamp_keeps_its_line_and_fills_it_in_when_placed() {
     again.apply_settings(&s.settings_snapshot());
     assert_eq!(again.custom_stamps[0].line, s.custom_stamps[0].line, "kept with the library");
 }
+
+/// With the interface in Chinese the stamps are in Chinese, on the page too, and the English ones stay a click away.
+#[test]
+fn the_stamps_speak_the_language_of_the_interface() {
+    if crate::support::skip_without_catalogs("the_stamps_speak_the_language_of_the_interface") {
+        return;
+    }
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::new_app();
+        app.set_option(&egui::Context::default(), "language", "zh-hans").unwrap();
+        app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
+        app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
+        app
+    });
+    h.run_steps(6);
+    let place = |h: &mut Harness<'static, halopdf_ui_egui::HaloPdfApp>, name: &str| {
+        assert!(h.execute("comment.stamp"));
+        h.run_steps(4);
+        h.get_all_by_label(name).next().unwrap_or_else(|| panic!("a stamp {name}")).click();
+        h.run_steps(2);
+        let page = h.state().views[0].page_screen_rect(0).unwrap();
+        let at = page.min + page.size() * egui::vec2(0.5, 0.4);
+        h.hover_at(at);
+        h.run_steps(1);
+        h.drag_at(at);
+        h.run_steps(1);
+        h.drop_at(at);
+        h.run_steps(4);
+        let app = h.state();
+        let doc = app.session.get(app.views[0].id).unwrap();
+        stamp_words(&doc.bytes)
+    };
+    let texts = place(&mut h, "作废");
+    assert_eq!(texts, ["作废"]);
+    assert!(h.execute("comment.stamp"));
+    h.run_steps(4);
+    h.get_by_label("英语").click();
+    h.run_steps(4);
+    let texts = place(&mut h, "VOID");
+    assert_eq!(texts, ["作废"], "an English stamp needs no words of its own");
+    let mut again = crate::support::apps::new_app();
+    again.apply_settings(&h.state().settings_snapshot());
+    again.set_option(&egui::Context::default(), "language", "zh-hans").unwrap();
+    assert_eq!(again.settings_snapshot().comment.english_stamps, Some(true), "the choice is kept");
+}
+
+/// The words the document's stamps have in a language other than English.
+fn stamp_words(bytes: &std::sync::Arc<Vec<u8>>) -> Vec<String> {
+    let doc = halopdf_cos::Document::open(bytes.clone()).unwrap();
+    doc.scan_objects().filter_map(|(_, object)| object.as_dict()?.get(b"PCStampText")?.as_string().map(halopdf_cos::PdfString::to_text)).collect()
+}

@@ -72,7 +72,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
         focus::request(ui.ctx(), FocusTarget::Id(field.response.id));
     }
     let before = (find.options.whole_word, find.options.match_case);
-    Row::new().show(ui, |ui, _| {
+    Row::new().wrap(true).show(ui, |ui, _| {
         Checkbox::new(Bind::bound(&mut find.options.whole_word)).label(tl!("Whole words only").to_string()).show(ui);
         Checkbox::new(Bind::bound(&mut find.options.match_case)).label(tl!("Case-sensitive").to_string()).show(ui);
     });

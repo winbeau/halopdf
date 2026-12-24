@@ -260,8 +260,11 @@ fn dragging_over_text_with_the_highlighter_highlights_it() {
     assert_eq!((c[0].subtype.as_str(), c[0].author.as_deref(), c[0].quads.len()), ("Highlight", Some("Tester"), 1));
     assert_eq!(h.state().views[0].session.comments.selection(), vec![(0, 0)], "the new comment is selected");
     assert_eq!(h.state().quick_tool, QuickTool::Comment(halopdf_ui_egui::comments::CommentTool::Highlight), "the highlighter stays on");
-    // The Comments panel opened with the tool and lists it.
-    h.get_by_role_and_label(Role::Button, "Comments");
+    // The Comments panel lists it.
+    assert!(h.execute("comment.list"));
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::TabPanel, "Comments");
+    assert!(h.query_all_by_label_contains("Tester").next().is_some());
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_undo(), Some("Add highlight"));
 }
 
@@ -3434,8 +3437,8 @@ fn a_closed_comments_panel_stays_closed_when_picking_comment_tools() {
     assert!(h.execute("comment.highlight"));
     h.run_steps(2);
     assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments), "Acrobat opens Comments with the tools");
-    // In IconicMode::Rail clicking the active Comments rail button toggles the panel closed.
-    h.get_by_role_and_label(Role::Button, "Comments").click();
+    // The status bar's button closes the navigation pane.
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(2);
     assert_eq!(crate::ui::right(h.state()), None);
     for tool in ["select", "comment.underline", "comment.note", "comment.highlight"] {
@@ -3450,8 +3453,8 @@ fn a_closed_comments_panel_stays_closed_when_picking_comment_tools() {
     let mut again = crate::support::apps::new_app();
     again.apply_settings(&h.state().settings_snapshot());
     assert!(again.comments_panel_closed, "the choice survives a restart");
-    // Opening it again from the rail lets the tools open it once more.
-    h.get_by_role_and_label(Role::Button, "Comments").click();
+    // Opening it again lets the tools open it once more.
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(2);
     assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments));
     assert!(!h.state().comments_panel_closed);

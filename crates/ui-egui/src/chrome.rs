@@ -19,6 +19,7 @@ mod title;
 pub(crate) mod view_rail;
 
 pub use ribbon::RibbonTabId;
+pub(crate) use status_bar::StatusFacts;
 
 pub(crate) const HOME_ICON: &str = "fluent-home";
 

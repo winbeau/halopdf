@@ -1,11 +1,10 @@
 //! The page's right-click menu, shown as a framework context menu from the tool host's `ContextRequest`.
 
-use craft::behavior::IconId;
 use craft::ui::canvas::ContextRequest;
 use craft::ui::contract::overlay::Anchor;
 use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Divider;
-use craft::ui::menu::{Menu, MenuIcon, MenuIconRow, MenuItem};
+use craft::ui::menu::{Menu, MenuItem};
 use halopdf_engine::Edit;
 
 use super::page_parts::Owner;
@@ -21,6 +20,7 @@ pub(crate) enum PageMenuAction {
     SelectTool,
     HandTool,
     MarqueeZoom,
+    Cut,
     Copy,
     Paste(usize, [f64; 2]),
     /// Paste the copied comments, centred at this point of the page.
@@ -44,6 +44,7 @@ pub(crate) struct PageMenuPerms {
     pub can_annotate: bool,
     pub can_print: bool,
     pub can_copy: bool,
+    pub can_cut: bool,
     pub can_copy_items: bool,
     pub can_paste: bool,
     /// Copied comments wait to be pasted, and comments may be added.
@@ -69,8 +70,11 @@ pub(crate) enum RowPick {
 
 /// One row of the default page menu.
 pub(crate) enum PageMenuRow {
-    /// The strip of icons: icon, label, enabled, action.
-    Icons(Vec<(IconId, String, bool, PageMenuAction)>),
+    /// A row that opens more rows.
+    More {
+        label: String,
+        rows: Vec<PageMenuRow>,
+    },
     Separator,
     Item {
         label: String,
@@ -111,87 +115,73 @@ pub(crate) struct PageMenuCx<'a> {
     pub wake: &'a craft::host::Wake,
 }
 
-/// The default rows, in order, for a press at `at` on `page`; `picture_under` is the picture index there.
+/// The default rows for a press at `at` on `page`, in Word's order: the clipboard, what can be done here, and the properties
+/// last. What can't be used now is grey and keeps its place. `picture_under` is the picture index there.
 pub(crate) fn default_rows(perms: &PageMenuPerms, page: usize, at: [f64; 2], picture_under: Option<usize>) -> Vec<PageMenuRow> {
     use PageMenuAction as A;
-    let item = |label: String, enabled: bool, action: A| PageMenuRow::Item { label, enabled, pick: RowPick::Page(action), chord_of: None };
-    let mut rows = Vec::new();
+    let row = |label: &str, enabled: bool, pick: RowPick, chord_of: Option<&'static str>| PageMenuRow::Item {
+        label: label.to_owned(),
+        enabled,
+        pick,
+        chord_of,
+    };
+    let item = |label: &str, enabled: bool, action: A| row(label, enabled, RowPick::Page(action), None);
+    let keyed = |label: &str, enabled: bool, action: A, chord_of: &'static str| row(label, enabled, RowPick::Page(action), Some(chord_of));
+    let mut rows = vec![
+        keyed(tl!("Cut"), perms.can_cut, A::Cut, "edit.cut"),
+        keyed(tl!("Copy"), perms.can_copy_items, A::Copy, "edit.copy"),
+        keyed(tl!("Paste"), perms.can_paste, A::Paste(page, at), "edit.paste"),
+    ];
+    if perms.can_paste_comments {
+        rows.push(item(tl!("Paste comments"), true, A::PasteComments(page, at)));
+    }
+    rows.push(PageMenuRow::Separator);
     if let Some(image) = picture_under {
-        rows.push(PageMenuRow::Item {
-            label: tl!("Copy Image").to_string(),
-            enabled: true,
-            pick: RowPick::Canvas(comments::CanvasAction::CopyImage(page, image)),
-            chord_of: None,
-        });
-        rows.push(PageMenuRow::Item {
-            label: tl!("Copy Image in Original Format").to_string(),
-            enabled: true,
-            pick: RowPick::Canvas(comments::CanvasAction::CopyImageFile(page, image)),
-            chord_of: None,
-        });
+        rows.push(row(tl!("Copy Image"), true, RowPick::Canvas(comments::CanvasAction::CopyImage(page, image)), None));
+        rows.push(row(tl!("Copy Image in Original Format"), true, RowPick::Canvas(comments::CanvasAction::CopyImageFile(page, image)), None));
         rows.push(PageMenuRow::Separator);
     }
-    rows.push(PageMenuRow::Icons(vec![
-        (IconId::new("rotate_ccw"), tl!("Rotate view counterclockwise").to_string(), true, A::RotateCCW),
-        (IconId::new("printer"), tl!("Print").to_string(), perms.can_print, A::Print),
-        (IconId::new("pointer"), tl!("Select Tool").to_string(), true, A::SelectTool),
-        (IconId::new("hand"), tl!("Hand Tool").to_string(), true, A::HandTool),
-        (IconId::new("zoom_in"), tl!("Marquee Zoom").to_string(), true, A::MarqueeZoom),
-    ]));
-    rows.push(PageMenuRow::Separator);
-    rows.push(PageMenuRow::Item {
-        label: tl!("Copy").to_string(),
-        enabled: perms.can_copy_items,
-        pick: RowPick::Page(A::Copy),
-        chord_of: Some("edit.copy"),
-    });
-    rows.push(PageMenuRow::Item {
-        label: tl!("Paste").to_string(),
-        enabled: perms.can_paste,
-        pick: RowPick::Page(A::Paste(page, at)),
-        chord_of: Some("edit.paste"),
-    });
-    if perms.can_paste_comments {
-        rows.push(item(tl!("Paste comments").to_string(), true, A::PasteComments(page, at)));
-    }
-    rows.push(PageMenuRow::Separator);
-    rows.push(item(tl!("Add comment").to_string(), perms.can_annotate, A::AddComment(page, at)));
-    if perms.has_annotations {
-        rows.push(item(tl!("Flatten comments").to_string(), perms.can_modify, A::FlattenComments));
-    }
-    rows.push(item(tl!("Add bookmark").to_string(), perms.can_assemble, A::AddBookmark));
-    rows.push(item(tl!("Take a snapshot").to_string(), perms.can_copy, A::TakeSnapshot));
-    rows.push(PageMenuRow::Separator);
-    // PLAN: `MenuItem` has no emphasis prop, so "Edit this PDF" (the primary row) shows in the normal weight.
-    rows.push(item(tl!("Edit this PDF").to_string(), perms.can_modify, A::EditPdf));
-    rows.push(item(tl!("Add text").to_string(), perms.can_modify, A::AddText));
-    rows.push(item(tl!("Add image").to_string(), perms.can_modify, A::AddImage));
-    rows.push(item(tl!("Delete page").to_string(), perms.can_assemble, A::DeletePage(page)));
-    rows.push(item(tl!("Export this PDF").to_string(), perms.can_copy, A::ExportPdf));
-    rows.push(PageMenuRow::Separator);
-    rows.push(item(tl!("Find text or tools").to_string(), true, A::Find));
-    rows.push(item(tl!("Rotate view clockwise").to_string(), true, A::RotateCW));
-    rows.push(item(tl!("Document properties…").to_string(), true, A::DocProperties));
+    let view = vec![
+        item(tl!("Select Tool"), true, A::SelectTool),
+        item(tl!("Hand Tool"), true, A::HandTool),
+        item(tl!("Marquee Zoom"), true, A::MarqueeZoom),
+        PageMenuRow::Separator,
+        item(tl!("Rotate view clockwise"), true, A::RotateCW),
+        item(tl!("Rotate view counterclockwise"), true, A::RotateCCW),
+    ];
+    rows.extend([
+        item(tl!("Add comment"), perms.can_annotate, A::AddComment(page, at)),
+        item(tl!("Add bookmark"), perms.can_assemble, A::AddBookmark),
+        item(tl!("Take a snapshot"), perms.can_copy, A::TakeSnapshot),
+        PageMenuRow::Separator,
+        item(tl!("Edit this PDF"), perms.can_modify, A::EditPdf),
+        item(tl!("Add text"), perms.can_modify, A::AddText),
+        item(tl!("Add image"), perms.can_modify, A::AddImage),
+        item(tl!("Delete page"), perms.can_assemble, A::DeletePage(page)),
+        PageMenuRow::Separator,
+        PageMenuRow::More { label: tl!("View").to_owned(), rows: view },
+        keyed(tl!("Find text or tools"), true, A::Find, "edit.find"),
+        item(tl!("Flatten comments"), perms.can_modify && perms.has_annotations, A::FlattenComments),
+        item(tl!("Export this PDF"), perms.can_copy, A::ExportPdf),
+        keyed(tl!("Print"), perms.can_print, A::Print, "print.dialog"),
+        PageMenuRow::Separator,
+        item(tl!("Document properties…"), true, A::DocProperties),
+    ]);
     rows
 }
 
-/// Shows `rows` in the open menu and records what was picked.
-fn show_rows(ui: &mut egui::Ui, rows: Vec<PageMenuRow>, pick: &mut PageMenuPick) {
+/// Shows `rows` in the open menu and records what was picked. A submenu is shown in several passes, each with its rows.
+fn show_rows(ui: &mut egui::Ui, rows: &[PageMenuRow], pick: &mut PageMenuPick) {
     for row in rows {
         match row {
-            PageMenuRow::Icons(icons) => {
-                let strip: Vec<MenuIcon<'_>> =
-                    icons.iter().map(|(icon, label, enabled, _)| MenuIcon::new(icon.clone(), label.clone()).enabled(*enabled)).collect();
-                let out = MenuIconRow::new(tl!("Page").to_string(), &strip).show(ui);
-                if let Some((_, _, _, action)) = out.picked.and_then(|i| icons.get(i)) {
-                    pick.page = Some(action.clone());
-                }
+            PageMenuRow::More { label, rows } => {
+                Menu::submenu_row_enabled(ui, label.clone(), true, |ui, _| show_rows(ui, rows, pick));
             }
             PageMenuRow::Separator => {
                 Divider::horizontal().show(ui);
             }
             PageMenuRow::Item { label, enabled, pick: choice, chord_of } => {
-                let mut item = MenuItem::new(label).enabled(enabled);
+                let mut item = MenuItem::new(label.clone()).enabled(*enabled);
                 // PLAN: assumed `crate::commands::chord_label(&egui::Context, &str) -> Option<String>`, the catalogue's
                 // `Chord::display` of a command's chord (pdf-chrome-w9)
                 if let Some(text) = chord_of.and_then(|id| crate::commands::chord_label(ui.ctx(), id)) {
@@ -199,8 +189,8 @@ fn show_rows(ui: &mut egui::Ui, rows: Vec<PageMenuRow>, pick: &mut PageMenuPick)
                 }
                 if item.show(ui).ran {
                     match choice {
-                        RowPick::Page(action) => pick.page = Some(action),
-                        RowPick::Canvas(action) => pick.canvas = Some(action),
+                        RowPick::Page(action) => pick.page = Some(action.clone()),
+                        RowPick::Canvas(action) => pick.canvas = Some(action.clone()),
                     }
                 }
             }
@@ -264,9 +254,6 @@ fn field_rows(
         });
         Divider::horizontal().show(ui);
     }
-    if MenuItem::new(tl!("Properties…").to_string()).show(ui).ran {
-        pick.field = Some(FieldMenu::Properties);
-    }
     // One field at a time, of a kind a grid can copy; a disabled row says which it is not.
     let why_not = if !view.session.prepare.also.is_empty() {
         Some(tl!("Select one field to copy it into a grid"))
@@ -285,28 +272,31 @@ fn field_rows(
     if MenuItem::new(tl!("Duplicate…").to_string()).enabled(can_modify).show(ui).ran {
         pick.field = Some(FieldMenu::Duplicate(name));
     }
-    Divider::horizontal().show(ui);
     let delete = if view.session.prepare.also.is_empty() { "Delete" } else { "Delete selected fields" };
     if MenuItem::new(tl!(delete).to_string()).enabled(can_modify).show(ui).ran {
         view.session.pending_edit = crate::prepare::delete_selected(&mut view.session);
+    }
+    Divider::horizontal().show(ui);
+    if MenuItem::new(tl!("Properties…").to_string()).show(ui).ran {
+        pick.field = Some(FieldMenu::Properties);
     }
 }
 
 /// The menu of the link the press went to.
 fn link_rows(ui: &mut egui::Ui, view: &mut DocView, can_modify: bool, page: usize, index: usize) {
-    if MenuItem::new(tl!("Properties…").to_string()).show(ui).ran {
-        view.session.links.open_existing = Some((page, index));
-    }
     if MenuItem::new(tl!("Delete").to_string()).enabled(can_modify).show(ui).ran {
         view.session.pending_edit = Some(Edit::DeleteLink { page, index });
         view.session.links.selected = None;
         view.session.links.context = None;
     }
-    Divider::horizontal().show(ui);
     if MenuItem::new(tl!("Remove all links").to_string()).enabled(can_modify).show(ui).ran {
         view.session.pending_edit = Some(Edit::RemoveLinks { pages: None });
         view.session.links.selected = None;
         view.session.links.context = None;
+    }
+    Divider::horizontal().show(ui);
+    if MenuItem::new(tl!("Properties…").to_string()).show(ui).ran {
+        view.session.links.open_existing = Some((page, index));
     }
 }
 
@@ -382,12 +372,13 @@ fn rows(ui: &mut egui::Ui, view: &mut DocView, cx: &PageMenuCx<'_>, menu_for: Op
         can_annotate: cx.rights.allowed,
         can_print: cx.doc.allows_printing(),
         can_copy: cx.can_copy,
+        can_cut: craft::ui::runtime::commands::resolve(ui.ctx(), craft::keymap::CommandRef::new(crate::menus::CUT)).enabled,
         can_copy_items,
         can_paste: cx.can_paste_image && can_modify,
         can_paste_comments: cx.rights.allowed && cx.can_paste_comments,
         has_annotations: !cx.info.annotations.is_empty(),
     };
-    show_rows(ui, default_rows(&perms, page, at, picture_under), pick);
+    show_rows(ui, &default_rows(&perms, page, at, picture_under), pick);
 }
 
 /// Shows the page menu every pass. The menu opens itself on the opener's context trigger and keeps its own open

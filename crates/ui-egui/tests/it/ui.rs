@@ -124,17 +124,17 @@ fn side(h: &mut Harness<'static, HaloPdfApp>, key: &str) -> String {
 fn page_controls_full_screen_button_enters_full_screen() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     h.run_steps(3);
-    // The status bar's view controls: the button is the status bar's "Maximize", on the same line as and before the
-    // zoom controls (it sat below Zoom out in the rail's column).
+    // The status bar's view controls: Full screen is on the same line as and before the zoom controls (it sat below Zoom out
+    // in the rail's column).
     let zoom_out = h.get_by_label("Zoom out").rect();
-    let full_screen = h.get_by_label("Maximize");
+    let full_screen = h.get_by_label("Full screen");
     assert!(full_screen.rect().right() <= zoom_out.left(), "the full-screen button sits before Zoom out");
     assert!((full_screen.rect().center().y - zoom_out.center().y).abs() <= 1.0, "and on its line");
     full_screen.click();
     h.run_steps(2);
     assert!(h.state().full_screen());
     // Full-screen reading shows the document body alone, so the status bar is hidden while on.
-    assert!(h.query_by_label("Maximize").is_none());
+    assert!(h.query_by_label("Full screen").is_none());
 }
 
 /// The side panel the workspace has open, as `ui.state` reports it (`side_panel`).
@@ -655,7 +655,7 @@ fn opening_a_pdf_shows_comments_and_bookmarks() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     // Documents with comments open on the Comments panel, like Acrobat.
     h.get_by_label_contains("Check the numbers");
-    // The rail's icon: the open column's tabs are named alike.
+    // The switch at the top of the pane.
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Bookmarks").click();
     h.run_steps(3);
     h.get_by_label("Alpha section");
@@ -713,19 +713,13 @@ fn closed_right_panel_stays_closed_for_a_document_asking_for_its_outline() {
 #[test]
 fn navigation_rail_toggles_between_right_and_left_and_persists() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
-    assert_eq!(side(&mut h, "rail_side"), "right");
-    // The rail's own dock button is gone with the rail (the status bar took over its page controls); its command stays.
-    support::fire_menu(&mut h, "view.rail.left");
-    h.run_steps(3);
     assert_eq!(side(&mut h, "rail_side"), "left");
+    // The rail's own dock button is gone with the rail (the status bar took over its page controls); its command stays.
+    support::fire_menu(&mut h, "view.rail.right");
+    h.run_steps(3);
+    assert_eq!(side(&mut h, "rail_side"), "right");
     let saved = h.state().settings_snapshot();
     let mut h2 = harness(move |app| app.apply_settings(&saved));
-    assert_eq!(side(&mut h2, "rail_side"), "left");
-    h2.set_option("dialog", "preferences").unwrap();
-    h2.run_steps(3);
-    pick_preference(&mut h2, "General", "Navigation rail side", "Right");
-    h2.get_by_label("Close").click();
-    h2.run_steps(3);
     assert_eq!(side(&mut h2, "rail_side"), "right");
     h2.set_option("dialog", "preferences").unwrap();
     h2.run_steps(3);
@@ -733,6 +727,12 @@ fn navigation_rail_toggles_between_right_and_left_and_persists() {
     h2.get_by_label("Close").click();
     h2.run_steps(3);
     assert_eq!(side(&mut h2, "rail_side"), "left");
+    h2.set_option("dialog", "preferences").unwrap();
+    h2.run_steps(3);
+    pick_preference(&mut h2, "General", "Navigation rail side", "Right");
+    h2.get_by_label("Close").click();
+    h2.run_steps(3);
+    assert_eq!(side(&mut h2, "rail_side"), "right");
 }
 
 /// Read mode hides the tools, not the navigation panes: the rail's Bookmarks button opens the
@@ -747,13 +747,15 @@ fn read_mode_rail_buttons_open_their_panels() {
     assert_eq!(h.state().mode, Mode::Read);
     assert_eq!(right(h.state()), None, "Read mode opens with the panes closed");
     assert!(h.query_by_label("Alpha section").is_none());
-    h.get_by_label("Bookmarks").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Navigation pane").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Bookmarks").click();
     h.run_steps(3);
     assert_eq!(right(h.state()), Some(RightPanel::Bookmarks));
     h.get_by_label("Alpha section");
     h.get_by_label("Beta section");
-    // The same button closes them again (the open panel's title is also "Bookmarks").
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Bookmarks").click();
+    // The status bar's button closes them again.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Navigation pane").click();
     h.run_steps(3);
     assert_eq!(right(h.state()), None);
     assert!(h.query_by_label("Alpha section").is_none());
@@ -818,7 +820,9 @@ fn read_mode_closes_the_panes_and_leaving_it_brings_them_back() {
     // A pane opened in Read mode stays open on the way out.
     run_command(&mut h, "view.read_mode");
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Pages").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Navigation pane").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Page thumbnails").click();
     h.run_steps(2);
     leave_read_mode(&mut h);
     assert_eq!(right(h.state()), Some(RightPanel::Pages));
@@ -911,11 +915,11 @@ fn a_pane_closed_in_read_mode_stays_closed_when_leaving_it() {
     run_command(&mut h, "view.read_mode");
     h.run_steps(3);
     assert_eq!(right(h.state()), None);
-    // Open Comments from the rail, then close it again.
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Comments").click();
+    // Open Comments, the last panel, from the status bar, then close it again.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Navigation pane").click();
     h.run_steps(3);
     assert_eq!(right(h.state()), Some(RightPanel::Comments));
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Comments").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Navigation pane").click();
     h.run_steps(3);
     assert_eq!(right(h.state()), None);
     assert!(h.state().comments_panel_closed);
@@ -1126,7 +1130,7 @@ fn find_counts_matches_across_pages() {
         app.set_option(&egui::Context::default(), "find", "brown").unwrap();
     });
     crate::support::settle(&mut h);
-    h.get_by_label_contains("of 2");
+    h.get_by_label("1 of 2");
     let v = &h.state().views[0];
     let f = v.find.as_ref().expect("find open");
     assert_eq!(f.matches.matches().iter().map(|m| m.page).collect::<Vec<_>>(), vec![0, 1]);
@@ -1972,7 +1976,8 @@ fn long_german_tool_labels_stay_within_the_sidebar() {
     h.run_steps(4);
     let heading =
         painted_text(&h).into_iter().find(|(s, ..)| s.starts_with("Ausfüllen und")).expect("translated heading is painted, whole or elided");
-    assert!(heading.2.right() <= 330.0, "translated heading runs past the sidebar: {:?}", heading.2);
+    // The pane is at the window's right edge, 1400 points in, and Close is the last 48 of it.
+    assert!(heading.2.left() > 1100.0 && heading.2.right() <= 1352.0, "translated heading runs past the sidebar: {:?}", heading.2);
     // A long sub-tool name must stop before its status chip, not paint over the PDF.
     h.set_option("tool", "protect").unwrap();
     h.run_steps(4);
@@ -1986,7 +1991,7 @@ fn long_german_tool_labels_stay_within_the_sidebar() {
             !prefix.is_empty() && label.starts_with(prefix) && row.contains(bounds.center())
         })
         .expect("the translated sub-tool has a painted label in its accessible row");
-    assert!(item.2.right() <= 330.0, "translated tool item runs past the sidebar: {:?}", item.2);
+    assert!(item.2.left() > 1100.0 && item.2.right() <= 1380.0, "translated tool item runs past the sidebar: {:?}", item.2);
 }
 
 #[test]
@@ -2549,7 +2554,9 @@ fn unused_document_tab_space_moves_and_zooms_the_window(os: craft::window::polic
     h.run_steps(6);
     let strip = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
     let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "fixture.pdf").rect();
-    let search = h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect();
+    // The navigation pane has a search too.
+    let searches: Vec<egui::Rect> = h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Search").map(|node| node.rect()).collect();
+    let search = searches.into_iter().find(|rect| strip.contains_rect(*rect)).expect("the title bar's search");
     let empty = egui::pos2((open.right() + search.left()) / 2.0, strip.center().y);
     assert!(strip.contains(empty) && !open.contains(empty) && !search.contains(empty));
     let button = |pressed| egui::Event::PointerButton { pos: empty, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
@@ -2581,14 +2588,15 @@ fn clicking_blank_page_view_returns_keyboard_from_zoom() {
         app.open_bytes(&egui::Context::default(), "rail.pdf", None, FIXTURE.to_vec()).unwrap();
         app.set_option(&egui::Context::default(), "zoom", "50").unwrap();
     });
-    h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Zoom").focus();
+    h.get_by_role_and_label(egui::accesskit::Role::Slider, "Zoom").focus();
     h.run_steps(3);
-    assert!(h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Zoom").is_focused(), "zoom keeps intentional focus without a click");
+    assert!(h.get_by_role_and_label(egui::accesskit::Role::Slider, "Zoom").is_focused(), "zoom keeps intentional focus without a click");
     let (area, pages) = {
         let app = h.state();
         (app.views[0].viewport_rect(), app.views[0].visible_page_rects())
     };
-    let p = [area.left_center() + egui::vec2(12.0, 0.0), area.right_center() - egui::vec2(12.0, 0.0)]
+    // The quick toolbar stands in the margin at the left.
+    let p = [area.right_center() - egui::vec2(40.0, 0.0), area.left_center() + egui::vec2(12.0, 0.0)]
         .into_iter()
         .find(|p| pages.iter().all(|(_, rect)| !rect.contains(*p)))
         .expect("a blank point beside the page");
@@ -2598,7 +2606,7 @@ fn clicking_blank_page_view_returns_keyboard_from_zoom() {
     h.run_steps(1);
     h.drop_at(p);
     h.run_steps(3);
-    assert!(!h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Zoom").is_focused(), "the pasteboard click leaves the zoom editor");
+    assert!(!h.get_by_role_and_label(egui::accesskit::Role::Slider, "Zoom").is_focused(), "the pasteboard click leaves the zoom slider");
     let before = h.state().views[0].view.zoom;
     h.key_press(egui::Key::ArrowDown);
     h.run_steps(3);

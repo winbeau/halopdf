@@ -49,6 +49,7 @@ pub mod rulers;
 pub mod scroll_speed;
 mod selection;
 pub(super) mod signature_drag;
+mod stamp_turn;
 mod xform;
 mod zoom;
 pub(super) mod zoom_snap;
@@ -1573,6 +1574,12 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
         let pointer = ui.input(|i| i.pointer.hover_pos().filter(|_| !i.pointer.any_down()));
         let hover = comments::Hover { pointer, redact: cx.redact_hover, pick, allowed: cx.allowed };
         comments::show(ui, body, session, cx.rotation, cx.info, cx.prefs, cx.tool, hover);
+        if cx.tool == QuickTool::Select
+            && cx.allowed
+            && let Some(edit) = stamp_turn::handle(ui, body, session, cx.doc, cx.geometry(body))
+        {
+            session.pending_edit = Some(edit);
+        }
     }
     if cx.calc_order {
         let hovered = match &parts_out.hovered {
@@ -1774,6 +1781,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     let table_preview = crate::field_table_ui::preview(&mut app.dialogs, doc_id);
     // Full screen shows the pages on black, as production does.
     let surround = if app.full_screen_document() { PasteboardColor::Black } else { PasteboardColor::Default };
+    let stamp_words = app.stamp_words();
     let view = &mut app.views[index];
     // PLAN: assumed `page_tools::seen_tool(&PageSession, QuickTool) -> QuickTool`, the placing rule `page_tool`
     // applies (copied comments on the pointer make the page see Select), so the parts gate on the same tool.
@@ -1816,7 +1824,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     let mut body_out = BodyOut::default();
     let date_text = crate::date_text_for_pdf(&app.session);
     // The dynamic stamps' lines, filled in for now: the built-in ones write the default line, a custom stamp its own.
-    let by_line = app.session.stamp_line(crate::stamps_ui::DEFAULT_LINE, &app.comment_prefs.author);
+    let by_line = app.session.stamp_by_line_in(stamp_words, &app.comment_prefs.author);
     let custom_line = match tool {
         QuickTool::CustomStamp(i) => app
             .custom_stamps
@@ -1869,6 +1877,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
             initials: app.initials.as_ref(),
         },
         by_line: &by_line,
+        stamp_words,
         custom_stamp,
     };
     let cx = PageBodyCx {
@@ -2327,6 +2336,9 @@ fn apply_frame_requests(app: &mut HaloPdfApp, ctx: &egui::Context, index: usize,
         None => {}
     }
     match page_action {
+        Some(PageMenuAction::Cut) => {
+            app.execute(ctx, crate::menus::CUT);
+        }
         Some(PageMenuAction::Copy) => {
             if let Some(sel) = app.views[index].session.image_selection.clone() {
                 app.copy_page_image(sel.page, sel.index);

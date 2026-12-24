@@ -49,7 +49,7 @@ pub use modify::{
 pub use stamp_shape::{StampShape, is_picture_stamp, set_stamp_shape, stamp_pictures, stamp_shape};
 pub use types::{
     AttachIcon, BorderShape, FillMark, LineEnding, Markup, Meta, NOTE_SIZE, NewAnnotation, NoteIcon, OverlayFont, OverlayLook, ReviewState, Rgb,
-    Shape, StampGroup, StampKind, Style, StyleChange, TextReplacement, rect_quad,
+    Shape, StampGroup, StampKind, StampWords, Style, StyleChange, TextReplacement, rect_quad,
 };
 
 pub mod appearance;

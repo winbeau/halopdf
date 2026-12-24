@@ -525,7 +525,7 @@ fn the_tabs_are_all_in_chinese() {
 #[test]
 fn tab_goes_round_the_window_and_hides_nothing() {
     let mut h = harness_at(egui::vec2(1400.0, 900.0));
-    h.get_by_role_and_label(Role::SpinButton, "Zoom").focus();
+    h.get_by_role_and_label(Role::Slider, "Zoom").focus();
     h.run_steps(2);
     // Past the last control the first one is next: 90 presses are more than once round.
     let mut names = std::collections::BTreeSet::new();
@@ -536,7 +536,7 @@ fn tab_goes_round_the_window_and_hides_nothing() {
         let focused: Vec<_> = h.query_all_by(|n| n.is_focused()).filter_map(|n| n.accesskit_node().label()).collect();
         names.extend(focused);
     }
-    for name in ["Paste", "Previous page", "Zoom", "Save"] {
+    for name in ["Paste", "Current page", "Zoom", "Save"] {
         assert!(names.contains(name), "{name}: {names:?}");
     }
 }

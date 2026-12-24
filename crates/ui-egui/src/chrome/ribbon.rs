@@ -14,6 +14,8 @@ use craft::ui::runtime::windows::WindowHost;
 use craft::ui::tabs::StripEnd;
 use egui::Ui;
 
+pub(crate) use about::about as sentence;
+
 use crate::menus::PANEL;
 use crate::{HaloPdfApp, QuickTool};
 
@@ -160,6 +162,7 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         comment_tool: if let QuickTool::Comment(tool) = app.quick_tool { Some(tool.command()) } else { None },
         comment_pinned: app.comment_prefs.pinned,
         markup: home::Markup::in_hand(app),
+        chinese_stamps: app.stamp_words() == halopdf_engine::StampWords::Chinese,
         pen: draw::Pen::in_hand(app),
         seals: app.seals().into_iter().filter_map(|i| Some((i, app.custom_stamps.get(i)?.name.clone()))).collect(),
         object,
@@ -243,6 +246,8 @@ struct RibbonState {
     comment_pinned: bool,
     /// The ready-made markup in hand.
     markup: Option<home::Markup>,
+    /// Whether the stamps among it are in Chinese.
+    chinese_stamps: bool,
     /// The pen in hand.
     pen: Option<draw::Pen>,
     /// The seals to choose from: their places among the custom stamps, and their names.

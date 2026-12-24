@@ -75,6 +75,7 @@ pub use textures::{
     thumb_image,
 };
 
+pub use crate::runtime::egui::line_breaks::whole_parts;
 pub(crate) use draw::DataMode;
 #[doc(hidden)]
 pub use draw::DrawEnv;

@@ -637,13 +637,13 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             } else {
                 fit_picture(*rect, dw, dh)
             };
-            let shape = Shape::CustomStamp { rect, name: name.clone(), picture: xobject, image: src.image, size: picture, line };
+            let shape = Shape::CustomStamp { rect, name: name.clone(), picture: xobject, image: src.image, size: picture, line, ink: false };
             let style = halopdf_annot::Style::default_for(&shape);
             let new = NewAnnotation { page: *page, shape, style, contents: name.clone(), author: author.clone() };
             let index = halopdf_annot::add_annotation(doc, &new, &cx.meta())?;
             halopdf_annot::orient_image_stamp(doc, *page, index, rotation)?;
         }
-        Edit::StampPages { places, name, file, author } => {
+        Edit::StampPages { places, name, file, author, ink } => {
             if places.is_empty() {
                 return Err(EditError::Invalid("choose the pages to stamp".into()));
             }
@@ -654,7 +654,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
                 let rotation = halopdf_organize::page_rotation(doc, *page)?;
                 let (w, h) = if matches!(rotation, 90 | 270) { (picture.1, picture.0) } else { picture };
                 let rect = fit_picture(*rect, w, h);
-                let shape = Shape::CustomStamp { rect, name: name.clone(), picture: xobject, image: src.image, size: picture, line: None };
+                let shape = Shape::CustomStamp { rect, name: name.clone(), picture: xobject, image: src.image, size: picture, line: None, ink: *ink };
                 let style = halopdf_annot::Style::default_for(&shape);
                 let new = NewAnnotation { page: *page, shape, style, contents: String::new(), author: author.clone() };
                 halopdf_annot::add_annotation(doc, &new, &cx.meta())?;

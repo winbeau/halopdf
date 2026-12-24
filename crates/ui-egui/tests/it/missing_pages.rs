@@ -15,7 +15,7 @@ use crate::support::drive::page_texts;
 use crate::support::fixtures::{numbered_pages, pdf_of, pdf_pages, stream};
 use crate::support::{AppHarness as _, skip_without_catalogs, skip_without_glyphs};
 
-const TITLE: &str = "Some pages can't be read";
+const TITLE: &str = "Some content can't be read";
 const KEPT: &str = "The new file will not have them. Saving over the original file keeps them.";
 const LOST: &str = "The new file will not have them. Only the original file on disk still does: save under another name to keep it.";
 const COPY: &str = "/scripted/copy.pdf";

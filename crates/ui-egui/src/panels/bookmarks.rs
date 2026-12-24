@@ -6,6 +6,7 @@ use craft::keymap::CommandRef;
 use craft::ui::buttons::IconButton;
 use craft::ui::choice::Checkbox;
 use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Props, SelectMode, Show, ShowCollection, ShowContainer, Sizing, request_rename};
+use craft::ui::display::Divider;
 use craft::ui::list::{HueTarget, List, ListRow, OpenSet};
 use craft::ui::menu::{Menu, MenuItem, PanelRow};
 use craft::ui::notices::Notice;
@@ -335,6 +336,11 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
                     picked.set(Some(action));
                 }
             };
+            pick(ui, tl!("Cut"), true, BmAction::Cut(path.clone()));
+            pick(ui, tl!("Copy"), true, BmAction::Copy(path.clone()));
+            let parent = path.get(..depth).unwrap_or_default().to_vec();
+            pick(ui, tl!("Paste"), can_paste, BmAction::Paste { parent, index: i.saturating_add(1) });
+            Divider::horizontal().show(ui);
             if MenuItem::new(tl!("Rename")).show(ui).ran {
                 request_rename(ui.ctx(), list_id, &path);
             }
@@ -342,11 +348,17 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
             if MenuItem::new(set_page).show(ui).ran {
                 picked.set(Some(BmAction::SetToCurrentPage(path.clone())));
             }
+            pick(ui, tl!("Delete"), true, BmAction::Delete(path.clone()));
+            Divider::horizontal().show(ui);
+            pick(ui, tl!("Move up"), i > 0, BmAction::MoveUp(path.clone()));
+            pick(ui, tl!("Move down"), i + 1 < siblings, BmAction::MoveDown(path.clone()));
+            pick(ui, tl!("Indent"), i > 0, BmAction::Indent(path.clone()));
+            pick(ui, tl!("Outdent"), depth > 0, BmAction::Outdent(path.clone()));
+            Divider::horizontal().show(ui);
             if let Some(item) = item_at(outline, &path) {
                 // The title's style and colour (ISO 32000-2 §12.3.3, Tables 151 and 152).
-                let style = MenuItem::new(tl!("Style")).show(ui);
                 let mut styled = None;
-                Menu::submenu(tl!("Style"), &style.response).show(ui, |ui, _| {
+                Menu::submenu_row_enabled(ui, tl!("Style"), true, |ui, _| {
                     let (mut bold, mut italic) = (item.bold, item.italic);
                     if Checkbox::new(Bind::bound(&mut bold)).label(tl!("Bold")).show(ui).value().is_some() {
                         styled = Some(BmAction::SetStyle(path.clone(), Some(bold), None));
@@ -355,8 +367,7 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
                         styled = Some(BmAction::SetStyle(path.clone(), None, Some(italic)));
                     }
                 });
-                let colour = MenuItem::new(tl!("Colour")).show(ui);
-                Menu::submenu(tl!("Colour"), &colour.response).show(ui, |ui, _| {
+                Menu::submenu_row_enabled(ui, tl!("Colour"), true, |ui, _| {
                     let current = item.color.map(|c| c.map(f64::from));
                     if let Some(c) = crate::comments::colours::palette(ui, tl!("Colour"), current, "bookmark.colour", &app.recent_colours).picked {
                         styled = Some(BmAction::SetColor(path.clone(), c));
@@ -366,15 +377,6 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
                     picked.set(styled);
                 }
             }
-            pick(ui, tl!("Move up"), i > 0, BmAction::MoveUp(path.clone()));
-            pick(ui, tl!("Move down"), i + 1 < siblings, BmAction::MoveDown(path.clone()));
-            pick(ui, tl!("Indent"), i > 0, BmAction::Indent(path.clone()));
-            pick(ui, tl!("Outdent"), depth > 0, BmAction::Outdent(path.clone()));
-            pick(ui, tl!("Cut"), true, BmAction::Cut(path.clone()));
-            pick(ui, tl!("Copy"), true, BmAction::Copy(path.clone()));
-            let parent = path.get(..depth).unwrap_or_default().to_vec();
-            pick(ui, tl!("Paste"), can_paste, BmAction::Paste { parent, index: i.saturating_add(1) });
-            pick(ui, tl!("Delete"), true, BmAction::Delete(path.clone()));
             if let Some(action) = picked.take() {
                 result.bookmark = Some(action);
             }

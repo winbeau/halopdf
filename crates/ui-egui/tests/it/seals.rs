@@ -56,7 +56,13 @@ fn harness_with(count: usize, files: Option<Arc<ScriptedFiles>>) -> App {
 
 /// A photo of a round red seal on yellowish paper, darker to the right, with black print beside it.
 fn photo() -> Vec<u8> {
-    let image = image::RgbImage::from_fn(520, 480, |x, y| {
+    photo_at(1)
+}
+
+/// [`photo`] with one of every `step` pixels each way.
+fn photo_at(step: u32) -> Vec<u8> {
+    let image = image::RgbImage::from_fn(520 / step, 480 / step, |x, y| {
+        let (x, y) = (x * step, y * step);
         let (dx, dy) = (f64::from(x) - 250.0, f64::from(y) - 240.0);
         let far = dx.hypot(dy);
         let seal = (170.0..190.0).contains(&far) || far < 40.0 || (dy.abs() < 6.0 && dx.abs() < 120.0);
@@ -200,6 +206,79 @@ fn the_seal_follows_the_pointer() {
     settle(&mut h);
     let placed = red(&h.render().unwrap(), ring);
     assert!(placed > 140, "stamped in full where it was shown: {placed}");
+}
+
+/// A seal that is small in its photo comes out with gaps in its lines, which the dialog says; a large one gets no such note.
+#[test]
+fn a_small_photo_of_a_seal_is_said_to_be_too_coarse() {
+    for (step, coarse) in [(1, false), (2, true)] {
+        let mut h = harness(1);
+        let ctx = h.ctx.clone();
+        h.state_mut().start_seal(&ctx, "company.png", &photo_at(step));
+        assert!(crate::support::step_until(&mut h, |h| h.query_by_label_contains("Printed size: 42").is_some()), "one of {step} pixels");
+        h.run_steps(3);
+        assert_eq!(h.query_by_label_contains("The seal is small in this picture").is_some(), coarse, "one of {step} pixels");
+    }
+}
+
+/// The print under a seal shows through, unless the seal was told to cover it, which it keeps.
+#[test]
+fn a_seal_covers_only_when_it_is_told_to() {
+    let mut h = harness(1);
+    add_seal(&mut h);
+    assert!(!h.state().custom_stamps[0].covers, "as ink, from the start");
+    h.state_mut().quick_tool = QuickTool::Select;
+    assert!(h.execute("sign.kept"));
+    h.run_steps(3);
+    act(&mut h, "company, 42 × 42 mm · Used first", "Change company…");
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Print under the seal shows through").click();
+    h.run_steps(2);
+    h.get_by_label("OK").click();
+    h.run_steps(3);
+    assert!(h.state().custom_stamps[0].covers);
+    let mut again = crate::support::apps::new_app();
+    again.apply_settings(&h.state().settings_snapshot());
+    assert!(again.custom_stamps[0].covers, "kept with the settings");
+}
+
+/// The selected seal has a handle over its top edge that turns it about its centre: freely, stopping upright, one step to undo.
+#[test]
+fn a_seal_turns_by_its_handle() {
+    let mut h = harness(1);
+    add_seal(&mut h);
+    let spot = at(&h, 0, 150.0, 200.0);
+    click(&mut h, spot);
+    press_key(&mut h, egui::Key::Escape, Default::default());
+    h.run_steps(3);
+    // The handle comes with the seal selected.
+    let label = "Turn the stamp";
+    click(&mut h, spot);
+    settle(&mut h);
+    let knob = h.get_by_role_and_label(egui::accesskit::Role::Button, label).rect().center();
+    let up = spot.y - knob.y;
+    assert!((knob.x - spot.x).abs() < 1.5 && up > 0.0, "over the middle of the seal: {knob:?} above {spot:?}");
+    let turn = |h: &App| {
+        let app = h.state();
+        app.session.get(app.views[0].id).unwrap().stamp_shape(0, 0).unwrap().turn
+    };
+    let place = |degrees: f32| spot + egui::emath::Rot2::from_angle(degrees.to_radians()) * vec2(0.0, -up);
+    drag_between(&mut h, knob, place(30.0), 8, Default::default(), crate::support::input::Button::Primary);
+    h.run_steps(4);
+    settle(&mut h);
+    assert!((turn(&h) + 30.0).abs() < 1.5, "30 degrees clockwise on screen: {}", turn(&h));
+    assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().info.annotations.len(), 1);
+    // The handle goes with it, and nearly upright it stops there.
+    let knob = h.get_by_role_and_label(egui::accesskit::Role::Button, label).rect().center();
+    let out = knob - spot;
+    let leans = out.x.atan2(-out.y).to_degrees();
+    assert!((leans - 30.0).abs() < 1.5 && (knob - spot).length() > up, "{knob:?} leans {leans} degrees, outside the frame");
+    drag_between(&mut h, knob, place(1.5), 8, Default::default(), crate::support::input::Button::Primary);
+    h.run_steps(4);
+    settle(&mut h);
+    assert!(turn(&h).abs() < 0.01, "upright again: {}", turn(&h));
+    h.execute("edit.undo");
+    h.run_steps(3);
+    assert!((turn(&h) + 30.0).abs() < 1.5, "one step");
 }
 
 #[test]

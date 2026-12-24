@@ -151,21 +151,22 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
     click_at(&mut h, text, Button::Primary);
     h.run_steps(4);
     let names = ["Line spacing", "Paragraph spacing", "Horizontal scale", "Character spacing"];
-    // The pane is what reaches to the splitter beside it.
+    // The pane is what reaches from the splitter beside it to the right edge of the window.
+    let window = h.ctx.content_rect().right();
     let edge = |h: &App| {
         let section = h.query_all_by_label("Spacing and scale").next().expect("the section shows").rect();
-        let beside = h.query_all_by_role(Role::Splitter).map(|n| n.rect()).filter(|r| r.left() > section.left() && r.height() > 300.0);
-        (section, beside.min_by(|a, b| a.left().total_cmp(&b.left())).expect("a splitter beside the pane").center())
+        let beside = h.query_all_by_role(Role::Splitter).map(|n| n.rect()).filter(|r| r.right() < section.left() && r.height() > 300.0);
+        (section, beside.max_by(|a, b| a.left().total_cmp(&b.left())).expect("a splitter beside the pane").center())
     };
     let mut widths = Vec::new();
     for narrow in [false, true] {
-        let (section, at) = edge(&h);
+        let (_, at) = edge(&h);
         if narrow {
-            drag_between(&mut h, at, egui::pos2(section.left(), at.y), 8, Modifiers::NONE, Button::Primary);
+            drag_between(&mut h, at, egui::pos2(window - 20.0, at.y), 8, Modifiers::NONE, Button::Primary);
             h.run_steps(6);
         }
         let (section, at) = edge(&h);
-        let pane = egui::Rect::from_x_y_ranges(section.left() - 20.0..=at.x, section.top() - 2.0..=860.0);
+        let pane = egui::Rect::from_x_y_ranges(at.x..=window, section.top() - 2.0..=860.0);
         widths.push(pane.width());
         let fields = names.map(|name| h.get_by_role_and_label(Role::SpinButton, name).rect());
         for (name, field) in names.iter().zip(&fields) {
@@ -175,7 +176,7 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
         for (at, pair) in fields.windows(2).enumerate() {
             let next = names[at + 1];
             let named = |n: &egui_kittest::kittest::AccessKitNode<'_>| n.role() == Role::Label && n.label().is_some_and(|l| l.contains(next));
-            let label = h.query_all_by(named).filter(|n| n.rect().left() < pane.right());
+            let label = h.query_all_by(named).filter(|n| n.rect().left() > pane.left());
             let label = label.map(|n| n.rect()).find(|r| r.top() >= section.top()).unwrap_or(pair[1]);
             assert!(pair[0].bottom() <= pair[1].top() + 0.5, "{} is over {next}: {pair:?}", names[at]);
             assert!(!pair[0].shrink(1.0).intersects(label), "{} is over the name {next}: {:?} {label:?}", names[at], pair[0]);

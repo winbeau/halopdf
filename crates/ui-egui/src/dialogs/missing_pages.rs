@@ -57,7 +57,7 @@ impl HaloPdfApp {
             ),
         };
         let prompt = StandardPrompt::custom(first)
-            .title(tl!("Some pages can't be read"))
+            .title(tl!("Some content can't be read"))
             .paragraph(second)
             .button(PromptChoice::Proceed, proceed)
             .button(PromptChoice::Cancel, tl!("Cancel"))

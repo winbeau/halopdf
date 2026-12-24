@@ -10,7 +10,7 @@ use craft::ui::layout_components::Row;
 use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape, StrokeWidth, TextLayout};
 use craft::ui::style::DataColor;
 use egui::{Color32, Rect, vec2};
-use halopdf_engine::StampKind;
+use halopdf_engine::{StampKind, StampWords};
 
 use super::items::{Item, choice, columns, large, small};
 use super::samples::{gallery, highlighter, on_card};
@@ -131,7 +131,7 @@ impl Markup {
     }
 
     /// The sample: a word marked so, or the stamp.
-    fn paint(self, cx: &ContentPainterCx<'_>, rect: Rect) {
+    fn paint(self, words: StampWords, cx: &ContentPainterCx<'_>, rect: Rect) {
         match self {
             Markup::Text(mark, color) => {
                 let size = rect.height() * 0.44;
@@ -166,7 +166,7 @@ impl Markup {
                     draw.data_fill(&frame, DataColor::new(color.gamma_multiply(0.1)));
                     draw.stroke(&frame, StrokeWidth::Thin, DataColor::new(color));
                 });
-                Word::new(cx, rect, stamp.kind().label(), rect.height() * 0.32, color).paint(cx);
+                Word::new(cx, rect, stamp.kind().text(words), rect.height() * 0.32, color).paint(cx);
             }
         }
     }
@@ -260,7 +260,10 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
     row.group(markups, |ui| {
         ui.add_space(6.0);
         Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).sizing(Sizing::FillHeight).show(ui, |ui, _| {
-            if let Some(markup) = gallery(ui, tl!("Ready-made comments"), &Markup::all(), state.markup, Markup::paint) {
+            let words = if state.chinese_stamps { StampWords::Chinese } else { StampWords::English };
+            if let Some(markup) =
+                gallery(ui, tl!("Ready-made comments"), &Markup::all(), state.markup, |markup, cx, rect| markup.paint(words, cx, rect))
+            {
                 actions.send(RibbonAction::TakeMarkup(markup));
             }
         });

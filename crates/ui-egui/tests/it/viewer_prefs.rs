@@ -66,12 +66,12 @@ fn settle(h: &mut Harness<'static, HaloPdfApp>) {
 }
 
 /// Which of the toolbar (the ribbon's tab strip), the menu (the menu bar's File menu) and the window
-/// controls (the status bar's fit button) are on screen.
+/// controls (the status bar's page number) are on screen.
 fn shown(h: &Harness<'static, HaloPdfApp>) -> (bool, bool, bool) {
     (
         h.query_by_role_and_label(egui::accesskit::Role::TabList, "Tools").is_some(),
         h.query_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().as_deref() == Some("File")).is_some(),
-        h.query_by_label("Toggle fit").is_some(),
+        h.query_by_role_and_label(egui::accesskit::Role::TextInput, "Current page").is_some(),
     )
 }
 
