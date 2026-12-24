@@ -60,6 +60,8 @@ pub struct Canvas {
     layers: Vec<Layer>,
     /// The most coverage the canvas's paths can have stored, and [`PATH_COST`] for each.
     coverage: usize,
+    /// The same for the clips the columns hold now: they give it back when they are popped.
+    clip_coverage: usize,
     max_coverage: usize,
     coverage_full: bool,
 }
@@ -68,8 +70,9 @@ pub struct Canvas {
 #[derive(Debug)]
 struct Column {
     ctx: RenderContext,
-    /// The clips and layers that were pushed onto the scene and not popped.
-    clips: Vec<u64>,
+    /// The clips that were pushed onto the scene and not popped, and the coverage of each.
+    clips: Vec<(u64, usize)>,
+    /// How many layers were pushed and not popped.
     layers: usize,
 }
 
@@ -151,6 +154,7 @@ impl Canvas {
             clips_pushed: 0,
             layers: Vec::new(),
             coverage: 0,
+            clip_coverage: 0,
             max_coverage: MAX_COVERAGE,
             coverage_full: false,
         }
@@ -171,9 +175,8 @@ impl Canvas {
     /// safe). Once there isn't, every later path is left out too.
     fn has_room(&mut self) -> bool {
         let surface = usize::from(self.width) * usize::from(self.height);
-        let room = self.coverage.saturating_add(surface.saturating_mul(2)) < self.max_coverage;
-        self.coverage_full |= !room;
-        room
+        self.coverage_full |= self.coverage + self.clip_coverage + 2 * surface >= self.max_coverage;
+        !self.coverage_full
     }
 
     /// The part of the canvas `path` can store coverage in, or `None` when it paints no pixel.
@@ -227,7 +230,7 @@ impl Canvas {
         let (left, width) = self.span(index);
         let extent = Extent::of(path, Affine::translate((-f64::from(left), 0.0)) * self.state.transform, width, self.height)?;
         match self.clips.last() {
-            Some(clip) => extent.within(&clip.extent.moved_left(usize::from(left) / TILE as usize)),
+            Some(clip) => extent.within(&clip.extent.column(left, width)),
             None => Some(extent),
         }
     }
@@ -239,7 +242,8 @@ impl Canvas {
         (left, COLUMN.min(self.width.saturating_sub(left)))
     }
 
-    /// The column `index`, with the clips, layers and state of the canvas.
+    /// The column `index`, with the clips, layers and state of the canvas; `None` when there is no
+    /// room for the clips, and then nothing more is drawn.
     fn column(&mut self, index: usize) -> Option<&mut Column> {
         let (left, width) = self.span(index);
         let column = self.columns.get_mut(index)?.get_or_insert_with(|| Column {
@@ -248,15 +252,21 @@ impl Canvas {
             layers: 0,
         });
         let shift = Affine::translate((-f64::from(left), 0.0));
-        let kept = column.clips.iter().zip(&self.clips).take_while(|(id, clip)| **id == clip.id).count();
-        for _ in kept..column.clips.len() {
+        let kept = column.clips.iter().zip(&self.clips).take_while(|((id, _), clip)| *id == clip.id).count();
+        for (_, values) in column.clips.drain(kept..) {
             column.ctx.pop_clip();
+            self.clip_coverage -= values;
         }
-        column.clips.truncate(kept);
         for clip in self.clips.iter().skip(kept) {
+            let values = PATH_COST + clip.extent.column(left, width).values();
+            if self.coverage + self.clip_coverage + values >= self.max_coverage {
+                self.coverage_full = true;
+                return None;
+            }
             clip.path.set(&mut column.ctx, shift);
             column.ctx.push_clip_path(&clip.path.path);
-            column.clips.push(clip.id);
+            column.clips.push((clip.id, values));
+            self.clip_coverage += values;
         }
         // After the clips: they cut the clip a layer has.
         while let Some(layer) = self.layers.get(column.layers) {
@@ -487,7 +497,9 @@ impl Extent {
     /// crosses. A curve crosses a border at most as often as the lines through its control points do,
     /// wherever on the border they cross it.
     fn of(path: &BezPath, transform: Affine, width: u16, height: u16) -> Option<Self> {
-        let (width, height) = (f64::from(width), f64::from(height));
+        // vello_cpu stores whole tiles, also where only a part of one is on the canvas.
+        let whole_tiles = |side: u16| (f64::from(side) / TILE).ceil() * TILE;
+        let (width, height) = (whole_tiles(width), whole_tiles(height));
         let mut edges = Edges { width, height, tiles: 0, lines: 0, along_axes: true };
         let mut bounds = Rect::new(f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
         let (mut start, mut last) = (Point::ORIGIN, Point::ORIGIN);
@@ -570,9 +582,10 @@ impl Extent {
         Some(Self { edges: common.edges.saturating_add(clip_edges), rectangle: false, ..common }.settled())
     }
 
-    /// The same `columns` tiles further left: what is left of the origin is cut off.
-    fn moved_left(self, columns: usize) -> Self {
-        Self { x0: self.x0.saturating_sub(columns), x1: self.x1.saturating_sub(columns), ..self }
+    /// The part in the column that starts at `left` and is `width` pixels wide, as seen from there.
+    fn column(self, left: u16, width: u16) -> Self {
+        let (left, columns) = (usize::from(left) / TILE as usize, usize::from(width).div_ceil(TILE as usize));
+        Self { x0: self.x0.saturating_sub(left).min(columns), x1: self.x1.saturating_sub(left).min(columns + 1), ..self }.settled()
     }
 
     /// The most coverage values the path can store.
@@ -881,6 +894,30 @@ mod tests {
         // The end of a clip that was never pushed is ignored.
         canvas.pop_clip_path();
         canvas.pop_clip_path();
+    }
+
+    /// Clips hold coverage only while they are in force: a page may set any number one after the other,
+    /// but inside one another they run out of room like paths do.
+    #[test]
+    fn clips_inside_one_another_are_kept_to_the_budget() {
+        let clip = Circle::new((300.0, 50.0), 290.0).to_path(0.1);
+        let mut canvas = Canvas::new(600, 100);
+        canvas.set_max_coverage(1_000_000);
+        for _ in 0..1_000 {
+            canvas.push_clip_path(&clip);
+            canvas.fill_rect(&Rect::new(1.0, 1.0, 2.0, 2.0));
+            canvas.pop_clip_path();
+        }
+        assert!(!canvas.coverage_full(), "one clip at a time");
+        canvas.set_paint(RED);
+        for _ in 0..1_000 {
+            canvas.push_clip_path(&clip);
+        }
+        canvas.fill_rect(&Rect::new(0.0, 0.0, 600.0, 100.0));
+        assert!(canvas.coverage_full(), "a thousand clips at a time");
+        let mut pixmap = Pixmap::new(600, 100);
+        canvas.render_to_pixmap(&mut pixmap);
+        assert!(pixmap.data_as_u8_slice().iter().all(|v| *v == 0), "nothing is painted without its clip");
     }
 
     #[test]
