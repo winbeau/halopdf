@@ -88,54 +88,10 @@ impl<'a> Archive<'a> {
         self.zip.is_empty()
     }
 
-    /// The name at `index`, copied on demand so callers can process hostile directories without
-    /// retaining a second copy of every potentially large name.
-    pub fn entry_name(&mut self, index: usize) -> Result<Option<String>, Error> {
-        if index >= self.zip.len() {
-            return Ok(None);
-        }
-        let file = self.zip.by_index_raw(index).map_err(|error| Error::NotZip(error.to_string()))?;
-        let name = file.name().map_err(|error| Error::NotZip(error.to_string()))?;
-        Ok(Some(name.into_owned()))
-    }
-
-    /// Whether the entry at `index` is a directory according to ZIP filename conventions.
-    pub fn entry_is_dir(&mut self, index: usize) -> Result<Option<bool>, Error> {
-        if index >= self.zip.len() {
-            return Ok(None);
-        }
-        let file = self.zip.by_index_raw(index).map_err(|error| Error::NotZip(error.to_string()))?;
-        Ok(Some(file.is_dir()))
-    }
-
-    /// Whether the entry at `index` is a symbolic link according to its Unix mode bits.
-    pub fn entry_is_symlink(&mut self, index: usize) -> Result<Option<bool>, Error> {
-        if index >= self.zip.len() {
-            return Ok(None);
-        }
-        let file = self.zip.by_index_raw(index).map_err(|error| Error::NotZip(error.to_string()))?;
-        Ok(Some(file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000)))
-    }
-
-    /// Declared decoded and compressed sizes at `index`, without name lookup.
-    pub fn entry_sizes(&mut self, index: usize) -> Result<Option<(u64, u64)>, Error> {
-        if index >= self.zip.len() {
-            return Ok(None);
-        }
-        let file = self.zip.by_index_raw(index).map_err(|e| Error::NotZip(e.to_string()))?;
-        Ok(Some((file.size(), file.compressed_size())))
-    }
-
     /// Do two entries share a name? `zip` then keeps one of them, and which one a writer meant
     /// is not known: a format that must not guess refuses the archive.
     pub fn has_duplicate_names(&self) -> bool {
         self.duplicates
-    }
-
-    /// Do two entries' compressed data ranges overlap? A format that stores many files in one
-    /// archive can refuse aliases so one payload cannot be expanded and retained repeatedly.
-    pub fn has_overlapping_files(&mut self) -> Result<bool, Error> {
-        self.zip.has_overlapping_files().map_err(|e| Error::NotZip(e.to_string()))
     }
 
     /// The entry names in the archive's order, folders included. A name that is not text is
@@ -155,40 +111,6 @@ impl<'a> Archive<'a> {
         self.zip.by_index_raw(index).ok().map(|f| f.size())
     }
 
-    /// The size entry `name` takes in the archive, compressed. With [`Archive::declared_size`] it
-    /// gives the compression ratio the entry claims.
-    pub fn compressed_size(&mut self, name: &str) -> Option<u64> {
-        let index = self.zip.index_for_name(name)?;
-        self.zip.by_index_raw(index).ok().map(|f| f.compressed_size())
-    }
-
-    /// Is `name` stored without compression? The answer lets a format with in-memory source bytes
-    /// apply an output-size cap to compressed entries while bounding stored reads by source size.
-    pub fn is_stored(&mut self, name: &str) -> Option<bool> {
-        let index = self.zip.index_for_name(name)?;
-        self.zip.by_index_raw(index).ok().map(|f| f.compression() == zip::CompressionMethod::Stored)
-    }
-
-    /// The first `n` bytes of entry `name` (all of it when it is shorter), or `None` when there
-    /// is no such entry: for telling a file by its signature without inflating it. The bytes are
-    /// charged to the total; a total with less left than the bytes wanted refuses before reading.
-    ///
-    /// The entry's checksum is not checked: it covers the whole entry.
-    pub fn read_head(&mut self, name: &str, n: usize) -> Result<Option<Vec<u8>>, Error> {
-        let Some(index) = self.zip.index_for_name(name) else { return Ok(None) };
-        let entry = |msg: String| Error::Entry { name: name.to_string(), msg };
-        let f = self.zip.by_index(index).map_err(|e| entry(e.to_string()))?;
-        // Never more than the entry declares: a shorter entry costs only what it has.
-        let want = (n as u64).min(f.size());
-        if self.budget.remaining() < want {
-            return Err(Error::BudgetSpent { name: name.to_string(), limit: self.budget.limit() });
-        }
-        let mut out = Vec::with_capacity(n.min(64 * 1024));
-        f.take(want).read_to_end(&mut out).map_err(|e| entry(e.to_string()))?;
-        self.budget.charge(out.len() as u64).map_err(|e| Error::BudgetSpent { name: name.to_string(), limit: e.limit })?;
-        Ok(Some(out))
-    }
-
     /// The bytes of entry `name`, or `None` when there is no such entry.
     ///
     /// The entry may declare, and expand to, at most `max` bytes, and at most what is left of
@@ -197,16 +119,6 @@ impl<'a> Archive<'a> {
     pub fn read(&mut self, name: &str, max: u64) -> Result<Option<Vec<u8>>, Error> {
         let Some(index) = self.zip.index_for_name(name) else { return Ok(None) };
         self.read_index_named(index, name, max)
-    }
-
-    /// Read the entry at `index` under the same size, checksum and aggregate budget
-    /// rules as [`Self::read`], without repeating a decoded-name lookup.
-    pub fn read_index(&mut self, index: usize, max: u64) -> Result<Option<Vec<u8>>, Error> {
-        if index >= self.zip.len() {
-            return Ok(None);
-        }
-        let name = self.entry_name(index)?.unwrap_or_default();
-        self.read_index_named(index, &name, max)
     }
 
     fn read_index_named(&mut self, index: usize, name: &str, max: u64) -> Result<Option<Vec<u8>>, Error> {
@@ -257,21 +169,6 @@ mod ownership_tests {
     }
 
     #[test]
-    fn indexed_reads_charge_the_same_budget_and_enforce_entry_limits() {
-        let mut writer = crate::Writer::new();
-        writer.add("a", b"abc", crate::Compression::Stored).unwrap();
-        writer.add("b", b"def", crate::Compression::Deflated).unwrap();
-        let bytes = writer.finish().unwrap();
-        let mut archive = Archive::open(&bytes, Limits { max_entries: 2, max_total_bytes: 5 }).unwrap();
-        assert!(archive.read_index(0, 2).is_err());
-        assert_eq!(archive.read_index(0, 3).unwrap().unwrap(), b"abc");
-        assert!(archive.read_index(1, 3).is_err());
-        assert_eq!(archive.read_index(2, 3).unwrap(), None);
-        assert_eq!(archive.entry_sizes(0).unwrap(), Some((3, 3)));
-        assert_eq!(archive.entry_sizes(2).unwrap(), None);
-    }
-
-    #[test]
     fn owned_storage_lives_until_last_archive_clone_is_dropped() {
         let bytes = crate::Writer::new().finish().unwrap();
         let bytes = Arc::new(bytes);
@@ -282,31 +179,5 @@ mod ownership_tests {
         assert!(weak.upgrade().is_some());
         drop(clone);
         assert!(weak.upgrade().is_none());
-    }
-
-    #[test]
-    fn entry_is_symlink_reports_unix_symlink_entries() {
-        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        zip.add_symlink("link", "/outside", zip::write::SimpleFileOptions::default()).unwrap();
-        zip.start_file("file.txt", zip::write::SimpleFileOptions::default()).unwrap();
-        std::io::Write::write_all(&mut zip, b"ok").unwrap();
-        let bytes = zip.finish().unwrap().into_inner();
-        let mut archive = Archive::open(&bytes, Limits { max_entries: 4, max_total_bytes: 16 }).unwrap();
-        assert_eq!(archive.entry_is_symlink(0).unwrap(), Some(true));
-        assert_eq!(archive.entry_is_symlink(1).unwrap(), Some(false));
-        assert_eq!(archive.entry_is_symlink(2).unwrap(), None);
-    }
-
-    #[test]
-    fn streaming_writer_supports_directories_and_custom_destinations() {
-        let mut writer = crate::Writer::to_writer(Cursor::new(Vec::new()));
-        writer.add_directory("resources/").unwrap();
-        writer.add("resources/data.bin", b"1234", crate::Compression::Stored).unwrap();
-        let bytes = writer.finish_into().unwrap().into_inner();
-        let mut archive = Archive::open(&bytes, Limits { max_entries: 4, max_total_bytes: 16 }).unwrap();
-        assert_eq!(archive.len(), 2);
-        assert_eq!(archive.entry_is_dir(0).unwrap(), Some(true));
-        assert_eq!(archive.entry_is_dir(1).unwrap(), Some(false));
-        assert_eq!(archive.read("resources/data.bin", 16).unwrap().unwrap(), b"1234");
     }
 }
