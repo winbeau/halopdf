@@ -276,15 +276,16 @@ pub(crate) fn give_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, picked: 
         return;
     }
     let Some(Current { view, target, .. }) = current(app) else { return };
+    // Of several paragraphs edited together only those with the selection are aligned, which is a change of its own.
+    let rest = Paragraph { align: None, ..*picked };
+    if picked.align.is_some() && rest != Paragraph::default() && target.paragraphs_of_page().iter().any(LineEditor::aligns_alone) {
+        give_paragraph(ctx, app, &rest);
+        give_paragraph(ctx, app, &Paragraph { align: picked.align, ..Paragraph::default() });
+        return;
+    }
     match target {
-        // Of several paragraphs edited together only those with the selection are aligned.
         Target::Paragraph(ed) if picked.align.is_some() && ed.aligns_alone() => {
-            let rest = Paragraph { align: None, ..*picked };
-            if rest != Paragraph::default() {
-                give_paragraph(ctx, app, &rest);
-            }
-            let Some(open) = app.views.get(view).and_then(|shown| shown.session.line_editor.clone()).or(Some(*ed)) else { return };
-            let ed = app.with_letters_down(ctx, view, open);
+            let ed = app.with_letters_down(ctx, view, *ed);
             let edit = align_alone(&ed, picked.align.unwrap_or_default());
             app.change_open_text(ctx, view, ed, edit);
         }
@@ -301,9 +302,7 @@ pub(crate) fn give_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, picked: 
         Target::Paragraph(ed) => app.apply_line_format(ctx, view, picked.of(&ed)),
         Target::Several(all) => {
             let edit = |ed: LineEditor| {
-                if let Some(align) =
-                    picked.align.filter(|_| ed.aligns_alone() && *picked == Paragraph { align: picked.align, ..Paragraph::default() })
-                {
+                if let Some(align) = picked.align.filter(|_| ed.aligns_alone()) {
                     let edit = align_alone(&ed, align);
                     return (ed, edit);
                 }
