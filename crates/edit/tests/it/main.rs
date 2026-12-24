@@ -14,6 +14,7 @@ mod hairlines_shared_form;
 mod hairlines_streams;
 mod letters_stay;
 mod lines_along_text;
+mod make_room;
 mod printer_marks_accented_label;
 mod printer_marks_bleed_reach;
 mod printer_marks_boxes;

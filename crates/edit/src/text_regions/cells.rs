@@ -45,7 +45,7 @@ pub(super) fn anchor(ink: [f64; 4], size: f64, rules: &Rules, others: &[[f64; 4]
     let level = |r: &[f64; 4]| r[1] < ink[3] - 0.3 * size && r[3] > ink[1] + 0.3 * size;
     let near = |r: &&[f64; 4]| (r[1] - ink[1]).abs() < NEAR * size && !level(r);
     let column = |r: &&[f64; 4]| match (cell, cell.and_then(|_| rules.around(**r))) {
-        (Some(own), Some(other)) => (own.0 - other.0).abs() < 1.0 && (own.1 - other.1).abs() < 1.0,
+        (Some(own), Some(other)) => (own.0 - other.0).abs() < 1.0 && (own.1 - other.1).abs() < 1.0 && r[0] > own.0 - 1.0 && r[2] < own.1 + 1.0,
         (own, _) => own.is_none(),
     };
     let long = cell.is_none() && wide(&ink) > LONG * size;

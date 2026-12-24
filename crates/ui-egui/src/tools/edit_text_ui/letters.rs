@@ -11,7 +11,7 @@ use super::scan::{Patch, Picture, Placed, ScanKey, ScanRow};
 use crate::canvas::pictures::PagePicture;
 
 /// A draft that took longer to set, in seconds, is the last one of its paragraph: typing would lag behind the keys.
-const LONGEST: f64 = 0.12;
+const LONGEST: f64 = 0.25;
 
 /// A text as it is typed and formatted.
 type Draft = (String, BlockStyle);

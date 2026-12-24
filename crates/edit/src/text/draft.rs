@@ -70,10 +70,14 @@ fn alone(ops: &[Op], shown: &[Shown], kept: &HashSet<usize>, marks: &HashSet<usi
     for (i, op) in ops.iter().enumerate() {
         match op.op.as_slice() {
             b"Tj" | b"TJ" | b"'" | b"\"" if !kept.contains(&i) => {
+                // One that only moves the pen shows nothing.
+                let Some(s) = by_op.get(&i) else {
+                    out.push(op.clone());
+                    continue;
+                };
                 out.extend(show_side_effects(op));
                 // What comes after it in its text object is where it was.
-                let advance = by_op.get(&i).map(|s| (s.advance, s.state.size * s.state.scale)).filter(|(_, unit)| unit.abs() > 1e-9);
-                let by = advance.map_or(0.0, |(advance, unit)| -1000.0 * advance / unit);
+                let by = -1000.0 * s.advance / (s.state.size * s.state.scale);
                 if by.is_finite() && by != 0.0 {
                     out.push(Op::new("TJ", vec![Object::Array(vec![halopdf_content::num(by)])]));
                 }
@@ -307,7 +311,7 @@ mod tests {
         let row = |text: &str, end: f64, bottom: f64| (text.to_owned(), 50.0, end, bottom);
         assert_eq!(filled("ab cd\nef", &["ab cd", "ef"]), [row("ab cd", 95.0, 100.0), row("ef", 70.0, 80.0)]);
         // The rows are others than the draft's breaks: a word went on below, and one came up.
-        assert_eq!(filled("ab cd\nef", &["ab", "cd ef"]), [row("ab ", 73.0, 100.0), row("cd\nef", 95.0, 80.0)]);
+        assert_eq!(filled("ab cd\nef", &["ab", "cd ef"]), [row("ab ", 70.0, 100.0), row("cd\nef", 95.0, 80.0)]);
         assert_eq!(filled("ab-\ncd", &["abcd"]), [row("ab-\ncd", 90.0, 100.0)], "the hyphen goes");
         // Letters on two rows without a space between.
         assert_eq!(filled("中文字", &["中文", "字"]), [row("中文", 70.0, 100.0), row("字", 60.0, 80.0)]);
