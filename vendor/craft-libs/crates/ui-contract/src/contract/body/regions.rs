@@ -565,7 +565,7 @@ pub(super) enum LabelColumns {
     /// The body is a group of its own (`label_column`): its labelled rows share the widest label.
     Own,
     /// The body's rows read the group around the container, as the rows directly in the group do. `sized`: the
-    /// container shows at the width it measures (`ColumnGroup::through`).
+    /// container, or as a row each of its children, shows at the width it measures (`ColumnGroup::through`).
     Through { sized: bool },
     /// A labelled container's body: its rows read no label column of the group around, and share its other columns
     /// (`ColumnGroup::field`).

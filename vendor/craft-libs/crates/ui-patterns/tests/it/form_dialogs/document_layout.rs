@@ -258,3 +258,40 @@ fn a_document_dialog_has_room_for_its_widest_control_beside_its_widest_caption()
     let (tab, hidden) = (layer_rects(shown("tab", true).ctx())[0], layer_rects(shown("hidden", true).ctx())[0]);
     assert!((tab.size() - hidden.size()).length() < 1.0, "the dialog keeps its size with the tab hidden: {tab:?} {hidden:?}");
 }
+
+/// Two fields on one line stay on it, each whole: though a caption further down widens the column of the captions, and
+/// though the line is longer than a paragraph of the dialog. It is so for both ways to pair rows.
+#[trial]
+fn two_fields_of_a_document_dialog_keep_their_line_and_their_length() {
+    let number = |key: &str, name: &str| Param::number(key, name.to_owned(), 1.0, 1.0, 1);
+    let shown = |rows: Vec<Param>| {
+        let mut fixture = Fixture::new(move |ui| {
+            let mut fields = DialogFields::new();
+            ParamDialog::new("pair", "Pair", rows.clone()).layout(ParamLayout::Document).values(Bind::bound(&mut fields)).show(ui);
+        });
+        fixture.room(vec2(1400.0, 900.0));
+        fixture.settle();
+        fixture
+    };
+    let length = rect_of(&shown(vec![number("top", "Top")]), "Top").width();
+    let names = [("Top", "Bottom"), ("Top margin of the page", "Bottom margin of the whole page")];
+    let mut wrong = Vec::new();
+    for (first, second) in names {
+        let pairs = [
+            ("beside_previous", vec![number("top", first), number("bottom", second).beside_previous()]),
+            ("beside_next", vec![number("top", first).beside_next(), number("bottom", second)]),
+        ];
+        for (how, pair) in pairs {
+            for last in ["Last", "Wider", "A caption wider than all the others"] {
+                let fixture = shown([vec![Param::card("one")], pair.clone(), vec![Param::card("two"), number("last", last)]].concat());
+                let (top, bottom, caption) = (rect_of(&fixture, first), rect_of(&fixture, second), caption(&fixture, second));
+                let one_line = (top.min.y - bottom.min.y).abs() < 1.0;
+                let whole = (top.width() - length).abs() < 1.0 && (bottom.width() - length).abs() < 1.0;
+                if !(one_line && whole && top.max.x < caption.min.x && caption.max.x < bottom.min.x) {
+                    wrong.push(format!("{how}, {first:?}, then {last:?}: {top:?} {caption:?} {bottom:?}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "each field {length} long and in one line:\n{}", wrong.join("\n"));
+}

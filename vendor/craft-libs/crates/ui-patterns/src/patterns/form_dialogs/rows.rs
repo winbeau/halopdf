@@ -552,7 +552,9 @@ impl<'p> Pass<'p> {
     }
 
     /// Shows `params` in order. A row marked [`Param::beside_next`] pairs with the row after it; the rows marked
-    /// [`Param::beside_previous`] after a shown row share its line. Both wrap when the form is too narrow.
+    /// [`Param::beside_previous`] after a shown row share its line. Both wrap when the form is too narrow, but for a document
+    /// dialog's, which is as wide as its lines: a wrapping line would break at the width the dialog sets for paragraphs, and
+    /// leave a field under another's caption.
     fn section_rows(&mut self, ui: &mut Ui, params: &[Param]) {
         let mut rest = params;
         while let Some((head, tail)) = rest.split_first() {
@@ -564,7 +566,7 @@ impl<'p> Pass<'p> {
                 if !head.visible(&self.work) && !next.visible(&self.work) {
                     continue;
                 }
-                Row::new().id_salt(head.key.as_str()).wrap(true).fill_width().show(ui, |ui, _| {
+                Row::new().id_salt(head.key.as_str()).wrap(!self.document).fill_width().show(ui, |ui, _| {
                     self.row(ui, head, true);
                     self.row_after(ui, next);
                 });
@@ -586,7 +588,7 @@ impl<'p> Pass<'p> {
                 continue;
             }
             let (line, after) = tail.split_at(beside);
-            Row::new().wrap(true).show(ui, |ui, _| {
+            Row::new().wrap(!self.document).show(ui, |ui, _| {
                 self.row(ui, head, true);
                 for param in line {
                     self.row_after(ui, param);

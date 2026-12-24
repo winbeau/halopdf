@@ -1360,7 +1360,8 @@ impl BodyHooks<'_> {
             scroll: plan.scroll,
             layout: &props.layout,
             line: layout::BodyLine { shared: plan.line, least: props.least_height.unwrap_or(0.0) },
-            columns: LabelColumns::of(props, !self.wide() && !self.held(props, env)),
+            // A row shows its children at the widths they measured, also where it is given its own.
+            columns: LabelColumns::of(props, matches!(props.layout, layout::BodyLayout::Row { .. }) || !self.wide() && !self.held(props, env)),
             env: body_env,
             reveal_clip,
             view_clip: props.scroll_owner && props.transform.is_none(),

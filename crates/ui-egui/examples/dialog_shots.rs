@@ -270,7 +270,7 @@ fn open_rest(h: &mut Shell, rest: &Rest) -> Result<(), String> {
                 };
                 let within = h.query_all_by_role(Role::Dialog).chain(h.query_all_by_role(Role::AlertDialog)).last();
                 let found = within.and_then(|dialog| {
-                    [Role::RadioButton, Role::CheckBox, Role::Tab, Role::DisclosureTriangle, Role::Button]
+                    [Role::RadioButton, Role::CheckBox, Role::Tab, Role::DisclosureTriangle, Role::ColorWell, Role::Button]
                         .into_iter()
                         .flat_map(|role| dialog.query_all_by_role(role).collect::<Vec<_>>())
                         .find(named)
