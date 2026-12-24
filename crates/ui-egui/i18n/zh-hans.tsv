@@ -215,6 +215,8 @@
 	From PowerPoint	从 PPT
 font	Size	字号
 	CONFIDENTIAL	机密
+	Sent to {printer}	已发送到 {printer}
+	Sent to {printer}: {msg}	已发送到 {printer}：{msg}
 	{words} on {pages}	在 {pages}上{words}
 	Recognized 1 word	识别了 1 处文字
 	Recognized {n} words	识别了 {n} 处文字

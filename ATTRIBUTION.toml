@@ -1857,7 +1857,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Added by crates/ui-egui/build.rs to the zh-hans catalog of craft-i18n that the interface embeds"
-sha256 = "a812d9f09035e3ca017a51f7ddef646d30b8c08c68ab877483253d5db1744c33"
+sha256 = "e7e38e82edc557263be4350594570181dcdae248824ccede8a2bc05925b5d71f"
 
 [[asset]]
 path = "assets/icons/fluent/home_24_regular.svg"
