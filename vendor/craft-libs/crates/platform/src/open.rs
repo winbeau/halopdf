@@ -118,7 +118,6 @@ const _: () = {
 };
 
 impl IntakeSender {
-
     /// Queues an OS open request and wakes the UI (`wake` is the app's `request_repaint`).
     pub fn open(&self, paths: Vec<PathBuf>) {
         if paths.is_empty() {
