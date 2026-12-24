@@ -308,3 +308,40 @@ fn text_that_would_leave_the_page_keeps_its_size() {
     assert!(shown_notice(&h).is_some_and(|said| said.contains("doesn't fit on the page")), "{:?}", shown_notice(&h));
     assert_eq!((rows(&h), depth(&h)), (before, 0));
 }
+
+/// Of two paragraphs selected, one is bold already: Bold changes the other alone, and both stay what the next change is for, also
+/// once there was room made.
+#[test]
+fn a_paragraph_that_had_the_format_stays_chosen_with_the_others() {
+    let mut h = selecting(opened(page(180.0, "")));
+    let p = at(&h, FIRST, 3.0, 0.0);
+    clicks(&mut h, p, 3);
+    size(&mut h, "13");
+    press(&mut h, "Bold");
+    let mut h = selecting(h);
+    select_both(&mut h);
+    let shown = |h: &App| control(h, "Font size").value().unwrap_or_default();
+    assert_eq!(shown(&h), "", "two sizes");
+    press(&mut h, "Bold");
+    read(&mut h);
+    assert_eq!((shown(&h).as_str(), depth(&h)), ("", 3), "both are chosen");
+    size(&mut h, "12");
+    read(&mut h);
+    assert_eq!((run(&h, "The first").1, run(&h, "Below").1), (12.0, 12.0));
+    // The first has the size already: the other one gets it, and room.
+    let p = at(&h, FIRST, 3.0, 0.0);
+    clicks(&mut h, p, 3);
+    size(&mut h, "18");
+    take_offer(&mut h);
+    let mut h = selecting(h);
+    let row = |h: &App, text: &str| rows(h).into_iter().find(|row| row.0.contains(text)).unwrap_or_else(|| panic!("no {text:?}"));
+    let ((_, top, _), (_, end, _)) = (row(&h, "The first"), row(&h, "readable."));
+    let (from, to) = (at(&h, (30.0, top, 18.0), 0.1, 0.0), at(&h, (30.0, end, 12.0), 14.0, 0.0));
+    drag(&mut h, from, to);
+    size(&mut h, "18");
+    take_offer(&mut h);
+    read(&mut h);
+    assert_apart(&h);
+    size(&mut h, "14");
+    assert_eq!((run(&h, "The first").1, run(&h, "Below").1), (14.0, 14.0), "both are chosen still");
+}

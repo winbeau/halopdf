@@ -72,6 +72,14 @@ pub(crate) fn shown(session: &PageSession, generation: u64) -> Option<&Chosen> {
     choice.chosen.as_ref().filter(|_| now && choice.generation == generation)
 }
 
+/// The paragraphs chosen in `session` that a change is not made of, which is made of `changed`: they have what was picked already.
+/// Each comes with how many letters come before it.
+pub(crate) fn unchanged(session: &PageSession, doc: &Document, changed: &[LineEditor]) -> Vec<(LineEditor, usize)> {
+    let Some(Chosen::Text(all)) = shown(session, doc.edit_generation()) else { return Vec::new() };
+    let others = all.iter().filter(|ed| !changed.iter().any(|own| (own.page, own.block) == (ed.page, ed.block)));
+    others.map(|ed| (ed.clone(), ed.letters_ahead(&doc.text_blocks(ed.page)))).collect()
+}
+
 /// Why the text selected on the page can't be formatted; `None` when it can be, or when none is.
 pub(crate) fn why_not(app: &HaloPdfApp) -> Option<&'static str> {
     let (view, _) = app.active_ids()?;

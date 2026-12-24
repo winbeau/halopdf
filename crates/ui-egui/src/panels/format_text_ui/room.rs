@@ -18,11 +18,20 @@ pub(crate) struct FormatStep {
     /// The document's edits once it was made.
     generation: u64,
     made: Vec<(LineEditor, Edit)>,
+    /// The paragraphs selected with them that had what was picked already, each with how many letters come before it.
+    unchanged: Vec<(LineEditor, usize)>,
 }
 
 impl FormatStep {
     pub(crate) fn new(generation: u64, made: Vec<(LineEditor, Edit)>) -> Self {
-        FormatStep { generation, made }
+        FormatStep { generation, made, unchanged: Vec::new() }
+    }
+
+    /// With the paragraphs that the change left as they were. One that an earlier change made run over what is below gets room too.
+    pub(crate) fn beside(mut self, unchanged: Vec<(LineEditor, usize)>) -> Self {
+        let (over, clear): (Vec<_>, Vec<_>) = unchanged.into_iter().partition(|(ed, _)| ed.runs_over() != (false, false));
+        self.made.extend(over.into_iter().map(|(ed, _)| ed.with_its_edit()));
+        FormatStep { unchanged: clear, ..self }
     }
 }
 
@@ -105,7 +114,7 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
     }
     match <[_; 1]>::try_from(paragraphs) {
         Ok([(ed, ahead)]) if open => app.show_open_text(view, ed, ahead),
-        Ok(one) => app.show_formatted(view, one.into(), kept, None),
-        Err(all) => app.show_formatted(view, all, kept, None),
+        Ok(one) => app.show_formatted(view, one.into(), step.unchanged, kept, None),
+        Err(all) => app.show_formatted(view, all, step.unchanged, kept, None),
     }
 }

@@ -417,6 +417,7 @@ impl HaloPdfApp {
         let planned = doc.plan_several(edits);
         let ahead: Vec<usize> = paragraphs.iter().map(|ed| ed.letters_ahead(&doc.text_blocks(ed.page))).collect();
         let session = &self.views[index].session;
+        let unchanged = chosen::unchanged(session, doc, &paragraphs);
         let kept = chosen::keep(session).or_else(|| session.kept.clone().map(chosen::Kept::anew));
         let (edit, layouts) = match planned {
             Ok(edit) => edit,
@@ -429,18 +430,19 @@ impl HaloPdfApp {
         if !self.apply_edit(ctx, edit) {
             return false;
         }
-        self.show_formatted(index, paragraphs.into_iter().zip(ahead).collect(), kept, Some(&layouts));
+        self.show_formatted(index, paragraphs.into_iter().zip(ahead).collect(), unchanged.clone(), kept, Some(&layouts));
         let generation = self.session.get(id).map_or(0, halopdf_engine::Document::edit_generation);
-        self.views[index].session.format_step = Some(crate::format_text_ui::room::FormatStep::new(generation, made));
+        self.views[index].session.format_step = Some(crate::format_text_ui::room::FormatStep::new(generation, made).beside(unchanged));
         true
     }
 
-    /// Shows the page's selection, `kept` from before, with `paragraphs` as a change of their format left them, each with how
-    /// many letters came before it. `layouts` say how much longer they got; without them there was room made.
+    /// Shows the page's selection, `kept` from before, with `paragraphs` as a change of their format left them, and those selected
+    /// with them that it left `unchanged`, each with how many letters came before it. `layouts` say how much longer they got; without them there was room made.
     pub(crate) fn show_formatted(
         &mut self,
         index: usize,
         paragraphs: Vec<(crate::edit_text_ui::LineEditor, usize)>,
+        unchanged: Vec<(crate::edit_text_ui::LineEditor, usize)>,
         kept: Option<crate::format_text_ui::chosen::Kept>,
         layouts: Option<&[halopdf_engine::TextEditLayout]>,
     ) {
@@ -448,7 +450,7 @@ impl HaloPdfApp {
         let Some(doc) = self.session.get(self.views[index].id) else { return };
         let page = paragraphs.first().map_or(0, |(ed, _)| ed.page);
         let (blocks, lines) = (doc.text_blocks(page), std::sync::Arc::new(doc.text_lines(page)));
-        let mut now = Vec::with_capacity(paragraphs.len());
+        let mut now = Vec::with_capacity(paragraphs.len() + unchanged.len());
         for (n, (mut ed, ahead)) in paragraphs.into_iter().enumerate() {
             ed.applied();
             if ed.take_up(&blocks, ahead, std::sync::Arc::clone(&lines)) {
@@ -460,6 +462,12 @@ impl HaloPdfApp {
                 now.push(ed);
             }
         }
+        for (mut ed, ahead) in unchanged {
+            if ed.take_up(&blocks, ahead, std::sync::Arc::clone(&lines)) {
+                now.push(ed);
+            }
+        }
+        now.sort_by_key(|ed| ed.block);
         let forms = doc.paragraph_forms(page, &now.iter().map(|ed| ed.block).collect::<Vec<_>>());
         now.iter_mut().zip(forms).for_each(|(ed, form)| ed.set_as(form));
         let session = &mut self.views[index].session;
