@@ -596,21 +596,6 @@ fn event_list(ui: &mut Ui, count: usize) -> StoryOutput {
         .into()
 }
 
-#[story(EventList<'static>, covers = [Default, Many], drive = Drive::Never)]
-fn event_list_many(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    event_list(ui, 12)
-}
-
-#[story(EventList<'static>, covers = [One], drive = Drive::Never)]
-fn event_list_one(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    event_list(ui, 1)
-}
-
-#[story(EventList<'static>, covers = [Empty], drive = Drive::Never)]
-fn event_list_empty(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    event_list(ui, 0)
-}
-
 /// An undo list of `count` actions, "Step 1" the oldest, starting with `mark`, and its footer as the readout: the
 /// actions a pick undoes, or Cancel while none is marked.
 fn undo_list(ui: &mut Ui, mark: &mut UndoMark, mark_at: ValueAt<'_>, count: usize) -> StoryOutput {
@@ -623,13 +608,6 @@ fn undo_list(ui: &mut Ui, mark: &mut UndoMark, mark_at: ValueAt<'_>, count: usiz
     StoryOutput::from(out).readout(footer.as_str())
 }
 
-/// WordCraft's undo list: 30 actions, the newest three marked.
-#[story(UndoList<'static>, covers = [Default, Many], drive = Drive::Never)]
-fn undo_list_many(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (mark, mark_at) = data.value_at("mark", UndoMark::at(2));
-    undo_list(ui, mark, mark_at, 30)
-}
-
 /// The drive of the popover story: a click on its button.
 fn open_undo_history(fixture: &mut Fixture) {
     if let Some(opener) = fixture.by_label("Undo History") {
@@ -637,26 +615,3 @@ fn open_undo_history(fixture: &mut Fixture) {
     }
 }
 
-/// The list as WordCraft hosts it: a button opens it in a popover.
-#[story(UndoList<'static>, covers = [Open], drive = Drive::Custom(open_undo_history))]
-fn undo_list_in_a_popover(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let opener = Button::new("Undo History").show(ui);
-    let ((open, open_at), (mark, mark_at)) = data.pair_at(("open", false), ("mark", UndoMark::at(2)));
-    let mut shown = None;
-    let popover = Popover::new("Undo History", open_at.bind(open)).opened_by(&opener).show(ui, |ui, _| {
-        shown = Some(undo_list(ui, mark, mark_at, 30));
-    });
-    shown.unwrap_or_else(|| popover.output.into())
-}
-
-#[story(UndoList<'static>, covers = [One], drive = Drive::Never)]
-fn undo_list_one(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (mark, mark_at) = data.value_at("mark", UndoMark::default());
-    undo_list(ui, mark, mark_at, 1)
-}
-
-#[story(UndoList<'static>, covers = [Empty], drive = Drive::Never)]
-fn undo_list_empty(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (mark, mark_at) = data.value_at("mark", UndoMark::default());
-    undo_list(ui, mark, mark_at, 0)
-}

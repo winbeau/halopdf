@@ -470,7 +470,7 @@ impl Hasher for Feed<'_> {
     }
 }
 
-macro_rules! bytes {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ macro_rules! bytes {
     ($($t:ty),* $(,)?) => {
         $(impl MemoProps for $t {
             fn key(&self, key: &mut MemoKey) {
@@ -749,6 +749,51 @@ impl<T: PlainData> MemoProps for Tracked<T> {
 impl<T: PlainData> MemoProps for &mut Tracked<T> {
     fn key(&self, key: &mut MemoKey) {
         self.revision().key(key);
+    }
+}
+
+/// A callback in props: a fn item or a capture-free closure, which is zero-sized, so its type alone says what it
+/// does, and its `TypeId` keys it. A capturing closure is not zero-sized and fails to build where `Stateless::new` is
+/// called (not at `cargo check`: the assertion is evaluated when the call is compiled):
+///
+/// ```compile_fail,E0080
+/// # extern crate craft_ui_contract as craft_ui;
+/// let n = 3;
+/// let _ = craft_ui::contract::Stateless::new(move || n);
+/// ```
+///
+/// ```
+/// # extern crate craft_ui_contract as craft_ui;
+/// use craft_ui::contract::{MemoKey, Stateless};
+/// let three = Stateless::new(|| 3);
+/// assert_eq!(three.get()(), 3);
+/// assert_ne!(MemoKey::of(&three), MemoKey::of(&Stateless::new(|| 3)));
+/// ```
+#[derive(Clone, Copy)]
+pub struct Stateless<F>(F);
+
+impl<F: Copy + 'static> Stateless<F> {
+    /// `f` as a prop; `f` must capture nothing.
+    pub const fn new(f: F) -> Stateless<F> {
+        const { assert!(size_of::<F>() == 0, "a Stateless callback captures nothing: pass a fn item or a capture-free closure") };
+        Stateless(f)
+    }
+
+    /// The callback.
+    pub(in crate) fn get(&self) -> F {
+        self.0
+    }
+}
+
+impl<F> std::fmt::Debug for Stateless<F> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(std::any::type_name::<F>())
+    }
+}
+
+impl<F: 'static> MemoProps for Stateless<F> {
+    fn key(&self, key: &mut MemoKey) {
+        key.feed_hash(&TypeId::of::<F>());
     }
 }
 

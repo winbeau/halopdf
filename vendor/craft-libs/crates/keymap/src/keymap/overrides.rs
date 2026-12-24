@@ -83,13 +83,13 @@ impl Overrides {
     }
 
     /// Removes every entry: all commands get their defaults.
-    pub fn clear(&mut self) {
+    pub(in crate) fn clear(&mut self) {
         self.map.clear();
         self.notes.clear();
     }
 
     /// What loading dropped.
-    pub fn load_notes(&self) -> &[Problem] {
+    pub(in crate) fn load_notes(&self) -> &[Problem] {
         &self.notes
     }
 
@@ -126,14 +126,19 @@ fn single(keys: &[String]) -> Option<&str> {
 /// `#[serde(with = "craft_keymap::keymap::overrides_list")]`. craft-settings merges a table key
 /// by key with what the file holds but replaces an array whole, so in a craft-settings file only
 /// this form lets a reset command (an entry removed) stay removed after saving.
-pub mod list {
-    use serde::Serializer;
+pub(in crate) mod list {
+    use serde::{Deserialize, Deserializer, Serializer};
 
     use super::{Item, Overrides};
 
     /// Writes the overrides as a list of entries (`command`, `keys`).
-    pub fn serialize<S: Serializer>(overrides: &Overrides, serializer: S) -> Result<S::Ok, S::Error> {
+    pub(in crate) fn serialize<S: Serializer>(overrides: &Overrides, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_seq(overrides.map.iter().map(|(command, keys)| Item { command, keys }))
+    }
+
+    /// Reads overrides from the list form, or from the map form.
+    pub(in crate) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Overrides, D::Error> {
+        Overrides::deserialize(deserializer)
     }
 }
 

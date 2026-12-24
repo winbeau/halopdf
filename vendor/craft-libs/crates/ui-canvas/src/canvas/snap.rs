@@ -28,7 +28,7 @@ pub struct Snap {
 #[non_exhaustive]
 pub struct GestureSnap {
     /// Whether the gesture reads the suspend key itself, so that key does not suspend snapping.
-    pub reads_suspend_key: bool,
+    pub(in crate) reads_suspend_key: bool,
     /// The kinds of target the gesture snaps to (an explicit Distort snaps its corners to guides only).
     pub kinds: craft_behavior::geometry::SnapKinds,
 }
@@ -51,6 +51,15 @@ impl Snap {
     /// The snapping over `targets` with `options`; the tolerance is set by the canvas each pass.
     pub fn new(targets: Arc<SnapTargets>, options: SnapOptions) -> Self {
         Snap { targets, options, tolerance: None, os: Platform::current(), whole_pixels: false }
+    }
+
+    /// This snap rounding every point it gives to whole document units when `on`: the pixel grid for drawn points and
+    /// transform boxes (Preferences > Tools > Snap Vector Tools and Transforms to Pixel Grid, as the app decides it
+    /// applies). The rounding follows the target snap and holds with snapping off or suspended by its key.
+    #[must_use]
+    pub fn whole_pixels(mut self, on: bool) -> Self {
+        self.whole_pixels = on;
+        self
     }
 
     /// Whether this snap rounds its points to whole document units.
@@ -139,13 +148,13 @@ impl std::fmt::Debug for Snap {
 /// Whether the modifiers held now turn snapping off: the `suspend` key ([`SnapSuspend::is_held`]; Control by default,
 /// Photoshop's rule) suspends it while held, unless the gesture reads that key itself (`gesture_reads_key`: off macOS
 /// Ctrl on a transform box corner distorts). Every snapped drag applies it, whatever its targets are.
-pub fn snap_suspended(mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> bool {
+pub(in crate) fn snap_suspended(mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> bool {
     suspend.is_held(mods, os) && !gesture_reads_key
 }
 
 /// How far, in document units under `view`, a dragged point still snaps to a target: [`SNAP_PX`] screen points, or
 /// `None` while [`snap_suspended`] holds.
-pub fn snap_tolerance(view: &CanvasView, mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> Option<f64> {
+pub(in crate) fn snap_tolerance(view: &CanvasView, mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> Option<f64> {
     (!snap_suspended(mods, os, suspend, gesture_reads_key)).then(|| view.doc_len(SNAP_PX as f32))
 }
 

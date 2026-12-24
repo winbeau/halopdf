@@ -9,7 +9,10 @@ use std::ops::Range;
 mod cells;
 mod placed;
 
-pub use cells::{CellDirection, CellSpace};
+pub(in crate) use cells::CellAdvance; /*G36*/
+pub use cells::CellDirection; /*G36*/
+pub use cells::CellSpace; /*G36*/
+pub(in crate) use cells::Positions; /*G36*/
 pub use placed::PlacedSelection;
 
 /// A change to a selection, as a collection reports it.
@@ -54,20 +57,20 @@ impl<K> CellAt<K> {
 #[non_exhaustive]
 pub struct CellRange<K> {
     /// The row at one end of the rectangle.
-    pub first: K,
+    pub(in crate) first: K,
     /// The row at the other end.
     pub last: K,
     /// The column positions the rectangle covers.
-    pub columns: Range<u32>,
+    pub(in crate) columns: Range<u32>,
     /// The column of the lead cell. Only a range that a selection reports in [`SelectionChange::Cells`] carries a
     /// meaning here; the ranges a selection stores always hold the column of their last corner.
-    pub lead_column: u32,
+    pub(in crate) lead_column: u32,
 }
 
 impl<K> CellRange<K> {
     /// The cells of the rows from `first` to `last` in `columns`, with the lead cell in `lead_column`. A range has at
     /// least one column: empty `columns` become the one column at their start.
-    pub fn new(first: K, last: K, columns: Range<u32>, lead_column: u32) -> Self {
+    pub(in crate) fn new(first: K, last: K, columns: Range<u32>, lead_column: u32) -> Self {
         let columns = columns.start..columns.end.max(columns.start.saturating_add(1));
         Self { first, last, columns, lead_column }
     }
@@ -126,9 +129,9 @@ pub struct RowAt<'a, K> {
     /// The row's key.
     pub key: &'a K,
     /// The row's position in `order`.
-    pub at: usize,
+    pub(in crate) at: usize,
     /// The display order the position is in.
-    pub order: &'a dyn DisplayOrder<K>,
+    pub(in crate) order: &'a dyn DisplayOrder<K>,
 }
 
 impl<'a, K> RowAt<'a, K> {
@@ -337,6 +340,11 @@ impl<K> CellSelection<K> {
         &self.ranges
     }
 
+    /// The range Shift extends: the last one added, until Enter or Tab moves into another.
+    pub(in crate) fn current(&self) -> Option<&CellRange<K>> {
+        self.ranges.get(self.current)
+    }
+
     /// The active cell: the one an entry goes into.
     pub fn active(&self) -> Option<&CellAt<K>> {
         self.active.as_ref()
@@ -358,6 +366,27 @@ impl<K: Clone> CellSelection<K> {
     pub fn cell(c: CellAt<K>) -> Self {
         let range = CellRange::new(c.row.clone(), c.row.clone(), c.column..c.column.saturating_add(1), c.column);
         CellSelection { ranges: vec![range], current: 0, active: Some(c.clone()), anchor: Some(c), tab_run: None, toggled: Vec::new() }
+    }
+
+    /// One range with its first row and first column active and the anchor.
+    pub(in crate) fn range(r: CellRange<K>) -> Self {
+        let top_left = CellAt::new(r.first.clone(), r.columns.start);
+        CellSelection { ranges: vec![r], current: 0, active: Some(top_left.clone()), anchor: Some(top_left), tab_run: None, toggled: Vec::new() }
+    }
+
+    /// Several ranges with `active` in the last one, which is the current range, and the anchor at `active`. `None`
+    /// when `ranges` is empty or the last range's columns do not hold the column of `active`. The row of `active` is
+    /// checked against the range by the first rule that runs.
+    pub(in crate) fn from_ranges(ranges: Vec<CellRange<K>>, active: CellAt<K>) -> Option<Self> {
+        let holds = ranges.last().is_some_and(|r| r.columns.contains(&active.column));
+        holds.then(|| CellSelection {
+            current: ranges.len() - 1,
+            ranges,
+            active: Some(active.clone()),
+            anchor: Some(active),
+            tab_run: None,
+            toggled: Vec::new(),
+        })
     }
 }
 

@@ -18,9 +18,35 @@ use crate::item_source::DisplayOrder;
 use crate::value::Value;
 use std::ops::RangeInclusive;
 
+/// The display order of a grid whose row keys are their positions (a sheet, a document table): `key(at) == at`, and
+/// `index_of` answers without a scan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate) struct Positions(u32);
+
+impl Positions {
+    /// The order of `rows` rows.
+    pub(in crate) const fn new(rows: u32) -> Self {
+        Positions(rows)
+    }
+}
+
+impl DisplayOrder<u32> for Positions {
+    fn len(&self) -> usize {
+        self.0 as usize
+    }
+
+    fn key(&self, at: usize) -> u32 {
+        at as u32
+    }
+
+    fn index_of(&self, key: &u32) -> Option<usize> {
+        (*key < self.0).then_some(*key as usize)
+    }
+}
+
 impl CellRange<u32> {
     /// One cell.
-    pub fn cell(c: CellAt<u32>) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn cell(c: CellAt<u32>) -> Self {
         Self::rect(c.row, c.row, c.column, c.column)
     }
 
@@ -55,7 +81,7 @@ impl CellRange<u32> {
     }
 
     /// Whether `c` lies in the range.
-    pub fn contains(&self, c: CellAt<u32>) -> bool {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn contains(&self, c: CellAt<u32>) -> bool {
         self.rows().contains(&c.row) && self.column_span().contains(&c.column)
     }
 
@@ -70,24 +96,24 @@ impl CellRange<u32> {
     }
 
     /// The columns the range spans.
-    pub fn column_span(&self) -> RangeInclusive<u32> {
+    pub(in crate) fn column_span(&self) -> RangeInclusive<u32> {
         self.left()..=self.right()
     }
 
     /// Whether the two ranges share a cell.
-    pub fn intersects(&self, other: &Self) -> bool {
+    pub(in crate) fn intersects(&self, other: &Self) -> bool {
         self.top() <= other.bottom() && other.top() <= self.bottom() && self.left() <= other.right() && other.left() <= self.right()
     }
 
     /// The smallest range holding both.
-    pub fn union(&self, other: &Self) -> Self {
+    pub(in crate) fn union(&self, other: &Self) -> Self {
         Self::rect(self.top().min(other.top()), self.bottom().max(other.bottom()), self.left().min(other.left()), self.right().max(other.right()))
     }
 
     /// The range grown until no merged cell (`merges`: each merge's range) crosses its edge, as Excel, InDesign and
     /// Word grow a selection over a merged cell. Grows again after each pass that took in a merge, since a merge
     /// taken in can reach another one.
-    pub fn covering_merges(self, merges: &[CellRange<u32>]) -> Self {
+    pub(in crate) fn covering_merges(self, merges: &[CellRange<u32>]) -> Self {
         let mut grown = self;
         loop {
             let before = grown.clone();
@@ -164,6 +190,12 @@ impl<'a, K: Value> CellSpace<'a, K> {
         Self { rows, row_total, columns: columns.max(1), merges: &[], hidden_rows: None, hidden_columns: None, selectable: None }
     }
 
+    /// The merged cells, each as its range, by position. They don't overlap.
+    pub(in crate) fn merges(mut self, merges: &'a [CellRange<u32>]) -> Self {
+        self.merges = merges;
+        self
+    }
+
     /// Which rows are hidden, by position; the arrows skip them.
     pub fn hidden_rows(mut self, hidden: &'a dyn Fn(u32) -> bool) -> Self {
         self.hidden_rows = Some(hidden);
@@ -174,6 +206,18 @@ impl<'a, K: Value> CellSpace<'a, K> {
     pub fn hidden_columns(mut self, hidden: &'a dyn Fn(u32) -> bool) -> Self {
         self.hidden_columns = Some(hidden);
         self
+    }
+
+    /// Which cells a click or a move may land on; the arrows step over the others in their direction and stay put
+    /// when there is none.
+    pub(in crate) fn selectable(mut self, selectable: &'a dyn Fn(CellAt<u32>) -> bool) -> Self {
+        self.selectable = Some(selectable);
+        self
+    }
+
+    /// The number of rows.
+    pub(in crate) fn row_count(&self) -> u32 {
+        self.row_total
     }
 
     /// The number of columns.
@@ -195,7 +239,7 @@ impl<'a, K: Value> CellSpace<'a, K> {
     }
 
     /// The cell at position `c`, by its row key.
-    pub fn keyed(&self, c: CellAt<u32>) -> CellAt<K> {
+    pub(in crate) fn keyed(&self, c: CellAt<u32>) -> CellAt<K> {
         CellAt::new(self.rows.key(c.row as usize), c.column)
     }
 
@@ -205,7 +249,7 @@ impl<'a, K: Value> CellSpace<'a, K> {
     }
 
     /// The merged cell holding `c`, if any.
-    pub fn merge_at(&self, c: CellAt<u32>) -> Option<CellRange<u32>> {
+    pub(in crate) fn merge_at(&self, c: CellAt<u32>) -> Option<CellRange<u32>> {
         self.merges.iter().find(|m| m.contains(c)).cloned()
     }
 
@@ -220,14 +264,14 @@ impl<'a, K: Value> CellSpace<'a, K> {
     }
 
     /// Columns `first..=last` down every row (a column header click); `None` when the order has no rows.
-    pub fn whole_columns(&self, first: u32, last: u32) -> Option<CellRange<u32>> {
+    pub(in crate) fn whole_columns(&self, first: u32, last: u32) -> Option<CellRange<u32>> {
         let bottom = self.row_total.checked_sub(1)?;
         Some(CellRange::rect(0, bottom, first.min(last), first.max(last)))
     }
 
     /// `range` grown over the merged cells it crosses ([`CellRange::covering_merges`]); whole rows and whole columns
     /// stay as they are: a click on column B's header selects only B even when B1:C1 is merged, as in Excel.
-    pub fn cover(&self, range: CellRange<u32>) -> CellRange<u32> {
+    pub(in crate) fn cover(&self, range: CellRange<u32>) -> CellRange<u32> {
         let whole_rows = range.left() == 0 && range.right() == self.columns - 1;
         let whole_columns = range.top() == 0 && self.row_total.checked_sub(1) == Some(range.bottom());
         if whole_rows || whole_columns { range } else { range.covering_merges(self.merges) }
@@ -236,7 +280,7 @@ impl<'a, K: Value> CellSpace<'a, K> {
     /// The cell one step from `from` toward `direction`: out of `from`'s merged cell from its far edge, over hidden
     /// rows and columns, onto the merged cell's top-left when it lands in one, and on over cells that aren't
     /// selectable. `None` at the grid's edge, or when no selectable cell lies that way.
-    pub fn neighbour(&self, from: CellAt<u32>, direction: CellDirection) -> Option<CellAt<u32>> {
+    pub(in crate) fn neighbour(&self, from: CellAt<u32>, direction: CellDirection) -> Option<CellAt<u32>> {
         let mut at = from;
         if let Some(m) = self.merge_at(from) {
             match direction {
@@ -258,6 +302,15 @@ impl<'a, K: Value> CellSpace<'a, K> {
                 return Some(target);
             }
         }
+    }
+
+    /// A document table's Tab (InDesign, Word): the next cell along the row, then the first cell of the next row
+    /// (`back`: the previous cell, then the last cell of the row above); a merged cell is visited once, at its
+    /// top-left; hidden lines and unselectable cells are skipped. `None` past the last cell or before the first:
+    /// InDesign and Word add a row there, which is the app's edit. A sheet's Tab is [`CellSelection::advance`],
+    /// which stops at the sheet's edge.
+    pub(in crate) fn next_in_reading_order(&self, from: CellAt<u32>, back: bool) -> Option<CellAt<u32>> {
+        self.scan(self.all()?, Some(from), CellAdvance::Tab, back)
     }
 
     fn is_hidden(&self, c: CellAt<u32>) -> bool {
@@ -455,7 +508,7 @@ impl<K: Value> CellSelection<K> {
     /// Cmd+click (Ctrl+click) on a cell no range holds: a new range at `c` (its merged cell whole) after the others;
     /// `c` becomes active and the anchor. A drag from there extends the new range. A held cell is taken out by
     /// [`toggle`](Self::toggle) instead. Ends a Tab run.
-    pub fn add(&mut self, c: CellAt<K>, space: &CellSpace<'_, K>) -> bool {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn add(&mut self, c: CellAt<K>, space: &CellSpace<'_, K>) -> bool {
         let Some(placed) = Placed::of(self, space) else {
             return self.select(c, space);
         };
@@ -468,6 +521,38 @@ impl<K: Value> CellSelection<K> {
         ranges.push(range);
         self.store(Placed { current: ranges.len() - 1, ranges, active, anchor: active, tab_run: None }, space);
         true
+    }
+
+    /// Cmd+click (Ctrl+click) on a row or column header: `range` joins as a new range after the others, covered over
+    /// merges unless it is whole lines ([`CellSpace::cover`]); the active cell and the anchor at its top-left. A drag
+    /// from there extends it with [`extend_current`](Self::extend_current). Ends a Tab run.
+    pub(in crate) fn add_range(&mut self, range: CellRange<K>, space: &CellSpace<'_, K>) -> bool {
+        let Some(placed) = Placed::of(self, space) else {
+            return self.select_range(range, space);
+        };
+        let Some(range) = space.place_range(&range) else {
+            return false;
+        };
+        let range = space.cover(range);
+        let active = range.top_left();
+        let mut ranges = placed.ranges;
+        ranges.push(range);
+        self.store(Placed { current: ranges.len() - 1, ranges, active, anchor: active, tab_run: None }, space)
+    }
+
+    /// Shift+click on a header and a drag over the headers: the current range becomes `range`, covered as
+    /// [`select_range`](Self::select_range) covers it; the other ranges, the active cell and the anchor stay. On the
+    /// empty selection it selects `range`. Ends a Tab run.
+    pub(in crate) fn extend_current(&mut self, range: CellRange<K>, space: &CellSpace<'_, K>) -> bool {
+        let Some(mut placed) = Placed::of(self, space) else {
+            return self.select_range(range, space);
+        };
+        let Some(range) = space.place_range(&range) else {
+            return false;
+        };
+        placed.ranges[placed.current] = space.cover(range);
+        placed.tab_run = None;
+        self.store(placed, space)
     }
 
     /// Cmd+click (Ctrl+click) on any cell: a cell a range holds is taken out of the selection (and joins it again

@@ -33,7 +33,7 @@ fn theme_icons(pack: Option<&IconPackId>) -> IconSet {
 /// was resolved under and the icon set its theme draws, and the key covers them. It derefs to the craft-theme tokens, which
 /// only `style` reads.
 #[derive(Clone, Debug)]
-pub struct UiTokens {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct UiTokens {
     tokens: Arc<Tokens>,
     groups: Arc<GroupValues>,
     contrast: Contrast,
@@ -60,7 +60,7 @@ impl UiTokens {
 
     /// The tokens `theme` resolves to under `appearance` and `sizes`, with the pins of `app` (`None`: no app's), drawing
     /// the icon pack the theme names.
-    pub fn of_theme(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>, sizes: &AppSizes) -> Self {
+    pub(in crate) fn of_theme(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>, sizes: &AppSizes) -> Self {
         let tokens = Arc::new(resolve_sized(theme, appearance, app, sizes).tokens);
         Self::with_icons(tokens, appearance.contrast, appearance.size, theme_icons(theme.icon_pack.as_ref()))
     }
@@ -78,6 +78,11 @@ impl UiTokens {
     /// The contrast setting the set was resolved under.
     pub(crate) fn contrast(&self) -> Contrast {
         self.contrast
+    }
+
+    /// The density preset the set was resolved under.
+    pub(crate) fn density(&self) -> Size {
+        self.density
     }
 
     /// The source tokens.

@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::held::HeldOk;
 use super::stack::{DialogId, DialogStack};
-use crate::contract::Pattern;
+use crate::contract::{Pattern, PatternKind, PatternProbe};
 
 /// How a dialog on the [`DialogHost`] finished. `T` is the dialog's own answer type: a struct of
 /// values for a form, an enum for a prompt with three buttons.
@@ -163,6 +163,18 @@ impl FieldRefusal<'_> {
             FieldRefusal::Rejects(value) => format!("`{field}` can't take {value}"),
         }
     }
+}
+
+/// The suite's probe of the stack dialog `T`: `#[pattern(dialog)]` registers through it, so only a `StackDialog`
+/// takes the attribute.
+#[doc(hidden)]
+pub const fn dialog_probe<T: StackDialog + Pattern + 'static>(
+    crate_name: &'static str,
+    crate_target: &'static str,
+    module: &'static str,
+    purpose: &'static str,
+) -> PatternProbe {
+    PatternProbe::kinded::<T>(PatternKind::Dialog, crate_name, crate_target, module, purpose)
 }
 
 /// Where a startup modal goes in the queue when several apply at launch (spec question 5).
@@ -355,7 +367,7 @@ pub struct OpenDialog {
     /// The dialog it was opened from, for a child.
     pub parent: Option<DialogId>,
     /// [`StackDialog::key`].
-    pub key: Option<String>,
+    pub(in crate) key: Option<String>,
     /// [`StackDialog::json_fields`].
     pub fields: Option<Value>,
 }
@@ -376,8 +388,14 @@ impl fmt::Debug for DialogHost {
 }
 
 impl DialogHost {
+    /// Whether its open stack holds a dialog that is not modeless; current state, so a dialog opened this pass counts.
+    /// A queued startup dialog is not shown yet, so it does not count.
+    pub fn shows_modal(&self) -> bool {
+        self.open.iter().any(|dialog| !dialog.modeless())
+    }
+
     /// An empty host with no open or queued dialogs.
-    pub fn new() -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new() -> Self {
         Self::default()
     }
 
@@ -389,7 +407,7 @@ impl DialogHost {
     /// Opens `dialog` on top. Its id goes on the stack now; the dialog shows from the next
     /// [`run`](DialogHost::run), open: a dialog of the same id that closed itself before starts open again, since the
     /// host forgets a removed dialog's open state (`overlay::end_stack_dialog`). Returns the id.
-    pub fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
         self.open_with_parent(Box::new(dialog), None)
     }
 
@@ -415,6 +433,13 @@ impl DialogHost {
     /// parent closes (a contour editor from Layer Style).
     pub fn open_child<D: StackDialog>(&mut self, dialog: D, parent: DialogId) -> DialogId {
         self.open_with_parent(Box::new(dialog), Some(parent))
+    }
+
+    /// Queues a startup modal. It opens when the stack is empty and no earlier stage waits;
+    /// two of one stage open in `enqueue` order.
+    pub fn enqueue<D: StackDialog>(&mut self, stage: StartupStage, dialog: D) {
+        let at = self.queued.partition_point(|(queued, _)| *queued <= stage);
+        self.queued.insert(at, (stage, Box::new(dialog)));
     }
 
     /// Runs every open dialog of the host for this pass in stack order, each at its place on the stack; removes the
@@ -550,7 +575,7 @@ impl DialogHost {
 
     /// Closes the open `D` with [`DialogResult::Cancel`] (and its children), as Esc would, and runs
     /// [`StackDialog::cancelled`] on each.
-    pub fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
         match self.position::<D>() {
             Some(at) => self.cancel_at(ctx, at),
             None => false,
@@ -618,12 +643,12 @@ impl DialogHost {
 
     /// The open dialog `id` ([`dialog_id`](super::dialog_id) of its key) as `Any`, for an app with
     /// many dialog types that looks the top one up by id and downcasts.
-    pub fn get_dyn(&self, id: DialogId) -> Option<&dyn Any> {
+    pub(in crate) fn get_dyn(&self, id: DialogId) -> Option<&dyn Any> {
         self.open.iter().find(|dialog| dialog.id() == id).map(|dialog| dialog.as_any())
     }
 
     /// [`get_dyn`](DialogHost::get_dyn), mutably.
-    pub fn get_dyn_mut(&mut self, id: DialogId) -> Option<&mut dyn Any> {
+    pub(in crate) fn get_dyn_mut(&mut self, id: DialogId) -> Option<&mut dyn Any> {
         self.open.iter_mut().find(|dialog| dialog.id() == id).map(|dialog| dialog.as_any_mut())
     }
 

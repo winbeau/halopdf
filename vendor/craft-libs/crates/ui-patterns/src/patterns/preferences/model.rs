@@ -35,15 +35,15 @@ pub struct PageSpec<'a> {
     /// Stable id: `"general"`.
     pub id: &'a str,
     /// The translated name in the page list and over the page.
-    pub title: &'a str,
+    pub(in crate) title: &'a str,
     /// The page's groups; one untitled group for a plain page.
     pub groups: Vec<GroupSpec<'a>>,
     /// A note under the last group.
-    pub footnote: Option<&'a str>,
+    pub(in crate) footnote: Option<&'a str>,
     /// Extra search text of the page, for a custom page whose controls the search can't see.
-    pub keywords: &'a str,
+    pub(in crate) keywords: &'a str,
     /// The host draws the whole page ([`PreferencesModel::custom_page`]).
-    pub custom: bool,
+    pub(in crate) custom: bool,
     /// The icon of the page among the categories ([`PreferencesLayout::Categories`](super::PreferencesLayout::Categories)).
     pub icon: Option<IconId>,
     /// The heading the page stands under among the categories; the pages of one heading follow one another.
@@ -53,9 +53,14 @@ pub struct PageSpec<'a> {
 }
 
 impl<'a> PageSpec<'a> {
+    /// A plain page of one untitled group.
+    pub fn new(id: &'a str, title: &'a str, rows: Vec<RowSpec<'a>>) -> Self {
+        Self { groups: vec![GroupSpec::new(None, rows)], custom: false, ..Self::custom(id, title) }
+    }
+
     /// A page the host draws ([`PreferencesModel::custom_page`]). Its [`group`](PageSpec::group)s follow the host's
     /// part, drawn and searched as a plain page's groups are.
-    pub fn custom(id: &'a str, title: &'a str) -> Self {
+    pub(in crate) fn custom(id: &'a str, title: &'a str) -> Self {
         Self { id, title, groups: Vec::new(), footnote: None, keywords: "", custom: true, icon: None, section: None, elsewhere: false }
     }
 
@@ -78,6 +83,13 @@ impl<'a> PageSpec<'a> {
         self
     }
 
+    /// Adds `group` under a custom page's own part, where the search sees its rows.
+    #[must_use]
+    pub(in crate) fn group(mut self, group: GroupSpec<'a>) -> Self {
+        self.groups.push(group);
+        self
+    }
+
     /// Sets the note shown under the last group.
     #[must_use]
     pub fn footnote(mut self, footnote: &'a str) -> Self {
@@ -85,8 +97,15 @@ impl<'a> PageSpec<'a> {
         self
     }
 
+    /// Sets extra search text for the page.
+    #[must_use]
+    pub(in crate) fn keywords(mut self, keywords: &'a str) -> Self {
+        self.keywords = keywords;
+        self
+    }
+
     /// Whether the page has anything to show: a custom page, or a visible row.
-    pub fn has_content(&self) -> bool {
+    pub(in crate) fn has_content(&self) -> bool {
         self.custom || self.elsewhere || self.groups.iter().any(|g| g.rows.iter().any(|r| r.visible))
     }
 }
@@ -97,7 +116,7 @@ impl<'a> PageSpec<'a> {
 #[non_exhaustive]
 pub struct GroupSpec<'a> {
     /// The translated title of the box; `None` for the page's untitled group.
-    pub title: Option<&'a str>,
+    pub(in crate) title: Option<&'a str>,
     /// The group's rows, in order.
     pub rows: Vec<RowSpec<'a>>,
 }
@@ -116,23 +135,23 @@ pub struct RowSpec<'a> {
     /// The host's path, unique: `"general.language"`.
     pub key: &'a str,
     /// Translated; also the row's accessible name.
-    pub label: &'a str,
+    pub(in crate) label: &'a str,
     /// Extra search text: the key, the English label, synonyms. A [`RowKind::Custom`] or [`RowKind::CustomRows`] row,
     /// which the search can't look into, lists the terms of what the host draws here.
-    pub keywords: &'a str,
+    pub(in crate) keywords: &'a str,
     /// Help under the control: "Applies at next launch." A line break starts a new paragraph. The search matches it.
-    pub help: Option<&'a str>,
+    pub(in crate) help: Option<&'a str>,
     /// False for hidden rows and rows hidden by another value.
-    pub visible: bool,
+    pub(in crate) visible: bool,
     /// False: the control is drawn disabled.
     pub enabled: bool,
     /// The step of a [`RowKind::Float`] row (arrow keys, wheel, drag); without one the step comes from the range and
     /// decimals. Ignored by other kinds.
-    pub step: Option<f64>,
+    pub(in crate) step: Option<f64>,
     /// A choice row: `Some(true)` draws its options as a segmented (pill) control, `Some(false)` as a drop-down; by
     /// default a drop-down, and among categories ([`PreferencesLayout::Categories`](super::PreferencesLayout::Categories))
     /// a short choice of up to four options is a row of radio buttons. Ignored by other kinds.
-    pub pills: Option<bool>,
+    pub(in crate) pills: Option<bool>,
     /// The control and the value it shows.
     pub kind: RowKind<'a>,
 }
@@ -168,6 +187,20 @@ impl<'a> RowSpec<'a> {
     #[must_use]
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// Chooses how a [`RowKind::Choice`] row draws its options: `true` as segments, `false` as a drop-down.
+    #[must_use]
+    pub(in crate) fn pills(mut self, pills: bool) -> Self {
+        self.pills = Some(pills);
+        self
+    }
+
+    /// Sets the step of a [`RowKind::Float`] row.
+    #[must_use]
+    pub(in crate) fn step(mut self, step: f64) -> Self {
+        self.step = Some(step);
         self
     }
 }
@@ -234,6 +267,21 @@ impl<'a> RowKind<'a> {
     pub fn int(value: i64, range: RangeInclusive<i64>) -> Self {
         RowKind::Int { value, range, unit: None }
     }
+
+    /// A number field limited to `range`, showing `decimals` decimal places.
+    pub(in crate) fn float(value: f64, range: RangeInclusive<f64>, decimals: u8) -> Self {
+        RowKind::Float { value, range, decimals, unit: None }
+    }
+
+    /// What an integer or number field counts, shown after it, or what the ids of a choice count (the choice labels its
+    /// options with them); other kinds ignore it.
+    #[must_use]
+    pub(in crate) fn counting(mut self, kind: UnitKind) -> Self {
+        if let RowKind::Int { unit, .. } | RowKind::Float { unit, .. } | RowKind::Choice { unit, .. } = &mut self {
+            *unit = Some(kind);
+        }
+        self
+    }
 }
 
 /// How the window was answered.
@@ -252,21 +300,21 @@ pub enum Closed {
 #[must_use = "the host closes the window when it is answered"]
 pub struct PreferencesOutput {
     /// The window's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// Set on the pass the window is answered; the host closes it.
     pub closed: Option<Closed>,
     /// The colour row whose swatch was pressed, for this pass only: the host opens its colour dialog and answers with
     /// [`PreferencesModel::set_color`] on the request's key.
     pub pick_color: Option<ColorRequest>,
     /// Apply ran this pass and succeeded (OK also applies, and closes).
-    pub applied: bool,
+    pub(in crate) applied: bool,
     /// The id of the page shown, `None` when the search lists no page.
-    pub page: Option<String>,
+    pub(in crate) page: Option<String>,
 }
 
 impl PreferencesOutput {
     /// The output of a pass in which nothing was answered, picked or applied.
-    pub fn new(response: Response) -> Self {
+    pub(in crate) fn new(response: Response) -> Self {
         Self { response, closed: None, pick_color: None, applied: false, page: None }
     }
 }

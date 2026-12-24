@@ -33,11 +33,11 @@ pub struct UnsavedAnswer {
 #[non_exhaustive]
 pub struct UnsavedChangesOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The answer given in this pass, Cancel included; `None` while the dialog stays open.
-    pub answer: Option<UnsavedAnswer>,
+    pub(in crate) answer: Option<UnsavedAnswer>,
 }
 
 impl Outcome for UnsavedChangesOutput {
@@ -101,9 +101,16 @@ impl UnsavedChangesDialog {
         }
     }
 
+    /// Shows why the last save failed, in the bad tone under the message.
+    #[must_use]
+    pub fn reason(mut self, reason: impl Into<String>) -> Self {
+        self.reason = Some(reason.into());
+        self
+    }
+
     /// The answer a host-side `confirm` gives, as pressing that button would; the accepting answer's until set. An
     /// answer the question has no button for (Save while reverting) gives none.
-    pub fn set_answer(&mut self, answer: CloseAnswer) {
+    pub(in crate) fn set_answer(&mut self, answer: CloseAnswer) {
         self.chosen = Some(answer);
     }
 
@@ -126,6 +133,13 @@ impl UnsavedChangesDialog {
     #[must_use]
     pub fn message(mut self, message: impl Into<Label>) -> Self {
         self.message = Some(message.into());
+        self
+    }
+
+    /// A muted note under the question.
+    #[must_use]
+    pub(in crate) fn note(mut self, note: impl Into<Label>) -> Self {
+        self.note = Some(note.into());
         self
     }
 

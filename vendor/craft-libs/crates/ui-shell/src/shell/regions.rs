@@ -38,7 +38,7 @@ pub enum SlotSize {
 
 impl SlotSize {
     /// The size in logical pixels under the tokens of `cx`.
-    pub fn px(self, cx: &StyleCx<'_>) -> f32 {
+    pub(in crate) fn px(self, cx: &StyleCx<'_>) -> f32 {
         self.resolve(cx.tokens)
     }
 
@@ -61,7 +61,7 @@ impl SlotSize {
 /// along its edge toward the body; the title slot's bar paints its own.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Slot {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct Slot {
     key: SlotKey,
     size: Option<SlotSize>,
     visible: bool,
@@ -98,8 +98,16 @@ impl Slot {
 
     /// [`reveal`](Self::reveal) when `reveal` is true. A title slot passes the host's menu bar flag, so it reveals only
     /// when the menu bar is on.
-    pub fn reveal_if(mut self, reveal: bool) -> Self {
+    pub(in crate) fn reveal_if(mut self, reveal: bool) -> Self {
         self.reveal = reveal;
+        self
+    }
+
+    /// Marks the slot as the screen bar: it shows in Focus and Immersive, and only there, whatever its `visible` flag,
+    /// and takes its room from the body although those modes show the body only. It needs no
+    /// [`reveal`](Self::reveal).
+    pub fn screen_bar(mut self) -> Self {
+        self.screen_bar = true;
         self
     }
 
@@ -111,12 +119,12 @@ impl Slot {
     }
 
     /// Whether the slot is the screen bar ([`screen_bar`](Self::screen_bar)).
-    pub fn is_screen_bar(&self) -> bool {
+    pub(in crate) fn is_screen_bar(&self) -> bool {
         self.screen_bar
     }
 
     /// Whether the slot is the drop-down slot of Focus ([`drops`](Self::drops)).
-    pub fn drops_down(&self) -> bool {
+    pub(in crate) fn drops_down(&self) -> bool {
         self.drops
     }
 
@@ -132,17 +140,17 @@ impl Slot {
     }
 
     /// The size set by [`size`](Self::size), if any.
-    pub fn slot_size(&self) -> Option<SlotSize> {
+    pub(in crate) fn slot_size(&self) -> Option<SlotSize> {
         self.size
     }
 
     /// The host's visibility flag for normal mode.
-    pub fn is_visible(&self) -> bool {
+    pub(in crate) fn is_visible(&self) -> bool {
         self.visible
     }
 
     /// Whether the slot shows during a reveal in body-only mode.
-    pub fn reveals(&self) -> bool {
+    pub(in crate) fn reveals(&self) -> bool {
         self.reveal
     }
 
@@ -156,10 +164,10 @@ impl Slot {
 /// instead of taking room from it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Claim {
-    pub key: SlotKey,
-    pub edge: PaneEdge,
-    pub extent: f32,
-    pub overlay: bool,
+    pub(in crate) key: SlotKey,
+    pub(in crate) edge: PaneEdge,
+    pub(in crate) extent: f32,
+    pub(in crate) overlay: bool,
 }
 
 /// Lays out `claims` in order around the body in `window`: a top claim from the top edge inward, a bottom claim from the

@@ -28,7 +28,9 @@ use craft_keymap::{Chord, Key, Mods};
 use egui::{Pos2, Rect, Response, Vec2};
 use gesture::{Drag, Kind, Rules};
 
-pub use shield::{CropShield, paint_outside};
+pub use shield::CropShield; /*G31*/
+pub(in crate) use shield::ShieldColor; /*G31*/
+pub use shield::paint_outside; /*G31*/
 
 /// A part of the frame: `FRAME.at(part.index())` with the whole frame at 0, the corners at 1 to 4 and the edges at 5
 /// to 8, so the keyboard order is the whole frame and then the corners and the edges clockwise.
@@ -229,6 +231,13 @@ pub enum CropScope {
         /// The picture's source rectangle, in document units; it bounds the drag rules.
         source: DocRect,
     },
+}
+
+impl CropScope {
+    /// One placed picture bounded by `source`.
+    pub const fn object(source: DocRect) -> Self {
+        CropScope::Object { source }
+    }
 }
 
 impl<'a> CropOverlay<'a> {
@@ -560,9 +569,9 @@ pub struct CropOverlayOutput {
     /// What a press at the pointer would take.
     pub hovered: Option<BoxPart>,
     /// Whether a drag is running: the input for the guide's visibility and the shield's editing opacity.
-    pub dragging: bool,
+    pub(in crate) dragging: bool,
     /// The `Set` of this pass is an arrow nudge: a host that bundles nudges into one undo step reads it.
-    pub nudged: bool,
+    pub(in crate) nudged: bool,
     /// The frame's angle while it is turned.
     pub turning: Option<f64>,
     /// The size Enter would crop to while the frame is drawn or resized.

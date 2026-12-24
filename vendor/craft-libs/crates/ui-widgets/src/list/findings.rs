@@ -54,13 +54,13 @@ impl Severity {
 #[non_exhaustive]
 pub struct Finding {
     /// The app's id for the finding; it keeps the selection while findings come and go.
-    pub id: u64,
+    pub(in crate) id: u64,
     /// How serious the finding is.
-    pub severity: Severity,
+    pub(in crate) severity: Severity,
     /// What it says.
-    pub text: String,
+    pub(in crate) text: String,
     /// Where it is, as a second line under the text ("page 3").
-    pub detail: Option<String>,
+    pub(in crate) detail: Option<String>,
 }
 
 impl Finding {
@@ -97,7 +97,7 @@ impl Finding {
 }
 
 /// The line of counts over a list of findings: "No errors", or "1 error, 2 warnings".
-pub fn summary_text(words: &FindingsWords, format: &Format, findings: &[Finding]) -> String {
+pub(in crate) fn summary_text(words: &FindingsWords, format: &Format, findings: &[Finding]) -> String {
     if findings.is_empty() {
         return words.no_errors.as_str().to_owned();
     }

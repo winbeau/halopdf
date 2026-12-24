@@ -136,7 +136,7 @@ impl BlendShortcut {
 
     /// Whether Photoshop's blend menu starts a new group at this mode: Darken, Lighten, Overlay, Difference and
     /// Hue. Behind, Clear and Pass Through belong to the first group.
-    pub const fn starts_group(self) -> bool {
+    pub(in crate) const fn starts_group(self) -> bool {
         matches!(self, BlendShortcut::Darken | BlendShortcut::Lighten | BlendShortcut::Overlay | BlendShortcut::Difference | BlendShortcut::Hue)
     }
 }
@@ -159,7 +159,7 @@ pub fn blend_entries<K: Clone>(modes: &[BlendKeyEntry<K>], label: impl Fn(&Blend
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, CommandSet)]
 #[command(prefix = "blendMode")]
 #[non_exhaustive]
-pub enum BlendStep {
+pub(in crate) enum BlendStep {
     /// Shift+=: the next mode, wrapping at the end.
     #[command(modal = "declared", label = "Next Blend Mode", default = "Shift+=")]
     Next,
@@ -176,13 +176,38 @@ pub struct BlendKeyEntry<K> {
     /// The app's key of the blend mode.
     pub key: K,
     /// The mode's Shift+Alt+ letter position, if it has one.
-    pub shortcut: Option<BlendShortcut>,
+    pub(in crate) shortcut: Option<BlendShortcut>,
+}
+
+impl<K> BlendKeyEntry<K> {
+    /// The mode `key` at letter position `shortcut`.
+    pub fn new(key: K, shortcut: BlendShortcut) -> Self {
+        Self { key, shortcut: Some(shortcut) }
+    }
+
+    /// A mode without a letter (Darker Color, Lighter Color, Subtract, Divide): Shift+= and Shift+- reach
+    /// it, no letter does.
+    pub fn unlettered(key: K) -> Self {
+        Self { key, shortcut: None }
+    }
+
+    /// Behind (Shift+Alt+Q), for a painting tool that offers it. Without such an entry Shift+Alt+Q is consumed
+    /// and does nothing.
+    pub(in crate) fn behind(key: K) -> Self {
+        Self::new(key, BlendShortcut::Behind)
+    }
+
+    /// Clear (Shift+Alt+R), for a painting tool that offers it (PhotoCraft's Brush, Pencil and Paint
+    /// Bucket list it after Dissolve). Without such an entry Shift+Alt+R is consumed and does nothing.
+    pub(in crate) fn clear(key: K) -> Self {
+        Self::new(key, BlendShortcut::Clear)
+    }
 }
 
 /// What a blend mode key picked: the entry's key, and how.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum BlendKeyPick<K> {
+pub(in crate) enum BlendKeyPick<K> {
     /// Shift+= or Shift+- stepped to this entry.
     Stepped(K),
     /// A Shift+Alt+ letter picked this entry.
@@ -190,8 +215,15 @@ pub enum BlendKeyPick<K> {
 }
 
 impl<K> BlendKeyPick<K> {
+    /// The picked entry's key.
+    pub fn key(&self) -> &K {
+        match self {
+            BlendKeyPick::Stepped(key) | BlendKeyPick::Lettered(key) => key,
+        }
+    }
+
     /// The picked entry's key, taken.
-    pub fn into_key(self) -> K {
+    pub(in crate) fn into_key(self) -> K {
         match self {
             BlendKeyPick::Stepped(key) | BlendKeyPick::Lettered(key) => key,
         }
@@ -211,7 +243,7 @@ impl<K> BlendKeyPick<K> {
 /// - No AccessKit node: the app's blend control announces the new mode. Keys are not directional, so nothing mirrors
 ///   in a right-to-left interface.
 #[must_use = "read the fired command with `fired`"]
-pub struct BlendKeys<'a, K> {
+pub(in crate) struct BlendKeys<'a, K> {
     entries: &'a [BlendKeyEntry<K>],
     current: Option<&'a K>,
     enabled: Option<&'a dyn Fn(&K) -> bool>,
@@ -219,7 +251,7 @@ pub struct BlendKeys<'a, K> {
 
 impl<'a, K: Clone + PartialEq> BlendKeys<'a, K> {
     /// The keys over `entries`, in menu order.
-    pub fn new(entries: &'a [BlendKeyEntry<K>]) -> Self {
+    pub(in crate) fn new(entries: &'a [BlendKeyEntry<K>]) -> Self {
         Self { entries, current: None, enabled: None }
     }
 
@@ -230,7 +262,7 @@ impl<'a, K: Clone + PartialEq> BlendKeys<'a, K> {
     }
 
     /// The target's mode now, where the steps start from.
-    pub fn current(mut self, current: &'a K) -> Self {
+    pub(in crate) fn current(mut self, current: &'a K) -> Self {
         self.current = Some(current);
         self
     }

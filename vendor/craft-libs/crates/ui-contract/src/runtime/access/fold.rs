@@ -15,9 +15,9 @@ struct Owner(Id);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Folded {
     /// The inner component: the owner's node stands for its focus stop.
-    pub inner: Id,
+    pub(in crate) inner: Id,
     /// The inner component's value text.
-    pub value: Option<String>,
+    pub(in crate) value: Option<String>,
 }
 
 fn owner_slot(inner: Id) -> Id {
@@ -41,6 +41,12 @@ pub(crate) fn request(ctx: &Context, inner: Id, owner: Id) {
 pub(crate) fn request_text(ctx: &Context, widget: Id, owner: Id) {
     request(ctx, widget, owner);
     store::put(ctx, text_slot(widget), ());
+}
+
+/// Whether `id` is a text widget that folds into its owner, as opposed to an inner component.
+#[cfg(feature = "testing")]
+pub(crate) fn is_text_widget(ctx: &Context, id: Id) -> bool {
+    store::peek_clone::<()>(ctx, text_slot(id)).is_some()
 }
 
 /// The owner `inner` folds into, if it is shown as an owner's control.

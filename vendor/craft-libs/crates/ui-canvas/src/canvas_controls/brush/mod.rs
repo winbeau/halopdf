@@ -22,7 +22,32 @@
 //! [`BrushCursor::tip_cell`] at the canvas rect in the canvas body, and the tool hands
 //! [`BrushResize::readout_rows`] to `ToolContext::readout`.
 
-#[cfg(feature = "suite")]
-pub(crate) mod stories;
-#[cfg(feature = "testing")]
-pub(crate) mod trials;
+pub(crate) mod cursor;
+pub(crate) mod falloff;
+mod resize;
+pub(crate) mod source_marker;
+mod tip;
+pub(crate) mod trail;
+
+pub(in crate) use cursor::BrushCursor; /*G16*/
+pub(in crate) use cursor::BrushCursorOptions; /*G16*/
+pub(in crate) use cursor::PaintingCursor; /*G16*/
+pub(in crate) use cursor::TipCell; /*G16*/
+pub(in crate) use cursor::TipCellStyle; /*G16*/
+pub(in crate) use falloff::FalloffPreview; /*G17*/
+pub(in crate) use falloff::FalloffPreviewStyle; /*G17*/
+pub(in crate) use falloff::TipFalloff; /*G17*/
+pub(in crate) use resize::BrushDimensions; /*G18*/
+pub(in crate) use resize::BrushLevel; /*G18*/
+pub(in crate) use resize::BrushResize; /*G18*/
+pub(in crate) use resize::BrushResizeOptions; /*G18*/
+pub(in crate) use resize::RESIZE_TRAVEL; /*G18*/
+pub(in crate) use resize::ResizeStep; /*G18*/
+pub(in crate) use source_marker::SourceMarker;
+pub(in crate) use tip::BrushTip; /*G19*/
+pub(in crate) use tip::BrushTipOutline; /*G19*/
+pub(in crate) use tip::TipPose; /*G19*/
+pub(in crate) use tip::TipRings; /*G19*/
+pub use trail::CoverageMask; /*G20*/
+pub use trail::StrokeTrail; /*G20*/
+pub(in crate) use trail::TrailTone; /*G20*/

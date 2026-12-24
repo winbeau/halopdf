@@ -25,7 +25,7 @@ pub struct Common {
     #[doc(hidden)]
     pub description: Option<String>,
     #[doc(hidden)]
-    pub selected: Option<bool>,
+    pub(in crate) selected: Option<bool>,
     pub(crate) command: Option<CommandRef>,
     /// Step 16 reads it into `Access` for the label-scope patch (`described_by` instead of `labelled_by`).
     pub(crate) keeps_name: bool,
@@ -229,7 +229,7 @@ pub struct Resolved<'p> {
     /// The resolved enabled state.
     pub enabled: bool,
     /// True when the instance or any scope says so; nothing below can make it writable.
-    pub read_only: bool,
+    pub(in crate) read_only: bool,
     /// The control size.
     pub size: ControlSize,
     /// The variant, one the component accepts.
@@ -251,7 +251,7 @@ pub struct Resolved<'p> {
     /// The padding the shape's props add on every side, over the style's: a collection's `ContainerProps::pad`.
     pub(crate) pad: f32,
     /// `Common.description`.
-    pub description: Option<&'p str>,
+    pub(in crate) description: Option<&'p str>,
     /// `Common.tooltip`.
     #[doc(hidden)]
     pub tooltip: Option<&'p Tooltip>,
@@ -287,13 +287,13 @@ pub struct TooltipSpec {
     pub text: Label,
     /// The text shown while the control is disabled; the control then stays focusable. After its first line, the
     /// control's name, it says why.
-    pub disabled_text: Option<Label>,
+    pub(in crate) disabled_text: Option<Label>,
     /// Why the control is disabled, shown under the text while it is; the control then stays focusable.
-    pub reason: Option<Label>,
+    pub(in crate) reason: Option<Label>,
     /// Where it appears.
-    pub at: TooltipAt,
+    pub(in crate) at: TooltipAt,
     /// When it appears.
-    pub when: TooltipWhen,
+    pub(in crate) when: TooltipWhen,
 }
 
 /// Where a tooltip appears.

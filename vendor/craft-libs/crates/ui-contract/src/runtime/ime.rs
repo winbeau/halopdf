@@ -88,6 +88,18 @@ pub enum EditorSurrounding<'a> {
     },
 }
 
+impl<'a> EditorSurrounding<'a> {
+    /// The text around the caret, with byte offsets of the cursor and the selection anchor into `text`.
+    pub const fn text(text: &'a str, cursor: usize, anchor: usize) -> Self {
+        EditorSurrounding::Text { text, cursor, anchor }
+    }
+
+    /// No text to report, at `revision` if the editor keeps one.
+    pub(in crate) const fn unavailable(revision: Option<u64>) -> Self {
+        EditorSurrounding::Unavailable { revision }
+    }
+}
+
 #[derive(Clone)]
 struct Surrounding {
     epoch: u64,
@@ -155,7 +167,7 @@ impl Engine {
     }
 }
 
-fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
     PerViewport::<Engine>::with(ctx, viewport, f)
 }
 

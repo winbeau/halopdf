@@ -36,20 +36,20 @@ pub enum Trigger {
 #[non_exhaustive]
 pub struct Opener {
     /// The opener's id.
-    pub id: Id,
+    pub(in crate) id: Id,
     /// The opener's rect in its layer space.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// The opener's egui layer: its rect maps to the screen through this layer's transform.
-    pub layer: areas::Layer,
+    pub(in crate) layer: areas::Layer,
     /// The trigger.
-    pub trigger: Trigger,
+    pub(in crate) trigger: Trigger,
     /// Whether the opener was enabled in the pass that recorded it; a disabled opener closes the layer.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// Where the layer hangs when this opener opened it. `None` hangs it at the opener's rect, or, for a
     /// `Trigger::Context` opener, at the pointer a release opened it at or the rect its key request named.
-    pub anchor: Option<Anchor>,
+    pub(in crate) anchor: Option<Anchor>,
     /// The other openers of the same layer.
-    pub others: Vec<Opener>,
+    pub(in crate) others: Vec<Opener>,
     /// Whether the opener's response fired `trigger` in the pass that recorded it. A container with no `open`
     /// binding applies it to the layer's open slot.
     pub(crate) fired: bool,

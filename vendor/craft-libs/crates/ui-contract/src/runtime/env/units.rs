@@ -65,7 +65,7 @@ pub enum PointSize {
 
 impl PointSize {
     /// How many points make an inch.
-    pub const fn points_per_inch(self) -> f64 {
+    pub(in crate) const fn points_per_inch(self) -> f64 {
         match self {
             PointSize::PostScript => UnitKind::POINTS_PER_INCH,
             PointSize::Traditional => 72.27,
@@ -117,6 +117,9 @@ pub enum UnitKind {
 }
 
 impl UnitKind {
+    /// The kinds that measure a length, which [`per_inch`](Self::per_inch) answers for: what a length field offers.
+    pub const LENGTHS: [UnitKind; 5] = [UnitKind::Inches, UnitKind::Centimetres, UnitKind::Millimetres, UnitKind::Points, UnitKind::Picas];
+
     /// The kind a [`Reader`](craft_behavior::Reader) tag names: the tags `reader_over` registers are indexes of `ALL`.
     #[doc(hidden)]
     pub fn from_tag(tag: u32) -> Option<UnitKind> {
@@ -219,12 +222,17 @@ impl UnitKind {
 #[non_exhaustive]
 pub struct ColumnSize {
     /// The width of one column, in points; a value that is not a finite number above 0 counts as 180.
-    pub width: f64,
+    pub(in crate) width: f64,
     /// The gutter between columns, in points; a value that is not finite counts as 12, a negative one as 0.
-    pub gutter: f64,
+    pub(in crate) gutter: f64,
 }
 
 impl ColumnSize {
+    /// The column size with columns `width` points wide `gutter` points apart.
+    pub(in crate) const fn new(width: f64, gutter: f64) -> Self {
+        Self { width, gutter }
+    }
+
     /// The column width used when the given one is not a finite number above 0.
     const FALLBACK_WIDTH: f64 = 180.0;
     /// The gutter used when the given one is not finite.
@@ -272,11 +280,11 @@ impl ColumnSize {
 #[non_exhaustive]
 pub struct LengthUnits {
     /// The unit of the value the field's binding holds.
-    pub stored: UnitKind,
+    pub(in crate) stored: UnitKind,
     /// The unit the field shows.
     pub shown: UnitKind,
     /// Pixels per inch of the document, for `Pixels` on either side.
-    pub pixels_per_inch: f64,
+    pub(in crate) pixels_per_inch: f64,
 }
 
 impl LengthUnits {
@@ -471,6 +479,12 @@ impl Units {
     /// the unit spellings that convert to `kind`, in the user's language and in English.
     pub fn reader(&self, kind: Option<UnitKind>) -> Reader {
         self.readers[Self::reader_slot(kind)].get_or_init(|| self.build_reader(kind, self.points_per_inch())).clone()
+    }
+
+    /// Like [`reader`](Units::reader), with Points and Picas of `points_per_inch` to the inch, so a typed `12pt` is the
+    /// length a dialog's own point size converts.
+    pub(in crate) fn reader_with_points(&self, kind: Option<UnitKind>, points_per_inch: f64) -> Reader {
+        if points_per_inch == self.points_per_inch() { self.reader(kind) } else { self.build_reader(kind, points_per_inch) }
     }
 
     /// How many units of `kind` make an inch, for Pixels (at `pixels_per_inch`) and the length kinds.

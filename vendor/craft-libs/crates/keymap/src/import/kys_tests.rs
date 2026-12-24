@@ -4,7 +4,7 @@ use super::kys::{self, KysError, MAX_BYTES};
 use crate::keymap::{Binding, CommandDef, CommandKind, Keymap};
 use crate::{CommandRef, ImportOptions, Platform, Scope, Scopes, Trigger, plan};
 
-fn binding(text: &str) -> Binding {
+#[allow(dead_code, unused_imports)]/*K*/ fn binding(text: &str) -> Binding {
     Binding::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
 }
 

@@ -39,7 +39,7 @@ impl Contributor {
 /// the biggest ([`default_ascending`](ContributorSort::default_ascending)).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum ContributorSort {
+pub(in crate) enum ContributorSort {
     /// The name [`NameMode`] selects.
     Name,
     /// Merged pull requests.
@@ -90,7 +90,7 @@ impl ContributorSort {
     ];
 
     /// Whether this key sorts ascending when first chosen: names and dates do, counts do not.
-    pub fn default_ascending(self) -> bool {
+    pub(in crate) fn default_ascending(self) -> bool {
         matches!(self, ContributorSort::Name | ContributorSort::FirstCommit | ContributorSort::LastCommit)
     }
 
@@ -203,7 +203,7 @@ fn iso_date(iso: &str) -> Option<CalendarDate> {
 /// A model's share of all commits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum CommitShare {
+pub(in crate) enum CommitShare {
     /// Above zero but under half a percent.
     UnderOne,
     /// A ratio from 0 to 1, written in whole percent.

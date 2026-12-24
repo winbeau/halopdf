@@ -168,8 +168,13 @@ impl FaceList {
     }
 
     /// The data of the face called `name`, with its tweak.
-    pub fn get(&self, name: &str) -> Option<&FontData> {
+    pub(in crate) fn get(&self, name: &str) -> Option<&FontData> {
         self.faces.get(name)
+    }
+
+    /// Every face in the list with its name, in name order.
+    pub(in crate) fn faces(&self) -> impl Iterator<Item = (&str, &FontData)> {
+        self.faces.iter().map(|(name, data)| (name.as_str(), data))
     }
 
     /// Removes the face called `name` and drops it from every chain.

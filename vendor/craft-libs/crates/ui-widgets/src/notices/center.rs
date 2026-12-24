@@ -88,7 +88,7 @@ pub enum NoticeEnd {
 #[non_exhaustive]
 pub struct NoticeCenterOutput {
     /// The pattern's response; it paints nothing.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The notices that ended since the last pass.
     pub ends: Vec<NoticeEnd>,
 }

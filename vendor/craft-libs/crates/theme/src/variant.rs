@@ -49,7 +49,7 @@ impl Tone {
 
     /// The tone's name in lower case (`"neutral"`, `"accent"`, `"info"`, `"good"`, `"warn"`, `"bad"`): the word hosts
     /// read and write in automation and saved data.
-    pub fn name(self) -> &'static str {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn name(self) -> &'static str {
         match self {
             Tone::Neutral => "neutral",
             Tone::Accent => "accent",
@@ -176,6 +176,18 @@ impl ToneTokens {
     }
 }
 
+/// The (ink, fill) token pairs of every soft and solid variant, in the variant table's own terms.
+pub(crate) fn variant_pairs() -> Vec<(ColorToken, ColorToken)> {
+    let mut pairs = Vec::new();
+    for tone in Tone::ALL {
+        let t = ToneTokens::of(tone);
+        pairs.extend([(t.fg, t.soft_fill), (t.on_solid, t.solid), (t.on_solid, t.solid_hover), (t.on_solid, t.solid_pressed)]);
+    }
+    let neutral = ToneTokens::of(Tone::Neutral);
+    pairs.extend([ColorToken::ControlFill, ColorToken::ControlFillHover, ColorToken::ControlFillPressed].map(|fill| (neutral.fg, fill)));
+    pairs
+}
+
 /// The fill `fill` of a control while it is disabled: half way to the disabled fill, so the control keeps its shape and
 /// a chosen one still shows as chosen, each fainter than while enabled.
 pub fn disabled_fill_of(fill: Rgba, tokens: &Tokens) -> Rgba {
@@ -195,7 +207,7 @@ impl VariantLook {
     }
 
     /// Sets the colours of secondary glyphs.
-    pub const fn muted(mut self, muted: States<Rgba>) -> Self {
+    pub(in crate) const fn muted(mut self, muted: States<Rgba>) -> Self {
         self.muted = muted;
         self
     }
@@ -286,7 +298,7 @@ impl CustomVariant {
     }
 
     /// The look in `tokens`.
-    pub fn look(&self, tokens: &Tokens) -> VariantLook {
+    pub(in crate) fn look(&self, tokens: &Tokens) -> VariantLook {
         (self.look)(tokens)
     }
 

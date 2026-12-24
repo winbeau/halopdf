@@ -79,7 +79,7 @@ pub struct Wheel {
     pub at: Option<Pos2>,
     /// The vertical scroll came from over a zoom zone (`Sense::WHEEL_ZOOMS_VIEW`): the taker zooms its view by it,
     /// about `at`, instead of scrolling.
-    pub zooms: bool,
+    pub(in crate) zooms: bool,
     /// Zoom factor of a two-finger touch; 1 for none. `zoom` is the trackpad pinch only.
     pub touch_zoom: f32,
     /// Rotation in radians, clockwise on screen (egui's `Event::Rotate`).
@@ -337,7 +337,7 @@ pub struct WheelTaker<O> {
     /// A scroll region (a scrolling body or collection): Shift turns the vertical wheel sideways over it.
     pub scrolls: bool,
     /// The distance of one wheel line.
-    pub notch: WheelNotch,
+    pub(in crate) notch: WheelNotch,
     /// How far a scroll region can still move each way; `None` for a taker without an end (a value control, a canvas).
     pub room: Option<WheelRoom>,
     /// A zoom zone: a vertical wheel over it goes to the innermost enclosing open taker of the zoom share, with
@@ -426,7 +426,7 @@ impl<O> WheelTaker<O> {
 
     /// Whether it is a zoom zone (`WheelTaker::zooms_view`).
     #[must_use]
-    pub const fn zooms_view(mut self, on: bool) -> Self {
+    pub(in crate) const fn zooms_view(mut self, on: bool) -> Self {
         self.zooms_view = on;
         self
     }
@@ -513,13 +513,13 @@ impl<O> WheelTaker<O> {
 #[non_exhaustive]
 pub struct WheelFocus<O> {
     /// The taker that holds key focus.
-    pub taker: Option<O>,
+    pub(in crate) taker: Option<O>,
     /// Key focus is in a text field the app drew itself, which reads its own wheel: its share goes to no taker.
-    pub app_field: bool,
+    pub(in crate) app_field: bool,
     /// The pointer is over a layer other than the focused field's that takes the wheel by position: a popup opened
     /// above the field's layer, or the canvas a modal dialog around the field keeps open below it. The field takes no
     /// share, and the wheel goes by position.
-    pub by_position: bool,
+    pub(in crate) by_position: bool,
 }
 
 impl<O> WheelFocus<O> {

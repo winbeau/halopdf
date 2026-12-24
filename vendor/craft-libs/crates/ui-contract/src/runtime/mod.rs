@@ -12,12 +12,12 @@ pub mod egui;
 pub mod env;
 pub mod focus;
 pub mod frame;
-pub mod ime;
+pub(in crate) mod ime;
 pub(crate) mod inputs;
 pub mod inspect;
 pub mod install;
 pub mod keys;
-pub mod layout_memory;
+pub(in crate) mod layout_memory;
 pub(crate) mod lazy;
 #[doc(hidden)]
 pub mod lock_keys;
@@ -37,12 +37,15 @@ pub mod sampler;
 pub(crate) mod shift;
 pub mod toast;
 pub(crate) mod toggle_sweep;
-pub mod wheel;
+pub(in crate) mod wheel;
 pub mod windows;
 pub mod words;
 
 pub use ::egui::RecordShift;
-pub use install::{InstallError, InstallSpec, install};
+pub use install::InstallError; /*G62*/
+pub use install::InstallSpec; /*G62*/
+pub use install::install; /*G62*/
 #[doc(hidden)]
 pub use replay::journal;
-pub use shift::{Clip, Shift};
+pub(in crate) use shift::Clip; /*G63*/
+pub use shift::Shift; /*G63*/

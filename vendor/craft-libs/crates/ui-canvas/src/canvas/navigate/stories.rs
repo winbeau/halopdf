@@ -38,28 +38,6 @@ fn drag_rim(fixture: &mut Fixture) {
     fixture.drag(&rim, Vec2::new(travel, 0.0));
 }
 
-#[story(RotateView<'static>, covers = [Default], drive = Drive::Custom(drag_rim))]
-fn compass(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (angle, angle_at) = data.value_at("angle", TURNED);
-    in_corner(ui, *angle, |ui, at| RotateView::new("Rotation", angle_at.bind(&mut *angle), false).show_at(ui, at))
-}
-
-#[story(RotateView<'static>, covers = [Mixed], drive = Drive::Custom(drag_rim))]
-fn views_that_differ(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (angle, angle_at) = data.value_at("angle", Mixed::<f64>::Mixed);
-    in_corner(ui, 0.0, |ui, at| RotateView::new("Rotation", angle_at.bind_mixed(&mut *angle), false).show_at(ui, at))
-}
-
-#[story(RotateView<'static>, covers = [Invalid], drive = Drive::Custom(drag_rim))]
-fn too_far(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (angle, angle_at) = data.value_at("angle", MOST + TURNED);
-    in_corner(ui, *angle, |ui, at| {
-        let near =
-            |angle: &f64| if angle.abs() > MOST { Validity::Refuse(Message::new("The view turns at most a quarter turn")) } else { Validity::Ok };
-        RotateView::new("Rotation", angle_at.bind(&mut *angle).check(near), false).show_at(ui, at)
-    })
-}
-
 /// Shows a navigation tool's options bar from `bar` over the view `view` and the story document's target above a canvas
 /// that shows the same view of the same target, and returns the bar's output. The canvas fits the view on its first
 /// pass and is the instance the bar's view commands reach.
@@ -86,24 +64,6 @@ impl Default for Navigation {
     fn default() -> Self {
         Navigation { view: CanvasView::new(Rect::ZERO, Point::ORIGIN, 1.0), options: NavigationOptions::default(), out: false }
     }
-}
-
-#[story(NavigateBar<'static>, covers = [], drive = Drive::Never)]
-fn zoom_bar(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let Navigation { view, options, out } = data.value("navigation", Navigation::default());
-    bar_over_canvas(ui, view, |ui, bound, target| NavigateBar::zoom(bound, target, &mut *options, Bind::bound(&mut *out)).show(ui).into())
-}
-
-#[story(NavigateBar<'static>, covers = [], drive = Drive::Never)]
-fn rotate_view_bar(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let Navigation { view, .. } = data.value("navigation", Navigation::default());
-    bar_over_canvas(ui, view, |ui, bound, _| NavigateBar::rotate_view(bound).show(ui).into())
-}
-
-#[story(NavigateBar<'static>, covers = [], drive = Drive::Never)]
-fn hand_bar(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let Navigation { view, options, .. } = data.value("navigation", Navigation::default());
-    bar_over_canvas(ui, view, |ui, _, _| NavigateBar::hand(&mut *options).show(ui).into())
 }
 
 /// The latched scroll story's zoom, in percent: the document is taller than the canvas, so the latch has room to

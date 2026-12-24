@@ -574,7 +574,7 @@ impl ListRow<'_> {
 
 /// The indent steps of a tree row at `depth`: a leaf inside a group indents one more level, past its parent's
 /// disclosure column. A source that indents a row's sub-rows (`ItemSource::sub_row`) counts from it.
-pub fn tree_steps(depth: usize, group: bool) -> usize {
+pub(in crate) fn tree_steps(depth: usize, group: bool) -> usize {
     if depth > 0 && !group { depth + 1 } else { depth }
 }
 
@@ -589,6 +589,60 @@ pub enum TreeLeaves {
     /// A top-level leaf keeps an empty disclosure column, so its label lines up with the labels of the groups beside
     /// it: a font menu's families with and without styles.
     Aligned,
+}
+
+/// The width of a character of a trailing text under fixed sizes.
+#[cfg(feature = "testing")]
+const FIXED_ADVANCE: f32 = 10.0;
+
+/// Where the label, the trailing items and the disclosure of `row` lie in a rect of `width` under fixed sizes, where
+/// each character of a trailing text is `FIXED_ADVANCE` wide: the geometry trials read it.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub fn placement_under_fixed_sizes(row: &ListRow<'_>, width: f32, rtl: bool) -> RowPlacement {
+    let sizes = Sizes {
+        row: 20.0,
+        icon: 16.0,
+        mark: 16.0,
+        pad: 6.0,
+        gap: 4.0,
+        trailing_pad: 8.0,
+        min_label: 60.0,
+        thumbs: [24.0, 32.0, 48.0],
+        thumb_pad: 4.0,
+        thumb_row: 28.0,
+        tight: 2.0,
+        gap_row: 0.0,
+        label_line: 16.0,
+        detail_line: 12.0,
+        detail_gap: 2.0,
+        cell_inset: 6.0,
+        cell_pad: 4.0,
+    };
+    let widths = row.widths(&sizes, &|run| FIXED_ADVANCE * run.full_text().chars().count() as f32);
+    let placed = row.place(&sizes, &widths, Rect::from_min_size(Pos2::ZERO, Vec2::new(width, sizes.row)), rtl);
+    RowPlacement { label: placed.label, items: placed.items, disclosure: placed.disclosure, min_label: sizes.min_label }
+}
+
+/// The indent steps of `row`.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub fn indent_steps(row: &ListRow<'_>) -> usize {
+    row.steps()
+}
+
+/// A row's parts placed by [`placement_under_fixed_sizes`].
+#[cfg(feature = "testing")]
+#[non_exhaustive]
+pub struct RowPlacement {
+    /// The label and detail.
+    pub label: Rect,
+    /// The trailing items, `None` for one that dropped out.
+    pub items: Vec<Option<Rect>>,
+    /// The disclosure column of a group row.
+    pub(in crate) disclosure: Option<Rect>,
+    /// The label's least width under the fixed sizes.
+    pub min_label: f32,
 }
 
 /// How a status cell's pieces measure: the text's width and the action link's.

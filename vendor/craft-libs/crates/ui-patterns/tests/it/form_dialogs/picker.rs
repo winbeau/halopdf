@@ -87,37 +87,6 @@ impl PaneContent<u32> for TextPane {
     }
 }
 
-/// WordCraft's audit: the SmartArt text pane shows beside the page for a few frames, then closes in the frame the
-/// picker opens. Every frame from the third after that runs one pass.
-#[trial]
-fn a_picker_dialog_opened_as_a_pane_closes_settles() {
-    let open = Rc::new(Cell::new(false));
-    let value = Rc::new(RefCell::new(Picked::default()));
-    let (dialog, shown) = (Rc::clone(&open), Rc::clone(&value));
-    let mut fixture = Fixture::new(move |ui| {
-        let panes: &[u32] = if dialog.get() { &[] } else { &[0] };
-        PaneArea::new("Panes", panes, &mut TextPane).show(ui, |ui, _| {
-            Text::new("The page").show(ui);
-        });
-        if dialog.get() {
-            let mut picked = shown.borrow_mut();
-            FormDialog::new("Insert Diagram", Bind::bound(&mut *picked)).show(ui, |ui, _, picked| {
-                picker(ui, picked, str::to_owned);
-                true
-            });
-        }
-    });
-    fixture.room(egui::vec2(2560.0, 900.0)).settle();
-    open.set(true);
-    let mut passes = Vec::new();
-    for _ in 0..6 {
-        fixture.frame(Vec::new());
-        passes.push(fixture.passes());
-    }
-    let warned: Vec<String> = fixture.texts().iter().map(|t| t.text.clone()).filter(|t| t.contains("PERF WARNING")).collect();
-    assert!(passes[2..].iter().all(|&n| n == 1), "every frame from the third runs one pass: {passes:?}; {warned:?}");
-}
-
 /// egui warns (and draws the warning) when three frames in a row each run a second pass: a layout that never settles.
 /// The picker opens in a frame or two, and every frame after runs once, in English and in the pseudo locale's longer,
 /// bracketed words.

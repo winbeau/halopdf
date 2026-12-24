@@ -168,6 +168,15 @@ impl<C: Component> MeasureCx<'_, C> {
         crate::contract::measure_under(child, self.ui, Some(id), proposal, Some(&self.under()))
     }
 
+    /// Measures a child as `PaintUi::labelled` will show it with `side`: under the inside label `side` gives it
+    /// (`FieldLayout::Inside`), and otherwise as `child` does. The label's own room is the composite's to add.
+    pub fn labelled<D: Show>(&self, key: impl Hash + Debug, side: &crate::contract::SideLabel, child: &mut D, proposal: Proposal) -> Vec2 {
+        let id = self.id.with(key);
+        let mut under = self.under();
+        under.inside = crate::contract::label::inside(self.env, side, under.enabled);
+        crate::contract::measure_under(child, self.ui, Some(id), proposal, Some(&under))
+    }
+
     fn under(&self) -> crate::contract::cx::Under {
         crate::contract::cx::Under::new(self.enabled_size.0, self.enabled_size.1)
     }

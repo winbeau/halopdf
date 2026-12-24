@@ -31,6 +31,12 @@ pub enum Target {
 }
 
 impl Target {
+    /// The platform this build runs on: `wasm32` builds are [`Target::Web`], and operating
+    /// systems other than macOS and Windows are [`Target::Linux`].
+    pub(in crate) const fn current() -> Target {
+        Target::on(Runtime::current(), Os::current())
+    }
+
     /// The platform of the shell a frame runs in, as [`Env`](craft_ui::runtime::env::Env) reports it: a test
     /// or a browser can run on another operating system than the build's.
     pub const fn of_shell(shell: &ShellInfo) -> Target {
@@ -47,7 +53,7 @@ impl Target {
     }
 
     /// The [`Platforms`] flag an item needs to be shown on this target.
-    pub const fn platforms(self) -> Platforms {
+    pub(in crate) const fn platforms(self) -> Platforms {
         match self {
             Target::Mac => Platforms::MAC,
             Target::Windows => Platforms::WINDOWS,
@@ -62,17 +68,17 @@ impl Target {
 #[non_exhaustive]
 pub struct LayoutOptions<'a> {
     /// Shown in the About, Hide and Quit items.
-    pub app_name: &'a str,
+    pub(in crate) app_name: &'a str,
     /// The app's translation of an English label a layout uses: `About {app}`, `Settings…`,
     /// `Settings`, `Language`, `Appearance`, `Hide {app}`, `Hide Others`, `Quit {app}`, `Minimize`,
     /// `Preferences…`, `Preferences`, `Exit`, `Quit`, the menu titles `File`, `Edit`, `Window` and
     /// `Help`, and each [`Standard::english`]. `{app}` is replaced by [`LayoutOptions::app_name`]
     /// afterwards.
-    pub label: &'a dyn Fn(&'static str) -> String,
+    pub(in crate) label: &'a dyn Fn(&'static str) -> String,
     /// The command the app's keymap gives a chord to, whatever has focus
     /// (`craft_ui::runtime::commands::holder`): a system item gives way to it, and to an item that
     /// shows the chord.
-    pub keys: &'a dyn Fn(&Chord) -> Option<CommandRef>,
+    pub(in crate) keys: &'a dyn Fn(&Chord) -> Option<CommandRef>,
 }
 
 impl<'a> LayoutOptions<'a> {
@@ -289,7 +295,7 @@ pub fn mac_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
 /// The layout creates the File, Edit, Help and Window menus these need, and adds no Services,
 /// Hide or Minimize items. Language and Appearance stay where the app put them, and items keep
 /// the app's shortcuts. AppKit's items ([`Node::Standard`]) are dropped.
-pub fn desktop_layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
+pub(in crate) fn desktop_layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
     let quit = if target == Target::Windows { "Exit" } else { "Quit" };
     Layout { bar: desktop_bar(bar, target, Some(quit), options), clashes: Vec::new() }
 }
@@ -297,7 +303,7 @@ pub fn desktop_layout(bar: &MenuBar, target: Target, options: &LayoutOptions) ->
 /// Lay an app's menus out for a browser: [`desktop_layout`] without a Quit item. Shortcuts the
 /// browser keeps for itself (Ctrl or ⌘ with W, N, T or Q, and with Shift+N, Shift+T or Shift+W)
 /// are taken off the items and reported as clashes, since the page never sees them.
-pub fn web_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
+pub(in crate) fn web_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
     let mut bar = desktop_bar(bar, Target::Web, None, options);
     let mut clashes = Vec::new();
     bar.for_each_item_mut(|it| {

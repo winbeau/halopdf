@@ -215,11 +215,11 @@ fn pascal(segment: &str) -> String {
 #[non_exhaustive]
 pub struct CatalogEntry {
     /// The registration (the first of a generic type's instantiations).
-    pub registration: Registration,
+    pub(in crate) registration: Registration,
     /// The type's level.
     pub level: Level,
     /// The surface its stories sit on.
-    pub surface: Surface,
+    pub(in crate) surface: Surface,
     /// The type's name with its type arguments, as the registry spells it; the key a story names its type by.
     pub type_name: &'static str,
     /// The type's display name: a PascalCase identifier, unique in the catalog.
@@ -229,7 +229,7 @@ pub struct CatalogEntry {
 impl CatalogEntry {
     /// How a viewer lays out the type's story group named `group` (`Story::group_name`): the layout `STORY_LAYOUTS`
     /// declares for it, else stacked.
-    pub fn story_layout(&self, group: &str) -> StoryLayout {
+    pub(in crate) fn story_layout(&self, group: &str) -> StoryLayout {
         let (target, short) = table_key(&self.registration);
         STORY_LAYOUTS.iter().find(|row| row.0 == target && row.1 == short && row.2 == group).map_or(StoryLayout::Stacked, |row| row.3)
     }
@@ -248,7 +248,7 @@ pub struct Catalog {
 
 impl Catalog {
     /// The entry of the type whose registered name is `type_name`.
-    pub fn entry(&self, type_name: &str) -> Option<&CatalogEntry> {
+    pub(in crate) fn entry(&self, type_name: &str) -> Option<&CatalogEntry> {
         let base = base_path(type_name);
         self.entries.iter().find(|entry| entry.type_name.starts_with(base) && base_path(entry.type_name) == base)
     }

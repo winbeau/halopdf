@@ -35,6 +35,18 @@ impl Default for HexCodec {
 }
 
 impl HexCodec {
+    /// Digits per channel: 2 (`RRGGBB`, the default) or 1 (`RGB`); other counts take the nearer of those.
+    pub(in crate) fn digits(mut self, per_channel: usize) -> Self {
+        self.digits = per_channel.clamp(1, 2);
+        self
+    }
+
+    /// Whether the alpha digits are shown and read; off by default.
+    pub(in crate) fn alpha(mut self, on: bool) -> Self {
+        self.alpha = on;
+        self
+    }
+
     /// The channels the text has: three, or four with the alpha.
     fn channels(&self) -> usize {
         if self.alpha { 4 } else { 3 }
@@ -113,5 +125,19 @@ impl<'a> TextField<'a, HexCodec> {
     /// The `#` before a hex field: the glyph side label of the `Field` that holds it, in every place a hex field shows.
     pub fn hash_label() -> SideLabel {
         SideLabel::new().kind(LabelKind::Glyph(GlyphLabel::text(Self::HASH)))
+    }
+
+    /// Digits per channel: 2 (`RRGGBB`, the default) or 1 (`RGB`, a web colour).
+    #[must_use]
+    pub fn digits(mut self, per_channel: usize) -> Self {
+        self.codec = self.codec.digits(per_channel);
+        self
+    }
+
+    /// Whether the field also shows and takes the alpha digits; off by default.
+    #[must_use]
+    pub(in crate) fn alpha(mut self, on: bool) -> Self {
+        self.codec = self.codec.alpha(on);
+        self
     }
 }

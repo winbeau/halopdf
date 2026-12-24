@@ -16,10 +16,10 @@ pub(crate) mod stories;
 #[non_exhaustive]
 pub struct NavigatorPanelOutput {
     /// The panel's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The view changes of this pass, from the preview box or the zoom row's field and slider, in order. A preview
     /// zoom under Animated Zoom is the change to its target; the canvas eases to it.
-    pub view: EditEvents<CanvasView>,
+    pub(in crate) view: EditEvents<CanvasView>,
     /// The zoom field's refused entry of this pass, for the app's alert; `None` when the field took its input.
     pub invalid_zoom: Option<crate::text::InvalidZoom>,
 }
@@ -64,6 +64,19 @@ pub struct NavigatorPanel<'a> {
 }
 
 impl<'a> NavigatorPanel<'a> {
+    /// A Navigator panel named `label` that edits `view`, over a document of `document` units.
+    pub fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
+        NavigatorPanel {
+            label: label.into(),
+            view,
+            document,
+            preview: NavigatorPreview::None,
+            navigation: NavigationOptions::default(),
+            proxy: ProxyColor::Default,
+            enabled: true,
+        }
+    }
+
     /// Shows the panel.
     pub fn show(self, ui: &mut Ui) -> NavigatorPanelOutput {
         let NavigatorPanel { label, mut view, document, mut preview, navigation, proxy, enabled } = self;

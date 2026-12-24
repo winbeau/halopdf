@@ -12,7 +12,7 @@ use crate::patterns::presets::source::PresetSource;
 /// let reorder = PresetReorder::items_and_groups().nest(1);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Props, crate::contract::MemoProps)]
-pub struct PresetReorder {
+pub(in crate) struct PresetReorder {
     /// Groups drag as well as presets.
     groups: bool,
     /// The deepest level a group may sit at: 0 lets no group into another, 1 lets groups hold folders, and so on.
@@ -32,8 +32,13 @@ impl PresetReorder {
         PresetReorder { groups: false, nest: 0 }
     }
 
+    /// Presets and groups move.
+    pub(in crate) fn items_and_groups() -> Self {
+        PresetReorder { groups: true, nest: 0 }
+    }
+
     /// Whether groups may be dragged.
-    pub fn moves_groups(&self) -> bool {
+    pub(in crate) fn moves_groups(&self) -> bool {
         self.groups
     }
 }
@@ -41,7 +46,7 @@ impl PresetReorder {
 impl PresetReorder {
     /// Whether dragging `drag` over the row `over` (`None` over an empty browser), before position `insert`, lands
     /// where the rules allow over `rows` and `source` accepts.
-    pub fn allows<K: Clone + PartialEq + Send + Sync + 'static>(
+    pub(in crate) fn allows<K: Clone + PartialEq + Send + Sync + 'static>(
         &self,
         source: &PresetSource<'_, K>,
         rows: &[PresetRow<K>],

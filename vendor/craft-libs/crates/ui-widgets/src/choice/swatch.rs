@@ -11,14 +11,17 @@ use crate::contract::{
 use crate::primitives::{ContentPainterCx, IconSpec, PaintShape, StrokeWidth, TextureCache, WellFill, textures};
 use crate::runtime::focus::FocusShape;
 use crate::runtime::requests::ColorRequest;
-use crate::style::{ComponentStyle, Flags, FocusLook, StateSet, StyleColor, StyleCx, UiTokens};
+use crate::style::{ComponentStyle, DataColor, Flags, FocusLook, State, StateMix, StateSet, StyleColor, StyleCx, UiTokens, resolve_style};
 use craft_behavior::{IconId, Metrics, Mixed, Sense, Value};
-use craft_theme::{Hsb, Rgba, Srgba, Stateful, States};
+use craft_theme::{Hsb, Rgba, Srgba, Stateful, States, over};
 use egui::{Color32, ColorImage, CornerRadius, Mesh, Pos2, Rect, Response, Shape, Vec2, pos2};
 use std::sync::Arc;
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
+
+/// Opacity of the black or white ring that stands out from a well's colour.
+const INNER_EDGE_ALPHA: u8 = 0x80;
 
 /// The points a hue wheel takes along each edge of its well's outline: enough that the colours between them blend
 /// into a smooth wheel at any well size.
@@ -30,13 +33,13 @@ const CLEAR: Srgba = Srgba { r: 0.0, g: 0.0, b: 0.0, a: 0.0 };
 /// The sizes of a swatch at a control size: what a composition that lays out wells reads.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct SwatchMetrics {
+pub(in crate) struct SwatchMetrics {
     /// The side of a square well: the control height.
-    pub side: f32,
+    pub(in crate) side: f32,
     /// The side of a cell of a table of touching swatches.
-    pub cell: f32,
+    pub(in crate) cell: f32,
     /// The corners of a well: `shape.radius.sm`.
-    pub radius: CornerRadius,
+    pub(in crate) radius: CornerRadius,
 }
 
 impl SwatchMetrics {
@@ -74,6 +77,21 @@ pub struct SwatchStyle {
     mixed_rgba: Rgba,
 }
 
+impl SwatchStyle {
+    /// A ring of black or white at partial alpha that stands out from `color`, or from the mixed well for `None`: for
+    /// a composition that paints a well apart from its colours.
+    pub fn inner_edge(&self, color: Option<Srgba>) -> DataColor {
+        let color = color.map_or(self.mixed_rgba, Srgba::to_rgba);
+        let shown = self.checker.map(|behind| over(color, behind));
+        let ring = |base: Rgba| base.with_alpha(INNER_EDGE_ALPHA);
+        let least = |base: Rgba| shown.iter().map(|&s| craft_theme::contrast_ratio(over(ring(base), s), s)).fold(f64::INFINITY, f64::min);
+        let (black, white) = (Srgba::BLACK.to_rgba(), Srgba::WHITE.to_rgba());
+        let base = if least(black) >= least(white) { black } else { white };
+        let [r, g, b, a] = ring(base).0;
+        DataColor::new(Color32::from_rgba_unmultiplied(r, g, b, a))
+    }
+}
+
 /// The shape of a swatch's well.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -108,7 +126,7 @@ pub enum SwatchFill {
 
 impl SwatchFill {
     /// The fill of a colour that may be "no colour": `None` is [`SwatchFill::None`].
-    pub fn optional(color: Mixed<Option<Srgba>>) -> SwatchFill {
+    pub(in crate) fn optional(color: Mixed<Option<Srgba>>) -> SwatchFill {
         match color {
             Mixed::Same(Some(color)) => SwatchFill::Color(Mixed::Same(color)),
             Mixed::Same(None) => SwatchFill::None,
@@ -139,6 +157,15 @@ pub struct SwatchImage {
 }
 
 impl SwatchImage {
+    /// The picture of `pixels`.
+    pub(in crate) fn new(pixels: ColorImage) -> Self {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut hasher = std::hash::DefaultHasher::new();
+        pixels.size.hash(&mut hasher);
+        pixels.pixels.hash(&mut hasher);
+        SwatchImage { key: hasher.finish(), pixels: Arc::new(pixels) }
+    }
+
     /// The pixels.
     pub fn pixels(&self) -> &ColorImage {
         &self.pixels
@@ -171,7 +198,7 @@ pub struct SwatchOutput {
     pub clicked: bool,
     /// How the enabled swatch was activated: by key or click, with the modifiers held (Cmd or Ctrl-click and
     /// Alt-click reach the palette that owns the swatch).
-    pub activation: Option<Activation>,
+    pub(in crate) activation: Option<Activation>,
     /// The request for the host's colour picker, set on a click of a `picker` swatch; it has no colour while the swatch is `Mixed`.
     pub pick_color: Option<ColorRequest>,
 }
@@ -594,4 +621,47 @@ pub(super) fn hexagon(rect: Rect) -> Vec<Pos2> {
         pos2(rect.left(), rect.bottom() - quarter),
         pos2(rect.left(), rect.top() + quarter),
     ]
+}
+
+/// The face of a swatch outside a `Swatch`: a preset thumbnail of a colour (`PresetFns::thumb`). It paints
+/// what a non-cell `Swatch` of the same colour paints, from the style that `Swatch` resolves, with the selected
+/// ring when `selected`.
+#[derive(Clone, Copy, Debug)]
+pub struct SwatchFace {
+    color: Mixed<Option<Srgba>>,
+    selected: bool,
+}
+
+impl SwatchFace {
+    /// The face of `color`, not selected.
+    pub fn new(color: impl Into<Mixed<Srgba>>) -> Self {
+        let color = match color.into() {
+            Mixed::Same(color) => Mixed::Same(Some(color)),
+            Mixed::Mixed => Mixed::Mixed,
+        };
+        SwatchFace { color, selected: false }
+    }
+
+    /// The face of a colour that can be "no colour": `None` paints the sunken well with the diagonal.
+    pub(in crate) fn optional(color: impl Into<Mixed<Option<Srgba>>>) -> SwatchFace {
+        SwatchFace { color: color.into(), selected: false }
+    }
+
+    /// Whether the selected ring shows.
+    #[must_use]
+    pub const fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Paints the face filling `rect`.
+    pub fn paint(&self, cx: &ContentPainterCx<'_>, rect: Rect) {
+        let key = Swatch::optional("", self.color).style_key();
+        let scope = cx.style_cx();
+        let style = resolve_style(&scope, key, cx.painter.ctx(), Swatch::<()>::style);
+        let (flags, on) = if self.selected { (Flags::SELECTED, 1.0) } else { (Flags::empty(), 0.0) };
+        let state = StateSet::new(State::Rest, flags, StateMix::new(0.0, 0.0, on));
+        let fill = SwatchFill::optional(self.color);
+        Face { style: &style, state: &state, fill: &fill, glyph: None, marked: false, shape: SwatchShape::Square, rtl: false }.paint(cx, rect);
+    }
 }

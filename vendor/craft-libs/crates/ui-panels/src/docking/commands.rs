@@ -9,5 +9,21 @@
 
 mod arrange;
 mod dock;
+mod workspace;
 
-pub use dock::{DockCommands, DockScene, DockTo, actions, dock_states, move_actions, named_states};
+pub(in crate) use arrange::ArrangeCommands; /*G25*/
+pub(in crate) use arrange::ArrangeSpace; /*G25*/
+pub(in crate) use arrange::Arranged; /*G25*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use arrange::arrange; /*G25*/
+pub(in crate) use arrange::arrange_states; /*G25*/
+pub use dock::DockCommands; /*G26*/
+pub use dock::DockScene; /*G26*/
+pub use dock::DockTo; /*G26*/
+pub use dock::actions; /*G26*/
+pub use dock::dock_states; /*G26*/
+pub use dock::move_actions; /*G26*/
+pub use dock::named_states; /*G26*/
+pub(in crate) use workspace::WorkspaceAsk; /*G27*/
+pub use workspace::WorkspaceCommands; /*G27*/
+pub(in crate) use workspace::run_workspace; /*G27*/
+pub(in crate) use workspace::workspace_states; /*G27*/

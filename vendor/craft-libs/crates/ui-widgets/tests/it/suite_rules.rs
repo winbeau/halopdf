@@ -6,7 +6,7 @@ use craft_ui::testing::story::{Story, StoryData, StoryOutput};
 use craft_ui::testing::suite::{measure_pure_case, required_states, values_case};
 use craft_ui::testing::{Drive, Grip, Probe, Registration, Required, trial};
 use craft_ui::text::TextField;
-use craft_ui::value_drag::{Thumb, ThumbRow};
+use craft_ui::value_drag::PointPicker;
 use egui::{Ui, vec2};
 
 fn probe_of<T: 'static>() -> &'static Probe {
@@ -26,17 +26,15 @@ fn a_field_that_carries_a_value_needs_an_invalid_story() {
     assert!(required_states(probe_of::<TextField<'static>>()).contains(&Required::Invalid));
 }
 
-fn four_thumbs(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let thumbs = [Thumb::new("First"), Thumb::new("Second"), Thumb::new("Third"), Thumb::new("Fourth")];
-    let (value, value_at) = data.value_at("levels", Mixed::each([30.0, 60.0, 190.0, 220.0]));
-    ThumbRow::new(value_at.bind(value), 0.0..=255.0).thumbs(thumbs).label("Levels").show(ui).into()
+fn point(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
+    PointPicker::new(data.bind("point", Mixed::each([50.0, 50.0])), 0.0..=100.0, 0.0..=100.0).label("Center").show(ui).into()
 }
 
 #[trial]
-fn a_drag_of_one_repeated_part_in_two_axes_also_runs_cancelled_by_escape() {
-    let grip = Grip::part(Thumb::PART.at(2)).toward(vec2(-1.0, 1.0));
-    let story = Story::new("third-thumb", four_thumbs).drive(Drive::Drag(grip));
-    let runs = values_case(probe_of::<ThumbRow<'static, 4>>(), &story);
+fn a_drag_in_two_axes_also_runs_cancelled_by_escape() {
+    let grip = Grip::new(PointPicker::WELL).toward(vec2(-1.0, 1.0));
+    let story = Story::new("two-axes", point).drive(Drive::Drag(grip));
+    let runs = values_case(probe_of::<PointPicker<'static>>(), &story);
     assert_eq!(runs, Ok(vec!["drag", "drag with Escape"]));
 }
 

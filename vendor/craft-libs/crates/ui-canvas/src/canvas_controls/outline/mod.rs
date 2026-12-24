@@ -17,7 +17,7 @@ use craft_behavior::{CanvasView, Input, Metrics};
 use egui::epaint::Vertex;
 use egui::{Color32, ColorImage, Mesh, Pos2, Response, Shape, Stroke, pos2};
 
-pub use hover::HoverMask;
+pub(in crate) use hover::HoverMask;
 
 /// A mask texel's alpha per unit of coverage.
 const FILL_ALPHA: f32 = 0.42;
@@ -49,7 +49,7 @@ pub enum HoverShape {
 /// How a [`SelectionOutline`] strokes its shapes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum SelectionOutlineLook {
+pub(in crate) enum SelectionOutlineLook {
     /// A thin line: the selected paths of a vector or design app.
     #[default]
     Solid,
@@ -294,6 +294,11 @@ impl<'a> SelectionOutline<'a> {
     /// `label`.
     pub fn faint(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
         SelectionOutline { common: Common::new(), paths, look: SelectionOutlineLook::Faint, color: None }.label(label)
+    }
+
+    /// A dashed outline of `paths` (document units), named `label`.
+    pub(in crate) fn dashed(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
+        SelectionOutline { common: Common::new(), paths, look: SelectionOutlineLook::Dashed, color: None }.label(label)
     }
 }
 

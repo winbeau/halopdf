@@ -149,7 +149,7 @@ impl InsideLabel {
     }
 
     /// A drag on the slot scrubs the control's value.
-    pub fn scrubs(&self) -> bool {
+    pub(in crate) fn scrubs(&self) -> bool {
         self.scrubs
     }
 }
@@ -170,28 +170,28 @@ pub(crate) fn inside(env: EnvView<'_>, side: &SideLabel, enabled: bool) -> Optio
 }
 
 /// The width of a caption's cell.
-pub type CellWidth = ColumnWidth;
+pub(in crate) type CellWidth = ColumnWidth;
 
 /// What `ContainerProps.label` holds: how the label is shown and what it does. The text is `Common.label`.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct SideLabel {
     /// How the label is shown.
-    pub kind: LabelKind,
+    pub(in crate) kind: LabelKind,
     /// Where it sits.
     pub layout: FieldLayout,
     /// Whether it names or describes its control.
-    pub role: FieldLabelRole,
+    pub(in crate) role: FieldLabelRole,
     /// Dragging the label scrubs the control's value.
-    pub scrub: bool,
+    pub(in crate) scrub: bool,
     /// The label shows a dot at its end while the value differs from its reset value. Off unless a caller asks.
-    pub reset_dot: bool,
+    pub(in crate) reset_dot: bool,
     /// An icon before the text, as large as the control's icons.
-    pub icon: Option<IconSpec<'static>>,
+    pub(in crate) icon: Option<IconSpec<'static>>,
     /// A line after the text in the muted text colour. It joins the control's description, not its name.
-    pub detail: Option<Label>,
+    pub(in crate) detail: Option<Label>,
     /// The label's tooltip, in place of its text: a hint a short or glyph label has no room for.
-    pub tooltip: Option<Tooltip>,
+    pub(in crate) tooltip: Option<Tooltip>,
 }
 
 impl SideLabel {
@@ -235,10 +235,24 @@ impl SideLabel {
         self
     }
 
+    /// Whether the label names or describes its control.
+    #[must_use]
+    pub(in crate) const fn role(mut self, role: FieldLabelRole) -> Self {
+        self.role = role;
+        self
+    }
+
     /// Lets a drag on the label scrub the control's value.
     #[must_use]
     pub const fn scrub(mut self, on: bool) -> Self {
         self.scrub = on;
+        self
+    }
+
+    /// Shows a dot after the text while the control's value differs from its reset value; a click on it resets the value.
+    #[must_use]
+    pub const fn reset_dot(mut self, on: bool) -> Self {
+        self.reset_dot = on;
         self
     }
 

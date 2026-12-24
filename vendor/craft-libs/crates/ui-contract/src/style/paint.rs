@@ -90,9 +90,9 @@ pub struct ResizeLineLook {
     /// The width: thin at rest, thick under the pointer and while dragged.
     pub width: Stateful<f32>,
     /// The line while the keyboard resizes it: `line.focus`.
-    pub focus: StyleColor,
+    pub(in crate) focus: StyleColor,
     /// The line's width while the keyboard resizes it: thick.
-    pub focus_width: f32,
+    pub(in crate) focus_width: f32,
 }
 
 /// The resize divider's line, read from `tokens`.
@@ -120,7 +120,7 @@ pub struct HandleLook {
     /// The stroke colour.
     pub stroke: StyleColor,
     /// The stroke width.
-    pub stroke_width: f32,
+    pub(in crate) stroke_width: f32,
 }
 
 pub(crate) fn handle_look(tokens: &UiTokens) -> HandleLook {
@@ -140,21 +140,21 @@ pub(crate) fn handle_look(tokens: &UiTokens) -> HandleLook {
 #[non_exhaustive]
 pub struct MarkerLook {
     /// The radius of a marker, out to the inner edge of its ring.
-    pub radius: f32,
+    pub(in crate) radius: f32,
     /// The radius of a large marker (a set's base colour).
-    pub large: f32,
+    pub(in crate) large: f32,
     /// The ring colour.
-    pub ring: StyleColor,
+    pub(in crate) ring: StyleColor,
     /// The ring colour of a selected marker.
-    pub selected: StyleColor,
+    pub(in crate) selected: StyleColor,
     /// The ring's width.
-    pub ring_width: f32,
+    pub(in crate) ring_width: f32,
     /// The halo ring's colour, just outside the ring.
-    pub halo: StyleColor,
+    pub(in crate) halo: StyleColor,
     /// The halo ring's width.
-    pub halo_width: f32,
+    pub(in crate) halo_width: f32,
     /// The fill under a translucent marked colour.
-    pub backing: StyleColor,
+    pub(in crate) backing: StyleColor,
 }
 
 pub(crate) fn marker_look(tokens: &UiTokens) -> MarkerLook {
@@ -197,7 +197,7 @@ pub struct ScrollBarLook {
     pub thickness: f32,
     /// The thumb's thickness per state: thin at rest along the track's outer edge, the bar's thickness under the
     /// pointer or while pressed.
-    pub thumb_width: Stateful<f32>,
+    pub(in crate) thumb_width: Stateful<f32>,
     /// The shortest the thumb gets along the bar.
     pub min_thumb: f32,
 }
@@ -253,31 +253,31 @@ pub(crate) fn scroll_bar_look_of(tokens: &UiTokens, kind: ScrollBarKind) -> Scro
 /// The reset dot's colours and diameter.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ResetMarkLook {
+pub(in crate) struct ResetMarkLook {
     /// The dot colour, while the value differs from its reset value.
-    pub color: StyleColor,
+    pub(in crate) color: StyleColor,
     /// The ring colour, while the value is at its reset value: the slot shows before anything changes.
-    pub ring: StyleColor,
+    pub(in crate) ring: StyleColor,
     /// The ring's line width.
-    pub ring_width: f32,
+    pub(in crate) ring_width: f32,
     /// The dot diameter.
-    pub diameter: f32,
+    pub(in crate) diameter: f32,
 }
 
 /// The auto-scroll mark's colours and sizes: a ring on the panel fill, a dot and two arrowheads in text ink.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct AutoScrollMarkLook {
+pub(in crate) struct AutoScrollMarkLook {
     /// The ring colour.
-    pub ring: StyleColor,
+    pub(in crate) ring: StyleColor,
     /// The fill inside the ring.
-    pub fill: StyleColor,
+    pub(in crate) fill: StyleColor,
     /// The ink of the dot and the arrowheads.
-    pub ink: StyleColor,
+    pub(in crate) ink: StyleColor,
     /// The ring's line width.
-    pub ring_width: f32,
+    pub(in crate) ring_width: f32,
     /// The mark's diameter.
-    pub diameter: f32,
+    pub(in crate) diameter: f32,
 }
 
 /// The state layer: the theme's hover and press fills, clear at rest and while disabled. An opaque state fill takes

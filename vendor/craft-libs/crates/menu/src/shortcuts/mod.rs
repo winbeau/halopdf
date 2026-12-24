@@ -80,7 +80,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use craft_behavior::edit_history::Step;
-use craft_keymap::{Binding, Builtins, CommandDef, CommandRef, Keymap, Profiles, Trigger};
+use craft_keymap::{Binding, Builtins, CommandDef, CommandRef, ForeignSet, ImportOptions, Keymap, ProfileError, Profiles, Trigger};
 use craft_ui::contract::{Animate as _, Bind, NoValue, Pattern, SaveKey, ShowContainer as _};
 use craft_ui::dialog::{Dialog, DialogOutput};
 use craft_ui::runtime::commands::Commands as _;
@@ -102,6 +102,8 @@ macro_rules! fill {
     };
 }
 
+mod codec;
+mod import_offer;
 pub(crate) mod keyboard;
 mod pages;
 pub(crate) mod recorder;
@@ -111,11 +113,22 @@ mod sets;
 mod state;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
-pub mod summary;
+pub(in crate) mod summary;
 pub(crate) mod view;
 mod words;
 
+pub(in crate) use codec::ChordCodec;
+pub(in crate) use import_offer::ImportOffer; /*G16*/
+pub(in crate) use import_offer::ImportOfferWords; /*G16*/
+pub(in crate) use import_offer::NoOffer; /*G16*/
+pub(in crate) use import_offer::OfferAnswer; /*G16*/
+pub(in crate) use import_offer::OfferRecord; /*G16*/
+pub(in crate) use pages::DialogSnapshot; /*G17*/
+pub use pages::DialogTab; /*G17*/
 pub use state::DialogState;
+pub(in crate) use words::ShortcutWords; /*G18*/
+pub(in crate) use words::kys_error_text; /*G18*/
+pub(in crate) use words::trigger_text; /*G18*/
 
 use state::Env;
 use words::Say;
@@ -174,7 +187,7 @@ pub enum Outcome {
 /// What happens when a recorded chord is held by other commands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum ConflictMode {
+pub(in crate) enum ConflictMode {
     /// Ask with the conflict bar: Take It, Accept and Go to Conflict, Keep Both, Cancel. Assign
     /// in the detail pane takes the chord without asking, as Steal does: the pane has already
     /// listed its holders under "Currently assigned to".
@@ -191,11 +204,18 @@ pub enum ConflictMode {
 #[non_exhaustive]
 pub struct Area {
     /// The entry's id; the dialog's `area` in `DialogSnapshot` holds it while selected.
-    pub id: &'static str,
+    pub(in crate) id: &'static str,
     /// The entry's text in the Show dropdown or tabs.
-    pub label: &'static str,
+    pub(in crate) label: &'static str,
     /// Whether a catalog entry is listed under this area.
-    pub rows: fn(&CommandDef) -> bool,
+    pub(in crate) rows: fn(&CommandDef) -> bool,
+}
+
+impl Area {
+    /// An entry with the id `id`, shown as `label`, listing the catalog entries `rows` returns true for.
+    pub(in crate) const fn new(id: &'static str, label: &'static str, rows: fn(&CommandDef) -> bool) -> Self {
+        Area { id, label, rows }
+    }
 }
 
 /// A read-only row for a key outside the catalog.
@@ -203,13 +223,13 @@ pub struct Area {
 #[non_exhaustive]
 pub struct FixedRow {
     /// The group the row is listed under.
-    pub group: String,
+    pub(in crate) group: String,
     /// The row's text.
-    pub label: String,
+    pub(in crate) label: String,
     /// The keys as shown.
-    pub keys: String,
+    pub(in crate) keys: String,
     /// The trigger, when the row has one, so a catalog binding on it can be pointed out.
-    pub chord: Option<Trigger>,
+    pub(in crate) chord: Option<Trigger>,
 }
 
 impl FixedRow {
@@ -217,18 +237,32 @@ impl FixedRow {
     pub fn new(group: impl Into<String>, label: impl Into<String>, keys: impl Into<String>) -> Self {
         FixedRow { group: group.into(), label: label.into(), keys: keys.into(), chord: None }
     }
+
+    /// The trigger of the row, so a catalog binding on it can be pointed out.
+    #[must_use]
+    pub(in crate) fn chord(mut self, chord: Trigger) -> Self {
+        self.chord = Some(chord);
+        self
+    }
 }
 
 /// A file format an app reads or writes itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct Format {
+pub(in crate) struct Format {
     /// The format's id, as [`Outcome::Import`] and [`Outcome::ExportAs`] report it.
-    pub id: &'static str,
+    pub(in crate) id: &'static str,
     /// The format's name as shown.
-    pub label: &'static str,
+    pub(in crate) label: &'static str,
     /// File extensions of the format, without the dot.
-    pub extensions: &'static [&'static str],
+    pub(in crate) extensions: &'static [&'static str],
+}
+
+impl Format {
+    /// A format with the id `id`, shown as `label`, in files with the extensions `extensions`.
+    pub(in crate) const fn new(id: &'static str, label: &'static str, extensions: &'static [&'static str]) -> Self {
+        Format { id, label, extensions }
+    }
 }
 
 /// How the dialog arranges its body.
@@ -244,7 +278,7 @@ pub enum Layout {
 }
 
 /// A rule an app adds for which bindings a command may get; `Err` carries the message shown.
-pub type Accept = Box<dyn Fn(&CommandDef, &Binding) -> Result<(), String>>;
+pub(in crate) type Accept = Box<dyn Fn(&CommandDef, &Binding) -> Result<(), String>>;
 
 /// How the dialog looks and behaves. [`Options::default`] gives the defaults noted on each field;
 /// set fields on it, or with [`Options::with`].
@@ -257,21 +291,21 @@ pub struct Options {
     pub editable: bool,
     /// The name, already translated, that edits of a built-in set are saved under. `None`: the dialog's own
     /// "Custom".
-    pub custom_set_name: Option<String>,
+    pub(in crate) custom_set_name: Option<String>,
     /// Ask.
-    pub conflicts: ConflictMode,
+    pub(in crate) conflicts: ConflictMode,
     /// true: Keep Both is offered.
-    pub allow_keep: bool,
+    pub(in crate) allow_keep: bool,
     /// false: a recorded chord waits [`DOUBLE_PRESS`](craft_keymap::DOUBLE_PRESS) for a second press.
-    pub double_press: bool,
+    pub(in crate) double_press: bool,
     /// false: Backspace or Delete without modifiers removes the binding being recorded over.
-    pub backspace_clears: bool,
+    pub(in crate) backspace_clears: bool,
     /// false: Enter when idle is OK.
-    pub enter_is_ok: bool,
+    pub(in crate) enter_is_ok: bool,
     /// false: rows sort by translated label instead of catalog order.
-    pub sort_by_label: bool,
+    pub(in crate) sort_by_label: bool,
     /// false: Show as tabs instead of a dropdown.
-    pub area_tabs: bool,
+    pub(in crate) area_tabs: bool,
     /// The app's own Show entries.
     pub areas: Vec<Area>,
     /// `None`: every catalog entry is listed. Otherwise the table, its Show entries and search
@@ -279,17 +313,17 @@ pub struct Options {
     /// in conflicts.
     pub visible: Option<fn(&CommandDef) -> bool>,
     /// false: the on-screen keyboard pane.
-    pub keyboard: bool,
+    pub(in crate) keyboard: bool,
     /// Read-only rows for keys outside the catalog.
     pub fixed: Vec<FixedRow>,
     /// Formats the app can read, besides the built-in ones.
-    pub import_formats: Vec<Format>,
+    pub(in crate) import_formats: Vec<Format>,
     /// Formats the app can write, besides craft-keymap JSON.
-    pub export_formats: Vec<Format>,
+    pub(in crate) export_formats: Vec<Format>,
     /// true: Summarize is offered.
-    pub summary: bool,
+    pub(in crate) summary: bool,
     /// The app's extra rule for which bindings a command may get.
-    pub accept: Option<Accept>,
+    pub(in crate) accept: Option<Accept>,
     /// [`Layout::Table`]: how the body is arranged. The keymap, the `accept` rule, the conflict mode
     /// and undo are the same in every layout.
     pub layout: Layout,
@@ -331,14 +365,14 @@ impl Options {
 }
 
 /// The format id of craft-keymap's own JSON in [`Outcome::Import`].
-pub const JSON_FORMAT: &str = "craft-keymap";
+pub(in crate) const JSON_FORMAT: &str = "craft-keymap";
 
 /// What [`ShortcutsDialog::show`] reports for a pass.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct ShortcutsOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The pass's outcome: a closing or file outcome first, else `Changed` after an edit.
     pub outcome: Option<Outcome>,
 }
@@ -365,6 +399,12 @@ impl<'a> ShortcutsDialog<'a> {
     /// A dialog editing `keymap`; without further builder calls it has no sets and default options.
     pub fn new(keymap: &'a mut Keymap) -> Self {
         ShortcutsDialog { keymap, sets: None, options: None, tabs: None }
+    }
+
+    /// Shows and edits named sets.
+    pub fn sets(mut self, profiles: &'a mut Profiles, builtins: &'a Builtins<'a>) -> Self {
+        self.sets = Some((profiles, builtins));
+        self
     }
 
     /// Sets the value `field` names in `state`, as the user editing that control would
@@ -443,11 +483,38 @@ impl<'a> ShortcutsDialog<'a> {
         self.with_env(&say, |env| frame(ui, env, state))
     }
 
+    /// OK, for hosts that draw their own button.
+    pub(in crate) fn ok(self, ui: &Ui, state: &mut DialogState) {
+        self.with_env(&Say::of(ui), |env| {
+            state.begin(env);
+            state.ok(env);
+        });
+    }
+
     /// Cancel, for hosts that draw their own button.
     pub fn cancel(self, ui: &Ui, state: &mut DialogState) {
         self.with_env(&Say::of(ui), |env| {
             state.begin(env);
             state.cancel(env);
+        });
+    }
+
+    /// Reads a craft-keymap JSON set the app loaded after [`Outcome::Import`]. With sets it becomes
+    /// a new set, which is loaded; without, its overrides replace the keymap's as one undo step.
+    /// Returns the set's name.
+    pub fn import_json(self, ui: &Ui, state: &mut DialogState, text: &str) -> Result<String, ProfileError> {
+        self.with_env(&Say::of(ui), |env| {
+            state.begin(env);
+            state.import_json(env, text)
+        })
+    }
+
+    /// Opens the review of a foreign set the app read: what will change, what did not match and
+    /// why, with suggestions to pick from.
+    pub(in crate) fn review_import(self, ui: &Ui, state: &mut DialogState, set: ForeignSet, options: ImportOptions) {
+        self.with_env(&Say::of(ui), |env| {
+            state.begin(env);
+            state.review_import(env, set, options);
         });
     }
 }

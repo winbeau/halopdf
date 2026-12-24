@@ -22,7 +22,7 @@ pub struct Registry {
 
 impl Registry {
     /// Collects the items contributed by each selected crate.
-    pub fn of(crates: &[fn(&mut Registry)]) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn of(crates: &[fn(&mut Registry)]) -> Self {
         let mut registry = Self::default();
         for register in crates {
             register(&mut registry);
@@ -69,7 +69,7 @@ impl Registry {
     }
 
     /// The selected trials.
-    pub fn trials(&self) -> &[Trial] {
+    pub(in crate) fn trials(&self) -> &[Trial] {
         &self.trials
     }
 
@@ -84,7 +84,7 @@ impl Registry {
     }
 
     /// The selected story command sets.
-    pub fn story_sets(&self) -> &[SetEntry] {
+    pub(in crate) fn story_sets(&self) -> &[SetEntry] {
         &self.story_sets
     }
 }

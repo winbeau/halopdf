@@ -438,6 +438,11 @@ pub(super) fn tab_toggles_now(ctx: &Context) -> bool {
     tab_toggles_chrome(enabled, canvas, layer, focused.as_ref().map(|rec| &rec.stop.keys), pressed)
 }
 
+/// Whether `chord` is the key of a chrome command (`ChromeCommand`), as the window's keymap binds it.
+pub(super) fn is_chrome_chord(ctx: &Context, chord: &Chord) -> bool {
+    commands::window_shortcuts(ctx).iter().any(|(key, bound)| matches!(key, WindowShortcut::Chrome(_)) && bound == chord)
+}
+
 /// The toggle of the chrome command whose bound chord `input` presses, when that command is enabled.
 pub(super) fn chrome_toggle_of(ctx: &Context, input: &KeyInput) -> Option<ChromeToggle> {
     let os = crate::runtime::windows::os_of(ctx);

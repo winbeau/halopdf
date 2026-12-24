@@ -51,7 +51,7 @@ impl Adornment {
 
     /// A text adornment in the monospace face, as the text of a monospace field; a glyph or a button is returned as it
     /// is.
-    pub fn mono(mut self) -> Adornment {
+    pub(in crate) fn mono(mut self) -> Adornment {
         if let Kind::Text { mono, .. } = &mut self.kind {
             *mono = true;
         }
@@ -60,7 +60,7 @@ impl Adornment {
 
     /// A text adornment that keeps the gap to the field's text, as a glyph does: a handle in the box, not part of what
     /// the field shows. A glyph or a button is returned as it is.
-    pub fn apart(mut self) -> Adornment {
+    pub(in crate) fn apart(mut self) -> Adornment {
         if let Kind::Text { apart, .. } = &mut self.kind {
             *apart = true;
         }
@@ -144,7 +144,7 @@ pub struct Placed {
     /// What is left for the text.
     pub text: Rect,
     /// The rects of the leading adornments, in the order given.
-    pub leading: SmallVec<[Rect; 2]>,
+    pub(in crate) leading: SmallVec<[Rect; 2]>,
     /// The rects of the trailing adornments, in the order given.
     pub trailing: SmallVec<[Rect; 2]>,
 }

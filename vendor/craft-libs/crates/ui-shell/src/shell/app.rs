@@ -17,29 +17,29 @@ use web_time::Instant;
 
 /// What `run` needs of the app.
 #[non_exhaustive]
-pub struct AppSpec {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct AppSpec {
     /// The root window's title.
-    pub title: String,
+    pub(in crate) title: String,
     /// The app id: the Wayland app id and the name eframe stores the app under.
-    pub app_id: String,
+    pub(in crate) app_id: String,
     /// The platform the app runs on.
-    pub shell_info: ShellInfo,
+    pub(in crate) shell_info: ShellInfo,
     /// The first window's size and the smallest window.
-    pub defaults: Defaults,
+    pub(in crate) defaults: Defaults,
     /// Where window placement is kept.
-    pub placement: Arc<Mutex<Store>>,
+    pub(in crate) placement: Arc<Mutex<Store>>,
     /// The OS services the window host reads: the system pointer, button and modifier state, and the pointer's warp.
-    pub window_system: Arc<dyn WindowSystem>,
+    pub(in crate) window_system: Arc<dyn WindowSystem>,
     /// Who draws the root window's frame (`craft_window::policy::decide_for`). Unset: the OS draws it.
     pub frame: Option<Decision>,
     /// Whether the stories' command sets load ([`InstallSpec::stories`]): the gallery's spec sets it.
-    pub stories: bool,
+    pub(in crate) stories: bool,
 }
 
 impl AppSpec {
     /// A spec for `app_id` titled `title`, with the running build's shell on the backend winit opens by default (the one
     /// `run` opens its windows on) and an in-memory placement store.
-    pub fn new(app_id: impl Into<String>, title: impl Into<String>, defaults: Defaults) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn new(app_id: impl Into<String>, title: impl Into<String>, defaults: Defaults) -> Self {
         AppSpec {
             title: title.into(),
             app_id: app_id.into(),
@@ -52,16 +52,40 @@ impl AppSpec {
         }
     }
 
+    /// Loads the stories' command sets too, for an app that shows stories (the gallery).
+    pub(in crate) fn stories(mut self) -> Self {
+        self.stories = true;
+        self
+    }
+
+    /// Sets the placement store, shared by every window of the app.
+    pub(in crate) fn placement(mut self, store: Arc<Mutex<Store>>) -> Self {
+        self.placement = store;
+        self
+    }
+
+    /// Sets the OS services the window host reads.
+    pub(in crate) fn window_system(mut self, window_system: Arc<dyn WindowSystem>) -> Self {
+        self.window_system = window_system;
+        self
+    }
+
     /// Sets the decision on who draws the root window's frame. The native options decorate the window by it and
     /// the runtime reads the window's chrome from it.
-    pub fn frame(mut self, decision: Decision) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn frame(mut self, decision: Decision) -> Self {
         self.frame = Some(decision);
+        self
+    }
+
+    /// Sets the shell info.
+    pub(in crate) fn shell_info(mut self, shell_info: ShellInfo) -> Self {
+        self.shell_info = shell_info;
         self
     }
 }
 
 /// The app `run` drives.
-pub trait ShellApp {
+#[allow(dead_code, unused_imports)]/*K*/ pub trait ShellApp {
     /// What the runtime reads before each pass.
     fn frame_input(&mut self) -> FrameInput;
 
@@ -119,9 +143,36 @@ impl<A: ShellApp> eframe::App for Driver<A> {
     }
 }
 
+/// The native options for the root window: its saved placement, else the defaults.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
+    use craft_behavior::placement::place;
+    use craft_window::policy::apply;
+    use craft_window::restore::MAIN;
+    use egui::{Pos2, ViewportBuilder};
+    let saved = spec.placement.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(MAIN);
+    // The monitors are not known before the window exists, so the saved geometry is kept as it is.
+    let placed = place(saved.as_ref(), &[], None, &spec.defaults);
+    let scale = placed.scale.max(f32::EPSILON);
+    let mut viewport = ViewportBuilder::default()
+        .with_title(spec.title.clone())
+        .with_app_id(spec.app_id.clone())
+        .with_inner_size(placed.normal.size)
+        .with_min_inner_size(spec.defaults.min)
+        .with_maximized(placed.maximized)
+        .with_fullscreen(placed.fullscreen);
+    if let Some([x, y]) = placed.position_px {
+        viewport = viewport.with_position(Pos2::new(x as f32 / scale, y as f32 / scale));
+    }
+    if let Some(decision) = &spec.frame {
+        viewport = apply(viewport, &decision.frame);
+    }
+    eframe::NativeOptions { viewport, ..eframe::NativeOptions::default() }
+}
+
 /// Installs the runtime on eframe's context, then builds the app with `make`. An install error (two style
 /// replacements for one style key) ends the start with it.
-fn create<A: ShellApp + 'static>(
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn create<A: ShellApp + 'static>(
     spec: AppSpec,
     make: impl FnOnce(&Context) -> A + 'static,
 ) -> impl FnOnce(&eframe::CreationContext<'_>) -> Result<Box<dyn eframe::App>, Box<dyn std::error::Error + Send + Sync>> {
@@ -142,10 +193,19 @@ fn create<A: ShellApp + 'static>(
     }
 }
 
+/// Opens the root window and runs `make`'s app until it closes. The runtime is installed on eframe's context
+/// before `make` runs; an install error ends the run with it.
+#[cfg(not(target_arch = "wasm32"))]
+pub(in crate) fn run<A: ShellApp + 'static>(spec: AppSpec, make: impl FnOnce(&Context) -> A + 'static) -> eframe::Result {
+    let options = native_options(&spec);
+    let title = spec.app_id.clone();
+    eframe::run_native(&title, options, Box::new(create(spec, make)))
+}
+
 /// Runs `make`'s app on `canvas`. The runtime is installed on eframe's context before `make` runs. The returned
 /// runner owns the running app; dropping it does not stop the app, `destroy` does.
 #[cfg(target_arch = "wasm32")]
-pub async fn start_web<A: ShellApp + 'static>(
+#[allow(dead_code, unused_imports)]/*K*/ pub(in crate) async fn start_web<A: ShellApp + 'static>(
     canvas: eframe::web_sys::HtmlCanvasElement,
     spec: AppSpec,
     make: impl FnOnce(&Context) -> A + 'static,

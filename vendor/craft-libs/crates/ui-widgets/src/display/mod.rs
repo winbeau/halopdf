@@ -6,6 +6,7 @@
 pub(crate) mod badge;
 pub(crate) mod divider;
 pub(crate) mod icon;
+pub(crate) mod inspect_overlay;
 pub(crate) mod kbd;
 pub(crate) mod picture;
 pub(crate) mod progress;
@@ -14,15 +15,32 @@ pub(crate) mod target_mark;
 pub(crate) mod text;
 mod words;
 
-pub use badge::Badge;
-pub use divider::Divider;
-pub use icon::Icon;
-pub use kbd::{ChordWrite, Kbd};
-pub use picture::{Picture, PictureSize};
-pub use progress::Progress;
-pub use spinner::Spinner;
-pub use target_mark::TargetMark;
-pub use text::{Elide, Shade, Text};
+pub use badge::Badge; /*G75*/
+pub(in crate) use badge::BadgeStyle; /*G75*/
+pub use divider::Divider; /*G76*/
+pub(in crate) use divider::DividerStyle; /*G76*/
+pub use icon::Icon; /*G77*/
+pub(in crate) use icon::IconStyle; /*G77*/
+pub(in crate) use inspect_overlay::InspectLayers; /*G78*/
+pub use inspect_overlay::InspectOverlay; /*G78*/
+pub(in crate) use inspect_overlay::InspectOverlayStyle; /*G78*/
+pub use kbd::ChordWrite; /*G79*/
+pub use kbd::Kbd; /*G79*/
+pub(in crate) use kbd::KbdStyle; /*G79*/
+pub use picture::Picture; /*G80*/
+pub use picture::PictureSize; /*G80*/
+pub(in crate) use picture::PictureStyle; /*G80*/
+pub use progress::Progress; /*G81*/
+pub(in crate) use progress::ProgressStyle; /*G81*/
+pub use spinner::Spinner; /*G82*/
+pub(in crate) use spinner::SpinnerSize; /*G82*/
+pub(in crate) use spinner::SpinnerStyle; /*G82*/
+pub use target_mark::TargetMark; /*G83*/
+pub(in crate) use target_mark::TargetMarkStyle; /*G83*/
+pub use text::Elide; /*G84*/
+pub use text::Shade; /*G84*/
+pub use text::Text; /*G84*/
+pub(in crate) use text::TextStyle; /*G84*/
 pub use words::DisplayWords;
 
 use crate::contract::Common;

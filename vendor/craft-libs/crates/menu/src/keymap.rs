@@ -1,19 +1,46 @@
 //! Shortcuts and checked states from the app's craft-keymap [`Keymap`], and the per-frame
 //! enabled and checked update.
 
-use craft_keymap::CommandRef;
+use craft_keymap::{CommandKind, CommandRef, Keymap};
 use craft_ui::contract::Tracked;
 
 use crate::model::{Builtin, Item, ItemKind, MenuBar};
+
+/// Give each item the shortcut its command has in `keymap`, the user's overrides included, and
+/// make the items of toggle commands (kind [`CommandKind::Toggle`]) check items.
+///
+/// The shortcut is [`Keymap::shown_chord`]: the first single-press binding that runs the command,
+/// one in its home scope first, so a chord another command wins is not shown. A command with no
+/// such binding loses its shortcut, and an item whose command the keymap doesn't know keeps its
+/// own. A toggle's check item keeps its checked state; radio items stay radio items. Call it on
+/// the app's bar, before the layout. The bar is written, and its revision moves, only when an item changes.
+pub(in crate) fn apply_keymap(bar: &mut Tracked<MenuBar>, keymap: &Keymap) {
+    let wanted = |it: &Item| {
+        let bindable = keymap.bindable(&it.command)?;
+        let kind = if bindable.kind == CommandKind::Toggle && it.kind == ItemKind::Plain { ItemKind::Check(false) } else { it.kind };
+        Some((keymap.shown_chord(&it.command), kind))
+    };
+    if !bar.items().into_iter().any(|it| wanted(it).is_some_and(|(shortcut, kind)| shortcut != it.shortcut || kind != it.kind)) {
+        return;
+    }
+    bar.edit(|bar| {
+        bar.for_each_item_mut(|it| {
+            if let Some((shortcut, kind)) = wanted(it) {
+                it.shortcut = shortcut;
+                it.kind = kind;
+            }
+        });
+    });
+}
 
 /// An item's state for the frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ItemState {
     /// Whether the item can be chosen.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// Checked or selected; `None` leaves the item's [`ItemKind`] as it is.
-    pub checked: Option<bool>,
+    pub(in crate) checked: Option<bool>,
 }
 
 impl ItemState {

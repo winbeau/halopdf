@@ -11,10 +11,10 @@ use egui::{Ui, Vec2};
 
 /// What step 5 reads besides the component.
 pub(crate) struct MeasureIn<'a> {
-    pub ui: &'a Ui,
-    pub env: &'a Env,
-    pub proposal: Proposal,
-    pub room: Option<f32>,
+    pub(in crate) ui: &'a Ui,
+    pub(in crate) env: &'a Env,
+    pub(in crate) proposal: Proposal,
+    pub(in crate) room: Option<f32>,
 }
 
 /// The content size `C::measure` gives, through its read view, and in a measuring run the inputs outside its room it

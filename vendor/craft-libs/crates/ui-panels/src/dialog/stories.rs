@@ -17,7 +17,7 @@ use egui::Ui;
 
 /// What the story dialogs hold: two check boxes whose values the story keeps between passes.
 #[doc(hidden)]
-pub fn body(ui: &mut Ui, checks: &mut [bool; 2]) {
+pub(in crate) fn body(ui: &mut Ui, checks: &mut [bool; 2]) {
     let [snap, rulers] = checks;
     Checkbox::new(Bind::bound(snap)).label("Snap to grid").show(ui);
     Checkbox::new(Bind::bound(rulers)).label("Show rulers").show(ui);
@@ -86,7 +86,7 @@ fn opener<'d>(ui: &mut Ui, data: &'d mut StoryData, label: &'static str) -> &'d 
 /// The drive of the shells with a close action: the opener's click where there is one, then a click on the close
 /// action.
 #[doc(hidden)]
-pub fn close_box(fixture: &mut Fixture) {
+pub(in crate) fn close_box(fixture: &mut Fixture) {
     if let Some(open) = fixture.by_label(GRID_OPTIONS) {
         fixture.click(&open);
         fixture.settle();
@@ -273,7 +273,7 @@ fn dialog_frame_with_footer(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 
 /// The drive of the overlay story: the opener's click.
 #[doc(hidden)]
-pub fn open_export(fixture: &mut Fixture) {
+pub(in crate) fn open_export(fixture: &mut Fixture) {
     if let Some(open) = fixture.by_label(EXPORT) {
         fixture.click(&open);
     }
@@ -281,16 +281,6 @@ pub fn open_export(fixture: &mut Fixture) {
 
 /// The opener of the overlay story.
 const EXPORT: &str = "Export…";
-
-#[story(BlockingOverlay<'static>, covers = [Default], drive = Drive::Custom(open_export))]
-fn blocking_overlay(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let scrim = *data.value("scrim", true);
-    let card = *data.value("wait card", true);
-    let overlay = BlockingOverlay::new("Exporting").scrim(scrim);
-    let overlay = if card { overlay.message("Exporting 24 pages…").cancel("Cancel") } else { overlay };
-    // Escape closes it too, so the story's overlay without a card can close.
-    overlay.cancellable(true).opened(Bind::bound(opener(ui, data, EXPORT))).show(ui, |_, _| {}).into()
-}
 
 #[story(ModalDragStrip, covers = [Default], drive = Drive::Never)]
 fn modal_drag_strip(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

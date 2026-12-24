@@ -23,7 +23,7 @@ const ANCHOR_TOLERANCE: f64 = 0.01;
 /// `Animate::anim("zoom", target, spec::MOVE)` every pass and passes the answer to [`shown`](Self::shown), which
 /// returns the view to draw. A new zoom while one runs starts from the view in between.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct ZoomAnimation {
+pub(in crate) struct ZoomAnimation {
     /// One more for every zoom begun: the value the progress runs toward.
     generation: u32,
     run: Option<Run>,
@@ -44,7 +44,7 @@ struct Run {
 
 impl ZoomAnimation {
     /// The value the owner's progress animation runs toward: it grows by one for every zoom begun.
-    pub fn target(&self) -> f32 {
+    pub(in crate) fn target(&self) -> f32 {
         self.generation as f32
     }
 
@@ -97,12 +97,17 @@ impl ZoomAnimation {
     }
 
     /// Whether a zoom is easing.
-    pub fn running(&self) -> bool {
+    pub(in crate) fn running(&self) -> bool {
         self.run.is_some()
     }
 
+    /// While a zoom eases, the view drawn last: the start of the ease until its first pass.
+    pub(in crate) fn drawn(&self) -> Option<CanvasView> {
+        self.run.map(|run| run.shown)
+    }
+
     /// Stops easing: the next [`shown`](Self::shown) is the target (a pan or a scroll took over).
-    pub fn stop(&mut self) {
+    pub(in crate) fn stop(&mut self) {
         self.run = None;
     }
 }
@@ -220,6 +225,13 @@ impl ViewMotion {
     }
 }
 
+/// While the zoom of the canvas `canvas` (its id, `CanvasOutput::response.id`) eases, the view on screen: the one its
+/// ease drew in the canvas's latest pass. `None` while no zoom eases. For an app that maps through the canvas's view
+/// outside the canvas's pass (its tool input before the canvas shows, a panel), so it lands where the picture is.
+pub(in crate) fn easing_view(ctx: &Context, canvas: Id) -> Option<CanvasView> {
+    with_session(ctx, ViewMotion::id(canvas), |motion: &mut ViewMotion| motion.animation.drawn())
+}
+
 /// Asks the canvas `canvas` (its id, `CanvasOutput::response.id`) to ease its next view or to stop easing: the
 /// tool host for a tool's view, the Navigator for a preview zoom. The canvas applies it in its next pass.
 pub(crate) fn steer(ctx: &Context, canvas: Id, steer: Steer) {
@@ -232,7 +244,7 @@ pub(crate) fn steer(ctx: &Context, canvas: Id, steer: Steer) {
 /// release is then no click step. The tool drops a hold that has not started zooming when the press turns into a
 /// drag. Only with Animated Zoom on; off, a hold is a click.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HoldZoom {
+pub(in crate) struct HoldZoom {
     anchor: Pos2,
     doc: Point,
     pressed_at: f64,
@@ -241,9 +253,9 @@ pub struct HoldZoom {
 
 impl HoldZoom {
     /// Seconds a press is held still before it zooms.
-    pub const DELAY: f64 = 0.3;
+    pub(in crate) const DELAY: f64 = 0.3;
     /// Doublings (halvings zooming out) per second.
-    pub const RATE: f64 = 2.0;
+    pub(in crate) const RATE: f64 = 2.0;
 
     /// A press at `screen` over document point `doc` at `time`.
     pub fn press(screen: Pos2, doc: Point, time: f64) -> Self {
@@ -272,12 +284,12 @@ impl HoldZoom {
     }
 
     /// Whether the hold has started zooming (the release is then no click step).
-    pub fn zooming(&self) -> bool {
+    pub(in crate) fn zooming(&self) -> bool {
         self.last.is_some()
     }
 
     /// Whether the press still waits out the delay and may start zooming at `time`.
-    pub fn waiting(&self, time: f64) -> bool {
+    pub(in crate) fn waiting(&self, time: f64) -> bool {
         self.last.is_none() && time < self.pressed_at + Self::DELAY
     }
 
@@ -295,7 +307,7 @@ impl HoldZoom {
 /// zooms to fit it (Alt: out, so the view steps one rung out about the press point). Whether a press is a drag or a
 /// click is the host's call (`drag` reached the tool or not), not the drag's.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ZoomDrag {
+pub(in crate) struct ZoomDrag {
     anchor: Pos2,
     doc: Point,
     zoom0: f64,
@@ -304,7 +316,7 @@ pub struct ZoomDrag {
 
 impl ZoomDrag {
     /// Horizontal drag in screen points that doubles (or halves) the zoom.
-    pub const DOUBLING: f32 = 100.0;
+    pub(in crate) const DOUBLING: f32 = 100.0;
 
     /// A drag pressed at `screen` on `view`. `scrubby` is the Zoom tool's Scrubby Zoom option.
     pub fn begin(view: &CanvasView, screen: Pos2, scrubby: bool, pixels_per_point: f32) -> Self {
@@ -354,7 +366,7 @@ impl ZoomDrag {
     }
 
     /// The scrubby zoom for a horizontal drag of `dx` points from a press at `zoom0`, within the document's range.
-    pub fn scrub_zoom(zoom0: f64, dx: f32, size: Size) -> f64 {
+    pub(in crate) fn scrub_zoom(zoom0: f64, dx: f32, size: Size) -> f64 {
         // 40 doublings already span far more than the zoom range; the bound keeps the power finite.
         let doublings = if dx.is_finite() { f64::from(dx / Self::DOUBLING).clamp(-40.0, 40.0) } else { 0.0 };
         ZoomLadder::clamp(zoom0 * doublings.exp2(), size)

@@ -10,10 +10,10 @@ pub(crate) fn node_id(ui: &Ui) -> Id {
 /// What `nearest` found walking from a `Ui` outwards.
 pub(crate) struct Found<T> {
     /// The first value found, and whether it was found for the `Ui`'s own node.
-    pub value: Option<(T, bool)>,
+    pub(in crate) value: Option<(T, bool)>,
     /// The walk passed the `Ui` of an `egui::Grid` (`UiKind::Grid`) before the node the value was found for, or
     /// anywhere on the stack when none was found.
-    pub grid: bool,
+    pub(in crate) grid: bool,
 }
 
 /// The first value `lookup` finds walking from `ui` outwards, by the stack nodes' unique ids.

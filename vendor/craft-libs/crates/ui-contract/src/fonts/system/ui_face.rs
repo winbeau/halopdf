@@ -16,32 +16,44 @@ use egui::{Context, FontData};
 
 use crate::runtime::egui::fonts as egui_fonts;
 
+/// The optical size (`opsz`) the system face is set to, in points: the body type size. It holds
+/// for text drawn from a bare font id, such as egui's own labels; the formats of type styles set
+/// their own size instead. A face without an `opsz` axis ignores it; one whose axis starts above
+/// it takes the axis minimum.
+pub(in crate) const SYSTEM_UI_OPTICAL_SIZE: f32 = 13.0;
+
 /// The egui name of the system face's regular face, in the proportional family.
-pub const SYSTEM_UI_REGULAR: &str = "system-ui";
+pub(in crate) const SYSTEM_UI_REGULAR: &str = "system-ui";
 /// The egui name of the system face's semibold face, in the semibold family.
-pub const SYSTEM_UI_SEMIBOLD: &str = "system-ui:semibold";
+pub(in crate) const SYSTEM_UI_SEMIBOLD: &str = "system-ui:semibold";
 
 /// The OS's interface face at regular and semibold weight.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct SystemUiFace {
+pub(in crate) struct SystemUiFace {
     /// The family's name, e.g. `DejaVu Sans` or `System Font`.
-    pub family: String,
+    pub(in crate) family: String,
     /// The regular (400) face.
-    pub regular: FontData,
+    pub(in crate) regular: FontData,
     /// The semibold face: a variable face's `wght` 600 instance, else the family's lightest static
     /// face from 600 up (Bold when it has no SemiBold), else the regular face. Never emboldened.
-    pub semibold: FontData,
+    pub(in crate) semibold: FontData,
     /// The weight [`Self::semibold`] draws at: 400 when it is the regular face.
-    pub semibold_weight: u16,
+    pub(in crate) semibold_weight: u16,
 }
 
-impl SystemUiFace {}
+impl SystemUiFace {
+}
+
+
+pub(in crate) fn system_ui_face() -> Option<&'static SystemUiFace> {
+    None
+}
 
 /// [`system_ui_face`] without waiting: pending while the index of installed fonts is built, in
 /// the background from the first call on. `ctx` repaints when the face resolves, so an app can
 /// offer the interface-font setting only where it takes effect, from the frame it is known.
-pub fn poll_system_ui_face(ctx: &Context) -> Poll<Option<&'static SystemUiFace>> {
+pub(in crate) fn poll_system_ui_face(ctx: &Context) -> Poll<Option<&'static SystemUiFace>> {
     if let Some(face) = resolved() {
         return Poll::Ready(face);
     }
@@ -50,7 +62,7 @@ pub fn poll_system_ui_face(ctx: &Context) -> Poll<Option<&'static SystemUiFace>>
 }
 
 /// The face if it has resolved, without waiting or starting the index.
-pub(crate) fn resolved() -> Option<Option<&'static SystemUiFace>> {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn resolved() -> Option<Option<&'static SystemUiFace>> {
     Some(None)
 }
 
@@ -62,3 +74,4 @@ pub(crate) fn wake_on_resolve(ctx: &Context) {
 }
 
 fn wait_for(_ctx: &Context) {}
+

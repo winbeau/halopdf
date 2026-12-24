@@ -16,10 +16,33 @@ use crate::runtime::env::Label;
 use craft_behavior::IconId;
 use craft_theme::variant::Tone;
 
-pub use grid::{GridEvent, GridZoom, TileGrid};
-pub use layout::{TailRow, TileGroup};
-pub use slider::{ThumbnailSlider, TileZoom, ZoomStep};
-pub use tile::{StackLook, Tile, TileActionPlace, TilePartEvent};
+pub use grid::GridEvent; /*G95*/
+pub use grid::GridZoom; /*G95*/
+pub use grid::RatingKeys; /*G95*/
+pub use grid::TileGrid; /*G95*/
+pub(in crate) use grid::TileGridOutput; /*G95*/
+pub(in crate) use grid::TileGridStyle; /*G95*/
+pub use layout::Around; /*G96*/
+pub use layout::ArrangeSpacing; /*G96*/
+pub(in crate) use layout::GridLayout; /*G96*/
+pub use layout::TailRow; /*G96*/
+pub(in crate) use layout::TileArrangement; /*G96*/
+pub use layout::TileGroup; /*G96*/
+pub(in crate) use layout::TileRow; /*G96*/
+pub use layout::Tiling; /*G96*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use layout::arrange; /*G96*/
+pub(in crate) use layout::aspects_of; /*G96*/
+pub use slider::ThumbnailSlider; /*G97*/
+pub(in crate) use slider::ThumbnailSliderStyle; /*G97*/
+pub use slider::TileZoom; /*G97*/
+pub use slider::ZoomStep; /*G97*/
+pub use tile::StackLook; /*G98*/
+pub use tile::Tile; /*G98*/
+pub use tile::TileActionPlace; /*G98*/
+pub(in crate) use tile::TileOutput; /*G98*/
+pub use tile::TilePartEvent; /*G98*/
+pub(in crate) use tile::TileStyle; /*G98*/
+pub(in crate) use words::TileWords;
 
 /// Where a tile's caption goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -101,13 +124,13 @@ pub enum BadgeSlot {
 #[non_exhaustive]
 pub struct TileBadge {
     /// The corner.
-    pub slot: BadgeSlot,
+    pub(in crate) slot: BadgeSlot,
     /// What the badge shows.
-    pub kind: BadgeKind,
+    pub(in crate) kind: BadgeKind,
     /// The tone of a text badge.
-    pub tone: Tone,
+    pub(in crate) tone: Tone,
     /// The tooltip, also a part of the tile's accessible name.
-    pub tip: Option<Label>,
+    pub(in crate) tip: Option<Label>,
 }
 
 impl TileBadge {
@@ -122,9 +145,9 @@ impl TileBadge {
 #[non_exhaustive]
 pub struct TileMark {
     /// The glyph.
-    pub icon: IconId,
+    pub(in crate) icon: IconId,
     /// Its tooltip, also a part of the tile's accessible name.
-    pub tip: Label,
+    pub(in crate) tip: Label,
 }
 
 impl TileMark {

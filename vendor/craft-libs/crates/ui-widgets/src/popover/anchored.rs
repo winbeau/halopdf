@@ -32,7 +32,7 @@ pub struct PopoverOutput {
     pub open: bool,
     /// A press landed outside the popover, its opener and the popups opened from it while an
     /// `Outside::Keep` rule kept it open: the caller decides whether that closes it.
-    pub pressed_outside: bool,
+    pub(in crate) pressed_outside: bool,
 }
 
 impl PopoverOutput {

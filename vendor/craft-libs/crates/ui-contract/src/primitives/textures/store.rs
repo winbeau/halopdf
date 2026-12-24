@@ -33,6 +33,11 @@ impl Revision {
         Revision(value)
     }
 
+    /// The number.
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+
     /// The revision of anything hashable: `Revision::of(&(fingerprint, doc_width))`. Stable within one run of the
     /// app (std's `DefaultHasher` with its fixed keys), not across builds, so it is never stored.
     pub fn of(value: &impl Hash) -> Revision {
@@ -48,13 +53,13 @@ impl Revision {
 #[non_exhaustive]
 pub struct TextureBudget {
     /// The texture bytes held, 4 per texel.
-    pub max_bytes: usize,
+    pub(in crate) max_bytes: usize,
     /// The entries held, pictures, empty and failed ones alike.
-    pub max_entries: usize,
+    pub(in crate) max_entries: usize,
     /// Uploads a loader makes per frame.
-    pub uploads_per_pass: usize,
+    pub(in crate) uploads_per_pass: usize,
     /// Bytes a loader uploads per frame.
-    pub upload_bytes_per_pass: usize,
+    pub(in crate) upload_bytes_per_pass: usize,
 }
 
 const MIB: usize = 1024 * 1024;
@@ -66,6 +71,14 @@ impl TextureBudget {
     pub const fn new(max_bytes: usize, max_entries: usize) -> Self {
         Self { max_bytes, max_entries, uploads_per_pass: UPLOADS_PER_PASS, upload_bytes_per_pass: UPLOAD_BYTES_PER_PASS }
     }
+
+    /// Other upload limits per frame.
+    #[must_use]
+    pub const fn uploads(mut self, count: usize, bytes: usize) -> Self {
+        self.uploads_per_pass = count;
+        self.upload_bytes_per_pass = bytes;
+        self
+    }
 }
 
 /// A store's settings, read when the store is created (`TextureStore::in_context`).
@@ -73,12 +86,12 @@ impl TextureBudget {
 #[non_exhaustive]
 pub struct TextureStoreOptions {
     /// The store's size limits.
-    pub budget: TextureBudget,
+    pub(in crate) budget: TextureBudget,
     /// The sampling of every texture: `TextureOptions::LINEAR` by default; the clipping overlay and pixel-exact
     /// previews use `TextureOptions::NEAREST`.
-    pub filter: TextureOptions,
+    pub(in crate) filter: TextureOptions,
     /// The largest side of a picture the store puts on shared pages; `None` gives every picture a texture of its own.
-    pub packed: Option<u32>,
+    pub(in crate) packed: Option<u32>,
 }
 
 impl TextureStoreOptions {
@@ -127,6 +140,13 @@ impl TextureStoreOptions {
         self.filter = filter;
         self
     }
+
+    /// Other limits.
+    #[must_use]
+    pub const fn budget(mut self, budget: TextureBudget) -> Self {
+        self.budget = budget;
+        self
+    }
 }
 
 impl Default for TextureStoreOptions {
@@ -145,9 +165,9 @@ pub struct CachedTexture {
     /// The texture's size in texels (reduced when the image was past the device limit).
     pub size: PixelSize,
     /// The picture's top-left texel on its page; `[0, 0]` for an unpacked texture.
-    pub origin: [u32; 2],
+    pub(in crate) origin: [u32; 2],
     /// The size of the page texture the picture sits on; `size` for an unpacked texture.
-    pub page: PixelSize,
+    pub(in crate) page: PixelSize,
 }
 
 impl CachedTexture {
@@ -222,9 +242,9 @@ pub struct TextureStatistics {
     /// Texture bytes held.
     pub bytes: usize,
     /// Uploads this frame.
-    pub uploads: usize,
+    pub(in crate) uploads: usize,
     /// Bytes uploaded this frame.
-    pub upload_bytes: usize,
+    pub(in crate) upload_bytes: usize,
     /// Entries evicted since the store was made.
     pub evicted: usize,
 }
@@ -650,7 +670,7 @@ impl<K: TextureKey> TextureStore<K> {
     /// uploads and at most `upload_bytes_per_pass` bytes so far, counting `bytes`. The first upload of a frame is
     /// always allowed, so an image larger than the byte allowance still lands. A loader asks before each put and
     /// leaves the rest for later frames; `put` itself always uploads.
-    pub fn allow_upload(&self, ctx: &Context, bytes: usize) -> bool {
+    pub(in crate) fn allow_upload(&self, ctx: &Context, bytes: usize) -> bool {
         let frame = pass::root_frame_nr(ctx);
         self.with(ctx, |inner| {
             inner.roll_uploads(frame);
@@ -673,6 +693,11 @@ impl<K: TextureKey> TextureStore<K> {
                 evicted: inner.evicted,
             }
         })
+    }
+
+    /// The options the store was made with.
+    pub(in crate) fn options(&self) -> TextureStoreOptions {
+        self.options
     }
 }
 

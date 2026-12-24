@@ -86,6 +86,20 @@ struct PreviewOff(bool);
 #[derive(Clone, Default)]
 struct Told(bool);
 
+/// The value a binding holds this pass; `None` while it holds none (a kept or mixed binding).
+pub(crate) fn read_bind<T: Value>(bind: &mut Bind<'_, T>) -> Option<T> {
+    match bind.reborrow().get() {
+        Some(Mixed::Same(value)) => Some(value),
+        _ => None,
+    }
+}
+
+/// Writes `value` through a binding as one step. A given binding keeps its value: the app takes the dialog's reports.
+pub(crate) fn write_bind<T: Value>(bind: &mut Bind<'_, T>, value: T) {
+    let before = bind.reborrow().get().unwrap_or(Mixed::Mixed);
+    let _ = bind.reborrow().apply(&EditEvent::set(before, value, Arc::from(""), None));
+}
+
 /// What a form body sees: the dialog's body context, whether this is the pass the dialog opened in, the answers the
 /// host gave since the last pass and the requests the body files for the host.
 pub struct FormCx<'a, 'b> {
@@ -153,14 +167,14 @@ pub struct FormOutput<V> {
     pub accepted: Option<V>,
     /// The value after the pass when it differs from the bind's at the start of the pass or the dialog opened in this
     /// pass: a bind that does not write through applies it.
-    pub value: Option<V>,
+    pub(in crate) value: Option<V>,
     /// What the body asked of the host in this pass.
     pub requests: HostRequests,
     /// Whether the [`preview`](FormDialog::preview) check box is on after the pass; false without one. Holding the
     /// box to compare leaves it as it was until the release.
-    pub preview_on: bool,
+    pub(in crate) preview_on: bool,
     /// Whether the Preview check box is on and held: the host shows the unfiltered picture while it is.
-    pub comparing: bool,
+    pub(in crate) comparing: bool,
 }
 
 type FooterExtraFn<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
@@ -336,7 +350,7 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     }
 
     /// Whether the dialog holds one outer gesture over its fields, from open to close.
-    pub fn outer_gesture(mut self, on: bool) -> Self {
+    pub(in crate) fn outer_gesture(mut self, on: bool) -> Self {
         self.outer_gesture = on;
         self
     }
@@ -344,26 +358,26 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// Whether the dialog keeps an undo history of its value while it is open: Undo and Redo step it, after a focused
     /// text field's own steps. A change becomes a step once no gesture runs in the body, so a drag or a typing run is
     /// one step. Off by default.
-    pub fn history(mut self, on: bool) -> Self {
+    pub(in crate) fn history(mut self, on: bool) -> Self {
         self.history = on;
         self
     }
 
     /// Whether the body is one collection that owns the scroll.
-    pub fn collection_body(mut self, on: bool) -> Self {
+    pub(in crate) fn collection_body(mut self, on: bool) -> Self {
         self.collection_body = on;
         self
     }
 
     /// Whether the title row has a close action.
-    pub fn closable(mut self, on: bool) -> Self {
+    pub(in crate) fn closable(mut self, on: bool) -> Self {
         self.closable = on;
         self
     }
 
     /// While no value differs from the one the dialog opened with, a Close button stands in place of OK and Cancel (as
     /// a Properties dialog does); the first edit brings them back.
-    pub fn close_unchanged(mut self, on: bool) -> Self {
+    pub(in crate) fn close_unchanged(mut self, on: bool) -> Self {
         self.close_unchanged = on;
         self
     }
@@ -399,7 +413,7 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// Where the buttons stand (`Dialog::button_place`): across the foot by default; `ButtonPlace::Side` puts them in a
     /// column beside the body, with the Preview check box and the footer controls under them, as Photoshop's
     /// button-column dialogs.
-    pub fn button_place(mut self, place: ButtonPlace) -> Self {
+    pub(in crate) fn button_place(mut self, place: ButtonPlace) -> Self {
         self.button_place = place;
         self
     }
@@ -425,7 +439,7 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
 
     /// The value Reset sets, given the current value and the one from when the dialog opened; without it Reset sets
     /// the opening value.
-    pub fn reset_with(mut self, target: impl Fn(&V, &V) -> V + 'a) -> Self {
+    pub(in crate) fn reset_with(mut self, target: impl Fn(&V, &V) -> V + 'a) -> Self {
         self.reset_with = Some(Box::new(target));
         self
     }
@@ -433,8 +447,14 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// The opening values the host keeps: Reset restores them and the edited check compares with them. Each pass given
     /// them stores them, so a host that moves its baseline (a seed after the open) passes the new one. Without them the
     /// first pass's values are the opening values.
-    pub fn opening(mut self, opening: V) -> Self {
+    pub(in crate) fn opening(mut self, opening: V) -> Self {
         self.opening = Some(opening);
+        self
+    }
+
+    /// Runs when Reset is picked, for what the body keeps in its own memory.
+    pub(in crate) fn on_reset(mut self, restore: impl FnMut(&mut BodyCx<'_>) + 'a) -> Self {
+        self.on_reset = Some(Box::new(restore));
         self
     }
 

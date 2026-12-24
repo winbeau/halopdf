@@ -10,38 +10,38 @@ use egui::{Context, Id};
 /// The focus stops, registered after `update`: the root's interest when the component or any part is focusable, its
 /// `(id, part)` stops, and its roving groups.
 pub(crate) struct StopsIn<'a> {
-    pub ctx: &'a Context,
-    pub id: Id,
+    pub(in crate) ctx: &'a Context,
+    pub(in crate) id: Id,
     /// The egui widget that holds key focus: the component, or an arena member's root.
-    pub holder: Id,
-    pub focusable: bool,
+    pub(in crate) holder: Id,
+    pub(in crate) focusable: bool,
     /// The component takes focus (`takes_focus`): its focusable parts are stops.
-    pub parts_focus: bool,
+    pub(in crate) parts_focus: bool,
     /// The component's one stop is a text part, whose egui widget holds focus.
-    pub text: bool,
+    pub(in crate) text: bool,
     /// The text part is read-only: focus reaches it from a press only.
-    pub press_only: bool,
-    pub keys: focus::KeyUse,
-    pub role: KeyRole,
-    pub rtl: bool,
-    pub parts: &'a PartsStep,
+    pub(in crate) press_only: bool,
+    pub(in crate) keys: focus::KeyUse,
+    pub(in crate) role: KeyRole,
+    pub(in crate) rtl: bool,
+    pub(in crate) parts: &'a PartsStep,
     /// The roving group of the body this component is shown in, when it joined it in this pass (`Cx::join_roving`): its
     /// own stop and its focusable parts join it.
-    pub group: Option<Id>,
+    pub(in crate) group: Option<Id>,
     /// The roving group of the innermost body this component is shown in, whether or not it joined it.
-    pub body: Option<Id>,
+    pub(in crate) body: Option<Id>,
     /// The arena root this component is shown in, whether or not it joined the arena.
-    pub arena: Option<Id>,
+    pub(in crate) arena: Option<Id>,
     /// The roving group of the collection row the component is shown in: stops with no group of their own join it.
-    pub row: Option<Id>,
+    pub(in crate) row: Option<Id>,
     /// The component is the collection item of its row: its parts join the row's group instead of a group of their own.
-    pub item: bool,
+    pub(in crate) item: bool,
     /// The component's stop is its scope's default.
-    pub default_stop: bool,
+    pub(in crate) default_stop: bool,
     /// The component's one-shot focus request of this pass, taken once its stops are registered.
-    pub focus_request: Option<focus::FocusRequest>,
+    pub(in crate) focus_request: Option<focus::FocusRequest>,
     /// The component's resolved document key: `FocusTarget::Doc` with it focuses the component.
-    pub doc_key: Option<DocKey>,
+    pub(in crate) doc_key: Option<DocKey>,
 }
 
 /// The id of the roving group a container's body forms.

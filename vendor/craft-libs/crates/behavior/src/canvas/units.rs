@@ -30,6 +30,13 @@ pub struct RulerUnits {
     pub ticks: Ticks,
 }
 
+impl Ticks {
+    /// PhotoCraft's decimal steps; `whole` keeps the step a whole number of units without 2.5.
+    pub const fn decimal(whole: bool) -> Self {
+        Ticks::Decimal { whole }
+    }
+}
+
 impl RulerUnits {
     /// Ruler units of `per_doc` per document unit, spaced by `ticks`.
     pub const fn new(per_doc: f64, ticks: Ticks) -> Self {

@@ -87,12 +87,12 @@ impl HeaderCommand {
 #[non_exhaustive]
 pub struct TitleOutput {
     /// The lead's edits and the row's response.
-    pub edit: EditResponse<bool>,
+    pub(in crate) edit: EditResponse<bool>,
     /// The action part taken this pass.
     pub action: Option<HeaderAction>,
     /// The rect of the `HeaderAction::Menu` action part, in the row's layer space, for a container that hangs its
     /// menu under the button. `None` when the row has no menu action.
-    pub menu_rect: Option<Rect>,
+    pub(in crate) menu_rect: Option<Rect>,
 }
 
 type MenuRowsFn<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
@@ -260,7 +260,7 @@ impl<'a> TitleRow<'a> {
 
     /// A check box lead bound to the container's gate.
     #[must_use]
-    pub fn gate(mut self, gate: Bind<'a, bool>) -> Self {
+    pub(in crate) fn gate(mut self, gate: Bind<'a, bool>) -> Self {
         self.lead = Lead::Check(gate);
         self
     }
@@ -281,7 +281,7 @@ impl<'a> TitleRow<'a> {
 
     /// Icon commands before the action parts, in reading order.
     #[must_use]
-    pub fn commands(mut self, commands: impl IntoIterator<Item = HeaderCommand>) -> Self {
+    pub(in crate) fn commands(mut self, commands: impl IntoIterator<Item = HeaderCommand>) -> Self {
         self.commands = commands.into_iter().collect();
         self
     }

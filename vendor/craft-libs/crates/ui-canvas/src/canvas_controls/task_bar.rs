@@ -39,6 +39,11 @@ pub struct TaskBarPlace {
 }
 
 impl TaskBarPlace {
+    /// A place that is pinned or follows the anchor, with the top left corner `at` once moved.
+    pub const fn new(pinned: bool, at: Option<[f32; 2]>) -> Self {
+        Self { pinned, at }
+    }
+
     /// The bar's top left in `area` while it has a place; `None` while it follows its anchor. A non-finite `at`
     /// counts as unset.
     fn placed_in(&self, area: Rect) -> Option<Pos2> {
@@ -101,7 +106,7 @@ enum Hang<'a> {
 /// Which bar a [`TaskBar`] is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum TaskBarKind {
+pub(in crate) enum TaskBarKind {
     /// The contextual task bar, hung below its anchor.
     #[default]
     Task,
@@ -128,9 +133,9 @@ pub enum TaskBarDismiss {
 #[non_exhaustive]
 pub struct TaskBarOutput {
     /// The bar's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// Hide bar was picked from the More menu.
-    pub hide: bool,
+    pub(in crate) hide: bool,
     /// The bar's rect on screen.
     pub rect: Rect,
     /// The bar closed: an outside press, Escape or its anchor going. The caller stops showing it.
@@ -148,6 +153,15 @@ impl Outcome for TaskBarOutput {
 /// The context the task bar's body gets.
 pub struct TaskBarCx<'a> {
     menu: &'a mut MoreMenu,
+}
+
+impl TaskBarCx<'_> {
+    /// Places the More menu button here, before the members that follow it (the Crop bar puts Cancel and Done after
+    /// it); without the call the button comes after the body. A selection or fixed bar has no More menu: the call places
+    /// nothing.
+    pub fn more_menu(&mut self, ui: &mut Ui) {
+        self.menu.place(ui);
+    }
 }
 
 /// A row of the More menu.
@@ -193,6 +207,19 @@ impl MoreMenu {
 }
 
 impl<'a> TaskBar<'a> {
+    /// A bar named `label` hung below the screen bounds of `anchor` (document points) until `place` moves it.
+    pub fn new(label: impl Into<Label>, anchor: &'a [Point], place: Bind<'a, TaskBarPlace>) -> Self {
+        TaskBar {
+            label: label.into(),
+            hang: Hang::Points(anchor),
+            place,
+            kind: TaskBarKind::Task,
+            side: None,
+            dismiss: TaskBarDismiss::Close,
+            compact: false,
+        }
+    }
+
     /// A fixed bar named `label` hung below the screen bounds of `anchor`, above them when there is no room below.
     pub fn fixed(label: impl Into<Label>, anchor: &'a [Point]) -> Self {
         TaskBar::anchored(label, Hang::Points(anchor), TaskBarKind::Fixed)
@@ -370,7 +397,7 @@ fn settled(held: TaskBarPlace, shown: Rect, area: Rect, moved: Option<Rect>, pic
 /// The style of the task bar's layer: the surface comes from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct TaskBarLayerStyle {
+pub(in crate) struct TaskBarLayerStyle {
     #[style(metrics)]
     metrics: Metrics,
 }

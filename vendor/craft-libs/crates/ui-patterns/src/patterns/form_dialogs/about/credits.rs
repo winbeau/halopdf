@@ -9,7 +9,7 @@ use std::borrow::Cow;
 #[non_exhaustive]
 pub struct AboutLink {
     /// The link text.
-    pub label: Label,
+    pub(in crate) label: Label,
     /// The target URL, reported in the output for the app to open.
     pub url: String,
     /// An icon to show beside the link text.
@@ -35,17 +35,24 @@ impl AboutLink {
 #[non_exhaustive]
 pub struct AboutImage {
     /// The picture's accessible name.
-    pub label: Label,
+    pub(in crate) label: Label,
     /// The SVG source.
-    pub svg: &'static [u8],
+    pub(in crate) svg: &'static [u8],
     /// The SVG source that replaces `svg` when the theme mode is dark.
-    pub dark: Option<&'static [u8]>,
+    pub(in crate) dark: Option<&'static [u8]>,
 }
 
 impl AboutImage {
     /// The picture `svg` draws, named `label`.
     pub fn svg(label: impl Into<Label>, svg: &'static [u8]) -> Self {
         AboutImage { label: label.into(), svg, dark: None }
+    }
+
+    /// The SVG that replaces the picture when the theme mode is dark.
+    #[must_use]
+    pub(in crate) fn dark(mut self, svg: &'static [u8]) -> Self {
+        self.dark = Some(svg);
+        self
     }
 
     /// The SVG source to draw: `dark` in a dark theme mode when there is one, else `svg`.
@@ -65,21 +72,21 @@ impl PartialEq for AboutImage {
 #[non_exhaustive]
 pub struct AboutInfo {
     /// The application's mark, centred above the blurb.
-    pub mark: Option<AboutImage>,
+    pub(in crate) mark: Option<AboutImage>,
     /// The suite's logo on the centred "Part of" line above the built-with line.
-    pub part_of: Option<AboutImage>,
+    pub(in crate) part_of: Option<AboutImage>,
     /// The application's name, in the dialog title.
-    pub app_name: Label,
+    pub(in crate) app_name: Label,
     /// One sentence about the application.
-    pub blurb: Label,
+    pub(in crate) blurb: Label,
     /// The long version, such as `0.42.1 (a1b2c3d, 2026-10-30)`.
-    pub version: Label,
+    pub(in crate) version: Label,
     /// The prominent button, such as "Join us on Discord".
-    pub community: Option<AboutLink>,
+    pub(in crate) community: Option<AboutLink>,
     /// The centred link row.
     pub links: Vec<AboutLink>,
     /// The faint last line naming what the application is built with.
-    pub built_with: Label,
+    pub(in crate) built_with: Label,
 }
 
 impl AboutInfo {
@@ -104,6 +111,20 @@ impl AboutInfo {
         self
     }
 
+    /// The suite's logo on a centred "Part of" line above the built-with line.
+    #[must_use]
+    pub(in crate) fn part_of(mut self, logo: AboutImage) -> Self {
+        self.part_of = Some(logo);
+        self
+    }
+
+    /// The prominent button under the blurb.
+    #[must_use]
+    pub fn community(mut self, link: AboutLink) -> Self {
+        self.community = Some(link);
+        self
+    }
+
     /// The centred link row.
     #[must_use]
     pub fn links(mut self, links: impl IntoIterator<Item = AboutLink>) -> Self {
@@ -125,29 +146,29 @@ impl AboutInfo {
 #[non_exhaustive]
 pub struct Contributor {
     /// The login, shown as `@login` when no name is credited.
-    pub login: Cow<'static, str>,
+    pub(in crate) login: Cow<'static, str>,
     /// The name the contributor consented to show.
-    pub display_name: Option<Cow<'static, str>>,
+    pub(in crate) display_name: Option<Cow<'static, str>>,
     /// The real name the contributor consented to show.
-    pub real_name: Option<Cow<'static, str>>,
+    pub(in crate) real_name: Option<Cow<'static, str>>,
     /// The URL of the contributor's profile, which activating the row reports as the link.
-    pub profile: Option<Cow<'static, str>>,
+    pub(in crate) profile: Option<Cow<'static, str>>,
     /// Merged pull requests.
-    pub prs: u64,
+    pub(in crate) prs: u64,
     /// Commits.
-    pub commits: u64,
+    pub(in crate) commits: u64,
     /// Lines added.
-    pub lines_added: u64,
+    pub(in crate) lines_added: u64,
     /// Lines deleted.
-    pub lines_deleted: u64,
+    pub(in crate) lines_deleted: u64,
     /// Binary assets added.
-    pub binary_added: u64,
+    pub(in crate) binary_added: u64,
     /// Binary assets deleted.
-    pub binary_deleted: u64,
+    pub(in crate) binary_deleted: u64,
     /// ISO 8601 UTC time of the first commit; empty for someone credited only through a merged pull request.
-    pub first_commit: Cow<'static, str>,
+    pub(in crate) first_commit: Cow<'static, str>,
     /// ISO 8601 UTC time of the latest commit; empty for someone credited only through a merged pull request.
-    pub last_commit: Cow<'static, str>,
+    pub(in crate) last_commit: Cow<'static, str>,
 }
 
 impl Contributor {
@@ -223,7 +244,7 @@ impl Contributor {
     }
 
     /// Lines added minus lines deleted; negative when the contributor removed more than they added.
-    pub fn lines_delta(&self) -> i128 {
+    pub(in crate) fn lines_delta(&self) -> i128 {
         i128::from(self.lines_added) - i128::from(self.lines_deleted)
     }
 }
@@ -233,17 +254,17 @@ impl Contributor {
 #[non_exhaustive]
 pub struct ModelCredit {
     /// The company that makes the model.
-    pub company: Cow<'static, str>,
+    pub(in crate) company: Cow<'static, str>,
     /// The model's name.
-    pub model: Cow<'static, str>,
+    pub(in crate) model: Cow<'static, str>,
     /// The model's version.
-    pub version: Cow<'static, str>,
+    pub(in crate) version: Cow<'static, str>,
     /// Commits carrying the model's Co-Authored-By trailer.
-    pub commits: u64,
+    pub(in crate) commits: u64,
     /// Lines added in those commits.
-    pub lines_added: u64,
+    pub(in crate) lines_added: u64,
     /// Lines deleted in those commits.
-    pub lines_deleted: u64,
+    pub(in crate) lines_deleted: u64,
 }
 
 impl ModelCredit {
@@ -267,11 +288,11 @@ impl ModelCredit {
 #[non_exhaustive]
 pub struct Credits {
     /// Rows of the Contributors tab.
-    pub contributors: Cow<'static, [Contributor]>,
+    pub(in crate) contributors: Cow<'static, [Contributor]>,
     /// Rows of the Models tab.
-    pub models: Cow<'static, [ModelCredit]>,
+    pub(in crate) models: Cow<'static, [ModelCredit]>,
     /// Every commit, for the counts line and the models' share.
-    pub total_commits: u64,
+    pub(in crate) total_commits: u64,
 }
 
 impl Credits {
@@ -281,7 +302,7 @@ impl Credits {
     }
 
     /// Every commit, or the busiest model's count if the total trails it: the whole the models' shares are of.
-    pub fn share_total(&self) -> u64 {
+    pub(in crate) fn share_total(&self) -> u64 {
         self.total_commits.max(self.models.iter().map(|model| model.commits).max().unwrap_or(0))
     }
 }

@@ -53,9 +53,16 @@ impl Default for WheelSpeed {
 #[non_exhaustive]
 pub struct AltCodePages {
     /// The ANSI code page, for codes typed with a leading zero.
-    pub ansi: u16,
+    pub(in crate) ansi: u16,
     /// The OEM code page, for codes typed without one.
-    pub oem: u16,
+    pub(in crate) oem: u16,
+}
+
+impl AltCodePages {
+    /// The ANSI and OEM code pages.
+    pub const fn new(ansi: u16, oem: u16) -> Self {
+        AltCodePages { ansi, oem }
+    }
 }
 
 impl Default for AltCodePages {
@@ -71,12 +78,12 @@ pub struct MotionPolicy {
     /// The level animations run at.
     pub mode: MotionMode,
     /// The durations and curves of the theme's motions; reduced motion keeps them.
-    pub tokens: MotionTokens,
+    pub(in crate) tokens: MotionTokens,
 }
 
 impl MotionPolicy {
     /// The policy that runs animations at `mode` with `tokens`.
-    pub const fn new(mode: MotionMode, tokens: MotionTokens) -> Self {
+    pub(in crate) const fn new(mode: MotionMode, tokens: MotionTokens) -> Self {
         Self { mode, tokens }
     }
 }
@@ -84,11 +91,11 @@ impl MotionPolicy {
 /// The id of an arena, carried in `Env.arena`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct ArenaId(pub Id);
+pub(in crate) struct ArenaId(pub(in crate) Id);
 
 impl ArenaId {
     /// The arena whose id is `id`.
-    pub const fn new(id: Id) -> Self {
+    pub(in crate) const fn new(id: Id) -> Self {
         ArenaId(id)
     }
 }

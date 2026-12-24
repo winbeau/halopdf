@@ -18,10 +18,10 @@ pub trait GroupKind: 'static {
 pub struct GroupState<M> {
     /// The group's pick this frame (step 9).
     #[doc(hidden)]
-    pub selected: Option<M>,
+    pub(in crate) selected: Option<M>,
     /// Each member's value, id and enabled state, in the order they registered.
     #[doc(hidden)]
-    pub members: Vec<(M, Id, bool)>,
+    pub(in crate) members: Vec<(M, Id, bool)>,
 }
 
 impl<M> Default for GroupState<M> {

@@ -102,7 +102,7 @@ pub struct ButtonOutput {
     /// activated.
     pub mods: Mods,
     /// The pointer's stay over the button: hovered, entered, left and clicked under the pointer.
-    pub hover: Hover,
+    pub(in crate) hover: Hover,
 }
 
 impl ButtonOutput {

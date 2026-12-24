@@ -43,11 +43,11 @@ const THUMB: PartKey = PartKey::new("thumb");
 type PickerHeadFn<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
 
 /// The content a host puts above the browser in the popover.
-pub struct PickerHead<'a>(PickerHeadFn<'a>);
+pub(in crate) struct PickerHead<'a>(PickerHeadFn<'a>);
 
 impl<'a> PickerHead<'a> {
     /// The head that runs `content`.
-    pub fn new(content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
         PickerHead(Box::new(content))
     }
 }
@@ -73,7 +73,7 @@ pub enum PickerField {
 /// The style of a preset picker's field: the field well and the focus edge; the face carries the padding.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct PresetPickerStyle {
+pub(in crate) struct PresetPickerStyle {
     /// The field well.
     #[style(surface)]
     surface: SurfaceLook,
@@ -90,25 +90,25 @@ pub struct PresetPickerStyle {
 #[must_use = "the host applies the picker's events"]
 pub struct PresetPickerOutput<K> {
     /// The field's response and the edit of its value, with the popover's picks.
-    pub edit: EditResponse<Option<K>>,
+    pub(in crate) edit: EditResponse<Option<K>>,
     /// The preset picked in this pass, which the binding now holds.
     pub picked: Option<K>,
     /// What the browser in the popover reported besides the pick and the open groups: renames, deletes, the
     /// context menu's rows and the footer's buttons.
-    pub events: Vec<PresetEvent<K>>,
+    pub(in crate) events: Vec<PresetEvent<K>>,
     /// The pick closed the popover (a double click or Enter); false for a click while `keep_open` holds it open.
-    pub closed: bool,
+    pub(in crate) closed: bool,
     /// How the popover closed in this pass (a pick is `Activated`, Escape is `Escape`); `None` while it stays open
     /// or stays closed.
-    pub closed_as: Option<CloseReason>,
+    pub(in crate) closed_as: Option<CloseReason>,
     /// Whether the popover is open after this pass.
     pub open: bool,
     /// The thumbnail of the face was pressed (with `edit_face`): the host opens its editor.
-    pub edit_requested: bool,
+    pub(in crate) edit_requested: bool,
     /// The row `PresetPicker::create_row` added was chosen in this pass; the popover has closed.
-    pub create: bool,
+    pub(in crate) create: bool,
     /// The row `PresetPicker::detach_row` added was chosen in this pass; the popover has closed.
-    pub detach: bool,
+    pub(in crate) detach: bool,
 }
 
 impl<K: Value> Outcome for PresetPickerOutput<K> {
@@ -239,7 +239,7 @@ struct Session {
 
 impl<'a, K: Value + Eq + Hash + MemoProps + 'static> PresetPicker<'a, K> {
     /// A picker of patterns, built as [`new`](PresetPicker::new) is: the face shows the picked pattern's tile.
-    pub fn pattern(label: impl Into<Label>, value: Bind<'a, Option<K>>, source: &'a PresetSource<'a, K>, state: Bind<'a, PresetState<K>>) -> Self {
+    pub(in crate) fn pattern(label: impl Into<Label>, value: Bind<'a, Option<K>>, source: &'a PresetSource<'a, K>, state: Bind<'a, PresetState<K>>) -> Self {
         Self::new(label, value, source, state).field(PickerField::Thumbnail).cell_shape(CellShape::Square)
     }
 
@@ -276,6 +276,26 @@ impl<'a, K: Value + Eq + Hash + MemoProps + 'static> PresetPicker<'a, K> {
             columns: 6,
             resizable: None,
             opened_at: None,
+        }
+    }
+
+    /// Opens the popover at `at`, a point in the parent's layer space, while `open` is true, and shows no field: the
+    /// app opens it (a right-click on the canvas) and every close writes `false`.
+    pub(in crate) fn open_at(mut self, at: Pos2, open: Bind<'a, bool>) -> Self {
+        self.opened_at = Some((at, open));
+        self
+    }
+
+    /// The presets the picker chooses among.
+    pub(super) fn preset_source(&self) -> &'a PresetSource<'a, K> {
+        self.source
+    }
+
+    /// The key the binding holds, when it holds one.
+    pub(super) fn held_key(&mut self, cx: &mut impl StageAccess) -> Option<K> {
+        match self.value.reborrow().read(cx) {
+            Some(Mixed::Same(held)) => held,
+            _ => None,
         }
     }
 

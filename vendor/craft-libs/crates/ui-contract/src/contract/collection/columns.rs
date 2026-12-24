@@ -10,18 +10,23 @@ use craft_keymap::Chord;
 #[non_exhaustive]
 pub struct ToggleColumn {
     /// A drag across the cells sets them all to the first cell's new value.
-    pub sweepable: bool,
+    pub(in crate) sweepable: bool,
     /// Turning a cell on turns every other cell of the column off (solo).
-    pub exclusive: bool,
+    pub(in crate) exclusive: bool,
     /// A chord that flips the column on the selected rows (or the lead's row) while the collection has focus, as one
     /// gesture: the app's command for it where it has one (PhotoCraft's Hide Layers on the eye column).
-    pub key: Option<Chord>,
+    pub(in crate) key: Option<Chord>,
 }
 
 impl ToggleColumn {
     /// A sweepable toggle column (eye, lock, mute).
     pub const fn sweepable() -> Self {
         ToggleColumn { sweepable: true, exclusive: false, key: None }
+    }
+
+    /// An exclusive toggle column: one cell is on at a time, and a drag does not sweep.
+    pub const fn exclusive() -> Self {
+        ToggleColumn { sweepable: false, exclusive: true, key: None }
     }
 
     /// The column with `chord` as its key.
@@ -63,51 +68,58 @@ pub struct ColumnSpec {
     /// The header text.
     pub header: Label,
     /// How wide the column is.
-    pub width: ColumnWidth,
+    pub(in crate) width: ColumnWidth,
     /// The user can drag the header's edge.
-    pub resizable: bool,
+    pub(in crate) resizable: bool,
     /// Activating the header reports `Sort`.
-    pub sortable: bool,
+    pub(in crate) sortable: bool,
     /// The user can move the column.
-    pub movable: bool,
+    pub(in crate) movable: bool,
     /// The column stays in view while the others scroll.
-    pub frozen: bool,
+    pub(in crate) frozen: bool,
     /// What the cells are.
-    pub kind: ColumnKind,
+    pub(in crate) kind: ColumnKind,
     /// Where the cells' content sits in the column.
-    pub align: ColumnAlign,
+    pub(in crate) align: ColumnAlign,
     /// The cells' figures are tabular, so a column of numbers lines up.
-    pub tabular: bool,
+    pub(in crate) tabular: bool,
     /// The first press on the header sorts descending: sizes, dates and ratings, where the largest comes first.
-    pub first_descending: bool,
+    pub(in crate) first_descending: bool,
     /// The icon the column's cells show: the name of a cell that has no header text.
     pub icon: Option<craft_behavior::IconId>,
     /// The header's tooltip: the column's long name where the header text abbreviates it. Without one the header shows
     /// the header row's help.
-    pub tip: Option<Label>,
+    pub(in crate) tip: Option<Label>,
     /// The most of the collection's width a `Content` column takes, as a share: a name column as wide as its widest
     /// name, at most a third of the table.
-    pub max_share: Option<f32>,
+    pub(in crate) max_share: Option<f32>,
     /// The least width of a `Content` column, whatever its cells hold: a list's name column at least as wide as the
     /// names the field beside it holds.
-    pub min_width: f32,
+    pub(in crate) min_width: f32,
     /// The header menu has a check for the column, so the user can hide it. A column that can't be hidden always shows.
     pub hideable: bool,
     /// A remove control at the header's end, which reports `ColumnEvent::Removed`.
-    pub remove: Option<ColumnRemove>,
+    pub(in crate) remove: Option<ColumnRemove>,
 }
 
 /// The remove control of a column's header.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ColumnRemove {
+pub(in crate) struct ColumnRemove {
     /// The control's accessible name.
     pub name: Label,
     /// Whether the control can be pressed.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
 }
 
 impl ColumnSpec {
+    /// The column gets a remove control named `name` at its header's end, disabled unless `enabled`.
+    #[must_use]
+    pub fn removable(mut self, name: impl Into<Label>, enabled: bool) -> Self {
+        self.remove = Some(ColumnRemove { name: name.into(), enabled });
+        self
+    }
+
     /// A content column with a header and a width; the other settings off.
     pub fn new(key: ColumnKey, header: impl Into<Label>, width: ColumnWidth) -> Self {
         ColumnSpec {
@@ -157,10 +169,24 @@ impl ColumnSpec {
         self
     }
 
+    /// The column stays in view.
+    #[must_use]
+    pub(in crate) fn frozen(mut self) -> Self {
+        self.frozen = true;
+        self
+    }
+
     /// The column's cell kind.
     #[must_use]
     pub fn kind(mut self, kind: ColumnKind) -> Self {
         self.kind = kind;
+        self
+    }
+
+    /// The cells' content sits at `align`.
+    #[must_use]
+    pub(in crate) fn align(mut self, align: ColumnAlign) -> Self {
+        self.align = align;
         self
     }
 
@@ -169,6 +195,13 @@ impl ColumnSpec {
     pub fn numeric(mut self) -> Self {
         self.align = ColumnAlign::End;
         self.tabular = true;
+        self
+    }
+
+    /// The user can hide the column from the header menu.
+    #[must_use]
+    pub fn hideable(mut self) -> Self {
+        self.hideable = true;
         self
     }
 
@@ -183,6 +216,13 @@ impl ColumnSpec {
     #[must_use]
     pub fn at_least(mut self, width: f32) -> Self {
         self.min_width = width;
+        self
+    }
+
+    /// The header's tooltip.
+    #[must_use]
+    pub(in crate) fn tip(mut self, tip: impl Into<Label>) -> Self {
+        self.tip = Some(tip.into());
         self
     }
 

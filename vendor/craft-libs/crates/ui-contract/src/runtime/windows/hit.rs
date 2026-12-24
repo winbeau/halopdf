@@ -118,7 +118,7 @@ impl HitSink {
     /// What lies at `pixel`, in physical pixels from the top left of the window's client area: the hit test's screen
     /// point after `ScreenToClient`. `None` where no exclusive part lies there: the window procedure leaves the hit
     /// test to the window's content.
-    pub fn answer(&self, pixel: Pos2) -> Option<WindowHit> {
+    pub(in crate) fn answer(&self, pixel: Pos2) -> Option<WindowHit> {
         let published = self.published.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let Published { regions, pixels_per_point } = published.as_ref()?;
         regions.hit((pixel.to_vec2() / *pixels_per_point).to_pos2())

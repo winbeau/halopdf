@@ -1,5 +1,6 @@
 //! The Window › Arrange commands and how they place the document windows.
 
+use crate::runtime::commands::CommandState;
 use craft_behavior::dock::{Arrangement, DocumentWindows, arrange_rects};
 use craft_behavior::placement::cascade_rects;
 use egui::{Rect, Vec2};
@@ -71,7 +72,7 @@ pub enum ArrangeCommands {
 
 impl ArrangeCommands {
     /// The data entry this command runs.
-    pub const fn arrangement(self) -> Arrangement {
+    pub(in crate) const fn arrangement(self) -> Arrangement {
         match self {
             ArrangeCommands::TileAllVertically => Arrangement::TileAllVertically,
             ArrangeCommands::TileAllHorizontally => Arrangement::TileAllHorizontally,
@@ -96,18 +97,56 @@ impl ArrangeCommands {
     }
 }
 
+/// The state of each Arrange command with `documents` open, in `groups` docked groups and `floating` floating
+/// windows.
+pub(in crate) fn arrange_states(documents: usize, groups: usize, floating: usize) -> Vec<(ArrangeCommands, CommandState)> {
+    ALL_ARRANGE
+        .into_iter()
+        .map(|command| (command, CommandState::new().enabled(command.arrangement().enabled(documents, groups, floating))))
+        .collect()
+}
+
+const ALL_ARRANGE: [ArrangeCommands; 19] = [
+    ArrangeCommands::TileAllVertically,
+    ArrangeCommands::TileAllHorizontally,
+    ArrangeCommands::TwoUpVertical,
+    ArrangeCommands::TwoUpHorizontal,
+    ArrangeCommands::ThreeUpVertical,
+    ArrangeCommands::ThreeUpHorizontal,
+    ArrangeCommands::ThreeUpStacked,
+    ArrangeCommands::FourUp,
+    ArrangeCommands::SixUp,
+    ArrangeCommands::ConsolidateAllToTabs,
+    ArrangeCommands::Cascade,
+    ArrangeCommands::Tile,
+    ArrangeCommands::FloatInWindow,
+    ArrangeCommands::FloatAllInWindows,
+    ArrangeCommands::NewWindowForDocument,
+    ArrangeCommands::MatchZoom,
+    ArrangeCommands::MatchLocation,
+    ArrangeCommands::MatchRotation,
+    ArrangeCommands::MatchAll,
+];
+
 /// The document area an arrangement works in.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ArrangeSpace<D> {
     /// The document area.
-    pub area: Rect,
+    pub(in crate) area: Rect,
     /// The size of a new document window.
-    pub size: Vec2,
+    pub(in crate) size: Vec2,
     /// The cascade step (`size.window.cascade`).
-    pub step: f32,
+    pub(in crate) step: f32,
     /// The active document.
-    pub active: Option<D>,
+    pub(in crate) active: Option<D>,
+}
+
+impl<D> ArrangeSpace<D> {
+    /// The document area `area`, new windows of `size` stepped by `step`, and the `active` document.
+    pub(in crate) fn new(area: Rect, size: Vec2, step: f32, active: Option<D>) -> Self {
+        ArrangeSpace { area, size, step, active }
+    }
 }
 
 /// What the host does after an arrangement changed the windows.
@@ -130,7 +169,7 @@ pub enum Arranged {
 }
 
 /// Runs an Arrange command on the document windows.
-pub fn arrange<D: Clone + Eq + Hash>(windows: &mut DocumentWindows<D>, command: ArrangeCommands, space: &ArrangeSpace<D>) -> Arranged {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn arrange<D: Clone + Eq + Hash>(windows: &mut DocumentWindows<D>, command: ArrangeCommands, space: &ArrangeSpace<D>) -> Arranged {
     let arrangement = command.arrangement();
     let ArrangeSpace { area, size, step, active } = space;
     let next_slot = |windows: &DocumentWindows<D>| cascade_rects(*area, *size, windows.floating.len() + 1, *step).pop();

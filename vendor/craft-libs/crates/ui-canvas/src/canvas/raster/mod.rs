@@ -18,7 +18,8 @@ mod detail;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use detail::{DetailPlan, snap_to_texels};
+pub use detail::DetailPlan; /*G58*/
+pub(in crate) use detail::snap_to_texels; /*G58*/
 
 use super::{AppPaint, PixelRect, RasterSource, canvas_space};
 use crate::contract::{Access, Common, Component, Cx, NoValue, Outcome, PaintUi, Props as _, Role};
@@ -225,11 +226,11 @@ struct Held(HashMap<Level, Revision>);
 #[non_exhaustive]
 pub struct RasterDisplayOutput {
     /// The display's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The pixels read from the source this pass (damage, a new detail region, the first pass).
-    pub read: Option<PixelRect>,
+    pub(in crate) read: Option<PixelRect>,
     /// The detail texture in use this pass, if any.
-    pub detail: Option<DetailPlan>,
+    pub(in crate) detail: Option<DetailPlan>,
 }
 
 impl Outcome for RasterDisplayOutput {
@@ -358,6 +359,20 @@ impl<'a> RasterDisplay<'a> {
             mapping: None,
         }
         .label(label)
+    }
+
+    /// Places the picture at `frame` (the unit square onto document space): the image fills the unit square unless
+    /// [`placed`](Self::placed) says otherwise, and the checkerboard and the edge lie on that area, clipped to the
+    /// unit square. A source picture is drawn through the frame on a `cells` by `cells` mesh, so a perspective
+    /// frame shows it foreshortened; a cell whose centre lies outside the unit square is left out. A painted
+    /// picture is painted through the view as the app paints it, and `cells` does not apply. A mapped display draws
+    /// its whole-document texture alone: the detail texture of a flat display has no place on a mesh, and neither has
+    /// the region of [`Extent::Region`]. [`Extent::Tiled`] repeats the area.
+    #[must_use]
+    pub fn mapped(mut self, frame: Homography, cells: u32) -> Self {
+        let placed = self.mapping.map_or(Rect64::new(0.0, 0.0, 1.0, 1.0), |mapping| mapping.placed);
+        self.mapping = Some(Mapping { frame, cells: cells.max(1), placed });
+        self
     }
 
     /// Where the image lies in the mapped frame's unit square (default: all of it). A mapped display only.

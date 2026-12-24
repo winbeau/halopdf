@@ -16,10 +16,46 @@ pub use craft_ui_panels::registry;
 #[doc(hidden)]
 pub use craft_ui_panels::story_kit;
 #[doc(hidden)]
-pub use craft_ui_panels::{__private, __register_command_set};
-pub use craft_ui_panels::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
-pub use craft_ui_panels::{buttons, display, layout_components, notices};
-pub use craft_ui_panels::{dialog, docking, rails, sections};
+pub use craft_ui_panels::__private; /*G16*/
+#[doc(hidden)]
+pub use craft_ui_panels::__register_command_set; /*G16*/
+#[doc(hidden)]
+pub use craft_ui_panels::__register_contract; /*G16*/
+#[doc(hidden)]
+pub(in crate) use craft_ui_panels::__register_pattern; /*G16*/
+pub use craft_ui_panels::InstallError; /*G17*/
+pub use craft_ui_panels::InstallSpec; /*G17*/
+pub use craft_ui_panels::contract; /*G17*/
+pub use craft_ui_panels::fonts; /*G17*/
+pub use craft_ui_panels::install; /*G17*/
+pub use craft_ui_panels::layout; /*G17*/
+pub use craft_ui_panels::primitives; /*G17*/
+pub use craft_ui_panels::runtime; /*G17*/
+pub use craft_ui_panels::style; /*G17*/
+pub use craft_ui_panels::words; /*G17*/
+pub use craft_ui_panels::bars; /*G18*/
+pub use craft_ui_panels::buttons; /*G18*/
+pub use craft_ui_panels::choice; /*G18*/
+pub(in crate) use craft_ui_panels::controls; /*G18*/
+pub use craft_ui_panels::display; /*G18*/
+pub(in crate) use craft_ui_panels::edit; /*G18*/
+pub(in crate) use craft_ui_panels::form; /*G18*/
+pub(in crate) use craft_ui_panels::graph; /*G18*/
+pub use craft_ui_panels::layout_components; /*G18*/
+pub(in crate) use craft_ui_panels::list; /*G18*/
+pub use craft_ui_panels::menu; /*G18*/
+pub use craft_ui_panels::notices; /*G18*/
+pub(in crate) use craft_ui_panels::pickers; /*G18*/
+pub(in crate) use craft_ui_panels::popover; /*G18*/
+pub(in crate) use craft_ui_panels::table; /*G18*/
+pub use craft_ui_panels::tabs; /*G18*/
+pub use craft_ui_panels::text; /*G18*/
+pub(in crate) use craft_ui_panels::tile_grid; /*G18*/
+pub(in crate) use craft_ui_panels::value_drag; /*G18*/
+pub use craft_ui_panels::dialog; /*G19*/
+pub use craft_ui_panels::docking; /*G19*/
+pub use craft_ui_panels::rails; /*G19*/
+pub use craft_ui_panels::sections; /*G19*/
 
 pub mod shell;
 

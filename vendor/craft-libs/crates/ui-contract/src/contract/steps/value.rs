@@ -14,17 +14,17 @@ use std::sync::Arc;
 /// `(hovered, focus_visible)` that `PartsCx::hovered` and `focus_visible` read, and its eased
 /// hover, press and on.
 pub(crate) struct Shown<V> {
-    pub copy: Option<Arc<V>>,
-    pub state: ShownState,
+    pub(in crate) copy: Option<Arc<V>>,
+    pub(in crate) state: ShownState,
 }
 
 /// The part of a `Shown` record that does not depend on the value type.
 #[derive(Clone, Default)]
 pub(crate) struct ShownState {
-    pub last_state: (bool, bool),
+    pub(in crate) last_state: (bool, bool),
     /// A pointer click on the control, while the pointer has stayed over it since.
-    pub clicked_over: bool,
-    pub tweens: Option<StateTweens>,
+    pub(in crate) clicked_over: bool,
+    pub(in crate) tweens: Option<StateTweens>,
 }
 
 impl ShownState {
@@ -49,9 +49,9 @@ impl<V> Default for Shown<V> {
 
 /// What step 4 reads: the shown value, whether the binding is mixed, and the `Cancel` of a gesture step 4 ended.
 pub(crate) struct ValueStep<V> {
-    pub value: Option<Arc<V>>,
-    pub mixed: bool,
-    pub cancelled: Option<EditEvent<V>>,
+    pub(in crate) value: Option<Arc<V>>,
+    pub(in crate) mixed: bool,
+    pub(in crate) cancelled: Option<EditEvent<V>>,
 }
 
 /// The held copy when `v` equals it, else a new copy.

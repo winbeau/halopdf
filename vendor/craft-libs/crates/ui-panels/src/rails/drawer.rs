@@ -34,9 +34,9 @@ pub(crate) mod stories;
 #[non_exhaustive]
 pub struct DrawerGroup<T> {
     /// The group's heading.
-    pub label: Label,
+    pub(in crate) label: Label,
     /// The group's tools, in the order the drawer lists them.
-    pub tools: Vec<RailTool<T>>,
+    pub(in crate) tools: Vec<RailTool<T>>,
 }
 
 impl<T> DrawerGroup<T> {
@@ -109,6 +109,16 @@ impl<T> ToolbarEdit<T> {
     pub fn move_to(tool: T, at: DropAt) -> Self {
         ToolbarEdit::Move { tool, at }
     }
+
+    /// Remove the occurrence at `index` in `slot`.
+    pub fn remove_from(slot: SlotId, index: usize) -> Self {
+        ToolbarEdit::RemoveFrom { slot, index }
+    }
+
+    /// Move the occurrence at `index` in `slot` to `at`.
+    pub fn move_from(slot: SlotId, index: usize, at: DropAt) -> Self {
+        ToolbarEdit::MoveFrom { slot, index, at }
+    }
 }
 
 /// What the drawer reports.
@@ -116,7 +126,7 @@ impl<T> ToolbarEdit<T> {
 #[non_exhaustive]
 pub struct ToolbarDrawerOutput<T> {
     /// The drawer's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The changes made in this pass, in order.
     pub edits: Vec<ToolbarEdit<T>>,
     /// The tool of the row the user selected.
@@ -393,7 +403,7 @@ impl<T: Value + 'static> ToolbarDrawer<'_, T> {
 
 /// The edit a drag dropped on the rail at `at` asks for, `None` when it changes nothing: a tool of the rail dropped on its own
 /// slot stays where it is, and a drag whose tool is gone is dropped.
-pub fn drop_edit<T: Value>(drag: ToolDrag, at: DropAt, groups: &[DrawerGroup<T>], toolbar: &[ToolSlot<T>]) -> Option<ToolbarEdit<T>> {
+pub(in crate) fn drop_edit<T: Value>(drag: ToolDrag, at: DropAt, groups: &[DrawerGroup<T>], toolbar: &[ToolSlot<T>]) -> Option<ToolbarEdit<T>> {
     match drag {
         ToolDrag::Drawer { group, index } => {
             let tool = groups.get(group)?.tools.get(index)?;

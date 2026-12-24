@@ -6,8 +6,15 @@ mod credits;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use contributors::{ContributorSort, NameMode};
-pub use credits::{AboutImage, AboutInfo, AboutLink, Contributor, Credits, ModelCredit};
+pub(in crate) use contributors::CommitShare; /*G15*/
+pub(in crate) use contributors::ContributorSort; /*G15*/
+pub(in crate) use contributors::NameMode; /*G15*/
+pub use credits::AboutImage; /*G16*/
+pub use credits::AboutInfo; /*G16*/
+pub use credits::AboutLink; /*G16*/
+pub use credits::Contributor; /*G16*/
+pub use credits::Credits; /*G16*/
+pub use credits::ModelCredit; /*G16*/
 
 use crate::buttons::{Button, IconButton, Link};
 use crate::choice::Segmented;
@@ -137,6 +144,13 @@ pub struct AboutAppTab {
     body: Box<dyn FnMut(&mut Ui) + Send>,
 }
 
+impl AboutAppTab {
+    /// A tab named `name` in the hosted dialog's `tab` field, titled `title`, whose content `body` draws.
+    pub fn new(name: &'static str, title: impl Into<Label>, body: impl FnMut(&mut Ui) + Send + 'static) -> Self {
+        AboutAppTab { name, title: title.into(), body: Box::new(body) }
+    }
+}
+
 /// What the dialog keeps while it is open, in its container's slot.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct View {
@@ -207,9 +221,9 @@ impl ModelColumn {
 #[non_exhaustive]
 pub struct AboutOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The URL of the link, the community button or the contributor activated in this pass. The dialog never opens
     /// it: the app does.
     pub link: Option<String>,
@@ -260,6 +274,11 @@ pub struct AboutDialog<'a> {
 }
 
 impl<'a> AboutDialog<'a> {
+    /// The dialog over `info` and `credits`, opening on the About tab.
+    pub fn new(info: &'a AboutInfo, credits: &'a Credits) -> Self {
+        AboutDialog { info, credits, open: None, tab: None, app_tabs: None, layout: AboutLayout::default() }
+    }
+
     /// Shows the dialog.
     pub fn show(self, ui: &mut Ui) -> AboutOutput {
         let AboutDialog { info, credits, open, tab, mut app_tabs, layout } = self;
@@ -631,10 +650,24 @@ impl HostedAbout {
         }
     }
 
+    /// Adds an app tab after Models.
+    #[must_use]
+    pub fn app_tab(mut self, tab: AboutAppTab) -> Self {
+        self.app_tabs.push(tab);
+        self
+    }
+
     /// The tab the dialog opens on.
     #[must_use]
     pub fn tab(mut self, tab: AboutTab) -> Self {
         self.tab = tab;
+        self
+    }
+
+    /// How the About tab lays out the info ([`AboutDialog::layout`]).
+    #[must_use]
+    pub(in crate) fn layout(mut self, layout: AboutLayout) -> Self {
+        self.layout = layout;
         self
     }
 

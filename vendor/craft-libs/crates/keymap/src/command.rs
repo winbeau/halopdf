@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Longest binding key [`CommandRef::parse_key`] accepts, in bytes.
-pub const MAX_KEY: usize = 256;
+pub(in crate) const MAX_KEY: usize = 256;
 
 /// A command id with the parameters a binding runs it with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, craft_ui_macros::PlainData)]

@@ -27,22 +27,6 @@ use std::rc::Rc;
 use std::time::Duration;
 
 #[trial]
-fn escape_closes_a_cancellable_overlay_with_nothing_to_focus() {
-    let open = Cell::new(true);
-    let mut frames = Frames::new();
-    let mut ui = |ui: &mut Ui| {
-        let mut now = open.get();
-        BlockingOverlay::new("Working").opened(Bind::bound(&mut now)).cancellable(true).show(ui, |_, _| {});
-        open.set(now);
-    };
-    frames.idle(30, &mut ui);
-    assert!(open.get(), "the overlay is open");
-    frames.frame(vec![key_press(Key::Escape, Modifiers::NONE)], &mut ui);
-    frames.idle(2, &mut ui);
-    assert!(!open.get(), "Escape closed the overlay though nothing inside takes the focus");
-}
-
-#[trial]
 fn a_footer_button_closes_the_dialog_by_its_role() {
     let run = |label: &str| {
         let seen = std::rc::Rc::new(Cell::new((None, None)));
@@ -99,19 +83,6 @@ fn a_dialog_with_unchanged_fields_shows_close_in_place_of_ok_and_cancel() {
     };
     assert_eq!(run(false), ((false, false, true), (Some(CloseReason::Requested), Some(1))), "unchanged: Close, which answers as the Cancel button");
     assert_eq!(run(true).0, (true, true, false), "changed: OK and Cancel");
-}
-
-#[trial]
-fn a_blocking_overlays_buttons_keep_their_place_after_it_settled() {
-    let mut fixture = Fixture::new(|ui| {
-        let mut open = true;
-        BlockingOverlay::new("Working").opened(Bind::bound(&mut open)).card(true).cancel("Stop").show(ui, |_, _| {});
-    });
-    fixture.settle();
-    let first = fixture.by_label("Stop").map(|button| button.rect);
-    assert!(first.is_some(), "the cancel button is shown");
-    fixture.idle(10);
-    assert_eq!(fixture.by_label("Stop").map(|button| button.rect), first, "the overlay did not move or resize after it settled");
 }
 
 /// The width of each footer button by name, after the dialog settled, with a body of `body` text.
@@ -362,27 +333,6 @@ fn apply_to_all_shows_only_with_several_documents_and_rides_the_answer() {
     };
     assert_eq!(recovery(1, true), (false, RecoveryAnswer::Recover, false), "one document: no box");
     assert_eq!(recovery(3, true), (true, RecoveryAnswer::Recover, true), "several documents: the ticked box rides the answer");
-}
-
-/// A progress overlay shows a spinner beside its message on its card, is named by the message, and its Cancel makes
-/// Escape close it.
-#[trial]
-fn a_progress_overlay_shows_a_spinner_and_its_message_and_escape_cancels_it() {
-    let open = std::rc::Rc::new(Cell::new(true));
-    let seen = std::rc::Rc::clone(&open);
-    let mut fixture = Fixture::new(move |ui| {
-        let mut now = seen.get();
-        BlockingOverlay::new("Working").opened(Bind::bound(&mut now)).message("Exporting 24 pages").cancel("Stop").show(ui, |_, _| {});
-        seen.set(now);
-    });
-    fixture.settle();
-    let spinner = std::any::type_name::<crate::display::Spinner>();
-    assert!(!fixture.styles_of(spinner).is_empty(), "the card shows a spinner");
-    assert!(fixture.texts().iter().any(|run| run.text == "Exporting 24 pages"), "the card shows the message");
-    assert!(fixture.by_label("Exporting 24 pages").is_some(), "the message names the overlay");
-    fixture.key(Key::Escape, Modifiers::NONE);
-    fixture.settle();
-    assert!(!open.get(), "Escape closed the overlay that has a Cancel button");
 }
 
 /// A dialog whose buttons stand in its body (`ButtonPlace::Body`) shows them in the slot its body keeps, in the

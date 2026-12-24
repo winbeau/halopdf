@@ -9,13 +9,13 @@ use super::theme::{Size, TextSizeSteps};
 
 /// The value of one override: a length in logical pixels; a corner radius of 999 gives pills.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum SizeValue {
+pub(in crate) enum SizeValue {
     /// A length.
     Number(f32),
 }
 
 /// Overrides by path, such as `size.control.md`.
-pub type SizeMap = BTreeMap<String, SizeValue>;
+pub(in crate) type SizeMap = BTreeMap<String, SizeValue>;
 
 /// An app's size overrides. A path is a base value (`size.*`, `space.*`, `radius.*`,
 /// `stroke.*`, `typography.<role>.size` and `.line_height`), which every size derived from it
@@ -23,14 +23,14 @@ pub type SizeMap = BTreeMap<String, SizeValue>;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AppSizes {
     /// For every size set.
-    pub all: SizeMap,
+    pub(in crate) all: SizeMap,
     /// For Compact.
-    pub compact: SizeMap,
+    pub(in crate) compact: SizeMap,
     /// For Comfortable.
-    pub comfortable: SizeMap,
+    pub(in crate) comfortable: SizeMap,
     /// The factors of the text-size steps on the type roles. A runtime value of the app: it is
     /// not part of `sizes.json`, so [`AppSizes::parse`] gives the default.
-    pub text_steps: TextSizeSteps,
+    pub(in crate) text_steps: TextSizeSteps,
 }
 
 /// The base paths an app may override: sizes, spacing, corner radii, strokes and type sizes, not the
@@ -68,6 +68,11 @@ impl AppSizes {
             }
             AppSizes::default()
         })
+    }
+
+    /// The block as `sizes.json` text, which [`AppSizes::parse`] reads back.
+    pub(in crate) fn to_json(&self) -> String {
+        format::write_app_sizes(self)
     }
 
     /// Whether no path is overridden.

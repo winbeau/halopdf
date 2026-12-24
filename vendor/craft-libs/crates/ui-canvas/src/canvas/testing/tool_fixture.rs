@@ -8,12 +8,12 @@ use crate::testing::{Fixture, Target, pointer};
 use craft_behavior::kurbo::{Point, Size};
 use craft_behavior::{CanvasView, GesturePhase};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
-use std::cell::{Cell, RefCell, RefMut};
+use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::Rc;
 
 /// The size of the document the fixture's canvas shows, in document units: what the zoom tools read from the canvas's
 /// space.
-pub const DOCUMENT: Size = Size::new(1200.0, 900.0);
+pub(in crate) const DOCUMENT: Size = Size::new(1200.0, 900.0);
 
 /// Where the Escape drag of [`ToolFixture::check`] starts, as a fraction of the canvas from its top left corner: away
 /// from the path of the first drag, which a tool may leave a hit part on.
@@ -37,6 +37,17 @@ pub struct ToolFixture<T: CanvasTool + 'static> {
 }
 
 impl<T: CanvasTool + 'static> ToolFixture<T> {
+    /// A canvas named `label` whose active tool is `tool`.
+    pub fn new(label: &'static str, tool: T) -> Self {
+        Self::with_body(label, tool, |_, _| {})
+    }
+
+    /// A canvas named `label` whose body `body` fills: canvas controls shown at the body's rect join the canvas's
+    /// arena, and a press on one of their parts never reaches the tool.
+    pub fn with_body(label: &'static str, tool: T, body: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'static) -> Self {
+        Self::shown(label, tool, None, None, None, body)
+    }
+
     /// [`ToolFixture::with_body`] over a canvas given the view `view` makes of the canvas's room, so the body's
     /// controls and the tool see document coordinates (the view's document point at the room's centre, for one).
     pub fn with_view(
@@ -46,6 +57,32 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         body: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'static,
     ) -> Self {
         Self::shown(label, tool, Some(Box::new(view)), None, None, body)
+    }
+
+    /// [`ToolFixture::with_view`] over a canvas that snaps with `snap` ([`Canvas::snap`]): the tool's
+    /// `ToolContext::snap` and `snap_rect`, and the body's controls through `canvas_snap`, snap to its targets.
+    pub fn with_snap(
+        label: &'static str,
+        tool: T,
+        view: impl Fn(Rect) -> CanvasView + 'static,
+        snap: Snap,
+        body: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'static,
+    ) -> Self {
+        Self::shown(label, tool, Some(Box::new(view)), Some(snap), None, body)
+    }
+
+    /// [`ToolFixture::with_snap`] over a canvas that shows rulers whose zero point is `zero`
+    /// ([`Canvas::with_rulers`]): the body is the view inside the strips, and the guide a drag out of a strip places
+    /// reaches the body's controls through [`ruler_guide`](crate::canvas::ruler_guide).
+    pub fn with_rulers(
+        label: &'static str,
+        tool: T,
+        view: impl Fn(Rect) -> CanvasView + 'static,
+        snap: Snap,
+        zero: Rc<RefCell<Point>>,
+        body: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'static,
+    ) -> Self {
+        Self::shown(label, tool, Some(Box::new(view)), Some(snap), Some(zero), body)
     }
 
     fn shown(
@@ -95,6 +132,11 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         &mut self.fixture
     }
 
+    /// The tool.
+    pub fn tool(&self) -> Ref<'_, T> {
+        self.tool.borrow()
+    }
+
     /// The tool, to change its options between gestures.
     pub fn tool_mut(&self) -> RefMut<'_, T> {
         self.tool.borrow_mut()
@@ -105,6 +147,12 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         let canvases = self.fixture.by_role(Role::CANVAS);
         assert!(!canvases.is_empty(), "the fixture shows a canvas");
         canvases[0]
+    }
+
+    /// The canvas's id, which keys the host's state: what [`ToolHost::inject`], [`ToolHost::cancel`] and
+    /// [`ToolHost::in_gesture`] take.
+    pub fn canvas_id(&self) -> Id {
+        self.canvas.get()
     }
 
     /// Runs the host from the next frame on, or leaves it disabled (the app's tool is busy elsewhere).
@@ -136,6 +184,18 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         self
     }
 
+    /// Hover at `at`, then press and release twice there in successive frames: the runtime's click count reads the
+    /// second press as 2, and the tool sees it as a press with `clicks` 2.
+    pub(in crate) fn double_press_at(&mut self, at: Pos2) -> &mut Self {
+        self.fixture.frame(vec![pointer::moved(at)]);
+        for _ in 0..2 {
+            self.fixture.frame(vec![pointer::press(at)]);
+            self.fixture.frame(vec![pointer::release(at)]);
+        }
+        self.fixture.frame(Vec::new());
+        self
+    }
+
     /// Moves to `to` in one frame.
     pub fn move_to(&mut self, to: Pos2) -> &mut Self {
         self.fixture.frame(vec![pointer::moved(to)]);
@@ -158,6 +218,16 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
     pub fn drag(&mut self, by: Vec2) -> &mut Self {
         let from = self.canvas().center();
         self.drag_from(from, by)
+    }
+
+    /// [`ToolFixture::drag_from`] with the middle button, which a canvas keeps for panning.
+    pub fn middle_drag_from(&mut self, from: Pos2, by: Vec2) -> &mut Self {
+        self.drag_with(from, by, pointer::middle)
+    }
+
+    /// [`ToolFixture::drag_from`] with the secondary button.
+    pub fn secondary_drag_from(&mut self, from: Pos2, by: Vec2) -> &mut Self {
+        self.drag_with(from, by, pointer::secondary)
     }
 
     fn drag_with(&mut self, from: Pos2, by: Vec2, button: fn(Pos2, bool) -> Event) -> &mut Self {

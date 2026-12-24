@@ -11,12 +11,12 @@ use std::path::{Path, PathBuf};
 /// What the OS reported for the running pass.
 pub(crate) struct Seen {
     /// The files held over the window: a drop is under way.
-    pub hovered: Vec<OsFile>,
+    pub(in crate) hovered: Vec<OsFile>,
     /// The files dropped on the window this pass. Their media type is empty: egui reports it only while the files hover,
     /// and the drag step carries it over. A file without a path carries its bytes.
-    pub dropped: Vec<OsFile>,
+    pub(in crate) dropped: Vec<OsFile>,
     /// Files dropped on the window are still being read: the drop happened, and its files arrive whole in a later pass.
-    pub reading: bool,
+    pub(in crate) reading: bool,
 }
 
 /// The dropped files of each viewport whose bytes are read after the drop: the web reads a pathless file only
@@ -35,14 +35,14 @@ struct Reads {
 
 /// Opens `count` reads of files dropped on `viewport`, in the pass of the drop: the drop waits for them.
 #[cfg(any(target_arch = "wasm32", feature = "testing"))]
-pub(crate) fn open_reads(ctx: &Context, viewport: ViewportId, count: usize) {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn open_reads(ctx: &Context, viewport: ViewportId, count: usize) {
     Service::<Inbox>::run(ctx, |inbox| inbox.0.entry(viewport).or_default().open += count);
 }
 
 /// Ends one read of a file dropped on `viewport`: `file` carries its bytes, `None` when the read failed. The next pass
 /// of `viewport` delivers the drop once no read is open, so this asks for that pass.
 #[cfg(any(target_arch = "wasm32", feature = "testing"))]
-pub(crate) fn post(ctx: &Context, viewport: ViewportId, file: Option<OsFile>) {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn post(ctx: &Context, viewport: ViewportId, file: Option<OsFile>) {
     Service::<Inbox>::run(ctx, |inbox| {
         let reads = inbox.0.entry(viewport).or_default();
         reads.open = reads.open.saturating_sub(1);
@@ -116,19 +116,19 @@ fn at_once(file: &DroppedFileHandle) -> Option<OsFile> {
 
 /// The bytes of a pathless dropped file, read now; none inside when the read fails.
 #[cfg(not(target_arch = "wasm32"))]
-fn bytes_now(file: &DroppedFileHandle) -> Option<Option<std::sync::Arc<[u8]>>> {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn bytes_now(file: &DroppedFileHandle) -> Option<Option<std::sync::Arc<[u8]>>> {
     Some(file.bytes().ok().map(Into::into))
 }
 
 /// The web reads a dropped file's bytes only asynchronously: never now.
 #[cfg(target_arch = "wasm32")]
-fn bytes_now(_file: &DroppedFileHandle) -> Option<Option<std::sync::Arc<[u8]>>> {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn bytes_now(_file: &DroppedFileHandle) -> Option<Option<std::sync::Arc<[u8]>>> {
     None
 }
 
 /// Reads `files`, dropped on `viewport`, off the pass: each read posts its file into the inbox when it ends.
 #[cfg(target_arch = "wasm32")]
-fn read_later(ctx: &Context, viewport: ViewportId, files: Vec<DroppedFileHandle>) {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn read_later(ctx: &Context, viewport: ViewportId, files: Vec<DroppedFileHandle>) {
     open_reads(ctx, viewport, files.len());
     for file in files {
         let ctx = ctx.clone();
@@ -142,10 +142,10 @@ fn read_later(ctx: &Context, viewport: ViewportId, files: Vec<DroppedFileHandle>
 
 /// Every native dropped file gives its path or its bytes at once (`bytes_now`), so nothing is read later.
 #[cfg(not(target_arch = "wasm32"))]
-fn read_later(_ctx: &Context, _viewport: ViewportId, _files: Vec<DroppedFileHandle>) {}
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn read_later(_ctx: &Context, _viewport: ViewportId, _files: Vec<DroppedFileHandle>) {}
 
 /// The file name of `path`, empty when it has none.
-fn name_of(path: &Path) -> String {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn name_of(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 

@@ -8,10 +8,10 @@ use egui_kittest::TestRenderer as _;
 use egui_kittest::wgpu::WgpuTestRenderer;
 use std::collections::HashSet;
 
-pub use image::RgbaImage;
+pub(in crate) use image::RgbaImage;
 
 /// A wgpu device and egui renderer that renders one context's frames after another's.
-pub struct Renderer {
+pub(in crate) struct Renderer {
     inner: WgpuTestRenderer,
     /// The textures the current context has set, which [`Renderer::finish`] frees.
     textures: HashSet<TextureId>,
@@ -28,7 +28,7 @@ impl Renderer {
     ///
     /// # Panics
     /// When wgpu finds no adapter.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         Renderer { inner: WgpuTestRenderer::new(), textures: HashSet::new() }
     }
 
@@ -60,6 +60,6 @@ pub fn layer_rects(ctx: &Context) -> Vec<Rect> {
 }
 
 /// Whether a layer shown last frame and not fading out is modal (a dialog over the window).
-pub fn modal_open(ctx: &Context) -> bool {
+pub(in crate) fn modal_open(ctx: &Context) -> bool {
     overlay::open_entries(ctx).into_iter().any(|entry| entry.rank.is_modal())
 }

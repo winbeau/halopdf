@@ -22,13 +22,13 @@ pub struct Roving {
     /// The navigation shape.
     pub shape: NavShape,
     /// Whether a move past an end continues at the other end.
-    pub wrap: bool,
+    pub(in crate) wrap: bool,
     /// Whether Home and End move to the ends.
-    pub home_end: bool,
+    pub(in crate) home_end: bool,
     /// Rows a Page key covers, `None` when Page keys are not the group's.
-    pub page: Option<usize>,
+    pub(in crate) page: Option<usize>,
     /// Whether letters pick entries.
-    pub letters: Letters,
+    pub(in crate) letters: Letters,
     /// The arrows the group takes; the others reach the focused member.
     pub arrows: Arrows,
     /// `WrappedGrid`: the column of the first member when blank cells come before it, `None` when members fill the
@@ -39,10 +39,10 @@ pub struct Roving {
     pub hands_back: bool,
     /// Whether the focused member is no lead, so the next move is a first move: forward moves land on the first
     /// enabled member, backward moves on the last.
-    pub no_lead: bool,
+    pub(in crate) no_lead: bool,
     /// Whether Left and Right with the lead modifier (Ctrl, Cmd on macOS; `lead_step`) reach the focused member instead
     /// of moving the focus: a table header moves its column with them.
-    pub keeps_lead_moves: bool,
+    pub(in crate) keeps_lead_moves: bool,
 }
 
 /// Which arrow keys a roving group moves its lead with.
@@ -83,9 +83,21 @@ impl Roving {
         self
     }
 
+    /// Whether Home and End move to the ends.
+    pub(in crate) const fn home_end(mut self, on: bool) -> Self {
+        self.home_end = on;
+        self
+    }
+
     /// Rows a Page key covers.
     pub const fn page(mut self, rows: Option<usize>) -> Self {
         self.page = rows;
+        self
+    }
+
+    /// Whether letters pick entries.
+    pub(in crate) const fn letters(mut self, letters: Letters) -> Self {
+        self.letters = letters;
         self
     }
 
@@ -169,6 +181,11 @@ pub struct TypeAhead {
 impl TypeAhead {
     /// The seconds after which the next letter starts a new prefix.
     const RESET_AFTER: f64 = 1.0;
+
+    /// An empty buffer.
+    pub(in crate) const fn new() -> Self {
+        TypeAhead { buffer: String::new(), last: f64::NEG_INFINITY }
+    }
 
     /// Adds `letter` typed at `now` seconds and returns the prefix, its letters as typed: case is the caller's fold,
     /// applied in `pick`, so it follows the interface language.

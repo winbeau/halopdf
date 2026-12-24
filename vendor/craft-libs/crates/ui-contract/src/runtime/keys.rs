@@ -24,10 +24,20 @@ pub use claims::claim;
 pub use claims::take_claimed;
 pub(crate) use claims::{fire_claimed, hold_escape, take_first_claimed};
 /// The types `Intents` reads and returns, for an app that reads the window's intents (`with_window_intents`).
-pub use craft_behavior::{AccessRequest, Intent, MoveMods, NavMove, PartRef};
+pub use craft_behavior::AccessRequest; /*G49*/
+/// The types `Intents` reads and returns, for an app that reads the window's intents (`with_window_intents`).
+pub use craft_behavior::Intent; /*G49*/
+/// The types `Intents` reads and returns, for an app that reads the window's intents (`with_window_intents`).
+pub use craft_behavior::MoveMods; /*G49*/
+/// The types `Intents` reads and returns, for an app that reads the window's intents (`with_window_intents`).
+pub use craft_behavior::NavMove; /*G49*/
+/// The types `Intents` reads and returns, for an app that reads the window's intents (`with_window_intents`).
+pub use craft_behavior::PartRef; /*G49*/
 pub(crate) use input::{claims_press, count_sent, input_hook, keys_state, queue_nav, sent, take_menu_keys, take_nav};
 #[doc(hidden)]
-pub use input::{down, keyed};
+pub use input::down; /*G50*/
+#[doc(hidden)]
+pub use input::keyed; /*G50*/
 pub use intents::Intents;
 #[doc(hidden)]
 pub use intents::intents_of;
@@ -41,8 +51,10 @@ pub(crate) use intents::{
     Lent, context_part, context_request, context_requests, give_back, lend, request_context, route_whole_reset, scope_escape, take_cancel,
     take_every_escape, take_window_cancel,
 };
-pub use intents::{with_canvas_window_intents, with_window_intents};
+pub use intents::with_canvas_window_intents; /*G51*/
+pub use intents::with_window_intents; /*G51*/
 pub(crate) use nodes::{redirect_node, register_expanded, register_node};
+pub use route::focus_holds;
 pub(crate) use route::{
     activated_member, begin, focus_in_modal_dialog, layout_of, owner_at, pasted, pasted_text, queue_edit, routed_to, take_shortcuts,
 };
@@ -284,7 +296,7 @@ pub(crate) struct Stage {
     fired_menu: bool,
 }
 
-fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Stage) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Stage) -> R) -> R {
     PerViewport::<Stage>::with(ctx, viewport, f)
 }
 

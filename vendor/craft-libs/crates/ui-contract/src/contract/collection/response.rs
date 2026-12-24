@@ -20,11 +20,11 @@ pub struct CollectionResponse<K, E> {
     /// Where each shown row and its cells sit this pass, in screen space, in drawing order.
     pub shown: Vec<ShownRow<K>>,
     /// What the collection lets the user select.
-    pub select: SelectMode,
+    pub(in crate) select: SelectMode,
     /// The collection renames items.
-    pub rename: bool,
+    pub(in crate) rename: bool,
     /// The collection reorders items.
-    pub reorder: bool,
+    pub(in crate) reorder: bool,
     /// The click count of the press behind this pass's `Activate`: 2 for the second click of a double click, 0 when a
     /// key or no pointer activated.
     pub activation_clicks: u8,
@@ -112,9 +112,9 @@ pub struct ShownRow<K> {
     /// The row's rect.
     pub rect: egui::Rect,
     /// The rect of each cell, by column key; empty for a collection with no columns.
-    pub cells: Vec<(ColumnKey, egui::Rect)>,
+    pub(in crate) cells: Vec<(ColumnKey, egui::Rect)>,
     /// The openers the row's item asked for (`ItemCx::part_opener`), each with the part's response this pass.
-    pub openers: Vec<(crate::contract::ItemOpener, Response)>,
+    pub(in crate) openers: Vec<(crate::contract::ItemOpener, Response)>,
     /// The pointer is over the row and the collection owns the hover (no press or layer above holds it).
     pub hovered: bool,
 }

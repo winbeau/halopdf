@@ -1,5 +1,6 @@
 //! The types of text parts and editors (18.2, 18.4): keys, options, completion and the own-caret editor state.
 
+use crate::primitives::TextLayout;
 use crate::runtime::env::{Label, Message};
 use crate::style::Ink;
 use craft_behavior::{PartKey, TextPos};
@@ -208,7 +209,7 @@ pub struct Completion {
     /// The text shown in the list.
     pub label: Label,
     /// The text that replaces the range.
-    pub insert: String,
+    pub(in crate) insert: String,
     /// A short mark before the label (GridCraft's "ƒ" for a function).
     pub mark: Option<Label>,
     /// What the candidate is, shown under the list while its row is highlighted.
@@ -216,6 +217,11 @@ pub struct Completion {
 }
 
 impl Completion {
+    /// A candidate shown as `label` that inserts `insert`.
+    pub fn new(label: impl Into<Label>, insert: impl Into<String>) -> Self {
+        Completion { label: label.into(), insert: insert.into(), mark: None, description: None }
+    }
+
     /// Sets the mark before the label.
     #[must_use]
     pub fn mark(mut self, mark: impl Into<Label>) -> Self {
@@ -252,11 +258,11 @@ pub struct EditorRun<'a> {
     /// The run's bytes in the line's text.
     pub bytes: Range<usize>,
     /// The run reads right to left.
-    pub rtl: bool,
+    pub(in crate) rtl: bool,
     /// Each character's start offset, relative to the line's rect.
-    pub positions: &'a [f32],
+    pub(in crate) positions: &'a [f32],
     /// Each character's advance.
-    pub widths: &'a [f32],
+    pub(in crate) widths: &'a [f32],
 }
 
 impl<'a> EditorRun<'a> {
@@ -271,13 +277,13 @@ impl<'a> EditorRun<'a> {
 #[non_exhaustive]
 pub struct EditorLine<'a> {
     /// The line's text.
-    pub text: &'a str,
+    pub(in crate) text: &'a str,
     /// Where it is drawn.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// The baseline's y.
-    pub baseline: f32,
+    pub(in crate) baseline: f32,
     /// The bidi runs; a single-direction line is one run.
-    pub runs: &'a [EditorRun<'a>],
+    pub(in crate) runs: &'a [EditorRun<'a>],
 }
 
 impl<'a> EditorLine<'a> {
@@ -292,11 +298,11 @@ impl<'a> EditorLine<'a> {
 #[non_exhaustive]
 pub struct EditorState<'a> {
     /// The caret, for the IME candidate window.
-    pub caret: Rect,
+    pub(in crate) caret: Rect,
     /// The visible lines in document order.
-    pub lines: &'a [EditorLine<'a>],
+    pub(in crate) lines: &'a [EditorLine<'a>],
     /// The caret's line (an index into `lines`) and byte offset.
-    pub caret_at: TextPos,
+    pub(in crate) caret_at: TextPos,
     /// The selection.
     pub selection: Option<(TextPos, TextPos)>,
     /// The editor shows marked text of an input method. An editor that ends the composition itself (a press in its
@@ -307,13 +313,13 @@ pub struct EditorState<'a> {
     /// reports `composing: false` while the input method still composes ended the composition itself, even in the pass
     /// the pre-edit arrived in (a pre-edit and a refused deletion in one frame), and the OS composition is interrupted.
     /// An editor that shows no marked text leaves it `false`, so the OS composes for it until the commit.
-    pub shows_marked: bool,
+    pub(in crate) shows_marked: bool,
     /// Whether undo and redo have something to do; false sends them to the app command (11.3).
-    pub can_undo: bool,
+    pub(in crate) can_undo: bool,
     /// Whether redo has something to do.
-    pub can_redo: bool,
+    pub(in crate) can_redo: bool,
     /// The committed text around the caret, or why there is none, with the input-method target's epoch.
-    pub surrounding: Option<(u64, EditorSurrounding<'a>)>,
+    pub(in crate) surrounding: Option<(u64, EditorSurrounding<'a>)>,
 }
 
 pub use crate::runtime::ime::EditorSurrounding;
@@ -322,6 +328,13 @@ pub use crate::runtime::ime::EditorSurrounding;
 pub use egui::ime_context::ImeMutationStamp as ImeStamp;
 
 impl<'a> EditorState<'a> {
+    /// Reports `s` as the committed text around the caret, for the input-method target at `epoch`.
+    #[must_use]
+    pub fn surrounding(mut self, epoch: u64, s: EditorSurrounding<'a>) -> Self {
+        self.surrounding = Some((epoch, s));
+        self
+    }
+
     /// A state with no selection, no marked text and nothing to undo.
     pub const fn new(caret: Rect, lines: &'a [EditorLine<'a>], caret_at: TextPos) -> Self {
         EditorState {
@@ -335,5 +348,21 @@ impl<'a> EditorState<'a> {
             can_redo: false,
             surrounding: None,
         }
+    }
+
+    /// Reports an editor that draws the input method's marked text, `composing` while it shows some
+    /// ([`EditorState::shows_marked`]).
+    #[must_use]
+    pub const fn marked(mut self, composing: bool) -> Self {
+        self.shows_marked = true;
+        self.composing = composing;
+        self
+    }
+}
+
+impl TextLayout {
+    /// The layout's runs as the borrowed runs an editor line takes.
+    pub(in crate) fn editor_runs(&self) -> Vec<EditorRun<'_>> {
+        self.runs().iter().map(|run| EditorRun::new(run.bytes.clone(), run.rtl, &run.positions, &run.widths)).collect()
     }
 }

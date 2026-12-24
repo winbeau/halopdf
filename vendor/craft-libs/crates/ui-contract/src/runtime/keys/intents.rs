@@ -29,6 +29,16 @@ impl Intents {
         self.items.push((intent, false));
     }
 
+    /// Takes the next typed digit.
+    pub fn take_digit(&mut self) -> Option<u8> {
+        let at = self.items.iter().position(|(item, taken)| !taken && matches!(item, Intent::Digit(_)))?;
+        self.items[at].1 = true;
+        match self.items[at].0 {
+            Intent::Digit(digit) => Some(digit),
+            _ => None,
+        }
+    }
+
     /// Whether an AccessKit click names some part of the component; reads without taking.
     pub(crate) fn any_access_click(&self) -> bool {
         self.items.iter().any(|(item, taken)| {

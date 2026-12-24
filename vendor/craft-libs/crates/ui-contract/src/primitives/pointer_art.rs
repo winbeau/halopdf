@@ -7,6 +7,7 @@ mod art;
 
 use super::Mirror;
 use super::SvgIcon;
+use crate::runtime::cursor::{CursorArt, CursorBitmap, MAX_SIDE};
 use crate::runtime::env::Env;
 use crate::style::Ink;
 use crate::style::UiTokens;
@@ -17,6 +18,12 @@ use craft_i18n::Direction;
 use egui::{Color32, Pos2, Rect, Stroke, Vec2};
 use std::cell::RefCell;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+
+/// The window image of the painted pointer `cursor` at `scale` device pixels per point, rasterised from the art the
+/// ghost paints; `None` when the art does not fit a cursor image.
+pub(in crate) fn painted_image(env: &Env, cursor: &PaintedCursor, scale: f32) -> Option<CursorBitmap> {
+    pointer_art(env, cursor, false, false).rasterise(scale, MAX_SIDE)
+}
 
 /// The art of `cursor`: the hand as a fist while `closed`; with `marks_only`, a brush tip's centre cross and badge
 /// without its ring. The ghost paints it and the window's cursor image is rasterised from it, so both look the same.
@@ -182,11 +189,11 @@ fn v(point: [f32; 2]) -> Vec2 {
 /// What the pointers draw with: the art they add marks to, the mark colour, its halo, the hairline width, and whether
 /// the reading direction is right to left (marks that point along it mirror).
 pub(crate) struct Pen {
-    pub art: RefCell<Art>,
-    pub fill: Color32,
-    pub halo: Color32,
-    pub thin: f32,
-    pub rtl: bool,
+    pub(in crate) art: RefCell<Art>,
+    pub(in crate) fill: Color32,
+    pub(in crate) halo: Color32,
+    pub(in crate) thin: f32,
+    pub(in crate) rtl: bool,
 }
 
 impl Pen {

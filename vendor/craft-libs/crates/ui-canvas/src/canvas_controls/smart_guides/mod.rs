@@ -21,16 +21,16 @@ use egui::{Color32, CornerRadius, Pos2, Response, Vec2};
 #[non_exhaustive]
 pub struct SmartLine {
     /// One end of the line.
-    pub a: Point,
+    pub(in crate) a: Point,
     /// The other end of the line.
-    pub b: Point,
+    pub(in crate) b: Point,
     /// An extension from an object's edge to a distance: dashed.
-    pub extension: bool,
+    pub(in crate) extension: bool,
 }
 
 impl SmartLine {
     /// A solid line from `a` to `b`.
-    pub const fn new(a: Point, b: Point) -> Self {
+    pub(in crate) const fn new(a: Point, b: Point) -> Self {
         Self { a, b, extension: false }
     }
 
@@ -45,6 +45,13 @@ impl SmartLine {
             SmartLine::new(Point::new(x0, line.position), Point::new(x1, line.position))
         }
     }
+
+    /// The same line as a dashed extension.
+    #[must_use]
+    pub(in crate) const fn dashed(mut self) -> Self {
+        self.extension = true;
+        self
+    }
 }
 
 /// A distance of [`SmartGuides`]: a line with end caps and a label, in document coordinates.
@@ -52,14 +59,27 @@ impl SmartLine {
 #[non_exhaustive]
 pub struct Measure {
     /// One end of the distance.
-    pub a: Point,
+    pub(in crate) a: Point,
     /// The other end of the distance.
-    pub b: Point,
+    pub(in crate) b: Point,
     /// The app's text in place of the distance in the canvas's units.
-    pub label: Option<String>,
+    pub(in crate) label: Option<String>,
 }
 
 impl Measure {
+    /// The distance from `a` to `b`, labelled in the canvas's ruler units (`24 px`) along the axis it runs more
+    /// along.
+    pub(in crate) fn new(a: Point, b: Point) -> Self {
+        Self { a, b, label: None }
+    }
+
+    /// The same distance labelled `label`.
+    #[must_use]
+    pub(in crate) fn labelled(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
     /// The label: the app's, else the distance in the unit of the axis the measure runs more along.
     fn text(&self, rulers: &CanvasRulers, numbers: &Units) -> String {
         if let Some(label) = &self.label {

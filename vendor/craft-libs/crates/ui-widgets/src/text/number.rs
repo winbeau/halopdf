@@ -32,9 +32,14 @@ mod popups;
 mod rule;
 mod value;
 
-pub use rule::NumberStepper;
+pub(in crate) use rule::NumberStepper;
 use rule::{Rule, Ruled, key_scale, round_to};
-pub use value::{NumberOutput, NumberPick, NumberValue, RangeAlert};
+pub(in crate) use value::NamedOr; /*G85*/
+pub use value::NumberName; /*G85*/
+pub(in crate) use value::NumberOutput; /*G85*/
+pub use value::NumberPick; /*G85*/
+pub(in crate) use value::NumberValue; /*G85*/
+pub use value::RangeAlert; /*G85*/
 
 /// The step of an arrow press, the wheel and a scrub when the field sets none.
 const DEFAULT_STEP: f64 = 1.0;
@@ -260,7 +265,7 @@ impl<'a, V: NumberValue + 'static> NumberField<'a, V> {
     /// The caller hangs a context menu of its own on the field (`Menu::context` over its response, a unit menu): a
     /// right click opens that menu instead of the field's edit menu.
     #[must_use]
-    pub fn own_context_menu(mut self) -> Self {
+    pub(in crate) fn own_context_menu(mut self) -> Self {
         self.options.own_menu = true;
         self
     }

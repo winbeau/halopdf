@@ -22,39 +22,115 @@ pub(crate) mod testing;
 mod words;
 
 mod tool;
+mod tool_groups;
 mod tool_host;
 
-pub use crate::canvas_data::{Guide, GuideColor, GuideDrag, GuideKey, GuideLine, NavigatorOptions, NavigatorSettings, ProxyColor};
-pub use craft_behavior::{FRAME_STEP_MAX, frame_step};
-pub use crop::{CropApply, CropOutside, CropOverlay, CropShield, paint_outside};
+pub use crate::canvas_data::Guide; /*G32*/
+pub use crate::canvas_data::GuideColor; /*G32*/
+pub use crate::canvas_data::GuideDrag; /*G32*/
+pub use crate::canvas_data::GuideKey; /*G32*/
+pub use crate::canvas_data::GuideLine; /*G32*/
+pub use crate::canvas_data::NavigatorOptions; /*G32*/
+pub use crate::canvas_data::NavigatorSettings; /*G32*/
+pub use crate::canvas_data::ProxyColor; /*G32*/
+pub use craft_behavior::FRAME_STEP_MAX; /*G33*/
+pub use craft_behavior::frame_step; /*G33*/
+pub use crop::CropApply; /*G34*/
+pub use crop::CropOutside; /*G34*/
+pub use crop::CropOverlay; /*G34*/
+pub(in crate) use crop::CropOverlayOutput; /*G34*/
+pub use crop::CropScope; /*G34*/
+pub use crop::CropShield; /*G34*/
+pub(in crate) use crop::CropStyle; /*G34*/
+pub(in crate) use crop::ShieldColor; /*G34*/
+pub use crop::paint_outside; /*G34*/
 pub(crate) use march::{MARCH_SECONDS, MARCH_TICK, march_shift};
-pub use readout::readout;
-pub use space::{CanvasSpace, RulerText, canvas_space, pixel_aligned, with_canvas_space};
-pub use words::CanvasWords;
+pub use readout::ShowReadouts; /*G35*/
+pub(in crate) use readout::hud; /*G35*/
+pub use readout::readout; /*G35*/
+pub use space::CanvasSpace; /*G36*/
+pub(in crate) use space::RulerText; /*G36*/
+pub use space::canvas_space; /*G36*/
+pub use space::pixel_aligned; /*G36*/
+pub(in crate) use space::ruler_guide; /*G36*/
+pub use space::with_canvas_space; /*G36*/
+pub(in crate) use words::CanvasWords;
 
-pub use tool::{CanvasTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPointer, ToolRegion};
-pub use tool_host::{ContextRequest, ToolHost, tool_pass};
+#[doc(hidden)]
+pub use tool::tool_probe;
+pub use tool::CanvasTool; /*G37*/
+pub(in crate) use tool::NoTool; /*G37*/
+pub use tool::ToolAccess; /*G37*/
+pub use tool::ToolAction; /*G37*/
+pub(in crate) use tool::ToolAnchor; /*G37*/
+pub use tool::ToolClaims; /*G37*/
+pub use tool::ToolContext; /*G37*/
+pub use tool::ToolKey; /*G37*/
+pub use tool::ToolPointer; /*G37*/
+pub use tool::ToolRegion; /*G37*/
+pub(in crate) use tool::ViewEase; /*G37*/
+pub(in crate) use tool_groups::PickStep; /*G38*/
+pub(in crate) use tool_groups::tool_pick; /*G38*/
+pub use tool_host::ContextRequest; /*G39*/
+pub(in crate) use tool_host::ContextSource; /*G39*/
+pub use tool_host::StandInKey; /*G39*/
+pub use tool_host::ToolHost; /*G39*/
+pub(in crate) use tool_host::ToolHostResponse; /*G39*/
+pub use tool_host::ToolInput; /*G39*/
+pub(in crate) use tool_host::ToolReadout; /*G39*/
+pub(in crate) use tool_host::ViewPan; /*G39*/
+pub use tool_host::tool_pass; /*G39*/
 
 mod raster_source;
-pub use raster_source::{PixelRect, RasterSource};
+pub use raster_source::PixelRect; /*G40*/
+pub use raster_source::RasterSource; /*G40*/
 
 pub(crate) mod pasteboard;
 pub(crate) mod split;
-pub use pasteboard::{PageBorder, PageFrame, Pasteboard, PasteboardColor, PasteboardOutput};
-pub use split::{PanePress, SplitAt, SplitLayout, SplitViews, TabDropTarget};
+pub use pasteboard::PageBorder; /*G41*/
+pub use pasteboard::PageFrame; /*G41*/
+pub use pasteboard::Pasteboard; /*G41*/
+pub use pasteboard::PasteboardColor; /*G41*/
+pub use pasteboard::PasteboardOutput; /*G41*/
+pub(in crate) use pasteboard::PasteboardStyle; /*G41*/
+pub use split::PanePress; /*G42*/
+pub use split::SplitAt; /*G42*/
+pub use split::SplitLayout; /*G42*/
+pub(in crate) use split::SplitPane; /*G42*/
+pub(in crate) use split::SplitPaneAt; /*G42*/
+pub(in crate) use split::SplitStyle; /*G42*/
+pub use split::SplitViews; /*G42*/
+pub(in crate) use split::SplitViewsOutput; /*G42*/
+pub use split::TabDrop; /*G42*/
+pub use split::TabDropTarget; /*G42*/
+pub(in crate) use words::SplitWords;
 
 mod app_paint;
 pub(crate) mod raster;
 pub use app_paint::AppPaint;
-pub use raster::{DetailPlan, RasterDisplay};
+pub use raster::DetailPlan; /*G43*/
+pub use raster::Extent; /*G43*/
+pub use raster::RasterDisplay; /*G43*/
+pub(in crate) use raster::RasterDisplayOutput; /*G43*/
+pub(in crate) use raster::RasterStyle; /*G43*/
+pub(in crate) use raster::snap_to_texels; /*G43*/
 
 // l4d-space
 mod opacity_keys;
 mod snap;
-pub use rulers::{NUDGE, NUDGE_FAR};
-pub use snap::{GestureSnap, Snap, canvas_snap, snap_tolerance};
+pub use opacity_keys::OpacityDigit;
+pub use rulers::NUDGE; /*G44*/
+pub use rulers::NUDGE_FAR; /*G44*/
+pub use snap::GestureSnap; /*G45*/
+pub use snap::Snap; /*G45*/
+pub use snap::canvas_snap; /*G45*/
+pub(in crate) use snap::snap_suspended; /*G45*/
+pub(in crate) use snap::snap_tolerance; /*G45*/
 pub(crate) use space::context_menu;
-pub use space::{BackgroundPress, BodyKeys, CanvasRulers, context_click};
+pub(in crate) use space::BackgroundPress; /*G46*/
+pub use space::BodyKeys; /*G46*/
+pub(in crate) use space::CanvasRulers; /*G46*/
+pub use space::context_click; /*G46*/
 // End of l4d-space.
 
 // canvas-navigate-a
@@ -64,23 +140,69 @@ pub(crate) mod rotate;
 mod tools;
 mod zoom_motion;
 
-pub use momentary::Momentary;
-pub use navigate::{
-    Autoscroll, MiddleAutoscrollFeel, MiddleButton, NavigationOptions, PageKey, WheelAction, WheelInput, WheelNavigation, WheelScheme, pan,
-};
-pub use rotate::ViewTurn;
-pub use tools::{HandTool, LayerBounds, ViewCommands, ViewRequest, ViewTarget, ZoomTool};
+pub use momentary::Momentary; /*G47*/
+pub use momentary::MomentaryCommands; /*G47*/
+pub use momentary::MomentaryTool; /*G47*/
+pub use navigate::Autoscroll; /*G48*/
+pub(in crate) use navigate::FlickPan; /*G48*/
+pub use navigate::MiddleAutoscrollFeel; /*G48*/
+pub use navigate::MiddleButton; /*G48*/
+pub(in crate) use navigate::NavigateBar; /*G48*/
+pub(in crate) use navigate::NavigateBarOutput; /*G48*/
+pub use navigate::NavigationOptions; /*G48*/
+pub(in crate) use navigate::PageKey; /*G48*/
+pub(in crate) use navigate::WheelAction; /*G48*/
+pub(in crate) use navigate::WheelInput; /*G48*/
+pub use navigate::WheelNavigation; /*G48*/
+pub use navigate::WheelScheme; /*G48*/
+pub(in crate) use navigate::pan; /*G48*/
+pub(in crate) use rotate::RotateView; /*G49*/
+pub(in crate) use rotate::RotateViewOutput; /*G49*/
+pub(in crate) use rotate::RotateViewStyle; /*G49*/
+pub(in crate) use rotate::ViewTurn; /*G49*/
+pub use tools::HandTool; /*G50*/
+pub use tools::LayerBounds; /*G50*/
+pub use tools::RotateViewTool; /*G50*/
+pub use tools::ViewCommands; /*G50*/
+pub use tools::ViewRequest; /*G50*/
+pub use tools::ViewTarget; /*G50*/
+pub use tools::ZoomTool; /*G50*/
+pub(in crate) use zoom_motion::HoldZoom; /*G51*/
+pub(in crate) use zoom_motion::ZoomAnimation; /*G51*/
+pub(in crate) use zoom_motion::ZoomDrag; /*G51*/
+pub(in crate) use zoom_motion::easing_view; /*G51*/
 
 pub(crate) mod rulers;
 pub(crate) mod scrollbars;
-pub use rulers::{Rulers, RulersOutput};
-pub use scrollbars::CanvasScrollbars;
+pub use rulers::INCH_EIGHTHS; /*G52*/
+pub use rulers::INCH_SIXTEENTHS; /*G52*/
+pub use rulers::LABEL_STEP_MIN; /*G52*/
+pub(in crate) use rulers::RulerCommands; /*G52*/
+pub(in crate) use rulers::RulerMargins; /*G52*/
+pub(in crate) use rulers::RulerPart; /*G52*/
+pub(in crate) use rulers::RulerTick; /*G52*/
+pub use rulers::Rulers; /*G52*/
+pub(in crate) use rulers::RulersOutput; /*G52*/
+pub use rulers::StepLadder; /*G52*/
+pub use rulers::TickRule; /*G52*/
+pub use scrollbars::CanvasScrollbars; /*G53*/
+pub(in crate) use scrollbars::CanvasScrollbarsOutput; /*G53*/
 
 // canvas-navigator-a
 pub(crate) mod navigator;
-pub use navigator::{Navigator, NavigatorPreview, NavigatorZoomRow};
+pub use navigator::Navigator; /*G54*/
+pub(in crate) use navigator::NavigatorCommands; /*G54*/
+pub(in crate) use navigator::NavigatorOutput; /*G54*/
+pub use navigator::NavigatorPreview; /*G54*/
+pub use navigator::NavigatorZoomRow; /*G54*/
+pub(in crate) use navigator::NavigatorZoomRowOutput; /*G54*/
+pub(in crate) use navigator::preview_rect; /*G54*/
+pub(in crate) use navigator::proxy_quad; /*G54*/
+pub(in crate) use navigator::view_center_for; /*G54*/
+pub(in crate) use navigator::zoom_to_document_rect; /*G54*/
 // End of canvas-navigator-a.
 // l4e-navprev
+pub(in crate) use navigator::NavigatorStyle;
 // End of l4e-navprev.
 // The Navigator panel pattern; `patterns::canvas` re-exports it.
 #[doc(hidden)]
@@ -353,6 +475,32 @@ impl<'a> Canvas<'a> {
     pub fn view(mut self, view: impl Into<Bind<'a, CanvasView>>) -> Self {
         self.view = Some(view.into());
         self.props.scroll_owner = true;
+        self
+    }
+
+    /// Eases from `from`, the view the app drew last, to the view given this pass, as the canvas eases its own zoom
+    /// commands: an app's zoom step made outside the canvas (a menu row, a Zoom tool click before the app's tools run
+    /// on the tool host). `anchor` keeps a document point under a screen point along the way. With Animated Zoom off,
+    /// or when the wheel or a pan moves the view in the same pass, the view jumps.
+    #[must_use]
+    pub fn ease_from(mut self, from: CanvasView, anchor: Option<(Point, Pos2)>) -> Self {
+        self.ease = Some(Steer::Ease { from, anchor });
+        self
+    }
+
+    /// The app moved the view itself since its last pass (a pan of its own): an ease running stops at the view given
+    /// this pass, as for a pan of the canvas's own.
+    #[must_use]
+    pub fn jumped(mut self) -> Self {
+        self.ease = Some(Steer::Stop);
+        self
+    }
+
+    /// Leaves the view commands to the instance around the canvas that owns its view (a full-window dialog's): the
+    /// canvas is no instance of them, so the chords reach that instance while the canvas has the focus.
+    #[must_use]
+    pub(crate) fn outer_view_commands(mut self) -> Self {
+        self.props.command_scope = None;
         self
     }
 
@@ -694,6 +842,17 @@ impl<'a> Canvas<'a> {
         self
     }
 
+    /// Measures the document's axes in `x` and `y`, counted from the zero point of the [`Rulers`] given to
+    /// [`with_rulers`](Self::with_rulers) (the document's origin without them). The rulers, the guides and the
+    /// measures of the body read the units and the zero from the canvas's [`CanvasSpace`], so the app states the zero
+    /// once. A canvas that publishes none measures in pixels from the document's origin. Whether the strips show, and
+    /// so where the view lies, is [`with_rulers`](Self::with_rulers).
+    #[must_use]
+    pub(in crate) fn rulers(mut self, x: RulerText, y: RulerText) -> Self {
+        self.rulers = Some(CanvasRulers::new(x, y, Point::ZERO));
+        self
+    }
+
     /// The space the body and the tool see in this pass; `caps_lock` is whether Caps Lock is on in it.
     fn space(&self, id: egui::Id, pixels_per_point: f32, background: BackgroundPress, caps_lock: bool) -> Option<CanvasSpace> {
         let (shown, target, easing, keys, wheel, zoom_anchor) = match self.settled {
@@ -809,7 +968,7 @@ pub struct CanvasOutput {
     /// The mark of a running middle-button autoscroll, for captures.
     pub autoscroll: Option<Pos2>,
     /// What the rulers given to [`Canvas::with_rulers`] reported in this pass.
-    pub rulers: Option<RulersOutput>,
+    pub(in crate) rulers: Option<RulersOutput>,
 }
 
 impl CanvasOutput {
@@ -832,13 +991,13 @@ impl CanvasOutput {
 #[non_exhaustive]
 pub struct ToolPass {
     /// The canvas's id, which keys the host's state.
-    pub id: egui::Id,
+    pub(in crate) id: egui::Id,
     /// The canvas's rect.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// The press on the background part, as [`CanvasOutput::press`].
     pub press: PressState,
     /// The view on screen and the interface scale, for a canvas given a view. The host hands it to the tool.
-    pub space: Option<CanvasSpace>,
+    pub(in crate) space: Option<CanvasSpace>,
     /// The canvas's view of this pass, when it differs from the view the app gave, as [`CanvasOutput::view`].
     pub view: Option<CanvasView>,
     pub(crate) snap: Option<Snap>,

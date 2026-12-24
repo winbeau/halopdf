@@ -20,14 +20,14 @@ pub struct InstallSpec {
     /// The platform and what it offers; `runtime::windows` owns it from install on.
     pub shell_info: ShellInfo,
     /// The OS services the window host reads in `set_input`.
-    pub window_system: Arc<dyn WindowSystem>,
+    pub(in crate) window_system: Arc<dyn WindowSystem>,
     /// Where viewport mounts keep their window placement; none keeps placement in memory only.
-    pub placement: Option<Arc<Mutex<Store>>>,
+    pub(in crate) placement: Option<Arc<Mutex<Store>>>,
     /// The end hook's ghost-layer painter, called once per pass. The runtime names no contract type, so it
     /// holds an erased function; `craft_ui::install` fills it with the overlay host's painter.
-    pub frame_layers: Option<fn(&Context)>,
+    pub(in crate) frame_layers: Option<fn(&Context)>,
     /// The app's style replacements, frozen at install.
-    pub looks: StyleReplacements,
+    pub(in crate) looks: StyleReplacements,
     /// The frame decided for the root window; `runtime::windows` takes its chrome and captions and keeps the
     /// caption layout current on focus gain.
     pub frame: Option<Decision>,
@@ -35,30 +35,37 @@ pub struct InstallSpec {
     /// which answers only the colour scheme egui's integration reports; a host passes one it started.
     pub system: SystemReader,
     /// The modifiers the wheel zooms and scrolls sideways with, written to egui's input options at install.
-    pub wheel: WheelModifiers,
+    pub(in crate) wheel: WheelModifiers,
     /// The app id every OS window carries (dock icon, Wayland compositor rules); empty carries none.
-    pub app_id: String,
+    pub(in crate) app_id: String,
     /// The tablet readings the pointer feed pairs with each pointer move; none reports no pen.
-    pub pen: Option<PenSource>,
+    pub(in crate) pen: Option<PenSource>,
     /// Whether the stories' command sets (`#[command(story)]`) load: the gallery and the story fixtures show
     /// stories, an app does not, so a story's keys never reach an app's keymap.
-    pub stories: bool,
+    pub(in crate) stories: bool,
     /// The clipboard the host installs (system, browser event, memory); without one the runtime uses
     /// `Clipboard::new(EguiClipboard)`.
-    pub clipboard: Option<craft_platform::clipboard::Clipboard>,
+    pub(in crate) clipboard: Option<craft_platform::clipboard::Clipboard>,
     /// Where the context's background work (document faces, texture loads) runs while no host is installed; none
     /// runs it on `craft_host::default_jobs()`. A host's jobs come first.
-    pub jobs: Option<Arc<dyn Jobs>>,
+    pub(in crate) jobs: Option<Arc<dyn Jobs>>,
 }
 
 /// The modifiers the mouse wheel zooms and scrolls sideways with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct WheelModifiers {
+pub(in crate) struct WheelModifiers {
     /// Held with the wheel, the wheel zooms.
-    pub zoom: egui::Modifiers,
+    pub(in crate) zoom: egui::Modifiers,
     /// Held with the wheel, a vertical wheel scrolls sideways.
-    pub sideways: egui::Modifiers,
+    pub(in crate) sideways: egui::Modifiers,
+}
+
+impl WheelModifiers {
+    /// The wheel zooms with `zoom` held and scrolls sideways with `sideways` held.
+    pub(in crate) const fn new(zoom: egui::Modifiers, sideways: egui::Modifiers) -> Self {
+        Self { zoom, sideways }
+    }
 }
 
 impl Default for WheelModifiers {
@@ -69,7 +76,7 @@ impl Default for WheelModifiers {
 
 impl InstallSpec {
     /// A spec for `shell_info` and `window_system`, with no ghost-layer painter.
-    pub fn new(shell_info: ShellInfo, window_system: Arc<dyn WindowSystem>) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(shell_info: ShellInfo, window_system: Arc<dyn WindowSystem>) -> Self {
         InstallSpec {
             shell_info,
             window_system,
@@ -88,7 +95,7 @@ impl InstallSpec {
     }
 
     /// Runs the context's background work on `jobs` while no host is installed.
-    pub fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
+    pub(in crate) fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
         self.jobs = Some(jobs);
         self
     }
@@ -111,14 +118,26 @@ impl InstallSpec {
         self
     }
 
+    /// Sets the app's style replacements.
+    pub(in crate) fn looks(mut self, looks: impl Into<StyleReplacements>) -> Self {
+        self.looks = looks.into();
+        self
+    }
+
     /// Sets the reader of the OS's appearance; the host starts it (`SystemReader::start`) with a wake that repaints.
-    pub fn system(mut self, reader: SystemReader) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn system(mut self, reader: SystemReader) -> Self {
         self.system = reader;
         self
     }
 
+    /// Sets the modifiers the wheel zooms and scrolls sideways with.
+    pub(in crate) fn wheel(mut self, modifiers: WheelModifiers) -> Self {
+        self.wheel = modifiers;
+        self
+    }
+
     /// Sets the root window's decided frame (`craft_window::policy::decide_for`).
-    pub fn frame(mut self, decision: Decision) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn frame(mut self, decision: Decision) -> Self {
         self.frame = Some(decision);
         self
     }
@@ -129,8 +148,14 @@ impl InstallSpec {
         self
     }
 
+    /// Sets the tablet source the pointer feed reads.
+    pub fn pen(mut self, source: PenSource) -> Self {
+        self.pen = Some(source);
+        self
+    }
+
     /// Sets the end hook's ghost-layer painter.
-    pub fn frame_layers(mut self, painter: Option<fn(&Context)>) -> Self {
+    pub(in crate) fn frame_layers(mut self, painter: Option<fn(&Context)>) -> Self {
         self.frame_layers = painter;
         self
     }

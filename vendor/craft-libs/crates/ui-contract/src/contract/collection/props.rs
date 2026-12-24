@@ -42,12 +42,12 @@ pub enum DeleteTarget {
 #[non_exhaustive]
 pub struct ReorderRule {
     /// The held key that turns a drag into a copy (8.4); `None`: a drag only moves.
-    pub copy: Option<CopyKeys>,
+    pub(in crate) copy: Option<CopyKeys>,
     /// In a tree, a drop or a stacking-key move may land inside a group, and `ReorderMove::parent` names the group. A row
     /// that `has_children` is a group; an open group without visible children takes items through the middle of its row.
-    pub into_groups: bool,
+    pub(in crate) into_groups: bool,
     /// The key scheme that reorders the collection's items; default `Stacking`.
-    pub keys: ReorderKeys,
+    pub(in crate) keys: ReorderKeys,
 }
 
 impl ReorderRule {
@@ -185,39 +185,39 @@ impl RowHeight {
 #[non_exhaustive]
 pub struct CollectionProps {
     /// What can be selected.
-    pub select: SelectMode,
+    pub(in crate) select: SelectMode,
     /// Whether and how items reorder.
-    pub reorder: Option<ReorderRule>,
+    pub(in crate) reorder: Option<ReorderRule>,
     /// The item step runs rename through `Collection::rename_editor`.
-    pub rename: bool,
+    pub(in crate) rename: bool,
     /// A double click on this column of a renamable item opens its rename editor instead of activating it.
-    pub rename_column: Option<ColumnKey>,
+    pub(in crate) rename_column: Option<ColumnKey>,
     /// A plain click on the label of the only selected item, with no second click within the double-click interval,
     /// opens its rename editor (Finder and Bridge on a tile's caption).
-    pub slow_click_rename: bool,
+    pub(in crate) slow_click_rename: bool,
     /// Empty: no columns and no header row.
     pub columns: Vec<ColumnSpec>,
     /// The sorted column and direction; `None` while the rows are unsorted.
-    pub sort: Option<ColumnSort>,
+    pub(in crate) sort: Option<ColumnSort>,
     /// The text of the empty state.
-    pub empty: Option<Label>,
+    pub(in crate) empty: Option<Label>,
     /// What activates an item with the pointer; Enter always activates the lead.
-    pub activate: ActivateOn,
+    pub(in crate) activate: ActivateOn,
     /// Odd rows carry `RowState.striped`.
-    pub striped: bool,
+    pub(in crate) striped: bool,
     /// A press on the empty space below the rows empties the selection. Off: only a key or a press on an item
     /// changes it, so a history list keeps its mark.
-    pub allow_empty: bool,
+    pub(in crate) allow_empty: bool,
     /// Where the lead starts.
-    pub lead_on_open: LeadOnOpen,
+    pub(in crate) lead_on_open: LeadOnOpen,
     /// What the pointer moving over the rows changes: the lead, and for some lists the selection too.
-    pub hover_lead: HoverLead,
+    pub(in crate) hover_lead: HoverLead,
     /// The arrow keys select the row they move the lead to. Off: they move the lead only, and Space, Enter or a click
     /// selects it (a swatch table, a tab strip, a preset browser); Enter then activates it as well.
-    pub arrows_select: bool,
+    pub(in crate) arrows_select: bool,
     /// A primary press moves key focus to the collection. Off: a press picks and activates and focus stays where it
     /// is, for a popup list whose opener keeps focus.
-    pub focus_on_press: bool,
+    pub(in crate) focus_on_press: bool,
     /// Identifies the set the rows are, where it can change while the collection is shown: the lead starts over when
     /// it differs from the last pass's. Completion candidates, which are new rows at every keystroke.
     pub rows_stamp: Option<u64>,
@@ -225,73 +225,73 @@ pub struct CollectionProps {
     pub space: SpaceAction,
     /// Typed letters move the lead to the next item whose text starts with them. Off: they stay shortcut candidates,
     /// so single-letter tool keys keep working while a list has focus. On for popup lists and pickers.
-    pub type_ahead: bool,
+    pub(in crate) type_ahead: bool,
     /// The arrow keys wrap from the last item to the first and back (a command palette's list).
-    pub arrows_wrap: bool,
+    pub(in crate) arrows_wrap: bool,
     /// The header row shows when a column has a header text. Off: the columns lay the rows out and no header row is built.
-    pub header: bool,
+    pub(in crate) header: bool,
     /// Typed digits reach the collection's own `update` as `Intent::Digit` (rating keys); other typed text stays
     /// type-ahead.
-    pub digit_keys: bool,
+    pub(in crate) digit_keys: bool,
     /// A plain click on a row asks for its menu as a secondary click does: `CollectionEvent::ContextMenu`.
-    pub menu_on_click: bool,
+    pub(in crate) menu_on_click: bool,
     /// Who takes the arrow keys.
-    pub item_keys: ItemKeys,
+    pub(in crate) item_keys: ItemKeys,
     /// A drag from empty space draws a marquee that selects the items it sweeps.
-    pub marquee: bool,
+    pub(in crate) marquee: bool,
     /// Delete and Backspace at the lead report `CollectionEvent::Delete`.
-    pub deletable: bool,
+    pub(in crate) deletable: bool,
     /// Where a deletable collection takes Delete and Backspace.
-    pub delete_target: DeleteTarget,
+    pub(in crate) delete_target: DeleteTarget,
     /// Maps a row drag to the payload that other drop targets take (8.4). A map starts row drags by itself, with or
     /// without a reorder rule.
-    pub drag_payload: Option<DragPayload>,
+    pub(in crate) drag_payload: Option<DragPayload>,
     /// The count word the drag badge shows for the dragged items, one item included ("1 page", "3 pages"); `None`
     /// shows the number of items for several and the item's text for one.
-    pub drag_count: Option<Counted>,
+    pub(in crate) drag_count: Option<Counted>,
     /// Whether a row drag shows its badge by the pointer. Off, the drag carries no preview.
-    pub drag_badge: bool,
+    pub(in crate) drag_badge: bool,
     /// The collection takes the full height of its rows and owns no scroll, so it can sit inside a scrolling page:
     /// every row is built, the wheel and the keys that move past an end act on the page's scroll owner, and moving
     /// the lead scrolls the page to keep the row in view. For short collections only; a long one keeps its own
     /// scroll and is shown outside a scrolling body (16.3).
-    pub natural_height: bool,
+    pub(in crate) natural_height: bool,
     /// The least number of rows the collection is tall: rows it does not have count the row height, so an empty
     /// collection stays a target of its size.
-    pub min_rows: u16,
+    pub(in crate) min_rows: u16,
     /// The most rows the collection shows: past them it is as tall as its first `max_rows` rows and scrolls them. It
     /// owns that scroll inside a scrolling body too, since its height is bounded and the wheel passes on at its ends.
-    pub max_rows: Option<u16>,
+    pub(in crate) max_rows: Option<u16>,
     /// How tall the rows are.
     pub row_height: RowHeight,
     /// A Cmd/Ctrl click on an item, on its own area or a part that picks it, is a command on the item, not a pick: the
     /// selection stays and the release reports `CollectionEvent::CommandClick`.
-    pub command_click: bool,
+    pub(in crate) command_click: bool,
     /// The distance one wheel notch scrolls the rows; unset, the default notch.
-    pub notch: Option<Notch>,
+    pub(in crate) notch: Option<Notch>,
     /// What a middle press does: pan or latched auto-scroll.
-    pub middle_button: MiddleButton,
+    pub(in crate) middle_button: MiddleButton,
     /// Only a primary press picks an item: a secondary click asks for the item's menu and leaves the selection, and a
     /// middle press picks nothing. Off, every button's press picks the item under it.
-    pub primary_picks: bool,
+    pub(in crate) primary_picks: bool,
     /// Flip the direction of middle-button pan and auto-scroll.
-    pub invert_middle: bool,
+    pub(in crate) invert_middle: bool,
     /// The axis the rows overflow along. A collection owns the scroll along it, so it sits only in a scrolling body
     /// that does not scroll along it too: a strip of tabs (`Axis::X`) sits in a page that scrolls vertically.
-    pub overflow: Axis,
+    pub(in crate) overflow: Axis,
     /// The collection's items are pages: Ctrl+Tab and Ctrl+Shift+Tab (and the platform's other page-switch keys) move
     /// the lead and the selection to the next and previous item, wrapping at the ends.
-    pub pages: bool,
+    pub(in crate) pages: bool,
     /// The key of the current item (the page a document shows, the slide on screen). It is not the lead or the
     /// selection: the item shows the current mark and its access node reports itself as the current one of its set.
-    pub current: Option<Arc<dyn Any + Send + Sync>>,
+    pub(in crate) current: Option<Arc<dyn Any + Send + Sync>>,
     /// The selection is a pick kept beside the current item (Acrobat's Pages panel): a plain click on an item moves
     /// the lead there and empties the selection, and Cmd/Ctrl- and Shift-clicks pick without moving the lead, counting
     /// the current item as picked while nothing is. Off, a plain click selects the item it lands on.
-    pub picks_beside_current: bool,
+    pub(in crate) picks_beside_current: bool,
     /// While a drag whose payload is neither the collection's own nor one of its drop kinds rests over an item that is
     /// not selected, the item becomes the lead and the selection in that pass.
-    pub select_under_drag: bool,
+    pub(in crate) select_under_drag: bool,
 }
 
 type Payload = Arc<dyn Any + Send + Sync>;
@@ -302,13 +302,13 @@ type PayloadMap = Arc<dyn Fn(&dyn Any) -> Option<Payload> + Send + Sync>;
 /// beside the `ListDrag`, so one drag and one ghost serve the collection's own reorder and the targets of `P`. A row
 /// the map gives `None` for carries no payload: without a reorder rule it does not drag at all.
 #[derive(Clone)]
-pub struct DragPayload {
+pub(in crate) struct DragPayload {
     map: PayloadMap,
 }
 
 impl DragPayload {
     /// The payload `map` makes of a drag of the collection whose keys are `K`; `None` for a row that carries none.
-    pub fn new<K: 'static, P: Send + Sync + 'static>(map: impl Fn(&ListDrag<K>) -> Option<P> + Send + Sync + 'static) -> Self {
+    pub(in crate) fn new<K: 'static, P: Send + Sync + 'static>(map: impl Fn(&ListDrag<K>) -> Option<P> + Send + Sync + 'static) -> Self {
         DragPayload {
             map: Arc::new(move |drag| {
                 let payload: Arc<dyn Any + Send + Sync> = Arc::new(map(drag.downcast_ref::<ListDrag<K>>()?)?);

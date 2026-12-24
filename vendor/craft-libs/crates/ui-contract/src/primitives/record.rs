@@ -9,16 +9,16 @@ use egui::Id;
 #[doc(hidden)]
 pub struct PaintRecord {
     /// A face dropped its label, as a compact group level drops an inline one: the label is no tooltip text.
-    pub label_dropped: bool,
+    pub(in crate) label_dropped: bool,
     /// The full text of the first elided run, shown as the tooltip and accessible name when no tooltip is set.
-    pub elided: Option<String>,
+    pub(in crate) elided: Option<String>,
     /// The screen y of the first text's baseline; step 17 turns it into a distance from the component's top, which
     /// `LabelColumn` aligns a row label to next frame.
-    pub baseline: Option<f32>,
+    pub(in crate) baseline: Option<f32>,
     /// The faces painted this frame.
-    pub faces: Vec<FaceRecord>,
+    pub(in crate) faces: Vec<FaceRecord>,
     /// Child edits adopted with `cx.adopt`, read at step 15.
-    pub adopted: Vec<Adopted>,
+    pub(in crate) adopted: Vec<Adopted>,
     /// The corners of the component's surface, which a faded component's veil takes; square without a surface.
     pub(crate) surface_radius: egui::CornerRadius,
     /// Where a faded component's veil sits in its layer's paint list, so a later paint range of the component moves
@@ -28,7 +28,7 @@ pub struct PaintRecord {
 
 /// An adopted child event with its value type erased, queued in the paint record and read back at step 15.
 #[doc(hidden)]
-pub struct Adopted(Box<dyn std::any::Any>);
+pub(in crate) struct Adopted(Box<dyn std::any::Any>);
 
 impl Adopted {
     pub(crate) fn new<T: 'static>(event: EditEvent<T>) -> Self {
@@ -51,25 +51,25 @@ impl std::fmt::Debug for Adopted {
 /// sub-node from it.
 #[derive(Debug, Clone, PartialEq)]
 #[doc(hidden)]
-pub struct FaceRecord {
+pub(in crate) struct FaceRecord {
     /// The part the face looks for.
-    pub part: PartRef,
+    pub(in crate) part: PartRef,
     /// The instance's resolved label, the full text when elided.
     pub name: String,
     /// The face's value flags.
-    pub flags: crate::style::Flags,
+    pub(in crate) flags: crate::style::Flags,
     /// The face's role.
-    pub role: crate::runtime::access::Role,
+    pub(in crate) role: crate::runtime::access::Role,
     /// The face's numeric value, from its `access`.
-    pub numeric: Option<crate::runtime::access::Numeric>,
+    pub(in crate) numeric: Option<crate::runtime::access::Numeric>,
     /// The face's explicit expanded state, `false` when closed.
-    pub expanded: Option<bool>,
+    pub(in crate) expanded: Option<bool>,
     /// Whether the face is enabled: a disabled face makes its part's sub-node disabled.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// The screen y of the face's first text baseline, which the composite's record takes when it has none yet.
-    pub baseline: Option<f32>,
+    pub(in crate) baseline: Option<f32>,
     /// The face's value text, from its `access`; step 16 gives it to the part's sub-node.
-    pub value: Option<String>,
+    pub(in crate) value: Option<String>,
     /// The face's colour, from its `access`; step 16 gives it to the part's sub-node.
     pub color: Option<craft_theme::Srgba>,
 }

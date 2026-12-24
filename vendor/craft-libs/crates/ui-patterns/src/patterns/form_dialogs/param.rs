@@ -2,6 +2,8 @@
 //! [`Param::parse_list`] builds a list from a spec string, and the requests a row can make of its host
 //! (`runtime::requests`) are plain values.
 
+mod parse;
+
 use super::fields::{DialogFields, FieldValue};
 use crate::contract::{Politeness, Show as _};
 use crate::display::{Shade, Text};
@@ -220,6 +222,12 @@ impl ParamKind {
         ParamKind::Angle { default, min: -180.0, max: 180.0, decimals: 1 }
     }
 
+    /// An angle dial with its field over `min` to `max` degrees at `decimals` digits: Global Light's -360 to 360 in
+    /// whole degrees. A range wider than a turn does not wrap, so 180 stays 180.
+    pub fn angle_in(min: f64, max: f64, default: f64, decimals: u32) -> Self {
+        ParamKind::Angle { default, min, max, decimals }
+    }
+
     /// A colour the host's picker chooses.
     pub fn color(default: Option<[f32; 3]>) -> Self {
         ParamKind::Color { default }
@@ -230,13 +238,38 @@ impl ParamKind {
         ParamKind::Grid { cells, default }
     }
 
+    /// A point in percent of the image.
+    pub(in crate) fn point(default: [f64; 2]) -> Self {
+        ParamKind::Point { default }
+    }
+
+    /// A channel by index, shown by name.
+    pub(in crate) fn channel(names: Vec<String>, default: usize) -> Self {
+        ParamKind::Channel { names, default }
+    }
+
     /// A text field.
     pub fn text(default: impl Into<String>) -> Self {
         ParamKind::Text { default: default.into() }
     }
 
+    /// A number that a check box switches on.
+    pub fn optional_number(min: f64, max: f64, default: Option<f64>, initial: f64, decimals: u32) -> Self {
+        ParamKind::OptionalNumber { min, max, default, initial, decimals }
+    }
+
+    /// A select of blend `modes` with their keys; `default` is the id of the mode shown at first.
+    pub fn blend(modes: Vec<(BlendKeyEntry<String>, Label)>, default: Option<String>) -> Self {
+        ParamKind::Blend { modes, default }
+    }
+
+    /// A pattern chosen from the dialog's pattern list; `default` is the id shown at first.
+    pub fn pattern(default: Option<String>) -> Self {
+        ParamKind::Pattern { default }
+    }
+
     /// Fields per row of a [`ParamKind::Grid`] of `cells`: `round(sqrt(cells))`, at least 1.
-    pub fn grid_side(cells: usize) -> usize {
+    pub(in crate) fn grid_side(cells: usize) -> usize {
         ((cells as f32).sqrt().round() as usize).max(1)
     }
 
@@ -327,7 +360,7 @@ pub struct CustomRow {
 
 impl CustomRow {
     /// Wraps `draw`, which draws the row and edits the values it owns through the [`DialogFields`].
-    pub fn new(draw: impl Fn(&mut Ui, &mut DialogFields, &mut CustomContext) -> Response + Send + Sync + 'static) -> Self {
+    pub(in crate) fn new(draw: impl Fn(&mut Ui, &mut DialogFields, &mut CustomContext) -> Response + Send + Sync + 'static) -> Self {
         Self { draw: Arc::new(draw), opens_with: None, companions: Vec::new() }
     }
 
@@ -370,6 +403,11 @@ impl CustomContext {
     /// The context of a row labelled `title`.
     pub(crate) fn new(title: Label, canvas: Option<egui::Id>) -> Self {
         CustomContext { title, request: None, canvas, eyedropper: None, sampling: false, action: None }
+    }
+
+    /// Arms the host's eyedropper for the colour under `request.key`, as a colour row's dropper toggle does.
+    pub(in crate) fn arm_eyedropper(&mut self, request: EyedropperRequest) {
+        self.eyedropper = Some(request);
     }
 
     /// Whether the row's dropper samples now: `true` while the row wants canvas presses to pick colours.
@@ -421,14 +459,14 @@ impl CustomContext {
 #[non_exhaustive]
 pub struct NumberUnit {
     /// What the form result carries as the chosen unit (`"ppi"`).
-    pub id: String,
+    pub(in crate) id: String,
     /// The kind of unit the number is read and shown in. The units of one row have different kinds.
-    pub kind: UnitKind,
+    pub(in crate) kind: UnitKind,
     /// The name in the unit menu (`"pixels/inch"`).
-    pub label: Label,
+    pub(in crate) label: Label,
     /// How many base units one of this unit is: the base value is the shown value times `factor` (pixels/cm is `2.54`
     /// over a base of pixels/inch). Must be positive and finite.
-    pub factor: f64,
+    pub(in crate) factor: f64,
 }
 
 impl NumberUnit {
@@ -524,7 +562,7 @@ struct RowTexts {
 /// When a row takes input.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub enum Enable {
+pub(in crate) enum Enable {
     /// Always.
     #[default]
     Always,
@@ -545,18 +583,18 @@ pub struct Param {
     /// Which control edits the value, and its default.
     pub kind: ParamKind,
     /// Shown after the number (`px`, `%`, `°`); formats through the locale.
-    pub unit: Option<UnitKind>,
+    pub(in crate) unit: Option<UnitKind>,
     /// When the row takes input: always, while `fields[key]` equals one of the values, or never.
-    pub enable: Enable,
+    pub(in crate) enable: Enable,
     /// The row is shown only while every condition holds: `fields[key]` equals the value ([`Param::visible_when`]). A
     /// hidden row takes no space; its value stays in the fields and in the result.
-    pub visible_when: Vec<(String, FieldValue)>,
+    pub(in crate) visible_when: Vec<(String, FieldValue)>,
     /// Whether the row is shown at all, whatever the values ([`Param::shown`]): what decides it lies outside the
     /// values, such as what a host's job found. A hidden row takes no space; its value stays in the fields and in the
     /// result.
-    pub shown: bool,
+    pub(in crate) shown: bool,
     /// A Browse button after a [`ParamKind::Text`] field.
-    pub browse: Option<PathKind>,
+    pub(in crate) browse: Option<PathKind>,
     /// The hint and tooltip, boxed so rows without them stay small.
     texts: Option<Box<RowTexts>>,
     /// The named options, boxed for the same reason.
@@ -587,6 +625,15 @@ impl Param {
         Self::new(key, label, kind)
     }
 
+    /// Whether a [`Param::files`] row picks one folder instead of files.
+    #[must_use]
+    pub fn folder_mode(mut self, on: bool) -> Self {
+        if let ParamKind::Files { folder_mode, .. } = &mut self.kind {
+            *folder_mode = on;
+        }
+        self
+    }
+
     /// The paths of the documents already open, which a [`Param::files`] row offers to add.
     #[must_use]
     pub fn open_files(mut self, paths: Vec<PathBuf>) -> Self {
@@ -596,8 +643,15 @@ impl Param {
         self
     }
 
+    /// Shows the options `ids` of a choice row disabled.
+    #[must_use]
+    pub fn disabled_options(mut self, ids: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.options.get_or_insert_default().disabled_options = ids.into_iter().map(Into::into).collect();
+        self
+    }
+
     /// Whether the option `id` of a choice row takes a pick.
-    pub fn option_enabled(&self, id: &str) -> bool {
+    pub(in crate) fn option_enabled(&self, id: &str) -> bool {
         self.options.as_deref().is_none_or(|options| !options.disabled_options.iter().any(|disabled| disabled == id))
     }
 
@@ -641,6 +695,13 @@ impl Param {
         self
     }
 
+    /// Gives a choice row's select a search field.
+    #[must_use]
+    pub(in crate) fn searchable(mut self) -> Self {
+        self.options.get_or_insert_default().searchable = true;
+        self
+    }
+
     /// Draws a separator line before the option at `index` in a choice row's open list, between two groups of options
     /// (standard and custom paper sizes). Repeat the call for each group start. An `index` of 0, or past the last
     /// option, draws nothing: a separator sits between options.
@@ -650,6 +711,15 @@ impl Param {
         if !separated.contains(&index) {
             separated.push(index);
         }
+        self
+    }
+
+    /// The keys of the rows that depend on this one (Match Color's source layer on its source document): changing this
+    /// row's value to a different one, through the row, automation (`set_param_field`) or a host answer, removes them,
+    /// so those rows start over from their default. Setting the value it holds keeps them.
+    #[must_use]
+    pub fn resets(mut self, keys: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.options.get_or_insert_default().resets.extend(keys.into_iter().map(Into::into));
         self
     }
 
@@ -753,6 +823,20 @@ impl Param {
         Self::new(key, Label::Empty, ParamKind::Section)
     }
 
+    /// A number row with a unit menu after the field. `base` is the value in base units; the field shows
+    /// `base / factor` of the chosen unit, and an edit stores `shown * factor`. The first of `units` is chosen at
+    /// first (see [`Param::default_unit`]).
+    ///
+    /// The result holds the base-unit value under the row's key and the chosen unit's [`id`](NumberUnit::id) as text
+    /// under [`Param::unit_key`] (`"{key}.unit"`). [`Param::bounds`] are in base units. Both keys are remembered with
+    /// the form.
+    pub(in crate) fn number_with_units(key: impl Into<String>, label: impl Into<Label>, base: f64, step: f64, decimals: u32, units: Vec<NumberUnit>) -> Self {
+        let key = key.into();
+        let mut param = Self::number(key.clone(), label, base, step, decimals);
+        param.options.get_or_insert_default().units = Some(UnitChoices { units, key: format!("{key}.unit"), initial: 0, shared: false });
+        param
+    }
+
     /// A number row shown in the unit another row chooses: `units_key` is the key of a choice row whose options are the
     /// ids of `units`, so several number rows follow one menu. The value and its conversion are those of
     /// [`Param::number_with_units`]; the row draws no unit menu of its own and stores no unit key.
@@ -768,6 +852,18 @@ impl Param {
         let mut param = Self::number(key, label, base, step, decimals);
         param.options.get_or_insert_default().units = Some(UnitChoices { units, key: units_key.into(), initial: 0, shared: true });
         param
+    }
+
+    /// The unit of a [`Param::number_with_units`] row that is chosen when the form opens; an id the row does not have
+    /// leaves the first.
+    #[must_use]
+    pub(in crate) fn default_unit(mut self, id: &str) -> Self {
+        if let Some(choices) = self.options.get_or_insert_default().units.as_mut()
+            && let Some(at) = choices.units.iter().position(|unit| unit.id == id)
+        {
+            choices.initial = at;
+        }
+        self
     }
 
     /// The key a [`Param::number_with_units`] row stores its chosen unit's id under: `"{key}.unit"`.
@@ -823,6 +919,13 @@ impl Param {
         self
     }
 
+    /// Shows a [`ParamKind::Text`] row's text in the monospace face.
+    #[must_use]
+    pub fn mono(mut self) -> Self {
+        self.options.get_or_insert_default().mono = true;
+        self
+    }
+
     /// A [`ParamKind::Text`] row selects its whole text when it takes the focus, so typing replaces it (a Rename
     /// dialog opening on the name); by default the caret goes to the end. Other kinds are unchanged.
     #[must_use]
@@ -861,11 +964,53 @@ impl Param {
         self
     }
 
+    /// Shows a Range row's slider in a linear popup opened from the number field.
+    #[must_use]
+    pub fn popup_slider(mut self) -> Self {
+        self.options.get_or_insert_default().popup_slider = true;
+        self
+    }
+
+    /// A Random button after the field of a [`ParamKind::Int`] row (a seed): it sets a random value within the row's
+    /// bounds (an open side is `0` or `i32::MAX`); other kinds are unchanged.
+    #[must_use]
+    pub(in crate) fn randomize(mut self) -> Self {
+        self.options.get_or_insert_default().randomize = true;
+        self
+    }
+
+    /// A pipette toggle after the colour control of a [`ParamKind::Color`] row. A press comes back as
+    /// `ParamRowsOutput::eyedropper`, and the host arms or disarms its own dropper from it; other kinds are
+    /// unchanged.
+    #[must_use]
+    pub(in crate) fn eyedropper(mut self) -> Self {
+        self.options.get_or_insert_default().eyedropper = true;
+        self
+    }
+
+    /// Arms the [`eyedropper`](Param::eyedropper) toggle of a colour row when `armed` becomes true (it opens armed if
+    /// it starts true) and disarms it when it becomes false. Only one row is armed at a time. Rows without an
+    /// eyedropper are unchanged.
+    #[must_use]
+    pub(in crate) fn armed(mut self, armed: bool) -> Self {
+        self.options.get_or_insert_default().eyedropper_armed = armed;
+        self
+    }
+
     /// For a [`Param::custom`] or [`Param::read_only_text`] row: no label, and the body spans the width of the form;
     /// other kinds are unchanged.
     #[must_use]
     pub fn full_width(mut self) -> Self {
         self.options.get_or_insert_default().full_width = true;
+        self
+    }
+
+    /// For a [`ParamKind::Range`] row: the slider asks for a short field's length and the number field is as wide as
+    /// its widest value, so the row takes its content's width rather than the form's (production's Opacity). Other
+    /// kinds and a popup slider are unchanged.
+    #[must_use]
+    pub fn short_slider(mut self) -> Self {
+        self.options.get_or_insert_default().short_slider = true;
         self
     }
 
@@ -971,6 +1116,14 @@ impl Param {
         self
     }
 
+    /// Leaves the row out of the remembered values: a choice that refers to something in the document (a depth
+    /// channel, a menu of open documents) opens from its default every time.
+    #[must_use]
+    pub(in crate) fn not_remembered(mut self) -> Self {
+        self.options.get_or_insert_default().not_remembered = true;
+        self
+    }
+
     /// Pairs this field with the next one in its section, wrapping when they cannot fit together.
     /// If only one is visible, it keeps the content width it takes in a pair.
     #[must_use]
@@ -988,6 +1141,14 @@ impl Param {
     pub fn unit(mut self, unit: UnitKind) -> Self {
         self.unit = Some(unit);
         self
+    }
+
+    /// Parses the registry notation into a list, labels from the keys in Title Case with two fixed names (`cellSize`
+    /// is `Cell Size`, `bpc` is `Black Point Compensation`;
+    /// `{"radius":0.1..1000=1,"method":"spin|zoom","monochromatic":bool,"seed":u32=0}`). Apps with their own command
+    /// registry build [`Param`]s directly.
+    pub fn parse_list(spec: &str) -> Vec<Param> {
+        parse::list(spec)
     }
 
     /// The value the row opens with: its kind's default, stored by the same rule as an edit (a Range row's
@@ -1015,7 +1176,7 @@ impl Param {
     }
 
     /// Whether the row's value is saved with the form.
-    pub fn is_remembered(&self) -> bool {
+    pub(in crate) fn is_remembered(&self) -> bool {
         !self.option().not_remembered
     }
 
@@ -1219,6 +1380,11 @@ pub(crate) fn rounded(value: f64, places: Option<u32>) -> FieldValue {
     }
 }
 
+/// An sRGB component in 0..=1 as a byte.
+pub(in crate) fn encode(component: f32) -> u8 {
+    (component.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
 /// Writes `color` into the colour parameter `key` of `params`, or into a key no parameter has when a
 /// [`Param::custom`] row can have asked for it; other keys are ignored.
 pub fn set_color_field(params: &[Param], fields: &mut DialogFields, key: &str, color: Srgba) {
@@ -1252,7 +1418,7 @@ fn keyed_text(texts: &mut Vec<(String, Label)>, id: String, text: Label) {
 }
 
 /// Fills the keys `params` have defaults for and `fields` lack, and takes the opening snapshot.
-pub fn open_fields(params: &[Param], fields: &mut DialogFields) {
+pub(in crate) fn open_fields(params: &[Param], fields: &mut DialogFields) {
     fill_defaults(params, fields);
     fields.snapshot();
 }

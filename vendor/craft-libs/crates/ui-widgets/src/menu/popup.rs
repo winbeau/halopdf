@@ -34,7 +34,7 @@ pub struct MenuStyle {
 /// are the keys', not reading order: `Prev` is the Left key, which a right-to-left bar reads as the next title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MenuStep {
+pub(in crate) enum MenuStep {
     /// The Left key.
     Prev,
     /// The Right key.
@@ -50,7 +50,7 @@ pub struct MenuOutput {
     /// How the menu closed in this pass; `None` while it stays open. Reported once for each close.
     pub closed: Option<CloseReason>,
     /// The Left or Right a top-level menu left unhandled this pass.
-    pub step: Option<MenuStep>,
+    pub(in crate) step: Option<MenuStep>,
 }
 
 impl Outcome for MenuOutput {
@@ -70,7 +70,7 @@ impl Outcome for MenuOutput {
 #[non_exhaustive]
 pub struct MenuPick<T> {
     /// The menu's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the menu closed in this pass.
     pub closed: Option<CloseReason>,
     /// The value of the entry that ran this pass.
@@ -126,6 +126,12 @@ pub fn entry_rows<T>(ui: &mut Ui, entries: &[Entry<T>]) -> Option<usize> {
         }
     }
     ran
+}
+
+/// The value menu that hangs from `opener` and opens on a press of it: every row is a radio item, the checked entry
+/// carries the mark and holds the lead when the menu opens.
+pub(crate) fn pick_values_from<T: Value + 'static>(ui: &mut Ui, label: impl Into<Label>, opener: &Response, entries: &[Entry<T>]) -> MenuPick<T> {
+    Menu::new(label).values().opened_by(opener, Trigger::Press).pick(ui, entries)
 }
 
 /// A menu: a popup of [`MenuItem`]s and [`Divider`]s the arrow keys move through, one roving group. Press, context

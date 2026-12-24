@@ -7,7 +7,7 @@ use super::draw::{Dashes, PaintShape, StrokeWidth};
 use super::rule::{Rule, RuleKind};
 use super::surface::Surface;
 use super::textures::{TextureCache, UNTINTED};
-use crate::style::{Corners, DataColor, RuleLook, RuleWidth, SurfaceKind, UiTokens, rgba_color, rule_look, surface_style};
+use crate::style::{Corners, DataColor, RuleLook, RuleWidth, SurfaceKind, UiTokens, ink_color, rgba_color, rule_look, surface_style};
 use craft_behavior::{Axis, CanvasView, kurbo};
 use egui::epaint::{RectShape, Vertex};
 use egui::{
@@ -32,7 +32,7 @@ pub enum TickEdge {
 
 impl TickEdge {
     /// Whether positions run along x (a top or bottom edge).
-    pub const fn horizontal(self) -> bool {
+    pub(in crate) const fn horizontal(self) -> bool {
         matches!(self, TickEdge::Bottom | TickEdge::Top)
     }
 }
@@ -62,7 +62,7 @@ impl RulerFace {
 
     /// Where the marks of a strip along `edge` sit: the whole strip for the edge face, the strip inset across its
     /// depth by `BAR_INSET` on each side for the centred face.
-    pub fn bar(self, strip: Rect, edge: TickEdge) -> Rect {
+    pub(in crate) fn bar(self, strip: Rect, edge: TickEdge) -> Rect {
         match self {
             RulerFace::Edge => strip,
             RulerFace::Centred => {
@@ -129,9 +129,9 @@ const BAR_INSET: f32 = 2.0;
 #[non_exhaustive]
 pub struct Tick {
     /// The position along the edge, in points from the rect's origin on that axis.
-    pub at: f32,
+    pub(in crate) at: f32,
     /// The tick's length class.
-    pub rank: TickRank,
+    pub(in crate) rank: TickRank,
 }
 
 impl Tick {
@@ -148,11 +148,11 @@ impl Tick {
 #[non_exhaustive]
 pub struct Checker {
     /// The side of a cell, in points.
-    pub size: Option<f32>,
+    pub(in crate) size: Option<f32>,
     /// The colour of the cells that fill the rect.
-    pub light: Option<DataColor>,
+    pub(in crate) light: Option<DataColor>,
     /// The colour of the cells that sit on the light ones.
-    pub dark: Option<DataColor>,
+    pub(in crate) dark: Option<DataColor>,
 }
 
 impl Checker {
@@ -168,6 +168,14 @@ impl Checker {
         self
     }
 
+    /// The light and dark colours.
+    #[must_use]
+    pub(in crate) const fn colors(mut self, light: DataColor, dark: DataColor) -> Self {
+        self.light = Some(light);
+        self.dark = Some(dark);
+        self
+    }
+
     /// The texture of the two colours and the side of a cell.
     fn texture(&self, ctx: &Context, tokens: &UiTokens) -> (TextureId, f32) {
         let side = self.size.unwrap_or(tokens.size.checker).max(f32::EPSILON);
@@ -178,7 +186,7 @@ impl Checker {
 
     /// The checkerboard over the convex polygon `corners` as one textured mesh, a light cell with its top-left corner at
     /// `origin`: the cells follow the polygon's edge, which a rect's clip cannot.
-    pub fn polygon_shape(&self, ctx: &Context, tokens: &UiTokens, corners: &[Pos2], origin: Pos2) -> Shape {
+    pub(in crate) fn polygon_shape(&self, ctx: &Context, tokens: &UiTokens, corners: &[Pos2], origin: Pos2) -> Shape {
         let (texture, side) = self.texture(ctx, tokens);
         let mut mesh = fill_polygon(corners, UNTINTED, 0.0);
         mesh.texture_id = texture;
@@ -539,7 +547,7 @@ pub struct GridLines {
     /// Whether the major spacing is wide enough for crossings on both axes.
     pub crossings: bool,
     /// The view that maps the positions to the screen.
-    pub view: Option<CanvasView>,
+    pub(in crate) view: Option<CanvasView>,
 }
 
 impl GridLines {
@@ -559,6 +567,33 @@ impl GridLines {
         let wide = |step: f64, zoom: f64| fitted_step(step, zoom, crowding).is_some_and(|fitted| fitted * zoom >= CROSSING_MIN);
         let crossings = wide(spacing.x, view.zoom_x()) && wide(spacing.y, view.zoom);
         GridLines { x, y, extent: Some(extent), crossings, view: Some(*view) }
+    }
+
+    /// The lines over `rect` that `clip` shows, every `spacing` points from the rect's top-left corner, all major.
+    /// Lines closer than a device pixel are drawn a pixel apart.
+    pub(in crate) fn screen(rect: Rect, spacing: Vec2, clip: Rect, pixels_per_point: f32) -> Self {
+        let visible = rect.intersect(clip);
+        if visible.width() < 0.0 || visible.height() < 0.0 {
+            return GridLines::default();
+        }
+        let pixel = 1.0 / pixels_per_point.max(f32::EPSILON);
+        let along = |spacing: f32, from: f32, lo: f32, hi: f32| {
+            let mut axis = GridAxis::default();
+            if spacing > 0.0 {
+                let step = spacing.max(pixel);
+                let first = ((lo - from) / step).ceil().max(0.0);
+                axis.major = (0..MAX_LINES).map(|n| from + (first + n as f32) * step).take_while(|at| *at <= hi).map(f64::from).collect();
+            }
+            axis
+        };
+        let extent = kurbo::Rect::new(visible.left().into(), visible.top().into(), visible.right().into(), visible.bottom().into());
+        GridLines {
+            x: along(spacing.x, rect.left(), visible.left(), visible.right()),
+            y: along(spacing.y, rect.top(), visible.top(), visible.bottom()),
+            extent: Some(extent),
+            crossings: false,
+            view: None,
+        }
     }
 }
 
@@ -580,11 +615,11 @@ pub enum GridStroke {
 #[non_exhaustive]
 pub struct GridInk {
     /// The major lines' colour: the overlay grid colour by default.
-    pub major: Option<DataColor>,
+    pub(in crate) major: Option<DataColor>,
     /// The minor lines' colour: the major colour at a share of its alpha by default.
-    pub minor: Option<DataColor>,
+    pub(in crate) minor: Option<DataColor>,
     /// How the lines are drawn.
-    pub stroke: GridStroke,
+    pub(in crate) stroke: GridStroke,
 }
 
 impl GridInk {
@@ -597,6 +632,13 @@ impl GridInk {
     #[must_use]
     pub const fn major(mut self, color: DataColor) -> Self {
         self.major = Some(color);
+        self
+    }
+
+    /// The minor lines in `color`.
+    #[must_use]
+    pub(in crate) const fn minor(mut self, color: DataColor) -> Self {
+        self.minor = Some(color);
         self
     }
 
@@ -623,6 +665,12 @@ impl GridLook {
         let look = rule_look(tokens, RuleKind::Grid);
         GridLook { color: look.color, width: look.width, dash: tokens.stroke.dash, gap: tokens.stroke.dash_gap }
     }
+}
+
+/// The lines of `grid` as `ink` draws them: minor lines first, then the major ones, each running across
+/// the grid's extent and mapped through its view.
+pub(in crate) fn grid_lines(tokens: &UiTokens, grid: &GridLines, ink: &GridInk, pixels_per_point: f32) -> Vec<Shape> {
+    grid_lines_with(&GridLook::of(tokens), grid, ink, pixels_per_point)
 }
 
 /// [`grid_lines`] from a look read earlier.
@@ -705,7 +753,7 @@ pub fn outline_in(tokens: &UiTokens, shapes: &[PaintShape], line: Color32) -> Ve
 /// A dashed line along `points` in `color`, `width` thick, with the lengths and phase of `pattern`. The pattern
 /// continues across the segments; the corners are not closed. The one dashed-line implementation: `Draw::dashed` and
 /// the painter's `dashed` call it.
-pub fn dashed(points: &[Pos2], pattern: Dashes, width: f32, color: Color32) -> Vec<Shape> {
+pub(in crate) fn dashed(points: &[Pos2], pattern: Dashes, width: f32, color: Color32) -> Vec<Shape> {
     Shape::dashed_line_with_offset(points, Stroke::new(width, color), &[pattern.dash], &[pattern.gap], pattern.phase)
 }
 
@@ -857,6 +905,11 @@ fn clip_line(r: Rect, a: Pos2, b: Pos2) -> Option<(Pos2, Pos2)> {
     (t0 <= t1).then(|| (at(t0), at(t1)))
 }
 
+/// The insertion mark of a drop from `from` to `to`.
+pub(in crate) fn drop_mark(tokens: &UiTokens, from: Pos2, to: Pos2, pixels_per_point: f32) -> Vec<Shape> {
+    Rule::shapes(&rule_look(tokens, RuleKind::DropMark), from, to, pixels_per_point)
+}
+
 /// The points of the ellipse with centre `center` and conjugate half-axes `axes` (a rotated or skewed circle is
 /// a pair of axes), counter-clockwise from the first axis, with a count that keeps the chord error under a
 /// fraction of a point at any size. The first point is not repeated at the end.
@@ -953,9 +1006,19 @@ impl ContentPainterCx<'_> {
         self.with_draw(|draw| draw.icon(rect, icon));
     }
 
+    /// The ink text and glyphs read on a surface of `kind`.
+    pub fn ink_on(&self, kind: SurfaceKind) -> Color32 {
+        ink_color(self.tokens, kind.ink())
+    }
+
+    /// Paints the lines of `grid` in `ink`; see [`grid_lines`].
+    pub(in crate) fn grid_lines(&self, grid: &GridLines, ink: &GridInk) {
+        self.painter.extend(grid_lines(self.tokens, grid, ink, self.ppp()));
+    }
+
     /// Paints the checkerboard `checker` over `rect` with corners of `radius`. It shows through data, so it paints as
     /// the data over it, as `Draw::checker` does.
-    pub fn checker_with(&self, checker: &Checker, rect: Rect, radius: CornerRadius) {
+    pub(in crate) fn checker_with(&self, checker: &Checker, rect: Rect, radius: CornerRadius) {
         super::draw::data_checker(&self.painter, self.tokens, self.data, checker, rect, radius);
     }
 
@@ -997,5 +1060,10 @@ impl ContentPainterCx<'_> {
     /// Paints a swath `width` points wide along `points` in the text-selection fill; see [`swath`].
     pub fn swath(&self, points: &[Pos2], width: f32) {
         self.painter.extend(swath(self.tokens, points, width));
+    }
+
+    /// Paints the insertion mark of a drop.
+    pub(in crate) fn drop_mark(&self, from: Pos2, to: Pos2) {
+        self.painter.extend(drop_mark(self.tokens, from, to, self.ppp()));
     }
 }

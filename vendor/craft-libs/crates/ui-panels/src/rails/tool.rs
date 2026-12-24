@@ -29,16 +29,25 @@ pub(crate) mod stories;
 pub(crate) mod trials;
 
 use data::row_groups;
-pub use data::{LastUsed, RailTool, SlotId, ToolSlot, remembered, shown_tool, visible_slots};
+pub use data::LastUsed; /*G48*/
+pub use data::RailTool; /*G48*/
+pub use data::SlotId; /*G48*/
+pub use data::ToolSlot; /*G48*/
+pub(in crate) use data::remembered; /*G48*/
+pub use data::shown_tool; /*G48*/
+pub(in crate) use data::visible_slots; /*G48*/
 pub(crate) use drag::SlotDrop;
-pub use drag::{DropAt, ToolDrag, ToolDropped};
+pub use drag::DropAt; /*G49*/
+pub(in crate) use drag::ToolDrag; /*G49*/
+pub(in crate) use drag::ToolDropped; /*G49*/
+pub(in crate) use drag::drop_in_slot; /*G49*/
 
 /// What the footer closure of [`ToolRail::show_rail`] is told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RailFooter {
     /// The rail's columns: with more than one, the host lays its buttons side by side.
-    pub columns: usize,
+    pub(in crate) columns: usize,
 }
 
 /// The style of a tool rail: it paints its chrome surface and takes its spacing from the body gap its props name.
@@ -57,14 +66,14 @@ pub struct ToolRailOutput<T> {
     pub response: Response,
     /// The tool the host should make current: the shown tool of a clicked slot, or the tool chosen in a flyout. Its
     /// command has run.
-    pub select: Option<T>,
+    pub(in crate) select: Option<T>,
     /// The shown tool of a slot that was double clicked; the host decides what that means.
-    pub double_clicked: Option<T>,
+    pub(in crate) double_clicked: Option<T>,
     /// The Edit Toolbar button's response while the rail shows it: a click on it opens the drawer, and the drawer
     /// takes it as its opener ([`ToolbarDrawer::opened_by`](crate::rails::ToolbarDrawer::opened_by)).
     pub edit_toolbar: Option<Response>,
     /// The slot whose flyout is open.
-    pub flyout: Option<SlotId>,
+    pub(in crate) flyout: Option<SlotId>,
     /// A tool dropped on a slot while the toolbar is edited, and where it goes.
     pub dropped: Option<ToolDropped>,
     /// The last-used tools after this pass, when the current tool moved a slot's remembered tool.
@@ -313,6 +322,13 @@ impl<'a, T: Value + MemoProps + PlainData + 'static> ToolRail<'a, T> {
     pub fn show_rail(self, ui: &mut Ui, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> ToolRailOutput<T> {
         let room = ui.available_width();
         self.show_within(ui, room, footer)
+    }
+
+    /// Shows the rail one column wide, for a host that lays it at the start of a row (the full-window workspaces'
+    /// tool strips): the width `ui` has left belongs to what follows it in the row.
+    pub(in crate) fn show_column(self, ui: &mut Ui, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> ToolRailOutput<T> {
+        let one = DockGrid::rail(1).resolved(&DockSizes::of_scope(ui)).width(1);
+        self.show_within(ui, one, footer)
     }
 
     /// Shows the rail laid out `width` wide.

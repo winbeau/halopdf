@@ -24,3 +24,12 @@ craft_ui::words! {
         cannot_ok: "preferences.cannotOk" = "These settings can't be applied yet.";
     }
 }
+
+craft_ui::words! {
+    /// The words of a settings document: the note under a setting read at launch and the refusal of Apply.
+    /// `{error}` is why Apply refused the values.
+    pub struct SettingsDocumentWords {
+        restart: "settingsDocument.restart" = "Applies at next launch.";
+        invalid: template "settingsDocument.invalid" = "These settings can't be applied: {error}";
+    }
+}

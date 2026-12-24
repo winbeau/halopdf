@@ -500,7 +500,7 @@ struct Vantage {
     inactive: Option<EditSet>,
 }
 
-fn with<R>(ctx: &Context, f: impl FnOnce(&mut Board) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Board) -> R) -> R {
     pass_state::with::<Board, _>(ctx, f)
 }
 
@@ -896,9 +896,25 @@ thread_local! {
     static CHORD_TEXT_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+/// How many chord texts this thread's keymap builds have written: one per distinct shown chord per build, never one
+/// per report.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub fn chord_text_builds() -> u64 {
+    CHORD_TEXT_BUILDS.with(std::cell::Cell::get)
+}
+
 #[cfg(feature = "testing")]
 thread_local! {
     static KEYMAP_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many keymaps this thread has built: a frame builds one only when the platform, the overrides or the app
+/// catalog's generation differ from the last built one's.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub fn keymap_builds() -> u64 {
+    KEYMAP_BUILDS.with(std::cell::Cell::get)
 }
 
 /// The keymap of `registry` and the app catalog `app` on `platform` under `overrides`, and the chords it binds to the
@@ -1156,6 +1172,12 @@ pub(crate) fn chord(ctx: &Context, command: &CommandRef) -> Option<Chord> {
     with(ctx, |board| board.keymap.as_ref().and_then(|cache| cache.keymap.shown_chord(command)))
 }
 
+/// The window's own keymap: the registry scopes, the app catalog, the window shortcuts and the app's overrides, as the
+/// board resolves keys with it; none before the first frame builds one.
+pub(in crate) fn keymap(ctx: &Context) -> Option<Arc<Keymap>> {
+    with(ctx, |board| board.keymap.as_ref().map(|cache| Arc::clone(&cache.keymap)))
+}
+
 /// The command that holds `chord` in the window's keymap (`Keymap::holder`); none before the first frame builds one.
 pub(crate) fn holder(ctx: &Context, chord: &Chord) -> Option<CommandRef> {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Keymap);
@@ -1179,6 +1201,13 @@ pub(crate) fn take_fired(ctx: &Context) -> Vec<Fired> {
     with(ctx, |board| std::mem::take(&mut board.out))
 }
 
+/// The commands fired since the last call, whatever they were routed to, and from now on records them: the testing
+/// kit's story observer takes them around each pass of a story. Nothing is recorded before the first call.
+#[cfg(feature = "testing")]
+pub(crate) fn observe_fired(ctx: &Context) -> Vec<CommandRef> {
+    with(ctx, |board| board.observed.replace(Vec::new()).unwrap_or_default())
+}
+
 /// The app-scope commands a key press fired while only the app's own command state disabled them, since the last
 /// call.
 pub(crate) fn take_declined(ctx: &Context) -> Vec<Fired> {
@@ -1195,6 +1224,18 @@ pub(crate) fn take_delivered(ctx: &Context) -> Vec<Fired> {
 pub fn focus_within(ctx: &Context, id: Id) -> bool {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Focus);
     with(ctx, |board| board.here.focused.iter().any(|(_, chain)| chain.contains(&id)))
+}
+
+/// Simulates a focus change after the command board's previous begin hook.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub(in crate) fn clear_focus_vantage(ctx: &Context) {
+    with(ctx, |board| {
+        board.here.inside_modal.clear();
+        for (_, chain) in &mut board.here.focused {
+            chain.clear();
+        }
+    });
 }
 
 /// Records that the container `id` is an instance of `scope` in the running pass of its viewport.

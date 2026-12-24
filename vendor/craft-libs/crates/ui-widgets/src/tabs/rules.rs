@@ -65,7 +65,7 @@ impl FitMode {
 /// Where the overflow button sits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum OverflowPlace {
+pub(in crate) enum OverflowPlace {
     /// Pinned to the reading end of the tab area.
     StripEnd,
     /// Right after the last shown tab.
@@ -75,7 +75,7 @@ pub enum OverflowPlace {
 /// Which tabs the overflow menu lists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum OverflowMenu {
+pub(in crate) enum OverflowMenu {
     /// Every tab, the active one checked.
     AllTabs,
     /// The hidden tabs only.
@@ -98,24 +98,24 @@ impl TabKind {
     }
 
     /// Whether these are document tabs under [`DocumentTabLook::Shrinking`].
-    pub fn shrinks_in(self, look: DocumentTabLook) -> bool {
+    pub(in crate) fn shrinks_in(self, look: DocumentTabLook) -> bool {
         self == Self::Document && look == DocumentTabLook::Shrinking
     }
 
     /// Whether the shown tab keeps its whole title while the other tabs shrink: panel tabs.
-    pub fn keeps_active_width(self) -> bool {
+    pub(in crate) fn keeps_active_width(self) -> bool {
         self == Self::Panel
     }
 
     /// Whether a label too long for its tab is clipped at the tab's edge (panel tabs, which shrink to their first
     /// letters) instead of ending in an ellipsis.
-    pub fn clips_label(self) -> bool {
+    pub(in crate) fn clips_label(self) -> bool {
         self == Self::Panel
     }
 
     /// Where the overflow button sits: at the strip's end for document and text tabs, after the last tab for panel
     /// tabs.
-    pub fn overflow_place(self) -> OverflowPlace {
+    pub(in crate) fn overflow_place(self) -> OverflowPlace {
         match self {
             Self::Document | Self::Text | Self::Ribbon => OverflowPlace::StripEnd,
             Self::Panel => OverflowPlace::AfterTabs,
@@ -123,7 +123,7 @@ impl TabKind {
     }
 
     /// Which tabs the overflow menu lists: every tab for document and text tabs, the hidden ones for panel tabs.
-    pub fn overflow_menu(self) -> OverflowMenu {
+    pub(in crate) fn overflow_menu(self) -> OverflowMenu {
         match self {
             Self::Document | Self::Text | Self::Ribbon => OverflowMenu::AllTabs,
             Self::Panel => OverflowMenu::HiddenOnly,
@@ -131,38 +131,38 @@ impl TabKind {
     }
 
     /// Whether closable tabs show a close button on the tab; a panel's Close is in the host's context menu.
-    pub fn shows_close(self) -> bool {
+    pub(in crate) fn shows_close(self) -> bool {
         self == Self::Document
     }
 
     /// Whether tabs draw only their label, with no surface, indicator or strip fill: text and ribbon tabs.
-    pub fn text_only(self) -> bool {
+    pub(in crate) fn text_only(self) -> bool {
         matches!(self, Self::Text | Self::Ribbon)
     }
 
     /// Whether the shown tab is marked by one accent underline that slides to the newly shown tab (ribbon tabs).
-    pub fn slides_underline(self) -> bool {
+    pub(in crate) fn slides_underline(self) -> bool {
         self == Self::Ribbon
     }
 
     /// Whether a middle click closes a closable tab.
-    pub fn middle_click_closes(self) -> bool {
+    pub(in crate) fn middle_click_closes(self) -> bool {
         self == Self::Document
     }
 
     /// Whether only a primary press shows a tab: a secondary click on a document tab opens its menu and a middle click
     /// closes it, and neither shows it.
-    pub const fn primary_shows(self) -> bool {
+    pub(in crate) const fn primary_shows(self) -> bool {
         matches!(self, Self::Document)
     }
 
     /// Whether a drag resting over an unselected tab selects it.
-    pub const fn selects_under_drag(self) -> bool {
+    pub(in crate) const fn selects_under_drag(self) -> bool {
         matches!(self, Self::Document)
     }
 
     /// Whether tabs draw a divider at their trailing edge, in every theme and density.
-    pub fn trailing_divider(self) -> bool {
+    pub(in crate) fn trailing_divider(self) -> bool {
         self == Self::Document
     }
 }
@@ -170,7 +170,7 @@ impl TabKind {
 /// The physical side of a tab its close button is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum CloseSide {
+pub(in crate) enum CloseSide {
     /// The left side.
     Left,
     /// The right side.
@@ -179,7 +179,7 @@ pub enum CloseSide {
 
 /// The side of the tab the close button is on: before the title on macOS, after it elsewhere, in reading order, so
 /// a mirrored strip puts it on the other physical side.
-pub fn close_side(os: Os, rtl: bool) -> CloseSide {
+pub(in crate) fn close_side(os: Os, rtl: bool) -> CloseSide {
     let before_title = os == Os::Mac;
     if before_title != rtl { CloseSide::Left } else { CloseSide::Right }
 }

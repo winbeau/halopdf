@@ -95,7 +95,7 @@ impl Drop for Secret {
 /// A rough strength of a password.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
-pub enum PasswordStrength {
+pub(in crate) enum PasswordStrength {
     /// Under 8 characters or a single character class.
     Weak,
     /// At least 8 characters and two classes.
@@ -107,7 +107,7 @@ pub enum PasswordStrength {
 impl PasswordStrength {
     /// Strong: at least 12 characters and three of the four classes (lower case, upper case, ASCII digits, anything not
     /// alphanumeric); Medium: at least 8 and two classes; else Weak.
-    pub fn of(password: &str) -> PasswordStrength {
+    pub(in crate) fn of(password: &str) -> PasswordStrength {
         let classes = [
             password.chars().any(char::is_lowercase),
             password.chars().any(char::is_uppercase),
@@ -192,6 +192,11 @@ pub struct PasswordAnswer {
 }
 
 impl PasswordAnswer {
+    /// The tag the app gave the dialog, if it is a `T`.
+    pub(in crate) fn tag<T: Any>(&self) -> Option<&T> {
+        self.tag.as_deref()?.downcast_ref()
+    }
+
     /// Takes the tag out; `None` when it isn't a `T` (it stays).
     pub fn take_tag<T: Any>(&mut self) -> Option<T> {
         match self.tag.take()?.downcast::<T>() {
@@ -215,7 +220,7 @@ impl fmt::Debug for PasswordAnswer {
 #[non_exhaustive]
 pub struct PasswordOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
     pub closed: Option<CloseReason>,
     /// The password and tag, the pass the dialog closed as OK.
@@ -235,10 +240,10 @@ impl Outcome for PasswordOutput {
 #[non_exhaustive]
 pub struct PasswordFieldsOutput {
     /// The fields' response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// Whether the entries are valid: with a confirmation field, non-empty and equal, or both empty when
     /// [`clearable`](PasswordFields::clearable).
-    pub valid: bool,
+    pub(in crate) valid: bool,
 }
 
 impl Outcome for PasswordFieldsOutput {
@@ -276,7 +281,7 @@ impl<'a> PasswordFields<'a> {
     }
 
     /// With a confirmation field, two empty entries are valid too: they clear the password. Off by default.
-    pub fn clearable(mut self, on: bool) -> Self {
+    pub(in crate) fn clearable(mut self, on: bool) -> Self {
         self.clearable = on;
         self
     }
@@ -289,7 +294,7 @@ impl<'a> PasswordFields<'a> {
 
     /// The first field stands across the width with no caption before it, its name its placeholder: a prompt that asks
     /// for one password, as production's does.
-    pub fn bare(mut self, bare: bool) -> Self {
+    pub(in crate) fn bare(mut self, bare: bool) -> Self {
         self.bare = bare;
         self
     }

@@ -21,22 +21,22 @@ pub(crate) const MAX_SIDE: u16 = 2048;
 /// A cursor image in straight (not premultiplied) RGBA, row by row, its hotspot on the centre pixel.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct CursorBitmap {
+pub(in crate) struct CursorBitmap {
     /// Straight RGBA, row by row.
-    pub rgba: Arc<[u8]>,
+    pub(in crate) rgba: Arc<[u8]>,
     /// Width and height in pixels; odd, so the hotspot lies on the centre pixel at every scale.
-    pub size: [u16; 2],
+    pub(in crate) size: [u16; 2],
     /// The hotspot in pixels from the top left.
-    pub hotspot: [u16; 2],
+    pub(in crate) hotspot: [u16; 2],
 }
 
 /// How the running viewport's window takes a cursor image.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ImageTarget {
     /// Image pixels per point.
-    pub scale: f32,
+    pub(in crate) scale: f32,
     /// The largest side in pixels; a pointer that needs more is painted.
-    pub max_side: u16,
+    pub(in crate) max_side: u16,
 }
 
 /// Where a cursor's footprint may show: a layer and a clip in screen space. A brush tip outline is a mark on its
@@ -45,9 +45,9 @@ pub(crate) struct ImageTarget {
 #[non_exhaustive]
 pub struct CursorRegion {
     /// The layer the requester paints on.
-    pub layer: LayerKey,
+    pub(in crate) layer: LayerKey,
     /// The part of the screen the footprint may cover.
-    pub clip: Rect,
+    pub(in crate) clip: Rect,
 }
 
 impl CursorRegion {

@@ -47,21 +47,28 @@ const DELETE: &str = "delete";
 #[non_exhaustive]
 pub struct ListManagerEntry {
     /// The app's id for the entry; the answer carries it.
-    pub id: String,
+    pub(in crate) id: String,
     /// The name shown in the row and typed in the name box.
-    pub name: String,
+    pub(in crate) name: String,
     /// After the name in the row, dimmer: a shortcut, "(script, 3 steps)".
-    pub detail: Option<Label>,
+    pub(in crate) detail: Option<Label>,
     /// Shown under the list while the entry is selected.
-    pub description: Label,
+    pub(in crate) description: Label,
     /// The app's grouping (macro or script); actions can require one.
-    pub kind: u32,
+    pub(in crate) kind: u32,
 }
 
 impl ListManagerEntry {
     /// An entry with the app's `id` and a `name`, with no detail, no description and kind 0.
     pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
         ListManagerEntry { id: id.into(), name: name.into(), detail: None, description: Label::default(), kind: 0 }
+    }
+
+    /// Sets the detail after the name.
+    #[must_use]
+    pub(in crate) fn detail(mut self, detail: impl Into<Label>) -> Self {
+        self.detail = Some(detail.into());
+        self
     }
 
     /// Sets the description under the list.
@@ -104,18 +111,18 @@ pub enum ActionEnabled {
 #[non_exhaustive]
 pub struct ListManagerAction {
     /// The app's id ("run", "stepInto"); the answer carries it.
-    pub id: String,
+    pub(in crate) id: String,
     /// The button's label.
     pub label: Label,
     /// What the button tells while it is disabled, if anything.
-    pub reason: Option<Label>,
+    pub(in crate) reason: Option<Label>,
     /// What the button tells while it is enabled, if anything.
-    pub tooltip: Option<Label>,
+    pub(in crate) tooltip: Option<Label>,
     /// When the button is enabled.
-    pub enabled: ActionEnabled,
+    pub(in crate) enabled: ActionEnabled,
     /// Closes the dialog with the answer (Run, Edit, Create); otherwise the dialog stays open and the answer comes
     /// back for the pass of the press (Delete asks first; Options… opens a child dialog).
-    pub closes: bool,
+    pub(in crate) closes: bool,
 }
 
 impl ListManagerAction {
@@ -142,6 +149,13 @@ impl ListManagerAction {
     /// Delete, enabled on an entry, keeping the dialog open for the app's confirmation; the Delete key runs it.
     pub fn delete(words: &ListManagerWords) -> Self {
         Self::new(DELETE, words.delete.clone(), ActionEnabled::OnEntry { kind: None }).keeps_open()
+    }
+
+    /// Tells `reason` while the button is disabled.
+    #[must_use]
+    pub fn reason(mut self, reason: impl Into<Label>) -> Self {
+        self.reason = Some(reason.into());
+        self
     }
 
     /// Tells `tooltip` while the button is enabled.
@@ -185,7 +199,7 @@ pub struct ListManagerChoice {
 #[non_exhaustive]
 pub struct ListManagerOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
     pub closed: Option<CloseReason>,
     /// The action run in this pass. The dialog closed with it when `closed` is set; an action that keeps the dialog

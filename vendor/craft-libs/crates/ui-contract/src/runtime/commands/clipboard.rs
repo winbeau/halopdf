@@ -33,6 +33,11 @@ pub enum ClipItem {
 }
 
 impl ClipItem {
+    /// An item of an app-defined type: `bytes` under the MIME type `mime`.
+    pub(in crate) fn custom(mime: impl Into<Arc<str>>, bytes: impl Into<Arc<[u8]>>) -> ClipItem {
+        ClipItem::Custom { mime: mime.into(), bytes: bytes.into() }
+    }
+
     /// The flavour the clipboard carries this item as; an image goes as straight-alpha `RGBA8`.
     fn flavor(&self) -> Result<Flavor, ClipboardError> {
         Ok(match self {
@@ -65,7 +70,7 @@ pub struct ClipContent {
 /// Why a paste has no content.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ClipError(pub String);
+pub struct ClipError(pub(in crate) String);
 
 /// The component's paste slot over the installed clipboard (the host's, else egui's). Every call goes to the
 /// clipboard installed in the context; the handle holds nothing else.
@@ -83,6 +88,12 @@ impl ClipboardHandle {
         ClipboardHandle { ctx: ctx.clone(), slot }
     }
 
+    /// The clipboard handle of `ctx`, over the installed clipboard, for code outside a component; its paste slot
+    /// stays loading, as no component takes the paste.
+    pub fn of(ctx: &Context) -> ClipboardHandle {
+        ClipboardHandle::new(ctx, None)
+    }
+
     /// Offers `items` in the caller's order, as one offer, and says which flavour the clipboard kept. A measuring run
     /// writes nothing and answers `Written::Fenced`.
     pub fn offer(&self, items: &[ClipItem]) -> Result<Written, ClipboardError> {
@@ -96,6 +107,11 @@ impl ClipboardHandle {
     /// The first of `mimes` the installed clipboard holds.
     pub fn read(&self, mimes: &[&str]) -> Result<Option<Flavor>, ClipboardError> {
         clipboard::with(&self.ctx, |clipboard| clipboard.read(mimes))
+    }
+
+    /// The clipboard's text.
+    pub fn read_text(&self) -> Result<Option<String>, ClipboardError> {
+        clipboard::with(&self.ctx, |clipboard| clipboard.read_text())
     }
 
     /// The clipboard's image as straight-alpha RGBA8 pixels; `ColorImage::from_rgba_unmultiplied` turns them back.
@@ -113,9 +129,19 @@ impl ClipboardHandle {
         clipboard::with(&self.ctx, |clipboard| clipboard.has(mimes))
     }
 
+    /// Whether the clipboard still holds what this app last offered.
+    pub fn holds_ours(&self) -> bool {
+        clipboard::with(&self.ctx, |clipboard| clipboard.holds_ours())
+    }
+
     /// The MIME names of the formats on the clipboard.
     pub fn formats(&self) -> Vec<String> {
         clipboard::with(&self.ctx, |clipboard| clipboard.formats())
+    }
+
+    /// Whether a late paste offer arrived this frame; true in every pass of that frame.
+    pub fn arrived(&self) -> bool {
+        clipboard::arrived(&self.ctx)
     }
 
     /// Offers `items` as one offer ([`offer`](Self::offer)), for a caller that does not ask what was kept.

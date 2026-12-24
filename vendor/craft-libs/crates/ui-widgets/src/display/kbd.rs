@@ -67,7 +67,16 @@ fn written_keys(text: &str) -> Vec<String> {
 #[non_exhaustive]
 pub struct ChordWrite {
     /// The glyph a Mac shows for Return.
-    pub return_glyph: ReturnGlyph,
+    pub(in crate) return_glyph: ReturnGlyph,
+}
+
+impl ChordWrite {
+    /// Return shown as `glyph` on a Mac.
+    #[must_use]
+    pub(in crate) fn return_glyph(mut self, glyph: ReturnGlyph) -> Self {
+        self.return_glyph = glyph;
+        self
+    }
 }
 
 /// A key chord. It shows the chord of the bound command in the platform's notation (`Ctrl+Shift+S`, `⇧⌘S`); with
@@ -95,6 +104,12 @@ impl Kbd {
     pub fn new(chord: impl Into<Label>) -> Self {
         let chord = chord.into();
         Kbd { common: Common::new(), chord: chord.clone(), shown: None, keycap: false, single: false }.label(chord)
+    }
+
+    /// `chord` in the platform's notation, each key from `Chord::parts_for` with the key-cap words of
+    /// `DisplayWords`; a screen reader hears `Chord::spoken`.
+    pub(in crate) fn chord(chord: Chord) -> Self {
+        Kbd { shown: Some(chord), ..Kbd::new(Label::Empty) }
     }
 
     /// `trigger` as one text, the way `Kbd` shows a chord: the platform's modifier notation and the key named from

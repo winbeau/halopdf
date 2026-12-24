@@ -51,9 +51,9 @@ pub enum TabPartEvent {
 #[non_exhaustive]
 pub struct TabOutput {
     /// The tab's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// What the tab's parts reported this pass.
-    pub event: Option<TabPartEvent>,
+    pub(in crate) event: Option<TabPartEvent>,
 }
 
 impl Outcome for TabOutput {

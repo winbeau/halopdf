@@ -39,8 +39,8 @@ pub(super) fn route_to_scroll_owner(core: &mut CxCore<'_>) {
 /// A request to bring something into view, read by the scroll owner that step 4 of its next pass names.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Reveal {
-    pub owner: Id,
-    pub to: RevealTo,
+    pub(in crate) owner: Id,
+    pub(in crate) to: RevealTo,
 }
 
 /// What a reveal brings into view.
@@ -82,6 +82,12 @@ pub fn scroll_step(ctx: &Context, owner: Id, view: Rect, units: &[Rect], right: 
     pass_state::with::<Reveals, _>(ctx, |reveals| reveals.0.push(Reveal { owner, to: RevealTo::Rect(*unit) }));
     repaint::request(ctx);
     true
+}
+
+/// Queues a reveal request for `owner`.
+#[cfg(feature = "testing")]
+pub(crate) fn queue_reveal(ctx: &Context, owner: Id, rect: Rect) {
+    pass_state::with::<Reveals, _>(ctx, |reveals| reveals.0.push(Reveal { owner, to: RevealTo::Rect(rect) }));
 }
 
 /// The rect reveal addressed to `owner`, left queued.

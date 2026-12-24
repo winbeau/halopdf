@@ -7,6 +7,7 @@
 //! the caller clamps the result with the canvas's scroll limits.
 
 pub(crate) mod autoscroll;
+pub(crate) mod bar;
 mod keys;
 mod options;
 #[cfg(feature = "suite")]
@@ -14,9 +15,16 @@ pub(crate) mod stories;
 mod wheel;
 
 pub(crate) use autoscroll::{MiddleAutoscroll, paint_mark};
-pub use keys::PageKey;
-pub use options::{MiddleAutoscrollFeel, MiddleButton, NavigationOptions, WheelScheme};
-pub use wheel::{WheelAction, WheelInput, WheelNavigation};
+pub(in crate) use bar::NavigateBar; /*G27*/
+pub(in crate) use bar::NavigateBarOutput; /*G27*/
+pub(in crate) use keys::PageKey;
+pub use options::MiddleAutoscrollFeel; /*G28*/
+pub use options::MiddleButton; /*G28*/
+pub use options::NavigationOptions; /*G28*/
+pub use options::WheelScheme; /*G28*/
+pub(in crate) use wheel::WheelAction; /*G29*/
+pub(in crate) use wheel::WheelInput; /*G29*/
+pub use wheel::WheelNavigation; /*G29*/
 
 use super::frame_step;
 use craft_behavior::kurbo::{Rect as DocRect, Size, Vec2 as DocVec};
@@ -36,7 +44,7 @@ pub fn pan(view: &mut CanvasView, delta: Vec2) {
 /// still moves keeps the view gliding that way, slowing to a stop. A click, a new drag or a key stops it
 /// ([`stop`](Self::stop)). The Hand tool or the app keeps one per view.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct FlickPan {
+pub(in crate) struct FlickPan {
     /// Recent drag steps: time, pass interval, delta.
     samples: Vec<(f64, f32, Vec2)>,
     dragging: bool,
@@ -119,12 +127,12 @@ impl FlickPan {
     }
 
     /// Whether a glide runs: the app keeps passes coming while it does.
-    pub fn gliding(&self) -> bool {
+    pub(in crate) fn gliding(&self) -> bool {
         self.velocity.is_some()
     }
 
     /// Stops a glide and forgets the drag (the view hit a limit, a click, a key).
-    pub fn stop(&mut self) {
+    pub(in crate) fn stop(&mut self) {
         self.velocity = None;
         self.samples.clear();
         self.dragging = false;
@@ -265,11 +273,11 @@ pub struct Autoscroll;
 
 impl Autoscroll {
     /// Slowest scroll, points per second.
-    pub const MIN_SPEED: f32 = 120.0;
+    pub(in crate) const MIN_SPEED: f32 = 120.0;
     /// Fastest scroll, points per second.
-    pub const MAX_SPEED: f32 = 2400.0;
+    pub(in crate) const MAX_SPEED: f32 = 2400.0;
     /// Extra speed per point the pointer is past the edge.
-    pub const GAIN: f32 = 12.0;
+    pub(in crate) const GAIN: f32 = 12.0;
 
     /// The screen points to scroll over a pass step of `dt` seconds ([`frame_step`]) with the pointer `past` the edge:
     /// each axis toward the pointer, at [`MIN_SPEED`](Self::MIN_SPEED) plus [`GAIN`](Self::GAIN) per point past, up to

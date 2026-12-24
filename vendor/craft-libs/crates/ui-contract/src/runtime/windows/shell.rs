@@ -49,6 +49,16 @@ pub(crate) fn set_os(ctx: &Context, os: Os) {
     });
 }
 
+/// Makes the root window's frame `chrome`, as a host with that frame reports: a native build's menu placement
+/// follows it. The installed decision, when there is one, decides the chrome instead.
+#[cfg(feature = "testing")]
+pub(crate) fn set_chrome(ctx: &Context, chrome: WindowChrome) {
+    shared(ctx, |shared| {
+        let shell = shared.shell.get_or_insert_with(ShellInfo::default);
+        std::sync::Arc::make_mut(&mut shell.window).chrome = chrome;
+    });
+}
+
 fn state_of(facts: &viewports::Facts) -> WindowState {
     if facts.fullscreen {
         WindowState::Fullscreen

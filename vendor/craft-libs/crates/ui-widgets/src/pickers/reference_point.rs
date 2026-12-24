@@ -82,7 +82,7 @@ pub struct ReferencePointStyle {
 /// What a [`ReferencePoint`]'s pick means.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum ReferencePointKind {
+pub(in crate) enum ReferencePointKind {
     /// A point of a box: a dot in each cell.
     #[default]
     Point,
@@ -126,7 +126,7 @@ impl<'a> ReferencePoint<'a> {
     /// The direction of the arrow `cell` shows when the pick is `anchor`, in cell steps (each -1, 0 or 1): away from
     /// the pick where the box grows along an axis and toward it where it shrinks. Only the cells next to the pick
     /// have one.
-    pub fn arrow(anchor: Anchor9, cell: Anchor9, growth: (f64, f64)) -> Option<(i32, i32)> {
+    pub(in crate) fn arrow(anchor: Anchor9, cell: Anchor9, growth: (f64, f64)) -> Option<(i32, i32)> {
         let ((pick_column, pick_row), (column, row)) = (anchor.cell(), cell.cell());
         let (dx, dy) = (column as i32 - pick_column as i32, row as i32 - pick_row as i32);
         if (dx, dy) == (0, 0) || dx.abs() > 1 || dy.abs() > 1 {

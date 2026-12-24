@@ -14,7 +14,7 @@ pub struct TrailingPart(pub(super) u16);
 
 impl TrailingPart {
     /// The row's own menu button (`ListRow::row_menu`).
-    pub const MENU: TrailingPart = TrailingPart(u16::MAX);
+    pub(in crate) const MENU: TrailingPart = TrailingPart(u16::MAX);
 
     /// The part numbered `n`.
     pub const fn new(n: u16) -> Self {
@@ -70,14 +70,14 @@ pub(in crate::list) const fn cell_key(at: usize) -> (&'static str, usize) {
 /// A hosted component's size where the row has room, and the least width it narrows to where it has not.
 #[derive(Clone, Copy)]
 pub(in crate::list) struct HostedSize {
-    pub ideal: Vec2,
-    pub least: f32,
+    pub(in crate) ideal: Vec2,
+    pub(in crate) least: f32,
 }
 
 /// A hosted item: the component until it is shown, and its size once measured in this pass.
 pub(in crate::list) struct Hosted<'a> {
-    pub item: Option<Box<dyn for<'r> HostedLeaf<ListRow<'r>> + 'a>>,
-    pub size: Option<HostedSize>,
+    pub(in crate) item: Option<Box<dyn for<'r> HostedLeaf<ListRow<'r>> + 'a>>,
+    pub(in crate) size: Option<HostedSize>,
 }
 
 /// What a trailing item is.
@@ -97,8 +97,8 @@ pub(in crate::list) enum TrailingItem<'a> {
 
 /// A trailing item and whether it drops out for room.
 pub(in crate::list) struct Trailing<'a> {
-    pub item: TrailingItem<'a>,
-    pub optional: bool,
+    pub(in crate) item: TrailingItem<'a>,
+    pub(in crate) optional: bool,
 }
 
 /// The run of a trailing text.

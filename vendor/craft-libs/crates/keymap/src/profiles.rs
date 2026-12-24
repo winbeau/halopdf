@@ -27,11 +27,11 @@ use crate::import::{ImportPlan, ImportReport};
 use crate::keymap::{Keymap, Overrides};
 
 /// Most user sets.
-pub const MAX_SETS: usize = 64;
+pub(in crate) const MAX_SETS: usize = 64;
 /// Longest set name, in chars.
-pub const MAX_SET_NAME: usize = 64;
+pub(in crate) const MAX_SET_NAME: usize = 64;
 /// Largest export document [`Profiles::import`] reads, in bytes.
-pub const MAX_EXPORT_BYTES: usize = 4 << 20;
+pub(in crate) const MAX_EXPORT_BYTES: usize = 4 << 20;
 
 const FORMAT: &str = "craft-keymap";
 const VERSION: u64 = 1;
@@ -92,7 +92,7 @@ impl std::error::Error for ProfileError {}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum SetProblem {
+pub(in crate) enum SetProblem {
     /// A set without a valid name: none, empty, over [`MAX_SET_NAME`] chars, with control
     /// characters or with spaces around it. `name` is what was stored, cut to [`MAX_SET_NAME`]
     /// chars.
@@ -161,6 +161,16 @@ impl Profiles {
         &self.active
     }
 
+    /// The user's sets.
+    pub fn sets(&self) -> &BTreeMap<String, Overrides> {
+        &self.sets
+    }
+
+    /// What loading dropped.
+    pub(in crate) fn problems(&self) -> &[SetProblem] {
+        &self.notes
+    }
+
     /// Built-in names first, then the user's sets.
     pub fn names(&self, builtins: &Builtins) -> Vec<String> {
         builtins.iter().map(|(n, _)| n.to_string()).chain(self.sets.keys().cloned()).collect()
@@ -186,13 +196,13 @@ impl Profiles {
     }
 
     /// The overrides of the set `name`, built-in or user.
-    pub fn get<'a>(&'a self, name: &str, builtins: &'a Builtins) -> Option<&'a Overrides> {
+    pub(in crate) fn get<'a>(&'a self, name: &str, builtins: &'a Builtins) -> Option<&'a Overrides> {
         self.sets.get(name).or_else(|| builtins.iter().find(|(n, _)| *n == name).map(|(_, o)| o))
     }
 
     /// Renames user sets whose name matches a built-in's (ignoring case) to a free name; `active`
     /// follows. Returns whether anything was renamed.
-    pub fn reconcile(&mut self, builtins: &Builtins) -> bool {
+    pub(in crate) fn reconcile(&mut self, builtins: &Builtins) -> bool {
         let clashing: Vec<String> = self.sets.keys().filter(|k| self.builtin_like(k, builtins)).cloned().collect();
         let mut renamed = false;
         for old in clashing {

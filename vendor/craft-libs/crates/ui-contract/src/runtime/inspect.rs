@@ -18,11 +18,11 @@ use std::sync::Arc;
 #[non_exhaustive]
 pub struct Finding {
     /// The rule's name.
-    pub rule: &'static str,
+    pub(in crate) rule: &'static str,
     /// The component's type.
-    pub component: &'static str,
+    pub(in crate) component: &'static str,
     /// What the finding is about, such as a part or an id.
-    pub subject: String,
+    pub(in crate) subject: String,
 }
 
 #[derive(Default)]
@@ -45,7 +45,7 @@ pub(crate) fn recording(ctx: &Context) -> bool {
 use crate::runtime::egui::fixture::driving as fixture_frame;
 
 #[cfg(not(feature = "testing"))]
-fn fixture_frame() -> bool {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn fixture_frame() -> bool {
     false
 }
 
@@ -59,6 +59,12 @@ pub(crate) fn step(ctx: &Context, id: Id, step: &'static str) {
     pass_state::with::<Log, _>(ctx, |log| log.steps.entry(id).or_default().push(step));
 }
 
+/// The steps the latest show of `id` ran, in order.
+#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "read by trials and the debug inspector"))]
+pub(crate) fn steps_of(ctx: &Context, id: Id) -> Vec<&'static str> {
+    pass_state::with::<Log, _>(ctx, |log| log.steps.get(&id).cloned().unwrap_or_default())
+}
+
 /// Reports a finding.
 pub(crate) fn finding(ctx: &Context, finding: Finding) {
     if !fixture_frame() && !recording(ctx) {
@@ -69,6 +75,12 @@ pub(crate) fn finding(ctx: &Context, finding: Finding) {
             log.findings.push(finding);
         }
     });
+}
+
+/// Every finding reported on the context.
+#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "read by trials and the debug inspector"))]
+pub(crate) fn findings(ctx: &Context) -> Vec<Finding> {
+    pass_state::with::<Log, _>(ctx, |log| log.findings.clone())
 }
 
 /// Records that the canvas control `type_name` showed in this pass, so the canvas-control cases can check that a
@@ -84,6 +96,12 @@ pub(crate) fn canvas_control(ctx: &Context, type_name: &'static str) {
     });
 }
 
+/// The canvas-control types that have shown on the context.
+#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "read by trials and the debug inspector"))]
+pub(crate) fn canvas_controls(ctx: &Context) -> Vec<&'static str> {
+    pass_state::with::<Log, _>(ctx, |log| log.canvas_controls.clone())
+}
+
 /// What a node says, as step 16 reported it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -93,13 +111,13 @@ pub struct Facts {
     /// The accessible name: its own, else the names of the nodes of the region that label it.
     pub name: Option<String>,
     /// The nodes that label it.
-    pub labelled_by: Vec<Id>,
+    pub(in crate) labelled_by: Vec<Id>,
     /// The value, as the component words it.
-    pub value: Option<String>,
+    pub(in crate) value: Option<String>,
     /// The actions the node declares, in words.
-    pub actions: Vec<&'static str>,
+    pub(in crate) actions: Vec<&'static str>,
     /// The node is disabled.
-    pub disabled: bool,
+    pub(in crate) disabled: bool,
     /// The node takes focus or a click.
     pub interactive: bool,
 }
@@ -128,14 +146,22 @@ pub struct Element {
     pub command: Option<CommandRef>,
 }
 
+impl Element {
+    /// The id of the access node the element stands for: the component's own id, or the sub-node of its part. A
+    /// member of a collection's run is recorded as such a part of the collection.
+    pub fn node(&self) -> Id {
+        self.part.map_or(self.id, |part| crate::runtime::access::sub_node_id(self.id, part))
+    }
+}
+
 /// A hit area the sensing core registered for a component of the region.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct HitArea {
     /// The component the area belongs to.
-    pub owner: Id,
+    pub(in crate) owner: Id,
     /// The part, `None` for the component's own area.
-    pub part: Option<PartRef>,
+    pub(in crate) part: Option<PartRef>,
     /// The area at its least size across, in the points of the region's layer.
     pub rect: Rect,
 }
@@ -145,7 +171,7 @@ pub struct HitArea {
 #[non_exhaustive]
 pub struct Recorded {
     /// The region's layer, which the rects of its elements and hit areas are in.
-    pub layer: areas::LayerKey,
+    pub(in crate) layer: areas::LayerKey,
     /// The elements in tree order: a component before what it shows, its parts right after it.
     pub elements: Vec<Element>,
     /// The hit areas, in the tree order of their components, a component's from the top start.
@@ -172,6 +198,28 @@ impl crate::runtime::Shift for Arc<Recorded> {
         });
         let hits = self.hits.iter().zip(&to.hits).map(|(hit, to)| HitArea { rect: hit.rect.snapped(&to.rect, within), ..hit.clone() });
         Arc::new(Recorded { layer: self.layer, elements: elements.collect(), hits: hits.collect() })
+    }
+}
+
+impl Recorded {
+    /// The rect of the element at `index` where Tab stops on it: its hit area when it has one, else its box.
+    pub fn stop_rect(&self, index: usize) -> Option<Rect> {
+        let element = self.elements.get(index)?;
+        let hit = self.hits.iter().find(|hit| hit.owner == element.id && hit.part == element.part);
+        Some(hit.map_or(element.rect, |hit| hit.rect))
+    }
+
+    /// The stop rect of the element at `index` (as [`Recorded::stop_rect`]) mapped into the layer `target`.
+    ///
+    /// A region on another layer than its reader (a title bar's toolbar read from the ribbon's layer) has rects in
+    /// its own layer's points; this maps them through the screen, so the reader never composes transforms itself.
+    pub fn rect_in(&self, ctx: &Context, index: usize, target: areas::LayerKey) -> Option<Rect> {
+        let rect = self.stop_rect(index)?;
+        if target == self.layer {
+            return Some(rect);
+        }
+        let to_target = areas::layer_to_screen(ctx, target).inverse() * areas::layer_to_screen(ctx, self.layer);
+        Some(to_target * rect)
     }
 }
 
@@ -202,7 +250,7 @@ const KEEP_PASSES: u64 = 4;
 ///
 /// A record that differs from the kept one, after something earlier in the pass read it, reruns the pass, so a
 /// reader shown before the region gets this pass's record.
-pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
     let ctx = ui.ctx().clone();
     if ui.is_sizing_pass() || measure::active(&ctx) {
         return (body(ui), None);
@@ -232,6 +280,31 @@ fn keep(ctx: &Context, key: Id, recorded: &Arc<Recorded>) {
 pub fn recorded(ctx: &Context, key: Id) -> Option<Arc<Recorded>> {
     note_read(ctx, key);
     pass_state::with::<Log, _>(ctx, |log| log.kept.get(&key).and_then(|kept| kept.recorded.clone()))
+}
+
+/// The element of the region `key` its list points at (the row under the pointer), read as a value.
+pub fn pointed(ctx: &Context, key: Id) -> Option<usize> {
+    note_read(ctx, pointer_key(key));
+    pass_state::with::<Log, _>(ctx, |log| log.kept.get(&key).and_then(|kept| kept.pointed))
+}
+
+/// Points the list of the region `key` at the element at `index`, or at none. A region shown earlier in the pass that
+/// read the old value is shown again.
+pub fn point_at(ctx: &Context, key: Id, index: Option<usize>) {
+    if measure::active(ctx) {
+        return;
+    }
+    let changed = pass_state::with::<Log, _>(ctx, |log| {
+        let kept = log.kept.entry(key).or_default();
+        std::mem::replace(&mut kept.pointed, index) != index
+    });
+    if changed {
+        edited(ctx, BindKey::Record(pointer_key(key)), key);
+    }
+}
+
+fn pointer_key(key: Id) -> Id {
+    key.with("pointed")
 }
 
 fn note_read(ctx: &Context, key: Id) {

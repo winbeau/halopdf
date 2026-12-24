@@ -19,6 +19,7 @@ static HACK: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Hack-Regula
 static EGUI_ICONS: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("egui-icons")));
 static UBUNTU_LIGHT: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Ubuntu-Light")));
 static NOTO_EMOJI: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("NotoEmoji-Regular")));
+static EMOJI_ICON_FONT: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("emoji-icon-font")));
 static INTER_REGULAR: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Inter-Regular")));
 static INTER_SEMIBOLD: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Inter-SemiBold")));
 
@@ -74,6 +75,12 @@ pub fn deflated_default_definitions() -> FontDefinitions {
 /// none of its bytes. `None` when the copy doesn't inflate.
 pub fn noto_emoji() -> Option<FontData> {
     emoji_face("NotoEmoji-Regular", NOTO_EMOJI.as_slice(), 0.81)
+}
+
+/// egui's `emoji-icon-font` (a few pictographs Noto Emoji lacks) at egui's own scale, for
+/// [`UiFonts::app_face`](super::UiFonts::app_face). `None` when the copy doesn't inflate.
+pub fn emoji_icon_font() -> Option<FontData> {
+    emoji_face("emoji-icon-font", EMOJI_ICON_FONT.as_slice(), 0.90)
 }
 
 fn emoji_face(name: &str, bytes: &'static [u8], scale: f32) -> Option<FontData> {

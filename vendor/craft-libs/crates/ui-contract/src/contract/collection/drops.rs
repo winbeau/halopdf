@@ -36,6 +36,11 @@ pub enum DropAt<K> {
 }
 
 impl<K> DropAt<K> {
+    /// Between items, over `key`, before `insert`.
+    pub const fn gap(key: Option<K>, insert: usize) -> Self {
+        DropAt::Gap { key, insert }
+    }
+
     /// The item under the pointer.
     pub fn key(&self) -> Option<&K> {
         match self {

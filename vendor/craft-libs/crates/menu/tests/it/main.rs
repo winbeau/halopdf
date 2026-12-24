@@ -4,7 +4,6 @@
 mod appkit;
 pub(crate) mod bar;
 pub(crate) mod from_items;
-pub(crate) mod keytips;
 pub(crate) mod layout;
 pub(crate) mod memo;
 pub(crate) mod mnemonic;

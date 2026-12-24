@@ -30,8 +30,8 @@ pub(crate) enum AreaId {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct AreaEntry {
-    pub id: AreaId,
-    pub label: String,
+    pub(in crate) id: AreaId,
+    pub(in crate) label: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -66,40 +66,40 @@ impl Filter {
 pub(crate) struct Chip {
     pub binding: Binding,
     /// Trigger text, plus ` (Scope)` for a scope other than the command's home scope (display order).
-    pub text: String,
+    pub(in crate) text: String,
     /// Not one of the command's defaults.
-    pub changed: bool,
+    pub(in crate) changed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Row {
     /// Position in the catalog.
-    pub index: usize,
+    pub(in crate) index: usize,
     pub command: CommandRef,
     /// [`CommandRef::key`], for automation ids and the overrides.
-    pub key: String,
+    pub(in crate) key: String,
     /// The translated label.
     pub label: String,
     /// Translated path parts between the group header and the label, shown dim before it.
-    pub prefix: Vec<String>,
-    pub chips: Vec<Chip>,
+    pub(in crate) prefix: Vec<String>,
+    pub(in crate) chips: Vec<Chip>,
     /// Override texts that do not parse, as written.
-    pub unparsed: Vec<String>,
+    pub(in crate) unparsed: Vec<String>,
     /// An overrides entry exists.
-    pub changed: bool,
+    pub(in crate) changed: bool,
     /// A tool sharing a key with another tool of its group.
-    pub cycles: bool,
+    pub(in crate) cycles: bool,
     /// In a clash.
-    pub conflict: bool,
+    pub(in crate) conflict: bool,
 }
 
 /// A read-only row from [`Options::fixed`].
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FixedLine {
-    pub label: String,
-    pub keys: String,
+    pub(in crate) label: String,
+    pub(in crate) keys: String,
     /// The label of a catalog command now bound to the row's chord: drawn struck through.
-    pub now_used_by: Option<String>,
+    pub(in crate) now_used_by: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -112,13 +112,13 @@ pub(crate) enum Line {
 /// The lines for one query, area, filter and set of overrides.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Built {
-    pub lines: Vec<Line>,
+    pub(in crate) lines: Vec<Line>,
     /// Command and fixed rows shown (headers not counted); 0 shows "No matching commands".
-    pub matches: usize,
+    pub(in crate) matches: usize,
     /// Clash pairs in the whole keymap.
-    pub clashes: usize,
+    pub(in crate) clashes: usize,
     /// Shadow pairs in the whole keymap, shown as an information line.
-    pub shadows: usize,
+    pub(in crate) shadows: usize,
 }
 
 impl Built {
@@ -131,10 +131,10 @@ impl Built {
 /// What the lines were built from.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct View<'a> {
-    pub query: &'a str,
-    pub area: &'a AreaId,
-    pub filter: Filter,
-    pub collapsed: &'a BTreeSet<String>,
+    pub(in crate) query: &'a str,
+    pub(in crate) area: &'a AreaId,
+    pub(in crate) filter: Filter,
+    pub(in crate) collapsed: &'a BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

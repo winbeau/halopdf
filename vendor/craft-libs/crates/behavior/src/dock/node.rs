@@ -116,6 +116,11 @@ impl<P> Node<P> {
 }
 
 impl<P> StackEntry<P> {
+    /// An open accordion section for `panel` with no preferred height.
+    pub(in crate) fn new(panel: P) -> Self {
+        Self { panel, open: true, height: None }
+    }
+
     /// The section as a group of its own: minimized when the section was closed, at the section's height.
     pub(super) fn into_group(self) -> Group<P> {
         Group { minimized: !self.open, height: self.height, ..Group::new(vec![self.panel], 0) }
@@ -130,9 +135,25 @@ impl<P> Floating<P> {
         Self { id, column, rect, native: None, edge: None }
     }
 
+    /// The window `id` with one group.
+    pub fn single(id: u64, panels: Vec<P>, active: usize, rect: Rect) -> Self {
+        Self::new(id, Column::new(vec![Group::new(panels, active)]), rect)
+    }
+
+    /// The window with `id` in place of its own. Ids must be unique within a layout.
+    pub(in crate) fn with_id(mut self, id: u64) -> Self {
+        self.id = id;
+        self
+    }
+
     /// Every panel in the window, top group first.
     pub fn panels(&self) -> impl Iterator<Item = &P> {
         self.column.panels()
+    }
+
+    /// The window `id` of `groups`, stacked top to bottom, expanded. `None` without groups.
+    pub(in crate) fn stack(id: u64, groups: Vec<Group<P>>, rect: Rect) -> Option<Self> {
+        (!groups.is_empty()).then(|| Self::new(id, Column::new(groups), rect))
     }
 
     /// The window's groups, top to bottom.

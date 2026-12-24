@@ -59,6 +59,12 @@ impl HeldInput {
             }
         }
     }
+
+    /// Whether events wait for the next frame.
+    #[cfg(feature = "testing")]
+    pub(crate) fn holds(&self) -> bool {
+        !self.events.is_empty()
+    }
 }
 
 /// H0: this pass carries at most one pointer press, as its last pointer event. Events after the first press
@@ -250,42 +256,42 @@ impl Action {
 /// What the running pass's pointer input says, converted once.
 pub(crate) struct PointerRead {
     /// The primary, middle and secondary button events in arrival order. `clicks` of each press is 1: the caller counts.
-    pub events: Vec<PointerEvent>,
+    pub(in crate) events: Vec<PointerEvent>,
     /// The latest pointer position when the pass began, `None` when the pointer is not in the window.
-    pub pos: Option<Pos2>,
+    pub(in crate) pos: Option<Pos2>,
     /// Where the pointer hovers: `None` while it is gone.
-    pub hover: Option<Pos2>,
+    pub(in crate) hover: Option<Pos2>,
     /// The pointer movement of the pass.
-    pub delta: Vec2,
+    pub(in crate) delta: Vec2,
     /// Whether the primary button is down.
-    pub primary_down: bool,
+    pub(in crate) primary_down: bool,
     /// Every button held.
-    pub buttons: Buttons,
+    pub(in crate) buttons: Buttons,
     /// The button that went up last in the pass, any button.
-    pub release: Option<PointerButton>,
+    pub(in crate) release: Option<PointerButton>,
     /// The last press of a button other than the primary one: the button and where it went down.
-    pub other_press: Option<(PointerButton, Pos2)>,
+    pub(in crate) other_press: Option<(PointerButton, Pos2)>,
     /// Whether the primary button went down in this pass.
-    pub primary_pressed: bool,
+    pub(in crate) primary_pressed: bool,
     /// The modifiers held.
-    pub mods: Mods,
+    pub(in crate) mods: Mods,
     /// Modifiers carried by this pass's press, if any.
-    pub press_mods: Option<Mods>,
+    pub(in crate) press_mods: Option<Mods>,
     /// The pass's time in seconds.
-    pub time: f64,
-    pub kind: PointerKind,
-    pub sample: Option<PointerSample>,
+    pub(in crate) time: f64,
+    pub(in crate) kind: PointerKind,
+    pub(in crate) sample: Option<PointerSample>,
     /// The window lost focus in this pass.
-    pub focus_lost: bool,
+    pub(in crate) focus_lost: bool,
     /// Whether the real pointer moved or entered in this pass.
-    pub stirred: bool,
+    pub(in crate) stirred: bool,
     /// The zoom factor of the pass's own events: `Event::Zoom` and wheel deltas under egui's zoom modifier. The
     /// fingers' factor is `multi_touch`'s alone.
-    pub zoom: f32,
+    pub(in crate) zoom: f32,
     /// The pass's summed `Event::Rotate` radians.
-    pub rotation: f32,
+    pub(in crate) rotation: f32,
     /// The two-finger gesture: translation, zoom, rotation and centre.
-    pub multi_touch: Option<(Vec2, f32, f32, Pos2)>,
+    pub(in crate) multi_touch: Option<(Vec2, f32, f32, Pos2)>,
 }
 
 const ALL_BUTTONS: [egui::PointerButton; 5] = [

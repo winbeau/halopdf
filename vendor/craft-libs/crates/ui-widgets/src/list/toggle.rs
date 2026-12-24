@@ -68,26 +68,26 @@ enum CellName {
 #[non_exhaustive]
 pub struct ToggleCell {
     /// The column the cell belongs to.
-    pub column: ColumnKey,
+    pub(in crate) column: ColumnKey,
     /// How the cell draws.
-    pub face: ToggleFace,
+    pub(in crate) face: ToggleFace,
     /// The state it shows.
-    pub state: ToggleState,
+    pub(in crate) state: ToggleState,
     name: CellName,
     /// The tooltip, the same in every row.
-    pub tooltip: Option<Label>,
+    pub(in crate) tooltip: Option<Label>,
     /// A fill under the icon (a layer's label colour).
-    pub fill: Option<DataColor>,
+    pub(in crate) fill: Option<DataColor>,
     /// The off icon shows in every row, not only under the pointer. No effect on a check face.
-    pub always_visible: bool,
+    pub(in crate) always_visible: bool,
     /// The off icon never shows, also under the pointer: an off cell stays empty (a hidden layer's eye box). Wins
     /// over `always_visible`. No effect on a check face.
-    pub empty_off: bool,
+    pub(in crate) empty_off: bool,
     /// A screen reader announces a check box instead of a toggle button: for a setting the row carries rather than
     /// an action on the row.
-    pub check_box: bool,
+    pub(in crate) check_box: bool,
     /// A press on the row's own area shows on the cell: the row's click acts on what the cell shows.
-    pub row_press: bool,
+    pub(in crate) row_press: bool,
 }
 
 impl ToggleCell {
@@ -152,10 +152,24 @@ impl ToggleCell {
         self
     }
 
+    /// Fills the cell under its icon.
+    #[must_use]
+    pub(in crate) fn fill(mut self, color: DataColor) -> Self {
+        self.fill = Some(color);
+        self
+    }
+
     /// The off icon shows in every row.
     #[must_use]
     pub fn always_visible(mut self) -> Self {
         self.always_visible = true;
+        self
+    }
+
+    /// The off icon never shows, also under the pointer: an off cell stays an empty box.
+    #[must_use]
+    pub(in crate) fn empty_off(mut self) -> Self {
+        self.empty_off = true;
         self
     }
 

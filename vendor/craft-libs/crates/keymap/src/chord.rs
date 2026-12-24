@@ -13,7 +13,7 @@ use crate::parity::ReturnGlyph;
 pub mod foreign;
 
 /// The longest chord or trigger text [`Chord::parse`] and [`Trigger::parse`] accept, in bytes.
-pub const MAX_CHORD_TEXT: usize = 72;
+pub(in crate) const MAX_CHORD_TEXT: usize = 72;
 
 /// The platform a keymap is used on. It decides display text and whether `ctrl` folds into `cmd`.
 pub use craft_host::target::Os as Platform;
@@ -298,7 +298,7 @@ impl Key {
     }
 
     /// `F1` to `F35`.
-    pub const fn is_function_key(self) -> bool {
+    pub(in crate) const fn is_function_key(self) -> bool {
         matches!(
             self,
             Key::F1
@@ -557,7 +557,7 @@ fn add_modifier(mods: &mut Mods, m: Modifier, written: &str) -> Result<(), Parse
 
 impl Chord {
     /// A chord of `key` held with `mods`.
-    pub const fn new(mods: Mods, key: Key) -> Chord {
+    #[allow(dead_code, unused_imports)]/*K*/ pub const fn new(mods: Mods, key: Key) -> Chord {
         Chord { mods, key }
     }
 
@@ -619,6 +619,11 @@ impl Chord {
         }
     }
 
+    /// Canonical text, the same as `to_string()`: `Cmd+Ctrl+Alt+Shift+Key`.
+    pub(in crate) fn portable(&self) -> String {
+        self.to_string()
+    }
+
     /// The chord as `platform` sees it: off macOS `ctrl` folds into `cmd`. Lookups and conflict
     /// checks compare effective chords.
     pub const fn effective(self, platform: Platform) -> Chord {
@@ -672,7 +677,7 @@ impl Chord {
     }
 
     /// Whether the key is a function key.
-    pub const fn is_function_key(&self) -> bool {
+    pub(in crate) const fn is_function_key(&self) -> bool {
         self.key.is_function_key()
     }
 
@@ -741,7 +746,7 @@ impl Trigger {
     }
 
     /// A trigger that fires on two presses of `chord` in a row.
-    pub const fn double(chord: Chord) -> Trigger {
+    pub(in crate) const fn double(chord: Chord) -> Trigger {
         Trigger { chord, double: true }
     }
 
@@ -765,6 +770,11 @@ impl Trigger {
         }
     }
 
+    /// Canonical text, the same as `to_string()`.
+    pub(in crate) fn portable(&self) -> String {
+        self.to_string()
+    }
+
     /// The trigger with its chord's modifiers as `platform` sees them ([`Mods::effective`]).
     pub const fn effective(self, platform: Platform) -> Trigger {
         Trigger { chord: self.chord.effective(platform), double: self.double }
@@ -773,6 +783,12 @@ impl Trigger {
     /// [`Chord::display`], twice with a space between for a double press.
     pub fn display(&self, platform: Platform) -> String {
         let one = self.chord.display(platform);
+        if self.double { format!("{one} {one}") } else { one }
+    }
+
+    /// [`Chord::display_for`], twice with a space between for a double press.
+    pub(in crate) fn display_for(&self, platform: Platform, layout: &Layout) -> String {
+        let one = self.chord.display_for(platform, layout);
         if self.double { format!("{one} {one}") } else { one }
     }
 }

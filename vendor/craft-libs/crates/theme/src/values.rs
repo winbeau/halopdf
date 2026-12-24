@@ -22,7 +22,7 @@ use ColorToken as T;
 /// back toward its anchor for the pairs text can't pass by moving.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum ColorSource {
+pub(in crate) enum ColorSource {
     /// A step (1 to 12) of the neutral ramp.
     Neutral(usize),
     /// A neutral step (1 to 12) at its curve distance from `surface.panel`: the step's lightness
@@ -112,11 +112,11 @@ pub(super) fn alpha(a: f64) -> u8 {
 }
 
 /// OKLCH hues of the categorical data series.
-pub const DATA_HUES: [f64; 8] = [25.0, 70.0, 115.0, 160.0, 205.0, 250.0, 295.0, 340.0];
+pub(in crate) const DATA_HUES: [f64; 8] = [25.0, 70.0, 115.0, 160.0, 205.0, 250.0, 295.0, 340.0];
 /// OKLCH lightness of the data series, dark and light mode.
-pub const DATA_L: (f64, f64) = (0.72, 0.56);
+pub(in crate) const DATA_L: (f64, f64) = (0.72, 0.56);
 /// OKLCH chroma of the data series.
-pub const DATA_C: f64 = 0.15;
+pub(in crate) const DATA_C: f64 = 0.15;
 
 /// The status solids that `text.on_status` must read on.
 const STATUS_SOLIDS: &[ColorToken] = &[
@@ -147,10 +147,10 @@ const STRONG_PRESSED_MIN: f64 = 0.10;
 
 /// How far a bevel's lit edge (`edge.light`) lies above `surface.panel` in OKLCH lightness, in
 /// either mode. Windows 2000's #d4d0c8 face (L 0.86) has a white lit edge.
-pub const BEVEL_LIT: f64 = 0.15;
+pub(in crate) const BEVEL_LIT: f64 = 0.15;
 /// How far a bevel's shaded edge (`edge.dark`) lies below `surface.panel` in OKLCH lightness, in
 /// either mode: Windows 2000's #808080 shade of its #d4d0c8 face.
-pub const BEVEL_SHADED: f64 = 0.26;
+pub(in crate) const BEVEL_SHADED: f64 = 0.26;
 
 /// The alpha (0..=255) of the pressed close button against `caption.close_hover`: Windows 11 draws
 /// the pressed close red at 90 % over the bar.
@@ -353,15 +353,15 @@ pub(super) enum Bg {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct PairRule {
     /// Foreground tokens.
-    pub fgs: &'static [ColorToken],
+    pub(in crate) fgs: &'static [ColorToken],
     /// Backgrounds they appear on.
-    pub bgs: &'static [Bg],
+    pub(in crate) bgs: &'static [Bg],
     /// Minimum ratio with standard contrast.
-    pub standard: f64,
+    pub(in crate) standard: f64,
     /// Minimum ratio with high contrast.
-    pub high: f64,
+    pub(in crate) high: f64,
     /// The fg is white or black on solid fills; when neither reaches the minimum, the fills move.
-    pub on_solid: bool,
+    pub(in crate) on_solid: bool,
 }
 
 const fn rule(fgs: &'static [ColorToken], bgs: &'static [Bg], standard: f64, high: f64) -> PairRule {
@@ -370,16 +370,16 @@ const fn rule(fgs: &'static [ColorToken], bgs: &'static [Bg], standard: f64, hig
 
 /// WCAG AA text minimum. The large-text minimum (3:1) applies to 18.66 px semibold or 24 px
 /// regular text; no type role is that large, so no rule uses it.
-pub const TEXT_MIN: (f64, f64) = (4.5, 7.0);
+pub(in crate) const TEXT_MIN: (f64, f64) = (4.5, 7.0);
 /// WCAG non-text minimum (control boundaries, focus, indicators, overlays).
-pub const NON_TEXT_MIN: (f64, f64) = (3.0, 4.5);
+pub(in crate) const NON_TEXT_MIN: (f64, f64) = (3.0, 4.5);
 /// The cue of a selected or on state (a fill or an edge on what it sits on): required in high
 /// contrast only. Standard contrast keeps the theme's own fills and has no minimum for it.
-pub const STATE_CUE_MIN: (f64, f64) = (0.0, NON_TEXT_MIN.1);
+pub(in crate) const STATE_CUE_MIN: (f64, f64) = (0.0, NON_TEXT_MIN.1);
 /// The edge that identifies a control (a field's or button's border, a slider track, the active
 /// row of a popup) against the surface it sits on: WCAG 1.4.11,
 /// required in high contrast only. Standard contrast keeps the theme's own edges.
-pub const CONTROL_EDGE_MIN: (f64, f64) = (0.0, 3.0);
+pub(in crate) const CONTROL_EDGE_MIN: (f64, f64) = (0.0, 3.0);
 
 const TEXT_BGS: &[Bg] = &[
     Token(T::SurfaceBackground),
@@ -472,48 +472,54 @@ pub(super) const RULES: &[PairRule] = &[
 ];
 
 /// Scaled type sizes round to multiples of this, in points.
-pub const TYPE_ROUNDING: f32 = 0.5;
+pub(in crate) const TYPE_ROUNDING: f32 = 0.5;
 
 /// The shadow of a floating window (`elevation.floating`): PhotoCraft's `window_shadow`
 /// (`theme.rs:1036`), 10 points down with a 32 point blur, in `surface.shadow`'s alpha.
-pub const WINDOW_SHADOW: Elevation = Elevation { offset: [0.0, 10.0], blur: 32.0, spread: 0.0, alpha: 0.0 };
+pub(in crate) const WINDOW_SHADOW: Elevation = Elevation { offset: [0.0, 10.0], blur: 32.0, spread: 0.0, alpha: 0.0 };
 /// The shadow of a popup or menu (`elevation.popup`): PhotoCraft's `popup_shadow` (`theme.rs:1037`), 6
 /// points down with a 20 point blur. Its alpha is `surface.shadow`'s, like every cast shadow's.
-pub const POPUP_SHADOW: Elevation = Elevation { offset: [0.0, 6.0], blur: 20.0, spread: 0.0, alpha: 0.0 };
+pub(in crate) const POPUP_SHADOW: Elevation = Elevation { offset: [0.0, 6.0], blur: 20.0, spread: 0.0, alpha: 0.0 };
 /// The shadow of a dialog (`elevation.dialog`): wide and soft, as the window under it is not dimmed. It reaches past every
 /// side, the top included. Its alpha is `surface.dialog_shadow`'s.
-pub const DIALOG_SHADOW: Elevation = Elevation { offset: [0.0, 8.0], blur: 44.0, spread: 0.0, alpha: 0.0 };
+pub(in crate) const DIALOG_SHADOW: Elevation = Elevation { offset: [0.0, 8.0], blur: 44.0, spread: 0.0, alpha: 0.0 };
 /// The alpha of `surface.shadow` in light and dark mode (0..=255): PhotoCraft's Pro
 /// `Tokens::shadow` (`theme.rs`), 50 in light and 150 in dark; themes pin their own.
-pub const SHADOW_ALPHA: (usize, usize) = (50, 150);
+pub(in crate) const SHADOW_ALPHA: (usize, usize) = (50, 150);
 /// The shadow of a knob on a track with a flat edge (`elevation.knob`): PhotoCraft's hard circle,
 /// the knob's size grown by half a point, one point down, black at 90/255 in both modes
 /// (`slider.rs:206-207`). egui rounds a shadow's spread to whole points.
-pub const KNOB_SHADOW: Elevation = Elevation { offset: [0.0, 1.0], blur: 0.0, spread: 0.5, alpha: 90.0 / 255.0 };
+pub(in crate) const KNOB_SHADOW: Elevation = Elevation { offset: [0.0, 1.0], blur: 0.0, spread: 0.5, alpha: 90.0 / 255.0 };
 /// Durations for hover feedback, opening and moving.
-pub const MOTION_DURATIONS: (Duration, Duration, Duration) = (Duration::Fast, Duration::Normal, Duration::Normal);
+pub(in crate) const MOTION_DURATIONS: (Duration, Duration, Duration) = (Duration::Fast, Duration::Normal, Duration::Normal);
 /// Easing for every semantic motion.
-pub const MOTION_EASING: Easing = Easing::Standard;
+pub(in crate) const MOTION_EASING: Easing = Easing::Standard;
 
 /// The alpha a menu row's label colour starts at before its text is derived against it
 /// (PhotoCraft draws 0.3; 0.24 is the most that keeps `text.normal` at 4.5:1 on all its hues in
 /// every built-in theme).
-pub const MENU_TINT_ALPHA: f32 = 0.24;
+pub(in crate) const MENU_TINT_ALPHA: f32 = 0.24;
+
+/// Least contrast ratio (standard, high) between a list row's hover fill and the fills it sits
+/// beside: the rest surface and the selected fill. The built-in hover steps are 1.1 to 1.4 away
+/// from the panel; 1.12 is the least that still reads on a screen at normal brightness. A hover
+/// step that is closer is moved away along OKLCH lightness.
+pub(in crate) const LIST_HOVER_MIN: (f64, f64) = (1.12, 1.12);
 
 // Step 5 controls (S5C-F8).
 
 /// Duration of a text caret's glide, in milliseconds (WordCraft's `caret_glide.rs`, measured from Word).
-pub const MOTION_CARET_MS: u32 = 100;
+pub(in crate) const MOTION_CARET_MS: u32 = 100;
 
 /// Easing of a text caret's glide: Word's `cubic-bezier(0, 0, 0, 1)` (WordCraft's `caret_glide.rs`).
-pub const MOTION_CARET_EASING: Easing = Easing::Enter;
+pub(in crate) const MOTION_CARET_EASING: Easing = Easing::Enter;
 
 /// Duration of a selection outline's glide, in milliseconds (GridCraft's `selection_glide.rs`).
-pub const MOTION_OUTLINE_MS: u32 = 120;
+pub(in crate) const MOTION_OUTLINE_MS: u32 = 120;
 
 /// Easing of a selection outline's glide. GridCraft's `ease_out` is `1 - (1 - t)^3` (0.875 at the
 /// half way); `Standard` reaches 0.878 there and is the closest of the three curves.
-pub const MOTION_OUTLINE_EASING: Easing = Easing::Standard;
+pub(in crate) const MOTION_OUTLINE_EASING: Easing = Easing::Standard;
 
 /// How far switched content slides in, in points (WordCraft's ribbon `CONTENT_SWITCH_SLIDE`, 14 points).
-pub const MOTION_SLIDE_PT: u32 = 14;
+pub(in crate) const MOTION_SLIDE_PT: u32 = 14;

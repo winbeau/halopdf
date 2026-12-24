@@ -6,7 +6,7 @@ use std::hash::Hash;
 
 use emath::{Rect, Vec2};
 
-use super::arrange::Arrangement;
+use super::{action::Action, arrange::Arrangement, layout::Layout};
 use crate::placement::cascade_rects;
 
 /// A document group: the documents in one tab strip, one of them shown.
@@ -15,11 +15,11 @@ use crate::placement::cascade_rects;
 #[non_exhaustive]
 pub struct DocumentGroup<D> {
     /// Identifies the group; unique within its [`DocumentWindows`].
-    pub id: u64,
+    pub(in crate) id: u64,
     /// The documents in tab order.
     pub documents: Vec<D>,
     /// The selected document.
-    pub shown: Option<D>,
+    pub(in crate) shown: Option<D>,
 }
 
 /// The document windows of the app: the tabbed groups in the canvas area and the floating ones. Saved with each
@@ -64,6 +64,13 @@ mod floating_serde {
     pub(super) fn deserialize<'de, D: Deserialize<'de>, De: Deserializer<'de>>(deserializer: De) -> Result<Vec<(DocumentGroup<D>, Rect)>, De::Error> {
         let pairs = Vec::<(DocumentGroup<D>, [f32; 4])>::deserialize(deserializer)?;
         Ok(pairs.into_iter().map(|(group, rect)| (group, from_array(rect))).collect())
+    }
+}
+
+impl<D> DocumentGroup<D> {
+    /// A group with id `id` holding `documents`, none shown.
+    pub(in crate) fn new(id: u64, documents: Vec<D>) -> Self {
+        Self { id, documents, shown: None }
     }
 }
 
@@ -201,6 +208,77 @@ impl<D: Clone + Eq + Hash> DocumentWindows<D> {
         let id = self.fresh_id();
         self.floating.push((DocumentGroup { id, documents: vec![document.clone()], shown: Some(document.clone()) }, rect));
         id
+    }
+
+    /// Closes floating window `id`. Its documents return to the first docked group, or to a new docked group when
+    /// there is none; a document another group still holds (the window was a second view of it) stays only there.
+    /// The id is not given out again. `false` when no floating window has `id`.
+    pub(in crate) fn close_window(&mut self, id: u64) -> bool {
+        let Some(at) = self.floating.iter().position(|(g, _)| g.id == id) else { return false };
+        let (group, _) = self.floating.remove(at);
+        let returning: Vec<D> = group.documents.into_iter().filter(|d| !self.documents().any(|held| held == d)).collect();
+        self.dock(returning, group.shown);
+        true
+    }
+
+    /// Adds `document` to the first docked group, or to a new docked group when there is none. A document a group
+    /// already holds stays where it is.
+    pub(in crate) fn add_document(&mut self, document: &D) {
+        if !self.documents().any(|held| held == document) {
+            self.dock(vec![document.clone()], None);
+        }
+    }
+
+    /// Puts `documents` at the end of the first docked group, or into a new docked group showing `shown` (else the
+    /// first of them) when there is none.
+    fn dock(&mut self, documents: Vec<D>, shown: Option<D>) {
+        if documents.is_empty() {
+            return;
+        }
+        match self.docked.first_mut() {
+            Some(first) => {
+                if first.shown.is_none() {
+                    first.shown = documents.first().cloned();
+                }
+                first.documents.extend(documents);
+            }
+            None => {
+                let id = self.fresh_id();
+                let shown = shown.filter(|s| documents.contains(s)).or_else(|| documents.first().cloned());
+                self.docked.push(DocumentGroup { id, documents, shown });
+            }
+        }
+    }
+
+    /// The dock actions that put `self` into `layout`, for the dock to draw the windows. The
+    /// dock holds the floating groups only, one panel (`panel_of(group id)`) each; the docked
+    /// groups are drawn as tabs in the canvas
+    /// area. A floating group whose panel is absent opens and floats, a docked one floats, one
+    /// already floating moves when its rect differs; the panel of a docked group still in the
+    /// layout closes.
+    pub(in crate) fn to_actions<P: Clone + Eq + Hash>(&self, layout: &Layout<P>, panel_of: impl Fn(u64) -> P) -> Vec<Action<P>> {
+        let mut actions = Vec::new();
+        for (group, rect) in &self.floating {
+            let panel = panel_of(group.id);
+            let rect = *rect;
+            match layout.floating.iter().find(|w| w.contains(&panel)) {
+                Some(window) if window.rect == rect => {}
+                Some(_) => actions.push(Action::move_floating(panel, rect)),
+                None => {
+                    if !layout.contains(&panel) {
+                        actions.push(Action::Open { panel: panel_of(group.id), anchor: None });
+                    }
+                    actions.push(Action::Float { panel, rect });
+                }
+            }
+        }
+        for group in &self.docked {
+            let panel = panel_of(group.id);
+            if layout.contains(&panel) {
+                actions.push(Action::Close { panel });
+            }
+        }
+        actions
     }
 }
 

@@ -17,19 +17,19 @@ type Prepared<K, I> = (Member<K, ()>, Id, bool, Sense, run::MemberPrep<I>);
 
 /// A visible item of a members collection, built by the row loop and shown once every member has joined the arena.
 pub(super) struct Member<K, I> {
-    pub at: usize,
-    pub key: K,
-    pub item: I,
-    pub row: Rect,
+    pub(in crate) at: usize,
+    pub(in crate) key: K,
+    pub(in crate) item: I,
+    pub(in crate) row: Rect,
     /// The row's clip: below the frozen rows.
-    pub clip: Rect,
+    pub(in crate) clip: Rect,
     /// The row's flags: selected, lead, expanded, current, dragging, drop target.
-    pub flags: Flags,
-    pub position: SetPosition,
-    pub renaming: bool,
-    pub openers: Vec<ItemOpener>,
+    pub(in crate) flags: Flags,
+    pub(in crate) position: SetPosition,
+    pub(in crate) renaming: bool,
+    pub(in crate) openers: Vec<ItemOpener>,
     /// The member's place in the pass's shown rows.
-    pub shown: usize,
+    pub(in crate) shown: usize,
 }
 
 impl<'r, C: Collection> ItemsHooks<'_, 'r, C> {

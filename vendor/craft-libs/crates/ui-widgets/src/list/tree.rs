@@ -17,6 +17,11 @@ impl<K: Hash + Eq> Default for OpenSet<K> {
 }
 
 impl<K: Hash + Eq + Clone> OpenSet<K> {
+    /// A set with every group closed.
+    pub(in crate) fn new() -> Self {
+        Self::default()
+    }
+
     /// Whether the group `key` is open.
     pub fn is_open(&self, key: &K) -> bool {
         self.open.contains(key)

@@ -8,20 +8,22 @@ use craft_behavior::DockSide;
 /// A set of the sides of the layout's outer edge or of a group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct DockSides {
+pub(in crate) struct DockSides {
     /// Before the layout or group along the reading direction.
-    pub start: bool,
+    pub(in crate) start: bool,
     /// After it along the reading direction.
-    pub end: bool,
+    pub(in crate) end: bool,
     /// Above it.
-    pub top: bool,
+    pub(in crate) top: bool,
     /// Below it.
-    pub bottom: bool,
+    pub(in crate) bottom: bool,
 }
 
 impl DockSides {
     /// All four sides.
     pub const ALL: DockSides = DockSides { start: true, end: true, top: true, bottom: true };
+    /// No side.
+    pub(in crate) const NONE: DockSides = DockSides { start: false, end: false, top: false, bottom: false };
 
     /// Whether `side` is in the set; never `DockSide::Center`.
     pub const fn contains(self, side: DockSide) -> bool {
@@ -50,7 +52,7 @@ pub struct DockConfig {
     /// `side_edge_zones` the outer start and end edges are new docks, so only top and bottom apply there. A
     /// dock-column app whose palettes dock only at the start and end sets `DockSides::NONE` with `new_dock_zones`
     /// on. Not used with `side_edge_zones`. Groups that take tabs keep all four sides.
-    pub drop_edges: DockSides,
+    pub(in crate) drop_edges: DockSides,
     /// The docking profile: the docked area's start and end edges, where no dock is yet, take a drop as a new dock.
     /// Without `side_edge_zones`, the body of a frame or floating group that takes no tabs takes no drop: a
     /// release there floats as over no target.
@@ -91,7 +93,7 @@ pub struct DockConfig {
     /// A floating window opens in an OS window of its own where the window host opens OS windows and reports where
     /// they are on the desktop (not on Wayland) and its panels allow it (`PanelSpec::allow_native`). Elsewhere, and
     /// with this off, it shows in the app window.
-    pub native_windows: bool,
+    pub(in crate) native_windows: bool,
     /// Docked groups' menus get Minimize and Move Group Up and Down.
     pub group_order_items: bool,
     /// Each expanded docked column has its bar on top: the double arrow and the band that moves the column and opens its
@@ -142,6 +144,13 @@ impl DockConfig {
         self
     }
 
+    /// The Minimize and Move Group Up and Down items of docked groups' menus on or off.
+    #[must_use]
+    pub(in crate) fn group_order_items(mut self, on: bool) -> Self {
+        self.group_order_items = on;
+        self
+    }
+
     /// The bars of docked columns on or off ([`column_bars`](Self::column_bars)).
     #[must_use]
     pub fn column_bars(mut self, on: bool) -> Self {
@@ -153,6 +162,69 @@ impl DockConfig {
     #[must_use]
     pub fn collapse_items(mut self, on: bool) -> Self {
         self.collapse_items = on;
+        self
+    }
+
+    /// The picture-frame profile on or off.
+    #[must_use]
+    pub(in crate) fn side_edge_zones(mut self, on: bool) -> Self {
+        self.side_edge_zones = on;
+        self
+    }
+
+    /// The sides of the outer edge that take a drop.
+    #[must_use]
+    pub(in crate) fn drop_edges(mut self, sides: DockSides) -> Self {
+        self.drop_edges = sides;
+        self
+    }
+
+    /// New docks at the start and end edges on or off.
+    #[must_use]
+    pub(in crate) fn new_dock_zones(mut self, on: bool) -> Self {
+        self.new_dock_zones = on;
+        self
+    }
+
+    /// The Close Other Panels in Group item on or off.
+    #[must_use]
+    pub(in crate) fn close_others_item(mut self, on: bool) -> Self {
+        self.close_others_item = on;
+        self
+    }
+
+    /// The Maximize Frame item on or off.
+    #[must_use]
+    pub(in crate) fn maximize_item(mut self, on: bool) -> Self {
+        self.maximize_item = on;
+        self
+    }
+
+    /// Whether a release over no target floats.
+    #[must_use]
+    pub(in crate) fn float_on_empty_drop(mut self, on: bool) -> Self {
+        self.float_on_empty_drop = on;
+        self
+    }
+
+    /// Whether a floating window's title bar docks it.
+    #[must_use]
+    pub fn title_bar_docks(mut self, on: bool) -> Self {
+        self.title_bar_docks = on;
+        self
+    }
+
+    /// The built-in Close items on or off.
+    #[must_use]
+    pub(in crate) fn close_menu_items(mut self, on: bool) -> Self {
+        self.close_menu_items = on;
+        self
+    }
+
+    /// The close action on floating windows on or off.
+    #[must_use]
+    pub(in crate) fn close_button(mut self, on: bool) -> Self {
+        self.close_button = on;
         self
     }
 
@@ -184,11 +256,24 @@ impl DockConfig {
         self
     }
 
+    /// See [`DockConfig::wheel_selects_tabs`].
+    #[must_use]
+    pub(in crate) fn wheel_selects_tabs(mut self, on: bool) -> Self {
+        self.wheel_selects_tabs = on;
+        self
+    }
+
     /// Native floating windows on or off.
     #[must_use]
     pub fn native_windows(mut self, on: bool) -> Self {
         self.native_windows = on;
         self
+    }
+
+    /// The sides of a group that takes no tabs that take a drop beside it: all four with `side_edge_zones`, else
+    /// `drop_edges`.
+    pub(in crate) fn drop_sides(&self) -> DockSides {
+        if self.side_edge_zones { DockSides::ALL } else { self.drop_edges }
     }
 
     /// How a group's body divides into side zones in this profile.

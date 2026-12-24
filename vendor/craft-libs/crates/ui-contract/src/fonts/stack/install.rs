@@ -40,11 +40,11 @@ const LINE_PROBE_SIZE: f32 = 100.0;
 pub(crate) struct StackFacts {
     /// Whether the OS's interface face draws in the proportional family ([`craft_theme::InterfaceFont::System`], once
     /// the face resolved).
-    pub system_ui: bool,
+    pub(in crate) system_ui: bool,
     /// Whether the semibold family exists.
-    pub semibold: bool,
+    pub(in crate) semibold: bool,
     /// The line height per point of text of the face that leads the proportional family; 0 before a stack installs.
-    pub line_ratio: f32,
+    pub(in crate) line_ratio: f32,
 }
 
 /// The facts of the stack last installed in `ctx`.

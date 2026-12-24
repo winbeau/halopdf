@@ -110,7 +110,7 @@ pub(super) struct Window {
 
 /// The facts of the window a bar in `cx` draws: `frame` and `maximized` stand in for the running window's when given.
 /// In an embedded shell the bar acts on no window and reads it as a normal window.
-pub(super) fn window(cx: &BodyCx<'_>, frame: Option<Frame>, maximized: Option<bool>) -> Window {
+#[allow(dead_code, unused_imports)]/*K*/ pub(super) fn window(cx: &BodyCx<'_>, frame: Option<Frame>, maximized: Option<bool>) -> Window {
     let acts = !cx.shell().is_some_and(|shell| shell.region().is_some());
     window_acting(cx, frame, maximized, acts)
 }

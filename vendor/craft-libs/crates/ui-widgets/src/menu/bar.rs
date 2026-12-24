@@ -207,9 +207,9 @@ impl<'a> MenuHelp<'a> {
 #[non_exhaustive]
 pub struct MenuBarOutput {
     /// The bar's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// A menu of the bar is open.
-    pub open: bool,
+    pub(in crate) open: bool,
     /// The titles alone (with "…" when it shows), from the first title's reading start to the last title's end.
     pub titles: Rect,
 }
@@ -263,16 +263,16 @@ pub fn is_focused(ctx: &Context) -> bool {
 /// The titles a bar shows in a given room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct TitleFit {
+pub(in crate) struct TitleFit {
     /// How many titles show, from the first.
-    pub shown: usize,
+    pub(in crate) shown: usize,
     /// The rest are in an overflow menu: "…" after the shown titles, or "Menu" when none is shown.
-    pub overflow: bool,
+    pub(in crate) overflow: bool,
 }
 
 /// The titles to show in `room`, given each title's `widths` and the width of the "…" title: every title when they
 /// fit; else the titles that fit beside "…"; else none, with one "Menu" holding them all.
-pub fn fit_titles(widths: &[f32], more: f32, room: f32) -> TitleFit {
+pub(in crate) fn fit_titles(widths: &[f32], more: f32, room: f32) -> TitleFit {
     let titles: Vec<FitItem> = widths.iter().map(|width| FitItem::new(*width, 0, FitKeep::Free)).collect();
     let fit = fit_items(&titles, room, 0.0, 0.0, more);
     TitleFit { shown: fit.shown.len(), overflow: !fit.overflow.is_empty() }

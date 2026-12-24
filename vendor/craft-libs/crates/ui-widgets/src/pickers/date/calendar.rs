@@ -19,7 +19,7 @@ use crate::runtime::env::EnvView;
 use crate::runtime::focus::{KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, Flags, FocusLook, Ink, StyleColor, StyleCx, TextLook, TypeRole, UiTokens};
 use craft_behavior::{Flow, IconId, Metrics, NavMove, NavShape, PartKey, PartRef, Roving, Sense};
-use craft_i18n::{DateFormat, DateLength, DateStyle, DateTime, Format, LocalDate, NameLength, Weekday};
+use craft_i18n::{CalendarDate, DateFormat, DateLength, DateStyle, DateTime, Format, LocalDate, NameLength, Weekday};
 use craft_keymap::{Chord, Key, Mods};
 use craft_theme::{Rgba, Stateful, States};
 use egui::{CornerRadius, Rect, Response, Vec2, vec2};
@@ -47,9 +47,19 @@ const TITLE: PartKey = PartKey::new("title");
 const PREVIOUS_ICON: &str = "chevron_left";
 const NEXT_ICON: &str = "chevron_right";
 
+/// The month's days laid out in weeks starting on `first_weekday`: `None` before the 1st and after the last day, so
+/// the length is a multiple of 7; empty for a month outside 1 to 12. The months are Gregorian; [`local_month_grid`]
+/// lays out a month of the region's calendar.
+pub fn month_grid(year: i32, month: u8, first_weekday: Weekday) -> Vec<Option<u8>> {
+    let Some(first) = CalendarDate::new(i64::from(year), month, 1) else {
+        return Vec::new();
+    };
+    weeks(first.weekday(), CalendarDate::days_in_month(i64::from(year), month), first_weekday)
+}
+
 /// [`month_grid`] for a month of the calendar `dates` writes (Persian months start on other days and differ in
 /// length); empty for a month that does not exist.
-pub fn local_month_grid(dates: &DateFormat, year: i32, month: u8) -> Vec<Option<u8>> {
+pub(in crate) fn local_month_grid(dates: &DateFormat, year: i32, month: u8) -> Vec<Option<u8>> {
     let days = dates.local_days_in_month(year, month);
     match dates.from_local(LocalDate { year, month, day: 1 }) {
         Some(first) if days > 0 => weeks(first.weekday(), days, dates.first_weekday()),
@@ -80,7 +90,7 @@ impl Numbers<'_> {
 #[non_exhaustive]
 pub struct CalendarView {
     /// What the page lists: days, months or years.
-    pub precision: DatePrecision,
+    pub(in crate) precision: DatePrecision,
     /// The page's year (a Year page: any year of it).
     pub year: i32,
     /// The page's month, 1-based.
@@ -89,9 +99,9 @@ pub struct CalendarView {
     pub active: i32,
     /// The Month and Year pages only move the Day page, in the display calendar (a Day-only picker), instead of
     /// choosing a Gregorian month or year.
-    pub nav: bool,
+    pub(in crate) nav: bool,
     /// Focus moves to the active cell when the page next shows: set by a key that changed the page.
-    pub land: bool,
+    pub(in crate) land: bool,
 }
 
 impl CalendarView {
@@ -147,13 +157,13 @@ impl CalendarView {
 
     /// This view with the active cell on the value's, else today's, else the first of its page.
     #[must_use]
-    pub fn landed(self, value: Option<PickedDate>, today: Option<PickedDate>, dates: &DateFormat) -> CalendarView {
+    pub(in crate) fn landed(self, value: Option<PickedDate>, today: Option<PickedDate>, dates: &DateFormat) -> CalendarView {
         CalendarView { active: self.landing(value, today, dates), ..self }
     }
 
     /// This view on another precision's page, over the same day.
     #[must_use]
-    pub fn switched(self, precision: DatePrecision, dates: &DateFormat) -> CalendarView {
+    pub(in crate) fn switched(self, precision: DatePrecision, dates: &DateFormat) -> CalendarView {
         let (year, month) = match (self.precision, precision) {
             (DatePrecision::Day, DatePrecision::Day) => (self.year, self.month),
             (DatePrecision::Day, _) => match Self::picked(dates, LocalDate { year: self.year, month: self.month, day: 1 }) {
@@ -172,7 +182,7 @@ impl CalendarView {
 
     /// The navigation page one level up from the Day page: Month, then Year.
     #[must_use]
-    pub fn up(self, dates: &DateFormat, value: Option<PickedDate>, today: Option<PickedDate>) -> CalendarView {
+    pub(in crate) fn up(self, dates: &DateFormat, value: Option<PickedDate>, today: Option<PickedDate>) -> CalendarView {
         let view = match (self.nav, self.precision) {
             (true, DatePrecision::Day) => CalendarView { precision: DatePrecision::Month, ..self },
             (true, DatePrecision::Month) => CalendarView { precision: DatePrecision::Year, ..self },
@@ -184,7 +194,7 @@ impl CalendarView {
     /// The view after choosing the cell `key` of a navigation page: a Year page's year opens its Month page, a Month
     /// page's month its Day page.
     #[must_use]
-    pub fn entered(self, key: i32, dates: &DateFormat, value: Option<PickedDate>, today: Option<PickedDate>) -> CalendarView {
+    pub(in crate) fn entered(self, key: i32, dates: &DateFormat, value: Option<PickedDate>, today: Option<PickedDate>) -> CalendarView {
         let view = match self.precision {
             DatePrecision::Year => CalendarView { precision: DatePrecision::Month, year: key, ..self },
             DatePrecision::Month => CalendarView { precision: DatePrecision::Day, month: u8::try_from(key).unwrap_or(1), ..self },
@@ -220,7 +230,7 @@ impl CalendarView {
     /// The page before or after: a month, a year or twelve years, with the active cell kept at the same place.
     /// Paging stops at the first and last year rather than wrapping.
     #[must_use]
-    pub fn paged(self, forward: bool, dates: &DateFormat) -> CalendarView {
+    pub(in crate) fn paged(self, forward: bool, dates: &DateFormat) -> CalendarView {
         let sign = if forward { 1 } else { -1 };
         let (first, last) = Self::year_range(self.local(), dates);
         let (year, month) = match self.precision {
@@ -486,13 +496,13 @@ pub struct CalendarStyle {
 #[non_exhaustive]
 pub struct CalendarOutput {
     /// The calendar's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The day, month or year the user chose, as the value it sets; a cell of a navigation page only moves the view.
-    pub picked: Option<PickedDate>,
+    pub(in crate) picked: Option<PickedDate>,
     /// The enabled cell under the pointer.
-    pub hovered: Option<PickedDate>,
+    pub(in crate) hovered: Option<PickedDate>,
     /// The view after this pass's keys, paging and navigation, when it moved.
-    pub moved: Option<CalendarView>,
+    pub(in crate) moved: Option<CalendarView>,
 }
 
 impl Outcome for CalendarOutput {

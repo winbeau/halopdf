@@ -74,7 +74,7 @@ impl Shot {
 /// other in `grown`, as a label that moves above its control. The texts are `(text, rect)` in paint order; a text
 /// shown several times pairs its nth occurrence in one with its nth in the other, and a text one of them lacks pairs
 /// with nothing. A reflow can shorten the layout, so the growth check leaves the height out.
-pub fn reflowed(base: &[(&str, Rect)], grown: &[(&str, Rect)]) -> bool {
+pub(in crate) fn reflowed(base: &[(&str, Rect)], grown: &[(&str, Rect)]) -> bool {
     let stacked = |a: Rect, b: Rect| a.max.y <= b.min.y || b.max.y <= a.min.y;
     let occurrence = |runs: &[(&str, Rect)], at: usize| runs[..at].iter().filter(|(text, _)| *text == runs[at].0).count();
     let there = |at: usize| grown.iter().filter(|(text, _)| *text == base[at].0).nth(occurrence(base, at)).map(|(_, rect)| *rect);

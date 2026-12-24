@@ -8,7 +8,7 @@ use egui::Id;
 
 /// The handle of an editor part's focus widget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImeSurface {
+pub(in crate) struct ImeSurface {
     widget: Id,
 }
 

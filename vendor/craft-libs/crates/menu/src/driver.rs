@@ -10,7 +10,7 @@ use craft_ui::runtime::windows::{KeyEquivalent, WindowAction, WindowHost};
 
 use crate::layout::{Clash, Layout};
 use crate::modal::ModalRules;
-use crate::model::{Alternate, Builtin, ItemKind, MenuBar, Node};
+use crate::model::{Alternate, Builtin, Item, ItemKind, MenuBar, Node};
 
 /// What the native menu reports.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,9 +52,9 @@ pub enum ClipboardKeys {
 #[non_exhaustive]
 pub struct Gate {
     /// A modal dialog is open.
-    pub modal: bool,
+    pub(in crate) modal: bool,
     /// The shortcut editor is recording a chord.
-    pub recording_shortcut: bool,
+    pub(in crate) recording_shortcut: bool,
     /// A text field has the keys.
     pub text_editing: bool,
 }
@@ -66,10 +66,30 @@ impl Gate {
         self
     }
 
+    /// The shortcut editor is recording a chord.
+    pub(in crate) fn recording_shortcut(mut self, on: bool) -> Gate {
+        self.recording_shortcut = on;
+        self
+    }
+
     /// A text field has the keys.
     pub fn text_editing(mut self, on: bool) -> Gate {
         self.text_editing = on;
         self
+    }
+
+    /// Whether `item` may run now: while a modal dialog is open or a shortcut is being recorded,
+    /// only the built-in items (Hide, Hide Others, Minimize, Quit) do. The built-in Quit stays
+    /// because it asks the window to close, and the app's close guard knows about its dialogs; an
+    /// app's own Quit item ([`crate::ItemRole::Quit`]) is greyed with its other commands. A text field having the keys doesn't stop a click: menu commands run while
+    /// typing, as in a Mac app, and the keys a field keeps are handled before the menus see them.
+    pub(in crate) fn allows(&self, item: &Item) -> bool {
+        self.allows_command(&item.command)
+    }
+
+    /// [`Gate::allows`] for an item that runs `command`.
+    pub(in crate) fn allows_command(&self, command: &CommandRef) -> bool {
+        !(self.modal || self.recording_shortcut) || Builtin::of(command).is_some()
     }
 
     /// `bar` with every item the gate forbids disabled, so the menus show them greyed, but the
@@ -98,12 +118,15 @@ impl Gate {
     }
 }
 
+/// An app's [`NativeMenu::on_command`] hook: `true` when it ran the command.
+pub(in crate) type CommandHook = Box<dyn Fn(&CommandRef) -> bool + Send + Sync>;
+
 /// What a backend's menu event handler needs from the driver when an item is chosen: the
 /// current [`Gate`] and the app's [`NativeMenu::on_command`] hook. The platform calls the handler
 /// between frames, from the event that chose the item, so this is shared with the driver rather
 /// than borrowed from it. [`NativeMenu::new`] hands it to the backend ([`Backend::attach`]).
 #[derive(Clone, Default)]
-pub struct Dispatch(Arc<Mutex<Shared>>);
+#[allow(dead_code, unused_imports)]/*K*/ pub struct Dispatch(Arc<Mutex<Shared>>);
 
 type SharedHook = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 
@@ -226,6 +249,29 @@ impl NativeMenu {
         }
     }
 
+    /// Choose how ⌘C, ⌘X and ⌘V reach the app; see [`ClipboardKeys`].
+    pub fn clipboard_keys(mut self, keys: ClipboardKeys) -> NativeMenu {
+        self.clipboard = keys;
+        self
+    }
+
+    /// The per-command rules under the gate ([`Gate::allows_under`]), set beside
+    /// [`NativeMenu::set_gate`] when they change: the items they forbid are greyed, and their
+    /// clicks and key equivalents dropped, as for the gate.
+    ///
+    /// Rules hold a closure and can't be compared: the caller bumps [`ModalRules::revision`] when
+    /// they change, and a call with the revision it last set does nothing.
+    pub(in crate) fn set_modal_rules(&mut self, rules: ModalRules) {
+        if self.rules_revision == Some(rules.revision) {
+            return;
+        }
+        self.rules_revision = Some(rules.revision);
+        self.dispatch.lock().rules = rules.clone();
+        self.rules = rules;
+        // Sync the greying again without laying out.
+        self.synced_gate = None;
+    }
+
     /// What may run from the menus. Call it every frame, before [`NativeMenu::take_clicks`]; it
     /// also holds for the menu events that arrive until the next call.
     ///
@@ -244,6 +290,19 @@ impl NativeMenu {
     pub fn set_gate(&mut self, gate: Gate) {
         self.gate = gate;
         self.dispatch.lock().gate = gate;
+    }
+
+    /// Run `hook` with each command clicked in the menus, from the menu event handler, as the
+    /// click arrives: on macOS on the main thread, between frames, also while egui is idle. Only
+    /// app commands the current gate ([`NativeMenu::set_gate`]) allows reach it, and key
+    /// equivalents reported as key presses don't. It must return quickly; it is for waking the
+    /// app's own loop or a worker.
+    ///
+    /// The hook returns `true` when it ran the command: [`NativeMenu::take_clicks`] then leaves
+    /// it out. A command it returned `false` for comes back from `take_clicks`, after the gate as
+    /// it is then.
+    pub fn on_command(&mut self, hook: CommandHook) {
+        self.dispatch.lock().hook = Some(Arc::from(hook));
     }
 
     /// Once per frame, before [`NativeMenu::set_gate`]: key equivalents become the key presses they were, and

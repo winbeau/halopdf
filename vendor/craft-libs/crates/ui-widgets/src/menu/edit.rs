@@ -10,9 +10,9 @@ use egui::Ui;
 /// What an [`EditMenu`] reports.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct EditMenuOutput {
+pub(in crate) struct EditMenuOutput {
     /// The command whose row ran in this pass.
-    pub ran: Option<EditCommands>,
+    pub(in crate) ran: Option<EditCommands>,
 }
 
 /// The edit rows of a text control: Undo and Redo, Cut, Copy, Paste and Delete, then Select All.

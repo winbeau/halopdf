@@ -12,34 +12,34 @@ use egui::{Context, Id};
 #[non_exhaustive]
 pub struct Stop {
     /// The component.
-    pub id: Id,
+    pub(in crate) id: Id,
     /// The focusable part, `None` for the component itself.
-    pub part: Option<PartRef>,
+    pub(in crate) part: Option<PartRef>,
     /// The egui widget that holds focus for the stop: the component, or the arena root of a member.
-    pub root: Id,
+    pub(in crate) root: Id,
     /// The component's declared keys.
     pub keys: KeyUse,
     /// What the table's rows differ by.
-    pub role: KeyRole,
+    pub(in crate) role: KeyRole,
     /// The stop is a text or editor part, which holds a draft.
-    pub text: bool,
+    pub(in crate) text: bool,
     /// Focus reaches the stop from a press only; Tab and F6 pass over it. Read-only text is such a stop: the user
     /// focuses it to select and copy.
-    pub press_only: bool,
+    pub(in crate) press_only: bool,
     /// The stop is its scope's default (`Initial::Default`).
-    pub default: bool,
+    pub(in crate) default: bool,
     /// The name `Initial::Key` matches.
     pub name: Option<&'static str>,
     /// The roving group the stop belongs to.
-    pub group: Option<Id>,
+    pub(in crate) group: Option<Id>,
     /// The roving group of the innermost body the stop sits in, whether or not the stop joined it.
-    pub body: Option<Id>,
+    pub(in crate) body: Option<Id>,
     /// The arena root the stop is shown in (a canvas whose body holds it), whether or not it joined the arena: a text
     /// stop keeps its own egui widget. A removed stop hands focus back to it.
-    pub arena: Option<Id>,
+    pub(in crate) arena: Option<Id>,
     /// The app's own egui widget (`focus::host_canvas`), which reads its keys from egui's input: the key stage leaves
     /// the presses it routes to the stop there.
-    pub host: bool,
+    pub(in crate) host: bool,
 }
 
 impl Stop {
@@ -75,7 +75,7 @@ impl Stop {
     }
 
     /// The table role of the stop.
-    pub fn role(mut self, role: KeyRole) -> Self {
+    pub(in crate) fn role(mut self, role: KeyRole) -> Self {
         self.role = role;
         self
     }
@@ -87,7 +87,7 @@ impl Stop {
     }
 
     /// Marks the stop as one that focus reaches from a press only.
-    pub fn press_only(mut self) -> Self {
+    pub(in crate) fn press_only(mut self) -> Self {
         self.press_only = true;
         self
     }
@@ -111,13 +111,13 @@ impl Stop {
     }
 
     /// Sits in the body of the roving group `group`, if any.
-    pub fn in_body(mut self, group: Option<Id>) -> Self {
+    pub(in crate) fn in_body(mut self, group: Option<Id>) -> Self {
         self.body = group;
         self
     }
 
     /// Sits in the arena of the root `arena` (a canvas body), if any, whether or not it joined it.
-    pub fn in_arena(mut self, arena: Option<Id>) -> Self {
+    pub(in crate) fn in_arena(mut self, arena: Option<Id>) -> Self {
         self.arena = arena;
         self
     }
@@ -138,23 +138,23 @@ impl Stop {
 #[non_exhaustive]
 pub struct Group {
     /// The group.
-    pub id: Id,
+    pub(in crate) id: Id,
     /// Its rules.
-    pub roving: Roving,
+    pub(in crate) roving: Roving,
     /// The member Tab arrives at, else the first.
-    pub selected: Option<StopKey>,
+    pub(in crate) selected: Option<StopKey>,
     /// The member moves start from, in place of the focused one.
-    pub lead: Option<StopKey>,
+    pub(in crate) lead: Option<StopKey>,
     /// The group is a collection row's children: Tab leaves the collection and Forward enters the row.
-    pub row: bool,
+    pub(in crate) row: bool,
     /// The component whose body or rows the group is: the container of a body group, or the collection of a row group,
     /// to which Escape, Up and Down and Back from the first child return focus.
-    pub owner: Option<Id>,
+    pub(in crate) owner: Option<Id>,
     /// The group lays out right to left: a physical Left or Right arrow moves the opposite way.
-    pub rtl: bool,
+    pub(in crate) rtl: bool,
     /// The group this one is a member of: a move this group does not take passes to it, entering at its selected or
     /// first member.
-    pub parent: Option<Id>,
+    pub(in crate) parent: Option<Id>,
 }
 
 impl Group {
@@ -171,7 +171,7 @@ impl Group {
     }
 
     /// Reads horizontal arrows in the group's direction.
-    pub fn rtl(mut self, rtl: bool) -> Self {
+    pub(in crate) fn rtl(mut self, rtl: bool) -> Self {
         self.rtl = rtl;
         self
     }
@@ -194,7 +194,7 @@ impl Group {
     }
 
     /// The component whose body or rows the group is.
-    pub fn owner(mut self, owner: Id) -> Self {
+    pub(in crate) fn owner(mut self, owner: Id) -> Self {
         self.owner = Some(owner);
         self
     }

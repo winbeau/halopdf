@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub struct MonitorKey {
     /// The monitor name the platform reports.
-    pub name: String,
+    pub(in crate) name: String,
     /// The monitor size in pixels, width then height.
-    pub size_px: [u32; 2],
+    pub(in crate) size_px: [u32; 2],
 }
 
 impl MonitorKey {

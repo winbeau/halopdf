@@ -1,10 +1,10 @@
 //! The egui calls `craft_ui::testing` needs: frames, raw input and options that apps reach only through the runtime.
 
-use egui::{Context, Event, Modifiers, Pos2, Rect, Shape, Ui, Vec2, ViewportCommand};
+use egui::{Context, Event, Key, Modifiers, Pos2, Rect, Shape, Ui, Vec2, ViewportCommand};
 use std::sync::Arc;
 
 use super::injected;
-pub(crate) use super::injected::{modifiers_changed, pointer_moved};
+pub(crate) use super::injected::{key_press, key_release, key_repeat, modifiers_changed, pointer_moved, text_event};
 use super::memory::Service;
 
 thread_local! {
@@ -35,34 +35,34 @@ fn drive<R>(f: impl FnOnce() -> R) -> R {
 /// What a frame sent out that trials read.
 pub(crate) struct FrameResult {
     /// The frame sent a close command.
-    pub closed: bool,
+    pub(in crate) closed: bool,
     /// The cursor the frame's output asked for.
-    pub cursor: egui::CursorIcon,
+    pub(in crate) cursor: egui::CursorIcon,
     /// The cursor image the frame's output asked for.
-    pub cursor_image: Option<egui::CustomCursorImage>,
+    pub(in crate) cursor_image: Option<egui::CustomCursorImage>,
     /// The wait egui asks for before the root viewport's next pass; `Duration::MAX` when it asks for none.
-    pub repaint_delay: std::time::Duration,
+    pub(in crate) repaint_delay: std::time::Duration,
     /// The AccessKit tree update of the frame.
-    pub tree: Option<crate::runtime::egui::access::AccessTree>,
+    pub(in crate) tree: Option<crate::runtime::egui::access::AccessTree>,
     /// What the frame's `PlatformOutput.ime` said.
-    pub ime: Option<ImeSeen>,
+    pub(in crate) ime: Option<ImeSeen>,
     /// The texts the frame put on the clipboard.
-    pub copied: Vec<String>,
+    pub(in crate) copied: Vec<String>,
     /// The URLs the frame asked the platform to open, each with whether it asked for a new tab.
-    pub opened: Vec<(String, bool)>,
+    pub(in crate) opened: Vec<(String, bool)>,
     /// The text runs the frame painted.
-    pub texts: Vec<PaintedText>,
+    pub(in crate) texts: Vec<PaintedText>,
     /// The visual bounds of every shape the frame painted, within its clip rect. A shape with no extent (egui reports an empty galley's
     /// bounds as NaN) has none, and a shadow (a blurred rect) is no paint bound.
-    pub bounds: Vec<Rect>,
+    pub(in crate) bounds: Vec<Rect>,
     /// Half the stroke width of the shape behind `bounds[i]`: how far its edge may overshoot a rect it was drawn to.
-    pub overshoot: Vec<f32>,
+    pub(in crate) overshoot: Vec<f32>,
     /// The texture changes the frame sent, for a renderer.
-    pub textures: egui::TexturesDelta,
+    pub(in crate) textures: egui::TexturesDelta,
     /// The shapes the frame painted, as a renderer takes them.
-    pub shapes: Vec<egui::epaint::ClippedShape>,
+    pub(in crate) shapes: Vec<egui::epaint::ClippedShape>,
     /// The frame's pixels per point.
-    pub pixels_per_point: f32,
+    pub(in crate) pixels_per_point: f32,
 }
 
 /// A text run a frame painted.
@@ -107,10 +107,10 @@ pub struct ImeSeen {
 /// gives. `given` are files dropped in the frame by a relative name with their bytes at hand, as a browser hands them over.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct OsFiles {
-    pub hovered: Vec<(String, String)>,
-    pub dropped: Vec<String>,
-    pub read: Vec<(String, Vec<u8>)>,
-    pub given: Vec<(String, Vec<u8>)>,
+    pub(in crate) hovered: Vec<(String, String)>,
+    pub(in crate) dropped: Vec<String>,
+    pub(in crate) read: Vec<(String, Vec<u8>)>,
+    pub(in crate) given: Vec<(String, Vec<u8>)>,
 }
 
 /// The viewport facts a frame reports: a window-focus event also sets the root viewport's focus fact, as a host
@@ -352,6 +352,16 @@ pub(crate) fn run_frame(
     }
 }
 
+/// Whether a press of `key` is in this pass's input, that is, no component took it.
+pub(crate) fn key_reached(ctx: &Context, key: Key) -> bool {
+    ctx.input(|input| input.key_pressed(key))
+}
+
+/// Gives egui back the option the runtime turns off at install: `Cmd` with `=` or `-` zooms the interface.
+pub(crate) fn allow_zoom_keys(ctx: &Context) {
+    ctx.options_mut(|options| options.zoom_with_keyboard = true);
+}
+
 /// Sets egui's click options, as an app does for its own widgets: the longest movement and the longest press that
 /// still count as a click.
 #[cfg(feature = "suite")]
@@ -399,6 +409,42 @@ fn test_fonts() -> egui::FontDefinitions {
     FONTS.get_or_init(crate::fonts::deflated_default_definitions).clone()
 }
 
+/// A paragraph of `text` wrapped to the available width.
+pub(crate) fn wrapped_text(ui: &mut Ui, text: &str) {
+    ui.add(egui::Label::new(text).wrap());
+}
+
+/// The test font definitions with the proportional family's first font moved to the end, a change that
+/// needs a new layout of every text.
+pub(crate) fn reordered_fonts() -> egui::FontDefinitions {
+    let mut definitions = test_fonts();
+    if let Some(proportional) = definitions.families.get_mut(&egui::FontFamily::Proportional)
+        && !proportional.is_empty()
+    {
+        proportional.rotate_left(1);
+    }
+    definitions
+}
+
+/// Runs one frame like `run_frame` and returns the shapes it painted, nested shapes flattened.
+pub(crate) fn run_frame_shapes(ctx: &Context, time: f64, screen: Vec2, ui: impl FnMut(&mut Ui)) -> Vec<Shape> {
+    let screen = Rect::from_min_size(Pos2::ZERO, screen);
+    let children = open_children(ctx, egui::ViewportId::ROOT);
+    let mut viewports = egui::ViewportIdMap::default();
+    viewports.insert(egui::ViewportId::ROOT, egui::ViewportInfo::default());
+    for child in &children {
+        viewports.insert(*child, egui::ViewportInfo { parent: Some(egui::ViewportId::ROOT), ..egui::ViewportInfo::default() });
+    }
+    let input = RawInput { screen_rect: Some(screen), time: Some(time), viewports, ..RawInput::default() };
+    let mut output = drive(|| run_ui(ctx, input, &children, ui));
+    output.textures_delta.clear();
+    let mut flat = Vec::new();
+    for clipped in output.shapes {
+        flatten(clipped.shape, &mut flat);
+    }
+    flat
+}
+
 /// A blurred rect: the shadow of a surface.
 fn is_shadow(shape: &Shape) -> bool {
     matches!(shape, Shape::Rect(rect) if rect.blur_width > 0.0)
@@ -420,6 +466,21 @@ fn flatten_ref<'a>(shape: &'a Shape, out: &mut Vec<&'a Shape>) {
         Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten_ref(shape, out)),
         other => out.push(other),
     }
+}
+
+pub(crate) fn flatten(shape: Shape, out: &mut Vec<Shape>) {
+    match shape {
+        Shape::Vec(shapes) => shapes.into_iter().for_each(|shape| flatten(shape, out)),
+        other => out.push(other),
+    }
+}
+
+/// Shows a focusable egui widget of `id` at the `Ui` cursor, as the sensing core of a component root does.
+pub(crate) fn focusable_widget(ui: &mut Ui, id: egui::Id) -> Rect {
+    let rect = Rect::from_min_size(ui.cursor().min, ui.spacing().interact_size);
+    ui.advance_cursor_after_rect(rect);
+    ui.interact(rect, id, egui::Sense::click());
+    rect
 }
 
 /// A host's own single-line egui text field of `id` over `text`, as an app that keeps its own widgets beside the
@@ -456,9 +517,35 @@ pub(crate) fn host_label(ui: &mut Ui, text: &str) -> Rect {
     ui.add(egui::Label::new(text).selectable(true)).rect
 }
 
+/// The egui layer `ui` paints on.
+pub(crate) fn layer_of(ui: &Ui) -> egui::LayerId {
+    ui.layer_id()
+}
+
 /// The primary button going down or up at `pos`.
 pub(crate) fn primary_button(pos: Pos2, pressed: bool) -> Event {
     injected::button(pos, egui::PointerButton::Primary, pressed, Modifiers::NONE)
+}
+
+/// The secondary button going down or up at `pos`.
+pub(crate) fn secondary_button(pos: Pos2, pressed: bool) -> Event {
+    injected::button(pos, egui::PointerButton::Secondary, pressed, Modifiers::NONE)
+}
+
+/// The middle button going down or up at `pos`.
+pub(crate) fn middle_button(pos: Pos2, pressed: bool) -> Event {
+    injected::button(pos, egui::PointerButton::Middle, pressed, Modifiers::NONE)
+}
+
+/// A wheel event of `dy` points with the zoom modifier held.
+pub(crate) fn zoom_wheel_event(dy: f32) -> Event {
+    Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::Vec2::new(0.0, dy),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::COMMAND,
+        source: egui::MouseWheelSource::Wheel,
+    }
 }
 
 /// The actions the focus trials request.
@@ -522,6 +609,13 @@ impl AccessActionKind {
     }
 }
 
+/// An AccessKit action request for the node of `target`.
+pub(crate) fn access_request(kind: AccessActionKind, target: egui::Id) -> Event {
+    let action = kind.action();
+    let target_node = accesskit::NodeId(crate::runtime::egui::access::node_key(target));
+    Event::AccessKitActionRequest(accesskit::ActionRequest { action, target_tree: accesskit::TreeId::ROOT, target_node, data: kind.data() })
+}
+
 /// An AccessKit action request for the node `target`.
 pub(crate) fn access_request_node(kind: AccessActionKind, target: crate::runtime::egui::access::NodeKey) -> Event {
     let target_node = accesskit::NodeId(target.raw());
@@ -533,16 +627,137 @@ pub(crate) fn access_request_node(kind: AccessActionKind, target: crate::runtime
     })
 }
 
-pub use egui::{FullOutput, RawInput};
+/// An AccessKit `SetValue` request carrying `value` for the node of `target`.
+pub(crate) fn access_set_value(target: egui::Id, value: f64) -> Event {
+    let target_node = accesskit::NodeId(crate::runtime::egui::access::node_key(target));
+    Event::AccessKitActionRequest(accesskit::ActionRequest {
+        action: accesskit::Action::SetValue,
+        target_tree: accesskit::TreeId::ROOT,
+        target_node,
+        data: Some(accesskit::ActionData::NumericValue(value)),
+    })
+}
+
+/// An IME preedit event of `text` with no cursor range.
+pub(in crate) fn ime_preedit(text: &str) -> Event {
+    Event::Ime(egui::ImeEvent::Preedit { text: text.into(), active_range_chars: None })
+}
+
+pub use egui::FullOutput; /*G67*/
+pub use egui::RawInput; /*G67*/
+
+/// The id of the widget egui is dragging.
+pub(in crate) fn dragged_id(ctx: &Context) -> Option<egui::Id> {
+    ctx.dragged_id()
+}
+
+/// Adds a plugin to `ctx` that records, for each input hook call, the viewport of the raw input and the
+/// viewport that is current on the context.
+pub(in crate) fn record_input_hooks(ctx: &Context, log: std::sync::Arc<std::sync::Mutex<Vec<(egui::ViewportId, egui::ViewportId)>>>) {
+    struct Recorder(std::sync::Arc<std::sync::Mutex<Vec<(egui::ViewportId, egui::ViewportId)>>>);
+    impl egui::Plugin for Recorder {
+        fn debug_name(&self) -> &'static str {
+            "craft_ui.fixture.input_hooks"
+        }
+
+        fn input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
+            if let Ok(mut log) = self.0.lock() {
+                log.push((input.viewport_id, ctx.viewport_id()));
+            }
+        }
+    }
+    ctx.add_plugin(Recorder(log));
+}
 
 /// The area `ui` has allocated so far.
 pub(crate) fn used_rect(ui: &Ui) -> Rect {
     ui.min_rect()
 }
 
+/// An AccessKit `SetValue` request carrying `text` for the node of `target`.
+pub(in crate) fn set_value_request(target: egui::Id, text: &str) -> Event {
+    let target_node = accesskit::NodeId(crate::runtime::egui::access::node_key(target));
+    Event::AccessKitActionRequest(accesskit::ActionRequest {
+        action: accesskit::Action::SetValue,
+        target_tree: accesskit::TreeId::ROOT,
+        target_node,
+        data: Some(accesskit::ActionData::Value(text.into())),
+    })
+}
+
+/// An AccessKit `SetTextSelection` request for the node of `target`, from character `anchor.1` of the run node
+/// `anchor.0` to character `focus.1` of `focus.0`.
+pub(in crate) fn text_selection_request(target: egui::Id, anchor: (egui::Id, usize), focus: (egui::Id, usize)) -> Event {
+    let target_node = accesskit::NodeId(crate::runtime::egui::access::node_key(target));
+    let position = |(node, character_index): (egui::Id, usize)| accesskit::TextPosition { node: node.accesskit_id(), character_index };
+    Event::AccessKitActionRequest(accesskit::ActionRequest {
+        action: accesskit::Action::SetTextSelection,
+        target_tree: accesskit::TreeId::ROOT,
+        target_node,
+        data: Some(accesskit::ActionData::SetTextSelection(accesskit::TextSelection { anchor: position(anchor), focus: position(focus) })),
+    })
+}
+
+/// A globally unique id named by `name`.
+pub(crate) fn named_id(name: &str) -> egui::Id {
+    crate::runtime::egui::memory::unique(("focus-trial", name))
+}
+
+/// An allocating widget over `size` on `ui`: what app code may add over a canvas body.
+pub(crate) fn allocate_blocker(ui: &mut Ui, size: egui::Vec2) {
+    ui.allocate_response(size, egui::Sense::hover());
+}
+
+/// A clickable egui widget placed by hand in `rect`: what a component's own widgets never are.
+pub(crate) fn raw_widget(ui: &mut Ui, rect: egui::Rect) {
+    ui.interact(rect, crate::runtime::egui::memory::unique("raw_widget"), egui::Sense::click());
+}
+
 /// Whether a component's `Response` reports a click, by pointer or by keyboard activation.
 pub(crate) fn clicked(response: &egui::Response) -> bool {
     super::response::clicked(response)
+}
+
+/// The widget id egui's hit test chose as the click target at the latest pointer position.
+pub(crate) fn click_target(ctx: &Context) -> Option<egui::Id> {
+    crate::runtime::egui::input::hit_targets(ctx).0
+}
+
+/// A wheel event at the pointer, `dy` lines of vertical scroll.
+pub(crate) fn wheel_lines_event(dy: f32) -> Event {
+    Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        delta: egui::Vec2::new(0.0, dy),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Wheel,
+    }
+}
+
+/// A wheel event at the pointer, `dy` points of vertical scroll.
+pub(crate) fn wheel_event(dy: f32) -> Event {
+    Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::Vec2::new(0.0, dy),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Wheel,
+    }
+}
+
+/// The pointer leaving the window.
+pub(crate) fn pointer_gone() -> Event {
+    Event::PointerGone
+}
+
+/// The window losing focus.
+pub(crate) fn window_blurred() -> Event {
+    Event::WindowFocused(false)
+}
+
+/// Gives key focus to the widget `id`.
+pub(crate) fn focus(ctx: &Context, id: egui::Id) {
+    ctx.memory_mut(|memory| memory.request_focus(id));
 }
 
 /// Whether a repaint was requested since the last pass.

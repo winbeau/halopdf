@@ -114,6 +114,11 @@ impl DialogFields {
         self.values.get(key)
     }
 
+    /// The value under `key`, mutably.
+    pub(in crate) fn get_mut(&mut self, key: &str) -> Option<&mut FieldValue> {
+        self.values.get_mut(key)
+    }
+
     /// Removes `key` and returns its value.
     pub fn remove(&mut self, key: &str) -> Option<FieldValue> {
         self.values.remove(key)
@@ -175,7 +180,7 @@ impl DialogFields {
     }
 
     /// `Point` as `[x, y]`, else `None`.
-    pub fn point(&self, key: &str) -> Option<[f64; 2]> {
+    pub(in crate) fn point(&self, key: &str) -> Option<[f64; 2]> {
         match self.values.get(key)? {
             FieldValue::Point(p) => Some(*p),
             _ => None,
@@ -224,7 +229,7 @@ impl DialogFields {
 
     /// Records the current values as the opening ones. Dialogs call it on open; a host that
     /// changes a value from outside the dialog (a script) does not move the snapshot.
-    pub fn snapshot(&mut self) {
+    pub(in crate) fn snapshot(&mut self) {
         self.opening = self.values.clone();
     }
 

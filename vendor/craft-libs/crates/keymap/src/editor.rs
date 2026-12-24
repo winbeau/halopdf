@@ -34,16 +34,16 @@
 
 use std::collections::VecDeque;
 
-use crate::chord::{Chord, Key, Trigger};
+use crate::chord::{Chord, Key, Platform, Trigger};
 use crate::command::CommandRef;
-use crate::keymap::{AssignError, Assigned, Binding, Holder, Keymap, Overrides, Policy};
+use crate::keymap::{AssignError, Assigned, Binding, CommandDef, Holder, Keymap, Overrides, Policy};
 
 /// Undo steps an [`EditSession`] keeps; older ones are dropped.
-pub const MAX_UNDO: usize = 500;
+pub(in crate) const MAX_UNDO: usize = 500;
 /// Most bytes of undo snapshots an [`EditSession`] keeps (keys and texts, plus a fixed estimate
 /// per entry and per text for their allocations); older steps are dropped, though the latest one
 /// always stays.
-pub const MAX_UNDO_BYTES: usize = 64 << 20;
+pub(in crate) const MAX_UNDO_BYTES: usize = 64 << 20;
 
 /// Seconds within which a second press of the same chord counts as a double press.
 pub const DOUBLE_PRESS: f64 = 0.6;
@@ -173,6 +173,11 @@ impl EditSession {
         self.undo_bytes = 0;
         self.redo.clear();
     }
+
+    /// Whether `keymap`'s overrides differ from those the session started with.
+    pub(in crate) fn is_modified(&self, keymap: &Keymap) -> bool {
+        *keymap.overrides() != self.start
+    }
 }
 
 /// The other commands whose bindings clash with `binding` given to `command`: what
@@ -228,4 +233,26 @@ impl Recorder {
     pub fn reset(&mut self) {
         self.last = None;
     }
+}
+
+/// The bindables matching `query`, in catalog order: a case-insensitive substring of the label,
+/// an alias, a menu path segment, the command id, or a binding's canonical or `platform` display
+/// text. An empty query matches everything.
+pub(in crate) fn search<'a>(keymap: &'a Keymap, query: &str, platform: Platform) -> Vec<&'a CommandDef> {
+    let q = query.trim().to_lowercase();
+    keymap
+        .catalog()
+        .iter()
+        .filter(|b| {
+            if q.is_empty() {
+                return true;
+            }
+            let hit = |s: &str| s.to_lowercase().contains(&q);
+            hit(&b.label)
+                || b.aliases.iter().any(|a| hit(a))
+                || b.paths.iter().flatten().any(|s| hit(s))
+                || hit(&b.command.id)
+                || keymap.bindings(&b.command).iter().any(|binding| hit(&binding.trigger.to_string()) || hit(&binding.trigger.display(platform)))
+        })
+        .collect()
 }

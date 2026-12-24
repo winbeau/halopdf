@@ -61,7 +61,7 @@ pub enum NavigatorPreview<'a> {
 
 impl NavigatorPreview<'_> {
     /// The same picture lent for one run of a body that may run more than once per pass.
-    pub fn reborrowed(&mut self) -> NavigatorPreview<'_> {
+    pub(in crate) fn reborrowed(&mut self) -> NavigatorPreview<'_> {
         match self {
             NavigatorPreview::Texture(texture) => NavigatorPreview::Texture(*texture),
             NavigatorPreview::Paint(paint) => NavigatorPreview::Paint(paint.reborrowed()),
@@ -512,7 +512,7 @@ impl Component for Navigator<'_> {
 pub struct NavigatorOutput {
     /// The view: a drag's gesture, a key, an AccessKit request or a zoom, as one change. A zoom with Animated Zoom on
     /// is the change to its target; the canvas eases to it.
-    pub view: EditResponse<CanvasView>,
+    pub(in crate) view: EditResponse<CanvasView>,
 }
 
 impl Deref for NavigatorOutput {

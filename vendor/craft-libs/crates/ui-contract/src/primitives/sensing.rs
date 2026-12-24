@@ -6,12 +6,13 @@
 //! and every root reads its hover and its press from that answer, so the winner never depends on show order.
 //! Every root runs the lifecycle, arena root or not: a leaf is an arena of its own id with no members.
 
+use crate::runtime::edit::{RemovalWatch, gesture_key};
 use crate::runtime::egui::areas::{self, Layer, LayerMap};
 use crate::runtime::egui::pass;
 use crate::runtime::egui::response::{self, MemberView, PressView};
 use crate::runtime::env::ArenaId;
 use crate::runtime::frame::PerViewport;
-use crate::runtime::memory::sub;
+use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::pointer;
 use crate::runtime::pointer::PassPointer;
 use craft_behavior::{
@@ -38,14 +39,14 @@ pub struct PartResult {
     /// The pointer's position while `hovered`, in the owner's layer space.
     pub hover_pos: Option<Pos2>,
     /// The value flags the component set on the part.
-    pub flags: Flags,
+    pub(in crate) flags: Flags,
     /// What the part senses, as declared.
-    pub sense: Sense,
+    pub(in crate) sense: Sense,
     /// The component declared the part inactive: it paints with the Disabled state and `PaintUi::draw_part` draws data
     /// colours with the disabled fill, and it keeps sensing.
-    pub inactive: bool,
+    pub(in crate) inactive: bool,
     /// The component holds a press on the part that the part does not sense itself: it paints pressed.
-    pub held: bool,
+    pub(in crate) held: bool,
 }
 
 impl PartResult {
@@ -72,21 +73,21 @@ impl PartResult {
 #[non_exhaustive]
 pub struct TextOutcome<V> {
     /// The part's rect.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// The draft being typed, if any.
     pub draft: Option<String>,
     /// The value the draft parsed to.
-    pub value: Option<V>,
+    pub(in crate) value: Option<V>,
     /// The laid-out text, so an editor draws gutters and line numbers beside it.
-    pub layout: Option<super::TextLayout>,
+    pub(in crate) layout: Option<super::TextLayout>,
     /// Whether the caret stroke shows this pass (the caret blink).
-    pub caret_visible: bool,
+    pub(in crate) caret_visible: bool,
     /// The draft is not a value of the codec.
-    pub invalid: bool,
+    pub(in crate) invalid: bool,
     /// What the parse learned in the pass the draft committed through Enter, a separator or blur; `None` otherwise.
     pub committed: Option<craft_behavior::ParseNote>,
     /// An IME composition is under way.
-    pub composing: bool,
+    pub(in crate) composing: bool,
     /// The completion candidates the list shows; empty while it is closed.
     pub completions: Vec<super::Completion>,
     /// A primary click on the text ended this pass.
@@ -95,7 +96,7 @@ pub struct TextOutcome<V> {
 
 impl<V> TextOutcome<V> {
     /// An outcome over `rect` with no draft or value.
-    pub const fn new(rect: Rect) -> Self {
+    pub(in crate) const fn new(rect: Rect) -> Self {
         TextOutcome {
             rect,
             draft: None,
@@ -115,24 +116,24 @@ impl<V> TextOutcome<V> {
 // F2-MERGE: F3 (`PartBuilder` adds tooltip and `pointer_only`)
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PartDecl {
-    pub key: PartKey,
-    pub index: Option<u64>,
-    pub shape: HitShape,
-    pub sense: Sense,
-    pub priority: HitPriority,
-    pub cursor: Option<Cursor>,
+    pub(in crate) key: PartKey,
+    pub(in crate) index: Option<u64>,
+    pub(in crate) shape: HitShape,
+    pub(in crate) sense: Sense,
+    pub(in crate) priority: HitPriority,
+    pub(in crate) cursor: Option<Cursor>,
     /// Drawn by `paint_over`: stacks above the body members.
-    pub over: bool,
-    pub flags: Flags,
+    pub(in crate) over: bool,
+    pub(in crate) flags: Flags,
     /// The part paints with the Disabled state and its data colours take the theme's disabled fill. It keeps sensing.
-    pub inactive: bool,
+    pub(in crate) inactive: bool,
     /// The component holds a press on the part (`PartBuilder::held`).
-    pub held: bool,
+    pub(in crate) held: bool,
     /// The hit area is the shape as declared, never grown to the pointer's target size (`PartBuilder::exact_hit`).
-    pub exact: bool,
+    pub(in crate) exact: bool,
     /// The named stacking order among parts of one priority (default 0).
-    pub stacking: u32,
-    pub drag_to_root: bool,
+    pub(in crate) stacking: u32,
+    pub(in crate) drag_to_root: bool,
 }
 
 impl PartDecl {
@@ -168,16 +169,16 @@ impl PartDecl {
 /// One member's registration for this pass.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct MemberDecl {
-    pub id: Id,
-    pub rect: Rect,
-    pub sense: Sense,
-    pub parts: SmallVec<[PartDecl; 4]>,
-    pub enabled: bool,
+    pub(in crate) id: Id,
+    pub(in crate) rect: Rect,
+    pub(in crate) sense: Sense,
+    pub(in crate) parts: SmallVec<[PartDecl; 4]>,
+    pub(in crate) enabled: bool,
     /// The shapes lie in the body layer's space; `join` sets it.
-    pub local: bool,
+    pub(in crate) local: bool,
     /// The stack position of the member's `over` parts: just above the member until its body has run, then above
     /// every member its body showed (`place_over_widgets`).
-    pub over_at: u32,
+    pub(in crate) over_at: u32,
 }
 
 impl MemberDecl {
@@ -197,10 +198,10 @@ struct RootInfo {
 /// A shape's owner and, for a part, its key.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Hit {
-    pub owner: Id,
-    pub part: Option<PartRef>,
-    pub sense: Sense,
-    pub local: bool,
+    pub(in crate) owner: Id,
+    pub(in crate) part: Option<PartRef>,
+    pub(in crate) sense: Sense,
+    pub(in crate) local: bool,
 }
 
 impl Hit {
@@ -243,18 +244,18 @@ impl Hovered {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Outcome {
     pass: u64,
-    pub hover: Hovered,
+    pub(in crate) hover: Hovered,
     /// A shape of the arena lies under the pointer, on top or not.
-    pub contains: bool,
+    pub(in crate) contains: bool,
     /// The press winner while a press is open, or the one released or cancelled this pass.
-    pub target: Option<Hit>,
-    pub phase: Option<PressPhase>,
-    pub dragging: bool,
+    pub(in crate) target: Option<Hit>,
+    pub(in crate) phase: Option<PressPhase>,
+    pub(in crate) dragging: bool,
     /// The press winner released as a click this pass.
-    pub activated: Option<Hit>,
+    pub(in crate) activated: Option<Hit>,
     /// The target of a secondary press made beside the open press that came up this pass, and where
     /// (`PressStep::aside`).
-    pub aside: Option<(Hit, Pos2)>,
+    pub(in crate) aside: Option<(Hit, Pos2)>,
     xf: Option<LayerMap>,
 }
 
@@ -384,6 +385,29 @@ fn member_over_shapes(member: &MemberDecl, target: f32) -> impl Iterator<Item = 
 /// The root's own background over `rect`, below every part and member, sensing `sense`.
 fn background_shape(root: Id, rect: Rect, sense: Sense) -> Shape<Id> {
     Shape::new(rect.into(), sense, root, None, HitPriority::new(HitLevel::Background, 0), 0)
+}
+
+/// The members of `arena` in `viewport` as of its latest run: while the root's run of this pass is under way, the
+/// members of last pass and those registered so far; empty for an arena that has not run. A read creates no arena.
+pub(crate) fn members(ctx: &Context, viewport: ViewportId, arena: ArenaId) -> SmallVec<[Id; 8]> {
+    let pass_nr = pass::pass_nr(ctx, viewport);
+    PerViewport::<Arenas>::with(ctx, viewport, |arenas| {
+        let Some(state) = arenas.by_root.get(&arena.0) else { return SmallVec::new() };
+        let mut ids: SmallVec<[Id; 8]> = state.members.iter().map(|member| member.id).collect();
+        if state.pass == pass_nr {
+            ids.extend(state.previous.iter().map(|member| member.id).filter(|id| !state.members.iter().any(|member| member.id == *id)));
+        }
+        ids
+    })
+}
+
+/// Whether a member of the arena root `arena` (a canvas control in a canvas, say) has a running gesture, in
+/// `viewport`: begun and not yet committed, cancelled or removed. It reads each member's own gesture record, so a
+/// reader before or after the arena's pass reads the same fact.
+pub fn member_gesture_running(ctx: &Context, viewport: ViewportId, arena: Id) -> bool {
+    members(ctx, viewport, ArenaId::new(arena))
+        .into_iter()
+        .any(|member| MemoryStage::peek_with::<RemovalWatch, _>(ctx, gesture_key(member), RemovalWatch::armed))
 }
 
 /// Ends the press `owner` holds open the way Escape ends a captured press: the next lifecycle run of the arena it is
@@ -611,9 +635,9 @@ pub(crate) fn sense_early(ctx: &Context, id: Id, enabled: bool) {
 /// The press, hover and hover position of one part of the root `owner` this pass, from the outcome of the pass
 /// (stepped early when the root has parts), idle when the root has not stepped yet.
 pub(crate) struct PartPress {
-    pub press: PressState,
-    pub hovered: bool,
-    pub hover_pos: Option<Pos2>,
+    pub(in crate) press: PressState,
+    pub(in crate) hovered: bool,
+    pub(in crate) hover_pos: Option<Pos2>,
 }
 
 pub(crate) fn part_press(ctx: &Context, owner: Id, part: PartRef) -> PartPress {
@@ -631,25 +655,25 @@ pub(crate) fn part_press(ctx: &Context, owner: Id, part: PartRef) -> PartPress {
 
 /// What a root registers and reads at step 8.
 pub(crate) struct RootSpec<'a> {
-    pub id: Id,
-    pub rect: Rect,
-    pub own_sense: Sense,
-    pub own: &'a [PartDecl],
-    pub enabled: bool,
+    pub(in crate) id: Id,
+    pub(in crate) rect: Rect,
+    pub(in crate) own_sense: Sense,
+    pub(in crate) own: &'a [PartDecl],
+    pub(in crate) enabled: bool,
 }
 
 /// What a root reads back: the response, the lifecycle outcome and the owner's own results.
 pub(crate) struct RootResult {
-    pub response: Response,
-    pub parts: PartResults,
-    pub press: PressState,
+    pub(in crate) response: Response,
+    pub(in crate) parts: PartResults,
+    pub(in crate) press: PressState,
     /// The root's own shapes won a click.
-    pub activation: bool,
+    pub(in crate) activation: bool,
     /// The member a click activated.
-    pub activated_member: Option<Id>,
+    pub(in crate) activated_member: Option<Id>,
     /// The sense the root's egui widget carries at step 8: its own and its parts', and focus while it holds key focus
     /// for a member. Its members' senses join it once its body has run (`widen_root`).
-    pub sense: Sense,
+    pub(in crate) sense: Sense,
 }
 
 pub(crate) type PartResults = HashMap<(PartKey, Option<u64>), PartResult>;
@@ -815,19 +839,19 @@ pub(crate) fn sense_none(ui: &Ui, id: Id, rect: Rect) -> RootResult {
 
 /// A member's step 8: it joins the arena and builds its `Response` and results from the arena's outcome.
 pub(crate) struct MemberSpec<'a> {
-    pub id: Id,
-    pub rect: Rect,
-    pub sense: Sense,
-    pub parts: &'a [PartDecl],
-    pub enabled: bool,
+    pub(in crate) id: Id,
+    pub(in crate) rect: Rect,
+    pub(in crate) sense: Sense,
+    pub(in crate) parts: &'a [PartDecl],
+    pub(in crate) enabled: bool,
 }
 
 pub(crate) struct MemberResult {
-    pub response: Response,
-    pub parts: PartResults,
-    pub press: PressState,
+    pub(in crate) response: Response,
+    pub(in crate) parts: PartResults,
+    pub(in crate) press: PressState,
     /// The press released as a click on the member's own shape or one of its parts.
-    pub activated: bool,
+    pub(in crate) activated: bool,
 }
 
 #[expect(clippy::unreachable, reason = "`sense_members` returns one result per spec")]

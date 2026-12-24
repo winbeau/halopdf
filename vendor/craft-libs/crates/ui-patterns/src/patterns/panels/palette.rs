@@ -31,7 +31,7 @@ pub(crate) mod stories;
 /// The most commands the empty query lists when the app has run none.
 const FIRST_ROWS: usize = 12;
 /// The commands remembered for the empty query.
-pub const RECENT: usize = 8;
+pub(in crate) const RECENT: usize = 8;
 /// The box's widest share of the window; its height is capped at the same share of the window's height.
 const SHARE: ViewportShare = ViewportShare::new(0.6, 0.7);
 
@@ -71,11 +71,11 @@ pub enum PaletteFace {
 #[non_exhaustive]
 pub struct PaletteOutput {
     /// The box's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The command the user picked in this pass. The palette has closed and fired it as `FireSource::Palette`.
     pub picked: Option<CommandRef>,
     /// How the palette closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The query the fallback row handed back, when the user picked it in this pass.
     pub fallback: Option<String>,
 }
@@ -147,7 +147,7 @@ impl<'a> CommandPalette<'a> {
     }
 
     /// Puts `command` first in `recents`, once, keeping the newest `RECENT`.
-    pub fn remember(recents: &mut Vec<CommandRef>, command: CommandRef) {
+    pub(in crate) fn remember(recents: &mut Vec<CommandRef>, command: CommandRef) {
         recents.retain(|held| *held != command);
         recents.insert(0, command);
         recents.truncate(RECENT);

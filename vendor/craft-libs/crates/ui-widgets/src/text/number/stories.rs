@@ -149,19 +149,14 @@ enum LengthName {
     Auto,
 }
 
-/// A named-or-length field: "Auto" is a name, and the lengths are stored in points and shown in inches. It is a story
-/// of the registered `NumberField` card: the named instantiation shares its parts, style and value cases, and a
-/// registration of its own would need a full set of state stories for one builder.
-#[story(NumberField<'static>, covers = [], drive = Drive::Never)]
-fn number_field_named_length(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let presets = [Entry::new(NumberPick::Choice(0), "Auto")];
-    let lengths = LengthUnits::new(UnitKind::Points, UnitKind::Inches, 72.0);
-    NumberField::named("Leading", data.bind("named_length", NamedOr::<LengthName>::Number(36.0)))
-        .lengths(lengths)
-        .presets(&presets)
-        .show(ui)
-        .edit
-        .into()
+impl NumberName for LengthName {
+    fn id(self) -> u32 {
+        0
+    }
+
+    fn from_id(id: u32) -> Option<Self> {
+        (id == 0).then_some(LengthName::Auto)
+    }
 }
 
 #[story(NumberField<'static>, covers = [], drive = Drive::Type("7"))]

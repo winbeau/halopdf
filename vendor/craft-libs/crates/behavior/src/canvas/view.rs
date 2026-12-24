@@ -1,6 +1,7 @@
 //! [`CanvasView`]: the mapping between a document and the screen. The document is f64 `kurbo` space; the
 //! screen side is `emath` f32 points.
 
+use super::CanvasTransform;
 use crate::cursor::CursorIcon;
 use emath::{Pos2, Rect as ScreenRect, Vec2 as ScreenVec, pos2, vec2};
 use kurbo::{Affine, Point, Rect, Vec2};
@@ -38,10 +39,24 @@ impl CanvasView {
         Self { rect, center, zoom, rotation: 0.0, flip_x: false, aspect: 1.0 }
     }
 
+    /// The same view turned `degrees` clockwise.
+    #[must_use]
+    pub const fn rotation(mut self, degrees: f64) -> Self {
+        self.rotation = degrees;
+        self
+    }
+
     /// The same view mirrored left-right (or not).
     #[must_use]
     pub const fn flip_x(mut self, flip: bool) -> Self {
         self.flip_x = flip;
+        self
+    }
+
+    /// The same view with a document unit `aspect` times as wide as it is tall.
+    #[must_use]
+    pub const fn aspect(mut self, aspect: f64) -> Self {
+        self.aspect = aspect;
         self
     }
 
@@ -155,6 +170,21 @@ impl CanvasView {
     /// [`zoom_x`](Self::zoom_x) for its x axis).
     pub fn doc_len(&self, points: f32) -> f64 {
         f64::from(points) / self.zoom
+    }
+
+    /// The transform a canvas body is shown through when this view only scales and moves the document: unturned,
+    /// unmirrored and square. `None` for any other view; its controls register parts in screen space through
+    /// [`to_screen`](Self::to_screen) instead.
+    pub(in crate) fn layer_transform(&self) -> Option<CanvasTransform> {
+        let (cos, sin) = self.sincos();
+        let upright = cos == 1.0 && sin == 0.0 && !self.flip_x && self.sx() == 1.0;
+        if !upright {
+            return None;
+        }
+        let zoom = self.zoom as f32;
+        let center = self.rect.center();
+        let offset = vec2(center.x - self.center.x as f32 * zoom, center.y - self.center.y as f32 * zoom);
+        Some(CanvasTransform::new(zoom, offset))
     }
 
     /// Whether the rotation is a multiple of 90°, so document axes are screen axes.

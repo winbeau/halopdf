@@ -172,6 +172,41 @@ pub enum ToolInput {
 }
 
 impl ToolInput {
+    /// A mouse press of `button` at `pos`, with no modifiers.
+    pub const fn down(button: PointerButton, pos: Pos2) -> Self {
+        ToolInput::Down { button, pos, sample: None, mods: Mods::NONE }
+    }
+
+    /// A mouse move to `pos`, with no modifiers.
+    pub const fn moved(pos: Pos2) -> Self {
+        ToolInput::Move { pos, sample: None, mods: Mods::NONE }
+    }
+
+    /// The button coming up at `pos`, with no modifiers.
+    pub const fn up(pos: Pos2) -> Self {
+        ToolInput::Up { pos, mods: Mods::NONE }
+    }
+
+    /// `key` going down, held until its [`ToolInput::let_go`].
+    pub const fn hold(key: Key) -> Self {
+        ToolInput::Hold { key }
+    }
+
+    /// `key`, held by an earlier [`ToolInput::hold`], coming up.
+    pub const fn let_go(key: Key) -> Self {
+        ToolInput::LetGo { key }
+    }
+
+    /// The input with the modifiers `held`; a held key carries none.
+    #[must_use]
+    pub fn mods(mut self, held: Mods) -> Self {
+        match &mut self {
+            ToolInput::Down { mods, .. } | ToolInput::Move { mods, .. } | ToolInput::Up { mods, .. } => *mods = held,
+            ToolInput::Hold { .. } | ToolInput::LetGo { .. } => {}
+        }
+        self
+    }
+
     /// The input as a pen's, with its reading `pen`; a button coming up and a held key have none.
     #[must_use]
     pub fn sample(mut self, pen: PointerSample) -> Self {
@@ -188,7 +223,7 @@ impl ToolInput {
 #[non_exhaustive]
 pub struct ToolReadout {
     /// The pointer on screen.
-    pub at: Pos2,
+    pub(in crate) at: Pos2,
     /// The rows: a label and its value.
     pub rows: Vec<(Label, String)>,
 }
@@ -200,11 +235,11 @@ pub struct ToolReadout {
 pub struct ToolHostResponse {
     /// The gesture's phase, when one began, moved or ended this pass. A pass that began and ended a gesture reports
     /// the end.
-    pub gesture: Option<GesturePhase>,
+    pub(in crate) gesture: Option<GesturePhase>,
     /// The press the tool answered with [`ToolAction::Ignored`]: the app may use it.
-    pub ignored_press: Option<ToolPointer>,
+    pub(in crate) ignored_press: Option<ToolPointer>,
     /// The key the tool took this pass.
-    pub took_key: Option<ToolKey>,
+    pub(in crate) took_key: Option<ToolKey>,
     /// How far past the edge the pointer is, in screen points: past the canvas edge while a gesture of a tool that
     /// autoscrolls runs, or into the band inside the view's edge (`size.hit.edge`) while a tool that autoscrolls on
     /// hover hovers there.
@@ -245,13 +280,13 @@ pub struct ContextRequest {
     /// The momentary tool in effect at the press (a Space-held Hand).
     pub momentary: Option<MomentaryTool>,
     /// How the canvas menu was asked for: by the pointer or by a key.
-    pub source: ContextSource,
+    pub(in crate) source: ContextSource,
 }
 
 /// How the canvas menu was asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum ContextSource {
+pub(in crate) enum ContextSource {
     /// The secondary button was released.
     Pointer,
     /// The Menu key, Shift+F10 or the accessibility context-menu action.
@@ -270,7 +305,7 @@ pub struct ViewPan {
 
 impl ViewPan {
     /// A pan of `delta` document units with the press's `scroll_all` choice.
-    pub const fn new(delta: kurbo::Vec2, scroll_all: bool) -> Self {
+    pub(in crate) const fn new(delta: kurbo::Vec2, scroll_all: bool) -> Self {
         ViewPan { delta, scroll_all }
     }
 }
@@ -429,6 +464,24 @@ impl<'m> ToolHost<'m> {
     #[must_use]
     pub fn momentary(mut self, momentary: &'m mut Momentary) -> Self {
         self.momentary = Some(momentary);
+        self
+    }
+
+    /// The tool a press runs when `key` is held at the press and the selected tool does not take it, latched for the
+    /// gesture. Order: `Momentary` first, then Command, then Alt.
+    #[must_use]
+    pub fn stand_in(mut self, key: StandInKey, tool: &'m mut (dyn CanvasTool + 'm)) -> Self {
+        match key {
+            StandInKey::Command => self.command_stand_in = Some(tool),
+            StandInKey::Alt => self.alt_stand_in = Some(tool),
+        }
+        self
+    }
+
+    /// The user's Smart Guide colour; `None` is the guides' own `data.magenta`.
+    #[must_use]
+    pub fn smart_guide_color(mut self, color: Option<DataColor>) -> Self {
+        self.smart_guide_color = color;
         self
     }
 
@@ -702,6 +755,25 @@ impl<'m> ToolHost<'m> {
             frame::request_repaint(ctx);
         }
         true
+    }
+
+    /// Whether the canvas `canvas` has a gesture in progress: the app finishes a drag with the tool it started
+    /// with, whatever tool a key or command selects meanwhile, and starts no momentary tool during one.
+    pub fn in_gesture(ctx: &Context, canvas: Id) -> bool {
+        with_session(ctx, state_id(canvas), |state: &mut HostState| state.gesture.is_some())
+    }
+
+    /// Whether a control the body of the canvas `canvas` shows (a canvas control, a box, a handle set) has a gesture
+    /// in progress: a drag of one of them, not the tool's (that is [`in_gesture`](Self::in_gesture)). It reads the
+    /// controls' own gesture records in the viewport the canvas last ran in; false before the canvas's first pass.
+    pub fn controls_pressing(ctx: &Context, canvas: Id) -> bool {
+        let viewport = with_session(ctx, state_id(canvas), |state: &mut HostState| state.viewport);
+        crate::primitives::member_gesture_running(ctx, viewport, canvas)
+    }
+
+    /// The canvas space the host of `canvas` used in its last pass, `None` before its first.
+    pub(in crate) fn shown_space(ctx: &Context, canvas: Id) -> Option<CanvasSpace> {
+        with_session(ctx, state_id(canvas), |state: &mut HostState| state.space)
     }
 }
 

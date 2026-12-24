@@ -162,11 +162,3 @@ impl PanelSpecs<u32> for NumberedPanels {
     }
 }
 
-#[story(WindowMenuRows<'static, u32>, covers = [Default], drive = Drive::Never)]
-fn window_menu(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let layout = Layout::new(Some(Node::tabs(vec![1], 0)), Vec::new());
-    let menu = Menu::new("Window").open(data.bind("open", true)).show(ui, |ui, _| {
-        WindowMenuRows::new(&layout, &Tracked::new(NumberedPanels), &[1, 2]).show(ui);
-    });
-    StoryOutput::from(menu.output)
-}

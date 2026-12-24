@@ -4,14 +4,17 @@
 //! previous pass's registry, because a drop is decided against what was on screen when the pointer moved. Every
 //! zone is a rect. A spot names a group by an anchor panel, as the dock model does.
 
-use super::{DragUnit, PanelKey, PanelSpec, width_bounds};
+use super::{DragUnit, PanelKey, PanelSpec, scale_widths, width_bounds};
 use crate::contract::DropMark;
 use crate::runtime::frame::{self, PassStep, PerViewport, Stamped, Stored};
 use crate::style::{RuleKind, RuleWidth, StyleCx};
 use craft_behavior::DockSide;
-use craft_behavior::dock::{Column, ZoneSize, zones};
+use craft_behavior::dock::{Action, Column, DockEdge, Layout, Node, ZoneSize, node_at, zones};
 use egui::{Context, Id, Pos2, Rect, Vec2};
 use std::fmt::Debug;
+
+pub use craft_behavior::dock::SIDE_ZONE_DEPTH_SHARE; /*G23*/
+pub use craft_behavior::dock::SIDE_ZONE_FRACTION; /*G23*/
 
 /// The sizes of a dock's drop bands and zones and of the windows it floats, resolved from the theme's tokens.
 /// A dock's component style calls [`Self::style`] from `Component::style`, so the sizes are cached with it.
@@ -19,17 +22,17 @@ use std::fmt::Debug;
 #[non_exhaustive]
 pub struct DockSizes {
     /// Depth of a group's side zones with `DockConfig::side_edge_zones` (the rail width).
-    pub zone_depth: f32,
+    pub(in crate) zone_depth: f32,
     /// Width of the band along the layout's outer edge that splits at the root (the standard control height).
     pub edge_band: f32,
     /// Width of the outer edge band with `DockConfig::side_edge_zones` (the least hit size).
-    pub side_edge_band: f32,
+    pub(in crate) side_edge_band: f32,
     /// Height of the band centred on the seam between two stacked groups in a dock column (the standard control
     /// height).
-    pub seam_band: f32,
+    pub(in crate) seam_band: f32,
     /// Width of the band centred on each edge of a dock column, where a drop makes a new column (the standard
     /// control height).
-    pub column_edge_band: f32,
+    pub(in crate) column_edge_band: f32,
     /// Width of the band along the docked area's start and end edges, and inside an empty dock, that makes a new
     /// dock (the standard control height).
     pub new_dock_band: f32,
@@ -37,7 +40,7 @@ pub struct DockSizes {
     /// cascade size).
     pub cascade_inset: f32,
     /// The size a command floats a panel at when the panel gives none (the float window size).
-    pub float_size: Vec2,
+    pub(in crate) float_size: Vec2,
     /// The divider between two docked groups or between a dock and its neighbour (the tight gap: the references'
     /// dock dividers are 3 px at 100%).
     pub gap: f32,
@@ -51,19 +54,19 @@ pub struct DockSizes {
     /// The height of a column bar (a small control).
     pub bar: f32,
     /// The height of a floating window's title row, which is the bar of the column the window holds.
-    pub title_row: f32,
+    pub(in crate) title_row: f32,
     /// The divider rule a floating window draws under its title row, which the container lays out in a band of its
     /// own: the rule's width in whole physical pixels on the window's display ([`Self::pixels_per_point`]).
-    pub title_rule: RuleWidth,
+    pub(in crate) title_rule: RuleWidth,
     /// The display scale the sizes that depend on it are for: the running window's, or with [`Self::at_scale`] an OS
     /// window's own.
-    pub pixels_per_point: f32,
+    pub(in crate) pixels_per_point: f32,
     /// The band a floating window in the app window keeps clear over its title row for its top grip
     /// (`contract::grip_band`); an OS window keeps none. Every height of a window's body or content is the window's
     /// height less its chrome ([`Self::window_chrome`]).
-    pub top_band: f32,
+    pub(in crate) top_band: f32,
     /// The least body size of a column's group and the least width of an expanded column (the panel header height).
-    pub least: f32,
+    pub(in crate) least: f32,
     /// How thick a divider is across its boundary (the least hit size).
     pub reach: f32,
     /// One arrow press on a divider (the control gap).
@@ -71,9 +74,9 @@ pub struct DockSizes {
     /// One Shift-arrow or Page press on a divider (the standard control height).
     pub jump: f32,
     /// The least width of an iconic column (the rail width).
-    pub iconic_least: f32,
+    pub(in crate) iconic_least: f32,
     /// The width of an expanded column the user has not resized (the dock column width).
-    pub column: f32,
+    pub(in crate) column: f32,
     /// A tool rail's width at one column: a rail button and the control padding on both sides
     /// ([`DockGrid::rail`](super::DockGrid::rail)).
     pub rail_first: f32,
@@ -158,7 +161,7 @@ impl DockSizes {
     }
 
     /// The width bounds of an expanded column from the limits of its panels.
-    pub fn width_bounds<P>(&self, column: &Column<P>, spec: &dyn Fn(&P) -> PanelSpec) -> (f32, f32) {
+    pub(in crate) fn width_bounds<P>(&self, column: &Column<P>, spec: &dyn Fn(&P) -> PanelSpec) -> (f32, f32) {
         let limits = column.groups.iter().flat_map(|group| group.panels.iter()).map(|panel| spec(panel).limits);
         width_bounds(self.least, limits)
     }
@@ -204,6 +207,43 @@ impl DockSizes {
     pub fn iconic_width<P>(&self, column: &Column<P>, spec: &dyn Fn(&P) -> PanelSpec) -> f32 {
         let (lo, hi) = (self.iconic_least, self.expanded_width(column, spec).max(self.iconic_least));
         column.iconic_width.unwrap_or(lo).clamp(lo, hi)
+    }
+
+    /// The actions that give the dock on `side` of `layout` the total width `total`, its columns scaled within
+    /// their [`shown_bounds`](Self::shown_bounds) ([`scale_widths`]): [`Action::ResizeColumn`] for an expanded column,
+    /// [`Action::ResizeIconic`] for an iconic one, which keeps its expanded width. A stepped column keeps its width,
+    /// which only its steps set. Apply them together
+    /// ([`Workspace::apply_all`](craft_behavior::dock::Workspace::apply_all)). Empty when the side has no dock or the
+    /// columns already add up to the width; a column without panels keeps its width.
+    pub fn resize_side<P: Clone + Eq + std::hash::Hash>(
+        &self,
+        layout: &Layout<P>,
+        side: DockEdge,
+        spec: &dyn Fn(&P) -> PanelSpec,
+        total: f32,
+    ) -> Vec<Action<P>> {
+        let columns = match layout.dock_path(side).and_then(|path| node_at(layout.root.as_ref()?, &path)) {
+            Some(Node::Dock { columns, .. }) => columns,
+            _ => return Vec::new(),
+        };
+        let fixed = |column: &Column<P>| !column.iconic && self.stepped(column, spec).is_some();
+        let current: Vec<(f32, (f32, f32))> = columns
+            .iter()
+            .map(|column| {
+                let width = self.width(column, spec);
+                (width, if fixed(column) { (width, width) } else { self.shown_bounds(column, spec) })
+            })
+            .collect();
+        let widths = scale_widths(&current, total);
+        columns
+            .iter()
+            .zip(current.iter().zip(widths))
+            .filter(|(column, ((width, _), scaled))| !fixed(column) && (scaled - width).abs() >= 0.01)
+            .filter_map(|(column, (_, width))| {
+                let panel = column.groups.iter().find_map(|group| group.panels.first())?.clone();
+                Some(if column.iconic { Action::resize_iconic(panel, Some(width)) } else { Action::resize_column(panel, width) })
+            })
+            .collect()
     }
 
     /// The `(width, floor)` of every column, for [`fit_widths`](super::fit_widths): an expanded column shrinks down to
@@ -287,12 +327,12 @@ impl<P> DockSpot<P> {
     }
 
     /// The seam between the stacked groups of `before` and `after`.
-    pub const fn seam(before: P, after: P) -> Self {
+    pub(in crate) const fn seam(before: P, after: P) -> Self {
         DockSpot::Seam { before, after }
     }
 
     /// The `side` edge of the dock column that holds the group of `anchor`.
-    pub const fn column(anchor: P, side: DockSide) -> Self {
+    pub(in crate) const fn column(anchor: P, side: DockSide) -> Self {
         DockSpot::Column { anchor, side }
     }
 
@@ -359,7 +399,7 @@ pub enum ZoneRule {
 impl ZoneRule {
     /// The zones of `body`, the part of a group below its tab strip, by [`craft_behavior::dock::zones`]: `Start` is
     /// on the right when `rtl`.
-    pub fn zones(self, body: Rect, sizes: &DockSizes, rtl: bool) -> [(DockSide, Rect); 5] {
+    pub(in crate) fn zones(self, body: Rect, sizes: &DockSizes, rtl: bool) -> [(DockSide, Rect); 5] {
         let size = match self {
             ZoneRule::Depth => ZoneSize::Depth(sizes.zone_depth),
             ZoneRule::Fraction => ZoneSize::Fraction,
@@ -476,7 +516,7 @@ impl<P: Clone + Send + 'static> DockTargets<P> {
 
     /// The room the dock `dock` laid its panels out in the previous pass ([`Self::register_room`]); `None` outside a
     /// pass and where the dock registered none.
-    pub fn room(ctx: &Context, dock: Id) -> Option<Rect> {
+    pub(in crate) fn room(ctx: &Context, dock: Id) -> Option<Rect> {
         Self::with_pass(ctx, |pass| pass.before.iter().find(|(id, _)| *id == dock).and_then(|(_, targets)| targets.room)).flatten()
     }
 
@@ -503,7 +543,7 @@ impl<P: Clone + PartialEq + Debug + Send + Sync + 'static> DockTargets<P> {
 
     /// Registers `spot` taking drops over `hit`, with its mark drawn against `applies`: the group's rect for a side
     /// zone of a group, the boundary between two tabs for a tab insertion.
-    pub fn register_in(ctx: &Context, dock: Id, spot: DockSpot<P>, hit: Rect, applies: Rect) {
+    pub(in crate) fn register_in(ctx: &Context, dock: Id, spot: DockSpot<P>, hit: Rect, applies: Rect) {
         if !crate::runtime::measure::effect(ctx, "dock::register_target") {
             return;
         }
@@ -570,9 +610,9 @@ pub struct GroupDrag<P> {
     pub source: Option<Vec2>,
     /// The size of the icons the drag started on, for a unit dragged out of a collapsed column
     /// ([`start_icon_drag`](super::start_icon_drag)): a float of it lands collapsed, its strip under the pointer.
-    pub strip: Option<Vec2>,
+    pub(in crate) strip: Option<Vec2>,
     /// The panel the unit shows, for the drag's preview.
-    pub active: PanelKey,
+    pub(in crate) active: PanelKey,
     /// Where the press that started the drag was, for a drag that moves a floating window it is the whole of (a
     /// floating tool rail by its grip): the window moves by the pointer's travel from here, so the point grabbed stays
     /// under the pointer. `None` elsewhere.

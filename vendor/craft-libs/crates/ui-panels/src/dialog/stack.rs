@@ -48,7 +48,7 @@ impl DialogStack {
 
     /// Removes `id` and every dialog below it in the parent chain: cancelling a parent cancels the
     /// dialogs it opened.
-    pub fn remove_tree(&mut self, id: DialogId) {
+    pub(in crate) fn remove_tree(&mut self, id: DialogId) {
         let mut doomed = vec![id];
         for (entry, parent) in &self.entries {
             if parent.is_some_and(|p| doomed.contains(&p)) {
@@ -79,7 +79,7 @@ impl DialogStack {
     }
 
     /// Whether another dialog was opened from `id` and is still open.
-    pub fn has_child(&self, id: DialogId) -> bool {
+    pub(in crate) fn has_child(&self, id: DialogId) -> bool {
         self.entries.iter().any(|(_, parent)| *parent == Some(id))
     }
 

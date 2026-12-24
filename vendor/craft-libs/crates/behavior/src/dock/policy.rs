@@ -15,21 +15,21 @@ pub struct Permissions {
     /// The panel may be closed.
     pub closable: bool,
     /// Other panels may join this panel's group as tabs.
-    pub accepts_tabs: bool,
+    pub(in crate) accepts_tabs: bool,
     /// Other panels may split this panel's frame (`DockPlacement::Split` with a side zone).
     /// Outer-edge frames (`DockPlacement::Edge`) are not splits of the anchor.
-    pub accepts_splits: bool,
+    pub(in crate) accepts_splits: bool,
     /// The panel's column may collapse to icons: refused are `SetIconic` to icons on a column holding it, and a
     /// move of it into a collapsed column.
     pub collapses: bool,
     /// Other groups may share the panel's column, and the panel may join a column or group that holds other
     /// panels: refused are tab, center, group and seam placements across that boundary in either direction, while a
     /// new column, a new dock and a float stay allowed. A toolbar takes its own column.
-    pub shares_column: bool,
+    pub(in crate) shares_column: bool,
     /// The panel may dock outside a dock column: in a frame of the docked tree, as a split beside another frame or at
     /// an edge of the docked area, where it can lie across the window. Without it the panel docks only in dock columns
     /// or floats: refused is any action that leaves it in a frame, so a toolbar is always a vertical strip.
-    pub docks_outside_columns: bool,
+    pub(in crate) docks_outside_columns: bool,
 }
 
 impl Default for Permissions {
@@ -57,6 +57,36 @@ impl Permissions {
     /// uses `Permissions::PROTECTED.accepts_splits(true)`.
     pub const PROTECTED: Self = Self { movable: false, floatable: false, closable: false, accepts_tabs: false, accepts_splits: false, ..Self::ALL };
 
+    /// These permissions with [`Self::movable`] set to `movable`.
+    pub(in crate) const fn movable(mut self, movable: bool) -> Self {
+        self.movable = movable;
+        self
+    }
+
+    /// These permissions with [`Self::floatable`] set to `floatable`.
+    pub(in crate) const fn floatable(mut self, floatable: bool) -> Self {
+        self.floatable = floatable;
+        self
+    }
+
+    /// These permissions with [`Self::closable`] set to `closable`.
+    pub const fn closable(mut self, closable: bool) -> Self {
+        self.closable = closable;
+        self
+    }
+
+    /// These permissions with [`Self::accepts_tabs`] set to `accepts_tabs`.
+    pub const fn accepts_tabs(mut self, accepts_tabs: bool) -> Self {
+        self.accepts_tabs = accepts_tabs;
+        self
+    }
+
+    /// These permissions with [`Self::accepts_splits`] set to `accepts_splits`.
+    pub const fn accepts_splits(mut self, accepts_splits: bool) -> Self {
+        self.accepts_splits = accepts_splits;
+        self
+    }
+
     /// These permissions with [`Self::collapses`] set to `collapses`.
     pub const fn collapses(mut self, collapses: bool) -> Self {
         self.collapses = collapses;
@@ -66,6 +96,12 @@ impl Permissions {
     /// These permissions with [`Self::shares_column`] set to `shares_column`.
     pub const fn shares_column(mut self, shares_column: bool) -> Self {
         self.shares_column = shares_column;
+        self
+    }
+
+    /// These permissions with [`Self::docks_outside_columns`] set to `docks_outside_columns`.
+    pub(in crate) const fn docks_outside_columns(mut self, docks_outside_columns: bool) -> Self {
+        self.docks_outside_columns = docks_outside_columns;
         self
     }
 

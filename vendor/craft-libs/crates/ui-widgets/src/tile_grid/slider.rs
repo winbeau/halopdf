@@ -46,7 +46,7 @@ pub enum TileZoom {
 
 impl TileZoom {
     /// The zoom ladder: 0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0.
-    pub const LADDER: [f64; 11] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0];
+    pub(in crate) const LADDER: [f64; 11] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0];
 
     /// A continuous zoom from the factor `min` to `max`, `step` per key press, `default` for Reset.
     pub const fn bounded(min: f64, max: f64, step: f64, default: f64) -> Self {

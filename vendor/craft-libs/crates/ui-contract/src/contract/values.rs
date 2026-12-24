@@ -78,7 +78,7 @@ pub fn pressed(response: &Response) -> bool {
 }
 
 /// The value type of `C`'s output.
-pub type ValueOf<C> = <<C as super::Component>::Output as Outcome>::Value;
+pub(in crate) type ValueOf<C> = <<C as super::Component>::Output as Outcome>::Value;
 
 /// `held` when it equals `value`, else a new copy of it.
 pub(crate) fn reuse_arc<V: Value>(held: &Option<Arc<V>>, value: &V) -> Arc<V> {
@@ -205,7 +205,7 @@ impl<'a, T: Value> Bind<'a, T> {
 
     /// `Bind::__tracked` for a field that may be mixed: an edit makes it concrete.
     #[doc(hidden)]
-    pub fn __tracked_mixed(value: &'a mut Mixed<T>, count: &'a Cell<u64>, source: u64, offset: usize) -> Self {
+    pub(in crate) fn __tracked_mixed(value: &'a mut Mixed<T>, count: &'a Cell<u64>, source: u64, offset: usize) -> Self {
         Self::from_source(Source::TrackedMixed { value, count, at: TrackedAt { source, offset } })
     }
 
@@ -231,6 +231,12 @@ impl<'a, T: Value> Bind<'a, T> {
             load: |stage, key, held| stage.saved::<Option<T>>(key).as_ref().map(|value| reuse_arc(held, value)),
             store: |stage, key, value| *stage.saved::<Option<T>>(key) = Some(value),
         });
+        self
+    }
+
+    /// When a write-through source is written.
+    pub(in crate) fn policy(mut self, policy: EditPolicy) -> Self {
+        self.policy = policy;
         self
     }
 
@@ -636,21 +642,21 @@ pub struct EditResponse<T> {
     pub submit_mods: craft_keymap::Mods,
     /// Tab (`Some(true)`) or Shift+Tab (`Some(false)`) moved focus off the text part in this pass, which ended its
     /// edit; a list's rename continues on the next or previous row.
-    pub left_by_tab: Option<bool>,
+    pub(in crate) left_by_tab: Option<bool>,
     /// The edit was abandoned with Escape.
     pub escaped: bool,
     /// A text part holds text that does not parse: the value is the last one that did, and a form that commits the
     /// value refuses to until the text parses or is abandoned.
     pub unparsed: bool,
     /// What the binding's check says about the shown value.
-    pub validity: Validity<T>,
+    pub(in crate) validity: Validity<T>,
     /// The value the component showed after the pass, with the pass's edits applied; `None` for a component with
     /// no value to show. A composite reads a child's new state here in the pass it changes. The value is shared with
     /// the component, so building the response copies nothing.
     pub shown: Option<Mixed<Arc<T>>>,
     /// The shown value as the component words it to assistive technology ("40.0", "50 %"); `None` for a component
     /// that gives no such text.
-    pub value_text: Option<String>,
+    pub(in crate) value_text: Option<String>,
     /// A `TabKey::Reports` text part kept focus on Tab (`Some(true)`) or Shift+Tab (`Some(false)`) in this pass;
     /// `left_by_tab` stays the fact that focus left by Tab, which such a part never does.
     pub tab: Option<bool>,

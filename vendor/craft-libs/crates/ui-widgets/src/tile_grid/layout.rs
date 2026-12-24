@@ -24,21 +24,21 @@ pub struct TileGroup<K> {
     /// The key of the header row.
     pub key: K,
     /// The first tile's position among the tiles.
-    pub start: usize,
+    pub(in crate) start: usize,
     /// How many tiles.
     pub count: usize,
     /// The header's title ("October 2026").
-    pub title: String,
+    pub(in crate) title: String,
     /// The header's detail at the trailing end ("128 photos").
-    pub detail: String,
+    pub(in crate) detail: String,
     /// Whether the group shows its tiles; a closed group shows its header only.
     pub open: bool,
     /// The header's level in a tree of groups (a folder in a folder), which indents the header, not its tiles.
-    pub depth: usize,
+    pub(in crate) depth: usize,
     /// The glyph before the header's title (a folder).
-    pub icon: Option<IconId>,
+    pub(in crate) icon: Option<IconId>,
     /// Whether the header represents a selectable item.
-    pub selectable: bool,
+    pub(in crate) selectable: bool,
 }
 
 impl<K> TileGroup<K> {
@@ -94,9 +94,9 @@ impl<K> TileGroup<K> {
 #[non_exhaustive]
 pub struct TailRow<K> {
     /// The key of the row.
-    pub key: K,
+    pub(in crate) key: K,
     /// The row's label, which also names it for a screen reader.
-    pub label: Label,
+    pub(in crate) label: Label,
 }
 
 impl<K> TailRow<K> {
@@ -143,7 +143,7 @@ pub(super) fn outline_position(starts: &[usize], tile: usize) -> usize {
 
 /// What stands at an outline position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Slot {
+#[allow(dead_code, unused_imports)]/*K*/ pub(super) enum Slot {
     /// The header of the group.
     Header(usize),
     /// The tile at this position among the tiles.
@@ -175,9 +175,9 @@ pub struct Around {
     /// After the picture, at the reading end.
     pub end: f32,
     /// Above the picture.
-    pub top: f32,
+    pub(in crate) top: f32,
     /// Under the picture: the caption band and the padding.
-    pub bottom: f32,
+    pub(in crate) bottom: f32,
 }
 
 impl Around {
@@ -187,7 +187,7 @@ impl Around {
     }
 
     /// The width added to the picture's.
-    pub fn width(&self) -> f32 {
+    pub(in crate) fn width(&self) -> f32 {
         self.start + self.end
     }
 
@@ -230,7 +230,7 @@ impl Tiling {
     }
 
     /// Cards with pictures `side` wide.
-    pub fn cards(side: f32, aspect: f32) -> Self {
+    pub(in crate) fn cards(side: f32, aspect: f32) -> Self {
         Tiling::Cards { side, aspect }
     }
 }
@@ -246,7 +246,7 @@ pub struct TileRow {
     /// Its height: the pictures and what the tiles add around them.
     pub height: f32,
     /// The group it belongs to, when groups are given.
-    pub group: Option<usize>,
+    pub(in crate) group: Option<usize>,
 }
 
 /// Where every tile and header goes for one width, tiling and set of aspects.
@@ -260,11 +260,11 @@ pub struct TileArrangement {
     /// Each group header's rect, in group order.
     pub headers: Vec<Rect>,
     /// Each group's first tile, in group order.
-    pub starts: Vec<usize>,
+    pub(in crate) starts: Vec<usize>,
     /// Each tail row's rect, in order, after every tile and header.
-    pub tails: Vec<Rect>,
+    pub(in crate) tails: Vec<Rect>,
     /// The whole height.
-    pub height: f32,
+    pub(in crate) height: f32,
 }
 
 impl TileArrangement {
@@ -334,9 +334,15 @@ impl TileArrangement {
         self.tiles.len() + self.starts.len()
     }
 
+    /// The row holding tile `at`.
+    pub(in crate) fn row_of(&self, at: usize) -> Option<usize> {
+        let row = self.rows.partition_point(|r| r.tiles.end <= at);
+        self.rows.get(row).filter(|r| r.tiles.contains(&at)).map(|_| row)
+    }
+
     /// The header pinned at the top of a view scrolled to `top`, and where it stands: the header of the group whose
     /// tiles cross the top edge, lifted out by the next header.
-    pub fn pinned(&self, top: f32) -> Option<(usize, Rect)> {
+    pub(in crate) fn pinned(&self, top: f32) -> Option<(usize, Rect)> {
         let group = self.group_at(top)?;
         let header = *self.headers.get(group)?;
         if header.top() >= top {
@@ -347,7 +353,7 @@ impl TileArrangement {
     }
 
     /// The group whose tiles cross the top edge `top`, for the pinned header.
-    pub fn group_at(&self, top: f32) -> Option<usize> {
+    pub(in crate) fn group_at(&self, top: f32) -> Option<usize> {
         let row = self.rows.get(self.rows_between(top, top).start)?;
         row.group
     }
@@ -358,11 +364,11 @@ impl TileArrangement {
 #[non_exhaustive]
 pub struct ArrangeSpacing {
     /// Between tiles.
-    pub gap: f32,
+    pub(in crate) gap: f32,
     /// Around the content.
-    pub inset: f32,
+    pub(in crate) inset: f32,
     /// A group header's height.
-    pub group_header: f32,
+    pub(in crate) group_header: f32,
 }
 
 impl ArrangeSpacing {
@@ -374,7 +380,7 @@ impl ArrangeSpacing {
 
 /// The aspect of every tile of `source`: `SizeHint::Aspect`, or a `SizeHint::Rect`'s width over height; a tile that
 /// gives neither, or a non-finite or non-positive one, counts as 1. Section rows (group headers) are not tiles.
-pub fn aspects_of<K>(source: &dyn ItemSource<K>) -> Vec<f32> {
+pub(in crate) fn aspects_of<K>(source: &dyn ItemSource<K>) -> Vec<f32> {
     let sane = |aspect: f32| if aspect.is_finite() && aspect > 0.0 { aspect } else { 1.0 };
     (0..source.len())
         .filter(|&at| !source.is_section(at))
@@ -396,7 +402,7 @@ pub fn aspects_of<K>(source: &dyn ItemSource<K>) -> Vec<f32> {
 ///   without a header. A closed group has its header only.
 /// - `inset` pads the sides and the bottom, and the top unless a group header opens the grid: that header sits at
 ///   the top edge.
-pub fn arrange<K>(aspects: &[f32], groups: &[TileGroup<K>], width: f32, tiling: Tiling, spacing: ArrangeSpacing, around: Around) -> TileArrangement {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn arrange<K>(aspects: &[f32], groups: &[TileGroup<K>], width: f32, tiling: Tiling, spacing: ArrangeSpacing, around: Around) -> TileArrangement {
     let sanitized: Vec<f32> = aspects.iter().map(|a| if a.is_finite() && *a > 0.0 { *a } else { 1.0 }).collect();
     let n = sanitized.len();
     let ArrangeSpacing { gap, inset, group_header } = spacing;
@@ -538,12 +544,12 @@ enum Kind {
 
 impl GridLayout {
     /// Equal cards of `card` in no group: `craft_behavior::TileLayout` inside `inset` on every side.
-    pub fn equal<K>(source: &dyn ItemSource<K>, width: f32, inset: f32, card: Vec2, gap: f32) -> Self {
+    pub(in crate) fn equal<K>(source: &dyn ItemSource<K>, width: f32, inset: f32, card: Vec2, gap: f32) -> Self {
         Self::equal_in(source, width, inset, card, gap, 0)
     }
 
     /// [`equal`](GridLayout::equal) in `columns` columns whatever the width allows; 0 lets the width decide.
-    pub fn equal_in<K>(source: &dyn ItemSource<K>, width: f32, inset: f32, card: Vec2, gap: f32, columns: usize) -> Self {
+    pub(in crate) fn equal_in<K>(source: &dyn ItemSource<K>, width: f32, inset: f32, card: Vec2, gap: f32, columns: usize) -> Self {
         let content = (width - 2.0 * inset).max(1.0);
         let tiles = EqualTiles::new(source, content, card, gap);
         let tiles = if columns > 0 { tiles.in_columns(columns) } else { tiles };
@@ -556,7 +562,7 @@ impl GridLayout {
     /// The layout `arrangement` makes in `width`; each card is its picture and `around`. The positions of the layout are
     /// those of the grid's outline: the header of every group stands just before the group's first tile, and the tail
     /// rows follow every tile and header.
-    pub fn arranged(arrangement: TileArrangement, width: f32, around: Around) -> Self {
+    pub(in crate) fn arranged(arrangement: TileArrangement, width: f32, around: Around) -> Self {
         let rows = arrangement.outline_rows().into();
         let starts = arrangement.starts.as_slice().into();
         GridLayout { kind: Kind::Arranged { arrangement: Arc::new(arrangement), rows, starts, width, around }, recipe: None }
@@ -574,7 +580,7 @@ impl GridLayout {
     }
 
     /// The arrangement behind the layout, when it is not a plain equal grid.
-    pub fn arrangement(&self) -> Option<&Arc<TileArrangement>> {
+    pub(in crate) fn arrangement(&self) -> Option<&Arc<TileArrangement>> {
         match &self.kind {
             Kind::Arranged { arrangement, .. } => Some(arrangement),
             Kind::Equal { .. } => None,
@@ -604,7 +610,7 @@ impl GridLayout {
     /// left to right as `rect` places the cards: on the left edge of tile `at`, and for `at` = the tile count on the
     /// right edge of the last tile. Every row is cut the same way, so a gap names its position whichever rows are in
     /// view. `None` past the end and beside a tile the layout does not show (in a closed group).
-    pub fn gap(&self, at: usize, offset: ScrollPos, width: f32) -> Option<Rect> {
+    pub(in crate) fn gap(&self, at: usize, offset: ScrollPos, width: f32) -> Option<Rect> {
         let count = self.tiles();
         let (tile, at_end) = if at < count {
             (at, false)

@@ -70,12 +70,12 @@ pub struct PreferencesPage<'a> {
 #[non_exhaustive]
 pub struct PreferencesPageOutput {
     /// The page's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// A colour row asked for the picker; the host answers through [`PreferencesModel::set_color`].
-    pub pick_color: Option<ColorRequest>,
+    pub(in crate) pick_color: Option<ColorRequest>,
     /// The id of the page shown, `None` when the search lists no page. With [`PreferencesLayout::Categories`], `None`
     /// while the categories or what a search found show.
-    pub page: Option<String>,
+    pub(in crate) page: Option<String>,
 }
 
 impl Outcome for PreferencesPageOutput {

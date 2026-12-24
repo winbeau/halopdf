@@ -5,10 +5,9 @@ use craft_behavior::kurbo::{Point, Size};
 use craft_behavior::{Axis, CancelReason, CanvasView, GESTURE_GAP, MotionMode, ZoomLadder};
 use craft_keymap::{Mods, Platform};
 use craft_ui::canvas::{
-    Autoscroll, Canvas, CanvasSpace, CanvasTool, Guide, GuideKey, MiddleAutoscrollFeel, MiddleButton, Momentary, MomentaryCommands, MomentaryTool,
+    Autoscroll, Canvas, CanvasSpace, CanvasTool, MiddleAutoscrollFeel, MiddleButton, Momentary, MomentaryCommands, MomentaryTool,
     NavigationOptions, ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer, ViewCommands, ViewRequest, WheelNavigation, WheelScheme, tool_pass,
 };
-use craft_ui::canvas_controls::Guides;
 use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft_ui::primitives::Draw;
 use craft_ui::runtime::access::Role;
@@ -16,6 +15,7 @@ use craft_ui::runtime::commands::{self, AppCatalog, Binding, CommandDef, Command
 use craft_ui::runtime::frame;
 use craft_ui::testing::{Fixture, pointer, trial};
 use craft_ui::text::NumberField;
+use craft_ui::value_drag::Slider;
 use egui::{Key, Modifiers, Pos2, TouchPhase, Vec2};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -156,9 +156,6 @@ fn cmd_or_ctrl_with_page_down_scrolls_a_focused_canvas_sideways_on_every_os() {
 fn cmd_or_ctrl_with_page_down_on_a_focused_canvas_control_scrolls_the_canvas_sideways() {
     let view = Rc::new(Cell::new(CanvasView::new(egui::Rect::ZERO, Point::new(2000.0, 2000.0), 1.0)));
     let shown = Rc::clone(&view);
-    // A horizontal guide through the document's centre, where the view starts: it stays in view as the view moves
-    // sideways. Its use sets no document canvas key.
-    let mut guides = vec![Guide::new(GuideKey::new(1), Axis::X, 2000.0)];
     let mut fixture = Fixture::new(move |ui| {
         let mut given = shown.get();
         given.rect = ui.available_rect_before_wrap();
@@ -167,20 +164,20 @@ fn cmd_or_ctrl_with_page_down_on_a_focused_canvas_control_scrolls_the_canvas_sid
             .id(canvas)
             .document(Size::new(4000.0, 4000.0))
             .view(given)
-            .show(ui, |ui, body| Guides::new("Guides", canvas, Bind::bound(&mut guides)).interactive(true).show_at(ui, body.rect));
+            .show(ui, |ui, _| Slider::new(Bind::given(30.0), 0.0..=100.0).label("Level").show(ui));
         shown.set(canvas.output.view.unwrap_or(given));
     });
     fixture.settle();
-    let canvas = fixture.by_role(Role::CANVAS)[0];
-    fixture.click(&canvas);
-    let guide = fixture.focused_stop();
-    assert!(guide.is_some_and(|(id, part)| Some(id) != fixture.root_id() && part.is_some()), "the click focuses the guide, not the canvas");
+    let slider = fixture.by_label("Level").expect("the slider is shown");
+    fixture.click(&slider);
+    let control = fixture.focused_stop();
+    assert!(control.is_some_and(|(id, _)| Some(id) != fixture.root_id()), "the click focuses the control, not the canvas");
     assert!(fixture.focused_role().is_some_and(|role| role.document), "a stop in the body of a canvas with a view is on a document");
     let before = view.get().center;
     fixture.key(Key::PageDown, Modifiers::COMMAND).settle();
     let sideways = view.get().center;
-    assert!(sideways.x > before.x && sideways.y == before.y, "the guide leaves Cmd/Ctrl+Page Down to the canvas: {before:?} -> {sideways:?}");
-    assert_eq!(fixture.focused_stop(), guide, "focus stays on the guide");
+    assert!(sideways.x > before.x && sideways.y == before.y, "the control leaves Cmd/Ctrl+Page Down to the canvas: {before:?} -> {sideways:?}");
+    assert_eq!(fixture.focused_stop(), control, "focus stays on the control");
 }
 
 /// The space a canvas gives its body for a view of `device` device pixels per document unit turned `rotation`

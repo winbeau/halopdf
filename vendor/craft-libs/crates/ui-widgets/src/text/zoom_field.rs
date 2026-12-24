@@ -111,6 +111,13 @@ impl ZoomField {
         self
     }
 
+    /// Uses the status bar's space and field appearance.
+    #[must_use]
+    pub(crate) fn status_bar(mut self) -> Self {
+        self.status_bar = true;
+        self
+    }
+
     /// Shows the field and reports the view changes it made.
     pub fn show(self, ui: &mut Ui) -> ZoomFieldOutput {
         self.show_in(ui, None)
@@ -170,7 +177,7 @@ impl ZoomField {
 #[non_exhaustive]
 pub struct ZoomFieldOutput {
     /// The field's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The view changes of this pass.
     pub view: EditEvents<CanvasView>,
     /// The committed text held a second decimal separator, so the number before it applied, in the pass it

@@ -125,24 +125,24 @@ pub enum OpenFilter {
 #[doc(hidden)]
 pub struct OpenEntry {
     /// The layer's id.
-    pub id: Id,
+    pub(in crate) id: Id,
     /// The layer it was opened from inside.
-    pub parent: Option<Id>,
+    pub(in crate) parent: Option<Id>,
     /// Its rank.
-    pub rank: Rank,
+    pub(in crate) rank: Rank,
     /// Its key class.
-    pub keys: OwnerClass,
+    pub(in crate) keys: OwnerClass,
     /// The anchor in screen space.
-    pub anchor: Option<Rect>,
+    pub(in crate) anchor: Option<Rect>,
     /// The rects in screen space of the other parts of the owner that open popups: a press on one is not outside,
     /// so the press reaches it and it switches the open popup.
-    pub peers: Vec<Rect>,
+    pub(in crate) peers: Vec<Rect>,
     /// The layer's rect in screen space.
     pub rect: Rect,
     /// The side of the anchor it took by its size; `None` for a float and while its size is unknown.
-    pub side: Option<Side>,
+    pub(in crate) side: Option<Side>,
     /// It is fading out: not `top`, not counted by `any_open`, taking no input.
-    pub exiting: bool,
+    pub(in crate) exiting: bool,
     /// The layer's egui id and the cover under it, listed in the order.
     pub(crate) layer: Layer,
     pub(crate) cover: Option<Layer>,
@@ -259,8 +259,8 @@ pub(crate) struct Pass {
 /// The top modal layer of a viewport: its id and the scrim under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct TopModal {
-    pub id: Id,
-    pub cover: Option<Layer>,
+    pub(in crate) id: Id,
+    pub(in crate) cover: Option<Layer>,
 }
 
 #[derive(Default)]
@@ -323,7 +323,7 @@ fn with_persist<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Pers
 }
 
 /// Whether the layer `id` was shown last frame.
-pub fn is_open(ctx: &Context, id: Id) -> bool {
+pub(in crate) fn is_open(ctx: &Context, id: Id) -> bool {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Overlays);
     with_pass(ctx, |pass| pass.last.iter().any(|entry| entry.id == id))
 }
@@ -335,7 +335,7 @@ pub(crate) fn open_state(ctx: &Context) -> Vec<(Id, bool)> {
 
 /// Queues a close of the layer `id` (a popup or a container). The owner's step 9 or `OverlayUi::show` collects it and
 /// step 15 writes it.
-pub fn request_close(ctx: &Context, id: Id, why: CloseReason) {
+pub(in crate) fn request_close(ctx: &Context, id: Id, why: CloseReason) {
     if !crate::runtime::measure::effect(ctx, "overlay::request_close") {
         return;
     }
@@ -435,7 +435,7 @@ pub(crate) fn popup_above(ctx: &Context, layer: Layer, below: Layer) -> bool {
 }
 
 /// `id` and everything opened from inside it, shown last frame.
-pub fn family(ctx: &Context, id: Id) -> SmallVec<[Id; 4]> {
+pub(in crate) fn family(ctx: &Context, id: Id) -> SmallVec<[Id; 4]> {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Overlays);
     with_pass(ctx, |pass| {
         let mut out: SmallVec<[Id; 4]> = SmallVec::new();
@@ -749,7 +749,7 @@ pub fn end_stack_dialog(ctx: &Context, dialog: Id) {
 /// from inside it, so it goes in front of them, and every layer then stacks above the layer it was opened from. A
 /// layer shown again in a discarded pass replaces its entry. A replay of the run that showed the layer records the
 /// entry again, its stack place and dialog filled, and the records open around it note the layer as one they show.
-pub(crate) fn record(ctx: &Context, mut entry: OpenEntry) {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record(ctx: &Context, mut entry: OpenEntry) {
     with_pass(ctx, |pass| {
         entry.place = entry.place.or(pass.place);
         entry.dialog = entry.dialog.or(pass.dialog);

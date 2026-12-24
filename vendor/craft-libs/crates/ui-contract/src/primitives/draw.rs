@@ -1,11 +1,13 @@
 //! `Draw`: what a component paints content with. It takes only `StyleColor` or `DataColor`.
 
-use super::content::DocText;
+use super::content::{DocRun, DocText, FaceRun};
 use super::record::PaintRecord;
 use super::rule::{RectSide, RuleKind};
 use super::surface::Surface;
 use super::text::{TextEnv, TextLayout, TextRun};
+use crate::fonts::document::DocumentFaces;
 use crate::fonts::stack_facts;
+use crate::fonts::{FaceBytes, FaceState, FontRef};
 use crate::style::{Corners, DataColor, Ink, StyleColor, SurfaceKind, SurfaceStyle, TypeRole, UiTokens, ink_color, rule_look, surface_style};
 use craft_i18n::Direction;
 use craft_theme::Srgba;
@@ -133,6 +135,17 @@ impl From<StrokeWidth> for DataStrokeWidth {
     }
 }
 
+impl DataStrokeWidth {
+    /// The width with a document width multiplied by `scale` (a view's zoom); a theme width stays as the theme names
+    /// it.
+    pub(in crate) fn scaled(self, scale: f32) -> Self {
+        match self {
+            DataStrokeWidth::Data(DataWidth(points)) => DataStrokeWidth::Data(DataWidth(points * scale)),
+            named @ DataStrokeWidth::Named(_) => named,
+        }
+    }
+}
+
 impl From<DataWidth> for DataStrokeWidth {
     fn from(width: DataWidth) -> Self {
         DataStrokeWidth::Data(width)
@@ -166,11 +179,11 @@ impl From<DataColor> for StrokeColor {
 #[non_exhaustive]
 pub struct Dashes {
     /// The length of one dash.
-    pub dash: f32,
+    pub(in crate) dash: f32,
     /// The length of the gap after a dash.
-    pub gap: f32,
+    pub(in crate) gap: f32,
     /// How far along the pattern the path starts (animates marching ants).
-    pub phase: f32,
+    pub(in crate) phase: f32,
 }
 
 impl Dashes {
@@ -346,7 +359,7 @@ impl<'a> Draw<'a> {
 
     /// The baseline of a control's line of `role` whose centre line lies at `centre`: every text in the line sits on
     /// it, whatever its face or size (`text::line_baseline`).
-    pub fn line_baseline(&self, centre: f32, role: TypeRole) -> f32 {
+    pub(in crate) fn line_baseline(&self, centre: f32, role: TypeRole) -> f32 {
         super::text::line_baseline(self.painter.ctx(), &self.text_env(), role, centre)
     }
 
@@ -365,6 +378,28 @@ impl<'a> Draw<'a> {
             self.faded(craft_theme::Opacity::DISABLED, |draw| draw.galley(Pos2::new(x, rect.top()), &layout));
         } else {
             self.galley(Pos2::new(x, rect.top()), &layout);
+        }
+        layout
+    }
+
+    /// Paints `run` in its document face with the start of its first baseline at `start`, and returns its layout, whose
+    /// top lies at `start.y - layout.first_baseline` ([`FaceRun`] says how the face, its fallback and the size are
+    /// chosen). `load` gives the face's bytes and index, which the caller holds, the first time `run.key` is drawn while
+    /// the face is kept; a `None` leaves the run in the interface face. The paragraph is left to right. A disabled
+    /// component's run paints at `Opacity::DISABLED`, as `doc` does.
+    pub fn face_run(&self, start: Pos2, run: &FaceRun<'_>, load: impl FnOnce() -> Option<FaceBytes>) -> TextLayout {
+        let ctx = self.painter.ctx();
+        let font = match DocumentFaces::over_interface(ctx, run.key, load) {
+            FaceState::Ready(font) => font,
+            _ => FontRef::proportional(),
+        };
+        let runs = [DocRun::new(run.text, font, run.drawn_size(ctx), run.color)];
+        let layout = DocText::new(&runs).layout(ctx, self.env.tokens, Direction::Ltr);
+        let at = Pos2::new(start.x, start.y - layout.first_baseline);
+        if self.data == DataMode::Dimmed {
+            self.faded(craft_theme::Opacity::DISABLED, |draw| draw.galley(at, &layout));
+        } else {
+            self.galley(at, &layout);
         }
         layout
     }
@@ -469,8 +504,13 @@ impl<'a> Draw<'a> {
         self.galley(square.center() - layout.size() / 2.0, &layout);
     }
 
+    /// Paints the auto-scroll mark of `look` at `anchor`.
+    pub(in crate) fn auto_scroll_mark(&self, look: &crate::style::AutoScrollMarkLook, anchor: Pos2) {
+        self.painter.extend(super::AutoScrollMark::shapes(look, anchor));
+    }
+
     /// Paints the reset mark of `look` centred on `center`: the dot while the value `differs`, else the ring.
-    pub fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
+    pub(in crate) fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
         self.painter.extend(super::ResetMark::shapes(look, center, differs));
     }
 
@@ -521,9 +561,14 @@ impl<'a> Draw<'a> {
         self.painter.extend(super::rule::Rule::shapes(look, from, to, self.painter.pixels_per_point()));
     }
 
+    /// Paints the line `look` from `from` to `to` as dots `gap` points apart (`Rule::dotted`): a dotted line.
+    pub(in crate) fn dotted_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32) {
+        self.painter.extend(super::rule::Rule::dotted(look, from, to, gap, self.painter.pixels_per_point()));
+    }
+
     /// Paints the line `look` from `from` to `to` as ticks `across` points long, `gap` points apart (`Rule::ticks`):
     /// a grip's row of marks.
-    pub fn ticked_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32) {
+    pub(in crate) fn ticked_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32) {
         self.painter.extend(super::rule::Rule::ticks(look, from, to, gap, across, self.painter.pixels_per_point()));
     }
 
@@ -632,7 +677,7 @@ impl<'a> Draw<'a> {
     /// Paints `checker` over `rect` with corners `radius`, a light cell at the rect's top left. It shows through data,
     /// so it paints as the data over it: at `Opacity::DISABLED` for a disabled component, and for an inactive part as
     /// the theme's disabled fill, as `data_fill` does.
-    pub fn checker(&self, checker: &super::Checker, rect: Rect, radius: CornerRadius) {
+    pub(in crate) fn checker(&self, checker: &super::Checker, rect: Rect, radius: CornerRadius) {
         data_checker(self.painter, self.env.tokens, self.data, checker, rect, radius);
     }
 

@@ -422,9 +422,9 @@ struct Reported {
 #[non_exhaustive]
 pub struct ShrinkUnit {
     /// The width the unit takes where the row has room.
-    pub ideal: f32,
+    pub(in crate) ideal: f32,
     /// The least width the unit narrows to.
-    pub least: f32,
+    pub(in crate) least: f32,
 }
 
 impl ShrinkUnit {
@@ -611,12 +611,12 @@ pub(crate) fn report_least(ctx: &egui::Context, row: Id, body: Id, least: f32) {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ShrinkCap {
     /// The width the unit shows at most.
-    pub width: f32,
+    pub(in crate) width: f32,
     /// The unit dropped out of the row (`shrink_or_drop`): it shows nothing and takes no place.
-    pub dropped: bool,
+    pub(in crate) dropped: bool,
     /// The row gave the unit less than it asks for in no room, or dropped it: what the unit shows depends on the row's
     /// room. A unit the row did not narrow shows as in no room.
-    pub narrowed: bool,
+    pub(in crate) narrowed: bool,
 }
 
 /// What the shrink step of the row `row` gave its unit `leaf` in this pass's measuring run.
@@ -1245,17 +1245,17 @@ fn run_spread<R>(ui: &mut Ui, id: Id, gap: f32, rtl: bool, body: &mut dyn FnMut(
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct InFlow {
     /// Whether the child fills its cell's height in a `Grid` (declares `Sizing::Fill`).
-    pub fill: bool,
+    pub(in crate) fill: bool,
     /// How far below the child's top the centre of its first line lies: half a control's height, a container's
     /// first child's first line, a `Row` body's line. `None` for a child with no line of its own: a collection whose
     /// rows run along Y, or a container whose first child is one. The child is one line when that centre lies at
     /// half its height (`one_line`).
-    pub first: Option<f32>,
+    pub(in crate) first: Option<f32>,
     /// `first` is the line of the child's own unwrapped `Row` body, of the control of a labelled control's row, or of
     /// the first control of a container labelled above its body: the child sits on a row's line by it even when it is
     /// more than one line (a nested row with a child of two lines, a check box whose label has a detail line under it,
     /// a control or a field under its label).
-    pub line: bool,
+    pub(in crate) line: bool,
 }
 
 /// How far a one-line child's first-line centre may lie from half its height: half a pixel at the scales the box runs.
@@ -1761,6 +1761,18 @@ fn found(ctx: &egui::Context, sizing: bool, id: Id, room: Vec2, took: Vec2) {
     if sizing {
         layout_memory::emit_record(ctx, id, layout_memory::Measured::new(room, took));
     }
+}
+
+/// Runs `body` in a child `Ui` laid out by `layout` under `id`, in the direction of `ui`'s env. `gap` is the
+/// space between the cells of a `Grid`.
+///
+/// Placement comes from this pass's measuring run: `Row` with `End` or `Center` places its block from the size the
+/// run found, `SpaceBetween` shares the room its children left there between them, and `Grid` places its cells from
+/// the widest child per column and tallest per row there. Without a measuring run they place as `Start`, spread at
+/// the gap and size columns from the cells as they come.
+#[cfg(feature = "testing")]
+pub(crate) fn run_body<R>(ui: &mut Ui, env: &Env, id: Id, layout: &BodyLayout, gap: Vec2, body: impl FnMut(&mut Ui) -> R) -> R {
+    run_body_measured(ui, env, id, layout, gap, BodyLine::default(), body).0
 }
 
 /// What an unwrapped `Row` body's line starts from besides its children: the line `shared` with its container's inline

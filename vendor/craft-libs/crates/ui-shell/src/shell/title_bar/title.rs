@@ -30,6 +30,11 @@ impl Title {
         Title { text: text.into(), unsaved: false, action: None }
     }
 
+    /// A title for a document with unsaved changes.
+    pub(in crate) fn unsaved(text: impl Into<String>) -> Self {
+        Title { text: text.into(), unsaved: true, action: None }
+    }
+
     /// Makes the title a focusable button named by the shown title, with `tooltip`; the bar reports its activation in
     /// `TitleBarOutput::title_activated`. Without it the title is text.
     #[must_use]

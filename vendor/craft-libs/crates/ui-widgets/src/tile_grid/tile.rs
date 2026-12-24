@@ -79,10 +79,10 @@ pub struct TileOutput {
     /// The tile's response.
     pub response: Response,
     /// What the tile's parts reported this pass.
-    pub event: Option<TilePartEvent>,
+    pub(in crate) event: Option<TilePartEvent>,
     /// Where the caption is drawn: the band under the picture, or the name's line in a start column; `None` for a
     /// tile that shows no caption.
-    pub caption: Option<Rect>,
+    pub(in crate) caption: Option<Rect>,
 }
 
 impl Outcome for TileOutput {
@@ -559,6 +559,12 @@ impl<'a> Tile<'a> {
     pub fn mark(mut self, mark: TileMark) -> Self {
         self.marks.push(mark);
         self
+    }
+
+    /// What a tile adds around its picture: its padding, the caption band under the picture or the column at its
+    /// reading start. A tile grid sizes a tile as the picture plus this.
+    pub(in crate) fn around_picture(cx: &StyleCx<'_>, place: CaptionPlace, detail: bool) -> Around {
+        Sizes::of(cx, false, CardText::File, place, false).around(place, detail)
     }
 
     /// What a tile adds around its picture for every caption arrangement.

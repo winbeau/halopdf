@@ -7,10 +7,10 @@ use egui::Context;
 
 /// What step 7 gathers.
 pub(crate) struct PartsStep {
-    pub decls: Decls,
-    pub rovings: Vec<Roving>,
-    pub scrolls: Vec<crate::contract::cx::ScrollDecl>,
-    pub text: crate::contract::text::TextStep,
+    pub(in crate) decls: Decls,
+    pub(in crate) rovings: Vec<Roving>,
+    pub(in crate) scrolls: Vec<crate::contract::cx::ScrollDecl>,
+    pub(in crate) text: crate::contract::text::TextStep,
 }
 
 /// Whether step 7 declared no parts, no roving group, no scroll part and no text, editor or selection part.

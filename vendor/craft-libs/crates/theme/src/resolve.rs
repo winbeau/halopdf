@@ -17,12 +17,12 @@ pub struct Resolved {
     pub tokens: Tokens,
     /// Pairs below their minimum: in standard contrast, pairs that a pinned colour makes fail,
     /// or pairs that no lightness move could fix.
-    pub warnings: Vec<ContrastCheck>,
+    pub(in crate) warnings: Vec<ContrastCheck>,
     /// Carried from the theme, for the picker's "Low contrast" label and the built-in check.
-    pub contrast_intent: ContrastIntent,
+    pub(in crate) contrast_intent: ContrastIntent,
     /// The mode whose variant was used; differs from the requested mode for single-variant
     /// themes.
-    pub variant_used: Mode,
+    pub(in crate) variant_used: Mode,
 }
 
 /// Resolves `theme` for `appearance`. Colours derive from the theme's seeds and pins for the
@@ -37,6 +37,19 @@ pub fn resolve(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>) ->
 /// before derivation.
 pub fn resolve_sized(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>, sizes: &AppSizes) -> Resolved {
     resolve_core(theme, appearance, app, sizes).0.resolved
+}
+
+/// The intermediate values of [`resolve`], which [`explain`](crate::explain) reports.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Steps {
+    pub(in crate) color: ColorSteps,
+}
+
+/// [`resolve`], and the steps on the way.
+pub(super) fn resolve_with_steps(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>, sizes: &AppSizes) -> (Resolved, Steps) {
+    let (core, _) = resolve_core(theme, appearance, app, sizes);
+    let Core { resolved, color } = core;
+    (resolved, Steps { color })
 }
 
 /// What [`resolve_concrete`] derives: the resolution and the steps [`resolve`] needs.

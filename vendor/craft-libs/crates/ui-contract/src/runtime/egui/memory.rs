@@ -162,6 +162,14 @@ thread_local! {
     static LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+/// How many service lookups in context data this thread has made: each one takes the data lock. Pass-local
+/// state (`pass_state`) makes none inside a pass.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub fn service_lookups() -> u64 {
+    LOOKUPS.with(std::cell::Cell::get)
+}
+
 impl<S: Default + Send + 'static> Service<S> {
     /// The context's service of type `S`, created on first use.
     pub(crate) fn of(ctx: &Context) -> Service<S> {
@@ -187,6 +195,18 @@ impl<S: Default + Send + 'static> Service<S> {
 
 /// Runs `f` on the context's service of type `S`.
 #[doc(hidden)]
-pub fn with<S: Default + Send + 'static, R>(ctx: &Context, f: impl FnOnce(&mut S) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn with<S: Default + Send + 'static, R>(ctx: &Context, f: impl FnOnce(&mut S) -> R) -> R {
     Service::<S>::run(ctx, f)
+}
+
+/// Runs `f` on a child `Ui` of `ui` whose auto ids start from `salt`: equal widgets under different salts never meet.
+#[cfg(feature = "testing")]
+pub(crate) fn scoped_by<R>(ui: &mut egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug, f: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.push_id(salt, f).inner
+}
+
+/// A hidden sizing-pass child of `ui` whose auto ids start from `salt`.
+#[cfg(feature = "testing")]
+pub(crate) fn sizing_child(ui: &mut egui::Ui, salt: &'static str) -> egui::Ui {
+    ui.new_child(egui::UiBuilder::new().id_salt(salt).sizing_pass().invisible())
 }

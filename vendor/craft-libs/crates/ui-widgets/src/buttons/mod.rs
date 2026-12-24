@@ -1,25 +1,37 @@
 //! `Button`, `IconButton`, `ToggleButton`, `SplitButton`, `Link` and `CommandSearch`.
 
 pub mod button;
-pub mod command_search;
+pub(in crate) mod command_search;
 pub(crate) mod face;
 pub mod icon_button;
-pub mod link;
-pub mod split_button;
+pub(in crate) mod link;
+pub(in crate) mod split_button;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
-pub mod toggle_button;
+pub(in crate) mod toggle_button;
+mod words;
 
 use crate::contract::MemoProps;
 use crate::runtime::env::EnvValue;
 
-pub use button::{Button, ButtonOutput};
-pub use command_search::CommandSearch;
+pub use button::Button; /*G7*/
+pub use button::ButtonOutput; /*G7*/
+pub(in crate) use button::ButtonStyle; /*G7*/
+pub use command_search::CommandSearch; /*G8*/
+pub(in crate) use command_search::CommandSearchStyle; /*G8*/
 pub use face::Arrangement;
-pub use icon_button::{IconButton, PopupMark, PressFocus};
-pub use link::Link;
-pub use split_button::{SplitButton, SplitMenu};
-pub use toggle_button::ToggleButton;
+pub use icon_button::IconButton; /*G9*/
+pub(in crate) use icon_button::IconButtonStyle; /*G9*/
+pub use icon_button::PopupMark; /*G9*/
+pub use icon_button::PressFocus; /*G9*/
+pub use link::Link; /*G10*/
+pub(in crate) use link::LinkStyle; /*G10*/
+pub use split_button::SplitButton; /*G11*/
+pub(in crate) use split_button::SplitButtonStyle; /*G11*/
+pub use split_button::SplitMenu; /*G11*/
+pub(in crate) use split_button::SplitOutput; /*G11*/
+pub use toggle_button::ToggleButton; /*G12*/
+pub(in crate) use toggle_button::ToggleButtonStyle; /*G12*/
 
 /// How much of a ribbon group's content is shown. A group sets it for its content through `Overrides::values`, and
 /// styles and measurements keyed on the env follow a change.
@@ -65,7 +77,7 @@ pub enum ControlPlace {
 }
 
 /// The icon side of a settings category ([`ControlPlace::Category`]), in points.
-pub const CATEGORY_ICON: f32 = 32.0;
+pub(in crate) const CATEGORY_ICON: f32 = 32.0;
 
 /// The style context a push or split button draws in: in a ribbon (`ControlPlace::Ribbon`) the default variant
 /// becomes the ghost one, so the button is flat at rest; any other variant, and any other place, stays as it is.
@@ -89,7 +101,7 @@ pub struct RibbonLook {
     /// A stacked button's leading icon.
     pub large: u8,
     /// Every other button's icon and glyph.
-    pub small: u8,
+    pub(in crate) small: u8,
     /// The room a menu arrow after a label takes. Set, the ribbon's buttons draw that arrow as the small filled
     /// triangle right after their label, as the old ribbon drew it, in place of the stroked chevron.
     pub arrow: u8,
@@ -97,9 +109,9 @@ pub struct RibbonLook {
     /// ribbon's 22-point pitch); 0 keeps the control's height.
     pub row: u8,
     /// Whether a ribbon strip's tabs rest in the normal text colour, as the old ribbon's did, not the muted one.
-    pub tab_ink: bool,
+    pub(in crate) tab_ink: bool,
     /// The height of a ribbon strip's underline under the shown tab; 0 keeps the thick stroke.
-    pub underline: u8,
+    pub(in crate) underline: u8,
     /// Whether the ribbon's body stands on its own lighter fill, ruled at its top and bottom, as the old ribbon's did.
     pub body: bool,
     /// Whether the ribbon's body is a card: the raised surface with the surface round and a light shadow, standing a
@@ -111,7 +123,7 @@ pub struct RibbonLook {
     /// The label lines a large (stacked) button keeps room for, so every large button has one height; 0 keeps one.
     pub lines: u8,
     /// Whether a large button's label reads in the caption role, smaller than the other controls' labels.
-    pub caption: bool,
+    pub(in crate) caption: bool,
 }
 
 impl RibbonLook {

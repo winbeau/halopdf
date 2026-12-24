@@ -8,7 +8,7 @@ use crate::display::Text;
 use crate::layout_components::Grid;
 use crate::runtime::commands::CommandScope;
 use crate::runtime::env::WindowKey;
-use crate::shell::{CanvasPanel, ScreenMode, ScreenModeButton, ScreenModeSet, Slot};
+use crate::shell::{CanvasPanel, ScreenMode, ScreenModeSet, Slot};
 use crate::testing::{Drive, StoryData, StoryOutput, stage, story};
 use craft_behavior::ColumnWidth;
 use egui::Ui;
@@ -36,32 +36,6 @@ fn app_shell(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
         .into()
 }
 
-#[story(AppShell<'static, ()>, covers = [], drive = Drive::Never)]
-fn app_shell_canvas(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let room = stage(ui);
-    AppShell::new(WindowKey::main())
-        .title_bar_if(true, |ui, _, _| {
-            Text::new("Title").show(ui);
-        })
-        .options_bar(true, |ui, _, _| {
-            Text::new("Options").show(ui);
-        })
-        .status(true, |ui, _, _| {
-            Text::new("Status").show(ui);
-        })
-        .body(|ui, _, _| {
-            CanvasPanel::new()
-                .tabs(|ui, _| {
-                    Text::new("Tabs").show(ui);
-                })
-                .show(ui, |ui, _| {
-                    Text::new("Document").show(ui);
-                });
-        })
-        .show_at(ui, room, &mut ())
-        .into()
-}
-
 /// A document shell in `mode` of the Document set: a title bar and a tool rail that the mode hides, the screen bar
 /// with the screen-mode button, and a drop-down slot shown while `dropped` is set.
 fn document_shell(ui: &mut Ui, mode: ScreenMode, dropped: &mut bool) -> StoryOutput {
@@ -75,7 +49,6 @@ fn document_shell(ui: &mut Ui, mode: ScreenMode, dropped: &mut bool) -> StoryOut
         })
         .top(Slot::new("screen").screen_bar().label("Screen"), |ui, _, _| {
             Text::new("Page 1 of 3").show(ui);
-            let _ = ScreenModeButton::new(mode).show(ui);
         })
         .top(Slot::new("ribbon").drops().label("Ribbon"), |ui, _, _| {
             Text::new("Ribbon").show(ui);

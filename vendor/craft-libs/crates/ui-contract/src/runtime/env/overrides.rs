@@ -44,6 +44,18 @@ impl ThemeScope {
         self
     }
 
+    /// Resolves under `contrast`.
+    pub fn contrast(mut self, contrast: Contrast) -> Self {
+        self.contrast = Some(contrast);
+        self
+    }
+
+    /// Resolves at the density preset `density`.
+    pub fn density(mut self, density: Size) -> Self {
+        self.density = Some(density);
+        self
+    }
+
     /// Puts the scope's tokens into `scoped`.
     pub(crate) fn apply(&self, ctx: &Context, scoped: &mut Scoped) {
         let mut inputs = (*scoped.token_inputs).clone();
@@ -118,17 +130,17 @@ pub struct Overrides {
     /// lights at the right end) keeps its labels reading as the interface does. Wins over `direction`'s flow.
     pub flow: Option<Direction>,
     /// The words of the scope and everything inside it.
-    pub words: Option<WordsOverride>,
+    pub(in crate) words: Option<WordsOverride>,
     /// App values set for the scope.
     pub values: AppValues,
     /// The child `Ui`'s id salt, as `ui.push_id` gives it: the ids of what it shows derive from it.
-    pub id_salt: Option<egui::Id>,
+    pub(in crate) id_salt: Option<egui::Id>,
 }
 
 /// How a scope changes the built-in text: the only override path for words.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub enum WordsOverride {
+pub(in crate) enum WordsOverride {
     /// These words stand in for the inherited ones.
     Replace(Arc<Words>),
     /// These rows win over the inherited words; every other word reads as before.

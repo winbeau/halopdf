@@ -16,11 +16,29 @@ use super::{FontRef, Stack};
 use crate::fonts::stack::CjkRows;
 
 impl Stack {
+    /// The served faces in the stack's chains (see [`super::UiFonts::served_faces`]).
+    pub(in crate) fn served(&self) -> &[ServedFace] {
+        &self.served
+    }
+
     /// The served faces the UI language needs, which [`Self::install`] fetches at once: for each
     /// family, the best face for each of the language's scripts that the family's own faces lack.
     /// Empty for a language the app's faces cover.
-    pub fn ui_downloads(&self) -> Vec<&ServedFace> {
+    pub(in crate) fn ui_downloads(&self) -> Vec<&ServedFace> {
         self.ui_downloads.iter().filter_map(|name| self.served_face(name)).collect()
+    }
+
+    /// The served faces that draw `c` in `family`, in the order the family asks them: those
+    /// whose file maps `c` ([`ServedFace::covers`]) and that are tagged with `c`'s script. The
+    /// family's order puts the UI language's faces first, so a Han character takes the face of the
+    /// UI language's region (Simplified, Traditional, Hong Kong, Japanese or Korean forms), then
+    /// the other offered languages' and the rest in manifest order. Letters of Latin, Greek and
+    /// Cyrillic take faces such as Noto Sans, not the CJK faces, which carry those scripts at CJK
+    /// proportions. Keyboard keys, arrows and other symbols take the symbol faces (`Zsym`),
+    /// mathematical notation the math faces (`Zmth`) and then the symbol faces, and emoji the emoji
+    /// faces. Empty for characters of no particular script and for characters no served face maps.
+    pub(in crate) fn downloads_for(&self, family: &FontRef, c: char) -> Vec<&ServedFace> {
+        self.downloads(&family.family(), c.encode_utf8(&mut [0; 4]))
     }
 
     /// [`Self::downloads_for`] the first character of a cluster, whose variation selector chooses
@@ -45,6 +63,14 @@ impl Stack {
             }
         }
         faces
+    }
+
+    /// Add the file served at `url` to every served face it holds, for [`Self::install`] to
+    /// install. A face in a family of another weight is set to that weight, and renamed as
+    /// [`super::UiFonts::stack`] would have. The loader does this for each file it fetches; an app
+    /// that gets the files some other way can call it itself.
+    pub(in crate) fn provide(&mut self, url: &str, file: &Blob) {
+        self.provide_to(file, |face| face.url == url);
     }
 
     /// [`Self::provide`] for bytes fetched and checked against `integrity`: only the faces that
@@ -98,4 +124,11 @@ impl Stack {
     fn served_face(&self, name: &str) -> Option<&ServedFace> {
         self.served.iter().find(|face| face.name() == name)
     }
+}
+
+/// Whether the UI language's served faces are still being fetched, for an app that waits for them
+/// before drawing its interface. False without a fetcher, and once every fetch has finished,
+/// failed ones included.
+pub(in crate) fn loading(ctx: &egui::Context) -> bool {
+    loader::loading(ctx)
 }

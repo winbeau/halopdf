@@ -3,7 +3,7 @@
 
 use super::fields::{DialogFields, FieldValue};
 use crate::patterns::presets::{PresetKind, PresetRow, PresetSource};
-use crate::runtime::requests::{ColorRequest, HostAnswer, PathRequest};
+use crate::runtime::requests::{ColorRequest, EyedropperRequest, HostAnswer, ListingRequest, PathRequest};
 
 use super::form::{FormDialog, FormDialogWords};
 use super::host_requests::HostRequests;
@@ -18,7 +18,8 @@ use crate::contract::{
 };
 
 use crate::dialog::{
-    ButtonPlace, Dialog, DialogId, DialogResult, DialogStack, FieldRefusal, FooterHooks, HeldAnswer, HeldOk, StackDialog, dialog_card, dialog_id,
+    Alert, ButtonPlace, Dialog, DialogId, DialogResult, DialogStack, FieldRefusal, FooterHooks, HeldAnswer, HeldOk, StackDialog, dialog_card,
+    dialog_id,
 };
 
 use crate::choice::Segmented;
@@ -115,13 +116,13 @@ impl crate::runtime::env::EnvValue for DialogLayout {
 #[non_exhaustive]
 pub struct ParamTab {
     /// The tab's title.
-    pub title: Label,
+    pub(in crate) title: Label,
     /// The tab's rows.
-    pub params: Vec<Param>,
+    pub(in crate) params: Vec<Param>,
     /// A note shown above the rows of a read-only tab.
-    pub note: Option<Label>,
+    pub(in crate) note: Option<Label>,
     /// Whether the rows show their values without controls.
-    pub read_only: bool,
+    pub(in crate) read_only: bool,
 }
 
 impl ParamTab {
@@ -224,16 +225,16 @@ struct Live {
 #[non_exhaustive]
 pub struct ParamDialogOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
     pub closed: Option<CloseReason>,
     /// The answer, the pass the dialog closed as OK.
     pub result: Option<ParamResult>,
     /// The rows' output of this pass, with the colour, path and eyedropper requests; `None` when the dialog is closed.
-    pub rows: Option<ParamRowsOutput>,
+    pub(in crate) rows: Option<ParamRowsOutput>,
     /// The values after the pass when they differ from the binding's or the dialog opened in this pass: a `values`
     /// binding that does not write through applies them, the opening snapshot included.
-    pub values: Option<DialogFields>,
+    pub(in crate) values: Option<DialogFields>,
     /// Whether the Preview check box is on: the host renders the preview while it is. Holding the box to compare
     /// leaves it as it was until the release.
     pub preview_on: bool,
@@ -242,12 +243,12 @@ pub struct ParamDialogOutput {
     pub comparing: bool,
     /// The point of the preview picture a click landed on this pass (`PreviewOutput::clicked`): an eyedropper on the
     /// preview samples there.
-    pub preview_click: Option<Pos2>,
+    pub(in crate) preview_click: Option<Pos2>,
     /// The id of the extra footer button or the custom row's button pressed this pass (`ParamDialog::extra_buttons`,
     /// `CustomContext::request_action`).
-    pub action: Option<String>,
+    pub(in crate) action: Option<String>,
     /// The step the preview pager took this pass (`ParamDialog::preview_pager`).
-    pub preview_step: Option<PagerStep>,
+    pub(in crate) preview_step: Option<PagerStep>,
     /// The picture point at the centre of the view the preview pane drew this pass; `None` without a preview.
     pub(crate) preview_centre: Option<Pos2>,
 }
@@ -435,11 +436,11 @@ struct Shaped<'a>(Box<dyn FnOnce(Dialog<'a>) -> Dialog<'a> + 'a>);
 type BelowRowsFn<'a> = Box<dyn Fn(&mut Ui, &DialogFields) + 'a>;
 
 /// What `ParamDialog::below` draws under the rows.
-pub struct BelowRows<'a>(BelowRowsFn<'a>);
+pub(in crate) struct BelowRows<'a>(BelowRowsFn<'a>);
 
 impl<'a> BelowRows<'a> {
     /// The section that runs `draw`.
-    pub fn new(draw: impl Fn(&mut Ui, &DialogFields) + 'a) -> Self {
+    pub(in crate) fn new(draw: impl Fn(&mut Ui, &DialogFields) + 'a) -> Self {
         BelowRows(Box::new(draw))
     }
 }
@@ -447,11 +448,11 @@ impl<'a> BelowRows<'a> {
 type BesideRowsFn<'a> = Box<dyn Fn(&mut Ui, &DialogFields) + 'a>;
 
 /// What `ParamDialog::beside` draws to the right of the rows.
-pub struct BesideRows<'a>(BesideRowsFn<'a>);
+pub(in crate) struct BesideRows<'a>(BesideRowsFn<'a>);
 
 impl<'a> BesideRows<'a> {
     /// The section that runs `draw`.
-    pub fn new(draw: impl Fn(&mut Ui, &DialogFields) + 'a) -> Self {
+    pub(in crate) fn new(draw: impl Fn(&mut Ui, &DialogFields) + 'a) -> Self {
         BesideRows(Box::new(draw))
     }
 }
@@ -506,6 +507,13 @@ impl<'a> ParamDialog<'a> {
             held: None,
             host_notes: Vec::new(),
         }
+    }
+
+    /// Changes the built [`Dialog`] before it shows, for the `Dialog` settings a form track needs and `ParamDialog`
+    /// has no setter for (`Dialog::overlay`, say). It runs after the settings `ParamDialog` makes itself.
+    pub(in crate) fn shaped(mut self, shape: impl FnOnce(Dialog<'a>) -> Dialog<'a> + 'a) -> Self {
+        self.shaped = Some(Shaped(Box::new(shape)));
+        self
     }
 
     /// The answer OK gives with `fields`: with `remember`, it keeps the part of them the dialog saves.
@@ -932,7 +940,7 @@ impl ResetFooter {
 
     /// Buttons after the second one, which [`install`](ResetFooter::install) gives the dialog with the two.
     #[must_use]
-    pub fn extra(mut self, buttons: impl IntoIterator<Item = FooterButton>) -> Self {
+    pub(in crate) fn extra(mut self, buttons: impl IntoIterator<Item = FooterButton>) -> Self {
         self.extra = buttons.into_iter().collect();
         self
     }
@@ -1466,6 +1474,11 @@ impl HostedParamDialog {
         self.requests.answer_path(key, path);
     }
 
+    /// Answers the eyedropper request `key` with the sampled colour.
+    pub(in crate) fn answer_eyedropper(&mut self, key: impl Into<String>, color: craft_theme::Srgba) {
+        self.requests.answer_eyedropper(key, color);
+    }
+
     /// Sets what the preview pane shows from the next pass on: the progress line, the failure or the picture; `None`
     /// shows none.
     pub fn set_preview(&mut self, preview: Option<PreviewState>) {
@@ -1537,12 +1550,33 @@ impl HostedParamDialog {
         self.tab
     }
 
+    /// Whether the dialog previews and its Preview check box is on: the host renders the preview while it is. The box
+    /// starts on, so this holds from construction.
+    pub fn is_previewing(&self) -> bool {
+        self.previews && self.preview_on
+    }
+
+    /// Whether the Preview check box was held down in the last pass, to compare with the unfiltered picture.
+    pub(in crate) fn is_comparing(&self) -> bool {
+        self.shown.comparing
+    }
+
+    /// The eyedropper toggle that was pressed, once.
+    pub(in crate) fn take_eyedropper(&mut self) -> Option<EyedropperRequest> {
+        self.requests.take_eyedropper()
+    }
+
     /// Makes OK file its answer for the host to take instead of closing: the host checks it and answers with
     /// [`answer_ok`](HostedParamDialog::answer_ok). OK stays disabled until then.
     #[must_use]
     pub fn held_ok(mut self) -> Self {
         self.hold = true;
         self
+    }
+
+    /// [`held_ok`](HostedParamDialog::held_ok) for a dialog already open.
+    pub(in crate) fn hold_ok(&mut self) {
+        self.hold = true;
     }
 
     /// The OK filed by a held dialog, once.
@@ -1583,6 +1617,23 @@ impl HostedParamDialog {
         self.requests.take_edited()
     }
 
+    /// The folder listing a files row asked for, once.
+    pub fn take_listing(&mut self) -> Option<ListingRequest> {
+        self.requests.take_listing()
+    }
+
+    /// The range alert of a value typed past a row's range and clamped, worded and titled
+    /// ([`ParamDialog::alert_title`]), once: the host opens it.
+    pub fn take_range_alert(&mut self) -> Option<Alert<'static>> {
+        let (title, alert, env) = self.range_alert.take()?;
+        Some(Alert::range(title, &alert, &env))
+    }
+
+    /// Answers the listing request `key` with the `files` of its folder.
+    pub(in crate) fn answer_listing(&mut self, key: impl Into<String>, files: Vec<std::path::PathBuf>) {
+        self.requests.answer_listing(key, files);
+    }
+
     /// Sets the value under `key`; the dialog shows it in its next pass. Unchecked: the app writes a value its own
     /// custom row holds (Blur Gallery's pins dragged on the canvas), which has no JSON form to check. It is the app's
     /// own write, not an edit of a row, so it removes no keys a row [`resets`](Param::resets).
@@ -1595,10 +1646,31 @@ impl HostedParamDialog {
         self.fields.remove(key);
     }
 
+    /// Centres the preview pane on `point` of the picture in the next pass, as a click on the pane does. Without a
+    /// preview picture in that pass the point is dropped.
+    pub(in crate) fn centre_preview(&mut self, point: Pos2) {
+        self.centre = Some(point);
+    }
+
+    /// The point of the picture at the centre of the preview pane in the last pass; `None` before the pane has shown.
+    pub(in crate) fn preview_centre(&self) -> Option<Pos2> {
+        self.shown.centre
+    }
+
     /// Shows `color` as the live preview of the colour row `key` from the next pass on; `None` ends it. The dialog's
     /// values are left as they are.
     pub fn preview_color(&mut self, key: &str, color: Option<craft_theme::Srgba>) {
         self.requests.preview_color(key, color);
+    }
+
+    /// The colours the colour rows preview in place of their values, by row key ([`preview_color`](Self::preview_color)).
+    pub(in crate) fn previewed_colors(&self) -> &[(String, Srgba)] {
+        self.requests.previewed_colors()
+    }
+
+    /// The host cancelled its picker, file dialog or dropper: the requests not taken yet are dropped.
+    pub fn cancel_requests(&mut self) {
+        self.requests.cancel();
     }
 }
 

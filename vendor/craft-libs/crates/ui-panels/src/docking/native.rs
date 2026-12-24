@@ -54,7 +54,7 @@ pub fn pixels_per_point(ctx: &Context, viewport: ViewportId) -> Option<f32> {
 
 /// The window a group of panels with `specs` opens: a document window when any panel is a document, else a tool
 /// window (a palette level, no taskbar entry).
-pub fn spec_for(specs: &[PanelSpec]) -> WindowSpec {
+pub(in crate) fn spec_for(specs: &[PanelSpec]) -> WindowSpec {
     if specs.iter().any(|spec| spec.window_kind == WindowKind::Document) { WindowSpec::document() } else { WindowSpec::tool() }
 }
 

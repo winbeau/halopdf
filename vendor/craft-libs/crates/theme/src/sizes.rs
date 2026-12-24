@@ -11,30 +11,30 @@ use super::tokens::{Edge, FontSlot, RadiusSet, SizeTokens, SpaceTokens, StrokeTo
 
 /// The Size-dependent semantic values: sizes, spacing, default shape and type roles.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Preset {
+pub(in crate) struct Preset {
     /// Control, icon, bar and thumbnail sizes.
-    pub size: SizeTokens,
+    pub(in crate) size: SizeTokens,
     /// Gaps and padding.
-    pub space: SpaceTokens,
+    pub(in crate) space: SpaceTokens,
     /// Default corner radii.
-    pub radius: RadiusSet,
+    pub(in crate) radius: RadiusSet,
     /// Default edge.
-    pub edge: Edge,
+    pub(in crate) edge: Edge,
     /// Line widths and dashes.
-    pub stroke: StrokeTokens,
+    pub(in crate) stroke: StrokeTokens,
     /// Type roles.
-    pub typography: TypeTokens,
+    pub(in crate) typography: TypeTokens,
 }
 
 /// A size set: what a [`Size`] choice stands for.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SizeSet {
+pub(in crate) struct SizeSet {
     /// The set's id, such as `compact`.
-    pub id: String,
+    pub(in crate) id: String,
     /// Its display name.
-    pub name: String,
+    pub(in crate) name: String,
     /// The base values, at `base.*` in the file.
-    pub base: Preset,
+    pub(in crate) base: Preset,
 }
 
 static COMPACT: LazyLock<SizeSet> = LazyLock::new(|| builtin_set(include_str!("../sizes/compact.json")));
@@ -49,7 +49,7 @@ fn builtin_set(text: &str) -> SizeSet {
 }
 
 /// The built-in set a [`Size`] names.
-pub fn builtin(size: Size) -> &'static SizeSet {
+pub(in crate) fn builtin(size: Size) -> &'static SizeSet {
     match size {
         Size::Compact => &COMPACT,
         Size::Comfortable => &COMFORTABLE,
@@ -57,7 +57,7 @@ pub fn builtin(size: Size) -> &'static SizeSet {
 }
 
 /// The JSON form of one value in a set.
-pub(crate) enum Slot<'a> {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) enum Slot<'a> {
     /// A number.
     Num(&'a mut f32),
     /// A number or `"full"`.
@@ -70,10 +70,10 @@ pub(crate) enum Slot<'a> {
 
 /// One value of a set: its path in the file, the range it must lie in, and where it is stored.
 pub(crate) struct Leaf<'a> {
-    pub path: &'static str,
-    pub lo: f32,
-    pub hi: f32,
-    pub slot: Slot<'a>,
+    pub(in crate) path: &'static str,
+    pub(in crate) lo: f32,
+    pub(in crate) hi: f32,
+    pub(in crate) slot: Slot<'a>,
 }
 
 /// The radius value of `"full"`.
