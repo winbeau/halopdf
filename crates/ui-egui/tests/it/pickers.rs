@@ -622,7 +622,10 @@ fn replace_pages_applies_only_to_the_document_its_dialog_was_opened_on() {
             h.state_mut().active = Some(1);
             h.steps(2);
         }
-        press(&mut h, "OK");
+        h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Replace Pages")
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Replace")
+            .click();
+        h.steps(2);
         if switch {
             assert!(!dirty(h.state(), 0) && !dirty(h.state(), 1), "neither document is changed");
             assert!(support::shown_notice(&h).is_some(), "the user is told why");

@@ -82,7 +82,9 @@ fn submitting_blank_removes_an_existing_whitespace_description() {
     right_click(&mut h, "notes.txt");
     h.get_by_role(egui::accesskit::Role::Menu).get_by_label("Edit description").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Edit attachment description")
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Save")
+        .click();
     h.run_steps(3);
     let doc = h.state().session.get(doc_id).unwrap();
     let attachment = doc.info.attachments.iter().find(|a| a.name == "notes.txt").unwrap();
@@ -96,7 +98,9 @@ fn submitting_blank_leaves_an_absent_description_untouched() {
     right_click(&mut h, "inner.pdf");
     h.get_by_role(egui::accesskit::Role::Menu).get_by_label("Edit description").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Edit attachment description")
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Save")
+        .click();
     h.run_steps(3);
     let doc = h.state().session.get(h.state().views[0].id).unwrap();
     let attachment = doc.info.attachments.iter().find(|a| a.name == "inner.pdf").unwrap();
@@ -186,7 +190,9 @@ fn the_description_can_be_edited_from_the_row_menu() {
     description.click();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     description.type_text("Edited in the panel");
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Edit attachment description")
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Save")
+        .click();
     h.run_steps(3);
     let state = h.state();
     let doc = state.session.get(state.views[0].id).unwrap();
@@ -201,7 +207,9 @@ fn keeping_the_attachment_description_does_not_create_an_edit() {
     right_click(&mut h, "notes.txt");
     h.get_by_role(egui::accesskit::Role::Menu).get_by_label("Edit description").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Edit attachment description")
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Save")
+        .click();
     h.run_steps(3);
     let state = h.state();
     let doc = state.session.get(state.views[0].id).unwrap();
@@ -220,7 +228,9 @@ fn editing_the_document_while_description_dialog_is_open_discards_its_stale_draf
         &egui::Context::default(),
         halopdf_engine::Edit::EditAttachmentDescription { key: "notes.txt".into(), description: Some("Changed elsewhere".into()) }
     ));
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Edit attachment description")
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Save")
+        .click();
     h.run_steps(3);
     let state = h.state();
     let doc = state.session.get(state.views[0].id).unwrap();

@@ -598,6 +598,10 @@ pub enum ScrollIndicator {
     /// container's end padding (its bottom padding for x), over the content where the container has none, and shows
     /// only while the pointer is over the container or presses the bar.
     Overlay,
+    /// A bar in the middle of the container's end padding (its bottom padding for x) that shows whenever the content
+    /// overflows, with the fades of a [`Bar`](ScrollIndicator::Bar): it takes no room from the content and does not touch
+    /// it, as beside the cards of a dialog.
+    Padding,
 }
 
 /// A scrolling body.
@@ -640,6 +644,17 @@ impl Scroll {
     /// Whether the overflow shows as an overlay bar.
     pub const fn has_overlay(&self) -> bool {
         matches!(self.indicator, ScrollIndicator::Overlay)
+    }
+
+    /// Shows the overflow as a bar in the middle of the container's padding ([`ScrollIndicator::Padding`]).
+    pub const fn in_padding(mut self) -> Scroll {
+        self.indicator = ScrollIndicator::Padding;
+        self
+    }
+
+    /// Whether the bar stands in the container's padding, where it takes no room from the content.
+    pub const fn beside_content(&self) -> bool {
+        matches!(self.indicator, ScrollIndicator::Overlay | ScrollIndicator::Padding)
     }
 
     /// Scrolls along y.

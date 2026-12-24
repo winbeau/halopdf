@@ -91,7 +91,7 @@ pub(crate) fn open_compare_dialog(app: &mut HaloPdfApp, ctx: &egui::Context) {
                 // An empty entry compares every page, so the field shows them all (1-3).
                 shown = (0..count).collect();
             }
-            let out = PageRangeField::new(tl!("Pages").to_string(), &shown, count, 0).show(ui);
+            let out = PageRangeField::new(tl!("Pages"), &shown, count, 0).in_field().show(ui);
             if let Some(picked) = out.picked {
                 fields.set("pages", format_pages(&picked));
             }

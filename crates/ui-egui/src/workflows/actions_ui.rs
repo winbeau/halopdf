@@ -8,20 +8,22 @@ use craft::docpath::names::{CopyNumbering, unique_file_name};
 use craft::host::queue::Priority;
 use craft::host::{Files, PickRequest, Picked, WriteIntent};
 use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Entry, RowAlign, Show as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use craft::ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
+use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
 use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup};
+use craft::ui::form::Field;
 use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{FormDialog, ListManager, ListManagerAction, ListManagerChoice, ListManagerEntry, ListManagerWords};
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Env;
+use craft::ui::sections::Section;
 use craft::ui::text::TextField;
 use egui::Ui;
 use halopdf_engine::actions::{Action, Step, builtin};
 
 use super::job_count::JobCount;
 use crate::HaloPdfApp;
+use crate::dialogs::cards::{card, cards};
 use crate::notices::{self, ProgressKey, ProgressNotice};
 
 /// What a finished run reports: its summary, in the UI's language.
@@ -92,6 +94,9 @@ impl StackDialog for ActionWizardDialog {
     }
 }
 
+/// How long the editor's text fields are, in characters.
+const FIELD_CHARS: u16 = 36;
+
 /// The custom-action editor: name, description and ordered steps. Save stays disabled until the name is
 /// unique and non-empty and at least one step exists.
 pub(crate) struct ActionEditorDialog {
@@ -113,58 +118,37 @@ impl StackDialog for ActionEditorDialog {
     fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<(Option<String>, Action)>> {
         let name = self.draft.name.trim().to_string();
         let taken = self.taken.contains(&name);
-        let ok = !name.is_empty() && !taken && !self.draft.steps.is_empty();
+        let no_steps = self.draft.steps.is_empty();
+        let ok = !name.is_empty() && !taken && !no_steps;
         let title = if self.original.is_some() { tl!("Edit Action") } else { tl!("New Action") };
         let mut form = FormDialog::new(title, Bind::bound(&mut self.draft)).ok_label(tl!("Save")).ok_enabled(ok);
-        if taken {
-            form = form.ok_reason(tl!("An action with this name already exists."));
+        // What is still missing, from the top down.
+        let missing = if name.is_empty() {
+            Some(tl!("Type a name."))
+        } else if taken {
+            Some(tl!("An action with this name already exists."))
+        } else if no_steps {
+            Some(tl!("Add at least one step."))
+        } else {
+            None
+        };
+        if let Some(missing) = missing {
+            form = form.ok_reason(missing);
         }
         let shown = form.show(ui, |ui, _, d| {
-            Field::new(tl!("Action name:")).show(ui, |ui, _| {
-                TextField::new(tl!("Action name:"), Bind::bound(&mut d.name)).show(ui);
-            });
-            Field::new(tl!("Description:")).show(ui, |ui, _| {
-                TextField::new(tl!("Description:"), Bind::bound(&mut d.description)).show(ui);
-            });
-            FieldGroup::new(tl!("Steps")).show(ui, |ui, _| {
-                if d.steps.is_empty() {
-                    Text::new(tl!("Add the steps this action runs, in order.")).show(ui);
-                }
-                let mut remove = None;
-                for (i, s) in d.steps.iter_mut().enumerate() {
-                    let plain = s.arg_mut().is_none();
-                    let spread = if plain { RowAlign::SpaceBetween } else { RowAlign::Start };
-                    Row::new().fill_width().align(spread).show(ui, |ui, _| {
-                        let label = format!("{}. {}", i + 1, tl!(s.label()));
-                        Text::new(label.clone()).show(ui);
-                        if let Some(arg) = s.arg_mut() {
-                            TextField::new(label, Bind::bound(arg)).show(ui);
-                        }
-                        if Button::new(tl!("Remove")).show(ui).clicked() {
-                            remove = Some(i);
-                        }
+            cards(ui, title, |ui| {
+                card(ui, title, |ui| {
+                    Field::new(tl!("Action name:")).show(ui, |ui, _| {
+                        TextField::new(tl!("Action name:"), Bind::bound(&mut d.name)).width_chars(FIELD_CHARS).show(ui);
                     });
-                }
-                if let Some(i) = remove {
-                    d.steps.remove(i);
-                }
-                let all = Step::all();
-                let last = all.len().saturating_sub(1);
-                let choices: Vec<Entry<usize>> = all.iter().enumerate().map(|(i, s)| Entry::new(i, tl!(s.label()))).collect();
-                Row::new().show(ui, |ui, _| {
-                    if let Some(pick) = Select::new(tl!("Step to add"), Bind::given(d.add.min(last)), &choices).show(ui).value().copied() {
-                        d.add = pick;
-                    }
-                    if Button::new(tl!("Add Step")).show(ui).clicked()
-                        && let Some(step) = all.get(d.add.min(last))
-                    {
-                        d.steps.push(step.clone());
-                    }
+                    Field::new(tl!("Description:")).show(ui, |ui, _| {
+                        TextField::new(tl!("Description:"), Bind::bound(&mut d.description)).width_chars(FIELD_CHARS).show(ui);
+                    });
+                });
+                dialog_card(ui, |ui, _| {
+                    Section::fixed(tl!("Steps")).quiet_header().header_gap(Gap::Stack).show(ui, |ui, _| steps(ui, d));
                 });
             });
-            if taken {
-                Text::new(tl!("An action with this name already exists.")).shade(Shade::Muted).show(ui);
-            }
             true
         });
         match (shown.accepted, shown.closed) {
@@ -176,6 +160,44 @@ impl StackDialog for ActionEditorDialog {
             (None, None) => None,
         }
     }
+}
+
+/// The steps of `d` in order, each with what it needs and a button that removes it, over the list a step is added from.
+fn steps(ui: &mut Ui, d: &mut ActionDraft) {
+    if d.steps.is_empty() {
+        Text::new(tl!("Add the steps this action runs, in order.")).shade(Shade::Muted).show(ui);
+    }
+    let mut remove = None;
+    for (i, s) in d.steps.iter_mut().enumerate() {
+        Row::new().id_salt(i).fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
+            let label = format!("{}. {}", i + 1, tl!(s.label()));
+            Row::new().id_salt("step").show(ui, |ui, _| {
+                Text::new(label.clone()).show(ui);
+                if let Some(arg) = s.arg_mut() {
+                    TextField::new(label.clone(), Bind::bound(arg)).show(ui);
+                }
+            });
+            if Button::new(tl!("Remove")).show(ui).clicked() {
+                remove = Some(i);
+            }
+        });
+    }
+    if let Some(i) = remove {
+        d.steps.remove(i);
+    }
+    let all = Step::all();
+    let last = all.len().saturating_sub(1);
+    let choices: Vec<Entry<usize>> = all.iter().enumerate().map(|(i, s)| Entry::new(i, tl!(s.label()))).collect();
+    Row::new().id_salt("add").show(ui, |ui, _| {
+        if let Some(pick) = Select::new(tl!("Step to add"), Bind::given(d.add.min(last)), &choices).show(ui).value().copied() {
+            d.add = pick;
+        }
+        if Button::new(tl!("Add Step")).show(ui).clicked()
+            && let Some(step) = all.get(d.add.min(last))
+        {
+            d.steps.push(step.clone());
+        }
+    });
 }
 
 /// Opens the wizard listing every action, with the entry named `select` (as shown) chosen.

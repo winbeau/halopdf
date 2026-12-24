@@ -99,7 +99,7 @@ fn quick_toolbar_crop_is_hidden_on_home_and_in_read_mode() {
 /// Draws a rectangle over the middle half of page 0 and confirms Set Page Boxes with OK.
 fn crop_middle_half(h: &mut Harness<'static, HaloPdfApp>) {
     drag_middle_half(h);
-    h.get_by_label("OK").click();
+    h.get_by_label("Set").click();
     h.run_steps(4);
     assert!(!boxes_open(h), "OK closes the dialog");
     let (w, hh) = size(h, 0);
@@ -161,7 +161,7 @@ fn page_boxes_ready(window: egui::Vec2, scale: Option<&'static str>) -> Harness<
 fn preview_rects(h: &Harness<'static, HaloPdfApp>) -> (egui::Rect, egui::Rect, egui::Rect) {
     let dialog = h.get_by_role_and_label(Role::Dialog, "Set Page Boxes").rect();
     let preview = h.get_by_role_and_label(Role::Image, "Page 1").rect();
-    let ok = h.get_by_role_and_label(Role::Button, "OK").rect();
+    let ok = h.get_by_role_and_label(Role::Button, "Set").rect();
     (dialog, preview, ok)
 }
 
@@ -219,7 +219,7 @@ fn set_page_boxes_dialog_applies_margins_to_the_chosen_pages() {
     for side in ["Top", "Bottom", "Left", "Right"] {
         type_margin(&mut h, side, "1");
     }
-    h.get_by_label("OK").click();
+    h.get_by_label("Set").click();
     h.run_steps(4);
     assert!(h.query_by_label("Set Page Boxes").is_none(), "OK closes the dialog");
     assert_eq!(size(&h, 0), (156.0, 256.0));
@@ -229,7 +229,7 @@ fn set_page_boxes_dialog_applies_margins_to_the_chosen_pages() {
     h.run_steps(3);
     h.get_by_label("Set to zero").click();
     h.run_steps(1);
-    h.get_by_label("OK").click();
+    h.get_by_label("Set").click();
     h.run_steps(4);
     assert_eq!(size(&h, 0), (300.0, 400.0));
 }
@@ -246,7 +246,7 @@ fn the_crop_tool_leaves_the_page_grid_so_a_page_can_be_cropped() {
     assert!(!h.state().views[0].organize, "\"page.crop\" must clear view.organize");
     h.run_steps(2);
     drag_middle_half(&mut h);
-    h.get_by_label("OK").click();
+    h.get_by_label("Set").click();
     h.run_steps(4);
     let (w, hh) = size(&h, 0);
     assert!((w - 150.0).abs() < 2.0 && (hh - 200.0).abs() < 2.0, "{w}×{hh}");
@@ -261,7 +261,7 @@ fn a_drawn_crop_rectangle_can_be_fine_tuned_before_it_is_applied() {
     drag_middle_half(&mut h);
     // Keep the left edge: a zero margin leaves it at the media box (#5695).
     type_margin(&mut h, "Left", "0");
-    h.get_by_label("OK").click();
+    h.get_by_label("Set").click();
     h.run_steps(4);
     let (w, hh) = size(&h, 0);
     assert!((w - 225.0).abs() < 2.0 && (hh - 200.0).abs() < 2.0, "{w}×{hh}");
@@ -309,7 +309,7 @@ fn a_crop_rectangle_drawn_on_a_page_mostly_scrolled_away_crops_that_page() {
     h.run_steps(4);
     assert_eq!(h.state().views[0].current(), 1);
     assert!(boxes_open(&h), "navigating does not close it");
-    h.get_by_label("OK").click();
+    h.get_by_label("Set").click();
     h.run_steps(4);
     assert_eq!(size(&h, 1), (300.0, 400.0), "the current page is left alone");
     // The middle half across and a strip of the bottom: page 0, not the page shown most.
@@ -364,7 +364,7 @@ fn a_crop_rectangle_draft_closes_when_its_page_moves() {
     assert!(!boxes_open(&h), "the draft for the page drawn on closes");
     assert_eq!(h.state().boxes_draft.drawn, None);
     // Were it still open, its OK would crop whichever page is at index 0 now.
-    if let Some(ok) = h.query_by_label("OK") {
+    if let Some(ok) = h.query_by_label("Set") {
         ok.click();
         h.run_steps(4);
     }
@@ -421,7 +421,7 @@ fn a_crop_rectangle_draft_closes_when_another_document_comes_forward() {
     h.run_steps(4);
     assert_eq!(h.state().active, Some(view_of(&h, "second.pdf")));
     assert!(!boxes_open(&h), "the first document's draft closes");
-    if let Some(ok) = h.query_by_label("OK") {
+    if let Some(ok) = h.query_by_label("Set") {
         ok.click();
         h.run_steps(4);
     }

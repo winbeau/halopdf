@@ -13,8 +13,8 @@ use craft::ui::buttons::Button;
 use craft::ui::choice::{Radio, RadioGroup};
 use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Divider, Shade, Text};
-use craft::ui::form::Field;
+use craft::ui::display::{Shade, Text};
+use craft::ui::form::{Field, Help};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::pickers::Select;
@@ -25,6 +25,7 @@ use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use halopdf_engine::{Edit, EditError, LabelStyle, PageOrientation, PageParity, PagesMissing, Session, SplitBy};
 
+use super::cards::{card, cards};
 use super::missing_pages::Purpose;
 use crate::i18n::fmt;
 use crate::workflows::files::{ExtractOptions, PickTarget, SplitPlan, pages_to_extract, strip_pdf};
@@ -98,8 +99,8 @@ fn parse_split_ranges(text: &str, count: usize) -> Result<Vec<Vec<usize>>, Strin
         if token.is_empty() {
             continue;
         }
-        let pages =
-            halopdf_engine::print::select_pages(count, Some(token), &[], halopdf_engine::print::Subset::All, false).map_err(|e| e.to_string())?;
+        let pages = halopdf_engine::print::select_pages(count, Some(token), &[], halopdf_engine::print::Subset::All, false)
+            .map_err(|e| e.said(&crate::i18n::words))?;
         if pages.is_empty() {
             return Err(tl!("No pages selected").to_string());
         }
@@ -238,7 +239,19 @@ impl StackDialog for SplitDialog {
             _ => false,
         };
 
-        let buttons = [FooterButton::new(tl!("Cancel"), DialogRole::Cancel), FooterButton::new(tl!("Split"), DialogRole::Accept).enabled(ok_enabled)];
+        // Why Split can't be pressed: what is wrong with the ranges, a file still to be chosen, or a split into one file.
+        let refusal = match &plan_eval {
+            None => Some(tl!("Choose a PDF file…").trim_end_matches('…').to_owned()),
+            Some(Err(why)) => Some(why.clone()),
+            Some(Ok(_)) if !ok_enabled => Some(tl!("All the pages would go into one file.").to_owned()),
+            Some(Ok(_)) => None,
+        };
+        let accept = FooterButton::new(tl!("Split"), DialogRole::Accept).enabled(ok_enabled);
+        let accept = match &refusal {
+            Some(why) => accept.disabled_reason(why.clone()),
+            None => accept,
+        };
+        let buttons = [FooterButton::new(tl!("Cancel"), DialogRole::Cancel), accept];
 
         let has_current = self.current.is_some();
         let current_summary = self.current.as_ref().map(|f| {
@@ -252,119 +265,119 @@ impl StackDialog for SplitDialog {
         let bookmarks_label = fmt(tl!("Top-level bookmarks ({n})"), &[("n", &marks_len.to_string())]);
         let max_pages = count.max(1) as f64;
 
+        // What Split will make, or why it can't: always one line, so the buttons stay where they are.
+        let told = match (&refusal, &plan_eval) {
+            (Some(why), _) => why.clone(),
+            (None, Some(Ok((_, files)))) => {
+                let n_str = count.to_string();
+                match files {
+                    Some(1) => fmt(tl!("Creates 1 file from {n} pages."), &[("n", &n_str)]),
+                    Some(f) => fmt(tl!("Creates {f} files from {n} pages."), &[("f", &f.to_string()), ("n", &n_str)]),
+                    None => fmt(tl!("Each file holds as many of the {n} pages as fit."), &[("n", &n_str)]),
+                }
+            }
+            _ => String::new(),
+        };
+
         let shown = Dialog::new(tl!("Split document")).buttons(buttons).show(ui, |ui, _| {
-            Stack::new().gap(Gap::Row).show(ui, |ui, _| {
-                // Source chooser: Current document OR External PDF file
-                Field::new(tl!("Source")).show(ui, |ui, _| {
-                    RadioGroup::new(tl!("Source"), Bind::bound(&mut self.source)).show(ui, |ui, _| {
-                        Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                            Radio::new(SplitSourceKind::Current).label(tl!("Current document")).enabled(has_current).show(ui);
-                            Radio::new(SplitSourceKind::External).label(tl!("File")).show(ui);
+            cards(ui, tl!("Split document"), |ui| {
+                card(ui, tl!("Source"), |ui| {
+                    let current = self.source == SplitSourceKind::Current;
+                    let field = Field::new(tl!("Source"));
+                    let field = match current_summary.as_ref().filter(|_| current) {
+                        Some(summary) => field.help(Help::Text(summary.clone().into())),
+                        None => field,
+                    };
+                    field.show(ui, |ui, _| {
+                        RadioGroup::new(tl!("Source"), Bind::bound(&mut self.source)).show(ui, |ui, _| {
+                            Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
+                                Radio::new(SplitSourceKind::Current).label(tl!("Current document")).enabled(has_current).show(ui);
+                                Radio::new(SplitSourceKind::External).label(tl!("File")).show(ui);
+                            });
+                        });
+                    });
+                    if current {
+                        return;
+                    }
+                    let about = match (&self.external_error, &ext_summary) {
+                        (Some(err), _) => Help::Status(Tone::Bad, err.clone().into()),
+                        (None, Some(summary)) => Help::Text(summary.clone().into()),
+                        (None, None) => Help::Text(tl!("Choose any PDF file on disk to split.").into()),
+                    };
+                    Field::new(tl!("File")).help(about).show(ui, |ui, _| {
+                        Row::new().show(ui, |ui, _| {
+                            TextField::new(tl!("File"), Bind::bound(&mut self.external_path))
+                                .placeholder(tl!("Choose a PDF file…"))
+                                .enabled(false)
+                                .limit(None)
+                                .show(ui);
+                            if Button::new(tl!("Browse…")).show(ui).clicked() {
+                                self.pending = Some(SplitAction::BrowseSource);
+                            }
                         });
                     });
                 });
 
-                if self.source == SplitSourceKind::Current {
-                    if let Some(summary) = &current_summary {
-                        Text::new(summary.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-                    }
-                } else {
-                    Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                        TextField::new(tl!("File"), Bind::bound(&mut self.external_path))
-                            .placeholder(tl!("Choose a PDF file…"))
-                            .enabled(false)
-                            .limit(None)
-                            .sizing(Sizing::FillWidth)
-                            .show(ui);
-                        if Button::new(tl!("Browse…")).show(ui).clicked() {
-                            self.pending = Some(SplitAction::BrowseSource);
-                        }
-                    });
-                    if let Some(err) = &self.external_error {
-                        Text::new(err.clone()).tone(Tone::Bad).show(ui);
-                    } else if let Some(summary) = &ext_summary {
-                        Text::new(summary.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-                    } else {
-                        Text::new(tl!("Choose any PDF file on disk to split.")).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-                    }
-                }
-
-                Divider::horizontal().show(ui);
-
-                // Split mode options
-                let current_mode = self.mode;
-                Field::new(tl!("Split by")).show(ui, |ui, _| {
-                    RadioGroup::new(tl!("Split by"), Bind::bound(&mut self.mode)).show(ui, |ui, _| {
-                        Stack::new().gap(Gap::Row).show(ui, |ui, _| {
-                            Radio::new(SplitMode::Pages).label(tl!("Number of pages")).show(ui);
-                            if current_mode == SplitMode::Pages {
-                                Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                                    Text::new(tl!("Pages per file")).shade(Shade::Muted).show(ui);
-                                    NumberField::new(tl!("Pages per file"), Bind::bound(&mut self.pages_per_file))
-                                        .range(1.0..=max_pages)
+                card(ui, tl!("Split by"), |ui| {
+                    // The number or the ranges of a way stand on its line, and take input while it is chosen.
+                    let (mode, from_current) = (self.mode, self.source == SplitSourceKind::Current);
+                    let Self { mode: chosen, pages_per_file, ranges_text, size_mb, .. } = &mut *self;
+                    Field::new(tl!("Split by")).show(ui, |ui, _| {
+                        RadioGroup::new(tl!("Split by"), Bind::bound(&mut *chosen)).show(ui, |ui, _| {
+                            Stack::new().show(ui, |ui, _| {
+                                Row::new().id_salt("pages").show(ui, |ui, _| {
+                                    Radio::new(SplitMode::Pages).label(tl!("Number of pages")).show(ui);
+                                    NumberField::new(tl!("Pages per file"), Bind::bound(&mut *pages_per_file))
+                                        .range(1.0..=max_pages.max(100.0))
                                         .step(1.0)
+                                        .sizing(Sizing::Content)
+                                        .enabled(mode == SplitMode::Pages)
+                                        .show(ui);
+                                    Text::new(tl_ctx!("split", "per file")).show(ui);
+                                });
+                                Row::new().id_salt("ranges").show(ui, |ui, _| {
+                                    Radio::new(SplitMode::Ranges).label(tl!("Page ranges")).show(ui);
+                                    TextField::new(tl!("Page ranges"), Bind::bound(&mut *ranges_text))
+                                        .placeholder("1-3, 4-6, 7-10")
+                                        .width_chars(18)
+                                        .enabled(mode == SplitMode::Ranges)
                                         .show(ui);
                                 });
-                            }
-
-                            Radio::new(SplitMode::Ranges).label(tl!("Page ranges")).show(ui);
-                            if current_mode == SplitMode::Ranges {
-                                TextField::new(tl!("Page ranges"), Bind::bound(&mut self.ranges_text))
-                                    .placeholder("1-3, 4-6, 7-10")
-                                    .sizing(Sizing::FillWidth)
-                                    .show(ui);
-                            }
-
-                            Radio::new(SplitMode::Size).label(tl!("File size")).show(ui);
-                            if current_mode == SplitMode::Size {
-                                Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                                    Text::new(tl!("At most (MB)")).shade(Shade::Muted).show(ui);
-                                    NumberField::new(tl!("At most (MB)"), Bind::bound(&mut self.size_mb)).range(0.05..=2000.0).step(0.1).show(ui);
+                                Row::new().id_salt("size").show(ui, |ui, _| {
+                                    Radio::new(SplitMode::Size).label(tl!("File size")).show(ui);
+                                    NumberField::new(tl!("At most (MB)"), Bind::bound(&mut *size_mb))
+                                        .range(0.05..=2000.0)
+                                        .step(0.1)
+                                        .sizing(Sizing::Content)
+                                        .enabled(mode == SplitMode::Size)
+                                        .show(ui);
+                                    Text::new(tl_ctx!("split", "MB at most")).show(ui);
                                 });
-                            }
-
-                            Radio::new(SplitMode::Bookmarks).label(bookmarks_label.clone()).enabled(marks_len > 0).show(ui);
-                            Radio::new(SplitMode::Selection)
-                                .label(tl!("Before each selected page (select pages in Organize)"))
-                                .enabled(self.source == SplitSourceKind::Current && !cuts_vec.is_empty())
-                                .show(ui);
+                                Radio::new(SplitMode::Bookmarks).label(bookmarks_label.clone()).enabled(marks_len > 0).show(ui);
+                                Radio::new(SplitMode::Selection)
+                                    .label(tl!("Before each selected page (select pages in Organize)"))
+                                    .enabled(from_current && !cuts_vec.is_empty())
+                                    .show(ui);
+                            });
                         });
                     });
                 });
 
-                Divider::horizontal().show(ui);
-
-                // Optional output folder
-                Field::new(tl!("Output folder")).show(ui, |ui, _| {
-                    Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                        TextField::new(tl!("Output folder"), Bind::bound(&mut self.output_dir))
-                            .placeholder(tl!("Choose when splitting…"))
-                            .limit(None)
-                            .sizing(Sizing::FillWidth)
-                            .show(ui);
-                        if Button::new(tl!("Browse…")).show(ui).clicked() {
-                            self.pending = Some(SplitAction::BrowseOutput);
-                        }
+                card(ui, tl!("Output folder"), |ui| {
+                    Field::new(tl!("Output folder")).show(ui, |ui, _| {
+                        Row::new().show(ui, |ui, _| {
+                            TextField::new(tl!("Output folder"), Bind::bound(&mut self.output_dir))
+                                .placeholder(tl!("Choose when splitting…"))
+                                .limit(None)
+                                .show(ui);
+                            if Button::new(tl!("Browse…")).show(ui).clicked() {
+                                self.pending = Some(SplitAction::BrowseOutput);
+                            }
+                        });
                     });
                 });
-
-                // Live summary / preview note
-                match &plan_eval {
-                    Some(Ok((_, files))) => {
-                        let n_str = count.to_string();
-                        let note = match files {
-                            Some(1) => fmt(tl!("Creates 1 file from {n} pages."), &[("n", &n_str)]),
-                            Some(f) => fmt(tl!("Creates {f} files from {n} pages."), &[("f", &f.to_string()), ("n", &n_str)]),
-                            None => fmt(tl!("Each file holds as many of the {n} pages as fit."), &[("n", &n_str)]),
-                        };
-                        Text::new(note).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-                    }
-                    Some(Err(err)) => {
-                        Text::new(err.clone()).tone(Tone::Bad).show(ui);
-                    }
-                    None => {}
-                }
             });
+            Text::new(told.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
         });
 
         let target = match self.source {
@@ -405,13 +418,9 @@ impl ExtractFacts {
             Err(e) => e.clone(),
         };
         let bad = chosen.is_err();
+        let pages = Param::new("pages", tl!("Pages"), ParamKind::text("")).hint(hint);
         let params = vec![
-            Param::new("pages", tl!("Pages"), ParamKind::text("")).hint(hint),
-            Param::custom("pages-message", "", move |ui, _, _| {
-                let text = Text::new(message.clone());
-                if bad { text.tone(Tone::Bad).show(ui) } else { text.show(ui) }
-            })
-            .full_width(),
+            if bad { pages.fault(message) } else { pages.help(message) },
             Param::new("name", tl!("File name"), ParamKind::text("")),
             Param::new("delete", tl!("Delete pages after extracting"), ParamKind::bool(false)),
             Param::new("separate", tl!("Extract pages as separate files"), ParamKind::bool(false)),
@@ -452,13 +461,13 @@ fn rotate_dialog<'b>(fields: &'b mut DialogFields, count: usize, current: usize)
         Param::new(
             "direction",
             tl!("Direction:"),
-            ParamKind::choice(
+            ParamKind::radio(
                 options(&[("90", tl!("Clockwise 90 degrees")), ("270", tl!("Counterclockwise 90 degrees")), ("180", tl!("180 degrees"))]),
                 Some("90".into()),
             ),
         ),
         PageRangeOptions::param("pages", tl!("Pages:"), count, current, PageRangeChoices::SelectedFromTo),
-        // Production's Rotate row: the subset list, then the orientation list, under one caption.
+        // Of the pages, only the even or odd ones and those that stand or lie: one caption over two lists.
         Param::custom("orientation", tl!("Rotate:"), |ui, fields, _| {
             let shown = Stack::new().show(ui, |ui, _| {
                 PageRangeOptions::subset_select(ui, fields, "pages");
@@ -477,10 +486,10 @@ fn rotate_dialog<'b>(fields: &'b mut DialogFields, count: usize, current: usize)
         })
         .opens_with(FieldValue::Text("both".into())),
     ];
-    // Production's captions stand in one column, the Pages and Rotate groups beside theirs.
     ParamDialog::new(ROTATE, tl!("Rotate Pages"), params)
-        .caption_column(true)
+        .ok_label(tl!("Rotate").into())
         .ok_enabled(valid)
+        .ok_reason(tl!("No pages selected").into())
         .remember(SaveKey::new("halopdf.page_rotate"))
         .values(Bind::bound(fields))
 }
@@ -521,17 +530,19 @@ fn number_dialog<'b>(fields: &'b mut DialogFields, count: usize) -> ParamDialog<
     let last = count.max(1) as i64;
     let params = vec![
         Param::new("from", tl!("Pages"), ParamKind::int(Some(1), Some(last), 1)),
-        Param::new("to", fmt(tl!("to (of {n})"), &[("n", &count.to_string())]), ParamKind::int(Some(1), Some(last), last)),
+        Param::new("to", fmt(tl!("to (of {n})"), &[("n", &count.to_string())]), ParamKind::int(Some(1), Some(last), last)).beside_previous(),
         Param::new(
             "style",
             tl!("Style"),
             ParamKind::choice(STYLES.iter().map(|(id, _, label)| (id.to_string(), Label::from(label.to_string()))).collect(), Some("decimal".into())),
         ),
         Param::new("prefix", tl!("Prefix"), ParamKind::text("")),
-        Param::new("start", tl!("Start"), ParamKind::int(Some(1), Some(99_999), 1)),
+        Param::new("start", tl!("Start number"), ParamKind::int(Some(1), Some(99_999), 1)),
     ];
     ParamDialog::new(NUMBER, tl!("Number pages"), params)
+        .ok_label(tl_ctx!("button", "Number").into())
         .ok_enabled(from <= to)
+        .ok_reason(tl!("The last page comes before the first.").into())
         .footer_note(fmt(tl!("Labels: {preview}. Later pages keep their labels."), &[("preview", &preview)]))
         .remember(SaveKey::new("halopdf.page_number"))
         .values(Bind::bound(fields))
@@ -568,34 +579,25 @@ impl ReplaceSource {
         let fits = n <= self.src_pages && from <= to;
         let count = self.count.max(1) as i64;
         let params = vec![
-            Param::new("from", tl!("Original: replace pages"), ParamKind::int(Some(1), Some(count), 1)),
-            Param::new("to", tl!("to"), ParamKind::int(Some(1), Some(count), count)),
-            Param::new(
-                "src_from",
-                fmt(tl!("Replacement: pages of {name}"), &[("name", &self.name)]),
-                ParamKind::int(Some(1), Some(max_start as i64), 1),
-            ),
-            Param::read_only_text(
-                "totals",
-                "",
-                fmt(
-                    tl!("Original: {n} pages. Replacement: pages {a} to {b} of {m}."),
-                    &[
-                        ("n", &count.to_string()),
-                        ("a", &src_from.to_string()),
-                        ("b", &(src_from + n.saturating_sub(1)).to_string()),
-                        ("m", &self.src_pages.to_string()),
-                    ],
-                ),
-            )
-            .full_width(),
+            Param::new("from", tl!("Replace pages"), ParamKind::int(Some(1), Some(count), 1)),
+            Param::new("to", tl!("to"), ParamKind::int(Some(1), Some(count), count)).beside_previous(),
+            Param::read_only_text("replacement", tl!("Replacement"), self.name.clone()),
+            Param::new("src_from", tl!("From page"), ParamKind::int(Some(1), Some(max_start as i64), 1)).help(fmt(
+                tl!("Original: {n} pages. Replacement: pages {a} to {b} of {m}."),
+                &[
+                    ("n", &count.to_string()),
+                    ("a", &src_from.to_string()),
+                    ("b", &(src_from + n.saturating_sub(1)).to_string()),
+                    ("m", &self.src_pages.to_string()),
+                ],
+            )),
         ];
-        let note = if fits {
-            tl!("Only the page content changes: links, comments, form fields and bookmarks on the original pages stay.")
-        } else {
-            tl!("The replacement file doesn't have that many pages.")
-        };
-        ParamDialog::new(REPLACE, tl!("Replace Pages"), params).ok_enabled(fits).footer_note(note).values(Bind::bound(fields))
+        ParamDialog::new(REPLACE, tl!("Replace Pages"), params)
+            .ok_label(tl!("Replace").into())
+            .ok_enabled(fits)
+            .ok_reason(tl!("The replacement file doesn't have that many pages.").into())
+            .footer_note(tl!("Only the page content changes: links, comments, form fields and bookmarks on the original pages stay."))
+            .values(Bind::bound(fields))
     }
 }
 

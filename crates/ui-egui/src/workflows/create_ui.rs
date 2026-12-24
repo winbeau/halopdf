@@ -66,9 +66,12 @@ fn image_import_dialog(ctx: &egui::Context, count: usize) -> HostedParamDialog {
         ];
         let params = vec![
             Param::read_only_text("count", tl!("Images"), crate::i18n::fmt(tl!("Selected image files: {count}"), &[("count", &count.to_string())])),
-            Param::new("resolution", tl!("Resolution"), ParamKind::radio(options, Some("image".to_string()))),
-            Param::read_only_text("embedded", tl!("Image resolution"), tl!("Use each image's embedded DPI; use 72 DPI when it is absent.")),
-            Param::new("dpi", tl!("DPI"), ParamKind::int(Some(1), Some(1200), 300)).enabled_when("resolution", FieldValue::Text("custom".into())),
+            Param::new("resolution", tl!("Resolution"), ParamKind::radio(options, Some("image".to_string())))
+                .help(tl!("Use each image's embedded DPI; use 72 DPI when it is absent.")),
+            Param::new("dpi", tl!("DPI"), ParamKind::int(Some(1), Some(1200), 300))
+                .enabled_when("resolution", FieldValue::Text("custom".into()))
+                .under_option("custom")
+                .beside_previous(),
         ];
         ParamDialog::new(IMAGES_DIALOG, tl!("Create PDF from Images"), params)
             .values(Bind::bound(fields))

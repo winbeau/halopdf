@@ -1,7 +1,7 @@
 //! Where the label and its control sit: the beside, above and after placements and the gap.
 
-use super::leaf::{LabelLeaf, colon};
-use super::props::{CaptionColumn, FieldLayout, LabelKind, LabelScheme};
+use super::leaf::{LabelLeaf, caption_text, colon};
+use super::props::{FieldLayout, LabelKind, LabelScheme};
 use super::step::LabelIn;
 use crate::contract::Show;
 use crate::runtime::access::scope::{self};
@@ -110,11 +110,8 @@ pub(super) fn decide(ctx: &egui::Context, env: &Env, input: &LabelIn<'_>, kids: 
     let (column, stack_below) = match input.side.layout {
         FieldLayout::Beside => {
             let own = natural.x;
-            // An inline form shares no label column unless it asks for one ([`CaptionColumn`]): each caption is as wide
-            // as its own text.
-            let shared = env.values.get::<LabelScheme>() != LabelScheme::Inline || env.values.get::<CaptionColumn>().shared();
             let width = crate::layout::ambient_width(ctx, &if glyph { crate::layout::GLYPHS } else { crate::layout::LABELS }, own)
-                .filter(|width| shared && *width > 0.0)
+                .filter(|width| *width > 0.0)
                 .unwrap_or(own);
             (width, width + gap + input.control_min)
         }
@@ -209,12 +206,13 @@ pub(crate) fn control_after(ui: &mut Ui, env: &Env, input: &LabelIn<'_>) -> Plac
     }
     let reset = scope::last_reset(&ctx, input.scope);
     let slot = if reset.is_some() && input.side.reset_dot { env.tokens.size.handle.sm } else { 0.0 };
-    let mut leaf = LabelLeaf::new(input.side.kind.shown(input.text).clone(), slot);
+    let ends = colon(env, input);
+    let mut leaf = LabelLeaf::new(caption_text(env, input, ends.as_ref()), slot);
     leaf.resettable = reset.is_some();
     leaf.after = input.side.layout == FieldLayout::After;
     leaf.trailing = input.trailing;
     leaf.named = !input.side.content_only(content);
-    leaf.colon = colon(env, input).filter(|_| leaf.named);
+    leaf.colon = ends.filter(|_| leaf.named);
     match &input.side.kind {
         LabelKind::Glyph(glyph) => leaf.glyph = Some(glyph.resolved(env.view())),
         _ => {

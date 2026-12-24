@@ -48,15 +48,9 @@ fn settings_from(fields: &DialogFields, base: ScanCleanSettings) -> ScanCleanSet
 fn build_dialog(fields: &mut DialogFields, base: ScanCleanSettings, count: usize, current: usize) -> ParamDialog<'_> {
     let max = f64::from(halopdf_engine::camera_clean::MAX_LEVEL);
     let params = vec![
-        Param::read_only_text(
-            "note",
-            String::new(),
-            tl!("Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are."),
-        )
-        .full_width(),
-        Param::section(tl!("Pages")),
+        Param::card("card.pages"),
         PageRangeOptions::param("pages", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo),
-        Param::section(tl!("Filters")),
+        Param::card("card.filters"),
         Param::new("level", tl!("Background removal"), ParamKind::range(0.0, max, f64::from(base.level), SliderScale::Linear))
             .decimals(0)
             .tooltip(tl!("Evens out the paper so a grey or yellowed background turns white, and darkens faint strokes. 0 is off.")),
@@ -66,7 +60,11 @@ fn build_dialog(fields: &mut DialogFields, base: ScanCleanSettings, count: usize
             .tooltip(tl!("Removes isolated dark specks such as dust and scanner noise. The only filter black and white scans take.")),
     ];
     let ready = settings_from(fields, base).changes_something();
-    ParamDialog::new(DIALOG_KEY, tl!("Enhance Scanned File"), params).ok_label(tl!("Enhance").into()).ok_enabled(ready)
+    ParamDialog::new(DIALOG_KEY, tl!("Enhance Scanned File"), params)
+        .ok_label(tl!("Enhance").into())
+        .ok_enabled(ready)
+        .ok_reason(tl!("Turn on at least one of the filters.").into())
+        .footer_note(tl!("Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are."))
 }
 
 /// What a finished run says: what was cleaned, what was not a scan, and what was left and why.

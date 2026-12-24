@@ -171,6 +171,12 @@ pub(crate) type Columns = HashMap<ColumnKey, f32>;
 pub(crate) struct Reached(Vec<(Vec<ColumnKey>, f32, f32)>);
 
 impl Reached {
+    /// The width the rows take at the columns' widths when the body closed: the columns and the most a row reached past
+    /// them.
+    pub(crate) fn extent(&self) -> Option<f32> {
+        self.0.iter().map(|(_, width, reach)| width + reach).reduce(f32::max)
+    }
+
     /// Hands the rows' reaches on to the frame open around the container, so the group measures its extent at its
     /// widest columns across the containers it holds. `past` gives, from the width a run of columns had and a row's
     /// reach past them, how far the container reaches past them.

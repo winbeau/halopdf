@@ -565,7 +565,7 @@ pub(super) enum LabelColumns {
     /// The body is a group of its own (`label_column`): its labelled rows share the widest label.
     Own,
     /// The body's rows read the group around the container, as the rows directly in the group do. `sized`: the
-    /// container shows at the width it measures (`ColumnGroup::through`).
+    /// container, or as a row each of its children, shows at the width it measures (`ColumnGroup::through`).
     Through { sized: bool },
     /// A labelled container's body: its rows read no label column of the group around, and share its other columns
     /// (`ColumnGroup::field`).
@@ -607,6 +607,13 @@ pub(super) struct LabelsFound {
     /// The widths the body's own group settled on, when the rows have to run again at them
     /// (`ColumnGroup::scope_measured`).
     pub(super) unsettled: Option<Columns>,
+}
+
+impl LabelsFound {
+    /// The width the labelled rows take at the widest label found so far, in the body's own group or the one around.
+    pub(super) fn width(&self) -> Option<f32> {
+        self.extent.or_else(|| self.reached.as_ref().and_then(Reached::extent))
+    }
 }
 
 /// Runs `body`, offered `room`, under the label columns `columns`: in a column group named `labels` under the container

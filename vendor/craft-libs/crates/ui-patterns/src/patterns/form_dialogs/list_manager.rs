@@ -1,7 +1,7 @@
 //! `ListManager`: a named list with a name box and a column of buttons that run, edit, create or delete entries.
 
 use crate::contract::{
-    Bind, BodyCx, CollectionEvent, NoValue, Outcome, Props as _, Remember as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _,
+    Bind, BodyCx, CollectionEvent, NoValue, Outcome, Pad, Props as _, Remember as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _,
 };
 use crate::dialog::{ButtonPlace, Dialog, DialogOutput};
 use crate::display::{Shade, Text};
@@ -12,7 +12,7 @@ use crate::runtime::env::{Env, Label};
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
-use crate::style::TypeRole;
+use crate::style::{SurfaceKind, TypeRole};
 use crate::text::TextField;
 use craft_behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
 use craft_i18n::Folder;
@@ -422,29 +422,33 @@ impl<'a> ListManager<'a> {
                     let mut text = text.borrow_mut();
                     let current = entries.iter().position(|entry| is_named(entry, &folder, &text));
                     let mut selection = current.map_or_else(Selection::default, Selection::single);
-                    let source = Rows(entries);
-                    let mut list = List::new(title.clone())
-                        .id(list_id)
-                        .select(SelectMode::Single)
-                        .allow_empty(true)
-                        .deletable(true)
-                        .selection(Bind::bound(&mut selection));
-                    if let Some(empty) = &empty {
-                        list = list.empty(empty.clone());
-                    }
-                    if searchable {
-                        list = list.filter(text.as_str(), |at| vec![Label::from(entries[*at].name.clone())]);
-                    }
-                    let events = list
-                        .show_items(ui, &source, &mut |at, _| {
-                            let entry = &entries[*at];
-                            let row = ListRow::new(entry.name.clone());
-                            match &entry.detail {
-                                Some(detail) => row.trailing(detail.clone()).description(detail.as_str()),
-                                None => row,
-                            }
-                        })
-                        .events;
+                    let mut events = Vec::new();
+                    // The names stand on a well, as in the name box over them.
+                    Stack::new().fill_width().surface(SurfaceKind::Well).pad(Pad::Tight).show(ui, |ui, _| {
+                        let source = Rows(entries);
+                        let mut list = List::new(title.clone())
+                            .id(list_id)
+                            .select(SelectMode::Single)
+                            .allow_empty(true)
+                            .deletable(true)
+                            .selection(Bind::bound(&mut selection));
+                        if let Some(empty) = &empty {
+                            list = list.empty(empty.clone());
+                        }
+                        if searchable {
+                            list = list.filter(text.as_str(), |at| vec![Label::from(entries[*at].name.clone())]);
+                        }
+                        events = list
+                            .show_items(ui, &source, &mut |at, _| {
+                                let entry = &entries[*at];
+                                let row = ListRow::new(entry.name.clone());
+                                match &entry.detail {
+                                    Some(detail) => row.trailing(detail.clone()).description(detail.as_str()),
+                                    None => row,
+                                }
+                            })
+                            .events;
+                    });
                     let picked = selection.items.first().copied();
                     if picked != current
                         && let Some(at) = picked

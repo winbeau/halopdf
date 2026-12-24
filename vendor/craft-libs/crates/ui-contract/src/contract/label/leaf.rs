@@ -409,10 +409,20 @@ pub(super) fn colon(env: &Env, input: &LabelIn<'_>) -> Option<String> {
         },
         _ => return None,
     };
-    if text.as_str().is_empty() || text.as_str().ends_with([':', '\u{ff1a}']) {
+    if text.as_str().is_empty() || text.as_str().ends_with(':') {
         return None;
     }
     Some(colon_of(&env.words::<CommonWords>()))
+}
+
+/// The caption the leaf shows for `input`. One that is written with a wide colon ('：', as Chinese has it) loses it where
+/// the form puts its own `colon` after it, so the captions of a form all end alike.
+pub(super) fn caption_text(env: &Env, input: &LabelIn<'_>, colon: Option<&String>) -> Label {
+    let text = input.side.kind.shown(input.text);
+    match env.view().resolve(text).as_str().strip_suffix('\u{ff1a}') {
+        Some(trimmed) if colon.is_some() => Label::from(trimmed.to_owned()),
+        _ => text.clone(),
+    }
 }
 
 /// `text` in `ink`, or in the run's own ink without one.

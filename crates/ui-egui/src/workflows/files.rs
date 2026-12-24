@@ -167,7 +167,7 @@ pub(crate) fn pages_to_extract(text: &str, selected: Vec<usize>, count: usize) -
             let mut seen = std::collections::HashSet::new();
             Ok(p.into_iter().filter(|page| seen.insert(*page)).collect())
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(e.said(&crate::i18n::words)),
     }
 }
 

@@ -95,6 +95,7 @@ pass_state! {
         surface_frames: crate::primitives::SurfaceFrames,
         fill_counts: crate::layout::body::FillCounts,
         held_widths: crate::layout::body::HeldWidths,
+        labelled_widths: crate::layout::body::LabelledWidths,
         first_lines: crate::layout::body::FirstLines,
         row_lines: crate::layout::body::RowLines,
         flow_starts: crate::layout::body::FlowStarts,

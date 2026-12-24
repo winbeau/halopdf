@@ -109,8 +109,10 @@ fn text_stands_out_in_the_tabs_the_title_bar_and_the_dialogs() {
             // Past the time it takes to appear.
             h.run_steps(12);
             found.extend(faint(&mut h, &format!("{theme}, dialog {dialog}")));
-            h.set_option("dialog", "none").unwrap();
+            // Closed as a user closes it, so the next one stands on the window and not under this one.
+            h.key_press(egui::Key::Escape);
             h.run_steps(4);
+            assert!(h.query_all_by(|n| matches!(n.role(), Role::Dialog | Role::AlertDialog)).next().is_none(), "Escape closes {dialog}");
         }
     }
     found.sort();

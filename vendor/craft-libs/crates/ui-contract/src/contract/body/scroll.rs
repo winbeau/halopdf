@@ -5,7 +5,7 @@ use super::inherit::own_surface;
 use super::placement::overlay_of;
 use super::regions::rect_of;
 use crate::contract::cx::CxCore;
-use crate::contract::{Container, ContainerProps, Cx, Scroll};
+use crate::contract::{Container, ContainerProps, Cx, Scroll, ScrollIndicator};
 use crate::primitives::{HiddenContent, ScrollBar};
 use crate::runtime::egui::pass;
 use crate::runtime::egui::{repaint, sizing};
@@ -103,9 +103,9 @@ pub(super) fn queue_jump(ctx: &Context, id: Id, offset: ScrollPos) {
 }
 
 /// The room the scroll bars of `scroll` take from a view of `view` over content of `extent`: `bar` across the view
-/// for each axis whose content overflows it. Scroll strips and overlay bars take none across the view.
+/// for each axis whose content overflows it. Scroll strips and bars in the padding take none across the view.
 pub(super) fn overflow_inset(scroll: Scroll, extent: Vec2, view: Vec2, bar: f32) -> Vec2 {
-    let takes = !scroll.has_overlay();
+    let takes = !scroll.beside_content();
     Vec2::new(
         if takes && scroll.vertical_on() && !scroll.has_strips() && f64::from(extent.y) > f64::from(view.y) + 0.5 { bar } else { 0.0 },
         if takes && scroll.horizontal_on() && f64::from(extent.x) > f64::from(view.x) + 0.5 { bar } else { 0.0 },
@@ -294,8 +294,13 @@ impl<'b> BodyHooks<'b> {
         let thickness = scroll_bar_look(tokens).thickness;
         let (v_on, h_on) = (scroll.vertical_on(), scroll.horizontal_on());
         let (ex, ey) = self.last_extent;
-        // An overlay bar's outer edge is the container's: the padding past the view's end edge holds it.
-        let past = if scroll.has_overlay() { self.pads(props, tokens) } else { Vec2::ZERO };
+        // An overlay bar's outer edge is the container's: the padding past the view's end edge holds it. A bar in the
+        // padding stands in the middle of it.
+        let past = match scroll.indicator {
+            ScrollIndicator::Overlay => self.pads(props, tokens),
+            ScrollIndicator::Padding => (self.pads(props, tokens) + Vec2::splat(thickness)) / 2.0,
+            _ => Vec2::ZERO,
+        };
         let mut bars = Vec::new();
         if v_on && !scroll.has_strips() {
             let track = if rtl {
@@ -313,7 +318,7 @@ impl<'b> BodyHooks<'b> {
             let outer = view.max.y + past.y;
             let track = Rect::from_min_max(
                 Pos2::new(view.min.x, outer - thickness),
-                Pos2::new(view.max.x - if v_on && !scroll.has_overlay() { thickness } else { 0.0 }, outer),
+                Pos2::new(view.max.x - if v_on && !scroll.beside_content() { thickness } else { 0.0 }, outer),
             );
             let content = f64::from(ex).max(f64::from(view.width()));
             let span = ScrollSpan::new(0.0..content, self.offset.x..self.offset.x + f64::from(view.width()));

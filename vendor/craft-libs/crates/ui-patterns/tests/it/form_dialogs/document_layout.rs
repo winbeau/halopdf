@@ -1,8 +1,9 @@
-//! A document dialog (`ParamLayout::Document`) lays its rows out as production's dialogs do: captions at the row start
-//! with their control right after them, the preview under the rows, the buttons across the foot.
+//! A document dialog (`ParamLayout::Document`) lays its rows out as Word for Mac's dialogs do: captions that end in one
+//! column with the controls lined up after it, option groups on cards, the buttons across the foot.
 
-use craft_ui::contract::Bind;
+use craft_ui::contract::{Bind, Role};
 use craft_ui::patterns::form_dialogs::{DialogFields, DialogLayout, Param, ParamDialog, ParamLayout};
+use craft_ui::testing::snapshot::layer_rects;
 use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, vec2};
 
@@ -27,12 +28,14 @@ fn caption(fixture: &Fixture, text: &str) -> Rect {
 }
 
 #[trial]
-fn a_document_dialog_sets_controls_after_their_captions_and_the_buttons_across_the_foot() {
+fn a_document_dialog_lines_its_controls_up_after_one_column_of_captions_over_the_buttons() {
     let beside = dialog(ParamLayout::Beside);
     let document = dialog(ParamLayout::Document);
     let (short, long) = (rect_of(&document, "Size"), rect_of(&document, "Corner radius"));
-    assert!(short.min.x + 0.5 < long.min.x, "the captions share no column: {short:?} {long:?}");
-    let gap = short.min.x - caption(&document, "Size").max.x;
+    assert!((short.min.x - long.min.x).abs() < 0.5, "the controls start in one line: {short:?} {long:?}");
+    let ends = [caption(&document, "Size").max.x, caption(&document, "Corner radius").max.x];
+    assert!((ends[0] - ends[1]).abs() < 1.0, "the captions end together: {ends:?}");
+    let gap = short.min.x - ends[0];
     assert!((0.0..24.0).contains(&gap), "the control follows its caption closely: {gap}");
     let ok = rect_of(&document, "OK");
     assert!(ok.min.y > long.max.y, "the buttons sit under the rows: {ok:?} {long:?}");
@@ -40,7 +43,7 @@ fn a_document_dialog_sets_controls_after_their_captions_and_the_buttons_across_t
     assert!(ok_beside.min.y < rect_of(&beside, "Corner radius").max.y, "the other layouts keep the buttons beside the rows");
 }
 
-/// The rows of a section of a document dialog sit on a card inside the dialog's text column; elsewhere they do not.
+/// The section of a document dialog sits on a card, its heading inset from the dialog's title; elsewhere it is not.
 #[trial]
 fn a_document_dialog_shades_its_option_groups() {
     let start = |layout: ParamLayout| {
@@ -51,12 +54,12 @@ fn a_document_dialog_shades_its_option_groups() {
         });
         fixture.room(vec2(900.0, 700.0));
         fixture.settle();
-        (caption(&fixture, "Size").min.x, caption(&fixture, "Weight").min.x)
+        (caption(&fixture, "Add marks").min.x, caption(&fixture, "Marks").min.x)
     };
     let (outer, inner) = start(ParamLayout::Document);
-    assert!(inner > outer + 2.0, "the group's rows are inset on their card: {outer} {inner}");
+    assert!(inner > outer + 2.0, "the group is inset on its card: {outer} {inner}");
     let (outer, inner) = start(ParamLayout::Beside);
-    assert!((inner - outer).abs() < 24.0 || inner <= outer + 2.0, "a plain dialog keeps its rows: {outer} {inner}");
+    assert!((inner - outer).abs() < 2.0, "a plain dialog's group starts with its title: {outer} {inner}");
 }
 
 /// An app sets the layout of every dialog once, on the root's values; a dialog that names a layout keeps its own.
@@ -70,8 +73,8 @@ fn the_roots_dialog_layout_is_the_default_of_every_dialog() {
     fixture.root_value(DialogLayout(ParamLayout::Document));
     fixture.room(vec2(900.0, 700.0));
     fixture.settle();
-    let (short, long) = (rect_of(&fixture, "Size"), rect_of(&fixture, "Corner radius"));
-    assert!(short.min.x + 0.5 < long.min.x, "the root's layout applies: {short:?} {long:?}");
+    let (ok, last) = (rect_of(&fixture, "OK"), rect_of(&fixture, "Corner radius"));
+    assert!(ok.min.y > last.max.y, "the root's layout applies, with the buttons under the rows: {ok:?} {last:?}");
 }
 
 /// A document dialog writes every decimal place a number row asks for ("0.50"); other dialogs trim the zeros.
@@ -139,9 +142,9 @@ fn a_document_dialog_shows_a_small_picture_with_its_pager_beside_it() {
 }
 
 /// A tabbed document dialog (Document Properties) is an aligned form: the captions share a column, and the text fields
-/// fill the width to one right edge, as production's does.
+/// have the length they have in any other document dialog, to one right edge.
 #[trial]
-fn a_tabbed_document_dialog_aligns_its_fields_and_fills_the_width() {
+fn a_tabbed_document_dialog_aligns_its_fields_and_keeps_their_length() {
     use craft_ui::patterns::form_dialogs::{ParamKind, ParamTab};
     let mut fixture = Fixture::new(|ui| {
         let mut fields = DialogFields::new();
@@ -170,5 +173,125 @@ fn a_tabbed_document_dialog_aligns_its_fields_and_fills_the_width() {
         (title.max.x - author.max.x).abs() < 0.5 && (author.max.x - keywords.max.x).abs() < 0.5,
         "the fields end at one edge: {title:?} {author:?} {keywords:?}"
     );
-    assert!(title.width() > 300.0, "the fields fill the dialog: {title:?}");
+    let mut plain = Fixture::new(|ui| {
+        let mut fields = DialogFields::new();
+        let rows = vec![Param::new("title", "Title", ParamKind::text(""))];
+        ParamDialog::new("plain", "Title", rows).layout(ParamLayout::Document).values(Bind::bound(&mut fields)).show(ui);
+    });
+    plain.room(vec2(900.0, 700.0));
+    plain.settle();
+    let alone = plain.by_role(Role::TEXT_INPUT).first().expect("the field shows").rect;
+    assert!((title.width() - alone.width()).abs() < 0.5, "a field is as long with tabs as without: {title:?} {alone:?}");
+}
+
+/// A tabbed document dialog is as large on one tab as on another, whatever its rows are.
+#[trial]
+fn a_tabbed_document_dialog_keeps_its_size_from_tab_to_tab() {
+    use craft_ui::patterns::form_dialogs::{ParamKind, ParamTab};
+    let ways = || vec![("file".to_owned(), "File name".into()), ("title".to_owned(), "Document title".into())];
+    let kinds: [(&str, fn(&str) -> Param); 4] = [
+        ("captioned", |key| Param::new(key, "Resize the window", ParamKind::bool(false)).captioned("Window options")),
+        ("helped", |key| Param::new(key, "Resize the window", ParamKind::bool(false)).help("What it does")),
+        ("choice", |key| Param::new(key, "Page layout", ParamKind::choice(vec![("one".to_owned(), "One".into())], None))),
+        ("number", |key| Param::number(key, "Open to page", 1.0, 1.0, 0)),
+    ];
+    let mut moved = Vec::new();
+    for (name, row) in kinds.into_iter().map(|(name, row)| (name, Some(row))).chain([("radio", None)]) {
+        let mut fixture = Fixture::new(move |ui| {
+            let mut fields = DialogFields::new();
+            let rows = |of: fn(&str) -> Param| ["a", "b", "c"].map(of).to_vec();
+            let radio = || Param::new("show", "Show", ParamKind::radio(ways(), Some("file".to_owned()))).options_in_row();
+            let second = row.map_or_else(|| vec![radio()], rows);
+            let tabs = vec![
+                ParamTab::new("First", vec![Param::new("title", "A much longer caption than those", ParamKind::text(""))]),
+                ParamTab::new("Second", second),
+            ];
+            ParamDialog::new("sized", "Tabs", Vec::<Param>::new()).layout(ParamLayout::Document).tabs(tabs).values(Bind::bound(&mut fields)).show(ui);
+        });
+        fixture.room(vec2(1400.0, 900.0));
+        fixture.settle();
+        let first = layer_rects(fixture.ctx())[0].size();
+        let tab = fixture.by_label("Second").expect("the tab shows");
+        fixture.click(&tab);
+        fixture.settle();
+        let second = layer_rects(fixture.ctx())[0].size();
+        if (first - second).length() > 1.0 {
+            moved.push(format!("{name}: {first:?} on the first tab, {second:?} on the second"));
+        }
+    }
+    assert!(moved.is_empty(), "{}", moved.join("\n"));
+}
+
+/// A dialog takes the width of its widest control beside its widest caption, though they stand on different lines: the
+/// field is not narrowed and no caption goes over its control. It is so on a card and on a tab, hidden or shown.
+#[trial]
+fn a_document_dialog_has_room_for_its_widest_control_beside_its_widest_caption() {
+    use craft_ui::patterns::form_dialogs::{ParamKind, ParamTab};
+    let field = || Param::new("field", "Field", ParamKind::text("")).field_chars(40);
+    let long = || Param::new("last", "Box", ParamKind::bool(false)).captioned("A very long caption that takes a lot of the room here");
+    let shown = move |how: &'static str, with_long: bool| {
+        let mut fixture = Fixture::new(move |ui| {
+            let mut fields = DialogFields::new();
+            let rows = || if with_long { vec![field(), long()] } else { vec![field()] };
+            let short = || ParamTab::new("First", vec![Param::new("title", "Title", ParamKind::text(""))]);
+            let dialog = |rows: Vec<Param>| ParamDialog::new("wide", "Wide", rows).layout(ParamLayout::Document);
+            let dialog = match how {
+                "plain" => dialog(rows()),
+                "card" => dialog([vec![Param::section("Card")], rows()].concat()),
+                "tab" => dialog(Vec::new()).tabs(vec![ParamTab::new("Second", rows()), short()]),
+                _ => dialog(Vec::new()).tabs(vec![short(), ParamTab::new("Second", rows())]),
+            };
+            dialog.values(Bind::bound(&mut fields)).show(ui);
+        });
+        fixture.room(vec2(1400.0, 900.0));
+        fixture.settle();
+        fixture
+    };
+    for how in ["plain", "card", "tab"] {
+        let (alone, both) = (shown(how, false), shown(how, true));
+        let (own, beside) = (rect_of(&alone, "Field"), rect_of(&both, "Field"));
+        assert!((own.width() - beside.width()).abs() < 1.0, "{how}: the field is {} wide alone, {} here", own.width(), beside.width());
+        let caption = caption(&both, "A very long caption that takes a lot of the room here");
+        assert!(caption.max.x < rect_of(&both, "Box").min.x, "{how}: the caption stands beside its box: {caption:?}");
+        assert!((rect_of(&both, "Box").min.x - beside.min.x).abs() < 1.0, "{how}: the controls start in one line");
+    }
+    let (tab, hidden) = (layer_rects(shown("tab", true).ctx())[0], layer_rects(shown("hidden", true).ctx())[0]);
+    assert!((tab.size() - hidden.size()).length() < 1.0, "the dialog keeps its size with the tab hidden: {tab:?} {hidden:?}");
+}
+
+/// Two fields on one line stay on it, each whole: though a caption further down widens the column of the captions, and
+/// though the line is longer than a paragraph of the dialog. It is so for both ways to pair rows.
+#[trial]
+fn two_fields_of_a_document_dialog_keep_their_line_and_their_length() {
+    let number = |key: &str, name: &str| Param::number(key, name.to_owned(), 1.0, 1.0, 1);
+    let shown = |rows: Vec<Param>| {
+        let mut fixture = Fixture::new(move |ui| {
+            let mut fields = DialogFields::new();
+            ParamDialog::new("pair", "Pair", rows.clone()).layout(ParamLayout::Document).values(Bind::bound(&mut fields)).show(ui);
+        });
+        fixture.room(vec2(1400.0, 900.0));
+        fixture.settle();
+        fixture
+    };
+    let length = rect_of(&shown(vec![number("top", "Top")]), "Top").width();
+    let names = [("Top", "Bottom"), ("Top margin of the page", "Bottom margin of the whole page")];
+    let mut wrong = Vec::new();
+    for (first, second) in names {
+        let pairs = [
+            ("beside_previous", vec![number("top", first), number("bottom", second).beside_previous()]),
+            ("beside_next", vec![number("top", first).beside_next(), number("bottom", second)]),
+        ];
+        for (how, pair) in pairs {
+            for last in ["Last", "Wider", "A caption wider than all the others"] {
+                let fixture = shown([vec![Param::card("one")], pair.clone(), vec![Param::card("two"), number("last", last)]].concat());
+                let (top, bottom, caption) = (rect_of(&fixture, first), rect_of(&fixture, second), caption(&fixture, second));
+                let one_line = (top.min.y - bottom.min.y).abs() < 1.0;
+                let whole = (top.width() - length).abs() < 1.0 && (bottom.width() - length).abs() < 1.0;
+                if !(one_line && whole && top.max.x < caption.min.x && caption.max.x < bottom.min.x) {
+                    wrong.push(format!("{how}, {first:?}, then {last:?}: {top:?} {caption:?} {bottom:?}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "each field {length} long and in one line:\n{}", wrong.join("\n"));
 }

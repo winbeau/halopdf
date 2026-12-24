@@ -43,8 +43,17 @@ pub struct SliderFieldStyle {
     inline_gap: f32,
     /// The height of the caption line.
     row: f32,
+    /// The gap between them on a line as long as a text field.
+    field_gap: f32,
     /// The width of a stacked row with no more room offered: the same for every row, so a column of rows lines up.
     width: f32,
+}
+
+impl SliderFieldStyle {
+    /// The gap between the slider and the number field of a line that is as long as a text field, or takes its room.
+    fn gap(&self, field_length: bool) -> f32 {
+        if field_length { self.field_gap } else { self.inline_gap }
+    }
 }
 
 /// A caption and number field over a full-width slider, on one value. A drag on the slider, a step key, typing in the field or a
@@ -100,6 +109,10 @@ pub struct SliderField<'a> {
     /// a short field and the number, as production's Opacity, not the room it is offered.
     #[prop]
     short: bool,
+    /// The `Inline` line is as long as a text field, whatever room it is offered, so in a form it ends where the fields
+    /// over and under it do.
+    #[prop]
+    field_length: bool,
     /// The number field's width from this pass's measure (its `Proposal::Ideal` call, which runs before `paint`).
     field_width: f32,
     /// The field's range alert of this pass, which `finish` reports.
@@ -156,6 +169,7 @@ impl<'a> SliderField<'a> {
             thumb: SliderThumb::Round,
             field_sizing: None,
             short: false,
+            field_length: false,
             field_width: 0.0,
             out_of_range: None,
         }
@@ -300,14 +314,16 @@ impl Component for SliderField<'_> {
         SliderFieldStyle {
             metrics: Metrics::new().gap(control.gap),
             inline_gap: cx.tokens.space.gap.section,
+            field_gap: cx.tokens.space.gap.item,
             row: control.height,
             width: control.field,
         }
     }
 
-    /// A short slider keeps to its own length; otherwise the line takes the width it is offered.
+    /// A short slider, and a line as long as a text field, keep to their own length; otherwise the line takes the width
+    /// it is offered.
     fn fills(&self) -> Option<craft_behavior::Axis> {
-        (!self.short).then_some(craft_behavior::Axis::X)
+        (!self.short && !self.field_length).then_some(craft_behavior::Axis::X)
     }
 
     fn sense(&self) -> Sense {
@@ -324,6 +340,7 @@ impl Component for SliderField<'_> {
             self.field_width = field.x;
         }
         match self.layout {
+            SliderFieldLayout::Inline if self.field_length => Vec2::new(cx.style.width, slider.y.max(field.y)),
             SliderFieldLayout::Inline => Vec2::new(slider.x + cx.style.inline_gap + field.x, slider.y.max(field.y)),
             SliderFieldLayout::Stacked => Vec2::new(slider.x.max(cx.style.width), cx.style.row.max(field.y) + cx.gap() + slider.y),
         }
@@ -346,7 +363,7 @@ impl Component for SliderField<'_> {
             // The field takes the width its own measure gives: a number cell, or its widest value and unit when
             // content-sized, which in a column group are the group's widest. So every row of the column ends its slider
             // at one place.
-            SliderFieldLayout::Inline => arrange(cx.rect.size(), cx.style.inline_gap, self.field_width),
+            SliderFieldLayout::Inline => arrange(cx.rect.size(), cx.style.gap(self.field_length), self.field_width),
             SliderFieldLayout::Stacked => stack(cx.rect.size(), cx.style.metrics.gap, cx.style.row),
         };
         let flow = Flow::new(cx.rect, cx.env.direction().is_rtl());

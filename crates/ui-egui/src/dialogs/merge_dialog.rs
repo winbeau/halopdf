@@ -10,21 +10,25 @@ use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection};
 use craft::host::{PickRequest, Picked, WriteIntent};
 use craft::theme::TypeRole;
 use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
+use craft::ui::buttons::{Button, IconButton};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, CollectionEvent, Gap, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Divider, Shade, Text};
+use craft::ui::contract::{
+    Bind, CollectionEvent, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
+};
+use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use craft::ui::display::{Shade, Text};
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
 use craft::ui::primitives::IconSpec;
 use craft::ui::sections::{DialogRole, FooterButton};
+use craft::ui::style::SurfaceKind;
 use craft::ui::text::TextField;
 use egui::Ui;
 use halopdf_engine::{DocId, EditError, PagesMissing};
 
 use crate::HaloPdfApp;
+use crate::dialogs::cards::{card, cards};
 use crate::dialogs::missing_pages::Purpose;
 use crate::i18n::fmt;
 use crate::workflows::left_signatures;
@@ -176,98 +180,110 @@ impl StackDialog for MergeDialog {
         let mut clear_all = false;
         let mut remove_row: Option<usize> = None;
 
-        let buttons = [FooterButton::new(tl!("Cancel"), DialogRole::Cancel), FooterButton::new(tl!("Merge"), DialogRole::Accept).enabled(can_merge)];
+        let accept = FooterButton::new(tl!("Merge"), DialogRole::Accept).enabled(can_merge);
+        let accept = if can_merge { accept } else { accept.disabled_reason(tl!("Add at least two PDF files to merge.")) };
+        let buttons = [FooterButton::new(tl!("Cancel"), DialogRole::Cancel), accept];
 
         let shown = Dialog::new(tl!("Combine files")).buttons(buttons).show(ui, |ui, _| {
-            Stack::new().gap(Gap::Row).show(ui, |ui, _| {
-                Text::new(tl!("Combine PDFs from disk or open documents in the order shown below."))
-                    .role(TypeRole::Caption)
-                    .shade(Shade::Muted)
-                    .show(ui);
+            cards(ui, tl!("Combine files"), |ui| {
+                dialog_card(ui, |ui, _| {
+                    Text::new(tl!("Combine PDFs from disk or open documents in the order shown below."))
+                        .role(TypeRole::Caption)
+                        .shade(Shade::Muted)
+                        .show(ui);
 
-                // Source actions + order controls
-                Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                    if Button::new(tl!("Add files…")).icon(IconId::new("file-plus-2")).show(ui).clicked() {
-                        self.pending = Some(MergeAction::AddFiles);
-                    }
-                    if Button::new(tl!("Add open files")).icon(IconId::new("files")).enabled(self.has_open_docs).show(ui).clicked() {
-                        self.pending = Some(MergeAction::AddOpenFiles);
-                    }
-                });
-
-                Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                    if Button::new(tl!("Move up")).icon(IconId::new("chevrons-up")).enabled(can_up).show(ui).clicked() {
-                        move_up = true;
-                    }
-                    if Button::new(tl!("Move down")).icon(IconId::new("chevrons-down")).enabled(can_down).show(ui).clicked() {
-                        move_down = true;
-                    }
-                    if Button::new(tl!("Remove")).icon(IconId::new("trash-2")).enabled(selected.is_some()).show(ui).clicked() {
-                        remove_sel = true;
-                    }
-                    if Button::new(tl!("Clear")).enabled(has_entries).show(ui).clicked() {
-                        clear_all = true;
-                    }
-                });
-
-                // Ordered file list
-                if self.entries.is_empty() {
-                    Text::new(tl!("Add at least two PDF files to merge.")).shade(Shade::Muted).show(ui);
-                } else {
-                    let entries_snapshot = &self.entries;
-                    let out = List::<usize>::new(tl!("Files"))
-                        .select(SelectMode::Single)
-                        .selection(Bind::bound(&mut self.selection))
-                        .sizing(Sizing::Content)
-                        .max_rows(7)
-                        .show_items(ui, &EntrySource(entries_snapshot), &mut |key, _| {
-                            let Some(entry) = entries_snapshot.get(*key) else {
-                                return ListRow::new("");
-                            };
-                            let page_str =
-                                if entry.pages == 1 { tl!("1 page").to_string() } else { fmt(tl!("{n} pages"), &[("n", &entry.pages.to_string())]) };
-                            let detail = if entry.location.is_empty() { page_str } else { format!("{page_str}  ·  {}", entry.location) };
-                            ListRow::new(format!("{}. {}", key + 1, entry.name))
-                                .icon(IconSpec::svg(IconId::new("file-text")))
-                                .detail(detail)
-                                .trailing_part(REMOVE_PART, TrailingFace::Icon(IconSpec::svg(IconId::new("trash-2"))), tl!("Remove").to_string())
-                        });
-                    for event in &out.events {
-                        if let CollectionEvent::Item(idx, RowEvent::Trailing { part, .. }) = event
-                            && *part == REMOVE_PART
-                        {
-                            remove_row = Some(*idx);
+                    // The files in order, on a well of their own, which says what to do while it is empty.
+                    Stack::new().fill_width().surface(SurfaceKind::Well).pad(Pad::Tight).show(ui, |ui, _| {
+                        if self.entries.is_empty() {
+                            Stack::new().fill_width().pad(Pad::Roomy).show(ui, |ui, _| {
+                                Row::new().fill_width().align(RowAlign::Center).show(ui, |ui, _| {
+                                    Text::new(tl!("Add at least two PDF files to merge.")).shade(Shade::Muted).show(ui);
+                                });
+                            });
+                            return;
                         }
-                    }
-                }
-
-                // Summary / error feedback
-                if let Some(err) = &self.error {
-                    Text::new(err.clone()).tone(Tone::Bad).show(ui);
-                } else if !self.entries.is_empty() {
-                    let summary =
-                        fmt(tl!("{files} files · {pages} pages"), &[("files", &self.entries.len().to_string()), ("pages", &total_pages.to_string())]);
-                    Text::new(summary).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-                }
-
-                Divider::horizontal().show(ui);
-
-                // Output file destination
-                Field::new(tl!("Output")).show(ui, |ui, _| {
-                    Row::new().gap(Gap::Row).show(ui, |ui, _| {
-                        TextField::new(tl!("Output"), Bind::bound(&mut self.output_path))
-                            .placeholder(tl!("Choose when merging…"))
-                            .limit(None)
+                        let entries_snapshot = &self.entries;
+                        let out = List::<usize>::new(tl!("Files"))
+                            .select(SelectMode::Single)
+                            .selection(Bind::bound(&mut self.selection))
                             .sizing(Sizing::FillWidth)
-                            .show(ui);
-                        if Button::new(tl!("Browse…")).show(ui).clicked() {
-                            self.pending = Some(MergeAction::BrowseOutput);
+                            .max_rows(7)
+                            .show_items(ui, &EntrySource(entries_snapshot), &mut |key, _| {
+                                let Some(entry) = entries_snapshot.get(*key) else {
+                                    return ListRow::new("");
+                                };
+                                let page_str = if entry.pages == 1 {
+                                    tl!("1 page").to_string()
+                                } else {
+                                    fmt(tl!("{n} pages"), &[("n", &entry.pages.to_string())])
+                                };
+                                let detail = if entry.location.is_empty() { page_str } else { format!("{page_str}  ·  {}", entry.location) };
+                                ListRow::new(format!("{}. {}", key + 1, entry.name))
+                                    .icon(IconSpec::svg(IconId::new("file-text")))
+                                    .detail(detail)
+                                    .trailing_part(REMOVE_PART, TrailingFace::Icon(IconSpec::svg(IconId::new("trash-2"))), tl!("Remove").to_string())
+                            });
+                        for event in &out.events {
+                            if let CollectionEvent::Item(idx, RowEvent::Trailing { part, .. }) = event
+                                && *part == REMOVE_PART
+                            {
+                                remove_row = Some(*idx);
+                            }
                         }
+                    });
+
+                    // What adds files at the start, what orders the chosen one at the end.
+                    Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
+                        Row::new().id_salt("add").show(ui, |ui, _| {
+                            if Button::new(tl!("Add files…")).show(ui).clicked() {
+                                self.pending = Some(MergeAction::AddFiles);
+                            }
+                            if Button::new(tl!("Add open files")).enabled(self.has_open_docs).show(ui).clicked() {
+                                self.pending = Some(MergeAction::AddOpenFiles);
+                            }
+                        });
+                        Row::new().id_salt("order").show(ui, |ui, _| {
+                            if clicked(&IconButton::new(IconId::new("chevrons-up")).label(tl!("Move up")).enabled(can_up).show(ui)) {
+                                move_up = true;
+                            }
+                            if clicked(&IconButton::new(IconId::new("chevrons-down")).label(tl!("Move down")).enabled(can_down).show(ui)) {
+                                move_down = true;
+                            }
+                            if clicked(&IconButton::new(IconId::new("trash-2")).label(tl!("Remove")).enabled(selected.is_some()).show(ui)) {
+                                remove_sel = true;
+                            }
+                            if Button::new(tl!("Clear")).enabled(has_entries).show(ui).clicked() {
+                                clear_all = true;
+                            }
+                        });
                     });
                 });
 
-                Checkbox::new(Bind::bound(&mut self.open_after)).label(tl!("Open after saving")).show(ui);
+                card(ui, tl!("Output"), |ui| {
+                    Field::new(tl!("Output")).show(ui, |ui, _| {
+                        Row::new().show(ui, |ui, _| {
+                            TextField::new(tl!("Output"), Bind::bound(&mut self.output_path))
+                                .placeholder(tl!("Choose when merging…"))
+                                .limit(None)
+                                .show(ui);
+                            if Button::new(tl!("Browse…")).show(ui).clicked() {
+                                self.pending = Some(MergeAction::BrowseOutput);
+                            }
+                        });
+                    });
+                    Checkbox::new(Bind::bound(&mut self.open_after)).label(tl!("Open after saving")).show(ui);
+                });
             });
+
+            // What went wrong, else how much there is to merge.
+            if let Some(err) = &self.error {
+                Text::new(err.clone()).role(TypeRole::Caption).tone(Tone::Bad).show(ui);
+            } else {
+                let counted = |n: usize, one: &str, many: &str| if n == 1 { one.to_owned() } else { fmt(many, &[("n", &n.to_string())]) };
+                let files = counted(self.entries.len(), tl!("1 file"), tl!("{n} files"));
+                let summary = format!("{files} · {}", counted(total_pages, tl!("1 page"), tl!("{n} pages")));
+                Text::new(summary).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+            }
         });
 
         if move_up {
