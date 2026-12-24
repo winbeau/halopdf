@@ -260,6 +260,17 @@ fn starts_list_item(row: &[usize], lines: &[TextLine]) -> bool {
     row.iter().filter_map(|i| lines.get(*i)).map(|l| l.text.trim_start()).find(|t| !t.is_empty()).is_some_and(opens_with_marker)
 }
 
+/// Whether the row `above` is a title or a heading of `below`, which is `gap` further down: all of it is much larger than that,
+/// and there is more space between them than rows of one paragraph have.
+fn heads(above: &[usize], below: &[usize], lines: &[TextLine], gap: f64) -> bool {
+    let sizes = |row: &[usize]| {
+        let inked = row.iter().filter_map(|i| lines.get(*i)).filter(|line| !line.text.trim().is_empty());
+        inked.map(|line| line.size).fold((f64::MAX, 0.0), |(least, most), size| (size.min(least), size.max(most)))
+    };
+    let ((least, most), (_, body)) = (sizes(above), sizes(below));
+    body > 0.0 && least < f64::MAX && least > 1.3 * body && gap > 1.5 * most
+}
+
 /// Whether `line` goes on in the middle of a row of Chinese or Japanese that `prev` begins. macOS writes a justified row in many
 /// text objects, each where the one before it ends; that writing has no spaces to tell that the row goes on.
 pub(super) fn run_on(prev: &TextLine, line: &TextLine) -> bool {
@@ -400,6 +411,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 // as it fits the letters to the width they had: a hair, or more where the page had them spaced.
                 && (prev.origin.state.scale - first.origin.state.scale).abs() < if marked { 0.3 } else { 0.002 }
                 && (aligned || (marked && first.soft_break))
+                && (marked || !heads(prev_row, row, lines, gap))
                 // An edit sets rows as far apart as they were, also under letters it made larger.
                 && gap > first.size.min(prev.size) * if marked { 0.2 } else { 0.8 }
                 // A row that an edit wrapped goes on with the paragraph, however large its letters or the step to it.

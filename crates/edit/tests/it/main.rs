@@ -13,6 +13,7 @@ mod hairlines_form_inherits_width;
 mod hairlines_paths;
 mod hairlines_shared_form;
 mod hairlines_streams;
+mod headings;
 mod letters_stay;
 mod lines_along_text;
 mod make_room;
