@@ -227,7 +227,7 @@ fn run(ctx: &egui::Context, app: &mut HaloPdfApp, step: SignStep, picked: Option
 /// The error line of the draft.
 fn error(ui: &mut egui::Ui, error: &Option<String>) {
     if let Some(e) = error.as_ref().filter(|e| !e.is_empty()) {
-        fault(ui, tl!(e).to_owned());
+        fault(ui, crate::i18n::engine_text(e));
     }
 }
 

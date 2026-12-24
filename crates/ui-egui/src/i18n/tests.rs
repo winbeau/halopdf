@@ -762,6 +762,7 @@ fn the_engines_translated_errors_are_still_worded_so() {
             }
         }
     }
+    let sources = sources.replace("\\\"", "\"");
     for template in ENGINE_TEMPLATES {
         // What stands in the holes differs between the two.
         let parts: Vec<&str> = template.split(['{', '}']).step_by(2).filter(|part| part.len() > 3).collect();
@@ -789,5 +790,25 @@ fn an_error_of_the_engine_is_told_in_the_interface_language() {
     assert_eq!(engine_text(&refused), "文档的安全设置不允许更改页面；要做这项更改，请用所有者密码打开");
     assert_eq!(engine_text("page 12 is out of range (1–6)"), "第 12 页超出范围（1–6）");
     assert_eq!(engine_text("something nobody translated"), "something nobody translated");
+    // What stands in a hole is told in the language as well, and the wording that says more is the one taken.
+    for (error, told) in [
+        ("Permission denied (os error 13)", "没有权限"),
+        ("malformed data: PKCS #12: no private key", "数据有误。数字 ID 文件：里面没有私钥"),
+        ("not supported: 512-bit RSA keys", "不支持：512 位的 RSA 密钥"),
+        ("the selected font resource F1 cannot show U+4E00", "选中的字体 F1 显示不了 U+4E00"),
+        ("there is no page 9: the document has 3", "没有第 9 页：文档共有 3 页"),
+        ("the header start number 9 leaves no room for 3 pages (page numbers stop at 10)", "页码从 9 开始，编不完 3 页（页码最大到 10）"),
+        (
+            "page 2 cannot be redacted safely: pattern resources or content cannot be read completely; nothing was changed",
+            "不能保证第 2 页涂黑干净：填充图案的内容读不全。没有更改",
+        ),
+    ] {
+        assert_eq!(engine_text(error), told);
+    }
+    for template in ENGINE_TEMPLATES {
+        assert_ne!(t(template), template, "a template without a translation");
+        let filled = |text: &str| fmt(text, &[("a", "7"), ("b", "8"), ("c", "9")]);
+        assert_eq!(engine_text(&filled(template)), filled(t(template)), "{template:?} gives way to one before it");
+    }
     set_current(Lang::EN);
 }

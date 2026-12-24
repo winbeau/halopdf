@@ -597,8 +597,104 @@ pub(crate) fn refusal(text: &str) -> Option<String> {
     })
 }
 
-/// The engine's errors with a value in them, as catalog keys. A test checks that the engine still words them so.
-const ENGINE_TEMPLATES: [&str; 15] = [
+/// The engine's errors with a value in them, as catalog keys; the first that fits is taken, so one that says more stands
+/// before a shorter one it would fit. A test checks that the engine still words them so.
+const ENGINE_TEMPLATES: [&str; 110] = [
+    "the full path would be over this system's limit of {a} characters: use a shorter name",
+    "a file name can be at most {a} bytes",
+    "{a} is a name Windows reserves for a device",
+    "{a}: Page {b} has content that can't be read. Leave that page out.",
+    "{a}: Word, Excel and PowerPoint files can't be added here yet; open it with File ▸ Open, which converts it to a PDF",
+    "{a}: this file type can't be converted; use a PDF, an image, a .txt file or a Word, Excel or PowerPoint file",
+    "{a}: the file could not be read",
+    "{a}: its first page has no size",
+    "{a}: not opened",
+    "there is no page {a}: the document has {b}",
+    "page {a} could not be rendered: {b}",
+    "reading it failed unexpectedly ({a})",
+    "the page tree could not be read: {a}",
+    "encryption not supported: {a}",
+    "the copied objects can't be pasted: {a}",
+    "it uses more than {a} objects or {b} MB of fonts, images and other data; copy fewer objects at a time",
+    "there is no attachment named {a}",
+    "{a} is already on those pages",
+    "{a} pages can't replace {b}",
+    "{a} failed unexpectedly ({b}); the document was not changed",
+    "removing the form's XFA failed unexpectedly ({a}); the document was not changed",
+    "a custom property name can't contain {a}",
+    "a custom property name is at most {a} bytes",
+    "{a} is a standard document property, not a custom one",
+    "at most {a} bookmarks can be added at once",
+    "bookmarks may nest at most {a} levels deep",
+    "bookmark levels {a} and {b} have the same text style: choose a different one for each level",
+    "page {a} would be wider than the {b} points a PDF page can be",
+    "a header or footer box can hold at most {a} KB of text",
+    "the header start number {a} leaves no room for {b} pages (page numbers stop at {c})",
+    "the Bates start number {a} leaves no room for {b} pages (Bates numbers stop at {c})",
+    "the hairline widths must be numbers of points, above 0 and at most {a}",
+    "the page content is too large to read: {a}",
+    "the page draws more than {a} images",
+    "\"{a}\" has characters neither {b} nor {c} can show",
+    "\"{a}\" can't be shown by the {b} fallback",
+    "\"{a}\" can't be shown",
+    "the bundled Inter face can't draw \"{a}\"",
+    "the selected font resource {a} cannot show {b}",
+    "the selected font {a} cannot show {b}",
+    "the {a} face can't show {b}",
+    "the {a} face cannot show {b}",
+    "the {a} fallback font has no glyph for {b}",
+    "{a} cannot keep this edit in the original face: {b}; load the complete original font or explicitly choose a replacement",
+    "{a} has no source glyph for {b}; load the complete original face or explicitly select a replacement",
+    "the font {a} is not in the document any more",
+    "the character spacing must be between -{a} and {b} points",
+    "this artwork can't be ungrouped: {a}",
+    "the drawing has more than {a} points",
+    "erasing would leave a drawing with more than {a} points",
+    "FDF export exceeds the {a} limit; no data was exported",
+    "the file can't be read: {a}",
+    "the form refused every value in the file, so nothing was imported: {a}",
+    "there is no field named {a}",
+    "the document has no page {a}",
+    "{a} is not a push button",
+    "{a} is not a combo box or list box: it has no items to set",
+    "{a} is read-only",
+    "can't flatten {a} on page {b}: it shows ? in place of {c}, which its font can't draw, and flattening would make that permanent (nothing was flattened); change or remove that text first",
+    "Couldn't read the signature image: {a}",
+    "Couldn't decode the signature image: {a}",
+    "Couldn't read the photo: {a}",
+    "Couldn't decode the photo: {a}",
+    "PKCS #12: {a}",
+    "RFC 3161: {a}",
+    "malformed data: {a}",
+    "PKCS #12 files that need more than {a} rounds of key derivation ({b} asked for)",
+    "PKCS #12 encryption {a}",
+    "private key algorithm {a}",
+    "elliptic curve {a}",
+    "signature algorithm {a}",
+    "signing with {a} keys",
+    "{a}-bit RSA keys",
+    "not supported: {a}",
+    "the field {a} is already signed",
+    "there is no signature field {a}",
+    "the value of the field {a} is not a signature",
+    "cleaning up the scans failed unexpectedly ({a})",
+    "the straightened page could not be encoded: {a}",
+    "object {a} is no longer an image; the scan was not changed",
+    "the image is larger than the {a}-pixel side or {b}-pixel limit",
+    "the document has too many pages to auto-tag in one edit (maximum {a})",
+    "{a} is not a page number or label",
+    "page {a} has content that can't be read, so it can't be redacted safely",
+    "{a} redaction mark(s) have no readable area (neither usable QuadPoints nor a usable Rect), so the text under them can't be known; nothing was redacted. Remove those marks or mark the text again, then apply again",
+    "annotation {a} on page {b} has no readable Rect of four finite numbers, so its overlap with the redaction marks can't be checked; repair or remove that annotation, then apply again (nothing was changed)",
+    "redaction could not be verified: {a} item(s) were still found under the marks, so nothing was changed",
+    "page {a} cannot be redacted safely: {b}; nothing was changed",
+    "page {a} can't be redacted safely: {b}; the operation was refused",
+    "the document can't be redacted safely: {a}; the operation was refused",
+    "page {a} has vertical-writing text while a redaction mark is pending, and HaloPDF cannot tell whether that text lies under the mark yet, so nothing was changed",
+    "page {a} shows text in a font whose CMap has codespace ranges HaloPDF could not read, so it cannot tell which text a string holds while a redaction mark is pending; nothing was changed",
+    "the redaction marks could not be tried ({a}); the document was not changed",
+    "regex has more than {a} matches on one page; narrow it so that every match can be marked",
+    "regex is {a} bytes long; at most {b} are allowed",
     "the document's security settings don't allow {a}; open it with the owner password to make this change",
     "this document can't be edited: {a}",
     "the edited document could not be written: {a}",
@@ -639,7 +735,7 @@ pub(crate) fn engine_text(text: &str) -> String {
     }
     let filled = ENGINE_TEMPLATES.iter().filter(|template| t(template) != **template).find_map(|template| {
         let values: Vec<String> = holes(template, text)?.into_iter().map(engine_text).collect();
-        let args: Vec<(&str, &str)> = ["a", "b"].into_iter().zip(values.iter().map(String::as_str)).collect();
+        let args: Vec<(&str, &str)> = ["a", "b", "c"].into_iter().zip(values.iter().map(String::as_str)).collect();
         Some(fmt(t(template), &args))
     });
     filled.unwrap_or_else(|| text.to_owned())
@@ -665,14 +761,14 @@ pub(crate) fn document_warning(text: &str) -> String {
 }
 
 /// Why a file can't be opened, in the current language. What is wrong with one that is no readable PDF is a wording of
-/// the renderer's, looked up whole.
+/// the renderer's, looked up as the engine's are.
 pub(crate) fn open_error(error: &halopdf_render::OpenError) -> String {
     use halopdf_render::OpenError;
     match error {
-        OpenError::Invalid(reason) => fmt(t("the file is not a readable PDF: {reason}"), &[("reason", t(reason))]),
+        OpenError::Invalid(reason) => fmt(t("the file is not a readable PDF: {reason}"), &[("reason", &engine_text(reason))]),
         OpenError::NeedsPassword => t("the document is protected by a password").to_owned(),
         OpenError::WrongPassword => t("the password is incorrect").to_owned(),
-        OpenError::Unsupported(what) => t(what).to_owned(),
+        OpenError::Unsupported(what) => engine_text(what),
     }
 }
 
