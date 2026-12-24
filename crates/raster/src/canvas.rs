@@ -6,7 +6,8 @@
 //! path reaches vello_cpu, the most coverage it can store, and leaves out what does not fit.
 //!
 //! It also expands strokes itself, because kurbo gives some strokes an outline with NaN in it, which
-//! vello_cpu drops whole (see [`expand_stroke`]).
+//! vello_cpu drops whole (see [`expand_stroke`]), and paints images in columns, because vello_cpu
+//! loses its place in a wide one (see [`COLUMN`]).
 
 use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape, Stroke, StrokeCtx, StrokeOpts};
 use vello_cpu::peniko::{BlendMode, Fill};
@@ -19,6 +20,14 @@ const MAX_COVERAGE: usize = 3 << 29;
 /// The side of the square tiles vello_cpu stores coverage in, in pixels, and how many values each has.
 const TILE: f64 = 4.0;
 const TILE_VALUES: usize = 16;
+
+/// The width of the columns images are painted in, in tiles: 256 pixels.
+///
+/// vello_cpu finds the first sample of a row and then adds the step from pixel to pixel in `f32`, so
+/// the rounding errors add up: 2800 pixels into a row of a scan at 600 dpi they reach a third of a
+/// sample, which is a pixel when the scan is enlarged, and the next tile of the page starts without
+/// them. In a column the row starts anew. (vello_cpu 0.0.8 painted everything in such columns.)
+const COLUMN: usize = 64;
 
 /// How far, in pixels, a point may be from where vello_cpu puts it (it rounds to `f32`).
 const NUDGE: f64 = 0.01;
@@ -88,8 +97,7 @@ impl Canvas {
         if self.has_room()
             && let Some(extent) = self.painted(path)
         {
-            self.coverage += extent.values();
-            self.ctx.fill_path(path);
+            self.draw(extent, |ctx| ctx.fill_path(path));
         }
     }
 
@@ -98,8 +106,29 @@ impl Canvas {
         if self.has_room()
             && let Some(extent) = self.painted(&rect.to_path(TOLERANCE))
         {
+            self.draw(extent, |ctx| ctx.fill_rect(rect));
+        }
+    }
+
+    /// Draws with `fill`, which covers `extent`: an image in columns, anything else at once.
+    fn draw(&mut self, extent: Extent, fill: impl Fn(&mut RenderContext)) {
+        let columns = extent.x0 / COLUMN..=(extent.x1 - 1) / COLUMN;
+        if columns.start() == columns.end() || !matches!(self.ctx.paint(), PaintType::Image(_)) {
             self.coverage += extent.values();
-            self.ctx.fill_rect(rect);
+            fill(&mut self.ctx);
+            return;
+        }
+        let transform = *self.ctx.transform();
+        for column in columns {
+            let (x0, x1) = (column * COLUMN, (column + 1) * COLUMN);
+            // vello_cpu stores the right edge of a rectangle that ends between tiles in the next one.
+            let clip = Extent { x0, y0: 0, x1: x1 + 1, y1: usize::MAX, edges: 0, rectangle: true };
+            self.coverage += extent.within(&clip).map_or(0, |part| part.values());
+            self.ctx.set_transform(Affine::IDENTITY);
+            self.ctx.push_clip_rect(&Rect::new(x0 as f64 * TILE, 0.0, x1 as f64 * TILE, f64::from(self.ctx.height())));
+            self.ctx.set_transform(transform);
+            fill(&mut self.ctx);
+            self.ctx.pop_clip();
         }
     }
 
@@ -429,4 +458,352 @@ fn near_segment(p: Point, a: Point, b: Point, tolerance: f64) -> bool {
     let len2 = ab.hypot2();
     let t = if len2 > 0.0 { ((p - a).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
     (p - (a + ab * t)).hypot() <= tolerance
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Canvas, Extent, MAX_COVERAGE, TOLERANCE, expand_stroke};
+    use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, Rect, Shape, Stroke, StrokeCtx};
+    use std::fmt::Write;
+    use std::sync::Arc;
+    use vello_cpu::color::palette::css::RED;
+    use vello_cpu::peniko::{Compose, Extend, ImageAlphaType, ImageQuality, ImageSampler, Mix};
+    use vello_cpu::{Image, ImageSource, PixelMetadata, Pixmap, RenderContext};
+
+    /// Counts the coverage values in the debug output of a [`RenderContext`]: it does not say how
+    /// many it stores in any other way.
+    #[derive(Default)]
+    struct Stored {
+        /// What was written last, to recognize where the values begin.
+        tail: String,
+        scene: bool,
+        values: bool,
+        count: usize,
+    }
+
+    impl Write for Stored {
+        fn write_str(&mut self, s: &str) -> std::fmt::Result {
+            for c in s.chars() {
+                if self.values {
+                    match c {
+                        ']' => (self.values, self.scene) = (false, false),
+                        ' ' | ',' => self.tail.clear(),
+                        _ if self.tail.is_empty() => {
+                            self.count += 1;
+                            self.tail.push(c);
+                        }
+                        _ => {}
+                    }
+                    continue;
+                }
+                if self.tail.len() > 40 {
+                    self.tail.drain(..20);
+                }
+                self.tail.push(c);
+                self.scene |= self.tail.ends_with(" strip_storage: StripStorage {");
+                if self.scene && self.tail.ends_with(" alphas: [") {
+                    self.values = true;
+                    self.tail.clear();
+                }
+            }
+            Ok(())
+        }
+    }
+
+    fn stored(ctx: &RenderContext) -> usize {
+        let mut stored = Stored::default();
+        write!(stored, "{ctx:?}").expect("counting does not fail");
+        stored.count
+    }
+
+    #[test]
+    fn stored_coverage_is_counted_from_the_debug_output() {
+        let mut canvas = Canvas::new(100, 100);
+        assert_eq!(stored(&canvas.ctx), 0);
+        // One tile, then the 4 + 4 + 2 + 2 tiles around a square of 4 × 4.
+        canvas.fill_rect(&Rect::new(1.0, 1.0, 2.0, 2.0));
+        assert_eq!(stored(&canvas.ctx), 16);
+        canvas.fill_rect(&Rect::new(1.0, 1.0, 15.0, 15.0));
+        assert_eq!(stored(&canvas.ctx), 16 * 13);
+        canvas.push_clip_path(&Rect::new(0.0, 0.0, 8.0, 8.0).to_path(0.1));
+        assert_eq!(stored(&canvas.ctx), 16 * 13, "a clip path is not part of the scene");
+    }
+
+    /// Numbers that look random and are the same every time.
+    struct Dice(u64);
+
+    impl Dice {
+        fn below(&mut self, n: u64) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0 % n
+        }
+
+        /// A coordinate in `from`..`to`; one in four on the border of a tile, where rounding tells.
+        fn coordinate(&mut self, from: i32, to: i32) -> f64 {
+            let v = f64::from(from) + self.below(((to - from) * 1000) as u64) as f64 / 1000.0;
+            if self.below(4) == 0 { (v / 4.0).round() * 4.0 } else { v }
+        }
+
+        fn point(&mut self, near: Point, reach: i32) -> Point {
+            near + (self.coordinate(-reach, reach), self.coordinate(-reach, reach))
+        }
+
+        fn path(&mut self, size: i32) -> BezPath {
+            let mut path = BezPath::new();
+            let reach = [3, 20, 2 * size][self.below(3) as usize];
+            for _ in 0..=self.below(3) {
+                let mut p = Point::new(self.coordinate(-size, 2 * size), self.coordinate(-size, 2 * size));
+                path.move_to(p);
+                for _ in 0..1 + self.below(12) {
+                    let (p1, p2, p3) = (self.point(p, reach), self.point(p, reach), self.point(p, reach));
+                    match self.below(4) {
+                        0 => path.quad_to(p1, p3),
+                        1 => path.curve_to(p1, p2, p3),
+                        _ => path.line_to(p3),
+                    }
+                    p = p3;
+                }
+                if self.below(2) == 0 {
+                    path.close_path();
+                }
+            }
+            path
+        }
+    }
+
+    /// The budget holds only if no path ever stores more than the canvas worked out for it.
+    #[test]
+    fn no_path_stores_more_coverage_than_is_worked_out_for_it() {
+        let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
+        let (mut worked_out, mut kept) = (0, 0);
+        for round in 0..20_000 {
+            let size = 1 + dice.below(200) as i32;
+            let mut canvas = Canvas::new(size as u16, 1 + dice.below(200) as u16);
+            canvas.set_paint(RED);
+            for _ in 0..dice.below(3) {
+                let clip = if dice.below(2) == 0 { dice.path(size) } else { Rect::from_points(dice.point(Point::ORIGIN, size), dice.point(Point::ORIGIN, size)).to_path(0.1) };
+                canvas.push_clip_path(&clip);
+            }
+            let path = dice.path(size);
+            canvas.set_transform(match dice.below(3) {
+                0 => Affine::rotate(dice.coordinate(0, 6)),
+                1 => Affine::scale(dice.coordinate(0, 3)),
+                _ => Affine::IDENTITY,
+            });
+            match dice.below(3) {
+                0 => {
+                    let join = [Join::Miter, Join::Round, Join::Bevel][dice.below(3) as usize];
+                    canvas.set_stroke(Stroke::new(dice.coordinate(0, 9)).with_join(join).with_caps([Cap::Butt, Cap::Round, Cap::Square][dice.below(3) as usize]));
+                    canvas.stroke_path(&path);
+                }
+                1 => canvas.fill_rect(&path.bounding_box()),
+                _ => canvas.fill_path(&path),
+            }
+            let stored = stored(&canvas.ctx);
+            assert!(stored <= canvas.coverage, "round {round}: {stored} values stored, {} worked out for {path:?}", canvas.coverage);
+            worked_out += canvas.coverage;
+            kept += stored;
+        }
+        assert!(kept > 1_000_000, "the paths do reach the canvas: {kept} values");
+        assert!(worked_out < 2 * kept, "{worked_out} values worked out for {kept}: ordinary pages would run out early");
+    }
+
+    /// A path that paints nothing is not handed on: vello_cpu would keep a record of each.
+    #[test]
+    fn paths_off_the_canvas_or_the_clip_cost_nothing() {
+        let mut canvas = Canvas::new(100, 100);
+        canvas.fill_rect(&Rect::new(200.0, 0.0, 300.0, 50.0));
+        canvas.fill_rect(&Rect::new(10.0, 10.0, 10.0, 50.0));
+        canvas.fill_path(&BezPath::new());
+        canvas.push_clip_path(&Rect::new(0.0, 0.0, 20.0, 20.0).to_path(0.1));
+        canvas.fill_rect(&Rect::new(40.0, 40.0, 60.0, 60.0));
+        canvas.push_clip_path(&Rect::new(50.0, 50.0, 70.0, 70.0).to_path(0.1));
+        canvas.fill_rect(&Rect::new(0.0, 0.0, 100.0, 100.0));
+        assert_eq!(canvas.coverage, 0);
+        canvas.pop_clip_path();
+        canvas.fill_rect(&Rect::new(0.0, 0.0, 100.0, 100.0));
+        assert!(canvas.coverage > 0, "the outer clip is in force again");
+        // The end of a clip that was never pushed is ignored.
+        canvas.pop_clip_path();
+        canvas.pop_clip_path();
+    }
+
+    #[test]
+    fn a_path_with_an_endless_coordinate_counts_as_the_whole_canvas() {
+        for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let mut path = BezPath::new();
+            path.move_to((10.0, 10.0));
+            path.line_to((v, 20.0));
+            path.line_to((10.0, 30.0));
+            let extent = Extent::of(&path, Affine::IDENTITY, 100, 100).expect("may paint");
+            assert!(extent.values() >= 100 * 100, "{extent:?}");
+            let mut canvas = Canvas::new(100, 100);
+            canvas.fill_path(&path);
+            canvas.stroke_path(&path);
+            canvas.render_to_pixmap(&mut Pixmap::new(100, 100));
+        }
+    }
+
+    #[test]
+    fn a_larger_budget_than_vello_can_index_is_not_taken() {
+        let mut canvas = Canvas::new(10, 10);
+        canvas.set_max_coverage(usize::MAX);
+        assert_eq!(canvas.max_coverage, MAX_COVERAGE);
+        canvas.coverage = MAX_COVERAGE - 1;
+        canvas.fill_rect(&Rect::new(1.0, 1.0, 5.0, 5.0));
+        assert!(canvas.coverage_full());
+        assert_eq!(stored(&canvas.ctx), 0, "the path is left out");
+        // The index still reaches past what the last path may add, on the largest canvas pages are drawn on.
+        assert!(MAX_COVERAGE + 8192 * 8192 < 1 << 31);
+    }
+
+    /// The outline `path` gets, or `None` when filling would drop it.
+    fn outline(path: &BezPath, style: &Stroke) -> Option<BezPath> {
+        let mut strokes = StrokeCtx::default();
+        expand_stroke(path, style, TOLERANCE, &mut strokes);
+        strokes.output().is_finite().then(|| strokes.output().clone())
+    }
+
+    /// An outline in an Illustrator file (#4907) has a cubic whose control points are all equal and
+    /// 0.001 from its start. kurbo gives that curve a join with NaN, which made the whole outline
+    /// disappear. The trigger depends on these exact coordinates.
+    #[test]
+    fn a_tiny_degenerate_cubic_does_not_drop_the_stroke() {
+        let mut path = BezPath::new();
+        path.move_to((0.0, 0.0));
+        path.line_to((73.763, -0.536));
+        let p = Point::new(73.764, -0.536);
+        path.curve_to(p, p, p);
+        let bounds = outline(&path, &Stroke::new(0.34)).expect("the stroke was dropped").bounding_box();
+        assert!(bounds.x1 > 73.0 && bounds.x0 < 1.0, "{bounds:?}");
+    }
+
+    /// A file in the PDFBox issue tracker strokes "XX" outlines at 32 pt whose subpaths include `y`
+    /// curves (the second control point on the end point, so the end tangent vanishes), and at 16, 32
+    /// and 63 pt kurbo's offset of one of them came back with NaN, so the whole outline was dropped.
+    /// These exact coordinates are the trigger. `v` (the first control point on the start point) is
+    /// the mirrored case, which kurbo strokes finitely; it is checked as a guard.
+    #[test]
+    fn a_wide_stroke_of_a_curve_with_a_zero_end_tangent_is_drawn() {
+        let (a, b, e) = (Point::new(21.4166, 234.5928), Point::new(18.9478, 236.3428), Point::new(20.8697, 238.4209));
+        let mut y = BezPath::new();
+        y.move_to(a);
+        y.curve_to((19.9009, 236.0303), b, b);
+        y.curve_to((19.2603, 238.4209), e, e);
+        let mut v = BezPath::new();
+        v.move_to(e);
+        v.curve_to(e, (19.2603, 238.4209), b);
+        v.curve_to(b, (19.9009, 236.0303), a);
+        let mut failures = Vec::new();
+        for (name, path) in [("y", &y), ("v", &v)] {
+            for width in 1..=64 {
+                for join in [Join::Miter, Join::Round, Join::Bevel] {
+                    for cap in [Cap::Butt, Cap::Round, Cap::Square] {
+                        let style = Stroke::new(f64::from(width)).with_join(join).with_caps(cap);
+                        if outline(path, &style).is_none_or(|outline| outline.is_empty()) {
+                            failures.push((name, width, join, cap));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "strokes dropped: {failures:?}");
+    }
+
+    #[test]
+    fn a_finite_outline_is_left_as_kurbo_made_it() {
+        let mut path = BezPath::new();
+        path.move_to((10.0, 10.0));
+        path.curve_to((60.0, 10.0), (10.0, 60.0), (60.0, 60.0));
+        let style = Stroke::new(2.0);
+        let mut expected = StrokeCtx::default();
+        kurbo::stroke_with(&path, &style, &kurbo::StrokeOpts::default(), TOLERANCE, &mut expected);
+        assert_eq!(outline(&path, &style).as_ref(), Some(expected.output()));
+    }
+
+    /// Stroking here and filling the outline gives the pixels vello_cpu's own stroke gives.
+    #[test]
+    fn strokes_look_as_vello_draws_them() {
+        let path = Circle::new((30.0, 25.0), 17.3).to_path(0.1);
+        for transform in [Affine::IDENTITY, Affine::scale(1.7), Affine::new([0.4, 0.2, -0.3, 1.1, 5.0, 2.0])] {
+            let mut canvas = Canvas::new(100, 100);
+            canvas.set_paint(RED);
+            canvas.set_transform(transform);
+            canvas.set_stroke(Stroke::new(3.3).with_dashes(1.0, [7.0, 3.0]));
+            canvas.set_fill_rule(vello_cpu::peniko::Fill::EvenOdd);
+            canvas.stroke_path(&path);
+            assert_eq!(*canvas.fill_rule(), vello_cpu::peniko::Fill::EvenOdd, "the fill rule is put back");
+            let mut ctx = RenderContext::new(100, 100);
+            ctx.set_paint(RED);
+            ctx.set_transform(transform);
+            ctx.set_stroke(canvas.stroke().clone());
+            ctx.stroke_path(&path);
+            let (mut ours, mut theirs) = (Pixmap::new(100, 100), Pixmap::new(100, 100));
+            canvas.render_to_pixmap(&mut ours);
+            ctx.render(&mut theirs, &mut vello_cpu::Resources::new());
+            assert!(ours.data_as_u8_slice().iter().any(|v| *v != 0));
+            assert!(ours.data_as_u8_slice() == theirs.data_as_u8_slice(), "{transform:?}");
+        }
+    }
+
+    /// `width` × 8 pixels of an image of 9920 × 4 samples that turn from black to white and back at
+    /// every other sample, enlarged `zoom` times, from device pixel `left` of it.
+    fn part_of_a_wide_image(left: f64, width: u16, zoom: f64, quality: ImageQuality) -> Vec<u8> {
+        let row = (0..9920).flat_map(|i| if i % 4 < 2 { [0, 0, 0, 255] } else { [255; 4] }).collect::<Vec<u8>>();
+        let pixmap = Pixmap::from_parts(row.repeat(4), 9920, 4, PixelMetadata::new(ImageAlphaType::AlphaPremultiplied, false));
+        let sampler = ImageSampler { x_extend: Extend::Pad, y_extend: Extend::Pad, quality, alpha: 1.0 };
+        let mut canvas = Canvas::new(width, 8);
+        canvas.set_transform(Affine::translate((-left, 0.0)) * Affine::scale(zoom));
+        canvas.set_paint(Image { image: ImageSource::Pixmap(Arc::new(pixmap)), sampler });
+        canvas.fill_rect(&Rect::new(0.0, 0.0, 9920.0, 4.0));
+        let mut out = Pixmap::new(width, 8);
+        canvas.render_to_pixmap(&mut out);
+        out.data_as_u8_slice().iter().take(usize::from(width) * 4).copied().step_by(4).collect()
+    }
+
+    /// The right end of a wide part of an image looks as it does in a part that starts there: the
+    /// tiles of an enlarged scan fit together. Drawn in one go its samples were off by up to a pixel.
+    #[test]
+    fn samples_keep_their_place_far_into_a_wide_image() {
+        for (zoom, quality) in [(3.13, ImageQuality::Medium), (3.13, ImageQuality::Low), (2.07, ImageQuality::Medium)] {
+            let wide = part_of_a_wide_image(11_000.0, 2816, zoom, quality);
+            let near = part_of_a_wide_image(11_000.0 + 2688.0, 128, zoom, quality);
+            let worst = wide[2688..].iter().zip(&near).map(|(a, b)| a.abs_diff(*b)).max();
+            let limit = if quality == ImageQuality::Low { 0 } else { 20 };
+            assert!(worst <= Some(limit), "enlarged {zoom} times, {quality:?}: {worst:?} levels off");
+        }
+    }
+
+    /// The columns an image is painted in do not show, whatever the shape, the blend mode or the clip.
+    #[test]
+    fn columns_leave_no_seams() {
+        let gray = Pixmap::from_parts([90, 90, 90, 180].repeat(16), 4, 4, PixelMetadata::new(ImageAlphaType::AlphaPremultiplied, true));
+        let image = Image { image: ImageSource::Pixmap(Arc::new(gray)), sampler: ImageSampler { x_extend: Extend::Repeat, y_extend: Extend::Repeat, quality: ImageQuality::Medium, alpha: 1.0 } };
+        for blend in [vello_cpu::peniko::BlendMode::default(), vello_cpu::peniko::BlendMode::new(Mix::Multiply, Compose::SrcOver), vello_cpu::peniko::BlendMode::new(Mix::Normal, Compose::Copy)] {
+            let draw = |image: Option<&Image>| {
+                let mut canvas = Canvas::new(700, 60);
+                canvas.push_clip_path(&Circle::new((350.0, 30.0), 345.0).to_path(0.1));
+                canvas.push_layer(None, None, None);
+                canvas.set_paint(RED);
+                canvas.fill_rect(&Rect::new(0.0, 0.0, 700.0, 25.0));
+                canvas.set_blend_mode(blend);
+                canvas.set_transform(Affine::skew(0.0, 0.01));
+                match image {
+                    Some(image) => canvas.set_paint(image.clone()),
+                    // The colour of the image, not premultiplied.
+                    None => canvas.set_paint(vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new([0.5, 0.5, 0.5, 180.0 / 255.0])),
+                }
+                canvas.fill_rect(&Rect::new(3.3, 5.5, 690.7, 50.2));
+                canvas.pop_layer();
+                let mut out = Pixmap::new(700, 60);
+                canvas.render_to_pixmap(&mut out);
+                out.data_as_u8_slice().to_vec()
+            };
+            let (columns, whole) = (draw(Some(&image)), draw(None));
+            let worst = columns.iter().zip(&whole).map(|(a, b)| a.abs_diff(*b)).max();
+            assert!(worst <= Some(2), "{blend:?}: {worst:?} levels off");
+        }
+    }
 }
