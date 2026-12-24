@@ -1235,6 +1235,8 @@ link	Color	颜色
 	Rendering…	正在渲染…
 	Still rendering…	仍在渲染…
 @id	signature.typeTab	键入
+@id	colorPicker.newCaption	新
+@id	colorPicker.currentCaption	当前
 	Type your name.	请输入姓名。
 	Draw your signature.	请手写签名。
 	Choose a picture.	请选择图片。

@@ -503,7 +503,11 @@ impl Component for TipText {
     fn paint(&mut self, ui: &mut super::PaintUi<'_>, cx: &Cx<'_, Self>) {
         let mut rect: Rect = cx.content_rect;
         for run in self.words.runs() {
-            rect.min.y += ui.draw().text(rect, &run).size().y + cx.style.gap;
+            let draw = ui.draw();
+            // In a room as high as itself: a single line would stand in the middle of a higher one.
+            let height = draw.layout(&run, rect.width()).size().y;
+            draw.text(rect.with_max_y(rect.min.y + height), &run);
+            rect.min.y += height + cx.style.gap;
         }
     }
 

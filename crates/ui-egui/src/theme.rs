@@ -148,7 +148,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "icon.fill_bad": "#9c3c40",
     "icon.fill_disabled": "#38383d",
     "line.border": "#2b2b2f",
-    "line.dialog": "#5c5c65",
+    "line.dialog": "#686872",
     "line.control_edge": "#4a4a51",
     "line.divider": "#3a3a40",
     "line.focus": "#e04b56",
@@ -164,7 +164,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "surface.raised": "#2b2b2f",
     "surface.sunken": "#333337",
     "surface.shadow": "#00000070",
-    "surface.dialog_shadow": "#000000b8",
+    "surface.dialog_shadow": "#00000078",
     "text.faint": "#a2a2ac",
     "text.muted": "#b4b4bd",
     "text.normal": "#ededf0",
@@ -281,6 +281,23 @@ mod tests {
                 let ratio = craft::theme::contrast_ratio(ink, fill);
                 assert!(ratio >= 4.5, "{mode:?}: the text of {name} is {ratio:.2}");
             }
+        }
+    }
+
+    /// A dialog can be told from what it covers, which is not dimmed: its edge from its own ground, from another dialog and
+    /// from a page, and its shadow is darker than a menu's.
+    #[test]
+    fn a_dialog_stands_out_from_the_window_under_it() {
+        for (mode, resolved) in crystal() {
+            let c = &resolved.tokens.color;
+            for (ground, under) in [("another dialog", c.surface.panel), ("a card of one", c.surface.sunken), ("the canvas", c.surface.canvas)] {
+                let ratio = craft::theme::contrast_ratio(c.line.dialog, under);
+                assert!(ratio >= 1.5, "{mode:?}: a dialog's edge on {ground} is {ratio:.2}");
+            }
+            let page = craft::theme::Rgba([255; 4]);
+            let edge = [c.line.dialog, c.surface.panel].map(|side| craft::theme::contrast_ratio(side, page));
+            assert!(edge.into_iter().fold(1.0, f64::max) >= 1.9, "{mode:?}: a dialog on a page: {edge:?}");
+            assert!(c.surface.dialog_shadow.a() > c.surface.shadow.a(), "{mode:?}");
         }
     }
 
