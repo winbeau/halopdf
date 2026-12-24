@@ -8,7 +8,9 @@ use craft_ui::display::Text;
 use craft_ui::form::{Field, FieldGroup};
 use craft_ui::layout_components::{Row, Stack};
 use craft_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut};
-use craft_ui::patterns::form_dialogs::{DialogFields, DialogLayout, FieldValue, FormDialog, NumberUnit, Param, ParamDialog, ParamKind, ParamLayout, ParamRows, set_param_field};
+use craft_ui::patterns::form_dialogs::{
+    DialogFields, DialogLayout, FieldValue, FormDialog, NumberUnit, Param, ParamDialog, ParamKind, ParamLayout, ParamRows, set_param_field,
+};
 use craft_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
 use craft_ui::runtime::env::{Label, Scale, UnitKind};
 use craft_ui::testing::{Fixture, trial};
