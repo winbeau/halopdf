@@ -1,19 +1,28 @@
-//! The vello_cpu scene a page is drawn into, kept to a budget.
+//! The vello_cpu scenes a page is drawn into, kept to a budget.
 //!
 //! vello_cpu stores the coverage of every path's edges until the scene is rendered, and refers to it
 //! by an index of 31 bits: a page that paints the same content millions of times over takes gigabytes
 //! and then panics (PDFBOX-5415's map page drew one form 2^22 times). [`Canvas`] works out, before a
 //! path reaches vello_cpu, the most coverage it can store, and leaves out what does not fit.
 //!
-//! It also expands strokes itself, because kurbo gives some strokes an outline with NaN in it, which
-//! vello_cpu drops whole (see [`expand_stroke`]), and paints images in columns, because vello_cpu
-//! loses its place in a wide one (see [`COLUMN`]).
+//! A canvas is cut into columns of [`COLUMN`] pixels, each a scene of its own, as vello_cpu 0.0.8 did
+//! by itself. 0.5 works on whole rows, which costs wide pages twice:
+//! - A layer is blended across the row however small its contents are: a page with thousands of small
+//!   transparency groups took three times as long.
+//! - The place of an image's samples is added up from pixel to pixel in `f32`, and the rounding errors
+//!   with it: 2800 pixels into a row of a scan at 600 dpi they reach a third of a sample, which is a
+//!   pixel when the scan is enlarged, and the next tile of the page starts without them.
+//!
+//! The canvas also expands strokes itself, because kurbo gives some strokes an outline with NaN in it,
+//! which vello_cpu drops whole (see [`expand_stroke`]).
 
 use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape, Stroke, StrokeCtx, StrokeOpts};
-use vello_cpu::peniko::{BlendMode, Fill};
-use vello_cpu::{Mask, PaintType, Pixmap, PixmapMut, RenderContext, RenderSettings, Resources};
+use std::rc::Rc;
+use vello_cpu::color::palette::css::BLACK;
+use vello_cpu::peniko::{BlendMode, Compose, Fill};
+use vello_cpu::{PaintType, Pixmap, PixmapMut, RasterizerSettings, RenderContext, RenderSettings, Resources, TargetInit};
 
-/// The most coverage values a scene keeps: vello_cpu's index reaches 2^31, and the rest is left for
+/// The most coverage values a canvas keeps: vello_cpu's index reaches 2^31, and the rest is left for
 /// what [`Canvas`] cannot foresee (a flattened curve may stray over a tile's border).
 const MAX_COVERAGE: usize = 3 << 29;
 
@@ -25,13 +34,8 @@ const TILE_VALUES: usize = 16;
 /// so the budget ends at 12 million paths: they take less memory than the coverage it allows does.
 const PATH_COST: usize = 128;
 
-/// The width of the columns images are painted in, in tiles: 256 pixels.
-///
-/// vello_cpu finds the first sample of a row and then adds the step from pixel to pixel in `f32`, so
-/// the rounding errors add up: 2800 pixels into a row of a scan at 600 dpi they reach a third of a
-/// sample, which is a pixel when the scan is enlarged, and the next tile of the page starts without
-/// them. In a column the row starts anew. (vello_cpu 0.0.8 painted everything in such columns.)
-const COLUMN: usize = 64;
+/// The width of a column in pixels, a whole number of tiles.
+const COLUMN: u16 = 256;
 
 /// How far, in pixels, a point may be from where vello_cpu puts it (it rounds to `f32`).
 const NUDGE: f64 = 0.01;
@@ -39,41 +43,126 @@ const NUDGE: f64 = 0.01;
 /// vello_cpu's flattening tolerance, in pixels.
 const TOLERANCE: f64 = 0.25;
 
-/// A vello_cpu scene that keeps to a budget of coverage values. Its methods are those of
-/// [`RenderContext`] with the same names.
+/// A drawing surface over vello_cpu that keeps to a budget of coverage values. Its methods are those
+/// of [`RenderContext`] with the same names.
 #[doc(hidden)]
 #[derive(Debug)]
 pub struct Canvas {
-    ctx: RenderContext,
+    width: u16,
+    height: u16,
+    /// The scenes, from left to right; each is made when something is first drawn into it.
+    columns: Vec<Option<Column>>,
+    state: State,
     strokes: StrokeCtx,
-    /// The clip paths in force, each cut to the ones before it.
-    clips: Vec<Extent>,
-    /// The most coverage the scene's paths can have stored, and [`PATH_COST`] for each.
+    clips: Vec<Clip>,
+    /// How many clips were pushed so far, to tell them apart.
+    clips_pushed: u64,
+    layers: Vec<Layer>,
+    /// The most coverage the canvas's paths can have stored, and [`PATH_COST`] for each.
     coverage: usize,
     max_coverage: usize,
     coverage_full: bool,
 }
 
+/// One column: a scene, and how far it has followed the canvas. It catches up when it is drawn into.
+#[derive(Debug)]
+struct Column {
+    ctx: RenderContext,
+    /// The clips and layers that were pushed onto the scene and not popped.
+    clips: Vec<u64>,
+    layers: usize,
+}
+
+/// What paths are painted with.
+#[derive(Clone, Debug)]
+struct State {
+    paint: PaintType,
+    paint_transform: Affine,
+    transform: Affine,
+    stroke: Stroke,
+    fill_rule: Fill,
+    blend_mode: BlendMode,
+    mask: Option<Mask>,
+    aliasing_threshold: Option<u8>,
+}
+
+#[derive(Debug)]
+struct Clip {
+    id: u64,
+    path: ClipPath,
+    /// What is left of it within the clips before it.
+    extent: Extent,
+}
+
+#[derive(Debug)]
+struct ClipPath {
+    path: BezPath,
+    transform: Affine,
+    fill_rule: Fill,
+    aliasing_threshold: Option<u8>,
+}
+
+#[derive(Debug)]
+struct Layer {
+    clip: Option<ClipPath>,
+    blend_mode: BlendMode,
+    opacity: f32,
+    mask: Option<Mask>,
+    /// The first and last column it reaches: what is drawn into others is cut away by its clip.
+    columns: (usize, usize),
+}
+
+/// A mask as large as its canvas, in columns like it.
+#[derive(Clone, Debug)]
+pub(crate) struct Mask(Rc<[vello_cpu::Mask]>);
+
+impl From<vello_cpu::Mask> for Mask {
+    fn from(mask: vello_cpu::Mask) -> Self {
+        let (width, height) = (mask.width(), mask.height());
+        if width <= COLUMN {
+            return Self([mask].into());
+        }
+        let columns = (0..width).step_by(usize::from(COLUMN)).map(|x0| {
+            let x1 = x0.saturating_add(COLUMN).min(width);
+            let values = (0..height).flat_map(|y| (x0..x1).map(move |x| (x, y))).map(|(x, y)| mask.sample(x, y)).collect();
+            vello_cpu::Mask::from_parts(values, x1 - x0, height)
+        });
+        Self(columns.collect())
+    }
+}
+
+/// What is filled.
+#[derive(Clone, Copy)]
+enum Filled<'a> {
+    Path(&'a BezPath),
+    Rect(&'a Rect),
+}
+
 impl Canvas {
-    /// An empty scene of `width` × `height` pixels.
+    /// An empty canvas of `width` × `height` pixels.
     pub fn new(width: u16, height: u16) -> Self {
         Self {
-            ctx: RenderContext::new_with(width, height, RenderSettings { num_threads: 0, ..RenderSettings::default() }),
+            width,
+            height,
+            columns: (0..width.div_ceil(COLUMN)).map(|_| None).collect(),
+            state: State::default(),
             strokes: StrokeCtx::default(),
             clips: Vec::new(),
+            clips_pushed: 0,
+            layers: Vec::new(),
             coverage: 0,
             max_coverage: MAX_COVERAGE,
             coverage_full: false,
         }
     }
 
-    /// Keeps the scene to `max` coverage values, or to [`MAX_COVERAGE`] if that is less.
+    /// Keeps the canvas to `max` coverage values, or to [`MAX_COVERAGE`] if that is less.
     /// Kept across [`reset`](Self::reset).
     pub fn set_max_coverage(&mut self, max: usize) {
         self.max_coverage = max.min(MAX_COVERAGE);
     }
 
-    /// Whether paths were left out of the scene because its coverage was full.
+    /// Whether paths were left out because the canvas's coverage was full.
     pub fn coverage_full(&self) -> bool {
         self.coverage_full
     }
@@ -81,7 +170,7 @@ impl Canvas {
     /// Whether there is room for one more path, which covers at most the whole canvas (twice, to be
     /// safe). Once there isn't, every later path is left out too.
     fn has_room(&mut self) -> bool {
-        let surface = usize::from(self.ctx.width()) * usize::from(self.ctx.height());
+        let surface = usize::from(self.width) * usize::from(self.height);
         let room = self.coverage.saturating_add(surface.saturating_mul(2)) < self.max_coverage;
         self.coverage_full |= !room;
         room
@@ -89,51 +178,107 @@ impl Canvas {
 
     /// The part of the canvas `path` can store coverage in, or `None` when it paints no pixel.
     fn painted(&self, path: &BezPath) -> Option<Extent> {
-        let extent = Extent::of(path, *self.ctx.transform(), self.ctx.width(), self.ctx.height())?;
+        let extent = Extent::of(path, self.state.transform, self.width, self.height)?;
         match self.clips.last() {
-            Some(clip) => extent.within(clip),
+            Some(clip) => extent.within(&clip.extent),
             None => Some(extent),
         }
     }
 
+    /// The first and last column that `extent` and every open layer reach, if there are any.
+    fn reach(&self, extent: &Extent) -> Option<(usize, usize)> {
+        let column = usize::from(COLUMN) / TILE as usize;
+        let (first, last) = self.layers.last().map_or((0, self.columns.len().checked_sub(1)?), |layer| layer.columns);
+        let (first, last) = (first.max(extent.x0 / column), last.min(extent.x1.saturating_sub(1) / column));
+        (first <= last).then_some((first, last))
+    }
+
     /// Fills `path` with the current paint and fill rule.
     pub fn fill_path(&mut self, path: &BezPath) {
-        if self.has_room()
-            && let Some(extent) = self.painted(path)
-        {
-            self.draw(extent, |ctx| ctx.fill_path(path));
-        }
+        self.fill(path, Filled::Path(path));
     }
 
     /// Fills `rect` with the current paint.
     pub fn fill_rect(&mut self, rect: &Rect) {
-        if self.has_room()
-            && let Some(extent) = self.painted(&rect.to_path(TOLERANCE))
-        {
-            self.draw(extent, |ctx| ctx.fill_rect(rect));
+        self.fill(&rect.to_path(TOLERANCE), Filled::Rect(rect));
+    }
+
+    /// Fills `filled`, whose outline is `path`.
+    fn fill(&mut self, path: &BezPath, filled: Filled<'_>) {
+        if !self.has_room() {
+            return;
+        }
+        let Some(extent) = self.painted(path) else { return };
+        let Some((first, last)) = self.reach(&extent) else { return };
+        for index in first..=last {
+            let part = if first == last { Some(extent) } else { self.part(path, index) };
+            let Some(part) = part else { continue };
+            self.coverage += PATH_COST + part.values();
+            let Some(column) = self.column(index) else { continue };
+            match filled {
+                Filled::Path(path) => column.ctx.fill_path(path),
+                Filled::Rect(rect) => column.ctx.fill_rect(rect),
+            }
         }
     }
 
-    /// Draws with `fill`, which covers `extent`: an image in columns, anything else at once.
-    fn draw(&mut self, extent: Extent, fill: impl Fn(&mut RenderContext)) {
-        let columns = extent.x0 / COLUMN..=(extent.x1 - 1) / COLUMN;
-        if columns.start() == columns.end() || !matches!(self.ctx.paint(), PaintType::Image(_)) {
-            self.coverage += PATH_COST + extent.values();
-            fill(&mut self.ctx);
-            return;
+    /// What `path` can store coverage in within one column.
+    fn part(&self, path: &BezPath, index: usize) -> Option<Extent> {
+        let (left, width) = self.span(index);
+        let extent = Extent::of(path, Affine::translate((-f64::from(left), 0.0)) * self.state.transform, width, self.height)?;
+        match self.clips.last() {
+            Some(clip) => extent.within(&clip.extent.moved_left(usize::from(left) / TILE as usize)),
+            None => Some(extent),
         }
-        let transform = *self.ctx.transform();
-        for column in columns {
-            let (x0, x1) = (column * COLUMN, (column + 1) * COLUMN);
-            // vello_cpu stores the right edge of a rectangle that ends between tiles in the next one.
-            let clip = Extent { x0, y0: 0, x1: x1 + 1, y1: usize::MAX, edges: 0, rectangle: true };
-            self.coverage += PATH_COST + extent.within(&clip).map_or(0, |part| part.values());
-            self.ctx.set_transform(Affine::IDENTITY);
-            self.ctx.push_clip_rect(&Rect::new(x0 as f64 * TILE, 0.0, x1 as f64 * TILE, f64::from(self.ctx.height())));
-            self.ctx.set_transform(transform);
-            fill(&mut self.ctx);
-            self.ctx.pop_clip();
+    }
+
+    /// Where the column `index` starts, and its width.
+    fn span(&self, index: usize) -> (u16, u16) {
+        // There are columns up to the canvas's width, so this fits.
+        let left = (index * usize::from(COLUMN)) as u16;
+        (left, COLUMN.min(self.width.saturating_sub(left)))
+    }
+
+    /// The column `index`, with the clips, layers and state of the canvas.
+    fn column(&mut self, index: usize) -> Option<&mut Column> {
+        let (left, width) = self.span(index);
+        let column = self.columns.get_mut(index)?.get_or_insert_with(|| Column {
+            ctx: RenderContext::new_with(width, self.height, RenderSettings { num_threads: 0, ..RenderSettings::default() }),
+            clips: Vec::new(),
+            layers: 0,
+        });
+        let shift = Affine::translate((-f64::from(left), 0.0));
+        let kept = column.clips.iter().zip(&self.clips).take_while(|(id, clip)| **id == clip.id).count();
+        for _ in kept..column.clips.len() {
+            column.ctx.pop_clip();
         }
+        column.clips.truncate(kept);
+        for clip in self.clips.iter().skip(kept) {
+            clip.path.set(&mut column.ctx, shift);
+            column.ctx.push_clip_path(&clip.path.path);
+            column.clips.push(clip.id);
+        }
+        // After the clips: they cut the clip a layer has.
+        while let Some(layer) = self.layers.get(column.layers) {
+            if let Some(clip) = &layer.clip {
+                clip.set(&mut column.ctx, shift);
+            }
+            let mask = layer.mask.as_ref().and_then(|mask| mask.0.get(index)).cloned();
+            column.ctx.push_layer(layer.clip.as_ref().map(|clip| &clip.path), Some(layer.blend_mode), Some(layer.opacity), mask, None);
+            column.layers += 1;
+        }
+        let State { paint, paint_transform, transform, stroke: _, fill_rule, blend_mode, mask, aliasing_threshold } = &self.state;
+        column.ctx.set_paint(paint.clone());
+        column.ctx.set_paint_transform(*paint_transform);
+        column.ctx.set_transform(shift * *transform);
+        column.ctx.set_fill_rule(*fill_rule);
+        column.ctx.set_blend_mode(*blend_mode);
+        column.ctx.set_aliasing_threshold(*aliasing_threshold);
+        match mask.as_ref().and_then(|mask| mask.0.get(index)) {
+            Some(mask) => column.ctx.set_mask(mask.clone()),
+            None => column.ctx.reset_mask(),
+        }
+        Some(column)
     }
 
     /// Strokes `path` with the current paint and stroke.
@@ -141,131 +286,181 @@ impl Canvas {
         if !self.has_room() {
             return;
         }
-        let [a, _, _, d, _, _] = self.ctx.transform().as_coeffs();
+        let [a, _, _, d, _, _] = self.state.transform.as_coeffs();
         // As vello_cpu works it out.
         let tolerance = TOLERANCE / a.abs().max(d.abs()).max(1.0);
         let mut strokes = std::mem::take(&mut self.strokes);
-        expand_stroke(path, self.ctx.stroke(), tolerance, &mut strokes);
-        let rule = *self.ctx.fill_rule();
-        self.ctx.set_fill_rule(Fill::NonZero);
+        expand_stroke(path, &self.state.stroke, tolerance, &mut strokes);
+        let rule = std::mem::replace(&mut self.state.fill_rule, Fill::NonZero);
         self.fill_path(strokes.output());
-        self.ctx.set_fill_rule(rule);
+        self.state.fill_rule = rule;
         self.strokes = strokes;
+    }
+
+    /// `path` as a clip, with the current transform and fill rule.
+    fn clip_path(&self, path: &BezPath) -> ClipPath {
+        let State { transform, fill_rule, aliasing_threshold, .. } = self.state;
+        ClipPath { path: path.clone(), transform, fill_rule, aliasing_threshold }
     }
 
     /// Cuts what is painted from here to [`pop_clip_path`](Self::pop_clip_path) to `path`.
     pub fn push_clip_path(&mut self, path: &BezPath) {
-        self.clips.push(self.painted(path).unwrap_or(Extent::NOTHING));
-        self.ctx.push_clip_path(path);
+        self.clips_pushed += 1;
+        let extent = self.painted(path).unwrap_or(Extent::NOTHING);
+        self.clips.push(Clip { id: self.clips_pushed, path: self.clip_path(path), extent });
     }
 
     /// Ends the last clip path.
     pub fn pop_clip_path(&mut self) {
-        if self.clips.pop().is_some() {
-            self.ctx.pop_clip();
-        }
+        self.clips.pop();
     }
 
-    /// Starts a layer cut to `clip`. Without room for the clip the layer goes unclipped: nothing can
+    /// Starts a layer cut to `path`. Without room for the clip the layer goes unclipped: nothing can
     /// be drawn into it any more either.
-    pub fn push_clip_layer(&mut self, clip: &BezPath) {
-        if self.has_room() {
-            self.coverage += PATH_COST + self.painted(clip).map_or(0, |extent| extent.values());
-            self.ctx.push_clip_layer(clip);
-        } else {
+    pub fn push_clip_layer(&mut self, path: &BezPath) {
+        if !self.has_room() {
             self.push_layer(None, None, None);
+            return;
+        }
+        let painted = self.painted(path);
+        // Nothing drawn into a layer without columns is painted.
+        let columns = painted.and_then(|extent| self.reach(&extent)).unwrap_or((1, 0));
+        self.layers.push(Layer { clip: Some(self.clip_path(path)), blend_mode: BlendMode::default(), opacity: 1.0, mask: None, columns });
+        // The clips in force now cut the layer's own, so the columns take it before there are others.
+        for index in columns.0..=columns.1 {
+            self.coverage += PATH_COST + self.part(path, index).map_or(0, |part| part.values());
+            self.column(index);
         }
     }
 
     /// Starts a layer.
-    pub fn push_layer(&mut self, blend_mode: Option<BlendMode>, opacity: Option<f32>, mask: Option<Mask>) {
-        self.ctx.push_layer(None, blend_mode, opacity, mask, None);
+    pub(crate) fn push_layer(&mut self, blend_mode: Option<BlendMode>, opacity: Option<f32>, mask: Option<Mask>) {
+        let columns = self.layers.last().map_or((0, self.columns.len().saturating_sub(1)), |layer| layer.columns);
+        let blend_mode = blend_mode.unwrap_or_default();
+        self.layers.push(Layer { clip: None, blend_mode, opacity: opacity.unwrap_or(1.0), mask, columns });
+        // Other modes change what is under the layer even where nothing is drawn into it.
+        if !matches!(blend_mode.compose, Compose::SrcOver | Compose::DestOut) {
+            for index in columns.0..=columns.1 {
+                self.column(index);
+            }
+        }
     }
 
     /// Ends the last layer.
     pub fn pop_layer(&mut self) {
-        self.ctx.pop_layer();
+        if self.layers.pop().is_some() {
+            for column in self.columns.iter_mut().flatten().filter(|column| column.layers > self.layers.len()) {
+                column.ctx.pop_layer();
+                column.layers -= 1;
+            }
+        }
     }
 
-    /// Empties the scene and puts back the initial state.
+    /// Empties the canvas and puts back the initial state.
     pub fn reset(&mut self) {
-        self.ctx.reset();
-        self.clips.clear();
-        self.coverage = 0;
-        self.coverage_full = false;
+        *self = Self { max_coverage: self.max_coverage, ..Self::new(self.width, self.height) };
     }
 
-    /// Draws the scene into `pixmap`, replacing what it held.
+    /// Draws the canvas into `pixmap`, which has its size, replacing what it held.
     pub fn render_to_pixmap(&self, pixmap: &mut Pixmap) {
-        self.ctx.render(pixmap, &mut Resources::new());
+        self.render_to_buffer(pixmap.data_as_u8_slice_mut());
     }
 
-    /// Draws the scene into rows of premultiplied RGBA8 pixels of the canvas's size, replacing what they held.
+    /// Draws the canvas into rows of premultiplied RGBA8 pixels of its size, replacing what they held.
     /// A buffer of another length is left alone.
     pub fn render_to_buffer(&self, buffer: &mut [u8]) {
-        if let Some(target) = PixmapMut::new(self.ctx.width(), self.ctx.height(), buffer) {
-            self.ctx.render(target, &mut Resources::new());
+        if buffer.len() != usize::from(self.width) * usize::from(self.height) * 4 {
+            return;
+        }
+        buffer.fill(0);
+        for (index, column) in self.columns.iter().enumerate() {
+            let (Some(column), Some(target)) = (column, PixmapMut::new(self.width, self.height, &mut *buffer)) else { continue };
+            // The columns share the buffer, so none may clear it: over nothing each leaves its own pixels.
+            let settings =
+                RasterizerSettings { target_init: TargetInit::SrcOver, offset: (i32::from(self.span(index).0), 0), ..RasterizerSettings::default() };
+            column.ctx.render_with(target, &mut Resources::new(), settings);
         }
     }
 
     pub(crate) fn width(&self) -> u16 {
-        self.ctx.width()
+        self.width
     }
 
     pub(crate) fn height(&self) -> u16 {
-        self.ctx.height()
+        self.height
     }
 
     /// Sets what paths are painted with.
     pub fn set_paint(&mut self, paint: impl Into<PaintType>) {
-        self.ctx.set_paint(paint);
+        self.state.paint = paint.into();
     }
 
     pub(crate) fn set_paint_transform(&mut self, transform: Affine) {
-        self.ctx.set_paint_transform(transform);
+        self.state.paint_transform = transform;
     }
 
     pub(crate) fn transform(&self) -> &Affine {
-        self.ctx.transform()
+        &self.state.transform
     }
 
     pub(crate) fn set_transform(&mut self, transform: Affine) {
-        self.ctx.set_transform(transform);
+        self.state.transform = transform;
     }
 
     pub(crate) fn stroke(&self) -> &Stroke {
-        self.ctx.stroke()
+        &self.state.stroke
     }
 
     pub(crate) fn set_stroke(&mut self, stroke: Stroke) {
-        self.ctx.set_stroke(stroke);
+        self.state.stroke = stroke;
     }
 
     pub(crate) fn fill_rule(&self) -> &Fill {
-        self.ctx.fill_rule()
+        &self.state.fill_rule
     }
 
     pub(crate) fn set_fill_rule(&mut self, rule: Fill) {
-        self.ctx.set_fill_rule(rule);
+        self.state.fill_rule = rule;
     }
 
     pub(crate) fn blend_mode(&self) -> BlendMode {
-        self.ctx.blend_mode()
+        self.state.blend_mode
     }
 
     pub(crate) fn set_blend_mode(&mut self, mode: BlendMode) {
-        self.ctx.set_blend_mode(mode);
+        self.state.blend_mode = mode;
     }
 
     pub(crate) fn set_mask(&mut self, mask: Option<Mask>) {
-        match mask {
-            Some(mask) => self.ctx.set_mask(mask),
-            None => self.ctx.reset_mask(),
-        }
+        self.state.mask = mask;
     }
 
     pub(crate) fn set_aliasing_threshold(&mut self, threshold: Option<u8>) {
-        self.ctx.set_aliasing_threshold(threshold);
+        self.state.aliasing_threshold = threshold;
+    }
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            paint: BLACK.into(),
+            paint_transform: Affine::IDENTITY,
+            transform: Affine::IDENTITY,
+            stroke: Stroke::default(),
+            fill_rule: Fill::NonZero,
+            blend_mode: BlendMode::default(),
+            mask: None,
+            aliasing_threshold: None,
+        }
+    }
+}
+
+impl ClipPath {
+    /// Sets what `ctx` reads of a clip path besides its outline.
+    fn set(&self, ctx: &mut RenderContext, shift: Affine) {
+        ctx.set_transform(shift * self.transform);
+        ctx.set_fill_rule(self.fill_rule);
+        ctx.set_aliasing_threshold(self.aliasing_threshold);
     }
 }
 
@@ -333,7 +528,7 @@ impl Extent {
         // vello_cpu decides what a path with an endless coordinate covers: anything up to the canvas.
         let bounds = if finite { bounds } else { Rect::new(0.0, 0.0, width, height) };
         // A path without points has the empty box it started with.
-        let on_canvas = bounds.x0 < width + 1.0 && bounds.x1 > -1.0 && bounds.y0 < height + 1.0 && bounds.y1 > -1.0;
+        let on_canvas = bounds.x0 < width && bounds.x1 > 0.0 && bounds.y0 < height && bounds.y1 > 0.0;
         if !(on_canvas && bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0) {
             return None;
         }
@@ -373,6 +568,11 @@ impl Extent {
             clip.edges
         };
         Some(Self { edges: common.edges.saturating_add(clip_edges), rectangle: false, ..common }.settled())
+    }
+
+    /// The same `columns` tiles further left: what is left of the origin is cut off.
+    fn moved_left(self, columns: usize) -> Self {
+        Self { x0: self.x0.saturating_sub(columns), x1: self.x1.saturating_sub(columns), ..self }
     }
 
     /// The most coverage values the path can store.
@@ -534,23 +734,25 @@ mod tests {
         }
     }
 
-    fn stored(ctx: &RenderContext) -> usize {
+    fn stored(canvas: &Canvas) -> usize {
         let mut stored = Stored::default();
-        write!(stored, "{ctx:?}").expect("counting does not fail");
+        for column in canvas.columns.iter().flatten() {
+            write!(stored, "{:?}", column.ctx).expect("counting does not fail");
+        }
         stored.count
     }
 
     #[test]
     fn stored_coverage_is_counted_from_the_debug_output() {
         let mut canvas = Canvas::new(100, 100);
-        assert_eq!(stored(&canvas.ctx), 0);
+        assert_eq!(stored(&canvas), 0);
         // One tile, then the 4 + 4 + 2 + 2 tiles around a square of 4 × 4.
         canvas.fill_rect(&Rect::new(1.0, 1.0, 2.0, 2.0));
-        assert_eq!(stored(&canvas.ctx), 16);
+        assert_eq!(stored(&canvas), 16);
         canvas.fill_rect(&Rect::new(1.0, 1.0, 15.0, 15.0));
-        assert_eq!(stored(&canvas.ctx), 16 * 13);
+        assert_eq!(stored(&canvas), 16 * 13);
         canvas.push_clip_path(&Rect::new(0.0, 0.0, 8.0, 8.0).to_path(0.1));
-        assert_eq!(stored(&canvas.ctx), 16 * 13, "a clip path is not part of the scene");
+        assert_eq!(stored(&canvas), 16 * 13, "a clip path is not part of the scene");
     }
 
     /// Numbers that look random and are the same every time.
@@ -603,7 +805,8 @@ mod tests {
         let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
         let mut kept = 0;
         for round in 0..20_000 {
-            let size = 1 + dice.below(200) as i32;
+            let largest = [200, 700][dice.below(2) as usize];
+            let size = 1 + dice.below(largest) as i32;
             let mut canvas = Canvas::new(size as u16, 1 + dice.below(200) as u16);
             canvas.set_paint(RED);
             for _ in 0..dice.below(3) {
@@ -631,8 +834,8 @@ mod tests {
                 1 => canvas.fill_rect(&path.bounding_box()),
                 _ => canvas.fill_path(&path),
             }
-            let stored = stored(&canvas.ctx);
-            let worked_out = canvas.coverage.saturating_sub(PATH_COST);
+            let stored = stored(&canvas);
+            let worked_out = canvas.coverage - PATH_COST * canvas.columns.iter().flatten().count();
             assert!(stored <= worked_out, "round {round}: {stored} values stored, {worked_out} worked out for {path:?}");
             kept += stored;
         }
@@ -656,7 +859,7 @@ mod tests {
             canvas.set_transform(Affine::IDENTITY);
             canvas.fill_rect(&Rect::new(20.0, f64::from(line) * 21.7 + 46.3, 960.0, f64::from(line) * 21.7 + 47.1));
         }
-        let (stored, worked_out) = (stored(&canvas.ctx), canvas.coverage - 60 * 71 * PATH_COST);
+        let (stored, worked_out) = (stored(&canvas), canvas.coverage - 60 * 71 * PATH_COST);
         assert!(stored <= worked_out && worked_out < 2 * stored, "{worked_out} values worked out for {stored}");
     }
 
@@ -704,7 +907,7 @@ mod tests {
         canvas.coverage = MAX_COVERAGE - 1;
         canvas.fill_rect(&Rect::new(1.0, 1.0, 5.0, 5.0));
         assert!(canvas.coverage_full());
-        assert_eq!(stored(&canvas.ctx), 0, "the path is left out");
+        assert_eq!(stored(&canvas), 0, "the path is left out");
         // The index still reaches past what the last path may add, on the largest canvas pages are drawn on.
         assert!(MAX_COVERAGE + 8192 * 8192 < 1 << 31);
     }

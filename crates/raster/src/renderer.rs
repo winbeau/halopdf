@@ -1,4 +1,4 @@
-use crate::canvas::Canvas;
+use crate::canvas::{Canvas, Mask};
 use crate::{ColorReplacement, RenderCache};
 use halopdf_interpret::color::Color;
 use halopdf_interpret::encode::EncodedShadingPattern;
@@ -18,7 +18,7 @@ use vello_cpu::color::DynamicColor;
 use vello_cpu::color::palette::css::BLACK;
 use vello_cpu::color::{AlphaColor, PremulRgba8, Srgb};
 use vello_cpu::peniko::{ColorStop, Compose, Fill, Gradient, ImageAlphaType, ImageQuality, ImageSampler, Mix};
-use vello_cpu::{Image, ImageSource, Mask, PaintType, PixelMetadata, Pixmap, peniko};
+use vello_cpu::{Image, ImageSource, PaintType, PixelMetadata, Pixmap, peniko};
 
 /// PdfCraft patch: largest image drawn, in pixels (2^28 ≈ 268 MP, well above real page images).
 const MAX_IMAGE_PIXELS: u64 = 1 << 28;
@@ -1082,7 +1082,7 @@ impl Renderer {
             // values between alpha_data and rgb_data don't match, which they do here.
             renderer.draw_image(rgb_data, Some(alpha_data));
             renderer.ctx.render_to_pixmap(&mut mask_pix);
-            Mask::new_alpha(&mask_pix)
+            vello_cpu::Mask::new_alpha(&mask_pix).into()
         };
 
         self.ctx.push_layer(None, None, Some(mask));
@@ -2489,8 +2489,8 @@ fn draw_soft_mask(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -
         renderer.ctx.render_to_pixmap(&mut pix);
 
         match mask.mask_type() {
-            MaskType::Luminosity => Mask::new_luminance(&pix),
-            MaskType::Alpha => Mask::new_alpha(&pix),
+            MaskType::Luminosity => vello_cpu::Mask::new_luminance(&pix),
+            MaskType::Alpha => vello_cpu::Mask::new_alpha(&pix),
         }
     };
 
@@ -2503,10 +2503,10 @@ fn draw_soft_mask(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -
             }
         }
 
-        rendered_mask = Mask::from_parts(map, rendered_mask.width(), rendered_mask.height());
+        rendered_mask = vello_cpu::Mask::from_parts(map, rendered_mask.width(), rendered_mask.height());
     }
 
-    rendered_mask
+    rendered_mask.into()
 }
 
 /// Craft patch (CMYK masks): a luminosity mask whose group is DeviceCMYK. ISO 32000-2 §11.6.5.2
@@ -2514,7 +2514,7 @@ fn draw_soft_mask(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -
 /// `1 - min(1, 0.3c + 0.59m + 0.11y + k)`. Taken from the colors as drawn, through the CMYK profile, K 100%
 /// would leave about a tenth of the masked object visible. So each process ink's plate of the
 /// group is drawn over the backdrop's film, and the formula is applied to the four tints.
-fn cmyk_luminosity(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -> Mask {
+fn cmyk_luminosity(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -> vello_cpu::Mask {
     let backdrop = mask.background_color();
     let pixels = usize::from(width) * usize::from(height);
     let mut ink = vec![0.0_f32; pixels];
@@ -2536,7 +2536,7 @@ fn cmyk_luminosity(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) 
         }
     }
     let values = ink.into_iter().map(|sum| ((1.0 - sum.min(1.0)) * 255.0 + 0.5) as u8).collect();
-    Mask::from_parts(values, width, height)
+    vello_cpu::Mask::from_parts(values, width, height)
 }
 
 pub(crate) fn max_factor(transform: &Affine) -> f32 {
