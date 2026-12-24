@@ -109,7 +109,8 @@ copy of 0.0.8 with five patches (vello_common and vello_cpu in `vendor/`, last i
 | A stroke whose outline kurbo gives a NaN is stroked again with its nearly straight curves as lines (#4907) | `expand_stroke` in `canvas.rs`; tests there and `stroke_degenerate_cubic` |
 | The same for a cubic whose second control point is its end point | `expand_stroke`; tests there and `stroke_zero_end_tangent` |
 
-`Canvas` also cuts the page into columns, for what 0.5 does worse than 0.0.8; the comment at the top of `canvas.rs` says why.
+`Canvas` also cuts the page into cells, for what 0.5 does worse than 0.0.8 (small layers on a wide page, the place of an image's
+samples), and keeps points off the side of a cell, where 0.5 can fail; the comments in `canvas.rs` say why.
 
 ## Clipping-only text reporting (#3109 / #3116)
 

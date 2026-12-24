@@ -61,7 +61,8 @@
 
 **vello 换官方 0.5（2026-12-24）**：`vendor/vello_cpu`、`vendor/vello_common` 和根 `Cargo.toml` 里它们的 `[patch.crates-io]` 已去掉。
 原来的补丁有的官方已修，有的移到 `crates/raster/src/canvas.rs`，对照表在 `crates/raster/CHANGES.md` 的 vello_cpu 一节。
-0.5 比 0.0.8 差的一点也在 `canvas.rs` 里绕开：它按整行合成图层、累加图片的采样位置，所以我们把画布切成 256 像素宽的竖条。
+0.5 比 0.0.8 差的地方也在 `canvas.rs` 里绕开：它按整行合成图层、累加图片的采样位置，所以我们把画布切成 512×512 像素的格子；
+起点正好落在场景右边线上的短线会让它在裁剪时越界，所以把这样的路径挪开千分之一像素。
 比较结果见 [t2-evaluation.md](t2-evaluation.md) 末尾。
 
 **第一步只做评估，结果先交给主会话**
