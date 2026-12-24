@@ -1,1 +1,5 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/edit::test::it	letters_stay::a_row_without_room_goes_on_below_and_no_letter_changes	Words without room in a row go on in the next row now, as in Word; replaced by the tests of shared_rows.rs
+crates/engine::lib::halopdf_engine	find_replace::tests::a_character_the_font_cannot_draw_is_skipped_and_counted	Replace all takes a missing character from another font, as typing does; replaced by a_character_the_font_cannot_draw_comes_from_another_one
+crates/engine::lib::halopdf_engine	find_replace::tests::a_character_the_font_cannot_draw_is_skipped_in_a_paragraph_of_several_runs	As above, in a paragraph of several runs; replaced by the test of the same name with comes_from_another_one
+crates/engine::lib::halopdf_engine	find_replace::tests::a_replacement_outside_the_fonts_encoding_is_reported_and_changes_nothing	As above; replaced by a_replacement_no_font_can_draw_is_reported_and_changes_nothing

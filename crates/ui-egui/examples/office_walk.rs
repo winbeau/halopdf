@@ -182,7 +182,7 @@ fn on_page(h: &App, text: &str) -> Result<Vec<Pos2>, String> {
     let view = app.views.get(index).ok_or("no document is in front")?;
     let rect = view.page_screen_rect(page).ok_or("the page isn't on screen")?;
     let width = app.session.get(view.id).and_then(|doc| doc.info.pages.get(page)).ok_or("no such page")?.width;
-    Ok(places.chunks_exact(2).map(|at| rect.min + vec2(at[0], at[1]) * (rect.width() / width)).collect())
+    Ok(places.as_chunks::<2>().0.iter().map(|at| rect.min + vec2(at[0], at[1]) * (rect.width() / width)).collect())
 }
 
 struct Found {
@@ -253,10 +253,10 @@ fn key(text: &str) -> Result<(Modifiers, egui::Key), String> {
     let (mut modifiers, mut key) = (Modifiers::NONE, None);
     for part in text.split('+') {
         match part {
-            "cmd" => modifiers = modifiers | Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE },
-            "shift" => modifiers = modifiers | Modifiers::SHIFT,
-            "alt" => modifiers = modifiers | Modifiers::ALT,
-            "ctrl" => modifiers = modifiers | Modifiers::CTRL,
+            "cmd" => modifiers |= Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE },
+            "shift" => modifiers |= Modifiers::SHIFT,
+            "alt" => modifiers |= Modifiers::ALT,
+            "ctrl" => modifiers |= Modifiers::CTRL,
             "esc" => key = Some(egui::Key::Escape),
             "left" => key = Some(egui::Key::ArrowLeft),
             "right" => key = Some(egui::Key::ArrowRight),
@@ -360,7 +360,11 @@ impl Walk {
                 return Ok(on && verb != "page-hover");
             }
             "page-drag" | "drag" => {
-                let ends = if verb == "drag" { numbers(what)?.chunks_exact(2).map(|p| Pos2::new(p[0], p[1])).collect() } else { on_page(h, what)? };
+                let ends = if verb == "drag" {
+                    numbers(what)?.as_chunks::<2>().0.iter().map(|p| Pos2::new(p[0], p[1])).collect()
+                } else {
+                    on_page(h, what)?
+                };
                 let [from, to] = ends[..] else { return Err("x,y,x,y".into()) };
                 self.drag(h, from, to);
                 return Ok(on);

@@ -6176,6 +6176,25 @@ fn ordinary_paragraph_drag_respects_rotations_crop_and_user_unit() {
     }
 }
 
+/// The words of a scan lie unseen over their picture. A drag over them used to take them away from it, which nothing on the
+/// page showed: from then on they were found and copied elsewhere. It opens them instead.
+#[test]
+fn a_drag_over_recognized_words_leaves_them_on_their_picture() {
+    let content = "BT 3 Tr /F1 12 Tf 60 400 Td (Recognized words) Tj ET";
+    let mut h = paragraph_drag_harness(paragraph_drag_fixture(content, 0, 1), 0);
+    let before = dragged_paragraphs(&h);
+    assert!(before[0].invisible);
+    let (from, to) = paragraph_drag_points(&h, "Recognized words", [40.0, -60.0]);
+    h.hover_at(from);
+    h.run_steps(3);
+    assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::Text, "nothing offers to move them");
+    drag(&mut h, from, to);
+    let doc = &h.state().session.docs()[0];
+    assert_eq!((doc.can_undo(), doc.dirty), (None, false));
+    assert_dragged_paragraphs(&dragged_paragraphs(&h), &before);
+    assert_eq!(h.state().views[0].session.line_editor.as_ref().map(|open| open.text.as_str()), Some("Recognized words"));
+}
+
 #[test]
 fn an_ordinary_added_text_drag_keeps_its_content_edit() {
     for panel_open in [true, false] {

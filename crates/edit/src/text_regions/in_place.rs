@@ -401,6 +401,24 @@ impl<'a> Source<'_, 'a> {
     }
 }
 
+/// Takes row `r`, whose letters are as they were, `down` with all that shows it. Whether it goes anywhere.
+fn move_row(source: &Source<'_, '_>, r: usize, down: f64, edits: &mut Edits) -> Option<bool> {
+    let moved = down.abs() > 1e-6;
+    if moved {
+        let (own, copies) = source.shown_by(r);
+        own.union(&copies).try_for_each(|op| move_show(*op, source.ops, (source.shown, source.said), down, edits))?;
+    }
+    Some(moved)
+}
+
+/// Whether nothing but letters, and the lines drawn along them, is to change, of text that is seen.
+fn only_letters(block: &TextBlock, draft: &str, style: &BlockStyle) -> bool {
+    // The ranges to draw lines along count the draft's own bytes.
+    let counted = !draft.contains('\r') || style.ranges.is_empty();
+    let looks = BlockStyle { sources: Vec::new(), ..decor::without(style) };
+    looks == BlockStyle::default() && !block.invisible && counted && super::styled::validated_ranges(draft, style).is_ok()
+}
+
 /// Rewrites only what `draft` changes, when its text can be told apart glyph by glyph. A row with no room for the change shares
 /// its words out with the rows it goes on in ([`flow`]). `None` when that can't be done: nothing is changed then.
 pub(in crate::text) fn rewrite_in_place(
@@ -412,14 +430,9 @@ pub(in crate::text) fn rewrite_in_place(
     style: &BlockStyle,
     max_glyphs: usize,
 ) -> Option<LineEdit> {
-    if (BlockStyle { sources: Vec::new(), ..decor::without(style) }) != BlockStyle::default() || block.invisible {
+    if !only_letters(block, draft, style) {
         return None;
     }
-    // The ranges to draw lines along count the draft's own bytes.
-    if draft.contains('\r') && !style.ranges.is_empty() {
-        return None;
-    }
-    super::styled::validated_ranges(draft, style).ok()?;
     let draft = &draft.replace("\r\n", "\n");
     let rows = |text: &str| -> Vec<Vec<char>> { text.split('\n').map(|row| row.chars().collect()).collect() };
     let (old, new) = (rows(&block.editor_text), rows(draft));
@@ -506,11 +519,7 @@ pub(in crate::text) fn rewrite_in_place(
             None => {
                 let at = placed.iter().position(|line| line.place == Some(r))?;
                 let down = steps.bases.get(r)? - downs.get(at)?;
-                let moved = down.abs() > 1e-6;
-                if moved {
-                    let (own, copies) = source.shown_by(r);
-                    own.union(&copies).try_for_each(|op| move_show(*op, &ops, (&by_op, &said), down, &mut edits))?;
-                }
+                let moved = move_row(&source, r, down, &mut edits)?;
                 if was != is || (moved && ruled) {
                     let mut spans = decor::spans(block, r, lines, &read, is)?;
                     spans.iter_mut().for_each(|span| span.down = down);

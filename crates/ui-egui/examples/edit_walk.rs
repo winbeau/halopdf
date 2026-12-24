@@ -116,13 +116,12 @@ fn key(h: &mut App, name: &str) -> Result<(), String> {
     let mut parts: Vec<&str> = name.split('+').collect();
     let last = parts.pop().unwrap_or_default();
     for part in parts {
-        modifiers = modifiers
-            | match part {
-                "Shift" => Modifiers::SHIFT,
-                "Alt" => Modifiers::ALT,
-                "Cmd" => COMMAND,
-                other => return Err(format!("no modifier {other}")),
-            };
+        modifiers |= match part {
+            "Shift" => Modifiers::SHIFT,
+            "Alt" => Modifiers::ALT,
+            "Cmd" => COMMAND,
+            other => return Err(format!("no modifier {other}")),
+        };
     }
     let key = Key::from_name(last).ok_or_else(|| format!("no key {last}"))?;
     h.key_press_modifiers(modifiers, key);
@@ -187,7 +186,7 @@ impl Walk {
     }
 
     /// Scrolls until the middle of `rect` is in the middle of the window, as far as the page goes.
-    fn into_view(&mut self, rect: [f64; 4]) {
+    fn bring_into_view(&mut self, rect: [f64; 4]) {
         let middle = self.h.ctx.content_rect().center() + egui::vec2(0.0, 60.0);
         self.h.hover_at(middle);
         for _ in 0..80 {
@@ -232,7 +231,7 @@ impl Walk {
             let words = flat(&words.replace("\\n", "\n"));
             let block = blocks.iter().find(|b| flat(&b.editor_text).contains(&words));
             let block = block.ok_or_else(|| format!("no paragraph has {words:?}"))?.clone();
-            self.into_view(block.rect);
+            self.bring_into_view(block.rect);
             let lines = self.doc()?.text_lines(self.page);
             let first = block.lines.first().and_then(|i| lines.get(*i)).map_or(block.rect, |l| l.rect);
             let at = self.on_screen(first).ok_or("the page isn't on screen")?;

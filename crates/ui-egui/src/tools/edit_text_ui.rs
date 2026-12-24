@@ -949,7 +949,8 @@ pub(crate) fn page_parts(
     // The part a press of the brush began on stays there to the release, though its paragraph is open by then.
     let held = session.brush.stroke.filter(|stroke| stroke.page == page).map(|stroke| stroke.block);
     let open = session.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block).filter(|open| held != Some(*open));
-    let boxes: Vec<Rect> = blocks_of(session, doc, page).iter().map(|l| paragraph_box(&xf, info, page, l.rect)).collect();
+    let blocks = blocks_of(session, doc, page);
+    let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, info, page, l.rect)).collect();
     let upright = has_edges(info, page);
     let adding_text = adding_text || painting;
     let cursor = match open {
@@ -957,6 +958,7 @@ pub(crate) fn page_parts(
         Some(_) => CursorIcon::Text,
         None => CursorIcon::Move,
     };
+    let recognized = |block: usize| blocks.get(block).is_some_and(|b| b.invisible);
     boxes
         .iter()
         .enumerate()
@@ -989,6 +991,7 @@ pub(crate) fn page_parts(
                     egui::pos2(reach.left(), reach.bottom()),
                 ])
             };
+            let cursor = if cursor == CursorIcon::Move && recognized(block) { CursorIcon::Text } else { cursor };
             Some(PagePart::new(Owner::Paragraph { block }, page, shape, PageLayer::Text).cursor(cursor))
         })
         .collect()
@@ -1002,7 +1005,8 @@ fn movable(session: &PageSession, page: usize) -> bool {
 
 /// A press on a paragraph's part. A click opens the paragraph (or, when another has changes, applies
 /// that one and opens this next frame); a drag of the body moves it on release, and nothing moves
-/// when the pointer is released where it began. The drag is the press's own phases: nothing is held
+/// when the pointer is released where it began. Recognized text lies unseen over the picture of its
+/// words: moved alone it would be found and copied where they are not, so a drag opens it too. The drag is the press's own phases: nothing is held
 /// between passes, and [`paragraph_controls`] draws the preview from the same press.
 pub(crate) fn paragraph_press(session: &mut PageSession, doc: &halopdf_engine::Document, press: &PagePress, geo: PageGeometry<'_>) -> Option<Edit> {
     let Owner::Paragraph { block } = press.owner else { return None };
@@ -1032,6 +1036,9 @@ pub(crate) fn paragraph_press(session: &mut PageSession, doc: &halopdf_engine::D
     // another paragraph, which the press did not start on.
     if !b.expand(EDGE_REACH).contains(start.origin) {
         return None;
+    }
+    if blocks.get(block)?.invisible {
+        return open_by_click(session, doc, page, block, geo);
     }
     let (from, to) = (user_box(&xf, &doc.info, page, b), user_box(&xf, &doc.info, page, b.translate(delta)));
     (delta != Vec2::ZERO).then(|| Edit::MoveObjects {
@@ -1187,7 +1194,7 @@ pub(crate) fn paragraph_controls(
         let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, &doc.info, page, l.rect)).collect();
         open_waiting(session, doc, page, &blocks, &boxes, geo);
         outline_closed(ui, body, session, page, (&blocks, &boxes), xf.rect.intersect(geo.viewport));
-        draw_move(ui, body, session, page, &boxes, press);
+        draw_move(ui, body, session, page, (&blocks, &boxes), press);
         let held = blocks
             .iter()
             .enumerate()
@@ -1289,11 +1296,18 @@ fn outline_closed(
 }
 
 /// The box of the paragraph being dragged, where the pass's press has taken it.
-fn draw_move(ui: &mut egui::Ui, body: &PageBody<'_>, session: &PageSession, page: usize, boxes: &[Rect], press: Option<&PagePress>) {
+fn draw_move(
+    ui: &mut egui::Ui,
+    body: &PageBody<'_>,
+    session: &PageSession,
+    page: usize,
+    (blocks, boxes): (&[halopdf_engine::TextBlock], &[Rect]),
+    press: Option<&PagePress>,
+) {
     let Some(press) = press.filter(|p| p.page == page) else { return };
     let Owner::Paragraph { block } = press.owner else { return };
     let (PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. }) = &press.phase else { return };
-    if !movable(session, page) {
+    if !movable(session, page) || blocks.get(block).is_none_or(|b| b.invisible) {
         return;
     }
     let Some(b) = boxes.get(block) else { return };
