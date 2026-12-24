@@ -1,8 +1,6 @@
 //! Text and number fields: `TextField<C>` and `NumberField` on the text part (18.3).
 
 mod adorn;
-pub(crate) mod alt_text;
-pub(crate) mod chips;
 mod completions;
 pub(crate) mod hex;
 pub(crate) mod linked;

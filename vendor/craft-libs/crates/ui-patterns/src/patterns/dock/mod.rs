@@ -1,8 +1,6 @@
-//! The docking pattern: `DockArea` and `DockPanels` on `SplitArea` and `DockGroup`, and `PaneArea` for task panes.
+//! The docking pattern: `DockArea` and `DockPanels` on `SplitArea` and `DockGroup`.
 
 pub(crate) mod area;
 mod hide;
-// Task panes: docked panes as shell panes, floating panes as floating frames.
-pub(crate) mod panes;
 
 pub use area::DockArea;

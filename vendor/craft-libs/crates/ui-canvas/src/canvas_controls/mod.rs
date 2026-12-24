@@ -3,8 +3,7 @@
 
 mod words;
 
-// Guides and smart guides.
-pub(crate) mod guides;
+// Smart guides.
 pub(crate) mod smart_guides;
 pub(crate) use smart_guides::paint_lines;
 
@@ -13,7 +12,6 @@ pub use words::CanvasControlWords;
 
 // Selection outlines, grids and previews (canvas-controls-b).
 mod bands;
-pub(crate) mod marquee;
 pub(crate) mod outline;
 pub(crate) mod task_bar;
 

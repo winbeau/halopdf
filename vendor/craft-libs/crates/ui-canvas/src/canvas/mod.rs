@@ -10,8 +10,6 @@
 
 pub(crate) mod crop;
 // The full-window dialog family; `dialog` re-exports it.
-pub(crate) mod full_window;
-pub(crate) mod full_window_parts;
 mod march;
 mod readout;
 mod space;

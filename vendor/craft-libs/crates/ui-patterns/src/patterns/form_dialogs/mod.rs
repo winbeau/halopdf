@@ -46,5 +46,3 @@ pub use properties::{PropertiesDialog, PropertiesTab, PropertyRow};
 // End of canvas-navigator-a.
 
 // Save PDF.
-
-pub(crate) mod watermark;

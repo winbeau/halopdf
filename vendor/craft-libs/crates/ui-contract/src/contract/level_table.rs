@@ -34,11 +34,9 @@ pub(super) const SURFACES: &[(&str, &str, Surface)] = &[
     ("craft_ui", "FlyoutButton", Chrome),
     ("craft_ui", "FormDialog", Own),
     ("craft_ui", "GroupGrip", Own),
-    ("craft_ui", "Guides", Canvas),
     ("craft_ui", "HoverOutline", Canvas),
     ("craft_ui", "IconicColumn", Own),
     ("craft_ui", "ListManager", Own),
-    ("craft_ui", "Marquee", Canvas),
     ("craft_ui", "MenuBar", Chrome),
     ("craft_ui", "ModalDragStrip", Own),
     ("craft_ui", "Navigator", Canvas),
@@ -70,9 +68,7 @@ pub(super) const SURFACES: &[(&str, &str, Surface)] = &[
     ("craft_ui", "TitleBar", Chrome),
     ("craft_ui", "ToolRail", Chrome),
     ("craft_ui", "ToolbarDrawer", Chrome),
-    ("craft_ui", "Tour", Chrome),
     ("craft_ui", "UnsavedChangesDialog", Own),
-    ("craft_ui", "Watermark", Own),
 ];
 
 /// `(crate target, type name, story group, layout)` of each story group the old gallery laid out other than stacked:

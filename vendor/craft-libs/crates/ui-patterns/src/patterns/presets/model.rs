@@ -1,8 +1,6 @@
 //! The data the host supplies to a preset browser: its flat display list of groups and items, the shape of a
 //! cell, and what the thumbnail painter is told.
 
-mod library;
-
 use crate::list::ThumbAspect;
 use crate::primitives::ContentPainterCx;
 use craft_behavior::IconId;
