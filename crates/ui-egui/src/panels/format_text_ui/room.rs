@@ -46,7 +46,8 @@ pub(crate) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSes
         let _ = SelectionOutline::solid(tl!("Selection"), &boxes).show_at(ui, xf.rect.intersect(body.rect));
     }
     let (over_text, over_drawing) = all.iter().map(LineEditor::runs_over).fold((false, false), |a, b| (a.0 || b.0, a.1 || b.1));
-    if !(over_text || over_drawing) || session.line_editor.is_some() {
+    let off_page = all.iter().any(LineEditor::is_off_page);
+    if !(over_text || over_drawing || off_page) || session.line_editor.is_some() {
         if framed && pressed_off(ui, body.rect, None) {
             (session.kept, session.chosen) = (None, None);
         }
@@ -58,13 +59,17 @@ pub(crate) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSes
     if !live.intersects(body.rect) {
         return;
     }
-    let why = if over_text {
-        tl!("This text runs over the text below or beside it.")
-    } else {
-        tl!("This text runs over what is drawn below or beside it.")
-    };
-    let upright = doc.info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0);
-    let (card, taken) = editor_notes(ui, live, geo.viewport, &[(Tone::Warn, why)], upright.then(|| tl!("Move what is below down")));
+    let mut notes = Vec::new();
+    if off_page {
+        notes.push((Tone::Warn, crate::edit_text_ui::past_the_page()));
+    }
+    if over_text {
+        notes.push((Tone::Warn, tl!("This text runs over the text below or beside it.")));
+    } else if over_drawing {
+        notes.push((Tone::Warn, tl!("This text runs over what is drawn below or beside it.")));
+    }
+    let movable = (over_text || over_drawing) && doc.info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0);
+    let (card, taken) = editor_notes(ui, live, geo.viewport, &notes, movable.then(|| tl!("Move what is below down")));
     session.wants_room |= taken;
     if framed && pressed_off(ui, body.rect, card) {
         (session.kept, session.chosen) = (None, None);

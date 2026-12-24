@@ -732,6 +732,7 @@ comment sort	Color	颜色
 	scanned text	扫描件里的文字，没有改
 	Chinese	中文
 	This text runs over the text below or beside it.	这段文字压到了下方或旁边的文字。
+	Part of this text is past the edge of the page.	这段文字有一部分伸出了页面。
 	This text runs over what is drawn below or beside it.	这段文字压到了下方或旁边的图形或表格。
 	the source font cannot show the replacement text	原文的字体显示不了新打的字
 	there isn't enough room at the end of the page for what is below	页面底部放不下下面的内容

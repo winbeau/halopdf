@@ -304,20 +304,20 @@ fn text_past_the_end_of_the_page_is_pointed_out() {
     size(&mut h, "48");
     assert!(h.query_by_label(PAST).is_some());
     // Typed.
-    let mut h = selecting(opened(page(20.0, "")));
-    clicks(&mut h, p, 1);
+    let mut h = selecting(opened(page(180.0, "")));
     assert!(h.execute("edit.edit_text"));
     h.run_steps(4);
-    let last = at(&h, (30.0, 20.0, 12.0), 1.0, 0.0);
+    let last = at(&h, (30.0, 180.0, 12.0), 1.0, 0.0);
     clicks(&mut h, last, 1);
-    assert!(h.query_by_label(PAST).is_none());
     key(&mut h, egui::Modifiers::NONE, Key::End);
-    for _ in 0..3 {
+    let mut said = Vec::new();
+    for _ in 0..16 {
         key(&mut h, egui::Modifiers::NONE, Key::Enter);
         h.event(egui::Event::Text("more".into()));
         h.run_steps(3);
+        said.push(h.query_by_label(PAST).is_some());
     }
-    assert!(h.query_by_label(PAST).is_some());
+    assert!(!said[0] && said[15] && said.is_sorted(), "{said:?}");
 }
 
 /// Of two paragraphs selected, one is bold already: Bold changes the other alone, and both stay what the next change is for, also

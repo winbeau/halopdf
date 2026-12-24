@@ -116,6 +116,9 @@ pub struct TextEditLayout {
     pub over_above: bool,
     /// Whether it lies over a picture, a rule or a fill that the paragraph didn't lie over.
     pub over_drawing: bool,
+    /// Whether a part of the draft is past the edge of the page, and whether one of the paragraph was.
+    pub off_page: bool,
+    pub was_off_page: bool,
 }
 
 pub fn text_edit_layout(doc: &Document, page: usize, block: usize, text: &str, style: &BlockStyle) -> Result<TextEditLayout, EditError> {
@@ -180,6 +183,14 @@ pub fn changed_layout(before: &Document, after: &Document, page: usize, block: u
     Ok(TextEditLayout::of((before, page), &source, &lines, &now, &own))
 }
 
+/// Whether `row` is past the edge of `page` with more than letters and rules reach over their row anyway.
+fn is_off(row: [f64; 4], page: [f64; 4]) -> bool {
+    /// How much of a row, in its area.
+    const CUT: f64 = 0.2;
+    let area = |r: [f64; 4]| (r[2] - r[0]).max(0.0) * (r[3] - r[1]).max(0.0);
+    area([row[0].max(page[0]), row[1].max(page[1]), row[2].min(page[2]), row[3].min(page[3])]) < (1.0 - CUT) * area(row)
+}
+
 impl TextEditLayout {
     /// How much further up the page the paragraph begins, in points.
     pub fn higher(&self) -> f64 {
@@ -189,6 +200,11 @@ impl TextEditLayout {
     /// How much further down the page the paragraph ends, in points.
     pub fn lower(&self) -> f64 {
         self.draft_rect.map_or(0.0, |rect| self.source_rect[1] - rect[1])
+    }
+
+    /// Whether the draft puts a part of the text past the edge of the page, where the paragraph had none.
+    pub fn leaves_page(&self) -> bool {
+        self.off_page && !self.was_off_page
     }
 
     /// How paragraph `source` of `page` of `doc`, whose lines are `lines`, lies once its lines are those of `now` that `own` names.
@@ -207,7 +223,10 @@ impl TextEditLayout {
             over.iter().any(|other| middle(*other) > middle(old.iter().copied().fold([f64::MIN; 4], |a, b| if b[3] > a[3] { b } else { a })));
         let over_text = !over.is_empty();
         let over_drawing = overflow && super::room::over_drawings(doc, page, &old, &rows).unwrap_or(false);
-        TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text, over_above, over_drawing }
+        let sheet = page_dict(doc, page).map(|p| p.crop(doc)).ok();
+        let off = |rows: &[[f64; 4]]| sheet.is_some_and(|sheet| rows.iter().any(|row| is_off(*row, sheet)));
+        let (off_page, was_off_page) = (off(&rows), off(&old));
+        TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text, over_above, over_drawing, off_page, was_off_page }
     }
 }
 
@@ -230,6 +249,8 @@ pub(crate) fn layout_draft(
             over_text: false,
             over_above: false,
             over_drawing: false,
+            off_page: false,
+            was_off_page: false,
         });
     }
     let now = rewritten(doc, page, lines, source, block, text, style)?;

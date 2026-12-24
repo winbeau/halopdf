@@ -440,6 +440,8 @@ struct Crowded {
     /// It lies over text, or over a picture, a rule or a fill, since.
     text: bool,
     drawing: bool,
+    /// A part of it is past the edge of the page since.
+    off_page: bool,
 }
 
 impl Crowded {
@@ -781,10 +783,11 @@ impl LineEditor {
 
     /// A change of its format is on the page, which has the paragraph as `now` tells.
     pub(crate) fn grew(&mut self, now: &halopdf_engine::TextEditLayout) {
-        let Crowded { grown, text, drawing } = &mut self.crowded;
+        let Crowded { grown, text, drawing, off_page } = &mut self.crowded;
         (grown.lower, grown.higher) = (grown.lower + now.lower(), grown.higher + now.higher());
         grown.over_above |= now.over_above;
         (*text, *drawing) = (*text || now.over_text || !self.ran_over.is_empty(), *drawing || now.over_drawing);
+        *off_page = now.off_page && (*off_page || !now.was_off_page);
         if !self.crowded.reaches_out() {
             self.crowded = Crowded { grown: halopdf_engine::Grown { over_above: false, ..self.crowded.grown }, ..Crowded::default() };
         }
@@ -798,6 +801,11 @@ impl LineEditor {
     /// Whether changes of its format made it run over what is below: over text, and over anything drawn.
     pub(crate) fn runs_over(&self) -> (bool, bool) {
         (self.crowded.text, self.crowded.drawing)
+    }
+
+    /// Whether changes of its format put a part of it past the edge of the page.
+    pub(crate) fn is_off_page(&self) -> bool {
+        self.crowded.off_page
     }
 
     /// Whether the open paragraph, whose box ends at `bottom` on screen, lies over text, or else over anything drawn: as its draft
@@ -1708,6 +1716,7 @@ fn editor_session(
     // paragraph's reach outside the editor, where the editor sees a click away: it doesn't apply it.
     let fresh = std::mem::replace(&mut ed.focus, false);
     let redraws = scan.redraws();
+    let typed_off = letters.as_ref().map_or(draft.is_some_and(|draft| draft.off_page), |placed| placed.leaves_page());
     let over_text =
         scan.placed.as_ref().zip(ed.source.as_ref()).zip(info.pages.get(page)).map(|((placed, source), info)| placed.runs_over(info, source));
     let over_text = over_text.or_else(|| match &letters.as_ref()?.picture {
@@ -1799,9 +1808,11 @@ fn editor_session(
     }
     let over_text = over_text.or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect))).unwrap_or_default();
     let (over_text, over_drawing) = ed.lies_over((over_text, over_drawing), live.bottom());
+    let off_page = typed_off || ed.is_off_page() && !xf.rect.contains_rect(live);
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
         covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
+        off_page.then(|| (Tone::Warn, past_the_page())),
         over_text.then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
         over_drawing.then(|| (Tone::Warn, tl!("This text runs over what is drawn below or beside it."))),
     ];
@@ -1901,6 +1912,11 @@ pub(crate) fn refusal(error: &halopdf_engine::EditError) -> Option<&'static str>
         other if other.contains("what is below") => Some(tl!("what is below can't be moved on this page")),
         _ => None,
     }
+}
+
+/// What is said of text that nobody sees all of.
+pub(crate) fn past_the_page() -> &'static str {
+    tl!("Part of this text is past the edge of the page.")
 }
 
 /// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
