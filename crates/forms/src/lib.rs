@@ -44,8 +44,8 @@ mod values;
 mod xfa;
 
 pub use appearances::{
-    FieldAppearanceCache, declares_pdfa, draw_missing_field_appearances, field_inputs, form_inputs, need_appearances, undrawn_fields,
-    with_appearances_of, with_field_appearances, with_field_appearances_cached,
+    FieldAppearanceCache, FormInputs, declares_pdfa, draw_missing_field_appearances, field_inputs, form_inputs, need_appearances, same_form_looks,
+    undrawn_fields, with_appearances_of, with_field_appearances, with_field_appearances_cached,
 };
 pub use form::{Form, PageWidget};
 pub(crate) use read::page_refs;

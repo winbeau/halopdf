@@ -14,7 +14,7 @@ use std::sync::{Arc, OnceLock};
 
 use halopdf_annot::{AppearanceCache, PageCrops, draw_missing_appearances, draws_from_itself, page_refs};
 use halopdf_cos::{Dict, Document, ObjRef, Object};
-use halopdf_forms::{FieldAppearanceCache, Form, draw_missing_field_appearances, field_inputs, form_inputs};
+use halopdf_forms::{FieldAppearanceCache, Form, FormInputs, draw_missing_field_appearances, field_inputs, form_inputs, same_form_looks};
 
 /// Object numbers kept free between the document's own and those of the display copy's drawings, for what later edits
 /// add to the document.
@@ -23,6 +23,10 @@ const ROOM: u32 = 1 << 16;
 const LAST_WITH_ROOM: u32 = 4_000_000;
 /// An edited document that differs from the drawn one in more objects than this is drawn in full.
 const MOST_CHANGES: usize = 4096;
+/// In a document with more objects than this, collecting what the looks depend on takes long enough to feel: it is done
+/// ahead of the first edit, on a thread of its own.
+#[cfg(not(target_arch = "wasm32"))]
+const MANY_OBJECTS: usize = 5000;
 /// Larger display copies aren't kept: one is a whole file in memory beside the working file.
 const LARGEST: usize = 256 << 20;
 
@@ -57,8 +61,10 @@ struct Base {
 struct Index {
     /// The written copy, opened.
     shown: Option<Document>,
-    /// Objects that every look may depend on, or which pages there are.
-    everywhere: HashSet<u32>,
+    /// The catalog and the page tree without its pages.
+    tree: HashSet<u32>,
+    /// What every field's look may depend on.
+    form: FormInputs,
     pages: HashMap<u32, ObjRef>,
     /// The page of each `/Annots` array that is an object of its own.
     lists: HashMap<u32, ObjRef>,
@@ -97,7 +103,16 @@ impl DisplayBase {
         if rewritten(doc) || shown.as_ref().is_some_and(|bytes| bytes.len() > LARGEST) {
             return Self(None);
         }
-        Self(Some(Arc::new(Base { doc: doc.clone(), form: form.clone(), shown, own, index: OnceLock::new() })))
+        let base = Arc::new(Base { doc: doc.clone(), form: form.clone(), shown, own, index: OnceLock::new() });
+        #[cfg(not(target_arch = "wasm32"))]
+        if doc.object_numbers().len() > MANY_OBJECTS {
+            let ahead = base.clone();
+            // Without the thread the first edit waits for the index.
+            let _ = std::thread::Builder::new().name("halopdf-looks".into()).spawn(move || {
+                let _ = crate::guard(|| ahead.index.get_or_init(|| Index::of(&ahead)).is_some());
+            });
+        }
+        Self(Some(base))
     }
 
     /// The display copy of `doc`, whose form is `form`: `None` when it has to be drawn in full, `Some(None)` when nothing
@@ -117,7 +132,12 @@ impl DisplayBase {
         let live = doc.object_numbers();
         let changed = changes(&base.doc, doc, &live)?;
         let index = base.index.get_or_init(|| Index::of(base)).as_ref()?;
-        if changed.iter().any(|n| *n >= base.own || index.everywhere.contains(n)) {
+        if changed.iter().any(|n| *n >= base.own || index.tree.contains(n) || index.form.contents.contains(n)) {
+            return None;
+        }
+        // Filling in the first field makes objects of the form's fonts, which changes no look.
+        let mut held = changed.iter().filter(|n| index.form.holders.contains(n)).peekable();
+        if held.peek().is_some() && (held.any(|n| live.binary_search(n).is_err()) || !same_form_looks(&base.doc, doc)) {
             return None;
         }
 
@@ -229,11 +249,10 @@ impl Index {
             }
             None => None,
         };
-        let mut everywhere = page_tree(doc)?;
-        everywhere.extend(form_inputs(doc)?);
         let mut index = Index {
             shown,
-            everywhere,
+            tree: page_tree(doc)?,
+            form: form_inputs(doc)?,
             pages: HashMap::new(),
             lists: HashMap::new(),
             listed: HashMap::new(),

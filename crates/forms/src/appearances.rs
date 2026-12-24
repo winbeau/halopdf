@@ -225,19 +225,88 @@ pub fn field_inputs(doc: &Document, w: ObjRef) -> Option<Vec<u32>> {
     Some(found.seen.into_iter().collect())
 }
 
-/// The numbers of the objects that all fields' looks may depend on: the catalog, and the form's defaults and resources
-/// with everything they refer to. `None` when they are many.
-pub fn form_inputs(doc: &Document) -> Option<Vec<u32>> {
+/// Entries of the form that say nothing of how its fields look.
+const NOT_LOOKS: [&[u8]; 4] = [b"Fields", b"CO", b"XFA", b"SigFlags"];
+
+/// The numbers of the objects that all fields' looks may depend on: the form's defaults and resources with everything
+/// they refer to. The catalog, which holds the form, is not among them.
+#[derive(Default)]
+pub struct FormInputs {
+    /// The form dictionary, its resources and their list of fonts, those that are objects of their own.
+    pub holders: std::collections::HashSet<u32>,
+    /// What these refer to, such as the fonts: a drawn field may use them by number.
+    pub contents: std::collections::HashSet<u32>,
+}
+
+/// `None` when they are many.
+pub fn form_inputs(doc: &Document) -> Option<FormInputs> {
     let mut found = Reach::new(doc, 1 << 16);
-    let Some(root) = doc.root() else { return Some(Vec::new()) };
-    found.seen.insert(root.num);
-    if let Some(form) = doc.get(root).as_dict().and_then(|c| c.get(b"AcroForm")) {
-        let form = found.step(form)?;
-        for (_, value) in form.as_dict().into_iter().flat_map(Dict::iter).filter(|(k, _)| !matches!(k.as_slice(), b"Fields" | b"CO" | b"XFA")) {
-            found.follow(value)?;
+    let Some(form) = doc.root().and_then(|root| doc.get(root).as_dict().and_then(|c| c.get(b"AcroForm").cloned())) else {
+        return Some(FormInputs::default());
+    };
+    let form = found.step(&form)?;
+    if let Some(resources) = form.as_dict().and_then(|d| d.get(b"DR"))
+        && let Some(fonts) = found.step(resources)?.as_dict().and_then(|d| d.get(b"Font"))
+    {
+        found.step(fonts)?;
+    }
+    let holders = std::mem::take(&mut found.seen);
+    for (_, value) in form.as_dict().into_iter().flat_map(Dict::iter).filter(|(k, _)| !NOT_LOOKS.contains(&k.as_slice())) {
+        found.follow(value)?;
+    }
+    let contents = found.seen.difference(&holders).copied().collect();
+    Some(FormInputs { holders, contents })
+}
+
+/// Whether the forms of `a` and `b` say the same of how all fields look: equal defaults and resources, though one may
+/// hold as an object of its own what is written in place in the other (filling in a field does that to its fonts).
+pub fn same_form_looks(a: &Document, b: &Document) -> bool {
+    /// Values compared before two forms count as different.
+    const MOST: usize = 1 << 16;
+    let form = |doc: &Document| {
+        let mut form = acroform(doc).unwrap_or_default();
+        for key in NOT_LOOKS {
+            form.remove(key);
+        }
+        Object::Dict(form)
+    };
+    let held = |doc: &Document, o: &Object| if matches!(o, Object::Ref(_)) { (*doc.resolve(o)).clone() } else { o.clone() };
+    let mut seen = std::collections::HashSet::new();
+    let mut open = vec![(form(a), form(b))];
+    let mut compared = 0usize;
+    while let Some((x, y)) = open.pop() {
+        compared += 1;
+        if compared > MOST {
+            return false;
+        }
+        // The same two objects again: compared already, or being compared.
+        if let (Object::Ref(r), Object::Ref(s)) = (&x, &y)
+            && !seen.insert((*r, *s))
+        {
+            continue;
+        }
+        let (x, y) = (held(a, &x), held(b, &y));
+        let (dx, dy) = match (&x, &y) {
+            (Object::Array(xs), Object::Array(ys)) if xs.len() == ys.len() => {
+                open.extend(xs.iter().cloned().zip(ys.iter().cloned()));
+                continue;
+            }
+            (Object::Dict(dx), Object::Dict(dy)) => (dx, dy),
+            (Object::Stream(sx), Object::Stream(sy)) if sx.raw == sy.raw => (&sx.dict, &sy.dict),
+            _ if x == y => continue,
+            _ => return false,
+        };
+        if dx.len() != dy.len() {
+            return false;
+        }
+        for (key, value) in dx.iter() {
+            match dy.get(key) {
+                Some(other) => open.push((value.clone(), other.clone())),
+                None => return false,
+            }
         }
     }
-    Some(found.seen.into_iter().collect())
+    true
 }
 
 /// The objects reached from a value, by number.
