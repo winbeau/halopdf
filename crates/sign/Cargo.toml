@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 # Existing shared ASN.1 codec; PDF signature policy remains local.
-craft-pkcs7 = { path = "../../vendor/craft-libs/crates/pkcs7", version = "0.1.0" }
+halopdf-pkcs7 = { workspace = true }
 halopdf-cos = { workspace = true }
 halopdf-annot = { workspace = true }
 halopdf-content = { workspace = true }

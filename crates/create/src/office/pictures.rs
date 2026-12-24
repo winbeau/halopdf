@@ -8,9 +8,9 @@
 
 use std::collections::HashSet;
 
-use craft_image_codecs::{ChannelLayout, DecodeOptions, Format, jpeg_probe::probe_jpeg};
 use halopdf_cos::{Dict, Document, ImageBudget, Object, Stream};
 use halopdf_filters::{Filter, Params};
+use halopdf_image_codecs::{ChannelLayout, DecodeOptions, Format, jpeg_probe::probe_jpeg};
 use sha2::{Digest, Sha256};
 
 use super::{PictureMode, WhyKept};
@@ -146,7 +146,7 @@ pub(super) struct Source {
 impl Source {
     /// Reads a picture file. `Err(None)` for one that isn't a bitmap.
     pub fn read(bytes: &[u8]) -> Result<Self, Option<WhyKept>> {
-        let format = craft_image_codecs::detect(bytes).ok_or(None)?;
+        let format = halopdf_image_codecs::detect(bytes).ok_or(None)?;
         let (pixels, icc, jpeg) = match format {
             Format::Jpeg => read_jpeg(bytes)?,
             Format::Png | Format::Bmp | Format::Gif | Format::Tiff => {
@@ -250,17 +250,17 @@ fn flate(dict: &Dict, pixels: &Pixels) -> Option<Stream> {
 /// The picture as a JPEG with colour at full resolution, and the samples a reader gets back.
 fn encode_jpeg(pixels: &Pixels) -> Option<(Vec<u8>, Pixels)> {
     let (w, h) = (usize::try_from(pixels.width).ok()?, usize::try_from(pixels.height).ok()?);
-    let full_colour = craft_jpeg::ChromaSubsampling::S444;
-    let jpeg = craft_jpeg::encode_baseline(&pixels.data, w, h, pixels.components, JPEG_QUALITY, full_colour, &[]).ok()?;
+    let full_colour = halopdf_jpeg::ChromaSubsampling::S444;
+    let jpeg = halopdf_jpeg::encode_baseline(&pixels.data, w, h, pixels.components, JPEG_QUALITY, full_colour, &[]).ok()?;
     let decoded = decode_jpeg(&jpeg)?;
     ((decoded.width, decoded.height, decoded.components) == (pixels.width, pixels.height, pixels.components)).then_some((jpeg, decoded))
 }
 
 fn decode_jpeg(bytes: &[u8]) -> Option<Pixels> {
-    let mut limits = craft_jpeg::Limits::default();
+    let mut limits = halopdf_jpeg::Limits::default();
     limits.max_pixels = MAX_PIXELS;
-    let decoded = craft_jpeg::decode(bytes, &limits, craft_jpeg::adobe_transform(bytes)).ok().filter(|d| !d.damaged)?;
-    let craft_jpeg::Samples::U8(data) = decoded.samples else { return None };
+    let decoded = halopdf_jpeg::decode(bytes, &limits, halopdf_jpeg::adobe_transform(bytes)).ok().filter(|d| !d.damaged)?;
+    let halopdf_jpeg::Samples::U8(data) = decoded.samples else { return None };
     let components = usize::from(decoded.components);
     matches!(components, 1 | 3).then_some(Pixels { width: decoded.width, height: decoded.height, components, data })
 }
@@ -272,7 +272,7 @@ fn read_jpeg(bytes: &[u8]) -> Result<Read, Option<WhyKept>> {
     if u64::from(probe.width) * u64::from(probe.height) > MAX_PIXELS {
         return Err(Some(WhyKept::TooLarge));
     }
-    if probe.color_space == "DeviceCMYK" || craft_jpeg::frame(bytes).is_none_or(|f| f.precision != 8) {
+    if probe.color_space == "DeviceCMYK" || halopdf_jpeg::frame(bytes).is_none_or(|f| f.precision != 8) {
         return Err(Some(WhyKept::Colours));
     }
     let pixels = decode_jpeg(bytes).ok_or(Some(WhyKept::Unreadable))?;
@@ -281,13 +281,13 @@ fn read_jpeg(bytes: &[u8]) -> Result<Read, Option<WhyKept>> {
 }
 
 fn read_bitmap(format: Format, bytes: &[u8]) -> Result<(Pixels, Option<Vec<u8>>), Option<WhyKept>> {
-    let (w, h) = craft_image_codecs::probe_size(bytes).map_err(|_| Some(WhyKept::Unreadable))?;
+    let (w, h) = halopdf_image_codecs::probe_size(bytes).map_err(|_| Some(WhyKept::Unreadable))?;
     if u64::from(w) * u64::from(h) > MAX_PIXELS {
         return Err(Some(WhyKept::TooLarge));
     }
-    let limits = craft_image_codecs::Limits { max_alloc: MAX_PIXELS * 8, ..Default::default() };
+    let limits = halopdf_image_codecs::Limits { max_alloc: MAX_PIXELS * 8, ..Default::default() };
     let options = DecodeOptions { keep_orientation: true, limits };
-    let picture = craft_image_codecs::decode_as_with(format, bytes, &options).map_err(|_| Some(WhyKept::Unreadable))?;
+    let picture = halopdf_image_codecs::decode_as_with(format, bytes, &options).map_err(|_| Some(WhyKept::Unreadable))?;
     let samples = picture.as_u8().ok_or(Some(WhyKept::Colours))?;
     let (width, height, icc) = (picture.width(), picture.height(), picture.icc.clone());
     let (components, data) = match picture.layout() {

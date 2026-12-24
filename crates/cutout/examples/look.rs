@@ -4,13 +4,13 @@
 //! cargo run -p halopdf-cutout --example look -- in.jpg out.png [strength] [signature] [all]
 //! ```
 
-use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 use halopdf_cutout::{Kind, Picture, Prepared, Settings, outline};
+use halopdf_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [from, to, rest @ ..] = args.as_slice() else { return Err("usage: look in.jpg out.png [strength] [signature] [all]".into()) };
-    let image = craft_image_codecs::decode(&std::fs::read(from).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let image = halopdf_image_codecs::decode(&std::fs::read(from).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let picture = Picture::new(image.width(), image.height(), image.to_rgba8()).map_err(|e| e.to_string())?;
     let kind = if rest.iter().any(|a| a == "signature") { Kind::Signature } else { Kind::Seal };
     let strength = rest.iter().find_map(|a| a.parse().ok()).unwrap_or(halopdf_cutout::DEFAULT_STRENGTH);
@@ -39,6 +39,6 @@ fn main() -> Result<(), String> {
         }
     }
     let image = Image::from_u8((bw + 3 * w) as u32, h as u32, ChannelLayout::Rgb, out).map_err(|e| e.to_string())?;
-    std::fs::write(to, craft_image_codecs::encode(&image, Format::Png, &EncodeOptions::default()).map_err(|e| e.to_string())?)
+    std::fs::write(to, halopdf_image_codecs::encode(&image, Format::Png, &EncodeOptions::default()).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())
 }

@@ -457,12 +457,12 @@ struct SignedDataInput<'a> {
 }
 
 fn build(input: SignedDataInput<'_>) -> Result<Vec<u8>, SignError> {
-    use craft_pkcs7::cms::{SigningCertificate, SigningInput};
+    use halopdf_pkcs7::cms::{SigningCertificate, SigningInput};
     let SignedDataInput { key, cert, chain, alg, content_type, content, content_digest } = input;
     let chain: Vec<&[u8]> = chain.iter().map(|c| c.raw.as_slice()).collect();
     // Keep the app's platform/keychain provider and error intact. Only the public certificate
     // material and exact signed-attribute bytes cross the shared writer boundary.
-    craft_pkcs7::cms::sign_with(
+    halopdf_pkcs7::cms::sign_with(
         SigningInput {
             cert: SigningCertificate { der: &cert.raw, issuer_der: &cert.issuer.raw, serial: &cert.serial },
             chain: &chain,

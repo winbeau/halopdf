@@ -22,15 +22,15 @@ fn media(d: &Dict) -> Vec<f64> {
 
 /// A tiny PNG: 4×2 RGBA with one transparent pixel, 144 dpi.
 fn png_bytes(alpha: bool) -> Vec<u8> {
-    let layout = if alpha { craft_image_codecs::ChannelLayout::Rgba } else { craft_image_codecs::ChannelLayout::Rgb };
+    let layout = if alpha { halopdf_image_codecs::ChannelLayout::Rgba } else { halopdf_image_codecs::ChannelLayout::Rgb };
     let n = if alpha { 4 } else { 3 };
     let mut data = vec![200u8; 8 * n];
     if alpha {
         data[3] = 0;
     }
-    let mut img = craft_image_codecs::Image::from_u8(4, 2, layout, data).unwrap();
+    let mut img = halopdf_image_codecs::Image::from_u8(4, 2, layout, data).unwrap();
     img.meta.dpi = Some((144.0, 144.0));
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap()
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap()
 }
 
 /// A minimal baseline JPEG header (SOI, JFIF at 300 dpi, SOF0 3×2 RGB, EOI). Only the headers
@@ -283,39 +283,39 @@ fn image_of(doc: &Document, page: usize) -> Dict {
 #[test]
 fn bmp_gif_and_multi_page_tiff_images() {
     // BMP: 3×2 opaque colour.
-    let bmp_img = craft_image_codecs::Image::from_u8(3, 2, craft_image_codecs::ChannelLayout::Rgb, [10, 20, 30].repeat(6)).unwrap();
-    let bmp = craft_image_codecs::encode(&bmp_img, craft_image_codecs::Format::Bmp, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let bmp_img = halopdf_image_codecs::Image::from_u8(3, 2, halopdf_image_codecs::ChannelLayout::Rgb, [10, 20, 30].repeat(6)).unwrap();
+    let bmp = halopdf_image_codecs::encode(&bmp_img, halopdf_image_codecs::Format::Bmp, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     // GIF: 2×2 with a transparent pixel.
-    let gif_img = craft_image_codecs::Image::from_u8(
+    let gif_img = halopdf_image_codecs::Image::from_u8(
         2,
         2,
-        craft_image_codecs::ChannelLayout::Rgba,
+        halopdf_image_codecs::ChannelLayout::Rgba,
         vec![0, 0, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255],
     )
     .unwrap();
-    let gif = craft_image_codecs::encode(&gif_img, craft_image_codecs::Format::Gif, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let gif = halopdf_image_codecs::encode(&gif_img, halopdf_image_codecs::Format::Gif, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     // TIFF: two 8-bit gray pages, one at 144 dpi and one of only black and white.
     let tif = {
-        let w = craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false);
-        let mut p1 = craft_tiff::IfdBuilder::new()
-            .with(craft_tiff::tags::IMAGE_WIDTH, craft_tiff::Value::Long(vec![4]))
-            .with(craft_tiff::tags::IMAGE_LENGTH, craft_tiff::Value::Long(vec![2]))
-            .with(craft_tiff::tags::BITS_PER_SAMPLE, craft_tiff::Value::Short(vec![8]))
-            .with(craft_tiff::tags::COMPRESSION, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::PHOTOMETRIC, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::SAMPLES_PER_PIXEL, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::RESOLUTION_UNIT, craft_tiff::Value::Short(vec![2]))
-            .with(craft_tiff::tags::X_RESOLUTION, craft_tiff::Value::Rational(vec![(144, 1)]))
-            .with(craft_tiff::tags::Y_RESOLUTION, craft_tiff::Value::Rational(vec![(144, 1)]));
-        p1.set_image(craft_tiff::ImageData::Strips { rows_per_strip: 2, strips: vec![vec![128; 8]] });
-        let mut p2 = craft_tiff::IfdBuilder::new()
-            .with(craft_tiff::tags::IMAGE_WIDTH, craft_tiff::Value::Long(vec![2]))
-            .with(craft_tiff::tags::IMAGE_LENGTH, craft_tiff::Value::Long(vec![2]))
-            .with(craft_tiff::tags::BITS_PER_SAMPLE, craft_tiff::Value::Short(vec![8]))
-            .with(craft_tiff::tags::COMPRESSION, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::PHOTOMETRIC, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::SAMPLES_PER_PIXEL, craft_tiff::Value::Short(vec![1]));
-        p2.set_image(craft_tiff::ImageData::Strips { rows_per_strip: 2, strips: vec![vec![0, 255, 255, 0]] });
+        let w = halopdf_tiff::TiffWriter::new(halopdf_tiff::ByteOrder::Little, false);
+        let mut p1 = halopdf_tiff::IfdBuilder::new()
+            .with(halopdf_tiff::tags::IMAGE_WIDTH, halopdf_tiff::Value::Long(vec![4]))
+            .with(halopdf_tiff::tags::IMAGE_LENGTH, halopdf_tiff::Value::Long(vec![2]))
+            .with(halopdf_tiff::tags::BITS_PER_SAMPLE, halopdf_tiff::Value::Short(vec![8]))
+            .with(halopdf_tiff::tags::COMPRESSION, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::PHOTOMETRIC, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::SAMPLES_PER_PIXEL, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::RESOLUTION_UNIT, halopdf_tiff::Value::Short(vec![2]))
+            .with(halopdf_tiff::tags::X_RESOLUTION, halopdf_tiff::Value::Rational(vec![(144, 1)]))
+            .with(halopdf_tiff::tags::Y_RESOLUTION, halopdf_tiff::Value::Rational(vec![(144, 1)]));
+        p1.set_image(halopdf_tiff::ImageData::Strips { rows_per_strip: 2, strips: vec![vec![128; 8]] });
+        let mut p2 = halopdf_tiff::IfdBuilder::new()
+            .with(halopdf_tiff::tags::IMAGE_WIDTH, halopdf_tiff::Value::Long(vec![2]))
+            .with(halopdf_tiff::tags::IMAGE_LENGTH, halopdf_tiff::Value::Long(vec![2]))
+            .with(halopdf_tiff::tags::BITS_PER_SAMPLE, halopdf_tiff::Value::Short(vec![8]))
+            .with(halopdf_tiff::tags::COMPRESSION, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::PHOTOMETRIC, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::SAMPLES_PER_PIXEL, halopdf_tiff::Value::Short(vec![1]));
+        p2.set_image(halopdf_tiff::ImageData::Strips { rows_per_strip: 2, strips: vec![vec![0, 255, 255, 0]] });
         w.write(&[p1, p2]).unwrap()
     };
     let doc = from_images(&[("a.bmp".into(), bmp), ("b.gif".into(), gif), ("scan.tif".into(), tif)]).unwrap();
@@ -334,8 +334,8 @@ fn bmp_gif_and_multi_page_tiff_images() {
 #[test]
 fn a_bmp_with_a_zero_pixel_offset_is_placed_like_the_intact_file() {
     let pixels: Vec<u8> = (0..18).map(|i| i * 13).collect();
-    let bmp_img = craft_image_codecs::Image::from_u8(3, 2, craft_image_codecs::ChannelLayout::Rgb, pixels).unwrap();
-    let bmp = craft_image_codecs::encode(&bmp_img, craft_image_codecs::Format::Bmp, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let bmp_img = halopdf_image_codecs::Image::from_u8(3, 2, halopdf_image_codecs::ChannelLayout::Rgb, pixels).unwrap();
+    let bmp = halopdf_image_codecs::encode(&bmp_img, halopdf_image_codecs::Format::Bmp, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let mut zero = bmp.clone();
     zero[10..14].copy_from_slice(&0u32.to_le_bytes());
     let samples = |data: Vec<u8>| {
@@ -475,9 +475,10 @@ fn images_export_as_jpeg_unchanged_and_others_as_png() {
     assert_eq!(kinds, [(0, "png", 4, 2), (1, "jpg", 3, 2), (2, "png", 4, 2)]);
     assert_eq!(out.images[1].data, jpeg_bytes(), "JPEG data is written as is");
     // The PNG round-trips the pixels, with the soft mask as alpha.
-    let img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Png, &out.images[0].data, &craft_image_codecs::DecodeOptions::default())
-        .unwrap();
-    assert_eq!(img.layout(), craft_image_codecs::ChannelLayout::Rgba);
+    let img =
+        halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Png, &out.images[0].data, &halopdf_image_codecs::DecodeOptions::default())
+            .unwrap();
+    assert_eq!(img.layout(), halopdf_image_codecs::ChannelLayout::Rgba);
     let buf = img.as_u8().unwrap();
     assert_eq!(&buf[..8], &[200, 200, 200, 0, 200, 200, 200, 200]);
     // Pages filter; small images can be left out.
@@ -510,8 +511,9 @@ fn indexed_and_one_bit_images_decode() {
     );
     doc.set(r, Object::Stream(Stream::from_raw(d, vec![0b0101_0000])));
     let out = extract_images(&doc, &[0], 0);
-    let img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Png, &out.images[0].data, &craft_image_codecs::DecodeOptions::default())
-        .unwrap();
+    let img =
+        halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Png, &out.images[0].data, &halopdf_image_codecs::DecodeOptions::default())
+            .unwrap();
     let buf = img.as_u8().unwrap();
     assert_eq!(&buf[..12], &[255, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0, 255]);
 }
@@ -597,10 +599,10 @@ fn source_kind_tells_pdfs_images_and_text_apart() {
 /// BigTIFF (version 43, used for large scans) is detected and converted like a classic TIFF.
 #[test]
 fn bigtiff_images_become_pages() {
-    let mut img = craft_image_codecs::Image::from_u8(4, 2, craft_image_codecs::ChannelLayout::Gray, vec![128; 8]).unwrap();
+    let mut img = halopdf_image_codecs::Image::from_u8(4, 2, halopdf_image_codecs::ChannelLayout::Gray, vec![128; 8]).unwrap();
     img.meta.dpi = Some((144.0, 144.0));
-    let opts = craft_image_codecs::EncodeOptions { tiff_bigtiff: true, ..Default::default() };
-    let tif = craft_image_codecs::encode(&img, craft_image_codecs::Format::Tiff, &opts).unwrap();
+    let opts = halopdf_image_codecs::EncodeOptions { tiff_bigtiff: true, ..Default::default() };
+    let tif = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Tiff, &opts).unwrap();
     assert!(tif.starts_with(b"II+\0"), "the encoder wrote a BigTIFF");
     assert_eq!(source_kind("scan.tif", &tif), Some(SourceKind::Image));
     let doc = reopen(&from_images(&[("scan.tif".into(), tif)]).unwrap());
@@ -791,9 +793,9 @@ fn embedded_icc_profiles_tag_the_image_colour_space() {
     let jpeg = cmyk_jpeg_bytes(&cmyk);
     let rgb = icc_profile(b"RGB ");
     let png = {
-        let mut img = craft_image_codecs::Image::from_u8(2, 1, craft_image_codecs::ChannelLayout::Rgb, vec![10, 20, 30, 40, 50, 60]).unwrap();
+        let mut img = halopdf_image_codecs::Image::from_u8(2, 1, halopdf_image_codecs::ChannelLayout::Rgb, vec![10, 20, 30, 40, 50, 60]).unwrap();
         img.icc = Some(rgb.clone());
-        craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap()
+        halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap()
     };
     let doc = reopen(&from_images(&[("a.jpg".into(), jpeg.clone()), ("b.jpg".into(), jpeg.clone()), ("c.png".into(), png)]).unwrap());
     let (n, alt, data, first) = icc_of(&doc, &image_of(&doc, 0)).expect("the CMYK JPEG is ICC-tagged");
@@ -863,7 +865,7 @@ fn exported_rgba(doc: &Document) -> (&'static str, Vec<u8>) {
     assert!(out.skipped.is_empty(), "{:?}", out.skipped);
     let img = &out.images[0];
     let ext = if img.extension == "jpg" { "jpg" } else { "png" };
-    let decoded = craft_image_codecs::decode(&img.data).unwrap().to_rgba8();
+    let decoded = halopdf_image_codecs::decode(&img.data).unwrap().to_rgba8();
     (ext, decoded)
 }
 
@@ -873,9 +875,9 @@ fn alphas(rgba: &[u8]) -> Vec<u8> {
 
 /// A 4×2 grey JPEG (mid grey).
 fn real_jpeg() -> Vec<u8> {
-    let img = craft_image_codecs::Image::from_u8(4, 2, craft_image_codecs::ChannelLayout::Gray, vec![128u8; 8]).unwrap();
-    let opts = craft_image_codecs::EncodeOptions { jpeg_quality: 95, ..Default::default() };
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &opts).unwrap()
+    let img = halopdf_image_codecs::Image::from_u8(4, 2, halopdf_image_codecs::ChannelLayout::Gray, vec![128u8; 8]).unwrap();
+    let opts = halopdf_image_codecs::EncodeOptions { jpeg_quality: 95, ..Default::default() };
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &opts).unwrap()
 }
 
 #[test]
@@ -1112,7 +1114,8 @@ fn indexed_image_export_clamps_samples_to_hival() {
 }
 
 fn exported_png_pixels(bytes: &[u8]) -> Vec<u8> {
-    let img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Png, bytes, &craft_image_codecs::DecodeOptions::default()).unwrap();
+    let img =
+        halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Png, bytes, &halopdf_image_codecs::DecodeOptions::default()).unwrap();
     img.as_u8().unwrap().to_vec()
 }
 
@@ -1485,8 +1488,8 @@ fn cmyk_and_ycck_jpegs_export_in_the_colours_the_page_shows() {
 /// A 60 x 20 JPEG at `dpi` x 72 dpi, tagged with EXIF `orientation` (6: shown turned 90 degrees
 /// clockwise).
 pub(crate) fn phone_jpeg(orientation: u8, dpi: u16) -> Vec<u8> {
-    let rgb = craft_image_codecs::Image::from_u8(60, 20, craft_image_codecs::ChannelLayout::Rgb, vec![20; 60 * 20 * 3]).unwrap();
-    let jpeg = craft_image_codecs::encode(&rgb, craft_image_codecs::Format::Jpeg, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let rgb = halopdf_image_codecs::Image::from_u8(60, 20, halopdf_image_codecs::ChannelLayout::Rgb, vec![20; 60 * 20 * 3]).unwrap();
+    let jpeg = halopdf_image_codecs::encode(&rgb, halopdf_image_codecs::Format::Jpeg, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
     exif.extend_from_slice(&[orientation, 0, 0, 0, 0, 0, 0, 0]);
     let mut out = jpeg[..2].to_vec();
@@ -1580,32 +1583,32 @@ fn a_one_bit_tiff_is_stored_as_group_4() {
 fn gray_tiff(pages: usize, unreadable: bool) -> Vec<u8> {
     let mut ifds = Vec::with_capacity(pages + usize::from(unreadable));
     for _ in 0..pages {
-        let mut ifd = craft_tiff::IfdBuilder::new()
-            .with(craft_tiff::tags::IMAGE_WIDTH, craft_tiff::Value::Long(vec![64]))
-            .with(craft_tiff::tags::IMAGE_LENGTH, craft_tiff::Value::Long(vec![64]))
-            .with(craft_tiff::tags::BITS_PER_SAMPLE, craft_tiff::Value::Short(vec![8]))
-            .with(craft_tiff::tags::COMPRESSION, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::PHOTOMETRIC, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::SAMPLES_PER_PIXEL, craft_tiff::Value::Short(vec![1]));
-        ifd.set_image(craft_tiff::ImageData::Strips { rows_per_strip: 64, strips: vec![vec![128; 64 * 64]] });
+        let mut ifd = halopdf_tiff::IfdBuilder::new()
+            .with(halopdf_tiff::tags::IMAGE_WIDTH, halopdf_tiff::Value::Long(vec![64]))
+            .with(halopdf_tiff::tags::IMAGE_LENGTH, halopdf_tiff::Value::Long(vec![64]))
+            .with(halopdf_tiff::tags::BITS_PER_SAMPLE, halopdf_tiff::Value::Short(vec![8]))
+            .with(halopdf_tiff::tags::COMPRESSION, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::PHOTOMETRIC, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::SAMPLES_PER_PIXEL, halopdf_tiff::Value::Short(vec![1]));
+        ifd.set_image(halopdf_tiff::ImageData::Strips { rows_per_strip: 64, strips: vec![vec![128; 64 * 64]] });
         ifds.push(ifd);
     }
     if unreadable {
         // 32-bit IEEE float RGB (SampleFormat = 3), unreadable by Create.
-        let mut ifd = craft_tiff::IfdBuilder::new()
-            .with(craft_tiff::tags::IMAGE_WIDTH, craft_tiff::Value::Long(vec![1]))
-            .with(craft_tiff::tags::IMAGE_LENGTH, craft_tiff::Value::Long(vec![1]))
-            .with(craft_tiff::tags::BITS_PER_SAMPLE, craft_tiff::Value::Short(vec![32, 32, 32]))
-            .with(craft_tiff::tags::COMPRESSION, craft_tiff::Value::Short(vec![1]))
-            .with(craft_tiff::tags::PHOTOMETRIC, craft_tiff::Value::Short(vec![2]))
-            .with(craft_tiff::tags::SAMPLES_PER_PIXEL, craft_tiff::Value::Short(vec![3]))
-            .with(craft_tiff::tags::SAMPLE_FORMAT, craft_tiff::Value::Short(vec![3, 3, 3]));
+        let mut ifd = halopdf_tiff::IfdBuilder::new()
+            .with(halopdf_tiff::tags::IMAGE_WIDTH, halopdf_tiff::Value::Long(vec![1]))
+            .with(halopdf_tiff::tags::IMAGE_LENGTH, halopdf_tiff::Value::Long(vec![1]))
+            .with(halopdf_tiff::tags::BITS_PER_SAMPLE, halopdf_tiff::Value::Short(vec![32, 32, 32]))
+            .with(halopdf_tiff::tags::COMPRESSION, halopdf_tiff::Value::Short(vec![1]))
+            .with(halopdf_tiff::tags::PHOTOMETRIC, halopdf_tiff::Value::Short(vec![2]))
+            .with(halopdf_tiff::tags::SAMPLES_PER_PIXEL, halopdf_tiff::Value::Short(vec![3]))
+            .with(halopdf_tiff::tags::SAMPLE_FORMAT, halopdf_tiff::Value::Short(vec![3, 3, 3]));
         let f = 0.5f32.to_le_bytes();
         let px: Vec<u8> = [f, f, f].concat();
-        ifd.set_image(craft_tiff::ImageData::Strips { rows_per_strip: 1, strips: vec![px] });
+        ifd.set_image(halopdf_tiff::ImageData::Strips { rows_per_strip: 1, strips: vec![px] });
         ifds.push(ifd);
     }
-    craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false).write(&ifds).unwrap()
+    halopdf_tiff::TiffWriter::new(halopdf_tiff::ByteOrder::Little, false).write(&ifds).unwrap()
 }
 
 /// Many small IFDs can each decode to a large page: the pages a TIFF keeps in memory together
@@ -1871,8 +1874,9 @@ fn black_and_white_images_are_stored_at_one_bit() {
 
 /// The pixels of an exported PNG (RGB), as true for white.
 fn exported_white(png_data: &[u8]) -> Vec<bool> {
-    let img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Png, png_data, &craft_image_codecs::DecodeOptions::default()).unwrap();
-    assert_eq!(img.layout(), craft_image_codecs::ChannelLayout::Rgb);
+    let img =
+        halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Png, png_data, &halopdf_image_codecs::DecodeOptions::default()).unwrap();
+    assert_eq!(img.layout(), halopdf_image_codecs::ChannelLayout::Rgb);
     img.as_u8().unwrap().as_chunks::<3>().0.iter().map(|p| *p == [255, 255, 255]).collect()
 }
 
@@ -2624,8 +2628,8 @@ fn flate_images_past_the_exports_allowance_are_left_out_with_the_reason() {
     assert!(refused.contains("more image decoding than"), "{refused}");
     assert_eq!(budget.refused(), 1);
 
-    let jpeg_img = craft_image_codecs::Image::from_u8(2, 2, craft_image_codecs::ChannelLayout::Rgb, vec![9; 2 * 2 * 3]).unwrap();
-    let bytes = craft_image_codecs::encode(&jpeg_img, craft_image_codecs::Format::Jpeg, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let jpeg_img = halopdf_image_codecs::Image::from_u8(2, 2, halopdf_image_codecs::ChannelLayout::Rgb, vec![9; 2 * 2 * 3]).unwrap();
+    let bytes = halopdf_image_codecs::encode(&jpeg_img, halopdf_image_codecs::Format::Jpeg, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let jpeg = doc.add(Object::Stream(image("DCTDecode", bytes)));
     assert!(crate::extract::image_file_within(&doc, jpeg, &mut budget).is_ok(), "nothing charged");
     assert_eq!(budget.refused(), 1);
@@ -2672,10 +2676,10 @@ fn a_jpegs_lookup_table_is_paid_for_once() {
     use halopdf_cos::{Dict, Document, ImageBudget, Object, PdfString, Stream};
     let table = [255, 0, 0, 0, 0, 255];
     let lookup = Stream::flate(Dict::new(), &table);
-    let jpeg = craft_image_codecs::encode(
-        &craft_image_codecs::Image::from_u8(2, 1, craft_image_codecs::ChannelLayout::Gray, vec![1, 1]).unwrap(),
-        craft_image_codecs::Format::Jpeg,
-        &craft_image_codecs::EncodeOptions::default(),
+    let jpeg = halopdf_image_codecs::encode(
+        &halopdf_image_codecs::Image::from_u8(2, 1, halopdf_image_codecs::ChannelLayout::Gray, vec![1, 1]).unwrap(),
+        halopdf_image_codecs::Format::Jpeg,
+        &halopdf_image_codecs::EncodeOptions::default(),
     )
     .unwrap();
     // `given`: None leaves the colour space out, Some(true) gives the table as a stream.
@@ -2733,10 +2737,10 @@ fn a_jpegs_lookup_table_is_paid_for_once() {
 #[test]
 fn a_jpeg_that_has_to_be_decoded_shares_the_allowance() {
     use halopdf_cos::{Dict, Document, ImageBudget, Object, Stream};
-    let jpeg = craft_image_codecs::encode(
-        &craft_image_codecs::Image::from_u8(4, 4, craft_image_codecs::ChannelLayout::Rgb, vec![9; 4 * 4 * 3]).unwrap(),
-        craft_image_codecs::Format::Jpeg,
-        &craft_image_codecs::EncodeOptions::default(),
+    let jpeg = halopdf_image_codecs::encode(
+        &halopdf_image_codecs::Image::from_u8(4, 4, halopdf_image_codecs::ChannelLayout::Rgb, vec![9; 4 * 4 * 3]).unwrap(),
+        halopdf_image_codecs::Format::Jpeg,
+        &halopdf_image_codecs::EncodeOptions::default(),
     )
     .unwrap();
     let image_dict = |extra: Option<(&[u8], Object)>| {
@@ -2783,10 +2787,10 @@ fn a_jpeg_that_has_to_be_decoded_shares_the_allowance() {
 #[test]
 fn a_jpeg_mask_pays_for_its_samples() {
     use halopdf_cos::{Dict, Document, ImageBudget, Object, Stream};
-    let jpeg = craft_image_codecs::encode(
-        &craft_image_codecs::Image::from_u8(4, 4, craft_image_codecs::ChannelLayout::Gray, vec![90; 4 * 4]).unwrap(),
-        craft_image_codecs::Format::Jpeg,
-        &craft_image_codecs::EncodeOptions::default(),
+    let jpeg = halopdf_image_codecs::encode(
+        &halopdf_image_codecs::Image::from_u8(4, 4, halopdf_image_codecs::ChannelLayout::Gray, vec![90; 4 * 4]).unwrap(),
+        halopdf_image_codecs::Format::Jpeg,
+        &halopdf_image_codecs::EncodeOptions::default(),
     )
     .unwrap();
     let mut mask = Dict::new();
@@ -2823,10 +2827,10 @@ fn a_jpeg_mask_pays_for_its_samples() {
 #[test]
 fn a_jpeg_larger_than_its_dictionary_says_isnt_decoded() {
     use halopdf_cos::{Dict, Document, ImageBudget, Object, Stream};
-    let jpeg = craft_image_codecs::encode(
-        &craft_image_codecs::Image::from_u8(4, 4, craft_image_codecs::ChannelLayout::Rgb, vec![9; 4 * 4 * 3]).unwrap(),
-        craft_image_codecs::Format::Jpeg,
-        &craft_image_codecs::EncodeOptions::default(),
+    let jpeg = halopdf_image_codecs::encode(
+        &halopdf_image_codecs::Image::from_u8(4, 4, halopdf_image_codecs::ChannelLayout::Rgb, vec![9; 4 * 4 * 3]).unwrap(),
+        halopdf_image_codecs::Format::Jpeg,
+        &halopdf_image_codecs::EncodeOptions::default(),
     )
     .unwrap();
     // A colour key means decoding it, to find the pixels it hides.
@@ -2888,10 +2892,10 @@ fn an_image_whose_jbig2_mask_is_past_the_allowance_is_left_out() {
     let mut doc = Document::new_empty();
     let mask = doc.add(Object::Stream(Stream::from_raw(mask, halopdf_filters::encode_jbig2_generic(&[0xFF; 4], 16, 2).unwrap())));
     // A JPEG, read for nothing until its mask is, so only the mask can be what stops it.
-    let jpeg = craft_image_codecs::encode(
-        &craft_image_codecs::Image::from_u8(1, 1, craft_image_codecs::ChannelLayout::Rgb, vec![9, 9, 9]).unwrap(),
-        craft_image_codecs::Format::Jpeg,
-        &craft_image_codecs::EncodeOptions::default(),
+    let jpeg = halopdf_image_codecs::encode(
+        &halopdf_image_codecs::Image::from_u8(1, 1, halopdf_image_codecs::ChannelLayout::Rgb, vec![9, 9, 9]).unwrap(),
+        halopdf_image_codecs::Format::Jpeg,
+        &halopdf_image_codecs::EncodeOptions::default(),
     )
     .unwrap();
     let mut image = Dict::new();
@@ -2992,8 +2996,8 @@ fn a_mask_of_other_proportions_than_its_image_is_scaled_without_the_memory_of_bo
         let (name, png) = crate::image_file(&doc, image).unwrap_or_else(|e| panic!("{mask_w} × {mask_h} on {w} × {h}: {e}"));
         assert_eq!(name, "png");
         let decoded =
-            craft_image_codecs::decode_as_with(craft_image_codecs::Format::Png, &png, &craft_image_codecs::DecodeOptions::default()).unwrap();
-        assert_eq!((decoded.width() as usize, decoded.height() as usize, decoded.layout()), (w, h, craft_image_codecs::ChannelLayout::Rgba));
+            halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Png, &png, &halopdf_image_codecs::DecodeOptions::default()).unwrap();
+        assert_eq!((decoded.width() as usize, decoded.height() as usize, decoded.layout()), (w, h, halopdf_image_codecs::ChannelLayout::Rgba));
         let rgba = decoded.as_u8().unwrap();
         assert!(rgba.as_chunks::<4>().0.iter().all(|p| p[3].abs_diff(0x80u8) <= 1), "{mask_w} × {mask_h} on {w} × {h}");
     }

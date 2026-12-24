@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 use halopdf_cos::content::ops;
 use halopdf_cos::{Dict, Document, ObjRef, Object, SaveOptions, Stream, write_full};
+use halopdf_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 use halopdf_zip::{Compression, Writer};
 
 use super::check::{Replaced, check};
@@ -47,7 +47,7 @@ fn resized(picture: &Pixels, width: u32, height: u32) -> Pixels {
 }
 
 fn png(layout: ChannelLayout, width: u32, height: u32, data: Vec<u8>) -> Vec<u8> {
-    craft_image_codecs::encode(&Image::from_u8(width, height, layout, data).unwrap(), Format::Png, &EncodeOptions::default()).unwrap()
+    halopdf_image_codecs::encode(&Image::from_u8(width, height, layout, data).unwrap(), Format::Png, &EncodeOptions::default()).unwrap()
 }
 
 fn as_png(p: &Pixels) -> Vec<u8> {
@@ -55,7 +55,7 @@ fn as_png(p: &Pixels) -> Vec<u8> {
 }
 
 fn as_jpeg(p: &Pixels, quality: u8, segments: &[(u8, Vec<u8>)]) -> Vec<u8> {
-    craft_jpeg::encode_baseline(&p.data, p.width as usize, p.height as usize, 3, quality, craft_jpeg::ChromaSubsampling::S420, segments).unwrap()
+    halopdf_jpeg::encode_baseline(&p.data, p.width as usize, p.height as usize, 3, quality, halopdf_jpeg::ChromaSubsampling::S420, segments).unwrap()
 }
 
 /// A slide's XML around its shapes, and its picture files by relationship.
@@ -250,9 +250,9 @@ fn a_jpeg_goes_in_unchanged_but_for_the_cameras_notes() {
     for mode in [PictureMode::Compact, PictureMode::Lossless] {
         let made = run(&deck, &pdf, mode);
         assert_eq!(made.stored, [Stored::Original], "{mode:?}");
-        let decoded = craft_jpeg::decode(&file, &craft_jpeg::Limits::default(), None).unwrap();
+        let decoded = halopdf_jpeg::decode(&file, &halopdf_jpeg::Limits::default(), None).unwrap();
         let [(_, pixels, _)] = &images_in(&made.pdf)[..] else { panic!("one picture") };
-        assert!(craft_jpeg::Samples::U8(pixels.data.clone()) == decoded.samples);
+        assert!(halopdf_jpeg::Samples::U8(pixels.data.clone()) == decoded.samples);
         assert!(!made.pdf.windows(3).any(|w| w == b"GPS"), "no notes, and nothing after the end of the picture");
         assert!(made.pdf.len() < file.len() + 4000);
     }

@@ -11,8 +11,6 @@
 ## 可靠性，要核实
 
 - `crates/redact/src/verify/`（只有测试用）把清除过的 JPEG 图片报成“没有清除”，因为它不解码 JPEG。
-- `craft-jpeg` 和 `craft-atomic` 在 `vendor/` 里，它们自己的测试（包括涂黑用的 `clear`、清理保存残留的 `remove_abandoned`）不进全量测试；涂黑模块和 `apps/halopdf` 里有对应的测试。并入 `crates/` 时一起解决。
-- `craft-atomic` 的测试 `private_staging_preserves_existing_modes_after_callback` 在这台 Mac 上失败，和我们的改动无关：文件权限只有“写”（0200）时，读不到扩展属性，保存被拒绝，原文件不变。
 - 保存中断的临时文件：“最近使用”里的文件所在的文件夹，启动后会清掉 24 小时没动过的。另存到别的文件夹时会记下文件夹，被中断后下次启动也去清；证书签名的另存不走这条路，还没有。
 - 本机没有合适的中文字体时，新加的中文仍是内置的霞鹜文楷；`craft-fonts` 里的思源黑体超过内置大小上限，没有编进去。
 - 粗于 4 磅的线被涂黑框盖住中心线时，框外那半边线宽也会删掉；平铺图案和网格渐变填充的图形整个删除。都计入 `paths_lost`。

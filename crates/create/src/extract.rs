@@ -320,28 +320,28 @@ fn jpeg_size(data: &[u8]) -> Option<(usize, usize)> {
         return None;
     }
     let mut size = None;
-    let _ = craft_image_codecs::jpeg_probe::walk_jpeg_segments(data, |marker, _span, seg| {
-        if craft_image_codecs::jpeg_probe::is_sof_marker(marker) {
+    let _ = halopdf_image_codecs::jpeg_probe::walk_jpeg_segments(data, |marker, _span, seg| {
+        if halopdf_image_codecs::jpeg_probe::is_sof_marker(marker) {
             if let Some(&[_, h0, h1, w0, w1, ..]) = seg.get(..5) {
                 size = Some((usize::from(u16::from_be_bytes([w0, w1])), usize::from(u16::from_be_bytes([h0, h1]))));
             }
-            return Ok(craft_image_codecs::jpeg_probe::JpegVisit::Stop);
+            return Ok(halopdf_image_codecs::jpeg_probe::JpegVisit::Stop);
         }
-        Ok(craft_image_codecs::jpeg_probe::JpegVisit::Continue)
+        Ok(halopdf_image_codecs::jpeg_probe::JpegVisit::Continue)
     });
     size
 }
 
 /// JPEG `data`, decoded, if its header says it is `w` × `h`.
-fn jpeg_of_size(data: &[u8], w: usize, h: usize) -> Option<craft_jpeg::Decoded> {
+fn jpeg_of_size(data: &[u8], w: usize, h: usize) -> Option<halopdf_jpeg::Decoded> {
     if jpeg_size(data)? != (w, h) {
         return None;
     }
     #[cfg(test)]
     JPEGS_DECODED.with(|n| n.set(n.get() + 1));
-    let mut limits = craft_jpeg::Limits::default();
+    let mut limits = halopdf_jpeg::Limits::default();
     limits.max_pixels = (u64::from(u16::MAX)) * (u64::from(u16::MAX));
-    craft_jpeg::decode(data, &limits, None).ok()
+    halopdf_jpeg::decode(data, &limits, None).ok()
 }
 
 /// A JPEG's samples (8 bits): grey for a grey image, CMYK as stored for a CMYK one, else RGB,
@@ -362,7 +362,7 @@ fn jpeg_samples(data: &[u8], space: &Space, w: usize, h: usize) -> Option<(Vec<u
         &stripped[..]
     };
     let dec = jpeg_of_size(data, w, h)?;
-    let craft_jpeg::Samples::U8(px) = dec.samples else {
+    let halopdf_jpeg::Samples::U8(px) = dec.samples else {
         return None;
     };
     Some(match space {
@@ -411,12 +411,12 @@ fn jpeg_samples(data: &[u8], space: &Space, w: usize, h: usize) -> Option<(Vec<u
 /// a decoder converting to RGB inverts them, with YCCK converted to CMYK.
 fn adobe_transform(data: &[u8]) -> Option<u8> {
     let mut transform = None;
-    let _ = craft_image_codecs::jpeg_probe::walk_jpeg_segments(data, |marker, _span, seg| {
+    let _ = halopdf_image_codecs::jpeg_probe::walk_jpeg_segments(data, |marker, _span, seg| {
         if marker == 0xEE && seg.starts_with(b"Adobe") && seg.len() >= 12 {
             transform = Some(seg[11]);
-            return Ok(craft_image_codecs::jpeg_probe::JpegVisit::Stop);
+            return Ok(halopdf_image_codecs::jpeg_probe::JpegVisit::Stop);
         }
-        Ok(craft_image_codecs::jpeg_probe::JpegVisit::Continue)
+        Ok(halopdf_image_codecs::jpeg_probe::JpegVisit::Continue)
     });
     transform
 }
@@ -432,13 +432,13 @@ fn cmyk_jpeg_samples(data: &[u8], w: usize, h: usize) -> Option<Vec<u8>> {
         &stripped[..]
     };
     let transform = adobe_transform(data);
-    let mut limits = craft_jpeg::Limits::default();
+    let mut limits = halopdf_jpeg::Limits::default();
     limits.max_pixels = (u64::from(u16::MAX)) * (u64::from(u16::MAX));
-    let decoded = craft_jpeg::decode(data, &limits, transform).ok()?;
+    let decoded = halopdf_jpeg::decode(data, &limits, transform).ok()?;
     if decoded.width as usize != w || decoded.height as usize != h || decoded.components != 4 {
         return None;
     }
-    let craft_jpeg::Samples::U8(mut px) = decoded.samples else {
+    let halopdf_jpeg::Samples::U8(mut px) = decoded.samples else {
         return None;
     };
     if px.len() != w.checked_mul(h)?.checked_mul(4)? {
@@ -652,7 +652,7 @@ fn gray_plane(doc: &Document, m: &Stream, w: usize, h: usize, budget: &mut Image
                 return None;
             }
             let dec = jpeg_of_size(&m.raw, mw, mh)?;
-            let craft_jpeg::Samples::U8(px) = dec.samples else {
+            let halopdf_jpeg::Samples::U8(px) = dec.samples else {
                 return None;
             };
             match dec.components {
@@ -713,12 +713,12 @@ pub(crate) fn scaled(img: &image::GrayImage, w: u32, h: u32) -> image::GrayImage
 fn png(w: u32, h: u32, rgb: &[u8], alpha: Option<&[u8]>) -> Result<Vec<u8>, String> {
     let (layout, data) = match alpha {
         Some(a) => (
-            craft_image_codecs::ChannelLayout::Rgba,
+            halopdf_image_codecs::ChannelLayout::Rgba,
             rgb.as_chunks::<3>().0.iter().zip(a).flat_map(|(c, a)| [c[0], c[1], c[2], *a]).collect::<Vec<u8>>(),
         ),
-        None => (craft_image_codecs::ChannelLayout::Rgb, rgb.to_vec()),
+        None => (halopdf_image_codecs::ChannelLayout::Rgb, rgb.to_vec()),
     };
-    let img = craft_image_codecs::Image::from_u8(w, h, layout, data).map_err(|e| e.to_string())?;
-    let opts = craft_image_codecs::EncodeOptions { png_compression: craft_image_codecs::PngCompression::Fast, ..Default::default() };
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &opts).map_err(|e| e.to_string())
+    let img = halopdf_image_codecs::Image::from_u8(w, h, layout, data).map_err(|e| e.to_string())?;
+    let opts = halopdf_image_codecs::EncodeOptions { png_compression: halopdf_image_codecs::PngCompression::Fast, ..Default::default() };
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &opts).map_err(|e| e.to_string())
 }

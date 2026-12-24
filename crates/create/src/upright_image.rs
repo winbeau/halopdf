@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use craft_image_codecs::jpeg_probe::{JpegVisit, jfif_dpi, walk_jpeg_segments};
+use halopdf_image_codecs::jpeg_probe::{JpegVisit, jfif_dpi, walk_jpeg_segments};
 
 /// Quality of a re-encoded JPEG (the camera's own is rarely higher).
 const QUALITY: u8 = 92;
@@ -26,13 +26,13 @@ pub fn jpeg_exif_orientation(bytes: &[u8]) -> u16 {
         {
             if let Some(hdr_order) = tiff.get(0..2)
                 && let Some(order) = match hdr_order {
-                    b"II" => Some(craft_tiff::ByteOrder::Little),
-                    b"MM" => Some(craft_tiff::ByteOrder::Big),
+                    b"II" => Some(halopdf_tiff::ByteOrder::Little),
+                    b"MM" => Some(halopdf_tiff::ByteOrder::Big),
                     _ => None,
                 }
                 && let Some(off) = order.read_u32(tiff, 4)
-                && let Ok((ifd, _)) = craft_tiff::parse_ifd_at(tiff, u64::from(off), order, 0, false, &craft_tiff::ParseOptions::default())
-                && let Some(o) = ifd.u16(craft_tiff::tags::ORIENTATION)
+                && let Ok((ifd, _)) = halopdf_tiff::parse_ifd_at(tiff, u64::from(off), order, 0, false, &halopdf_tiff::ParseOptions::default())
+                && let Some(o) = ifd.u16(halopdf_tiff::tags::ORIENTATION)
             {
                 orientation = o;
             }
@@ -62,19 +62,19 @@ fn turned(bytes: &[u8]) -> Option<Vec<u8>> {
     }
     #[cfg(test)]
     DECODES.with(|c| c.set(c.get().saturating_add(1)));
-    let opts = craft_image_codecs::DecodeOptions {
+    let opts = halopdf_image_codecs::DecodeOptions {
         keep_orientation: false,
-        limits: craft_image_codecs::Limits { max_pixels: MAX_PIXELS, ..Default::default() },
+        limits: halopdf_image_codecs::Limits { max_pixels: MAX_PIXELS, ..Default::default() },
     };
-    let mut img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Jpeg, bytes, &opts).ok()?;
+    let mut img = halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Jpeg, bytes, &opts).ok()?;
     if let Some((mut dx, mut dy)) = jfif_density_dpi(bytes) {
         if matches!(orientation, 5..=8) {
             (dx, dy) = (dy, dx);
         }
         img.meta.dpi = Some((dx, dy));
     }
-    let enc_opts = craft_image_codecs::EncodeOptions { jpeg_quality: QUALITY, embed_metadata: true, ..Default::default() };
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &enc_opts).ok()
+    let enc_opts = halopdf_image_codecs::EncodeOptions { jpeg_quality: QUALITY, embed_metadata: true, ..Default::default() };
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &enc_opts).ok()
 }
 
 /// Most Extended XMP chunks a JPEG handed to the decoder may carry (64 MB of metadata). The
@@ -169,7 +169,7 @@ pub(crate) mod tests {
         let photo = phone_jpeg(6, 144);
         let turned = upright(&photo);
         assert!(matches!(turned, Cow::Owned(_)));
-        let decoded = craft_image_codecs::decode(&turned).unwrap();
+        let decoded = halopdf_image_codecs::decode(&turned).unwrap();
         assert_eq!((decoded.width(), decoded.height()), (20, 60));
         assert_eq!(jfif_density_dpi(&turned), Some((72.0, 144.0)));
         let stored = phone_jpeg(1, 72);

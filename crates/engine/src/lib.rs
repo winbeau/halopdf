@@ -134,6 +134,7 @@ pub use halopdf_edit::{
     Backdrop, BlockKey, BlockStyle, Decor, FontSource, FormatNote, LetterFonts, PageImage, ParagraphForm, ParagraphPaint, RangeStyle, TextBlock,
     TextFormat, TextLine, TextPaint, block_overlapping, first_undrawable,
 };
+pub use halopdf_image_codecs as image_codecs;
 pub use halopdf_measure as measure;
 
 pub use halopdf_edit::text::TextEditLayout;

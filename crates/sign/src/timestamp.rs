@@ -107,9 +107,9 @@ fn bad(message: impl Into<String>) -> SignError {
 
 /// Decode a `TimeStampReq` as [`TimestampQuery::encode`] wrote it.
 pub fn parse_request(bytes: &[u8]) -> Result<TimestampQuery, SignError> {
-    let query = craft_pkcs7::timestamp::parse_request(bytes).map_err(der::app_error)?;
+    let query = halopdf_pkcs7::timestamp::parse_request(bytes).map_err(der::app_error)?;
     // Exhaustive mapping preserves the app's digest identity without reparsing or copying.
-    use craft_pkcs7::DigestAlg as Shared;
+    use halopdf_pkcs7::DigestAlg as Shared;
     let digest = match query.digest {
         Shared::Sha1 => DigestAlg::Sha1,
         Shared::Sha224 => DigestAlg::Sha224,
