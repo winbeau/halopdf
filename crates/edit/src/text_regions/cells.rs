@@ -113,18 +113,29 @@ pub(super) fn ink_boxes(lines: &[TextLine], without: &dyn Fn(usize) -> bool) -> 
     lines.iter().enumerate().filter(|(i, line)| !without(*i) && line.upright()).map(|(_, line)| ink(line)).collect()
 }
 
-/// The boxes of the entries of `lines`, but for those `without` names: words that are further apart than words of a text are.
+/// The boxes of the entries of `lines`, but for those `without` names: what is further apart than words of a text are. Runs of
+/// other fonts beside one another, as numbers among Chinese letters are, are of one entry.
 pub(super) fn entry_boxes(lines: &[TextLine], without: &dyn Fn(usize) -> bool) -> Vec<[f64; 4]> {
+    let own = lines.iter().enumerate().filter(|(i, line)| !without(*i) && line.upright());
+    entries(own.flat_map(|(_, line)| line.ink.iter().map(|ink| ([ink[0], line.rect[1], ink[2], line.rect[3]], line.size))).collect())
+}
+
+/// The entries that `words` make up, each with the size of its letters.
+fn entries(mut words: Vec<([f64; 4], f64)>) -> Vec<[f64; 4]> {
+    let middle = |r: &[f64; 4]| 0.5 * (r[1] + r[3]);
+    words.sort_by(|a, b| middle(&b.0).total_cmp(&middle(&a.0)));
+    let level = |a: &([f64; 4], f64), b: &([f64; 4], f64)| (middle(&a.0) - middle(&b.0)).abs() < 0.3 * a.1.max(b.1);
     let mut out: Vec<[f64; 4]> = Vec::new();
-    for (_, line) in lines.iter().enumerate().filter(|(i, line)| !without(*i) && line.upright()) {
-        let mut own: Vec<[f64; 4]> = Vec::new();
-        for ink in &line.ink {
-            match own.last_mut().filter(|last| ink[0] - last[2] < APART * line.size) {
-                Some(last) => last[2] = last[2].max(ink[2]),
-                None => own.push([ink[0], line.rect[1], ink[2], line.rect[3]]),
+    for row in words.chunk_by_mut(level) {
+        row.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        let mut last: Option<[f64; 4]> = None;
+        for (word, size) in row.iter() {
+            match last.as_mut().filter(|last| word[0] - last[2] < APART * size) {
+                Some(last) => *last = super::union(*last, *word),
+                None => out.extend(last.replace(*word)),
             }
         }
-        out.append(&mut own);
+        out.extend(last);
     }
     out
 }
@@ -202,5 +213,13 @@ mod tests {
         assert!(in_columns(&first, &line(&[(100.0, 45.0), (175.0, 25.0)])), "an entry is missing");
         assert!(!in_columns(&line(&[(100.0, 60.0), (170.0, 200.0)]), &line(&[(100.0, 180.0), (290.0, 80.0)])), "words far apart");
         assert!(!in_columns(&line(&[(100.0, 260.0)]), &second), "a row of text");
+    }
+
+    /// Runs of a row in other fonts, a hair apart, are one entry, and what stands a column further on is another.
+    #[test]
+    fn runs_beside_one_another_are_one_entry() {
+        let word = |x: f64, wide: f64, n: f64| (row(x, wide, n), 10.0);
+        let is = entries(vec![word(100.0, 60.0, 0.0), word(100.0, 40.0, 1.0), word(162.0, 25.0, 0.0), word(300.0, 30.0, 0.0)]);
+        assert_eq!(is.iter().map(|r| (r[0], r[2])).collect::<Vec<_>>(), [(100.0, 187.0), (300.0, 330.0), (100.0, 140.0)]);
     }
 }
