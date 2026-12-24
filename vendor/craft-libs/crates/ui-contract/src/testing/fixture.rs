@@ -317,6 +317,11 @@ impl Fixture {
         })
     }
 
+    /// The theme: one of the built-ins (`craft.adwaita`) or one a test registered.
+    pub fn theme_id(&mut self, theme: craft_theme::ThemeId) -> &mut Self {
+        self.set_root(|root| root.set_theme(theme))
+    }
+
     /// The motion mode.
     pub fn motion(&mut self, motion: MotionMode) -> &mut Self {
         self.set_root(|root| *root = std::mem::take(root).motion(motion))
@@ -330,6 +335,11 @@ impl Fixture {
     /// The density preset.
     pub fn density(&mut self, density: Size) -> &mut Self {
         self.set_root(|root| root.density = density)
+    }
+
+    /// The component set.
+    pub fn set(&mut self, set: craft_theme::ComponentSet) -> &mut Self {
+        self.root_value(set)
     }
 
     /// The interface scale.
@@ -435,6 +445,11 @@ impl Fixture {
     /// it asked for none.
     pub fn repaint_delay(&self) -> Option<std::time::Duration> {
         self.frames.repaint_delay()
+    }
+
+    /// The system cursor the latest frame's output asked for.
+    pub fn cursor_icon(&self) -> egui::CursorIcon {
+        self.frames.cursor_icon()
     }
 
     /// The IME output of the latest frame.

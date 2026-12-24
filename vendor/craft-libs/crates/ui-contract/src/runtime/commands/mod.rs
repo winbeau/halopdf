@@ -17,6 +17,9 @@ pub use registry::SetEntry;
 #[cfg(feature = "suite")]
 pub(crate) use registry::{StorySelection, configure_story_sets, with_story_sets};
 
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub use board::clear_focus_vantage;
 #[doc(hidden)]
 pub use board::declare_child;
 #[doc(hidden)]

@@ -562,6 +562,20 @@ impl<K: std::hash::Hash + PartialEq + Clone + Send + 'static> FakeThumbSource<K>
         self.opaque = opaque;
         self
     }
+
+    /// The frame's width to height (4:3 landscape, 3:4 portrait).
+    #[must_use]
+    pub fn aspect(mut self, width: u32, height: u32) -> Self {
+        self.aspect = PixelSize::new(width.max(1), height.max(1));
+        self
+    }
+
+    /// These keys fail.
+    #[must_use]
+    pub fn failing(mut self, keys: impl IntoIterator<Item = K>) -> Self {
+        self.failing.extend(keys);
+        self
+    }
 }
 
 #[cfg(feature = "testing")]

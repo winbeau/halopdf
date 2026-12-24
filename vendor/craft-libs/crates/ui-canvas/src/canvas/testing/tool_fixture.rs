@@ -176,6 +176,18 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         self
     }
 
+    /// Hover at `at`, then press and release twice there in successive frames: the runtime's click count reads the
+    /// second press as 2, and the tool sees it as a press with `clicks` 2.
+    pub fn double_press_at(&mut self, at: Pos2) -> &mut Self {
+        self.fixture.frame(vec![pointer::moved(at)]);
+        for _ in 0..2 {
+            self.fixture.frame(vec![pointer::press(at)]);
+            self.fixture.frame(vec![pointer::release(at)]);
+        }
+        self.fixture.frame(Vec::new());
+        self
+    }
+
     /// Moves to `to` in one frame.
     pub fn move_to(&mut self, to: Pos2) -> &mut Self {
         self.fixture.frame(vec![pointer::moved(to)]);

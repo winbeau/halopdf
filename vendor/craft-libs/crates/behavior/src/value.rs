@@ -413,6 +413,11 @@ impl<T> EditEvents<T> {
         self.0.iter()
     }
 
+    /// The latest event.
+    pub fn last(&self) -> Option<&EditEvent<T>> {
+        self.0.last()
+    }
+
     /// The latest value the events carry: a proposal, a commit or a set.
     pub fn value(&self) -> Option<&T> {
         self.0.iter().rev().find_map(EditEvent::value)

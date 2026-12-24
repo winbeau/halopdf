@@ -231,6 +231,12 @@ pub struct CxCore<'a> {
 }
 
 impl<C: Component> Cx<'_, C> {
+    /// Lays document `text` out `text.wrap` wide: the call `ContentPainterCx::layout` and `MeasureCx::layout_doc`
+    /// make, so `update` finds a character at a point in the galley that `paint` draws.
+    pub fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> crate::primitives::TextLayout {
+        text.layout(&self.core.ctx, &Env::of_root(&self.core.ctx).tokens, craft_i18n::Direction::Ltr)
+    }
+
     /// Asks the platform to open `url`, in a new tab where the platform has tabs and `new_tab` is set.
     pub fn open_url(&mut self, url: &str, new_tab: bool) {
         crate::runtime::egui::output::open_url(&self.core.ctx, url, new_tab);

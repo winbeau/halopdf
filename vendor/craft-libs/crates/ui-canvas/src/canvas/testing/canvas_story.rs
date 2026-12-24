@@ -7,6 +7,7 @@ use crate::contract::{Show as _, ShowContainer as _};
 use crate::primitives::Revision;
 use crate::runtime::env::Env;
 use crate::testing::{StoryOutput, stage};
+use craft_behavior::geometry::quad::Homography;
 use craft_behavior::kurbo::{Line, ParamCurveNearest as _, PathEl, Point, Rect as DocRect, Shape as KurboShape, flatten};
 use craft_behavior::{CanvasView, PixelSize};
 use egui::{Color32, ColorImage, Rect, Ui};
@@ -319,4 +320,12 @@ fn crosses(edge: &Line, p: Point) -> bool {
 /// `shapes` over `under` at the document point `p`, each later shape over the earlier ones.
 pub fn paint_shapes(shapes: &[StoryShape], under: Color32, p: Point) -> Color32 {
     shapes.iter().fold(under, |color, shape| shape.over(color, p))
+}
+
+/// Shows `picture`, named `label`, filling the document quad `quad` (its corners clockwise from the top left) at the
+/// canvas rect `at`, over the document and under the canvas controls shown after it. A quad with no area shows nothing.
+pub fn show_quad(ui: &mut Ui, at: Rect, label: &'static str, quad: [Point; 4], picture: &dyn RasterSource) {
+    if let Some(frame) = Homography::unit_to_quad(quad) {
+        RasterDisplay::new(label, picture).mapped(frame, 1).show_at(ui, at);
+    }
 }

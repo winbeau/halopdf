@@ -64,7 +64,7 @@ pub use fixture::{Fixture, Room, Target};
 pub use frames::Frames;
 #[cfg(feature = "suite")]
 pub use registry::{Registered, Registry};
-pub use stage::stage;
+pub use stage::{stage, stage_fitting};
 #[doc(hidden)]
 pub use story::{
     Drive, EditKind, Grip, Required, Story, StoryData, StoryOutput, StoryRegistration, ValueAt, show_as_only_item, show_as_only_item_across,

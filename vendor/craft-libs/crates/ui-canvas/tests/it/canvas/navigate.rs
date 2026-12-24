@@ -168,10 +168,15 @@ fn cmd_or_ctrl_with_page_down_on_a_focused_canvas_control_scrolls_the_canvas_sid
         shown.set(canvas.output.view.unwrap_or(given));
     });
     fixture.settle();
-    let shown = fixture.by_label("Level").expect("the button is shown");
-    fixture.click(&shown);
+    let button = fixture.by_label("Level").expect("the button is shown").node;
+    for _ in 0..3 {
+        if fixture.tree().focused_key() != button {
+            fixture.key(Key::Tab, Modifiers::NONE).settle();
+        }
+    }
+    assert_eq!(fixture.tree().focused_key(), button, "Tab reaches the button");
     let control = fixture.focused_stop();
-    assert!(control.is_some_and(|(id, _)| Some(id) != fixture.root_id()), "the click focuses the control, not the canvas");
+    assert!(control.is_some_and(|(id, _)| Some(id) != fixture.root_id()), "Tab focuses the control, not the canvas");
     assert!(fixture.focused_role().is_some_and(|role| role.document), "a stop in the body of a canvas with a view is on a document");
     let before = view.get().center;
     fixture.key(Key::PageDown, Modifiers::COMMAND).settle();
