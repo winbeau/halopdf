@@ -33,8 +33,6 @@ pub use craft_flow as flow;
 pub use craft_font_catalog as font_catalog;
 #[cfg(feature = "font-manager")]
 pub use craft_font_manager as font_manager;
-#[cfg(feature = "font-store")]
-pub use craft_font_store as font_store;
 pub use craft_host as host;
 #[cfg(feature = "html")]
 pub use craft_html as html;

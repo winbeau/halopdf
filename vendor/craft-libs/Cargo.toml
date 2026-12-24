@@ -45,7 +45,6 @@ craft-docpath = { path = "crates/docpath" }
 craft-draw = { path = "crates/draw" }
 craft-font-catalog = { path = "crates/font-catalog" }
 craft-font-manager = { path = "crates/font-manager" }
-craft-font-store = { path = "crates/font-store" }
 craft-flow = { path = "crates/flow" }
 craft-html = { path = "crates/html" }
 craft-fonts-build = { path = "crates/fonts-build" }
