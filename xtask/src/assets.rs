@@ -35,14 +35,15 @@ pub const ALLOWED_LICENCES: &[&str] = &[
     "LicenseRef-Public-Domain",
 ];
 
-/// The closed list of Adobe-authored, non-visual technical data (clean-room.md): (crate, path).
-pub const ADOBE_DATA_ALLOWED: &[(&str, &str)] = &[("hayro-cmap", "assets/cmaps.brotli"), ("hayro-interpret", "src/font/generated/metrics.rs")];
+/// The closed list of Adobe-authored, non-visual technical data that dependencies bring (clean-room.md): (crate, path).
+/// Empty since the reader and renderer became our own crates.
+pub const ADOBE_DATA_ALLOWED: &[(&str, &str)] = &[];
 
-/// First-party files on that same closed list: generated tables of Adobe-authored non-visual
-/// technical data we hold ourselves rather than through a dependency. Each still needs an
+/// First-party files on that same closed list: Adobe-authored non-visual technical data we hold
+/// ourselves rather than through a dependency. Each still needs an
 /// `[[asset]]` entry with `adobe_data = true`, so its SHA-256 is checked and any change to the
 /// table has to be re-attested deliberately.
-pub const ADOBE_DATA_FILES: &[&str] = &[];
+pub const ADOBE_DATA_FILES: &[&str] = &["crates/cmap/assets/cmaps.brotli", "crates/interpret/src/font/generated/metrics.rs"];
 
 /// File extensions that count as assets wherever they appear in the repository.
 const ASSET_EXTENSIONS: &[&str] = &[
@@ -590,33 +591,36 @@ mod tests {
 
     #[test]
     fn adobe_data_only_on_the_closed_list() {
-        let l = lock(&[("hayro-cmap", "1.0.0"), ("other", "1.0.0")]);
-        let ok = Manifest { bundled: vec![bundled("hayro-cmap", "assets/cmaps.brotli", "Adobe", "data", true)], ..Default::default() };
-        assert!(check(&root(), &ok, &[], &l).is_empty());
+        let l = lock(&[("other", "1.0.0")]);
+        // No dependency brings any: what hayro-cmap and hayro-interpret brought is in our own crates now.
+        assert!(ADOBE_DATA_ALLOWED.is_empty());
         let sneaky = Manifest { bundled: vec![bundled("other", "fonts/Myriad.otf", "Adobe", "data", true)], ..Default::default() };
         assert!(check(&root(), &sneaky, &[], &l).iter().any(|p| p.contains("closed list")));
-        let font = Manifest { bundled: vec![bundled("hayro-cmap", "assets/cmaps.brotli", "Adobe", "font", true)], ..Default::default() };
+        let font = Manifest { bundled: vec![bundled("other", "assets/cmaps.brotli", "Adobe", "font", true)], ..Default::default() };
         assert!(check(&root(), &font, &[], &l).iter().any(|p| p.contains("forbidden")));
     }
 
     #[test]
     fn first_party_adobe_data_only_on_the_closed_list() {
         let l = lock(&[]);
-        assert!(ADOBE_DATA_FILES.is_empty());
+        let adobe = |path: &str, kind: &str| {
+            let mut a = asset(path, "Adobe", kind, "MIT");
+            a.adobe_data = true;
+            Manifest { asset: vec![a], ..Default::default() }
+        };
+        for path in ADOBE_DATA_FILES {
+            assert_eq!(check(&root(), &adobe(path, "data"), &[], &l), [""; 0], "{path}");
+        }
 
-        // Any first-party file claiming adobe_data is refused now that the closed list is empty.
-        let mut sneaky = asset("Cargo.toml", "Adobe", "data", "MIT");
-        sneaky.adobe_data = true;
-        let m = Manifest { asset: vec![sneaky], ..Default::default() };
-        assert!(check(&root(), &m, &[], &l).iter().any(|p| p.contains("closed list")));
+        // Any other first-party file claiming adobe_data is refused.
+        assert!(check(&root(), &adobe("Cargo.toml", "data"), &[], &l).iter().any(|p| p.contains("closed list")));
 
-        // A visual asset from Adobe is also forbidden.
-        let mut wrong_kind = asset("Cargo.toml", "Adobe", "font", "MIT");
-        wrong_kind.adobe_data = true;
-        let m = Manifest { asset: vec![wrong_kind], ..Default::default() };
-        let problems = check(&root(), &m, &[], &l);
-        assert!(problems.iter().any(|p| p.contains("forbidden")));
-        assert!(problems.iter().any(|p| p.contains("closed list")));
+        // A visual asset from Adobe is also forbidden, whichever file it is.
+        for path in ["Cargo.toml", "crates/cmap/assets/cmaps.brotli"] {
+            let problems = check(&root(), &adobe(path, "font"), &[], &l);
+            assert!(problems.iter().any(|p| p.contains("forbidden")), "{path}");
+            assert!(problems.iter().any(|p| p.contains("closed list")), "{path}");
+        }
     }
 
     #[test]
