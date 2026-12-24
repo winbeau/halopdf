@@ -93,26 +93,27 @@ struct Glyph {
     cell: usize,
 }
 
-/// What `/ActualText` says that the glyphs of one operator are, where it is as many characters as those are: macOS says so of
-/// each character whose font would have it read as a radical that looks alike.
+/// What `/ActualText` says that the glyphs an operator shows are: macOS and browsers say so of each character whose font would have
+/// it read as a radical that looks alike.
 struct Said {
-    /// The operator that opens the sequence, which says it.
+    /// The operators that open the sequence, which says it, and close it, and the last one in it that shows something.
     open: usize,
-    chars: Vec<char>,
+    close: usize,
+    last: usize,
+    /// The character each glyph is, where the operator is alone in the sequence and shows as many. Not known otherwise.
+    chars: Option<Vec<char>>,
 }
 
 impl Said {
-    /// Those of a page, by the operator that shows the glyphs, from its text as it is to be `read`. `None` for an operator that
-    /// is part of a sequence which says something else.
-    fn of(read: &[Shown], ops: &[Op], shown: &HashMap<usize, &Shown>) -> HashMap<usize, Option<Said>> {
+    /// Those of a page, by the operator that shows the glyphs, from its text as it is to be `read`.
+    fn of(read: &[Shown], ops: &[Op], shown: &HashMap<usize, &Shown>) -> HashMap<usize, Said> {
         let mut out = HashMap::new();
         for s in read.iter().filter(|s| s.actual_text) {
             // The operators of the sequence, the last two of which open and close it.
-            let (own, ends) = s.extra_ops.split_at(s.extra_ops.len().saturating_sub(2));
-            let single = || {
-                let ([], [open, _]) = (own, ends) else { return None };
+            let Some((own, &[open, close])) = s.extra_ops.split_last_chunk::<2>() else { continue };
+            let chars = || {
                 // A list named in the resources may hold more, and be used again.
-                ops.get(*open)?.operands.get(1)?.as_dict()?;
+                ops.get(open)?.operands.get(1)?.as_dict()?;
                 let metrics: &Metrics = &shown.get(&s.op)?.state.font.as_ref()?.1;
                 let operand = ops.get(s.op)?.operands.last()?;
                 let strings = operand.as_array().map_or(std::slice::from_ref(operand), Vec::as_slice).iter().filter_map(|piece| match piece {
@@ -122,14 +123,13 @@ impl Said {
                 let codes: Vec<_> = strings.flat_map(|string| metrics.codes(&string.bytes)).collect();
                 let one = |code: u32| metrics.text_of(code).is_some_and(|text| text.chars().count() == 1);
                 let chars: Vec<char> = s.text.chars().collect();
-                let alike = chars.len() == codes.len() && codes.iter().all(|(code, _)| one(*code)) && !s.logical_order;
-                alike.then_some(Said { open: *open, chars })
+                (chars.len() == codes.len() && codes.iter().all(|(code, _)| one(*code)) && !s.logical_order).then_some(chars)
             };
-            let said = single();
-            own.iter().for_each(|op| {
-                out.insert(*op, None);
-            });
-            out.insert(s.op, said);
+            let chars = own.is_empty().then(chars).flatten();
+            let last = own.iter().copied().fold(s.op, usize::max);
+            for op in own.iter().chain([&s.op]) {
+                out.insert(*op, Said { open, close, last, chars: chars.clone() });
+            }
         }
         out
     }
@@ -186,7 +186,7 @@ fn read_row<'a>(
     lines: &[TextLine],
     ops: &[Op],
     shown: &HashMap<usize, &'a Shown>,
-    said: &HashMap<usize, Option<Said>>,
+    said: &HashMap<usize, Said>,
     text: &[char],
 ) -> Option<(Vec<Show<'a>>, Vec<Glyph>)> {
     let (mut shows, mut glyphs): (Vec<Show>, Vec<Glyph>) = (Vec::new(), Vec::new());
@@ -202,7 +202,7 @@ fn read_row<'a>(
                 return None;
             }
             let mut says = match said.get(op) {
-                Some(said) => Some(said.as_ref()?.chars.iter()),
+                Some(said) => Some(said.chars.as_ref()?.iter()),
                 None => None,
             };
             let mut pen = 0.0;
@@ -357,7 +357,7 @@ struct Source<'s, 'a> {
     lines: &'s [TextLine],
     ops: &'s [Op],
     shown: &'s HashMap<usize, &'a Shown>,
-    said: &'s HashMap<usize, Option<Said>>,
+    said: &'s HashMap<usize, Said>,
 }
 
 impl<'a> Source<'_, 'a> {
@@ -509,7 +509,7 @@ pub(in crate::text) fn rewrite_in_place(
                 let moved = down.abs() > 1e-6;
                 if moved {
                     let (own, copies) = source.shown_by(r);
-                    own.union(&copies).try_for_each(|op| move_show(*op, &ops, &by_op, down, &mut edits))?;
+                    own.union(&copies).try_for_each(|op| move_show(*op, &ops, (&by_op, &said), down, &mut edits))?;
                 }
                 if was != is || (moved && ruled) {
                     let mut spans = decor::spans(block, r, lines, &read, is)?;
@@ -1100,7 +1100,7 @@ fn write_row(
     (pieces, narrow): (&[Piece<'_>], f64),
     row: &Row<'_>,
     ops: &[Op],
-    (shown, said): (&HashMap<usize, &Shown>, &HashMap<usize, Option<Said>>),
+    (shown, said): (&HashMap<usize, &Shown>, &HashMap<usize, Said>),
     edits: &mut Edits,
 ) -> Option<()> {
     let (glyphs, shows) = (&row.glyphs, &row.shows);
@@ -1171,7 +1171,7 @@ fn write_row(
         }
         let mut out = if moves {
             let mut out = writer.finish(0.0);
-            out.extend(back_to_line(s, ops));
+            out.extend(back_after(s, ops, said, edits));
             off = 0.0;
             out
         } else {
@@ -1187,18 +1187,18 @@ fn write_row(
 }
 
 /// Has `/ActualText` say what the operators of `row`, whose text is `text`, show with `pieces`.
-fn say_again(pieces: &[Piece<'_>], row: &Row<'_>, text: &[char], ops: &[Op], said: &HashMap<usize, Option<Said>>, edits: &mut Edits) -> Option<()> {
+fn say_again(pieces: &[Piece<'_>], row: &Row<'_>, text: &[char], ops: &[Op], said: &HashMap<usize, Said>, edits: &mut Edits) -> Option<()> {
     for (k, show) in row.shows.iter().enumerate() {
-        let Some(Some(said)) = said.get(&show.shown.op) else { continue };
+        let Some((open, was)) = said.get(&show.shown.op).and_then(|said| Some((said.open, said.chars.as_ref()?))) else { continue };
         let now: String = pieces.iter().filter(|piece| piece.item.show == k).filter_map(|piece| text.get(piece.item.own)).collect();
-        if now.chars().eq(said.chars.iter().copied()) {
+        if now.chars().eq(was.iter().copied()) {
             continue;
         }
-        let mut op = ops.get(said.open)?.clone();
+        let mut op = ops.get(open)?.clone();
         let mut properties = op.operands.get(1)?.as_dict()?.clone();
         properties.set(b"ActualText".to_vec(), Object::String(PdfString::text(&now)));
         *op.operands.get_mut(1)? = Object::Dict(properties);
-        edits.insert(said.open, (vec![op], false));
+        edits.insert(open, (vec![op], false));
     }
     Some(())
 }
@@ -1211,7 +1211,7 @@ fn soft_break(spaces: usize) -> [Op; 2] {
 }
 
 /// Shows what operator `op` does as it does, `down` further down.
-fn move_show(op: usize, ops: &[Op], shown: &HashMap<usize, &Shown>, down: f64, edits: &mut Edits) -> Option<()> {
+fn move_show(op: usize, ops: &[Op], (shown, said): (&HashMap<usize, &Shown>, &HashMap<usize, Said>), down: f64, edits: &mut Edits) -> Option<()> {
     let s = shown.get(&op).copied()?;
     if s.state.vertical.is_some() {
         return None;
@@ -1221,9 +1221,20 @@ fn move_show(op: usize, ops: &[Op], shown: &HashMap<usize, &Shown>, down: f64, e
     let mut out = crate::text::dropped_side_effects(ops, op, false, None);
     out.push(show.at(show.from, down)?);
     out.push(Op::new(if operand.as_array().is_some() { "TJ" } else { "Tj" }, vec![operand]));
-    out.extend(back_to_line(s, ops));
+    out.extend(back_after(s, ops, said, edits));
     edits.insert(op, (out, false));
     Some(())
+}
+
+/// [`back_to_line`], where the operator of `s` is written again. In a sequence that says what is in it, the way of the pen would be
+/// part of that: it goes back when the sequence is closed.
+fn back_after(s: &Shown, ops: &[Op], said: &HashMap<usize, Said>, edits: &mut Edits) -> Vec<Op> {
+    let back = back_to_line(s, ops);
+    let Some(said) = said.get(&s.op) else { return back };
+    if let Some(close) = ops.get(said.close).filter(|_| said.last == s.op && !back.is_empty()) {
+        edits.insert(said.close, (std::iter::once(close.clone()).chain(back).collect(), false));
+    }
+    Vec::new()
 }
 
 /// Puts the pen and the line back where the operator of `s` left them, for what comes after it.

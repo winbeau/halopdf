@@ -255,6 +255,46 @@ fn rows_whose_characters_are_said_beside_them_are_changed_in_place() {
     assert_eq!(kept, 0, "{before:?} {after:?}");
 }
 
+/// Browsers show a row in one text object, where each operator goes on from the one before. Characters that are said beside them stand
+/// in it like others after a change before them, and the rows below, which only move down, as well.
+#[test]
+fn characters_said_within_a_row_stay_in_it() {
+    let chars = "\u{672C}\u{62A5}\u{544A}\u{6C47}\u{603B}\u{2F06}\u{5E74}\u{5EA6}\u{3002}";
+    let row = |y: f64, text: &str| {
+        let shown = |c: char| {
+            let code = 1 + chars.chars().position(|own| own == if c == '\u{4E8C}' { '\u{2F06}' } else { c }).unwrap();
+            let show = format!("<{code:02X}> Tj");
+            if c == '\u{4E8C}' { format!("/Span << /ActualText <FEFF4E8C> >> BDC {show} EMC\n") } else { format!("{show}\n") }
+        };
+        format!("BT /T0 10 Tf 60 {y} Td {} ET\n", text.chars().map(shown).collect::<String>())
+    };
+    let page = |rows: &[&str]| {
+        let content: String = rows.iter().enumerate().map(|(i, text)| row(700.0 - 14.0 * i as f64, text)).collect();
+        crate::title_edits::page(&content, &[("AAAAAA+HalopdfTstSong", chars)])
+    };
+    let full = "\u{672C}\u{62A5}\u{4E8C}\u{6C47}\u{603B}\u{4E8C}\u{5E74}\u{5EA6}";
+    let (own, last) = ([full, full, full, "\u{4E8C}\u{62A5}\u{544A}\u{3002}"], "\u{4E8C}\u{62A5}\u{544A}\u{3002}");
+    let inks = |doc: &Document| -> Vec<[i64; 2]> {
+        text_lines(doc, 0).unwrap().iter().map(|l| [l.rect[0], l.rect[2]].map(|x| (x * 100.0).round() as i64)).collect()
+    };
+    for (at, new) in [(0, "\u{672C}"), (8, "\u{5E74}\u{4E8C}")] {
+        let mut doc = page(&own);
+        let mut draft: Vec<char> = text_blocks(&doc, 0).unwrap()[0].editor_text.chars().collect();
+        assert_eq!(draft.iter().collect::<String>(), own.join("\n"));
+        draft.splice(at..at, new.chars());
+        let draft: String = draft.into_iter().collect();
+        halopdf_edit::rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+        let blocks = text_blocks(&doc, 0).unwrap();
+        assert_eq!(blocks.len(), 1, "{new}: {:?}", blocks.iter().map(|b| &b.editor_text).collect::<Vec<_>>());
+        assert_eq!(blocks[0].editor_text.replace('\n', ""), draft.replace('\n', ""), "{new}");
+        let rows: Vec<&str> = blocks[0].editor_text.split('\n').collect();
+        assert!(rows.last().unwrap().ends_with(last.trim_start_matches('\u{4E8C}')), "{rows:?}");
+        // Every row spans what its letters take, and no more.
+        let wide = |doc: &Document| inks(doc).iter().map(|x| x[1] - x[0]).sum::<i64>();
+        assert_eq!(wide(&doc), wide(&page(&rows)), "{new}: {rows:?}");
+    }
+}
+
 /// A row typed below a paragraph leaves all rows above it as they were, with their kerning and their gaps, and what comes after
 /// it in the page where it is.
 #[test]
