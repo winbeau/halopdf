@@ -31,22 +31,10 @@ pub(crate) fn decode_controlled(data: &[u8], limit: usize, control: Option<&crat
         let (digits, output_len): ([u32; 5], usize) = match group.len() {
             0 => return Some(()),
             1 => return None, // A single character is not valid.
-            2 => (
-                [group[0], group[1], b'u', b'u', b'u'].map(|b| (b - b'!') as u32),
-                1,
-            ),
-            3 => (
-                [group[0], group[1], group[2], b'u', b'u'].map(|b| (b - b'!') as u32),
-                2,
-            ),
-            4 => (
-                [group[0], group[1], group[2], group[3], b'u'].map(|b| (b - b'!') as u32),
-                3,
-            ),
-            5 => (
-                [group[0], group[1], group[2], group[3], group[4]].map(|b| (b - b'!') as u32),
-                4,
-            ),
+            2 => ([group[0], group[1], b'u', b'u', b'u'].map(|b| (b - b'!') as u32), 1),
+            3 => ([group[0], group[1], group[2], b'u', b'u'].map(|b| (b - b'!') as u32), 2),
+            4 => ([group[0], group[1], group[2], group[3], b'u'].map(|b| (b - b'!') as u32), 3),
+            5 => ([group[0], group[1], group[2], group[3], group[4]].map(|b| (b - b'!') as u32), 4),
             _ => unreachable!(),
         };
 

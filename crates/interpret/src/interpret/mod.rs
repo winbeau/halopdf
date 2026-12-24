@@ -1,29 +1,22 @@
-use crate::{BlendMode, FillRule};
 use crate::color::{ColorSpace, DefaultColorSpaces, DeviceFamily};
 use crate::context::Context;
 use crate::convert::{convert_dash_array, convert_line_cap, convert_line_join, convert_line_width};
 use crate::device::Device;
 use crate::font::{Font, FontData, FontQuery, StandardFont};
-use crate::interpret::path::{
-    apply_pending_clip, begin_subpath_after_close, close_path, fill_path, fill_path_impl,
-    fill_stroke_path, stroke_path,
-};
+use crate::interpret::path::{apply_pending_clip, begin_subpath_after_close, close_path, fill_path, fill_path_impl, fill_stroke_path, stroke_path};
 use crate::interpret::state::{TextStateFont, handle_gs};
 use crate::interpret::text::TextRenderingMode;
 use crate::pattern::{Pattern, ShadingPattern};
 use crate::shading::Shading;
 use crate::util::{OptionLog, RectExt};
-use crate::x_object::{
-    FormXObject, ImageXObject, XObject, draw_form_xobject, draw_image_xobject, draw_xobject,
-};
+use crate::x_object::{FormXObject, ImageXObject, XObject, draw_form_xobject, draw_image_xobject, draw_xobject};
+use crate::{BlendMode, FillRule};
+use halopdf_syntax::MAX_DECODED_STREAM;
 use halopdf_syntax::content::TypedIter;
 use halopdf_syntax::content::ops::TypedInstruction;
-use halopdf_syntax::object::dict::keys::{
-    ACTUAL_TEXT, ANNOTS, AP, AS, C, CA, F, IRT, MCID, N, OC, QUADPOINTS, RECT, RT, SUBTYPE,
-};
+use halopdf_syntax::object::dict::keys::{ACTUAL_TEXT, ANNOTS, AP, AS, C, CA, F, IRT, MCID, N, OC, QUADPOINTS, RECT, RT, SUBTYPE};
 use halopdf_syntax::object::{Array, Dict, Object, Rect, Stream, dict_or_stream};
 use halopdf_syntax::page::{ContentReader, Page, Resources, Rotation};
-use halopdf_syntax::MAX_DECODED_STREAM;
 use kurbo::{Affine, BezPath, Point, Shape};
 use smallvec::smallvec;
 use std::sync::Arc;
@@ -41,8 +34,7 @@ pub use state::ActiveTransferFunction;
 /// is a TTC, otherwise it should be 0.
 pub type FontResolverFn = Arc<dyn Fn(&FontQuery) -> Option<(FontData, u32)> + Send + Sync>;
 /// A callback function for resolving cmap names to their files.
-pub type CMapResolverFn =
-    Arc<dyn Fn(halopdf_cmap::CMapName<'_>) -> Option<&'static [u8]> + Send + Sync>;
+pub type CMapResolverFn = Arc<dyn Fn(halopdf_cmap::CMapName<'_>) -> Option<&'static [u8]> + Send + Sync>;
 /// A callback function for resolving warnings during interpretation.
 pub type WarningSinkFn = Arc<dyn Fn(InterpreterWarning) + Send + Sync>;
 /// A callback function for extended PdfCraft warnings during interpretation.
@@ -231,11 +223,7 @@ impl Drop for PageJbig2Work {
 }
 
 /// interpret the contents of the page and render them into the device.
-pub fn interpret_page<'a>(
-    page: &Page<'a>,
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-) {
+pub fn interpret_page<'a>(page: &Page<'a>, context: &mut Context<'a>, device: &mut impl Device<'a>) {
     // PdfCraft patch (73): a context used again is another page.
     halopdf_syntax::set_page_jbig2_work(context.settings.jbig2_work);
     let _allowance = PageJbig2Work;
@@ -261,166 +249,137 @@ pub fn interpret_page<'a>(
         // skipped; it no longer ends the list.
         let xref = context.xref;
         for widgets in [false, true] {
-        let annots = annot_arr.raw_iter().filter_map(|item| match item {
-            halopdf_syntax::object::MaybeRef::Ref(r) => xref.get::<Dict<'_>>(r.into()).map(|d| (d, Some(r))),
-            halopdf_syntax::object::MaybeRef::NotRef(Object::Dict(d)) => Some((d, None)),
-            halopdf_syntax::object::MaybeRef::NotRef(_) => None,
-        });
-        for (annot, obj) in annots {
-            if (annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Widget")) != widgets {
-                continue;
-            }
-            let flags = annot.get::<u32>(F).unwrap_or(0);
-
-            // Annotation should be hidden (Hidden = bit 2, NoView = bit 6).
-            // PdfCraft patch: NoView was not honoured upstream.
-            // PdfCraft patch (105): the viewer's override, when it has one, decides instead.
-            let overridden = obj.and_then(|r| {
-                context
-                    .settings
-                    .annotation_overrides
-                    .iter()
-                    .find(|(num, generation, _)| *num == r.obj_number && *generation == r.gen_number)
-                    .map(|(_, _, shown)| !*shown)
+            let annots = annot_arr.raw_iter().filter_map(|item| match item {
+                halopdf_syntax::object::MaybeRef::Ref(r) => xref.get::<Dict<'_>>(r.into()).map(|d| (d, Some(r))),
+                halopdf_syntax::object::MaybeRef::NotRef(Object::Dict(d)) => Some((d, None)),
+                halopdf_syntax::object::MaybeRef::NotRef(_) => None,
             });
-            if overridden.unwrap_or(flags & (2 | 32) != 0) {
-                continue;
-            }
-            // PdfCraft patch (56): Invisible (bit 1) hides an annotation of a type that isn't one
-            // of the standard ones (ISO 32000-2 Table 167), and a popup has no appearance of its
-            // own (§12.5.6.14): the viewer shows it as a window for its parent, not on the page.
-            let subtype = annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE);
-            if subtype.as_deref() == Some(b"Popup")
-                || (flags & 1 != 0 && !subtype.as_deref().is_some_and(is_standard_annotation_type))
-            {
-                continue;
-            }
-            // PdfCraft patch (81): a reply of type R (a markup annotation with an `/IRT` to the
-            // annotation it answers and an `/RT` other than `/Group`; R is the default, so a
-            // missing, unknown or malformed `/RT` reads as R) is not drawn, whatever its
-            // appearance or flags: "Interactive PDF processors shall not display replies to an
-            // annotation individually but together in the form of threaded comments" (ISO 32000-2
-            // Table 172). A `/RT /Group` member is part of its group's look and still draws.
-            // `/IRT` is a markup annotation's entry: a widget, link or pop-up with one still draws.
-            if !matches!(annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link" | b"Popup"))
-                && annot.get::<Dict<'_>>(IRT).is_some()
-                && annot.get::<halopdf_syntax::object::Name<'_>>(RT).as_deref() != Some(b"Group")
-            {
-                continue;
-            }
-            // PdfCraft patch: "Hide all comments" keeps widgets and links.
-            if context.settings.hide_comments
-                && !matches!(annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link"))
-            {
-                continue;
-            }
-
-            // PdfCraft patch: `/N` may be a stream or a dictionary of appearance states selected
-            // by `/AS` (checkboxes, radio buttons, …). Upstream only handled the stream form.
-            // PdfCraft patch (106): the viewer may draw it with another form instead
-            // (`appearance_overrides`).
-            // An override naming an object that isn't a form draws nothing: a script cleared the
-            // button's icon.
-            let face = obj.and_then(|r| {
-                context
-                    .settings
-                    .appearance_overrides
-                    .iter()
-                    .find(|(num, generation, _, _)| *num == r.obj_number && *generation == r.gen_number)
-            });
-            let normal = match face {
-                Some(&(_, _, num, generation)) => xref.get::<Stream<'_>>(halopdf_syntax::object::ObjectIdentifier::new(num, generation)),
-                None => annot.get::<Dict<'_>>(AP).and_then(|ap| {
-                    ap.get::<Stream<'_>>(N).or_else(|| {
-                        let states = ap.get::<Dict<'_>>(N)?;
-                        let state = annot.get::<halopdf_syntax::object::Name<'_>>(AS)?;
-                        states.get::<Stream<'_>>(state.as_ref())
-                    })
-                }),
-            };
-            if let Some(apx) = normal.and_then(|o| FormXObject::new(&o)) {
-                let Some(rect) = annot.get::<Rect>(RECT) else {
+            for (annot, obj) in annots {
+                if (annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Widget")) != widgets {
                     continue;
-                };
+                }
+                let flags = annot.get::<u32>(F).unwrap_or(0);
 
-                let annot_rect = rect.to_kurbo();
-                // 12.5.5. Appearance streams
-                // "The algorithm outlined in this subclause shall be used
-                // to map from the coordinate system of the appearance XObject."
-
-                // 1) The appearance’s bounding box (specified by its BBox entry)
-                // shall be transformed, using Matrix, to produce a
-                // quadrilateral with arbitrary orientation. The transformed
-                // appearance box is the smallest upright rectangle that
-                // encompasses this quadrilateral.
-                let transformed_rect = (apx.matrix
-                    * kurbo::Rect::new(
-                        apx.bbox[0] as f64,
-                        apx.bbox[1] as f64,
-                        apx.bbox[2] as f64,
-                        apx.bbox[3] as f64,
-                    )
-                    .to_path(0.1))
-                .bounding_box();
-
-                // 2) A matrix A shall be computed that scales and translates
-                // the transformed appearance box to align with the edges
-                // of the annotation’s rectangle (specified by the Rect entry).
-                // A maps the lower-left corner (the corner with the smallest
-                // x and y coordinates) and the upper-right corner (the
-                // corner with the greatest x and y coordinates) of the
-                // transformed appearance box to the corresponding corners
-                // of the annotation’s rectangle.
-                // PdfCraft patch: the translation is taken after scaling (it was
-                // `/Rect.x0 - box.x0`, right only for a box at the origin or a scale of 1).
-                let (sx, sy) = (
-                    annot_rect.width() / transformed_rect.width(),
-                    annot_rect.height() / transformed_rect.height(),
-                );
-                let affine = Affine::new([
-                    sx,
-                    0.0,
-                    0.0,
-                    sy,
-                    annot_rect.x0 - sx * transformed_rect.x0,
-                    annot_rect.y0 - sy * transformed_rect.y0,
-                ]);
-                // PdfCraft patch (59): NoRotate (bit 5) keeps the appearance upright as the page is
-                // displayed (ISO 32000-2 §12.5.3).
-                let affine = if flags & 16 != 0 && no_rotate_applies(&annot) {
-                    no_rotate_turn(page.rotation(), &annot_rect) * affine
-                } else {
-                    affine
-                };
-
-                // PdfCraft patch: a /BBox or /Matrix that collapses the appearance box to a line
-                // or a point leaves nothing to map onto /Rect: the scales above divide by zero,
-                // and the infinite or NaN matrix reached the device with everything the
-                // appearance draws. Clipped to such a box the appearance shows nothing, so skip
-                // it, as when the mapping overflows.
-                if !(transformed_rect.is_finite()
-                    && transformed_rect.width() > 0.0
-                    && transformed_rect.height() > 0.0
-                    && affine.is_finite())
+                // Annotation should be hidden (Hidden = bit 2, NoView = bit 6).
+                // PdfCraft patch: NoView was not honoured upstream.
+                // PdfCraft patch (105): the viewer's override, when it has one, decides instead.
+                let overridden = obj.and_then(|r| {
+                    context
+                        .settings
+                        .annotation_overrides
+                        .iter()
+                        .find(|(num, generation, _)| *num == r.obj_number && *generation == r.gen_number)
+                        .map(|(_, _, shown)| !*shown)
+                });
+                if overridden.unwrap_or(flags & (2 | 32) != 0) {
+                    continue;
+                }
+                // PdfCraft patch (56): Invisible (bit 1) hides an annotation of a type that isn't one
+                // of the standard ones (ISO 32000-2 Table 167), and a popup has no appearance of its
+                // own (§12.5.6.14): the viewer shows it as a window for its parent, not on the page.
+                let subtype = annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE);
+                if subtype.as_deref() == Some(b"Popup") || (flags & 1 != 0 && !subtype.as_deref().is_some_and(is_standard_annotation_type)) {
+                    continue;
+                }
+                // PdfCraft patch (81): a reply of type R (a markup annotation with an `/IRT` to the
+                // annotation it answers and an `/RT` other than `/Group`; R is the default, so a
+                // missing, unknown or malformed `/RT` reads as R) is not drawn, whatever its
+                // appearance or flags: "Interactive PDF processors shall not display replies to an
+                // annotation individually but together in the form of threaded comments" (ISO 32000-2
+                // Table 172). A `/RT /Group` member is part of its group's look and still draws.
+                // `/IRT` is a markup annotation's entry: a widget, link or pop-up with one still draws.
+                if !matches!(annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link" | b"Popup"))
+                    && annot.get::<Dict<'_>>(IRT).is_some()
+                    && annot.get::<halopdf_syntax::object::Name<'_>>(RT).as_deref() != Some(b"Group")
+                {
+                    continue;
+                }
+                // PdfCraft patch: "Hide all comments" keeps widgets and links.
+                if context.settings.hide_comments
+                    && !matches!(annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link"))
                 {
                     continue;
                 }
 
-                // 3) Matrix shall be concatenated with A to form a matrix
-                // AA that maps from the appearance’s coordinate system to
-                // the annotation’s rectangle in default user space.
-                context.save_state();
-                context.pre_concat_affine(affine);
-                context.push_root_transform();
+                // PdfCraft patch: `/N` may be a stream or a dictionary of appearance states selected
+                // by `/AS` (checkboxes, radio buttons, …). Upstream only handled the stream form.
+                // PdfCraft patch (106): the viewer may draw it with another form instead
+                // (`appearance_overrides`).
+                // An override naming an object that isn't a form draws nothing: a script cleared the
+                // button's icon.
+                let face = obj.and_then(|r| {
+                    context.settings.appearance_overrides.iter().find(|(num, generation, _, _)| *num == r.obj_number && *generation == r.gen_number)
+                });
+                let normal = match face {
+                    Some(&(_, _, num, generation)) => xref.get::<Stream<'_>>(halopdf_syntax::object::ObjectIdentifier::new(num, generation)),
+                    None => annot.get::<Dict<'_>>(AP).and_then(|ap| {
+                        ap.get::<Stream<'_>>(N).or_else(|| {
+                            let states = ap.get::<Dict<'_>>(N)?;
+                            let state = annot.get::<halopdf_syntax::object::Name<'_>>(AS)?;
+                            states.get::<Stream<'_>>(state.as_ref())
+                        })
+                    }),
+                };
+                if let Some(apx) = normal.and_then(|o| FormXObject::new(&o)) {
+                    let Some(rect) = annot.get::<Rect>(RECT) else {
+                        continue;
+                    };
 
-                draw_form_xobject(resources, &apx, context, device);
-                context.pop_root_transform();
-                context.restore_state(device);
-            } else if annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Highlight") {
-                // PdfCraft patch: a Highlight without a usable normal appearance was not drawn.
-                draw_highlight_without_appearance(&annot, context, device);
+                    let annot_rect = rect.to_kurbo();
+                    // 12.5.5. Appearance streams
+                    // "The algorithm outlined in this subclause shall be used
+                    // to map from the coordinate system of the appearance XObject."
+
+                    // 1) The appearance’s bounding box (specified by its BBox entry)
+                    // shall be transformed, using Matrix, to produce a
+                    // quadrilateral with arbitrary orientation. The transformed
+                    // appearance box is the smallest upright rectangle that
+                    // encompasses this quadrilateral.
+                    let transformed_rect = (apx.matrix
+                        * kurbo::Rect::new(apx.bbox[0] as f64, apx.bbox[1] as f64, apx.bbox[2] as f64, apx.bbox[3] as f64).to_path(0.1))
+                    .bounding_box();
+
+                    // 2) A matrix A shall be computed that scales and translates
+                    // the transformed appearance box to align with the edges
+                    // of the annotation’s rectangle (specified by the Rect entry).
+                    // A maps the lower-left corner (the corner with the smallest
+                    // x and y coordinates) and the upper-right corner (the
+                    // corner with the greatest x and y coordinates) of the
+                    // transformed appearance box to the corresponding corners
+                    // of the annotation’s rectangle.
+                    // PdfCraft patch: the translation is taken after scaling (it was
+                    // `/Rect.x0 - box.x0`, right only for a box at the origin or a scale of 1).
+                    let (sx, sy) = (annot_rect.width() / transformed_rect.width(), annot_rect.height() / transformed_rect.height());
+                    let affine = Affine::new([sx, 0.0, 0.0, sy, annot_rect.x0 - sx * transformed_rect.x0, annot_rect.y0 - sy * transformed_rect.y0]);
+                    // PdfCraft patch (59): NoRotate (bit 5) keeps the appearance upright as the page is
+                    // displayed (ISO 32000-2 §12.5.3).
+                    let affine =
+                        if flags & 16 != 0 && no_rotate_applies(&annot) { no_rotate_turn(page.rotation(), &annot_rect) * affine } else { affine };
+
+                    // PdfCraft patch: a /BBox or /Matrix that collapses the appearance box to a line
+                    // or a point leaves nothing to map onto /Rect: the scales above divide by zero,
+                    // and the infinite or NaN matrix reached the device with everything the
+                    // appearance draws. Clipped to such a box the appearance shows nothing, so skip
+                    // it, as when the mapping overflows.
+                    if !(transformed_rect.is_finite() && transformed_rect.width() > 0.0 && transformed_rect.height() > 0.0 && affine.is_finite()) {
+                        continue;
+                    }
+
+                    // 3) Matrix shall be concatenated with A to form a matrix
+                    // AA that maps from the appearance’s coordinate system to
+                    // the annotation’s rectangle in default user space.
+                    context.save_state();
+                    context.pre_concat_affine(affine);
+                    context.push_root_transform();
+
+                    draw_form_xobject(resources, &apx, context, device);
+                    context.pop_root_transform();
+                    context.restore_state(device);
+                } else if annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Highlight") {
+                    // PdfCraft patch: a Highlight without a usable normal appearance was not drawn.
+                    draw_highlight_without_appearance(&annot, context, device);
+                }
             }
-        }
         }
         device.end_annotations();
     }
@@ -465,10 +424,7 @@ fn is_standard_annotation_type(subtype: &[u8]) -> bool {
 /// PdfCraft patch (59): whether the NoRotate flag turns this annotation's appearance. Form fields
 /// and links are left in `/Rect`: PdfCraft takes their click targets from it.
 fn no_rotate_applies(annot: &Dict<'_>) -> bool {
-    !matches!(
-        annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(),
-        Some(b"Widget" | b"Link")
-    )
+    !matches!(annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link"))
 }
 
 /// PdfCraft patch (59): the user-space turn that keeps a NoRotate annotation upright on a page
@@ -492,11 +448,7 @@ fn no_rotate_turn(rotation: Rotation, rect: &kurbo::Rect) -> Affine {
 /// quadrilateral filled with /C at /CA opacity, blended with Multiply so the marked-up content
 /// stays legible. /QuadPoints that aren't groups of eight numbers, or a /C that isn't a gray, RGB
 /// or CMYK colour (absent or empty means transparent), draw nothing.
-fn draw_highlight_without_appearance<'a>(
-    annot: &Dict<'a>,
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-) {
+fn draw_highlight_without_appearance<'a>(annot: &Dict<'a>, context: &mut Context<'a>, device: &mut impl Device<'a>) {
     let numbers = |key| -> Option<Vec<f32>> {
         annot
             .get::<Array<'_>>(key)?
@@ -507,8 +459,7 @@ fn draw_highlight_without_appearance<'a>(
             })
             .collect()
     };
-    let Some(quad_points) = numbers(QUADPOINTS).filter(|q| !q.is_empty() && q.len() % 8 == 0)
-    else {
+    let Some(quad_points) = numbers(QUADPOINTS).filter(|q| !q.is_empty() && q.len() % 8 == 0) else {
         return;
     };
     let (color_space, color) = match numbers(C).as_deref() {
@@ -555,11 +506,7 @@ fn named_color_space<'a>(
         return Some(default.map_or(named, |(space, _)| space));
     }
     let resource = resources.get_color_space(name);
-    if let Some((space, _)) = resource
-        .as_ref()
-        .and_then(DeviceFamily::of_object)
-        .and_then(|family| defaults.get(family))
-    {
+    if let Some((space, _)) = resource.as_ref().and_then(DeviceFamily::of_object).and_then(|family| defaults.get(family)) {
         return Some(space);
     }
     context.get_color_space(resources, name)
@@ -568,19 +515,10 @@ fn named_color_space<'a>(
 /// Interprets the instructions that `ops` yields, until they run out or the caller cancels. It runs
 /// once per window of a content stream, between one `save_state` and its restore (see
 /// `interpret_content`).
-fn interpret_window<'a>(
-    ops: &mut TypedIter<'_>,
-    resources: &Resources<'a>,
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-) {
+fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, context: &mut Context<'a>, device: &mut impl Device<'a>) {
     // PdfCraft patch (38): the resources' DefaultGray, DefaultRGB and DefaultCMYK replace the
     // device spaces that colour operators and images select (ISO 32000-2 §8.6.5.6).
-    let defaults = DefaultColorSpaces::new(
-        resources,
-        &context.interpreter_cache.object_cache,
-        context.settings.plate.is_some(),
-    );
+    let defaults = DefaultColorSpaces::new(resources, &context.interpreter_cache.object_cache, context.settings.plate.is_some());
     while let Some(op) = ops.next() {
         // PdfCraft patch: stop when the caller cancelled (see `InterpreterSettings::cancelled`).
         if context.settings.cancelled.as_ref().is_some_and(|c| c.load(Ordering::Relaxed)) {
@@ -597,8 +535,7 @@ fn interpret_window<'a>(
             TypedInstruction::StrokeColorDeviceRgb(s) => {
                 // PdfCraft patch (38): DeviceRGB, or the DefaultRGB that replaces it.
                 context.get_mut().graphics_state.stroke_cs = defaults.device(DeviceFamily::Rgb);
-                context.get_mut().graphics_state.stroke_color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
+                context.get_mut().graphics_state.stroke_color = smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.get_mut().graphics_state.stroke_pattern = None;
             }
             TypedInstruction::StrokeColorDeviceGray(s) => {
@@ -610,14 +547,12 @@ fn interpret_window<'a>(
             TypedInstruction::StrokeColorCmyk(s) => {
                 // PdfCraft patch (38): DeviceCMYK, or the DefaultCMYK that replaces it.
                 context.get_mut().graphics_state.stroke_cs = defaults.device(DeviceFamily::Cmyk);
-                context.get_mut().graphics_state.stroke_color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
+                context.get_mut().graphics_state.stroke_color = smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
                 context.get_mut().graphics_state.stroke_pattern = None;
             }
             TypedInstruction::LineWidth(w) => {
                 // PdfCraft patch (61): see `convert_line_width`.
-                context.get_mut().graphics_state.stroke_props.line_width =
-                    convert_line_width(w.0.as_f32());
+                context.get_mut().graphics_state.stroke_props.line_width = convert_line_width(w.0.as_f32());
             }
             TypedInstruction::LineCap(c) => {
                 context.get_mut().graphics_state.stroke_props.line_cap = convert_line_cap(c);
@@ -632,13 +567,7 @@ fn interpret_window<'a>(
                 context.pre_concat_transform(t);
             }
             TypedInstruction::RectPath(r) => {
-                let rect = kurbo::Rect::new(
-                    r.0.as_f64(),
-                    r.1.as_f64(),
-                    r.0.as_f64() + r.2.as_f64(),
-                    r.1.as_f64() + r.3.as_f64(),
-                )
-                .to_path(0.1);
+                let rect = kurbo::Rect::new(r.0.as_f64(), r.1.as_f64(), r.0.as_f64() + r.2.as_f64(), r.1.as_f64() + r.3.as_f64()).to_path(0.1);
                 context.path_mut().extend(rect);
             }
             TypedInstruction::MoveTo(m) => {
@@ -683,15 +612,13 @@ fn interpret_window<'a>(
             TypedInstruction::NonStrokeColorDeviceRgb(s) => {
                 // PdfCraft patch (38): DeviceRGB, or the DefaultRGB that replaces it.
                 context.get_mut().graphics_state.none_stroke_cs = defaults.device(DeviceFamily::Rgb);
-                context.get_mut().graphics_state.non_stroke_color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
+                context.get_mut().graphics_state.non_stroke_color = smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.get_mut().graphics_state.non_stroke_pattern = None;
             }
             TypedInstruction::NonStrokeColorCmyk(s) => {
                 // PdfCraft patch (38): DeviceCMYK, or the DefaultCMYK that replaces it.
                 context.get_mut().graphics_state.none_stroke_cs = defaults.device(DeviceFamily::Cmyk);
-                context.get_mut().graphics_state.non_stroke_color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
+                context.get_mut().graphics_state.non_stroke_color = smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
                 context.get_mut().graphics_state.non_stroke_pattern = None;
             }
             TypedInstruction::LineTo(m) => {
@@ -746,10 +673,7 @@ fn interpret_window<'a>(
                 close_path(context);
             }
             TypedInstruction::SetGraphicsState(gs) => {
-                if let Some(gs) = resources
-                    .get_ext_g_state(gs.0)
-                    .warn_none(&format!("failed to get extgstate {}", gs.0.as_str()))
-                {
+                if let Some(gs) = resources.get_ext_g_state(gs.0).warn_none(&format!("failed to get extgstate {}", gs.0.as_str())) {
                     handle_gs(&gs, context, resources);
                 }
             }
@@ -786,12 +710,10 @@ fn interpret_window<'a>(
                 // before, and the fallback is reported.
                 // PdfCraft patch (80): an Indexed space with no lookup table counts as one that
                 // cannot be read, as upstream.
-                let cs = named_color_space(c.0, resources, &defaults, context)
-                    .filter(|cs| !cs.is_tableless_indexed())
-                    .unwrap_or_else(|| {
-                        crate::color::note_color_fallback();
-                        ColorSpace::device_gray()
-                    });
+                let cs = named_color_space(c.0, resources, &defaults, context).filter(|cs| !cs.is_tableless_indexed()).unwrap_or_else(|| {
+                    crate::color::note_color_fallback();
+                    ColorSpace::device_gray()
+                });
                 // PdfCraft patch (80): so is an Indexed space drawn recovered (indices past a
                 // short table drawn black, a `hival` clamped or truncated; see `Indexed::new`).
                 if cs.is_recovered_indexed() {
@@ -810,12 +732,10 @@ fn interpret_window<'a>(
                 // before, and the fallback is reported.
                 // PdfCraft patch (80): an Indexed space with no lookup table counts as one that
                 // cannot be read, as upstream.
-                let cs = named_color_space(c.0, resources, &defaults, context)
-                    .filter(|cs| !cs.is_tableless_indexed())
-                    .unwrap_or_else(|| {
-                        crate::color::note_color_fallback();
-                        ColorSpace::device_gray()
-                    });
+                let cs = named_color_space(c.0, resources, &defaults, context).filter(|cs| !cs.is_tableless_indexed()).unwrap_or_else(|| {
+                    crate::color::note_color_fallback();
+                    ColorSpace::device_gray()
+                });
                 // PdfCraft patch (80): so is an Indexed space drawn recovered (indices past a
                 // short table drawn black, a `hival` clamped or truncated; see `Indexed::new`).
                 if cs.is_recovered_indexed() {
@@ -831,29 +751,20 @@ fn interpret_window<'a>(
             TypedInstruction::DashPattern(p) => {
                 context.get_mut().graphics_state.stroke_props.dash_offset = p.1.as_f32();
                 // PdfCraft patch (61): see `convert_dash_array`.
-                context.get_mut().graphics_state.stroke_props.dash_array =
-                    convert_dash_array(p.0.iter::<f32>());
+                context.get_mut().graphics_state.stroke_props.dash_array = convert_dash_array(p.0.iter::<f32>());
             }
             TypedInstruction::RenderingIntent(_) => {
                 // Ignore for now.
             }
             TypedInstruction::NonStrokeColorNamed(n) => {
-                context.get_mut().graphics_state.non_stroke_color =
-                    n.0.into_iter().map(|n| n.as_f32()).collect();
-                context.get_mut().graphics_state.non_stroke_pattern = n.1.and_then(|name| {
-                    resources
-                        .get_pattern(name)
-                        .and_then(|d| Pattern::new(d, context, resources, &defaults))
-                });
+                context.get_mut().graphics_state.non_stroke_color = n.0.into_iter().map(|n| n.as_f32()).collect();
+                context.get_mut().graphics_state.non_stroke_pattern =
+                    n.1.and_then(|name| resources.get_pattern(name).and_then(|d| Pattern::new(d, context, resources, &defaults)));
             }
             TypedInstruction::StrokeColorNamed(n) => {
-                context.get_mut().graphics_state.stroke_color =
-                    n.0.into_iter().map(|n| n.as_f32()).collect();
-                context.get_mut().graphics_state.stroke_pattern = n.1.and_then(|name| {
-                    resources
-                        .get_pattern(name)
-                        .and_then(|d| Pattern::new(d, context, resources, &defaults))
-                });
+                context.get_mut().graphics_state.stroke_color = n.0.into_iter().map(|n| n.as_f32()).collect();
+                context.get_mut().graphics_state.stroke_pattern =
+                    n.1.and_then(|name| resources.get_pattern(name).and_then(|d| Pattern::new(d, context, resources, &defaults)));
             }
             TypedInstruction::BeginMarkedContentWithProperties(bdc) => {
                 // Properties can be either:
@@ -868,10 +779,7 @@ fn interpret_window<'a>(
                     .into_name()
                     .and_then(|name| {
                         let r = resources.properties.get_ref(name.as_ref())?;
-                        let d = resources
-                            .properties
-                            .get::<Dict<'_>>(name)
-                            .unwrap_or_default();
+                        let d = resources.properties.get::<Dict<'_>>(name).unwrap_or_default();
                         Some((d, r))
                     })
                     .or_else(|| {
@@ -917,25 +825,12 @@ fn interpret_window<'a>(
                 context.get_mut().text_state.text_line_matrix = Affine::IDENTITY;
             }
             TypedInstruction::SetTextMatrix(m) => {
-                let m = Affine::new([
-                    m.0.as_f64(),
-                    m.1.as_f64(),
-                    m.2.as_f64(),
-                    m.3.as_f64(),
-                    m.4.as_f64(),
-                    m.5.as_f64(),
-                ]);
+                let m = Affine::new([m.0.as_f64(), m.1.as_f64(), m.2.as_f64(), m.3.as_f64(), m.4.as_f64(), m.5.as_f64()]);
                 context.get_mut().text_state.text_line_matrix = m;
                 context.get_mut().text_state.text_matrix = m;
             }
             TypedInstruction::EndText(_) => {
-                let has_outline = context
-                    .get()
-                    .text_state
-                    .clip_paths
-                    .segments()
-                    .next()
-                    .is_some();
+                let has_outline = context.get().text_state.clip_paths.segments().next().is_some();
 
                 // PdfCraft patch: a glyph shown in a clipping mode that contributes no outline
                 // still clips -- the clip is empty, so nothing paints through it, as a glyph with
@@ -968,8 +863,7 @@ fn interpret_window<'a>(
                 let font = if let Some(font_dict) = resources.get_font(name) {
                     context.resolve_font(&font_dict)
                 } else {
-                    Font::new_standard(StandardFont::Helvetica, &context.settings.font_resolver)
-                        .map(TextStateFont::Fallback)
+                    Font::new_standard(StandardFont::Helvetica, &context.settings.font_resolver).map(TextStateFont::Fallback)
                 };
 
                 context.get_mut().text_state.font_size = t.1.as_f32();
@@ -979,11 +873,8 @@ fn interpret_window<'a>(
                 if context.get().text_state.font.is_none() {
                     // Even if no explicit font was set, we try to assume Helvetica. Acrobat
                     // seems to do the same.
-                    context.get_mut().text_state.font = Font::new_standard(
-                        StandardFont::Helvetica,
-                        &context.settings.font_resolver,
-                    )
-                    .map(TextStateFont::Fallback);
+                    context.get_mut().text_state.font =
+                        Font::new_standard(StandardFont::Helvetica, &context.settings.font_resolver).map(TextStateFont::Fallback);
                 }
 
                 text::show_text_string(context, device, resources, s.0);
@@ -992,11 +883,8 @@ fn interpret_window<'a>(
                 if context.get().text_state.font.is_none() {
                     // Even if no explicit font was set, we try to assume Helvetica. Acrobat
                     // seems to do the same.
-                    context.get_mut().text_state.font = Font::new_standard(
-                        StandardFont::Helvetica,
-                        &context.settings.font_resolver,
-                    )
-                    .map(TextStateFont::Fallback);
+                    context.get_mut().text_state.font =
+                        Font::new_standard(StandardFont::Helvetica, &context.settings.font_resolver).map(TextStateFont::Fallback);
                 }
 
                 text::show_text_array(context, device, resources, s.0);
@@ -1052,10 +940,7 @@ fn interpret_window<'a>(
             TypedInstruction::XObject(x) => {
                 let cache = context.interpreter_cache.object_cache.clone();
                 // PdfCraft patch: decoded images are cached per quality (preview or final).
-                let decoded_cache = context
-                    .interpreter_cache
-                    .decoded_cache
-                    .for_render(context.settings.preview);
+                let decoded_cache = context.interpreter_cache.decoded_cache.for_render(context.settings.preview);
                 let transfer_function = context.get().graphics_state.transfer_function.clone();
                 if let Some(x_object) = resources.get_x_object(x.0).and_then(|s| {
                     XObject::new(
@@ -1127,12 +1012,7 @@ fn interpret_window<'a>(
                     .and_then(|o| {
                         let (dict, stream) = dict_or_stream(&o)?;
                         // PdfCraft patch (38): a shading in a device space draws in its default.
-                        Shading::new(
-                            dict,
-                            stream,
-                            &context.interpreter_cache.object_cache,
-                            &defaults,
-                        )
+                        Shading::new(dict, stream, &context.interpreter_cache.object_cache, &defaults)
                     })
                     .map(|mut s| {
                         // Craft patch (flatten): `sh` ignores `/Background` (ISO 32000-2
@@ -1182,12 +1062,7 @@ fn interpret_window<'a>(
 }
 
 /// Interpret the instructions from `ops` and render them into the device.
-pub fn interpret<'a>(
-    mut ops: TypedIter<'_>,
-    resources: &Resources<'a>,
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-) {
+pub fn interpret<'a>(mut ops: TypedIter<'_>, resources: &Resources<'a>, context: &mut Context<'a>, device: &mut impl Device<'a>) {
     let num_states = context.num_states();
 
     context.save_state();
@@ -1216,12 +1091,7 @@ const CONTENT_WINDOW: usize = 64 << 10;
 /// PdfCraft patch: interprets the content of a page a window at a time, so the decoded content is
 /// never all in memory (see `ContentReader`). A window ends at an instruction that is not complete
 /// yet: its bytes are kept, and the next window starts with them.
-fn interpret_content<'a>(
-    content: &mut ContentReader<'_>,
-    resources: &Resources<'a>,
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-) {
+fn interpret_content<'a>(content: &mut ContentReader<'_>, resources: &Resources<'a>, context: &mut Context<'a>, device: &mut impl Device<'a>) {
     let num_states = context.num_states();
 
     context.save_state();
@@ -1237,11 +1107,7 @@ fn interpret_content<'a>(
         };
         window.drain(..committed);
 
-        let cancelled = context
-            .settings
-            .cancelled
-            .as_ref()
-            .is_some_and(|c| c.load(Ordering::Relaxed));
+        let cancelled = context.settings.cancelled.as_ref().is_some_and(|c| c.load(Ordering::Relaxed));
         if !needs_more || cancelled || exhausted {
             break;
         }

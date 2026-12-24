@@ -15,9 +15,7 @@ include!("ops_generated.rs");
 
 // Need to special-case those because they have variable arguments.
 
-fn parse_named_color<'b, 'a>(
-    objects: &'b [Object<'a>],
-) -> Option<(SmallVec<[Number; OPERANDS_THRESHOLD]>, Option<&'b Name<'a>>)> {
+fn parse_named_color<'b, 'a>(objects: &'b [Object<'a>]) -> Option<(SmallVec<[Number; OPERANDS_THRESHOLD]>, Option<&'b Name<'a>>)> {
     let mut nums = smallvec![];
     let mut name = None;
 
@@ -37,44 +35,27 @@ fn parse_named_color<'b, 'a>(
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct StrokeColorNamed<'b, 'a>(
-    pub SmallVec<[Number; OPERANDS_THRESHOLD]>,
-    pub Option<&'b Name<'a>>,
-);
+pub struct StrokeColorNamed<'b, 'a>(pub SmallVec<[Number; OPERANDS_THRESHOLD]>, pub Option<&'b Name<'a>>);
 
-op_impl!(
-    StrokeColorNamed<'b, 'a>,
-    "SCN",
-    u8::MAX as usize,
-    |stack: &'b Stack<'a>| {
-        let (nums, name) = parse_named_color(stack.as_slice())?;
-        Some(StrokeColorNamed(nums, name))
-    }
-);
+op_impl!(StrokeColorNamed<'b, 'a>, "SCN", u8::MAX as usize, |stack: &'b Stack<'a>| {
+    let (nums, name) = parse_named_color(stack.as_slice())?;
+    Some(StrokeColorNamed(nums, name))
+});
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct NonStrokeColorNamed<'b, 'a>(
-    pub SmallVec<[Number; OPERANDS_THRESHOLD]>,
-    pub Option<&'b Name<'a>>,
-);
+pub struct NonStrokeColorNamed<'b, 'a>(pub SmallVec<[Number; OPERANDS_THRESHOLD]>, pub Option<&'b Name<'a>>);
 
-op_impl!(
-    NonStrokeColorNamed<'b, 'a>,
-    "scn",
-    u8::MAX as usize,
-    |stack: &'b Stack<'a>| {
-        let (nums, name) = parse_named_color(stack.as_slice())?;
-        Some(NonStrokeColorNamed(nums, name))
-    }
-);
+op_impl!(NonStrokeColorNamed<'b, 'a>, "scn", u8::MAX as usize, |stack: &'b Stack<'a>| {
+    let (nums, name) = parse_named_color(stack.as_slice())?;
+    Some(NonStrokeColorNamed(nums, name))
+});
 
 #[cfg(test)]
 mod tests {
     use crate::content::TypedIter;
     use crate::content::ops::{
-        BeginMarkedContentWithProperties, ClosePath, EndMarkedContent, FillPathNonZero, LineTo,
-        MarkedContentPointWithProperties, MoveTo, NonStrokeColorDeviceRgb, NonStrokeColorNamed,
-        SetGraphicsState, StrokeColorNamed, Transform, TypedInstruction,
+        BeginMarkedContentWithProperties, ClosePath, EndMarkedContent, FillPathNonZero, LineTo, MarkedContentPointWithProperties, MoveTo,
+        NonStrokeColorDeviceRgb, NonStrokeColorNamed, SetGraphicsState, StrokeColorNamed, Transform, TypedInstruction,
     };
     use crate::object::Name;
     use crate::object::Number;
@@ -141,14 +122,8 @@ f
             iter.next(),
             Some(TypedInstruction::LineTo(LineTo(x, y))) if [x, y] == [n(20), n(180)]
         ));
-        assert!(matches!(
-            iter.next(),
-            Some(TypedInstruction::ClosePath(ClosePath))
-        ));
-        assert!(matches!(
-            iter.next(),
-            Some(TypedInstruction::FillPathNonZero(FillPathNonZero))
-        ));
+        assert!(matches!(iter.next(), Some(TypedInstruction::ClosePath(ClosePath))));
+        assert!(matches!(iter.next(), Some(TypedInstruction::FillPathNonZero(FillPathNonZero))));
         assert!(iter.next().is_none());
     }
 
@@ -211,14 +186,7 @@ f
 
         match iter.next() {
             Some(TypedInstruction::StrokeColorNamed(StrokeColorNamed(nums, Some(name)))) => {
-                assert_eq!(
-                    nums.as_slice(),
-                    &[
-                        Number::from_f32(1.0),
-                        Number::from_f32(1.0),
-                        Number::from_f32(1.0)
-                    ]
-                );
+                assert_eq!(nums.as_slice(), &[Number::from_f32(1.0), Number::from_f32(1.0), Number::from_f32(1.0)]);
                 assert_eq!(name.as_ref(), b"DeviceRgb");
             }
             other => panic!("unexpected instruction: {other:?}"),
@@ -234,14 +202,9 @@ f
         let mut iter = TypedIter::new(input);
 
         match iter.next() {
-            Some(TypedInstruction::MarkedContentPointWithProperties(
-                MarkedContentPointWithProperties(name, object),
-            )) => {
+            Some(TypedInstruction::MarkedContentPointWithProperties(MarkedContentPointWithProperties(name, object))) => {
                 assert_eq!(name.as_ref(), b"Attribute");
-                assert_eq!(
-                    object,
-                    &Object::Dict(Dict::from_bytes(b"<</ShowCenterPoint false >>").unwrap())
-                );
+                assert_eq!(object, &Object::Dict(Dict::from_bytes(b"<</ShowCenterPoint false >>").unwrap()));
             }
             other => panic!("unexpected instruction: {other:?}"),
         }
@@ -256,22 +219,14 @@ f
         let mut iter = TypedIter::new(input);
 
         match iter.next() {
-            Some(TypedInstruction::BeginMarkedContentWithProperties(
-                BeginMarkedContentWithProperties(name, object),
-            )) => {
+            Some(TypedInstruction::BeginMarkedContentWithProperties(BeginMarkedContentWithProperties(name, object))) => {
                 assert_eq!(name.as_ref(), b"Span");
-                assert_eq!(
-                    object,
-                    &Object::Dict(Dict::from_bytes(b"<< /MCID 0 /Alt (Alt)>>").unwrap())
-                );
+                assert_eq!(object, &Object::Dict(Dict::from_bytes(b"<< /MCID 0 /Alt (Alt)>>").unwrap()));
             }
             other => panic!("unexpected instruction: {other:?}"),
         }
 
-        assert!(matches!(
-            iter.next(),
-            Some(TypedInstruction::EndMarkedContent(EndMarkedContent))
-        ));
+        assert!(matches!(iter.next(), Some(TypedInstruction::EndMarkedContent(EndMarkedContent))));
         assert!(iter.next().is_none());
     }
 
@@ -282,19 +237,14 @@ f
         let mut iter = TypedIter::new(input);
 
         match iter.next() {
-            Some(TypedInstruction::BeginMarkedContentWithProperties(
-                BeginMarkedContentWithProperties(name, object),
-            )) => {
+            Some(TypedInstruction::BeginMarkedContentWithProperties(BeginMarkedContentWithProperties(name, object))) => {
                 assert_eq!(name.as_ref(), b"Span");
                 assert_eq!(object, &Object::Name(Name::new_unescaped(b"Name")));
             }
             other => panic!("unexpected instruction: {other:?}"),
         }
 
-        assert!(matches!(
-            iter.next(),
-            Some(TypedInstruction::EndMarkedContent(EndMarkedContent))
-        ));
+        assert!(matches!(iter.next(), Some(TypedInstruction::EndMarkedContent(EndMarkedContent))));
         assert!(iter.next().is_none());
     }
 }

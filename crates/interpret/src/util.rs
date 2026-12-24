@@ -150,11 +150,7 @@ impl BezPathExt for BezPath {
             }
         }
 
-        if min_x > max_x {
-            Rect::ZERO
-        } else {
-            Rect::new(min_x, min_y, max_x, max_y)
-        }
+        if min_x > max_x { Rect::ZERO } else { Rect::new(min_x, min_y, max_x, max_y) }
     }
 }
 

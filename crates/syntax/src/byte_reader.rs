@@ -173,10 +173,7 @@ impl<'a> Reader<'a> {
     #[inline]
     pub fn peek_bytes(&self, len: usize) -> Option<&'a [u8]> {
         self.checkpoint()?;
-        let bytes = self
-            .offset
-            .checked_add(len)
-            .and_then(|end| self.data.get(self.offset..end));
+        let bytes = self.offset.checked_add(len).and_then(|end| self.data.get(self.offset..end));
         if bytes.is_none() {
             self.past_end.set(true);
         }
@@ -293,9 +290,7 @@ impl<'a> Reader<'a> {
     pub fn read_u64(&mut self) -> Option<u64> {
         let bytes = self.read_bytes(8)?;
 
-        Some(u64::from_be_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-        ]))
+        Some(u64::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]]))
     }
 }
 

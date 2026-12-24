@@ -8,13 +8,10 @@ mod ccitt;
 mod dct;
 #[cfg(feature = "images")]
 mod jbig2;
-#[cfg(feature = "images")]
-pub use jbig2::{
-    MAX_PAGE_JBIG2_WORK, clear_jbig2_limited, jbig2_limited, jbig2_limited_by_stream,
-    page_jbig2_work_spent,
-};
 #[cfg(all(feature = "images", feature = "std"))]
 pub use jbig2::set_page_jbig2_work;
+#[cfg(feature = "images")]
+pub use jbig2::{MAX_PAGE_JBIG2_WORK, clear_jbig2_limited, jbig2_limited, jbig2_limited_by_stream, page_jbig2_work_spent};
 #[cfg(feature = "images")]
 mod jpx;
 mod lzw_flate;
@@ -110,22 +107,30 @@ impl Filter {
             Self::AsciiHexDecode => (if control.is_some() { ascii_hex::decode_into_controlled(data, control) } else { ascii_hex::decode(data) })
                 .map(FilterResult::from_data)
                 .ok_or(DecodeFailure::StreamDecode),
-            Self::Ascii85Decode => (if control.is_some() { ascii_85::decode_controlled(data, limit, control) } else { ascii_85::decode(data, limit) })
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
-            Self::RunLengthDecode => (if control.is_some() { run_length::decode_controlled(data, limit, control) } else { run_length::decode(data, limit) })
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
-            Self::LzwDecode => (if control.is_some() { lzw_flate::lzw::decode_controlled(data, params, limit, control) } else { lzw_flate::lzw::decode(data, params, limit) })
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
+            Self::Ascii85Decode => {
+                (if control.is_some() { ascii_85::decode_controlled(data, limit, control) } else { ascii_85::decode(data, limit) })
+                    .map(FilterResult::from_data)
+                    .ok_or(DecodeFailure::StreamDecode)
+            }
+            Self::RunLengthDecode => {
+                (if control.is_some() { run_length::decode_controlled(data, limit, control) } else { run_length::decode(data, limit) })
+                    .map(FilterResult::from_data)
+                    .ok_or(DecodeFailure::StreamDecode)
+            }
+            Self::LzwDecode => (if control.is_some() {
+                lzw_flate::lzw::decode_controlled(data, params, limit, control)
+            } else {
+                lzw_flate::lzw::decode(data, params, limit)
+            })
+            .map(FilterResult::from_data)
+            .ok_or(DecodeFailure::StreamDecode),
             Self::FlateDecode => (if control.is_some() {
                 lzw_flate::flate::decode_controlled(data, params, limit, control, rows)
             } else {
                 lzw_flate::flate::decode(data, params, limit, rows)
             })
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
+            .map(FilterResult::from_data)
+            .ok_or(DecodeFailure::StreamDecode),
             #[cfg(feature = "images")]
             Self::DctDecode => dct::decode(data, params, image_params).ok_or(DecodeFailure::ImageDecode),
             #[cfg(feature = "images")]

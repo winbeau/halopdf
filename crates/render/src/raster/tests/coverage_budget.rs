@@ -63,8 +63,12 @@ fn render_kept_to(pdf: Vec<u8>, max_coverage: Option<usize>) -> (Vec<u8>, bool) 
         }),
         ..Default::default()
     };
-    let pixmap =
-        halopdf_raster::render(&parsed.pages()[0], &RenderCache::new(), &settings, &RenderSettings { bg_color: WHITE, max_coverage, ..Default::default() });
+    let pixmap = halopdf_raster::render(
+        &parsed.pages()[0],
+        &RenderCache::new(),
+        &settings,
+        &RenderSettings { bg_color: WHITE, max_coverage, ..Default::default() },
+    );
     let cut = *truncated.lock().unwrap();
     (pixmap.data_as_u8_slice().to_vec(), cut)
 }

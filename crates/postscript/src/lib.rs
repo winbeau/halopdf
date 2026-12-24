@@ -45,9 +45,7 @@ pub struct Scanner<'a> {
 impl<'a> Scanner<'a> {
     /// Create a new scanner over the given bytes of a PostScript program.
     pub fn new(data: &'a [u8]) -> Self {
-        Self {
-            reader: Reader::new(data),
-        }
+        Self { reader: Reader::new(data) }
     }
 
     /// Returns `true` if there are no more objects to parse.
@@ -67,10 +65,7 @@ impl<'a> Scanner<'a> {
         object::skip_whitespace_and_comments(&mut self.reader);
         let start = self.reader.offset();
         // `object::read` reads a token starting with one of these bytes as a number.
-        let number = matches!(
-            self.reader.peek_byte(),
-            Some(b'.' | b'+' | b'-' | b'0'..=b'9')
-        );
+        let number = matches!(self.reader.peek_byte(), Some(b'.' | b'+' | b'-' | b'0'..=b'9'));
         let read = object::read(&mut self.reader);
         // A number read stops at the first byte that can't be part of a number, which may be
         // inside the token; the rest of the token goes with it.
@@ -78,8 +73,7 @@ impl<'a> Scanner<'a> {
             self.reader.forward_while(reader::is_regular);
         }
         if read.is_err() && self.reader.offset() <= start {
-            self.reader
-                .jump(start.saturating_add(1).min(self.reader.data.len()));
+            self.reader.jump(start.saturating_add(1).min(self.reader.data.len()));
         }
         read
     }
@@ -150,16 +144,10 @@ endcmap"#;
         assert_eq!(s.parse_name().unwrap(), Name::new(b"Test-H", true));
         assert_eq!(s.parse_name().unwrap(), Name::new(b"def", false));
         assert_eq!(s.parse_number().unwrap(), Number::Integer(1));
-        assert_eq!(
-            s.parse_name().unwrap(),
-            Name::new(b"begincodespacerange", false)
-        );
+        assert_eq!(s.parse_name().unwrap(), Name::new(b"begincodespacerange", false));
         assert_eq!(s.parse_string().unwrap(), String::from_hex(b"00"));
         assert_eq!(s.parse_string().unwrap(), String::from_hex(b"FF"));
-        assert_eq!(
-            s.parse_name().unwrap(),
-            Name::new(b"endcodespacerange", false)
-        );
+        assert_eq!(s.parse_name().unwrap(), Name::new(b"endcodespacerange", false));
         assert_eq!(s.parse_number().unwrap(), Number::Integer(2));
         assert_eq!(s.parse_name().unwrap(), Name::new(b"beginbfchar", false));
         assert_eq!(s.parse_string().unwrap(), String::from_hex(b"03"));
@@ -203,20 +191,11 @@ endcmap"#;
     #[test]
     fn parse_object_or_skip_steps_over_an_unreadable_token() {
         let mut s = Scanner::new(b"/A> /B % note\n > /C");
-        assert_eq!(
-            s.parse_object_or_skip(),
-            Ok(Object::Name(Name::new(b"A", true)))
-        );
+        assert_eq!(s.parse_object_or_skip(), Ok(Object::Name(Name::new(b"A", true))));
         assert!(s.parse_object_or_skip().is_err());
-        assert_eq!(
-            s.parse_object_or_skip(),
-            Ok(Object::Name(Name::new(b"B", true)))
-        );
+        assert_eq!(s.parse_object_or_skip(), Ok(Object::Name(Name::new(b"B", true))));
         assert!(s.parse_object_or_skip().is_err());
-        assert_eq!(
-            s.parse_object_or_skip(),
-            Ok(Object::Name(Name::new(b"C", true)))
-        );
+        assert_eq!(s.parse_object_or_skip(), Ok(Object::Name(Name::new(b"C", true))));
         assert!(s.at_end());
     }
 
@@ -226,20 +205,14 @@ endcmap"#;
         for _ in 0..4 {
             assert!(s.parse_object_or_skip().is_err());
         }
-        assert_eq!(
-            s.parse_object_or_skip(),
-            Ok(Object::Name(Name::new(b"C", true)))
-        );
+        assert_eq!(s.parse_object_or_skip(), Ok(Object::Name(Name::new(b"C", true))));
         assert!(s.at_end());
     }
 
     #[test]
     fn parse_object_or_skip_does_not_read_a_failed_read_again() {
         let mut s = Scanner::new(b"/A (((( x");
-        assert_eq!(
-            s.parse_object_or_skip(),
-            Ok(Object::Name(Name::new(b"A", true)))
-        );
+        assert_eq!(s.parse_object_or_skip(), Ok(Object::Name(Name::new(b"A", true))));
         assert!(s.parse_object_or_skip().is_err());
         assert!(s.at_end());
     }

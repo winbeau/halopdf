@@ -7,11 +7,7 @@ pub(super) struct Reader<'a> {
 impl<'a> Reader<'a> {
     #[inline]
     pub(super) fn new(data: &'a [u8]) -> Self {
-        Self {
-            data,
-            byte_pos: 0,
-            bit_pos: 0,
-        }
+        Self { data, byte_pos: 0, bit_pos: 0 }
     }
 
     #[inline]
@@ -33,11 +29,7 @@ impl<'a> Reader<'a> {
     pub(super) fn read_u16(&mut self) -> Option<u16> {
         debug_assert_eq!(self.bit_pos, 0, "read_u16 called at non-byte boundary");
 
-        let bytes: [u8; 2] = self
-            .data
-            .get(self.byte_pos..self.byte_pos + 2)?
-            .try_into()
-            .ok()?;
+        let bytes: [u8; 2] = self.data.get(self.byte_pos..self.byte_pos + 2)?.try_into().ok()?;
         self.byte_pos += 2;
 
         Some(u16::from_be_bytes(bytes))
@@ -47,11 +39,7 @@ impl<'a> Reader<'a> {
     pub(super) fn read_u32(&mut self) -> Option<u32> {
         debug_assert_eq!(self.bit_pos, 0, "read_u32 called at non-byte boundary");
 
-        let bytes: [u8; 4] = self
-            .data
-            .get(self.byte_pos..self.byte_pos + 4)?
-            .try_into()
-            .ok()?;
+        let bytes: [u8; 4] = self.data.get(self.byte_pos..self.byte_pos + 4)?.try_into().ok()?;
         self.byte_pos += 4;
 
         Some(u32::from_be_bytes(bytes))
@@ -69,10 +57,7 @@ impl<'a> Reader<'a> {
 
     #[inline]
     pub(super) fn read_n_bytes(&mut self, n: usize) -> Option<u32> {
-        debug_assert_eq!(
-            self.bit_pos, 0,
-            "read_n_bytes_be called at non-byte boundary"
-        );
+        debug_assert_eq!(self.bit_pos, 0, "read_n_bytes_be called at non-byte boundary");
 
         match n {
             1 => Some(self.read_u8()? as u32),

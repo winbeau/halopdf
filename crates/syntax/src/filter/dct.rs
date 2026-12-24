@@ -8,11 +8,7 @@ use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::colorspace::ColorSpace::CMYK;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
-pub(crate) fn decode(
-    data: &[u8],
-    params: &Dict<'_>,
-    image_params: &ImageDecodeParams,
-) -> Option<FilterResult<'static>> {
+pub(crate) fn decode(data: &[u8], params: &Dict<'_>, image_params: &ImageDecodeParams) -> Option<FilterResult<'static>> {
     if image_params.width > u16::MAX as u32 || image_params.height > u16::MAX as u32 {
         return None;
     }
@@ -24,9 +20,7 @@ pub(crate) fn decode(
     // are too large (if they are too small, they will just be padded later on).
     let data = maybe_patch_jpeg_dimensions(data, image_params)?;
 
-    let options = DecoderOptions::default()
-        .set_max_width(u16::MAX as usize)
-        .set_max_height(u16::MAX as usize);
+    let options = DecoderOptions::default().set_max_width(u16::MAX as usize).set_max_height(u16::MAX as usize);
     let mut decoder = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(&*data), options);
     decoder.decode_headers().ok()?;
 
@@ -92,29 +86,17 @@ pub(crate) fn decode(
         height,
     };
 
-    Some(FilterResult {
-        data: Cow::Owned(decoded),
-        image_data: Some(image_data),
-    })
+    Some(FilterResult { data: Cow::Owned(decoded), image_data: Some(image_data) })
 }
 
-fn maybe_patch_jpeg_dimensions<'a>(
-    data: &'a [u8],
-    image_params: &ImageDecodeParams,
-) -> Option<Cow<'a, [u8]>> {
+fn maybe_patch_jpeg_dimensions<'a>(data: &'a [u8], image_params: &ImageDecodeParams) -> Option<Cow<'a, [u8]>> {
     let sof_offset = find_sof_marker(data)?;
 
     let height_offset = sof_offset.checked_add(5)?;
     let width_offset = sof_offset.checked_add(7)?;
 
-    let jpeg_height = u16::from_be_bytes([
-        *data.get(height_offset)?,
-        *data.get(height_offset.checked_add(1)?)?,
-    ]);
-    let jpeg_width = u16::from_be_bytes([
-        *data.get(width_offset)?,
-        *data.get(width_offset.checked_add(1)?)?,
-    ]);
+    let jpeg_height = u16::from_be_bytes([*data.get(height_offset)?, *data.get(height_offset.checked_add(1)?)?]);
+    let jpeg_width = u16::from_be_bytes([*data.get(width_offset)?, *data.get(width_offset.checked_add(1)?)?]);
 
     let jpeg_area = (jpeg_width as usize).checked_mul(jpeg_height as usize)?;
     let image_area = (image_params.width as usize).checked_mul(image_params.height as usize)?;
@@ -169,8 +151,7 @@ fn find_sof_marker(data: &[u8]) -> Option<usize> {
             _ => {
                 let len_start = i.checked_add(2)?;
                 let len_end = i.checked_add(3)?;
-                let seg_len =
-                    u16::from_be_bytes([*data.get(len_start)?, *data.get(len_end)?]) as usize;
+                let seg_len = u16::from_be_bytes([*data.get(len_start)?, *data.get(len_end)?]) as usize;
 
                 i = i.checked_add(2)?.checked_add(seg_len)?;
             }

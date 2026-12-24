@@ -6,8 +6,8 @@ use halopdf_postscript::{Object, Scanner};
 #[cfg(feature = "embed-cmaps")]
 use crate::bcmap;
 use crate::{
-    BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CodespaceRange,
-    MAX_NESTING_DEPTH, Metadata, PartitionedRanges, Range, WritingMode,
+    BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CodespaceRange, MAX_NESTING_DEPTH, Metadata, PartitionedRanges, Range,
+    WritingMode,
 };
 
 struct Context<F> {
@@ -18,11 +18,7 @@ struct Context<F> {
 /// PdfCraft patch (3): most unreadable tokens one CMap may step over before its scan stops.
 pub(crate) const MAX_SKIPPED: usize = 1024;
 
-pub(crate) fn parse_inner<'a>(
-    data: &[u8],
-    get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]> + Clone + 'a,
-    depth: u32,
-) -> Option<CMap> {
+pub(crate) fn parse_inner<'a>(data: &[u8], get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]> + Clone + 'a, depth: u32) -> Option<CMap> {
     // Prevent stack overflow for malicious cmap files or circular references.
     if depth >= MAX_NESTING_DEPTH {
         return None;
@@ -35,10 +31,7 @@ pub(crate) fn parse_inner<'a>(
     }
 
     let mut scanner = Scanner::new(data);
-    let mut ctx = Context {
-        buf: Vec::new(),
-        get_cmap,
-    };
+    let mut ctx = Context { buf: Vec::new(), get_cmap };
     let mut _codespace_ranges = Vec::new();
     let mut ranges = PartitionedRanges::new();
     let mut notdef_ranges = PartitionedRanges::new();
@@ -155,16 +148,12 @@ pub(crate) fn parse_inner<'a>(
                     // reference drops only the base, not the whole CMap, but
                     // is remembered so a stream that then yields no mappings
                     // at all still reports failure.
-                    let resolved = last_name.as_deref().and_then(|name| {
-                        (ctx.get_cmap)(CMapName::from_bytes(name))
-                    });
+                    let resolved = last_name.as_deref().and_then(|name| (ctx.get_cmap)(CMapName::from_bytes(name)));
                     match resolved {
-                        Some(nested_data) => {
-                            match parse_inner(nested_data, ctx.get_cmap.clone(), depth + 1) {
-                                Some(nested) => base = Some(Box::new(nested)),
-                                None => usecmap_failed = true,
-                            }
-                        }
+                        Some(nested_data) => match parse_inner(nested_data, ctx.get_cmap.clone(), depth + 1) {
+                            Some(nested) => base = Some(Box::new(nested)),
+                            None => usecmap_failed = true,
+                        },
                         None => usecmap_failed = true,
                     }
                 }
@@ -173,7 +162,6 @@ pub(crate) fn parse_inner<'a>(
         }
     }
 
-
     // Since we will use binary search for finding the correct entry, sort now.
     ranges.sort();
     notdef_ranges.sort();
@@ -181,44 +169,23 @@ pub(crate) fn parse_inner<'a>(
 
     // See PDFJS-3323, which has an invalid CIDSystemInfo entry.
     // We ignore it if it's invalid.
-    let character_collection = if let (Some(registry), Some(ordering), Some(supplement)) =
-        (registry, ordering, supplement)
-    {
-        Some(CharacterCollection {
-            family: CidFamily::from_registry_ordering(&registry, &ordering),
-            supplement,
-        })
+    let character_collection = if let (Some(registry), Some(ordering), Some(supplement)) = (registry, ordering, supplement) {
+        Some(CharacterCollection { family: CidFamily::from_registry_ordering(&registry, &ordering), supplement })
     } else {
         None
     };
 
-    let metadata = Metadata {
-        character_collection,
-        name: cmap_name,
-        writing_mode,
-    };
+    let metadata = Metadata { character_collection, name: cmap_name, writing_mode };
 
     // PdfCraft patch: a CMap that was cut short or whose `usecmap` base could
     // not be resolved, and that yielded no mappings of its own, still reports
     // failure, so callers fall back to the font's own encoding exactly as
     // before.
-    if (truncated || usecmap_failed)
-        && ranges.is_empty()
-        && notdef_ranges.is_empty()
-        && bf_entries.is_empty()
-        && base.is_none()
-    {
+    if (truncated || usecmap_failed) && ranges.is_empty() && notdef_ranges.is_empty() && bf_entries.is_empty() && base.is_none() {
         return None;
     }
 
-    Some(CMap {
-        metadata,
-        _codespace_ranges,
-        cid_ranges: ranges,
-        notdef_ranges,
-        bf_entries,
-        base,
-    })
+    Some(CMap { metadata, _codespace_ranges, cid_ranges: ranges, notdef_ranges, bf_entries, base })
 }
 
 fn parse_writing_mode(scanner: &mut Scanner<'_>) -> Option<WritingMode> {
@@ -237,11 +204,7 @@ fn parse_string_or_name(scanner: &mut Scanner<'_>) -> Option<Vec<u8>> {
     }
 }
 
-fn parse_codespace_range<F>(
-    scanner: &mut Scanner<'_>,
-    ranges: &mut Vec<CodespaceRange>,
-    ctx: &mut Context<F>,
-) -> Option<()> {
+fn parse_codespace_range<F>(scanner: &mut Scanner<'_>, ranges: &mut Vec<CodespaceRange>, ctx: &mut Context<F>) -> Option<()> {
     loop {
         let obj = scanner.parse_object().ok()?;
 
@@ -258,20 +221,11 @@ fn parse_codespace_range<F>(
             continue;
         }
 
-        ranges.push(CodespaceRange {
-            number_bytes: n_bytes,
-            low,
-            high,
-        });
+        ranges.push(CodespaceRange { number_bytes: n_bytes, low, high });
     }
 }
 
-fn parse_range<F>(
-    scanner: &mut Scanner<'_>,
-    ranges: &mut PartitionedRanges,
-    ctx: &mut Context<F>,
-    end_marker: &str,
-) -> Option<()> {
+fn parse_range<F>(scanner: &mut Scanner<'_>, ranges: &mut PartitionedRanges, ctx: &mut Context<F>, end_marker: &str) -> Option<()> {
     loop {
         let obj = scanner.parse_object().ok()?;
 
@@ -285,22 +239,11 @@ fn parse_range<F>(
         let Some(end) = read_u32_code(scanner, &mut ctx.buf) else { continue };
         let Some(cid_start) = scanner.parse_number().ok().and_then(|n| u32::try_from(n.as_i32()).ok()) else { continue };
 
-        ranges.push(
-            byte_len,
-            CidRange {
-                range: Range { start, end },
-                cid_start,
-            },
-        );
+        ranges.push(byte_len, CidRange { range: Range { start, end }, cid_start });
     }
 }
 
-fn parse_char<F>(
-    scanner: &mut Scanner<'_>,
-    ranges: &mut PartitionedRanges,
-    ctx: &mut Context<F>,
-    end_marker: &str,
-) -> Option<()> {
+fn parse_char<F>(scanner: &mut Scanner<'_>, ranges: &mut PartitionedRanges, ctx: &mut Context<F>, end_marker: &str) -> Option<()> {
     loop {
         let obj = scanner.parse_object().ok()?;
 
@@ -313,24 +256,11 @@ fn parse_char<F>(
         let byte_len = ctx.buf.len();
         let Some(cid_start) = scanner.parse_number().ok().and_then(|n| u32::try_from(n.as_i32()).ok()) else { continue };
 
-        ranges.push(
-            byte_len,
-            CidRange {
-                range: Range {
-                    start: code,
-                    end: code,
-                },
-                cid_start,
-            },
-        );
+        ranges.push(byte_len, CidRange { range: Range { start: code, end: code }, cid_start });
     }
 }
 
-fn parse_bf_char<F>(
-    scanner: &mut Scanner<'_>,
-    entries: &mut Vec<BfRange>,
-    ctx: &mut Context<F>,
-) -> Option<()> {
+fn parse_bf_char<F>(scanner: &mut Scanner<'_>, entries: &mut Vec<BfRange>, ctx: &mut Context<F>) -> Option<()> {
     loop {
         let obj = scanner.parse_object().ok()?;
 
@@ -349,25 +279,16 @@ fn parse_bf_char<F>(
         // PdfCraft patch (4): 1 to 4 (`extract_u32_code` checked).
         let code_len = u8::try_from(ctx.buf.len()).unwrap_or(0);
         let Ok(dst) = scanner.parse_string() else { continue };
-        if dst.decode_into(&mut ctx.buf).is_err() { continue }
+        if dst.decode_into(&mut ctx.buf).is_err() {
+            continue;
+        }
         let Some(dst_base) = decode_be(&ctx.buf) else { continue };
 
-        entries.push(BfRange {
-            range: Range {
-                start: code,
-                end: code,
-            },
-            dst_base,
-            code_len,
-        });
+        entries.push(BfRange { range: Range { start: code, end: code }, dst_base, code_len });
     }
 }
 
-fn parse_bf_range<F>(
-    scanner: &mut Scanner<'_>,
-    entries: &mut Vec<BfRange>,
-    ctx: &mut Context<F>,
-) -> Option<()> {
+fn parse_bf_range<F>(scanner: &mut Scanner<'_>, entries: &mut Vec<BfRange>, ctx: &mut Context<F>) -> Option<()> {
     loop {
         let obj = scanner.parse_object().ok()?;
 
@@ -395,14 +316,12 @@ fn parse_bf_range<F>(
 
         match &next {
             Object::String(s) => {
-                if s.decode_into(&mut ctx.buf).is_err() { continue }
+                if s.decode_into(&mut ctx.buf).is_err() {
+                    continue;
+                }
                 let Some(dst_base) = decode_be(&ctx.buf) else { continue };
 
-                entries.push(BfRange {
-                    range: Range { start, end },
-                    dst_base,
-                    code_len,
-                });
+                entries.push(BfRange { range: Range { start, end }, dst_base, code_len });
             }
             Object::Array(array) => {
                 let mut array_scanner = array.objects();
@@ -413,17 +332,12 @@ fn parse_bf_range<F>(
                     // remaining codes. A decodable-but-bad member still
                     // drops only itself.
                     let Ok(s) = array_scanner.parse_string() else { break };
-                    if s.decode_into(&mut ctx.buf).is_err() { continue }
+                    if s.decode_into(&mut ctx.buf).is_err() {
+                        continue;
+                    }
                     let Some(dst_base) = decode_be(&ctx.buf) else { continue };
 
-                    entries.push(BfRange {
-                        range: Range {
-                            start: code,
-                            end: code,
-                        },
-                        dst_base,
-                        code_len,
-                    });
+                    entries.push(BfRange { range: Range { start: code, end: code }, dst_base, code_len });
                 }
             }
             _ => continue,

@@ -76,9 +76,7 @@ pub fn clear_jbig2_limited() {}
 #[cfg(feature = "std")]
 fn note_limited(error: Option<&halopdf_jbig2::DecodeError>) {
     let refused = match error {
-        Some(halopdf_jbig2::DecodeError::Overflow(halopdf_jbig2::OverflowError::DecodingWork)) => {
-            WORK_LIMIT
-        }
+        Some(halopdf_jbig2::DecodeError::Overflow(halopdf_jbig2::OverflowError::DecodingWork)) => WORK_LIMIT,
         Some(e) if e.is_limit() => STREAM_LIMIT,
         _ => 0,
     };
@@ -145,12 +143,7 @@ pub fn page_jbig2_work_spent() -> bool {
 ///
 /// PdfCraft patch: `limit` is the most bytes the page may decode to (see `filter::decode_limit`),
 /// checked against the page header's dimensions before any output is allocated.
-pub(crate) fn decode(
-    data: &[u8],
-    params: &Dict<'_>,
-    image_params: &ImageDecodeParams,
-    limit: usize,
-) -> Option<FilterResult<'static>> {
+pub(crate) fn decode(data: &[u8], params: &Dict<'_>, image_params: &ImageDecodeParams, limit: usize) -> Option<FilterResult<'static>> {
     if page_jbig2_work_spent() {
         return None;
     }
@@ -159,21 +152,12 @@ pub(crate) fn decode(
     // could name further globals of its own, recursing once per stream in the chain.
     let globals = params
         .get::<Stream<'_>>(JBIG2_GLOBALS)
-        .filter(|g| {
-            !g.filters().iter().any(|f| {
-                matches!(
-                    f,
-                    Filter::Jbig2Decode | Filter::DctDecode | Filter::JpxDecode | Filter::CcittFaxDecode
-                )
-            })
-        })
+        .filter(|g| !g.filters().iter().any(|f| matches!(f, Filter::Jbig2Decode | Filter::DctDecode | Filter::JpxDecode | Filter::CcittFaxDecode)))
         .and_then(|g| g.decoded().ok());
 
     charge_page_reading(data.len().saturating_add(globals.as_deref().map_or(0, <[u8]>::len)))?;
 
-    let image = halopdf_jbig2::Image::new_embedded(data, globals.as_deref())
-        .inspect_err(|e| note_limited(Some(e)))
-        .ok()?;
+    let image = halopdf_jbig2::Image::new_embedded(data, globals.as_deref()).inspect_err(|e| note_limited(Some(e))).ok()?;
 
     if u64::from(image.width()) * u64::from(image.height()) > MAX_PIXELS {
         warn!("embedded JBIG2 page is too large");
@@ -188,10 +172,7 @@ pub(crate) fn decode(
     // intent's ICC profile, gets back every byte built, so the output itself must fit.
     let packed_len = (image.width() as usize).div_ceil(8).checked_mul(image.height() as usize)?;
     let luma_len = (image.width() as usize).checked_mul(image.height() as usize)?;
-    let sized_image = image_params.bpc.is_some()
-        && image_params.num_components.is_some()
-        && image_params.width != 0
-        && image_params.height != 0;
+    let sized_image = image_params.bpc.is_some() && image_params.num_components.is_some() && image_params.width != 0 && image_params.height != 0;
     let output_len = if image_params.is_indexed { packed_len } else { luma_len };
     if (if sized_image { packed_len } else { output_len }) > limit {
         warn!("embedded JBIG2 page decodes past the stream's limit");
@@ -250,17 +231,14 @@ pub(crate) fn decode(
 
             fn push_pixel_chunk(&mut self, black: bool, chunk_count: u32) {
                 let byte = if black { 0x00 } else { 0xFF };
-                self.output
-                    .extend(iter::repeat_n(byte, chunk_count as usize * 8));
+                self.output.extend(iter::repeat_n(byte, chunk_count as usize * 8));
             }
 
             fn next_line(&mut self) {}
         }
 
         let mut output = Vec::new();
-        output
-            .try_reserve_exact((image.width() as usize).checked_mul(image.height() as usize)?)
-            .ok()?;
+        output.try_reserve_exact((image.width() as usize).checked_mul(image.height() as usize)?).ok()?;
         let mut decoder = Luma8Decoder { output };
         decode_for_page(&image, &mut decoder)?;
 
@@ -316,7 +294,8 @@ mod tests {
         let data = page_information(16_384, 16_384);
         let untyped = ImageDecodeParams::default();
         assert!(decode(&data, &Dict::empty(), &untyped, 16 << 20).is_none());
-        let sized = ImageDecodeParams { is_indexed: false, bpc: Some(1), num_components: Some(1), target_dimension: None, width: 16_384, height: 16_384 };
+        let sized =
+            ImageDecodeParams { is_indexed: false, bpc: Some(1), num_components: Some(1), target_dimension: None, width: 16_384, height: 16_384 };
         assert!(decode(&data, &Dict::empty(), &sized, (16_384 / 8 * 16_384) - 1).is_none());
     }
 

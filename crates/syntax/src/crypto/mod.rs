@@ -9,9 +9,7 @@ use crate::crypto::DecryptionError::InvalidEncryption;
 use crate::crypto::aes::{AES128Cipher, AES256Cipher};
 use crate::crypto::rc4::Rc4;
 use crate::object;
-use crate::object::dict::keys::{
-    CF, CFM, ENCRYPT_META_DATA, FILTER, LENGTH, O, OE, P, R, STM_F, STR_F, U, UE, V,
-};
+use crate::object::dict::keys::{CF, CFM, ENCRYPT_META_DATA, FILTER, LENGTH, O, OE, P, R, STM_F, STR_F, U, UE, V};
 use crate::object::{Dict, Name, ObjectIdentifier};
 use crate::sync::HashMap;
 use alloc::string::ToString;
@@ -28,8 +26,8 @@ mod sha384;
 mod sha512;
 
 const PASSWORD_PADDING: [u8; 32] = [
-    0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
-    0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A,
+    0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08, 0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80,
+    0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A,
 ];
 
 /// An error that occurred during decryption.
@@ -82,12 +80,7 @@ pub(crate) enum DecryptionTarget<'a> {
 }
 
 impl Decryptor {
-    pub(crate) fn decrypt(
-        &self,
-        id: ObjectIdentifier,
-        data: &[u8],
-        target: DecryptionTarget<'_>,
-    ) -> Option<Vec<u8>> {
+    pub(crate) fn decrypt(&self, id: ObjectIdentifier, data: &[u8], target: DecryptionTarget<'_>) -> Option<Vec<u8>> {
         match self {
             Self::None => Some(data.to_vec()),
             Self::Rc4 { key } => decrypt_rc4(key, data, id),
@@ -110,19 +103,13 @@ impl Decryptor {
     }
 }
 
-pub(crate) fn get(
-    dict: &Dict<'_>,
-    id: &[u8],
-    password: &[u8],
-) -> Result<Decryptor, DecryptionError> {
+pub(crate) fn get(dict: &Dict<'_>, id: &[u8], password: &[u8]) -> Result<Decryptor, DecryptionError> {
     match decryptor(dict, id, password) {
         // PdfCraft patch (37): a document that encrypts only its embedded files, authorised when
         // one is opened (`/AuthEvent /EFOpen`, ISO 32000-2 §7.6.6, Table 25), opens without a
         // password: its strings and streams are in the clear, and nothing drawn reads an embedded
         // file.
-        Err(DecryptionError::PasswordProtected) if password.is_empty() && efopen_only(dict) => {
-            Ok(Decryptor::None)
-        }
+        Err(DecryptionError::PasswordProtected) if password.is_empty() && efopen_only(dict) => Ok(Decryptor::None),
         other => other,
     }
 }
@@ -156,11 +143,7 @@ fn efopen_only(dict: &Dict<'_>) -> bool {
     !encrypting.is_empty() && !names(STM_F) && !names(STR_F)
 }
 
-fn decryptor(
-    dict: &Dict<'_>,
-    id: &[u8],
-    password: &[u8],
-) -> Result<Decryptor, DecryptionError> {
+fn decryptor(dict: &Dict<'_>, id: &[u8], password: &[u8]) -> Result<Decryptor, DecryptionError> {
     let filter = dict.get::<Name<'_>>(FILTER).ok_or(InvalidEncryption)?;
 
     if filter.deref() != b"Standard" {
@@ -181,14 +164,8 @@ fn decryptor(
     let (algorithm, data) = match encryption_v {
         1 => (DecryptorTag::Rc4, None),
         2 => (DecryptorTag::Rc4, None),
-        4 => (
-            DecryptorTag::Aes128,
-            Some(DecryptorData::from_dict(dict, length).ok_or(InvalidEncryption)?),
-        ),
-        5 | 6 => (
-            DecryptorTag::Aes256,
-            Some(DecryptorData::from_dict(dict, length).ok_or(InvalidEncryption)?),
-        ),
+        4 => (DecryptorTag::Aes128, Some(DecryptorData::from_dict(dict, length).ok_or(InvalidEncryption)?)),
+        5 | 6 => (DecryptorTag::Aes256, Some(DecryptorData::from_dict(dict, length).ok_or(InvalidEncryption)?)),
         _ => {
             return Err(DecryptionError::UnsupportedAlgorithm);
         }
@@ -206,11 +183,7 @@ fn decryptor(
     let permissions = {
         let raw = dict.get::<i64>(P).ok_or(InvalidEncryption)?;
 
-        if raw < 0 {
-            u32::from_be_bytes((raw as i32).to_be_bytes())
-        } else {
-            raw as u32
-        }
+        if raw < 0 { u32::from_be_bytes((raw as i32).to_be_bytes()) } else { raw as u32 }
     };
 
     let mut decryption_key = if revision <= 4 {
@@ -218,18 +191,8 @@ fn decryptor(
         // given and then in PDFDocEncoding, which revisions 2–4 specify.
         let mut found = Err(DecryptionError::PasswordProtected);
         for candidate in legacy_passwords(password) {
-            found = decryption_key_rev1234(
-                &candidate,
-                encrypt_metadata,
-                revision,
-                byte_length,
-                &owner_string,
-                permissions,
-                id,
-            )
-            .and_then(|key| {
-                authenticate_user_password_rev234(revision, &key, id, &user_string).map(|()| key)
-            });
+            found = decryption_key_rev1234(&candidate, encrypt_metadata, revision, byte_length, &owner_string, permissions, id)
+                .and_then(|key| authenticate_user_password_rev234(revision, &key, id, &user_string).map(|()| key));
             if found.is_ok() {
                 break;
             }
@@ -255,17 +218,9 @@ fn decryptor(
 
     match algorithm {
         DecryptorTag::None => Ok(Decryptor::None),
-        DecryptorTag::Rc4 => Ok(Decryptor::Rc4 {
-            key: decryption_key,
-        }),
-        DecryptorTag::Aes128 => Ok(Decryptor::Aes128 {
-            key: decryption_key,
-            dict: data.unwrap(),
-        }),
-        DecryptorTag::Aes256 => Ok(Decryptor::Aes256 {
-            key: decryption_key,
-            dict: data.unwrap(),
-        }),
+        DecryptorTag::Rc4 => Ok(Decryptor::Rc4 { key: decryption_key }),
+        DecryptorTag::Aes128 => Ok(Decryptor::Aes128 { key: decryption_key, dict: data.unwrap() }),
+        DecryptorTag::Aes256 => Ok(Decryptor::Aes256 { key: decryption_key, dict: data.unwrap() }),
     }
 }
 
@@ -304,12 +259,7 @@ fn decrypt_rc4(key: &[u8], data: &[u8], id: ObjectIdentifier) -> Option<Vec<u8>>
 }
 
 /// Algorithm 1: Encryption of data using the RC4 or AES algorithms
-fn decrypt_rc_aes(
-    key: &[u8],
-    id: ObjectIdentifier,
-    aes: bool,
-    with_key: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
-) -> Option<Vec<u8>> {
+fn decrypt_rc_aes(key: &[u8], id: ObjectIdentifier, aes: bool, with_key: impl FnOnce(&[u8]) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
     let n = key.len();
     // a) Obtain the object number and generation number from the object identifier of
     // the string or stream to be encrypted (see 7.3.10, "Indirect objects"). If the
@@ -370,20 +320,10 @@ impl DecryptorData {
         // and `/StmF` and `/StrF` are optional, naming it by default (ISO 32000-2 Table 20).
         mappings.remove("Identity");
         let identity = CryptDictionary::identity(default_length);
-        let stm_f = dict
-            .get::<Name<'_>>(STM_F)
-            .and_then(|n| mappings.get(n.as_str()).copied())
-            .unwrap_or(identity);
-        let str_f = dict
-            .get::<Name<'_>>(STR_F)
-            .and_then(|n| mappings.get(n.as_str()).copied())
-            .unwrap_or(identity);
+        let stm_f = dict.get::<Name<'_>>(STM_F).and_then(|n| mappings.get(n.as_str()).copied()).unwrap_or(identity);
+        let str_f = dict.get::<Name<'_>>(STR_F).and_then(|n| mappings.get(n.as_str()).copied()).unwrap_or(identity);
 
-        Some(Self {
-            stream_filter: stm_f,
-            string_filter: str_f,
-            named: mappings,
-        })
+        Some(Self { stream_filter: stm_f, string_filter: str_f, named: mappings })
     }
 }
 
@@ -410,27 +350,16 @@ impl CryptDictionary {
             length = 32;
         }
 
-        Some(Self {
-            cfm,
-            _length: length,
-        })
+        Some(Self { cfm, _length: length })
     }
 
     fn identity(default_length: u16) -> Self {
-        Self {
-            cfm: DecryptorTag::None,
-            _length: default_length,
-        }
+        Self { cfm: DecryptorTag::None, _length: default_length }
     }
 }
 
 /// Algorithm 2.B: Computing a hash (revision 6 and later)
-fn compute_hash_rev56(
-    password: &[u8],
-    validation_salt: &[u8],
-    user_string: Option<&[u8]>,
-    revision: u8,
-) -> Result<[u8; 32], DecryptionError> {
+fn compute_hash_rev56(password: &[u8], validation_salt: &[u8], user_string: Option<&[u8]>, revision: u8) -> Result<[u8; 32], DecryptionError> {
     // Take the SHA-256 hash of the original input to the algorithm and name the resulting
     // 32 bytes, K.
     let mut k = {
@@ -548,22 +477,14 @@ fn legacy_passwords(password: &[u8]) -> Vec<Vec<u8>> {
 fn pdf_doc_byte(c: char) -> Option<u8> {
     const LOW: [char; 8] = ['˘', 'ˇ', 'ˆ', '˙', '˝', '˛', '˚', '˜'];
     const HIGH: [char; 33] = [
-        '•', '†', '‡', '…', '—', '–', 'ƒ', '⁄', '‹', '›', '−', '‰', '„', '“', '”', '‘', '’', '‚',
-        '™', 'ﬁ', 'ﬂ', 'Ł', 'Œ', 'Š', 'Ÿ', 'Ž', 'ı', 'ł', 'œ', 'š', 'ž', '\u{FFFD}', '€',
+        '•', '†', '‡', '…', '—', '–', 'ƒ', '⁄', '‹', '›', '−', '‰', '„', '“', '”', '‘', '’', '‚', '™', 'ﬁ', 'ﬂ', 'Ł', 'Œ', 'Š', 'Ÿ', 'Ž', 'ı', 'ł',
+        'œ', 'š', 'ž', '\u{FFFD}', '€',
     ];
-    let at = |table: &[char], base: u8| {
-        table
-            .iter()
-            .position(|&t| t == c && t != '\u{FFFD}')
-            .and_then(|i| u8::try_from(i).ok())
-            .map(|i| base + i)
-    };
-    at(&LOW, 0x18)
-        .or_else(|| at(&HIGH, 0x80))
-        .or_else(|| match u32::from(c) {
-            0x18..=0x1F | 0x80..=0xA0 => None,
-            n => u8::try_from(n).ok(),
-        })
+    let at = |table: &[char], base: u8| table.iter().position(|&t| t == c && t != '\u{FFFD}').and_then(|i| u8::try_from(i).ok()).map(|i| base + i);
+    at(&LOW, 0x18).or_else(|| at(&HIGH, 0x80)).or_else(|| match u32::from(c) {
+        0x18..=0x1F | 0x80..=0xA0 => None,
+        n => u8::try_from(n).ok(),
+    })
 }
 
 /// `PdfCraft` patch: the byte strings to try as a revision 5–6 password. Revisions 5–6 take the
@@ -759,31 +680,24 @@ fn decryption_key_rev56(
     let trimmed_os = owner_string.get(..string_len).ok_or(InvalidEncryption)?;
 
     let (owner_hash, owner_tail) = trimmed_os.split_at_checked(32).ok_or(InvalidEncryption)?;
-    let (owner_validation_salt, owner_key_salt) =
-        owner_tail.split_at_checked(8).ok_or(InvalidEncryption)?;
+    let (owner_validation_salt, owner_key_salt) = owner_tail.split_at_checked(8).ok_or(InvalidEncryption)?;
 
     let trimmed_us = user_string.get(..string_len).ok_or(InvalidEncryption)?;
     let (user_hash, user_tail) = trimmed_us.split_at_checked(32).ok_or(InvalidEncryption)?;
-    let (user_validation_salt, user_key_salt) =
-        user_tail.split_at_checked(8).ok_or(InvalidEncryption)?;
+    let (user_validation_salt, user_key_salt) = user_tail.split_at_checked(8).ok_or(InvalidEncryption)?;
 
     // c) Test the password against the owner key by computing a hash using algorithm 2.B
     // with an input string consisting of the UTF-8 password concatenated with the 8 bytes of
     // owner Validation Salt, concatenated with the 48-byte U string. If the 32-byte result
     // matches the first 32 bytes of the O string, this is the owner password.
-    if compute_hash_rev56(password, owner_validation_salt, Some(trimmed_us), revision)?
-        == owner_hash
-    {
+    if compute_hash_rev56(password, owner_validation_salt, Some(trimmed_us), revision)? == owner_hash {
         // d) Compute an intermediate owner key by computing a hash using algorithm 2.B with an input string
         // consisting of the UTF-8 owner password concatenated with the 8 bytes of owner Key Salt,
         // concatenated with the 48-byte U string. The 32-byte result is the key used to decrypt the 32-byte OE string
         // using AES-256 in CBC mode with no padding and an initialization vector of zero. The 32-byte result is the file encryption key.
-        let intermediate_owner_key =
-            compute_hash_rev56(password, owner_key_salt, Some(trimmed_us), revision)?;
+        let intermediate_owner_key = compute_hash_rev56(password, owner_key_salt, Some(trimmed_us), revision)?;
 
-        let oe_string = dict
-            .get::<object::String<'_>>(OE)
-            .ok_or(InvalidEncryption)?;
+        let oe_string = dict.get::<object::String<'_>>(OE).ok_or(InvalidEncryption)?;
 
         if oe_string.len() != 32 {
             return Err(InvalidEncryption);
@@ -800,9 +714,7 @@ fn decryption_key_rev56(
         // initialization vector of zero. The 32-byte result is the file encryption key.
         let intermediate_key = compute_hash_rev56(password, user_key_salt, None, revision)?;
 
-        let ue_string = dict
-            .get::<object::String<'_>>(UE)
-            .ok_or(InvalidEncryption)?;
+        let ue_string = dict.get::<object::String<'_>>(UE).ok_or(InvalidEncryption)?;
 
         if ue_string.len() != 32 {
             return Err(InvalidEncryption);
@@ -830,14 +742,8 @@ mod pdfcraft_password_tests {
     #[test]
     fn legacy_passwords_are_tried_as_given_then_in_pdf_doc_encoding() {
         assert_eq!(legacy_passwords(b"pw"), [b"pw".to_vec()]);
-        assert_eq!(
-            legacy_passwords("ılık€".as_bytes()),
-            ["ılık€".as_bytes().to_vec(), vec![0x9A, b'l', 0x9A, b'k', 0xA0]]
-        );
-        assert_eq!(
-            legacy_passwords("Çok".as_bytes()),
-            ["Çok".as_bytes().to_vec(), vec![0xC7, b'o', b'k']]
-        );
+        assert_eq!(legacy_passwords("ılık€".as_bytes()), ["ılık€".as_bytes().to_vec(), vec![0x9A, b'l', 0x9A, b'k', 0xA0]]);
+        assert_eq!(legacy_passwords("Çok".as_bytes()), ["Çok".as_bytes().to_vec(), vec![0xC7, b'o', b'k']]);
         // PDFDocEncoding has no ş: only the bytes as given.
         assert_eq!(legacy_passwords("şifre".as_bytes()), ["şifre".as_bytes().to_vec()]);
         assert_eq!(legacy_passwords(&[0xFF, 0x00]), [vec![0xFF, 0x00]]);
@@ -848,27 +754,12 @@ mod pdfcraft_password_tests {
     fn aes256_passwords_are_tried_in_their_saslprep_form_then_as_given() {
         let both = |prepared: &str, given: &str| [prepared.into(), given.as_bytes().to_vec()];
         assert_eq!(aes256_passwords(b"pw"), [b"pw".to_vec()]);
-        assert_eq!(
-            aes256_passwords("caf\u{E9}".as_bytes()),
-            ["caf\u{E9}".as_bytes().to_vec()]
-        );
-        assert_eq!(
-            aes256_passwords("cafe\u{301}".as_bytes()),
-            both("caf\u{E9}", "cafe\u{301}")
-        );
-        assert_eq!(
-            aes256_passwords("a\u{A0}b".as_bytes()),
-            both("a b", "a\u{A0}b")
-        );
-        assert_eq!(
-            aes256_passwords("\u{FF41}\u{FF42}".as_bytes()),
-            both("ab", "\u{FF41}\u{FF42}")
-        );
+        assert_eq!(aes256_passwords("caf\u{E9}".as_bytes()), ["caf\u{E9}".as_bytes().to_vec()]);
+        assert_eq!(aes256_passwords("cafe\u{301}".as_bytes()), both("caf\u{E9}", "cafe\u{301}"));
+        assert_eq!(aes256_passwords("a\u{A0}b".as_bytes()), both("a b", "a\u{A0}b"));
+        assert_eq!(aes256_passwords("\u{FF41}\u{FF42}".as_bytes()), both("ab", "\u{FF41}\u{FF42}"));
         // A soft hyphen is mapped to nothing.
-        assert_eq!(
-            aes256_passwords("pass\u{AD}word".as_bytes()),
-            both("password", "pass\u{AD}word")
-        );
+        assert_eq!(aes256_passwords("pass\u{AD}word".as_bytes()), both("password", "pass\u{AD}word"));
         // SASLprep refuses a control character: as given.
         assert_eq!(aes256_passwords(b"a\x07b"), [b"a\x07b".to_vec()]);
         // Not UTF-8: as given.
@@ -877,33 +768,18 @@ mod pdfcraft_password_tests {
         // precomposed é, cut inside the last one.
         let long = "e\u{301}".repeat(64);
         let prepared = "\u{E9}".repeat(64);
-        assert_eq!(
-            aes256_passwords(long.as_bytes()),
-            [
-                prepared.as_bytes()[..127].to_vec(),
-                long.as_bytes()[..127].to_vec()
-            ]
-        );
+        assert_eq!(aes256_passwords(long.as_bytes()), [prepared.as_bytes()[..127].to_vec(), long.as_bytes()[..127].to_vec()]);
     }
 
     /// A revision 5 or 6 `/Encrypt` dictionary whose user and owner passwords are the bytes
     /// `user` and `owner` and whose file key is `key` (ISO 32000-2 Algorithms 8 and 9).
     #[cfg(feature = "std")]
     fn rev56_dict(revision: u8, user: &[u8], owner: &[u8], key: &[u8; 32]) -> Vec<u8> {
-        let hash = |password: &[u8], salt: &[u8], u: Option<&[u8]>| {
-            compute_hash_rev56(password, salt, u, revision).unwrap()
-        };
+        let hash = |password: &[u8], salt: &[u8], u: Option<&[u8]>| compute_hash_rev56(password, salt, u, revision).unwrap();
         // AES-256 in CBC mode without padding: `encrypt_cbc` pads, which only adds a block.
-        let wrap =
-            |k: [u8; 32]| AES256Cipher::new(&k).unwrap().encrypt_cbc(key, &[0; 16])[..32].to_vec();
-        let (user_validation, user_key, owner_validation, owner_key) =
-            ([1; 8], [2; 8], [3; 8], [4; 8]);
-        let u = [
-            &hash(user, &user_validation, None)[..],
-            &user_validation,
-            &user_key,
-        ]
-        .concat();
+        let wrap = |k: [u8; 32]| AES256Cipher::new(&k).unwrap().encrypt_cbc(key, &[0; 16])[..32].to_vec();
+        let (user_validation, user_key, owner_validation, owner_key) = ([1; 8], [2; 8], [3; 8], [4; 8]);
+        let u = [&hash(user, &user_validation, None)[..], &user_validation, &user_key].concat();
         let ue = wrap(hash(user, &user_key, None));
         let o_hash = hash(owner, &owner_validation, Some(&u));
         let o = [&o_hash[..], &owner_validation, &owner_key].concat();
@@ -937,12 +813,7 @@ mod pdfcraft_password_tests {
         // writes): a decomposed é (NFKC composes it), a no-break space (mapped to a space) and
         // fullwidth letters (what a Japanese IME types in full-width mode; NFKC narrows them).
         // Precomposed "café" is the control: SASLprep leaves it as it is.
-        let cases = [
-            ("cafe\u{301}", "caf\u{E9}"),
-            ("a\u{A0}b", "a b"),
-            ("\u{FF41}\u{FF42}", "ab"),
-            ("caf\u{E9}", "caf\u{E9}"),
-        ];
+        let cases = [("cafe\u{301}", "caf\u{E9}"), ("a\u{A0}b", "a b"), ("\u{FF41}\u{FF42}", "ab"), ("caf\u{E9}", "caf\u{E9}")];
         let (ok, wrong) = (Ok(key.to_vec()), Err(DecryptionError::PasswordProtected));
         // Revision 5 hashes once, so it takes every case; revision 6, whose hash is far slower
         // in a debug build, takes the first.

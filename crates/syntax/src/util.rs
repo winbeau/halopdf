@@ -157,12 +157,7 @@ impl<T, const C: usize> SegmentList<T, C> {
     #[track_caller]
     pub(crate) fn get_or_init(&self, i: usize, f: impl FnOnce() -> T) -> Option<&T> {
         let (s, k) = self.locate(i)?;
-        let segment = self.0.get(s as usize)?.get_or_init(|| {
-            (0..2_usize.pow(s))
-                .map(|_| OnceLock::new())
-                .collect::<Vec<_>>()
-                .into_boxed_slice()
-        });
+        let segment = self.0.get(s as usize)?.get_or_init(|| (0..2_usize.pow(s)).map(|_| OnceLock::new()).collect::<Vec<_>>().into_boxed_slice());
         Some(segment.get(k)?.get_or_init(f))
     }
 

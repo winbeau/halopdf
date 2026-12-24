@@ -62,23 +62,11 @@ impl EncodedShadingPattern {
     /// Convert an axial/radial PDF shading into an SVG-like gradient approximation, or `None`
     /// for other shading types and for cases a native gradient cannot represent exactly.
     pub fn as_svg_gradient(&self, path_bbox: Rect, tolerance: f32) -> Option<SvgGradient> {
-        let EncodedShadingType::RadialAxial {
-            function,
-            params,
-            domain,
-            extend,
-        } = &self.shading_type
-        else {
+        let EncodedShadingType::RadialAxial { function, params, domain, extend } = &self.shading_type else {
             return None;
         };
 
-        EncodedRadialAxialShading {
-            function,
-            params,
-            domain: *domain,
-            extend: *extend,
-        }
-        .as_svg_gradient(self, path_bbox, tolerance)
+        EncodedRadialAxialShading { function, params, domain: *domain, extend: *extend }.as_svg_gradient(self, path_bbox, tolerance)
     }
 }
 
@@ -90,12 +78,7 @@ struct EncodedRadialAxialShading<'a> {
 }
 
 impl EncodedRadialAxialShading<'_> {
-    fn as_svg_gradient(
-        &self,
-        pattern: &EncodedShadingPattern,
-        path_bbox: Rect,
-        tolerance: f32,
-    ) -> Option<SvgGradient> {
+    fn as_svg_gradient(&self, pattern: &EncodedShadingPattern, path_bbox: Rect, tolerance: f32) -> Option<SvgGradient> {
         // A couple of cases cannot be losslessly represented by an SVG gradient.
         match self.params {
             RadialAxialParams::Axial => {
@@ -104,9 +87,7 @@ impl EncodedRadialAxialShading<'_> {
                 }
             }
             RadialAxialParams::Radial { .. } => {
-                if !self.radial_extend_covers_bbox(pattern, path_bbox)
-                    || pattern.background_color.components()[3] > 0.0
-                {
+                if !self.radial_extend_covers_bbox(pattern, path_bbox) || pattern.background_color.components()[3] > 0.0 {
                     return None;
                 }
             }
@@ -115,26 +96,16 @@ impl EncodedRadialAxialShading<'_> {
         Some(SvgGradient {
             kind: self.native_gradient_kind(),
             transform: pattern.base_transform.inverse(),
-            stops: approximate_gradient_stops(
-                |t| self.sample_t(pattern, t),
-                &self.normalized_stitching_bounds(),
-                tolerance,
-            ),
+            stops: approximate_gradient_stops(|t| self.sample_t(pattern, t), &self.normalized_stitching_bounds(), tolerance),
         })
     }
 
     fn native_gradient_kind(&self) -> SvgGradientKind {
         match self.params {
-            RadialAxialParams::Axial => SvgGradientKind::Linear {
-                start: Point::ZERO,
-                end: Point::new(1.0, 0.0),
-            },
-            RadialAxialParams::Radial { p1, r } => SvgGradientKind::Radial {
-                start_center: Point::ZERO,
-                start_radius: r.x as f32,
-                end_center: *p1,
-                end_radius: r.y as f32,
-            },
+            RadialAxialParams::Axial => SvgGradientKind::Linear { start: Point::ZERO, end: Point::new(1.0, 0.0) },
+            RadialAxialParams::Radial { p1, r } => {
+                SvgGradientKind::Radial { start_center: Point::ZERO, start_radius: r.x as f32, end_center: *p1, end_radius: r.y as f32 }
+            }
         }
     }
 
@@ -191,9 +162,7 @@ impl EncodedRadialAxialShading<'_> {
             std::mem::swap(&mut inner_extend, &mut outer_extend);
         }
 
-        let inner_extend_ok = inner_extend
-            || inner_circle.radius <= RADIAL_EPSILON
-            || circle_outside_bbox(inner_circle, path_bbox);
+        let inner_extend_ok = inner_extend || inner_circle.radius <= RADIAL_EPSILON || circle_outside_bbox(inner_circle, path_bbox);
         let outer_extend_ok = outer_extend || circle_covers_bbox(outer_circle, path_bbox);
 
         inner_extend_ok && outer_extend_ok
@@ -228,17 +197,12 @@ fn circle_covers_bbox(circle: Circle, bbox: Rect) -> bool {
     }
 
     let radius_squared = circle.radius * circle.radius;
-    [
-        Point::new(bbox.x0, bbox.y0),
-        Point::new(bbox.x1, bbox.y0),
-        Point::new(bbox.x0, bbox.y1),
-        Point::new(bbox.x1, bbox.y1),
-    ]
-    .into_iter()
-    .all(|point| {
-        let delta = point - circle.center;
-        delta.hypot2() <= radius_squared
-    })
+    [Point::new(bbox.x0, bbox.y0), Point::new(bbox.x1, bbox.y0), Point::new(bbox.x0, bbox.y1), Point::new(bbox.x1, bbox.y1)].into_iter().all(
+        |point| {
+            let delta = point - circle.center;
+            delta.hypot2() <= radius_squared
+        },
+    )
 }
 
 fn circle_outside_bbox(circle: Circle, bbox: Rect) -> bool {
@@ -246,19 +210,12 @@ fn circle_outside_bbox(circle: Circle, bbox: Rect) -> bool {
         return true;
     }
 
-    let closest = Point::new(
-        circle.center.x.clamp(bbox.x0, bbox.x1),
-        circle.center.y.clamp(bbox.y0, bbox.y1),
-    );
+    let closest = Point::new(circle.center.x.clamp(bbox.x0, bbox.x1), circle.center.y.clamp(bbox.y0, bbox.y1));
 
     !circle.contains(closest)
 }
 
-fn approximate_gradient_stops(
-    mut sample: impl FnMut(f32) -> [f32; 4],
-    breakpoints: &[f32],
-    tolerance: f32,
-) -> Vec<SvgGradientStop> {
+fn approximate_gradient_stops(mut sample: impl FnMut(f32) -> [f32; 4], breakpoints: &[f32], tolerance: f32) -> Vec<SvgGradientStop> {
     let mut interval_bounds = Vec::with_capacity(breakpoints.len() + 2);
     interval_bounds.push(0.0);
     interval_bounds.extend(breakpoints.iter().copied());
@@ -270,24 +227,15 @@ fn approximate_gradient_stops(
         let end_offset = interval[1];
 
         let start_color = sample(start_offset);
-        stops.push(SvgGradientStop {
-            offset: start_offset,
-            color: start_color,
-        });
+        stops.push(SvgGradientStop { offset: start_offset, color: start_color });
 
         let end_color = sample(end_offset);
 
         approximate_gradient_interval(
             &mut sample,
             &mut stops,
-            GradientSample {
-                offset: start_offset,
-                color: start_color,
-            },
-            GradientSample {
-                offset: end_offset,
-                color: end_color,
-            },
+            GradientSample { offset: start_offset, color: start_color },
+            GradientSample { offset: end_offset, color: end_color },
             tolerance.max(0.0),
             0,
         );
@@ -321,41 +269,24 @@ fn approximate_gradient_interval(
 
     if color_error(quarter_color, lerp_color(start.color, end.color, 0.25)) <= tolerance
         && color_error(mid_color, lerp_color(start.color, end.color, 0.5)) <= tolerance
-        && color_error(
-            three_quarter_color,
-            lerp_color(start.color, end.color, 0.75),
-        ) <= tolerance
+        && color_error(three_quarter_color, lerp_color(start.color, end.color, 0.75)) <= tolerance
         || depth == MAX_GRADIENT_SUBDIVISION_DEPTH
     {
-        stops.push(SvgGradientStop {
-            offset: end.offset,
-            color: end.color,
-        });
+        stops.push(SvgGradientStop { offset: end.offset, color: end.color });
 
         return;
     }
 
-    let mid = GradientSample {
-        offset: mid_offset,
-        color: mid_color,
-    };
+    let mid = GradientSample { offset: mid_offset, color: mid_color };
 
     approximate_gradient_interval(sample, stops, start, mid, tolerance, depth + 1);
     approximate_gradient_interval(sample, stops, mid, end, tolerance, depth + 1);
 }
 
 fn lerp_color(c0: [f32; 4], c1: [f32; 4], t: f32) -> [f32; 4] {
-    [
-        c0[0] + (c1[0] - c0[0]) * t,
-        c0[1] + (c1[1] - c0[1]) * t,
-        c0[2] + (c1[2] - c0[2]) * t,
-        c0[3] + (c1[3] - c0[3]) * t,
-    ]
+    [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t, c0[2] + (c1[2] - c0[2]) * t, c0[3] + (c1[3] - c0[3]) * t]
 }
 
 fn color_error(c0: [f32; 4], c1: [f32; 4]) -> f32 {
-    c0.iter()
-        .zip(c1)
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f32::max)
+    c0.iter().zip(c1).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
 }

@@ -27,12 +27,7 @@ const STEP: f32 = 0.02;
 static FORWARD: LazyLock<Option<Arc<TransformF32Executor>>> = LazyLock::new(|| {
     ColorProfile::new_from_slice(CMYK_PROFILE)
         .ok()?
-        .create_transform_f32(
-            Layout::Rgba,
-            &ColorProfile::new_srgb(),
-            Layout::Rgb,
-            TransformOptions::default(),
-        )
+        .create_transform_f32(Layout::Rgba, &ColorProfile::new_srgb(), Layout::Rgb, TransformOptions::default())
         .ok()
 });
 
@@ -102,8 +97,7 @@ fn draw(forward: &TransformF32Executor, cmyk: [f32; 4]) -> Option<[f32; 3]> {
 /// singular or the result isn't finite.
 fn solve(a: [[f32; 3]; 3], b: [f32; 3]) -> Option<[f32; 3]> {
     let det = |[c0, c1, c2]: [[f32; 3]; 3]| {
-        c0[0] * (c1[1] * c2[2] - c2[1] * c1[2]) - c1[0] * (c0[1] * c2[2] - c2[1] * c0[2])
-            + c2[0] * (c0[1] * c1[2] - c1[1] * c0[2])
+        c0[0] * (c1[1] * c2[2] - c2[1] * c1[2]) - c1[0] * (c0[1] * c2[2] - c2[1] * c0[2]) + c2[0] * (c0[1] * c1[2] - c1[1] * c0[2])
     };
     let d = det(a);
     if !d.is_finite() || d.abs() < 1e-9 {

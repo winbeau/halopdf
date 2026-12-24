@@ -1,7 +1,5 @@
 use crate::object::Dict;
-use crate::object::dict::keys::{
-    BLACK_IS_1, COLUMNS, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, K, ROWS,
-};
+use crate::object::dict::keys::{BLACK_IS_1, COLUMNS, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, K, ROWS};
 use crate::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
 use alloc::borrow::Cow;
 use alloc::vec::Vec;
@@ -9,12 +7,7 @@ use core::iter;
 use hayro_ccitt::{DecodeSettings, Decoder, DecoderContext, EncodingMode};
 
 /// PdfCraft patch: `limit` is the most bytes the filter may produce (see `decode_limit`).
-pub(crate) fn decode(
-    data: &[u8],
-    params: &Dict<'_>,
-    image_params: &ImageDecodeParams,
-    limit: usize,
-) -> Option<FilterResult<'static>> {
+pub(crate) fn decode(data: &[u8], params: &Dict<'_>, image_params: &ImageDecodeParams, limit: usize) -> Option<FilterResult<'static>> {
     let k = params.get::<i32>(K).unwrap_or(0);
 
     // PdfCraft patch: `/Rows 0` means the height is not predetermined (ISO 32000-2 Table 11, and
@@ -111,8 +104,7 @@ pub(crate) fn decode(
 
             fn push_pixel_chunk(&mut self, white: bool, chunk_count: u32) {
                 let byte = if white { 0xFF } else { 0x00 };
-                self.output
-                    .extend(iter::repeat_n(byte, chunk_count as usize));
+                self.output.extend(iter::repeat_n(byte, chunk_count as usize));
             }
 
             fn next_line(&mut self) {
@@ -121,12 +113,7 @@ pub(crate) fn decode(
             }
         }
 
-        let mut decoder = BitPackDecoder {
-            output: Vec::new(),
-            decoded_rows: 0,
-            buffer: 0,
-            bit_count: 0,
-        };
+        let mut decoder = BitPackDecoder { output: Vec::new(), decoded_rows: 0, buffer: 0, bit_count: 0 };
         let mut context = DecoderContext::new(settings);
         let result = hayro_ccitt::decode(data, &mut decoder, &mut context);
 
@@ -150,8 +137,7 @@ pub(crate) fn decode(
 
             fn push_pixel_chunk(&mut self, white: bool, chunk_count: u32) {
                 let byte = if white { 0xFF } else { 0x00 };
-                self.output
-                    .extend(iter::repeat_n(byte, chunk_count as usize * 8));
+                self.output.extend(iter::repeat_n(byte, chunk_count as usize * 8));
             }
 
             fn next_line(&mut self) {
@@ -159,10 +145,7 @@ pub(crate) fn decode(
             }
         }
 
-        let mut decoder = Luma8Decoder {
-            output: Vec::new(),
-            decoded_rows: 0,
-        };
+        let mut decoder = Luma8Decoder { output: Vec::new(), decoded_rows: 0 };
         let mut context = DecoderContext::new(settings);
         let result = hayro_ccitt::decode(data, &mut decoder, &mut context);
 

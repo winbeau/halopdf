@@ -77,10 +77,7 @@ impl<'a> Stream<'a> {
         // PdfCraft patch (30): `/DecodeParms` in either form, whichever form `/Filter` has: one filter
         // in an array with a lone dictionary is an everyday spelling, and a lone dictionary is the
         // first filter's. Read as the chain asks, so a long array costs no more than a short one.
-        let parms = self
-            .dict
-            .get::<Object<'_>>(DP)
-            .or_else(|| self.dict.get::<Object<'_>>(DECODE_PARMS));
+        let parms = self.dict.get::<Object<'_>>(DP).or_else(|| self.dict.get::<Object<'_>>(DECODE_PARMS));
         let mut in_array = match &parms {
             Some(Object::Array(a)) => Some(a.iter::<Object<'_>>()),
             _ => None,
@@ -89,25 +86,12 @@ impl<'a> Stream<'a> {
             Some(Object::Dict(d)) => Some(d),
             _ => None,
         };
-        let mut next_params = || {
-            lone.take()
-                .or_else(|| in_array.as_mut()?.next()?.into_dict())
-                .unwrap_or_default()
-        };
+        let mut next_params = || lone.take().or_else(|| in_array.as_mut()?.next()?.into_dict()).unwrap_or_default();
 
-        if let Some(filter) = self
-            .dict
-            .get::<Name<'_>>(F)
-            .or_else(|| self.dict.get::<Name<'_>>(FILTER))
-            .and_then(Filter::from_name)
-        {
+        if let Some(filter) = self.dict.get::<Name<'_>>(F).or_else(|| self.dict.get::<Name<'_>>(FILTER)).and_then(Filter::from_name) {
             collected_filters.push(filter);
             collected_params.push(next_params());
-        } else if let Some(filters) = self
-            .dict
-            .get::<Array<'_>>(F)
-            .or_else(|| self.dict.get::<Array<'_>>(FILTER))
-        {
+        } else if let Some(filters) = self.dict.get::<Array<'_>>(F).or_else(|| self.dict.get::<Array<'_>>(FILTER)) {
             let filters = filters.iter::<Name<'_>>().map(Filter::from_name);
 
             for filter in filters {
@@ -120,10 +104,7 @@ impl<'a> Stream<'a> {
             }
         }
 
-        FiltersAndParams {
-            filters: collected_filters,
-            params: collected_params,
-        }
+        FiltersAndParams { filters: collected_filters, params: collected_params }
     }
 
     /// PdfCraft patch (30): the crypt filter the stream names for itself: `/Crypt` in its chain, its
@@ -146,17 +127,9 @@ impl<'a> Stream<'a> {
     pub fn raw_data(&self) -> Cow<'a, [u8]> {
         let ctx = self.dict.ctx();
 
-        if ctx.xref().needs_decryption(ctx)
-            && self
-                .dict
-                .get::<object::String<'_>>(TYPE)
-                .map(|t| t.as_ref() != b"XRef")
-                .unwrap_or(true)
-        {
+        if ctx.xref().needs_decryption(ctx) && self.dict.get::<object::String<'_>>(TYPE).map(|t| t.as_ref() != b"XRef").unwrap_or(true) {
             let own = self.crypt_filter();
-            let target = own
-                .as_deref()
-                .map_or(DecryptionTarget::Stream, DecryptionTarget::NamedStream);
+            let target = own.as_deref().map_or(DecryptionTarget::Stream, DecryptionTarget::NamedStream);
             Cow::Owned(
                 ctx.xref()
                     .decrypt(self.obj_id(), self.data, target)
@@ -196,10 +169,7 @@ impl<'a> Stream<'a> {
     pub(crate) fn incremental(&self) -> Incremental {
         let filters_and_params = self.filters_and_params();
 
-        match (
-            filters_and_params.filters.as_slice(),
-            filters_and_params.params.first(),
-        ) {
+        match (filters_and_params.filters.as_slice(), filters_and_params.params.first()) {
             ([], _) => Incremental::Plain,
             ([Filter::FlateDecode], Some(params)) if crate::filter::flate_is_plain(params) => Incremental::Flate,
             _ => Incremental::Whole,
@@ -211,16 +181,12 @@ impl<'a> Stream<'a> {
     /// Note that the result of this method will not be cached, so calling it multiple
     /// times is expensive.
     pub fn decoded(&self) -> Result<Cow<'a, [u8]>, DecodeFailure> {
-        self.decoded_image(&ImageDecodeParams::default())
-            .map(|r| r.data)
+        self.decoded_image(&ImageDecodeParams::default()).map(|r| r.data)
     }
 
     /// Return the decoded data of the stream, and return image metadata
     /// if available.
-    pub fn decoded_image(
-        &self,
-        image_params: &ImageDecodeParams,
-    ) -> Result<FilterResult<'a>, DecodeFailure> {
+    pub fn decoded_image(&self, image_params: &ImageDecodeParams) -> Result<FilterResult<'a>, DecodeFailure> {
         self.decode_within(image_params, usize::MAX)
     }
 
@@ -230,35 +196,20 @@ impl<'a> Stream<'a> {
     /// is refused. A stream without filters is returned as it is; ASCIIHex and ASCII85 barely
     /// expand, and the other image codecs stop at their own pixel limits.
     pub fn decoded_within(&self, max: usize) -> Result<Cow<'a, [u8]>, DecodeFailure> {
-        self.decode_within(&ImageDecodeParams::default(), max)
-            .map(|r| r.data)
+        self.decode_within(&ImageDecodeParams::default(), max).map(|r| r.data)
     }
 
-    fn decode_within(
-        &self,
-        image_params: &ImageDecodeParams,
-        max: usize,
-    ) -> Result<FilterResult<'a>, DecodeFailure> {
+    fn decode_within(&self, image_params: &ImageDecodeParams, max: usize) -> Result<FilterResult<'a>, DecodeFailure> {
         crate::cancel::check(self.dict.ctx().control()).ok_or(DecodeFailure::StreamDecode)?;
         self.decode_raw_within(self.raw_data(), image_params, max)
     }
 
     /// PdfCraft patch: decode caller-supplied raw/decrypted bytes with the same filters and limits.
-    pub(crate) fn decoded_raw_within(
-        &self,
-        data: Cow<'a, [u8]>,
-        max: usize,
-    ) -> Result<Cow<'a, [u8]>, DecodeFailure> {
-        self.decode_raw_within(data, &ImageDecodeParams::default(), max)
-            .map(|r| r.data)
+    pub(crate) fn decoded_raw_within(&self, data: Cow<'a, [u8]>, max: usize) -> Result<Cow<'a, [u8]>, DecodeFailure> {
+        self.decode_raw_within(data, &ImageDecodeParams::default(), max).map(|r| r.data)
     }
 
-    fn decode_raw_within(
-        &self,
-        data: Cow<'a, [u8]>,
-        image_params: &ImageDecodeParams,
-        max: usize,
-    ) -> Result<FilterResult<'a>, DecodeFailure> {
+    fn decode_raw_within(&self, data: Cow<'a, [u8]>, image_params: &ImageDecodeParams, max: usize) -> Result<FilterResult<'a>, DecodeFailure> {
         let control = self.dict.ctx().control();
         crate::cancel::check(control).ok_or(DecodeFailure::StreamDecode)?;
         let filters_and_params = self.filters_and_params();
@@ -267,12 +218,7 @@ impl<'a> Stream<'a> {
 
         let mut current: Option<FilterResult<'a>> = None;
 
-        for (i, (filter, params)) in filters_and_params
-            .filters
-            .iter()
-            .zip(filters_and_params.params.iter())
-            .enumerate()
-        {
+        for (i, (filter, params)) in filters_and_params.filters.iter().zip(filters_and_params.params.iter()).enumerate() {
             // PdfCraft patch (30): `raw_data` decrypted the data, so there's nothing to undo, and a
             // chain can name this thousands of times.
             if matches!(filter, Filter::Crypt) {
@@ -281,9 +227,7 @@ impl<'a> Stream<'a> {
             // PdfCraft patch: see `filter::decode_limit`.
             let limit = crate::filter::decode_limit(image_params, i + 1 == count, self.dict.ctx().decode_limits()).min(max);
             // PdfCraft patch: the last filter of an image produces its rows.
-            let rows = (i + 1 == count && image_params.height > 0)
-                .then(|| usize::try_from(image_params.height).ok())
-                .flatten();
+            let rows = (i + 1 == count && image_params.height > 0).then(|| usize::try_from(image_params.height).ok()).flatten();
             let new = filter.apply(
                 current.as_ref().map(|c| c.data.as_ref()).unwrap_or(&data),
                 params,
@@ -296,10 +240,7 @@ impl<'a> Stream<'a> {
         }
 
         crate::cancel::check(control).ok_or(DecodeFailure::StreamDecode)?;
-        Ok(current.unwrap_or(FilterResult {
-            data,
-            image_data: None,
-        }))
+        Ok(current.unwrap_or(FilterResult { data, image_data: None }))
     }
 }
 
@@ -400,10 +341,7 @@ pub struct FilterResult<'a> {
 
 impl FilterResult<'_> {
     pub(crate) fn from_data(data: Vec<u8>) -> Self {
-        Self {
-            data: Cow::Owned(data),
-            image_data: None,
-        }
+        Self { data: Cow::Owned(data), image_data: None }
     }
 }
 
@@ -531,9 +469,7 @@ fn at_stream_end(rest: &[u8]) -> bool {
     if !(misspelt || endobj) {
         return rest.is_empty();
     }
-    rest.is_empty()
-        || [&b"xref"[..], b"trailer", b"startxref"].iter().any(|kw| keyword(rest, kw).is_some())
-        || object_header(rest)
+    rest.is_empty() || [&b"xref"[..], b"trailer", b"startxref"].iter().any(|kw| keyword(rest, kw).is_some()) || object_header(rest)
 }
 
 /// Whether `rest` starts with an indirect object's `N G obj` header.
@@ -565,14 +501,10 @@ fn skip_trivia(mut data: &[u8]) -> &[u8] {
 }
 
 fn trim_trailing_ascii_whitespace(data: &[u8], control: Option<&crate::cancel::Control>) -> Option<usize> {
-   let mut end = data.len();
+    let mut end = data.len();
     let mut checks = crate::cancel::Checkpoints::new(control);
 
-    while data
-        .get(end.wrapping_sub(1))
-        .copied()
-        .is_some_and(is_white_space_character)
-    {
+    while data.get(end.wrapping_sub(1)).copied().is_some_and(is_white_space_character) {
         checks.at(data.len() - end)?;
         end -= 1;
     }
@@ -611,9 +543,7 @@ mod tests {
     fn stream() {
         let data = b"<< /Length 10 >> stream\nabcdefghij\nendstream";
         let mut r = Reader::new(data);
-        let stream = r
-            .read_with_context::<Stream<'_>>(&ReaderContext::dummy())
-            .unwrap();
+        let stream = r.read_with_context::<Stream<'_>>(&ReaderContext::dummy()).unwrap();
 
         assert_eq!(stream.data, b"abcdefghij");
     }
@@ -622,9 +552,7 @@ mod tests {
     fn stream_fallback() {
         let data = b"<< /Length 999 >> stream\nabcdefghij\nendstream";
         let mut r = Reader::new(data);
-        let stream = r
-            .read_with_context::<Stream<'_>>(&ReaderContext::dummy())
-            .unwrap();
+        let stream = r.read_with_context::<Stream<'_>>(&ReaderContext::dummy()).unwrap();
 
         assert_eq!(stream.data, b"abcdefghij");
     }
@@ -688,9 +616,7 @@ mod tests {
             &b"<< /Length 999 >> stream \r\nabcdefghij\nendstream"[..],
         ] {
             let mut r = Reader::new(data);
-            let stream = r
-                .read_with_context::<Stream<'_>>(&ReaderContext::dummy())
-                .unwrap();
+            let stream = r.read_with_context::<Stream<'_>>(&ReaderContext::dummy()).unwrap();
 
             assert_eq!(stream.data, b"abcdefghij");
         }

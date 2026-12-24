@@ -48,7 +48,8 @@ pub(super) fn assert_expected_glyphs(pdf: &Arc<Vec<u8>>, base_font: &str) {
     let parsed = Pdf::new(Arc::new(reference.into_bytes())).unwrap();
     let data: FontData = bytes;
     let settings = InterpreterSettings { font_resolver: Arc::new(move |_| Some((data.clone(), index))), ..Default::default() };
-    let reference = halopdf_raster::render(&parsed.pages()[0], &RenderCache::new(), &settings, &RenderSettings { bg_color: WHITE, ..Default::default() });
+    let reference =
+        halopdf_raster::render(&parsed.pages()[0], &RenderCache::new(), &settings, &RenderSettings { bg_color: WHITE, ..Default::default() });
     let mut renderer = PageRenderer::new(pdf.clone(), RenderConfig::default().on_screen());
     let actual = renderer.render(RenderRequest { page: 0, kind: RequestKind::Pixels, scale: 1.0, ..Default::default() });
     assert!(actual.error.is_none(), "{base_font}: {:?}", actual.error);

@@ -20,9 +20,7 @@ struct CalculatorBudget {
 
 impl CalculatorBudget {
     fn new() -> Self {
-        Self {
-            remaining: MAX_CALCULATOR_OPS,
-        }
+        Self { remaining: MAX_CALCULATOR_OPS }
     }
 
     fn take(&mut self) -> Option<()> {
@@ -48,10 +46,7 @@ impl Type4 {
         let dict = stream.dict().clone();
         let clamper = Clamper::new(&dict)?;
 
-        Some(Self {
-            clamper,
-            program: parse_procedure(&stream.decoded().ok()?)?,
-        })
+        Some(Self { clamper, program: parse_procedure(&stream.decoded().ok()?)? })
     }
 
     /// Evaluate the function with the given input.
@@ -64,12 +59,7 @@ impl Type4 {
             arg_stack.push(Argument::Float(input))?;
         }
 
-        eval_inner(
-            &self.program,
-            &mut arg_stack,
-            &mut CalculatorBudget::new(),
-            0,
-        )?;
+        eval_inner(&self.program, &mut arg_stack, &mut CalculatorBudget::new(), 0)?;
 
         let mut out: SmallVec<_> = arg_stack.items().iter().map(|i| i.as_f32()).collect();
 
@@ -120,10 +110,7 @@ struct ArgumentsStack<T: Default, const C: usize> {
 
 impl<T: Default, const C: usize> ArgumentsStack<T, C> {
     fn new() -> Self {
-        Self {
-            stack: array::from_fn(|_| T::default()),
-            len: 0,
-        }
+        Self { stack: array::from_fn(|_| T::default()), len: 0 }
     }
 
     #[inline]
@@ -152,20 +139,12 @@ impl<T: Default, const C: usize> ArgumentsStack<T, C> {
 
     #[inline]
     fn at(&self, index: usize) -> Option<&T> {
-        if index >= self.len {
-            None
-        } else {
-            Some(&self.stack[index])
-        }
+        if index >= self.len { None } else { Some(&self.stack[index]) }
     }
 
     #[inline]
     fn last(&self) -> Option<&T> {
-        if self.is_empty() {
-            None
-        } else {
-            Some(&self.stack[self.len - 1])
-        }
+        if self.is_empty() { None } else { Some(&self.stack[self.len - 1]) }
     }
 
     #[inline]
@@ -194,12 +173,7 @@ impl<T: Default, const C: usize> ArgumentsStack<T, C> {
 type InterpreterStack = ArgumentsStack<Argument, 64>;
 type ParseStack = ArgumentsStack<Vec<PostScriptOp>, 2>;
 
-fn eval_inner(
-    procedure: &[PostScriptOp],
-    arg_stack: &mut InterpreterStack,
-    budget: &mut CalculatorBudget,
-    depth: usize,
-) -> Option<()> {
+fn eval_inner(procedure: &[PostScriptOp], arg_stack: &mut InterpreterStack, budget: &mut CalculatorBudget, depth: usize) -> Option<()> {
     if depth >= MAX_CALCULATOR_DEPTH {
         warn!("PDF calculator nesting exceeds the limit of {MAX_CALCULATOR_DEPTH} levels");
         return None;
@@ -232,12 +206,8 @@ fn eval_inner(
 
             let res = match (n1, n2) {
                 (Argument::Float(f1), Argument::Float(f2)) => Argument::Float($eval_f(f1, f2)),
-                (Argument::Float(_), Argument::Bool(f2)) => {
-                    Argument::Bool($eval_b(n1.as_bool(), f2))
-                }
-                (Argument::Bool(f1), Argument::Float(_)) => {
-                    Argument::Bool($eval_b(f1, n2.as_bool()))
-                }
+                (Argument::Float(_), Argument::Bool(f2)) => Argument::Bool($eval_b(n1.as_bool(), f2)),
+                (Argument::Bool(f1), Argument::Float(_)) => Argument::Bool($eval_b(f1, n2.as_bool())),
                 (Argument::Bool(f1), Argument::Bool(f2)) => Argument::Bool($eval_b(f1, f2)),
             };
 
@@ -340,11 +310,8 @@ fn eval_inner(
                     // pattern for negative operands, and never negate MIN for right shifts.
                     let num = n1 as i32 as u32;
                     let shift = n2 as i32;
-                    let bits = if shift >= 0 {
-                        num.checked_shl(shift as u32).unwrap_or(0)
-                    } else {
-                        num.checked_shr(shift.unsigned_abs()).unwrap_or(0)
-                    };
+                    let bits =
+                        if shift >= 0 { num.checked_shl(shift as u32).unwrap_or(0) } else { num.checked_shr(shift.unsigned_abs()).unwrap_or(0) };
                     bits as i32 as f32
                 });
             }
@@ -380,19 +347,13 @@ fn eval_inner(
                 arg_stack.push(res)?;
             }
             PostScriptOp::Or => {
-                four!(
-                    |n1: f32, n2: f32| ((n1 as i32) | (n2 as i32)) as f32,
-                    |b1: bool, b2: bool| b1 || b2
-                );
+                four!(|n1: f32, n2: f32| ((n1 as i32) | (n2 as i32)) as f32, |b1: bool, b2: bool| b1 || b2);
             }
             PostScriptOp::True => {
                 zero!(Argument::Bool(true));
             }
             PostScriptOp::Xor => {
-                four!(
-                    |n1: f32, n2: f32| ((n1 as i32) ^ (n2 as i32)) as f32,
-                    |b1: bool, b2: bool| b1 ^ b2
-                );
+                four!(|n1: f32, n2: f32| ((n1 as i32) ^ (n2 as i32)) as f32, |b1: bool, b2: bool| b1 ^ b2);
             }
             PostScriptOp::If(p) => {
                 let cond = arg_stack.pop()?.as_bool();
@@ -466,11 +427,7 @@ fn parse_procedure(data: &[u8]) -> Option<Vec<PostScriptOp>> {
     parse_procedure_inner(&mut r, &mut CalculatorBudget::new(), 0)
 }
 
-fn parse_procedure_inner(
-    r: &mut Reader<'_>,
-    budget: &mut CalculatorBudget,
-    depth: usize,
-) -> Option<Vec<PostScriptOp>> {
+fn parse_procedure_inner(r: &mut Reader<'_>, budget: &mut CalculatorBudget, depth: usize) -> Option<Vec<PostScriptOp>> {
     if depth >= MAX_CALCULATOR_DEPTH {
         warn!("PDF calculator nesting exceeds the limit of {MAX_CALCULATOR_DEPTH} levels");
         return None;
@@ -631,13 +588,7 @@ mod tests {
 
         assert_eq!(
             parsed,
-            vec![
-                PostScriptOp::Copy,
-                PostScriptOp::Dup,
-                PostScriptOp::Number(Number::from_f32(2.0)),
-                PostScriptOp::Exch,
-                PostScriptOp::Roll,
-            ]
+            vec![PostScriptOp::Copy, PostScriptOp::Dup, PostScriptOp::Number(Number::from_f32(2.0)), PostScriptOp::Exch, PostScriptOp::Roll,]
         );
     }
 
@@ -650,10 +601,7 @@ mod tests {
             parsed,
             vec![
                 PostScriptOp::If(vec![PostScriptOp::Dup, PostScriptOp::Exch]),
-                PostScriptOp::IfElse(
-                    vec![PostScriptOp::Number(Number::from_i32(0))],
-                    vec![PostScriptOp::Number(Number::from_i32(1))]
-                )
+                PostScriptOp::IfElse(vec![PostScriptOp::Number(Number::from_i32(0))], vec![PostScriptOp::Number(Number::from_i32(1))])
             ]
         );
     }
@@ -662,13 +610,7 @@ mod tests {
         let procedure = format!("{{{prog}}}");
         let procedure = parse_procedure(procedure.as_bytes()).unwrap();
 
-        let type4 = Type4 {
-            program: procedure,
-            clamper: Clamper {
-                domain: TupleVec::default(),
-                range: None,
-            },
-        };
+        let type4 = Type4 { program: procedure, clamper: Clamper { domain: TupleVec::default(), range: None } };
 
         let res = type4.eval(Values::new()).unwrap();
 
@@ -941,10 +883,7 @@ mod tests {
         op_impl("1 2 3 3 0 roll", &[1.0, 2.0, 3.0]);
         op_impl("1 2 3 3 5 roll", &[2.0, 3.0, 1.0]);
         op_impl("0 2 roll", &[]);
-        op_impl(
-            "1 2 3 4 5 6 7 5 2 roll",
-            &[1.0, 2.0, 6.0, 7.0, 3.0, 4.0, 5.0],
-        );
+        op_impl("1 2 3 4 5 6 7 5 2 roll", &[1.0, 2.0, 6.0, 7.0, 3.0, 4.0, 5.0]);
     }
 
     #[test]
@@ -953,10 +892,7 @@ mod tests {
 
         let type4 = Function(Arc::new(FunctionType::Type4(Type4 {
             program: procedure,
-            clamper: Clamper {
-                domain: smallvec![(-5.0, 5.0), (-5.0, 5.0), (-5.0, 5.0)],
-                range: None,
-            },
+            clamper: Clamper { domain: smallvec![(-5.0, 5.0), (-5.0, 5.0), (-5.0, 5.0)], range: None },
         })));
 
         let input = smallvec![-10.0, -2.0, 6.0];
@@ -966,14 +902,8 @@ mod tests {
     }
 
     fn function_limits_result(program: &str) -> Option<Values> {
-        Type4 {
-            program: parse_procedure(format!("{{ {program} }}").as_bytes())?,
-            clamper: Clamper {
-                domain: TupleVec::default(),
-                range: None,
-            },
-        }
-        .eval(Values::new())
+        Type4 { program: parse_procedure(format!("{{ {program} }}").as_bytes())?, clamper: Clamper { domain: TupleVec::default(), range: None } }
+            .eval(Values::new())
     }
 
     #[test]
@@ -989,27 +919,15 @@ mod tests {
     #[test]
     fn function_limits_large_bitshifts_discard_all_bits() {
         for shift in [32, -32, 2147483647, -2147483648] {
-            assert_eq!(
-                function_limits_result(&format!("7 {shift} bitshift")),
-                Some(smallvec![0.0])
-            );
+            assert_eq!(function_limits_result(&format!("7 {shift} bitshift")), Some(smallvec![0.0]));
         }
-        assert_eq!(
-            function_limits_result("1073741824 1 bitshift"),
-            Some(smallvec![-2147483648.0])
-        );
-        assert_eq!(
-            function_limits_result("-2147483648 -1 bitshift"),
-            Some(smallvec![1073741824.0])
-        );
+        assert_eq!(function_limits_result("1073741824 1 bitshift"), Some(smallvec![-2147483648.0]));
+        assert_eq!(function_limits_result("-2147483648 -1 bitshift"), Some(smallvec![1073741824.0]));
     }
 
     #[test]
     fn function_limits_roll_handles_the_most_negative_integer() {
-        assert_eq!(
-            function_limits_result("1 2 3 3 -2147483648 roll"),
-            Some(smallvec![3.0, 1.0, 2.0])
-        );
+        assert_eq!(function_limits_result("1 2 3 3 -2147483648 roll"), Some(smallvec![3.0, 1.0, 2.0]));
     }
 
     #[test]
@@ -1019,12 +937,7 @@ mod tests {
 
     #[test]
     fn function_limits_operand_stack_overflow_is_refused() {
-        assert_eq!(
-            function_limits_result(&format!("1 {}", "dup ".repeat(63)))
-                .unwrap()
-                .len(),
-            64
-        );
+        assert_eq!(function_limits_result(&format!("1 {}", "dup ".repeat(63))).unwrap().len(), 64);
         assert!(function_limits_result(&format!("1 {}", "dup ".repeat(64))).is_none());
     }
 
@@ -1057,26 +970,14 @@ mod tests {
         assert!(parse_procedure(b"{ {} {} {} }").is_none());
     }
     fn function_limits_eval(program: Vec<PostScriptOp>) -> Option<Values> {
-        Type4 {
-            program,
-            clamper: Clamper {
-                domain: TupleVec::default(),
-                range: None,
-            },
-        }
-        .eval(Values::new())
+        Type4 { program, clamper: Clamper { domain: TupleVec::default(), range: None } }.eval(Values::new())
     }
 
     #[test]
     fn function_limits_calculator_eval_work_is_bounded() {
         let pair = [PostScriptOp::Number(Number::from_i32(0)), PostScriptOp::Pop];
-        assert_eq!(
-            function_limits_eval((0..5000).flat_map(|_| pair.iter().cloned()).collect()),
-            Some(Values::new())
-        );
-        assert!(
-            function_limits_eval((0..5001).flat_map(|_| pair.iter().cloned()).collect()).is_none()
-        );
+        assert_eq!(function_limits_eval((0..5000).flat_map(|_| pair.iter().cloned()).collect()), Some(Values::new()));
+        assert!(function_limits_eval((0..5001).flat_map(|_| pair.iter().cloned()).collect()).is_none());
     }
 
     #[test]
@@ -1084,9 +985,7 @@ mod tests {
         let pair = [PostScriptOp::Number(Number::from_i32(0)), PostScriptOp::Pop];
         let mut program: Vec<_> = (0..3000).flat_map(|_| pair.iter().cloned()).collect();
         program.push(PostScriptOp::True);
-        program.push(PostScriptOp::If(
-            (0..2000).flat_map(|_| pair.iter().cloned()).collect(),
-        ));
+        program.push(PostScriptOp::If((0..2000).flat_map(|_| pair.iter().cloned()).collect()));
         assert!(function_limits_eval(program).is_none());
     }
     #[test]
@@ -1096,8 +995,6 @@ mod tests {
             program = vec![PostScriptOp::True, PostScriptOp::If(program)];
         }
         assert_eq!(function_limits_eval(program.clone()), Some(smallvec![0.0]));
-        assert!(
-            function_limits_eval(vec![PostScriptOp::True, PostScriptOp::If(program)]).is_none()
-        );
+        assert!(function_limits_eval(vec![PostScriptOp::True, PostScriptOp::If(program)]).is_none());
     }
 }

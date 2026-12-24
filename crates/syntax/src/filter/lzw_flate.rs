@@ -20,12 +20,7 @@ pub(crate) mod flate {
     /// PdfCraft patch: `limit` is the most bytes inflated (see `filter::decode_limit`), and `rows`
     /// the `/Height` of the image the data is the samples of, if it is (see [`untagged_png_rows`]).
     #[cfg(feature = "unsafe")]
-    pub(crate) fn decode(
-        data: &[u8],
-        params: &Dict<'_>,
-        limit: usize,
-        rows: Option<usize>,
-    ) -> Option<Vec<u8>> {
+    pub(crate) fn decode(data: &[u8], params: &Dict<'_>, limit: usize, rows: Option<usize>) -> Option<Vec<u8>> {
         decode_controlled(data, params, limit, None, rows)
     }
 
@@ -58,13 +53,11 @@ pub(crate) mod flate {
         let zlib_stream = |data: &[u8]| read_up_to(ZlibDecoder::new(crate::cancel::Input::new(data, control)), limit, control);
         let deflate_stream = |data: &[u8]| read_up_to(DeflateDecoder::new(crate::cancel::Input::new(data, control)), limit, control);
 
-        let decoded = zlib_stream(data)
-            .or_else(|| deflate_stream(data))
-            .or_else(|| {
-                warn!("flate stream is broken, decoding with fallback");
+        let decoded = zlib_stream(data).or_else(|| deflate_stream(data)).or_else(|| {
+            warn!("flate stream is broken, decoding with fallback");
 
-                fallback::decode(data, limit, control)
-            })?;
+            fallback::decode(data, limit, control)
+        })?;
         // PdfCraft patch: output cut at the limit is reported, never dropped silently.
         if decoded.len() >= limit {
             warn!("flate stream stopped at its decode limit of {limit} bytes");
@@ -75,12 +68,7 @@ pub(crate) mod flate {
     }
 
     #[cfg(not(feature = "unsafe"))]
-    pub(crate) fn decode(
-        data: &[u8],
-        params: &Dict<'_>,
-        limit: usize,
-        rows: Option<usize>,
-    ) -> Option<Vec<u8>> {
+    pub(crate) fn decode(data: &[u8], params: &Dict<'_>, limit: usize, rows: Option<usize>) -> Option<Vec<u8>> {
         decode_controlled(data, params, limit, None, rows)
     }
 
@@ -104,16 +92,9 @@ pub(crate) mod flate {
 
     /// PdfCraft patch: the predictor undone, unless the image's rows carry none
     /// ([`untagged_png_rows`]): the data is then its samples as they are, which is reported.
-    fn undo_predictor(
-        decoded: Vec<u8>,
-        params: &PredictorParams,
-        rows: Option<usize>,
-    ) -> Option<Vec<u8>> {
+    fn undo_predictor(decoded: Vec<u8>, params: &PredictorParams, rows: Option<usize>) -> Option<Vec<u8>> {
         if untagged_png_rows(params, decoded.len(), rows) {
-            warn!(
-                "flate image rows carry no PNG predictor tags, read as stored ({} rows)",
-                rows.unwrap_or(0)
-            );
+            warn!("flate image rows carry no PNG predictor tags, read as stored ({} rows)", rows.unwrap_or(0));
             return Some(decoded);
         }
         apply_predictor(decoded, params)
@@ -168,10 +149,7 @@ pub(crate) mod flate {
                     _ => 0,
                 };
 
-                Self {
-                    pos,
-                    ..Self::default()
-                }
+                Self { pos, ..Self::default() }
             }
 
             /// Whether nothing more can be decoded from `data`.
@@ -325,12 +303,7 @@ pub(crate) mod flate {
             Stored { left: usize, last: bool },
             /// Inside a block coded with Huffman tables. `copy` is a back-reference that the limit
             /// cut off, as (whether its source exists, distance, bytes left to copy).
-            Coded {
-                lit: HuffmanTable,
-                dist: HuffmanTable,
-                last: bool,
-                copy: Option<(bool, usize, usize)>,
-            },
+            Coded { lit: HuffmanTable, dist: HuffmanTable, last: bool, copy: Option<(bool, usize, usize)> },
         }
 
         impl FlateStream<'_> {
@@ -371,11 +344,7 @@ pub(crate) mod flate {
             }
 
             fn peek_byte(&self) -> Option<u8> {
-                if self.pos >= self.data.len() {
-                    None
-                } else {
-                    Some(self.data[self.pos])
-                }
+                if self.pos >= self.data.len() { None } else { Some(self.data[self.pos]) }
             }
 
             fn get_bits(&mut self, bits: u8) -> Option<u32> {
@@ -511,10 +480,7 @@ pub(crate) mod flate {
                         self.complete = last;
                     }
                 } else {
-                    self.block = Block::Stored {
-                        left: usize::from(block_len),
-                        last,
-                    };
+                    self.block = Block::Stored { left: usize::from(block_len), last };
                 }
             }
 
@@ -534,8 +500,7 @@ pub(crate) mod flate {
                     }
 
                     let take = left.min(rest.len()).min(self.limit - self.output.len());
-                    self.output
-                        .extend_from_slice(rest.get(..take).unwrap_or(&[]));
+                    self.output.extend_from_slice(rest.get(..take).unwrap_or(&[]));
                     self.pos += take;
                     left -= take;
                 }
@@ -565,12 +530,7 @@ pub(crate) mod flate {
                     }
                 };
 
-                self.block = Block::Coded {
-                    lit: lit_code_table,
-                    dist: dist_code_table,
-                    last,
-                    copy: None,
-                };
+                self.block = Block::Coded { lit: lit_code_table, dist: dist_code_table, last, copy: None };
             }
 
             /// Decodes the codes of a Huffman-coded block until its end, the limit or the end of
@@ -578,13 +538,7 @@ pub(crate) mod flate {
             fn read_codes(&mut self) {
                 let mut checks = crate::cancel::Checkpoints::new(self.control);
                 let mut codes = 0_usize;
-                let Block::Coded {
-                    lit: lit_code_table,
-                    dist: dist_code_table,
-                    last,
-                    mut copy,
-                } = core::mem::take(&mut self.block)
-                else {
+                let Block::Coded { lit: lit_code_table, dist: dist_code_table, last, mut copy } = core::mem::take(&mut self.block) else {
                     return;
                 };
 
@@ -600,12 +554,7 @@ pub(crate) mod flate {
                         let left = self.copy_back(valid, distance, left);
                         if left > 0 {
                             // The limit cut the copy short: it resumes on the next call.
-                            self.block = Block::Coded {
-                                lit: lit_code_table,
-                                dist: dist_code_table,
-                                last,
-                                copy: Some((valid, distance, left)),
-                            };
+                            self.block = Block::Coded { lit: lit_code_table, dist: dist_code_table, last, copy: Some((valid, distance, left)) };
                             return;
                         }
                         copy = None;
@@ -613,12 +562,7 @@ pub(crate) mod flate {
 
                     // PdfCraft patch: one code adds at most 258 bytes; stop at the limit.
                     if self.output.len() >= self.limit {
-                        self.block = Block::Coded {
-                            lit: lit_code_table,
-                            dist: dist_code_table,
-                            last,
-                            copy,
-                        };
+                        self.block = Block::Coded { lit: lit_code_table, dist: dist_code_table, last, copy };
                         return;
                     }
 
@@ -804,10 +748,7 @@ pub(crate) mod flate {
             let max_len = lengths.iter().cloned().max().unwrap_or(0);
 
             if max_len == 0 {
-                return HuffmanTable {
-                    codes: vec![0; 1],
-                    max_len: 1,
-                };
+                return HuffmanTable { codes: vec![0; 1], max_len: 1 };
             }
 
             // Build the table
@@ -843,102 +784,67 @@ pub(crate) mod flate {
         }
 
         fn get_fixed_lit_table() -> HuffmanTable {
-            HuffmanTable {
-                codes: FIXED_LIT_CODE_TAB.to_vec(),
-                max_len: 9,
-            }
+            HuffmanTable { codes: FIXED_LIT_CODE_TAB.to_vec(), max_len: 9 }
         }
 
         fn get_fixed_dist_table() -> HuffmanTable {
-            HuffmanTable {
-                codes: FIXED_DIST_CODE_TAB.to_vec(),
-                max_len: 5,
-            }
+            HuffmanTable { codes: FIXED_DIST_CODE_TAB.to_vec(), max_len: 5 }
         }
 
-        const CODE_LEN_CODE_MAP: [u8; 19] = [
-            16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
-        ];
+        const CODE_LEN_CODE_MAP: [u8; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
         const LENGTH_DECODE: [u32; 29] = [
-            0x00003, 0x00004, 0x00005, 0x00006, 0x00007, 0x00008, 0x00009, 0x0000a, 0x1000b,
-            0x1000d, 0x1000f, 0x10011, 0x20013, 0x20017, 0x2001b, 0x2001f, 0x30023, 0x3002b,
-            0x30033, 0x3003b, 0x40043, 0x40053, 0x40063, 0x40073, 0x50083, 0x500a3, 0x500c3,
-            0x500e3, 0x00102,
+            0x00003, 0x00004, 0x00005, 0x00006, 0x00007, 0x00008, 0x00009, 0x0000a, 0x1000b, 0x1000d, 0x1000f, 0x10011, 0x20013, 0x20017, 0x2001b,
+            0x2001f, 0x30023, 0x3002b, 0x30033, 0x3003b, 0x40043, 0x40053, 0x40063, 0x40073, 0x50083, 0x500a3, 0x500c3, 0x500e3, 0x00102,
         ];
 
         const DIST_DECODE: [u32; 30] = [
-            0x00001, 0x00002, 0x00003, 0x00004, 0x10005, 0x10007, 0x20009, 0x2000d, 0x30011,
-            0x30019, 0x40021, 0x40031, 0x50041, 0x50061, 0x60081, 0x600c1, 0x70101, 0x70181,
-            0x80201, 0x80301, 0x90401, 0x90601, 0xa0801, 0xa0c01, 0xb1001, 0xb1801, 0xc2001,
-            0xc3001, 0xd4001, 0xd6001,
+            0x00001, 0x00002, 0x00003, 0x00004, 0x10005, 0x10007, 0x20009, 0x2000d, 0x30011, 0x30019, 0x40021, 0x40031, 0x50041, 0x50061, 0x60081,
+            0x600c1, 0x70101, 0x70181, 0x80201, 0x80301, 0x90401, 0x90601, 0xa0801, 0xa0c01, 0xb1001, 0xb1801, 0xc2001, 0xc3001, 0xd4001, 0xd6001,
         ];
 
         const FIXED_LIT_CODE_TAB: [u32; 512] = [
-            0x70100, 0x80050, 0x80010, 0x80118, 0x70110, 0x80070, 0x80030, 0x900c0, 0x70108,
-            0x80060, 0x80020, 0x900a0, 0x80000, 0x80080, 0x80040, 0x900e0, 0x70104, 0x80058,
-            0x80018, 0x90090, 0x70114, 0x80078, 0x80038, 0x900d0, 0x7010c, 0x80068, 0x80028,
-            0x900b0, 0x80008, 0x80088, 0x80048, 0x900f0, 0x70102, 0x80054, 0x80014, 0x8011c,
-            0x70112, 0x80074, 0x80034, 0x900c8, 0x7010a, 0x80064, 0x80024, 0x900a8, 0x80004,
-            0x80084, 0x80044, 0x900e8, 0x70106, 0x8005c, 0x8001c, 0x90098, 0x70116, 0x8007c,
-            0x8003c, 0x900d8, 0x7010e, 0x8006c, 0x8002c, 0x900b8, 0x8000c, 0x8008c, 0x8004c,
-            0x900f8, 0x70101, 0x80052, 0x80012, 0x8011a, 0x70111, 0x80072, 0x80032, 0x900c4,
-            0x70109, 0x80062, 0x80022, 0x900a4, 0x80002, 0x80082, 0x80042, 0x900e4, 0x70105,
-            0x8005a, 0x8001a, 0x90094, 0x70115, 0x8007a, 0x8003a, 0x900d4, 0x7010d, 0x8006a,
-            0x8002a, 0x900b4, 0x8000a, 0x8008a, 0x8004a, 0x900f4, 0x70103, 0x80056, 0x80016,
-            0x8011e, 0x70113, 0x80076, 0x80036, 0x900cc, 0x7010b, 0x80066, 0x80026, 0x900ac,
-            0x80006, 0x80086, 0x80046, 0x900ec, 0x70107, 0x8005e, 0x8001e, 0x9009c, 0x70117,
-            0x8007e, 0x8003e, 0x900dc, 0x7010f, 0x8006e, 0x8002e, 0x900bc, 0x8000e, 0x8008e,
-            0x8004e, 0x900fc, 0x70100, 0x80051, 0x80011, 0x80119, 0x70110, 0x80071, 0x80031,
-            0x900c2, 0x70108, 0x80061, 0x80021, 0x900a2, 0x80001, 0x80081, 0x80041, 0x900e2,
-            0x70104, 0x80059, 0x80019, 0x90092, 0x70114, 0x80079, 0x80039, 0x900d2, 0x7010c,
-            0x80069, 0x80029, 0x900b2, 0x80009, 0x80089, 0x80049, 0x900f2, 0x70102, 0x80055,
-            0x80015, 0x8011d, 0x70112, 0x80075, 0x80035, 0x900ca, 0x7010a, 0x80065, 0x80025,
-            0x900aa, 0x80005, 0x80085, 0x80045, 0x900ea, 0x70106, 0x8005d, 0x8001d, 0x9009a,
-            0x70116, 0x8007d, 0x8003d, 0x900da, 0x7010e, 0x8006d, 0x8002d, 0x900ba, 0x8000d,
-            0x8008d, 0x8004d, 0x900fa, 0x70101, 0x80053, 0x80013, 0x8011b, 0x70111, 0x80073,
-            0x80033, 0x900c6, 0x70109, 0x80063, 0x80023, 0x900a6, 0x80003, 0x80083, 0x80043,
-            0x900e6, 0x70105, 0x8005b, 0x8001b, 0x90096, 0x70115, 0x8007b, 0x8003b, 0x900d6,
-            0x7010d, 0x8006b, 0x8002b, 0x900b6, 0x8000b, 0x8008b, 0x8004b, 0x900f6, 0x70103,
-            0x80057, 0x80017, 0x8011f, 0x70113, 0x80077, 0x80037, 0x900ce, 0x7010b, 0x80067,
-            0x80027, 0x900ae, 0x80007, 0x80087, 0x80047, 0x900ee, 0x70107, 0x8005f, 0x8001f,
-            0x9009e, 0x70117, 0x8007f, 0x8003f, 0x900de, 0x7010f, 0x8006f, 0x8002f, 0x900be,
-            0x8000f, 0x8008f, 0x8004f, 0x900fe, 0x70100, 0x80050, 0x80010, 0x80118, 0x70110,
-            0x80070, 0x80030, 0x900c1, 0x70108, 0x80060, 0x80020, 0x900a1, 0x80000, 0x80080,
-            0x80040, 0x900e1, 0x70104, 0x80058, 0x80018, 0x90091, 0x70114, 0x80078, 0x80038,
-            0x900d1, 0x7010c, 0x80068, 0x80028, 0x900b1, 0x80008, 0x80088, 0x80048, 0x900f1,
-            0x70102, 0x80054, 0x80014, 0x8011c, 0x70112, 0x80074, 0x80034, 0x900c9, 0x7010a,
-            0x80064, 0x80024, 0x900a9, 0x80004, 0x80084, 0x80044, 0x900e9, 0x70106, 0x8005c,
-            0x8001c, 0x90099, 0x70116, 0x8007c, 0x8003c, 0x900d9, 0x7010e, 0x8006c, 0x8002c,
-            0x900b9, 0x8000c, 0x8008c, 0x8004c, 0x900f9, 0x70101, 0x80052, 0x80012, 0x8011a,
-            0x70111, 0x80072, 0x80032, 0x900c5, 0x70109, 0x80062, 0x80022, 0x900a5, 0x80002,
-            0x80082, 0x80042, 0x900e5, 0x70105, 0x8005a, 0x8001a, 0x90095, 0x70115, 0x8007a,
-            0x8003a, 0x900d5, 0x7010d, 0x8006a, 0x8002a, 0x900b5, 0x8000a, 0x8008a, 0x8004a,
-            0x900f5, 0x70103, 0x80056, 0x80016, 0x8011e, 0x70113, 0x80076, 0x80036, 0x900cd,
-            0x7010b, 0x80066, 0x80026, 0x900ad, 0x80006, 0x80086, 0x80046, 0x900ed, 0x70107,
-            0x8005e, 0x8001e, 0x9009d, 0x70117, 0x8007e, 0x8003e, 0x900dd, 0x7010f, 0x8006e,
-            0x8002e, 0x900bd, 0x8000e, 0x8008e, 0x8004e, 0x900fd, 0x70100, 0x80051, 0x80011,
-            0x80119, 0x70110, 0x80071, 0x80031, 0x900c3, 0x70108, 0x80061, 0x80021, 0x900a3,
-            0x80001, 0x80081, 0x80041, 0x900e3, 0x70104, 0x80059, 0x80019, 0x90093, 0x70114,
-            0x80079, 0x80039, 0x900d3, 0x7010c, 0x80069, 0x80029, 0x900b3, 0x80009, 0x80089,
-            0x80049, 0x900f3, 0x70102, 0x80055, 0x80015, 0x8011d, 0x70112, 0x80075, 0x80035,
-            0x900cb, 0x7010a, 0x80065, 0x80025, 0x900ab, 0x80005, 0x80085, 0x80045, 0x900eb,
-            0x70106, 0x8005d, 0x8001d, 0x9009b, 0x70116, 0x8007d, 0x8003d, 0x900db, 0x7010e,
-            0x8006d, 0x8002d, 0x900bb, 0x8000d, 0x8008d, 0x8004d, 0x900fb, 0x70101, 0x80053,
-            0x80013, 0x8011b, 0x70111, 0x80073, 0x80033, 0x900c7, 0x70109, 0x80063, 0x80023,
-            0x900a7, 0x80003, 0x80083, 0x80043, 0x900e7, 0x70105, 0x8005b, 0x8001b, 0x90097,
-            0x70115, 0x8007b, 0x8003b, 0x900d7, 0x7010d, 0x8006b, 0x8002b, 0x900b7, 0x8000b,
-            0x8008b, 0x8004b, 0x900f7, 0x70103, 0x80057, 0x80017, 0x8011f, 0x70113, 0x80077,
-            0x80037, 0x900cf, 0x7010b, 0x80067, 0x80027, 0x900af, 0x80007, 0x80087, 0x80047,
-            0x900ef, 0x70107, 0x8005f, 0x8001f, 0x9009f, 0x70117, 0x8007f, 0x8003f, 0x900df,
-            0x7010f, 0x8006f, 0x8002f, 0x900bf, 0x8000f, 0x8008f, 0x8004f, 0x900ff,
+            0x70100, 0x80050, 0x80010, 0x80118, 0x70110, 0x80070, 0x80030, 0x900c0, 0x70108, 0x80060, 0x80020, 0x900a0, 0x80000, 0x80080, 0x80040,
+            0x900e0, 0x70104, 0x80058, 0x80018, 0x90090, 0x70114, 0x80078, 0x80038, 0x900d0, 0x7010c, 0x80068, 0x80028, 0x900b0, 0x80008, 0x80088,
+            0x80048, 0x900f0, 0x70102, 0x80054, 0x80014, 0x8011c, 0x70112, 0x80074, 0x80034, 0x900c8, 0x7010a, 0x80064, 0x80024, 0x900a8, 0x80004,
+            0x80084, 0x80044, 0x900e8, 0x70106, 0x8005c, 0x8001c, 0x90098, 0x70116, 0x8007c, 0x8003c, 0x900d8, 0x7010e, 0x8006c, 0x8002c, 0x900b8,
+            0x8000c, 0x8008c, 0x8004c, 0x900f8, 0x70101, 0x80052, 0x80012, 0x8011a, 0x70111, 0x80072, 0x80032, 0x900c4, 0x70109, 0x80062, 0x80022,
+            0x900a4, 0x80002, 0x80082, 0x80042, 0x900e4, 0x70105, 0x8005a, 0x8001a, 0x90094, 0x70115, 0x8007a, 0x8003a, 0x900d4, 0x7010d, 0x8006a,
+            0x8002a, 0x900b4, 0x8000a, 0x8008a, 0x8004a, 0x900f4, 0x70103, 0x80056, 0x80016, 0x8011e, 0x70113, 0x80076, 0x80036, 0x900cc, 0x7010b,
+            0x80066, 0x80026, 0x900ac, 0x80006, 0x80086, 0x80046, 0x900ec, 0x70107, 0x8005e, 0x8001e, 0x9009c, 0x70117, 0x8007e, 0x8003e, 0x900dc,
+            0x7010f, 0x8006e, 0x8002e, 0x900bc, 0x8000e, 0x8008e, 0x8004e, 0x900fc, 0x70100, 0x80051, 0x80011, 0x80119, 0x70110, 0x80071, 0x80031,
+            0x900c2, 0x70108, 0x80061, 0x80021, 0x900a2, 0x80001, 0x80081, 0x80041, 0x900e2, 0x70104, 0x80059, 0x80019, 0x90092, 0x70114, 0x80079,
+            0x80039, 0x900d2, 0x7010c, 0x80069, 0x80029, 0x900b2, 0x80009, 0x80089, 0x80049, 0x900f2, 0x70102, 0x80055, 0x80015, 0x8011d, 0x70112,
+            0x80075, 0x80035, 0x900ca, 0x7010a, 0x80065, 0x80025, 0x900aa, 0x80005, 0x80085, 0x80045, 0x900ea, 0x70106, 0x8005d, 0x8001d, 0x9009a,
+            0x70116, 0x8007d, 0x8003d, 0x900da, 0x7010e, 0x8006d, 0x8002d, 0x900ba, 0x8000d, 0x8008d, 0x8004d, 0x900fa, 0x70101, 0x80053, 0x80013,
+            0x8011b, 0x70111, 0x80073, 0x80033, 0x900c6, 0x70109, 0x80063, 0x80023, 0x900a6, 0x80003, 0x80083, 0x80043, 0x900e6, 0x70105, 0x8005b,
+            0x8001b, 0x90096, 0x70115, 0x8007b, 0x8003b, 0x900d6, 0x7010d, 0x8006b, 0x8002b, 0x900b6, 0x8000b, 0x8008b, 0x8004b, 0x900f6, 0x70103,
+            0x80057, 0x80017, 0x8011f, 0x70113, 0x80077, 0x80037, 0x900ce, 0x7010b, 0x80067, 0x80027, 0x900ae, 0x80007, 0x80087, 0x80047, 0x900ee,
+            0x70107, 0x8005f, 0x8001f, 0x9009e, 0x70117, 0x8007f, 0x8003f, 0x900de, 0x7010f, 0x8006f, 0x8002f, 0x900be, 0x8000f, 0x8008f, 0x8004f,
+            0x900fe, 0x70100, 0x80050, 0x80010, 0x80118, 0x70110, 0x80070, 0x80030, 0x900c1, 0x70108, 0x80060, 0x80020, 0x900a1, 0x80000, 0x80080,
+            0x80040, 0x900e1, 0x70104, 0x80058, 0x80018, 0x90091, 0x70114, 0x80078, 0x80038, 0x900d1, 0x7010c, 0x80068, 0x80028, 0x900b1, 0x80008,
+            0x80088, 0x80048, 0x900f1, 0x70102, 0x80054, 0x80014, 0x8011c, 0x70112, 0x80074, 0x80034, 0x900c9, 0x7010a, 0x80064, 0x80024, 0x900a9,
+            0x80004, 0x80084, 0x80044, 0x900e9, 0x70106, 0x8005c, 0x8001c, 0x90099, 0x70116, 0x8007c, 0x8003c, 0x900d9, 0x7010e, 0x8006c, 0x8002c,
+            0x900b9, 0x8000c, 0x8008c, 0x8004c, 0x900f9, 0x70101, 0x80052, 0x80012, 0x8011a, 0x70111, 0x80072, 0x80032, 0x900c5, 0x70109, 0x80062,
+            0x80022, 0x900a5, 0x80002, 0x80082, 0x80042, 0x900e5, 0x70105, 0x8005a, 0x8001a, 0x90095, 0x70115, 0x8007a, 0x8003a, 0x900d5, 0x7010d,
+            0x8006a, 0x8002a, 0x900b5, 0x8000a, 0x8008a, 0x8004a, 0x900f5, 0x70103, 0x80056, 0x80016, 0x8011e, 0x70113, 0x80076, 0x80036, 0x900cd,
+            0x7010b, 0x80066, 0x80026, 0x900ad, 0x80006, 0x80086, 0x80046, 0x900ed, 0x70107, 0x8005e, 0x8001e, 0x9009d, 0x70117, 0x8007e, 0x8003e,
+            0x900dd, 0x7010f, 0x8006e, 0x8002e, 0x900bd, 0x8000e, 0x8008e, 0x8004e, 0x900fd, 0x70100, 0x80051, 0x80011, 0x80119, 0x70110, 0x80071,
+            0x80031, 0x900c3, 0x70108, 0x80061, 0x80021, 0x900a3, 0x80001, 0x80081, 0x80041, 0x900e3, 0x70104, 0x80059, 0x80019, 0x90093, 0x70114,
+            0x80079, 0x80039, 0x900d3, 0x7010c, 0x80069, 0x80029, 0x900b3, 0x80009, 0x80089, 0x80049, 0x900f3, 0x70102, 0x80055, 0x80015, 0x8011d,
+            0x70112, 0x80075, 0x80035, 0x900cb, 0x7010a, 0x80065, 0x80025, 0x900ab, 0x80005, 0x80085, 0x80045, 0x900eb, 0x70106, 0x8005d, 0x8001d,
+            0x9009b, 0x70116, 0x8007d, 0x8003d, 0x900db, 0x7010e, 0x8006d, 0x8002d, 0x900bb, 0x8000d, 0x8008d, 0x8004d, 0x900fb, 0x70101, 0x80053,
+            0x80013, 0x8011b, 0x70111, 0x80073, 0x80033, 0x900c7, 0x70109, 0x80063, 0x80023, 0x900a7, 0x80003, 0x80083, 0x80043, 0x900e7, 0x70105,
+            0x8005b, 0x8001b, 0x90097, 0x70115, 0x8007b, 0x8003b, 0x900d7, 0x7010d, 0x8006b, 0x8002b, 0x900b7, 0x8000b, 0x8008b, 0x8004b, 0x900f7,
+            0x70103, 0x80057, 0x80017, 0x8011f, 0x70113, 0x80077, 0x80037, 0x900cf, 0x7010b, 0x80067, 0x80027, 0x900af, 0x80007, 0x80087, 0x80047,
+            0x900ef, 0x70107, 0x8005f, 0x8001f, 0x9009f, 0x70117, 0x8007f, 0x8003f, 0x900df, 0x7010f, 0x8006f, 0x8002f, 0x900bf, 0x8000f, 0x8008f,
+            0x8004f, 0x900ff,
         ];
 
         const FIXED_DIST_CODE_TAB: [u32; 32] = [
-            0x50000, 0x50010, 0x50008, 0x50018, 0x50004, 0x50014, 0x5000c, 0x5001c, 0x50002,
-            0x50012, 0x5000a, 0x5001a, 0x50006, 0x50016, 0x5000e, 0x00000, 0x50001, 0x50011,
-            0x50009, 0x50019, 0x50005, 0x50015, 0x5000d, 0x5001d, 0x50003, 0x50013, 0x5000b,
-            0x5001b, 0x50007, 0x50017, 0x5000f, 0x00000,
+            0x50000, 0x50010, 0x50008, 0x50018, 0x50004, 0x50014, 0x5000c, 0x5001c, 0x50002, 0x50012, 0x5000a, 0x5001a, 0x50006, 0x50016, 0x5000e,
+            0x00000, 0x50001, 0x50011, 0x50009, 0x50019, 0x50005, 0x50015, 0x5000d, 0x5001d, 0x50003, 0x50013, 0x5000b, 0x5001b, 0x50007, 0x50017,
+            0x5000f, 0x00000,
         ];
     }
 }
@@ -1056,10 +962,7 @@ pub(crate) mod lzw {
             entries.push(None); // 256 = CLEAR_TABLE
             entries.push(None); // 257 = EOD
 
-            Self {
-                early_change,
-                entries,
-            }
+            Self { early_change, entries }
         }
 
         fn push(&mut self, entry: Vec<u8>) -> Option<&[u8]> {
@@ -1125,22 +1028,13 @@ impl PredictorParams {
     fn row_length_in_bytes(&self) -> usize {
         // PdfCraft patch: saturating, and in usize (colors × bits overflowed u8): a fuzzed
         // `/Columns 9223372036854775807` wrapped to a 2^61-byte row.
-        self.columns
-            .saturating_mul(usize::from(self.bits_per_component) * usize::from(self.colors))
-            .div_ceil(8)
+        self.columns.saturating_mul(usize::from(self.bits_per_component) * usize::from(self.colors)).div_ceil(8)
     }
 }
 
 impl Default for PredictorParams {
     fn default() -> Self {
-        Self {
-            predictor: 1,
-            colors: 1,
-            bits_per_component: 8,
-            columns: 1,
-            early_change: true,
-            control: None,
-        }
+        Self { predictor: 1, colors: 1, bits_per_component: 8, columns: 1, early_change: true, control: None }
     }
 }
 
@@ -1210,16 +1104,11 @@ fn apply_predictor(data: Vec<u8>, params: &PredictorParams) -> Option<Vec<u8>> {
                 // PdfCraft patch: PNG predictors work on bytes whatever the bit depth, so they are
                 // undone a row at a time on byte slices instead of through the bit-level readers.
                 // In usize (the u8 product overflowed).
-                let bpp = (usize::from(params.colors) * usize::from(params.bits_per_component))
-                    .div_ceil(8);
+                let bpp = (usize::from(params.colors) * usize::from(params.bits_per_component)).div_ceil(8);
                 return unfilter_png(&data, row_len, bpp, params.control.as_ref());
             }
 
-            if i == 2
-                && matches!(params.bits_per_component, 8 | 16)
-                && params.control.is_none()
-                && !bit_level_only()
-            {
+            if i == 2 && matches!(params.bits_per_component, 8 | 16) && params.control.is_none() && !bit_level_only() {
                 // PdfCraft patch: whole-byte samples are undone a row at a time on byte slices
                 // instead of through the bit-level readers, which packed samples need.
                 let sample_len = usize::from(params.bits_per_component / 8);
@@ -1241,14 +1130,7 @@ fn apply_predictor(data: Vec<u8>, params: &PredictorParams) -> Option<Vec<u8>> {
             for in_row in data.chunks_exact(total_row_len) {
                 crate::cancel::check(params.control.as_ref())?;
                 if i == 2 {
-                    apply::<Sub>(
-                        prev_row,
-                        zero_col.clone(),
-                        zero_col.clone(),
-                        BitChunks::new(in_row, bit_size, chunk_len)?,
-                        &mut writer,
-                        run,
-                    )?;
+                    apply::<Sub>(prev_row, zero_col.clone(), zero_col.clone(), BitChunks::new(in_row, bit_size, chunk_len)?, &mut writer, run)?;
                 } else {
                     warn!("unknown predictor {i}");
 
@@ -1275,18 +1157,12 @@ struct PredictorRun<'a> {
     control: Option<&'a crate::cancel::Control>,
 }
 
-
 /// PdfCraft patch: undoes TIFF predictor 2 (ISO 32000-2 §7.4.4.4, Table 10; TIFF 6.0 §14)
 /// for 8- and 16-bit samples, in rows of `row_len` bytes holding pixels of `pixel_len` bytes,
 /// each sample `sample_len` bytes (1 or 2, big-endian): every sample is added to the same
 /// component of the pixel to its left, wrapping at the sample's width. Bytes after the last
 /// complete row are dropped, as the bit-level path drops them.
-fn undo_tiff_bytes(
-    mut data: Vec<u8>,
-    row_len: usize,
-    pixel_len: usize,
-    sample_len: usize,
-) -> Vec<u8> {
+fn undo_tiff_bytes(mut data: Vec<u8>, row_len: usize, pixel_len: usize, sample_len: usize) -> Vec<u8> {
     let num_rows = data.len() / row_len.max(1);
     data.truncate(num_rows.saturating_mul(row_len));
     if pixel_len == 0 {
@@ -1302,8 +1178,7 @@ fn undo_tiff_bytes(
             if sample_len == 2 {
                 for (c, l) in px.chunks_exact_mut(2).zip(left.chunks_exact(2)) {
                     if let ([c0, c1], [l0, l1]) = (c, l) {
-                        let sum = u16::from_be_bytes([*c0, *c1])
-                            .wrapping_add(u16::from_be_bytes([*l0, *l1]));
+                        let sum = u16::from_be_bytes([*c0, *c1]).wrapping_add(u16::from_be_bytes([*l0, *l1]));
                         [*c0, *c1] = sum.to_be_bytes();
                     }
                 }
@@ -1343,12 +1218,7 @@ fn bit_level_only() -> bool {
 /// rows of `row_len` bytes, each after its filter-type byte, with `bpp` bytes per complete pixel
 /// (at least 1). An unknown filter type copies the row as it is. Bytes after the last complete
 /// row are dropped.
-fn unfilter_png(
-    data: &[u8],
-    row_len: usize,
-    bpp: usize,
-    control: Option<&crate::cancel::Control>,
-) -> Option<Vec<u8>> {
+fn unfilter_png(data: &[u8], row_len: usize, bpp: usize, control: Option<&crate::cancel::Control>) -> Option<Vec<u8>> {
     let bpp = bpp.max(1);
     let in_row_len = row_len.saturating_add(1);
     let num_rows = data.len() / in_row_len;
@@ -1358,10 +1228,7 @@ fn unfilter_png(
     let mut checks = crate::cancel::Checkpoints::new(control);
     let mut work = 0usize;
 
-    for (cur, in_row) in out
-        .chunks_exact_mut(row_len)
-        .zip(data.chunks_exact(in_row_len))
-    {
+    for (cur, in_row) in out.chunks_exact_mut(row_len).zip(data.chunks_exact(in_row_len)) {
         let Some((&filter, src)) = in_row.split_first() else {
             break;
         };
@@ -1387,11 +1254,7 @@ fn unfilter_png(
             }
             3 => {
                 let mut left: &[u8] = &zero_row;
-                for ((px, src), up) in cur
-                    .chunks_mut(bpp)
-                    .zip(src.chunks(bpp))
-                    .zip(prev.chunks(bpp))
-                {
+                for ((px, src), up) in cur.chunks_mut(bpp).zip(src.chunks(bpp)).zip(prev.chunks(bpp)) {
                     for (((c, s), l), u) in px.iter_mut().zip(src).zip(left).zip(up) {
                         checks.at(work)?;
                         work = work.saturating_add(1);
@@ -1405,14 +1268,8 @@ fn unfilter_png(
             4 => {
                 let mut left: &[u8] = &zero_row;
                 let mut up_left: &[u8] = &zero_row;
-                for ((px, src), up) in cur
-                    .chunks_mut(bpp)
-                    .zip(src.chunks(bpp))
-                    .zip(prev.chunks(bpp))
-                {
-                    for ((((c, s), l), u), ul) in
-                        px.iter_mut().zip(src).zip(left).zip(up).zip(up_left)
-                    {
+                for ((px, src), up) in cur.chunks_mut(bpp).zip(src.chunks(bpp)).zip(prev.chunks(bpp)) {
+                    for ((((c, s), l), u), ul) in px.iter_mut().zip(src).zip(left).zip(up).zip(up_left) {
                         checks.at(work)?;
                         work = work.saturating_add(1);
                         *c = s.wrapping_add(paeth_byte(*l, *u, *ul));
@@ -1462,18 +1319,11 @@ fn apply<'a, T: Predictor>(
         checks.at(writer.cur_pos())?;
         let old_pos = writer.cur_pos();
 
-        for (((cur_row, prev_row), prev_col), top_left) in cur_row
-            .iter()
-            .zip(prev_row.iter())
-            .zip(prev_col.iter())
-            .zip(top_left.iter())
-        {
+        for (((cur_row, prev_row), prev_col), top_left) in cur_row.iter().zip(prev_row.iter()).zip(prev_col.iter()).zip(top_left.iter()) {
             // Note that the wrapping behavior when adding inside the predictors is dependent on the
             // bit size, so it wouldn't be triggered for bits per component < 16. So we mask out
             // the bytes manually, which is equivalent to a wrapping add.
-            writer.write(
-                T::predict(cur_row, prev_row, prev_col, top_left) as u32 & bit_mask(bit_size),
-            );
+            writer.write(T::predict(cur_row, prev_row, prev_col, top_left) as u32 & bit_mask(bit_size));
         }
 
         prev_col = {
@@ -1530,13 +1380,13 @@ mod tests {
         let decoded = flate::decode(&input, &Dict::default(), usize::MAX, None).unwrap();
         assert_eq!(decoded, b"Hello");
     }
-    
+
     fn predictor_expected() -> Vec<u8> {
         vec![
             // Row 1
-            127, 127, 127, 125, 129, 127, 123, 130, 128, 
+            127, 127, 127, 125, 129, 127, 123, 130, 128,
             // Row 2
-            128, 129, 126, 126, 132, 124, 121, 127, 126, 
+            128, 129, 126, 126, 132, 124, 121, 127, 126,
             // Row 3
             131, 130, 122, 133, 129, 128, 127, 100, 126,
         ]
@@ -1579,9 +1429,9 @@ mod tests {
             11,
             &[
                 // Row 1
-                1, 127, 127, 127, 254, 2, 0, 254, 1, 1, 
+                1, 127, 127, 127, 254, 2, 0, 254, 1, 1,
                 // Row 2
-                1, 128, 129, 126, 254, 3, 254, 251, 251, 2, 
+                1, 128, 129, 126, 254, 3, 254, 251, 251, 2,
                 // Row 3
                 1, 131, 130, 122, 2, 255, 6, 250, 227, 254,
             ],
@@ -1594,9 +1444,9 @@ mod tests {
             12,
             &[
                 // Row 1
-                2, 127, 127, 127, 125, 129, 127, 123, 130, 128, 
+                2, 127, 127, 127, 125, 129, 127, 123, 130, 128,
                 // Row 2
-                2, 1, 2, 255, 1, 3, 253, 254, 253, 254, 
+                2, 1, 2, 255, 1, 3, 253, 254, 253, 254,
                 // Row 3
                 2, 3, 1, 252, 7, 253, 4, 6, 229, 0,
             ],
@@ -1609,9 +1459,9 @@ mod tests {
             13,
             &[
                 // Row 1
-                3, 127, 127, 127, 62, 66, 64, 61, 66, 65, 
+                3, 127, 127, 127, 62, 66, 64, 61, 66, 65,
                 // Row 2
-                3, 65, 66, 63, 0, 3, 254, 253, 252, 0, 
+                3, 65, 66, 63, 0, 3, 254, 253, 252, 0,
                 // Row 3
                 3, 67, 66, 59, 5, 254, 5, 0, 228, 255,
             ],
@@ -1670,9 +1520,9 @@ mod tests {
             14,
             &[
                 // Row 1
-                4, 127, 127, 127, 254, 2, 0, 254, 1, 1, 
+                4, 127, 127, 127, 254, 2, 0, 254, 1, 1,
                 // Row 2
-                4, 1, 2, 255, 1, 3, 254, 254, 251, 2, 
+                4, 1, 2, 255, 1, 3, 254, 254, 251, 2,
                 // Row 3
                 4, 3, 1, 252, 5, 253, 6, 1, 229, 254,
             ],
@@ -1711,23 +1561,10 @@ mod pdfcraft_png_predictor_tests {
         // image came out three rows of shifted samples.
         let samples: Vec<u8> = (0..36).map(|i| 200 - i as u8).collect();
         assert_eq!(inflate(RGB3, &samples, Some(4)).unwrap(), samples);
-        let params = PredictorParams {
-            predictor: 15,
-            colors: 3,
-            bits_per_component: 8,
-            columns: 3,
-            early_change: false,
-            control: None,
-        };
-        assert!(
-            untagged_png_rows(&params, 36, Some(4)),
-            "the repair is reported"
-        );
+        let params = PredictorParams { predictor: 15, colors: 3, bits_per_component: 8, columns: 3, early_change: false, control: None };
+        assert!(untagged_png_rows(&params, 36, Some(4)), "the repair is reported");
         // Not an image's samples (no height known): the predictor is undone, as before.
-        assert_eq!(
-            inflate(RGB3, &samples, None).unwrap(),
-            apply_predictor(samples.clone(), &params).unwrap()
-        );
+        assert_eq!(inflate(RGB3, &samples, None).unwrap(), apply_predictor(samples.clone(), &params).unwrap());
         assert!(!untagged_png_rows(&params, 36, None));
     }
 
@@ -1750,23 +1587,12 @@ mod pdfcraft_png_predictor_tests {
 
     #[test]
     fn data_of_neither_length_decodes_as_it_did() {
-        let params = PredictorParams {
-            predictor: 15,
-            colors: 3,
-            bits_per_component: 8,
-            columns: 3,
-            early_change: false,
-            control: None,
-        };
+        let params = PredictorParams { predictor: 15, colors: 3, bits_per_component: 8, columns: 3, early_change: false, control: None };
         // Short of the untagged length, past it, or between it and the tagged one.
         for len in [0, 1, 9, 27, 35, 37, 39, 41, 72] {
             let data: Vec<u8> = (0..len).map(|i| (i * 7) as u8 % 5).collect();
             assert!(!untagged_png_rows(&params, len, Some(4)), "{len} bytes");
-            assert_eq!(
-                inflate(RGB3, &data, Some(4)),
-                apply_predictor(data.clone(), &params),
-                "{len} bytes"
-            );
+            assert_eq!(inflate(RGB3, &data, Some(4)), apply_predictor(data.clone(), &params), "{len} bytes");
         }
         // Rows of the untagged length for another height.
         assert!(!untagged_png_rows(&params, 36, Some(3)));
@@ -1787,21 +1613,8 @@ mod pdfcraft_png_predictor_tests {
 
     #[test]
     fn rows_of_no_bytes_or_of_more_than_memory_holds_do_not_panic() {
-        for (colors, bits_per_component, columns) in [
-            (0, 8, 3),
-            (3, 8, 0),
-            (255, 16, usize::MAX),
-            (1, 1, usize::MAX),
-            (3, 8, usize::MAX / 24 + 1),
-        ] {
-            let params = PredictorParams {
-                predictor: 15,
-                colors,
-                bits_per_component,
-                columns,
-                early_change: false,
-                control: None,
-        };
+        for (colors, bits_per_component, columns) in [(0, 8, 3), (3, 8, 0), (255, 16, usize::MAX), (1, 1, usize::MAX), (3, 8, usize::MAX / 24 + 1)] {
+            let params = PredictorParams { predictor: 15, colors, bits_per_component, columns, early_change: false, control: None };
             for rows in [None, Some(0), Some(1), Some(4), Some(usize::MAX)] {
                 for len in [0, 1, 36, usize::MAX] {
                     let _ = untagged_png_rows(&params, len, rows);
@@ -1809,8 +1622,7 @@ mod pdfcraft_png_predictor_tests {
             }
         }
         let zero = b"<< /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 0 >>";
-        let huge =
-            b"<< /Predictor 15 /Colors 255 /BitsPerComponent 16 /Columns 9223372036854775807 >>";
+        let huge = b"<< /Predictor 15 /Colors 255 /BitsPerComponent 16 /Columns 9223372036854775807 >>";
         for parms in [&zero[..], &huge[..]] {
             for rows in [None, Some(0), Some(4), Some(usize::MAX)] {
                 let _ = inflate(parms, &[7; 36], rows);
@@ -1826,22 +1638,14 @@ mod pdfcraft_png_predictor_tests {
             for x in 0..row_len {
                 let left = if x >= bpp { out[start + x - bpp] } else { 0 };
                 let up = if r > 0 { out[start + x - row_len] } else { 0 };
-                let up_left = if r > 0 && x >= bpp {
-                    out[start + x - row_len - bpp]
-                } else {
-                    0
-                };
+                let up_left = if r > 0 && x >= bpp { out[start + x - row_len - bpp] } else { 0 };
                 let predicted = match row[0] {
                     1 => left,
                     2 => up,
                     3 => ((u16::from(left) + u16::from(up)) / 2) as u8,
                     4 => {
                         let p = i16::from(left) + i16::from(up) - i16::from(up_left);
-                        let (pa, pb, pc) = (
-                            (p - i16::from(left)).abs(),
-                            (p - i16::from(up)).abs(),
-                            (p - i16::from(up_left)).abs(),
-                        );
+                        let (pa, pb, pc) = ((p - i16::from(left)).abs(), (p - i16::from(up)).abs(), (p - i16::from(up_left)).abs());
                         if pa <= pb && pa <= pc {
                             left
                         } else if pb <= pc {
@@ -1872,8 +1676,7 @@ mod pdfcraft_png_predictor_tests {
             let bits_per_component = [1u8, 2, 4, 8, 16][(next() % 5) as usize];
             let columns = 1 + (next() % 40) as usize;
             let bpp = (usize::from(colors) * usize::from(bits_per_component)).div_ceil(8);
-            let row_len =
-                (columns * usize::from(colors) * usize::from(bits_per_component)).div_ceil(8);
+            let row_len = (columns * usize::from(colors) * usize::from(bits_per_component)).div_ceil(8);
             let rows = 1 + (next() % 6) as usize;
             let mut data = Vec::new();
             for _ in 0..rows {
@@ -1885,20 +1688,10 @@ mod pdfcraft_png_predictor_tests {
             let tail = (next() % 3) as usize;
             data.extend((0..tail.min(row_len)).map(|_| next() as u8));
 
-            let params = PredictorParams {
-                predictor: 10 + (next() % 6) as u8,
-                colors,
-                bits_per_component,
-                columns,
-                early_change: false,
-                control: None,
-        };
+            let params =
+                PredictorParams { predictor: 10 + (next() % 6) as u8, colors, bits_per_component, columns, early_change: false, control: None };
             let got = apply_predictor(data.clone(), &params).unwrap();
-            assert_eq!(
-                got,
-                reference(&data, row_len, bpp),
-                "case {case}: {colors} colours at {bits_per_component} bits, {columns} columns"
-            );
+            assert_eq!(got, reference(&data, row_len, bpp), "case {case}: {colors} colours at {bits_per_component} bits, {columns} columns");
         }
     }
 
@@ -1911,18 +1704,8 @@ mod pdfcraft_png_predictor_tests {
             2, 20, 21, 22, 23, 24, //
             2, 30, 31, 32, 33, 34,
         ];
-        let params = PredictorParams {
-            predictor: 15,
-            colors: 3,
-            bits_per_component: 4,
-            columns: 3,
-            early_change: false,
-            control: None,
-        };
-        assert_eq!(
-            apply_predictor(data.to_vec(), &params).unwrap(),
-            [10, 11, 12, 13, 14, 30, 32, 34, 36, 38, 60, 63, 66, 69, 72]
-        );
+        let params = PredictorParams { predictor: 15, colors: 3, bits_per_component: 4, columns: 3, early_change: false, control: None };
+        assert_eq!(apply_predictor(data.to_vec(), &params).unwrap(), [10, 11, 12, 13, 14, 30, 32, 34, 36, 38, 60, 63, 66, 69, 72]);
     }
 
     #[test]
@@ -1933,18 +1716,8 @@ mod pdfcraft_png_predictor_tests {
         data.extend((0..row_len).map(|i| (i * 37 + 200) as u8));
         data.push(4);
         data.extend((0..row_len).map(|i| (255 - i * 11) as u8));
-        let params = PredictorParams {
-            predictor: 15,
-            colors: 3,
-            bits_per_component: 16,
-            columns: 3,
-            early_change: false,
-            control: None,
-        };
-        assert_eq!(
-            apply_predictor(data.clone(), &params).unwrap(),
-            reference(&data, row_len, 6)
-        );
+        let params = PredictorParams { predictor: 15, colors: 3, bits_per_component: 16, columns: 3, early_change: false, control: None };
+        assert_eq!(apply_predictor(data.clone(), &params).unwrap(), reference(&data, row_len, 6));
     }
 }
 
@@ -1956,14 +1729,7 @@ mod pdfcraft_tiff_predictor_tests {
     use crate::filter::lzw_flate::{PredictorParams, apply_predictor};
 
     fn tiff(colors: u8, bits_per_component: u8, columns: usize) -> PredictorParams {
-        PredictorParams {
-            predictor: 2,
-            colors,
-            bits_per_component,
-            columns,
-            early_change: false,
-            control: None,
-        }
+        PredictorParams { predictor: 2, colors, bits_per_component, columns, early_change: false, control: None }
     }
 
     /// Both paths' output, the byte path's first; `None` from either is kept.
@@ -2006,19 +1772,12 @@ mod pdfcraft_tiff_predictor_tests {
     fn whole_byte_samples_add_to_the_same_component_of_the_pixel_to_their_left() {
         // Two 8-bit colours, three columns, two rows; sums wrap at 256.
         let data = [10, 20, 1, 2, 3, 4, /* row 2 */ 5, 5, 250, 10, 1, 1];
-        assert_eq!(
-            apply_predictor(data.to_vec(), &tiff(2, 8, 3)).unwrap(),
-            [10, 20, 11, 22, 14, 26, 5, 5, 255, 15, 0, 16]
-        );
+        assert_eq!(apply_predictor(data.to_vec(), &tiff(2, 8, 3)).unwrap(), [10, 20, 11, 22, 14, 26, 5, 5, 255, 15, 0, 16]);
         // One 16-bit colour: a carry crosses the byte boundary and the sum wraps at 65,536.
-        let data = [
-            0x01, 0x00, 0xff, 0xff, 0x00, 0x02, /* row 2 */ 0x00, 0xff, 0x00, 0x01, 0, 0,
-        ];
+        let data = [0x01, 0x00, 0xff, 0xff, 0x00, 0x02, /* row 2 */ 0x00, 0xff, 0x00, 0x01, 0, 0];
         assert_eq!(
             apply_predictor(data.to_vec(), &tiff(1, 16, 3)).unwrap(),
-            [
-                0x01, 0x00, 0x00, 0xff, 0x01, 0x01, 0x00, 0xff, 0x01, 0x00, 0x01, 0x00
-            ]
+            [0x01, 0x00, 0x00, 0xff, 0x01, 0x01, 0x00, 0xff, 0x01, 0x00, 0x01, 0x00]
         );
     }
 
@@ -2048,11 +1807,7 @@ mod pdfcraft_tiff_predictor_tests {
             // No data at all.
             (vec![], tiff(3, 8, 2), Some(vec![])),
             // The trailing partial row is dropped.
-            (
-                vec![1, 1, 1, 1, 2, 2],
-                tiff(1, 8, 4),
-                Some(vec![1, 2, 3, 4]),
-            ),
+            (vec![1, 1, 1, 1, 2, 2], tiff(1, 8, 4), Some(vec![1, 2, 3, 4])),
             (vec![0, 1, 0, 1, 9], tiff(1, 16, 2), Some(vec![0, 1, 0, 2])),
         ] {
             let (fast, bits) = both(&data, &params);

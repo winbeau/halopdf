@@ -34,28 +34,16 @@ mod tests {
 
     #[test]
     fn bool_true() {
-        assert!(
-            Reader::new("true".as_bytes())
-                .read_without_context::<bool>()
-                .unwrap()
-        );
+        assert!(Reader::new("true".as_bytes()).read_without_context::<bool>().unwrap());
     }
 
     #[test]
     fn bool_false() {
-        assert!(
-            !Reader::new("false".as_bytes())
-                .read_without_context::<bool>()
-                .unwrap()
-        );
+        assert!(!Reader::new("false".as_bytes()).read_without_context::<bool>().unwrap());
     }
 
     #[test]
     fn bool_trailing() {
-        assert!(
-            Reader::new("trueabdf".as_bytes())
-                .read_without_context::<bool>()
-                .unwrap()
-        );
+        assert!(Reader::new("trueabdf".as_bytes()).read_without_context::<bool>().unwrap());
     }
 }

@@ -1,6 +1,4 @@
-use halopdf_syntax::object::dict::keys::{
-    AS, BASE_STATE, D, OCGS, OCMD, OCPROPERTIES, OFF, ON, P, TYPE, USAGE, VE, VIEW, VIEW_STATE,
-};
+use halopdf_syntax::object::dict::keys::{AS, BASE_STATE, D, OCGS, OCMD, OCPROPERTIES, OFF, ON, P, TYPE, USAGE, VE, VIEW, VIEW_STATE};
 use halopdf_syntax::object::{Array, Dict, MaybeRef, Name, Object, ObjectIdentifier};
 use halopdf_syntax::xref::XRef;
 use std::collections::{HashMap, HashSet};
@@ -26,11 +24,7 @@ impl OcgState {
     }
 
     fn dummy() -> Self {
-        Self {
-            inactive_ocgs: HashSet::default(),
-            known_ocgs: HashSet::default(),
-            visibility_stack: vec![],
-        }
+        Self { inactive_ocgs: HashSet::default(), known_ocgs: HashSet::default(), visibility_stack: vec![] }
     }
 
     /// The groups' states as the document opens: the default configuration (`/BaseState`, then
@@ -48,17 +42,10 @@ impl OcgState {
         let mut inactive = HashSet::new();
         let known: HashSet<ObjectIdentifier> = oc_properties
             .get::<Array<'_>>(OCGS)
-            .map(|ocgs| {
-                ocgs.raw_iter()
-                    .filter_map(|item| item.as_obj_ref())
-                    .map(Into::into)
-                    .collect()
-            })
+            .map(|ocgs| ocgs.raw_iter().filter_map(|item| item.as_obj_ref()).map(Into::into).collect())
             .unwrap_or_default();
 
-        let base_state = config
-            .get::<Name<'_>>(BASE_STATE)
-            .and_then(|b| BaseState::from_name(b.as_ref()));
+        let base_state = config.get::<Name<'_>>(BASE_STATE).and_then(|b| BaseState::from_name(b.as_ref()));
 
         if base_state.unwrap_or(BaseState::On) == BaseState::Off
             && let Some(ocgs) = oc_properties.get::<Array<'_>>(OCGS)
@@ -93,11 +80,7 @@ impl OcgState {
             apply_view_auto_state(&config, xref, &mut inactive);
         }
 
-        Self {
-            inactive_ocgs: inactive,
-            known_ocgs: known,
-            visibility_stack: Vec::new(),
-        }
+        Self { inactive_ocgs: inactive, known_ocgs: known, visibility_stack: Vec::new() }
     }
 
     pub(crate) fn begin_single_oc(&mut self, ocg_id: ObjectIdentifier) {
@@ -109,19 +92,13 @@ impl OcgState {
     pub(crate) fn begin_ocmd(&mut self, ocmd: &Dict<'_>) {
         // PdfCraft patch (40): a visibility expression takes precedence over /OCGs and /P
         // (ISO 32000-2 §8.11.2.2); a malformed one is ignored and they decide instead.
-        if let Some(visible) = ocmd
-            .get::<Array<'_>>(VE)
-            .and_then(|ve| self.visibility_expression(&ve, 0))
-        {
+        if let Some(visible) = ocmd.get::<Array<'_>>(VE).and_then(|ve| self.visibility_expression(&ve, 0)) {
             let visible = self.is_visible() && visible;
             self.visibility_stack.push(visible);
             return;
         }
 
-        let policy = ocmd
-            .get::<Name<'_>>(P)
-            .and_then(|n| OcmdPolicy::from_name(n.as_ref()))
-            .unwrap_or(OcmdPolicy::AnyOn);
+        let policy = ocmd.get::<Name<'_>>(P).and_then(|n| OcmdPolicy::from_name(n.as_ref())).unwrap_or(OcmdPolicy::AnyOn);
 
         let mut ocg_ids: Vec<ObjectIdentifier> = Vec::new();
 
@@ -264,10 +241,7 @@ fn apply_view_auto_state(config: &Dict<'_>, xref: &XRef, inactive: &mut HashSet<
             continue;
         }
         let views = application.get::<Array<'_>>(b"Category").is_some_and(|categories| {
-            categories
-                .raw_iter()
-                .take(MAX_AUTO_STATE_CATEGORIES)
-                .any(|c| matches!(c, MaybeRef::NotRef(Object::Name(n)) if n.as_ref() == VIEW))
+            categories.raw_iter().take(MAX_AUTO_STATE_CATEGORIES).any(|c| matches!(c, MaybeRef::NotRef(Object::Name(n)) if n.as_ref() == VIEW))
         });
         if !views {
             continue;

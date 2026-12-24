@@ -19,11 +19,7 @@ impl GlyphSimulator {
         let mut string_to_glyph = HashMap::new();
         string_to_glyph.insert("notdef".to_string(), GlyphId::NOTDEF);
 
-        Self {
-            glyph_to_string: RefCell::new(glyph_to_string),
-            string_to_glyph: RefCell::new(string_to_glyph),
-            glyph_counter: Cell::new(1),
-        }
+        Self { glyph_to_string: RefCell::new(glyph_to_string), string_to_glyph: RefCell::new(string_to_glyph), glyph_counter: Cell::new(1) }
     }
 
     pub(crate) fn string_to_glyph(&self, string: &str) -> GlyphId {
@@ -31,12 +27,8 @@ impl GlyphSimulator {
             *g
         } else {
             let gid = GlyphId::new(self.glyph_counter.get());
-            self.string_to_glyph
-                .borrow_mut()
-                .insert(string.to_string(), gid);
-            self.glyph_to_string
-                .borrow_mut()
-                .insert(gid, string.to_string());
+            self.string_to_glyph.borrow_mut().insert(string.to_string(), gid);
+            self.glyph_to_string.borrow_mut().insert(gid, string.to_string());
 
             self.glyph_counter.set(self.glyph_counter.get() + 1);
 
@@ -45,9 +37,6 @@ impl GlyphSimulator {
     }
 
     pub(crate) fn glyph_to_string(&self, glyph: GlyphId) -> Option<String> {
-        self.glyph_to_string
-            .borrow()
-            .get(&glyph)
-            .map(|s| s.to_string())
+        self.glyph_to_string.borrow().get(&glyph).map(|s| s.to_string())
     }
 }

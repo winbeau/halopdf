@@ -27,14 +27,10 @@ pub(crate) fn read<'a>(r: &mut Reader<'a>) -> Result<Object<'a>> {
         let b = r.peek_byte().ok_or(Error::SyntaxError)?;
 
         return match b {
-            b'(' => string::parse_literal(r)
-                .map(|s| Object::String(String::from_literal(s)))
-                .ok_or(Error::SyntaxError),
+            b'(' => string::parse_literal(r).map(|s| Object::String(String::from_literal(s))).ok_or(Error::SyntaxError),
             b'<' => {
                 if r.peek_bytes(2) == Some(b"<~") {
-                    string::parse_ascii85(r)
-                        .map(|s| Object::String(String::from_ascii85(s)))
-                        .ok_or(Error::SyntaxError)
+                    string::parse_ascii85(r).map(|s| Object::String(String::from_ascii85(s))).ok_or(Error::SyntaxError)
                 } else if r.peek_bytes(2) == Some(b"<<") {
                     // TODO: Proper dict support. For now, skip `<<` and return
                     // the next object so callers see the inner tokens.
@@ -42,14 +38,10 @@ pub(crate) fn read<'a>(r: &mut Reader<'a>) -> Result<Object<'a>> {
                     r.forward();
                     continue;
                 } else {
-                    string::parse_hex(r)
-                        .map(|s| Object::String(String::from_hex(s)))
-                        .ok_or(Error::SyntaxError)
+                    string::parse_hex(r).map(|s| Object::String(String::from_hex(s))).ok_or(Error::SyntaxError)
                 }
             }
-            b'/' => name::parse_literal(r)
-                .map(|s| Object::Name(Name::new(s, true)))
-                .ok_or(Error::SyntaxError),
+            b'/' => name::parse_literal(r).map(|s| Object::Name(Name::new(s, true))).ok_or(Error::SyntaxError),
             b'[' => array::parse(r).map(|d| Object::Array(Array::new(d))),
             b'>' => {
                 if r.peek_bytes(2) == Some(b">>") {
@@ -66,9 +58,7 @@ pub(crate) fn read<'a>(r: &mut Reader<'a>) -> Result<Object<'a>> {
                 Err(Error::UnsupportedType)
             }
             b'.' | b'+' | b'-' | b'0'..=b'9' => number::read(r).map(Object::Number),
-            _ => name::parse_executable(r)
-                .map(|s| Object::Name(Name::new(s, false)))
-                .ok_or(Error::SyntaxError),
+            _ => name::parse_executable(r).map(|s| Object::Name(Name::new(s, false))).ok_or(Error::SyntaxError),
         };
     }
 }
@@ -122,10 +112,7 @@ mod tests {
 
     #[test]
     fn literal_name() {
-        assert_eq!(
-            read_ok(b"/CMapName "),
-            Object::Name(Name::new(b"CMapName", true))
-        );
+        assert_eq!(read_ok(b"/CMapName "), Object::Name(Name::new(b"CMapName", true)));
     }
 
     #[test]
@@ -136,26 +123,17 @@ mod tests {
 
     #[test]
     fn literal_string() {
-        assert_eq!(
-            read_ok(b"(Hello)"),
-            Object::String(String::from_literal(b"Hello"))
-        );
+        assert_eq!(read_ok(b"(Hello)"), Object::String(String::from_literal(b"Hello")));
     }
 
     #[test]
     fn hex_string() {
-        assert_eq!(
-            read_ok(b"<48656C6C6F>"),
-            Object::String(String::from_hex(b"48656C6C6F"))
-        );
+        assert_eq!(read_ok(b"<48656C6C6F>"), Object::String(String::from_hex(b"48656C6C6F")));
     }
 
     #[test]
     fn ascii85_string() {
-        assert_eq!(
-            read_ok(b"<~87cURDZ~>"),
-            Object::String(String::from_ascii85(b"87cURDZ"))
-        );
+        assert_eq!(read_ok(b"<~87cURDZ~>"), Object::String(String::from_ascii85(b"87cURDZ")));
     }
 
     #[test]
@@ -181,10 +159,7 @@ mod tests {
 
     #[test]
     fn skips_comments() {
-        assert_eq!(
-            read_ok(b"% this is a comment\n42 "),
-            Object::Number(Number::Integer(42))
-        );
+        assert_eq!(read_ok(b"% this is a comment\n42 "), Object::Number(Number::Integer(42)));
     }
 
     #[test]

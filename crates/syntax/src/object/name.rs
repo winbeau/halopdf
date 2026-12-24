@@ -85,11 +85,7 @@ impl<'a> Name<'a> {
     /// Create a new name from a sequence of bytes.
     #[inline]
     pub fn new(data: &'a [u8]) -> Option<Self> {
-        if !data.contains(&b'#') {
-            Some(Self::new_unescaped(data))
-        } else {
-            Self::new_escaped(data)
-        }
+        if !data.contains(&b'#') { Some(Self::new_unescaped(data)) } else { Self::new_escaped(data) }
     }
 
     /// Create a new name from an unescaped byte sequence.
@@ -195,184 +191,89 @@ mod tests {
 
     #[test]
     fn name_1() {
-        assert_eq!(
-            Reader::new("/".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b""
-        );
+        assert_eq!(Reader::new("/".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"");
     }
 
     #[test]
     fn name_2() {
-        assert!(
-            Reader::new("dfg".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .is_none()
-        );
+        assert!(Reader::new("dfg".as_bytes()).read_without_context::<Name<'_>>().is_none());
     }
 
     #[test]
     fn name_3() {
-        assert!(
-            Reader::new("/AB#FG".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .is_none()
-        );
+        assert!(Reader::new("/AB#FG".as_bytes()).read_without_context::<Name<'_>>().is_none());
     }
 
     #[test]
     fn name_4() {
-        assert_eq!(
-            Reader::new("/Name1".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"Name1"
-        );
+        assert_eq!(Reader::new("/Name1".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"Name1");
     }
 
     #[test]
     fn name_5() {
-        assert_eq!(
-            Reader::new("/ASomewhatLongerName".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"ASomewhatLongerName"
-        );
+        assert_eq!(Reader::new("/ASomewhatLongerName".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"ASomewhatLongerName");
     }
 
     #[test]
     fn name_6() {
         assert_eq!(
-            Reader::new("/A;Name_With-Various***Characters?".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
+            Reader::new("/A;Name_With-Various***Characters?".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(),
             b"A;Name_With-Various***Characters?"
         );
     }
 
     #[test]
     fn name_7() {
-        assert_eq!(
-            Reader::new("/1.2".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"1.2"
-        );
+        assert_eq!(Reader::new("/1.2".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"1.2");
     }
 
     #[test]
     fn name_8() {
-        assert_eq!(
-            Reader::new("/$$".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"$$"
-        );
+        assert_eq!(Reader::new("/$$".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"$$");
     }
 
     #[test]
     fn name_9() {
-        assert_eq!(
-            Reader::new("/@pattern".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"@pattern"
-        );
+        assert_eq!(Reader::new("/@pattern".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"@pattern");
     }
 
     #[test]
     fn name_10() {
-        assert_eq!(
-            Reader::new("/.notdef".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b".notdef"
-        );
+        assert_eq!(Reader::new("/.notdef".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b".notdef");
     }
 
     #[test]
     fn name_11() {
-        assert_eq!(
-            Reader::new("/lime#20Green".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"lime Green"
-        );
+        assert_eq!(Reader::new("/lime#20Green".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"lime Green");
     }
 
     #[test]
     fn name_12() {
-        assert_eq!(
-            Reader::new("/paired#28#29parentheses".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"paired()parentheses"
-        );
+        assert_eq!(Reader::new("/paired#28#29parentheses".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"paired()parentheses");
     }
 
     #[test]
     fn name_13() {
-        assert_eq!(
-            Reader::new("/The_Key_of_F#23_Minor".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"The_Key_of_F#_Minor"
-        );
+        assert_eq!(Reader::new("/The_Key_of_F#23_Minor".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"The_Key_of_F#_Minor");
     }
 
     #[test]
     fn name_14() {
-        assert_eq!(
-            Reader::new("/A#42".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"AB"
-        );
+        assert_eq!(Reader::new("/A#42".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"AB");
     }
 
     #[test]
     fn name_15() {
-        assert_eq!(
-            Reader::new("/A#3b".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"A;"
-        );
+        assert_eq!(Reader::new("/A#3b".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"A;");
     }
 
     #[test]
     fn name_16() {
-        assert_eq!(
-            Reader::new("/A#3B".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"A;"
-        );
+        assert_eq!(Reader::new("/A#3B".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"A;");
     }
 
     #[test]
     fn name_17() {
-        assert_eq!(
-            Reader::new("/k1  ".as_bytes())
-                .read_without_context::<Name<'_>>()
-                .unwrap()
-                .deref(),
-            b"k1"
-        );
+        assert_eq!(Reader::new("/k1  ".as_bytes()).read_without_context::<Name<'_>>().unwrap().deref(), b"k1");
     }
 }

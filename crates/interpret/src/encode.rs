@@ -61,32 +61,18 @@ impl ShadingPattern {
         let mut extent = None;
 
         let shading_type = match self.shading.shading_type.as_ref() {
-            ShadingType::FunctionBased {
-                domain,
-                matrix,
-                function,
-            } => {
+            ShadingType::FunctionBased { domain, matrix, function } => {
                 base_transform = (self.matrix * *matrix).inverse();
                 encode_function_shading(domain, function)
             }
-            ShadingType::RadialAxial {
-                coords,
-                domain,
-                function,
-                extend,
-                axial,
-            } => {
-                let (encoded, initial_transform) =
-                    encode_axial_shading(*coords, *domain, function, *extend, *axial);
+            ShadingType::RadialAxial { coords, domain, function, extend, axial } => {
+                let (encoded, initial_transform) = encode_axial_shading(*coords, *domain, function, *extend, *axial);
 
                 base_transform = initial_transform * self.matrix.inverse();
 
                 encoded
             }
-            ShadingType::TriangleMesh {
-                triangles,
-                function,
-            } => {
+            ShadingType::TriangleMesh { triangles, function } => {
                 let full_transform = self.matrix;
                 let mut sampler = TriangleSampler::new(area);
                 sampler.sample(triangles, full_transform);
@@ -95,10 +81,7 @@ impl ShadingPattern {
 
                 base_transform = Affine::IDENTITY;
 
-                EncodedShadingType::Sampled {
-                    samples,
-                    function: function.clone(),
-                }
+                EncodedShadingType::Sampled { samples, function: function.clone() }
             }
             ShadingType::CoonsPatchMesh { patches, function } => {
                 // PdfCraft patch: one patch's triangles at a time (each is 722); collecting all
@@ -121,10 +104,7 @@ impl ShadingPattern {
 
                 base_transform = Affine::IDENTITY;
 
-                EncodedShadingType::Sampled {
-                    samples,
-                    function: function.clone(),
-                }
+                EncodedShadingType::Sampled { samples, function: function.clone() }
             }
             ShadingType::TensorProductPatchMesh { patches, function } => {
                 // PdfCraft patch: one patch's triangles at a time, as for Coons patches.
@@ -146,10 +126,7 @@ impl ShadingPattern {
 
                 base_transform = Affine::IDENTITY;
 
-                EncodedShadingType::Sampled {
-                    samples,
-                    function: function.clone(),
-                }
+                EncodedShadingType::Sampled { samples, function: function.clone() }
             }
             ShadingType::Dummy => {
                 base_transform = Affine::IDENTITY;
@@ -160,12 +137,7 @@ impl ShadingPattern {
 
         let color_space = self.shading.color_space.clone();
 
-        let background_color = self
-            .shading
-            .background
-            .as_ref()
-            .map(|b| color_space.to_rgba(b, 1.0, false))
-            .unwrap_or(AlphaColor::TRANSPARENT);
+        let background_color = self.shading.background.as_ref().map(|b| color_space.to_rgba(b, 1.0, false)).unwrap_or(AlphaColor::TRANSPARENT);
 
         EncodedShadingPattern {
             color_space,
@@ -176,11 +148,7 @@ impl ShadingPattern {
             transfer_function: self.transfer_function.clone(),
             // A `/Background` is painted wherever the triangles aren't (pattern fills), so such
             // a mesh has no extent to confine it to.
-            extent: if self.shading.background.is_some() {
-                None
-            } else {
-                extent
-            },
+            extent: if self.shading.background.is_some() { None } else { extent },
         }
     }
 }
@@ -197,12 +165,8 @@ fn encode_axial_shading(
     let params = if is_axial {
         let [x_0, y_0, x_1, y_1, _, _] = coords;
 
-        initial_transform = ts_from_line_to_line(
-            Point::new(x_0 as f64, y_0 as f64),
-            Point::new(x_1 as f64, y_1 as f64),
-            Point::ZERO,
-            Point::new(1.0, 0.0),
-        );
+        initial_transform =
+            ts_from_line_to_line(Point::new(x_0 as f64, y_0 as f64), Point::new(x_1 as f64, y_1 as f64), Point::ZERO, Point::new(1.0, 0.0));
 
         RadialAxialParams::Axial
     } else {
@@ -218,15 +182,7 @@ fn encode_axial_shading(
         RadialAxialParams::Radial { p1, r }
     };
 
-    (
-        EncodedShadingType::RadialAxial {
-            function: function.clone(),
-            params,
-            domain,
-            extend,
-        },
-        initial_transform,
-    )
+    (EncodedShadingType::RadialAxial { function: function.clone(), params, domain, extend }, initial_transform)
 }
 
 /// PdfCraft patch: pixel visits one mesh shading may make, per pixel of the area it is drawn in
@@ -276,29 +232,17 @@ struct TriangleSampler {
 impl TriangleSampler {
     fn new(area: Option<kurbo::Rect>) -> Self {
         let visits_left = match area {
-            Some(a) => (a.width().max(0.0).ceil() as u64)
-                .saturating_mul(a.height().max(0.0).ceil() as u64)
-                .saturating_mul(MESH_VISITS_PER_PIXEL),
+            Some(a) => (a.width().max(0.0).ceil() as u64).saturating_mul(a.height().max(0.0).ceil() as u64).saturating_mul(MESH_VISITS_PER_PIXEL),
             None => MESH_VISITS_WITHOUT_AREA,
         };
-        Self {
-            map: FxHashMap::default(),
-            area: area.unwrap_or(kurbo::Rect::new(0.0, 0.0, 65536.0, 65536.0)),
-            visits_left,
-            touched: None,
-        }
+        Self { map: FxHashMap::default(), area: area.unwrap_or(kurbo::Rect::new(0.0, 0.0, 65536.0, 65536.0)), visits_left, touched: None }
     }
 
     /// PdfCraft patch (35): the device-space rectangle covering every pixel sampled so far
     /// (whole pixels), or an empty rectangle when no triangle touched the area.
     fn extent(&self) -> kurbo::Rect {
         match self.touched {
-            Some((x0, y0, x1, y1)) => kurbo::Rect::new(
-                f64::from(x0),
-                f64::from(y0),
-                f64::from(x1) + 1.0,
-                f64::from(y1) + 1.0,
-            ),
+            Some((x0, y0, x1, y1)) => kurbo::Rect::new(f64::from(x0), f64::from(y0), f64::from(x1) + 1.0, f64::from(y1) + 1.0),
             None => kurbo::Rect::ZERO,
         }
     }
@@ -308,14 +252,7 @@ impl TriangleSampler {
         if !self.take_page_budget(triangles.len()) {
             return false;
         }
-        triangles.iter().all(|t| {
-            self.sample_one(transformed(
-                t.p0.clone(),
-                t.p1.clone(),
-                t.p2.clone(),
-                transform,
-            ))
-        })
+        triangles.iter().all(|t| self.sample_one(transformed(t.p0.clone(), t.p1.clone(), t.p2.clone(), transform)))
     }
 
     /// PdfCraft patch (33): [`Self::sample`] for triangles made for this sampling alone (a
@@ -325,9 +262,7 @@ impl TriangleSampler {
         if !self.take_page_budget(triangles.len()) {
             return false;
         }
-        triangles
-            .drain(..)
-            .all(|t| self.sample_one(transformed(t.p0, t.p1, t.p2, transform)))
+        triangles.drain(..).all(|t| self.sample_one(transformed(t.p0, t.p1, t.p2, transform)))
     }
 
     /// Take `count` triangles from the page's budget; `false` (and none left) when it is short.
@@ -465,12 +400,7 @@ fn x_extent_between(t: &Triangle, y0: f64, y1: f64) -> Option<(f64, f64)> {
 
 /// The triangle `v0`, `v1`, `v2` with its points mapped through `transform` (its colours as
 /// they are).
-fn transformed(
-    mut v0: TriangleVertex,
-    mut v1: TriangleVertex,
-    mut v2: TriangleVertex,
-    transform: Affine,
-) -> Triangle {
+fn transformed(mut v0: TriangleVertex, mut v1: TriangleVertex, mut v2: TriangleVertex, transform: Affine) -> Triangle {
     v0.point = transform * v0.point;
     v1.point = transform * v1.point;
     v2.point = transform * v2.point;
@@ -478,17 +408,9 @@ fn transformed(
 }
 
 fn encode_function_shading(domain: &[f32; 4], function: &ShadingFunction) -> EncodedShadingType {
-    let domain = kurbo::Rect::new(
-        domain[0] as f64,
-        domain[2] as f64,
-        domain[1] as f64,
-        domain[3] as f64,
-    );
+    let domain = kurbo::Rect::new(domain[0] as f64, domain[2] as f64, domain[1] as f64, domain[3] as f64);
 
-    EncodedShadingType::FunctionBased {
-        domain,
-        function: function.clone(),
-    }
+    EncodedShadingType::FunctionBased { domain, function: function.clone() }
 }
 
 #[derive(Debug)]
@@ -499,30 +421,14 @@ pub(crate) enum RadialAxialParams {
 
 #[derive(Debug)]
 pub(crate) enum EncodedShadingType {
-    FunctionBased {
-        domain: kurbo::Rect,
-        function: ShadingFunction,
-    },
-    RadialAxial {
-        function: ShadingFunction,
-        params: RadialAxialParams,
-        domain: [f32; 2],
-        extend: [bool; 2],
-    },
-    Sampled {
-        samples: FxHashMap<(u16, u16), ColorComponents>,
-        function: Option<ShadingFunction>,
-    },
+    FunctionBased { domain: kurbo::Rect, function: ShadingFunction },
+    RadialAxial { function: ShadingFunction, params: RadialAxialParams, domain: [f32; 2], extend: [bool; 2] },
+    Sampled { samples: FxHashMap<(u16, u16), ColorComponents>, function: Option<ShadingFunction> },
     Dummy,
 }
 
 impl EncodedShadingType {
-    pub(crate) fn eval(
-        &self,
-        pos: Point,
-        bg_color: AlphaColor,
-        color_space: &ColorSpace,
-    ) -> Option<AlphaColor> {
+    pub(crate) fn eval(&self, pos: Point, bg_color: AlphaColor, color_space: &ColorSpace) -> Option<AlphaColor> {
         match self {
             Self::FunctionBased { domain, function } => {
                 if !domain.contains(pos) {
@@ -533,19 +439,12 @@ impl EncodedShadingType {
                     Some(color_space.to_rgba(&out, 1.0, false))
                 }
             }
-            Self::RadialAxial {
-                function,
-                params,
-                domain,
-                extend,
-            } => {
+            Self::RadialAxial { function, params, domain, extend } => {
                 let (t0, t1) = (domain[0], domain[1]);
 
                 let mut t = match params {
                     RadialAxialParams::Axial => pos.x as f32,
-                    RadialAxialParams::Radial { p1, r } => {
-                        radial_pos(&pos, p1, *r, extend[0], extend[1]).unwrap_or(f32::MIN)
-                    }
+                    RadialAxialParams::Radial { p1, r } => radial_pos(&pos, p1, *r, extend[0], extend[1]).unwrap_or(f32::MIN),
                 };
 
                 if t == f32::MIN {
@@ -600,23 +499,10 @@ fn ts_from_line_to_line(src1: Point, src2: Point, dst1: Point, dst2: Point) -> A
 }
 
 fn unit_to_line(p0: Point, p1: Point) -> Affine {
-    Affine::new([
-        p1.y - p0.y,
-        p0.x - p1.x,
-        p1.x - p0.x,
-        p1.y - p0.y,
-        p0.x,
-        p0.y,
-    ])
+    Affine::new([p1.y - p0.y, p0.x - p1.x, p1.x - p0.x, p1.y - p0.y, p0.x, p0.y])
 }
 
-fn radial_pos(
-    pos: &Point,
-    p1: &Point,
-    r: Point,
-    min_extend: bool,
-    max_extend: bool,
-) -> Option<f32> {
+fn radial_pos(pos: &Point, p1: &Point, r: Point, min_extend: bool, max_extend: bool) -> Option<f32> {
     let r0 = r.x as f32;
     let dx = p1.x as f32;
     let dy = p1.y as f32;

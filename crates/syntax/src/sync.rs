@@ -87,8 +87,7 @@ impl<T> RwLockExt<T> for RwLock<T> {
     }
 
     fn put(&self) -> RwLockWriteGuard<'_, T> {
-        self.write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.write().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 

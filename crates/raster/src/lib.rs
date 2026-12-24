@@ -60,17 +60,17 @@ use vello_cpu::color::palette::css::WHITE;
 use vello_cpu::{Level, Pixmap, RenderMode};
 
 mod renderer;
-/// PdfCraft patch: exported for its regression test.
-pub use renderer::{image_resampling_size, tiling_cell_pixels, tiling_cell_scale, usable_cell_scale};
-/// PdfCraft patch: exported for its regression test.
-#[doc(hidden)]
-pub use renderer::set_skip_offscreen_paths;
 /// PdfCraft patch (27): exported for its regression test.
 #[doc(hidden)]
 pub use renderer::set_cmyk_band_pixels;
+/// PdfCraft patch: exported for its regression test.
+#[doc(hidden)]
+pub use renderer::set_skip_offscreen_paths;
 /// PdfCraft patch (30): exported for its regression tests.
 #[doc(hidden)]
 pub use renderer::{OffscreenDraws, offscreen_draws};
+/// PdfCraft patch: exported for its regression test.
+pub use renderer::{image_resampling_size, tiling_cell_pixels, tiling_cell_scale, usable_cell_scale};
 
 /// A cache used by the renderer.
 ///
@@ -85,10 +85,7 @@ pub struct RenderCache<'a> {
 impl<'a> RenderCache<'a> {
     /// Create a new render cache.
     pub fn new() -> Self {
-        Self {
-            interpreter_cache: InterpreterCache::new(),
-            outline_cache: Rc::new(RefCell::new(HashMap::new())),
-        }
+        Self { interpreter_cache: InterpreterCache::new(), outline_cache: Rc::new(RefCell::new(HashMap::new())) }
     }
 }
 
@@ -130,12 +127,7 @@ impl ColorReplacement {
             // `0.0..=255.0` up to float noise; the clamp keeps the cast total anyway.
             mixed.round().clamp(0.0, 255.0) as u8
         };
-        [
-            channel(text_r, background_r),
-            channel(text_g, background_g),
-            channel(text_b, background_b),
-            a,
-        ]
+        [channel(text_r, background_r), channel(text_g, background_g), channel(text_b, background_b), a]
     }
 }
 
@@ -194,29 +186,15 @@ pub fn render<'a>(
 ) -> Pixmap {
     let (pix_width, pix_height) = render_size(page, render_settings);
     let mut pixmap = Pixmap::new(pix_width, pix_height);
-    render_into(
-        page,
-        cache,
-        interpreter_settings,
-        render_settings,
-        pixmap.data_as_u8_slice_mut(),
-    );
+    render_into(page, cache, interpreter_settings, render_settings, pixmap.data_as_u8_slice_mut());
     pixmap
 }
 
 /// PdfCraft patch: the size in pixels of what [`render`] produces with these settings.
 pub fn render_size(page: &Page<'_>, render_settings: &RenderSettings) -> (u16, u16) {
     let (width, height) = page.render_dimensions();
-    let (scaled_width, scaled_height) = (
-        (width * render_settings.x_scale) as f64,
-        (height * render_settings.y_scale) as f64,
-    );
-    (
-        render_settings.width.unwrap_or(scaled_width.floor() as u16),
-        render_settings
-            .height
-            .unwrap_or(scaled_height.floor() as u16),
-    )
+    let (scaled_width, scaled_height) = ((width * render_settings.x_scale) as f64, (height * render_settings.y_scale) as f64);
+    (render_settings.width.unwrap_or(scaled_width.floor() as u16), render_settings.height.unwrap_or(scaled_height.floor() as u16))
 }
 
 /// PdfCraft patch: [`render`] into `buffer`, premultiplied RGBA8 rows of [`render_size`]
@@ -236,9 +214,7 @@ pub fn render_into<'a>(
         * page.initial_transform(true).to_kurbo();
 
     let (pix_width, pix_height) = render_size(page, render_settings);
-    let expected = (pix_width as usize)
-        .checked_mul(pix_height as usize)
-        .and_then(|n| n.checked_mul(4));
+    let expected = (pix_width as usize).checked_mul(pix_height as usize).and_then(|n| n.checked_mul(4));
     if expected != Some(buffer.len()) {
         return;
     }
@@ -250,20 +226,9 @@ pub fn render_into<'a>(
         interpreter_settings.clone(),
     );
 
-    let vc_settings = vello_cpu::RenderSettings {
-        level: Level::new(),
-        num_threads: 0,
-        render_mode: RenderMode::OptimizeSpeed,
-    };
+    let vc_settings = vello_cpu::RenderSettings { level: Level::new(), num_threads: 0, render_mode: RenderMode::OptimizeSpeed };
 
-    let mut device = Renderer::new(
-        pix_width,
-        pix_height,
-        vc_settings,
-        cache,
-        render_settings.color_replacement,
-        interpreter_settings.preview,
-    );
+    let mut device = Renderer::new(pix_width, pix_height, vc_settings, cache, render_settings.color_replacement, interpreter_settings.preview);
 
     if let Some(max) = render_settings.max_coverage {
         device.ctx.set_max_coverage(max);
@@ -280,22 +245,16 @@ pub fn render_into<'a>(
     // background stays outside, or every separable mode but Normal, Multiply, Darken and
     // HardLight would blend with the white paper. Craft patch: a plate render keeps the
     // background inside as well, so blend modes on a separation's film blend with the paper.
-    let backdrop_inside =
-        render_settings.color_replacement.is_some() || interpreter_settings.plate.is_some();
+    let backdrop_inside = render_settings.color_replacement.is_some() || interpreter_settings.plate.is_some();
     if backdrop_inside {
         device.push_transparency_group(1.0, None, BlendMode::Normal);
     }
 
     device.ctx.set_paint(render_settings.bg_color);
-    device
-        .ctx
-        .fill_rect(&Rect::new(0.0, 0.0, pix_width as f64, pix_height as f64));
+    device.ctx.fill_rect(&Rect::new(0.0, 0.0, pix_width as f64, pix_height as f64));
     let mut clip_path = page.intersected_crop_box().to_kurbo().to_path(0.1);
     clip_path.apply_affine(initial_transform);
-    device.push_clip_path(&ClipPath {
-        path: clip_path,
-        fill: FillRule::NonZero,
-    });
+    device.push_clip_path(&ClipPath { path: clip_path, fill: FillRule::NonZero });
     if !backdrop_inside {
         device.push_transparency_group(1.0, None, BlendMode::Normal);
     }
@@ -316,13 +275,7 @@ pub fn render_into<'a>(
     }
 
     let mut resources = vello_cpu::Resources::default();
-    device.ctx.render_to_buffer(
-        &mut resources,
-        buffer,
-        pix_width,
-        pix_height,
-        vc_settings.render_mode,
-    );
+    device.ctx.render_to_buffer(&mut resources, buffer, pix_width, pix_height, vc_settings.render_mode);
 }
 
 // Just a convenience method for testing.
@@ -348,13 +301,7 @@ pub fn render_pdf(
                 page,
                 &cache,
                 &settings,
-                &RenderSettings {
-                    x_scale: scale,
-                    y_scale: scale,
-                    bg_color: WHITE,
-                    color_replacement,
-                    ..Default::default()
-                },
+                &RenderSettings { x_scale: scale, y_scale: scale, bg_color: WHITE, color_replacement, ..Default::default() },
             );
 
             Some(pixmap)
@@ -365,10 +312,7 @@ pub fn render_pdf(
 }
 
 pub(crate) fn derive_settings(settings: &vello_cpu::RenderSettings) -> vello_cpu::RenderSettings {
-    vello_cpu::RenderSettings {
-        num_threads: 0,
-        ..*settings
-    }
+    vello_cpu::RenderSettings { num_threads: 0, ..*settings }
 }
 
 // PdfCraft patch: unit tests for the reading-colours mapping.
@@ -376,18 +320,8 @@ pub(crate) fn derive_settings(settings: &vello_cpu::RenderSettings) -> vello_cpu
 mod color_replacement_tests {
     use super::ColorReplacement;
 
-    fn config(
-        text: [u8; 3],
-        background: [u8; 3],
-        only_black: bool,
-        line_art: bool,
-    ) -> ColorReplacement {
-        ColorReplacement {
-            text,
-            background,
-            only_black,
-            line_art,
-        }
+    fn config(text: [u8; 3], background: [u8; 3], only_black: bool, line_art: bool) -> ColorReplacement {
+        ColorReplacement { text, background, only_black, line_art }
     }
 
     #[test]
@@ -493,23 +427,12 @@ mod color_replacement_render_tests {
         for o in offsets {
             out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
         }
-        out.extend_from_slice(
-            format!(
-                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-                objs.len() + 1
-            )
-            .as_bytes(),
-        );
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
         out
     }
 
     fn replacement(line_art: bool) -> ColorReplacement {
-        ColorReplacement {
-            text: [0xff, 0xff, 0xff],
-            background: [0x00, 0x00, 0x00],
-            only_black: false,
-            line_art,
-        }
+        ColorReplacement { text: [0xff, 0xff, 0xff], background: [0x00, 0x00, 0x00], only_black: false, line_art }
     }
 
     /// A one-page 100×50 pt PDF whose only content is a 4×4 `/ImageMask` stencil (CCITT-style
@@ -526,8 +449,7 @@ mod color_replacement_render_tests {
         let objs: Vec<Vec<u8>> = vec![
             b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
             b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 100 50] >>".to_vec(),
-            b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >>"
-                .to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >>".to_vec(),
             format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len()).into_bytes(),
             {
                 let mut o = format!(
@@ -555,13 +477,7 @@ mod color_replacement_render_tests {
         for o in offsets {
             out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
         }
-        out.extend_from_slice(
-            format!(
-                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-                objs.len() + 1
-            )
-            .as_bytes(),
-        );
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
         out
     }
 
@@ -569,40 +485,18 @@ mod color_replacement_render_tests {
     /// white-on-black user: the page clears to `bg` (`RenderSettings.bg_color`) while the
     /// solid paints go through `color_replacement`. `render_pdf` cannot express the mapped
     /// clear colour (it always clears white).
-    fn render_stencil_on(
-        bg: AlphaColor<Srgb>,
-        color_replacement: Option<ColorReplacement>,
-    ) -> Pixmap {
+    fn render_stencil_on(bg: AlphaColor<Srgb>, color_replacement: Option<ColorReplacement>) -> Pixmap {
         use super::{RenderCache, RenderSettings, render};
 
         let pdf = Pdf::new(stencil_fixture()).unwrap();
         let cache = RenderCache::new();
-        let settings = RenderSettings {
-            x_scale: 1.0,
-            y_scale: 1.0,
-            bg_color: bg,
-            color_replacement,
-            ..RenderSettings::default()
-        };
-        render(
-            pdf.pages().get(0).expect("the fixture has one page"),
-            &cache,
-            &InterpreterSettings::default(),
-            &settings,
-        )
+        let settings = RenderSettings { x_scale: 1.0, y_scale: 1.0, bg_color: bg, color_replacement, ..RenderSettings::default() };
+        render(pdf.pages().get(0).expect("the fixture has one page"), &cache, &InterpreterSettings::default(), &settings)
     }
 
     fn render(color_replacement: Option<ColorReplacement>) -> Pixmap {
         let pdf = Pdf::new(fixture()).unwrap();
-        render_pdf(
-            &pdf,
-            1.0,
-            InterpreterSettings::default(),
-            color_replacement,
-            None,
-        )
-        .unwrap()
-        .remove(0)
+        render_pdf(&pdf, 1.0, InterpreterSettings::default(), color_replacement, None).unwrap().remove(0)
     }
 
     /// Samples the pixel at (x, y); all fixture content is opaque, so the premultiplied
@@ -612,11 +506,7 @@ mod color_replacement_render_tests {
         [p.r, p.g, p.b, p.a]
     }
 
-    fn count_pixels(
-        pixmap: &Pixmap,
-        region: (u16, u16, u16, u16),
-        matches: impl Fn([u8; 4]) -> bool,
-    ) -> u32 {
+    fn count_pixels(pixmap: &Pixmap, region: (u16, u16, u16, u16), matches: impl Fn([u8; 4]) -> bool) -> u32 {
         let (x0, y0, x1, y1) = region;
         let mut count = 0;
         for y in y0..y1 {
@@ -755,37 +645,19 @@ mod mesh_extent_tests {
             out.extend_from_slice(b"\nendobj\n");
         }
         let xref = out.len();
-        out.extend_from_slice(
-            format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes(),
-        );
+        out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
         for o in offsets {
             out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
         }
-        out.extend_from_slice(
-            format!(
-                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-                objs.len() + 1
-            )
-            .as_bytes(),
-        );
+        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
         out
     }
 
     fn render_at(pdf: Vec<u8>, scale: f32) -> Pixmap {
         let pdf = Pdf::new(pdf).unwrap();
         let cache = RenderCache::new();
-        let settings = RenderSettings {
-            x_scale: scale,
-            y_scale: scale,
-            bg_color: WHITE,
-            ..RenderSettings::default()
-        };
-        render(
-            pdf.pages().get(0).expect("the fixture has one page"),
-            &cache,
-            &InterpreterSettings::default(),
-            &settings,
-        )
+        let settings = RenderSettings { x_scale: scale, y_scale: scale, bg_color: WHITE, ..RenderSettings::default() };
+        render(pdf.pages().get(0).expect("the fixture has one page"), &cache, &InterpreterSettings::default(), &settings)
     }
 
     fn px(pixmap: &Pixmap, x: u16, y: u16) -> [u8; 4] {
@@ -794,10 +666,7 @@ mod mesh_extent_tests {
     }
 
     fn inked(pixmap: &Pixmap) -> usize {
-        (0..pixmap.height())
-            .flat_map(|y| (0..pixmap.width()).map(move |x| (x, y)))
-            .filter(|&(x, y)| px(pixmap, x, y) != [255, 255, 255, 255])
-            .count()
+        (0..pixmap.height()).flat_map(|y| (0..pixmap.width()).map(move |x| (x, y))).filter(|&(x, y)| px(pixmap, x, y) != [255, 255, 255, 255]).count()
     }
 
     /// The triangle (100, 100)–(110, 100)–(100, 110) in a 200 pt page: in device space (y
@@ -810,29 +679,18 @@ mod mesh_extent_tests {
             let p = render_at(fixture("/Sh0 sh", (100, 100, 110, 110)), scale);
             let at = |x: f32, y: f32| ((x * scale) as u16, (y * scale) as u16);
             let (x, y) = at(102.5, 97.5);
-            assert_eq!(
-                px(&p, x, y),
-                [255, 0, 0, 255],
-                "scale {scale}: inside the triangle"
-            );
+            assert_eq!(px(&p, x, y), [255, 0, 0, 255], "scale {scale}: inside the triangle");
             let (x, y) = at(108.5, 91.5);
             assert_eq!(px(&p, x, y), white, "scale {scale}: past the hypotenuse");
             let (x, y) = at(150.0, 50.0);
             assert_eq!(px(&p, x, y), white, "scale {scale}: far from it");
             let (x, y) = at(10.0, 190.0);
-            assert_eq!(
-                px(&p, x, y),
-                white,
-                "scale {scale}: the texture is not repeated"
-            );
+            assert_eq!(px(&p, x, y), white, "scale {scale}: the texture is not repeated");
             // A 10 × 10 pt right triangle covers 50 pt²; the sampler counts the pixels whose
             // corner lies inside it (36 at scale 1, nearer 50 as the scale grows), and nothing
             // beyond its own bounding box is touched.
             let area = inked(&p) as f32 / (scale * scale);
-            assert!(
-                (30.0..=60.0).contains(&area),
-                "scale {scale}: {area} pt² inked"
-            );
+            assert!((30.0..=60.0).contains(&area), "scale {scale}: {area} pt² inked");
         }
     }
 
@@ -841,11 +699,7 @@ mod mesh_extent_tests {
     fn a_mesh_keeps_the_graphics_state_alpha() {
         let p = render_at(fixture("/Half gs /Sh0 sh", (100, 100, 110, 110)), 1.0);
         let [r, g, b, a] = px(&p, 102, 97);
-        assert!(
-            r == 255 && (120..=136).contains(&g) && g == b && a == 255,
-            "{:?}",
-            [r, g, b, a]
-        );
+        assert!(r == 255 && (120..=136).contains(&g) && g == b && a == 255, "{:?}", [r, g, b, a]);
     }
 
     /// A mesh whose triangle lies off the canvas paints nothing, and costs no texture.

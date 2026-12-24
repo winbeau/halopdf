@@ -149,20 +149,13 @@ pub(super) fn calculate_with_initial_values(data: &[u8], h: &mut [u64; 8]) {
         }
 
         for i in 16..80 {
-            w[i] = little_sigma_1(w[i - 2])
-                .wrapping_add(w[i - 7])
-                .wrapping_add(little_sigma_0(w[i - 15]))
-                .wrapping_add(w[i - 16]);
+            w[i] = little_sigma_1(w[i - 2]).wrapping_add(w[i - 7]).wrapping_add(little_sigma_0(w[i - 15])).wrapping_add(w[i - 16]);
         }
 
         let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h_var] = *h;
 
         for i in 0..80 {
-            let temp1 = h_var
-                .wrapping_add(sigma_1(e))
-                .wrapping_add(ch(e, f, g))
-                .wrapping_add(K[i])
-                .wrapping_add(w[i]);
+            let temp1 = h_var.wrapping_add(sigma_1(e)).wrapping_add(ch(e, f, g)).wrapping_add(K[i]).wrapping_add(w[i]);
             let temp2 = sigma_0(a).wrapping_add(maj(a, b, c));
 
             h_var = g;
@@ -216,22 +209,12 @@ mod tests {
 
     #[test]
     fn correctness() {
-        let test_cases = [
-            b"" as &[u8],
-            b"a",
-            b"abc",
-            b"Hello, World!",
-            &[0xde, 0xad, 0xbe, 0xef],
-        ];
+        let test_cases = [b"" as &[u8], b"a", b"abc", b"Hello, World!", &[0xde, 0xad, 0xbe, 0xef]];
 
         for test_case in test_cases {
             let our_result = calculate(test_case);
             let expected = Sha512::digest(test_case);
-            assert_eq!(
-                our_result,
-                expected.as_slice(),
-                "Failed for input: {test_case:?}"
-            );
+            assert_eq!(our_result, expected.as_slice(), "Failed for input: {test_case:?}");
         }
     }
 }

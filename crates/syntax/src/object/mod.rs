@@ -248,10 +248,7 @@ pub struct ObjectIdentifier {
 impl ObjectIdentifier {
     /// Create a new `ObjectIdentifier`.
     pub fn new(obj_number: i32, gen_number: i32) -> Self {
-        Self {
-            obj_number,
-            gen_number,
-        }
+        Self { obj_number, gen_number }
     }
 }
 
@@ -263,10 +260,7 @@ impl Readable<'_> for ObjectIdentifier {
         r.skip_white_spaces_and_comments();
         r.forward_tag(b"obj")?;
 
-        Some(Self {
-            obj_number,
-            gen_number,
-        })
+        Some(Self { obj_number, gen_number })
     }
 }
 
@@ -286,9 +280,7 @@ impl Skippable for ObjectIdentifier {
 /// If the object is just a dictionary, it will return `None` for the stream.
 /// If the object is a stream, it will return its dictionary as well as the stream
 /// itself.
-pub fn dict_or_stream<'a, 'b>(
-    obj: &'b Object<'a>,
-) -> Option<(&'b Dict<'a>, Option<&'b Stream<'a>>)> {
+pub fn dict_or_stream<'a, 'b>(obj: &'b Object<'a>) -> Option<(&'b Dict<'a>, Option<&'b Stream<'a>>)> {
     if let Some(stream) = obj.cast_ref::<Stream<'a>>() {
         Some((stream.dict(), Some(stream)))
     } else {
@@ -369,10 +361,7 @@ mod tests {
 
     #[test]
     fn dict() {
-        assert!(matches!(
-            object_impl(b"<</Entry 45>>").unwrap(),
-            Object::Dict(_)
-        ));
+        assert!(matches!(object_impl(b"<</Entry 45>>").unwrap(), Object::Dict(_)));
     }
 
     #[test]
@@ -382,10 +371,7 @@ mod tests {
 
     #[test]
     fn stream() {
-        assert!(matches!(
-            object_impl(b"<< /Length 3 >> stream\nabc\nendstream").unwrap(),
-            Object::Stream(_)
-        ));
+        assert!(matches!(object_impl(b"<< /Length 3 >> stream\nabc\nendstream").unwrap(), Object::Stream(_)));
     }
 
     #[test]

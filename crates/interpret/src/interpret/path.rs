@@ -9,11 +9,7 @@ use kurbo::{Affine, BezPath, Cap, Join, PathEl, Point, Rect, Vec2};
 use smallvec::smallvec;
 use std::borrow::Cow;
 
-pub(crate) fn fill_path<'a>(
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    fill_rule: FillRule,
-) {
+pub(crate) fn fill_path<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>, fill_rule: FillRule) {
     fill_path_impl(context, device, fill_rule, None);
     apply_pending_clip(context, device);
 
@@ -27,11 +23,7 @@ pub(crate) fn stroke_path<'a>(context: &mut Context<'a>, device: &mut impl Devic
     context.path_mut().truncate(0);
 }
 
-pub(crate) fn fill_stroke_path<'a>(
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    fill_rule: FillRule,
-) {
+pub(crate) fn fill_stroke_path<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>, fill_rule: FillRule) {
     with_fill_stroke_group(context, device, |context, device| {
         fill_path_impl(context, device, fill_rule, None);
         stroke_path_impl(context, device, None);
@@ -45,23 +37,12 @@ pub(crate) fn fill_stroke_path<'a>(
 /// paints a glyph in text rendering mode 2 or 6, the fill and stroke form an implicit
 /// non-isolated knockout transparency group that is composited as a unit with the current
 /// soft mask and blend mode (ISO 32000-2 §11.7.4.4).
-pub(crate) fn with_fill_stroke_group<'a, D: Device<'a>>(
-    context: &mut Context<'a>,
-    device: &mut D,
-    f: impl FnOnce(&mut Context<'a>, &mut D),
-) {
+pub(crate) fn with_fill_stroke_group<'a, D: Device<'a>>(context: &mut Context<'a>, device: &mut D, f: impl FnOnce(&mut Context<'a>, &mut D)) {
     let gs = &context.get().graphics_state;
-    let has_pattern = gs.stroke_cs.is_pattern()
-        || gs.stroke_pattern.is_some()
-        || gs.none_stroke_cs.is_pattern()
-        || gs.non_stroke_pattern.is_some();
+    let has_pattern = gs.stroke_cs.is_pattern() || gs.stroke_pattern.is_some() || gs.none_stroke_cs.is_pattern() || gs.non_stroke_pattern.is_some();
     let needs_group = context.ocg_state.is_visible()
         && !device.in_knockout_group()
-        && (gs.stroke_alpha < 1.0
-            || gs.non_stroke_alpha < 1.0
-            || gs.soft_mask.is_some()
-            || gs.blend_mode != BlendMode::Normal
-            || has_pattern);
+        && (gs.stroke_alpha < 1.0 || gs.non_stroke_alpha < 1.0 || gs.soft_mask.is_some() || gs.blend_mode != BlendMode::Normal || has_pattern);
 
     if !needs_group {
         f(context, device);
@@ -69,10 +50,7 @@ pub(crate) fn with_fill_stroke_group<'a, D: Device<'a>>(
     }
 
     let soft_mask = context.get_mut().graphics_state.soft_mask.take();
-    let blend_mode = std::mem::replace(
-        &mut context.get_mut().graphics_state.blend_mode,
-        BlendMode::Normal,
-    );
+    let blend_mode = std::mem::replace(&mut context.get_mut().graphics_state.blend_mode, BlendMode::Normal);
 
     device.set_soft_mask(None);
     device.push_transparency_group(1.0, soft_mask.clone(), blend_mode);
@@ -225,9 +203,7 @@ pub(crate) fn close_path(context: &mut Context<'_>) {
     // only segments, so upstream dropped the `h` of `x y m h`, and the single-point closed
     // subpath a round cap paints as a dot (ISO 32000-2 §8.5.3.2) became a trailing `m`, which
     // paints nothing.
-    if context.path().elements().last() != Some(&PathEl::ClosePath)
-        && !context.path().elements().is_empty()
-    {
+    if context.path().elements().last() != Some(&PathEl::ClosePath) && !context.path().elements().is_empty() {
         context.path_mut().close_path();
 
         *(context.last_point_mut()) = *context.sub_path_start();
@@ -249,12 +225,7 @@ pub(crate) fn begin_subpath_after_close(context: &mut Context<'_>) {
     }
 }
 
-pub(crate) fn fill_path_impl<'a>(
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    fill_rule: FillRule,
-    path: Option<&BezPath>,
-) {
+pub(crate) fn fill_path_impl<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>, fill_rule: FillRule, path: Option<&BezPath>) {
     if !context.ocg_state.is_visible() {
         return;
     }
@@ -308,12 +279,7 @@ pub(crate) fn fill_path_impl<'a>(
                     ..Default::default()
                 };
 
-                device.draw_path(
-                    &path,
-                    base_transform,
-                    &paint,
-                    &PathDrawMode::Stroke(stroke_props),
-                );
+                device.draw_path(&path, base_transform, &paint, &PathDrawMode::Stroke(stroke_props));
             }
         };
     };
@@ -324,11 +290,7 @@ pub(crate) fn fill_path_impl<'a>(
     };
 }
 
-pub(crate) fn stroke_path_impl<'a>(
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    path: Option<&BezPath>,
-) {
+pub(crate) fn stroke_path_impl<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>, path: Option<&BezPath>) {
     if !context.ocg_state.is_visible() {
         return;
     }
@@ -343,11 +305,7 @@ pub(crate) fn stroke_path_impl<'a>(
     let paint = get_paint(context, true);
 
     // PdfCraft patch (61): see `resolve_degenerate_subpaths`.
-    let path = resolve_degenerate_subpaths(
-        path.unwrap_or(context.path()),
-        stroke_props.line_cap,
-        stroke_props.line_width,
-    );
+    let path = resolve_degenerate_subpaths(path.unwrap_or(context.path()), stroke_props.line_cap, stroke_props.line_width);
     let path = path.as_ref();
     if path.elements().is_empty() {
         return;
@@ -364,11 +322,7 @@ pub(crate) fn stroke_path_impl<'a>(
 /// Craft patch (flatten): passes the graphics state's `op`, `OP` and `OPM` to the device.
 pub(crate) fn set_overprint<'a>(context: &Context<'a>, device: &mut impl Device<'a>) {
     let state = &context.get().graphics_state;
-    device.set_overprint(
-        state.overprint_fill,
-        state.overprint_stroke,
-        state.overprint_mode,
-    );
+    device.set_overprint(state.overprint_fill, state.overprint_stroke, state.overprint_mode);
 }
 
 /// PdfCraft patch (61): `path` as `S` strokes it, by ISO 32000-2 §8.5.3.2: "If a subpath is
@@ -379,11 +333,7 @@ pub(crate) fn set_overprint<'a>(context: &Context<'a>, device: &mut impl Device<
 /// centred on its point, a thousandth of the line width long (kurbo draws no cap on a segment of
 /// length zero), and is left out for the other caps. The other subpaths, and zero-length dashes
 /// of them, are not touched. Borrowed when nothing changes.
-pub(crate) fn resolve_degenerate_subpaths(
-    path: &BezPath,
-    cap: Cap,
-    line_width: f32,
-) -> Cow<'_, BezPath> {
+pub(crate) fn resolve_degenerate_subpaths(path: &BezPath, cap: Cap, line_width: f32) -> Cow<'_, BezPath> {
     let elements = path.elements();
     if !subpaths(elements).any(|sub| degenerate_point(sub).is_some()) {
         return Cow::Borrowed(path);
@@ -412,11 +362,7 @@ fn subpaths(elements: &[PathEl]) -> impl Iterator<Item = &[PathEl]> {
         if rest.is_empty() {
             return None;
         }
-        let end = rest
-            .iter()
-            .skip(1)
-            .position(|el| matches!(el, PathEl::MoveTo(_)))
-            .map_or(rest.len(), |i| i.saturating_add(1));
+        let end = rest.iter().skip(1).position(|el| matches!(el, PathEl::MoveTo(_))).map_or(rest.len(), |i| i.saturating_add(1));
         let (sub, tail) = rest.split_at_checked(end).unwrap_or((rest, &[]));
         rest = tail;
         Some(sub)
@@ -441,11 +387,7 @@ fn degenerate_point(sub: &[PathEl]) -> Option<Point> {
     degenerate.then_some(*start)
 }
 pub(crate) fn get_paint<'a>(context: &Context<'a>, is_stroke: bool) -> Paint<'a> {
-    let data = if is_stroke {
-        context.get().stroke_data()
-    } else {
-        context.get().non_stroke_data()
-    };
+    let data = if is_stroke { context.get().stroke_data() } else { context.get().non_stroke_data() };
 
     // PdfCraft patch (35): report spot inks, and draw separations.
     if let Some(sink) = &context.settings.ink_sink {
@@ -456,11 +398,7 @@ pub(crate) fn get_paint<'a>(context: &Context<'a>, is_stroke: bool) -> Paint<'a>
     }
     if let Some(plate) = &context.settings.plate {
         let state = &context.get().graphics_state;
-        let overprint = if is_stroke {
-            state.overprint_stroke
-        } else {
-            state.overprint_fill
-        };
+        let overprint = if is_stroke { state.overprint_stroke } else { state.overprint_fill };
         return plate_paint(context, data, plate, overprint, state.overprint_mode);
     }
 
@@ -489,11 +427,7 @@ pub(crate) fn get_paint<'a>(context: &Context<'a>, is_stroke: bool) -> Paint<'a>
             Color::new(data.color_space, data.color, data.alpha)
         };
 
-        if let Some(tf) = &data.transfer_function {
-            Paint::Color(Color::from_rgba(tf.apply(&color.to_rgba())))
-        } else {
-            Paint::Color(color)
-        }
+        if let Some(tf) = &data.transfer_function { Paint::Color(Color::from_rgba(tf.apply(&color.to_rgba()))) } else { Paint::Color(color) }
     }
 }
 
@@ -502,13 +436,7 @@ pub(crate) fn get_paint<'a>(context: &Context<'a>, is_stroke: bool) -> Paint<'a>
 /// overprinting paint that doesn't specify the plate's ink, or the `None` colorant) becomes
 /// transparent. Transfer functions are left out: they act on device colorants, which the
 /// film doesn't model.
-fn plate_paint<'a>(
-    context: &Context<'a>,
-    data: PaintData<'a>,
-    plate: &Plate,
-    overprint: bool,
-    overprint_mode: u8,
-) -> Paint<'a> {
+fn plate_paint<'a>(context: &Context<'a>, data: PaintData<'a>, plate: &Plate, overprint: bool, overprint_mode: u8) -> Paint<'a> {
     let untouched = || Paint::Color(Color::film(0.0, 0.0));
     if !(data.color_space.is_pattern() || data.pattern.is_some()) {
         let color = Color::new(data.color_space, data.color, data.alpha);
@@ -520,11 +448,7 @@ fn plate_paint<'a>(
     };
     match &mut pattern {
         Pattern::Shading(s) => {
-            match s
-                .shading
-                .color_space
-                .ink_use(&plate.ink, plate.spots_as_process)
-            {
+            match s.shading.color_space.ink_use(&plate.ink, plate.spots_as_process) {
                 InkUse::Nothing => return untouched(),
                 InkUse::Unspecified if plate.overprint && overprint => return untouched(),
                 InkUse::Paints | InkUse::Unspecified => {}

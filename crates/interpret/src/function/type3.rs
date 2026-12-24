@@ -16,11 +16,7 @@ pub(crate) struct Type3 {
 
 impl Type3 {
     /// Create a new type 3 function.
-    pub(super) fn new(
-        dict: &Dict<'_>,
-        budget: &mut super::ConstructionBudget,
-        depth: usize,
-    ) -> Option<Self> {
+    pub(super) fn new(dict: &Dict<'_>, budget: &mut super::ConstructionBudget, depth: usize) -> Option<Self> {
         let clamper = Clamper::new(dict)?;
 
         // PdfCraft patch: all descendants share the caller's depth, work and cycle guards.
@@ -32,9 +28,7 @@ impl Type3 {
             .raw_iter()
             .map(|_| {
                 let Some(object) = objects.next() else {
-                    warn!(
-                        "PDF stitching function contains an unresolved or cyclic child reference"
-                    );
+                    warn!("PDF stitching function contains an unresolved or cyclic child reference");
                     return None;
                 };
                 Function::new_inner(&object, budget, depth)
@@ -54,12 +48,7 @@ impl Type3 {
 
         let encode = dict.get::<TupleVec>(ENCODE)?;
 
-        Some(Self {
-            functions,
-            clamper,
-            bounds,
-            encode,
-        })
+        Some(Self { functions, clamper, bounds, encode })
     }
 
     /// Evaluate the function with the given input.
@@ -108,13 +97,7 @@ impl Type3 {
             }
 
             for child_bound in function.stitching_bounds() {
-                let bound = interpolate(
-                    child_bound,
-                    encode_min,
-                    encode_max,
-                    bounds_i_minus_1,
-                    bounds_i,
-                );
+                let bound = interpolate(child_bound, encode_min, encode_max, bounds_i_minus_1, bounds_i);
                 let min_bound = bounds_i_minus_1.min(bounds_i);
                 let max_bound = bounds_i_minus_1.max(bounds_i);
                 if bound > min_bound && bound < max_bound {
@@ -135,13 +118,7 @@ fn find_interval(bounds: &[f32], x: f32) -> Option<usize> {
         return None;
     }
 
-    match bounds.binary_search_by(|val| {
-        if *val <= x {
-            std::cmp::Ordering::Less
-        } else {
-            std::cmp::Ordering::Greater
-        }
-    }) {
+    match bounds.binary_search_by(|val| if *val <= x { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater }) {
         Ok(i) => Some(i - 1),
         Err(i) => Some(i - 1),
     }
@@ -178,34 +155,17 @@ mod tests {
         let dict = Object::from_bytes(data).unwrap();
         let function = Function::new(&dict).unwrap();
 
-        assert_eq!(
-            function.eval(smallvec![-7.0]).unwrap().as_slice(),
-            &[0.5, 0.5, 0.5]
-        );
-        assert_eq!(
-            function.eval(smallvec![-3.0]).unwrap().as_slice(),
-            &[0.5, 0.5, 0.5]
-        );
-        assert_eq!(
-            function.eval(smallvec![-0.5]).unwrap().as_slice(),
-            &[0.5, 0.5, 0.5]
-        );
-        assert_eq!(
-            function.eval(smallvec![0.0]).unwrap().as_slice(),
-            &[0.7, 0.7, 0.7]
-        );
-        assert_eq!(
-            function.eval(smallvec![7.0]).unwrap().as_slice(),
-            &[0.7, 0.7, 0.7]
-        );
+        assert_eq!(function.eval(smallvec![-7.0]).unwrap().as_slice(), &[0.5, 0.5, 0.5]);
+        assert_eq!(function.eval(smallvec![-3.0]).unwrap().as_slice(), &[0.5, 0.5, 0.5]);
+        assert_eq!(function.eval(smallvec![-0.5]).unwrap().as_slice(), &[0.5, 0.5, 0.5]);
+        assert_eq!(function.eval(smallvec![0.0]).unwrap().as_slice(), &[0.7, 0.7, 0.7]);
+        assert_eq!(function.eval(smallvec![7.0]).unwrap().as_slice(), &[0.7, 0.7, 0.7]);
     }
 
     fn function_limits_stitching(levels: usize) -> String {
         let mut function = "<< /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>".to_owned();
         for _ in 1..levels {
-            function = format!(
-                "<< /FunctionType 3 /Domain [0 1] /Functions [{function}] /Bounds [] /Encode [0 1] >>"
-            );
+            function = format!("<< /FunctionType 3 /Domain [0 1] /Functions [{function}] /Bounds [] /Encode [0 1] >>");
         }
         function
     }
@@ -218,10 +178,7 @@ mod tests {
         // reach 66 and are rejected by syntax before function construction.
         let data = function_limits_stitching(32);
         let object = Object::from_bytes(data.as_bytes()).unwrap();
-        assert_eq!(
-            Function::new(&object).unwrap().eval(smallvec![0.5]),
-            Some(smallvec![0.5])
-        );
+        assert_eq!(Function::new(&object).unwrap().eval(smallvec![0.5]), Some(smallvec![0.5]));
         let data = function_limits_stitching(33);
         assert!(Object::from_bytes(data.as_bytes()).is_none());
     }
@@ -238,10 +195,7 @@ mod tests {
             objects.push(if level + 1 == levels {
                 "<< /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>".to_owned()
             } else {
-                format!(
-                    "<< /FunctionType 3 /Domain [0 1] /Functions [{} 0 R] /Bounds [] /Encode [0 1] >>",
-                    level + 5
-                )
+                format!("<< /FunctionType 3 /Domain [0 1] /Functions [{} 0 R] /Bounds [] /Encode [0 1] >>", level + 5)
             });
         }
         let mut data = String::from("%PDF-1.7\n");

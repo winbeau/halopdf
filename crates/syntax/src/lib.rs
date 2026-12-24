@@ -75,8 +75,8 @@ mod log;
 pub(crate) mod math;
 pub(crate) mod sync;
 
-mod data;
 mod cancel;
+mod data;
 pub use cancel::Cancellation;
 pub(crate) mod filter;
 pub(crate) mod pdf;

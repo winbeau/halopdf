@@ -3,8 +3,7 @@ use crate::font::blob::{CffFontBlob, OpenTypeFontBlob};
 use crate::font::generated::{glyph_names, metrics, standard, symbol, zapf_dings};
 use crate::font::true_type::{Width, read_encoding, read_widths};
 use crate::font::{
-    Encoding, FontData, FontQuery, glyph_name_to_unicode, normalized_glyph_name, stretch_glyph,
-    strip_subset_prefix, unicode_from_name,
+    Encoding, FontData, FontQuery, glyph_name_to_unicode, normalized_glyph_name, stretch_glyph, strip_subset_prefix, unicode_from_name,
 };
 use halopdf_syntax::object::Dict;
 use halopdf_syntax::object::Name;
@@ -127,12 +126,7 @@ impl StandardFont {
     pub(crate) fn is_bold(&self) -> bool {
         matches!(
             self,
-            Self::HelveticaBold
-                | Self::HelveticaBoldOblique
-                | Self::CourierBold
-                | Self::CourierBoldOblique
-                | Self::TimesBold
-                | Self::TimesBoldItalic
+            Self::HelveticaBold | Self::HelveticaBoldOblique | Self::CourierBold | Self::CourierBoldOblique | Self::TimesBold | Self::TimesBoldItalic
         )
     }
 
@@ -149,17 +143,11 @@ impl StandardFont {
     }
 
     pub(crate) fn is_serif(&self) -> bool {
-        matches!(
-            self,
-            Self::TimesRoman | Self::TimesBold | Self::TimesItalic | Self::TimesBoldItalic
-        )
+        matches!(self, Self::TimesRoman | Self::TimesBold | Self::TimesItalic | Self::TimesBoldItalic)
     }
 
     pub(crate) fn is_monospace(&self) -> bool {
-        matches!(
-            self,
-            Self::Courier | Self::CourierBold | Self::CourierOblique | Self::CourierBoldOblique
-        )
+        matches!(self, Self::Courier | Self::CourierBold | Self::CourierOblique | Self::CourierBoldOblique)
     }
 
     /// Return suitable font data for the given standard font.
@@ -178,15 +166,11 @@ impl StandardFont {
             Self::Helvetica => &include_bytes!("../../assets/FoxitSans.pfb")[..],
             Self::HelveticaBold => &include_bytes!("../../assets/FoxitSansBold.pfb")[..],
             Self::HelveticaOblique => &include_bytes!("../../assets/FoxitSansItalic.pfb")[..],
-            Self::HelveticaBoldOblique => {
-                &include_bytes!("../../assets/FoxitSansBoldItalic.pfb")[..]
-            }
+            Self::HelveticaBoldOblique => &include_bytes!("../../assets/FoxitSansBoldItalic.pfb")[..],
             Self::Courier => &include_bytes!("../../assets/FoxitFixed.pfb")[..],
             Self::CourierBold => &include_bytes!("../../assets/FoxitFixedBold.pfb")[..],
             Self::CourierOblique => &include_bytes!("../../assets/FoxitFixedItalic.pfb")[..],
-            Self::CourierBoldOblique => {
-                &include_bytes!("../../assets/FoxitFixedBoldItalic.pfb")[..]
-            }
+            Self::CourierBoldOblique => &include_bytes!("../../assets/FoxitFixedBoldItalic.pfb")[..],
             Self::TimesRoman => &include_bytes!("../../assets/FoxitSerif.pfb")[..],
             Self::TimesBold => &include_bytes!("../../assets/FoxitSerifBold.pfb")[..],
             Self::TimesItalic => &include_bytes!("../../assets/FoxitSerifItalic.pfb")[..],
@@ -203,17 +187,7 @@ impl StandardFont {
 
 /// PdfCraft patch (98): the style names that may follow `Symbol` or `SymbolMT` after a `,` or
 /// `-` and still name the Symbol font (any case).
-const SYMBOL_STYLES: [&str; 9] = [
-    "Bold",
-    "Italic",
-    "BoldItalic",
-    "Oblique",
-    "BoldOblique",
-    "Regular",
-    "Roman",
-    "Normal",
-    "Plain",
-];
+const SYMBOL_STYLES: [&str; 9] = ["Bold", "Italic", "BoldItalic", "Oblique", "BoldOblique", "Regular", "Roman", "Normal", "Plain"];
 
 /// PdfCraft patch (98): whether `name` (without a subset prefix) is `Symbol` or `SymbolMT`, alone
 /// or followed by `,` or `-` and a style from [`SYMBOL_STYLES`]. Another name after the
@@ -223,8 +197,7 @@ fn is_symbol_name(name: &str) -> bool {
         Some((family, style)) => (family, Some(style)),
         None => (name, None),
     };
-    matches!(family, "Symbol" | "SymbolMT")
-        && style.is_none_or(|style| SYMBOL_STYLES.iter().any(|s| s.eq_ignore_ascii_case(style)))
+    matches!(family, "Symbol" | "SymbolMT") && style.is_none_or(|style| SYMBOL_STYLES.iter().any(|s| s.eq_ignore_ascii_case(style)))
 }
 
 enum StandardFontFamily {
@@ -233,10 +206,7 @@ enum StandardFontFamily {
     Times,
 }
 
-pub(crate) fn select_standard_font(
-    dict: &Dict<'_>,
-    descriptor: &Dict<'_>,
-) -> Option<(StandardFont, bool)> {
+pub(crate) fn select_standard_font(dict: &Dict<'_>, descriptor: &Dict<'_>) -> Option<(StandardFont, bool)> {
     let base_font = dict.get::<Name<'_>>(BASE_FONT)?;
     let name = strip_subset_prefix(base_font.as_str());
 
@@ -270,14 +240,8 @@ pub(crate) fn select_standard_font(
     // keywords that appear in the name.
     let lower = name.to_ascii_lowercase();
 
-    let is_bold = descriptor.get::<u32>(FONT_WEIGHT).is_some_and(|w| w >= 700)
-        || lower.contains("bold")
-        || lower.contains("demi");
-    let is_italic = descriptor
-        .get::<f32>(ITALIC_ANGLE)
-        .is_some_and(|a| a != 0.0)
-        || lower.contains("italic")
-        || lower.contains("oblique");
+    let is_bold = descriptor.get::<u32>(FONT_WEIGHT).is_some_and(|w| w >= 700) || lower.contains("bold") || lower.contains("demi");
+    let is_italic = descriptor.get::<f32>(ITALIC_ANGLE).is_some_and(|a| a != 0.0) || lower.contains("italic") || lower.contains("oblique");
 
     let (family, exact) = if lower.contains("helvetica") {
         (Some(StandardFontFamily::Helvetica), true)
@@ -351,11 +315,7 @@ impl StandardFontBlob {
     pub(crate) fn unicode_to_glyph(&self, code: u32) -> Option<GlyphId> {
         match self {
             Self::Cff(_) => None,
-            Self::Otf(blob, _) => blob
-                .font_ref()
-                .cmap()
-                .ok()
-                .and_then(|c| c.map_codepoint(code)),
+            Self::Otf(blob, _) => blob.font_ref().cmap().ok().and_then(|c| c.map_codepoint(code)),
         }
     }
 
@@ -401,12 +361,7 @@ impl StandardKind {
         Self::new_with_standard(dict, font, !exact, resolver)
     }
 
-    pub(crate) fn new_with_standard(
-        dict: &Dict<'_>,
-        base_font: StandardFont,
-        fallback: bool,
-        resolver: &FontResolverFn,
-    ) -> Option<Self> {
+    pub(crate) fn new_with_standard(dict: &Dict<'_>, base_font: StandardFont, fallback: bool, resolver: &FontResolverFn) -> Option<Self> {
         let descriptor = dict.get::<Dict<'_>>(FONT_DESC).unwrap_or_default();
         let (widths, missing_width) = read_widths(dict, &descriptor)?;
 
@@ -435,13 +390,10 @@ impl StandardKind {
     pub(crate) fn code_to_ps_name(&self, code: u8) -> Option<&str> {
         let bf = self.base_font;
 
-        self.encodings
-            .get(&code)
-            .map(String::as_str)
-            .or_else(|| match self.encoding {
-                Encoding::BuiltIn => bf.code_to_name(code),
-                _ => self.encoding.map_code(code),
-            })
+        self.encodings.get(&code).map(String::as_str).or_else(|| match self.encoding {
+            Encoding::BuiltIn => bf.code_to_name(code),
+            _ => self.encoding.map_code(code),
+        })
     }
 
     pub(crate) fn map_code(&self, code: u8) -> GlyphId {
@@ -452,10 +404,7 @@ impl StandardKind {
                     .name_to_glyph(c)
                     .or_else(|| {
                         // If the font doesn't have a POST table, try to map via unicode instead.
-                        glyph_names::get(c).and_then(|c| {
-                            self.base_font_blob
-                                .unicode_to_glyph(c.chars().nth(0).unwrap() as u32)
-                        })
+                        glyph_names::get(c).and_then(|c| self.base_font_blob.unicode_to_glyph(c.chars().nth(0).unwrap() as u32))
                     })
                     // PdfCraft patch: an accented letter the stand-in lacks is built from its
                     // parts (see `ACCENTED_LETTERS`).
@@ -482,9 +431,7 @@ impl StandardKind {
     fn composite_outline(&self, glyph: GlyphId) -> Option<BezPath> {
         let code = u8::try_from(glyph.to_u32().checked_sub(COMPOSITE_GLYPH_BASE)?).ok()?;
         composed_outline(self.code_to_ps_name(code)?, self.base_font.is_italic(), |name| {
-            self.base_font_blob
-                .name_to_glyph(name)
-                .map(|g| self.base_font_blob.outline_glyph(g))
+            self.base_font_blob.name_to_glyph(name).map(|g| self.base_font_blob.outline_glyph(g))
         })
     }
 
@@ -498,16 +445,9 @@ impl StandardKind {
 
         // PdfCraft patch: a composite id isn't a glyph of the blob, so its width comes from the
         // standard metrics of its name.
-        let blob_width = if is_composite {
-            None
-        } else {
-            self.base_font_blob.advance_width(glyph)
-        };
+        let blob_width = if is_composite { None } else { self.base_font_blob.advance_width(glyph) };
         if let Some(code) = self.glyph_to_code.borrow().get(&glyph).copied()
-            && let Some(actual_width) = blob_width.or_else(|| {
-                self.code_to_ps_name(code)
-                    .and_then(|name| self.base_font.get_width(name))
-            })
+            && let Some(actual_width) = blob_width.or_else(|| self.code_to_ps_name(code).and_then(|name| self.base_font.get_width(name)))
         {
             // From my experiments: Most PDF viewers, if they detect a font is a
             // standard font, they completely ignore the widths array, even if
@@ -520,10 +460,7 @@ impl StandardKind {
                 } else {
                     return path;
                 }
-            } else if let Some(w) = self
-                .code_to_ps_name(code)
-                .and_then(|name| self.base_font.get_width(name))
-            {
+            } else if let Some(w) = self.code_to_ps_name(code).and_then(|name| self.base_font.get_width(name)) {
                 w
             } else {
                 return path;
@@ -533,11 +470,7 @@ impl StandardKind {
             // narrower /Widths advance, so neighbours don't overlap, but never widened: the
             // advance already places the next glyph, and widening drew `i` and `l` of a 600-unit
             // `Arial,Bold` as solid blocks twice their width.
-            let should_width = if self.fallback {
-                should_width.min(actual_width)
-            } else {
-                should_width
-            };
+            let should_width = if self.fallback { should_width.min(actual_width) } else { should_width };
             return stretch_glyph(path, should_width, actual_width);
         }
 
@@ -548,9 +481,7 @@ impl StandardKind {
         match self.widths.get(code as usize).copied() {
             Some(Width::Value(w)) => Some(w),
             Some(Width::Missing) => Some(self.missing_width),
-            None => self
-                .code_to_ps_name(code)
-                .and_then(|c| self.base_font.get_width(c)),
+            None => self.code_to_ps_name(code).and_then(|c| self.base_font.get_width(c)),
         }
     }
 
@@ -613,29 +544,15 @@ pub(super) fn composed_outline(name: &str, italic: bool, outline: impl Fn(&str) 
             // Its top a little below the baseline (or the letter's overshoot below it), and
             // in an italic font moved back along the slant by as much as it is lowered.
             let dy = b.y0.min(0.0) - COMMA_BELOW_GAP * a.height() - a.y1;
-            let slant = if italic {
-                dy * ITALIC_ACCENT_SLANT
-            } else {
-                0.0
-            };
+            let slant = if italic { dy * ITALIC_ACCENT_SLANT } else { 0.0 };
             (b.center().x - a.center().x + slant, dy)
         }
         Place::Ogonek => (b.x1 - a.x1, 0.0),
         Place::Above => {
-            let x_top = outline("x")
-                .filter(|x| !x.elements().is_empty())
-                .map_or(b.y1, |x| x.bounding_box().y1);
+            let x_top = outline("x").filter(|x| !x.elements().is_empty()).map_or(b.y1, |x| x.bounding_box().y1);
             // Overshoot of round lowercase letters (o, g, s) over x is not a taller letter.
-            let raise = if b.y1 > x_top * 1.1 {
-                b.y1 - x_top
-            } else {
-                0.0
-            };
-            let slant = if italic {
-                raise * ITALIC_ACCENT_SLANT
-            } else {
-                0.0
-            };
+            let raise = if b.y1 > x_top * 1.1 { b.y1 - x_top } else { 0.0 };
+            let slant = if italic { raise * ITALIC_ACCENT_SLANT } else { 0.0 };
             (b.center().x - a.center().x + slant, raise)
         }
     };
@@ -806,18 +723,11 @@ const COMMA_BELOW_BY_CHAR: &[(char, &str)] = &[
 /// is found by its character ([`COMMA_BELOW_BY_CHAR`]), so `/uni0136` and `/Kcedilla` are Ķ too.
 fn accented_parts(name: &str) -> Option<(&'static str, &'static str, Place)> {
     let name = normalized_glyph_name(name);
-    let by_name = |n: &str| {
-        ACCENTED_LETTERS
-            .iter()
-            .find(|(letter, ..)| *letter == n)
-            .map(|&(_, base, accent, place)| (base, accent, place))
-    };
+    let by_name = |n: &str| ACCENTED_LETTERS.iter().find(|(letter, ..)| *letter == n).map(|&(_, base, accent, place)| (base, accent, place));
     by_name(name).or_else(|| {
         // Drawing keeps upstream's lenient reading of `uni` names; text goes by the glyph list
         // specification (PdfCraft patch 92).
-        let c = glyph_names::get(name)
-            .and_then(|s| s.chars().next())
-            .or_else(|| unicode_from_name(name))?;
+        let c = glyph_names::get(name).and_then(|s| s.chars().next()).or_else(|| unicode_from_name(name))?;
         match COMMA_BELOW_BY_CHAR.iter().find(|(letter, _)| *letter == c) {
             Some((_, comma_below)) => by_name(comma_below),
             None => by_name(glyph_names::get_reverse(c)?),

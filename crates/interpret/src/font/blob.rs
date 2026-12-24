@@ -71,9 +71,7 @@ impl CffFontBlob {
         // PdfCraft patch (93): a font dict that cannot be read (a CID font's FDArray entry
         // emptied by a subsetter, with no Private DICT) leaves only the glyphs it selects
         // missing. The font is dropped only when no font dict is usable.
-        let subfonts = (0..font.num_subfonts())
-            .map(|index| font.subfont(index, &[]).ok())
-            .collect::<Vec<_>>();
+        let subfonts = (0..font.num_subfonts()).map(|index| font.subfont(index, &[]).ok()).collect::<Vec<_>>();
         if !subfonts.iter().any(Option::is_some) {
             return None;
         }
@@ -85,12 +83,7 @@ impl CffFontBlob {
             let font = CffFontRef::new(bytes, 0, None).unwrap();
             let cff = Cff::read(ReadFontData::new(bytes)).unwrap();
             let charset = font.charset();
-            CFFYoke {
-                font,
-                cff,
-                charset,
-                subfonts,
-            }
+            CFFYoke { font, cff, charset, subfonts }
         });
 
         let _ = (cff, charset);
@@ -120,9 +113,7 @@ impl CffFontBlob {
             return BezPath::new();
         };
 
-        let _ = self
-            .font()
-            .draw(subfont, glyph, &[], Some(UNITS_PER_EM), &mut path);
+        let _ = self.font().draw(subfont, glyph, &[], Some(UNITS_PER_EM), &mut path);
 
         path.take()
     }
@@ -132,11 +123,7 @@ impl CffFontBlob {
     /// charstring can't be read or gives no usable width.
     pub(crate) fn advance_width(&self, glyph: GlyphId) -> Option<f32> {
         let subfont = self.subfont(glyph)?;
-        self.font()
-            .draw(subfont, glyph, &[], Some(UNITS_PER_EM), &mut NullPen)
-            .ok()
-            .flatten()
-            .filter(|width| width.is_finite() && *width > 0.0)
+        self.font().draw(subfont, glyph, &[], Some(UNITS_PER_EM), &mut NullPen).ok().flatten().filter(|width| width.is_finite() && *width > 0.0)
     }
 
     pub(crate) fn glyph_names(&self) -> Vec<(GlyphId, String)> {
@@ -179,9 +166,7 @@ impl CffFontBlob {
     }
 
     pub(crate) fn glyph_index(&self, code: u8) -> Option<GlyphId> {
-        self.font()
-            .encoding()
-            .and_then(|encoding| encoding.map(code))
+        self.font().encoding().and_then(|encoding| encoding.map(code))
     }
 
     pub(crate) fn num_glyphs(&self) -> u32 {
@@ -265,10 +250,7 @@ impl OpenTypeFontBlob {
         // (`00 00 00 03` for 3.0), as ScanSoft PDF Create! writes it into every font it embeds
         // (#2946). Rejecting those fonts drew their text with a substitute that has no such glyphs.
         let invalid = f.post().is_ok_and(|p| {
-            !matches!(
-                p.version().to_major_minor(),
-                (1, 0) | (2, 0) | (2, 5) | (3, 0)
-            ) && !matches!(p.version().to_be_bytes(), [0, 0, 0, 1..=3])
+            !matches!(p.version().to_major_minor(), (1, 0) | (2, 0) | (2, 5) | (3, 0)) && !matches!(p.version().to_be_bytes(), [0, 0, 0, 1..=3])
         });
 
         if invalid {
@@ -278,45 +260,32 @@ impl OpenTypeFontBlob {
         // We store this separately because we want to be able to cache the subfonts
         // of a CFF OpenType font, which is not possible using the current skrifa API.
         // Hopefully there will be some way in the future.
-        let cff_blob = f
-            .cff()
-            .ok()
-            .map(|cff| Arc::new(cff.offset_data().as_ref().to_vec()) as FontData)
-            .and_then(CffFontBlob::new);
+        let cff_blob = f.cff().ok().map(|cff| Arc::new(cff.offset_data().as_ref().to_vec()) as FontData).and_then(CffFontBlob::new);
 
-        let font_ref_yoke =
-            Yoke::<OTFYoke<'static>, FontData>::attach_to_cart(data.clone(), |data| {
-                let font_ref = FontRef::from_index(data.as_ref(), index).unwrap();
+        let font_ref_yoke = Yoke::<OTFYoke<'static>, FontData>::attach_to_cart(data.clone(), |data| {
+            let font_ref = FontRef::from_index(data.as_ref(), index).unwrap();
 
-                let hinting_instance = if font_ref.outline_glyphs().require_interpreter() {
-                    HintingInstance::new(
-                        &font_ref.outline_glyphs(),
-                        Size::new(UNITS_PER_EM),
-                        LocationRef::default(),
-                        HintingOptions {
-                            engine: Engine::Interpreter,
-                            target: Target::Mono,
-                        },
-                    )
-                    .ok()
-                } else {
-                    None
-                };
+            let hinting_instance = if font_ref.outline_glyphs().require_interpreter() {
+                HintingInstance::new(
+                    &font_ref.outline_glyphs(),
+                    Size::new(UNITS_PER_EM),
+                    LocationRef::default(),
+                    HintingOptions { engine: Engine::Interpreter, target: Target::Mono },
+                )
+                .ok()
+            } else {
+                None
+            };
 
-                OTFYoke {
-                    font_ref: font_ref.clone(),
-                    outline_glyphs: font_ref.outline_glyphs(),
-                    hinting_instance,
-                    glyph_metrics: font_ref
-                        .glyph_metrics(Size::new(UNITS_PER_EM), LocationRef::default()),
-                }
-            });
+            OTFYoke {
+                font_ref: font_ref.clone(),
+                outline_glyphs: font_ref.outline_glyphs(),
+                hinting_instance,
+                glyph_metrics: font_ref.glyph_metrics(Size::new(UNITS_PER_EM), LocationRef::default()),
+            }
+        });
 
-        Some(Self {
-            yoke: Arc::new(font_ref_yoke),
-            cff_blob,
-            index,
-        })
+        Some(Self { yoke: Arc::new(font_ref_yoke), cff_blob, index })
     }
 
     pub(crate) fn font_data(&self) -> FontData {
@@ -349,21 +318,16 @@ impl OpenTypeFontBlob {
         // written correctly: read-fonts reads a 2.0 table's name index only under version 2.0,
         // so otherwise its glyph names were never found (#2946).
         let repaired = match post.version().to_be_bytes() {
-            [0, 0, 0, n @ 1..=3] => self
-                .font_ref()
-                .table_data(skrifa::raw::types::Tag::new(b"post"))
-                .map(|data| {
-                    let mut bytes = data.as_bytes().to_vec();
-                    if let Some(version) = bytes.get_mut(..4) {
-                        version.copy_from_slice(&[0, n, 0, 0]);
-                    }
-                    bytes
-                }),
+            [0, 0, 0, n @ 1..=3] => self.font_ref().table_data(skrifa::raw::types::Tag::new(b"post")).map(|data| {
+                let mut bytes = data.as_bytes().to_vec();
+                if let Some(version) = bytes.get_mut(..4) {
+                    version.copy_from_slice(&[0, n, 0, 0]);
+                }
+                bytes
+            }),
             _ => None,
         };
-        let repaired_post = repaired.as_deref().and_then(|b| {
-            skrifa::raw::tables::post::Post::read(ReadFontData::new(b)).ok()
-        });
+        let repaired_post = repaired.as_deref().and_then(|b| skrifa::raw::tables::post::Post::read(ReadFontData::new(b)).ok());
         let post = repaired_post.as_ref().unwrap_or(&post);
         match post.version().to_major_minor() {
             (1, 0) => {
@@ -378,19 +342,15 @@ impl OpenTypeFontBlob {
                 let Some(string_data) = post.string_data() else {
                     return glyph_names;
                 };
-                let custom_names = string_data
-                    .iter()
-                    .map(|entry| entry.ok().map(|name| name.as_str()))
-                    .collect::<Vec<_>>();
+                let custom_names = string_data.iter().map(|entry| entry.ok().map(|name| name.as_str())).collect::<Vec<_>>();
 
                 for (gid, idx) in name_indices.iter().enumerate() {
                     let idx = idx.get() as usize;
-                    if let Some(name) = DEFAULT_GLYPH_NAMES.get(idx).copied().or_else(|| {
-                        custom_names
-                            .get(idx.saturating_sub(DEFAULT_GLYPH_NAMES.len()))
-                            .copied()
-                            .flatten()
-                    }) {
+                    if let Some(name) = DEFAULT_GLYPH_NAMES
+                        .get(idx)
+                        .copied()
+                        .or_else(|| custom_names.get(idx.saturating_sub(DEFAULT_GLYPH_NAMES.len())).copied().flatten())
+                    {
                         glyph_names.insert(name.to_string(), GlyphId::new(gid as u32));
                     }
                 }
@@ -526,17 +486,9 @@ mod tests {
         assert_eq!(blob.glyph_index_by_name("Missing"), None);
         assert_eq!(blob.glyph_index_by_name(""), None);
         for name in ["Alpha", "Beta", "Missing", ".notdef", ""] {
-            assert_eq!(
-                blob.glyph_index_by_name(name),
-                linear(&blob, name),
-                "{name:?}"
-            );
+            assert_eq!(blob.glyph_index_by_name(name), linear(&blob, name), "{name:?}");
             // The second lookup is answered from the stored map.
-            assert_eq!(
-                blob.glyph_index_by_name(name),
-                linear(&blob, name),
-                "{name:?}"
-            );
+            assert_eq!(blob.glyph_index_by_name(name), linear(&blob, name), "{name:?}");
         }
         assert!(blob.1.get().is_some(), "the lookups built the name map");
         let shared = blob.clone();
@@ -544,4 +496,3 @@ mod tests {
         assert_eq!(shared.glyph_index_by_name("Alpha"), Some(GlyphId::new(1)));
     }
 }
-

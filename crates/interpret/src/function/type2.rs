@@ -29,12 +29,7 @@ impl Type2 {
         let mut input = [input];
         self.clamper.clamp_input(&mut input);
 
-        let mut out = self
-            .c0
-            .iter()
-            .zip(self.c1.iter())
-            .map(|(c0, c1)| *c0 + input[0].powf(self.n) * (*c1 - *c0))
-            .collect::<SmallVec<_>>();
+        let mut out = self.c0.iter().zip(self.c1.iter()).map(|(c0, c1)| *c0 + input[0].powf(self.n) * (*c1 - *c0)).collect::<SmallVec<_>>();
 
         self.clamper.clamp_output(&mut out);
 
@@ -106,22 +101,10 @@ mod tests {
         ))
         .unwrap();
 
-        assert_eq!(
-            func.eval(smallvec![0.0]).as_ref(),
-            func.eval(smallvec![0.2]).as_ref(),
-        );
-        assert_eq!(
-            func.eval(smallvec![-10.]).as_ref(),
-            func.eval(smallvec![0.2]).as_ref(),
-        );
-        assert_eq!(
-            func.eval(smallvec![0.8]).as_ref(),
-            func.eval(smallvec![0.8]).as_ref(),
-        );
-        assert_eq!(
-            func.eval(smallvec![1.2]).as_ref(),
-            func.eval(smallvec![1.0]).as_ref(),
-        );
+        assert_eq!(func.eval(smallvec![0.0]).as_ref(), func.eval(smallvec![0.2]).as_ref(),);
+        assert_eq!(func.eval(smallvec![-10.]).as_ref(), func.eval(smallvec![0.2]).as_ref(),);
+        assert_eq!(func.eval(smallvec![0.8]).as_ref(), func.eval(smallvec![0.8]).as_ref(),);
+        assert_eq!(func.eval(smallvec![1.2]).as_ref(), func.eval(smallvec![1.0]).as_ref(),);
     }
 
     #[test]

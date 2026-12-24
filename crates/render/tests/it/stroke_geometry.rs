@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use halopdf_render::{PageRenderer, RenderConfig, RenderRequest, RenderedPage, RequestKind};
 use halopdf_raster::halopdf_interpret::font::Glyph;
 use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
 use halopdf_raster::halopdf_interpret::{
     BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask, StrokeProps,
     TransformExt, interpret_page,
 };
+use halopdf_render::{PageRenderer, RenderConfig, RenderRequest, RenderedPage, RequestKind};
 use kurbo::{Affine, BezPath, Rect};
 
 const WHITE: [u8; 4] = [255, 255, 255, 255];

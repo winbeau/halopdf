@@ -33,21 +33,11 @@ mod tests {
 
     #[test]
     fn null() {
-        assert_eq!(
-            Reader::new("null".as_bytes())
-                .read_without_context::<Null>()
-                .unwrap(),
-            Null
-        );
+        assert_eq!(Reader::new("null".as_bytes()).read_without_context::<Null>().unwrap(), Null);
     }
 
     #[test]
     fn null_trailing() {
-        assert_eq!(
-            Reader::new("nullabs".as_bytes())
-                .read_without_context::<Null>()
-                .unwrap(),
-            Null
-        );
+        assert_eq!(Reader::new("nullabs".as_bytes()).read_without_context::<Null>().unwrap(), Null);
     }
 }

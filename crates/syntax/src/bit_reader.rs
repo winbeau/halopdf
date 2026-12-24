@@ -65,8 +65,7 @@ impl<'a> BitReader<'a> {
                     *r = *self.data.get(byte_pos + i)?;
                 }
 
-                let item = (u64::from_be_bytes(read) >> (64 - bit_pos - bit_size as usize)) as u32
-                    & bit_mask(bit_size);
+                let item = (u64::from_be_bytes(read) >> (64 - bit_pos - bit_size as usize)) as u32 & bit_mask(bit_size);
                 self.cur_pos += bit_size as usize;
 
                 Some(item)
@@ -142,11 +141,7 @@ impl<'a> BitWriter<'a> {
             return None;
         }
 
-        Some(Self {
-            data,
-            bit_size,
-            cur_pos: 0,
-        })
+        Some(Self { data, bit_size, cur_pos: 0 })
     }
 
     /// Split off the already-written parts and return a new bit writer for the tail.
@@ -154,14 +149,7 @@ impl<'a> BitWriter<'a> {
     pub fn split_off(self) -> (&'a [u8], Self) {
         // Assumes that we are currently aligned to a byte boundary!
         let (left, right) = self.data.split_at_mut(self.cur_pos / 8);
-        (
-            left,
-            BitWriter {
-                data: right,
-                cur_pos: 0,
-                bit_size: self.bit_size,
-            },
-        )
+        (left, BitWriter { data: right, cur_pos: 0, bit_size: self.bit_size })
     }
 
     /// Align the writer to the next byte boundary.
@@ -261,11 +249,7 @@ impl<'a> BitChunks<'a> {
 
         let reader = BitReader::new(data);
 
-        Some(Self {
-            reader,
-            bit_size,
-            chunk_len,
-        })
+        Some(Self { reader, bit_size, chunk_len })
     }
 }
 
@@ -297,17 +281,11 @@ impl BitChunk {
 
     /// Create a new bit chunk with the given value being repeated `count` times.
     pub fn new(val: u8, count: usize) -> Self {
-        Self {
-            bits: smallvec![val as u16; count],
-        }
+        Self { bits: smallvec![val as u16; count] }
     }
 
     /// Create a new bit chunk from the given reader.
-    pub fn from_reader(
-        bit_reader: &mut BitReader<'_>,
-        bit_size: u8,
-        chunk_len: usize,
-    ) -> Option<Self> {
+    pub fn from_reader(bit_reader: &mut BitReader<'_>, bit_size: u8, chunk_len: usize) -> Option<Self> {
         if !(1..=16).contains(&bit_size) || chunk_len == 0 {
             return None;
         }
@@ -330,33 +308,18 @@ mod tests {
     fn bit_reader_16() {
         let data = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06];
         let mut reader = BitReader::new(&data);
-        assert_eq!(
-            reader.read(16).unwrap() as u16,
-            u16::from_be_bytes([0x01, 0x02])
-        );
-        assert_eq!(
-            reader.read(16).unwrap() as u16,
-            u16::from_be_bytes([0x03, 0x04])
-        );
-        assert_eq!(
-            reader.read(16).unwrap() as u16,
-            u16::from_be_bytes([0x05, 0x06])
-        );
+        assert_eq!(reader.read(16).unwrap() as u16, u16::from_be_bytes([0x01, 0x02]));
+        assert_eq!(reader.read(16).unwrap() as u16, u16::from_be_bytes([0x03, 0x04]));
+        assert_eq!(reader.read(16).unwrap() as u16, u16::from_be_bytes([0x05, 0x06]));
     }
 
     #[test]
     fn bit_writer_16() {
         let mut buf = vec![0_u8; 6];
         let mut writer = BitWriter::new(&mut buf, 16).unwrap();
-        writer
-            .write(u16::from_be_bytes([0x01, 0x02]) as u32)
-            .unwrap();
-        writer
-            .write(u16::from_be_bytes([0x03, 0x04]) as u32)
-            .unwrap();
-        writer
-            .write(u16::from_be_bytes([0x05, 0x06]) as u32)
-            .unwrap();
+        writer.write(u16::from_be_bytes([0x01, 0x02]) as u32).unwrap();
+        writer.write(u16::from_be_bytes([0x03, 0x04]) as u32).unwrap();
+        writer.write(u16::from_be_bytes([0x05, 0x06]) as u32).unwrap();
 
         assert_eq!(buf, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
     }
@@ -585,11 +548,7 @@ mod tests {
 
             let mut reader = BitReader::new(&buf);
             for expected in &values {
-                assert_eq!(
-                    reader.read(bit_size).unwrap(),
-                    *expected,
-                    "round-trip failed for bit size {bit_size}"
-                );
+                assert_eq!(reader.read(bit_size).unwrap(), *expected, "round-trip failed for bit size {bit_size}");
             }
         }
     }
@@ -598,9 +557,7 @@ mod tests {
     fn bit_writer_round_trip_12_and_25_bits() {
         for &bit_size in &[12_u8, 25_u8] {
             let mask = bit_mask(bit_size);
-            let values: Vec<u32> = (0..5)
-                .map(|i| ((0xABCDE_u32.wrapping_mul(i + 1)) ^ (bit_size as u32)) & mask)
-                .collect();
+            let values: Vec<u32> = (0..5).map(|i| ((0xABCDE_u32.wrapping_mul(i + 1)) ^ (bit_size as u32)) & mask).collect();
 
             let total_bits = bit_size as usize * values.len();
             let mut buf = vec![0_u8; total_bits.div_ceil(8)];
@@ -612,11 +569,7 @@ mod tests {
 
             let mut reader = BitReader::new(&buf);
             for expected in &values {
-                assert_eq!(
-                    reader.read(bit_size).unwrap(),
-                    *expected,
-                    "round-trip failed for bit size {bit_size}"
-                );
+                assert_eq!(reader.read(bit_size).unwrap(), *expected, "round-trip failed for bit size {bit_size}");
             }
         }
     }

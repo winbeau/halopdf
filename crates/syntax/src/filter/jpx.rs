@@ -39,12 +39,7 @@ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams, limit: usize) -> O
 
 /// [`decode`] with `max_pixels` in place of [`MAX_PIXELS`], so a test can exercise the
 /// full-resolution size check on a small image without an attacker-sized allocation.
-fn decode_with_pixel_limit(
-    data: &[u8],
-    params: &ImageDecodeParams,
-    limit: usize,
-    max_pixels: u64,
-) -> Option<FilterResult<'static>> {
+fn decode_with_pixel_limit(data: &[u8], params: &ImageDecodeParams, limit: usize, max_pixels: u64) -> Option<FilterResult<'static>> {
     use crate::object::stream::ImageColorSpace;
 
     let settings = DecodeSettings {
@@ -59,9 +54,7 @@ fn decode_with_pixel_limit(
         // PdfCraft patch (review on #3884): `hayro-jpeg2000` 0.3.5 places a reduced resolution's
         // samples using the image area's offset on the reference grid unscaled, so with an offset
         // it leaves rows out or slices past a row (a panic); such an image is decoded at full size.
-        target_resolution: params
-            .target_dimension
-            .filter(|_| image_area_offset(data) == Some((0, 0))),
+        target_resolution: params.target_dimension.filter(|_| image_area_offset(data) == Some((0, 0))),
     };
 
     // PdfCraft patch (21): a JP2 colour specification naming an enumerated colour space the
@@ -72,10 +65,7 @@ fn decode_with_pixel_limit(
     // PdfCraft patch (47): the header is read at full resolution first, because
     // `target_resolution` shrinks `width()` and `height()` but each tile's coefficients are still
     // allocated at full size (review on #5086); see `MAX_PIXELS`.
-    let full_resolution = DecodeSettings {
-        target_resolution: None,
-        ..settings
-    };
+    let full_resolution = DecodeSettings { target_resolution: None, ..settings };
     let repaired;
     let (source, full) = match hayro_jpeg2000::Image::new(data, &full_resolution) {
         Ok(image) => (data, image),
@@ -101,20 +91,13 @@ fn decode_with_pixel_limit(
     let palette_resolved = settings.resolve_palette_indices && has_palette(data);
     // A `/BitsPerComponent` the dictionary gives (JPXDecode ignores it) can't apply to
     // resolved colors either.
-    let bpc = if palette_resolved {
-        8
-    } else {
-        params.bpc.unwrap_or(image.original_bit_depth())
-    };
+    let bpc = if palette_resolved { 8 } else { params.bpc.unwrap_or(image.original_bit_depth()) };
     let cs = match image.color_space() {
         ColorSpace::Gray => ImageColorSpace::Gray,
         ColorSpace::RGB => ImageColorSpace::Rgb,
         ColorSpace::CMYK => ImageColorSpace::Cmyk,
         ColorSpace::Unknown { num_channels } => ImageColorSpace::Unknown(*num_channels),
-        ColorSpace::Icc {
-            num_channels: num_components,
-            ..
-        } => match num_components {
+        ColorSpace::Icc { num_channels: num_components, .. } => match num_components {
             1 => ImageColorSpace::Gray,
             3 => ImageColorSpace::Rgb,
             4 => ImageColorSpace::Cmyk,
@@ -145,9 +128,7 @@ fn decode_with_pixel_limit(
     } else {
         // Extract the alpha channel.
         let total_channels = cs.num_components() + 1;
-        let mut color_channels = Vec::with_capacity(
-            (bitmap.len() / total_channels as usize) * cs.num_components() as usize,
-        );
+        let mut color_channels = Vec::with_capacity((bitmap.len() / total_channels as usize) * cs.num_components() as usize);
         let mut alpha_channel = Vec::with_capacity(bitmap.len() / total_channels as usize);
 
         for sample in bitmap.chunks_exact(total_channels as usize) {
@@ -164,13 +145,8 @@ fn decode_with_pixel_limit(
     if bpc != 8 {
         // PdfCraft patch: the rescaled buffer can be larger than the 8-bit bitmap (up to 32 bits
         // per component), so bound it, with alpha, by the same output limit.
-        let bits_per_row = (width as usize)
-            .checked_mul(usize::from(cs.num_components()))?
-            .checked_mul(usize::from(bpc))?;
-        let scaled_len = bits_per_row
-            .div_ceil(8)
-            .checked_mul(height as usize)?
-            .checked_mul(if alpha.is_some() { 2 } else { 1 })?;
+        let bits_per_row = (width as usize).checked_mul(usize::from(cs.num_components()))?.checked_mul(usize::from(bpc))?;
+        let scaled_len = bits_per_row.div_ceil(8).checked_mul(height as usize)?.checked_mul(if alpha.is_some() { 2 } else { 1 })?;
         if scaled_len > output_limit {
             return None;
         }
@@ -180,13 +156,7 @@ fn decode_with_pixel_limit(
 
     Some(FilterResult {
         data: Cow::Owned(data),
-        image_data: Some(ImageData {
-            alpha,
-            color_space: Some(cs),
-            bits_per_component: bpc,
-            width,
-            height,
-        }),
+        image_data: Some(ImageData { alpha, color_space: Some(cs), bits_per_component: bpc, width, height }),
     })
 }
 
@@ -290,19 +260,8 @@ fn boxes(data: &[u8]) -> impl Iterator<Item = ([u8; 4], usize, usize)> + '_ {
     })
 }
 
-fn scale(
-    data: &[u8],
-    bit_per_component: u8,
-    num_components: u8,
-    width: u32,
-    height: u32,
-) -> Option<Vec<u8>> {
-    if bit_per_component == 0
-        || bit_per_component > 32
-        || num_components == 0
-        || width == 0
-        || height == 0
-    {
+fn scale(data: &[u8], bit_per_component: u8, num_components: u8, width: u32, height: u32) -> Option<Vec<u8>> {
+    if bit_per_component == 0 || bit_per_component > 32 || num_components == 0 || width == 0 || height == 0 {
         return None;
     }
 
@@ -310,9 +269,7 @@ fn scale(
     // shift or floating-point endpoint rounding, including no_std builds.
     let max_sample = u64::from(bit_mask(bit_per_component));
 
-    let bits_per_row = (width as usize)
-        .checked_mul(num_components as usize)?
-        .checked_mul(bit_per_component as usize)?;
+    let bits_per_row = (width as usize).checked_mul(num_components as usize)?.checked_mul(bit_per_component as usize)?;
     let input_len = bits_per_row.div_ceil(8).checked_mul(height as usize)?;
     let mut input = Vec::new();
     input.try_reserve_exact(input_len).ok()?;
@@ -346,10 +303,7 @@ mod tests {
 
     #[test]
     fn jpx_scale_accepts_32_bit_samples() {
-        assert_eq!(
-            scale(&[0, 255], 32, 1, 2, 1).unwrap(),
-            [0, 0, 0, 0, 255, 255, 255, 255]
-        );
+        assert_eq!(scale(&[0, 255], 32, 1, 2, 1).unwrap(), [0, 0, 0, 0, 255, 255, 255, 255]);
     }
 
     #[test]
@@ -481,35 +435,25 @@ mod tests {
     /// A 4x2 JP2 written for this test: one 8-bit component whose samples (0, 1) index a
     /// two-entry sRGB palette (`pclr` + `cmap`): red, then blue. Rows: 0 1 0 1 / 1 0 1 0.
     const PALETTE_JP2: &[u8] = &[
-        0x00, 0x00, 0x00, 0x0c, 0x6a, 0x50, 0x20, 0x20, 0x0d, 0x0a, 0x87, 0x0a, 0x00, 0x00, 0x00,
-        0x14, 0x66, 0x74, 0x79, 0x70, 0x6a, 0x70, 0x32, 0x20, 0x00, 0x00, 0x00, 0x00, 0x6a, 0x70,
-        0x32, 0x20, 0x00, 0x00, 0x00, 0x55, 0x6a, 0x70, 0x32, 0x68, 0x00, 0x00, 0x00, 0x16, 0x69,
-        0x68, 0x64, 0x72, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x00, 0x01, 0x07, 0x07,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x63, 0x6f, 0x6c, 0x72, 0x01, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x10, 0x00, 0x00, 0x00, 0x14, 0x70, 0x63, 0x6c, 0x72, 0x00, 0x02, 0x03, 0x07, 0x07,
-        0x07, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0x14, 0x63, 0x6d, 0x61, 0x70,
-        0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00,
-        0x8c, 0x6a, 0x70, 0x32, 0x63, 0xff, 0x4f, 0xff, 0x51, 0x00, 0x29, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x01, 0x07, 0x01, 0x01, 0xff, 0x52, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01,
-        0x04, 0x04, 0x00, 0x01, 0xff, 0x5c, 0x00, 0x07, 0x40, 0x40, 0x48, 0x48, 0x50, 0xff, 0x64,
-        0x00, 0x25, 0x00, 0x01, 0x43, 0x72, 0x65, 0x61, 0x74, 0x65, 0x64, 0x20, 0x62, 0x79, 0x20,
-        0x4f, 0x70, 0x65, 0x6e, 0x4a, 0x50, 0x45, 0x47, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f,
-        0x6e, 0x20, 0x32, 0x2e, 0x35, 0x2e, 0x34, 0xff, 0x90, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x17, 0x00, 0x01, 0xff, 0x93, 0xcf, 0xb4, 0x08, 0x08, 0x67, 0x90, 0x07, 0x41, 0x08,
-        0xff, 0xd9,
+        0x00, 0x00, 0x00, 0x0c, 0x6a, 0x50, 0x20, 0x20, 0x0d, 0x0a, 0x87, 0x0a, 0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70, 0x6a, 0x70, 0x32,
+        0x20, 0x00, 0x00, 0x00, 0x00, 0x6a, 0x70, 0x32, 0x20, 0x00, 0x00, 0x00, 0x55, 0x6a, 0x70, 0x32, 0x68, 0x00, 0x00, 0x00, 0x16, 0x69, 0x68,
+        0x64, 0x72, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x00, 0x01, 0x07, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x63, 0x6f, 0x6c,
+        0x72, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x14, 0x70, 0x63, 0x6c, 0x72, 0x00, 0x02, 0x03, 0x07, 0x07, 0x07, 0xff,
+        0x00, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0x14, 0x63, 0x6d, 0x61, 0x70, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00,
+        0x01, 0x02, 0x00, 0x00, 0x00, 0x8c, 0x6a, 0x70, 0x32, 0x63, 0xff, 0x4f, 0xff, 0x51, 0x00, 0x29, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00,
+        0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x07, 0x01, 0x01, 0xff, 0x52, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x04, 0x04, 0x00, 0x01,
+        0xff, 0x5c, 0x00, 0x07, 0x40, 0x40, 0x48, 0x48, 0x50, 0xff, 0x64, 0x00, 0x25, 0x00, 0x01, 0x43, 0x72, 0x65, 0x61, 0x74, 0x65, 0x64, 0x20,
+        0x62, 0x79, 0x20, 0x4f, 0x70, 0x65, 0x6e, 0x4a, 0x50, 0x45, 0x47, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e, 0x20, 0x32, 0x2e, 0x35,
+        0x2e, 0x34, 0xff, 0x90, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17, 0x00, 0x01, 0xff, 0x93, 0xcf, 0xb4, 0x08, 0x08, 0x67, 0x90, 0x07,
+        0x41, 0x08, 0xff, 0xd9,
     ];
 
     /// #3179: with no `/ColorSpace` in the image dictionary, the JP2 palette gives the colours. The
     /// raw indices (0 and 1) used to come back as a gray image, drawn as noise.
     #[test]
     fn jpx_palette_is_applied_without_a_color_space() {
-        let params = ImageDecodeParams {
-            width: 4,
-            height: 2,
-            ..ImageDecodeParams::default()
-        };
+        let params = ImageDecodeParams { width: 4, height: 2, ..ImageDecodeParams::default() };
         let result = decode(PALETTE_JP2, &params, usize::MAX).unwrap();
         let image = result.image_data.unwrap();
         assert!(matches!(image.color_space, Some(ImageColorSpace::Rgb)));
@@ -523,13 +467,7 @@ mod tests {
     /// indices are what the image holds.
     #[test]
     fn jpx_palette_indices_stay_raw_for_an_indexed_color_space() {
-        let params = ImageDecodeParams {
-            is_indexed: true,
-            num_components: Some(1),
-            width: 4,
-            height: 2,
-            ..ImageDecodeParams::default()
-        };
+        let params = ImageDecodeParams { is_indexed: true, num_components: Some(1), width: 4, height: 2, ..ImageDecodeParams::default() };
         let result = decode(PALETTE_JP2, &params, usize::MAX).unwrap();
         assert_eq!(&*result.data, &[0, 1, 0, 1, 1, 0, 1, 0][..]);
     }
@@ -616,10 +554,7 @@ mod tests {
     #[test]
     fn jpx_size_hint_is_dropped_only_for_an_offset_image_area() {
         for (x, y, expected) in [(7, 0, 4), (0, 7, 4), (7, 7, 4), (0, 0, 2)] {
-            let params = ImageDecodeParams {
-                target_dimension: Some((2, 2)),
-                ..ImageDecodeParams::default()
-            };
+            let params = ImageDecodeParams { target_dimension: Some((2, 2)), ..ImageDecodeParams::default() };
             let result = decode(&one_level_codestream(x, y), &params, usize::MAX).unwrap();
             let image = result.image_data.unwrap();
             assert_eq!((image.width, image.height), (expected, expected), "offset ({x}, {y})");
@@ -696,18 +631,10 @@ mod tests {
     #[test]
     fn jpx_size_guard_uses_full_resolution_before_target_resolution() {
         let image = jp2_with_size(64, 64, 4);
-        let small_target = ImageDecodeParams {
-            width: 1,
-            height: 1,
-            target_dimension: Some((1, 1)),
-            ..ImageDecodeParams::default()
-        };
+        let small_target = ImageDecodeParams { width: 1, height: 1, target_dimension: Some((1, 1)), ..ImageDecodeParams::default() };
         let reduced = decode(&image, &small_target, usize::MAX).expect("a 64x64 image decodes at a 1x1 target");
         let size = reduced.image_data.as_ref().map(|d| (d.width, d.height));
-        assert!(
-            size.is_some_and(|(w, h)| u64::from(w) * u64::from(h) <= 1024),
-            "the target shrinks the image under the limit: {size:?}"
-        );
+        assert!(size.is_some_and(|(w, h)| u64::from(w) * u64::from(h) <= 1024), "the target shrinks the image under the limit: {size:?}");
         assert!(decode_with_pixel_limit(&image, &small_target, usize::MAX, 1024).is_none());
     }
 }

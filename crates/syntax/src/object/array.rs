@@ -32,10 +32,7 @@ impl<'a> Array<'a> {
     }
 
     /// Returns an iterator over the resolved objects of the array.
-    #[allow(
-        private_bounds,
-        reason = "users shouldn't be able to implement `ObjectLike` for custom objects."
-    )]
+    #[allow(private_bounds, reason = "users shouldn't be able to implement `ObjectLike` for custom objects.")]
     pub fn iter<T>(&self) -> ResolvedArrayIter<'a, T>
     where
         T: ObjectLike<'a>,
@@ -100,10 +97,7 @@ impl<'a> Readable<'a> for Array<'a> {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
         let bytes = r.skip::<Array<'_>>(ctx.in_content_stream())?;
 
-        Some(Self {
-            data: &bytes[1..bytes.len() - 1],
-            ctx: ctx.clone(),
-        })
+        Some(Self { data: &bytes[1..bytes.len() - 1], ctx: ctx.clone() })
     }
 }
 
@@ -115,10 +109,7 @@ pub struct ArrayIter<'a> {
 
 impl<'a> ArrayIter<'a> {
     fn new(data: &'a [u8], ctx: &ReaderContext<'a>) -> Self {
-        Self {
-            reader: Reader::new(data),
-            ctx: ctx.clone(),
-        }
+        Self { reader: Reader::new(data), ctx: ctx.clone() }
     }
 }
 
@@ -163,10 +154,7 @@ pub struct ResolvedArrayIter<'a, T> {
 
 impl<'a, T> ResolvedArrayIter<'a, T> {
     fn new(data: &'a [u8], ctx: &ReaderContext<'a>) -> Self {
-        Self {
-            flex_iter: FlexArrayIter::new(data, ctx),
-            phantom_data: PhantomData,
-        }
+        Self { flex_iter: FlexArrayIter::new(data, ctx), phantom_data: PhantomData }
     }
 }
 
@@ -189,16 +177,10 @@ pub struct FlexArrayIter<'a> {
 
 impl<'a> FlexArrayIter<'a> {
     fn new(data: &'a [u8], ctx: &ReaderContext<'a>) -> Self {
-        Self {
-            reader: Reader::new(data),
-            ctx: ctx.clone(),
-        }
+        Self { reader: Reader::new(data), ctx: ctx.clone() }
     }
 
-    #[allow(
-        private_bounds,
-        reason = "users shouldn't be able to implement `ObjectLike` for custom objects."
-    )]
+    #[allow(private_bounds, reason = "users shouldn't be able to implement `ObjectLike` for custom objects.")]
     #[allow(clippy::should_implement_trait)]
     /// Try reading the next item as a specific object from the array.
     pub fn next<T: ObjectLike<'a>>(&mut self) -> Option<T> {
@@ -222,10 +204,7 @@ impl<'a> FlexArrayIter<'a> {
                 // place, as a value of another type is, so the caller can read it as another type.
                 None => {
                     let mut probe = start.clone();
-                    if probe
-                        .read_with_context::<MaybeRef<Object<'a>>>(&self.ctx)
-                        .is_some()
-                    {
+                    if probe.read_with_context::<MaybeRef<Object<'a>>>(&self.ctx).is_some() {
                         return None;
                     }
                     let after = skip_unreadable_item(start, &self.ctx)?;
@@ -313,9 +292,7 @@ impl<'a, T: ObjectLike<'a>> Readable<'a> for Vec<T> {
 
 impl<'a, T: ObjectLike<'a>> ObjectLike<'a> for Vec<T> {}
 
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFrom<Array<'a>>
-    for SmallVec<T>
-{
+impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFrom<Array<'a>> for SmallVec<T> {
     type Error = ();
 
     fn try_from(value: Array<'a>) -> Result<Self, Self::Error> {
@@ -323,9 +300,7 @@ impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFr
     }
 }
 
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFrom<Object<'a>>
-    for SmallVec<T>
-{
+impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFrom<Object<'a>> for SmallVec<T> {
     type Error = ();
 
     fn try_from(value: Object<'a>) -> Result<Self, Self::Error> {
@@ -336,17 +311,14 @@ impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFr
     }
 }
 
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> Readable<'a>
-    for SmallVec<T>
-{
+impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> Readable<'a> for SmallVec<T> {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
         let array = Array::read(r, ctx)?;
         array.try_into().ok()
     }
 }
 
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> ObjectLike<'a>
-    for SmallVec<T>
+impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> ObjectLike<'a> for SmallVec<T>
 where
     U: Clone,
     U: Debug,
@@ -369,9 +341,7 @@ mod tests {
     }
 
     fn array_ref_impl(data: &[u8]) -> Option<Vec<MaybeRef<Object<'_>>>> {
-        Reader::new(data)
-            .read_with_context::<Array<'_>>(&ReaderContext::new(XRef::dummy(), false))
-            .map(|a| a.raw_iter().collect::<Vec<_>>())
+        Reader::new(data).read_with_context::<Array<'_>>(&ReaderContext::new(XRef::dummy(), false)).map(|a| a.raw_iter().collect::<Vec<_>>())
     }
 
     #[test]
@@ -445,13 +415,7 @@ mod tests {
     fn array_with_ref() {
         let res = array_ref_impl(b"[345 34 5 R 34.0]").unwrap();
         assert!(matches!(res[0], MaybeRef::NotRef(Object::Number(_))));
-        assert!(matches!(
-            res[1],
-            MaybeRef::Ref(ObjRef {
-                obj_number: 34,
-                gen_number: 5
-            })
-        ));
+        assert!(matches!(res[1], MaybeRef::Ref(ObjRef { obj_number: 34, gen_number: 5 })));
         assert!(matches!(res[2], MaybeRef::NotRef(Object::Number(_))));
     }
 
@@ -481,25 +445,14 @@ mod tests {
 
     #[test]
     fn array_with_unreadable_item() {
-        for bytes in [
-            b"[true false /#zz true]".as_slice(),
-            b"[true false 12-.5 true]",
-        ] {
+        for bytes in [b"[true false /#zz true]".as_slice(), b"[true false 12-.5 true]"] {
             let values = array_ref_impl(bytes).unwrap();
             assert_eq!(values.len(), 2);
             assert!(matches!(values[0], MaybeRef::NotRef(Object::Boolean(true))));
-            assert!(matches!(
-                values[1],
-                MaybeRef::NotRef(Object::Boolean(false))
-            ));
+            assert!(matches!(values[1], MaybeRef::NotRef(Object::Boolean(false))));
 
-            let array = Reader::new(bytes)
-                .read_with_context::<Array<'_>>(&ReaderContext::new(XRef::dummy(), false))
-                .unwrap();
-            assert_eq!(
-                alloc::format!("{array:?}"),
-                "[Boolean(true), Boolean(false)]"
-            );
+            let array = Reader::new(bytes).read_with_context::<Array<'_>>(&ReaderContext::new(XRef::dummy(), false)).unwrap();
+            assert_eq!(alloc::format!("{array:?}"), "[Boolean(true), Boolean(false)]");
         }
     }
 }

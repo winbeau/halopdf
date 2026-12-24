@@ -157,9 +157,9 @@ fn uncanceled_open_preserves_stream_limits_and_repair_results() {
                         assert_eq!(marker(&controlled, object), marker(&normal, object));
                     }
                     let stream = |pdf: &Pdf| {
-                        pdf.xref().get::<Stream<'_>>(ObjectIdentifier::new(4, 0)).map(|s| {
-                            s.decoded().map(|bytes| bytes.into_owned()).map_err(|e| format!("{e:?}"))
-                        })
+                        pdf.xref()
+                            .get::<Stream<'_>>(ObjectIdentifier::new(4, 0))
+                            .map(|s| s.decoded().map(|bytes| bytes.into_owned()).map_err(|e| format!("{e:?}")))
                     };
                     assert_eq!(stream(&controlled), stream(&normal));
                 }

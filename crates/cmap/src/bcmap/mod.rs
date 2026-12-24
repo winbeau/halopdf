@@ -14,8 +14,7 @@ pub use embedded::load_embedded;
 
 use crate::bcmap::embedded::BUNDLE;
 use crate::{
-    BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CodespaceRange, Metadata,
-    PartitionedRanges, Range, WritingMode, parse,
+    BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CodespaceRange, Metadata, PartitionedRanges, Range, WritingMode, parse,
 };
 use huffman::HuffmanTable;
 use reader::Reader;
@@ -48,11 +47,7 @@ const SEGMENT_BF_SINGLE_4U: u8 = 0x14;
 const SEGMENT_BF_RANGE_1U: u8 = 0x15;
 const SEGMENT_BF_RANGE_2U: u8 = 0x16;
 
-pub(crate) fn parse<'a>(
-    data: &[u8],
-    get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]> + Clone + 'a,
-    depth: u32,
-) -> Option<CMap> {
+pub(crate) fn parse<'a>(data: &[u8], get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]> + Clone + 'a, depth: u32) -> Option<CMap> {
     // While in theory we can assume that all binary cmaps are valid, it can
     // of course happen that an invalid one has been passed from outside, so
     // we still need to do proper validation.
@@ -101,10 +96,7 @@ pub(crate) fn parse<'a>(
                 r.read_u8()?;
                 let supplement = r.read_u16()? as i32;
 
-                character_collection = Some(CharacterCollection {
-                    family: CidFamily::from_registry_ordering(&registry, &ordering),
-                    supplement,
-                });
+                character_collection = Some(CharacterCollection { family: CidFamily::from_registry_ordering(&registry, &ordering), supplement });
             }
             SEGMENT_USECMAP => {
                 let base_data = get_cmap(CMapName::from_bytes(payload))?;
@@ -112,11 +104,7 @@ pub(crate) fn parse<'a>(
                 // PdfCraft patch: a binary `usecmap` counts against the nesting limit as a text
                 // one does; passing the same depth let a self-referencing CMap recurse until the
                 // stack overflowed.
-                base = Some(Box::new(parse::parse_inner(
-                    base_data,
-                    get_cmap.clone(),
-                    depth + 1,
-                )?));
+                base = Some(Box::new(parse::parse_inner(base_data, get_cmap.clone(), depth + 1)?));
             }
             SEGMENT_WMODE => {
                 writing_mode = match payload.first()? {
@@ -140,34 +128,16 @@ pub(crate) fn parse<'a>(
                 parse_cid_segment(payload, &mut cid_ranges, bw, delta_table, None)?;
             }
             SEGMENT_BF_RANGE_VARIABLE => {
-                parse_bf_segment(
-                    payload,
-                    &mut bf_entries,
-                    delta_table,
-                    Some(count_table),
-                    None,
-                )?;
+                parse_bf_segment(payload, &mut bf_entries, delta_table, Some(count_table), None)?;
             }
             SEGMENT_BF_SINGLE_VARIABLE => {
                 parse_bf_segment(payload, &mut bf_entries, delta_table, None, None)?;
             }
             SEGMENT_BF_RANGE_1U => {
-                parse_bf_segment(
-                    payload,
-                    &mut bf_entries,
-                    delta_table,
-                    Some(count_table),
-                    Some(1),
-                )?;
+                parse_bf_segment(payload, &mut bf_entries, delta_table, Some(count_table), Some(1))?;
             }
             SEGMENT_BF_RANGE_2U => {
-                parse_bf_segment(
-                    payload,
-                    &mut bf_entries,
-                    delta_table,
-                    Some(count_table),
-                    Some(2),
-                )?;
+                parse_bf_segment(payload, &mut bf_entries, delta_table, Some(count_table), Some(2))?;
             }
             SEGMENT_BF_SINGLE_1U => {
                 parse_bf_segment(payload, &mut bf_entries, delta_table, None, Some(1))?;
@@ -192,11 +162,7 @@ pub(crate) fn parse<'a>(
     bf_entries.sort_by(|a, b| a.range.start.cmp(&b.range.start));
 
     Some(CMap {
-        metadata: Metadata {
-            character_collection,
-            name: cmap_name,
-            writing_mode,
-        },
+        metadata: Metadata { character_collection, name: cmap_name, writing_mode },
         _codespace_ranges,
         cid_ranges,
         notdef_ranges,
@@ -214,11 +180,7 @@ fn parse_codespace(payload: &[u8], ranges: &mut Vec<CodespaceRange>) -> Option<(
         let low = r.read_n_bytes(bw)?;
         let high = r.read_n_bytes(bw)?;
 
-        ranges.push(CodespaceRange {
-            number_bytes: bw as u8,
-            low,
-            high,
-        });
+        ranges.push(CodespaceRange { number_bytes: bw as u8, low, high });
     }
 
     Some(())
@@ -234,13 +196,7 @@ fn parse_notdef(payload: &[u8], ranges: &mut PartitionedRanges) -> Option<()> {
         let end = r.read_n_bytes(bw)?;
         let cid = r.read_u16()? as u32;
 
-        ranges.push(
-            bw,
-            CidRange {
-                range: Range { start, end },
-                cid_start: cid,
-            },
-        );
+        ranges.push(bw, CidRange { range: Range { start, end }, cid_start: cid });
     }
 
     Some(())
@@ -309,37 +265,15 @@ fn parse_cid_segment(
         // need to add one when reconstructing them.
 
         // Reconstruct start code.
-        let start = if let Some(pe) = prev_end {
-            pe + 1 + deltas[i]
-        } else {
-            deltas[i]
-        };
+        let start = if let Some(pe) = prev_end { pe + 1 + deltas[i] } else { deltas[i] };
 
         // Reconstruct end code.
-        let end = if is_range {
-            start + counts[i] + 1
-        } else {
-            start
-        };
+        let end = if is_range { start + counts[i] + 1 } else { start };
 
         // CID 0 means it's consecutive to the last seen CID, plus 1.
-        let cid = if raw_cid == 0 {
-            if let Some(pc) = prev_cid {
-                pc + prev_range_len + 1
-            } else {
-                0
-            }
-        } else {
-            raw_cid as u32
-        };
+        let cid = if raw_cid == 0 { if let Some(pc) = prev_cid { pc + prev_range_len + 1 } else { 0 } } else { raw_cid as u32 };
 
-        ranges.push(
-            byte_width,
-            CidRange {
-                range: Range { start, end },
-                cid_start: cid,
-            },
-        );
+        ranges.push(byte_width, CidRange { range: Range { start, end }, cid_start: cid });
 
         prev_end = Some(end);
         prev_cid = Some(cid);
@@ -395,17 +329,9 @@ fn parse_bf_segment(
             dst_base.push(r.read_u16()?);
         }
 
-        let start = if let Some(pe) = prev_end {
-            pe + 1 + deltas[i]
-        } else {
-            deltas[i]
-        };
+        let start = if let Some(pe) = prev_end { pe + 1 + deltas[i] } else { deltas[i] };
 
-        let end = if is_range {
-            start + counts[i] + 1
-        } else {
-            start
-        };
+        let end = if is_range { start + counts[i] + 1 } else { start };
 
         entries.push(BfRange {
             range: Range { start, end },

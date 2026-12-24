@@ -22,11 +22,7 @@ impl Default for Cache {
 
 impl Cache {
     pub(crate) fn new() -> Self {
-        Self(
-            Arc::new(Mutex::new(HashMap::new())),
-            Arc::default(),
-            Arc::default(),
-        )
+        Self(Arc::new(Mutex::new(HashMap::new())), Arc::default(), Arc::default())
     }
 
     /// PdfCraft patch (48): count one ICC profile read, the colour space of an `/ICCBased`
@@ -51,28 +47,17 @@ impl Cache {
         self.2.load(Ordering::Relaxed)
     }
 
-    pub(crate) fn get_or_insert_with<T: Clone + Send + Sync + 'static>(
-        &self,
-        id: u128,
-        f: impl FnOnce() -> Option<T>,
-    ) -> Option<T> {
+    pub(crate) fn get_or_insert_with<T: Clone + Send + Sync + 'static>(&self, id: u128, f: impl FnOnce() -> Option<T>) -> Option<T> {
         let mut locked = self.0.lock().unwrap();
 
         // We can't use `get_or_insert_with` here, because if the closure makes another access to the
         // cache, we end up with a deadlock.
         match locked.entry(id) {
-            Entry::Occupied(o) => o
-                .get()
-                .as_ref()
-                .and_then(|val| val.downcast_ref::<T>().cloned()),
+            Entry::Occupied(o) => o.get().as_ref().and_then(|val| val.downcast_ref::<T>().cloned()),
             Entry::Vacant(_) => {
                 drop(locked);
                 let val = f();
-                self.0.lock().unwrap().insert(
-                    id,
-                    val.clone()
-                        .map(|val| Box::new(val) as Box<dyn Any + Send + Sync>),
-                );
+                self.0.lock().unwrap().insert(id, val.clone().map(|val| Box::new(val) as Box<dyn Any + Send + Sync>));
 
                 val
             }
@@ -184,13 +169,9 @@ fn warning_bit(warning: InterpreterWarning) -> u8 {
 
 /// PdfCraft patch (91): the warnings in a set of [`warning_bit`] flags.
 fn warnings_in(bits: u8) -> impl Iterator<Item = InterpreterWarning> {
-    [
-        InterpreterWarning::UnsupportedFont,
-        InterpreterWarning::ImageDecodeFailure,
-        InterpreterWarning::ContentTruncated,
-    ]
-    .into_iter()
-    .filter(move |warning| bits & warning_bit(*warning) != 0)
+    [InterpreterWarning::UnsupportedFont, InterpreterWarning::ImageDecodeFailure, InterpreterWarning::ContentTruncated]
+        .into_iter()
+        .filter(move |warning| bits & warning_bit(*warning) != 0)
 }
 
 #[derive(Default)]
@@ -205,10 +186,7 @@ struct DecodedImageCacheInner {
 
 impl DecodedImageCache {
     pub(crate) fn new() -> Self {
-        Self {
-            inner: Arc::new(Mutex::new(DecodedImageCacheInner::default())),
-            preview: false,
-        }
+        Self { inner: Arc::new(Mutex::new(DecodedImageCacheInner::default())), preview: false }
     }
 
     /// PdfCraft patch (32): how many decodes the cache was asked to keep (its misses), for
@@ -220,18 +198,12 @@ impl DecodedImageCache {
     /// PdfCraft patch (82): how many of [`Self::decodes`] were of soft masks and `/Mask` images,
     /// for tests. 0 when the lock is poisoned.
     pub(crate) fn mask_decodes(&self) -> usize {
-        self.inner
-            .lock()
-            .map(|locked| locked.mask_decodes)
-            .unwrap_or(0)
+        self.inner.lock().map(|locked| locked.mask_decodes).unwrap_or(0)
     }
 
     /// The same cache, for a preview (`true`) or a final render.
     pub(crate) fn for_render(&self, preview: bool) -> Self {
-        Self {
-            inner: self.inner.clone(),
-            preview,
-        }
+        Self { inner: self.inner.clone(), preview }
     }
 
     /// The decoded image for `key`, from the cache or from `f`, which decodes reporting its
@@ -420,14 +392,7 @@ impl<T: CacheKey> CacheKey for MaybeRef<T> {
 impl CacheKey for Affine {
     fn cache_key(&self) -> u128 {
         let c = self.as_coeffs();
-        hash128(&[
-            c[0].to_bits(),
-            c[1].to_bits(),
-            c[2].to_bits(),
-            c[3].to_bits(),
-            c[4].to_bits(),
-            c[5].to_bits(),
-        ])
+        hash128(&[c[0].to_bits(), c[1].to_bits(), c[2].to_bits(), c[3].to_bits(), c[4].to_bits(), c[5].to_bits()])
     }
 }
 

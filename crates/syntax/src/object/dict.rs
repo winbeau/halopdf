@@ -65,16 +65,12 @@ impl<'a> Dict<'a> {
 
     /// Checks whether the dictionary contains an entry with a specific key.
     pub fn contains_key(&self, key: impl AsRef<[u8]>) -> bool {
-        self.offsets()
-            .is_some_and(|offsets| offsets.contains_key(key.as_ref()))
+        self.offsets().is_some_and(|offsets| offsets.contains_key(key.as_ref()))
     }
 
     /// Returns the entry of a key as a specific object, or try to resolve it in case it's
     /// an object reference.
-    #[allow(
-        private_bounds,
-        reason = "users shouldn't be able to implement `ObjectLike` for custom objects."
-    )]
+    #[allow(private_bounds, reason = "users shouldn't be able to implement `ObjectLike` for custom objects.")]
     pub fn get<T>(&self, key: impl AsRef<[u8]>) -> Option<T>
     where
         T: ObjectLike<'a>,
@@ -91,9 +87,7 @@ impl<'a> Dict<'a> {
 
     /// Returns an iterator over all keys in the dictionary.
     pub fn keys(&self) -> impl Iterator<Item = Name<'a>> + '_ {
-        self.offsets()
-            .into_iter()
-            .flat_map(|offsets| offsets.keys().cloned())
+        self.offsets().into_iter().flat_map(|offsets| offsets.keys().cloned())
     }
 
     /// An iterator over all entries in the dictionary, sorted by key.
@@ -142,11 +136,7 @@ impl<'a> Dict<'a> {
                 // context. Keep the same parser, including duplicate-key and repair rules.
                 let mut offsets = new_offsets();
                 let mut reader = Reader::new(repr.data);
-                let (start, end): (Option<&[u8]>, &[u8]) = if repr.inline {
-                    (None, b"ID")
-                } else {
-                    (Some(b"<<"), b">>")
-                };
+                let (start, end): (Option<&[u8]>, &[u8]) = if repr.inline { (None, b"ID") } else { (Some(b"<<"), b">>") };
                 let _ = parse_dict_with(&mut reader, &repr.ctx, start, end, |name, offset, _| {
                     offsets.insert(name.into_owned(), offset);
                     Some(())
@@ -168,9 +158,7 @@ impl Debug for Dict<'_> {
                 r.jump(*val);
                 // PdfCraft patch (46): an entry no object is read from is left out, as in
                 // `entries`, instead of unwrapping the failed read.
-                if let Some(value) =
-                    r.read_with_context::<MaybeRef<Object<'_>>>(&ReaderContext::dummy())
-                {
+                if let Some(value) = r.read_with_context::<MaybeRef<Object<'_>>>(&ReaderContext::dummy()) {
                     debug_struct.field(&format!("{:?}", key.as_str()), &value);
                 }
             }
@@ -248,48 +236,25 @@ pub(crate) struct DictCache {
 
 impl DictCache {
     fn get(&self, data: &[u8]) -> Option<Arc<CachedDict>> {
-        self.entries
-            .get(&(data.as_ptr() as usize))
-            .filter(|cached| data.starts_with(&cached.data))
-            .cloned()
+        self.entries.get(&(data.as_ptr() as usize)).filter(|cached| data.starts_with(&cached.data)).cloned()
     }
 
     fn insert(&mut self, data: &[u8], offsets: SharedIndex) {
         const MAX_BYTES: usize = 8 << 20;
         if self.entries.len() < 256 && data.len() <= MAX_BYTES.saturating_sub(self.bytes) {
             self.bytes += data.len();
-            self.entries.insert(
-                data.as_ptr() as usize,
-                Arc::new(CachedDict {
-                    data: data.into(),
-                    offsets,
-                }),
-            );
+            self.entries.insert(data.as_ptr() as usize, Arc::new(CachedDict { data: data.into(), offsets }));
         }
     }
 }
 
-fn read_inner<'a>(
-    r: &mut Reader<'a>,
-    ctx: &ReaderContext<'a>,
-    start_tag: Option<&[u8]>,
-    end_tag: &[u8],
-) -> Option<Dict<'a>> {
+fn read_inner<'a>(r: &mut Reader<'a>, ctx: &ReaderContext<'a>, start_tag: Option<&[u8]>, end_tag: &[u8]) -> Option<Dict<'a>> {
     let cacheable = start_tag.is_some() && !ctx.in_content_stream();
     if cacheable {
         let tail = r.tail()?;
-        if let Some(cached) = ctx
-            .xref()
-            .with_dict_cache(|cache| cache.get(tail))
-            .flatten()
-        {
+        if let Some(cached) = ctx.xref().with_dict_cache(|cache| cache.get(tail)).flatten() {
             let data = r.read_bytes(cached.data.len())?;
-            return Some(Dict(Inner::Some(Arc::new(Repr {
-                data,
-                offsets: cached.offsets.clone(),
-                inline: false,
-                ctx: ctx.clone(),
-            }))));
+            return Some(Dict(Inner::Some(Arc::new(Repr { data, offsets: cached.offsets.clone(), inline: false, ctx: ctx.clone() }))));
         }
     }
     let mut offsets = Some(new_offsets());
@@ -318,15 +283,9 @@ fn read_inner<'a>(
     // Repair may read objects through the current reference context; only cache the
     // context-independent validating path. Inline/content dictionaries stay uncached.
     if cacheable && !repaired && data.len() >= 1024 {
-        ctx.xref()
-            .with_dict_cache(|cache| cache.insert(data, index.clone()));
+        ctx.xref().with_dict_cache(|cache| cache.insert(data, index.clone()));
     }
-    Some(Dict(Inner::Some(Arc::new(Repr {
-        data,
-        offsets: index,
-        inline: start_tag.is_none(),
-        ctx: ctx.clone(),
-    }))))
+    Some(Dict(Inner::Some(Arc::new(Repr { data, offsets: index, inline: start_tag.is_none(), ctx: ctx.clone() }))))
 }
 
 pub(crate) struct DictProbe<'a> {
@@ -338,12 +297,7 @@ pub(crate) struct DictProbe<'a> {
 // We use that method during fallback xref parsing, so that we can search for
 // the dictionaries we need without allocating the whole hash map.
 // If the above TODOs are ever resolved, we can probably remove this method.
-pub(crate) fn probe_dict<'a>(
-    r: &mut Reader<'a>,
-    ctx: &ReaderContext<'a>,
-    start_tag: Option<&[u8]>,
-    end_tag: &[u8],
-) -> Option<DictProbe<'a>> {
+pub(crate) fn probe_dict<'a>(r: &mut Reader<'a>, ctx: &ReaderContext<'a>, start_tag: Option<&[u8]>, end_tag: &[u8]) -> Option<DictProbe<'a>> {
     let mut has_root = false;
     let mut has_type = false;
 
@@ -364,11 +318,7 @@ pub(crate) fn probe_dict<'a>(
         },
     )?;
 
-    Some(DictProbe {
-        data,
-        has_root,
-        has_type,
-    })
+    Some(DictProbe { data, has_root, has_type })
 }
 
 // PdfCraft patch: an object where a key belongs is read, not skipped, so a dictionary
@@ -514,44 +464,26 @@ mod lazy_index_tests {
     fn large_indexes_are_deferred_and_clones_share_the_result() {
         let data = format!("<< {} >>", entries());
         let dict = Dict::from_bytes(data.as_bytes()).unwrap();
-        let Inner::Some(repr) = &dict.0 else {
-            panic!("nonempty")
-        };
+        let Inner::Some(repr) = &dict.0 else { panic!("nonempty") };
         assert!(repr.offsets.get().is_none());
         let cloned = dict.clone();
         assert_eq!(cloned.get::<i32>(b"Key99"), Some(123));
         assert!(repr.offsets.get().is_some());
         assert_eq!(dict.len(), 104);
         assert_eq!(dict.get::<i32>(b"Escaped"), Some(7));
-        assert_eq!(
-            dict.get::<i32>(b"ThisNameIsLongerThanTheInlineNameBuffer"),
-            Some(9)
-        );
+        assert_eq!(dict.get::<i32>(b"ThisNameIsLongerThanTheInlineNameBuffer"), Some(9));
         assert!(dict.contains_key(b"Nil"));
         assert!(!dict.contains_key(b"Missing"));
-        assert_eq!(
-            dict.get::<Dict<'_>>(b"Nested")
-                .unwrap()
-                .get::<Array<'_>>(b"N")
-                .unwrap()
-                .iter::<i32>()
-                .collect::<Vec<_>>(),
-            [1, 2, 3]
-        );
+        assert_eq!(dict.get::<Dict<'_>>(b"Nested").unwrap().get::<Array<'_>>(b"N").unwrap().iter::<i32>().collect::<Vec<_>>(), [1, 2, 3]);
         assert_eq!(dict.keys().count(), dict.len());
         assert_eq!(dict.entries().count(), dict.len());
-        assert!(core::ptr::eq(
-            dict.offsets().unwrap(),
-            cloned.offsets().unwrap()
-        ));
+        assert!(core::ptr::eq(dict.offsets().unwrap(), cloned.offsets().unwrap()));
     }
 
     #[test]
     fn small_indexes_stay_eager_and_large_inline_dicts_work() {
         let dict = Dict::from_bytes(b"<< /Key 42 >>").unwrap();
-        let Inner::Some(repr) = &dict.0 else {
-            panic!("nonempty")
-        };
+        let Inner::Some(repr) = &dict.0 else { panic!("nonempty") };
         assert!(repr.offsets.get().is_some());
         assert_eq!(dict.get::<i32>(b"Key"), Some(42));
         let data = format!("{} ID", entries());
@@ -574,21 +506,9 @@ mod lazy_index_tests {
             entries()
         );
         let pdf = crate::Pdf::new(data.into_bytes()).unwrap();
-        let a = pdf
-            .xref()
-            .get::<Dict<'_>>(ObjectIdentifier::new(5, 0))
-            .unwrap()
-            .get::<Dict<'_>>(b"XObject")
-            .unwrap();
-        let b = pdf
-            .xref()
-            .get::<Dict<'_>>(ObjectIdentifier::new(5, 0))
-            .unwrap()
-            .get::<Dict<'_>>(b"XObject")
-            .unwrap();
-        let (Inner::Some(a_repr), Inner::Some(b_repr)) = (&a.0, &b.0) else {
-            panic!("nonempty")
-        };
+        let a = pdf.xref().get::<Dict<'_>>(ObjectIdentifier::new(5, 0)).unwrap().get::<Dict<'_>>(b"XObject").unwrap();
+        let b = pdf.xref().get::<Dict<'_>>(ObjectIdentifier::new(5, 0)).unwrap().get::<Dict<'_>>(b"XObject").unwrap();
+        let (Inner::Some(a_repr), Inner::Some(b_repr)) = (&a.0, &b.0) else { panic!("nonempty") };
         assert!(Arc::ptr_eq(&a_repr.offsets, &b_repr.offsets));
         assert_eq!(a.obj_id(), Some(ObjectIdentifier::new(5, 0)));
         assert_eq!(a.get::<i32>(b"Key99"), Some(123));
@@ -605,9 +525,7 @@ mod lazy_index_tests {
         assert!(cache.get(&data[..data.len() - 1]).is_none());
         data[3] = b'Z';
         assert!(cache.get(&data).is_none());
-        let buffers: Vec<_> = (0..300)
-            .map(|i| format!("<< /Key{i} 1 >>").into_bytes())
-            .collect();
+        let buffers: Vec<_> = (0..300).map(|i| format!("<< /Key{i} 1 >>").into_bytes()).collect();
         for data in &buffers {
             cache.insert(data, Arc::new(OnceLock::new()));
         }
@@ -1332,31 +1250,14 @@ mod tests {
                 >>
 >>";
 
-        let dict = Reader::new(data.as_bytes())
-            .read_with_context::<Dict<'_>>(&ReaderContext::dummy())
-            .unwrap();
+        let dict = Reader::new(data.as_bytes()).read_with_context::<Dict<'_>>(&ReaderContext::dummy()).unwrap();
         assert_eq!(dict.len(), 6);
         assert!(dict.get::<Name<'_>>(Name::new_unescaped(b"Type")).is_some());
-        assert!(
-            dict.get::<Name<'_>>(Name::new_unescaped(b"Subtype"))
-                .is_some()
-        );
-        assert!(
-            dict.get::<Number>(Name::new_unescaped(b"Version"))
-                .is_some()
-        );
-        assert!(
-            dict.get::<i32>(Name::new_unescaped(b"IntegerItem"))
-                .is_some()
-        );
-        assert!(
-            dict.get::<string::String<'_>>(Name::new_unescaped(b"StringItem"))
-                .is_some()
-        );
-        assert!(
-            dict.get::<Dict<'_>>(Name::new_unescaped(b"Subdictionary"))
-                .is_some()
-        );
+        assert!(dict.get::<Name<'_>>(Name::new_unescaped(b"Subtype")).is_some());
+        assert!(dict.get::<Number>(Name::new_unescaped(b"Version")).is_some());
+        assert!(dict.get::<i32>(Name::new_unescaped(b"IntegerItem")).is_some());
+        assert!(dict.get::<string::String<'_>>(Name::new_unescaped(b"StringItem")).is_some());
+        assert!(dict.get::<Dict<'_>>(Name::new_unescaped(b"Subdictionary")).is_some());
     }
 
     #[test]
@@ -1379,9 +1280,7 @@ mod tests {
     fn inline_dict() {
         let dict_data = b"/W 17 /H 17 /CS /RGB /BPC 8 /F [ /A85 /LZW ] ID ";
 
-        let dict = Reader::new(&dict_data[..])
-            .read_with_context::<InlineImageDict<'_>>(&ReaderContext::dummy())
-            .unwrap();
+        let dict = Reader::new(&dict_data[..]).read_with_context::<InlineImageDict<'_>>(&ReaderContext::dummy()).unwrap();
 
         assert_eq!(dict.get_dict().len(), 5);
     }
@@ -1421,29 +1320,18 @@ mod tests {
 
     #[test]
     fn dict_with_unreadable_value() {
-        for bytes in [
-            b"<< /A false /B /#zz /C true >>".as_slice(),
-            b"<< /A false /B 12-.5 /C true >>",
-            b"<< /A false /B << /Length 3 >> stream /C true >>",
-        ] {
+        for bytes in
+            [b"<< /A false /B /#zz /C true >>".as_slice(), b"<< /A false /B 12-.5 /C true >>", b"<< /A false /B << /Length 3 >> stream /C true >>"]
+        {
             let dict = Dict::from_bytes(bytes).unwrap();
             assert_eq!(dict.keys().count(), 3);
             let entries = dict.entries().collect::<Vec<_>>();
             assert_eq!(entries.len(), 2);
             assert_eq!(entries[0].0.as_str(), "A");
-            assert!(matches!(
-                entries[0].1,
-                MaybeRef::NotRef(Object::Boolean(false))
-            ));
+            assert!(matches!(entries[0].1, MaybeRef::NotRef(Object::Boolean(false))));
             assert_eq!(entries[1].0.as_str(), "C");
-            assert!(matches!(
-                entries[1].1,
-                MaybeRef::NotRef(Object::Boolean(true))
-            ));
-            assert_eq!(
-                alloc::format!("{dict:?}"),
-                "Dict { \"A\": Boolean(false), \"C\": Boolean(true) }"
-            );
+            assert!(matches!(entries[1].1, MaybeRef::NotRef(Object::Boolean(true))));
+            assert_eq!(alloc::format!("{dict:?}"), "Dict { \"A\": Boolean(false), \"C\": Boolean(true) }");
         }
     }
 }

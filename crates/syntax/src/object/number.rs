@@ -270,9 +270,7 @@ macro_rules! int_num {
 
         impl<'a> Readable<'a> for $i {
             fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<$i> {
-                r.read::<Number>(ctx)
-                    .map(|n| n.as_i64())
-                    .and_then(|n| n.try_into().ok())
+                r.read::<Number>(ctx).map(|n| n.as_i64()).and_then(|n| n.try_into().ok())
             }
         }
 
@@ -306,8 +304,7 @@ impl Skippable for f32 {
 
 impl Readable<'_> for f32 {
     fn read(r: &mut Reader<'_>, _: &ReaderContext<'_>) -> Option<Self> {
-        r.read_without_context::<Number>()
-            .map(|n| n.as_f64() as Self)
+        r.read_without_context::<Number>().map(|n| n.as_f64() as Self)
     }
 }
 
@@ -421,243 +418,125 @@ mod tests {
 
     #[test]
     fn int_1() {
-        assert_eq!(
-            Reader::new("0".as_bytes())
-                .read_without_context::<i32>()
-                .unwrap(),
-            0
-        );
+        assert_eq!(Reader::new("0".as_bytes()).read_without_context::<i32>().unwrap(), 0);
     }
 
     #[test]
     fn int_3() {
-        assert_eq!(
-            Reader::new("+32".as_bytes())
-                .read_without_context::<i32>()
-                .unwrap(),
-            32
-        );
+        assert_eq!(Reader::new("+32".as_bytes()).read_without_context::<i32>().unwrap(), 32);
     }
 
     #[test]
     fn int_4() {
-        assert_eq!(
-            Reader::new("-32".as_bytes())
-                .read_without_context::<i32>()
-                .unwrap(),
-            -32
-        );
+        assert_eq!(Reader::new("-32".as_bytes()).read_without_context::<i32>().unwrap(), -32);
     }
 
     #[test]
     fn int_6() {
-        assert_eq!(
-            Reader::new("98349".as_bytes())
-                .read_without_context::<i32>()
-                .unwrap(),
-            98349
-        );
+        assert_eq!(Reader::new("98349".as_bytes()).read_without_context::<i32>().unwrap(), 98349);
     }
 
     #[test]
     fn int_7() {
-        assert_eq!(
-            Reader::new("003245".as_bytes())
-                .read_without_context::<i32>()
-                .unwrap(),
-            3245
-        );
+        assert_eq!(Reader::new("003245".as_bytes()).read_without_context::<i32>().unwrap(), 3245);
     }
 
     #[test]
     fn int_min_does_not_panic() {
-        assert_eq!(
-            Reader::new("-9223372036854775808".as_bytes())
-                .read_without_context::<i64>()
-                .unwrap(),
-            i64::MIN
-        );
+        assert_eq!(Reader::new("-9223372036854775808".as_bytes()).read_without_context::<i64>().unwrap(), i64::MIN);
     }
 
     #[test]
     fn real_1() {
-        assert_eq!(
-            Reader::new("3".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            3.0
-        );
+        assert_eq!(Reader::new("3".as_bytes()).read_without_context::<f32>().unwrap(), 3.0);
     }
 
     #[test]
     fn real_3() {
-        assert_eq!(
-            Reader::new("+32".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            32.0
-        );
+        assert_eq!(Reader::new("+32".as_bytes()).read_without_context::<f32>().unwrap(), 32.0);
     }
 
     #[test]
     fn real_4() {
-        assert_eq!(
-            Reader::new("-32".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            -32.0
-        );
+        assert_eq!(Reader::new("-32".as_bytes()).read_without_context::<f32>().unwrap(), -32.0);
     }
 
     #[test]
     fn real_5() {
-        assert_eq!(
-            Reader::new("-32.01".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            -32.01
-        );
+        assert_eq!(Reader::new("-32.01".as_bytes()).read_without_context::<f32>().unwrap(), -32.01);
     }
 
     #[test]
     fn real_6() {
-        assert_eq!(
-            Reader::new("-.345".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            -0.345
-        );
+        assert_eq!(Reader::new("-.345".as_bytes()).read_without_context::<f32>().unwrap(), -0.345);
     }
 
     #[test]
     fn real_7() {
-        assert_eq!(
-            Reader::new("-.00143".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            -0.00143
-        );
+        assert_eq!(Reader::new("-.00143".as_bytes()).read_without_context::<f32>().unwrap(), -0.00143);
     }
 
     #[test]
     fn real_8() {
-        assert_eq!(
-            Reader::new("-12.0013".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            -12.0013
-        );
+        assert_eq!(Reader::new("-12.0013".as_bytes()).read_without_context::<f32>().unwrap(), -12.0013);
     }
 
     #[test]
     fn real_9() {
-        assert_eq!(
-            Reader::new("98349.432534".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            98_349.43
-        );
+        assert_eq!(Reader::new("98349.432534".as_bytes()).read_without_context::<f32>().unwrap(), 98_349.43);
     }
 
     #[test]
     fn real_10() {
-        assert_eq!(
-            Reader::new("-34534656.34".as_bytes())
-                .read_without_context::<f32>()
-                .unwrap(),
-            -34534656.34
-        );
+        assert_eq!(Reader::new("-34534656.34".as_bytes()).read_without_context::<f32>().unwrap(), -34534656.34);
     }
 
     #[test]
     fn real_failing() {
-        assert!(
-            Reader::new("+abc".as_bytes())
-                .read_without_context::<f32>()
-                .is_none()
-        );
+        assert!(Reader::new("+abc".as_bytes()).read_without_context::<f32>().is_none());
     }
 
     #[test]
     fn number_1() {
-        assert_eq!(
-            Reader::new("+32".as_bytes())
-                .read_without_context::<Number>()
-                .unwrap()
-                .as_f64() as f32,
-            32.0
-        );
+        assert_eq!(Reader::new("+32".as_bytes()).read_without_context::<Number>().unwrap().as_f64() as f32, 32.0);
     }
 
     #[test]
     fn number_2() {
-        assert_eq!(
-            Reader::new("-32.01".as_bytes())
-                .read_without_context::<Number>()
-                .unwrap()
-                .as_f64() as f32,
-            -32.01
-        );
+        assert_eq!(Reader::new("-32.01".as_bytes()).read_without_context::<Number>().unwrap().as_f64() as f32, -32.01);
     }
 
     #[test]
     fn number_3() {
-        assert_eq!(
-            Reader::new("-.345".as_bytes())
-                .read_without_context::<Number>()
-                .unwrap()
-                .as_f64() as f32,
-            -0.345
-        );
+        assert_eq!(Reader::new("-.345".as_bytes()).read_without_context::<Number>().unwrap().as_f64() as f32, -0.345);
     }
 
     #[test]
     fn large_number() {
-        assert_eq!(
-            Reader::new("38359922".as_bytes())
-                .read_without_context::<Number>()
-                .unwrap()
-                .as_i64(),
-            38359922
-        );
+        assert_eq!(Reader::new("38359922".as_bytes()).read_without_context::<Number>().unwrap().as_i64(), 38359922);
     }
 
     #[test]
     fn large_number_2() {
-        assert_eq!(
-            Reader::new("4294966260".as_bytes())
-                .read_without_context::<u32>()
-                .unwrap(),
-            4294966260
-        );
+        assert_eq!(Reader::new("4294966260".as_bytes()).read_without_context::<u32>().unwrap(), 4294966260);
     }
 
     #[test]
     fn high_precision_float_does_not_overflow_mantissa() {
-        let num1 = Reader::new("3874.9606299212600788".as_bytes())
-            .read_without_context::<f64>()
-            .unwrap();
+        let num1 = Reader::new("3874.9606299212600788".as_bytes()).read_without_context::<f64>().unwrap();
         assert!((num1 - 3874.96062992126).abs() < 1e-6, "got {num1}");
 
-        let num2 = Reader::new("5493.5433070866147318".as_bytes())
-            .read_without_context::<f64>()
-            .unwrap();
+        let num2 = Reader::new("5493.5433070866147318".as_bytes()).read_without_context::<f64>().unwrap();
         assert!((num2 - 5493.543307086615).abs() < 1e-6, "got {num2}");
 
         // Verify extreme fractional precision (50 decimal places) truncates safely
-        let num3 = Reader::new("0.12345678901234567890123456789012345678901234567890".as_bytes())
-            .read_without_context::<f64>()
-            .unwrap();
+        let num3 = Reader::new("0.12345678901234567890123456789012345678901234567890".as_bytes()).read_without_context::<f64>().unwrap();
         assert!((num3 - 0.12345678901234568).abs() < 1e-15, "got {num3}");
 
         // Integer digits past `u64` scale the value instead of being dropped.
-        let num4 = Reader::new("123456789012345678901.5".as_bytes())
-            .read_without_context::<f64>()
-            .unwrap();
+        let num4 = Reader::new("123456789012345678901.5".as_bytes()).read_without_context::<f64>().unwrap();
         assert!((num4 / 1.2345678901234568e20 - 1.0).abs() < 1e-12, "got {num4}");
-        let num5 = Reader::new("-123456789012345678901".as_bytes())
-            .read_without_context::<f64>()
-            .unwrap();
+        let num5 = Reader::new("-123456789012345678901".as_bytes()).read_without_context::<f64>().unwrap();
         assert!((num5 / -1.2345678901234568e20 - 1.0).abs() < 1e-12, "got {num5}");
         // Hundreds of digits stay finite.
         let huge = "9".repeat(400);

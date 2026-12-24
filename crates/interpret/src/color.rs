@@ -11,10 +11,7 @@ use halopdf_syntax::object::Object;
 use halopdf_syntax::object::Stream;
 use halopdf_syntax::object::dict::keys::*;
 use halopdf_syntax::page::Resources;
-use moxcms::{
-    ColorProfile, DataColorSpace, Layout, ProfileText, RenderingIntent, Transform8BitExecutor,
-    TransformF32Executor, TransformOptions,
-};
+use moxcms::{ColorProfile, DataColorSpace, Layout, ProfileText, RenderingIntent, Transform8BitExecutor, TransformF32Executor, TransformOptions};
 use smallvec::{SmallVec, ToSmallVec, smallvec};
 use std::borrow::Cow;
 use std::cell::OnceCell;
@@ -205,10 +202,7 @@ impl ColorSpaceType {
                     // a page could build a chain past the limit on spaces already read.
                     let read = || {
                         let data = icc_stream.raw_data();
-                        let content = IccProfileKey::Content {
-                            dict: icc_stream.cache_key(),
-                            data: &data,
-                        };
+                        let content = IccProfileKey::Content { dict: icc_stream.cache_key(), data: &data };
                         cache.get_or_insert_with(hash128(&content), || {
                             cache.count_icc_profile_read();
                             let decoded = icc_stream.decoded().ok()?;
@@ -217,31 +211,22 @@ impl ColorSpaceType {
                                 // sRGB. If we ever implement PDF-to-PDF, we probably want to
                                 // let the user pass the native color type and don't make this optimization
                                 // if it's not sRGB.
-                                if icc.is_srgb() {
-                                    Self::DeviceRgb
-                                } else {
-                                    Self::ICCBased(icc)
-                                }
+                                if icc.is_srgb() { Self::DeviceRgb } else { Self::ICCBased(icc) }
                             }))
                         })
                     };
                     let profile = match icc_stream_object(&color_array, &icc_stream) {
-                        Some(object) => {
-                            cache.get_or_insert_with(hash128(&IccProfileKey::Object(object)), read)
-                        }
+                        Some(object) => cache.get_or_insert_with(hash128(&IccProfileKey::Object(object)), read),
                         None => read(),
                     };
-                    return profile?
-                        .or_else(|| {
-                            dict.get::<Object<'_>>(ALTERNATE)
-                                .and_then(|o| Self::new(o, cache, depth + 1))
-                        })
-                        .or_else(|| match dict.get::<u8>(N) {
+                    return profile?.or_else(|| dict.get::<Object<'_>>(ALTERNATE).and_then(|o| Self::new(o, cache, depth + 1))).or_else(
+                        || match dict.get::<u8>(N) {
                             Some(1) => Some(Self::DeviceGray),
                             Some(3) => Some(Self::DeviceRgb),
                             Some(4) => Some(Self::DeviceCmyk),
                             _ => None,
-                        });
+                        },
+                    );
                 }
                 CALCMYK => return Some(Self::DeviceCmyk),
                 CALGRAY => {
@@ -271,10 +256,7 @@ impl ColorSpaceType {
                 PATTERN => {
                     // PdfCraft patch (72): the family is already read. Reading a name here too took
                     // the underlying space when it was a name or a reference.
-                    let cs = iter
-                        .next::<Object<'_>>()
-                        .and_then(|o| ColorSpace::within(o, cache, depth + 1))
-                        .unwrap_or(ColorSpace::device_rgb());
+                    let cs = iter.next::<Object<'_>>().and_then(|o| ColorSpace::within(o, cache, depth + 1)).unwrap_or(ColorSpace::device_rgb());
                     return Some(Self::Pattern(cs));
                 }
                 _ => {
@@ -319,13 +301,9 @@ impl ColorSpace {
     /// handle it (see `Indexed::new`). Every other space is read as by `new`.
     pub(crate) fn new_allowing_tableless(object: Object<'_>, cache: &Cache) -> Option<Self> {
         if let Object::Array(array) = &object
-            && array
-                .flex_iter()
-                .next::<Name<'_>>()
-                .is_some_and(|family| matches!(family.deref(), INDEXED | I))
+            && array.flex_iter().next::<Name<'_>>().is_some_and(|family| matches!(family.deref(), INDEXED | I))
         {
-            return Indexed::new(array, cache, 0, true)
-                .map(|indexed| Self(Arc::new(ColorSpaceType::Indexed(indexed))));
+            return Indexed::new(array, cache, 0, true).map(|indexed| Self(Arc::new(ColorSpaceType::Indexed(indexed))));
         }
         Self::new(object, cache)
     }
@@ -398,11 +376,7 @@ impl ColorSpace {
             ColorSpaceType::ICCBased(i) => smallvec![(0.0, 1.0); i.0.number_components],
             ColorSpaceType::CalGray(_) => smallvec![(0.0, 1.0)],
             ColorSpaceType::CalRgb(_) => smallvec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
-            ColorSpaceType::Lab(l) => smallvec![
-                (0.0, 100.0),
-                (l.range[0], l.range[1]),
-                (l.range[2], l.range[3]),
-            ],
+            ColorSpaceType::Lab(l) => smallvec![(0.0, 100.0), (l.range[0], l.range[1]), (l.range[2], l.range[3]),],
             ColorSpaceType::Indexed(_) => smallvec![(0.0, 2.0_f32.powf(n) - 1.0)],
             ColorSpaceType::Separation(_) => smallvec![(0.0, 1.0)],
             ColorSpaceType::DeviceN(d) => smallvec![(0.0, 1.0); d.num_components as usize],
@@ -413,10 +387,7 @@ impl ColorSpace {
     }
 
     pub(crate) fn inverted_default_decode_arr(&self, n: f32) -> SmallVec<[(f32, f32); 4]> {
-        self.default_decode_arr(n)
-            .iter()
-            .map(|(min, max)| (*max, *min))
-            .collect()
+        self.default_decode_arr(n).iter().map(|(min, max)| (*max, *min)).collect()
     }
 
     /// Get the initial color of the color space.
@@ -471,8 +442,7 @@ impl ColorSpace {
 
     /// Turn the given component values and opacity into an RGBA color.
     pub fn to_rgba(&self, c: &[f32], opacity: f32, manual_scale: bool) -> AlphaColor {
-        self.to_alpha_color(c, opacity, manual_scale)
-            .unwrap_or(AlphaColor::BLACK)
+        self.to_alpha_color(c, opacity, manual_scale).unwrap_or(AlphaColor::BLACK)
     }
 
     /// PdfCraft patch (38): whether this space can be the default colour space of `family`
@@ -509,10 +479,7 @@ impl DeviceFamily {
     pub(crate) fn of_object(object: &Object<'_>) -> Option<Self> {
         match object {
             Object::Name(name) => Self::of_name(name),
-            Object::Array(array) => array
-                .flex_iter()
-                .next::<Name<'_>>()
-                .and_then(|name| Self::of_name(&name)),
+            Object::Array(array) => array.flex_iter().next::<Name<'_>>().and_then(|name| Self::of_name(&name)),
             _ => None,
         }
     }
@@ -573,14 +540,7 @@ pub(crate) struct DefaultColorSpaces<'r, 'a> {
 
 impl<'r, 'a> DefaultColorSpaces<'r, 'a> {
     pub(crate) fn new(resources: &'r Resources<'a>, cache: &Cache, on_plate: bool) -> Self {
-        Self {
-            resources,
-            cache: cache.clone(),
-            on_plate,
-            gray: OnceCell::new(),
-            rgb: OnceCell::new(),
-            cmyk: OnceCell::new(),
-        }
+        Self { resources, cache: cache.clone(), on_plate, gray: OnceCell::new(), rgb: OnceCell::new(), cmyk: OnceCell::new() }
     }
 
     /// The default for `family`, with the cache key of the object it was read from. `None`
@@ -597,13 +557,9 @@ impl<'r, 'a> DefaultColorSpaces<'r, 'a> {
         };
         found
             .get_or_init(|| {
-                let object = self
-                    .resources
-                    .get_color_space(&Name::new_unescaped(family.default_key()))?;
+                let object = self.resources.get_color_space(&Name::new_unescaped(family.default_key()))?;
                 let key = object.cache_key();
-                let space = self
-                    .cache
-                    .get_or_insert_with(key, || ColorSpace::new(object.clone(), &self.cache))?;
+                let space = self.cache.get_or_insert_with(key, || ColorSpace::new(object.clone(), &self.cache))?;
                 space.can_stand_in_for(family).then_some((space, key))
             })
             .clone()
@@ -612,8 +568,7 @@ impl<'r, 'a> DefaultColorSpaces<'r, 'a> {
     /// The colour space content that selects `family` draws in: its default, else the device
     /// space itself.
     pub(crate) fn device(&self, family: DeviceFamily) -> ColorSpace {
-        self.get(family)
-            .map_or_else(|| family.space(), |(space, _)| space)
+        self.get(family).map_or_else(|| family.space(), |(space, _)| space)
     }
 }
 
@@ -622,12 +577,7 @@ impl ToRgb for ColorSpace {
         match self.0.as_ref() {
             ColorSpaceType::DeviceCmyk => {
                 if input.len() == 4 {
-                    let converted = [
-                        f32_to_u8(input[0]),
-                        f32_to_u8(input[1]),
-                        f32_to_u8(input[2]),
-                        f32_to_u8(input[3]),
-                    ];
+                    let converted = [f32_to_u8(input[0]), f32_to_u8(input[1]), f32_to_u8(input[2]), f32_to_u8(input[3])];
                     CMYK_TRANSFORM.convert_u8(&converted, output)
                 } else {
                     let converted = input.iter().copied().map(f32_to_u8).collect::<Vec<_>>();
@@ -731,11 +681,7 @@ impl CalGray {
         let black_point = dict.get::<[f32; 3]>(BLACK_POINT).unwrap_or([0.0, 0.0, 0.0]);
         let gamma = dict.get::<f32>(GAMMA).unwrap_or(1.0);
 
-        Some(Self {
-            white_point,
-            black_point,
-            gamma,
-        })
+        Some(Self { white_point, black_point, gamma })
     }
 }
 
@@ -780,32 +726,19 @@ impl CalRgb {
     fn new(dict: &Dict<'_>) -> Option<Self> {
         let white_point = dict.get::<[f32; 3]>(WHITE_POINT).unwrap_or([1.0, 1.0, 1.0]);
         let black_point = dict.get::<[f32; 3]>(BLACK_POINT).unwrap_or([0.0, 0.0, 0.0]);
-        let matrix = dict
-            .get::<[f32; 9]>(MATRIX)
-            .unwrap_or([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+        let matrix = dict.get::<[f32; 9]>(MATRIX).unwrap_or([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
         let gamma = dict.get::<[f32; 3]>(GAMMA).unwrap_or([1.0, 1.0, 1.0]);
 
-        Some(Self {
-            white_point,
-            black_point,
-            matrix,
-            gamma,
-        })
+        Some(Self { white_point, black_point, matrix, gamma })
     }
 
-    const BRADFORD_SCALE_MATRIX: [f32; 9] = [
-        0.8951, 0.2664, -0.1614, -0.7502, 1.7135, 0.0367, 0.0389, -0.0685, 1.0296,
-    ];
+    const BRADFORD_SCALE_MATRIX: [f32; 9] = [0.8951, 0.2664, -0.1614, -0.7502, 1.7135, 0.0367, 0.0389, -0.0685, 1.0296];
 
-    const BRADFORD_SCALE_INVERSE_MATRIX: [f32; 9] = [
-        0.9869929, -0.1470543, 0.1599627, 0.4323053, 0.5183603, 0.0492912, -0.0085287, 0.0400428,
-        0.9684867,
-    ];
+    const BRADFORD_SCALE_INVERSE_MATRIX: [f32; 9] =
+        [0.9869929, -0.1470543, 0.1599627, 0.4323053, 0.5183603, 0.0492912, -0.0085287, 0.0400428, 0.9684867];
 
-    const SRGB_D65_XYZ_TO_RGB_MATRIX: [f32; 9] = [
-        3.2404542, -1.5371385, -0.4985314, -0.969_266, 1.8760108, 0.0415560, 0.0556434, -0.2040259,
-        1.0572252,
-    ];
+    const SRGB_D65_XYZ_TO_RGB_MATRIX: [f32; 9] =
+        [3.2404542, -1.5371385, -0.4985314, -0.969_266, 1.8760108, 0.0415560, 0.0556434, -0.2040259, 1.0572252];
 
     const FLAT_WHITEPOINT: [f32; 3] = [1.0, 1.0, 1.0];
     const D65_WHITEPOINT: [f32; 3] = [0.95047, 1.0, 1.08883];
@@ -825,19 +758,11 @@ impl CalRgb {
     }
 
     fn matrix_product(a: &[f32; 9], b: &[f32; 3]) -> [f32; 3] {
-        [
-            a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-            a[3] * b[0] + a[4] * b[1] + a[5] * b[2],
-            a[6] * b[0] + a[7] * b[1] + a[8] * b[2],
-        ]
+        [a[0] * b[0] + a[1] * b[1] + a[2] * b[2], a[3] * b[0] + a[4] * b[1] + a[5] * b[2], a[6] * b[0] + a[7] * b[1] + a[8] * b[2]]
     }
 
     fn to_flat(source_white_point: &[f32; 3], lms: &[f32; 3]) -> [f32; 3] {
-        [
-            lms[0] / source_white_point[0],
-            lms[1] / source_white_point[1],
-            lms[2] / source_white_point[2],
-        ]
+        [lms[0] / source_white_point[0], lms[1] / source_white_point[1], lms[2] / source_white_point[2]]
     }
 
     fn to_d65(source_white_point: &[f32; 3], lms: &[f32; 3]) -> [f32; 3] {
@@ -876,11 +801,7 @@ impl CalRgb {
         out
     }
 
-    fn normalize_white_point_to_flat(
-        &self,
-        source_white_point: &[f32; 3],
-        xyz: &[f32; 3],
-    ) -> [f32; 3] {
+    fn normalize_white_point_to_flat(&self, source_white_point: &[f32; 3], xyz: &[f32; 3]) -> [f32; 3] {
         if source_white_point[0] == 1.0 && source_white_point[2] == 1.0 {
             return *xyz;
         }
@@ -899,19 +820,12 @@ impl CalRgb {
 impl ToRgb for CalRgb {
     fn convert_f32(&self, input: &[f32], output: &mut [u8], _: bool) -> Option<()> {
         for (input, output) in input.chunks_exact(3).zip(output.chunks_exact_mut(3)) {
-            let input = [
-                input[0].clamp(0.0, 1.0),
-                input[1].clamp(0.0, 1.0),
-                input[2].clamp(0.0, 1.0),
-            ];
+            let input = [input[0].clamp(0.0, 1.0), input[1].clamp(0.0, 1.0), input[2].clamp(0.0, 1.0)];
 
             let [r, g, b] = input;
             let [gr, gg, gb] = self.gamma;
-            let [agr, bgg, cgb] = [
-                if r == 1.0 { 1.0 } else { r.powf(gr) },
-                if g == 1.0 { 1.0 } else { g.powf(gg) },
-                if b == 1.0 { 1.0 } else { b.powf(gb) },
-            ];
+            let [agr, bgg, cgb] =
+                [if r == 1.0 { 1.0 } else { r.powf(gr) }, if g == 1.0 { 1.0 } else { g.powf(gg) }, if b == 1.0 { 1.0 } else { b.powf(gb) }];
 
             let m = &self.matrix;
             let x = m[0] * agr + m[3] * bgg + m[6] * cgb;
@@ -944,9 +858,7 @@ pub(crate) struct Lab {
 impl Lab {
     fn new(dict: &Dict<'_>) -> Option<Self> {
         let white_point = dict.get::<[f32; 3]>(WHITE_POINT).unwrap_or([1.0, 1.0, 1.0]);
-        let range = dict
-            .get::<[f32; 4]>(RANGE)
-            .unwrap_or([-100.0, 100.0, -100.0, 100.0]);
+        let range = dict.get::<[f32; 4]>(RANGE).unwrap_or([-100.0, 100.0, -100.0, 100.0]);
 
         Some(Self { range, white_point })
     }
@@ -956,14 +868,7 @@ impl Lab {
     /// so hostile input cannot break the conversion.
     fn usable_white_point(&self) -> [f32; 3] {
         let white_point = self.white_point;
-        if white_point
-            .iter()
-            .all(|component| component.is_finite() && *component > 0.0)
-        {
-            white_point
-        } else {
-            [1.0, 1.0, 1.0]
-        }
+        if white_point.iter().all(|component| component.is_finite() && *component > 0.0) { white_point } else { [1.0, 1.0, 1.0] }
     }
 
     /// Bradford adaptation scales cone responses, so both white points must
@@ -984,11 +889,8 @@ impl Lab {
         }
         let destination_lms = CalRgb::matrix_product(&CalRgb::BRADFORD_SCALE_MATRIX, destination);
         let lms = CalRgb::matrix_product(&CalRgb::BRADFORD_SCALE_MATRIX, xyz);
-        let adapted = [
-            lms[0] * destination_lms[0] / source_lms[0],
-            lms[1] * destination_lms[1] / source_lms[1],
-            lms[2] * destination_lms[2] / source_lms[2],
-        ];
+        let adapted =
+            [lms[0] * destination_lms[0] / source_lms[0], lms[1] * destination_lms[1] / source_lms[1], lms[2] * destination_lms[2] / source_lms[2]];
         CalRgb::matrix_product(&CalRgb::BRADFORD_SCALE_INVERSE_MATRIX, &adapted)
     }
 
@@ -996,11 +898,7 @@ impl Lab {
     /// XYZ as a ratio of the white point.
     fn inverse_lab_f(t: f32) -> f32 {
         const DELTA: f32 = 6.0 / 29.0;
-        if t > DELTA {
-            t * t * t
-        } else {
-            3.0 * DELTA * DELTA * (t - 4.0 / 29.0)
-        }
+        if t > DELTA { t * t * t } else { 3.0 * DELTA * DELTA * (t - 4.0 / 29.0) }
     }
 
     /// PdfCraft patch: the L*, a* and b* of the colour `input`, clamped to L* 0..100 and the
@@ -1019,11 +917,7 @@ impl Lab {
         } else {
             (get(0), get(1), get(2))
         };
-        [
-            clamp_component(l, 0.0, 100.0),
-            clamp_component(a, min_a, max_a),
-            clamp_component(b, min_b, max_b),
-        ]
+        [clamp_component(l, 0.0, 100.0), clamp_component(a, min_a, max_a), clamp_component(b, min_b, max_b)]
     }
 
     /// The XYZ of L*a*b*, in the coordinates of the space's white point.
@@ -1032,11 +926,7 @@ impl Lab {
         let fy = (l + 16.0) / 116.0;
         let fx = fy + a / 500.0;
         let fz = fy - b / 200.0;
-        [
-            xw * Self::inverse_lab_f(fx),
-            yw * Self::inverse_lab_f(fy),
-            zw * Self::inverse_lab_f(fz),
-        ]
+        [xw * Self::inverse_lab_f(fx), yw * Self::inverse_lab_f(fy), zw * Self::inverse_lab_f(fz)]
     }
 
     /// PdfCraft patch (36): the color `input` as XYZ relative to [`PCS_WHITE`], relative
@@ -1120,42 +1010,19 @@ impl Indexed {
         // PdfCraft patch (80): read once and then by type, so a string lookup given by an
         // indirect reference is found (a failed stream read had already consumed the
         // reference).
-        let data = iter
-            .next::<Object<'_>>()
-            .and_then(|o| indexed_lookup(o, cache));
+        let data = iter.next::<Object<'_>>().and_then(|o| indexed_lookup(o, cache));
         let tableless = data.is_none();
         if tableless && !allow_tableless {
             return None;
         }
         let data: &[u8] = data.as_deref().unwrap_or_default();
-        let present = data
-            .len()
-            .checked_div(num_components)
-            .unwrap_or(0)
-            .min(entries);
+        let present = data.len().checked_div(num_components).unwrap_or(0).min(entries);
         let mut bytes = data.iter().copied();
         let values: Vec<Vec<f32>> = (0..entries)
-            .map(|entry| {
-                (0..num_components)
-                    .map(|_| {
-                        if entry < present {
-                            f32::from(bytes.next().unwrap_or(0)) / 255.0
-                        } else {
-                            0.0
-                        }
-                    })
-                    .collect()
-            })
+            .map(|entry| (0..num_components).map(|_| if entry < present { f32::from(bytes.next().unwrap_or(0)) / 255.0 } else { 0.0 }).collect())
             .collect();
 
-        Some(Self {
-            values,
-            hival,
-            base: Box::new(base_color_space),
-            present,
-            recovered: hival_recovered || present < entries,
-            tableless,
-        })
+        Some(Self { values, hival, base: Box::new(base_color_space), present, recovered: hival_recovered || present < entries, tableless })
     }
 }
 
@@ -1182,16 +1049,11 @@ pub(crate) fn has_unusable_hival(object: &Object<'_>) -> bool {
         return false;
     };
     let mut iter = array.flex_iter();
-    if !iter
-        .next::<Name<'_>>()
-        .is_some_and(|family| matches!(family.deref(), INDEXED | I))
-    {
+    if !iter.next::<Name<'_>>().is_some_and(|family| matches!(family.deref(), INDEXED | I)) {
         return false;
     }
     let _base = iter.next::<Object<'_>>();
-    iter.next::<object::Number>()
-        .and_then(indexed_hival)
-        .is_none()
+    iter.next::<object::Number>().and_then(indexed_hival).is_none()
 }
 
 /// PdfCraft patch (80): an Indexed space's lookup table, a byte string or a stream (ISO 32000-2
@@ -1202,10 +1064,7 @@ pub(crate) fn has_unusable_hival(object: &Object<'_>) -> bool {
 fn indexed_lookup<'a>(lookup: Object<'a>, cache: &Cache) -> Option<Cow<'a, [u8]>> {
     cache.count_indexed_lookup_read();
     match lookup {
-        Object::Stream(s) => s
-            .decoded()
-            .ok()
-            .filter(|d| !d.is_empty() || s.raw_data().is_empty()),
+        Object::Stream(s) => s.decoded().ok().filter(|d| !d.is_empty() || s.raw_data().is_empty()),
         Object::String(s) => Some(Cow::Owned(s.to_vec())),
         _ => None,
     }
@@ -1215,11 +1074,7 @@ impl ToRgb for Indexed {
     fn convert_f32(&self, input: &[f32], output: &mut [u8], _: bool) -> Option<()> {
         let mut indexed = vec![0.0; input.len() * self.base.num_components() as usize];
 
-        for (input, output) in input
-            .iter()
-            .copied()
-            .zip(indexed.chunks_exact_mut(self.base.num_components() as usize))
-        {
+        for (input, output) in input.iter().copied().zip(indexed.chunks_exact_mut(self.base.num_components() as usize)) {
             let idx = (input.clamp(0.0, self.hival as f32) + 0.5) as usize;
             output.copy_from_slice(&self.values[idx]);
         }
@@ -1259,17 +1114,11 @@ pub(crate) struct Separation {
 /// the fallback recorded. hayro already fell back this way when evaluation failed, silently; a
 /// transform it could not read made the whole colour space unreadable, and the space's
 /// paints were drawn in DeviceGray from their first tint instead (white for a full tint).
-fn eval_tint_transform(
-    tint_transform: Option<&Function>,
-    alternate_space: &ColorSpace,
-    tints: &[f32],
-) -> ColorComponents {
-    tint_transform
-        .and_then(|f| f.eval(tints.to_smallvec()))
-        .unwrap_or_else(|| {
-            note_color_fallback();
-            alternate_space.initial_color()
-        })
+fn eval_tint_transform(tint_transform: Option<&Function>, alternate_space: &ColorSpace, tints: &[f32]) -> ColorComponents {
+    tint_transform.and_then(|f| f.eval(tints.to_smallvec())).unwrap_or_else(|| {
+        note_color_fallback();
+        alternate_space.initial_color()
+    })
 }
 
 impl Separation {
@@ -1288,13 +1137,7 @@ impl Separation {
         // (ISO 32000-2 §8.6.6.4), so its tints never go through the alternate space.
         let is_all = name.as_str() == "All";
 
-        Some(Self {
-            alternate_space,
-            tint_transform,
-            is_none_separation,
-            colorant,
-            is_all,
-        })
+        Some(Self { alternate_space, tint_transform, is_none_separation, colorant, is_all })
     }
 }
 
@@ -1313,16 +1156,8 @@ impl ToRgb for Separation {
         }
         count_tint_transform_runs(input.len());
         // PdfCraft patch (55): see `eval_tint_transform`.
-        let evaluated = input
-            .iter()
-            .flat_map(|n| {
-                eval_tint_transform(
-                    self.tint_transform.as_ref(),
-                    &self.alternate_space,
-                    &[*n],
-                )
-            })
-            .collect::<Vec<_>>();
+        let evaluated =
+            input.iter().flat_map(|n| eval_tint_transform(self.tint_transform.as_ref(), &self.alternate_space, &[*n])).collect::<Vec<_>>();
         self.alternate_space.convert_f32(&evaluated, output, false)
     }
 
@@ -1349,10 +1184,7 @@ impl DeviceN {
         // Skip `/DeviceN`
         let _ = iter.next::<Name<'_>>()?;
         // Skip `Name`.
-        let names = iter
-            .next::<Array<'_>>()?
-            .iter::<Name<'_>>()
-            .collect::<Vec<_>>();
+        let names = iter.next::<Array<'_>>()?.iter::<Name<'_>>().collect::<Vec<_>>();
         let num_components = u8::try_from(names.len()).ok()?;
         let all_none = names.iter().all(|n| n.as_str() == "None");
         let alternate_space = ColorSpace::within(iter.next::<Object<'_>>()?, cache, depth + 1)?;
@@ -1374,13 +1206,7 @@ impl DeviceN {
             })
             .collect();
 
-        Some(Self {
-            alternate_space,
-            num_components,
-            tint_transform,
-            is_none: all_none,
-            colorants,
-        })
+        Some(Self { alternate_space, num_components, tint_transform, is_none: all_none, colorants })
     }
 }
 
@@ -1391,9 +1217,7 @@ impl ToRgb for DeviceN {
         // PdfCraft patch (55): see `eval_tint_transform`.
         let evaluated = input
             .chunks_exact(self.num_components as usize)
-            .flat_map(|n| {
-                eval_tint_transform(self.tint_transform.as_ref(), &self.alternate_space, n)
-            })
+            .flat_map(|n| eval_tint_transform(self.tint_transform.as_ref(), &self.alternate_space, n))
             .collect::<Vec<_>>();
         self.alternate_space.convert_f32(&evaluated, output, false)
     }
@@ -1434,28 +1258,13 @@ impl ICCProfile {
 
         const SRGB_MARKER: &[u8] = b"sRGB";
 
-        let is_srgb = profile
-            .get(52..56)
-            .map(|device_model| device_model == SRGB_MARKER)
-            .unwrap_or(false);
+        let is_srgb = profile.get(52..56).map(|device_model| device_model == SRGB_MARKER).unwrap_or(false);
         let is_lab = src_profile.color_space == DataColorSpace::Lab;
 
-        Self::new_from_src_profile(
-            src_profile,
-            is_srgb,
-            is_lab,
-            number_components,
-            hash128(profile),
-        )
+        Self::new_from_src_profile(src_profile, is_srgb, is_lab, number_components, hash128(profile))
     }
 
-    fn new_from_src_profile(
-        src_profile: ColorProfile,
-        is_srgb: bool,
-        is_lab: bool,
-        number_components: usize,
-        digest: u128,
-    ) -> Option<Self> {
+    fn new_from_src_profile(src_profile: ColorProfile, is_srgb: bool, is_lab: bool, number_components: usize, digest: u128) -> Option<Self> {
         let src_layout = match number_components {
             1 => Layout::Gray,
             3 => Layout::Rgb,
@@ -1468,15 +1277,7 @@ impl ICCProfile {
         };
 
         let dest_profile = ColorProfile::new_srgb();
-        let transform_u8 = src_profile
-            .clone()
-            .create_transform_8bit(
-                src_layout,
-                &dest_profile,
-                Layout::Rgb,
-                TransformOptions::default(),
-            )
-            .ok()?;
+        let transform_u8 = src_profile.clone().create_transform_8bit(src_layout, &dest_profile, Layout::Rgb, TransformOptions::default()).ok()?;
 
         Some(Self(Arc::new(ICCColorRepr {
             src_profile,
@@ -1499,15 +1300,7 @@ impl ICCProfile {
         let transform = self
             .0
             .to_hub
-            .get_or_init(|| {
-                transform_f32(
-                    &self.0.src_profile,
-                    self.0.src_layout,
-                    &HUB.profile,
-                    Layout::Rgb,
-                )
-                .map(|(transform, _)| transform)
-            })
+            .get_or_init(|| transform_f32(&self.0.src_profile, self.0.src_layout, &HUB.profile, Layout::Rgb).map(|(transform, _)| transform))
             .as_ref()?;
         let n = self.0.number_components;
         let samples = input.len() / n.max(1);
@@ -1553,12 +1346,7 @@ impl ICCProfile {
             self.0
                 .src_profile
                 .clone()
-                .create_transform_f32(
-                    self.0.src_layout,
-                    &dest_profile,
-                    Layout::Rgb,
-                    TransformOptions::default(),
-                )
+                .create_transform_f32(self.0.src_layout, &dest_profile, Layout::Rgb, TransformOptions::default())
                 // Since the u8 version was valid, hopefully this should never panic?
                 .unwrap()
         })
@@ -1573,13 +1361,7 @@ impl ToRgb for ICCProfile {
             // moxcms expects normalized values.
             let scaled = input
                 .chunks_exact(3)
-                .flat_map(|i| {
-                    [
-                        i[0] * (1.0 / 100.0),
-                        (i[1] + 128.0) * (1.0 / 255.0),
-                        (i[2] + 128.0) * (1.0 / 255.0),
-                    ]
-                })
+                .flat_map(|i| [i[0] * (1.0 / 100.0), (i[1] + 128.0) * (1.0 / 255.0), (i[2] + 128.0) * (1.0 / 255.0)])
                 .collect::<Vec<_>>();
             self.transform_f32().transform(&scaled, &mut temp).ok()?;
         } else {
@@ -1654,17 +1436,12 @@ impl Color {
     }
 
     pub(crate) fn new(color_space: ColorSpace, components: ColorComponents, opacity: f32) -> Self {
-        Self {
-            color_space,
-            components,
-            opacity,
-        }
+        Self { color_space, components, opacity }
     }
 
     /// Return the color as an RGBA color.
     pub fn to_rgba(&self) -> AlphaColor {
-        self.color_space
-            .to_rgba(&self.components, self.opacity, false)
+        self.color_space.to_rgba(&self.components, self.opacity, false)
     }
 
     /// PdfCraft patch (70): the colour as process ink tints `[C, M, Y, K]` (0 = no ink) and
@@ -1676,22 +1453,12 @@ impl Color {
     /// profile. `None` for every other space, ICCBased CMYK included (it keeps its own
     /// profile), and the caller draws it as before.
     pub fn ink_tints(&self) -> Option<([f32; 4], f32)> {
-        let c = |i: usize| {
-            self.components
-                .get(i)
-                .copied()
-                .unwrap_or(0.0)
-                .clamp(0.0, 1.0)
-        };
+        let c = |i: usize| self.components.get(i).copied().unwrap_or(0.0).clamp(0.0, 1.0);
         let tints = match self.color_space.0.as_ref() {
             ColorSpaceType::DeviceCmyk => [c(0), c(1), c(2), c(3)],
             ColorSpaceType::DeviceGray => [0.0, 0.0, 0.0, 1.0 - c(0)],
-            ColorSpaceType::DeviceRgb | ColorSpaceType::CalRgb(_) | ColorSpaceType::Lab(_) => {
-                self.ink_from_srgb()?
-            }
-            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 3 => {
-                self.ink_from_srgb()?
-            }
+            ColorSpaceType::DeviceRgb | ColorSpaceType::CalRgb(_) | ColorSpaceType::Lab(_) => self.ink_from_srgb()?,
+            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 3 => self.ink_from_srgb()?,
             _ => return None,
         };
         Some((tints, self.opacity.clamp(0.0, 1.0)))
@@ -1710,20 +1477,12 @@ impl Color {
     /// Create a color from RGBA.
     pub fn from_rgba(rgba: AlphaColor) -> Self {
         let c = rgba.components();
-        Self {
-            color_space: ColorSpace::device_rgb(),
-            components: smallvec![c[0], c[1], c[2]],
-            opacity: c[3],
-        }
+        Self { color_space: ColorSpace::device_rgb(), components: smallvec![c[0], c[1], c[2]], opacity: c[3] }
     }
 
     /// PdfCraft patch (35): the gray film of `tint` on a plate (see [`Plate`]).
     pub(crate) fn film(tint: f32, opacity: f32) -> Self {
-        Self::new(
-            ColorSpace::device_gray(),
-            smallvec![1.0 - unit(tint)],
-            opacity,
-        )
+        Self::new(ColorSpace::device_gray(), smallvec![1.0 - unit(tint)], opacity)
     }
 
     /// PdfCraft patch (35): this colour as drawn on `plate`. `overprint` is the graphics
@@ -1738,21 +1497,11 @@ impl Color {
             InkUse::Unspecified if overprint => untouched,
             InkUse::Unspecified => Self::film(0.0, self.opacity),
             InkUse::Paints => {
-                let tint = self.color_space.ink_tint(
-                    &self.components,
-                    &plate.ink,
-                    plate.simulation.as_ref(),
-                    false,
-                    plate.spots_as_process,
-                );
+                let tint = self.color_space.ink_tint(&self.components, &plate.ink, plate.simulation.as_ref(), false, plate.spots_as_process);
                 // Nonzero overprint mode: a DeviceCMYK component of 0 leaves its plate as it
                 // is. It applies to colours set in DeviceCMYK itself, not to images, shadings
                 // or colours converted from another space.
-                if overprint
-                    && overprint_mode == 1
-                    && self.color_space.is_device_cmyk()
-                    && tint <= 0.0
-                {
+                if overprint && overprint_mode == 1 && self.color_space.is_device_cmyk() && tint <= 0.0 {
                     untouched
                 } else {
                     Self::film(tint, self.opacity)
@@ -1825,9 +1574,7 @@ impl Colorant {
             b"Black" => Self::Ink(Ink::Black),
             b"All" => Self::All,
             b"None" => Self::None,
-            other => Self::Ink(Ink::Spot(Arc::from(
-                String::from_utf8_lossy(other).as_ref(),
-            ))),
+            other => Self::Ink(Ink::Spot(Arc::from(String::from_utf8_lossy(other).as_ref()))),
         }
     }
 }
@@ -1859,13 +1606,7 @@ impl Plate {
     /// on this plate, ignoring overprint and opacity.
     pub fn tint(&self, color: &Color) -> f32 {
         match color.color_space.ink_use(&self.ink, self.spots_as_process) {
-            InkUse::Paints => color.color_space.ink_tint(
-                &color.components,
-                &self.ink,
-                self.simulation.as_ref(),
-                false,
-                self.spots_as_process,
-            ),
+            InkUse::Paints => color.color_space.ink_tint(&color.components, &self.ink, self.simulation.as_ref(), false, self.spots_as_process),
             InkUse::Unspecified | InkUse::Nothing => 0.0,
         }
     }
@@ -1977,10 +1718,7 @@ pub const PCS_WHITE: [f32; 3] = [0.9642, 1.0, 0.8249];
 
 impl Debug for CmykSimulation {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CmykSimulation")
-            .field("description", &self.description())
-            .field("perceptual", &self.perceptual())
-            .finish_non_exhaustive()
+        f.debug_struct("CmykSimulation").field("description", &self.description()).field("perceptual", &self.perceptual()).finish_non_exhaustive()
     }
 }
 
@@ -2008,20 +1746,14 @@ impl CmykSimulation {
     /// tables is used through its perceptual ones (tag 0, which every LUT-based ICC.1 profile
     /// has). Black point compensation isn't applied.
     pub fn new(profile: &[u8]) -> Result<Self, NoSimulation> {
-        Ok(Self::with_conversion(
-            profile,
-            MoxcmsConversion::new(profile)?,
-        ))
+        Ok(Self::with_conversion(profile, MoxcmsConversion::new(profile)?))
     }
 
     /// The printing condition of the CMYK ICC profile `profile`, converted to by `conversion`,
     /// which the caller made from that profile. ICCBased CMYK colors in `profile` itself stay
     /// as they are.
     pub fn with_conversion(profile: &[u8], conversion: impl CmykConversion + 'static) -> Self {
-        Self(Arc::new(SimulationRepr {
-            digest: hash128(profile),
-            conversion: Box::new(conversion),
-        }))
+        Self(Arc::new(SimulationRepr { digest: hash128(profile), conversion: Box::new(conversion) }))
     }
 
     /// The profile's description; `None` when it has none.
@@ -2076,19 +1808,10 @@ impl MoxcmsConversion {
         if parsed.lut_b_to_a_colorimetric.is_none() && parsed.lut_b_to_a_perceptual.is_none() {
             return Err(NoSimulation::NoPcsToDevice);
         }
-        let (from_hub, perceptual) =
-            transform_f32(&HUB.profile, Layout::Rgb, &parsed, Layout::Rgba)
-                .ok_or(NoSimulation::NoPcsToDevice)?;
-        let (from_srgb, _) = transform_f32(&SRGB, Layout::Rgb, &parsed, Layout::Rgba)
-            .ok_or(NoSimulation::NoPcsToDevice)?;
+        let (from_hub, perceptual) = transform_f32(&HUB.profile, Layout::Rgb, &parsed, Layout::Rgba).ok_or(NoSimulation::NoPcsToDevice)?;
+        let (from_srgb, _) = transform_f32(&SRGB, Layout::Rgb, &parsed, Layout::Rgba).ok_or(NoSimulation::NoPcsToDevice)?;
         let to_srgb = transform_u8(&parsed, Layout::Rgba, &SRGB, Layout::Rgb);
-        Ok(Self {
-            description: profile_description(&parsed, Self::MAX_DESCRIPTION),
-            perceptual,
-            from_srgb,
-            from_hub,
-            to_srgb,
-        })
+        Ok(Self { description: profile_description(&parsed, Self::MAX_DESCRIPTION), perceptual, from_srgb, from_hub, to_srgb })
     }
 }
 
@@ -2124,21 +1847,11 @@ impl CmykConversion for MoxcmsConversion {
 fn profile_description(profile: &ColorProfile, max: usize) -> Option<String> {
     let text = match profile.description.as_ref()? {
         ProfileText::PlainString(s) => s.as_str(),
-        ProfileText::Localizable(list) => {
-            &list
-                .iter()
-                .find(|s| s.language == "en")
-                .or(list.first())?
-                .value
-        }
+        ProfileText::Localizable(list) => &list.iter().find(|s| s.language == "en").or(list.first())?.value,
         ProfileText::Description(d) if d.ascii_string.trim().is_empty() => &d.unicode_string,
         ProfileText::Description(d) => &d.ascii_string,
     };
-    let clean: String = text
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(max)
-        .collect();
+    let clean: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(max).collect();
     let clean = clean.trim();
     (!clean.is_empty()).then(|| clean.to_string())
 }
@@ -2151,16 +1864,8 @@ fn transform_f32(
     destination: &ColorProfile,
     destination_layout: Layout,
 ) -> Option<(Arc<TransformF32Executor>, bool)> {
-    [
-        RenderingIntent::RelativeColorimetric,
-        RenderingIntent::Perceptual,
-    ]
-    .into_iter()
-    .find_map(|rendering_intent| {
-        let options = TransformOptions {
-            rendering_intent,
-            ..TransformOptions::default()
-        };
+    [RenderingIntent::RelativeColorimetric, RenderingIntent::Perceptual].into_iter().find_map(|rendering_intent| {
+        let options = TransformOptions { rendering_intent, ..TransformOptions::default() };
         source
             .create_transform_f32(source_layout, destination, destination_layout, options)
             .ok()
@@ -2175,19 +1880,9 @@ fn transform_u8(
     destination: &ColorProfile,
     destination_layout: Layout,
 ) -> Option<Arc<Transform8BitExecutor>> {
-    [
-        RenderingIntent::RelativeColorimetric,
-        RenderingIntent::Perceptual,
-    ]
-    .into_iter()
-    .find_map(|rendering_intent| {
-        let options = TransformOptions {
-            rendering_intent,
-            ..TransformOptions::default()
-        };
-        source
-            .create_transform_8bit(source_layout, destination, destination_layout, options)
-            .ok()
+    [RenderingIntent::RelativeColorimetric, RenderingIntent::Perceptual].into_iter().find_map(|rendering_intent| {
+        let options = TransformOptions { rendering_intent, ..TransformOptions::default() };
+        source.create_transform_8bit(source_layout, destination, destination_layout, options).ok()
     })
 }
 
@@ -2224,12 +1919,7 @@ impl Hub {
             }
             out
         };
-        Self {
-            profile,
-            to_xyz: flat(to_xyz.v),
-            from_xyz: flat(from_xyz),
-            white,
-        }
+        Self { profile, to_xyz: flat(to_xyz.v), from_xyz: flat(from_xyz), white }
     }
 
     /// XYZ relative to [`PCS_WHITE`] as hub RGB, clipped to its gamut. The PCS white is scaled
@@ -2266,13 +1956,8 @@ impl ColorSpace {
     /// [`CmykSimulation`]).
     fn simulated_by(&self, simulation: &CmykSimulation) -> bool {
         match self.0.as_ref() {
-            ColorSpaceType::DeviceRgb
-            | ColorSpaceType::CalRgb(_)
-            | ColorSpaceType::CalGray(_)
-            | ColorSpaceType::Lab(_) => true,
-            ColorSpaceType::ICCBased(icc) => {
-                icc.0.number_components != 4 || icc.0.digest != simulation.0.digest
-            }
+            ColorSpaceType::DeviceRgb | ColorSpaceType::CalRgb(_) | ColorSpaceType::CalGray(_) | ColorSpaceType::Lab(_) => true,
+            ColorSpaceType::ICCBased(icc) => icc.0.number_components != 4 || icc.0.digest != simulation.0.digest,
             _ => false,
         }
     }
@@ -2281,13 +1966,7 @@ impl ColorSpace {
     /// `manual_scale` as for [`ToRgb::convert_f32`]) in `simulation`'s CMYK, four values per
     /// colour in `cmyk`. `None` when the space isn't [`simulated_by`](Self::simulated_by)
     /// `simulation`, the lengths disagree, or a conversion fails.
-    fn simulate_cmyk(
-        &self,
-        simulation: &CmykSimulation,
-        input: &[f32],
-        manual_scale: bool,
-        cmyk: &mut [f32],
-    ) -> Option<()> {
+    fn simulate_cmyk(&self, simulation: &CmykSimulation, input: &[f32], manual_scale: bool, cmyk: &mut [f32]) -> Option<()> {
         let n = usize::from(self.num_components()).max(1);
         let colours = input.len() / n;
         if cmyk.len() != colours.checked_mul(4)? {
@@ -2297,10 +1976,7 @@ impl ColorSpace {
         // sRGB or PCS XYZ, by the space.
         let mut rgb = [0.0_f32; SIMULATION_CHUNK * 3];
         let mut srgb = [0_u8; SIMULATION_CHUNK * 3];
-        for (input, cmyk) in input
-            .chunks(SIMULATION_CHUNK * n)
-            .zip(cmyk.chunks_mut(SIMULATION_CHUNK * 4))
-        {
+        for (input, cmyk) in input.chunks(SIMULATION_CHUNK * n).zip(cmyk.chunks_mut(SIMULATION_CHUNK * 4)) {
             let count = cmyk.len() / 4;
             let input = input.get(..count.checked_mul(n)?)?;
             let rgb = rgb.get_mut(..count * 3)?;
@@ -2358,9 +2034,7 @@ impl ColorSpace {
         let is_spot = |c: &Colorant| matches!(c, Colorant::Ink(Ink::Spot(_)));
         match self.0.as_ref() {
             ColorSpaceType::Separation(s) if is_spot(&s.colorant) => Some(&s.alternate_space),
-            ColorSpaceType::DeviceN(d) if !d.is_none && d.colorants.iter().any(is_spot) => {
-                Some(&d.alternate_space)
-            }
+            ColorSpaceType::DeviceN(d) if !d.is_none && d.colorants.iter().any(is_spot) => Some(&d.alternate_space),
             _ => None,
         }
     }
@@ -2374,10 +2048,7 @@ impl ColorSpace {
             _ => return components.iter().copied().collect(),
         };
         count_tint_transform_runs(1);
-        function
-            .as_ref()
-            .and_then(|f| f.eval(components.iter().copied().collect()))
-            .unwrap_or(alternate.initial_color())
+        function.as_ref().and_then(|f| f.eval(components.iter().copied().collect())).unwrap_or(alternate.initial_color())
     }
 
     /// PdfCraft patch (35): how the space paints `ink`'s plate. Gray, RGB, CIE-based and ICC
@@ -2412,11 +2083,7 @@ impl ColorSpace {
             ColorSpaceType::DeviceN(d) => {
                 if d.is_none {
                     InkUse::Nothing
-                } else if d
-                    .colorants
-                    .iter()
-                    .any(|c| matches!(c, Colorant::Ink(i) if i == ink))
-                {
+                } else if d.colorants.iter().any(|c| matches!(c, Colorant::Ink(i) if i == ink)) {
                     InkUse::Paints
                 } else {
                     InkUse::Unspecified
@@ -2451,33 +2118,20 @@ impl ColorSpace {
                 Colorant::Ink(i) if i == ink => components.first().copied().unwrap_or(0.0),
                 _ => 0.0,
             },
-            ColorSpaceType::DeviceN(d) => d
-                .colorants
-                .iter()
-                .position(|c| matches!(c, Colorant::Ink(i) if i == ink))
-                .and_then(|k| components.get(k))
-                .copied()
-                .unwrap_or(0.0),
+            ColorSpaceType::DeviceN(d) => {
+                d.colorants.iter().position(|c| matches!(c, Colorant::Ink(i) if i == ink)).and_then(|k| components.get(k)).copied().unwrap_or(0.0)
+            }
             ColorSpaceType::Indexed(i) => {
                 let index = components.first().copied().unwrap_or(0.0);
                 let index = (clamp_component(index, 0.0, f32::from(i.hival)) + 0.5) as usize;
                 match i.values.get(index) {
-                    Some(values) => {
-                        i.base
-                            .ink_tint(values, ink, simulation, true, spots_as_process)
-                    }
+                    Some(values) => i.base.ink_tint(values, ink, simulation, true, spots_as_process),
                     None => 0.0,
                 }
             }
             ColorSpaceType::Pattern(_) => 0.0,
-            ColorSpaceType::Plate(p) => {
-                p.inner
-                    .ink_tint(components, ink, simulation, manual_scale, spots_as_process)
-            }
-            _ => match (
-                self.process_cmyk(components, simulation, manual_scale),
-                ink.process_index(),
-            ) {
+            ColorSpaceType::Plate(p) => p.inner.ink_tint(components, ink, simulation, manual_scale, spots_as_process),
+            _ => match (self.process_cmyk(components, simulation, manual_scale), ink.process_index()) {
                 (Some(cmyk), Some(k)) => cmyk.get(k).copied().unwrap_or(0.0),
                 _ => 0.0,
             },
@@ -2490,36 +2144,22 @@ impl ColorSpace {
     /// CIE-based and three-component ICC spaces through sRGB by [`rgb_to_cmyk`]. Patch 36:
     /// the spaces `simulation` converts go through it instead, and only fall back to those
     /// formulas if the conversion fails.
-    fn process_cmyk(
-        &self,
-        components: &[f32],
-        simulation: Option<&CmykSimulation>,
-        manual_scale: bool,
-    ) -> Option<[f32; 4]> {
+    fn process_cmyk(&self, components: &[f32], simulation: Option<&CmykSimulation>, manual_scale: bool) -> Option<[f32; 4]> {
         if let Some(simulation) = simulation.filter(|s| self.simulated_by(s)) {
             let n = usize::from(self.num_components()).max(1);
             let mut colour: ColorComponents = components.iter().copied().take(n).collect();
             colour.resize(n, 0.0);
             let mut cmyk = [0.0; 4];
-            if self
-                .simulate_cmyk(simulation, &colour, manual_scale, &mut cmyk)
-                .is_some()
-            {
+            if self.simulate_cmyk(simulation, &colour, manual_scale, &mut cmyk).is_some() {
                 return Some(cmyk.map(unit));
             }
         }
         let get = |k: usize| unit(components.get(k).copied().unwrap_or(0.0));
         match self.0.as_ref() {
             ColorSpaceType::DeviceCmyk => Some([get(0), get(1), get(2), get(3)]),
-            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 4 => {
-                Some([get(0), get(1), get(2), get(3)])
-            }
-            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 1 => {
-                Some([0.0, 0.0, 0.0, 1.0 - get(0)])
-            }
-            ColorSpaceType::DeviceGray | ColorSpaceType::CalGray(_) => {
-                Some([0.0, 0.0, 0.0, 1.0 - get(0)])
-            }
+            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 4 => Some([get(0), get(1), get(2), get(3)]),
+            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 1 => Some([0.0, 0.0, 0.0, 1.0 - get(0)]),
+            ColorSpaceType::DeviceGray | ColorSpaceType::CalGray(_) => Some([0.0, 0.0, 0.0, 1.0 - get(0)]),
             ColorSpaceType::DeviceRgb => Some(rgb_to_cmyk([get(0), get(1), get(2)])),
             _ if self.separates_through_srgb() => {
                 let mut rgb = [0_u8; 3];
@@ -2585,44 +2225,24 @@ impl PlateSpace {
 
     /// The film of the tint the colour `sample` puts on the plate.
     fn film(&self, sample: &[f32], manual_scale: bool) -> u8 {
-        let tint = self
-            .inner
-            .ink_tint(
-                sample,
-                &self.ink,
-                self.simulation.as_ref(),
-                manual_scale,
-                self.spots_as_process,
-            );
+        let tint = self.inner.ink_tint(sample, &self.ink, self.simulation.as_ref(), manual_scale, self.spots_as_process);
         f32_to_u8(1.0 - tint)
     }
 
     /// PdfCraft patch (36): the inner space's colours `input` converted through the
     /// simulation, as film; `None` when the space isn't simulated or a conversion fails.
-    fn film_through_simulation(
-        &self,
-        input: &[f32],
-        output: &mut [u8],
-        manual_scale: bool,
-    ) -> Option<()> {
-        let simulation = self
-            .simulation
-            .as_ref()
-            .filter(|s| self.inner.simulated_by(s))?;
+    fn film_through_simulation(&self, input: &[f32], output: &mut [u8], manual_scale: bool) -> Option<()> {
+        let simulation = self.simulation.as_ref().filter(|s| self.inner.simulated_by(s))?;
         let Some(k) = self.ink.process_index() else {
             output.fill(255);
             return Some(());
         };
         let n = self.samples();
         let mut cmyk = [0.0_f32; SIMULATION_CHUNK * 4];
-        for (input, rgb) in input
-            .chunks(SIMULATION_CHUNK * n)
-            .zip(output.chunks_mut(SIMULATION_CHUNK * 3))
-        {
+        for (input, rgb) in input.chunks(SIMULATION_CHUNK * n).zip(output.chunks_mut(SIMULATION_CHUNK * 3)) {
             let count = (input.len() / n).min(rgb.len() / 3);
             let cmyk = cmyk.get_mut(..count * 4)?;
-            self.inner
-                .simulate_cmyk(simulation, input.get(..count * n)?, manual_scale, cmyk)?;
+            self.inner.simulate_cmyk(simulation, input.get(..count * n)?, manual_scale, cmyk)?;
             for (px, colour) in rgb.chunks_exact_mut(3).zip(cmyk.chunks_exact(4)) {
                 px.fill(f32_to_u8(1.0 - unit(colour.get(k).copied().unwrap_or(0.0))));
             }
@@ -2640,11 +2260,7 @@ impl PlateSpace {
         if samples <= usize::from(indexed.hival) + 1 {
             return None;
         }
-        Some(
-            (0..=indexed.hival)
-                .map(|index| self.film(&[f32::from(index)], false))
-                .collect(),
-        )
+        Some((0..=indexed.hival).map(|index| self.film(&[f32::from(index)], false)).collect())
     }
 
     /// Turn sRGB pixels, converted from the inner space, into film in place.
@@ -2663,10 +2279,7 @@ impl PlateSpace {
 
 impl ToRgb for PlateSpace {
     fn convert_f32(&self, input: &[f32], output: &mut [u8], manual_scale: bool) -> Option<()> {
-        if self
-            .film_through_simulation(input, output, manual_scale)
-            .is_some()
-        {
+        if self.film_through_simulation(input, output, manual_scale).is_some() {
             return Some(());
         }
         if self.inner.separates_through_srgb() {
@@ -2683,10 +2296,7 @@ impl ToRgb for PlateSpace {
             }
             return Some(());
         }
-        for (sample, rgb) in input
-            .chunks_exact(self.samples())
-            .zip(output.chunks_exact_mut(3))
-        {
+        for (sample, rgb) in input.chunks_exact(self.samples()).zip(output.chunks_exact_mut(3)) {
             rgb.fill(self.film(sample, manual_scale));
         }
         Some(())
@@ -2698,20 +2308,13 @@ impl ToRgb for PlateSpace {
     }
 
     fn convert_u8(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
-        if self
-            .simulation
-            .as_ref()
-            .is_some_and(|s| self.inner.simulated_by(s))
-        {
+        if self.simulation.as_ref().is_some_and(|s| self.inner.simulated_by(s)) {
             // Bytes are the components' encoding scaled to 0–255 (an ICC L*a*b* colour's too,
             // so they arrive as `manual_scale` components).
             let n = self.samples();
             let mut floats = [0.0_f32; SIMULATION_CHUNK * 4];
             let mut done = Some(());
-            for (bytes, rgb) in input
-                .chunks(SIMULATION_CHUNK * n)
-                .zip(output.chunks_mut(SIMULATION_CHUNK * 3))
-            {
+            for (bytes, rgb) in input.chunks(SIMULATION_CHUNK * n).zip(output.chunks_mut(SIMULATION_CHUNK * 3)) {
                 let floats = floats.get_mut(..bytes.len())?;
                 for (f, b) in floats.iter_mut().zip(bytes) {
                     *f = u8_to_f32(*b);
@@ -2728,10 +2331,7 @@ impl ToRgb for PlateSpace {
             return Some(());
         }
         let mut sample: ColorComponents = SmallVec::new();
-        for (bytes, rgb) in input
-            .chunks_exact(self.samples())
-            .zip(output.chunks_exact_mut(3))
-        {
+        for (bytes, rgb) in input.chunks_exact(self.samples()).zip(output.chunks_exact_mut(3)) {
             sample.clear();
             sample.extend(bytes.iter().copied().map(u8_to_f32));
             rgb.fill(self.film(&sample, false));
@@ -2747,8 +2347,7 @@ impl ToRgb for PlateSpace {
 /// The CMYK profile pages are drawn with.
 pub(crate) const CMYK_PROFILE: &[u8] = include_bytes!("../assets/CGATS001Compat-v2-micro.icc");
 
-static CMYK_TRANSFORM: LazyLock<ICCProfile> =
-    LazyLock::new(|| ICCProfile::new(CMYK_PROFILE, 4).unwrap());
+static CMYK_TRANSFORM: LazyLock<ICCProfile> = LazyLock::new(|| ICCProfile::new(CMYK_PROFILE, 4).unwrap());
 
 pub(crate) trait ToRgb {
     fn convert_sample(&self, input: &[f32], output: &mut [u8], manual_scale: bool) -> Option<()> {
@@ -2756,11 +2355,7 @@ pub(crate) trait ToRgb {
         // important for ICC profiles to avoid constructing the (more expensive)
         // f32 variant.
         if self.supports_u8() {
-            let converted = input
-                .iter()
-                .copied()
-                .map(f32_to_u8)
-                .collect::<SmallVec<[u8; 4]>>();
+            let converted = input.iter().copied().map(f32_to_u8).collect::<SmallVec<[u8; 4]>>();
 
             if self.convert_u8(&converted, output).is_some() {
                 return Some(());
@@ -2780,12 +2375,7 @@ pub(crate) trait ToRgb {
     fn is_none(&self) -> bool {
         false
     }
-    fn to_alpha_color(
-        &self,
-        input: &[f32],
-        mut opacity: f32,
-        manual_scale: bool,
-    ) -> Option<AlphaColor> {
+    fn to_alpha_color(&self, input: &[f32], mut opacity: f32, manual_scale: bool) -> Option<AlphaColor> {
         let mut output = [0; 3];
         self.convert_sample(input, &mut output, manual_scale)?;
 
@@ -2797,12 +2387,7 @@ pub(crate) trait ToRgb {
             opacity = 0.0;
         }
 
-        Some(AlphaColor::from_rgba8(
-            output[0],
-            output[1],
-            output[2],
-            (opacity * 255.0 + 0.5) as u8,
-        ))
+        Some(AlphaColor::from_rgba8(output[0], output[1], output[2], (opacity * 255.0 + 0.5) as u8))
     }
 }
 
@@ -2844,8 +2429,7 @@ impl Color {
     /// `Separation` and `DeviceN` colorants as they are, and process colour as CMYK, converted
     /// through `simulation` where plate mode converts it. `None` for a pattern space.
     pub fn ink_paint(&self, simulation: Option<&CmykSimulation>) -> Option<InkPaint> {
-        self.color_space
-            .ink_paint(&self.components, simulation, false)
+        self.color_space.ink_paint(&self.components, simulation, false)
     }
 
     /// Craft patch (flatten): how spot `ink` of this colour's space looks at 100%; `None` when
@@ -2857,12 +2441,7 @@ impl Color {
 
 impl ColorSpace {
     /// Craft patch (flatten): see [`Color::ink_paint`].
-    fn ink_paint(
-        &self,
-        components: &[f32],
-        simulation: Option<&CmykSimulation>,
-        manual_scale: bool,
-    ) -> Option<InkPaint> {
+    fn ink_paint(&self, components: &[f32], simulation: Option<&CmykSimulation>, manual_scale: bool) -> Option<InkPaint> {
         let get = |k: usize| unit(components.get(k).copied().unwrap_or(0.0));
         Some(match self.0.as_ref() {
             ColorSpaceType::Separation(s) => match &s.colorant {
@@ -2880,11 +2459,7 @@ impl ColorSpace {
                         _ => None,
                     })
                     .collect();
-                if d.is_none || tints.is_empty() {
-                    InkPaint::None
-                } else {
-                    InkPaint::Tints(tints)
-                }
+                if d.is_none || tints.is_empty() { InkPaint::None } else { InkPaint::Tints(tints) }
             }
             ColorSpaceType::Indexed(i) => {
                 let index = components.first().copied().unwrap_or(0.0);
@@ -2912,10 +2487,7 @@ impl ColorSpace {
                 (&s.alternate_space, &s.tint_transform, smallvec![1.0])
             }
             ColorSpaceType::DeviceN(d) => {
-                let k = d
-                    .colorants
-                    .iter()
-                    .position(|c| matches!(c, Colorant::Ink(i) if i == ink))?;
+                let k = d.colorants.iter().position(|c| matches!(c, Colorant::Ink(i) if i == ink))?;
                 let mut components: ColorComponents = smallvec![0.0; d.colorants.len()];
                 *components.get_mut(k)? = 1.0;
                 (&d.alternate_space, &d.tint_transform, components)
@@ -2984,9 +2556,9 @@ impl ColorSpace {
         match self.0.as_ref() {
             ColorSpaceType::DeviceGray => InkSpace::Gray,
             ColorSpaceType::DeviceCmyk => InkSpace::Cmyk { converted: false },
-            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 4 => InkSpace::Cmyk {
-                converted: simulation.is_some_and(|s| self.simulated_by(s)),
-            },
+            ColorSpaceType::ICCBased(icc) if icc.0.number_components == 4 => {
+                InkSpace::Cmyk { converted: simulation.is_some_and(|s| self.simulated_by(s)) }
+            }
             ColorSpaceType::Indexed(i) => i.base.ink_space(simulation),
             ColorSpaceType::Separation(s) => match &s.colorant {
                 Colorant::Ink(ink) => InkSpace::Inks(vec![ink.clone()]),
@@ -3002,11 +2574,7 @@ impl ColorSpace {
                         _ => None,
                     })
                     .collect();
-                if d.is_none || inks.is_empty() {
-                    InkSpace::None
-                } else {
-                    InkSpace::Inks(inks)
-                }
+                if d.is_none || inks.is_empty() { InkSpace::None } else { InkSpace::Inks(inks) }
             }
             ColorSpaceType::Pattern(_) => InkSpace::None,
             ColorSpaceType::Plate(p) => p.inner.ink_space(simulation),
@@ -3021,13 +2589,7 @@ impl ColorSpace {
         self.ink_values_scaled(colors, simulation, false, out);
     }
 
-    fn ink_values_scaled(
-        &self,
-        colors: &[f32],
-        simulation: Option<&CmykSimulation>,
-        manual_scale: bool,
-        out: &mut Vec<f32>,
-    ) {
+    fn ink_values_scaled(&self, colors: &[f32], simulation: Option<&CmykSimulation>, manual_scale: bool, out: &mut Vec<f32>) {
         let n = usize::from(self.num_components()).max(1);
         let colors = &colors[..colors.len() / n * n];
         match self.0.as_ref() {
@@ -3071,9 +2633,7 @@ impl ColorSpace {
                 let start = out.len();
                 out.resize(start + colors.len() / n * 4, 0.0);
                 if let Some(simulation) = simulation.filter(|s| self.simulated_by(s))
-                    && self
-                        .simulate_cmyk(simulation, colors, manual_scale, &mut out[start..])
-                        .is_some()
+                    && self.simulate_cmyk(simulation, colors, manual_scale, &mut out[start..]).is_some()
                 {
                     for v in &mut out[start..] {
                         *v = unit(*v);
@@ -3174,10 +2734,7 @@ mod device_cmyk_gray_tests {
 
     fn assert_close(cmyk: &[f32], expected: f32) {
         let got = device_cmyk_to_gray(cmyk);
-        assert!(
-            (got - expected).abs() < 1e-5,
-            "{cmyk:?}: gray {got}, expected {expected}"
-        );
+        assert!((got - expected).abs() < 1e-5, "{cmyk:?}: gray {got}, expected {expected}");
     }
 
     #[test]

@@ -43,8 +43,8 @@ use crate::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::trivia::{Comment, is_regular_character, is_white_space_character};
 use crate::util::find_needle;
 use core::fmt::{Debug, Formatter};
-use core::ops::Deref;
 use core::marker::PhantomData;
+use core::ops::Deref;
 use smallvec::SmallVec;
 
 // 6 operands are used for example for ctm or cubic curves,
@@ -158,15 +158,7 @@ impl<'a> UntypedIter<'a> {
     /// PdfCraft patch: an iterator over `data`, which is the whole stream when `complete`, and
     /// otherwise the start of a longer one.
     pub(crate) fn new_window(data: &'a [u8], complete: bool) -> Self {
-        Self {
-            reader: Reader::new(data),
-            stack: Stack::new(),
-            operator: None,
-            lookahead: false,
-            complete,
-            needs_more: false,
-            committed: 0,
-        }
+        Self { reader: Reader::new(data), stack: Stack::new(), operator: None, lookahead: false, complete, needs_more: false, committed: 0 }
     }
 
     /// Create a new empty untyped iterator.
@@ -192,10 +184,7 @@ impl<'a> UntypedIter<'a> {
 
         while !self.reader.at_end() {
             // I believe booleans/null never appear as an operator?
-            if matches!(
-                self.reader.peek_byte()?,
-                b'/' | b'.' | b'+' | b'-' | b'0'..=b'9' | b'[' | b'<' | b'('
-            ) {
+            if matches!(self.reader.peek_byte()?, b'/' | b'.' | b'+' | b'-' | b'0'..=b'9' | b'[' | b'<' | b'(') {
                 // See issue 994. In all sane scenarios, if the next byte is a number
                 // it has to be an operand (a number). However, it's possible that
                 // the number is followed by a regular character, in which case it
@@ -259,10 +248,7 @@ impl<'a> UntypedIter<'a> {
                 // Inline images need special casing...
                 if operator.as_ref() == b"BI" {
                     // The ID operator will already be consumed by this.
-                    let Some(inline_dict) = self
-                        .reader
-                        .read_without_context::<InlineImageDict<'_>>()
-                    else {
+                    let Some(inline_dict) = self.reader.read_without_context::<InlineImageDict<'_>>() else {
                         self.undecided();
                         return None;
                     };
@@ -284,12 +270,7 @@ impl<'a> UntypedIter<'a> {
                     // PdfCraft patch: an unfiltered inline image's byte length is determined by
                     // its parameters (and `/L` or `/Length` when present and consistent), so
                     // `EI` inside its samples does not cut the image short (#3107, PR #3438).
-                    match unfiltered_image_end(
-                        stream_data,
-                        &dict,
-                        self.complete,
-                        start_offset.saturating_sub(self.committed),
-                    ) {
+                    match unfiltered_image_end(stream_data, &dict, self.complete, start_offset.saturating_sub(self.committed)) {
                         UnfilteredEnd::Found(end_data, end_after_ei) => {
                             let image_data = stream_data.get(..end_data)?;
                             let stream = Stream::new(image_data, dict.clone());
@@ -305,19 +286,13 @@ impl<'a> UntypedIter<'a> {
                         UnfilteredEnd::Fallback => {}
                     }
 
-                    'outer: while !accepted
-                        && let Some(pos) = find_needle(self.reader.tail()?, b"EI")
-                    {
+                    'outer: while !accepted && let Some(pos) = find_needle(self.reader.tail()?, b"EI") {
                         self.reader.read_bytes(pos)?;
 
                         if self.reader.peek_bytes(2) == Some(b"EI") {
                             // PdfCraft patch: if the following character is a regular character,
                             // then the token is not `EI` (white space and delimiters both end it).
-                            if self
-                                .reader
-                                .peek_bytes(3)
-                                .is_some_and(|b| is_regular_character(b[2]))
-                            {
+                            if self.reader.peek_bytes(3).is_some_and(|b| is_regular_character(b[2])) {
                                 self.reader.read_bytes(3)?;
 
                                 continue;
@@ -387,10 +362,8 @@ impl<'a> UntypedIter<'a> {
                                     // stream and there should be at least one text-related
                                     // operator that can be parsed correctly.
 
-                                    let mut iter = TypedIter::from_untyped(UntypedIter {
-                                        lookahead: true,
-                                        ..UntypedIter::new_window(tail, self.complete)
-                                    });
+                                    let mut iter =
+                                        TypedIter::from_untyped(UntypedIter { lookahead: true, ..UntypedIter::new_window(tail, self.complete) });
                                     let mut found = false;
                                     let mut counter = 0;
 
@@ -420,8 +393,7 @@ impl<'a> UntypedIter<'a> {
 
                                         counter += 1;
                                     }
-                                    lookahead_touched |=
-                                        iter.needs_more() || iter.untyped.reader.looked_past_end();
+                                    lookahead_touched |= iter.needs_more() || iter.untyped.reader.looked_past_end();
 
                                     if !found {
                                         // Seems like the data in-between is not a valid content
@@ -434,9 +406,7 @@ impl<'a> UntypedIter<'a> {
                                     // is indeed the end of data.
                                     let mut cloned = find_reader.clone();
                                     cloned.read_bytes(2)?;
-                                    let is_inline_image_dict = cloned
-                                        .read_without_context::<InlineImageDict<'_>>()
-                                        .is_some();
+                                    let is_inline_image_dict = cloned.read_without_context::<InlineImageDict<'_>>().is_some();
                                     lookahead_touched |= cloned.looked_past_end();
                                     if is_inline_image_dict {
                                         break;
@@ -448,9 +418,7 @@ impl<'a> UntypedIter<'a> {
 
                             // PdfCraft patch: the end is only certain if no look-ahead needed bytes
                             // past the window. Otherwise read more and decide again.
-                            if !self.complete
-                                && (lookahead_touched || self.reader.looked_past_end())
-                            {
+                            if !self.complete && (lookahead_touched || self.reader.looked_past_end()) {
                                 self.needs_more = true;
                                 return None;
                             }
@@ -477,10 +445,7 @@ impl<'a> UntypedIter<'a> {
                 self.committed = self.reader.offset();
                 // PdfCraft patch (28): operands in reading order, if some were dropped.
                 self.stack.settle();
-                return Some(Instruction {
-                    operands: &self.stack,
-                    operator: self.operator.as_ref().unwrap(),
-                });
+                return Some(Instruction { operands: &self.stack, operator: self.operator.as_ref().unwrap() });
             }
 
             self.reader.skip_white_spaces_and_comments();
@@ -565,7 +530,6 @@ impl<'a> ContentTokenizer<'a> for UntypedIter<'a> {
     }
 }
 
-
 /// An iterator over PDF content streams that provide access to the instructions
 /// in a typed fashion.
 #[derive(Clone)]
@@ -577,19 +541,13 @@ pub struct TypedIter<'a, T = UntypedIter<'a>> {
 impl<'a> TypedIter<'a, UntypedIter<'a>> {
     /// Create a new typed iterator.
     pub fn new(data: &'a [u8]) -> Self {
-        Self {
-            untyped: UntypedIter::new(data),
-            marker: PhantomData,
-        }
+        Self { untyped: UntypedIter::new(data), marker: PhantomData }
     }
 
     /// PdfCraft patch: an iterator over a window of a content stream: the whole stream when
     /// `complete`, and otherwise the start of a longer one (see [`TypedIter::needs_more`]).
     pub fn new_window(data: &'a [u8], complete: bool) -> Self {
-        Self {
-            untyped: UntypedIter::new_window(data, complete),
-            marker: PhantomData,
-        }
+        Self { untyped: UntypedIter::new_window(data, complete), marker: PhantomData }
     }
 
     /// PdfCraft patch: whether the last `next` returned `None` only because the window ran out
@@ -641,9 +599,7 @@ where
                 // path operator it cannot dispatch: counting it as a step would let an inline
                 // image's data pass for a content stream and cut the image at a false `EI`
                 // (#3636 review).
-                if judging
-                    && [&b"m"[..], &b"l"[..], &b"c"[..], &b"v"[..], &b"y"[..], &b"h"[..], &b"re"[..]].contains(&op.operator.0.deref())
-                {
+                if judging && [&b"m"[..], &b"l"[..], &b"c"[..], &b"v"[..], &b"y"[..], &b"h"[..], &b"re"[..]].contains(&op.operator.0.deref()) {
                     return None;
                 }
                 Some(TypedInstruction::Fallback(op.operator))
@@ -689,11 +645,7 @@ impl<'a> Default for Stack<'a> {
 impl<'a> Stack<'a> {
     /// Create a new, empty stack.
     pub fn new() -> Self {
-        Self {
-            data: SmallVec::new(),
-            oldest: 0,
-            dropped: false,
-        }
+        Self { data: SmallVec::new(), oldest: 0, dropped: false }
     }
 
     /// PdfCraft patch (28): push an operand, dropping the oldest once `MAX_OPERANDS` are held
@@ -774,11 +726,7 @@ impl Debug for Stack<'_> {
 impl Clone for Stack<'_> {
     fn clone(&self) -> Self {
         // PdfCraft patch (28): a plain copy (pushing each operand again could no longer fail).
-        Self {
-            data: self.data.clone(),
-            oldest: self.oldest,
-            dropped: self.dropped,
-        }
+        Self { data: self.data.clone(), oldest: self.oldest, dropped: self.dropped }
     }
 }
 
@@ -851,10 +799,7 @@ pub struct OperandIterator<'b, 'a> {
 
 impl<'b, 'a> OperandIterator<'b, 'a> {
     fn new(stack: &'b Stack<'a>) -> Self {
-        Self {
-            stack,
-            cur_index: 0,
-        }
+        Self { stack, cur_index: 0 }
     }
 }
 
@@ -1014,37 +959,22 @@ fn unfiltered_image_len(dict: &Dict<'_>) -> Option<usize> {
             return None;
         }
     }
-    for (full, short) in [
-        (b"Width".as_slice(), b"W".as_slice()),
-        (b"Height", b"H"),
-        (b"ColorSpace", b"CS"),
-        (b"BitsPerComponent", b"BPC"),
-        (b"ImageMask", b"IM"),
-    ] {
-        if let (Some(full), Some(short)) =
-            (dict.get::<Object<'_>>(full), dict.get::<Object<'_>>(short))
+    for (full, short) in
+        [(b"Width".as_slice(), b"W".as_slice()), (b"Height", b"H"), (b"ColorSpace", b"CS"), (b"BitsPerComponent", b"BPC"), (b"ImageMask", b"IM")]
+    {
+        if let (Some(full), Some(short)) = (dict.get::<Object<'_>>(full), dict.get::<Object<'_>>(short))
             && full != short
         {
             return None;
         }
     }
-    let get = |full: &[u8], short: &[u8]| {
-        dict.get::<Object<'_>>(full)
-            .or_else(|| dict.get::<Object<'_>>(short))
-    };
+    let get = |full: &[u8], short: &[u8]| dict.get::<Object<'_>>(full).or_else(|| dict.get::<Object<'_>>(short));
     let int = |obj: &Object<'_>| match obj {
-        Object::Number(n) => i32::try_from(n.as_i64())
-            .ok()
-            .filter(|&i| Number::from_i32(i) == *n)
-            .map(i64::from),
+        Object::Number(n) => i32::try_from(n.as_i64()).ok().filter(|&i| Number::from_i32(i) == *n).map(i64::from),
         _ => None,
     };
-    let width = usize::try_from(int(&get(b"Width", b"W")?)?)
-        .ok()
-        .filter(|n| *n > 0)?;
-    let height = usize::try_from(int(&get(b"Height", b"H")?)?)
-        .ok()
-        .filter(|n| *n > 0)?;
+    let width = usize::try_from(int(&get(b"Width", b"W")?)?).ok().filter(|n| *n > 0)?;
+    let height = usize::try_from(int(&get(b"Height", b"H")?)?).ok().filter(|n| *n > 0)?;
     let mask = match get(b"ImageMask", b"IM") {
         None | Some(Object::Null(_) | Object::Boolean(false)) => false,
         Some(Object::Boolean(true)) => true,
@@ -1069,9 +999,7 @@ fn unfiltered_image_len(dict: &Dict<'_>) -> Option<usize> {
             },
             Object::Array(space) => {
                 let mut items = space.iter::<Object<'_>>();
-                if !matches!(items.next(), Some(Object::Name(n)) if matches!(n.as_ref(), b"Indexed" | b"I"))
-                    || items.count() != 3
-                {
+                if !matches!(items.next(), Some(Object::Name(n)) if matches!(n.as_ref(), b"Indexed" | b"I")) || items.count() != 3 {
                     return None;
                 }
                 (1, 8)
@@ -1087,20 +1015,12 @@ fn unfiltered_image_len(dict: &Dict<'_>) -> Option<usize> {
         }
         (components, bits)
     };
-    let row = width
-        .checked_mul(components)?
-        .checked_mul(bits)?
-        .div_ceil(8);
+    let row = width.checked_mul(components)?.checked_mul(bits)?.div_ceil(8);
     row.checked_mul(height)
 }
 
 /// PdfCraft patch: locate the deterministic `EI` terminator of an unfiltered inline image (#3107).
-fn unfiltered_image_end(
-    data: &[u8],
-    dict: &Dict<'_>,
-    complete: bool,
-    header_bytes: usize,
-) -> UnfilteredEnd {
+fn unfiltered_image_end(data: &[u8], dict: &Dict<'_>, complete: bool, header_bytes: usize) -> UnfilteredEnd {
     let Some(end_data) = unfiltered_image_len(dict) else {
         return UnfilteredEnd::Fallback;
     };
@@ -1144,10 +1064,7 @@ fn unfiltered_image_end(
     if second != b'I' {
         return UnfilteredEnd::Fallback;
     }
-    let Some(end_after_ei) = end_data
-        .checked_add(separator)
-        .and_then(|ei| ei.checked_add(2))
-    else {
+    let Some(end_after_ei) = end_data.checked_add(separator).and_then(|ei| ei.checked_add(2)) else {
         return UnfilteredEnd::Fallback;
     };
     match rest.get(2) {
@@ -1186,17 +1103,7 @@ mod tests {
         // image is filtered, so its length isn't known up front and the look-ahead decides.
         let data = b"BI /W 1 /H 1 /BPC 8 /CS /DeviceGray /F /AHx ID 00> EI BT /F1 12 Tf (Gr\xFC\xDFe) Tj (EINGANG) Tj ET";
 
-        assert_eq!(
-            operators(data),
-            [
-                b"BI".to_vec(),
-                b"BT".to_vec(),
-                b"Tf".to_vec(),
-                b"Tj".to_vec(),
-                b"Tj".to_vec(),
-                b"ET".to_vec()
-            ]
-        );
+        assert_eq!(operators(data), [b"BI".to_vec(), b"BT".to_vec(), b"Tf".to_vec(), b"Tj".to_vec(), b"Tj".to_vec(), b"ET".to_vec()]);
     }
 
     #[test]
@@ -1221,8 +1128,7 @@ mod tests {
     fn inline_image_ei_followed_by_a_regular_character_is_not_the_end() {
         let data = b"BI /W 1 /H 1 /BPC 8 /CS /G ID \x80 EIQ \x81 EI Q BT (a) Tj ET";
         // `EIQ` is one token and stays part of the image data.
-        let expected: Vec<Vec<u8>> =
-            ["BI", "Q", "BT", "Tj", "ET"].iter().map(|s| s.as_bytes().to_vec()).collect();
+        let expected: Vec<Vec<u8>> = ["BI", "Q", "BT", "Tj", "ET"].iter().map(|s| s.as_bytes().to_vec()).collect();
         assert_eq!(operators(data), expected);
     }
 
@@ -1232,8 +1138,7 @@ mod tests {
             let mut data = b"BI /W 4 /H 4 /BPC 8 /CS /G /F /A85 ID 9jqo^".to_vec();
             data.extend(glue);
             data.extend(b"87cURD]i,\"Ebo80~>EI Q BT /F1 12 Tf (AFTER) Tj ET");
-            let expected: Vec<Vec<u8>> =
-                ["BI", "Q", "BT", "Tf", "Tj", "ET"].iter().map(|s| s.as_bytes().to_vec()).collect();
+            let expected: Vec<Vec<u8>> = ["BI", "Q", "BT", "Tf", "Tj", "ET"].iter().map(|s| s.as_bytes().to_vec()).collect();
             assert_eq!(operators(&data), expected, "{}", String::from_utf8_lossy(glue));
         }
     }
@@ -1356,8 +1261,30 @@ mod tests {
     #[test]
     fn windows_match_the_slice_on_random_content() {
         const PARTS: [&[u8]; 24] = [
-            b"BI", b" ID ", b"EI", b" EI ", b"/W", b" 1 ", b"-2.5", b".5", b"(", b")", b"\\", b"<",
-            b">", b"[", b"]", b"TJ", b"Tj", b"q", b"Q", b"re", b"f", b"% c\n", b"\n", b"\x00\xff",
+            b"BI",
+            b" ID ",
+            b"EI",
+            b" EI ",
+            b"/W",
+            b" 1 ",
+            b"-2.5",
+            b".5",
+            b"(",
+            b")",
+            b"\\",
+            b"<",
+            b">",
+            b"[",
+            b"]",
+            b"TJ",
+            b"Tj",
+            b"q",
+            b"Q",
+            b"re",
+            b"f",
+            b"% c\n",
+            b"\n",
+            b"\x00\xff",
         ];
         // A fixed xorshift sequence, so that a failure can be reproduced.
         let mut state = 0x9e37_79b9_7f4a_7c15_u64;
@@ -1404,21 +1331,13 @@ BT /F1 14 Tf 72 550 Td (After) Tj ET";
         );
         let expected = slice_instructions(data);
         for piece in 1..=data.len() {
-            assert_eq!(
-                windowed_instructions(data, || piece),
-                expected,
-                "piece size {piece}"
-            );
+            assert_eq!(windowed_instructions(data, || piece), expected, "piece size {piece}");
         }
     }
 
     #[test]
     fn oversized_unfiltered_inline_image_does_not_hold_following_content() {
-        for length in [
-            crate::MAX_DECODED_STREAM - 1,
-            crate::MAX_DECODED_STREAM,
-            crate::MAX_DECODED_STREAM + 1,
-        ] {
+        for length in [crate::MAX_DECODED_STREAM - 1, crate::MAX_DECODED_STREAM, crate::MAX_DECODED_STREAM + 1] {
             // The next BI supplies the existing EI heuristic's bounded look-ahead. The
             // stream is not exhausted: an impossible declaration must not pin this window.
             let data = format!(
@@ -1427,14 +1346,8 @@ BT /F1 14 Tf 72 550 Td (After) Tj ET";
             );
             let mut tokenizer = UntypedIter::new_window(data.as_bytes(), false);
             for expected in [b"BI".as_slice(), b"BT", b"Tj", b"ET"] {
-                let instruction = tokenizer
-                    .next_instruction()
-                    .expect("following content survives");
-                assert_eq!(
-                    instruction.operator.as_ref(),
-                    expected,
-                    "declared length {length}"
-                );
+                let instruction = tokenizer.next_instruction().expect("following content survives");
+                assert_eq!(instruction.operator.as_ref(), expected, "declared length {length}");
             }
         }
     }
@@ -1442,37 +1355,17 @@ BT /F1 14 Tf 72 550 Td (After) Tj ET";
     #[test]
     fn unfiltered_inline_image_budget_includes_header_and_terminator() {
         let mut reader = crate::reader::Reader::new(b"/W 1 /H 1 /CS /G /BPC 8 ID ");
-        let inline = reader
-            .read_without_context::<crate::object::dict::InlineImageDict<'_>>()
-            .expect("synthetic inline dictionary");
+        let inline = reader.read_without_context::<crate::object::dict::InlineImageDict<'_>>().expect("synthetic inline dictionary");
         let dict = inline.get_dict();
         let fits = crate::MAX_DECODED_STREAM - 5; // One sample + whitespace/EI/delimiter.
-        assert!(matches!(
-            super::unfiltered_image_end(b"", dict, false, fits),
-            super::UnfilteredEnd::NeedsMore
-        ));
-        assert!(matches!(
-            super::unfiltered_image_end(b"x    ", dict, false, fits),
-            super::UnfilteredEnd::Fallback
-        ));
-        assert!(matches!(
-            super::unfiltered_image_end(b"x EI", dict, false, fits + 1),
-            super::UnfilteredEnd::Fallback
-        ));
-        assert!(matches!(
-            super::unfiltered_image_end(b"x EI", dict, true, usize::MAX),
-            super::UnfilteredEnd::Found(1, 4)
-        ));
+        assert!(matches!(super::unfiltered_image_end(b"", dict, false, fits), super::UnfilteredEnd::NeedsMore));
+        assert!(matches!(super::unfiltered_image_end(b"x    ", dict, false, fits), super::UnfilteredEnd::Fallback));
+        assert!(matches!(super::unfiltered_image_end(b"x EI", dict, false, fits + 1), super::UnfilteredEnd::Fallback));
+        assert!(matches!(super::unfiltered_image_end(b"x EI", dict, true, usize::MAX), super::UnfilteredEnd::Found(1, 4)));
         for header in [fits + 1, usize::MAX] {
-            assert!(matches!(
-                super::unfiltered_image_end(b"", dict, false, header),
-                super::UnfilteredEnd::Fallback
-            ));
+            assert!(matches!(super::unfiltered_image_end(b"", dict, false, header), super::UnfilteredEnd::Fallback));
             // The guard is only for missing bytes, never a reason to reinterpret available samples.
-            assert!(matches!(
-                super::unfiltered_image_end(b"x EI Q", dict, false, header),
-                super::UnfilteredEnd::Found(1, 4)
-            ));
+            assert!(matches!(super::unfiltered_image_end(b"x EI Q", dict, false, header), super::UnfilteredEnd::Found(1, 4)));
         }
     }
 
@@ -1490,22 +1383,10 @@ BT /F1 14 Tf 72 550 Td (After) Tj ET";
         assert!(partial.next_instruction().is_none());
         assert!(partial.needs_more);
         assert_eq!(partial.committed, 0);
-        assert_eq!(
-            operators(&data),
-            [
-                b"BI".to_vec(),
-                b"BT".to_vec(),
-                b"Tj".to_vec(),
-                b"ET".to_vec()
-            ]
-        );
+        assert_eq!(operators(&data), [b"BI".to_vec(), b"BT".to_vec(), b"Tj".to_vec(), b"ET".to_vec()]);
         let expected = slice_instructions(&data);
         for piece in [4096, 64 << 10, data.len()] {
-            assert_eq!(
-                windowed_instructions(&data, || piece),
-                expected,
-                "piece size {piece}"
-            );
+            assert_eq!(windowed_instructions(&data, || piece), expected, "piece size {piece}");
         }
     }
 
@@ -1521,18 +1402,11 @@ BT /F1 14 Tf 72 550 Td (After) Tj ET";
 
         // Indexed color space with 4-bit samples (width 5 -> 3 bytes per row, height 2 -> 6 bytes)
         // and explicit /L matching computed length.
-        let indexed_stream =
-            b"BI /Width 5 /Height 2 /CS [/I /RGB 1 <000000ffffff>] /BPC 4 /L 6 ID 0EI Q! EI Q";
-        assert_eq!(
-            operators(indexed_stream),
-            vec![b"BI".to_vec(), b"Q".to_vec()]
-        );
+        let indexed_stream = b"BI /Width 5 /Height 2 /CS [/I /RGB 1 <000000ffffff>] /BPC 4 /L 6 ID 0EI Q! EI Q";
+        assert_eq!(operators(indexed_stream), vec![b"BI".to_vec(), b"Q".to_vec()]);
         let expected_indexed = slice_instructions(indexed_stream);
         for piece in 1..=indexed_stream.len() {
-            assert_eq!(
-                windowed_instructions(indexed_stream, || piece),
-                expected_indexed
-            );
+            assert_eq!(windowed_instructions(indexed_stream, || piece), expected_indexed);
         }
 
         // Conflicting /W and /Width falls back to the heuristic scan; mismatched /L does not disrupt the verified layout.
@@ -1562,11 +1436,7 @@ BT /F1 14 Tf 72 550 Td (After) Tj ET";
             ("/W 15 /H 2 /CS /G /BPC 16 /L 60", 60),
             ("/W 47 /H 1 /CS /G /BPC 8 /L 5", 47),
         ] {
-            assert_eq!(
-                operators(&case(params, len)),
-                vec![b"BI".to_vec(), b"Q".to_vec()],
-                "{params}"
-            );
+            assert_eq!(operators(&case(params, len)), vec![b"BI".to_vec(), b"Q".to_vec()], "{params}");
         }
     }
 }

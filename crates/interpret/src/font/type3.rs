@@ -1,14 +1,9 @@
 use crate::CMapResolverFn;
-use crate::context::{
-    Context, HeldContent, MAX_CACHED_TYPE3_PROCS, Type3Procs, content_left, hold_content,
-};
+use crate::context::{Context, HeldContent, MAX_CACHED_TYPE3_PROCS, Type3Procs, content_left, hold_content};
 use crate::device::Device;
 use crate::font::glyph_simulator::GlyphSimulator;
 use crate::font::true_type::{Width, read_encoding, read_widths};
-use crate::font::{
-    Encoding, Glyph, Type3Glyph, UNITS_PER_EM, numbered_glyph_name_at_its_code,
-    numbered_names_name_their_codes, read_to_unicode,
-};
+use crate::font::{Encoding, Glyph, Type3Glyph, UNITS_PER_EM, numbered_glyph_name_at_its_code, numbered_names_name_their_codes, read_to_unicode};
 use crate::interpret::state::TextState;
 use crate::soft_mask::SoftMask;
 use crate::util::RectExt;
@@ -65,15 +60,9 @@ impl<'a> Type3<'a> {
     pub(crate) fn new(dict: &Dict<'a>, cmap_resolver: &CMapResolverFn) -> Option<Self> {
         let (encoding, encodings) = read_encoding(dict);
         let (widths, missing_width) = read_widths(dict, dict)?;
-        let font_bbox = dict
-            .get::<halopdf_syntax::object::Rect>(FONT_BBOX)
-            .unwrap_or(halopdf_syntax::object::Rect::ZERO)
-            .to_kurbo();
+        let font_bbox = dict.get::<halopdf_syntax::object::Rect>(FONT_BBOX).unwrap_or(halopdf_syntax::object::Rect::ZERO).to_kurbo();
 
-        let matrix = Affine::new(
-            dict.get::<[f64; 6]>(FONT_MATRIX)
-                .unwrap_or([0.001, 0.0, 0.0, 0.001, 0.0, 0.0]),
-        );
+        let matrix = Affine::new(dict.get::<[f64; 6]>(FONT_MATRIX).unwrap_or([0.001, 0.0, 0.0, 0.001, 0.0, 0.0]));
 
         let char_procs = {
             let mut procs = HashMap::new();
@@ -113,12 +102,7 @@ impl<'a> Type3<'a> {
     /// decoded the first time and kept, when small enough and while `procs` has room, for the
     /// next copies. Only a procedure decoded with more budget left than [`MAX_CACHED_PROC`] is
     /// kept, so one the budget may have cut short isn't.
-    fn decoded_proc(
-        &self,
-        name: &str,
-        program: &Stream<'a>,
-        procs: &Type3Procs,
-    ) -> Option<(Rc<[u8]>, HeldContent)> {
+    fn decoded_proc(&self, name: &str, program: &Stream<'a>, procs: &Type3Procs) -> Option<(Rc<[u8]>, HeldContent)> {
         let kept = self.decoded_procs.borrow().get(name).cloned();
         if let Some(bytes) = kept {
             let held = hold_content(bytes.len())?;
@@ -131,19 +115,11 @@ impl<'a> Type3<'a> {
         let bytes: Rc<[u8]> = Rc::from(decoded.as_ref());
         drop(decoded);
         let held = hold_content(bytes.len())?;
-        let cost = bytes
-            .len()
-            .saturating_add(name.len())
-            .saturating_add(CACHED_PROC_OVERHEAD);
+        let cost = bytes.len().saturating_add(name.len()).saturating_add(CACHED_PROC_OVERHEAD);
         let total = procs.held.get().saturating_add(cost);
-        if left > MAX_CACHED_PROC
-            && bytes.len() <= MAX_CACHED_PROC
-            && total <= MAX_CACHED_TYPE3_PROCS
-        {
+        if left > MAX_CACHED_PROC && bytes.len() <= MAX_CACHED_PROC && total <= MAX_CACHED_TYPE3_PROCS {
             procs.held.set(total);
-            self.decoded_procs
-                .borrow_mut()
-                .insert(name.to_string(), bytes.clone());
+            self.decoded_procs.borrow_mut().insert(name.to_string(), bytes.clone());
         }
         Some((bytes, held))
     }
@@ -209,44 +185,35 @@ impl<'a> Type3<'a> {
         // PdfCraft patch: upstream only consulted ToUnicode. Many Type3 fonts (e.g. TeX/dvips
         // bitmap fonts) have none; fall back to the /Encoding glyph names, then to printable
         // ASCII codes, as other viewers do for text extraction.
-        self.to_unicode
-            .as_ref()
-            .and_then(|t| t.lookup_bf_string(char_code))
-            .or_else(|| {
-                let code = u8::try_from(char_code).ok()?;
-                let name = self
-                    .encodings
-                    .get(&code)
-                    .map(|s| s.as_str())
-                    // PdfCraft patch: an Annex D.2 alias code reads as the ordinary character;
-                    // see `Encoding::text_alias`.
-                    .or_else(|| self.encoding.text_alias(code))
-                    .or_else(|| self.encoding.map_code(code));
-                name.and_then(crate::font::glyph_name_to_unicode)
-                    .or_else(|| (0x20..0x7f).contains(&code).then_some(code as char))
-                    .map(BfString::Char)
-                    // PdfCraft patch (100): above 126, a name that only numbers its glyph reads
-                    // as the code's Latin-1 character when the number is that code and every
-                    // numbered name in the font names its own code (`C174` at 174 reads `®`),
-                    // as in a Type 1 font.
-                    .or_else(|| {
-                        let own_codes = *self.own_code_names.get_or_init(|| {
-                            numbered_names_name_their_codes(
-                                (0..=u8::MAX).filter_map(|c| Some((c, self.code_to_name(c)?))),
-                            )
-                        });
-                        name.filter(|_| own_codes)
-                            .and_then(|name| numbered_glyph_name_at_its_code(name, code))
-                    })
-            })
+        self.to_unicode.as_ref().and_then(|t| t.lookup_bf_string(char_code)).or_else(|| {
+            let code = u8::try_from(char_code).ok()?;
+            let name = self
+                .encodings
+                .get(&code)
+                .map(|s| s.as_str())
+                // PdfCraft patch: an Annex D.2 alias code reads as the ordinary character;
+                // see `Encoding::text_alias`.
+                .or_else(|| self.encoding.text_alias(code))
+                .or_else(|| self.encoding.map_code(code));
+            name.and_then(crate::font::glyph_name_to_unicode)
+                .or_else(|| (0x20..0x7f).contains(&code).then_some(code as char))
+                .map(BfString::Char)
+                // PdfCraft patch (100): above 126, a name that only numbers its glyph reads
+                // as the code's Latin-1 character when the number is that code and every
+                // numbered name in the font names its own code (`C174` at 174 reads `®`),
+                // as in a Type 1 font.
+                .or_else(|| {
+                    let own_codes = *self
+                        .own_code_names
+                        .get_or_init(|| numbered_names_name_their_codes((0..=u8::MAX).filter_map(|c| Some((c, self.code_to_name(c)?)))));
+                    name.filter(|_| own_codes).and_then(|name| numbered_glyph_name_at_its_code(name, code))
+                })
+        })
     }
 
     /// PdfCraft patch: the glyph name `/Encoding` gives a code, as `map_code` reads it.
     fn code_to_name(&self, code: u8) -> Option<&str> {
-        self.encodings
-            .get(&code)
-            .map(String::as_str)
-            .or_else(|| self.encoding.map_code(code))
+        self.encodings.get(&code).map(String::as_str).or_else(|| self.encoding.map_code(code))
     }
 
     pub(crate) fn render_glyph(
@@ -259,14 +226,11 @@ impl<'a> Type3<'a> {
     ) -> Option<()> {
         // PdfCraft patch: a glyph procedure may show text in this same font (through
         // inherited resources), recursing until the stack overflowed.
-        if glyph.nesting_depth > crate::context::MAX_PAINT_NESTING
-            || !crate::context::take_nested_paint(glyph.nesting_depth)
-        {
+        if glyph.nesting_depth > crate::context::MAX_PAINT_NESTING || !crate::context::take_nested_paint(glyph.nesting_depth) {
             return None;
         }
         let mut state = glyph.state.clone();
-        let root_transform =
-            transform * glyph_transform * self.matrix * Affine::scale(UNITS_PER_EM as f64);
+        let root_transform = transform * glyph_transform * self.matrix * Affine::scale(UNITS_PER_EM as f64);
         state.ctm = root_transform;
 
         // Not sure if this is mentioned anywhere, but I do think we need to reset the text state
@@ -311,10 +275,7 @@ impl<'a> Type3<'a> {
 
         // A procedure's own dictionary replaces the font's, and the font's replaces the
         // enclosing scope. Only absence inherits; an explicit empty dictionary is isolated.
-        let resources = Resources::from_scope(
-            program.dict().get(RESOURCES).or_else(|| self.dict.get(RESOURCES)),
-            glyph.parent_resources.clone(),
-        );
+        let resources = Resources::from_scope(program.dict().get(RESOURCES).or_else(|| self.dict.get(RESOURCES)), glyph.parent_resources.clone());
 
         if is_shape_glyph {
             let mut device = Type3ShapeGlyphDevice::new(device, paint.clone());
@@ -340,10 +301,7 @@ struct Type3ShapeGlyphDevice<'a, 'b, T: Device<'a>> {
 
 impl<'a, 'b, T: Device<'a>> Type3ShapeGlyphDevice<'a, 'b, T> {
     pub(crate) fn new(device: &'b mut T, paint: Paint<'a>) -> Self {
-        Self {
-            inner: device,
-            paint,
-        }
+        Self { inner: device, paint }
     }
 }
 
@@ -353,15 +311,8 @@ impl<'a, T: Device<'a>> Device<'a> for Type3ShapeGlyphDevice<'a, '_, T> {
         self.inner.set_soft_mask(m);
     }
 
-    fn draw_path(
-        &mut self,
-        path: &BezPath,
-        transform: Affine,
-        _: &Paint<'_>,
-        draw_mode: &PathDrawMode,
-    ) {
-        self.inner
-            .draw_path(path, transform, &self.paint, draw_mode);
+    fn draw_path(&mut self, path: &BezPath, transform: Affine, _: &Paint<'_>, draw_mode: &PathDrawMode) {
+        self.inner.draw_path(path, transform, &self.paint, draw_mode);
     }
 
     fn push_clip_path(&mut self, clip_path: &ClipPath) {
@@ -370,16 +321,8 @@ impl<'a, T: Device<'a>> Device<'a> for Type3ShapeGlyphDevice<'a, '_, T> {
 
     fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'_>>, _: BlendMode) {}
 
-    fn draw_glyph(
-        &mut self,
-        g: &Glyph<'a>,
-        transform: Affine,
-        glyph_transform: Affine,
-        p: &Paint<'a>,
-        draw_mode: &GlyphDrawMode,
-    ) {
-        self.inner
-            .draw_glyph(g, transform, glyph_transform, p, draw_mode);
+    fn draw_glyph(&mut self, g: &Glyph<'a>, transform: Affine, glyph_transform: Affine, p: &Paint<'a>, draw_mode: &GlyphDrawMode) {
+        self.inner.draw_glyph(g, transform, glyph_transform, p, draw_mode);
     }
 
     fn pop_clip_path(&mut self) {

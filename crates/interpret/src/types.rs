@@ -36,11 +36,7 @@ impl<'a, 'b> StencilImage<'a, 'b> {
     /// mean that the resulting image will have that dimension. Instead, it allows
     /// the image decoder to extract a lower-resolution version of the image in
     /// certain cases.
-    pub fn with_stencil(
-        &self,
-        func: impl FnOnce(LumaData, &Paint<'a>),
-        target_dimension: Option<(u32, u32)>,
-    ) {
+    pub fn with_stencil(&self, func: impl FnOnce(LumaData, &Paint<'a>), target_dimension: Option<(u32, u32)>) {
         if let Some(decoded) = self.image_xobject.decoded_mask(target_dimension) {
             func(decoded.luma, &self.paint);
         }
@@ -76,11 +72,7 @@ impl RasterImage<'_> {
     /// mean that the resulting image will have that dimension. Instead, it allows
     /// the image decoder to extract a lower-resolution version of the image in
     /// certain cases.
-    pub fn with_rgba(
-        &self,
-        func: impl FnOnce(ImageData, Option<LumaData>),
-        target_dimension: Option<(u32, u32)>,
-    ) {
+    pub fn with_rgba(&self, func: impl FnOnce(ImageData, Option<LumaData>), target_dimension: Option<(u32, u32)>) {
         if let Some(decoded) = self.0.decoded_raster(target_dimension) {
             func(decoded.image, decoded.alpha);
         }
@@ -109,11 +101,7 @@ impl RasterImage<'_> {
 impl RasterImage<'_> {
     /// Craft patch (flatten): the image's samples as inks, in its own color space (see
     /// [`InkImage`]); process colour converts through `simulation` where plate mode converts it.
-    pub fn with_inks(
-        &self,
-        simulation: Option<&crate::color::CmykSimulation>,
-        func: impl FnOnce(InkImage),
-    ) {
+    pub fn with_inks(&self, simulation: Option<&crate::color::CmykSimulation>, func: impl FnOnce(InkImage)) {
         if let Some(image) = crate::x_object::decode_inks(&self.0, simulation) {
             func(image);
         }
@@ -347,10 +335,7 @@ pub(crate) const MAX_DASH_ENTRIES: usize = 256;
 /// PdfCraft patch: the dash array a `d` operator or `/D` entry sets, from its numbers.
 pub(crate) fn dash_array(values: impl Iterator<Item = f32>) -> SmallVec<[f32; 4]> {
     // kurbo apparently cannot properly deal with offsets that are exactly 0.
-    let dashes: SmallVec<[f32; 4]> = values
-        .take(MAX_DASH_ENTRIES + 1)
-        .map(|n| if n == 0.0 { 0.01 } else { n })
-        .collect();
+    let dashes: SmallVec<[f32; 4]> = values.take(MAX_DASH_ENTRIES + 1).map(|n| if n == 0.0 { 0.01 } else { n }).collect();
     if dashes.len() > MAX_DASH_ENTRIES {
         warn!("dash array is too long; stroking solid");
         return smallvec![];
@@ -360,14 +345,7 @@ pub(crate) fn dash_array(values: impl Iterator<Item = f32>) -> SmallVec<[f32; 4]
 
 impl Default for StrokeProps {
     fn default() -> Self {
-        Self {
-            line_width: 1.0,
-            line_cap: Cap::Butt,
-            line_join: Join::Miter,
-            miter_limit: 10.0,
-            dash_array: smallvec![],
-            dash_offset: 0.0,
-        }
+        Self { line_width: 1.0, line_cap: Cap::Butt, line_join: Join::Miter, miter_limit: 10.0, dash_array: smallvec![], dash_offset: 0.0 }
     }
 }
 

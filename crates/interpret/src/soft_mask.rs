@@ -39,9 +39,8 @@ impl TransferFunction {
     /// that cannot evaluate a sample leaves it unchanged.
     pub fn apply_to(&self, values: &mut [u8]) {
         for value in values {
-            if let Some(output) = self.0.eval(smallvec![f32::from(*value) / 255.0])
-                .and_then(|v| v.first().copied())
-                .filter(|output| output.is_finite())
+            if let Some(output) =
+                self.0.eval(smallvec![f32::from(*value) / 255.0]).and_then(|v| v.first().copied()).filter(|output| output.is_finite())
             {
                 *value = (output.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
             }
@@ -54,11 +53,7 @@ impl TransferFunction {
     /// guaranteed to be between 0 and 1.
     #[inline]
     pub fn apply(&self, val: f32) -> f32 {
-        self.0
-            .eval(smallvec![val])
-            .and_then(|v| v.first().copied())
-            .unwrap_or(0.0)
-            .clamp(0.0, 1.0)
+        self.0.eval(smallvec![val]).and_then(|v| v.first().copied()).unwrap_or(0.0).clamp(0.0, 1.0)
     }
 }
 
@@ -116,11 +111,7 @@ impl CacheKey for SoftMask<'_> {
 }
 
 impl<'a> SoftMask<'a> {
-    pub(crate) fn new(
-        dict: &Dict<'a>,
-        context: &Context<'a>,
-        parent_resources: Resources<'a>,
-    ) -> Option<Self> {
+    pub(crate) fn new(dict: &Dict<'a>, context: &Context<'a>, parent_resources: Resources<'a>) -> Option<Self> {
         // TODO: With this setup, if there is a luminosity mask and alpha mask pointing to the
         // same xobject, the ID will be the same.
         let obj_id = dict.get_ref(G)?.into();
@@ -129,24 +120,13 @@ impl<'a> SoftMask<'a> {
         // PdfCraft patch: the group's /CS is optional (ISO 32000-2 §11.6.5.2; Chrome/Skia omit
         // it). Upstream returned None here, silently dropping the whole soft mask. Fall back to
         // DeviceRGB, the blending space our renderer composites in.
-        let cs_object = group
-            .dict
-            .get::<Dict<'_>>(GROUP)
-            .and_then(|g| g.get::<Object<'_>>(CS));
+        let cs_object = group.dict.get::<Dict<'_>>(GROUP).and_then(|g| g.get::<Object<'_>>(CS));
         // PdfCraft patch (63): the group is composited in `/DeviceCMYK` itself. An ICC-based
         // or calibrated group space keeps its own conversion.
-        let group_in_device_cmyk = cs_object
-            .as_ref()
-            .and_then(DeviceFamily::of_object)
-            .is_some_and(|family| family == DeviceFamily::Cmyk);
-        let cs = cs_object
-            .and_then(|o| ColorSpace::new(o, &context.interpreter_cache.object_cache))
-            .unwrap_or_else(ColorSpace::device_rgb);
+        let group_in_device_cmyk = cs_object.as_ref().and_then(DeviceFamily::of_object).is_some_and(|family| family == DeviceFamily::Cmyk);
+        let cs = cs_object.and_then(|o| ColorSpace::new(o, &context.interpreter_cache.object_cache)).unwrap_or_else(ColorSpace::device_rgb);
         let device_cmyk = cs.is_device_cmyk();
-        let transfer_function = dict
-            .get::<Object<'_>>(TR)
-            .and_then(|o| Function::new(&o))
-            .map(TransferFunction);
+        let transfer_function = dict.get::<Object<'_>>(TR).and_then(|o| Function::new(&o)).map(TransferFunction);
         let (mask_type, background) = match dict.get::<Name<'_>>(S)?.deref() {
             LUMINOSITY => {
                 let color = dict
@@ -155,11 +135,7 @@ impl<'a> SoftMask<'a> {
                         // PdfCraft patch (63): a DeviceCMYK backdrop's luminosity is its gray
                         // (ISO 32000-2 §11.5.3), as for the group's content.
                         if group_in_device_cmyk && c.len() == 4 {
-                            Color::new(
-                                ColorSpace::device_gray(),
-                                smallvec![device_cmyk_to_gray(&c)],
-                                1.0,
-                            )
+                            Color::new(ColorSpace::device_gray(), smallvec![device_cmyk_to_gray(&c)], 1.0)
                         } else {
                             Color::new(cs, c, 1.0)
                         }
@@ -179,11 +155,7 @@ impl<'a> SoftMask<'a> {
         let root_transform = context.get().ctm;
         let bbox = context.bbox();
         let resources_key = resources_cache_key(&parent_resources);
-        let simulation = context
-            .settings
-            .plate
-            .as_ref()
-            .and_then(|p| p.simulation.clone());
+        let simulation = context.settings.plate.as_ref().and_then(|p| p.simulation.clone());
         let cache_key = hash128(&(
             simulation.as_ref().map(|s| s.digest()),
             dict.cache_key(),
@@ -204,11 +176,7 @@ impl<'a> SoftMask<'a> {
             interpreter_cache: context.interpreter_cache.clone(),
             // PdfCraft patch (35): a mask's luminosity comes from its group's colours, never
             // from the page's plate, and the inks it uses are never printed.
-            settings: InterpreterSettings {
-                plate: None,
-                ink_sink: None,
-                ..context.settings.clone()
-            },
+            settings: InterpreterSettings { plate: None, ink_sink: None, ..context.settings.clone() },
             xref: context.xref,
             background,
             luminosity_in_device_cmyk: group_in_device_cmyk && mask_type == MaskType::Luminosity,
@@ -231,31 +199,16 @@ impl<'a> SoftMask<'a> {
     /// CMYK device, for [`Self::interpret_plate`] and [`Plate::tint`] of the backdrop. Spot
     /// colorants paint through their alternate space, and nothing overprints.
     pub fn plate(&self, ink: Ink) -> Plate {
-        Plate {
-            ink,
-            overprint: false,
-            simulation: self.0.simulation.clone(),
-            spots_as_process: true,
-        }
+        Plate { ink, overprint: false, simulation: self.0.simulation.clone(), spots_as_process: true }
     }
 
     /// Craft patch (CMYK masks): interpret the mask's contents as the film of `plate`'s ink
     /// (see [`Self::plate`]).
     pub fn interpret_plate(&self, device: &mut impl Device<'a>, plate: Plate) {
         let state = State::new(self.0.root_transform);
-        let settings = InterpreterSettings {
-            plate: Some(plate),
-            ..self.0.settings.clone()
-        };
-        let mut ctx = Context::new_with(
-            self.0.root_transform,
-            self.0.bbox,
-            &self.0.interpreter_cache,
-            self.0.xref,
-            settings,
-            state,
-            self.0.nesting_depth,
-        );
+        let settings = InterpreterSettings { plate: Some(plate), ..self.0.settings.clone() };
+        let mut ctx =
+            Context::new_with(self.0.root_transform, self.0.bbox, &self.0.interpreter_cache, self.0.xref, settings, state, self.0.nesting_depth);
         draw_form_xobject(&self.0.parent_resources, &self.0.group, &mut ctx, device);
     }
 

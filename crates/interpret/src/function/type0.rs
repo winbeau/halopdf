@@ -43,17 +43,9 @@ impl Type0 {
             return None;
         }
 
-        let sizes = dict
-            .get::<Array<'_>>(SIZE)?
-            .iter::<u32>()
-            .collect::<IntVec>();
+        let sizes = dict.get::<Array<'_>>(SIZE)?.iter::<u32>().collect::<IntVec>();
 
-        let encode = dict.get::<TupleVec>(ENCODE).unwrap_or(
-            sizes
-                .iter()
-                .map(|s| (0.0, s.saturating_sub(1) as f32))
-                .collect(),
-        );
+        let encode = dict.get::<TupleVec>(ENCODE).unwrap_or(sizes.iter().map(|s| (0.0, s.saturating_sub(1) as f32)).collect());
 
         // PdfCraft patch: see `MAX_SAMPLE_VALUES`.
         let Some(num_expected_entries) = sizes
@@ -98,16 +90,7 @@ impl Type0 {
             stride = stride.saturating_mul(*size as usize);
         }
 
-        Some(Self {
-            sizes,
-            clamper,
-            range,
-            bits_per_sample,
-            samples: data,
-            strides,
-            encode,
-            decode,
-        })
+        Some(Self { sizes, clamper, range, bits_per_sample, samples: data, strides, encode, decode })
     }
 
     /// Evaluate a type 0 function with the given input.
@@ -122,12 +105,7 @@ impl Type0 {
 
         let mut key = input;
 
-        for (((x, domain), encode), size) in key
-            .iter_mut()
-            .zip(self.clamper.domain.iter())
-            .zip(self.encode.iter())
-            .zip(self.sizes.iter())
-        {
+        for (((x, domain), encode), size) in key.iter_mut().zip(self.clamper.domain.iter()).zip(self.encode.iter()).zip(self.sizes.iter()) {
             *x = interpolate(*x, domain.0, domain.1, encode.0, encode.1);
             *x = x.max(0.0).min(*size as f32 - 1.0);
         }
@@ -162,17 +140,8 @@ impl Type0 {
     /// `coord`). The same multilinear interpolation, in the same order, as the hash-map
     /// version, so the results are bit for bit the same; one level of recursion per input,
     /// as before.
-    fn interpolate(
-        &self,
-        input: &[f32],
-        in_prev: &[u32],
-        in_next: &[u32],
-        coord: &mut IntVec,
-        step: usize,
-    ) -> Option<FloatVec> {
-        let (Some(x), Some(prev), Some(next)) =
-            (input.get(step), in_prev.get(step), in_next.get(step))
-        else {
+    fn interpolate(&self, input: &[f32], in_prev: &[u32], in_next: &[u32], coord: &mut IntVec, step: usize) -> Option<FloatVec> {
+        let (Some(x), Some(prev), Some(next)) = (input.get(step), in_prev.get(step), in_next.get(step)) else {
             // Every input placed: the grid point itself.
             return Some(self.entry(coord)?.iter().map(|n| *n as f32).collect());
         };
@@ -186,12 +155,7 @@ impl Type0 {
         *coord.get_mut(step)? = next;
         let val2 = self.interpolate(input, in_prev, in_next, coord, step + 1)?;
 
-        Some(
-            val1.iter()
-                .zip(val2.iter())
-                .map(|(a, b)| interpolate(x, prev as f32, next as f32, *a, *b))
-                .collect(),
-        )
+        Some(val1.iter().zip(val2.iter()).map(|(a, b)| interpolate(x, prev as f32, next as f32, *a, *b)).collect())
     }
 
     /// PdfCraft patch (31): the samples of grid point `coord`, or `None` where it is off the

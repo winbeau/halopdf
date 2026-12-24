@@ -2,10 +2,7 @@
 use phf::phf_map;
 
 pub(crate) fn get(code: u8) -> Option<&'static str> {
-    WIN_ANSI
-        .get(&code)
-        .or(if code > 40 { Some(&"bullet") } else { None })
-        .copied()
+    WIN_ANSI.get(&code).or(if code > 40 { Some(&"bullet") } else { None }).copied()
 }
 
 static WIN_ANSI: phf::Map<u8, &'static str> = phf_map! {

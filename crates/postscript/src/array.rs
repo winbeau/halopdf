@@ -109,10 +109,7 @@ mod tests {
 
     #[test]
     fn with_comment() {
-        assert_eq!(
-            parse_array(b"[1 % comment with ]\n2]").unwrap(),
-            b"1 % comment with ]\n2"
-        );
+        assert_eq!(parse_array(b"[1 % comment with ]\n2]").unwrap(), b"1 % comment with ]\n2");
     }
 
     #[test]

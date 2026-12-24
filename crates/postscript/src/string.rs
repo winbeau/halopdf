@@ -22,21 +22,15 @@ pub struct String<'a> {
 
 impl<'a> String<'a> {
     pub(crate) const fn from_literal(data: &'a [u8]) -> Self {
-        Self {
-            inner: StringInner::Literal(data),
-        }
+        Self { inner: StringInner::Literal(data) }
     }
 
     pub(crate) const fn from_hex(data: &'a [u8]) -> Self {
-        Self {
-            inner: StringInner::Hex(data),
-        }
+        Self { inner: StringInner::Hex(data) }
     }
 
     pub(crate) const fn from_ascii85(data: &'a [u8]) -> Self {
-        Self {
-            inner: StringInner::Ascii85(data),
-        }
+        Self { inner: StringInner::Ascii85(data) }
     }
 
     /// Decode the string content into `out`, replacing any previous contents.
@@ -131,10 +125,7 @@ mod tests {
 
     #[test]
     fn literal_nested_parens() {
-        assert_eq!(
-            decode_literal(b"(Hi (()) there)").unwrap(),
-            b"Hi (()) there"
-        );
+        assert_eq!(decode_literal(b"(Hi (()) there)").unwrap(), b"Hi (()) there");
     }
 
     #[test]
@@ -196,10 +187,7 @@ mod tests {
 
     #[test]
     fn literal_octal_short_escape_stops_at_a_non_octal_byte() {
-        assert_eq!(
-            decode_literal(b"(\\36a\\3z\\0089)").unwrap(),
-            b"\x1ea\x03z\x0089"
-        );
+        assert_eq!(decode_literal(b"(\\36a\\3z\\0089)").unwrap(), b"\x1ea\x03z\x0089");
     }
 
     #[test]

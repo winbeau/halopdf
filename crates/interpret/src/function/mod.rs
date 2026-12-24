@@ -52,14 +52,7 @@ pub struct Function(Arc<FunctionType>);
 impl Function {
     /// Create a new function.
     pub fn new(obj: &Object<'_>) -> Option<Self> {
-        Self::new_inner(
-            obj,
-            &mut ConstructionBudget {
-                remaining: MAX_FUNCTION_NODES,
-                path: Vec::new(),
-            },
-            0,
-        )
+        Self::new_inner(obj, &mut ConstructionBudget { remaining: MAX_FUNCTION_NODES, path: Vec::new() }, 0)
     }
 
     fn new_inner(obj: &Object<'_>, budget: &mut ConstructionBudget, depth: usize) -> Option<Self> {

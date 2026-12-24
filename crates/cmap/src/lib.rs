@@ -374,10 +374,7 @@ impl CMap {
     ///
     /// The `get_cmap` callback is used to recursively resolve cmaps that
     /// are referenced via `usecmap`.
-    pub fn parse<'a>(
-        data: &[u8],
-        get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]> + Clone + 'a,
-    ) -> Option<Self> {
+    pub fn parse<'a>(data: &[u8], get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]> + Clone + 'a) -> Option<Self> {
         parse::parse_inner(data, get_cmap, 0)
     }
 
@@ -394,26 +391,14 @@ impl CMap {
     fn identity(writing_mode: WritingMode, name: &[u8]) -> Self {
         Self {
             metadata: Metadata {
-                character_collection: Some(CharacterCollection {
-                    family: CidFamily::AdobeIdentity,
-                    supplement: 0,
-                }),
+                character_collection: Some(CharacterCollection { family: CidFamily::AdobeIdentity, supplement: 0 }),
                 name: Some(Vec::from(name)),
                 writing_mode: Some(writing_mode),
             },
             _codespace_ranges: Vec::new(),
             cid_ranges: {
                 let mut r = PartitionedRanges::new();
-                r.push(
-                    2,
-                    CidRange {
-                        range: Range {
-                            start: 0,
-                            end: 0xFFFF,
-                        },
-                        cid_start: 0,
-                    },
-                );
+                r.push(2, CidRange { range: Range { start: 0, end: 0xFFFF }, cid_start: 0 });
                 r
             },
             notdef_ranges: PartitionedRanges::new(),
@@ -461,24 +446,19 @@ impl CMap {
             Some(allowed) => allowed,
             None => self.bf_code_has_length(code, byte_len),
         };
-        if length_fits
-            && let Some(BfString::Char(lookup)) = self.lookup_bf_string_inner(code, false)
-        {
+        if length_fits && let Some(BfString::Char(lookup)) = self.lookup_bf_string_inner(code, false) {
             return Some(lookup as u32);
         }
 
         // If we still haven't found anything, check the base cmap.
-        self.base
-            .as_ref()
-            .and_then(|b| b.lookup_cid_code(code, byte_len))
+        self.base.as_ref().and_then(|b| b.lookup_cid_code(code, byte_len))
     }
 
     /// PdfCraft patch (4): whether this level's bf entry for `code` was written with `byte_len`
     /// bytes (`<00fe>` is a two-byte code, not the one-byte `<fe>`), or doesn't record its length.
     /// Used where no codespace range gives the code its length.
     fn bf_code_has_length(&self, code: u32, byte_len: u8) -> bool {
-        find_in_ranges(&self.bf_entries, code)
-            .is_some_and(|entry| entry.code_len == 0 || entry.code_len == byte_len)
+        find_in_ranges(&self.bf_entries, code).is_some_and(|entry| entry.code_len == 0 || entry.code_len == byte_len)
     }
 
     /// PdfCraft patch (4): whether a code of `byte_len` bytes lies in a codespace range of that
@@ -488,9 +468,7 @@ impl CMap {
     fn codespace_allows(&self, code: u32, byte_len: u8, depth: u32) -> Option<bool> {
         if self._codespace_ranges.is_empty() {
             return match &self.base {
-                Some(base) if depth < MAX_NESTING_DEPTH => {
-                    base.codespace_allows(code, byte_len, depth.saturating_add(1))
-                }
+                Some(base) if depth < MAX_NESTING_DEPTH => base.codespace_allows(code, byte_len, depth.saturating_add(1)),
                 _ => None,
             };
         }
@@ -541,11 +519,7 @@ impl CMap {
             };
         }
 
-        if recurse {
-            self.base.as_ref()?.lookup_bf_string(code)
-        } else {
-            None
-        }
+        if recurse { self.base.as_ref()?.lookup_bf_string(code) } else { None }
     }
 }
 
@@ -597,9 +571,7 @@ pub(crate) struct PartitionedRanges {
 
 impl PartitionedRanges {
     pub(crate) fn new() -> Self {
-        Self {
-            buckets: [Vec::new(), Vec::new(), Vec::new(), Vec::new()],
-        }
+        Self { buckets: [Vec::new(), Vec::new(), Vec::new(), Vec::new()] }
     }
 
     // PdfCraft patch: needed by the truncated-stream guard in parse.rs.
@@ -608,10 +580,7 @@ impl PartitionedRanges {
     }
 
     pub(crate) fn push(&mut self, byte_len: usize, range: CidRange) {
-        if let Some(bucket) = byte_len
-            .checked_sub(1)
-            .and_then(|i| self.buckets.get_mut(i))
-        {
+        if let Some(bucket) = byte_len.checked_sub(1).and_then(|i| self.buckets.get_mut(i)) {
             bucket.push(range);
         }
     }
@@ -703,16 +672,10 @@ impl CidFamily {
                 b"CNS1" => Self::AdobeCNS1,
                 b"Korea1" => Self::AdobeKorea1,
                 b"Identity" => Self::AdobeIdentity,
-                _ => Self::Custom {
-                    registry: registry.to_vec(),
-                    ordering: ordering.to_vec(),
-                },
+                _ => Self::Custom { registry: registry.to_vec(), ordering: ordering.to_vec() },
             }
         } else {
-            Self::Custom {
-                registry: registry.to_vec(),
-                ordering: ordering.to_vec(),
-            }
+            Self::Custom { registry: registry.to_vec(), ordering: ordering.to_vec() }
         }
     }
 
@@ -792,9 +755,7 @@ endcodespacerange
     #[test]
     fn self_referencing_binary_usecmap_stops_at_the_nesting_limit() {
         // Header (magic, version, file length 19), then one usecmap segment (length 9) naming "Self".
-        const SELF_REF: &[u8] = &[
-            b'b', b'c', b'm', b'a', b'p', 1, 0, 0, 0, 19, 0x09, 0, 0, 0, 9, b'S', b'e', b'l', b'f',
-        ];
+        const SELF_REF: &[u8] = &[b'b', b'c', b'm', b'a', b'p', 1, 0, 0, 0, 19, 0x09, 0, 0, 0, 9, b'S', b'e', b'l', b'f'];
         assert!(CMap::parse(SELF_REF, |_| Some(SELF_REF)).is_none());
     }
 
@@ -818,10 +779,7 @@ endcmap"#;
         let cc = cmap.metadata().character_collection.as_ref().unwrap();
         assert_eq!(cc.family, CidFamily::AdobeJapan1);
         assert_eq!(cc.supplement, 6);
-        assert_eq!(
-            cmap.metadata().name.as_deref(),
-            Some(b"Adobe-Japan1-H".as_slice())
-        );
+        assert_eq!(cmap.metadata().name.as_deref(), Some(b"Adobe-Japan1-H".as_slice()));
         assert_eq!(cmap.metadata().writing_mode, Some(WritingMode::Horizontal));
     }
 
@@ -839,10 +797,7 @@ end def
 
         let cmap = CMap::parse(data, |_| None).unwrap();
         assert_eq!(cmap.metadata().writing_mode, Some(WritingMode::Vertical));
-        assert_eq!(
-            cmap.metadata().name.as_deref(),
-            Some(b"Adobe-Japan1-V".as_slice())
-        );
+        assert_eq!(cmap.metadata().name.as_deref(), Some(b"Adobe-Japan1-V".as_slice()));
     }
 
     #[test]
@@ -967,26 +922,11 @@ end
 "#;
         let cmap = CMap::parse(data, |_| None).unwrap();
         let cc = cmap.metadata().character_collection.as_ref().unwrap();
-        assert_eq!(
-            cc.family,
-            CidFamily::Custom {
-                registry: b"Adobe".to_vec(),
-                ordering: b"UCS".to_vec(),
-            }
-        );
+        assert_eq!(cc.family, CidFamily::Custom { registry: b"Adobe".to_vec(), ordering: b"UCS".to_vec() });
         assert_eq!(cc.supplement, 0);
-        assert_eq!(
-            cmap.metadata().name.as_deref(),
-            Some(b"Adobe-Identity-UCS".as_slice())
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x001F),
-            Some(BfString::Char('\u{F049}'))
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x002A),
-            Some(BfString::Char('\u{F055}'))
-        );
+        assert_eq!(cmap.metadata().name.as_deref(), Some(b"Adobe-Identity-UCS".as_slice()));
+        assert_eq!(cmap.lookup_bf_string(0x001F), Some(BfString::Char('\u{F049}')));
+        assert_eq!(cmap.lookup_bf_string(0x002A), Some(BfString::Char('\u{F055}')));
     }
 
     #[test]
@@ -1024,14 +964,7 @@ endcodespacerange
 endcidrange
 "#;
 
-        let cmap = CMap::parse(child_data, |name| {
-            if name.to_bytes() == b"Base" {
-                Some(base_data.as_slice())
-            } else {
-                None
-            }
-        })
-        .unwrap();
+        let cmap = CMap::parse(child_data, |name| if name.to_bytes() == b"Base" { Some(base_data.as_slice()) } else { None }).unwrap();
 
         assert_eq!(cmap.lookup_cid_code(0x0100, 2), Some(256));
         assert_eq!(cmap.lookup_cid_code(0x01FF, 2), Some(511));
@@ -1076,14 +1009,7 @@ endcodespacerange
 endcidrange
 "#;
 
-        let cmap = CMap::parse(child_data, |name| {
-            if name.to_bytes() == b"Base" {
-                Some(base_data.as_slice())
-            } else {
-                None
-            }
-        })
-        .unwrap();
+        let cmap = CMap::parse(child_data, |name| if name.to_bytes() == b"Base" { Some(base_data.as_slice()) } else { None }).unwrap();
 
         assert_eq!(cmap.lookup_cid_code(0x0000, 2), Some(0));
         assert_eq!(cmap.lookup_cid_code(0x003F, 2), Some(0x3F));
@@ -1151,10 +1077,7 @@ endbfchar
 "#,
         );
 
-        assert_eq!(
-            cmap.lookup_bf_string(0x005F),
-            Some(BfString::String(String::from("ff")))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x005F), Some(BfString::String(String::from("ff"))));
     }
 
     // PdfCraft patch: malformed pieces of a CMap are skipped, not fatal - the reading
@@ -1172,10 +1095,7 @@ endbfchar
 "#,
         );
         assert_eq!(cmap.lookup_bf_string(0x41), None);
-        assert_eq!(
-            cmap.lookup_bf_string(0x42),
-            Some(BfString::Char('Y'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x42), Some(BfString::Char('Y')));
     }
 
     /// Parse `body` after the metadata of [`PREAMBLE`] but without its
@@ -1288,11 +1208,7 @@ endbfrange
         // Character-collection metadata alone is not a usable CMap: an empty
         // metadata-only map would block the caller's fallback paths, so a
         // truncated stream with no mappings must report failure here too.
-        assert!(CMap::parse(
-            b"/Registry (Adobe) /Ordering (Japan1) /Supplement 0 <00",
-            |_| None
-        )
-        .is_none());
+        assert!(CMap::parse(b"/Registry (Adobe) /Ordering (Japan1) /Supplement 0 <00", |_| None).is_none());
     }
 
     #[test]
@@ -1308,11 +1224,8 @@ endbfrange
     fn unresolved_usecmap_keeps_local_mappings() {
         // The same unresolved reference must not discard mappings the stream
         // carries itself: only the missing base is dropped.
-        let cmap = CMap::parse(
-            b"/Bogus usecmap 1 beginbfchar <41> <0041> endbfchar",
-            |_| None,
-        )
-        .expect("local mappings survive an unresolved usecmap");
+        let cmap =
+            CMap::parse(b"/Bogus usecmap 1 beginbfchar <41> <0041> endbfchar", |_| None).expect("local mappings survive an unresolved usecmap");
         assert!(cmap.lookup_bf_string(0x41).is_some());
     }
 
@@ -1322,14 +1235,9 @@ endbfrange
 
     #[test]
     fn mappings_after_an_unreadable_token_are_read() {
-        for header in [
-            &b"/CMapName /Adobe-Identity-UC> def"[..],
-            b"/CMapName /-usr-share-fonts-Panton Family - Panton.otf,000-UTF16 def",
-        ] {
+        for header in [&b"/CMapName /Adobe-Identity-UC> def"[..], b"/CMapName /-usr-share-fonts-Panton Family - Panton.otf,000-UTF16 def"] {
             let mut data = header.to_vec();
-            data.extend_from_slice(
-                b"\n1 beginbfchar <41> <0058> endbfchar\n1 beginbfrange <50> <52> <0061> endbfrange",
-            );
+            data.extend_from_slice(b"\n1 beginbfchar <41> <0058> endbfchar\n1 beginbfrange <50> <52> <0061> endbfrange");
             let cmap = parse_with_preamble(&data);
             assert_eq!(cmap.lookup_bf_string(0x41), Some(BfString::Char('X')));
             assert_eq!(cmap.lookup_bf_string(0x51), Some(BfString::Char('b')));
@@ -1340,9 +1248,7 @@ endbfrange
     fn a_number_run_into_an_operator_does_not_start_its_mappings() {
         // `1beginbfchar` is one token, not `1` and `beginbfchar`: the pairs after it are not
         // mappings, and the well-formed block after them still reads.
-        let cmap = parse_with_preamble(
-            b"1beginbfchar <41> <0058> endbfchar\n1 beginbfchar <42> <0059> endbfchar",
-        );
+        let cmap = parse_with_preamble(b"1beginbfchar <41> <0058> endbfchar\n1 beginbfchar <42> <0059> endbfchar");
         assert_eq!(cmap.lookup_bf_string(0x41), None);
         assert_eq!(cmap.lookup_bf_string(0x42), Some(BfString::Char('Y')));
     }
@@ -1411,10 +1317,7 @@ endbfrange
 endbfchar
 "#,
         );
-        assert_eq!(
-            cmap.lookup_bf_string(0x41),
-            Some(BfString::Char('X'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x41), Some(BfString::Char('X')));
     }
 
     #[test]
@@ -1427,10 +1330,7 @@ endbfchar
 "#,
         );
 
-        assert_eq!(
-            cmap.lookup_bf_string(0x3A51),
-            Some(BfString::Char('\u{2003E}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x3A51), Some(BfString::Char('\u{2003E}')));
     }
 
     #[test]
@@ -1460,18 +1360,9 @@ endbfrange
         );
 
         // ff, fi, fl ligatures
-        assert_eq!(
-            cmap.lookup_bf_string(0x005F),
-            Some(BfString::String(String::from("ff")))
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x0060),
-            Some(BfString::String(String::from("fi")))
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x0061),
-            Some(BfString::String(String::from("fl")))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x005F), Some(BfString::String(String::from("ff"))));
+        assert_eq!(cmap.lookup_bf_string(0x0060), Some(BfString::String(String::from("fi"))));
+        assert_eq!(cmap.lookup_bf_string(0x0061), Some(BfString::String(String::from("fl"))));
     }
 
     #[test]
@@ -1491,10 +1382,7 @@ endbfchar
     #[test]
     fn identity_h() {
         let cmap = CMap::identity_h();
-        assert_eq!(
-            cmap.metadata().name.as_deref(),
-            Some(b"Identity-H".as_slice())
-        );
+        assert_eq!(cmap.metadata().name.as_deref(), Some(b"Identity-H".as_slice()));
         assert_eq!(cmap.metadata().writing_mode, Some(WritingMode::Horizontal));
 
         assert_eq!(cmap.lookup_cid_code(0x0041, 2), Some(0x0041));
@@ -1508,10 +1396,7 @@ endbfchar
     #[test]
     fn identity_v() {
         let cmap = CMap::identity_v();
-        assert_eq!(
-            cmap.metadata().name.as_deref(),
-            Some(b"Identity-V".as_slice())
-        );
+        assert_eq!(cmap.metadata().name.as_deref(), Some(b"Identity-V".as_slice()));
         assert_eq!(cmap.metadata().writing_mode, Some(WritingMode::Vertical));
 
         assert_eq!(cmap.lookup_cid_code(0x0041, 2), Some(0x0041));
@@ -1562,18 +1447,9 @@ endbfrange
 "#;
         let cmap = CMap::parse(data, |_| None).unwrap();
         let cc = cmap.metadata().character_collection.as_ref().unwrap();
-        assert_eq!(
-            cc.family,
-            CidFamily::Custom {
-                registry: b"ABCDEF+SimSun".to_vec(),
-                ordering: b"pdfbeaninc".to_vec(),
-            }
-        );
+        assert_eq!(cc.family, CidFamily::Custom { registry: b"ABCDEF+SimSun".to_vec(), ordering: b"pdfbeaninc".to_vec() });
         assert_eq!(cc.supplement, 0);
-        assert_eq!(
-            cmap.lookup_bf_string(0x0000),
-            Some(BfString::Char('\u{6881}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x0000), Some(BfString::Char('\u{6881}')));
     }
 
     #[test]
@@ -1587,15 +1463,9 @@ endbfrange
 "#,
         );
 
-        assert_eq!(
-            cmap.lookup_bf_string(0x00),
-            Some(BfString::Char('\u{0000}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x00), Some(BfString::Char('\u{0000}')));
         assert_eq!(cmap.lookup_bf_string(0x41), Some(BfString::Char('A')));
-        assert_eq!(
-            cmap.lookup_bf_string(0x7f),
-            Some(BfString::Char('\u{007F}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x7f), Some(BfString::Char('\u{007F}')));
     }
 }
 
@@ -1612,29 +1482,16 @@ mod bcmap_tests {
         let data = load_embedded(CMapName::H).expect("embedded H cmap not found");
         let cmap = CMap::parse(data, get_embedded_cmap).expect("failed to parse H cmap");
         assert_eq!(cmap.metadata().writing_mode, None);
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeJapan1,
-                supplement: 1,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeJapan1, supplement: 1 }));
         assert_eq!(cmap.lookup_cid_code(0x2121, 2), Some(633));
         assert_eq!(cmap.lookup_cid_code(0x2221, 2), Some(727));
     }
 
     #[test]
     fn embedded_90ms_rksj_h() {
-        let data =
-            load_embedded(CMapName::N90msRksjH).expect("embedded 90ms-RKSJ-H cmap not found");
+        let data = load_embedded(CMapName::N90msRksjH).expect("embedded 90ms-RKSJ-H cmap not found");
         let cmap = CMap::parse(data, get_embedded_cmap).expect("failed to parse 90ms-RKSJ-H cmap");
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeJapan1,
-                supplement: 2,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeJapan1, supplement: 2 }));
         assert_eq!(cmap.lookup_cid_code(0x20, 1), Some(231));
         assert_eq!(cmap.lookup_cid_code(0x8140, 2), Some(633));
     }
@@ -1644,13 +1501,7 @@ mod bcmap_tests {
         let data = load_embedded(CMapName::V).expect("embedded V cmap not found");
         let cmap = CMap::parse(data, get_embedded_cmap).expect("failed to parse V cmap");
         assert_eq!(cmap.metadata().writing_mode, Some(WritingMode::Vertical));
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeJapan1,
-                supplement: 1,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeJapan1, supplement: 1 }));
         // Inherited from base "H" via usecmap.
         assert_eq!(cmap.lookup_cid_code(0x2121, 2), Some(633));
     }
@@ -1659,13 +1510,7 @@ mod bcmap_tests {
     fn embedded_gbk_euc_h() {
         let data = load_embedded(CMapName::GbkEucH).expect("embedded GBK-EUC-H not found");
         let cmap = CMap::parse(data, get_embedded_cmap).expect("failed to parse GBK-EUC-H");
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeGB1,
-                supplement: 2,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeGB1, supplement: 2 }));
         assert_eq!(cmap.lookup_cid_code(0x20, 1), Some(7716));
         assert_eq!(cmap.lookup_cid_code(0x21, 1), Some(814));
         assert_eq!(cmap.lookup_cid_code(0x7E, 1), Some(814 + 0x7E - 0x21));
@@ -1677,13 +1522,7 @@ mod bcmap_tests {
     fn embedded_ksc_euc_h() {
         let data = load_embedded(CMapName::KscEucH).unwrap();
         let cmap = CMap::parse(data, get_embedded_cmap).unwrap();
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeKorea1,
-                supplement: 0,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeKorea1, supplement: 0 }));
         assert_eq!(cmap.lookup_cid_code(0x20, 1), Some(8094));
         assert_eq!(cmap.lookup_cid_code(0x41, 1), Some(8094 + 0x41 - 0x20));
         assert_eq!(cmap.lookup_cid_code(0xA1A1, 2), Some(101));
@@ -1695,13 +1534,7 @@ mod bcmap_tests {
     fn embedded_b5pc_h() {
         let data = load_embedded(CMapName::B5pcH).unwrap();
         let cmap = CMap::parse(data, get_embedded_cmap).unwrap();
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeCNS1,
-                supplement: 0,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeCNS1, supplement: 0 }));
         assert_eq!(cmap.lookup_cid_code(0x20, 1), Some(1));
         assert_eq!(cmap.lookup_cid_code(0x41, 1), Some(1 + 0x41 - 0x20));
         assert_eq!(cmap.lookup_cid_code(0x80, 1), Some(61));
@@ -1714,13 +1547,7 @@ mod bcmap_tests {
     fn embedded_unijis_utf16_h() {
         let data = load_embedded(CMapName::UniJisUtf16H).unwrap();
         let cmap = CMap::parse(data, get_embedded_cmap).unwrap();
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeJapan1,
-                supplement: 7,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeJapan1, supplement: 7 }));
         assert_eq!(cmap.lookup_cid_code(0x20, 2), Some(1));
         assert_eq!(cmap.lookup_cid_code(0x41, 2), Some(1 + 0x41 - 0x20));
         assert_eq!(cmap.lookup_cid_code(0x5C, 2), Some(97));
@@ -1733,13 +1560,7 @@ mod bcmap_tests {
         let data = load_embedded(CMapName::IdentityH).expect("embedded Identity-H not found");
         let cmap = CMap::parse(data, get_embedded_cmap).expect("failed to parse Identity-H cmap");
         assert_eq!(cmap.metadata().writing_mode, None);
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeIdentity,
-                supplement: 0,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeIdentity, supplement: 0 }));
         assert_eq!(cmap.lookup_cid_code(0x0000, 2), Some(0));
         assert_eq!(cmap.lookup_cid_code(0x0041, 2), Some(0x41));
         assert_eq!(cmap.lookup_cid_code(0xFFFF, 2), Some(0xFFFF));
@@ -1750,13 +1571,7 @@ mod bcmap_tests {
         let data = load_embedded(CMapName::IdentityV).expect("embedded Identity-V not found");
         let cmap = CMap::parse(data, get_embedded_cmap).expect("failed to parse Identity-V cmap");
         assert_eq!(cmap.metadata().writing_mode, Some(WritingMode::Vertical));
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeIdentity,
-                supplement: 0,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeIdentity, supplement: 0 }));
         assert_eq!(cmap.lookup_cid_code(0x0000, 2), Some(0));
         assert_eq!(cmap.lookup_cid_code(0x0041, 2), Some(0x41));
         assert_eq!(cmap.lookup_cid_code(0xFFFF, 2), Some(0xFFFF));
@@ -1771,25 +1586,16 @@ mod bcmap_tests {
         assert_eq!(
             cmap.metadata().character_collection,
             Some(CharacterCollection {
-                family: CidFamily::Custom {
-                    registry: b"Adobe".to_vec(),
-                    ordering: b"Adobe_GB1_UCS2".to_vec(),
-                },
+                family: CidFamily::Custom { registry: b"Adobe".to_vec(), ordering: b"Adobe_GB1_UCS2".to_vec() },
                 supplement: 5,
             })
         );
 
-        assert_eq!(
-            cmap.lookup_bf_string(0x0063),
-            Some(BfString::Char('\u{00B7}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x0063), Some(BfString::Char('\u{00B7}')));
         assert_eq!(cmap.lookup_bf_string(0x0001), Some(BfString::Char(' ')));
         assert_eq!(cmap.lookup_bf_string(0x0022), Some(BfString::Char('A')));
         assert_eq!(cmap.lookup_bf_string(0x005F), Some(BfString::Char('~')));
-        assert_eq!(
-            cmap.lookup_bf_string(0x560F),
-            Some(BfString::String(String::from("\u{90CE}\u{FE00}")))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x560F), Some(BfString::String(String::from("\u{90CE}\u{FE00}"))));
     }
 
     #[test]
@@ -1799,32 +1605,17 @@ mod bcmap_tests {
         assert_eq!(
             cmap.metadata().character_collection,
             Some(CharacterCollection {
-                family: CidFamily::Custom {
-                    registry: b"Adobe".to_vec(),
-                    ordering: b"Adobe_Japan1_UCS2".to_vec(),
-                },
+                family: CidFamily::Custom { registry: b"Adobe".to_vec(), ordering: b"Adobe_Japan1_UCS2".to_vec() },
                 supplement: 7,
             })
         );
 
-        assert_eq!(
-            cmap.lookup_bf_string(0x003D),
-            Some(BfString::Char('\u{00A5}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x003D), Some(BfString::Char('\u{00A5}')));
         assert_eq!(cmap.lookup_bf_string(0x0001), Some(BfString::Char(' ')));
         assert_eq!(cmap.lookup_bf_string(0x003C), Some(BfString::Char('[')));
-        assert_eq!(
-            cmap.lookup_bf_string(0x0476),
-            Some(BfString::String(String::from("\u{82A6}\u{E0100}")))
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x265B),
-            Some(BfString::String(String::from("10/11")))
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x2E6B),
-            Some(BfString::String(String::from("オングストローム")))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x0476), Some(BfString::String(String::from("\u{82A6}\u{E0100}"))));
+        assert_eq!(cmap.lookup_bf_string(0x265B), Some(BfString::String(String::from("10/11"))));
+        assert_eq!(cmap.lookup_bf_string(0x2E6B), Some(BfString::String(String::from("オングストローム"))));
     }
 
     #[test]
@@ -1834,26 +1625,14 @@ mod bcmap_tests {
         assert_eq!(
             cmap.metadata().character_collection,
             Some(CharacterCollection {
-                family: CidFamily::Custom {
-                    registry: b"Adobe".to_vec(),
-                    ordering: b"Adobe_Korea1_UCS2".to_vec(),
-                },
+                family: CidFamily::Custom { registry: b"Adobe".to_vec(), ordering: b"Adobe_Korea1_UCS2".to_vec() },
                 supplement: 2,
             })
         );
 
-        assert_eq!(
-            cmap.lookup_bf_string(0x0060),
-            Some(BfString::Char('\u{20A9}'))
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x2072),
-            Some(BfString::String(String::from("[10]")))
-        );
-        assert_eq!(
-            cmap.lookup_bf_string(0x2073),
-            Some(BfString::String(String::from("[11]")))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x0060), Some(BfString::Char('\u{20A9}')));
+        assert_eq!(cmap.lookup_bf_string(0x2072), Some(BfString::String(String::from("[10]"))));
+        assert_eq!(cmap.lookup_bf_string(0x2073), Some(BfString::String(String::from("[11]"))));
     }
 
     #[test]
@@ -1863,37 +1642,22 @@ mod bcmap_tests {
         assert_eq!(
             cmap.metadata().character_collection,
             Some(CharacterCollection {
-                family: CidFamily::Custom {
-                    registry: b"Adobe".to_vec(),
-                    ordering: b"Adobe_CNS1_UCS2".to_vec(),
-                },
+                family: CidFamily::Custom { registry: b"Adobe".to_vec(), ordering: b"Adobe_CNS1_UCS2".to_vec() },
                 supplement: 7,
             })
         );
 
-        assert_eq!(
-            cmap.lookup_bf_string(0x0060),
-            Some(BfString::Char('\u{00A9}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x0060), Some(BfString::Char('\u{00A9}')));
         assert_eq!(cmap.lookup_bf_string(0x0001), Some(BfString::Char(' ')));
         assert_eq!(cmap.lookup_bf_string(0x005F), Some(BfString::Char('~')));
-        assert_eq!(
-            cmap.lookup_bf_string(0x36B0),
-            Some(BfString::Char('\u{200CC}'))
-        );
+        assert_eq!(cmap.lookup_bf_string(0x36B0), Some(BfString::Char('\u{200CC}')));
     }
 
     #[test]
     fn embedded_eten_b5_h() {
         let data = load_embedded(CMapName::ETenB5H).unwrap();
         let cmap = CMap::parse(data, get_embedded_cmap).unwrap();
-        assert_eq!(
-            cmap.metadata().character_collection,
-            Some(CharacterCollection {
-                family: CidFamily::AdobeCNS1,
-                supplement: 0,
-            })
-        );
+        assert_eq!(cmap.metadata().character_collection, Some(CharacterCollection { family: CidFamily::AdobeCNS1, supplement: 0 }));
         assert_eq!(cmap.lookup_cid_code(0x20, 1), Some(13648));
         assert_eq!(cmap.lookup_cid_code(0x7E, 1), Some(13648 + 0x7E - 0x20));
         assert_eq!(cmap.lookup_cid_code(0xA140, 2), Some(99));

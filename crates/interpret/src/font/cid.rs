@@ -1,9 +1,7 @@
 use crate::font::blob::{CffFontBlob, OpenTypeFontBlob, Type1FontBlob};
 use crate::font::generated::glyph_names;
 use crate::font::standard_font::{COMPOSITE_GLYPH_BASE, composed_outline, composite_id, select_standard_font};
-use crate::font::{
-    FallbackFontQuery, FontFlags, FontQuery, read_to_unicode, stretch_glyph, strip_subset_prefix,
-};
+use crate::font::{FallbackFontQuery, FontFlags, FontQuery, read_to_unicode, stretch_glyph, strip_subset_prefix};
 use crate::{CMapResolverFn, CacheKey, FontResolverFn};
 use halopdf_cmap::{BfString, CMap, CharacterCollection, CidFamily, WritingMode};
 use halopdf_syntax::object;
@@ -65,22 +63,13 @@ pub(crate) struct Type0Font {
 impl Type0Font {
     /// Reads a Type 0 font from its dictionary: the descendant CID font, the encoding CMap and
     /// the code-to-Unicode map (`/ToUnicode`, the `/Identity-H` name, or the UCS2 CMap).
-    pub(crate) fn new(
-        dict: &Dict<'_>,
-        font_resolver: &FontResolverFn,
-        cmap_resolver: &CMapResolverFn,
-    ) -> Option<Self> {
+    pub(crate) fn new(dict: &Dict<'_>, font_resolver: &FontResolverFn, cmap_resolver: &CMapResolverFn) -> Option<Self> {
         let cmap = read_encoding(&dict.get::<Object<'_>>(ENCODING)?, cmap_resolver)?;
 
         let horizontal = cmap.metadata().writing_mode != Some(WritingMode::Vertical);
 
-        let descendant_font = dict
-            .get::<Array<'_>>(DESCENDANT_FONTS)?
-            .iter::<Dict<'_>>()
-            .next()?;
-        let font_descriptor = descendant_font
-            .get::<Dict<'_>>(FONT_DESC)
-            .unwrap_or_default();
+        let descendant_font = dict.get::<Array<'_>>(DESCENDANT_FONTS)?.iter::<Dict<'_>>().next()?;
+        let font_descriptor = descendant_font.get::<Dict<'_>>(FONT_DESC).unwrap_or_default();
 
         let character_collection = cmap
             .metadata()
@@ -92,66 +81,48 @@ impl Type0Font {
         let (font_type, fallback, _is_standard_fallback) = match FontType::new(&font_descriptor) {
             Some(ft) => (ft, false, false),
             None => {
-                let (query, is_standard) =
-                    if let Some((standard, _)) = select_standard_font(dict, &font_descriptor) {
-                        (FontQuery::Standard(standard), true)
-                    } else {
-                        // PdfCraft patch: the style comes from the descendant's descriptor.
-                        let mut query =
-                            FallbackFontQuery::with_descriptor(dict, Some(font_descriptor.clone()));
-                        query.character_collection = character_collection.clone();
+                let (query, is_standard) = if let Some((standard, _)) = select_standard_font(dict, &font_descriptor) {
+                    (FontQuery::Standard(standard), true)
+                } else {
+                    // PdfCraft patch: the style comes from the descendant's descriptor.
+                    let mut query = FallbackFontQuery::with_descriptor(dict, Some(font_descriptor.clone()));
+                    query.character_collection = character_collection.clone();
 
-                        warn!(
-                            "unable to load CID font {} ({:?}), attempting fallback",
-                            query.post_script_name.as_deref().unwrap_or("(no name)"),
-                            dict.obj_id()
-                        );
+                    warn!(
+                        "unable to load CID font {} ({:?}), attempting fallback",
+                        query.post_script_name.as_deref().unwrap_or("(no name)"),
+                        dict.obj_id()
+                    );
 
-                        (FontQuery::Fallback(query), false)
-                    };
+                    (FontQuery::Fallback(query), false)
+                };
 
                 let (data, index) = font_resolver(&query)?;
-                let blob = OpenTypeFontBlob::new(data.clone(), index)
-                    .map(FontType::OpenType)
-                    .or_else(|| CffFontBlob::new(data).map(FontType::Cff))?;
+                let blob =
+                    OpenTypeFontBlob::new(data.clone(), index).map(FontType::OpenType).or_else(|| CffFontBlob::new(data).map(FontType::Cff))?;
                 (blob, true, is_standard)
             }
         };
 
         let default_width = descendant_font.get::<f32>(DW).unwrap_or(1000.0);
-        let dw2 = descendant_font
-            .get::<[f32; 2]>(DW2)
-            .map(|v| (v[0], v[1]))
-            .unwrap_or((880.0, -1000.0));
+        let dw2 = descendant_font.get::<[f32; 2]>(DW2).map(|v| (v[0], v[1])).unwrap_or((880.0, -1000.0));
 
-        let widths = descendant_font
-            .get::<Array<'_>>(W)
-            .and_then(|a| read_widths(&a))
-            .unwrap_or_default();
-        let widths2 = descendant_font
-            .get::<Array<'_>>(W2)
-            .and_then(|a| read_widths2(&a))
-            .unwrap_or_default();
+        let widths = descendant_font.get::<Array<'_>>(W).and_then(|a| read_widths(&a)).unwrap_or_default();
+        let widths2 = descendant_font.get::<Array<'_>>(W2).and_then(|a| read_widths2(&a)).unwrap_or_default();
         let cid_to_gid_map = CidToGIdMap::new(&descendant_font).unwrap_or_default();
         let cache_key = dict.cache_key();
 
         let mut to_unicode = read_to_unicode(dict, cmap_resolver);
-        let identity_to_unicode = dict
-            .get::<Name<'_>>(TO_UNICODE)
-            .is_some_and(|n| matches!(n.as_ref(), b"Identity-H" | b"Identity-V"));
+        let identity_to_unicode = dict.get::<Name<'_>>(TO_UNICODE).is_some_and(|n| matches!(n.as_ref(), b"Identity-H" | b"Identity-V"));
         let mut to_unicode_is_cid_indexed = false;
 
         // PdfCraft patch (84): the character collection's UCS2 CMap (ISO 32000-2 §9.10.2), CID
         // to Unicode, for a font of an Adobe collection whether or not its program is embedded.
-        let mut ucs2 = character_collection
-            .as_ref()
-            .and_then(|cc| cc.family.ucs2_cmap())
-            .and_then(|name| (cmap_resolver)(name))
-            .map(|data| Ucs2 {
-                data,
-                resolver: cmap_resolver.clone(),
-                map: OnceLock::new(),
-            });
+        let mut ucs2 = character_collection.as_ref().and_then(|cc| cc.family.ucs2_cmap()).and_then(|name| (cmap_resolver)(name)).map(|data| Ucs2 {
+            data,
+            resolver: cmap_resolver.clone(),
+            map: OnceLock::new(),
+        });
         // If there is no ToUnicode map, try to get the UCS2 CMap.
         if fallback
             && to_unicode.is_none()
@@ -161,29 +132,19 @@ impl Type0Font {
             to_unicode_is_cid_indexed = true;
         }
 
-        let adobe_collection = character_collection
-            .as_ref()
-            .is_some_and(|cc| cc.family.ucs2_cmap().is_some());
+        let adobe_collection = character_collection.as_ref().is_some_and(|cc| cc.family.ucs2_cmap().is_some());
 
-        let postscript_name = dict
-            .get::<Name<'_>>(BASE_FONT)
-            .map(|n| strip_subset_prefix(n.as_str()).to_string());
+        let postscript_name = dict.get::<Name<'_>>(BASE_FONT).map(|n| strip_subset_prefix(n.as_str()).to_string());
 
         // PdfCraft patch: the descendant names the font program itself; a Type 0 font's own
         // `/BaseFont` may carry the CMap's name after it.
         let mac_glyph_order = fallback
             && !adobe_collection
-            && descendant_font
-                .get::<Name<'_>>(SUBTYPE)
-                .is_some_and(|s| s.deref() == CID_FONT_TYPE2)
-            && descendant_font
-                .get::<Name<'_>>(BASE_FONT)
-                .is_some_and(|n| numbers_glyphs_in_mac_order(strip_subset_prefix(n.as_str())));
+            && descendant_font.get::<Name<'_>>(SUBTYPE).is_some_and(|s| s.deref() == CID_FONT_TYPE2)
+            && descendant_font.get::<Name<'_>>(BASE_FONT).is_some_and(|n| numbers_glyphs_in_mac_order(strip_subset_prefix(n.as_str())));
 
         // Extract font flags from descriptor
-        let font_flags = font_descriptor
-            .get::<u32>(FLAGS)
-            .and_then(FontFlags::from_bits);
+        let font_flags = font_descriptor.get::<u32>(FLAGS).and_then(FontFlags::from_bits);
 
         Some(Self {
             cache_key,
@@ -214,11 +175,7 @@ impl Type0Font {
 
         // UCS2 maps are indexed by CIDs, while embededd `ToUnicode` maps are
         // indexed by character code.
-        let to_unicode_key = if self.to_unicode_is_cid_indexed {
-            cid
-        } else {
-            code
-        };
+        let to_unicode_key = if self.to_unicode_is_cid_indexed { cid } else { code };
 
         if self.fallback
             && let Some(glyph) = self.map_via_unicode(to_unicode_key)
@@ -240,10 +197,7 @@ impl Type0Font {
         // PdfCraft patch: a substitute that isn't CID-keyed numbers its glyphs its own way, so
         // the CID of an Adobe character collection taken as its glyph index draws an unrelated
         // glyph. Draw .notdef, as for a CID the font has no glyph for.
-        if self.fallback
-            && self.adobe_collection
-            && !matches!(&self.font_type, FontType::Cff(c) if c.is_cid())
-        {
+        if self.fallback && self.adobe_collection && !matches!(&self.font_type, FontType::Cff(c) if c.is_cid()) {
             return GlyphId::NOTDEF;
         }
 
@@ -326,22 +280,19 @@ impl Type0Font {
             }
             FontType::Cff(c) => {
                 // Map codepoint to glyph name via AFL, and then look it up.
-                let by_name = |character: char| {
-                    glyph_names::get_reverse(character).and_then(|name| c.glyph_index_by_name(name))
-                };
+                let by_name = |character: char| glyph_names::get_reverse(character).and_then(|name| c.glyph_index_by_name(name));
                 // PdfCraft patch: a soft hyphen the substitute has no glyph for is its hyphen
                 // (#5888). Windows exporters map the hyphen glyph of a font they don't embed to
                 // U+00AD, which ISO 32000-2 Annex D.2 calls typographically the same as the
                 // hyphen; without this the CID, taken as a glyph index, drew an unrelated glyph.
-                by_name(character).or_else(|| (character == '\u{00ad}').then(|| by_name('-')).flatten())
-                    .or_else(|| {
-                        // An explicit Latin scalar in an unembedded Arial/Times CID font can
-                        // name a letter missing from the substitute (PdfCraft #8924).
-                        if !self.mac_glyph_order || c.is_cid() || selector.is_some() {
-                            return None;
-                        }
-                        composite_id(u32::from(character), glyph_names::get_reverse(character)?, |name| c.glyph_index_by_name(name))
-                    })
+                by_name(character).or_else(|| (character == '\u{00ad}').then(|| by_name('-')).flatten()).or_else(|| {
+                    // An explicit Latin scalar in an unembedded Arial/Times CID font can
+                    // name a letter missing from the substitute (PdfCraft #8924).
+                    if !self.mac_glyph_order || c.is_cid() || selector.is_some() {
+                        return None;
+                    }
+                    composite_id(u32::from(character), glyph_names::get_reverse(character)?, |name| c.glyph_index_by_name(name))
+                })
             }
             FontType::Type1(_) => {
                 // We could in theory map to a glyph via AFL and then look up
@@ -391,9 +342,7 @@ impl Type0Font {
             FontType::Cff(c) => {
                 if let Some(character) = glyph.to_u32().checked_sub(COMPOSITE_GLYPH_BASE).and_then(char::from_u32)
                     && let Some(name) = glyph_names::get_reverse(character)
-                    && let Some(path) = composed_outline(name, self.is_italic(), |part| {
-                        c.glyph_index_by_name(part).map(|g| c.outline_glyph(g))
-                    })
+                    && let Some(path) = composed_outline(name, self.is_italic(), |part| c.glyph_index_by_name(part).map(|g| c.outline_glyph(g)))
                 {
                     return path;
                 }
@@ -471,9 +420,7 @@ impl Type0Font {
 
     /// Check if font is serif based on font flags.
     pub(crate) fn is_serif(&self) -> bool {
-        self.font_flags
-            .as_ref()
-            .is_some_and(|f| f.contains(FontFlags::SERIF))
+        self.font_flags.as_ref().is_some_and(|f| f.contains(FontFlags::SERIF))
     }
 
     /// Check if font is monospace based on font flags or font metrics.
@@ -484,14 +431,7 @@ impl Type0Font {
             return true;
         }
         match &self.font_type {
-            FontType::OpenType(t) => {
-                t.font_ref()
-                    .metrics(
-                        skrifa::instance::Size::unscaled(),
-                        skrifa::instance::LocationRef::default(),
-                    )
-                    .is_monospace
-            }
+            FontType::OpenType(t) => t.font_ref().metrics(skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default()).is_monospace,
             FontType::Cff(_) | FontType::Type1(_) => false,
         }
     }
@@ -555,38 +495,24 @@ impl Type0Font {
         if self.identity_to_unicode {
             // Controls and lone surrogates are not text. The same rule builds the editing
             // map, `identity_to_unicode` in crates/fonts/src/pdf.rs: keep both alike.
-            return char::from_u32(code)
-                .filter(|c| !c.is_control())
-                .map(BfString::Char);
+            return char::from_u32(code).filter(|c| !c.is_control()).map(BfString::Char);
         }
         if let Some(to_unicode) = &self.to_unicode {
-            let key = if self.to_unicode_is_cid_indexed {
-                self.code_to_cid(code).unwrap_or(0)
-            } else {
-                code
-            };
+            let key = if self.to_unicode_is_cid_indexed { self.code_to_cid(code).unwrap_or(0) } else { code };
             // PdfCraft patch (85): a `/ToUnicode` written as a CID CMap (`begincidrange` /
             // `begincidchar`, whose destinations are numbers) gives the code's Unicode value as
             // that number, as glyph lookup already reads it (`map_via_unicode`) and as pdftotext
             // and PDFium extract it. ISO 32000-2 §9.10.3 has `beginbfrange` / `beginbfchar` here;
             // Word writes CID ranges, and such text extracted nothing.
             if let Some(s) = to_unicode.lookup_bf_string(key).or_else(|| {
-                (1..=4)
-                    .find_map(|len| {
-                        to_unicode
-                            .lookup_cid_code(key, len)
-                            .and_then(|cid| char::from_u32(cid.to_u32()))
-                    })
-                    .map(BfString::Char)
+                (1..=4).find_map(|len| to_unicode.lookup_cid_code(key, len).and_then(|cid| char::from_u32(cid.to_u32()))).map(BfString::Char)
             }) {
                 return Some(s);
             }
         }
         // PdfCraft patch (84): then the collection's UCS2 CMap, by the code's CID.
         if let Some(ucs2) = self.ucs2.as_ref().and_then(Ucs2::cmap)
-            && let Some(s) = self
-                .code_to_cid(code)
-                .and_then(|cid| ucs2.lookup_bf_string(cid))
+            && let Some(s) = self.code_to_cid(code).and_then(|cid| ucs2.lookup_bf_string(cid))
         {
             return Some(s);
         }
@@ -616,9 +542,7 @@ impl Ucs2 {
 
 impl std::fmt::Debug for Ucs2 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Ucs2")
-            .field("bytes", &self.data.len())
-            .finish_non_exhaustive()
+        f.debug_struct("Ucs2").field("bytes", &self.data.len()).finish_non_exhaustive()
     }
 }
 
@@ -686,11 +610,7 @@ enum CidToGIdMap {
 impl CidToGIdMap {
     fn new(dict: &Dict<'_>) -> Option<Self> {
         if let Some(name) = dict.get::<Name<'_>>(CID_TO_GID_MAP) {
-            if name.deref() == IDENTITY {
-                Some(Self::Identity)
-            } else {
-                None
-            }
+            if name.deref() == IDENTITY { Some(Self::Identity) } else { None }
         } else if let Some(stream) = dict.get::<Stream<'_>>(CID_TO_GID_MAP) {
             let decoded = stream.decoded().ok()?;
             let mut forward = HashMap::new();
@@ -719,9 +639,7 @@ impl CidToGIdMap {
     fn inverse_map(&self, gid: GlyphId) -> u16 {
         match self {
             Self::Identity => gid.to_u32() as u16,
-            Self::Mapped { inverse, .. } => {
-                inverse.get(&gid).copied().unwrap_or(gid.to_u32() as u16)
-            }
+            Self::Mapped { inverse, .. } => inverse.get(&gid).copied().unwrap_or(gid.to_u32() as u16),
         }
     }
 }
@@ -740,16 +658,9 @@ fn is_variation_selector(c: char) -> bool {
 /// doesn't matter, `MT` included.
 fn numbers_glyphs_in_mac_order(name: &str) -> bool {
     let (family, style) = name.split_once([',', '-', ' ']).unwrap_or((name, ""));
-    let style: String = style
-        .chars()
-        .filter(|c| !matches!(c, ',' | '-' | ' '))
-        .collect();
-    ["Arial", "TimesNewRoman", "TimesNewRomanPS"]
-        .iter()
-        .any(|f| without_mt(family).eq_ignore_ascii_case(f))
-        && ["", "Regular", "Bold", "Italic", "BoldItalic"]
-            .iter()
-            .any(|s| without_mt(&style).eq_ignore_ascii_case(s))
+    let style: String = style.chars().filter(|c| !matches!(c, ',' | '-' | ' ')).collect();
+    ["Arial", "TimesNewRoman", "TimesNewRomanPS"].iter().any(|f| without_mt(family).eq_ignore_ascii_case(f))
+        && ["", "Regular", "Bold", "Italic", "BoldItalic"].iter().any(|s| without_mt(&style).eq_ignore_ascii_case(s))
 }
 
 /// PdfCraft patch: `name` without a trailing `MT` in any letter case (Monotype's mark in
@@ -868,9 +779,7 @@ mod tests {
 
     #[test]
     fn w2_run_past_the_largest_cid_keeps_the_rest_of_the_table() {
-        let arr =
-            Array::from_bytes(b"[4294967295 [1000 500] 10 [900 450 860] 20 30 800 400 870]")
-                .unwrap();
+        let arr = Array::from_bytes(b"[4294967295 [1000 500] 10 [900 450 860] 20 30 800 400 870]").unwrap();
         let map = read_widths2(&arr).unwrap();
 
         assert_eq!(map.get(&4_294_967_295), None);

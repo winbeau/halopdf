@@ -1,21 +1,21 @@
 //! Reading the pages of a PDF document.
 
 use crate::content::{TypedIter, UntypedIter};
+use crate::filter::{FlateState, MAX_DECODED_STREAM};
 use crate::object::Array;
 use crate::object::Dict;
 use crate::object::Name;
 use crate::object::Rect;
 use crate::object::Stream;
-use crate::object::dict::keys::*;
-use crate::object::{MaybeRef, Object, ObjectLike};
 use crate::object::array::ArrayIter;
+use crate::object::dict::keys::*;
+use crate::object::stream::Incremental;
+use crate::object::{MaybeRef, Object, ObjectLike};
 use crate::reader::ReaderContext;
 use crate::sync::OnceLock;
 use crate::transform::Transform;
 use crate::util::FloatExt;
 use crate::xref::XRef;
-use crate::filter::{FlateState, MAX_DECODED_STREAM};
-use crate::object::stream::Incremental;
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::collections::{BTreeSet, VecDeque};
@@ -33,11 +33,7 @@ struct PagesContext {
 
 impl PagesContext {
     fn new() -> Self {
-        Self {
-            media_box: None,
-            crop_box: None,
-            rotate: None,
-        }
+        Self { media_box: None, crop_box: None, rotate: None }
     }
 }
 
@@ -49,12 +45,7 @@ pub struct Pages<'a> {
 
 impl<'a> Pages<'a> {
     /// Create a new `Pages` object within a bounded amount of page-tree work.
-    fn new(
-        pages_dict: &Dict<'a>,
-        ctx: &ReaderContext<'a>,
-        xref: &'a XRef,
-        work_limit: usize,
-    ) -> Result<Self, PageTreeError> {
+    fn new(pages_dict: &Dict<'a>, ctx: &ReaderContext<'a>, xref: &'a XRef, work_limit: usize) -> Result<Self, PageTreeError> {
         let mut pages = vec![];
         resolve_pages(pages_dict, &mut pages, ctx, work_limit)?;
 
@@ -72,12 +63,7 @@ impl<'a> Pages<'a> {
         for object in xref.objects() {
             crate::cancel::check(ctx.control())?;
             if let Some(dict) = object.into_dict()
-                && let Some(page) = Page::new(
-                    &dict,
-                    &PagesContext::new(),
-                    Resources::new(Dict::empty(), None, ctx),
-                    true,
-                )
+                && let Some(page) = Page::new(&dict, &PagesContext::new(), Resources::new(Dict::empty(), None, ctx), true)
             {
                 pages.push(page);
             }
@@ -292,13 +278,7 @@ fn copy_from(data: &[u8], pos: &mut usize, out: &mut Vec<u8>, limit: usize) {
 impl<'a> ContentReader<'a> {
     /// A reader of no content.
     fn empty() -> Self {
-        Self {
-            pieces: VecDeque::new(),
-            budget: 0,
-            produced: 0,
-            materialized: 0,
-            truncated: false,
-        }
+        Self { pieces: VecDeque::new(), budget: 0, produced: 0, materialized: 0, truncated: false }
     }
 
     /// A reader of `streams`, the content of a page in order. `separated` says whether they come
@@ -341,10 +321,7 @@ impl<'a> ContentReader<'a> {
             }
 
             match incremental {
-                Incremental::Plain => pieces.push_back(Piece::Plain {
-                    data: raw,
-                    pos: 0,
-                }),
+                Incremental::Plain => pieces.push_back(Piece::Plain { data: raw, pos: 0 }),
                 Incremental::Flate => {
                     let state = FlateState::new(&raw);
                     pieces.push_back(Piece::Flate { data: raw, state });
@@ -375,13 +352,7 @@ impl<'a> ContentReader<'a> {
         }
         let budget = cap.max(MAX_CONTENT_EXPANSION.saturating_mul(compressed));
 
-        Self {
-            pieces,
-            budget,
-            produced: 0,
-            materialized,
-            truncated,
-        }
+        Self { pieces, budget, produced: 0, materialized, truncated }
     }
 
     /// Appends up to `max` bytes of the decoded content to `out`, and returns how many it appended.
@@ -441,12 +412,7 @@ pub struct Page<'a> {
 }
 
 impl<'a> Page<'a> {
-    fn new(
-        dict: &Dict<'a>,
-        ctx: &PagesContext,
-        resources: Resources<'a>,
-        brute_force: bool,
-    ) -> Option<Self> {
+    fn new(dict: &Dict<'a>, ctx: &PagesContext, resources: Resources<'a>, brute_force: bool) -> Option<Self> {
         // In general, pages without content are allowed, but in case we are brute-forcing
         // we ignore them.
         if brute_force && !dict.contains_key(CONTENTS) {
@@ -466,30 +432,19 @@ impl<'a> Page<'a> {
         // and inspector. The page is then sized, placed and clipped by the same Letter region
         // and its content shows.
         let own_media = dict.get::<Rect>(MEDIA_BOX);
-        let media_box = own_media
-            .filter(has_area)
-            .or(ctx.media_box.filter(has_area))
-            .unwrap_or(LETTER);
+        let media_box = own_media.filter(has_area).or(ctx.media_box.filter(has_area)).unwrap_or(LETTER);
         if own_media.or(ctx.media_box).is_some_and(|m| !has_area(&m)) {
             warn!("a /MediaBox without area was read as missing");
         }
 
         let shows = |c: &Rect| has_area(&c.intersect(media_box));
         let own_crop = dict.get::<Rect>(CROP_BOX);
-        let crop_box = own_crop
-            .filter(shows)
-            .or(ctx.crop_box.filter(shows))
-            .unwrap_or(media_box);
+        let crop_box = own_crop.filter(shows).or(ctx.crop_box.filter(shows)).unwrap_or(media_box);
         if own_crop.or(ctx.crop_box).is_some_and(|c| !shows(&c)) {
             warn!("a /CropBox with no area in the media box was read as missing");
         }
 
-        let rotation = match dict
-            .get::<i32>(ROTATE)
-            .or(ctx.rotate)
-            .unwrap_or(0)
-            .rem_euclid(360)
-        {
+        let rotation = match dict.get::<i32>(ROTATE).or(ctx.rotate).unwrap_or(0).rem_euclid(360) {
             0 => Rotation::None,
             90 => Rotation::Horizontal,
             180 => Rotation::Flipped,
@@ -499,27 +454,12 @@ impl<'a> Page<'a> {
 
         // PdfCraft patch: the page's own `/UserUnit` (it isn't inherited), read as Acrobat reads
         // it: a number from 1 up, at most `MAX_USER_UNIT`; anything else counts as 1.
-        let user_unit = dict
-            .get::<f64>(USER_UNIT)
-            .filter(|u| *u >= 1.0)
-            .map_or(1.0, |u| u.min(MAX_USER_UNIT) as f32);
+        let user_unit = dict.get::<f64>(USER_UNIT).filter(|u| *u >= 1.0).map_or(1.0, |u| u.min(MAX_USER_UNIT) as f32);
 
         let ctx = resources.ctx.clone();
-        let resources = Resources::from_scope(
-            dict.get::<Dict<'_>>(RESOURCES),
-            resources,
-        );
+        let resources = Resources::from_scope(dict.get::<Dict<'_>>(RESOURCES), resources);
 
-        Some(Self {
-            inner: dict.clone(),
-            media_box,
-            crop_box,
-            rotation,
-            user_unit,
-            page_streams: OnceLock::new(),
-            resources,
-            ctx,
-        })
+        Some(Self { inner: dict.clone(), media_box, crop_box, rotation, user_unit, page_streams: OnceLock::new(), resources, ctx })
     }
 
     fn operations_impl(&self) -> Option<UntypedIter<'_>> {
@@ -631,8 +571,7 @@ impl<'a> Page<'a> {
     pub fn base_dimensions(&self) -> (f32, f32) {
         let crop_box = self.intersected_crop_box();
 
-        if (crop_box.width() as f32).is_nearly_zero() || (crop_box.height() as f32).is_nearly_zero()
-        {
+        if (crop_box.width() as f32).is_nearly_zero() || (crop_box.height() as f32).is_nearly_zero() {
             // PdfCraft patch (44): the same US Letter default as a missing `/MediaBox`.
             (LETTER.width() as f32, LETTER.height() as f32)
         } else {
@@ -644,10 +583,7 @@ impl<'a> Page<'a> {
                 raw_floor = raw_floor.next_up();
             }
             let raw_floor = f64::from(raw_floor);
-            (
-                crop_box.width().max(raw_floor) as f32,
-                crop_box.height().max(raw_floor) as f32,
-            )
+            (crop_box.width().max(raw_floor) as f32, crop_box.height().max(raw_floor) as f32)
         }
     }
 
@@ -658,13 +594,9 @@ impl<'a> Page<'a> {
     pub fn render_dimensions(&self) -> (f32, f32) {
         let (base_width, base_height) = self.base_dimensions();
         // PdfCraft patch: in points, after `/UserUnit`.
-        let (mut base_width, mut base_height) =
-            (base_width * self.user_unit, base_height * self.user_unit);
+        let (mut base_width, mut base_height) = (base_width * self.user_unit, base_height * self.user_unit);
 
-        if matches!(
-            self.rotation(),
-            Rotation::Horizontal | Rotation::FlippedHorizontal
-        ) {
+        if matches!(self.rotation(), Rotation::Horizontal | Rotation::FlippedHorizontal) {
             core::mem::swap(&mut base_width, &mut base_height);
         }
 
@@ -704,8 +636,7 @@ impl<'a> Page<'a> {
         let (width, height) = self.render_dimensions();
 
         let horizontal_t = Transform::ROTATE_CW_90 * Transform::translate((0.0, -width as f64));
-        let flipped_horizontal_t =
-            Transform::translate((0.0, height as f64)) * Transform::ROTATE_CCW_90;
+        let flipped_horizontal_t = Transform::translate((0.0, height as f64)) * Transform::ROTATE_CCW_90;
 
         let rotation_transform = match self.rotation() {
             Rotation::None => Transform::IDENTITY,
@@ -716,9 +647,7 @@ impl<'a> Page<'a> {
                     flipped_horizontal_t
                 }
             }
-            Rotation::Flipped => {
-                Transform::scale(-1.0) * Transform::translate((-width as f64, -height as f64))
-            }
+            Rotation::Flipped => Transform::scale(-1.0) * Transform::translate((-width as f64, -height as f64)),
             Rotation::FlippedHorizontal => {
                 if invert_y {
                     flipped_horizontal_t
@@ -728,20 +657,12 @@ impl<'a> Page<'a> {
             }
         };
 
-        let inversion_transform = if invert_y {
-            Transform::new([1.0, 0.0, 0.0, -1.0, 0.0, base_height as f64])
-        } else {
-            Transform::IDENTITY
-        };
+        let inversion_transform = if invert_y { Transform::new([1.0, 0.0, 0.0, -1.0, 0.0, base_height as f64]) } else { Transform::IDENTITY };
 
         let user_space = Transform::translate((-crop_box.x0, -crop_box.y0));
         // PdfCraft patch: user space in units of `/UserUnit` points. A page without it keeps
         // exactly the transform it had.
-        let user_space = if self.user_unit == 1.0 {
-            user_space
-        } else {
-            Transform::scale(f64::from(self.user_unit)) * user_space
-        };
+        let user_space = if self.user_unit == 1.0 { user_space } else { Transform::scale(f64::from(self.user_unit)) * user_space };
 
         rotation_transform * inversion_transform * user_space
     }
@@ -824,18 +745,7 @@ impl<'a> Resources<'a> {
         let page_properties = parent.as_ref().map_or_else(|| properties.clone(), |parent| parent.page_properties.clone());
         let parent = parent.map(Box::new);
 
-        Self {
-            parent,
-            ext_g_states,
-            fonts,
-            color_spaces,
-            properties,
-            page_properties,
-            x_objects,
-            patterns,
-            shadings,
-            ctx: ctx.clone(),
-        }
+        Self { parent, ext_g_states, fonts, color_spaces, properties, page_properties, x_objects, patterns, shadings, ctx: ctx.clone() }
     }
 
     fn get_resource<T: ObjectLike<'a>>(&self, name: &Name<'_>, dict: &Dict<'a>) -> Option<T> {
@@ -849,38 +759,32 @@ impl<'a> Resources<'a> {
 
     /// Get an external graphics state by name.
     pub fn get_ext_g_state(&self, name: &Name<'_>) -> Option<Dict<'a>> {
-        self.get_resource::<Dict<'_>>(name, &self.ext_g_states)
-            .or_else(|| self.parent.as_ref().and_then(|p| p.get_ext_g_state(name)))
+        self.get_resource::<Dict<'_>>(name, &self.ext_g_states).or_else(|| self.parent.as_ref().and_then(|p| p.get_ext_g_state(name)))
     }
 
     /// Get a color space by name.
     pub fn get_color_space(&self, name: &Name<'_>) -> Option<Object<'a>> {
-        self.get_resource::<Object<'_>>(name, &self.color_spaces)
-            .or_else(|| self.parent.as_ref().and_then(|p| p.get_color_space(name)))
+        self.get_resource::<Object<'_>>(name, &self.color_spaces).or_else(|| self.parent.as_ref().and_then(|p| p.get_color_space(name)))
     }
 
     /// Get a font by name.
     pub fn get_font(&self, name: &Name<'_>) -> Option<Dict<'a>> {
-        self.get_resource::<Dict<'_>>(name, &self.fonts)
-            .or_else(|| self.parent.as_ref().and_then(|p| p.get_font(name)))
+        self.get_resource::<Dict<'_>>(name, &self.fonts).or_else(|| self.parent.as_ref().and_then(|p| p.get_font(name)))
     }
 
     /// Get a pattern by name.
     pub fn get_pattern(&self, name: &Name<'_>) -> Option<Object<'a>> {
-        self.get_resource::<Object<'_>>(name, &self.patterns)
-            .or_else(|| self.parent.as_ref().and_then(|p| p.get_pattern(name)))
+        self.get_resource::<Object<'_>>(name, &self.patterns).or_else(|| self.parent.as_ref().and_then(|p| p.get_pattern(name)))
     }
 
     /// Get an x object by name.
     pub fn get_x_object(&self, name: &Name<'_>) -> Option<Stream<'a>> {
-        self.get_resource::<Stream<'_>>(name, &self.x_objects)
-            .or_else(|| self.parent.as_ref().and_then(|p| p.get_x_object(name)))
+        self.get_resource::<Stream<'_>>(name, &self.x_objects).or_else(|| self.parent.as_ref().and_then(|p| p.get_x_object(name)))
     }
 
     /// Get a shading by name.
     pub fn get_shading(&self, name: &Name<'_>) -> Option<Object<'a>> {
-        self.get_resource::<Object<'_>>(name, &self.shadings)
-            .or_else(|| self.parent.as_ref().and_then(|p| p.get_shading(name)))
+        self.get_resource::<Object<'_>>(name, &self.shadings).or_else(|| self.parent.as_ref().and_then(|p| p.get_shading(name)))
     }
 }
 
@@ -892,30 +796,15 @@ const POINTS_PER_MM: f64 = 1.0 / (10.0 * 2.54) * POINTS_PER_INCH;
 /// nothing.
 fn has_area(r: &Rect) -> bool {
     let (w, h) = (r.width() as f32, r.height() as f32);
-    w.is_finite()
-        && h.is_finite()
-        && w > 0.0
-        && h > 0.0
-        && !w.is_nearly_zero()
-        && !h.is_nearly_zero()
+    w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 && !w.is_nearly_zero() && !h.is_nearly_zero()
 }
 
 /// The dimension of an A4 page.
-pub const A4: Rect = Rect {
-    x0: 0.0,
-    y0: 0.0,
-    x1: 210.0 * POINTS_PER_MM,
-    y1: 297.0 * POINTS_PER_MM,
-};
+pub const A4: Rect = Rect { x0: 0.0, y0: 0.0, x1: 210.0 * POINTS_PER_MM, y1: 297.0 * POINTS_PER_MM };
 
 /// PdfCraft patch (44): the dimension of a US Letter page (8.5 × 11 in), the size of a page
 /// that has no `/MediaBox`.
-pub const LETTER: Rect = Rect {
-    x0: 0.0,
-    y0: 0.0,
-    x1: 8.5 * POINTS_PER_INCH,
-    y1: 11.0 * POINTS_PER_INCH,
-};
+pub const LETTER: Rect = Rect { x0: 0.0, y0: 0.0, x1: 8.5 * POINTS_PER_INCH, y1: 11.0 * POINTS_PER_INCH };
 
 pub(crate) mod cached {
     use crate::page::{MAX_PAGE_TREE_WORK, PageTreeError, Pages};
@@ -1010,15 +899,10 @@ mod page_tree_tests {
         let polls = alloc::sync::Arc::new(AtomicUsize::new(0));
         let flag = armed.clone();
         let counter = polls.clone();
-        let cancellation = crate::Cancellation::new(move || {
-            flag.load(Ordering::Relaxed) && counter.fetch_add(1, Ordering::Relaxed) + 1 == 100
-        });
+        let cancellation = crate::Cancellation::new(move || flag.load(Ordering::Relaxed) && counter.fetch_add(1, Ordering::Relaxed) + 1 == 100);
         let control = crate::cancel::Control::new(&cancellation);
         let kids = (3..1003).map(|i| format!("{i} 0 R ")).collect::<String>();
-        let mut objects = vec![
-            String::from("<< /Type /Catalog /Pages 2 0 R >>"),
-            format!("<< /Type /Pages /Kids [{kids}] /Count 1000 >>"),
-        ];
+        let mut objects = vec![String::from("<< /Type /Catalog /Pages 2 0 R >>"), format!("<< /Type /Pages /Kids [{kids}] /Count 1000 >>")];
         objects.extend((0..1000).map(|_| String::from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>")));
         let (xref, _) = crate::xref::root_xref_controlled(pdf_bytes(&objects).into(), b"", DecodeLimits::default(), Some(control)).unwrap();
         armed.store(true, Ordering::Relaxed);
@@ -1233,11 +1117,7 @@ mod content_reader_tests {
             }
         }
 
-        let mut bits = Bits {
-            out: vec![0x78, 0x01],
-            buf: 0,
-            len: 0,
-        };
+        let mut bits = Bits { out: vec![0x78, 0x01], buf: 0, len: 0 };
         bits.put(1, 1); // The final block.
         bits.put(1, 2); // Fixed Huffman codes.
         bits.code(0x30 + u32::from(b'a'), 8); // The literal 'a'.
@@ -1267,21 +1147,14 @@ mod content_reader_tests {
 
     /// A one-page PDF with an array of content references to `streams`.
     fn page_pdf_array(streams: &[(&[u8], &str)], refs: &[usize]) -> Vec<u8> {
-        let contents = refs
-            .iter()
-            .map(|index| format!("{} 0 R", 4 + index))
-            .collect::<Vec<_>>()
-            .join(" ");
+        let contents = refs.iter().map(|index| format!("{} 0 R", 4 + index)).collect::<Vec<_>>().join(" ");
         let mut pdf = format!(
             "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 40 40] /Contents [{contents}] >> endobj\n"
         )
         .into_bytes();
         for (index, (stream, dict)) in streams.iter().enumerate() {
             let object = 4 + index;
-            pdf.extend_from_slice(
-                format!("{object} 0 obj << {dict} /Length {} >> stream\n", stream.len())
-                    .as_bytes(),
-            );
+            pdf.extend_from_slice(format!("{object} 0 obj << {dict} /Length {} >> stream\n", stream.len()).as_bytes());
             pdf.extend_from_slice(stream);
             pdf.extend_from_slice(b"\nendstream endobj\n");
         }
@@ -1311,11 +1184,7 @@ mod content_reader_tests {
             assert_eq!(plain_out, plain, "plain piece {piece}");
             assert!(!plain_truncated, "plain piece {piece}");
 
-            let (whole_out, whole_truncated) = read_content(
-                page_pdf(encoded.as_bytes(), "/Filter /ASCIIHexDecode"),
-                1 << 20,
-                piece,
-            );
+            let (whole_out, whole_truncated) = read_content(page_pdf(encoded.as_bytes(), "/Filter /ASCIIHexDecode"), 1 << 20, piece);
             assert_eq!(whole_out, whole, "whole piece {piece}");
             assert!(!whole_truncated, "whole piece {piece}");
         }
@@ -1337,12 +1206,7 @@ mod content_reader_tests {
         expected.push(b' ');
         expected.extend_from_slice(&data);
         expected.push(b' ');
-        assert!(
-            out == expected,
-            "expected {} bytes, got {}",
-            expected.len(),
-            out.len()
-        );
+        assert!(out == expected, "expected {} bytes, got {}", expected.len(), out.len());
         assert!(!content.truncated());
     }
 
@@ -1350,21 +1214,10 @@ mod content_reader_tests {
     fn whole_cap_still_counts_later_unique_streams() {
         let first = vec![b'q'; 1 << 20];
         let later = vec![b'Q'; 12_000];
-        let hex = |data: &[u8]| {
-            data.iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>()
-                + ">"
-        };
+        let hex = |data: &[u8]| data.iter().map(|byte| format!("{byte:02x}")).collect::<String>() + ">";
         let first_raw = hex(&first);
         let later_raw = hex(&later);
-        let pdf = page_pdf_array(
-            &[
-                (first_raw.as_bytes(), "/Filter /ASCIIHexDecode"),
-                (later_raw.as_bytes(), "/Filter /ASCIIHexDecode"),
-            ],
-            &[0, 1],
-        );
+        let pdf = page_pdf_array(&[(first_raw.as_bytes(), "/Filter /ASCIIHexDecode"), (later_raw.as_bytes(), "/Filter /ASCIIHexDecode")], &[0, 1]);
         let cap = 1 << 20;
         let doc = Pdf::new(pdf).expect("parses");
         let page = doc.pages().first().expect("one page");

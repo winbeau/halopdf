@@ -18,10 +18,7 @@ pub struct ObjRef {
 impl ObjRef {
     /// Create a new object reference.
     pub fn new(obj_number: i32, gen_number: i32) -> Self {
-        Self {
-            obj_number,
-            gen_number,
-        }
+        Self { obj_number, gen_number }
     }
 }
 
@@ -123,9 +120,7 @@ where
     T: Skippable,
 {
     fn skip(r: &mut Reader<'_>, is_content_stream: bool) -> Option<()> {
-        r.skip::<ObjRef>(is_content_stream)
-            .or_else(|| r.skip::<T>(is_content_stream))
-            .map(|_| {})
+        r.skip::<ObjRef>(is_content_stream).or_else(|| r.skip::<T>(is_content_stream)).map(|_| {})
     }
 }
 
@@ -134,11 +129,7 @@ where
     T: Readable<'a>,
 {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
-        if let Some(obj) = r.read::<ObjRef>(ctx) {
-            Some(Self::Ref(obj))
-        } else {
-            Some(Self::NotRef(r.read::<T>(ctx)?))
-        }
+        if let Some(obj) = r.read::<ObjRef>(ctx) { Some(Self::Ref(obj)) } else { Some(Self::NotRef(r.read::<T>(ctx)?)) }
     }
 }
 
@@ -150,39 +141,21 @@ mod tests {
 
     #[test]
     fn ref_1() {
-        assert_eq!(
-            Reader::new("34 1 R".as_bytes())
-                .read_without_context::<ObjRef>()
-                .unwrap(),
-            ObjRef::new(34, 1)
-        );
+        assert_eq!(Reader::new("34 1 R".as_bytes()).read_without_context::<ObjRef>().unwrap(), ObjRef::new(34, 1));
     }
 
     #[test]
     fn ref_trailing() {
-        assert_eq!(
-            Reader::new("256 0 R (hi)".as_bytes())
-                .read_without_context::<ObjRef>()
-                .unwrap(),
-            ObjRef::new(256, 0)
-        );
+        assert_eq!(Reader::new("256 0 R (hi)".as_bytes()).read_without_context::<ObjRef>().unwrap(), ObjRef::new(256, 0));
     }
 
     #[test]
     fn ref_invalid_1() {
-        assert!(
-            Reader::new("256 R".as_bytes())
-                .read_without_context::<ObjRef>()
-                .is_none()
-        );
+        assert!(Reader::new("256 R".as_bytes()).read_without_context::<ObjRef>().is_none());
     }
 
     #[test]
     fn ref_invalid_2() {
-        assert!(
-            Reader::new("256 257".as_bytes())
-                .read_without_context::<ObjRef>()
-                .is_none()
-        );
+        assert!(Reader::new("256 257".as_bytes()).read_without_context::<ObjRef>().is_none());
     }
 }

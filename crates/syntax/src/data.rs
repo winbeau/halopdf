@@ -44,9 +44,7 @@ impl<T: AsRef<[u8]> + 'static> From<Arc<T>> for PdfData {
 
 impl From<Vec<u8>> for PdfData {
     fn from(data: Vec<u8>) -> Self {
-        Self {
-            inner: Arc::new(data),
-        }
+        Self { inner: Arc::new(data) }
     }
 }
 
@@ -97,11 +95,7 @@ impl Data {
     }
 
     /// PdfCraft patch: the header pairs of object stream `id`, from `parse` on first use.
-    pub(crate) fn object_offsets(
-        &self,
-        id: ObjectIdentifier,
-        parse: impl FnOnce() -> Option<Vec<(u32, usize)>>,
-    ) -> Option<Arc<Vec<(u32, usize)>>> {
+    pub(crate) fn object_offsets(&self, id: ObjectIdentifier, parse: impl FnOnce() -> Option<Vec<(u32, usize)>>) -> Option<Arc<Vec<(u32, usize)>>> {
         if let Some(offsets) = self.object_offsets.get().get(&id) {
             return Some(offsets.clone());
         }
@@ -164,11 +158,7 @@ impl LoadGate {
     fn enter(&self, id: ObjectIdentifier) -> Option<LoadGuard<'_>> {
         let mut state = self.state.get();
         #[cfg(feature = "std")]
-        while !state.failed
-            && state
-                .owner
-                .is_some_and(|owner| owner != std::thread::current().id())
-        {
+        while !state.failed && state.owner.is_some_and(|owner| owner != std::thread::current().id()) {
             state = self.ready.wait(state).unwrap_or_else(|p| p.into_inner());
         }
         if state.failed || state.active.len() >= 64 || state.active.contains(&id) {
@@ -192,10 +182,7 @@ mod tests {
         let gate = LoadGate::default();
         let mut guards = Vec::new();
         for n in 0..64 {
-            guards.push(
-                gate.enter(ObjectIdentifier::new(n, 0))
-                    .expect("nested distinct stream"),
-            );
+            guards.push(gate.enter(ObjectIdentifier::new(n, 0)).expect("nested distinct stream"));
         }
         assert!(gate.enter(ObjectIdentifier::new(64, 0)).is_none());
         assert!(gate.enter(ObjectIdentifier::new(0, 0)).is_none());
@@ -214,10 +201,7 @@ mod tests {
                 let barrier = barrier.clone();
                 std::thread::spawn(move || {
                     barrier.wait();
-                    let (a, b) = (
-                        ObjectIdentifier::new(n % 2, 0),
-                        ObjectIdentifier::new(1 - n % 2, 0),
-                    );
+                    let (a, b) = (ObjectIdentifier::new(n % 2, 0), ObjectIdentifier::new(1 - n % 2, 0));
                     let _a = gate.enter(a).unwrap();
                     let _b = gate.enter(b).unwrap();
                     assert!(gate.enter(a).is_none());
@@ -247,8 +231,7 @@ mod tests {
                 let (gate, ready, done) = (gate.clone(), ready_tx.clone(), done_tx.clone());
                 jobs.push(std::thread::spawn(move || {
                     ready.send(()).unwrap();
-                    done.send(gate.enter(ObjectIdentifier::new(2, 0)).is_none())
-                        .unwrap();
+                    done.send(gate.enter(ObjectIdentifier::new(2, 0)).is_none()).unwrap();
                 }));
             }
             for _ in 0..8 {

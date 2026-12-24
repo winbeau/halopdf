@@ -13,9 +13,7 @@ pub(super) static BUNDLE: LazyLock<Bundle> = LazyLock::new(|| {
     let mut decompressed = Vec::new();
     let mut reader = compressed.as_slice();
 
-    brotli::BrotliDecompress(&mut reader, &mut decompressed)
-        .ok()
-        .unwrap();
+    brotli::BrotliDecompress(&mut reader, &mut decompressed).ok().unwrap();
 
     let mut reader = Reader::new(&decompressed);
     let huff_size = reader.read_u32().unwrap() as usize;
@@ -35,12 +33,7 @@ pub(super) static BUNDLE: LazyLock<Bundle> = LazyLock::new(|| {
         entries.push(start..start + file_len);
     }
 
-    Bundle {
-        data: decompressed,
-        delta_table,
-        count_table,
-        entries,
-    }
+    Bundle { data: decompressed, delta_table, count_table, entries }
 });
 
 pub(super) struct Bundle {

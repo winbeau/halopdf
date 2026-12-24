@@ -8,21 +8,11 @@ use halopdf_syntax::object;
 use halopdf_syntax::page::Resources;
 use kurbo::Affine;
 
-pub(crate) fn show_text_string<'a>(
-    ctx: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    resources: &Resources<'a>,
-    text: &object::String<'_>,
-) {
+pub(crate) fn show_text_string<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, resources: &Resources<'a>, text: &object::String<'_>) {
     show_text_run(ctx, |ctx, pass| show_string_pass(ctx, device, resources, text, pass));
 }
 
-pub(crate) fn show_text_array<'a>(
-    ctx: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    resources: &Resources<'a>,
-    text: &object::Array<'_>,
-) {
+pub(crate) fn show_text_array<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, resources: &Resources<'a>, text: &object::Array<'_>) {
     show_text_run(ctx, |ctx, pass| {
         for item in text.iter::<object::Object<'_>>() {
             match item {
@@ -45,10 +35,7 @@ enum TextPass {
 /// Replaying the source avoids an input-sized vector of positioned glyphs. Only the text
 /// matrix advances while reading these operands; clipping paths from the first pass remain.
 fn show_text_run<'a>(ctx: &mut Context<'a>, mut draw: impl FnMut(&mut Context<'a>, TextPass)) {
-    if matches!(
-        ctx.get().text_state.render_mode,
-        TextRenderingMode::FillStroke | TextRenderingMode::FillAndStrokeAndClip
-    ) {
+    if matches!(ctx.get().text_state.render_mode, TextRenderingMode::FillStroke | TextRenderingMode::FillAndStrokeAndClip) {
         let start = ctx.get().text_state.text_matrix;
         draw(ctx, TextPass::Fill);
         let end = ctx.get().text_state.text_matrix;
@@ -60,13 +47,7 @@ fn show_text_run<'a>(ctx: &mut Context<'a>, mut draw: impl FnMut(&mut Context<'a
     }
 }
 
-fn show_string_pass<'a>(
-    ctx: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    resources: &Resources<'a>,
-    text: &object::String<'_>,
-    pass: TextPass,
-) {
+fn show_string_pass<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, resources: &Resources<'a>, text: &object::String<'_>, pass: TextPass) {
     let Some(font) = ctx.get().text_state.font.clone() else {
         warn!("tried to show text without active font");
 
@@ -78,8 +59,7 @@ fn show_string_pass<'a>(
     // In case we have a fallback font (which occurs if either no font was set at all
     // in the content stream, or an invalid one), we only want to show the glyphs
     // using Helvetica if the bytes are actually valid ASCII.
-    let show_glyphs = matches!(font, TextStateFont::Font(_))
-        || (matches!(font, TextStateFont::Fallback(_)) && bytes.is_ascii());
+    let show_glyphs = matches!(font, TextStateFont::Font(_)) || (matches!(font, TextStateFont::Fallback(_)) && bytes.is_ascii());
 
     let mut cur_idx = 0;
 
@@ -88,13 +68,7 @@ fn show_string_pass<'a>(
         cur_idx += adv;
 
         if show_glyphs {
-            let (glyph, glyph_transform) = font.get_glyph(
-                font.map_code(code),
-                code,
-                ctx,
-                resources,
-                font.origin_displacement(code),
-            );
+            let (glyph, glyph_transform) = font.get_glyph(font.map_code(code), code, ctx, resources, font.origin_displacement(code));
             show_glyph(ctx, device, &glyph, glyph_transform, pass);
         }
 
@@ -108,13 +82,7 @@ pub(crate) fn next_line(ctx: &mut Context<'_>, tx: f64, ty: f64) {
     ctx.get_mut().text_state.text_matrix = new_matrix;
 }
 
-fn show_glyph<'a>(
-    ctx: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-    glyph: &Glyph<'a>,
-    glyph_transform: Affine,
-    pass: TextPass,
-) {
+fn show_glyph<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, glyph: &Glyph<'a>, glyph_transform: Affine, pass: TextPass) {
     if !ctx.ocg_state.is_visible() {
         return;
     }
@@ -145,99 +113,39 @@ fn show_glyph<'a>(
 
     match render_mode {
         TextRenderingMode::Fill => {
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, false),
-                &GlyphDrawMode::Fill,
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, false), &GlyphDrawMode::Fill);
         }
         TextRenderingMode::Stroke => {
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, true),
-                &GlyphDrawMode::Stroke(stroke_props),
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, true), &GlyphDrawMode::Stroke(stroke_props));
         }
         TextRenderingMode::FillStroke => {
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, false),
-                &GlyphDrawMode::Fill,
-            );
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, true),
-                &GlyphDrawMode::Stroke(stroke_props),
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, false), &GlyphDrawMode::Fill);
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, true), &GlyphDrawMode::Stroke(stroke_props));
         }
         TextRenderingMode::Invisible => {
             // Still call draw_glyph for invisible text, so that it can
             // for example be used for text extraction.
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, false),
-                &GlyphDrawMode::Invisible,
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, false), &GlyphDrawMode::Invisible);
         }
         TextRenderingMode::Clip => {
             clip_glyph(ctx, glyph, glyph_transform);
             // PdfCraft patch (#3116): report clipping text separately from invisible OCR text.
             // Extraction filters must retain text that is filled through its
             // clipping path without rendering devices drawing it directly.
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, false),
-                &GlyphDrawMode::Clip,
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, false), &GlyphDrawMode::Clip);
         }
         TextRenderingMode::FillAndClip => {
             clip_glyph(ctx, glyph, glyph_transform);
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, false),
-                &GlyphDrawMode::Fill,
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, false), &GlyphDrawMode::Fill);
         }
         TextRenderingMode::StrokeAndClip => {
             clip_glyph(ctx, glyph, glyph_transform);
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, true),
-                &GlyphDrawMode::Stroke(stroke_props),
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, true), &GlyphDrawMode::Stroke(stroke_props));
         }
         TextRenderingMode::FillAndStrokeAndClip => {
             clip_glyph(ctx, glyph, glyph_transform);
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, false),
-                &GlyphDrawMode::Fill,
-            );
-            device.draw_glyph(
-                glyph,
-                ctx.get().ctm,
-                glyph_transform,
-                &get_paint(ctx, true),
-                &GlyphDrawMode::Stroke(stroke_props),
-            );
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, false), &GlyphDrawMode::Fill);
+            device.draw_glyph(glyph, ctx.get().ctm, glyph_transform, &get_paint(ctx, true), &GlyphDrawMode::Stroke(stroke_props));
         }
     }
 }

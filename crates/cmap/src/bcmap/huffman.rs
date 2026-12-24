@@ -40,13 +40,7 @@ impl HuffmanTable {
         }
     }
 
-    fn insert_code(
-        nodes: &mut Vec<HuffmanNode>,
-        node_index: u32,
-        code: u32,
-        length: u8,
-        symbol: u32,
-    ) {
+    fn insert_code(nodes: &mut Vec<HuffmanNode>, node_index: u32, code: u32, length: u8, symbol: u32) {
         if length == 0 {
             nodes[node_index as usize] = HuffmanNode::Leaf(symbol);
 
@@ -63,10 +57,7 @@ impl HuffmanTable {
                     Some(idx) => idx,
                     None => {
                         let new_idx = NonZeroU32::new(nodes.len() as u32).unwrap();
-                        nodes.push(HuffmanNode::Intermediate {
-                            zero: None,
-                            one: None,
-                        });
+                        nodes.push(HuffmanNode::Intermediate { zero: None, one: None });
 
                         match &mut nodes[node_index as usize] {
                             HuffmanNode::Intermediate { zero, one } => {
@@ -92,12 +83,7 @@ impl HuffmanTable {
         debug_assert_eq!(code_lengths.len(), symbols.len());
 
         if symbols.is_empty() {
-            return Self {
-                nodes: vec![HuffmanNode::Intermediate {
-                    zero: None,
-                    one: None,
-                }],
-            };
+            return Self { nodes: vec![HuffmanNode::Intermediate { zero: None, one: None }] };
         }
 
         let max_length = *code_lengths.iter().max().unwrap_or(&0) as usize;
@@ -115,10 +101,7 @@ impl HuffmanTable {
             code <<= 1;
         }
 
-        let mut nodes = vec![HuffmanNode::Intermediate {
-            zero: None,
-            one: None,
-        }];
+        let mut nodes = vec![HuffmanNode::Intermediate { zero: None, one: None }];
 
         for (i, &symbol) in symbols.iter().enumerate() {
             if code_lengths[i] == 0 {
@@ -140,21 +123,13 @@ pub(super) fn decode_tables(data: &[u8]) -> Option<(HuffmanTable, HuffmanTable)>
     Some((delta, count))
 }
 
-fn decode_single_table(
-    reader: &mut Reader<'_>,
-    read_sym: fn(&mut Reader<'_>) -> Option<u32>,
-) -> Option<HuffmanTable> {
+fn decode_single_table(reader: &mut Reader<'_>, read_sym: fn(&mut Reader<'_>) -> Option<u32>) -> Option<HuffmanTable> {
     let n_symbols = reader.read_u16()? as usize;
 
     if n_symbols == 0 {
         let _max_len = reader.read_u8()?;
 
-        return Some(HuffmanTable {
-            nodes: vec![HuffmanNode::Intermediate {
-                zero: None,
-                one: None,
-            }],
-        });
+        return Some(HuffmanTable { nodes: vec![HuffmanNode::Intermediate { zero: None, one: None }] });
     }
 
     let max_code_length = reader.read_u8()? as usize;

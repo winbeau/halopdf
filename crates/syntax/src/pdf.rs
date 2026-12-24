@@ -165,11 +165,7 @@ impl Pdf {
             return Err(CancellableLoadError::Cancelled);
         }
         let result = Self::load(data.into(), password, limits, Some(control.clone()));
-        if control.check().is_none() {
-            Err(CancellableLoadError::Cancelled)
-        } else {
-            result.map_err(CancellableLoadError::Load)
-        }
+        if control.check().is_none() { Err(CancellableLoadError::Cancelled) } else { result.map_err(CancellableLoadError::Load) }
     }
 
     fn load(data: PdfData, password: &str, limits: DecodeLimits, control: Option<crate::cancel::Control>) -> Result<Self, LoadPdfError> {
@@ -192,21 +188,15 @@ impl Pdf {
         // `pdfcraft-cos` says it under the same conditions.
         let rebuilt_unlinked_update = root.as_ref().is_ok_and(|(_, rebuilt)| *rebuilt);
         if cut_off_update_follows(data.as_ref())
-            && let Some(xref) = fallback_controlled(data.clone(), password, limits, control.clone())
-                .filter(|x| root_encrypted.is_none_or(|e| e == x.has_decryptor()))
+            && let Some(xref) =
+                fallback_controlled(data.clone(), password, limits, control.clone()).filter(|x| root_encrypted.is_none_or(|e| e == x.has_decryptor()))
         {
             let xref = Arc::new(xref);
             crate::cancel::check(control.as_ref()).ok_or(LoadPdfError::Invalid)?;
             if let Some(pages) = CachedPages::new(xref.clone())
                 && !pages.get().is_empty()
             {
-                return Ok(Self {
-                    xref,
-                    header_version: version,
-                    pages,
-                    data,
-                    rebuilt_unlinked_update,
-                });
+                return Ok(Self { xref, header_version: version, pages, data, rebuilt_unlinked_update });
             }
         }
         let xref = match root {
@@ -251,10 +241,7 @@ impl Pdf {
 
     /// Return the version of the PDF file.
     pub fn version(&self) -> PdfVersion {
-        self.xref
-            .trailer_data()
-            .version
-            .unwrap_or(self.header_version)
+        self.xref.trailer_data().version.unwrap_or(self.header_version)
     }
 
     /// Return the underlying data of the PDF file.

@@ -54,9 +54,6 @@ mod tests {
     #[test]
     fn run_length() {
         let input = vec![4, 10, 11, 12, 13, 14, 253, 3, 128];
-        assert_eq!(
-            decode(&input, usize::MAX).unwrap(),
-            vec![10, 11, 12, 13, 14, 3, 3, 3, 3]
-        );
+        assert_eq!(decode(&input, usize::MAX).unwrap(), vec![10, 11, 12, 13, 14, 3, 3, 3, 3]);
     }
 }
