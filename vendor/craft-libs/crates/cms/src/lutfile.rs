@@ -182,36 +182,6 @@ fn decode_text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// A bounded, three-dimensional Cube profile with RGB rows in file order.
-/// Unlike [`parse_cube`], this preserves the optional title and does not resample 1D curves.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Cube3d {
-    pub title: Option<String>,
-    pub size: usize,
-    pub data: Vec<[f32; 3]>,
-    pub domain_min: [f32; 3],
-    pub domain_max: [f32; 3],
-}
-
-/// Read the simple 3D profile dialect used by camera-profile consumers.
-///
-/// `max_size` must be in 2..=256; the row budget is checked before each allocation.
-/// Whole-line comments and literal titles are preserved. Unknown alphabetic directives
-/// are ignored; 1D tables are refused. Finite domains are returned unchanged so the
-/// consumer retains its existing policy for equal or reversed endpoints.
-/// Numeric fields must consist of exactly three finite numbers (never silently skip tokens).
-pub fn parse_cube_3d(text: &str, max_size: usize) -> Result<Cube3d, LutError> {
-    let p = read_cube(text, Some(max_size))?;
-    if p.size3 == 0 {
-        return err("not a 3D .cube LUT (no LUT_3D_SIZE)");
-    }
-    let expected = p.size3.checked_pow(3).ok_or_else(|| LutError("LUT size overflow".into()))?;
-    if p.rows.len() != expected {
-        return err(format!("expected {expected} entries, found {}", p.rows.len()));
-    }
-    Ok(Cube3d { title: p.title, size: p.size3, data: p.rows, domain_min: p.min, domain_max: p.max })
-}
-
 struct CubeRows {
     title: Option<String>,
     size3: usize,
@@ -646,56 +616,11 @@ pub fn write_cube(l: &LutFile) -> String {
     cube_rows(s, l.data.as_chunks::<3>().0.iter().copied())
 }
 
-/// Writes a `.cube` file with a creator comment, section comments and an explicit input domain.
-///
-/// This layout is useful for exported LUTs; [`write_cube`] keeps its compact layout for embedded
-/// tables. Values retain six decimal places, and their order and quantisation belong to the
-/// caller. A default domain is written as `0.0` and `1.0` for compatibility with export consumers.
-pub fn write_cube_commented(l: &LutFile, creator: &str) -> String {
-    let mut s = format!("#Created by: {creator}\nTITLE \"{}\"\n\n#LUT size\nLUT_3D_SIZE {}\n\n#data domain\n", l.title.replace('"', "'"), l.size);
-    if l.domain_is_default() {
-        s.push_str("DOMAIN_MIN 0.0 0.0 0.0\nDOMAIN_MAX 1.0 1.0 1.0\n");
-    } else {
-        s.push_str(&format!("DOMAIN_MIN {} {} {}\n", l.domain_min[0], l.domain_min[1], l.domain_min[2]));
-        s.push_str(&format!("DOMAIN_MAX {} {} {}\n", l.domain_max[0], l.domain_max[1], l.domain_max[2]));
-    }
-    s.push_str("\n#LUT data points\n");
-    cube_rows(s, l.data.as_chunks::<3>().0.iter().copied())
-}
-
 fn cube_rows(mut s: String, rows: impl Iterator<Item = [f32; 3]>) -> String {
     for c in rows {
         s.push_str(&format!("{:.6} {:.6} {:.6}\n", c[0], c[1], c[2]));
     }
     s
-}
-
-/// Annotated identity-domain CUBE export, streamed in red-fastest order without a table copy.
-/// Callers supply exactly `size³` rows for a valid size (2..=[`MAX_SIZE`]), as with [`write_cube`].
-/// Integer-depth exports clamp/round to 1/32768 steps; floating exports clamp without rounding.
-pub fn write_cube_export(creator: &str, title: &str, size: usize, integer_depth: bool, rows: impl Iterator<Item = [f32; 3]>) -> String {
-    let s = format!(
-        "#Created by: {creator}\nTITLE \"{}\"\n\n#LUT size\nLUT_3D_SIZE {size}\n\n#data domain\nDOMAIN_MIN 0.0 0.0 0.0\nDOMAIN_MAX 1.0 1.0 1.0\n\n#LUT data points\n",
-        title.replace('"', "'")
-    );
-    cube_rows(
-        s,
-        rows.map(|c| {
-            c.map(|v| {
-                let v = v.clamp(0.0, 1.0);
-                if integer_depth { (v * 32768.0).round() / 32768.0 } else { v }
-            })
-        }),
-    )
-}
-
-fn luma(c: [f32; 3]) -> f32 {
-    0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
-}
-
-fn smooth(x: f32) -> f32 {
-    let x = x.clamp(0.0, 1.0);
-    x * x * (3.0 - 2.0 * x)
 }
 
 /// Generated looks shipped with this crate (procedural, CC0): `(id, label)`.
@@ -710,73 +635,9 @@ pub const BUILTIN: [(&str, &str); 8] = [
     ("crossProcess", "Cross Process"),
 ];
 
-/// A built-in look by id (33³), or None.
-pub fn builtin(id: &str) -> Option<LutFile> {
-    let label = BUILTIN.iter().find(|b| b.0 == id)?.1;
-    let f: Box<dyn Fn([f32; 3]) -> [f32; 3]> = match id {
-        "warm" => Box::new(|c: [f32; 3]| [c[0] * 0.92 + 0.08, c[1] * 0.97 + 0.02, c[2] * 0.85]),
-        "cool" => Box::new(|c: [f32; 3]| [c[0] * 0.86, c[1] * 0.97 + 0.01, c[2] * 0.9 + 0.1]),
-        "tealOrange" => Box::new(|c: [f32; 3]| {
-            // Shadows toward teal, highlights toward orange, skin-ish midtones kept.
-            let l = luma(c);
-            let t = smooth(l);
-            let teal = [0.0, 0.5, 0.55];
-            let orange = [1.0, 0.62, 0.3];
-            std::array::from_fn(|k| {
-                let tint = teal[k] * (1.0 - t) + orange[k] * t;
-                c[k] * 0.75 + (tint * l * 1.1).min(1.0) * 0.25 + (smooth(c[k]) - c[k]) * 0.3
-            })
-        }),
-        "bleachBypass" => Box::new(|c: [f32; 3]| {
-            let l = luma(c);
-            let s = smooth(l);
-            std::array::from_fn(|k| {
-                let desat = c[k] * 0.45 + l * 0.55;
-                desat * 0.5 + s * 0.5
-            })
-        }),
-        "fadedFilm" => Box::new(|c: [f32; 3]| {
-            let l = luma(c);
-            let tint = [1.0, 0.96, 0.88];
-            std::array::from_fn(|k| (0.08 + (c[k] * 0.8 + l * 0.2) * 0.84) * tint[k] + 0.02)
-        }),
-        "dayForNight" => Box::new(|c: [f32; 3]| {
-            let l = luma(c);
-            [l * 0.35, l * 0.45 + c[1] * 0.05, l * 0.65 + c[2] * 0.15]
-        }),
-        "monoContrast" => Box::new(|c: [f32; 3]| [smooth(smooth(luma(c))); 3]),
-        _ /* crossProcess */ => Box::new(|c: [f32; 3]| [smooth(c[0]) * 1.05, c[1] * 1.1 - 0.03, c[2] * 0.7 + 0.15]),
-    };
-    LutFile::from_fn(label, 33, f).ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn commented_cube_preserves_export_header_and_rows() {
-        let mut lut = super::LutFile::identity(2).unwrap();
-        lut.title = "A \"look\"".into();
-        let text = super::write_cube_commented(&lut, "ExampleCraft");
-        assert!(text.starts_with("#Created by: ExampleCraft\nTITLE \"A 'look'\"\n\n#LUT size\nLUT_3D_SIZE 2\n\n#data domain\nDOMAIN_MIN 0.0 0.0 0.0\nDOMAIN_MAX 1.0 1.0 1.0\n\n#LUT data points\n"));
-        let parsed = super::parse_cube(&text).unwrap();
-        assert_eq!(parsed.data, lut.data);
-        assert_eq!(parsed.title, "A 'look'");
-        assert_eq!(text.lines().count(), 11 + 8);
-        let rows = |s: &str| s.lines().filter(|line| line.starts_with(|c: char| c.is_ascii_digit())).map(str::to_owned).collect::<Vec<_>>();
-        assert_eq!(rows(&text), rows(&super::write_cube(&lut)));
-    }
-
-    #[test]
-    fn commented_cube_keeps_nondefault_domain_and_sample_precision() {
-        let mut lut = super::LutFile::identity(2).unwrap();
-        lut.domain_min = [0.125, 0.25, 0.375];
-        lut.domain_max = [0.625, 0.75, 0.875];
-        lut.data[0] = 0.833344;
-        let parsed = super::parse_cube(&super::write_cube_commented(&lut, "ExampleCraft")).unwrap();
-        assert_eq!(parsed, lut);
-    }
 
     #[test]
     fn cube_title_hashes_and_comment_quotes_are_distinct() {
@@ -1319,29 +1180,6 @@ mod tests {
         let text = write_cube(&LutFile::identity(2).unwrap());
         assert_eq!(parse_as(Format::Cube, text.as_bytes()), parse("a.cube", text.as_bytes()));
     }
-
-    #[test]
-    fn annotated_cube_export_preserves_header_and_integer_precision() {
-        let mut lut = LutFile::identity(2).unwrap();
-        lut.title = "My \"Look\"".into();
-        lut.data[..3].copy_from_slice(&[1.0 / 6.0, 5.0 / 6.0, 160.0 / 255.0]);
-        let output = write_cube_export("PhotoCraft", &lut.title, lut.size, true, lut.data.as_chunks::<3>().0.iter().copied());
-        assert!(output.starts_with("#Created by: PhotoCraft\nTITLE \"My 'Look'\"\n\n#LUT size\nLUT_3D_SIZE 2\n\n#data domain\nDOMAIN_MIN 0.0 0.0 0.0\nDOMAIN_MAX 1.0 1.0 1.0\n\n#LUT data points\n0.166656 0.833344 0.627441\n"));
-        assert_eq!(output.lines().count(), 11 + 8);
-        let parsed = parse_cube(&output).unwrap();
-        assert_eq!(parsed.size, 2);
-        assert_eq!(&parsed.data[3..], &lut.data[3..]);
-        let float = write_cube_export("PhotoCraft", &lut.title, lut.size, false, lut.data.as_chunks::<3>().0.iter().copied());
-        assert!(float.contains("0.166667 0.833333 0.627451\n"));
-    }
-
-    #[test]
-    fn annotated_empty_title_and_float_clamping() {
-        let text = write_cube_export("Exporter", "", 2, false, std::iter::repeat_n([-0.5, 0.25, 1.5], 8));
-        assert!(text.contains("TITLE \"\"\n"));
-        let back = parse_cube(&text).unwrap();
-        assert_eq!(back.data, [0.0, 0.25, 1.0].repeat(8));
-    }
 }
 
 #[cfg(test)]
@@ -1353,42 +1191,9 @@ mod profile_cube_tests {
     }
 
     #[test]
-    fn profile_preserves_optional_literal_title_and_domains() {
-        let no_title = parse_cube_3d(&cube(""), 256).unwrap();
-        assert_eq!(no_title.title, None);
-        let value = parse_cube_3d(&cube("TITLE \"look # literal\"\nDOMAIN_MIN 1 0 2\nDOMAIN_MAX 0 0 1"), 256).unwrap();
-        assert_eq!(value.title.as_deref(), Some("look # literal"));
-        assert_eq!(value.domain_min, [1.0, 0.0, 2.0]);
-        assert_eq!(value.domain_max, [0.0, 0.0, 1.0]);
-        assert_eq!(value.data, vec![[0.25, 0.5, 0.75]; 8]);
-        assert_eq!(parse_cube_3d(&cube("TITLE \"\""), 256).unwrap().title.as_deref(), Some(""));
-        assert!(parse_cube(&cube("DOMAIN_MIN 1 0 2\nDOMAIN_MAX 0 0 1")).is_err());
-    }
-
-    #[test]
-    fn profile_limits_are_checked_without_large_allocations() {
-        assert!(parse_cube_3d("LUT_3D_SIZE 256", 256).unwrap_err().0.contains("16777216"));
-        assert!(parse_cube_3d("LUT_3D_SIZE 257", 256).unwrap_err().0.contains("out of range"));
-        assert!(parse_cube_3d("LUT_3D_SIZE 256", 129).unwrap_err().0.contains("out of range"));
-        assert!(parse_cube_3d(&cube(""), usize::MAX).is_err());
-        assert!(parse_cube_3d(&cube(""), 1).is_err());
-        assert!(parse_cube_3d(&format!("{}0 0 0\n", cube("")), 2).unwrap_err().0.contains("budget"));
-        assert!(parse_cube_3d("LUT_1D_SIZE 2\n0 0 0\n1 1 1", 256).is_err());
-    }
-
-    #[test]
-    fn every_numeric_token_must_be_valid_and_finite() {
-        for row in ["0 ignored 0 0", "0 0 0 ignored", "NaN 0 0", "inf 0 0", "0 0 -inf", "1e39 0 0", "0 0", "0 0 0 0"] {
-            assert!(parse_cube_3d(&format!("LUT_3D_SIZE 2\n{row}\n{}", "0 0 0\n".repeat(7)), 256).is_err(), "{row}");
-            assert!(parse_cube_3d(&cube(&format!("DOMAIN_MIN {row}")), 256).is_err(), "{row}");
-        }
-    }
-
-    #[test]
     fn standard_reader_keeps_quoted_comments_and_1d_expansion() {
         assert_eq!(parse_cube(&cube("TITLE \"look # preserved\" # comment")).unwrap().title, "look # preserved");
         let value = parse_cube("LUT_1D_SIZE 2\n0 0 0\n1 1 1").unwrap();
         assert_eq!(value.size, 33);
-        assert!(parse_cube_3d(&cube("DOMAIN_MIN 0 0 0 # not a whole-line comment"), 256).is_err());
     }
 }

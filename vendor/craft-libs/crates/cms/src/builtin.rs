@@ -134,36 +134,6 @@ impl Builtin {
         alias.or_else(|| Builtin::ALL.into_iter().find(|b| b.description().eq_ignore_ascii_case(s)))
     }
 
-    /// The built-in whose own description (its `desc` tag) is `name`, compared ignoring case
-    /// and whitespace, e.g. "sRGB IEC61966-2.1" gives [`Builtin::Srgb`]. Only exact matches:
-    /// for a built-in that approximates another profile, see [`Builtin::stand_in_for`].
-    pub fn from_profile_name(name: &str) -> Option<Builtin> {
-        let n = profile_name_key(name);
-        Builtin::ALL.into_iter().find(|b| profile_name_key(b.description()) == n)
-    }
-
-    /// The built-in to use in place of a profile a document names (its `desc` tag) when the
-    /// profile's bytes are not available, compared ignoring case and whitespace.
-    ///
-    /// * A built-in's own description gives that built-in ([`Builtin::from_profile_name`]).
-    /// * Profiles built on the FOGRA39 characterisation data give [`Builtin::CoatedFogra39`]
-    ///   (330 % total ink, as ISO Coated v2): Adobe's "Coated FOGRA39 (ISO 12647-2:2004)" (also
-    ///   seen as "Coated FOGRA39") and ECI's "ISO Coated v2 (ECI)", which is made from
-    ///   FOGRA39L, the same data.
-    /// * "ISO Coated v2 300% (ECI)" and every other name give `None`: the built-in would
-    ///   separate to more ink than that profile allows.
-    ///
-    /// The result is an approximation for display and separation. It describes the named
-    /// profile's printed colours, but its separations (black generation, ink distribution) are
-    /// not the named profile's. Prefer the document's own ICC bytes whenever it carries them.
-    pub fn stand_in_for(name: &str) -> Option<Builtin> {
-        const FOGRA39: [&str; 3] = ["Coated FOGRA39 (ISO 12647-2:2004)", "Coated FOGRA39", "ISO Coated v2 (ECI)"];
-        Builtin::from_profile_name(name).or_else(|| {
-            let n = profile_name_key(name);
-            FOGRA39.iter().any(|f| profile_name_key(f) == n).then_some(Builtin::CoatedFogra39)
-        })
-    }
-
     /// The profile (built once per process).
     pub fn profile(self) -> &'static Profile {
         static CELLS: [OnceLock<Profile>; 13] = [const { OnceLock::new() }; 13];
@@ -171,35 +141,6 @@ impl Builtin {
         // so the discriminant is the cell index.
         CELLS[self as usize].get_or_init(|| build(self))
     }
-}
-
-/// A profile description for comparison: lowercase, without whitespace.
-fn profile_name_key(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).collect()
-}
-
-/// The default profile for a colour space: sRGB, Dot Gain 20 %-compatible gray (Photoshop's default
-/// working gray), the coated CMYK profile, Lab D50.
-pub fn default_for(cs: ColorSpace) -> Option<&'static Profile> {
-    Some(match cs {
-        ColorSpace::Rgb => Builtin::Srgb.profile(),
-        ColorSpace::Gray => Builtin::DotGain20Compat.profile(),
-        ColorSpace::Cmyk => Builtin::CoatedCmyk.profile(),
-        ColorSpace::Lab => Builtin::LabD50.profile(),
-        _ => return None,
-    })
-}
-
-/// The built-in sRGB profile (same as `Builtin::Srgb.profile()`).
-pub fn srgb() -> &'static Profile {
-    Builtin::Srgb.profile()
-}
-
-/// Gray with a linear tone curve: what a grayscale OpenEXR holds. Not a [`Builtin`], as it is
-/// only assigned to such files, never offered as a working space.
-pub fn linear_gray() -> &'static Profile {
-    static PROFILE: OnceLock<Profile> = OnceLock::new();
-    PROFILE.get_or_init(|| gray("Linear Gray (PhotoCraft)", Curve::Gamma(1.0)))
 }
 
 /// The ICC D65 used for the RGB spaces (chromaticity 0.3127, 0.3290).
@@ -346,40 +287,6 @@ fn rec709_trc() -> Curve {
     Curve::Parametric { kind: 3, p: [1.0 / 0.45, 1.0 / a, (a - 1.0) / a, 1.0 / 4.5, 0.081, 0.0, 0.0] }
 }
 
-/// The RGB profile for an ITU-T H.273 (CICP) colour description, as a HEIF `nclx` or a video
-/// stream declares it: BT.709, BT.2020 or P3-D65 primaries (codes 1, 9, 12) with the sRGB,
-/// BT.709, linear or gamma 2.2/2.8 transfer (13; 1, 6, 14, 15; 8; 4; 5). `linear` means the
-/// samples were already decoded to linear light, which is how PQ and HLG (16, 18) images are
-/// held, since no ICC curve represents those transfers. `None` for anything else.
-pub fn cicp_rgb(primaries: u16, transfer: u16, linear: bool) -> Option<Profile> {
-    let (prim, name) = match primaries {
-        1 => (SRGB_SPACE, "BT.709"),
-        9 => (BT2020_SPACE, "Rec. ITU-R BT.2020"),
-        12 => (P3_SPACE, "Display P3"),
-        _ => return None,
-    };
-    let transfer = if linear { 8 } else { transfer };
-    let builtin = match (primaries, transfer) {
-        (1, 13) => Some(Builtin::Srgb),
-        (1, 8) => Some(Builtin::LinearSrgb),
-        (12, 13) => Some(Builtin::DisplayP3),
-        (9, 1 | 6 | 14 | 15) => Some(Builtin::Rec2020),
-        _ => None,
-    };
-    if let Some(b) = builtin {
-        return Some(b.profile().clone());
-    }
-    let (trc, curve) = match transfer {
-        8 => (Curve::Gamma(1.0), "linear"),
-        13 => (srgb_trc(), "sRGB curve"),
-        1 | 6 | 14 | 15 => (rec709_trc(), "BT.709 curve"),
-        4 => (Curve::Gamma(2.2), "gamma 2.2"),
-        5 => (Curve::Gamma(2.8), "gamma 2.8"),
-        _ => return None,
-    };
-    Some(rgb(&format!("{name} {curve} (PhotoCraft)"), prim, trc))
-}
-
 fn build(b: Builtin) -> Profile {
     match b {
         Builtin::Srgb => rgb(b.description(), SRGB_SPACE, srgb_trc()),
@@ -439,28 +346,4 @@ pub fn srgb_v2() -> Vec<u8> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cicp_maps_onto_the_builtins_and_linear_bt2020() {
-        let desc = |p: Option<Profile>| p.map(|p| p.description);
-        assert_eq!(desc(cicp_rgb(1, 13, false)), Some(Builtin::Srgb.description().to_string()));
-        assert_eq!(desc(cicp_rgb(12, 13, false)), Some(Builtin::DisplayP3.description().to_string()));
-        assert_eq!(desc(cicp_rgb(9, 14, false)), Some(Builtin::Rec2020.description().to_string()));
-        assert_eq!(desc(cicp_rgb(1, 18, true)), Some(Builtin::LinearSrgb.description().to_string()));
-
-        // An HLG BT.2020 image decoded to linear light: BT.2020's colorants, a linear curve.
-        let hlg = cicp_rgb(9, 18, true).unwrap();
-        assert_eq!(hlg.trc, Some([Curve::Gamma(1.0), Curve::Gamma(1.0), Curve::Gamma(1.0)]));
-        assert_eq!(hlg.matrix, Builtin::Rec2020.profile().matrix);
-        assert!(hlg.description.contains("BT.2020") && hlg.description.contains("linear"), "{}", hlg.description);
-        assert!(Profile::parse(&hlg.to_bytes()).is_ok(), "encodes as a valid ICC profile");
-
-        // HLG and PQ have no ICC curve; unknown primaries have no profile.
-        assert!(cicp_rgb(9, 18, false).is_none());
-        assert!(cicp_rgb(9, 16, false).is_none());
-        assert!(cicp_rgb(2, 13, false).is_none());
-        assert!(cicp_rgb(u16::MAX, u16::MAX, true).is_none());
-    }
-}
+mod tests {}

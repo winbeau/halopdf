@@ -75,14 +75,6 @@ impl CmykConverter {
         }
     }
 
-    /// Whether sRGB `rgb` is outside this CMYK profile's gamut: the round trip through the inks
-    /// moves it by more than `threshold` ΔE (CIE76, Lab D50); a picker uses [`Self::PICKER_GAMUT_DE`],
-    /// [`gamut::DEFAULT_THRESHOLD`](crate::gamut::DEFAULT_THRESHOLD) is 4.0.
-    // pc: crates/ui-egui/src/dialogs/color_picker_ui.rs:45 `out_of_gamut` (GAMUT_DE = 3.0).
-    pub fn out_of_gamut(&self, rgb: [f32; 3], threshold: f32) -> bool {
-        self.nearest_in_gamut(rgb, threshold).is_some()
-    }
-
     /// The nearest colour inside the gamut: the round trip sRGB → inks → sRGB, which the picker's
     /// gamut chip sets on a click. `None` when `rgb` is already in gamut (within `threshold`).
     // pc: crates/ui-egui/src/dialogs/color_picker_ui.rs:45 `out_of_gamut` returns the round trip.
