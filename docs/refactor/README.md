@@ -17,7 +17,7 @@
 |---|---|
 | Rust 代码 | 约 175 万行：自有 `crates/` 57 万，`vendor/` 116 万 |
 | 起点 | 旧仓库 269 万行；没有编译到的 90 多万行已在导入时去掉 |
-| 测试基线 | 渲染器并进来以后 9192 通过（其中约 580 条是它自带的），0 失败，34 忽略（[data/latest.json](data/latest.json)）；起点是 9345 通过、302 失败 |
+| 测试基线 | 9242 通过（其中约 580 条是渲染器自带的），0 失败，34 忽略（[data/latest.json](data/latest.json)）；起点是 9345 通过、302 失败 |
 | 平台 | 只有 macOS 能在本机验证 |
 
 完成后预计约 100 万行，其中测试约 40 万行。这是按可达性分析估的，不是承诺。
@@ -34,6 +34,7 @@
 | [30-framework.md](30-framework.md) | 阶段 3：craft 框架代码，去掉 `vendor/` |
 | [35-office-ui.md](35-office-ui.md) | 界面重构：对齐 Word for Mac 的规范、任务和验收 |
 | [40-structure.md](40-structure.md) | 阶段 4、5：前后端分离、拆大文件、性能、文档与收尾 |
+| [45-remaining.md](45-remaining.md) | 剩下各项的好处和取舍（2026-12-24），比 30、40 两份里的范围小，以它为准 |
 | [backlog.md](backlog.md) | 已经发现、还没安排的问题和新需求 |
 
 ## 当前安排（2026-12-22 起）
@@ -71,7 +72,7 @@ P1（扫描件改字）例外：用户 2026-12-22 定为界面第一版合并后
 | F1 | 删除 XFA 与 JavaScript | opus | F0 | F2 | 完成 |
 | F2 | 把 automation 测试移到 engine | sonnet | F0 | F1 | 完成（`bdea189`） |
 | F3 | 删除 MCP、命令行、3D、自动更新、nightly、Launcher | sonnet | F1、F2 | 无 | 完成（`2ebf2ab`，全量在 `4246660` 上通过） |
-| A1 | 字体与模型由 HaloPDF 自己管理（[16-fonts-models.md](16-fonts-models.md)） | opus | F3 | U 系列 | 代码写完未验证，第一个可用版本之后再排 |
+| A1 | 字体与模型由 HaloPDF 自己管理（[16-fonts-models.md](16-fonts-models.md)） | opus | F3 | U 系列 | 等决定对外发布时再做，见 [45-remaining.md](45-remaining.md) |
 | U1 | 界面主题与基础组件，先交样张给用户确认 | opus | F3 | T1 至 T4 | 完成（`e3c10be`），帧时间待补测 |
 | U2 | 双色图标 | sonnet | U1 | U3、U4 | 完成（`e18b89c`、`090ba523`、`a0c3cfb1`）；菜单栏里仍是线条图标，留给 U6c |
 | U3 | 标题栏、功能区、菜单、快捷键 | opus | U1 | U2、U4 | 完成（`794e007`、`e18b89c`、`090ba523`、`a0c3cfb1`） |
@@ -80,7 +81,9 @@ P1（扫描件改字）例外：用户 2026-12-22 定为界面第一版合并后
 | U6a/b/c | 对话框、首选项、状态栏、窗格、右键菜单 | sonnet | U1、U3 | U5 | 完成：打印、首选项、关于完成（`cf1a4c11`）；U6c 完成（`457cd1b2`）；段落和字体对话框、U6b 完成（`7755e93d`）；`tools/` 的对话框、快捷键窗口、创建签名完成（`3d6593ca`） |
 | M1 | 图片、签名、印章：去白底、真实尺寸、多页盖章、骑缝章（用户 2026-12-23 要求） | opus | U3 | 其他 | 完成（`7dcf9c1d`） |
 | M2 | 转换：PowerPoint 后端（来自用户的 PPTX Precise）、转换界面、导出（用户 2026-12-23 要求） | opus | U3 | 其他 | 完成（`cf1a4c11`）；用真的 PowerPoint 转换成功，和 PPTX Precise 的结果一致 |
-| U7 | 界面整体验收 | opus | 全部 U | 无 | 待办 |
+| U7 | 界面整体验收 | opus | 全部 U | 无 | 完成（`dd26e300`）：12 件常用的事逐件走过，步数比 Word 多的只剩改字体字号和格式刷各一下；剩下的小项归 U8 和编辑第二轮 |
+| U8 | 界面收尾小项：对话框不变暗、批注工具不弹窗格等 | opus | U7 | 编辑第二轮 | 进行中 |
+| E2 | 编辑功能走查并修问题（用户 2026-12-23 要求仔细做） | opus | U5 | U8 | 第一轮完成（`dd26e300`），问题表见 backlog；第二轮（在字上拖就选字、选中就能改格式）进行中 |
 | P1 | 搬入扫描页文字编辑，移走 ocrs | opus | 旧仓库已提交、F3 | T1、T3，不与 U5 同时 | 已交接（2026-12-22）；完成（`2f073f9`）；斜行和横放页面已处理（`090ba523`） |
 | T1 | 用自己的对象层替换 lopdf | opus | F3 | T2、T3、T4 | 完成（`e3c10be`） |
 | T2 | hayro 系列与 vello | opus | F3 | T1、T3、T4 | 第一步完成（`3d6593ca`）：hayro 六个 crate 并进 `crates/`（见 20-third-party.md）；剩下换 vello 官方版、删掉用不到的印刷功能 |
@@ -89,13 +92,13 @@ P1（扫描件改字）例外：用户 2026-12-22 定为界面第一版合并后
 | R2 | 问题表其余各项：7、3 的引擎部分和 4、5、6、9、10 已合并（`958ec8d`、`0a8514d`、`f3995d9`），8 已合并（`591971f`），专门检查时发现的 11（复制页面带走签名）已合并（`be1e52f`）、12（Mac 上自动保存和崩溃恢复从未启动）已合并（`2cbc997`），界面提示已随 U1 合并（`e3c10be`）；第 3 项的后续：恢复副本和普通损坏已合并（`6471ca3`），插入替换、图片和打印检查已合并（`794e007`），“整页消失”和“空白没提示”已合并（`e18b89c`） | opus | R1 | U1、T1、T3 | 进行中 |
 | T4 | egui/winit 官方版试验，只出报告 | opus | F3 | T1、T2、T3 | 完成：继续用固定的分支（egui-official.md） |
 | W0 | 清点框架里每个 crate 的实际用途 | haiku | F3 | T1 至 T4 | 完成（framework-usage.md） |
-| W1 | 删除框架里的死代码和关闭的功能 | sonnet | W0、T3；W1a、W1c 还要等 U7 | 按三组并行 | 待办 |
-| W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 待办 |
-| W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 待办 |
-| W4 | 界面框架并入 `crates/`，删除 `craft` 门面 | opus | W1、T4 | W2、W3 | 待办 |
-| S1 | 界面只经过 engine | opus | W4 | S2 | 待办 |
-| S2 | 合并过小的 crate，整理 engine 内部 | opus | W3 | S1 | 待办 |
-| S3 | 拆分一千行以上的文件 | sonnet | S1、S2 | 按目录并行 | 待办 |
+| W1 | 删除框架里的死代码和关闭的功能 | sonnet | W0、T3；W1a、W1c 还要等 U7 | 按三组并行 | W1b 进行中；W1a、W1c 等 U8 |
+| W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 待办，只搬不换库，见 [45-remaining.md](45-remaining.md) |
+| W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 待办，只搬不换库，见 [45-remaining.md](45-remaining.md) |
+| W4 | 界面框架并入 `crates/`，删除 `craft` 门面 | opus | W1、T4 | W2、W3 | 待办，只搬、删门面，见 [45-remaining.md](45-remaining.md) |
+| S1 | 界面只经过 engine | opus | W4 | S2 | 待办，只做直接改 PDF 对象的那一半 |
+| S2 | 合并过小的 crate，整理 engine 内部 | opus | W3 | S1 | 不做：只是目录更整齐 |
+| S3 | 拆分一千行以上的文件 | sonnet | S1、S2 | 按目录并行 | 不单独排，改到哪个文件顺手拆哪个 |
 | S4 | 性能测量与优化 | opus | S1 | S3 | 待办 |
 | E1 | 文档、许可证、CI、收尾检查 | sonnet | 全部 | 无 | 待办 |
 
