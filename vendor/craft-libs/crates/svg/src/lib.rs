@@ -7,7 +7,7 @@
 //!   elements nest, and what the document type's entities expand to.
 //! - [`color`]: CSS colours.
 //! - [`mod@write`]: a writer for SVG documents, their path data and numbers.
-//! - `tree` (feature `tree`): the full parser. usvg at the one version the Craft apps share,
+//! - `tree` (feature `tree-core`): the full parser. usvg at the one version the Craft apps share,
 //!   re-exported, behind an entry point that runs the checks above before it parses.
 //!
 //! Input is treated as hostile throughout: every size, count and depth is bounded, and a file

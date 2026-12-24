@@ -8,8 +8,6 @@
 //! space with its transform relative to its parent ([`Coordinates::Local`]), for an app that
 //! keeps a node's geometry editable apart from where it is placed.
 
-#[cfg(feature = "tree-render")]
-use super::draw::Refusal;
 use super::usvg;
 
 /// A parsed SVG scene. Text is represented by its outlined paths.
@@ -281,41 +279,6 @@ impl Document {
         let nodes = cx.group(tree.root(), tree.root().abs_transform(), 0, &[]);
         document.nodes = nodes;
         document
-    }
-
-    /// Draw a source subtree named by a [`NodePath`] without exposing usvg traversal to callers.
-    #[cfg(feature = "tree-render")]
-    pub fn draw_subtree(
-        &self,
-        path: &NodePath,
-        transform: usvg::Transform,
-        target: &mut super::draw::tiny_skia::Pixmap,
-        held_bytes: u64,
-        budget_bytes: u64,
-    ) -> Result<bool, Refusal> {
-        let tree = self.source.as_deref().ok_or_else(|| Refusal {
-            complex: true,
-            memory: false,
-            message: "the SVG scene does not retain its source tree".into(),
-        })?;
-        let mut group = tree.root();
-        let mut node = None;
-        for (i, index) in path.0.iter().enumerate() {
-            node = Some(group.children().get(*index).ok_or_else(|| Refusal {
-                complex: true,
-                memory: false,
-                message: "the SVG subtree path is no longer valid".into(),
-            })?);
-            if i + 1 < path.0.len() {
-                group = match node {
-                    Some(usvg::Node::Group(g)) => g,
-                    Some(usvg::Node::Text(t)) => t.flattened(),
-                    _ => return Err(Refusal { complex: true, memory: false, message: "the SVG subtree path does not name a group".into() }),
-                };
-            }
-        }
-        let node = node.ok_or_else(|| Refusal { complex: true, memory: false, message: "the SVG subtree path is empty".into() })?;
-        super::draw::render_node(node, transform, target, held_bytes, budget_bytes)
     }
 }
 

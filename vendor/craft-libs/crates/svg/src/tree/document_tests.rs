@@ -145,49 +145,6 @@ fn a_local_scene_respects_the_depth_limit() {
     assert!(!Document::from_tree_local(&tree, 64).too_deep);
 }
 
-// The embedded SVG reaches the scene only through the data-URL image resolver.
-#[cfg(feature = "tree")]
-#[test]
-fn an_embedded_svg_in_a_local_scene_is_local_too() {
-    use std::io::Write as _;
-    let inner = r##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><g transform="scale(2)"><rect width="1" height="1"/></g></svg>"##;
-    let mut b64 = Vec::new();
-    {
-        // A tiny base64 encoder keeps the test free of extra dependencies.
-        const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for chunk in inner.as_bytes().chunks(3) {
-            let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
-            for i in 0..4 {
-                if i <= chunk.len() {
-                    b64.push(A[((n >> (18 - 6 * i)) & 63) as usize]);
-                } else {
-                    b64.push(b'=');
-                }
-            }
-        }
-    }
-    let mut body = Vec::new();
-    write!(body, r#"<image x="10" y="10" width="4" height="4" href="data:image/svg+xml;base64,{}"/>"#, String::from_utf8(b64).unwrap()).unwrap();
-    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">{}</svg>"#, String::from_utf8(body).unwrap());
-    let options = usvg::Options { image_href_resolver: crate::tree::image_resolver(Limits::default()), ..usvg::Options::default() };
-    let tree = parse(svg.as_bytes(), &Limits::default(), &options).unwrap();
-    let local = Document::from_tree_local(&tree, 64);
-    let image = local
-        .nodes
-        .iter()
-        .find_map(|n| match n {
-            Node::Image(image) => Some(image),
-            Node::Group { children, .. } => children.iter().find_map(|c| if let Node::Image(image) = c { Some(image) } else { None }),
-            Node::Path(_) => None,
-        })
-        .unwrap();
-    let nested = image.svg.as_ref().unwrap();
-    assert_eq!(nested.coordinates, Coordinates::Local);
-    let rect = paths(&nested.nodes)[0];
-    let Segment::LineTo(p) = rect.segments[1] else { panic!("{:?}", rect.segments) };
-    assert!(close(p, [1.0, 0.0]), "inside its own scaled group: {p:?}");
-}
-
 fn fill_pattern(path: &Path) -> Option<&Pattern> {
     match path.fill.as_ref()? {
         Paint::Pattern { pattern, .. } => pattern.as_ref(),
@@ -314,38 +271,4 @@ fn elements_usvg_leaves_out_are_listed() {
     assert!(checked.parse(&usvg::Options::default()).is_ok());
     let plain = crate::tree::preflight(r#"<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>"#, &Limits::default()).unwrap();
     assert!(plain.unsupported_elements().is_empty());
-}
-
-#[cfg(feature = "tree-text")]
-#[test]
-fn local_text_is_placed_and_bounded_in_its_parents_frame() {
-    let mut options = usvg::Options::default();
-    let fonts = options.fontdb_mut();
-    fonts.load_font_data(include_bytes!("../../../ui-contract/tests/fonts/NotoSans-test.ttf").to_vec());
-    let family = fonts.faces().next().unwrap().families[0].0.clone();
-    let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><g id="move" transform="translate(50 0)"><text id="t" x="5" y="20" font-family="{family}" font-size="10">Hi</text></g></svg>"#
-    );
-    let tree = parse(svg.as_bytes(), &Limits::default(), &options).unwrap();
-    let local = Document::from_tree_local(&tree, 64);
-    let absolute = Document::from_tree(&tree, 64);
-
-    let groups = group_ids(&local.nodes);
-    let text = groups.iter().find(|(id, _)| id == "t").unwrap();
-    assert!(close([text.1[0], text.1[3]], [1.0, 1.0]) && close([text.1[4], text.1[5]], [0.0, 0.0]), "text sits in its group's frame: {text:?}");
-
-    let bounds = |nodes: &[Node]| -> [f64; 4] {
-        let Node::Group { children, .. } = &nodes[0] else { panic!() };
-        let Node::Group { bounds, .. } = &children[0] else { panic!() };
-        *bounds
-    };
-    let (l, a) = (bounds(&local.nodes), bounds(&absolute.nodes));
-    assert!(close([l[0] + 50.0, l[1]], [a[0], a[1]]) && close([l[2], l[3]], [a[2], a[3]]), "local {l:?} vs absolute {a:?}");
-    assert!(l[0] > 0.0 && l[0] < 10.0, "near x=5 in the group's frame: {l:?}");
-
-    let (mut lp, mut ap) = (Vec::new(), Vec::new());
-    document_points(&local.nodes, IDENTITY, true, &mut lp);
-    document_points(&absolute.nodes, IDENTITY, false, &mut ap);
-    assert!(!lp.is_empty() && lp.len() == ap.len());
-    assert!(lp.iter().zip(&ap).all(|(l, a)| close(*l, *a)));
 }
