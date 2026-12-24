@@ -4,14 +4,26 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::as_docx::{image_mime, room_for};
+use crate::as_docx::{APPLICATION, image_mime, room_for};
 use crate::{Block, Drawing, Drawn, Face, Image, Page, Run, Step, Table, hex};
 use halopdf_pptx::table::{Cell, Table as DmlTable};
 use halopdf_pptx::text::{Anchor, BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
 use halopdf_pptx::{
-    Background, ColorBase, ColorRef, CustomPath, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size,
-    Slide, SlideId, Xfrm, style::PictureFill,
+    Background, ColorBase, ColorRef, CustomPath, Defaults, Fill, Geom, Line, Master, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId,
+    ShapeKind, Size, Slide, SlideId, Xfrm, style::PictureFill,
 };
+
+/// The plain master and theme, in a file that names HaloPDF as the program that wrote it.
+struct Ours;
+
+impl Defaults for Ours {
+    fn master(&self, size: Size, after: u32) -> (Master, u32) {
+        Plain.master(size, after)
+    }
+    fn application(&self) -> &str {
+        APPLICATION
+    }
+}
 
 /// Items on a slide in reading order.
 enum SlideBodyItem<'a> {
@@ -423,7 +435,7 @@ pub fn pptx_with_drawings(pages: &[Page], drawn: &[Drawn], title: &str) -> Vec<u
     let mut pres = Presentation { slide_size: Size::new(sw, sh), slides, media, ..Default::default() };
     pres.props.title = title.to_string();
 
-    halopdf_pptx::export(&pres, &Plain).unwrap_or_default()
+    halopdf_pptx::export(&pres, &Ours).unwrap_or_default()
 }
 
 #[cfg(test)]

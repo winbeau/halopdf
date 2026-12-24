@@ -45,8 +45,8 @@ pub(crate) fn room_for(media: &[(String, &Image)], im: &Image) -> bool {
 /// it is one (Word and LibreOffice substitute their own sans, LibreOffice Liberation Sans).
 const FONT: &str = "Arial";
 
-/// The application `docProps/app.xml` names.
-const APPLICATION: &str = "HaloPDF";
+/// The application `docProps/app.xml` names, here and in a PowerPoint export.
+pub(crate) const APPLICATION: &str = "HaloPDF";
 
 /// A Word document (.docx, Office Open XML). Ordinary pages flow as paragraphs and tables;
 /// pages with rotated text, or text that overlaps artwork, use floating shapes to retain their layout.

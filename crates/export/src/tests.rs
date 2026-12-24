@@ -1722,6 +1722,14 @@ fn word_names_halopdf_and_its_fonts() {
     assert_eq!(halopdf_docx::read(&zip).unwrap().styles.default_chr.font.as_deref(), Some("Arial"));
 }
 
+/// The PowerPoint export names HaloPDF as its application too, not the crate that writes the package.
+#[test]
+fn powerpoint_names_halopdf() {
+    let zip = pptx(&[page()], "Report");
+    let app = part(&zip, "docProps/app.xml");
+    assert!(app.contains("<Application>HaloPDF</Application>"), "{app}");
+}
+
 /// A positioned page's text boxes have a VML fallback, which Word 2007 reads (it refuses a Word
 /// 2010 shape on its own).
 #[test]
