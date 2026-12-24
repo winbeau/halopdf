@@ -63,8 +63,8 @@ pub(super) fn review_tab(row: &mut Groups<'_, '_>, state: &RibbonState, actions:
                 Item::run("redact.search", tl!("Find text"), ("fluent-document-search", "fluent-document-search")).full(tl!("Find text and redact…")),
                 Item::run("redact.clear", tl!("Clear all"), ("fluent-eraser", "fluent-eraser")).full(tl!("Clear redaction marks")),
                 Item::run("redact.sanitize", tl!("Sanitize"), ("fluent-broom", "fluent-broom")).full(tl!("Sanitize document…")),
-                Item::menu(more, tl!("More"), ("fluent-options", "fluent-options"))
-                    .full(tl!("More for redaction"))
+                Item::menu(more, tl!("Options"), ("fluent-options", "fluent-options"))
+                    .full(tl!("Redaction options"))
                     .about(tl!("Marks whole pages, or sets how the redacted areas look.")),
             ],
         );

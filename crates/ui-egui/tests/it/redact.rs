@@ -309,6 +309,9 @@ fn saving_after_applying_redactions_asks_where() {
 /// offers the document's own name, not the redacted copy's, and in English the copy keeps its one suffix.
 #[test]
 fn a_redacted_copy_is_named_in_the_language_of_the_interface() {
+    if crate::support::skip_without_catalogs("a_redacted_copy_is_named_in_the_language_of_the_interface") {
+        return;
+    }
     let dir = std::env::temp_dir().join(format!("halopdf-redacted-named-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -336,6 +339,7 @@ fn a_redacted_copy_is_named_in_the_language_of_the_interface() {
     };
     apply(&mut h);
     h.set_option("language", "zh-Hans").unwrap();
+    h.run_steps(2);
     let copy = dir.join("合同_已涂黑.pdf");
     assert_eq!(offered(&mut h, &copy), "合同_已涂黑.pdf");
     h.execute("edit.undo");
@@ -345,6 +349,7 @@ fn a_redacted_copy_is_named_in_the_language_of_the_interface() {
     h.run_steps(3);
     assert_eq!(offered(&mut h, &copy), "合同（还原）_已涂黑.pdf");
     h.set_option("language", "en").unwrap();
+    h.run_steps(2);
     apply(&mut h);
     assert_eq!(offered(&mut h, &copy), "合同_已涂黑.pdf", "the copy keeps its one suffix in English");
     let _ = std::fs::remove_dir_all(&dir);
@@ -1048,7 +1053,7 @@ fn applying_says_the_pdfa_identification_was_written_back() {
     h.get_by_label("Mark").click();
     h.run_steps(3);
     assert_eq!(marks(&h), 1);
-    h.get_by_label("Redact all").click();
+    h.get_by_label("1 area to redact").click();
     h.run_steps(3);
     crate::support::press_apply(&mut h);
     h.run_steps(4);

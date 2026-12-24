@@ -3491,9 +3491,11 @@ fn comment_tools_leave_the_comments_panel_as_it_is() {
     h.run_steps(3);
     assert_eq!(comments(&h).len(), 1);
     assert_eq!((crate::ui::right(h.state()), page(&h)), (None, before), "a new comment opens nothing either");
-    for opens in ["comment.list", "comment.next"] {
-        assert!(h.execute(opens));
-        h.run_steps(2);
+    h.set_option("ribbon-tab", "review").unwrap();
+    h.run_steps(2);
+    for opens in ["Comments", "Next comment"] {
+        h.query_all_by_role_and_label(Role::Button, opens).next().expect("a button of the Review tab").click();
+        h.run_steps(3);
         assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments), "{opens}");
         // A tool leaves an open panel open, too.
         assert!(h.execute("comment.highlight"));

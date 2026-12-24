@@ -1590,7 +1590,7 @@ preferences	Saving	保存
 	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
 	Drag over the text or the area to black out, then choose Apply	拖过要涂黑的文字或区域，再点“应用”
 	Takes all the marks away; the content stays.	去掉所有标记，内容不变。
-	More for redaction	更多涂黑操作
+	Redaction options	涂黑选项
 	Marks whole pages, or sets how the redacted areas look.	标记整页，或设置涂黑后的样子。
 @plural	{n} area to redact|{n} areas to redact	{n} 处待涂黑
 	What is marked is still in the file. Applies the marks, after asking.	标出的内容还在文件里。点按后先询问，再涂黑。

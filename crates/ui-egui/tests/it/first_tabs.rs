@@ -504,6 +504,7 @@ fn the_tabs_are_all_in_chinese() {
         ("表单与签名", "更多：认证", ""),
         ("审阅", "标记", ""),
         ("审阅", "更多", ""),
+        ("审阅", "选项", "涂黑页面…"),
         ("视图", "更多：导航", "书签"),
     ] {
         h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();
