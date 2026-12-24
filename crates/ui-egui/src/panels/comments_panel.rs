@@ -616,7 +616,8 @@ mod tests {
         let pdf = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
         let mut session = halopdf_engine::Session::new();
         let id = session.open("a.pdf", None, std::sync::Arc::new(pdf.to_vec()), None).expect("opens");
-        let mut prefs = CommentPrefs { author: "Ann".into(), ..CommentPrefs::default() };
+        let mut prefs = CommentPrefs::default();
+        "Ann".clone_into(&mut prefs.author);
         let note = |text: &str| {
             Edit::AddAnnotation(halopdf_engine::NewAnnotation {
                 page: 0,

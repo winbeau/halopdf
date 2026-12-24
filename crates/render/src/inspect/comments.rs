@@ -221,7 +221,7 @@ mod tests {
         assert!(list.at((0, 5)).is_none() && list.at((4, 0)).is_none());
         assert_eq!(list.primaries(), group_primaries(&all));
         assert_eq!(*list.tops(), thread_tops(&all));
-        assert_eq!(list.counts(), (3, 3), "the caret, the note and the one whose comment is gone; not the group's other parts");
+        assert_eq!(list.counts(), (4, 3), "the caret, the note, the one whose comment is gone and the one grouped across pages");
     }
 
     /// A list that is changed is another list, with nothing left of what was looked up before; a clone kept from before
