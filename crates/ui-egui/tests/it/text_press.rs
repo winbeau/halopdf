@@ -211,7 +211,7 @@ fn scan() -> App {
         .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject << /Im0 6 0 R >> >> >>")
         .stream("", page.as_bytes())
         .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-        .stream("/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8", &[230, 235, 240, 245])
+        .stream("/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8", [230, 235, 240, 245])
         .build();
     harness_of(bytes)
 }
