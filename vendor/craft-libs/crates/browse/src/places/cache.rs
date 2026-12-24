@@ -165,19 +165,6 @@ impl FolderCache {
         })
     }
 
-    /// The hidden folders on the way to `path` ([`Directories::unlisted_ancestors`]); `None` until
-    /// listed.
-    pub fn unlisted(&mut self, path: &Path) -> Option<&[PathBuf]> {
-        // lightcraft: crates/ui-egui/src/panels/left/local.rs:38 (`unlisted` through `fs_cached`).
-        self.drain();
-        let job = Job::Unlisted(path.to_path_buf());
-        self.asked.insert(job.clone());
-        if !self.unlisted.contains_key(path) {
-            self.submit(job, Priority::VISIBLE);
-        }
-        self.unlisted.get(path).map(Vec::as_slice)
-    }
-
     /// Marks every listing and the roots stale (the window regained focus).
     pub fn refresh(&mut self) {
         // new: replaces LightCraft's 2 s refresh (lead call 26).

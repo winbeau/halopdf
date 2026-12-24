@@ -1,6 +1,6 @@
 [package]
 name = "craft-font-manager"
-description = "Craft Font Manager as a library: search and filters over the font indexes (Google Fonts, Noto, user-added sources), installed fonts by family, the font store interface, and the egui panel the launcher and the standalone app show."
+description = "The font picker: a family field with a list of the installed families, each in its own face."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,17 +21,14 @@ test = false
 [features]
 suite = ["screen-testing", "craft-ui/suite"]
 default = []
-# `FontsPanel`: the whole interface as one egui panel (it builds for the web too), with the picker, the Glyphs panel, the axis sliders and the
-# Missing Fonts dialog.
-ui = ["dep:craft-behavior", "dep:craft-theme", "dep:egui", "dep:craft-ui", "dep:craft-host", "dep:serde", "dep:log"]
+# The picker.
+ui = ["dep:craft-behavior", "dep:craft-theme", "dep:egui", "dep:craft-ui", "dep:craft-host", "dep:serde"]
 # The widgets' stories and trials (`tests/it`).
 screen-testing = ["ui", "craft-ui/testing", "dep:epaint_default_fonts", "egui/default_fonts"]
 
 [dependencies]
 craft-font-catalog = { workspace = true }
 craft-i18n = { workspace = true }
-# The pinned built-in indexes compiled in, for browsing offline.
-craft-font-store = { workspace = true, features = ["bundled-index"] }
 egui = { workspace = true, optional = true }
 # The story's installed faces.
 epaint_default_fonts = { version = "0.37", optional = true }
@@ -43,8 +40,7 @@ craft-host = { workspace = true, optional = true }
 craft-behavior = { workspace = true, optional = true }
 craft-theme = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
-log = { version = "0.4", optional = true }
-# Variation axes and named instances of a face (`axes`), on every feature set.
+# Which characters a face has, for its class and its sample.
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
 
 [build-dependencies]

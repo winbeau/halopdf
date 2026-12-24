@@ -7,15 +7,8 @@ use craft_ui::primitives::{Draw, PaintShape, StrokeWidth, TextRun};
 use craft_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx, TypeRole};
 use egui::{Color32, Rect, Response, Vec2};
 
-use crate::collab::initials;
-
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
-
-/// Paints a round face filling `rect`: `fill` with the initials of `name` centred on it, in the ink that reads on `fill`.
-pub fn paint_avatar(ui: &PaintUi<'_>, rect: Rect, name: &str, fill: DataColor) {
-    paint_avatar_letters(ui, rect, initials(name), fill);
-}
 
 /// Paints a round face filling `rect`: `fill` with `letters` centred on it, in the ink that reads on `fill`.
 fn paint_avatar_letters(ui: &PaintUi<'_>, rect: Rect, letters: String, fill: DataColor) {
@@ -163,4 +156,18 @@ impl Component for Avatar {
     fn finish(self, cx: Cx<'_, Self>) -> AvatarOutput {
         AvatarOutput { clicked: clicked(&cx.response), response: cx.response.clone() }
     }
+}
+
+/// Up to two letters for an avatar: the first letters of the first two words, alphanumeric
+/// ones preferred, upper case; "?" for none.
+// figcraft: crates/engine/src/sharing/live.rs:354 `initials`.
+fn initials(name: &str) -> String {
+    let firsts = |alphanumeric: bool| -> String {
+        name.split_whitespace().filter_map(|word| word.chars().next()).filter(|c| !alphanumeric || c.is_alphanumeric()).take(2).collect()
+    };
+    let mut letters = firsts(true);
+    if letters.is_empty() {
+        letters = firsts(false);
+    }
+    if letters.is_empty() { "?".into() } else { letters.to_uppercase() }
 }

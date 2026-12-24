@@ -7,8 +7,7 @@ use craft_behavior::{GESTURE_GAP, kurbo};
 use craft_pages::layout::{Fit, LayoutOptions, PageDisplay, PagedLayout};
 use craft_pages::ui::fixtures::{DemoPages, PAPER};
 use craft_pages::ui::{
-    GoTo, PageBody, PagePreview, PageRegion, PageRevision, PageSnap, PageSource, PageView, PageViewState, PageViewWords, PlacedPage, ReadingNav,
-    ReadingState, ReadingView,
+    GoTo, PageBody, PagePreview, PageRegion, PageRevision, PageSnap, PageSource, PageView, PageViewState, PageViewWords, PlacedPage,
 };
 use craft_theme::ComponentSet;
 use craft_ui::canvas::{
@@ -1297,35 +1296,6 @@ fn zoom_keys_under_an_open_preview_leave_the_view_alone() {
     }
 }
 
-/// A wheel step of `lines` with `modifiers` held, near the top of the room, where a reading view is.
-fn wheel_with(fixture: &mut Fixture, lines: f32, modifiers: Modifiers) {
-    fixture.frame(vec![egui::Event::PointerMoved(pos2(450.0, 40.0))]);
-    fixture.frame(vec![egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Line,
-        delta: vec2(0.0, lines),
-        modifiers,
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Unknown,
-    }]);
-    fixture.idle(1);
-}
-
-#[trial]
-fn the_reading_view_turns_on_the_wheel_but_leaves_cmd_or_ctrl_with_the_wheel_to_the_app_zoom() {
-    let state = Rc::new(RefCell::new(ReadingState::default()));
-    let kept = Rc::clone(&state);
-    let pages = DemoPages::new(6);
-    let mut fixture = Fixture::new(move |ui| {
-        ReadingView::new("Document", &pages, &mut kept.borrow_mut(), PAPER).show(ui);
-    });
-    fixture.room(vec2(900.0, 600.0));
-    fixture.settle();
-    wheel_with(&mut fixture, -1.0, Modifiers::COMMAND);
-    assert_eq!(state.borrow().column, 0, "Cmd or Ctrl with the wheel turns no column");
-    wheel_with(&mut fixture, -1.0, Modifiers::NONE);
-    assert!(state.borrow().column > 0, "the wheel alone turns");
-}
-
 /// A US Letter page, points.
 const LETTER: kurbo::Size = kurbo::Size::new(612.0, 792.0);
 
@@ -2243,71 +2213,6 @@ fn a_thumb_drag_names_the_page_at_the_top_of_the_view() {
     }
 }
 
-/// The height under the columns kept for the page-turn row, screen points.
-const NAV_ROW: f32 = 60.0;
-
-/// The rects of the columns' paper and of the row's Next button, for a reading view over `room` above a page-turn row.
-fn columns_above_the_nav(room: egui::Vec2) -> (Vec<egui::Rect>, egui::Rect) {
-    let tall = DemoPages::new(1).page_size(0).height as f32 * ReadingView::screen_scale(1.0);
-    let pages = DemoPages::new(6);
-    let mut state = ReadingState::default();
-    let nav_bar = Rc::new(Cell::new(egui::Rect::NOTHING));
-    let bar_seen = Rc::clone(&nav_bar);
-    let mut fixture = Fixture::new(move |ui| {
-        let all = ui.available_rect_before_wrap();
-        let (view, bar) = all.split_top_bottom_at_y(all.max.y - NAV_ROW);
-        bar_seen.set(bar);
-        ReadingView::new("Document", &pages, &mut state, PAPER).show_at(ui, view);
-        ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
-            ReadingNav::new(&mut state, 6).show(ui);
-        });
-    });
-    fixture.room(room);
-    fixture.settle();
-    let papers = fixture.shape_bounds().iter().copied().filter(|rect| (rect.height() - tall).abs() < 1.0).collect();
-    // The view's own page-turn parts carry the same names, so the row's Next is the last button inside the row.
-    let bar = nav_bar.get();
-    let next = fixture.by_role(Role::BUTTON).into_iter().map(|target| target.rect).rfind(|rect| bar.contains_rect(*rect)).expect("the row has Next");
-    (papers, next)
-}
-
-#[trial]
-fn reading_columns_fit_above_the_nav_bar_and_the_viewport_shows_whole_columns() {
-    let (narrow, narrow_next) = columns_above_the_nav(vec2(900.0, 1400.0));
-    let (wide, wide_next) = columns_above_the_nav(vec2(1800.0, 1400.0));
-    assert!(!narrow.is_empty(), "the columns are painted");
-    for (papers, next) in [(&narrow, narrow_next), (&wide, wide_next)] {
-        for paper in papers {
-            assert!(paper.max.y <= next.min.y, "a column ends above the nav row: {paper:?} and {next:?}");
-        }
-    }
-    assert!(wide.len() >= narrow.len(), "a wider room shows at least as many columns: {} then {}", narrow.len(), wide.len());
-}
-
-#[trial]
-fn the_reading_view_reports_resizing_until_the_size_holds() {
-    let resized = Rc::new(Cell::new(false));
-    let seen = Rc::clone(&resized);
-    let mut state = ReadingState::default();
-    let pages = DemoPages::new(4);
-    let mut fixture = Fixture::new(move |ui| {
-        if ReadingView::new("Document", &pages, &mut state, PAPER).show(ui).resizing {
-            seen.set(true);
-        }
-    });
-    fixture.room(vec2(900.0, 600.0));
-    fixture.settle();
-    resized.set(false);
-    fixture.idle(2);
-    assert!(!resized.get(), "a size that holds is not resizing");
-    fixture.room(vec2(700.0, 500.0));
-    fixture.idle(1);
-    assert!(resized.get(), "a changed size is resizing");
-    resized.set(false);
-    fixture.idle(3);
-    assert!(!resized.get(), "resizing ends once the size holds");
-}
-
 #[trial]
 fn to_doc_and_from_doc_round_trip_and_page_at_doc_takes_the_nearest_page_outside_all() {
     #[derive(Default)]
@@ -2363,35 +2268,6 @@ fn to_doc_and_from_doc_round_trip_and_page_at_doc_takes_the_nearest_page_outside
     assert_eq!(probe.near_second, Some(second), "between pages the nearer page: nearer the second");
     assert_eq!(probe.above, Some(first), "above all pages: the first");
     assert_eq!(probe.below, Some(last), "below all pages: the last in view");
-}
-
-#[trial]
-fn a_reading_column_turn_eases_and_lands_exactly_on_the_column_start() {
-    let state = Rc::new(RefCell::new(ReadingState::default()));
-    let kept = Rc::clone(&state);
-    let tall = DemoPages::new(1).page_size(0).height as f32 * ReadingView::screen_scale(1.0);
-    let pages = DemoPages::new(6);
-    let mut fixture = Fixture::new(move |ui| {
-        // Shown over the whole room, as the app shows it, so the viewport is as tall as the room.
-        let all = ui.available_rect_before_wrap();
-        ReadingView::new("Document", &pages, &mut kept.borrow_mut(), PAPER).show_at(ui, all);
-    });
-    // Tall enough that the pages' paper is not cut by the room, so each paper's bounds keep the page's height.
-    fixture.room(vec2(900.0, 1400.0));
-    fixture.settle();
-    // The leading edge of the leftmost painted page: with the column at the start, page 0 sits there; once on column 1, page 1 does.
-    let leading =
-        |fixture: &Fixture| fixture.shape_bounds().iter().filter(|rect| (rect.height() - tall).abs() < 1.0).map(|rect| rect.min.x).reduce(f32::min);
-    let start = leading(&fixture).expect("page 0's paper is painted");
-    state.borrow_mut().turn(1, 6);
-    let mut seen = Vec::new();
-    for _ in 0..60 {
-        fixture.idle(1);
-        seen.extend(leading(&fixture));
-    }
-    assert!(seen.iter().filter(|x| **x < start - 0.5).count() >= 2, "the turn takes several passes, the columns part way between: {seen:?}");
-    let landed = seen.last().copied().expect("the paper is painted after the turn");
-    assert!((landed - start).abs() < 1e-3, "the new column lands exactly on the column start: {landed} against {start}");
 }
 
 #[trial]

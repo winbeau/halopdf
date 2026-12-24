@@ -176,12 +176,19 @@ pub fn letters_ink<'a>(rgba: &[u8], width: usize, glyphs: impl IntoIterator<Item
 /// The letters `before` shows and `after` doesn't, each as often as it is missing: a letter with less than half the ink it
 /// had is cut off. A page whose letters only changed their format has lost none.
 pub fn letters_lost(before: &Ink, after: &Ink) -> String {
+    /// The ink of the letters that show, the most first.
+    fn showing(all: &[f64]) -> Vec<f64> {
+        let mut ink: Vec<f64> = all.iter().copied().filter(|ink| *ink > 0.0).collect();
+        ink.sort_by(|a, b| b.total_cmp(a));
+        ink
+    }
     let mut lost = String::new();
     for (letter, had) in before {
-        let most = had.iter().copied().fold(0.0, f64::max);
-        let showing = |all: &[f64]| all.iter().filter(|ink| **ink > 0.0 && **ink >= 0.5 * most).count();
-        let left = after.get(letter).map_or(0, |has| showing(has));
-        lost.extend(std::iter::repeat_n(*letter, showing(had).saturating_sub(left)));
+        let (had, has) = (showing(had), showing(after.get(letter).map_or(&[], Vec::as_slice)));
+        // A line drawn over one of them is ink of the page: once the letter stands beside it, it has what the others have.
+        let usual = had.get(had.len() / 2).copied().unwrap_or(0.0);
+        let cut = |(i, ink): (usize, &f64)| has.get(i).is_none_or(|now| *now < 0.5 * ink.min(usual));
+        lost.extend(std::iter::repeat_n(*letter, had.iter().enumerate().filter(|at| cut(*at)).count()));
     }
     lost
 }
@@ -382,6 +389,33 @@ mod tests {
         // ...including the trailer entries the copies varied on.
         let built = Pdf::new().objs(objs.clone()).trailer_entry("/Info 5 0 R").build();
         assert_eq!(built, hand_rolled("1.7", &objs, " /Info 5 0 R"));
+    }
+
+    fn page(ink: &[f64]) -> Ink {
+        Ink::from([('式', ink.to_vec())])
+    }
+
+    /// Three plain letters and one with a line drawn over it, as measured on a page with comments: the line doubled the ink of
+    /// that one, and the others, which hardly changed, were said to be lost.
+    #[test]
+    fn a_line_over_one_letter_does_not_make_the_others_lost() {
+        let before = page(&[0.1369, 0.1449, 0.1357, 0.2723]);
+        assert_eq!(letters_lost(&before, &page(&[0.1388, 0.1358, 0.1358, 0.2723])), "");
+        assert_eq!(letters_lost(&before, &page(&[0.1388, 0.1358, 0.1358, 0.1300])), "", "it has moved away from under the line");
+        // One that is gone, and one that is cut to a third, are still missed.
+        assert_eq!(letters_lost(&before, &page(&[0.1388, 0.1358, 0.0, 0.2723])), "式");
+        assert_eq!(letters_lost(&before, &page(&[0.1388, 0.0450, 0.1358, 0.2723])), "式");
+        assert_eq!(letters_lost(&before, &page(&[0.1388, 0.2723])), "式式");
+        assert_eq!(letters_lost(&before, &Ink::new()), "式式式式");
+    }
+
+    /// Letters in a light and a dark font. The light one had half the ink of the dark ones and hardly changed; cut off, it was
+    /// not missed, because it had too little ink to count at all.
+    #[test]
+    fn a_light_letter_is_measured_by_the_ink_it_had() {
+        let before = page(&[0.2875, 0.2899, 0.2169, 0.2169, 0.1115]);
+        assert_eq!(letters_lost(&before, &page(&[0.2872, 0.2868, 0.2169, 0.2169, 0.1073])), "");
+        assert_eq!(letters_lost(&before, &page(&[0.2872, 0.2868, 0.2169, 0.2169, 0.0400])), "式");
     }
 
     /// Offsets must point at the `N 0 obj` that starts each object, counted from the file's first

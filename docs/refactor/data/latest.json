@@ -1,8 +1,8 @@
 {
 "summary": {
-"commit": "95d43921",
+"commit": "5e3f38eb",
 "bins": 74,
-"passed": 9283,
+"passed": 9303,
 "failed": 0,
 "ignored": 34
 },
@@ -4739,6 +4739,24 @@
 },
 "crates/raster::lib::halopdf_raster": {
 "ok": [
+"canvas::tests::a_clipped_rectangle_past_the_right_side_is_drawn",
+"canvas::tests::a_finite_outline_is_left_as_kurbo_made_it",
+"canvas::tests::a_larger_budget_than_vello_can_index_is_not_taken",
+"canvas::tests::a_narrow_last_cell_is_drawn",
+"canvas::tests::a_page_of_text_is_worked_out_closely",
+"canvas::tests::a_path_with_an_endless_coordinate_counts_as_the_whole_canvas",
+"canvas::tests::a_tiny_degenerate_cubic_does_not_drop_the_stroke",
+"canvas::tests::a_wide_stroke_of_a_curve_with_a_zero_end_tangent_is_drawn",
+"canvas::tests::cells_leave_no_seams",
+"canvas::tests::clips_inside_one_another_are_kept_to_the_budget",
+"canvas::tests::clips_of_the_whole_canvas_are_free",
+"canvas::tests::no_path_stores_more_coverage_than_is_worked_out_for_it",
+"canvas::tests::only_rectangles_are_taken_for_one",
+"canvas::tests::paths_off_the_canvas_or_the_clip_cost_nothing",
+"canvas::tests::pictures_look_as_they_do_in_one_scene",
+"canvas::tests::samples_keep_their_place_far_into_a_wide_image",
+"canvas::tests::stored_coverage_is_counted_from_the_debug_output",
+"canvas::tests::strokes_look_as_vello_draws_them",
 "color_replacement_render_tests::color_replacement_maps_stencil_mask_ink",
 "color_replacement_render_tests::color_replacement_maps_text_and_line_art",
 "color_replacement_tests::alpha_copied_verbatim",
@@ -6982,6 +7000,8 @@
 "ok": [
 "tests::a_file_with_no_objects_is_still_well_formed",
 "tests::a_letter_that_is_gone_or_cut_off_is_lost",
+"tests::a_light_letter_is_measured_by_the_ink_it_had",
+"tests::a_line_over_one_letter_does_not_make_the_others_lost",
 "tests::every_offset_in_the_table_points_at_its_object",
 "tests::next_obj_tracks_what_has_been_added",
 "tests::odd_object_bodies_keep_the_table_honest",

@@ -47,7 +47,7 @@ use craft_ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{Pos2, Rect, Response, Vec2};
 
 pub use commands::TextEditorCommand;
-pub use edits::{click_count, click_selection, paragraph_of, word_boundary};
+pub use edits::{click_selection, paragraph_of};
 
 use crate::quotes::QuoteStyle;
 use craft_keymap::{Chord, Key, Mods};

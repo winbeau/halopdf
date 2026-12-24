@@ -287,13 +287,6 @@ impl FakeDirectories {
         self
     }
 
-    /// A mounted volume, reported by [`volumes`](Directories::volumes) in the order added.
-    #[must_use]
-    pub fn volume(mut self, volume: Volume) -> Self {
-        self.volumes.push(volume);
-        self
-    }
-
     /// The folder at `path`, with its ancestors.
     #[must_use]
     pub fn folder(self, path: impl AsRef<Path>) -> Self {

@@ -31,12 +31,6 @@ testing = [
 ]
 # `craft_ui::testing::snapshot`: stories rendered to images offscreen (desktop only).
 snapshot = ["testing", "craft-ui-contract/snapshot"]
-# `share`, `account`: the share dialog and the account menu (craft-cloud-ui).
-share = ["craft-cloud-ui/share"]
-# `cloud`: Open and Save against cloud storage (craft-cloud-ui).
-cloud = ["share", "craft-cloud-ui/cloud"]
-# `esign`: the request-signatures dialog (craft-cloud-ui).
-esign = ["craft-cloud-ui/esign"]
 
 [dependencies]
 craft-ui-contract = { workspace = true }
@@ -45,7 +39,6 @@ craft-ui-panels = { workspace = true }
 craft-ui-canvas = { workspace = true }
 craft-ui-patterns = { workspace = true }
 craft-ui-shell = { workspace = true }
-craft-cloud-ui = { workspace = true }
 
 [dev-dependencies]
 craft-ui = { path = ".", features = ["suite"] }

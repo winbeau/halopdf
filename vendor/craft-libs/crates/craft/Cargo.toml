@@ -19,7 +19,6 @@ craft-theme = { workspace = true }
 egui = { workspace = true, optional = true }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
 craft-atomic = { workspace = true, optional = true }
-craft-browse = { workspace = true, optional = true }
 craft-cms = { workspace = true, optional = true }
 craft-color-ui = { workspace = true, optional = true }
 craft-dialogs = { workspace = true, optional = true }
@@ -40,7 +39,6 @@ craft-quit = { workspace = true, optional = true }
 craft-settings = { workspace = true, optional = true }
 craft-review = { workspace = true, optional = true }
 craft-text = { workspace = true, optional = true }
-craft-theme-store = { workspace = true, optional = true }
 craft-web-api = { workspace = true, optional = true }
 craft-web-host = { workspace = true, optional = true }
 craft-window = { workspace = true, optional = true }
@@ -66,14 +64,13 @@ craft-wordmodel = { workspace = true, optional = true }
 craft-xml = { workspace = true, optional = true }
 craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
-craft-cloud-ui = { workspace = true, optional = true }
 craft-xfdf = { workspace = true, optional = true }
+craft-browse = { workspace = true, optional = true }
 
 [features]
 ui = [
     "dep:craft-ui",
     "dep:egui",
-    "craft-browse?/ui",
     "craft-color-ui?/ui",
     "craft-dialogs?/ui",
     "craft-draw?/ui",
@@ -84,67 +81,46 @@ ui = [
     "craft-print?/ui",
     "craft-quit?/ui",
     "craft-review?/ui",
-
     "craft-text?/ui",
-    "craft-theme-store?/ui",
-
     "craft-window?/ui",
 ]
 screen-testing = [
     "ui",
     "craft-ui/testing",
-    "craft-browse?/screen-testing",
     "craft-color-ui?/screen-testing",
     "craft-dialogs?/screen-testing",
     "craft-draw?/screen-testing",
     "craft-font-manager?/screen-testing",
     "craft-imaging?/screen-testing",
-
     "craft-menu?/screen-testing",
     "craft-pages?/screen-testing",
     "craft-print?/screen-testing",
     "craft-review?/screen-testing",
-
     "craft-text?/screen-testing",
-
-    "craft-theme-store?/screen-testing",
-
 ]
 suite = [
     "screen-testing",
     "craft-ui/suite",
-    "craft-browse?/suite",
     "craft-color-ui?/suite",
     "craft-dialogs?/suite",
     "craft-draw?/suite",
     "craft-font-manager?/suite",
     "craft-imaging?/suite",
-
     "craft-menu?/suite",
     "craft-pages?/suite",
     "craft-print?/suite",
     "craft-review?/suite",
-
     "craft-text?/suite",
-
-    "craft-theme-store?/suite",
-
 ]
-
 atomic = ["dep:craft-atomic"]
 
 browse = ["dep:craft-browse"]
-
-cloud-ui = ["dep:craft-cloud-ui"]
-cloud-ui-cloud = ["cloud-ui", "craft-cloud-ui/cloud"]
-cloud-ui-esign = ["cloud-ui", "craft-cloud-ui/esign"]
-cloud-ui-share = ["cloud-ui", "craft-cloud-ui/share"]
 
 cms = ["dep:craft-cms"]
 
 codepage = ["dep:craft-codepage"]
 
-color-ui = ["dep:craft-color-ui", "keymap", "settings", "window", "platform"]
+color-ui = ["dep:craft-color-ui", "settings"]
 
 csv = ["dep:craft-csv"]
 
@@ -154,7 +130,7 @@ docpath = ["dep:craft-docpath"]
 
 docx = ["dep:craft-docx"]
 
-draw = ["dep:craft-draw", "keymap", "color-ui", "settings"]
+draw = ["dep:craft-draw", "keymap"]
 
 drawingml = ["dep:craft-drawingml"]
 
@@ -175,7 +151,7 @@ i18n-collate = ["craft-i18n/collate"]
 image-codecs = ["dep:craft-image-codecs"]
 image-codecs-corpus = ["image-codecs", "craft-image-codecs/corpus"]
 
-imaging = ["dep:craft-imaging", "color-ui", "keymap"]
+imaging = ["dep:craft-imaging"]
 
 jpeg = ["dep:craft-jpeg"]
 
@@ -193,7 +169,7 @@ metadata = ["dep:craft-metadata"]
 opc = ["dep:craft-opc"]
 opc-test-support = ["opc", "craft-opc/test-support"]
 
-pages = ["dep:craft-pages", "keymap", "text"]
+pages = ["dep:craft-pages", "keymap"]
 
 pdf = ["dep:craft-pdf"]
 pdf-content = ["pdf", "craft-pdf/content"]
@@ -224,7 +200,7 @@ print = ["dep:craft-print"]
 
 quit = ["dep:craft-quit"]
 
-review = ["dep:craft-review", "keymap", "pages"]
+review = ["dep:craft-review", "keymap"]
 
 rtf = ["dep:craft-rtf"]
 rtf-doc = ["rtf", "craft-rtf/doc"]
@@ -239,69 +215,7 @@ svg-draw = ["svg", "craft-svg/draw"]
 svg-tree-core = ["svg", "craft-svg/tree-core"]
 
 text = ["dep:craft-text", "keymap"]
-text-afrikaans = ["text", "craft-text/afrikaans"]
-text-albanian = ["text", "craft-text/albanian"]
-text-all-languages = ["text", "craft-text/all-languages"]
-text-assamese = ["text", "craft-text/assamese"]
-text-belarusian = ["text", "craft-text/belarusian"]
-text-bengali = ["text", "craft-text/bengali"]
-text-bidi = ["text", "craft-text/bidi"]
-text-bulgarian = ["text", "craft-text/bulgarian"]
-text-burmese = ["text", "craft-text/burmese"]
-text-catalan = ["text", "craft-text/catalan"]
-text-croatian = ["text", "craft-text/croatian"]
-text-czech = ["text", "craft-text/czech"]
-text-danish = ["text", "craft-text/danish"]
-text-dutch = ["text", "craft-text/dutch"]
-text-estonian = ["text", "craft-text/estonian"]
 text-find = ["text", "craft-text/find"]
-text-finnish = ["text", "craft-text/finnish"]
-text-font-picker = ["text", "craft-text/font-picker"]
-text-french = ["text", "craft-text/french"]
-text-galician = ["text", "craft-text/galician"]
-text-generator = ["text", "craft-text/generator"]
-text-georgian = ["text", "craft-text/georgian"]
-text-german = ["text", "craft-text/german"]
-text-greek = ["text", "craft-text/greek"]
-text-gujarati = ["text", "craft-text/gujarati"]
-text-hindi = ["text", "craft-text/hindi"]
-text-hungarian = ["text", "craft-text/hungarian"]
-text-hyphen = ["text", "craft-text/hyphen"]
-text-icelandic = ["text", "craft-text/icelandic"]
-text-italian = ["text", "craft-text/italian"]
-text-kannada = ["text", "craft-text/kannada"]
-text-khmer = ["text", "craft-text/khmer"]
-text-kurmanji = ["text", "craft-text/kurmanji"]
-text-lao = ["text", "craft-text/lao"]
-text-latin = ["text", "craft-text/latin"]
-text-lithuanian = ["text", "craft-text/lithuanian"]
-text-lstm = ["text", "craft-text/lstm"]
-text-malayalam = ["text", "craft-text/malayalam"]
-text-marathi = ["text", "craft-text/marathi"]
-text-mongolian = ["text", "craft-text/mongolian"]
-text-norwegian = ["text", "craft-text/norwegian"]
-text-oriya = ["text", "craft-text/oriya"]
-text-panjabi = ["text", "craft-text/panjabi"]
-text-polish = ["text", "craft-text/polish"]
-text-portuguese = ["text", "craft-text/portuguese"]
-text-positioned = ["text", "craft-text/positioned"]
-text-russian = ["text", "craft-text/russian"]
-text-sanskrit = ["text", "craft-text/sanskrit"]
-text-segment = ["text", "craft-text/segment"]
-text-serbian = ["text", "craft-text/serbian"]
-text-slovak-gpl = ["text", "craft-text/slovak-gpl"]
-text-slovenian = ["text", "craft-text/slovenian"]
-text-spanish = ["text", "craft-text/spanish"]
-text-spell = ["text", "craft-text/spell"]
-text-swedish = ["text", "craft-text/swedish"]
-text-tamil = ["text", "craft-text/tamil"]
-text-telugu = ["text", "craft-text/telugu"]
-text-thai = ["text", "craft-text/thai"]
-text-turkish = ["text", "craft-text/turkish"]
-text-turkmen = ["text", "craft-text/turkmen"]
-text-ukrainian = ["text", "craft-text/ukrainian"]
-
-theme-store = ["dep:craft-theme-store"]
 
 tiff = ["dep:craft-tiff"]
 
@@ -309,9 +223,6 @@ tracked = ["dep:craft-tracked"]
 tracked-serde = ["tracked", "craft-tracked/serde"]
 
 ui-app = ["ui", "craft-ui/app"]
-ui-cloud = ["ui", "craft-ui/cloud"]
-ui-esign = ["ui", "craft-ui/esign"]
-ui-share = ["ui", "craft-ui/share"]
 ui-snapshot = ["ui", "craft-ui/snapshot"]
 ui-testing = ["ui", "craft-ui/testing"]
 

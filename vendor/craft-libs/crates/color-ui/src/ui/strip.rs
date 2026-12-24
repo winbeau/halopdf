@@ -265,13 +265,3 @@ fn with_value(mode: AreaMode, levels: Option<usize>, values: &ModelValues, value
         None => out,
     }
 }
-
-/// The values the pointer at `at` picks in the strip's `rect` for `mode`, from `values`: the mapping of `update`, which
-/// `ColorHud` drives with the host's pointer.
-/// The HUD's strip does not quantise, so the colour is not put on levels.
-pub(crate) fn value_at(rect: Rect, mode: AreaMode, values: &ModelValues, at: Pos2) -> ModelValues {
-    match picked(rect, mode, at) {
-        Some(value) => with_value(mode, None, values, value),
-        None => *values,
-    }
-}

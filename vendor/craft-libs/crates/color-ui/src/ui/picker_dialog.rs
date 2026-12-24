@@ -338,14 +338,6 @@ impl ColorPickerDialog {
         self
     }
 
-    /// Fills `{name}` in a given title with `value`, after the title is translated: the title follows a language
-    /// switch while the dialog is open. The value is shown as given, never translated.
-    #[must_use]
-    pub fn arg(mut self, name: impl Into<String>, value: impl Into<String>) -> ColorPickerDialog {
-        self.title_args.push((name.into(), value.into()));
-        self
-    }
-
     /// The model values the colour was picked in (a CMYK fill's inks): the fields show them as they were typed, not
     /// what the sRGB colour converts to (storytold/photocraft#4196).
     #[must_use]
@@ -372,13 +364,6 @@ impl ColorPickerDialog {
         self
     }
 
-    /// The Add to Swatches button; on by default.
-    #[must_use]
-    pub fn add_to_swatches(mut self, on: bool) -> ColorPickerDialog {
-        self.add_to_swatches = on;
-        self
-    }
-
     /// The document's CMYK converter: the C, M, Y, K fields convert through it and the out-of-gamut chip tests against
     /// it. Without it the dialog uses the built-in coated converter, as PhotoCraft does for a document without a CMYK
     /// profile.
@@ -395,34 +380,12 @@ impl ColorPickerDialog {
         self
     }
 
-    /// Whether the canvas samples into the dialog while it is the top dialog; on by default.
-    #[must_use]
-    pub fn canvas_samples(mut self, on: bool) -> ColorPickerDialog {
-        self.canvas_samples = on;
-        self
-    }
-
     /// The canvas whose presses pass through the dialog's modal layer while the dropper is armed
     /// (`Sampler::pass_canvas_gesture`), and whose view stays usable (`keep_view_open`).
     #[must_use]
     pub fn canvas(mut self, canvas: Id) -> ColorPickerDialog {
         self.canvas = Some(canvas);
         self
-    }
-
-    /// The dialog for one target among several of the same key: its id is `dialog_id(("color-picker", key,
-    /// instance))`, and [`StackDialog::instance`] returns it, so the host replaces a picker only for the same target.
-    #[must_use]
-    pub fn instance(mut self, instance: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.id = dialog_id(("color-picker", self.key.as_str(), instance));
-        self.instance = Some(self.id);
-        self
-    }
-
-    /// Whether a screen pick is running; the picker's screen-pick button is disabled meanwhile. The host sets it each
-    /// pass from its `ScreenPick`.
-    pub fn screen_busy(&mut self, busy: bool) {
-        self.screen_busy = busy;
     }
 
     /// The key the dialog was opened with.
@@ -445,16 +408,6 @@ impl ColorPickerDialog {
     /// model values when it has them, and the colour is what OK answers. The compare swatch keeps the opening colour.
     pub fn set_color(&mut self, picked: PickedColor) {
         self.current = Some(picked);
-    }
-
-    /// The colour Add to Swatches was pressed for, once; `None` otherwise.
-    pub fn take_add_to_swatches(&mut self) -> Option<PickedColor> {
-        self.pending_swatch.take()
-    }
-
-    /// The picker's screen-pick press, once: the host starts or feeds its `ScreenPick` with it.
-    pub fn take_screen_pick(&mut self) -> Option<ScreenPickGesture> {
-        self.pending_screen.take()
     }
 
     /// What the dialog asks of the host (the canvas eyedropper) and the host's answers.

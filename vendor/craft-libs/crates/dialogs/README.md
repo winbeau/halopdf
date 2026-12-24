@@ -7,8 +7,8 @@ is any `raw-window-handle` 0.6 window, and the app passes a closure that wakes i
 
 ## egui parts (feature `ui`)
 
-`craft_dialogs::ui` holds the egui widget over `host.files()`: `PathField` (a path text field with a
-Browse button).
+`craft_dialogs::ui` holds the `FileChooser` that `FilePanels::pump_with` opens on the app's `DialogHost` when no native
+panel can open.
 
 ## Save flow
 
@@ -25,7 +25,6 @@ target is a copy) or `failed`.
 - A save onto an existing file that changed on disk since it was opened or last saved asks first.
   The app answers with `replace`, `save_elsewhere` (the picker again, keeping both files) or
   `cancel`. The check also runs when a picked path is the document's own file, for every target.
-- Messages are `PlatformText` constants (`SAVE_FAILED`, `SAVE_IN_PROGRESS`, `SAVED`).
 
 ## Why blocking dialogs crash
 

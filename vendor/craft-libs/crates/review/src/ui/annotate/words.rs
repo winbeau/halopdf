@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use craft_ui::runtime::commands::CommandState;
 
-use crate::annotate::{AnnotationGroup, AnnotationKind, AnnotationTool};
+use crate::annotate::{AnnotationKind, AnnotationTool};
 
 /// The colours the toolbar offers, Acrobat's quick colours for comments: yellow, orange, red, pink, purple, blue,
 /// light blue, green, grey and black. Acrobat's colour menu also has "Other Color", which the app may add.
@@ -130,14 +130,6 @@ impl AnnotateWords {
         ]
         .get(at)
         .map_or("", |name| name.as_str())
-    }
-
-    pub(super) fn group(&self, group: AnnotationGroup) -> &str {
-        match group {
-            AnnotationGroup::Comment => self.comment_group.as_str(),
-            AnnotationGroup::Highlight => self.highlight_group.as_str(),
-            AnnotationGroup::Draw => self.draw_group.as_str(),
-        }
     }
 }
 

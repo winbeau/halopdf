@@ -2,11 +2,8 @@
 
 use craft_behavior::{CancelReason, CanvasView, Cursor, CursorIcon, EditEvent, GestureId, Mixed, PointerButton, SelectionChange};
 use craft_keymap::Mods;
-use craft_theme::Srgba;
 use craft_ui::canvas::{CanvasTool, NUDGE, NUDGE_FAR, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamKind};
 use craft_ui::primitives::{DataWidth, Draw, PaintShape, StrokeWidth};
-use craft_ui::runtime::env::Label;
 use craft_ui::style::DataColor;
 use egui::{Color32, Pos2};
 use kurbo::{Point, Rect, Vec2};
@@ -31,11 +28,6 @@ pub const DEFAULT_COLOR: [u8; 3] = [0xE0, 0x30, 0x30];
 pub const HIGHLIGHT_COLOR: [u8; 3] = [0xFF, 0xE0, 0x30];
 /// A highlight lets the text show through.
 const HIGHLIGHT_OPACITY: f32 = 0.4;
-/// The side of a note the "New Annotation..." form makes, in page units: the fixed square Acrobat gives a note
-/// annotation, whatever the icon size on screen.
-const NOTE_SIDE: f64 = 16.0;
-/// The key of the "New Annotation..." command form.
-pub const NEW_ANNOTATION_FORM: &str = "newAnnotation";
 /// A text box drag shorter than this on either side, in screen points, is a click: the host fits the box to its text.
 const PLACE_DRAG_MIN: f32 = 6.0;
 /// The shortest leader a callout drag places, in page units; a shorter drag places nothing.
@@ -154,10 +146,6 @@ pub(super) fn color32(annotation: &Annotation) -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, (annotation.opacity.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-pub(super) fn srgba([r, g, b]: [u8; 3]) -> Srgba {
-    Srgba::rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0)
-}
-
 /// `to` made square about `origin` (Shift on a box or oval).
 fn squared(origin: Point, to: Point) -> Point {
     let d = to - origin;
@@ -265,77 +253,9 @@ impl AnnotateTool {
         }
     }
 
-    /// The page text between two points as quads (the app's text selection), for markups.
-    #[must_use]
-    pub fn text_quads(mut self, quads: impl Fn(Point, Point) -> Vec<[Point; 4]> + Send + 'static) -> Self {
-        self.text_quads = Some(Box::new(quads));
-        self
-    }
-
     /// The edits the tool reported since the last call, in order.
     pub fn take_edits(&mut self) -> Vec<EditEvent<AnnotationEdit>> {
         std::mem::take(&mut self.edits)
-    }
-
-    /// The rows of the "New Annotation..." form (`ParamDialog::command(NEW_ANNOTATION_FORM, title, params)`):
-    /// kind, page, position and size in points.
-    pub fn new_annotation_params(&self, words: &AnnotateWords) -> Vec<Param> {
-        let options: Vec<(String, Label)> =
-            FORM_KINDS.iter().map(|&kind| (form_id(kind).to_owned(), Label::from(words.kind(kind).to_owned()))).collect();
-        let number = |default: f64| ParamKind::number(Some(0.0), None, default, 1.0, 1);
-        vec![
-            Param::new("kind", words.form_kind.clone(), ParamKind::choice(options, Some(form_id(AnnotationKind::Rectangle).to_owned()))),
-            Param::new("page", words.form_page.clone(), ParamKind::number(Some(1.0), None, (self.page + 1) as f64, 1.0, 0)),
-            Param::new("x", words.form_x.clone(), number(0.0)),
-            Param::new("y", words.form_y.clone(), number(0.0)),
-            Param::new("width", words.form_width.clone(), number(0.0)),
-            Param::new("height", words.form_height.clone(), number(0.0)),
-        ]
-    }
-
-    /// Reports `Create` for the annotation the confirmed "New Annotation..." form describes, in the tool's colour
-    /// and width. Returns whether it made one: a form that describes no valid shape makes none.
-    pub fn create_from_form(&mut self, fields: &DialogFields, words: &AnnotateWords) -> bool {
-        let Some(FieldValue::Text(id)) = fields.get("kind") else { return false };
-        let Some(kind) = FORM_KINDS.iter().copied().find(|&kind| form_id(kind) == id.as_str()) else { return false };
-        let number = |key: &str| fields.number(key).filter(|value| value.is_finite());
-        let (Some(x), Some(y), Some(width), Some(height)) = (number("x"), number("y"), number("width"), number("height")) else { return false };
-        let page = number("page").map_or(self.page, |page| (page.round().max(1.0) as usize) - 1);
-        let from = Point::new(x, y);
-        let to = Point::new(x + width, y + height);
-        let area = Rect::from_points(from, to);
-        let mut annotation = match kind {
-            AnnotationKind::Note => {
-                let mut note = self.fresh(kind, Rect::from_origin_size(from, (NOTE_SIDE, NOTE_SIDE)));
-                note.points = vec![from];
-                note
-            }
-            AnnotationKind::Line | AnnotationKind::Arrow => {
-                if from == to {
-                    return false;
-                }
-                let mut line = self.fresh(kind, bounds([from, to]));
-                line.points = vec![from, to];
-                line
-            }
-            AnnotationKind::Polygon | AnnotationKind::Cloud => {
-                if area.width() <= 0.0 || area.height() <= 0.0 {
-                    return false;
-                }
-                let mut shape = self.fresh(kind, area);
-                shape.points = corners(area).to_vec();
-                shape
-            }
-            _ => {
-                if area.width() <= 0.0 || area.height() <= 0.0 {
-                    return false;
-                }
-                self.fresh(kind, area)
-            }
-        };
-        annotation.page = page;
-        self.create(annotation, words);
-        true
     }
 }
 
@@ -559,31 +479,6 @@ impl AnnotateTool {
     pub fn draw_options(mut self, options: DrawOptions) -> Self {
         self.draw_options = options;
         self
-    }
-}
-
-/// The kinds the "New Annotation..." form places.
-const FORM_KINDS: [AnnotationKind; 8] = [
-    AnnotationKind::Rectangle,
-    AnnotationKind::Oval,
-    AnnotationKind::Line,
-    AnnotationKind::Arrow,
-    AnnotationKind::Polygon,
-    AnnotationKind::Cloud,
-    AnnotationKind::Note,
-    AnnotationKind::TextBox,
-];
-
-fn form_id(kind: AnnotationKind) -> &'static str {
-    match kind {
-        AnnotationKind::Rectangle => "rectangle",
-        AnnotationKind::Oval => "oval",
-        AnnotationKind::Line => "line",
-        AnnotationKind::Arrow => "arrow",
-        AnnotationKind::Polygon => "polygon",
-        AnnotationKind::Cloud => "cloud",
-        AnnotationKind::Note => "note",
-        _ => "textBox",
     }
 }
 

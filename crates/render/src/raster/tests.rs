@@ -9939,7 +9939,7 @@ mod type3_proc_cache;
 // hayro-interpret patch 91).
 mod failed_image_decodes;
 
-// A page past its rasterizer coverage leaves the rest out and says so (vendored vello_cpu patch 1).
+// A page past its rasterizer coverage leaves the rest out and says so (`halopdf_raster::Canvas`).
 mod coverage_budget;
 
 // A symbolic TrueType font draws through its (3, 0) cmap subtable first (#4156).
@@ -10574,7 +10574,7 @@ trailer << /Root 1 0 R >>
 }
 
 /// Issue #2128: PowerPoint fades a gradient fill (an axial shading pattern) through a soft
-/// mask. vello_cpu 0.0.8 copies an opaque gradient straight over fully covered tiles,
+/// mask. vello_cpu 0.0.8 copied an opaque gradient straight over fully covered tiles,
 /// skipping the mask, so the fade came out solid. Images get around that by declaring
 /// transparency while a mask or blend mode is set; native gradients can't, so they are
 /// sampled as a texture then.
