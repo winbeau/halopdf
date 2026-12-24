@@ -49,12 +49,12 @@ origin = "https://github.com/winbeau/pptx-precise-mac/blob/70a476d/LICENSE"
 [[document]]
 source = "assets/app-icon/LICENSE-document.txt"
 destination = "assets/app-icon/LICENSE-document.txt"
-sha256 = "64a3137e3d5cc41e5b78d2ad8dd9ddddd6588283f9f7b3128aa6a8a50852fb9a"
+sha256 = "18080a60cd0283dcf7ce7b852a1a1dfec9f7d3eda23cbc6e0672c400008bc185"
 
 [[document]]
 source = "assets/app-icon/LICENSE.txt"
 destination = "assets/app-icon/LICENSE.txt"
-sha256 = "b768acafe6cbad8247eedf86b5b5381feefcd4ee0f8c7808b86811bc687cf37b"
+sha256 = "b00f89f36fe6bcbb4fc616ddb7f5476b05832827937ee4a99f58b44fddf3f70e"
 
 [[document]]
 source = "assets/fonts/OFL-DancingScript.txt"
@@ -122,13 +122,6 @@ licences = ["MIT"]
 destination = "licenses/egui-emoji-icon-font-mit-license.txt"
 sha256 = "b9d2c1d909aa149996fd4c91dcb92b2362a04431640c1d200959da94caf8cde1"
 origin = "https://raw.githubusercontent.com/emilk/egui/0.36.2/crates/epaint_default_fonts/fonts/emoji-icon-font-mit-license.txt"
-
-[[document]]
-source = "licenses/prc-rs-LICENSE.txt"
-licences = ["MIT"]
-destination = "licenses/prc-rs-LICENSE.txt"
-sha256 = "ddb846513d92153d8fa16b18ed3e7c86953a582f0d2f49f02b29f1bd569dac58"
-origin = "https://raw.githubusercontent.com/ralovich/prc-rs/287b671bb5b31b05efb5ec1b98f7c359b9e4dd7d/LICENSE"
 
 [[document]]
 source = "licenses/pdf-backend/hayro-interpret/LICENSE-APACHE"
