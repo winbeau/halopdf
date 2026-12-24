@@ -1,5 +1,5 @@
 //! Markdown export for extracted text: one line per paragraph, conservative markup escaping,
-//! styled runs, pipe tables and explicit page separators. Unlike [`crate::export`], this mode
+//! styled runs, pipe tables and explicit page separators. It
 //! does not infer a word-processing document or normalize its block structure. Callers keep
 //! layout/reading-order detection and bound the amount of supplied text and table data.
 // Extracted from PDFCraft's Markdown writer (Adrian), including the empty-run correction
