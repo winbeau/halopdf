@@ -44,6 +44,7 @@ craft_ui::words! {
         regular_expressions: "find.regex" = "Regular expressions";
         special: "find.special" = "Special";
         find_next: "find.findNext" = "Find Next";
+        find_previous: "find.findPrevious" = "Find Previous";
         replace: "find.replace" = "Replace";
         replace_more: "find.replaceMore" = "Replace…";
         replace_all: "find.replaceAll" = "Replace All";

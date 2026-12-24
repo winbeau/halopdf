@@ -9,9 +9,7 @@ use craft::review::SavedSignature;
 use craft::theme::variant::Tone;
 use craft::ui::buttons::Button;
 use craft::ui::choice::{Radio, RadioGroup};
-use craft::ui::contract::{
-    Bind, CollectionEvent, Gap, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _, Sizing,
-};
+use craft::ui::contract::{Bind, CollectionEvent, Gap, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::dialog_card;
 use craft::ui::display::{Picture, PictureSize, Text};
 use craft::ui::form::Field;
@@ -112,15 +110,14 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         let Some(draft) = sign_draft.as_mut() else { return };
         let note = match step {
             SignStep::Choose => None,
-            SignStep::Configure => draft
-                .new_id
-                .create
-                .then(|| tl!("Valid for 5 years, for digital signatures. Self-signed IDs are usually not trusted by others.")),
+            SignStep::Configure => {
+                draft.new_id.create.then(|| tl!("Valid for 5 years, for digital signatures. Self-signed IDs are usually not trusted by others."))
+            }
             SignStep::SignAs => (draft.rect.is_none() && draft.field.is_none()).then(|| tl!("The signature will be invisible.")),
         };
         let ids: &[DigitalIdEntry] = digital_ids;
-        let back = (step == SignStep::SignAs || step == SignStep::Configure && !ids.is_empty())
-            .then(|| FooterButton::new(tl!("Back"), DialogRole::Other));
+        let back =
+            (step == SignStep::SignAs || step == SignStep::Configure && !ids.is_empty()).then(|| FooterButton::new(tl!("Back"), DialogRole::Other));
         let ok_enabled = step != SignStep::Choose || draft.selected.is_some();
         let mut form = FormDialog::new(title, Bind::bound(&mut *draft))
             .opened(Bind::bound(&mut open))
@@ -133,13 +130,13 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             form = form.note(note);
         }
         form.show(ui, |ui, _, d| {
-                match d.step {
-                    SignStep::Choose => choose(ui, d, ids, &mut asked),
-                    SignStep::Configure => configure(ui, d, &mut asked),
-                    SignStep::SignAs => sign_as(ui, d, ids, (signature.as_ref(), seal), sign_shot.as_ref(), &date, &mut asked),
-                }
-                true
-            })
+            match d.step {
+                SignStep::Choose => choose(ui, d, ids, &mut asked),
+                SignStep::Configure => configure(ui, d, &mut asked),
+                SignStep::SignAs => sign_as(ui, d, ids, (signature.as_ref(), seal), sign_shot.as_ref(), &date, &mut asked),
+            }
+            true
+        })
     };
     if out.closed.is_some() {
         // Escape and Cancel; the draft's `Drop` clears the passwords.
@@ -622,7 +619,7 @@ fn sign_as(
 /// whether there is a seal.
 fn sign_rows(ui: &mut egui::Ui, d: &mut SignDraft, entry: &DigitalIdEntry, visible: Option<(Option<&SavedSignature>, bool)>, asked: &mut Asked) {
     let in_os_key_store = entry.path.starts_with("keychain:") || entry.path.starts_with("windows:");
-    cards(ui, tl!("Sign"), |ui| {
+    cards(ui, tl!("Signature"), |ui| {
         if let Some((saved, seal)) = visible {
             card(ui, tl!("Appearance"), |ui| appearance_rows(ui, d, saved, seal, asked));
         }

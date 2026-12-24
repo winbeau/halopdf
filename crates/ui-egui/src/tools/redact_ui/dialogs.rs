@@ -260,9 +260,9 @@ fn search_rows(ui: &mut Ui, d: &mut SearchDraft, import: &mut bool) {
                 });
                 under(ui, "import", |ui| {
                     Row::new().show(ui, |ui, _| {
-                    *import |= Button::new(tl!("Import list…")).show(ui).clicked();
-                    let n = halopdf_engine::redact_word_list(&d.words).len();
-                    Text::new(crate::i18n::fmt(tl!("{n} word(s) or phrase(s)"), &[("n", &n.to_string())])).shade(Shade::Muted).show(ui);
+                        *import |= Button::new(tl!("Import list…")).show(ui).clicked();
+                        let n = halopdf_engine::redact_word_list(&d.words).len();
+                        Text::new(crate::i18n::fmt(tl!("{n} word(s) or phrase(s)"), &[("n", &n.to_string())])).shade(Shade::Muted).show(ui);
                     });
                 });
             }
@@ -292,7 +292,9 @@ fn search_rows(ui: &mut Ui, d: &mut SearchDraft, import: &mut bool) {
 fn nothing_to_find(d: &SearchDraft) -> Option<&'static str> {
     match d.mode {
         SearchMode::Phrase => d.text.trim().is_empty().then(|| tl!("Type the text to find.")),
-        SearchMode::Words => halopdf_engine::redact_word_list(&d.words).is_empty().then(|| tl!("Type the words or phrases to find, or import a list.")),
+        SearchMode::Words => {
+            halopdf_engine::redact_word_list(&d.words).is_empty().then(|| tl!("Type the words or phrases to find, or import a list."))
+        }
         SearchMode::Patterns => None,
     }
 }

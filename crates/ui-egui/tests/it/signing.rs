@@ -351,7 +351,7 @@ fn certifying_without_a_visible_signature() {
     h.get_by_label("Continue").click();
     h.run_steps(2);
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Certify as \"Test Signer EC\"");
-    h.get_by_label("Permitted actions after certifying");
+    h.get_by_role_and_label(egui::accesskit::Role::RadioGroup, "Permitted actions after certifying");
     h.state_mut().sign_draft.as_mut().unwrap().password = "test".into();
     support::outside_menus(&h, "Sign").click();
     h.run_steps(6);

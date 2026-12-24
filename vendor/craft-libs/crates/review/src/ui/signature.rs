@@ -288,7 +288,10 @@ impl Component for DrawPad<'_> {
     type Output = craft_ui::contract::EditResponse<Vec<Vec<[f32; 2]>>>;
 
     fn style(cx: &StyleCx<'_>, _: DrawPadStyleKey) -> DrawPadStyle {
-        let width = cx.tokens.size.plot.width;
+        // At least as wide as the card of the narrowest dialog: the dialog takes its height from this measure, and the pad
+        // grows with the width it then gets.
+        let card = cx.tokens.size.dialog.least - 2.0 * cx.tokens.space.pad.control;
+        let width = cx.tokens.size.plot.width.max(card);
         DrawPadStyle {
             metrics: Metrics::new().min_size(Vec2::new(width, width / PAD_ASPECT)),
             focus: cx.focus_look(),

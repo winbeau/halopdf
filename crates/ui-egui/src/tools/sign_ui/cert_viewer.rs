@@ -153,10 +153,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     v.selected = v.selected.min(v.chain.len().saturating_sub(1));
     let mut trust = None;
     let shown = Dialog::new(tl!("Certificate Viewer"))
-        .buttons([
-            FooterButton::new(tl!("Export…"), DialogRole::Other).stays_open(true),
-            FooterButton::new(tl!("Close"), DialogRole::Accept),
-        ])
+        .buttons([FooterButton::new(tl!("Export…"), DialogRole::Other).stays_open(true), FooterButton::new(tl!("Close"), DialogRole::Accept)])
         .show(ui, |ui, _| body(ui, v, &trusted, &mut trust));
     let export = if shown.output.picked == Some(0) { v.chain.get(v.selected).cloned() } else { None };
     let close = shown.output.closed.is_some();

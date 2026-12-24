@@ -32,8 +32,9 @@ pub(crate) fn card(ui: &mut Ui, name: &str, mut rows: impl FnMut(&mut Ui)) {
 /// A card under the heading `title`.
 pub(crate) fn headed(ui: &mut Ui, title: &str, mut rows: impl FnMut(&mut Ui)) {
     dialog_card(ui, |ui, _| {
+        // The section is the group of that name; the rows' own group only lines them up.
         Section::fixed(title.to_owned()).quiet_header().header_gap(Gap::Stack).show(ui, |ui, _| {
-            FieldGroup::new(title.to_owned()).joined().show(ui, |ui, _| rows(ui));
+            FieldGroup::new(Label::Empty).joined().show(ui, |ui, _| rows(ui));
         });
     });
 }

@@ -338,7 +338,7 @@ fn format_validate_and_calculate_tabs() {
     h.get_by_role_and_label(Role::CheckBox, "To:").click();
     h.run_steps(2);
     tab(&mut h, "Calculate");
-    choose(&mut h, NOTATION);
+    choose(&mut h, "Simplified field notation:");
     retype_box(&mut h, NOTATION, "name");
     h.get_by_label("Apply").click();
     h.run_steps(3);
@@ -410,8 +410,8 @@ fn city_calculation(h: &Harness<'static, HaloPdfApp>) -> (halopdf_engine::form_s
 }
 
 /// The Calculate tab's box for a formula in simplified field notation.
-const NOTATION: &str = "Simplified field notation:";
-/// The Actions tab's box for a Run a JavaScript action's script.
+const NOTATION: &str = "Notation";
+/// The box for a script: that of a Run a JavaScript action, and the custom calculation script.
 const ACTION_SCRIPT: &str = "Script:";
 
 /// What each multi-line box labelled `label` holds.
@@ -421,13 +421,13 @@ fn boxes(h: &Harness<'static, HaloPdfApp>, label: &str) -> Vec<String> {
 
 /// What each custom calculation script box on the tab holds.
 fn script_boxes(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
-    boxes(h, CUSTOM)
+    boxes(h, ACTION_SCRIPT)
 }
 
 /// The script box's description: what a screen reader says about it besides its text.
 fn script_box_description(h: &Harness<'static, HaloPdfApp>) -> Option<String> {
     use egui_kittest::kittest::NodeT;
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).accesskit_node().description()
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).accesskit_node().description()
 }
 
 /// Selects everything in the multi-line box labelled `label` and types `text` over it.
@@ -441,12 +441,12 @@ fn retype_box(h: &mut Harness<'static, HaloPdfApp>, label: &str, text: &str) {
 
 /// Selects everything in the custom calculation script box and types `text` over it.
 fn retype_script(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
-    retype_box(h, CUSTOM, text);
+    retype_box(h, ACTION_SCRIPT, text);
 }
 
 /// Pastes `text` into the script box where its cursor is.
 fn paste_script(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).click();
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).click();
     h.run_steps(1);
     h.event(egui::Event::Paste(text.into()));
     h.run_steps(2);
@@ -532,7 +532,7 @@ fn an_edit_past_256_kib_is_refused_and_the_next_edit_is_taken() {
     assert!(script_boxes(&h) == [full.as_str()], "the box holds the full 256 KiB");
     // One byte more is not.
     h.key_press(egui::Key::End);
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).type_text(" ");
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).type_text(" ");
     h.run_steps(2);
     assert!(refused(&h).0, "256 KiB and a byte");
     assert!(script_boxes(&h) == [full.as_str()]);
@@ -581,9 +581,9 @@ fn a_script_past_256_kib_shows_its_start_and_is_kept() {
     assert_eq!(script_box_description(&h).as_deref(), Some(note));
     let start = &long[..MAX_EDITED_SCRIPT - 1];
     assert!(script_boxes(&h) == [start], "the box shows the start, up to the last whole character");
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).click();
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).click();
     h.run_steps(1);
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).type_text("x");
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).type_text("x");
     h.run_steps(2);
     assert!(script_boxes(&h) == [start], "and can't be typed in");
     press(&mut h, "Apply");
@@ -605,7 +605,7 @@ fn renaming_a_field_says_how_many_calculations_now_use_the_new_name() {
         h.run_steps(3);
     };
     open_calculate(&mut h, "city");
-    choose(&mut h, NOTATION);
+    choose(&mut h, "Simplified field notation:");
     retype_box(&mut h, NOTATION, "name * 2");
     h.get_by_label("Apply").click();
     h.run_steps(3);
@@ -1205,7 +1205,7 @@ fn preview_fills_the_form_and_locked_fields_keep_their_properties() {
     // Lock a field: its properties are then greyed out until unlocked.
     open_props(&mut h, "city");
     h.get_by_label("Locked").click();
-    h.run_steps(1);
+    h.run_steps(3);
     h.get_by_label("Apply").click();
     h.run_steps(3);
     let locked = |h: &Harness<'static, HaloPdfApp>| {
@@ -1216,7 +1216,7 @@ fn preview_fills_the_form_and_locked_fields_keep_their_properties() {
     open_props(&mut h, "city");
     h.get_by_label_contains("This field is locked");
     h.get_by_label("Locked").click();
-    h.run_steps(1);
+    h.run_steps(3);
     h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(!locked(&h));

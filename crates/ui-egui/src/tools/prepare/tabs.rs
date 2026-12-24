@@ -5,6 +5,7 @@ use craft::ui::choice::{Radio, RadioGroup};
 use craft::ui::contract::{
     Bind, CollectionEvent, Entry, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
+use craft::ui::display::Text;
 use craft::ui::form::{Field, Help};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
@@ -163,6 +164,23 @@ pub(super) fn format_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     }
 }
 
+/// What an action does, as the list of a field's actions says it.
+fn described(action: &halopdf_engine::FieldAction) -> String {
+    use halopdf_engine::FieldAction as A;
+    let of = |what: &str, on: &str| if on.is_empty() { what.to_owned() } else { format!("{what}: {on}") };
+    match action {
+        A::JavaScript(_) => tl!("Run a JavaScript").to_owned(),
+        A::Uri(address) => of(tl!("Open a web link"), address),
+        A::Reset(fields) => of(tl!("Reset a form"), &fields.join(", ")),
+        A::Named(item) => of(tl!("Execute a menu item"), item),
+        A::GoTo(page) => of(tl!("Go to a page view"), &crate::i18n::fmt(tl!("page {n}"), &[("n", &(page + 1).to_string())])),
+        A::ShowHide { fields, hide: true } => of(tl!("Hide a field"), &fields.join(", ")),
+        A::ShowHide { fields, hide: false } => of(tl!("Show a field"), &fields.join(", ")),
+        A::Submit(address) => of(tl!("Submit a form"), address),
+        A::Other(kind) => kind.clone(),
+    }
+}
+
 /// The Special format's choice among the zip, phone, social security and mask formats.
 fn special_row(ui: &mut egui::Ui, idx: &mut usize) {
     let entries: Vec<Entry<usize>> = SPECIALS.iter().enumerate().map(|(i, s)| Entry::new(i, tl!(s))).collect();
@@ -196,6 +214,7 @@ pub(super) fn validate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
 pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     use halopdf_engine::FieldTrigger as T;
     let editing = d.editing.is_some();
+    Text::new(if editing { tl!("Edit Action") } else { tl!("Add an Action") }).show(ui);
     // Editing changes the script of one trigger's action: its trigger and kind stay.
     Stack::new().fill_width().enabled(!editing).show(ui, |ui, _| {
         let triggers: Vec<Entry<T>> = T::ALL.iter().map(|tr| Entry::new(*tr, tl!(tr.label()))).collect();
@@ -256,10 +275,10 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
                     let Some((tr, act)) = actions.get(*row) else { return ListRow::new("") };
                     let more = chained.iter().find(|(x, _)| x == tr).map_or(0, |(_, n)| *n);
                     let summary = if more == 0 {
-                        act.describe()
+                        described(act)
                     } else {
                         let then = crate::i18n::trn(crate::i18n::current(), more as u64, "then {n} more action", "then {n} more actions");
-                        format!("{}, {then}", act.describe())
+                        format!("{}, {then}", described(act))
                     };
                     let said = format!("{}: {summary}", tl!(tr.label()));
                     let delete = Label::from(crate::i18n::fmt(tl!("Delete {o}"), &[("o", tl!(tr.label()))]));
@@ -368,7 +387,7 @@ pub(super) fn calculate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
             let label = tl!("Simplified field notation:");
             let help = tl!("Field names with + - * / and parentheses; put \\ before spaces in names.");
             Field::new(tl!("Notation")).id_salt("calc-notation").help(Help::Text(help.into())).show(ui, |ui, _| {
-                TextField::new(label, Bind::bound(&mut *expr)).lines(2).placeholder("Price * Quantity").show(ui);
+                TextField::new(label, Bind::bound(&mut *expr)).lines(2).placeholder(tl!("Price * Quantity")).show(ui);
             });
         }
         Calculate::Custom(js) => custom_script(ui, js, refused),

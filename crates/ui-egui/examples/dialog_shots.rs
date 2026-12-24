@@ -203,10 +203,12 @@ fn certificate(h: &mut Shell) -> Result<(), String> {
     rows.into_iter().next().ok_or("the Signatures pane is empty")?.click();
     settle(h);
     let said = halopdf_ui_egui::i18n::t("Show certificate…").to_owned();
-    let link = |h: &Shell| h.query_all_by_role(Role::Link).find(|link| link.accesskit_node().label().is_some_and(|name| name == said)).map(|link| {
-        link.scroll_to_me();
-        link.rect().center()
-    });
+    let link = |h: &Shell| {
+        h.query_all_by_role(Role::Link).find(|link| link.accesskit_node().label().is_some_and(|name| name == said)).map(|link| {
+            link.scroll_to_me();
+            link.rect().center()
+        })
+    };
     link(h).ok_or("the signature shows no link to its certificate")?;
     settle(h);
     let at = link(h).ok_or("the link is gone")?;

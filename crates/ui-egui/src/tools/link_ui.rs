@@ -416,8 +416,7 @@ impl StackDialog for LinkPropsDialog {
     }
 
     fn show(&mut self, ui: &mut egui::Ui, _: &DialogStack) -> Option<DialogResult<Edit>> {
-        let (title, ok) =
-            if self.draft.index.is_some() { (tl!("Link Properties"), tl!("Apply")) } else { (tl!("Create Link"), tl!("Create")) };
+        let (title, ok) = if self.draft.index.is_some() { (tl!("Link Properties"), tl!("Apply")) } else { (tl!("Create Link"), tl!("Create")) };
         let ready = draft_ok(&self.draft);
         let LinkPropsDialog { draft, pages, open, colour_request, recent, .. } = self;
         let form = FormDialog::new(title.to_string(), Bind::bound(&mut *draft))

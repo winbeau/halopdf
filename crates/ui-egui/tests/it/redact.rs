@@ -778,7 +778,7 @@ fn redaction_properties_for_this_run_only_and_cancel() {
     let mut h = harness();
     assert!(h.execute("redact.properties"));
     h.run_steps(6);
-    h.get_by_label("Redaction mark appearance");
+    h.get_by_role_and_label(egui::accesskit::Role::Group, "Redaction mark appearance");
     // A colour row's name labels both its text and its swatch button.
     for row in ["Outline colour:", "Fill colour:", "Opacity:"] {
         assert!(h.get_all_by_label(row).count() > 0, "{row} is offered");

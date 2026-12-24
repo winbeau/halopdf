@@ -89,6 +89,10 @@ const NAMES: &[&str] = &[
     "Solarized Dark",
     "Studio",
     "report.pdf",
+    "signed.pdf",
+    "Command",
+    "URL",
+    "event.value",
     "agree",
     "city",
     "country",
@@ -125,6 +129,7 @@ fn harness() -> App {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "zh-hans").unwrap();
+        app.set_option(&egui::Context::default(), "author", "Ada Lovelace").unwrap();
         app.open_bytes(&egui::Context::default(), "report.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
         app
     });

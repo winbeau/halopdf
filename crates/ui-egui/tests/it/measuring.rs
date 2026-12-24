@@ -25,6 +25,7 @@ fn a_new_viewport_is_named_in_the_language_of_the_interface() {
     }
     let mut h = crate::support::apps::harness_pages(1);
     h.set_option("language", "zh-hans").unwrap();
+    h.run_steps(4);
     let ctx = h.ctx.clone();
     let page = h.state().session.save_bytes(h.state().views[0].id).unwrap().as_ref().clone();
     h.state_mut().open_bytes(&ctx, "plan.pdf", None, page).unwrap();

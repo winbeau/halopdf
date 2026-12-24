@@ -263,6 +263,7 @@ ribbon tab	Review	审阅
 	Show replace	显示替换
 	Replace with:	替换为：
 	Replace All	全部替换
+	Find Previous	查找上一个
 	All Classes	所有类别
 	Blackletter	哥特体
 	Decorative	装饰体
@@ -675,6 +676,12 @@ link	Color	颜色
 	Decipher Only	仅解密
 	Rev. {rev}: Signed by {name}	第 {rev} 版：由 {name} 签名
 	Signature validity unknown:	签名有效性未知：
+	Price * Quantity	单价 * 数量
+	page {n}	第 {n} 页
+	Top left corner	左上角
+	Top right corner	右上角
+	Bottom left corner	左下角
+	Bottom right corner	右下角
 	Rev. {rev}: Certified by {name}	第 {rev} 版：由 {name} 认证
 	Rev. {rev}: Signed by an unknown signer	第 {rev} 版：签名者未知
 	Rev. {rev}: Certified by an unknown signer	第 {rev} 版：认证者未知

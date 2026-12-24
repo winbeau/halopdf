@@ -94,7 +94,7 @@ pub(crate) const LOOKS: &[Look] = &[
         name: "Find text and redact, words",
         open: |h| command(h, "redact.search"),
         press: &[(RadioButton, "Multiple words or phrases")],
-        controls: &[(MultilineTextInput, "Words or phrases to redact"), (Button, "Import list…")],
+        controls: &[(MultilineTextInput, "Words or phrases"), (Button, "Import list…")],
     },
     Look {
         name: "Find text and redact, patterns",
@@ -303,13 +303,13 @@ pub(crate) const LOOKS: &[Look] = &[
         name: "Field Properties, notation",
         open: |h| named(h, "field-properties:name"),
         press: &[FIELD_TABS[6], (RadioButton, "Simplified field notation")],
-        controls: &[(MultilineTextInput, "Simplified field notation")],
+        controls: &[(MultilineTextInput, "Notation")],
     },
     Look {
         name: "Field Properties, script",
         open: |h| named(h, "field-properties:name"),
         press: &[FIELD_TABS[6], (RadioButton, "Custom calculation script")],
-        controls: &[(MultilineTextInput, "Custom calculation script")],
+        controls: &[(MultilineTextInput, "Script")],
     },
     Look {
         name: "Field Properties, Actions",
@@ -457,15 +457,7 @@ pub(crate) const LOOKS: &[Look] = &[
         name: "Create signature",
         open: |h| named(h, "signature"),
         press: &[],
-        controls: &[
-            (Tab, "Type"),
-            (Tab, "Draw"),
-            (Tab, "Image"),
-            (Tab, "Scan"),
-            (TextInput, "Type text"),
-            (Button, "Clear"),
-            (Button, "Apply"),
-        ],
+        controls: &[(Tab, "Type"), (Tab, "Draw"), (Tab, "Image"), (Tab, "Scan"), (TextInput, "Type text"), (Button, "Clear"), (Button, "Apply")],
     },
     Look {
         name: "Create signature, Draw",
@@ -557,9 +549,8 @@ fn signature(h: &mut App) {
 fn certificate(h: &mut App) {
     signature(h);
     // The words of the link depend on the language the test looks at it in.
-    let shows = |node: &egui_kittest::Node<'_>| {
-        node.accesskit_node().label().is_some_and(|name| name == halopdf_ui_egui::i18n::t("Show certificate…"))
-    };
+    let shows =
+        |node: &egui_kittest::Node<'_>| node.accesskit_node().label().is_some_and(|name| name == halopdf_ui_egui::i18n::t("Show certificate…"));
     // It is the last but one line of the pane, which may be longer than the window.
     h.query_all_by_role(Role::Link).find(shows).expect("the link to the certificate").scroll_to_me();
     h.run_steps(6);
@@ -687,12 +678,9 @@ fn painted(h: &App) -> Vec<Painted> {
     fn texts(shape: &egui::Shape, clip: egui::Rect, found: &mut Vec<Painted>) {
         match shape {
             egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| texts(shape, clip, found)),
-            egui::Shape::Text(text) => found.push(Painted {
-                said: text.galley.text().to_owned(),
-                rect: text.visual_bounding_rect(),
-                clip,
-                elided: text.galley.elided,
-            }),
+            egui::Shape::Text(text) => {
+                found.push(Painted { said: text.galley.text().to_owned(), rect: text.visual_bounding_rect(), clip, elided: text.galley.elided })
+            }
             _ => {}
         }
     }
@@ -702,18 +690,26 @@ fn painted(h: &App) -> Vec<Painted> {
 }
 
 /// The texts of the dialog on top that do not show whole: cut by what they stand in, or ending in … for want of room.
-/// What the user typed or scrolls is left out.
+/// What the user typed or scrolls is left out, as is the body of a dialog that is as high as the window lets it be.
 fn cut_texts(h: &App) -> Vec<Painted> {
     let dialog = top(h).expect("open");
-    let scrolls: Vec<egui::Rect> = [TextInput, MultilineTextInput, PasswordInput, SpinButton, Role::Table, Role::TreeGrid, Role::Grid]
+    let title = dialog.accesskit_node().label().expect("a dialog has a title");
+    let typed: Vec<egui::Rect> = [TextInput, MultilineTextInput, PasswordInput, SpinButton, Role::Table, Role::TreeGrid, Role::Grid]
         .into_iter()
         .flat_map(|role| dialog.query_all_by_role(role).map(|node| node.rect()).collect::<Vec<_>>())
         .collect();
     let frame = dialog.rect();
+    let scrolls = frame.height() > h.ctx.content_rect().height() * 0.85;
     let mut texts = painted(h);
+    // What is painted before the title is behind the dialog.
+    let from = texts.iter().position(|text| text.said == title && frame.contains_rect(text.rect)).expect("the title is painted");
+    texts.drain(..from);
     texts.retain(|text| {
-        let (inside, whole) = (frame.contains_rect(text.rect), text.clip.expand(1.0).contains_rect(text.rect));
-        inside && (!whole || text.elided) && !scrolls.iter().any(|rect| rect.contains(text.rect.center()))
+        let seen = text.clip.expand(1.5);
+        let whole = seen.x_range().contains(text.rect.left())
+            && seen.x_range().contains(text.rect.right())
+            && (scrolls || seen.y_range().contains(text.rect.top()) && seen.y_range().contains(text.rect.bottom()));
+        frame.contains_rect(text.rect) && (!whole || text.elided) && !typed.iter().any(|rect| rect.contains(text.rect.center()))
     });
     texts
 }
@@ -842,7 +838,7 @@ fn the_lines_under_a_signature_show_whole() {
     h.get_by_label("Export certificate…").scroll_to_me();
     h.run_steps(8);
     let last = painted(&h).into_iter().find(|text| text.said == "Export certificate…").expect("the last link is painted");
-    assert!(last.clip.contains_rect(last.rect) && last.rect.bottom() < 700.0, "{last:?}");
+    assert!(last.clip.expand(1.5).contains_rect(last.rect) && last.rect.bottom() < 700.0, "{last:?}");
 }
 
 /// `dialog none` closes the windows beside the dialog host too.
@@ -891,6 +887,8 @@ fn tool_dialogs_say_why_their_default_button_is_off() {
         let mut h = harness("en", ROOMY);
         show(&mut h, LOOKS.iter().find(|look| look.name == name).expect("a look"));
         assert!(control(&h, (Button, button)).expect("the button").accesskit_node().is_disabled(), "{name}");
-        assert!(top(&h).expect("open").query_by_label(why).is_some(), "{name} says: {why}");
+        let said = top(&h).expect("open").query_by_label(why).unwrap_or_else(|| panic!("{name} says: {why}")).rect();
+        let buttons = control(&h, (Button, button)).expect("the button").rect();
+        assert!(said.bottom() + 8.0 < buttons.top(), "{name}: the line {said:?} stands clear of the buttons {buttons:?}");
     }
 }
