@@ -9,12 +9,10 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-craft-xfdf = { path = "../../vendor/craft-libs/crates/xfdf", version = "0.1.0" }
 halopdf-cos = { workspace = true }
 halopdf-annot = { workspace = true }
 halopdf-forms = { workspace = true }
 halopdf-model = { workspace = true }
-craft-csv = { workspace = true }
 halopdf-xml = { workspace = true }
 base64 = "0.23"
 thiserror = { workspace = true }

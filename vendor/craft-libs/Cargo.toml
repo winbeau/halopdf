@@ -11,7 +11,6 @@ rust-version = "1.95"
 repository = "https://github.com/storytold/craft-libs"
 
 [workspace.dependencies]
-craft-xfdf = { path = "crates/xfdf" }
 acadrust = "=0.6.6"
 log = "0.4"
 # internal: add each crate here as `craft-<name> = { path = "crates/<name>" }`
@@ -35,7 +34,6 @@ craft-atomic = { path = "crates/atomic" }
 craft-codepage = { package = "halopdf-codepage", path = "../../crates/codepage" }
 craft-cms = { path = "crates/cms" }
 craft-color-ui = { path = "crates/color-ui" }
-craft-csv = { path = "crates/csv" }
 craft-browse = { path = "crates/browse" }
 craft = { path = "crates/craft" }
 craft-dialogs = { path = "crates/dialogs" }
@@ -44,7 +42,6 @@ craft-draw = { path = "crates/draw" }
 craft-font-catalog = { path = "crates/font-catalog" }
 craft-font-manager = { path = "crates/font-manager" }
 craft-font-store = { path = "crates/font-store" }
-craft-html = { path = "crates/html" }
 craft-fonts-build = { path = "crates/fonts-build" }
 # The HarfBuzz subsetter from storytold's HarfBuzz fork (branch rust-subset-15.0.0: HarfBuzz 15.0.0 plus rust/harfbuzz-subset-sys).
 harfbuzz-subset-sys = { git = "https://github.com/storytold/harfbuzz.git", rev = "f32ed1e548eaa8852bff47e49a90629a013a2faa" }
@@ -53,7 +50,6 @@ craft-i18n = { path = "crates/i18n" }
 craft-imaging = { path = "crates/imaging" }
 craft-jpeg = { path = "crates/jpeg" }
 craft-keymap = { path = "crates/keymap" }
-craft-markdown = { path = "crates/markdown" }
 # No default features: craft-audio turns on the craft-media modules each of its features needs.
 craft-media-testkit = { path = "crates/media-testkit" }
 craft-menu = { path = "crates/menu" }

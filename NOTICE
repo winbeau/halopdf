@@ -42,7 +42,8 @@ list (author, source, license) is in ATTRIBUTION.md.
   and crates/cmap/assets Adobe's CMap resources under BSD-3-Clause.
 - The office document crates of craft-libs (https://github.com/storytold/craft-libs), Copyright (c) 2026 ArtCraft Team and
   the craft-libs contributors, MIT OR Apache-2.0: DOCX, PPTX, RTF and their parts, taken into crates/docx, pptx, rtf,
-  drawingml, wordmodel, flow, math, opc, xml, zip and codepage. See licenses/craft-libs/LICENSE-MIT and LICENSE-APACHE.
+  drawingml, wordmodel, flow, math, opc, xml, zip and codepage, with its HTML and Markdown writers in crates/export and its
+  XFDF grammar and CSV quoting in crates/xfdf. See licenses/craft-libs/LICENSE-MIT and LICENSE-APACHE.
   The preset shape tables in crates/drawingml are by Nikita Rakitin (storytold/deckcraft pull request #650), from the
   formulas of ECMA-376; the equations in crates/math/tests/corpus were collected by shuff57 (equaSHion, craft-libs pull
   request #29). Both under the same terms.

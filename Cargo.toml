@@ -14,7 +14,6 @@ repository = "https://github.com/winbeau/halopdf"
 [workspace.dependencies]
 # The framework facade: every framework crate is reached through it (contract head); its features pick the crates.
 craft = { path = "vendor/craft-libs/crates/craft", version = "0.1.0", default-features = false }
-craft-markdown = { path = "vendor/craft-libs/crates/markdown", version = "0.1.0" }
 # Small, revision-bound UI drafts (MIT OR Apache-2.0, no dependencies); the existing engine remains the owner of PDF edits/history.
 edit-session = "1.0.0"
 # Shared frontend components; engines remain independent of egui.
@@ -40,7 +39,6 @@ craft-font-catalog = { path = "vendor/craft-libs/crates/font-catalog", version =
 # tree through craft-ui.
 craft-fonts-build = { path = "vendor/craft-libs/crates/fonts-build", version = "0.1.0" }
 craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "0.1.0", features = ["cos", "crypt", "filters", "fonts"] }
-craft-csv = { path = "vendor/craft-libs/crates/csv", version = "0.1.0" }
 craft-image-codecs = { path = "vendor/craft-libs/crates/image-codecs", version = "0.1.0" }
 craft-tiff = { path = "vendor/craft-libs/crates/tiff", version = "0.1.0" }
 craft-jpeg = { path = "vendor/craft-libs/crates/jpeg", version = "0.1.0" }

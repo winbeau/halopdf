@@ -11,11 +11,9 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-craft-markdown.workspace = true
 halopdf-rtf.workspace = true
 halopdf-wordmodel.workspace = true
 halopdf-docx.workspace = true
-craft-html = { path = "../../vendor/craft-libs/crates/html", version = "0.1.0" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 halopdf-pptx.workspace = true
 halopdf-xml.workspace = true

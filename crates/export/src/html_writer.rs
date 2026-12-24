@@ -1,4 +1,5 @@
-//! Portable standalone HTML document writer (no PDF layout, reading order, or export policy).
+//! A standalone HTML document written from paragraphs, headings, tables, pictures and page breaks. Layout and reading
+//! order are the caller's.
 
 /// Whether a character may appear in the output. XML 1.0 forbids the C0 controls other than tab,
 /// line feed and carriage return, and U+FFFE/U+FFFF.
@@ -51,7 +52,7 @@ pub enum HtmlBlock<'a> {
     PageBreak,
 }
 
-/// Base64 on one line (RFC 4648 section 4: `A-Za-z0-9+/`, padded with `=`).
+/// Base64 on one line (RFC 4648 section 4: `A-Za-z0-9+/`, padded with `=`). From MailCraft's `crates/mime`.
 pub fn base64(data: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let symbol = |n: u32| char::from(ALPHABET.get((n & 63) as usize).copied().unwrap_or(b'A'));

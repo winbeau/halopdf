@@ -1,13 +1,5 @@
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 //! Writing delimited text (CSV, TSV and their relatives): [`push_field`] writes one field, quoted when it has to be.
-//!
-//! Fields are text. Deciding how a value is written, the delimiter between fields and the line ends belong to the caller.
-//!
-//! ```
-//! let mut line = String::new();
-//! craft_csv::push_field(&mut line, "a;b", ';');
-//! assert_eq!(line, "\"a;b\"");
-//! ```
+//! How a value is written, the delimiter between fields and the line ends belong to the caller. From GridCraft.
 
 /// Whether a field must be quoted when written with `delim`: it holds the delimiter, a double
 /// quote or a line break.
@@ -18,7 +10,7 @@ fn needs_quotes(field: &str, delim: char) -> bool {
 /// Appends one field to `out`: as it is, or in double quotes with its quotes doubled when it
 /// holds the delimiter, a quote or a line break. Delimiters between fields and the line end
 /// (CRLF in RFC 4180) are the caller's.
-pub fn push_field(out: &mut String, field: &str, delim: char) {
+pub(crate) fn push_field(out: &mut String, field: &str, delim: char) {
     if !needs_quotes(field, delim) {
         out.push_str(field);
         return;
@@ -36,6 +28,13 @@ pub fn push_field(out: &mut String, field: &str, delim: char) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_with_the_delimiter_is_quoted() {
+        let mut line = String::new();
+        push_field(&mut line, "a;b", ';');
+        assert_eq!(line, "\"a;b\"");
+    }
 
     #[test]
     fn writing_quotes_only_what_needs_it() {

@@ -1,10 +1,13 @@
-//! Portable XFDF annotation and FDF grammar (no PDF COS document or annotation models).
+//! The grammar of XFDF annotations and of FDF, apart from any PDF document.
+//!
+//! Written for PdfCraft by Brandon Thomas, Marco Arnulfo, pkibiego, storybored379 and aiongg, and moved to craft-libs by
+//! Dylan M. Taylor.
 
 use std::fmt::Write as _;
 
-use craft_xml::esc_attr as esc;
+use halopdf_xml::esc_attr as esc;
 
-use crate::{check_form_xml_depth, el_text, parse_form_xml, xml_nesting_depth};
+use super::common::{check_form_xml_depth, parse_form_xml, xml_nesting_depth};
 
 /// XFDF's own namespace (ISO 19444-1).
 pub const XFDF_NS: &str = "http://ns.adobe.com/xfdf/";
@@ -129,21 +132,6 @@ fn parse_csv(list: &str) -> Vec<f64> {
     if v.iter().all(|x| x.is_finite()) { v } else { Vec::new() }
 }
 
-fn hex_color(c: &[f64]) -> Option<String> {
-    let rgb = match c.len() {
-        1 => [c[0]; 3],
-        3 => [c[0], c[1], c[2]],
-        4 => [(1.0 - c[0]) * (1.0 - c[3]), (1.0 - c[1]) * (1.0 - c[3]), (1.0 - c[2]) * (1.0 - c[3])],
-        _ => return None,
-    };
-    Some(format!(
-        "#{:02X}{:02X}{:02X}",
-        (rgb[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-        (rgb[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-        (rgb[2].clamp(0.0, 1.0) * 255.0).round() as u8
-    ))
-}
-
 /// Format XFDF 3.0 annotation formatting attributes into `attrs`.
 pub fn write_format_attrs(fmt: &AnnotFormat, is_free_text: bool, attrs: &mut String) {
     let list = |v: &[f64]| v.iter().map(|x| format_num(*x)).collect::<Vec<_>>().join(",");
@@ -218,7 +206,7 @@ pub fn write_format_attrs(fmt: &AnnotFormat, is_free_text: bool, attrs: &mut Str
 }
 
 /// Parse XFDF 3.0 annotation formatting attributes from an XML element.
-pub fn parse_format_attrs(node: &craft_xml::El) -> AnnotFormat {
+pub fn parse_format_attrs(node: &halopdf_xml::El) -> AnnotFormat {
     let num = |a: &str| node.attr(a).and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite());
     let style = node.attr("style").map(str::trim);
     let dashes = node.attr("dashes").map(parse_csv).filter(|v| !v.is_empty() && v.iter().all(|x| *x >= 0.0) && v.iter().any(|x| *x > 0.0));
@@ -305,18 +293,18 @@ pub fn rich_text_element(rc: &str) -> Option<String> {
 
 /// Recursively extract plain text from a `<contents-richtext>` element, a `\r`-separated line
 /// per paragraph or `<br>` (what `/Contents` gets when `<contents-richtext>` comes without
-/// `<contents>`). Unlike [`direct_text`], this walks descendant elements.
-pub fn rich_plain(node: &craft_xml::El) -> String {
-    fn walk(node: &craft_xml::El, out: &mut String) {
+/// `<contents>`). It walks descendant elements.
+pub fn rich_plain(node: &halopdf_xml::El) -> String {
+    fn walk(node: &halopdf_xml::El, out: &mut String) {
         for n in &node.children {
             match n {
-                craft_xml::Node::El(el) => {
+                halopdf_xml::Node::El(el) => {
                     if el.local() == "br" || (matches!(el.local(), "p" | "div" | "li") && !out.is_empty() && !out.ends_with('\r')) {
                         out.push('\r');
                     }
                     walk(el, out);
                 }
-                craft_xml::Node::Text(t) if !(t.trim().is_empty() && t.contains('\n')) => {
+                halopdf_xml::Node::Text(t) if !(t.trim().is_empty() && t.contains('\n')) => {
                     out.push_str(&t.replace("\r\n", "\r").replace('\n', "\r"));
                 }
                 _ => {}
@@ -330,7 +318,7 @@ pub fn rich_plain(node: &craft_xml::El) -> String {
 
 /// The one element `markup` (cut out of `rich`, a `<contents-richtext>`) as an XML
 /// document of its own: the namespaces it inherits from the XFDF around it are declared on it.
-pub fn standalone(el: &craft_xml::El, ns: &[(String, String)]) -> String {
+pub fn standalone(el: &halopdf_xml::El, ns: &[(String, String)]) -> String {
     let mut clone = (*el).clone();
     let markup = clone.to_xml();
     if let Some((_, uri)) = ns.iter().rfind(|(p, _)| p.is_empty())
@@ -359,7 +347,7 @@ pub fn is_xfdf_comments(text: &str) -> bool {
 }
 
 /// Every comment element of an XFDF text, in order (none when it is no XFDF).
-pub fn with_comment_nodes(text: &str, mut f: impl FnMut(&craft_xml::El)) {
+pub fn with_comment_nodes(text: &str, mut f: impl FnMut(&halopdf_xml::El)) {
     if check_form_xml_depth(text).is_err() {
         return;
     }
@@ -367,7 +355,7 @@ pub fn with_comment_nodes(text: &str, mut f: impl FnMut(&craft_xml::El)) {
     if root.local() != "xfdf" {
         return;
     }
-    let Some(annots) = root.child(craft_xml::Local("annots")) else { return };
+    let Some(annots) = root.child(halopdf_xml::Local("annots")) else { return };
     for node in annots.elements() {
         if SUBTYPES.iter().any(|(_, t)| *t == node.local().to_ascii_lowercase()) {
             f(node);
@@ -378,19 +366,6 @@ pub fn with_comment_nodes(text: &str, mut f: impl FnMut(&craft_xml::El)) {
 /// Whether an annotation dictionary key is skipped when exporting into FDF (ISO 32000-2 §12.7.8.3.4).
 pub fn fdf_annot_skip_key(key: &[u8], is_stamp: bool) -> bool {
     matches!(key, b"P" | b"Popup" | b"IRT" | b"Parent" | b"FS" | b"Sound") || (key == b"AP" && !is_stamp)
-}
-
-/// Format a colour attribute (` name="#RRGGBB"`) when `color` is 1, 3, or 4 components.
-pub fn format_color_attr(name: &str, color: &[f64], out: &mut String) {
-    if let Some(c) = hex_color(color) {
-        let _ = write!(out, " {name}=\"{c}\"");
-    }
-}
-
-/// Concatenate only the direct text children of `node`, without recursing into child elements
-/// (unlike [`rich_plain`]).
-pub fn direct_text(node: &craft_xml::El) -> String {
-    el_text(node)
 }
 
 #[cfg(test)]

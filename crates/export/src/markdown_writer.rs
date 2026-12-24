@@ -5,12 +5,14 @@
 // Extracted from PDFCraft's Markdown writer (Adrian), including the empty-run correction
 // by jonathanwxh-cell. The source remains shared here rather than copied into app adapters.
 
+mod escaping;
+
 const MAX_HEADING: u8 = 6;
 /// Largest span represented by a table cell, matching the supported pipe-table grid.
 pub const MAX_SPAN: usize = 63;
 
 fn md_text(s: &str) -> String {
-    crate::escaping::escape(s, true)
+    escaping::escape(s, true)
 }
 
 /// A table cell supplied by the caller's existing model, without a second table allocation.
@@ -223,6 +225,6 @@ mod writer_tests {
     fn control_filter_and_literal_punctuation_stay_explicit() {
         assert_eq!(paragraph(&[("\0\u{7f}\u{fffe}\u{ffff}\n\r\t#!&", false, false)]), "   \\#\\!\\&");
         // Ordinary export retains its existing newline/control policy and #/! behavior.
-        assert_eq!(crate::escaping::escape("\0\n#!\u{c}\u{e}&", false), "\0\n#!\\&");
+        assert_eq!(escaping::escape("\0\n#!\u{c}\u{e}&", false), "\0\n#!\\&");
     }
 }
