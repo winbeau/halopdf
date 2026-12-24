@@ -190,9 +190,12 @@ fn comments_package(with_ids: bool) -> Vec<u8> {
     package(body, &doc_rels, &[], &extra)
 }
 
+/// Pairs of an id and what it names.
+type Ids = Vec<(String, String)>;
+
 /// (paragraph id → durable id) from commentsIds, and (durable id → UTC date) from
 /// commentsExtensible, as written.
-fn written_ids(files: &BTreeMap<String, Vec<u8>>) -> (Vec<(String, String)>, Vec<(String, String)>) {
+fn written_ids(files: &BTreeMap<String, Vec<u8>>) -> (Ids, Ids) {
     let attr = |el: &str, name: &str| -> Option<String> { el.split(&format!("{name}=\"")).nth(1)?.split('"').next().map(str::to_string) };
     let ids = text(files, "word/commentsIds.xml")
         .split("<w16cid:commentId ")

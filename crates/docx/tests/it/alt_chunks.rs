@@ -69,7 +69,7 @@ fn a_chunk_comes_in_through_the_importer_where_it_stands() {
         seen.borrow_mut().push((c.content_type.to_string(), c.part.to_string(), c.bytes.to_vec()));
         Some(Document::from_text("Chunk one\nChunk two"))
     };
-    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import), ..Default::default() }).unwrap();
+    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import) }).unwrap();
     assert_eq!(body_lines(&d), ["Before", "Chunk one", "Chunk two", "After"]);
     assert_eq!(*seen.borrow(), [("application/xhtml+xml".to_string(), "word/afchunk.htm".to_string(), html.to_vec())]);
     // Without an importer the chunk is left out.
@@ -94,7 +94,7 @@ fn a_bookmark_opened_before_a_chunk_at_the_start_of_the_body_is_kept() {
     let body = format!(r#"<w:bookmarkStart w:id="0" w:name="Here"/>{CHUNK}<w:bookmarkEnd w:id="0"/>{}"#, p("After"));
     let bytes = package(&body, Some(("htm", "application/xhtml+xml", b"<p>Chunk</p>")));
     let import = |_: &AltChunk| Some(Document::from_text("Chunk"));
-    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import), ..Default::default() }).unwrap();
+    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import) }).unwrap();
     assert_eq!(body_lines(&d), ["Chunk", "After"]);
     let marks = d.bookmarks();
     assert_eq!(marks.len(), 1);
@@ -107,7 +107,7 @@ fn a_bookmark_opened_between_a_table_and_a_chunk_starts_the_chunk() {
     let body = format!(r#"{table}<w:bookmarkStart w:id="0" w:name="Here"/>{CHUNK}<w:bookmarkEnd w:id="0"/>{}"#, p("After"));
     let bytes = package(&body, Some(("htm", "application/xhtml+xml", b"<p>Chunk</p>")));
     let import = |_: &AltChunk| Some(Document::from_text("Chunk"));
-    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import), ..Default::default() }).unwrap();
+    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import) }).unwrap();
     let marks = d.bookmarks();
     assert_eq!(marks.len(), 1);
     assert_eq!((marks[0].1.path.clone(), marks[0].1.off), (halopdf_wordmodel::Path::top(1), 0), "not in the table's cell");
@@ -344,7 +344,7 @@ fn a_chunks_pictures_come_with_it() {
         d.body = vec![std::sync::Arc::new(Block::Para(para))];
         Some(d)
     };
-    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import), ..Default::default() }).unwrap();
+    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import) }).unwrap();
     let keys: Vec<String> = d
         .body
         .iter()
@@ -368,7 +368,7 @@ fn a_file_brings_in_a_bounded_number_of_chunks() {
         calls.set(calls.get() + 1);
         Some(Document::from_text("x"))
     };
-    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import), ..Default::default() }).unwrap();
+    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import) }).unwrap();
     assert_eq!(calls.get(), 256);
     assert_eq!(body_lines(&d).len(), 256);
 }
@@ -378,7 +378,7 @@ fn hostile_chunks_never_panic() {
     for (ext, ct, bytes) in [("docx", DOCX_MAIN, &b"PK\x03\x04 not a zip"[..]), ("htm", "text/html", b""), ("bin", "", b"\x00\xff")] {
         let bytes = package(&format!("{CHUNK}{CHUNK}{}", p("x")), Some((ext, ct, bytes)));
         let import = |_: &AltChunk| None;
-        let d = read_with(&bytes, &ReadOptions { chunks: Some(&import), ..Default::default() }).unwrap();
+        let d = read_with(&bytes, &ReadOptions { chunks: Some(&import) }).unwrap();
         assert_eq!(body_lines(&d), ["x"]);
     }
     // A chunk naming a missing part or another relationship type is left out.
@@ -466,6 +466,6 @@ fn a_part_a_chunk_could_not_read_is_listed_with_the_chunk() {
         d.skipped_parts = vec!["word/media/image1.png".to_string()];
         Some(d)
     };
-    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import), ..Default::default() }).unwrap();
+    let d = read_with(&bytes, &ReadOptions { chunks: Some(&import) }).unwrap();
     assert_eq!(d.skipped_parts, vec!["word/afchunk.htm > word/media/image1.png".to_string()]);
 }

@@ -223,7 +223,7 @@ fn thai_text_takes_the_complex_script_formatting_only_in_a_complex_script_run() 
         )
     };
     let cs_off = r#"<w:rStyle w:val="CsOff"/>"#;
-    let cases: Vec<(&str, String, String, (&str, f32, bool))> = vec![
+    let cases = [
         ("plain", defaults(""), run(""), latin),
         ("bidi language", defaults(""), run(r#"<w:lang w:val="th-TH" w:bidi="th-TH"/>"#), latin),
         ("hint", defaults(""), run(r#"<w:rFonts w:hint="cs"/>"#), latin),

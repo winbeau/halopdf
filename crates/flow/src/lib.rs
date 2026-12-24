@@ -1,6 +1,4 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
-// The code came from an app whose lints allow this.
-#![allow(clippy::type_complexity)]
 //! A small "flow" model every text format maps to and from: paragraphs with a kind (heading,
 //! quote, code…), list membership, alignment and formatted inline spans; tables of cells holding
 //! blocks. [`to_doc`] and [`from_doc`] convert between it and the full [`Document`].

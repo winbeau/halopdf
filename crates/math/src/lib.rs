@@ -1,6 +1,4 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
-// The code came from an app whose lints allow this.
-#![allow(clippy::type_complexity)]
 //! Equations: one tree and the syntaxes it is read from and written to.
 //!
 //! - [`math`]: the tree ([`MNode`], [`MRun`], an argument [`Arg`] is a `Vec<MNode>`), modelled on

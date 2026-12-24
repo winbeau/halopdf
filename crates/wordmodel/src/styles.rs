@@ -562,7 +562,7 @@ impl StyleSheet {
             quick: true,
             ..p_style()
         });
-        let heads: [(f32, f32, f32, Option<bool>, Rgb, &str); 9] = [
+        let heads = [
             (20.0, 18.0, 4.0, None, HEADING_BLUE, HEADING_FONT),
             (16.0, 8.0, 4.0, None, HEADING_BLUE, HEADING_FONT),
             (14.0, 8.0, 4.0, None, HEADING_BLUE, BODY_FONT),

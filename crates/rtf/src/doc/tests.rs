@@ -1,4 +1,3 @@
-#![allow(clippy::type_complexity)] // The tests came from an app whose lints allow this.
 use super::*;
 
 fn texts(f: &Flow) -> Vec<String> {
@@ -942,7 +941,7 @@ fn tracked_runs(doc: &Document) -> Vec<(String, Option<Stamp>, Option<Stamp>)> {
         .collect()
 }
 
-fn expected_tracked() -> Vec<(String, Option<(String, String)>, Option<(String, String)>)> {
+fn expected_tracked() -> Vec<(String, Option<Stamp>, Option<Stamp>)> {
     let a = Some(("Alice".to_string(), "2024-03-15T10:30:00Z".to_string()));
     let b = Some(("Bob".to_string(), "2025-01-02T08:05:00Z".to_string()));
     vec![

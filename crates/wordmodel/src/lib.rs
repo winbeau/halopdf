@@ -24,8 +24,6 @@
 //! (`MAX_TEXT_BOX_DEPTH`, [`BoxBudget`]) and math ([`math::MAX_DEPTH`], matrix sizes), group children, the length of
 //! alternative text, linked boxes and the depth of a walk ([`PARA_WALK_DEPTH`]).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
-// The code came from an app whose lints allow this.
-#![allow(clippy::type_complexity)]
 
 pub mod bidi;
 mod byte_store;

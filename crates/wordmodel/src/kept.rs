@@ -15,6 +15,9 @@ use crate::Paragraph;
 /// bound: past it, paragraphs are written from the model as before).
 pub const MAX_KEPT_BYTES: usize = 64 * 1024 * 1024;
 
+/// The start tags that open before a block, and how many close after it.
+pub type Wrap = (Vec<Arc<str>>, u32);
+
 /// The kept markup of a document (see the module docs).
 #[derive(Clone, Debug, Default)]
 pub struct Kept(Option<Arc<KeptXml>>);
@@ -34,17 +37,17 @@ pub struct KeptXml {
     /// Wrappers kept as read around paragraphs (sections): for a paragraph's fingerprint, the
     /// start tags opening before it and how many close after it. Only paragraphs that were the
     /// only one of their kind have them (a copy can't open a section twice).
-    pub wraps: HashMap<u64, (Vec<Arc<str>>, u32)>,
+    pub wraps: HashMap<u64, Wrap>,
     /// While reading: the same by paragraph `rev`, until [`Kept::seal`].
-    pub pending_wraps: HashMap<u64, (Vec<Arc<str>>, u32)>,
+    pub pending_wraps: HashMap<u64, Wrap>,
     /// The same for paragraphs with twins (an empty paragraph has many): by fingerprint and
     /// [`Paragraph::rev`], which stays while the paragraph does (a writer opens each once).
-    pub twin_wraps: HashMap<(u64, u64), (Vec<Arc<str>>, u32)>,
+    pub twin_wraps: HashMap<(u64, u64), Wrap>,
     /// The same wrappers around the body's tables, by [`table_fingerprint`] (tables that are
     /// the only one of their kind).
-    pub table_wraps: HashMap<u64, (Vec<Arc<str>>, u32)>,
+    pub table_wraps: HashMap<u64, Wrap>,
     /// While reading: those of the body's `n`th table, until `seal_kept`.
-    pub pending_table_wraps: Vec<(usize, (Vec<Arc<str>>, u32))>,
+    pub pending_table_wraps: Vec<(usize, Wrap)>,
     /// Indexes kept as read: by their first paragraph's fingerprint, how many top-level
     /// paragraphs they take, those paragraphs' fingerprint together ([`run_fingerprint`]),
     /// and the index's markup. Written as read while those paragraphs are all as read.
@@ -171,14 +174,14 @@ impl KeptXml {
             .all(|id| self.story_fps.get(&id).is_some_and(|fp| *fp == story_fingerprint(doc, id)))
     }
     /// The wrappers kept around table `t`, while it still is what was read.
-    pub fn table_wrap(&self, t: &crate::Table) -> Option<&(Vec<Arc<str>>, u32)> {
+    pub fn table_wrap(&self, t: &crate::Table) -> Option<&Wrap> {
         if self.table_wraps.is_empty() {
             return None;
         }
         self.table_wraps.get(&table_fingerprint(t))
     }
     /// The wrappers kept around paragraph `p`, while it still is what was read.
-    pub fn wrap(&self, p: &Paragraph) -> Option<&(Vec<Arc<str>>, u32)> {
+    pub fn wrap(&self, p: &Paragraph) -> Option<&Wrap> {
         if self.wraps.is_empty() && self.twin_wraps.is_empty() {
             return None;
         }
@@ -214,7 +217,7 @@ impl KeptXml {
         self.groups.get(&fingerprint(p)).copied()
     }
     /// Keep wrapper markup for the paragraph whose `rev` is `rev`, within the budget.
-    pub fn keep_pending_wrap(&mut self, rev: u64, wrap: (Vec<Arc<str>>, u32)) {
+    pub fn keep_pending_wrap(&mut self, rev: u64, wrap: Wrap) {
         let n: usize = wrap.0.iter().map(|t| t.len()).sum();
         if self.bytes.saturating_add(n) <= MAX_KEPT_BYTES {
             self.bytes += n;
@@ -222,7 +225,7 @@ impl KeptXml {
         }
     }
     /// Keep wrapper markup for the body's `n`th table, within the budget.
-    pub fn keep_pending_table_wrap(&mut self, n: usize, wrap: (Vec<Arc<str>>, u32)) {
+    pub fn keep_pending_table_wrap(&mut self, n: usize, wrap: Wrap) {
         let size: usize = wrap.0.iter().map(|t| t.len()).sum();
         if self.bytes.saturating_add(size) <= MAX_KEPT_BYTES {
             self.bytes += size;

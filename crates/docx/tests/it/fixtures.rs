@@ -4421,7 +4421,7 @@ fn hostile_vml_paths_stay_finite() {
 fn bidi_theme_slots_follow_the_theme_font_language() {
     let tnr = "Times New Roman";
     // (themeFontLang, a:cs, Arab entries present, run lang) → (majorBidi, minorBidi)
-    let cases: &[(Option<&str>, &str, bool, &str, [&str; 2])] = &[
+    let cases = [
         (None, "", true, "", [tnr, tnr]),
         (None, "Arial", true, r#"<w:lang w:bidi="ar-SA"/>"#, [tnr, tnr]),
         (Some(r#"w:val="en-US""#), "Arial", true, "", [tnr, tnr]),
@@ -5378,7 +5378,7 @@ fn extreme_raw_orders_share_one_map_across_parts_without_replaying_chunks() {
         calls.set(calls.get() + 1);
         Some(Document::from_text("Imported once"))
     };
-    let mut d = halopdf_docx::read_with(&bytes, &halopdf_docx::ReadOptions { chunks: Some(&importer), ..Default::default() }).unwrap();
+    let mut d = halopdf_docx::read_with(&bytes, &halopdf_docx::ReadOptions { chunks: Some(&importer) }).unwrap();
     assert_eq!(calls.get(), 1);
     let orders = |d: &Document| {
         let body: Vec<u32> = paras(d).iter().flat_map(|p| &p.objects).filter_map(|o| o.frame().map(|(_, _, f)| f.z)).collect();

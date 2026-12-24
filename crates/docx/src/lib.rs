@@ -25,8 +25,6 @@
 //! read. Equations go through `halopdf_math::omml`. Shape fills, lines, custom geometry and colours of DrawingML are
 //! partly read with this crate's own code rather than `halopdf-drawingml`'s.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
-// The code came from an app whose lints allow this.
-#![allow(clippy::type_complexity)]
 
 mod bibliography;
 mod chart_spec;
