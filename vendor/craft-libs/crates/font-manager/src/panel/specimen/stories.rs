@@ -7,7 +7,9 @@ use egui::Ui;
 use super::{FontSample, SampleFace};
 use crate::panel::faces::Owner;
 use crate::panel::fixtures::story_catalog;
-use crate::panel::samples::PANGRAM;
+
+/// A sentence with every letter.
+const PANGRAM: &str = "The quick brown fox jumps over the lazy dog";
 
 /// The sample size of the stories: the panel's default sample size in points.
 const POINTS: f32 = 24.0;

@@ -1,21 +1,12 @@
-//! Comment pins on a canvas, the thread popover and the composer.
-//!
-//! ```ignore
-//! let pins = CommentPins::new("Comment pins", &pins, "Ana").open(open).show(ui);
-//! if let Some(thread) = pins.opened { open = Some(thread) }
-//! ```
+//! The composer of a comment and the note popup.
 
-mod mention;
 pub(crate) mod note_popup;
-pub(crate) mod pins;
 pub(crate) mod popover;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use mention::{insert_mention, mention_matches, mention_query};
-pub use note_popup::{NOTE_POPUP_LIMITS, NoteDrafts, NotePopup, NotePopupMessage, NotePopupOutput, NoteReplyLook};
-pub use pins::{CommentPin, CommentPins, CommentPinsOutput, PinCluster, PinMove, cluster};
-pub use popover::{CommentComposer, CommentComposerOutput, ComposerClose, ComposerDraft, REACTIONS, ThreadPopover, ThreadPopoverOutput};
+pub use note_popup::{NOTE_POPUP_LIMITS, NoteDrafts, NotePopup, NotePopupMessage, NoteReplyLook};
+pub use popover::{CommentComposer, ComposerClose, ComposerDraft};
 
 craft_ui::words! {
     /// The thread popover's and composer's words, English by default.

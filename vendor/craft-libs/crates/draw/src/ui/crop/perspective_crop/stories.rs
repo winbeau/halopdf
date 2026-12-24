@@ -1,15 +1,12 @@
-//! Stories of the perspective crop quad, and of the Perspective Crop tool run live: with no quad a drag draws a box
-//! and four clicks place the corners; then the quad takes its own gestures, and Enter or Esc ends the crop.
+//! Stories of the perspective crop quad.
 
-use super::super::{PerspectiveCropTool, PerspectiveInput};
 use super::{CORNER, PerspectiveCropQuad, PerspectiveQuad};
-use craft_behavior::CanvasView;
 use craft_behavior::kurbo::{BezPath, Point, Rect as DocRect};
 use craft_ui::canvas::{CropShield, RasterSource as _};
 use craft_ui::contract::{Show as _, Validity};
 use craft_ui::runtime::env::Message;
 use craft_ui::testing::canvas_story::{OUTLINE, StoryDocument, StoryPicture, StoryShape, on_picture, paint_shapes};
-use craft_ui::testing::{Drive, Grip, StoryData, StoryHost, StoryOutput, ToolStory, story, tool_story};
+use craft_ui::testing::{Drive, Grip, StoryData, StoryOutput, story};
 use egui::{Color32, Ui};
 
 /// A skewed page marked from corner to corner: a quad that can be committed.
@@ -70,27 +67,5 @@ fn bent_page(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
             _ => Validity::Ok,
         });
         PerspectiveCropQuad::new("Perspective crop", bind).show_at(ui, at).edit
-    })
-}
-
-/// The tool from no quad over the page. The quad is the story's document: the tool keeps it as its own and follows
-/// the document when Reset puts it back; Enter or Esc on the quad ends the crop, which clears it.
-#[story(PerspectiveCropQuad<'static>, covers = [], drive = Drive::Never)]
-fn drawing_a_quad(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let picture = paper();
-    let body = |ui: &mut Ui, at: egui::Rect, _: &CanvasView, tool: &mut PerspectiveCropTool, quad: &mut PerspectiveQuad, host: &StoryHost| {
-        if *tool.quad() != *quad {
-            tool.set(*quad);
-        }
-        let shown = tool.pass(PerspectiveInput::default()).show_quad(ui, at);
-        if shown.apply || shown.discard {
-            tool.clear();
-        }
-        let _ = host.run(ui, &mut tool.pass(PerspectiveInput::default()));
-    };
-    tool_story(ui, data, ToolStory::new("Document", &picture), PerspectiveCropTool::new, None, body, |run| {
-        let _ = run.tool.take_events();
-        *run.document = *run.tool.quad();
-        StoryOutput::default()
     })
 }

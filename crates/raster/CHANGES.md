@@ -96,6 +96,22 @@ D50/equal-energy neutral and chromatic oracles, D65 identity, and direct/Indexed
 consistency (including an asymmetric chromatic Range), and zero/overflowing
 cone-response fallback.
 
+## vello_cpu
+
+`crates/raster` draws with the official [vello_cpu](https://github.com/linebender/vello) 0.5. Until December 2026 it used a
+copy of 0.0.8 with five patches (vello_common and vello_cpu in `vendor/`, last in commit `57f3834f`). Where each went:
+
+| Patch | Now |
+|---|---|
+| Intersecting clips starts at the first row both paths have | In vello_common since 0.1 |
+| A gray under the Color blend mode is not drawn black ([vello#2000](https://github.com/linebender/vello/pull/2000)) | In vello_cpu since 0.4; test `nonseparable_gray` |
+| A page keeps to a budget of coverage, and says so when content was left out | `Canvas` in `canvas.rs`, which works the coverage out before vello_cpu sees the path; tests in `canvas.rs` and `coverage_budget.rs` |
+| A stroke whose outline kurbo gives a NaN is stroked again with its nearly straight curves as lines (#4907) | `expand_stroke` in `canvas.rs`; tests there and `stroke_degenerate_cubic` |
+| The same for a cubic whose second control point is its end point | `expand_stroke`; tests there and `stroke_zero_end_tangent` |
+
+`Canvas` also cuts the page into cells, for what 0.5 does worse than 0.0.8 (small layers on a wide page, the place of an image's
+samples), and keeps points off the side of a cell, where 0.5 can fail; the comments in `canvas.rs` say why.
+
 ## Clipping-only text reporting (#3109 / #3116)
 
 `hayro-interpret/src/interpret/text.rs` reports mode 7 glyphs after installing their

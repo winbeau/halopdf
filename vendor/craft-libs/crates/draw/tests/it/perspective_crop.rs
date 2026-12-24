@@ -5,12 +5,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use craft_behavior::CanvasView;
-use craft_behavior::geometry::Constraint;
 use craft_behavior::kurbo::{Point, Rect as DocRect, Size};
-use craft_draw::ui::crop::{
-    CropDocKey, PerspectiveCropEvent, PerspectiveCropQuad, PerspectiveCropTool, PerspectiveInput, grid_lines, grid_steps, is_valid,
-};
-use craft_ui::canvas::{Canvas, ToolHost, tool_pass};
+use craft_draw::ui::crop::{PerspectiveCropQuad, grid_lines, grid_steps, is_valid};
+use craft_ui::canvas::Canvas;
 use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
 use craft_ui::runtime::access::Role;
 use craft_ui::testing::{Fixture, trial};
@@ -19,7 +16,6 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
 const SIZE: Size = Size::new(400.0, 300.0);
 const SHIFT: Modifiers = Modifiers { shift: true, ..Modifiers::NONE };
 const ALT: Modifiers = Modifiers { alt: true, ..Modifiers::NONE };
-const BOTH: Modifiers = Modifiers { shift: true, alt: true, ..Modifiers::NONE };
 /// The bounds of the bounded quad, around the upright quad of the trials.
 const BOUNDS: DocRect = DocRect::new(60.0, 50.0, 340.0, 240.0);
 
@@ -50,51 +46,35 @@ fn drag_on(fixture: &mut Fixture, from: (f64, f64), to: (f64, f64), first: Modif
     fixture.frame(Vec::new());
 }
 
-/// The tool on a canvas showing its quad, driven by pointer events.
+/// The quad on a canvas, driven by pointer events.
 struct Rig {
     fixture: Fixture,
-    tool: Rc<RefCell<PerspectiveCropTool>>,
-    /// The active document the pass is given; `None` keys nothing.
-    document: Rc<Cell<Option<CropDocKey>>>,
-    /// Whether the quad reported `apply` in any frame since the last [`Rig::applied`].
+    quad: Rc<RefCell<Option<[Point; 4]>>>,
+    /// Whether the quad reported `apply` in any frame since the last [`Rig::enter_applies`].
     apply: Rc<Cell<bool>>,
 }
 
 impl Rig {
     fn new() -> Self {
-        let tool = Rc::new(RefCell::new(PerspectiveCropTool::new()));
-        let document = Rc::new(Cell::new(None));
+        let quad = Rc::new(RefCell::new(None));
         let apply = Rc::new(Cell::new(false));
-        let (shown, active, applied) = (Rc::clone(&tool), Rc::clone(&document), Rc::clone(&apply));
+        let (shown, applied) = (Rc::clone(&quad), Rc::clone(&apply));
         let mut fixture = Fixture::new(move |ui| {
-            let mut tool = shown.borrow_mut();
             let room = ui.available_rect_before_wrap();
             let view = CanvasView::new(room, Point::new(200.0, 150.0), 1.0);
-            let input = PerspectiveInput { document: active.get(), ..Default::default() };
-            let mut pass = tool.pass(input);
             let _ = Canvas::new("Document").document(SIZE).view(view).show(ui, |ui, body| {
-                let output = pass.show_quad(ui, body.rect);
+                let mut quad = shown.borrow_mut();
+                let output = PerspectiveCropQuad::new("Perspective crop", Bind::bound(&mut *quad)).show_at(ui, body.rect);
                 applied.set(applied.get() || output.apply);
-                if let Some(canvas) = tool_pass(&body.env) {
-                    let _ = ToolHost::new().run(ui, &canvas, &mut pass);
-                }
             });
         });
         fixture.settle();
-        Rig { fixture, tool, document, apply }
-    }
-
-    /// The screen point of document point `(x, y)`: the view shows (200, 150) at the canvas's centre.
-    fn at(&self, x: f64, y: f64) -> Pos2 {
-        screen(&self.fixture, x, y)
-    }
-
-    fn button(&mut self, at: Pos2, pressed: bool, modifiers: Modifiers) {
-        button(&mut self.fixture, at, pressed, modifiers);
+        Rig { fixture, quad, apply }
     }
 
     /// A drag over four moves; the last move and the release hold `last`, the others `first`.
     fn drag_with(&mut self, from: (f64, f64), to: (f64, f64), first: Modifiers, last: Modifiers) {
+        self.fixture.frame(Vec::new());
         drag_on(&mut self.fixture, from, to, first, last);
     }
 
@@ -103,36 +83,20 @@ impl Rig {
     }
 
     fn click(&mut self, at: (f64, f64)) {
-        let at = self.at(at.0, at.1);
+        let at = screen(&self.fixture, at.0, at.1);
         self.fixture.hold(Modifiers::NONE);
         self.fixture.frame(vec![Event::PointerMoved(at)]);
-        self.button(at, true, Modifiers::NONE);
-        self.button(at, false, Modifiers::NONE);
+        button(&mut self.fixture, at, true, Modifiers::NONE);
+        button(&mut self.fixture, at, false, Modifiers::NONE);
         self.fixture.frame(Vec::new());
     }
 
-    /// Moves the pointer to document point `(x, y)` and whether a painted path has a point at it: the preview
-    /// outline's last corner sits at the pointer.
-    fn preview_reaches(&mut self, (x, y): (f64, f64)) -> bool {
-        let pointer = self.at(x, y);
-        self.fixture.frame(vec![Event::PointerMoved(pointer)]);
-        let shapes = self.fixture.frame_shapes();
-        shapes.iter().any(|shape| match shape {
-            egui::Shape::Path(path) => path.points.iter().any(|p| (*p - pointer).length() < 0.5),
-            _ => false,
-        })
-    }
-
     fn set(&self, quad: [(f64, f64); 4]) {
-        self.tool.borrow_mut().set(Some(quad.map(|(x, y)| Point::new(x, y))));
+        *self.quad.borrow_mut() = Some(quad.map(|(x, y)| Point::new(x, y)));
     }
 
     fn quad(&self) -> Option<[Point; 4]> {
-        *self.tool.borrow().quad()
-    }
-
-    fn placing(&self) -> usize {
-        self.tool.borrow().placing()
+        *self.quad.borrow()
     }
 
     /// Presses Enter and whether the quad applied.
@@ -147,11 +111,6 @@ impl Rig {
 
 fn near(got: Option<[Point; 4]>, want: [(f64, f64); 4]) -> bool {
     got.is_some_and(|q| q.iter().zip(want).all(|(p, (x, y))| (p.x - x).abs() < 1e-3 && (p.y - y).abs() < 1e-3))
-}
-
-fn rectangle((a, b): (Point, Point)) -> [(f64, f64); 4] {
-    let (x0, y0, x1, y1) = (a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y));
-    [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 }
 
 /// The quad alone on a canvas, kept inside [`BOUNDS`], starting at `start`; and its value.
@@ -201,40 +160,8 @@ fn grid_lines_meet_at_the_quads_vanishing_points() {
 }
 
 #[trial]
-fn perspective_box_and_corner_modifiers_and_clicks() {
+fn corner_drags_with_modifiers_and_clicks() {
     let mut rig = Rig::new();
-
-    // A box drag follows the shared marquee rule: Shift squares it, Alt draws it from the press, both do both.
-    let (press, to) = ((100.0, 80.0), (200.0, 150.0));
-    for (mods, square, centre) in [(Modifiers::NONE, false, false), (SHIFT, true, false), (ALT, false, true), (BOTH, true, true)] {
-        rig.tool.borrow_mut().clear();
-        rig.drag(press, to, mods);
-        let want = rectangle(Constraint::Free.corners(Point::new(press.0, press.1), Point::new(to.0, to.1), square, centre));
-        assert!(near(rig.quad(), want), "box with {mods:?}: {:?} vs {want:?}", rig.quad());
-    }
-
-    // A drag that makes no box keeps the clicks; one that makes a box clears them.
-    rig.tool.borrow_mut().clear();
-    rig.click((100.0, 50.0));
-    rig.click((300.0, 200.0));
-    assert_eq!(rig.placing(), 2);
-    assert!(rig.preview_reaches((250.0, 120.0)), "after two clicks the preview's last corner sits at the pointer");
-    rig.drag((50.0, 250.0), (200.0, 250.0), Modifiers::NONE);
-    assert!(rig.quad().is_none() && rig.placing() == 2, "a flat drag leaves no quad and keeps the clicks");
-    rig.click((300.0, 50.0));
-    assert_eq!(rig.placing(), 3);
-    assert!(rig.preview_reaches((120.0, 180.0)), "after three clicks the preview's last corner sits at the pointer");
-    rig.click((100.0, 200.0));
-    assert!(
-        near(rig.quad(), [(100.0, 50.0), (300.0, 50.0), (300.0, 200.0), (100.0, 200.0)]),
-        "the fourth click puts the corners in order: {:?}",
-        rig.quad()
-    );
-    assert_eq!(rig.placing(), 0);
-    rig.tool.borrow_mut().clear();
-    rig.click((100.0, 50.0));
-    rig.drag((20.0, 20.0), (120.0, 120.0), Modifiers::NONE);
-    assert!(rig.quad().is_some() && rig.placing() == 0, "a box drag clears the clicks");
 
     // Corner drags on an upright quad.
     let upright = [(100.0, 80.0), (300.0, 80.0), (300.0, 220.0), (100.0, 220.0)];
@@ -338,31 +265,4 @@ fn a_bounded_quad_stays_inside_its_bounds_whatever_moves_it() {
     }
     let pushed = value(&quad);
     assert!(inside(&pushed) && on_right_edge(pushed[2].x), "a corner nudged out stops at the edge: {pushed:?}");
-}
-
-#[trial]
-fn a_session_starts_once_and_a_document_switch_discards_it() {
-    let mut rig = Rig::new();
-    let (first, second) = (CropDocKey::new(1), CropDocKey::new(2));
-    rig.document.set(Some(first));
-    rig.fixture.frame(Vec::new());
-    let started = |events: &[PerspectiveCropEvent]| events.iter().filter(|event| matches!(event, PerspectiveCropEvent::Started)).count();
-
-    rig.click((100.0, 50.0));
-    rig.click((300.0, 200.0));
-    let events = rig.tool.borrow_mut().take_events();
-    assert_eq!(started(&events), 1, "the first click starts the session, the second does not: {events:?}");
-    assert!(rig.tool.borrow().pending(), "clicked corners are pending");
-
-    rig.document.set(Some(second));
-    rig.fixture.frame(Vec::new());
-    let events = rig.tool.borrow_mut().take_events();
-    assert!(events.contains(&PerspectiveCropEvent::Discard(first)), "switching documents drops the clicks of the first: {events:?}");
-    assert!(!rig.tool.borrow().pending() && rig.placing() == 0, "nothing is left pending");
-
-    rig.drag((20.0, 20.0), (120.0, 120.0), Modifiers::NONE);
-    let events = rig.tool.borrow_mut().take_events();
-    assert_eq!(started(&events), 1, "a box drag on the new document starts a new session: {events:?}");
-    rig.fixture.frame(Vec::new());
-    assert!(rig.tool.borrow_mut().take_events().is_empty(), "the same document keeps its quad");
 }

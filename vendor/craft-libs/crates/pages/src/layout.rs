@@ -66,11 +66,6 @@ pub enum PageDisplay {
     Columns,
 }
 
-impl PageDisplay {
-    /// The order the View menu, a rail button and Preferences list them.
-    pub const ORDER: [PageDisplay; 3] = [PageDisplay::Single, PageDisplay::TwoUp, PageDisplay::Columns];
-}
-
 /// The fit modes. A fit recomputes the zoom whenever the viewport or the pages change; a zoom the
 /// user sets is [`Fit::None`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

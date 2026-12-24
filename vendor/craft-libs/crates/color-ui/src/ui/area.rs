@@ -11,7 +11,7 @@ use craft_ui::primitives::ContentPainterCx;
 use craft_ui::runtime::env::Label;
 use craft_ui::style::{ComponentStyle, StyleCx};
 use craft_ui::value_drag::{PointMark, PointPicker};
-use egui::{Mesh, Pos2, Rect, Vec2, pos2};
+use egui::{Mesh, Rect, Vec2, pos2};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -87,23 +87,6 @@ impl<'a> ColorArea<'a> {
 
     fn levels(&self) -> Option<usize> {
         self.quantize.map(|levels| levels.max(2))
-    }
-
-    /// The values the pointer at `at` picks in `rect`: the picker's own point-to-value mapping, then the settle and
-    /// quantise steps. `ColorHud` drives it with the host's pointer.
-    pub(crate) fn value_at(&self, rect: Rect, values: &ModelValues, at: Pos2) -> ModelValues {
-        let mut mine = *values;
-        if let Some(point) = self.picker(Some(values), false).value_at(rect, at) {
-            self.settle_into(&mut mine, point.map(Some));
-        }
-        mine
-    }
-
-    /// Where `values` stands in `rect`: the picker's own value-to-point mapping.
-    pub(crate) fn point_in(&self, rect: Rect, values: &ModelValues) -> Pos2 {
-        let [across, down] = self.channels();
-        let picker = self.picker(Some(values), false);
-        picker.position([values.values[across], values.values[down]].map(f64::from), picker.plot(rect))
     }
 
     /// Writes the area's two components from `point` (an axis that is `None` stays) onto `mine`, settled on the

@@ -9,8 +9,8 @@ use craft_ui::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, story};
 use egui::Ui;
 use kurbo::{Point, Rect, Vec2};
 
-use super::{AnnotateCommand, AnnotateIcons, AnnotateTool, AnnotationOverlay, AnnotationToolbar, BodyPaint};
-use crate::annotate::{Annotation, AnnotationEdit, AnnotationGroup, AnnotationId, AnnotationKind, AnnotationTool, HandleRule};
+use super::{AnnotateTool, AnnotationOverlay, BodyPaint};
+use crate::annotate::{Annotation, AnnotationEdit, AnnotationId, AnnotationKind, AnnotationTool, HandleRule};
 
 fn annotation(id: u64, kind: AnnotationKind, rect: Rect) -> Annotation {
     Annotation {
@@ -61,57 +61,8 @@ fn on_canvas(ui: &mut Ui, mut body: impl FnMut(&mut Ui, egui::Rect)) -> egui::Re
     room
 }
 
-#[story(AnnotationToolbar<'static>, covers = [], drive = Drive::Never)]
-fn toolbar(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let mut tool = AnnotateTool::new(AnnotationTool::Select, 0);
-    AnnotationToolbar::new(&mut tool).show(ui);
-    StoryOutput::default()
-}
-
-/// A group's button shows the tool last used from its flyout.
-#[story(AnnotationToolbar<'static>, covers = [], drive = Drive::Never)]
-fn toolbar_flyout_tool(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let mut tool = AnnotateTool::new(AnnotationTool::Draw(AnnotationKind::Oval), 0);
-    AnnotationToolbar::new(&mut tool).show(ui);
-    StoryOutput::default()
-}
-
-/// Highlight is active: the colour well shows the highlight colour and the width field is off.
-#[story(AnnotationToolbar<'static>, covers = [], drive = Drive::Never)]
-fn toolbar_highlight(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let mut tool = AnnotateTool::new(AnnotationTool::Draw(AnnotationKind::Highlight), 0);
-    AnnotationToolbar::new(&mut tool).show(ui);
-    StoryOutput::default()
-}
-
-/// The glyphs an app supplies for some tools, in place of the framework's.
-fn app_icon_set() -> AnnotateIcons {
-    AnnotateIcons::new()
-        .with(AnnotateCommand::Note, "text")
-        .with(AnnotateCommand::Highlight, "pen_tool")
-        .with(AnnotateCommand::FreehandHighlight, "pencil")
-        .with(AnnotateCommand::Ink, "brush")
-}
-
-/// Gives every toolbar command its state with the app's icons, as an app's `FrameInput.commands` does.
-fn supply_app_icons(fixture: &mut Fixture) {
-    let icons = app_icon_set();
-    let tools = std::iter::once(AnnotationTool::Select).chain(AnnotationGroup::ALL.iter().flat_map(|group| group.tools().iter().copied()));
-    for command in tools.map(AnnotateCommand::of) {
-        fixture.command_state(command, command.state(&icons));
-    }
-    fixture.frame(Vec::new());
-}
-
 /// The toolbar with the app's glyphs for Note, Highlight, Freehand-Highlight and Draw, beside the framework's for the
 /// rest, so the two sets can be compared.
-
-#[story(AnnotationToolbar<'static>, covers = [], drive = Drive::Custom(supply_app_icons))]
-fn app_icons(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let mut tool = AnnotateTool::new(AnnotationTool::Select, 0);
-    AnnotationToolbar::new(&mut tool).show(ui);
-    StoryOutput::default()
-}
 
 /// A box, a line, ink, a text markup and a note; the box, the line and the markup are selected.
 #[story(AnnotationOverlay<'static>, covers = [Default], drive = Drive::Never)]
