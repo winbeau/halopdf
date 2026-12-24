@@ -31,8 +31,8 @@ pub struct TextBlock {
     pub reflow_text: String,
     /// Byte ranges in `editor_text` and their source line indexes.
     pub spans: Vec<(std::ops::Range<usize>, usize)>,
-    /// Byte ranges of `editor_text` that are underlined or struck through, in order: only lines this app drew are
-    /// known ([`Decor`]).
+    /// Byte ranges of `editor_text` that are underlined or struck through, in order: by lines this app drew,
+    /// and by others that can hardly be anything else ([`Decor`]).
     pub decor: Vec<(std::ops::Range<usize>, Decor)>,
     /// Where in `editor_text` the line breaks are that only go on to the next row, as wrapped text does (byte offsets): the
     /// paragraph a reader sees doesn't end there.

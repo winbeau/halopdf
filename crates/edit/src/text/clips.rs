@@ -456,7 +456,7 @@ impl Stretch {
     /// `ops` as they are run from the state `ts`.
     fn read(doc: &Document, ops: Vec<Op>, resources: &Dict, ts: Ts) -> Result<Stretch, EditError> {
         let ctm = ts.ctm;
-        let lines = decor::marks(&ops).iter().flat_map(|mark| mark.boxes()).map(|r| ctm.bbox(r)).collect();
+        let lines = decor::drawn(&ops).iter().flat_map(|mark| mark.boxes()).map(|r| ctm.bbox(r)).collect();
         let mut carry = Carry { ts, ..Carry::new() };
         let shown = interpret(doc, &ops, resources, &mut HashMap::new(), &mut carry, None, None)?;
         Ok(Stretch { ops, shown, lines })
