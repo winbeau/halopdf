@@ -1,25 +1,11 @@
+# craft-svg
 
-### Simple stylesheet compatibility subset
+The bounded SVG parser HaloPDF draws its icons and pointer art with.
 
-`simple_css` preserves EffectCraft's compound tag/class/id stylesheet grammar and indexed
-matching budget, rather than substituting the richer selector semantics of the cascade `tree` follows references with.
-Property values remain text; color precision, path-prefix behavior and geometry policy
-stay with the importer. Call `parse` for each sheet, then `StyleSheet::index`; discard the
-sheet after a parse error and reject the import when its matching-work callback refuses.
+- `sniff`, `svgz`: whether a file is gzip-compressed SVG, and its text (UTF-8, UTF-16, ISO 8859-1).
+- `guard`, `preflight`: the checks on the text before a parser sees it: nesting, entities, attributes.
+- `tree` (feature `tree-core`): usvg behind these checks; `tree::draw` (feature `draw`) draws the
+  parsed tree with resvg and tiny-skia.
 
-The parser/matcher and structural tests were ported from EffectCraft
-`60e2cbbbe3d73c0a9074c25a1a615ccfec18721c`, originally by FredApps. Nested at-rule skipping
-and its regression test preserve NetterSilver's
-`10e173c0e49696ad335e3da8a069889c089b09a6`; both contributors retain primary Git authorship
-for their respective port commits. Source and destination use MIT OR Apache-2.0.
-The shared adapter adds an aggregate 64 MiB stylesheet-text limit and idempotent indexing.
-
-### Transform compatibility
-`transform_compat::parse_transform` preserves EffectCraft transform-list recovery and exact composition. It retains six numeric arguments per operation; scanning is not time/byte capped and matrix overflow behavior is unchanged. Source: Brandon Thomas, EffectCraft94e1c86d89a866771f80ad1610afda9aa12e85d8; bounded safe argument matching by Altynzhan Karybai,4035d181329e847d7a57bf3d059502ea2c91b560.
-
-### Document and CSS style compatibility
-
-`doc_style` preserves EffectCraft's presentation-attribute + stylesheet + inline-`style`
-cascade, unit/percentage length resolution, `PaintRef`/`resolve_paint`, and
-`viewBox`/`preserveAspectRatio` transform helpers while leaving scene-graph mapping
-with the importer. Note that `doc_style::length()` treats unknown units as `px` (`_ => v`).
+Input is treated as hostile: every size, count and depth is bounded, and a file past a bound is an
+error.

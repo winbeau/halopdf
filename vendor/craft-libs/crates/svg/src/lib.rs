@@ -2,11 +2,9 @@
 //!
 //! - [`sniff`]: is this an SVG, or a gzip-compressed one (SVGZ)?
 //! - [`svgz`]: SVG text from the bytes of a file: SVGZ unpacked within a byte limit, UTF-8,
-//!   UTF-16 and ISO 8859-1 decoded; and SVGZ compression.
+//!   UTF-16 and ISO 8859-1 decoded.
 //! - [`guard`]: checks on the text before any XML reader or SVG converter sees it: how deep the
 //!   elements nest, and what the document type's entities expand to.
-//! - [`color`]: CSS colours.
-//! - [`mod@write`]: a writer for SVG documents, their path data and numbers.
 //! - `tree` (feature `tree-core`): the full parser. usvg at the one version the Craft apps share,
 //!   re-exported, behind an entry point that runs the checks above before it parses.
 //!
@@ -17,25 +15,9 @@
 
 #[cfg(feature = "tree-core")]
 mod cascade;
-pub mod color;
-pub mod drawing_write;
 pub mod guard;
-pub mod neutral_document;
-pub mod path_data;
 pub mod preflight;
 pub mod sniff;
 pub mod svgz;
 #[cfg(feature = "tree-core")]
 pub mod tree;
-pub mod write;
-
-/// Prefix-preserving kurbo path compatibility for legacy SVG importers.
-pub mod prefix_path;
-/// Compatibility CSS subset for simple SVG importers.
-pub mod simple_css;
-
-/// Prefix-preserving SVG transform-list compatibility.
-pub mod transform_compat;
-
-/// Compatibility SVG document/CSS interpretation helpers (style cascade, lengths, paints, viewBox).
-pub mod doc_style;

@@ -10,19 +10,9 @@ repository.workspace = true
 [lints]
 workspace = true
 
-# Files of other crates that this crate's build or tests read. CI selects this crate's tests
-# when one of them changes (craft-common-actions' select-platforms).
-[package.metadata.craft]
-reads = [
-    "crates/ui-contract/tests/fonts/NotoSans-test.ttf",
-]
-
 [dependencies]
-craft-xml = { workspace = true }
-quick-xml = { version = "0.41", default-features = false }
 # SVGZ (gzip), pure-Rust backend.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-kurbo = { workspace = true }
 roxmltree = "0.21.2"
 thiserror = { workspace = true }
 # The full SVG parser (Apache-2.0 OR MIT). The one version every Craft app uses: apps depend on
@@ -39,7 +29,3 @@ tree-core = ["dep:usvg"]
 # Bounded drawing of a parsed tree through the matching resvg/tiny-skia versions, without text or
 # raster images (`tree::draw::render`, `render_node`, the `resvg` and `tiny_skia` re-exports).
 draw = ["tree-core", "dep:resvg"]
-
-[dev-dependencies]
-# Already resolved in the workspace; test-only Cargo.lock edge inspection.
-toml = "=1.1.8"

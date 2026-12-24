@@ -29,9 +29,7 @@ pub use usvg;
 use crate::cascade::{MAX_CSS_SELECTOR_CHECKS, StyleMap, computed_style, parse_stylesheets};
 use crate::{guard, svgz};
 
-pub mod document;
 pub mod draw;
-pub mod primitive;
 
 /// What one import may use. The defaults suit a desktop app that parses on a thread with a
 /// large stack (see the module text).
@@ -140,24 +138,6 @@ pub fn parse_text(svg: &str, limits: &Limits, options: &usvg::Options<'_>) -> Re
     preflight(svg, limits)?.parse(options)
 }
 
-/// Read the root SVG's unitless width and height without constructing a rendering tree.
-///
-/// Lengths with units, percentages, missing dimensions, and non-SVG roots return `Ok(None)`;
-/// malformed or over-limit XML returns the same bounded parsing error as [`parse_text`].
-pub fn root_unitless_size(svg: &str, limits: &Limits) -> Result<Option<(f64, f64)>, Error> {
-    let checked = preflight(svg, limits)?;
-    let root = checked.xml.root_element();
-    if root.tag_name().name() != "svg" {
-        return Ok(None);
-    }
-    let Some((width, height)) =
-        root.attribute("width").and_then(|value| value.parse::<f64>().ok()).zip(root.attribute("height").and_then(|value| value.parse::<f64>().ok()))
-    else {
-        return Ok(None);
-    };
-    Ok(Some((width, height)))
-}
-
 /// SVG text after shared byte, entity, attribute, XML and expansion-depth checks.
 /// Keep it opaque so consumers use the same checked tree and don't reparse XML locally.
 pub struct Preflight<'s> {
@@ -172,46 +152,11 @@ impl Preflight<'_> {
         self.depth
     }
 
-    /// The SVG elements in the document that the parsed tree leaves out, by name and count,
-    /// sorted by name: animation, scripts, embedded HTML and media, and text, which this build
-    /// does not convert. For an import's "not imported" notes.
-    pub fn unsupported_elements(&self) -> Vec<(&'static str, usize)> {
-        const SVG_NS: &str = "http://www.w3.org/2000/svg";
-        let mut counts: std::collections::BTreeMap<&'static str, usize> = std::collections::BTreeMap::new();
-        for node in self.xml.descendants().filter(roxmltree::Node::is_element) {
-            if !matches!(node.tag_name().namespace(), None | Some(SVG_NS)) {
-                continue;
-            }
-            if let Some(name) = UNSUPPORTED.iter().copied().find(|name| *name == node.tag_name().name()) {
-                *counts.entry(name).or_default() += 1;
-            }
-        }
-        counts.into_iter().collect()
-    }
-
     /// Converts this already-checked XML into the configured usvg tree.
     pub fn parse(self, options: &usvg::Options<'_>) -> Result<usvg::Tree, Error> {
         usvg::Tree::from_xmltree(&self.xml, options).map_err(|e| Error::Parse(e.to_string()))
     }
 }
-
-/// Elements the parsed tree never holds: usvg reads static content only, and text needs fonts.
-const UNSUPPORTED: &[&str] = &[
-    "animate",
-    "animateColor",
-    "animateMotion",
-    "animateTransform",
-    "audio",
-    "canvas",
-    "discard",
-    "foreignObject",
-    "iframe",
-    "script",
-    "set",
-    // usvg converts text only when built with its `text` feature.
-    "text",
-    "video",
-];
 
 /// Checks already-decoded SVG text once, retaining the parsed XML for both depth policy and tree conversion.
 pub fn preflight<'s>(svg: &'s str, limits: &Limits) -> Result<Preflight<'s>, Error> {
@@ -239,65 +184,6 @@ pub fn preflight<'s>(svg: &'s str, limits: &Limits) -> Result<Preflight<'s>, Err
         return Err(Error::TooDeep(limits.tree_depth));
     }
     Ok(Preflight { xml, depth })
-}
-
-/// Dimensions of an SVG viewport in SVG user units.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Viewport {
-    pub width: f64,
-    pub height: f64,
-}
-
-/// Wraps a validated SVG root in a new viewport while preserving the original root as content.
-/// The original root must have finite, positive pixel or point dimensions, and the wrapped
-/// output must still pass [`preflight`] under `limits`.
-pub fn rewrite_root_viewport(svg: &str, target: Viewport, limits: &Limits, output_limit: usize) -> Result<String, Error> {
-    if !target.width.is_finite() || !target.height.is_finite() || target.width <= 0.0 || target.height <= 0.0 {
-        return Err(Error::Viewport("target dimensions must be finite and positive".into()));
-    }
-    let checked = preflight(svg, limits)?;
-    let root = checked.xml.root_element();
-    if root.tag_name().name() != "svg" {
-        return Err(Error::Viewport("root element is not svg".into()));
-    }
-    let root_dimension = |key: &str| {
-        let value = root.attribute(key)?;
-        let value = value.trim();
-        let (number, scale) = match value.strip_suffix("pt") {
-            Some(points) => (points, 4.0 / 3.0),
-            None => (value.strip_suffix("px").unwrap_or(value), 1.0),
-        };
-        number.parse::<f64>().ok().map(|n| n * scale).filter(|n| n.is_finite() && *n > 0.0)
-    };
-    let (width, height) = root_dimension("width")
-        .zip(root_dimension("height"))
-        .ok_or_else(|| Error::Viewport("source has no finite pixel or point dimensions".into()))?;
-    let range = root.range();
-    let preamble = svg.get(..range.start).ok_or_else(|| Error::Viewport("invalid XML preamble range".into()))?;
-    let inner = svg.get(range).ok_or_else(|| Error::Viewport("invalid root element range".into()))?;
-    let prefix = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}" preserveAspectRatio="none">"#,
-        target.width, target.height, width, height
-    );
-    let len = preamble
-        .len()
-        .checked_add(prefix.len())
-        .and_then(|n| n.checked_add(inner.len()))
-        .and_then(|n| n.checked_add(6))
-        .ok_or(Error::OutputTooLarge(output_limit))?;
-    if len > output_limit {
-        return Err(Error::OutputTooLarge(output_limit));
-    }
-    let mut output = String::new();
-    output.try_reserve_exact(len).map_err(|_| Error::OutputTooLarge(output_limit))?;
-    output.push_str(preamble);
-    output.push_str(&prefix);
-    output.push_str(inner);
-    output.push_str("</svg>");
-    // The wrapper adds a level, so a source at the depth limit can come out over it: check the
-    // output under the limits `parse_text` applies rather than return text it would refuse.
-    preflight(&output, limits)?;
-    Ok(output)
 }
 
 /// Properties whose value an element's descendants use too: the paint server they name is

@@ -184,14 +184,6 @@ pub fn render(tree: &usvg::Tree, ts: Transform, width: u32, height: u32, held: u
     Ok(pixmap)
 }
 
-/// Draws one node onto `target` after checking the peak RGBA allocation. The node remains in its
-/// parent's coordinate space, matching `resvg::render_node`.
-#[cfg(feature = "draw")]
-pub fn render_node(node: &usvg::Node, ts: Transform, target: &mut tiny_skia::Pixmap, held: u64, budget: u64) -> Result<bool, Refusal> {
-    check(std::slice::from_ref(node), ts, target.width(), target.height(), held, budget)?;
-    Ok(resvg::render_node(node, ts, &mut target.as_mut()).is_some())
-}
-
 /// Refuse a tree whose filters would exceed `max_work` pixel reads, or whose referenced roots
 /// exceed `max_visits` and `max_depth`.
 pub fn check_filter_cost(tree: &usvg::Tree, ts: Transform, max_work: u64, max_visits: usize, max_depth: usize) -> Result<(), Refusal> {
