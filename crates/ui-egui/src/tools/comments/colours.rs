@@ -1,5 +1,6 @@
 //! The comment colour rows: the named swatches as the framework palette takes them, the session's
-//! recent custom colours, and the "no fill" / "same as text" / form fields' "no color" choices above a palette.
+//! recent custom colours, the "no fill" / "same as text" / form fields' "no color" choices above a palette, and the well
+//! that opens a palette from a dialog's row.
 
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -7,7 +8,9 @@ use craft::behavior::Mixed;
 use craft::color_ui::ui::SwatchPalette;
 use craft::theme::Srgba;
 use craft::ui::buttons::ToggleButton;
+use craft::ui::choice::Swatch;
 use craft::ui::contract::{Bind, Show as _};
+use craft::ui::display::{Shade, Text};
 use craft::ui::runtime::env::Label;
 use craft::ui::runtime::requests::ColorRequest;
 
@@ -127,4 +130,74 @@ pub(crate) fn field_choice(ui: &mut egui::Ui, current: Option<Rgb>, mixed: bool,
     let pick = palette(ui, tl!("Colour"), current, key, recent);
     let choice = if none != was { Some((!none).then_some([0.0; 3])) } else { pick.picked.map(Some) };
     ColourChoice { choice, request: pick.request }
+}
+
+/// What a colour can be beside one of the palette's.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unset {
+    /// Nothing: it is always a colour.
+    Never,
+    /// "No fill".
+    NoFill,
+    /// "Same as text".
+    SameAsText,
+    /// "No color", of a form field ([`field_choice`]).
+    NoColour,
+}
+
+impl Unset {
+    /// What is said beside the well while there is no colour.
+    fn words(self) -> Option<&'static str> {
+        match self {
+            Unset::Never => None,
+            Unset::NoFill => Some(tl!("No fill")),
+            Unset::SameAsText => Some(tl!("Same as text")),
+            Unset::NoColour => Some(tl!("No color")),
+        }
+    }
+}
+
+/// The colour rows of a dialog: a well that shows `current` (several colours: `Mixed`) and opens the palette under it, with
+/// what `unset` offers above the palette. A pick closes the palette.
+pub(crate) fn well(
+    ui: &mut egui::Ui,
+    label: &str,
+    current: Mixed<Option<Rgb>>,
+    unset: Unset,
+    key: &'static str,
+    recent: &RecentColours,
+) -> ColourChoice {
+    let (mixed, held) = match current {
+        Mixed::Same(held) => (false, held),
+        _ => (true, None),
+    };
+    let shown: Mixed<Option<Srgba>> = if mixed { Mixed::Mixed } else { Mixed::Same(held.map(to_srgba)) };
+    // The popover's body runs more than once a pass: what one run picked stands.
+    let mut out = ColourChoice::default();
+    super::popover_from(
+        ui,
+        label,
+        |ui| Swatch::optional(label.to_owned(), shown).show(ui).response,
+        |ui| {
+            let pick = match unset {
+                Unset::Never => {
+                    let pick = palette(ui, label, held, key, recent);
+                    ColourChoice { choice: pick.picked.map(Some), request: pick.request }
+                }
+                Unset::NoFill => fill_choice(ui, held, key, recent),
+                Unset::SameAsText => border_choice(ui, held, key, recent),
+                Unset::NoColour => field_choice(ui, held, mixed, key, recent),
+            };
+            let done = pick.choice.is_some() || pick.request.is_some();
+            out.choice = pick.choice.or(out.choice);
+            if pick.request.is_some() {
+                out.request = pick.request;
+            }
+            done
+        },
+    );
+    if let Some(words) = unset.words().filter(|_| !mixed && held.is_none()) {
+        Text::new(words).shade(Shade::Muted).show(ui);
+    }
+    out
 }

@@ -453,7 +453,9 @@ impl HaloPdfApp {
         let shown_file = file.clone();
         let dialog = HostedParamDialog::new(ctx, DIALOG_KEY, fields, move |fields| {
             ParamDialog::new(DIALOG_KEY, tl!("Create Custom Stamp"), create_params(&shown_file, &existing))
+                .ok_label(tl!("Create").into())
                 .ok_enabled(fields_ok(fields))
+                .ok_reason(tl!("Type a name and a category.").into())
                 .values(Bind::bound(fields))
         });
         let id = crate::dialogs::host::open(self, dialog);
