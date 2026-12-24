@@ -7,7 +7,7 @@ use backend::geom::Point;
 use backend::page::PageSettings;
 use backend::text::{GlyphId, KrillaGlyph};
 use craft_pdf::write::{self, Metadata, Writer, backend};
-use hayro_syntax::object::{Object, Stream};
+use halopdf_syntax::object::{Object, Stream};
 
 /// A two-glyph TrueType font with an `OS/2` table whose `fsType` is 4 (Preview & Print).
 const TINY_GLYF: &[u8] = include_bytes!("../../fonts-build/tests/fixture/subset/Tiny-glyf.ttf");
@@ -35,7 +35,7 @@ fn document(font_bytes: &[u8], text: &str) -> Vec<u8> {
 
 /// The decoded `FontFile2` programs of `pdf`, through the font descriptors that name them.
 fn font_files(pdf: &[u8]) -> Vec<Vec<u8>> {
-    let pdf = hayro_syntax::Pdf::new(std::sync::Arc::new(pdf.to_vec())).unwrap();
+    let pdf = halopdf_syntax::Pdf::new(std::sync::Arc::new(pdf.to_vec())).unwrap();
     pdf.objects()
         .into_iter()
         .filter_map(|o| match o {

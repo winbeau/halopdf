@@ -6,8 +6,8 @@ use backend::geom::Point;
 use backend::page::PageSettings;
 use backend::text::{GlyphId, KrillaGlyph};
 use craft_pdf::write::{self, Metadata, Writer, backend};
-use hayro_cmap::BfString;
-use hayro_interpret::{
+use halopdf_cmap::BfString;
+use halopdf_interpret::{
     BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask, TransformExt,
     font::Glyph,
 };
@@ -99,13 +99,13 @@ fn embedded_unicode_mappings_survive_serialization_and_reopen_as_page_text() {
 }
 
 fn reopened_text(bytes: &[u8]) -> TextDevice {
-    let pdf = hayro_syntax::Pdf::new(std::sync::Arc::new(bytes.to_vec())).unwrap();
+    let pdf = halopdf_syntax::Pdf::new(std::sync::Arc::new(bytes.to_vec())).unwrap();
     let page = &pdf.pages()[0];
     let cache = InterpreterCache::new();
     let mut context =
         Context::new(page.initial_transform(true).to_kurbo(), Rect::new(0.0, 0.0, 600.0, 100.0), &cache, page.xref(), InterpreterSettings::default());
     let mut device = TextDevice::default();
-    hayro_interpret::interpret_page(page, &mut context, &mut device);
+    halopdf_interpret::interpret_page(page, &mut context, &mut device);
     device
 }
 

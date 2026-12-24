@@ -89,12 +89,39 @@ const NAMES: &[&str] = &[
     "Solarized Dark",
     "Studio",
     "report.pdf",
+    "signed.pdf",
+    "Command",
+    "URL",
+    "event.value",
     "agree",
     "city",
     "country",
     "size",
     "Your name",
     "name",
+    // What a signature and its certificate say.
+    "Ada Lovelace",
+    "Grace Hopper",
+    "Test Signer RSA",
+    "PrintCraft Tests",
+    "OpenSSL",
+    "Oracle fixture",
+    "Adobe",
+    "RSA",
+    "SHA",
+    "ECDSA",
+    "UTC",
+    ".pfx",
+    "U.S. FOIA",
+    "U.S. Privacy Act",
+    "Canada",
+    "France",
+    "Received.png",
+    "{time}",
+    "{date}",
+    "{seq}",
+    "{row}",
+    "{col}",
 ];
 
 fn harness() -> App {
@@ -102,6 +129,7 @@ fn harness() -> App {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "zh-hans").unwrap();
+        app.set_option(&egui::Context::default(), "author", "Ada Lovelace").unwrap();
         app.open_bytes(&egui::Context::default(), "report.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
         app
     });
@@ -207,6 +235,17 @@ fn a_chinese_window_shows_no_english() {
         h.set_option("dialog", "none").unwrap();
         h.run_steps(3);
     }
+    // The dialogs the tools open, each in a window of its own.
+    for dialog in crate::tool_dialogs::LOOKS {
+        let mut h = harness();
+        crate::tool_dialogs::show(&mut h, dialog);
+        look(&mut h, dialog.name);
+    }
+    // The find bar with its Replace row, and the pane of a signed document.
+    h.execute("edit.find");
+    look(&mut h, "find bar");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
     // The Print dialog with every group open, laid out in each way, and with what it says of a page range that is wrong.
     h.execute("print.dialog");
     h.run_steps(3);

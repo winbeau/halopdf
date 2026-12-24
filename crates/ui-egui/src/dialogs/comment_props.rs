@@ -7,8 +7,7 @@
 use craft::behavior::Mixed;
 use craft::host::{PickRequest, Picked};
 use craft::theme::Srgba;
-use craft::ui::choice::Swatch;
-use craft::ui::contract::{Bind, Show as _};
+use craft::ui::contract::Bind;
 use craft::ui::dialog::DialogId;
 use craft::ui::dialog::DialogResult;
 use craft::ui::patterns::form_dialogs::{
@@ -20,7 +19,8 @@ use halopdf_engine::{BorderShape, CommentProps, Edit, LineEnding, NoteIcon};
 
 use crate::HaloPdfApp;
 use crate::colour_picker::PickerHost;
-use crate::comments::{RecentColours, border_choice, fill_choice, palette, popover_from};
+use crate::comments::RecentColours;
+use crate::comments::colours::{Unset, well};
 
 /// A comment colour as the dialog's field value.
 fn field_colour(c: halopdf_engine::Rgb) -> FieldValue {
@@ -184,53 +184,17 @@ pub fn edited(original: &CommentProps, fields: &DialogFields) -> CommentProps {
 
 /// A colour row: a well with the colour kept under `key`, which opens the swatch palette under it; the host's colour
 /// picker answers into the same value.
-fn colour_row(key: &'static str, label: &'static str, optional: Optional, recent: RecentColours) -> Param {
+fn colour_row(key: &'static str, label: &'static str, unset: Unset, recent: RecentColours) -> Param {
     Param::custom(key, label, move |ui, fields, cx| {
-        let shown = fields.color(key).map(Srgba::from_rgb_array);
-        let current = fields.color(key).map(rgb);
-        // The popover's body runs more than once a pass: what one run picked stands.
-        let (mut picked, mut asked) = (None, false);
-        popover_from(
-            ui,
-            label,
-            |ui| Swatch::optional(label, Mixed::Same(shown)).show(ui).response,
-            |ui| {
-                let (choice, request) = match optional {
-                    Optional::No => {
-                        let pick = palette(ui, label, current, key, &recent);
-                        (pick.picked.map(Some), pick.request)
-                    }
-                    Optional::Border => {
-                        let row = border_choice(ui, current, key, &recent);
-                        (row.choice, row.request)
-                    }
-                    Optional::Fill => {
-                        let row = fill_choice(ui, current, key, &recent);
-                        (row.choice, row.request)
-                    }
-                };
-                asked |= request.is_some();
-                let done = choice.is_some() || request.is_some();
-                picked = choice.or(picked);
-                done
-            },
-        );
-        if let Some(choice) = picked {
+        let picked = well(ui, label, Mixed::Same(fields.color(key).map(rgb)), unset, key, &recent);
+        if let Some(choice) = picked.choice {
             set_optional(fields, key, choice);
         }
-        if asked {
+        if picked.request.is_some() {
             cx.pick_color(key, Srgba::from_rgb_array(fields.color(key).unwrap_or([0.0; 3])));
         }
         ui.response()
     })
-}
-
-/// Which colour row a [`colour_row`] is.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Optional {
-    No,
-    Border,
-    Fill,
 }
 
 /// Keeps `choice` under `key`; no colour removes the value.
@@ -265,16 +229,16 @@ fn comment_props_dialog<'b>(
         let options = NoteIcon::ALL.into_iter().map(|i| (i.name().to_string(), i.name().into())).collect();
         rows.push(PropertyRow::field(Param::new("icon", tl!("Icon"), ParamKind::choice(options, None))));
     }
-    rows.push(PropertyRow::field(colour_row(COLOUR, tl!("Colour"), Optional::No, recent.clone())));
+    rows.push(PropertyRow::field(colour_row(COLOUR, tl!("Colour"), Unset::Never, recent.clone())));
     if o.font_size.is_some() {
-        rows.push(PropertyRow::field(colour_row(BORDER, tl!("Border colour"), Optional::Border, recent.clone())));
+        rows.push(PropertyRow::field(colour_row(BORDER, tl!("Border colour"), Unset::SameAsText, recent.clone())));
     }
     if o.border_shape.is_some() {
         let options = BorderShape::ALL.into_iter().map(|s| (s.name().to_string(), tl!(s.name()).into())).collect();
         rows.push(PropertyRow::field(Param::new("border_shape", tl!("Border shape"), ParamKind::choice(options, None))));
     }
     if o.fillable {
-        rows.push(PropertyRow::field(colour_row(FILL, tl!("Fill colour"), Optional::Fill, recent.clone())));
+        rows.push(PropertyRow::field(colour_row(FILL, tl!("Fill colour"), Unset::NoFill, recent.clone())));
     }
     if o.font_size.is_some() {
         rows.push(PropertyRow::field(

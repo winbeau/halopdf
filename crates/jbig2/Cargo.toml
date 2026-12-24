@@ -1,0 +1,15 @@
+[package]
+name = "halopdf-jbig2"
+description = "JBIG2 decoding (ITU-T T.88) within work and size limits (from hayro-jbig2 0.3.0)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fearless_simd = "0.4"
+hayro-ccitt = { workspace = true }

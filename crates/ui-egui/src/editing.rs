@@ -287,8 +287,13 @@ impl HaloPdfApp {
             }
             _ => Vec::new(),
         };
+        let signatures_left = match (&edit, self.session.get(id)) {
+            (Edit::DuplicatePages { pages, .. }, Some(d)) => crate::workflows::left_signatures::on_pages(d, Some(pages)),
+            _ => false,
+        };
         match self.session.apply(id, edit.clone()) {
             Ok(()) => {
+                self.tell_signatures_left(signatures_left);
                 let Some(doc) = self.session.get(id) else { return Ok(()) };
                 let info = &doc.info;
                 let view = &mut self.views[i];

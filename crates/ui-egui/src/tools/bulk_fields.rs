@@ -1,29 +1,25 @@
 //! Shared Field Properties for Prepare a form. Each property is opt-in, and appearance
 //! changes are merged per field so a mixed selection keeps everything the user did not edit.
 
-use std::borrow::Cow;
-
-use craft::behavior::{Mixed, SelectionChange, Value, keyed};
+use craft::behavior::{ColumnWidth, Mixed, Value};
 use craft::theme::Srgba;
-use craft::theme::variant::Tone;
-use craft::ui::contract::{Bind, CollectionEvent, Entry, Show as _, ShowCollection as _, ShowContainer as _};
+use craft::ui::choice::{Checkbox, Radio, RadioGroup};
+use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Stack;
-use craft::ui::notices::{Notice, NoticeLayout};
+use craft::ui::display::{Shade, Text};
+use craft::ui::layout_components::{Grid, Row};
 use craft::ui::patterns::form_dialogs::FormDialog;
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Label;
 use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::sections::GroupBox;
-use craft::ui::tabs::{Tab as TabItem, TabKind, TabStrip};
 use craft::ui::text::{NumberField, TextField};
 use egui::{Context, Ui};
 use halopdf_engine::{BorderStyle, CheckStyle, DocId, Edit, FieldFont, FieldLookPatch, FieldProps, FormFieldKind, field_flags};
 use serde_json::{Value as Json, json};
 
-use crate::comments::colours::{self, RecentColours};
+use crate::comments::colours::{self, RecentColours, Unset};
+use crate::dialogs::cards::{cards, fault, note, tabs};
 use crate::{HaloPdfApp, prepare};
 
 /// One property shown by the dialog. `apply` is explicit: merely opening the dialog, or
@@ -308,8 +304,8 @@ impl StackDialog for SharedFieldPropsDialog {
         let refusal = held.refusal().filter(|(_, refused)| **refused == *draft).map(|(reason, _)| reason.clone());
         let waiting = held.is_waiting();
         let shown = FormDialog::new(tl!("Shared Field Properties").to_owned(), Bind::bound(&mut *draft))
+            .ok_label(tl!("Apply").to_owned())
             .accept_stays_open(true)
-            .collection_body(true)
             .ok_enabled(!waiting)
             .show(ui, |ui, cx, values| {
                 // A measuring run closes nothing: the real run of the pass makes the close.
@@ -423,14 +419,21 @@ fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, draft: &Draft) -> Result<(),
     }
 }
 
-/// One property: a group box whose check box is `apply`, enclosing the control, which binds the value as a `Mixed`.
-/// An edit makes a mixed value concrete. `unknown` shows the control as mixed while the row is not applied, for a value the
-/// control cannot show.
+/// The columns of the properties: the check box that applies one, named by it, and its control.
+const PROPERTY: [ColumnWidth; 2] = [ColumnWidth::Content; 2];
+
+/// The properties of a tab, in two columns.
+fn properties(ui: &mut Ui, mut add: impl FnMut(&mut Ui)) {
+    Grid::new(&PROPERTY).gap(Gap::Item).show(ui, |ui, _| add(ui));
+}
+
+/// One of the [`properties`]: the check box that is `apply`, and the control, which binds the value as a `Mixed` and takes
+/// input while the box is checked. An edit makes a mixed value concrete. `unknown` shows the control as mixed while the row is
+/// not applied, for a value the control cannot show.
 fn row<T: Value>(ui: &mut Ui, label: &str, c: &mut Change<T>, unknown: bool, mut control: impl FnMut(&mut Ui, &mut Mixed<T>)) {
     let Change { value, mixed, apply } = c;
-    let hidden = unknown && !*apply;
-    GroupBox::apply(tl!(label).to_owned(), Bind::bound(apply)).show(ui, |ui, _| {
-        let mut shown = if *mixed || hidden { Mixed::Mixed } else { Mixed::Same(value.clone()) };
+    gated(ui, label, apply, |ui, on| {
+        let mut shown = if *mixed || unknown && !on { Mixed::Mixed } else { Mixed::Same(value.clone()) };
         control(ui, &mut shown);
         if let Mixed::Same(edited) = shown {
             *value = edited;
@@ -439,11 +442,31 @@ fn row<T: Value>(ui: &mut Ui, label: &str, c: &mut Change<T>, unknown: bool, mut
     });
 }
 
+/// The two cells of a property: the check box that applies it, and what `add` shows, off until the box is checked.
+fn gated(ui: &mut Ui, label: &str, apply: &mut bool, mut add: impl FnMut(&mut Ui, bool)) {
+    // In a row of its own, so that the column is as wide as the longest name.
+    Row::new().id_salt(("apply", label)).show(ui, |ui, _| {
+        Checkbox::new(Bind::bound(&mut *apply)).label(tl!(label).trim_end_matches([':', '：']).to_owned()).show(ui);
+    });
+    let on = *apply;
+    Row::new().id_salt(label).enabled(on).show(ui, |ui, _| add(ui, on));
+}
+
 /// A Yes/No choice.
 fn yes_no(ui: &mut Ui, label: &str, c: &mut Change<bool>) {
-    let entries = [Entry::new(true, tl!("Yes").to_owned()), Entry::new(false, tl!("No").to_owned())];
+    few(ui, label, c, &[(true, tl!("Yes")), (false, tl!("No"))]);
+}
+
+/// A choice of a few short things: radio buttons side by side, none of them on while the fields differ.
+fn few<T: Value + Copy>(ui: &mut Ui, label: &str, c: &mut Change<T>, options: &[(T, &str)]) {
     row(ui, label, c, false, |ui, shown| {
-        Select::new(tl!(label).to_owned(), Bind::bound_mixed(shown), &entries).show(ui);
+        RadioGroup::new(tl!(label).to_owned(), Bind::bound_mixed(shown)).show(ui, |ui, _| {
+            Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
+                for (option, name) in options {
+                    Radio::new(*option).label((*name).to_owned()).show(ui);
+                }
+            });
+        });
     });
 }
 
@@ -480,152 +503,125 @@ fn number<T: Value>(
     });
 }
 
-/// The colour of the text, a palette whose "Other colour..." asks the app's picker.
-fn text_colour(ui: &mut Ui, label: &str, c: &mut Change<[f64; 3]>, recent: &RecentColours, request: &mut Option<ColorRequest>) {
-    let Change { value, mixed, apply } = c;
-    GroupBox::apply(tl!(label).to_owned(), Bind::bound(apply)).show(ui, |ui, _| {
-        let current = (!*mixed).then_some(*value);
-        let pick = colours::palette(ui, tl!(label), current, TEXT_KEY, recent);
-        if let Some(picked) = pick.picked {
-            *value = picked;
-            *mixed = false;
-        }
-        if pick.request.is_some() {
-            *request = pick.request;
-        }
-    });
+/// What the colour rows share: the colours picked before, and where an "Other colour…" request is parked.
+struct Colours<'a> {
+    recent: &'a RecentColours,
+    request: &'a mut Option<ColorRequest>,
 }
 
-/// A colour that may be none: `choice` is the row's border or fill chooser. Its Other… request is parked in `request`.
-fn optional_colour(
-    ui: &mut Ui,
-    label: &str,
-    c: &mut Change<Option<[f64; 3]>>,
-    request: &mut Option<ColorRequest>,
-    mut choice: impl FnMut(&mut Ui, Option<[f64; 3]>, bool) -> colours::ColourChoice,
-) {
-    let Change { value, mixed, apply } = c;
-    GroupBox::apply(tl!(label).to_owned(), Bind::bound(apply)).show(ui, |ui, _| {
-        let current = if *mixed { None } else { *value };
-        let picked = choice(ui, current, *mixed);
-        if let Some(chosen) = picked.choice {
-            *value = chosen;
-            *mixed = false;
-        }
-        if picked.request.is_some() {
-            *request = picked.request;
-        }
-    });
-}
-
-/// A note under the rows.
-fn note(ui: &mut Ui, text: &str) {
-    Text::new(tl!(text).to_owned()).show(ui);
+impl Colours<'_> {
+    /// A colour behind a well, which can be none with `unset`; several colours show as mixed.
+    fn row(&mut self, ui: &mut Ui, label: &str, c: &mut Change<Option<[f64; 3]>>, unset: Unset, key: &'static str) {
+        let Change { value, mixed, apply } = c;
+        gated(ui, label, apply, |ui, _| {
+            let current = if *mixed { Mixed::Mixed } else { Mixed::Same(*value) };
+            let picked = colours::well(ui, tl!(label), current, unset, key, self.recent);
+            if let Some(chosen) = picked.choice {
+                *value = chosen;
+                *mixed = false;
+            }
+            if picked.request.is_some() {
+                *self.request = picked.request;
+            }
+        });
+    }
 }
 
 /// The tabs and the rows of the open tab. Check a property to apply its value to every selected field; no unchecked
 /// value is used.
 fn body(ui: &mut Ui, d: &mut Draft, recent: &RecentColours, request: &mut Option<ColorRequest>, refusal: Option<&Label>) {
-    Stack::new().show(ui, |ui, _| {
-        Text::new(crate::i18n::fmt(tl!("{n} fields selected"), &[("n", &d.names.len().to_string())])).show(ui);
-        note(ui, "Only checked properties will change. Mixed means the selected fields have different values.");
-        tabs(ui, d);
-        match d.tab {
-            Tab::General => {
-                let c = &mut d.tooltip;
-                // A mixed tooltip shows the first field's text, editable, and says it is mixed.
-                let was_mixed = c.mixed;
-                let mut text = c.value.clone();
-                row(ui, "Tooltip:", c, false, |ui, _| {
-                    ui.horizontal(|ui| {
-                        TextField::new(tl!("Tooltip").to_owned(), Bind::bound(&mut text)).show(ui);
-                        if was_mixed {
-                            Text::new(tl!("Mixed").to_owned()).show(ui);
-                        }
-                    });
-                });
-                if text != c.value {
-                    c.value = text;
-                    c.mixed = false;
-                }
-                yes_no(ui, "Read Only", &mut d.read_only);
-                yes_no(ui, "Required", &mut d.required);
-                yes_no(ui, "Locked", &mut d.locked);
-                note(ui, "To change locked fields, also set Locked to No.");
-            }
-            Tab::Appearance => appearance(ui, d, recent, request),
-            Tab::Options => options(ui, d),
-        }
-        if let Some(reason) = refusal {
-            Notice::new(Tone::Bad, reason.clone()).layout(NoticeLayout::Inline).show(ui);
-        }
+    // Options only when every selected field has some.
+    let options = d.text_fields || d.choice_fields || d.check_fields;
+    let named = [(Tab::General, tl!("General")), (Tab::Appearance, tl!("Appearance")), (Tab::Options, tl!("Options"))];
+    cards(ui, tl!("Shared Field Properties"), |ui| {
+        let count = crate::i18n::fmt(tl!("{n} fields selected"), &[("n", &d.names.len().to_string())]);
+        Text::new(count).show(ui);
+        note(ui, tl!("Only checked properties will change. Mixed means the selected fields have different values."));
+        let mut shown = d.tab;
+        tabs(ui, tl!("Shared Field Properties"), &mut shown, &named[..if options { 3 } else { 2 }], |ui, tab| match tab {
+            Tab::General => general(ui, d),
+            Tab::Appearance => appearance(ui, d, &mut Colours { recent, request: &mut *request }),
+            Tab::Options => self::options(ui, d),
+        });
+        d.tab = shown;
     });
+    if let Some(reason) = refusal {
+        fault(ui, reason.clone());
+    }
 }
 
-/// The strip of tabs; Options only when every selected field has some.
-fn tabs(ui: &mut Ui, d: &mut Draft) {
-    let options = d.text_fields || d.choice_fields || d.check_fields;
-    let items: Vec<(Tab, String)> = [(Tab::General, "General"), (Tab::Appearance, "Appearance"), (Tab::Options, "Options")]
-        .into_iter()
-        .filter(|(tab, _)| *tab != Tab::Options || options)
-        .map(|(tab, label)| (tab, tl!(label).to_owned()))
-        .collect();
-    let source = keyed(&items[..], |item: &(Tab, String)| item.0).with_text(|item| Cow::Borrowed(item.1.as_str()));
-    let strip = TabStrip::new(tl!("Shared Field Properties").to_owned()).kind(TabKind::Text).shown(d.tab).natural_height(true);
-    let out = strip.show_items(ui, &source, &mut |key, _| {
-        TabItem::new(items.iter().find(|item| item.0 == *key).map_or_else(String::new, |item| item.1.clone()))
+/// The General tab.
+fn general(ui: &mut Ui, d: &mut Draft) {
+    let c = &mut d.tooltip;
+    // A mixed tooltip shows the first field's text, editable, and says it is mixed.
+    let was_mixed = c.mixed;
+    let mut text = c.value.clone();
+    properties(ui, |ui| {
+        row(ui, "Tooltip:", c, false, |ui, _| {
+            TextField::new(tl!("Tooltip").to_owned(), Bind::bound(&mut text)).show(ui);
+            if was_mixed {
+                Text::new(tl!("Mixed").to_owned()).shade(Shade::Muted).show(ui);
+            }
+        });
+        yes_no(ui, "Read Only", &mut d.read_only);
+        yes_no(ui, "Required", &mut d.required);
+        yes_no(ui, "Locked", &mut d.locked);
     });
-    for event in out.response.events {
-        if let CollectionEvent::Selection(SelectionChange::Set(keys)) = event
-            && let Some(chosen) = keys.last()
-        {
-            d.tab = *chosen;
-        }
+    if text != d.tooltip.value {
+        d.tooltip.value = text;
+        d.tooltip.mixed = false;
     }
+    note(ui, tl!("To change locked fields, also set Locked to No."));
 }
 
 /// The Appearance tab: font and text colour for fields that show text, then the border and the line.
-fn appearance(ui: &mut Ui, d: &mut Draft, recent: &RecentColours, request: &mut Option<ColorRequest>) {
+fn appearance(ui: &mut Ui, d: &mut Draft, colours: &mut Colours<'_>) {
+    properties(ui, |ui| {
+        if d.text_appearance {
+            number(ui, "Font Size:", &mut d.font_size, 0.0..=100.0, Some("pt"), |v| *v, |v| v);
+            let fonts: Vec<Entry<FieldFont>> = FieldFont::ALL.into_iter().map(|font| Entry::new(font, font.label().to_owned())).collect();
+            // A custom font, or fonts that differ, show their name as the placeholder until the row is applied.
+            let shown_label = d.font.value.label() != d.font_label;
+            let (font, placeholder) = (&mut d.font, d.font_label.clone());
+            row(ui, "Font:", font, shown_label, |ui, shown| {
+                Select::new(tl!("Font:").to_owned(), Bind::bound_mixed(shown), &fonts).placeholder(tl!(&placeholder).to_owned()).show(ui);
+            });
+            // The text always has a colour.
+            let text = &mut d.text;
+            let mut shown = Change { value: Some(text.value), mixed: text.mixed, apply: text.apply };
+            colours.row(ui, "Text Color:", &mut shown, Unset::Never, TEXT_KEY);
+            *text = Change { value: shown.value.unwrap_or(text.value), mixed: shown.mixed, apply: shown.apply };
+        }
+        colours.row(ui, "Border Color:", &mut d.border, Unset::NoColour, BORDER_KEY);
+        colours.row(ui, "Fill Color:", &mut d.fill, Unset::NoColour, FILL_KEY);
+        number(ui, "Line Thickness:", &mut d.width, 0.0..=12.0, Some("pt"), |v| *v, |v| v);
+        let styles: Vec<Entry<BorderStyle>> = BorderStyle::ALL.into_iter().map(|style| Entry::new(style, tl!(style.label()).to_owned())).collect();
+        choose(ui, "Line Style:", &mut d.style, &styles);
+    });
     if d.text_appearance {
-        number(ui, "Font Size:", &mut d.font_size, 0.0..=100.0, Some("pt"), |v| *v, |v| v);
-        let fonts: Vec<Entry<FieldFont>> = FieldFont::ALL.into_iter().map(|font| Entry::new(font, font.label().to_owned())).collect();
-        // A custom font, or fonts that differ, show their name as the placeholder until the row is applied.
-        let shown_label = d.font.value.label() != d.font_label;
-        let (font, placeholder) = (&mut d.font, d.font_label.clone());
-        row(ui, "Font:", font, shown_label, |ui, shown| {
-            Select::new(tl!("Font:").to_owned(), Bind::bound_mixed(shown), &fonts).placeholder(placeholder.clone()).show(ui);
-        });
-        text_colour(ui, "Text Color:", &mut d.text, recent, request);
-    }
-    optional_colour(ui, "Border Color:", &mut d.border, request, |ui, current, mixed| colours::field_choice(ui, current, mixed, BORDER_KEY, recent));
-    optional_colour(ui, "Fill Color:", &mut d.fill, request, |ui, current, mixed| colours::field_choice(ui, current, mixed, FILL_KEY, recent));
-    number(ui, "Line Thickness:", &mut d.width, 0.0..=12.0, Some("pt"), |v| *v, |v| v);
-    let styles: Vec<Entry<BorderStyle>> = BorderStyle::ALL.into_iter().map(|style| Entry::new(style, tl!(style.label()).to_owned())).collect();
-    choose(ui, "Line Style:", &mut d.style, &styles);
-    if d.text_appearance {
-        note(ui, "Font size 0 uses automatic sizing.");
+        note(ui, tl!("Font size 0 uses automatic sizing."));
     }
 }
 
 /// The Options tab: what applies to the kind of field selected.
 fn options(ui: &mut Ui, d: &mut Draft) {
-    if d.text_fields || d.choice_fields {
-        let aligns: Vec<Entry<i64>> =
-            [(0, "Left"), (1, "Center"), (2, "Right")].into_iter().map(|(v, label)| Entry::new(v, tl!(label).to_owned())).collect();
-        choose(ui, "Alignment:", &mut d.align, &aligns);
-    }
+    properties(ui, |ui| {
+        if d.text_fields || d.choice_fields {
+            few(ui, "Alignment:", &mut d.align, &[(0_i64, tl!("Left")), (1, tl!("Center")), (2, tl!("Right"))]);
+        }
+        if d.text_fields {
+            yes_no(ui, "Multi-line", &mut d.multiline);
+            number(ui, "Character limit:", &mut d.max_length, 0.0..=1_000_000.0, None, |v| *v as f64, |v| v.round().max(0.0) as usize);
+        }
+        if d.check_fields {
+            let styles: Vec<Entry<CheckStyle>> = CheckStyle::ALL.into_iter().map(|style| Entry::new(style, tl!(style.label()).to_owned())).collect();
+            choose(ui, "Button Style:", &mut d.check_style, &styles);
+        }
+        for (_, label, _, change) in &mut d.flags {
+            yes_no(ui, label, change);
+        }
+    });
     if d.text_fields {
-        yes_no(ui, "Multi-line", &mut d.multiline);
-        number(ui, "Character limit:", &mut d.max_length, 0.0..=1_000_000.0, None, |v| *v as f64, |v| v.round().max(0.0) as usize);
-    }
-    if d.check_fields {
-        let styles: Vec<Entry<CheckStyle>> = CheckStyle::ALL.into_iter().map(|style| Entry::new(style, tl!(style.label()).to_owned())).collect();
-        choose(ui, "Button Style:", &mut d.check_style, &styles);
-    }
-    for (_, label, _, change) in &mut d.flags {
-        yes_no(ui, label, change);
-    }
-    if d.text_fields {
-        note(ui, "Character limit 0 means no limit. A comb of characters needs a limit.");
+        note(ui, tl!("Character limit 0 means no limit. A comb of characters needs a limit."));
     }
 }

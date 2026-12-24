@@ -29,7 +29,7 @@ fn title(doc: &Document) -> Vec<u8> {
 }
 
 fn hayro_pages(bytes: &[u8]) -> usize {
-    hayro_syntax::Pdf::new(Arc::new(bytes.to_vec())).expect("hayro opens").pages().len()
+    halopdf_syntax::Pdf::new(Arc::new(bytes.to_vec())).expect("hayro opens").pages().len()
 }
 
 #[test]

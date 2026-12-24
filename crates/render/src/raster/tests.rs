@@ -486,8 +486,8 @@ fn worker_reuses_parser_and_releases_source_after_rendering() {
 
 /// Public-API regressions run in normal workspace CI; dependency unit tests do not.
 fn function_limits_calculator_eval(program: &str) -> Option<Vec<f32>> {
-    use hayro::hayro_interpret::Function;
-    use hayro_syntax::object::{FromBytes, Object};
+    use halopdf_raster::halopdf_interpret::Function;
+    use halopdf_syntax::object::{FromBytes, Object};
     let data = format!("<< /FunctionType 4 /Domain [] /Length {} >> stream\n{program}\nendstream", program.len());
     let object = Object::from_bytes(data.as_bytes()).unwrap();
     Function::new(&object)?.eval(Default::default()).map(|values| values.to_vec())
@@ -563,8 +563,8 @@ fn function_limits_calculator_work_counts_unselected_branches() {
 }
 #[test]
 fn function_limits_public_construction_work_and_depth() {
-    use hayro::hayro_interpret::Function;
-    use hayro_syntax::object::{FromBytes, Object};
+    use halopdf_raster::halopdf_interpret::Function;
+    use halopdf_syntax::object::{FromBytes, Object};
 
     let mut data = "<< /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>".to_owned();
     for _ in 1..31 {
@@ -597,8 +597,8 @@ fn function_limits_public_construction_work_and_depth() {
 /// the parser's nesting cap doesn't stop them and the function-depth guard does.
 #[test]
 fn function_limits_depth_guard_refuses_a_chain_of_references() {
-    use hayro::hayro_interpret::Function;
-    use hayro_syntax::object::{Object, ObjectIdentifier};
+    use halopdf_raster::halopdf_interpret::Function;
+    use halopdf_syntax::object::{Object, ObjectIdentifier};
     for functions in [64, 65] {
         // Objects 4 onwards: each stitching function names the next one; the last is a leaf.
         let objects: String = (4..4 + functions)
@@ -611,7 +611,7 @@ fn function_limits_depth_guard_refuses_a_chain_of_references() {
                 format!("{number} 0 obj {body} endobj\n")
             })
             .collect();
-        let parsed = hayro_syntax::Pdf::new(
+        let parsed = halopdf_syntax::Pdf::new(
             format!(
                 "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
                      2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
@@ -632,11 +632,11 @@ fn function_limits_depth_guard_refuses_a_chain_of_references() {
 }
 #[test]
 fn function_limits_stitching_cycles_are_refused_and_shared_children_work() {
-    use hayro::hayro_interpret::Function;
-    use hayro_syntax::object::{Object, ObjectIdentifier};
+    use halopdf_raster::halopdf_interpret::Function;
+    use halopdf_syntax::object::{Object, ObjectIdentifier};
 
     let pdf = |functions: &str| {
-        hayro_syntax::Pdf::new(
+        halopdf_syntax::Pdf::new(
             format!(
                 "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
              2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
@@ -669,8 +669,8 @@ fn function_limits_stitching_cycles_are_refused_and_shared_children_work() {
 
 #[test]
 fn function_limits_shared_references_count_toward_construction_work() {
-    use hayro::hayro_interpret::Function;
-    use hayro_syntax::object::{Object, ObjectIdentifier};
+    use halopdf_raster::halopdf_interpret::Function;
+    use halopdf_syntax::object::{Object, ObjectIdentifier};
     for children in [9999, 10_000] {
         let bytes = format!(
             "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
@@ -684,7 +684,7 @@ fn function_limits_shared_references_count_toward_construction_work() {
             "0 1 ".repeat(children)
         )
         .into_bytes();
-        let parsed = hayro_syntax::Pdf::new(bytes).unwrap();
+        let parsed = halopdf_syntax::Pdf::new(bytes).unwrap();
         let object = parsed.xref().get::<Object<'_>>(ObjectIdentifier::new(4, 0)).unwrap();
         assert_eq!(Function::new(&object).is_some(), children == 9999);
     }
@@ -1527,47 +1527,47 @@ use super::*;
 // Metadata-only: the test budget is 128 pixels and no image buffer is allocated.
 #[test]
 fn image_resampling_rejects_anisotropic_target_growth() {
-    assert_eq!(hayro::image_resampling_size(16, 1, 1, 16, 0.5, 32.0, 128, true), None);
-    assert_eq!(hayro::image_resampling_size(16, 1, 3, 48, 0.5, 32.0, 128, true), None);
-    assert_eq!(hayro::image_resampling_size(16, 1, 4, 64, 0.5, 32.0, 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 1, 16, (0.5, 32.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 3, 48, (0.5, 32.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 4, 64, (0.5, 32.0), 128, true), None);
 }
 
 #[test]
 fn image_resampling_bounds_intermediate_before_planning() {
     // Source and destination are each 128 pixels, but their crossed dimensions are 256.
-    assert_eq!(hayro::image_resampling_size(16, 8, 4, 512, 0.5, 2.0, 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 8), 4, 512, (0.5, 2.0), 128, true), None);
 }
 
 #[test]
 fn image_resampling_rejects_invalid_sources_and_scales() {
-    assert_eq!(hayro::image_resampling_size(4, 4, 3, 47, 0.5, 0.5, 128, true), None);
-    assert_eq!(hayro::image_resampling_size(4, 4, 3, 49, 0.5, 0.5, 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((4, 4), 3, 47, (0.5, 0.5), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((4, 4), 3, 49, (0.5, 0.5), 128, true), None);
     for scale in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0, 0.0] {
-        assert_eq!(hayro::image_resampling_size(4, 4, 3, 48, 0.5, scale, 128, true), None);
+        assert_eq!(halopdf_raster::image_resampling_size((4, 4), 3, 48, (0.5, scale), 128, true), None);
     }
 }
 
 #[test]
 fn image_resampling_keeps_valid_sizes_and_exact_limits() {
-    assert_eq!(hayro::image_resampling_size(16, 8, 1, 128, 0.5, 0.5, 128, true), Some((8, 4)));
-    assert_eq!(hayro::image_resampling_size(16, 1, 3, 48, 0.5, 8.0, 128, true), Some((8, 8)));
-    assert_eq!(hayro::image_resampling_size(16, 8, 4, 512, 1.0, 1.0, 128, true), Some((16, 8)));
-    assert_eq!(hayro::image_resampling_size(0, 8, 1, 0, 1.0, 1.0, 128, true), None);
-    assert_eq!(hayro::image_resampling_size(16, 9, 1, 144, 1.0, 1.0, 128, true), None);
-    assert_eq!(hayro::image_resampling_size(65_536, 1, 1, 65_536, 1.0, 1.0, u64::MAX, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 8), 1, 128, (0.5, 0.5), 128, true), Some((8, 4)));
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 3, 48, (0.5, 8.0), 128, true), Some((8, 8)));
+    assert_eq!(halopdf_raster::image_resampling_size((16, 8), 4, 512, (1.0, 1.0), 128, true), Some((16, 8)));
+    assert_eq!(halopdf_raster::image_resampling_size((0, 8), 1, 0, (1.0, 1.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 9), 1, 144, (1.0, 1.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_536, 1), 1, 65_536, (1.0, 1.0), u64::MAX, true), None);
     for channels in [1, 3, 4] {
-        assert_eq!(hayro::image_resampling_size(65_536, 1, channels, 65_536 * channels, 1.0 / 4096.0, 1.0, 65_536, true), Some((16, 1)));
+        assert_eq!(halopdf_raster::image_resampling_size((65_536, 1), channels, 65_536 * channels, (1.0 / 4096.0, 1.0), 65_536, true), Some((16, 1)));
     }
-    assert_eq!(hayro::image_resampling_size(65_535, 1, 1, 65_535, 1.0, 1.0, 65_535, true), Some((65_535, 1)));
-    assert_eq!(hayro::image_resampling_size((1 << 20) + 1, 1, 1, (1 << 20) + 1, 1.0 / 4096.0, 1.0, 1 << 28, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_535, 1), 1, 65_535, (1.0, 1.0), 65_535, true), Some((65_535, 1)));
+    assert_eq!(halopdf_raster::image_resampling_size(((1 << 20) + 1, 1), 1, (1 << 20) + 1, (1.0 / 4096.0, 1.0), 1 << 28, true), None);
 }
 
 #[test]
 fn image_resampling_padded_backend_dimensions_stay_checked() {
     // A Type 3 image's two-pixel frame may reach u16::MAX exactly, never wrap to zero.
-    assert_eq!(hayro::image_resampling_size(65_531 + 4, 1 + 4, 4, 65_535 * 5 * 4, 1.0, 1.0, 65_535 * 5, true), Some((65_535, 5)));
-    assert_eq!(hayro::image_resampling_size(65_531 + 4, 1 + 4, 4, 65_535 * 5 * 4, 1.0, 1.0, 65_535 * 5 - 1, true), None);
-    assert_eq!(hayro::image_resampling_size(65_532 + 4, 1 + 4, 4, 65_536 * 5 * 4, 1.0, 1.0, 1 << 28, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_531 + 4, 1 + 4), 4, 65_535 * 5 * 4, (1.0, 1.0), 65_535 * 5, true), Some((65_535, 5)));
+    assert_eq!(halopdf_raster::image_resampling_size((65_531 + 4, 1 + 4), 4, 65_535 * 5 * 4, (1.0, 1.0), 65_535 * 5 - 1, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_532 + 4, 1 + 4), 4, 65_536 * 5 * 4, (1.0, 1.0), 1 << 28, true), None);
 }
 
 /// Nearest-neighbour copies source pixels and needs no filter tables, so a source wider than the
@@ -1575,9 +1575,9 @@ fn image_resampling_padded_backend_dimensions_stay_checked() {
 #[test]
 fn image_resampling_nearest_accepts_wide_sources_the_filter_refuses() {
     let wide: u32 = (1 << 20) + 1;
-    assert_eq!(hayro::image_resampling_size(wide, 1, 1, wide as usize, 1.0 / 4096.0, 1.0, 1 << 28, true), None);
-    assert_eq!(hayro::image_resampling_size(wide, 1, 1, wide as usize, 1.0 / 4096.0, 1.0, 1 << 28, false), Some((257, 1)));
-    assert_eq!(hayro::image_resampling_size(wide, 1, 1, wide as usize, 1.0 / 4096.0, 1.0, 256, false), None);
+    assert_eq!(halopdf_raster::image_resampling_size((wide, 1), 1, wide as usize, (1.0 / 4096.0, 1.0), 1 << 28, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((wide, 1), 1, wide as usize, (1.0 / 4096.0, 1.0), 1 << 28, false), Some((257, 1)));
+    assert_eq!(halopdf_raster::image_resampling_size((wide, 1), 1, wide as usize, (1.0 / 4096.0, 1.0), 256, false), None);
 }
 
 fn strip_image_pdf(width: u32, body: &str, space: &str, encoded: &str, alpha: Option<&str>) -> Vec<u8> {
@@ -1945,7 +1945,7 @@ fn pixels_are_a_plain_renders_bytes_in_a_buffer_a_gui_can_take_over() {
     let pages = pdf.pages();
     let page = pages.first().expect("a page");
     let rs = RenderSettings { x_scale: 2.0, y_scale: 2.0, width: Some(200), height: Some(100), bg_color: WHITE, ..Default::default() };
-    let plain = hayro::render(page, &RenderCache::new(), &RenderConfig::default().settings(), &rs);
+    let plain = halopdf_raster::render(page, &RenderCache::new(), &RenderConfig::default().settings(), &rs);
     assert_eq!((out.width, out.height), (200, 100));
     assert_eq!(&*out.rgba, plain.data_as_u8_slice());
     // Whole pixels, aligned, handed over without a copy.
@@ -2342,9 +2342,9 @@ fn space_before_the_line_break_after_stream_still_renders() {
 /// their box they show nothing, and MuPDF and Poppler draw nothing for them either.
 #[test]
 fn degenerate_annotation_appearances_are_skipped() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, Paint, PathDrawMode, SoftMask, TransformExt, interpret_page,
     };
     use kurbo::{Affine, BezPath, Rect};
@@ -2863,7 +2863,7 @@ trailer << /Root 1 0 R >>
     let page = pages.first().expect("a page");
     let rs = RenderSettings { bg_color: WHITE, ..Default::default() };
     let blue = |s: &InterpreterSettings| {
-        let p = hayro::render(page, &RenderCache::new(), s, &rs).sample(20, 30);
+        let p = halopdf_raster::render(page, &RenderCache::new(), s, &rs).sample(20, 30);
         [p.r, p.g, p.b, p.a] == [0, 0, 255, 255]
     };
     let glyphs = |s: &InterpreterSettings| crate::text::extract_page(&text, 0, s).map_or(0, |t| t.glyphs.len());
@@ -3261,13 +3261,13 @@ trailer << /Root 1 0 R >>
 /// hayro patch `tiling_cell_scale` keeps the cell within 3000 pixels a side.
 #[test]
 fn tiling_cells_stay_small_whatever_the_step() {
-    assert_eq!(hayro::tiling_cell_scale(2.0, 10.0, 3000.0), 2.0, "ordinary cells keep their scale");
+    assert_eq!(halopdf_raster::tiling_cell_scale(2.0, 10.0, 3000.0), 2.0, "ordinary cells keep their scale");
     for step in [1.0e5f32, -1.0e5, 4.0e9] {
-        let s = hayro::tiling_cell_scale(2.0, step, 3000.0);
+        let s = halopdf_raster::tiling_cell_scale(2.0, step, 3000.0);
         assert!(s * step.abs() <= 3000.5, "{step}: {s}");
     }
-    assert_eq!(hayro::tiling_cell_scale(2.0, f32::INFINITY, 3000.0), 2.0);
-    assert_eq!(hayro::tiling_cell_scale(2.0, 0.0, 3000.0), 2.0);
+    assert_eq!(halopdf_raster::tiling_cell_scale(2.0, f32::INFINITY, 3000.0), 2.0);
+    assert_eq!(halopdf_raster::tiling_cell_scale(2.0, 0.0, 3000.0), 2.0);
     // End to end: such a pattern renders, and the page's other content still draws.
     let content = "/Pattern cs /P1 scn 0 0 40 40 re f 1 0 0 rg 0 0 4 4 re f";
     let pdf = format!(
@@ -3346,9 +3346,9 @@ fn a_tiling_pattern_drawn_once_shows_its_cell() {
 /// geometry reaches the cell renderer, the page renders and what follows still draws.
 #[test]
 fn a_tiling_cell_too_thin_to_scale_keeps_the_old_path() {
-    assert!(hayro::usable_cell_scale(2.0, 1.0));
+    assert!(halopdf_raster::usable_cell_scale(2.0, 1.0));
     for (xs, ys) in [(f32::INFINITY, 1.0), (1.0, f32::NAN), (0.0, 1.0), (1.0, -2.0)] {
-        assert!(!hayro::usable_cell_scale(xs, ys), "{xs} {ys}");
+        assert!(!halopdf_raster::usable_cell_scale(xs, ys), "{xs} {ys}");
     }
     let thin = "0.0000000000000000000000000000000000000001";
     let content = "/Pattern cs /P1 scn 0 0 40 40 re f 1 0 0 rg 0 0 4 4 re f";
@@ -3584,8 +3584,8 @@ fn a_jp2_image_in_a_refused_enumerated_colour_space_is_drawn() {
 
 #[test]
 fn jpx_stream_bit_depth_boundaries_do_not_panic() {
-    use hayro::hayro_syntax::bit_reader::BitReader;
-    use hayro::hayro_syntax::object::stream::ImageDecodeParams;
+    use halopdf_raster::halopdf_syntax::bit_reader::BitReader;
+    use halopdf_raster::halopdf_syntax::object::stream::ImageDecodeParams;
 
     for (bpc, expected) in [(1, 1), (8, 128), (16, 32_896), (31, 1_077_952_576), (32, 2_155_905_152)] {
         let pdf = Pdf::new(Arc::new(jpx_midpoint_pdf(bpc, 1))).unwrap();
@@ -3600,7 +3600,7 @@ fn jpx_stream_bit_depth_boundaries_do_not_panic() {
 
 #[test]
 fn jpx_streams_reject_out_of_range_bit_depths() {
-    use hayro::hayro_syntax::object::stream::ImageDecodeParams;
+    use halopdf_raster::halopdf_syntax::object::stream::ImageDecodeParams;
 
     for bpc in [0, 33, 255] {
         let pdf = Pdf::new(Arc::new(jpx_midpoint_pdf(bpc, 1))).unwrap();
@@ -3611,7 +3611,7 @@ fn jpx_streams_reject_out_of_range_bit_depths() {
 
 #[test]
 fn jpx_gray_rgb_and_alpha_keep_eight_bit_samples() {
-    use hayro::hayro_syntax::object::stream::ImageDecodeParams;
+    use halopdf_raster::halopdf_syntax::object::stream::ImageDecodeParams;
 
     for components in [1, 3, 4] {
         let pdf = Pdf::new(Arc::new(jpx_midpoint_pdf(8, components))).unwrap();
@@ -3677,12 +3677,12 @@ fn jpx_image_on_a_rotated_page_draws_instead_of_crashing() {
 /// `ccitt_size_ok` refuse such sizes before decoding; the rest of the page still draws.
 #[test]
 fn absurd_mask_and_fax_sizes_are_refused_before_decoding() {
-    assert!(hayro::hayro_interpret::image_size_ok(8000, 8000));
-    assert!(!hayro::hayro_interpret::image_size_ok(4_294_967_295, 2));
-    assert!(!hayro::hayro_interpret::image_size_ok(0, 10));
-    assert!(hayro::hayro_syntax::ccitt_size_ok(1728, 2200), "a fax page");
-    assert!(!hayro::hayro_syntax::ccitt_size_ok(4_294_967_295, 26));
-    assert!(!hayro::hayro_syntax::ccitt_size_ok(1 << 19, 1 << 12));
+    assert!(halopdf_raster::halopdf_interpret::image_size_ok(8000, 8000));
+    assert!(!halopdf_raster::halopdf_interpret::image_size_ok(4_294_967_295, 2));
+    assert!(!halopdf_raster::halopdf_interpret::image_size_ok(0, 10));
+    assert!(halopdf_raster::halopdf_syntax::ccitt_size_ok(1728, 2200), "a fax page");
+    assert!(!halopdf_raster::halopdf_syntax::ccitt_size_ok(4_294_967_295, 26));
+    assert!(!halopdf_raster::halopdf_syntax::ccitt_size_ok(1 << 19, 1 << 12));
     let page = |content: &str, xobject: &str| {
         let pdf = format!(
             "%PDF-1.7
@@ -3836,7 +3836,7 @@ trailer << /Root 1 0 R >>
 
 #[test]
 fn tiff_predictor_packed_rgb_rows_keep_their_byte_boundaries() {
-    use hayro_syntax::object::{FromBytes, Object};
+    use halopdf_syntax::object::{FromBytes, Object};
     use std::io::Write;
 
     // Red then green, with only the real sample bits compared: row padding may change.
@@ -4149,8 +4149,8 @@ fn nesting_render(bytes: Vec<u8>) -> RenderedPage {
 /// unused trailer values and content operands. Exercise the vendored patch in workspace CI.
 #[test]
 fn deeply_nested_direct_objects_do_not_overflow_the_stack() {
-    use hayro_syntax::object::Object;
-    use hayro_syntax::reader::{Reader, ReaderExt};
+    use halopdf_syntax::object::Object;
+    use halopdf_syntax::reader::{Reader, ReaderExt};
     let pdf = |unused: &str, content: &str| nesting_pdf(&format!("/Unused {unused}"), content);
     let paint = "1 0 0 rg 0 0 4 4 re f";
     for kind in ["array", "dict", "mixed"] {
@@ -4232,8 +4232,8 @@ fn dictionaries_nested_without_keys_as_marked_content_properties_do_not_overflow
 /// (128 dictionaries in all) and refused one past it.
 #[test]
 fn dictionaries_nested_without_keys_are_read_up_to_the_nesting_cap() {
-    use hayro_syntax::object::{FromBytes, Object};
-    use hayro_syntax::reader::{Reader, ReaderExt};
+    use halopdf_syntax::object::{FromBytes, Object};
+    use halopdf_syntax::reader::{Reader, ReaderExt};
     let (red, blue, white) = ([255, 0, 0, 255], [0, 0, 255, 255], [255, 255, 255, 255]);
     for depth in [64, 65] {
         let within = depth <= 64;
@@ -4265,8 +4265,8 @@ fn dictionaries_nested_without_keys_are_read_up_to_the_nesting_cap() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn nesting_at_the_cap_fits_a_512_kib_stack() {
-    use hayro_syntax::object::{FromBytes, Object};
-    use hayro_syntax::reader::{Reader, ReaderExt};
+    use halopdf_syntax::object::{FromBytes, Object};
+    use halopdf_syntax::reader::{Reader, ReaderExt};
     let worker = std::thread::Builder::new().stack_size(512 * 1024).spawn(|| {
         // (kind, arrays and dictionaries `{:?}` shows, levels walked down to the end)
         for (kind, arrays, dicts, levels) in [("array", 64, 0, 65), ("dict", 0, 64, 65), ("mixed", 32, 32, 65), ("keyless", 0, 1, 1)] {
@@ -4283,7 +4283,7 @@ fn nesting_at_the_cap_fits_a_512_kib_stack() {
                 next = match object {
                     Object::Array(array) => {
                         assert_eq!(array.raw_iter().count(), 1, "{kind}: raw_iter");
-                        assert!(array.flex_iter().next::<Object<'_>>().is_some(), "{kind}: flex_iter");
+                        assert!(array.flex_iter().next_item::<Object<'_>>().is_some(), "{kind}: flex_iter");
                         array.iter::<Object<'_>>().next()
                     }
                     Object::Dict(dict) => dict.get::<Object<'_>>("N"),
@@ -4311,9 +4311,9 @@ fn inline_images_with_ei_in_their_data_parse_in_linear_time() {
     let content: Vec<u8> = image.iter().copied().cycle().take(image.len() * 200).collect();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let mut iter = hayro::hayro_syntax::content::TypedIter::new(&content);
+        let mut iter = halopdf_raster::halopdf_syntax::content::TypedIter::new(&content);
         let mut ops = 0usize;
-        while iter.next().is_some() {
+        while iter.next_op().is_some() {
             ops += 1;
         }
         let _ = tx.send(ops);
@@ -4706,9 +4706,9 @@ fn a_picture_whose_jbig2_mask_a_decoder_limit_refuses_is_not_drawn() {
 /// `/Height` those of its JBIG2 page.
 #[test]
 fn a_jbig2_image_drawn_on_its_own_that_a_limit_refuses_is_a_failed_image() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask,
         TransformExt, interpret_page,
     };
@@ -4878,13 +4878,13 @@ fn a_jpx_picture_whose_jbig2_mask_a_limit_refuses_stays_out_at_every_size() {
 /// on, and a `Context` used again starts afresh.
 #[test]
 fn a_pages_jbig2_allowance_ends_with_the_page() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask,
         TransformExt, interpret_page,
     };
-    use hayro_syntax::page_jbig2_work_spent;
+    use halopdf_syntax::page_jbig2_work_spent;
     use kurbo::{Affine, BezPath, Rect};
 
     /// Notes at each path whether the page has run out.
@@ -5941,7 +5941,7 @@ fn jbig2_placements_at_the_end_of_an_i32_draw_nothing() {
 /// that expands by a few times over is read to its end, however large it is.
 #[test]
 fn page_content_past_the_old_cap_renders() {
-    let limit = hayro::hayro_syntax::MAX_DECODED_STREAM;
+    let limit = halopdf_raster::halopdf_syntax::MAX_DECODED_STREAM;
     // Blocks of a comment and a run of blanks. Each compresses about thirty times over, well
     // within the budget that `ContentReader` allows.
     let mut content = Vec::with_capacity(limit + (8 << 20));
@@ -6418,7 +6418,7 @@ endcmap CMapName currentdict /CMap defineresource pop end end";
 /// which is 64 times the compressed size and at least `MAX_DECODED_STREAM`, and the page says so.
 #[test]
 fn content_bombs_stop_at_the_budget_and_say_so() {
-    let bomb = zlib_zeros(hayro::hayro_syntax::MAX_DECODED_STREAM + (32 << 20));
+    let bomb = zlib_zeros(halopdf_raster::halopdf_syntax::MAX_DECODED_STREAM + (32 << 20));
     let pdf = one_page_pdf(&bomb, "/Filter /FlateDecode");
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -6442,7 +6442,7 @@ fn cut_content_marks_the_pages_text_incomplete() {
         });
         rx.recv_timeout(std::time::Duration::from_secs(60)).expect("text extraction must not stall")
     };
-    let bomb = zlib_zeros(hayro::hayro_syntax::MAX_DECODED_STREAM + (32 << 20));
+    let bomb = zlib_zeros(halopdf_raster::halopdf_syntax::MAX_DECODED_STREAM + (32 << 20));
     let page = text_of(one_page_pdf(&bomb, "/Filter /FlateDecode"));
     assert!(page.error.is_none(), "{:?}", page.error);
     assert!(page.text.as_ref().is_some_and(|t| t.truncated), "the text says it is incomplete");
@@ -6456,7 +6456,7 @@ fn cut_content_marks_the_pages_text_incomplete() {
 /// a `/Contents` array a stream that is not Flate-coded, between two that are.
 #[test]
 fn content_reader_returns_the_same_bytes_in_any_pieces() {
-    use hayro::hayro_syntax::Pdf;
+    use halopdf_raster::halopdf_syntax::Pdf;
     use std::io::Write;
     let mut plain = Vec::new();
     for i in 0..40_000_u32 {
@@ -6595,9 +6595,9 @@ fn lzw_zeros(fills: usize) -> Vec<u8> {
 /// of known size at its own rows.
 #[test]
 fn decompression_bombs_stop_at_the_stream_limit() {
-    use hayro::hayro_syntax::object::stream::ImageDecodeParams;
-    use hayro::hayro_syntax::object::{Object, Stream};
-    let limit = hayro::hayro_syntax::MAX_DECODED_STREAM;
+    use halopdf_raster::halopdf_syntax::object::stream::ImageDecodeParams;
+    use halopdf_raster::halopdf_syntax::object::{Object, Stream};
+    let limit = halopdf_raster::halopdf_syntax::MAX_DECODED_STREAM;
     let big = limit + (32 << 20);
     let mut run_length = [0x81u8, 0].repeat(big / 128 + 1); // runs of 128 zeros
     run_length.push(128);
@@ -6680,7 +6680,7 @@ fn form_cycles_are_bounded_and_finite_nesting_paints() {
 /// per-page budget (hayro-interpret `MAX_PAGE_CONTENT`).
 #[test]
 fn page_contents_and_nested_forms_share_one_budget() {
-    let limit = hayro::hayro_syntax::MAX_DECODED_STREAM;
+    let limit = halopdf_raster::halopdf_syntax::MAX_DECODED_STREAM;
     let bomb = zlib_zeros(limit + (32 << 20));
     // Three references to one bomb in /Contents decode no more than one stream's worth.
     let mut pdf = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 40 40] /Contents [4 0 R 4 0 R 4 0 R] >> endobj\n".to_vec();
@@ -6844,7 +6844,7 @@ fn content_painted_again_and_again_keeps_drawing() {
 /// further than `/Size` asks.
 #[test]
 fn sampled_functions_with_billions_of_samples_are_refused() {
-    let bomb = zlib_zeros(hayro::hayro_syntax::MAX_DECODED_STREAM + (32 << 20));
+    let bomb = zlib_zeros(halopdf_raster::halopdf_syntax::MAX_DECODED_STREAM + (32 << 20));
     let page_content = b"/Sh0 sh 1 0 0 rg 0 0 4 4 re f";
     let mut pdf = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 40 40] /Contents 4 0 R /Resources << /Shading << /Sh0 5 0 R >> >> >> endobj\n".to_vec();
     pdf.extend_from_slice(format!("4 0 obj << /Length {} >> stream\n", page_content.len()).as_bytes());
@@ -6886,9 +6886,9 @@ fn sampled_functions_with_billions_of_samples_are_refused() {
 /// slow every build and spare a read to fail it.
 #[test]
 fn shadings_with_large_sampled_functions_paint_quickly() {
-    use hayro::hayro_interpret::Function;
-    use hayro_syntax::bit_reader::BitReader;
-    use hayro_syntax::object::{FromBytes, Object};
+    use halopdf_raster::halopdf_interpret::Function;
+    use halopdf_syntax::bit_reader::BitReader;
+    use halopdf_syntax::object::{FromBytes, Object};
     use std::time::{Duration, Instant};
 
     const SAMPLES: usize = 1 << 21;
@@ -6947,8 +6947,8 @@ fn shadings_with_large_sampled_functions_paint_quickly() {
 /// value where a sample the interpolation needs is missing from a short stream.
 #[test]
 fn sampled_functions_interpolate_their_grid_as_before() {
-    use hayro::hayro_interpret::Function;
-    use hayro_syntax::object::{FromBytes, Object};
+    use halopdf_raster::halopdf_interpret::Function;
+    use halopdf_syntax::object::{FromBytes, Object};
 
     // Size [3 2], two outputs: out0 = 40 i + 60 j (linear), out1 = 100 i j (bilinear only).
     let mut samples = Vec::new();
@@ -8297,7 +8297,7 @@ fn raw_crop_user_unit_inspection_keeps_observed_dimensions() {
 
 #[test]
 fn raw_crop_unit_floor_corners_match_nonzero_origin_and_rotations() {
-    use hayro::hayro_interpret::TransformExt;
+    use halopdf_raster::halopdf_interpret::TransformExt;
 
     for (unit, width, height, dx, dy) in
         [(1.0, 1.0, 1.0, 0.125, 0.25), (4096.0, 512.0, 1024.0, 512.0, 1024.0), (75000.0, 9375.0, 18750.0, 9375.0, 18750.0)]
@@ -8783,9 +8783,9 @@ fn many_patterned_stencil_masks_draw_no_page_sized_masks() {
     for i in 0..5000u32 {
         content.push_str(&format!("q 16 0 0 16 {} {} cm /Msk Do Q ", (i % 50) * 20, (i / 50) * 20));
     }
-    let before = hayro::offscreen_draws();
+    let before = halopdf_raster::offscreen_draws();
     let page = patterned_stencil_page((1000, 2000), &content);
-    let after = hayro::offscreen_draws();
+    let after = halopdf_raster::offscreen_draws();
     assert_eq!(after.tiling_cells - before.tiling_cells, 1, "one cell for the pattern's one setting");
     let pixels = after.pixels - before.pixels;
     assert!(pixels < 1000 * 2000, "5,000 patterned stencils drew {pixels} pixels offscreen");
@@ -8828,9 +8828,9 @@ trailer << /Root 1 0 R >>
             content.len(),
             cell.len()
         );
-        let before = hayro::offscreen_draws();
+        let before = halopdf_raster::offscreen_draws();
         let page = render_first_page(pdf.into_bytes());
-        let cells = hayro::offscreen_draws().tiling_cells - before.tiling_cells;
+        let cells = halopdf_raster::offscreen_draws().tiling_cells - before.tiling_cells;
         assert_eq!(cells, 1, "step {step}: cells drawn for 3,000 fills of one setting");
         // Pixel rows run top down: PDF (x, y) is pixel (x, 300 - y).
         let px = |x: u32, y: u32| page.rgba[(((300 - y) * page.width + x) * 4) as usize..][..3].to_vec();
@@ -8880,9 +8880,9 @@ trailer << /Root 1 0 R >>
         q.len(),
         form.len()
     );
-    let before = hayro::offscreen_draws();
+    let before = halopdf_raster::offscreen_draws();
     let page = render_first_page(pdf.into_bytes());
-    assert_eq!(hayro::offscreen_draws().tiling_cells - before.tiling_cells, 6, "one cell per setting");
+    assert_eq!(halopdf_raster::offscreen_draws().tiling_cells - before.tiling_cells, 6, "one cell per setting");
     // The middle of the 4 × 4 square at PDF (x, y); pixel rows run top down.
     let px = |x: u32, y: u32| page.rgba[(((300 - 2 - y) * page.width + x + 2) * 4) as usize..][..3].to_vec();
     let (red, blue, green, yellow) = ([255, 0, 0], [0, 0, 255], [0, 255, 0], [255, 255, 0]);
@@ -9412,9 +9412,9 @@ trailer << /Root 1 0 R >>
         let mut both = |tile| {
             let req = RenderRequest { scale: 2.0, tile, ..Default::default() };
             let skipped = r.render(req);
-            hayro::set_skip_offscreen_paths(false);
+            halopdf_raster::set_skip_offscreen_paths(false);
             let drawn = r.render(req);
-            hayro::set_skip_offscreen_paths(true);
+            halopdf_raster::set_skip_offscreen_paths(true);
             assert!(skipped.error.is_none() && drawn.error.is_none(), "{:?}", skipped.error);
             assert!(skipped.rgba == drawn.rgba, "/Rotate {rotate}: {tile:?} changed");
         };
@@ -9569,9 +9569,9 @@ fn jpx_one_level_codestream() -> Vec<u8> {
 /// `/SMask`, which takes precedence over `/Mask`, keeps the reduced decode.
 #[test]
 fn jpx_with_a_colour_key_mask_is_decoded_at_full_size() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, ImageData, InterpreterCache, Paint, PathDrawMode, SoftMask, TransformExt,
         interpret_page,
     };
@@ -9667,9 +9667,9 @@ fn jpx_colour_key_mask_keeps_its_transparency_when_drawn_small() {
 /// sizes is now decoded once, unless JPX decodes it or its soft mask.
 #[test]
 fn decoded_images_serve_every_size_they_are_drawn_at() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, Paint, PathDrawMode, SoftMask, TransformExt, interpret_page,
     };
     use kurbo::{Affine, BezPath, Rect};
@@ -9748,9 +9748,9 @@ fn decoded_images_serve_every_size_they_are_drawn_at() {
 /// keeps its own.
 #[test]
 fn a_soft_mask_far_larger_than_where_it_is_drawn_is_shrunk_once() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, Paint, PathDrawMode, SoftMask, TransformExt, interpret_page,
     };
     use kurbo::{Affine, BezPath, Rect};
@@ -9827,9 +9827,9 @@ fn soft_masks_handed(width: u32, height: u32, mask: &[u8], sizes: &[(u32, u32)])
 
 /// `soft_masks_handed`, with the mask's dimensions under `keys` (`/W` and `/H`, say).
 fn soft_masks_handed_keyed(width: u32, height: u32, mask: &[u8], sizes: &[(u32, u32)], keys: (&str, &str)) -> (Vec<(u32, u32, Vec<u8>)>, usize) {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, Paint, PathDrawMode, SoftMask, TransformExt, interpret_page,
     };
     use kurbo::{Affine, BezPath, Rect};
@@ -9992,9 +9992,9 @@ fn spot_colour_images_run_their_tint_transform_once_per_sample_value() {
     let function = format!("<< /FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1] /Length {} >>", program.len());
     let pdf = image_cache_pdf("q 130 0 0 70 0 0 cm /A Do Q", "<< /XObject << /A 5 0 R >> >>", &[(&image, &data), (&function, program.as_bytes())]);
     // The count is per thread, and this render runs on this one.
-    let before = hayro::hayro_interpret::color::tint_transform_runs();
+    let before = halopdf_raster::halopdf_interpret::color::tint_transform_runs();
     let out = render_first_page(pdf);
-    let runs = hayro::hayro_interpret::color::tint_transform_runs() - before;
+    let runs = halopdf_raster::halopdf_interpret::color::tint_transform_runs() - before;
     assert_eq!(runs, 256, "the tint transform runs once per possible sample value, not once for each of the {} pixels", SIDE * SIDE);
     let w = out.width as usize;
     assert_eq!(rgb_at(&out.rgba, w, 10, 35), [255, 0, 0], "tint 0");
@@ -10263,8 +10263,8 @@ fn a_soft_hyphen_a_substitute_lacks_draws_its_hyphen() {
 /// (Shippori Mincho) draws them as .notdef.
 #[test]
 fn mincho_substitute_covers_half_width_katakana() {
-    use hayro::hayro_interpret::font::FallbackFontQuery;
-    use hayro::hayro_interpret::hayro_cmap::CharacterCollection;
+    use halopdf_raster::halopdf_interpret::font::FallbackFontQuery;
+    use halopdf_raster::halopdf_interpret::halopdf_cmap::CharacterCollection;
     use skrifa::MetadataProvider;
     let query = FontQuery::Fallback(FallbackFontQuery {
         post_script_name: Some("HeiseiMin-W3".into()),
@@ -10408,10 +10408,10 @@ trailer << /Root 1 0 R >>
 /// represent exactly are drawn as one, with stops placed at stitching-function bounds.
 #[test]
 fn axial_and_radial_shadings_draw_as_native_gradients() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::pattern::Pattern;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::pattern::Pattern;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, Paint, PathDrawMode, SoftMask, TransformExt, interpret_page,
     };
     use kurbo::{Affine, BezPath, Rect, Shape};
@@ -11063,8 +11063,8 @@ mod gbk_glyphs;
 /// without such a face draws nothing, as before, so each check is skipped there.
 #[test]
 fn non_embedded_chinese_and_korean_cid_fonts_draw_with_an_installed_face() {
-    use hayro::hayro_interpret::font::FallbackFontQuery;
-    use hayro::hayro_interpret::hayro_cmap::CharacterCollection;
+    use halopdf_raster::halopdf_interpret::font::FallbackFontQuery;
+    use halopdf_raster::halopdf_interpret::halopdf_cmap::CharacterCollection;
     // (base font, collection, ordering, encoding, encoded text, descendant subtype)
     let cases = [
         ("MSung-Light", CidFamily::AdobeCNS1, "CNS1", "UniCNS-UCS2-H", "7E419AD45B57", "CIDFontType0"), // 繁體字
@@ -11138,8 +11138,8 @@ trailer << /Root 1 0 R >>
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn print_preview_excludes_installed_fonts_without_poisoning_viewer_cache() {
-    use hayro::hayro_interpret::font::FallbackFontQuery;
-    use hayro::hayro_interpret::hayro_cmap::CharacterCollection;
+    use halopdf_raster::halopdf_interpret::font::FallbackFontQuery;
+    use halopdf_raster::halopdf_interpret::halopdf_cmap::CharacterCollection;
     let query = FontQuery::Fallback(FallbackFontQuery {
         post_script_name: Some("SimSun".into()),
         character_collection: Some(CharacterCollection { family: CidFamily::AdobeGB1, supplement: 2 }),
@@ -11828,14 +11828,14 @@ fn a_content_stream_without_endstream_is_drawn_to_its_length() {
 
 /// The raw bytes hayro-syntax reads for object 4 of a file whose objects are `objects`.
 fn hayro_stream_4(objects: &str) -> Vec<u8> {
-    use hayro_syntax::object::{ObjectIdentifier, Stream};
+    use halopdf_syntax::object::{ObjectIdentifier, Stream};
     let pdf = format!(
         "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
          2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
          3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 20 20] >> endobj\n\
          {objects}trailer << /Root 1 0 R >>\n%%EOF"
     );
-    let parsed = hayro_syntax::Pdf::new(pdf.into_bytes()).unwrap();
+    let parsed = halopdf_syntax::Pdf::new(pdf.into_bytes()).unwrap();
     let stream = parsed.xref().get::<Stream<'_>>(ObjectIdentifier::new(4, 0)).expect("object 4 is a stream");
     stream.raw_data().to_vec()
 }
@@ -11905,7 +11905,7 @@ fn a_content_stream_without_endstream_is_not_read_into_a_later_stream() {
 /// patch 2): the scan stopped at that token, so the page's text could not be copied or found.
 #[test]
 fn a_to_unicode_cmap_reads_its_mappings_past_a_token_it_cannot_parse() {
-    use hayro::hayro_interpret::hayro_cmap::{BfString, CMap};
+    use halopdf_raster::halopdf_interpret::halopdf_cmap::{BfString, CMap};
     let body = "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n2 beginbfchar\n<002B> <0048>\n<0048> <0065>\nendbfchar\n1 beginbfrange\n<0050> <0052> <0061>\nendbfrange\nendcmap\n";
     let stray = format!(
         "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UC>) /Supplement 0>> def\n/CMapName /Adobe-Identity-UC> def\n/CMapType 2 def\n{body}"

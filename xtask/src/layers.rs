@@ -36,6 +36,12 @@ pub const TABLE: &[(&str, Class)] = &[
     ("crypt", Class::Standalone(0)),
     ("arlington", Class::Standalone(0)),
     ("prc", Class::Standalone(0)),
+    // The renderer's own reader (from hayro): below `cos`, whose stream filters decode JBIG2 with it and whose content
+    // parser ends inline images where it does.
+    ("postscript", Class::Standalone(0)),
+    ("cmap", Class::Standalone(0)),
+    ("jbig2", Class::Standalone(0)),
+    ("syntax", Class::Standalone(0)),
     // L1 object layer
     ("cos", Class::Standalone(1)),
     // L2 core model
@@ -44,7 +50,9 @@ pub const TABLE: &[(&str, Class)] = &[
     ("color", Class::Layer(2)),
     ("fonts", Class::Layer(2)),
     ("ops", Class::Layer(2)),
+    ("interpret", Class::Layer(2)),
     // L3 core services
+    ("raster", Class::Layer(3)),
     ("render", Class::Layer(3)),
     ("text", Class::Layer(3)),
     ("annot", Class::Layer(3)),
@@ -91,11 +99,16 @@ pub const TABLE: &[(&str, Class)] = &[
     ("xtask", Class::Exempt),
 ];
 
-/// Workspace crates a standalone crate may use (architecture §3 rule 3: `cos → filters, crypt, geom`).
-pub const STANDALONE_DEPS: &[(&str, &[&str])] = &[("cos", &["filters", "crypt", "geom"])];
+/// Workspace crates a standalone crate may use (architecture §3 rule 3: `cos → filters, crypt, geom`, and the renderer's
+/// reader, which its tests read what it writes with).
+pub const STANDALONE_DEPS: &[(&str, &[&str])] =
+    &[("cos", &["filters", "crypt", "geom", "syntax"]), ("cmap", &["postscript"]), ("syntax", &["jbig2"])];
 
 /// Allowed same-layer edges (architecture §3 rule 1).
 pub const SIDEWAYS: &[(&str, &str)] = &[
+    ("cmap", "postscript"),
+    ("syntax", "jbig2"),
+    ("render", "raster"),
     ("redact", "edit"),
     ("audit", "edit"),
     ("a11y", "preflight"),

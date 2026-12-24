@@ -799,13 +799,13 @@ fn a_drag_with_the_link_tool_from_a_link_draws_a_new_link() {
     assert_eq!(confirm_new_link(&mut h), [0, 0], "after OK the page holds its link and the new one");
 }
 
-/// Clicks OK in the open Link Properties dialog and returns the page of every link the document
+/// Clicks Create in the open Create Link dialog and returns the page of every link the document
 /// then holds.
 fn confirm_new_link(h: &mut Harness<'_, HaloPdfApp>) -> Vec<usize> {
     // A new web link needs an address; choose a page destination for this gesture test.
     h.get_by_label("Go to a page view").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Create").click();
     h.run_steps(6);
     let s = h.state();
     s.session.get(s.views[0].id).unwrap().links().iter().map(|link| link.page).collect()

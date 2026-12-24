@@ -15,7 +15,7 @@ use backend::paint::{Fill, LinearGradient, SpreadMethod, Stop};
 use backend::surface::Surface;
 use backend::{GroupColorSpace, SerializeSettings};
 use craft_pdf::write::{Metadata, Writer, backend};
-use hayro_syntax::object::{Array, Dict};
+use halopdf_syntax::object::{Array, Dict};
 
 fn cmyk_settings() -> SerializeSettings {
     SerializeSettings { group_color_space: GroupColorSpace::Cmyk, ..Default::default() }
@@ -64,7 +64,7 @@ fn linear(colors: [backend::color::Color; 2]) -> backend::paint::Paint {
 /// The colors of a shading's function (`/C0` and `/C1` of the first shading's exponential
 /// function).
 fn shading_ends(bytes: &[u8]) -> (Vec<f32>, Vec<f32>) {
-    let pdf = hayro_syntax::Pdf::new(Arc::new(bytes.to_vec())).unwrap();
+    let pdf = halopdf_syntax::Pdf::new(Arc::new(bytes.to_vec())).unwrap();
     let page = pdf.pages().iter().next().unwrap();
     let patterns = &page.resources().patterns;
     let key = patterns.keys().next().unwrap();

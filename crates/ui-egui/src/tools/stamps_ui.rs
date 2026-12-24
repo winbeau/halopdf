@@ -277,7 +277,7 @@ fn categories(stamps: &[CustomStamp]) -> Vec<String> {
 fn create_params(file: &str, categories: &[String]) -> Vec<Param> {
     let categories = categories.to_vec();
     vec![
-        Param::read_only_text("file", "", crate::i18n::fmt(tl!("From {file}"), &[("file", file)])).full_width(),
+        Param::read_only_text("file", tl!("File"), file.to_owned()),
         Param::custom(CATEGORY, tl!("Category"), move |ui, fields, _| {
             let entries: Vec<Entry<String>> = categories.iter().map(|c| Entry::new(c.clone(), c.clone())).collect();
             let mut value = fields.text(CATEGORY).unwrap_or_default().to_owned();
@@ -288,16 +288,14 @@ fn create_params(file: &str, categories: &[String]) -> Vec<Param> {
         Param::new(NAME, tl!("Name"), ParamKind::text("")),
         // A dynamic stamp (#1741): a line under the picture, filled in when it is placed.
         Param::new(DYNAMIC, tl!("Add a line filled in when the stamp is placed"), ParamKind::bool(false)),
-        Param::custom(LINE, tl!("Line"), |ui, fields, _| {
+        Param::custom(LINE, tl!("Line of text"), |ui, fields, _| {
             let mut value = fields.text(LINE).unwrap_or_default().to_owned();
-            let shown = TextField::new(tl!("Line"), Bind::bound(&mut value)).limit(halopdf_engine::MAX_STAMP_LINE).show(ui);
+            let shown = TextField::new(tl!("Line of text"), Bind::bound(&mut value)).limit(halopdf_engine::MAX_STAMP_LINE).show(ui);
             fields.set(LINE, value);
             shown.response
         })
         .visible_when(DYNAMIC, true),
-        Param::read_only_text("hint", "", tl!("{name}, {date} and {time} become your name, the date and the time."))
-            .full_width()
-            .visible_when(DYNAMIC, true),
+        Param::note("hint", tl!("{name}, {date} and {time} become your name, the date and the time.")).visible_when(DYNAMIC, true),
     ]
 }
 
@@ -449,11 +447,13 @@ impl HaloPdfApp {
         let name = file.rsplit_once('.').map_or(file.as_str(), |(s, _)| s).to_string();
         let category = self.custom_stamps.last().map(|s| s.category.clone()).unwrap_or_else(|| tl!("My stamps").into());
         let existing = categories(&self.custom_stamps);
-        let fields = DialogFields::from_pairs([(CATEGORY, category), (NAME, name), (LINE, DEFAULT_LINE.to_owned())]);
+        let fields = DialogFields::from_pairs([(CATEGORY, category), (NAME, name), (LINE, tl!(DEFAULT_LINE).to_owned())]);
         let shown_file = file.clone();
         let dialog = HostedParamDialog::new(ctx, DIALOG_KEY, fields, move |fields| {
             ParamDialog::new(DIALOG_KEY, tl!("Create Custom Stamp"), create_params(&shown_file, &existing))
+                .ok_label(tl!("Create").into())
                 .ok_enabled(fields_ok(fields))
+                .ok_reason(tl!("Type a name and a category.").into())
                 .values(Bind::bound(fields))
         });
         let id = crate::dialogs::host::open(self, dialog);

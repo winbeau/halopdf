@@ -341,8 +341,20 @@ pub(crate) fn joined(streams: &[ContentStream]) -> Pieces {
 pub(crate) fn splice(pieces: &Pieces, ops: &[Op], mut edit: impl FnMut(usize) -> (Vec<Op>, bool)) -> Vec<Vec<u8>> {
     let data = pieces.data();
     let mut edits = Vec::new();
+    // Of the path being made: whether any of it stays.
+    let mut path: Option<bool> = None;
     for (i, op) in ops.iter().enumerate() {
-        let (insert, keep) = edit(i);
+        let (insert, mut keep) = edit(i);
+        match op.op.as_slice() {
+            b"m" | b"l" | b"re" | b"h" | b"c" | b"v" | b"y" | b"W" | b"W*" => {
+                path = Some(path.unwrap_or(false) || keep || !insert.is_empty());
+            }
+            b"S" | b"s" | b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*" | b"n" => {
+                // There is nothing left for it to paint.
+                keep &= path.take() != Some(false);
+            }
+            _ => {}
+        }
         if insert.is_empty() && keep {
             continue;
         }
@@ -467,7 +479,7 @@ pub(crate) fn page_dict(doc: &Document, page: usize) -> Result<halopdf_model::Pa
     halopdf_model::page_at(doc, page).ok_or(EditError::NoSuchPage(page))
 }
 
-fn fill_color(fill: &[Op]) -> [f64; 3] {
+pub(super) fn fill_color(fill: &[Op]) -> [f64; 3] {
     let Some(op) = fill.iter().rev().find(|op| matches!(op.op.as_slice(), b"g" | b"rg" | b"k" | b"sc" | b"scn")) else {
         return [0.0, 0.0, 0.0];
     };
@@ -548,9 +560,12 @@ fn text_lines_in(
     let ops = pieces.parse().ops;
     let properties = res.get(b"Properties").and_then(|o| doc.dict(o)).unwrap_or_default();
     carry.containers = std::rc::Rc::new(super::containers::Containers::collect(doc, &ops, &res));
-    let marks = decor::marks(&ops);
-    carry.cells = !marks.is_empty();
+    let mut marks = decor::marks(&ops);
+    let straight = decor::straight(&ops);
+    carry.cells = !marks.is_empty() || !straight.is_empty();
     let mut shown = interpret(doc, &ops, &res, &mut cache, &mut carry, None, actual_text.then_some(&properties))?;
+    let found = decor::found_along(&straight, &marks, &shown);
+    marks.extend(found);
     decor::attach(&marks, &mut shown);
     if let Some(blank_clips) = blank_clips {
         blank_clips.extend(shown.iter().filter(|s| (4..=7).contains(&s.state.render_mode) && !s.may_draw_outline).map(|s| s.op));

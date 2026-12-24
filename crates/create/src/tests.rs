@@ -6,7 +6,7 @@ use super::*;
 
 fn reopen(doc: &Document) -> Document {
     let bytes = write_full(doc, &SaveOptions::default()).unwrap();
-    hayro_syntax::Pdf::new(bytes.clone()).expect("parses");
+    halopdf_syntax::Pdf::new(bytes.clone()).expect("parses");
     Document::open(Arc::new(bytes)).unwrap()
 }
 

@@ -114,6 +114,9 @@ pub struct OcrSettings {
     /// and form fields). Comments and text boxes are left out, and are not drawn into the picture
     /// that is read, so a scan with a few comments on it is still a scan. `false`: everything
     /// the page shows.
+    ///
+    /// Edit reads pages this way without being asked, also those that are a photo or a drawing: what is
+    /// taken for a letter as large as a picture is then kept only when it surely is one ([`large_and_unsure`]).
     pub native_text_only: bool,
     /// Leave whole files that already have text alone (the batch flow's "Skip files that
     /// already contain text"; a skipped file is its own result bucket, never an OCR success).
@@ -826,8 +829,21 @@ impl OcrSteps {
             strategy: settings.strategy,
             options: halopdf_ocr::RecognizeOptions { language: settings.language.clone() },
             output_mode: settings.output_mode,
+            unasked: settings.native_text_only,
         })
     }
+}
+
+/// Whether what was read as `word` is rather a picture: letters that take up much of the page, which the engine isn't sure
+/// of. A ball is read as an O and a flower as 米, in a box as large as the picture; Edit would open that box for typing
+/// where the picture was clicked. The larger the letters, the surer the reading has to be.
+fn large_and_unsure(word: &PlacedWord, info: &PageInfo) -> bool {
+    let Some(confidence) = word.confidence else { return false };
+    let (across, up) = (word.across[0].hypot(word.across[1]), word.up[0].hypot(word.up[1]));
+    // Letters under each other are as high as their share of the column.
+    let letter = if up > across { across.max(up / word.text.chars().count().max(1) as f64) } else { up };
+    let share = letter / f64::from(info.width.min(info.height)).max(1e-3);
+    confidence < 70.0 && share > 0.1 || confidence < 95.0 && share > 0.25
 }
 
 /// A page prepared for recognition: the image an engine reads, and what placing the words
@@ -849,6 +865,8 @@ pub struct OcrShot {
     strategy: MergeStrategy,
     options: halopdf_ocr::RecognizeOptions,
     output_mode: OutputMode,
+    /// Nobody asked for the page to be read ([`OcrSettings::native_text_only`]).
+    unasked: bool,
 }
 
 impl OcrShot {
@@ -909,7 +927,8 @@ impl OcrShot {
             );
             covered(bounds, &self.existing) < ALREADY_ON_PAGE
         });
-        let words = fresh.into_iter().map(|w| PlacedWord::place(w, to_user)).collect::<Vec<_>>();
+        let mut words = fresh.into_iter().map(|w| PlacedWord::place(w, to_user)).collect::<Vec<_>>();
+        words.retain(|word| !(self.unasked && large_and_unsure(word, info)));
         let mut notes = outcome.notes;
         // Only visible editable output needs display glyphs. Searchable output preserves
         // every Unicode character with empty Type3 programs and ToUnicode maps.
@@ -1301,6 +1320,44 @@ mod tests {
     fn printed_glyphs_count_as_own_text() {
         let mut r = PageRenderer::new(page("BT /F1 12 Tf 20 150 Td (Total) Tj ET"), RenderConfig::default());
         assert!(has_own_text(&mut r, 0));
+    }
+
+    /// Edit reads a page that is a picture by itself. A shape in it that looks like a letter is no text, or a click on the
+    /// picture would open it for typing; large letters that surely are some stay, and so does everything in a run the
+    /// user asked for.
+    #[test]
+    fn a_picture_that_edit_reads_is_not_taken_for_a_letter() {
+        let picture = image::RgbImage::from_pixel(300, 400, image::Rgb([200, 40, 40]));
+        let mut png = Vec::new();
+        picture.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let mut s = crate::Session::new();
+        let pdf = s.create_from_images(&[("picture.png".into(), png)]).unwrap();
+        let id = s.open("picture.pdf", None, pdf, None).unwrap();
+        let read = |native_text_only: bool| {
+            let job = s.ocr_job(id, &[], OcrSettings { native_text_only, ..Default::default() }).unwrap();
+            let shot = job.steps().next_page().unwrap().unwrap();
+            let (w, h) = (shot.image().unwrap().width() as f32, shot.image().unwrap().height() as f32);
+            let word = |text: &str, confidence: f32, [l, t, r, b]: [f32; 4]| halopdf_ocr::Word {
+                text: text.into(),
+                rect: [l * w, t * h, r * w, b * h],
+                confidence: Some(confidence),
+                source: String::new(),
+            };
+            let words = vec![
+                word("■", 86.0, [0.0, 0.0, 1.0, 1.0]),
+                word("O", 93.0, [0.1, 0.1, 0.9, 0.7]),
+                word("一", 46.0, [0.3, 0.1, 0.32, 0.6]),
+                word("と", 68.0, [0.1, 0.1, 0.4, 0.3]),
+                word("SALE", 99.0, [0.1, 0.1, 0.9, 0.4]),
+                word("TITLE", 88.0, [0.1, 0.1, 0.9, 0.22]),
+                word("faint", 41.0, [0.1, 0.5, 0.3, 0.53]),
+                word("一行竖着排的字比较长", 80.0, [0.9, 0.1, 0.95, 0.9]),
+            ];
+            let line = halopdf_ocr::Line { words };
+            shot.place(Ok(StrategyOutcome { lines: vec![line], ..Default::default() })).words.into_iter().map(|w| w.text).collect::<Vec<_>>()
+        };
+        assert_eq!(read(true), ["SALE", "TITLE", "faint", "一行竖着排的字比较长"]);
+        assert_eq!(read(false).len(), 8, "what the user asks for is all kept");
     }
 
     /// #1028: a recognised word over the page's own text is that text again; one in an empty

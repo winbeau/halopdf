@@ -1,21 +1,23 @@
-use craft::behavior::{Value, keyed};
+use craft::behavior::{IconId, Value, keyed};
 use craft::theme::variant::Tone;
 use craft::ui::buttons::Button;
 use craft::ui::choice::{Radio, RadioGroup};
 use craft::ui::contract::{
-    Bind, CollectionEvent, Entry, FieldLayout, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, SideLabel, Sizing,
-    clicked,
+    Bind, CollectionEvent, Entry, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
 use craft::ui::display::Text;
 use craft::ui::form::{Field, Help};
-use craft::ui::layout_components::Stack;
+use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
-use craft::ui::runtime::env::Label;
-use craft::ui::text::TextField;
+use craft::ui::primitives::IconSpec;
+use craft::ui::runtime::env::{Env, Label};
+use craft::ui::style::SurfaceKind;
+use craft::ui::text::{NumberField, TextField};
 
 use super::draft::{ACTION_KINDS, ActionDraft, FieldDraft};
-use super::properties::{check, code_row, count_row, note, select_row, text_row};
+use super::properties::{check, code_row, count_row, select_row, text_row};
 use super::{CalcOp, Calculate, DATE_PRESETS, Format, TIME_PRESETS, Validate, format_value};
+use crate::dialogs::cards::{check_beside, fault, hint, listed, under};
 
 /// The categories of the Format tab.
 #[derive(Clone, Copy, PartialEq)]
@@ -50,18 +52,13 @@ const DELETE: TrailingPart = TrailingPart::new(0);
 /// The Edit part of a script action's row.
 const EDIT: TrailingPart = TrailingPart::new(1);
 
-/// A group of radio buttons over `options`, with the rows of `after(ui, value)` shown under the button of the
-/// value they belong to; the group's value is written back when another is chosen.
-fn radios<T: Value + Copy>(ui: &mut egui::Ui, name: &str, value: &mut T, options: &[(T, &str)], mut after: impl FnMut(&mut egui::Ui, T)) {
-    let shown = *value;
-    RadioGroup::new(name.to_owned(), Bind::bound(value)).show(ui, |ui, _| {
-        Stack::new().show(ui, |ui, cx| {
-            for (at, (option, label)) in options.iter().enumerate() {
-                let side = SideLabel::new().layout(FieldLayout::After);
-                cx.labelled(ui, at, Label::from((*label).to_owned()), side, Radio::new(*option));
-                if *option == shown {
-                    after(ui, *option);
-                }
+/// A group of radio buttons over `options`, one under another after the caption `name`; the group's value is written back
+/// when another is chosen.
+fn radios<T: Value + Copy>(ui: &mut egui::Ui, name: &str, value: &mut T, options: &[(T, &str)]) {
+    Field::new(name.to_owned()).show(ui, |ui, _| {
+        RadioGroup::new(name.to_owned(), Bind::bound(&mut *value)).show(ui, |ui, _| {
+            for (option, label) in options {
+                Radio::new(*option).label((*label).to_owned()).show(ui);
             }
         });
     });
@@ -119,7 +116,7 @@ pub(super) fn format_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     };
     let mut format = d.format.clone();
     match &mut format {
-        Format::None => note(ui, tl!("The value is shown as typed.")),
+        Format::None => hint(ui, tl!("The value is shown as typed.")),
         Format::Number { decimals, sep, neg, currency, prepend } => {
             decimals_row(ui, "fmt-decimals", decimals);
             index_row(ui, "fmt-sep", tl!("Separator style:"), sep, &SEPARATORS);
@@ -155,7 +152,7 @@ pub(super) fn format_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
             let mut idx = 4usize;
             special_row(ui, &mut idx);
             text_row(ui, "fmt-mask", tl!("Mask:"), m);
-            note(ui, tl!("9 digit, A letter, O letter or digit, X any character"));
+            hint(ui, tl!("9 digit, A letter, O letter or digit, X any character"));
             if idx < 4 {
                 format = Format::Special(u8::try_from(idx).unwrap_or(0));
             }
@@ -163,7 +160,24 @@ pub(super) fn format_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     }
     d.format = format;
     if !sample.is_empty() && d.format != Format::None {
-        note(ui, crate::i18n::fmt(tl!("Example: {sample}"), &[("sample", &format_value(&d.format, sample))]));
+        hint(ui, crate::i18n::fmt(tl!("Example: {sample}"), &[("sample", &format_value(&d.format, sample))]));
+    }
+}
+
+/// What an action does, as the list of a field's actions says it.
+fn described(action: &halopdf_engine::FieldAction) -> String {
+    use halopdf_engine::FieldAction as A;
+    let of = |what: &str, on: &str| if on.is_empty() { what.to_owned() } else { format!("{what}: {on}") };
+    match action {
+        A::JavaScript(_) => tl!("Run a JavaScript").to_owned(),
+        A::Uri(address) => of(tl!("Open a web link"), address),
+        A::Reset(fields) => of(tl!("Reset a form"), &fields.join(", ")),
+        A::Named(item) => of(tl!("Execute a menu item"), item),
+        A::GoTo(page) => of(tl!("Go to a page view"), &crate::i18n::fmt(tl!("page {n}"), &[("n", &(page + 1).to_string())])),
+        A::ShowHide { fields, hide: true } => of(tl!("Hide a field"), &fields.join(", ")),
+        A::ShowHide { fields, hide: false } => of(tl!("Show a field"), &fields.join(", ")),
+        A::Submit(address) => of(tl!("Submit a form"), address),
+        A::Other(kind) => kind.clone(),
     }
 }
 
@@ -176,7 +190,7 @@ fn special_row(ui: &mut egui::Ui, idx: &mut usize) {
 pub(super) fn validate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     let mut ranged = matches!(d.validate, Validate::Range { .. });
     let options = [(false, tl!("Field value is not validated")), (true, tl!("Field value is in range:"))];
-    radios(ui, tl!("Validation"), &mut ranged, &options, |_, _| {});
+    radios(ui, tl!("Validation"), &mut ranged, &options);
     if !ranged {
         d.validate = Validate::None;
         return;
@@ -186,11 +200,13 @@ pub(super) fn validate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     }
     if let Validate::Range { min, max } = &mut d.validate {
         for (salt, label, bound, fallback) in [("min", tl!("From:"), min, 0.0), ("max", tl!("To:"), max, 100.0)] {
-            let mut has = bound.is_some();
-            check(ui, label, &mut has, true);
-            let mut v = bound.unwrap_or(fallback);
-            super::properties::number_row(ui, salt, label, &mut v, f64::MIN..=f64::MAX, None, has);
-            *bound = has.then_some(v);
+            Row::new().id_salt(salt).show(ui, |ui, _| {
+                let mut has = bound.is_some();
+                check(ui, label, &mut has, true);
+                let mut shown = Some(bound.unwrap_or(fallback));
+                NumberField::new(label, Bind::bound(&mut shown)).range(f64::MIN..=f64::MAX).enabled(has).show(ui);
+                *bound = has.then(|| shown.filter(|v| v.is_finite()).or(*bound).unwrap_or(fallback));
+            });
         }
     }
 }
@@ -200,7 +216,7 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     let editing = d.editing.is_some();
     Text::new(if editing { tl!("Edit Action") } else { tl!("Add an Action") }).show(ui);
     // Editing changes the script of one trigger's action: its trigger and kind stay.
-    Stack::new().enabled(!editing).show(ui, |ui, _| {
+    Stack::new().fill_width().enabled(!editing).show(ui, |ui, _| {
         let triggers: Vec<Entry<T>> = T::ALL.iter().map(|tr| Entry::new(*tr, tl!(tr.label()))).collect();
         select_row(ui, "action-trigger", tl!("Select Trigger:"), &mut d.new_action.trigger, &triggers);
         let kinds: Vec<Entry<usize>> = ACTION_KINDS.iter().enumerate().map(|(i, k)| Entry::new(i, tl!(k))).collect();
@@ -222,8 +238,13 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
             TextField::new(tl!("Value:"), Bind::bound(&mut a.text)).placeholder(hint).show(ui);
         });
     }
-    let commit = clicked(&Button::new(if editing { tl!("Update") } else { tl!("Add") }).show(ui));
-    let discard = editing && clicked(&Button::new(tl!("Discard")).show(ui));
+    let (mut commit, mut discard) = (false, false);
+    under(ui, "action-buttons", |ui| {
+        Row::new().show(ui, |ui, _| {
+            commit |= clicked(&Button::new(if editing { tl!("Update") } else { tl!("Add") }).show(ui));
+            discard |= editing && clicked(&Button::new(tl!("Discard")).show(ui));
+        });
+    });
     if commit {
         match d.new_action.action() {
             Ok(act) => {
@@ -234,44 +255,49 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
                 d.new_action.text.clear();
                 d.editing = None;
             }
-            Err(e) => note(ui, tl!(&e).to_owned()),
+            Err(e) => fault(ui, tl!(&e).to_owned()),
         }
     }
     if discard {
         d.new_action = ActionDraft::default();
         d.editing = None;
     }
-    Text::new(tl!("Actions")).show(ui);
-    if d.actions.is_empty() {
-        note(ui, tl!("No actions"));
-        return;
-    }
     let rows: Vec<usize> = (0..d.actions.len()).collect();
     let source = keyed(&rows, |row: &usize| *row);
     let (actions, chained) = (&d.actions, &d.chained);
-    let list = List::<usize>::new(tl!("Actions")).select(SelectMode::None).sizing(Sizing::Content).natural_height(true).show_items(
-        ui,
-        &source,
-        &mut |row, _| {
-            let Some((tr, act)) = actions.get(*row) else { return ListRow::new("") };
-            let more = chained.iter().find(|(x, _)| x == tr).map_or(0, |(_, n)| *n);
-            let summary = if more == 0 {
-                act.describe()
-            } else {
-                let then = crate::i18n::trn(crate::i18n::current(), more as u64, "then {n} more action", "then {n} more actions");
-                format!("{}, {then}", act.describe())
-            };
-            let delete = Label::from(crate::i18n::fmt(tl!("Delete {o}"), &[("o", tl!(tr.label()))]));
-            let mut item =
-                ListRow::new(format!("{}: {summary}", tl!(tr.label()))).trailing_part(DELETE, TrailingFace::Strong(tl!("Delete").into()), delete);
-            if !editing && matches!(act, halopdf_engine::FieldAction::JavaScript(_)) {
-                item = item.trailing_part(EDIT, TrailingFace::Strong(tl!("Edit").into()), tl!("Edit"));
-            }
-            item
-        },
-    );
+    let mut events = Vec::new();
+    Field::new(tl!("Actions")).id_salt("actions").show(ui, |ui, _| {
+        listed(ui, actions.is_empty().then(|| tl!("No actions")), |ui| {
+            let list = List::<usize>::new(tl!("Actions")).select(SelectMode::None).sizing(Sizing::FillWidth).max_rows(5).show_items(
+                ui,
+                &source,
+                &mut |row, _| {
+                    let Some((tr, act)) = actions.get(*row) else { return ListRow::new("") };
+                    let more = chained.iter().find(|(x, _)| x == tr).map_or(0, |(_, n)| *n);
+                    let summary = if more == 0 {
+                        described(act)
+                    } else {
+                        let then = crate::i18n::trn(crate::i18n::current(), more as u64, "then {n} more action", "then {n} more actions");
+                        format!("{}, {then}", described(act))
+                    };
+                    let said = format!("{}: {summary}", tl!(tr.label()));
+                    let delete = Label::from(crate::i18n::fmt(tl!("Delete {o}"), &[("o", tl!(tr.label()))]));
+                    let mut item = ListRow::new(said.clone()).tooltip(said).trailing_part(
+                        DELETE,
+                        TrailingFace::Icon(IconSpec::svg(IconId::new("trash-2"))),
+                        delete,
+                    );
+                    if !editing && matches!(act, halopdf_engine::FieldAction::JavaScript(_)) {
+                        item = item.trailing_part(EDIT, TrailingFace::Icon(IconSpec::svg(IconId::new("pencil"))), tl!("Edit"));
+                    }
+                    item
+                },
+            );
+            events.extend(list.events);
+        });
+    });
     let (mut remove, mut edit) = (None, None);
-    for event in list.events {
+    for event in events {
         if let CollectionEvent::Item(row, RowEvent::Trailing { part, .. }) = event {
             match part {
                 DELETE => remove = Some(row),
@@ -302,6 +328,9 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
 /// unless another calculation is chosen.
 const MAX_EDITED_SCRIPT: usize = 256 * 1024;
 
+/// The most rows of fields a calculation shows at once: past them they scroll.
+const FIELD_ROWS: f32 = 6.0;
+
 pub(super) fn calculate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     #[derive(PartialEq, Clone, Copy)]
     enum Mode {
@@ -330,34 +359,40 @@ pub(super) fn calculate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     ];
     let calculate = &mut d.calculate;
     let (others, refused) = (&d.others, &mut d.script_refused);
-    radios(ui, tl!("Calculation"), &mut m, &options, |ui, shown| match (shown, &mut *calculate) {
-        (Mode::Simple, Calculate::Simple { op, fields }) => {
+    radios(ui, tl!("Calculation"), &mut m, &options);
+    match calculate {
+        Calculate::Simple { op, fields } => {
             let ops: Vec<Entry<CalcOp>> = CalcOp::ALL.iter().map(|o| Entry::new(*o, tl!(o.label()))).collect();
             select_row(ui, "calc-op", tl!("Operation:"), op, &ops);
-            Text::new(tl!("of the following fields:")).show(ui);
-            Stack::new().scroll(Scroll::vertical()).show(ui, |ui, _| {
-                for name in others {
-                    let mut on = fields.contains(name);
-                    if check(ui, name, &mut on, true) {
-                        if on {
-                            fields.push(name.clone());
-                        } else {
-                            fields.retain(|f| f != name);
+            Field::new(tl!("of the following fields:")).id_salt("calc-fields").show(ui, |ui, _| {
+                let room = Env::of(ui).tokens.size.control.md * FIELD_ROWS;
+                Stack::new().fill_width().room_height(room).show(ui, |ui, _| {
+                    let well = Stack::new().fill_width().surface(SurfaceKind::Well).pad(Pad::Control);
+                    well.scroll(Scroll::vertical()).show(ui, |ui, cx| {
+                        for name in others {
+                            let mut on = fields.contains(name);
+                            if check_beside(ui, cx, name, &mut on) {
+                                if on {
+                                    fields.push(name.clone());
+                                } else {
+                                    fields.retain(|f| f != name);
+                                }
+                            }
                         }
-                    }
-                }
+                    });
+                });
             });
         }
-        (Mode::Notation, Calculate::Notation(expr)) => {
+        Calculate::Notation(expr) => {
             let label = tl!("Simplified field notation:");
-            Field::new(label).id_salt("calc-notation").show(ui, |ui, _| {
-                TextField::new(label, Bind::bound(&mut *expr)).lines(2).placeholder("Price * Quantity").show(ui);
+            let help = tl!("Field names with + - * / and parentheses; put \\ before spaces in names.");
+            Field::new(tl!("Notation")).id_salt("calc-notation").help(Help::Text(help.into())).show(ui, |ui, _| {
+                TextField::new(label, Bind::bound(&mut *expr)).lines(2).placeholder(tl!("Price * Quantity")).show(ui);
             });
-            note(ui, tl!("Field names with + - * / and parentheses; put \\ before spaces in names."));
         }
-        (Mode::Custom, Calculate::Custom(js)) => custom_script(ui, js, refused),
-        _ => {}
-    });
+        Calculate::Custom(js) => custom_script(ui, js, refused),
+        Calculate::None => {}
+    }
     if m != mode {
         d.calculate = match m {
             Mode::None => Calculate::None,
@@ -384,7 +419,7 @@ fn custom_script(ui: &mut egui::Ui, js: &mut String, refused: &mut bool) {
         let note_text =
             crate::i18n::fmt(tl!("This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is."), &[("kib", &kib)]);
         let start = js.get(..js.floor_char_boundary(MAX_EDITED_SCRIPT)).unwrap_or_default().to_string();
-        Field::new(label).id_salt("calc-script").help(Help::Text(note_text.into())).show(ui, |ui, _| {
+        Field::new(tl!("Script:")).id_salt("calc-script").help(Help::Text(note_text.into())).show(ui, |ui, _| {
             TextField::new(label, Bind::given(start.clone())).lines(6).max_lines(SCRIPT_LINES).mono().read_only(true).show(ui);
         });
         return;
@@ -400,7 +435,7 @@ fn custom_script(ui: &mut egui::Ui, js: &mut String, refused: &mut bool) {
     } else {
         Help::Text(tl!("HaloPDF keeps this script in the file but doesn't run it.").into())
     };
-    Field::new(label).id_salt("calc-script").help(help).show(ui, |ui, _| {
+    Field::new(tl!("Script:")).id_salt("calc-script").help(help).show(ui, |ui, _| {
         TextField::new(label, Bind::bound(&mut draft))
             .lines(6)
             .max_lines(SCRIPT_LINES)

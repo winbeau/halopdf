@@ -1800,7 +1800,7 @@ pub(crate) fn paragraph_ops(doc: &Document, page: usize, indexes: &[usize], edit
 /// The lines drawn along the letters of paragraphs `indexes`, which go where the paragraphs go: among `ops`, the page's
 /// joined operators.
 fn marks_along(doc: &Document, page: usize, indexes: &[usize], ops: &[Op]) -> Result<Vec<Mark>, EditError> {
-    let marks = decor::marks(ops);
+    let marks = decor::drawn(ops);
     if marks.is_empty() || indexes.is_empty() {
         return Ok(Vec::new());
     }
@@ -1818,7 +1818,12 @@ fn marks_along(doc: &Document, page: usize, indexes: &[usize], ops: &[Op]) -> Re
 
 /// The operators that draw the lines along the letters of paragraphs `indexes`, as [`paragraph_ops`] gives the letters'.
 pub(crate) fn paragraph_marks(doc: &Document, page: usize, indexes: &[usize], ops: &[Op]) -> Result<Vec<usize>, EditError> {
-    Ok(marks_along(doc, page, indexes, ops)?.into_iter().flat_map(|mark| mark.ops).collect())
+    let marks = marks_along(doc, page, indexes, ops)?;
+    // What paints several lines goes with them when all are among these.
+    let own: HashSet<usize> = marks.iter().flat_map(|mark| mark.ops.clone()).collect();
+    let last = marks.iter().filter_map(|mark| mark.path.end.checked_sub(1).filter(|last| (mark.path.start..*last).all(|op| own.contains(&op))));
+    let last: Vec<usize> = last.collect();
+    Ok(own.into_iter().chain(last).collect())
 }
 
 /// Where each text-showing operator of `ops` (a page's joined operators, drawn with `resources`)
@@ -1917,7 +1922,9 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
         edits.extend(moved.into_iter().map(|(i, op)| (i, (vec![op], false))));
     }
     // Where they go the clips they are in may not reach.
-    clips::for_edits(doc, (&ops, &res), &shown, marks.into_iter().map(|mark| mark.ops).collect(), &mut edits)?;
+    let mut paths: Vec<_> = marks.into_iter().map(|mark| mark.path).collect();
+    paths.dedup();
+    clips::for_edits(doc, (&ops, &res), &shown, paths, &mut edits)?;
     let data = splice(&pieces, &ops, |i| edits.remove(&i).unwrap_or((Vec::new(), true)));
     let contents = rewritten_contents(doc, &streams, data)?;
     doc.update_dict(p.obj, |d| d.set(b"Contents".to_vec(), contents))?;

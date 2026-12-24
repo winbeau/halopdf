@@ -132,11 +132,13 @@ fn own_colour(even: &Colours, raw: &Plane, depth: [f32; 3], mixed: bool) -> Plan
     let (w, h) = (even.w, even.h);
     let pick =
         |f: &dyn Fn(f32, f32) -> bool| Plane::new(w, h, tinted.v.iter().zip(&dark.v).map(|(c, d)| [f32::from(u8::from(f(c[0], d[0])))]).collect());
-    let mine = pick(&|c, d| c > 0.2 && c > 0.55 * d);
+    // In a small photo a stroke is as thin as the print over it, and each pixel of it has something of both: a third of its
+    // darkness in the ink's colour is more than the colour that runs over into print beside a stroke.
+    let mine = pick(&|c, d| c > 0.2 && c > 0.35 * d);
     // Print under a stroke hides its colour: a gap no wider than a letter's line is the stroke's.
     let r = (even.longest() / 190).max(2);
     let closed = mine.widened(r).thinned(r);
-    let other = pick(&|c, d| d > 0.25 && c < 0.5 * d);
+    let other = pick(&|c, d| d > 0.25 && c < 0.33 * d);
     let under = under_print(&mine, &other, &dark);
     let mine = Plane::new(w, h, mine.v.iter().zip(&closed.v).zip(&under).map(|((a, b), u)| [a[0].max(b[0]).max(f32::from(u8::from(*u)))]).collect());
     let other = Plane::new(w, h, other.v.iter().zip(&mine.v).map(|(o, m)| [o[0] * (1.0 - m[0])]).collect());

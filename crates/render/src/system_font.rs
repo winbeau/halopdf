@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use craft_pdf::interpret::font::{FallbackFontQuery, FontData};
-use craft_pdf::interpret::hayro_cmap::CidFamily;
+use craft_pdf::interpret::halopdf_cmap::CidFamily;
 use skrifa::MetadataProvider as _;
 use skrifa::string::StringId;
 
@@ -719,7 +719,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_preserves_installed_chinese_document_families() {
-        use craft_pdf::interpret::hayro_cmap::CharacterCollection;
+        use craft_pdf::interpret::halopdf_cmap::CharacterCollection;
         for (name, expected, file) in [
             ("SimSun", "SimSun", "simsun.ttc"),
             ("SimHei", "SimHei", "simhei.ttf"),
@@ -808,7 +808,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_resolves_chinese_families_founder_and_identity_cidfonts() {
-        use craft_pdf::interpret::hayro_cmap::CharacterCollection;
+        use craft_pdf::interpret::halopdf_cmap::CharacterCollection;
         for (name, family) in [
             ("SimSun", CidFamily::AdobeGB1),
             ("ABCDEF+FZFSK--GBK1-0", CidFamily::AdobeGB1),

@@ -51,7 +51,7 @@ fn new(page: usize, shape: Shape) -> NewAnnotation {
 fn reopen(doc: &Document) -> Document {
     let bytes = write_incremental(doc, &SaveOptions::default()).expect("writes");
     // A second, independent parser must accept the result too.
-    hayro_syntax::Pdf::new(bytes.clone()).expect("hayro-syntax parses the output");
+    halopdf_syntax::Pdf::new(bytes.clone()).expect("hayro-syntax parses the output");
     Document::open(Arc::new(bytes)).expect("reopens")
 }
 
@@ -2868,7 +2868,7 @@ fn redraw_keeps_shared_annotation_appearances_and_drops_stale_alternates() {
                 assert!(bytes.starts_with(original.as_slice()), "incremental save preserves the complete original prefix");
                 bytes
             };
-            hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+            halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
             let doc = Document::open(Arc::new(bytes)).unwrap();
             let all = list(&doc, 0);
             let first_ap = doc.resolve(all[first].get(b"AP").unwrap());

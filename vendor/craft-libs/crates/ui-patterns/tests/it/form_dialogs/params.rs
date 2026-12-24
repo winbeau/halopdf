@@ -1,14 +1,21 @@
 //! The parameter model: the spec-string parser, kinds, defaults and fit rules, and the rows' predicates, read-only
 //! text and tooltips.
 
-use craft_ui::contract::{Bind, Pages, Role};
+use craft_ui::choice::{Checkbox, Radio, RadioGroup};
+use craft_ui::contract::{Bind, Gap, Pages, Props as _, Role, Show as _, ShowContainer as _};
+use craft_ui::dialog::dialog_card;
+use craft_ui::display::Text;
+use craft_ui::form::{Field, FieldGroup};
+use craft_ui::layout_components::{Row, Stack};
 use craft_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut};
-use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, NumberUnit, Param, ParamDialog, ParamKind, ParamRows, set_param_field};
+use craft_ui::patterns::form_dialogs::{
+    DialogFields, DialogLayout, FieldValue, FormDialog, NumberUnit, Param, ParamDialog, ParamKind, ParamLayout, ParamRows, set_param_field,
+};
 use craft_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
 use craft_ui::runtime::env::{Label, Scale, UnitKind};
 use craft_ui::testing::{Fixture, trial};
 use craft_ui::value_drag::SliderScale;
-use egui::{Key, Modifiers, Vec2};
+use egui::{Key, Modifiers, Rect, Vec2};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -814,4 +821,57 @@ fn a_captioned_check_box_is_as_tall_on_a_hidden_tab_as_on_the_shown_one() {
     shown.set(1);
     fixture.settle();
     assert!((took.get() - hidden).abs() < 1.0, "{hidden} points while hidden, {} while shown", took.get());
+}
+
+/// A row that comes into the page of a dialog's tabs is painted at once, although the card keeps the size of the largest page.
+#[trial]
+fn a_row_that_comes_into_the_shown_tab_is_painted() {
+    let mut ranged = false;
+    let current = Rc::new(Cell::new(1_usize));
+    let page = current.clone();
+    let mut fixture = Fixture::new(move |ui| {
+        let _ = FormDialog::new("Tabs", Bind::bound(&mut ranged)).accept_stays_open(true).show(ui, |ui, _, ranged| {
+            FieldGroup::new("Tabs").gap(Gap::Stack).show(ui, |ui, _| {
+                dialog_card(ui, |ui, _| {
+                    Pages::new("tab", &[0, 1], &page.get()).show(ui, |ui, at| {
+                        Stack::new().fill_width().show(ui, |ui, _| {
+                            FieldGroup::new("Tabs").joined().show(ui, |ui, _| {
+                                Stack::new().fill_width().enabled(true).show(ui, |ui, _| {
+                                    if *at == 1 {
+                                        for row in 0..6 {
+                                            Text::new(format!("Row {row}")).show(ui);
+                                        }
+                                        return;
+                                    }
+                                    Field::new("Ways").show(ui, |ui, _| {
+                                        RadioGroup::new("Ways", Bind::bound(&mut *ranged)).show(ui, |ui, _| {
+                                            Radio::new(false).label("None").show(ui);
+                                            Radio::new(true).label("Range").show(ui);
+                                        });
+                                    });
+                                    if *ranged {
+                                        Row::new().id_salt("from").show(ui, |ui, _| {
+                                            Checkbox::new(Bind::given(true)).label("From").show(ui);
+                                        });
+                                    }
+                                });
+                            });
+                        });
+                    });
+                });
+            });
+            true
+        });
+    });
+    fixture.root_value(DialogLayout(ParamLayout::Document));
+    fixture.room(Vec2::new(900.0, 700.0)).settle();
+    current.set(0);
+    fixture.settle();
+    assert!(!fixture.texts().iter().any(|run| run.text == "From"));
+    let range = fixture.by_role(Role::RADIO_BUTTON).into_iter().last().expect("the second way");
+    fixture.click(&range).settle();
+    let from = fixture.texts().iter().find(|run| run.text == "From").expect("the new row is there").rect;
+    let shows = |shape: &egui::Shape| matches!(shape, egui::Shape::Text(text) if text.galley.text() == "From");
+    let clips: Vec<Rect> = fixture.frame_clipped_shapes().into_iter().filter(|(_, shape)| shows(shape)).map(|(clip, _)| clip).collect();
+    assert!(clips.iter().any(|clip| clip.contains_rect(from.shrink(1.0))), "and drawn whole: {from:?} in {clips:?}");
 }

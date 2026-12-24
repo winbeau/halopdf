@@ -240,6 +240,7 @@ impl HaloPdfApp {
                 slots
             }),
             sign_graphic: Some(self.sign_graphic.clone()),
+            sign_graphic_covers: Some(self.sign_graphic_covers),
             // macOS Keychain and Windows store identities are read from their OS key stores each time.
             digital_ids: Some(
                 self.digital_ids.iter().filter(|e| !e.path.starts_with("keychain:") && !e.path.starts_with("windows:")).cloned().collect(),
@@ -679,6 +680,7 @@ impl HaloPdfApp {
         self.seal_state.told = s.seal_told.unwrap_or_default();
         // An unreadable choice (a damaged image) falls back to the name.
         self.sign_graphic = s.sign_graphic.clone().unwrap_or_default();
+        self.sign_graphic_covers = s.sign_graphic_covers.unwrap_or_default();
         if let Some(ids) = &s.digital_ids {
             self.digital_ids = ids.clone();
         }

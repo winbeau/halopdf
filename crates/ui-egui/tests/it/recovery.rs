@@ -232,7 +232,7 @@ fn applying_redactions_replaces_the_recovery_snapshot_at_once() {
     h.run_steps(2);
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     h.execute("redact.apply");
     h.run_steps(2);

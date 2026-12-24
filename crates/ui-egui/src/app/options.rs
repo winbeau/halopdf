@@ -485,7 +485,7 @@ impl HaloPdfApp {
     }
 
     /// `--dialog <name>`: opens the dialog through the same opener its command uses. `none`
-    /// cancels every host dialog and both inline windows; an unknown name opens About.
+    /// cancels every host dialog and closes the windows beside them; an unknown name opens About.
     // PLAN: assumed `cancel_dialogs(&mut self)` (pdf-hub-w2) and `prepare::dialog::open(&mut HaloPdfApp, &str, usize, FieldTab)` (L-105).
     fn open_dialog_named(&mut self, ctx: &egui::Context, value: &str) -> Result<(), String> {
         use halopdf_engine::MarkKind;
@@ -571,6 +571,7 @@ impl HaloPdfApp {
                 self.apply_draft = None;
                 self.sign_draft = None;
                 self.cert_viewer = None;
+                self.shortcuts = None;
             }
             "merge" => self.open_merge_dialog(),
             "about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),

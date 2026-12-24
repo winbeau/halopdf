@@ -2,7 +2,6 @@
 //! Field Properties and deleting.
 
 use crate::support::AppHarness as _;
-use crate::support::off_ribbon;
 use craft::ui::dialog::StackDialog;
 use craft::ui::runtime::env::WindowKey;
 use craft::ui::runtime::toast;
@@ -292,7 +291,7 @@ fn placing_moving_editing_and_deleting_a_field() {
     retype(&mut h, "Name:", "email");
     h.get_by_label("Required").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(names(&h).contains(&"email".to_string()));
     {
@@ -339,9 +338,9 @@ fn format_validate_and_calculate_tabs() {
     h.get_by_role_and_label(Role::CheckBox, "To:").click();
     h.run_steps(2);
     tab(&mut h, "Calculate");
-    choose(&mut h, NOTATION);
+    choose(&mut h, "Simplified field notation:");
     retype_box(&mut h, NOTATION, "name");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let s = h.state();
     let f = s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == "city").unwrap().clone();
@@ -411,8 +410,8 @@ fn city_calculation(h: &Harness<'static, HaloPdfApp>) -> (halopdf_engine::form_s
 }
 
 /// The Calculate tab's box for a formula in simplified field notation.
-const NOTATION: &str = "Simplified field notation:";
-/// The Actions tab's box for a Run a JavaScript action's script.
+const NOTATION: &str = "Notation";
+/// The box for a script: that of a Run a JavaScript action, and the custom calculation script.
 const ACTION_SCRIPT: &str = "Script:";
 
 /// What each multi-line box labelled `label` holds.
@@ -422,13 +421,13 @@ fn boxes(h: &Harness<'static, HaloPdfApp>, label: &str) -> Vec<String> {
 
 /// What each custom calculation script box on the tab holds.
 fn script_boxes(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
-    boxes(h, CUSTOM)
+    boxes(h, ACTION_SCRIPT)
 }
 
 /// The script box's description: what a screen reader says about it besides its text.
 fn script_box_description(h: &Harness<'static, HaloPdfApp>) -> Option<String> {
     use egui_kittest::kittest::NodeT;
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).accesskit_node().description()
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).accesskit_node().description()
 }
 
 /// Selects everything in the multi-line box labelled `label` and types `text` over it.
@@ -442,12 +441,12 @@ fn retype_box(h: &mut Harness<'static, HaloPdfApp>, label: &str, text: &str) {
 
 /// Selects everything in the custom calculation script box and types `text` over it.
 fn retype_script(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
-    retype_box(h, CUSTOM, text);
+    retype_box(h, ACTION_SCRIPT, text);
 }
 
 /// Pastes `text` into the script box where its cursor is.
 fn paste_script(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).click();
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).click();
     h.run_steps(1);
     h.event(egui::Event::Paste(text.into()));
     h.run_steps(2);
@@ -470,7 +469,7 @@ fn the_calculate_tab_shows_a_custom_calculation_script() {
     choose(&mut h, CUSTOM);
     assert_eq!(script_boxes(&h), [js]);
     let undo = undo_label(&h);
-    press(&mut h, "OK");
+    press(&mut h, "Apply");
     assert_eq!(undo_label(&h), undo, "an untouched tab changes nothing");
     assert_eq!(city_calculation(&h), (halopdf_engine::form_scripts::Calculate::None, Some(js.to_owned())));
 }
@@ -500,11 +499,11 @@ fn an_edited_custom_script_is_written_and_no_calculation_removes_it() {
     let edited = "event.value = this.getField(\"name\").value; // città";
     retype_script(&mut h, edited);
     assert_eq!(script_boxes(&h), [edited]);
-    press(&mut h, "OK");
+    press(&mut h, "Apply");
     assert_eq!(city_calculation(&h), (Calculate::None, Some(edited.to_owned())));
     open_calculate(&mut h, "city");
     choose(&mut h, "Value is not calculated");
-    press(&mut h, "OK");
+    press(&mut h, "Apply");
     assert_eq!(city_calculation(&h), (Calculate::None, None));
 }
 
@@ -533,11 +532,11 @@ fn an_edit_past_256_kib_is_refused_and_the_next_edit_is_taken() {
     assert!(script_boxes(&h) == [full.as_str()], "the box holds the full 256 KiB");
     // One byte more is not.
     h.key_press(egui::Key::End);
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).type_text(" ");
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).type_text(" ");
     h.run_steps(2);
     assert!(refused(&h).0, "256 KiB and a byte");
     assert!(script_boxes(&h) == [full.as_str()]);
-    press(&mut h, "OK");
+    press(&mut h, "Apply");
     assert!(city_calculation(&h) == (Calculate::None, Some(full)));
 }
 
@@ -563,7 +562,7 @@ fn a_refusal_is_forgotten_on_another_choice_or_reopening() {
     press(&mut h, "Cancel");
     open_calculate(&mut h, "city");
     assert!(h.query_by_label(REFUSAL).is_none(), "opening the dialog again forgets it");
-    press(&mut h, "OK");
+    press(&mut h, "Apply");
     assert_eq!(city_calculation(&h), (Calculate::None, Some(js.to_owned())));
 }
 
@@ -582,12 +581,12 @@ fn a_script_past_256_kib_shows_its_start_and_is_kept() {
     assert_eq!(script_box_description(&h).as_deref(), Some(note));
     let start = &long[..MAX_EDITED_SCRIPT - 1];
     assert!(script_boxes(&h) == [start], "the box shows the start, up to the last whole character");
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).click();
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).click();
     h.run_steps(1);
-    h.get_by_role_and_label(Role::MultilineTextInput, CUSTOM).type_text("x");
+    h.get_by_role_and_label(Role::MultilineTextInput, ACTION_SCRIPT).type_text("x");
     h.run_steps(2);
     assert!(script_boxes(&h) == [start], "and can't be typed in");
-    press(&mut h, "OK");
+    press(&mut h, "Apply");
     assert!(city_calculation(&h) == (Calculate::None, Some(long)));
 }
 
@@ -602,13 +601,13 @@ fn renaming_a_field_says_how_many_calculations_now_use_the_new_name() {
     let rename = |h: &mut Harness<'static, HaloPdfApp>, from: &str, to: &str| {
         open_props(h, from);
         retype(h, "Name:", to);
-        h.get_by_label("OK").click();
+        h.get_by_label("Apply").click();
         h.run_steps(3);
     };
     open_calculate(&mut h, "city");
-    choose(&mut h, NOTATION);
+    choose(&mut h, "Simplified field notation:");
     retype_box(&mut h, NOTATION, "name * 2");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let calculation = |h: &Harness<'static, HaloPdfApp>| {
         let s = h.state();
@@ -658,15 +657,16 @@ fn appearance_tab_restyles_the_field() {
     }
     // Check egui's actual painted diagnostics, rather than reproducing the ID formula.
     assert!(h.output().shapes.iter().all(|shape| no_grid_id_warning(&shape.shape)), "palette grids must not share an ID");
-    assert_eq!(h.get_all_by_label("No color").count(), 2);
-    // Each "No color" toggles its own colour: the first is the border's, the second the fill's.
-    h.get_all_by_label("No color").next().unwrap().click();
-    h.run_steps(2);
-    h.get_all_by_label("No color").nth(1).unwrap().click();
-    h.run_steps(2);
+    // Each colour is a well that opens the palette, whose "No color" toggles its own colour.
+    for well in ["Border Color:", "Fill Color:"] {
+        h.get_by_role_and_label(Role::ColorWell, well).click();
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::Button, "No color").click();
+        h.run_steps(4);
+    }
     pick(&mut h, "Line Style:", "Dashed");
     pick(&mut h, "Font:", "Courier");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let s = h.state();
     let l = s.session.get(s.views[0].id).unwrap().field_look("city").unwrap();
@@ -706,9 +706,9 @@ fn position_tab_rotates_a_field() {
     let before = widget(&h);
     assert_eq!(before.rotation, 0);
     tab(&mut h, "Position");
-    // Picked from the list, as a person does.
-    pick(&mut h, "Rotation:", "90°");
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(Role::RadioButton, "90°").click();
+    h.run_steps(2);
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let turned = widget(&h);
     assert_eq!(turned.rotation, 90);
@@ -740,7 +740,7 @@ fn options_tab_sets_the_check_box_style() {
     tab(&mut h, "Options");
     h.get_by_value("Check");
     pick(&mut h, "Check Box Style:", "Cross");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let s = h.state();
     assert_eq!(s.session.get(s.views[0].id).unwrap().field_check_style("agree"), Some(CheckStyle::Cross));
@@ -769,7 +769,7 @@ fn button_label_is_editable_without_renaming_the_field() {
     h.run_steps(1);
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Label").type_text("Clear Form");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
 
     let app = h.state();
@@ -796,8 +796,8 @@ fn button_label_is_editable_without_renaming_the_field() {
     h.run_steps(2);
     assert_eq!(h.state().session.save_bytes(id).unwrap(), before);
     open_props(&mut h, "clear_button");
-    assert!(!h.get_by_label("OK").accesskit_node().is_disabled());
-    h.get_by_label("OK").click();
+    assert!(!h.get_by_label("Apply").accesskit_node().is_disabled());
+    h.get_by_label("Apply").click();
     h.run_steps(2);
     assert!(!props_open(&h));
     assert_eq!(h.state().session.save_bytes(id).unwrap(), before);
@@ -856,22 +856,22 @@ fn choice_alignment(kind: halopdf_engine::NewField, label: &str, quadding: i64) 
     let original = field(&h);
     open_props(&mut h, "aligned_choice");
     tab(&mut h, "Options");
-    h.get_by_label("Alignment:");
     // The imported right alignment is displayed and unchanged until a choice is made.
-    h.get_by_value("Right").click();
-    h.run_steps(2);
-    off_ribbon(&h, h.query_all_by_label(label)).click();
+    let side = |h: &Harness<'static, HaloPdfApp>, name: &str| {
+        h.get_by_role_and_label(Role::RadioButton, name).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    assert!(side(&h, "Right"));
+    h.get_by_role_and_label(Role::RadioButton, label).click();
     h.run_steps(2);
     h.get_by_label("Cancel").click();
     h.run_steps(2);
     assert_eq!(field(&h).quadding, 2, "cancel keeps the existing /Q");
     open_props(&mut h, "aligned_choice");
     tab(&mut h, "Options");
-    h.get_by_value("Right").click();
+    assert!(side(&h, "Right"));
+    h.get_by_role_and_label(Role::RadioButton, label).click();
     h.run_steps(2);
-    off_ribbon(&h, h.query_all_by_label(label)).click();
-    h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let changed = field(&h);
     assert_eq!(changed.quadding, quadding);
@@ -900,9 +900,10 @@ fn options_tab_sets_flags_alignment_and_defaults() {
     h.get_by_label("Check spelling").click();
     h.get_by_label("Password").click();
     h.run_steps(1);
-    pick(&mut h, "Alignment:", "Right");
+    h.get_by_role_and_label(Role::RadioButton, "Right").click();
+    h.run_steps(2);
     retype(&mut h, "Default Value:", "Paris");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let s = h.state();
     let f = s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == "city").cloned().unwrap();
@@ -1204,8 +1205,8 @@ fn preview_fills_the_form_and_locked_fields_keep_their_properties() {
     // Lock a field: its properties are then greyed out until unlocked.
     open_props(&mut h, "city");
     h.get_by_label("Locked").click();
-    h.run_steps(1);
-    h.get_by_label("OK").click();
+    h.run_steps(3);
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let locked = |h: &Harness<'static, HaloPdfApp>| {
         let s = h.state();
@@ -1215,8 +1216,8 @@ fn preview_fills_the_form_and_locked_fields_keep_their_properties() {
     open_props(&mut h, "city");
     h.get_by_label_contains("This field is locked");
     h.get_by_label("Locked").click();
-    h.run_steps(1);
-    h.get_by_label("OK").click();
+    h.run_steps(3);
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(!locked(&h));
 }
@@ -1274,7 +1275,7 @@ fn actions_tab_adds_and_removes_actions() {
     add_action(&mut h, "On Blur", "Open a web link", "https://example.org");
     h.get_by_label("On Blur: Open a web link: https://example.org");
     add_action(&mut h, "Mouse Up", "Run a JavaScript", "app.alert('x')");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let s = h.state();
     let acts = s.session.get(s.views[0].id).unwrap().field_actions("city");
@@ -1306,7 +1307,7 @@ fn actions_tab_edits_the_script_of_an_existing_action() {
     open(&mut h);
     add_action(&mut h, "Mouse Up", "Run a JavaScript", script);
     add_action(&mut h, "On Blur", "Open a web link", "https://example.org");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let saved = actions(&h);
     // Edit shows the script exactly as stored; Discard leaves everything as it was.
@@ -1319,7 +1320,7 @@ fn actions_tab_edits_the_script_of_an_existing_action() {
     h.get_by_label("Discard").click();
     h.run_steps(2);
     h.get_by_label("Add an Action");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(actions(&h), saved);
     // Update replaces that script only: same trigger, the link untouched.
@@ -1329,7 +1330,7 @@ fn actions_tab_edits_the_script_of_an_existing_action() {
     retype_box(&mut h, ACTION_SCRIPT, "app.alert('changed');");
     h.get_by_label("Update").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(
         actions(&h),
@@ -1407,7 +1408,7 @@ fn a_radio_button_joining_a_group_by_name_stays_selected() {
     let start = rects(&h);
     open_props(&mut h, "Group2");
     retype(&mut h, "Name:", "Group1");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(names(&h), ["Group1"]);
     assert_eq!(h.state().views[0].session.prepare.selected, Some(("Group1".to_string(), 1)), "the moved button");
@@ -1453,7 +1454,7 @@ fn actions_tab_shows_a_chain_and_keeps_it_when_the_first_action_is_replaced() {
     assert!(dialog(&h).get_all_by_label("Edit").all(|n| !n.accesskit_node().is_disabled()));
     // Replace the Mouse Up script with a link: the chained link stays after it.
     add_action(&mut h, "Mouse Up", "Open a web link", "https://example.com");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     open(&mut h);
     h.get_by_label("Mouse Up: Open a web link: https://example.com, then 1 more action");
@@ -2010,7 +2011,7 @@ fn a_notation_that_cannot_be_stored_keeps_field_properties_open() {
     retype(&mut h, "Tooltip:", "Subtotal");
     tab(&mut h, "Calculate");
     retype_box(&mut h, NOTATION, "qty EVCALC 2");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(props_open(&h), "the dialog stays open");
     assert_eq!(boxes(&h, NOTATION), ["qty EVCALC 2"], "as typed");
@@ -2019,7 +2020,7 @@ fn a_notation_that_cannot_be_stored_keeps_field_properties_open() {
     assert_eq!(formula(&h), Calculate::Notation("qty * 2".into()), "the field keeps its formula");
     tab(&mut h, "Calculate");
     retype_box(&mut h, NOTATION, "qty * 3");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(!props_open(&h), "applied and closed");
     assert_eq!(formula(&h), Calculate::Notation("qty * 3".into()));
@@ -2091,7 +2092,7 @@ fn button_export_properties_apply_cancel_and_undo() {
     tab(&mut h, "Options");
     assert_eq!(text_of(&h, "Export value").as_deref(), Some(original.as_str()));
     retype(&mut h, "Export value", "Accepted");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     {
         let s = h.state();

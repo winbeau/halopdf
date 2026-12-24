@@ -262,7 +262,7 @@ mod tests {
     /// [`decode`], with `/JBIG2Globals`.
     pub(super) fn decode_with(data: &[u8], globals: Option<&[u8]>) -> Vec<Vec<bool>> {
         struct Rows(Vec<Vec<bool>>, Vec<bool>, usize);
-        impl hayro_jbig2::Decoder for Rows {
+        impl halopdf_jbig2::Decoder for Rows {
             fn push_pixel(&mut self, black: bool) {
                 self.1.push(!black);
             }
@@ -275,7 +275,7 @@ mod tests {
                 self.0.push(row);
             }
         }
-        let image = hayro_jbig2::Image::new_embedded(data, globals).unwrap();
+        let image = halopdf_jbig2::Image::new_embedded(data, globals).unwrap();
         let mut rows = Rows(Vec::new(), Vec::new(), image.width() as usize);
         image.decode(&mut rows).unwrap();
         rows.0
@@ -423,7 +423,7 @@ mod tests {
         let tall = vec![0x7F; MAX_JBIG2_COLUMNS as usize];
         assert_eq!(decode(&encode_jbig2_generic(&tall, 1, MAX_JBIG2_COLUMNS).unwrap()), unpack(&tall, 1, MAX_JBIG2_COLUMNS));
         struct Rows(u32, u64);
-        impl hayro_jbig2::Decoder for Rows {
+        impl halopdf_jbig2::Decoder for Rows {
             fn push_pixel(&mut self, black: bool) {
                 self.1 += u64::from(black);
             }
@@ -439,7 +439,7 @@ mod tests {
         largest[0] = 0x7F;
         let largest = encode_jbig2_generic(&largest, 16_384, 16_384).unwrap();
         let mut rows = Rows(0, 0);
-        hayro_jbig2::Image::new_embedded(&largest, None).unwrap().decode(&mut rows).unwrap();
+        halopdf_jbig2::Image::new_embedded(&largest, None).unwrap().decode(&mut rows).unwrap();
         assert_eq!(rows.0, 16_384);
         assert_eq!(rows.1, 1);
     }

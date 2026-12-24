@@ -1,0 +1,34 @@
+[package]
+name = "halopdf-syntax"
+description = "Read-only PDF reader for drawing pages: objects, streams, encryption, content operators (from hayro-syntax 0.7.2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+logging = ["dep:log", "hayro-jpeg2000/logging"]
+
+[dependencies]
+halopdf-jbig2 = { workspace = true }
+flate2 = "1"
+hayro-ccitt = { workspace = true }
+hayro-jpeg2000 = { version = "0.3.5", default-features = false, features = ["std", "simd"] }
+log = { workspace = true, optional = true }
+memchr = { version = "2.8", default-features = false, features = ["alloc"] }
+rustc-hash = "2"
+smallvec = "1"
+stringprep = "0.1"
+yoke = { version = "0.8", features = ["derive"] }
+zune-jpeg = { version = "0.5", default-features = false, features = ["std", "x86", "neon"] }
+
+[dev-dependencies]
+# Independent ciphers and hashes the reader's own are checked against.
+aes = "0.9"
+cbc = "0.2"
+md-5 = "0.11"
+sha2 = "0.11"

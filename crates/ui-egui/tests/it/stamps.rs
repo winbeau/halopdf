@@ -65,7 +65,7 @@ fn natural_image_stamps_keep_displayed_bounds_on_rotated_pages() {
         let ctx = h.ctx.clone();
         h.state_mut().start_custom_stamp(&ctx, "rectangle.png".into(), png);
         h.run_steps(2);
-        h.get_by_label("OK").click();
+        h.get_by_label("Create").click();
         h.run_steps(2);
         let page = h.state().views[0].page_screen_rect(0).unwrap();
         let at = page.min + egui::vec2(page.width() * 0.5, page.height() * 0.6);
@@ -116,7 +116,7 @@ fn creating_placing_and_keeping_custom_stamps() {
     h.run_steps(1);
     h.get_by_label("Category").type_text("Company");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Create").click();
     h.run_steps(2);
     assert_eq!(h.state().quick_tool, QuickTool::CustomStamp(0));
     h.get_by_label("Company").scroll_to_me();
@@ -219,7 +219,7 @@ fn a_dynamic_custom_stamp_keeps_its_line_and_fills_it_in_when_placed() {
     h.get_by_label("Add a line filled in when the stamp is placed").click();
     h.run_steps(2);
 
-    h.get_by_label("OK").click();
+    h.get_by_label("Create").click();
     h.run_steps(2);
     assert_eq!(h.state().custom_stamps[0].line.as_deref(), Some("By {name} at {time}, {date}"));
     let p = {

@@ -173,6 +173,7 @@ impl StackDialog for FieldPropsDialog {
         // The footer's Locked box edits a copy: the form is bound over the draft itself.
         let mut locked = draft.locked;
         let out = FormDialog::new(title, Bind::bound(&mut *draft))
+            .ok_label(tl!("Apply"))
             .accept_stays_open(true)
             .footer_extra(|ui| {
                 check(ui, tl!("Locked"), &mut locked, true);

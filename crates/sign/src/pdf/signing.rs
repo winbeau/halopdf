@@ -87,6 +87,8 @@ pub struct SignOptions {
     pub appearance_labels: AppearanceLabels,
     /// A drawing, typed signature or image shown where the large name would be.
     pub graphic: Option<crate::graphic::Graphic>,
+    /// The graphic hides what is printed under it, also where it is ink that would let it show through.
+    pub graphic_covers: bool,
     /// Neither a graphic nor a large name: the details take the whole box.
     pub details_only: bool,
 }
@@ -598,7 +600,7 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, dn: &st
     }
     lines.retain(|l| !l.is_empty());
     let mut out = Vec::new();
-    let mut image = None;
+    let mut res = Dict::new();
     let mut fonts = Dict::new();
     let (font_tag, metrics) = if needs_unicode {
         let tag = halopdf_fonts::embedding::embed(doc, &mut fonts, halopdf_fonts::INTER_REGULAR, "Inter")
@@ -644,9 +646,9 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, dn: &st
         };
         let right_w = (w - right_x - pad).max(1.0);
         if let Some(g) = graphic {
-            let (ops, im) = g.draw(doc, [pad, pad, (left_w - 2.0 * pad).max(0.0), (h - 2.0 * pad).max(0.0)])?;
+            let (ops, resources) = g.draw(doc, [pad, pad, (left_w - 2.0 * pad).max(0.0), (h - 2.0 * pad).max(0.0)], opts.graphic_covers)?;
             out.extend(ops.bytes());
-            image = im;
+            res = resources;
         }
         out.extend_from_slice(b"BT\n0 g\n");
         if large_name && graphic.is_none() {
@@ -708,13 +710,7 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, dn: &st
         }
         d.set(b"Matrix".to_vec(), Object::Array(m.iter().map(|x| Object::Real(*x)).collect()));
     }
-    let mut res = Dict::new();
     res.set(b"Font".to_vec(), Object::Dict(fonts));
-    if let Some(im) = image {
-        let mut xobjects = Dict::new();
-        xobjects.set(b"Im1".to_vec(), Object::Ref(im));
-        res.set(b"XObject".to_vec(), Object::Dict(xobjects));
-    }
     d.set(b"Resources".to_vec(), Object::Dict(res));
     Ok(Stream::flate(d, &out))
 }

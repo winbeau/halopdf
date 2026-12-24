@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use craft_pdf::cos::{Document, ObjRef, Object, SaveOptions, XrefEntry, write_full, write_incremental};
-use hayro_syntax::object::{Dict as HayroDict, ObjectIdentifier};
+use halopdf_syntax::object::{Dict as HayroDict, ObjectIdentifier};
 
 /// Object 3 was reused: only 3 1 R refers to the current value, never 3 0 R.
 fn reused_object() -> Arc<Vec<u8>> {
@@ -92,7 +92,7 @@ fn contradictory_dictionary() -> Arc<Vec<u8>> {
 
 fn assert_repaired_dictionary(bytes: Vec<u8>, value: i32) {
     let bytes = Arc::new(bytes);
-    let oracle = hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+    let oracle = halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
     let catalog = oracle.xref().get::<HayroDict<'_>>(ObjectIdentifier::new(1, 0)).unwrap();
     assert_eq!(catalog.get::<HayroDict<'_>>(b"Current").unwrap().get::<i32>(b"Value"), Some(value));
     let back = Document::open(bytes).unwrap();
@@ -148,7 +148,7 @@ fn incremental_generation_identity_is_visible_to_an_independent_reader() {
     doc.set(ObjRef::new(3, 1), Object::Int(77));
     let bytes = write_incremental(&doc, &SaveOptions::default()).unwrap();
     assert!(bytes.starts_with(&original));
-    let oracle = hayro_syntax::Pdf::new(Arc::new(bytes)).unwrap();
+    let oracle = halopdf_syntax::Pdf::new(Arc::new(bytes)).unwrap();
     let catalog = oracle.xref().get::<HayroDict<'_>>(ObjectIdentifier::new(1, 0)).unwrap();
     assert_eq!(catalog.get::<i32>(b"Current"), Some(77));
     assert_eq!(catalog.get::<i32>(b"Stale"), None);
@@ -175,7 +175,7 @@ fn generation_repair_diagnostics_are_bounded_without_disabling_recovery() {
 #[test]
 fn references_require_the_current_generation_even_with_a_warm_cache() {
     let bytes = reused_object();
-    let oracle = hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+    let oracle = halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
     assert_eq!(oracle.xref().get::<i32>(ObjectIdentifier::new(3, 0)), None);
     assert_eq!(oracle.xref().get::<i32>(ObjectIdentifier::new(3, 1)), Some(42));
 
@@ -235,7 +235,7 @@ fn full_save_does_not_turn_stale_references_into_live_ones() {
     for object_streams in [false, true] {
         let saved = write_full(&doc, &SaveOptions { object_streams, ..SaveOptions::default() }).unwrap();
         let saved = Arc::new(saved);
-        let oracle = hayro_syntax::Pdf::new(saved.clone()).unwrap();
+        let oracle = halopdf_syntax::Pdf::new(saved.clone()).unwrap();
         let catalog = oracle.xref().get::<HayroDict<'_>>(ObjectIdentifier::new(1, 0)).unwrap();
         assert_eq!(catalog.get::<i32>(b"Current"), Some(42));
         assert_eq!(catalog.get::<i32>(b"Stale"), None);
@@ -338,7 +338,7 @@ fn repair_aware_edits_keep_both_aliases_and_full_save_normalizes_them() {
             write_full(changed, &SaveOptions { object_streams: false, ..SaveOptions::default() }).unwrap(),
         ] {
             let bytes = Arc::new(bytes);
-            let oracle = hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+            let oracle = halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
             let catalog = oracle.xref().get::<HayroDict<'_>>(ObjectIdentifier::new(1, 0)).unwrap();
             assert_eq!(catalog.get::<i32>(b"Current"), Some(77));
             assert_eq!(catalog.get::<i32>(b"Stale"), Some(77), "both source aliases stay live");
@@ -529,7 +529,7 @@ fn rebuilt_page(page_ref: &str, bodies: &[(u32, &str)]) -> Arc<Vec<u8>> {
 
 /// What the renderer draws on the first page.
 fn drawn_by_renderer(bytes: Arc<Vec<u8>>) -> Option<String> {
-    let oracle = hayro_syntax::Pdf::new(bytes).ok()?;
+    let oracle = halopdf_syntax::Pdf::new(bytes).ok()?;
     let page = oracle.pages().first()?.page_stream()?.to_vec();
     Some(String::from_utf8_lossy(&page).trim().to_string())
 }
@@ -613,7 +613,7 @@ fn rebuilt_objects_rooted(objects: &[(u32, u16, &str)], root: &str) -> Arc<Vec<u
 
 /// Each page's content as the renderer draws it.
 fn pages_drawn_by_renderer(bytes: Arc<Vec<u8>>) -> Vec<String> {
-    let oracle = hayro_syntax::Pdf::new(bytes).unwrap();
+    let oracle = halopdf_syntax::Pdf::new(bytes).unwrap();
     oracle.pages().iter().map(|p| String::from_utf8_lossy(p.page_stream().unwrap_or_default()).trim().to_string()).collect()
 }
 
@@ -698,7 +698,7 @@ fn a_rebuilt_index_keeps_the_object_stream_its_members_were_read_from() {
         (4, 0, &members(41)),
         (4, 1, &members(42)),
     ]);
-    let oracle = hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+    let oracle = halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
     assert_eq!(oracle.xref().get::<i32>(ObjectIdentifier::new(10, 0)), Some(41));
     let doc = Document::open(bytes).unwrap();
     assert!(doc.reconstructed());

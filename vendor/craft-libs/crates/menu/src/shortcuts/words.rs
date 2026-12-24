@@ -38,6 +38,7 @@ craft_ui::words! {
         command: "keyboardShortcuts.command" = "Command";
         commands: "keyboardShortcuts.commands" = "Commands";
         detail_pane_size: "keyboardShortcuts.detailPaneSize" = "Detail pane size";
+        select_a_command_to_see: "keyboardShortcuts.selectACommandToSee" = "Select a command to see its shortcuts";
         select_a_command_to_see_and: "keyboardShortcuts.selectACommandToSeeAnd" = "Select a command to see and change its shortcuts";
         shortcut: "keyboardShortcuts.shortcut" = "Shortcut";
         default: "keyboardShortcuts.default" = "Default";

@@ -17,10 +17,8 @@ use craft::ui::contract::{
     Access, Bind, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Scroll, Show as _, ShowContainer as _, SideLabel, clicked,
 };
 use craft::ui::dialog::{DialogHost, DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
-use craft::ui::display::Text;
-use craft::ui::form::{Field, FieldGroup};
+use craft::ui::form::Field;
 use craft::ui::layout_components::Stack;
-use craft::ui::notices::{Notice, NoticeLayout};
 use craft::ui::patterns::form_dialogs::FormDialog;
 use craft::ui::primitives::{Draw, HAlign, PaintShape, StrokeWidth, TextRun};
 use craft::ui::runtime::env::Label;
@@ -34,6 +32,7 @@ use halopdf_render::PageInfo;
 use serde_json::{Value as Json, json};
 
 use crate::canvas::PageXform;
+use crate::dialogs::cards::{card, cards, fault, note};
 use crate::{HaloPdfApp, i18n};
 
 /// The table being set up in the window, and where it goes.
@@ -301,11 +300,11 @@ pub(crate) fn preview(dialogs: &mut DialogHost, doc: DocId) -> Option<Preview> {
 
 /// The window's controls, the names the table will have, and why it can't be added if it can't. Returns whether it can.
 fn body(ui: &mut Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[FormField], refusal: Option<&Label>) -> bool {
-    Stack::new().show(ui, |ui, _| {
+    cards(ui, d.title(), |ui| {
         if d.source.is_some() {
             copy_area(ui, d, info);
         }
-        FieldGroup::new(d.title().to_owned()).show(ui, |ui, _| {
+        card(ui, d.title(), |ui| {
             whole(ui, "Rows", &mut d.table.rows, 1, MAX_ROWS);
             let mut columns = d.table.columns.len();
             if whole(ui, "Columns", &mut columns, 1, MAX_COLUMNS) {
@@ -315,8 +314,10 @@ fn body(ui: &mut Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[FormField
             points(ui, "Column spacing", &mut d.table.column_gap, d.table.columns.len() > 1);
             whole(ui, "First row number", &mut d.table.first_row, 0, MAX_FIRST_ROW);
         });
-        widths(ui, d);
-        names(ui, d, info, form);
+        card(ui, tl!("Columns"), |ui| {
+            widths(ui, d);
+            names(ui, d, info, form);
+        });
     });
     // The names, and the edit Add fields applies, from the table as it now stands.
     let laid = d.laid(info, form);
@@ -329,13 +330,13 @@ fn body(ui: &mut Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[FormField
             [first, second, .., last] => format!("{first}, {second} … {last}"),
         };
         let count = i18n::trn(i18n::current(), names.len() as u64, "{n} field", "{n} fields");
-        Text::new(format!("{count}: {shown}")).show(ui);
+        note(ui, format!("{count}: {shown}"));
     }
     if let Err(e) = &laid.edit {
-        Notice::new(Tone::Bad, e.said(&i18n::words)).layout(NoticeLayout::Inline).show(ui);
+        fault(ui, e.said(&i18n::words));
     }
     if let Some(reason) = refusal {
-        Notice::new(Tone::Bad, reason.clone()).layout(NoticeLayout::Inline).show(ui);
+        fault(ui, reason.clone());
     }
     laid.edit.is_ok()
 }
@@ -349,7 +350,7 @@ fn copy_area(ui: &mut Ui, d: &mut FieldTableDraft, info: &PageInfo) {
     if ![left, top, width, height, page_width, page_height].iter().all(|v| v.is_finite()) {
         return;
     }
-    FieldGroup::new(tl!("Area").to_owned()).show(ui, |ui, _| {
+    card(ui, tl!("Area"), |ui| {
         length(ui, "Left", &mut left, 0.0, page_width - width);
         length(ui, "Top", &mut top, 0.0, page_height - height);
         length(ui, "Width", &mut width, 1.0, page_width - left);
@@ -437,27 +438,27 @@ fn points(ui: &mut Ui, label: &str, value: &mut f64, enabled: bool) {
 fn widths(ui: &mut Ui, d: &mut FieldTableDraft) {
     let mut shares: Vec<f64> = d.table.columns.iter().map(|c| c.width).collect();
     let names: Vec<String> = (0..shares.len()).map(column_label).collect();
-    Text::new(tl!("Column widths").to_owned()).show(ui);
-    ColumnBar::new(tl!("Column widths").to_owned(), Bind::bound(&mut shares)).names(&names).show(ui);
+    let more = shares.len() > 1;
+    let mut even = false;
+    Field::new(tl!("Column widths").to_owned()).show(ui, |ui, _| {
+        // One column has nothing to share.
+        if more {
+            ColumnBar::new(tl!("Column widths").to_owned(), Bind::bound(&mut shares)).names(&names).show(ui);
+        }
+        even |= clicked(&Button::new(tl!("Distribute evenly").to_owned()).enabled(more).show(ui));
+    });
     if shares.len() == d.table.columns.len() {
         for (column, share) in d.table.columns.iter_mut().zip(shares) {
             column.width = share;
         }
     }
-    let more = d.table.columns.len() > 1;
-    if clicked(&Button::new(tl!("Distribute evenly").to_owned()).enabled(more).show(ui)) {
+    if even {
         d.distribute_evenly();
     }
 }
 
 /// How each column names its cells, with the width it has.
 fn names(ui: &mut Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[FormField]) {
-    Text::new(tl!("Field names").to_owned()).show(ui);
-    // How the names are worked out. Its tokens are the same in every language.
-    Text::new(
-        tl!("N or {row} is the row number, {col} the column number, {seq} the cell number. With none of them, the row number goes last.").to_owned(),
-    )
-    .show(ui);
     // The widths shown don't depend on the names being typed below.
     let layout = d.laid(info, form);
     let total: f64 = d.table.columns.iter().map(|c| c.width).sum();
@@ -472,6 +473,8 @@ fn names(ui: &mut Ui, d: &mut FieldTableDraft, info: &PageInfo, form: &[FormFiel
             });
         }
     });
+    // How the names are worked out. Its tokens are the same in every language.
+    note(ui, tl!("N or {row} is the row number, {col} the column number, {seq} the cell number. With none of them, the row number goes last."));
 }
 
 /// "Column 2" for the column at 0-based `index`.

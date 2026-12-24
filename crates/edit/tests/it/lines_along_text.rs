@@ -224,11 +224,8 @@ fn a_moved_or_deleted_paragraph_takes_its_lines_along() {
     }
 }
 
-/// A line some other program drew under a word is the page's: it is told as no underline, and stays where it is.
-#[test]
-fn a_line_of_the_page_itself_is_left_alone() {
-    let rule = "0 0 0 RG 1.2 w 72 697.6 m 130 697.6 l S";
-    let body = format!("BT /F1 20 Tf 72 700 Td (Some words here) Tj ET {rule}");
+/// A page of `body`, with Helvetica as `F1`.
+fn helvetica(body: &str) -> Vec<u8> {
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
@@ -250,14 +247,107 @@ fn a_line_of_the_page_itself_is_left_alone() {
     bytes.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).bytes());
     offsets.iter().for_each(|at| bytes.extend(format!("{at:010} 00000 n \n").bytes()));
     bytes.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).bytes());
+    bytes
+}
 
-    let mut doc = open(bytes);
-    assert_eq!(told(&doc), []);
-    let words = find(&doc, "words");
-    rewrite_block(&mut doc, 0, 0, None, &ruled(words.clone(), STRIKE, true)).unwrap();
-    assert_eq!((told(&doc), count(&doc, "S")), (vec![("words".to_owned(), STRIKE)], 2));
-    rewrite_block(&mut doc, 0, 0, None, &ruled(words, BOTH, false)).unwrap();
-    assert_eq!((told(&doc), count(&doc, "S")), (vec![], 1), "only the one drawn here goes");
+/// "Some words here" at 20 points from (72, 700): "Some" ends at 124.2, "words" goes from 129.8 to 183.1, and all of it
+/// ends at 226.5.
+const WORDS: &str = "BT /F1 20 Tf 72 700 Td (Some words here) Tj ET";
+
+/// The underlines and strikethroughs of other programs, and of this one before it named them, are known by where they are.
+/// They are taken off without a trace, and a line of ours beside them stays.
+#[test]
+fn a_line_of_another_program_is_known_and_taken_off() {
+    let cases = [
+        ("a stroke", "0 0 0 RG 1.2 w 129.8 697.6 m 183.1 697.6 l S", UNDERLINE),
+        ("a bar, as Word and Chrome write it", "0 g 129.8 696.9 53.3 1 re f*", UNDERLINE),
+        ("a bar of four corners", "0 g 129.8 696.9 m 183.1 696.9 l 183.1 697.9 l 129.8 697.9 l h f", UNDERLINE),
+        ("in a space of its own", "q 1 0 0 1 129.8 697 cm [] 0 d 0 J 0.8 w 0 0 m 53.3 0 l S Q", UNDERLINE),
+        ("tagged", "/Artifact BMC 129.8 696.9 53.3 1 re f EMC", UNDERLINE),
+        ("with a space of its own at the end", "BT /F1 20 Tf 183.1 700 Td ( ) Tj ET 129.8 697 m 188.6 697 l S", UNDERLINE),
+        ("before the text", "0 G 1 w 129.8 706 m 183.1 706 l S", STRIKE),
+        ("a high bar", "0 g 129.8 705 53.3 1 re f", STRIKE),
+    ];
+    for (name, line, kind) in cases {
+        let bytes = helvetica(&if name == "before the text" { format!("{line} {WORDS}") } else { format!("{WORDS} {line}") });
+        let was = Print::of(helvetica(WORDS));
+        let mut doc = open(bytes);
+        assert_eq!(told(&doc).iter().map(|(text, kind)| (text.trim(), *kind)).collect::<Vec<_>>(), [("words", kind)], "{name}");
+        rule(&mut doc, "here", UNDERLINE, true);
+        rule(&mut doc, "words", kind, false);
+        assert_eq!(told(&doc).iter().map(|(text, kind)| (text.trim(), *kind)).collect::<Vec<_>>(), [("here", UNDERLINE)], "{name}: the other stays");
+        rule(&mut doc, "here", UNDERLINE, false);
+        rule(&mut doc, "words here", kind, false);
+        assert_eq!((told(&doc), count(&doc, "S"), count(&doc, "re"), count(&doc, "l")), (vec![], 0, 0, 0), "{name}: nothing is left");
+        assert!(!content(&doc).iter().any(|op| op == "f" || op == "f*"), "{name}: nor what painted it");
+        let doc = open(saved(&doc));
+        let all = |p: &Print| p.part((0.0, 590.0, 0.0), UPRIGHT);
+        assert_eq!(differ(&all(&was), &all(&Print::of(saved(&doc))), 0), 0, "{name}: the page is as it is without the line");
+    }
+}
+
+/// The rows of a paragraph with one path of lines, as HaloPDF drew them before it named them: a row's line goes alone, and
+/// goes along with a change and a move.
+#[test]
+fn the_lines_of_a_paragraph_in_one_path_go_one_by_one() {
+    // "Some words here" ends at 226.5, "and some more" at 209.
+    let page = "BT /F1 20 Tf 24 TL 72 700 Td (Some words here) Tj T* (and some more) Tj ET \
+                q 0 0 0 RG 1.2 w 72 697.6 m 226.5 697.6 l 72 673.6 m 208.7 673.6 l S Q";
+    let whole = |doc: &Document| told(doc).iter().map(|(text, _)| text.clone()).collect::<Vec<_>>().join("|").replace('\n', "|");
+    let mut doc = open(helvetica(page));
+    assert_eq!(whole(&doc), "Some words here|and some more");
+    rule(&mut doc, "and some more", UNDERLINE, false);
+    assert_eq!(whole(&doc).trim_end_matches('|'), "Some words here");
+    rule(&mut doc, "Some words here", UNDERLINE, false);
+    assert_eq!((whole(&doc), count(&doc, "S"), count(&doc, "l")), (String::new(), 0, 0));
+
+    let mut doc = open(helvetica(page));
+    let draft = text_blocks(&doc, 0).unwrap()[0].editor_text.replace("words", "good words");
+    rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+    assert_eq!(whole(&open(saved(&doc))).replace('|', " "), "Some good words here and some more");
+
+    let mut doc = open(helvetica(page));
+    move_objects(&mut doc, 0, &[ObjectTarget { kind: ObjectKind::Text, index: 0 }], [10.0, -100.0]).unwrap();
+    let doc = open(saved(&doc));
+    assert_eq!(whole(&doc), "Some words here|and some more", "moved with its text");
+    assert!(content(&doc).iter().any(|op| op == "82 597.6 m"), "{:?}", content(&doc));
+}
+
+/// Lines that may be something else are the page's: they are told as neither, and stay as they are when a line is drawn
+/// along the word and taken off again.
+#[test]
+fn a_line_that_may_be_a_tables_is_left_alone() {
+    let under = "129.8 697 m 183.1 697 l S";
+    let cases = [
+        ("longer than the word it starts at", "60 697 m 183.1 697 l S".to_owned()),
+        ("a short bar under part of the word", "135 697 m 160 697 l S".to_owned()),
+        ("past the end of the text", "129.8 697 m 236 697 l S".to_owned()),
+        ("as low as a table's rule", "129.8 692.5 m 183.1 692.5 l S".to_owned()),
+        ("too thick", "3 w 129.8 697 m 183.1 697 l S".to_owned()),
+        ("too close to nothing", "129.8 727 m 183.1 727 l S".to_owned()),
+        ("of another colour", format!("0.8 0.1 0.1 RG {under}")),
+        ("under a blank to fill in", "BT /F1 20 Tf 300 700 Td (          ) Tj ET 300 697 m 355 697 l S".to_owned()),
+        ("dashed", format!("[2 2] 0 d {under}")),
+        ("double", format!("{under} 129.8 695 m 183.1 695 l S")),
+        ("the side of a box", "129.8 697 53.3 18 re S".to_owned()),
+        ("with a side of a cell at its end", format!("{under} 183.1 690 m 183.1 720 l S")),
+        ("with the thin bar of a cell at its end", format!("{under} 129.4 690 0.5 30 re f")),
+        ("one of a row of rules", format!("{under} 260 697 m 330 697 l S")),
+        ("a grid in one path", "129.8 697 m 183.1 697 l 129.8 660 m 183.1 660 l S".to_owned()),
+        ("the bar of a fraction", format!("{under} BT /F1 20 Tf 145 680.5 Td (12) Tj ET")),
+        ("curved", "129.8 697 m 140 696 170 698 183.1 697 c S".to_owned()),
+        ("a clip", "129.8 696.5 53.3 1 re W n".to_owned()),
+    ];
+    for (name, line) in cases {
+        let bytes = helvetica(&format!("{WORDS} q {line} Q"));
+        let mut doc = open(bytes.clone());
+        assert_eq!(told(&doc), [], "{name}");
+        let was = content(&doc);
+        rule(&mut doc, "words", BOTH, true);
+        assert_eq!(told(&doc), [("words".to_owned(), BOTH)], "{name}");
+        rule(&mut doc, "words", BOTH, false);
+        assert_eq!((told(&doc), content(&doc)), (vec![], was), "{name}: it is where it was");
+    }
 }
 
 /// What was asked for a mixed stretch changes that and nothing else: bold leaves italic letters italic.

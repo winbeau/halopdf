@@ -13,8 +13,8 @@
 use super::render_first_page;
 use crate::RenderWarning;
 use crate::text::extract_page;
-use hayro::hayro_interpret::InterpreterSettings;
-use hayro::hayro_interpret::hayro_syntax::Pdf;
+use halopdf_raster::halopdf_interpret::InterpreterSettings;
+use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
 use std::sync::Arc;
 
 /// A page showing `aabb` in a Type 3 font whose dictionary ends with `widths`.

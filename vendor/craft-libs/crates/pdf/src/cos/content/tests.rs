@@ -608,9 +608,9 @@ fn ascii85_inline_image_does_not_terminate_at_gt_ei_inside_payload() {
 
 /// The operators the renderer's tokenizer reads from `data`.
 fn renderer_operators(data: &[u8]) -> Vec<Vec<u8>> {
-    let mut iter = hayro_syntax::content::UntypedIter::new(data);
+    let mut iter = halopdf_syntax::content::UntypedIter::new(data);
     let mut out = Vec::new();
-    while let Some(instruction) = iter.next() {
+    while let Some(instruction) = iter.next_op() {
         out.push(instruction.operator.as_ref().to_vec());
     }
     out

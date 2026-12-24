@@ -89,11 +89,11 @@ fn every_algorithm_round_trips_and_hides_the_content() {
         // authentication for R2–R4 (Algorithm 7), so for those qpdf is the owner-password oracle
         // (`qpdf_agrees`); hayro checks every user password and R6 owner passwords.
         for pw in if alg == Algorithm::Aes256 { &["user", "owner"][..] } else { &["user"][..] } {
-            let hay = hayro_syntax::Pdf::new_with_password(bytes.as_ref().clone(), pw).unwrap_or_else(|e| panic!("{alg:?}/{pw}: {e:?}"));
+            let hay = halopdf_syntax::Pdf::new_with_password(bytes.as_ref().clone(), pw).unwrap_or_else(|e| panic!("{alg:?}/{pw}: {e:?}"));
             let page = hay.pages().first().unwrap().page_stream().map(|s| String::from_utf8_lossy(s).trim().to_string());
             assert_eq!(page.as_deref(), Some(SECRET), "{alg:?}/{pw}");
         }
-        assert!(hayro_syntax::Pdf::new(bytes.as_ref().clone()).is_err(), "{alg:?}: hayro must not open it without a password");
+        assert!(halopdf_syntax::Pdf::new(bytes.as_ref().clone()).is_err(), "{alg:?}: hayro must not open it without a password");
     }
 }
 
@@ -151,7 +151,7 @@ fn incremental_edits_of_encrypted_documents_stay_encrypted() {
         let again = Document::open_with_password(Arc::new(saved.clone()), Some("user")).unwrap();
         assert_eq!(title(&again).as_deref(), Some("Revised figures"), "{alg:?}");
         assert_eq!(content(&again), SECRET);
-        assert!(hayro_syntax::Pdf::new_with_password(saved, "user").is_ok(), "{alg:?}");
+        assert!(halopdf_syntax::Pdf::new_with_password(saved, "user").is_ok(), "{alg:?}");
     }
 }
 
@@ -182,7 +182,7 @@ fn changing_and_removing_passwords() {
     let doc = Document::open(Arc::new(plain.clone())).unwrap();
     assert!(doc.security().is_none() && !doc.trailer().contains(b"Encrypt"));
     assert_eq!(title(&doc).as_deref(), Some("Quarterly numbers"));
-    assert!(hayro_syntax::Pdf::new(plain).is_ok());
+    assert!(halopdf_syntax::Pdf::new(plain).is_ok());
 }
 
 #[test]
@@ -365,7 +365,7 @@ fn protecting_drops_inherited_crypt_filter_selectors() {
         let bytes = write_full(&doc, &SaveOptions::default()).unwrap();
         assert!(!String::from_utf8_lossy(&bytes).contains("Secret page"), "{selector}: stream encrypted");
         assert_eq!(content(&Document::open(Arc::new(bytes.clone())).unwrap()), SECRET, "{selector}");
-        assert!(hayro_syntax::Pdf::new(bytes).is_ok(), "{selector}");
+        assert!(halopdf_syntax::Pdf::new(bytes).is_ok(), "{selector}");
     }
     // Under the handler the document was opened with, `/Identity` is the author's choice (a
     // stream meant to stay readable) and is kept.
@@ -474,7 +474,7 @@ fn removing_an_inline_encrypt_dictionary_leaves_an_unencrypted_file() {
         let again = Document::open(Arc::new(plain.clone())).unwrap_or_else(|e| panic!("{alg:?}: {e:?}"));
         assert!(again.security().is_none() && !again.trailer().contains(b"Encrypt"), "{alg:?}");
         assert_eq!(content(&again), SECRET, "{alg:?}");
-        assert!(hayro_syntax::Pdf::new(plain).is_ok(), "{alg:?}");
+        assert!(halopdf_syntax::Pdf::new(plain).is_ok(), "{alg:?}");
     }
 }
 
@@ -715,7 +715,7 @@ fn protecting_drops_a_crypt_filter_selected_by_reference() {
             ),
             _ => assert_eq!(filter, None, "form {form}"),
         }
-        assert!(hayro_syntax::Pdf::new(bytes).is_ok(), "form {form}");
+        assert!(halopdf_syntax::Pdf::new(bytes).is_ok(), "form {form}");
     }
     for shared in [false, true] {
         let mut doc = Document::open(Arc::new(fixture())).unwrap();

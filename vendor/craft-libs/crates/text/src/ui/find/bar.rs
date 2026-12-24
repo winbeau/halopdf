@@ -205,10 +205,10 @@ impl<'a> FindBar<'a> {
                 if !text.is_empty() {
                     Text::new(text).show(ui);
                 }
-                if clicked(&IconButton::command(IconId::new("chevron_up"), FindStep::Previous).show(ui)) {
+                if clicked(&IconButton::command(IconId::new("chevron_up"), FindStep::Previous).label(words.find_previous.clone()).show(ui)) {
                     step = Some(true);
                 }
-                if clicked(&IconButton::command(IconId::new("chevron_down"), FindStep::Next).show(ui)) {
+                if clicked(&IconButton::command(IconId::new("chevron_down"), FindStep::Next).label(words.find_next.clone()).show(ui)) {
                     step = Some(false);
                 }
                 if let Some(open) = open.as_deref_mut()

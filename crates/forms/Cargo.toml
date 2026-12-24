@@ -19,5 +19,5 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 halopdf-testkit = { workspace = true }
-hayro-syntax = { workspace = true }
+halopdf-syntax = { workspace = true }
 proptest = { workspace = true }

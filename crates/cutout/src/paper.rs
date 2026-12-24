@@ -111,7 +111,10 @@ fn without_surroundings(mut even: Colours) -> Colours {
         let vivid = most > 0.45 && (most - least) / most > 0.72;
         luma(c) < 0.72 && !vivid
     };
-    let (found, count) = areas(w, h, |i| dull(soft.v[i]));
+    // Rows of print that run on past the edge of a small picture are dull too, and as wide, but not solid as a table is.
+    let solid = (even.longest() / 60).max(3);
+    let solid = Plane::new(w, h, soft.v.iter().map(|c| [f32::from(u8::from(dull(*c)))]).collect()).thinned(solid).widened(solid);
+    let (found, count) = areas(w, h, |i| solid.v[i][0] > 0.0);
     let (mut size, mut edge) = (vec![0usize; count + 1], vec![false; count + 1]);
     for (i, area) in found.iter().enumerate() {
         let area = *area as usize;

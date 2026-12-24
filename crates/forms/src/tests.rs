@@ -345,7 +345,7 @@ fn document(objs: &[String]) -> Document {
 
 fn reopen(doc: &Document) -> Document {
     let bytes = write_incremental(doc, &SaveOptions::default()).expect("writes");
-    hayro_syntax::Pdf::new(bytes.clone()).expect("hayro-syntax parses the output");
+    halopdf_syntax::Pdf::new(bytes.clone()).expect("hayro-syntax parses the output");
     Document::open(Arc::new(bytes)).expect("reopens")
 }
 
@@ -3917,7 +3917,7 @@ fn filling_and_authoring_keep_shared_appearances_and_drop_stale_alternates() {
                     assert!(bytes.starts_with(original.as_slice()), "incremental save preserves the complete original prefix");
                     bytes
                 };
-                hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+                halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
                 let doc = Document::open(Arc::new(bytes)).unwrap();
                 let all = fields(&doc);
                 let first = field(&all, &first);
@@ -3971,7 +3971,7 @@ fn pushbutton_redraw_resolves_caption_and_layout_after_save_and_reopen() {
             assert!(bytes.starts_with(original.as_slice()), "incremental save preserves the complete original prefix");
             bytes
         };
-        hayro_syntax::Pdf::new(bytes.clone()).unwrap();
+        halopdf_syntax::Pdf::new(bytes.clone()).unwrap();
         Document::open(Arc::new(bytes)).unwrap()
     }
 

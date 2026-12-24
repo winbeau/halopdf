@@ -56,7 +56,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let bytes = Arc::new(std::fs::read(path)?);
     let (width, height) = {
-        let pdf = hayro_syntax::Pdf::new_with_password(bytes.clone(), "").map_err(|e| format!("{e:?}"))?;
+        let pdf = halopdf_syntax::Pdf::new_with_password(bytes.clone(), "").map_err(|e| format!("{e:?}"))?;
         let pages = pdf.pages();
         pages.first().ok_or("the document has no pages")?.render_dimensions()
     };

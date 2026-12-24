@@ -129,6 +129,7 @@ mod text_format;
 mod text_select;
 mod theme;
 mod title_bar;
+mod tool_dialogs;
 mod trust_signer;
 mod ui;
 mod view;
