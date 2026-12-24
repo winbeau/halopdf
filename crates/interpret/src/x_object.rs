@@ -12,16 +12,16 @@ use crate::interpret::state::ActiveTransferFunction;
 use crate::{BlendMode, CacheKey, ClipPath, Image, Paint, RasterImage, StencilImage};
 use crate::{ExtendedWarning, ExtendedWarningSinkFn, FillRule, InterpreterWarning, WarningSinkFn, interpret};
 use crate::{ImageData, InkImage, LumaData, RgbData};
-use hayro_syntax::bit_reader::BitReader;
-use hayro_syntax::content::TypedIter;
-use hayro_syntax::object::Array;
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Name;
-use hayro_syntax::object::Object;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::*;
-use hayro_syntax::object::stream::{FilterResult, ImageColorSpace, ImageDecodeParams};
-use hayro_syntax::page::Resources;
+use halopdf_syntax::bit_reader::BitReader;
+use halopdf_syntax::content::TypedIter;
+use halopdf_syntax::object::Array;
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Name;
+use halopdf_syntax::object::Object;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::stream::{FilterResult, ImageColorSpace, ImageDecodeParams};
+use halopdf_syntax::page::Resources;
 use kurbo::{Affine, Rect, Shape};
 use smallvec::{SmallVec, smallvec};
 use std::borrow::Cow;
@@ -1057,7 +1057,7 @@ fn decode_context<'a>(
 
     // PdfCraft patch (73): what refused an image decoded before this one says nothing about it,
     // whether or not its filters reach JBIG2.
-    hayro_syntax::clear_jbig2_limited();
+    halopdf_syntax::clear_jbig2_limited();
     let decoded = obj
         .stream
         .decoded_image(&decode_params)
@@ -1068,11 +1068,11 @@ fn decode_context<'a>(
             // (`decode_raster`).
             // Reported so, the decoded-image cache (patch 91) keeps the failure only when the
             // limit is one the stream reaches by itself, whatever the page had left.
-            let limited = obj.masks_picture && hayro_syntax::jbig2_limited();
+            let limited = obj.masks_picture && halopdf_syntax::jbig2_limited();
             let left_out =
-                (hayro_syntax::page_jbig2_work_spent() || limited) && uses_jbig2(&obj.stream);
+                (halopdf_syntax::page_jbig2_work_spent() || limited) && uses_jbig2(&obj.stream);
             crate::cache::note_stream_limited(
-                left_out && obj.masks_picture && hayro_syntax::jbig2_limited_by_stream(),
+                left_out && obj.masks_picture && halopdf_syntax::jbig2_limited_by_stream(),
             );
             (obj.warning_sink)(if left_out {
                 InterpreterWarning::ContentTruncated

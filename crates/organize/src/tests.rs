@@ -40,7 +40,7 @@ fn indirect_page_rotation_is_read_and_updated_from_its_effective_value() {
             assert_eq!(*doc.get(rotation), Object::Int(current), "shared rotation object unchanged");
             for saved in [write_incremental(&doc, &SaveOptions::default()).unwrap(), write_full(&doc, &SaveOptions::default()).unwrap()] {
                 let reopened = open(saved.clone());
-                let pdf = hayro_syntax::Pdf::new(saved).unwrap();
+                let pdf = halopdf_syntax::Pdf::new(saved).unwrap();
                 let dimensions = if expected % 180 == 0 { (300.0, 400.0) } else { (400.0, 300.0) };
                 assert_eq!(pdf.pages()[0].render_dimensions(), dimensions, "written PDF has the correct orientation");
                 assert_eq!(page_rotation(&reopened, 0).unwrap(), expected);
@@ -162,7 +162,7 @@ fn save_and_reopen(doc: &Document) -> Document {
     let bytes = write_incremental(doc, &SaveOptions::default()).expect("saves");
     assert_eq!(&bytes[..original.len()], &original[..], "incremental save must not modify existing bytes");
     let reopened = open(bytes.clone());
-    let independent = hayro_syntax::Pdf::new(bytes).expect("hayro opens our output");
+    let independent = halopdf_syntax::Pdf::new(bytes).expect("hayro opens our output");
     assert_eq!(independent.pages().len(), page_count(&reopened).unwrap(), "readers agree on page count");
     reopened
 }
@@ -430,7 +430,7 @@ fn inserts_blank_page() {
     insert_blank_page(&mut doc, 1, 612.0, 792.0).unwrap();
     let doc = save_and_reopen(&doc);
     assert_eq!(labels(&doc), ["Page 1", "blank", "Page 2", "Page 3"]);
-    let hay = hayro_syntax::Pdf::new(doc.bytes().clone()).unwrap();
+    let hay = halopdf_syntax::Pdf::new(doc.bytes().clone()).unwrap();
     let (w, h) = hay.pages().get(1).unwrap().render_dimensions();
     assert_eq!((w, h), (612.0, 792.0));
 }
@@ -852,7 +852,7 @@ fn full_save_drops_unreachable_objects() {
     // Deleted pages, their content streams and the orphaned intermediate node are gone.
     assert!(full.object_numbers().len() < doc.object_numbers().len());
     assert_eq!(info(&full, "Title").as_deref(), Some("Original"));
-    assert_eq!(hayro_syntax::Pdf::new(bytes).unwrap().pages().len(), 1);
+    assert_eq!(halopdf_syntax::Pdf::new(bytes).unwrap().pages().len(), 1);
 }
 
 #[test]
@@ -1162,7 +1162,7 @@ fn doc_b() -> Document {
 fn full_roundtrip(doc: &Document) -> Document {
     let bytes = write_full(doc, &SaveOptions::default()).expect("writes");
     let reopened = open(bytes.clone());
-    let hay = hayro_syntax::Pdf::new(bytes).expect("hayro opens");
+    let hay = halopdf_syntax::Pdf::new(bytes).expect("hayro opens");
     assert_eq!(hay.pages().len(), page_count(&reopened).unwrap());
     reopened
 }
@@ -1239,7 +1239,7 @@ fn inherited_attributes_travel_with_copied_pages() {
     let p = page_dict(&out, 0);
     assert_eq!(p.int(b"Rotate"), Some(90));
     assert!(p.contains(b"MediaBox") && p.contains(b"Resources"));
-    let hay = hayro_syntax::Pdf::new(write_full(&out, &SaveOptions::default()).unwrap()).unwrap();
+    let hay = halopdf_syntax::Pdf::new(write_full(&out, &SaveOptions::default()).unwrap()).unwrap();
     assert_eq!(hay.pages().first().unwrap().render_dimensions(), (250.0, 500.0), "rotated 90°");
 }
 
@@ -4574,7 +4574,7 @@ fn rotate_repeated_indices_accumulate_from_the_current_page_value() {
                 assert_eq!(page_rotation(&reopened, 1).unwrap(), if indices.len() == 3 { 180 } else { 90 });
                 assert_eq!(page_rotation(&reopened, 2).unwrap(), 90);
                 assert_eq!(labels(&reopened), original_labels);
-                let independent = hayro_syntax::Pdf::new(saved).unwrap();
+                let independent = halopdf_syntax::Pdf::new(saved).unwrap();
                 assert_eq!(independent.pages()[0].render_dimensions(), (400.0, 300.0));
             }
         }

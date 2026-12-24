@@ -1,7 +1,7 @@
 //! The two content-stream parsers HaloPDF runs, operator by operator on the same bytes.
 //!
 //! The renderer, text extraction and Find read a page through hayro's tokenizer
-//! (`hayro_syntax::content::UntypedIter`, typed through `TypedIter`). Edit text, redaction,
+//! (`halopdf_syntax::content::UntypedIter`, typed through `TypedIter`). Edit text, redaction,
 //! the redaction audit, Office export, accessibility and the automation tools read it through
 //! `halopdf_content::parse`. Where the two disagree on the same bytes, a feature acts on a
 //! page the renderer never showed: #3107, #3108, #3111 and #3177 are that class.
@@ -21,9 +21,9 @@
 use std::fmt::Write as _;
 
 use halopdf_cos::Object as CObject;
-use hayro_syntax::content::ops::TypedInstruction;
-use hayro_syntax::content::{TypedIter, UntypedIter};
-use hayro_syntax::object::{MaybeRef, Object as HObject};
+use halopdf_syntax::content::ops::TypedInstruction;
+use halopdf_syntax::content::{TypedIter, UntypedIter};
+use halopdf_syntax::object::{MaybeRef, Object as HObject};
 
 /// One operator with its operands, normalized so the two parsers can be compared as text.
 #[derive(Clone, Debug, PartialEq, Eq)]

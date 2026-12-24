@@ -1,93 +1,37 @@
 [package]
-edition = "2024"
-rust-version = "1.92"
-name = "hayro-syntax"
-version = "0.7.2"
-authors = ["Laurenz Stampfl <laurenz.stampfl@gmail.com>"]
-description = "A low-level crate for reading PDF files."
-license = "Apache-2.0 OR MIT"
-repository = "https://github.com/LaurenzV/hayro"
+name = "halopdf-syntax"
+description = "Read-only PDF reader for drawing pages: objects, streams, encryption, content operators (from hayro-syntax 0.7.2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 
 [features]
-default = [
-    "std",
-    "images",
-]
-images = [
-    "dep:zune-jpeg",
-    "dep:hayro-ccitt",
-    "dep:hayro-jbig2",
-    "dep:hayro-jpeg2000",
-]
-logging = [
-    "dep:log",
-    "hayro-jpeg2000?/logging",
-]
-std = [
-    "hayro-jbig2?/std",
-    "hayro-jpeg2000?/std",
-    "dep:rustc-hash",
-    "dep:stringprep",
-    "zune-jpeg?/std",
-]
-unsafe = [
-    "std",
-    "dep:flate2",
-    "dep:memchr",
-    "hayro-jbig2?/simd",
-    "hayro-jpeg2000?/simd",
-    "zune-jpeg?/x86",
-    "zune-jpeg?/neon",
-]
+default = ["std", "images"]
+images = ["dep:zune-jpeg", "dep:hayro-ccitt", "dep:halopdf-jbig2", "dep:hayro-jpeg2000"]
+logging = ["dep:log", "hayro-jpeg2000?/logging"]
+std = ["halopdf-jbig2?/std", "hayro-jpeg2000?/std", "dep:rustc-hash", "dep:stringprep", "zune-jpeg?/std"]
+unsafe = ["std", "dep:flate2", "dep:memchr", "halopdf-jbig2?/simd", "hayro-jpeg2000?/simd", "zune-jpeg?/x86", "zune-jpeg?/neon"]
 
-[lib]
-name = "hayro_syntax"
-path = "src/lib.rs"
+[dependencies]
+halopdf-jbig2 = { workspace = true, optional = true }
+flate2 = { version = "1", optional = true }
+hayro-ccitt = { workspace = true, optional = true }
+hayro-jpeg2000 = { version = "0.3.5", default-features = false, optional = true }
+log = { workspace = true, optional = true }
+memchr = { version = "2.8", default-features = false, features = ["alloc"], optional = true }
+rustc-hash = { version = "2", optional = true }
+smallvec = "1"
+stringprep = { version = "0.1", optional = true }
+zune-jpeg = { version = "0.5", default-features = false, optional = true }
 
-[dependencies.flate2]
-version = "1"
-optional = true
-
-[dependencies.hayro-ccitt]
-version = "0.3.0"
-optional = true
-default-features = false
-
-[dependencies.hayro-jbig2]
-version = "=0.3.0"
-optional = true
-default-features = false
-
-[dependencies.hayro-jpeg2000]
-version = "0.3.5"
-optional = true
-default-features = false
-
-[dependencies.log]
-version = "0.4"
-optional = true
-
-[dependencies.memchr]
-version = "2.8.0"
-features = ["alloc"]
-optional = true
-default-features = false
-
-[dependencies.rustc-hash]
-version = "2"
-optional = true
-
-[dependencies.smallvec]
-version = "1"
-
-[dependencies.stringprep]
-version = "0.1"
-optional = true
-
-[dependencies.zune-jpeg]
-version = "0.5"
-optional = true
-default-features = false
+[dev-dependencies]
+# Independent ciphers and hashes the reader's own are checked against.
+aes = "0.9"
+cbc = "0.2"
+md-5 = "0.11"
+sha2 = "0.11"
 
 [lints.clippy]
 collection_is_never_read = "warn"

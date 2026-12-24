@@ -391,13 +391,17 @@ mod tests {
     #[test]
     #[cfg(target_pointer_width = "64")]
     fn object_sizes() {
-        assert_eq!(size_of::<Object<'_>>(), 40);
+        type Bytes = smallvec::SmallVec<[u8; 23]>;
+        // smallvec's `union` feature, which other crates of the application turn on for every build, leaves no unused
+        // bit pattern in the names' and strings' own bytes, so each of the types around them takes a tag of its own.
+        let tag = size_of::<Option<Bytes>>() - size_of::<Bytes>();
+        assert_eq!(size_of::<Object<'_>>(), 40 + tag);
         assert_eq!(size_of::<Array<'_>>(), 32);
         assert_eq!(size_of::<Dict<'_>>(), 8);
-        assert_eq!(size_of::<Name<'_>>(), 32);
+        assert_eq!(size_of::<Name<'_>>(), 32 + tag);
         assert_eq!(size_of::<Null>(), 0);
         assert_eq!(size_of::<Number>(), 16);
         assert_eq!(size_of::<Stream<'_>>(), 24);
-        assert_eq!(size_of::<String<'_>>(), 32);
+        assert_eq!(size_of::<String<'_>>(), 32 + tag);
     }
 }

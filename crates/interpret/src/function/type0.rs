@@ -1,8 +1,8 @@
 use crate::function::{Clamper, TupleVec, Values, interpolate};
-use hayro_syntax::bit_reader::BitReader;
-use hayro_syntax::object::Array;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::{BITS_PER_SAMPLE, DECODE, ENCODE, SIZE};
+use halopdf_syntax::bit_reader::BitReader;
+use halopdf_syntax::object::Array;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::{BITS_PER_SAMPLE, DECODE, ENCODE, SIZE};
 use smallvec::SmallVec;
 
 /// A type 0 function (sampled function).
@@ -222,7 +222,7 @@ const MAX_SAMPLE_ENTRIES: usize = 1 << 21;
 #[cfg(test)]
 mod tests {
     use crate::function::Function;
-    use hayro_syntax::object::{FromBytes, Object};
+    use halopdf_syntax::object::{FromBytes, Object};
     use smallvec::smallvec;
 
     /// PdfCraft patch (31): 32-bit samples scale by `2^32 - 1` without overflowing (adapted from

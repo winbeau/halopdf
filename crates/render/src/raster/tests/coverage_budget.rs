@@ -64,7 +64,7 @@ fn render_kept_to(pdf: Vec<u8>, max_coverage: Option<usize>) -> (Vec<u8>, bool) 
         ..Default::default()
     };
     let pixmap =
-        hayro::render(&parsed.pages()[0], &RenderCache::new(), &settings, &RenderSettings { bg_color: WHITE, max_coverage, ..Default::default() });
+        halopdf_raster::render(&parsed.pages()[0], &RenderCache::new(), &settings, &RenderSettings { bg_color: WHITE, max_coverage, ..Default::default() });
     let cut = *truncated.lock().unwrap();
     (pixmap.data_as_u8_slice().to_vec(), cut)
 }
@@ -125,9 +125,9 @@ fn fast_rectangles_past_the_coverage_are_left_out() {
 fn layer_clips_past_the_coverage_are_left_out() {
     // hayro pushes no clipped layers (its clips go through `push_clip_path`), so the layer clip
     // is driven through the vello_cpu context directly, with clips as the scene's only coverage.
-    use hayro::vello_cpu::color::palette::css::RED;
-    use hayro::vello_cpu::kurbo::{Circle, Rect, Shape};
-    use hayro::vello_cpu::{Pixmap, RenderContext, Resources};
+    use halopdf_raster::vello_cpu::color::palette::css::RED;
+    use halopdf_raster::vello_cpu::kurbo::{Circle, Rect, Shape};
+    use halopdf_raster::vello_cpu::{Pixmap, RenderContext, Resources};
 
     let clip = Circle::new((50.0, 50.0), 40.0).to_path(0.1);
     let mut ctx = RenderContext::new(100, 100);
@@ -167,9 +167,9 @@ fn layer_clips_past_the_coverage_are_left_out() {
 /// for exactly one path, a fill takes it and the clip pushed next is what finds the scene full.
 #[test]
 fn a_layer_clip_past_the_coverage_is_itself_left_out() {
-    use hayro::vello_cpu::RenderContext;
-    use hayro::vello_cpu::color::palette::css::RED;
-    use hayro::vello_cpu::kurbo::{Circle, Rect, Shape};
+    use halopdf_raster::vello_cpu::RenderContext;
+    use halopdf_raster::vello_cpu::color::palette::css::RED;
+    use halopdf_raster::vello_cpu::kurbo::{Circle, Rect, Shape};
 
     let mut ctx = RenderContext::new(100, 100);
     // Room while fewer than 20,001 - 2 x 100 x 100 = 1 value is stored: for one path.

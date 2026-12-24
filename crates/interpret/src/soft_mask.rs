@@ -6,13 +6,13 @@ use crate::interpret::state::State;
 use crate::util::hash128;
 use crate::x_object::{FormXObject, draw_form_xobject};
 use crate::{CacheKey, InterpreterSettings};
-use hayro_syntax::object::Name;
-use hayro_syntax::object::ObjectIdentifier;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::*;
-use hayro_syntax::object::{Dict, Object};
-use hayro_syntax::page::Resources;
-use hayro_syntax::xref::XRef;
+use halopdf_syntax::object::Name;
+use halopdf_syntax::object::ObjectIdentifier;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::{Dict, Object};
+use halopdf_syntax::page::Resources;
+use halopdf_syntax::xref::XRef;
 use kurbo::Affine;
 use smallvec::smallvec;
 use std::fmt::Debug;
@@ -314,7 +314,7 @@ fn resources_cache_key(resources: &Resources<'_>) -> u128 {
 #[cfg(test)]
 mod transfer_tests {
     use super::*;
-    use hayro_syntax::object::FromBytes;
+    use halopdf_syntax::object::FromBytes;
 
     fn transfer(bytes: &[u8]) -> TransferFunction {
         let dict = Dict::from_bytes(bytes).expect("synthetic function dictionary");

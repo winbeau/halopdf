@@ -4,7 +4,7 @@ use crate::{
     interpret::{InterpreterSettings, InterpreterWarning},
     syntax::page::Page,
 };
-pub use hayro::{ColorReplacement, RenderCache};
+pub use halopdf_raster::{ColorReplacement, RenderCache};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{
     Arc,
@@ -146,7 +146,7 @@ pub fn render_into<'a>(
         }),
         ..settings.clone()
     };
-    let rs = hayro::RenderSettings {
+    let rs = halopdf_raster::RenderSettings {
         color_replacement: options.color_replacement,
         max_coverage: options.max_coverage,
         x_scale: options.scale[0],
@@ -155,14 +155,14 @@ pub fn render_into<'a>(
         height: Some(height as u16),
         x_offset: options.offset[0],
         y_offset: options.offset[1],
-        bg_color: hayro::vello_cpu::color::AlphaColor::from_rgba8(
+        bg_color: halopdf_raster::vello_cpu::color::AlphaColor::from_rgba8(
             options.background[0],
             options.background[1],
             options.background[2],
             options.background[3],
         ),
     };
-    catch_unwind(AssertUnwindSafe(|| hayro::render_into(page, cache, &settings, &rs, buffer))).map_err(|_| Error::BackendPanic)?;
+    catch_unwind(AssertUnwindSafe(|| halopdf_raster::render_into(page, cache, &settings, &rs, buffer))).map_err(|_| Error::BackendPanic)?;
     if cancelled() {
         return Err(Error::Cancelled);
     }

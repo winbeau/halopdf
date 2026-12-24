@@ -17,7 +17,7 @@ craft-pdf = { path = "..", default-features = false, features = ["read"] }
 wasm-bindgen-test = "=0.3.79"
 
 [patch.crates-io]
-hayro-syntax = { path = "../../../../../crates/syntax" }
+halopdf-syntax = { path = "../../../../../crates/syntax" }
 
 [lints.rust]
 unsafe_code = "forbid"

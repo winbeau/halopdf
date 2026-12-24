@@ -1,9 +1,9 @@
 use crate::function::{Clamper, Values};
-use hayro_syntax::content;
-use hayro_syntax::object::Number;
-use hayro_syntax::object::Stream;
-use hayro_syntax::reader::Reader;
-use hayro_syntax::reader::{ReaderContext, ReaderExt};
+use halopdf_syntax::content;
+use halopdf_syntax::object::Number;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::reader::Reader;
+use halopdf_syntax::reader::{ReaderContext, ReaderExt};
 use smallvec::SmallVec;
 use std::array;
 use std::ops::Rem;
@@ -621,7 +621,7 @@ mod tests {
     use std::f32::consts::LN_10;
     use std::sync::Arc;
 
-    use hayro_syntax::object::Number;
+    use halopdf_syntax::object::Number;
     use smallvec::smallvec;
 
     #[test]

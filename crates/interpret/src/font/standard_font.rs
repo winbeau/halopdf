@@ -6,9 +6,9 @@ use crate::font::{
     Encoding, FontData, FontQuery, glyph_name_to_unicode, normalized_glyph_name, stretch_glyph,
     strip_subset_prefix, unicode_from_name,
 };
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Name;
-use hayro_syntax::object::dict::keys::{BASE_FONT, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE};
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Name;
+use halopdf_syntax::object::dict::keys::{BASE_FONT, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE};
 use kurbo::{Affine, BezPath, Shape};
 use skrifa::GlyphId;
 use skrifa::raw::TableProvider;

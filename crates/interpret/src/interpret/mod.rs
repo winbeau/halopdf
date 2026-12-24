@@ -16,14 +16,14 @@ use crate::util::{OptionLog, RectExt};
 use crate::x_object::{
     FormXObject, ImageXObject, XObject, draw_form_xobject, draw_image_xobject, draw_xobject,
 };
-use hayro_syntax::content::TypedIter;
-use hayro_syntax::content::ops::TypedInstruction;
-use hayro_syntax::object::dict::keys::{
+use halopdf_syntax::content::TypedIter;
+use halopdf_syntax::content::ops::TypedInstruction;
+use halopdf_syntax::object::dict::keys::{
     ACTUAL_TEXT, ANNOTS, AP, AS, C, CA, F, IRT, MCID, N, OC, QUADPOINTS, RECT, RT, SUBTYPE,
 };
-use hayro_syntax::object::{Array, Dict, Object, Rect, Stream, dict_or_stream};
-use hayro_syntax::page::{ContentReader, Page, Resources, Rotation};
-use hayro_syntax::MAX_DECODED_STREAM;
+use halopdf_syntax::object::{Array, Dict, Object, Rect, Stream, dict_or_stream};
+use halopdf_syntax::page::{ContentReader, Page, Resources, Rotation};
+use halopdf_syntax::MAX_DECODED_STREAM;
 use kurbo::{Affine, BezPath, Point, Shape};
 use smallvec::smallvec;
 use std::sync::Arc;
@@ -42,7 +42,7 @@ pub use state::ActiveTransferFunction;
 pub type FontResolverFn = Arc<dyn Fn(&FontQuery) -> Option<(FontData, u32)> + Send + Sync>;
 /// A callback function for resolving cmap names to their files.
 pub type CMapResolverFn =
-    Arc<dyn Fn(hayro_cmap::CMapName<'_>) -> Option<&'static [u8]> + Send + Sync>;
+    Arc<dyn Fn(halopdf_cmap::CMapName<'_>) -> Option<&'static [u8]> + Send + Sync>;
 /// A callback function for resolving warnings during interpretation.
 pub type WarningSinkFn = Arc<dyn Fn(InterpreterWarning) + Send + Sync>;
 /// A callback function for extended PdfCraft warnings during interpretation.
@@ -151,7 +151,7 @@ pub struct InterpreterSettings {
     /// and uncoloured patterns), whether or not `plate` is set.
     pub ink_sink: Option<crate::color::InkSinkFn>,
     /// PdfCraft patch (73): the steps of JBIG2 decoding a page's images may take between them
-    /// ([`hayro_syntax::MAX_PAGE_JBIG2_WORK`] by default). Images past it aren't drawn, nor images
+    /// ([`halopdf_syntax::MAX_PAGE_JBIG2_WORK`] by default). Images past it aren't drawn, nor images
     /// whose masks are past it, each with [`InterpreterWarning::ContentTruncated`].
     pub jbig2_work: u64,
 }
@@ -167,7 +167,7 @@ impl Default for InterpreterSettings {
                 FontQuery::Fallback(f) => Some(f.pick_standard_font().get_font_data()),
             }),
             #[cfg(feature = "embed-cmaps")]
-            cmap_resolver: Arc::new(hayro_cmap::load_embedded),
+            cmap_resolver: Arc::new(halopdf_cmap::load_embedded),
             #[cfg(not(feature = "embed-cmaps"))]
             cmap_resolver: Arc::new(|_| None),
             warning_sink: Arc::new(|_| {}),
@@ -182,7 +182,7 @@ impl Default for InterpreterSettings {
             preview: false,
             plate: None,
             ink_sink: None,
-            jbig2_work: hayro_syntax::MAX_PAGE_JBIG2_WORK,
+            jbig2_work: halopdf_syntax::MAX_PAGE_JBIG2_WORK,
         }
     }
 }
@@ -226,7 +226,7 @@ struct PageJbig2Work;
 
 impl Drop for PageJbig2Work {
     fn drop(&mut self) {
-        hayro_syntax::set_page_jbig2_work(u64::MAX);
+        halopdf_syntax::set_page_jbig2_work(u64::MAX);
     }
 }
 
@@ -237,7 +237,7 @@ pub fn interpret_page<'a>(
     device: &mut impl Device<'a>,
 ) {
     // PdfCraft patch (73): a context used again is another page.
-    hayro_syntax::set_page_jbig2_work(context.settings.jbig2_work);
+    halopdf_syntax::set_page_jbig2_work(context.settings.jbig2_work);
     let _allowance = PageJbig2Work;
     let resources = page.resources();
     let mut content = page.content_reader();
@@ -262,12 +262,12 @@ pub fn interpret_page<'a>(
         let xref = context.xref;
         for widgets in [false, true] {
         let annots = annot_arr.raw_iter().filter_map(|item| match item {
-            hayro_syntax::object::MaybeRef::Ref(r) => xref.get::<Dict<'_>>(r.into()).map(|d| (d, Some(r))),
-            hayro_syntax::object::MaybeRef::NotRef(Object::Dict(d)) => Some((d, None)),
-            hayro_syntax::object::MaybeRef::NotRef(_) => None,
+            halopdf_syntax::object::MaybeRef::Ref(r) => xref.get::<Dict<'_>>(r.into()).map(|d| (d, Some(r))),
+            halopdf_syntax::object::MaybeRef::NotRef(Object::Dict(d)) => Some((d, None)),
+            halopdf_syntax::object::MaybeRef::NotRef(_) => None,
         });
         for (annot, obj) in annots {
-            if (annot.get::<hayro_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Widget")) != widgets {
+            if (annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Widget")) != widgets {
                 continue;
             }
             let flags = annot.get::<u32>(F).unwrap_or(0);
@@ -289,7 +289,7 @@ pub fn interpret_page<'a>(
             // PdfCraft patch (56): Invisible (bit 1) hides an annotation of a type that isn't one
             // of the standard ones (ISO 32000-2 Table 167), and a popup has no appearance of its
             // own (§12.5.6.14): the viewer shows it as a window for its parent, not on the page.
-            let subtype = annot.get::<hayro_syntax::object::Name<'_>>(SUBTYPE);
+            let subtype = annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE);
             if subtype.as_deref() == Some(b"Popup")
                 || (flags & 1 != 0 && !subtype.as_deref().is_some_and(is_standard_annotation_type))
             {
@@ -302,15 +302,15 @@ pub fn interpret_page<'a>(
             // annotation individually but together in the form of threaded comments" (ISO 32000-2
             // Table 172). A `/RT /Group` member is part of its group's look and still draws.
             // `/IRT` is a markup annotation's entry: a widget, link or pop-up with one still draws.
-            if !matches!(annot.get::<hayro_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link" | b"Popup"))
+            if !matches!(annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link" | b"Popup"))
                 && annot.get::<Dict<'_>>(IRT).is_some()
-                && annot.get::<hayro_syntax::object::Name<'_>>(RT).as_deref() != Some(b"Group")
+                && annot.get::<halopdf_syntax::object::Name<'_>>(RT).as_deref() != Some(b"Group")
             {
                 continue;
             }
             // PdfCraft patch: "Hide all comments" keeps widgets and links.
             if context.settings.hide_comments
-                && !matches!(annot.get::<hayro_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link"))
+                && !matches!(annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(), Some(b"Widget" | b"Link"))
             {
                 continue;
             }
@@ -329,11 +329,11 @@ pub fn interpret_page<'a>(
                     .find(|(num, generation, _, _)| *num == r.obj_number && *generation == r.gen_number)
             });
             let normal = match face {
-                Some(&(_, _, num, generation)) => xref.get::<Stream<'_>>(hayro_syntax::object::ObjectIdentifier::new(num, generation)),
+                Some(&(_, _, num, generation)) => xref.get::<Stream<'_>>(halopdf_syntax::object::ObjectIdentifier::new(num, generation)),
                 None => annot.get::<Dict<'_>>(AP).and_then(|ap| {
                     ap.get::<Stream<'_>>(N).or_else(|| {
                         let states = ap.get::<Dict<'_>>(N)?;
-                        let state = annot.get::<hayro_syntax::object::Name<'_>>(AS)?;
+                        let state = annot.get::<halopdf_syntax::object::Name<'_>>(AS)?;
                         states.get::<Stream<'_>>(state.as_ref())
                     })
                 }),
@@ -416,7 +416,7 @@ pub fn interpret_page<'a>(
                 draw_form_xobject(resources, &apx, context, device);
                 context.pop_root_transform();
                 context.restore_state(device);
-            } else if annot.get::<hayro_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Highlight") {
+            } else if annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref() == Some(b"Highlight") {
                 // PdfCraft patch: a Highlight without a usable normal appearance was not drawn.
                 draw_highlight_without_appearance(&annot, context, device);
             }
@@ -466,7 +466,7 @@ fn is_standard_annotation_type(subtype: &[u8]) -> bool {
 /// and links are left in `/Rect`: PdfCraft takes their click targets from it.
 fn no_rotate_applies(annot: &Dict<'_>) -> bool {
     !matches!(
-        annot.get::<hayro_syntax::object::Name<'_>>(SUBTYPE).as_deref(),
+        annot.get::<halopdf_syntax::object::Name<'_>>(SUBTYPE).as_deref(),
         Some(b"Widget" | b"Link")
     )
 }
@@ -545,7 +545,7 @@ fn draw_highlight_without_appearance<'a>(
 /// the `/ColorSpace` resource `name`. A device space, named directly or by a resource, is
 /// replaced by its default from `defaults` (ISO 32000-2 §8.6.5.6).
 fn named_color_space<'a>(
-    name: &hayro_syntax::object::Name<'_>,
+    name: &halopdf_syntax::object::Name<'_>,
     resources: &Resources<'a>,
     defaults: &DefaultColorSpaces<'_, '_>,
     context: &mut Context<'a>,
@@ -897,7 +897,7 @@ fn interpret_window<'a>(
                         let name = bdc.1.clone().into_name()?;
                         resources.properties.get::<Dict<'_>>(name)
                     })
-                    .and_then(|props| props.get::<hayro_syntax::object::String<'_>>(ACTUAL_TEXT));
+                    .and_then(|props| props.get::<halopdf_syntax::object::String<'_>>(ACTUAL_TEXT));
                 if let Some(text) = actual {
                     device.actual_text(text.as_bytes());
                 }
@@ -1087,8 +1087,8 @@ fn interpret_window<'a>(
                 // resource of that name is not consulted.
                 let inline_dict = i.0.dict();
                 if inline_dict
-                    .get::<hayro_syntax::object::Name<'_>>(hayro_syntax::object::dict::keys::CS)
-                    .or_else(|| inline_dict.get::<hayro_syntax::object::Name<'_>>(hayro_syntax::object::dict::keys::COLORSPACE))
+                    .get::<halopdf_syntax::object::Name<'_>>(halopdf_syntax::object::dict::keys::CS)
+                    .or_else(|| inline_dict.get::<halopdf_syntax::object::Name<'_>>(halopdf_syntax::object::dict::keys::COLORSPACE))
                     .filter(|name| ColorSpace::new_from_name(name).is_none())
                     .and_then(|name| resources.get_color_space(&name))
                     .is_some_and(|cs| crate::color::has_unusable_hival(&cs))

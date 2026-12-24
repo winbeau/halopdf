@@ -1,36 +1,20 @@
 [package]
-edition = "2024"
-name = "hayro-cmap"
-version = "0.1.0"
-authors = ["Laurenz Stampfl <laurenz.stampfl@gmail.com>"]
-description = "A parser for CMap files."
-license = "Apache-2.0 OR MIT"
-repository = "https://github.com/LaurenzV/hayro"
+name = "halopdf-cmap"
+description = "CMaps of composite fonts: character codes to CIDs and Unicode, with Adobe's predefined CMaps (from hayro-cmap 0.1.0)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 
 [features]
 default = ["embed-cmaps"]
-embed-cmaps = [
-    "std",
-    "dep:brotli",
-]
+embed-cmaps = ["std", "dep:brotli"]
 std = []
 
-[lib]
-name = "hayro_cmap"
-path = "src/lib.rs"
-
-[dependencies.brotli]
-version = "8"
-features = [
-    "std",
-    "std",
-]
-optional = true
-default-features = false
-
-[dependencies.hayro-postscript]
-version = "0.1.0"
-default-features = false
+[dependencies]
+halopdf-postscript = { workspace = true }
+brotli = { version = "8", default-features = false, features = ["std"], optional = true }
 
 [lints.clippy]
 collection_is_never_read = "warn"

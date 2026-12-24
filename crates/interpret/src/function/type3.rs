@@ -1,8 +1,8 @@
 use crate::function::{Clamper, Function, StitchingBounds, TupleVec, Values, interpolate};
-use hayro_syntax::object::Array;
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Object;
-use hayro_syntax::object::dict::keys::{BOUNDS, ENCODE, FUNCTIONS};
+use halopdf_syntax::object::Array;
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Object;
+use halopdf_syntax::object::dict::keys::{BOUNDS, ENCODE, FUNCTIONS};
 use smallvec::smallvec;
 
 /// A type 3 function (stitching function).
@@ -150,7 +150,7 @@ fn find_interval(bounds: &[f32], x: f32) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hayro_syntax::object::FromBytes;
+    use halopdf_syntax::object::FromBytes;
 
     #[test]
     fn simple() {
@@ -226,7 +226,7 @@ mod tests {
         assert!(Object::from_bytes(data.as_bytes()).is_none());
     }
 
-    fn function_limits_indirect_stitching(levels: usize) -> hayro_syntax::Pdf {
+    fn function_limits_indirect_stitching(levels: usize) -> halopdf_syntax::Pdf {
         use std::fmt::Write;
 
         let mut objects = vec![
@@ -256,12 +256,12 @@ mod tests {
             writeln!(data, "{offset:010} 00000 n ").unwrap();
         }
         writeln!(data, "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF", offsets.len()).unwrap();
-        hayro_syntax::Pdf::new(data.into_bytes()).unwrap()
+        halopdf_syntax::Pdf::new(data.into_bytes()).unwrap()
     }
 
     #[test]
     fn function_limits_indirect_stitching_depth_is_bounded() {
-        use hayro_syntax::object::ObjectIdentifier;
+        use halopdf_syntax::object::ObjectIdentifier;
 
         // Indirect functions stay at two direct containers each, so the parser's
         // limit cannot mask a regression in the separate 64-function depth guard.

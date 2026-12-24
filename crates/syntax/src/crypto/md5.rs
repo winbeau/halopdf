@@ -94,11 +94,12 @@ pub(crate) fn calculate(data: &[u8]) -> [u8; 16] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use md5::{Digest, Md5};
 
     fn md5_test(data: &[u8]) {
         let our_result = calculate(data);
 
-        let external_result = md5::compute(data);
+        let external_result = Md5::digest(data);
 
         assert_eq!(
             our_result,

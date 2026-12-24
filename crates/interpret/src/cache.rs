@@ -1,6 +1,6 @@
 use crate::util::hash128;
 use crate::{InterpreterWarning, WarningSinkFn};
-use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Null, ObjRef, Object, Stream};
+use halopdf_syntax::object::{Array, Dict, MaybeRef, Name, Null, ObjRef, Object, Stream};
 use kurbo::Affine;
 use std::any::Any;
 use std::collections::HashMap;
@@ -155,7 +155,7 @@ std::thread_local! {
 
 /// PdfCraft patch (73): note, wherever a decode reports `ContentTruncated` for an image or a kept
 /// failure replays it, whether that left out a JBIG2 mask for a limit its stream reaches by itself
-/// (`hayro_syntax::jbig2_limited_by_stream`): its failure, and the failure of the image it takes
+/// (`halopdf_syntax::jbig2_limited_by_stream`): its failure, and the failure of the image it takes
 /// along, is then the stream's to keep, since decoding it again refuses it again.
 pub(crate) fn note_stream_limited(limited: bool) {
     LEFT_OUT_BY_STREAM_LIMIT.with(|left_out| left_out.set(limited));
@@ -301,7 +301,7 @@ impl DecodedImageCache {
             Some(v) => size_of(v),
             // A failure the page's JBIG2 allowance may have caused isn't the image's to keep, nor
             // one a JBIG2 decode's work did, which may be the page's too.
-            None if hayro_syntax::page_jbig2_work_spent() || (truncated && !stream_limited()) => {
+            None if halopdf_syntax::page_jbig2_work_spent() || (truncated && !stream_limited()) => {
                 return None;
             }
             None => FAILED_DECODE_BYTES,
@@ -363,13 +363,13 @@ impl CacheKey for bool {
     }
 }
 
-impl CacheKey for hayro_syntax::object::Number {
+impl CacheKey for halopdf_syntax::object::Number {
     fn cache_key(&self) -> u128 {
         hash128(&self.as_f64().to_bits())
     }
 }
 
-impl CacheKey for hayro_syntax::object::String<'_> {
+impl CacheKey for halopdf_syntax::object::String<'_> {
     fn cache_key(&self) -> u128 {
         hash128(self.as_ref())
     }

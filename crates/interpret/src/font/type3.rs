@@ -15,13 +15,13 @@ use crate::util::RectExt;
 use crate::{BlendMode, interpret};
 use crate::{CacheKey, ClipPath, GlyphDrawMode, PathDrawMode};
 use crate::{Image, Paint};
-use hayro_cmap::{BfString, CMap};
-use hayro_syntax::content::TypedIter;
-use hayro_syntax::content::ops::TypedInstruction;
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::{CHAR_PROCS, FONT_BBOX, FONT_MATRIX, RESOURCES};
-use hayro_syntax::page::Resources;
+use halopdf_cmap::{BfString, CMap};
+use halopdf_syntax::content::TypedIter;
+use halopdf_syntax::content::ops::TypedInstruction;
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::{CHAR_PROCS, FONT_BBOX, FONT_MATRIX, RESOURCES};
+use halopdf_syntax::page::Resources;
 use kurbo::{Affine, BezPath, Rect};
 use skrifa::GlyphId;
 use std::cell::{OnceCell, RefCell};
@@ -66,8 +66,8 @@ impl<'a> Type3<'a> {
         let (encoding, encodings) = read_encoding(dict);
         let (widths, missing_width) = read_widths(dict, dict)?;
         let font_bbox = dict
-            .get::<hayro_syntax::object::Rect>(FONT_BBOX)
-            .unwrap_or(hayro_syntax::object::Rect::ZERO)
+            .get::<halopdf_syntax::object::Rect>(FONT_BBOX)
+            .unwrap_or(halopdf_syntax::object::Rect::ZERO)
             .to_kurbo();
 
         let matrix = Affine::new(

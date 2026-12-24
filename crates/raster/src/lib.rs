@@ -27,30 +27,30 @@ the GitHub repository.
 
 ## Cargo features
 This crate has one optional feature:
-- `embed-fonts`: See the description of [`hayro-interpret`](https://docs.rs/hayro-interpret/latest/hayro_interpret/#cargo-features) for more information.
+- `embed-fonts`: See the description of [`hayro-interpret`](https://docs.rs/hayro-interpret/latest/halopdf_interpret/#cargo-features) for more information.
 */
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 use crate::renderer::Renderer;
-use hayro_interpret::Device;
-use hayro_interpret::FillRule;
-use hayro_interpret::InterpreterCache;
-use hayro_interpret::InterpreterSettings;
-use hayro_interpret::hayro_syntax::Pdf;
-use hayro_interpret::hayro_syntax::page::Page;
-use hayro_interpret::util::{RectExt, TransformExt};
-use hayro_interpret::{BlendMode, Context};
-use hayro_interpret::{ClipPath, interpret_page};
+use halopdf_interpret::Device;
+use halopdf_interpret::FillRule;
+use halopdf_interpret::InterpreterCache;
+use halopdf_interpret::InterpreterSettings;
+use halopdf_interpret::halopdf_syntax::Pdf;
+use halopdf_interpret::halopdf_syntax::page::Page;
+use halopdf_interpret::util::{RectExt, TransformExt};
+use halopdf_interpret::{BlendMode, Context};
+use halopdf_interpret::{ClipPath, interpret_page};
 use kurbo::{Affine, Rect, Shape};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-pub use hayro_interpret;
-pub use hayro_interpret::hayro_syntax;
+pub use halopdf_interpret;
+pub use halopdf_interpret::halopdf_syntax;
 pub use vello_cpu;
 
 use vello_cpu::color::AlphaColor;
@@ -304,7 +304,7 @@ pub fn render_into<'a>(
     // PdfCraft patch (31): what the rasterizer left out once its coverage was full (a page that
     // paints the same content millions of times over) is content left out, said as such.
     if device.ctx.coverage_full() {
-        (interpreter_settings.warning_sink)(hayro_interpret::InterpreterWarning::ContentTruncated);
+        (interpreter_settings.warning_sink)(halopdf_interpret::InterpreterWarning::ContentTruncated);
     }
 
     if !backdrop_inside {

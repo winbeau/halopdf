@@ -16,4 +16,4 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 halopdf-oracle = { workspace = true }
-hayro-syntax = { workspace = true }
+halopdf-syntax = { workspace = true }

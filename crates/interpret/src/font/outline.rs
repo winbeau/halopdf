@@ -2,7 +2,7 @@ use crate::CacheKey;
 use crate::font::cid::Type0Font;
 use crate::font::true_type::TrueTypeFont;
 use crate::font::type1::Type1Font;
-use hayro_cmap::BfString;
+use halopdf_cmap::BfString;
 use kurbo::BezPath;
 use skrifa::GlyphId;
 use skrifa::outline::OutlinePen;

@@ -70,7 +70,7 @@ fn corpus_parity() {
     let (mut checked, mut encrypted, mut failures) = (0, 0, Vec::new());
     for path in &files {
         let bytes = Arc::new(std::fs::read(path).unwrap());
-        let Ok(reference) = std::panic::catch_unwind(|| hayro_syntax::Pdf::new(bytes.clone())) else { continue };
+        let Ok(reference) = std::panic::catch_unwind(|| halopdf_syntax::Pdf::new(bytes.clone())) else { continue };
         let Ok(reference) = reference else { continue }; // hayro can't open it either: not a parity case
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if std::env::var("COS_ONLY").is_ok_and(|o| o != name) {
@@ -102,12 +102,12 @@ fn corpus_parity() {
             if flag != Some(Object::Bool(true)) {
                 return Err("edit lost after reopen".into());
             }
-            let hay = hayro_syntax::Pdf::new(Arc::new(saved)).map_err(|e| format!("hayro reopen: {e:?}"))?;
+            let hay = halopdf_syntax::Pdf::new(Arc::new(saved)).map_err(|e| format!("hayro reopen: {e:?}"))?;
             if hay.pages().len() != expected {
                 return Err(format!("hayro sees {} pages after save, expected {expected}", hay.pages().len()));
             }
             let full = write_full(&doc, &SaveOptions::default()).map_err(|e| format!("full: {e}"))?;
-            let hay = hayro_syntax::Pdf::new(Arc::new(full)).map_err(|e| format!("hayro full: {e:?}"))?;
+            let hay = halopdf_syntax::Pdf::new(Arc::new(full)).map_err(|e| format!("hayro full: {e:?}"))?;
             if hay.pages().len() != expected {
                 return Err(format!("hayro sees {} pages after full save, expected {expected}", hay.pages().len()));
             }

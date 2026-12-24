@@ -158,13 +158,13 @@ impl BezPathExt for BezPath {
     }
 }
 
-/// Extension methods for converting a [`hayro_syntax::transform::Transform`] to a [`kurbo::Affine`].
+/// Extension methods for converting a [`halopdf_syntax::transform::Transform`] to a [`kurbo::Affine`].
 pub trait TransformExt {
     /// Convert to a `kurbo::Affine`.
     fn to_kurbo(&self) -> kurbo::Affine;
 }
 
-impl TransformExt for hayro_syntax::transform::Transform {
+impl TransformExt for halopdf_syntax::transform::Transform {
     fn to_kurbo(&self) -> kurbo::Affine {
         kurbo::Affine::new(self.as_coeffs())
     }
@@ -176,7 +176,7 @@ pub trait RectExt {
     fn to_kurbo(&self) -> Rect;
 }
 
-impl RectExt for hayro_syntax::object::Rect {
+impl RectExt for halopdf_syntax::object::Rect {
     fn to_kurbo(&self) -> Rect {
         Rect::new(self.x0, self.y0, self.x1, self.y1)
     }

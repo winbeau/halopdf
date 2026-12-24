@@ -18,10 +18,10 @@ use crate::context::{Context, InterpreterCache};
 use crate::device::Device;
 use crate::interpret::state::{ClipType, State};
 use crate::x_object::{FormXObject, interpret_form_contents};
-use hayro_syntax::object::dict::keys::{CS, GROUP};
-use hayro_syntax::object::{Dict, Name};
-use hayro_syntax::page::Resources;
-use hayro_syntax::xref::XRef;
+use halopdf_syntax::object::dict::keys::{CS, GROUP};
+use halopdf_syntax::object::{Dict, Name};
+use halopdf_syntax::page::Resources;
+use halopdf_syntax::xref::XRef;
 use kurbo::{Affine, Rect, Shape};
 use std::ops::Deref;
 

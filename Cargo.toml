@@ -61,6 +61,12 @@ halopdf-cutout = { path = "crates/cutout", version = "0.23.1" }
 halopdf-filters = { path = "crates/filters", version = "0.23.1" }
 halopdf-cos = { path = "crates/cos", version = "0.23.1" }
 halopdf-crypt = { path = "crates/crypt", version = "0.23.1" }
+halopdf-postscript = { path = "crates/postscript", version = "0.23.1" }
+halopdf-cmap = { path = "crates/cmap", version = "0.23.1" }
+halopdf-jbig2 = { path = "crates/jbig2", version = "0.23.1" }
+halopdf-syntax = { path = "crates/syntax", version = "0.23.1" }
+halopdf-interpret = { path = "crates/interpret", version = "0.23.1" }
+halopdf-raster = { path = "crates/raster", version = "0.23.1" }
 halopdf-organize = { path = "crates/organize", version = "0.23.1" }
 halopdf-measure = { path = "crates/measure", version = "0.23.1" }
 halopdf-annot = { path = "crates/annot", version = "0.23.1" }
@@ -89,16 +95,14 @@ halopdf-platform = { path = "crates/platform", version = "0.23.1" }
 halopdf-ui-egui = { path = "crates/ui-egui", version = "0.23.1" }
 
 # pdf
-hayro = "0.7.1"
-hayro-syntax = "0.7.2"
 # zlib-rs: miniz_oxide took about 1.7 µs for every fixed-Huffman block, empty or not
 # (`halopdf_filters::FLATE_READ_WORK`). Other dependencies still build flate2's default
 # miniz_oxide backend; flate2 prefers zlib-rs when both are built.
 # `flate::tests::a_copy_from_before_the_start_is_damage` shows which runs.
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 weezl = "0.2"
-# Independent CCITT codec, already in the tree through hayro.
-hayro-ccitt = "0.3"
+# CCITT fax decoding, used by the reader, JBIG2 and the framework's stream codecs.
+hayro-ccitt = { version = "0.3", default-features = false }
 
 # foundation
 thiserror = "2"
@@ -149,27 +153,27 @@ opt-level = 2
 debug = false
 
 # The reader and renderer turn files into pixels, so tests wait for them: optimised like the dependencies they were.
-[profile.dev.package.hayro-postscript]
+[profile.dev.package.halopdf-postscript]
 opt-level = 2
 debug = false
 
-[profile.dev.package.hayro-cmap]
+[profile.dev.package.halopdf-cmap]
 opt-level = 2
 debug = false
 
-[profile.dev.package.hayro-jbig2]
+[profile.dev.package.halopdf-jbig2]
 opt-level = 2
 debug = false
 
-[profile.dev.package.hayro-syntax]
+[profile.dev.package.halopdf-syntax]
 opt-level = 2
 debug = false
 
-[profile.dev.package.hayro-interpret]
+[profile.dev.package.halopdf-interpret]
 opt-level = 2
 debug = false
 
-[profile.dev.package.hayro]
+[profile.dev.package.halopdf-raster]
 opt-level = 2
 debug = false
 
@@ -197,12 +201,6 @@ unset_env = ["CRAFT_FONTS_DIR", "CRAFT_FONTS_REQUIRED", "CRAFT_I18N_DIR", "CRAFT
 
 # BEGIN port-kit framework patch
 [patch.crates-io]
-hayro = { path = "crates/raster" }
-hayro-interpret = { path = "crates/interpret" }
-hayro-syntax = { path = "crates/syntax" }
-hayro-jbig2 = { path = "crates/jbig2" }
-hayro-cmap = { path = "crates/cmap" }
-hayro-postscript = { path = "crates/postscript" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }

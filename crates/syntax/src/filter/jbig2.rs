@@ -74,9 +74,9 @@ pub fn clear_jbig2_limited() {
 pub fn clear_jbig2_limited() {}
 
 #[cfg(feature = "std")]
-fn note_limited(error: Option<&hayro_jbig2::DecodeError>) {
+fn note_limited(error: Option<&halopdf_jbig2::DecodeError>) {
     let refused = match error {
-        Some(hayro_jbig2::DecodeError::Overflow(hayro_jbig2::OverflowError::DecodingWork)) => {
+        Some(halopdf_jbig2::DecodeError::Overflow(halopdf_jbig2::OverflowError::DecodingWork)) => {
             WORK_LIMIT
         }
         Some(e) if e.is_limit() => STREAM_LIMIT,
@@ -86,7 +86,7 @@ fn note_limited(error: Option<&hayro_jbig2::DecodeError>) {
 }
 
 #[cfg(not(feature = "std"))]
-fn note_limited(_: Option<&hayro_jbig2::DecodeError>) {}
+fn note_limited(_: Option<&halopdf_jbig2::DecodeError>) {}
 
 /// PdfCraft patch (31): what the JBIG2 images decoded next on this thread may take, for a new page.
 #[cfg(feature = "std")]
@@ -102,7 +102,7 @@ pub fn set_page_jbig2_work(work: u64) {
 #[cfg(feature = "std")]
 fn charge_page_reading(bytes: usize) -> Option<()> {
     let mut left = PAGE_WORK_LEFT.with(core::cell::Cell::get);
-    let charged = hayro_jbig2::charge_reading(&mut left, bytes);
+    let charged = halopdf_jbig2::charge_reading(&mut left, bytes);
     PAGE_WORK_LEFT.with(|cell| cell.set(left));
     charged.ok()
 }
@@ -114,7 +114,7 @@ fn charge_page_reading(_: usize) -> Option<()> {
 
 /// `image` decoded through `decoder`, spending what the page has left, if there is anything.
 #[cfg(feature = "std")]
-fn decode_for_page<D: hayro_jbig2::Decoder>(image: &hayro_jbig2::Image<'_>, decoder: &mut D) -> Option<()> {
+fn decode_for_page<D: halopdf_jbig2::Decoder>(image: &halopdf_jbig2::Image<'_>, decoder: &mut D) -> Option<()> {
     let mut left = PAGE_WORK_LEFT.with(core::cell::Cell::get);
     let decoded = image.decode_within(decoder, &mut left);
     PAGE_WORK_LEFT.with(|cell| cell.set(left));
@@ -123,7 +123,7 @@ fn decode_for_page<D: hayro_jbig2::Decoder>(image: &hayro_jbig2::Image<'_>, deco
 }
 
 #[cfg(not(feature = "std"))]
-fn decode_for_page<D: hayro_jbig2::Decoder>(image: &hayro_jbig2::Image<'_>, decoder: &mut D) -> Option<()> {
+fn decode_for_page<D: halopdf_jbig2::Decoder>(image: &halopdf_jbig2::Image<'_>, decoder: &mut D) -> Option<()> {
     image.decode(decoder).ok()
 }
 
@@ -171,7 +171,7 @@ pub(crate) fn decode(
 
     charge_page_reading(data.len().saturating_add(globals.as_deref().map_or(0, <[u8]>::len)))?;
 
-    let image = hayro_jbig2::Image::new_embedded(data, globals.as_deref())
+    let image = halopdf_jbig2::Image::new_embedded(data, globals.as_deref())
         .inspect_err(|e| note_limited(Some(e)))
         .ok()?;
 
@@ -181,7 +181,7 @@ pub(crate) fn decode(
         return None;
     }
 
-    // PdfCraft patch: the page's bit-packed size (also what `hayro_jbig2` holds for the page
+    // PdfCraft patch: the page's bit-packed size (also what `halopdf_jbig2` holds for the page
     // bitmap) and the size of the output built below. An image of known size has a limit in its
     // dictionary's 1-bit pixels, so its packed size is checked, and the 8-bit output it is widened
     // to stays within `MAX_PIXELS`. A stream decoded without image dimensions, such as an output
@@ -217,7 +217,7 @@ pub(crate) fn decode(
             writer: BitWriter<'a>,
         }
 
-        impl hayro_jbig2::Decoder for BitWriterDecoder<'_> {
+        impl halopdf_jbig2::Decoder for BitWriterDecoder<'_> {
             fn push_pixel(&mut self, black: bool) {
                 let _ = self.writer.write(u32::from(!black));
             }
@@ -243,7 +243,7 @@ pub(crate) fn decode(
             output: Vec<u8>,
         }
 
-        impl hayro_jbig2::Decoder for Luma8Decoder {
+        impl halopdf_jbig2::Decoder for Luma8Decoder {
             fn push_pixel(&mut self, black: bool) {
                 self.output.push(if black { 0x00 } else { 0xFF });
             }

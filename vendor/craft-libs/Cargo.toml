@@ -23,9 +23,11 @@ miniz_oxide = "0.8"
 weezl = "0.1"
 skrifa = "0.47"
 krilla = { version = "=0.8.2", default-features = false, features = ["raster-images"] }
-hayro = { version = "=0.7.1", default-features = false }
-hayro-interpret = { version = "=0.7.0", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
-hayro-syntax = { version = "=0.7.2", default-features = false, features = ["std"] }
+# HaloPDF's own reader and renderer (from hayro), beside this folder in the repository.
+halopdf-cmap = { path = "../../crates/cmap" }
+halopdf-interpret = { path = "../../crates/interpret" }
+halopdf-raster = { path = "../../crates/raster" }
+halopdf-syntax = { path = "../../crates/syntax" }
 bytemuck = "1"
 kurbo = "0.13"
 thiserror = "2"
@@ -140,12 +142,6 @@ todo = "warn"
 [patch.crates-io]
 krilla = { path = "vendor/krilla" }
 
-hayro = { path = "../../crates/raster" }
-hayro-interpret = { path = "../../crates/interpret" }
-hayro-syntax = { path = "../../crates/syntax" }
-hayro-jbig2 = { path = "../../crates/jbig2" }
-hayro-cmap = { path = "../../crates/cmap" }
-hayro-postscript = { path = "../../crates/postscript" }
 vello_common = { path = "vendor/vello_common" }
 vello_cpu = { path = "vendor/vello_cpu" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }

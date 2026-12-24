@@ -336,9 +336,9 @@ trailer << /Root 1 0 R >>
     let request = RenderRequest { page: 0, kind: RequestKind::Pixels, tile: None, scale: 2.0, tag: 0, ..Default::default() };
     let whole = r.render(request);
     // 400 device pixels a row: bands of 7 rows, the last one shorter.
-    hayro::set_cmyk_band_pixels(Some(2_800));
+    halopdf_raster::set_cmyk_band_pixels(Some(2_800));
     let banded = r.render(request);
-    hayro::set_cmyk_band_pixels(None);
+    halopdf_raster::set_cmyk_band_pixels(None);
     assert!(whole.error.is_none() && banded.error.is_none(), "{:?} {:?}", whole.error, banded.error);
     assert_eq!((whole.width, whole.height), (banded.width, banded.height));
     let worst = whole.rgba.iter().zip(banded.rgba.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
@@ -357,8 +357,8 @@ trailer << /Root 1 0 R >>
 /// give some finite colour that is not its ink.
 #[test]
 fn an_rgb_colour_with_a_non_finite_component_has_no_tints() {
-    use hayro::hayro_interpret::color::AlphaColor;
-    use hayro::hayro_interpret::color::Color;
+    use halopdf_raster::halopdf_interpret::color::AlphaColor;
+    use halopdf_raster::halopdf_interpret::color::Color;
     let rgb = |c: [f32; 3]| Color::from_rgba(AlphaColor::new([c[0], c[1], c[2], 1.0])).ink_tints();
     assert!(rgb([0.5, 0.5, 0.5]).is_some());
     assert_eq!(rgb([f32::NAN, 0.5, 0.5]), None);

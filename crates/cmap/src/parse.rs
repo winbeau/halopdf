@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use hayro_postscript::{Object, Scanner};
+use halopdf_postscript::{Object, Scanner};
 
 #[cfg(feature = "embed-cmaps")]
 use crate::bcmap;

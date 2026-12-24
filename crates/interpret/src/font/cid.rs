@@ -5,13 +5,13 @@ use crate::font::{
     FallbackFontQuery, FontFlags, FontQuery, read_to_unicode, stretch_glyph, strip_subset_prefix,
 };
 use crate::{CMapResolverFn, CacheKey, FontResolverFn};
-use hayro_cmap::{BfString, CMap, CharacterCollection, CidFamily, WritingMode};
-use hayro_syntax::object;
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Name;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::*;
-use hayro_syntax::object::{Array, Object};
+use halopdf_cmap::{BfString, CMap, CharacterCollection, CidFamily, WritingMode};
+use halopdf_syntax::object;
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Name;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::{Array, Object};
 use kurbo::{BezPath, Vec2};
 use skrifa::attribute::Style;
 use skrifa::charmap::MapVariant;
@@ -839,10 +839,10 @@ fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn) -> Option<
     // TODO: Support fetching CMaps referenced via `usecmap` in the PDF.
     match object {
         Object::Name(n) => {
-            let cmap_type = hayro_cmap::CMapName::from_bytes(n.deref());
+            let cmap_type = halopdf_cmap::CMapName::from_bytes(n.deref());
             match cmap_type {
-                hayro_cmap::CMapName::IdentityH => Some(CMap::identity_h()),
-                hayro_cmap::CMapName::IdentityV => Some(CMap::identity_v()),
+                halopdf_cmap::CMapName::IdentityH => Some(CMap::identity_h()),
+                halopdf_cmap::CMapName::IdentityV => Some(CMap::identity_v()),
                 _ => {
                     let data = (cmap_resolver)(cmap_type)?;
                     let resolver = cmap_resolver.clone();
@@ -864,7 +864,7 @@ fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn) -> Option<
 #[cfg(test)]
 mod tests {
     use super::read_widths2;
-    use hayro_syntax::object::{Array, FromBytes};
+    use halopdf_syntax::object::{Array, FromBytes};
 
     #[test]
     fn w2_run_past_the_largest_cid_keeps_the_rest_of_the_table() {
@@ -883,8 +883,8 @@ mod tests {
 #[cfg(test)]
 mod width_tests {
     use super::*;
-    use hayro_syntax::Pdf;
-    use hayro_syntax::object::ObjectIdentifier;
+    use halopdf_syntax::Pdf;
+    use halopdf_syntax::object::ObjectIdentifier;
 
     /// A PDF whose object 5 is `array`, for what references in it can reach.
     fn with_array(array: &str) -> Pdf {

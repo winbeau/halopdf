@@ -1,8 +1,8 @@
-use hayro_syntax::object::dict::keys::{
+use halopdf_syntax::object::dict::keys::{
     AS, BASE_STATE, D, OCGS, OCMD, OCPROPERTIES, OFF, ON, P, TYPE, USAGE, VE, VIEW, VIEW_STATE,
 };
-use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Object, ObjectIdentifier};
-use hayro_syntax::xref::XRef;
+use halopdf_syntax::object::{Array, Dict, MaybeRef, Name, Object, ObjectIdentifier};
+use halopdf_syntax::xref::XRef;
 use std::collections::{HashMap, HashSet};
 
 pub(crate) struct OcgState {

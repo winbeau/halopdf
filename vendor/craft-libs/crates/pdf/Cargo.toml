@@ -22,10 +22,10 @@ reads = [
 
 [features]
 default = []
-read = ["dep:hayro-syntax", "dep:thiserror"]
-interpret = ["read", "dep:hayro-interpret"]
+read = ["dep:halopdf-syntax", "dep:thiserror"]
+interpret = ["read", "dep:halopdf-interpret"]
 paths = ["interpret", "dep:kurbo"]
-raster = ["interpret", "dep:hayro", "dep:bytemuck"]
+raster = ["interpret", "dep:halopdf-raster", "dep:bytemuck"]
 write = ["dep:krilla", "dep:thiserror"]
 write-svg = ["write", "dep:craft-svg", "dep:krilla-svg", "dep:usvg", "craft-svg/tree-text"]
 write-pdf = ["write", "krilla/pdf"]
@@ -33,9 +33,9 @@ write-raster = ["dep:flate2", "dep:roxmltree"]
 write-simple-text = ["write", "krilla/simple-text"]
 filters = ["dep:craft-stream-codecs", "dep:flate2", "dep:thiserror"]
 cos = ["crypt", "filters", "dep:chrono", "dep:js-sys", "dep:wasm-bindgen"]
-# Content streams on the object layer (`cos::content`); inline images end where hayro-syntax's
+# Content streams on the object layer (`cos::content`); inline images end where halopdf-syntax's
 # tokenizer ends them.
-content = ["cos", "dep:hayro-syntax"]
+content = ["cos", "dep:halopdf-syntax"]
 crypt = ["dep:aes", "dep:md-5", "dep:sha2", "dep:stringprep", "dep:zeroize", "dep:thiserror"]
 # `testing`: a builder of small synthetic PDF files, for the tests of crates that read them.
 test-support = ["cos"]
@@ -43,9 +43,9 @@ test-support = ["cos"]
 fonts = []
 
 [dependencies]
-hayro-syntax = { workspace = true, optional = true }
-hayro-interpret = { workspace = true, optional = true }
-hayro = { workspace = true, optional = true }
+halopdf-syntax = { workspace = true, optional = true }
+halopdf-interpret = { workspace = true, optional = true }
+halopdf-raster = { workspace = true, optional = true }
 bytemuck = { workspace = true, optional = true }
 krilla = { workspace = true, optional = true }
 craft-svg = { workspace = true, optional = true }
@@ -75,9 +75,9 @@ wasm-bindgen = { version = "0.2", optional = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
-hayro-syntax = "=0.7.2"
-hayro-interpret = { version = "=0.7.0", default-features = false }
-hayro-cmap = "=0.1.0"
+halopdf-syntax = { workspace = true }
+halopdf-interpret = { workspace = true }
+halopdf-cmap = { workspace = true }
 kurbo = "0.13"
 ttf-parser = "=0.25.1"
 

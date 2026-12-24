@@ -13,12 +13,12 @@ use crate::font::type3::Type3;
 use crate::interpret::state::State;
 use crate::{CMapResolverFn, CacheKey, FontResolverFn, InterpreterSettings, Paint};
 use bitflags::bitflags;
-use hayro_syntax::object::Name;
-use hayro_syntax::object::dict::keys::SUBTYPE;
-use hayro_syntax::object::dict::keys::*;
-use hayro_syntax::object::{Dict, Stream};
-use hayro_syntax::page::Resources;
-use hayro_syntax::xref::XRef;
+use halopdf_syntax::object::Name;
+use halopdf_syntax::object::dict::keys::SUBTYPE;
+use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::{Dict, Stream};
+use halopdf_syntax::page::Resources;
+use halopdf_syntax::xref::XRef;
 use kurbo::{Affine, BezPath, Vec2};
 use outline::OutlineFont;
 use skrifa::GlyphId;
@@ -65,7 +65,7 @@ pub(crate) fn strip_subset_prefix(name: &str) -> &str {
 }
 
 use crate::util::hash128;
-use hayro_cmap::{BfString, CMap, CMapName, CharacterCollection};
+use halopdf_cmap::{BfString, CMap, CMapName, CharacterCollection};
 pub use outline::OutlineFontData;
 pub use standard_font::StandardFont;
 

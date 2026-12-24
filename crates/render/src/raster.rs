@@ -24,14 +24,14 @@ use std::thread::JoinHandle;
 use work_queue::{ResultReceiver, WorkQueue};
 
 use craft_pdf::interpret::font::{FontData, FontQuery};
-use craft_pdf::interpret::hayro_cmap::CidFamily;
+use craft_pdf::interpret::halopdf_cmap::CidFamily;
 use craft_pdf::interpret::{ExtendedWarning, InterpreterSettings, InterpreterWarning};
 use craft_pdf::raster::{self as shared_raster, Options as RasterOptions, RenderCache};
 use craft_pdf::syntax::Pdf;
 #[cfg(test)]
-use hayro::vello_cpu::color::palette::css::WHITE;
+use halopdf_raster::vello_cpu::color::palette::css::WHITE;
 #[cfg(test)]
-use hayro::{RenderSettings, render_into};
+use halopdf_raster::{RenderSettings, render_into};
 
 use crate::{Pixels, ReadingColors};
 
@@ -98,7 +98,7 @@ pub struct RenderConfig {
     /// the View event (ISO 32000-2 §8.11.4.4) is not applied, since printing is not viewing.
     pub for_print: bool,
     /// Steps of JBIG2 decoding a render may take across the page's images, instead of the usual
-    /// `hayro_syntax::MAX_PAGE_JBIG2_WORK`. Those past it aren't drawn, like an image that can't
+    /// `halopdf_syntax::MAX_PAGE_JBIG2_WORK`. Those past it aren't drawn, like an image that can't
     /// be decoded.
     pub jbig2_work: Option<u64>,
     /// Layer visibility overrides for print-preview rasters ([`PRINT_TAG`]), when the document

@@ -6,12 +6,12 @@ use crate::interpret::state::{ClipType, State, TextStateFont};
 use crate::ocg::OcgState;
 use crate::util::{BezPathExt, Float64Ext};
 use crate::{ClipPath, Device, FillRule, InterpreterSettings, InterpreterWarning, StrokeProps};
-use hayro_syntax::content::ops::Transform;
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Name;
-use hayro_syntax::object::Stream;
-use hayro_syntax::page::Resources;
-use hayro_syntax::xref::XRef;
+use halopdf_syntax::content::ops::Transform;
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Name;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::page::Resources;
+use halopdf_syntax::xref::XRef;
 use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -41,7 +41,7 @@ std::thread_local! {
     // the contexts of the tiling patterns, Type 3 glyphs, soft masks and groups painted while
     // they draw. A form already on it draws itself and is skipped. Its length is bounded by the
     // nesting limits: every form on it is nested in the ones before it.
-    static FORMS_DRAWING: RefCell<Vec<hayro_syntax::object::ObjectIdentifier>> =
+    static FORMS_DRAWING: RefCell<Vec<halopdf_syntax::object::ObjectIdentifier>> =
         const { RefCell::new(Vec::new()) };
 }
 
@@ -306,7 +306,7 @@ impl<'a> Context<'a> {
         // PdfCraft patch (89): no form of another page is being drawn.
         FORMS_DRAWING.with(|forms| forms.borrow_mut().clear());
         // PdfCraft patch (73): and fresh JBIG2 decoding, which every image of it shares.
-        hayro_syntax::set_page_jbig2_work(settings.jbig2_work);
+        halopdf_syntax::set_page_jbig2_work(settings.jbig2_work);
         // PdfCraft patch (55): a fallback left over from another page is not this page's.
         crate::color::take_color_fallback();
         crate::encode::reset_mesh_budget();
@@ -331,7 +331,7 @@ impl<'a> Context<'a> {
         };
         // PdfCraft patch: apply viewer layer toggles.
         for (num, generation, visible) in settings.ocg_overrides.iter() {
-            ocg_state.set_active(hayro_syntax::object::ObjectIdentifier::new(*num, *generation), *visible);
+            ocg_state.set_active(halopdf_syntax::object::ObjectIdentifier::new(*num, *generation), *visible);
         }
 
         Self {
@@ -366,7 +366,7 @@ impl<'a> Context<'a> {
     /// has finished draws as usual.
     pub(crate) fn enter_form(
         &mut self,
-        id: Option<hayro_syntax::object::ObjectIdentifier>,
+        id: Option<halopdf_syntax::object::ObjectIdentifier>,
     ) -> bool {
         let Some(id) = id else {
             return true;
@@ -392,7 +392,7 @@ impl<'a> Context<'a> {
     }
 
     /// PdfCraft patch (89): ends drawing a form begun with `enter_form`.
-    pub(crate) fn leave_form(&mut self, id: Option<hayro_syntax::object::ObjectIdentifier>) {
+    pub(crate) fn leave_form(&mut self, id: Option<halopdf_syntax::object::ObjectIdentifier>) {
         if let Some(id) = id {
             FORMS_DRAWING.with(|forms| {
                 if let Ok(mut forms) = forms.try_borrow_mut()
@@ -761,7 +761,7 @@ pub(crate) fn path_as_rect(path: &BezPath) -> Option<Rect> {
 mod saved_state_tests {
     use super::*;
     use crate::device::DummyDevice;
-    use hayro_syntax::Pdf;
+    use halopdf_syntax::Pdf;
 
     fn pdf() -> Pdf {
         let objects = [

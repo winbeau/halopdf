@@ -6,7 +6,7 @@
 //! token, dropping the items after it. Sign runs a number is read from (`-` reads as 0) keep
 //! reading as before.
 
-use hayro_syntax::object::{Array, Dict, FromBytes, MaybeRef, Number, Object};
+use halopdf_syntax::object::{Array, Dict, FromBytes, MaybeRef, Number, Object};
 
 /// Sign-only tokens, and two of them in a row.
 const SIGN_TOKENS: [&str; 8] = ["+", "++", "-", "--", "+-", "-+", "+ -", "+ +"];

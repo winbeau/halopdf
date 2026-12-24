@@ -3,7 +3,7 @@ use crate::color::Color;
 use crate::pattern::Pattern;
 use crate::util::hash128;
 use crate::x_object::ImageXObject;
-use hayro_syntax::object::Stream;
+use halopdf_syntax::object::Stream;
 use kurbo::{BezPath, Cap, Join};
 use smallvec::{SmallVec, smallvec};
 

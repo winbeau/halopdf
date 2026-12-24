@@ -7,13 +7,13 @@ use crate::cache::Cache;
 use crate::color::{ColorComponents, ColorSpace, DefaultColorSpaces, DeviceFamily};
 use crate::function::{Function, StitchingBounds, Values, interpolate};
 use crate::util::{Float32Ext, PointExt, RectExt, hash128};
-use hayro_syntax::bit_reader::BitReader;
-use hayro_syntax::object::Array;
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Object;
-use hayro_syntax::object::Rect;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::{
+use halopdf_syntax::bit_reader::BitReader;
+use halopdf_syntax::object::Array;
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Object;
+use halopdf_syntax::object::Rect;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::{
     BACKGROUND, BBOX, BITS_PER_COMPONENT, BITS_PER_COORDINATE, BITS_PER_FLAG, COLORSPACE, COORDS,
     DECODE, DOMAIN, EXTEND, FUNCTION, MATRIX, SHADING_TYPE, VERTICES_PER_ROW,
 };

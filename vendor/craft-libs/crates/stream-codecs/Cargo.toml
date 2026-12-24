@@ -15,9 +15,9 @@ workspace = true
 fax = "0.2.7"
 # CCITT fax decoding, the decoder the vendored PDF reader uses. MIT OR Apache-2.0.
 hayro-ccitt = { version = "0.3", default-features = false }
-# The bounded JBIG2 API is a local extension: consumers do not inherit workspace patches.
-# Keep the vendored dependency explicit so Git consumers retain its work-budget safeguards.
-hayro-jbig2 = { path = "../../../../crates/jbig2", version = "=0.3.0", default-features = false, features = ["std"] }
+# JBIG2 decoding within work and size limits: HaloPDF's own decoder, named by its path alone, so no registry crate
+# without those limits can stand in for it.
+halopdf-jbig2 = { path = "../../../../crates/jbig2" }
 thiserror = { workspace = true }
 
 [dev-dependencies]

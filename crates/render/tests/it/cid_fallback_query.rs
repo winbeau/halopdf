@@ -1,11 +1,11 @@
 //! The request a font resolver gets for a CIDFont the document doesn't embed carries the style
 //! of the descendant's font descriptor (ISO 32000-2 §9.7.4.1, §9.7.6.1, §9.8). Contributor-original
 //! synthetic fixtures.
-use hayro::hayro_interpret::InterpreterSettings;
-use hayro::hayro_interpret::font::{FallbackFontQuery, FontQuery};
-use hayro::hayro_interpret::hayro_cmap::CidFamily;
-use hayro::hayro_syntax::Pdf;
-use hayro::{RenderCache, RenderSettings, render};
+use halopdf_raster::halopdf_interpret::InterpreterSettings;
+use halopdf_raster::halopdf_interpret::font::{FallbackFontQuery, FontQuery};
+use halopdf_raster::halopdf_interpret::halopdf_cmap::CidFamily;
+use halopdf_raster::halopdf_syntax::Pdf;
+use halopdf_raster::{RenderCache, RenderSettings, render};
 use std::sync::{Arc, Mutex};
 
 /// A one-page document drawing two characters in a Type 0 font whose descendant is a

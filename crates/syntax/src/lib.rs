@@ -19,7 +19,7 @@ The crate is `no_std` compatible but requires an allocator to be available.
 This short example shows you how to load a PDF file and iterate over the content streams of all
 pages.
 ```rust
-use hayro_syntax::Pdf;
+use halopdf_syntax::Pdf;
 // A small synthetic document; applications ordinarily read these bytes from a file.
 let data = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 40 20] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
 let pdf = Pdf::new(data.to_vec()).unwrap();

@@ -1,64 +1,26 @@
 [package]
-edition = "2024"
-rust-version = "1.92"
-name = "hayro"
-version = "0.7.1"
-authors = ["Laurenz Stampfl <laurenz.stampfl@gmail.com>"]
-description = "A rasterizer for PDF files."
-license = "Apache-2.0 OR MIT"
-repository = "https://github.com/LaurenzV/hayro"
+name = "halopdf-raster"
+description = "Draws PDF pages into pixels on the CPU (from hayro 0.7.1)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 
 [features]
-default = [
-    "embed-fonts",
-    "embed-cmaps",
-]
-embed-cmaps = ["hayro-interpret/embed-cmaps"]
-embed-fonts = ["hayro-interpret/embed-fonts"]
-logging = ["hayro-interpret/logging"]
+default = ["embed-fonts", "embed-cmaps"]
+embed-cmaps = ["halopdf-interpret/embed-cmaps"]
+embed-fonts = ["halopdf-interpret/embed-fonts"]
+logging = ["halopdf-interpret/logging"]
 
-[lib]
-name = "hayro"
-path = "src/lib.rs"
-
-[dependencies.bytemuck]
-version = "1"
-features = ["bytemuck_derive"]
-
-[dependencies.hayro-interpret]
-version = "0.7.0"
-default-features = false
-
-[dependencies.image]
-version = "0.25"
-features = ["png"]
-default-features = false
-
-[dependencies.kurbo]
-version = "0.13.0"
-
-# PdfCraft patch: report image resampling fallbacks through the application's logger.
-[dependencies.log]
-version = "0.4"
-
-[dependencies.pic-scale]
-version = "0.7.9"
-features = [
-    "neon",
-    "rdm",
-    "sse",
-    "avx",
-]
-default-features = false
-
-[dependencies.vello_cpu]
-version = "0.0.8"
-features = [
-    "std",
-    "png",
-    "u8_pipeline",
-]
-default-features = false
+[dependencies]
+halopdf-interpret = { workspace = true }
+bytemuck = { version = "1", features = ["bytemuck_derive"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+kurbo = { workspace = true }
+log = { workspace = true }
+pic-scale = { version = "0.7.9", default-features = false, features = ["neon", "rdm", "sse", "avx"] }
+vello_cpu = { version = "0.0.8", default-features = false, features = ["std", "png", "u8_pipeline"] }
 
 [lints.clippy]
 collection_is_never_read = "warn"

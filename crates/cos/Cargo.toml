@@ -18,4 +18,4 @@ halopdf-oracle = { workspace = true }
 halopdf-testkit = { workspace = true }
 serde_json = { workspace = true }
 proptest = { workspace = true }
-hayro-syntax = { workspace = true }
+halopdf-syntax = { workspace = true }

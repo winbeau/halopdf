@@ -4,8 +4,8 @@ use crate::device::Device;
 use crate::font::Glyph;
 use crate::interpret::path::get_paint;
 use crate::interpret::state::TextStateFont;
-use hayro_syntax::object;
-use hayro_syntax::page::Resources;
+use halopdf_syntax::object;
+use halopdf_syntax::page::Resources;
 use kurbo::Affine;
 
 pub(crate) fn show_text_string<'a>(

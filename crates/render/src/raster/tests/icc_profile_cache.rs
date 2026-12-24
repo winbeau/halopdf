@@ -125,9 +125,9 @@ fn icc_profiles_with_identical_dictionaries_draw_their_own_colours() {
 /// 7, is read again. A second render through the same cache reads none.
 #[test]
 fn icc_profiles_used_again_are_read_once() {
-    use hayro::hayro_interpret::font::Glyph;
-    use hayro::hayro_interpret::hayro_syntax::Pdf;
-    use hayro::hayro_interpret::{
+    use halopdf_raster::halopdf_interpret::font::Glyph;
+    use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+    use halopdf_raster::halopdf_interpret::{
         BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, Paint, PathDrawMode, SoftMask,
         TransformExt, interpret_page,
     };

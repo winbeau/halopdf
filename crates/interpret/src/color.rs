@@ -3,14 +3,14 @@
 use crate::cache::{Cache, CacheKey};
 use crate::function::Function;
 use crate::util::hash128;
-use hayro_syntax::object;
-use hayro_syntax::object::Array;
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Name;
-use hayro_syntax::object::Object;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::*;
-use hayro_syntax::page::Resources;
+use halopdf_syntax::object;
+use halopdf_syntax::object::Array;
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Name;
+use halopdf_syntax::object::Object;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::page::Resources;
 use moxcms::{
     ColorProfile, DataColorSpace, Layout, ProfileText, RenderingIntent, Transform8BitExecutor,
     TransformF32Executor, TransformOptions,
@@ -3122,8 +3122,8 @@ mod device_color_compatibility_tests {
 #[cfg(test)]
 mod nesting_tests {
     use super::{Cache, ColorSpace, MAX_COLOR_SPACE_DEPTH};
-    use hayro_syntax::Pdf;
-    use hayro_syntax::object::{Object, ObjectIdentifier};
+    use halopdf_syntax::Pdf;
+    use halopdf_syntax::object::{Object, ObjectIdentifier};
 
     /// A PDF whose object 3 starts a chain of `levels` `/Indexed` spaces, each naming the next
     /// as its base through an indirect reference, ending in `/DeviceGray`.

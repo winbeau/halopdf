@@ -6,10 +6,10 @@ use crate::font::{
     numbered_glyph_name_at_its_code, numbered_names_name_their_codes, read_to_unicode,
 };
 use crate::{CMapResolverFn, CacheKey, FontResolverFn};
-use hayro_cmap::{BfString, CMap};
-use hayro_syntax::object::Dict;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::dict::keys::{FONT_DESC, FONT_FILE, FONT_FILE3};
+use halopdf_cmap::{BfString, CMap};
+use halopdf_syntax::object::Dict;
+use halopdf_syntax::object::Stream;
+use halopdf_syntax::object::dict::keys::{FONT_DESC, FONT_FILE, FONT_FILE3};
 use kurbo::BezPath;
 use skrifa::GlyphId;
 use std::collections::HashMap;

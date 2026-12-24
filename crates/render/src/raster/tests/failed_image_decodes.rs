@@ -5,9 +5,9 @@
 //! the same key now, and every draw still reports it as it did.
 
 use super::image_cache_pdf;
-use hayro::hayro_interpret::font::Glyph;
-use hayro::hayro_interpret::hayro_syntax::Pdf;
-use hayro::hayro_interpret::{
+use halopdf_raster::halopdf_interpret::font::Glyph;
+use halopdf_raster::halopdf_interpret::halopdf_syntax::Pdf;
+use halopdf_raster::halopdf_interpret::{
     BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, InterpreterWarning, Paint, PathDrawMode,
     SoftMask, TransformExt, interpret_page,
 };
@@ -175,7 +175,7 @@ fn a_picture_left_out_for_the_pages_allowance_draws_on_the_next_page() {
     use super::{RenderWarning, black_jbig2_page, jbig2_segment};
     use crate::raster::{parse, render_page, take_warnings, warning_settings};
     use crate::{RenderConfig, RenderRequest, RequestKind};
-    use hayro::RenderCache;
+    use halopdf_raster::RenderCache;
 
     let image = |number: u8, id: u8| {
         let mut stream = black_jbig2_page();

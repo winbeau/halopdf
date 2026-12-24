@@ -14,4 +14,4 @@ workspace = true
 craft-pdf = { workspace = true, features = ["content"] }
 
 [dev-dependencies]
-hayro-syntax = { workspace = true }
+halopdf-syntax = { workspace = true }

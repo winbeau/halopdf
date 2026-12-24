@@ -32,8 +32,8 @@ unicode-bidi = "0.3"
 
 [dev-dependencies]
 # Existing backend-level regressions use the same pinned sources as the shared facade.
-hayro = { workspace = true }
-hayro-syntax = { workspace = true }
+halopdf-raster = { workspace = true }
+halopdf-syntax = { workspace = true }
 # The content crate's parser, compared operator by operator against hayro's in
 # `tests/content_differential.rs` (L3 may depend on L2).
 halopdf-content = { workspace = true }

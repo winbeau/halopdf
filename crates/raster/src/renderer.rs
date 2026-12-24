@@ -1,9 +1,9 @@
 use crate::{ColorReplacement, RenderCache, derive_settings};
-use hayro_interpret::color::Color;
-use hayro_interpret::encode::EncodedShadingPattern;
-use hayro_interpret::font::Glyph;
-use hayro_interpret::pattern::Pattern;
-use hayro_interpret::{
+use halopdf_interpret::color::Color;
+use halopdf_interpret::encode::EncodedShadingPattern;
+use halopdf_interpret::font::Glyph;
+use halopdf_interpret::pattern::Pattern;
+use halopdf_interpret::{
     BlendMode, CacheKey, ClipPath, Device, FillRule, GlyphDrawMode, ImageData, LumaData, MaskType,
     Paint, PathDrawMode, RgbData, SoftMask, StrokeProps,
 };
@@ -1633,7 +1633,7 @@ impl Renderer {
     /// `initial_transform`; a cell with a `key` is drawn once and then taken from `tiling_cells`.
     fn tiling_cell(
         &mut self,
-        t: &hayro_interpret::pattern::TilingPattern<'_>,
+        t: &halopdf_interpret::pattern::TilingPattern<'_>,
         key: Option<TilingCellKey>,
         size: (u16, u16),
         initial_transform: Affine,
@@ -1708,7 +1708,7 @@ impl Renderer {
     /// pass has no tints for.
     fn ink_pass(
         &self,
-        group: &hayro_interpret::CmykGroup<'_, '_>,
+        group: &halopdf_interpret::CmykGroup<'_, '_>,
         pass: InkPass,
         offset: (f64, f64),
         width: u16,
@@ -1757,7 +1757,7 @@ impl Renderer {
     /// when the group holds something a pass has no tints for, or its tints can't be converted.
     fn cmyk_group_band(
         &self,
-        group: &hayro_interpret::CmykGroup<'_, '_>,
+        group: &halopdf_interpret::CmykGroup<'_, '_>,
         offset: (f64, f64),
         width: u16,
         height: u16,
@@ -1781,7 +1781,7 @@ impl Renderer {
             tints.extend_from_slice(&[ink(p.r, p.a), ink(p.g, p.a), ink(p.b, p.a), ink(q.r, q.a)]);
         }
         let mut rgb = vec![0u8; pixels * 3];
-        hayro_interpret::color::cmyk_to_srgb8(&tints, &mut rgb)?;
+        halopdf_interpret::color::cmyk_to_srgb8(&tints, &mut rgb)?;
 
         let mut result = offscreen_pixmap(width, height, false);
         for ((px, rgb), coverage) in result.data_mut().iter_mut().zip(rgb.chunks_exact(3)).zip(cmy.data()) {
@@ -1807,7 +1807,7 @@ impl Renderer {
         match paint {
             Paint::Color(c) => {
                 let mapped = replacement.map(c.to_rgba().to_rgba8(), is_text);
-                let rgba = hayro_interpret::color::AlphaColor::from_rgba8(
+                let rgba = halopdf_interpret::color::AlphaColor::from_rgba8(
                     mapped[0], mapped[1], mapped[2], mapped[3],
                 );
                 Paint::Color(Color::from_rgba(rgba))
@@ -2232,7 +2232,7 @@ impl Renderer {
         }
     }
 
-    fn cached_outline(&self, glyph: &hayro_interpret::font::OutlineGlyph) -> Rc<BezPath> {
+    fn cached_outline(&self, glyph: &halopdf_interpret::font::OutlineGlyph) -> Rc<BezPath> {
         let id = glyph.identifier().cache_key();
 
         if let Some(path) = self.outline_cache.borrow().get(&id) {
@@ -2256,7 +2256,7 @@ impl Renderer {
 }
 
 impl<'a> Device<'a> for Renderer {
-    fn draw_image(&mut self, image: hayro_interpret::Image<'a, '_>, mut transform: Affine) {
+    fn draw_image(&mut self, image: halopdf_interpret::Image<'a, '_>, mut transform: Affine) {
         // PdfCraft patch (27): an image's pixels are converted to RGB before they reach the
         // device, so an ink pass has no tints for them; the group is drawn as before.
         if self.ink.pass.is_some() {
@@ -2277,7 +2277,7 @@ impl<'a> Device<'a> for Renderer {
         self.ctx.set_aliasing_threshold(Some(1));
 
         match image {
-            hayro_interpret::Image::Stencil(s) => {
+            halopdf_interpret::Image::Stencil(s) => {
                 s.with_stencil(
                     |stencil, paint| {
                         transform *= Affine::scale_non_uniform(
@@ -2440,7 +2440,7 @@ impl<'a> Device<'a> for Renderer {
                     Some((target_width, target_height)),
                 );
             }
-            hayro_interpret::Image::Raster(r) => {
+            halopdf_interpret::Image::Raster(r) => {
                 r.with_rgba(
                     |image, alpha| {
                         let (sx, sy) = image.scale_factors();
@@ -2476,7 +2476,7 @@ impl<'a> Device<'a> for Renderer {
     /// before) under reading colours, inside a pass (a nested group then blends in the pass's
     /// own CMYK), while erasing for a knockout group (the contents must clear, not paint), and
     /// for contents a pass has no tints for.
-    fn draw_isolated_cmyk_group(&mut self, group: &hayro_interpret::CmykGroup<'a, '_>) -> bool {
+    fn draw_isolated_cmyk_group(&mut self, group: &halopdf_interpret::CmykGroup<'a, '_>) -> bool {
         if self.color_replacement.is_some() || self.ink.pass.is_some() || self.erasing {
             return false;
         }
@@ -2653,7 +2653,7 @@ impl<'a> Device<'a> for Renderer {
         self.in_knockout()
     }
 
-    fn knockout_image(&mut self, image: &hayro_interpret::RasterImage<'_>, transform: Affine) {
+    fn knockout_image(&mut self, image: &halopdf_interpret::RasterImage<'_>, transform: Affine) {
         if !self.in_knockout() {
             return;
         }
@@ -2810,8 +2810,8 @@ impl<'a> Device<'a> for Renderer {
 const NATIVE_GRADIENT_TOLERANCE: f32 = 0.01;
 
 /// PdfCraft patch (backport of hayro 0.8): a `vello_cpu` gradient for an approximated shading.
-fn native_gradient(native: hayro_interpret::gradient::SvgGradient) -> PaintType {
-    use hayro_interpret::gradient::SvgGradientKind;
+fn native_gradient(native: halopdf_interpret::gradient::SvgGradient) -> PaintType {
+    use halopdf_interpret::gradient::SvgGradientKind;
 
     let stops = native
         .stops
@@ -2965,7 +2965,7 @@ fn cmyk_luminosity(mask: &SoftMask<'_>, settings: &RenderSettings, width: u16, h
     let backdrop = mask.background_color();
     let pixels = usize::from(width) * usize::from(height);
     let mut ink = vec![0.0_f32; pixels];
-    for (plate_ink, weight) in hayro_interpret::color::Ink::PROCESS.into_iter().zip([0.3, 0.59, 0.11, 1.0]) {
+    for (plate_ink, weight) in halopdf_interpret::color::Ink::PROCESS.into_iter().zip([0.3, 0.59, 0.11, 1.0]) {
         let plate = mask.plate(plate_ink);
         let film = 1.0 - plate.tint(&backdrop);
         let mut renderer = soft_mask_renderer(settings, width, height, preview);

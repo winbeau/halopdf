@@ -1,15 +1,11 @@
 [package]
-edition = "2024"
-name = "hayro-postscript"
-version = "0.1.0"
-authors = ["Laurenz Stampfl <laurenz.stampfl@gmail.com>"]
-description = "A lightweight PostScript scanner."
-license = "Apache-2.0 OR MIT"
-repository = "https://github.com/LaurenzV/hayro"
-
-[lib]
-name = "hayro_postscript"
-path = "src/lib.rs"
+name = "halopdf-postscript"
+description = "PostScript token scanner, enough to read the CMaps PDFs embed (from hayro-postscript 0.1.0)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 
 [lints.clippy]
 collection_is_never_read = "warn"

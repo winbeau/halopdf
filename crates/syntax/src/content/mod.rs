@@ -5,9 +5,9 @@ This module provides facilities to read and interpret PDF content streams using
 high-level types.
 
 ```
-use hayro_syntax::object::Number;
-use hayro_syntax::content::*;
-use hayro_syntax::content::ops::*;
+use halopdf_syntax::object::Number;
+use halopdf_syntax::content::*;
+use halopdf_syntax::content::ops::*;
 
 let content_stream = b"1 0 0 -1 0 200 cm
 0 1.0 0 rg

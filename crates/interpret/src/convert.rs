@@ -1,4 +1,4 @@
-use hayro_syntax::content::ops::{LineCap, LineJoin, Transform};
+use halopdf_syntax::content::ops::{LineCap, LineJoin, Transform};
 
 pub(crate) fn convert_transform(t: Transform) -> kurbo::Affine {
     kurbo::Affine::new([

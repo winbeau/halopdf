@@ -111,7 +111,7 @@ fn open(bytes: &[u8]) -> Document {
 /// and reader agree with each other".
 pub fn save_and_reopen(doc: &Document, path: Save) -> (Vec<u8>, Document) {
     let bytes = save(doc, path);
-    hayro_syntax::Pdf::new(bytes.clone()).unwrap_or_else(|e| panic!("{path:?} output rejected by hayro-syntax: {e:?}"));
+    halopdf_syntax::Pdf::new(bytes.clone()).unwrap_or_else(|e| panic!("{path:?} output rejected by hayro-syntax: {e:?}"));
     (bytes.clone(), Document::open(Arc::new(bytes)).unwrap_or_else(|e| panic!("{path:?} output rejected by our reader: {e:?}")))
 }
 
