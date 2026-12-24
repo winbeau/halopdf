@@ -10,8 +10,8 @@ use craft_theme::{Channel, ColorModel, DefaultOn, MAX_CHANNELS, ModelValues, Srg
 ///
 /// A host offers it by passing it to the picker
 /// (`ColorPicker::models`, feature `ui`); the
-/// `ColorPickerDialog` adds it when it is given a
-/// `ColorPickerDialog::gamut`. Inks the user typed stay as typed while they
+/// `ColorPickerDialog` adds it when it is given one
+/// (`ColorPickerDialog::cmyk`). Inks the user typed stay as typed while they
 /// still give the colour (`PickedColor::model`): a CMYK document
 /// fills with them, not with what its sRGB stand-in converts back to (storytold/photocraft#4196).
 #[derive(Clone)]

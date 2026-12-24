@@ -25,7 +25,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use craft_host::{FileFilter, Files, PickId, PickRequest};
-use craft_platform::PlatformText;
 use craft_platform::watch::FileWatch;
 
 /// Where a save writes.
@@ -93,7 +92,7 @@ pub enum SaveStep<D> {
         key: D,
     },
     /// Another save of this flow is still running (a picker, a question or a write); nothing
-    /// started. The app shows [`SAVE_IN_PROGRESS`].
+    /// started. The app says so.
     Busy,
 }
 
@@ -112,7 +111,7 @@ enum Pending<D> {
 /// match saves.start(host.files(), &watch, document(doc), SaveTarget::InPlace) {
 ///     SaveStep::Write { key, path, target } => write_on_a_job(key, path, target),
 ///     SaveStep::AskChangedOnDisk { key, path } => { dialogs.open(StandardPrompt::changed_on_disk(name(key)).tag(key)); }
-///     SaveStep::Busy => status(SAVE_IN_PROGRESS),
+///     SaveStep::Busy => status("a save is in progress"),
 ///     SaveStep::Picking | SaveStep::Cancelled { .. } => {}
 /// }
 /// // Each pass: the picker's answer.
@@ -225,7 +224,7 @@ impl<D: Clone + Eq + Hash + Send + 'static> SaveFlow<D> {
         }
     }
 
-    /// The write failed; the flow is free again. The app shows [`SAVE_FAILED`].
+    /// The write failed; the flow is free again. The app says why.
     pub fn failed(&mut self, key: &D) {
         if matches!(&self.pending, Some(Pending::Writing { key: running, .. }) if running == key) {
             self.pending = None;
@@ -305,13 +304,3 @@ pub fn save_dialog_folder(path: Option<&Path>) -> Option<PathBuf> {
     let parent = path.parent()?;
     (!parent.as_os_str().is_empty()).then(|| parent.to_path_buf())
 }
-
-/// "Couldn't save {name}: {error}".
-pub const SAVE_FAILED: PlatformText = PlatformText { id: "save.failed", english: "Couldn't save “{name}”: {error}" };
-/// [`SaveStep::Busy`]. PhotoCraft's wording is for its format options dialogs ("Answer the TIFF,
-/// Targa, DDS or JPEG Options before starting another save"); this is the general one.
-pub const SAVE_IN_PROGRESS: PlatformText = PlatformText { id: "save.inProgress", english: "Finish the save in progress before starting another." };
-/// The status line after a save; `{name}`.
-pub const SAVED: PlatformText = PlatformText { id: "save.saved", english: "Saved “{name}”" };
-/// Every [`PlatformText`] of the save flow, for the missing-translation report.
-pub const TEXTS: &[PlatformText] = &[SAVE_FAILED, SAVE_IN_PROGRESS, SAVED];

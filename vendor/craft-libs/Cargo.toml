@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["vendor/krilla", "vendor/vello_common", "vendor/vello_cpu"]
+exclude = ["vendor/krilla"]
 
 [workspace.package]
 version = "0.1.0"
@@ -34,7 +34,6 @@ craft-behavior = { path = "crates/behavior" }
 craft-atomic = { path = "crates/atomic" }
 craft-codepage = { path = "crates/codepage" }
 craft-cms = { path = "crates/cms" }
-craft-cloud-ui = { path = "crates/cloud-ui" }
 craft-color-ui = { path = "crates/color-ui" }
 craft-csv = { path = "crates/csv" }
 craft-browse = { path = "crates/browse" }
@@ -80,7 +79,6 @@ craft-text = { path = "crates/text" }
 craft-tiff = { path = "crates/tiff" }
 craft-metadata = { path = "crates/metadata" }
 craft-theme = { path = "crates/theme" }
-craft-theme-store = { path = "crates/theme-store" }
 craft-tracked = { path = "crates/tracked" }
 craft-ui = { path = "crates/ui" }
 craft-ui-canvas = { path = "crates/ui-canvas" }
@@ -136,9 +134,6 @@ todo = "warn"
 
 [patch.crates-io]
 krilla = { path = "vendor/krilla" }
-
-vello_common = { path = "vendor/vello_common" }
-vello_cpu = { path = "vendor/vello_cpu" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }

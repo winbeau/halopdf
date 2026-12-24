@@ -367,14 +367,6 @@ impl<'a> PageThumbnails<'a> {
         self
     }
 
-    /// Where page labels go (default [`CaptionPlace::Below`], Acrobat; [`CaptionPlace::Start`] is PowerPoint's number
-    /// at the left).
-    #[must_use]
-    pub fn caption_place(mut self, place: CaptionPlace) -> Self {
-        self.caption = place;
-        self
-    }
-
     /// PowerPoint's sections, as the grid's collapsible groups: title the name, detail the count.
     #[must_use]
     pub fn sections(mut self, sections: &'a [ThumbnailSection]) -> Self {

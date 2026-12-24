@@ -5,15 +5,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Rect as DocRect};
+use craft_behavior::kurbo::Point;
 use craft_host::{AppInfo, Host, ManualJobs};
-use craft_imaging::fold_order::cell_order;
-use craft_imaging::ui::transform_preview::{
-    PreviewDisplay, PreviewMap, PreviewPixels, PreviewTextures, StylePlan, StyledBudget, StyledContent, StyledFrame, StyledPreview, StyledSource,
-    TextureChoice, TransformPreview,
-};
-use craft_imaging::ui::warp::WarpMesh;
-use craft_ui::canvas::{Canvas, PixelRect};
+use craft_imaging::ui::transform_preview::{PreviewDisplay, PreviewMap, PreviewPixels, PreviewTextures, TextureChoice, TransformPreview};
+use craft_ui::canvas::Canvas;
 use craft_ui::contract::{MemoProps, MemoView, PlainData, Show as _, ShowContainer as _, Tracked};
 use craft_ui::primitives::Serials;
 use craft_ui::testing::{Fixture, trial};
@@ -28,7 +23,7 @@ fn solid(size: [usize; 2], color: Color32) -> ColorImage {
 }
 
 /// The meshes `TransformPreview` paints for `map` in the fixture's canvas under `rotation` degrees, and the view.
-fn shown(map: fn() -> PreviewMap<'static>, opacity: f32, clip: Option<[u32; 2]>, rotation: f64) -> (Vec<egui::Mesh>, CanvasView) {
+fn shown(map: fn() -> PreviewMap, opacity: f32, clip: Option<[u32; 2]>, rotation: f64) -> (Vec<egui::Mesh>, CanvasView) {
     let meshes = Rc::new(RefCell::new(Vec::new()));
     let seen_view = Rc::new(Cell::new(None));
     let (sink, view_sink) = (Rc::clone(&meshes), Rc::clone(&seen_view));
@@ -71,7 +66,7 @@ fn unit_quad() -> [Point; 4] {
 fn source_clip_moves_with_the_preview_and_preserves_texture_coordinates() {
     let clip = [pt(0.0, 0.0), pt(1.0, 0.0), pt(1.0, 0.5), pt(0.0, 0.5)];
     let moved = [pt(20.0, 40.0), pt(120.0, 40.0), pt(120.0, 140.0), pt(20.0, 140.0)];
-    let mesh = PreviewMap::quad(moved).build(1.0, [0.8, 0.6]).clipped_to_source(clip, [0.8, 0.6]);
+    let mesh = PreviewMap::quad(moved).build([0.8, 0.6]).clipped_to_source(clip, [0.8, 0.6]);
     assert!(!mesh.indices.is_empty());
     for &index in &mesh.indices {
         let p = mesh.points[index as usize];
@@ -85,7 +80,7 @@ fn source_clip_moves_with_the_preview_and_preserves_texture_coordinates() {
 #[trial]
 fn a_preview_clipped_to_a_frame_keeps_its_texture_coordinates() {
     let quad = [pt(25.0, 20.0), pt(75.0, 20.0), pt(75.0, 80.0), pt(25.0, 80.0)];
-    let mesh = PreviewMap::quad(unit_quad()).build(1.0, [1.0, 1.0]).clipped_to_quad(quad);
+    let mesh = PreviewMap::quad(unit_quad()).build([1.0, 1.0]).clipped_to_quad(quad);
     assert!(!mesh.indices.is_empty());
     for (p, uv) in mesh.points.iter().zip(&mesh.uv) {
         assert!(p.x >= 24.999 && p.x <= 75.001 && p.y >= 19.999 && p.y <= 80.001, "{p:?}");
@@ -97,11 +92,11 @@ fn a_preview_clipped_to_a_frame_keeps_its_texture_coordinates() {
 // front stay.
 #[trial]
 fn cells_past_the_horizon_are_left_out_of_a_distorted_quad() {
-    let flat = PreviewMap::quad(unit_quad()).build(1.0, [1.0, 1.0]);
+    let flat = PreviewMap::quad(unit_quad()).build([1.0, 1.0]);
     // 24 × 24 cells, two triangles each.
     assert_eq!(flat.indices.len(), 24 * 24 * 6);
     // A dart (the bottom right corner dragged inside the box): the horizon crosses the square.
-    let dart = PreviewMap::quad([pt(0.0, 0.0), pt(100.0, 0.0), pt(30.0, 30.0), pt(0.0, 100.0)]).build(1.0, [1.0, 1.0]);
+    let dart = PreviewMap::quad([pt(0.0, 0.0), pt(100.0, 0.0), pt(30.0, 30.0), pt(0.0, 100.0)]).build([1.0, 1.0]);
     assert!(!dart.indices.is_empty() && dart.indices.len() < flat.indices.len(), "{}", dart.indices.len());
     assert!(dart.indices.iter().all(|&k| dart.points[k as usize].x.is_finite()));
 }
@@ -109,7 +104,7 @@ fn cells_past_the_horizon_are_left_out_of_a_distorted_quad() {
 // A quad hanging past the canvas edge draws nothing past it, also under a turned view.
 #[trial]
 fn pixels_past_the_canvas_edge_are_clipped_in_document_space() {
-    fn quad() -> PreviewMap<'static> {
+    fn quad() -> PreviewMap {
         PreviewMap::quad([pt(-50.0, -50.0), pt(150.0, -50.0), pt(150.0, 150.0), pt(-50.0, 150.0)])
     }
     for rotation in [0.0, 30.0] {
@@ -137,114 +132,6 @@ fn pixels_past_the_canvas_edge_are_clipped_in_document_space() {
     assert!(open[0].vertices.iter().any(|v| view.to_doc(v.pos).x < 0.0));
 }
 
-/// Twice the signed area of the cell of `row`-wide `points` whose top left vertex is `a`: its sign is the cell's facing.
-fn facing(points: &[Point], a: usize, row: usize) -> f64 {
-    let q = [a, a + 1, a + row + 1, a + row].map(|k| points[k]);
-    (0..4).map(|i| q[i].x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * q[i].y).sum()
-}
-
-// The renderer and the preview share one fold order: a cell the warp turns over comes last, so a fold shows inside out
-// only where the picture folds; the others go by increasing displacement. A vertex sent to infinity goes under.
-#[trial]
-fn a_turned_over_cell_draws_last_and_an_unbounded_cell_goes_under() {
-    // The top right anchor of a one-patch warp dragged far past the left edge folds the top right of the picture back.
-    let source = DocRect::new(0.0, 0.0, 180.0, 120.0);
-    let mut mesh = WarpMesh::identity(source, 1, 1);
-    mesh.points[3].x -= 260.0;
-    let built = PreviewMap::mesh(&mesh, source).build(1.0, [1.0, 1.0]);
-    let row = (built.indices[2] - built.indices[0]) as usize - 1;
-    let cells: Vec<usize> = built.indices.chunks(6).map(|cell| cell[0] as usize).collect();
-    assert_eq!(cells.len(), (row - 1) * (built.points.len() / row - 1), "every cell is drawn once");
-    let turned = |a: usize| facing(&built.points, a, row) * facing(&built.rest, a, row) < 0.0;
-    let moved = |a: usize| [a, a + 1, a + row, a + row + 1].iter().map(|&k| (built.points[k] - built.rest[k]).hypot()).sum::<f64>();
-    let turned_count = cells.iter().filter(|&&a| turned(a)).count();
-    assert!(turned_count > 0 && turned_count < cells.len(), "the fold turns some cells over and not all: {turned_count} of {}", cells.len());
-    for pair in cells.windows(2) {
-        let (before, after) = (pair[0], pair[1]);
-        assert!(turned(before) <= turned(after), "turned cells come after the others: {before} then {after}");
-        if turned(before) == turned(after) {
-            assert!(moved(before) <= moved(after) + 1e-9, "by increasing displacement: {before} then {after}");
-        }
-    }
-
-    // A cell with a vertex sent to infinity or to NaN goes under the cells that moved a finite way.
-    let rest = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 1.0]];
-    let mut pos = rest.map(|[x, y]| [x + 1.0, y]);
-    pos[2] = [f64::INFINITY, 0.0];
-    pos[5] = [f64::NAN, 1.0];
-    assert_eq!(cell_order(&pos, &rest, 3), vec![1, 0]);
-
-    // Mirrored cells go on top even when they moved less than the cells around them; a mirrored placement as a whole
-    // turns nothing over.
-    let rest = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 1.0], [3.0, 1.0]];
-    let pos = [[-9.0, 0.0], [1.0, 0.0], [2.2, 0.0], [1.6, 0.0], [-9.0, 1.0], [1.0, 1.0], [2.2, 1.0], [1.6, 1.0]];
-    assert_eq!(cell_order(&pos, &rest, 4), vec![1, 0, 2]);
-    let mirrored = rest.map(|[x, y]| [-x, y]);
-    assert_eq!(cell_order(&mirrored, &mirrored, 4), vec![0, 1, 2]);
-
-    // Mismatched lengths and a row under 2 give no cells.
-    assert!(cell_order(&pos, &rest[..5], 4).is_empty());
-    assert!(cell_order(&pos, &rest, 1).is_empty());
-}
-
-// The work stays within its budget for any box, and a box that cannot be composited is refused.
-#[trial]
-fn a_style_plan_stays_within_its_budget_at_screen_size_and_refuses_hostile_boxes() {
-    let reach = |scale: f64| (4.0 * scale).round() as i32;
-    let area = |plan: &StylePlan| f64::from(plan.content.width()) * f64::from(plan.content.height());
-    let budget = StyledBudget::default();
-
-    // A box as big as a huge canvas at 100 %: the scale drops until the content fits, and no further.
-    let huge = [pt(0.0, 0.0), pt(12_000.0, 0.0), pt(12_000.0, 8_000.0), pt(0.0, 8_000.0)];
-    for pixels in [budget.pixels(100.0, true), budget.pixels(100.0, false)] {
-        let plan = StylePlan::new(huge, [12_000, 8_000], 1.0, pixels, reach).expect("planned");
-        assert!(area(&plan) <= pixels && area(&plan) > pixels * 0.5, "{} of {pixels}", area(&plan));
-        assert!(plan.scale < 1.0);
-    }
-
-    // Hostile boxes: not finite, collapsed, astronomically large or far away.
-    let ok = [pt(60.0, 60.0), pt(100.0, 60.0), pt(100.0, 100.0), pt(60.0, 100.0)];
-    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        let mut quad = ok;
-        quad[2].x = bad;
-        assert!(StylePlan::new(quad, [200, 200], 1.0, StyledBudget::MAX_PIXELS, reach).is_none());
-    }
-    assert!(StylePlan::new([pt(80.0, 80.0); 4], [200, 200], 1.0, StyledBudget::MAX_PIXELS, reach).is_none(), "a collapsed box");
-    assert!(
-        StylePlan::new([pt(-90.0, 0.0), pt(-50.0, 0.0), pt(-50.0, 20.0), pt(-90.0, 20.0)], [200, 200], 1.0, StyledBudget::MAX_PIXELS, reach)
-            .is_none()
-    );
-    for quad in [
-        [pt(-1e300, -1e300), pt(1e300, -1e300), pt(1e300, 1e300), pt(-1e300, 1e300)],
-        [pt(1e18, 1e18), pt(1e18 + 40.0, 1e18), pt(1e18 + 40.0, 1e18 + 40.0), pt(1e18, 1e18 + 40.0)],
-        [pt(0.0, 0.0), pt(1e12, 0.0), pt(1e12, 1.0), pt(0.0, 1.0)],
-    ] {
-        if let Some(plan) = StylePlan::new(quad, [200, 200], 1.0, StyledBudget::MAX_PIXELS, reach) {
-            assert!(area(&plan) <= StyledBudget::MAX_PIXELS, "{plan:?}");
-        }
-    }
-    // A zoom with no meaning counts as 100 %, and a budget with none stays within the most work.
-    for zoom in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        assert_eq!(StylePlan::new(ok, [200, 200], zoom, StyledBudget::MAX_PIXELS, reach).map(|plan| plan.scale), Some(1.0), "zoom {zoom}");
-    }
-    for pixels in [f64::NAN, f64::INFINITY, -5.0, 0.0] {
-        if let Some(plan) = StylePlan::new(ok, [200, 200], 1.0, pixels, reach) {
-            assert!(area(&plan) <= StyledBudget::MAX_PIXELS, "{pixels}");
-        }
-    }
-
-    // At 50 % the work is at screen resolution.
-    let plan = StylePlan::new(ok, [200, 200], 0.5, StyledBudget::MAX_PIXELS, reach).expect("planned");
-    assert_eq!(plan.scale, 0.5);
-    assert_eq!(plan.bounds, PixelRect::new(30, 30, 50, 50));
-
-    // The part past the canvas edge is not shown but still shapes the style: the content reaches past the edge.
-    let hanging = [pt(-20.0, 80.0), pt(20.0, 80.0), pt(20.0, 100.0), pt(-20.0, 100.0)];
-    let plan = StylePlan::new(hanging, [200, 200], 1.0, StyledBudget::MAX_PIXELS, reach).expect("planned");
-    assert_eq!(plan.shown.x0, 0);
-    assert!(plan.content.x0 < 0, "{plan:?}");
-}
-
 // A monitor conversion changes the uploaded texture and leaves the stored levels as they were: the styled composite and
 // the mips read the document's pixels.
 #[trial]
@@ -268,144 +155,6 @@ fn a_monitor_conversion_changes_only_the_shown_upload() {
     assert_eq!(uploaded(shown), Some(Color32::GREEN), "the monitor's texels go up");
     assert_eq!(textures.level_image(0).expect("level 0").0.pixels, raw.pixels, "the stored level stays the document's");
 }
-
-// A warp that stretches a cell far gets more samples across it than a plain one: the stretch decides the sampling. A
-// cell's samples follow the larger side of its extent on screen, so the layer is low enough that the narrow column's
-// width decides them.
-#[trial]
-fn a_stretched_warp_cell_gets_samples_for_its_stretch() {
-    let source = DocRect::new(0.0, 0.0, 900.0, 30.0);
-    let plain = WarpMesh::identity_with_knots(source, vec![0.0, 0.45, 0.5, 1.0], vec![0.0, 1.0]).expect("knots");
-    // The narrow column's right anchor and its handle pulled 300 to the left.
-    let mut stretched = plain.clone();
-    let width = stretched.width();
-    for j in 0..stretched.height() {
-        for i in [5, 6] {
-            stretched.points[j * width + i].x -= 300.0;
-        }
-    }
-    // The samples across the narrow column (0.45..0.5 of the width), read from the top row's rest positions.
-    let narrow = |mesh: &WarpMesh| {
-        let built = PreviewMap::mesh(mesh, source).build(1.0, [1.0, 1.0]);
-        built.rest.iter().filter(|rest| rest.y == source.y0 && (405.0..450.0).contains(&rest.x)).count()
-    };
-    assert!(narrow(&stretched) > narrow(&plain), "{} samples against {}", narrow(&stretched), narrow(&plain));
-}
-
-// An identity mesh at zoom 1 samples each patch at the minimum.
-
-// A warp mesh's rest is the unwarped frame, also when only the corner controls moved: pulling the top-left corner out
-// leaves its rest on the frame's corner, so the pull ranks as a displacement.
-
-// Opacity 0.5 tints every vertex white at alpha 128.
-
-// A pin map draws the solver's triangles in its order with texels at the rest positions; a function map draws a
-// 40 × 40 grid through the function.
-
-// The quad's scale for the texture level is its longest side over the source frame's.
-
-/// A source with a fixed reach (in work pixels, whatever the scale) that counts its compositions.
-struct Fake {
-    revision: Cell<u64>,
-    reach: i32,
-    composed: Cell<u32>,
-}
-
-impl Fake {
-    fn new(reach: i32) -> Self {
-        Self { revision: Cell::new(1), reach, composed: Cell::new(0) }
-    }
-}
-
-impl StyledSource for Fake {
-    fn revision(&self) -> u64 {
-        self.revision.get()
-    }
-    fn pixel_cost_ns(&self) -> f64 {
-        20.0
-    }
-    fn reach(&self, _scale: f64) -> i32 {
-        self.reach
-    }
-    fn compose(&self, plan: &StylePlan, _content: &StyledContent) -> Option<ColorImage> {
-        self.composed.set(self.composed.get() + 1);
-        let size = [plan.shown.width() as usize, plan.shown.height() as usize];
-        Some(solid(size, Color32::from_gray(u8::MAX)))
-    }
-}
-
-fn square(x: f64, y: f64, size: f64) -> [Point; 4] {
-    [pt(x, y), pt(x + size, y), pt(x + size, y + size), pt(x, y + size)]
-}
-
-fn frame(textures: &PreviewTextures, quad: [Point; 4], zoom: f32) -> StyledFrame<'_> {
-    StyledFrame::new(textures, quad, [100, 100], zoom)
-}
-
-fn styled_textures() -> PreviewTextures {
-    PreviewTextures::new(&mut Serials::default(), "styled", PreviewPixels::new(solid([4, 4], Color32::from_rgb(200, 100, 50)), [1.0, 1.0]))
-}
-
-fn context() -> (Fixture, egui::Context) {
-    let fixture = Fixture::new(|_| {});
-    let ctx = fixture.ctx().clone();
-    (fixture, ctx)
-}
-
-// Two passes with the same box, zoom, revision, display key, level and filter build once; a change of any one builds
-// again.
-#[trial]
-fn the_styled_frame_is_rebuilt_only_when_its_key_changes() {
-    let (_fixture, ctx) = context();
-    let textures = styled_textures();
-    let source = Fake::new(2);
-    let preview = StyledPreview::new("styled-frame");
-    let box_a = square(10.0, 10.0, 40.0);
-    assert!(preview.composite(&ctx, &frame(&textures, box_a, 1.0), &source, None).is_some());
-    assert!(preview.composite(&ctx, &frame(&textures, box_a, 1.0), &source, None).is_some());
-    assert_eq!(preview.builds(), 1);
-    assert_eq!(source.composed.get(), 1);
-
-    let mut builds = 1;
-    let mut expect_build = |frame: &StyledFrame<'_>, source: &Fake, display: Option<&PreviewDisplay>, what: &str| {
-        preview.composite(&ctx, frame, source, display);
-        builds += 1;
-        assert_eq!(preview.builds(), builds, "{what}");
-    };
-    expect_build(&frame(&textures, square(11.0, 10.0, 40.0), 1.0), &source, None, "moved box");
-    expect_build(&frame(&textures, square(11.0, 10.0, 40.0), 0.5), &source, None, "zoom");
-    source.revision.set(2);
-    expect_build(&frame(&textures, square(11.0, 10.0, 40.0), 0.5), &source, None, "revision");
-    let display = PreviewDisplay::new(7, Clone::clone);
-    expect_build(&frame(&textures, square(11.0, 10.0, 40.0), 0.5), &source, Some(&display), "display key");
-    let mut nearest = frame(&textures, square(11.0, 10.0, 40.0), 0.5);
-    nearest.nearest = true;
-    expect_build(&nearest, &source, Some(&display), "filter");
-}
-
-/// Previews made one after another, as Free Transform sessions are, each composited in its own frame and then
-/// closed: the context keeps fewer composites than there were previews, since the closed ones are evicted when the
-/// store needs the room.
-#[trial]
-fn closed_styled_previews_leave_their_composites_to_eviction() {
-    const PREVIEWS: usize = 600;
-    let (mut fixture, ctx) = context();
-    let (textures, source) = (styled_textures(), Fake::new(2));
-    let allocated = || ctx.tex_manager().read().num_allocated();
-    let before = allocated();
-    for n in 0..PREVIEWS {
-        let preview = StyledPreview::new(format!("session-{n}"));
-        assert!(preview.composite(&ctx, &frame(&textures, square(10.0, 10.0, 8.0), 1.0), &source, None).is_some());
-        fixture.idle(1);
-    }
-    let kept = allocated() - before;
-    assert!(kept < PREVIEWS, "{kept} composites kept for {PREVIEWS} closed previews");
-}
-
-// The budget is 30 ms dragging and 120 ms at rest over the cost per pixel plus the resample's, clamped to 0.25 to 8
-// million pixels.
-
-// With nearest interpolation every zoom and scale gives level 0 with nearest filtering.
 
 /// A preview with the scale it is painted at.
 type PaintedPreview = (Rc<PreviewTextures>, f32);

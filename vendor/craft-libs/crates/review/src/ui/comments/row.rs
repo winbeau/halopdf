@@ -259,14 +259,6 @@ impl<'r> CommentRow<'r> {
         Self::bare(None, Some(Heading { title, count, open, plain }), name)
     }
 
-    /// A revision card: `heading` over its `details`, in the row's colours, so balloons have one card style.
-    pub(crate) fn revision(heading: String, details: Vec<String>) -> Self {
-        let name = heading.clone();
-        let mut row = Self::bare(None, None, name);
-        row.note = Some(Note { heading, details });
-        row
-    }
-
     /// The card of `thread`, named `name`.
     pub(crate) fn card(thread: &'r CommentThread, name: String) -> Self {
         Self::bare(Some(thread), None, name)

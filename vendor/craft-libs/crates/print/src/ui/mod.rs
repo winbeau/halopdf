@@ -6,11 +6,8 @@ pub(crate) mod panel;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use dialog::{
-    HostedPrint, PdfAction, PrintAnswer, PrintDialog, PrintDialogOutput, PrintDialogWords, PrintFinish, PrintLayout, PrintMarks, PrintSection,
-    PrintSheet, SectionPlace, SheetContent, SheetPage,
-};
-pub use panel::{Destinations, DriverControls, PanelPart, PrintPanel, PrintPanelOutput, PrintWords};
+pub use dialog::{HostedPrint, PdfAction, PrintDialog, PrintFinish, PrintLayout, PrintMarks, PrintSection, PrintSheet, SectionPlace, SheetPage};
+pub use panel::{Destinations, DriverControls, PrintPanel, PrintPanelOutput};
 
 use craft_ui::contract::Bind;
 use craft_ui::runtime::frame::request_repaint_after;
@@ -159,8 +156,6 @@ impl Default for Settings {
 pub type Discover = Box<dyn Fn() -> Receiver<Vec<Printer>>>;
 /// The receiver of one print job's outcome: the backend's receipt on success, its error text on failure.
 pub type Submission = Receiver<Result<String, String>>;
-/// Starts a print job from the document's PDF bytes with the chosen [`Settings`].
-pub type Submit = Box<dyn Fn(Vec<u8>, Settings) -> Submission>;
 
 /// Apps format these states in their own language. Receipts and errors are backend text.
 #[derive(Clone, Debug, PartialEq, Eq)]

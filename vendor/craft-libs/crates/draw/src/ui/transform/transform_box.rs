@@ -51,20 +51,10 @@ const CORNER_REACH: PartKey = PartKey::new("cornerReach");
 /// The pointer-only move part at the centre of a box whose reference point is hidden.
 const CENTRE: PartKey = PartKey::new("centre");
 
-/// The pointer-only parts of the move reach outside the frame: `MOVE_RING.at(k)` for `k` below 4 is the strip along
-/// side `k`, and `MOVE_RING.at(4 + i)` the round sector outside corner `i`.
-const MOVE_RING: PartKey = PartKey::new("moveRing");
-
-/// The segments of the arc of each round corner of the move reach.
-const RING_ARC_STEPS: usize = 8;
-
 /// The rank of a side among the handles: below corners, midpoints, the reference point and the centre, so a corner
 /// wins where a corner and a side both reach, and the nearest of the others wins among themselves.
 const EDGE_SUB: u8 = 0;
 const HANDLE_SUB: u8 = 1;
-/// The rank of the move strips among the body-level parts: above the rotate bands and the inside, below every handle.
-const RING_SUB: u8 = 1;
-
 /// The keyboard paths of the pointer-only parts: the midpoint handle, and the arrow keys.
 const EDGE_BY_KEY: &str = "the edge's midpoint handle";
 const CORNER_BY_KEY: &str = "the corner's handle";
@@ -150,23 +140,6 @@ impl RotateZone {
             RotateZone::Handle => true,
         }
     }
-}
-
-/// What of the box takes the pointer and the keys ([`TransformOverlay::reach`](super::TransformOverlay::reach)).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-#[non_exhaustive]
-pub enum TransformReach {
-    /// The whole box: its handles, sides, inside and outside, drawn, with its keys and its menu (Free Transform).
-    #[default]
-    Box,
-    /// Only the move reach: a plain press within `points` screen points outside the frame moves the box. No handle,
-    /// side, inside or outside takes a press, the box takes no key and has no menu, and it is drawn only while its
-    /// drag runs. PhotoCraft's type box while typing with no modifier held: a press on the text is the editor's, one
-    /// further out the tool's.
-    MoveOnly {
-        /// The reach outside the frame, in screen points.
-        points: f32,
-    },
 }
 
 /// What a line's two end controls are ([`LineLook::ends`]).
@@ -492,10 +465,6 @@ pub struct TransformBox<'a> {
     /// that handle does; while it is dragged, the box shows as it scales. No other part is declared.
     #[prop]
     line: Option<LineLook>,
-    /// What of the box takes the pointer and the keys: the whole box, or only the move reach outside the frame.
-    /// Crate-private: the public entry is `TransformOverlay::reach`.
-    #[prop(vis = "pub(crate)")]
-    reach: TransformReach,
     /// Whether this pass holds a drag of the reference point, so the hidden point is drawn while it moves.
     pivot_held: bool,
     /// Whether this pass holds a drag that began, so a live line's box shows as it scales.
@@ -522,7 +491,6 @@ impl<'a> TransformBox<'a> {
             centre_mark: false,
             round_handles: false,
             line: None,
-            reach: TransformReach::Box,
             pivot_held: false,
             dragging: false,
             report: Report::default(),
@@ -542,37 +510,20 @@ impl<'a> TransformBox<'a> {
         Self::new(label, state, start, 0.0).rules(rules).reference_point(false).inside_moves(false).rotate_zone(RotateZone::Band)
     }
 
-    /// The width of the move strips outside the frame when the box offers only them; `None` for the whole box.
-    fn move_only(&self) -> Option<f32> {
-        match self.reach {
-            TransformReach::MoveOnly { points } => Some(points),
-            TransformReach::Box => None,
-        }
-    }
-
     /// Whether the middle of the box is a move part: the reference point is hidden, so it does not take that place.
     fn declares_centre(&self) -> bool {
-        self.move_only().is_none() && !self.reference_point && self.inside_moves && self.rules.allows(BoxPart::Inside)
-    }
-
-    /// The width of the strips outside the frame, when they are move parts.
-    fn ring_reach(&self) -> Option<f32> {
-        self.move_only().filter(|&points| points > 0.0 && self.rules.allows(BoxPart::Inside))
+        !self.reference_point && self.inside_moves && self.rules.allows(BoxPart::Inside)
     }
 
     /// Whether the box declares, draws and names a rotate knob: the knob zone on a box drawn as a box, where the rules
     /// let it turn.
     fn has_knob(&self) -> bool {
-        matches!(self.rotate_zone, RotateZone::Knob) && self.line.is_none() && self.move_only().is_none() && self.rules.allows(BoxPart::Outside)
+        matches!(self.rotate_zone, RotateZone::Knob) && self.line.is_none() && self.rules.allows(BoxPart::Outside)
     }
 
     /// The parts the keyboard walks, in order. A box whose inside does not move has no inside part, so a press or drag
-    /// over its body reaches what lies beneath (a type editor under a paragraph frame). A box that offers only its
-    /// move reach has none.
+    /// over its body reaches what lies beneath (a type editor under a paragraph frame).
     fn keyboard_parts(&self) -> Vec<BoxPart> {
-        if self.move_only().is_some() {
-            return Vec::new();
-        }
         if let Some(line) = &self.line {
             return line.end_parts().map(|(part, _)| part).filter(|&part| self.rules.allows(part)).collect();
         }
@@ -755,12 +706,8 @@ impl<'a> TransformBox<'a> {
 
     /// The parts that take a press, with the box part each stands for. Mirrors what [`parts`](Component::parts)
     /// declares: the keyboard parts, a segment per allowed edge, the centre where declared, and the outside, the knob in
-    /// [`RotateZone::Knob`] or the rotate handle; or only the move strips.
+    /// [`RotateZone::Knob`] or the rotate handle.
     fn pointer_parts(&self) -> Vec<(PartRef, BoxPart)> {
-        if self.move_only().is_some() {
-            let parts = if self.ring_reach().is_some() { 0..8 } else { 0..0 };
-            return parts.map(|part| (MOVE_RING.at(part), BoxPart::Inside)).collect();
-        }
         let mut parts: Vec<_> = self.keyboard_parts().into_iter().map(|part| (BOX.at(part.index()), part)).collect();
         if self.line.is_some() {
             return parts;
@@ -809,11 +756,11 @@ impl<'a> TransformBox<'a> {
                 PressPhase::Down { start, .. } if part == BoxPart::Outside && !self.rotate_zone.rotates_at(&screen.quad, start.origin) => {}
                 PressPhase::Down { start, .. } if start.button == PointerButton::Primary => {
                     let from = space.view.to_doc(start.origin);
-                    // The move reach only moves: an Alt press there is a move too. The knob and the rotate handle are
-                    // handles, so an Alt press on one turns the box rather than moving the reference point onto it.
+                    // The knob and the rotate handle are handles, so an Alt press on one turns the box rather than moving
+                    // the reference point onto it.
                     let knob = reference.key == KNOB;
                     let away_from_handles = part == BoxPart::Inside || (part == BoxPart::Outside && self.rotate_zone != RotateZone::Handle && !knob);
-                    let moves_pivot = acting.alt && self.move_only().is_none() && away_from_handles;
+                    let moves_pivot = acting.alt && away_from_handles;
                     let follows = follows_in_slop(part);
                     let (part, begin) = if moves_pivot { (BoxPart::Pivot, BoxState::new(shown.quad, from)) } else { (part, *shown) };
                     held = Some(Grip { part, start: begin, from, began: false, follows, moves_pivot, pressed: *shown, last: *shown });
@@ -849,16 +796,11 @@ impl<'a> TransformBox<'a> {
                 }
                 PressPhase::Release { start, click, .. } => {
                     // A double click inside applies, whether or not the first press of the release was seen.
-                    if click && start.clicks >= 2 && start.button == PointerButton::Primary && part == BoxPart::Inside && self.move_only().is_none() {
+                    if click && start.clicks >= 2 && start.button == PointerButton::Primary && part == BoxPart::Inside {
                         self.report.apply = Some(ApplyBy::DoubleClick);
                     }
                     let Some(grip) = held.take() else { continue };
-                    if click
-                        && start.button == PointerButton::Primary
-                        && grip.part != BoxPart::Outside
-                        && !grip.moves_pivot
-                        && self.move_only().is_none()
-                    {
+                    if click && start.button == PointerButton::Primary && grip.part != BoxPart::Outside && !grip.moves_pivot {
                         self.report.clicked = Some((grip.part, grip.from));
                     }
                     if grip.began && click && grip.last == grip.pressed {
@@ -1067,35 +1009,6 @@ fn paint_frame(draw: &Draw<'_>, style: &TransformBoxStyle, corners: [Pos2; 4]) {
     draw.stroke(&outline, StrokeWidth::Medium, style.line);
 }
 
-/// The move reach outside the box whose corners are `quad` on the screen: every point within `points` of its border,
-/// as a strip along each side and a round sector outside each corner (PhotoCraft's type move reach measures the
-/// distance to the nearest side, pc-prod-e76 type_transform.rs:156-196).
-fn declare_ring(cx: &mut PartsCx<'_, TransformBox<'_>>, quad: &[Pos2; 4], points: f32) {
-    let outward = outward_normals(quad);
-    let mut declare = |part: usize, shape: Vec<Pos2>| {
-        cx.part(MOVE_RING.at(part as u64), HitShape::Polygon(shape))
-            .sense(Sense::DRAG | Sense::CLICK | slop_sense(BoxPart::Inside))
-            .priority(HitPriority::new(HitLevel::Body, RING_SUB))
-            .pointer_only(MOVE_BY_KEY);
-    };
-    for side in 0..4usize {
-        let (a, b, out) = (quad[side], quad[(side + 1) % 4], outward[side] * points);
-        declare(side, vec![a, b, b + out, a + out]);
-    }
-    for corner in 0..4usize {
-        let (from, to) = (outward[(corner + 3) % 4], outward[corner]);
-        let (start, mut turn) = (from.angle(), to.angle() - from.angle());
-        if turn > std::f32::consts::PI {
-            turn -= std::f32::consts::TAU;
-        } else if turn < -std::f32::consts::PI {
-            turn += std::f32::consts::TAU;
-        }
-        let centre = quad[corner];
-        let arc = (0..=RING_ARC_STEPS).map(|step| centre + Vec2::angled(start + turn * step as f32 / RING_ARC_STEPS as f32) * points);
-        declare(4 + corner, std::iter::once(centre).chain(arc).collect());
-    }
-}
-
 /// The unit normal of each side of `quad` that points out of the box, whichever way its corners turn; a side with no
 /// length points away from the box's centre.
 fn outward_normals(quad: &[Pos2; 4]) -> [Vec2; 4] {
@@ -1219,12 +1132,6 @@ impl Component for TransformBox<'_> {
         let style = cx.style;
         let screen = on_screen(&space.view, &state);
         let quad: [Pos2; 4] = screen.quad.map(pos);
-        if self.move_only().is_some() {
-            if let Some(points) = self.ring_reach() {
-                declare_ring(cx, &quad, points);
-            }
-            return;
-        }
         let mut any = false;
         for part in self.keyboard_parts() {
             let (shape, sense, priority, focus) = match part {
@@ -1343,18 +1250,12 @@ impl Component for TransformBox<'_> {
         self.dragging = cx.press_slot::<Grip>().is_some_and(|grip| grip.began);
         self.report.held = cx.press_slot::<Grip>().map(|grip| grip.part);
         let pressing = held || cx.press_slot::<Grip>().is_some() || cx.press_slot::<EndGrip>().is_some();
-        if self.move_only().is_none() {
-            self.run_keys(cx, &space, &shown, pressing);
-        }
+        self.run_keys(cx, &space, &shown, pressing);
     }
 
     /// The frame and its handles, with the centre mark under the handles; or, for a live line not being dragged, the
-    /// line's controls. The reference point over both. A box that offers only its move reach is drawn only while its
-    /// drag runs.
+    /// line's controls. The reference point over both.
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
-        if self.move_only().is_some() && !self.dragging {
-            return;
-        }
         let (Some(space), Some(state)) = (canvas_space(&cx.env), cx.value()) else { return };
         let screen = on_screen(&space.view, state);
         let style = cx.style;

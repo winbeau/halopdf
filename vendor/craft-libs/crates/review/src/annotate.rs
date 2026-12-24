@@ -79,9 +79,6 @@ pub enum AnnotationGroup {
 }
 
 impl AnnotationGroup {
-    /// Every group, in toolbar order.
-    pub const ALL: [AnnotationGroup; 3] = [AnnotationGroup::Comment, AnnotationGroup::Highlight, AnnotationGroup::Draw];
-
     /// The group's tools in Acrobat's order (PdfCraft `tools/comments.rs:81` `GROUPS`).
     pub fn tools(self) -> &'static [AnnotationTool] {
         use AnnotationKind as K;

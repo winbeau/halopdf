@@ -22,8 +22,6 @@ const MAX_NAMED_FILE_BYTES: u64 = 96 << 20;
 pub enum Owner {
     /// The installed fonts.
     Installed,
-    /// Files downloaded for a preview.
-    Preview,
 }
 
 /// A face as the registry has it: ready to draw, still loading, or not drawable.

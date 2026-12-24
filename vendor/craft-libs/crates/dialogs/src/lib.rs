@@ -101,11 +101,6 @@ impl FileDialog {
         Self::new(Kind::Open { multiple: false })
     }
 
-    /// Choose one or more existing files.
-    pub fn open_many() -> Self {
-        Self::new(Kind::Open { multiple: true })
-    }
-
     /// Choose a folder.
     pub fn folder() -> Self {
         Self::new(Kind::Folder)
@@ -403,12 +398,6 @@ impl<T> Dialogs<T> {
 fn panic_text(panic: &(dyn std::any::Any + Send)) -> Option<&str> {
     panic.downcast_ref::<&str>().copied().or_else(|| panic.downcast_ref::<String>().map(String::as_str))
 }
-
-#[cfg(all(test, feature = "screen-testing"))]
-extern crate self as craft_dialogs;
-#[cfg(all(test, feature = "screen-testing"))]
-#[path = "../tests/it/main.rs"]
-pub(crate) mod integration;
 
 #[cfg(test)]
 fn main() {

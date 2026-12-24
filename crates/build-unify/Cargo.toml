@@ -15,19 +15,17 @@ doctest = false
 workspace = true
 
 [dependencies]
-aho-corasick-1-1-5 = { package = "aho-corasick", version = "=1.1.5", default-features = false, features = ["default", "perf-literal", "std"] }
 bitflags-2-13-2 = { package = "bitflags", version = "=2.13.2", default-features = false, features = ["serde", "serde_core", "std"] }
 bytemuck-1-25-2 = { package = "bytemuck", version = "=1.25.2", default-features = false, features = ["aarch64_simd", "bytemuck_derive", "derive", "extern_crate_alloc", "min_const_generics"] }
 cbc-0-2-1 = { package = "cbc", version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "default"] }
 chrono-0-4-45 = { package = "chrono", version = "=0.4.45", default-features = false, features = ["alloc", "clock", "iana-time-zone", "now", "std", "winapi", "windows-link"] }
 cipher-0-5-2 = { package = "cipher", version = "=0.5.2", default-features = false, features = ["alloc", "block-padding"] }
-core-foundation-0-10-1 = { package = "core-foundation", version = "=0.10.1", default-features = false, features = ["default", "link"] }
-craft-0-1-0 = { package = "craft", path = "../../vendor/craft-libs/crates/craft", default-features = false, features = ["atomic", "browse", "color-ui", "dialogs", "docpath", "draw", "font-catalog", "font-manager", "imaging", "keymap", "menu", "pages", "platform", "platform-clipboard", "platform-clipboard-system", "print", "quit", "review", "settings", "text", "text-find", "text-font-picker", "theme-store", "ui", "ui-app", "ui-testing", "web-host", "window", "zip"] }
+craft-0-1-0 = { package = "craft", path = "../../vendor/craft-libs/crates/craft", default-features = false, features = ["atomic", "browse", "color-ui", "dialogs", "docpath", "draw", "font-catalog", "font-manager", "imaging", "keymap", "menu", "pages", "platform", "platform-clipboard", "platform-clipboard-system", "print", "quit", "review", "settings", "text", "text-find", "ui", "ui-app", "ui-testing", "web-host", "window", "zip"] }
 craft-font-catalog-0-1-0 = { package = "craft-font-catalog", path = "../../vendor/craft-libs/crates/font-catalog", default-features = false, features = ["default", "system"] }
 craft-host-0-1-0 = { package = "craft-host", path = "../../vendor/craft-libs/crates/host", default-features = false, features = ["ui"] }
 craft-i18n-0-1-0 = { package = "craft-i18n", path = "../../vendor/craft-libs/crates/i18n", default-features = false, features = ["collate"] }
 craft-pdf-0-1-0 = { package = "craft-pdf", path = "../../vendor/craft-libs/crates/pdf", default-features = false, features = ["content", "cos", "crypt", "default", "filters", "fonts", "interpret", "raster", "read"] }
-craft-platform-0-1-0 = { package = "craft-platform", path = "../../vendor/craft-libs/crates/platform", default-features = false, features = ["appearance", "clipboard", "clipboard-system", "default", "screen", "testing"] }
+craft-platform-0-1-0 = { package = "craft-platform", path = "../../vendor/craft-libs/crates/platform", default-features = false, features = ["appearance", "clipboard", "clipboard-system", "default", "testing"] }
 craft-print-0-1-0 = { package = "craft-print", path = "../../vendor/craft-libs/crates/print", default-features = false, features = ["default", "ui"] }
 craft-ui-0-1-0 = { package = "craft-ui", path = "../../vendor/craft-libs/crates/ui", default-features = false, features = ["app", "default", "testing"] }
 craft-ui-canvas-0-1-0 = { package = "craft-ui-canvas", path = "../../vendor/craft-libs/crates/ui-canvas", default-features = false, features = ["default", "testing"] }
@@ -38,10 +36,8 @@ craft-ui-shell-0-1-0 = { package = "craft-ui-shell", path = "../../vendor/craft-
 craft-ui-widgets-0-1-0 = { package = "craft-ui-widgets", path = "../../vendor/craft-libs/crates/ui-widgets", default-features = false, features = ["default", "testing"] }
 crc32fast-1-5-2 = { package = "crc32fast", version = "=1.5.2", default-features = false, features = ["default", "std"] }
 crossbeam-utils-0-8-23 = { package = "crossbeam-utils", version = "=0.8.23", default-features = false, features = ["default", "std"] }
-crypto-common-0-1-7 = { package = "crypto-common", version = "=0.1.7", default-features = false, features = ["std"] }
 crypto-common-0-2-2 = { package = "crypto-common", version = "=0.2.2", default-features = false, features = ["getrandom", "rand_core"] }
 ctutils-0-4-8 = { package = "ctutils", version = "=0.4.8", default-features = false, features = ["subtle"] }
-digest-0-10-7 = { package = "digest", version = "=0.10.7", default-features = false, features = ["alloc", "block-buffer", "core-api", "default", "std"] }
 digest-0-11-3 = { package = "digest", version = "=0.11.3", default-features = false, features = ["alloc", "block-api", "default", "mac", "oid"] }
 eframe-0-37-0 = { package = "eframe", version = "=0.37.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "ron", "serde", "wayland", "wgpu", "wgpu_no_default_features", "x11"] }
 egui-0-37-0 = { package = "egui", version = "=0.37.0", default-features = false, features = ["bytemuck", "default", "default_fonts", "monochrome_emoji_fonts", "persistence", "ron", "serde"] }
@@ -54,7 +50,7 @@ epaint-0-37-0 = { package = "epaint", version = "=0.37.0", default-features = fa
 epaint_default_fonts-0-37-0 = { package = "epaint_default_fonts", version = "=0.37.0", default-features = false, features = ["default", "monochrome_emoji_fonts"] }
 errno-0-3-14 = { package = "errno", version = "=0.3.14", default-features = false, features = ["default", "std"] }
 flate2-1-1-10 = { package = "flate2", version = "=1.1.10", default-features = false, features = ["any_impl", "any_zlib", "default", "miniz_oxide", "runtime_detection", "rust_backend", "zlib-rs"] }
-font-types-0-12-5 = { package = "font-types", version = "=0.12.5", default-features = false, features = ["bytemuck", "serde", "std"] }
+font-types-0-12-7 = { package = "font-types", version = "=0.12.7", default-features = false, features = ["bytemuck", "serde", "std"] }
 getrandom-0-4-3 = { package = "getrandom", version = "=0.4.3", default-features = false, features = ["std", "sys_rng"] }
 glutin-0-32-3 = { package = "glutin", version = "=0.32.3", default-features = false, features = ["egl", "glutin_egl_sys", "glutin_glx_sys", "glutin_wgl_sys", "glx", "libloading", "wayland", "wayland-sys", "wgl", "windows-sys", "x11", "x11-dl"] }
 glutin-winit-0-5-0 = { package = "glutin-winit", version = "=0.5.0", default-features = false, features = ["egl", "glx", "wayland", "wgl", "x11"] }
@@ -79,14 +75,11 @@ num-traits-0-2-19 = { package = "num-traits", version = "=0.2.19", default-featu
 objc2-0-6-5 = { package = "objc2", version = "=0.6.5", default-features = false, features = ["alloc", "default", "relax-sign-encoding", "std"] }
 objc2-foundation-0-3-2 = { package = "objc2-foundation", version = "=0.3.2", default-features = false, features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSAttributedString", "NSBundle", "NSCoder", "NSData", "NSDate", "NSDateFormatter", "NSDictionary", "NSEnumerator", "NSError", "NSException", "NSFileManager", "NSFileWrapper", "NSFormatter", "NSGeometry", "NSItemProvider", "NSKeyValueObserving", "NSLocale", "NSLock", "NSNotification", "NSNull", "NSObjCRuntime", "NSObject", "NSPathUtilities", "NSProcessInfo", "NSRange", "NSSet", "NSString", "NSThread", "NSURL", "NSUndoManager", "NSUserActivity", "NSValue", "NSZone", "alloc", "bitflags", "block2", "objc2-core-foundation", "std"] }
 once_cell-1-21-4 = { package = "once_cell", version = "=1.21.4", default-features = false, features = ["alloc", "default", "race", "std"] }
-percent-encoding-2-3-2 = { package = "percent-encoding", version = "=2.3.2", default-features = false, features = ["alloc", "default", "std"] }
 postcard-1-1-3 = { package = "postcard", version = "=1.1.3", default-features = false, features = ["alloc"] }
 potential_utf-0-1-6 = { package = "potential_utf", version = "=0.1.6", default-features = false, features = ["alloc", "serde", "writeable", "zerovec"] }
-regex-1-13-1 = { package = "regex", version = "=1.13.1", default-features = false, features = ["default", "perf", "perf-backtrack", "perf-cache", "perf-dfa", "perf-inline", "perf-literal", "perf-onepass", "std", "unicode", "unicode-age", "unicode-bool", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-script", "unicode-segment"] }
-regex-automata-0-4-18 = { package = "regex-automata", version = "=0.4.18", default-features = false, features = ["alloc", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "nfa-pikevm", "nfa-thompson", "perf-inline", "perf-literal", "perf-literal-multisubstring", "perf-literal-substring", "std", "syntax", "unicode", "unicode-age", "unicode-bool", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-script", "unicode-segment", "unicode-word-boundary"] }
 regex-syntax-0-8-11 = { package = "regex-syntax", version = "=0.8.11", default-features = false, features = ["default", "std", "unicode", "unicode-age", "unicode-bool", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-script", "unicode-segment"] }
 rfd-0-17-2 = { package = "rfd", version = "=0.17.2", default-features = false, features = ["default", "pollster", "wayland", "wayland-backend", "wayland-client", "wayland-protocols", "xdg-portal"] }
-rustix-1-1-6 = { package = "rustix", version = "=1.1.6", default-features = false, features = ["alloc", "default", "event", "fs", "net", "pipe", "process", "std", "termios", "time"] }
+rustix-1-1-6 = { package = "rustix", version = "=1.1.6", default-features = false, features = ["alloc", "default", "event", "fs", "net", "pipe", "process", "std", "time"] }
 serde-1-0-229 = { package = "serde", version = "=1.0.229", default-features = false, features = ["alloc", "default", "derive", "rc", "serde_derive", "std"] }
 serde_core-1-0-229 = { package = "serde_core", version = "=1.0.229", default-features = false, features = ["alloc", "default", "rc", "result", "std"] }
 serde_json-1-0-154 = { package = "serde_json", version = "=1.0.154", default-features = false, features = ["default", "float_roundtrip", "std"] }
@@ -114,7 +107,6 @@ zlib-rs-0-6-8 = { package = "zlib-rs", version = "=0.6.8", default-features = fa
 zune-jpeg-0-5-15 = { package = "zune-jpeg", version = "=0.5.15", default-features = false, features = ["default", "neon", "std", "x86"] }
 
 [build-dependencies]
-cc-1-5-1 = { package = "cc", version = "=1.5.1", default-features = false, features = ["parallel"] }
 proc-macro2-1-0-107 = { package = "proc-macro2", version = "=1.0.107", default-features = false, features = ["default", "proc-macro", "span-locations"] }
 serde_core-1-0-229 = { package = "serde_core", version = "=1.0.229", default-features = false, features = ["alloc", "result", "std"] }
 syn-2-0-119 = { package = "syn", version = "=2.0.119", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "visit", "visit-mut"] }
