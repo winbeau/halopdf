@@ -2,7 +2,6 @@
 //!
 //! Began as hayro 0.7.1; `CHANGES.md` beside this folder has its history and that of the crates below it.
 
-#![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 use crate::renderer::Renderer;
@@ -463,7 +462,7 @@ mod color_replacement_render_tests {
         let pdf = Pdf::new(stencil_fixture()).unwrap();
         let cache = RenderCache::new();
         let settings = RenderSettings { x_scale: 1.0, y_scale: 1.0, bg_color: bg, color_replacement, ..RenderSettings::default() };
-        render(pdf.pages().get(0).expect("the fixture has one page"), &cache, &InterpreterSettings::default(), &settings)
+        render(pdf.pages().first().expect("the fixture has one page"), &cache, &InterpreterSettings::default(), &settings)
     }
 
     fn render(color_replacement: Option<ColorReplacement>) -> Pixmap {
@@ -629,7 +628,7 @@ mod mesh_extent_tests {
         let pdf = Pdf::new(pdf).unwrap();
         let cache = RenderCache::new();
         let settings = RenderSettings { x_scale: scale, y_scale: scale, bg_color: WHITE, ..RenderSettings::default() };
-        render(pdf.pages().get(0).expect("the fixture has one page"), &cache, &InterpreterSettings::default(), &settings)
+        render(pdf.pages().first().expect("the fixture has one page"), &cache, &InterpreterSettings::default(), &settings)
     }
 
     fn px(pixmap: &Pixmap, x: u16, y: u16) -> [u8; 4] {

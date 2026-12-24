@@ -1527,47 +1527,47 @@ use super::*;
 // Metadata-only: the test budget is 128 pixels and no image buffer is allocated.
 #[test]
 fn image_resampling_rejects_anisotropic_target_growth() {
-    assert_eq!(halopdf_raster::image_resampling_size(16, 1, 1, 16, 0.5, 32.0, 128, true), None);
-    assert_eq!(halopdf_raster::image_resampling_size(16, 1, 3, 48, 0.5, 32.0, 128, true), None);
-    assert_eq!(halopdf_raster::image_resampling_size(16, 1, 4, 64, 0.5, 32.0, 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 1, 16, (0.5, 32.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 3, 48, (0.5, 32.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 4, 64, (0.5, 32.0), 128, true), None);
 }
 
 #[test]
 fn image_resampling_bounds_intermediate_before_planning() {
     // Source and destination are each 128 pixels, but their crossed dimensions are 256.
-    assert_eq!(halopdf_raster::image_resampling_size(16, 8, 4, 512, 0.5, 2.0, 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 8), 4, 512, (0.5, 2.0), 128, true), None);
 }
 
 #[test]
 fn image_resampling_rejects_invalid_sources_and_scales() {
-    assert_eq!(halopdf_raster::image_resampling_size(4, 4, 3, 47, 0.5, 0.5, 128, true), None);
-    assert_eq!(halopdf_raster::image_resampling_size(4, 4, 3, 49, 0.5, 0.5, 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((4, 4), 3, 47, (0.5, 0.5), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((4, 4), 3, 49, (0.5, 0.5), 128, true), None);
     for scale in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0, 0.0] {
-        assert_eq!(halopdf_raster::image_resampling_size(4, 4, 3, 48, 0.5, scale, 128, true), None);
+        assert_eq!(halopdf_raster::image_resampling_size((4, 4), 3, 48, (0.5, scale), 128, true), None);
     }
 }
 
 #[test]
 fn image_resampling_keeps_valid_sizes_and_exact_limits() {
-    assert_eq!(halopdf_raster::image_resampling_size(16, 8, 1, 128, 0.5, 0.5, 128, true), Some((8, 4)));
-    assert_eq!(halopdf_raster::image_resampling_size(16, 1, 3, 48, 0.5, 8.0, 128, true), Some((8, 8)));
-    assert_eq!(halopdf_raster::image_resampling_size(16, 8, 4, 512, 1.0, 1.0, 128, true), Some((16, 8)));
-    assert_eq!(halopdf_raster::image_resampling_size(0, 8, 1, 0, 1.0, 1.0, 128, true), None);
-    assert_eq!(halopdf_raster::image_resampling_size(16, 9, 1, 144, 1.0, 1.0, 128, true), None);
-    assert_eq!(halopdf_raster::image_resampling_size(65_536, 1, 1, 65_536, 1.0, 1.0, u64::MAX, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 8), 1, 128, (0.5, 0.5), 128, true), Some((8, 4)));
+    assert_eq!(halopdf_raster::image_resampling_size((16, 1), 3, 48, (0.5, 8.0), 128, true), Some((8, 8)));
+    assert_eq!(halopdf_raster::image_resampling_size((16, 8), 4, 512, (1.0, 1.0), 128, true), Some((16, 8)));
+    assert_eq!(halopdf_raster::image_resampling_size((0, 8), 1, 0, (1.0, 1.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((16, 9), 1, 144, (1.0, 1.0), 128, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_536, 1), 1, 65_536, (1.0, 1.0), u64::MAX, true), None);
     for channels in [1, 3, 4] {
-        assert_eq!(halopdf_raster::image_resampling_size(65_536, 1, channels, 65_536 * channels, 1.0 / 4096.0, 1.0, 65_536, true), Some((16, 1)));
+        assert_eq!(halopdf_raster::image_resampling_size((65_536, 1), channels, 65_536 * channels, (1.0 / 4096.0, 1.0), 65_536, true), Some((16, 1)));
     }
-    assert_eq!(halopdf_raster::image_resampling_size(65_535, 1, 1, 65_535, 1.0, 1.0, 65_535, true), Some((65_535, 1)));
-    assert_eq!(halopdf_raster::image_resampling_size((1 << 20) + 1, 1, 1, (1 << 20) + 1, 1.0 / 4096.0, 1.0, 1 << 28, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_535, 1), 1, 65_535, (1.0, 1.0), 65_535, true), Some((65_535, 1)));
+    assert_eq!(halopdf_raster::image_resampling_size(((1 << 20) + 1, 1), 1, (1 << 20) + 1, (1.0 / 4096.0, 1.0), 1 << 28, true), None);
 }
 
 #[test]
 fn image_resampling_padded_backend_dimensions_stay_checked() {
     // A Type 3 image's two-pixel frame may reach u16::MAX exactly, never wrap to zero.
-    assert_eq!(halopdf_raster::image_resampling_size(65_531 + 4, 1 + 4, 4, 65_535 * 5 * 4, 1.0, 1.0, 65_535 * 5, true), Some((65_535, 5)));
-    assert_eq!(halopdf_raster::image_resampling_size(65_531 + 4, 1 + 4, 4, 65_535 * 5 * 4, 1.0, 1.0, 65_535 * 5 - 1, true), None);
-    assert_eq!(halopdf_raster::image_resampling_size(65_532 + 4, 1 + 4, 4, 65_536 * 5 * 4, 1.0, 1.0, 1 << 28, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_531 + 4, 1 + 4), 4, 65_535 * 5 * 4, (1.0, 1.0), 65_535 * 5, true), Some((65_535, 5)));
+    assert_eq!(halopdf_raster::image_resampling_size((65_531 + 4, 1 + 4), 4, 65_535 * 5 * 4, (1.0, 1.0), 65_535 * 5 - 1, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((65_532 + 4, 1 + 4), 4, 65_536 * 5 * 4, (1.0, 1.0), 1 << 28, true), None);
 }
 
 /// Nearest-neighbour copies source pixels and needs no filter tables, so a source wider than the
@@ -1575,9 +1575,9 @@ fn image_resampling_padded_backend_dimensions_stay_checked() {
 #[test]
 fn image_resampling_nearest_accepts_wide_sources_the_filter_refuses() {
     let wide: u32 = (1 << 20) + 1;
-    assert_eq!(halopdf_raster::image_resampling_size(wide, 1, 1, wide as usize, 1.0 / 4096.0, 1.0, 1 << 28, true), None);
-    assert_eq!(halopdf_raster::image_resampling_size(wide, 1, 1, wide as usize, 1.0 / 4096.0, 1.0, 1 << 28, false), Some((257, 1)));
-    assert_eq!(halopdf_raster::image_resampling_size(wide, 1, 1, wide as usize, 1.0 / 4096.0, 1.0, 256, false), None);
+    assert_eq!(halopdf_raster::image_resampling_size((wide, 1), 1, wide as usize, (1.0 / 4096.0, 1.0), 1 << 28, true), None);
+    assert_eq!(halopdf_raster::image_resampling_size((wide, 1), 1, wide as usize, (1.0 / 4096.0, 1.0), 1 << 28, false), Some((257, 1)));
+    assert_eq!(halopdf_raster::image_resampling_size((wide, 1), 1, wide as usize, (1.0 / 4096.0, 1.0), 256, false), None);
 }
 
 fn strip_image_pdf(width: u32, body: &str, space: &str, encoded: &str, alpha: Option<&str>) -> Vec<u8> {

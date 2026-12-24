@@ -129,12 +129,10 @@ fn resampling_byte_len(
 /// `interpolate` selects the Catmull-Rom limits; nearest-neighbour (`false`) skips them.
 #[doc(hidden)]
 pub fn image_resampling_size(
-    width: u32,
-    height: u32,
+    (width, height): (u32, u32),
     channels: usize,
     data_len: usize,
-    x_scale: f32,
-    y_scale: f32,
+    (x_scale, y_scale): (f32, f32),
     max_pixels: u64,
     interpolate: bool,
 ) -> Option<(u32, u32)> {
@@ -156,6 +154,70 @@ fn image_buffer(len: usize) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     out.try_reserve_exact(len).ok()?;
     Some(out)
+}
+
+/// The size of an image that is not resampled because that would take more than the buffers may: its own, or `None` when
+/// that is too large to draw.
+fn kept_size(source: (u32, u32)) -> Option<(u32, u32)> {
+    if image_byte_len(source.0, source.1, 4, MAX_IMAGE_PIXELS).is_none() {
+        log::warn!("Image resampling exceeded its buffer limit and the original resolution cannot fit the backend; image skipped");
+        return None;
+    }
+    log::warn!("Image resampling exceeded its buffer limit; retaining the original resolution");
+    Some(source)
+}
+
+/// The samples of `image` with those of `alpha`, which are as many, as straight RGBA. `None` when no buffer
+/// for them can be had.
+fn with_alpha(image: &ImageData, alpha: &LumaData) -> Option<Vec<u8>> {
+    let mut rgba = rgba_buffer(source_byte_len(image.width(), image.height(), 4, MAX_IMAGE_PIXELS)?)?;
+    match image {
+        ImageData::Luma(luma) => rgba.extend(luma.data.iter().zip(&alpha.data).flat_map(|(g, a)| [*g, *g, *g, *a])),
+        ImageData::Rgb(rgb) => rgba.extend(rgb.data.as_chunks::<3>().0.iter().zip(&alpha.data).flat_map(|([r, g, b], a)| [*r, *g, *b, *a])),
+    }
+    Some(rgba)
+}
+
+/// The gray samples in `data`, or the RGB ones, as opaque RGBA.
+fn opaque_rgba(data: &[u8], rgb: bool, (width, height): (u32, u32)) -> Option<Vec<u8>> {
+    let mut rgba = rgba_buffer(image_byte_len(width, height, 4, MAX_IMAGE_PIXELS)?)?;
+    if rgb {
+        rgba.extend(data.as_chunks::<3>().0.iter().flat_map(|[r, g, b]| [*r, *g, *b, 255]));
+    } else {
+        rgba.extend(data.iter().flat_map(|g| [*g, *g, *g, 255]));
+    }
+    Some(rgba)
+}
+
+fn rgba_buffer(len: usize) -> Option<Vec<u8>> {
+    let buffer = image_buffer(len);
+    if buffer.is_none() {
+        log::warn!("Image RGBA buffer could not be allocated and the image was skipped");
+    }
+    buffer
+}
+
+/// A Type 3 glyph's RGBA raster with a transparent frame of two pixels, and its size with that. The
+/// allocation and the `u16` sides are checked before either side grows.
+fn framed_glyph(rgba: &[u8], (width, height): (u32, u32)) -> Option<(Vec<u8>, u32, u32)> {
+    let (framed_width, framed_height) = (width.checked_add(4)?, height.checked_add(4)?);
+    let Some(len) = image_byte_len(framed_width, framed_height, 4, MAX_IMAGE_PIXELS) else {
+        log::warn!("Image glyph padding exceeded its buffer limit and the image was skipped");
+        return None;
+    };
+    let Some(mut padded) = image_buffer(len) else {
+        log::warn!("Image glyph padding could not be allocated and the image was skipped");
+        return None;
+    };
+    let row_len = framed_width as usize * 4; // Checked RGBA length above bounds every row.
+    padded.resize(row_len * 2, 0);
+    for row in rgba.chunks_exact(width as usize * 4) {
+        padded.extend([0; 8]);
+        padded.extend_from_slice(row);
+        padded.extend([0; 8]);
+    }
+    padded.resize(len, 0);
+    Some((padded, framed_width, framed_height))
 }
 
 /// PdfCraft patch: `mask` sampled onto the grid of a `width` × `height` image (no side smaller
@@ -211,7 +273,7 @@ fn grid_axis(src: u32, dst: u32, smooth: bool) -> Option<Vec<(usize, usize, u32)
         }
         // In u128, as `(2t + 1)·src·2^16` can pass 2^64 for a long side; the quotient is at
         // most `src·2^16`, so it fits back in a u64.
-        let centre = ((2 * u128::from(t) + 1) * u128::from(src) << 16) / (2 * u128::from(dst));
+        let centre = (((2 * u128::from(t) + 1) * u128::from(src)) << 16) / (2 * u128::from(dst));
         let at = u64::try_from(centre).ok()?.saturating_sub(u64::from(GRID_ONE / 2)).min(last);
         let s = (at >> 16) as usize;
         out.push((s, (s + 1).min(src as usize - 1), (at & 0xFFFF) as u32));
@@ -361,7 +423,7 @@ fn area_shrink_premultiplied(color: &ImageData, alpha: &[u8], source: (u32, u32)
         let end = start.checked_add(width)?;
         let colors = samples.get(start.checked_mul(channels)?..end.checked_mul(channels)?)?;
         let alphas = alpha.get(start..end)?;
-        for ((out, px), a) in row.chunks_exact_mut(4).zip(colors.chunks_exact(channels)).zip(alphas) {
+        for ((out, px), a) in row.as_chunks_mut::<4>().0.iter_mut().zip(colors.chunks_exact(channels)).zip(alphas) {
             let [r, g, b] = match px {
                 [v] => [*v; 3],
                 [r, g, b] => [*r, *g, *b],
@@ -442,7 +504,7 @@ fn area_shrink_rows<const N: usize>(
             let (first, weights) = taps.get(x)?;
             let samples = row.get(first * N..(first + weights.len()) * N)?;
             let mut acc = [0_u32; N];
-            for (w, px) in weights.iter().zip(samples.chunks_exact(N)) {
+            for (w, px) in weights.iter().zip(samples.as_chunks::<N>().0) {
                 for (a, v) in acc.iter_mut().zip(px) {
                     *a += w * u32::from(*v);
                 }
@@ -1036,10 +1098,8 @@ impl Renderer {
     fn resize_image_data(
         &self,
         data: Vec<u8>,
-        src_width: u32,
-        src_height: u32,
-        new_width: u32,
-        new_height: u32,
+        source: (u32, u32),
+        target: (u32, u32),
         pixel_format: ImagePixelFormat,
         interpolate: bool,
     ) -> (Vec<u8>, u32, u32) {
@@ -1051,42 +1111,27 @@ impl Renderer {
         let nearest = Scaler::new(ResamplingFunction::Nearest);
         let scaler = if interpolate { &self.scaler } else { &nearest };
         let resized = match pixel_format {
-            ImagePixelFormat::Luma => self.resize_image_data_impl::<1>(
-                scaler,
-                interpolate,
-                data,
-                src_width,
-                src_height,
-                new_width,
-                new_height,
-                |scaler, source_size, target_size| scaler.plan_planar_resampling(source_size, target_size),
-            ),
-            ImagePixelFormat::Rgb => self.resize_image_data_impl::<3>(
-                scaler,
-                interpolate,
-                data,
-                src_width,
-                src_height,
-                new_width,
-                new_height,
-                |scaler, source_size, target_size| scaler.plan_rgb_resampling(source_size, target_size),
-            ),
-            ImagePixelFormat::Rgba => self.resize_image_data_impl::<4>(
-                scaler,
-                interpolate,
-                data,
-                src_width,
-                src_height,
-                new_width,
-                new_height,
-                |scaler, source_size, target_size| scaler.plan_rgba_resampling(source_size, target_size, true),
-            ),
+            ImagePixelFormat::Luma => {
+                self.resize_image_data_impl::<1>(scaler, interpolate, data, source, target, |scaler, source_size, target_size| {
+                    scaler.plan_planar_resampling(source_size, target_size)
+                })
+            }
+            ImagePixelFormat::Rgb => {
+                self.resize_image_data_impl::<3>(scaler, interpolate, data, source, target, |scaler, source_size, target_size| {
+                    scaler.plan_rgb_resampling(source_size, target_size)
+                })
+            }
+            ImagePixelFormat::Rgba => {
+                self.resize_image_data_impl::<4>(scaler, interpolate, data, source, target, |scaler, source_size, target_size| {
+                    scaler.plan_rgba_resampling(source_size, target_size, true)
+                })
+            }
         };
         match resized {
-            Ok(out) => (out, new_width, new_height),
+            Ok(out) => (out, target.0, target.1),
             Err(original) => {
                 log::warn!("Image resampling failed or exceeded its buffer limit; falling back to source data");
-                (original, src_width, src_height)
+                (original, source.0, source.1)
             }
         }
     }
@@ -1096,24 +1141,21 @@ impl Renderer {
         scaler: &Scaler,
         interpolate: bool,
         data: Vec<u8>,
-        src_width: u32,
-        src_height: u32,
-        new_width: u32,
-        new_height: u32,
+        source: (u32, u32),
+        target: (u32, u32),
         plan: impl FnOnce(&Scaler, ImageSize, ImageSize) -> Result<Arc<Resampling<u8, N>>, PicScaleError>,
     ) -> Result<Vec<u8>, Vec<u8>> {
         // PdfCraft patch: validate before constructing a plan or allocating its output/scratch.
         // Returning the owned input preserves both its pixels and dimensions on any failure.
         let resized = (|| {
-            let len = resampling_byte_len((src_width, src_height), (new_width, new_height), N, data.len(), MAX_IMAGE_PIXELS, interpolate)?;
-            let source_size = ImageSize::new(src_width as usize, src_height as usize);
-            let target_size = ImageSize::new(new_width as usize, new_height as usize);
+            let len = resampling_byte_len(source, target, N, data.len(), MAX_IMAGE_PIXELS, interpolate)?;
+            let source_size = ImageSize::new(source.0 as usize, source.1 as usize);
+            let target_size = ImageSize::new(target.0 as usize, target.1 as usize);
             let src = ImageStore::<u8, N>::from_slice(&data, source_size.width, source_size.height).ok()?;
             let plan = plan(scaler, source_size, target_size).ok()?;
             let scratch_len = plan.scratch_size();
             // Nearest-neighbour needs no scratch, so any scratch it reports is refused.
-            let scratch_bound =
-                if interpolate { resampling_scratch_byte_len((src_width, src_height), (new_width, new_height), N, MAX_IMAGE_PIXELS)? } else { 0 };
+            let scratch_bound = if interpolate { resampling_scratch_byte_len(source, target, N, MAX_IMAGE_PIXELS)? } else { 0 };
             if scratch_len > scratch_bound {
                 return None;
             }
@@ -1153,6 +1195,31 @@ impl Renderer {
         Some((drawn_width.max(1), drawn_height.max(1)))
     }
 
+    /// How an image of `source` samples, drawn at `scale` device pixels a sample, is sampled.
+    fn image_quality(&self, source: (u32, u32), (x_scale, y_scale): (f32, f32), interpolate: bool) -> ImageQuality {
+        // PdfCraft patch (#624): High is bicubic and would blend the nearest pre-resize of an image
+        // that did not request interpolation, so only interpolated glyph images are promoted.
+        if (x_scale < 1.0 || y_scale < 1.0) && self.in_type3_glyph && interpolate {
+            return ImageQuality::High;
+        }
+        // PdfCraft patch: an image the size of a page scan is smoothed when drawn above its
+        // resolution, even without `/Interpolate`: bilinearly, as images that ask for it are.
+        // Scans rarely ask, and drawn nearest-neighbour each sample of a zoomed scan became a
+        // block, so the edges of its text were staircases. Bicubic looked the same on a zoomed
+        // 300 dpi scan and drew its tiles five times slower. Smaller images (icons, QR codes,
+        // pixel art) keep their hard pixels. A scan shrunk on one side and stretched on the other
+        // is smoothed too: the area shrink leaves the shrunk side at 1:1, where bilinear adds
+        // nothing, and the stretched side would otherwise be drawn nearest-neighbour.
+        if !interpolate
+            && !self.in_type3_glyph
+            && (x_scale > SMOOTHED_IMAGE_SCALE || y_scale > SMOOTHED_IMAGE_SCALE)
+            && source.0.min(source.1) >= SMOOTHED_IMAGE_SIDE
+        {
+            return ImageQuality::Medium;
+        }
+        if interpolate { ImageQuality::Medium } else { ImageQuality::Low }
+    }
+
     fn draw_image(&mut self, image_data: ImageData, alpha_data: Option<LumaData>) {
         let cur_transform = *self.ctx.transform();
         let (x_scale, y_scale) = {
@@ -1170,13 +1237,9 @@ impl Renderer {
             return;
         }
         let (source_width, source_height) = (image_data.width(), image_data.height());
-        let channels = match &image_data {
-            ImageData::Luma(_) => 1,
-            ImageData::Rgb(_) => 3,
-        };
-        let data_len = match &image_data {
-            ImageData::Luma(a) => a.data.len(),
-            ImageData::Rgb(a) => a.data.len(),
+        let (channels, data_len) = match &image_data {
+            ImageData::Luma(a) => (1, a.data.len()),
+            ImageData::Rgb(a) => (3, a.data.len()),
         };
         if source_byte_len(source_width, source_height, channels, MAX_IMAGE_PIXELS) != Some(data_len) {
             log::warn!("Image has invalid or over-limit source dimensions/data and was skipped");
@@ -1223,41 +1286,13 @@ impl Renderer {
                 alpha_data = Some(a);
             }
         }
-        let mut quality = if interpolate { ImageQuality::Medium } else { ImageQuality::Low };
         let has_alpha = alpha_data.is_some();
         let mut may_have_transparency = has_alpha || self.force_images_may_have_transparency();
-        let (new_width, new_height) =
-            match image_resampling_size(source_width, source_height, channels, data_len, x_scale, y_scale, MAX_IMAGE_PIXELS, interpolate) {
-                Some(target) => target,
-                None => {
-                    if image_byte_len(source_width, source_height, 4, MAX_IMAGE_PIXELS).is_none() {
-                        log::warn!("Image resampling exceeded its buffer limit and the original resolution cannot fit the backend; image skipped");
-                        return;
-                    }
-                    log::warn!("Image resampling exceeded its buffer limit; retaining the original resolution");
-                    (source_width, source_height)
-                }
-            };
-        // PdfCraft patch (#624): High is bicubic and would blend the nearest pre-resize of an image
-        // that did not request interpolation, so only interpolated glyph images are promoted.
-        if requested_resize && self.in_type3_glyph && interpolate {
-            quality = ImageQuality::High;
-        }
-        // PdfCraft patch: an image the size of a page scan is smoothed when drawn above its
-        // resolution, even without `/Interpolate`: bilinearly, as images that ask for it are.
-        // Scans rarely ask, and drawn nearest-neighbour each sample of a zoomed scan became a
-        // block, so the edges of its text were staircases. Bicubic looked the same on a zoomed
-        // 300 dpi scan and drew its tiles five times slower. Smaller images (icons, QR codes,
-        // pixel art) keep their hard pixels. A scan shrunk on one side and stretched on the other
-        // is smoothed too: the area shrink leaves the shrunk side at 1:1, where bilinear adds
-        // nothing, and the stretched side would otherwise be drawn nearest-neighbour.
-        if !interpolate
-            && !self.in_type3_glyph
-            && (x_scale > SMOOTHED_IMAGE_SCALE || y_scale > SMOOTHED_IMAGE_SCALE)
-            && source_width.min(source_height) >= SMOOTHED_IMAGE_SIDE
-        {
-            quality = ImageQuality::Medium;
-        }
+        let planned = image_resampling_size((source_width, source_height), channels, data_len, (x_scale, y_scale), MAX_IMAGE_PIXELS, interpolate);
+        let Some((new_width, new_height)) = planned.or_else(|| kept_size((source_width, source_height))) else {
+            return;
+        };
+        let quality = self.image_quality((source_width, source_height), (x_scale, y_scale), interpolate);
         // PdfCraft patch: an image that is shrunk (filtered or area-averaged), with its axes along
         // the device's (upright, mirrored or a quarter turn), lands on whole device pixels. It is
         // shrunk once to exactly its snapped device rectangle and drawn 1:1 from the snapped
@@ -1301,21 +1336,9 @@ impl Renderer {
             (None, ImageData::Luma(luma), None) => (luma.data, ImagePixelFormat::Luma),
             (None, ImageData::Rgb(rgb), None) => (rgb.data, ImagePixelFormat::Rgb),
             (None, image, Some(alpha)) => {
-                let Some(len) = source_byte_len(source_width, source_height, 4, MAX_IMAGE_PIXELS) else {
+                let Some(rgba) = with_alpha(&image, &alpha) else {
                     return;
                 };
-                let Some(mut rgba) = image_buffer(len) else {
-                    log::warn!("Image RGBA buffer could not be allocated and the image was skipped");
-                    return;
-                };
-                match image {
-                    ImageData::Luma(luma) => {
-                        rgba.extend(luma.data.iter().zip(alpha.data).flat_map(|(g, a)| [*g, *g, *g, a]));
-                    }
-                    ImageData::Rgb(rgb) => {
-                        rgba.extend(rgb.data.as_chunks::<3>().0.iter().zip(alpha.data).flat_map(|([r, g, b], a)| [*r, *g, *b, a]));
-                    }
-                }
                 (rgba, ImagePixelFormat::Rgba)
             }
         };
@@ -1331,7 +1354,7 @@ impl Renderer {
             }
             area_resize(data, (source_width, source_height), (new_width, new_height), format)
         } else if needs_resize {
-            self.resize_image_data(data, source_width, source_height, new_width, new_height, format, interpolate)
+            self.resize_image_data(data, (source_width, source_height), (new_width, new_height), format, interpolate)
         } else {
             (data, source_width, source_height)
         };
@@ -1343,49 +1366,22 @@ impl Renderer {
         let mut rgba_data = if matches!(format, ImagePixelFormat::Rgba) {
             data
         } else {
-            let Some(len) = image_byte_len(img_width, img_height, 4, MAX_IMAGE_PIXELS) else {
+            let Some(rgba) = opaque_rgba(&data, matches!(format, ImagePixelFormat::Rgb), (img_width, img_height)) else {
                 return;
             };
-            let Some(mut rgba) = image_buffer(len) else {
-                log::warn!("Image RGBA buffer could not be allocated and the image was skipped");
-                return;
-            };
-            match format {
-                ImagePixelFormat::Luma => rgba.extend(data.iter().flat_map(|g| [*g, *g, *g, 255])),
-                ImagePixelFormat::Rgb => rgba.extend(data.as_chunks::<3>().0.iter().flat_map(|[r, g, b]| [*r, *g, *b, 255])),
-                ImagePixelFormat::Rgba => {} // Handled above.
-            }
             rgba
         };
         if has_alpha && !premultiplied {
             premultiply_rgba(&mut rgba_data);
         }
-        // Type 3 glyphs get a transparent two-pixel frame for interpolation. Check the padded
-        // RGBA allocation and u16 dimensions too, before narrowing or growing either side.
+        // Type 3 glyphs get a transparent two-pixel frame for interpolation.
         if self.in_type3_glyph {
-            let (Some(width), Some(height)) = (img_width.checked_add(4), img_height.checked_add(4)) else {
+            let Some(framed) = framed_glyph(&rgba_data, (img_width, img_height)) else {
                 return;
             };
-            let Some(len) = image_byte_len(width, height, 4, MAX_IMAGE_PIXELS) else {
-                log::warn!("Image glyph padding exceeded its buffer limit and the image was skipped");
-                return;
-            };
-            let Some(mut padded) = image_buffer(len) else {
-                log::warn!("Image glyph padding could not be allocated and the image was skipped");
-                return;
-            };
-            let row_len = width as usize * 4; // Checked RGBA length above bounds every row.
-            padded.resize(row_len * 2, 0);
-            for row in rgba_data.chunks_exact(img_width as usize * 4) {
-                padded.extend([0; 8]);
-                padded.extend_from_slice(row);
-                padded.extend([0; 8]);
-            }
-            padded.resize(len, 0);
-            (img_width, img_height) = (width, height);
+            (rgba_data, img_width, img_height) = framed;
             additional_transform *= Affine::translate((-2.0, -2.0));
             may_have_transparency = true;
-            rgba_data = padded;
         }
         let pixmap = Pixmap::from_parts_with_opacity(bytemuck::cast_vec(rgba_data), img_width as u16, img_height as u16, may_have_transparency);
         // The snapped transform draws the raster 1:1, so it holds only if the shrink produced the
@@ -1531,7 +1527,7 @@ impl Renderer {
         halopdf_interpret::color::cmyk_to_srgb8(&tints, &mut rgb)?;
 
         let mut result = offscreen_pixmap(width, height, false);
-        for ((px, rgb), coverage) in result.data_mut().iter_mut().zip(rgb.chunks_exact(3)).zip(cmy.data()) {
+        for ((px, rgb), coverage) in result.data_mut().iter_mut().zip(rgb.as_chunks::<3>().0).zip(cmy.data()) {
             let a = u32::from(coverage.a);
             let premul = |v: u8| ((u32::from(v) * a + 127) / 255) as u8;
             *px = PremulRgba8 { r: premul(rgb[0]), g: premul(rgb[1]), b: premul(rgb[2]), a: coverage.a };
@@ -1575,7 +1571,6 @@ impl Renderer {
         bbox.intersect(Rect::new(0.0, 0.0, self.ctx.width() as f64, self.ctx.height() as f64))
     }
 
-    #[must_use]
     fn set_paint(&mut self, paint: &Paint<'_>, path: &BezPath, is_stroke: bool) -> PaintSetup {
         // PdfCraft patch (22): in a knockout erase pass every paint clears what is under its
         // shape (a transparent fill with `Compose::Copy`, weighted by coverage).
@@ -2531,8 +2526,8 @@ fn draw_soft_mask(mask: &SoftMask<'_>, settings: RenderSettings, width: u16, hei
 }
 
 /// Craft patch (CMYK masks): a luminosity mask whose group is DeviceCMYK. ISO 32000-2 §11.6.5.2
-/// takes the luminosity of the group's CMYK result, which §10.4.2.2 defines as `1 - min(1, 0.3c
-/// + 0.59m + 0.11y + k)`. Taken from the colors as drawn, through the CMYK profile, K 100%
+/// takes the luminosity of the group's CMYK result, which §10.4.2.2 defines as
+/// `1 - min(1, 0.3c + 0.59m + 0.11y + k)`. Taken from the colors as drawn, through the CMYK profile, K 100%
 /// would leave about a tenth of the masked object visible. So each process ink's plate of the
 /// group is drawn over the backdrop's film, and the formula is applied to the four tints.
 fn cmyk_luminosity(mask: &SoftMask<'_>, settings: &RenderSettings, width: u16, height: u16, preview: bool) -> Mask {
@@ -2823,7 +2818,7 @@ mod area_shrink_tests {
             for color in &colors {
                 let mut whole: Vec<u8> = match color {
                     ImageData::Luma(_) => gray.iter().zip(&alpha).flat_map(|(g, a)| [*g, *g, *g, *a]).collect(),
-                    ImageData::Rgb(_) => rgb.chunks_exact(3).zip(&alpha).flat_map(|(c, a)| [c[0], c[1], c[2], *a]).collect(),
+                    ImageData::Rgb(_) => rgb.as_chunks::<3>().0.iter().zip(&alpha).flat_map(|(c, a)| [c[0], c[1], c[2], *a]).collect(),
                 };
                 premultiply_rgba(&mut whole);
                 assert_eq!(
