@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use halopdf_cos::Document;
-use halopdf_edit::{text_blocks, text_lines};
+use halopdf_edit::{BlockStyle, text_blocks, text_lines};
 
-use crate::letters_stay::{Page, Print, ROWS, SIZE, TURNED, UPRIGHT, WRITERS, advance, differ, edited};
+use crate::letters_stay::{Page, Print, ROWS, SIZE, TURNED, UPRIGHT, WRITERS, Writer, advance, differ, edited};
 
 /// The words that aren't within `most` points of where the other page has them, along the baseline and across: where each is.
 fn apart(is: &[u8], wanted: &[u8], most: f64) -> Vec<([f64; 2], [f64; 2])> {
@@ -162,4 +162,138 @@ fn rows_of_a_centred_title_share_their_words_around_its_middle() {
         assert_eq!(is.iter().map(|(text, _)| *text).collect::<Vec<_>>(), wanted, "{writer:?}");
         assert!(is.iter().all(|(_, middle)| (middle - 300.0).abs() < 0.3), "{writer:?}: {is:?}");
     }
+}
+
+/// TeX has all paragraphs of a column in one text object. Those after the changed one are placed anew, which may change the last
+/// digits of where they are, and they are still no part of its draft.
+#[test]
+fn paragraphs_after_it_in_its_text_object_are_no_part_of_a_draft() {
+    let content = "BT /F1 9.96264 Tf 72.1371234567 700.2912345678 Td [(The)-333(committee)-287(met)-301(on)-333(Monday)-333(and)-333(read)-333(the)]TJ\n\
+        0 -11.9551681234 Td [(yearly)-333(report)-333(of)-333(its)-333(members.)]TJ\n\
+        14.9439612345 -17.9327512345 Td [(In)-333(the)-333(next)-333(paragraph)-333(nothing)-333(is)-333(changed)]TJ\n\
+        -14.9439612345 -11.9551681234 Td [(and)-333(it)-333(stays)-333(where)-333(it)-333(is.)]TJ ET\n";
+    let chars = "The committee met on Monday and read the yearly report of its members. In next paragraph nothing is changed stays where Tues ";
+    let bytes = Page::new(Writer::Latex).with_content(content, chars);
+    let doc = Document::open(Arc::new(bytes)).unwrap();
+    let blocks = text_blocks(&doc, 0).unwrap();
+    let at = blocks.iter().position(|b| b.editor_text.starts_with("The committee")).unwrap();
+    let next = blocks.iter().find(|b| b.editor_text.starts_with("In the next")).unwrap();
+    for (from, to) in [("Monday", "Tuesday"), ("committee met", "committee has met"), ("members", "many members")] {
+        let draft = blocks[at].editor_text.replacen(from, to, 1);
+        let layout = halopdf_edit::text::text_edit_layout(&doc, 0, at, &draft, &BlockStyle::default()).unwrap();
+        let rect = layout.draft_rect.unwrap();
+        assert!(!layout.over_text && rect[1] > next.rect[3] - 3.0, "{to}: {layout:?}, next {:?}", next.rect);
+        let rows = halopdf_edit::text::text_draft(&doc, 0, at, &draft, &BlockStyle::default()).unwrap().rows;
+        assert_eq!(rows.len(), 2, "{to}: its own rows, each with its letters");
+    }
+}
+
+/// macOS writes a character whose glyph would read as a radical in an operator of its own, in a sequence that says what it is.
+/// Rows with such characters are changed like others: the letters stay, the last word goes on in the next row, and the sequence
+/// of one that changes says what is there now.
+#[test]
+fn rows_whose_characters_are_said_beside_them_are_changed_in_place() {
+    // Each glyph is as wide as the size, and "\u{2F06}" is a radical that looks like the character.
+    let chars = "\u{672C}\u{62A5}\u{544A}\u{6C47}\u{603B}\u{2F06}\u{5E74}\u{5EA6}\u{3002}";
+    let code = |c: char| format!("{:02X}", 1 + chars.chars().position(|own| own == c).unwrap());
+    let shown = |x: f64, y: f64, text: &str| {
+        let mut out = String::new();
+        let mut pen = x;
+        for part in text.split_inclusive('\u{4E8C}').flat_map(|part| part.strip_suffix('\u{4E8C}').map_or(vec![part], |rest| vec![rest, "\u{4E8C}"]))
+        {
+            let said = part == "\u{4E8C}";
+            let codes: String = part.chars().map(|c| code(if said { '\u{2F06}' } else { c })).collect();
+            let show = format!("BT /F1 10 Tf {pen} {y} Td <{codes}> Tj ET");
+            out += &if said { format!("/Span << /ActualText <FEFF4E8C> >> BDC {show} EMC\n") } else { format!("{show}\n") };
+            pen += 10.0 * part.chars().count() as f64;
+        }
+        out
+    };
+    let rows = |rows: &[&str]| rows.iter().enumerate().map(|(i, row)| shown(60.0, 700.0 - 14.0 * i as f64, row)).collect::<String>();
+    let full = "\u{672C}\u{62A5}\u{544A}\u{6C47}\u{603B}\u{4E8C}\u{5E74}\u{5EA6}";
+    let was = [full, full, "\u{4E8C}\u{62A5}\u{544A}\u{3002}"];
+    let is = [
+        "\u{672C}\u{672C}\u{62A5}\u{544A}\u{6C47}\u{603B}\u{4E8C}\u{5E74}",
+        "\u{5EA6}\u{672C}\u{62A5}\u{544A}\u{6C47}\u{603B}\u{4E8C}\u{5E74}",
+        "\u{5EA6}\u{4E8C}\u{62A5}\u{544A}\u{3002}",
+    ];
+    let mut doc = crate::title_edits::page(&rows(&was).replace("/F1", "/T0"), &[("AAAAAA+HalopdfTstSong", chars)]);
+    let block = text_blocks(&doc, 0).unwrap()[0].clone();
+    assert_eq!(block.editor_text, was.join("\n"));
+    halopdf_edit::rewrite_block(&mut doc, 0, 0, Some(&format!("\u{672C}{}", block.editor_text)), &BlockStyle::default()).unwrap();
+    let after = text_blocks(&doc, 0).unwrap();
+    assert_eq!(after[0].editor_text, is.join("\n"), "the last character of a row goes on in the next");
+    let printed = crate::title_edits::page(&rows(&is).replace("/F1", "/T0"), &[("AAAAAA+HalopdfTstSong", chars)]);
+    let places = |doc: &Document| {
+        text_lines(doc, 0).unwrap().iter().flat_map(|l| l.ink.clone()).fold(Vec::new(), |mut out: Vec<[f64; 4]>, ink| {
+            match out.last_mut().filter(|last| (last[2] - ink[0]).abs() < 0.01 && (last[1] - ink[1]).abs() < 0.01) {
+                Some(last) => last[2] = ink[2],
+                None => out.push(ink),
+            }
+            out
+        })
+    };
+    assert_eq!(places(&doc), places(&printed), "as if it had been printed so");
+    // One that is said beside it goes, and nothing says any more that it is there.
+    let draft = after[0].editor_text.replacen('\u{4E8C}', "", 1);
+    halopdf_edit::rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+    assert_eq!(text_blocks(&doc, 0).unwrap()[0].editor_text.replace('\n', ""), draft.replace('\n', ""));
+
+    // Pieces a little apart, as beside Latin letters, still are after a change behind them.
+    let apart = rows(&was).replace(" 700 Td", " 700 Td 1.5 0 Td").replace("1.5 0 Td <06>", "0.7 0 Td <06>");
+    let page = || crate::title_edits::page(&apart.replace("/F1", "/T0"), &[("AAAAAA+HalopdfTstSong", chars)]);
+    let inks =
+        |doc: &Document| -> Vec<[f64; 4]> { text_lines(doc, 0).unwrap().iter().filter(|l| l.rect[1] > 695.0).flat_map(|l| l.ink.clone()).collect() };
+    let (before, mut doc) = (inks(&page()), page());
+    let own = text_blocks(&doc, 0).unwrap()[0].editor_text.clone();
+    let shorter = own.replacen("\u{5E74}\u{5EA6}\n", "\u{5E74}\n", 1);
+    assert_ne!(own, shorter);
+    halopdf_edit::rewrite_block(&mut doc, 0, 0, Some(&shorter), &BlockStyle::default()).unwrap();
+    let after = inks(&doc);
+    let kept =
+        before.iter().take(before.len() - 1).filter(|ink| !after.iter().any(|now| now.iter().zip(*ink).all(|(a, b)| (a - b).abs() < 0.01))).count();
+    assert_eq!(kept, 0, "{before:?} {after:?}");
+}
+
+/// A row typed below a paragraph leaves all rows above it as they were, with their kerning and their gaps, and what comes after
+/// it in the page where it is.
+#[test]
+fn a_row_put_in_below_leaves_the_rows_above_as_they_are() {
+    for writer in WRITERS {
+        let rows = [ROWS[0], ROWS[1], "to its end."];
+        let bytes = Page::new(writer).show(&rows);
+        let mut doc = Document::open(Arc::new(bytes.clone())).unwrap();
+        let block = text_blocks(&doc, 0).unwrap()[0].clone();
+        halopdf_edit::rewrite_block(&mut doc, 0, 0, Some(&format!("{}\nand more.", block.editor_text)), &BlockStyle::default()).unwrap();
+        let saved = halopdf_cos::write_full(&doc, &halopdf_cos::SaveOptions::default()).unwrap();
+        let text =
+            text_blocks(&Document::open(Arc::new(saved.clone())).unwrap(), 0).unwrap().iter().map(|b| b.editor_text.clone()).collect::<Vec<_>>();
+        assert_eq!(text, [format!("{}\nand more.", block.editor_text)], "{writer:?}");
+        let (was, is) = (Print::of(bytes), Print::of(saved));
+        for row in 0..rows.len() {
+            let whole = (0.0, 600.0, row as f64);
+            assert_eq!(differ(&was.part(whole, UPRIGHT), &is.part(whole, UPRIGHT), 0), 0, "{writer:?}: pixels of row {row}");
+        }
+    }
+}
+
+/// macOS sets a list with tabs: a space whose sequence says that it is one. A row put in below a row of the list leaves its tabs
+/// as they are, and the row can be parted, which was refused for a character the font has no glyph for.
+#[test]
+fn a_list_set_with_tabs_can_get_a_row() {
+    let show = |x: f64, codes: &str| format!("BT /T0 12 Tf {x} 700 Td <{codes}> Tj ET");
+    let tab = |x: f64| format!("/Span << /ActualText (\\011) >> BDC {} EMC", show(x, "01"));
+    let content = [tab(60.0), show(72.0, "02"), tab(84.0), show(102.0, "03040506")].join("\n");
+    let list = || crate::title_edits::page(&content, &[("AAAAAA+HalopdfTstSong", " \u{2022}\u{5B8C}\u{5584}\u{6807}\u{8BC6}")]);
+    let own = text_blocks(&list(), 0).unwrap()[0].editor_text.clone();
+    assert!(own.contains('\t') && own.ends_with("\u{5B8C}\u{5584}\u{6807}\u{8BC6}"), "{own:?}");
+    let rows = |draft: &str| -> Vec<String> {
+        let mut doc = list();
+        halopdf_edit::rewrite_block(&mut doc, 0, 0, Some(draft), &BlockStyle::default()).unwrap();
+        text_blocks(&doc, 0).unwrap().iter().flat_map(|b| b.editor_text.split('\n').map(str::to_owned).collect::<Vec<_>>()).collect()
+    };
+    assert_eq!(rows(&format!("{own}\n\u{5B8C}\u{5584}")), [own.clone(), "\u{5B8C}\u{5584}".to_owned()]);
+    let parted = rows(&own.replace('\u{6807}', "\n\u{6807}"));
+    assert_eq!(parted.len(), 2, "{parted:?}");
+    assert!(parted[0].contains('\u{2022}') && parted[0].ends_with("\u{5B8C}\u{5584}") && parted[1] == "\u{6807}\u{8BC6}", "{parted:?}");
 }

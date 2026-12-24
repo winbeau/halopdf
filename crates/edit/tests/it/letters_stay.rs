@@ -271,13 +271,18 @@ impl Page<'_> {
             });
         }
         content.push_str(if self.writer == Writer::Latex { "ET\nQ" } else { "Q" });
+        self.with_content(&content, &chars)
+    }
+
+    /// A page that `content` draws, whose font has `chars`.
+    pub(super) fn with_content(&self, content: &str, chars: &str) -> Vec<u8> {
         let mut objects = vec![
             b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
             b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
             stream("", content.as_bytes()),
         ];
-        objects.extend(font_objects(self.writer, self.font, &chars));
+        objects.extend(font_objects(self.writer, self.font, chars));
         let (mut out, mut offsets) = (b"%PDF-1.7\n".to_vec(), Vec::new());
         for (i, body) in objects.iter().enumerate() {
             offsets.push(out.len());
