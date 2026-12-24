@@ -43,29 +43,15 @@ craft-web-api = { workspace = true, optional = true }
 craft-web-host = { workspace = true, optional = true }
 craft-window = { workspace = true, optional = true }
 craft-ui = { workspace = true, optional = true }
-craft-codepage = { workspace = true, optional = true }
-craft-csv = { workspace = true, optional = true }
-craft-docx = { workspace = true, optional = true }
-craft-drawingml = { workspace = true, optional = true }
-craft-flow = { workspace = true, optional = true }
-craft-html = { workspace = true, optional = true }
-craft-markdown = { workspace = true, optional = true }
-craft-math = { workspace = true, optional = true }
 craft-metadata = { workspace = true, optional = true }
-craft-opc = { workspace = true, optional = true }
 craft-pkcs7 = { workspace = true, optional = true }
-craft-pptx = { workspace = true, optional = true }
-craft-rtf = { workspace = true, optional = true }
 craft-stream-codecs = { workspace = true, optional = true }
 craft-svg = { workspace = true, optional = true }
 craft-tiff = { workspace = true, optional = true }
 craft-tracked = { workspace = true, optional = true }
-craft-wordmodel = { workspace = true, optional = true }
-craft-xml = { workspace = true, optional = true }
 craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
 craft-dds = { workspace = true, optional = true }
-craft-xfdf = { workspace = true, optional = true }
 craft-browse = { workspace = true, optional = true }
 
 [features]
@@ -119,11 +105,7 @@ browse = ["dep:craft-browse"]
 
 cms = ["dep:craft-cms"]
 
-codepage = ["dep:craft-codepage"]
-
 color-ui = ["dep:craft-color-ui", "settings"]
-
-csv = ["dep:craft-csv"]
 
 dds = ["dep:craft-dds"]
 dds-parallel = ["dds", "craft-dds/parallel"]
@@ -132,13 +114,7 @@ dialogs = ["dep:craft-dialogs", "browse"] # native only: rfd's folder picker and
 
 docpath = ["dep:craft-docpath"]
 
-docx = ["dep:craft-docx"]
-
 draw = ["dep:craft-draw", "keymap"]
-
-drawingml = ["dep:craft-drawingml"]
-
-flow = ["dep:craft-flow"]
 
 font-catalog = ["dep:craft-font-catalog"]
 font-catalog-system = ["font-catalog", "craft-font-catalog/system"]
@@ -147,8 +123,6 @@ font-manager = ["dep:craft-font-manager"]
 
 font-store = ["dep:craft-font-store"]
 font-store-bundled-index = ["font-store", "craft-font-store/bundled-index"]
-
-html = ["dep:craft-html"]
 
 i18n-collate = ["craft-i18n/collate"]
 
@@ -162,16 +136,9 @@ jpeg = ["dep:craft-jpeg"]
 keymap = ["dep:craft-keymap"]
 keymap-egui = ["keymap", "craft-keymap/egui"]
 
-markdown = ["dep:craft-markdown"]
-
-math = ["dep:craft-math"]
-
 menu = ["dep:craft-menu"]
 
 metadata = ["dep:craft-metadata"]
-
-opc = ["dep:craft-opc"]
-opc-test-support = ["opc", "craft-opc/test-support"]
 
 pages = ["dep:craft-pages", "keymap"]
 
@@ -198,16 +165,11 @@ platform-screen = ["platform", "craft-platform/screen"]
 platform-testing = ["platform", "craft-platform/testing"]
 platform-usage = ["platform", "craft-platform/usage"]
 
-pptx = ["dep:craft-pptx"]
-
 print = ["dep:craft-print"]
 
 quit = ["dep:craft-quit"]
 
 review = ["dep:craft-review", "keymap"]
-
-rtf = ["dep:craft-rtf"]
-rtf-doc = ["rtf", "craft-rtf/doc"]
 
 settings = ["dep:craft-settings"]
 settings-testing = ["settings", "craft-settings/testing"]
@@ -239,12 +201,4 @@ web-host = ["dep:craft-web-host"]
 window = ["dep:craft-window"]
 window-appkit = ["window", "craft-window/appkit"]
 
-wordmodel = ["dep:craft-wordmodel"]
-wordmodel-test-support = ["wordmodel", "craft-wordmodel/test-support"]
-
-xfdf = ["dep:craft-xfdf"]
-
-xml = ["dep:craft-xml"]
-
 zip = ["dep:craft-zip"]
-zip-test-support = ["zip", "craft-zip/test-support"]
