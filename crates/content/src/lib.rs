@@ -8,7 +8,6 @@
 //! content with ("the renderer" below).
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 use halopdf_cos::{Dict, Lexer, Object, PdfString, serialize};
 
@@ -655,6 +654,11 @@ impl Pieces {
     /// How many pieces there are.
     pub fn len(&self) -> usize {
         self.ends.len()
+    }
+
+    /// Whether there are none.
+    pub fn is_empty(&self) -> bool {
+        self.ends.is_empty()
     }
 
     /// Parse the pieces as one stream.
