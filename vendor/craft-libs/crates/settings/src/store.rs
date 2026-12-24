@@ -10,7 +10,7 @@ use toml_edit::DocumentMut;
 
 use crate::Settings;
 use crate::document::{self, merge_changes, merge_into, set_schema_version};
-use crate::error::{LoadReport, ReadOnlyReason, SaveStatus, SettingsError, Source, TickResult};
+use crate::error::{LoadReport, ReadOnlyReason, SettingsError, Source};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::files::DiskFiles;
 #[cfg(target_arch = "wasm32")]
@@ -21,19 +21,11 @@ use crate::paths::{self, Location, Portable, Probe};
 
 mod sections;
 
-pub use sections::SharedSettings;
-
 /// The settings file name.
 pub const CONFIG_FILE: &str = "config.toml";
 
 /// How long after the last change a save is attempted.
 pub const DEFAULT_DEBOUNCE: Duration = Duration::from_millis(500);
-
-/// First retry delay after a failed save; each failure doubles it, up to [`MAX_RETRY_DELAY`].
-pub const FIRST_RETRY_DELAY: Duration = Duration::from_secs(1);
-
-/// Longest wait between retries.
-pub const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 
 /// What a load does with a `config.toml` that is not TOML.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -142,16 +134,6 @@ impl<T: Settings> std::fmt::Debug for SettingsStore<T> {
 }
 
 impl<T: Settings> SettingsStore<T> {
-    /// Opens the store for `location`. Never fails: problems come back in the report.
-    pub fn open(location: Location) -> (Self, LoadReport) {
-        Self::open_with(OpenOptions::new(location))
-    }
-
-    /// Opens a store in `dir`, for settings that travel with a folder such as a library.
-    pub fn open_at(dir: impl Into<PathBuf>) -> (Self, LoadReport) {
-        Self::open(Location::Dir(dir.into()))
-    }
-
     /// Opens the store with full options.
     pub fn open_with(options: OpenOptions<T>) -> (Self, LoadReport) {
         let portable = Portable { markers: T::PORTABLE_MARKERS, dir: T::PORTABLE_DIR };
@@ -173,22 +155,6 @@ impl<T: Settings> SettingsStore<T> {
         }
         store.load(&path, &options.legacy, Damaged::MoveAside, &mut report);
         (store, report)
-    }
-
-    /// The settings [`open_with`](Self::open_with) would load from `options`, read without opening a store: for a
-    /// second process, or a read before the application's store opens. It takes the same load path, and touches
-    /// nothing on disk: no folder is created, none is probed by writing (a portable folder that its permissions show as read-only falls back to the platform
-    /// folder, as in `open_with`), a
-    /// damaged `config.toml` reads as defaults and stays where it is, and with no `config.toml` the legacy files are
-    /// imported in memory only.
-    pub fn read(options: &OpenOptions<T>) -> (T, LoadReport) {
-        let portable = Portable { markers: T::PORTABLE_MARKERS, dir: T::PORTABLE_DIR };
-        let resolved = paths::resolve_unprobed(T::APP_ID, T::FOLDER_NAME, &portable, &options.location, &options.probe);
-        let (mut store, mut report) = Self::unloaded(resolved, options.files.clone(), options.debounce);
-        if let Some(path) = store.path.clone() {
-            store.load(&path, &options.legacy, Damaged::Leave, &mut report);
-        }
-        (std::mem::take(&mut store.value), report)
     }
 
     /// A store at `resolved` holding the defaults, before anything is read.
@@ -226,47 +192,9 @@ impl<T: Settings> SettingsStore<T> {
         (store, report)
     }
 
-    /// The configuration folder; `None` when the store is in memory only.
-    pub fn dir(&self) -> Option<&Path> {
-        self.dir.as_deref()
-    }
-
-    /// The `config.toml` path; `None` when the store is in memory only.
-    pub fn path(&self) -> Option<&Path> {
-        self.path.as_deref()
-    }
-
-    /// True when the store reads and writes a file; false when it is in memory only.
-    pub fn is_persistent(&self) -> bool {
-        self.path.is_some()
-    }
-
     /// The current settings. In memory; cheap to call every frame.
     pub fn get(&self) -> &T {
         &self.value
-    }
-
-    /// True when the store will not write the file; the load report says why.
-    pub fn is_read_only(&self) -> bool {
-        self.read_only.is_some()
-    }
-
-    /// Damaged `config.toml` files found and moved aside while saving (someone broke the file
-    /// while the app was running). Drains the list; show these to the user like
-    /// [`LoadReport::broken_moved_to`].
-    pub fn take_moved_aside(&mut self) -> Vec<PathBuf> {
-        std::mem::take(&mut self.moved_aside)
-    }
-
-    /// True once a save merged another instance's changes into [`SettingsStore::get`]; drains
-    /// the flag. Apply the new value where it shows (for a preferences window, `reload` it).
-    pub fn take_merged_change(&mut self) -> bool {
-        std::mem::take(&mut self.merged_change)
-    }
-
-    /// True when changes are waiting to be saved.
-    pub fn is_dirty(&self) -> bool {
-        self.dirty
     }
 
     /// Changes the settings. Returns true, and schedules a save, only if the value changed.
@@ -284,62 +212,6 @@ impl<T: Settings> SettingsStore<T> {
         self.value = value;
         self.mark_changed(Instant::now());
         true
-    }
-
-    /// Changes the settings as loaded rather than as edited: for values that come from another file
-    /// this process reads (a custom dictionary's words), not from the user. The change applies to the
-    /// value and to the merge base alike, so it schedules no save, leaves [`SettingsStore::is_dirty`]
-    /// as it was, and a later save does not count it as this store's change: another instance's edit
-    /// of the same keys is kept. Returns true only if the value changed.
-    pub fn update_loaded(&mut self, f: impl FnOnce(&mut T)) -> bool {
-        let mut next = self.value.clone();
-        f(&mut next);
-        if next == self.value {
-            return false;
-        }
-        // Only the keys this change touched move in the base; a pending edit of other keys stays ours.
-        if let (Some(before), Some(after)) = (value_document(&self.value), value_document(&next)) {
-            merge_changes::<T>(&before, &after, &mut self.base);
-        }
-        self.value = next;
-        true
-    }
-
-    /// Like [`SettingsStore::update`] with an explicit clock, for tests.
-    pub fn update_at(&mut self, now: Instant, f: impl FnOnce(&mut T)) -> bool {
-        let mut next = self.value.clone();
-        f(&mut next);
-        if next == self.value {
-            return false;
-        }
-        self.value = next;
-        self.mark_changed(now);
-        true
-    }
-
-    /// Saves pending changes once the debounce or retry delay has passed. Call every frame
-    /// and again at `next_deadline`, so an idle application still saves.
-    pub fn tick(&mut self, now: Instant) -> TickResult {
-        if !self.dirty || self.read_only.is_some() {
-            return TickResult { status: SaveStatus::Idle, next_deadline: None };
-        }
-        let due = match (self.retry_at, self.last_change) {
-            (Some(retry), _) => retry,
-            (None, Some(changed)) => changed + self.debounce,
-            (None, None) => now,
-        };
-        if now < due {
-            return TickResult { status: SaveStatus::Pending, next_deadline: Some(due) };
-        }
-        match self.save() {
-            Ok(()) => TickResult { status: SaveStatus::Saved, next_deadline: None },
-            Err(e) => {
-                self.failures = self.failures.saturating_add(1);
-                let delay = retry_delay(self.failures);
-                self.retry_at = Some(now + delay);
-                TickResult { status: SaveStatus::Failed(e), next_deadline: Some(now + delay) }
-            }
-        }
     }
 
     /// Saves now. Writes the file even when nothing changed if it does not exist yet, so users
@@ -544,17 +416,4 @@ fn default_document<T: Settings>() -> DocumentMut {
     // Defaults that don't serialize leave the base empty, which makes every key ours.
     let _ = merge_into(&mut doc, &T::default());
     doc
-}
-
-/// `value` serialised as a fresh document; `None` when it does not serialise.
-fn value_document<T: Settings>(value: &T) -> Option<DocumentMut> {
-    let mut doc = document::new_document(T::SCHEMA_VERSION);
-    merge_into(&mut doc, value).ok()?;
-    Some(doc)
-}
-
-/// Exponential backoff: 1 s, 2 s, 4 s, … capped at [`MAX_RETRY_DELAY`].
-pub fn retry_delay(failures: u32) -> Duration {
-    let exp = failures.saturating_sub(1).min(16);
-    (FIRST_RETRY_DELAY * 2u32.saturating_pow(exp)).min(MAX_RETRY_DELAY)
 }

@@ -25,21 +25,6 @@ pub fn on_menu_event(ctx: &Context, id: &str) -> bool {
     true
 }
 
-/// Holds a window close while the app asks about unsaved documents. Call in `logic` when the
-/// root window was asked to close and `unsaved` documents exist: it sends `CancelClose` and
-/// returns `true`, and the app starts a [`CloseGuard`] for [`CloseScope::Quit`]. Without unsaved
-/// documents it returns `false` and the close goes on.
-// pc: crates/ui-egui/src/dialogs/discard_ui.rs:124 `guard_window_close`.
-#[cfg(feature = "ui")]
-pub fn intercept_close(ctx: &Context, unsaved: bool) -> bool {
-    if !unsaved || ctx.viewport_id() != ViewportId::ROOT || !ctx.input(|i| i.viewport().close_requested()) {
-        return false;
-    }
-    ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-    ctx.send_viewport_cmd(ViewportCommand::Focus);
-    true
-}
-
 /// What the user set out to do; it decides the question's wording and what Cancel stops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CloseScope {
@@ -116,12 +101,6 @@ impl<D: Clone + PartialEq> CloseGuard<D> {
         self.pending.front()
     }
 
-    /// How many documents still wait, the current one included; the prompt shows "Apply to All"
-    /// when it is more than one.
-    pub fn remaining(&self) -> usize {
-        self.pending.len()
-    }
-
     /// The user answered for the current document.
     // pc: crates/ui-egui/src/dialogs/discard_ui.rs:343 `apply` and :149 `advance`.
     pub fn answer(&mut self, answer: CloseAnswer) -> GuardStep<D> {
@@ -176,34 +155,6 @@ impl<D: Clone + PartialEq> CloseGuard<D> {
     // pc: crates/ui-egui/src/dialogs/discard_ui.rs:210 `save` (the `false` branch).
     pub fn save_failed(&mut self) -> GuardStep<D> {
         self.cancel()
-    }
-
-    /// The save failed for real: the saving document returns to the front of the pending ones,
-    /// the apply-to-all answer clears, and the guard asks about that document again.
-    pub fn retry_after_failure(&mut self) -> GuardStep<D> {
-        let Some(doc) = self.saving.take() else { return self.cancel() };
-        // A save keeps its document at the front until `saved`; only a document forgotten while
-        // the save ran needs putting back.
-        if self.pending.front() != Some(&doc) {
-            self.pending.push_front(doc.clone());
-        }
-        self.apply_to_all = None;
-        GuardStep::Ask(doc)
-    }
-
-    /// A document closed elsewhere while the guard ran (a script): it is no longer asked about.
-    pub fn forget(&mut self, doc: &D) {
-        self.pending.retain(|d| d != doc);
-    }
-
-    /// Whether no document is left to ask about or save, or the operation was cancelled.
-    pub fn is_finished(&self) -> bool {
-        self.cancelled || (self.pending.is_empty() && self.saving.is_none())
-    }
-
-    /// Whether the operation was cancelled.
-    pub fn is_cancelled(&self) -> bool {
-        self.cancelled
     }
 
     /// Ends the operation; the documents not yet answered stay open.

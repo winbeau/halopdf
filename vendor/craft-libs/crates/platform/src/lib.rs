@@ -33,7 +33,6 @@ pub mod open;
 mod open_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod owner_only;
-pub mod pacing;
 #[cfg(all(feature = "appearance", unix, not(target_os = "macos"), not(target_arch = "wasm32")))]
 mod process;
 #[cfg(feature = "screen")]
@@ -49,7 +48,7 @@ pub mod watch;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod watch_tests;
 
-pub use message::{PlatformText, texts};
+pub use message::PlatformText;
 
 #[cfg(test)]
 extern crate self as craft_platform;

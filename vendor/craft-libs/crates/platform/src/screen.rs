@@ -71,11 +71,6 @@ impl CaptureHandle {
             Err(TryRecvError::Disconnected) => Some(Err(ScreenError::Failed("the capture thread ended without a result".into()))),
         }
     }
-
-    /// Stops a capture that has not finished; a later `try_take` gives `Cancelled`.
-    pub fn cancel(&self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
 }
 
 impl Drop for CaptureHandle {

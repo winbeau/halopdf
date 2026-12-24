@@ -30,6 +30,4 @@
 pub mod legacy;
 mod store;
 
-#[cfg(not(target_arch = "wasm32"))]
-pub use store::write_pending;
-pub use store::{FILE_NAME, MAIN, Pending, ReadOnly, SCHEMA_VERSION, Store};
+pub use store::{MAIN, Store};

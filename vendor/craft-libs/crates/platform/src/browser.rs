@@ -22,14 +22,6 @@ pub struct PreparedDownload {
     url: Option<String>,
 }
 impl PreparedDownload {
-    /// Prepare an owned Blob and hidden link using the caller's bytes, MIME and filename.
-    /// No download is requested until [`Self::click`]; browser setup failures return an error.
-    pub fn bytes(name: &str, mime: &str, bytes: &[u8]) -> Result<Self, JsValue> {
-        let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
-        let options = BlobPropertyBag::new();
-        options.set_type(mime);
-        Self::blob(name, &Blob::new_with_u8_array_sequence_and_options(&parts, &options)?)
-    }
     /// Prepare a hidden link and owned object URL for an existing Blob.
     /// Blank filenames, missing browser DOM and setup failures return an error.
     pub fn blob(name: &str, blob: &Blob) -> Result<Self, JsValue> {

@@ -5,7 +5,7 @@
 //! spacing (`{n} Mo`, `{n} %`). They are looked up with [`I18n::get`], never the plain row: a
 //! plain `B` row means bold. A byte count in words is the `@plural` row `{n} byte|{n} bytes`.
 
-use crate::{Counted, Format, I18n, Lang, Word, Words, fmt, ltr};
+use crate::{Counted, Format, Word, Words, fmt, ltr};
 
 /// The context unit rows are in.
 const CONTEXT: &str = "unit";
@@ -65,49 +65,11 @@ impl FileSize {
         largest: SizeUnit::Tera,
         byte_symbol: false,
     };
-    /// Steps of 1024 named KiB, MiB, GiB and TiB.
-    pub const IEC: FileSize = FileSize { iec: true, ..FileSize::BINARY };
-    /// Steps of 1000 named KB, MB, GB and TB, as macOS shows sizes and as download and disk sizes
-    /// are sold.
-    pub const DECIMAL: FileSize = FileSize { step: 1000, ..FileSize::BINARY };
-
-    /// `n` digits after the decimal point in every unit above bytes.
-    pub const fn decimals(mut self, n: u8) -> FileSize {
-        self.decimals = [0, n, n, n, n];
-        self
-    }
-
-    /// `n` digits after the decimal point in `unit` (`0` for whole kilobytes, `2` for gigabytes).
-    pub const fn unit_decimals(mut self, unit: SizeUnit, n: u8) -> FileSize {
-        if !matches!(unit, SizeUnit::Byte) {
-            self.decimals[unit as usize] = n;
-        }
-        self
-    }
-
-    /// No decimals from `n` of a unit up: `whole_from(10)` writes `9.5 MB` and `12 MB`. `0`, the
-    /// default, keeps them.
-    pub const fn whole_from(mut self, n: u32) -> FileSize {
-        self.whole_from = n;
-        self
-    }
 
     /// The smallest unit shown. Sizes below it are written in it, rounded up, so a file that
     /// isn't empty never reads `0 KB`.
     pub const fn smallest(mut self, unit: SizeUnit) -> FileSize {
         self.smallest = unit;
-        self
-    }
-
-    /// The largest unit shown; larger sizes are counted in it (`2048 GB`).
-    pub const fn largest(mut self, unit: SizeUnit) -> FileSize {
-        self.largest = unit;
-        self
-    }
-
-    /// Bytes as the symbol `B` (`512 B`) instead of words (`512 bytes`).
-    pub const fn byte_symbol(mut self) -> FileSize {
-        self.byte_symbol = true;
         self
     }
 
@@ -190,29 +152,5 @@ impl FileSize {
             return count(bytes);
         }
         fmt(&unit_row(self.template(unit)), &[("n", &ltr(&format.number(n, decimals)))])
-    }
-}
-
-impl I18n {
-    /// `bytes` as a file size in `lang`, written the way `style` says (`1.5 MB`, `512 bytes`), the
-    /// number as [`I18n::format`] writes it (`1,5 Mo`).
-    pub fn file_size(&self, lang: Lang, bytes: u64, style: FileSize) -> String {
-        style.render(
-            bytes,
-            &self.format(),
-            |template| self.get(lang, CONTEXT, template).unwrap_or(template).to_owned(),
-            |n| self.trn(lang, n, "{n} byte", "{n} bytes"),
-        )
-    }
-
-    /// `value` with `decimals` digits after the decimal separator in the unit template `unit`, an
-    /// English catalog key with the number as `{n}` (`{n} px`, `{n} dB`), the number as
-    /// [`I18n::format`] writes it. Percentages are [`crate::Format::percent`].
-    pub fn measure(&self, lang: Lang, value: f64, decimals: usize, unit: &str) -> String {
-        self.unit_text(lang, unit, &self.format().number(value, decimals))
-    }
-
-    fn unit_text(&self, lang: Lang, template: &str, n: &str) -> String {
-        fmt(self.get(lang, CONTEXT, template).unwrap_or(template), &[("n", &ltr(n))])
     }
 }

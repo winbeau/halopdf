@@ -5,7 +5,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock, Weak};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use crate::scan::{self, Face, FaceInfo, Source, norm, style_italic, style_weight, style_width};
 use crate::{FontEnv, Os, font_dirs, font_store_dir};
@@ -343,32 +343,6 @@ impl History {
     }
 }
 
-/// The families lookups find differently since a generation ([`Catalog::changes_since`]): what
-/// an app re-resolves to know which documents to lay out again. Each list is sorted ignoring
-/// case.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Changes {
-    /// The generation these changes lead to: pass it to the next call.
-    pub generation: u64,
-    /// The catalog no longer knows what changed since then: re-resolve every family, and the
-    /// lists are empty.
-    pub full: bool,
-    /// Families found now that weren't.
-    pub added: Vec<String>,
-    /// Families that were found and aren't any more.
-    pub removed: Vec<String>,
-    /// Families found before and now whose faces changed: a style installed or removed, a file
-    /// replaced, a face added over an installed one.
-    pub changed: Vec<String>,
-}
-
-impl Changes {
-    /// Nothing changed.
-    pub fn is_empty(&self) -> bool {
-        !self.full && self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty()
-    }
-}
-
 /// A style name as compared: normalized, with no style meaning `Regular`.
 fn style_key(style: &str) -> String {
     let ns = norm(style);
@@ -504,24 +478,12 @@ impl Catalog {
         self
     }
 
-    /// The app's own font folders (its Fonts folder, Office's, folders the user picked), read
-    /// with their subfolders from the next scan on. A change shows in
-    /// [`Catalog::installed_fonts_changed`].
-    pub fn set_app_dirs(&self, dirs: Vec<PathBuf>) {
-        self.write_config().app_dirs = dirs;
-    }
-
     fn write_config(&self) -> std::sync::RwLockWriteGuard<'_, Config> {
         self.config.write().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn read_config(&self) -> std::sync::RwLockReadGuard<'_, Config> {
         self.config.read().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// The environment the catalog was made for.
-    pub fn env(&self) -> &FontEnv {
-        &self.env
     }
 
     /// Start the first scan on a background thread, so the first lookup doesn't wait for all of
@@ -562,81 +524,6 @@ impl Catalog {
         self.ready.get().is_some()
     }
 
-    /// Scan again, for fonts installed or removed since; only new and changed files are read.
-    /// Families loaded before load again on their next [`Catalog::load_family`]. Returns the
-    /// number of faces cataloged.
-    pub fn rescan(&self) -> usize {
-        let mut first = false;
-        self.ready.get_or_init(|| {
-            first = true;
-            self.scan_now(false);
-        });
-        if !first {
-            self.scan_now(true);
-        }
-        self.snapshot().faces.len()
-    }
-
-    /// [`Catalog::rescan`] when [`Catalog::installed_fonts_changed`] says so, for an app to call
-    /// when its window is activated. Returns whether it rescanned.
-    pub fn rescan_if_changed(&self) -> bool {
-        let changed = self.installed_fonts_changed();
-        if changed {
-            self.rescan();
-        }
-        changed
-    }
-
-    /// Whether fonts were installed or removed since the last scan: a folder the scan read (or
-    /// the folder of a file the font service named) changed, a missing one appeared, the app's
-    /// folders changed, or on Windows the registry's font list changed. It looks at folders,
-    /// not files, so it costs far less than a scan. `false` before the first scan.
-    ///
-    /// Fonts a font service registers from a folder no scan has seen are found by the next
-    /// [`Catalog::rescan`] only.
-    pub fn installed_fonts_changed(&self) -> bool {
-        if !self.is_ready() {
-            return false;
-        }
-        let stamp = lock(&self.stamp);
-        if stamp.app_dirs != self.read_config().app_dirs {
-            return true;
-        }
-        if stamp.dirs.iter().any(|(p, t)| modified(p) != *t) {
-            return true;
-        }
-        self.read_config().font_service && self.env.os == Os::Windows && stamp.registered != crate::registry::registered_font_files()
-    }
-
-    /// Whether the font store's folders ([`font_store_dir`]) changed since the last scan: the
-    /// suite's font store installed or removed a font. It reads only the store's folders, so it
-    /// costs far less than [`Catalog::installed_fonts_changed`] and can be polled often.
-    /// `false` before the first scan.
-    pub fn store_changed(&self) -> bool {
-        self.is_ready() && lock(&self.stamp).store_dirs.iter().any(|(p, t)| modified(p) != *t)
-    }
-
-    /// Poll for installed and removed fonts every `interval` on a background thread: when
-    /// [`Catalog::installed_fonts_changed`], rescan and call `on_change`. Stops when the returned
-    /// [`Watch`] or the catalog is dropped.
-    pub fn watch(self: &Arc<Self>, interval: Duration, on_change: impl Fn(&Catalog) + Send + 'static) -> Watch {
-        let stop = Arc::new(AtomicBool::new(false));
-        let (me, flag) = (Arc::downgrade(self), Arc::clone(&stop));
-        let _ = std::thread::Builder::new().name("font-catalog-watch".into()).spawn(move || {
-            loop {
-                std::thread::sleep(interval);
-                if flag.load(Ordering::Relaxed) {
-                    return;
-                }
-                let Some(catalog) = me.upgrade() else { return };
-                if catalog.rescan_if_changed() {
-                    on_change(&catalog);
-                }
-            }
-        });
-        Watch { stop }
-    }
-
     /// The catalog's identity: unique among the catalogs of the process, fixed at construction. Clones of the `Arc`
     /// share it. A holder of derived data keys it by the id and the [`generation`](Catalog::generation), which counts
     /// changes of this catalog only.
@@ -647,43 +534,6 @@ impl Catalog {
     /// Counts the catalog's changes: each scan, and each face added or removed.
     pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::Acquire)
-    }
-
-    /// What changed since `generation` (a value of [`Catalog::generation`]): the families added,
-    /// removed and changed, so an app re-resolves only the names those affect and lays out only
-    /// the documents that use them. Take the generation before resolving a document's fonts, so a
-    /// change during that shows in the next call. `full` when the history no longer reaches back
-    /// that far (it keeps the last 64 changes of the family set, and the first scan of a large
-    /// system clears it): re-resolve everything then.
-    pub fn changes_since(&self, generation: u64) -> Changes {
-        let history = lock(&self.history);
-        let now = self.generation();
-        if generation >= now {
-            return Changes { generation: now, ..Changes::default() };
-        }
-        if generation < history.floor {
-            return Changes { generation: now, full: true, ..Changes::default() };
-        }
-        // Each family's state before the first change and after the last, with its latest name.
-        let mut net: HashMap<&str, (bool, bool, &str)> = HashMap::new();
-        for (key, name, change) in history.changes.iter().filter(|(g, _)| *g > generation).flat_map(|(_, c)| c) {
-            let entry = net.entry(key.as_str()).or_insert((*change != Change::Added, false, name.as_str()));
-            entry.1 = *change != Change::Removed;
-            entry.2 = name.as_str();
-        }
-        let mut changes = Changes { generation: now, ..Changes::default() };
-        for (before, after, name) in net.into_values() {
-            match (before, after) {
-                (false, true) => changes.added.push(name.to_owned()),
-                (true, false) => changes.removed.push(name.to_owned()),
-                (true, true) => changes.changed.push(name.to_owned()),
-                (false, false) => {}
-            }
-        }
-        for list in [&mut changes.added, &mut changes.removed, &mut changes.changed] {
-            list.sort_by_cached_key(|f| (f.to_lowercase(), f.clone()));
-        }
-        changes
     }
 
     fn snapshot(&self) -> Arc<Index> {
@@ -781,18 +631,6 @@ impl Catalog {
         Ok(bytes)
     }
 
-    /// Every face of the family `family` names ([`Catalog::family`]) with its data. The first
-    /// call reads the family's files; calls for the same family on other threads wait for it and
-    /// share the result, while other families load at the same time. Faces whose files can't be
-    /// read are left out. After a rescan, the next call reads the files again.
-    pub fn load_family(&self, family: &str) -> Arc<[LoadedFace]> {
-        let Some(name) = self.family(family) else { return Arc::from([]) };
-        let cell = Arc::clone(lock(&self.loaded).entry(name.to_ascii_lowercase()).or_default());
-        Arc::clone(
-            cell.get_or_init(|| self.styles(&name).into_iter().filter_map(|info| Some(LoadedFace { data: self.load(&info).ok()?, info })).collect()),
-        )
-    }
-
     /// Add the faces of a font file's `bytes` (a font or a collection) for this session, as
     /// `source`. Returns the faces added.
     pub fn add_bytes(&self, bytes: Vec<u8>, source: Source, limits: &Limits) -> Result<Vec<FaceInfo>, FontFileError> {
@@ -818,51 +656,12 @@ impl Catalog {
         Ok(self.push_added(added, faces))
     }
 
-    /// Add the faces of the font file at `path` for this session, as `source`, read in place.
-    /// Returns the faces added.
-    pub fn add_file(&self, path: &Path, source: Source, limits: &Limits) -> Result<Vec<FaceInfo>, FontFileError> {
-        let size = std::fs::metadata(path)?.len();
-        if size > limits.max_file_bytes {
-            return Err(FontFileError::TooLarge { size, max: limits.max_file_bytes });
-        }
-        let mut faces = scan::file_faces(path, limits.max_file_bytes, source);
-        let mut fonts: Vec<u32> = faces.iter().map(|f| f.info.index).collect();
-        fonts.dedup();
-        if let Some(&keep) = fonts.get(limits.max_faces_per_file as usize) {
-            faces.retain(|f| f.info.index < keep);
-        }
-        if faces.is_empty() {
-            return Err(FontFileError::NotAFont);
-        }
-        self.ensure();
-        let added = lock(&self.added);
-        if added.faces.len() + faces.len() > limits.max_added_faces {
-            return Err(FontFileError::TooManyFaces { max: limits.max_added_faces });
-        }
-        Ok(self.push_added(added, faces))
-    }
-
     fn push_added(&self, mut added: MutexGuard<'_, Added>, faces: Vec<Face>) -> Vec<FaceInfo> {
         let infos = faces.iter().map(|f| f.info.clone()).collect();
         added.faces.extend(faces);
         let scanned = self.scanned();
         self.publish(Index::build(&added.faces, &scanned));
         infos
-    }
-
-    /// Remove every added face of `source` (a closed document's fonts). Returns how many.
-    pub fn remove_added(&self, source: Source) -> usize {
-        let mut added = lock(&self.added);
-        let before = added.faces.len();
-        added.faces.retain(|f| f.info.source != source);
-        let blobs: HashSet<u64> = added.faces.iter().filter_map(|f| f.info.blob).collect();
-        added.blobs.retain(|b, _| blobs.contains(b));
-        let removed = before - added.faces.len();
-        if removed > 0 {
-            let scanned = self.scanned();
-            self.publish(Index::build(&added.faces, &scanned));
-        }
-        removed
     }
 
     /// The faces the last scan found.
@@ -950,18 +749,6 @@ impl Catalog {
         let added = lock(&self.added);
         let scanned = self.scanned();
         self.publish(Index::build(&added.faces, &scanned));
-    }
-}
-
-/// Stops a [`Catalog::watch`] when dropped.
-#[must_use = "dropping a Watch stops it"]
-pub struct Watch {
-    stop: Arc<AtomicBool>,
-}
-
-impl Drop for Watch {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
     }
 }
 

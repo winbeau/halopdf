@@ -29,11 +29,6 @@ impl Word {
         Word { id, english, context: "" }
     }
 
-    /// A word looked up by its English text alone.
-    pub const fn plain(english: &'static str) -> Word {
-        Word { id: "", english, context: "" }
-    }
-
     /// A word whose translation is only the row of `context`, English where there is none.
     pub const fn in_context(context: &'static str, english: &'static str) -> Word {
         Word { id: "", english, context }
@@ -89,11 +84,6 @@ impl WordRows {
     /// The text of `word`, when a row gives one.
     pub fn text(&self, word: Word) -> Option<&str> {
         self.0.iter().rev().find(|(row, _)| *row == word).map(|(_, text)| text.as_str())
-    }
-
-    /// The rows in order.
-    pub fn iter(&self) -> impl Iterator<Item = (Word, &str)> {
-        self.0.iter().map(|(word, text)| (*word, text.as_str()))
     }
 }
 

@@ -167,16 +167,6 @@ impl LayoutWatch {
         &self.current
     }
 
-    /// Take GNOME's `button-layout` from `craft_platform::appearance::Watcher::button_layout`.
-    /// Only GNOME follows it; `None` keeps the startup layout. Returns whether the layout changed.
-    pub fn set_gnome(&mut self, value: Option<&str>) -> bool {
-        if self.gnome.as_deref() == value {
-            return false;
-        }
-        self.gnome = value.map(str::to_owned);
-        self.update()
-    }
-
     /// Re-read KWin's `kwinrc` (KDE) or GTK's `settings.ini` (other desktops). Call it when the
     /// window regains focus, since neither file announces changes. GNOME's value comes through
     /// [`LayoutWatch::set_gnome`] instead, so nothing is read there. Returns whether the layout

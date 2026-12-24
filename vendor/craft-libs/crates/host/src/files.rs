@@ -150,13 +150,6 @@ impl PickRequest {
         self.fallback = on;
         self
     }
-
-    /// Makes the save a new file on the host page: a Save As, or a Save under a name the page
-    /// never sent. Services without a host page ignore it.
-    pub fn save_as(mut self, on: bool) -> Self {
-        self.save_as = on;
-        self
-    }
 }
 
 /// The ticket of a pending pick; the answer carries it back.
@@ -193,15 +186,6 @@ impl Picked {
             Picked::Contents(files) => files.first().map(|(name, _)| PathBuf::from(name)),
             Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) | Picked::Downloaded(_) => None,
         }
-    }
-
-    /// Whether the document is now the file a finished save made. A save answers
-    /// [`Picked::Paths`] with the file it made: the path a native service wrote, or the name
-    /// under which a hosted browser page now holds the document. A browser download answers
-    /// [`Picked::Downloaded`], which names a file the page does not hold, so this is false for it.
-    /// The app sets its session path only when this is true.
-    pub fn records_file(&self) -> bool {
-        matches!(self, Picked::Paths(paths) if !paths.is_empty())
     }
 
     /// Every chosen path; on wasm the files' names. Empty when cancelled or unavailable.
@@ -479,13 +463,6 @@ impl ScriptedFiles {
     /// queue as before.
     pub fn saving_suggested(self) -> Self {
         self.state().save_suggested = true;
-        self
-    }
-
-    /// A service that stands in for a browser host: [`Files::can_pick`] answers false and
-    /// [`Files::browser_saves`] true.
-    pub fn in_browser(self) -> Self {
-        self.state().browser = true;
         self
     }
 

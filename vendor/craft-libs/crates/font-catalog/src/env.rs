@@ -206,25 +206,6 @@ pub fn font_dirs(env: &FontEnv) -> Vec<PathBuf> {
     dedup_dirs(dirs, env.os == Os::Windows)
 }
 
-/// The folders Microsoft Office keeps its own fonts in (Calibri, Cambria, Aptos, and the cloud
-/// fonts it downloads), which other apps don't see. Apps that open Office documents add them to
-/// their catalog ([`crate::Catalog::set_app_dirs`]).
-pub fn office_font_dirs(env: &FontEnv) -> Vec<PathBuf> {
-    match env.os {
-        Os::MacOs => {
-            let mut dirs: Vec<PathBuf> =
-                env.home.iter().map(|h| h.join("Library/Group Containers/UBF8T346G9.Office/FontCache/4/CloudFonts")).collect();
-            dirs.extend(
-                ["Microsoft Word", "Microsoft Excel", "Microsoft PowerPoint", "Microsoft Outlook"]
-                    .map(|app| env.rooted(format!("/Applications/{app}.app/Contents/Resources/DFonts"))),
-            );
-            dirs
-        }
-        Os::Windows => env.local_app_data.iter().map(|l| l.join("Microsoft\\FontCache\\4\\CloudFonts")).collect(),
-        _ => Vec::new(),
-    }
-}
-
 /// `dirs` without repeats (also one folder reached through a link), keeping the first. Windows
 /// paths compare ignoring case.
 pub(crate) fn dedup_dirs(dirs: Vec<PathBuf>, ignore_case: bool) -> Vec<PathBuf> {

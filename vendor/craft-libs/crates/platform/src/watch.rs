@@ -26,8 +26,6 @@ use std::time::{Duration, SystemTime};
 
 use craft_host::Wake;
 
-use crate::PlatformText;
-
 /// How often an unchanged file is looked at: 250 ms.
 pub const IDLE: Duration = Duration::from_millis(250);
 /// How long a changed file must stay the same before it is read: 40 ms (writers pause between
@@ -74,16 +72,6 @@ impl FileStamp {
     /// The file's length in bytes when stamped.
     pub fn len(&self) -> u64 {
         self.len
-    }
-
-    /// Whether the file was empty when stamped.
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
-    /// The modification time; `None` where the file system keeps none.
-    pub fn modified(&self) -> Option<SystemTime> {
-        self.modified
     }
 
     /// Only the Unix change time differs from `other`: the metadata may have changed without a
@@ -267,14 +255,6 @@ impl<K: Clone + Eq + Hash + Send + 'static> FileWatch<K> {
         }
         let epoch = self.epochs.entry(key).or_default();
         *epoch = epoch.wrapping_add(1);
-        self.dirty = true;
-    }
-
-    /// Stops tracking `key` (its document closed).
-    pub fn forget(&mut self, key: &K) {
-        self.known.remove(key);
-        self.basis.remove(key);
-        self.epochs.remove(key);
         self.dirty = true;
     }
 
@@ -525,14 +505,3 @@ fn run<K: Clone + Eq + Hash>(inbox: &mpsc::Receiver<Vec<WatchEntry<K>>>, out: &M
         wait = Some(if settling { SETTLE } else { IDLE });
     }
 }
-
-/// The notice over a document with unsaved changes whose file changed on disk (PdfCraft's
-/// notice bar, with Reload and Dismiss).
-pub const FILE_CHANGED_UNSAVED: PlatformText = PlatformText {
-    id: "watch.changedUnsaved",
-    english: "This file changed on disk. Reload shows the new version and drops your unsaved changes; Save replaces it with this version.",
-};
-/// The status line after a clean document reloaded; `{name}` is its file name.
-pub const FILE_RELOADED: PlatformText = PlatformText { id: "watch.reloaded", english: "Reloaded “{name}”: it changed on disk." };
-/// Every [`PlatformText`] of this module, for the missing-translation report ([`crate::texts`]).
-pub const TEXTS: &[PlatformText] = &[FILE_CHANGED_UNSAVED, FILE_RELOADED];

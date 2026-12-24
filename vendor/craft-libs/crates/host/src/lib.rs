@@ -16,8 +16,6 @@ pub use files::{FileError, FileFilter, Files, NoPickFiles, PickAnswer, PickId, P
 #[cfg(not(target_arch = "wasm32"))]
 pub use services::ThreadJobs;
 pub use services::{AppInfo, Commands, InlineJobs, Jobs, ManualJobs, MemorySections, NoCommands, Section, SectionStore, Wake};
-#[cfg(feature = "ui")]
-pub use ui::HostScope;
 
 /// The app's shared services, built once at startup and installed on the egui context.
 /// Every library feature reads them with `Host::of(ui)`; none takes them as parameters.
@@ -84,11 +82,6 @@ impl Host {
         self.lang
     }
 
-    /// The store of library features' settings sections.
-    pub fn settings(&self) -> &dyn SectionStore {
-        &*self.settings
-    }
-
     /// Command labels and hints by command id.
     pub fn commands(&self) -> &dyn Commands {
         &*self.commands
@@ -113,11 +106,6 @@ impl Host {
     /// A copy in another language; install it to switch the interface.
     pub fn with_lang(&self, lang: Lang) -> Host {
         Host { lang, generation: next_generation(), ..self.clone() }
-    }
-
-    /// A copy with another file service; install it to switch the pickers.
-    pub fn with_files(&self, files: Arc<dyn Files>) -> Host {
-        Host { files, generation: next_generation(), ..self.clone() }
     }
 
     /// The stored value of section `S`, or `S::default()` when it is missing or does not fit `S`.
@@ -152,12 +140,6 @@ impl HostBuilder {
         self
     }
 
-    /// Default: [`NoCommands`] (English labels).
-    pub fn commands(mut self, commands: Arc<dyn Commands>) -> Self {
-        self.commands = Some(commands);
-        self
-    }
-
     /// Default: `ThreadJobs`; [`InlineJobs`] on wasm32.
     pub fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
         self.jobs = Some(jobs);
@@ -184,12 +166,6 @@ impl HostBuilder {
             generation: next_generation(),
         }
     }
-
-    /// `build().install(ctx)`.
-    #[cfg(feature = "ui")]
-    pub fn install(self, ctx: &egui::Context) {
-        self.build().install(ctx);
-    }
 }
 
 /// The jobs a host runs when its builder sets none, and what a library feature runs its background work on when no
@@ -211,7 +187,7 @@ pub fn default_jobs() -> Arc<dyn Jobs> {
 mod ui {
     use std::sync::Arc;
 
-    use egui::{Context, Plugin, Ui};
+    use egui::{Context, Plugin};
 
     use super::Host;
 
@@ -225,49 +201,10 @@ mod ui {
         }
     }
 
-    /// Puts the host that was installed before back when it drops; see [`Host::install_scoped`].
-    #[must_use = "the host stays installed only while the scope is held"]
-    pub struct HostScope {
-        ctx: Context,
-        before: Option<Arc<Host>>,
-    }
-
-    impl Drop for HostScope {
-        fn drop(&mut self) {
-            self.ctx.plugin_or_default::<Installed>().lock().0 = self.before.take();
-        }
-    }
-
     impl Host {
         /// Stores the host in a context plugin, so a memory reset leaves it installed.
         pub fn install(self, ctx: &Context) {
             ctx.plugin_or_default::<Installed>().lock().0 = Some(Arc::new(self));
-        }
-
-        /// Installs the host until the returned scope drops, then puts back the host that was
-        /// installed before (or none). A story swaps a service this way for the time it draws, so
-        /// the next story sees the app's own host again.
-        pub fn install_scoped(self, ctx: &Context) -> HostScope {
-            let before = ctx.plugin_or_default::<Installed>().lock().0.replace(Arc::new(self));
-            HostScope { ctx: ctx.clone(), before }
-        }
-
-        /// The installed host, or `None`. Library words and numbers use this and fall back to
-        /// English, so tests, stories and apps without a Host keep working.
-        pub fn try_of(ui: &Ui) -> Option<Arc<Host>> {
-            Host::try_of_ctx(ui.ctx())
-        }
-
-        /// [`Host::try_of`] from an egui context.
-        pub fn try_of_ctx(ctx: &Context) -> Option<Arc<Host>> {
-            ctx.plugin_opt::<Installed>().and_then(|installed| installed.lock().0.clone())
-        }
-
-        /// The installed host. Panics with "Host::install was not called"; only for features that
-        /// cannot work without a service.
-        #[allow(clippy::panic, reason = "a missing Host is a programming error of the app")]
-        pub fn of(ui: &Ui) -> Arc<Host> {
-            Host::try_of(ui).expect("Host::install was not called")
         }
     }
 }
