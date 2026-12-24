@@ -133,7 +133,7 @@ fn area_rows(ui: &mut Ui, d: &mut RedactPrefs, colours: &mut Colours<'_>) {
         d.look.size = if auto { 0.0 } else { 10.0 };
     }
     colours.always(ui, tl!("Font colour:"), &mut d.look.color, FONT_KEY);
-    radio_row(ui, tl!("Text alignment:"), &mut d.look.align, &[(0, tl!("Left")), (1, tl!("Center")), (2, tl!("Right"))], true);
+    radio_row(ui, tl!("Text alignment:"), &mut d.look.align, &[(0, tl!("Left")), (1, tl!("Center")), (2, tl!("Right"))]);
     Checkbox::new(Bind::bound(&mut d.look.repeat)).label(tl!("Repeat overlay text")).show(ui);
 }
 

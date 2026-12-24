@@ -109,12 +109,12 @@ pub(crate) fn tabs<T: Value + Copy + Hash>(ui: &mut Ui, name: &str, shown: &mut 
 }
 
 /// A choice of a few short things: radio buttons side by side after the caption `name`.
-pub(crate) fn radio_row<T: Value + Copy>(ui: &mut Ui, name: &str, value: &mut T, options: &[(T, &str)], enabled: bool) {
-    Field::new(name.to_owned()).enabled(enabled).show(ui, |ui, _| {
+pub(crate) fn radio_row<T: Value + Copy>(ui: &mut Ui, name: &str, value: &mut T, options: &[(T, &str)]) {
+    Field::new(name.to_owned()).show(ui, |ui, _| {
         RadioGroup::new(name.to_owned(), Bind::bound(&mut *value)).show(ui, |ui, _| {
             Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
                 for (option, label) in options {
-                    Radio::new(*option).label((*label).to_owned()).enabled(enabled).show(ui);
+                    Radio::new(*option).label((*label).to_owned()).show(ui);
                 }
             });
         });

@@ -238,7 +238,7 @@ fn appearance_tab(ui: &mut egui::Ui, d: &mut FieldDraft, recent: &RecentColours,
     if let Some(c) = colour_row(ui, tl!("Fill Color:"), l.fill, Unset::NoColour, "field.props.fill", (recent, &mut *pending)) {
         l.fill = c;
     }
-    radio_row(ui, tl!("Line Thickness:"), &mut l.width, &[(1.0, tl!("Thin")), (2.0, tl!("Medium")), (3.0, tl!("Thick"))], true);
+    radio_row(ui, tl!("Line Thickness:"), &mut l.width, &[(1.0, tl!("Thin")), (2.0, tl!("Medium")), (3.0, tl!("Thick"))]);
     let styles = entries(&BorderStyle::ALL, |s| tl!(s.label()).to_string());
     select_row(ui, "style", tl!("Line Style:"), &mut l.style, &styles);
 }
@@ -252,13 +252,13 @@ fn position_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     }
     hint(ui, tl!("Points from the page's bottom-left corner."));
     // The field keeps its place and size: the rotation turns its content (#4296).
-    radio_row(ui, tl!("Rotation:"), &mut d.rotation, &[(0_i64, "0°"), (90, "90°"), (180, "180°"), (270, "270°")], true);
+    radio_row(ui, tl!("Rotation:"), &mut d.rotation, &[(0_i64, "0°"), (90, "90°"), (180, "180°"), (270, "270°")]);
 }
 
 /// The Alignment choice over `/Q`.
 fn alignment(ui: &mut egui::Ui, quadding: &mut i64) {
     let mut shown = (*quadding).clamp(0, 2);
-    radio_row(ui, tl!("Alignment:"), &mut shown, &[(0_i64, tl!("Left")), (1, tl!("Center")), (2, tl!("Right"))], true);
+    radio_row(ui, tl!("Alignment:"), &mut shown, &[(0_i64, tl!("Left")), (1, tl!("Center")), (2, tl!("Right"))]);
     *quadding = shown;
 }
 

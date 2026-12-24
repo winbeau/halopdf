@@ -246,10 +246,19 @@ fn grid(h: &mut Shell, drawn: bool) -> Result<(), String> {
     h.state_mut().execute(&ctx, "form.prepare");
     settle(h);
     if !drawn {
-        h.state_mut().views[0].session.prepare.selected = Some(("name".into(), 0));
+        // From the menu of the field `name`, which stands over the middle of the page near its top.
+        let page = h.state().views[0].page_screen_rect(0).ok_or("no page on screen")?;
+        let at = page.min + page.size() * egui::vec2(0.5, 0.0975);
+        h.hover_at(at);
+        h.run_steps(1);
+        for pressed in [true, false] {
+            let modifiers = egui::Modifiers::NONE;
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers });
+            h.run_steps(1);
+        }
         settle(h);
-        let said = halopdf_ui_egui::i18n::t("Copy into Grid").to_owned();
-        h.query_all_by_role(Role::Button).find(|button| button.accesskit_node().label().is_some_and(|name| name == said)).ok_or("no Copy into Grid")?.click();
+        let said = halopdf_ui_egui::i18n::t("Copy into Grid…").to_owned();
+        h.query_by_label(&said).ok_or("no Copy into Grid")?.click();
         return Ok(());
     }
     h.state_mut().execute(&ctx, "form.add.text_table");

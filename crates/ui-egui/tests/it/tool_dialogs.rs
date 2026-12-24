@@ -666,12 +666,28 @@ fn a_colour_is_one_well_that_opens_the_palette() {
     assert!(h.query_by_label("Red").is_none(), "the palette is closed");
 }
 
-/// The texts painted this frame, each with where it is and the part of the window it shows in.
-fn painted(h: &App) -> Vec<(String, egui::Rect, egui::Rect)> {
-    fn texts(shape: &egui::Shape, clip: egui::Rect, found: &mut Vec<(String, egui::Rect, egui::Rect)>) {
+/// A text painted this frame.
+#[derive(Debug)]
+struct Painted {
+    said: String,
+    rect: egui::Rect,
+    /// The part of the window it shows in.
+    clip: egui::Rect,
+    /// It ends in … for want of room.
+    elided: bool,
+}
+
+/// The texts painted this frame.
+fn painted(h: &App) -> Vec<Painted> {
+    fn texts(shape: &egui::Shape, clip: egui::Rect, found: &mut Vec<Painted>) {
         match shape {
             egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| texts(shape, clip, found)),
-            egui::Shape::Text(text) => found.push((text.galley.text().to_owned(), text.visual_bounding_rect(), clip)),
+            egui::Shape::Text(text) => found.push(Painted {
+                said: text.galley.text().to_owned(),
+                rect: text.visual_bounding_rect(),
+                clip,
+                elided: text.galley.elided,
+            }),
             _ => {}
         }
     }
@@ -680,21 +696,40 @@ fn painted(h: &App) -> Vec<(String, egui::Rect, egui::Rect)> {
     found
 }
 
+/// The texts of the dialog on top that do not show whole: cut by what they stand in, or ending in … for want of room.
+/// What the user typed or scrolls is left out.
+fn cut_texts(h: &App) -> Vec<Painted> {
+    let dialog = top(h).expect("open");
+    let scrolls: Vec<egui::Rect> = [TextInput, MultilineTextInput, PasswordInput, SpinButton, Role::Table, Role::TreeGrid, Role::Grid]
+        .into_iter()
+        .flat_map(|role| dialog.query_all_by_role(role).map(|node| node.rect()).collect::<Vec<_>>())
+        .collect();
+    let frame = dialog.rect();
+    let mut texts = painted(h);
+    texts.retain(|text| {
+        let (inside, whole) = (frame.contains_rect(text.rect), text.clip.expand(1.0).contains_rect(text.rect));
+        inside && (!whole || text.elided) && !scrolls.iter().any(|rect| rect.contains(text.rect.center()))
+    });
+    texts
+}
+
 /// What a choice on a tab brings into it is drawn, although the card keeps its size.
 #[test]
 fn rows_that_come_into_a_tab_are_drawn() {
     for (name, text) in [
-        ("Field Properties, Validate", "From:"),
-        ("Field Properties, Calculate", "Operation:"),
-        ("Field Properties, script", "Script:"),
+        ("Field Properties, Validate", "From"),
+        ("Field Properties, Calculate", "Operation"),
+        ("Field Properties, script", "HaloPDF keeps this script in the file but doesn't run it."),
     ] {
         let mut h = harness("en", ROOMY);
         show(&mut h, LOOKS.iter().find(|look| look.name == name).expect("a look"));
         let frame = top(&h).expect("open").rect();
         let shown = painted(&h);
-        let drawn = shown.iter().any(|(said, rect, clip)| said == text && frame.contains_rect(*rect) && clip.contains_rect(*rect));
-        let dialog: Vec<_> = shown.iter().filter(|(_, rect, _)| frame.intersects(*rect)).collect();
+        let drawn = shown.iter().any(|found| found.said.trim_end_matches(':').trim_end_matches('：') == text && frame.contains_rect(found.rect));
+        let dialog: Vec<_> = shown.iter().filter(|found| frame.intersects(found.rect)).collect();
         assert!(drawn, "{name} draws {text}: {dialog:#?}");
+        let cut = cut_texts(&h);
+        assert!(cut.is_empty(), "{name}: {cut:#?}");
     }
 }
 
@@ -738,8 +773,8 @@ fn an_open_tool_dialog_stands_still() {
     assert!(moving.is_empty(), "{}", moving.join("\n"));
 }
 
-/// In the smallest window the app is laid out for, in English and in Chinese, each dialog is whole: it stands in the window
-/// and no control of it reaches over its edge.
+/// In the smallest window the app is laid out for, in English and in Chinese, each dialog is whole: it stands in the window,
+/// no control of it reaches over its edge and no text of it is cut.
 #[test]
 fn every_tool_dialog_fits_a_small_window() {
     let mut cut = Vec::new();
@@ -754,6 +789,7 @@ fn every_tool_dialog_fits_a_small_window() {
             if !screen.contains_rect(frame) {
                 cut.push(format!("{language} {}: {frame:?}", look.name));
             }
+            cut.extend(cut_texts(&h).into_iter().map(|text| format!("{language} {}: {text:?}", look.name)));
             for role in [Button, CheckBox, ComboBox, MultilineTextInput, PasswordInput, RadioButton, SpinButton, Tab, TextInput] {
                 for node in dialog.query_all_by_role(role) {
                     let rect = node.rect();

@@ -325,9 +325,9 @@ fn draft_ok(d: &LinkDraft) -> bool {
 
 /// How the link looks on the page.
 fn appearance(ui: &mut egui::Ui, d: &mut LinkDraft, request: &mut Option<ColorRequest>, recent: &RecentColours) {
-    radio_row(ui, tl!("Link Type"), &mut d.style.visible, &[(true, tl!("Visible Rectangle")), (false, tl!("Invisible Rectangle"))], true);
+    radio_row(ui, tl!("Link Type"), &mut d.style.visible, &[(true, tl!("Visible Rectangle")), (false, tl!("Invisible Rectangle"))]);
     let highlights = LinkHighlight::ALL.map(|h| (h, tl!(h.label())));
-    radio_row(ui, tl!("Highlight Style"), &mut d.style.highlight, &highlights, true);
+    radio_row(ui, tl!("Highlight Style"), &mut d.style.highlight, &highlights);
     if !d.style.visible {
         return;
     }
@@ -339,7 +339,7 @@ fn appearance(ui: &mut egui::Ui, d: &mut LinkDraft, request: &mut Option<ColorRe
         2
     };
     let mut picked = thickness;
-    radio_row(ui, tl!("Line Thickness"), &mut picked, &[(0_u8, tl!("Thin")), (1, tl!("Medium")), (2, tl!("Thick"))], true);
+    radio_row(ui, tl!("Line Thickness"), &mut picked, &[(0_u8, tl!("Thin")), (1, tl!("Medium")), (2, tl!("Thick"))]);
     if picked != thickness {
         d.style.width = f64::from(picked + 1);
     }
@@ -351,7 +351,7 @@ fn appearance(ui: &mut egui::Ui, d: &mut LinkDraft, request: &mut Option<ColorRe
         0
     };
     let mut picked = line;
-    radio_row(ui, tl!("Line Style"), &mut picked, &[(0_u8, tl!("Solid")), (1, tl!("Dashed")), (2, tl!("Underline"))], true);
+    radio_row(ui, tl!("Line Style"), &mut picked, &[(0_u8, tl!("Solid")), (1, tl!("Dashed")), (2, tl!("Underline"))]);
     if picked != line {
         d.style.dashed = picked == 1;
         d.style.underline = picked == 2;
@@ -377,7 +377,7 @@ fn action(ui: &mut egui::Ui, d: &mut LinkDraft, pages: usize) {
         });
         return;
     }
-    radio_row(ui, tl!("Link Action"), &mut d.web, &[(true, tl!("Open a web page")), (false, tl!("Go to a page view"))], true);
+    radio_row(ui, tl!("Link Action"), &mut d.web, &[(true, tl!("Open a web page")), (false, tl!("Go to a page view"))]);
     if d.web {
         Field::new(tl!("Link URL")).show(ui, |ui, _| {
             TextField::new(tl!("Link URL"), Bind::bound(&mut d.url)).placeholder("https://example.org").show(ui);
