@@ -61,8 +61,6 @@ pub use craft_math as math;
 pub use craft_menu as menu;
 #[cfg(feature = "metadata")]
 pub use craft_metadata as metadata;
-#[cfg(feature = "metafile")]
-pub use craft_metafile as metafile;
 #[cfg(feature = "opc")]
 pub use craft_opc as opc;
 #[cfg(feature = "pages")]

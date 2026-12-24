@@ -54,7 +54,6 @@ craft-html = { workspace = true, optional = true }
 craft-markdown = { workspace = true, optional = true }
 craft-math = { workspace = true, optional = true }
 craft-metadata = { workspace = true, optional = true }
-craft-metafile = { workspace = true, optional = true }
 craft-opc = { workspace = true, optional = true }
 craft-pkcs7 = { workspace = true, optional = true }
 craft-pptx = { workspace = true, optional = true }
@@ -137,7 +136,6 @@ atomic = ["dep:craft-atomic"]
 
 browse = ["dep:craft-browse"]
 
-
 cloud-ui = ["dep:craft-cloud-ui"]
 cloud-ui-cloud = ["cloud-ui", "craft-cloud-ui/cloud"]
 cloud-ui-esign = ["cloud-ui", "craft-cloud-ui/esign"]
@@ -195,8 +193,6 @@ math = ["dep:craft-math"]
 menu = ["dep:craft-menu"]
 
 metadata = ["dep:craft-metadata"]
-
-metafile = ["dep:craft-metafile"]
 
 opc = ["dep:craft-opc"]
 opc-test-support = ["opc", "craft-opc/test-support"]

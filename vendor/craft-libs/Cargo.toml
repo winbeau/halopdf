@@ -62,7 +62,6 @@ craft-math = { path = "crates/math" }
 # No default features: craft-audio turns on the craft-media modules each of its features needs.
 craft-media-testkit = { path = "crates/media-testkit" }
 craft-menu = { path = "crates/menu" }
-craft-metafile = { path = "crates/metafile" }
 craft-opc = { path = "crates/opc" }
 craft-pptx = { path = "crates/pptx" }
 craft-pkcs7 = { path = "crates/pkcs7" }
