@@ -3726,6 +3726,7 @@ dependencies = [
  "epaint_default_fonts",
  "errno",
  "flate2",
+ "font-types",
  "getrandom 0.4.3",
  "glutin",
  "glutin-winit",

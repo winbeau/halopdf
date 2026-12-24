@@ -17,8 +17,8 @@
 | hayro-jbig2 | 0.3.0 | 0.5.0 | 9,352 | 86 | T2 |
 | hayro-cmap | 0.1.0 | 0.1.2 | 3,246 | 27 | T2 |
 | hayro-postscript | 0.1.0 | 0.2.0 | 1,747 | 未统计 | T2 |
-| vello_cpu | 0.0.8 | 0.5.0 | 11,731 | 20 | T2 |
-| vello_common | 0.0.8 | 0.5.0 | 15,018 | 13 | T2 |
+| vello_cpu | 0.0.8 | 0.5.0 | 11,731 | 20 | T2，已换官方 |
+| vello_common | 0.0.8 | 0.5.0 | 15,018 | 13 | T2，已换官方 |
 | linesweeper | 0.5.0 | 0.5.0 | 13,520 | 未统计 | T3 |
 | edit-session | 0.1.0-alpha.2 | 1.0.0 | 348 | 0 | T3 |
 | egui | 0.37 分支 | 0.38.1 | git 依赖 | 未统计 | T4 |
@@ -58,6 +58,11 @@
 - 补丁的来历和说明在 `crates/raster/CHANGES.md`，代码注释里的补丁编号指的是它。
 - 调试编译时这六个仍按优化等级 2 编译（根 `Cargo.toml` 的 `profile.dev.package`），否则测试会变慢。
 - 比较两次编译的画面：把测试打开过的 PDF 存下来逐页求哈希，方法见 [t2-evaluation.md](t2-evaluation.md) 末尾。
+
+**vello 换官方 0.5（2026-12-24）**：`vendor/vello_cpu`、`vendor/vello_common` 和根 `Cargo.toml` 里它们的 `[patch.crates-io]` 已去掉。
+原来的补丁有的官方已修，有的移到 `crates/raster/src/canvas.rs`，对照表在 `crates/raster/CHANGES.md` 的 vello_cpu 一节。
+0.5 比 0.0.8 差的一点也在 `canvas.rs` 里绕开：它按整行合成图层、累加图片的采样位置，所以我们把画布切成 256 像素宽的竖条。
+比较结果见 [t2-evaluation.md](t2-evaluation.md) 末尾。
 
 **第一步只做评估，结果先交给主会话**
 1. 在独立工作树里换成官方 0.10，编译，跑 `halopdf-render` 全部测试。
