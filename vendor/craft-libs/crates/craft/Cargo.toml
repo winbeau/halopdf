@@ -19,7 +19,6 @@ craft-theme = { workspace = true }
 egui = { workspace = true, optional = true }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
 craft-atomic = { workspace = true, optional = true }
-craft-browse = { workspace = true, optional = true }
 craft-cms = { workspace = true, optional = true }
 craft-color-ui = { workspace = true, optional = true }
 craft-dialogs = { workspace = true, optional = true }
@@ -78,7 +77,6 @@ craft-xfdf = { workspace = true, optional = true }
 ui = [
     "dep:craft-ui",
     "dep:egui",
-    "craft-browse?/ui",
     "craft-color-ui?/ui",
     "craft-dialogs?/ui",
     "craft-draw?/ui",
@@ -98,7 +96,6 @@ ui = [
 screen-testing = [
     "ui",
     "craft-ui/testing",
-    "craft-browse?/screen-testing",
     "craft-color-ui?/screen-testing",
     "craft-dialogs?/screen-testing",
     "craft-draw?/screen-testing",
@@ -118,7 +115,6 @@ screen-testing = [
 suite = [
     "screen-testing",
     "craft-ui/suite",
-    "craft-browse?/suite",
     "craft-color-ui?/suite",
     "craft-dialogs?/suite",
     "craft-draw?/suite",
@@ -138,7 +134,6 @@ suite = [
 
 atomic = ["dep:craft-atomic"]
 
-browse = ["dep:craft-browse"]
 
 cfb = ["dep:craft-cfb"]
 
