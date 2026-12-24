@@ -6,9 +6,8 @@ pub mod embed;
 pub mod title_bar;
 mod words;
 
-// The caption record: the exclusive window parts a title bar registers.
-
-pub use captions::Caption;
+/// A caption button: the exclusive window part a title bar registers for it.
+pub use craft_window::Button as Caption;
 
 // Shell interface: the slot API.
 mod regions;
