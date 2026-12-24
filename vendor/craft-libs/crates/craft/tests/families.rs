@@ -25,7 +25,6 @@ const FAMILIES: &[&str] = &[
     "review",
     "table",
     "text",
-    "theme-store",
     "timeline",
     "update",
 ];

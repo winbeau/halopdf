@@ -5,8 +5,7 @@
 //! ([`resolve_selection`]), and
 //! [`explain`], which reports how each colour got its value and every contrast pair measured.
 //!
-//! Pure data and functions: no egui, no I/O, no threads. Theme files on disk, the suite folder
-//! and change watching belong to `craft-theme-store`; `craft_ui::theme` turns tokens into egui
+//! Pure data and functions: no egui, no I/O, no threads. `craft_ui::theme` turns tokens into egui
 //! ones.
 //!
 //! ```
