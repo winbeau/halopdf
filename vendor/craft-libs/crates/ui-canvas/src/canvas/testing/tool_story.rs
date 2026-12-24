@@ -47,8 +47,6 @@ impl StoryButton {
 enum StoryZoom {
     /// The document point at the canvas's middle, at a percent ([`story_view`](super::canvas_story::story_view)).
     At(Point, f64),
-    /// The whole picture fits the canvas, centred.
-    Fit,
 }
 
 impl<'a> ToolStory<'a> {
@@ -68,15 +66,7 @@ impl<'a> ToolStory<'a> {
     }
 
     fn view_of(&self, room: Rect, pixels_per_point: f32) -> CanvasView {
-        let size = self.picture.size();
-        let (width, height) = (f64::from(size.width.max(1)), f64::from(size.height.max(1)));
-        let (centre, percent) = match self.view {
-            StoryZoom::At(centre, percent) => (centre, percent),
-            StoryZoom::Fit => {
-                let points_per_pixel = (f64::from(room.width()) / width).min(f64::from(room.height()) / height);
-                (Point::new(width / 2.0, height / 2.0), points_per_pixel * f64::from(pixels_per_point) * 100.0)
-            }
-        };
+        let StoryZoom::At(centre, percent) = self.view;
         let mut view = super::canvas_story::story_view(room, pixels_per_point, centre, percent);
         (view.rotation, view.flip_x, view.aspect) = self.turn;
         view

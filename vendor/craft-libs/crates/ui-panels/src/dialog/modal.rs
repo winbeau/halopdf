@@ -288,7 +288,7 @@ impl<'a> Dialog<'a> {
     /// The footer's content: the closure fills the start of the buttons' line (under the buttons' column with
     /// [`ButtonPlace::Side`] and [`ButtonPlace::Body`]), or a line of its own when there are no buttons.
     #[must_use]
-    pub fn footer(mut self, content: impl FnMut(&mut Ui, &mut FooterCx<'_, '_, '_>) + 'a) -> Self {
+    pub fn footer(mut self, content: impl FnMut(&mut Ui, &mut FooterCx<'_, '_>) + 'a) -> Self {
         let region = self.footer_region();
         self.props = self.props.footer(region);
         self.footer = Some(Box::new(content));

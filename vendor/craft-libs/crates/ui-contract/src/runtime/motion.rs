@@ -16,7 +16,6 @@ enum Token {
     Open,
     Move,
     Caret,
-    Outline,
 }
 
 /// How a value approaches its target.
@@ -53,7 +52,6 @@ impl MotionSpec {
             Token::Open => tokens.open,
             Token::Move => tokens.r#move,
             Token::Caret => tokens.caret,
-            Token::Outline => tokens.outline,
         }
     }
 }

@@ -641,9 +641,7 @@ impl Component for Rulers<'_> {
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> RulersOutput {
-        let zero = cx.edit_response();
-        let content = Rulers::content_rect_of(cx.rect, cx.style.thickness);
-        RulersOutput { zero, guide: self.guide, unit_picked: self.picked, context: self.context, content }
+        RulersOutput { zero: cx.edit_response(), guide: self.guide, unit_picked: self.picked, context: self.context }
     }
 }
 
@@ -668,7 +666,6 @@ pub struct RulersOutput {
     /// A strip or the corner was clicked with the secondary button, or the focused corner asked for its menu (the Menu
     /// key, Shift+F10).
     pub context: Option<RulerPart>,
-    content: Rect,
 }
 
 impl Deref for RulersOutput {

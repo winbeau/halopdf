@@ -2,7 +2,7 @@
 //! reader shown before it gets the record of the same pass, and the inspector numbers every stop.
 
 use craft_ui::buttons::Button;
-use craft_ui::contract::{CommandSet, Props as _, Show as _, ShowContainer as _};
+use craft_ui::contract::{CommandSet, Show as _, ShowContainer as _};
 use craft_ui::layout_components::Stack;
 use craft_ui::runtime::commands::CommandRef;
 use craft_ui::runtime::inspect::{self, Recorded};

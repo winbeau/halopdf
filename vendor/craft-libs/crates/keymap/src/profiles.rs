@@ -37,8 +37,6 @@ const FORMAT: &str = "craft-keymap";
 const VERSION: u64 = 1;
 /// The version stored [`Profiles`] carry; stored profiles without one read as version 1.
 const STORE_VERSION: u64 = 1;
-// Load notes are kept for `Profiles::problems`; a hostile file must not grow them without bound.
-const MAX_NOTES: usize = 64;
 const IMPORTED: &str = "Imported";
 
 /// The app's built-in sets: name and overrides against the catalog defaults.
@@ -88,37 +86,6 @@ impl fmt::Display for ProfileError {
 
 impl std::error::Error for ProfileError {}
 
-/// Something loading dropped from stored [`Profiles`]; [`Profiles::problems`] lists them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub enum SetProblem {
-    /// A set without a valid name: none, empty, over [`MAX_SET_NAME`] chars, with control
-    /// characters or with spaces around it. `name` is what was stored, cut to [`MAX_SET_NAME`]
-    /// chars.
-    BadName {
-        /// The name as stored, cut to [`MAX_SET_NAME`] chars.
-        name: String,
-    },
-    /// A second set of this name; the first one stays.
-    Duplicate {
-        /// The repeated name.
-        name: String,
-    },
-    /// Overrides that are neither a list nor a map.
-    BadOverrides {
-        /// The set's name.
-        name: String,
-    },
-    /// Sets past [`MAX_SETS`].
-    TooMany {
-        /// How many sets were dropped.
-        ignored: usize,
-    },
-    /// Stored by a newer craft-keymap; what this version reads is loaded.
-    NewerVersion(u64),
-}
-
 /// The user's sets and which set is active. The built-in sets are passed to each call.
 ///
 /// An active name that matches no set means the first built-in set (or no overrides when the app
@@ -128,13 +95,12 @@ pub enum SetProblem {
 /// [`Profiles::reconcile`] renames it, the user set is the one that name reads and writes. Call
 /// `reconcile` after loading; every method that changes the profiles calls it first.
 ///
-/// Stored as `{ version, active, sets }`. Loading never fails: what it drops is listed by
-/// [`Profiles::problems`], and the next save writes the profiles without it.
+/// Stored as `{ version, active, sets }`. Loading never fails: what it cannot read it drops, and
+/// the next save writes the profiles without it.
 #[derive(Clone, Debug, Default)]
 pub struct Profiles {
     active: String,
     sets: BTreeMap<String, Overrides>,
-    notes: Vec<SetProblem>,
 }
 
 impl PartialEq for Profiles {
@@ -424,29 +390,19 @@ impl<'de> Deserialize<'de> for Profiles {
         #[derive(Deserialize, Default)]
         #[serde(default)]
         struct Stored {
-            #[serde(deserialize_with = "lenient_version")]
-            version: Option<u64>,
             #[serde(deserialize_with = "lenient_name")]
             active: String,
             #[serde(deserialize_with = "capped_sets")]
             sets: Loaded,
         }
-        let Stored { version, active, sets: Loaded { sets, mut notes, .. } } = Stored::deserialize(deserializer)?;
-        if let Some(v) = version.filter(|v| *v > STORE_VERSION) {
-            notes.insert(0, SetProblem::NewerVersion(v));
-            notes.truncate(MAX_NOTES);
-        }
-        Ok(Profiles { active, sets, notes })
+        let Stored { active, sets: Loaded { sets } } = Stored::deserialize(deserializer)?;
+        Ok(Profiles { active, sets })
     }
 }
 
 fn lenient_name<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     let v = Value::deserialize(deserializer)?;
     Ok(v.as_str().and_then(set_name).unwrap_or_default())
-}
-
-fn lenient_version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
-    Ok(Value::deserialize(deserializer)?.as_u64())
 }
 
 // An array of `{ name, overrides }` rather than a table, and each set's overrides in their array
@@ -466,44 +422,19 @@ impl Serialize for SetList<'_> {
     }
 }
 
-/// The sets that loaded, and notes on the ones that did not.
+/// The sets that loaded.
 #[derive(Default)]
 struct Loaded {
     sets: BTreeMap<String, Overrides>,
-    notes: Vec<SetProblem>,
-    ignored: usize,
 }
 
 impl Loaded {
-    fn note(&mut self, problem: SetProblem) {
-        if self.notes.len() < MAX_NOTES {
-            self.notes.push(problem);
-        }
-    }
-
-    /// Keeps a set with a valid name, stored as written, that is new and fits under [`MAX_SETS`];
-    /// notes why not otherwise.
+    /// Keeps a set with a valid name, stored as written, that is new and fits under [`MAX_SETS`].
     fn add(&mut self, name: &str, overrides: Option<Overrides>) {
-        let shown = || name.chars().take(MAX_SET_NAME).collect::<String>();
-        if set_name(name).is_none_or(|n| n != name) {
-            self.note(SetProblem::BadName { name: shown() });
-        } else if self.sets.contains_key(name) {
-            self.note(SetProblem::Duplicate { name: shown() });
-        } else if self.sets.len() >= MAX_SETS {
-            self.ignored += 1;
-        } else if let Some(o) = overrides {
+        let fits = set_name(name).is_some_and(|n| n == name) && !self.sets.contains_key(name) && self.sets.len() < MAX_SETS;
+        if fits && let Some(o) = overrides {
             self.sets.insert(name.to_string(), o);
-        } else {
-            self.note(SetProblem::BadOverrides { name: shown() });
         }
-    }
-
-    fn done(mut self) -> Loaded {
-        if self.ignored > 0 {
-            let ignored = std::mem::take(&mut self.ignored);
-            self.note(SetProblem::TooMany { ignored });
-        }
-        self
     }
 }
 
@@ -549,7 +480,7 @@ impl<'de> Visitor<'de> for SetsVisitor {
             let name = item.get("name").and_then(Value::as_str).unwrap_or_default();
             out.add(name, item.get("overrides").and_then(overrides_of));
         }
-        Ok(out.done())
+        Ok(out)
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
@@ -557,13 +488,12 @@ impl<'de> Visitor<'de> for SetsVisitor {
         while let Some(key) = access.next_key::<String>()? {
             if out.sets.len() >= MAX_SETS && !out.sets.contains_key(&key) {
                 access.next_value::<IgnoredAny>()?;
-                out.ignored += 1;
             } else {
                 let overrides = overrides_of(&access.next_value::<Value>()?);
                 out.add(&key, overrides);
             }
         }
-        Ok(out.done())
+        Ok(out)
     }
 }
 

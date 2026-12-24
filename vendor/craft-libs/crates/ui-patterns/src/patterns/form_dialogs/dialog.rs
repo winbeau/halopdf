@@ -249,8 +249,6 @@ pub struct ParamDialogOutput {
     pub action: Option<String>,
     /// The step the preview pager took this pass (`ParamDialog::preview_pager`).
     pub preview_step: Option<PagerStep>,
-    /// The picture point at the centre of the view the preview pane drew this pass; `None` without a preview.
-    pub(crate) preview_centre: Option<Pos2>,
 }
 
 impl Outcome for ParamDialogOutput {
@@ -869,7 +867,6 @@ impl<'a> ParamDialog<'a> {
             preview_click: shown_preview.clicked,
             action,
             preview_step: shown_preview.step,
-            preview_centre: shown_preview.centre,
         }
     }
 }
@@ -1166,8 +1163,6 @@ struct PaneExtras<'p> {
 struct ShownPreview {
     /// The picture point a click landed on.
     clicked: Option<Pos2>,
-    /// The picture point at the centre of the view the pane drew.
-    centre: Option<Pos2>,
     /// The step a press on the pager made.
     step: Option<PagerStep>,
 }
@@ -1192,10 +1187,6 @@ fn show_thumbnail_preview(
     notes: &[Label],
     width: Option<f32>,
 ) -> ShownPreview {
-    let picture = match state {
-        PreviewState::Ready(texture) => Some(texture.size),
-        PreviewState::Pending(_) | PreviewState::Failed(_) => None,
-    };
     let mut shown = ShownPreview::default();
     Stack::new().show(ui, |ui, _| {
         let mut pane = PreviewPane::state(label.clone(), state.clone(), &PreviewView::fixed()).click_centres(click_centres).thumbnail(true);
@@ -1217,13 +1208,13 @@ fn show_thumbnail_preview(
                 Text::new(note.clone()).show(ui);
             }
         });
-        shown = ShownPreview { clicked: pane.clicked, centre: picture.map(|size| pane.shown.centre(size)), step };
+        shown = ShownPreview { clicked: pane.clicked, step };
     });
     shown
 }
 
 /// The pane, the zoom row where `zoom_row` puts it and the pager centred under them. Only a `Ready` picture has a zoom
-/// row above the pane, and a centre: a pending or failed preview has nothing to zoom (the row under it shows always).
+/// row above the pane: a pending or failed preview has nothing to zoom (the row under it shows always).
 fn show_preview(
     ui: &mut Ui,
     label: &Label,
@@ -1233,11 +1224,7 @@ fn show_preview(
     zoom_row: ZoomRow,
     live: &mut Live,
 ) -> ShownPreview {
-    let picture = match state {
-        PreviewState::Ready(texture) => Some(texture.size),
-        PreviewState::Pending(_) | PreviewState::Failed(_) => None,
-    };
-    let above = (picture.is_some() && zoom_row == ZoomRow::Above).then(|| PreviewZoom::new(&live.view).show(ui));
+    let above = (matches!(state, PreviewState::Ready(_)) && zoom_row == ZoomRow::Above).then(|| PreviewZoom::new(&live.view).show(ui));
     let mut pane = PreviewPane::state(label.clone(), state.clone(), &live.view).click_centres(click_centres);
     if let Some(tint) = extras.tint {
         pane = pane.tint(tint);
@@ -1254,7 +1241,7 @@ fn show_preview(
         .as_ref()
         .and_then(|pager| Row::new().fill_width().align(RowAlign::Center).show(ui, |ui, _| pager.clone().show(ui)).inner.flatten());
     live.view = above.or(below).and_then(|zoom| zoom.view).or(pane.view).unwrap_or(pane.shown.clone());
-    ShownPreview { clicked: pane.clicked, centre: picture.map(|size| pane.shown.centre(size)), step }
+    ShownPreview { clicked: pane.clicked, step }
 }
 
 /// Builds the dialog over the host-owned values of a [`HostedParamDialog`] for one pass.
@@ -1316,20 +1303,11 @@ pub struct HostedParamDialog {
     /// The tab a tabbed dialog shows: bound to the dialog's `tab` prop, so the host sets it before a pass.
     tab: usize,
     /// What the dialog showed in its last pass.
-    shown: ShownState,
     /// Whether OK files its answer for the host instead of closing ([`held_ok`](HostedParamDialog::held_ok)).
     hold: bool,
     /// The OK the host holds back until it answers `answer_ok`, and its refusal, shown until a value changes.
     held: HeldAnswer<DialogFields>,
     /// The picture point the next pass centres the preview on ([`centre_preview`](HostedParamDialog::centre_preview)).
-    centre: Option<Pos2>,
-}
-
-/// What a [`HostedParamDialog`] showed in its last pass: whether the Preview check box is held for comparing, and the
-/// picture point at the centre of the preview pane.
-#[derive(Clone, Copy, Debug, Default)]
-struct ShownState {
-    comparing: bool,
     centre: Option<Pos2>,
 }
 
@@ -1408,7 +1386,6 @@ impl HostedParamDialog {
             rows: HostRows::default(),
             ready: Ok(()),
             tab: 0,
-            shown: ShownState::default(),
             hold: false,
             held: HeldAnswer::new(),
             centre: None,
@@ -1751,7 +1728,6 @@ impl StackDialog for HostedParamDialog {
         if let Some(step) = shown.preview_step {
             self.requests.request_preview_step(step);
         }
-        self.shown = ShownState { comparing: shown.comparing, centre: shown.preview_centre };
         match (shown.result, shown.closed) {
             (Some(mut result), _) => {
                 result.id = self.id;

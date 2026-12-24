@@ -19,28 +19,3 @@ pub fn measured_change_asks_for_discard(recorded: Option<Vec2>, real: Vec2, chan
         Some(placed) => (placed - real).abs().max_elem() > tolerance && !changed_last_frame,
     }
 }
-
-/// A size that moves from one value to another over a duration, evaluated at the reader's clock.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct SizeTween {
-    /// The size at `start`.
-    pub from: Vec2,
-    /// The size at `start + duration` and after.
-    pub to: Vec2,
-    /// The clock reading, in seconds, when the tween began.
-    pub start: f64,
-    /// How long it runs, in seconds.
-    pub duration: f64,
-}
-
-impl SizeTween {
-    /// The size at clock reading `now`, eased in and out.
-    pub fn at(&self, now: f64) -> Vec2 {
-        if self.duration <= 0.0 {
-            return self.to;
-        }
-        let t = ((now - self.start) / self.duration).clamp(0.0, 1.0) as f32;
-        self.from + (self.to - self.from) * (t * t * (3.0 - 2.0 * t))
-    }
-}

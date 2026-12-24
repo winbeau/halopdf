@@ -2,7 +2,7 @@
 
 use crate::canvas::testing::canvas_story::{StoryDocument, show_document};
 use crate::canvas::{Canvas, NavigationOptions, ViewTarget};
-use crate::contract::{Bind, Show as _, ShowContainer as _};
+use crate::contract::{Bind, ShowContainer as _};
 use crate::runtime::access::Role;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, story};
 use craft_behavior::MiddleButton;

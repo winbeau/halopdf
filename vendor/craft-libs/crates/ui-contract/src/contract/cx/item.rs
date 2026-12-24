@@ -56,7 +56,6 @@ pub struct ItemCx<'a, 'r, K> {
     pub(crate) openers: Vec<ItemOpener>,
     pub(crate) item: Id,
     pub(crate) cells: Vec<(craft_behavior::ColumnKey, Rect)>,
-    pub(crate) grid: Option<&'a craft_behavior::GridView>,
 }
 
 impl<'r, K> ItemCx<'_, 'r, K> {

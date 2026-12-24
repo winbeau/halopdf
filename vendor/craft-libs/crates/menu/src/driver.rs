@@ -194,8 +194,6 @@ pub struct NativeMenu {
     paste: bool,
     gate: Gate,
     rules: ModalRules,
-    /// The revision of the rules last set; `None` before the first call.
-    rules_revision: Option<u64>,
     dispatch: Dispatch,
     /// The menus last laid out, before the gate greyed anything, and the gate they were last
     /// synced with: a gate change re-syncs them without laying them out again.
@@ -221,7 +219,6 @@ impl NativeMenu {
             paste: false,
             gate: Gate::default(),
             rules: ModalRules::default(),
-            rules_revision: None,
             dispatch,
             bar: None,
             synced_gate: None,

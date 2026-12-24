@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use egui::{Context, FontProvider};
 
+/// The provider of the installed system fonts: none, as this build reads no fonts of the system.
 pub fn system_font_provider(_locale: &str) -> Option<Arc<dyn FontProvider>> {
     None
 }

@@ -47,8 +47,6 @@ pub(super) struct CalendarAt<'a> {
 
 /// What the calendar's body reported this pass.
 pub(super) struct Chosen {
-    /// The day under the pointer.
-    pub(super) hovered: Option<PickedDate>,
     /// A picked value, `Some(None)` for Clear.
     pub(super) pick: Option<Option<PickedDate>>,
 }
@@ -124,7 +122,7 @@ pub(super) fn calendar_body(ui: &mut Ui, body: &mut BodyCx<'_>, at: CalendarAt<'
         }
     });
     *body.memory::<Followed>() = Followed { view: Some(view), seen: settled };
-    Chosen { hovered: page.hovered, pick }
+    Chosen { pick }
 }
 
 /// A calendar hung from any rect, with `DatePicker`'s calendar body: the precision switch, the page, Today and

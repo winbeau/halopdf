@@ -334,8 +334,6 @@ pub struct Stack {
     system: SystemFonts,
     system_provider: Option<Arc<dyn FontProvider>>,
     ui_language: String,
-    /// The scripts of the UI language and every offered language.
-    language_scripts: Vec<(String, Vec<String>)>,
     pub(in crate::fonts) weights: Vec<(FontRef, u16)>,
     /// The served faces in the chains, by name; their data is added as it arrives.
     pub(in crate::fonts) served: Vec<ServedFace>,

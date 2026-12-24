@@ -15,12 +15,10 @@ use craft_behavior::ControlMetrics;
 use craft_host::target::Os;
 use craft_i18n::Direction;
 use craft_theme::Stroke as StrokeStep;
-use craft_theme::{BySize, Contrast, ControlSize, Flags, RadiusStep, Rgba, Stateful, States, TokenGroup, Variant, VariantLook, variant::Tone};
+use craft_theme::{BySize, Contrast, ControlSize, Flags, RadiusStep, Rgba, Stateful, States, Variant, VariantLook, variant::Tone};
 use egui::{Color32, Context, CornerRadius, Id};
-use std::any::{Any, TypeId};
-use std::collections::HashMap;
+use std::any::Any;
 use std::hash::Hash;
-use std::sync::Arc;
 
 /// How the icon-only buttons of a scope show their glyph, set by the container that holds them
 /// (`ContainerProps::child_glyphs`) or on one component (`Props::glyphs`). Each role reads size tokens only.
@@ -89,13 +87,6 @@ pub struct VariantParts {
     pub edge: Option<Stateful<StyleColor>>,
     /// The corner radius.
     pub radius: CornerRadius,
-}
-
-/// Token groups built for a token set, and the type behind each group path.
-#[derive(Default)]
-pub(crate) struct GroupCache {
-    built: HashMap<(TypeId, u64), Arc<dyn Any + Send + Sync>>,
-    paths: Vec<(&'static str, TypeId)>,
 }
 
 /// A hash of every colour and flag mask of `ink`.

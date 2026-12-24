@@ -6,7 +6,7 @@
 use super::words::CanvasWords;
 use crate::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Focus as _, MeasureCx, Name, Outcome, PaintUi, PartsCx, Pointer as _,
-    Props as _, Role, WordSetCx as _,
+    Role, WordSetCx as _,
 };
 use crate::primitives::{PaintShape, StrokeWidth};
 use crate::runtime::focus::KeyUse;
@@ -39,8 +39,6 @@ pub struct RotateViewStyle {
 pub struct RotateViewOutput {
     /// The angle's edits and the compass' response.
     pub rotation: EditResponse<f64>,
-    /// A double click set the angle back to 0.
-    pub reset: bool,
 }
 
 impl Outcome for RotateViewOutput {
@@ -66,7 +64,6 @@ pub struct RotateView<'a> {
     common: Common,
     rotation: Bind<'a, f64>,
     flip_x: bool,
-    reset: bool,
 }
 
 impl<'a> RotateView<'a> {
@@ -129,7 +126,6 @@ impl Component for RotateView<'_> {
         let press = cx.part(RIM).press;
         let snap = press.mods.shift;
         if press.double_pressed() {
-            self.reset = true;
             cx.set(0.0);
             return;
         }
@@ -173,7 +169,7 @@ impl Component for RotateView<'_> {
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> RotateViewOutput {
-        RotateViewOutput { rotation: cx.edit_response(), reset: self.reset }
+        RotateViewOutput { rotation: cx.edit_response() }
     }
 }
 

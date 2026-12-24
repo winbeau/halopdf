@@ -191,13 +191,6 @@ impl CanvasSpace {
         self
     }
 
-    /// The id of the canvas that published this space: what a control claims keys on the focused canvas with. A body
-    /// hands a control keyed by its canvas ([`Guides::new`](crate::canvas_controls::Guides::new)) the id it named the
-    /// canvas with, not this one: the space exists only once the view has settled, after the body's measuring run.
-    pub(crate) fn canvas(&self) -> Option<egui::Id> {
-        self.canvas
-    }
-
     /// The size of the document, in document units, as given to [`Canvas::document`](super::Canvas::document).
     pub fn document(&self) -> Option<Size> {
         self.document

@@ -33,7 +33,6 @@ pub struct ToolFixture<T: CanvasTool + 'static> {
     label: &'static str,
     gestures: Rc<RefCell<Vec<GesturePhase>>>,
     canvas: Rc<Cell<Id>>,
-    enabled: Rc<Cell<bool>>,
 }
 
 impl<T: CanvasTool + 'static> ToolFixture<T> {
@@ -96,8 +95,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         let tool = Rc::new(RefCell::new(tool));
         let gestures = Rc::new(RefCell::new(Vec::new()));
         let canvas = Rc::new(Cell::new(Id::NULL));
-        let enabled = Rc::new(Cell::new(true));
-        let (shown, seen, id, on) = (Rc::clone(&tool), Rc::clone(&gestures), Rc::clone(&canvas), Rc::clone(&enabled));
+        let (shown, seen, id) = (Rc::clone(&tool), Rc::clone(&gestures), Rc::clone(&canvas));
         let mut fixture = Fixture::new(move |ui| {
             // The tool's claims for the pass, asked before the canvas shows, as an app does.
             let mut held = zero.as_ref().map(|zero| zero.borrow_mut());
@@ -115,7 +113,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
             let canvas = shown_canvas.show(ui, |ui, body_cx| {
                 body(ui, body_cx);
                 if let Some(pass) = tool_pass(&body_cx.env) {
-                    let reply = ToolHost::new().enabled(on.get()).run(ui, &pass, &mut *shown.borrow_mut());
+                    let reply = ToolHost::new().run(ui, &pass, &mut *shown.borrow_mut());
                     if let Some(phase) = reply.gesture {
                         seen.borrow_mut().push(phase);
                     }
@@ -124,7 +122,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
             id.set(canvas.output.response.id);
         });
         fixture.settle();
-        ToolFixture { fixture, tool, label, gestures, canvas, enabled }
+        ToolFixture { fixture, tool, label, gestures, canvas }
     }
 
     /// The fixture underneath, for input the helpers here do not cover.

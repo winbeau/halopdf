@@ -388,7 +388,6 @@ impl PartialEq for CustomRow {
 pub struct CustomContext {
     title: Label,
     request: Option<ColorRequest>,
-    canvas: Option<egui::Id>,
     eyedropper: Option<EyedropperRequest>,
     sampling: bool,
     action: Option<String>,
@@ -396,8 +395,8 @@ pub struct CustomContext {
 
 impl CustomContext {
     /// The context of a row labelled `title`.
-    pub(crate) fn new(title: Label, canvas: Option<egui::Id>) -> Self {
-        CustomContext { title, request: None, canvas, eyedropper: None, sampling: false, action: None }
+    pub(crate) fn new(title: Label) -> Self {
+        CustomContext { title, request: None, eyedropper: None, sampling: false, action: None }
     }
 
     /// Asks the host for its colour picker, open at `color` (the colour the row shows) and titled with the row's label;

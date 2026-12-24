@@ -13,7 +13,6 @@ pub(crate) mod stories;
 pub use calendar::{Calendar, CalendarView, month_grid};
 pub use popover::CalendarPopover;
 
-use crate::contract::{Component, Edit as _, Overlays as _, Props as _, Remember as _, WordSetCx as _};
 use craft_i18n::CalendarDate;
 
 /// The last year that can be picked (four digits).

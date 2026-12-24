@@ -26,7 +26,6 @@ use crate::pickers::{FaceKind, SelectFace};
 use crate::popover::Popover;
 use crate::runtime::env::{Env, EnvView, Label};
 use crate::runtime::focus::Initial;
-use crate::runtime::memory::StageAccess;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, FocusLook, StyleCx, SurfaceLook, UiTokens};
 use crate::tile_grid::TileZoom;

@@ -14,7 +14,6 @@ use craft_ui::runtime::pointer;
 use craft_ui::runtime::windows::{WindowAction, WindowHost};
 use egui::{Ui, ViewportId};
 
-use crate::layout::Target;
 use crate::model::{Builtin, Item, ItemKind, Node};
 
 /// The text a menu level shows for its nodes, parallel to them: what [`LevelLabels::build`] works out once for a
@@ -40,10 +39,9 @@ pub(crate) struct BarLabels {
     pub(crate) menus: Vec<LevelLabels>,
 }
 
-/// How the rows of a menu are written: the target that names the shortcuts and the app's preferred mnemonic
+/// How the rows of a menu are written: the app's preferred mnemonic
 /// letters.
 pub(crate) struct Rows<'a> {
-    target: Target,
     preferred: &'a [(&'a str, char)],
     /// Whether rows show their command's icon.
     icons: bool,
@@ -52,8 +50,8 @@ pub(crate) struct Rows<'a> {
 }
 
 impl<'a> Rows<'a> {
-    pub(crate) fn new(target: Target) -> Self {
-        Rows { target, preferred: &[], icons: true, compact: false }
+    pub(crate) fn new() -> Self {
+        Rows { preferred: &[], icons: true, compact: false }
     }
 
     pub(crate) fn icons(mut self, on: bool) -> Self {

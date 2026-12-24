@@ -25,18 +25,12 @@ pub const SYSTEM_UI_SEMIBOLD: &str = "system-ui:semibold";
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct SystemUiFace {
-    /// The family's name, e.g. `DejaVu Sans` or `System Font`.
-    pub family: String,
     /// The regular (400) face.
     pub regular: FontData,
     /// The semibold face: a variable face's `wght` 600 instance, else the family's lightest static
     /// face from 600 up (Bold when it has no SemiBold), else the regular face. Never emboldened.
     pub semibold: FontData,
-    /// The weight [`Self::semibold`] draws at: 400 when it is the regular face.
-    pub semibold_weight: u16,
 }
-
-impl SystemUiFace {}
 
 /// [`system_ui_face`] without waiting: pending while the index of installed fonts is built, in
 /// the background from the first call on. `ctx` repaints when the face resolves, so an app can

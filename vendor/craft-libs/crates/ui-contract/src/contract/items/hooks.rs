@@ -384,7 +384,6 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
             Some(grid) => grid.sections.iter().flat_map(|section| section.columns.clone().map(u64::from)).collect(),
             None => (0..layout.column_count() as u64).collect(),
         };
-        let grid = layout.grid().map(|grid| self.grid_screen(&layout, grid, rect, rtl));
         let (shown, order) = self.built(&layout, rect, offset);
         self.visible = shown.first().copied().unwrap_or(0)..shown.last().map_or(0, |last| last + 1);
         let command_scope = comp.props(Internal::new()).command_scope;
@@ -508,7 +507,6 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
                     env: cx.core.env,
                     id: sub(item_id, "item"),
                     cells,
-                    grid: grid.as_ref(),
                     tip: None,
                     openers: Vec::new(),
                     item: item_id,

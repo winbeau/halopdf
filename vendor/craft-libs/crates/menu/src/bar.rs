@@ -167,7 +167,7 @@ impl<'a> MenuBarUi<'a> {
 
 /// The bar's view: the titles through [`craft_ui::menu::MenuBar`], each menu's rows as command rows.
 fn show_bar(props: &mut BarProps<'_>, ui: &mut Ui) -> MenuBarOutput {
-    let rows = Rows::new(props.target).preferred(props.preferred).icons(props.icons).compact(props.compact);
+    let rows = Rows::new().preferred(props.preferred).icons(props.icons).compact(props.compact);
     let env = Env::of(ui);
     let os = env.view().shell().os;
     // The text of every menu is worked out once for these inputs and kept: a pass that shows an open menu again writes none of it.

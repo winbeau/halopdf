@@ -119,7 +119,6 @@ trait Source<K> {
     fn can_delete(&self, key: &K) -> bool;
     fn can_move(&self, key: &K) -> bool;
     fn accepts(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool;
-    fn paints_thumbs(&self) -> bool;
     fn thumb(&self, cx: &ContentPainterCx, rect: Rect, info: ThumbInfo<'_, K>) -> bool;
 }
 
@@ -153,10 +152,6 @@ impl<I: MemoProps, K> Source<K> for WithInputs<I, K> {
 
     fn accepts(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool {
         self.fns.accepts.is_none_or(|test| test(&self.inputs, drag, over, insert))
-    }
-
-    fn paints_thumbs(&self) -> bool {
-        self.fns.thumb.is_some()
     }
 
     fn thumb(&self, cx: &ContentPainterCx, rect: Rect, info: ThumbInfo<'_, K>) -> bool {

@@ -168,10 +168,6 @@ impl UiFonts<'_> {
             system: self.system,
             system_provider: self.system_provider.clone(),
             ui_language: self.ui_language.clone(),
-            language_scripts: std::iter::once(&self.ui_language)
-                .chain(&self.languages)
-                .map(|language| (language.clone(), expand(&self.scripts.scripts(language))))
-                .collect(),
             weights: Vec::new(),
             served: Vec::new(),
             ui_downloads: Vec::new(),

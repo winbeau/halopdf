@@ -85,16 +85,6 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         let local = if rtl && layout.mirrors() { Flow::new(Rect::from_min_size(Pos2::ZERO, view.size()), true).to_physical(local) } else { local };
         local.translate(view.min.to_vec2())
     }
-
-    /// The layout's grid view on the screen: sections placed in the view and mirrored under right-to-left.
-    pub(super) fn grid_screen(&self, layout: &C::ItemLayout, grid: &craft_behavior::GridView, view: Rect, rtl: bool) -> craft_behavior::GridView {
-        let mirrored = rtl && layout.mirrors();
-        let edge = |x: f32| if mirrored { view.max.x - x } else { view.min.x + x };
-        craft_behavior::GridView::new(grid.sections.iter().map(|section| {
-            let edges = section.edges.iter().map(|&x| edge(x)).collect();
-            craft_behavior::GridSection::new(self.to_screen(layout, view, section.rect, rtl), section.columns.clone(), edges)
-        }))
-    }
 }
 
 /// The scroll bar's track of `thickness` along the end edge of the rows' rect `view` (its left edge under right-to-left).

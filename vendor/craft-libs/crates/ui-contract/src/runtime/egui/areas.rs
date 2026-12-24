@@ -1,7 +1,7 @@
 //! `Area` with its left-top pivot, `Order`, sublayers, transform layers and `set_layer_order`.
 
 use crate::runtime::shift::Shift;
-#[cfg(feature = "testing")]
+#[cfg(feature = "suite")]
 use egui::Ui;
 use egui::emath::TSTransform;
 use egui::{Color32, Context, Id, LayerId, Order, Painter, Pos2, Rect, Sense, Vec2};

@@ -55,14 +55,12 @@ impl DialogOutput {
 /// The heading level AccessKit reports for a dialog's title.
 const TITLE_LEVEL: usize = 1;
 
-/// What a footer closure reaches: the footer bar's body context, the dialog's, and a request to close the dialog.
-pub struct FooterCx<'a, 'b, 'c> {
+/// What a footer closure reaches: the footer bar's body context.
+pub struct FooterCx<'a, 'b> {
     bar: &'a mut BodyCx<'b>,
-    dialog: &'a mut BodyCx<'c>,
-    close: &'a mut Option<CloseReason>,
 }
 
-impl<'b, 'c> FooterCx<'_, 'b, 'c> {
+impl<'b> FooterCx<'_, 'b> {
     /// The footer bar's body context.
     pub fn bar(&mut self) -> &mut BodyCx<'b> {
         self.bar
@@ -71,7 +69,7 @@ impl<'b, 'c> FooterCx<'_, 'b, 'c> {
 
 /// The footer closure of a dialog shell.
 #[doc(hidden)]
-pub type FooterFn<'a> = Box<dyn FnMut(&mut Ui, &mut FooterCx<'_, '_, '_>) + 'a>;
+pub type FooterFn<'a> = Box<dyn FnMut(&mut Ui, &mut FooterCx<'_, '_>) + 'a>;
 
 /// The host's answer to a picked button: given the button and the dialog's body context, whether the dialog may
 /// close.
@@ -170,15 +168,14 @@ pub(crate) fn footer_in(
         }
         None => buttons,
     };
-    let mut close = None;
-    let show_content = |ui: &mut Ui, cx: &mut BodyCx<'_>, content: &mut Option<FooterFn<'_>>, close: &mut Option<CloseReason>| {
+    let show_content = |ui: &mut Ui, content: &mut Option<FooterFn<'_>>| {
         if let Some(content) = content.as_mut() {
             let bar = if column { FooterBar::body().column() } else { FooterBar::body() };
-            bar.show(ui, |ui, bar| content(ui, &mut FooterCx { bar, dialog: cx, close }));
+            bar.show(ui, |ui, bar| content(ui, &mut FooterCx { bar }));
         }
     };
     if buttons.is_empty() {
-        show_content(ui, cx, content, &mut close);
+        show_content(ui, content);
     } else {
         let bar = FooterBar::buttons(buttons.iter().cloned()).enter_activates(enter);
         *picked = if column {
@@ -187,7 +184,7 @@ pub(crate) fn footer_in(
             // The content stands at the start of the buttons' line.
             bar.show_footer_leading(ui, |ui, bar| {
                 if let Some(content) = content.as_mut() {
-                    content(ui, &mut FooterCx { bar, dialog: cx, close: &mut close });
+                    content(ui, &mut FooterCx { bar });
                 }
             })
             .0
@@ -195,25 +192,26 @@ pub(crate) fn footer_in(
         } else {
             bar.show_footer(ui).picked
         };
+        let mut close = None;
         if let Some(at) = *picked {
             if let Some(act) = on_pick.as_mut() {
                 act(&buttons[at], cx);
             }
             if buttons[at].role() == DialogRole::Cancel {
-                close.get_or_insert(CloseReason::Requested);
+                close = Some(CloseReason::Requested);
             } else {
                 let allowed = guard.as_mut().is_none_or(|allows| allows(&buttons[at], cx));
                 if buttons[at].closes() && allowed {
-                    close.get_or_insert(CloseReason::Activated);
+                    close = Some(CloseReason::Activated);
                 }
             }
         }
         if column {
-            show_content(ui, cx, content, &mut close);
+            show_content(ui, content);
         }
-    }
-    if let Some(why) = close {
-        cx.request_close_as(why);
+        if let Some(why) = close {
+            cx.request_close_as(why);
+        }
     }
 }
 
@@ -318,7 +316,7 @@ impl<'a> DialogFrame<'a> {
 
     /// The footer's content: the closure fills a footer bar under the body.
     #[must_use]
-    pub fn footer(mut self, content: impl FnMut(&mut Ui, &mut FooterCx<'_, '_, '_>) + 'a) -> Self {
+    pub fn footer(mut self, content: impl FnMut(&mut Ui, &mut FooterCx<'_, '_>) + 'a) -> Self {
         self.props = self.props.footer(FOOTER);
         self.footer = Some(Box::new(content));
         self
