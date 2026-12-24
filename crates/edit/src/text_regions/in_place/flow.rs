@@ -142,6 +142,8 @@ impl Words {
 
 /// The column that rows which go on in the next one fill.
 pub(super) struct Column {
+    /// The middle of its rows, when they are centred, and where the widest of them starts.
+    pub(super) middle: Option<(f64, f64)>,
     /// Where they end, and how far past that one may stick out when they end unevenly.
     pub(super) end: f64,
     pub(super) slack: f64,
@@ -203,11 +205,24 @@ impl<'a> Flow<'_, 'a> {
             if let Some(above) = over.take() {
                 let (opens, spaces) = (above.opens, self.soft.get(r).copied().flatten().unwrap_or(0));
                 let glyph = above.items.last().and_then(|last| rows.get(last.source)?.as_ref()?.blank(last.show));
-                line = Line { place: Some(r), opens, ..above.starting_at(row.was.0).followed_by(line, spaces, (row.space, glyph), &self.words) };
+                line = Line {
+                    place: Some(r),
+                    opens,
+                    ..above.starting_at(self.column.middle.map_or(row.was.0, |(_, start)| start)).followed_by(
+                        line,
+                        spaces,
+                        (row.space, glyph),
+                        &self.words,
+                    )
+                };
                 first = 0;
             }
             // A row that stuck out may go on to.
-            let end = if came { self.column.end } else { self.column.end.max(row.was.1) };
+            let mut end = if came { self.column.end } else { self.column.end.max(row.was.1) };
+            if let Some((_, start)) = self.column.middle {
+                line = line.starting_at(start);
+                end = self.column.end.max(start + row.was.1 - row.was.0);
+            }
             if fit(&mut line.items, first, em, (end, self.column.slack)) {
                 let short = row.changed && !came && self.column.end - line.ink()?.1 > SHORT * em;
                 if goes_on && (short || gave == Some(r)) {
@@ -218,7 +233,7 @@ impl<'a> Flow<'_, 'a> {
                         continue;
                     }
                 }
-                out.push(line);
+                out.push(self.held_in(line));
                 continue;
             }
             let (kept, rest) = line.split(self.column.end)?;
@@ -251,19 +266,27 @@ impl<'a> Flow<'_, 'a> {
         if self.column.stretched {
             line.stretch(self.column.end, em, space);
         }
-        out.push(line);
+        out.push(self.held_in(line));
+    }
+
+    /// `line` over the middle of its column, if the rows are centred.
+    fn held_in(&self, mut line: Line) -> Line {
+        if let Some(((middle, _), (start, end))) = self.column.middle.zip(line.ink()) {
+            line.shift(middle - 0.5 * (start + end));
+        }
+        line
     }
 
     /// Puts `rest` in rows of its own below row `r`.
     fn below(&self, rest: Line, r: usize, size: (f64, f64), out: &mut Vec<Line>) -> Option<()> {
-        let start = (self.below)(r);
+        let start = self.column.middle.map_or_else(|| (self.below)(r), |(_, start)| start);
         let mut rest = rest.starting_at(start);
         while rest.ink()?.1 > self.column.end + 0.5 {
             let (kept, more) = rest.split(self.column.end)?;
             self.push(kept, size, out);
             rest = more.starting_at(start);
         }
-        out.push(rest);
+        out.push(self.held_in(rest));
         Some(())
     }
 

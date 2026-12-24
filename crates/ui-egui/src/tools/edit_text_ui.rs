@@ -1751,7 +1751,8 @@ fn editor_session(
         ed.caret_moved();
     }
     ed.selection = Some(selection);
-    let on_offer = ed.offer.is_some_and(|card| ctx.input(|i| i.pointer.press_origin().or(i.pointer.interact_pos()).is_some_and(|at| card.contains(at))));
+    let on_offer =
+        ed.offer.is_some_and(|card| ctx.input(|i| i.pointer.press_origin().or(i.pointer.interact_pos()).is_some_and(|at| card.contains(at))));
     let ended = output.ended.filter(|end| !((fresh || on_offer) && *end == EditorEnd::Commit));
     let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, &output, ended) } else { ended };
     if session.brush.stop {
@@ -1833,13 +1834,7 @@ fn brush_over(
 /// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
 /// take no press and no key from the editor, but for a press on `offer`, a button of the last one. Where that is, and
 /// whether it was taken.
-fn editor_notes(
-    ui: &mut egui::Ui,
-    live: Rect,
-    viewport: Rect,
-    notes: &[(Tone, &'static str)],
-    offer: Option<&'static str>,
-) -> (Option<Rect>, bool) {
+fn editor_notes(ui: &mut egui::Ui, live: Rect, viewport: Rect, notes: &[(Tone, &'static str)], offer: Option<&'static str>) -> (Option<Rect>, bool) {
     use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
     /// The height of a note of one line, in points, and of one with a button.
     const NOTE: f32 = 48.0;

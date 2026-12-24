@@ -87,7 +87,8 @@ fn what_is_below_goes_down_as_it_is() {
         let annot = doc.get(halopdf_cos::ObjRef::new(number, 0));
         annot.as_dict().unwrap().get(b"Rect").unwrap().as_array().unwrap().iter().filter_map(|v| v.as_f64()).collect()
     };
-    let numbers: Vec<Vec<f64>> = (1..40).filter(|n| doc.get(halopdf_cos::ObjRef::new(*n, 0)).as_dict().is_some_and(|d| d.get(b"Rect").is_some())).map(rect).collect();
+    let numbers: Vec<Vec<f64>> =
+        (1..40).filter(|n| doc.get(halopdf_cos::ObjRef::new(*n, 0)).as_dict().is_some_and(|d| d.get(b"Rect").is_some())).map(rect).collect();
     assert!(numbers.contains(&vec![40.0, 256.0, 120.0, 268.0]), "the link goes with its text: {numbers:?}");
     assert!(numbers.contains(&vec![40.0, 336.0, 120.0, 350.0]), "and one above stays");
 }
@@ -104,7 +105,8 @@ fn a_background_stays_and_a_frame_across_is_told() {
 #[test]
 fn another_column_is_left_alone_and_not_torn() {
     // The second column starts higher up, and has rows level with those below the paragraph.
-    let short = |rows: std::ops::Range<usize>| rows.map(|i| format!("BT /F1 10 Tf 310 {} Td (Row {i} beside) Tj ET\n", 340 - 12 * i)).collect::<String>();
+    let short =
+        |rows: std::ops::Range<usize>| rows.map(|i| format!("BT /F1 10 Tf 310 {} Td (Row {i} beside) Tj ET\n", 340 - 12 * i)).collect::<String>();
     let two = format!("BT /F1 10 Tf 40 283 Td (Under the first) Tj ET\n{}", short(0..10));
     let was = page(&two);
     let is = longer(&was, MORE, true).unwrap();

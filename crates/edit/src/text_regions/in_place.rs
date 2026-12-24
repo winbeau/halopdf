@@ -656,7 +656,7 @@ impl<'r> Rooms<'r> {
         let layout = Layout::of(block, lines, crop);
         let texts: Vec<&str> = block.editor_text.split('\n').collect();
         let hangs = |row: usize| row.checked_sub(1).and_then(|above| texts.get(above)).is_some_and(|text| opens_with_marker(text.trim_start()));
-        let soft = |row: usize| layout.as_ref().filter(|_| !centred).and_then(|layout| layout.goes_on(row, hangs(row)));
+        let soft = |row: usize| layout.as_ref().and_then(|layout| layout.goes_on(row, hangs(row)));
         let soft = (0..block.rows.len()).map(soft).collect();
         Some(Rooms { block, lines, layout, soft, whole, crop, centred, reach, even: ends > 1, rules: Rules::of(doc, page) })
     }
@@ -698,8 +698,12 @@ impl<'r> Rooms<'r> {
         let size = self.block.lines.first().and_then(|i| self.lines.get(*i)).map_or(0.0, |l| l.size);
         let free = (0..self.block.rows.len()).map(|r| self.row(r)).filter_map(|row| self.beside(&row, end)).fold(end + size, f64::min);
         let slack = if self.even { 0.0 } else { (free.min(most) - end).clamp(0.0, size) };
-        let stretched = self.layout.as_ref().is_some_and(|layout| layout.stretched(self.block, self.lines, self.crop));
-        Column { end, slack, stretched }
+        let stretched = !self.centred && self.layout.as_ref().is_some_and(|layout| layout.stretched(self.block, self.lines, self.crop));
+        if self.centred {
+            // As wide as the widest may be, wherever its middle is.
+            return Column { middle: Some((0.5 * (self.whole.0 + self.whole.1), self.whole.0)), end: self.whole.1, slack: 0.0, stretched };
+        }
+        Column { middle: None, end, slack, stretched }
     }
 
     /// Where the rows end when they are about as long, which may be the edge of a narrow column.
@@ -743,12 +747,7 @@ impl<'r> Rooms<'r> {
             let pad = (start - left).min(right - end).clamp(0.3, 0.15 * size);
             return Some(Held { anchor: column.unwrap_or(Anchor::Left), start: left + pad, end: right - pad, tight: true });
         }
-        // A row of a centred paragraph of several is no wider than the widest.
-        let wraps = |row: usize| self.layout.as_ref().is_some_and(|layout| layout.goes_on(row, false).is_some());
         let middle = 0.5 * (start + end);
-        if self.centred && (wraps(r) || wraps(r + 1)) {
-            return Some(Held { anchor: Anchor::Middle, start: self.whole.0, end: self.whole.1, tight: false });
-        }
         if self.centred && column.is_none_or(|column| column == Anchor::Middle) {
             return Some(Held { anchor: Anchor::Middle, start: middle - self.reach, end: middle + self.reach, tight: false });
         }

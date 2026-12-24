@@ -271,7 +271,8 @@ impl TextBlock {
         let mut at = Vec::with_capacity(self.editor_text.len() + 1);
         for (byte, c) in self.editor_text.char_indices() {
             let (above, below) = self.editor_text.split_at_checked(byte).unwrap_or_default();
-            let parted = || !(above.ends_with('-') || above.ends_with(char::is_whitespace)) && spaces_between(above, below.get(1..).unwrap_or_default()) == 0;
+            let parted =
+                || !(above.ends_with('-') || above.ends_with(char::is_whitespace)) && spaces_between(above, below.get(1..).unwrap_or_default()) == 0;
             if c == '\n' && self.wraps.contains(&byte) && parted() {
                 continue;
             }

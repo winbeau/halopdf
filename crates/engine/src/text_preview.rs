@@ -53,7 +53,8 @@ impl DraftPreview {
         // Letters reach over the box of their row a little.
         let over = 0.5 * high.min(wide).clamp(4.0, 40.0);
         let area = [ends[0] - over, ends[1] - over, ends[2] + over, ends[3] + over];
-        let [mut x0, mut y0, mut x1, mut y1] = [area[0].max(0.0), area[1].max(0.0), area[2].min(self.size[0]), area[3].min(self.size[1])].map(|v| v * scale);
+        let [mut x0, mut y0, mut x1, mut y1] =
+            [area[0].max(0.0), area[1].max(0.0), area[2].min(self.size[0]), area[3].min(self.size[1])].map(|v| v * scale);
         if let Some(Tile { x, y, w, h }) = within {
             (x0, y0) = (x0.max(x as f32), y0.max(y as f32));
             (x1, y1) = (x1.min(x as f32 + w as f32), y1.min(y as f32 + h as f32));

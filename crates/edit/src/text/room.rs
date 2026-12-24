@@ -85,8 +85,10 @@ pub(crate) fn make_room(doc: &mut Document, page: usize, line: f64, by: f64, spa
         }
     }
     for clip in &clips {
-        let holds = |rect: &[f64; 4]| rect[1] >= clip.rect[1] - 0.5 && rect[3] <= clip.rect[3] + 0.5 && rect[0] < clip.rect[2] && rect[2] > clip.rect[0];
-        let inside: Vec<bool> = painted.iter().enumerate().filter(|(_, p)| p.ops.start() > clip.ops.end() && holds(&p.rect)).map(|(i, _)| moved.contains(&i)).collect();
+        let holds =
+            |rect: &[f64; 4]| rect[1] >= clip.rect[1] - 0.5 && rect[3] <= clip.rect[3] + 0.5 && rect[0] < clip.rect[2] && rect[2] > clip.rect[0];
+        let inside: Vec<bool> =
+            painted.iter().enumerate().filter(|(_, p)| p.ops.start() > clip.ops.end() && holds(&p.rect)).map(|(i, _)| moved.contains(&i)).collect();
         if clip.rect[3] <= line + 1.0 && inside.iter().any(|moved| *moved) {
             for i in clip.ops.clone() {
                 if let Some(op) = ops.get(i).and_then(|op| shifted(op, &clip.ctm, by)) {
@@ -155,7 +157,10 @@ fn inventory(doc: &Document, ops: &[Op], resources: &Dict, shown: &[Shown]) -> R
                     _ => Dict::new(),
                 };
                 let rect = if dict.name(b"Subtype") == Some(b"Form") {
-                    let nums = |key: &[u8]| dict.get(key).and_then(|o| doc.resolve(o).as_array().map(|a| a.iter().filter_map(|v| doc.resolve(v).as_f64()).collect::<Vec<_>>()));
+                    let nums = |key: &[u8]| {
+                        dict.get(key)
+                            .and_then(|o| doc.resolve(o).as_array().map(|a| a.iter().filter_map(|v| doc.resolve(v).as_f64()).collect::<Vec<_>>()))
+                    };
                     let own = nums(b"Matrix").and_then(|m| <[f64; 6]>::try_from(m).ok()).map_or(ctm, |m| Matrix(m).then(&ctm));
                     let sides = nums(b"BBox").and_then(|b| <[f64; 4]>::try_from(b).ok());
                     boxed(&own, sides.ok_or_else(|| refused("artwork on the page has no size, so what is below can't be moved"))?)
@@ -214,7 +219,8 @@ fn below(painted: &[Painted], line: f64, span: [f64; 2], crop: [f64; 4]) -> Resu
     let mut span = span;
     let mut moved: HashSet<usize> = HashSet::new();
     loop {
-        let more: Vec<usize> = candidates.iter().copied().filter(|i| !moved.contains(i) && painted.get(*i).is_some_and(|p| under(&p.rect, span))).collect();
+        let more: Vec<usize> =
+            candidates.iter().copied().filter(|i| !moved.contains(i) && painted.get(*i).is_some_and(|p| under(&p.rect, span))).collect();
         if more.is_empty() {
             break;
         }
@@ -270,7 +276,8 @@ fn move_annotations(doc: &mut Document, page: &Dict, line: f64, by: f64, span: [
     for item in list {
         let Some(own) = item.as_ref() else { continue };
         let Some(dict) = doc.dict(&item) else { continue };
-        let numbers = |doc: &Document, value: &Object| -> Option<Vec<f64>> { doc.resolve(value).as_array()?.iter().map(|v| doc.resolve(v).as_f64()).collect() };
+        let numbers =
+            |doc: &Document, value: &Object| -> Option<Vec<f64>> { doc.resolve(value).as_array()?.iter().map(|v| doc.resolve(v).as_f64()).collect() };
         let Some([x0, y0, x1, y1]) = dict.get(b"Rect").and_then(|r| numbers(doc, r)).and_then(|r| <[f64; 4]>::try_from(r).ok()) else { continue };
         if y0.max(y1) > line + 3.0 || x0.max(x1) < span[0] || x0.min(x1) > span[1] {
             continue;

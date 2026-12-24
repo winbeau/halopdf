@@ -251,18 +251,23 @@ impl Page<'_> {
     }
 
     pub(super) fn show(&self, rows: &[&str]) -> Vec<u8> {
+        self.show_at(rows, &vec![60.0; rows.len()])
+    }
+
+    /// The page with each of `rows` where `lefts` says it starts.
+    pub(super) fn show_at(&self, rows: &[&str], lefts: &[f64]) -> Vec<u8> {
         let chars = if self.chars.is_empty() { rows.concat() } else { self.chars.to_owned() };
         let mut content = format!("q {} cm\n", self.turned);
         // LaTeX moves from row to row in one text object, the others start each at its place.
         if self.writer == Writer::Latex {
-            content.push_str(&format!("BT /F1 {SIZE} Tf 60 700 Td "));
+            content.push_str(&format!("BT /F1 {SIZE} Tf {} 700 Td ", lefts[0]));
         }
         for (i, row) in rows.iter().enumerate() {
             let shown = array(self.writer, row, self.spread.get(i).copied().unwrap_or(0.0));
             content.push_str(&match self.writer {
                 Writer::Latex if i == 0 => shown,
-                Writer::Latex => format!("0 -{LEADING} Td {shown}"),
-                _ => format!("BT /F1 {SIZE} Tf 1 0 0 1 60 {} Tm {shown}ET\n", 700.0 - LEADING * i as f64),
+                Writer::Latex => format!("{} -{LEADING} Td {shown}", lefts[i] - lefts[i - 1]),
+                _ => format!("BT /F1 {SIZE} Tf 1 0 0 1 {} {} Tm {shown}ET\n", lefts[i], 700.0 - LEADING * i as f64),
             });
         }
         content.push_str(if self.writer == Writer::Latex { "ET\nQ" } else { "Q" });

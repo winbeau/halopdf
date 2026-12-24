@@ -2577,7 +2577,7 @@ pub(crate) fn rewrite_styled_block(
     let crop = p.crop(doc);
     let layout = Layout::of(block, lines, crop).filter(|_| !block.invisible);
     // Rows that reach the edge do so again when they are filled anew, with other letters or in another width.
-    let fills = style.width.is_some() || changes_widths(style);
+    let fills = style.width.is_some() || changes_widths(style) || draft != block.editor_text;
     let reach = !draft.chars().any(crate::bidi::is_rtl) && layout.as_ref().is_some_and(|layout| layout.stretched(block, lines, crop));
     let even = reach && style.align.is_none();
     let stretched = style.align == Some(crate::added::Align::Justify) || even && fills;

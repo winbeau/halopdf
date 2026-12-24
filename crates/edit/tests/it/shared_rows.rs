@@ -143,3 +143,23 @@ fn rows_of_a_justified_paragraph_reach_its_edge_again() {
         assert!(far.is_empty(), "{writer:?}: {far:?}");
     }
 }
+
+/// Each row of a centred title stays over the middle of it, and the words go on from one to the next there too.
+#[test]
+fn rows_of_a_centred_title_share_their_words_around_its_middle() {
+    let (rows, wanted) = (
+        ["The committee met on Monday and read the", "yearly report of its members"],
+        ["The whole committee met on Monday and", "read the yearly report of its members"],
+    );
+    let chars = [rows.concat(), "whole".to_owned()].concat();
+    for writer in WRITERS {
+        let left = |row: &str| 300.0 - 0.5 * advance(row, 0.0);
+        let bytes = Page { chars: &chars, ..Page::new(writer) }.show_at(&rows, &rows.map(left));
+        let (saved, told, text) = edited(bytes, "The committee", "The whole committee");
+        assert_eq!((told, text.as_str()), (None, wanted.join(" ").as_str()), "{writer:?}");
+        let lines = text_lines(&Document::open(Arc::new(saved)).unwrap(), 0).unwrap();
+        let is: Vec<(&str, f64)> = lines.iter().map(|l| (l.text.trim(), 0.5 * (l.ink[0][0] + l.ink.last().unwrap()[2]))).collect();
+        assert_eq!(is.iter().map(|(text, _)| *text).collect::<Vec<_>>(), wanted, "{writer:?}");
+        assert!(is.iter().all(|(_, middle)| (middle - 300.0).abs() < 0.3), "{writer:?}: {is:?}");
+    }
+}
