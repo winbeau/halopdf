@@ -12,21 +12,20 @@ pub mod crypt;
 pub mod filters;
 #[cfg(feature = "interpret")]
 pub use halopdf_interpret as interpret;
-mod link;
 pub mod settings;
 #[cfg(feature = "read")]
 pub use halopdf_syntax as syntax;
-pub use link::safe_url;
 
 #[cfg(feature = "read")]
 mod read;
 #[cfg(feature = "read")]
-pub use read::*;
+pub use read::{
+    CancellableOpenError, OpenError, OpenOptions, check_input_size, check_input_size_with, interpret_page, open, open_slice, open_slice_with_options,
+    open_slice_with_options_and_cancel, open_with_options, open_with_options_and_cancel,
+};
 #[cfg(feature = "raster")]
 pub mod raster;
 
-/// Low-level, direct-to-output framing of new classic-xref PDF files.
-pub mod classic;
 /// PDF single-byte encodings (ISO 32000-2 Annex D), WinAnsi/Unicode CMap helpers, and Standard-14 metrics.
 #[cfg(feature = "fonts")]
 pub mod fonts;

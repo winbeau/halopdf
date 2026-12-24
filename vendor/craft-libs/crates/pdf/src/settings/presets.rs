@@ -104,10 +104,3 @@ pub fn builtin_presets(app: &str) -> Vec<PdfPreset> {
         ),
     ]
 }
-
-/// The built-in preset `name` names (any case; `default` is the app default).
-pub fn builtin_preset(name: &str, app: &str) -> Option<PdfPreset> {
-    let name = name.trim();
-    let name = if name.eq_ignore_ascii_case("default") { default_preset_name(app) } else { name.to_string() };
-    builtin_presets(app).into_iter().find(|p| p.name.eq_ignore_ascii_case(&name))
-}
