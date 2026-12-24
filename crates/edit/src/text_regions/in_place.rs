@@ -93,6 +93,48 @@ struct Glyph {
     cell: usize,
 }
 
+/// What `/ActualText` says that the glyphs of one operator are, where it is as many characters as those are: macOS says so of
+/// each character whose font would have it read as a radical that looks alike.
+struct Said {
+    /// The operator that opens the sequence, which says it.
+    open: usize,
+    chars: Vec<char>,
+}
+
+impl Said {
+    /// Those of a page, by the operator that shows the glyphs, from its text as it is to be `read`. `None` for an operator that
+    /// is part of a sequence which says something else.
+    fn of(read: &[Shown], ops: &[Op], shown: &HashMap<usize, &Shown>) -> HashMap<usize, Option<Said>> {
+        let mut out = HashMap::new();
+        for s in read.iter().filter(|s| s.actual_text) {
+            // The operators of the sequence, the last two of which open and close it.
+            let (own, ends) = s.extra_ops.split_at(s.extra_ops.len().saturating_sub(2));
+            let single = || {
+                let ([], [open, _]) = (own, ends) else { return None };
+                // A list named in the resources may hold more, and be used again.
+                ops.get(*open)?.operands.get(1)?.as_dict()?;
+                let metrics: &Metrics = &shown.get(&s.op)?.state.font.as_ref()?.1;
+                let operand = ops.get(s.op)?.operands.last()?;
+                let strings = operand.as_array().map_or(std::slice::from_ref(operand), Vec::as_slice).iter().filter_map(|piece| match piece {
+                    Object::String(string) => Some(string),
+                    _ => None,
+                });
+                let codes: Vec<_> = strings.flat_map(|string| metrics.codes(&string.bytes)).collect();
+                let one = |code: u32| metrics.text_of(code).is_some_and(|text| text.chars().count() == 1);
+                let chars: Vec<char> = s.text.chars().collect();
+                let alike = chars.len() == codes.len() && codes.iter().all(|(code, _)| one(*code)) && !s.logical_order;
+                alike.then_some(Said { open: *open, chars })
+            };
+            let said = single();
+            own.iter().for_each(|op| {
+                out.insert(*op, None);
+            });
+            out.insert(s.op, said);
+        }
+        out
+    }
+}
+
 /// A show operator of the row.
 struct Show<'a> {
     shown: &'a Shown,
@@ -144,6 +186,7 @@ fn read_row<'a>(
     lines: &[TextLine],
     ops: &[Op],
     shown: &HashMap<usize, &'a Shown>,
+    said: &HashMap<usize, Option<Said>>,
     text: &[char],
 ) -> Option<(Vec<Show<'a>>, Vec<Glyph>)> {
     let (mut shows, mut glyphs): (Vec<Show>, Vec<Glyph>) = (Vec::new(), Vec::new());
@@ -158,6 +201,10 @@ fn read_row<'a>(
             if ts.vertical.is_some() || !(unit.is_finite() && unit > 1e-9) || ts.size * ts.scale <= 1e-9 || !s.extra_ops.is_empty() {
                 return None;
             }
+            let mut says = match said.get(op) {
+                Some(said) => Some(said.as_ref()?.chars.iter()),
+                None => None,
+            };
             let mut pen = 0.0;
             // As the reader takes them: the operand just before the operator.
             let operand = ops.get(*op)?.operands.last()?;
@@ -166,8 +213,10 @@ fn read_row<'a>(
                     Object::String(string) => {
                         let mut start = 0;
                         for (code, len) in metrics.codes(&string.bytes) {
-                            let text_of = metrics.text_of(code)?;
-                            let own: Vec<char> = text_of.chars().collect();
+                            let own: Vec<char> = match &mut says {
+                                Some(chars) => vec![*chars.next()?],
+                                None => metrics.text_of(code)?.chars().collect(),
+                            };
                             let blank = own.iter().all(|c| c.is_whitespace());
                             // A space the text has and no glyph shows is a gap.
                             while !own.is_empty() && !blank && text.get(at) == Some(&' ') && own.first() != Some(&' ') {
@@ -302,6 +351,7 @@ struct Source<'s, 'a> {
     lines: &'s [TextLine],
     ops: &'s [Op],
     shown: &'s HashMap<usize, &'a Shown>,
+    said: &'s HashMap<usize, Option<Said>>,
 }
 
 impl<'a> Source<'_, 'a> {
@@ -318,12 +368,12 @@ impl<'a> Source<'_, 'a> {
     /// Row `row`, whose text is `old`, as the page shows it. `None` when its glyphs can't be told apart, or another drawing of it
     /// would go on showing the old text.
     fn read(&self, row: usize, old: &[char], space: &dyn Fn(&Metrics) -> f64) -> Option<Row<'a>> {
-        let plain = |l: &&TextLine| l.decodable && !(l.visual_order || l.logical_order || l.actual_text || l.clips) && l.unreadable_mode.is_none();
+        let plain = |l: &&TextLine| l.decodable && !(l.visual_order || l.logical_order || l.clips) && l.unreadable_mode.is_none();
         let (own, copies) = self.shown_by(row);
         if !self.members(row).iter().all(plain) || !copies.is_subset(&own) || contextual(old) {
             return None;
         }
-        let (shows, mut glyphs) = read_row(self.block.rows.get(row)?, self.lines, self.ops, self.shown, old)?;
+        let (shows, mut glyphs) = read_row(self.block.rows.get(row)?, self.lines, self.ops, self.shown, self.said, old)?;
         let em = shows.iter().map(|s| s.shown.state.size * s.shown.state.scale * s.unit).fold(0.0, f64::max);
         let mut cells: Vec<(f64, f64)> = Vec::new();
         for g in &mut glyphs {
@@ -385,7 +435,8 @@ pub(in crate::text) fn rewrite_in_place(
     let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None).ok()?;
     let by_op: HashMap<usize, &Shown> = shown.iter().map(|s| (s.op, s)).collect();
     // As the reader takes it, with what `/ActualText` says it is, to tell the characters lines go along.
-    let read = if was.iter().chain(&is).flatten().any(|d| d.any()) {
+    let says = block.lines.iter().filter_map(|i| lines.get(*i)).any(|line| line.actual_text);
+    let read = if says || was.iter().chain(&is).flatten().any(|d| d.any()) {
         let properties = res.get(b"Properties").and_then(|o| doc.dict(o)).unwrap_or_default();
         let mut carry = Carry::new();
         carry.cells = true;
@@ -393,11 +444,12 @@ pub(in crate::text) fn rewrite_in_place(
     } else {
         Vec::new()
     };
+    let said = if says { Said::of(&read, &ops, &by_op) } else { HashMap::new() };
     let read: HashMap<usize, &Shown> = read.iter().map(|s| (s.op, s)).collect();
     // Sources that don't fit the text are an error, which the other rewrites give.
     super::styled::draft_sources(block, draft, style).ok()?;
 
-    let source = Source { block, lines, ops: &ops, shown: &by_op };
+    let source = Source { block, lines, ops: &ops, shown: &by_op, said: &said };
     let mut trial = doc.clone();
     let own_fonts = res.get(b"Font").and_then(|f| doc.dict(f)).unwrap_or_default();
     let mut fonts = own_fonts.clone();
@@ -437,7 +489,8 @@ pub(in crate::text) fn rewrite_in_place(
         let spans = match row {
             Some(row) => {
                 let items = pieces_of(r, &placed, &downs, *steps.bases.get(r)?);
-                write_row((&items, *narrow.get(r)?), row, &ops, &by_op, &mut edits)?;
+                write_row((&items, *narrow.get(r)?), row, &ops, (&by_op, &said), &mut edits)?;
+                say_again(&items, row, new.get(r)?, &ops, &said, &mut edits)?;
                 let span = |piece: &Piece<'_>| {
                     let (item, shown) = (piece.item, row.shows.get(piece.item.show)?.shown);
                     Some(Span { chars: item.own..item.own + 1, from: item.from, to: item.to, down: piece.down, shown })
@@ -1000,7 +1053,13 @@ fn breaks(text: &[char]) -> Vec<(usize, usize)> {
 
 /// The operators that show `row` as `pieces` have it, in place of its own, and what puts the text after it in the same text
 /// object back where it was. `narrow` is how much narrower its letters are made.
-fn write_row((pieces, narrow): (&[Piece<'_>], f64), row: &Row<'_>, ops: &[Op], shown: &HashMap<usize, &Shown>, edits: &mut Edits) -> Option<()> {
+fn write_row(
+    (pieces, narrow): (&[Piece<'_>], f64),
+    row: &Row<'_>,
+    ops: &[Op],
+    (shown, said): (&HashMap<usize, &Shown>, &HashMap<usize, Option<Said>>),
+    edits: &mut Edits,
+) -> Option<()> {
     let (glyphs, shows) = (&row.glyphs, &row.shows);
     let by_op: HashMap<usize, usize> = shows.iter().enumerate().map(|(k, s)| (s.shown.op, k)).collect();
     let (first, last) = (by_op.keys().min().copied()?, by_op.keys().max().copied()?);
@@ -1043,7 +1102,8 @@ fn write_row((pieces, narrow): (&[Piece<'_>], f64), row: &Row<'_>, ops: &[Op], s
         if mixed {
             writer.out.push(Op::new("BMC", vec![Object::name("PCEdLine")]));
         }
-        let moves = here.iter().any(|piece| piece.is_elsewhere());
+        // A step of the pen inside a sequence that says what it shows would be part of what it shows.
+        let moves = said.contains_key(&i) || here.iter().any(|piece| piece.is_elsewhere());
         let mut on: Option<f64> = None;
         for Piece { item, down, opens, joins } in here {
             if *joins {
@@ -1072,6 +1132,23 @@ fn write_row((pieces, narrow): (&[Piece<'_>], f64), row: &Row<'_>, ops: &[Op], s
             out.push(Op::new("EMC", Vec::new()));
         }
         edits.insert(i, (out, false));
+    }
+    Some(())
+}
+
+/// Has `/ActualText` say what the operators of `row`, whose text is `text`, show with `pieces`.
+fn say_again(pieces: &[Piece<'_>], row: &Row<'_>, text: &[char], ops: &[Op], said: &HashMap<usize, Option<Said>>, edits: &mut Edits) -> Option<()> {
+    for (k, show) in row.shows.iter().enumerate() {
+        let Some(Some(said)) = said.get(&show.shown.op) else { continue };
+        let now: String = pieces.iter().filter(|piece| piece.item.show == k).filter_map(|piece| text.get(piece.item.own)).collect();
+        if now.chars().eq(said.chars.iter().copied()) {
+            continue;
+        }
+        let mut op = ops.get(said.open)?.clone();
+        let mut properties = op.operands.get(1)?.as_dict()?.clone();
+        properties.set(b"ActualText".to_vec(), Object::String(PdfString::text(&now)));
+        *op.operands.get_mut(1)? = Object::Dict(properties);
+        edits.insert(said.open, (vec![op], false));
     }
     Some(())
 }

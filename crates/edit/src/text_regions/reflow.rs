@@ -164,11 +164,12 @@ impl Layout {
                 let piece = crate::linebreak::pieces(word).first().copied()?;
                 let whole = texts.get(r)?.trim();
                 let (own, next) = (extents.get(above)?, extents.get(r)?);
-                let need = below
-                    .ink
-                    .first()
+                // Its first word, which may be drawn in several pieces.
+                let first =
+                    below.ink.iter().map(|ink| (ink[0], ink[2])).reduce(|a, b| if b.0 - a.1 < 0.15 * below.size { (a.0, a.1.max(b.1)) } else { a });
+                let need = first
                     .filter(|_| below.upright() && below.text.starts_with(word))
-                    .map_or_else(|| (next.1 - next.0) * share(piece, whole), |ink| (ink[2] - ink[0]) * share(piece, word));
+                    .map_or_else(|| (next.1 - next.0) * share(piece, whole), |ink| (ink.1 - ink.0) * share(piece, word));
                 // Other programs keep Latin letters and Chinese ones a little apart.
                 let between = below.size * if spaces > 0 || !word.is_ascii() == texts.get(above)?.is_ascii() { 0.25 } else { 0.05 };
                 let room = centre.map_or(right - own.0, |(_, widest)| widest);
