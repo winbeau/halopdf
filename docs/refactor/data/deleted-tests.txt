@@ -1,1 +1,2 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/edit::test::it	lines_along_text::a_line_of_the_page_itself_is_left_alone	replaced by a_line_of_another_program_is_known_and_taken_off and a_line_that_may_be_a_tables_is_left_alone: the line it drew is a plain underline, which can now be taken off
