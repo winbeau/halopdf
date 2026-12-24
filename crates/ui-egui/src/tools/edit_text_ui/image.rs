@@ -788,16 +788,34 @@ pub(crate) fn picture_parts(
         .collect()
 }
 
+/// Whether a drag from `from` to `to`, in the view space of `page`, goes along its letters: it begins on one and ends beside one.
+fn along_letters(session: &PageSession, page: usize, from: (f32, f32), to: (f32, f32)) -> bool {
+    let Some(text) = session.texts.get(&page) else { return false };
+    let near = |(x, y): (f32, f32), room: f32| {
+        let holds = |r: [f32; 4]| x >= r[0] - room && x <= r[2] + room && y >= r[1] - room && y <= r[3] + room;
+        text.nearest(x, y).and_then(|n| text.glyphs.get(n)).is_some_and(|glyph| holds(glyph.rect))
+    };
+    near(from, 1.0) && near(to, 6.0)
+}
+
 /// A press that went to a picture: a click selects it, or on grouped artwork with text prepares
-/// the page so the paragraph clicked opens (a drag still moves the group selected).
+/// the page so the paragraph clicked opens. A drag along the text of such artwork opens it as well, with those letters selected (one
+/// that began elsewhere still moves the group selected).
 pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Document, press: &PagePress, geo: PageGeometry<'_>) -> Option<Edit> {
     let Owner::Picture { index } = press.owner else { return None };
     let start = press.phase.start().filter(|s| s.button == PointerButton::Primary)?;
-    if !press.phase.is_click() {
-        return None;
-    }
     let page = press.page;
     let xf = session.page_xform(page, geo);
+    let mut end = start.origin;
+    if !press.phase.is_click() {
+        let craft::behavior::PressPhase::Release { pos, .. } = press.phase else { return None };
+        let (selected, is_form) = (session.image_selection.is_some(), doc.page_images(page).get(index).is_some_and(|image| image.is_form));
+        let along = xf.as_ref().is_some_and(|xf| along_letters(session, page, xf.screen_to_view(start.origin), xf.screen_to_view(pos)));
+        if selected || !is_form || !along {
+            return None;
+        }
+        end = pos;
+    }
     (session.lying, session.open_reread) = (None, None);
     // A click on a picture leaves the paragraph that is open, as one on the paper does: on a scan the picture is the page.
     // It does no more than that when there is text to apply.
@@ -814,8 +832,8 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         let (x, y) = screen_to_user(&xf, &doc.info, page, start.origin);
         session.image_selection = None;
         session.grouped_text_click = Some((page, [x, y]));
-        // The caret goes where the click is, once the paragraph is there.
-        session.stroke = Some(Stroke::before_its_paragraph(page, xf.screen_to_view(start.origin)));
+        // The caret goes where the click is, once the paragraph is there, and what a drag went over is selected.
+        session.stroke = Some(Stroke::before_its_paragraph(page, xf.screen_to_view(start.origin), xf.screen_to_view(end)));
         return Some(Edit::PrepareText { page });
     }
     let waiting = xf.and_then(|xf| waiting_for_text(session, doc, page, &xf, start.origin));

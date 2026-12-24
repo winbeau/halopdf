@@ -1726,7 +1726,9 @@ fn editor_session(
         };
         if let Some(stroke) = session.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
             let mut at = |(x, y): (f32, f32)| host.hit(host.page_to_doc(x, y)).0;
-            selection = TextSelection::new(at(stroke.from), at(stroke.to));
+            // What it has selected of several paragraphs shows on the page.
+            let to = if session.text.selection.is_some() { stroke.from } else { stroke.to };
+            selection = TextSelection::new(at(stroke.from), at(to));
             if stroke.released {
                 session.stroke = None;
                 if session.brush.on {
@@ -1762,6 +1764,20 @@ fn editor_session(
     if session.brush.stop {
         ed.focus = true;
     }
+    // A drag that began in the open text goes on into the next paragraph.
+    let (origin_of_press, pointer, up) = ctx.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos(), i.pointer.primary_released()));
+    let dragged = origin_of_press.zip(pointer).filter(|(from, to)| {
+        let held = output.response.is_pointer_button_down_on() || up && session.text.selection.is_some();
+        held && session.stroke.is_none() && !session.brush.on && editor_rect.contains(*from) && from.distance(*to) > 4.0
+    });
+    if let Some((from, to)) = dragged {
+        let over = press::go_over(session, doc, page, (xf.screen_to_view(from), xf.screen_to_view(to)), up);
+        ctx.request_repaint();
+        if over && up {
+            return None;
+        }
+    }
+    let ed = session.line_editor.as_mut()?;
     let mut lined = Vec::new();
     if redraws {
         if output.changed {

@@ -253,6 +253,10 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
     #[cfg(not(target_arch = "wasm32"))]
     super::preview::poll(app, ctx, view);
     super::room::run(app, ctx, view);
+    if app.views.get_mut(view).is_some_and(|v| std::mem::take(&mut v.session.wants_select)) {
+        app.quick_tool = QuickTool::Select;
+        ctx.request_repaint();
+    }
     if let Some(pick) = app.views.get_mut(view).and_then(|v| v.session.format_pick.take()) {
         ribbon::run(app, ctx, pick);
     }

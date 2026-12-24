@@ -128,6 +128,11 @@ impl PageLetters {
         Some(first.last().unwrap_or(at)..last.filter(|n| block(n) == Some(Some(own))).last().unwrap_or(at) + 1)
     }
 
+    /// The paragraph that glyph `at` is in, among [`Document::text_blocks`].
+    pub fn block_of(&self, at: usize) -> Option<usize> {
+        self.places.get(at)?.as_ref().map(|(block, _)| *block)
+    }
+
     /// How many letters paragraph `block` has in `range`.
     fn between(&self, block: usize, range: &Range<usize>) -> usize {
         let Some(letters) = self.letters.get(block) else { return 0 };

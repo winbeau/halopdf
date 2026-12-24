@@ -425,3 +425,96 @@ fn tab_goes_on_to_other_pages_and_out() {
     assert_eq!(walked(&h), last);
     assert_ne!(h.ctx.memory(|memory| memory.focused()), before, "the keyboard isn't kept on the page");
 }
+
+/// Under Edit text a drag goes on from a paragraph into the next one, whether the first was open or not. What it went over is
+/// selected as the Select tool selects it: a format is for all of it, in one step, and it can be copied.
+#[test]
+fn a_drag_over_several_paragraphs_selects_in_all_of_them() {
+    for open_first in [false, true] {
+        let mut h = harness();
+        let (from, to) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.5, 0.0));
+        if open_first {
+            clicks(&mut h, from, 1);
+            assert_eq!(open(&h).as_deref(), Some(PLAIN));
+        }
+        drag(&mut h, from, to);
+        let taken = h.state().views[0].selected_text().unwrap_or_else(|| panic!("nothing, open first: {open_first}"));
+        assert!(taken.starts_with("words") && taken.contains("heavy ones end") && taken.ends_with("first"), "{taken:?}");
+        assert_eq!((h.state().quick_tool, open(&h), depth(&h)), (halopdf_ui_egui::QuickTool::Select, None, 0));
+        super::text_format::press(&mut h, "Italic");
+        let slanted: Vec<String> =
+            h.state().session.docs()[0].text_lines(0).iter().filter(|line| line.italic).map(|line| line.text.trim().to_owned()).collect();
+        assert!(slanted.concat().contains("words") && slanted.concat().ends_with("first"), "{slanted:?}");
+        assert_eq!(depth(&h), 1);
+    }
+}
+
+/// Back in its own paragraph the drag is that one's again, and text that was typed stays in it.
+#[test]
+fn a_drag_that_comes_back_selects_in_its_paragraph() {
+    let mut h = harness();
+    let (from, away, back) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.5, 0.0), at(&h, PLAIN_AT, 5.4, 0.0));
+    press(&mut h, from);
+    for to in [away, back] {
+        h.hover_at(to);
+        h.run_steps(2);
+    }
+    h.drop_at(back);
+    h.run_steps(5);
+    assert_eq!((selected(&h).as_str(), h.state().views[0].selected_text()), ("words", None));
+    crate::support::input::type_text(&mut h, "letters");
+    h.run_steps(2);
+    drag(&mut h, from, away);
+    assert!(open(&h).is_some_and(|text| text.starts_with("Plain letters")), "what was typed is still there");
+    assert_eq!(depth(&h), 0);
+}
+
+/// On a page that lies on its side a drag selects the letters it goes along.
+#[test]
+fn a_drag_along_the_rows_of_a_turned_page_selects_them() {
+    let mut h = harness();
+    let ctx = h.ctx.clone();
+    assert!(h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::RotatePages { pages: vec![0], degrees: 90 }));
+    crate::support::wait_until(&mut h, "the page's text", |app| app.views[0].has_page_text(0));
+    h.run_steps(4);
+    let glyph = |h: &App, n: usize| h.state().views[0].glyph_screen_rect(0, n).unwrap().center();
+    // Where the row's words begin among the letters of the page.
+    let start = (0..200)
+        .find(|n| {
+            h.state_mut().views[0].select_text(0, *n, n + 8);
+            h.state().views[0].selected_text().as_deref() == Some("first row")
+        })
+        .expect("the row is read");
+    h.state_mut().views[0].session.text.selection = None;
+    h.run_steps(3);
+    let (from, to) = (glyph(&h, start), glyph(&h, start + 8));
+    assert!((to.y - from.y).abs() > (to.x - from.x).abs() * 4.0, "the row runs down the screen: {from:?} {to:?}");
+    drag(&mut h, from, to);
+    assert_eq!(h.state().views[0].selected_text().as_deref(), Some("first row"));
+}
+
+/// Text in grouped artwork is made editable by the first drag along it, with those letters selected.
+#[test]
+fn the_first_drag_along_grouped_text_selects_it() {
+    let bytes = halopdf_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 300] >>")
+        .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /Body 5 0 R >> >> >>")
+        .stream("", b"q /Body Do Q")
+        .stream(
+            "/Type /XObject /Subtype /Form /BBox [0 0 280 300] /Resources << /Font << /F1 6 0 R >> >>",
+            b"BT /F1 24 Tf 1 0 0 1 40 200 Tm (Grouped words here) Tj ET",
+        )
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .build();
+    let mut h = harness_of(bytes);
+    crate::support::wait_until(&mut h, "the page's text", |app| app.views[0].has_page_text(0));
+    h.run_steps(4);
+    let side = |h: &App, n: usize| h.state().views[0].glyph_screen_rect(0, n).unwrap();
+    // "words" is the letters 8 to 12.
+    let (first, last) = (side(&h, 8), side(&h, 12));
+    drag(&mut h, first.left_center() + vec2(1.0, 0.0), last.right_center() - vec2(1.0, 0.0));
+    h.run_steps(4);
+    assert_eq!((open(&h).as_deref(), selected(&h).as_str()), (Some("Grouped words here"), "words"));
+    assert_eq!(depth(&h), 1, "the group is text now");
+}

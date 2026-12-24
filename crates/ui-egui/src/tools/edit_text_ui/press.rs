@@ -3,7 +3,7 @@
 
 use craft::behavior::hit::HitShape;
 use craft::behavior::{CursorIcon, PressPhase};
-use craft::pages::ui::{PageBody, PlacedPage};
+use craft::pages::ui::{PageBody, PlacedPage, TextSelection, TextSpan};
 use craft::ui::canvas_controls::SelectionOutline;
 use craft::ui::contract::Show as _;
 use egui::{Pos2, Rect, Vec2};
@@ -13,6 +13,7 @@ use super::{EDGE_REACH, ROOM, blocks_of, doc_rect, has_edges, open_by_click, ope
 use crate::QuickTool;
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
+use crate::format_text_ui::chosen;
 
 /// A press on the letters of a closed paragraph. The paragraph opens with it, and the letters from where it began to where
 /// the pointer is are the editor's selection until the release.
@@ -32,9 +33,9 @@ pub(crate) struct Stroke {
 }
 
 impl Stroke {
-    /// A click at `at` on `page`, on text that has no paragraph yet.
-    pub(super) fn before_its_paragraph(page: usize, at: (f32, f32)) -> Self {
-        Stroke { page, block: usize::MAX, part: None, from: at, to: at, released: true }
+    /// A press that went from `from` to `to` on `page`, on text that has no paragraph yet.
+    pub(super) fn before_its_paragraph(page: usize, from: (f32, f32), to: (f32, f32)) -> Self {
+        Stroke { page, block: usize::MAX, part: None, from, to, released: true }
     }
 
     /// Takes the `phase` of the press, on `page` as `xf` places it. `None` when the press was taken away.
@@ -260,8 +261,36 @@ pub(crate) fn paragraph_press(session: &mut PageSession, doc: &Document, press: 
         }
     }
     session.stroke = session.stroke.and_then(|stroke| stroke.follow(&press.phase, &xf));
+    if let Some(stroke) = session.stroke.filter(|_| tool == QuickTool::EditText && !session.brush.on && !press.phase.is_click()) {
+        go_over(session, doc, page, (stroke.from, stroke.to), stroke.released);
+    }
     settle(session);
     None
+}
+
+/// Follows a drag over text under Edit text, from `from` to `to` in the view space of `page`. One that goes on into another
+/// paragraph selects on the page what lies between, as does one on a page that lies on its side, whose rows the open paragraph's
+/// editor doesn't follow; once `released`, that is the Select tool's selection. Whether it is one. Text that was typed stays in its
+/// paragraph, and so does the selection then.
+pub(super) fn go_over(session: &mut PageSession, doc: &Document, page: usize, (from, to): ((f32, f32), (f32, f32)), released: bool) -> bool {
+    let typed = session.line_editor.as_ref().is_none_or(|ed| ed.page != page || ed.has_changes());
+    let turned = !has_edges(&doc.info, page);
+    let mut over = || {
+        let text = session.texts.get(&page)?.clone();
+        let (first, last) = (text.nearest(from.0, from.1)?, text.nearest(to.0, to.1)?);
+        let letters = chosen::letters_on(session, doc, page)?;
+        // A space belongs to no paragraph: the letter beside it tells.
+        let block = |glyph: usize| (glyph..text.glyphs.len()).chain((0..glyph).rev()).find_map(|glyph| letters.block_of(glyph));
+        let (own, other) = (block(first)?, block(last)?);
+        let kept = doc.text_blocks(page).get(own).is_some_and(|own| own.invisible);
+        ((own != other || turned) && first != last && !kept).then(|| TextSelection::new(page, TextSpan::run(first, page, last)))
+    };
+    session.text.selection = if typed { None } else { over() };
+    let is_one = session.text.selection.is_some();
+    if is_one && released {
+        (session.line_editor, session.stroke, session.wants_select) = (None, None, true);
+    }
+    is_one
 }
 
 /// The press in its first `phase`, on paragraph `block` of `page`.

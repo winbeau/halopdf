@@ -395,6 +395,8 @@ pub struct PageSession {
     pub(crate) format_step: Option<crate::format_text_ui::room::FormatStep>,
     /// It is to be made again so.
     pub(crate) wants_room: bool,
+    /// Text of several paragraphs was selected under Edit text: the Select tool goes on with it.
+    pub(crate) wants_select: bool,
     /// The page is to have the keyboard.
     pub(crate) wants_keys: bool,
     /// A command whose key the page's tool was given.
@@ -511,6 +513,7 @@ impl PageSession {
             format_pick: None,
             format_step: None,
             wants_room: false,
+            wants_select: false,
             wants_keys: false,
             run: None,
             chosen: None,
