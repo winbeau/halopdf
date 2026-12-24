@@ -560,6 +560,10 @@ fn part_of(ed: &LineEditor) -> Option<std::ops::Range<usize>> {
 #[cfg(not(target_arch = "wasm32"))]
 type FontRows = (Option<&'static str>, Vec<HostFontRow>);
 
+/// How the name starts of a font that the app brings and every page is offered beside its own.
+#[cfg(not(target_arch = "wasm32"))]
+const BUNDLED: &str = "builtin:";
+
 /// The rows the font picker lists between the recent families and all of them, as groups of rows: the page's fonts and `Keep
 /// source fonts` (when `keep_source`, i.e. editing an existing paragraph), then the standard three, then `Load font…`,
 /// `Reload` and what the installed-font scan found. The caller borrows each group's rows into a `HostFontGroup`. `current` is
@@ -567,8 +571,14 @@ type FontRows = (Option<&'static str>, Vec<HostFontRow>);
 #[cfg(not(target_arch = "wasm32"))]
 fn font_rows(sources: &[(String, String)], (keep_source, current): (bool, Option<&str>), found: Option<bool>) -> Vec<FontRows> {
     let mut page: Vec<HostFontRow> = Vec::new();
+    let mut standard: Vec<HostFontRow> = STANDARD.into_iter().map(|f| HostFontRow::face(FontPick::Family(f).key(), f.label(), None)).collect();
     for (resource, face) in sources.iter().filter(|(r, _)| !r.starts_with("PCApproved")) {
         let key = FontPick::Resource(resource.clone()).key();
+        if resource.starts_with(BUNDLED) {
+            // It comes with the app, whatever the page has.
+            standard.push(HostFontRow::face(key, face.clone(), None));
+            continue;
+        }
         // A page can have a font in several parts, each with letters the others lack. A paragraph takes its letters from
         // any of them, so one is enough for it: the one it is in, if it is.
         match page.iter_mut().find(|row| keep_source && row.name.as_str() == face) {
@@ -580,7 +590,6 @@ fn font_rows(sources: &[(String, String)], (keep_source, current): (bool, Option
     if keep_source {
         page.push(HostFontRow::action(FontPick::KeepSource.key(), tl!("Keep source fonts").to_string()));
     }
-    let standard = STANDARD.into_iter().map(|f| HostFontRow::face(FontPick::Family(f).key(), f.label(), None)).collect();
     let mut more = vec![
         HostFontRow::action(FontPick::Load.key(), tl!("Load font…").to_string()),
         HostFontRow::action(FontPick::Reload.key(), tl!("Reload").to_string()),
@@ -1068,6 +1077,20 @@ mod tests {
         let draft = TextDraft::new(0, Some(0), stored.rect, stored.text.clone(), stored);
         app.views[0].session.content.draft = Some(draft.clone());
         draft
+    }
+
+    /// The Thai font the app brings was listed under "Fonts on this page" of pages without a Thai letter.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn only_a_pages_own_fonts_are_listed_as_its_fonts() {
+        let sources = [("F1".to_owned(), "宋体-简".to_owned()), ("builtin:thai".to_owned(), "Noto Sans Thai".to_owned())];
+        let groups = super::font_rows(&sources, (false, None), Some(true));
+        let listed = |heading: &str| -> Vec<String> {
+            let group = groups.iter().find(|(own, _)| *own == Some(heading));
+            group.map(|(_, rows)| rows.iter().map(|row| row.name.as_str().to_owned()).collect()).unwrap_or_default()
+        };
+        assert_eq!(listed("Fonts on this page"), ["宋体-简"]);
+        assert_eq!(listed("Standard fonts").last().map(String::as_str), Some("Noto Sans Thai"));
     }
 
     #[test]

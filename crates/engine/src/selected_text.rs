@@ -27,6 +27,9 @@ pub struct PageLetters {
     places: Vec<Option<(usize, Range<usize>)>>,
     /// Where each letter of each paragraph starts, spaces left out.
     letters: Vec<Vec<usize>>,
+    /// Of each of them, where the paragraphs start that a reader sees in it: they are edited together where they stand
+    /// close and look alike.
+    starts: Vec<Vec<usize>>,
 }
 
 /// Why glyphs aren't text of the page's paragraphs that a change can be made of.
@@ -73,7 +76,7 @@ impl PageLetters {
             }
         }
         let inked = |block: &TextBlock| block.editor_text.char_indices().filter(|(_, c)| !c.is_whitespace()).map(|(at, _)| at).collect();
-        PageLetters { places, letters: blocks.iter().map(inked).collect() }
+        PageLetters { places, letters: blocks.iter().map(inked).collect(), starts: blocks.iter().map(starts_of).collect() }
     }
 
     /// The paragraphs that `glyphs` of `text` are in, in the order they come, each with the bytes of its text they are.
@@ -99,11 +102,15 @@ impl PageLetters {
         Ok(found.into_iter().map(|(block, range, _)| (block, range)).collect())
     }
 
-    /// The glyphs of the paragraph that glyph `at` is in, as far as they follow one another in the layer: from its first letter
-    /// to its last one. `None` for a glyph of no paragraph.
+    /// The glyphs of the paragraph that glyph `at` is in, as a reader sees it and as far as they follow one another in the
+    /// layer: from its first letter to its last one. `None` for a glyph of no paragraph.
     pub fn paragraph(&self, at: usize) -> Option<Range<usize>> {
-        let own = self.places.get(at)?.as_ref()?.0;
-        let block = |n: &usize| self.places.get(*n).map(|place| place.as_ref().map(|(block, _)| *block));
+        let part = |(block, bytes): &(usize, Range<usize>)| {
+            let starts = self.starts.get(*block).map_or(0, |starts| starts.partition_point(|start| *start <= bytes.start));
+            (*block, starts)
+        };
+        let own = part(self.places.get(at)?.as_ref()?);
+        let block = |n: &usize| self.places.get(*n).map(|place| place.as_ref().map(part));
         // A space is of no paragraph, and stands in this one between its letters.
         let first =
             (0..at).rev().take_while(|n| matches!(block(n), Some(None)) || block(n) == Some(Some(own))).filter(|n| block(n) == Some(Some(own)));
@@ -116,6 +123,15 @@ impl PageLetters {
         let Some(letters) = self.letters.get(block) else { return 0 };
         letters.partition_point(|at| *at < range.end) - letters.partition_point(|at| *at < range.start)
     }
+}
+
+/// Where the paragraphs start that a reader sees in `block`.
+fn starts_of(block: &TextBlock) -> Vec<usize> {
+    let mut starts = vec![0];
+    for (at, _) in block.editor_text.match_indices('\n').filter(|(at, _)| !block.wraps.contains(at)) {
+        starts.push(at + 1);
+    }
+    starts
 }
 
 /// The rows of `blocks`.
@@ -223,10 +239,15 @@ mod tests {
 
     /// Two columns of two rows, a row in two sizes, and a row in capitals that is drawn from its end to its start.
     fn page() -> Vec<u8> {
-        let content = b"BT /F1 12 Tf 14 TL 20 250 Td (Left one is) Tj T* (here twice) Tj ET \
+        page_of(
+            b"BT /F1 12 Tf 14 TL 20 250 Td (Left one is) Tj T* (here twice) Tj ET \
             BT /F1 12 Tf 14 TL 160 250 Td (Right one is) Tj T* (over there) Tj ET \
             BT /F1 12 Tf 20 180 Td (Small and ) Tj /F1 18 Tf (large) Tj ET \
-            BT /F1 12 Tf 60 120 Td (TWO) Tj -40 0 Td (SIX) Tj ET";
+            BT /F1 12 Tf 60 120 Td (TWO) Tj -40 0 Td (SIX) Tj ET",
+        )
+    }
+
+    fn page_of(content: &[u8]) -> Vec<u8> {
         halopdf_testkit::Pdf::new()
             .obj("<< /Type /Catalog /Pages 2 0 R >>")
             .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 300] >>")
@@ -237,8 +258,12 @@ mod tests {
     }
 
     fn open() -> (Session, DocId) {
+        opened(page())
+    }
+
+    fn opened(bytes: Vec<u8>) -> (Session, DocId) {
         let mut session = Session::new();
-        let id = session.open("a.pdf", None, Arc::new(page()), None).unwrap();
+        let id = session.open("a.pdf", None, Arc::new(bytes), None).unwrap();
         (session, id)
     }
 
@@ -275,6 +300,26 @@ mod tests {
         assert_eq!(text.text_of(whole).replace('\n', " "), "Left one is here twice");
         let none = PageLetters { places: vec![None; text.glyphs.len()], ..letters };
         assert_eq!(none.stretches(&text, 0..1), Err(Unfit::Elsewhere));
+    }
+
+    /// Paragraphs that stand close are edited together. Three clicks took all of them.
+    #[test]
+    fn a_paragraph_ends_where_a_reader_sees_it_end() {
+        let rows = b"BT /F1 12 Tf 14 TL 20 250 Td (The first paragraph fills its first row) Tj T* (and ends here.) Tj \
+            T* (The second one stands right below, too) Tj T* (long for one row.) Tj ET";
+        let (session, id) = opened(page_of(rows));
+        let (doc, text) = (session.get(id).unwrap(), layer(&session, id));
+        assert_eq!(doc.text_blocks(0).len(), 1);
+        let letters = doc.page_letters(0, &text).unwrap();
+        for (word, whole) in [
+            ("fills", "The first paragraph fills its first row and ends here."),
+            ("ends", "The first paragraph fills its first row and ends here."),
+            ("second", "The second one stands right below, too long for one row."),
+            ("long", "The second one stands right below, too long for one row."),
+        ] {
+            let own = letters.paragraph(text.find(word).remove(0).start).unwrap();
+            assert_eq!(text.text_of(own).split_whitespace().collect::<Vec<_>>().join(" "), whole, "from {word}");
+        }
     }
 
     /// Several paragraphs take a format in one step, also where the first one to change shares its rows out anew, and one of

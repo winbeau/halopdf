@@ -96,21 +96,29 @@ pub(super) fn face(app: &HaloPdfApp, name: String) -> String {
     }
 }
 
-/// The families Chinese is usually set in that are installed, each with its name in the interface. Two fonts of one name for
-/// simplified and for traditional characters stand in the order of their names in the list of all fonts, the traditional one
-/// first; these stand above it.
+/// The families Chinese is usually set in that are installed, each with its name in the interface. They stand above the list of
+/// all fonts, which goes by the names: there the font for traditional characters (黑体-繁) comes before the one for simplified
+/// (黑体-简).
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn usual(installed: &crate::files::InstalledFonts) -> Vec<(String, String)> {
+    usual_of(|family| {
+        installed.files.iter().find(|file| file.family == family)?;
+        Some(installed.catalog.styles(family).into_iter().flat_map(|face| face.localized_families).collect())
+    })
+}
+
+/// [`usual`], where `installed` has the names of a family in other languages if the computer has it.
+#[cfg(not(target_arch = "wasm32"))]
+fn usual_of(installed: impl Fn(&str) -> Option<Vec<craft::font_catalog::LocalizedName>>) -> Vec<(String, String)> {
     if !simplified() {
         return Vec::new();
     }
-    let found = USUAL.iter().filter_map(|family| {
-        installed.files.iter().find(|file| file.family == *family)?;
-        let styles = installed.catalog.styles(family);
-        let names = styles.iter().flat_map(|face| &face.localized_families).map(|n| (n.language.as_deref(), n.name.as_str()));
-        Some(((*family).to_owned(), in_interface(names).unwrap_or(family).to_owned()))
-    });
-    found.collect()
+    let named = |family: &&str| {
+        let names = installed(family)?;
+        let own = in_interface(names.iter().map(|n| (n.language.as_deref(), n.name.as_str()))).unwrap_or(family).to_owned();
+        Some(((*family).to_owned(), own))
+    };
+    USUAL.iter().filter_map(named).collect()
 }
 
 #[cfg(test)]
@@ -130,5 +138,22 @@ mod tests {
         let heavy = |family: &str| (family.to_owned(), format!("{family} {bold}"));
         assert_eq!(zh, [own("宋体-简"), heavy("宋体-简"), heavy("宋体"), own("宋体"), own("黑体-简"), own("Helvetica"), own("宋体-简")]);
         assert_eq!(shown(&app)[1], own("STSongti-SC-Bold"), "an interface in English says what the file does");
+    }
+
+    /// 黑体 typed into the font box offered the font for traditional characters, which comes first by its name.
+    #[test]
+    fn the_usual_chinese_fonts_are_those_for_simplified_characters() {
+        let named = |language: &str, name: &str| craft::font_catalog::LocalizedName { language: Some(language.into()), name: name.into() };
+        let installed = |family: &str| match family {
+            "Heiti SC" => Some(vec![named("zh-TW", "黑體-簡"), named("zh-CN", "黑体-简")]),
+            "Heiti TC" => Some(vec![named("zh-TW", "黑體-繁"), named("zh-CN", "黑体-繁")]),
+            "STFangsong" => Some(Vec::new()),
+            _ => None,
+        };
+        crate::i18n::set_current(crate::i18n::Lang::from_code("zh-hans").unwrap());
+        let zh = usual_of(installed);
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+        assert_eq!(zh, [("Heiti SC".to_owned(), "黑体-简".to_owned()), ("STFangsong".to_owned(), "STFangsong".to_owned())]);
+        assert!(usual_of(installed).is_empty(), "only for an interface in Chinese");
     }
 }

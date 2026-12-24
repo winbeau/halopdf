@@ -344,6 +344,35 @@ fn the_keyboard_goes_from_paragraph_to_paragraph() {
     assert_eq!((walked(&h), h.state().quick_tool), (None, halopdf_ui_egui::QuickTool::Select));
 }
 
+/// The paragraph Tab is on has a frame that tells it from the others, which are only outlined. Nothing drew it.
+#[test]
+fn the_paragraph_tab_is_on_is_framed() {
+    let mut h = harness();
+    h.hover_at(egui::pos2(5.0, 5.0));
+    assert!(h.execute("view.select_tool") && h.execute("edit.edit_text"));
+    h.run_steps(4);
+    let page = h.state().views[0].page_screen_rect(0).unwrap();
+    let k = page.width() / 400.0;
+    let boxes: Vec<egui::Rect> = blocks(&h)
+        .iter()
+        .map(|block| {
+            let [x0, y0, x1, y1] = block.rect.map(|v| v as f32 * k);
+            egui::Rect::from_min_max(egui::pos2(x0, 300.0 * k - y1), egui::pos2(x1, 300.0 * k - y0)).translate(page.min.to_vec2()).expand(4.0)
+        })
+        .collect();
+    let none = h.render().unwrap();
+    for (at, own) in boxes.iter().enumerate() {
+        key(&mut h, Modifiers::NONE, Key::Tab);
+        h.run_steps(2);
+        let now = h.render().unwrap();
+        for (other, b) in boxes.iter().enumerate() {
+            let pixels = (b.top() as u32..b.bottom() as u32).flat_map(|y| (b.left() as u32..b.right() as u32).map(move |x| (x, y)));
+            let changed = pixels.filter(|(x, y)| now.get_pixel(*x, *y) != none.get_pixel(*x, *y)).count();
+            assert_eq!(changed as f32 > own.width(), other == at, "{changed} pixels of paragraph {other} when Tab is on {at}");
+        }
+    }
+}
+
 /// Tab goes on to the next page that has text, which comes into view, and past the last paragraph it goes on to the rest of the
 /// window.
 #[test]
