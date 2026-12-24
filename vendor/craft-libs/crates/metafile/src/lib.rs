@@ -1,5 +1,5 @@
 //! Windows metafiles: reads Windows Metafiles (WMF), Enhanced Metafiles (EMF) and EMF+ into a
-//! neutral vector model, and (feature `write`) writes EMF and WMF.
+//! neutral vector model.
 //!
 //! [`parse`] plays a file's records on a model of the device context and returns a [`Picture`]:
 //! filled and stroked paths with their line styles, pattern fills, RGBA bitmaps and text strings,
@@ -34,9 +34,6 @@ mod size;
 mod text;
 mod units;
 mod wmf;
-
-#[cfg(feature = "write")]
-pub mod write;
 
 #[cfg(test)]
 mod tests;

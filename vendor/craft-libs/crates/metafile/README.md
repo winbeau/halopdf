@@ -1,6 +1,6 @@
 # craft-metafile
 
-Windows metafiles for the Craft apps: one reader for WMF, EMF and EMF+, and writers for EMF and WMF.
+Windows metafiles for the Craft apps: one reader for WMF, EMF and EMF+.
 
 - `parse(bytes) -> Picture` plays a file's records on a model of the GDI device context and
   returns what was drawn: paths, pattern fills, bitmaps and text, each with its clip.
@@ -9,7 +9,6 @@ Windows metafiles for the Craft apps: one reader for WMF, EMF and EMF+, and writ
 - `Picture::fit` and `Picture::place` fit a picture (with crop fractions) into a rectangle for
   callers that draw it; `crop_window` is the crop rule they share with bitmaps (a negative crop
   side pads the picture).
-- `write::emf` and `write::wmf` (feature `write`) write a list of drawing operations.
 
 The crate depends on `kurbo`, `thiserror`, `encoding_rs` (the code pages of 8-bit text) and `image`
 (PNG, JPEG, GIF, TIFF and BMP decoders, for the image files that EMF+ and `BI_JPEG`/`BI_PNG`
@@ -113,22 +112,6 @@ not read (the table's last row) is therefore lost in a dual file even where its 
 top-down rows, source rectangles (only the rows and columns a record draws are decoded), mirrored
 destinations. RLE compression is not decoded.
 
-## Writers (feature `write`)
-
-`write::emf(ops, region, app, title)` and `write::wmf(ops, region)` take `write::Op`s in points,
-y down, in paint order: `Fill` (path, fill rule, colour), `Stroke` (path and `Pen`: colour, width,
-cap, join, miter limit, dashes), `Image` (RGBA pixels, an affine placement, an opacity), `Clip`
-and `Unclip`. `region` is the part of that space the picture covers.
-
-- EMF keeps curves, writes geometric pens (`EXTCREATEPEN`; dashes as `PS_USERSTYLE` when the pen
-  can draw them, else one line per dash), path clips inside `SAVEDC`/`RESTOREDC`, opaque images as
-  `STRETCHDIBITS` and translucent ones as `ALPHABLEND`, each under a world transform.
-- WMF flattens curves, writes 16-bit coordinates behind a placeable header (at most 1440 units an
-  inch, fewer for large pictures), and returns what it could not hold in `write::Wmf`
-  (`translucent_images`, `turned_images`, `clips_ignored`, `oversized_images`).
-
-The reader reads back what the writers write; the tests round-trip both formats.
-
 ## Limits
 
 Every size, count and offset from a file is checked before it is used, with `get` and checked
@@ -162,8 +145,6 @@ it never panics and never allocates from an unchecked count. Each limit has a te
 | Placed path elements, clip regions included (`Picture::place`) | 500,000 | Placing stops. |
 | Placed coordinates (`Picture::place`) | ±1,000,000 | The item is left out. |
 | Placed pen width (`Picture::place`) | Twice the diagonal of the frame and the path together | The width is held there. |
-| Writers: dashes cut from one stroke | 100,000 | The stroke is written solid. |
-| Writers: segments from one curve | about 4,096 | The tolerance is raised. |
 
 A limit that stops the parse sets `Picture::truncated`, and a bitmap, metafile image or pattern
 brush whose pixels were not read is counted in `Picture::dropped_images`. These are not reported:
@@ -181,9 +162,6 @@ The tests parse every prefix of sample files, files with each byte replaced, and
   WordCraft and DeckCraft keep a picture as a picture.
 - Drawing: rasterising and PDF output of placed items, font lookup, shaping and glyph drawing
   (`Text` only names a font), caching of parsed pictures.
-- For the writers: walking the document into `write::Op`s. Gradients, pattern fills, type as
-  outlines, stroke alignment, width profiles, arrowheads, effects and opacity are decided there,
-  as is scaling an image down before it is written and the wording of any warning.
 
 ## Origin
 
@@ -193,7 +171,6 @@ The tests parse every prefix of sample files, files with each byte replaced, and
 | EMF+ (`emfplus`), clip regions (`clip`, `cliprect`), text (`text`), pattern and hatch brushes | DeckCraft. |
 | The cropped, depth-once DIB decoder (`dib`), the bitmap side cap, `size`, `crop_window`, the free-slot object table, capacity-based budget charging, the exact reservation for poly-polygon groups | WordCraft `crates/metafile` at `639b8133`, merged three ways over the common ancestor. |
 | `LineStyle`, clip paths, `Item::Bitmap::transform`, `skipped_records`, the records behind them (`EXTCREATEPEN` entries, `SETMITERLIMIT`, `SETARCDIRECTION`, `SCALEVIEWPORTEXTEX`, `SCALEWINDOWEXTEX`, `SELECTCLIPPATH`, `ABORTPATH`), closing figures in `STROKEANDFILLPATH`, the micrometre device size, core-header, JPEG and PNG bitmaps, the per-file decode budget | VectorCraft `crates/metafile` at `3deafc24` (its reader's behaviour, written anew on this model). |
-| The writers (`write`) | VectorCraft `crates/metafile` (`emf.rs`, `wmf.rs`, the encoding half of `dib.rs`, `vectorcraft_geom::flatten`). |
 
 All three sources are MIT OR Apache-2.0. The tests build every file they read in code; the crate
 bundles no sample files.
@@ -228,7 +205,5 @@ bundles no sample files.
 |---|---|
 | `sniff`, `Kind` | `craft_metafile::{sniff, Kind}`. |
 | `import(bytes) -> Imported { document, kind, warnings }` | `craft_metafile::parse(bytes)`, then VectorCraft's own mapping of `Picture` to a `Document`: `Item::Path` to a path node (`line` to cap, join, miter limit and dash), `clips` to clipping groups (`Arc::ptr_eq` groups items), `region` to a rectangle clip, `Item::Bitmap` to an image placed by `transform`, `Item::Text` to point type, `Item::Pattern` to its tile or a flat colour, `skipped_records` to the warning. |
-| `export(doc, region, kind) -> Output` | VectorCraft's `scene` walk produces `craft_metafile::write::Op`s, then `write::emf(&ops, region, "VectorCraft", &doc.title)` or `write::wmf(&ops, region)`; `Wmf`'s flags become the two WMF warnings. |
-| `scene::Pen { cap: LineCap, join: LineJoin, dash: Option<Dash> }` | `write::Pen { cap: Cap, join: Join, dash: Option<write::Dash> }` (`Cap::Flat` is `LineCap::Butt`). A dash with `align_corners`, or one `Dash::emf_pen_draws` refuses, is cut by VectorCraft and passed as the path with no dash, to keep its own dash cutting. |
 | `dib::Rgba::fitted`, `to_png` | Stay in VectorCraft. |
 | EMF+ only files: a warning and nothing imported | They are read. |

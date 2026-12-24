@@ -208,8 +208,6 @@ menu = ["dep:craft-menu"]
 metadata = ["dep:craft-metadata"]
 
 metafile = ["dep:craft-metafile"]
-metafile-write = ["metafile", "craft-metafile/write"]
-
 
 offcrypto = ["dep:craft-offcrypto"]
 
