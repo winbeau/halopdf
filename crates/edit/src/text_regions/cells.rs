@@ -54,6 +54,11 @@ pub fn scanned_anchor(lines: &[TextLine], block: &super::TextBlock, slope: f64) 
 /// How the row in `ink` is held by `others`, on a page whose lines fall by `slope`.
 fn leaning(ink: [f64; 4], others: &[[f64; 4]], slope: f64) -> Option<Anchor> {
     let size = ink[3] - ink[1];
+    // Words right beside it: it is a part of a line that was recognized in pieces, and starts after them.
+    let beside = |r: &[f64; 4]| r[1].max(ink[1]) < r[3].min(ink[3]) - 0.5 * size && (r[0] - ink[2]).max(ink[0] - r[2]) < 0.9 * size;
+    if others.iter().any(beside) {
+        return None;
+    }
     let level = |r: &[f64; 4]| {
         let by = slope * 0.5 * (r[1] + r[3] - ink[1] - ink[3]);
         [r[0] - by, r[1], r[2] - by, r[3]]
@@ -203,6 +208,9 @@ mod tests {
         let others = [at(200.0, 28.0, 3.0), at(200.0, 41.0, 5.0)];
         assert_eq!(leaning(at(200.0, 35.0, 0.0), &others, slope), Some(Anchor::Right));
         assert_eq!(leaning(at(200.0, 35.0, 0.0), &others, 0.0), None, "without that, none of them end where it does");
+        // A line that was recognized in pieces: this is no entry of a column.
+        let pieces = [others.as_slice(), &[at(161.0, 40.0, 0.0)]].concat();
+        assert_eq!(leaning(at(200.0, 35.0, 0.0), &pieces, slope), None);
     }
 
     #[test]
