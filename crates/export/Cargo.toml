@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 craft-markdown.workspace = true
-halopdf-rtf = { workspace = true, features = ["doc"] }
+halopdf-rtf.workspace = true
 halopdf-wordmodel.workspace = true
 halopdf-docx.workspace = true
 craft-html = { path = "../../vendor/craft-libs/crates/html", version = "0.1.0" }
