@@ -62,6 +62,3 @@ impl Spin {
         (w * c + h * s, w * s + h * c)
     }
 }
-
-#[cfg(test)]
-mod tests {}

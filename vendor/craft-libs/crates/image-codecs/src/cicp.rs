@@ -27,6 +27,3 @@ pub struct ContentLightLevel {
     /// Maximum frame-average light level in 0.0001 cd/m² units.
     pub max_frame_average_light_level: u32,
 }
-
-#[cfg(test)]
-mod tests {}

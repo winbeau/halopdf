@@ -144,6 +144,3 @@ fn patch_legacy_utf8_headers(bytes: &mut [u8]) -> Result<(), Error> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod finish_tests {}

@@ -278,9 +278,6 @@ pub struct ParaProps {
     pub hanging_punct: Option<bool>,
 }
 
-#[cfg(test)]
-mod bullet_size_tests {}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Caps {

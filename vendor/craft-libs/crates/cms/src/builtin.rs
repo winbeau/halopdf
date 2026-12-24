@@ -344,6 +344,3 @@ fn shipped_cmyk(bytes: &[u8], b: Builtin) -> Profile {
 pub fn srgb_v2() -> Vec<u8> {
     crate::builtin_v2::srgb()
 }
-
-#[cfg(test)]
-mod tests {}
