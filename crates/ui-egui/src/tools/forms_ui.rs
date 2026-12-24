@@ -18,8 +18,7 @@ use craft::text::ui::editor::TextSelection;
 use craft::ui::primitives::{Draw, PaintShape, StrokeWidth};
 use craft::ui::style::{Corners, DataColor, SurfaceKind};
 use egui::{Color32, CornerRadius, Pos2, Rect, vec2};
-use halopdf_cos::ObjRef;
-use halopdf_engine::{Edit, FieldValue, FormField, FormFieldKind, FormWidget, field_flags, form_appearance};
+use halopdf_engine::{Edit, FieldValue, FormField, FormFieldKind, FormWidget, ObjRef, field_flags, form_appearance};
 use halopdf_render::DocInfo;
 
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};

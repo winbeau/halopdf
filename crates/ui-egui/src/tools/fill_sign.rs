@@ -221,7 +221,7 @@ pub fn signature_at(page: usize, at: [f64; 2], strokes: &[Vec<[f32; 2]>], rotati
     let (min_y, max_y) = points.fold((first_y, first_y), |(lo, hi), p| (lo.min(p[1]), hi.max(p[1])));
     let center_y = (min_y + max_y) / 2.0;
     // Displayed right and up as user-space unit vectors (the identity on an unturned page).
-    let [a, b, c, d, ..] = halopdf_model::view_matrix_for(rotation, [0.0; 4]);
+    let [a, b, c, d, ..] = halopdf_engine::view_matrix_for(rotation, [0.0; 4]);
     let strokes: Vec<Vec<[f64; 2]>> = strokes
         .iter()
         .filter(|s| !s.is_empty())

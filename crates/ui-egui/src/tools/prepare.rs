@@ -174,7 +174,7 @@ pub struct PrepareView {
     select_pasted: Option<usize>,
     /// The widgets Copy took, as they were selected: field name and widget object, so a paste
     /// after the field's widgets change still finds the same one.
-    copied: Vec<(String, Option<halopdf_cos::ObjRef>)>,
+    copied: Vec<(String, Option<halopdf_engine::ObjRef>)>,
     /// The text Copy put on the clipboard.
     clip: String,
     /// Paste count per destination page: each paste there lands one step further.

@@ -7,8 +7,7 @@ use craft::ui::display::Text;
 use craft::ui::layout_components::Row;
 use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use craft::ui::text::NumberField;
-use halopdf_content::Matrix;
-use halopdf_engine::{Edit, ImageEdit, PageImage, StampShape};
+use halopdf_engine::{Edit, ImageEdit, Matrix, PageImage, StampShape};
 use halopdf_render::PageInfo;
 
 use super::{Groups, airy_group};

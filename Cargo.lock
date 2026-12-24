@@ -1164,7 +1164,6 @@ dependencies = [
  "craft-web-host",
  "craft-window",
  "egui",
- "halopdf-zip",
  "toml",
 ]
 
@@ -3966,6 +3965,7 @@ dependencies = [
  "halopdf-platform",
  "halopdf-render",
  "halopdf-testkit",
+ "halopdf-zip",
  "image",
  "js-sys",
  "log",
