@@ -496,9 +496,9 @@ impl Recognizer for TesseractCli {
 
 /// Encode an RGBA raster as PNG (the interchange format Tesseract reads best).
 fn encode_png(image: &OcrImage) -> Result<Vec<u8>, OcrError> {
-    let img = craft_image_codecs::Image::from_u8(image.width, image.height, craft_image_codecs::ChannelLayout::Rgba, image.rgba.clone())
+    let img = halopdf_image_codecs::Image::from_u8(image.width, image.height, halopdf_image_codecs::ChannelLayout::Rgba, image.rgba.clone())
         .map_err(|e| OcrError::Process(format!("encoding the page image failed: {e}")))?;
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default())
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default())
         .map_err(|e| OcrError::Process(format!("encoding the page image failed: {e}")))
 }
 

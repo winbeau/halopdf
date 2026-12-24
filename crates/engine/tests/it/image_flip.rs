@@ -26,8 +26,8 @@ fn raster(s: &Session, id: DocId) -> (usize, usize, Vec<u8>) {
 fn image_flips_follow_displayed_axes_on_every_page_rotation() {
     let colors = [[240u8, 20, 30], [20, 230, 40], [30, 40, 220], [220, 210, 20]];
     let pixels: Vec<u8> = (0..4).flat_map(|y| (0..8).flat_map(move |x| colors[usize::from(x >= 4) + 2 * usize::from(y >= 2)])).collect();
-    let image = craft_image_codecs::Image::from_u8(8, 4, craft_image_codecs::ChannelLayout::Rgb, pixels).unwrap();
-    let png = craft_image_codecs::encode(&image, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let image = halopdf_image_codecs::Image::from_u8(8, 4, halopdf_image_codecs::ChannelLayout::Rgb, pixels).unwrap();
+    let png = halopdf_image_codecs::encode(&image, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
 
     let mut failures = Vec::new();
     for rotation in [0, 90, 180, 270] {

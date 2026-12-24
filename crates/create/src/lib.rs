@@ -9,11 +9,11 @@ mod extract;
 mod heic;
 mod text_font;
 mod upright_image;
-#[cfg(test)]
-use craft_image_codecs::jp2_probe::JP2_SIGNATURE;
-use craft_image_codecs::jp2_probe::{is_jpx, probe_jpx};
-use craft_image_codecs::jpeg_probe::probe_jpeg;
 pub use extract::{ExtractedImage, ImageExport, extract_images, image_file, image_file_within};
+#[cfg(test)]
+use halopdf_image_codecs::jp2_probe::JP2_SIGNATURE;
+use halopdf_image_codecs::jp2_probe::{is_jpx, probe_jpx};
+use halopdf_image_codecs::jpeg_probe::probe_jpeg;
 pub use heic::{heic_to_jpeg, is_heic};
 pub use upright_image::jpeg_exif_orientation;
 pub mod office;
@@ -288,22 +288,22 @@ fn jpeg(name: &str, bytes: &[u8]) -> Result<Embedded, CreateError> {
 
 fn png_image(name: &str, bytes: &[u8]) -> Result<Embedded, CreateError> {
     let bad = |m: String| CreateError::Image(name.into(), m);
-    let opts = craft_image_codecs::DecodeOptions {
+    let opts = halopdf_image_codecs::DecodeOptions {
         keep_orientation: true,
-        limits: craft_image_codecs::Limits { max_alloc: MAX_DECODED_BYTES as u64, ..Default::default() },
+        limits: halopdf_image_codecs::Limits { max_alloc: MAX_DECODED_BYTES as u64, ..Default::default() },
     };
-    let img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Png, bytes, &opts).map_err(|e| match e {
-        craft_image_codecs::CodecError::LimitExceeded(m) => bad(format!("image too large: {m}")),
+    let img = halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Png, bytes, &opts).map_err(|e| match e {
+        halopdf_image_codecs::CodecError::LimitExceeded(m) => bad(format!("image too large: {m}")),
         other => bad(other.to_string()),
     })?;
     let dpi = img.meta.dpi.map(|(x, y)| (f64::from(x), f64::from(y))).filter(|&(x, y)| x > 0.0 && y > 0.0).unwrap_or((72.0, 72.0));
     let icc = img.icc.clone();
     let (w, h) = (img.width(), img.height());
     let (channels, cs) = match img.layout() {
-        craft_image_codecs::ChannelLayout::Gray => (1, "DeviceGray"),
-        craft_image_codecs::ChannelLayout::GrayA => (2, "DeviceGray"),
-        craft_image_codecs::ChannelLayout::Rgb => (3, "DeviceRGB"),
-        craft_image_codecs::ChannelLayout::Rgba => (4, "DeviceRGB"),
+        halopdf_image_codecs::ChannelLayout::Gray => (1, "DeviceGray"),
+        halopdf_image_codecs::ChannelLayout::GrayA => (2, "DeviceGray"),
+        halopdf_image_codecs::ChannelLayout::Rgb => (3, "DeviceRGB"),
+        halopdf_image_codecs::ChannelLayout::Rgba => (4, "DeviceRGB"),
         _ => return Err(bad("unexpected palette output".into())),
     };
     let data: std::borrow::Cow<'_, [u8]> = if let Some(u8s) = img.as_u8() {
@@ -371,18 +371,18 @@ fn rgba_image(rgba: &[u8], (w, h): (u32, u32), dpi: (f64, f64)) -> Embedded {
     Embedded { dict: d, data: colour, filtered: false, smask, icc: None, px: (w, h), dpi }
 }
 
-/// BMP, WebP and GIF (the first frame), through `craft-image-codecs`. Their resolution is not read:
+/// BMP, WebP and GIF (the first frame), through `halopdf-image-codecs`. Their resolution is not read:
 /// 72 dpi, as for images without one.
-fn decoded(name: &str, bytes: &[u8], format: craft_image_codecs::Format) -> Result<Embedded, CreateError> {
+fn decoded(name: &str, bytes: &[u8], format: halopdf_image_codecs::Format) -> Result<Embedded, CreateError> {
     // A GIF's first frame is painted on a canvas the size of its logical screen, however small
     // the frame: a few bytes can ask for hundreds of MB.
-    if format == craft_image_codecs::Format::Gif
+    if format == halopdf_image_codecs::Format::Gif
         && let Some(&[w0, w1, h0, h1]) = bytes.get(6..10)
         && u64::from(u16::from_le_bytes([w0, w1])) * u64::from(u16::from_le_bytes([h0, h1])) > MAX_GIF_PIXELS
     {
         return Err(CreateError::Image(name.into(), "the GIF's screen is larger than 4096×4096 pixels".into()));
     }
-    let img = craft_image_codecs::decode_as_with(format, bytes, &craft_image_codecs::DecodeOptions::default())
+    let img = halopdf_image_codecs::decode_as_with(format, bytes, &halopdf_image_codecs::DecodeOptions::default())
         .map_err(|e| CreateError::Image(name.into(), e.to_string()))?;
     let dims = (img.width(), img.height());
     let raw = img.to_rgba8();
@@ -452,14 +452,14 @@ fn pcx(name: &str, bytes: &[u8]) -> Result<Embedded, CreateError> {
         }
         input = std::borrow::Cow::Owned(copy);
     }
-    let opts = craft_image_codecs::DecodeOptions {
-        limits: craft_image_codecs::Limits { max_alloc: MAX_DECODED_BYTES as u64, ..Default::default() },
+    let opts = halopdf_image_codecs::DecodeOptions {
+        limits: halopdf_image_codecs::Limits { max_alloc: MAX_DECODED_BYTES as u64, ..Default::default() },
         ..Default::default()
     };
-    let image = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Pcx, &input, &opts).map_err(|e| bad(&e.to_string()))?;
+    let image = halopdf_image_codecs::decode_as_with(halopdf_image_codecs::Format::Pcx, &input, &opts).map_err(|e| bad(&e.to_string()))?;
     // The accepted layouts above are RGB8 in the pinned shared decoder. Refuse an unexpected
     // contract rather than interpreting alpha or high-depth bytes as DeviceRGB samples.
-    if image.layout() != craft_image_codecs::ChannelLayout::Rgb || image.sample_type() != craft_image_codecs::SampleType::U8 {
+    if image.layout() != halopdf_image_codecs::ChannelLayout::Rgb || image.sample_type() != halopdf_image_codecs::SampleType::U8 {
         return Err(bad("unexpected PCX pixel layout"));
     }
     let data = image.into_data();
@@ -487,15 +487,15 @@ const MAX_DECODED_TOTAL: usize = MAX_DECODED_BYTES.saturating_mul(2);
 /// Returns whether the TIFF directory at `ifd_offset` is a 1-bit bilevel grayscale image.
 fn tiff_page_is_bilevel(bytes: &[u8], ifd_offset: u64) -> bool {
     let order = match bytes.get(0..2) {
-        Some(b"II") => craft_tiff::ByteOrder::Little,
-        Some(b"MM") => craft_tiff::ByteOrder::Big,
+        Some(b"II") => halopdf_tiff::ByteOrder::Little,
+        Some(b"MM") => halopdf_tiff::ByteOrder::Big,
         _ => return false,
     };
     let bigtiff = order.read_u16(bytes, 2) == Some(43);
-    let Ok((ifd, _)) = craft_tiff::parse_ifd_at(bytes, ifd_offset, order, 0, bigtiff, &craft_tiff::ParseOptions::default()) else {
+    let Ok((ifd, _)) = halopdf_tiff::parse_ifd_at(bytes, ifd_offset, order, 0, bigtiff, &halopdf_tiff::ParseOptions::default()) else {
         return false;
     };
-    let Some(bits) = ifd.u64s(craft_tiff::tags::BITS_PER_SAMPLE) else {
+    let Some(bits) = ifd.u64s(halopdf_tiff::tags::BITS_PER_SAMPLE) else {
         return false;
     };
     bits.len() == 1 && bits[0] == 1
@@ -508,12 +508,12 @@ fn tiff_pages(name: &str, bytes: &[u8], wanted: usize) -> Result<Vec<Embedded>, 
 
 /// [`tiff_pages`], refused once the pages kept take more than `budget` bytes.
 fn tiff_pages_within(name: &str, bytes: &[u8], wanted: usize, budget: usize) -> Result<Vec<Embedded>, CreateError> {
-    use craft_image_codecs::ChannelLayout as L;
+    use halopdf_image_codecs::ChannelLayout as L;
     let bad = |m: String| CreateError::Image(name.into(), m);
-    let info = craft_image_codecs::tiff_info(bytes).map_err(|e| bad(e.to_string()))?;
-    let opts = craft_image_codecs::DecodeOptions {
+    let info = halopdf_image_codecs::tiff_info(bytes).map_err(|e| bad(e.to_string()))?;
+    let opts = halopdf_image_codecs::DecodeOptions {
         keep_orientation: true,
-        limits: craft_image_codecs::Limits { max_alloc: MAX_DECODED_BYTES as u64, ..Default::default() },
+        limits: halopdf_image_codecs::Limits { max_alloc: MAX_DECODED_BYTES as u64, ..Default::default() },
     };
     let mut out = Vec::new();
     let mut kept = 0usize;
@@ -521,10 +521,10 @@ fn tiff_pages_within(name: &str, bytes: &[u8], wanted: usize, budget: usize) -> 
         if out.len() >= wanted {
             break;
         }
-        if p.kind == craft_image_codecs::TiffPageKind::ReducedResolution {
+        if p.kind == halopdf_image_codecs::TiffPageKind::ReducedResolution {
             continue;
         }
-        let img = craft_image_codecs::decode_tiff_page(bytes, idx, &opts).map_err(|e| bad(e.to_string()))?;
+        let img = halopdf_image_codecs::decode_tiff_page(bytes, idx, &opts).map_err(|e| bad(e.to_string()))?;
         let (w, h) = (img.width(), img.height());
         let dpi = img.meta.dpi.map(|(x, y)| (f64::from(x), f64::from(y))).filter(|&(x, y)| x > 0.0 && y > 0.0).unwrap_or((72.0, 72.0));
         let data_buf: std::borrow::Cow<'_, [u8]> = if let Some(u8s) = img.as_u8() {
@@ -671,15 +671,15 @@ fn embed(name: &str, bytes: &[u8], wanted: usize) -> Result<Vec<Embedded>, Creat
     } else if is_heic(bytes) {
         Ok(vec![jpeg(name, &upright_image::upright(&heic_to_jpeg(name, bytes)?))?])
     } else if is_webp(bytes) {
-        Ok(vec![decoded(name, bytes, craft_image_codecs::Format::WebP)?])
+        Ok(vec![decoded(name, bytes, halopdf_image_codecs::Format::WebP)?])
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         Ok(vec![png_image(name, bytes)?])
     } else if is_tiff(bytes) {
         tiff_pages(name, bytes, wanted)
     } else if bytes.starts_with(b"BM") {
-        Ok(vec![decoded(name, &bmp::bmp_with_pixel_offset(bytes), craft_image_codecs::Format::Bmp)?])
+        Ok(vec![decoded(name, &bmp::bmp_with_pixel_offset(bytes), halopdf_image_codecs::Format::Bmp)?])
     } else if is_gif(bytes) {
-        Ok(vec![decoded(name, bytes, craft_image_codecs::Format::Gif)?])
+        Ok(vec![decoded(name, bytes, halopdf_image_codecs::Format::Gif)?])
     } else if is_pcx(bytes) {
         Ok(vec![pcx(name, bytes)?])
     } else if is_jpx(bytes) {

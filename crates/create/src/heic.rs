@@ -11,7 +11,7 @@ const MAX_BYTES: usize = 256 << 20;
 
 /// Whether `bytes` are a HEIC or HEIF picture.
 pub fn is_heic(bytes: &[u8]) -> bool {
-    craft_image_codecs::detect(bytes) == Some(craft_image_codecs::Format::Heif)
+    halopdf_image_codecs::detect(bytes) == Some(halopdf_image_codecs::Format::Heif)
 }
 
 /// The HEIC picture `bytes` named `name` as a JPEG, which keeps how the camera was held in its EXIF data.

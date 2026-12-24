@@ -104,9 +104,10 @@ fn settle(h: &mut App) {
 }
 
 fn save_picture(image: &RgbaImage, path: &Path) -> Result<(), String> {
-    let image = craft_image_codecs::Image::from_u8(image.width(), image.height(), craft_image_codecs::ChannelLayout::Rgba, image.clone().into_raw())
-        .map_err(|e| e.to_string())?;
-    let png = craft_image_codecs::encode(&image, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default())
+    let image =
+        halopdf_image_codecs::Image::from_u8(image.width(), image.height(), halopdf_image_codecs::ChannelLayout::Rgba, image.clone().into_raw())
+            .map_err(|e| e.to_string())?;
+    let png = halopdf_image_codecs::encode(&image, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default())
         .map_err(|e| e.to_string())?;
     std::fs::write(path, png).map_err(|e| e.to_string())
 }

@@ -30,14 +30,14 @@ bytemuck = "1"
 kurbo = "0.13"
 thiserror = "2"
 craft-behavior = { path = "crates/behavior" }
-craft-atomic = { path = "crates/atomic" }
+craft-atomic = { package = "halopdf-atomic", path = "../../crates/atomic" }
 craft-codepage = { package = "halopdf-codepage", path = "../../crates/codepage" }
-craft-cms = { path = "crates/cms" }
+craft-cms = { package = "halopdf-cms", path = "../../crates/cms" }
 craft-color-ui = { path = "crates/color-ui" }
 craft-browse = { path = "crates/browse" }
 craft = { path = "crates/craft" }
 craft-dialogs = { path = "crates/dialogs" }
-craft-docpath = { path = "crates/docpath" }
+craft-docpath = { package = "halopdf-docpath", path = "../../crates/docpath" }
 craft-draw = { path = "crates/draw" }
 craft-font-catalog = { path = "crates/font-catalog" }
 craft-font-manager = { path = "crates/font-manager" }
@@ -47,21 +47,21 @@ harfbuzz-subset-sys = { git = "https://github.com/storytold/harfbuzz.git", rev =
 craft-host = { path = "crates/host" }
 craft-i18n = { path = "crates/i18n" }
 craft-imaging = { path = "crates/imaging" }
-craft-jpeg = { path = "crates/jpeg" }
+craft-jpeg = { package = "halopdf-jpeg", path = "../../crates/jpeg" }
 craft-keymap = { path = "crates/keymap" }
 craft-menu = { path = "crates/menu" }
-craft-pkcs7 = { path = "crates/pkcs7" }
+craft-pkcs7 = { package = "halopdf-pkcs7", path = "../../crates/pkcs7" }
 craft-pages = { path = "crates/pages" }
 craft-print = { path = "crates/print" }
-craft-image-codecs = { path = "crates/image-codecs" }
+craft-image-codecs = { package = "halopdf-image-codecs", path = "../../crates/image-codecs" }
 craft-quit = { path = "crates/quit" }
 craft-review = { path = "crates/review" }
 craft-settings = { path = "crates/settings" }
 craft-svg = { path = "crates/svg" }
-craft-stream-codecs = { path = "crates/stream-codecs" }
+craft-stream-codecs = { package = "halopdf-stream-codecs", path = "../../crates/stream-codecs" }
 craft-text = { path = "crates/text" }
-craft-tiff = { path = "crates/tiff" }
-craft-metadata = { path = "crates/metadata" }
+craft-tiff = { package = "halopdf-tiff", path = "../../crates/tiff" }
+craft-metadata = { package = "halopdf-metadata", path = "../../crates/metadata" }
 craft-theme = { path = "crates/theme" }
 craft-tracked = { path = "crates/tracked" }
 craft-ui = { path = "crates/ui" }

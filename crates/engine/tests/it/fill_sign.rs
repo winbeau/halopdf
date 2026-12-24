@@ -12,8 +12,8 @@ use crate::support::pdf;
 fn signature_png(ink: [u8; 4]) -> Vec<u8> {
     let rgba: Vec<u8> =
         (0..40).flat_map(|y| (0..120).flat_map(move |x| if (40..80).contains(&x) && (10..30).contains(&y) { ink } else { [0, 0, 0, 0] })).collect();
-    let image = craft_image_codecs::Image::from_u8(120, 40, craft_image_codecs::ChannelLayout::Rgba, rgba).unwrap();
-    craft_image_codecs::encode(&image, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap()
+    let image = halopdf_image_codecs::Image::from_u8(120, 40, halopdf_image_codecs::ChannelLayout::Rgba, rgba).unwrap();
+    halopdf_image_codecs::encode(&image, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap()
 }
 
 /// The user-space point under the view point (x, y) of a page.

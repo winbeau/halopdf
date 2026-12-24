@@ -15,4 +15,4 @@ thiserror.workspace = true
 
 [dev-dependencies]
 # JPEG noise in the tests, and the example that shows a result.
-craft-image-codecs.workspace = true
+halopdf-image-codecs.workspace = true

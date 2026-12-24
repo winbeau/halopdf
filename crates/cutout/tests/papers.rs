@@ -1,8 +1,8 @@
 //! A seal drawn here, put on papers as they come out of scanners and phones, lifted off again and measured against the
 //! seal it was drawn as: its colour, its coverage, and the edges of its strokes on white and on a dark ground.
 
-use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 use halopdf_cutout::{Kind, Outline, Picture, Prepared, Settings, outline, strips};
+use halopdf_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 
 const SIDE: usize = 640;
 const RED: [f64; 3] = [0.86, 0.10, 0.13];
@@ -84,8 +84,8 @@ fn photograph(cover: &[f64], ink: [f64; 3], paper: &Paper, print: impl Fn(usize,
     }
     let mut image = Image::from_u8(SIDE as u32, SIDE as u32, ChannelLayout::Rgb, rgb).unwrap();
     if let Some(quality) = paper.jpeg {
-        let jpeg = craft_image_codecs::encode(&image, Format::Jpeg, &EncodeOptions { jpeg_quality: quality, ..EncodeOptions::default() }).unwrap();
-        image = craft_image_codecs::decode(&jpeg).unwrap();
+        let jpeg = halopdf_image_codecs::encode(&image, Format::Jpeg, &EncodeOptions { jpeg_quality: quality, ..EncodeOptions::default() }).unwrap();
+        image = halopdf_image_codecs::decode(&jpeg).unwrap();
     }
     Picture::new(SIDE as u32, SIDE as u32, image.to_rgba8()).unwrap()
 }
@@ -357,8 +357,8 @@ fn from_afar(picture: &Picture, side: u32, quality: u8) -> Picture {
     let small = picture.fitted(side);
     let rgb = small.rgba().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
     let image = Image::from_u8(small.width(), small.height(), ChannelLayout::Rgb, rgb).unwrap();
-    let jpeg = craft_image_codecs::encode(&image, Format::Jpeg, &EncodeOptions { jpeg_quality: quality, ..EncodeOptions::default() }).unwrap();
-    Picture::new(small.width(), small.height(), craft_image_codecs::decode(&jpeg).unwrap().to_rgba8()).unwrap()
+    let jpeg = halopdf_image_codecs::encode(&image, Format::Jpeg, &EncodeOptions { jpeg_quality: quality, ..EncodeOptions::default() }).unwrap();
+    Picture::new(small.width(), small.height(), halopdf_image_codecs::decode(&jpeg).unwrap().to_rgba8()).unwrap()
 }
 
 /// How much of the strokes is missing where print lies on them, how much where none does, and how much print is taken for ink,
