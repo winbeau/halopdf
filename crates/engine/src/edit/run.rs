@@ -834,7 +834,14 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         Edit::DeleteObjects { page, objects } => crate::object_clip::delete(doc, *page, objects, |doc, edit| run_edit(doc, edit, cx))?,
         Edit::PasteObjects { page, clip, offset } => crate::object_clip::paste(doc, *page, clip, *offset)?,
         Edit::EditTextBlock { page, block, text, style } => {
+            // With its text as it is, and its box where it is, it is a change of format.
+            let format = style.width.is_none() && style.offset.is_none();
+            let same = || halopdf_edit::text_blocks(doc, *page).is_ok_and(|blocks| blocks.get(*block).is_some_and(|own| own.editor_text == *text));
+            let before = (format && same()).then(|| doc.clone());
             halopdf_edit::rewrite_block(doc, *page, *block, Some(text), style)?;
+            if let Some(before) = before {
+                halopdf_edit::text::stays_on_page(&before, doc, *page, *block)?;
+            }
         }
         Edit::RedrawScannedText { page, block, words, patch } => {
             let content = crate::ocr::layer::content(doc, *page, words)?;
@@ -842,11 +849,15 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             halopdf_edit::text::lay_scan_patch(doc, *page, (patch.width, patch.height), &patch.rgb, patch.matrix)?;
         }
         Edit::PaintText { place, paint } => {
+            let before = doc.clone();
             let done = halopdf_edit::paint_text(doc, place.as_edit(), paint, &cx.over_scan)?;
+            halopdf_edit::text::stays_on_page(&before, doc, place.page, place.block)?;
             (cx.format_notes, cx.nothing_changed) = (done.notes, !done.changed);
         }
         Edit::ClearTextFormat { place } => {
+            let before = doc.clone();
             let done = halopdf_edit::clear_format(doc, place.as_edit())?;
+            halopdf_edit::text::stays_on_page(&before, doc, place.page, place.block)?;
             (cx.format_notes, cx.nothing_changed) = (done.notes, !done.changed);
         }
         Edit::MakeRoom { page, block, by, along: true, .. } => halopdf_edit::text::move_down(doc, *page, *block, *by)?,

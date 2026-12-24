@@ -277,3 +277,34 @@ fn letters_that_reach_up_go_down_with_the_rest() {
     }
     assert_eq!(rows(&h), before);
 }
+
+/// Letters so large that rows of the text would leave the page are refused with the reason: the text stays as it was, selected on
+/// the page or open, for another size.
+#[test]
+fn text_that_would_leave_the_page_keeps_its_size() {
+    let mut h = selecting(opened(page(180.0, "")));
+    let before = rows(&h);
+    let p = at(&h, FIRST, 3.0, 0.0);
+    clicks(&mut h, p, 3);
+    size(&mut h, "72");
+    let said = shown_notice(&h).expect("a reason");
+    assert!(said.contains("doesn't fit on the page"), "{said}");
+    assert_eq!((rows(&h), depth(&h)), (before.clone(), 0));
+    // The text open for typing.
+    let mut h = selecting(opened(page(180.0, "")));
+    clicks(&mut h, p, 3);
+    press(&mut h, "Italic");
+    let before = rows(&h);
+    size(&mut h, "72");
+    assert!(shown_notice(&h).is_some_and(|said| said.contains("doesn't fit on the page")));
+    assert_eq!((rows(&h), depth(&h), control(&h, "Font size").value().as_deref()), (before, 1, Some("12")));
+    size(&mut h, "14");
+    assert_eq!((run(&h, "The first").1, depth(&h)), (14.0, 2));
+    // Several paragraphs.
+    let mut h = selecting(opened(page(180.0, "")));
+    let before = rows(&h);
+    select_both(&mut h);
+    size(&mut h, "48");
+    assert!(shown_notice(&h).is_some_and(|said| said.contains("doesn't fit on the page")), "{:?}", shown_notice(&h));
+    assert_eq!((rows(&h), depth(&h)), (before, 0));
+}

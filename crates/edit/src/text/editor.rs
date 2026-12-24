@@ -180,6 +180,23 @@ pub fn changed_layout(before: &Document, after: &Document, page: usize, block: u
     Ok(TextEditLayout::of((before, page), &source, &lines, &now, &own))
 }
 
+/// Refuses the change of format that made `after` of `before` when it set rows of paragraph `block` of `page` below the end of the
+/// page, where nobody sees them. A paragraph that reached over it before, and text that isn't upright, are left alone.
+pub fn stays_on_page(before: &Document, after: &Document, page: usize, block: usize) -> Result<(), EditError> {
+    /// How much of a row, of its height, may be cut off there: less than its letters without their tails.
+    const CUT: f64 = 0.2;
+    let (lines, end) = (text_lines(before, page)?, page_dict(before, page)?.crop(before)[1]);
+    let Some(source) = super::regions::group_blocks(&lines).into_iter().nth(block) else { return Ok(()) };
+    let off = |line: &TextLine| line.rect[1] + CUT * (line.rect[3] - line.rect[1]) < end;
+    let own: Vec<&TextLine> = source.lines.iter().filter_map(|i| lines.get(*i)).collect();
+    if source.invisible || own.iter().any(|line| off(line) || !line.upright()) {
+        return Ok(());
+    }
+    let now = text_lines(after, page)?;
+    let fits = !own_lines(&lines, &source, &now).iter().filter_map(|i| now.get(*i)).any(|line| !line.text.trim().is_empty() && off(line));
+    if fits { Ok(()) } else { Err(EditError::Invalid("the text set like that doesn't fit on the page".into())) }
+}
+
 impl TextEditLayout {
     /// How much further up the page the paragraph begins, in points.
     pub fn higher(&self) -> f64 {

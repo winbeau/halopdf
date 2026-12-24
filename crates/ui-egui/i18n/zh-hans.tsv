@@ -735,6 +735,7 @@ comment sort	Color	颜色
 	This text runs over what is drawn below or beside it.	这段文字压到了下方或旁边的图形或表格。
 	the source font cannot show the replacement text	原文的字体显示不了新打的字
 	there isn't enough room at the end of the page for what is below	页面底部放不下下面的内容
+	the text set like that doesn't fit on the page	这一页放不下改成这样的文字
 	something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself	页面上有内容从这段旁边一直连到下面，没法只移动下面的内容
 	the text beside it goes on below, so what is below can't be moved by itself	旁边的文字一直接到下面，没法只移动下面的内容
 	the selected paragraphs can't be changed together. Change them one at a time	选中的几段没法一起改，请一段一段地改
