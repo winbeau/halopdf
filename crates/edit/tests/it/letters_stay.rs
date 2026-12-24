@@ -326,7 +326,7 @@ pub(super) fn differ(a: &[[u8; 3]], b: &[[u8; 3]], least: u8) -> usize {
 }
 
 /// How far `a` is from `b`, as a share of the ink of `b`.
-pub(super) fn apart(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
+fn apart(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
     let sum = |values: &mut dyn Iterator<Item = u8>| values.map(f64::from).sum::<f64>();
     let ink = sum(&mut b.iter().map(|p| 255 - p[0]));
     sum(&mut a.iter().zip(b).map(|(a, b)| a[0].abs_diff(b[0]))) / ink

@@ -281,6 +281,13 @@ struct Row<'a> {
     space: f64,
 }
 
+impl Row<'_> {
+    /// How the font of show `show` shows a space, if it does.
+    fn blank(&self, show: usize) -> Option<Vec<u8>> {
+        self.shows.get(show)?.shown.state.font.as_ref()?.1.encode(" ")
+    }
+}
+
 /// What the rows of a paragraph are read from.
 struct Source<'s, 'a> {
     block: &'s TextBlock,
@@ -671,7 +678,10 @@ impl<'r> Rooms<'r> {
         let ((dx, dy), touch) = (first.direction(), 0.2 * first.size);
         let level = |l: &&TextLine| {
             let d = l.direction();
-            (d.0 - dx).hypot(d.1 - dy) < 1e-3 && l.frame[0] >= end - touch && l.frame[3] > first.frame[1] + touch && l.frame[1] < first.frame[3] - touch
+            (d.0 - dx).hypot(d.1 - dy) < 1e-3
+                && l.frame[0] >= end - touch
+                && l.frame[3] > first.frame[1] + touch
+                && l.frame[1] < first.frame[3] - touch
         };
         let own = |l: &&TextLine| row.iter().any(|own| std::ptr::eq(*own, *l));
         self.lines.iter().filter(level).filter(|l| !own(l)).map(|l| l.frame[0] - 0.5 * first.size).reduce(f64::min)
@@ -694,7 +704,8 @@ impl<'r> Rooms<'r> {
 
     /// Where the rows end when they are about as long, which may be the edge of a narrow column.
     fn narrow_column(&self) -> Option<f64> {
-        let mut wide: Vec<f64> = (0..self.block.rows.len()).filter_map(|r| self.row(r).iter().map(|l| extent(l)).reduce(wider)).map(|e| e.1 - e.0).collect();
+        let mut wide: Vec<f64> =
+            (0..self.block.rows.len()).filter_map(|r| self.row(r).iter().map(|l| extent(l)).reduce(wider)).map(|e| e.1 - e.0).collect();
         wide.sort_by(f64::total_cmp);
         let alike = wide.len() > 1 && wide.iter().rev().nth(1).zip(wide.last()).is_some_and(|(next, widest)| *next > 0.85 * widest);
         alike.then_some(self.whole.1)
@@ -952,13 +963,7 @@ fn breaks(text: &[char]) -> Vec<(usize, usize)> {
 
 /// The operators that show `row` as `pieces` have it, in place of its own, and what puts the text after it in the same text
 /// object back where it was. `narrow` is how much narrower its letters are made.
-fn write_row(
-    (pieces, narrow): (&[Piece<'_>], f64),
-    row: &Row<'_>,
-    ops: &[Op],
-    shown: &HashMap<usize, &Shown>,
-    edits: &mut Edits,
-) -> Option<()> {
+fn write_row((pieces, narrow): (&[Piece<'_>], f64), row: &Row<'_>, ops: &[Op], shown: &HashMap<usize, &Shown>, edits: &mut Edits) -> Option<()> {
     let (glyphs, shows) = (&row.glyphs, &row.shows);
     let by_op: HashMap<usize, usize> = shows.iter().enumerate().map(|(k, s)| (s.shown.op, k)).collect();
     let (first, last) = (by_op.keys().min().copied()?, by_op.keys().max().copied()?);

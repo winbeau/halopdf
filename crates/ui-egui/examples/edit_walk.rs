@@ -17,8 +17,7 @@
 //! replace name | a | b            Replace all, from the find bar
 //! undo-all | redo-all | reopen | save out.pdf | look name | list
 //! ```
-//! Each picture has four parts, one above the other: the page before, the window while typing, the window once the edit is
-//! applied, and the page after. What changed on the page away from the paragraph is reported, as are the program's notes.
+//! Each picture has three parts, one above the other: the page before, the window while typing, and the page after. What changed on the page away from the paragraph is reported, as are the program's notes.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -281,13 +280,11 @@ impl Walk {
         settle(&mut self.h);
         self.h.run_steps(6);
         settle(&mut self.h);
-        let (applied, applied_at) = (self.window()?, area(self));
         let after = self.paper()?;
         self.done += 1;
         let paper = self.on_paper([rect[0] - 24.0, rect[1] - 54.0, rect[2] + 60.0, rect[3] + 26.0]).ok_or("no page")?;
         let mut parts = vec![cut(&before, paper, SCALE)];
         parts.extend(typing_at.map(|at| cut(&typing, at, 2.0)));
-        parts.extend(applied_at.map(|at| cut(&applied, at, 2.0)));
         parts.push(cut(&after, paper, SCALE));
         save_picture(&stacked(&parts), &self.out.join(format!("{name}.png")))?;
         println!("== {name}");
@@ -514,9 +511,10 @@ fn main() -> Result<(), String> {
     for line in steps.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         if let Err(e) = walk.step(line) {
             println!("!! {line}: {e}");
-            let id = walk.h.state().views[0].id;
+            let name: String = line.split('|').next().unwrap_or_default().split_whitespace().last().unwrap_or("step").into();
+            let window = walk.window()?;
+            save_picture(&window, &walk.out.join(format!("{name}-failed.png")))?;
             walk.h.state_mut().views[0].session.line_editor = None;
-            let _ = id;
         }
     }
     println!("{} edits", walk.done);

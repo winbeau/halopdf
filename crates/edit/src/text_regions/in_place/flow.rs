@@ -69,8 +69,9 @@ impl Line {
         Some(self.cut(at, spaces))
     }
 
-    /// This, and `next` after it: `spaces` stood in the break between them, and are `space` wide each.
-    fn followed_by(mut self, mut next: Line, spaces: usize, space: f64, words: &Words) -> Line {
+    /// This, and `next` after it: `spaces` stood in the break between them, and are as wide as `space` says each, which has the
+    /// glyph for one, if the font does.
+    fn followed_by(mut self, mut next: Line, spaces: usize, (space, glyph): (f64, Option<Vec<u8>>), words: &Words) -> Line {
         if spaces == 0 && words.hyphenated(&self.text, &next.text) {
             self.text.pop();
             self.items.retain(|item| item.at < self.text.len());
@@ -78,6 +79,14 @@ impl Line {
         let pen = self.items.last().map_or(0.0, |item| item.to);
         let from = next.items.first().map_or(0.0, |item| item.from);
         next.shift(pen + space * spaces as f64 - from);
+        if let Some((bytes, last)) = glyph.zip(self.items.last().cloned()) {
+            let blank = |i: usize| {
+                let from = pen + space * i as f64;
+                Item { bytes: bytes.clone(), font: None, blank: true, from, to: from + space, at: self.text.len() + i, ..last.clone() }
+            };
+            let blanks: Vec<Item> = (0..spaces).map(blank).collect();
+            self.items.extend(blanks);
+        }
         self.text.extend(std::iter::repeat_n(' ', spaces));
         let before = self.text.len();
         next.items.iter_mut().for_each(|item| item.at += before);
@@ -86,8 +95,16 @@ impl Line {
         self
     }
 
-    /// Sets its words, or in writing without spaces its letters, a little further apart to end at `edge`.
-    fn stretch(&mut self, edge: f64, em: f64) {
+    /// Sets its words, or in writing without spaces its letters, a little further apart to end at `edge`. `space` is how far apart
+    /// words are otherwise.
+    fn stretch(&mut self, edge: f64, em: f64, space: f64) {
+        // Words of rows that were stretched by other amounts.
+        let mut gaps = word_gaps(&self.items, em).into_iter().peekable();
+        let mut moved = 0.0;
+        for (i, item) in self.items.iter_mut().enumerate() {
+            moved += gaps.next_if(|(at, _)| *at == i).map_or(0.0, |(_, gap)| space - gap);
+            (item.from, item.to) = (item.from + moved, item.to + moved);
+        }
         let Some((_, end)) = self.ink() else { return };
         let apart = spread(&self.text, edge - end, |_| em);
         let widest = self.text.iter().zip(&apart).filter(|(c, _)| c.is_whitespace()).map(|(_, by)| *by).fold(0.0, f64::max);
@@ -181,11 +198,12 @@ impl<'a> Flow<'_, 'a> {
                 self.place_alone(line, r, row, narrow.get_mut(r)?, &mut out);
                 continue;
             }
-            let (em, came) = (row.em, over.is_some());
+            let (em, size, came) = (row.em, (row.em, row.space), over.is_some());
             let mut first = row.first;
             if let Some(above) = over.take() {
                 let (opens, spaces) = (above.opens, self.soft.get(r).copied().flatten().unwrap_or(0));
-                line = Line { place: Some(r), opens, ..above.starting_at(row.was.0).followed_by(line, spaces, row.space, &self.words) };
+                let glyph = above.items.last().and_then(|last| rows.get(last.source)?.as_ref()?.blank(last.show));
+                line = Line { place: Some(r), opens, ..above.starting_at(row.was.0).followed_by(line, spaces, (row.space, glyph), &self.words) };
                 first = 0;
             }
             // A row that stuck out may go on to.
@@ -193,17 +211,22 @@ impl<'a> Flow<'_, 'a> {
             if fit(&mut line.items, first, em, (end, self.column.slack)) {
                 let short = row.changed && !came && self.column.end - line.ink()?.1 > SHORT * em;
                 if goes_on && (short || gave == Some(r)) {
-                    gave = self.pull(&mut line, r, rows);
+                    let last;
+                    (gave, last) = self.pull(&mut line, r, rows);
+                    if gave.is_some() && !last {
+                        self.push(line, size, &mut out);
+                        continue;
+                    }
                 }
                 out.push(line);
                 continue;
             }
             let (kept, rest) = line.split(self.column.end)?;
-            self.push(kept, em, &mut out);
+            self.push(kept, size, &mut out);
             if goes_on {
                 over = Some(rest);
             } else {
-                self.below(rest, r, em, &mut out)?;
+                self.below(rest, r, size, &mut out)?;
             }
         }
         Some(out)
@@ -224,48 +247,51 @@ impl<'a> Flow<'_, 'a> {
     }
 
     /// A row that is full, or as full as its words let it be.
-    fn push(&self, mut line: Line, em: f64, out: &mut Vec<Line>) {
+    fn push(&self, mut line: Line, (em, space): (f64, f64), out: &mut Vec<Line>) {
         if self.column.stretched {
-            line.stretch(self.column.end, em);
+            line.stretch(self.column.end, em, space);
         }
         out.push(line);
     }
 
     /// Puts `rest` in rows of its own below row `r`.
-    fn below(&self, rest: Line, r: usize, em: f64, out: &mut Vec<Line>) -> Option<()> {
+    fn below(&self, rest: Line, r: usize, size: (f64, f64), out: &mut Vec<Line>) -> Option<()> {
         let start = (self.below)(r);
         let mut rest = rest.starting_at(start);
         while rest.ink()?.1 > self.column.end + 0.5 {
             let (kept, more) = rest.split(self.column.end)?;
-            self.push(kept, em, out);
+            self.push(kept, size, out);
             rest = more.starting_at(start);
         }
         out.push(rest);
         Some(())
     }
 
-    /// Takes the first words of the rows below row `r` that `line` has room for. The row that gave the last of them.
-    fn pull(&self, line: &mut Line, r: usize, rows: &mut [Option<Row<'a>>]) -> Option<usize> {
+    /// Takes the first words of the rows below row `r` that `line` has room for. The row that gave the last of them, and whether
+    /// the paragraph ends with them.
+    fn pull(&self, line: &mut Line, r: usize, rows: &mut [Option<Row<'a>>]) -> (Option<usize>, bool) {
         let mut gave = None;
         let mut from = r + 1;
-        // The spaces that stood between.
-        let mut spaces = self.soft.get(from).copied().flatten()?;
+        // Those of the last break inside a row that words were taken up to.
+        let mut between = None;
         loop {
-            let row = rows.get_mut(from)?.as_mut()?;
+            // The spaces that stood between.
+            let Some(spaces) = self.soft.get(from).copied().flatten().map(|own| between.unwrap_or(own)) else { return (gave, true) };
+            let glyph = line.items.last().and_then(|last| rows.get(last.source)?.as_ref()?.blank(last.show));
+            let Some(row) = rows.get_mut(from).and_then(Option::as_mut) else { return (gave, false) };
             let (at, after) = breaks(&row.line.text).first().copied().unwrap_or((row.line.text.len(), 0));
             let (piece, rest) = row.line.clone().cut(at, after);
-            let longer = line.clone().followed_by(piece, spaces, row.space, &self.words);
-            if longer.ink()?.1 > self.column.end + 0.5 {
-                return gave;
+            let longer = line.clone().followed_by(piece, spaces, (row.space, glyph), &self.words);
+            if longer.ink().is_none_or(|ink| ink.1 > self.column.end + 0.5) {
+                return (gave, false);
             }
             *line = longer;
-            (gave, spaces) = (Some(from), after);
+            (gave, between) = (Some(from), Some(after));
             let empty = rest.ink().is_none();
             row.line = if empty { Line::default() } else { rest.starting_at(row.was.0) };
             if empty {
-                from += 1;
-                let Some(next) = self.soft.get(from).copied().flatten().filter(|_| self.ensure(rows, from)) else { return gave };
-                spaces = next;
+                (from, between) = (from + 1, None);
+                self.ensure(rows, from);
             }
         }
     }
