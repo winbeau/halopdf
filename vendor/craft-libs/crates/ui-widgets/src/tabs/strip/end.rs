@@ -25,7 +25,7 @@ enum EndAction<'a> {
 /// An item at the reading end of a `TabStrip`: a button that runs a command or opens a menu. It drops its label before
 /// the tabs overflow.
 #[derive(Clone)]
-pub struct StripEnd<'a> {
+pub(in crate) struct StripEnd<'a> {
     label: Label,
     icon: IconSpec<'a>,
     action: EndAction<'a>,

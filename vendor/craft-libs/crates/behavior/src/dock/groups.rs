@@ -81,35 +81,22 @@ pub struct Column<P> {
 
 impl GroupLocation {
     /// A group location with the given state and column.
-    pub const fn new(minimized: bool, height: Option<f32>, column: Option<ColumnLocation>) -> Self {
+    pub(in crate) const fn new(minimized: bool, height: Option<f32>, column: Option<ColumnLocation>) -> Self {
         Self { minimized, height, flyout_width: None, flyout_offset: None, column }
     }
 
-    /// The location with the group's flyout `width` points wide.
-    #[must_use]
-    pub const fn with_flyout_width(mut self, width: Option<f32>) -> Self {
-        self.flyout_width = width;
-        self
-    }
-
-    /// The location with the group's flyout top `offset` points from its icons' top.
-    #[must_use]
-    pub const fn with_flyout_offset(mut self, offset: Option<f32>) -> Self {
-        self.flyout_offset = offset;
-        self
-    }
 }
 
 impl ColumnLocation {
     /// A column location on `side` (`None` for a floating window's column), `width` points wide when expanded (the
     /// theme's column width for `None`).
-    pub const fn new(side: Option<DockEdge>, width: Option<f32>, iconic: bool, iconic_width: Option<f32>) -> Self {
+    pub(in crate) const fn new(side: Option<DockEdge>, width: Option<f32>, iconic: bool, iconic_width: Option<f32>) -> Self {
         Self { side, width, iconic, iconic_width, steps: None }
     }
 
     /// The location with the column `steps` content columns wide ([`Column::steps`]).
     #[must_use]
-    pub const fn with_steps(mut self, steps: Option<u16>) -> Self {
+    pub(in crate) const fn with_steps(mut self, steps: Option<u16>) -> Self {
         self.steps = steps;
         self
     }
@@ -122,27 +109,27 @@ impl ColumnLocation {
 
 impl<P> Column<P> {
     /// A column of `groups`, expanded at the theme's column width until the user resizes it.
-    pub fn new(groups: Vec<Group<P>>) -> Self {
+    pub(in crate) fn new(groups: Vec<Group<P>>) -> Self {
         Self { groups, width: None, iconic: false, iconic_width: None, steps: None }
     }
 
     /// The column resized to `width` points.
     #[must_use]
-    pub fn with_width(mut self, width: f32) -> Self {
+    pub(in crate) fn with_width(mut self, width: f32) -> Self {
         self.width = Some(width);
         self
     }
 
     /// The column collapsed to icons, or expanded.
     #[must_use]
-    pub fn with_iconic(mut self, iconic: bool) -> Self {
+    pub(in crate) fn with_iconic(mut self, iconic: bool) -> Self {
         self.iconic = iconic;
         self
     }
 
     /// The column `steps` content columns wide ([`Self::steps`]).
     #[must_use]
-    pub fn with_steps(mut self, steps: u16) -> Self {
+    pub(in crate) fn with_steps(mut self, steps: u16) -> Self {
         self.steps = Some(steps);
         self
     }
@@ -242,37 +229,37 @@ pub enum PanelState {
 /// The group a closed panel was in, when that group was in a column, docked or floating.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
-pub struct GroupLocation {
+pub(in crate) struct GroupLocation {
     /// Whether the group was minimized.
-    pub minimized: bool,
+    pub(in crate) minimized: bool,
     /// The group's preferred height in points.
-    pub height: Option<f32>,
+    pub(in crate) height: Option<f32>,
     /// The width in points of the group's flyout, if the user had resized it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub flyout_width: Option<f32>,
+    pub(in crate) flyout_width: Option<f32>,
     /// The offset in points of the group's flyout top from its icons' top, if the user had moved it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub flyout_offset: Option<f32>,
+    pub(in crate) flyout_offset: Option<f32>,
     /// The column the group was in.
-    pub column: Option<ColumnLocation>,
+    pub(in crate) column: Option<ColumnLocation>,
 }
 
 /// The column a closed panel's group was in.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
-pub struct ColumnLocation {
+pub(in crate) struct ColumnLocation {
     /// The dock edge the column was on; `None` for a floating window's column.
     #[serde(default)]
-    pub side: Option<DockEdge>,
+    pub(in crate) side: Option<DockEdge>,
     /// Expanded width in points, if the user had resized the column.
-    pub width: Option<f32>,
+    pub(in crate) width: Option<f32>,
     /// Whether the column was collapsed to icons.
-    pub iconic: bool,
+    pub(in crate) iconic: bool,
     /// Width in points while iconic.
-    pub iconic_width: Option<f32>,
+    pub(in crate) iconic_width: Option<f32>,
     /// The column's width in content columns ([`Column::steps`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub steps: Option<u16>,
+    pub(in crate) steps: Option<u16>,
 }
 
 /// Where a panel is. Paths lead from the root: false is a split's first child, true its second.
@@ -305,7 +292,7 @@ pub enum PanelPlace {
 
 impl PanelPlace {
     /// The path of a `Tabs` or `Stack` node of the docked tree; `None` for a group of a column.
-    pub fn tree_path(&self) -> Option<&[bool]> {
+    pub(in crate) fn tree_path(&self) -> Option<&[bool]> {
         match self {
             PanelPlace::Node(path) => Some(path),
             PanelPlace::Dock { .. } | PanelPlace::Floating { .. } => None,
@@ -313,7 +300,7 @@ impl PanelPlace {
     }
 
     /// The group's index in its column; `None` for a `Tabs` or `Stack` node of the docked tree.
-    pub fn group_index(&self) -> Option<usize> {
+    pub(in crate) fn group_index(&self) -> Option<usize> {
         match self {
             PanelPlace::Dock { group, .. } | PanelPlace::Floating { group, .. } => Some(*group),
             PanelPlace::Node(_) => None,
@@ -333,9 +320,9 @@ pub(super) enum Unit {
 /// floating, keeps that state (an icon group taken out of a collapsed column stays icons), and a column they
 /// join keeps its own.
 pub(super) struct Moving<P> {
-    pub column: Column<P>,
+    pub(in crate) column: Column<P>,
     /// The id of a floating window whose last group is in transit, which a new window keeps.
-    pub id: Option<u64>,
+    pub(in crate) id: Option<u64>,
 }
 
 impl<P> Moving<P> {

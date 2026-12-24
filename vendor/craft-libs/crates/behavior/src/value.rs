@@ -73,11 +73,11 @@ impl<T> From<T> for Mixed<T> {
 /// Names a gesture; ids grow in the order the gestures begin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[non_exhaustive]
-pub struct GestureId(pub u64);
+pub struct GestureId(pub(in crate) u64);
 
 impl GestureId {
     /// The id numbered `n`.
-    pub const fn new(n: u64) -> GestureId {
+    pub(in crate) const fn new(n: u64) -> GestureId {
         GestureId(n)
     }
 
@@ -378,7 +378,7 @@ impl<T> Default for EditEvents<T> {
 
 impl<T> EditEvents<T> {
     /// The value of the last `Commit` or `Set` in the events; `None` if there is none.
-    pub fn committed(&self) -> Option<&T> {
+    pub(in crate) fn committed(&self) -> Option<&T> {
         self.0.iter().rev().find_map(|event| match event {
             EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } => Some(after),
             _ => None,
@@ -444,17 +444,17 @@ impl<T> EditEvents<T> {
     }
 
     /// A gesture began.
-    pub fn began(&self) -> bool {
+    pub(in crate) fn began(&self) -> bool {
         self.0.iter().any(|event| matches!(event, EditEvent::Begin { .. }))
     }
 
     /// The `Commit`, `Cancel` or `Set` that ended an edit in this pass; the latest one.
-    pub fn ended(&self) -> Option<&EditEvent<T>> {
+    pub(in crate) fn ended(&self) -> Option<&EditEvent<T>> {
         self.0.iter().rev().find(|event| matches!(event, EditEvent::Commit { .. } | EditEvent::Cancel { .. } | EditEvent::Set { .. }))
     }
 
     /// Why a gesture was cancelled in this pass; the latest cancel.
-    pub fn cancel_reason(&self) -> Option<CancelReason> {
+    pub(in crate) fn cancel_reason(&self) -> Option<CancelReason> {
         self.0.iter().rev().find_map(|event| match event {
             EditEvent::Cancel { reason, .. } => Some(*reason),
             _ => None,
@@ -467,7 +467,7 @@ impl<T> EditEvents<T> {
     }
 
     /// Maps the carried values of every event, dropping the events `f` has no value for.
-    pub fn filter_map<U>(self, f: impl Fn(T) -> Option<U>) -> EditEvents<U> {
+    pub(in crate) fn filter_map<U>(self, f: impl Fn(T) -> Option<U>) -> EditEvents<U> {
         self.0.into_iter().filter_map(|event| event.filter_map(&f)).collect()
     }
 }
@@ -535,7 +535,7 @@ pub enum Preview<V> {
 
 impl<V> Preview<V> {
     /// The same change over the value `f` makes of the shown one.
-    pub fn map<W>(self, f: impl FnOnce(V) -> W) -> Preview<W> {
+    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn map<W>(self, f: impl FnOnce(V) -> W) -> Preview<W> {
         match self {
             Preview::Unchanged => Preview::Unchanged,
             Preview::Shows(value) => Preview::Shows(f(value)),

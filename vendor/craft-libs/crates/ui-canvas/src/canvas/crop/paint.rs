@@ -14,14 +14,14 @@ use egui::{CornerRadius, Pos2, Rect, Vec2};
 const TURN_GRID_STEPS: f64 = 3.0;
 
 pub(super) struct Scene<'a, 'b> {
-    pub space: &'a CanvasSpace,
-    pub frame: CropBox,
-    pub drag: Option<&'a Drag>,
-    pub picked: Option<BoxPart>,
-    pub refused: bool,
+    pub(in crate) space: &'a CanvasSpace,
+    pub(in crate) frame: CropBox,
+    pub(in crate) drag: Option<&'a Drag>,
+    pub(in crate) picked: Option<BoxPart>,
+    pub(in crate) refused: bool,
     /// The crop has started (`CropOverlay::started`): the shield and the guide show and the outline is solid.
-    pub started: bool,
-    pub overlay: &'a CropOverlay<'b>,
+    pub(in crate) started: bool,
+    pub(in crate) overlay: &'a CropOverlay<'b>,
 }
 
 pub(super) fn paint(ui: &mut PaintUi<'_>, cx: &Cx<'_, CropOverlay<'_>>, scene: &Scene<'_, '_>) {

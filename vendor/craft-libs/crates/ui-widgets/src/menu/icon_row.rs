@@ -17,7 +17,7 @@ use egui::{Context, Id, Rect, Response, Vec2};
 const ICON: PartKey = PartKey::new("icon");
 
 /// One icon of a `MenuIconRow`.
-pub struct MenuIcon<'a> {
+pub(in crate) struct MenuIcon<'a> {
     icon: IconSpec<'a>,
     label: Label,
     enabled: bool,
@@ -25,7 +25,7 @@ pub struct MenuIcon<'a> {
 
 impl<'a> MenuIcon<'a> {
     /// An icon `icon` named `label`.
-    pub fn new(icon: impl Into<IconSpec<'a>>, label: impl Into<Label>) -> Self {
+    pub(in crate) fn new(icon: impl Into<IconSpec<'a>>, label: impl Into<Label>) -> Self {
         MenuIcon { icon: icon.into(), label: label.into(), enabled: true }
     }
 
@@ -214,9 +214,9 @@ impl Component for MenuIconRow<'_> {
 #[non_exhaustive]
 pub struct MenuIconRowOutput {
     /// The row's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The index of the icon picked in this pass.
-    pub picked: Option<usize>,
+    pub(in crate) picked: Option<usize>,
 }
 
 impl Outcome for MenuIconRowOutput {

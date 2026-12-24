@@ -10,9 +10,16 @@ pub(crate) mod title;
 mod view;
 pub(crate) mod zoom_bar;
 
-pub use canvas::{FullWindowCanvas, FullWindowCanvasOutput, RasterOverlay};
-pub use side::{FullWindowSide, FullWindowSideOutput, FullWindowSideStyle, SideFooter};
-pub use status::{FullWindowStatus, FullWindowStatusOutput};
-pub use title::{FullWindowTitle, FullWindowTitleOutput};
-pub use view::FullWindowView;
-pub use zoom_bar::{FullWindowZoomBar, FullWindowZoomBarOutput};
+ /*G22*/
+ /*G22*/
+ /*G22*/
+ /*G23*/
+ /*G23*/
+ /*G23*/
+ /*G23*/
+pub(in crate) use status::FullWindowStatus; /*G24*/
+ /*G24*/
+pub(in crate) use title::FullWindowTitle; /*G25*/
+ /*G25*/
+pub(in crate) use zoom_bar::FullWindowZoomBar; /*G26*/
+ /*G26*/

@@ -11,7 +11,7 @@ use std::sync::Arc;
 /// Where a drop kind takes its drops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum DropPlace {
+pub(in crate) enum DropPlace {
     /// Between items, at the gap under the pointer: the item itself in a spatial layout, the whole collection when it
     /// is empty.
     Between,
@@ -37,7 +37,7 @@ pub enum DropAt<K> {
 
 impl<K> DropAt<K> {
     /// Between items, over `key`, before `insert`.
-    pub const fn gap(key: Option<K>, insert: usize) -> Self {
+    pub(in crate) const fn gap(key: Option<K>, insert: usize) -> Self {
         DropAt::Gap { key, insert }
     }
 
@@ -64,7 +64,7 @@ pub struct DropKind<'a, K> {
 
 impl<'a, K> DropKind<'a, K> {
     /// Drops of payload type `P` at `place` where `accepts` passes for the payload and the place under the pointer.
-    pub fn new<P: Send + Sync + 'static>(place: DropPlace, accepts: impl Fn(&P, &DropAt<K>) -> bool + 'a) -> Self {
+    pub(in crate) fn new<P: Send + Sync + 'static>(place: DropPlace, accepts: impl Fn(&P, &DropAt<K>) -> bool + 'a) -> Self {
         DropKind {
             payload: TypeId::of::<P>(),
             place,
@@ -101,7 +101,7 @@ impl DropPayload {
     }
 
     /// The payload, when it is a `P`.
-    pub fn get<P: 'static>(&self) -> Option<&P> {
+    pub(in crate) fn get<P: 'static>(&self) -> Option<&P> {
         self.0.downcast_ref::<P>()
     }
 }

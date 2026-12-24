@@ -18,7 +18,8 @@ mod detail;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use detail::{DetailPlan, snap_to_texels};
+pub(in crate) use detail::DetailPlan; /*G58*/
+pub(in crate) use detail::snap_to_texels; /*G58*/
 
 use super::{AppPaint, PixelRect, RasterSource, canvas_space};
 use crate::contract::{Access, Common, Component, Cx, NoValue, Outcome, PaintUi, Props as _, Role};
@@ -42,7 +43,7 @@ use std::ops::RangeInclusive;
 /// The style of a raster display: it has no look of its own.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct RasterStyle {
+pub(in crate) struct RasterStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -50,7 +51,7 @@ pub struct RasterStyle {
 /// How far a display's picture reaches past the document's edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Extent {
+pub(in crate) enum Extent {
     /// The document alone.
     #[default]
     Document,
@@ -223,13 +224,13 @@ struct Held(HashMap<Level, Revision>);
 /// What a display did in a pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct RasterDisplayOutput {
+pub(in crate) struct RasterDisplayOutput {
     /// The display's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The pixels read from the source this pass (damage, a new detail region, the first pass).
-    pub read: Option<PixelRect>,
+    pub(in crate) read: Option<PixelRect>,
     /// The detail texture in use this pass, if any.
-    pub detail: Option<DetailPlan>,
+    pub(in crate) detail: Option<DetailPlan>,
 }
 
 impl Outcome for RasterDisplayOutput {
@@ -332,7 +333,7 @@ impl Mapping {
 impl<'a> RasterDisplay<'a> {
     /// A display named `label` of the document `source` gives. An empty label makes a display that only paints, with
     /// no AccessKit node: a further image over a named one.
-    pub fn new(label: impl Into<Label>, source: &'a dyn RasterSource) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, source: &'a dyn RasterSource) -> Self {
         Self::of(label, Picture::Source(source))
     }
 
@@ -340,7 +341,7 @@ impl<'a> RasterDisplay<'a> {
     /// on screen (its `rect` is the canvas rect). The app draws the document's pixels only: the display draws the
     /// checkerboard under them and the edge around them, as for a source. A picture that covers another area than
     /// 0..size says where with [`mapped`](Self::mapped).
-    pub fn painted(label: impl Into<Label>, size: PixelSize, paint: AppPaint<'a, CanvasView>) -> Self {
+    pub(in crate) fn painted(label: impl Into<Label>, size: PixelSize, paint: AppPaint<'a, CanvasView>) -> Self {
         Self::of(label, Picture::Painted { size, paint })
     }
 
@@ -368,7 +369,7 @@ impl<'a> RasterDisplay<'a> {
     /// its whole-document texture alone: the detail texture of a flat display has no place on a mesh, and neither has
     /// the region of [`Extent::Region`]. [`Extent::Tiled`] repeats the area.
     #[must_use]
-    pub fn mapped(mut self, frame: Homography, cells: u32) -> Self {
+    pub(in crate) fn mapped(mut self, frame: Homography, cells: u32) -> Self {
         let placed = self.mapping.map_or(Rect64::new(0.0, 0.0, 1.0, 1.0), |mapping| mapping.placed);
         self.mapping = Some(Mapping { frame, cells: cells.max(1), placed });
         self

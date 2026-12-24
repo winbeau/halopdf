@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 /// Where a type sits in the design system, in the order a viewer lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, craft_ui_macros::PlainData)]
 #[non_exhaustive]
-pub enum Level {
+pub(in crate) enum Level {
     /// Colours, the edit lifecycle, stock egui.
     Foundations,
     /// Surface, divider, stack, text, icon, and the canvas overlays (`canvas_control` components).
@@ -58,7 +58,7 @@ impl Level {
 /// The surface a type's stories sit on in an app; a viewer draws a story on it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, crate::contract::MemoProps)]
 #[non_exhaustive]
-pub enum Surface {
+pub(in crate) enum Surface {
     /// A dock panel (`surface.panel`): most types.
     #[default]
     Panel,
@@ -73,7 +73,7 @@ pub enum Surface {
 /// How a viewer lays out the stories of one type together, as the old gallery's story of the type laid out its cases.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, crate::contract::MemoProps)]
 #[non_exhaustive]
-pub enum StoryLayout {
+pub(in crate) enum StoryLayout {
     /// One under the other, each under its caption.
     #[default]
     Stacked,
@@ -213,23 +213,23 @@ fn pascal(segment: &str) -> String {
 /// One registered type as a viewer lists it.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct CatalogEntry {
+pub(in crate) struct CatalogEntry {
     /// The registration (the first of a generic type's instantiations).
-    pub registration: Registration,
+    pub(in crate) registration: Registration,
     /// The type's level.
-    pub level: Level,
+    pub(in crate) level: Level,
     /// The surface its stories sit on.
-    pub surface: Surface,
+    pub(in crate) surface: Surface,
     /// The type's name with its type arguments, as the registry spells it; the key a story names its type by.
-    pub type_name: &'static str,
+    pub(in crate) type_name: &'static str,
     /// The type's display name: a PascalCase identifier, unique in the catalog.
-    pub name: String,
+    pub(in crate) name: String,
 }
 
 impl CatalogEntry {
     /// How a viewer lays out the type's story group named `group` (`Story::group_name`): the layout `STORY_LAYOUTS`
     /// declares for it, else stacked.
-    pub fn story_layout(&self, group: &str) -> StoryLayout {
+    pub(in crate) fn story_layout(&self, group: &str) -> StoryLayout {
         let (target, short) = table_key(&self.registration);
         STORY_LAYOUTS.iter().find(|row| row.0 == target && row.1 == short && row.2 == group).map_or(StoryLayout::Stacked, |row| row.3)
     }
@@ -239,16 +239,16 @@ impl CatalogEntry {
 /// have none.
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
-pub struct Catalog {
+pub(in crate) struct Catalog {
     /// The types with a level.
-    pub entries: Vec<CatalogEntry>,
+    pub(in crate) entries: Vec<CatalogEntry>,
     /// The type names no level was found for.
-    pub unleveled: Vec<&'static str>,
+    pub(in crate) unleveled: Vec<&'static str>,
 }
 
 impl Catalog {
     /// The entry of the type whose registered name is `type_name`.
-    pub fn entry(&self, type_name: &str) -> Option<&CatalogEntry> {
+    pub(in crate) fn entry(&self, type_name: &str) -> Option<&CatalogEntry> {
         let base = base_path(type_name);
         self.entries.iter().find(|entry| entry.type_name.starts_with(base) && base_path(entry.type_name) == base)
     }
@@ -267,7 +267,7 @@ fn kit_module(module: &str) -> bool {
 /// The display name is the type's name without module path or type arguments. Two registered types that share it
 /// each take the last module segments of their paths in front of it (`DockButton`, then `DockGroupButton`)
 /// until the names differ.
-pub fn catalog(registrations: &[&Registration]) -> Catalog {
+pub(in crate) fn catalog(registrations: &[&Registration]) -> Catalog {
     let mut types: BTreeMap<&'static str, Registration> = BTreeMap::new();
     for &registration in registrations.iter().filter(|registration| !kit_module(parts(registration).0)) {
         types.entry(base_path(parts(registration).1)).or_insert(*registration);
@@ -336,7 +336,7 @@ fn snake(name: &str) -> Vec<String> {
 /// name: the leading words the type's name ends in are dropped (`places_tree_empty` of `PlacesTree` is "Empty",
 /// `bar_in_layout` of `PerspectiveBar` is "In layout"), and the rest is in sentence case. A story named for the
 /// whole type is "Default".
-pub fn story_title(type_name: &str, story: &str) -> String {
+pub(in crate) fn story_title(type_name: &str, story: &str) -> String {
     let type_words = snake(type_name);
     let words: Vec<&str> = story.split('_').filter(|word| !word.is_empty()).collect();
     let dropped = (1..=type_words.len().min(words.len()))
@@ -356,7 +356,7 @@ pub fn story_title(type_name: &str, story: &str) -> String {
 /// linked together only above them, so the craft-ui facade's trials run it with every registration of the library.
 #[cfg(feature = "testing")]
 #[doc(hidden)]
-pub fn stale_table_rows(registry: &crate::testing::Registry) -> Vec<String> {
+pub(in crate) fn stale_table_rows(registry: &crate::testing::Registry) -> Vec<String> {
     let linked: Vec<_> = registry.registrations().iter().collect();
     let named: std::collections::HashSet<(&str, &str)> = linked.iter().map(|registration| table_key(registration)).collect();
     let mut crates: std::collections::HashSet<&str> = named.iter().map(|(target, _)| *target).collect();

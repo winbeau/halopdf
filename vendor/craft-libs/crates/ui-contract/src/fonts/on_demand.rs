@@ -30,7 +30,7 @@ use crate::runtime::egui::memory;
 /// Scripts are ISO 15924 codes: `Hani` (ideographs, CJK punctuation and full-width forms), `Kana`,
 /// `Hang`, `Bopo`, and the other scripts of [`craft_i18n::Script`] that need a face beyond the
 /// Latin, Cyrillic and Greek of the app's own (`Thai`, `Arab`, `Deva`, ...).
-pub trait FontCandidates: Send + Sync {
+pub(in crate) trait FontCandidates: Send + Sync {
     /// Files that may cover `script` (ISO 15924), most preferred first. For Han the `han`
     /// preference orders the regional faces (Japanese before Simplified for a `ja` locale).
     fn files(&self, script: &str, han: Option<Han>) -> Vec<PathBuf>;
@@ -52,7 +52,7 @@ pub trait FontCandidates: Send + Sync {
 /// The installed fonts as candidates: fontconfig on Linux, the font directories on macOS and
 /// Windows (`craft_font_catalog::font_dirs`). Not on the web.
 #[derive(Clone, Debug, Default)]
-pub struct SystemCandidates;
+pub(in crate) struct SystemCandidates;
 
 impl FontCandidates for SystemCandidates {
     fn files(&self, script: &str, han: Option<Han>) -> Vec<PathBuf> {
@@ -86,7 +86,7 @@ impl FontCandidates for SystemCandidates {
 
 /// No candidates: text draws with the installed stack only (tests, the web build).
 #[derive(Clone, Debug, Default)]
-pub struct NoCandidates;
+pub(in crate) struct NoCandidates;
 
 impl FontCandidates for NoCandidates {
     fn files(&self, _script: &str, _han: Option<Han>) -> Vec<PathBuf> {
@@ -99,7 +99,7 @@ impl FontCandidates for NoCandidates {
 }
 
 /// How many candidate files a script may read before the loader gives up on it (PhotoCraft's cap).
-pub const MAX_SCRIPT_READS: usize = 6;
+pub(in crate) const MAX_SCRIPT_READS: usize = 6;
 
 /// Skip absurdly large files: a corrupt or non-font path must not eat memory.
 const MAX_FONT_BYTES: u64 = 128 << 20;
@@ -117,7 +117,7 @@ const MAX_FONT_BYTES: u64 = 128 << 20;
 /// face per file. Memory is bounded by `MAX_FONT_BYTES` per file and [`MAX_SCRIPT_READS`] files per script,
 /// so there is no blob budget to enforce. In a collection the face is chosen by character-map coverage, then by
 /// the Han region's family, and a face whose tables are malformed is skipped.
-pub struct OnDemandFonts {
+pub(in crate) struct OnDemandFonts {
     candidates: Arc<dyn FontCandidates>,
     han: Option<Han>,
     /// Scripts tried so far and how many files each has read. A script that ran out of
@@ -136,7 +136,7 @@ pub struct OnDemandFonts {
 
 impl OnDemandFonts {
     /// A loader over `candidates`, with the Han preference of the effective locale.
-    pub fn new(candidates: Arc<dyn FontCandidates>, han: Option<Han>) -> Self {
+    pub(in crate) fn new(candidates: Arc<dyn FontCandidates>, han: Option<Han>) -> Self {
         OnDemandFonts { candidates, han, reads: Vec::new(), registered: Vec::new(), skip_pass: false, adding: false, waiting: false }
     }
 
@@ -314,12 +314,6 @@ pub(crate) fn after_pass(ctx: &Context, shapes: &[egui::epaint::ClippedShape]) {
     });
 }
 
-/// The faces the context's loader registered so far (font name, file, face index), for the font list in
-/// Preferences and the tests.
-pub fn on_demand_registered(ctx: &Context) -> Vec<(String, PathBuf, u32)> {
-    memory::with::<Loader, _>(ctx, |loader| loader.0.as_ref().map(|loader| loader.registered.clone()).unwrap_or_default())
-}
-
 /// Adds `data` to every font family at the lowest priority, on the primary face's baseline and at
 /// regular weight (variable system faces often default to Thin).
 fn register(ctx: &Context, name: String, data: FontData) {
@@ -403,6 +397,6 @@ fn regional_face(bytes: &[u8], c: char, region: Han) -> Option<u32> {
 /// The Han preference for the interface: the UI language's when it is Japanese, Korean or Chinese,
 /// else the OS locale's, else none (`Hani` falls to the manifest order). PhotoCraft's rule for
 /// which regional CJK face wins a shared code point.
-pub fn han_for_locale(ui_language: &str, os_locale: Option<&str>) -> Option<Han> {
+pub(in crate) fn han_for_locale(ui_language: &str, os_locale: Option<&str>) -> Option<Han> {
     craft_i18n::han(ui_language).or_else(|| os_locale.and_then(craft_i18n::han))
 }

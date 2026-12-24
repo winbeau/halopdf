@@ -23,7 +23,7 @@ pub(crate) mod stories;
 /// - The body can hold a `SectionStack` for sections the user reorders.
 /// - Padding: none of its own. An inspector is a dock body, docked or floating, and the dock group insets it.
 #[derive(crate::contract::Pattern)]
-pub struct Inspector<'a> {
+pub(in crate) struct Inspector<'a> {
     label: Label,
     target: Option<IdSalt>,
     icon: Option<IconSpec<'a>>,
@@ -36,13 +36,13 @@ pub struct Inspector<'a> {
 
 impl<'a> Inspector<'a> {
     /// An inspector named `label`; with no target it shows the empty notice.
-    pub fn new(label: impl Into<Label>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>) -> Self {
         Inspector { label: label.into(), target: None, icon: None, name: None, kind: None, empty: None, actions: Vec::new(), menu: None }
     }
 
     /// Inspects the target `target`: the body shows, and its ids follow the key.
     #[must_use]
-    pub fn target(mut self, target: impl AsIdSalt) -> Self {
+    pub(in crate) fn target(mut self, target: impl AsIdSalt) -> Self {
         self.target = Some(IdSalt::new(target));
         self
     }
@@ -77,7 +77,7 @@ impl<'a> Inspector<'a> {
 
     /// The action parts at the end of the header, in reading order.
     #[must_use]
-    pub fn actions(mut self, actions: impl IntoIterator<Item = HeaderAction>) -> Self {
+    pub(in crate) fn actions(mut self, actions: impl IntoIterator<Item = HeaderAction>) -> Self {
         self.actions = actions.into_iter().collect();
         self
     }

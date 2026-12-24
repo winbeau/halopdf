@@ -17,7 +17,7 @@ use egui::{Rect, Response, Ui, Vec2, vec2};
 /// not fit at all (the cut title shows whole in a tooltip).
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Title {
+pub(in crate) struct Title {
     text: String,
     unsaved: bool,
     /// The tooltip of a title that is a button; `None` for a title that is text.
@@ -26,19 +26,19 @@ pub struct Title {
 
 impl Title {
     /// A title for a document with no unsaved changes.
-    pub fn new(text: impl Into<String>) -> Self {
+    pub(in crate) fn new(text: impl Into<String>) -> Self {
         Title { text: text.into(), unsaved: false, action: None }
     }
 
     /// A title for a document with unsaved changes.
-    pub fn unsaved(text: impl Into<String>) -> Self {
+    pub(in crate) fn unsaved(text: impl Into<String>) -> Self {
         Title { text: text.into(), unsaved: true, action: None }
     }
 
     /// Makes the title a focusable button named by the shown title, with `tooltip`; the bar reports its activation in
     /// `TitleBarOutput::title_activated`. Without it the title is text.
     #[must_use]
-    pub fn action(mut self, tooltip: impl Into<Label>) -> Self {
+    pub(in crate) fn action(mut self, tooltip: impl Into<Label>) -> Self {
         self.action = Some(tooltip.into());
         self
     }

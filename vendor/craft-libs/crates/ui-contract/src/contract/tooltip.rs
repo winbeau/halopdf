@@ -35,9 +35,9 @@ use craft_theme::Stateful;
 use egui::{Rect, Ui, Vec2};
 
 /// Seconds the pointer rests on a component before its tooltip shows.
-pub const DELAY: f64 = 0.6;
+pub(in crate) const DELAY: f64 = 0.6;
 /// Seconds after a tooltip hides during which the next one shows at once.
-pub const GRACE: f64 = 0.3;
+pub(in crate) const GRACE: f64 = 0.3;
 
 #[derive(Clone, Copy, Default)]
 struct TipState {
@@ -53,18 +53,18 @@ pub(crate) struct Grace(Option<f64>);
 
 /// What step 16 hands the tooltip: the component's facts and the pass's `Ui`.
 pub(crate) struct TipIn<'a> {
-    pub ui: &'a Ui,
-    pub env: &'a Env,
+    pub(in crate) ui: &'a Ui,
+    pub(in crate) env: &'a Env,
     /// The rich content closure of `show_with_tip`.
-    pub rich: Option<TipFn<'a>>,
+    pub(in crate) rich: Option<TipFn<'a>>,
     /// The parts the component declared this pass, with their tooltips.
-    pub parts: &'a Decls,
+    pub(in crate) parts: &'a Decls,
     /// The instance's `shows_label` fact.
-    pub shows_label: bool,
+    pub(in crate) shows_label: bool,
     /// The type is a canvas control (`Meta::CANVAS_CONTROL`): its label is never its tooltip.
-    pub canvas_control: bool,
+    pub(in crate) canvas_control: bool,
     /// The validity message no enclosing container shows as its status line (step 16's report).
-    pub message: Option<String>,
+    pub(in crate) message: Option<String>,
 }
 
 /// The text a tooltip shows for `spec`: the disabled text while disabled.
@@ -211,10 +211,10 @@ pub fn with_chord(base: &str, chord: &craft_keymap::Chord, os: craft_keymap::Pla
 /// The tooltip of a member of a collection's run (`Collection::MEMBERS`) the pointer rests on: shown by the
 /// collection's step 16 as a part's, under the collection's timer, with the member's part as its subject.
 pub(crate) struct MemberTip {
-    pub part: PartRef,
-    pub spec: TooltipSpec,
-    pub rect: Rect,
-    pub pressed: bool,
+    pub(in crate) part: PartRef,
+    pub(in crate) spec: TooltipSpec,
+    pub(in crate) rect: Rect,
+    pub(in crate) pressed: bool,
 }
 
 /// A part's tooltip, for the part the pointer is over or the keyboard is on.
@@ -284,7 +284,7 @@ pub(crate) fn run(core: &super::CxCore<'_>, input: TipIn<'_>) {
 
 /// Shows `tooltip` for a raw egui response during the app migration: the same delay, grace and placement as a
 /// component's tooltip, none of its pipeline.
-pub fn attach(response: &egui::Response, tooltip: &Tooltip) {
+pub(in crate) fn attach(response: &egui::Response, tooltip: &Tooltip) {
     let ctx = &response.ctx;
     let Some(env) = Env::root_of(ctx) else { return };
     memory::register_owner(ctx, response.id);
@@ -461,7 +461,7 @@ fn overlay_blocks(ctx: &egui::Context, at: egui::Pos2) -> bool {
 /// The look of a tooltip card.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct TipStyle {
+pub(in crate) struct TipStyle {
     #[style(surface)]
     surface: SurfaceLook,
     #[style(metrics)]

@@ -3,7 +3,7 @@
 use super::key::{EnvKey, Ink};
 use super::look::{DataColor, FocusLook, StyleColor, SurfaceKind, SurfaceLook, TrackLook};
 use super::paint::{
-    AutoScrollMarkLook, HandleLook, MarkerLook, ResetMarkLook, RuleKind, RuleLook, ScrollBarKind, ScrollBarLook, auto_scroll_mark_look, handle_look,
+    HandleLook, MarkerLook, ResetMarkLook, RuleKind, RuleLook, ScrollBarKind, ScrollBarLook, handle_look,
     marker_look, reset_mark_look, rule_look, scroll_bar_look_of,
 };
 use super::surface::{SurfaceStyle, surface_style};
@@ -47,19 +47,19 @@ pub struct StyleCx<'a> {
     /// The resolved tokens of the scope.
     pub tokens: &'a UiTokens,
     /// The control size.
-    pub size: ControlSize,
+    pub(in crate) size: ControlSize,
     /// The variant, one the component accepts.
     pub variant: Variant,
     /// The layout direction.
     pub direction: Direction,
     /// The interface scale.
-    pub scale: Scale,
+    pub(in crate) scale: Scale,
     /// The operating system.
     pub os: Os,
     /// Whether the window is active, so selection and focus looks dim in an inactive window.
     pub active: bool,
     /// The key of everything above that the style cache depends on.
-    pub key: EnvKey,
+    pub(in crate) key: EnvKey,
     /// The glyph role of the scope; the key folds it in when it is not `Control`.
     glyphs: GlyphRole,
     /// The text colour of the part this component is shown as the face of.
@@ -132,7 +132,7 @@ impl<'a> StyleCx<'a> {
     }
 
     /// The density preset of the scope, for a style whose shape differs between presets.
-    pub fn density(&self) -> Size {
+    pub(in crate) fn density(&self) -> Size {
         self.tokens.density()
     }
 
@@ -467,7 +467,7 @@ impl<'a> StyleCx<'a> {
     }
 
     /// The look of a scroll bar.
-    pub fn scroll_bar(&self) -> ScrollBarLook {
+    pub(in crate) fn scroll_bar(&self) -> ScrollBarLook {
         self.scroll_bar_of(ScrollBarKind::Floating)
     }
 
@@ -482,13 +482,8 @@ impl<'a> StyleCx<'a> {
         super::paint::state_layer_look(self.tokens)
     }
 
-    /// The look of the auto-scroll mark.
-    pub fn auto_scroll_mark(&self) -> AutoScrollMarkLook {
-        auto_scroll_mark_look(self.tokens)
-    }
-
     /// The look of the reset mark.
-    pub fn reset_mark(&self) -> ResetMarkLook {
+    pub(in crate) fn reset_mark(&self) -> ResetMarkLook {
         reset_mark_look(self.tokens)
     }
 
@@ -516,7 +511,7 @@ impl<'a> StyleCx<'a> {
 
     /// The token group `G` for this token set: derived from the tokens with the theme's values under `G::PATH` laid
     /// over it, built on the first read and cached by `(TypeId::of::<G>(), UiTokens::key)`.
-    pub fn token_group<G: TokenGroup>(&self) -> G {
+    pub(in crate) fn token_group<G: TokenGroup>(&self) -> G {
         let cache_key = (TypeId::of::<G>(), self.tokens.key());
         let hit = pass_state::with::<GroupCache, _>(self.ctx, |cache| cache.built.get(&cache_key).cloned());
         if let Some(hit) = hit.and_then(|entry| entry.downcast::<G>().ok()) {

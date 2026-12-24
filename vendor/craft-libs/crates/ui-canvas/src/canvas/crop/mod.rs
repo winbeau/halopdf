@@ -28,7 +28,9 @@ use craft_keymap::{Chord, Key, Mods};
 use egui::{Pos2, Rect, Response, Vec2};
 use gesture::{Drag, Kind, Rules};
 
-pub use shield::{CropShield, ShieldColor, paint_outside};
+pub(in crate) use shield::CropShield; /*G31*/
+ /*G31*/
+pub(in crate) use shield::paint_outside; /*G31*/
 
 /// A part of the frame: `FRAME.at(part.index())` with the whole frame at 0, the corners at 1 to 4 and the edges at 5
 /// to 8, so the keyboard order is the whole frame and then the corners and the edges clockwise.
@@ -57,7 +59,7 @@ const SWAP: Chord = Chord::plain(Key::X);
 /// The style of the crop overlay.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct CropStyle {
+pub(in crate) struct CropStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The frame line, corner brackets and edge bars: the white of the handles on the document.
@@ -206,7 +208,7 @@ pub struct CropOverlay<'a> {
 /// What a press outside a crop frame does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum CropOutside {
+pub(in crate) enum CropOutside {
     /// The press turns the frame.
     #[default]
     Turn,
@@ -219,7 +221,7 @@ pub enum CropOutside {
 /// What a crop is of.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub enum CropScope {
+pub(in crate) enum CropScope {
     /// The document.
     #[default]
     Document,
@@ -231,16 +233,9 @@ pub enum CropScope {
     },
 }
 
-impl CropScope {
-    /// One placed picture bounded by `source`.
-    pub const fn object(source: DocRect) -> Self {
-        CropScope::Object { source }
-    }
-}
-
 impl<'a> CropOverlay<'a> {
     /// An overlay named `label` over `crop`. A mixed value shows the whole document.
-    pub fn new(label: impl Into<Label>, crop: Bind<'a, CropBox>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, crop: Bind<'a, CropBox>) -> Self {
         CropOverlay {
             common: Common::new(),
             crop,
@@ -535,7 +530,7 @@ impl CropOverlay<'_> {
 /// away keeps it for the others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum CropApply {
+pub(in crate) enum CropApply {
     /// Enter, the overlay's Submit key.
     Enter,
     /// A double click inside a drawn frame.
@@ -547,42 +542,42 @@ pub enum CropApply {
 /// What the overlay reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct CropOverlayOutput {
+pub(in crate) struct CropOverlayOutput {
     /// The edit of the frame: a drag is one `Begin` to `Commit` (a `Cancel` on Escape or when a side ends under the
     /// minimum side); a key is a `Set`.
-    pub edit: EditResponse<CropBox>,
+    pub(in crate) edit: EditResponse<CropBox>,
     /// Apply the crop, and why: Enter (see the overlay's keys), a double click inside a drawn frame (not a handle, not
     /// the default frame), or with [`CropOutside::Apply`] a primary click outside the frame and its cut-away area.
-    pub apply: Option<CropApply>,
+    pub(in crate) apply: Option<CropApply>,
     /// Close the frame without applying it: Escape with no drag.
-    pub discard: bool,
+    pub(in crate) discard: bool,
     /// A released Straighten line's frame angle; the line itself sends no edit.
-    pub straightened: Option<f64>,
+    pub(in crate) straightened: Option<f64>,
     /// Image mode: the view the gesture moved or turned, or put back after a cancel. The tool hands it to the canvas.
-    pub view: Option<CanvasView>,
+    pub(in crate) view: Option<CanvasView>,
     /// The snap lines of this pass, for the app's smart guides.
-    pub snapped: Vec<SnapLine>,
+    pub(in crate) snapped: Vec<SnapLine>,
     /// The part the keys act on: picked by the pointer or the Page keys.
-    pub picked: Option<BoxPart>,
+    pub(in crate) picked: Option<BoxPart>,
     /// What a press at the pointer would take.
-    pub hovered: Option<BoxPart>,
+    pub(in crate) hovered: Option<BoxPart>,
     /// Whether a drag is running: the input for the guide's visibility and the shield's editing opacity.
-    pub dragging: bool,
+    pub(in crate) dragging: bool,
     /// The `Set` of this pass is an arrow nudge: a host that bundles nudges into one undo step reads it.
-    pub nudged: bool,
+    pub(in crate) nudged: bool,
     /// The frame's angle while it is turned.
-    pub turning: Option<f64>,
+    pub(in crate) turning: Option<f64>,
     /// The size Enter would crop to while the frame is drawn or resized.
-    pub sizing: Option<(f64, f64)>,
+    pub(in crate) sizing: Option<(f64, f64)>,
     /// The pointer of a draw, a classic move or a resize that is not live-centred, in every pass while the drag runs:
     /// the crop tool hands it to `ToolContext::autoscroll_at`; `None` for a turn, an image-mode move and a Straighten
     /// line.
-    pub scrolls_at: Option<Pos2>,
+    pub(in crate) scrolls_at: Option<Pos2>,
     /// True in the pass a Straighten press is released or cancelled, whatever its length.
-    pub straighten_ended: bool,
+    pub(in crate) straighten_ended: bool,
     /// Where a secondary press on the overlay was released and the modifiers held then, for the host's context menu.
     /// The overlay's parts take the secondary press, so the canvas behind never sees it.
-    pub context: Option<(Pos2, Mods)>,
+    pub(in crate) context: Option<(Pos2, Mods)>,
 }
 
 impl Outcome for CropOverlayOutput {

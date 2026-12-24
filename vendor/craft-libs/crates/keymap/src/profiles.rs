@@ -27,11 +27,11 @@ use crate::import::{ImportPlan, ImportReport};
 use crate::keymap::{Keymap, Overrides};
 
 /// Most user sets.
-pub const MAX_SETS: usize = 64;
+pub(in crate) const MAX_SETS: usize = 64;
 /// Longest set name, in chars.
-pub const MAX_SET_NAME: usize = 64;
+pub(in crate) const MAX_SET_NAME: usize = 64;
 /// Largest export document [`Profiles::import`] reads, in bytes.
-pub const MAX_EXPORT_BYTES: usize = 4 << 20;
+pub(in crate) const MAX_EXPORT_BYTES: usize = 4 << 20;
 
 const FORMAT: &str = "craft-keymap";
 const VERSION: u64 = 1;
@@ -42,13 +42,13 @@ const MAX_NOTES: usize = 64;
 const IMPORTED: &str = "Imported";
 
 /// The app's built-in sets: name and overrides against the catalog defaults.
-pub type Builtins<'a> = [(&'a str, Overrides)];
+pub(in crate) type Builtins<'a> = [(&'a str, Overrides)];
 
 /// Why a set operation was refused.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum ProfileError {
+pub(in crate) enum ProfileError {
     /// Empty, over [`MAX_SET_NAME`] chars, or with control characters.
     BadName,
     /// A set of this name exists.
@@ -92,7 +92,7 @@ impl std::error::Error for ProfileError {}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum SetProblem {
+pub(in crate) enum SetProblem {
     /// A set without a valid name: none, empty, over [`MAX_SET_NAME`] chars, with control
     /// characters or with spaces around it. `name` is what was stored, cut to [`MAX_SET_NAME`]
     /// chars.
@@ -131,7 +131,7 @@ pub enum SetProblem {
 /// Stored as `{ version, active, sets }`. Loading never fails: what it drops is listed by
 /// [`Profiles::problems`], and the next save writes the profiles without it.
 #[derive(Clone, Debug, Default)]
-pub struct Profiles {
+pub(in crate) struct Profiles {
     active: String,
     sets: BTreeMap<String, Overrides>,
     notes: Vec<SetProblem>,
@@ -148,7 +148,7 @@ impl Eq for Profiles {}
 static NO_OVERRIDES: Overrides = Overrides::new();
 
 /// A name as given, trimmed; `None` when empty, too long or with control characters.
-pub fn set_name(name: &str) -> Option<String> {
+pub(in crate) fn set_name(name: &str) -> Option<String> {
     let n = name.trim();
     let ok = !n.is_empty() && n.chars().count() <= MAX_SET_NAME && !n.chars().any(char::is_control);
     ok.then(|| n.to_string())
@@ -162,27 +162,27 @@ impl Profiles {
     }
 
     /// The user's sets.
-    pub fn sets(&self) -> &BTreeMap<String, Overrides> {
+    pub(in crate) fn sets(&self) -> &BTreeMap<String, Overrides> {
         &self.sets
     }
 
     /// What loading dropped.
-    pub fn problems(&self) -> &[SetProblem] {
+    pub(in crate) fn problems(&self) -> &[SetProblem] {
         &self.notes
     }
 
     /// Built-in names first, then the user's sets.
-    pub fn names(&self, builtins: &Builtins) -> Vec<String> {
+    pub(in crate) fn names(&self, builtins: &Builtins) -> Vec<String> {
         builtins.iter().map(|(n, _)| n.to_string()).chain(self.sets.keys().cloned()).collect()
     }
 
     /// Whether `name` is one of `builtins`.
-    pub fn is_builtin(name: &str, builtins: &Builtins) -> bool {
+    pub(in crate) fn is_builtin(name: &str, builtins: &Builtins) -> bool {
         builtins.iter().any(|(n, _)| *n == name)
     }
 
     /// The name of the set in use.
-    pub fn active_name<'a>(&'a self, builtins: &'a Builtins) -> &'a str {
+    pub(in crate) fn active_name<'a>(&'a self, builtins: &'a Builtins) -> &'a str {
         if self.sets.contains_key(&self.active) || Self::is_builtin(&self.active, builtins) {
             &self.active
         } else {
@@ -191,18 +191,18 @@ impl Profiles {
     }
 
     /// The overrides of the set in use, to hand to [`Keymap::set_overrides`](crate::Keymap::set_overrides).
-    pub fn active_overrides<'a>(&'a self, builtins: &'a Builtins) -> &'a Overrides {
+    pub(in crate) fn active_overrides<'a>(&'a self, builtins: &'a Builtins) -> &'a Overrides {
         self.get(self.active_name(builtins), builtins).unwrap_or(&NO_OVERRIDES)
     }
 
     /// The overrides of the set `name`, built-in or user.
-    pub fn get<'a>(&'a self, name: &str, builtins: &'a Builtins) -> Option<&'a Overrides> {
+    pub(in crate) fn get<'a>(&'a self, name: &str, builtins: &'a Builtins) -> Option<&'a Overrides> {
         self.sets.get(name).or_else(|| builtins.iter().find(|(n, _)| *n == name).map(|(_, o)| o))
     }
 
     /// Renames user sets whose name matches a built-in's (ignoring case) to a free name; `active`
     /// follows. Returns whether anything was renamed.
-    pub fn reconcile(&mut self, builtins: &Builtins) -> bool {
+    pub(in crate) fn reconcile(&mut self, builtins: &Builtins) -> bool {
         let clashing: Vec<String> = self.sets.keys().filter(|k| self.builtin_like(k, builtins)).cloned().collect();
         let mut renamed = false;
         for old in clashing {
@@ -220,7 +220,7 @@ impl Profiles {
     }
 
     /// Makes `name` the set in use. [`ProfileError::NotFound`] when there is no such set.
-    pub fn select(&mut self, name: &str, builtins: &Builtins) -> Result<(), ProfileError> {
+    pub(in crate) fn select(&mut self, name: &str, builtins: &Builtins) -> Result<(), ProfileError> {
         self.reconcile(builtins);
         if self.get(name, builtins).is_none() {
             return Err(ProfileError::NotFound);
@@ -232,7 +232,7 @@ impl Profiles {
     /// Saves edited overrides to the set in use. A built-in set is not changed: the edit goes to a
     /// new set named after `copy_name` (made unique), which becomes active and is returned. The
     /// new name is returned too when [`Profiles::reconcile`] renamed the set in use.
-    pub fn store(&mut self, overrides: Overrides, builtins: &Builtins, copy_name: &str) -> Result<Option<String>, ProfileError> {
+    pub(in crate) fn store(&mut self, overrides: Overrides, builtins: &Builtins, copy_name: &str) -> Result<Option<String>, ProfileError> {
         let was = self.active_name(builtins).to_string();
         self.reconcile(builtins);
         let active = self.active_name(builtins).to_string();
@@ -248,7 +248,7 @@ impl Profiles {
     }
 
     /// Saves `overrides` as a user set (replacing one of that name) and makes it active.
-    pub fn save_as(&mut self, name: &str, overrides: Overrides, builtins: &Builtins) -> Result<String, ProfileError> {
+    pub(in crate) fn save_as(&mut self, name: &str, overrides: Overrides, builtins: &Builtins) -> Result<String, ProfileError> {
         self.reconcile(builtins);
         let name = set_name(name).ok_or(ProfileError::BadName)?;
         if self.builtin_like(&name, builtins) {
@@ -294,7 +294,7 @@ impl Profiles {
     }
 
     /// Deletes the user set `name`. Built-in sets cannot be deleted.
-    pub fn delete(&mut self, name: &str, builtins: &Builtins) -> Result<(), ProfileError> {
+    pub(in crate) fn delete(&mut self, name: &str, builtins: &Builtins) -> Result<(), ProfileError> {
         self.reconcile(builtins);
         if Self::is_builtin(name, builtins) {
             return Err(ProfileError::BuiltIn);
@@ -308,7 +308,7 @@ impl Profiles {
 
     /// Copies a set (built-in or user) to a new user set named `to` (made unique), which becomes
     /// active. Returns its name.
-    pub fn duplicate(&mut self, from: &str, to: &str, builtins: &Builtins) -> Result<String, ProfileError> {
+    pub(in crate) fn duplicate(&mut self, from: &str, to: &str, builtins: &Builtins) -> Result<String, ProfileError> {
         self.reconcile(builtins);
         let overrides = self.get(from, builtins).ok_or(ProfileError::NotFound)?.clone();
         let base = set_name(to).ok_or(ProfileError::BadName)?;
@@ -317,7 +317,7 @@ impl Profiles {
 
     /// A set as a JSON document: `{"format":"craft-keymap","version":1,"name":…,"overrides":…}`,
     /// overrides as [`Overrides`] serializes them.
-    pub fn export(&self, name: &str, builtins: &Builtins) -> Result<String, ProfileError> {
+    pub(in crate) fn export(&self, name: &str, builtins: &Builtins) -> Result<String, ProfileError> {
         let overrides = self.get(name, builtins).ok_or(ProfileError::NotFound)?;
         let doc = json!({"format": FORMAT, "version": VERSION, "name": name, "overrides": overrides});
         serde_json::to_string_pretty(&doc).map_err(|_| ProfileError::BadFile)
@@ -325,7 +325,7 @@ impl Profiles {
 
     /// Reads an exported set into a new user set (renamed when the name is taken) and makes it
     /// active. Returns its name.
-    pub fn import(&mut self, text: &str, builtins: &Builtins) -> Result<String, ProfileError> {
+    pub(in crate) fn import(&mut self, text: &str, builtins: &Builtins) -> Result<String, ProfileError> {
         if text.len() > MAX_EXPORT_BYTES {
             return Err(ProfileError::TooLarge);
         }
@@ -352,7 +352,7 @@ impl Profiles {
     /// the resulting overrides as a new user set, which becomes active; `keymap` is not changed.
     /// The set is named `name`, else the foreign set's name, else `Imported`, made unique.
     /// Returns its name and the report of [`ImportPlan::apply`].
-    pub fn import_plan(
+    pub(in crate) fn import_plan(
         &mut self,
         plan: &ImportPlan,
         keymap: &Keymap,
@@ -384,7 +384,7 @@ impl Profiles {
     }
 
     /// Whether `name` matches a built-in or user set, ignoring case.
-    pub fn taken(&self, name: &str, builtins: &Builtins) -> bool {
+    pub(in crate) fn taken(&self, name: &str, builtins: &Builtins) -> bool {
         let lower = name.to_lowercase();
         self.builtin_like(name, builtins) || self.sets.keys().any(|k| k.to_lowercase() == lower)
     }

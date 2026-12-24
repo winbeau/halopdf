@@ -273,9 +273,9 @@ pub(crate) struct CommandRowStyle {
 #[non_exhaustive]
 pub(crate) struct RowOut {
     /// The row's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// What the row's children reported.
-    pub act: Option<RowAct>,
+    pub(in crate) act: Option<RowAct>,
 }
 
 impl Outcome for RowOut {

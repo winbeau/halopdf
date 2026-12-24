@@ -85,7 +85,7 @@ pub struct NavigatorOptions {
 
 impl NavigatorOptions {
     /// Options with the proxy drawn in `proxy_color`.
-    pub fn new(proxy_color: ProxyColor) -> Self {
+    pub(in crate) fn new(proxy_color: ProxyColor) -> Self {
         NavigatorOptions { proxy_color }
     }
 }
@@ -99,12 +99,12 @@ impl NavigatorOptions {
 pub struct NavigatorSettings {
     /// The Panel Options values.
     #[serde(flatten)]
-    pub options: NavigatorOptions,
+    pub(in crate) options: NavigatorOptions,
 }
 
 impl NavigatorSettings {
     /// Settings that hold `options`.
-    pub fn new(options: NavigatorOptions) -> Self {
+    pub(in crate) fn new(options: NavigatorOptions) -> Self {
         NavigatorSettings { options }
     }
 }

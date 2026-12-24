@@ -9,12 +9,12 @@ use crate::contract::{
     Props as _, Role, WordSetCx as _,
 };
 use crate::primitives::{PaintShape, StrokeWidth};
-use crate::runtime::env::{Env, Label};
+use crate::runtime::env::Label;
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
 use craft_behavior::geometry::crop::{normalized_angle, snap_angle};
-use craft_behavior::{CancelReason, CanvasView, CursorIcon, HitLevel, HitPriority, HitShape, Metrics, PartKey, PressPhase, Sense};
-use egui::{Align2, Pos2, Rect, Response, Ui, Vec2};
+use craft_behavior::{CancelReason, CursorIcon, HitLevel, HitPriority, HitShape, Metrics, PartKey, PressPhase, Sense};
+use egui::{Pos2, Rect, Response, Vec2};
 
 pub(super) const RIM: PartKey = PartKey::new("rim");
 
@@ -40,11 +40,11 @@ pub struct RotateViewStyle {
 /// What the compass did this pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct RotateViewOutput {
+pub(in crate) struct RotateViewOutput {
     /// The angle's edits and the compass' response.
-    pub rotation: EditResponse<f64>,
+    pub(in crate) rotation: EditResponse<f64>,
     /// A double click set the angle back to 0.
-    pub reset: bool,
+    pub(in crate) reset: bool,
 }
 
 impl Outcome for RotateViewOutput {
@@ -75,11 +75,11 @@ pub struct RotateView<'a> {
 
 impl<'a> RotateView<'a> {
     /// Degrees Shift snaps to.
-    pub const SNAP_DEG: f64 = 15.0;
+    pub(in crate) const SNAP_DEG: f64 = 15.0;
 
     /// A compass named `label` over the view's `rotation`, in degrees clockwise. `flip_x` is the view's mirror, which
     /// turns the dial the other way on screen.
-    pub fn new(label: impl Into<Label>, rotation: Bind<'a, f64>, flip_x: bool) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, rotation: Bind<'a, f64>, flip_x: bool) -> Self {
         RotateView { common: Common::new(), rotation, flip_x, reset: false }.label(label)
     }
 
@@ -88,13 +88,6 @@ impl<'a> RotateView<'a> {
         rotation.is_finite() && rotation.abs() > VISIBLE_DEG
     }
 
-    /// The compass' rect in the top corner of `canvas` where the reading direction ends, a medium thumbnail side
-    /// across (`size.thumb.md`, as the old `compass_rect`), inset from the canvas edges by the stack gap.
-    pub fn compass_rect(ui: &Ui, canvas: Rect) -> Rect {
-        let env = Env::of(ui);
-        let corner = if env.direction.is_rtl() { Align2::LEFT_TOP } else { Align2::RIGHT_TOP };
-        corner.align_size_within_rect(Vec2::splat(env.tokens.size.thumb.md), canvas.shrink(env.tokens.space.gap.stack))
-    }
 }
 
 /// The angle of the pointer about `center` in degrees clockwise from screen up; 0 at the center.
@@ -203,36 +196,18 @@ impl Component for RotateView<'_> {
 /// The Rotate View drag: the image turns about the view's centre following the pointer (clockwise increases the angle;
 /// mirrored in a flipped view so it stays under the pointer). Shift snaps to [`RotateView::SNAP_DEG`].
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ViewTurn {
+pub(in crate) struct ViewTurn {
     pivot: Pos2,
     start_pointer: f64,
     start_rotation: f64,
 }
 
 impl ViewTurn {
-    /// A drag pressed at `screen` on `view`.
-    pub fn begin(view: &CanvasView, screen: Pos2) -> Self {
-        let pivot = view.rect.center();
-        let d = screen - pivot;
-        let start_pointer = if d.length_sq() < 1e-8 { 0.0 } else { f64::from(d.y).atan2(f64::from(d.x)).to_degrees() };
-        Self { pivot, start_pointer, start_rotation: view.rotation }
-    }
-
-    /// The rotation for the pointer at `pointer` (Shift: `snap`), in `(-180, 180]`.
-    pub fn drag(&self, pointer: Pos2, snap: bool, flip_x: bool) -> f64 {
-        let d = pointer - self.pivot;
-        let now = if d.length_sq() < 1e-8 { 0.0 } else { f64::from(d.y).atan2(f64::from(d.x)).to_degrees() };
-        let mut angle = self.start_rotation + Self::screen_delta(now - self.start_pointer, flip_x);
-        if !angle.is_finite() {
-            angle = self.start_rotation;
-        }
-        if snap { snap_angle(angle, RotateView::SNAP_DEG) } else { normalized_angle(angle) }
-    }
 
     /// The change of the view's rotation for a pointer turn of `delta` screen degrees (clockwise positive). A
     /// mirrored view turns the other way on screen for the same angle, so the sign flips to keep the image under the
     /// pointer.
-    pub fn screen_delta(delta: f64, flip_x: bool) -> f64 {
+    pub(in crate) fn screen_delta(delta: f64, flip_x: bool) -> f64 {
         let d = normalized_angle(delta);
         if flip_x { normalized_angle(-d) } else { d }
     }

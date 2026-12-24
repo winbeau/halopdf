@@ -20,9 +20,9 @@ struct Shown(Vec<Toast>);
 #[non_exhaustive]
 pub struct CardOutcome {
     /// The pointer rests on the card; its timer stays paused.
-    pub hovered: bool,
+    pub(in crate) hovered: bool,
     /// How the user ended the card this pass.
-    pub end: Option<ToastEnd>,
+    pub(in crate) end: Option<ToastEnd>,
 }
 
 impl CardOutcome {

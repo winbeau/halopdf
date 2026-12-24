@@ -3,7 +3,7 @@
 
 use super::frame::{self, DialogOutput, FOOTER, FooterCx, FooterFn, FooterHooks, HEADER, SIDE_BUTTONS};
 use crate::contract::Remember as _;
-use crate::contract::overlay::{FloatPlace, OverlayFit, Place};
+use crate::contract::overlay::OverlayFit;
 use crate::contract::{
     Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, FooterPlace, FooterRegion, HeaderRegion, Mount, Overlay, Pad,
     Props as _, Role, SaveKey, Show as _, ShowContainer as _,
@@ -22,7 +22,7 @@ use crate::style::{ComponentStyle, StyleCx};
 use craft_behavior::{CancelRule, Metrics, Sense};
 use craft_host::target::WindowState;
 use craft_theme::variant::Tone;
-use egui::{Align2, Context, Id, Pos2, Rangef, Rect, Response, Ui, ViewportId};
+use egui::{Context, Id, Rangef, Rect, Response, Ui, ViewportId};
 
 /// The style of a dialog: the surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
@@ -158,7 +158,7 @@ impl<'a> Dialog<'a> {
     }
 
     /// A prompt titled `title`: a dialog that asks something. It opens in the middle, and its place is not remembered.
-    pub fn prompt(title: impl Into<Label>) -> Self {
+    pub(in crate) fn prompt(title: impl Into<Label>) -> Self {
         Dialog::new(title)
     }
 
@@ -228,16 +228,9 @@ impl<'a> Dialog<'a> {
         })
     }
 
-    /// Where the dialog first opens, as a screen position of its `corner`; the middle of the window without it. A saved
-    /// placement comes first.
-    #[must_use]
-    pub fn first_place(self, at: Pos2, corner: Align2) -> Self {
-        self.overlay(|overlay| overlay.place(Place::Float(FloatPlace::corner_at(at, corner))))
-    }
-
     /// Saves the placement and size under `key`, so a reopened dialog sits where the user left it.
     #[must_use]
-    pub fn remember(mut self, key: SaveKey) -> Self {
+    pub(in crate) fn remember(mut self, key: SaveKey) -> Self {
         self.props = self.props.save(key);
         self
     }
@@ -273,7 +266,7 @@ impl<'a> Dialog<'a> {
 
     /// The larger frame margin.
     #[must_use]
-    pub fn roomy(mut self, on: bool) -> Self {
+    pub(in crate) fn roomy(mut self, on: bool) -> Self {
         self.props = self.props.pad(if on { crate::contract::Pad::Roomy } else { crate::contract::Pad::Regular });
         self
     }
@@ -308,7 +301,7 @@ impl<'a> Dialog<'a> {
 
     /// Where the buttons and the footer content stand; across the foot by default.
     #[must_use]
-    pub fn button_place(mut self, place: ButtonPlace) -> Self {
+    pub(in crate) fn button_place(mut self, place: ButtonPlace) -> Self {
         self.place = place;
         self.props.end = (place == ButtonPlace::Side).then_some(SIDE_BUTTONS);
         if self.props.footer.is_some() {

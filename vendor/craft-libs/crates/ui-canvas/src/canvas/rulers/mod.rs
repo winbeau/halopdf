@@ -6,7 +6,12 @@
 pub(crate) mod stories;
 mod ticks;
 
-pub use ticks::{INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, RulerTick, StepLadder, TickRule};
+ /*G59*/
+ /*G59*/
+pub(in crate) use ticks::LABEL_STEP_MIN; /*G59*/
+pub(in crate) use ticks::RulerTick; /*G59*/
+ /*G59*/
+pub(in crate) use ticks::TickRule; /*G59*/
 
 use super::words::CanvasWords;
 use super::{CanvasRulers, CanvasSpace, GuideDrag, RulerText, Snap, context_menu, readout};
@@ -37,9 +42,9 @@ const CORNER: PartKey = PartKey::new("corner");
 
 /// The distance an arrow key moves the zero point of a focused corner or a selected guide, in document units; Shift
 /// moves it by `NUDGE_FAR`.
-pub const NUDGE: f64 = 1.0;
+pub(in crate) const NUDGE: f64 = 1.0;
 /// The distance Shift moves a nudge by, in document units.
-pub const NUDGE_FAR: f64 = 10.0;
+pub(in crate) const NUDGE_FAR: f64 = 10.0;
 
 /// The zero point is written to this many decimal places' worth of document units.
 const ZERO_ROUND: f64 = 1000.0;
@@ -47,7 +52,7 @@ const ZERO_ROUND: f64 = 1000.0;
 /// The part of the rulers a pointer is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum RulerPart {
+pub(in crate) enum RulerPart {
     /// The top ruler, which measures the document's x axis.
     Horizontal,
     /// The left ruler, which measures the document's y axis.
@@ -80,7 +85,7 @@ impl RulerPart {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
 #[command(prefix = "canvasRulers")]
 #[non_exhaustive]
-pub enum RulerCommands {
+pub(in crate) enum RulerCommands {
     /// Put the zero point back at the document's origin.
     #[command(label = "Reset Zero Point")]
     ResetZero,
@@ -111,18 +116,11 @@ pub enum RulerCommands {
 /// strip): a page view's margins, a text frame's insets.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub struct RulerMargins {
+pub(in crate) struct RulerMargins {
     /// Along the x axis.
-    pub horizontal: Vec<Range<f64>>,
+    pub(in crate) horizontal: Vec<Range<f64>>,
     /// Along the y axis.
-    pub vertical: Vec<Range<f64>>,
-}
-
-impl RulerMargins {
-    /// Margins `horizontal` along x and `vertical` along y. A reversed range is read the right way round.
-    pub fn new(horizontal: impl IntoIterator<Item = Range<f64>>, vertical: impl IntoIterator<Item = Range<f64>>) -> Self {
-        RulerMargins { horizontal: horizontal.into_iter().collect(), vertical: vertical.into_iter().collect() }
-    }
+    pub(in crate) vertical: Vec<Range<f64>>,
 }
 
 /// The style of the rulers.
@@ -233,7 +231,7 @@ pub struct Rulers<'a> {
 impl<'a> Rulers<'a> {
     /// Rulers named `label` that edit the zero point `zero` (document units). The canvas reads its zero from here;
     /// the units are the canvas's ([`Canvas::rulers`](super::Canvas::rulers)).
-    pub fn new(label: impl Into<Label>, zero: Bind<'a, Point>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, zero: Bind<'a, Point>) -> Self {
         Rulers {
             common: Common::new(),
             zero,
@@ -253,13 +251,13 @@ impl<'a> Rulers<'a> {
     }
 
     /// The part of the canvas's rect `full` inside the strips: where the view lies.
-    pub fn content_rect(cx: &StyleCx<'_>, full: Rect) -> Rect {
+    pub(in crate) fn content_rect(cx: &StyleCx<'_>, full: Rect) -> Rect {
         Self::content_rect_of(full, thickness(cx.tokens))
     }
 
     /// The top strip, the left strip and the corner where they meet inside the canvas's rect `full`, each as thick as
     /// the canvas's own rulers, for a ruler of another component (a text ruler, a page ruler) that lies along them.
-    pub fn strips(ui: &egui::Ui, full: Rect) -> (Rect, Rect, Rect) {
+    pub(in crate) fn strips(ui: &egui::Ui, full: Rect) -> (Rect, Rect, Rect) {
         let env = crate::runtime::env::Env::of(ui);
         let cx = StyleCx::of_env(ui.ctx(), &env);
         strips(full, thickness(cx.tokens))
@@ -268,7 +266,7 @@ impl<'a> Rulers<'a> {
     /// The ticks of one ruler over `values` (ruler units from the zero point): the one tick rule of every ruler, so a
     /// text ruler or a page view's ruler shows the same ticks as the canvas's. One labelled step beyond each end is
     /// included. `zoom` is screen points per document unit along the axis. Empty when the units are unusable.
-    pub fn ticks(units: &RulerUnits, rule: TickRule<'_>, zoom: f64, values: std::ops::RangeInclusive<f64>) -> Vec<RulerTick> {
+    pub(in crate) fn ticks(units: &RulerUnits, rule: TickRule<'_>, zoom: f64, values: std::ops::RangeInclusive<f64>) -> Vec<RulerTick> {
         ticks::ticks(units, rule, zoom, values)
     }
 
@@ -689,18 +687,18 @@ impl Rulers<'_> {
 /// What the rulers report in a pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct RulersOutput {
+pub(in crate) struct RulersOutput {
     /// The zero point (document units): a corner drag's gesture, a nudge of the focused corner, or the reset to the
     /// document's origin (a double click on the corner, the menu's Reset Zero Point).
-    pub zero: EditResponse<Point>,
+    pub(in crate) zero: EditResponse<Point>,
     /// The guide a drag from a strip is placing in this pass. The app forwards it to the guides control; it ends
     /// with a `Commit` or a `Cancel`, and a position of `None` removes the guide.
-    pub guide: Option<GuideDrag>,
+    pub(in crate) guide: Option<GuideDrag>,
     /// A unit picked from the rulers' own menu ([`Rulers::units`]): the app keeps it as the ruler unit.
-    pub unit_picked: Option<UnitKind>,
+    pub(in crate) unit_picked: Option<UnitKind>,
     /// A strip or the corner was clicked with the secondary button, or the focused corner asked for its menu (the Menu
     /// key, Shift+F10).
-    pub context: Option<RulerPart>,
+    pub(in crate) context: Option<RulerPart>,
     content: Rect,
 }
 

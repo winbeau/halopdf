@@ -54,7 +54,7 @@ impl<'a> ContentPainterCx<'a> {
     /// The style context of the scope being painted, for a content painter that resolves the style of a component
     /// it draws the face of.
     #[doc(hidden)]
-    pub fn style_cx(&self) -> StyleCx<'_> {
+    pub(in crate) fn style_cx(&self) -> StyleCx<'_> {
         StyleCx::of_env(self.painter.ctx(), self.env)
     }
 
@@ -73,14 +73,14 @@ impl<'a> ContentPainterCx<'a> {
 
     /// The width in points of a named stroke width on this display, as `Draw::stroke` strokes it: a content painter
     /// that strokes with the raw painter takes its widths here, so a hairline stays one physical pixel.
-    pub fn stroke_width(&self, width: StrokeWidth) -> f32 {
+    pub(in crate) fn stroke_width(&self, width: StrokeWidth) -> f32 {
         width.points(self.tokens, self.painter.ctx().pixels_per_point())
     }
 
     /// Runs `paint` with a `ContentPainterCx` whose painting is `share` as opaque as it would be: the fade
     /// `Draw::faded` applies (fades multiply; a value outside 0 to 1 is clamped and a non-finite one leaves the
     /// opacity as it was).
-    pub fn faded(&self, share: f32, paint: impl FnOnce(&ContentPainterCx<'_>)) {
+    pub(in crate) fn faded(&self, share: f32, paint: impl FnOnce(&ContentPainterCx<'_>)) {
         let faded = ContentPainterCx {
             painter: super::draw::faded_painter(&self.painter, share),
             tokens: self.tokens,
@@ -107,7 +107,7 @@ impl<'a> ContentPainterCx<'a> {
 
     /// The one sanctioned text layout for content painters: document runs with their own font, size and colour,
     /// laid out by the call `TextRun::layout` uses.
-    pub fn layout(&self, text: &DocText<'_>) -> TextLayout {
+    pub(in crate) fn layout(&self, text: &DocText<'_>) -> TextLayout {
         text.layout(self.painter.ctx(), self.tokens, Direction::Ltr)
     }
 }
@@ -152,7 +152,7 @@ impl<'a> DocText<'a> {
     }
 
     /// The text of every run, joined.
-    pub fn full_text(&self) -> String {
+    pub(in crate) fn full_text(&self) -> String {
         self.runs.iter().map(|run| run.text.as_ref()).collect()
     }
 
@@ -205,68 +205,23 @@ pub struct DocRun<'a> {
     /// The text.
     pub text: Cow<'a, str>,
     /// The font.
-    pub font: FontRef,
+    pub(in crate) font: FontRef,
     /// The size in points.
-    pub size: f32,
+    pub(in crate) size: f32,
     /// The weight. egui's fonts have one weight per family: from 600 up, a run in the interface face takes the
     /// semibold family when the app installed one, and a run in any other family keeps its face.
-    pub weight: u16,
+    pub(in crate) weight: u16,
     /// Italic.
-    pub italic: bool,
+    pub(in crate) italic: bool,
     /// The colour, from data.
-    pub color: DataColor,
+    pub(in crate) color: DataColor,
     /// Underlined.
-    pub underline: bool,
+    pub(in crate) underline: bool,
     /// Struck through.
-    pub strikethrough: bool,
+    pub(in crate) strikethrough: bool,
     /// Space in points before the run. On the first run of a paragraph it is the first-line indent: a wrapped row
     /// starts at the edge.
-    pub indent: f32,
-}
-
-/// A run of text in one face of a document's fonts, which [`Draw::face_run`](super::Draw::face_run) draws on a
-/// baseline: an input method's composition in the face and size of the text it goes into, as Word draws it.
-///
-/// - **Face.** `key` names the face among the context's document faces, one key per font file, face index and
-///   variation setting (a font database's face id). The caller gives the face's bytes and index, which it holds,
-///   through the `load` of `face_run`; it runs only the first time the key is drawn, so a face is installed once, not
-///   every frame, and the run is drawn in its face in that same pass.
-/// - **Fallback.** Characters the face lacks are drawn by the interface fonts, in their order, CJK included. A face
-///   that does not load is drawn in the interface face.
-/// - **Size.** `size` points on screen (the document size times the view's zoom), at least 1 and at most
-///   [`largest_size`](Self::largest_size): egui draws each glyph into its font atlas and fails on one wider than the
-///   atlas, so a larger run is drawn smaller, at the cap.
-#[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
-pub struct FaceRun<'a> {
-    /// The text.
-    pub text: &'a str,
-    /// The face's key among the context's document faces.
-    pub key: &'a str,
-    /// The size in points on screen.
-    pub size: f32,
-    /// The colour, from data.
-    pub color: DataColor,
-}
-
-impl<'a> FaceRun<'a> {
-    /// `text` in the face `key` at `size` points in `color`.
-    pub const fn new(text: &'a str, key: &'a str, size: f32, color: DataColor) -> Self {
-        FaceRun { text, key, size, color }
-    }
-
-    /// The largest size, in points, a face run is drawn at on `ctx`'s display: a glyph stays within a quarter of the
-    /// font atlas's side and at most 1,024 pixels.
-    pub fn largest_size(ctx: &Context) -> f32 {
-        let side = ctx.input(|input| input.max_texture_side) as f32;
-        (side / 4.0).min(1024.0) / ctx.pixels_per_point().max(f32::EPSILON)
-    }
-
-    /// The size the run is drawn at on `ctx`'s display: its own, within 1 point and [`largest_size`](Self::largest_size).
-    pub fn drawn_size(&self, ctx: &Context) -> f32 {
-        // `max` takes 1 for a NaN size; `min` takes the cap for an infinite one.
-        self.size.max(1.0).min(Self::largest_size(ctx))
-    }
+    pub(in crate) indent: f32,
 }
 
 impl<'a> DocRun<'a> {
@@ -291,21 +246,21 @@ impl<'a> DocRun<'a> {
 
     /// Underlined.
     #[must_use]
-    pub fn underline(mut self) -> Self {
+    pub(in crate) fn underline(mut self) -> Self {
         self.underline = true;
         self
     }
 
     /// Struck through.
     #[must_use]
-    pub fn strikethrough(mut self) -> Self {
+    pub(in crate) fn strikethrough(mut self) -> Self {
         self.strikethrough = true;
         self
     }
 
     /// `points` of space before the run.
     #[must_use]
-    pub fn indent(mut self, points: f32) -> Self {
+    pub(in crate) fn indent(mut self, points: f32) -> Self {
         self.indent = points;
         self
     }

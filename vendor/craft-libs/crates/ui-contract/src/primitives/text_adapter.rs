@@ -49,44 +49,44 @@ pub(crate) enum DraftChange {
 /// The composing text and where it sits in the draft, in characters.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Preedit {
-    pub at: usize,
-    pub text: String,
+    pub(in crate) at: usize,
+    pub(in crate) text: String,
 }
 
 /// What the adapter keeps per text part between passes.
 #[derive(Clone, Default)]
 pub(crate) struct TextState {
-    pub draft: Option<String>,
+    pub(in crate) draft: Option<String>,
     /// The value when the run began (a `K::Value`).
-    pub start: Option<Arc<dyn Any + Send + Sync>>,
+    pub(in crate) start: Option<Arc<dyn Any + Send + Sync>>,
     /// The value the run last showed or applied (a `K::Value`): a different value at the next pass was set outside
     /// the run, which ends it.
-    pub seen: Option<Arc<dyn Any + Send + Sync>>,
+    pub(in crate) seen: Option<Arc<dyn Any + Send + Sync>>,
     /// The draft changed since the typing run last read it.
-    pub dirty: bool,
-    pub end: Option<End>,
+    pub(in crate) dirty: bool,
+    pub(in crate) end: Option<End>,
     /// The modifiers of the Enter that ended the run with `End::Submit`.
-    pub submit_mods: Mods,
-    pub invalid: bool,
+    pub(in crate) submit_mods: Mods,
+    pub(in crate) invalid: bool,
     /// The text a commit left, shown for the pass after it.
-    pub normalised: Option<String>,
-    pub preedit: Option<Preedit>,
+    pub(in crate) normalised: Option<String>,
+    pub(in crate) preedit: Option<Preedit>,
     /// The rows of last pass's text, for mapping an AccessKit selection back to characters; kept only while
     /// AccessKit runs.
-    pub rows: Option<Rows>,
-    pub caret: Option<usize>,
+    pub(in crate) rows: Option<Rows>,
+    pub(in crate) caret: Option<usize>,
     /// The pass time the caret last moved or text was typed, for the blink.
-    pub caret_moved: f64,
-    pub focused: bool,
-    pub completions: completion::Completions,
+    pub(in crate) caret_moved: f64,
+    pub(in crate) focused: bool,
+    pub(in crate) completions: completion::Completions,
     /// The draft change `Cx::set_draft` asked for, applied at the start of the next pass.
-    pub change: Option<DraftChange>,
+    pub(in crate) change: Option<DraftChange>,
     /// `Cx::select_all_text` asked for the whole text to be selected at the start of the next pass.
-    pub select_all: bool,
+    pub(in crate) select_all: bool,
     /// The selection, `(caret, anchor)`, the text part had when its edit menu took the focus: egui collapses the
     /// selection of a widget without focus, and the menu's command acts on it once the focus is back, which reaches the
     /// widget the pass after the menu closes.
-    pub held_selection: Option<(usize, usize)>,
+    pub(in crate) held_selection: Option<(usize, usize)>,
 }
 
 /// The id of a text part's egui widget, which holds key focus.
@@ -131,56 +131,56 @@ pub(crate) fn keys_of(ctx: &Context, widget: Id, held: Option<(usize, usize)>, t
 }
 
 pub(crate) struct AdapterIn<'a> {
-    pub ctx: &'a Context,
-    pub ui: &'a mut Ui,
-    pub id: Id,
-    pub key: PartKey,
-    pub rect: Rect,
-    pub shown: &'a str,
-    pub options: &'a TextOptions,
-    pub keys: KeyUse,
-    pub read_only: bool,
-    pub enabled: bool,
+    pub(in crate) ctx: &'a Context,
+    pub(in crate) ui: &'a mut Ui,
+    pub(in crate) id: Id,
+    pub(in crate) key: PartKey,
+    pub(in crate) rect: Rect,
+    pub(in crate) shown: &'a str,
+    pub(in crate) options: &'a TextOptions,
+    pub(in crate) keys: KeyUse,
+    pub(in crate) read_only: bool,
+    pub(in crate) enabled: bool,
     /// The widget can hold key focus: an enabled part, or a disabled one whose reason shows on focus.
-    pub focusable: bool,
+    pub(in crate) focusable: bool,
     /// The widget takes the pointer (`text_edit::Edit::pointer`).
-    pub pointer: bool,
-    pub rtl: bool,
+    pub(in crate) pointer: bool,
+    pub(in crate) rtl: bool,
     /// The text widget holds key focus.
-    pub focused: bool,
+    pub(in crate) focused: bool,
     /// The text part's own edit menu is open and holds the focus: losing the focus to it ends no typing run, and
     /// getting it back is no new focus.
-    pub held: bool,
-    pub ink: egui::Color32,
-    pub intents: &'a mut Intents,
+    pub(in crate) held: bool,
+    pub(in crate) ink: egui::Color32,
+    pub(in crate) intents: &'a mut Intents,
     /// A list the component opened on the text is shown (a dropdown, the completions): Escape is the list's, except
     /// in a clearing field that still shows text.
-    pub list_open: bool,
-    pub placeholder: Option<&'a str>,
+    pub(in crate) list_open: bool,
+    pub(in crate) placeholder: Option<&'a str>,
     /// Whether the caret stroke shows, from the blink.
-    pub caret_visible: bool,
+    pub(in crate) caret_visible: bool,
     /// The width of the preedit underline.
-    pub underline: f32,
-    pub now: f64,
+    pub(in crate) underline: f32,
+    pub(in crate) now: f64,
     /// The app placed the caret this pass ([`place_caret`]): a multi-line part scrolls it into view.
-    pub caret_placed: bool,
+    pub(in crate) caret_placed: bool,
 }
 
 pub(crate) struct AdapterOut {
-    pub layout: TextLayout,
-    pub focused: bool,
+    pub(in crate) layout: TextLayout,
+    pub(in crate) focused: bool,
     /// A `TabKey::Reports` part took Tab (`Some(true)`) or Shift+Tab (`Some(false)`) this pass.
-    pub tab: Option<bool>,
+    pub(in crate) tab: Option<bool>,
     /// A primary click on the text ended this pass.
-    pub clicked: bool,
+    pub(in crate) clicked: bool,
     /// The screen y of the first row's baseline; `None` while the text is empty.
-    pub baseline: Option<f32>,
+    pub(in crate) baseline: Option<f32>,
 }
 
 /// The rows of a laid-out text as AccessKit lines, with the byte where each starts in the text.
 #[derive(Clone)]
 pub(crate) struct Rows {
-    pub lines: Vec<Line>,
+    pub(in crate) lines: Vec<Line>,
     starts: Vec<usize>,
 }
 
@@ -637,18 +637,18 @@ pub(crate) fn run(state: &mut TextState, mut input: AdapterIn<'_>) -> AdapterOut
 /// What [`show_selectable`] shows: the read-only text of a selection part.
 pub(crate) struct Selectable<'a> {
     /// The id of the selection widget.
-    pub widget: Id,
+    pub(in crate) widget: Id,
     /// The component the widget's access node folds into.
-    pub owner: Id,
+    pub(in crate) owner: Id,
     /// The room the text is painted in; a line wider than it is cut at its edge.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// The laid-out text and the point it was placed at.
-    pub layout: &'a TextLayout,
-    pub at: Pos2,
-    pub run: &'a crate::primitives::TextRun<'a>,
-    pub enabled: bool,
+    pub(in crate) layout: &'a TextLayout,
+    pub(in crate) at: Pos2,
+    pub(in crate) run: &'a crate::primitives::TextRun<'a>,
+    pub(in crate) enabled: bool,
     /// The text colour.
-    pub ink: egui::Color32,
+    pub(in crate) ink: egui::Color32,
 }
 
 /// Shows `text` as a read-only selectable widget over its painted lines: the selection behind the characters, the copy

@@ -15,7 +15,7 @@ use std::sync::Arc;
 /// [`CanvasOutput`](super::CanvasOutput), which gives it to the tool ([`ToolContext::snap`](super::ToolContext::snap)).
 /// Two snaps are equal when they share their targets and have equal options, tolerance and OS.
 #[derive(Clone)]
-pub struct Snap {
+pub(in crate) struct Snap {
     targets: Arc<SnapTargets>,
     options: SnapOptions,
     tolerance: Option<f64>,
@@ -26,16 +26,16 @@ pub struct Snap {
 /// The gesture's snap options in one argument: whether the gesture reads the suspend key itself, and a kind filter.
 #[derive(Clone, Copy, Debug, Default)]
 #[non_exhaustive]
-pub struct GestureSnap {
+pub(in crate) struct GestureSnap {
     /// Whether the gesture reads the suspend key itself, so that key does not suspend snapping.
-    pub reads_suspend_key: bool,
+    pub(in crate) reads_suspend_key: bool,
     /// The kinds of target the gesture snaps to (an explicit Distort snaps its corners to guides only).
     pub kinds: craft_behavior::geometry::SnapKinds,
 }
 
 impl GestureSnap {
     /// These options with the gesture reading the suspend key itself when `reads_suspend_key`.
-    pub fn reads_suspend_key(mut self, reads_suspend_key: bool) -> Self {
+    pub(in crate) fn reads_suspend_key(mut self, reads_suspend_key: bool) -> Self {
         self.reads_suspend_key = reads_suspend_key;
         self
     }
@@ -49,21 +49,12 @@ impl GestureSnap {
 
 impl Snap {
     /// The snapping over `targets` with `options`; the tolerance is set by the canvas each pass.
-    pub fn new(targets: Arc<SnapTargets>, options: SnapOptions) -> Self {
+    pub(in crate) fn new(targets: Arc<SnapTargets>, options: SnapOptions) -> Self {
         Snap { targets, options, tolerance: None, os: Platform::current(), whole_pixels: false }
     }
 
-    /// This snap rounding every point it gives to whole document units when `on`: the pixel grid for drawn points and
-    /// transform boxes (Preferences > Tools > Snap Vector Tools and Transforms to Pixel Grid, as the app decides it
-    /// applies). The rounding follows the target snap and holds with snapping off or suspended by its key.
-    #[must_use]
-    pub fn whole_pixels(mut self, on: bool) -> Self {
-        self.whole_pixels = on;
-        self
-    }
-
     /// Whether this snap rounds its points to whole document units.
-    pub fn rounds_to_pixels(&self) -> bool {
+    pub(in crate) fn rounds_to_pixels(&self) -> bool {
         self.whole_pixels
     }
 
@@ -111,7 +102,7 @@ impl Snap {
     }
 
     /// The View > Snap To options this snap was built with.
-    pub fn options(&self) -> SnapOptions {
+    pub(in crate) fn options(&self) -> SnapOptions {
         self.options
     }
 
@@ -148,7 +139,7 @@ impl std::fmt::Debug for Snap {
 /// Whether the modifiers held now turn snapping off: the `suspend` key ([`SnapSuspend::is_held`]; Control by default,
 /// Photoshop's rule) suspends it while held, unless the gesture reads that key itself (`gesture_reads_key`: off macOS
 /// Ctrl on a transform box corner distorts). Every snapped drag applies it, whatever its targets are.
-pub fn snap_suspended(mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> bool {
+pub(in crate) fn snap_suspended(mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> bool {
     suspend.is_held(mods, os) && !gesture_reads_key
 }
 
@@ -174,6 +165,6 @@ pub(super) fn publish(values: &mut AppValues, snap: Option<Snap>) {
 }
 
 /// The snapping of the innermost `Canvas` around the component, or `None` outside one or when the canvas has none.
-pub fn canvas_snap(env: &EnvView<'_>) -> Option<Snap> {
+pub(in crate) fn canvas_snap(env: &EnvView<'_>) -> Option<Snap> {
     env.get::<InCanvasSnap>().0
 }

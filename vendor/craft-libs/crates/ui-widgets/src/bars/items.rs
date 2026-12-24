@@ -49,32 +49,32 @@ pub enum MoreMenu {
 #[non_exhaustive]
 pub struct BarItem {
     /// The command the item shows and runs.
-    pub command: CommandRef,
+    pub(in crate) command: CommandRef,
     /// The section: neighbouring items of one section are a group, which the strip shows or moves into "More" whole.
     /// A rule separates the groups of a horizontal strip, extra space those of a vertical one.
-    pub section: u16,
+    pub(in crate) section: u16,
     /// What the item shows.
-    pub display: ItemDisplay,
+    pub(in crate) display: ItemDisplay,
     /// Whether the item may overflow.
-    pub keep: FitKeep,
+    pub(in crate) keep: FitKeep,
 }
 
 impl BarItem {
     /// An item for `command` in section 0, shown as its icon.
-    pub fn new(command: impl Into<CommandRef>) -> Self {
+    pub(in crate) fn new(command: impl Into<CommandRef>) -> Self {
         BarItem { command: command.into(), section: 0, display: ItemDisplay::Icon, keep: FitKeep::Free }
     }
 
     /// Puts the item in `section`.
     #[must_use]
-    pub const fn section(mut self, section: u16) -> Self {
+    pub(in crate) const fn section(mut self, section: u16) -> Self {
         self.section = section;
         self
     }
 
     /// Sets what the item shows.
     #[must_use]
-    pub const fn display(mut self, display: ItemDisplay) -> Self {
+    pub(in crate) const fn display(mut self, display: ItemDisplay) -> Self {
         self.display = display;
         self
     }

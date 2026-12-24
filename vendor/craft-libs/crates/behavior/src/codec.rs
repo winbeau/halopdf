@@ -275,13 +275,6 @@ impl NumberCodec {
         self
     }
 
-    /// The same codec with `parse` as a second reader: it runs when the reader rejects the text, so words of the
-    /// field's context ("Auto") can stand for numbers.
-    pub fn or_parse(mut self, parse: impl Fn(&str) -> Option<f64> + Send + Sync + 'static) -> Self {
-        self.custom = Some(Arc::new(parse));
-        self
-    }
-
     /// The widest text the codec writes for a number in `range`: the longest of each end and the number one place of
     /// the last decimal inside it ("100" and "99.9" over 0 to 100 at one decimal), so a field over the range is sized
     /// for any value it shows in it.
@@ -303,7 +296,7 @@ impl NumberCodec {
     }
 
     /// The reader the codec parses with.
-    pub fn reader(&self) -> &Reader {
+    pub(in crate) fn reader(&self) -> &Reader {
         &self.reader
     }
 }

@@ -15,16 +15,16 @@ pub(crate) mod stories;
 /// while Cycle is disabled.
 #[must_use = "show the button with `show`"]
 #[derive(crate::contract::Pattern)]
-pub struct ScreenModeButton {
+pub(in crate) struct ScreenModeButton {
     mode: ScreenMode,
 }
 
 /// What a [`ScreenModeButton`] reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct ScreenModeButtonOutput {
+pub(in crate) struct ScreenModeButtonOutput {
     /// The button's response.
-    pub response: Response,
+    pub(in crate) response: Response,
 }
 
 impl Outcome for ScreenModeButtonOutput {
@@ -37,7 +37,7 @@ impl Outcome for ScreenModeButtonOutput {
 
 impl ScreenModeButton {
     /// A button showing `mode` as the current one.
-    pub fn new(mode: ScreenMode) -> Self {
+    pub(in crate) fn new(mode: ScreenMode) -> Self {
         ScreenModeButton { mode }
     }
 

@@ -97,12 +97,12 @@ pub struct ButtonOutput {
     /// The press count of the click that activated the button this pass: 1 for a single click, 2 for a double click,
     /// and so on (`craft_behavior::press::count_clicks`). An activation by key or AccessKit counts 1; 0 when the
     /// button was not activated.
-    pub clicks: u32,
+    pub(in crate) clicks: u32,
     /// The modifiers held at the activation (with the click for a pointer one); none when the button was not
     /// activated.
-    pub mods: Mods,
+    pub(in crate) mods: Mods,
     /// The pointer's stay over the button: hovered, entered, left and clicked under the pointer.
-    pub hover: Hover,
+    pub(in crate) hover: Hover,
 }
 
 impl ButtonOutput {

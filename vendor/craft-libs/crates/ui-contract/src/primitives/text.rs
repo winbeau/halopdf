@@ -44,7 +44,7 @@ pub enum Wrap {
 
 impl Wrap {
     /// Whether the run is one line cut to its room.
-    pub const fn cuts(self) -> bool {
+    pub(in crate) const fn cuts(self) -> bool {
         matches!(self, Wrap::Elide | Wrap::ElideStart | Wrap::ElideMiddle | Wrap::ElidePath)
     }
 }
@@ -66,27 +66,27 @@ pub enum HAlign {
 #[non_exhaustive]
 pub struct TextRun<'a> {
     /// The styled stretches, in reading order.
-    pub spans: Vec<Span<'a>>,
+    pub(in crate) spans: Vec<Span<'a>>,
     /// The type role.
-    pub role: TypeRole,
+    pub(in crate) role: TypeRole,
     /// The colour; `None` takes the surface's ink.
-    pub color: Option<StyleColor>,
+    pub(in crate) color: Option<StyleColor>,
     /// How the run fits its room.
-    pub wrap: Wrap,
+    pub(in crate) wrap: Wrap,
     /// Laid out left to right whatever the env's direction (a chord).
-    pub ltr: bool,
+    pub(in crate) ltr: bool,
     /// Where the lines sit within the run's width.
-    pub align: HAlign,
+    pub(in crate) align: HAlign,
     /// The angle the run is painted at, in radians clockwise about the top-left corner of its layout. Layout and
     /// measure see the unrotated run.
-    pub rotation: f32,
+    pub(in crate) rotation: f32,
 }
 
 impl<'a> TextRun<'a> {
     /// The characters a run that elides keeps before its ellipsis at its least, its readable least: a row narrows
     /// such a run no further, and scrolls or drops it instead. A run of no more than one character beyond them (5 or
     /// fewer) never elides. White space before the ellipsis is cut with it.
-    pub const READABLE_CHARACTERS: usize = 4;
+    pub(in crate) const READABLE_CHARACTERS: usize = 4;
 
     /// A one-span run in the label role.
     pub fn new(text: impl Into<Cow<'a, str>>) -> Self {
@@ -145,7 +145,7 @@ impl<'a> TextRun<'a> {
     }
 
     /// Sets the angle the run is painted at, in radians clockwise about the top-left corner of its layout.
-    pub fn rotated(mut self, radians: f32) -> Self {
+    pub(in crate) fn rotated(mut self, radians: f32) -> Self {
         self.rotation = radians;
         self
     }
@@ -156,7 +156,7 @@ impl<'a> TextRun<'a> {
     }
 
     /// The text of every span, joined.
-    pub fn full_text(&self) -> String {
+    pub(in crate) fn full_text(&self) -> String {
         self.spans.iter().map(|s| s.text.as_ref()).collect()
     }
 
@@ -216,11 +216,11 @@ pub(super) fn free_room_before(align: HAlign, rtl: bool) -> f32 {
 /// What a layout reads from the env: the tokens, the direction and the ink colour.
 #[derive(Clone, Copy)]
 pub(crate) struct TextEnv<'a> {
-    pub tokens: &'a UiTokens,
-    pub direction: Direction,
-    pub ink: Color32,
+    pub(in crate) tokens: &'a UiTokens,
+    pub(in crate) direction: Direction,
+    pub(in crate) ink: Color32,
     /// The font stack of the context, read once for the layout.
-    pub fonts: StackFacts,
+    pub(in crate) fonts: StackFacts,
 }
 
 /// The baseline of a control's line of `role` whose centre line lies at `centre`: where a one-line text of `role` in
@@ -732,15 +732,15 @@ fn cut_pieces(full: &str, ends: &[usize], kept: Range<usize>, wrap: Wrap, count:
 /// One direction run of a single-row layout, owned.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct LayoutRun {
+pub(in crate) struct LayoutRun {
     /// The run's bytes in the text.
-    pub bytes: Range<usize>,
+    pub(in crate) bytes: Range<usize>,
     /// Whether the run reads right to left.
-    pub rtl: bool,
+    pub(in crate) rtl: bool,
     /// Each character's start offset in the row.
-    pub positions: Vec<f32>,
+    pub(in crate) positions: Vec<f32>,
     /// Each character's advance.
-    pub widths: Vec<f32>,
+    pub(in crate) widths: Vec<f32>,
 }
 
 /// Records that the galley of `layout` was painted, and its full text when the layout cut text.
@@ -783,7 +783,7 @@ pub struct TextLayout {
     /// The bidi runs of a single-row layout, built on first read and shared by the layout's clones.
     runs: Arc<OnceLock<Vec<LayoutRun>>>,
     /// The run's paint angle, in radians clockwise about the layout's top-left corner.
-    pub rotation: f32,
+    pub(in crate) rotation: f32,
 }
 
 impl TextLayout {
@@ -807,12 +807,12 @@ impl TextLayout {
     }
 
     /// The full text, as the tooltip and accessible name of an elided run.
-    pub fn full(&self) -> &str {
+    pub(in crate) fn full(&self) -> &str {
         self.full.as_deref().unwrap_or(&self.galley.job.text)
     }
 
     /// The bidi runs of a single-row layout; empty for a wrapped one.
-    pub fn runs(&self) -> &[LayoutRun] {
+    pub(in crate) fn runs(&self) -> &[LayoutRun] {
         self.runs.get_or_init(|| if self.galley.rows.len() <= 1 { Self::build_row_runs(&self.galley, 0) } else { Vec::new() })
     }
 
@@ -858,11 +858,6 @@ impl TextLayout {
         self.galley.size()
     }
 
-    /// Where a caret before character `chars` (counted from the start of the text) stands, from the layout's left edge:
-    /// an input method's cursor inside its composition. Past the end, the end of the text.
-    pub fn char_x(&self, chars: usize) -> f32 {
-        self.galley.pos_from_cursor(egui::text::CCursor::new(chars)).min.x
-    }
 }
 
 /// A chord formatted for the OS, as one text run laid out as its own left-to-right run.
@@ -885,45 +880,8 @@ impl ChordText {
     }
 
     /// The chord isolated as a left-to-right run (LRI ... PDI) for use inside a longer label.
-    pub fn isolated(&self) -> String {
+    pub(in crate) fn isolated(&self) -> String {
         format!("\u{2066}{}\u{2069}", self.text)
-    }
-}
-
-/// The width of a reading column, from the text it holds: a count of characters of the role's average character
-/// width, as a print measure is counted, so the column follows the text size.
-///
-/// - **Counts.** [`TARGET_CHARACTERS`](Self::TARGET_CHARACTERS) is the measure a reading column aims for and
-///   [`LEAST_CHARACTERS`](Self::LEAST_CHARACTERS) the shortest it allows. Both are Bringhurst's (*The Elements of
-///   Typographic Style*, 2.1.2): 66 characters is the ideal for a single-column page, and 45 to 75 is the range
-///   that reads well.
-/// - **Average character width.** The width of the lowercase Latin alphabet, a to z, set on one line in the role's
-///   face and size, divided by 26. That is the typographer's usual way to count characters per line. It is measured
-///   from the font that draws the text (the same layout `TextRun::layout` does), not a constant.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct ReadingMeasure {
-    /// The width a reading column aims for, in points.
-    pub target: f32,
-    /// The least width a reading column keeps, in points.
-    pub least: f32,
-}
-
-impl ReadingMeasure {
-    /// The characters in the measure a reading column aims for.
-    pub const TARGET_CHARACTERS: f32 = 66.0;
-    /// The characters in the shortest measure a reading column allows.
-    pub const LEAST_CHARACTERS: f32 = 45.0;
-
-    const SAMPLE: &'static str = "abcdefghijklmnopqrstuvwxyz";
-    const SAMPLE_CHARACTERS: f32 = 26.0;
-
-    /// The widths for text of `role`. `layout` lays a run out the way the component lays out its text
-    /// (`|run| cx.layout(run)` in a measure, `|run| draw.layout(run, f32::INFINITY)` in a painter).
-    pub fn of(role: TypeRole, layout: impl FnOnce(&TextRun<'static>) -> TextLayout) -> Self {
-        let sample = TextRun::new(Self::SAMPLE).role(role);
-        let average = layout(&sample).size().x / Self::SAMPLE_CHARACTERS;
-        ReadingMeasure { target: average * Self::TARGET_CHARACTERS, least: average * Self::LEAST_CHARACTERS }
     }
 }
 

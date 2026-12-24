@@ -53,7 +53,7 @@ pub enum TilePartEvent {
 /// Where a tile's hover actions sit.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum TileActionPlace {
+pub(in crate) enum TileActionPlace {
     /// In the picture's end-top corner.
     #[default]
     Corner,
@@ -64,7 +64,7 @@ pub enum TileActionPlace {
 /// How a stacked tile shows its stack.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum StackLook {
+pub(in crate) enum StackLook {
     /// The ×N badge in the end-top corner.
     #[default]
     Badge,
@@ -77,12 +77,12 @@ pub enum StackLook {
 #[non_exhaustive]
 pub struct TileOutput {
     /// The tile's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// What the tile's parts reported this pass.
-    pub event: Option<TilePartEvent>,
+    pub(in crate) event: Option<TilePartEvent>,
     /// Where the caption is drawn: the band under the picture, or the name's line in a start column; `None` for a
     /// tile that shows no caption.
-    pub caption: Option<Rect>,
+    pub(in crate) caption: Option<Rect>,
 }
 
 impl Outcome for TileOutput {
@@ -533,7 +533,7 @@ impl<'a> Tile<'a> {
     /// [`TilePartEvent::Action`] with its index; `command` gives its label, tooltip and enabled state, and the tile
     /// does not fire it.
     #[must_use]
-    pub fn action(mut self, icon: IconId, command: impl Into<CommandRef>) -> Self {
+    pub(in crate) fn action(mut self, icon: IconId, command: impl Into<CommandRef>) -> Self {
         self.actions.push((icon, command.into(), None));
         self
     }
@@ -542,7 +542,7 @@ impl<'a> Tile<'a> {
     /// a name that says which tile it acts on ("Rotate page 1 clockwise"), so a screen reader tells the actions of
     /// different tiles apart. The command still gives its tooltip and enabled state.
     #[must_use]
-    pub fn action_named(mut self, icon: IconId, command: impl Into<CommandRef>, name: impl Into<Label>) -> Self {
+    pub(in crate) fn action_named(mut self, icon: IconId, command: impl Into<CommandRef>, name: impl Into<Label>) -> Self {
         self.actions.push((icon, command.into(), Some(name.into())));
         self
     }
@@ -559,12 +559,6 @@ impl<'a> Tile<'a> {
     pub fn mark(mut self, mark: TileMark) -> Self {
         self.marks.push(mark);
         self
-    }
-
-    /// What a tile adds around its picture: its padding, the caption band under the picture or the column at its
-    /// reading start. A tile grid sizes a tile as the picture plus this.
-    pub fn around_picture(cx: &StyleCx<'_>, place: CaptionPlace, detail: bool) -> Around {
-        Sizes::of(cx, false, CardText::File, place, false).around(place, detail)
     }
 
     /// What a tile adds around its picture for every caption arrangement.

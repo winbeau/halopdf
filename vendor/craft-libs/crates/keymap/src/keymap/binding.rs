@@ -12,7 +12,7 @@ pub struct Binding {
     /// What is pressed.
     pub trigger: Trigger,
     /// The scope the binding works in; `None` for the command's home scope.
-    pub scope: Option<Scope>,
+    pub(in crate) scope: Option<Scope>,
 }
 
 /// Why binding text was refused.
@@ -42,12 +42,12 @@ impl std::error::Error for BindingError {}
 
 impl Binding {
     /// A binding in the command's home scope.
-    pub fn new(trigger: impl Into<Trigger>) -> Binding {
+    pub(in crate) fn new(trigger: impl Into<Trigger>) -> Binding {
         Binding { trigger: trigger.into(), scope: None }
     }
 
     /// A binding of `trigger` in `scope`.
-    pub fn in_scope(trigger: impl Into<Trigger>, scope: Scope) -> Binding {
+    pub(in crate) fn in_scope(trigger: impl Into<Trigger>, scope: Scope) -> Binding {
         Binding { trigger: trigger.into(), scope: Some(scope) }
     }
 
@@ -81,7 +81,7 @@ impl Binding {
     }
 
     /// The scope, `home` when unset.
-    pub fn scope_or<'a>(&'a self, home: &'a Scope) -> &'a Scope {
+    pub(in crate) fn scope_or<'a>(&'a self, home: &'a Scope) -> &'a Scope {
         self.scope.as_ref().unwrap_or(home)
     }
 }

@@ -11,12 +11,12 @@ use egui::Id;
 /// What a part declared with `PartBuilder::toggles_at`: the popup it opens and whether it acts on press.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
-pub struct ToggleDecl {
-    pub popup: &'static str,
-    pub index: usize,
+pub(in crate) struct ToggleDecl {
+    pub(in crate) popup: &'static str,
+    pub(in crate) index: usize,
     /// The toggle acts on the pass the press began, and a release over the opened popup picks the row under it; off,
     /// it acts on the click's release.
-    pub on_press: bool,
+    pub(in crate) on_press: bool,
 }
 
 impl ToggleDecl {

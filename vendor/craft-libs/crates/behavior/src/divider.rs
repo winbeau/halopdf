@@ -10,14 +10,14 @@ pub struct Segment {
     /// The extent along the row.
     pub extent: f32,
     /// The least extent.
-    pub min: f32,
+    pub(in crate) min: f32,
     /// The most extent; infinite for a segment that grows without limit.
-    pub max: f32,
+    pub(in crate) max: f32,
 }
 
 impl Segment {
     /// A segment of `extent` that stays within `min` and `max`.
-    pub const fn new(extent: f32, min: f32, max: f32) -> Self {
+    pub(in crate) const fn new(extent: f32, min: f32, max: f32) -> Self {
         Segment { extent, min, max }
     }
 

@@ -44,7 +44,7 @@ pub enum Edge {
 
 impl Edge {
     /// The seed this edge resolves from; a bevel drops its colours.
-    pub fn seed(self) -> EdgeSeed {
+    pub(in crate) fn seed(self) -> EdgeSeed {
         match self {
             Edge::Flat => EdgeSeed::Flat,
             Edge::Bevel { width, .. } => EdgeSeed::Bevel { width },
@@ -64,7 +64,7 @@ pub enum KnobShape {
 
 /// The shape of a colour well that stands on its own: the wells of a foreground and background pair.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum WellShape {
+pub(in crate) enum WellShape {
     /// A square with the small corner radius.
     #[default]
     Square,
@@ -100,7 +100,7 @@ pub struct GripShape {
 
 impl GripShape {
     /// Eleven upright ticks, 1 point wide, 5 points tall and 1 point apart.
-    pub const DEFAULT: GripShape = GripShape { mark: GripMark::Ticks, count: 11, length: 5.0, width: 1.0, gap: 1.0 };
+    pub(in crate) const DEFAULT: GripShape = GripShape { mark: GripMark::Ticks, count: 11, length: 5.0, width: 1.0, gap: 1.0 };
 }
 
 impl Default for GripShape {
@@ -119,7 +119,7 @@ pub struct ShapeTokens {
     /// How the thumbs of value tracks are drawn.
     pub knob: KnobShape,
     /// How colour wells that stand on their own are drawn.
-    pub wells: WellShape,
+    pub(in crate) wells: WellShape,
     /// The marks of the dock grips.
     pub grip: GripShape,
 }
@@ -178,11 +178,11 @@ pub struct Insets {
     pub screen: f32,
     /// The page view's side margin: kept clear at each side of the pages, so a page fitted to the width stands this far
     /// from the view's edges.
-    pub page_side: f32,
+    pub(in crate) page_side: f32,
     /// The page view's margin above the first and below the last row of pages.
-    pub page_margin: f32,
+    pub(in crate) page_margin: f32,
     /// The gap between pages and rows of pages.
-    pub page_gap: f32,
+    pub(in crate) page_gap: f32,
 }
 
 /// One length per control size, in logical pixels: control heights, field widths.
@@ -395,7 +395,7 @@ pub struct HandleSizes {
     /// Standard handle: side or diameter.
     pub md: f32,
     /// The radius of the ring a pin's fixed rotation is set on.
-    pub ring: f32,
+    pub(in crate) ring: f32,
 }
 
 /// Pointer tolerances, in logical pixels.

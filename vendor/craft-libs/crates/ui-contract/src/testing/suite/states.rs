@@ -38,7 +38,7 @@ pub(super) fn exemption_is_known(case: &str) -> bool {
 /// The invalid state applies to a value a host can refuse: a value the type carries and takes input for, shown with
 /// the refused look. A canvas control (`#[component(canvas_control)]`) edits geometry on the canvas and has no
 /// refused look, so it has no invalid state.
-pub fn required_states(probe: &Probe) -> Vec<Required> {
+pub(in crate) fn required_states(probe: &Probe) -> Vec<Required> {
     let mut states = vec![Required::Default];
     if probe.carries_value() {
         if !probe.single_value {

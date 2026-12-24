@@ -19,18 +19,18 @@ use egui::{Color32, CornerRadius, Pos2, Response, Vec2};
 /// An alignment line of [`SmartGuides`], in document coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct SmartLine {
+pub(in crate) struct SmartLine {
     /// One end of the line.
-    pub a: Point,
+    pub(in crate) a: Point,
     /// The other end of the line.
-    pub b: Point,
+    pub(in crate) b: Point,
     /// An extension from an object's edge to a distance: dashed.
-    pub extension: bool,
+    pub(in crate) extension: bool,
 }
 
 impl SmartLine {
     /// A solid line from `a` to `b`.
-    pub const fn new(a: Point, b: Point) -> Self {
+    pub(in crate) const fn new(a: Point, b: Point) -> Self {
         Self { a, b, extension: false }
     }
 
@@ -48,7 +48,7 @@ impl SmartLine {
 
     /// The same line as a dashed extension.
     #[must_use]
-    pub const fn dashed(mut self) -> Self {
+    pub(in crate) const fn dashed(mut self) -> Self {
         self.extension = true;
         self
     }
@@ -57,25 +57,25 @@ impl SmartLine {
 /// A distance of [`SmartGuides`]: a line with end caps and a label, in document coordinates.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Measure {
+pub(in crate) struct Measure {
     /// One end of the distance.
-    pub a: Point,
+    pub(in crate) a: Point,
     /// The other end of the distance.
-    pub b: Point,
+    pub(in crate) b: Point,
     /// The app's text in place of the distance in the canvas's units.
-    pub label: Option<String>,
+    pub(in crate) label: Option<String>,
 }
 
 impl Measure {
     /// The distance from `a` to `b`, labelled in the canvas's ruler units (`24 px`) along the axis it runs more
     /// along.
-    pub fn new(a: Point, b: Point) -> Self {
+    pub(in crate) fn new(a: Point, b: Point) -> Self {
         Self { a, b, label: None }
     }
 
     /// The same distance labelled `label`.
     #[must_use]
-    pub fn labelled(mut self, label: impl Into<String>) -> Self {
+    pub(in crate) fn labelled(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
@@ -138,7 +138,7 @@ pub struct SmartGuides<'a> {
 
 impl<'a> SmartGuides<'a> {
     /// Shows `lines` and `measures`; both are in document coordinates.
-    pub fn new(lines: &'a [SmartLine], measures: &'a [Measure]) -> Self {
+    pub(in crate) fn new(lines: &'a [SmartLine], measures: &'a [Measure]) -> Self {
         SmartGuides { common: Common::new(), lines, measures, color: None, bounds: None }
     }
 }

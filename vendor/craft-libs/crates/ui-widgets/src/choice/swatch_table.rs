@@ -18,7 +18,7 @@ pub(crate) mod stories;
 
 /// The entries of a colour table as an item source: keyed by index, named for type-ahead.
 #[derive(Clone, Copy, Debug)]
-pub struct SwatchRows<'a> {
+pub(in crate) struct SwatchRows<'a> {
     swatches: &'a [(Label, Srgba)],
     /// The name of the one cell after the entries, keyed `swatches.len()`.
     trailing: Option<&'a Label>,
@@ -26,13 +26,13 @@ pub struct SwatchRows<'a> {
 
 impl<'a> SwatchRows<'a> {
     /// The entries of `swatches`.
-    pub const fn new(swatches: &'a [(Label, Srgba)]) -> Self {
+    pub(in crate) const fn new(swatches: &'a [(Label, Srgba)]) -> Self {
         SwatchRows { swatches, trailing: None }
     }
 
     /// The entries with one more cell named `label` after them, keyed `swatches.len()`.
     #[must_use]
-    pub const fn trailing(mut self, label: &'a Label) -> Self {
+    pub(in crate) const fn trailing(mut self, label: &'a Label) -> Self {
         self.trailing = Some(label);
         self
     }
@@ -67,16 +67,16 @@ impl ItemSource<usize> for SwatchRows<'_> {}
 #[must_use = "the host applies the selection and the open request"]
 pub struct SwatchTableOutput {
     /// The cells.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The entry a click, Space or a screen reader's click selected this pass: the lead of the selection it made.
-    pub selected: Option<usize>,
+    pub(in crate) selected: Option<usize>,
     /// The selected entries after the pass, in selection order.
-    pub chosen: Vec<usize>,
+    pub(in crate) chosen: Vec<usize>,
     /// The entry a double click or Enter asked to edit this pass.
-    pub open: Option<usize>,
+    pub(in crate) open: Option<usize>,
     /// What this pass did to the preview of the cell under the pointer: `Shows` in the pass the pointer moves onto a
     /// cell, `Ended` in the pass it leaves the last one. The keyboard lead previews nothing.
-    pub preview: Preview<usize>,
+    pub(in crate) preview: Preview<usize>,
 }
 
 /// The cell the table last reported as previewed, kept in its shown memory, so a pass reports a preview only when the
@@ -108,7 +108,7 @@ impl Outcome for SwatchTableOutput {
 /// How a [`SwatchTable`] lays out its cells.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum SwatchArrangement {
+pub(in crate) enum SwatchArrangement {
     /// Square cells in rows and columns.
     #[default]
     Grid,
@@ -128,7 +128,7 @@ pub enum SwatchArrangement {
 ///
 /// [`column_shift`]: ItemLayout::column_shift
 #[derive(Clone, Debug)]
-pub struct HoneycombLayout {
+pub(in crate) struct HoneycombLayout {
     tile: Vec2,
     /// The cells of each row.
     lens: Vec<usize>,
@@ -414,7 +414,7 @@ impl<'a> SwatchTable<'a> {
     /// One icon cell after the entries, at key `swatches.len()`, in the same Tab stop and arrow walk: the Other… cell
     /// of a palette.
     #[must_use]
-    pub fn trailing(mut self, label: impl Into<Label>, icon: IconId) -> Self {
+    pub(in crate) fn trailing(mut self, label: impl Into<Label>, icon: IconId) -> Self {
         self.trailing = Some((label.into(), icon));
         self
     }
@@ -432,7 +432,7 @@ impl<'a> SwatchTable<'a> {
     }
 
     /// Shows the table.
-    pub fn show_all(mut self, ui: &mut Ui) -> SwatchTableOutput {
+    pub(in crate) fn show_all(mut self, ui: &mut Ui) -> SwatchTableOutput {
         let (swatches, tips, wells) = (self.swatches, self.tips, self.wells);
         let shape = if self.arrangement == SwatchArrangement::Honeycomb { SwatchShape::Hexagon } else { SwatchShape::Square };
         let marked = self.marked.take();

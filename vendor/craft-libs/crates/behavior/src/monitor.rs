@@ -12,14 +12,14 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 pub struct MonitorKey {
     /// The monitor name the platform reports.
-    pub name: String,
+    pub(in crate) name: String,
     /// The monitor size in pixels, width then height.
-    pub size_px: [u32; 2],
+    pub(in crate) size_px: [u32; 2],
 }
 
 impl MonitorKey {
     /// A key for the monitor called `name` with size `size_px`.
-    pub fn new(name: impl Into<String>, size_px: [u32; 2]) -> Self {
+    pub(in crate) fn new(name: impl Into<String>, size_px: [u32; 2]) -> Self {
         Self { name: name.into(), size_px }
     }
 }
@@ -45,12 +45,12 @@ pub struct Monitor {
 
 impl Monitor {
     /// A monitor at `pos_px` of `size_px` pixels with `scale`, usable in full.
-    pub fn new(key: MonitorKey, pos_px: [i32; 2], size_px: [u32; 2], scale: f32) -> Self {
+    pub(in crate) fn new(key: MonitorKey, pos_px: [i32; 2], size_px: [u32; 2], scale: f32) -> Self {
         Self { key, pos_px, size_px, scale, work_px: None }
     }
 
     /// Sets the usable area (see [`work_px`](Self::work_px)).
-    pub fn with_work_px(mut self, pos_px: [i32; 2], size_px: [u32; 2]) -> Self {
+    pub(in crate) fn with_work_px(mut self, pos_px: [i32; 2], size_px: [u32; 2]) -> Self {
         self.work_px = Some((pos_px, size_px));
         self
     }

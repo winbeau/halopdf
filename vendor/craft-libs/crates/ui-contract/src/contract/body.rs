@@ -32,7 +32,8 @@ pub(crate) use regions::HeaderSlots;
 pub use regions::pad_of;
 #[doc(hidden)]
 pub use reorder::REORDER_BAND;
-pub use scroll::{STRIP_BACK, STRIP_FORWARD};
+ /*G0*/
+ /*G0*/
 #[cfg(feature = "suite")]
 pub(crate) use window::MOVE_BAND;
 use window::WindowMode;

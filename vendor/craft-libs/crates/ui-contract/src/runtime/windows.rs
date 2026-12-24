@@ -19,8 +19,11 @@ use craft_window::system::WindowSystem;
 use egui::{Context, Id, Pos2, Rect, Vec2, ViewportId};
 use std::sync::{Arc, Mutex};
 
-pub use crate::runtime::egui::injected::{InjectedPointer, Released};
-pub use crate::runtime::egui::screenshot::{ScreenshotError, ScreenshotFacts, ScreenshotSlot};
+pub use crate::runtime::egui::injected::InjectedPointer; /*G69*/
+pub(in crate) use crate::runtime::egui::injected::Released; /*G69*/
+ /*G70*/
+ /*G70*/
+ /*G70*/
 
 mod hit;
 mod host;
@@ -30,15 +33,22 @@ mod shell;
 mod spec;
 mod viewport;
 
-pub use hit::{CaptionRegions, HitSink, ResizeEdge, WindowHit};
+pub use hit::CaptionRegions; /*G71*/
+pub(in crate) use hit::HitSink; /*G71*/
+pub use hit::ResizeEdge; /*G71*/
+pub use hit::WindowHit; /*G71*/
 pub(crate) use hit::{hit_sink_installed, note_exclusive};
 use hit::{publish_regions, replay_caption_events};
-pub use host::{KeyEquivalent, WindowFacts, WindowHost};
+pub(in crate) use host::KeyEquivalent; /*G72*/
+ /*G72*/
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub use host::WindowHost; /*G72*/
 pub(crate) use host::{clear_source_pointer, note_moved_pointer, note_source_pointer, system_pointer};
 #[cfg(windows)]
 #[doc(hidden)]
-pub use native::route_root;
-pub use native::{WindowAction, act, double_click_action};
+#[allow(dead_code, unused_imports)]/*K*/ pub(in crate) use native::route_root;
+pub use native::WindowAction; /*G73*/
+pub(in crate) use native::act; /*G73*/
+pub use native::double_click_action; /*G73*/
 use placement::record_placement;
 pub(crate) use shell::base_shell;
 #[doc(hidden)]
@@ -49,7 +59,8 @@ use shell::{refresh, window_info};
 #[cfg(feature = "testing")]
 pub(crate) use shell::{set_chrome, set_os};
 use spec::{AppState, chrome_of};
-pub use spec::{WindowLevel, WindowSpec};
+pub use spec::WindowLevel; /*G74*/
+pub use spec::WindowSpec; /*G74*/
 pub(crate) use viewport::{PopupOpen, ViewportOpen, close_popup, place_popup, show_popup, show_viewport, take_close_request, unplaced};
 
 /// Seconds between writes of a changed placement store.
@@ -101,7 +112,7 @@ pub(crate) struct Shared {
 
 /// One viewport's window record.
 #[derive(Default)]
-pub(crate) struct Record {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) struct Record {
     facts: Option<viewports::Facts>,
     /// The measured traffic-lights inset, kept until the scale changes or full screen ends.
     lights: craft_window::mac::Cache,
@@ -193,15 +204,8 @@ struct Geometry {
     fullscreen: bool,
 }
 
-fn shared<R>(ctx: &Context, f: impl FnOnce(&mut Shared) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn shared<R>(ctx: &Context, f: impl FnOnce(&mut Shared) -> R) -> R {
     pass_state::with::<Shared, _>(ctx, f)
-}
-
-/// The opacity requests made since the last call: a trial's window action stream, as the platform applies them where
-/// no egui command shows them.
-#[cfg(feature = "testing")]
-pub(crate) fn take_sent(ctx: &Context) -> Vec<(ViewportId, WindowAction)> {
-    shared(ctx, |shared| std::mem::take(&mut shared.sent))
 }
 
 /// Whether the OS resizes `viewport`'s window from a frame of its own: it draws the frame (macOS `Inset`, a titled
@@ -427,10 +431,10 @@ fn opens_over(ctx: &Context, opener: ViewportId) -> bool {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PopupRoom {
     /// The palette window's inner top-left corner in desktop points: the origin of its viewport's points.
-    pub origin: Pos2,
+    pub(in crate) origin: Pos2,
     /// The room its layers may take, in its viewport's points: the work area of the monitor the window is on, or where
     /// no monitor is listed, the area the app's windows other than popups span.
-    pub room: Rect,
+    pub(in crate) room: Rect,
 }
 
 /// The room of the layers opened in the running viewport when it is a palette window (a dock window or a popup
@@ -561,7 +565,7 @@ pub fn hold_close(ctx: &Context) {
 /// `logic`, after the app's own close decision, so it sees the decision's `CancelClose`. It belongs in `logic`
 /// because eframe runs no UI pass for a minimized or hidden window and closes it itself; on macOS that close is the
 /// Touch Bar crash `craft_quit` exists to avoid. `app::run` calls it; apps that call `install` themselves do too.
-pub fn logic(ctx: &Context) {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub fn logic(ctx: &Context) {
     if root_close_asked(ctx) && !refuse_close_under_modal(ctx) && craft_quit::quit() {
         viewports::cancel_close(ctx);
     }

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Longest binding key [`CommandRef::parse_key`] accepts, in bytes.
-pub const MAX_KEY: usize = 256;
+pub(in crate) const MAX_KEY: usize = 256;
 
 /// A command id with the parameters a binding runs it with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, craft_ui_macros::PlainData)]
@@ -28,7 +28,7 @@ impl CommandRef {
     }
 
     /// A command with the parameters its binding runs it with.
-    pub fn with_params(id: impl Into<String>, params: Value) -> CommandRef {
+    pub(in crate) fn with_params(id: impl Into<String>, params: Value) -> CommandRef {
         CommandRef { id: id.into(), params }
     }
 
@@ -56,7 +56,7 @@ impl CommandRef {
 
     /// Reads a binding key: the id up to the first space, then JSON parameters. `None` for an
     /// empty id, a key over [`MAX_KEY`] bytes or parameters that are not JSON.
-    pub fn parse_key(key: &str) -> Option<CommandRef> {
+    pub(in crate) fn parse_key(key: &str) -> Option<CommandRef> {
         if key.len() > MAX_KEY {
             return None;
         }

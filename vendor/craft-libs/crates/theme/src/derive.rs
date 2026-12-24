@@ -14,21 +14,21 @@ use crate::AppId;
 /// A contrast pair with its measured ratio and its minimum.
 /// [`Resolved::warnings`](crate::Resolved::warnings) lists those below their minimum.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ContrastCheck {
+pub(in crate) struct ContrastCheck {
     /// The foreground token or field.
-    pub fg: ColorToken,
+    pub(in crate) fg: ColorToken,
     /// The background token or field. Overlay pairs name `overlay.halo` and report the lower of
     /// the ratios over black and over white.
-    pub bg: ColorToken,
+    pub(in crate) bg: ColorToken,
     /// The measured ratio.
-    pub ratio: f64,
+    pub(in crate) ratio: f64,
     /// The required ratio.
-    pub minimum: f64,
+    pub(in crate) minimum: f64,
 }
 
 impl ContrastCheck {
     /// Whether the ratio reaches the minimum.
-    pub fn passes(&self) -> bool {
+    pub(in crate) fn passes(&self) -> bool {
         self.ratio >= self.minimum
     }
 }
@@ -38,53 +38,31 @@ const MAX_ROUNDS: usize = 8;
 
 /// The colour ramps of one theme in one mode, which the colour tokens take their steps from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Ramps {
+pub(in crate) struct Ramps {
     /// From the neutral seed.
-    pub neutral: Ramp,
+    pub(in crate) neutral: Ramp,
     /// From the accent seed.
-    pub accent: Ramp,
+    pub(in crate) accent: Ramp,
     /// From each status seed.
-    pub status: Status<Ramp>,
-}
-
-impl Ramps {
-    /// The ramp `source` takes its steps from, the step it uses and, for a mix, the step it
-    /// moves toward; `None` for sources that use no ramp.
-    pub fn steps_of(&self, source: Source) -> Option<(&Ramp, usize, Option<usize>)> {
-        Some(match source {
-            Source::Neutral(n) | Source::Anchored(n) | Source::StateVariant { step: n, .. } | Source::NeutralAlpha(n, _) => (&self.neutral, n, None),
-            Source::Accent(n) => (&self.accent, n, None),
-            Source::AccentMix { from, to, .. } => (&self.accent, from, Some(to)),
-            Source::Status(kind, n) => (self.status.get(kind), n, None),
-            Source::StatusMix { kind, from, to, .. } => (self.status.get(kind), from, Some(to)),
-            Source::Fixed(_)
-            | Source::Oklch(..)
-            | Source::Same(_)
-            | Source::Faded(..)
-            | Source::SolidFrom(_)
-            | Source::ShiftedFrom { .. }
-            | Source::OnSolid(_)
-            | Source::Lighting(_) => return None,
-        })
-    }
+    pub(in crate) status: Status<Ramp>,
 }
 
 /// What an anchored token keeps its curve distance from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct Anchoring {
+pub(in crate) struct Anchoring {
     /// `surface.panel`, or the pinned base of a [`StateVariant`](Source::StateVariant).
-    pub on: ColorToken,
+    pub(in crate) on: ColorToken,
     /// The twelve neutral steps at their curve distance from it (in its hue and chroma when it
     /// is pinned); the token's target is the step its source names.
-    pub steps: Ramp,
+    pub(in crate) steps: Ramp,
 }
 
 /// How the contrast pass last moved a token that serves as a background, and the foreground it
 /// moved for. [`explain`](crate::explain) reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum PassMove {
+pub(in crate) enum PassMove {
     /// An anchored grey pulled back toward its anchor, no further than this foreground needed.
     Pulled(ColorToken),
     /// A state fill moved away from this foreground with high contrast, where the foreground
@@ -97,27 +75,27 @@ pub enum PassMove {
 /// The intermediate values of [`colors`], which [`explain`](crate::explain) reports.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ColorSteps {
-    pub ramps: Ramps,
+    pub(in crate) ramps: Ramps,
     /// What each token's source gives without its own pin (see [`derived_values`]).
-    pub derived: ColorTokens,
+    pub(in crate) derived: ColorTokens,
     /// Each pinned token and the layer whose pin it takes.
-    pub pins: BTreeMap<ColorToken, PinLayer>,
+    pub(in crate) pins: BTreeMap<ColorToken, PinLayer>,
     /// After pins, before the contrast pass.
-    pub before_pass: ColorTokens,
+    pub(in crate) before_pass: ColorTokens,
     /// Each anchored token and what it keeps its curve distance from.
-    pub anchors: BTreeMap<ColorToken, Anchoring>,
+    pub(in crate) anchors: BTreeMap<ColorToken, Anchoring>,
     /// Each token the contrast pass moved as a background, with the move that set its final
     /// value.
-    pub moves: BTreeMap<ColorToken, PassMove>,
+    pub(in crate) moves: BTreeMap<ColorToken, PassMove>,
     /// Every pair of [`RULES`] on `before_pass`.
-    pub pairs_before: Vec<ContrastCheck>,
+    pub(in crate) pairs_before: Vec<ContrastCheck>,
     /// The same pairs on the final colours.
-    pub pairs: Vec<ContrastCheck>,
+    pub(in crate) pairs: Vec<ContrastCheck>,
 }
 
 impl ColorSteps {
     /// The pairs below their minimum.
-    pub fn warnings(&self) -> impl Iterator<Item = ContrastCheck> + '_ {
+    pub(in crate) fn warnings(&self) -> impl Iterator<Item = ContrastCheck> + '_ {
         self.pairs.iter().filter(|m| !m.passes()).copied()
     }
 }

@@ -59,10 +59,10 @@ struct Keyed {
 #[non_exhaustive]
 pub struct ComboBoxOutput {
     /// The field's edit.
-    pub edit: EditResponse<String>,
+    pub(in crate) edit: EditResponse<String>,
     /// What this pass did to the preview of the option under the pointer or the keyboard row of the open list: it ends
     /// when the pointer leaves the rows, the list closes or a row is picked. The field's text and value stay.
-    pub preview: Preview<String>,
+    pub(in crate) preview: Preview<String>,
 }
 
 impl Outcome for ComboBoxOutput {

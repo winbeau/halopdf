@@ -50,7 +50,7 @@ const ZOOM_KEYS: [(Chord, i32); 4] =
 
 /// What the preview box shows: the document's picture, made and cached by the app.
 #[non_exhaustive]
-pub enum NavigatorPreview<'a> {
+pub(in crate) enum NavigatorPreview<'a> {
     /// A texture from the app's own texture store, drawn over the checkerboard into the fitted rect.
     Texture(CachedTexture),
     /// The app paints the picture itself into the fitted rect; the checkerboard is not drawn.
@@ -61,7 +61,7 @@ pub enum NavigatorPreview<'a> {
 
 impl NavigatorPreview<'_> {
     /// The same picture lent for one run of a body that may run more than once per pass.
-    pub fn reborrowed(&mut self) -> NavigatorPreview<'_> {
+    pub(in crate) fn reborrowed(&mut self) -> NavigatorPreview<'_> {
         match self {
             NavigatorPreview::Texture(texture) => NavigatorPreview::Texture(*texture),
             NavigatorPreview::Paint(paint) => NavigatorPreview::Paint(paint.reborrowed()),
@@ -134,7 +134,7 @@ pub struct Navigator<'a> {
 
 impl<'a> Navigator<'a> {
     /// A navigator named `label` that edits `view`, over a document of `document` units.
-    pub fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
         Navigator {
             common: Common::new(),
             view,
@@ -509,10 +509,10 @@ impl Component for Navigator<'_> {
 /// What the navigator reports in a pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct NavigatorOutput {
+pub(in crate) struct NavigatorOutput {
     /// The view: a drag's gesture, a key, an AccessKit request or a zoom, as one change. A zoom with Animated Zoom on
     /// is the change to its target; the canvas eases to it.
-    pub view: EditResponse<CanvasView>,
+    pub(in crate) view: EditResponse<CanvasView>,
 }
 
 impl Deref for NavigatorOutput {

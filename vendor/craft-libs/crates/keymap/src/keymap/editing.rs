@@ -86,6 +86,6 @@ const PC_EDITING: &[Chord] = &[
 /// field under every [`TypingRule`](crate::TypingRule); only a binding in an active context takes one. Plain keys
 /// (arrows, Home, End, Backspace, Delete, with or without Shift) are not listed, since every rule
 /// holds them already.
-pub fn text_editing_chords(platform: Platform) -> &'static [Chord] {
+pub(in crate) fn text_editing_chords(platform: Platform) -> &'static [Chord] {
     if platform.is_mac() { MAC_EDITING } else { PC_EDITING }
 }

@@ -33,9 +33,25 @@ pub(crate) mod trail;
 #[cfg(feature = "testing")]
 pub(crate) mod trials;
 
-pub use cursor::{BrushCursor, BrushCursorOptions, PaintingCursor, TipCell, TipCellStyle};
-pub use falloff::{FalloffPreview, FalloffPreviewStyle, TipFalloff};
-pub use resize::{BrushDimensions, BrushLevel, BrushResize, BrushResizeOptions, RESIZE_TRAVEL, ResizeStep};
-pub use source_marker::SourceMarker;
-pub use tip::{BrushTip, BrushTipOutline, TipPose, TipRings};
-pub use trail::{CoverageMask, StrokeTrail, TrailTone};
+ /*G16*/
+ /*G16*/
+ /*G16*/
+pub(in crate) use cursor::TipCell; /*G16*/
+ /*G16*/
+pub(in crate) use falloff::FalloffPreview; /*G17*/
+ /*G17*/
+ /*G17*/
+ /*G18*/
+ /*G18*/
+ /*G18*/
+ /*G18*/
+ /*G18*/
+ /*G18*/
+pub(in crate) use source_marker::SourceMarker;
+ /*G19*/
+ /*G19*/
+ /*G19*/
+ /*G19*/
+ /*G20*/
+pub(in crate) use trail::StrokeTrail; /*G20*/
+ /*G20*/

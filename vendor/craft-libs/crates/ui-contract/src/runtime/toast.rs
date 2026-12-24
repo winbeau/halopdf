@@ -20,7 +20,7 @@ pub const TIMEOUT: f32 = 6.0;
 /// would leave by itself (no action, a timeout), else the oldest earlier card without progress; `end` reports the drop
 /// as `Dropped`. A progress card is never dropped: when only progress cards are earlier, the new card is queued past
 /// the cap.
-pub const MAX_CARDS: usize = 3;
+pub(in crate) const MAX_CARDS: usize = 3;
 
 /// Ended toasts whose end nobody has read yet; the oldest report goes first.
 const ENDS_KEPT: usize = 32;
@@ -60,9 +60,9 @@ pub struct Toast {
     /// The text of the card.
     pub message: Label,
     /// Seconds the card stays; `None` keeps it until it is dismissed.
-    pub timeout: Option<f32>,
+    pub(in crate) timeout: Option<f32>,
     /// How the announcement is made.
-    pub politeness: Politeness,
+    pub(in crate) politeness: Politeness,
     /// The tone the card reads in.
     pub tone: Tone,
     /// A title above the message.
@@ -178,11 +178,11 @@ impl ToastId {
 /// A toast in the queue, as the host reads it.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct Card {
+pub(in crate) struct Card {
     /// The handle.
-    pub id: ToastId,
+    pub(in crate) id: ToastId,
     /// The data.
-    pub toast: Toast,
+    pub(in crate) toast: Toast,
 }
 
 struct Live {
@@ -233,7 +233,7 @@ impl Queue {
     }
 }
 
-fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
     ended.push((id, end));
     if ended.len() > ENDS_KEPT {
         ended.remove(0);
@@ -242,12 +242,12 @@ fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
 
 /// Posts `toast` to the window `window` of the running viewport. A body posts to its shell's window
 /// (`BodyCx::shell`); code outside any body posts to the app's window, `WindowKey::main()` for the first.
-pub fn post(ctx: &Context, window: &WindowKey, toast: Toast) -> ToastId {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub fn post(ctx: &Context, window: &WindowKey, toast: Toast) -> ToastId {
     post_to(ctx, pass::current_viewport(ctx), window, toast)
 }
 
 /// Posts `toast` to the window `window` of `viewport`.
-pub fn post_to(ctx: &Context, viewport: ViewportId, window: &WindowKey, toast: Toast) -> ToastId {
+pub(in crate) fn post_to(ctx: &Context, viewport: ViewportId, window: &WindowKey, toast: Toast) -> ToastId {
     if !crate::runtime::measure::effect(ctx, "toast::post") {
         // No toast is numbered 0, so a later dismiss of this id removes nothing.
         return ToastId(0);
@@ -330,7 +330,7 @@ pub fn keep(ctx: &Context, id: ToastId) {
 }
 
 /// The cards of the window `window` in the running viewport, oldest first. A tracked input (`Input::Toasts`).
-pub fn cards(ctx: &Context, window: &WindowKey) -> Vec<Card> {
+pub(in crate) fn cards(ctx: &Context, window: &WindowKey) -> Vec<Card> {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Toasts);
     PerViewport::<Queue>::with(ctx, pass::current_viewport(ctx), |queue| {
         let cards = queue.windows.iter().find(|(key, _)| key == window);
@@ -346,7 +346,7 @@ pub(crate) fn queued(ctx: &Context) -> Vec<(WindowKey, Vec<ToastId>)> {
 }
 
 /// Every live viewport's cards with their windows, oldest first, for `ui.inspect`; `cards` is the running viewport's.
-pub fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
+pub(in crate) fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
     let mut cards = Vec::new();
     for viewport in pass::live_viewports(ctx) {
         PerViewport::<Queue>::with(ctx, viewport, |queue| {
@@ -360,7 +360,7 @@ pub fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
 
 /// The host shows `id` in this pass; `held` says the pointer or focus is on it. The first show announces it. A card
 /// whose hold ends gets its whole timeout again.
-pub fn shown(ctx: &Context, id: ToastId, text: &str, held: bool) {
+pub(in crate) fn shown(ctx: &Context, id: ToastId, text: &str, held: bool) {
     let announce = PerViewport::<Queue>::with(ctx, pass::current_viewport(ctx), |queue| {
         let live = queue.live().find(|live| live.card.id == id)?;
         // A kept card has no timer (`keep`), and keeps none. A second pass in the frame finds the hold already ended

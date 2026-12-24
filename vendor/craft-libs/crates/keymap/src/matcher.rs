@@ -18,12 +18,12 @@ pub struct Hit {
     /// empty for a plain command.
     pub cycle: Vec<CommandRef>,
     /// The chord whose binding matched, with `double` set when the double binding ran.
-    pub trigger: Trigger,
+    pub(in crate) trigger: Trigger,
     /// Whether `trigger` is the chord the press means ([`Layout::resolve`]), the one the shortcut
     /// recorder records. `false` when the press matched through a stand-in: a Shift binding on the
     /// US base key (`Shift+;` for `:`), `+` and `=` standing for each other, or a digit-row
     /// position's digit.
-    pub exact: bool,
+    pub(in crate) exact: bool,
     /// The press is a bound chord of `command` with Alt added, and `command` opted in
     /// ([`CommandDef::has_alt_variant`](crate::CommandDef::has_alt_variant)). `trigger` is the chord
     /// pressed, Alt included.
@@ -73,7 +73,7 @@ pub struct Matcher {
 
 impl Matcher {
     /// A matcher with Delete and Backspace standing for each other.
-    pub fn new() -> Matcher {
+    pub(in crate) fn new() -> Matcher {
         Matcher::default()
     }
 

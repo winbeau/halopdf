@@ -16,7 +16,7 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum ScreenMode {
+pub(in crate) enum ScreenMode {
     /// Everything shows.
     #[default]
     Standard,
@@ -34,7 +34,7 @@ pub enum ScreenMode {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui_macros::EnvValue, crate::contract::MemoProps)]
 #[env(style)]
 #[non_exhaustive]
-pub enum ScreenModeSet {
+pub(in crate) enum ScreenModeSet {
     /// Standard, Full Screen With Menu Bar and Full Screen.
     #[default]
     Panels,
@@ -44,7 +44,7 @@ pub enum ScreenModeSet {
 
 impl ScreenModeSet {
     /// The modes the set cycles through, in order.
-    pub fn modes(self) -> &'static [ScreenMode] {
+    pub(in crate) fn modes(self) -> &'static [ScreenMode] {
         match self {
             ScreenModeSet::Panels => &[ScreenMode::Standard, ScreenMode::FullScreenWithMenuBar, ScreenMode::FullScreen],
             ScreenModeSet::Document => &[ScreenMode::Standard, ScreenMode::FullScreenWithMenuBar, ScreenMode::Focus, ScreenMode::Immersive],
@@ -55,12 +55,12 @@ impl ScreenModeSet {
 impl ScreenMode {
     /// The surface around the body in this mode: `Some(Scrim)` for `Focus` only, `None` for every other mode.
     /// Immersive fills the room with the body's own canvas, so it paints nothing behind it.
-    pub fn surround(self) -> Option<SurfaceKind> {
+    pub(in crate) fn surround(self) -> Option<SurfaceKind> {
         (self == Self::Focus).then_some(SurfaceKind::Scrim)
     }
 
     /// Whether the shell shows the body only: Full Screen, Focus and Immersive.
-    pub fn body_only(self) -> bool {
+    pub(in crate) fn body_only(self) -> bool {
         matches!(self, Self::FullScreen | Self::Focus | Self::Immersive)
     }
 
@@ -70,12 +70,12 @@ impl ScreenMode {
     }
 
     /// Whether the document tabs show.
-    pub fn tabs_visible(self) -> bool {
+    pub(in crate) fn tabs_visible(self) -> bool {
         self == Self::Standard
     }
 
     /// Whether the window is in OS full screen.
-    pub fn is_full_screen(self) -> bool {
+    pub(in crate) fn is_full_screen(self) -> bool {
         self != Self::Standard
     }
 
@@ -87,7 +87,7 @@ impl ScreenMode {
 
     /// The mode Shift+F selects: the one before this in `set`'s order, wrapping to the last. A mode outside the set
     /// steps to Standard.
-    pub fn previous(self, set: ScreenModeSet) -> Self {
+    pub(in crate) fn previous(self, set: ScreenModeSet) -> Self {
         self.step(set, set.modes().len().saturating_sub(1))
     }
 
@@ -132,7 +132,7 @@ pub enum ScreenModeCommands {
 
 impl ScreenModeCommands {
     /// The command that selects `mode`.
-    pub const fn of(mode: ScreenMode) -> Self {
+    pub(in crate) const fn of(mode: ScreenMode) -> Self {
         match mode {
             ScreenMode::Standard => ScreenModeCommands::Standard,
             ScreenMode::FullScreenWithMenuBar => ScreenModeCommands::FullScreenWithMenuBar,

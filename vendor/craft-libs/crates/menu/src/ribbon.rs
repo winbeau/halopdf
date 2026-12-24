@@ -29,10 +29,18 @@ use craft_ui::style::{ComponentStyle, StyleCx};
 use craft_ui::tabs::{StripEnd, Tab, TabKind, TabRole, TabStrip, TabStripOutput};
 use egui::{Id, Pos2, Rect, Response, Ui, Vec2, vec2};
 
-pub use craft_ui::buttons::{GroupLevel, RibbonLook};
-pub use gallery::{Gallery, GalleryFace, GalleryItem, GalleryMore, GalleryOutput};
-pub use group::{RibbonGroup, SmallRows, small_rows};
-pub use plan::{GroupWidths, plan};
+pub(in crate) use craft_ui::buttons::GroupLevel; /*G0*/
+pub(in crate) use craft_ui::buttons::RibbonLook; /*G0*/
+pub(in crate) use gallery::Gallery; /*G1*/
+pub(in crate) use gallery::GalleryFace; /*G1*/
+pub(in crate) use gallery::GalleryItem; /*G1*/
+pub(in crate) use gallery::GalleryMore; /*G1*/
+ /*G1*/
+pub(in crate) use group::RibbonGroup; /*G2*/
+pub(in crate) use group::SmallRows; /*G2*/
+pub(in crate) use group::small_rows; /*G2*/
+ /*G3*/
+pub(in crate) use plan::plan; /*G3*/
 
 type ContextMenuBody<'a> = &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>);
 
@@ -60,7 +68,7 @@ craft_ui::words! {
 #[must_use = "show the ribbon with `show`"]
 #[derive(craft_ui::contract::Pattern)]
 #[pattern(probe(Ribbon<'static, usize>))]
-pub struct Ribbon<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> {
+pub(in crate) struct Ribbon<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> {
     label: Label,
     tabs: &'a [RibbonTab<T>],
     shown: Bind<'a, T>,
@@ -76,7 +84,7 @@ pub struct Ribbon<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> {
 
 impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
     /// A ribbon named `label` over `tabs`, showing the tab `shown` binds.
-    pub fn new(label: impl Into<Label>, tabs: &'a [RibbonTab<T>], shown: Bind<'a, T>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, tabs: &'a [RibbonTab<T>], shown: Bind<'a, T>) -> Self {
         Ribbon {
             label: label.into(),
             tabs,
@@ -92,20 +100,20 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
     /// The rows of the ribbon's context menu. The ribbon opens its menu on a context request and runs `body` inside
     /// it on every pass the menu is open, with the request that opened it: the command of the control it was on, or
     /// none on a tab or the row's background. Without a body a context request opens nothing.
-    pub fn context_menu(mut self, body: &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>)) -> Self {
+    pub(in crate) fn context_menu(mut self, body: &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>)) -> Self {
         self.context_menu = Some(body);
         self
     }
 
     /// Items at the reading end of the tab strip, after the tabs.
-    pub fn trailing(mut self, items: &'a [StripEnd<'a>]) -> Self {
+    pub(in crate) fn trailing(mut self, items: &'a [StripEnd<'a>]) -> Self {
         self.trailing = items;
         self
     }
 
     /// Whether the group row is minimised, bound to the app's state. A double click on a tab toggles it through a
     /// write-through binding.
-    pub fn minimised(mut self, minimised: Bind<'a, bool>) -> Self {
+    pub(in crate) fn minimised(mut self, minimised: Bind<'a, bool>) -> Self {
         self.minimised = Some(minimised);
         self
     }
@@ -113,13 +121,13 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
     /// The key of the tab shown: the binding's, else the first tab's.
     /// How the groups' controls look (`RibbonLook`): an app whose ribbon icons, menu arrows or small rows differ
     /// from its other controls sets them here. The framework's look by default.
-    pub fn look(mut self, look: RibbonLook) -> Self {
+    pub(in crate) fn look(mut self, look: RibbonLook) -> Self {
         self.icons = look;
         self
     }
 
     /// The icon of every group's dialog launcher: an app's own glyph in place of the framework's.
-    pub fn launcher_icon(mut self, icon: IconId) -> Self {
+    pub(in crate) fn launcher_icon(mut self, icon: IconId) -> Self {
         self.launcher = icon;
         self
     }
@@ -148,7 +156,7 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
     /// Where the body around the ribbon measures it, as a window's shell does in every pass its page scrolls, the row
     /// takes the height it last showed at with the same tab and `state`, without running `body`: the groups fill the
     /// row's line at every width. The run that shows follows in the same pass and corrects a height that changed.
-    pub fn show_kept<S: MemoProps, E: MemoProps>(
+    pub(in crate) fn show_kept<S: MemoProps, E: MemoProps>(
         self,
         ui: &mut Ui,
         state: &S,
@@ -492,7 +500,7 @@ fn row_request(region: &RegionOutput, recorded: Option<&inspect::Recorded>) -> O
 }
 
 /// One tab of the ribbon.
-pub struct RibbonTab<T> {
+pub(in crate) struct RibbonTab<T> {
     key: T,
     label: Label,
     role: TabRole,
@@ -500,19 +508,19 @@ pub struct RibbonTab<T> {
 
 impl<T> RibbonTab<T> {
     /// A plain tab named `label` that `key` identifies.
-    pub fn new(key: T, label: impl Into<Label>) -> Self {
+    pub(in crate) fn new(key: T, label: impl Into<Label>) -> Self {
         RibbonTab { key, label: label.into(), role: TabRole::Standard }
     }
 
     /// Makes the tab a contextual one: it shows only while its context is on.
-    pub fn contextual(mut self) -> Self {
+    pub(in crate) fn contextual(mut self) -> Self {
         self.role = TabRole::Contextual;
         self
     }
 }
 
 /// The row of groups the ribbon's body fills for the shown tab.
-pub struct RibbonRow<'a> {
+pub(in crate) struct RibbonRow<'a> {
     ui: &'a mut Ui,
     /// The ribbon's id: each group's id is made under it, so it stays the same in every sweep of the row.
     base: Id,
@@ -531,37 +539,37 @@ pub struct RibbonRow<'a> {
 }
 
 /// What the ribbon reports for a pass.
-pub struct RibbonOutput<T> {
+pub(in crate) struct RibbonOutput<T> {
     /// The tab shown after this pass.
-    pub shown: Option<T>,
+    pub(in crate) shown: Option<T>,
     /// The tab the user picked this pass.
-    pub picked: Option<T>,
+    pub(in crate) picked: Option<T>,
     /// The tab clicked this pass, the one shown included, or activated from the keyboard: an app whose ribbon is
     /// collapsed opens it then.
-    pub pressed: Option<T>,
+    pub(in crate) pressed: Option<T>,
     /// Each tab shown this pass with the id of its access node, which its element in
     /// [`controls`](RibbonOutput::controls) stands for (`Element::node`; a keytip's place); a tab in the overflow menu
     /// has none.
-    pub tab_ids: Vec<(T, Id)>,
+    pub(in crate) tab_ids: Vec<(T, Id)>,
     /// The inspected record of the strip and the row: each control's rect and command.
-    pub controls: Option<Arc<inspect::Recorded>>,
+    pub(in crate) controls: Option<Arc<inspect::Recorded>>,
     /// The tab row's rect this pass; `None` while no strip shows.
-    pub tabs: Option<Rect>,
+    pub(in crate) tabs: Option<Rect>,
 }
 
 /// A request for the ribbon's context menu, on a control, a tab or the row's background.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct RibbonMenuRequest {
+pub(in crate) struct RibbonMenuRequest {
     /// The command of the control the request is for, when it has one; none on a tab or the row's background.
-    pub command: Option<CommandRef>,
+    pub(in crate) command: Option<CommandRef>,
     /// Where the menu opens.
-    pub at: Pos2,
+    pub(in crate) at: Pos2,
 }
 
 impl RibbonMenuRequest {
     /// A request for the menu of the control of `command`, if any, opening at `at`.
-    pub const fn new(command: Option<CommandRef>, at: Pos2) -> Self {
+    pub(in crate) const fn new(command: Option<CommandRef>, at: Pos2) -> Self {
         RibbonMenuRequest { command, at }
     }
 }

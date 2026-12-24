@@ -74,7 +74,7 @@ impl Shot {
 /// other in `grown`, as a label that moves above its control. The texts are `(text, rect)` in paint order; a text
 /// shown several times pairs its nth occurrence in one with its nth in the other, and a text one of them lacks pairs
 /// with nothing. A reflow can shorten the layout, so the growth check leaves the height out.
-pub fn reflowed(base: &[(&str, Rect)], grown: &[(&str, Rect)]) -> bool {
+pub(in crate) fn reflowed(base: &[(&str, Rect)], grown: &[(&str, Rect)]) -> bool {
     let stacked = |a: Rect, b: Rect| a.max.y <= b.min.y || b.max.y <= a.min.y;
     let occurrence = |runs: &[(&str, Rect)], at: usize| runs[..at].iter().filter(|(text, _)| *text == runs[at].0).count();
     let there = |at: usize| grown.iter().filter(|(text, _)| *text == base[at].0).nth(occurrence(base, at)).map(|(_, rect)| *rect);
@@ -95,7 +95,7 @@ fn stories_grow_with_text_density_and_scale(subject: &Subject) -> Result<(), Str
 
 /// The suite's text-size case for one story: under a larger text size, either density and scale 2 the story grows
 /// and no text run that lay in its part leaves it.
-pub fn text_size_case(story: &Story) -> Result<(), String> {
+pub(in crate) fn text_size_case(story: &Story) -> Result<(), String> {
     text_size_from(story, shot(story, &|_| {}))
 }
 

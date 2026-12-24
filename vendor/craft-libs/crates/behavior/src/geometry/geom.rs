@@ -4,7 +4,7 @@
 use kurbo::{Point, Rect};
 
 /// The part of segment `a`–`b` inside `rect` (Liang–Barsky), or `None` when none is.
-pub fn clip_segment(a: Point, b: Point, rect: Rect) -> Option<(Point, Point)> {
+pub(in crate) fn clip_segment(a: Point, b: Point, rect: Rect) -> Option<(Point, Point)> {
     let d = b - a;
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     // Each edge as (the run toward it, the room before it).

@@ -8,67 +8,67 @@ use std::ops::Range;
 
 /// One text editing widget.
 pub(crate) struct Edit<'a> {
-    pub id: Id,
-    pub rect: Rect,
+    pub(in crate) id: Id,
+    pub(in crate) rect: Rect,
     /// The buffer; `None` shows `text` read-only.
-    pub text: &'a mut String,
-    pub read_only: bool,
+    pub(in crate) text: &'a mut String,
+    pub(in crate) read_only: bool,
     /// Whether the widget senses focus and input; a disabled one declares neither to AccessKit.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// The widget takes key focus, which a disabled one does while its reason shows on focus.
-    pub focusable: bool,
+    pub(in crate) focusable: bool,
     /// The widget takes the pointer: presses, drags and clicks. A part whose component scrubs by drag leaves the pointer
     /// to the component until the field is in edit; the part stays a focus stop.
-    pub pointer: bool,
-    pub multiline: bool,
-    pub password: bool,
-    pub hint: Option<&'a str>,
-    pub mono: bool,
-    pub role: TypeRole,
-    pub ink: Color32,
-    pub filter: EventFilter,
-    pub char_limit: Option<usize>,
+    pub(in crate) pointer: bool,
+    pub(in crate) multiline: bool,
+    pub(in crate) password: bool,
+    pub(in crate) hint: Option<&'a str>,
+    pub(in crate) mono: bool,
+    pub(in crate) role: TypeRole,
+    pub(in crate) ink: Color32,
+    pub(in crate) filter: EventFilter,
+    pub(in crate) char_limit: Option<usize>,
     /// The bytes of `text` that are IME preedit, underlined.
-    pub preedit: Option<Range<usize>>,
-    pub rtl: bool,
+    pub(in crate) preedit: Option<Range<usize>>,
+    pub(in crate) rtl: bool,
     /// The text sits in the middle of the rect.
-    pub centred: bool,
+    pub(in crate) centred: bool,
     /// The text sits at the end edge of the rect (unless `centred`).
-    pub end_aligned: bool,
+    pub(in crate) end_aligned: bool,
     /// Whether the caret is drawn in this pass.
-    pub caret_visible: bool,
+    pub(in crate) caret_visible: bool,
     /// The width of the preedit underline.
-    pub underline: f32,
+    pub(in crate) underline: f32,
     /// The text laid out already, as a run is painted: the widget shows this galley, which never scrolls, so the text
     /// is not clipped to `rect`.
-    pub galley: Option<std::sync::Arc<egui::Galley>>,
+    pub(in crate) galley: Option<std::sync::Arc<egui::Galley>>,
     /// The screen y of the baseline a single line without a laid-out galley sits on: its control's line's, which a
     /// text in another face (mono digits) shares. `None` centres the line's row on the rect's centre line.
-    pub baseline: Option<f32>,
+    pub(in crate) baseline: Option<f32>,
     /// How far a multi-line text taller than `rect` is scrolled up inside it, in points; the text part owns the offset
     /// (`text_adapter`), and a single line or a laid-out galley ignores it.
-    pub scroll: f32,
+    pub(in crate) scroll: f32,
     /// The modifiers of the Enter chord that breaks the line of a multi-line text. egui inserts the line break itself
     /// before the adapter sees the Enter, so the adapter passes the chord its submit key leaves free: Shift under a plain
     /// Enter submit, none under Cmd or Ctrl+Enter.
-    pub line_break: egui::Modifiers,
+    pub(in crate) line_break: egui::Modifiers,
 }
 
 /// What the widget did in one pass.
 pub(crate) struct Shown {
-    pub changed: bool,
-    pub focused: bool,
-    pub lost_focus: bool,
+    pub(in crate) changed: bool,
+    pub(in crate) focused: bool,
+    pub(in crate) lost_focus: bool,
     /// Enter was pressed while the widget held focus.
-    pub entered: bool,
+    pub(in crate) entered: bool,
     /// A primary click on the widget ended this pass.
-    pub clicked: bool,
-    pub caret: Option<Rect>,
-    pub galley: std::sync::Arc<egui::Galley>,
+    pub(in crate) clicked: bool,
+    pub(in crate) caret: Option<Rect>,
+    pub(in crate) galley: std::sync::Arc<egui::Galley>,
     /// Where the galley sits on screen.
-    pub galley_pos: egui::Pos2,
+    pub(in crate) galley_pos: egui::Pos2,
     /// The height the widget's text takes, margins included: more than the rect's when a multi-line text scrolls.
-    pub content: f32,
+    pub(in crate) content: f32,
 }
 
 /// Runs the widget at `edit.rect`, under `env`, the env of the `Ui` the caller shows the field in.

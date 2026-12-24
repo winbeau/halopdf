@@ -422,9 +422,9 @@ struct Reported {
 #[non_exhaustive]
 pub struct ShrinkUnit {
     /// The width the unit takes where the row has room.
-    pub ideal: f32,
+    pub(in crate) ideal: f32,
     /// The least width the unit narrows to.
-    pub least: f32,
+    pub(in crate) least: f32,
 }
 
 impl ShrinkUnit {
@@ -470,7 +470,7 @@ fn report_levels(ctx: &egui::Context, row: Id, unit: Id, levels: Vec<f32>) {
 /// stepping to level 1 from the end leaves 870, still too wide; stepping to level 2 from the end reaches the second
 /// unit (60), and the row fits at 430. Giving back from the start: the first unit takes level 0 (480); the second
 /// cannot (920 > 800). The levels are `[0, 2, 0, 0]`.
-pub fn plan_levels(units: &[Vec<f32>], room: f32) -> Vec<usize> {
+pub(in crate) fn plan_levels(units: &[Vec<f32>], room: f32) -> Vec<usize> {
     let width = |unit: &[f32], level: usize| unit.get(level).or(unit.last()).copied().unwrap_or_default();
     let deepest = units.iter().map(|unit| unit.len().saturating_sub(1)).max().unwrap_or_default();
     let mut levels = vec![0; units.len()];
@@ -611,12 +611,12 @@ pub(crate) fn report_least(ctx: &egui::Context, row: Id, body: Id, least: f32) {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ShrinkCap {
     /// The width the unit shows at most.
-    pub width: f32,
+    pub(in crate) width: f32,
     /// The unit dropped out of the row (`shrink_or_drop`): it shows nothing and takes no place.
-    pub dropped: bool,
+    pub(in crate) dropped: bool,
     /// The row gave the unit less than it asks for in no room, or dropped it: what the unit shows depends on the row's
     /// room. A unit the row did not narrow shows as in no room.
-    pub narrowed: bool,
+    pub(in crate) narrowed: bool,
 }
 
 /// What the shrink step of the row `row` gave its unit `leaf` in this pass's measuring run.
@@ -1245,17 +1245,17 @@ fn run_spread<R>(ui: &mut Ui, id: Id, gap: f32, rtl: bool, body: &mut dyn FnMut(
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct InFlow {
     /// Whether the child fills its cell's height in a `Grid` (declares `Sizing::Fill`).
-    pub fill: bool,
+    pub(in crate) fill: bool,
     /// How far below the child's top the centre of its first line lies: half a control's height, a container's
     /// first child's first line, a `Row` body's line. `None` for a child with no line of its own: a collection whose
     /// rows run along Y, or a container whose first child is one. The child is one line when that centre lies at
     /// half its height (`one_line`).
-    pub first: Option<f32>,
+    pub(in crate) first: Option<f32>,
     /// `first` is the line of the child's own unwrapped `Row` body, of the control of a labelled control's row, or of
     /// the first control of a container labelled above its body: the child sits on a row's line by it even when it is
     /// more than one line (a nested row with a child of two lines, a check box whose label has a detail line under it,
     /// a control or a field under its label).
-    pub line: bool,
+    pub(in crate) line: bool,
 }
 
 /// How far a one-line child's first-line centre may lie from half its height: half a pixel at the scales the box runs.
@@ -1335,7 +1335,7 @@ pub(crate) fn take_in_flow(ui: &mut Ui, size: Vec2) -> (Rect, bool) {
 /// Leaves the next cell of the `Grid` body that encloses `ui` directly empty: the next child takes the cell after it.
 /// A row of a grid whose first column holds a control in some rows (a radio) leaves it empty in the others, so the
 /// cells after it stay in their columns. Outside a grid it does nothing.
-pub fn empty_cell(ui: &mut Ui) {
+pub(in crate) fn empty_cell(ui: &mut Ui) {
     let env = Env::of(ui);
     let grid = env.grid.filter(|body| pass_state::with::<Cursors, _>(ui.ctx(), |cursors| matches!(cursors.0.get(body), Some(Cursor::Grid(_)))));
     if grid.is_some() {

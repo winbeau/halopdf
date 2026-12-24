@@ -131,15 +131,15 @@ impl DropMark {
 /// A file the OS drags over the window or drops on it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct OsFile {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub struct OsFile {
     /// The file's name; empty while the OS tells only a hovered file's type.
-    pub name: String,
+    pub(in crate) name: String,
     /// Where the file is, on platforms that give a path.
-    pub path: Option<PathBuf>,
+    pub(in crate) path: Option<PathBuf>,
     /// The file's media type, as far as the OS knows it.
-    pub mime: String,
+    pub(in crate) mime: String,
     /// The file's content, on platforms that give no path; read only for a dropped file.
-    pub bytes: Option<Arc<[u8]>>,
+    pub(in crate) bytes: Option<Arc<[u8]>>,
 }
 
 /// The payload of a drag that comes from the OS: files held over the window, then the files dropped. Targets take it
@@ -199,7 +199,7 @@ pub struct DropZone {
 
 impl DropZone {
     /// The zone `rect` on `layer` (the `layer_id` of the `Ui` that draws the area), in that layer's space.
-    pub const fn new(layer: crate::runtime::egui::areas::Layer, rect: Rect) -> Self {
+    pub(in crate) const fn new(layer: crate::runtime::egui::areas::Layer, rect: Rect) -> Self {
         DropZone { layer, rect }
     }
 
@@ -579,24 +579,6 @@ pub fn moves(ctx: &Context, viewport: ViewportId) -> bool {
     board(ctx, |board| board.session.as_ref().is_some_and(|session| session.moving.viewport == Some(viewport)))
 }
 
-/// Starts a session whose source is the container `source`, as the title row of a dock window does, with no payload
-/// of its own. For trials.
-#[cfg(feature = "testing")]
-pub(crate) fn begin_window_drag(ctx: &Context, source: Id) {
-    start(ctx, source, &Env::of_root(ctx).view(), Arc::new(()), None, DragPreview::None);
-}
-
-/// Sets the mark of the target that would take a drop, as one in another window would. For trials.
-#[cfg(feature = "testing")]
-pub(crate) fn show_mark(ctx: &Context, mark: Option<DropMark>) {
-    board(ctx, |board| {
-        if let Some(session) = &mut board.session {
-            let tokens = Env::of_root(ctx).tokens.clone();
-            session.mark = mark.map(|mark| ShownMark { viewport: ViewportId::from_hash_of("testing.mark"), mark, tokens });
-        }
-    });
-}
-
 /// Records that `owner`'s `ordinal`th target on `layer` accepts at the pointer a drop doing `op`, with its mark in
 /// layer space and the tokens of the target's region. A `window` target covers the whole window.
 pub(crate) fn register(ctx: &Context, owner: Id, layer: Layer, mark: DropMark, op: DropOperation, tokens: Arc<UiTokens>, window: bool) {
@@ -840,11 +822,11 @@ fn foreign_winner(ctx: &Context, viewport: ViewportId) -> bool {
 
 /// What the ghost layer paints: the session's preview and the mark of the target that would take a drop.
 pub(crate) struct Ghost {
-    pub preview: DragPreview,
+    pub(in crate) preview: DragPreview,
     /// The env of the region the drag started in.
-    pub env: Option<Env>,
+    pub(in crate) env: Option<Env>,
     /// The mark of the target that would take a drop, and the tokens of the target's region.
-    pub mark: Option<(DropMark, Arc<UiTokens>)>,
+    pub(in crate) mark: Option<(DropMark, Arc<UiTokens>)>,
 }
 
 /// The running session's ghost data.

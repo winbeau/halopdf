@@ -9,16 +9,16 @@ use egui::{Pos2, Rect};
 /// The gap a drop would land in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Gap {
+pub(in crate) struct Gap {
     /// The insert position among the rects: the gap before rect `insert`, `rects.len()` after the last.
-    pub insert: usize,
+    pub(in crate) insert: usize,
     /// The insertion line across the first rect's extent.
-    pub mark: DropMark,
+    pub(in crate) mark: DropMark,
 }
 
 /// The gap nearest `at` among `rects`, which lie in order along `axis`: before the first rect whose middle is past
 /// the pointer, else after the last. `None` without rects. With one rect, `insert` is 0 above its middle and 1 below.
-pub fn gap_at(rects: &[Rect], axis: Axis, at: Pos2) -> Option<Gap> {
+pub(in crate) fn gap_at(rects: &[Rect], axis: Axis, at: Pos2) -> Option<Gap> {
     let (first, last) = (rects.first()?, rects.last()?);
     let along = |point: Pos2| match axis {
         Axis::X => point.x,
@@ -41,13 +41,13 @@ pub fn gap_at(rects: &[Rect], axis: Axis, at: Pos2) -> Option<Gap> {
 
 /// The index item `from` has once it moves to the gap before item `insert` of the list it is in: it leaves its place
 /// first, so a gap below it counts one less.
-pub fn move_to(from: usize, insert: usize) -> usize {
+pub(in crate) fn move_to(from: usize, insert: usize) -> usize {
     move_all_to(&[from], insert)
 }
 
 /// The index the first of `places` has once all of them move to the gap before item `insert`: every moved item above
 /// the gap leaves first.
-pub fn move_all_to(places: &[usize], insert: usize) -> usize {
+pub(in crate) fn move_all_to(places: &[usize], insert: usize) -> usize {
     insert - places.iter().filter(|&&place| place < insert).count()
 }
 
@@ -56,9 +56,9 @@ pub fn move_all_to(places: &[usize], insert: usize) -> usize {
 #[non_exhaustive]
 pub struct ItemMove {
     /// Toward the front (`]`).
-    pub front: bool,
+    pub(in crate) front: bool,
     /// All the way, not one place.
-    pub all_the_way: bool,
+    pub(in crate) all_the_way: bool,
 }
 
 impl ItemMove {
@@ -84,17 +84,17 @@ const GROUP_EDGE: f32 = 0.25;
 /// top level).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct TreeGap {
+pub(in crate) struct TreeGap {
     /// The insert position among the rows, as for `Gap::insert`.
-    pub insert: usize,
+    pub(in crate) insert: usize,
     /// The group row the items land in.
-    pub parent: Option<usize>,
+    pub(in crate) parent: Option<usize>,
     /// The line at the gap, at the depth the items land at, or `Into` the group row.
-    pub mark: DropMark,
+    pub(in crate) mark: DropMark,
 }
 
 /// The row that holds row `at`: the nearest row above it that is shallower. `None` for a root.
-pub fn parent_of(outline: &dyn NavOutline, at: usize) -> Option<usize> {
+pub(in crate) fn parent_of(outline: &dyn NavOutline, at: usize) -> Option<usize> {
     let depth = outline.depth(at);
     if depth == 0 { None } else { (0..at).rev().find(|&row| outline.depth(row) < depth) }
 }
@@ -109,7 +109,7 @@ fn holder_below(outline: &dyn NavOutline, above: usize, depth: usize) -> Option<
 /// has children takes the drop into itself over its middle; over its top or bottom, and over any other row's top or
 /// bottom half, the drop lands before or after the row at the row's depth. Below the last row of a group the pointer's
 /// indent picks the depth, between the row's own and the next row's.
-pub fn tree_gap_at(outline: &dyn NavOutline, over: usize, row: Rect, rtl: bool, step: f32, at: Pos2) -> TreeGap {
+pub(in crate) fn tree_gap_at(outline: &dyn NavOutline, over: usize, row: Rect, rtl: bool, step: f32, at: Pos2) -> TreeGap {
     let holds = outline.has_children(over);
     let depth = outline.depth(over);
     let edge = if holds { GROUP_EDGE } else { 0.5 };
@@ -139,11 +139,11 @@ pub fn tree_gap_at(outline: &dyn NavOutline, over: usize, row: Rect, rtl: bool, 
 /// the group row `parent` (`None` at the top level).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct KeyGap {
+pub(in crate) struct KeyGap {
     /// The insert position among the rows, as for `Gap::insert`.
-    pub insert: usize,
+    pub(in crate) insert: usize,
     /// The group row the items land in.
-    pub parent: Option<usize>,
+    pub(in crate) parent: Option<usize>,
 }
 
 /// Where a stacking key moves the items at `places` (display positions in order, none inside another) of an order of
@@ -152,7 +152,7 @@ pub struct KeyGap {
 /// before the row above the first item, at that row's depth; one place toward the end steps out of a group past its
 /// last child, into an open group past its header, and otherwise past the next row; all the way lands at the start or
 /// end of the top level. `None` when the items cannot move that way.
-pub fn key_move(len: usize, tree: Option<&dyn NavOutline>, places: &[usize], toward_end: bool, all_the_way: bool) -> Option<KeyGap> {
+pub(in crate) fn key_move(len: usize, tree: Option<&dyn NavOutline>, places: &[usize], toward_end: bool, all_the_way: bool) -> Option<KeyGap> {
     let (&first, &last) = (places.first()?, places.last()?);
     let depth = |row: usize| tree.map_or(0, |outline| outline.depth(row));
     let parent = |row: usize| tree.and_then(|outline| parent_of(outline, row));

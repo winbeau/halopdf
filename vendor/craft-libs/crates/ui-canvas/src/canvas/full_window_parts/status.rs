@@ -27,9 +27,9 @@ enum Phase {
 /// What the status line reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct FullWindowStatusOutput {
+pub(in crate) struct FullWindowStatusOutput {
     /// The line's response: an empty row while nothing shows.
-    pub response: Response,
+    pub(in crate) response: Response,
 }
 
 impl Outcome for FullWindowStatusOutput {
@@ -48,13 +48,13 @@ impl Outcome for FullWindowStatusOutput {
 /// The zoom bar shows the same progress in its strip: pass [`progress`](Self::progress) to it.
 #[derive(crate::contract::Pattern)]
 #[must_use = "show the status with `show`"]
-pub struct FullWindowStatus {
+pub(in crate) struct FullWindowStatus {
     phase: Phase,
 }
 
 impl FullWindowStatus {
     /// The status of `pending`; a failure shows `Display` of the error.
-    pub fn of<T, E: Display>(pending: &Pending<T, E>) -> Self {
+    pub(in crate) fn of<T, E: Display>(pending: &Pending<T, E>) -> Self {
         let phase = match pending {
             Pending::Loading { progress } => Phase::Loading(*progress),
             Pending::Ready(_) => Phase::Idle,
@@ -66,7 +66,7 @@ impl FullWindowStatus {
 
     /// `Some` while loading: the fraction reported so far, `None` inside while none was reported. The zoom bar's
     /// `progress`.
-    pub fn progress(&self) -> Option<Option<f32>> {
+    pub(in crate) fn progress(&self) -> Option<Option<f32>> {
         match self.phase {
             Phase::Loading(fraction) => Some(fraction),
             _ => None,

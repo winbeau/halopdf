@@ -85,12 +85,6 @@ pub enum ThumbTarget {
 }
 
 impl ThumbTarget {
-    /// The thumbnail a part of a row names, as a collection reports the part under the pointer
-    /// (`ContextMenuRequest::part`); `None` for any other part.
-    pub fn of_part(part: craft_behavior::PartRef) -> Option<ThumbTarget> {
-        let at = part.index.filter(|_| part.key == super::show::THUMB)?;
-        usize::try_from(at).ok().map(target_at)
-    }
 
     /// The row part this thumbnail is, the inverse of [`ThumbTarget::of_part`]: a thumbnail is a pointer-only part
     /// with no access node, so a test finds its place by this part.
@@ -107,7 +101,7 @@ impl ThumbTarget {
 /// them together (a frame and its content), where one set of brackets frames each run of adjacent targets. Built from
 /// one [`ThumbTarget`] or an array of them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ThumbTargets(Vec<ThumbTarget>);
+pub(in crate) struct ThumbTargets(Vec<ThumbTarget>);
 
 impl ThumbTargets {
     /// Whether `target` is one of them.
@@ -129,13 +123,13 @@ impl<const N: usize> From<[ThumbTarget; N]> for ThumbTargets {
 }
 
 /// Paints into a thumbnail's rect through the content painter, which is clipped to it.
-pub type ThumbPaint<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
+pub(in crate) type ThumbPaint<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
 
 /// A thumbnail after the first: its painter and the link glyph before it.
 pub(in crate::list) struct Thumb<'a> {
-    pub paint: Option<ThumbPaint<'a>>,
+    pub(in crate) paint: Option<ThumbPaint<'a>>,
     /// The state of the link glyph before an extra thumbnail and its name, a whole pattern with `{row}`.
-    pub link: Option<(bool, Label)>,
+    pub(in crate) link: Option<(bool, Label)>,
 }
 
 /// The payload a thumbnail's drag session carries.

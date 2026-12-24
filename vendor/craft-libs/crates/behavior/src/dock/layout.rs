@@ -74,7 +74,7 @@ impl<P> Layout<P> {
     /// An id for a new floating window: above every window id the layout held when it was built or loaded and every
     /// id it has drawn since, so an id, and the OS window it names, is never given to another window while the layout
     /// lives. Should those ids run out (a window holds `u64::MAX`), the least id no window holds.
-    pub fn fresh_window_id(&mut self) -> u64 {
+    pub(in crate) fn fresh_window_id(&mut self) -> u64 {
         let floor = self.window_floor();
         let held = |id: u64| self.floating.iter().any(|window| window.id == id);
         let id = if held(floor) { (0..=u64::MAX).find(|id| !held(*id)).unwrap_or(floor) } else { floor };
@@ -83,7 +83,7 @@ impl<P> Layout<P> {
     }
 
     /// The least id above every id the layout holds or has held.
-    pub fn window_floor(&self) -> u64 {
+    pub(in crate) fn window_floor(&self) -> u64 {
         self.floating.iter().map(|window| window.id.saturating_add(1)).fold(self.next_window, u64::max)
     }
 
@@ -111,7 +111,7 @@ impl<P: Clone + Eq + Hash> Layout<P> {
     /// Check depth, allocation bounds, geometry, selection, globally unique panel ownership and
     /// that no frame, group, column or window is empty.
     /// Traversal is iterative, including for an invalid, excessively deep supplied tree.
-    pub fn validate(&self) -> Result<(), DockError> {
+    pub(in crate) fn validate(&self) -> Result<(), DockError> {
         if self.floating.len() > MAX_PANELS {
             return Err(DockError::LimitExceeded);
         }
@@ -320,7 +320,7 @@ impl<P: Clone + Eq + Hash> Layout<P> {
     /// changes, allowing the app to choose an explicit default; a floating panel whose
     /// window is gone floats at its last rect instead. A tab whose next tab is not in the
     /// anchor's group goes last. Unrelated tabs retain selection.
-    pub fn restore(&mut self, panel: P, location: &Location<P>) -> Result<(), DockError> {
+    pub(in crate) fn restore(&mut self, panel: P, location: &Location<P>) -> Result<(), DockError> {
         self.validate()?;
         if self.contains(&panel) {
             return Err(DockError::DuplicatePanel);
@@ -433,7 +433,7 @@ impl<P: Clone + Eq + Hash> Layout<P> {
 
     /// Open an absent panel as a frame at the outer edge of the docked area, taking most of it:
     /// the last resort for a panel that must stay shown, such as a protected canvas.
-    pub fn open_at_edge(&mut self, panel: P) -> Result<(), DockError> {
+    pub(in crate) fn open_at_edge(&mut self, panel: P) -> Result<(), DockError> {
         let mut proposed = self.clone();
         if self.root.is_none() {
             proposed.root = Some(Node::Tabs { panels: vec![panel], active: 0 });

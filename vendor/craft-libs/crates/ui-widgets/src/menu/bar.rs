@@ -167,14 +167,14 @@ pub struct MenuBarStyle {
 }
 
 /// A menu of the bar: its title and the body that fills the menu when it opens.
-pub struct MenuTitle<'a> {
+pub(in crate) struct MenuTitle<'a> {
     label: Label,
     body: Box<dyn FnMut(&mut Ui) + 'a>,
 }
 
 impl<'a> MenuTitle<'a> {
     /// A menu titled `label` (a `&` marks the mnemonic) whose rows `body` shows.
-    pub fn new(label: impl Into<Label>, body: impl FnMut(&mut Ui) + 'a) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, body: impl FnMut(&mut Ui) + 'a) -> Self {
         MenuTitle { label: label.into(), body: Box::new(body) }
     }
 }
@@ -182,7 +182,7 @@ impl<'a> MenuTitle<'a> {
 /// The Help menu's search: the index of the menu that starts with the field, and the commands it searches.
 #[derive(Clone, Copy)]
 #[non_exhaustive]
-pub struct MenuHelp<'a> {
+pub(in crate) struct MenuHelp<'a> {
     menu: usize,
     entries: &'a dyn Fn() -> Vec<HelpEntry>,
 }
@@ -197,7 +197,7 @@ impl<'a> MenuHelp<'a> {
     /// A search field at the top of the menu `menu` (its position among the titles) over the commands `entries`
     /// lists. The bar runs it only in a pass that shows the Help menu, so an app whose command list is costly to
     /// collect (every row of its menus) pays nothing while the menu is closed.
-    pub fn new(menu: usize, entries: &'a dyn Fn() -> Vec<HelpEntry>) -> Self {
+    pub(in crate) fn new(menu: usize, entries: &'a dyn Fn() -> Vec<HelpEntry>) -> Self {
         MenuHelp { menu, entries }
     }
 }
@@ -207,11 +207,11 @@ impl<'a> MenuHelp<'a> {
 #[non_exhaustive]
 pub struct MenuBarOutput {
     /// The bar's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// A menu of the bar is open.
-    pub open: bool,
+    pub(in crate) open: bool,
     /// The titles alone (with "…" when it shows), from the first title's reading start to the last title's end.
-    pub titles: Rect,
+    pub(in crate) titles: Rect,
 }
 
 impl Outcome for MenuBarOutput {
@@ -263,11 +263,11 @@ pub fn is_focused(ctx: &Context) -> bool {
 /// The titles a bar shows in a given room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct TitleFit {
+pub(in crate) struct TitleFit {
     /// How many titles show, from the first.
-    pub shown: usize,
+    pub(in crate) shown: usize,
     /// The rest are in an overflow menu: "…" after the shown titles, or "Menu" when none is shown.
-    pub overflow: bool,
+    pub(in crate) overflow: bool,
 }
 
 /// The titles to show in `room`, given each title's `widths` and the width of the "…" title: every title when they

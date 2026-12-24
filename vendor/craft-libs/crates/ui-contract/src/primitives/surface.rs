@@ -8,12 +8,12 @@ use egui::layers::ShapeIdx;
 use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Shape, StrokeKind, Ui, Vec2, vec2};
 
 /// The surface painter: shadow, fill, then edge.
-pub struct Surface;
+pub(in crate) struct Surface;
 
 impl Surface {
     /// The shapes of `style` over `rect`, snapped to the pixel grid: shadow, fill, edge. `fill` replaces the
     /// kind's fill (the state fill), so washes never stack. A bevel is whole physical pixels wide.
-    pub fn shapes(
+    pub(in crate) fn shapes(
         style: &SurfaceStyle,
         fill: Option<Color32>,
         rect: Rect,

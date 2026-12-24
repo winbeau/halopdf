@@ -14,19 +14,19 @@ use std::hash::Hash;
 #[non_exhaustive]
 pub struct Placing<'a, P> {
     /// The dock's sizes.
-    pub sizes: DockSizes,
+    pub(in crate) sizes: DockSizes,
     /// Each panel's spec: its limits, heights and whether it is a canvas.
-    pub spec: &'a dyn Fn(&P) -> PanelSpec,
+    pub(in crate) spec: &'a dyn Fn(&P) -> PanelSpec,
     /// The panels that always show, such as a canvas.
-    pub protected: &'a dyn Fn(&P) -> bool,
+    pub(in crate) protected: &'a dyn Fn(&P) -> bool,
     /// The panels the area hides, as the shell's visibility leaves them.
-    pub hide: HidePanels<'a>,
+    pub(in crate) hide: HidePanels<'a>,
     /// The panel whose frame the area shows maximized.
-    pub maximized: Option<&'a P>,
+    pub(in crate) maximized: Option<&'a P>,
     /// The floating window whose column the dock lays out, by its id; `None` for a dock area's docked tree.
-    pub window: Option<u64>,
+    pub(in crate) window: Option<u64>,
     /// Whether the docked columns have bars ([`DockConfig::column_bars`](super::DockConfig::column_bars)).
-    pub column_bars: bool,
+    pub(in crate) column_bars: bool,
 }
 
 impl<'a, P> Placing<'a, P> {
@@ -60,7 +60,7 @@ impl<'a, P> Placing<'a, P> {
 
 /// Runs `f` with the rules a dock area lays its docked tree out by: each panel's limits from `spec`, a dock as wide as
 /// its columns' natural widths ([`DockSizes::natural`]), and no strip on a canvas alone in its group.
-pub fn with_area_rules<P, R>(sizes: &DockSizes, spec: &dyn Fn(&P) -> PanelSpec, f: impl FnOnce(FrameRules<'_, P>) -> R) -> R {
+pub(in crate) fn with_area_rules<P, R>(sizes: &DockSizes, spec: &dyn Fn(&P) -> PanelSpec, f: impl FnOnce(FrameRules<'_, P>) -> R) -> R {
     let limits = |panel: &P| spec(panel).limits;
     let dock_width = |columns: &[Column<P>]| sizes.natural(columns, spec).iter().map(|(width, _)| *width).sum::<f32>();
     let stripless = |panel: &P| spec(panel).canvas;

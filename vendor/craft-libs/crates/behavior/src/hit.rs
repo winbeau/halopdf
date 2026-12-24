@@ -65,20 +65,8 @@ impl HitShape {
     }
 
     /// A chain of segments, closed when `closed`, hit within [`LINE_REACH`].
-    pub fn polyline(points: Vec<Pos2>, closed: bool) -> Self {
+    pub(in crate) fn polyline(points: Vec<Pos2>, closed: bool) -> Self {
         HitShape::Polyline { points, closed, reach: LINE_REACH }
-    }
-
-    /// A chain of segments, closed when `closed`, hit within `reach` points: a tool whose measured reach differs from
-    /// a line's. A negative or non-finite `reach` is [`LINE_REACH`].
-    pub fn polyline_within(points: Vec<Pos2>, closed: bool, reach: f32) -> Self {
-        let reach = if reach.is_finite() && reach >= 0.0 { reach } else { LINE_REACH };
-        HitShape::Polyline { points, closed, reach }
-    }
-
-    /// The part of `within` outside `polygon`.
-    pub fn outside_polygon(within: Rect, polygon: Vec<Pos2>) -> Self {
-        HitShape::OutsidePolygon { within, polygon }
     }
 
     /// The smallest rectangle around the shape.
@@ -268,12 +256,12 @@ pub struct Shape<O> {
     /// component's `over` parts.
     pub position: u32,
     /// The shape is in the body layer's space (a member of a transformed body), not the root's.
-    pub local: bool,
+    pub(in crate) local: bool,
     /// The least size across the hit area has, in points.
     pub min_across: f32,
     /// The named stacking order: stacked parts of one priority rank by it before the nearest centre, the higher order
     /// winning.
-    pub stacking: u32,
+    pub(in crate) stacking: u32,
     /// Whether a passed drag targets the arena root instead of the next shape.
     pub drag_to_root: bool,
 }
@@ -360,7 +348,7 @@ pub fn resolve<O: Copy>(shapes: &[Shape<O>], point: Pos2, what: ResolveFor) -> O
 }
 
 /// [`resolve`] where shapes with `local` set are tested at `to_local(point)`.
-pub fn resolve_mapped<O: Copy>(shapes: &[Shape<O>], point: Pos2, what: ResolveFor, to_local: impl Fn(Pos2) -> Pos2) -> Option<Winner<O>> {
+pub(in crate) fn resolve_mapped<O: Copy>(shapes: &[Shape<O>], point: Pos2, what: ResolveFor, to_local: impl Fn(Pos2) -> Pos2) -> Option<Winner<O>> {
     let at = |shape: &Shape<O>| if shape.local { to_local(point) } else { point };
     let distance = |shape: &Shape<O>| shape.shape.bounds().center().distance(at(shape));
     shapes

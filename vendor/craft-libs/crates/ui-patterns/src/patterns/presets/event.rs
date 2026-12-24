@@ -10,7 +10,7 @@ use egui::{Pos2, Response};
 /// only its `PresetState`.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum PresetEvent<K> {
+pub(in crate) enum PresetEvent<K> {
     /// A click or Space on a preset. Not an edit: the host sets its selection (and applies the preset); `mods` let
     /// Alt, Ctrl or Cmd choose a variant of the application.
     #[non_exhaustive]
@@ -78,12 +78,12 @@ pub enum PresetEvent<K> {
 
 impl<K> PresetEvent<K> {
     /// A click on `key` with `mods` held.
-    pub fn select(key: K, mods: Mods) -> Self {
+    pub(in crate) fn select(key: K, mods: Mods) -> Self {
         PresetEvent::Select { key, mods }
     }
 
     /// A double click on `key` with `mods` held.
-    pub fn activate(key: K, mods: Mods) -> Self {
+    pub(in crate) fn activate(key: K, mods: Mods) -> Self {
         PresetEvent::Activate { key, mods }
     }
 
@@ -98,7 +98,7 @@ impl<K> PresetEvent<K> {
     }
 
     /// `key` dropped on the drop zone at `at` with `mods` held.
-    pub fn drop_at(key: K, at: Pos2, mods: Mods) -> Self {
+    pub(in crate) fn drop_at(key: K, at: Pos2, mods: Mods) -> Self {
         PresetEvent::DropAt { key, at, mods }
     }
 }
@@ -107,19 +107,19 @@ impl<K> PresetEvent<K> {
 #[derive(Debug)]
 #[non_exhaustive]
 #[must_use = "the host applies the browser's events"]
-pub struct PresetOutput<K> {
+pub(in crate) struct PresetOutput<K> {
     /// The browser: its focus and its rect.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// What happened this frame, in order.
-    pub events: Vec<PresetEvent<K>>,
+    pub(in crate) events: Vec<PresetEvent<K>>,
     /// While a preset or group is dragged, its payload, so the host can draw its own drop highlight; `None`
     /// otherwise.
-    pub drag: Option<ListDrag<K>>,
+    pub(in crate) drag: Option<ListDrag<K>>,
 }
 
 impl<K> PresetOutput<K> {
     /// The output of a browser pass.
-    pub fn new(response: Response, events: Vec<PresetEvent<K>>, drag: Option<ListDrag<K>>) -> Self {
+    pub(in crate) fn new(response: Response, events: Vec<PresetEvent<K>>, drag: Option<ListDrag<K>>) -> Self {
         PresetOutput { response, events, drag }
     }
 }

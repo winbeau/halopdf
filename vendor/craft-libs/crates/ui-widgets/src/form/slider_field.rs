@@ -125,7 +125,7 @@ pub struct SliderField<'a> {
 #[non_exhaustive]
 pub struct SliderFieldOutput {
     /// The edit response of the value.
-    pub edit: EditResponse<f64>,
+    pub(in crate) edit: EditResponse<f64>,
     /// A value typed into the field outside the range and clamped, in the pass it committed; never for a slider drag
     /// or a step.
     pub out_of_range: Option<RangeAlert>,

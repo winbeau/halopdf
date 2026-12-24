@@ -210,8 +210,8 @@ const NAV: &[(usize, f32, Key)] = &[
 /// A binding on a key and the scope it works in.
 #[derive(Clone, Debug)]
 pub(crate) struct KeyHolder {
-    pub holder: Holder,
-    pub scope: Scope,
+    pub(in crate) holder: Holder,
+    pub(in crate) scope: Scope,
 }
 
 /// Who holds a key with given modifiers.
@@ -250,11 +250,11 @@ type Index = HashMap<Chord, Vec<KeyHolder>>;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct KeyboardState {
     /// Hidden with the header's Keyboard toggle.
-    pub hidden: bool,
+    pub(in crate) hidden: bool,
     /// The modifiers toggled on.
-    pub mods: Mods,
+    pub(in crate) mods: Mods,
     /// The key whose shortcuts are listed.
-    pub key: Option<Key>,
+    pub(in crate) key: Option<Key>,
     /// Every binding by effective chord, rebuilt when the overrides change.
     index: Option<Arc<(Overrides, Index)>>,
 }
@@ -296,11 +296,11 @@ struct CapView {
 /// What the pane reports.
 #[non_exhaustive]
 pub(crate) struct PaneOutput {
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The key clicked this pass.
-    pub key: Option<Key>,
+    pub(in crate) key: Option<Key>,
     /// The modifier cap clicked this pass.
-    pub toggled: Option<Mod>,
+    pub(in crate) toggled: Option<Mod>,
 }
 
 impl Outcome for PaneOutput {

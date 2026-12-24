@@ -14,7 +14,7 @@ use std::ops::RangeInclusive;
 /// A step of the tile size, from Cmd/Ctrl + / - / 0 or the slider's end buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum ZoomStep {
+pub(in crate) enum ZoomStep {
     /// Bigger.
     In,
     /// Smaller.
@@ -46,17 +46,17 @@ pub enum TileZoom {
 
 impl TileZoom {
     /// The zoom ladder: 0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0.
-    pub const LADDER: [f64; 11] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0];
+    pub(in crate) const LADDER: [f64; 11] = [0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0];
 
     /// A continuous zoom from the factor `min` to `max`, `step` per key press, `default` for Reset.
-    pub const fn bounded(min: f64, max: f64, step: f64, default: f64) -> Self {
+    pub(in crate) const fn bounded(min: f64, max: f64, step: f64, default: f64) -> Self {
         TileZoom::Range { min, max, step, default }
     }
 
     /// The value after `step` from `value`: the next ladder value above or below (a tolerance of 0.001, so a value
     /// between rungs goes to the next one), clamped at the ends; for `Range`, `value` plus or minus `step`, clamped;
     /// `Reset` gives the default.
-    pub fn step(&self, value: f64, step: ZoomStep) -> f64 {
+    pub(in crate) fn step(&self, value: f64, step: ZoomStep) -> f64 {
         const TOLERANCE: f64 = 0.001;
         match *self {
             TileZoom::Ladder => {

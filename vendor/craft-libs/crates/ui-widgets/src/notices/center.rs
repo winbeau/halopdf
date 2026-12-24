@@ -47,7 +47,7 @@ pub struct PostedNotice {
 
 impl PostedNotice {
     /// A notice titled `title` in the neutral tone.
-    pub fn new(title: impl Into<String>) -> Self {
+    pub(in crate) fn new(title: impl Into<String>) -> Self {
         PostedNotice {
             title: title.into(),
             lines: Vec::new(),
@@ -64,7 +64,7 @@ impl PostedNotice {
 /// Why a posted notice left the screen, for the app to act on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum NoticeEnd {
+pub(in crate) enum NoticeEnd {
     /// The user closed the notice.
     Closed(ToastId),
     /// The timeout passed.
@@ -86,11 +86,11 @@ pub enum NoticeEnd {
 /// What `NoticeCenter::show` reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct NoticeCenterOutput {
+pub(in crate) struct NoticeCenterOutput {
     /// The pattern's response; it paints nothing.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The notices that ended since the last pass.
-    pub ends: Vec<NoticeEnd>,
+    pub(in crate) ends: Vec<NoticeEnd>,
 }
 
 impl Outcome for NoticeCenterOutput {

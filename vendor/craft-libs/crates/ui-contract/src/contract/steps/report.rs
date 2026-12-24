@@ -16,20 +16,20 @@ use egui::Id;
 
 /// What step 16 reads that the pass computed before: the part declarations, the sense and the container facts.
 pub(crate) struct ReportIn<'a> {
-    pub decls: &'a Decls,
-    pub sense: Sense,
+    pub(in crate) decls: &'a Decls,
+    pub(in crate) sense: Sense,
     /// The container's `ContainerProps.live`.
-    pub live: Option<Politeness>,
+    pub(in crate) live: Option<Politeness>,
     /// The axes the container's body scrolls on.
-    pub scrolls: (bool, bool),
+    pub(in crate) scrolls: (bool, bool),
     /// The roving group the component's own stop is in.
-    pub group: Option<Id>,
+    pub(in crate) group: Option<Id>,
     /// The roving group of the component's body, which it owns: its report writes its members' places in the set.
-    pub owns: Option<Id>,
+    pub(in crate) owns: Option<Id>,
     /// The expanded state of a collapsible container, unless `Component::access` says otherwise.
-    pub expanded: Option<bool>,
+    pub(in crate) expanded: Option<bool>,
     /// The position the component reports itself, ahead of its group's and its item facts'.
-    pub position: Option<SetPosition>,
+    pub(in crate) position: Option<SetPosition>,
 }
 
 /// The bound command's hint and shortcut text, which describe and key its node.

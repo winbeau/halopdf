@@ -38,7 +38,7 @@ impl Eq for Overrides {}
 
 impl Overrides {
     /// An empty set of overrides.
-    pub const fn new() -> Overrides {
+    pub(in crate) const fn new() -> Overrides {
         Overrides { map: BTreeMap::new(), notes: Vec::new() }
     }
 
@@ -48,7 +48,7 @@ impl Overrides {
     }
 
     /// Every entry as (command key, binding texts), in key order.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &[String])> {
+    pub(in crate) fn iter(&self) -> impl Iterator<Item = (&str, &[String])> {
         self.map.iter().map(|(k, v)| (k.as_str(), v.as_slice()))
     }
 
@@ -65,7 +65,7 @@ impl Overrides {
     /// Sets an entry verbatim. `false` (and nothing stored) for a key over [`MAX_KEY`] bytes, a
     /// list over [`MAX_BINDINGS`], a text over [`MAX_BINDING_TEXT`] bytes, or a new key past
     /// [`MAX_COMMANDS`] entries.
-    pub fn insert(&mut self, key: impl Into<String>, texts: Vec<String>) -> bool {
+    pub(in crate) fn insert(&mut self, key: impl Into<String>, texts: Vec<String>) -> bool {
         let key = key.into();
         let fits = key.len() <= MAX_KEY
             && texts.len() <= MAX_BINDINGS
@@ -83,13 +83,13 @@ impl Overrides {
     }
 
     /// Removes every entry: all commands get their defaults.
-    pub fn clear(&mut self) {
+    pub(in crate) fn clear(&mut self) {
         self.map.clear();
         self.notes.clear();
     }
 
     /// What loading dropped.
-    pub fn load_notes(&self) -> &[Problem] {
+    pub(in crate) fn load_notes(&self) -> &[Problem] {
         &self.notes
     }
 
@@ -126,20 +126,16 @@ fn single(keys: &[String]) -> Option<&str> {
 /// `#[serde(with = "craft_keymap::keymap::overrides_list")]`. craft-settings merges a table key
 /// by key with what the file holds but replaces an array whole, so in a craft-settings file only
 /// this form lets a reset command (an entry removed) stay removed after saving.
-pub mod list {
-    use serde::{Deserialize, Deserializer, Serializer};
+pub(in crate) mod list {
+    use serde::Serializer;
 
     use super::{Item, Overrides};
 
     /// Writes the overrides as a list of entries (`command`, `keys`).
-    pub fn serialize<S: Serializer>(overrides: &Overrides, serializer: S) -> Result<S::Ok, S::Error> {
+    pub(in crate) fn serialize<S: Serializer>(overrides: &Overrides, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_seq(overrides.map.iter().map(|(command, keys)| Item { command, keys }))
     }
 
-    /// Reads overrides from the list form, or from the map form.
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Overrides, D::Error> {
-        Overrides::deserialize(deserializer)
-    }
 }
 
 #[derive(Serialize)]

@@ -34,20 +34,44 @@ mod windows;
 mod workspace;
 mod workspaces;
 
-pub use action::{Action, DockPlacement, Location};
-pub use edit::{first_active, node_at, tree_panels};
-pub use groups::{Column, ColumnLocation, DockEdge, Group, GroupLocation, PanelPlace, PanelState, Target};
+pub use action::Action; /*G44*/
+pub use action::DockPlacement; /*G44*/
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub use action::Location; /*G44*/
+ /*G45*/
+pub use edit::node_at; /*G45*/
+ /*G45*/
+pub use groups::Column; /*G46*/
+ /*G46*/
+pub use groups::DockEdge; /*G46*/
+pub use groups::Group; /*G46*/
+ /*G46*/
+pub use groups::PanelPlace; /*G46*/
+pub use groups::PanelState; /*G46*/
+pub use groups::Target; /*G46*/
 pub use layout::Layout;
-pub use limits::{MAX_DEPTH, MAX_PANELS};
-pub use node::{Floating, Node, StackEntry};
-pub use policy::{DockError, Permissions};
+pub(in crate) use limits::MAX_DEPTH; /*G47*/
+ /*G47*/
+pub use node::Floating; /*G48*/
+pub use node::Node; /*G48*/
+ /*G48*/
+pub use policy::DockError; /*G49*/
+pub use policy::Permissions; /*G49*/
 pub use split::SplitSize;
-pub use zones::{SIDE_ZONE_DEPTH_SHARE, SIDE_ZONE_FRACTION, ZoneSize, zones};
+pub use zones::SIDE_ZONE_DEPTH_SHARE; /*G50*/
+pub use zones::SIDE_ZONE_FRACTION; /*G50*/
+pub use zones::ZoneSize; /*G50*/
+pub use zones::zones; /*G50*/
 
-pub use arrange::{Arrangement, arrange_rects};
-pub use windows::{DocumentGroup, DocumentWindows};
+pub use arrange::Arrangement; /*G51*/
+pub use arrange::arrange_rects; /*G51*/
+ /*G52*/
+pub use windows::DocumentWindows; /*G52*/
 pub use workspace::Workspace;
-pub use workspaces::{NamedWorkspace, WorkspaceChrome, WorkspaceError, WorkspaceKeeps, WorkspaceSet};
+ /*G53*/
+ /*G53*/
+ /*G53*/
+ /*G53*/
+ /*G53*/
 
 /// The side of a group a dropped panel docks on, in reading order: `Start` is the left half in a left-to-right
 /// window and the right half in a right-to-left one. Saved layouts and actions written with the physical names
@@ -71,7 +95,7 @@ pub enum DockSide {
 
 impl DockSide {
     /// The axis the side splits along; `None` for `Center`.
-    pub const fn axis(self) -> Option<Axis> {
+    pub(in crate) const fn axis(self) -> Option<Axis> {
         match self {
             DockSide::Start | DockSide::End => Some(Axis::X),
             DockSide::Top | DockSide::Bottom => Some(Axis::Y),

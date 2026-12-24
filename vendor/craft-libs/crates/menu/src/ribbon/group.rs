@@ -40,7 +40,7 @@ const FIRST_STEPS: [GroupLevel; 5] = [GroupLevel::Full, GroupLevel::Compact, Gro
 /// A group of the ribbon: a title, an icon for its collapsed form, and an optional launcher. Each
 /// group sets its `GroupLevel` for its content; groups are access nodes (role group, named by
 /// their title), and a collapsed group opens a popover.
-pub struct RibbonGroup<'a> {
+pub(in crate) struct RibbonGroup<'a> {
     /// The group's identity: it keeps levels apart where titles repeat.
     key: u64,
     title: Label,
@@ -52,19 +52,19 @@ pub struct RibbonGroup<'a> {
 
 impl<'a> RibbonGroup<'a> {
     /// A group identified by `key`, titled `title`, with `icon` on its collapsed button.
-    pub fn new(key: impl Hash, title: impl Into<Label>, icon: IconSpec<'a>) -> Self {
+    pub(in crate) fn new(key: impl Hash, title: impl Into<Label>, icon: IconSpec<'a>) -> Self {
         RibbonGroup { key: key_salt(&key), title: title.into(), icon, launcher: None, first: false }
     }
 
     /// The command of the group's dialog launcher.
-    pub fn launcher(mut self, command: impl Into<CommandRef>) -> Self {
+    pub(in crate) fn launcher(mut self, command: impl Into<CommandRef>) -> Self {
         self.launcher = Some(command.into());
         self
     }
 
     /// Shrinks and collapses this group before any other group of the row gives way: a gallery, whose tiles are samples
     /// of what its drop-down holds.
-    pub fn first_to_shrink(mut self) -> Self {
+    pub(in crate) fn first_to_shrink(mut self) -> Self {
         self.first = true;
         self
     }
@@ -248,7 +248,7 @@ impl RibbonRow<'_> {
     /// once, at its kept level. In a kept row ([`Ribbon::show_kept`](super::Ribbon::show_kept)) a level is measured once
     /// for the row's tab and state, whatever its room. So `add` must be free of side effects in a measuring run, as every row body is: it
     /// reads the outputs of the controls it shows, and the framework reports those in the real run only.
-    pub fn group(&mut self, group: RibbonGroup<'_>, mut add: impl FnMut(&mut Ui)) -> &mut Self {
+    pub(in crate) fn group(&mut self, group: RibbonGroup<'_>, mut add: impl FnMut(&mut Ui)) -> &mut Self {
         let id = self.base.with(("ribbon.group", group.key));
         let mut shown = None;
         let separator_inset = craft_ui::contract::Gap::Stack.points(self.ui);
@@ -304,7 +304,7 @@ impl RibbonRow<'_> {
 /// buttons' own pitch (about 20 points), icon and label each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum SmallRows {
+pub(in crate) enum SmallRows {
     /// Two rows, a stack gap apart.
     Two,
     /// Three rows, touching.
@@ -314,7 +314,7 @@ pub enum SmallRows {
 /// Shows `add`'s small buttons as one column of a ribbon group, `rows` of them, in the middle of the row's height: the
 /// gap between them gives the row pitch (`SmallRows`). The column holds no node of its own. `add` may run twice in a
 /// pass (measuring, then showing), as a stack's body does.
-pub fn small_rows(ui: &mut Ui, rows: SmallRows, mut add: impl FnMut(&mut Ui)) {
+pub(in crate) fn small_rows(ui: &mut Ui, rows: SmallRows, mut add: impl FnMut(&mut Ui)) {
     let gap = match rows {
         SmallRows::Two => Gap::Stack,
         SmallRows::Three => Gap::None,

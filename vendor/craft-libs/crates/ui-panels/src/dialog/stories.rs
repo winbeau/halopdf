@@ -17,7 +17,7 @@ use egui::Ui;
 
 /// What the story dialogs hold: two check boxes whose values the story keeps between passes.
 #[doc(hidden)]
-pub fn body(ui: &mut Ui, checks: &mut [bool; 2]) {
+pub(in crate) fn body(ui: &mut Ui, checks: &mut [bool; 2]) {
     let [snap, rulers] = checks;
     Checkbox::new(Bind::bound(snap)).label("Snap to grid").show(ui);
     Checkbox::new(Bind::bound(rulers)).label("Show rulers").show(ui);
@@ -29,13 +29,13 @@ pub fn body(ui: &mut Ui, checks: &mut [bool; 2]) {
 /// `open` reads; when they change, `open()` replaces the open dialog, so a knob reaches the dialog on screen. The
 /// story reports the open dialog's [`story_facts`](StackDialog::story_facts).
 #[doc(hidden)]
-pub fn hosted<D: StackDialog, K: PartialEq + 'static>(ui: &mut Ui, data: &mut StoryData, knobs: K, open: impl FnOnce() -> D) -> StoryOutput {
+pub(in crate) fn hosted<D: StackDialog, K: PartialEq + 'static>(ui: &mut Ui, data: &mut StoryData, knobs: K, open: impl FnOnce() -> D) -> StoryOutput {
     hosted_with(ui, data, knobs, open, |_| {})
 }
 
 /// [`hosted`], with `pass` answering what the open dialog asked for (a preview, a path) before the host runs it.
 #[doc(hidden)]
-pub fn hosted_with<D: StackDialog, K: PartialEq + 'static>(
+pub(in crate) fn hosted_with<D: StackDialog, K: PartialEq + 'static>(
     ui: &mut Ui,
     data: &mut StoryData,
     knobs: K,
@@ -86,7 +86,7 @@ fn opener<'d>(ui: &mut Ui, data: &'d mut StoryData, label: &'static str) -> &'d 
 /// The drive of the shells with a close action: the opener's click where there is one, then a click on the close
 /// action.
 #[doc(hidden)]
-pub fn close_box(fixture: &mut Fixture) {
+pub(in crate) fn close_box(fixture: &mut Fixture) {
     if let Some(open) = fixture.by_label(GRID_OPTIONS) {
         fixture.click(&open);
         fixture.settle();
@@ -273,7 +273,7 @@ fn dialog_frame_with_footer(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 
 /// The drive of the overlay story: the opener's click.
 #[doc(hidden)]
-pub fn open_export(fixture: &mut Fixture) {
+pub(in crate) fn open_export(fixture: &mut Fixture) {
     if let Some(open) = fixture.by_label(EXPORT) {
         fixture.click(&open);
     }

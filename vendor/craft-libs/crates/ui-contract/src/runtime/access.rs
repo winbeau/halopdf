@@ -14,15 +14,13 @@ pub(crate) mod text;
 use crate::runtime::egui::access::{self as adapter, NodeRole, RunLink};
 use crate::runtime::env::Label;
 use craft_behavior::PartRef;
-use craft_theme::{Flags, Srgba, variant::Tone};
+use craft_theme::{Flags, Srgba};
 use egui::Id;
 use std::ops::RangeInclusive;
 
-pub use crate::runtime::egui::access::bounds;
+pub(in crate) use crate::runtime::egui::access::bounds;
 #[doc(hidden)]
 pub use emit::SubDecl;
-#[doc(hidden)]
-pub use emit::layer_root;
 #[doc(hidden)]
 pub use emit::report_sub;
 #[doc(hidden)]
@@ -30,7 +28,8 @@ pub use emit::sub_node_id;
 pub(crate) use emit::{FaceFacts, Own, PopupShown, hide_exiting_content, report, report_layer, report_modal};
 pub use live::announce;
 pub(crate) use live::{begin_pass as begin_live_pass, end_pass as end_live_pass};
-pub use scope::{FieldLabel, FieldLabelRole};
+pub(in crate) use scope::FieldLabel; /*G52*/
+ /*G52*/
 
 /// Makes `parent` the node `id` attaches to. Call it before the node of `id` is created.
 pub(crate) fn register_parent(ctx: &egui::Context, id: Id, parent: Id) {
@@ -83,13 +82,6 @@ pub enum Role {
 }
 
 impl Role {
-    /// The role of a message of `tone`: status for the neutral tones, alert for a warning or a failure.
-    pub const fn of_tone(tone: Tone) -> Role {
-        match tone {
-            Tone::Warn | Tone::Bad => Role::ALERT,
-            _ => Role::STATUS,
-        }
-    }
 
     /// The cursor over an enabled component of this role: the pointing hand over a link and over a control that picks
     /// or flips a value on a click (a check box, radio button, switch or colour well); none for the rest.
@@ -123,16 +115,16 @@ pub enum Name {
 #[non_exhaustive]
 pub struct Numeric {
     /// The value, `None` while it has none (a mixed selection).
-    pub value: Option<f64>,
+    pub(in crate) value: Option<f64>,
     /// The range; a slider needs a finite one.
-    pub range: RangeInclusive<f64>,
+    pub(in crate) range: RangeInclusive<f64>,
     /// The step of an increment or decrement; it declares each action that can move the value: Increment below the
     /// range's end and Decrement above its start, or both when the value wraps or is mixed.
-    pub step: Option<f64>,
+    pub(in crate) step: Option<f64>,
     /// Whether a step past one end of the range continues from the other.
-    pub wraps: bool,
+    pub(in crate) wraps: bool,
     /// The value as the component words it ("40.0", "50 %"); assistive technology reads it in place of the number.
-    pub text: Option<String>,
+    pub(in crate) text: Option<String>,
 }
 
 impl Numeric {
@@ -173,13 +165,13 @@ impl Numeric {
 #[non_exhaustive]
 pub struct SetPosition {
     /// The zero-based index.
-    pub index: usize,
+    pub(in crate) index: usize,
     /// The number of items, when known.
-    pub size: Option<usize>,
+    pub(in crate) size: Option<usize>,
     /// The depth in a tree.
-    pub level: Option<usize>,
+    pub(in crate) level: Option<usize>,
     /// The number of columns, when the item is a row of a grid.
-    pub columns: Option<usize>,
+    pub(in crate) columns: Option<usize>,
 }
 
 impl SetPosition {
@@ -204,7 +196,7 @@ impl SetPosition {
 
     /// At depth `level`.
     #[must_use]
-    pub const fn level(mut self, level: usize) -> Self {
+    pub(in crate) const fn level(mut self, level: usize) -> Self {
         self.level = Some(level);
         self
     }
@@ -215,13 +207,13 @@ impl SetPosition {
 #[non_exhaustive]
 pub struct GridPlace {
     /// The zero-based row.
-    pub row_index: Option<usize>,
+    pub(in crate) row_index: Option<usize>,
     /// The number of rows.
-    pub row_count: Option<usize>,
+    pub(in crate) row_count: Option<usize>,
     /// The zero-based column.
     pub column_index: Option<usize>,
     /// The number of columns.
-    pub column_count: Option<usize>,
+    pub(in crate) column_count: Option<usize>,
 }
 
 impl GridPlace {
@@ -273,10 +265,10 @@ pub enum PopupKind {
 /// Nodes a node relates to, by id.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Relations {
-    pub labelled_by: Vec<Id>,
-    pub described_by: Vec<Id>,
-    pub controls: Vec<Id>,
-    pub flow_to: Vec<Id>,
+    pub(in crate) labelled_by: Vec<Id>,
+    pub(in crate) described_by: Vec<Id>,
+    pub(in crate) controls: Vec<Id>,
+    pub(in crate) flow_to: Vec<Id>,
 }
 
 /// The facts a component adds to its AccessKit node: what the pipeline cannot derive from the label, the flags
@@ -331,7 +323,7 @@ impl Access {
     }
 
     /// The hint text of an empty input.
-    pub fn placeholder(&mut self, text: impl Into<String>) -> &mut Self {
+    pub(in crate) fn placeholder(&mut self, text: impl Into<String>) -> &mut Self {
         self.placeholder = Some(text.into());
         self
     }
@@ -385,7 +377,7 @@ impl Access {
     }
 
     /// The input must be filled in.
-    pub fn required(&mut self, on: bool) -> &mut Self {
+    pub(in crate) fn required(&mut self, on: bool) -> &mut Self {
         self.required = on;
         self
     }
@@ -416,28 +408,9 @@ impl Access {
         self
     }
 
-    /// The node `id` names this one. Targets are `cx.key(..)` ids; one shown in a later frame follows the
-    /// one-frame rule.
-    pub fn labelled_by(&mut self, id: Id) -> &mut Self {
-        self.relations.labelled_by.push(id);
-        self
-    }
-
-    /// The node `id` describes this one.
-    pub fn described_by(&mut self, id: Id) -> &mut Self {
-        self.relations.described_by.push(id);
-        self
-    }
-
     /// This node controls the node `id` (the popup of an open combo box).
     pub fn controls(&mut self, id: Id) -> &mut Self {
         self.relations.controls.push(id);
-        self
-    }
-
-    /// Reading continues at the node `id`.
-    pub fn flow_to(&mut self, id: Id) -> &mut Self {
-        self.relations.flow_to.push(id);
         self
     }
 
@@ -470,16 +443,11 @@ impl Access {
 
     /// The text selection of the component's own text, from `anchor` to `focus`: each end is a text-run sub-node
     /// ([`SubNode::text_run`]) of this component and a character index in the run.
-    pub fn text_selection(&mut self, anchor: (PartRef, usize), focus: (PartRef, usize)) -> &mut Self {
+    pub(in crate) fn text_selection(&mut self, anchor: (PartRef, usize), focus: (PartRef, usize)) -> &mut Self {
         self.text_selection = Some((TextEnd { part: anchor.0, character: anchor.1 }, TextEnd { part: focus.0, character: focus.1 }));
         self
     }
 
-    /// An action the component serves itself; it arrives through `cx.intents().take_access()`.
-    pub fn custom_action(&mut self, id: i32, label: Label) -> &mut Self {
-        self.custom_actions.push((id, label));
-        self
-    }
 }
 
 /// One end of a text selection: a text-run sub-node and a character index in it.
@@ -523,7 +491,7 @@ pub struct SubNode {
     /// The indexes of a cell.
     pub grid: GridPlace,
     /// The heading level or tree depth.
-    pub level: Option<usize>,
+    pub(in crate) level: Option<usize>,
     pub(crate) sort: Option<bool>,
     /// The column header sorts when activated: the node declares a sort direction even while the column is unsorted.
     pub(crate) sortable: bool,
@@ -590,16 +558,8 @@ impl SubNode {
     /// edge in `positions` and its advance in `widths` (one per character), `rtl` for a right-to-left run. The node
     /// is a `TextRun` whatever role it was given, takes its [`bounds`](Self::bounds) as the line's rectangle, and is
     /// a valid end of [`Access::text_selection`].
-    pub fn text_run(&mut self, text: impl Into<String>, positions: Vec<f32>, widths: Vec<f32>, rtl: bool) -> &mut Self {
+    pub(in crate) fn text_run(&mut self, text: impl Into<String>, positions: Vec<f32>, widths: Vec<f32>, rtl: bool) -> &mut Self {
         self.run = Some(RunFacts { text: text.into(), positions, widths, rtl });
-        self
-    }
-
-    /// Marks characters `chars` of a [text run](Self::text_run) as a link to `target`: the run node gets a `Link`
-    /// child named by those characters, bounded by their extent on the line. Indices count characters, as
-    /// `positions` and `widths` do. A link on a node that is not a run is not emitted.
-    pub fn run_link(&mut self, chars: std::ops::Range<usize>, target: impl Into<String>) -> &mut Self {
-        self.run_links.push(RunLink { chars, target: target.into() });
         self
     }
 
@@ -639,14 +599,14 @@ impl SubNode {
     /// The key that activates the sub-node, as the access tree lists it (`Access::shortcut` for the component's own
     /// node): a header cell that opens its menu with Alt+Down says `"Alt+Down"`. The key acts through the
     /// component's key use, which delivers it to the focused part.
-    pub fn shortcut(&mut self, text: impl Into<String>) -> &mut Self {
+    pub(in crate) fn shortcut(&mut self, text: impl Into<String>) -> &mut Self {
         self.shortcut = Some(text.into());
         self
     }
 
     /// The address a link sub-node goes to (`Access::url` for the component's own node): a hyperlink a content
     /// painter describes.
-    pub fn url(&mut self, url: impl Into<String>) -> &mut Self {
+    pub(in crate) fn url(&mut self, url: impl Into<String>) -> &mut Self {
         self.url = Some(url.into());
         self
     }
@@ -675,9 +635,4 @@ impl SubNode {
         self
     }
 
-    /// An action the component serves itself, targeted at this sub-node.
-    pub fn custom_action(&mut self, id: i32, label: Label) -> &mut Self {
-        self.custom_actions.push((id, label));
-        self
-    }
 }

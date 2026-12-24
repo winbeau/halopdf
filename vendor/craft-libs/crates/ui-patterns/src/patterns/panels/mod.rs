@@ -6,19 +6,27 @@ mod words;
 // Inspector.
 pub(crate) mod inspector;
 
-pub use inspector::Inspector;
+pub(in crate) use inspector::Inspector;
 
 // History and modifier keys.
 pub(crate) mod history;
 pub(crate) mod modifier_keys;
 
-pub use history::{HistoryEvent, HistoryFooter, HistoryKey, HistoryPanel, HistoryPanelOutput, HistoryRow};
-pub use modifier_keys::ModifierKeysPanel;
+ /*G9*/
+ /*G9*/
+ /*G9*/
+ /*G9*/
+ /*G9*/
+ /*G9*/
 
 // CommandPalette and Tour.
 pub(crate) mod palette;
 pub(crate) mod tour;
 
-pub use palette::{CommandPalette, PaletteFace, PaletteOutput};
-pub use tour::{Tour, TourEvent, TourOutput, TourStep};
-pub use words::PanelWords;
+pub(in crate) use palette::CommandPalette; /*G10*/
+ /*G10*/
+ /*G10*/
+pub(in crate) use tour::Tour; /*G11*/
+ /*G11*/
+ /*G11*/
+ /*G11*/

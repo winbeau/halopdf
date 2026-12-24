@@ -45,7 +45,7 @@ const EMPTY_ICON_IN_LARGE: f32 = 1.5;
 /// The icon of a notice.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub enum NoticeIcon<'a> {
+pub(in crate) enum NoticeIcon<'a> {
     /// The tone's icon; the neutral tone has none.
     #[default]
     Tone,
@@ -58,7 +58,7 @@ pub enum NoticeIcon<'a> {
 /// An action of a notice: a label, or a command that supplies it and runs when the action is taken.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct NoticeAction {
+pub(in crate) struct NoticeAction {
     label: Label,
     command: Option<CommandRef>,
     default: bool,
@@ -66,7 +66,7 @@ pub struct NoticeAction {
 
 impl NoticeAction {
     /// An action named `label`; the notice reports it as `NoticeOutput.action`.
-    pub fn new(label: impl Into<Label>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>) -> Self {
         NoticeAction { label: label.into(), command: None, default: false }
     }
 
@@ -78,7 +78,7 @@ impl NoticeAction {
     /// Makes this the notice's default action: a layer with `Initial::Default` focuses it when it opens, so Enter
     /// takes it. When several actions are marked, the last one is the default.
     #[must_use]
-    pub fn default_action(mut self) -> Self {
+    pub(in crate) fn default_action(mut self) -> Self {
         self.default = true;
         self
     }
@@ -91,9 +91,9 @@ pub struct NoticeOutput {
     /// The notice's response; its hover tells a toast host to hold the timer.
     pub response: Response,
     /// The index of the action taken this pass.
-    pub action: Option<usize>,
+    pub(in crate) action: Option<usize>,
     /// The dismiss button was pressed this pass.
-    pub dismissed: bool,
+    pub(in crate) dismissed: bool,
 }
 
 impl Outcome for NoticeOutput {
@@ -306,7 +306,7 @@ impl<'a> Notice<'a> {
 
     /// Adds an action after the message, in reading order.
     #[must_use]
-    pub fn action(mut self, action: NoticeAction) -> Self {
+    pub(in crate) fn action(mut self, action: NoticeAction) -> Self {
         self.actions.push(action);
         self
     }

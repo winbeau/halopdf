@@ -10,24 +10,6 @@ use egui::Pos2;
 use serde_json::Value;
 use std::path::PathBuf;
 
-/// A request to render a preview of `options`, numbered so the host's answer can be matched to the settings it was
-/// rendered for: an answer with an older `revision` than the dialog's latest request is stale.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct PreviewRequest<O> {
-    /// The request's number; it grows with every change of `options`.
-    pub revision: u64,
-    /// The settings to render with.
-    pub options: O,
-}
-
-impl<O> PreviewRequest<O> {
-    /// A request numbered `revision` for `options`.
-    pub fn new(revision: u64, options: O) -> Self {
-        Self { revision, options }
-    }
-}
-
 /// The requests of parameter rows that the host answers: the colour picker, the file dialog, the eyedropper and a
 /// folder listing, the click on a dialog's preview picture (an eyedropper there samples it), a step of its preview
 /// pager, a footer or row button that keeps the dialog open (one action channel: footer and row ids share one
@@ -36,7 +18,7 @@ impl<O> PreviewRequest<O> {
 /// replaces it. It also keeps the colours a child picker previews in the dialog's colour rows
 /// ([`preview_color`](HostRequests::preview_color)).
 #[derive(Clone, Debug, Default)]
-pub struct HostRequests {
+pub(in crate) struct HostRequests {
     color: Option<ColorRequest>,
     path: Option<PathRequest>,
     eyedropper: Option<EyedropperRequest>,
@@ -53,12 +35,12 @@ pub struct HostRequests {
 
 impl HostRequests {
     /// No request.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         Self::default()
     }
 
     /// Moves the requests of `rows` in, leaving the rows' fields empty.
-    pub fn absorb(&mut self, rows: &mut ParamRowsOutput) {
+    pub(in crate) fn absorb(&mut self, rows: &mut ParamRowsOutput) {
         if let Some(request) = rows.pick_color.take() {
             self.request_color(request);
         }
@@ -78,64 +60,54 @@ impl HostRequests {
     }
 
     /// Files a colour request; it replaces one not taken yet.
-    pub fn request_color(&mut self, request: ColorRequest) {
+    pub(in crate) fn request_color(&mut self, request: ColorRequest) {
         self.color = Some(request);
     }
 
     /// Files a Browse request; it replaces one not taken yet.
-    pub fn request_path(&mut self, request: PathRequest) {
+    pub(in crate) fn request_path(&mut self, request: PathRequest) {
         self.path = Some(request);
     }
 
     /// Files an eyedropper request; it replaces one not taken yet.
-    pub fn request_eyedropper(&mut self, request: EyedropperRequest) {
+    pub(in crate) fn request_eyedropper(&mut self, request: EyedropperRequest) {
         self.eyedropper = Some(request);
     }
 
     /// Files a click on the preview picture at `point`, in the picture's units; it replaces one not taken yet.
-    pub fn request_preview_click(&mut self, point: Pos2) {
+    pub(in crate) fn request_preview_click(&mut self, point: Pos2) {
         self.preview_click = Some(point);
     }
 
     /// The colour parameter whose button was pressed, once.
-    pub fn take_color(&mut self) -> Option<ColorRequest> {
+    pub(in crate) fn take_color(&mut self) -> Option<ColorRequest> {
         self.color.take()
     }
 
     /// The Browse button that was pressed, once.
-    pub fn take_path(&mut self) -> Option<PathRequest> {
+    pub(in crate) fn take_path(&mut self) -> Option<PathRequest> {
         self.path.take()
     }
 
-    /// The eyedropper toggle that was pressed, once.
-    pub fn take_eyedropper(&mut self) -> Option<EyedropperRequest> {
-        self.eyedropper.take()
-    }
-
     /// The preview picture's point the last click landed on, once.
-    pub fn take_preview_click(&mut self) -> Option<Pos2> {
+    pub(in crate) fn take_preview_click(&mut self) -> Option<Pos2> {
         self.preview_click.take()
     }
 
     /// Answers the colour request `key` with `color`: the dialog writes it into its values in its next pass.
-    pub fn answer_color(&mut self, key: impl Into<String>, color: Srgba) {
+    pub(in crate) fn answer_color(&mut self, key: impl Into<String>, color: Srgba) {
         self.color = None;
         self.answers.push(HostAnswer::Color { key: key.into(), color });
     }
 
     /// Answers the Browse request `key` with `path`: the dialog writes it into its values in its next pass.
-    pub fn answer_path(&mut self, key: impl Into<String>, path: PathBuf) {
+    pub(in crate) fn answer_path(&mut self, key: impl Into<String>, path: PathBuf) {
         self.path = None;
         self.answers.push(HostAnswer::Path { key: key.into(), path });
     }
 
-    /// Answers the eyedropper request `key` with the sampled `color`.
-    pub fn answer_eyedropper(&mut self, key: impl Into<String>, color: Srgba) {
-        self.answers.push(HostAnswer::Eyedropper { key: key.into(), color });
-    }
-
     /// The answers the host gave since the last call, in order, for the dialog to apply.
-    pub fn take_answers(&mut self) -> Vec<HostAnswer> {
+    pub(in crate) fn take_answers(&mut self) -> Vec<HostAnswer> {
         std::mem::take(&mut self.answers)
     }
 
@@ -157,17 +129,17 @@ impl HostRequests {
     }
 
     /// Files the id of a footer or row button the user pressed; it replaces one not taken yet.
-    pub fn request_action(&mut self, id: String) {
+    pub(in crate) fn request_action(&mut self, id: String) {
         self.action = Some(id);
     }
 
     /// The id of the footer or row button that was pressed, once.
-    pub fn take_action(&mut self) -> Option<String> {
+    pub(in crate) fn take_action(&mut self) -> Option<String> {
         self.action.take()
     }
 
     /// Files the keys of rows an edit changed; a key not taken yet is kept once.
-    pub fn request_edited(&mut self, keys: impl IntoIterator<Item = String>) {
+    pub(in crate) fn request_edited(&mut self, keys: impl IntoIterator<Item = String>) {
         for key in keys {
             if !self.edited.contains(&key) {
                 self.edited.push(key);
@@ -179,7 +151,7 @@ impl HostRequests {
     /// ([`set_param_field`](super::set_param_field)) over `params`, and files what an edit in the row files: the rows
     /// it changed as edited, and the listing of a files row's new folder. A hosted dialog's `set_json_field` goes
     /// through here, so its host reads the set as the user's edit and does not write its own value over it.
-    pub fn set_field(&mut self, params: &[Param], fields: &mut DialogFields, field: &str, value: Value) -> Result<(), String> {
+    pub(in crate) fn set_field(&mut self, params: &[Param], fields: &mut DialogFields, field: &str, value: Value) -> Result<(), String> {
         let before = fields.clone();
         super::set_param_field(params, fields, field, value)?;
         for param in params.iter().filter(|param| matches!(param.kind, ParamKind::Files { .. })) {
@@ -192,34 +164,23 @@ impl HostRequests {
     }
 
     /// The row keys an edit changed since the last take.
-    pub fn take_edited(&mut self) -> Vec<String> {
+    pub(in crate) fn take_edited(&mut self) -> Vec<String> {
         std::mem::take(&mut self.edited)
     }
 
     /// Files a step of the preview pager; it replaces one not taken yet.
-    pub fn request_preview_step(&mut self, step: PagerStep) {
+    pub(in crate) fn request_preview_step(&mut self, step: PagerStep) {
         self.preview_step = Some(step);
     }
 
     /// The step of the preview pager, once.
-    pub fn take_preview_step(&mut self) -> Option<PagerStep> {
+    pub(in crate) fn take_preview_step(&mut self) -> Option<PagerStep> {
         self.preview_step.take()
     }
 
     /// Files a request for the files of a folder; it replaces one not taken yet.
-    pub fn request_listing(&mut self, request: ListingRequest) {
+    pub(in crate) fn request_listing(&mut self, request: ListingRequest) {
         self.listing = Some(request);
-    }
-
-    /// The folder listing that was requested, once.
-    pub fn take_listing(&mut self) -> Option<ListingRequest> {
-        self.listing.take()
-    }
-
-    /// Answers the listing request `key` with the `files` of its folder: the dialog applies them in its next pass.
-    pub fn answer_listing(&mut self, key: impl Into<String>, files: Vec<PathBuf>) {
-        self.listing = None;
-        self.answers.push(HostAnswer::Listing { key: key.into(), files });
     }
 
     /// Shows `color` as the live preview of the colour row `key` while it is picked; `None` ends the preview. A newer
@@ -234,17 +195,12 @@ impl HostRequests {
 
     /// The colours child pickers preview, by colour row key: the dialog draws each in its row in place of the row's
     /// value, and writes none of them into its values.
-    pub fn previewed_colors(&self) -> &[(String, Srgba)] {
+    pub(in crate) fn previewed_colors(&self) -> &[(String, Srgba)] {
         &self.previews
     }
 
-    /// Drops the colour request not taken yet (the picker was cancelled).
-    pub fn cancel_color(&mut self) {
-        self.color = None;
-    }
-
     /// Drops the eyedropper request not taken yet.
-    pub fn cancel_eyedropper(&mut self) {
+    pub(in crate) fn cancel_eyedropper(&mut self) {
         self.eyedropper = None;
     }
 

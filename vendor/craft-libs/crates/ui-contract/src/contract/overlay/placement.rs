@@ -87,7 +87,7 @@ fn stored_opening(ctx: &Context, id: Id) -> Option<Opening> {
 /// root's, lets popups take the whole safe rect.
 #[derive(Clone, Copy, Debug, Default, PartialEq, crate::contract::MemoProps)]
 #[non_exhaustive]
-pub struct PopupRegion(pub Option<Rect>);
+pub(in crate) struct PopupRegion(pub(in crate) Option<Rect>);
 
 impl crate::runtime::env::EnvValue for PopupRegion {
     fn root() -> Self {

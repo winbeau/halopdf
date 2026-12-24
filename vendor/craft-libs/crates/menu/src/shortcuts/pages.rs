@@ -31,7 +31,7 @@ impl Area {
     /// menu path in a top menu), Panel Menus (commands whose home scope is a panel) and Tools
     /// ([`craft_keymap::CommandKind::Tool`]). With [`super::Options::area_tabs`] off they are the Show
     /// dropdown's entries, as Photoshop's dropdown.
-    pub fn photoshop() -> Vec<Area> {
+    pub(in crate) fn photoshop() -> Vec<Area> {
         vec![
             Area::new("photoshop.menus", "Application Menus", application_menus),
             Area::new("photoshop.panels", "Panel Menus", panel_menus),
@@ -45,19 +45,19 @@ impl Area {
 /// OK and Cancel apply to every tab, so the body edits the app's own draft and the app commits
 /// it on [`super::Outcome::Ok`].
 #[non_exhaustive]
-pub struct DialogTab<'a> {
+pub(in crate) struct DialogTab<'a> {
     /// The automation id (`menus`, `toolbar`).
-    pub id: &'static str,
+    pub(in crate) id: &'static str,
     /// The tab's label, translated by the app.
-    pub label: String,
+    pub(in crate) label: String,
     /// Draws the tab's body in the dialog's body; returns true when it changed something
     /// (the dialog then reports [`super::Outcome::Changed`]).
-    pub body: Box<dyn FnMut(&mut egui::Ui) -> bool + 'a>,
+    pub(in crate) body: Box<dyn FnMut(&mut egui::Ui) -> bool + 'a>,
 }
 
 impl<'a> DialogTab<'a> {
     /// A tab with the automation id `id`, the translated `label` and the body `body`.
-    pub fn new(id: &'static str, label: impl Into<String>, body: impl FnMut(&mut egui::Ui) -> bool + 'a) -> Self {
+    pub(in crate) fn new(id: &'static str, label: impl Into<String>, body: impl FnMut(&mut egui::Ui) -> bool + 'a) -> Self {
         DialogTab { id, label: label.into(), body: Box::new(body) }
     }
 }
@@ -96,7 +96,7 @@ impl<'a> ShortcutsDialog<'a> {
     /// The app's tabs after Keyboard Shortcuts, in this order. The selected tab is kept in the
     /// [`DialogState`]; Ctrl+Tab and Ctrl+Shift+Tab move between tabs (Ctrl+Page Down/Up on
     /// Windows and Linux too).
-    pub fn tabs(mut self, tabs: &'a mut [DialogTab<'_>]) -> Self {
+    pub(in crate) fn tabs(mut self, tabs: &'a mut [DialogTab<'_>]) -> Self {
         self.tabs = if tabs.is_empty() { None } else { Some(Box::new(Tabs(tabs))) };
         self
     }
@@ -107,36 +107,36 @@ impl<'a> ShortcutsDialog<'a> {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct DialogSnapshot {
+pub(in crate) struct DialogSnapshot {
     /// The tab shown: `shortcuts` or an app tab's id.
-    pub tab: String,
+    pub(in crate) tab: String,
     /// The Show entry or Shortcuts For area.
-    pub area: String,
+    pub(in crate) area: String,
     /// The search text.
-    pub query: String,
+    pub(in crate) query: String,
     /// The command selected in the table, if any.
-    pub selected: Option<CommandRef>,
+    pub(in crate) selected: Option<CommandRef>,
     /// Commands whose bindings differ from the defaults, with their binding texts.
-    pub overrides: Vec<(CommandRef, Vec<String>)>,
+    pub(in crate) overrides: Vec<(CommandRef, Vec<String>)>,
     /// The conflict bar's chord and the commands holding it, while it shows.
-    pub conflict: Option<(String, Vec<CommandRef>)>,
+    pub(in crate) conflict: Option<(String, Vec<CommandRef>)>,
     /// Whether a chord is being recorded, and the command it is for.
-    pub recording: Option<CommandRef>,
+    pub(in crate) recording: Option<CommandRef>,
     /// The active set's name, with sets.
-    pub set: Option<String>,
+    pub(in crate) set: Option<String>,
     /// Whether there is an edit to undo.
-    pub can_undo: bool,
+    pub(in crate) can_undo: bool,
     /// The chord in the New Shortcut field, as canonical text, while there is one.
-    pub pressed: Option<String>,
+    pub(in crate) pressed: Option<String>,
     /// The commands that hold the pressed chord now.
-    pub holders: Vec<CommandRef>,
+    pub(in crate) holders: Vec<CommandRef>,
     /// The selected command's keys as canonical text, as `remove` names them.
-    pub keys: Vec<String>,
+    pub(in crate) keys: Vec<String>,
 }
 
 impl DialogState {
     /// The state as [`DialogSnapshot`]; `None` before the dialog's first frame.
-    pub fn snapshot(&self, keymap: &Keymap) -> Option<DialogSnapshot> {
+    pub(in crate) fn snapshot(&self, keymap: &Keymap) -> Option<DialogSnapshot> {
         if !self.begun() {
             return None;
         }

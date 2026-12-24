@@ -42,25 +42,25 @@ const CARD_SHARE: ViewportShare = ViewportShare::new(0.3, 0.6);
 /// One step of a tour: what it says and the part of the window it points at.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct TourStep {
+pub(in crate) struct TourStep {
     /// The part the step points at, in window coordinates. The card sits beside it; a step without one shows its card
     /// in the middle of the window.
-    pub target: Option<Rect>,
+    pub(in crate) target: Option<Rect>,
     /// The step's heading.
-    pub title: Label,
+    pub(in crate) title: Label,
     /// The step's text.
-    pub text: Label,
+    pub(in crate) text: Label,
 }
 
 impl TourStep {
     /// A step titled `title` saying `text`, pointing at nothing.
-    pub fn new(title: impl Into<Label>, text: impl Into<Label>) -> Self {
+    pub(in crate) fn new(title: impl Into<Label>, text: impl Into<Label>) -> Self {
         TourStep { target: None, title: title.into(), text: text.into() }
     }
 
     /// The part of the window the step points at.
     #[must_use]
-    pub fn target(mut self, target: Rect) -> Self {
+    pub(in crate) fn target(mut self, target: Rect) -> Self {
         self.target = Some(target);
         self
     }
@@ -69,7 +69,7 @@ impl TourStep {
 /// What the user did to a tour in this pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum TourEvent {
+pub(in crate) enum TourEvent {
     /// Went on to the next step; the index binding holds it.
     Next,
     /// Went back a step; the index binding holds it.
@@ -83,9 +83,9 @@ pub enum TourEvent {
 /// What a tour reports: what the user did in this pass.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct TourOutput {
+pub(in crate) struct TourOutput {
     /// What the user did, if anything.
-    pub event: Option<TourEvent>,
+    pub(in crate) event: Option<TourEvent>,
 }
 
 /// A guided tour of the interface: a card with the step count and a close button, the step's heading and text, Skip,
@@ -99,7 +99,7 @@ pub struct TourOutput {
 /// - Keys: Next has the focus when the step opens, so Enter goes on; Right and Left step forward and back (mirrored
 ///   in a right-to-left interface); Escape skips; Tab reaches the other buttons.
 #[derive(Pattern, Props)]
-pub struct Tour<'a> {
+pub(in crate) struct Tour<'a> {
     label: Label,
     steps: &'a [TourStep],
     index: Bind<'a, usize>,
@@ -107,7 +107,7 @@ pub struct Tour<'a> {
 
 impl<'a> Tour<'a> {
     /// A tour named `label` over `steps`, at the step `index`.
-    pub fn new(label: impl Into<Label>, steps: &'a [TourStep], index: Bind<'a, usize>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, steps: &'a [TourStep], index: Bind<'a, usize>) -> Self {
         Tour { label: label.into(), steps, index }
     }
 

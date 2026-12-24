@@ -41,76 +41,229 @@ pub mod toast;
 pub mod tooltip;
 mod values;
 
-pub use crate::bind_tracked;
-pub use crate::layout::{BodyLayout, RowAlign};
-pub use crate::primitives::FacesCx;
-pub use crate::runtime::access::{Access, FieldLabel, GridPlace, Name, Numeric, Politeness, PopupKind, Role, SetPosition, SubNode, announce};
-pub use crate::runtime::commands::{CommandSet, Commands};
+pub use crate::layout::BodyLayout; /*G11*/
+pub use crate::layout::RowAlign; /*G11*/
+pub(in crate) use crate::primitives::FacesCx;
+pub use crate::runtime::access::Access; /*G12*/
+ /*G12*/
+pub(in crate) use crate::runtime::access::GridPlace; /*G12*/
+pub use crate::runtime::access::Name; /*G12*/
+pub use crate::runtime::access::Numeric; /*G12*/
+pub use crate::runtime::access::Politeness; /*G12*/
+pub use crate::runtime::access::PopupKind; /*G12*/
+pub use crate::runtime::access::Role; /*G12*/
+pub use crate::runtime::access::SetPosition; /*G12*/
+pub(in crate) use crate::runtime::access::SubNode; /*G12*/
+pub use crate::runtime::access::announce; /*G12*/
+pub use crate::runtime::commands::CommandSet; /*G13*/
+pub(in crate) use crate::runtime::commands::Commands; /*G13*/
 pub use crate::runtime::keys::MenuKey;
-pub use crate::runtime::memory::{Remember, Savable, SaveKey, Slot};
-pub use crate::runtime::motion::{Animate, Interpolate, MotionSpec, Presence, Tween, spec};
-pub use crate::runtime::pending::{Job, Pending, Progress};
+pub use crate::runtime::memory::Remember; /*G14*/
+pub(in crate) use crate::runtime::memory::Savable; /*G14*/
+pub use crate::runtime::memory::SaveKey; /*G14*/
+pub(in crate) use crate::runtime::memory::Slot; /*G14*/
+pub use crate::runtime::motion::Animate; /*G15*/
+pub(in crate) use crate::runtime::motion::Interpolate; /*G15*/
+ /*G15*/
+ /*G15*/
+ /*G15*/
+pub use crate::runtime::motion::spec; /*G15*/
+pub(in crate) use crate::runtime::pending::Job; /*G16*/
+#[allow(dead_code, unused_imports)]/*K*/ pub(in crate) use crate::runtime::pending::Pending; /*G16*/
+pub(in crate) use crate::runtime::pending::Progress; /*G16*/
 #[doc(hidden)]
 pub use body::REORDER_BAND;
 #[doc(hidden)]
 pub use body::grip_band;
 pub use body::pad_of;
-#[doc(hidden)]
-pub use body::{STRIP_BACK, STRIP_FORWARD};
-pub use collection::{
-    ActivateOn, CollectionEvent, CollectionProps, CollectionResponse, ColumnAlign, ColumnEvent, ColumnKind, ColumnLayout, ColumnRemove,
-    ColumnRequest, ColumnSort, ColumnSpec, ContextMenuRequest, DeleteTarget, DragPayload, DropAt, DropKind, DropPayload, DropPlace, EdgePress,
-    HeaderMenuRequest, HoverLead, ItemKeys, LeadOnOpen, LeadSource, ListDrag, OpenChange, PendingDrop, Rename, ReorderMove, ReorderRule, RowHeight,
-    RowPressed, RowState, SelectMode, ShownRow, SpaceAction, ToggleColumn, ToggleEdit,
-};
+ /*G17*/
+ /*G17*/
+pub use collection::ActivateOn; /*G18*/
+pub use collection::CollectionEvent; /*G18*/
+pub use collection::CollectionProps; /*G18*/
+pub use collection::CollectionResponse; /*G18*/
+pub use collection::ColumnAlign; /*G18*/
+pub use collection::ColumnEvent; /*G18*/
+pub use collection::ColumnKind; /*G18*/
+pub use collection::ColumnLayout; /*G18*/
+ /*G18*/
+pub use collection::ColumnRequest; /*G18*/
+pub use collection::ColumnSort; /*G18*/
+pub use collection::ColumnSpec; /*G18*/
+pub use collection::ContextMenuRequest; /*G18*/
+pub use collection::DeleteTarget; /*G18*/
+ /*G18*/
+pub(in crate) use collection::DropAt; /*G18*/
+pub use collection::DropKind; /*G18*/
+ /*G18*/
+pub(in crate) use collection::DropPlace; /*G18*/
+pub use collection::EdgePress; /*G18*/
+ /*G18*/
+pub use collection::HoverLead; /*G18*/
+pub use collection::ItemKeys; /*G18*/
+pub use collection::LeadOnOpen; /*G18*/
+pub use collection::LeadSource; /*G18*/
+pub use collection::ListDrag; /*G18*/
+pub use collection::OpenChange; /*G18*/
+pub(in crate) use collection::PendingDrop; /*G18*/
+pub use collection::Rename; /*G18*/
+pub use collection::ReorderMove; /*G18*/
+pub use collection::ReorderRule; /*G18*/
+pub use collection::RowHeight; /*G18*/
+pub use collection::RowPressed; /*G18*/
+pub use collection::RowState; /*G18*/
+pub use collection::SelectMode; /*G18*/
+pub(in crate) use collection::ShownRow; /*G18*/
+pub use collection::SpaceAction; /*G18*/
+pub use collection::ToggleColumn; /*G18*/
+ /*G18*/
 #[doc(hidden)]
 pub use container::InBar;
 #[doc(hidden)]
 pub use container::InMenu;
-pub use container::{
-    BandFill, Bracket, Collapse, ContainerProps, DragBand, EndRegion, FooterPlace, FooterRegion, Gap, HeaderEdge, HeaderParts, HeaderRegion,
-    LeastWidth, Mount, MoveBandCursor, Notch, POPUP_PAD, Pad, PadEdges, PaneEdge, Scroll, ScrollAnchor, ScrollAxes, ScrollIndicator, ShellPane,
-    Sizing, ThemeScope, WrapWidth,
-};
-pub use craft_tracked::{PlainData, Revision, Tracked};
-pub use craft_ui_macros::{CommandSet, Component, Pattern, PlainData, Props, register_contract};
+ /*G19*/
+pub use container::Bracket; /*G19*/
+pub use container::Collapse; /*G19*/
+pub use container::ContainerProps; /*G19*/
+pub use container::DragBand; /*G19*/
+pub use container::EndRegion; /*G19*/
+pub use container::FooterPlace; /*G19*/
+pub use container::FooterRegion; /*G19*/
+pub use container::Gap; /*G19*/
+pub use container::HeaderEdge; /*G19*/
+pub use container::HeaderParts; /*G19*/
+pub use container::HeaderRegion; /*G19*/
+pub use container::LeastWidth; /*G19*/
+pub use container::Mount; /*G19*/
+pub(in crate) use container::MoveBandCursor; /*G19*/
+pub use container::Notch; /*G19*/
+pub use container::POPUP_PAD; /*G19*/
+pub use container::Pad; /*G19*/
+pub use container::PadEdges; /*G19*/
+pub use container::PaneEdge; /*G19*/
+pub use container::Scroll; /*G19*/
+pub(in crate) use container::ScrollAnchor; /*G19*/
+ /*G19*/
+pub(in crate) use container::ScrollIndicator; /*G19*/
+pub use container::ShellPane; /*G19*/
+pub use container::Sizing; /*G19*/
+pub use container::ThemeScope; /*G19*/
+pub use container::WrapWidth; /*G19*/
+pub use craft_tracked::PlainData; /*G20*/
+pub use craft_tracked::Revision; /*G20*/
+pub use craft_tracked::Tracked; /*G20*/
+pub(in crate) use craft_ui_macros::CommandSet; /*G21*/
+pub use craft_ui_macros::Component; /*G21*/
+pub use craft_ui_macros::Pattern; /*G21*/
+pub use craft_ui_macros::PlainData; /*G21*/
+pub use craft_ui_macros::Props; /*G21*/
+pub(in crate) use craft_ui_macros::register_contract; /*G21*/
 #[doc(hidden)]
 pub use cx::THUMB;
-pub use cx::{
-    Accessible, Activation, BodyCx, Cx, CxCore, Edit, Focus, ItemCx, ItemOpener, MeasureCx, PartBuilder, PartsCx, Pointer, Styled, WordSetCx,
-};
-pub use entry::{Entry, step_stop, step_stops};
+pub use cx::Accessible; /*G22*/
+pub use cx::Activation; /*G22*/
+pub use cx::BodyCx; /*G22*/
+pub use cx::Cx; /*G22*/
+pub use cx::CxCore; /*G22*/
+pub use cx::Edit; /*G22*/
+pub use cx::Focus; /*G22*/
+pub(in crate) use cx::ItemCx; /*G22*/
+pub(in crate) use cx::ItemOpener; /*G22*/
+pub use cx::MeasureCx; /*G22*/
+pub use cx::PartBuilder; /*G22*/
+pub use cx::PartsCx; /*G22*/
+pub use cx::Pointer; /*G22*/
+pub use cx::Styled; /*G22*/
+pub use cx::WordSetCx; /*G22*/
+pub use entry::Entry; /*G23*/
+pub use entry::step_stop; /*G23*/
+pub use entry::step_stops; /*G23*/
 #[doc(hidden)]
-pub use footer_slot::FooterSlot;
-pub use group::{GroupHandle, GroupKind, GroupState};
+pub(in crate) use footer_slot::FooterSlot;
+pub use group::GroupHandle; /*G24*/
+pub use group::GroupKind; /*G24*/
+pub use group::GroupState; /*G24*/
 pub use held::Held;
-pub use hosted::{Hosted, HostedKey, Hosting};
+pub use hosted::Hosted; /*G25*/
+pub use hosted::HostedKey; /*G25*/
+pub use hosted::Hosting; /*G25*/
 pub use items::lead_position;
 #[doc(hidden)]
 pub use items::put_toggle_names;
-pub use items::{ColumnCommands, SweepApply, SweepStep, item_part_open, request_rename, section_part};
-pub use items::{measure_item, show_item, show_item_in_flow};
-#[doc(hidden)]
-pub use label::colon_of;
-pub use label::reserve_caption;
-pub use label::{CellWidth, FieldLabelRole, FieldLayout, GlyphLabel, InsideLabel, LabelKind, LabelScheme, Scrub, SideLabel};
-pub use lazy::Lazy;
+pub use items::ColumnCommands; /*G26*/
+pub use items::SweepApply; /*G26*/
+pub use items::SweepStep; /*G26*/
+pub use items::item_part_open; /*G26*/
+pub use items::request_rename; /*G26*/
+pub use items::section_part; /*G26*/
+ /*G27*/
+ /*G27*/
+ /*G27*/
+pub(in crate) use label::reserve_caption;
+ /*G28*/
+ /*G28*/
+pub use label::FieldLayout; /*G28*/
+pub use label::GlyphLabel; /*G28*/
+pub(in crate) use label::InsideLabel; /*G28*/
+pub use label::LabelKind; /*G28*/
+pub use label::LabelScheme; /*G28*/
+pub use label::Scrub; /*G28*/
+pub use label::SideLabel; /*G28*/
 #[doc(hidden)]
 #[cfg(feature = "suite")]
 pub use level::{Catalog, CatalogEntry, Level, StoryLayout, Surface, catalog, stale_table_rows, story_title};
-pub use looks::Looks;
-pub use memo::{MemoKey, MemoProps, Stateless};
-pub use memo_view::{MemoView, Outbox};
-pub use overlay::{Overlay, OverlayUi, Overlays, Popup, PopupHandle, SizeLimits, Trigger};
+pub(in crate) use looks::Looks;
+pub use memo::MemoKey; /*G29*/
+pub use memo::MemoProps; /*G29*/
+ /*G29*/
+pub use memo_view::MemoView; /*G30*/
+pub use memo_view::Outbox; /*G30*/
+pub use overlay::Overlay; /*G31*/
+pub use overlay::OverlayUi; /*G31*/
+pub use overlay::Overlays; /*G31*/
+pub use overlay::Popup; /*G31*/
+pub use overlay::PopupHandle; /*G31*/
+pub use overlay::SizeLimits; /*G31*/
+pub use overlay::Trigger; /*G31*/
 pub use pages::Pages;
 pub use paint_ui::PaintUi;
-pub use props::{Common, Props, Resolved, Tooltip, TooltipAt, TooltipSpec, TooltipWhen};
+pub use props::Common; /*G32*/
+pub use props::Props; /*G32*/
+pub use props::Resolved; /*G32*/
+pub use props::Tooltip; /*G32*/
+pub(in crate) use props::TooltipAt; /*G32*/
+pub use props::TooltipSpec; /*G32*/
+pub(in crate) use props::TooltipWhen; /*G32*/
+ /*G33*/
+ /*G33*/
+ /*G33*/
+ /*G33*/
 #[doc(hidden)]
-pub use registry::{CollectionEntry, ContainerEntry, Exemption, LeafEntry, PatternKind, PatternProbe, Probe, Registration, ShowEntry};
-pub use sampler::{CanvasGesture, Sampler};
-pub use settle::SettleCx;
+pub use registry::PatternKind; /*G33*/
+#[doc(hidden)]
+pub use registry::PatternProbe; /*G33*/
+#[doc(hidden)]
+pub(in crate) use registry::Probe; /*G33*/
+#[doc(hidden)]
+pub(in crate) use registry::Registration; /*G33*/
+ /*G33*/
+pub use sampler::CanvasGesture; /*G34*/
+pub use sampler::Sampler; /*G34*/
+pub(in crate) use settle::SettleCx;
 pub use text::EDIT_MENU;
-pub use values::{Bind, BindCheck, BindMut, EditResponse, Hover, ItemOutput, NoValue, Outcome, Validity, ValueOf, clicked, pressed, response_of};
+pub use values::Bind; /*G35*/
+pub use values::BindCheck; /*G35*/
+pub use values::BindMut; /*G35*/
+pub use values::EditResponse; /*G35*/
+pub use values::Hover; /*G35*/
+pub use values::ItemOutput; /*G35*/
+pub use values::NoValue; /*G35*/
+pub use values::Outcome; /*G35*/
+pub use values::Validity; /*G35*/
+pub(in crate) use values::ValueOf; /*G35*/
+pub use values::clicked; /*G35*/
+pub use values::pressed; /*G35*/
+pub use values::response_of; /*G35*/
 
 use crate::runtime::memory::sub;
 use crate::runtime::overlay::CloseReason;
@@ -122,7 +275,13 @@ use run::ShowAt;
 use std::hash::Hash;
 use std::ops::Deref;
 
-pub use crate::runtime::drag::{DragPreview, DropMark, DropTarget, DropZone, OsFile, OsFiles, WindowDropTarget};
+pub use crate::runtime::drag::DragPreview; /*G36*/
+pub use crate::runtime::drag::DropMark; /*G36*/
+pub use crate::runtime::drag::DropTarget; /*G36*/
+pub use crate::runtime::drag::DropZone; /*G36*/
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) use crate::runtime::drag::OsFile; /*G36*/
+pub use crate::runtime::drag::OsFiles; /*G36*/
+pub use crate::runtime::drag::WindowDropTarget; /*G36*/
 #[cfg(feature = "suite")]
 pub(crate) use body::MOVE_BAND;
 pub use craft_behavior::ColumnKey;
@@ -131,9 +290,7 @@ pub use craft_behavior::MiddleButton;
 pub use craft_behavior::ReorderKeys;
 pub(crate) use run::BarRules;
 pub(crate) use run::measure_under;
-#[cfg(feature = "testing")]
-pub(crate) use steps::queue_reveal;
-pub use steps::scroll_step;
+pub(in crate) use steps::scroll_step;
 pub(crate) use steps::{child_reveal, peek_reveal, queue_child_reveal, take_reveal};
 pub(crate) use steps::{draft, keeping_ids};
 
@@ -279,10 +436,6 @@ impl<O, R> Inner<O, R> {
         Some(at.run(|cx| f(cx, inner)))
     }
 
-    /// Maps the component's own output and keeps the body's result and its settle handle.
-    pub fn map_output<O2>(self, f: impl FnOnce(O) -> O2) -> Inner<O2, R> {
-        Inner { output: f(self.output), inner: self.inner, settle: self.settle }
-    }
 }
 
 impl<O, R> Deref for Inner<O, R> {
@@ -294,7 +447,7 @@ impl<O, R> Deref for Inner<O, R> {
 }
 
 /// The most a component may measure on either side, in points.
-pub const MAX_EXTENT: f32 = 32_768.0;
+pub(in crate) const MAX_EXTENT: f32 = 32_768.0;
 
 /// A type that only assembles components: a composition with no contract shape of its own (24.4).
 ///
@@ -850,7 +1003,7 @@ impl<C: Container> ShowContainer for C {}
 impl<C: Collection> ShowCollection for C {}
 
 /// The item closure of `ShowCollection::show_items`: one call per visible key.
-pub type ItemFn<'r, C> = dyn FnMut(&<C as Collection>::Key, &mut ItemCx<'_, 'r, <C as Collection>::Key>) -> <C as Collection>::Item<'r> + 'r;
+pub(in crate) type ItemFn<'r, C> = dyn FnMut(&<C as Collection>::Key, &mut ItemCx<'_, 'r, <C as Collection>::Key>) -> <C as Collection>::Item<'r> + 'r;
 
 /// A tooltip closure the pipeline runs at step 16.
 pub(crate) type TipFn<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;

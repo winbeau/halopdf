@@ -98,7 +98,7 @@ pub struct PointerSample {
     /// Barrel rotation, in radians.
     pub rotation: f32,
     /// The eraser end of a pen.
-    pub eraser: bool,
+    pub(in crate) eraser: bool,
 }
 
 impl PointerSample {
@@ -127,13 +127,13 @@ impl PointerSample {
 #[non_exhaustive]
 pub struct MultiTouch {
     /// Pan since the last pass.
-    pub translation: Vec2,
+    pub(in crate) translation: Vec2,
     /// Zoom factor since the last pass.
     pub zoom: f32,
     /// Rotation since the last pass, in radians.
     pub rotation: f32,
     /// The centre of the fingers.
-    pub center: Pos2,
+    pub(in crate) center: Pos2,
 }
 
 impl MultiTouch {
@@ -283,7 +283,7 @@ pub struct PressState {
     /// Pressure and tilt of the current contact.
     pub sample: Option<PointerSample>,
     /// A drag holds the pointer: nothing else hovers.
-    pub captured: bool,
+    pub(in crate) captured: bool,
     /// Where a secondary press made during another open press came up on this part in this pass
     /// ([`PressStep::aside`]): a context request beside the running phase, which goes on.
     pub context: Option<Pos2>,
@@ -420,17 +420,17 @@ impl PointerEvent {
 #[non_exhaustive]
 pub struct PassInput<'a> {
     /// The pass's pointer events.
-    pub events: &'a [PointerEvent],
+    pub(in crate) events: &'a [PointerEvent],
     /// The movement that turns a press into a drag.
-    pub slop: f32,
+    pub(in crate) slop: f32,
     /// The latest pointer position when the pass began.
-    pub pos: Pos2,
+    pub(in crate) pos: Pos2,
     /// The pointer movement of the pass.
-    pub delta: Vec2,
+    pub(in crate) delta: Vec2,
     /// Whether the primary or the middle button is down when the pass ends.
-    pub held: bool,
+    pub(in crate) held: bool,
     /// A reason the captured press ends now.
-    pub cancel: Option<PressCancel>,
+    pub(in crate) cancel: Option<PressCancel>,
 }
 
 impl<'a> PassInput<'a> {
@@ -486,7 +486,7 @@ pub struct PressAside<T> {
     /// The target of the secondary press.
     pub target: T,
     /// Where and when the secondary button went down.
-    pub start: PressStart,
+    pub(in crate) start: PressStart,
     /// Where it came up, in screen space.
     pub pos: Pos2,
 }
@@ -496,12 +496,12 @@ pub struct PressAside<T> {
 #[non_exhaustive]
 pub struct PressPick<T> {
     /// The press winner.
-    pub target: T,
+    pub(in crate) target: T,
     /// What it senses of the press.
-    pub sense: Sense,
+    pub(in crate) sense: Sense,
     /// The press's click went to a shape above that passes its drag to this target (`Sense::PASSES_DRAG`): the press
     /// opens silent and is the target's only once its drag starts.
-    pub passed: bool,
+    pub(in crate) passed: bool,
 }
 
 impl<T> PressPick<T> {
@@ -575,7 +575,7 @@ impl<T> Default for PressMachine<T> {
 
 impl<T: Copy> PressMachine<T> {
     /// A machine with no press.
-    pub const fn new() -> Self {
+    pub(in crate) const fn new() -> Self {
         PressMachine { open: None, aside: None }
     }
 

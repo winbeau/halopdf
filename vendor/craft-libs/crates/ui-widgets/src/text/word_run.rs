@@ -21,7 +21,7 @@ const WORD: PartKey = PartKey::new("word");
 /// How a word of a `WordRun` shows.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum WordState {
+pub(in crate) enum WordState {
     /// Plain.
     #[default]
     Normal,
@@ -33,13 +33,13 @@ pub enum WordState {
 
 /// A word of a `WordRun`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RunWord<K> {
+pub(in crate) struct RunWord<K> {
     /// What the word is picked as.
-    pub key: K,
+    pub(in crate) key: K,
     /// The word's text.
-    pub text: String,
+    pub(in crate) text: String,
     /// How the word shows.
-    pub state: WordState,
+    pub(in crate) state: WordState,
 }
 
 /// The style of a word run: the body role in the normal text colour, a struck word in the faint one, and the fill
@@ -97,9 +97,9 @@ impl<'a, K: Value + 'static> WordRun<'a, K> {
 #[non_exhaustive]
 pub struct WordRunOutput<K> {
     /// The edit response of the picked key.
-    pub edit: EditResponse<Option<K>>,
+    pub(in crate) edit: EditResponse<Option<K>>,
     /// The key of the word picked in this pass.
-    pub picked: Option<K>,
+    pub(in crate) picked: Option<K>,
 }
 
 impl<K> Deref for WordRunOutput<K> {

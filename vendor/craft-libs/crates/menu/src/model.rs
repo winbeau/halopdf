@@ -1,7 +1,6 @@
 //! The menu tree, the flat rows it can be built from, and the keys that tell a backend what
 //! changed.
 
-use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::BitOr;
 
@@ -11,35 +10,35 @@ use craft_theme::Srgba;
 /// The app's menus, in order, and its open documents.
 #[derive(Clone, Debug, Default, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub struct MenuBar {
+pub(in crate) struct MenuBar {
     /// The top-level menus, left to right.
-    pub menus: Vec<Menu>,
+    pub(in crate) menus: Vec<Menu>,
     /// The app's open documents, for the Window menu.
-    pub documents: Vec<Document>,
+    pub(in crate) documents: Vec<Document>,
 }
 
 /// An open document, listed in the Window menu.
 #[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub struct Document {
+pub(in crate) struct Document {
     /// What choosing it runs (bring the document to the front).
-    pub command: CommandRef,
+    pub(in crate) command: CommandRef,
     /// The document's name.
-    pub label: String,
+    pub(in crate) label: String,
     /// The document in front.
-    pub active: bool,
+    pub(in crate) active: bool,
     /// Open but not listed: a document the app keeps open in the background.
-    pub hidden: bool,
+    pub(in crate) hidden: bool,
 }
 
 impl Document {
     /// A listed document, not the one in front.
-    pub fn new(command: impl Into<CommandRef>, label: impl Into<String>) -> Document {
+    pub(in crate) fn new(command: impl Into<CommandRef>, label: impl Into<String>) -> Document {
         Document { command: command.into(), label: label.into(), active: false, hidden: false }
     }
 
     /// Keep the document open but not listed.
-    pub fn hidden(mut self, hidden: bool) -> Document {
+    pub(in crate) fn hidden(mut self, hidden: bool) -> Document {
         self.hidden = hidden;
         self
     }
@@ -54,23 +53,23 @@ impl Document {
 /// A top-level menu.
 #[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub struct Menu {
+pub(in crate) struct Menu {
     /// The title in the bar.
-    pub title: String,
+    pub(in crate) title: String,
     /// The title's English name, when `title` is a translation: the bar takes the mnemonic of a title the keyboard
     /// can't type from it.
-    pub english: Option<String>,
+    pub(in crate) english: Option<String>,
     /// What the menu is for.
-    pub role: MenuRole,
+    pub(in crate) role: MenuRole,
     /// The menu's entries, top to bottom.
-    pub children: Vec<Node>,
+    pub(in crate) children: Vec<Node>,
 }
 
 /// What a top-level menu is for, set by the app. macOS treats the app, Window and Help menus
 /// specially; File is where the system Close Window item goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub enum MenuRole {
+pub(in crate) enum MenuRole {
     /// Any menu without a fixed place.
     #[default]
     Other,
@@ -90,19 +89,19 @@ pub enum MenuRole {
 
 /// The platforms an item or submenu is shown on. All of them by default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
-pub struct Platforms(u8);
+pub(in crate) struct Platforms(u8);
 
 impl Platforms {
     /// No platform.
-    pub const NONE: Platforms = Platforms(0);
+    pub(in crate) const NONE: Platforms = Platforms(0);
     /// macOS.
-    pub const MAC: Platforms = Platforms(1);
+    pub(in crate) const MAC: Platforms = Platforms(1);
     /// Windows.
-    pub const WINDOWS: Platforms = Platforms(1 << 1);
+    pub(in crate) const WINDOWS: Platforms = Platforms(1 << 1);
     /// Linux.
-    pub const LINUX: Platforms = Platforms(1 << 2);
+    pub(in crate) const LINUX: Platforms = Platforms(1 << 2);
     /// A browser, on any operating system.
-    pub const WEB: Platforms = Platforms(1 << 3);
+    pub(in crate) const WEB: Platforms = Platforms(1 << 3);
     /// Every platform.
     pub const ALL: Platforms = Platforms(0b1111);
 
@@ -112,7 +111,7 @@ impl Platforms {
     }
 
     /// `self` without the platforms in `other`: `Platforms::ALL.without(Platforms::WEB)`.
-    pub const fn without(self, other: Platforms) -> Platforms {
+    pub(in crate) const fn without(self, other: Platforms) -> Platforms {
         Platforms(self.0 & !other.0)
     }
 
@@ -138,7 +137,7 @@ impl BitOr for Platforms {
 /// One entry of a menu.
 #[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub enum Node {
+pub(in crate) enum Node {
     /// An item the user can choose.
     Item(Item),
     /// A dividing line.
@@ -173,55 +172,55 @@ pub enum Node {
 /// One menu item: a command with its label, shortcut and state.
 #[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub struct Item {
+pub(in crate) struct Item {
     /// What the item runs: the app's command (`file.open`), with its parameters
     /// (`CommandRef::with_params("file.open_recent", json!({"index": 3}))`), or a [`Builtin`]. A
     /// click reports it.
-    pub command: CommandRef,
+    pub(in crate) command: CommandRef,
     /// The text shown.
-    pub label: String,
+    pub(in crate) label: String,
     /// The label's English name, when `label` is a translation. A label the keyboard can't type (Chinese, Japanese,
     /// Korean…) takes its mnemonic from it in the in-window bar, and the Help search matches it on every target.
-    pub english: Option<String>,
+    pub(in crate) english: Option<String>,
     /// `cmd` is ⌘ and `ctrl` the Control key: ⌃⌘M and ⌘M are different shortcuts.
-    pub shortcut: Option<Chord>,
+    pub(in crate) shortcut: Option<Chord>,
     /// Whether the item can be chosen.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// Plain, check or radio.
-    pub kind: ItemKind,
+    pub(in crate) kind: ItemKind,
     /// The fixed place a layout gives the item, if any.
-    pub role: Option<ItemRole>,
+    pub(in crate) role: Option<ItemRole>,
     /// The platforms the item is shown on.
-    pub platforms: Platforms,
+    pub(in crate) platforms: Platforms,
     /// The layout gave this item its shortcut (⌘Q on the app's Quit, ⌘, on Settings): the app's
     /// key handling doesn't know it, so a backend reports the key equivalent as a click.
-    pub layout_shortcut: bool,
+    pub(in crate) layout_shortcut: bool,
     /// A label colour for the row (document data, such as a user's menu colours). The in-window
     /// bar shades the row's background with it; the native macOS menu has no row colour and
     /// ignores it.
-    pub tint: Option<Srgba>,
+    pub(in crate) tint: Option<Srgba>,
     /// A hover tooltip. The in-window bar shows it after a delay and reports it as the row's
     /// accessible description; the native macOS menu ignores it (muda has no handle on the
     /// `NSMenuItem`'s tool tip).
-    pub tooltip: Option<String>,
+    pub(in crate) tooltip: Option<String>,
     /// The command the item runs instead while its modifiers are held as it is chosen.
-    pub alternate: Option<Alternate>,
+    pub(in crate) alternate: Option<Alternate>,
 }
 
 /// The command a row runs while `mods` are held as it is chosen (Alt on Merge Visible runs Stamp
 /// Visible).
 #[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub struct Alternate {
+pub(in crate) struct Alternate {
     /// The modifiers that select the alternate.
-    pub mods: Mods,
+    pub(in crate) mods: Mods,
     /// The command a pick runs while they are held.
-    pub command: CommandRef,
+    pub(in crate) command: CommandRef,
 }
 
 impl Alternate {
     /// The alternate that runs `command` while `mods` are held.
-    pub fn new(mods: Mods, command: impl Into<CommandRef>) -> Alternate {
+    pub(in crate) fn new(mods: Mods, command: impl Into<CommandRef>) -> Alternate {
         Alternate { mods, command: command.into() }
     }
 
@@ -236,7 +235,7 @@ impl Alternate {
 /// A plain item, or one with a checked state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub enum ItemKind {
+pub(in crate) enum ItemKind {
     /// An ordinary item.
     #[default]
     Plain,
@@ -249,7 +248,7 @@ pub enum ItemKind {
 
 impl ItemKind {
     /// The checked or selected state, `None` for a plain item.
-    pub fn checked(self) -> Option<bool> {
+    pub(in crate) fn checked(self) -> Option<bool> {
         match self {
             ItemKind::Plain => None,
             ItemKind::Check(on) | ItemKind::Radio(on) => Some(on),
@@ -261,7 +260,7 @@ impl ItemKind {
 /// and Language items; the Mac layout adds Hide and Minimize.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub enum ItemRole {
+pub(in crate) enum ItemRole {
     /// The About item.
     About,
     /// The app's settings: an item, or a submenu of settings pages.
@@ -282,7 +281,7 @@ pub enum ItemRole {
 /// The items AppKit provides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub enum Standard {
+pub(in crate) enum Standard {
     #[allow(missing_docs)]
     Services,
     #[allow(missing_docs)]
@@ -321,7 +320,7 @@ pub(crate) fn label_or_system(label: &str, english: &str, system: impl FnOnce(&s
 /// in a layout's result.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
 #[non_exhaustive]
-pub enum Builtin {
+pub(in crate) enum Builtin {
     /// Hide the app: a custom item, because AppKit's own always takes ⌘H, which apps often bind.
     Hide,
     /// Hide the other apps: a custom item, because AppKit's own always takes ⌥⌘H.
@@ -351,7 +350,7 @@ impl Builtin {
     }
 
     /// The built-in command `command` is, if any.
-    pub fn of(command: &CommandRef) -> Option<Builtin> {
+    pub(in crate) fn of(command: &CommandRef) -> Option<Builtin> {
         if !command.params.is_null() {
             return None;
         }
@@ -361,7 +360,7 @@ impl Builtin {
 
 impl Item {
     /// An enabled plain item with no shortcut, shown on every platform.
-    pub fn new(command: impl Into<CommandRef>, label: impl Into<String>) -> Item {
+    pub(in crate) fn new(command: impl Into<CommandRef>, label: impl Into<String>) -> Item {
         Item {
             command: command.into(),
             label: label.into(),
@@ -379,13 +378,13 @@ impl Item {
     }
 
     /// Set the command that runs instead while the alternate's modifiers are held as the item is chosen.
-    pub fn alternate(mut self, alternate: Alternate) -> Item {
+    pub(in crate) fn alternate(mut self, alternate: Alternate) -> Item {
         self.alternate = Some(alternate);
         self
     }
 
     /// Set the shortcut.
-    pub fn shortcut(mut self, shortcut: Chord) -> Item {
+    pub(in crate) fn shortcut(mut self, shortcut: Chord) -> Item {
         self.shortcut = Some(shortcut);
         self
     }
@@ -403,13 +402,13 @@ impl Item {
     }
 
     /// Make this a radio item, `selected` or not.
-    pub fn radio(mut self, selected: bool) -> Item {
+    pub(in crate) fn radio(mut self, selected: bool) -> Item {
         self.kind = ItemKind::Radio(selected);
         self
     }
 
     /// Give the item a role, which fixes its place in a layout.
-    pub fn role(mut self, role: ItemRole) -> Item {
+    pub(in crate) fn role(mut self, role: ItemRole) -> Item {
         self.role = Some(role);
         self
     }
@@ -420,14 +419,8 @@ impl Item {
         self
     }
 
-    /// Show the item only on `platforms`.
-    pub fn platforms(mut self, platforms: Platforms) -> Item {
-        self.platforms = platforms;
-        self
-    }
-
     /// Colour the row's background in the in-window bar.
-    pub fn tint(mut self, color: impl Into<Srgba>) -> Item {
+    pub(in crate) fn tint(mut self, color: impl Into<Srgba>) -> Item {
         self.tint = Some(color.into());
         self
     }
@@ -452,7 +445,7 @@ impl Node {
     }
 
     /// An enabled submenu shown on every platform.
-    pub fn submenu(label: impl Into<String>, children: Vec<Node>) -> Node {
+    pub(in crate) fn submenu(label: impl Into<String>, children: Vec<Node>) -> Node {
         Node::Submenu { label: label.into(), english: None, children, role: None, platforms: Platforms::ALL, enabled: true }
     }
 
@@ -478,7 +471,7 @@ impl Node {
     }
 
     /// Give an item or a submenu a role: `Node::submenu("Theme", pages).role(ItemRole::Appearance)`.
-    pub fn role(mut self, role: ItemRole) -> Node {
+    pub(in crate) fn role(mut self, role: ItemRole) -> Node {
         match &mut self {
             Node::Item(it) => it.role = Some(role),
             Node::Submenu { role: r, .. } => *r = Some(role),
@@ -487,20 +480,11 @@ impl Node {
         self
     }
 
-    /// Show an item or a submenu only on `platforms`.
-    pub fn platforms(mut self, platforms: Platforms) -> Node {
-        match &mut self {
-            Node::Item(it) => it.platforms = platforms,
-            Node::Submenu { platforms: p, .. } => *p = platforms,
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
-    }
 }
 
 impl Menu {
     /// A menu with no special role.
-    pub fn new(title: impl Into<String>, children: Vec<Node>) -> Menu {
+    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn new(title: impl Into<String>, children: Vec<Node>) -> Menu {
         Menu { title: title.into(), english: None, role: MenuRole::Other, children }
     }
 
@@ -511,7 +495,7 @@ impl Menu {
     }
 
     /// Set the menu's role.
-    pub fn role(mut self, role: MenuRole) -> Menu {
+    pub(in crate) fn role(mut self, role: MenuRole) -> Menu {
         self.role = role;
         self
     }
@@ -519,12 +503,12 @@ impl Menu {
 
 impl MenuBar {
     /// A bar of `menus` with no open documents.
-    pub fn new(menus: Vec<Menu>) -> MenuBar {
+    pub(in crate) fn new(menus: Vec<Menu>) -> MenuBar {
         MenuBar { menus, documents: Vec::new() }
     }
 
     /// Set the open documents, for the Window menu.
-    pub fn documents(mut self, documents: Vec<Document>) -> MenuBar {
+    pub(in crate) fn documents(mut self, documents: Vec<Document>) -> MenuBar {
         self.documents = documents;
         self
     }
@@ -579,7 +563,7 @@ impl MenuBar {
     }
 
     /// Give every item with this command the role, at any depth.
-    pub fn tag_item(&mut self, command: &CommandRef, role: ItemRole) {
+    pub(in crate) fn tag_item(&mut self, command: &CommandRef, role: ItemRole) {
         fn walk(nodes: &mut [Node], command: &CommandRef, role: ItemRole) {
             for n in nodes {
                 match n {
@@ -594,56 +578,38 @@ impl MenuBar {
         }
     }
 
-    /// Give the submenu `name`, directly in the menu with the role `menu`, the role.
-    pub fn tag_submenu(&mut self, menu: MenuRole, name: &str, role: ItemRole) {
-        let Some(menu) = self.menus.iter_mut().find(|m| m.role == menu) else { return };
-        for n in &mut menu.children {
-            if let Node::Submenu { label, role: r, .. } = n
-                && label == name
-            {
-                *r = Some(role);
-            }
-        }
-    }
-
-    /// Give the menu titled `title` the role: a shortcut for apps that build the bar from rows.
-    pub fn tag_menu(&mut self, title: &str, role: MenuRole) {
-        if let Some(m) = self.menus.iter_mut().find(|m| m.title == title) {
-            m.role = role;
-        }
-    }
 }
 
 /// One row of a flat menu list: the menu path (`["File", "Open Recent"]`) and the item in it.
 /// A row labelled `---` is a separator.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Row {
+pub(in crate) struct Row {
     /// The menu path to the item's menu; `["File", "Open Recent"]`.
-    pub path: Vec<String>,
+    pub(in crate) path: Vec<String>,
     /// What the row runs.
-    pub command: CommandRef,
+    pub(in crate) command: CommandRef,
     /// The text shown.
-    pub label: String,
+    pub(in crate) label: String,
     /// The label's English name, when `label` is a translation ([`Item::english`]).
-    pub english: Option<String>,
+    pub(in crate) english: Option<String>,
     /// The row's shortcut.
-    pub shortcut: Option<Chord>,
+    pub(in crate) shortcut: Option<Chord>,
     /// Whether the row can be chosen.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// Plain, check or radio.
-    pub kind: ItemKind,
+    pub(in crate) kind: ItemKind,
     /// A label colour for the row.
-    pub tint: Option<Srgba>,
+    pub(in crate) tint: Option<Srgba>,
     /// A hover tooltip.
-    pub tooltip: Option<String>,
+    pub(in crate) tooltip: Option<String>,
     /// The command the row runs while the alternate's modifiers are held as it is chosen.
-    pub alternate: Option<Alternate>,
+    pub(in crate) alternate: Option<Alternate>,
 }
 
 impl Row {
     /// An enabled plain row for `command` labelled `label` in the menu at `path`.
-    pub fn new(path: &[&str], command: impl Into<CommandRef>, label: impl Into<String>) -> Row {
+    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn new(path: &[&str], command: impl Into<CommandRef>, label: impl Into<String>) -> Row {
         Row {
             path: path.iter().map(|s| (*s).to_owned()).collect(),
             command: command.into(),
@@ -677,7 +643,7 @@ impl Row {
     }
 
     /// The row's label colour.
-    pub fn tint(mut self, color: impl Into<Srgba>) -> Row {
+    pub(in crate) fn tint(mut self, color: impl Into<Srgba>) -> Row {
         self.tint = Some(color.into());
         self
     }
@@ -689,82 +655,27 @@ impl Row {
     }
 
     /// The command the row runs while the alternate's modifiers are held as it is chosen.
-    pub fn alternate(mut self, alternate: Alternate) -> Row {
+    pub(in crate) fn alternate(mut self, alternate: Alternate) -> Row {
         self.alternate = Some(alternate);
         self
     }
 
     /// A separator in the menu at `path`.
-    pub fn separator(path: &[&str]) -> Row {
+    pub(in crate) fn separator(path: &[&str]) -> Row {
         Row::new(path, "", "---")
     }
 
     /// The row's shortcut.
-    pub fn shortcut(mut self, shortcut: Chord) -> Row {
+    pub(in crate) fn shortcut(mut self, shortcut: Chord) -> Row {
         self.shortcut = Some(shortcut);
         self
     }
 }
 
-/// The menus as a tree, from flat rows, in the order an in-window bar draws them: one menu per
-/// entry of `tops`, and at each depth leaves and separators in order, with a submenu where its
-/// first row is. The result is [`tidy`]. Each row is visited once per depth of its path.
-pub fn from_items(tops: &[&str], rows: &[Row]) -> MenuBar {
-    /// One entry of a level in order: a row of the level itself, or the group of rows under a submenu name.
-    enum Slot<'r> {
-        Leaf(&'r Row),
-        Group(&'r str, Vec<&'r Row>),
-    }
-    fn level(rows: &[&Row], depth: usize) -> Vec<Node> {
-        let mut slots: Vec<Slot<'_>> = Vec::new();
-        let mut groups: HashMap<&str, usize> = HashMap::new();
-        for it in rows {
-            if it.path.len() == depth {
-                slots.push(Slot::Leaf(it));
-            } else if let Some(name) = it.path.get(depth) {
-                let at = *groups.entry(name.as_str()).or_insert_with(|| {
-                    slots.push(Slot::Group(name.as_str(), Vec::new()));
-                    slots.len() - 1
-                });
-                if let Slot::Group(_, members) = &mut slots[at] {
-                    members.push(it);
-                }
-            }
-        }
-        let mut out = Vec::with_capacity(slots.len());
-        for slot in slots {
-            match slot {
-                Slot::Leaf(it) if it.label == "---" => out.push(Node::Separator),
-                Slot::Leaf(it) => out.push(Node::Item(Item {
-                    english: it.english.clone(),
-                    shortcut: it.shortcut,
-                    enabled: it.enabled,
-                    kind: it.kind,
-                    tint: it.tint,
-                    tooltip: it.tooltip.clone(),
-                    alternate: it.alternate.clone(),
-                    ..Item::new(it.command.clone(), it.label.clone())
-                })),
-                Slot::Group(name, members) => out.push(Node::submenu(name, level(&members, depth + 1))),
-            }
-        }
-        tidy(&mut out);
-        out
-    }
-    let mut by_top: HashMap<&str, Vec<&Row>> = HashMap::new();
-    for row in rows {
-        if let Some(top) = row.path.first() {
-            by_top.entry(top.as_str()).or_default().push(row);
-        }
-    }
-    let menus = tops.iter().map(|top| Menu::new(*top, level(by_top.get(top).map_or(&[][..], Vec::as_slice), 1))).collect();
-    MenuBar { menus, documents: Vec::new() }
-}
-
 /// Drop separators at the start or end of a level and collapse runs of them, and drop empty
 /// submenus, at every depth, in place. A submenu holding only a disabled placeholder (`No Recent Files`)
 /// stays.
-pub fn tidy(nodes: &mut Vec<Node>) {
+pub(in crate) fn tidy(nodes: &mut Vec<Node>) {
     let mut previous_separator = true;
     nodes.retain_mut(|node| {
         if let Node::Submenu { children, .. } = node {
@@ -788,7 +699,7 @@ pub fn tidy(nodes: &mut Vec<Node>) {
 /// labels, enabled and checked are updated in place. Window's open documents (the items running a
 /// [`MenuBar::documents`] command) are left out: opening or closing a document rebuilds only the
 /// Window menu ([`window_key`]).
-pub fn structure_key(bar: &MenuBar) -> u64 {
+pub(in crate) fn structure_key(bar: &MenuBar) -> u64 {
     let mut h = DefaultHasher::new();
     for m in &bar.menus {
         (&m.title, m.role).hash(&mut h);
@@ -808,7 +719,7 @@ pub fn structure_key(bar: &MenuBar) -> u64 {
 
 /// The Window menu's structure, its open documents included: when it changes and nothing else
 /// did, a native menu rebuilds just the Window menu.
-pub fn window_key(bar: &MenuBar) -> u64 {
+pub(in crate) fn window_key(bar: &MenuBar) -> u64 {
     let mut h = DefaultHasher::new();
     if let Some(m) = bar.menu(MenuRole::Window) {
         hash_nodes(&m.children, &mut h);

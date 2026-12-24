@@ -80,7 +80,7 @@ pub fn double_click_action(frame: &Frame, setting: DoubleClick, maximized: bool)
 /// Sends `action` to `viewport`. It is the only sender of window commands: it checks the capabilities and the
 /// window's state; a root `Close` reaches the app's close decision and the platform quit in [`logic`]. Returns
 /// whether a command went out.
-pub fn act(ctx: &Context, viewport: ViewportId, action: WindowAction) -> bool {
+pub(in crate) fn act(ctx: &Context, viewport: ViewportId, action: WindowAction) -> bool {
     if let WindowAction::SetOpacity(opacity) = action {
         return set_opacity(ctx, viewport, opacity);
     }
@@ -235,7 +235,7 @@ fn native_of(ctx: &Context, viewport: ViewportId) -> Option<NativeWindow> {
 /// Routes the Windows hit test of `viewport`'s window to its hit sink, once, when the OS window exists and the app
 /// draws its frame. A platform without the routing leaves the sink uninstalled, so the app moves and resizes the
 /// window itself.
-pub(super) fn route_hit_test(ctx: &Context, viewport: ViewportId) {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(super) fn route_hit_test(ctx: &Context, viewport: ViewportId) {
     if hit_sink_installed(ctx, viewport) || PerViewport::<Record>::with(ctx, viewport, |record| record.moved_by_app) {
         return;
     }
@@ -251,7 +251,7 @@ pub(super) fn route_hit_test(ctx: &Context, viewport: ViewportId) {
 /// is routed then.
 #[cfg(windows)]
 #[doc(hidden)]
-pub fn route_root(ctx: &Context, handle: impl FnOnce() -> Option<NativeWindow>) {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn route_root(ctx: &Context, handle: impl FnOnce() -> Option<NativeWindow>) {
     if PerViewport::<Record>::with(ctx, ViewportId::ROOT, |record| record.native.is_none()) {
         let Some(native) = handle() else { return };
         PerViewport::<Record>::with(ctx, ViewportId::ROOT, |record| record.native = Some(native));

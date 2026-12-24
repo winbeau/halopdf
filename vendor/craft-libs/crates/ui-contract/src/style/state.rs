@@ -22,7 +22,7 @@ impl StateSet {
     }
 
     /// The component is disabled.
-    pub fn is_disabled(&self) -> bool {
+    pub(in crate) fn is_disabled(&self) -> bool {
         self.state == State::Disabled
     }
 

@@ -16,7 +16,7 @@ use egui::Response;
 /// The style of the straight-line preview: a halo under a thin line.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct LineGuideStyle {
+pub(in crate) struct LineGuideStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The line.
@@ -47,7 +47,7 @@ pub struct StraightLinePreview {
 
 impl StraightLinePreview {
     /// A line named `label` from `from` to `to` (document units).
-    pub fn new(label: impl Into<Label>, from: Point, to: Point) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, from: Point, to: Point) -> Self {
         StraightLinePreview { common: Common::new(), from, to, dot: false }.label(label)
     }
 }

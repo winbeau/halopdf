@@ -500,7 +500,7 @@ struct Vantage {
     inactive: Option<EditSet>,
 }
 
-fn with<R>(ctx: &Context, f: impl FnOnce(&mut Board) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Board) -> R) -> R {
     pass_state::with::<Board, _>(ctx, f)
 }
 
@@ -896,25 +896,9 @@ thread_local! {
     static CHORD_TEXT_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-/// How many chord texts this thread's keymap builds have written: one per distinct shown chord per build, never one
-/// per report.
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub fn chord_text_builds() -> u64 {
-    CHORD_TEXT_BUILDS.with(std::cell::Cell::get)
-}
-
 #[cfg(feature = "testing")]
 thread_local! {
     static KEYMAP_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// How many keymaps this thread has built: a frame builds one only when the platform, the overrides or the app
-/// catalog's generation differ from the last built one's.
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub fn keymap_builds() -> u64 {
-    KEYMAP_BUILDS.with(std::cell::Cell::get)
 }
 
 /// The keymap of `registry` and the app catalog `app` on `platform` under `overrides`, and the chords it binds to the
@@ -1024,7 +1008,7 @@ fn keymap_for(registry: &Arc<registry::Registry>, app: Option<&AppCatalog>, plat
 /// Declares that an instance of `child` also receives the commands of `parent`, and that its shortcuts rank inside the
 /// parent's. The workspace scope of a full-window dialog is a child of the view scope.
 #[doc(hidden)]
-pub fn declare_child(ctx: &Context, child: CommandScope, parent: CommandScope) {
+pub(in crate) fn declare_child(ctx: &Context, child: CommandScope, parent: CommandScope) {
     with(ctx, |board| {
         if board.parents.insert(child.name(), parent.name()) != Some(parent.name()) {
             board.gens.shared += 1;
@@ -1150,7 +1134,7 @@ pub(crate) fn keymap_built(ctx: &Context) -> u64 {
 
 /// The generation of the window's keymap, for a key that holds what is derived from its chords: it moves each time a
 /// new keymap is built. The caller's view reads the keymap, so a change of it runs the view.
-pub fn keymap_generation(ctx: &Context) -> u64 {
+pub(in crate) fn keymap_generation(ctx: &Context) -> u64 {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Keymap);
     keymap_built(ctx)
 }
@@ -1174,7 +1158,7 @@ pub(crate) fn chord(ctx: &Context, command: &CommandRef) -> Option<Chord> {
 
 /// The window's own keymap: the registry scopes, the app catalog, the window shortcuts and the app's overrides, as the
 /// board resolves keys with it; none before the first frame builds one.
-pub fn keymap(ctx: &Context) -> Option<Arc<Keymap>> {
+pub(in crate) fn keymap(ctx: &Context) -> Option<Arc<Keymap>> {
     with(ctx, |board| board.keymap.as_ref().map(|cache| Arc::clone(&cache.keymap)))
 }
 
@@ -1224,18 +1208,6 @@ pub(crate) fn take_delivered(ctx: &Context) -> Vec<Fired> {
 pub fn focus_within(ctx: &Context, id: Id) -> bool {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Focus);
     with(ctx, |board| board.here.focused.iter().any(|(_, chain)| chain.contains(&id)))
-}
-
-/// Simulates a focus change after the command board's previous begin hook.
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub fn clear_focus_vantage(ctx: &Context) {
-    with(ctx, |board| {
-        board.here.inside_modal.clear();
-        for (_, chain) in &mut board.here.focused {
-            chain.clear();
-        }
-    });
 }
 
 /// Records that the container `id` is an instance of `scope` in the running pass of its viewport.

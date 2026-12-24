@@ -77,21 +77,21 @@ impl<P> Default for Workspace<P> {
 impl<P> Workspace<P> {
     /// The format version written to files. Version 4 saves a floating window as one column; older floating
     /// windows load as columns (see [`Floating`](super::Floating)).
-    pub const VERSION: u32 = 4;
+    pub(in crate) const VERSION: u32 = 4;
 
     /// A workspace of `layout`, with no hidden panels.
-    pub fn new(layout: Layout<P>) -> Self {
+    pub(in crate) fn new(layout: Layout<P>) -> Self {
         Self::from_parts(layout, Vec::new(), Vec::new())
     }
 
     /// A workspace of `layout` with the closed panels' places `hidden` and the floating panels' docked places
     /// `floated`, unchecked, as a saved one loads; [`validate`](Self::validate) checks it.
-    pub fn from_parts(layout: Layout<P>, hidden: Vec<(P, Location<P>)>, floated: Vec<(P, Location<P>)>) -> Self {
+    pub(in crate) fn from_parts(layout: Layout<P>, hidden: Vec<(P, Location<P>)>, floated: Vec<(P, Location<P>)>) -> Self {
         Self { version: Self::VERSION, layout, hidden, floated, generation: 0, revision: Tracked::default() }
     }
 
     /// The format version the workspace was read with.
-    pub fn version(&self) -> u32 {
+    pub(in crate) fn version(&self) -> u32 {
         self.version
     }
 
@@ -101,7 +101,7 @@ impl<P> Workspace<P> {
     }
 
     /// The closed panels, and panels the application does not register now, with where each one goes back.
-    pub fn hidden(&self) -> &[(P, Location<P>)] {
+    pub(in crate) fn hidden(&self) -> &[(P, Location<P>)] {
         &self.hidden
     }
 
@@ -120,26 +120,10 @@ impl<P> Workspace<P> {
         self.generation
     }
 
-    /// The workspace with its arrangement replaced by `layout`, for a stored set whose saved arrangement is kept apart.
-    pub(super) fn with_layout(mut self, layout: Layout<P>) -> Self {
-        self.layout = layout;
-        self.touch();
-        self
-    }
-
     /// Keeps the ids of new floating windows at or above `floor`. A dock that showed windows below `floor` raises a
     /// workspace an undo brings back to it, so no id, and no OS window, goes to a second window.
     pub fn raise_window_floor(&mut self, floor: u64) {
         if self.layout.raise_window_floor(floor) {
-            self.touch();
-        }
-    }
-
-    /// Drops the closed-panel records of the panels `forget` names, so reopening them does not restore their place.
-    pub fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
-        let before = self.hidden.len();
-        self.hidden.retain(|(panel, _)| !forget(panel));
-        if self.hidden.len() != before {
             self.touch();
         }
     }
@@ -262,7 +246,7 @@ impl<P: Clone + Eq + Hash> Workspace<P> {
     /// window closed one panel at a time comes back as one.
     /// A shown panel becomes the active tab of its group. Hiding follows `permissions` and
     /// `locked`, as [`Self::apply`] does, so a protected canvas stays shown.
-    pub fn set_visible(
+    pub(in crate) fn set_visible(
         &mut self,
         panel: P,
         visible: bool,
@@ -435,7 +419,7 @@ impl<P: Clone + Eq + Hash> Workspace<P> {
     /// ([`Permissions::docks_outside_columns`]) moves from a frame to a dock column. Pass the panels' own permissions, not
     /// [`Permissions::locked`] ones.
     /// `hidden` keeps at most [`MAX_PANELS`] entries, dropping the oldest unregistered ones first.
-    pub fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
+    pub(in crate) fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
         let before = self.clone();
         self.reconcile_parts(registered, permissions, default);
         if *self != before {

@@ -17,37 +17,37 @@ const RUN: PartKey = PartKey::new("text_run");
 /// One bidi run of a line, owned.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Run {
-    pub bytes: Range<usize>,
-    pub rtl: bool,
+    pub(in crate) bytes: Range<usize>,
+    pub(in crate) rtl: bool,
     /// Each character's start offset from the line's left edge, and its advance.
-    pub positions: Vec<f32>,
-    pub widths: Vec<f32>,
+    pub(in crate) positions: Vec<f32>,
+    pub(in crate) widths: Vec<f32>,
 }
 
 /// One visible line.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Line {
-    pub text: String,
-    pub rect: Rect,
+    pub(in crate) text: String,
+    pub(in crate) rect: Rect,
     /// At least one run: an empty line has one empty run, which holds the caret.
-    pub runs: Vec<Run>,
+    pub(in crate) runs: Vec<Run>,
 }
 
 /// What a text component tells AccessKit about its text this pass.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TextFacts {
     /// The egui widget that holds the text and key focus; its node folds into the owner's.
-    pub widget: Id,
+    pub(in crate) widget: Id,
     /// The whole text, for the node's value (not exposed while masked).
-    pub text: String,
+    pub(in crate) text: String,
     /// A password: the node carries no value and exposes no runs.
-    pub masked: bool,
-    pub editable: bool,
+    pub(in crate) masked: bool,
+    pub(in crate) editable: bool,
     /// The text part is disabled (its component may not be): the owner's node stands for the part and says so.
-    pub disabled: bool,
-    pub lines: Vec<Line>,
+    pub(in crate) disabled: bool,
+    pub(in crate) lines: Vec<Line>,
     /// The anchor and focus as a line index and a byte offset in the line.
-    pub selection: Option<(TextPos, TextPos)>,
+    pub(in crate) selection: Option<(TextPos, TextPos)>,
 }
 
 /// A run node as the last report laid it out, for mapping a request back to a position.

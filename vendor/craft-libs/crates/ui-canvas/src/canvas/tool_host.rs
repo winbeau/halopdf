@@ -122,7 +122,7 @@ use std::cell::RefCell;
 /// deliver it. Positions are screen points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum ToolInput {
+pub(in crate) enum ToolInput {
     /// A press of `button`, after a move to `pos` when the injected pointer is elsewhere. It reaches the tool as a
     /// hand's press does, through the canvas's press: a press on a canvas control part or off the canvas is not the
     /// tool's, and presses close together in time and place count as a double press.
@@ -173,33 +173,33 @@ pub enum ToolInput {
 
 impl ToolInput {
     /// A mouse press of `button` at `pos`, with no modifiers.
-    pub const fn down(button: PointerButton, pos: Pos2) -> Self {
+    pub(in crate) const fn down(button: PointerButton, pos: Pos2) -> Self {
         ToolInput::Down { button, pos, sample: None, mods: Mods::NONE }
     }
 
     /// A mouse move to `pos`, with no modifiers.
-    pub const fn moved(pos: Pos2) -> Self {
+    pub(in crate) const fn moved(pos: Pos2) -> Self {
         ToolInput::Move { pos, sample: None, mods: Mods::NONE }
     }
 
     /// The button coming up at `pos`, with no modifiers.
-    pub const fn up(pos: Pos2) -> Self {
+    pub(in crate) const fn up(pos: Pos2) -> Self {
         ToolInput::Up { pos, mods: Mods::NONE }
     }
 
     /// `key` going down, held until its [`ToolInput::let_go`].
-    pub const fn hold(key: Key) -> Self {
+    pub(in crate) const fn hold(key: Key) -> Self {
         ToolInput::Hold { key }
     }
 
     /// `key`, held by an earlier [`ToolInput::hold`], coming up.
-    pub const fn let_go(key: Key) -> Self {
+    pub(in crate) const fn let_go(key: Key) -> Self {
         ToolInput::LetGo { key }
     }
 
     /// The input with the modifiers `held`; a held key carries none.
     #[must_use]
-    pub fn mods(mut self, held: Mods) -> Self {
+    pub(in crate) fn mods(mut self, held: Mods) -> Self {
         match &mut self {
             ToolInput::Down { mods, .. } | ToolInput::Move { mods, .. } | ToolInput::Up { mods, .. } => *mods = held,
             ToolInput::Hold { .. } | ToolInput::LetGo { .. } => {}
@@ -221,72 +221,72 @@ impl ToolInput {
 /// Labelled values for the pointer's side, as a tool handed them over with [`ToolContext::readout`].
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ToolReadout {
+pub(in crate) struct ToolReadout {
     /// The pointer on screen.
-    pub at: Pos2,
+    pub(in crate) at: Pos2,
     /// The rows: a label and its value.
-    pub rows: Vec<(Label, String)>,
+    pub(in crate) rows: Vec<(Label, String)>,
 }
 
 /// What the host did in a pass.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[must_use = "apply the view and the edge overshoot to the app's view and read the gesture"]
 #[non_exhaustive]
-pub struct ToolHostResponse {
+pub(in crate) struct ToolHostResponse {
     /// The gesture's phase, when one began, moved or ended this pass. A pass that began and ended a gesture reports
     /// the end.
-    pub gesture: Option<GesturePhase>,
+    pub(in crate) gesture: Option<GesturePhase>,
     /// The press the tool answered with [`ToolAction::Ignored`]: the app may use it.
-    pub ignored_press: Option<ToolPointer>,
+    pub(in crate) ignored_press: Option<ToolPointer>,
     /// The key the tool took this pass.
-    pub took_key: Option<ToolKey>,
+    pub(in crate) took_key: Option<ToolKey>,
     /// How far past the edge the pointer is, in screen points: past the canvas edge while a gesture of a tool that
     /// autoscrolls runs, or into the band inside the view's edge (`size.hit.edge`) while a tool that autoscrolls on
     /// hover hovers there.
-    pub past_edge: Option<Vec2>,
+    pub(in crate) past_edge: Option<Vec2>,
     /// The autoscroll of this pass, in screen points: the [`Autoscroll`] speed for [`past_edge`](Self::past_edge) over
     /// the pass's step of the runtime's pass clock. The host moves no view: the app moves its own with
     /// `Autoscroll::scroll(&mut view, scroll, size)` and asks for the next pass while it moves.
-    pub scroll: Option<Vec2>,
+    pub(in crate) scroll: Option<Vec2>,
     /// The cursor the tool asked for, after the host requested it.
-    pub cursor: Option<Cursor>,
+    pub(in crate) cursor: Option<Cursor>,
     /// The values the tool wants beside the pointer. The host has painted them already; this is the data for
     /// automation.
-    pub readout: Option<ToolReadout>,
+    pub(in crate) readout: Option<ToolReadout>,
     /// The view a tool set with [`ToolContext::set_view`] this pass (the last one, inside the document with Overscroll
     /// off), else the canvas's own ([`ToolPass::view`]): the one view the app copies into its own. A view that
     /// eases is its target; the canvas shows the way there.
-    pub view: Option<CanvasView>,
+    pub(in crate) view: Option<CanvasView>,
     /// The snap lines of this pass from `snap_rect` and `add_snapped`.
-    pub snapped: Vec<SnapLine>,
+    pub(in crate) snapped: Vec<SnapLine>,
     /// Where the app opens its canvas menu: a secondary press on the background the running tool did not take, a
     /// secondary click with the momentary Hand (its secondary drag pans), or the Menu key or Shift+F10.
-    pub context: Option<ContextRequest>,
+    pub(in crate) context: Option<ContextRequest>,
     /// The document distance the view centre moved this pass from a `pan_view`, after the Overscroll clamp.
-    pub pan: Option<ViewPan>,
+    pub(in crate) pan: Option<ViewPan>,
     /// The text of the tip the tool asked for at the pointer ([`ToolContext::tip`]) while it stands: the host shows it
     /// after the tooltip delay; this is the data for automation.
-    pub tip: Option<Label>,
+    pub(in crate) tip: Option<Label>,
 }
 
 /// Where and how the app opens its canvas menu, from [`ToolHostResponse::context`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ContextRequest {
+pub(in crate) struct ContextRequest {
     /// The pointer on screen, or the view centre for a key.
-    pub at: Pos2,
+    pub(in crate) at: Pos2,
     /// The modifiers held when the secondary button went down, or those held at the key.
-    pub mods: Mods,
+    pub(in crate) mods: Mods,
     /// The momentary tool in effect at the press (a Space-held Hand).
-    pub momentary: Option<MomentaryTool>,
+    pub(in crate) momentary: Option<MomentaryTool>,
     /// How the canvas menu was asked for: by the pointer or by a key.
-    pub source: ContextSource,
+    pub(in crate) source: ContextSource,
 }
 
 /// How the canvas menu was asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum ContextSource {
+pub(in crate) enum ContextSource {
     /// The secondary button was released.
     Pointer,
     /// The Menu key, Shift+F10 or the accessibility context-menu action.
@@ -296,16 +296,16 @@ pub enum ContextSource {
 /// A pan of the view, from [`ToolHostResponse::pan`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ViewPan {
+pub(in crate) struct ViewPan {
     /// The document distance the view centre moved.
-    pub delta: kurbo::Vec2,
+    pub(in crate) delta: kurbo::Vec2,
     /// The press's scroll-all-windows choice.
-    pub scroll_all: bool,
+    pub(in crate) scroll_all: bool,
 }
 
 impl ViewPan {
     /// A pan of `delta` document units with the press's `scroll_all` choice.
-    pub const fn new(delta: kurbo::Vec2, scroll_all: bool) -> Self {
+    pub(in crate) const fn new(delta: kurbo::Vec2, scroll_all: bool) -> Self {
         ViewPan { delta, scroll_all }
     }
 }
@@ -313,7 +313,7 @@ impl ViewPan {
 /// A key whose hold at a press makes the host run a stand-in tool, from [`ToolHost::stand_in`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum StandInKey {
+pub(in crate) enum StandInKey {
     /// The platform command key.
     Command,
     /// The Alt key.
@@ -428,13 +428,13 @@ pub(super) fn publish(values: &mut AppValues, pass: Option<ToolPass>) {
 
 /// The tool input of the innermost `Canvas` around the body, for [`ToolHost::run`]; `None` outside a canvas and in a
 /// measuring run, where no host runs.
-pub fn tool_pass(env: &EnvView<'_>) -> Option<ToolPass> {
+pub(in crate) fn tool_pass(env: &EnvView<'_>) -> Option<ToolPass> {
     env.get::<InToolPass>().0
 }
 
 /// The on-canvas tool host. Built each pass, run once in the canvas's body with the canvas's pass and the tool.
 #[derive(Default)]
-pub struct ToolHost<'m> {
+pub(in crate) struct ToolHost<'m> {
     disabled: bool,
     momentary: Option<&'m mut Momentary>,
     command_stand_in: Option<&'m mut (dyn CanvasTool + 'm)>,
@@ -444,7 +444,7 @@ pub struct ToolHost<'m> {
 
 impl<'m> ToolHost<'m> {
     /// A host that runs the tool of the canvas whose output it is given; the canvas's id keys its state.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         ToolHost::default()
     }
 
@@ -462,7 +462,7 @@ impl<'m> ToolHost<'m> {
     /// for the canvas (the canvas, or the instance of the `canvasView` scope around it, such as a full-window
     /// dialog); the app passes the set and nothing else. Without a set, `run` still takes and drops those commands.
     #[must_use]
-    pub fn momentary(mut self, momentary: &'m mut Momentary) -> Self {
+    pub(in crate) fn momentary(mut self, momentary: &'m mut Momentary) -> Self {
         self.momentary = Some(momentary);
         self
     }
@@ -470,18 +470,11 @@ impl<'m> ToolHost<'m> {
     /// The tool a press runs when `key` is held at the press and the selected tool does not take it, latched for the
     /// gesture. Order: `Momentary` first, then Command, then Alt.
     #[must_use]
-    pub fn stand_in(mut self, key: StandInKey, tool: &'m mut (dyn CanvasTool + 'm)) -> Self {
+    pub(in crate) fn stand_in(mut self, key: StandInKey, tool: &'m mut (dyn CanvasTool + 'm)) -> Self {
         match key {
             StandInKey::Command => self.command_stand_in = Some(tool),
             StandInKey::Alt => self.alt_stand_in = Some(tool),
         }
-        self
-    }
-
-    /// The user's Smart Guide colour; `None` is the guides' own `data.magenta`.
-    #[must_use]
-    pub fn smart_guide_color(mut self, color: Option<DataColor>) -> Self {
-        self.smart_guide_color = color;
         self
     }
 
@@ -757,24 +750,6 @@ impl<'m> ToolHost<'m> {
         true
     }
 
-    /// Whether the canvas `canvas` has a gesture in progress: the app finishes a drag with the tool it started
-    /// with, whatever tool a key or command selects meanwhile, and starts no momentary tool during one.
-    pub fn in_gesture(ctx: &Context, canvas: Id) -> bool {
-        with_session(ctx, state_id(canvas), |state: &mut HostState| state.gesture.is_some())
-    }
-
-    /// Whether a control the body of the canvas `canvas` shows (a canvas control, a box, a handle set) has a gesture
-    /// in progress: a drag of one of them, not the tool's (that is [`in_gesture`](Self::in_gesture)). It reads the
-    /// controls' own gesture records in the viewport the canvas last ran in; false before the canvas's first pass.
-    pub fn controls_pressing(ctx: &Context, canvas: Id) -> bool {
-        let viewport = with_session(ctx, state_id(canvas), |state: &mut HostState| state.viewport);
-        crate::primitives::member_gesture_running(ctx, viewport, canvas)
-    }
-
-    /// The canvas space the host of `canvas` used in its last pass, `None` before its first.
-    pub fn shown_space(ctx: &Context, canvas: Id) -> Option<CanvasSpace> {
-        with_session(ctx, state_id(canvas), |state: &mut HostState| state.space)
-    }
 }
 
 /// The part of the node that describes the tool's drawing, below the canvas's node.

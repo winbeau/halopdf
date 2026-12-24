@@ -7,7 +7,7 @@ use egui::{CornerRadius, Rect, Shape, Stroke, StrokeKind};
 /// How a state layer paints its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[non_exhaustive]
-pub enum StateLayerKind {
+pub(in crate) enum StateLayerKind {
     /// A fill.
     #[default]
     Fill,
@@ -16,11 +16,11 @@ pub enum StateLayerKind {
 }
 
 /// The state layer painter.
-pub struct StateLayer;
+pub(in crate) struct StateLayer;
 
 impl StateLayer {
     /// The shape of `color` over `rect`; an outline is `width` wide.
-    pub fn shapes(kind: StateLayerKind, color: StyleColor, rect: Rect, radius: CornerRadius, width: f32) -> Vec<Shape> {
+    pub(in crate) fn shapes(kind: StateLayerKind, color: StyleColor, rect: Rect, radius: CornerRadius, width: f32) -> Vec<Shape> {
         let color = color.egui();
         match kind {
             StateLayerKind::Fill => vec![Shape::Rect(RectShape::filled(rect, radius, color))],

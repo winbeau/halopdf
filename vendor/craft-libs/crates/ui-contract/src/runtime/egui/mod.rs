@@ -1,41 +1,41 @@
 //! The one egui adapter: the only importer of egui's behavioural APIs.
 
-pub mod access;
+pub(in crate) mod access;
 pub mod alloc;
 pub(crate) mod alt_code;
-pub mod areas;
-pub mod child;
-pub mod clipboard;
+pub(in crate) mod areas;
+pub(in crate) mod child;
+pub(in crate) mod clipboard;
 pub(crate) mod control_click;
-pub mod editor;
-pub mod files;
+pub(in crate) mod editor;
+pub(in crate) mod files;
 #[cfg(feature = "testing")]
 pub(crate) mod fixture;
-pub mod focus;
-pub mod fonts;
-pub mod ime;
+pub(in crate) mod focus;
+pub(in crate) mod fonts;
+pub(in crate) mod ime;
 pub mod input;
 pub mod memory;
-pub mod output;
+pub(in crate) mod output;
 pub(crate) mod painted;
-pub mod panels;
+pub(in crate) mod panels;
 pub mod pass;
-pub mod plugin;
-pub mod repaint;
-pub mod response;
-pub mod scale;
-pub mod sizing;
-pub mod stack;
-pub mod style;
+pub(in crate) mod plugin;
+pub(in crate) mod repaint;
+pub(in crate) mod response;
+pub(in crate) mod scale;
+pub(in crate) mod sizing;
+pub(in crate) mod stack;
+pub(in crate) mod style;
 #[cfg(feature = "testing")]
 pub(crate) mod surface;
-pub mod text_edit;
-pub mod text_layout;
+pub(in crate) mod text_edit;
+pub(in crate) mod text_layout;
 pub mod textures;
 pub mod viewports;
-pub mod widgets;
+pub(in crate) mod widgets;
 
-pub mod injected;
-pub mod input_filter;
-pub mod line_breaks;
-pub mod screenshot;
+pub(in crate) mod injected;
+pub(in crate) mod input_filter;
+pub(in crate) mod line_breaks;
+pub(in crate) mod screenshot;

@@ -6,14 +6,31 @@ mod words;
 mod rules;
 pub(crate) mod tab;
 
-pub use rules::{CloseSide, DocumentTabLook, FitMode, OverflowMenu, OverflowPlace, TabKind, close_side};
-pub use tab::{Tab, TabOutput, TabPartEvent, TabRole, TabStyle};
-pub use words::TabWords;
+ /*G0*/
+pub(in crate) use rules::DocumentTabLook; /*G0*/
+ /*G0*/
+ /*G0*/
+ /*G0*/
+pub use rules::TabKind; /*G0*/
+ /*G0*/
+pub use tab::Tab; /*G1*/
+ /*G1*/
+pub(in crate) use tab::TabPartEvent; /*G1*/
+pub(in crate) use tab::TabRole; /*G1*/
+ /*G1*/
 
 // The strip and the document tabs.
 pub(crate) mod document;
 pub(crate) mod strip;
 
-pub use document::{DocumentTab, DocumentTabs, DocumentTabsEvent, DocumentTabsOutput};
-pub use strip::{StripEnd, StripLayout, TabRoles, TabStrip, TabStripOutput, TabStripStyle, TornOff};
-pub use words::StripWords;
+ /*G2*/
+ /*G2*/
+ /*G2*/
+ /*G2*/
+pub(in crate) use strip::StripEnd; /*G3*/
+ /*G3*/
+ /*G3*/
+pub use strip::TabStrip; /*G3*/
+pub(in crate) use strip::TabStripOutput; /*G3*/
+ /*G3*/
+pub use strip::TornOff; /*G3*/

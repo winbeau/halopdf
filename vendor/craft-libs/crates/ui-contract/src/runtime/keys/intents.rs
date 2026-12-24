@@ -29,16 +29,6 @@ impl Intents {
         self.items.push((intent, false));
     }
 
-    /// Takes the next typed digit.
-    pub fn take_digit(&mut self) -> Option<u8> {
-        let at = self.items.iter().position(|(item, taken)| !taken && matches!(item, Intent::Digit(_)))?;
-        self.items[at].1 = true;
-        match self.items[at].0 {
-            Intent::Digit(digit) => Some(digit),
-            _ => None,
-        }
-    }
-
     /// Whether an AccessKit click names some part of the component; reads without taking.
     pub(crate) fn any_access_click(&self) -> bool {
         self.items.iter().any(|(item, taken)| {
@@ -136,7 +126,7 @@ impl Intents {
     }
 
     /// Takes the next edit command.
-    pub fn take_edit(&mut self) -> Option<EditCommand> {
+    pub(in crate) fn take_edit(&mut self) -> Option<EditCommand> {
         let at = self.items.iter().position(|(item, taken)| !taken && matches!(item, Intent::Edit(_)))?;
         self.items[at].1 = true;
         match self.items[at].0 {
@@ -162,7 +152,7 @@ impl Intents {
 
     /// Takes the chords this pass's presses spell, for a component whose key use is `KeyUse::RECORDER`; empty for any
     /// other component. A recorder gets no other key intents, and no command runs on its presses.
-    pub fn take_chords(&mut self) -> Vec<Chord> {
+    pub(in crate) fn take_chords(&mut self) -> Vec<Chord> {
         std::mem::take(&mut self.chords)
     }
 
@@ -282,7 +272,7 @@ pub fn intents_of(ctx: &Context, id: Option<Id>, rtl: bool) -> Intents {
 /// scope that runs earlier in the pass takes them first (an open dialog takes the Escape that closes it, a canvas
 /// session the one that ends it), so an app that hosts the runtime reads them last in its UI to see what no
 /// component took. `rtl` reads horizontal moves in the window's direction.
-pub fn with_window_intents(ctx: &Context, rtl: bool, take: impl FnOnce(&mut Intents) -> bool) -> bool {
+pub(in crate) fn with_window_intents(ctx: &Context, rtl: bool, take: impl FnOnce(&mut Intents) -> bool) -> bool {
     offer_window_intents(ctx, rtl, take)
 }
 

@@ -24,23 +24,23 @@
 
 mod app_sizes;
 mod builtins;
-pub mod color;
+pub(in crate) mod color;
 mod color_model;
-pub mod contrast;
+pub(in crate) mod contrast;
 mod derive;
-pub mod dump;
-pub mod edit;
+pub(in crate) mod dump;
+pub(in crate) mod edit;
 mod explain;
-pub mod format;
+pub(in crate) mod format;
 mod id;
 mod identify;
 mod parts;
-pub mod ramp;
-pub mod report;
+pub(in crate) mod ramp;
+pub(in crate) mod report;
 mod resolve;
-pub mod scale;
-pub mod selection;
-pub mod sizes;
+pub(in crate) mod scale;
+pub(in crate) mod selection;
+pub(in crate) mod sizes;
 mod stateful;
 mod theme;
 mod token_group;
@@ -67,43 +67,186 @@ mod stateful_tests;
 #[cfg(test)]
 mod tests;
 
-pub use app_sizes::{AppSizes, SizeMap, SizeValue};
+pub use app_sizes::AppSizes; /*G0*/
+ /*G0*/
+ /*G0*/
 pub use builtins::builtins;
-pub use color::{Hsb, Lab, Oklab, Oklch, Rgba, Srgba};
-pub use color_model::{
-    Channel, ColorModel, DefaultOn, HsbModel, LabModel, MAX_CHANNELS, ModelValues, OklchModel, RgbModel, builtin_models, kept_or_converted,
-};
-pub use contrast::{contrast_ratio, ensure_contrast, relative_luminance, text_contrast_min};
-pub use derive::{Anchoring, ContrastCheck, PassMove, Ramps, over};
-pub use explain::{ColorOrigin, Explained, PairReport, SizeLayer, SizeOrigin, explain, explain_sized};
-pub use id::{APP_DEFAULT, AppId, IconPackId, IdError, RESERVED_PREFIX, SUITE_DEFAULT, ThemeId};
-pub use identify::{Identify, identifiable_outline, visible_hover};
-pub use parts::{
-    BadgeColors, BadgeStyle, BadgeTone, BorderColors, ButtonColors, ButtonVariant, BySize, CheckOffColors, CheckOnColors, CheckSwitchColors,
-    ControlSize, Dimmed, FieldPart, ItemColors, LabelColor, MenuTint, State, States, ThumbColors,
-};
-pub use ramp::{Mode, Ramp, RampKind};
-pub use resolve::{Resolved, resolve, resolve_sized};
-pub use scale::{Duration, Easing, Elevation, Opacity, Radius, Space, Stroke};
-pub use selection::{
-    AppChoice, AppDefaults, ComponentSet, ContrastChoice, Fallback, ModeChoice, MotionChoice, Selection, Shown, SuiteChoice, SystemAppearance,
-    ThemePair, resolve_selection,
-};
-pub use stateful::{FlagMask, Flags, Mix, Resolve, StateMix, Stateful};
-pub use theme::{
-    AppOverrides, Appearance, Contrast, ContrastIntent, EdgeSeed, GripSeed, InterfaceFont, ModePins, ModeSeeds, PinLayer, Pins, RadiusOffset,
-    SeedOverrides, Seeds, ShapeSeed, Size, TextSize, TextSizeSteps, ThemeDef, Variants,
-};
-pub use token_group::{GroupValues, TokenGroup};
-pub use tokens::{
-    AccentColors, BarSizes, CaptionColors, ColorToken, ColorTokens, ControlColors, ControlSizes, DataColors, DialogSizes, DockColumnSizes, Edge,
-    EdgeColors, ElevationTokens, FloatSizes, FontSlot, Gaps, GripMark, GripShape, HandleSizes, HitSizes, IconColors, IconSizes, Insets, KnobShape,
-    LengthSizes, LetterCase, LineColors, Motion, MotionTokens, OverlayColors, Pads, PaneSizes, PlotSizes, RadiusSet, RailSizes, RampSizes, RowSizes,
-    ShapeTokens, SizeTokens, SpaceTokens, StateColors, Status, StatusColors, StatusKind, StrokeTokens, SurfaceColors, TextColors, ThumbSamples,
-    ThumbSizes, Tokens, TypeRole, TypeStyle, TypeTokens, WellShape, WindowSizes,
-};
-pub use values::ColorSource;
-pub use variant::{CustomVariant, Emphasis, RadiusStep, Variant, VariantLook};
+pub use color::Hsb; /*G1*/
+pub(in crate) use color::Lab; /*G1*/
+pub(in crate) use color::Oklab; /*G1*/
+ /*G1*/
+pub use color::Rgba; /*G1*/
+pub use color::Srgba; /*G1*/
+pub(in crate) use color_model::Channel; /*G2*/
+pub(in crate) use color_model::ColorModel; /*G2*/
+pub(in crate) use color_model::DefaultOn; /*G2*/
+pub(in crate) use color_model::HsbModel; /*G2*/
+pub(in crate) use color_model::LabModel; /*G2*/
+pub(in crate) use color_model::MAX_CHANNELS; /*G2*/
+pub(in crate) use color_model::ModelValues; /*G2*/
+pub(in crate) use color_model::OklchModel; /*G2*/
+pub(in crate) use color_model::RgbModel; /*G2*/
+pub(in crate) use color_model::builtin_models; /*G2*/
+ /*G2*/
+pub use contrast::contrast_ratio; /*G3*/
+pub use contrast::ensure_contrast; /*G3*/
+ /*G3*/
+pub use contrast::text_contrast_min; /*G3*/
+ /*G4*/
+pub(in crate) use derive::ContrastCheck; /*G4*/
+ /*G4*/
+ /*G4*/
+pub use derive::over; /*G4*/
+ /*G5*/
+ /*G5*/
+ /*G5*/
+ /*G5*/
+ /*G5*/
+pub(in crate) use explain::explain; /*G5*/
+ /*G5*/
+ /*G6*/
+pub use id::AppId; /*G6*/
+pub use id::IconPackId; /*G6*/
+pub(in crate) use id::IdError; /*G6*/
+pub use id::RESERVED_PREFIX; /*G6*/
+pub use id::SUITE_DEFAULT; /*G6*/
+pub use id::ThemeId; /*G6*/
+ /*G7*/
+pub use identify::identifiable_outline; /*G7*/
+ /*G7*/
+ /*G8*/
+pub(in crate) use parts::BadgeStyle; /*G8*/
+pub(in crate) use parts::BadgeTone; /*G8*/
+ /*G8*/
+ /*G8*/
+ /*G8*/
+pub use parts::BySize; /*G8*/
+ /*G8*/
+ /*G8*/
+ /*G8*/
+pub use parts::ControlSize; /*G8*/
+pub(in crate) use parts::Dimmed; /*G8*/
+ /*G8*/
+ /*G8*/
+pub use parts::LabelColor; /*G8*/
+pub use parts::MenuTint; /*G8*/
+pub use parts::State; /*G8*/
+pub use parts::States; /*G8*/
+ /*G8*/
+pub use ramp::Mode; /*G9*/
+ /*G9*/
+ /*G9*/
+pub(in crate) use resolve::Resolved; /*G10*/
+pub use resolve::resolve; /*G10*/
+pub use resolve::resolve_sized; /*G10*/
+#[allow(dead_code, unused_imports)]/*K*/ pub(in crate) use scale::Duration; /*G11*/
+ /*G11*/
+pub use scale::Elevation; /*G11*/
+pub use scale::Opacity; /*G11*/
+pub(in crate) use scale::Radius; /*G11*/
+pub(in crate) use scale::Space; /*G11*/
+pub use scale::Stroke; /*G11*/
+ /*G12*/
+ /*G12*/
+pub use selection::ComponentSet; /*G12*/
+pub use selection::ContrastChoice; /*G12*/
+pub(in crate) use selection::Fallback; /*G12*/
+pub use selection::ModeChoice; /*G12*/
+pub use selection::MotionChoice; /*G12*/
+pub(in crate) use selection::Selection; /*G12*/
+pub(in crate) use selection::Shown; /*G12*/
+ /*G12*/
+pub use selection::SystemAppearance; /*G12*/
+ /*G12*/
+ /*G12*/
+pub use stateful::FlagMask; /*G13*/
+pub use stateful::Flags; /*G13*/
+pub use stateful::Mix; /*G13*/
+pub use stateful::Resolve; /*G13*/
+pub use stateful::StateMix; /*G13*/
+pub use stateful::Stateful; /*G13*/
+ /*G14*/
+pub use theme::Appearance; /*G14*/
+pub use theme::Contrast; /*G14*/
+ /*G14*/
+ /*G14*/
+ /*G14*/
+pub use theme::InterfaceFont; /*G14*/
+ /*G14*/
+ /*G14*/
+ /*G14*/
+ /*G14*/
+ /*G14*/
+ /*G14*/
+ /*G14*/
+ /*G14*/
+pub use theme::Size; /*G14*/
+pub use theme::TextSize; /*G14*/
+ /*G14*/
+pub use theme::ThemeDef; /*G14*/
+pub use theme::Variants; /*G14*/
+pub use token_group::GroupValues; /*G15*/
+pub use token_group::TokenGroup; /*G15*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+pub(in crate) use tokens::ColorToken; /*G16*/
+pub use tokens::ColorTokens; /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+pub use tokens::Edge; /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+pub use tokens::FontSlot; /*G16*/
+ /*G16*/
+pub use tokens::GripMark; /*G16*/
+pub use tokens::GripShape; /*G16*/
+ /*G16*/
+pub use tokens::HitSizes; /*G16*/
+ /*G16*/
+ /*G16*/
+pub(in crate) use tokens::Insets; /*G16*/
+pub use tokens::KnobShape; /*G16*/
+ /*G16*/
+pub use tokens::LetterCase; /*G16*/
+ /*G16*/
+pub use tokens::Motion; /*G16*/
+pub use tokens::MotionTokens; /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+pub(in crate) use tokens::Status; /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+pub use tokens::Tokens; /*G16*/
+pub use tokens::TypeRole; /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+ /*G16*/
+pub use variant::CustomVariant; /*G17*/
+pub use variant::Emphasis; /*G17*/
+pub use variant::RadiusStep; /*G17*/
+pub use variant::Variant; /*G17*/
+pub use variant::VariantLook; /*G17*/
 
 #[cfg(test)]
 extern crate self as craft_theme;

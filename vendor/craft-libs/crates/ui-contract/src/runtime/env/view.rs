@@ -98,7 +98,7 @@ impl<'a> EnvView<'a> {
     }
 
     /// The motion mode in effect.
-    pub fn motion(&self) -> MotionPolicy {
+    pub(in crate) fn motion(&self) -> MotionPolicy {
         self.scoped.motion
     }
 
@@ -166,12 +166,12 @@ impl<'a> EnvView<'a> {
     }
 
     /// How long ago `seconds` was, in the scope's language and digits: "Just now", "3 minutes ago", "Yesterday".
-    pub fn relative_age(&self, seconds: u64, style: AgeStyle) -> String {
+    pub(in crate) fn relative_age(&self, seconds: u64, style: AgeStyle) -> String {
         craft_i18n::relative_age(&self.scoped.words, &self.scoped.format, seconds, style)
     }
 
     /// `n` things by the count word `count`, in the scope's language and digits: "1 page", "3 pages".
-    pub fn counted(&self, count: Counted, n: u64) -> String {
+    pub(in crate) fn counted(&self, count: Counted, n: u64) -> String {
         self.scoped.words.counted(count, n, &self.scoped.format.integer(n))
     }
 

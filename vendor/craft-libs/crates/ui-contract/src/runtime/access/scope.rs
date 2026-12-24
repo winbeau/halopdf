@@ -17,7 +17,7 @@ use egui::{Context, Id, Rect, Vec2};
 /// Whether a field label names its control or describes it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum FieldLabelRole {
+pub(in crate) enum FieldLabelRole {
     /// The label is the control's name.
     #[default]
     Names,
@@ -30,23 +30,23 @@ pub enum FieldLabelRole {
 #[non_exhaustive]
 pub struct FieldLabel {
     /// The label's node id.
-    pub id: Id,
+    pub(in crate) id: Id,
     /// The label's rect.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// The label's press this pass, for a control that scrubs by its label.
-    pub press: PressState,
+    pub(in crate) press: PressState,
     /// The pointer is over the label this pass.
-    pub hovered: bool,
+    pub(in crate) hovered: bool,
     /// The label's text.
-    pub text: String,
+    pub(in crate) text: String,
     /// Whether it names or describes the controls.
-    pub role: FieldLabelRole,
+    pub(in crate) role: FieldLabelRole,
     /// A line that joins the controls' description, not their name.
-    pub detail: Option<String>,
+    pub(in crate) detail: Option<String>,
     /// The label was clicked or activated this pass: focus goes to its control.
-    pub activated: bool,
+    pub(in crate) activated: bool,
     /// The container shows its control's validity message as its status line (`FooterRegion::status`).
-    pub status: bool,
+    pub(in crate) status: bool,
 }
 
 impl FieldLabel {
@@ -67,21 +67,21 @@ impl FieldLabel {
 
     /// Whether the label names or describes the controls.
     #[must_use]
-    pub fn role(mut self, role: FieldLabelRole) -> Self {
+    pub(in crate) fn role(mut self, role: FieldLabelRole) -> Self {
         self.role = role;
         self
     }
 
     /// Adds a detail line to the description of the controls the label covers.
     #[must_use]
-    pub fn detail(mut self, detail: impl Into<String>) -> Self {
+    pub(in crate) fn detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
     /// Whether the container shows its control's validity message as its status line.
     #[must_use]
-    pub fn status(mut self, status: bool) -> Self {
+    pub(in crate) fn status(mut self, status: bool) -> Self {
         self.status = status;
         self
     }
@@ -95,14 +95,14 @@ impl FieldLabel {
 
     /// The label's press this pass.
     #[must_use]
-    pub fn with_press(mut self, press: PressState) -> Self {
+    pub(in crate) fn with_press(mut self, press: PressState) -> Self {
         self.press = press;
         self
     }
 
     /// Whether the pointer is over the label this pass.
     #[must_use]
-    pub fn with_hover(mut self, hovered: bool) -> Self {
+    pub(in crate) fn with_hover(mut self, hovered: bool) -> Self {
         self.hovered = hovered;
         self
     }
@@ -165,35 +165,35 @@ struct Open {
 /// A control that reported its node in a scope: the name and description its node got at its own report.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ScopeNode {
-    pub id: Id,
+    pub(in crate) id: Id,
     /// The control keeps its own name when a label names it.
-    pub keeps_name: bool,
-    pub name: Option<String>,
-    pub description: Option<String>,
+    pub(in crate) keeps_name: bool,
+    pub(in crate) name: Option<String>,
+    pub(in crate) description: Option<String>,
     /// The missing-name finding of a node that may still be named by the scope: reported when it is not.
-    pub unnamed: Option<Finding>,
+    pub(in crate) unnamed: Option<Finding>,
     /// The first focus stop inside a control that has none of its own: where a click on its label moves focus.
-    pub inner_stop: Option<crate::runtime::focus::FocusTarget>,
+    pub(in crate) inner_stop: Option<crate::runtime::focus::FocusTarget>,
     /// The control takes key focus, at its own stop or at a part's (a segmented control's segments).
-    pub focusable: bool,
+    pub(in crate) focusable: bool,
     /// The control is disabled: a label that names only disabled controls is disabled too.
-    pub disabled: bool,
+    pub(in crate) disabled: bool,
     /// The control reached the scope through a node component that reports no node (an unlabelled row): it is part
     /// of the field's arrangement, so the label names the field's group and the control keeps its own name.
-    pub arranged: bool,
+    pub(in crate) arranged: bool,
     /// The node is static display (a text): it is no control of a label scope.
-    pub display: bool,
+    pub(in crate) display: bool,
 }
 
 /// What a control tells its label scope about its reset (10.2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ResetFact {
     /// The control that takes `Intent::Reset`.
-    pub control: Id,
+    pub(in crate) control: Id,
     /// The value differs from the reset value.
-    pub differs: bool,
+    pub(in crate) differs: bool,
     /// The reset value as the control words it (`Component::word_value`); `None` names no default.
-    pub default: Option<String>,
+    pub(in crate) default: Option<String>,
 }
 
 #[derive(Default)]
@@ -475,10 +475,10 @@ fn reset_slot(container: Id) -> Id {
 
 /// What a merged container adds to its child's node.
 pub(crate) struct Merged {
-    pub name: String,
-    pub description: Option<String>,
-    pub flags: Flags,
-    pub enabled: bool,
+    pub(in crate) name: String,
+    pub(in crate) description: Option<String>,
+    pub(in crate) flags: Flags,
+    pub(in crate) enabled: bool,
 }
 
 /// One change a label scope makes to a node, decided here and written by `runtime::egui::access`.
@@ -529,15 +529,15 @@ pub(crate) fn label_patches(container: Id, label: &FieldLabel, nodes: &[ScopeNod
 /// What a merged container adds to its child's node: the joined name and description and the states.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct MergePatch {
-    pub child: Id,
+    pub(in crate) child: Id,
     /// The child's name with the container's after it; `None` when the container has none.
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub disabled: bool,
-    pub selected: bool,
-    pub toggled: Option<adapter::Toggle>,
-    pub invalid: bool,
-    pub busy: bool,
+    pub(in crate) name: Option<String>,
+    pub(in crate) description: Option<String>,
+    pub(in crate) disabled: bool,
+    pub(in crate) selected: bool,
+    pub(in crate) toggled: Option<adapter::Toggle>,
+    pub(in crate) invalid: bool,
+    pub(in crate) busy: bool,
 }
 
 /// `own` and `added` joined by `separator`, or whichever is not empty.

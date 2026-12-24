@@ -50,18 +50,18 @@ struct InEditBeforePress(bool);
 #[derive(Default)]
 pub(crate) struct TextStep {
     /// A press elsewhere or another focus loss asks the run to commit now.
-    pub commit_now: bool,
-    pub decl: Option<TextDecl>,
-    pub editor: Option<super::editor::EditorDecl>,
-    pub selections: Vec<SelectDecl>,
+    pub(in crate) commit_now: bool,
+    pub(in crate) decl: Option<TextDecl>,
+    pub(in crate) editor: Option<super::editor::EditorDecl>,
+    pub(in crate) selections: Vec<SelectDecl>,
 }
 
 /// A selection part as `PartsCx::selectable_text` declared it.
 pub(crate) struct SelectDecl {
-    pub part: PartRef,
-    pub text: String,
+    pub(in crate) part: PartRef,
+    pub(in crate) text: String,
     /// The text wraps: the arrows move the caret between lines.
-    pub multiline: bool,
+    pub(in crate) multiline: bool,
 }
 
 impl SelectDecl {
@@ -90,17 +90,17 @@ pub(crate) fn run_selections(core: &mut super::cx::CxCore<'_>, selections: &[Sel
 }
 
 pub(crate) struct TextDecl {
-    pub part: TextPart,
+    pub(in crate) part: TextPart,
     /// A `Resolve<V>` for the component's value type, invoked after the adapter records the pass.
     resolve: Box<dyn Any>,
     values: ValueOps,
 }
 
 pub(crate) struct TextPart {
-    pub key: PartKey,
+    pub(in crate) key: PartKey,
     rect: Rect,
-    pub shown: String,
-    pub options: TextOptions,
+    pub(in crate) shown: String,
+    pub(in crate) options: TextOptions,
     caret: Caret,
 }
 

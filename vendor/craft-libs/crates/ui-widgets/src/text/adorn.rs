@@ -13,7 +13,7 @@ use egui::{Rect, Vec2, vec2};
 use smallvec::SmallVec;
 
 /// Something a field draws beside its text.
-pub struct Adornment {
+pub(in crate) struct Adornment {
     kind: Kind,
 }
 
@@ -51,7 +51,7 @@ impl Adornment {
 
     /// A text adornment in the monospace face, as the text of a monospace field; a glyph or a button is returned as it
     /// is.
-    pub fn mono(mut self) -> Adornment {
+    pub(in crate) fn mono(mut self) -> Adornment {
         if let Kind::Text { mono, .. } = &mut self.kind {
             *mono = true;
         }
@@ -60,7 +60,7 @@ impl Adornment {
 
     /// A text adornment that keeps the gap to the field's text, as a glyph does: a handle in the box, not part of what
     /// the field shows. A glyph or a button is returned as it is.
-    pub fn apart(mut self) -> Adornment {
+    pub(in crate) fn apart(mut self) -> Adornment {
         if let Kind::Text { apart, .. } = &mut self.kind {
             *apart = true;
         }
@@ -140,13 +140,13 @@ impl Adornment {
 /// Where the text and each adornment sit.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Placed {
+pub(in crate) struct Placed {
     /// What is left for the text.
-    pub text: Rect,
+    pub(in crate) text: Rect,
     /// The rects of the leading adornments, in the order given.
-    pub leading: SmallVec<[Rect; 2]>,
+    pub(in crate) leading: SmallVec<[Rect; 2]>,
     /// The rects of the trailing adornments, in the order given.
-    pub trailing: SmallVec<[Rect; 2]>,
+    pub(in crate) trailing: SmallVec<[Rect; 2]>,
 }
 
 /// The room a button at the end of a line takes from the box edge: `(line - side) / 2`, the same on every side, so
@@ -160,7 +160,7 @@ fn inset(style: &FieldStyle, first: Option<&Adornment>, padding: f32) -> f32 {
 
 /// The width the adornments take from the content rect (the box minus its padding), gaps included, and the change of
 /// the edge inset a button makes.
-pub fn reserve(style: &FieldStyle, leading: &[Adornment], trailing: &[Adornment]) -> f32 {
+pub(in crate) fn reserve(style: &FieldStyle, leading: &[Adornment], trailing: &[Adornment]) -> f32 {
     let metrics = style.metrics;
     let edges = inset(style, leading.first(), metrics.padding.start) - metrics.padding.start + inset(style, trailing.last(), metrics.padding.end)
         - metrics.padding.end;
@@ -176,7 +176,7 @@ pub fn reserve(style: &FieldStyle, leading: &[Adornment], trailing: &[Adornment]
 /// and leaves the rest to the text; a text adornment next to the text sits against it. A glyph or text at an edge
 /// sits one padding from it and a button `(line - side) / 2` from it. `trailing` is in reading order: its last
 /// adornment is at the end. Text adornments are measured first ([`Adornment::measured`]).
-pub fn place(content: Rect, style: &FieldStyle, leading: &[Adornment], trailing: &[Adornment], rtl: bool) -> Placed {
+pub(in crate) fn place(content: Rect, style: &FieldStyle, leading: &[Adornment], trailing: &[Adornment], rtl: bool) -> Placed {
     let padding = style.metrics.padding;
     let centred = |cell: Rect, height: f32| Rect::from_center_size(cell.center(), vec2(cell.width(), height));
     let (before, after) = if rtl { (padding.end, padding.start) } else { (padding.start, padding.end) };

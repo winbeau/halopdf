@@ -112,7 +112,7 @@ struct LeastRuns {
 }
 
 /// Runs `f` as a measuring run. Nested calls are fine.
-pub fn run<R>(ctx: &Context, f: impl FnOnce() -> R) -> R {
+pub(in crate) fn run<R>(ctx: &Context, f: impl FnOnce() -> R) -> R {
     /// Restores the depth when the run ends, by a panic too: a context used after a caught panic is not measuring.
     struct Open<'a>(&'a Context, u32);
     impl Drop for Open<'_> {
@@ -165,7 +165,7 @@ pub fn effect(ctx: &Context, what: &'static str) -> bool {
 /// Takes the entries of the one-shot `queue` that `wanted` accepts. A measuring run takes none and leaves the queue
 /// whole, so the real run finds them. Every take of a one-shot queue that a body or a component's
 /// steps can reach goes through here.
-pub fn take_queued<T>(ctx: &Context, queue: &mut Vec<T>, wanted: impl Fn(&T) -> bool) -> Vec<T> {
+pub(in crate) fn take_queued<T>(ctx: &Context, queue: &mut Vec<T>, wanted: impl Fn(&T) -> bool) -> Vec<T> {
     if active(ctx) {
         return Vec::new();
     }
@@ -180,7 +180,7 @@ pub fn take_queued<T>(ctx: &Context, queue: &mut Vec<T>, wanted: impl Fn(&T) -> 
 
 /// The effects skipped in measuring runs this frame, in order; empties the log.
 #[cfg(feature = "testing")]
-pub fn take_effects(ctx: &Context) -> Vec<&'static str> {
+pub(in crate) fn take_effects(ctx: &Context) -> Vec<&'static str> {
     let frame = ctx.cumulative_pass_nr();
     store::with::<EffectLog, _>(ctx, |log| if log.pass == frame { std::mem::take(&mut log.effects) } else { Vec::new() })
 }
@@ -225,27 +225,6 @@ pub(crate) fn count_contribution(ctx: &Context, delta: i64) {
     });
 }
 
-/// How many contributions the measuring runs made that stand, in the last pass whose runs made any: a draft that was
-/// taken back counts none.
-#[cfg(feature = "testing")]
-pub fn contributions(ctx: &Context) -> i64 {
-    store::with::<Contributions, _>(ctx, |log| log.count)
-}
-
-/// The bodies whose contents ran in a measuring run in the last pass, and how many runs each; empty when that pass
-/// ran none.
-#[cfg(feature = "testing")]
-pub fn last_pass_body_runs(ctx: &Context) -> Vec<(Id, u32)> {
-    let last = ctx.cumulative_pass_nr().saturating_sub(1);
-    store::with::<BodyRuns, _>(ctx, |log| if log.pass == last { log.runs.clone() } else { Vec::new() })
-}
-
-/// The bodies whose contents ran in a measuring run in the last pass that ran one, and how many runs each.
-#[cfg(feature = "testing")]
-pub fn body_runs(ctx: &Context) -> Vec<(Id, u32)> {
-    store::with::<BodyRuns, _>(ctx, |log| log.runs.clone())
-}
-
 /// Counts a run of a component of the type `name` in this pass, measuring or real. Counts nothing without `testing`.
 pub(crate) fn count_run(ctx: &Context, name: &'static str) {
     #[cfg(feature = "testing")]
@@ -268,7 +247,7 @@ pub(crate) fn count_run(ctx: &Context, name: &'static str) {
 /// The component types that ran in the last pass, by type name, and how many runs each, measuring runs included;
 /// empty when that pass ran none.
 #[cfg(feature = "testing")]
-pub fn last_pass_runs(ctx: &Context) -> Vec<(&'static str, u32)> {
+pub(in crate) fn last_pass_runs(ctx: &Context) -> Vec<(&'static str, u32)> {
     let last = ctx.cumulative_pass_nr().saturating_sub(1);
     pass_state::with::<TypeRuns, _>(ctx, |log| if log.pass == last { log.runs.clone() } else { Vec::new() })
 }
@@ -291,13 +270,6 @@ pub(crate) fn count_widest(ctx: &Context, id: Id) {
     });
 }
 
-/// The collections whose rows were built and measured for the largest in the last pass, and how many times each.
-#[cfg(feature = "testing")]
-pub fn widest_runs(ctx: &Context) -> Vec<(Id, u32)> {
-    let last = ctx.cumulative_pass_nr().saturating_sub(1);
-    store::with::<WidestRuns, _>(ctx, |log| if log.pass == last { log.runs.clone() } else { Vec::new() })
-}
-
 /// Counts a build and measure of the height of a collection's auto row, kept under `id`, in this pass.
 #[cfg(feature = "testing")]
 pub(crate) fn count_row_measure(ctx: &Context, id: Id) {
@@ -314,13 +286,6 @@ pub(crate) fn count_row_measure(ctx: &Context, id: Id) {
             None => log.rows.push((id, 1)),
         }
     });
-}
-
-/// The auto rows of collections built and measured for their height in the last pass, and how many times each.
-#[cfg(feature = "testing")]
-pub fn row_measures(ctx: &Context) -> Vec<(Id, u32)> {
-    let last = ctx.cumulative_pass_nr().saturating_sub(1);
-    store::with::<RowMeasures, _>(ctx, |log| if log.pass == last { log.rows.clone() } else { Vec::new() })
 }
 
 /// Counts a build of the item `id` of a collection row in this pass: for a measure, or to show it.
@@ -341,23 +306,10 @@ pub(crate) fn count_row_build(ctx: &Context, id: Id) {
     });
 }
 
-/// The collection rows whose item was built in the last pass, by item id, and how many times each.
-#[cfg(feature = "testing")]
-pub fn row_builds(ctx: &Context) -> Vec<(Id, u32)> {
-    let last = ctx.cumulative_pass_nr().saturating_sub(1);
-    store::with::<RowBuilds, _>(ctx, |log| if log.pass == last { log.rows.clone() } else { Vec::new() })
-}
-
 /// Counts a chord text an access report read for a node in this pass.
 #[cfg(feature = "testing")]
 pub(crate) fn count_chord_text(ctx: &Context) {
     totals(ctx, |log| log.chord_texts += 1);
-}
-
-/// The chord texts the access reports of the last pass read: one per command-bound node that exists.
-#[cfg(feature = "testing")]
-pub fn chord_texts(ctx: &Context) -> u32 {
-    last_totals(ctx, |log| log.chord_texts, 0)
 }
 
 /// Counts a component's `Access` built for its report in this pass.
@@ -366,29 +318,17 @@ pub(crate) fn count_access_build(ctx: &Context) {
     totals(ctx, |log| log.access_builds += 1);
 }
 
-/// The `Access` values the reports of the last pass built: none for a component whose report has no reader of them.
-#[cfg(feature = "testing")]
-pub fn last_pass_access_builds(ctx: &Context) -> u32 {
-    last_totals(ctx, |log| log.access_builds, 0)
-}
-
 /// Counts a tooltip text built in this pass.
 #[cfg(feature = "testing")]
 pub(crate) fn count_tip_text(ctx: &Context) {
     totals(ctx, |log| log.tip_texts += 1);
 }
 
-/// The tooltip texts built in the last pass: only for a tooltip the pointer or the keyboard wants, or one still shown.
-#[cfg(feature = "testing")]
-pub fn last_pass_tip_texts(ctx: &Context) -> u32 {
-    last_totals(ctx, |log| log.tip_texts, 0)
-}
-
 /// What a command resolution was for.
 #[cfg(feature = "testing")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Resolve {
+pub(in crate) enum Resolve {
     /// A resolution nothing kept: a reader's first, or one for a key press or a fire.
     New,
     /// A kept resolution made again because an input of it changed.
@@ -403,22 +343,10 @@ pub(crate) fn count_resolve(ctx: &Context, what: Resolve) {
     totals(ctx, |log| log.resolves[what as usize] += 1);
 }
 
-/// The command resolutions of the last pass of kind `what`.
-#[cfg(feature = "testing")]
-pub fn last_pass_resolves(ctx: &Context, what: Resolve) -> u32 {
-    last_totals(ctx, |log| log.resolves[what as usize], 0)
-}
-
 /// Counts a kept resolution a wake walked to compare its key.
 #[cfg(feature = "testing")]
 pub(crate) fn count_wake_walk(ctx: &Context) {
     totals(ctx, |log| log.wake_walks += 1);
-}
-
-/// The kept resolutions the wakes of the last pass walked.
-#[cfg(feature = "testing")]
-pub fn last_pass_wake_walks(ctx: &Context) -> u32 {
-    last_totals(ctx, |log| log.wake_walks, 0)
 }
 
 /// Counts a sweep of the row `id` that asks its body units for their least widths in this pass.
@@ -439,17 +367,11 @@ pub(crate) fn count_least(ctx: &Context, id: Id) {
     });
 }
 
-/// The rows that asked their body units for their least widths in the last pass that did so, and how many times each.
-#[cfg(feature = "testing")]
-pub fn least_runs(ctx: &Context) -> Vec<(Id, u32)> {
-    store::with::<LeastRuns, _>(ctx, |log| log.runs.clone())
-}
-
 /// How a memoized view, or a scrolled `Lazy` child, took part in a pass.
 #[cfg(feature = "testing")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MemoRun {
+pub(in crate) enum MemoRun {
     /// It ran.
     Ran,
     /// Its last run was replayed in place of running.
@@ -494,19 +416,11 @@ pub(crate) fn count_memo_run(ctx: &Context, name: &'static str, id: Id, run: Mem
     });
 }
 
-/// How the memoized views (by name, `"Lazy"` for a `Lazy` child) took part in the real run of the last pass, in the
-/// order they were decided; empty when that pass decided none.
-#[cfg(feature = "testing")]
-pub fn last_pass_memo_runs(ctx: &Context) -> Vec<(&'static str, Id, MemoRun)> {
-    let last = ctx.cumulative_pass_nr().saturating_sub(1);
-    pass_state::with::<MemoLog, _>(ctx, |log| if log.pass == last { log.runs.clone() } else { Vec::new() })
-}
-
 /// How the memoized views took part in every pass of the last frame, in order: every call, those of sizing and
 /// measuring runs included (a `Ran` there is a measuring run, which keeps no record). Empty when that frame decided
 /// none.
 #[cfg(feature = "testing")]
-pub fn last_frame_memo_runs(ctx: &Context) -> Vec<(&'static str, Id, MemoRun)> {
+pub(in crate) fn last_frame_memo_runs(ctx: &Context) -> Vec<(&'static str, Id, MemoRun)> {
     let viewport = super::egui::pass::current_viewport(ctx);
     let last = super::egui::pass::frame_nr(ctx, viewport).saturating_sub(1);
     pass_state::with::<MemoLog, _>(ctx, |log| if log.frame == last { log.frame_runs.clone() } else { Vec::new() })
@@ -549,20 +463,6 @@ fn totals<R>(ctx: &Context, f: impl FnOnce(&mut Totals) -> R) -> R {
     })
 }
 
-#[cfg(feature = "testing")]
-fn last_totals<R>(ctx: &Context, f: impl FnOnce(&Totals) -> R, none: R) -> R {
-    let last = ctx.cumulative_pass_nr().saturating_sub(1);
-    pass_state::with::<PassTotals, _>(ctx, |log| {
-        if log.current.pass == last {
-            f(&log.current)
-        } else if log.previous.pass == last {
-            f(&log.previous)
-        } else {
-            none
-        }
-    })
-}
-
 /// Counts `bytes` fed into a memo key in this pass: a memoized view's key, before its run and after it.
 #[cfg(feature = "testing")]
 pub(crate) fn count_memo_key_bytes(ctx: &Context, bytes: usize) {
@@ -570,12 +470,6 @@ pub(crate) fn count_memo_key_bytes(ctx: &Context, bytes: usize) {
         return;
     }
     totals(ctx, |log| log.key_bytes += bytes);
-}
-
-/// The bytes fed into memo keys in the last pass.
-#[cfg(feature = "testing")]
-pub fn last_pass_memo_key_bytes(ctx: &Context) -> usize {
-    last_totals(ctx, |log| log.key_bytes, 0)
 }
 
 /// Counts a build of a derived value of the component `id` in this pass (`runtime::derived`).
@@ -604,21 +498,6 @@ pub(crate) fn count_derived(ctx: &Context, id: Id) {
     });
 }
 
-/// The components that built a derived value in any pass of the last frame, and how many builds each.
-#[cfg(feature = "testing")]
-pub fn last_frame_derived_builds(ctx: &Context) -> Vec<(Id, u32)> {
-    let last = super::egui::pass::frame_nr(ctx, super::egui::pass::current_viewport(ctx)).saturating_sub(1);
-    pass_state::with::<DerivedBuilds, _>(ctx, |log| if log.frame == last { log.frame_builds.clone() } else { Vec::new() })
-}
-
-/// The components that built a derived value in the last pass, and how many builds each; empty when that pass built
-/// none.
-#[cfg(feature = "testing")]
-pub fn last_pass_derived_builds(ctx: &Context) -> Vec<(Id, u32)> {
-    let last = ctx.cumulative_pass_nr().saturating_sub(1);
-    pass_state::with::<DerivedBuilds, _>(ctx, |log| if log.pass == last { log.builds.clone() } else { Vec::new() })
-}
-
 /// Counts a text layout handed to egui (`text_layout::layout`, `layout_with`) in this pass.
 #[cfg(feature = "testing")]
 pub(crate) fn count_text_layout(ctx: &Context) {
@@ -626,12 +505,6 @@ pub(crate) fn count_text_layout(ctx: &Context) {
         return;
     }
     totals(ctx, |log| log.text_layouts += 1);
-}
-
-/// The text layouts handed to egui in the last pass.
-#[cfg(feature = "testing")]
-pub fn last_pass_text_layouts(ctx: &Context) -> u32 {
-    last_totals(ctx, |log| log.text_layouts, 0)
 }
 
 /// Counts a measure call of a leaf component of the type `name` in this pass.
@@ -646,8 +519,3 @@ pub(crate) fn count_measure_ask(ctx: &Context, name: &'static str) {
     });
 }
 
-/// The leaf types that were asked to measure in the last pass, and how many times each.
-#[cfg(feature = "testing")]
-pub fn last_pass_measure_asks(ctx: &Context) -> Vec<(&'static str, u32)> {
-    last_totals(ctx, |log| log.asks.clone(), Vec::new())
-}

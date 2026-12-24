@@ -6,10 +6,19 @@ mod fields;
 mod param;
 pub(crate) mod rows;
 
-pub use fields::{DialogFields, FieldValue};
-pub use param::{CustomContext, CustomRow, Enable, NumberUnit, Param, ParamKind, encode, open_fields, set_color_field};
-pub use rows::{ParamRows, ParamRowsOutput};
-pub use words::ParamWords;
+pub(in crate) use fields::DialogFields; /*G21*/
+pub(in crate) use fields::FieldValue; /*G21*/
+ /*G22*/
+ /*G22*/
+pub(in crate) use param::Enable; /*G22*/
+pub(in crate) use param::NumberUnit; /*G22*/
+pub(in crate) use param::Param; /*G22*/
+pub(in crate) use param::ParamKind; /*G22*/
+pub(in crate) use param::encode; /*G22*/
+pub(in crate) use param::open_fields; /*G22*/
+pub(in crate) use param::set_color_field; /*G22*/
+pub(in crate) use rows::ParamRows; /*G23*/
+pub(in crate) use rows::ParamRowsOutput; /*G23*/
 
 pub(crate) mod dialog;
 pub(crate) mod form;
@@ -17,96 +26,259 @@ mod host_requests;
 pub(crate) mod path_row;
 pub(crate) mod preview;
 
-pub use dialog::{
-    BelowRows, BesideRows, DialogLayout, HostedParamDialog, ParamDialog, ParamDialogOutput, ParamDialogWords, ParamLayout, ParamResult, ParamTab,
-    ResetFooter, ResetPick, SharedOverlay, SharedRows, set_param_field,
-};
-pub use form::{FormButtons, FormCx, FormDialog, FormDialogWords, FormOutput};
-pub use host_requests::{HostRequests, PreviewRequest};
-pub use path_row::{PathRow, PathRowOutput, PathRowWords};
-pub use preview::{
-    PagerStep, PagerUnit, PaneOverlay, PanePager, PreviewOutput, PreviewPane, PreviewPaneStyle, PreviewState, PreviewView, PreviewWords, PreviewZoom,
-    PreviewZoomOutput,
-};
+ /*G24*/
+ /*G24*/
+pub(in crate) use dialog::DialogLayout; /*G24*/
+pub(in crate) use dialog::HostedParamDialog; /*G24*/
+pub(in crate) use dialog::ParamDialog; /*G24*/
+ /*G24*/
+ /*G24*/
+pub(in crate) use dialog::ParamLayout; /*G24*/
+pub(in crate) use dialog::ParamResult; /*G24*/
+pub(in crate) use dialog::ParamTab; /*G24*/
+pub(in crate) use dialog::ResetFooter; /*G24*/
+ /*G24*/
+pub(in crate) use dialog::SharedOverlay; /*G24*/
+pub(in crate) use dialog::SharedRows; /*G24*/
+pub(in crate) use dialog::set_param_field; /*G24*/
+ /*G25*/
+ /*G25*/
+pub(in crate) use form::FormDialog; /*G25*/
+ /*G25*/
+ /*G25*/
+pub(in crate) use host_requests::HostRequests; /*G26*/
+ /*G26*/
+ /*G27*/
+ /*G27*/
+ /*G27*/
+pub(in crate) use preview::PagerStep; /*G28*/
+pub(in crate) use preview::PagerUnit; /*G28*/
+ /*G28*/
+pub(in crate) use preview::PanePager; /*G28*/
+ /*G28*/
+pub(in crate) use preview::PreviewPane; /*G28*/
+ /*G28*/
+pub(in crate) use preview::PreviewState; /*G28*/
+ /*G28*/
+ /*G28*/
+pub(in crate) use preview::PreviewZoom; /*G28*/
+ /*G28*/
 
 mod size_model;
 
-pub use size_model::{LinkedSize, MAX_DOCUMENT_SIDE, SizeError, resize_from_scale, resize_from_side};
+ /*G29*/
+ /*G29*/
+ /*G29*/
+ /*G29*/
+ /*G29*/
 
 pub(crate) mod list_manager;
 pub(crate) mod password;
 pub(crate) mod report;
 
-pub use list_manager::{ActionEnabled, ListManager, ListManagerAction, ListManagerChoice, ListManagerEntry, ListManagerOutput, ListManagerWords};
-pub use password::{
-    PasswordAnswer, PasswordDialog, PasswordFields, PasswordFieldsOutput, PasswordFiles, PasswordOutput, PasswordPurpose, PasswordStrength,
-    PasswordWords, Secret,
-};
-pub use report::{HostedReport, ReportDialog, ReportNote, ReportOutput, ReportWords};
+ /*G30*/
+pub(in crate) use list_manager::ListManager; /*G30*/
+pub(in crate) use list_manager::ListManagerAction; /*G30*/
+pub(in crate) use list_manager::ListManagerChoice; /*G30*/
+pub(in crate) use list_manager::ListManagerEntry; /*G30*/
+ /*G30*/
+pub use list_manager::ListManagerWords; /*G30*/
+ /*G31*/
+pub(in crate) use password::PasswordDialog; /*G31*/
+pub(in crate) use password::PasswordFields; /*G31*/
+ /*G31*/
+ /*G31*/
+ /*G31*/
+pub(in crate) use password::PasswordPurpose; /*G31*/
+ /*G31*/
+ /*G31*/
+pub(in crate) use password::Secret; /*G31*/
+ /*G32*/
+pub(in crate) use report::ReportDialog; /*G32*/
+ /*G32*/
+ /*G32*/
+ /*G32*/
 
 pub(crate) mod file_list;
 
-pub use file_list::{FileList, FileListMode, FileListPicker, FileListPickerOutput, FileListWords};
+pub(in crate) use file_list::FileList; /*G33*/
+ /*G33*/
+ /*G33*/
+ /*G33*/
+ /*G33*/
 
 pub(crate) mod sizing;
 
-pub use sizing::{
-    CanvasExtension, CanvasSize, CanvasSizeOutput, CanvasSizeResult, CanvasSizeValues, HostedCanvasSize, HostedImageSize, ImageSize, ImageSizeOutput,
-    ImageSizeResult, ImageSizeValues, Resample, SizingOutput, SizingWords,
-};
+ /*G34*/
+pub(in crate) use sizing::CanvasSize; /*G34*/
+ /*G34*/
+ /*G34*/
+ /*G34*/
+ /*G34*/
+ /*G34*/
+pub(in crate) use sizing::ImageSize; /*G34*/
+ /*G34*/
+ /*G34*/
+ /*G34*/
+ /*G34*/
+ /*G34*/
+ /*G34*/
 
 pub(crate) mod new_document;
 
-pub use new_document::{
-    BACKGROUND_COLOR_KEY, BackgroundContents, BitDepth, ColorMode, ColorProfiles, DocumentOptions, DocumentPreset, HostedNewDocument,
-    NewDocumentDialog, NewDocumentOutput, NewDocumentPresetWords, NewDocumentResult, NewDocumentWords, Orientation, PIXEL_ASPECTS, PresetCategory,
-    SQUARE_PIXELS,
-};
+ /*G35*/
+ /*G35*/
+pub(in crate) use new_document::BitDepth; /*G35*/
+pub(in crate) use new_document::ColorMode; /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
+pub(in crate) use new_document::Orientation; /*G35*/
+ /*G35*/
+ /*G35*/
+ /*G35*/
 
 pub(crate) mod about;
 
-pub use about::{
-    AboutAppTab, AboutDialog, AboutImage, AboutInfo, AboutLayout, AboutLink, AboutOutput, AboutTab, AboutWords, CommitShare, Contributor,
-    ContributorSort, Credits, HostedAbout, ModelCredit, NameMode,
-};
+ /*G36*/
+pub(in crate) use about::AboutDialog; /*G36*/
+pub(in crate) use about::AboutImage; /*G36*/
+pub(in crate) use about::AboutInfo; /*G36*/
+ /*G36*/
+pub(in crate) use about::AboutLink; /*G36*/
+ /*G36*/
+pub(in crate) use about::AboutTab; /*G36*/
+ /*G36*/
+ /*G36*/
+pub(in crate) use about::Contributor; /*G36*/
+ /*G36*/
+pub(in crate) use about::Credits; /*G36*/
+pub(in crate) use about::HostedAbout; /*G36*/
+pub(in crate) use about::ModelCredit; /*G36*/
+ /*G36*/
 
 mod color_choice;
 pub(crate) mod guides;
 pub(crate) mod properties;
 
-pub use guides::{
-    GUIDE_LAYOUT_COLOR_KEY, GuideDialogWords, GuideGroup, GuideLayoutDialog, GuideLayoutError, GuideLayoutOptions, GuideLayoutOutput,
-    GuideLayoutPreset, GuideLayoutResult, GuideLayoutValues, GuideLength, GuideRect, GuideTarget, GuideUnits, HostedGuideLayoutDialog,
-    HostedNewGuideDialog, NEW_GUIDE_COLOR_KEY, NewGuideDialog, NewGuideOutput, NewGuideValues,
-};
-pub use properties::{PropertiesDialog, PropertiesOutput, PropertiesTab, PropertyRow};
+ /*G37*/
+ /*G37*/
+ /*G37*/
+pub(in crate) use guides::GuideLayoutDialog; /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+ /*G37*/
+pub(in crate) use guides::NewGuideDialog; /*G37*/
+ /*G37*/
+ /*G37*/
+pub(in crate) use properties::PropertiesDialog; /*G38*/
+ /*G38*/
+pub(in crate) use properties::PropertiesTab; /*G38*/
+pub(in crate) use properties::PropertyRow; /*G38*/
 
 // canvas-navigator-a
 pub(crate) mod navigator_options;
 
-pub use navigator_options::{NAVIGATOR_PROXY_COLOR_KEY, NavigatorOptionsDialog, NavigatorOptionsDialogOutput, NavigatorOptionsWords};
+ /*G39*/
+pub(in crate) use navigator_options::NavigatorOptionsDialog; /*G39*/
+ /*G39*/
+ /*G39*/
 // End of canvas-navigator-a.
 
 pub(crate) mod export;
 
-pub use export::{
-    DdsCompression, DdsOptions, ExportAsDialog, ExportAsOutput, ExportAsResult, ExportFormat, ExportFormatDefaults, ExportMetadata, ExportOptions,
-    ExportOptionsKind, ExportOutput, ExportPreview, ExportProfile, ExportSize, ExportWords, FormatOptions, FormatOptionsDialog, FormatOptionsOutput,
-    FormatOptionsWords, HostedExportAs, HostedFormatOptions, JpegFormat, JpegOptions, JpegPreset, OutputPathOutput, OutputPathRow, OutputPathWords,
-    ScaleRow, ScaleSize, SizeEstimate, TargaOptions, TiffCompression, TiffOptions, jpeg_quality_percent,
-};
+pub(in crate) use export::DdsCompression; /*G40*/
+pub(in crate) use export::DdsOptions; /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+pub(in crate) use export::FormatOptionsDialog; /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+pub(in crate) use export::JpegFormat; /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+ /*G40*/
+pub(in crate) use export::TiffCompression; /*G40*/
+ /*G40*/
+ /*G40*/
 
 // Save PDF.
 pub(crate) mod pdf_export;
 
-pub use pdf_export::{PdfArtboards, PdfExportDialog, PdfExportOutput, PdfExportResult, PdfExportWords, PdfPresetEvent, PdfSection, RangeError};
+ /*G41*/
+ /*G41*/
+ /*G41*/
+ /*G41*/
+ /*G41*/
+ /*G41*/
+ /*G41*/
+ /*G41*/
 
 pub(crate) mod save_for_web;
 pub(crate) mod watermark;
 
-pub use save_for_web::{
-    Animation, ColorTable, Dither, HostedSaveForWeb, MATTE_COLOR_KEY, PALETTE_COLOR_KEY, SAVE_PATH_KEY, SaveForWebDialog, SaveForWebOptions,
-    SaveForWebOutput, SaveForWebResult, SaveForWebWords, WantedVariant, WebFormat, WebMetadata, WebPane, WebPictures, WebPreset, WebSlice, WebSlices,
-    WebVariant, WebView,
-};
-pub use watermark::{ROTATIONS, WATERMARK_IMAGE_KEY, Watermark, WatermarkOutput, WatermarkSettings, WatermarkStyle, WatermarkWords};
+pub(in crate) use save_for_web::Animation; /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G43*/
+ /*G43*/
+pub(in crate) use watermark::Watermark; /*G43*/
+ /*G43*/
+ /*G43*/
+ /*G43*/
+ /*G43*/

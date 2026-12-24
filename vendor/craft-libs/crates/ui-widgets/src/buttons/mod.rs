@@ -1,26 +1,37 @@
 //! `Button`, `IconButton`, `ToggleButton`, `SplitButton`, `Link` and `CommandSearch`.
 
-pub mod button;
-pub mod command_search;
+pub(in crate) mod button;
+pub(in crate) mod command_search;
 pub(crate) mod face;
 pub mod icon_button;
-pub mod link;
-pub mod split_button;
+pub(in crate) mod link;
+pub(in crate) mod split_button;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
-pub mod toggle_button;
+pub(in crate) mod toggle_button;
 mod words;
 
 use crate::contract::MemoProps;
 use crate::runtime::env::EnvValue;
 
-pub use button::{Button, ButtonOutput, ButtonStyle};
-pub use command_search::{CommandSearch, CommandSearchStyle};
+pub use button::Button; /*G7*/
+pub(in crate) use button::ButtonOutput; /*G7*/
+ /*G7*/
+pub(in crate) use command_search::CommandSearch; /*G8*/
+ /*G8*/
 pub use face::Arrangement;
-pub use icon_button::{IconButton, IconButtonStyle, PopupMark, PressFocus};
-pub use link::{Link, LinkStyle};
-pub use split_button::{SplitButton, SplitButtonStyle, SplitMenu, SplitOutput};
-pub use toggle_button::{ToggleButton, ToggleButtonStyle};
+pub use icon_button::IconButton; /*G9*/
+ /*G9*/
+pub use icon_button::PopupMark; /*G9*/
+pub(in crate) use icon_button::PressFocus; /*G9*/
+pub use link::Link; /*G10*/
+pub(in crate) use link::LinkStyle; /*G10*/
+pub(in crate) use split_button::SplitButton; /*G11*/
+ /*G11*/
+pub(in crate) use split_button::SplitMenu; /*G11*/
+ /*G11*/
+pub use toggle_button::ToggleButton; /*G12*/
+ /*G12*/
 
 /// How much of a ribbon group's content is shown. A group sets it for its content through `Overrides::values`, and
 /// styles and measurements keyed on the env follow a change.
@@ -66,7 +77,7 @@ pub enum ControlPlace {
 }
 
 /// The icon side of a settings category ([`ControlPlace::Category`]), in points.
-pub const CATEGORY_ICON: f32 = 32.0;
+pub(in crate) const CATEGORY_ICON: f32 = 32.0;
 
 /// The style context a push or split button draws in: in a ribbon (`ControlPlace::Ribbon`) the default variant
 /// becomes the ghost one, so the button is flat at rest; any other variant, and any other place, stays as it is.
@@ -88,31 +99,31 @@ pub(crate) fn placed<'a>(cx: &crate::style::StyleCx<'a>) -> crate::style::StyleC
 #[non_exhaustive]
 pub struct RibbonLook {
     /// A stacked button's leading icon.
-    pub large: u8,
+    pub(in crate) large: u8,
     /// Every other button's icon and glyph.
-    pub small: u8,
+    pub(in crate) small: u8,
     /// The room a menu arrow after a label takes. Set, the ribbon's buttons draw that arrow as the small filled
     /// triangle right after their label, as the old ribbon drew it, in place of the stroked chevron.
-    pub arrow: u8,
+    pub(in crate) arrow: u8,
     /// The height of a non-stacked button, so three of them, a tight gap apart, fill the ribbon's body (the old
     /// ribbon's 22-point pitch); 0 keeps the control's height.
-    pub row: u8,
+    pub(in crate) row: u8,
     /// Whether a ribbon strip's tabs rest in the normal text colour, as the old ribbon's did, not the muted one.
-    pub tab_ink: bool,
+    pub(in crate) tab_ink: bool,
     /// The height of a ribbon strip's underline under the shown tab; 0 keeps the thick stroke.
-    pub underline: u8,
+    pub(in crate) underline: u8,
     /// Whether the ribbon's body stands on its own lighter fill, ruled at its top and bottom, as the old ribbon's did.
-    pub body: bool,
+    pub(in crate) body: bool,
     /// Whether the ribbon's body is a card: the raised surface with the surface round and a light shadow, standing a
     /// little in from the window's sides on the chrome, as Word for Mac's ribbon. It replaces `body`.
-    pub card: bool,
+    pub(in crate) card: bool,
     /// Whether the groups show no title: the title stays the group's accessible name, and the groups stand apart by
     /// short separators alone.
-    pub untitled: bool,
+    pub(in crate) untitled: bool,
     /// The label lines a large (stacked) button keeps room for, so every large button has one height; 0 keeps one.
-    pub lines: u8,
+    pub(in crate) lines: u8,
     /// Whether a large button's label reads in the caption role, smaller than the other controls' labels.
-    pub caption: bool,
+    pub(in crate) caption: bool,
 }
 
 impl RibbonLook {
@@ -135,7 +146,7 @@ impl RibbonLook {
 
     /// The body as a card on the chrome (`card`), its groups without titles (`untitled`), and large buttons with
     /// `lines` label lines in the caption role: Word for Mac's ribbon.
-    pub const fn card(mut self, lines: u8) -> Self {
+    pub(in crate) const fn card(mut self, lines: u8) -> Self {
         self.card = true;
         self.untitled = true;
         self.lines = lines;
@@ -145,7 +156,7 @@ impl RibbonLook {
 
     /// The strip's tabs in the normal text colour at rest, and its underline `underline` points high (0 keeps the
     /// thick stroke).
-    pub const fn tabs(mut self, underline: u8) -> Self {
+    pub(in crate) const fn tabs(mut self, underline: u8) -> Self {
         self.tab_ink = true;
         self.underline = underline;
         self
@@ -164,7 +175,7 @@ impl RibbonLook {
     }
 
     /// Menu arrows as filled triangles in `arrow` points of room right after the label; 0 keeps the chevron.
-    pub const fn arrow(mut self, arrow: u8) -> Self {
+    pub(in crate) const fn arrow(mut self, arrow: u8) -> Self {
         self.arrow = arrow;
         self
     }

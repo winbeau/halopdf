@@ -37,7 +37,7 @@ pub struct SaveKey(Cow<'static, str>);
 impl SaveKey {
     /// A key `crate_prefix.name`; evaluated in a const context it rejects a malformed name at compile time. The
     /// prefix is lowercase ASCII letters, digits and underscores.
-    pub const fn new(key: &'static str) -> Self {
+    pub(in crate) const fn new(key: &'static str) -> Self {
         check(key);
         SaveKey(Cow::Borrowed(key))
     }
@@ -51,7 +51,7 @@ impl SaveKey {
     }
 
     /// The key's text.
-    pub fn as_str(&self) -> &str {
+    pub(in crate) fn as_str(&self) -> &str {
         &self.0
     }
 
@@ -401,16 +401,6 @@ fn saved_written(ctx: &Context, key: &SaveKey) {
     crate::runtime::lazy::note_edit(ctx, crate::runtime::reads::BindKey::Saved(Id::NULL.with(key)));
 }
 
-/// Removes the saved slots of `key` and the value stored under it. The only way a saved slot goes.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "used by the commands (F3)"))]
-pub(crate) fn forget_saved(ctx: &Context, key: &SaveKey) {
-    forget_tier(ctx, key.id(), SAVED);
-    if let Some(host) = Env::host_of(ctx) {
-        forget_stored(&host, key);
-    }
-    saved_written(ctx, key);
-}
-
 fn forget_tier(ctx: &Context, id: Id, tier: u8) {
     let moved = pass_state::with::<Registry, _>(ctx, |reg| {
         let keys: Vec<(Id, u8, TypeId)> = reg.slots.keys().filter(|k| k.0 == id && k.1 == tier).copied().collect();
@@ -445,12 +435,6 @@ pub(crate) fn dispose_shown<T: Slot>(ctx: &Context, id: Id) {
         QUEUED.fetch_add(1, Ordering::Release);
         pass_state::with::<Registry, _>(ctx, |reg| reg.graveyard.push(moved));
     }
-}
-
-/// How many slot records write-back has written in `ctx` so far.
-#[cfg(feature = "testing")]
-pub(crate) fn records_written(ctx: &Context) -> usize {
-    pass_state::with::<Registry, _>(ctx, |reg| reg.written)
 }
 
 /// The pass of the viewport that last registered `owner` at step 3, `None` once the owner is evicted.
@@ -721,7 +705,7 @@ impl MemoryStage {
     /// for each slot and `Seen` mark it lacks. A slot the stage found in context data is recorded already; a stage
     /// owned by another component than its base records everything it wrote under that owner.
     #[doc(hidden)]
-    pub fn write_back(self) {
+    pub(in crate) fn write_back(self) {
         if self.peek_only {
             return;
         }
@@ -866,7 +850,7 @@ impl<T: Hash> Hash for Sub<T> {
 
 /// A salt for an id made from `key`, a value that is only `Hash`: the ids egui makes also ask for `Debug`, which an
 /// app's key type need not have. Equal keys give equal salts within a run, so the id stays the same from pass to pass.
-pub fn key_salt(key: &impl Hash) -> u64 {
+pub(in crate) fn key_salt(key: &impl Hash) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     key.hash(&mut hasher);
     hasher.finish()

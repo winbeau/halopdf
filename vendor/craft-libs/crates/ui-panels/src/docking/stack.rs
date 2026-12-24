@@ -19,18 +19,18 @@ const DIVIDER: PartKey = PartKey::new("divider");
 #[non_exhaustive]
 pub struct StackSection {
     /// The section shows its body.
-    pub open: bool,
+    pub(in crate) open: bool,
     /// The preferred body height; `None` shares the free height.
-    pub height: Option<f32>,
+    pub(in crate) height: Option<f32>,
     /// The least body height of the section's panel.
-    pub min: f32,
+    pub(in crate) min: f32,
     /// The most body height of the section's panel.
-    pub max: f32,
+    pub(in crate) max: f32,
 }
 
 impl StackSection {
     /// A section whose body takes any height.
-    pub const fn new(open: bool) -> Self {
+    pub(in crate) const fn new(open: bool) -> Self {
         StackSection { open, height: None, min: 0.0, max: f32::INFINITY }
     }
 
@@ -43,7 +43,7 @@ impl StackSection {
 
     /// The section with the body limits of its panel.
     #[must_use]
-    pub const fn limits(mut self, min: f32, max: f32) -> Self {
+    pub(in crate) const fn limits(mut self, min: f32, max: f32) -> Self {
         self.min = min;
         self.max = max;
         self
@@ -96,7 +96,7 @@ pub fn section_heights(sections: &[StackSection], total: f32, header: f32) -> Ve
 /// The style of the stack dividers: the docking sizes of their reach, keys and sections.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct StackSectionsStyle {
+pub(in crate) struct StackSectionsStyle {
     #[style(metrics)]
     metrics: Metrics,
     sizes: DockSizes,
@@ -105,12 +105,12 @@ pub struct StackSectionsStyle {
 /// What the stack dividers report.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct StackSectionsOutput {
+pub(in crate) struct StackSectionsOutput {
     /// The dividers' response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The sections whose body height the user changed this pass, each as its index among the sections with the new
     /// height.
-    pub resized: Vec<(usize, f32)>,
+    pub(in crate) resized: Vec<(usize, f32)>,
 }
 
 impl Outcome for StackSectionsOutput {
@@ -149,7 +149,7 @@ struct Plan {
 
 impl StackSections {
     /// An accordion of `sections`, in order.
-    pub fn new(sections: Vec<StackSection>) -> Self {
+    pub(in crate) fn new(sections: Vec<StackSection>) -> Self {
         let props = ContainerProps::new().sizing(Sizing::Fill).pad(Pad::None);
         StackSections { common: Common::new(), props, sections, resized: Vec::new() }
     }

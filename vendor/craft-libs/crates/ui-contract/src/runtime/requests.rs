@@ -19,12 +19,12 @@ pub const IMAGE_EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "tif", "t
 #[non_exhaustive]
 pub struct ColorRequest {
     /// What the colour is for, returned with the answer.
-    pub key: String,
+    pub(in crate) key: String,
     /// The colour picker's title; `None` for the picker's default.
-    pub title: Option<Label>,
+    pub(in crate) title: Option<Label>,
     /// The colour the picker opens with; `None` opens it with no current colour (a mixed swatch): no current swatch
     /// and empty fields, and the first pick sets the colour.
-    pub color: Option<Srgba>,
+    pub(in crate) color: Option<Srgba>,
 }
 
 impl ColorRequest {
@@ -71,14 +71,14 @@ impl PathKind {
 #[non_exhaustive]
 pub struct PathFilter {
     /// The filter's name ("PNG image").
-    pub name: String,
+    pub(in crate) name: String,
     /// The extensions it admits, without the dot.
-    pub extensions: Vec<String>,
+    pub(in crate) extensions: Vec<String>,
 }
 
 impl PathFilter {
     /// A filter named `name` for `extensions`.
-    pub fn new(name: impl Into<String>, extensions: &[&str]) -> Self {
+    pub(in crate) fn new(name: impl Into<String>, extensions: &[&str]) -> Self {
         Self { name: name.into(), extensions: extensions.iter().map(|e| (*e).to_owned()).collect() }
     }
 }
@@ -89,13 +89,13 @@ impl PathFilter {
 #[non_exhaustive]
 pub struct PathRequest {
     /// The key of the text parameter the path belongs to.
-    pub key: String,
+    pub(in crate) key: String,
     /// What the picker should offer.
-    pub kind: PathKind,
+    pub(in crate) kind: PathKind,
     /// The file name a save dialog suggests; `None` for the dialog's default.
-    pub file_name: Option<String>,
+    pub(in crate) file_name: Option<String>,
     /// The types a file dialog offers; empty offers every file.
-    pub filters: Vec<PathFilter>,
+    pub(in crate) filters: Vec<PathFilter>,
 }
 
 impl PathRequest {
@@ -133,9 +133,9 @@ impl EyedropperRequest {
 #[non_exhaustive]
 pub struct ListingRequest {
     /// The key of the row the listing fills.
-    pub key: String,
+    pub(in crate) key: String,
     /// The folder to list.
-    pub folder: PathBuf,
+    pub(in crate) folder: PathBuf,
 }
 
 impl ListingRequest {

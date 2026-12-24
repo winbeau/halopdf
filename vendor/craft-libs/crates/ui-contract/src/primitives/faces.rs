@@ -5,7 +5,7 @@ use crate::fonts::document::DocumentFaces;
 use crate::fonts::{FaceBytes, FaceState};
 
 /// Where a document face is asked for: a component's context, its measure or a content painter.
-pub trait FacesCx {
+pub(in crate) trait FacesCx {
     /// The face registered under `key` as a family of its own, read from a font catalog. `job` is called only for a
     /// key the registry does not know (a ready face costs nothing) and makes the load, which runs as a background job,
     /// once while the face is kept; the face is ready from the pass after it ends. A load that returns `None` marks the

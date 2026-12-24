@@ -16,7 +16,7 @@ use crate::tokens::{ColorToken, KnobShape, RadiusSet, WellShape};
 
 /// One of the six seed colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Seed {
+pub(in crate) enum Seed {
     /// The grey family and its tint.
     Neutral,
     /// The accent hue.
@@ -72,11 +72,11 @@ impl Seed {
 /// Which pin map of a theme an edit writes: the theme's own or an app's, Standard contrast or
 /// High.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PinSlot {
+pub(in crate) struct PinSlot {
     /// The app whose section is written; `None` for the theme's own pins.
-    pub app: Option<AppId>,
+    pub(in crate) app: Option<AppId>,
     /// Whether the map applies with high contrast only.
-    pub high_contrast: bool,
+    pub(in crate) high_contrast: bool,
 }
 
 impl PinSlot {
@@ -86,7 +86,7 @@ impl PinSlot {
     }
 
     /// The theme's own high-contrast pins.
-    pub fn theme_high_contrast() -> PinSlot {
+    pub(in crate) fn theme_high_contrast() -> PinSlot {
         PinSlot { app: None, high_contrast: true }
     }
 
@@ -125,7 +125,7 @@ impl PinSlot {
 
 /// A shape field of a theme and its value; `None` takes the Size preset's.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ShapeValue {
+pub(in crate) enum ShapeValue {
     /// [`ShapeSeed::radius`].
     Radius(Option<RadiusSet>),
     /// [`ShapeSeed::radius_offset`].
@@ -144,7 +144,7 @@ pub enum ShapeValue {
 
 /// Which field of the shape a [`ShapeValue`] holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShapeField {
+pub(in crate) enum ShapeField {
     /// [`ShapeSeed::radius`].
     Radius,
     /// [`ShapeSeed::radius_offset`].
@@ -215,7 +215,7 @@ const NO_SHAPE: ShapeSeed = ShapeSeed { radius: None, radius_offset: None, butto
 
 /// A theme's name, variants, contrast intent or icon pack.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Meta {
+pub(in crate) enum Meta {
     /// [`ThemeDef::name`].
     Name(String),
     /// [`ThemeDef::variants`].
@@ -229,16 +229,16 @@ pub enum Meta {
 /// What a pin map holds for one token: a colour, a reference to another token, or both (a
 /// reference wins when resolving).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PinEntry {
+pub(in crate) struct PinEntry {
     /// The pinned colour.
-    pub color: Option<Rgba>,
+    pub(in crate) color: Option<Rgba>,
     /// The token whose final value this one takes.
-    pub reference: Option<ColorToken>,
+    pub(in crate) reference: Option<ColorToken>,
 }
 
 /// One editable value of a theme.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Key {
+pub(in crate) enum Key {
     /// [`ThemeDef::name`].
     Name,
     /// [`ThemeDef::variants`].
@@ -259,7 +259,7 @@ pub enum Key {
 
 /// The value of a [`Key`].
 #[derive(Clone, Debug, PartialEq)]
-pub enum Value {
+pub(in crate) enum Value {
     /// The name.
     Name(String),
     /// The variants.
@@ -278,7 +278,7 @@ pub enum Value {
 
 /// One edit of a theme.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Edit {
+pub(in crate) enum Edit {
     /// Sets a seed for every mode.
     SetSeed {
         /// Which seed.
@@ -356,7 +356,7 @@ impl Edit {
 /// `theme` with `edit` applied, or the errors [`ThemeDef::validate`] reports for the result: a
 /// mode the theme's variants leave out, a translucent surface pin, a reference cycle, a bad
 /// length. `theme` is not changed.
-pub fn apply(theme: &ThemeDef, edit: &Edit) -> Result<ThemeDef, FormatErrors> {
+pub(in crate) fn apply(theme: &ThemeDef, edit: &Edit) -> Result<ThemeDef, FormatErrors> {
     let (key, value) = edit.target();
     let mut out = theme.clone();
     write(&mut out, &key, value);
@@ -385,7 +385,7 @@ fn mode_pins_mut(pins: &mut ModePins, mode: Mode) -> &mut Pins {
 }
 
 /// The value of `key` in `theme`; `None` for an unset mode seed or pin.
-pub fn read(theme: &ThemeDef, key: &Key) -> Option<Value> {
+pub(in crate) fn read(theme: &ThemeDef, key: &Key) -> Option<Value> {
     match key {
         Key::Name => Some(Value::Name(theme.name.clone())),
         Key::Variants => Some(Value::Variants(theme.variants)),
@@ -460,7 +460,7 @@ fn write(theme: &mut ThemeDef, key: &Key, value: Option<Value>) {
 
 /// How a value differs between the saved theme and the draft.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ChangeKind {
+pub(in crate) enum ChangeKind {
     /// Set in the draft only.
     Added,
     /// Set in the saved theme only.
@@ -471,22 +471,22 @@ pub enum ChangeKind {
 
 /// One difference between a saved theme and a draft.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Change {
+pub(in crate) struct Change {
     /// What differs.
-    pub key: Key,
+    pub(in crate) key: Key,
     /// How it differs.
-    pub kind: ChangeKind,
+    pub(in crate) kind: ChangeKind,
     /// The saved theme's value.
-    pub saved: Option<Value>,
+    pub(in crate) saved: Option<Value>,
     /// The draft's value.
-    pub draft: Option<Value>,
+    pub(in crate) draft: Option<Value>,
 }
 
 impl Change {
     /// `draft` with this one value set back to the saved theme's, the other changes kept. Refused
     /// when the result is not valid, for instance when reverting the variants would leave pins for
     /// a mode out.
-    pub fn revert(&self, draft: &ThemeDef) -> Result<ThemeDef, FormatErrors> {
+    pub(in crate) fn revert(&self, draft: &ThemeDef) -> Result<ThemeDef, FormatErrors> {
         let mut out = draft.clone();
         write(&mut out, &self.key, self.saved.clone());
         checked(out)
@@ -528,7 +528,7 @@ fn keys(theme: &ThemeDef, into: &mut Vec<Key>) {
 
 /// Every difference between `saved` and `draft`: name, variants and intent, seeds, mode seeds,
 /// shape, then pins of the theme, its high-contrast pins and each app's.
-pub fn diff(saved: &ThemeDef, draft: &ThemeDef) -> Vec<Change> {
+pub(in crate) fn diff(saved: &ThemeDef, draft: &ThemeDef) -> Vec<Change> {
     let mut all = Vec::new();
     keys(saved, &mut all);
     keys(draft, &mut all);

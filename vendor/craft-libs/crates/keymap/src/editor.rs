@@ -39,19 +39,19 @@ use crate::command::CommandRef;
 use crate::keymap::{AssignError, Assigned, Binding, CommandDef, Holder, Keymap, Overrides, Policy};
 
 /// Undo steps an [`EditSession`] keeps; older ones are dropped.
-pub const MAX_UNDO: usize = 500;
+pub(in crate) const MAX_UNDO: usize = 500;
 /// Most bytes of undo snapshots an [`EditSession`] keeps (keys and texts, plus a fixed estimate
 /// per entry and per text for their allocations); older steps are dropped, though the latest one
 /// always stays.
-pub const MAX_UNDO_BYTES: usize = 64 << 20;
+pub(in crate) const MAX_UNDO_BYTES: usize = 64 << 20;
 
 /// Seconds within which a second press of the same chord counts as a double press.
-pub const DOUBLE_PRESS: f64 = 0.6;
+pub(in crate) const DOUBLE_PRESS: f64 = 0.6;
 
 /// One opening of a shortcut editor: the overrides it started from, and undo and redo as
 /// snapshots of [`Overrides`].
 #[derive(Clone, Debug)]
-pub struct EditSession {
+pub(in crate) struct EditSession {
     start: Overrides,
     /// Snapshots with their [`size`].
     undo: VecDeque<(Overrides, usize)>,
@@ -77,7 +77,7 @@ impl EditSession {
     }
 
     /// Runs one edit. When it changes the overrides it becomes an undo step and clears redo.
-    pub fn edit<R>(&mut self, keymap: &mut Keymap, f: impl FnOnce(&mut Keymap) -> R) -> R {
+    pub(in crate) fn edit<R>(&mut self, keymap: &mut Keymap, f: impl FnOnce(&mut Keymap) -> R) -> R {
         let before = keymap.overrides().clone();
         let out = f(keymap);
         if *keymap.overrides() != before {
@@ -114,7 +114,7 @@ impl EditSession {
     }
 
     /// Leaves a command without bindings as one undo step.
-    pub fn clear(&mut self, keymap: &mut Keymap, command: &CommandRef) -> bool {
+    pub(in crate) fn clear(&mut self, keymap: &mut Keymap, command: &CommandRef) -> bool {
         self.edit(keymap, |km| km.clear(command))
     }
 
@@ -124,7 +124,7 @@ impl EditSession {
     }
 
     /// Gives every command its defaults as one undo step.
-    pub fn reset_all(&mut self, keymap: &mut Keymap) {
+    pub(in crate) fn reset_all(&mut self, keymap: &mut Keymap) {
         self.edit(keymap, Keymap::reset_all);
     }
 
@@ -149,7 +149,7 @@ impl EditSession {
     }
 
     /// Applies the last undone edit again; false when there is none.
-    pub fn redo(&mut self, keymap: &mut Keymap) -> bool {
+    pub(in crate) fn redo(&mut self, keymap: &mut Keymap) -> bool {
         let Some(next) = self.redo.pop() else { return false };
         self.push_undo(keymap.overrides().clone());
         keymap.set_overrides(next);
@@ -157,12 +157,12 @@ impl EditSession {
     }
 
     /// Whether [`undo`](Self::undo) has an edit to revert.
-    pub fn can_undo(&self) -> bool {
+    pub(in crate) fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
 
     /// Whether [`redo`](Self::redo) has an edit to apply again.
-    pub fn can_redo(&self) -> bool {
+    pub(in crate) fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
 
@@ -175,7 +175,7 @@ impl EditSession {
     }
 
     /// Whether `keymap`'s overrides differ from those the session started with.
-    pub fn is_modified(&self, keymap: &Keymap) -> bool {
+    pub(in crate) fn is_modified(&self, keymap: &Keymap) -> bool {
         *keymap.overrides() != self.start
     }
 }
@@ -184,13 +184,13 @@ impl EditSession {
 /// [`Policy::Steal`] would take and [`Policy::Keep`] would leave clashing. Tools of the command's
 /// group and twins sharing a default key are not listed. A dialog shows these while the user
 /// records, before anything is assigned.
-pub fn holders(keymap: &Keymap, command: &CommandRef, binding: &Binding) -> Vec<Holder> {
+pub(in crate) fn holders(keymap: &Keymap, command: &CommandRef, binding: &Binding) -> Vec<Holder> {
     keymap.clashing(command, std::slice::from_ref(binding))
 }
 
 /// What a press means to the recorder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Recorded {
+pub(in crate) enum Recorded {
     /// A single press: the chord just recorded.
     Single(Trigger),
     /// The chord just recorded, pressed again within [`DOUBLE_PRESS`]: it replaces that single.
@@ -201,13 +201,13 @@ pub enum Recorded {
 
 /// Turns the presses of a shortcut field into triggers.
 #[derive(Clone, Debug, Default)]
-pub struct Recorder {
+pub(in crate) struct Recorder {
     last: Option<(Chord, f64)>,
 }
 
 impl Recorder {
     /// A recorder with no press recorded yet.
-    pub fn new() -> Recorder {
+    pub(in crate) fn new() -> Recorder {
         Recorder::default()
     }
 
@@ -238,7 +238,7 @@ impl Recorder {
 /// The bindables matching `query`, in catalog order: a case-insensitive substring of the label,
 /// an alias, a menu path segment, the command id, or a binding's canonical or `platform` display
 /// text. An empty query matches everything.
-pub fn search<'a>(keymap: &'a Keymap, query: &str, platform: Platform) -> Vec<&'a CommandDef> {
+pub(in crate) fn search<'a>(keymap: &'a Keymap, query: &str, platform: Platform) -> Vec<&'a CommandDef> {
     let q = query.trim().to_lowercase();
     keymap
         .catalog()

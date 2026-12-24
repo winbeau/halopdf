@@ -9,7 +9,7 @@ use std::sync::Arc;
 /// make it off the UI thread and the app can keep it with its result. The outline uploads its texture once per mask
 /// and colour.
 #[derive(Clone, Debug)]
-pub struct HoverMask {
+pub(in crate) struct HoverMask {
     /// The mask's extent in document units: the texture's quad.
     bounds: Rect,
     /// Texels across and down.
@@ -29,7 +29,7 @@ impl PartialEq for HoverMask {
 
 impl HoverMask {
     /// The longest side of the tint texture: the outline is a preview, not the selection.
-    pub const MAX_TEXELS: usize = 768;
+    pub(in crate) const MAX_TEXELS: usize = 768;
 
     /// The mask over `bounds` (document units): `coverage(x, y)` (0..=1, at a document point) is read at the top-left
     /// corner of each texel's cell, with one texel per document unit until the long side passes
@@ -66,7 +66,7 @@ impl HoverMask {
     }
 
     /// The coverage of texel `(x, y)`, 0..=1; 0 outside the mask.
-    pub fn coverage(&self, x: usize, y: usize) -> f32 {
+    pub(in crate) fn coverage(&self, x: usize, y: usize) -> f32 {
         let [width, height] = self.size;
         if x >= width || y >= height {
             return 0.0;
@@ -76,7 +76,7 @@ impl HoverMask {
 
     /// Whether texel `(x, y)` is on the mask's edge: covered at 0.5 or more, and on the texture's border or beside a
     /// texel (left, right, above, below) covered less than 0.5.
-    pub fn is_edge(&self, x: usize, y: usize) -> bool {
+    pub(in crate) fn is_edge(&self, x: usize, y: usize) -> bool {
         let [width, height] = self.size;
         let on = |x: usize, y: usize| self.coverage(x, y) >= 0.5;
         on(x, y) && (x == 0 || y == 0 || x + 1 == width || y + 1 == height || !on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1))

@@ -5,7 +5,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
 #[command(prefix = "canvasNavigator")]
 #[non_exhaustive]
-pub enum NavigatorCommands {
+pub(in crate) enum NavigatorCommands {
     /// Open Panel Options for the Navigator.
     #[command(label = "Panel Options…")]
     Options,

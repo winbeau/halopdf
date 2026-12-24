@@ -5,30 +5,30 @@
 use crate::contract::ListDrag;
 
 /// Whether the row of a key passes: `List::can_rename` and `List::can_drag`.
-pub struct RowTest<'a, K>(Box<dyn Fn(&K) -> bool + 'a>);
+pub(in crate) struct RowTest<'a, K>(Box<dyn Fn(&K) -> bool + 'a>);
 
 impl<'a, K> RowTest<'a, K> {
     /// The test that runs `test`.
-    pub fn new(test: impl Fn(&K) -> bool + 'a) -> Self {
+    pub(in crate) fn new(test: impl Fn(&K) -> bool + 'a) -> Self {
         RowTest(Box::new(test))
     }
 }
 
 impl<K> RowTest<'_, K> {
     #[doc(hidden)]
-    pub fn passes(&self, key: &K) -> bool {
+    pub(in crate) fn passes(&self, key: &K) -> bool {
         (self.0)(key)
     }
 }
 
 /// A text for the row of a key, or none: `List::rename_draft`.
-pub struct RowText<'a, K>(RowTextFn<'a, K>);
+pub(in crate) struct RowText<'a, K>(RowTextFn<'a, K>);
 
 type RowTextFn<'a, K> = Box<dyn Fn(&K) -> Option<String> + 'a>;
 
 impl<'a, K> RowText<'a, K> {
     /// The text `text` gives.
-    pub fn new(text: impl Fn(&K) -> Option<String> + 'a) -> Self {
+    pub(in crate) fn new(text: impl Fn(&K) -> Option<String> + 'a) -> Self {
         RowText(Box::new(text))
     }
 }
@@ -42,20 +42,20 @@ impl<K> RowText<'_, K> {
 
 /// Whether a collection's own drag may land at a spot, given the drag, the row under the pointer and the insert position:
 /// `List::accepts`.
-pub struct DropTest<'a, K>(Box<DropFn<'a, K>>);
+pub(in crate) struct DropTest<'a, K>(Box<DropFn<'a, K>>);
 
 type DropFn<'a, K> = dyn Fn(&ListDrag<K>, Option<&K>, usize) -> bool + 'a;
 
 impl<'a, K> DropTest<'a, K> {
     /// The test that runs `test`.
-    pub fn new(test: impl Fn(&ListDrag<K>, Option<&K>, usize) -> bool + 'a) -> Self {
+    pub(in crate) fn new(test: impl Fn(&ListDrag<K>, Option<&K>, usize) -> bool + 'a) -> Self {
         DropTest(Box::new(test))
     }
 }
 
 impl<K> DropTest<'_, K> {
     #[doc(hidden)]
-    pub fn passes(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool {
+    pub(in crate) fn passes(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool {
         (self.0)(drag, over, insert)
     }
 }

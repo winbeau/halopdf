@@ -8,8 +8,15 @@ pub(crate) mod guides;
 pub(crate) mod smart_guides;
 pub(crate) use smart_guides::paint_lines;
 
-pub use guides::{GuideCommands, GuideStyle, Guides, GuidesOutput, reading};
-pub use smart_guides::{Measure, SmartGuides, SmartGuidesStyle, SmartLine};
+ /*G7*/
+ /*G7*/
+pub(in crate) use guides::Guides; /*G7*/
+ /*G7*/
+pub(in crate) use guides::reading; /*G7*/
+pub(in crate) use smart_guides::Measure; /*G8*/
+pub(in crate) use smart_guides::SmartGuides; /*G8*/
+ /*G8*/
+pub(in crate) use smart_guides::SmartLine; /*G8*/
 pub use words::CanvasControlWords;
 
 // Selection outlines, grids and previews (canvas-controls-b).
@@ -21,14 +28,39 @@ pub(crate) mod outline;
 pub(crate) mod pixel_grid;
 pub(crate) mod task_bar;
 
-pub use bands::{range_bands, rect_around};
-pub use grid::{CanvasGrid, GridAxis, GridCrowding, GridLine, GridLines, GridStyle, MAX_LINES};
-pub use line_preview::{LineGuideStyle, StraightLinePreview};
-pub use marquee::{Marquee, MarqueeLook, MarqueeShape, MarqueeStyle, Run};
-pub use outline::{HoverMask, HoverOutline, HoverShape, OutlineStyle, SelectionOutline, SelectionOutlineLook, path_runs};
-pub use pixel_grid::{GridSegment, PixelGrid, PixelGridStyle};
-pub use task_bar::{TaskBar, TaskBarCx, TaskBarDismiss, TaskBarKind, TaskBarOutput, TaskBarPlace};
+ /*G9*/
+ /*G9*/
+pub(in crate) use grid::CanvasGrid; /*G10*/
+pub(in crate) use grid::GridAxis; /*G10*/
+pub(in crate) use grid::GridCrowding; /*G10*/
+ /*G10*/
+pub(in crate) use grid::GridLines; /*G10*/
+ /*G10*/
+pub(in crate) use grid::MAX_LINES; /*G10*/
+ /*G11*/
+pub(in crate) use line_preview::StraightLinePreview; /*G11*/
+pub(in crate) use marquee::Marquee; /*G12*/
+ /*G12*/
+ /*G12*/
+ /*G12*/
+pub(in crate) use marquee::Run; /*G12*/
+ /*G13*/
+pub(in crate) use outline::HoverOutline; /*G13*/
+pub(in crate) use outline::HoverShape; /*G13*/
+ /*G13*/
+pub(in crate) use outline::SelectionOutline; /*G13*/
+ /*G13*/
+ /*G13*/
+ /*G14*/
+pub(in crate) use pixel_grid::PixelGrid; /*G14*/
+ /*G14*/
+pub(in crate) use task_bar::TaskBar; /*G15*/
+ /*G15*/
+ /*G15*/
+ /*G15*/
+ /*G15*/
+ /*G15*/
 // End of canvas-controls-b.
 
 // Brush overlays.
-pub mod brush;
+pub(in crate) mod brush;

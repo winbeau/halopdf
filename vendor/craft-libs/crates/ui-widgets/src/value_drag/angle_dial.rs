@@ -40,7 +40,7 @@ const DEAD_ZONE_IN_CONTROLS: f32 = 0.1;
 /// Where the dial's zero is and which way the value grows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum AngleOrientation {
+pub(in crate) enum AngleOrientation {
     /// 0 at 3 o'clock, counter-clockwise: a mathematician's angle with y up.
     #[default]
     CounterClockwise,
@@ -50,7 +50,7 @@ pub enum AngleOrientation {
 
 impl AngleOrientation {
     /// The screen direction (y down) of the needle at `degrees`.
-    pub fn direction(self, degrees: f64) -> Vec2 {
+    pub(in crate) fn direction(self, degrees: f64) -> Vec2 {
         let (sin, cos) = degrees.to_radians().sin_cos();
         match self {
             AngleOrientation::CounterClockwise => Vec2::new(cos as f32, -sin as f32),
@@ -59,7 +59,7 @@ impl AngleOrientation {
     }
 
     /// The angle in degrees, in `(-180, 180]`, of the screen offset `offset` (y down) from the centre.
-    pub fn angle_of(self, offset: Vec2) -> f64 {
+    pub(in crate) fn angle_of(self, offset: Vec2) -> f64 {
         let (across, up) = (f64::from(offset.x), f64::from(-offset.y));
         match self {
             AngleOrientation::CounterClockwise => up.atan2(across).to_degrees(),

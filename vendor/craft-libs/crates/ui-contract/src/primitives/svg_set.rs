@@ -22,42 +22,42 @@ include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 /// the shading of its own drawing under a dark theme too: the dark one's lines are light, and would hardly show.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub struct AppIcons {
+pub(in crate) struct AppIcons {
     /// The set's name, for the log line that refuses a clashing registration.
-    pub name: &'static str,
+    pub(in crate) name: &'static str,
     /// The documents' own stroke width, `None` when they are drawn as drawn.
-    pub stroke_width: Option<f32>,
+    pub(in crate) stroke_width: Option<f32>,
     /// Each icon's name and SVG document.
-    pub icons: &'static [(&'static str, &'static [u8])],
+    pub(in crate) icons: &'static [(&'static str, &'static [u8])],
     /// Each two-tone icon's name, the tone of its fill and the fill layer's document, drawn under the icon.
-    pub fills: &'static [(&'static str, IconTone, &'static [u8])],
+    pub(in crate) fills: &'static [(&'static str, IconTone, &'static [u8])],
     /// Each icon's name and the document drawn in its place under a dark theme.
-    pub dark: &'static [(&'static str, &'static [u8])],
+    pub(in crate) dark: &'static [(&'static str, &'static [u8])],
     /// Whether the documents are drawn in their own colours rather than tinted in the icon's ink.
-    pub colour: bool,
+    pub(in crate) colour: bool,
 }
 
 impl AppIcons {
     /// The set `name` of `icons`, each an icon name and its SVG document, drawn with `stroke_width` when it is `Some`.
-    pub const fn new(name: &'static str, stroke_width: Option<f32>, icons: &'static [(&'static str, &'static [u8])]) -> Self {
+    pub(in crate) const fn new(name: &'static str, stroke_width: Option<f32>, icons: &'static [(&'static str, &'static [u8])]) -> Self {
         Self { name, stroke_width, icons, fills: &[], dark: &[], colour: false }
     }
 
     /// The fill layers of the set's two-tone icons: an icon named here draws its fill document under itself, in the
     /// theme's fill colour of its tone. An icon not in the set, or named twice, keeps the first entry.
-    pub const fn with_fills(mut self, fills: &'static [(&'static str, IconTone, &'static [u8])]) -> Self {
+    pub(in crate) const fn with_fills(mut self, fills: &'static [(&'static str, IconTone, &'static [u8])]) -> Self {
         self.fills = fills;
         self
     }
 
     /// The documents drawn in place of the set's own under a dark theme, by icon name.
-    pub const fn with_dark(mut self, dark: &'static [(&'static str, &'static [u8])]) -> Self {
+    pub(in crate) const fn with_dark(mut self, dark: &'static [(&'static str, &'static [u8])]) -> Self {
         self.dark = dark;
         self
     }
 
     /// Draws the set's documents in their own colours: full-colour pictures, never tinted.
-    pub const fn in_colour(mut self) -> Self {
+    pub(in crate) const fn in_colour(mut self) -> Self {
         self.colour = true;
         self
     }
@@ -67,7 +67,7 @@ impl AppIcons {
 /// `icon.fill_warm`, `icon.fill_bad`) it reads in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum IconTone {
+pub(in crate) enum IconTone {
     /// The usual pale blue.
     #[default]
     Fill,
@@ -83,7 +83,7 @@ pub enum IconTone {
 ///
 /// Registering the same set again is a no-op; a name the built-in catalog or an earlier app set has is refused with a
 /// log line.
-pub fn register_app_icons(set: &'static AppIcons) {
+pub(in crate) fn register_app_icons(set: &'static AppIcons) {
     let mut guard = APPS.write().unwrap_or_else(PoisonError::into_inner);
     let registry = &mut *guard;
     if registry.sets.iter().any(|known| std::ptr::eq(*known, set)) {

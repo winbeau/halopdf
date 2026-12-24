@@ -9,7 +9,7 @@ use craft_behavior::quantity::Reader;
 use craft_theme::Rgba;
 
 /// The most columns or rows of a layout.
-pub const MAX_COUNT: u32 = 1000;
+pub(in crate) const MAX_COUNT: u32 = 1000;
 /// The most guide edges a layout makes over all targets.
 const MAX_EDGES: u64 = 16_000;
 /// Guides closer than this are one guide.
@@ -20,25 +20,25 @@ const FIT_TOLERANCE: f64 = 0.001;
 /// A rectangle a layout fills, in document pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct GuideRect {
+pub(in crate) struct GuideRect {
     /// Left edge.
-    pub x0: f64,
+    pub(in crate) x0: f64,
     /// Top edge.
-    pub y0: f64,
+    pub(in crate) y0: f64,
     /// Right edge.
-    pub x1: f64,
+    pub(in crate) x1: f64,
     /// Bottom edge.
-    pub y1: f64,
+    pub(in crate) y1: f64,
 }
 
 impl GuideRect {
     /// The rectangle from (`x0`, `y0`) to (`x1`, `y1`).
-    pub const fn new(x0: f64, y0: f64, x1: f64, y1: f64) -> Self {
+    pub(in crate) const fn new(x0: f64, y0: f64, x1: f64, y1: f64) -> Self {
         GuideRect { x0, y0, x1, y1 }
     }
 
     /// The width.
-    pub fn width(&self) -> f64 {
+    pub(in crate) fn width(&self) -> f64 {
         self.x1 - self.x0
     }
 
@@ -51,7 +51,7 @@ impl GuideRect {
 /// Where New Guide Layout puts its guides.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum GuideTarget {
+pub(in crate) enum GuideTarget {
     /// The whole document.
     #[default]
     Document,
@@ -62,7 +62,7 @@ pub enum GuideTarget {
 /// The Preset list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum GuideLayoutPreset {
+pub(in crate) enum GuideLayoutPreset {
     /// No preset: the fields keep the user's values.
     #[default]
     Custom,
@@ -109,16 +109,16 @@ impl GuideLayoutPreset {
 /// A length in a unit; a percentage is of the target's width or height.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct GuideLength {
+pub(in crate) struct GuideLength {
     /// The number of units.
-    pub value: f64,
+    pub(in crate) value: f64,
     /// A length unit, or `UnitKind::Percent`.
-    pub unit: UnitKind,
+    pub(in crate) unit: UnitKind,
 }
 
 impl GuideLength {
     /// `value` of `unit`.
-    pub const fn new(value: f64, unit: UnitKind) -> Self {
+    pub(in crate) const fn new(value: f64, unit: UnitKind) -> Self {
         GuideLength { value, unit }
     }
 
@@ -128,7 +128,7 @@ impl GuideLength {
     }
 
     /// `value` percent.
-    pub const fn percent(value: f64) -> Self {
+    pub(in crate) const fn percent(value: f64) -> Self {
         GuideLength { value, unit: UnitKind::Percent }
     }
 }
@@ -136,17 +136,17 @@ impl GuideLength {
 /// The document a guide dialog measures in: its size in pixels (for percent), resolution and ruler unit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct GuideUnits {
+pub(in crate) struct GuideUnits {
     /// The ruler's length unit.
-    pub ruler: UnitKind,
+    pub(in crate) ruler: UnitKind,
     /// Document width in pixels.
-    pub width_px: f64,
+    pub(in crate) width_px: f64,
     /// Document height in pixels.
-    pub height_px: f64,
+    pub(in crate) height_px: f64,
     /// Document resolution, for converting inches, centimetres and points to pixels.
-    pub pixels_per_inch: f64,
+    pub(in crate) pixels_per_inch: f64,
     /// 72 (PostScript) or 72.27 (traditional): Preferences > Units & Rulers > Point/Pica Size.
-    pub points_per_inch: f64,
+    pub(in crate) points_per_inch: f64,
 }
 
 impl GuideUnits {
@@ -157,24 +157,24 @@ impl GuideUnits {
 
     /// The same units with points of `points_per_inch` to the inch.
     #[must_use]
-    pub fn points_per_inch(mut self, points_per_inch: f64) -> Self {
+    pub(in crate) fn points_per_inch(mut self, points_per_inch: f64) -> Self {
         self.points_per_inch = points_per_inch;
         self
     }
 
     /// `length` in pixels across `extent` pixels.
-    pub fn to_pixels(&self, length: GuideLength, extent: f64) -> Option<f64> {
+    pub(in crate) fn to_pixels(&self, length: GuideLength, extent: f64) -> Option<f64> {
         length.unit.to_pixels(length.value, extent, self.pixels_per_inch, self.points_per_inch)
     }
 
     /// `pixels` in `unit`, across `extent` pixels.
-    pub fn from_pixels(&self, pixels: f64, unit: UnitKind, extent: f64) -> Option<f64> {
+    pub(in crate) fn from_pixels(&self, pixels: f64, unit: UnitKind, extent: f64) -> Option<f64> {
         unit.from_pixels(pixels, extent, self.pixels_per_inch, self.points_per_inch)
     }
 
     /// The reader of the fields that show the ruler unit: it takes "50%", "2.5 cm", "1in", "12 pt", "3 pica" and
     /// "100 px", each converted to the ruler unit, percent of `extent`; a bare number is in the ruler unit.
-    pub fn reader(&self, units: &Units, extent: f64) -> Reader {
+    pub(in crate) fn reader(&self, units: &Units, extent: f64) -> Reader {
         units.document_reader(self.ruler, extent, self.pixels_per_inch, self.points_per_inch)
     }
 }
@@ -182,20 +182,20 @@ impl GuideUnits {
 /// Columns or rows of a layout.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct GuideGroup {
+pub(in crate) struct GuideGroup {
     /// The group's check box.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// 1 to `MAX_COUNT`.
-    pub number: u32,
+    pub(in crate) number: u32,
     /// Width of a column or height of a row; `None` shares the room out evenly.
-    pub size: Option<GuideLength>,
+    pub(in crate) size: Option<GuideLength>,
     /// Space between columns or rows.
-    pub gutter: GuideLength,
+    pub(in crate) gutter: GuideLength,
 }
 
 impl GuideGroup {
     /// A group with these settings.
-    pub const fn new(enabled: bool, number: u32, size: Option<GuideLength>, gutter: GuideLength) -> Self {
+    pub(in crate) const fn new(enabled: bool, number: u32, size: Option<GuideLength>, gutter: GuideLength) -> Self {
         GuideGroup { enabled, number, size, gutter }
     }
 }
@@ -203,24 +203,24 @@ impl GuideGroup {
 /// New Guide Layout's values: what it opens with, what it answers, and the calculation ([`lines`](Self::lines)).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct GuideLayoutOptions {
+pub(in crate) struct GuideLayoutOptions {
     /// The Preset list's choice.
-    pub preset: GuideLayoutPreset,
+    pub(in crate) preset: GuideLayoutPreset,
     /// Where the guides go.
-    pub target: GuideTarget,
+    pub(in crate) target: GuideTarget,
     /// The column group.
-    pub columns: GuideGroup,
+    pub(in crate) columns: GuideGroup,
     /// The row group.
-    pub rows: GuideGroup,
+    pub(in crate) rows: GuideGroup,
     /// The margin group's check box.
-    pub margin_enabled: bool,
+    pub(in crate) margin_enabled: bool,
     /// Top, left, bottom, right.
-    pub margin: [GuideLength; 4],
+    pub(in crate) margin: [GuideLength; 4],
     /// With a fixed column width, centre the columns (and with a fixed row height the rows) between the margins
     /// instead of packing them from the start.
-    pub center_columns: bool,
+    pub(in crate) center_columns: bool,
     /// Replaces the existing guides instead of adding to them.
-    pub clear_existing: bool,
+    pub(in crate) clear_existing: bool,
 }
 
 impl Default for GuideLayoutOptions {
@@ -242,7 +242,7 @@ impl Default for GuideLayoutOptions {
 /// Why a layout can't be made; the dialog shows it under the fields with OK disabled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum GuideLayoutError {
+pub(in crate) enum GuideLayoutError {
     /// Columns or rows with their size and gutters are wider than the room inside the margins.
     DoesNotFit,
     /// The margins leave no room inside a target.

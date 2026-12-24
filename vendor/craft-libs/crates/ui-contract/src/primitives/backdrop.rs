@@ -35,56 +35,24 @@ use super::{CachedTexture, Revision, TextureKey, TextureStore};
 use egui::{Color32, ColorImage, Context, Rect, pos2};
 
 /// The most pixels a source image may have for [`Thumbnail::from_image`].
-pub const MAX_SOURCE_PIXELS: usize = 16_777_216;
+pub(in crate) const MAX_SOURCE_PIXELS: usize = 16_777_216;
 
 /// The most texels a composed image may have.
-pub const MAX_TEXELS: usize = 262_144;
+pub(in crate) const MAX_TEXELS: usize = 262_144;
 
 /// The longest side a composed image may have.
-pub const MAX_SIDE: usize = 1024;
+pub(in crate) const MAX_SIDE: usize = 1024;
 
 /// An averaged, opaque thumbnail of a captured surface. Pixels are in sRGB byte space, matching the original
 /// interface effect rather than a colour-managed Gaussian blur.
 #[derive(Clone, Debug)]
-pub struct Thumbnail {
+pub(in crate) struct Thumbnail {
     width: usize,
     height: usize,
     pixels: Vec<[f32; 3]>,
 }
 
 impl Thumbnail {
-    /// Averages `block`-pixel squares of `image`, compositing its premultiplied pixels over `paper` (taken as
-    /// opaque). A zero block means one. `None` for a malformed or empty image, a source over [`MAX_SOURCE_PIXELS`]
-    /// or a thumbnail over [`MAX_TEXELS`].
-    pub fn from_image(image: &ColorImage, block: usize, paper: Color32) -> Option<Thumbnail> {
-        if !valid_image(image, MAX_SOURCE_PIXELS) {
-            return None;
-        }
-        let block = block.max(1);
-        let [iw, ih] = image.size;
-        let (width, height) = (iw.div_ceil(block), ih.div_ceil(block));
-        let count = width.checked_mul(height).filter(|&n| n <= MAX_TEXELS)?;
-        let paper = opaque_rgb(paper);
-        let mut pixels = Vec::with_capacity(count);
-        for ty in 0..height {
-            for tx in 0..width {
-                let mut sum = [0.0; 3];
-                let mut n = 0.0_f32;
-                for y in ty * block..(ty * block).saturating_add(block).min(ih) {
-                    for x in tx * block..(tx * block).saturating_add(block).min(iw) {
-                        let color = image.pixels.get(y * iw + x).copied().unwrap_or(Color32::TRANSPARENT);
-                        let missing = 1.0 - f32::from(color.a()) / 255.0;
-                        for (channel, value) in sum.iter_mut().enumerate() {
-                            *value += f32::from(color.to_array()[channel]) + paper[channel] * missing;
-                        }
-                        n += 1.0;
-                    }
-                }
-                pixels.push(sum.map(|value| value / n.max(1.0)));
-            }
-        }
-        Some(Thumbnail { width, height, pixels })
-    }
 
     fn sample(&self, u: f32, v: f32) -> [f32; 3] {
         let x = (u * self.width as f32 - 0.5).clamp(0.0, (self.width - 1) as f32);
@@ -102,18 +70,18 @@ impl Thumbnail {
 /// Later layers cover earlier ones.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub struct BackdropLayer<'a> {
+pub(in crate) struct BackdropLayer<'a> {
     /// Where the layer lies.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// The layer's reduced picture.
-    pub thumbnail: Option<&'a Thumbnail>,
+    pub(in crate) thumbnail: Option<&'a Thumbnail>,
     /// The colour of the layer without a thumbnail (opaque RGB).
-    pub fallback: Color32,
+    pub(in crate) fallback: Color32,
 }
 
 impl<'a> BackdropLayer<'a> {
     /// The layer over `rect` showing `thumbnail`, or `fallback` where it has none.
-    pub const fn new(rect: Rect, thumbnail: Option<&'a Thumbnail>, fallback: Color32) -> Self {
+    pub(in crate) const fn new(rect: Rect, thumbnail: Option<&'a Thumbnail>, fallback: Color32) -> Self {
         Self { rect, thumbnail, fallback }
     }
 }
@@ -122,7 +90,7 @@ impl<'a> BackdropLayer<'a> {
 /// wide, at most [`MAX_SIDE`] per side and [`MAX_TEXELS`] in all, softened by three box passes per axis. Linear
 /// texture filtering supplies the final upsampling. `None` for an invalid, empty or excessive area; invalid layer
 /// rectangles are skipped.
-pub fn compose(area: Rect, layers: &[BackdropLayer<'_>], background: Color32) -> Option<ColorImage> {
+pub(in crate) fn compose(area: Rect, layers: &[BackdropLayer<'_>], background: Color32) -> Option<ColorImage> {
     if !valid_rect(area) {
         return None;
     }
@@ -156,7 +124,7 @@ pub fn compose(area: Rect, layers: &[BackdropLayer<'_>], background: Color32) ->
 /// (the id stays), and the store's budget and eviction apply. The store should filter linearly
 /// (`TextureStoreOptions::default().filter(TextureOptions::LINEAR)`). `None` for an image over [`MAX_TEXELS`] or with
 /// a side over [`MAX_SIDE`], without touching the store.
-pub fn upload<K: TextureKey>(store: &TextureStore<K>, ctx: &Context, key: K, image: ColorImage) -> Option<CachedTexture> {
+pub(in crate) fn upload<K: TextureKey>(store: &TextureStore<K>, ctx: &Context, key: K, image: ColorImage) -> Option<CachedTexture> {
     if !valid_image(&image, MAX_TEXELS) || image.size.iter().any(|&side| side > MAX_SIDE) {
         return None;
     }

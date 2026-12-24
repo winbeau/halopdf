@@ -16,36 +16,36 @@ pub struct CollectionResponse<K, E> {
     /// Every event, in drawing order.
     pub events: Vec<CollectionEvent<K, E>>,
     /// The positions the collection showed.
-    pub visible: Range<usize>,
+    pub(in crate) visible: Range<usize>,
     /// Where each shown row and its cells sit this pass, in screen space, in drawing order.
     pub shown: Vec<ShownRow<K>>,
     /// What the collection lets the user select.
-    pub select: SelectMode,
+    pub(in crate) select: SelectMode,
     /// The collection renames items.
-    pub rename: bool,
+    pub(in crate) rename: bool,
     /// The collection reorders items.
-    pub reorder: bool,
+    pub(in crate) reorder: bool,
     /// The click count of the press behind this pass's `Activate`: 2 for the second click of a double click, 0 when a
     /// key or no pointer activated.
-    pub activation_clicks: u8,
+    pub(in crate) activation_clicks: u8,
     /// While a drag is over the collection, the drop its release would make; `None` when the collection would take
     /// none. An app previews it (a layer move on the canvas); the drop itself comes as its event.
-    pub pending_drop: Option<PendingDrop<K>>,
+    pub(in crate) pending_drop: Option<PendingDrop<K>>,
     /// The row under the pointer this pass; `None` during a drag.
-    pub hovered: Option<K>,
+    pub(in crate) hovered: Option<K>,
     /// The request of the item whose context menu is open: this pass's `CollectionEvent::ContextMenu`, else the last
     /// one while a menu hung from the collection's response (`Menu::context`) stays open. `None` once that menu
     /// closes, and once the item is no longer in the collection. A menu's rows read their item here, in every pass
     /// the menu stays open.
     pub menu: Option<ContextMenuRequest<K>>,
     /// A middle-button auto-scroll is latched on the collection (`MiddleButton::AutoScroll`).
-    pub auto_scrolling: bool,
+    pub(in crate) auto_scrolling: bool,
 }
 
 /// The drop a release would make on a collection now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum PendingDrop<K> {
+pub(in crate) enum PendingDrop<K> {
     /// The collection's own items move: the move `CollectionEvent::Reorder` would carry.
     Reorder(ReorderMove<K>),
     /// A drop kind takes the payload at the place, as `CollectionEvent::Dropped` would report.
@@ -77,7 +77,7 @@ impl<K, E> CollectionResponse<K, E> {
 
     /// The response of the item part `opener` names: its click this pass and its rect. A menu or popover hangs from
     /// it with `opened_by`, as from a button. `None` while the item is not shown.
-    pub fn opener(&self, opener: crate::contract::ItemOpener) -> Option<&Response> {
+    pub(in crate) fn opener(&self, opener: crate::contract::ItemOpener) -> Option<&Response> {
         self.shown.iter().flat_map(|row| &row.openers).find(|(held, _)| *held == opener).map(|(_, response)| response)
     }
 }
@@ -108,13 +108,13 @@ pub struct ShownRow<K> {
     /// The id of the row's access node: the item component's own id, or, for a member of the collection's run
     /// (`Collection::MEMBERS`), the sub-node of the collection it reports as. An app finds which recorded element is
     /// which row by it (`inspect::Element::node`; a keytip on a ribbon tab).
-    pub id: egui::Id,
+    pub(in crate) id: egui::Id,
     /// The row's rect.
-    pub rect: egui::Rect,
+    pub(in crate) rect: egui::Rect,
     /// The rect of each cell, by column key; empty for a collection with no columns.
-    pub cells: Vec<(ColumnKey, egui::Rect)>,
+    pub(in crate) cells: Vec<(ColumnKey, egui::Rect)>,
     /// The openers the row's item asked for (`ItemCx::part_opener`), each with the part's response this pass.
-    pub openers: Vec<(crate::contract::ItemOpener, Response)>,
+    pub(in crate) openers: Vec<(crate::contract::ItemOpener, Response)>,
     /// The pointer is over the row and the collection owns the hover (no press or layer above holds it).
     pub hovered: bool,
 }

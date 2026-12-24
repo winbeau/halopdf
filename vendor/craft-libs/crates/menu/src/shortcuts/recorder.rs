@@ -29,11 +29,11 @@ const ESCAPE: &[Chord] = &[Chord::plain(Key::Escape)];
 #[non_exhaustive]
 pub(crate) struct RecorderOutput {
     /// The field's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The chords pressed this pass while recording, in order.
-    pub chords: Vec<Chord>,
+    pub(in crate) chords: Vec<Chord>,
     /// A click or Enter asked to start recording.
-    pub started: bool,
+    pub(in crate) started: bool,
 }
 
 impl Outcome for RecorderOutput {

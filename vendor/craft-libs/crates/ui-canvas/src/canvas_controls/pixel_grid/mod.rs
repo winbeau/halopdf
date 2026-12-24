@@ -24,13 +24,13 @@ use std::sync::Arc;
 /// One grid line piece in document pixels, axis-aligned, with its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct GridSegment {
+pub(in crate) struct GridSegment {
     /// First end of the piece, in document pixels.
-    pub from: [i32; 2],
+    pub(in crate) from: [i32; 2],
     /// Last end of the piece, in document pixels.
-    pub to: [i32; 2],
+    pub(in crate) to: [i32; 2],
     /// The line's colour.
-    pub color: Color32,
+    pub(in crate) color: Color32,
 }
 
 /// The line is fully white at or below the first luma and fully black (at `LIGHT_SCALE` strength) at or above the
@@ -111,30 +111,30 @@ pub struct PixelGrid<'a> {
 
 impl<'a> PixelGrid<'a> {
     /// The grid over the composite `source`, named `label`.
-    pub fn new(label: impl Into<Label>, source: &'a dyn RasterSource) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, source: &'a dyn RasterSource) -> Self {
         PixelGrid { common: Common::new(), source }.label(label)
     }
 
     /// The grid shows above this device zoom (500 percent).
-    pub const MIN_ZOOM: f64 = 5.0;
+    pub(in crate) const MIN_ZOOM: f64 = 5.0;
     /// How far a line moves its pixel toward white or black.
-    pub const STRENGTH: f32 = 0.25;
+    pub(in crate) const STRENGTH: f32 = 0.25;
     /// How much of [`STRENGTH`](Self::STRENGTH) a lightening line uses (white reads stronger).
-    pub const LIGHT_SCALE: f32 = 0.64;
+    pub(in crate) const LIGHT_SCALE: f32 = 0.64;
     /// The cached region snaps outward to multiples of this many pixels.
-    pub const REGION_SNAP: i32 = 64;
+    pub(in crate) const REGION_SNAP: i32 = 64;
     /// Segments drawn at most; past this the rest of the grid is left off.
-    pub const MAX_SEGMENTS: usize = 60_000;
+    pub(in crate) const MAX_SEGMENTS: usize = 60_000;
 
     /// Whether the grid shows at `device_zoom` (device pixels per document pixel): strictly above
     /// [`MIN_ZOOM`](Self::MIN_ZOOM).
-    pub fn shows_at(device_zoom: f64) -> bool {
+    pub(in crate) fn shows_at(device_zoom: f64) -> bool {
         device_zoom > Self::MIN_ZOOM
     }
 
     /// How light the line is over a pixel of `luma`: 0 a white line, 1 a black one; smoothstep across luma 0.35..0.75,
     /// `x = clamp((luma - 0.35) / 0.4, 0, 1)`, `round(x² (3 - 2x) · 8) / 8`. A luma that is not finite reads as 0.
-    pub fn light_share(luma: f32) -> f32 {
+    pub(in crate) fn light_share(luma: f32) -> f32 {
         let luma = if luma.is_finite() { luma } else { 0.0 };
         let x = ((luma - FADE_LUMA[0]) / (FADE_LUMA[1] - FADE_LUMA[0])).clamp(0.0, 1.0);
         (x * x * (3.0 - 2.0 * x) * FADE_STEPS).round() / FADE_STEPS
@@ -145,7 +145,7 @@ impl<'a> PixelGrid<'a> {
     /// `shown = luma·a + 0.9·(1 - a)` (the checker's luma), `t = light_share(shown)`, `white = STRENGTH·a·(1 - t)`,
     /// `black = STRENGTH·a·LIGHT_SCALE·t`; the colour is grey `round(white / (white + black) · 255)` at alpha
     /// `round((white + black) · 255)`, unmultiplied.
-    pub fn cell_color(rgba: [f32; 4]) -> Option<Color32> {
+    pub(in crate) fn cell_color(rgba: [f32; 4]) -> Option<Color32> {
         let alpha = rgba[3];
         if alpha.is_nan() || alpha <= 0.0 {
             return None;
@@ -167,7 +167,7 @@ impl<'a> PixelGrid<'a> {
 
     /// The merged segments of `rect`, whose pixels `px` are row by row: runs of one colour along each cell edge become
     /// one segment.
-    pub fn segments(px: &[[f32; 4]], rect: PixelRect) -> Vec<GridSegment> {
+    pub(in crate) fn segments(px: &[[f32; 4]], rect: PixelRect) -> Vec<GridSegment> {
         let (width, height) = (rect.width(), rect.height());
         let mut out = Vec::new();
         if width == 0 || height == 0 || px.len() < width as usize * height as usize {
@@ -206,7 +206,7 @@ impl<'a> PixelGrid<'a> {
     /// `segments` with the edges of the cells in `dirty` redrawn from `px`, whose pixels are `dirty` row by row: the
     /// parts of old runs inside the cells' edges go, and the new runs of `dirty` join the rest. A run that crossed
     /// `dirty` stays two pieces of one colour, which draw as the one run.
-    pub fn patched(segments: &[GridSegment], px: &[[f32; 4]], dirty: PixelRect) -> Vec<GridSegment> {
+    pub(in crate) fn patched(segments: &[GridSegment], px: &[[f32; 4]], dirty: PixelRect) -> Vec<GridSegment> {
         let mut out: Vec<GridSegment> = segments.iter().flat_map(|segment| outside(segment, dirty)).collect();
         out.extend(Self::segments(px, dirty));
         out.truncate(Self::MAX_SEGMENTS);
@@ -215,7 +215,7 @@ impl<'a> PixelGrid<'a> {
 
     /// The region to cache for a view showing `visible`: inside `bounds`, grown outward to
     /// [`REGION_SNAP`](Self::REGION_SNAP).
-    pub fn cache_region(visible: PixelRect, bounds: PixelRect) -> PixelRect {
+    pub(in crate) fn cache_region(visible: PixelRect, bounds: PixelRect) -> PixelRect {
         let seen = visible.intersect(&bounds);
         if seen.is_empty() {
             return PixelRect::default();

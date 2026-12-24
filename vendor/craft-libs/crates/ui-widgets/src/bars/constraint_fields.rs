@@ -58,15 +58,15 @@ struct SizeUnits<'a> {
 /// What the cells report.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct ConstraintFieldsOutput {
+pub(in crate) struct ConstraintFieldsOutput {
     /// The cells' row.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The constraint changed this pass: a Style pick, the swap button, a typed Width or Height or a scrub of a
     /// caption. The binding holds the new value when it writes through; a given one applies it. It is a tool setting,
     /// not a document edit: no undo step.
-    pub changed: bool,
+    pub(in crate) changed: bool,
     /// A unit picked from a Fixed Size field's units menu; the host stores it with its settings.
-    pub unit_picked: Option<UnitKind>,
+    pub(in crate) unit_picked: Option<UnitKind>,
 }
 
 impl Outcome for ConstraintFieldsOutput {
@@ -103,30 +103,22 @@ pub struct ConstraintFields<'a> {
 
 impl<'a> ConstraintFields<'a> {
     /// The range of the Fixed Ratio fields.
-    pub const RATIO_RANGE: RangeInclusive<f64> = 0.001..=999.0;
+    pub(in crate) const RATIO_RANGE: RangeInclusive<f64> = 0.001..=999.0;
     /// The largest Fixed Size side in pixels.
-    pub const SIZE_MAX: f64 = 300_000.0;
+    pub(in crate) const SIZE_MAX: f64 = 300_000.0;
     /// The ratio a switch to Fixed Ratio starts with.
-    pub const RATIO_START: (f64, f64) = (1.0, 1.0);
+    pub(in crate) const RATIO_START: (f64, f64) = (1.0, 1.0);
     /// The size in pixels a switch to Fixed Size starts with.
-    pub const SIZE_START: (f64, f64) = (64.0, 64.0);
+    pub(in crate) const SIZE_START: (f64, f64) = (64.0, 64.0);
 
     /// The cells over the host's `constraint`.
-    pub fn new(constraint: Bind<'a, Constraint>) -> Self {
+    pub(in crate) fn new(constraint: Bind<'a, Constraint>) -> Self {
         ConstraintFields { constraint, size_units: None, enabled: true }
     }
 
     /// Whether the cells take input; true by default.
     pub fn enabled(mut self, on: bool) -> Self {
         self.enabled = on;
-        self
-    }
-
-    /// Shows Fixed Size in `unit`, with `units` in the units menu (the host's ruler units), converting through the
-    /// document's resolution `pixels_per_inch` and, for a percentage, its width and height `document`. Without it
-    /// Fixed Size is in pixels with no menu.
-    pub fn size_units(mut self, unit: UnitKind, units: &'a [Entry<UnitKind>], pixels_per_inch: f64, document: PixelSize) -> Self {
-        self.size_units = Some(SizeUnits { unit, units, pixels_per_inch, document });
         self
     }
 

@@ -16,7 +16,7 @@ use std::borrow::Cow;
 pub(crate) mod stories;
 
 /// The largest count a count badge shows; more reads `99+`.
-pub const MAX_COUNT: u32 = 99;
+pub(in crate) const MAX_COUNT: u32 = 99;
 
 /// The style of a badge.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]

@@ -94,8 +94,8 @@
 //! from egui.
 #![warn(missing_docs)]
 
-pub mod bar;
-pub mod context;
+pub(in crate) mod bar;
+pub(in crate) mod context;
 mod customize;
 mod documents;
 mod driver;
@@ -109,31 +109,84 @@ mod model;
 mod palette;
 mod theme;
 
-pub mod mac;
+pub(in crate) mod mac;
 
-pub mod ribbon;
-pub mod shortcuts;
+pub(in crate) mod ribbon;
+pub(in crate) mod shortcuts;
 
-pub use bar::{MenuBarOutput, MenuBarUi};
-pub use craft_keymap::{Chord, CommandRef};
-pub use customize::Customization;
-pub use documents::DOCUMENT_COMMAND_PREFIX;
-pub use driver::{Backend, ClipboardKeys, CommandHook, Dispatch, Event, Gate, NativeMenu};
-pub use help::{HelpCommand, HelpLabels, HelpLink, HelpMenu};
-pub use keymap::{ItemState, apply_keymap, apply_state};
-pub use keytips::{KeytipControl, Keytips, KeytipsOutput};
-pub use language::{LANGUAGE_COMMAND, LanguageChoice, LanguageLabels, LanguageMenu, LanguageRow};
-pub use layout::{Clash, Layout, LayoutOptions, Target, desktop_layout, layout, mac_layout, web_layout};
-pub use modal::{ModalRules, NAVIGATION_COMMANDS, PendingRule};
-pub use model::{
-    Alternate, Builtin, Document, Item, ItemKind, ItemRole, Menu, MenuBar, MenuRole, Node, Platforms, Row, Standard, from_items, structure_key, tidy,
-    window_key,
-};
-pub use ribbon::{
-    Gallery, GalleryFace, GalleryItem, GalleryMore, GalleryOutput, GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonOutput,
-    RibbonRow, RibbonTab, plan,
-};
-pub use theme::{THEME_COMMAND, ThemeChoice, ThemeLabels, ThemeMenu, ThemeRow};
+pub(in crate) use bar::MenuBarOutput; /*G4*/
+pub(in crate) use bar::MenuBarUi; /*G4*/
+pub(in crate) use craft_keymap::Chord; /*G5*/
+pub(in crate) use craft_keymap::CommandRef; /*G5*/
+pub(in crate) use driver::Backend; /*G6*/
+ /*G6*/
+ /*G6*/
+#[allow(dead_code, unused_imports)]/*K*/ pub(in crate) use driver::Dispatch; /*G6*/
+pub(in crate) use driver::Event; /*G6*/
+pub(in crate) use driver::Gate; /*G6*/
+pub(in crate) use driver::NativeMenu; /*G6*/
+ /*G7*/
+ /*G7*/
+ /*G7*/
+ /*G7*/
+pub(in crate) use keymap::ItemState; /*G8*/
+ /*G8*/
+pub(in crate) use keymap::apply_state; /*G8*/
+ /*G9*/
+ /*G9*/
+ /*G9*/
+ /*G10*/
+ /*G10*/
+ /*G10*/
+ /*G10*/
+ /*G10*/
+pub(in crate) use layout::Clash; /*G11*/
+pub(in crate) use layout::Layout; /*G11*/
+pub(in crate) use layout::LayoutOptions; /*G11*/
+pub(in crate) use layout::Target; /*G11*/
+pub(in crate) use layout::desktop_layout; /*G11*/
+pub(in crate) use layout::layout; /*G11*/
+pub(in crate) use layout::mac_layout; /*G11*/
+ /*G11*/
+ /*G12*/
+ /*G12*/
+ /*G12*/
+pub(in crate) use model::Alternate; /*G13*/
+pub(in crate) use model::Builtin; /*G13*/
+pub(in crate) use model::Document; /*G13*/
+pub(in crate) use model::Item; /*G13*/
+ /*G13*/
+pub(in crate) use model::ItemRole; /*G13*/
+pub(in crate) use model::Menu; /*G13*/
+pub(in crate) use model::MenuBar; /*G13*/
+pub(in crate) use model::MenuRole; /*G13*/
+pub(in crate) use model::Node; /*G13*/
+ /*G13*/
+pub(in crate) use model::Row; /*G13*/
+pub(in crate) use model::Standard; /*G13*/
+ /*G13*/
+ /*G13*/
+pub(in crate) use model::tidy; /*G13*/
+ /*G13*/
+pub(in crate) use ribbon::Gallery; /*G14*/
+pub(in crate) use ribbon::GalleryFace; /*G14*/
+pub(in crate) use ribbon::GalleryItem; /*G14*/
+pub(in crate) use ribbon::GalleryMore; /*G14*/
+ /*G14*/
+pub(in crate) use ribbon::GroupLevel; /*G14*/
+ /*G14*/
+pub(in crate) use ribbon::Ribbon; /*G14*/
+pub(in crate) use ribbon::RibbonGroup; /*G14*/
+pub(in crate) use ribbon::RibbonMenuRequest; /*G14*/
+ /*G14*/
+pub(in crate) use ribbon::RibbonRow; /*G14*/
+pub(in crate) use ribbon::RibbonTab; /*G14*/
+pub(in crate) use ribbon::plan; /*G14*/
+ /*G15*/
+pub(in crate) use theme::ThemeChoice; /*G15*/
+ /*G15*/
+ /*G15*/
+ /*G15*/
 
 #[cfg(feature = "screen-testing")]
 /// The stories and words this crate registers, for the story tests.

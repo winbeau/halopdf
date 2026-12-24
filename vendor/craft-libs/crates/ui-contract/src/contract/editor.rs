@@ -15,19 +15,19 @@ use egui::{Rect, Ui};
 
 /// What `PartsCx::editor` leaves for step 8b.
 pub(crate) struct EditorDecl {
-    pub key: PartKey,
-    pub rect: Rect,
-    pub purpose: EditorPurpose,
+    pub(in crate) key: PartKey,
+    pub(in crate) rect: Rect,
+    pub(in crate) purpose: EditorPurpose,
 }
 
 /// The editor part as step 8b set it up, for `editor_state`.
 pub(crate) struct EditorInfo {
-    pub widget: egui::Id,
-    pub rect: Rect,
-    pub purpose: EditorPurpose,
-    pub focused: bool,
-    pub read_only: bool,
-    pub commit_now: bool,
+    pub(in crate) widget: egui::Id,
+    pub(in crate) rect: Rect,
+    pub(in crate) purpose: EditorPurpose,
+    pub(in crate) focused: bool,
+    pub(in crate) read_only: bool,
+    pub(in crate) commit_now: bool,
 }
 
 impl<C: Component> PartsCx<'_, C> {

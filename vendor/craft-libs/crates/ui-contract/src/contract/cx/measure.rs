@@ -158,7 +158,7 @@ impl<C: Component> MeasureCx<'_, C> {
 
     /// Lays document `text` out `text.wrap` wide, as `ContentPainterCx::layout` will paint it: the galley a content
     /// painter's measure sizes its band by is the one its paint draws.
-    pub fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> TextLayout {
+    pub(in crate) fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> TextLayout {
         text.layout(self.ui.ctx(), self.tokens, craft_i18n::Direction::Ltr)
     }
 
@@ -170,7 +170,7 @@ impl<C: Component> MeasureCx<'_, C> {
 
     /// Measures a child as `PaintUi::labelled` will show it with `side`: under the inside label `side` gives it
     /// (`FieldLayout::Inside`), and otherwise as `child` does. The label's own room is the composite's to add.
-    pub fn labelled<D: Show>(&self, key: impl Hash + Debug, side: &crate::contract::SideLabel, child: &mut D, proposal: Proposal) -> Vec2 {
+    pub(in crate) fn labelled<D: Show>(&self, key: impl Hash + Debug, side: &crate::contract::SideLabel, child: &mut D, proposal: Proposal) -> Vec2 {
         let id = self.id.with(key);
         let mut under = self.under();
         under.inside = crate::contract::label::inside(self.env, side, under.enabled);

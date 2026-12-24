@@ -15,11 +15,11 @@ use std::sync::Arc;
 /// The variant a component takes for a requested one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct Accepted {
+pub(in crate) struct Accepted {
     /// The variant the style is built for.
-    pub variant: Variant,
+    pub(in crate) variant: Variant,
     /// The requested variant was not accepted, so the default stands in.
-    pub fell_back: bool,
+    pub(in crate) fell_back: bool,
 }
 
 /// A component accepts its `VARIANTS` plus every custom variant built for its style key. Any other variant gives

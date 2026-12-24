@@ -62,7 +62,7 @@ pub enum HeaderAction {
 /// An icon command at the end of a header: an icon button bound to a command, so its accessible name, enabled state and
 /// activation follow the command. The header's own actions (close, menu, float) come after the commands.
 #[derive(Clone, Debug)]
-pub struct HeaderCommand {
+pub(in crate) struct HeaderCommand {
     icon: IconId,
     command: CommandRef,
     size: Option<ControlSize>,
@@ -70,7 +70,7 @@ pub struct HeaderCommand {
 
 impl HeaderCommand {
     /// The icon `icon` that runs `command`.
-    pub fn new(icon: IconId, command: impl Into<CommandRef>) -> Self {
+    pub(in crate) fn new(icon: IconId, command: impl Into<CommandRef>) -> Self {
         HeaderCommand { icon, command: command.into(), size: None }
     }
 
@@ -87,12 +87,12 @@ impl HeaderCommand {
 #[non_exhaustive]
 pub struct TitleOutput {
     /// The lead's edits and the row's response.
-    pub edit: EditResponse<bool>,
+    pub(in crate) edit: EditResponse<bool>,
     /// The action part taken this pass.
-    pub action: Option<HeaderAction>,
+    pub(in crate) action: Option<HeaderAction>,
     /// The rect of the `HeaderAction::Menu` action part, in the row's layer space, for a container that hangs its
     /// menu under the button. `None` when the row has no menu action.
-    pub menu_rect: Option<Rect>,
+    pub(in crate) menu_rect: Option<Rect>,
 }
 
 type MenuRowsFn<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
@@ -260,7 +260,7 @@ impl<'a> TitleRow<'a> {
 
     /// A check box lead bound to the container's gate.
     #[must_use]
-    pub fn gate(mut self, gate: Bind<'a, bool>) -> Self {
+    pub(in crate) fn gate(mut self, gate: Bind<'a, bool>) -> Self {
         self.lead = Lead::Check(gate);
         self
     }
@@ -281,7 +281,7 @@ impl<'a> TitleRow<'a> {
 
     /// Icon commands before the action parts, in reading order.
     #[must_use]
-    pub fn commands(mut self, commands: impl IntoIterator<Item = HeaderCommand>) -> Self {
+    pub(in crate) fn commands(mut self, commands: impl IntoIterator<Item = HeaderCommand>) -> Self {
         self.commands = commands.into_iter().collect();
         self
     }

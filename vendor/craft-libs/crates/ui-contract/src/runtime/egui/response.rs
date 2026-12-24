@@ -76,22 +76,22 @@ pub(crate) fn is_pressed(response: &Response) -> bool {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct PressView {
     /// The component holds the open press and the button is down.
-    pub pressed: bool,
-    pub drag_started: bool,
-    pub dragged: bool,
+    pub(in crate) pressed: bool,
+    pub(in crate) drag_started: bool,
+    pub(in crate) dragged: bool,
     /// The press ended without a click.
-    pub drag_stopped: bool,
+    pub(in crate) drag_stopped: bool,
     /// A primary click.
-    pub clicked: bool,
+    pub(in crate) clicked: bool,
 }
 
 /// What a member's `Response` reports, from the arena's resolution.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct MemberView {
-    pub hovered: bool,
-    pub press: PressView,
+    pub(in crate) hovered: bool,
+    pub(in crate) press: PressView,
     /// The pointer position in the member's layer space.
-    pub pointer: Option<Pos2>,
+    pub(in crate) pointer: Option<Pos2>,
 }
 
 /// A member's `Response`, built from egui's public fields. It registers no egui widget.

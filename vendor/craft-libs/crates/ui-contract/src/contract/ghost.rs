@@ -19,7 +19,7 @@ use std::cell::RefCell;
 /// The end hook's painter of the ghost layer: pass it to `InstallSpec::frame_layers`. The drag preview paints in the
 /// env of the region the drag started in and the drop mark in the tokens of the target's region; the pointer, which
 /// belongs to no region, in the root env's.
-pub fn paint(ctx: &Context) {
+pub(in crate) fn paint(ctx: &Context) {
     let root = Env::of_root(ctx);
     let painter = painter(ctx);
     paint_pointer(ctx, &root, &painter);
@@ -90,7 +90,7 @@ fn readout_place(at: Pos2, offset: Vec2, size: Vec2, rtl: bool, window: Rect) ->
 
 /// The painter of the ghost layer, over the whole screen and above every popup. The layer takes no input.
 #[doc(hidden)]
-pub fn painter(ctx: &Context) -> egui::Painter {
+pub(in crate) fn painter(ctx: &Context) -> egui::Painter {
     areas::ghost_painter(ctx)
 }
 

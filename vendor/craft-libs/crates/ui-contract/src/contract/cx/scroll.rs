@@ -18,13 +18,13 @@ pub const THUMB: u64 = 0;
 
 /// One axis's scroll bar, declared by `PartsCx::scroll`.
 pub(crate) struct ScrollDecl {
-    pub key: PartKey,
-    pub axis: Axis,
-    pub rtl: bool,
-    pub track: Rect,
-    pub thumb: Rect,
-    pub span: ScrollSpan,
-    pub min_thumb: f32,
+    pub(in crate) key: PartKey,
+    pub(in crate) axis: Axis,
+    pub(in crate) rtl: bool,
+    pub(in crate) track: Rect,
+    pub(in crate) thumb: Rect,
+    pub(in crate) span: ScrollSpan,
+    pub(in crate) min_thumb: f32,
 }
 
 pub(super) fn track_length(rect: Rect, axis: Axis) -> f32 {

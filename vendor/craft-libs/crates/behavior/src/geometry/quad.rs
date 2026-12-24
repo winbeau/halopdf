@@ -14,18 +14,15 @@ use kurbo::{Affine, Point, Rect, Vec2};
 use super::lock::{Directions, lock_direction};
 use crate::anchor::Anchor9;
 
-/// The skew fields' reach in degrees: a skew of ±90° would flatten the box (PhotoCraft's).
-pub const SKEW_LIMIT: f64 = 89.0;
-
 /// A transform box: its four corners clockwise from the top left (as the box was before any
 /// transform) and its reference point, in document space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct BoxState {
+pub(in crate) struct BoxState {
     /// The four corners, clockwise from the top left.
-    pub quad: [Point; 4],
+    pub(in crate) quad: [Point; 4],
     /// The reference point.
-    pub pivot: Point,
+    pub(in crate) pivot: Point,
 }
 
 /// A part of a box under the pointer or picked from the keyboard. Edge `k` joins corners `k` and
@@ -72,7 +69,7 @@ impl BoxPart {
 /// Edit › Transform's modes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum TransformMode {
+pub(in crate) enum TransformMode {
     /// Free Transform: every gesture by its keys.
     #[default]
     Free,
@@ -89,7 +86,7 @@ pub enum TransformMode {
 /// What a plain corner or edge drag does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum ScaleRule {
+pub(in crate) enum ScaleRule {
     /// PhotoCraft (Photoshop CC 2019 and later): corners and edges keep the proportions, ⇧ frees
     /// them.
     #[default]
@@ -112,25 +109,25 @@ pub enum ScaleRule {
 /// and moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct BoxAllow {
+pub(in crate) struct BoxAllow {
     /// Rotating is allowed.
-    pub rotate: bool,
+    pub(in crate) rotate: bool,
     /// Skewing is allowed.
-    pub skew: bool,
+    pub(in crate) skew: bool,
     /// Distorting and perspective are allowed.
-    pub distort: bool,
+    pub(in crate) distort: bool,
     /// Warping is allowed.
-    pub warp: bool,
+    pub(in crate) warp: bool,
 }
 
 impl BoxAllow {
     /// What the content allows: turning, skewing and distorting.
-    pub const fn new(rotate: bool, skew: bool, distort: bool) -> Self {
+    pub(in crate) const fn new(rotate: bool, skew: bool, distort: bool) -> Self {
         BoxAllow { rotate, skew, distort, warp: true }
     }
 
     /// Whether the content allows warping.
-    pub const fn with_warp(mut self, warp: bool) -> Self {
+    pub(in crate) const fn with_warp(mut self, warp: bool) -> Self {
         self.warp = warp;
         self
     }
@@ -145,7 +142,7 @@ impl Default for BoxAllow {
 /// What a drag of a box part does ([`BoxRules::drag_kind`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum BoxDrag {
+pub(in crate) enum BoxDrag {
     /// Moves the box (a ⇧ move keeps to eight directions).
     Move,
     /// Moves the reference point.
@@ -188,35 +185,35 @@ fn resolve_kind(mode: TransformMode, part: BoxPart, mods: Mods) -> BoxDrag {
 /// How drags change a box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct BoxRules {
+pub(in crate) struct BoxRules {
     /// The transform mode the options bar selects.
-    pub mode: TransformMode,
+    pub(in crate) mode: TransformMode,
     /// How corner and edge drags scale.
-    pub scale: ScaleRule,
+    pub(in crate) scale: ScaleRule,
     /// The options bar's aspect link. Off, plain corner and edge drags stretch and ⇧ keeps the
     /// proportions, as [`ScaleRule::Free`] does.
-    pub aspect_linked: bool,
+    pub(in crate) aspect_linked: bool,
     /// What the content allows.
-    pub allow: BoxAllow,
+    pub(in crate) allow: BoxAllow,
     /// The angle ⇧ snaps a rotation to, in degrees (PhotoCraft 15; DesignCraft and VectorCraft
     /// 45).
-    pub rotate_step: f64,
+    pub(in crate) rotate_step: f64,
     /// The smallest side a scale drag leaves, in document units; 0 sets no minimum. A positive
     /// minimum keeps a scale drag from flipping the box, and a side already shorter than it at
     /// the press keeps its length as its floor, so a click changes nothing.
-    pub min_side: f64,
+    pub(in crate) min_side: f64,
     /// Which handles the box shows and takes keys and drags for.
-    pub handles: BoxHandles,
+    pub(in crate) handles: BoxHandles,
     /// How far either side of a side's line a press grabs that side, in screen points, along the whole side and as
     /// far past its ends: a paragraph frame whose edges rewrap it. Inside the box the band reaches at most a quarter of
     /// the way across, so a narrow box keeps its middle. 0, the default, leaves each side its band outside the box.
-    pub edge_band: f32,
+    pub(in crate) edge_band: f32,
 }
 
 /// Which handles of a box are shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum BoxHandles {
+pub(in crate) enum BoxHandles {
     /// The four corners and the four sides.
     #[default]
     All,
@@ -244,49 +241,49 @@ impl Default for BoxRules {
 impl BoxRules {
     /// The rules of `mode` with the default scale rule, a linked aspect, everything allowed and
     /// a 15 degree rotation step.
-    pub fn in_mode(mode: TransformMode) -> BoxRules {
+    pub(in crate) fn in_mode(mode: TransformMode) -> BoxRules {
         BoxRules { mode, ..BoxRules::default() }
     }
 
     /// The rules with `scale` as the plain corner and edge drag rule.
-    pub fn with_scale(mut self, scale: ScaleRule) -> BoxRules {
+    pub(in crate) fn with_scale(mut self, scale: ScaleRule) -> BoxRules {
         self.scale = scale;
         self
     }
 
     /// The rules with the options bar's aspect link on or off.
-    pub fn with_aspect_linked(mut self, linked: bool) -> BoxRules {
+    pub(in crate) fn with_aspect_linked(mut self, linked: bool) -> BoxRules {
         self.aspect_linked = linked;
         self
     }
 
     /// The rules with `allow` as what the content permits.
-    pub fn with_allow(mut self, allow: BoxAllow) -> BoxRules {
+    pub(in crate) fn with_allow(mut self, allow: BoxAllow) -> BoxRules {
         self.allow = allow;
         self
     }
 
     /// The rules with `side` as the minimum side of a scaled box, in document units.
-    pub fn with_min_side(mut self, side: f64) -> BoxRules {
+    pub(in crate) fn with_min_side(mut self, side: f64) -> BoxRules {
         self.min_side = side;
         self
     }
 
     /// The rules with `handles` as the handles the box shows.
-    pub fn with_handles(mut self, handles: BoxHandles) -> BoxRules {
+    pub(in crate) fn with_handles(mut self, handles: BoxHandles) -> BoxRules {
         self.handles = handles;
         self
     }
 
     /// The rules with each side grabbed within `points` of its line ([`edge_band`](Self::edge_band)).
-    pub fn with_edge_band(mut self, points: f32) -> BoxRules {
+    pub(in crate) fn with_edge_band(mut self, points: f32) -> BoxRules {
         self.edge_band = points;
         self
     }
 
     /// Whether the box shows `part`: `Corners` shows the four corners and no side, `Sides` the right and left sides
     /// and no corner. The inside, the outside and the reference point always show.
-    pub fn shows(&self, part: BoxPart) -> bool {
+    pub(in crate) fn shows(&self, part: BoxPart) -> bool {
         match (self.handles, part) {
             (BoxHandles::Corners, BoxPart::Edge(_)) | (BoxHandles::Sides, BoxPart::Corner(_)) => false,
             (BoxHandles::Sides, BoxPart::Edge(k)) => k % 2 == 1,
@@ -295,7 +292,7 @@ impl BoxRules {
     }
 
     /// The mode drags follow: a mode the content refuses scales as Free Transform does.
-    pub fn effective_mode(&self) -> TransformMode {
+    pub(in crate) fn effective_mode(&self) -> TransformMode {
         let refused = match self.mode {
             TransformMode::Free => false,
             TransformMode::Rotate => !self.allow.rotate,
@@ -309,7 +306,7 @@ impl BoxRules {
     /// reference point; in Skew everything but the outside; the outside only where rotating is
     /// allowed; and never a handle the box does not [show](Self::shows). A click outside a refused
     /// zone still applies the box (the overlay's rule).
-    pub fn allows(&self, part: BoxPart) -> bool {
+    pub(in crate) fn allows(&self, part: BoxPart) -> bool {
         let by_mode = match self.effective_mode() {
             TransformMode::Distort => !matches!(part, BoxPart::Outside | BoxPart::Edge(_)),
             TransformMode::Skew => part != BoxPart::Outside,
@@ -346,7 +343,7 @@ impl BoxRules {
     /// What a drag of `part` with `mods` held (as the host has them, before
     /// `drag_modifiers`) does to the box, or `None` where the rules
     /// refuse the part ([`allows`](Self::allows)). [`drag`] acts on this kind.
-    pub fn drag_kind(&self, part: BoxPart, mods: Mods) -> Option<BoxDrag> {
+    pub(in crate) fn drag_kind(&self, part: BoxPart, mods: Mods) -> Option<BoxDrag> {
         self.allows(part).then(|| resolve_kind(self.effective_mode(), part, self.drag_modifiers(part, mods)))
     }
 }
@@ -355,7 +352,7 @@ impl BoxRules {
 /// box at the press, `start`. `last` is the box this drag gave last (`start` on its first move):
 /// a ⇧ move inside keeps its locked direction until the pointer is clearly nearer another one.
 /// ⌘ is `Mods::cmd` (Ctrl off macOS). A part `rules` refuse leaves `last` as it is.
-pub fn drag(start: &BoxState, last: &BoxState, part: BoxPart, from: Point, to: Point, mods: Mods, rules: &BoxRules) -> BoxState {
+pub(in crate) fn drag(start: &BoxState, last: &BoxState, part: BoxPart, from: Point, to: Point, mods: Mods, rules: &BoxRules) -> BoxState {
     if !rules.allows(part) {
         return *last;
     }
@@ -703,33 +700,28 @@ fn carry_pivot(quad0: [Point; 4], quad: [Point; 4], pivot0: Point) -> Point {
     if p.is_finite() { p } else { pivot0 }
 }
 
-/// `v`, kept off zero with its sign: a divisor for a W or H scale that may be negative.
-fn nonzero(v: f64) -> f64 {
-    if v.abs() < 1e-9 { 1e-9f64.copysign(v) } else { v }
-}
-
 /// A box read as the options bar shows it: the starting rect scaled by `w` and `h`, skewed by
 /// `skew_h` and `skew_v` and turned by `angle`, about the reference point. Scales are factors (1
 /// is 100 %; negative for a flipped side); angles are degrees, positive clockwise on screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Parts {
+pub(in crate) struct Parts {
     /// Horizontal scale factor.
-    pub w: f64,
+    pub(in crate) w: f64,
     /// Vertical scale factor.
-    pub h: f64,
+    pub(in crate) h: f64,
     /// Rotation in degrees, clockwise on screen.
-    pub angle: f64,
+    pub(in crate) angle: f64,
     /// The sides' lean.
-    pub skew_h: f64,
+    pub(in crate) skew_h: f64,
     /// The top and bottom's lean. Any parallelogram can be read with any V skew short of ±90°:
     /// the host keeps the one typed into the V field.
-    pub skew_v: f64,
+    pub(in crate) skew_v: f64,
 }
 
 impl Parts {
     /// The readings: scale factors `w` and `h`, the `angle` in degrees and the two skews in degrees.
-    pub const fn new(w: f64, h: f64, angle: f64, skew_h: f64, skew_v: f64) -> Self {
+    pub(in crate) const fn new(w: f64, h: f64, angle: f64, skew_h: f64, skew_v: f64) -> Self {
         Parts { w, h, angle, skew_h, skew_v }
     }
 }
@@ -756,10 +748,6 @@ impl Frame {
         Frame { sx, sy: g.y, angle, skew_h, skew_v }
     }
 
-    fn columns(self) -> [Vec2; 2] {
-        let turn = |v: Vec2| Vec2::from_angle(self.angle) * v.x + Vec2::from_angle(self.angle + std::f64::consts::FRAC_PI_2) * v.y;
-        [turn(Vec2::new(self.sx, self.sx * self.skew_v.tan())), turn(Vec2::new(-self.sy * self.skew_h.tan(), self.sy))]
-    }
 }
 
 /// `c` turned back by `angle` (radians).
@@ -769,64 +757,25 @@ fn unturn(c: Vec2, angle: f64) -> Vec2 {
 }
 
 impl BoxState {
-    /// The reference point's place within the box, carried to `rect`: the pivot through the
-    /// inverse homography onto the unit square, then onto `rect` (the relative X and Y fields'
-    /// origin). A flattened box with no inverse is read through the affine map that fits its
-    /// four corners best; an empty `rect` gives its origin.
-    pub fn origin_of_pivot(&self, rect: Rect) -> Point {
-        if rect.is_zero_area() {
-            return rect.origin();
-        }
-        let unit = Homography::unit_to_quad(self.quad)
-            .and_then(|h| h.inverse())
-            .map(|inv| inv.apply(self.pivot))
-            .filter(|u| u.is_finite())
-            .unwrap_or_else(|| self.unit_by_least_squares());
-        Point::new(rect.x0 + unit.x * rect.width(), rect.y0 + unit.y * rect.height())
-    }
-
-    /// The pivot in the unit square through the least-squares affine fit of the unit square's
-    /// corners to the box's, solved with the pseudo-inverse where the fit is singular.
-    fn unit_by_least_squares(&self) -> Point {
-        let q = self.quad.map(|c| c.to_vec2());
-        let centre = (q[0] + q[1] + q[2] + q[3]) / 4.0;
-        // The unit corners centred on (0.5, 0.5) are (±0.5, ±0.5), whose scatter is the identity,
-        // so the fit's columns are these corner sums.
-        let cu = ((q[1] + q[2]) - (q[0] + q[3])) / 2.0;
-        let cv = ((q[2] + q[3]) - (q[0] + q[1])) / 2.0;
-        let r = self.pivot.to_vec2() - centre;
-        let det = cu.cross(cv);
-        let norm2 = cu.hypot2() + cv.hypot2();
-        let (du, dv) = if det.abs() > 1e-12 * norm2 {
-            (r.cross(cv) / det, cu.cross(r) / det)
-        } else if norm2 > 1e-24 {
-            // Rank one: the pseudo-inverse is the transpose over the squared norm.
-            (cu.dot(r) / norm2, cv.dot(r) / norm2)
-        } else {
-            (0.0, 0.0)
-        };
-        let unit = Point::new(0.5 + du, 0.5 + dv);
-        if unit.is_finite() { unit } else { Point::new(0.5, 0.5) }
-    }
 
     /// A box with the corners `quad`, clockwise from the top left, and the reference point `pivot`.
-    pub const fn new(quad: [Point; 4], pivot: Point) -> Self {
+    pub(in crate) const fn new(quad: [Point; 4], pivot: Point) -> Self {
         BoxState { quad, pivot }
     }
 
     /// The box of `r`, the reference point at its centre.
-    pub fn from_rect(r: Rect) -> Self {
+    pub(in crate) fn from_rect(r: Rect) -> Self {
         BoxState { quad: [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)], pivot: r.center() }
     }
 
     /// The box and its reference point moved by `by`.
-    pub fn moved(&self, by: Vec2) -> Self {
+    pub(in crate) fn moved(&self, by: Vec2) -> Self {
         BoxState { quad: self.quad.map(|q| q + by), pivot: self.pivot + by }
     }
 
     /// Whether the box is still an affine image of its rect (opposite sides parallel), so W and H
     /// describe it; a distorted or perspective box is not.
-    pub fn is_parallelogram(&self) -> bool {
+    pub(in crate) fn is_parallelogram(&self) -> bool {
         let q = &self.quad;
         let scale = q.iter().flat_map(|p| [p.x, p.y]).fold(1.0f64, |m, v| m.max(v.abs()));
         let d = (q[0].to_vec2() + q[2].to_vec2()) - (q[1].to_vec2() + q[3].to_vec2());
@@ -848,53 +797,9 @@ impl BoxState {
         Parts { w, h, angle: angle.to_degrees(), skew_h: f.skew_h.to_degrees(), skew_v }
     }
 
-    /// The box with the options bar's fields set to `to`: W and H scale it along its own axes, the
-    /// angle turns it and the skews lean it, each about the reference point, which stays put.
-    /// `skew_v` is the V skew the box reads with now ([`parts`](Self::parts)); fields equal to the
-    /// current reading change nothing. Skews stop at ±[`SKEW_LIMIT`].
-    pub fn with_parts(&self, rect: Rect, skew_v: f64, mut to: Parts) -> Self {
-        // Mirrored along both axes is a half turn, which is how `parts` reads it.
-        if to.w < 0.0 && to.h < 0.0 {
-            let turned = to.angle + 180.0;
-            (to.w, to.h, to.angle) = (-to.w, -to.h, if turned > 180.0 { turned - 360.0 } else { turned });
-        }
-        let mut s = *self;
-        let now = s.parts(rect, skew_v);
-        if to.w != now.w || to.h != now.h {
-            s = s.scaled_about_pivot(to.w / nonzero(now.w), to.h / nonzero(now.h));
-            // A distorted box scaled through its homography keeps its perspective, so its affine
-            // reading moves with the corners. When only W and H were asked to change, that drift
-            // is not an angle or skew edit and must not be undone.
-            let same_sides = (to.w < 0.0) == (now.w < 0.0) && (to.h < 0.0) == (now.h < 0.0);
-            if !self.is_parallelogram() && same_sides && to.angle == now.angle && to.skew_h == now.skew_h && to.skew_v == skew_v {
-                return s;
-            }
-        }
-        let now = s.parts(rect, skew_v);
-        if to.angle != now.angle {
-            s = s.turned_about_pivot((to.angle - now.angle).to_radians());
-        }
-        let now = s.parts(rect, skew_v);
-        if to.skew_h != now.skew_h || to.skew_v != skew_v {
-            s = s.skewed_about_pivot(rect, skew_v, to.skew_h, to.skew_v);
-        }
-        s
-    }
-
-    /// The signed factors `(w, h)` after the side on `axis` (0: W, 1: H) is set to `typed` with W
-    /// and H linked, from the factors `now`. The typed side takes `typed` with its sign; the other
-    /// scales by the same ratio's magnitude and keeps its sign, so a negative `typed` mirrors the
-    /// typed side where scaling both by it would turn the box a half turn.
-    pub fn linked_scale(now: (f64, f64), axis: usize, typed: f64) -> (f64, f64) {
-        let (side, other) = if axis == 0 { (now.0, now.1) } else { (now.1, now.0) };
-        let k = typed / nonzero(side);
-        let other = other * k.abs();
-        if axis == 0 { (typed, other) } else { (other, typed) }
-    }
-
     /// One of the box's nine points, through the box's own frame (a distorted box's centre is
     /// where its diagonals' frame puts it).
-    pub fn point_at(&self, at: Anchor9) -> Point {
+    pub(in crate) fn point_at(&self, at: Anchor9) -> Point {
         let (u, v) = at.uv();
         if let Some(h) = Homography::unit_to_quad(self.quad) {
             let p = h.apply(Point::new(u, v));
@@ -907,35 +812,6 @@ impl BoxState {
         let top = q[0].lerp(q[1], u);
         let bottom = q[3].lerp(q[2], u);
         top.lerp(bottom, v)
-    }
-
-    /// The point of the nine the reference point is on, within 0.05 document units; `None` for a
-    /// reference point placed elsewhere.
-    pub fn anchor_of_pivot(&self) -> Option<Anchor9> {
-        Anchor9::ALL.into_iter().find(|&a| {
-            let p = self.point_at(a);
-            (p.x - self.pivot.x).abs() <= 0.05 && (p.y - self.pivot.y).abs() <= 0.05
-        })
-    }
-
-    /// The part at `p`: the nearest of the corners, edge midpoints and reference point within
-    /// `tol` (on a small box their reaches overlap), else inside or outside the box. In whatever
-    /// space the box is in: overlays test a box mapped to the screen.
-    pub fn part_at(&self, p: Point, tol: f64) -> BoxPart {
-        let q = &self.quad;
-        let corners = (0..4u8).map(|i| (q[usize::from(i)], BoxPart::Corner(i)));
-        let edges = (0..4u8).map(|i| (q[usize::from(i)].midpoint(q[(usize::from(i) + 1) % 4]), BoxPart::Edge(i)));
-        let nearest = corners
-            .chain(edges)
-            .chain([(self.pivot, BoxPart::Pivot)])
-            .map(|(at, part)| (at.distance(p), part))
-            .filter(|(d, _)| *d < tol)
-            .min_by(|a, b| a.0.total_cmp(&b.0));
-        match nearest {
-            Some((_, part)) => part,
-            None if self.contains(p) => BoxPart::Inside,
-            None => BoxPart::Outside,
-        }
     }
 
     /// Whether `p` is inside the box (even-odd, so a folded box has holes).
@@ -953,7 +829,7 @@ impl BoxState {
 
     /// The direction of the top edge in degrees, clockwise in document space (y down): the rotate
     /// readout. 0 for a collapsed top edge.
-    pub fn angle(&self) -> f64 {
+    pub(in crate) fn angle(&self) -> f64 {
         let d = self.quad[1] - self.quad[0];
         if d.is_finite() && d.hypot() > 1e-9 { d.atan2().to_degrees() } else { 0.0 }
     }
@@ -974,42 +850,6 @@ impl BoxState {
         self.columns(rect).map_or(none, |m| Frame::from_columns(m, skew_v))
     }
 
-    /// Scaled by `kx` and `ky` along the box's own axes about the reference point. A negative
-    /// factor mirrors that axis; both negative is a half turn.
-    pub fn scaled_about_pivot(&self, kx: f64, ky: f64) -> Self {
-        let Some(h) = Homography::unit_to_quad(self.quad) else { return *self };
-        let Some(inv) = h.inverse() else { return *self };
-        let p = inv.apply(self.pivot);
-        let at = |u: f64, v: f64| h.apply(Point::new(p.x + (u - p.x) * kx, p.y + (v - p.y) * ky));
-        BoxState { quad: [at(0.0, 0.0), at(1.0, 0.0), at(1.0, 1.0), at(0.0, 1.0)], pivot: self.pivot }
-    }
-
-    /// Turned by `radians` about the reference point.
-    pub fn turned_about_pivot(&self, radians: f64) -> Self {
-        let turn = Affine::rotate_about(radians, self.pivot);
-        BoxState { quad: self.quad.map(|q| turn * q), pivot: self.pivot }
-    }
-
-    /// With H and V skews set (degrees), keeping the scale, angle and reference point. `skew_v`
-    /// is the V skew the box reads with now.
-    fn skewed_about_pivot(&self, rect: Rect, skew_v: f64, to_h: f64, to_v: f64) -> Self {
-        let Some(m) = self.columns(rect) else { return *self };
-        let (to_h, to_v) = (to_h.clamp(-SKEW_LIMIT, SKEW_LIMIT), to_v.clamp(-SKEW_LIMIT, SKEW_LIMIT));
-        let from = Frame::from_columns(m, skew_v.to_radians());
-        let to = Frame { skew_h: to_h.to_radians(), skew_v: to_v.to_radians(), ..from }.columns();
-        // The map from the old box to the new one: to · m⁻¹.
-        let det = m[0].cross(m[1]);
-        if det.abs() < 1e-12 {
-            return *self;
-        }
-        let map = |d: Vec2| {
-            let (u, v) = (d.cross(m[1]) / det, m[0].cross(d) / det);
-            to[0] * u + to[1] * v
-        };
-        let c = self.pivot;
-        let quad = self.quad.map(|q| c + map(q - c));
-        if quad.iter().all(|q| q.is_finite()) { BoxState { quad, pivot: c } } else { *self }
-    }
 }
 
 /// A projective map of the plane: the unit square onto a box, so a box scales along its own axes
@@ -1023,7 +863,7 @@ impl Homography {
     /// the horizon or behind it. The side is read from `within` rather than from `w > 0` because
     /// [`unit_to_quad`](Self::unit_to_quad) fixes `w = 1` at corner 0, which a dart whose reflex
     /// corner is corner 0 puts behind the horizon.
-    pub fn apply_in_front(&self, p: Point, within: Rect) -> Option<Point> {
+    pub(in crate) fn apply_in_front(&self, p: Point, within: Rect) -> Option<Point> {
         let [g, k, i] = self.row(2);
         let w = |q: Point| g * q.x + k * q.y + i;
         let corners =
@@ -1039,12 +879,6 @@ impl Homography {
         }
         let out = self.apply(p);
         out.is_finite().then_some(out)
-    }
-
-    /// The map with these rows of (x, y, w) coefficients, applied to (x, y, 1).
-    pub fn from_rows(rows: [[f64; 3]; 3]) -> Homography {
-        let [[a, b, c], [d, e, f], [g, h, i]] = rows;
-        Homography([a, b, c, d, e, f, g, h, i])
     }
 
     /// Row `i` (0 to 2) of the matrix: the coefficients of x, y and the constant.
@@ -1078,7 +912,7 @@ impl Homography {
     }
 
     /// The map back from the box to the unit square; `None` when the map is singular.
-    pub fn inverse(&self) -> Option<Homography> {
+    pub(in crate) fn inverse(&self) -> Option<Homography> {
         let m = &self.0;
         let c = [
             m[4] * m[8] - m[5] * m[7],
@@ -1101,7 +935,7 @@ impl Homography {
 
 /// Corner `i` of `screen`'s unit bisector, pointing into the box; zero for a collapsed corner. The
 /// box is in screen points, so an overlay can set a handle off its corner along it.
-pub fn bisector(screen: &BoxState, i: usize) -> emath::Vec2 {
+pub(in crate) fn bisector(screen: &BoxState, i: usize) -> emath::Vec2 {
     let q = &screen.quad;
     let unit = |to: Point| {
         let d = to - q[i];
@@ -1115,7 +949,7 @@ pub fn bisector(screen: &BoxState, i: usize) -> emath::Vec2 {
 
 /// The closed polygon `corners` moved `by` points outward, each corner along its mitre (kept
 /// within four times `by` at a sharp corner). Either winding works.
-pub fn outset(corners: &[emath::Pos2; 4], by: f32) -> [emath::Pos2; 4] {
+pub(in crate) fn outset(corners: &[emath::Pos2; 4], by: f32) -> [emath::Pos2; 4] {
     let area: f32 = (0..4).map(|i| corners[i].x * corners[(i + 1) % 4].y - corners[(i + 1) % 4].x * corners[i].y).sum();
     let side = if area >= 0.0 { 1.0 } else { -1.0 };
     let normal = |a: emath::Pos2, b: emath::Pos2| {

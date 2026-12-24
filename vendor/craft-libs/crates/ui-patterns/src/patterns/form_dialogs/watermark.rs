@@ -29,10 +29,10 @@ use std::sync::Arc;
 pub(crate) mod stories;
 
 /// The key of the image request the Choose button files.
-pub const WATERMARK_IMAGE_KEY: &str = "watermark";
+pub(in crate) const WATERMARK_IMAGE_KEY: &str = "watermark";
 
 /// The rotations a watermark takes, in degrees.
-pub const ROTATIONS: [u16; 4] = [0, 90, 180, 270];
+pub(in crate) const ROTATIONS: [u16; 4] = [0, 90, 180, 270];
 
 /// The range of the size, in percent of the image's short edge.
 const SIZE_RANGE: RangeInclusive<f64> = 1.0..=15.0;
@@ -69,7 +69,7 @@ craft_ui::words! {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum WatermarkStyle {
+pub(in crate) enum WatermarkStyle {
     /// Watermark text.
     Text(String),
     /// The image file's path.
@@ -78,7 +78,7 @@ pub enum WatermarkStyle {
 
 impl WatermarkStyle {
     /// Whether the watermark is an image.
-    pub fn is_graphic(&self) -> bool {
+    pub(in crate) fn is_graphic(&self) -> bool {
         matches!(self, WatermarkStyle::Graphic(_))
     }
 }
@@ -87,23 +87,23 @@ impl WatermarkStyle {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct WatermarkSettings {
+pub(in crate) struct WatermarkSettings {
     /// Text or image.
-    pub style: WatermarkStyle,
+    pub(in crate) style: WatermarkStyle,
     /// Lays text out vertically instead of horizontally.
-    pub vertical: bool,
+    pub(in crate) vertical: bool,
     /// One of the nine anchors.
-    pub position: Anchor9,
+    pub(in crate) position: Anchor9,
     /// 0, 90, 180 or 270 degrees.
-    pub rotation: u16,
+    pub(in crate) rotation: u16,
     /// 1 to 15 percent.
-    pub size: f32,
+    pub(in crate) size: f32,
     /// 5 to 100 percent.
-    pub opacity: f32,
+    pub(in crate) opacity: f32,
     /// 0 to 40 percent each, across and down.
-    pub inset: [f32; 2],
+    pub(in crate) inset: [f32; 2],
     /// Draws a drop shadow behind the watermark.
-    pub shadow: bool,
+    pub(in crate) shadow: bool,
 }
 
 impl Default for WatermarkSettings {
@@ -125,12 +125,12 @@ impl Default for WatermarkSettings {
 impl WatermarkSettings {
     /// Whether the inset across (left and right) has anything to offset: along an axis the position centres on, it
     /// has not.
-    pub fn insets_across(&self) -> bool {
+    pub(in crate) fn insets_across(&self) -> bool {
         !matches!(self.position, Anchor9::Top | Anchor9::Centre | Anchor9::Bottom)
     }
 
     /// Whether the inset down (top and bottom) has anything to offset.
-    pub fn insets_down(&self) -> bool {
+    pub(in crate) fn insets_down(&self) -> bool {
         !matches!(self.position, Anchor9::Left | Anchor9::Centre | Anchor9::Right)
     }
 }
@@ -160,15 +160,15 @@ impl Stash {
 /// What the watermark rows report.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct WatermarkOutput {
+pub(in crate) struct WatermarkOutput {
     /// The rows' group.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The watermark after the pass when a row changed it. A binding that writes through has it already; a given one
     /// applies it.
-    pub value: Option<WatermarkSettings>,
+    pub(in crate) value: Option<WatermarkSettings>,
     /// The Choose button was pressed: the host opens its file dialog for the path request keyed
     /// [`WATERMARK_IMAGE_KEY`] and writes the answer as [`WatermarkStyle::Graphic`].
-    pub requests: HostRequests,
+    pub(in crate) requests: HostRequests,
 }
 
 impl Outcome for WatermarkOutput {
@@ -188,14 +188,14 @@ impl Outcome for WatermarkOutput {
 /// - The preview stays the export dialog's.
 #[must_use = "show the rows with `show`"]
 #[derive(crate::contract::Pattern)]
-pub struct Watermark<'a> {
+pub(in crate) struct Watermark<'a> {
     label: Label,
     value: Bind<'a, WatermarkSettings>,
 }
 
 impl<'a> Watermark<'a> {
     /// Watermark rows named `label` over `value`.
-    pub fn new(label: impl Into<Label>, value: Bind<'a, WatermarkSettings>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, value: Bind<'a, WatermarkSettings>) -> Self {
         Watermark { label: label.into(), value }
     }
 

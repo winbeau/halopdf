@@ -46,19 +46,19 @@ use crate::model::{
 /// menu bar. It replaces an app menu from [`install_app_menu`].
 ///
 /// craft-menu owns the process's menu event handler.
-pub fn install(ctx: &egui::Context, bar: &MenuBar) -> Option<NativeMenu> {
+pub(in crate) fn install(ctx: &egui::Context, bar: &MenuBar) -> Option<NativeMenu> {
     install_with(ctx, bar, MacOptions::default())
 }
 
 /// How [`install_with`] sets up the native menus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct MacOptions {
+pub(in crate) struct MacOptions {
     /// Make the [`MenuRole::Window`] menu AppKit's Windows menu, which lists the app's windows
     /// after the menu's own items. On by default. An app that lists its documents itself
     /// in the Window menu ([`MenuBar::documents`]) and keeps them in one window turns it off: AppKit
     /// would list that window as well.
-    pub window_list: bool,
+    pub(in crate) window_list: bool,
 }
 
 impl Default for MacOptions {
@@ -69,14 +69,14 @@ impl Default for MacOptions {
 
 impl MacOptions {
     /// Set [`MacOptions::window_list`].
-    pub fn window_list(mut self, on: bool) -> MacOptions {
+    pub(in crate) fn window_list(mut self, on: bool) -> MacOptions {
         self.window_list = on;
         self
     }
 }
 
 /// [`install`] with `options`.
-pub fn install_with(ctx: &egui::Context, bar: &MenuBar, options: MacOptions) -> Option<NativeMenu> {
+pub(in crate) fn install_with(ctx: &egui::Context, bar: &MenuBar, options: MacOptions) -> Option<NativeMenu> {
     let (spec, targets) = lower(bar);
     let installed = native::NativeBar::install(&spec, native::Options::default().window_list(options.window_list))?;
     let (tx, rx) = channel();
@@ -97,7 +97,7 @@ pub fn install_with(ctx: &egui::Context, bar: &MenuBar, options: MacOptions) -> 
 /// Does nothing when this menu or a full menu bar ([`install`]) is already installed, and on
 /// platforms without an application menu bar. On error winit's menu stays: the app still runs, but
 /// ⌘Q quits without asking.
-pub fn install_app_menu(ctx: &egui::Context, app_name: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+pub(in crate) fn install_app_menu(ctx: &egui::Context, app_name: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let ctx = ctx.clone();
     let handler = Arc::new(move |id: &str, _: native::Chosen| {
         craft_quit::on_menu_event(&ctx, id);

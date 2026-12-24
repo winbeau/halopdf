@@ -20,7 +20,7 @@ pub(crate) mod splitter;
 pub mod stack;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
-pub mod targets;
+pub(in crate) mod targets;
 pub mod tree;
 pub(crate) mod window_menu;
 mod words;
@@ -30,43 +30,113 @@ mod commands;
 pub mod cross_window;
 pub mod native;
 
-pub use config::{DockConfig, DockSides};
+pub use config::DockConfig; /*G28*/
+ /*G28*/
 #[doc(hidden)]
-pub use drop::{Arrangement, end_replaced_drags};
-pub use drop::{DockDrag, DockDropTarget, DockDropped, DragUnit, float_drop, resolve_drop, start_group_drag, start_icon_drag};
-pub use event::{DockEvent, FloatSpace, HidePanels};
-pub use group::{
-    DockGroup, DockGroupOutput, DockGroupStyle, DockHeaderLook, GroupGrip, GroupGripOutput, GroupGripStyle, HeaderHook, HeaderLead, MenuItems,
-    MenuRows,
-};
+pub use drop::Arrangement; /*G29*/
+#[doc(hidden)]
+pub use drop::end_replaced_drags; /*G29*/
+pub(in crate) use drop::DockDrag; /*G30*/
+pub use drop::DockDropTarget; /*G30*/
+pub use drop::DockDropped; /*G30*/
+pub use drop::DragUnit; /*G30*/
+pub use drop::float_drop; /*G30*/
+ /*G30*/
+ /*G30*/
+pub(in crate) use drop::start_icon_drag; /*G30*/
+pub use event::DockEvent; /*G31*/
+pub use event::FloatSpace; /*G31*/
+pub use event::HidePanels; /*G31*/
+pub use group::DockGroup; /*G32*/
+ /*G32*/
+ /*G32*/
+pub(in crate) use group::DockHeaderLook; /*G32*/
+pub use group::GroupGrip; /*G32*/
+ /*G32*/
+ /*G32*/
+ /*G32*/
+pub(in crate) use group::HeaderLead; /*G32*/
+ /*G32*/
+pub use group::MenuRows; /*G32*/
 
-pub use floating::{FloatingGroup, FloatingGroupOutput, FloatingGroupStyle, WindowColumn};
-pub use panels::{DockPanels, PanelSpecs, SpecSource, request_actions};
+pub use floating::FloatingGroup; /*G33*/
+pub(in crate) use floating::FloatingGroupOutput; /*G33*/
+ /*G33*/
+pub use floating::WindowColumn; /*G33*/
+pub use panels::DockPanels; /*G34*/
+pub use panels::PanelSpecs; /*G34*/
+pub use panels::SpecSource; /*G34*/
+ /*G34*/
 #[doc(hidden)]
-pub use panels::{close_requests, open_requests};
-pub use placed::{Placing, placed_rect, with_area_rules};
-pub use root::{DockRoot, DockRootOutput, DockRootStyle};
-pub use spec::{DockGrid, DockHeights, PanelSpec};
-pub use splitter::{Splitter, SplitterStyle};
-pub use targets::{DockSizes, DockSpot, DockTargets, GroupDrag, ZoneRule};
+pub use panels::close_requests; /*G35*/
+#[doc(hidden)]
+pub use panels::open_requests; /*G35*/
+pub use placed::Placing; /*G36*/
+pub(in crate) use placed::placed_rect; /*G36*/
+ /*G36*/
+pub use root::DockRoot; /*G37*/
+ /*G37*/
+ /*G37*/
+pub(in crate) use spec::DockGrid; /*G38*/
+pub(in crate) use spec::DockHeights; /*G38*/
+pub use spec::PanelSpec; /*G38*/
+pub use splitter::Splitter; /*G39*/
+ /*G39*/
+pub use targets::DockSizes; /*G40*/
+pub use targets::DockSpot; /*G40*/
+pub use targets::DockTargets; /*G40*/
+pub use targets::GroupDrag; /*G40*/
+ /*G40*/
 pub use words::DockWords;
 
-pub use commands::{
-    ArrangeCommands, ArrangeSpace, Arranged, DockCommands, DockScene, DockTo, WorkspaceAsk, WorkspaceCommands, actions, arrange, arrange_states,
-    dock_states, move_actions, named_states, run_workspace, workspace_states,
-};
+ /*G41*/
+ /*G41*/
+pub(in crate) use commands::Arranged; /*G41*/
+pub use commands::DockCommands; /*G41*/
+pub use commands::DockScene; /*G41*/
+pub use commands::DockTo; /*G41*/
+ /*G41*/
+ /*G41*/
+pub use commands::actions; /*G41*/
+pub(in crate) use commands::arrange; /*G41*/
+ /*G41*/
+pub use commands::dock_states; /*G41*/
+pub use commands::move_actions; /*G41*/
+pub use commands::named_states; /*G41*/
+ /*G41*/
+ /*G41*/
 
 pub(crate) mod dock_column;
 mod flyout;
 pub(crate) mod iconic;
 
-pub use dock_column::{
-    ColumnArrow, ColumnBar, DockColumn, DockColumnOutput, DockColumnStyle, GroupSize, GroupView, column_cells, fit_widths, group_heights,
-    group_rects, scale_widths, stacked, width_bounds,
-};
-pub use flyout::{Flyout, FlyoutOutput, FlyoutShown, FlyoutStyle, GroupAt};
-pub use iconic::{FlyoutResize, IconicColumn, IconicColumnOutput, IconicColumnStyle, IconicMode, IconicSizes};
-pub use window_menu::{WindowMenuRows, WindowMenuRowsOutput};
+pub use dock_column::ColumnArrow; /*G42*/
+pub use dock_column::ColumnBar; /*G42*/
+pub use dock_column::DockColumn; /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+ /*G42*/
+pub(in crate) use dock_column::column_cells; /*G42*/
+pub use dock_column::fit_widths; /*G42*/
+ /*G42*/
+pub(in crate) use dock_column::group_rects; /*G42*/
+ /*G42*/
+pub(in crate) use dock_column::stacked; /*G42*/
+pub(in crate) use dock_column::width_bounds; /*G42*/
+pub(in crate) use flyout::Flyout; /*G43*/
+ /*G43*/
+ /*G43*/
+ /*G43*/
+pub use flyout::GroupAt; /*G43*/
+pub use iconic::FlyoutResize; /*G44*/
+pub use iconic::IconicColumn; /*G44*/
+ /*G44*/
+ /*G44*/
+pub use iconic::IconicMode; /*G44*/
+pub use iconic::IconicSizes; /*G44*/
+pub(in crate) use window_menu::WindowMenuRows; /*G45*/
+ /*G45*/
 
 use crate::contract::{
     Access, Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, Edit as _, EditResponse, Focus as _, Outcome, Pad, PaintUi,
@@ -95,7 +165,7 @@ pub struct PanelKey(pub u64);
 
 impl PanelKey {
     /// The panel keyed `key`.
-    pub const fn new(key: u64) -> Self {
+    pub(in crate) const fn new(key: u64) -> Self {
         PanelKey(key)
     }
 
@@ -112,17 +182,17 @@ impl PanelKey {
 #[non_exhaustive]
 pub struct PanelTitle {
     /// The panel.
-    pub key: PanelKey,
+    pub(in crate) key: PanelKey,
     /// The tab's text.
-    pub title: Label,
+    pub(in crate) title: Label,
     /// Whether the panel's tab shows a close button, where the group's tabs close.
-    pub closable: bool,
+    pub(in crate) closable: bool,
     /// The panel's toggle command: the tab resolves it for its marker and its hint.
-    pub command: Option<CommandRef>,
+    pub(in crate) command: Option<CommandRef>,
     /// The number the tab shows after the title ([`PanelSpec::count`]).
-    pub count: Option<usize>,
+    pub(in crate) count: Option<usize>,
     /// The line under the header row while the panel is shown ([`PanelSpec::caption`]).
-    pub caption: Option<Label>,
+    pub(in crate) caption: Option<Label>,
 }
 
 /// The tab titles of one group with their content key, taken once when they are made: a memoized view that holds them
@@ -141,7 +211,7 @@ impl Titles {
     }
 
     /// The titles in tab order.
-    pub fn as_slice(&self) -> &[PanelTitle] {
+    pub(in crate) fn as_slice(&self) -> &[PanelTitle] {
         &self.list
     }
 }
@@ -194,7 +264,7 @@ pub struct PanelDrag {
     /// The dragged panel.
     pub panel: PanelKey,
     /// The group the tab was in, named by its anchor panel.
-    pub from: PanelKey,
+    pub(in crate) from: PanelKey,
     /// The size of that group where the drag started: a float of the panel takes it.
     pub source: Option<Vec2>,
     /// The arrangement the drag started on, when it started in a dock area.

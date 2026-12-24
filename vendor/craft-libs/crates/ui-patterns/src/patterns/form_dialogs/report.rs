@@ -14,7 +14,6 @@ use crate::style::TypeRole;
 use crate::text::SelectableText;
 use craft_theme::variant::Tone;
 use egui::{Response, Ui};
-use serde_json::{Value, json};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -37,16 +36,16 @@ craft_ui::words! {
 /// One line of the report.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ReportNote {
+pub(in crate) struct ReportNote {
     /// The note's weight: the notice's icon and colours, and the word that starts its line when the notes are copied.
-    pub tone: Tone,
+    pub(in crate) tone: Tone,
     /// The note's text.
-    pub text: Label,
+    pub(in crate) text: Label,
 }
 
 impl ReportNote {
     /// A note of weight `tone` with `text`.
-    pub fn new(tone: Tone, text: impl Into<Label>) -> Self {
+    pub(in crate) fn new(tone: Tone, text: impl Into<Label>) -> Self {
         ReportNote { tone, text: text.into() }
     }
 }
@@ -54,13 +53,13 @@ impl ReportNote {
 /// What a report dialog reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct ReportOutput {
+pub(in crate) struct ReportOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The notes as text, the pass the Copy button was pressed: the app puts it on the clipboard.
-    pub copied: Option<String>,
+    pub(in crate) copied: Option<String>,
 }
 
 impl Outcome for ReportOutput {
@@ -75,7 +74,7 @@ impl Outcome for ReportOutput {
 /// Copy and OK. Enter and Escape both close it; the body scrolls when the notes outgrow the window.
 #[must_use = "show the dialog with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub struct ReportDialog<'a> {
+pub(in crate) struct ReportDialog<'a> {
     title: Label,
     summary: Label,
     notes: Vec<ReportNote>,
@@ -90,7 +89,7 @@ pub struct ReportDialog<'a> {
 
 impl<'a> ReportDialog<'a> {
     /// A report titled `title` with one `summary` line and the `notes`.
-    pub fn new(title: impl Into<Label>, summary: impl Into<Label>, notes: Vec<ReportNote>) -> Self {
+    pub(in crate) fn new(title: impl Into<Label>, summary: impl Into<Label>, notes: Vec<ReportNote>) -> Self {
         ReportDialog { title: title.into(), summary: summary.into(), notes, lines: Vec::new(), open: None }
     }
 
@@ -156,79 +155,6 @@ impl<'a> ReportDialog<'a> {
         });
         let DialogOutput { response, closed, picked } = shown.output;
         ReportOutput { response, closed, copied: (picked == Some(COPY)).then_some(text) }
-    }
-}
-
-/// A [`ReportDialog`] the [`DialogHost`](crate::dialog::DialogHost) owns: a title, a summary and plain lines. The text
-/// of the Copy button waits in [`take_copied`](HostedReport::take_copied) until the app puts it on the clipboard.
-pub struct HostedReport {
-    id: crate::dialog::DialogId,
-    title: Label,
-    summary: Label,
-    lines: Vec<String>,
-    open: bool,
-    copied: Option<String>,
-    /// The notes shown as notices; plain `lines` take their place when there are any.
-    notes: Vec<ReportNote>,
-}
-
-impl HostedReport {
-    /// A report titled `title` with one `summary` line and the `lines`.
-    pub fn new(title: impl Into<Label>, summary: impl Into<Label>, lines: Vec<String>) -> Self {
-        HostedReport {
-            id: crate::dialog::dialog_id("report"),
-            title: title.into(),
-            summary: summary.into(),
-            lines,
-            open: true,
-            copied: None,
-            notes: Vec::new(),
-        }
-    }
-
-    /// Shows `notes` with the report; `json_fields` lists them.
-    #[must_use]
-    pub fn notes(mut self, notes: Vec<ReportNote>) -> Self {
-        self.notes = notes;
-        self
-    }
-
-    /// The text the Copy button copied since the last call, once. The app puts it on the clipboard.
-    pub fn take_copied(&mut self) -> Option<String> {
-        self.copied.take()
-    }
-}
-
-impl crate::dialog::StackDialog for HostedReport {
-    type Result = ();
-
-    fn id(&self) -> crate::dialog::DialogId {
-        self.id
-    }
-
-    fn show(&mut self, ui: &mut Ui, _: &crate::dialog::DialogStack) -> Option<crate::dialog::DialogResult<()>> {
-        let lines = self.lines.iter().map(|line| Label::from(line.clone())).collect();
-        let shown = ReportDialog {
-            title: self.title.clone(),
-            summary: self.summary.clone(),
-            notes: self.notes.clone(),
-            lines,
-            open: Some(Bind::bound(&mut self.open)),
-        }
-        .show(ui);
-        if let Some(text) = shown.copied {
-            self.copied = Some(text);
-        }
-        shown.closed.map(|_| crate::dialog::DialogResult::Ok(()))
-    }
-
-    fn confirm(&mut self, _: &egui::Context) -> Option<Self::Result> {
-        Some(())
-    }
-
-    fn json_fields(&self) -> Option<Value> {
-        let notes: Vec<Value> = self.notes.iter().map(|note| json!({ "tone": note.tone.name(), "text": note.text.as_str() })).collect();
-        Some(json!({ "lines": self.lines, "notes": notes }))
     }
 }
 

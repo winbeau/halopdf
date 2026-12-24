@@ -18,11 +18,11 @@ use super::{ConflictMode, JSON_FORMAT, Layout, Options, Outcome, summary};
 
 /// What the dialog edits this frame.
 pub(crate) struct Env<'e> {
-    pub keymap: &'e mut Keymap,
-    pub sets: Option<(&'e mut Profiles, &'e Builtins<'e>)>,
-    pub options: &'e Options,
-    pub tabs: Option<&'e mut dyn TabSet>,
-    pub text: &'e Say,
+    pub(in crate) keymap: &'e mut Keymap,
+    pub(in crate) sets: Option<(&'e mut Profiles, &'e Builtins<'e>)>,
+    pub(in crate) options: &'e Options,
+    pub(in crate) tabs: Option<&'e mut dyn TabSet>,
+    pub(in crate) text: &'e Say,
 }
 
 impl Env<'_> {
@@ -74,33 +74,33 @@ pub(crate) enum Target {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Recording {
-    pub target: Target,
+    pub(in crate) target: Target,
     /// With [`Options::double_press`]: a single press waiting [`DOUBLE_PRESS`] for its second press.
-    pub waiting: Option<(Trigger, f64)>,
+    pub(in crate) waiting: Option<(Trigger, f64)>,
     /// The recorder field has been shown since the recording began, so it took key focus.
-    pub started: bool,
+    pub(in crate) started: bool,
 }
 
 /// The New Shortcut field's chord, waiting for Assign.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FieldChord {
-    pub command: CommandRef,
-    pub binding: Binding,
+    pub(in crate) command: CommandRef,
+    pub(in crate) binding: Binding,
     /// Commands whose bindings would clash ("Currently assigned to").
-    pub holders: Vec<Holder>,
+    pub(in crate) holders: Vec<Holder>,
     /// Commands with the same trigger in another scope that do not clash ("both work").
-    pub shadows: Vec<Holder>,
+    pub(in crate) shadows: Vec<Holder>,
 }
 
 /// The conflict bar, for one pending chord.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ConflictBar {
-    pub command: CommandRef,
-    pub old: Option<Binding>,
-    pub binding: Binding,
-    pub holders: Vec<Holder>,
+    pub(in crate) command: CommandRef,
+    pub(in crate) old: Option<Binding>,
+    pub(in crate) binding: Binding,
+    pub(in crate) holders: Vec<Holder>,
     /// "{chord} is used by {label}".
-    pub text: String,
+    pub(in crate) text: String,
 }
 
 /// A line under the table after an action.
@@ -108,13 +108,13 @@ pub(crate) struct ConflictBar {
 pub(crate) struct Message {
     pub text: String,
     /// Nothing changed: shown as a warning.
-    pub refused: bool,
+    pub(in crate) refused: bool,
     /// Offers Go to Conflict.
-    pub goto: Option<CommandRef>,
+    pub(in crate) goto: Option<CommandRef>,
     /// Offers Undo.
-    pub undo: bool,
+    pub(in crate) undo: bool,
     /// The chord text inside `text`, which stays where it is when the text around it changes sides.
-    pub chord: Option<String>,
+    pub(in crate) chord: Option<String>,
 }
 
 /// What to do after the Save changes prompt.
@@ -147,22 +147,22 @@ pub(crate) enum Answer {
 /// A foreign set under review.
 #[derive(Clone, Debug)]
 pub(crate) struct Review {
-    pub set: ForeignSet,
-    pub options: ImportOptions,
-    pub plan: ImportPlan,
+    pub(in crate) set: ForeignSet,
+    pub(in crate) options: ImportOptions,
+    pub(in crate) plan: ImportPlan,
     /// The new set's name.
-    pub name: String,
+    pub(in crate) name: String,
     /// After Import as New Set: the set's name and the report.
-    pub done: Option<(String, ImportReport)>,
+    pub(in crate) done: Option<(String, ImportReport)>,
 }
 
 /// The set row's inline form: New Set… or Rename….
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SetForm {
-    pub kind: SetFormKind,
-    pub name: String,
+    pub(in crate) kind: SetFormKind,
+    pub(in crate) name: String,
     /// The name field takes key focus on the form's first frame.
-    pub focus: bool,
+    pub(in crate) focus: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -189,7 +189,7 @@ enum Phase {
 
 /// The dialog's state between frames. Keep it while [`is_open`](Self::is_open) is true.
 #[derive(Clone, Debug)]
-pub struct DialogState {
+pub(in crate) struct DialogState {
     phase: Phase,
     opened: Option<Opened>,
     session: Option<EditSession>,
@@ -239,7 +239,7 @@ impl Default for DialogState {
 
 impl DialogState {
     /// A dialog about to open; it takes its snapshot on the first frame.
-    pub fn new() -> DialogState {
+    pub(in crate) fn new() -> DialogState {
         DialogState {
             phase: Phase::New,
             opened: None,
@@ -274,14 +274,6 @@ impl DialogState {
         }
     }
 
-    /// Opens on the app tab whose [`DialogTab`](super::DialogTab) id is `tab`; an id no tab has opens on Keyboard
-    /// Shortcuts.
-    #[must_use]
-    pub fn with_tab(mut self, tab: &'static str) -> DialogState {
-        self.tab = Some(tab);
-        self
-    }
-
     /// Whether the first frame has run.
     pub(crate) fn begun(&self) -> bool {
         self.phase != Phase::New
@@ -308,7 +300,7 @@ impl DialogState {
     /// False once the dialog has closed with OK or Cancel and reported its last outcome: drop the
     /// state then. After a Cancel that undid edits it stays true for the frame that reports
     /// [`Outcome::Changed`].
-    pub fn is_open(&self) -> bool {
+    pub(in crate) fn is_open(&self) -> bool {
         self.phase != Phase::Closed || self.changed
     }
 
@@ -318,23 +310,16 @@ impl DialogState {
     }
 
     /// While true the app also pauses native menu key equivalents.
-    pub fn is_recording(&self) -> bool {
+    pub(in crate) fn is_recording(&self) -> bool {
         self.recording.is_some()
     }
 
     /// Selects a command and scrolls to it, as when the dialog opens from "Edit Shortcut…".
-    pub fn select(&mut self, command: &CommandRef) {
+    pub(in crate) fn select(&mut self, command: &CommandRef) {
         self.selected = Some(command.clone());
         self.reveal = true;
         self.context = None;
         self.field = None;
-    }
-
-    /// Shows `text`, already translated, as a warning under the table until the user dismisses it
-    /// or the next action's message replaces it: for the app's own errors while the dialog is
-    /// open, such as an import file it could not read.
-    pub fn show_error(&mut self, text: impl Into<String>) {
-        self.message = Some(Message { text: text.into(), refused: true, goto: None, undo: false, chord: None });
     }
 
     // ---- Frame ----
@@ -1089,14 +1074,6 @@ impl DialogState {
     }
 
     // ---- Import review ----
-
-    pub(crate) fn review_import(&mut self, env: &mut Env, set: ForeignSet, options: ImportOptions) {
-        let plan = import::plan(&set, env.keymap, &options);
-        let name = plan.report.set.clone().unwrap_or_else(|| word!(env, imported));
-        self.stop_recording();
-        self.conflict = None;
-        self.review = Some(Review { set, options, plan, name, done: None });
-    }
 
     /// Picks candidate `candidate` for suggestion `suggestion`, re-plans, and reports the answers
     /// for the app to keep.

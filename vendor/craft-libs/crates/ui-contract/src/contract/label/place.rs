@@ -14,14 +14,14 @@ use egui::{Align, Rect, Ui, UiBuilder, Vec2};
 /// Where the label step put the label and the control.
 pub(crate) struct Placed {
     /// The label's rect; `Rect::NOTHING` for a hidden label.
-    pub label: Rect,
+    pub(in crate) label: Rect,
     /// The rect left for the control.
-    pub control: Rect,
+    pub(in crate) control: Rect,
     /// The rect of the content shown inside the label after its text; `Rect::NOTHING` without one.
-    pub trailing: Rect,
+    pub(in crate) trailing: Rect,
     /// The width a caption above its control takes whole (its own width, at most its cell's); the field is never
     /// narrower, so the caption shows whole. 0 for a label beside or after its control.
-    pub caption: f32,
+    pub(in crate) caption: f32,
 }
 
 /// The `After` placement: the control's cell first, then the gap, then the label. A leaf control (a box, circle or

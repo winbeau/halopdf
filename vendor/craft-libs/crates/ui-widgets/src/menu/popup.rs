@@ -34,7 +34,7 @@ pub struct MenuStyle {
 /// are the keys', not reading order: `Prev` is the Left key, which a right-to-left bar reads as the next title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MenuStep {
+pub(in crate) enum MenuStep {
     /// The Left key.
     Prev,
     /// The Right key.
@@ -46,11 +46,11 @@ pub enum MenuStep {
 #[non_exhaustive]
 pub struct MenuOutput {
     /// The menu's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the menu closed in this pass; `None` while it stays open. Reported once for each close.
     pub closed: Option<CloseReason>,
     /// The Left or Right a top-level menu left unhandled this pass.
-    pub step: Option<MenuStep>,
+    pub(in crate) step: Option<MenuStep>,
 }
 
 impl Outcome for MenuOutput {
@@ -70,9 +70,9 @@ impl Outcome for MenuOutput {
 #[non_exhaustive]
 pub struct MenuPick<T> {
     /// The menu's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the menu closed in this pass.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The value of the entry that ran this pass.
     pub picked: Option<T>,
 }
@@ -214,7 +214,7 @@ impl<'a> Menu<'a> {
     /// Marks the menu as a value menu: every row is a radio item, whether or not an entry is checked, and the checked
     /// entry holds the lead when the menu opens.
     #[must_use]
-    pub fn values(mut self) -> Self {
+    pub(in crate) fn values(mut self) -> Self {
         self.values = true;
         self
     }

@@ -19,11 +19,11 @@ const FILTER_MARGIN: i32 = 2;
 /// screen and capped by the texture side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct DetailPlan {
+pub(in crate) struct DetailPlan {
     /// Pixels of the document per texel; a power of two.
-    pub factor: u32,
+    pub(in crate) factor: u32,
     /// The part of the document in view, in document pixels.
-    pub region: PixelRect,
+    pub(in crate) region: PixelRect,
 }
 
 /// The largest power of two, up to `COARSEST_PROXY`, whose texels are still no coarser than a device pixel at
@@ -40,7 +40,7 @@ impl DetailPlan {
     /// The plan for a view at `device_zoom` (device pixels per document pixel) over `visible`, or `None` when the
     /// base texture is already as fine as the screen or nothing is in view. `bounds` is what the base texture holds
     /// (the document, or a region reaching past it) and `side` the device's texture side.
-    pub fn of(bounds: PixelRect, side: u32, device_zoom: f64, visible: PixelRect) -> Option<DetailPlan> {
+    pub(in crate) fn of(bounds: PixelRect, side: u32, device_zoom: f64, visible: PixelRect) -> Option<DetailPlan> {
         if !device_zoom.is_finite() || device_zoom <= 0.0 {
             return None;
         }
@@ -70,7 +70,7 @@ impl DetailPlan {
 
     /// The plan for `view` over a base texture of `bounds`: the pixels of it the view shows, and the device zoom of
     /// its finer axis at `pixels_per_point`.
-    pub fn in_view(view: &CanvasView, bounds: PixelRect, side: u32, pixels_per_point: f32) -> Option<DetailPlan> {
+    pub(in crate) fn in_view(view: &CanvasView, bounds: PixelRect, side: u32, pixels_per_point: f32) -> Option<DetailPlan> {
         let device_zoom = view.zoom.max(view.zoom_x()) * f64::from(pixels_per_point);
         Self::of(bounds, side, device_zoom, visible_pixels(view, bounds))
     }
@@ -93,7 +93,7 @@ fn visible_pixels(view: &CanvasView, bounds: PixelRect) -> PixelRect {
 /// `region` grown outward to whole texels of `factor` pixels counted from `origin`, the document pixel where the
 /// texture starts. A base texture starts at `[0, 0]`; a detail region that fell back to the visible rect does not
 /// start at a multiple of `factor`, and a region update must land on whole texels of its own grid.
-pub fn snap_to_texels(region: PixelRect, origin: [i32; 2], factor: u32) -> PixelRect {
+pub(in crate) fn snap_to_texels(region: PixelRect, origin: [i32; 2], factor: u32) -> PixelRect {
     let f = i32::try_from(factor.max(1)).unwrap_or(i32::MAX);
     let [dx, dy] = origin;
     let down = |n: i32| n.div_euclid(f).saturating_mul(f);

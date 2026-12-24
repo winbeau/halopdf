@@ -130,22 +130,6 @@ fn running_id() -> Id {
     memory::unique("dock area requests")
 }
 
-/// Hands `actions` to the dock area over panels `P` whose pass is running on `ctx`: a panel body, or code a body
-/// calls, changes the workspace the area is showing through the area, never by writing the workspace itself. The
-/// area applies none of them; it returns them in `DockAreaOutput::requested`, in the order they came, for the host to
-/// apply when the pass ends, in the same frame. Where areas over `P` nest, the innermost takes them.
-///
-/// With no such pass running, the actions come back for the caller to apply.
-pub fn request_actions<P: Clone + Send + Sync + 'static>(ctx: &Context, actions: Vec<Action<P>>) -> Result<(), Vec<Action<P>>> {
-    memory::with_session(ctx, running_id(), |running: &mut Running<P>| match running.last_mut() {
-        Some(open) => {
-            open.extend(actions);
-            Ok(())
-        }
-        None => Err(actions),
-    })
-}
-
 /// Opens the request list of a dock area's pass on `ctx`. The area calls it before its bodies run.
 #[doc(hidden)]
 pub fn open_requests<P: Clone + Send + Sync + 'static>(ctx: &Context) {

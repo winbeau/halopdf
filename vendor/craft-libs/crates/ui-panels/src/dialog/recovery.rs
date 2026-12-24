@@ -16,35 +16,35 @@ use std::time::Duration;
 /// One autosaved document, as the app's recovery folder lists it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct RecoveredDocument {
+pub(in crate) struct RecoveredDocument {
     /// The entry's key in the recovery folder; the app passes it back to recover or discard.
-    pub key: String,
+    pub(in crate) key: String,
     /// The document's name ("poster.psd", "Untitled-2").
-    pub name: String,
+    pub(in crate) name: String,
     /// How long before the app listed the recovery folder it was autosaved.
-    pub age: Duration,
+    pub(in crate) age: Duration,
     /// Why Recover is disabled now ("Stop recording first"), the tooltip of the disabled button; `None` enables it.
-    pub blocked: Option<String>,
+    pub(in crate) blocked: Option<String>,
     /// The copy is password-protected: the dialog says so, and Recover stays available (a flag apart from `blocked`).
-    pub protected: bool,
+    pub(in crate) protected: bool,
 }
 
 impl RecoveredDocument {
     /// A document autosaved `age` ago, with Recover available.
-    pub fn new(key: impl Into<String>, name: impl Into<String>, age: Duration) -> Self {
+    pub(in crate) fn new(key: impl Into<String>, name: impl Into<String>, age: Duration) -> Self {
         RecoveredDocument { key: key.into(), name: name.into(), age, blocked: None, protected: false }
     }
 
     /// Marks the copy password-protected.
     #[must_use]
-    pub fn protected(mut self) -> Self {
+    pub(in crate) fn protected(mut self) -> Self {
         self.protected = true;
         self
     }
 
     /// Disables Recover for `reason`.
     #[must_use]
-    pub fn blocked(mut self, reason: impl Into<String>) -> Self {
+    pub(in crate) fn blocked(mut self, reason: impl Into<String>) -> Self {
         self.blocked = Some(reason.into());
         self
     }
@@ -54,7 +54,7 @@ impl RecoveredDocument {
 /// the copy stays and is offered again at the next launch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum RecoveryAnswer {
+pub(in crate) enum RecoveryAnswer {
     /// Open the autosaved copy as an unsaved document.
     Recover,
     /// Delete the autosaved copy.
@@ -65,24 +65,24 @@ pub enum RecoveryAnswer {
 /// still waiting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct RecoveryChoice {
+pub(in crate) struct RecoveryChoice {
     /// What to do with the document.
-    pub answer: RecoveryAnswer,
+    pub(in crate) answer: RecoveryAnswer,
     /// Apply the answer to every remaining document (the Apply to All box was ticked).
-    pub apply_to_all: bool,
+    pub(in crate) apply_to_all: bool,
 }
 
 /// What the recovery dialog reports: its response, how it closed and the answer given.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct RecoveryOutput {
+pub(in crate) struct RecoveryOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// Discard or Recover, the pass a button or Enter answers; `None` when the dialog stays open or was dismissed
     /// (Escape, the close action): the copy stays and is offered again at the next launch.
-    pub answer: Option<RecoveryChoice>,
+    pub(in crate) answer: Option<RecoveryChoice>,
 }
 
 impl Outcome for RecoveryOutput {
@@ -98,7 +98,7 @@ impl Outcome for RecoveryOutput {
 /// the first document at `StartupStage::Recovery` and opens the next after taking each answer.
 #[derive(crate::contract::Pattern)]
 #[pattern(dialog)]
-pub struct RecoveryDialog {
+pub(in crate) struct RecoveryDialog {
     id: DialogId,
     document: RecoveredDocument,
     open: bool,
@@ -110,13 +110,13 @@ pub struct RecoveryDialog {
 
 impl RecoveryDialog {
     /// A dialog offering to recover `document`.
-    pub fn new(document: RecoveredDocument) -> Self {
+    pub(in crate) fn new(document: RecoveredDocument) -> Self {
         Self { id: dialog_id("recovery"), document, open: true, remaining: 1, apply_to_all: false }
     }
 
     /// The documents still waiting, this one included; the Apply to All box shows while it is above 1.
     #[must_use]
-    pub fn remaining(mut self, n: usize) -> Self {
+    pub(in crate) fn remaining(mut self, n: usize) -> Self {
         self.remaining = n;
         self
     }

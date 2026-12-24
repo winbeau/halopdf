@@ -37,19 +37,13 @@ struct Audit {
 }
 
 /// Whether the audit runs in `ctx`.
-pub(crate) fn on(ctx: &Context) -> bool {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn on(ctx: &Context) -> bool {
     store::with::<Audit, _>(ctx, |audit| *audit.on.get_or_insert_with(|| std::env::var("CRAFT_UI_AUDIT_REPLAY").is_ok_and(|value| value == "1")))
 }
 
 /// Turns the audit on or off in `ctx`, in place of `CRAFT_UI_AUDIT_REPLAY`.
-pub fn set(ctx: &Context, on: bool) {
+pub(in crate) fn set(ctx: &Context, on: bool) {
     store::with::<Audit, _>(ctx, |audit| audit.on = Some(on));
-}
-
-/// Whether the code running in `ctx` is a run of the audit: a test that counts its own runs of a view counts none in
-/// it, as the framework's counters do.
-pub fn in_run(ctx: &Context) -> bool {
-    replay::in_audit_run(ctx)
 }
 
 /// Whether a view that would replay here runs for the audit: the audit is on, and no audit run is around it.

@@ -34,7 +34,7 @@ use std::hash::Hash;
 /// registered, and while its key and the framework inputs it read are unchanged it adds that again in place of running,
 /// in view or not.
 #[must_use]
-pub struct Lazy {
+pub(in crate) struct Lazy {
     key: u64,
     estimate: f32,
     reveal: bool,
@@ -43,28 +43,11 @@ pub struct Lazy {
 impl Lazy {
     /// The child keyed `key` in its scroll area. `estimate` is how long it is along the axes the area scrolls, an
     /// app's guess from what it knows without running the child; the child's real extent replaces it once it ran.
-    pub fn new(key: impl Hash, estimate: f32) -> Lazy {
+    pub(in crate) fn new(key: impl Hash, estimate: f32) -> Lazy {
         use std::hash::Hasher;
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         key.hash(&mut hasher);
         Lazy { key: hasher.finish(), estimate, reveal: false }
-    }
-
-    /// When `reveal` holds, the scroll area glides until the child starts at the view's start (as far as the
-    /// content lets it), whether or not the child ran yet: a request of the pass that sets it, as an app's jump to
-    /// an item is. A wheel, drag or other move of the area ends the glide.
-    pub fn reveal(mut self, reveal: bool) -> Lazy {
-        self.reveal = reveal;
-        self
-    }
-
-    /// Runs `add` in a child `Ui` placed in flow in `ui`, or takes the remembered extent there; `None` when it did not
-    /// run.
-    pub fn show<R>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
-        match self.run_keyed(ui, "Lazy", Key::None, |ui, _| add(ui)) {
-            Shown::Ran(out) => Some(out),
-            Shown::Replayed(..) | Shown::OutOfView => None,
-        }
     }
 
     /// The one runner of a `Lazy` child and a memoized view (`MemoView`), named `name` in the count trials: runs `add`,

@@ -80,7 +80,7 @@ impl Flow {
     }
 
     /// The x of the end edge.
-    pub fn end_x(&self) -> f32 {
+    pub(in crate) fn end_x(&self) -> f32 {
         if self.rtl { self.rect.left() } else { self.rect.right() }
     }
 
@@ -154,10 +154,4 @@ impl Flow {
         Rect::from_min_max(Pos2::new(mirrored(logical.max.x), logical.min.y), Pos2::new(mirrored(logical.min.x), logical.max.y))
     }
 
-    /// The same rect placed left to right, for a site that places by explicit rects and must not mirror (a
-    /// free-position board, a waveform). `reason` names why; every call site is a counted exception.
-    pub const fn unmirrored(rect: Rect, reason: &'static str) -> Flow {
-        let _ = reason;
-        Flow { rect, rtl: false }
-    }
 }

@@ -26,7 +26,7 @@ const FIT_MAX: f64 = 4.0;
 ///   by the user ends the fit; [`ViewCommands::FitOnScreen`] returns to it.
 /// - Zooms stay inside `ZoomLadder`'s range for the image's size.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FullWindowView {
+pub(in crate) struct FullWindowView {
     fit: bool,
     view: CanvasView,
     size: Size,
@@ -46,7 +46,7 @@ impl FullWindowView {
     }
 
     /// Whether the view fits the image: until the user zooms or pans, and after `ViewCommands::FitOnScreen`.
-    pub fn is_fit(&self) -> bool {
+    pub(in crate) fn is_fit(&self) -> bool {
         self.fit
     }
 
@@ -61,20 +61,20 @@ impl FullWindowView {
     }
 
     /// The device zoom on screen, 1 = 100 %.
-    pub fn device_zoom(&self) -> f64 {
+    pub(in crate) fn device_zoom(&self) -> f64 {
         zoom::device(&self.view, self.pixels_per_point)
     }
 
     /// The zoom on screen as a percentage (66.7 for 66.7 %), the fitted zoom while fitted: the title's and the zoom
     /// bar's value.
-    pub fn zoom_percent(&self) -> f64 {
+    pub(in crate) fn zoom_percent(&self) -> f64 {
         self.device_zoom() * 100.0
     }
 
     /// The view on `rect` for an image of `size` pixels at `pixels_per_point`: fitted while [`is_fit`](Self::is_fit),
     /// else the zoom and centre kept. Records `size` and, while fitted, the zoom it fitted to.
     #[must_use]
-    pub fn settled(mut self, rect: Rect, size: PixelSize, pixels_per_point: f32) -> Self {
+    pub(in crate) fn settled(mut self, rect: Rect, size: PixelSize, pixels_per_point: f32) -> Self {
         self.size = Size::new(f64::from(size.width), f64::from(size.height));
         self.pixels_per_point = pixels_per_point;
         self.view.rect = rect;
@@ -98,7 +98,7 @@ impl FullWindowView {
     /// The view after the canvas reported `next` this pass (a wheel zoom, a pan, a tool); a change of the zoom or the
     /// centre ends the fit.
     #[must_use]
-    pub fn took(mut self, next: CanvasView) -> Self {
+    pub(in crate) fn took(mut self, next: CanvasView) -> Self {
         if next.zoom != self.view.zoom || next.center != self.view.center {
             self.fit = false;
         }
@@ -107,7 +107,7 @@ impl FullWindowView {
     }
 
     /// Whether a zoom step in (`dir` > 0) or out would change the zoom.
-    pub fn can_step(&self, dir: i32) -> bool {
+    pub(in crate) fn can_step(&self, dir: i32) -> bool {
         let command = if dir > 0 { ViewCommands::ZoomIn } else { ViewCommands::ZoomOut };
         command.available(&self.view, &self.target(), None, self.pixels_per_point)
     }

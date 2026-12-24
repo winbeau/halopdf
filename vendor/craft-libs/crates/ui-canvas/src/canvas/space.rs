@@ -20,12 +20,12 @@ use std::ops::RangeInclusive;
 /// shown at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct CanvasSpace {
+pub(in crate) struct CanvasSpace {
     /// The view on screen: document to the canvas root's screen space, part way to [`target`](Self::target) while a
     /// zoom eases, and [`pixel_aligned`].
-    pub view: CanvasView,
+    pub(in crate) view: CanvasView,
     /// Device pixels per point.
-    pub pixels_per_point: f32,
+    pub(in crate) pixels_per_point: f32,
     target: CanvasView,
     easing: bool,
     follows_pointer: bool,
@@ -47,7 +47,7 @@ pub struct CanvasSpace {
 impl CanvasSpace {
     /// The space of `view` at `pixels_per_point` device pixels per point, with no rulers published and no press on
     /// the background.
-    pub fn new(view: CanvasView, pixels_per_point: f32) -> Self {
+    pub(in crate) fn new(view: CanvasView, pixels_per_point: f32) -> Self {
         Self {
             view,
             pixels_per_point,
@@ -68,13 +68,13 @@ impl CanvasSpace {
     }
 
     /// The wheel share the canvas read this pass, for a body that pages by wheel to read once.
-    pub fn wheel(&self) -> Option<craft_behavior::Wheel> {
+    pub(in crate) fn wheel(&self) -> Option<craft_behavior::Wheel> {
         self.wheel
     }
 
     /// This space with the wheel share the canvas read this pass.
     #[must_use]
-    pub fn with_wheel(mut self, wheel: Option<craft_behavior::Wheel>) -> Self {
+    pub(in crate) fn with_wheel(mut self, wheel: Option<craft_behavior::Wheel>) -> Self {
         self.wheel = wheel;
         self
     }
@@ -83,7 +83,7 @@ impl CanvasSpace {
     /// ([`Canvas::view_follows_pointer`](super::Canvas::view_follows_pointer)): [`set_view`](Self::set_view) then shows
     /// a view as it is, not [`pixel_aligned`].
     #[must_use]
-    pub fn with_follows_pointer(mut self, follows: bool) -> Self {
+    pub(in crate) fn with_follows_pointer(mut self, follows: bool) -> Self {
         self.follows_pointer = follows;
         self
     }
@@ -109,7 +109,7 @@ impl CanvasSpace {
 
     /// This space with the precise cursor on or off for this pass ([`precise`](Self::precise)).
     #[must_use]
-    pub fn with_precise(mut self, precise: bool) -> Self {
+    pub(in crate) fn with_precise(mut self, precise: bool) -> Self {
         self.precise = precise;
         self
     }
@@ -117,13 +117,13 @@ impl CanvasSpace {
     /// Whether pointers over the canvas show their precise cursor (a crosshair) in this pass: Preferences > Cursors >
     /// Other Cursors is Precise ([`Canvas::precise_cursors`](super::Canvas::precise_cursors)), toggled by Caps Lock.
     /// The one source for the canvas's tool (`ToolContext::precise`) and its controls.
-    pub fn precise(&self) -> bool {
+    pub(in crate) fn precise(&self) -> bool {
         self.precise
     }
 
     /// This space with the keys the canvas left to its body in the pass.
     #[must_use]
-    pub fn with_keys(mut self, keys: BodyKeys) -> Self {
+    pub(in crate) fn with_keys(mut self, keys: BodyKeys) -> Self {
         self.keys = keys;
         self
     }
@@ -131,34 +131,34 @@ impl CanvasSpace {
     /// This space with the size of the document the canvas shows, in document units: the one size the zoom ladder's
     /// lower limit and the zoom tools read.
     #[must_use]
-    pub fn with_document(mut self, document: Option<Size>) -> Self {
+    pub(in crate) fn with_document(mut self, document: Option<Size>) -> Self {
         self.document = document;
         self
     }
 
     /// This space with the rulers `rulers` published.
     #[must_use]
-    pub fn with_rulers(mut self, rulers: Option<CanvasRulers>) -> Self {
+    pub(in crate) fn with_rulers(mut self, rulers: Option<CanvasRulers>) -> Self {
         self.rulers = rulers;
         self
     }
 
     /// This space with the presses `background` reported for the pass.
     #[must_use]
-    pub fn with_background(mut self, background: BackgroundPress) -> Self {
+    pub(in crate) fn with_background(mut self, background: BackgroundPress) -> Self {
         self.background = background;
         self
     }
 
     /// This space with the pasteboard colour the canvas was given.
     #[must_use]
-    pub fn with_pasteboard(mut self, color: PasteboardColor) -> Self {
+    pub(in crate) fn with_pasteboard(mut self, color: PasteboardColor) -> Self {
         self.pasteboard = color;
         self
     }
 
     /// The pasteboard colour set once on the canvas: the pasteboard and the crop shield read it from the space.
-    pub fn pasteboard(&self) -> PasteboardColor {
+    pub(in crate) fn pasteboard(&self) -> PasteboardColor {
         self.pasteboard
     }
 
@@ -166,7 +166,7 @@ impl CanvasSpace {
     /// order with the displays that use [`RasterDisplay::picture`](super::RasterDisplay::picture). It takes the
     /// context because the space holds none. Outside a canvas's paint (a measuring pass) there is no slot, and it
     /// paints nothing.
-    pub fn paint_picture(&self, ctx: &egui::Context, shapes: Vec<egui::Shape>) {
+    pub(in crate) fn paint_picture(&self, ctx: &egui::Context, shapes: Vec<egui::Shape>) {
         if let Some(slot) = self.picture {
             slot.extend(ctx, shapes);
         }
@@ -181,7 +181,7 @@ impl CanvasSpace {
 
     /// The slot the canvas reserved this pass, `None` before its paint step ran or outside a canvas: a display that
     /// paints under the controls paints in place without one.
-    pub fn picture_slot(&self) -> Option<PaintSlot> {
+    pub(in crate) fn picture_slot(&self) -> Option<PaintSlot> {
         self.picture
     }
 
@@ -206,24 +206,24 @@ impl CanvasSpace {
 
     /// The units and the zero point the canvas measures its document in: what [`Canvas::rulers`](super::Canvas::rulers)
     /// published, or pixels from the document's origin for a canvas that publishes none.
-    pub fn rulers(&self) -> CanvasRulers {
+    pub(in crate) fn rulers(&self) -> CanvasRulers {
         self.rulers.unwrap_or_default()
     }
 
     /// The presses on the canvas background in this pass.
-    pub fn background(&self) -> BackgroundPress {
+    pub(in crate) fn background(&self) -> BackgroundPress {
         self.background
     }
 
     /// The view the canvas settled on in this pass: what the app keeps, and what a body that keeps its own view state
     /// decides from. It differs from `view` while a zoom eases ([`easing`](Self::easing)) and, by less than half a
     /// device pixel, where `view` is [`pixel_aligned`].
-    pub fn target(&self) -> CanvasView {
+    pub(in crate) fn target(&self) -> CanvasView {
         self.target
     }
 
     /// Whether a zoom eases in this pass, so `view` is part way to [`target`](Self::target).
-    pub fn easing(&self) -> bool {
+    pub(in crate) fn easing(&self) -> bool {
         self.easing
     }
 
@@ -237,7 +237,7 @@ impl CanvasSpace {
 
     /// This space with the point a zoom of this pass kept still ([`zoom_anchor`](Self::zoom_anchor)).
     #[must_use]
-    pub fn with_zoom_anchor(mut self, anchor: Option<Pos2>) -> Self {
+    pub(in crate) fn with_zoom_anchor(mut self, anchor: Option<Pos2>) -> Self {
         self.zoom_anchor = anchor;
         self
     }
@@ -268,7 +268,7 @@ impl CanvasSpace {
     }
 
     /// Device pixels per document unit (1 is 100 %) of the view at this scale.
-    pub fn zoom_device(&self) -> f64 {
+    pub(in crate) fn zoom_device(&self) -> f64 {
         zoom::device(&self.view, self.pixels_per_point)
     }
 }
@@ -302,24 +302,24 @@ pub fn pixel_aligned(view: CanvasView, pixels_per_point: f32) -> CanvasView {
 /// measures read them from.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct CanvasRulers {
+pub(in crate) struct CanvasRulers {
     /// The x axis' ruler (the top ruler, and the position of a vertical guide).
-    pub x: RulerText,
+    pub(in crate) x: RulerText,
     /// The y axis' ruler (the left ruler, and the position of a horizontal guide).
-    pub y: RulerText,
+    pub(in crate) y: RulerText,
     /// The document point the rulers count from.
-    pub zero: Point,
+    pub(in crate) zero: Point,
 }
 
 impl CanvasRulers {
     /// Rulers measuring the x axis in `x` and the y axis in `y`, counted from `zero` (document units).
-    pub const fn new(x: RulerText, y: RulerText, zero: Point) -> Self {
+    pub(in crate) const fn new(x: RulerText, y: RulerText, zero: Point) -> Self {
         Self { x, y, zero }
     }
 
     /// The ruler a position across a guide running `along` is written in, and the zero it counts from: the x ruler
     /// for a vertical guide (along `Axis::Y`).
-    pub fn across(&self, along: Axis) -> (RulerText, f64) {
+    pub(in crate) fn across(&self, along: Axis) -> (RulerText, f64) {
         match along {
             Axis::X => (self.y, self.zero.y),
             _ => (self.x, self.zero.x),
@@ -339,15 +339,15 @@ impl Default for CanvasRulers {
 /// pans and is never one.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub struct BackgroundPress {
+pub(in crate) struct BackgroundPress {
     /// The button that went down on the background in this pass: a control that keeps a selection clears it.
-    pub pressed: Option<PointerButton>,
+    pub(in crate) pressed: Option<PointerButton>,
     /// Where the secondary button was released on the background without a drag: a control that offers a
     /// canvas menu opens it there.
-    pub context: Option<Pos2>,
+    pub(in crate) context: Option<Pos2>,
     /// The Menu key or Shift+F10 asked the focused canvas for its menu (the canvas leaves the request untaken): a
     /// control that offers a canvas menu opens it at the view's centre.
-    pub context_key: bool,
+    pub(in crate) context_key: bool,
 }
 
 /// The page keys a canvas that leaves them to its body took in a pass: a key held down repeats over passes, not
@@ -355,9 +355,9 @@ pub struct BackgroundPress {
 /// [`CanvasSpace::take_nudge`].
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub struct BodyKeys {
+pub(in crate) struct BodyKeys {
     /// Page Up, Page Down, Home or End, with the modifiers held.
-    pub page: Option<(NavMove, MoveMods)>,
+    pub(in crate) page: Option<(NavMove, MoveMods)>,
 }
 
 impl BackgroundPress {
@@ -427,7 +427,7 @@ pub(super) fn publish_ruler_guide(values: &mut AppValues, guide: Option<super::G
 /// The guide a drag out of the rulers of the innermost `Canvas` around the component is placing in this pass, as the
 /// rulers report it ([`RulersOutput::guide`](super::RulersOutput::guide)); `Guides` shows and commits it. `None`
 /// outside a canvas, when the canvas shows no rulers, and while no drag runs.
-pub fn ruler_guide(env: &EnvView<'_>) -> Option<super::GuideDrag> {
+pub(in crate) fn ruler_guide(env: &EnvView<'_>) -> Option<super::GuideDrag> {
     env.get::<InRulerGuide>().0
 }
 
@@ -443,12 +443,12 @@ pub(super) fn publish(values: &mut AppValues, space: Option<CanvasSpace>) {
 /// under any rotation, flip or aspect. The body's layer transform exists only for an unrotated, unmirrored,
 /// square view (`CanvasView::layer_transform`), for bodies of node-graph components that keep canvas-space geometry;
 /// a control that registers in screen space must not also read through it.
-pub fn canvas_space(env: &EnvView<'_>) -> Option<CanvasSpace> {
+pub(in crate) fn canvas_space(env: &EnvView<'_>) -> Option<CanvasSpace> {
     env.get::<InCanvas>().0
 }
 
 /// Runs `body` with `space` as the canvas space inherited by its controls.
-pub fn with_canvas_space<R>(ui: &mut egui::Ui, space: CanvasSpace, body: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(in crate) fn with_canvas_space<R>(ui: &mut egui::Ui, space: CanvasSpace, body: impl FnOnce(&mut egui::Ui) -> R) -> R {
     crate::runtime::env::with_env(
         ui,
         |overrides| {
@@ -462,11 +462,11 @@ pub fn with_canvas_space<R>(ui: &mut egui::Ui, space: CanvasSpace, body: impl Fn
 /// number formatter of the env).
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub struct RulerText {
+pub(in crate) struct RulerText {
     /// The ticks and the size of the unit.
-    pub units: RulerUnits,
+    pub(in crate) units: RulerUnits,
     /// What the unit counts, which gives its spelling and default decimals.
-    pub kind: UnitKind,
+    pub(in crate) kind: UnitKind,
 }
 
 impl PartialEq for RulerText {
@@ -482,7 +482,7 @@ impl PartialEq for RulerText {
 
 impl RulerText {
     /// Ruler `units` written as `kind`.
-    pub const fn new(units: RulerUnits, kind: UnitKind) -> Self {
+    pub(in crate) const fn new(units: RulerUnits, kind: UnitKind) -> Self {
         Self { units, kind }
     }
 
@@ -494,7 +494,7 @@ impl RulerText {
 
     /// [`format`](Self::format) for a readout or a value: at least one digit after the decimal mark, so pixels show
     /// tenths (PhotoCraft's `X: 103.2 px`), other units at the digits of their kind.
-    pub fn format_value(&self, numbers: &Units, position: f64, zero: f64) -> String {
+    pub(in crate) fn format_value(&self, numbers: &Units, position: f64, zero: f64) -> String {
         let digits = (*self.kind.decimals().end()).max(1);
         self.format(numbers, position, zero, digits..=digits)
     }
@@ -507,7 +507,7 @@ impl RulerText {
     }
 
     /// The unit's short name: `px`.
-    pub fn unit_name(&self, numbers: &Units) -> String {
+    pub(in crate) fn unit_name(&self, numbers: &Units) -> String {
         numbers.symbol(self.kind)
     }
 }

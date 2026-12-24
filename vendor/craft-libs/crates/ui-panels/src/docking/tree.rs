@@ -16,10 +16,6 @@ use craft_behavior::dock::{Column, DockEdge, Node, SplitSize};
 use craft_behavior::{Axis, Flow};
 use egui::{Rect, Vec2, pos2, vec2};
 
-/// How far each divider beside a group that a drop makes smaller can still travel both ways: the group keeps this
-/// much above its minimum, or the groups beyond it give the room.
-pub const DROP_MARGIN: f32 = 1.0;
-
 type DockWidthFn<'a, P> = dyn Fn(&[Column<P>]) -> f32 + 'a;
 
 /// What the maths asks of the app: each panel's limits, the width of a dock's columns and which panels have no
@@ -54,7 +50,7 @@ impl<'a, P> FrameRules<'a, P> {
 
     /// The panels that draw no strip when alone in a group.
     #[must_use]
-    pub fn stripless(mut self, stripless: &'a dyn Fn(&P) -> bool) -> Self {
+    pub(in crate) fn stripless(mut self, stripless: &'a dyn Fn(&P) -> bool) -> Self {
         self.stripless = Some(stripless);
         self
     }
@@ -67,15 +63,15 @@ impl<'a, P> FrameRules<'a, P> {
 /// One leaf of the tree as drawn: a tab group, an accordion or a dock.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct GroupFrame<'a, P> {
+pub(in crate) struct GroupFrame<'a, P> {
     /// The leaf node.
-    pub node: &'a Node<P>,
+    pub(in crate) node: &'a Node<P>,
     /// The path to the node from the root: false is a split's first child.
-    pub path: Vec<bool>,
+    pub(in crate) path: Vec<bool>,
     /// Where the leaf sits, mirrored for right-to-left.
-    pub rect: Rect,
+    pub(in crate) rect: Rect,
     /// What the leaf's panels allow.
-    pub limits: SizeLimits,
+    pub(in crate) limits: SizeLimits,
 }
 
 impl<P> GroupFrame<'_, P> {
@@ -88,34 +84,30 @@ impl<P> GroupFrame<'_, P> {
         }
     }
 
-    /// The leaf is a dock, which dock columns draw.
-    pub fn is_dock(&self) -> bool {
-        matches!(self.node, Node::Dock { .. })
-    }
 }
 
 /// The divider between the two children of a split that neither side owns.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct SplitHandle {
+pub(in crate) struct SplitHandle {
     /// The path of the split from the root.
-    pub path: Vec<bool>,
+    pub(in crate) path: Vec<bool>,
     /// The axis the split lays its children along.
-    pub axis: Axis,
+    pub(in crate) axis: Axis,
     /// The divider's rect, mirrored for right-to-left. It has no thickness when the gap is zero.
-    pub divider: Rect,
+    pub(in crate) divider: Rect,
     /// The rect of the whole split.
-    pub split: Rect,
+    pub(in crate) split: Rect,
 }
 
 /// The frames of a tree in a rect.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct Frames<'a, P> {
+pub(in crate) struct Frames<'a, P> {
     /// The leaves, first to last.
-    pub groups: Vec<GroupFrame<'a, P>>,
+    pub(in crate) groups: Vec<GroupFrame<'a, P>>,
     /// The dividers that resize groups. A dock's boundary is the dock's own.
-    pub handles: Vec<SplitHandle>,
+    pub(in crate) handles: Vec<SplitHandle>,
 }
 
 impl<P> Default for Frames<'_, P> {
@@ -125,7 +117,7 @@ impl<P> Default for Frames<'_, P> {
 }
 
 /// Where every group of `root` sits in `rect`, and the dividers between them.
-pub fn frames<'a, P>(root: &'a Node<P>, rect: Rect, sizes: &DockSizes, rules: &FrameRules<'_, P>, rtl: bool) -> Frames<'a, P> {
+pub(in crate) fn frames<'a, P>(root: &'a Node<P>, rect: Rect, sizes: &DockSizes, rules: &FrameRules<'_, P>, rtl: bool) -> Frames<'a, P> {
     let sizer = Sizer { rules, sizes };
     let flow = Flow::new(rect, rtl);
     let mut out = Frames::default();
@@ -142,7 +134,7 @@ pub fn frames<'a, P>(root: &'a Node<P>, rect: Rect, sizes: &DockSizes, rules: &F
 
 /// The sizes that move the divider of the split at `path` in `root` by `delta` points along its axis (in reading
 /// order), clamped to its travel. Each is a split's path and its new size in its own mode.
-pub fn drag_sizes<P>(
+pub(in crate) fn drag_sizes<P>(
     root: &Node<P>,
     rect: Rect,
     sizes: &DockSizes,
@@ -154,17 +146,12 @@ pub fn drag_sizes<P>(
 }
 
 /// How far the divider of the split at `path` can move: `(lo, hi)` with `lo <= 0 <= hi`.
-pub fn drag_range<P>(root: &Node<P>, rect: Rect, sizes: &DockSizes, rules: &FrameRules<'_, P>, path: &[bool]) -> (f32, f32) {
+pub(in crate) fn drag_range<P>(root: &Node<P>, rect: Rect, sizes: &DockSizes, rules: &FrameRules<'_, P>, path: &[bool]) -> (f32, f32) {
     Sizer { rules, sizes }.range((root, rect), path)
 }
 
-/// Whether every divider across `axis` along a side of the group at `group` can travel `DROP_MARGIN` both ways.
-pub fn frees<P>(root: &Node<P>, rect: Rect, sizes: &DockSizes, rules: &FrameRules<'_, P>, group: Rect, axis: Axis) -> bool {
-    Sizer { rules, sizes }.frees((root, rect), group, axis)
-}
-
 /// Writes `sizes` (from `drag_sizes`) into the splits of `root`.
-pub fn apply_sizes<P>(root: &mut Node<P>, sizes: &[(Vec<bool>, SplitSize)]) {
+pub(in crate) fn apply_sizes<P>(root: &mut Node<P>, sizes: &[(Vec<bool>, SplitSize)]) {
     for (path, size) in sizes {
         let mut node = &mut *root;
         for second_child in path {
@@ -178,7 +165,7 @@ pub fn apply_sizes<P>(root: &mut Node<P>, sizes: &[(Vec<bool>, SplitSize)]) {
 }
 
 /// The size of a split in its own mode for a first child of `first` out of `available` points.
-pub fn resized(size: SplitSize, first: f32, available: f32) -> Option<SplitSize> {
+pub(in crate) fn resized(size: SplitSize, first: f32, available: f32) -> Option<SplitSize> {
     if available <= 0.0 || !available.is_finite() || !first.is_finite() {
         return None;
     }
@@ -591,32 +578,6 @@ impl<P> Sizer<'_, '_, P> {
         (-first_in.min(second_out), first_out.min(second_in))
     }
 
-    /// Whether every divider of `root` across `axis` that runs along a side of the group drawn at `group` can travel
-    /// `DROP_MARGIN` both ways: a group at its minimum holds no divider still while the groups beyond it can give way.
-    fn frees(&self, root: (&Node<P>, Rect), group: Rect, axis: Axis) -> bool {
-        let edges = |rect: Rect| match axis {
-            Axis::X => (rect.left(), rect.right()),
-            _ => (rect.top(), rect.bottom()),
-        };
-        let (start, end) = edges(group);
-        let beside = |child: Rect, edge: f32, own: f32| child.contains(group.center()) && (edge - own).abs() < 0.5;
-        let mut nodes = vec![(root.0, root.1, Vec::new())];
-        while let Some((node, rect, path)) = nodes.pop() {
-            let (Node::Split { axis: split_axis, .. }, Some([a, b])) = (node, self.children(node, rect)) else { continue };
-            if *split_axis == axis && (beside(a.1, edges(a.1).1, end) || beside(b.1, edges(b.1).0, start)) {
-                let (lo, hi) = self.range(root, &path);
-                if -lo < DROP_MARGIN || hi < DROP_MARGIN {
-                    return false;
-                }
-            }
-            for (second, (child, rect)) in [(false, a), (true, b)] {
-                let mut path = path.clone();
-                path.push(second);
-                nodes.push((child, rect, path));
-            }
-        }
-        true
-    }
 }
 
 /// The size of a split at `path` whose first child is `first` of `available` points, in the split's own mode `size`:

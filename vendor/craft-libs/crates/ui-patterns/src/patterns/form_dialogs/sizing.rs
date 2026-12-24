@@ -4,7 +4,7 @@
 use super::FormDialog;
 use super::size_model::{LinkedSize, MAX_DOCUMENT_SIDE};
 use crate::contract::{Bind, Bracket, Entry, NoValue, Outcome, Props as _, Show as _, ShowContainer as _, Sizing};
-use crate::dialog::{DialogResult, FieldRefusal, HeldAnswer};
+use crate::dialog::HeldAnswer;
 use crate::display::Text;
 use crate::form::{Field, FieldGroup};
 use crate::layout_components::{Row, Stack};
@@ -24,8 +24,16 @@ pub(crate) mod image;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use canvas::{CanvasSize, CanvasSizeOutput, CanvasSizeResult, CanvasSizeValues, HostedCanvasSize};
-pub use image::{HostedImageSize, ImageSize, ImageSizeOutput, ImageSizeResult, ImageSizeValues};
+pub(in crate) use canvas::CanvasSize; /*G44*/
+ /*G44*/
+ /*G44*/
+ /*G44*/
+ /*G44*/
+ /*G45*/
+pub(in crate) use image::ImageSize; /*G45*/
+ /*G45*/
+ /*G45*/
+ /*G45*/
 
 craft_ui::words! {
     /// The words of the size dialogs beside the common OK and Cancel.
@@ -78,7 +86,7 @@ craft_ui::words! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum Resample {
+pub(in crate) enum Resample {
     /// The method suited to the change.
     Automatic,
     /// Enlarges and keeps the detail.
@@ -151,7 +159,7 @@ impl Resample {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum CanvasExtension {
+pub(in crate) enum CanvasExtension {
     /// The foreground colour.
     Foreground,
     /// The background colour.
@@ -205,25 +213,13 @@ impl CanvasExtension {
 /// What a size dialog reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct SizingOutput<R> {
+pub(in crate) struct SizingOutput<R> {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The answer, the pass the dialog closed as OK.
-    pub result: Option<R>,
-}
-
-impl<R> SizingOutput<R> {
-    /// The answer for a [`DialogHost`](crate::dialog::DialogHost) entry: `Ok` with the result the pass the dialog closed
-    /// as OK, `Cancel` the pass it closed any other way, `None` while it is open.
-    pub(crate) fn hosted(self) -> Option<DialogResult<R>> {
-        match (self.result, self.closed) {
-            (Some(result), _) => Some(DialogResult::Ok(result)),
-            (None, Some(_)) => Some(DialogResult::Cancel),
-            (None, None) => None,
-        }
-    }
+    pub(in crate) result: Option<R>,
 }
 
 impl<R> Outcome for SizingOutput<R> {
@@ -244,42 +240,6 @@ pub(super) trait SizeForm: Clone + PartialEq + Send + Sync + 'static {
 fn size_valid(size: PixelSize) -> bool {
     let side = |pixels: u32| (1.0..=MAX_DOCUMENT_SIDE).contains(&f64::from(pixels));
     side(size.width) && side(size.height)
-}
-
-/// The automation fields of the width and height rows both dialogs share: `width` and `height` in the unit their
-/// field shows, as typing in the field is; `unit`, the shared unit; and `widthUnit`, the unit the width shows.
-fn size_json(size: &LinkedSize) -> serde_json::Map<String, serde_json::Value> {
-    let mut fields = serde_json::Map::new();
-    fields.insert("width".into(), serde_json::json!(size.width()));
-    fields.insert("height".into(), serde_json::json!(size.height()));
-    fields.insert("unit".into(), serde_json::json!(size.unit()));
-    fields.insert("widthUnit".into(), serde_json::json!(size.width_unit()));
-    fields
-}
-
-/// Sets one of [`size_json`]'s fields through the setter its row calls; `None` when `field` is not one of them. A
-/// side whose row is disabled (pixels with Resample off) refuses as inactive.
-fn set_size_json(size: &mut LinkedSize, field: &str, value: &serde_json::Value) -> Option<Result<(), String>> {
-    let rejects = || FieldRefusal::Rejects(value).message(field);
-    let kind = || serde_json::from_value::<UnitKind>(value.clone()).map_err(|_| rejects());
-    Some(match field {
-        "width" | "height" => {
-            let editable = if field == "width" { size.is_width_editable() } else { size.is_editable() };
-            if !editable {
-                return Some(Err(FieldRefusal::Inactive.message(field)));
-            }
-            let Some(number) = value.as_f64() else { return Some(Err(rejects())) };
-            if field == "width" {
-                size.set_width(number);
-            } else {
-                size.set_height(number);
-            }
-            Ok(())
-        }
-        "unit" => kind().and_then(|kind| if size.set_unit(kind) { Ok(()) } else { Err(rejects()) }),
-        "widthUnit" => kind().and_then(|kind| if size.set_width_unit(kind) { Ok(()) } else { Err(rejects()) }),
-        _ => return None,
-    })
 }
 
 /// A size dialog on `FormDialog`: `rows` edits the values and `answer` makes the result from them at OK. OK, Cancel

@@ -135,14 +135,14 @@ impl FooterAction {
     /// Whether the action shows the host's state, as the on look: Button Mode while the panel is in it, Record
     /// while recording. A click is reported as usual; the host changes its state or ignores the click.
     #[must_use]
-    pub fn pressed(mut self, on: bool) -> Self {
+    pub(in crate) fn pressed(mut self, on: bool) -> Self {
         self.pressed = on;
         self
     }
 
     /// Tints the icon in the tone's status colour for an alert state (Record while recording is `Bad`).
     #[must_use]
-    pub fn tone(mut self, tone: Tone) -> Self {
+    pub(in crate) fn tone(mut self, tone: Tone) -> Self {
         self.tone = Some(tone);
         self
     }
@@ -158,37 +158,6 @@ impl FooterAction {
     #[must_use]
     pub fn expanded(mut self, open: bool) -> Self {
         self.expanded = Some(open);
-        self
-    }
-
-    /// Whether a disabled action takes drops: Delete with nothing selected still deletes a dragged row. The action
-    /// shows and reports enabled while an accepted drag is over it.
-    #[must_use]
-    pub fn takes_drops_disabled(mut self, on: bool) -> Self {
-        self.takes_drops_disabled = on;
-        self
-    }
-
-    /// The hint [`FooterOutput::drop_hint`] reports while an accepted drag is over the action.
-    #[must_use]
-    pub fn drop_hint(mut self, hint: impl Into<Label>) -> Self {
-        self.drop_hint = Some(hint.into());
-        self
-    }
-
-    /// Lets drags carrying a `P` that `accepts` takes drop on the action. The action shows the drop outline while
-    /// such a drag is over it, and the drop comes back in [`FooterOutput::dropped`]. `accepts` may capture: a caller
-    /// checks that the drag comes from its own list.
-    #[must_use]
-    pub fn accepts_drops<P: Clone + Send + Sync + 'static>(mut self, accepts: impl Fn(&P) -> bool + Send + Sync + 'static) -> Self {
-        let accepts: Arc<dyn Fn(&P) -> bool + Send + Sync> = Arc::new(accepts);
-        self.drops = Some(Arc::new(move |ui, action| {
-            let accepts = Arc::clone(&accepts);
-            let slot = DropAction::new(move |payload: &P| accepts(payload)).enabled(action.enabled || action.takes_drops_disabled);
-            let shown = slot.show(ui, |ui, _| action.icon_button(DropAction::<P>::accepting(ui)).show(ui).response);
-            let response = shown.inner.unwrap_or_else(|| shown.output.response.clone());
-            DropShown { response, dropped: shown.output.dropped.map(|payload| Arc::new(payload) as Dropped), over: shown.output.over }
-        }));
         self
     }
 
@@ -211,7 +180,7 @@ impl FooterAction {
 /// A drop slot around one footer action: it takes the drags its predicate accepts over the action's rect.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct DropActionStyle {
+pub(in crate) struct DropActionStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -219,13 +188,13 @@ pub struct DropActionStyle {
 /// What a drop slot reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct DropActionOutput<P> {
+pub(in crate) struct DropActionOutput<P> {
     /// The slot's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The payload dropped on the slot this pass.
-    pub dropped: Option<P>,
+    pub(in crate) dropped: Option<P>,
     /// Whether a drag the slot accepts is over it.
-    pub over: bool,
+    pub(in crate) over: bool,
 }
 
 impl<P> Outcome for DropActionOutput<P> {
@@ -251,7 +220,7 @@ impl EnvValue for Accepting {
 /// button disabled, so a disabled parent still disables both.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container, probe(DropAction<u8>))]
-pub struct DropAction<P: Clone + Send + Sync + 'static> {
+pub(in crate) struct DropAction<P: Clone + Send + Sync + 'static> {
     #[common]
     common: Common,
     #[container]
@@ -263,16 +232,11 @@ pub struct DropAction<P: Clone + Send + Sync + 'static> {
 
 impl<P: Clone + Send + Sync + 'static> DropAction<P> {
     /// A slot that takes the payloads `accepts` takes.
-    pub fn new(accepts: impl Fn(&P) -> bool + Send + Sync + 'static) -> Self {
+    pub(in crate) fn new(accepts: impl Fn(&P) -> bool + Send + Sync + 'static) -> Self {
         let props = ContainerProps::new().pad(Pad::None).sizing(Sizing::Content);
         DropAction { common: Common::new(), props, accepts: Arc::new(accepts), over: false, dropped: None }
     }
 
-    /// Whether a drag the enclosing slot accepts is over it: a body shows its child enabled then, as the slot takes
-    /// the drop whatever the child's own state.
-    pub fn accepting(ui: &Ui) -> bool {
-        Env::of(ui).get::<Accepting>().0
-    }
 }
 
 /// Where a drop on the slot lands: the slot itself.
@@ -331,19 +295,19 @@ impl<P: Clone + Send + Sync + 'static> Container for DropAction<P> {}
 /// What a footer reports: the action or button clicked, the drop an action took, and each action's response.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct FooterOutput {
+pub(in crate) struct FooterOutput {
     /// The footer's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The index, in the order given, of the action or button activated this pass.
-    pub picked: Option<usize>,
+    pub(in crate) picked: Option<usize>,
     /// The drop an action took this pass.
-    pub dropped: Option<FooterDrop>,
+    pub(in crate) dropped: Option<FooterDrop>,
     /// The hint of the action an accepted drag is over, when it has one.
-    pub drop_hint: Option<Label>,
+    pub(in crate) drop_hint: Option<Label>,
     /// The response of each action, in the order given; a caller opens a menu from one with `Menu::opened_by`.
-    pub responses: Vec<Response>,
+    pub(in crate) responses: Vec<Response>,
     /// The modifiers held at the pick; none when nothing was picked.
-    pub mods: craft_keymap::Mods,
+    pub(in crate) mods: craft_keymap::Mods,
 }
 
 impl Outcome for FooterOutput {
@@ -357,15 +321,15 @@ impl Outcome for FooterOutput {
 /// A payload dropped on a footer action.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct FooterDrop {
+pub(in crate) struct FooterDrop {
     /// The index of the action it was dropped on, in the order given.
-    pub index: usize,
+    pub(in crate) index: usize,
     payload: Dropped,
 }
 
 impl FooterDrop {
     /// The payload, when it is a `P`.
-    pub fn payload<P: 'static>(&self) -> Option<&P> {
+    pub(in crate) fn payload<P: 'static>(&self) -> Option<&P> {
         self.payload.downcast_ref::<P>()
     }
 }
@@ -374,7 +338,7 @@ impl FooterDrop {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, EnvValue, crate::contract::MemoProps)]
 #[env(style)]
 #[non_exhaustive]
-pub enum DialogButtonLook {
+pub(in crate) enum DialogButtonLook {
     /// Every button but the accepting and the destructive one in the secondary look.
     #[default]
     Standard,
@@ -458,7 +422,7 @@ impl FooterButton {
     /// and Linux, Alt with the letter also activates it while its dialog is the top modal, whatever has the focus. The
     /// button reports the letter as its `access_key`.
     #[must_use]
-    pub const fn letter(mut self, letter: char) -> Self {
+    pub(in crate) const fn letter(mut self, letter: char) -> Self {
         self.letter = Some(letter);
         self
     }
@@ -466,7 +430,7 @@ impl FooterButton {
     /// A modified chord that presses the button while its dialog is the top modal, whether or not a text part owns
     /// plain keys.
     #[must_use]
-    pub fn chord(mut self, chord: Chord) -> Self {
+    pub(in crate) fn chord(mut self, chord: Chord) -> Self {
         self.chord = Some(chord);
         self
     }
@@ -578,7 +542,7 @@ impl FooterBar {
     /// The members stand in a column at the top of the bar, each as wide as the widest: the buttons of a dialog whose
     /// footer stands beside the body. Buttons go `Accept`, `Alternate`, `Cancel`, then the others in the given order.
     #[must_use]
-    pub fn column(mut self) -> Self {
+    pub(in crate) fn column(mut self) -> Self {
         self.props = self.props.layout(BodyLayout::stack());
         self.column = true;
         self
@@ -598,7 +562,7 @@ impl FooterBar {
     /// [`actions`](FooterBar::actions) places them, the room left between the two groups (Clear Override and Redefine
     /// before a style panel's other actions). The indexes the output reports stay those of the given order.
     #[must_use]
-    pub fn at_start(mut self, count: usize) -> Self {
+    pub(in crate) fn at_start(mut self, count: usize) -> Self {
         self.start = count;
         self.props = self.props.layout(BodyLayout::row().align(RowAlign::SpaceBetween));
         self

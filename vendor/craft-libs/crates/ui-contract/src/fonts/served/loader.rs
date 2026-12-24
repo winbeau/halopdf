@@ -18,12 +18,12 @@ const RETRY_MAX: f64 = 600.0;
 const MAX_DOUBLINGS: u32 = 16;
 
 /// Called with a fetched file's bytes, or why it failed.
-pub type FetchDone = Box<dyn FnOnce(Result<Vec<u8>, String>) + Send>;
+pub(in crate) type FetchDone = Box<dyn FnOnce(Result<Vec<u8>, String>) + Send>;
 /// Called when a timer fires.
-pub type FetchWake = Box<dyn FnOnce() + Send>;
+pub(in crate) type FetchWake = Box<dyn FnOnce() + Send>;
 
 /// Fetches files and keeps time for the loader of served faces.
-pub trait FontFetcher: Send + Sync {
+pub(in crate) trait FontFetcher: Send + Sync {
     /// Start fetching `url`, checked against `integrity` when not empty, and call `done` with its
     /// bytes or why it failed.
     fn fetch(&self, url: &'static str, integrity: &'static str, done: FetchDone);

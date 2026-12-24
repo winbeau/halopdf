@@ -17,7 +17,7 @@ pub struct Status<T> {
 
 impl<T> Status<T> {
     /// The value for `kind`.
-    pub fn get(&self, kind: StatusKind) -> &T {
+    pub(in crate) fn get(&self, kind: StatusKind) -> &T {
         match kind {
             StatusKind::Good => &self.good,
             StatusKind::Warn => &self.warn,
@@ -34,7 +34,7 @@ impl<T> Status<T> {
 
 /// Names one of the four statuses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum StatusKind {
+pub(in crate) enum StatusKind {
     /// Success, valid input.
     Good,
     /// Caution, unsaved or risky state.
@@ -74,10 +74,10 @@ pub struct SurfaceColors {
     /// The colour of every cast shadow (popups, menus, dialogs, floating windows, toasts,
     /// tooltips): black at the theme's alpha, as PhotoCraft's `Tokens::shadow`. Each use keeps its
     /// own offset and blur (`elevation.*`).
-    pub shadow: Rgba,
+    pub(in crate) shadow: Rgba,
     /// The colour of the shadow a dialog casts, which sets it off from the window it leaves undimmed: `surface.shadow`
     /// unless pinned.
-    pub dialog_shadow: Rgba,
+    pub(in crate) dialog_shadow: Rgba,
 }
 
 /// Text and glyph colours.
@@ -159,12 +159,12 @@ pub struct AccentColors {
     /// The outline of a selected or on control (a selected icon button, a toggle button that is
     /// on): `accent.solid` unless pinned. PhotoCraft's is translucent in several themes, so it
     /// reads on the control's own fill; high contrast draws it opaque.
-    pub border: Rgba,
+    pub(in crate) border: Rgba,
     /// Accent-coloured text and links.
     pub text: Rgba,
     /// Text on `accent.soft` (a selected icon button, a toggle button that is on): `accent.text`
     /// moved toward white or black only as far as it needs to reach its minimum there.
-    pub on_soft: Rgba,
+    pub(in crate) on_soft: Rgba,
 }
 
 /// Colours of one status.
@@ -175,13 +175,13 @@ pub struct StatusColors {
     /// Tinted background.
     pub bg: Rgba,
     /// Border around a `bg` area.
-    pub border: Rgba,
+    pub(in crate) border: Rgba,
     /// Solid fill (badges, destructive buttons).
     pub solid: Rgba,
     /// Solid fill under the pointer.
-    pub solid_hover: Rgba,
+    pub(in crate) solid_hover: Rgba,
     /// Solid fill while pressed.
-    pub solid_pressed: Rgba,
+    pub(in crate) solid_pressed: Rgba,
 }
 
 /// Neutral interaction fills, drawn over `surface.panel`.
@@ -202,7 +202,7 @@ pub struct StateColors {
     /// Find results: `data.yellow` at 35 %.
     pub r#match: Rgba,
     /// The current find result: `status.warn.solid` at 43 %.
-    pub match_current: Rgba,
+    pub(in crate) match_current: Rgba,
     /// Every second row of a striped list or table, under the hover and selected fills: `state.hover` at 25 %.
     pub stripe: Rgba,
 }
@@ -232,34 +232,34 @@ pub struct OverlayColors {
     /// The dark cells of the transparency checkerboard.
     pub checker_dark: Rgba,
     /// The brush stroke being drawn on a selection mask, before it is committed: `accent.solid` at 43 %.
-    pub trail: Rgba,
+    pub(in crate) trail: Rgba,
 }
 
 /// Chart and histogram colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DataColors {
     /// Eight categorical series.
-    pub series: [Rgba; 8],
+    pub(in crate) series: [Rgba; 8],
     /// Histogram red channel.
-    pub red: Rgba,
+    pub(in crate) red: Rgba,
     /// Histogram green channel.
-    pub green: Rgba,
+    pub(in crate) green: Rgba,
     /// Histogram blue channel.
-    pub blue: Rgba,
+    pub(in crate) blue: Rgba,
     /// Histogram luminance.
-    pub luma: Rgba,
+    pub(in crate) luma: Rgba,
     /// Curve and histogram cyan channel (CMYK Cyan).
-    pub cyan: Rgba,
+    pub(in crate) cyan: Rgba,
     /// Curve and histogram magenta channel (CMYK Magenta, Lab a).
     pub magenta: Rgba,
     /// Curve and histogram yellow channel (CMYK Yellow, Lab b).
-    pub yellow: Rgba,
+    pub(in crate) yellow: Rgba,
     /// The plot behind an RGB histogram: dark in every theme.
-    pub scope: Rgba,
+    pub(in crate) scope: Rgba,
     /// The tone backdrop behind a curve graph's curve: `text.muted` at 50 %.
-    pub backdrop: Rgba,
+    pub(in crate) backdrop: Rgba,
     /// The selected range's band on a histogram: `accent.solid` at 35 %.
-    pub selection: Rgba,
+    pub(in crate) selection: Rgba,
 }
 
 /// Custom window caption (title bar) colours.
@@ -281,11 +281,11 @@ pub struct CaptionColors {
 
 /// Bevel colours, used when `shape.edge` is `Edge::Bevel`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct EdgeColors {
+pub(in crate) struct EdgeColors {
     /// The lit edge (top and left of a raised surface).
-    pub light: Rgba,
+    pub(in crate) light: Rgba,
     /// The shaded edge (bottom and right of a raised surface).
-    pub dark: Rgba,
+    pub(in crate) dark: Rgba,
 }
 
 /// The fills of controls: a plain push button's, a light shade on the panel with no edge, as a document app's dialog
@@ -295,11 +295,11 @@ pub struct ControlColors {
     /// The well of a text field, a number field and a pop-up button, and a check box or radio button that is off.
     pub well: Rgba,
     /// A plain button at rest.
-    pub fill: Rgba,
+    pub(in crate) fill: Rgba,
     /// Under the pointer.
-    pub fill_hover: Rgba,
+    pub(in crate) fill_hover: Rgba,
     /// While pressed.
-    pub fill_pressed: Rgba,
+    pub(in crate) fill_pressed: Rgba,
 }
 
 /// The fill layer of a two-tone icon, under its outline: the shade a family of commands is marked with. The outline
@@ -340,7 +340,7 @@ pub struct ColorTokens {
     /// Window caption.
     pub caption: CaptionColors,
     /// Bevel colours.
-    pub edge: EdgeColors,
+    pub(in crate) edge: EdgeColors,
     /// Plain push buttons.
     pub control: ControlColors,
     /// The fill layers of two-tone icons.
@@ -709,7 +709,7 @@ color_tokens! {
 impl ColorToken {
     /// Whether this is a surface that text and fills sit on, or a knob that covers them
     /// (`surface.*` except `scrim` and `shadow`); those must be opaque.
-    pub const fn is_opaque_surface(self) -> bool {
+    pub(in crate) const fn is_opaque_surface(self) -> bool {
         use ColorToken::{
             SurfaceBackground, SurfaceCanvas, SurfaceCanvasPattern, SurfaceChrome, SurfaceInverse, SurfaceKnob, SurfacePanel, SurfaceRaised,
             SurfaceSunken,

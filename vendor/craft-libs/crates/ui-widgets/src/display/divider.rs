@@ -75,7 +75,7 @@ impl Divider {
 
     /// Stops the line `inset` points short of each end (at most a third of its length each), as the short separators
     /// between a ribbon's groups. The box it takes is the same.
-    pub fn inset(mut self, inset: f32) -> Self {
+    pub(in crate) fn inset(mut self, inset: f32) -> Self {
         self.inset = if inset.is_finite() { inset.max(0.0) } else { 0.0 };
         self
     }

@@ -1,19 +1,7 @@
 //! Trials of the stroke trail's texture keys.
 #![allow(clippy::panic, clippy::expect_used, reason = "trials assert by panicking")]
 
-use super::{CoverageMask, StrokeTrail};
-use crate::canvas::testing::canvas_story::{on_canvas_view, story_view};
-use crate::contract::Show as _;
-use crate::primitives::Serials;
-use crate::testing::{Frames, trial};
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use egui::{Shape, Ui};
-
-fn stamped(serials: &mut Serials) -> CoverageMask {
-    let mut mask = CoverageMask::new(serials, DocRect::new(40.0, 60.0, 160.0, 140.0), 256);
-    mask.stamp_capsule(Point::new(60.0, 100.0), Point::new(140.0, 100.0), 5.0);
-    mask
-}
+use crate::testing::trial;
 
 /// Two owners each count from one: their masks have the same serial and revision, and the trials they show at once
 /// still upload a texture each.

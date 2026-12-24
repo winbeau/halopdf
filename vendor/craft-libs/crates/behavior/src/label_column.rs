@@ -8,11 +8,11 @@ use emath::{Align, Pos2, Rect, Vec2};
 #[non_exhaustive]
 pub struct LabelColumn {
     /// The width of the label column.
-    pub width: f32,
+    pub(in crate) width: f32,
     /// Rows narrower than this stack the label above the control.
-    pub stack_below: f32,
+    pub(in crate) stack_below: f32,
     /// Space between the label and the control.
-    pub gap: f32,
+    pub(in crate) gap: f32,
 }
 
 /// What `LabelColumn::place` decided for one row.

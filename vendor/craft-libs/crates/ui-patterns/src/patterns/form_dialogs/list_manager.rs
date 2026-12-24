@@ -45,28 +45,28 @@ const DELETE: &str = "delete";
 /// One row.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ListManagerEntry {
+pub(in crate) struct ListManagerEntry {
     /// The app's id for the entry; the answer carries it.
-    pub id: String,
+    pub(in crate) id: String,
     /// The name shown in the row and typed in the name box.
-    pub name: String,
+    pub(in crate) name: String,
     /// After the name in the row, dimmer: a shortcut, "(script, 3 steps)".
-    pub detail: Option<Label>,
+    pub(in crate) detail: Option<Label>,
     /// Shown under the list while the entry is selected.
-    pub description: Label,
+    pub(in crate) description: Label,
     /// The app's grouping (macro or script); actions can require one.
-    pub kind: u32,
+    pub(in crate) kind: u32,
 }
 
 impl ListManagerEntry {
     /// An entry with the app's `id` and a `name`, with no detail, no description and kind 0.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+    pub(in crate) fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
         ListManagerEntry { id: id.into(), name: name.into(), detail: None, description: Label::default(), kind: 0 }
     }
 
     /// Sets the detail after the name.
     #[must_use]
-    pub fn detail(mut self, detail: impl Into<Label>) -> Self {
+    pub(in crate) fn detail(mut self, detail: impl Into<Label>) -> Self {
         self.detail = Some(detail.into());
         self
     }
@@ -89,7 +89,7 @@ impl ListManagerEntry {
 /// When an action's button is enabled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum ActionEnabled {
+pub(in crate) enum ActionEnabled {
     /// Always.
     Always,
     /// When the name box names an entry (of `kind`, when given).
@@ -109,25 +109,25 @@ pub enum ActionEnabled {
 /// One button of the column, top to bottom.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ListManagerAction {
+pub(in crate) struct ListManagerAction {
     /// The app's id ("run", "stepInto"); the answer carries it.
-    pub id: String,
+    pub(in crate) id: String,
     /// The button's label.
-    pub label: Label,
+    pub(in crate) label: Label,
     /// What the button tells while it is disabled, if anything.
-    pub reason: Option<Label>,
+    pub(in crate) reason: Option<Label>,
     /// What the button tells while it is enabled, if anything.
-    pub tooltip: Option<Label>,
+    pub(in crate) tooltip: Option<Label>,
     /// When the button is enabled.
-    pub enabled: ActionEnabled,
+    pub(in crate) enabled: ActionEnabled,
     /// Closes the dialog with the answer (Run, Edit, Create); otherwise the dialog stays open and the answer comes
     /// back for the pass of the press (Delete asks first; Options… opens a child dialog).
-    pub closes: bool,
+    pub(in crate) closes: bool,
 }
 
 impl ListManagerAction {
     /// An action with the app's `id`, a `label` and its enabled rule; it closes the dialog.
-    pub fn new(id: impl Into<String>, label: impl Into<Label>, enabled: ActionEnabled) -> Self {
+    pub(in crate) fn new(id: impl Into<String>, label: impl Into<Label>, enabled: ActionEnabled) -> Self {
         ListManagerAction { id: id.into(), label: label.into(), reason: None, tooltip: None, enabled, closes: true }
     }
 
@@ -153,7 +153,7 @@ impl ListManagerAction {
 
     /// Tells `reason` while the button is disabled.
     #[must_use]
-    pub fn reason(mut self, reason: impl Into<Label>) -> Self {
+    pub(in crate) fn reason(mut self, reason: impl Into<Label>) -> Self {
         self.reason = Some(reason.into());
         self
     }
@@ -176,7 +176,7 @@ impl ListManagerAction {
 
     /// Keeps the dialog open when pressed; the answer comes back for the pass of the press.
     #[must_use]
-    pub fn keeps_open(mut self) -> Self {
+    pub(in crate) fn keeps_open(mut self) -> Self {
         self.closes = false;
         self
     }
@@ -185,26 +185,26 @@ impl ListManagerAction {
 /// A button pressed: which action, on which entry (`None` for a new name) and the name box's text, trimmed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ListManagerChoice {
+pub(in crate) struct ListManagerChoice {
     /// The pressed action's id.
-    pub action: String,
+    pub(in crate) action: String,
     /// The id of the selected entry; `None` for a new name.
-    pub entry: Option<String>,
+    pub(in crate) entry: Option<String>,
     /// The name box's text, trimmed.
-    pub name: String,
+    pub(in crate) name: String,
 }
 
 /// What a list manager reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct ListManagerOutput {
+pub(in crate) struct ListManagerOutput {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The action run in this pass. The dialog closed with it when `closed` is set; an action that keeps the dialog
     /// open reports it with `closed` empty.
-    pub choice: Option<ListManagerChoice>,
+    pub(in crate) choice: Option<ListManagerChoice>,
 }
 
 impl Outcome for ListManagerOutput {
@@ -321,7 +321,7 @@ pub struct ListManager<'a> {
 
 impl<'a> ListManager<'a> {
     /// A list manager titled `title` whose name box is labelled `name_label` ("Macro name:").
-    pub fn new(
+    pub(in crate) fn new(
         title: impl Into<Label>,
         name_label: impl Into<Label>,
         entries: impl Into<Cow<'a, [ListManagerEntry]>>,

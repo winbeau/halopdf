@@ -36,7 +36,7 @@ fn order(han: Option<Han>) -> [Cjk; 4] {
     }
 }
 
-pub(super) fn files(script: &str, han: Option<Han>) -> Vec<PathBuf> {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(super) fn files(script: &str, han: Option<Han>) -> Vec<PathBuf> {
     if !is_cjk(script) {
         return candidates(script, listing());
     }

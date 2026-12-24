@@ -380,39 +380,6 @@ fn text_route(rec: &StopRec, driven: Option<Driven>, text: &str) -> Vec<(Id, Int
     route
 }
 
-/// The text a press of `chord` types: a space, or the character of a letter, digit or symbol key, pressed with no Cmd,
-/// Ctrl or Alt held (`Chord::is_plain`, the chords typing would trigger).
-fn text_of(chord: Chord) -> Option<&'static str> {
-    let key = chord.key;
-    if !chord.is_plain() {
-        return None;
-    }
-    if key == Key::Space { Some(" ") } else { (key.is_letter() || key.is_digit() || key.is_symbol()).then(|| key.name()) }
-}
-
-/// Whether the focused component of the running viewport holds a press of `chord`, as routing decides for the press:
-/// it or its menu claims the chord, its routing takes the press or the text the press types (a list's type-ahead), or a
-/// menu or recorder has the keys, or the chord is a bare Tab that moves focus from it rather than toggling the panels
-/// (`tab_toggles_now`). No app command bound to the chord runs while the component has the focus, and the press reaches
-/// egui's input only for the app's own widget (`Stop::host`), which reads its keys there.
-pub fn focus_holds(ctx: &Context, chord: Chord) -> bool {
-    let Some(rec) = focus::focused_rec(ctx) else { return false };
-    let viewport = crate::runtime::egui::pass::current_viewport(ctx);
-    let record = focus::record(ctx, viewport);
-    if current(ctx, |stage| super::input::focused_claims(&record, stage)).contains(&chord) {
-        return true;
-    }
-    let press = Press { key: chord.key, mods: chord.mods, repeat: false, in_egui: None, release: None, text: None, canvas: false, place: 0 };
-    let driven = Driven::of(ctx, &rec);
-    let route = press_route(ctx, crate::runtime::windows::os_of(ctx), &rec, &press, driven.or_else(|| list_of_field(ctx, &rec)));
-    let taken = !matches!(route, PressRoute::Free);
-    let typed = text_of(chord).is_some_and(|text| !text_route(&rec, driven, text).is_empty());
-    let owner = owner_at(ctx, Some(&rec), &focus::scope_chain(ctx, &rec), None);
-    let bare_tab = chord.key == Key::Tab && !chord.mods.cmd && !chord.mods.ctrl && !chord.mods.alt;
-    let traverses = bare_tab && !(super::input::tab_toggles_now(ctx) && super::input::is_chrome_chord(ctx, &chord));
-    holds_press(owner, Some(&rec), &press, taken, typed) || traverses
-}
-
 /// Takes what the framework handed to one taker out of the running pass's egui input, where the app and egui's text
 /// widgets read their keys: one press, one action, and one text, one reader. `held` marks the presses the focused
 /// component (or the unfocused window's canvas) holds; the app's own widget (`Stop::host`, `host`) reads its keys from

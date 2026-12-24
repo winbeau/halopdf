@@ -29,28 +29,28 @@ pub(super) enum Kind {
 /// A drag in progress, kept between passes.
 #[derive(Clone, Debug)]
 pub(super) struct Drag {
-    pub kind: Kind,
+    pub(in crate) kind: Kind,
     /// The frame at the press.
-    pub at_press: CropBox,
+    pub(in crate) at_press: CropBox,
     /// The press in document space.
-    pub from: Point,
+    pub(in crate) from: Point,
     /// Image mode: the view at the press. Every pointer point of the drag is read in it, because the view moves and
     /// turns with the image while the drag runs.
-    pub press_view: Option<CanvasView>,
+    pub(in crate) press_view: Option<CanvasView>,
     /// The frame the drag last produced.
-    pub last: CropBox,
+    pub(in crate) last: CropBox,
     /// A step of this drag has proposed a frame other than the press frame. It stays set until the drag ends, so a
     /// drag that brings the frame back keeps the started look.
-    pub changed: bool,
+    pub(in crate) changed: bool,
     /// The pointer of the last step, in screen points.
-    pub pointer: Pos2,
+    pub(in crate) pointer: Pos2,
 }
 
 impl Drag {
     /// The pointer that asks to scroll the view past the canvas edge: a draw, a classic move, and a resize the view
     /// does not keep centred. A turn, an image-mode move (the view follows the frame) and a Straighten line never
     /// scroll. Read from the running drag, not this pass's input, so every pass of a frame reports the same.
-    pub fn scrolls_at(&self, image: bool, auto_center: bool) -> Option<Pos2> {
+    pub(in crate) fn scrolls_at(&self, image: bool, auto_center: bool) -> Option<Pos2> {
         let scrolls = match self.kind {
             Kind::Draw { .. } => true,
             Kind::Move => !image,
@@ -64,22 +64,22 @@ impl Drag {
 /// The rules every step of a drag follows.
 #[derive(Clone)]
 pub(super) struct Rules {
-    pub ratio: Option<f64>,
-    pub bounds: Option<Rect>,
-    pub turn_step: f64,
-    pub image: bool,
-    pub auto_center: bool,
-    pub fills_uncovered: bool,
+    pub(in crate) ratio: Option<f64>,
+    pub(in crate) bounds: Option<Rect>,
+    pub(in crate) turn_step: f64,
+    pub(in crate) image: bool,
+    pub(in crate) auto_center: bool,
+    pub(in crate) fills_uncovered: bool,
     /// The smallest side a resize may leave, in document units: a step that would go under it keeps the last frame.
-    pub min_side: f64,
+    pub(in crate) min_side: f64,
     /// The quad the frame is bounded to: a step that would leave the frame outside it keeps the last frame.
-    pub area: Option<[Point; 4]>,
+    pub(in crate) area: Option<[Point; 4]>,
     /// An edge or corner drag, and a move, may take the frame past `bounds`, turned or not: the crop grows the canvas
     /// there, as in the reference application (a document crop, not one bounded by a placed picture's source).
-    pub resize_grows: bool,
+    pub(in crate) resize_grows: bool,
     /// The canvas's snapping, with this pass's tolerance.
-    pub snap: Option<Snap>,
-    pub os: Platform,
+    pub(in crate) snap: Option<Snap>,
+    pub(in crate) os: Platform,
 }
 
 impl Rules {

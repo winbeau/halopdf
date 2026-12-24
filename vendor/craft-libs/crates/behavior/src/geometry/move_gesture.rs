@@ -39,16 +39,16 @@ use super::lock::{Directions, lock_direction};
 /// The distances of the move and stroke rules, in screen points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ConstrainStyle {
+pub(in crate) struct ConstrainStyle {
     /// Screen points an ⌥-drag travels before it copies.
-    pub copy_reach: f64,
+    pub(in crate) copy_reach: f64,
     /// Screen points a ⇧ stroke travels from its origin before its direction locks.
-    pub stroke_lock: f64,
+    pub(in crate) stroke_lock: f64,
 }
 
 impl ConstrainStyle {
     /// A style with the two distances; a tool passes `ToolContext::slop` for both.
-    pub const fn new(copy_reach: f64, stroke_lock: f64) -> Self {
+    pub(in crate) const fn new(copy_reach: f64, stroke_lock: f64) -> Self {
         Self { copy_reach, stroke_lock }
     }
 }
@@ -56,14 +56,14 @@ impl ConstrainStyle {
 /// The value of a move drag.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub struct MoveValue {
+pub(in crate) struct MoveValue {
     /// The offset from the press in document units, after the ⇧ lock.
-    pub delta: Vec2,
+    pub(in crate) delta: Vec2,
     /// True from the first value after the pointer travelled
     /// [`copy_reach`](ConstrainStyle::copy_reach) screen points with ⌥ held at the press, and for
     /// the rest of the drag. The tool duplicates on the first value that carries it. ⌥ pressed
     /// after the press does nothing.
-    pub copy: bool,
+    pub(in crate) copy: bool,
 }
 
 impl MoveValue {
@@ -78,7 +78,7 @@ impl MoveValue {
 /// offset. The tool keeps it between events and drops it after [`release`](Self::release) or on
 /// cancel.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MoveGesture {
+pub(in crate) struct MoveGesture {
     start: Point,
     directions: Directions,
     copy_reach: f64,
@@ -109,7 +109,7 @@ impl MoveGesture {
     /// last locked offset; without ⇧ the offset is free and the lock is forgotten. `copy` turns
     /// on when ⌥ was held at the press and `|delta| × zoom ≥ copy_reach`. Returns the value when
     /// it changed since the last call, else `None`.
-    pub fn follow(&mut self, at: Point, mods: Mods, zoom: f64) -> Option<MoveValue> {
+    pub(in crate) fn follow(&mut self, at: Point, mods: Mods, zoom: f64) -> Option<MoveValue> {
         let next = self.value_at(at, mods, zoom);
         if next == self.value {
             return None;
@@ -129,16 +129,8 @@ impl MoveGesture {
         self.value
     }
 
-    /// Whether the pointer, at a [`follow`](Self::follow), has been half a document unit or more from the press on
-    /// either axis (before the ⇧ lock), so a move of whole units has moved off its press. A press that never left is a
-    /// click, wherever its offset was snapped to; one that left stays a drag when it comes back. A tool whose gesture
-    /// takes every move from the press (`CanvasTool::takes_every_move`) decides its click by this alone.
-    pub fn left_press(&self) -> bool {
-        self.left
-    }
-
     /// The direction ⇧ holds the offset to, as the last locked offset; `None` while the move is free.
-    pub fn locked(&self) -> Option<Vec2> {
+    pub(in crate) fn locked(&self) -> Option<Vec2> {
         self.locked
     }
 
@@ -159,59 +151,3 @@ impl MoveGesture {
     }
 }
 
-/// ⇧ during a painting stroke (every painting tool, the Freeform Pen; which tools is the app's
-/// list): the stroke stays on a line at 0°, 45° or 90° from where the lock began.
-///
-/// The lock begins at the stroke's last point when ⇧ is down (the stroke's start, or where ⇧ went
-/// down mid-stroke). Inside [`stroke_lock`](ConstrainStyle::stroke_lock) screen points of it the
-/// point stays at the origin; past them the direction is the nearest 45° ray and holds until ⇧ is
-/// released.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StrokeLock {
-    reach: f64,
-    origin: Option<Point>,
-    direction: Option<Vec2>,
-}
-
-impl StrokeLock {
-    /// No lock yet; `style` gives the screen distance before the direction locks.
-    pub fn new(style: &ConstrainStyle) -> Self {
-        Self { reach: style.stroke_lock, origin: None, direction: None }
-    }
-
-    /// The stroke point for the pointer at `p` (document units), `last` the stroke's last point,
-    /// `zoom` screen points per document unit. Without `shift` the point passes through and the
-    /// lock is dropped. With it: the lock begins at `last` if none runs; within `reach / zoom` of
-    /// the origin the origin comes back; the first point past it fixes the direction (nearest
-    /// multiple of 45°, as [`lock_direction`] with [`Directions::Eight`]); every later point is projected on that line.
-    pub fn constrain(&mut self, last: Point, p: Point, shift: bool, zoom: f64) -> Point {
-        if !shift {
-            self.reset();
-            return p;
-        }
-        let origin = *self.origin.get_or_insert(last);
-        if self.direction.is_none() {
-            if (p - origin).hypot() < self.reach / zoom.max(1e-3) {
-                return origin;
-            }
-            let locked = lock_direction(p - origin, None, Directions::Eight);
-            let len = locked.hypot();
-            self.direction = (len.is_finite() && len > 0.0).then(|| locked / len);
-        }
-        match self.direction {
-            Some(dir) => origin + dir * (p - origin).dot(dir),
-            None => origin,
-        }
-    }
-
-    /// Whether a direction is locked.
-    pub fn locked(&self) -> bool {
-        self.direction.is_some()
-    }
-
-    /// Forget the lock (the stroke ended).
-    pub fn reset(&mut self) {
-        self.origin = None;
-        self.direction = None;
-    }
-}

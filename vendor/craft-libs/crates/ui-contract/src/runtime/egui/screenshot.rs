@@ -24,7 +24,7 @@
 use std::mem::size_of;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use egui::{Color32, ColorImage, Context, ScreenshotCallback, Vec2, ViewportCommand, ViewportId};
+use egui::{Color32, ColorImage, Context, ScreenshotCallback, ViewportCommand, ViewportId};
 
 use super::viewports;
 
@@ -33,7 +33,7 @@ use super::viewports;
 /// Match the known variants and use a wildcard arm for a future rejection reason.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ScreenshotError {
+pub(in crate) enum ScreenshotError {
     /// The checked `width * height` pixel count, or its `width * height * size_of::<Color32>()` byte count,
     /// overflowed `usize`.
     #[non_exhaustive]
@@ -99,24 +99,8 @@ struct Shared {
 /// The type is `Send + Sync`; the application may hold it in its request record and poll [`Self::take`] from its
 /// logic pass.
 #[must_use = "the slot must be kept alive to receive and take the screenshot"]
-pub struct ScreenshotSlot {
+pub(in crate) struct ScreenshotSlot {
     shared: Arc<Shared>,
-}
-
-/// What a screenshot of one viewport measures this pass.
-#[non_exhaustive]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScreenshotFacts {
-    /// The viewport's inner size in points.
-    pub size_points: Vec2,
-    /// Pixels per point: the native scale times the interface zoom.
-    pub pixels_per_point: f32,
-    /// The interface zoom factor.
-    pub zoom: f32,
-    /// The renderer's largest texture side, in pixels.
-    pub max_texture_side: usize,
-    /// Whether the window is minimized.
-    pub minimized: bool,
 }
 
 /// Issues one screenshot of `viewport`: a fresh slot bounded to `max_image_bytes` for its one image, the viewport
@@ -127,22 +111,6 @@ pub(crate) fn issue(ctx: &Context, viewport: ViewportId, max_image_bytes: usize)
     ctx.send_viewport_cmd_to(viewport, ViewportCommand::Screenshot(callback));
     viewports::paint_while_hidden(ctx, viewport);
     slot
-}
-
-/// What a screenshot of `viewport` measures this pass, from the window that viewport reported; `None` when the
-/// viewport is not open. The size is the window's inner rect; only the running viewport falls back to its input
-/// rect, since another viewport's input is not this pass's.
-pub(crate) fn facts(ctx: &Context, viewport: ViewportId) -> Option<ScreenshotFacts> {
-    let window = viewports::reported(ctx).into_iter().find_map(|(id, facts)| (id == viewport).then_some(facts))?;
-    let running = ctx.viewport_id() == viewport;
-    let (size_points, max_texture_side) = ctx.input(|input| {
-        let size = window.inner.map(|inner| inner.size()).or_else(|| running.then(|| input.viewport_rect().size()));
-        (size, input.max_texture_side)
-    });
-    let zoom = ctx.zoom_factor();
-    let pixels_per_point =
-        window.native_scale.filter(|scale| scale.is_finite() && *scale > 0.0).map_or_else(|| ctx.pixels_per_point(), |scale| scale * zoom);
-    Some(ScreenshotFacts { size_points: size_points?, pixels_per_point, zoom, max_texture_side, minimized: window.minimized })
 }
 
 impl ScreenshotSlot {
@@ -178,7 +146,7 @@ impl ScreenshotSlot {
 
     /// A slot with its callback and no command sent, for trials that stand in for the renderer.
     #[cfg(feature = "testing")]
-    pub fn detached(ctx: &Context, viewport: ViewportId, max_image_bytes: usize) -> (Self, ScreenshotCallback) {
+    pub(in crate) fn detached(ctx: &Context, viewport: ViewportId, max_image_bytes: usize) -> (Self, ScreenshotCallback) {
         Self::with_callback(ctx, viewport, max_image_bytes)
     }
 
@@ -188,11 +156,6 @@ impl ScreenshotSlot {
         complete(&Arc::downgrade(&self.shared), image);
     }
 
-    /// Whether the slot mutex is free, proving the wakeup runs after the lock was released.
-    #[cfg(feature = "testing")]
-    pub fn lock_is_free(&self) -> bool {
-        self.shared.state.try_lock().is_ok()
-    }
 }
 
 impl Drop for ScreenshotSlot {

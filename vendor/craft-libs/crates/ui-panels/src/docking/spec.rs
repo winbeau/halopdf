@@ -13,33 +13,33 @@ use egui::Vec2;
 /// fills a column: its last open group.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct DockHeights {
+pub(in crate) struct DockHeights {
     /// The height the group gets when the column has room.
-    pub default: f32,
+    pub(in crate) default: f32,
     /// The height it gives way down to, so the group that fills the column keeps its `fill`.
-    pub compact: f32,
+    pub(in crate) compact: f32,
     /// The height it asks for when it is the column's last open group, which fills the column: groups at their
     /// default shrink towards `compact` before it gets less.
-    pub fill: f32,
+    pub(in crate) fill: f32,
 }
 
 impl DockHeights {
     /// A `default` height that does not give way (`compact` is `default`) and asks for no more than its minimum when
     /// it fills the column (`fill` is 0).
-    pub const fn new(default: f32) -> Self {
+    pub(in crate) const fn new(default: f32) -> Self {
         DockHeights { default, compact: default, fill: 0.0 }
     }
 
     /// The height the group gives way down to.
     #[must_use]
-    pub const fn compact(mut self, compact: f32) -> Self {
+    pub(in crate) const fn compact(mut self, compact: f32) -> Self {
         self.compact = compact;
         self
     }
 
     /// The height the group asks for when it fills the column.
     #[must_use]
-    pub const fn fill(mut self, fill: f32) -> Self {
+    pub(in crate) const fn fill(mut self, fill: f32) -> Self {
         self.fill = fill;
         self
     }
@@ -62,7 +62,7 @@ impl DockHeights {
 pub struct DockGrid {
     widths: GridWidths,
     /// The most columns the content fills, its cell count: more steps show it no wider.
-    pub most: u16,
+    pub(in crate) most: u16,
 }
 
 /// The widths of a [`DockGrid`]'s columns.
@@ -77,18 +77,18 @@ enum GridWidths {
 
 impl DockGrid {
     /// A grid `first` wide at one column, `step` wider for each further column, up to `most` columns.
-    pub const fn new(first: f32, step: f32, most: u16) -> Self {
+    pub(in crate) const fn new(first: f32, step: f32, most: u16) -> Self {
         DockGrid { widths: GridWidths::Content { first, step }, most }
     }
 
     /// The grid of a tool rail of `cells` cells: a rail button and the control padding on both sides at one column,
     /// a button and the tight gap for each further column, in the style the dock shows it in.
-    pub fn rail(cells: usize) -> Self {
+    pub(in crate) fn rail(cells: usize) -> Self {
         DockGrid { widths: GridWidths::Rail, most: u16::try_from(cells).unwrap_or(u16::MAX).max(1) }
     }
 
     /// The grid with its widths in points: a [`rail`](Self::rail) grid takes the rail widths of `sizes`.
-    pub fn resolved(self, sizes: &DockSizes) -> Self {
+    pub(in crate) fn resolved(self, sizes: &DockSizes) -> Self {
         match self.widths {
             GridWidths::Content { .. } => self,
             GridWidths::Rail => DockGrid::new(sizes.rail_first, sizes.rail_step, self.most),
@@ -106,7 +106,7 @@ impl DockGrid {
 
     /// Whether the widths are finite and positive and the grid has a column. A rail grid not yet
     /// [`resolved`](Self::resolved) is not.
-    pub fn valid(self) -> bool {
+    pub(in crate) fn valid(self) -> bool {
         let (first, step) = self.first_step();
         first.is_finite() && first > 0.0 && step.is_finite() && step > 0.0 && self.most > 0
     }
@@ -147,18 +147,18 @@ pub struct PanelSpec {
     /// The panel's name: its tab text, its menu rows' target and the accessible name of its handles.
     pub label: Label,
     /// The icon of the panel's iconic form and flyout cell.
-    pub icon: Option<IconSpec<'static>>,
+    pub(in crate) icon: Option<IconSpec<'static>>,
     /// Body size limits.
     pub limits: SizeLimits,
     /// How the panel's group sizes itself in a dock column until the user resizes it. `None` shares the column's
     /// free height with the column's last open group, which fills it, and with the other groups that have none.
-    pub heights: Option<DockHeights>,
+    pub(in crate) heights: Option<DockHeights>,
     /// The size the panel floats at: its width and the most height it takes. `None`: the size of the group it floats
     /// out of, else `FloatSpace`'s default size.
     pub float_size: Option<Vec2>,
     /// Whether the panel's floating window may be an OS window of its own. A panel that disallows it keeps its
     /// window in the main window.
-    pub allow_native: bool,
+    pub(in crate) allow_native: bool,
     /// What an OS window holding the panel is for. A window holding any `WindowKind::Document` panel is a document
     /// window; the rest are tool windows.
     pub window_kind: WindowKind,
@@ -238,35 +238,28 @@ impl PanelSpec {
 
     /// Body size limits.
     #[must_use]
-    pub fn limits(mut self, limits: SizeLimits) -> Self {
+    pub(in crate) fn limits(mut self, limits: SizeLimits) -> Self {
         self.limits = limits;
         self
     }
 
     /// The heights the panel asks for in a dock column.
     #[must_use]
-    pub fn heights(mut self, heights: DockHeights) -> Self {
+    pub(in crate) fn heights(mut self, heights: DockHeights) -> Self {
         self.heights = Some(heights);
         self
     }
 
     /// The size the panel floats at.
     #[must_use]
-    pub fn float_size(mut self, size: Vec2) -> Self {
+    pub(in crate) fn float_size(mut self, size: Vec2) -> Self {
         self.float_size = Some(size);
-        self
-    }
-
-    /// Whether the floating window may be an OS window of its own.
-    #[must_use]
-    pub fn allow_native(mut self, allow: bool) -> Self {
-        self.allow_native = allow;
         self
     }
 
     /// What an OS window holding the panel is for.
     #[must_use]
-    pub fn window_kind(mut self, kind: WindowKind) -> Self {
+    pub(in crate) fn window_kind(mut self, kind: WindowKind) -> Self {
         self.window_kind = kind;
         self
     }

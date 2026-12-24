@@ -18,7 +18,7 @@ pub(crate) mod stories;
 /// other events.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum PresetFooterEvent<K> {
+pub(in crate) enum PresetFooterEvent<K> {
     /// The New button.
     New,
     /// The New Group button.
@@ -45,13 +45,13 @@ pub enum PresetFooterEvent<K> {
 /// What a [`PresetFooter`] reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct PresetFooterOutput<K> {
+pub(in crate) struct PresetFooterOutput<K> {
     /// The footer row's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// What was pressed or dropped this pass, in order.
-    pub events: Vec<PresetFooterEvent<K>>,
+    pub(in crate) events: Vec<PresetFooterEvent<K>>,
     /// The size slider's edit; `None` when the slider is off.
-    pub zoom: Option<EditResponse<f64>>,
+    pub(in crate) zoom: Option<EditResponse<f64>>,
 }
 
 impl<K> Outcome for PresetFooterOutput<K> {
@@ -76,7 +76,7 @@ type Leading<'a> = Arc<dyn Fn(&mut Ui) + 'a>;
 /// can be built from it each time its region runs.
 #[derive(Clone)]
 #[must_use]
-pub struct PresetFooterOptions<'a> {
+pub(in crate) struct PresetFooterOptions<'a> {
     slider: bool,
     leading: Option<Leading<'a>>,
     can_delete: bool,
@@ -92,21 +92,8 @@ impl Default for PresetFooterOptions<'_> {
 
 impl<'a> PresetFooterOptions<'a> {
     /// The footer with the slider, Delete, New and New Group.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         PresetFooterOptions { slider: true, leading: None, can_delete: true, new_group: true, actions: Vec::new() }
-    }
-
-    /// Whether the size slider is shown (default yes).
-    pub fn slider(mut self, slider: bool) -> Self {
-        self.slider = slider;
-        self
-    }
-
-    /// The host's own controls before the slider (a "Current Tool Only" check box). The footer runs it each time its
-    /// region runs.
-    pub fn leading(mut self, add: impl Fn(&mut Ui) + 'a) -> Self {
-        self.leading = Some(Arc::new(add));
-        self
     }
 
     /// Whether Delete can be clicked, which is when something is selected (default yes).
@@ -115,17 +102,6 @@ impl<'a> PresetFooterOptions<'a> {
         self
     }
 
-    /// Whether the New Group button is shown (default yes).
-    pub fn new_group(mut self, new_group: bool) -> Self {
-        self.new_group = new_group;
-        self
-    }
-
-    /// A host action before New Group, reported as [`PresetFooterEvent::Custom`] with its index.
-    pub fn action(mut self, action: FooterAction) -> Self {
-        self.actions.push(action);
-        self
-    }
 }
 
 /// The footer of a preset panel: the host's own controls, the thumbnail size slider and the count, then the action
@@ -150,12 +126,12 @@ pub struct PresetFooter<'a, K> {
 
 impl<'a, K> PresetFooter<'a, K> {
     /// A footer whose slider edits the thumbnail zoom `zoom` (`PresetState::zoom`).
-    pub fn new(zoom: Bind<'a, f64>) -> Self {
+    pub(in crate) fn new(zoom: Bind<'a, f64>) -> Self {
         PresetFooter { zoom, range: TileZoom::Ladder, count: None, options: PresetFooterOptions::new(), keys: PhantomData }
     }
 
     /// How the slider steps and what it spans; use the browser's.
-    pub fn range(mut self, range: TileZoom) -> Self {
+    pub(in crate) fn range(mut self, range: TileZoom) -> Self {
         self.range = range;
         self
     }
@@ -167,7 +143,7 @@ impl<'a, K> PresetFooter<'a, K> {
     }
 
     /// The host's pieces and actions.
-    pub fn options(mut self, options: PresetFooterOptions<'a>) -> Self {
+    pub(in crate) fn options(mut self, options: PresetFooterOptions<'a>) -> Self {
         self.options = options;
         self
     }

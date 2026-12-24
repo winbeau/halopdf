@@ -62,12 +62,12 @@ impl MoveMods {
     pub const PLAIN: MoveMods = MoveMods { extend: false, lead: false, by: Granularity::Unit, fine: false };
 
     /// Modifiers with the given parts and no fine flag.
-    pub const fn new(extend: bool, lead: bool, by: Granularity) -> MoveMods {
+    pub(in crate) const fn new(extend: bool, lead: bool, by: Granularity) -> MoveMods {
         MoveMods { extend, lead, by, fine: false }
     }
 
     /// The same modifiers with the fine flag set to `on`.
-    pub const fn fine(mut self, on: bool) -> MoveMods {
+    pub(in crate) const fn fine(mut self, on: bool) -> MoveMods {
         self.fine = on;
         self
     }

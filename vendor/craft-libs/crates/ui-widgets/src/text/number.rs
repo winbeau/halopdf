@@ -32,9 +32,14 @@ mod popups;
 mod rule;
 mod value;
 
-pub use rule::NumberStepper;
+pub(in crate) use rule::NumberStepper;
 use rule::{Rule, Ruled, key_scale, round_to};
-pub use value::{NamedOr, NumberName, NumberOutput, NumberPick, NumberValue, RangeAlert};
+ /*G85*/
+ /*G85*/
+pub(in crate) use value::NumberOutput; /*G85*/
+pub(in crate) use value::NumberPick; /*G85*/
+pub(in crate) use value::NumberValue; /*G85*/
+pub use value::RangeAlert; /*G85*/
 
 /// The step of an arrow press, the wheel and a scrub when the field sets none.
 const DEFAULT_STEP: f64 = 1.0;

@@ -65,18 +65,9 @@ fn written_keys(text: &str) -> Vec<String> {
 /// How [`Kbd::text`] writes a trigger.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ChordWrite {
+pub(in crate) struct ChordWrite {
     /// The glyph a Mac shows for Return.
-    pub return_glyph: ReturnGlyph,
-}
-
-impl ChordWrite {
-    /// Return shown as `glyph` on a Mac.
-    #[must_use]
-    pub fn return_glyph(mut self, glyph: ReturnGlyph) -> Self {
-        self.return_glyph = glyph;
-        self
-    }
+    pub(in crate) return_glyph: ReturnGlyph,
 }
 
 /// A key chord. It shows the chord of the bound command in the platform's notation (`Ctrl+Shift+S`, `⇧⌘S`); with
@@ -108,7 +99,7 @@ impl Kbd {
 
     /// `chord` in the platform's notation, each key from `Chord::parts_for` with the key-cap words of
     /// `DisplayWords`; a screen reader hears `Chord::spoken`.
-    pub fn chord(chord: Chord) -> Self {
+    pub(in crate) fn chord(chord: Chord) -> Self {
         Kbd { shown: Some(chord), ..Kbd::new(Label::Empty) }
     }
 
@@ -132,7 +123,7 @@ impl Kbd {
 
     /// The name of `key` alone for `os`, in the language of `words`: its word when it has one, else the key as the
     /// platform writes it.
-    pub fn key_name(key: craft_keymap::Key, os: Os, words: &DisplayWords) -> String {
+    pub(in crate) fn key_name(key: craft_keymap::Key, os: Os, words: &DisplayWords) -> String {
         match words.key_name(key, os) {
             Some(name) => name.to_owned(),
             None => Chord::plain(key).display(os),

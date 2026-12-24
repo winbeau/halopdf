@@ -17,8 +17,8 @@ use egui::{Align, Id, Layout, Pos2, Rect, Ui, UiBuilder, Vec2};
 /// The slots of a container's own header parts at the edges of the header's line (`Container::header_parts`).
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct HeaderSlots {
-    pub start: Option<Rect>,
-    pub end: Option<Rect>,
+    pub(in crate) start: Option<Rect>,
+    pub(in crate) end: Option<Rect>,
 }
 
 /// Whether the footer sits in the end region: it asks to, and the container has one.
@@ -112,7 +112,7 @@ pub(super) fn header_gap_of(props: &ContainerProps, tokens: &UiTokens) -> f32 {
 
 impl Gap {
     /// The gap in points, in the tokens `ui` shows with: for a host that decides how many children fit in a row.
-    pub fn points(self, ui: &Ui) -> f32 {
+    pub(in crate) fn points(self, ui: &Ui) -> f32 {
         gap_of(&Env::of(ui).tokens, self)
     }
 }

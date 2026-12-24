@@ -32,7 +32,7 @@ pub(crate) fn paint_quad(painter: &Painter, texture: TextureId, corners: [Pos2; 
 
 /// Paints `texture` in `rect`, the part `uv` of it, tinted by `tint`, with corners rounded by `radius`.
 #[doc(hidden)]
-pub fn paint(painter: &Painter, texture: TextureId, rect: Rect, uv: Rect, tint: Color32, radius: CornerRadius) {
+pub(in crate) fn paint(painter: &Painter, texture: TextureId, rect: Rect, uv: Rect, tint: Color32, radius: CornerRadius) {
     if radius == CornerRadius::ZERO {
         painter.image(texture, rect, uv, tint);
     } else {

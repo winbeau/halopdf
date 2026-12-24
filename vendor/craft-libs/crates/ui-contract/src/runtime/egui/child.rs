@@ -65,8 +65,3 @@ pub(crate) fn scope<R>(ui: &mut Ui, id_salt: Option<egui::Id>, disabled: bool, d
     .inner
 }
 
-/// Runs `f` on a child `Ui` of `ui`.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "used by the pipeline (F3)"))]
-pub(crate) fn scoped<R>(ui: &mut Ui, f: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.scope(f).inner
-}

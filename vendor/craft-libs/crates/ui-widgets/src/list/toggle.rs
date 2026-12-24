@@ -12,7 +12,7 @@ use craft_behavior::{ColumnKey, IconId};
 /// The state a toggle cell shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum ToggleState {
+pub(in crate) enum ToggleState {
     /// Off.
     #[default]
     Off,
@@ -24,7 +24,7 @@ pub enum ToggleState {
 
 impl ToggleState {
     /// `On` for `true`, `Off` for `false`.
-    pub const fn of(on: bool) -> Self {
+    pub(in crate) const fn of(on: bool) -> Self {
         if on { ToggleState::On } else { ToggleState::Off }
     }
 }
@@ -32,7 +32,7 @@ impl ToggleState {
 /// How a toggle cell draws its state.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum ToggleFace {
+pub(in crate) enum ToggleFace {
     /// An icon while on; the off icon shows under the pointer, or always with `always_visible`.
     #[non_exhaustive]
     Icons {
@@ -66,34 +66,34 @@ enum CellName {
 /// One toggle cell of a row, in the column `column`.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct ToggleCell {
+pub(in crate) struct ToggleCell {
     /// The column the cell belongs to.
-    pub column: ColumnKey,
+    pub(in crate) column: ColumnKey,
     /// How the cell draws.
-    pub face: ToggleFace,
+    pub(in crate) face: ToggleFace,
     /// The state it shows.
-    pub state: ToggleState,
+    pub(in crate) state: ToggleState,
     name: CellName,
     /// The tooltip, the same in every row.
-    pub tooltip: Option<Label>,
+    pub(in crate) tooltip: Option<Label>,
     /// A fill under the icon (a layer's label colour).
-    pub fill: Option<DataColor>,
+    pub(in crate) fill: Option<DataColor>,
     /// The off icon shows in every row, not only under the pointer. No effect on a check face.
-    pub always_visible: bool,
+    pub(in crate) always_visible: bool,
     /// The off icon never shows, also under the pointer: an off cell stays empty (a hidden layer's eye box). Wins
     /// over `always_visible`. No effect on a check face.
-    pub empty_off: bool,
+    pub(in crate) empty_off: bool,
     /// A screen reader announces a check box instead of a toggle button: for a setting the row carries rather than
     /// an action on the row.
-    pub check_box: bool,
+    pub(in crate) check_box: bool,
     /// A press on the row's own area shows on the cell: the row's click acts on what the cell shows.
-    pub row_press: bool,
+    pub(in crate) row_press: bool,
 }
 
 impl ToggleCell {
     /// A cell of `column` showing `state` with `face`, named `name`: a whole pattern with `{row}` for the row's label
     /// ("Keep {row}").
-    pub fn new(column: ColumnKey, face: ToggleFace, state: ToggleState, name: impl Into<Label>) -> Self {
+    pub(in crate) fn new(column: ColumnKey, face: ToggleFace, state: ToggleState, name: impl Into<Label>) -> Self {
         ToggleCell {
             column,
             face,
@@ -109,7 +109,7 @@ impl ToggleCell {
     }
 
     /// An eye cell, named "Visibility {row}" unless [`name`](Self::name) says otherwise.
-    pub fn eye(column: ColumnKey, on: bool) -> Self {
+    pub(in crate) fn eye(column: ColumnKey, on: bool) -> Self {
         let mut cell = Self::new(column, ToggleFace::Icons { on: IconId::new("eye"), off: IconId::new("eye_off") }, ToggleState::of(on), "");
         cell.name = CellName::Visibility;
         cell
@@ -154,28 +154,21 @@ impl ToggleCell {
 
     /// Fills the cell under its icon.
     #[must_use]
-    pub fn fill(mut self, color: DataColor) -> Self {
+    pub(in crate) fn fill(mut self, color: DataColor) -> Self {
         self.fill = Some(color);
         self
     }
 
     /// The off icon shows in every row.
     #[must_use]
-    pub fn always_visible(mut self) -> Self {
+    pub(in crate) fn always_visible(mut self) -> Self {
         self.always_visible = true;
-        self
-    }
-
-    /// The off icon never shows, also under the pointer: an off cell stays an empty box.
-    #[must_use]
-    pub fn empty_off(mut self) -> Self {
-        self.empty_off = true;
         self
     }
 
     /// A press on the row's own area shows on the cell, for a row whose click turns on what the cell shows.
     #[must_use]
-    pub fn row_press(mut self) -> Self {
+    pub(in crate) fn row_press(mut self) -> Self {
         self.row_press = true;
         self
     }

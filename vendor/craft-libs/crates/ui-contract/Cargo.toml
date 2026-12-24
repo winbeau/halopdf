@@ -22,10 +22,6 @@ testing = ["craft-platform/testing"]
 suite = ["testing", "dep:libtest-mimic", "snapshot"]
 # `craft_ui::testing::snapshot`: stories rendered to images offscreen (desktop only).
 snapshot = ["dep:egui_kittest", "dep:image"]
-# Draw colour glyphs (COLR, sbix, CBDT), e.g. colour emoji.
-color_fonts = ["dep:epaint", "epaint/color_fonts"]
-# Find installed fonts for characters the app's faces lack (desktop only).
-system_fonts = ["dep:fontique"]
 
 [dependencies]
 craft-behavior = { workspace = true }
@@ -71,8 +67,6 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 craft-font-catalog = { path = "../font-catalog", default-features = false }
 # The craft-fonts faces (`fonts::EmbeddedFace`, `fonts::ServedFace`).
 craft-fonts-build = { workspace = true }
-# Only `color_fonts` reads it: the feature turns on epaint's colour glyphs.
-epaint = { version = "0.37", default-features = false, optional = true }
 
 # Icon parsing and rasterising: the bounded usvg/resvg stack every Craft app shares, without text or raster images.
 craft-svg = { workspace = true, features = ["draw"] }
@@ -80,8 +74,6 @@ craft-svg = { workspace = true, features = ["draw"] }
 web-time = "1.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# The versions egui_system_font_provider 0.37 uses.
-fontique = { version = "0.11.1", default-features = false, features = ["system", "fontconfig-dlopen"], optional = true }
 # `testing::snapshot`: egui's wgpu test renderer, which prefers a software adapter, and PNG output.
 egui_kittest = { version = "0.37", features = ["wgpu"], optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }

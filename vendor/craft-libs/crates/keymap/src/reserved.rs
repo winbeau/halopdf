@@ -30,7 +30,7 @@ const LINUX: &[&str] = &[
 
 /// The window switching, closing and session chords of `platform`, for
 /// [`Keymap::with_reserved`](crate::Keymap::with_reserved).
-pub fn system(platform: Platform) -> Vec<Chord> {
+pub(in crate) fn system(platform: Platform) -> Vec<Chord> {
     let list = match platform {
         Platform::Mac => MAC,
         Platform::Windows => WINDOWS,

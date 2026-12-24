@@ -48,7 +48,7 @@ impl EditCommands {
     ];
 
     /// The intent a component takes this command as.
-    pub const fn edit(self) -> Option<EditCommand> {
+    pub(in crate) const fn edit(self) -> Option<EditCommand> {
         Some(match self {
             EditCommands::Cut => EditCommand::Cut,
             EditCommands::Copy => EditCommand::Copy,
@@ -61,7 +61,7 @@ impl EditCommands {
     }
 
     /// The command an edit intent comes from.
-    pub const fn of(command: EditCommand) -> Option<Self> {
+    pub(in crate) const fn of(command: EditCommand) -> Option<Self> {
         Some(match command {
             EditCommand::Cut => EditCommands::Cut,
             EditCommand::Copy => EditCommands::Copy,
@@ -147,11 +147,9 @@ impl WindowShortcut {
 }
 
 impl ChromeCommand {
-    /// Both commands.
-    pub const ALL: [ChromeCommand; 2] = [ChromeCommand::TogglePanels, ChromeCommand::TogglePanelsKeepTools];
 
     /// The toggle the command writes to the output.
-    pub const fn toggle(self) -> ChromeToggle {
+    pub(in crate) const fn toggle(self) -> ChromeToggle {
         match self {
             ChromeCommand::TogglePanels => ChromeToggle::Panels,
             ChromeCommand::TogglePanelsKeepTools => ChromeToggle::PanelsKeepTools,

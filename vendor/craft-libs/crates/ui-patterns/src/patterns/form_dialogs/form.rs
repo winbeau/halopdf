@@ -47,7 +47,7 @@ craft_ui::words! {
 /// The buttons a form dialog's footer starts with, before its [extra buttons](FormDialog::extra_buttons).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum FormButtons {
+pub(in crate) enum FormButtons {
     /// OK and Cancel (Reset while Alt is held).
     #[default]
     OkCancel,
@@ -86,23 +86,9 @@ struct PreviewOff(bool);
 #[derive(Clone, Default)]
 struct Told(bool);
 
-/// The value a binding holds this pass; `None` while it holds none (a kept or mixed binding).
-pub(crate) fn read_bind<T: Value>(bind: &mut Bind<'_, T>) -> Option<T> {
-    match bind.reborrow().get() {
-        Some(Mixed::Same(value)) => Some(value),
-        _ => None,
-    }
-}
-
-/// Writes `value` through a binding as one step. A given binding keeps its value: the app takes the dialog's reports.
-pub(crate) fn write_bind<T: Value>(bind: &mut Bind<'_, T>, value: T) {
-    let before = bind.reborrow().get().unwrap_or(Mixed::Mixed);
-    let _ = bind.reborrow().apply(&EditEvent::set(before, value, Arc::from(""), None));
-}
-
 /// What a form body sees: the dialog's body context, whether this is the pass the dialog opened in, the answers the
 /// host gave since the last pass and the requests the body files for the host.
-pub struct FormCx<'a, 'b> {
+pub(in crate) struct FormCx<'a, 'b> {
     cx: &'a mut BodyCx<'b>,
     first: bool,
     answers: Vec<HostAnswer>,
@@ -154,27 +140,27 @@ impl DerefMut for FormCx<'_, '_> {
 /// What a form dialog reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct FormOutput<V> {
+pub(in crate) struct FormOutput<V> {
     /// The dialog's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub closed: Option<CloseReason>,
+    pub(in crate) closed: Option<CloseReason>,
     /// The index of the footer button picked in this pass, in the order `ResetFooter::buttons` gives them, then the
     /// [`extra_buttons`](FormDialog::extra_buttons) from 2 on. A [`FormCx::accept`] that leaves the dialog open is
     /// OK's pick, 0. Without OK ([`FormButtons::Close`]) Close is 1 and the extras keep their indexes.
-    pub picked: Option<usize>,
+    pub(in crate) picked: Option<usize>,
     /// The value, the pass the dialog closed as OK while it could be accepted.
-    pub accepted: Option<V>,
+    pub(in crate) accepted: Option<V>,
     /// The value after the pass when it differs from the bind's at the start of the pass or the dialog opened in this
     /// pass: a bind that does not write through applies it.
-    pub value: Option<V>,
+    pub(in crate) value: Option<V>,
     /// What the body asked of the host in this pass.
-    pub requests: HostRequests,
+    pub(in crate) requests: HostRequests,
     /// Whether the [`preview`](FormDialog::preview) check box is on after the pass; false without one. Holding the
     /// box to compare leaves it as it was until the release.
-    pub preview_on: bool,
+    pub(in crate) preview_on: bool,
     /// Whether the Preview check box is on and held: the host shows the unfiltered picture while it is.
-    pub comparing: bool,
+    pub(in crate) comparing: bool,
 }
 
 type FooterExtraFn<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
@@ -239,7 +225,7 @@ pub struct FormDialog<'a, V: Value + Default> {
 
 impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// A dialog titled `title` over the value in `bind`.
-    pub fn new(title: impl Into<Label>, bind: Bind<'a, V>) -> Self {
+    pub(in crate) fn new(title: impl Into<Label>, bind: Bind<'a, V>) -> Self {
         FormDialog {
             title: title.into(),
             bind,
@@ -276,30 +262,30 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
 
     /// OK files the values in `held` and the dialog stays open; a refusal shows through `Dialog::refusal` until the
     /// values change, and an accepted answer closes it.
-    pub fn held(mut self, held: &'a mut HeldAnswer<V>) -> Self {
+    pub(in crate) fn held(mut self, held: &'a mut HeldAnswer<V>) -> Self {
         self.held = Some(held);
         self
     }
 
     /// A dialog that keeps its value in its own memory while it is open.
-    pub fn own(title: impl Into<Label>) -> Self {
+    pub(in crate) fn own(title: impl Into<Label>) -> Self {
         FormDialog { fresh: true, ..FormDialog::new(title, Bind::kept()) }
     }
 
     /// Binds the open state to `open`.
-    pub fn opened(mut self, open: Bind<'a, bool>) -> Self {
+    pub(in crate) fn opened(mut self, open: Bind<'a, bool>) -> Self {
         self.open = Some(open);
         self
     }
 
     /// The accepting button's label when it is not OK.
-    pub fn ok_label(mut self, label: impl Into<Label>) -> Self {
+    pub(in crate) fn ok_label(mut self, label: impl Into<Label>) -> Self {
         self.ok_label = Some(label.into());
         self
     }
 
     /// The second button's label when it is not Cancel (Close under [`FormButtons::Close`]).
-    pub fn cancel_label(mut self, label: impl Into<Label>) -> Self {
+    pub(in crate) fn cancel_label(mut self, label: impl Into<Label>) -> Self {
         self.cancel_label = Some(label.into());
         self
     }
@@ -311,14 +297,14 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     }
 
     /// Whether OK can be pressed; Enter does nothing while it cannot.
-    pub fn ok_enabled(mut self, on: bool) -> Self {
+    pub(in crate) fn ok_enabled(mut self, on: bool) -> Self {
         self.ok_enabled = on;
         self
     }
 
     /// Why OK is disabled: the tooltip of the disabled button and, in a document dialog, the line under the body in
     /// place of the [`note`](FormDialog::note).
-    pub fn ok_reason(mut self, reason: impl Into<Label>) -> Self {
+    pub(in crate) fn ok_reason(mut self, reason: impl Into<Label>) -> Self {
         self.ok_reason = Some(reason.into());
         self
     }
@@ -326,13 +312,13 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// A small muted line under the body of a document dialog: what OK will do, or what the values come to. While OK is
     /// disabled its reason stands there instead, and the line keeps its place once it showed, so the buttons do not move
     /// as the values become right.
-    pub fn note(mut self, note: impl Into<Label>) -> Self {
+    pub(in crate) fn note(mut self, note: impl Into<Label>) -> Self {
         self.note = Some(note.into());
         self
     }
 
     /// The body shows why OK is disabled itself, beside the control at fault: the reason is only the button's tooltip.
-    pub fn reason_shown(mut self) -> Self {
+    pub(in crate) fn reason_shown(mut self) -> Self {
         self.reason_shown = true;
         self
     }
@@ -344,13 +330,13 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     }
 
     /// Whether holding Alt turns the second button into Reset; the default is true.
-    pub fn alt_resets(mut self, on: bool) -> Self {
+    pub(in crate) fn alt_resets(mut self, on: bool) -> Self {
         self.alt_resets = on;
         self
     }
 
     /// Whether the dialog holds one outer gesture over its fields, from open to close.
-    pub fn outer_gesture(mut self, on: bool) -> Self {
+    pub(in crate) fn outer_gesture(mut self, on: bool) -> Self {
         self.outer_gesture = on;
         self
     }
@@ -358,46 +344,46 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// Whether the dialog keeps an undo history of its value while it is open: Undo and Redo step it, after a focused
     /// text field's own steps. A change becomes a step once no gesture runs in the body, so a drag or a typing run is
     /// one step. Off by default.
-    pub fn history(mut self, on: bool) -> Self {
+    pub(in crate) fn history(mut self, on: bool) -> Self {
         self.history = on;
         self
     }
 
     /// Whether the body is one collection that owns the scroll.
-    pub fn collection_body(mut self, on: bool) -> Self {
+    pub(in crate) fn collection_body(mut self, on: bool) -> Self {
         self.collection_body = on;
         self
     }
 
     /// Whether the title row has a close action.
-    pub fn closable(mut self, on: bool) -> Self {
+    pub(in crate) fn closable(mut self, on: bool) -> Self {
         self.closable = on;
         self
     }
 
     /// While no value differs from the one the dialog opened with, a Close button stands in place of OK and Cancel (as
     /// a Properties dialog does); the first edit brings them back.
-    pub fn close_unchanged(mut self, on: bool) -> Self {
+    pub(in crate) fn close_unchanged(mut self, on: bool) -> Self {
         self.close_unchanged = on;
         self
     }
 
     /// Whether OK keeps the dialog open when it is picked, until the host answers with a close (an export asks for a
     /// path first, say). The body closes it with `FormCx::request_close_as`; the Reset footer is unchanged.
-    pub fn accept_stays_open(mut self, on: bool) -> Self {
+    pub(in crate) fn accept_stays_open(mut self, on: bool) -> Self {
         self.accept_stays_open = on;
         self
     }
 
     /// Whether Enter, left untaken by the focused part, is OK; the default is true. Off, only a click (or the
     /// button's own keys) gives OK, as Export As starts only from its Export button.
-    pub fn enter_confirms(mut self, on: bool) -> Self {
+    pub(in crate) fn enter_confirms(mut self, on: bool) -> Self {
         self.enter_confirms = on;
         self
     }
 
     /// Controls before the buttons in the footer.
-    pub fn footer_extra(mut self, extra: impl FnMut(&mut Ui) + 'a) -> Self {
+    pub(in crate) fn footer_extra(mut self, extra: impl FnMut(&mut Ui) + 'a) -> Self {
         self.footer_extra = Some(Box::new(extra));
         self
     }
@@ -413,7 +399,7 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// Where the buttons stand (`Dialog::button_place`): across the foot by default; `ButtonPlace::Side` puts them in a
     /// column beside the body, with the Preview check box and the footer controls under them, as Photoshop's
     /// button-column dialogs.
-    pub fn button_place(mut self, place: ButtonPlace) -> Self {
+    pub(in crate) fn button_place(mut self, place: ButtonPlace) -> Self {
         self.button_place = place;
         self
     }
@@ -426,20 +412,20 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     }
 
     /// Changes the built [`Dialog`] before it shows, for the settings this type has no setter for.
-    pub fn shaped(mut self, shape: impl FnOnce(Dialog<'a>) -> Dialog<'a> + 'a) -> Self {
+    pub(in crate) fn shaped(mut self, shape: impl FnOnce(Dialog<'a>) -> Dialog<'a> + 'a) -> Self {
         self.shaped = Some(Box::new(shape));
         self
     }
 
     /// The host's answers to earlier requests; the body reads them with [`FormCx::take_answers`].
-    pub fn answers(mut self, answers: Vec<HostAnswer>) -> Self {
+    pub(in crate) fn answers(mut self, answers: Vec<HostAnswer>) -> Self {
         self.answers = answers;
         self
     }
 
     /// The value Reset sets, given the current value and the one from when the dialog opened; without it Reset sets
     /// the opening value.
-    pub fn reset_with(mut self, target: impl Fn(&V, &V) -> V + 'a) -> Self {
+    pub(in crate) fn reset_with(mut self, target: impl Fn(&V, &V) -> V + 'a) -> Self {
         self.reset_with = Some(Box::new(target));
         self
     }
@@ -447,14 +433,8 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// The opening values the host keeps: Reset restores them and the edited check compares with them. Each pass given
     /// them stores them, so a host that moves its baseline (a seed after the open) passes the new one. Without them the
     /// first pass's values are the opening values.
-    pub fn opening(mut self, opening: V) -> Self {
+    pub(in crate) fn opening(mut self, opening: V) -> Self {
         self.opening = Some(opening);
-        self
-    }
-
-    /// Runs when Reset is picked, for what the body keeps in its own memory.
-    pub fn on_reset(mut self, restore: impl FnMut(&mut BodyCx<'_>) + 'a) -> Self {
-        self.on_reset = Some(Box::new(restore));
         self
     }
 

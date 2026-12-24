@@ -176,7 +176,7 @@ impl<P> DockTo<P> {
     }
 
     /// Beside the group of `anchor`, on `side`.
-    pub fn beside(anchor: P, side: DockSide) -> Self {
+    pub(in crate) fn beside(anchor: P, side: DockSide) -> Self {
         DockTo::Beside { anchor, side }
     }
 }

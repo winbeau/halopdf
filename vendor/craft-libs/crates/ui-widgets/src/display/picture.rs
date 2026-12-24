@@ -94,13 +94,13 @@ pub struct Picture<'a> {
 impl<'a> Picture<'a> {
     /// A picture of the image `image` makes, stored under `key`. `label` names it for a screen reader; an empty
     /// one leaves it decorative.
-    pub fn new(label: impl Into<Label>, key: u64, image: &'a dyn Fn() -> ColorImage) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, key: u64, image: &'a dyn Fn() -> ColorImage) -> Self {
         Picture::from_source(label, Source::Image { key, image })
     }
 
     /// A picture of what `paint` paints into the picture's rect, whose width is `aspect` times its height. `label`
     /// names it for a screen reader; an empty one leaves it decorative.
-    pub fn painter(label: impl Into<Label>, aspect: ThumbAspect, paint: impl Fn(&ContentPainterCx, Rect) + 'a) -> Self {
+    pub(in crate) fn painter(label: impl Into<Label>, aspect: ThumbAspect, paint: impl Fn(&ContentPainterCx, Rect) + 'a) -> Self {
         Picture::from_source(label, Source::Painter(Box::new(paint))).aspect(aspect)
     }
 
@@ -109,7 +109,7 @@ impl<'a> Picture<'a> {
     /// The source's picture is asked through [`Thumbnails::state`] at the picture's rect and the screen's density,
     /// so a `ThumbRender::Later` render runs on the loader's lanes and no pass waits for it; its revision is the
     /// source's, not the `revision` prop.
-    pub fn rendered(label: impl Into<Label>, key: u64, thumbnails: &'a Thumbnails<u64>, source: &'a dyn ThumbSource<u64>) -> Self {
+    pub(in crate) fn rendered(label: impl Into<Label>, key: u64, thumbnails: &'a Thumbnails<u64>, source: &'a dyn ThumbSource<u64>) -> Self {
         Picture::from_source(label, Source::Rendered { key, thumbnails, source })
     }
 

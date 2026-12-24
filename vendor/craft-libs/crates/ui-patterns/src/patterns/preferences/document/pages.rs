@@ -5,7 +5,7 @@
 /// own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum StandardPage {
+pub(in crate) enum StandardPage {
     /// General.
     General,
     /// Interface.
@@ -45,32 +45,11 @@ pub enum StandardPage {
 }
 
 impl StandardPage {
-    /// Every page in its order.
-    pub const ALL: [StandardPage; 18] = [
-        StandardPage::General,
-        StandardPage::Interface,
-        StandardPage::Workspace,
-        StandardPage::Tools,
-        StandardPage::HistoryLog,
-        StandardPage::FileHandling,
-        StandardPage::Export,
-        StandardPage::Performance,
-        StandardPage::ScratchDisks,
-        StandardPage::Cursors,
-        StandardPage::TransparencyAndGamut,
-        StandardPage::UnitsAndRulers,
-        StandardPage::GuidesGridAndSlices,
-        StandardPage::PlugIns,
-        StandardPage::Type,
-        StandardPage::EnhancedControls,
-        StandardPage::RawDefaults,
-        StandardPage::Integrations,
-    ];
 
     /// The page's id and English title: `("general", "General")`, `("historyLog", "History Log")`,
     /// `("transparencyAndGamut", "Transparency & Gamut")`, `("guidesGridAndSlices", "Guides, Grid & Slices")`,
     /// `("plugIns", "Plug-ins")`, `("rawDefaults", "Camera Raw Defaults")`, and so on.
-    pub fn info(self) -> PageInfo {
+    pub(in crate) fn info(self) -> PageInfo {
         let (id, title) = match self {
             StandardPage::General => ("general", "General"),
             StandardPage::Interface => ("interface", "Interface"),
@@ -99,16 +78,16 @@ impl StandardPage {
 /// `settingsPage.<id>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct PageInfo {
+pub(in crate) struct PageInfo {
     /// The top-level key of the settings struct the page shows (`"interface"`).
-    pub id: String,
+    pub(in crate) id: String,
     /// The English title; translated under `settingsPage.<id>`.
-    pub title: String,
+    pub(in crate) title: String,
 }
 
 impl PageInfo {
     /// A page with the given id and English title.
-    pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
+    pub(in crate) fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
         Self { id: id.into(), title: title.into() }
     }
 }

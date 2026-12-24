@@ -11,7 +11,7 @@ use super::{Chord, Key, MAX_CHORD_TEXT, Mods, Trigger};
 /// Which modifier naming a shortcut set uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum Flavor {
+pub(in crate) enum Flavor {
     /// `Ctrl` is the command modifier.
     Windows,
     /// `Cmd` is the command modifier and `Ctrl` the Control key.
@@ -20,7 +20,7 @@ pub enum Flavor {
 
 impl Flavor {
     /// Mac when any text names cmd, command, opt or option, or uses ⌘ or ⌥; Windows otherwise.
-    pub fn detect<I, S>(texts: I) -> Flavor
+    pub(in crate) fn detect<I, S>(texts: I) -> Flavor
     where
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
@@ -40,7 +40,7 @@ impl Flavor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum ReadNote {
+pub(in crate) enum ReadNote {
     /// A numeric keypad key was read as the main key of the same name.
     Numpad,
 }
@@ -49,7 +49,7 @@ pub enum ReadNote {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum ForeignError {
+pub(in crate) enum ForeignError {
     /// The text is empty.
     Empty,
     /// Longer than [`MAX_CHORD_TEXT`].
@@ -121,7 +121,7 @@ const FOREIGN_KEYS: &[(&str, Key)] = &[
 /// Reads one shortcut as another application writes it: `Shift+Ctrl+S`, `Ctrl+Num 5`,
 /// `Page Down`, `⇧⌘S`, `Opt-Left`. `flavor` decides what `Ctrl` means. The notes say what was
 /// approximated.
-pub fn read_foreign(text: &str, flavor: Flavor) -> Result<(Trigger, Vec<ReadNote>), ForeignError> {
+pub(in crate) fn read_foreign(text: &str, flavor: Flavor) -> Result<(Trigger, Vec<ReadNote>), ForeignError> {
     if text.len() > MAX_CHORD_TEXT {
         return Err(ForeignError::TooLong);
     }

@@ -15,7 +15,7 @@ use egui::{Pos2, Vec2};
 /// What the wheel or a pinch does to the view this pass.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum WheelAction {
+pub(in crate) enum WheelAction {
     /// Multiply the zoom by this factor about the pointer (1.1 a notch).
     Zoom(f64),
     /// Step this many ladder rungs about the pointer (positive in, negative out).
@@ -27,23 +27,23 @@ pub enum WheelAction {
 /// One pass of wheel input over the canvas: the wheel share without the service's bookkeeping.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct WheelInput {
+pub(in crate) struct WheelInput {
     /// Scroll in points, content direction.
-    pub scroll: Vec2,
+    pub(in crate) scroll: Vec2,
     /// The pinch factor; 1 for none.
-    pub zoom: f32,
+    pub(in crate) zoom: f32,
     /// The modifiers held.
-    pub mods: Mods,
+    pub(in crate) mods: Mods,
     /// Points per zoom notch.
-    pub notch: f32,
+    pub(in crate) notch: f32,
     /// The OS, which decides where the Control key is among the modifiers.
-    pub os: Platform,
+    pub(in crate) os: Platform,
     /// The pinch factor of a two-finger touch; 1 for none.
-    pub touch_zoom: f32,
+    pub(in crate) touch_zoom: f32,
     /// The trackpad's rotation, in radians.
-    pub rotation: f32,
+    pub(in crate) rotation: f32,
     /// The twist of a two-finger touch, in radians.
-    pub touch_rotation: f32,
+    pub(in crate) touch_rotation: f32,
 }
 
 impl WheelInput {
@@ -92,13 +92,13 @@ impl WheelInput {
 ///
 /// The value keeps the part of a ladder-step notch a trackpad has not finished, so slow scrolling still steps.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct WheelNavigation {
+pub(in crate) struct WheelNavigation {
     residual: f32,
 }
 
 impl WheelNavigation {
     /// The zoom factor of one wheel notch.
-    pub const NOTCH: f64 = 1.1;
+    pub(in crate) const NOTCH: f64 = 1.1;
 
     /// The most ladder steps one pass takes.
     const MOST_STEPS: f32 = 10.0;
@@ -112,7 +112,7 @@ impl WheelNavigation {
     /// The degrees `input` adds to the view's rotation: the trackpad's with `trackpad_rotate`, the fingers' twist with
     /// `touch_gestures`; `None` for none.
     /// The trackpad's rotation wins when the trackpad and the fingers both report one.
-    pub fn rotation(input: &WheelInput, options: &NavigationOptions) -> Option<f64> {
+    pub(in crate) fn rotation(input: &WheelInput, options: &NavigationOptions) -> Option<f64> {
         if !options.trackpad_rotate {
             return None;
         }
@@ -133,7 +133,7 @@ impl WheelNavigation {
     }
 
     /// The view change for one pass of `input` under `options`, if any.
-    pub fn classify(&mut self, input: WheelInput, options: &NavigationOptions) -> Option<WheelAction> {
+    pub(in crate) fn classify(&mut self, input: WheelInput, options: &NavigationOptions) -> Option<WheelAction> {
         let notch = if input.notch.is_finite() && input.notch > 0.0 { input.notch } else { 1.0 };
         // The fingers' pinch counts only with Enable Gestures; the trackpad's whatever it says.
         let factor = input.zoom * if options.touch_gestures { input.touch_zoom } else { 1.0 };

@@ -16,7 +16,7 @@ const SHIELD_EDITING: f32 = 0.5;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum ShieldColor {
+pub(in crate) enum ShieldColor {
     /// The canvas colour.
     #[default]
     MatchCanvas,
@@ -28,24 +28,24 @@ pub enum ShieldColor {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 #[non_exhaustive]
-pub struct CropShield {
+pub(in crate) struct CropShield {
     /// Show Cropped Area: off hides everything outside the frame behind the canvas colour.
-    pub show_cropped_area: bool,
+    pub(in crate) show_cropped_area: bool,
     /// Enable Crop Shield: off shows the area outside the frame undimmed.
-    pub enabled: bool,
+    pub(in crate) enabled: bool,
     /// Where the shield's colour comes from.
-    pub color: ShieldColor,
+    pub(in crate) color: ShieldColor,
     /// sRGB, used when `color` is `Custom`.
-    pub custom_color: [u8; 3],
+    pub(in crate) custom_color: [u8; 3],
     /// Auto Center Preview: in the default mode, drawing or resizing the frame re-pans the view so the frame sits in
     /// the middle of the canvas.
-    pub auto_center_preview: bool,
+    pub(in crate) auto_center_preview: bool,
     /// Percent, 0..=100; [`opacity`](Self::opacity) gives the fraction and clamps a stray value.
-    pub opacity: f32,
+    pub(in crate) opacity: f32,
     /// Auto Adjust Opacity: lighter while the frame is dragged.
-    pub auto_adjust: bool,
+    pub(in crate) auto_adjust: bool,
     /// Classic mode, where Photoshop greys Show Cropped Area out: it then acts as on.
-    pub classic_mode: bool,
+    pub(in crate) classic_mode: bool,
 }
 
 impl Default for CropShield {
@@ -78,7 +78,7 @@ pub fn paint_outside(draw: &Draw<'_>, canvas: [Pos2; 4], hole: &[Pos2], fill: Da
 
 impl CropShield {
     /// The Perspective Crop's shield: enabled, a custom grey, 18 % opacity, no auto adjust, cropped area shown.
-    pub const PERSPECTIVE: CropShield = CropShield {
+    pub(in crate) const PERSPECTIVE: CropShield = CropShield {
         show_cropped_area: true,
         enabled: true,
         color: ShieldColor::Custom,
@@ -90,12 +90,12 @@ impl CropShield {
     };
 
     /// Show Cropped Area as it acts: always on in Classic mode (the stored choice is kept for the default mode).
-    pub fn shows_cropped_area(&self) -> bool {
+    pub(in crate) fn shows_cropped_area(&self) -> bool {
         self.classic_mode || self.show_cropped_area
     }
 
     /// The opacity as a fraction in 0..=1: a non-finite value is the default, an out-of-range one is clamped.
-    pub fn opacity(&self) -> f32 {
+    pub(in crate) fn opacity(&self) -> f32 {
         let o = if self.opacity.is_finite() { self.opacity } else { SHIELD_OPACITY };
         o.clamp(0.0, 100.0) / 100.0
     }
@@ -110,7 +110,7 @@ impl CropShield {
     /// What to paint over the area outside the frame, `canvas` being the canvas colour and `editing` a crop drag in
     /// progress: the opaque canvas colour when Show Cropped Area is off, nothing when the shield is disabled or fully
     /// transparent, otherwise its colour at its opacity.
-    pub fn fill(&self, canvas: Color32, editing: bool) -> Option<Color32> {
+    pub(in crate) fn fill(&self, canvas: Color32, editing: bool) -> Option<Color32> {
         let [r, g, b, _] = canvas.to_srgba_unmultiplied();
         if !self.shows_cropped_area() {
             return Some(Color32::from_rgb(r, g, b));

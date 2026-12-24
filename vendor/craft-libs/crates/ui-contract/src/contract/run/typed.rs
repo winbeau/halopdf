@@ -794,11 +794,11 @@ pub(crate) struct MemberPrep<C: Component> {
     style: Arc<C::Style>,
     shown: Option<Arc<ValueOf<C>>>,
     mixed: bool,
-    pub decls: crate::contract::cx::Decls,
+    pub(in crate) decls: crate::contract::cx::Decls,
     /// What the member senses of its own: the item's sense less the press and the focus, which the collection's root
     /// takes (17.2), as for an item that runs.
-    pub sense: Sense,
-    pub tooltip: Option<crate::contract::Tooltip>,
+    pub(in crate) sense: Sense,
+    pub(in crate) tooltip: Option<crate::contract::Tooltip>,
 }
 
 /// Steps 1, 2, 4 (read only) and 7 of the member `id` at `row`; `hovered` is the arena's hover of the member this pass,
@@ -844,23 +844,23 @@ pub(crate) fn member_prepare<C: Show>(ui: &Ui, env: &Env, id: Id, row: Rect, hov
 
 /// Where a member's sub-node goes: the collection's node `owner`, the item part it reports as, and its row facts.
 pub(crate) struct MemberNode {
-    pub owner: Id,
-    pub part: PartRef,
-    pub parent: Id,
-    pub position: SetPosition,
+    pub(in crate) owner: Id,
+    pub(in crate) part: PartRef,
+    pub(in crate) parent: Id,
+    pub(in crate) position: SetPosition,
     /// The row's flags: selected, lead, expanded, current, dragging, drop target.
-    pub flags: Flags,
-    pub enabled: bool,
+    pub(in crate) flags: Flags,
+    pub(in crate) enabled: bool,
     /// The member's sense as an item: whether its sub-node takes AccessKit focus and clicks, which the collection serves.
-    pub item_sense: Sense,
+    pub(in crate) item_sense: Sense,
     /// The collection has a node this pass: the member's sub-node is written under it.
-    pub reported: bool,
+    pub(in crate) reported: bool,
 }
 
 /// What a member's show leaves for the collection: its output, and its tooltip while the pointer rests on it.
 pub(crate) struct MemberShown<O> {
-    pub output: O,
-    pub tip: Option<crate::contract::tooltip::MemberTip>,
+    pub(in crate) output: O,
+    pub(in crate) tip: Option<crate::contract::tooltip::MemberTip>,
 }
 
 /// Steps 9 (update), 12, 13, 16 and the finish of a member that joined the arena as `sensed`: the item's `update`

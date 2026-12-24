@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 #[non_exhaustive]
-pub enum FieldValue {
+pub(in crate) enum FieldValue {
     /// A check box or a toggle.
     Bool(bool),
     /// Integer fields, grid cells, counts. Before `Number` so an untagged read keeps an integer
@@ -80,7 +80,7 @@ impl From<String> for FieldValue {
 ///   it on open, then drops the keys the current parameter list does not have or whose value no longer fits.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct DialogFields {
+pub(in crate) struct DialogFields {
     values: BTreeMap<String, FieldValue>,
     #[serde(skip)]
     opening: BTreeMap<String, FieldValue>,
@@ -95,12 +95,12 @@ impl PartialEq for DialogFields {
 
 impl DialogFields {
     /// An empty map.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         Self::default()
     }
 
     /// Builds from `(key, value)` pairs.
-    pub fn from_pairs(pairs: impl IntoIterator<Item = (impl Into<String>, impl Into<FieldValue>)>) -> Self {
+    pub(in crate) fn from_pairs(pairs: impl IntoIterator<Item = (impl Into<String>, impl Into<FieldValue>)>) -> Self {
         Self { values: pairs.into_iter().map(|(k, v)| (k.into(), v.into())).collect(), opening: BTreeMap::new() }
     }
 
@@ -110,12 +110,12 @@ impl DialogFields {
     }
 
     /// The value under `key`, if any.
-    pub fn get(&self, key: &str) -> Option<&FieldValue> {
+    pub(in crate) fn get(&self, key: &str) -> Option<&FieldValue> {
         self.values.get(key)
     }
 
     /// The value under `key`, mutably.
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut FieldValue> {
+    pub(in crate) fn get_mut(&mut self, key: &str) -> Option<&mut FieldValue> {
         self.values.get_mut(key)
     }
 
@@ -133,7 +133,7 @@ impl DialogFields {
     // (`Param::custom`): one read whatever form the value was set in.
 
     /// `Bool`, else `None`.
-    pub fn bool(&self, key: &str) -> Option<bool> {
+    pub(in crate) fn bool(&self, key: &str) -> Option<bool> {
         match self.values.get(key)? {
             FieldValue::Bool(b) => Some(*b),
             FieldValue::Json(value) => value.as_bool(),
@@ -152,7 +152,7 @@ impl DialogFields {
     }
 
     /// `Int`, or a whole `Number`.
-    pub fn int(&self, key: &str) -> Option<i64> {
+    pub(in crate) fn int(&self, key: &str) -> Option<i64> {
         let whole = |n: f64| (n.fract() == 0.0 && n.abs() < 9.0e15).then_some(n as i64);
         match self.values.get(key)? {
             FieldValue::Int(i) => Some(*i),
@@ -172,7 +172,7 @@ impl DialogFields {
     }
 
     /// `Color` as RGB in 0–1, else `None`.
-    pub fn color(&self, key: &str) -> Option<[f32; 3]> {
+    pub(in crate) fn color(&self, key: &str) -> Option<[f32; 3]> {
         match self.values.get(key)? {
             FieldValue::Color(c) => Some(*c),
             _ => None,
@@ -180,7 +180,7 @@ impl DialogFields {
     }
 
     /// `Point` as `[x, y]`, else `None`.
-    pub fn point(&self, key: &str) -> Option<[f64; 2]> {
+    pub(in crate) fn point(&self, key: &str) -> Option<[f64; 2]> {
         match self.values.get(key)? {
             FieldValue::Point(p) => Some(*p),
             _ => None,
@@ -213,7 +213,7 @@ impl DialogFields {
     }
 
     /// Every `(key, value)` in key order.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &FieldValue)> + '_ {
+    pub(in crate) fn iter(&self) -> impl Iterator<Item = (&str, &FieldValue)> + '_ {
         self.values.iter().map(|(k, v)| (k.as_str(), v))
     }
 
@@ -229,7 +229,7 @@ impl DialogFields {
 
     /// Records the current values as the opening ones. Dialogs call it on open; a host that
     /// changes a value from outside the dialog (a script) does not move the snapshot.
-    pub fn snapshot(&mut self) {
+    pub(in crate) fn snapshot(&mut self) {
         self.opening = self.values.clone();
     }
 
@@ -255,7 +255,7 @@ impl DialogFields {
     /// Keeps only the keys `allowed` names whose value passes `fits`: what a remembered map goes
     /// through before it fills a reopened dialog, so a renamed or retyped parameter starts from
     /// its default.
-    pub fn retain_fitting(&mut self, allowed: &[&str], fits: impl Fn(&str, &FieldValue) -> bool) {
+    pub(in crate) fn retain_fitting(&mut self, allowed: &[&str], fits: impl Fn(&str, &FieldValue) -> bool) {
         self.values.retain(|key, value| allowed.contains(&key.as_str()) && fits(key, value));
     }
 }

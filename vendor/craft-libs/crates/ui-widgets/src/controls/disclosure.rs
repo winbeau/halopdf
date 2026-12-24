@@ -62,11 +62,11 @@ pub enum DropdownArrow {
 #[non_exhaustive]
 pub struct DisclosureGlyph {
     /// The turn, 0 closed to 1 open.
-    pub open: f32,
+    pub(in crate) open: f32,
     /// Which arrow it is.
-    pub form: ArrowForm,
+    pub(in crate) form: ArrowForm,
     /// The dropdown chevron's line width: a field's or picker's arrow is a fine line, a button's a firmer one.
-    pub stroke: StrokeWidth,
+    pub(in crate) stroke: StrokeWidth,
 }
 
 /// The arrow of a field or picker: the fine stroked chevron.
@@ -82,7 +82,7 @@ const UP_DOWN: DisclosureGlyph = DisclosureGlyph { open: 1.0, form: ArrowForm::U
 
 impl DisclosureGlyph {
     /// The disclosure triangle `open` of the way turned.
-    pub const fn new(open: f32) -> Self {
+    pub(in crate) const fn new(open: f32) -> Self {
         DisclosureGlyph { open, form: ArrowForm::Disclosure, stroke: StrokeWidth::Thin }
     }
 

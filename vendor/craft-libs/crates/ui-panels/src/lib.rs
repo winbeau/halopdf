@@ -15,12 +15,42 @@ pub use craft_ui_widgets::registry;
 #[doc(hidden)]
 pub use craft_ui_widgets::story_kit;
 #[doc(hidden)]
-pub use craft_ui_widgets::{__private, __register_command_set, __register_contract, __register_pattern};
-pub use craft_ui_widgets::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
-pub use craft_ui_widgets::{
-    bars, buttons, choice, controls, display, edit, form, graph, layout_components, list, menu, notices, pickers, popover, table, tabs, text,
-    tile_grid, value_drag,
-};
+pub use craft_ui_widgets::__private; /*G8*/
+#[doc(hidden)]
+pub use craft_ui_widgets::__register_command_set; /*G8*/
+#[doc(hidden)]
+pub use craft_ui_widgets::__register_contract; /*G8*/
+#[doc(hidden)]
+pub use craft_ui_widgets::__register_pattern; /*G8*/
+pub use craft_ui_widgets::InstallError; /*G9*/
+pub use craft_ui_widgets::InstallSpec; /*G9*/
+pub use craft_ui_widgets::contract; /*G9*/
+pub use craft_ui_widgets::fonts; /*G9*/
+pub use craft_ui_widgets::install; /*G9*/
+pub use craft_ui_widgets::layout; /*G9*/
+pub use craft_ui_widgets::primitives; /*G9*/
+pub use craft_ui_widgets::runtime; /*G9*/
+pub use craft_ui_widgets::style; /*G9*/
+pub use craft_ui_widgets::words; /*G9*/
+pub use craft_ui_widgets::bars; /*G10*/
+pub use craft_ui_widgets::buttons; /*G10*/
+pub use craft_ui_widgets::choice; /*G10*/
+pub use craft_ui_widgets::controls; /*G10*/
+pub use craft_ui_widgets::display; /*G10*/
+pub use craft_ui_widgets::edit; /*G10*/
+pub use craft_ui_widgets::form; /*G10*/
+pub use craft_ui_widgets::graph; /*G10*/
+pub use craft_ui_widgets::layout_components; /*G10*/
+pub use craft_ui_widgets::list; /*G10*/
+pub use craft_ui_widgets::menu; /*G10*/
+pub use craft_ui_widgets::notices; /*G10*/
+pub use craft_ui_widgets::pickers; /*G10*/
+pub use craft_ui_widgets::popover; /*G10*/
+pub use craft_ui_widgets::table; /*G10*/
+pub use craft_ui_widgets::tabs; /*G10*/
+pub use craft_ui_widgets::text; /*G10*/
+pub use craft_ui_widgets::tile_grid; /*G10*/
+pub use craft_ui_widgets::value_drag; /*G10*/
 
 #[doc(hidden)]
 pub mod canvas_data;
@@ -38,9 +68,9 @@ mod testing_internals;
 pub mod testing {
     pub use craft_ui_widgets::testing::*;
 
-    pub mod internals {
+    pub(in crate) mod internals {
         //! Crate-private logic the trials check without a frame.
-        pub use crate::testing_internals::*;
+        
     }
 
     #[cfg(feature = "suite")]

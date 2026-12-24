@@ -18,7 +18,7 @@ use egui::Ui;
 /// The style of a blocking overlay: the card's surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct BlockingOverlayStyle {
+pub(in crate) struct BlockingOverlayStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -34,7 +34,7 @@ pub struct BlockingOverlayStyle {
 ///   `false`. A Cancel button also shows the card and lets Escape close it.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container)]
-pub struct BlockingOverlay<'a> {
+pub(in crate) struct BlockingOverlay<'a> {
     #[common]
     common: Common,
     #[container]
@@ -94,13 +94,13 @@ impl<'a> BlockingOverlay<'a> {
 
     /// Whether Escape closes the overlay.
     #[must_use]
-    pub fn cancellable(self, on: bool) -> Self {
+    pub(in crate) fn cancellable(self, on: bool) -> Self {
         self.with_overlay(|overlay| overlay.focus = overlay.focus.cancel(if on { CancelRule::Close } else { CancelRule::Ignore }))
     }
 
     /// A spinner and `message` over the body, on the card; the message also names the overlay.
     #[must_use]
-    pub fn message(mut self, message: impl Into<Label>) -> Self {
+    pub(in crate) fn message(mut self, message: impl Into<Label>) -> Self {
         let message = message.into();
         self.props = self.props.header(HeaderRegion::new());
         self.message = Some(message.clone());
@@ -118,7 +118,7 @@ impl<'a> BlockingOverlay<'a> {
 
     /// Saves the open state under `key`.
     #[must_use]
-    pub fn remember(mut self, key: SaveKey) -> Self {
+    pub(in crate) fn remember(mut self, key: SaveKey) -> Self {
         self.props = self.props.save(key);
         self
     }

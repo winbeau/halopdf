@@ -16,31 +16,31 @@ use std::sync::Arc;
 /// The app's root values each frame.
 #[derive(Clone)]
 #[non_exhaustive]
-pub struct RootEnv {
+pub(in crate) struct RootEnv {
     /// The app's `sizes.json`.
-    pub sizes: Arc<AppSizes>,
+    pub(in crate) sizes: Arc<AppSizes>,
     /// The text-size step.
-    pub text_size: TextSize,
+    pub(in crate) text_size: TextSize,
     /// The layout direction.
-    pub direction: Direction,
+    pub(in crate) direction: Direction,
     /// The motion choice; `System` follows the OS where it reports a preference, else full motion.
-    pub motion: MotionChoice,
+    pub(in crate) motion: MotionChoice,
     /// Light, dark, or the OS's mode.
-    pub mode: ModeChoice,
+    pub(in crate) mode: ModeChoice,
     /// Standard, high, or the OS's contrast.
-    pub contrast: ContrastChoice,
+    pub(in crate) contrast: ContrastChoice,
     /// The density preset.
-    pub density: Size,
+    pub(in crate) density: Size,
     /// The interface scale over the native pixels per point.
-    pub scale: Scale,
+    pub(in crate) scale: Scale,
     /// Whether Tab reaches every control.
-    pub tab_all_controls: bool,
+    pub(in crate) tab_all_controls: bool,
     /// Whether a bare Tab toggles the window's chrome in place of moving focus where the key stage's gate allows it.
-    pub tab_toggles_chrome: bool,
+    pub(in crate) tab_toggles_chrome: bool,
     /// Which Tab stops a dialog's Tab order visits.
-    pub dialog_tab: TabReach,
+    pub(in crate) dialog_tab: TabReach,
     /// Whether the canvas surround shows the theme's pattern.
-    pub canvas_pattern: bool,
+    pub(in crate) canvas_pattern: bool,
     /// The theme the tokens resolve from; an id no built-in theme has resolves to the suite default.
     /// Private with `theme_def`, so the two change together.
     pub(super) theme: ThemeId,
@@ -48,13 +48,13 @@ pub struct RootEnv {
     /// Set only with `theme`, by `library_theme`; `theme(id)` clears it.
     pub(super) theme_def: Option<Arc<ThemeDef>>,
     /// Root app values.
-    pub values: AppValues,
+    pub(in crate) values: AppValues,
     /// Today's date in the host's time zone; the runtime reads no wall clock.
-    pub today: Option<CalendarDate>,
+    pub(in crate) today: Option<CalendarDate>,
     /// This frame's wheel speed.
-    pub wheel: WheelSpeed,
+    pub(in crate) wheel: WheelSpeed,
     /// The code pages that decode Alt+numpad codes.
-    pub alt_codes: AltCodePages,
+    pub(in crate) alt_codes: AltCodePages,
 }
 
 impl Default for RootEnv {
@@ -91,24 +91,24 @@ impl RootEnv {
     }
 
     /// A root with every value at its default.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         Self::default()
     }
 
     /// Sets the interface scale.
-    pub fn scale(mut self, scale: Scale) -> Self {
+    pub(in crate) fn scale(mut self, scale: Scale) -> Self {
         self.scale = scale;
         self
     }
 
     /// Sets the layout direction.
-    pub fn direction(mut self, direction: Direction) -> Self {
+    pub(in crate) fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self
     }
 
     /// Sets the motion choice from a motion mode.
-    pub fn motion(mut self, motion: MotionMode) -> Self {
+    pub(in crate) fn motion(mut self, motion: MotionMode) -> Self {
         self.motion = match motion {
             MotionMode::Off => MotionChoice::Off,
             MotionMode::Reduced => MotionChoice::Reduced,
@@ -118,7 +118,7 @@ impl RootEnv {
     }
 
     /// Sets the mode choice.
-    pub fn mode(mut self, mode: impl Into<ModeChoice>) -> Self {
+    pub(in crate) fn mode(mut self, mode: impl Into<ModeChoice>) -> Self {
         self.mode = mode.into();
         self
     }
@@ -130,14 +130,9 @@ impl RootEnv {
     }
 
     /// Sets the theme in place.
-    pub fn set_theme(&mut self, theme: ThemeId) {
+    pub(in crate) fn set_theme(&mut self, theme: ThemeId) {
         self.theme = theme;
         self.theme_def = None;
-    }
-
-    /// The theme the tokens resolve from.
-    pub fn theme_id(&self) -> &ThemeId {
-        &self.theme
     }
 
     /// Sets a library theme: `def` is the theme and its id the root's theme.
@@ -150,7 +145,7 @@ impl RootEnv {
     /// What the choices resolve to on `ctx`'s pass: the one place `System` is replaced by the OS's answer, as
     /// [`system_appearance`](super::system_appearance) reads it. A value the OS reports none for resolves to light,
     /// standard contrast and full motion.
-    pub fn resolved(&self, ctx: &Context) -> ResolvedRoot {
+    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn resolved(&self, ctx: &Context) -> ResolvedRoot {
         self.resolved_for(super::system_appearance(ctx).appearance)
     }
 
@@ -187,13 +182,13 @@ impl RootEnv {
     }
 
     /// Sets the contrast choice.
-    pub fn contrast(mut self, contrast: impl Into<ContrastChoice>) -> Self {
+    pub(in crate) fn contrast(mut self, contrast: impl Into<ContrastChoice>) -> Self {
         self.contrast = contrast.into();
         self
     }
 
     /// Sets the density preset.
-    pub fn density(mut self, density: Size) -> Self {
+    pub(in crate) fn density(mut self, density: Size) -> Self {
         self.density = density;
         self
     }
@@ -204,38 +199,28 @@ impl RootEnv {
         self
     }
 
-    /// The component set the root's values carry.
-    pub fn component_set(&self) -> ComponentSet {
-        self.values.get::<ComponentSet>()
-    }
-
     /// Sets today's date, as the host's clock and time zone give it.
-    pub fn today(mut self, date: CalendarDate) -> Self {
+    pub(in crate) fn today(mut self, date: CalendarDate) -> Self {
         self.today = Some(date);
         self
     }
 
     /// Sets this frame's wheel speed.
-    pub fn wheel_speed(mut self, speed: WheelSpeed) -> Self {
+    pub(in crate) fn wheel_speed(mut self, speed: WheelSpeed) -> Self {
         self.wheel = speed;
         self
     }
 
-    /// Sets the code pages that decode Alt+numpad codes.
-    pub fn alt_code_pages(mut self, pages: AltCodePages) -> Self {
-        self.alt_codes = pages;
-        self
-    }
 }
 
 /// The mode, contrast and motion of a pass, with `System` resolved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ResolvedRoot {
+pub(in crate) struct ResolvedRoot {
     /// Light or dark.
-    pub mode: Mode,
+    pub(in crate) mode: Mode,
     /// Standard or high contrast.
-    pub contrast: Contrast,
+    pub(in crate) contrast: Contrast,
     /// The motion mode, before egui's animation time lowers it.
-    pub motion: MotionMode,
+    pub(in crate) motion: MotionMode,
 }

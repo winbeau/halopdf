@@ -1,21 +1,20 @@
 //! WindowHost, the multi-window driver: window facts, monitors and the pointer of a drag across windows.
 
-use super::hit::{CaptionRegions, HitSink, with_exclusive};
+use super::hit::{CaptionRegions, with_exclusive};
 use super::native::{WindowAction, act};
 use super::placement::placement_of;
 use super::shell::{base_shell, shell_of, window_info};
 use super::spec::frame_of;
 use super::{Record, keep_root_frame, shared};
-use crate::runtime::egui::access::{AccessTree, Declared, NodeKey};
-use crate::runtime::egui::injected::{self, InjectedPointer, Released};
+use crate::runtime::egui::injected::{self, InjectedPointer};
 use crate::runtime::egui::input_filter;
-use crate::runtime::egui::screenshot::{ScreenshotFacts, ScreenshotSlot};
+use crate::runtime::egui::screenshot::ScreenshotSlot;
 use crate::runtime::egui::{pass, screenshot, viewports};
 use crate::runtime::frame::PerViewport;
 use craft_behavior::placement::Placement;
-use craft_behavior::{Monitor, PointerButton};
+use craft_behavior::Monitor;
 use craft_host::target::{Caps, ShellInfo, WindowState};
-use craft_keymap::{Chord, Key, Mods};
+use craft_keymap::{Chord, Key};
 use craft_window::desktop::Desktop;
 use craft_window::policy::{Decision, Frame, LayoutWatch};
 use egui::{Context, Id, Pos2, Rect, Vec2, ViewportId};
@@ -40,7 +39,7 @@ pub struct WindowFacts {
 /// A key equivalent the platform's menu took from the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum KeyEquivalent {
+pub(in crate) enum KeyEquivalent {
     /// The press of `chord`. The platform delivers the key-up itself.
     Press(Chord),
     /// A press and its release of `chord`: a click that stands for the key, so no key-up follows.
@@ -53,7 +52,7 @@ pub enum KeyEquivalent {
 
 /// The multi-window driver of one context.
 #[derive(Clone)]
-pub struct WindowHost {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub struct WindowHost {
     ctx: Context,
 }
 
@@ -69,7 +68,7 @@ impl WindowHost {
     }
 
     /// The shell as the running viewport sees it.
-    pub fn shell(&self) -> ShellInfo {
+    pub(in crate) fn shell(&self) -> ShellInfo {
         shell_of(&self.ctx, pass::current_viewport(&self.ctx))
     }
 
@@ -96,63 +95,16 @@ impl WindowHost {
         viewports::current(&self.ctx).visible
     }
 
-    /// Runs and paints the next pass even while the window is hidden; holds for one frame.
-    pub fn paint_while_hidden(&self) {
-        viewports::paint_while_hidden(&self.ctx, crate::runtime::egui::pass::current_viewport(&self.ctx));
-    }
-
     /// Issues one screenshot of `viewport`: a fresh slot bounded to `max_image_bytes` for its one image, and a pass of
     /// the viewport even while its window is hidden. The bound covers the single retained image; the application
     /// reserves its aggregate budget before asking.
-    pub fn screenshot(&self, viewport: ViewportId, max_image_bytes: usize) -> ScreenshotSlot {
+    pub(in crate) fn screenshot(&self, viewport: ViewportId, max_image_bytes: usize) -> ScreenshotSlot {
         screenshot::issue(&self.ctx, viewport, max_image_bytes)
     }
 
     /// Whether `viewport`'s window is open this pass, measured or not.
-    pub fn is_open(&self, viewport: ViewportId) -> bool {
+    pub(in crate) fn is_open(&self, viewport: ViewportId) -> bool {
         viewports::reported(&self.ctx).iter().any(|(id, _)| *id == viewport)
-    }
-
-    /// What a screenshot of `viewport` measures this pass; `None` when the viewport is not running.
-    pub fn screenshot_facts(&self, viewport: ViewportId) -> Option<ScreenshotFacts> {
-        screenshot::facts(&self.ctx, viewport)
-    }
-
-    /// The viewport's latest settled AccessKit update, a host fact of the window as its screenshot facts are; `None`
-    /// while AccessKit is off.
-    pub fn access_tree(&self, viewport: ViewportId) -> Option<crate::runtime::egui::access::TreeUpdate> {
-        crate::runtime::egui::access::settled_tree(&self.ctx, viewport)
-    }
-
-    /// Queues a pointer move to `at` in `viewport` with `mods` held, delivered on a pass of its own; the modifiers stay
-    /// held after it, and a button held by earlier injected input stays down, so the move drags. With `rest` (seconds)
-    /// the input counts as processed only once the pointer has rested that long. As a window never reports a NaN or
-    /// infinite pointer, a non-finite `at` here and in every `inject_*` below queues nothing; a release there releases
-    /// where the injected pointer is.
-    pub fn inject_move(&self, viewport: ViewportId, at: Pos2, mods: Mods, rest: f64) {
-        injected::inject_move(&self.ctx, viewport, at, mods, rest);
-    }
-
-    /// Queues a move to `at`, then `count` presses and releases of `button` with `mods` held, one pass each. With
-    /// `hold` the last press stays down until [`inject_release`](Self::inject_release). A button egui has no
-    /// counterpart for queues nothing.
-    pub fn inject_click(&self, viewport: ViewportId, at: Pos2, button: PointerButton, count: u32, mods: Mods, hold: bool) {
-        injected::inject_click(&self.ctx, viewport, at, button, count, mods, hold);
-    }
-
-    /// Queues `key` pressed with `mods` held, as the platform reports them, and released unless `hold`.
-    pub fn inject_key(&self, viewport: ViewportId, key: Key, mods: Mods, hold: bool) {
-        injected::inject_key(&self.ctx, viewport, key, mods, hold);
-    }
-
-    /// Queues a move to `at`, then a wheel turn of `delta` points with `mods` held. A non-finite `delta` queues nothing.
-    pub fn inject_wheel(&self, viewport: ViewportId, at: Pos2, delta: Vec2, mods: Mods) {
-        injected::inject_wheel(&self.ctx, viewport, at, delta, mods);
-    }
-
-    /// Queues the release of what `released` names, at `at` or where the injected pointer is.
-    pub fn inject_release(&self, viewport: ViewportId, at: Option<Pos2>, released: Released) {
-        injected::inject_release(&self.ctx, viewport, at, released);
     }
 
     /// Queues one pointer step in `viewport` as a device would send it, one pass per event, with the pen's reading
@@ -178,71 +130,21 @@ impl WindowHost {
         injected::holds(&self.ctx, viewport)
     }
 
-    /// Holds Caps Lock on or off in place of the platform's state; `None` returns to the platform's.
-    pub fn set_caps_lock(&self, on: Option<bool>) {
-        injected::set_caps_lock(&self.ctx, on);
-    }
-
-    /// The Caps Lock state injected input holds, when it holds one.
-    pub fn injected_caps_lock(&self) -> Option<bool> {
-        injected::caps_lock(&self.ctx)
-    }
-
-    /// Whether the running pass's input carries injected input: what it triggers acts for an automation client.
-    pub fn injected_pass(&self) -> bool {
-        injected::in_pass(&self.ctx)
-    }
-
     /// Adds `equivalent` to the next input of `viewport`: a key equivalent the platform's menu took from the window
     /// reaches the application as the key press the user made.
-    pub fn key_equivalent(&self, viewport: ViewportId, equivalent: KeyEquivalent) {
+    pub(in crate) fn key_equivalent(&self, viewport: ViewportId, equivalent: KeyEquivalent) {
         input_filter::add_key_equivalent(&self.ctx, viewport, equivalent);
     }
 
     /// Records whether the platform's menu of `viewport` is open. While it is, the window's next press or Escape is
     /// taken from the input once (it closes the menu); see [`take_menu_close`](Self::take_menu_close).
-    pub fn menu_open(&self, viewport: ViewportId, open: bool) {
+    pub(in crate) fn menu_open(&self, viewport: ViewportId, open: bool) {
         input_filter::set_menu_open(&self.ctx, viewport, open);
     }
 
     /// True once after a press or Escape reached `viewport`'s input: the platform's menu is to close.
-    pub fn take_menu_close(&self, viewport: ViewportId) -> bool {
+    pub(in crate) fn take_menu_close(&self, viewport: ViewportId) -> bool {
         input_filter::take_menu_close(&self.ctx, viewport)
-    }
-
-    /// Queues `text` as typed text.
-    pub fn inject_text(&self, viewport: ViewportId, text: &str) {
-        injected::inject_text(&self.ctx, viewport, text);
-    }
-
-    /// Queues `event` as the platform's input method would deliver it (a preedit or a commit), behind earlier
-    /// injected input.
-    pub fn inject_ime(&self, viewport: ViewportId, event: egui::ImeEvent) {
-        injected::inject_ime(&self.ctx, viewport, event);
-    }
-
-    /// Hovers the files over `at` and, with `drop`, drops them in the following injected step, through the same
-    /// hovered and dropped file input a window's drag session fills.
-    pub fn inject_files(&self, viewport: ViewportId, at: Option<Pos2>, paths: Vec<std::path::PathBuf>, drop: bool) {
-        injected::inject_files(&self.ctx, viewport, at, paths, drop);
-    }
-
-    /// Queues one AccessKit action request (click, focus or context menu) on `node` as one injected step behind
-    /// earlier injected input.
-    pub fn inject_access(&self, viewport: ViewportId, node: NodeKey, action: Declared) {
-        injected::inject_access(&self.ctx, viewport, node, action);
-    }
-
-    /// Turns AccessKit output on, so [`access_tree`](Self::access_tree) and
-    /// [`access_tree_view`](Self::access_tree_view) have each viewport's settled tree from then on.
-    pub fn keep_access_tree(&self) {
-        crate::runtime::egui::access::keep_trees(&self.ctx);
-    }
-
-    /// [`access_tree`](Self::access_tree) as a tree to walk: `None` before the viewport's first pass or while
-    /// AccessKit is off ([`keep_access_tree`](Self::keep_access_tree) turns it on).
-    pub fn access_tree_view(&self, viewport: ViewportId) -> Option<AccessTree> {
-        crate::runtime::egui::access::kept_tree(&self.ctx, viewport)
     }
 
     /// Changes the open root window's frame to `decision`'s and returns true: the window gets the commands
@@ -251,7 +153,7 @@ impl WindowHost {
     /// no command, and the decision in force changes nothing. A change to or from the inset frame cannot reach an open
     /// window: it keeps the current decision and returns false. Call it when the app's decision changes (the user's
     /// title bar setting); between calls the caption layout follows the desktop.
-    pub fn set_root_frame(&self, decision: Decision) -> bool {
+    pub(in crate) fn set_root_frame(&self, decision: Decision) -> bool {
         let (installed, desktop) = shared(&self.ctx, |shared| (shared.root_frame.clone(), shared.desktop.clone()));
         let current = installed.unwrap_or_else(|| frame_in(&self.ctx, ViewportId::ROOT));
         let Some(commands) = craft_window::policy::reframe(&current, &decision.frame) else { return false };
@@ -268,51 +170,6 @@ impl WindowHost {
         true
     }
 
-    /// Withdraws the injected input of `viewport` (the document changed) at its next input hook: a step whose pass
-    /// has not run and the queue behind it; what is dropped counts as withdrawn
-    /// ([`take_injected_withdrawn`](Self::take_injected_withdrawn)). Called from the raw input hook, so every
-    /// request queued before the framework's input hook is dropped with the rest.
-    pub fn withdraw_injected(&self, viewport: ViewportId) {
-        injected::withdraw(&self.ctx, viewport);
-    }
-
-    /// Drops every injected queue and step in flight, and the keys [`inject_hold`](Self::inject_hold) holds; true
-    /// when anything was pending.
-    pub fn cancel_injected(&self) -> bool {
-        injected::cancel(&self.ctx)
-    }
-
-    /// Ends the injection session: the automation connection that fed it is gone. Drops every queue and step in
-    /// flight, queues the release of every button, key and modifier injected input holds (they run on each
-    /// viewport's next pass), and returns Caps Lock to the platform's state.
-    pub fn end_injection(&self) {
-        injected::end(&self.ctx);
-    }
-
-    /// Whether no injected step is queued or awaits its pass: the application may answer its waiters.
-    pub fn injected_idle(&self) -> bool {
-        injected::idle(&self.ctx)
-    }
-
-    /// [`injected_idle`](Self::injected_idle) asked at the end of a pass, after its UI ran: the step the running pass
-    /// carried counts as run, unless egui runs the pass again. Outside a pass it is `injected_idle`.
-    pub fn injected_idle_at_pass_end(&self) -> bool {
-        injected::idle_at_pass_end(&self.ctx)
-    }
-
-    /// Whether an injected step was withdrawn since the last call.
-    pub fn take_injected_withdrawn(&self) -> bool {
-        injected::take_withdrawn(&self.ctx)
-    }
-
-    /// Asks for one pass of `viewport` after `seconds`; a negative time means now, a non-finite one asks for
-    /// nothing. An idle window draws no frames, so a timer that must fire asks for its own.
-    pub fn repaint_in(&self, viewport: ViewportId, seconds: f64) {
-        if seconds.is_finite() {
-            crate::runtime::egui::repaint::request_after(&self.ctx, viewport, seconds);
-        }
-    }
-
     /// Sends `action` to `viewport`; see [`act`].
     pub fn act(&self, viewport: ViewportId, action: WindowAction) -> bool {
         act(&self.ctx, viewport, action)
@@ -322,13 +179,6 @@ impl WindowHost {
     /// started in saw it.
     pub fn desktop_pointer(&self) -> Option<Pos2> {
         shared(&self.ctx, |shared| shared.system_pointer.or(shared.source_pointer))
-    }
-
-    /// The main window's native handle (the Win32 `HWND` value, read through the safe `HasWindowHandle` API), `None` on
-    /// other platforms and where no window is open. A driver dialog takes it as its owner.
-    pub fn main_window_handle(&self) -> Option<std::num::NonZeroIsize> {
-        // The root window's OS window comes from eframe's handle (`route_root`), read through `HasWindowHandle`.
-        PerViewport::<Record>::with(&self.ctx, ViewportId::ROOT, |record| record.native.clone())?.raw_handle()
     }
 
     /// Moves the system pointer to `to` in desktop points; false where the platform cannot.
@@ -346,13 +196,13 @@ impl WindowHost {
 
     /// The window that has the keys: the one the platform reports focused, else the main window. A key the platform
     /// takes from the windows (a native menu's key equivalent) belongs to it.
-    pub fn key_window(&self) -> ViewportId {
+    pub(in crate) fn key_window(&self) -> ViewportId {
         viewports::key_window(&self.ctx)
     }
 
     /// Whether a text field has the keys in [`key_window`](Self::key_window), as its last pass ended: the focused
     /// stop types text, or egui focus is on a text edit the app drew itself.
-    pub fn typing(&self) -> bool {
+    pub(in crate) fn typing(&self) -> bool {
         crate::runtime::focus::typing(&self.ctx, self.key_window())
     }
 
@@ -374,7 +224,7 @@ impl WindowHost {
     /// The monitor `viewport`'s window lies on: the one its top-left corner is on, the rule its scale
     /// ([`WindowFacts::scale`]) falls back to. `None` before the window has reported its rect, or where the platform
     /// lists no monitor under the corner.
-    pub fn monitor_of(&self, viewport: ViewportId) -> Option<Monitor> {
+    pub(in crate) fn monitor_of(&self, viewport: ViewportId) -> Option<Monitor> {
         let facts = PerViewport::<Record>::with(&self.ctx, viewport, |record| record.facts)?;
         monitor_of(&self.ctx, &facts)
     }
@@ -412,7 +262,7 @@ impl WindowHost {
     }
 
     /// The windows under the desktop point `at`, the topmost first (the order of [`Self::viewport_at`]).
-    pub fn viewports_at(&self, at: Pos2) -> Vec<ViewportId> {
+    pub(in crate) fn viewports_at(&self, at: Pos2) -> Vec<ViewportId> {
         let stacking = shared(&self.ctx, |shared| shared.stacking.clone());
         let mut under: Vec<(ViewportId, WindowFacts)> = viewports::reported(&self.ctx)
             .into_iter()
@@ -457,16 +307,8 @@ impl WindowHost {
         with_exclusive(&self.ctx, viewport, |exclusive| exclusive.done.clone())
     }
 
-    /// The hit-test sink of `viewport`'s window, made on the first call. The platform layer calls it once it has put
-    /// its window procedure in place and holds the sink there; from then on the platform answers that window's move,
-    /// resize and caption hits. The window's move and resize parts still register, as the exclusive parts the sink
-    /// reads, and a press on them starts no app move.
-    pub fn install_hit_sink(&self, viewport: ViewportId) -> HitSink {
-        PerViewport::<Record>::with(&self.ctx, viewport, |record| record.sink.get_or_insert_with(|| HitSink::linked(&self.ctx, viewport)).clone())
-    }
-
     /// The desktop pointer in the coordinates of `viewport`, when it lies inside that window.
-    pub fn pointer_in(&self, viewport: ViewportId) -> Option<Pos2> {
+    pub(in crate) fn pointer_in(&self, viewport: ViewportId) -> Option<Pos2> {
         let desktop = self.desktop_pointer()?;
         let inner = PerViewport::<Record>::with(&self.ctx, viewport, |record| record.facts.and_then(|facts| facts.inner))?;
         inner.contains(desktop).then(|| Pos2::ZERO + (desktop - inner.min))

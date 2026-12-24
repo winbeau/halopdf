@@ -26,7 +26,7 @@ impl GroupValues {
     }
 
     /// The theme's colour for `field` under `path`.
-    pub fn color(&self, path: &str, field: &str) -> Option<Rgba> {
+    pub(in crate) fn color(&self, path: &str, field: &str) -> Option<Rgba> {
         self.colors.iter().find(|(p, f, _)| p == path && f == field).map(|(_, _, c)| *c)
     }
 

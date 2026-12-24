@@ -13,7 +13,7 @@ pub struct Scale(pub f32);
 
 impl Scale {
     /// `pixels_per_point` pixels per point.
-    pub const fn new(pixels_per_point: f32) -> Self {
+    pub(in crate) const fn new(pixels_per_point: f32) -> Self {
         Scale(pixels_per_point)
     }
 }
@@ -28,16 +28,16 @@ impl Default for Scale {
 /// [`WheelScope`](super::WheelScope), which says who takes the wheel, not how far it moves.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct WheelSpeed {
+pub(in crate) struct WheelSpeed {
     /// The multiplier for line (notch) scrolling.
-    pub line: f32,
+    pub(in crate) line: f32,
     /// The multiplier for point (touchpad) scrolling.
-    pub point: f32,
+    pub(in crate) point: f32,
 }
 
 impl WheelSpeed {
     /// The multipliers for line (notch) and point (touchpad) scrolling.
-    pub const fn new(line: f32, point: f32) -> Self {
+    pub(in crate) const fn new(line: f32, point: f32) -> Self {
         WheelSpeed { line, point }
     }
 }
@@ -51,18 +51,11 @@ impl Default for WheelSpeed {
 /// Code pages that decode Alt+numpad codes; the app sets them from the system locale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct AltCodePages {
+pub(in crate) struct AltCodePages {
     /// The ANSI code page, for codes typed with a leading zero.
-    pub ansi: u16,
+    pub(in crate) ansi: u16,
     /// The OEM code page, for codes typed without one.
-    pub oem: u16,
-}
-
-impl AltCodePages {
-    /// The ANSI and OEM code pages.
-    pub const fn new(ansi: u16, oem: u16) -> Self {
-        AltCodePages { ansi, oem }
-    }
+    pub(in crate) oem: u16,
 }
 
 impl Default for AltCodePages {
@@ -76,14 +69,14 @@ impl Default for AltCodePages {
 #[non_exhaustive]
 pub struct MotionPolicy {
     /// The level animations run at.
-    pub mode: MotionMode,
+    pub(in crate) mode: MotionMode,
     /// The durations and curves of the theme's motions; reduced motion keeps them.
-    pub tokens: MotionTokens,
+    pub(in crate) tokens: MotionTokens,
 }
 
 impl MotionPolicy {
     /// The policy that runs animations at `mode` with `tokens`.
-    pub const fn new(mode: MotionMode, tokens: MotionTokens) -> Self {
+    pub(in crate) const fn new(mode: MotionMode, tokens: MotionTokens) -> Self {
         Self { mode, tokens }
     }
 }
@@ -91,11 +84,11 @@ impl MotionPolicy {
 /// The id of an arena, carried in `Env.arena`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct ArenaId(pub Id);
+pub(in crate) struct ArenaId(pub(in crate) Id);
 
 impl ArenaId {
     /// The arena whose id is `id`.
-    pub const fn new(id: Id) -> Self {
+    pub(in crate) const fn new(id: Id) -> Self {
         ArenaId(id)
     }
 }

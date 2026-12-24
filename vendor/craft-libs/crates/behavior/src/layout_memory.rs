@@ -25,18 +25,18 @@ pub fn measured_change_asks_for_discard(recorded: Option<Vec2>, real: Vec2, chan
 #[non_exhaustive]
 pub struct SizeTween {
     /// The size at `start`.
-    pub from: Vec2,
+    pub(in crate) from: Vec2,
     /// The size at `start + duration` and after.
-    pub to: Vec2,
+    pub(in crate) to: Vec2,
     /// The clock reading, in seconds, when the tween began.
-    pub start: f64,
+    pub(in crate) start: f64,
     /// How long it runs, in seconds.
-    pub duration: f64,
+    pub(in crate) duration: f64,
 }
 
 impl SizeTween {
     /// A tween from `from` to `to` that begins at `start` and runs for `duration`.
-    pub const fn new(from: Vec2, to: Vec2, start: f64, duration: f64) -> Self {
+    pub(in crate) const fn new(from: Vec2, to: Vec2, start: f64, duration: f64) -> Self {
         SizeTween { from, to, start, duration }
     }
 
@@ -49,8 +49,4 @@ impl SizeTween {
         self.from + (self.to - self.from) * (t * t * (3.0 - 2.0 * t))
     }
 
-    /// Whether the tween has reached its end at `now`.
-    pub fn is_done(&self, now: f64) -> bool {
-        now >= self.start + self.duration
-    }
 }

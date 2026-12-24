@@ -56,14 +56,14 @@ pub struct CommandDef {
     pub label: String,
     /// Menu paths, the main one first; used by search and import.
     #[serde(default)]
-    pub paths: Vec<Vec<String>>,
+    pub(in crate) paths: Vec<Vec<String>>,
     /// Paths only import matching reads: where foreign sets file the command and the app's menus
     /// do not, such as `["Tools", label]` for a tool. They make no areas or groups in the dialog.
     #[serde(default)]
-    pub import_paths: Vec<Vec<String>>,
+    pub(in crate) import_paths: Vec<Vec<String>>,
     /// Other names: labels in other UI languages, older names.
     #[serde(default)]
-    pub aliases: Vec<String>,
+    pub(in crate) aliases: Vec<String>,
     /// Home scope.
     pub scope: Scope,
     #[serde(default)]
@@ -72,7 +72,7 @@ pub struct CommandDef {
     /// Alt added to one of the command's chords runs it as its last-settings variant
     /// ([`Hit::alt_variant`](crate::Hit::alt_variant)), unless a binding owns the Alt chord.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub has_alt_variant: bool,
+    pub(in crate) has_alt_variant: bool,
     #[serde(default)]
     /// The bindings the command has before the user changes any.
     pub defaults: Vec<Binding>,
@@ -117,17 +117,10 @@ impl CommandDef {
     /// Marks the command as showing and hiding something (a panel, guides, rulers): kind
     /// [`CommandKind::Toggle`]. Import matching reads a foreign name without a leading `Show`,
     /// `Hide` or `Show/Hide` only for such commands.
-    pub fn toggle(mut self) -> CommandDef {
+    pub(in crate) fn toggle(mut self) -> CommandDef {
         if self.kind == CommandKind::Command {
             self.kind = CommandKind::Toggle;
         }
-        self
-    }
-
-    /// Opts the command in to the Alt variant ([`CommandDef::has_alt_variant`]): Photoshop opens an
-    /// adjustment at its last settings on its key with Alt added.
-    pub fn with_alt_variant(mut self) -> CommandDef {
-        self.has_alt_variant = true;
         self
     }
 
@@ -144,14 +137,8 @@ impl CommandDef {
     }
 
     /// Adds a menu path; the first one added is the main path.
-    pub fn with_path(mut self, path: Vec<String>) -> CommandDef {
+    pub(in crate) fn with_path(mut self, path: Vec<String>) -> CommandDef {
         self.paths.push(path);
-        self
-    }
-
-    /// Adds a path only import matching reads ([`CommandDef::import_paths`]).
-    pub fn with_import_path(mut self, path: Vec<String>) -> CommandDef {
-        self.import_paths.push(path);
         self
     }
 
@@ -181,7 +168,7 @@ pub enum TypingRule {
 
 impl TypingRule {
     /// Whether `chord` may fire while typing on `platform`.
-    pub fn fires(self, chord: &Chord, platform: Platform) -> bool {
+    pub(in crate) fn fires(self, chord: &Chord, platform: Platform) -> bool {
         if text_editing_chords(platform).contains(&chord.effective(platform)) {
             return false;
         }

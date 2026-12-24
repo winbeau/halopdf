@@ -52,9 +52,9 @@ pub struct BreadcrumbBarStyle {
 #[non_exhaustive]
 pub struct BreadcrumbOutput<K> {
     /// The bar's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The crumb opened this pass. The last crumb, where the user is, never reports.
-    pub picked: Option<K>,
+    pub(in crate) picked: Option<K>,
 }
 
 impl<K> Outcome for BreadcrumbOutput<K> {

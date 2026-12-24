@@ -45,7 +45,7 @@ impl EnvView<'_> {
     }
 
     /// [`Env::collator`] for the env a component's context reads.
-    pub fn collator(&self) -> Arc<Collator> {
+    pub(in crate) fn collator(&self) -> Arc<Collator> {
         self.scoped.language_collator()
     }
 }

@@ -106,7 +106,7 @@ pub struct Slider<'a> {
 /// The shape of a slider's thumb.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum SliderThumb {
+pub(in crate) enum SliderThumb {
     /// A knob on the track.
     #[default]
     Round,
@@ -117,7 +117,7 @@ pub enum SliderThumb {
 
 impl<'a> Slider<'a> {
     /// The thumb: a drag on it moves the value.
-    pub const THUMB: PartKey = PartKey::new("thumb");
+    pub(in crate) const THUMB: PartKey = PartKey::new("thumb");
 
     /// A slider of `value` over `range`.
     pub fn new(value: Bind<'a, f64>, range: RangeInclusive<f64>) -> Self {
@@ -140,28 +140,21 @@ impl<'a> Slider<'a> {
 
     /// Values the thumb snaps to when a drag or a press brings it near, drawn as marks under the track. A mark outside
     /// the range is ignored. Keys and the wheel use the step only, so with a step the marks should lie on it.
-    pub fn marks(mut self, marks: &[f64]) -> Self {
+    pub(in crate) fn marks(mut self, marks: &[f64]) -> Self {
         self.marks.set(marks);
         self
     }
 
     /// `count + 1` evenly spaced ticks under the track, none for 0. The thumb does not snap to them.
-    pub fn ticks(mut self, count: usize) -> Self {
+    pub(in crate) fn ticks(mut self, count: usize) -> Self {
         self.marks.ticks = count;
-        self
-    }
-
-    /// [`Slider::marks`] at the values, each with a caption centred under its mark and kept inside the slider. The
-    /// slider is taller by one caption line. The captions are drawing only: assistive technology gets the value.
-    pub fn marks_labelled<L: Into<Label>>(mut self, marks: impl IntoIterator<Item = (f64, L)>) -> Self {
-        self.marks.set_labelled(marks);
         self
     }
 
     /// The kept part of the range, `kept`: a trimmed clip's In and Out on a seek track. Each end is a
     /// line across the track, a thumb high, in the warning colour; the thumb does not snap to them. An end outside
     /// the range is not drawn.
-    pub fn trim(mut self, kept: std::ops::RangeInclusive<f64>) -> Self {
+    pub(in crate) fn trim(mut self, kept: std::ops::RangeInclusive<f64>) -> Self {
         self.trim = Some((*kept.start(), *kept.end()));
         self
     }

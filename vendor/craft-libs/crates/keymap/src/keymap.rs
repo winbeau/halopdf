@@ -12,30 +12,34 @@ use crate::command::{CommandRef, MAX_KEY};
 use crate::scope::{Active, Scope, ScopeKind, Scopes};
 
 pub use overrides::Overrides;
-pub use overrides::list as overrides_list;
+pub(in crate) use overrides::list as overrides_list;
 
 /// Most commands a catalog or an [`Overrides`] holds.
-pub const MAX_COMMANDS: usize = 4096;
+pub(in crate) const MAX_COMMANDS: usize = 4096;
 /// Most bindings per command.
-pub const MAX_BINDINGS: usize = 16;
+pub(in crate) const MAX_BINDINGS: usize = 16;
 /// Longest binding text, in bytes.
-pub const MAX_BINDING_TEXT: usize = 128;
+pub(in crate) const MAX_BINDING_TEXT: usize = 128;
 /// Most entries [`Keymap::conflicts`] returns.
-pub const MAX_CONFLICTS: usize = 4096;
+pub(in crate) const MAX_CONFLICTS: usize = 4096;
 
 mod binding;
 mod command;
 
-pub use binding::{Binding, BindingError};
-pub use command::{CommandDef, CommandKind, ModalRule, TypingRule};
+pub use binding::Binding; /*G0*/
+pub use binding::BindingError; /*G0*/
+pub use command::CommandDef; /*G1*/
+pub use command::CommandKind; /*G1*/
+pub use command::ModalRule; /*G1*/
+pub use command::TypingRule; /*G1*/
 
 mod editing;
-pub use editing::text_editing_chords;
+pub(in crate) use editing::text_editing_chords;
 
 /// What a key press runs.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum Lookup {
+pub(in crate) enum Lookup {
     /// No binding matches.
     None,
     /// Run this command.
@@ -69,9 +73,9 @@ pub enum Policy {
 #[serde(rename_all = "camelCase")]
 pub struct Holder {
     /// The command holding the binding.
-    pub command: CommandRef,
+    pub(in crate) command: CommandRef,
     /// The binding it holds.
-    pub binding: Binding,
+    pub(in crate) binding: Binding,
 }
 
 /// The result of an assignment.
@@ -80,9 +84,9 @@ pub struct Holder {
 #[non_exhaustive]
 pub struct Assigned {
     /// Bindings removed from other commands ([`Policy::Steal`]).
-    pub taken_from: Vec<Holder>,
+    pub(in crate) taken_from: Vec<Holder>,
     /// Bindings of other commands that now clash ([`Policy::Keep`]).
-    pub clashes: Vec<Holder>,
+    pub(in crate) clashes: Vec<Holder>,
 }
 
 /// Why an assignment was refused.
@@ -123,7 +127,7 @@ impl std::error::Error for AssignError {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum DropReason {
+pub(in crate) enum DropReason {
     /// The overrides key is longer than [`MAX_KEY`].
     KeyTooLong,
     /// The value is not a list of texts.
@@ -140,7 +144,7 @@ pub enum DropReason {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum Problem {
+pub(in crate) enum Problem {
     /// No command in the catalog has this key; the entry is kept.
     UnknownCommand {
         /// The overrides key.
@@ -192,7 +196,7 @@ pub enum Problem {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub enum ConflictKind {
+pub(in crate) enum ConflictKind {
     /// Only one of the two can run.
     Clash,
     /// Both work: the nearer scope runs where it applies, the other elsewhere.
@@ -211,9 +215,9 @@ pub struct Conflict {
     /// The second command and its binding.
     pub b: (CommandRef, Binding),
     /// How the two relate.
-    pub kind: ConflictKind,
+    pub(in crate) kind: ConflictKind,
     /// Both bindings are defaults.
-    pub in_defaults: bool,
+    pub(in crate) in_defaults: bool,
 }
 
 /// A binding with its scope resolved.
@@ -311,20 +315,6 @@ impl Keymap {
         self
     }
 
-    /// Chords that cannot be assigned or bound, e.g. [`reserved::system`](crate::reserved::system).
-    /// Without this call the keymap reserves no chord.
-    pub fn with_reserved(mut self, chords: Vec<Chord>) -> Keymap {
-        self.reserved = chords;
-        self.reload();
-        self
-    }
-
-    /// Loads `overrides` ([`Keymap::set_overrides`]).
-    pub fn with_overrides(mut self, overrides: Overrides) -> Keymap {
-        self.set_overrides(overrides);
-        self
-    }
-
     /// Replaces the user's overrides and rebuilds the bindings.
     pub fn set_overrides(&mut self, overrides: Overrides) {
         self.overrides = overrides;
@@ -332,22 +322,22 @@ impl Keymap {
     }
 
     /// The user's overrides.
-    pub fn overrides(&self) -> &Overrides {
+    pub(in crate) fn overrides(&self) -> &Overrides {
         &self.overrides
     }
 
     /// The platform the keymap was built for.
-    pub fn platform(&self) -> Platform {
+    pub(in crate) fn platform(&self) -> Platform {
         self.platform
     }
 
     /// The scope registry.
-    pub fn scopes(&self) -> &Scopes {
+    pub(in crate) fn scopes(&self) -> &Scopes {
         &self.scopes
     }
 
     /// The rule for presses while a text field is being typed in.
-    pub fn typing_rule(&self) -> TypingRule {
+    pub(in crate) fn typing_rule(&self) -> TypingRule {
         self.typing
     }
 
@@ -357,7 +347,7 @@ impl Keymap {
     }
 
     /// The catalog entry of `command`, if it is in the catalog.
-    pub fn bindable(&self, command: &CommandRef) -> Option<&CommandDef> {
+    pub(in crate) fn bindable(&self, command: &CommandRef) -> Option<&CommandDef> {
         self.find(command).map(|i| &self.catalog[i])
     }
 
@@ -367,35 +357,35 @@ impl Keymap {
     }
 
     /// The default bindings of a command; empty for an unknown one.
-    pub fn default_bindings(&self, command: &CommandRef) -> Vec<Binding> {
+    pub(in crate) fn default_bindings(&self, command: &CommandRef) -> Vec<Binding> {
         self.find(command).map(|i| self.defaults[i].iter().map(|b| self.public(i, b)).collect()).unwrap_or_default()
     }
 
     /// Whether `chord` is reserved, as `platform` sees chords.
-    pub fn is_reserved(&self, chord: &Chord) -> bool {
+    pub(in crate) fn is_reserved(&self, chord: &Chord) -> bool {
         let c = chord.effective(self.platform);
         self.reserved.iter().any(|r| r.effective(self.platform) == c)
     }
 
     /// Whether bindings may use `scope`: the application, a scope registered in [`Scopes`], or a
     /// home or default scope of the catalog.
-    pub fn knows_scope(&self, scope: &Scope) -> bool {
+    pub(in crate) fn knows_scope(&self, scope: &Scope) -> bool {
         scope.is_app() || self.scopes.knows(scope) || self.catalog_scopes.contains(scope)
     }
 
     /// The command `chord` (pressed twice when `double`) runs with `active` focus.
-    pub fn lookup(&self, chord: &Chord, double: bool, active: &Active) -> Lookup {
+    pub(in crate) fn lookup(&self, chord: &Chord, double: bool, active: &Active) -> Lookup {
         self.lookup_nested(chord, double, active, &[])
     }
 
     /// [`lookup`](Self::lookup) with the panels around the focused one in `outer` ([`Scopes::rank_nested`]).
-    pub fn lookup_nested(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str]) -> Lookup {
+    pub(in crate) fn lookup_nested(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str]) -> Lookup {
         self.lookup_where(chord, double, active, outer, &|_| true)
     }
 
     /// [`lookup_nested`](Self::lookup_nested) among the commands `accept` takes: the bindings of a command it refuses
     /// (one disabled where the press lands) are passed over, so the chord's next binding, in an outer scope, runs.
-    pub fn lookup_where(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str], accept: &dyn Fn(&CommandRef) -> bool) -> Lookup {
+    pub(in crate) fn lookup_where(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str], accept: &dyn Fn(&CommandRef) -> bool) -> Lookup {
         let command = |i: usize| self.catalog[i].command.clone();
         match self.winners(Trigger { chord: chord.effective(self.platform), double }, active, outer, accept) {
             Winners::None => Lookup::None,
@@ -447,13 +437,6 @@ impl Keymap {
     /// shadowed or the command has none. Read from a table the keymap builds when its bindings change.
     pub fn shown_chord(&self, command: &CommandRef) -> Option<Chord> {
         self.find(command).and_then(|i| self.shown[i])
-    }
-
-    /// How many times the keymap worked out the chords it shows ([`shown_chord`](Self::shown_chord)): once when it is
-    /// built and once per change to its bindings, never per call.
-    #[doc(hidden)]
-    pub fn shown_builds(&self) -> u64 {
-        self.shown_builds
     }
 
     /// [`shown_chord`](Self::shown_chord) of the command at catalog position `i`, from the bindings.
@@ -521,7 +504,7 @@ impl Keymap {
     }
 
     /// Replaces all bindings of a command.
-    pub fn set_bindings(&mut self, command: &CommandRef, bindings: Vec<Binding>, policy: Policy) -> Result<Assigned, AssignError> {
+    pub(in crate) fn set_bindings(&mut self, command: &CommandRef, bindings: Vec<Binding>, policy: Policy) -> Result<Assigned, AssignError> {
         let i = self.find(command).ok_or(AssignError::UnknownCommand)?;
         if bindings.len() > MAX_BINDINGS {
             return Err(AssignError::TooMany);
@@ -545,7 +528,7 @@ impl Keymap {
 
     /// Leaves a command without shortcuts, in every scope. `false` for an unknown command, or when
     /// the overrides are full as for [`Keymap::remove`].
-    pub fn clear(&mut self, command: &CommandRef) -> bool {
+    pub(in crate) fn clear(&mut self, command: &CommandRef) -> bool {
         let Some(i) = self.find(command) else { return false };
         self.commit(vec![(i, Vec::new())]).is_ok()
     }
@@ -560,7 +543,7 @@ impl Keymap {
     }
 
     /// Every command gets its defaults; unknown entries go too.
-    pub fn reset_all(&mut self) {
+    pub(in crate) fn reset_all(&mut self) {
         self.overrides.clear();
         self.reload();
     }
@@ -574,7 +557,7 @@ impl Keymap {
     /// chord's holders grouped by scope and tool group, group by group in the order each group
     /// first appears in the catalog; the kept pairs are still returned in chord order, then
     /// catalog order.
-    pub fn conflicts(&self) -> Vec<Conflict> {
+    pub(in crate) fn conflicts(&self) -> Vec<Conflict> {
         let mut chords: Vec<(&Trigger, &BTreeSet<(usize, usize)>)> = self.by_trigger.iter().filter(|(_, h)| h.len() > 1).collect();
         chords.sort_by_key(|(t, _)| **t);
         let mut out = Vec::new();
@@ -614,7 +597,7 @@ impl Keymap {
 
     /// What is wrong with the stored overrides: load notes, unknown commands, texts that do not
     /// parse, reserved chords, unknown scopes, duplicate entries.
-    pub fn problems(&self) -> Vec<Problem> {
+    pub(in crate) fn problems(&self) -> Vec<Problem> {
         let mut out = self.overrides.load_notes().to_vec();
         for (key, texts) in self.overrides.iter() {
             let Some(i) = self.resolve_key(key) else {
@@ -661,7 +644,7 @@ impl Keymap {
 
     /// Whether both commands of `conflict` have its chord among their defaults, so they share it by
     /// design and `Keymap::clashing` leaves them out.
-    pub fn twins_in(&self, conflict: &Conflict) -> bool {
+    pub(in crate) fn twins_in(&self, conflict: &Conflict) -> bool {
         let (Some(i), Some(j)) = (self.find(&conflict.a.0), self.find(&conflict.b.0)) else { return false };
         self.twins(i, j, conflict.chord)
     }

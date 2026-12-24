@@ -49,7 +49,7 @@ const CHECKS: ColumnKey = ColumnKey::new("check");
 /// Which keys rate the selected tiles.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum RatingKeys {
+pub(in crate) enum RatingKeys {
     /// No key rates.
     #[default]
     None,
@@ -128,9 +128,9 @@ pub enum GridEvent<K> {
 #[must_use = "the host applies the grid's events"]
 pub struct TileGridOutput<K> {
     /// The collection's response and events.
-    pub response: CollectionResponse<K, TilePartEvent>,
+    pub(in crate) response: CollectionResponse<K, TilePartEvent>,
     /// The grid's own events, in the order they happened.
-    pub events: Vec<GridEvent<K>>,
+    pub(in crate) events: Vec<GridEvent<K>>,
 }
 
 impl<K> Outcome for TileGridOutput<K> {
@@ -421,14 +421,6 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
         bind.reborrow().apply(&EditEvent::set(Mixed::Same(before), after, label.clone(), None));
     }
 
-    /// Which keys rate the selected tiles. Digit keys reach the grid as digits only while this is on.
-    #[must_use]
-    pub fn rating_keys(mut self, keys: RatingKeys) -> Self {
-        self.rating_keys = keys;
-        self.items = self.items.digit_keys(keys == RatingKeys::Digits);
-        self
-    }
-
     /// Tiles show a check box (`Tile::check`) and Space toggles the lead tile's check. A toggle of a check reports
     /// `CollectionEvent::Item` with `TilePartEvent::Check`, as a click on the check box does.
     #[must_use]
@@ -458,7 +450,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
 
     /// Takes the drops of `kind` from drags that did not start in the grid; kinds given earlier come first.
     #[must_use]
-    pub fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
+    pub(in crate) fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
         self.drops.push(kind);
         self
     }

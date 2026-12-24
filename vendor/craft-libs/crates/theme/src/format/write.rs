@@ -28,7 +28,7 @@ const TOP_ORDER: [&str; 14] = [
 /// The file as pretty-printed JSON ending in a newline. Known values come from `file.theme`;
 /// unknown keys come from the file that was parsed. Keys are sorted below the top level. Fails
 /// with [`ThemeDef::validate`]'s errors, so the text always parses.
-pub fn write(file: &ThemeFile) -> Result<String, FormatErrors> {
+pub(in crate) fn write(file: &ThemeFile) -> Result<String, FormatErrors> {
     file.theme.validate()?;
     let mut raw = file.raw.clone();
     update(&mut raw, &file.theme);
@@ -340,13 +340,3 @@ pub(super) fn emit(v: &Value, depth: usize, top: Option<&[&str]>, out: &mut Stri
     }
 }
 
-/// Sets the value at `path` below `dst`, replacing anything that is not an object on the way.
-pub(super) fn set_path(dst: &mut Map<String, Value>, path: &[&str], value: Value) {
-    match path {
-        [] => {}
-        [key] => {
-            dst.insert((*key).to_owned(), value);
-        }
-        [key, rest @ ..] => with_object(dst, key, |o| set_path(o, rest, value)),
-    }
-}

@@ -1,7 +1,7 @@
 //! Word sets that more than one family reads.
 
 pub mod common;
-pub mod header;
+pub(in crate) mod header;
 
 pub use common::CommonWords;
-pub use header::HeaderWords;
+pub(in crate) use header::HeaderWords;

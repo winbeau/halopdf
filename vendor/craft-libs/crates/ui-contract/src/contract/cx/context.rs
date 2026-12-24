@@ -90,7 +90,7 @@ pub struct CxCore<'a> {
     /// The rect minus padding, mirrored for right-to-left.
     pub content_rect: Rect,
     /// The rect intersected with the clip rect.
-    pub visible: Rect,
+    pub(in crate) visible: Rect,
     /// Start and end geometry of the rect.
     pub flow: Flow,
     /// The root widget's response.
@@ -231,11 +231,6 @@ pub struct CxCore<'a> {
 }
 
 impl<C: Component> Cx<'_, C> {
-    /// The part a reset aimed at, when it declared `own_reset`; `update` proposes the value with that part at its
-    /// default. Reads `None` when the reset was the whole binding's, which step 9 applied.
-    pub fn reset_part(&self) -> Option<PartRef> {
-        self.core.reset_part
-    }
 
     /// Lays document `text` out `text.wrap` wide: the call `ContentPainterCx::layout` and `MeasureCx::layout_doc`
     /// make, so `update` finds a character at a point in the galley that `paint` draws.
@@ -418,9 +413,9 @@ impl<C: Component> StageAccess for Cx<'_, C> {
 /// the side label the child is the control of (`FieldLayout::Inside`).
 #[derive(Clone)]
 pub(crate) struct Under {
-    pub enabled: bool,
-    pub size: craft_theme::ControlSize,
-    pub inside: Option<std::sync::Arc<crate::contract::InsideLabel>>,
+    pub(in crate) enabled: bool,
+    pub(in crate) size: craft_theme::ControlSize,
+    pub(in crate) inside: Option<std::sync::Arc<crate::contract::InsideLabel>>,
 }
 
 impl Under {

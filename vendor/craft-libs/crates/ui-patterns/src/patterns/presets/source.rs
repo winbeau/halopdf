@@ -11,14 +11,14 @@ use std::sync::Arc;
 
 /// Whether a drag of presets may drop at a place: the inputs, the drag, the preset under the pointer and the insert
 /// position.
-pub type AcceptsFn<I, K> = fn(&I, &ListDrag<K>, Option<&K>, usize) -> bool;
+pub(in crate) type AcceptsFn<I, K> = fn(&I, &ListDrag<K>, Option<&K>, usize) -> bool;
 
 /// The host's thumbnail painter: the inputs, the painter, the thumbnail's rect and the row.
-pub type ThumbFn<I, K> = fn(&I, &ContentPainterCx, Rect, ThumbInfo<'_, K>);
+pub(in crate) type ThumbFn<I, K> = fn(&I, &ContentPainterCx, Rect, ThumbInfo<'_, K>);
 
 /// The `fn`s of a [`PresetSource`]: how the rows are built from the inputs `I`, and what the host answers for a row.
 /// Each is a `fn`, which captures nothing, so the inputs are all a row can depend on.
-pub struct PresetFns<I, K> {
+pub(in crate) struct PresetFns<I, K> {
     rows: fn(&I, &Env) -> Vec<PresetRow<K>>,
     can_rename: Option<fn(&I, &K) -> bool>,
     can_delete: Option<fn(&I, &K) -> bool>,
@@ -37,7 +37,7 @@ impl<I, K> Copy for PresetFns<I, K> {}
 
 impl<I, K> PresetFns<I, K> {
     /// Rows built by `rows`; every row may be renamed, deleted and moved, each preset paints its own `preview`.
-    pub fn new(rows: fn(&I, &Env) -> Vec<PresetRow<K>>) -> Self {
+    pub(in crate) fn new(rows: fn(&I, &Env) -> Vec<PresetRow<K>>) -> Self {
         PresetFns { rows, can_rename: None, can_delete: None, can_move: None, accepts: None, thumb: None }
     }
 
@@ -52,13 +52,6 @@ impl<I, K> PresetFns<I, K> {
     #[must_use]
     pub fn can_delete(mut self, test: fn(&I, &K) -> bool) -> Self {
         self.can_delete = Some(test);
-        self
-    }
-
-    /// Which presets the row menu's Move to may move.
-    #[must_use]
-    pub fn can_move(mut self, test: fn(&I, &K) -> bool) -> Self {
-        self.can_move = Some(test);
         self
     }
 
@@ -96,11 +89,11 @@ impl<I, K> PresetFns<I, K> {
 ///
 /// The rows are built once for each key of the inputs and the scope's words, number format and units, and kept
 /// (`runtime::derived`): every reader of the same source in a pass shares them.
-pub struct PresetSource<'a, K>(Box<dyn Source<K> + Send + 'a>);
+pub(in crate) struct PresetSource<'a, K>(Box<dyn Source<K> + Send + 'a>);
 
 impl<'a, K: Clone + PartialEq + Send + Sync + 'static> PresetSource<'a, K> {
     /// The presets `fns` builds from `inputs`.
-    pub fn new<I: MemoProps + Send + 'a>(inputs: I, fns: PresetFns<I, K>) -> Self {
+    pub(in crate) fn new<I: MemoProps + Send + 'a>(inputs: I, fns: PresetFns<I, K>) -> Self {
         PresetSource(Box::new(WithInputs { inputs, fns }))
     }
 
@@ -125,18 +118,13 @@ impl<'a, K: Clone + PartialEq + Send + Sync + 'static> PresetSource<'a, K> {
     }
 
     /// Whether the preset `key` may be moved to another group.
-    pub fn can_move(&self, key: &K) -> bool {
+    pub(in crate) fn can_move(&self, key: &K) -> bool {
         self.0.can_move(key)
     }
 
     /// Whether a reorder landing passes the host's test.
     pub fn accepts(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool {
         self.0.accepts(drag, over, insert)
-    }
-
-    /// Whether the host paints thumbnails itself.
-    pub fn paints_thumbs(&self) -> bool {
-        self.0.paints_thumbs()
     }
 
     /// Paints a thumbnail with the host's painter; `false` when it has none, and the row's `preview` paints.

@@ -12,24 +12,24 @@ pub struct Rgba(pub [u8; 4]);
 
 /// A colour in OKLab: lightness `l` in 0..=1, opponent axes `a` (green-red) and `b` (blue-yellow).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Oklab {
+pub(in crate) struct Oklab {
     /// Perceptual lightness, 0 (black) to 1 (white).
-    pub l: f64,
+    pub(in crate) l: f64,
     /// Green-red axis.
-    pub a: f64,
+    pub(in crate) a: f64,
     /// Blue-yellow axis.
-    pub b: f64,
+    pub(in crate) b: f64,
 }
 
 /// A colour in OKLCH: OKLab in polar form. Used for building ramps and moving lightness.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Oklch {
+pub(in crate) struct Oklch {
     /// Perceptual lightness, 0 (black) to 1 (white).
-    pub l: f64,
+    pub(in crate) l: f64,
     /// Chroma, 0 for greys; sRGB tops out near 0.32.
-    pub c: f64,
+    pub(in crate) c: f64,
     /// Hue angle in degrees, 0..360.
-    pub h: f64,
+    pub(in crate) h: f64,
 }
 
 /// Linear-light sRGB, each channel 0..=1 when in gamut.
@@ -45,13 +45,13 @@ const GAMUT_EPS: f64 = 1e-6;
 /// channels of a tinted colour round to their next 8-bit value, so a residual tint becomes a step
 /// in one channel. Every 8-bit colour that is not a grey has a chroma above 0.001 (`#feffff`
 /// has the least), the resolution of a picker's chroma field.
-pub const ACHROMATIC: f64 = 1e-6;
+pub(in crate) const ACHROMATIC: f64 = 1e-6;
 
 impl Rgba {
     /// Opaque black.
-    pub const BLACK: Rgba = Rgba::rgb(0, 0, 0);
+    pub(in crate) const BLACK: Rgba = Rgba::rgb(0, 0, 0);
     /// Opaque white.
-    pub const WHITE: Rgba = Rgba::rgb(255, 255, 255);
+    pub(in crate) const WHITE: Rgba = Rgba::rgb(255, 255, 255);
     /// Fully transparent.
     pub const TRANSPARENT: Rgba = Rgba([0, 0, 0, 0]);
 
@@ -61,7 +61,7 @@ impl Rgba {
     }
 
     /// Parses `#RRGGBB` or `#RRGGBBAA` (case-insensitive, `#` required).
-    pub fn from_hex(s: &str) -> Option<Rgba> {
+    pub(in crate) fn from_hex(s: &str) -> Option<Rgba> {
         let digits = s.strip_prefix('#')?;
         if !digits.is_ascii() || !(digits.len() == 6 || digits.len() == 8) {
             return None;
@@ -74,7 +74,7 @@ impl Rgba {
     }
 
     /// Lowercase `#rrggbb`, or `#rrggbbaa` when not opaque.
-    pub fn to_hex(self) -> String {
+    pub(in crate) fn to_hex(self) -> String {
         let [r, g, b, a] = self.0;
         if a == 255 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("#{r:02x}{g:02x}{b:02x}{a:02x}") }
     }
@@ -85,17 +85,17 @@ impl Rgba {
     }
 
     /// Linear-light channels (alpha ignored).
-    pub fn to_linear(self) -> [f64; 3] {
+    pub(in crate) fn to_linear(self) -> [f64; 3] {
         [srgb_to_linear(self.0[0]), srgb_to_linear(self.0[1]), srgb_to_linear(self.0[2])]
     }
 
     /// This colour in OKLab (alpha ignored).
-    pub fn to_oklab(self) -> Oklab {
+    pub(in crate) fn to_oklab(self) -> Oklab {
         Oklab::from_linear(self.to_linear())
     }
 
     /// This colour in OKLCH (alpha ignored).
-    pub fn to_oklch(self) -> Oklch {
+    pub(in crate) fn to_oklch(self) -> Oklch {
         self.to_oklab().to_oklch()
     }
 
@@ -120,17 +120,17 @@ impl From<ecolor::Color32> for Rgba {
 }
 
 /// Decodes one sRGB channel to linear light.
-pub fn srgb_to_linear(v: u8) -> f64 {
+pub(in crate) fn srgb_to_linear(v: u8) -> f64 {
     srgb_decode(f64::from(v) / 255.0)
 }
 
 /// Decodes an encoded sRGB value in 0..=1 to linear light.
-pub fn srgb_decode(c: f64) -> f64 {
+pub(in crate) fn srgb_decode(c: f64) -> f64 {
     if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
 }
 
 /// Encodes linear light as an sRGB value in 0..=1 (not clamped).
-pub fn linear_to_srgb(v: f64) -> f64 {
+pub(in crate) fn linear_to_srgb(v: f64) -> f64 {
     if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
 }
 
@@ -144,7 +144,7 @@ fn in_gamut(lin: Linear) -> bool {
 
 impl Oklab {
     /// From linear-light sRGB.
-    pub fn from_linear([r, g, b]: [f64; 3]) -> Oklab {
+    pub(in crate) fn from_linear([r, g, b]: [f64; 3]) -> Oklab {
         let l = (0.412_221_469_470_762_9 * r + 0.536_332_537_261_734_9 * g + 0.051_445_993_267_502_2 * b).cbrt();
         let m = (0.211_903_495_817_825_1 * r + 0.680_699_550_645_234_4 * g + 0.107_396_953_536_940_6 * b).cbrt();
         let s = (0.088_302_459_190_056_4 * r + 0.281_718_839_136_121_5 * g + 0.629_978_701_673_822_2 * b).cbrt();
@@ -156,7 +156,7 @@ impl Oklab {
     }
 
     /// To linear-light sRGB; channels may fall outside 0..=1 for out-of-gamut colours.
-    pub fn to_linear(self) -> [f64; 3] {
+    pub(in crate) fn to_linear(self) -> [f64; 3] {
         let l = (self.l + 0.396_337_777_376_174_9 * self.a + 0.215_803_757_309_913_6 * self.b).powi(3);
         let m = (self.l - 0.105_561_345_815_658_6 * self.a - 0.063_854_172_825_813_3 * self.b).powi(3);
         let s = (self.l - 0.089_484_177_529_811_9 * self.a - 1.291_485_548_019_409_2 * self.b).powi(3);
@@ -168,7 +168,7 @@ impl Oklab {
     }
 
     /// Polar form. A colour with chroma below [`ACHROMATIC`] is a grey, with chroma 0 and hue 0.
-    pub fn to_oklch(self) -> Oklch {
+    pub(in crate) fn to_oklch(self) -> Oklch {
         let c = self.a.hypot(self.b);
         if c < ACHROMATIC {
             return Oklch { l: self.l, c: 0.0, h: 0.0 };
@@ -179,20 +179,20 @@ impl Oklab {
 
 impl Oklch {
     /// This colour in OKLab.
-    pub fn to_oklab(self) -> Oklab {
+    pub(in crate) fn to_oklab(self) -> Oklab {
         let (sin, cos) = self.h.to_radians().sin_cos();
         Oklab { l: self.l, a: self.c * cos, b: self.c * sin }
     }
 
     /// Whether the colour is inside the sRGB gamut.
-    pub fn in_gamut(self) -> bool {
+    pub(in crate) fn in_gamut(self) -> bool {
         in_gamut(self.to_oklab().to_linear())
     }
 
     /// Maps into sRGB by reducing chroma at fixed lightness and hue (binary search for the
     /// largest in-gamut chroma, as in CSS Color 4 without its final clip). Lightness is clamped
     /// to 0..=1 first, so the result is always in gamut.
-    pub fn gamut_map(self) -> Oklch {
+    pub(in crate) fn gamut_map(self) -> Oklch {
         let l = self.l.clamp(0.0, 1.0);
         let mut out = Oklch { l, c: self.c.max(0.0), h: self.h };
         if out.in_gamut() {
@@ -212,7 +212,7 @@ impl Oklch {
     }
 
     /// Gamut-maps and encodes as opaque sRGB.
-    pub fn to_rgba(self) -> Rgba {
+    pub(in crate) fn to_rgba(self) -> Rgba {
         let lin = self.gamut_map().to_oklab().to_linear();
         Rgba::rgb(to_u8(linear_to_srgb(lin[0])), to_u8(linear_to_srgb(lin[1])), to_u8(linear_to_srgb(lin[2])))
     }
@@ -252,13 +252,13 @@ pub struct Hsb {
 
 /// A colour in CIE L*a*b* relative to D50.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Lab {
+pub(in crate) struct Lab {
     /// Lightness, 0..=100.
-    pub l: f32,
+    pub(in crate) l: f32,
     /// Green-red axis, about -128..=127 for sRGB.
-    pub a: f32,
+    pub(in crate) a: f32,
     /// Blue-yellow axis.
-    pub b: f32,
+    pub(in crate) b: f32,
 }
 
 /// Linear sRGB to D50 XYZ, Bradford-adapted as in the ICC sRGB profile.
@@ -291,22 +291,22 @@ fn encode_clamped(lin: f64) -> f32 {
 
 impl Srgba {
     /// Opaque black.
-    pub const BLACK: Srgba = Srgba::rgb(0.0, 0.0, 0.0);
+    pub(in crate) const BLACK: Srgba = Srgba::rgb(0.0, 0.0, 0.0);
     /// Opaque white.
-    pub const WHITE: Srgba = Srgba::rgb(1.0, 1.0, 1.0);
+    pub(in crate) const WHITE: Srgba = Srgba::rgb(1.0, 1.0, 1.0);
 
     /// An opaque colour from encoded channels.
-    pub const fn rgb(r: f32, g: f32, b: f32) -> Srgba {
+    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub const fn rgb(r: f32, g: f32, b: f32) -> Srgba {
         Srgba { r, g, b, a: 1.0 }
     }
 
     /// A colour from encoded channels and alpha.
-    pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Srgba {
+    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) const fn new(r: f32, g: f32, b: f32, a: f32) -> Srgba {
         Srgba { r, g, b, a }
     }
 
     /// The same colour with a different alpha.
-    pub const fn with_alpha(self, a: f32) -> Srgba {
+    pub(in crate) const fn with_alpha(self, a: f32) -> Srgba {
         Srgba { a, ..self }
     }
 
@@ -317,7 +317,7 @@ impl Srgba {
     }
 
     /// Whether both colours have the same 8-bit red, green and blue (alpha ignored).
-    pub fn same_rgb8(self, other: Srgba) -> bool {
+    pub(in crate) fn same_rgb8(self, other: Srgba) -> bool {
         self.to_rgba().0[..3] == other.to_rgba().0[..3]
     }
 
@@ -326,7 +326,7 @@ impl Srgba {
     }
 
     /// This colour in HSB.
-    pub fn to_hsb(self) -> Hsb {
+    pub(in crate) fn to_hsb(self) -> Hsb {
         let (mx, mn) = (self.r.max(self.g).max(self.b), self.r.min(self.g).min(self.b));
         let d = mx - mn;
         let sextant = if d <= 0.0 {
@@ -360,7 +360,7 @@ impl Srgba {
     }
 
     /// This colour in CIE L*a*b* (D50, Bradford-adapted).
-    pub fn to_lab(self) -> Lab {
+    pub(in crate) fn to_lab(self) -> Lab {
         let xyz = mat_mul(&SRGB_TO_XYZ_D50, self.linear());
         let [fx, fy, fz] = [0, 1, 2].map(|i| lab_f(xyz[i] / D50[i]));
         Lab { l: (116.0 * fy - 16.0) as f32, a: (500.0 * (fx - fy)) as f32, b: (200.0 * (fy - fz)) as f32 }
@@ -368,7 +368,7 @@ impl Srgba {
 
     /// An opaque colour from CIE L*a*b* (D50). A colour outside sRGB clamps each linear channel,
     /// as PhotoCraft's Lab field does.
-    pub fn from_lab(lab: Lab) -> Srgba {
+    pub(in crate) fn from_lab(lab: Lab) -> Srgba {
         let fy = (f64::from(lab.l) + 16.0) / 116.0;
         let fx = fy + f64::from(lab.a) / 500.0;
         let fz = fy - f64::from(lab.b) / 200.0;
@@ -378,12 +378,12 @@ impl Srgba {
     }
 
     /// This colour in OKLCH.
-    pub fn to_oklch(self) -> Oklch {
+    pub(in crate) fn to_oklch(self) -> Oklch {
         Oklab::from_linear(self.linear()).to_oklch()
     }
 
     /// An opaque colour from OKLCH, mapped into sRGB by chroma reduction ([`Oklch::gamut_map`]).
-    pub fn from_oklch(c: Oklch) -> Srgba {
+    pub(in crate) fn from_oklch(c: Oklch) -> Srgba {
         let [r, g, b] = c.gamut_map().to_oklab().to_linear();
         Srgba::rgb(encode_clamped(r), encode_clamped(g), encode_clamped(b))
     }
@@ -423,7 +423,7 @@ impl Srgba {
     /// Parses `#RGB`, `#RRGGBB` or `#RRGGBBAA` (the `#` optional, case-insensitive); alpha 1 when
     /// not given. `None` for anything else.
     // pc: crates/ui-egui/src/dialogs/color_picker_ui.rs:64 `parse_hex`, plus `Rgba::from_hex`.
-    pub fn from_hex(text: &str) -> Option<Srgba> {
+    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn from_hex(text: &str) -> Option<Srgba> {
         let h = text.trim().trim_start_matches('#');
         // `from_str_radix` accepts a leading '+', so require plain hex digits first.
         if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -463,24 +463,24 @@ impl Srgba {
     }
 
     /// The encoded channels with alpha.
-    pub fn to_array(self) -> [f32; 4] {
+    pub(in crate) fn to_array(self) -> [f32; 4] {
         [self.r, self.g, self.b, self.a]
     }
 
     /// A colour from encoded channels with alpha.
-    pub fn from_array([r, g, b, a]: [f32; 4]) -> Srgba {
+    pub(in crate) fn from_array([r, g, b, a]: [f32; 4]) -> Srgba {
         Srgba::new(r, g, b, a)
     }
 }
 
 impl Rgba {
     /// The channels as `[f32; 3]` in 0–1, without alpha.
-    pub fn to_rgb_array(self) -> [f32; 3] {
+    pub(in crate) fn to_rgb_array(self) -> [f32; 3] {
         Srgba::from(self).to_rgb_array()
     }
 
     /// An opaque colour from 0–1 channels, rounded to 8 bits.
-    pub fn from_rgb_array(rgb: [f32; 3]) -> Rgba {
+    pub(in crate) fn from_rgb_array(rgb: [f32; 3]) -> Rgba {
         Srgba::from_rgb_array(rgb).to_rgba()
     }
 }

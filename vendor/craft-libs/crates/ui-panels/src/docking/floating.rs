@@ -64,20 +64,20 @@ pub struct FloatingGroupStyle {
 pub struct WindowColumn {
     /// The edge of the float area, in reading order, that the window keeps to: the dock model's `Floating::edge`,
     /// else the one nearer the window.
-    pub edge: DockEdge,
+    pub(in crate) edge: DockEdge,
     /// The height of the column under the title row when its content fixes it: a collapsed column's icons, or the
     /// tab strips of a column whose every group is minimized. `None` while the rect gives the height.
-    pub held: Option<f32>,
+    pub(in crate) held: Option<f32>,
     /// The width of the collapsed column; `None` while the column is expanded, and the rect gives the width.
-    pub collapsed: Option<f32>,
+    pub(in crate) collapsed: Option<f32>,
     /// The least and most width the sides of a collapsed column's window resize it to
     /// ([`DockSizes::iconic_bounds`](super::DockSizes::iconic_bounds)); unbounded while the column is expanded.
-    pub widths: (f32, f32),
+    pub(in crate) widths: (f32, f32),
     /// The size of an expanded column whose content sets it (a column with steps) under the title row; `None` for a
     /// column the rect sizes.
-    pub fitted: Option<Vec2>,
+    pub(in crate) fitted: Option<Vec2>,
     /// What the double arrow does: collapse or expand the column unless [`arrow`](Self::arrow) says otherwise.
-    pub arrow: ColumnArrow,
+    pub(in crate) arrow: ColumnArrow,
 }
 
 impl WindowColumn {
@@ -126,7 +126,7 @@ impl WindowColumn {
     /// the column's side on the edge the window keeps to stays on that side of `rect`, whatever width the column shows
     /// at; `rect` keeps its expanded size. While every group is minimized, `shown`'s place and width with `rect`'s
     /// height. Otherwise `shown`.
-    pub fn kept(self, shown: Rect, rect: Rect, chrome: f32, rtl: bool) -> Rect {
+    pub(in crate) fn kept(self, shown: Rect, rect: Rect, chrome: f32, rtl: bool) -> Rect {
         let Some(at) = self.shown(rect, chrome, rtl) else { return shown };
         if self.collapsed.is_none() {
             return Rect::from_min_size(shown.min, Vec2::new(shown.width(), rect.height()));
@@ -146,7 +146,7 @@ impl WindowColumn {
     /// `bounds` nearer its strip as it was dropped, shown against [`Self::edge`], and the rect that shows the strip
     /// at the same place against that edge ([`Self::around_strip`]); an expanded window keeps `rect`, and the edge
     /// nearer it (`None`).
-    pub fn dropped(self, rect: Rect, bounds: Rect, rtl: bool) -> (Rect, Option<DockEdge>) {
+    pub(in crate) fn dropped(self, rect: Rect, bounds: Rect, rtl: bool) -> (Rect, Option<DockEdge>) {
         let (Some(width), Some(height)) = (self.collapsed, self.held) else { return (rect, None) };
         let size = Vec2::new(width, height);
         let left = if at_left(self.edge, rtl) { rect.left() } else { rect.right() - size.x };
@@ -156,7 +156,7 @@ impl WindowColumn {
 
     /// The edge of `bounds` nearer the strip of a collapsed column at `strip`, whose top is its window's, and the
     /// window rect of `size` that shows the strip at `strip` against that edge.
-    pub fn around_strip(strip: Rect, size: Vec2, bounds: Rect, rtl: bool) -> (Rect, DockEdge) {
+    pub(in crate) fn around_strip(strip: Rect, size: Vec2, bounds: Rect, rtl: bool) -> (Rect, DockEdge) {
         let edge = Self::nearer_edge(strip, bounds, rtl);
         let left = if at_left(edge, rtl) { strip.left() } else { strip.right() - size.x };
         (Rect::from_min_size(Pos2::new(left, strip.top()), size), edge)
@@ -176,24 +176,24 @@ fn at_left(edge: DockEdge, rtl: bool) -> bool {
 #[non_exhaustive]
 pub struct FloatingGroupOutput {
     /// The group's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// The last step of a move or resize this pass, with the rect the caller keeps: while the group is minimized
     /// the rect has the height the group has when restored.
-    pub placed: Option<PlacementChange>,
+    pub(in crate) placed: Option<PlacementChange>,
     /// The title row's action part taken this pass, or Close when the OS asked the group's window to close. Float and
     /// Close are the host's: the dock model docks or closes the group. Menu opens the `menu` rows.
-    pub action: Option<HeaderAction>,
+    pub(in crate) action: Option<HeaderAction>,
     /// Whether a double click on the title band asks to minimize the group, or restore it when it is minimized. A
     /// group with a [`WindowColumn`] reports that click in `iconic` instead.
-    pub minimized_toggled: bool,
+    pub(in crate) minimized_toggled: bool,
     /// The user asked to collapse the window's column to icons (`true`) or expand it (`false`): a click on the double
     /// arrow, or a double click on the title band. Only a group with a [`WindowColumn`] reports it.
-    pub iconic: Option<bool>,
+    pub(in crate) iconic: Option<bool>,
     /// The width the user gave the collapsed column of the window this pass, by a side of the window or the keyboard
     /// Size mode: the host keeps it as the column's iconic width. The rect in `placed` stays the expanded one.
-    pub collapsed_width: Option<f32>,
+    pub(in crate) collapsed_width: Option<f32>,
     /// The files dropped on the group's window that no target there took.
-    pub files: Vec<OsFile>,
+    pub(in crate) files: Vec<OsFile>,
 }
 
 impl Outcome for FloatingGroupOutput {
@@ -363,7 +363,7 @@ impl<'a> FloatingGroup<'a> {
     /// The drop taken in a pass lands in `dropped`.
     #[must_use]
     #[doc(hidden)]
-    pub fn takes_drops<P>(mut self, target: DockDropTarget<'a, P>, dropped: &'a RefCell<Option<DockDropped<P>>>) -> Self
+    pub(in crate) fn takes_drops<P>(mut self, target: DockDropTarget<'a, P>, dropped: &'a RefCell<Option<DockDropped<P>>>) -> Self
     where
         P: Clone + Eq + Hash + Send + Sync + 'static,
     {
