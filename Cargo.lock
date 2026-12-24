@@ -3337,6 +3337,7 @@ name = "halopdf-create"
 version = "0.23.1"
 dependencies = [
  "encoding_rs",
+ "halopdf-content",
  "halopdf-cos",
  "halopdf-filters",
  "halopdf-fonts",
