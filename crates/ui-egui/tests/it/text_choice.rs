@@ -13,19 +13,19 @@ use super::text_format::{
 use crate::support::{AppHarness as _, wait_until};
 
 /// `h` with the Select tool in hand and its first page read.
-fn selecting(mut h: App) -> App {
+pub(super) fn selecting(mut h: App) -> App {
     assert!(h.execute("view.select_tool"));
     h.run_steps(2);
     read(&mut h);
     h
 }
 
-fn read(h: &mut App) {
+pub(super) fn read(h: &mut App) {
     wait_until(h, "the page's text", |app| app.views[0].has_page_text(0));
     h.run_steps(4);
 }
 
-fn drag(h: &mut App, from: Pos2, to: Pos2) {
+pub(super) fn drag(h: &mut App, from: Pos2, to: Pos2) {
     for _ in 0..12 {
         h.step();
     }
@@ -40,7 +40,7 @@ fn drag(h: &mut App, from: Pos2, to: Pos2) {
 }
 
 /// What is selected on the page.
-fn chosen(h: &App) -> Option<String> {
+pub(super) fn chosen(h: &App) -> Option<String> {
     h.state().views[0].selected_text()
 }
 
@@ -231,4 +231,104 @@ fn clicks_with_the_select_tool_take_words_and_paragraphs() {
         clicks(&mut h, p, 2);
         assert_eq!(chosen(&h).as_deref(), Some(word));
     }
+}
+
+/// The titles of the document's bookmarks.
+fn bookmarks(h: &App) -> usize {
+    h.state().session.docs()[0].info.outline.len()
+}
+
+/// The keys of Format text are for what is selected on the page, without opening it first: ⌘B is Bold then, and a new bookmark
+/// only without a selection.
+#[test]
+fn the_format_keys_are_for_the_text_selected_on_the_page() {
+    let slanted = |h: &App, word: &str| h.state().session.docs()[0].text_lines(0).iter().any(|line| line.italic && line.text.contains(word));
+    let mut h = selecting(harness());
+    let words = at(&h, PLAIN_AT, 3.5, 0.0);
+    clicks(&mut h, words, 2);
+    assert_eq!(chosen(&h).as_deref(), Some("words"));
+    key(&mut h, CMD, Key::B);
+    assert_eq!((run(&h, "words").0, run(&h, "Plain").0, bookmarks(&h), depth(&h)), (true, false, 0, 1));
+    assert_eq!((selected(&h).as_str(), h.state().quick_tool), ("words", QuickTool::EditText));
+
+    // Each of the others on a page of its own.
+    let on_row = |pressed: (Modifiers, Key)| {
+        let mut h = selecting(harness());
+        let word = at(&h, ROWS_AT, 2.4, 1.0);
+        clicks(&mut h, word, 2);
+        assert_eq!(chosen(&h).as_deref(), Some("that"));
+        key(&mut h, pressed.0, pressed.1);
+        assert_eq!((depth(&h), bookmarks(&h)), (1, 0), "{pressed:?}");
+        h
+    };
+    let shift = Modifiers { shift: true, ..CMD };
+    let h = on_row((CMD, Key::I));
+    assert!(slanted(&h, "that") && !slanted(&h, "first"));
+    let h = on_row((CMD, Key::U));
+    assert_eq!(super::text_format::lines(&h, 1).iter().map(|(text, _)| text.as_str()).collect::<Vec<_>>(), ["that"]);
+    let h = on_row((shift, Key::Period));
+    assert_eq!((run(&h, "that").1, run(&h, "first").1), (18.0, 16.0));
+    let h = on_row((CMD, Key::E));
+    assert_eq!(h.state().session.docs()[0].paragraph_form(0, 1).unwrap().align, Some(TextAlign::Center));
+
+    // Several paragraphs in one step.
+    let mut h = selecting(harness());
+    let (from, to) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.5, 0.0));
+    drag(&mut h, from, to);
+    key(&mut h, CMD, Key::B);
+    assert_eq!((["words", "ones", "first"].map(|word| run(&h, word).0), depth(&h), bookmarks(&h)), ([true; 3], 1, 0));
+
+    // Nothing is selected.
+    let mut h = selecting(harness());
+    key(&mut h, CMD, Key::B);
+    assert_eq!(bookmarks(&h), 1);
+}
+
+/// The Mac's menu bar takes ⌘B before the window does and hands it back as a press: it means the same then.
+#[test]
+fn a_format_key_the_menu_took_is_for_the_selected_text_too() {
+    use craft::keymap::{Chord, Key, Mods};
+    use craft::ui::runtime::windows::{KeyEquivalent, WindowHost};
+    let mut h = selecting(harness());
+    let words = at(&h, PLAIN_AT, 3.5, 0.0);
+    clicks(&mut h, words, 2);
+    WindowHost::of(&h.ctx).key_equivalent(egui::ViewportId::ROOT, KeyEquivalent::Press(Chord::new(Mods::CMD, Key::B)));
+    h.run_steps(5);
+    assert_eq!((run(&h, "words").0, bookmarks(&h), depth(&h)), (true, 0, 1));
+}
+
+/// Text that can't be formatted keeps its look, and the reason is given: no bookmark appears instead.
+#[test]
+fn a_format_key_on_text_that_cannot_change_says_why() {
+    let said = |h: &App| crate::support::shown_notice(h).unwrap_or_default();
+    let mut h = harness();
+    let ctx = h.ctx.clone();
+    assert!(h.state_mut().apply_edit(&ctx, Edit::DuplicatePages { pages: vec![0], at: Some(1) }));
+    let mut h = selecting(h);
+    let two = craft::pages::ui::TextSelection::new(0, craft::pages::ui::TextSpan::run(3, 1, 4));
+    h.state_mut().views[0].session.text.selection = Some(two);
+    wait_until(&mut h, "both pages", |app| app.views[0].has_page_text(1));
+    h.run_steps(4);
+    key(&mut h, CMD, Key::B);
+    assert!(said(&h).contains("several pages"), "{:?}", said(&h));
+    assert_eq!((bookmarks(&h), depth(&h)), (0, 1));
+    // A key that only shows the page another way still does.
+    let zoom = h.state().views[0].zoom();
+    key(&mut h, CMD, Key::Num1);
+    assert_ne!(h.state().views[0].zoom(), zoom);
+
+    let mut session = halopdf_engine::Session::new();
+    let id = session.open("locked.pdf", None, std::sync::Arc::new(document()), None).unwrap();
+    let no_changes = halopdf_engine::Protection {
+        permissions_password: Some("owner".into()),
+        changes: halopdf_engine::Changes::None,
+        ..halopdf_engine::Protection::default()
+    };
+    session.apply(id, Edit::Protect(no_changes)).unwrap();
+    let mut h = selecting(opened(session.save_bytes(id).unwrap().as_ref().clone()));
+    h.state_mut().views[0].select_text(0, 0, 4);
+    h.run_steps(4);
+    key(&mut h, CMD, Key::I);
+    assert!(said(&h).contains("protected against changes"), "{:?}", said(&h));
+    assert_eq!(depth(&h), 0);
 }
