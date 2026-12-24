@@ -41,15 +41,24 @@ pub enum Unfit {
     Apart,
 }
 
+/// A letter, and where it is: a byte of its paragraph's text, or a glyph of the layer.
+type Letter = (usize, char);
+
+/// A glyph of the layer and the letter of a paragraph it draws, where one is known.
+struct Drawn {
+    glyph: usize,
+    letter: Option<Letter>,
+}
+
 /// A row of a paragraph.
 struct Row {
     block: usize,
     /// In view space.
     rect: [f32; 4],
     /// Its letters and where they start in the paragraph's text.
-    letters: Vec<(usize, char)>,
+    letters: Vec<Letter>,
     /// The glyphs in it, each with a letter it draws.
-    glyphs: Vec<(usize, char)>,
+    glyphs: Vec<Letter>,
 }
 
 impl PageLetters {
@@ -66,7 +75,7 @@ impl PageLetters {
         let mut places: Vec<Option<(usize, Range<usize>)>> = vec![None; text.glyphs.len()];
         for row in &rows {
             let Some(own) = matched(row, text) else { continue };
-            for ((glyph, _), letter) in own.into_iter().filter_map(|(glyph, letter)| Some((glyph, letter?))) {
+            for (glyph, letter) in own.into_iter().filter_map(|drawn| Some((drawn.glyph, drawn.letter?))) {
                 let end = letter.0 + letter.1.len_utf8();
                 match places.get_mut(glyph) {
                     Some(Some((_, range))) => *range = range.start.min(letter.0)..range.end.max(end),
@@ -158,9 +167,8 @@ fn view_rect(info: &PageInfo, r: [f64; 4]) -> [f32; 4] {
 
 /// The letter of `row` each of its glyphs draws: one after another where both say the same, as the layer has them or as they
 /// stand along the row; else those the two agree on. `None` when they have little in common.
-#[allow(clippy::type_complexity)]
-fn matched(row: &Row, text: &PageText) -> Option<Vec<((usize, char), Option<(usize, char)>)>> {
-    let says = |glyphs: &[(usize, char)]| glyphs.iter().map(|(_, c)| c).eq(row.letters.iter().map(|(_, c)| c));
+fn matched(row: &Row, text: &PageText) -> Option<Vec<Drawn>> {
+    let says = |glyphs: &[Letter]| glyphs.iter().map(|(_, c)| c).eq(row.letters.iter().map(|(_, c)| c));
     let mut glyphs = row.glyphs.clone();
     if !says(&glyphs) {
         let along = |n: usize| {
@@ -173,11 +181,12 @@ fn matched(row: &Row, text: &PageText) -> Option<Vec<((usize, char), Option<(usi
         }
     }
     if says(&glyphs) {
-        return Some(glyphs.into_iter().zip(row.letters.iter().copied().map(Some)).collect());
+        return Some(glyphs.into_iter().zip(&row.letters).map(|((glyph, _), letter)| Drawn { glyph, letter: Some(*letter) }).collect());
     }
     let (own, other): (Vec<char>, Vec<char>) = (glyphs.iter().map(|(_, c)| *c).collect(), row.letters.iter().map(|(_, c)| *c).collect());
     let kept = halopdf_edit::kept_letters(&own, &other)?;
-    Some(glyphs.into_iter().zip(kept).map(|(glyph, at)| (glyph, at.and_then(|at| row.letters.get(at).copied()))).collect())
+    let drawn = |((glyph, _), at): (Letter, Option<usize>)| Drawn { glyph, letter: at.and_then(|at| row.letters.get(at).copied()) };
+    Some(glyphs.into_iter().zip(kept).map(drawn).collect())
 }
 
 impl Document {
