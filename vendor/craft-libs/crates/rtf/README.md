@@ -28,7 +28,7 @@ assert_eq!(read(rtf.as_bytes()).unwrap(), doc);
 | --- | --- | --- |
 | `Tokens` | The tokens of a file: `{`, `}`, control words with their parameter, `\*`, `\'hh`, control symbols, text runs, `\bin` data. | Any reader. |
 | `TextDecoder`, `codepage` | 8-bit text in a code page, `\uN` and its fallback characters. | Any reader. |
-| `esc`, `esc_font`, `date_words`, `iso_to_dttm` | Escaping and dates. | Any writer. |
+| `esc`, `esc_font`, `iso_to_dttm` | Escaping and dates. | Any writer. |
 | `read`, `write`, `Document` | A file to and from a small model. | An app that needs text with basic formatting. |
 
 A reader that keeps more than the model holds (styles, lists, fields, notes, tracked changes,
