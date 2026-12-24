@@ -10,9 +10,7 @@
 //! read back exactly.
 
 use crate::chord::foreign::{Flavor, ForeignError};
-use crate::chord::{Mods, Trigger};
 use crate::import::{ForeignEntry, ForeignKey, ForeignSet};
-use crate::keymap::{CommandKind, Keymap};
 use craft_xml::{Doctype, Event, Limits, Options};
 
 /// A set is a few tens of kilobytes; a larger file is not one and is not parsed.
@@ -194,50 +192,4 @@ pub fn read(text: &str) -> Result<ForeignSet, KysError> {
         Some(name) => set.with_name(name),
         None => set,
     })
-}
-
-/// A key in the spelling Photoshop's macOS sets use: `Control+Opt+Shift+Cmd+G`.
-fn photoshop_key(trigger: &Trigger) -> String {
-    let Mods { cmd, ctrl, alt, shift } = trigger.chord.mods;
-    let mut parts: Vec<&str> = Vec::new();
-    for (on, word) in [(ctrl, "Control"), (alt, "Opt"), (shift, "Shift"), (cmd, "Cmd")] {
-        if on {
-            parts.push(word);
-        }
-    }
-    parts.push(trigger.chord.key.name());
-    parts.join("+")
-}
-
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
-}
-
-/// A `.kys` file named `name` with every command and tool of `keymap` that has a binding:
-/// commands then tools, labels with Photoshop's `...` for `…`, keys in the spelling Photoshop's
-/// macOS sets use (`Control+Opt+Shift+Cmd+G`), and [`ID_ATTRIBUTE`] on each row. Double presses
-/// and scoped bindings (which Photoshop can't express) are left out.
-// pc: crates/engine/src/kys.rs:296 `write`, :273 `photoshop_key`.
-pub fn write(name: &str, keymap: &Keymap) -> String {
-    let name = escape(name.trim());
-    let mut out = format!(
-        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<{ROOT} version=\"4\" filename=\"$$$/FileName/Presets/KeyboardCustomization/{name}={name}\">\n"
-    );
-    for tools in [false, true] {
-        for b in keymap.catalog().iter().filter(|b| matches!(b.kind, CommandKind::Tool { .. }) == tools) {
-            let keys: Vec<String> =
-                keymap.bindings(&b.command).iter().filter(|k| k.scope.is_none() && !k.trigger.double).map(|k| photoshop_key(&k.trigger)).collect();
-            let Some(first) = keys.first() else { continue };
-            let label = escape(&b.label.replace('…', "..."));
-            let id = escape(&b.command.key());
-            if tools {
-                out.push_str(&format!("\t<tool name=\"{label}\" {ID_ATTRIBUTE}=\"{id}\">{}</tool>\n", escape(first)));
-            } else {
-                let shortcuts: String = keys.iter().map(|k| format!("<shortcut>{}</shortcut>", escape(k))).collect();
-                out.push_str(&format!("\t<command kind=\"static\" name=\"{label}\" {ID_ATTRIBUTE}=\"{id}\">{shortcuts}</command>\n"));
-            }
-        }
-    }
-    out.push_str(&format!("</{ROOT}>\n"));
-    out
 }

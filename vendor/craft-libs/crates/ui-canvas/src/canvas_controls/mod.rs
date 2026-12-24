@@ -15,7 +15,6 @@ pub use words::CanvasControlWords;
 // Selection outlines, grids and previews (canvas-controls-b).
 mod bands;
 pub(crate) mod grid;
-pub(crate) mod line_preview;
 pub(crate) mod marquee;
 pub(crate) mod outline;
 pub(crate) mod pixel_grid;

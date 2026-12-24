@@ -3,10 +3,7 @@
 
 pub(crate) mod canvas;
 pub(crate) mod side;
-pub(crate) mod status;
-pub(crate) mod title;
 mod view;
-pub(crate) mod zoom_bar;
 
 pub use canvas::{FullWindowCanvas, RasterOverlay};
 pub use side::SideFooter;

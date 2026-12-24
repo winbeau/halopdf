@@ -8,19 +8,14 @@
 //! follow the pane order the app keeps.
 
 use crate::contract::SizeLimits;
-use crate::contract::overlay::{PlacementChange, PlacementKind, Popup};
 use crate::contract::{
-    BodyCx, Common, Component, Container, ContainerProps, Cx, DropTarget, NoValue, Outcome, PaneEdge, Pointer as _, Props as _, Remember as _, Role,
-    Show as _, ShowContainer as _, WordSetCx as _,
+    BodyCx, Component, Container, DropTarget, Outcome, PaneEdge, Pointer as _, Props as _, Remember as _, Show as _, ShowContainer as _,
+    WordSetCx as _,
 };
-use crate::docking::DockWords;
 use crate::runtime::commands::{CommandSet as _, Commands as _};
 use crate::runtime::env::Label;
-use crate::runtime::windows::ResizeEdge;
-use crate::sections::{HeaderAction, HeaderStrength, MenuRows, TitleRow};
-use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{GesturePhase, Metrics, Sense};
-use egui::{Id, Rect, Response, Ui, Vec2};
+use crate::style::ComponentStyle;
+use egui::{Rect, Ui, Vec2};
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -141,107 +136,6 @@ pub trait PaneContent<P> {
 
     /// App rows of the pane menu, above the pane commands.
     fn menu(&mut self, _pane: &P, _ui: &mut Ui, _cx: &mut BodyCx<'_>) {}
-}
-
-/// The style of a pane: the surface and padding come from the container.
-#[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
-#[non_exhaustive]
-pub struct PaneFrameStyle {
-    #[style(metrics)]
-    metrics: Metrics,
-}
-
-/// What a docked pane reports.
-#[derive(Debug)]
-#[non_exhaustive]
-pub struct PaneFrameOutput {
-    /// The pane's response.
-    pub response: Response,
-    /// The header action part taken this pass.
-    pub action: Option<HeaderAction>,
-    /// Whether the pane holds keyboard focus.
-    pub focused: bool,
-    /// The extent the user gave the pane by dragging its inner edge, in the pass the drag ends.
-    pub resized: Option<f32>,
-}
-
-impl Outcome for PaneFrameOutput {
-    type Value = NoValue;
-
-    fn response(&self) -> &Response {
-        &self.response
-    }
-}
-
-/// Takes the drop released on a container.
-type TakeDrop<'a, C> = Box<dyn for<'b, 'c> FnMut(&'b mut Cx<'c, C>) + 'a>;
-
-/// A docked pane: a shell pane on one edge of the area, with a title row and a scrolling body.
-#[derive(crate::contract::Component, crate::contract::Props)]
-#[component(container)]
-pub struct PaneFrame<'a> {
-    #[common]
-    common: Common,
-    #[container]
-    props: ContainerProps,
-    actions: Vec<HeaderAction>,
-    menu: Option<MenuRows<'a>>,
-    take_drop: Option<TakeDrop<'a, PaneFrame<'a>>>,
-    taken: Option<HeaderAction>,
-    menu_opener: Option<Id>,
-    focused: bool,
-    resized: Option<f32>,
-}
-
-impl Component for PaneFrame<'_> {
-    const ROLE: Role = Role::GROUP;
-    const PARTS: bool = false;
-    const STOPS: bool = false;
-    type Style = PaneFrameStyle;
-    type Output = PaneFrameOutput;
-
-    fn style(_: &StyleCx<'_>, _: PaneFrameStyleKey) -> PaneFrameStyle {
-        PaneFrameStyle::default()
-    }
-
-    fn sense(&self) -> Sense {
-        Sense::empty()
-    }
-
-    fn update(&mut self, cx: &mut Cx<'_, Self>) {
-        self.focused = cx.core.focus.focused;
-        if let Some(mut take) = self.take_drop.take() {
-            take(cx);
-            self.take_drop = Some(take);
-        }
-    }
-
-    fn finish(self, mut cx: Cx<'_, Self>) -> PaneFrameOutput {
-        if let Some(opener) = self.menu_opener {
-            Popup::toggle(opener, &mut cx);
-        }
-        PaneFrameOutput { response: cx.response.clone(), action: self.taken, focused: self.focused, resized: self.resized }
-    }
-}
-
-impl Container for PaneFrame<'_> {
-    fn header(&mut self, ui: &mut Ui, cx: &mut BodyCx<'_>) {
-        let shown = TitleRow::new(cx.label()).strength(HeaderStrength::Strong).actions(self.actions.iter().copied()).show(ui);
-        self.taken = shown.action.or(self.taken);
-        if let Some(rows) = self.menu.as_mut() {
-            self.menu_opener = rows.hang(ui, &shown, cx.words::<DockWords>().pane_menu.clone());
-        }
-    }
-
-    /// The grip on the pane's inner edge ended a drag: the pane's extent along its edge.
-    fn placement_changed(&mut self, change: &PlacementChange) {
-        if let (GesturePhase::Commit, PlacementKind::Size(edge)) = (change.phase, change.kind) {
-            self.resized = Some(match edge {
-                ResizeEdge::Left | ResizeEdge::Right => change.rect.width(),
-                _ => change.rect.height(),
-            });
-        }
-    }
 }
 
 /// The app's side panes, bottom panes and floating panes around its document.

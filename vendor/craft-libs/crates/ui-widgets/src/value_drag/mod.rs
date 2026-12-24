@@ -2,7 +2,6 @@
 
 pub(crate) mod angle_dial;
 pub(crate) mod point_picker;
-pub(crate) mod range_slider;
 pub(crate) mod slider;
 pub(crate) mod thumb_row;
 pub(crate) mod track;

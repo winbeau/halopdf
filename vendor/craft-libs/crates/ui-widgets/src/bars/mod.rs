@@ -1,6 +1,5 @@
 //! `Bar` and `BarItems`: the bar container and its strip of command items, and the members of a status bar.
 
-pub(crate) mod align;
 pub(crate) mod bar;
 pub(crate) mod breadcrumb;
 pub(crate) mod constraint_fields;

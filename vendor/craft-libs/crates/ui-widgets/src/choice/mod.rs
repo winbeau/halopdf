@@ -4,7 +4,6 @@ pub mod check;
 pub mod radio;
 pub(crate) mod rating;
 pub(crate) mod segmented;
-pub(crate) mod switch;
 mod words;
 
 pub(crate) mod swatch;

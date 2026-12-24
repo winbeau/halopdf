@@ -2,8 +2,6 @@
 
 pub(crate) mod area;
 mod hide;
-pub(crate) mod switcher;
-pub(crate) mod workspace_dialogs;
 // Task panes: docked panes as shell panes, floating panes as floating frames.
 pub(crate) mod panes;
 

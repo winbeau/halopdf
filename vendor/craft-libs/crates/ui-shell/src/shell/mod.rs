@@ -6,8 +6,10 @@ pub mod embed;
 pub mod title_bar;
 mod words;
 
-/// A caption button: the exclusive window part a title bar registers for it.
-pub use craft_window::Button as Caption;
+// The caption record: the exclusive window parts a title bar registers.
+mod captions;
+
+pub use captions::Caption;
 
 // Shell interface: the slot API.
 mod regions;
@@ -20,7 +22,6 @@ pub(crate) mod canvas_shell;
 pub(crate) mod opening;
 mod reveal;
 mod screen_mode;
-pub(crate) mod screen_mode_button;
 
 pub use app_shell::{AppShell, ShellRegion};
 pub use canvas_shell::{CanvasPanel, slots};

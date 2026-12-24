@@ -23,11 +23,8 @@ pub use form::{FormButtons, FormDialog};
 pub use host_requests::HostRequests;
 pub use preview::{PagerStep, PagerUnit, PanePager, PreviewPane, PreviewState, PreviewView, PreviewZoom};
 
-mod size_model;
-
 pub(crate) mod list_manager;
 pub(crate) mod password;
-pub(crate) mod report;
 
 pub use list_manager::{ActionEnabled, ListManager, ListManagerAction, ListManagerChoice, ListManagerEntry, ListManagerWords};
 pub use password::{PasswordDialog, PasswordFields, PasswordPurpose, Secret};
@@ -36,30 +33,18 @@ pub(crate) mod file_list;
 
 pub use file_list::{FileList, FileListPicker};
 
-pub(crate) mod sizing;
-
-pub use sizing::Resample;
-
-pub(crate) mod new_document;
-
 pub(crate) mod about;
 
 pub use about::{AboutAppTab, AboutDialog, AboutImage, AboutInfo, AboutLayout, AboutLink, AboutTab, Contributor, Credits, HostedAbout, ModelCredit};
 
-pub(crate) mod guides;
 pub(crate) mod properties;
 
 pub use properties::{PropertiesDialog, PropertiesTab, PropertyRow};
 
 // canvas-navigator-a
-pub(crate) mod navigator_options;
 
 // End of canvas-navigator-a.
 
-pub(crate) mod export;
-
 // Save PDF.
-pub(crate) mod pdf_export;
 
-pub(crate) mod save_for_web;
 pub(crate) mod watermark;

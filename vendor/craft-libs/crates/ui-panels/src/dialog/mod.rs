@@ -3,7 +3,6 @@
 //! its dialogs by (`DialogStack`, `DialogHost`). Form dialogs build on the shells.
 
 pub(crate) mod alert;
-pub(crate) mod blocking;
 #[doc(hidden)]
 pub mod frame;
 mod held;

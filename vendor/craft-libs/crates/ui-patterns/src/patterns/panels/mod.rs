@@ -10,7 +10,6 @@ pub use inspector::Inspector;
 
 // History and modifier keys.
 pub(crate) mod history;
-pub(crate) mod modifier_keys;
 
 // CommandPalette and Tour.
 pub(crate) mod palette;

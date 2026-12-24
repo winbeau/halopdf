@@ -1,6 +1,5 @@
 //! `List` and its rows: `ListRow`, `FindingsList`, `EventList` and `UndoList`.
 
-pub(crate) mod events;
 pub(crate) mod findings;
 mod predicate;
 #[doc(hidden)]
@@ -9,7 +8,6 @@ pub mod row;
 pub(crate) mod stories;
 mod toggle;
 mod tree;
-pub(crate) mod undo;
 pub(crate) mod view;
 #[cfg(feature = "suite")]
 pub(crate) mod view_stories;

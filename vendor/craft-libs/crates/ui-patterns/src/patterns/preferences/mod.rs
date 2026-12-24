@@ -17,18 +17,15 @@
 mod words;
 
 // The model, the trait, the search and the settings document.
-mod document;
 mod model;
 mod search;
 
-pub use document::SettingsDraft;
 pub use model::{GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesModel, RowKind, RowSpec};
 pub use words::PreferencesWords;
 
 // The page, the window around it and their rows.
 mod categories;
 pub(crate) mod page;
-pub(crate) mod path_setting;
 mod rows;
 pub(crate) mod window;
 

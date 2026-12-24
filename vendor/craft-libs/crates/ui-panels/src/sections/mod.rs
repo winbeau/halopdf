@@ -5,7 +5,6 @@ pub(crate) mod group_box;
 #[cfg(feature = "suite")]
 mod sample;
 pub(crate) mod section;
-pub(crate) mod stack;
 pub(crate) mod title_row;
 mod words;
 

@@ -51,10 +51,6 @@ mod app_sizes_tests;
 #[cfg(test)]
 mod color_model_tests;
 #[cfg(test)]
-mod edit_tests;
-#[cfg(test)]
-mod explain_tests;
-#[cfg(test)]
 mod format_tests;
 #[cfg(test)]
 mod semantic_tests;
@@ -91,7 +87,6 @@ pub use tokens::{
     RadiusSet, RailSizes, RampSizes, RowSizes, ShapeTokens, SizeTokens, SpaceTokens, Status, StrokeTokens, ThumbSamples, ThumbSizes, Tokens,
     TypeRole, TypeStyle, TypeTokens, WellShape, WindowSizes,
 };
-pub use values::ColorSource;
 pub use variant::{CustomVariant, Emphasis, RadiusStep, Variant, VariantLook};
 
 #[cfg(test)]

@@ -1,7 +1,6 @@
 //! `Tour` (24.4): a guided walk through the interface, one step at a time, a card beside the part it explains.
 
 use crate::contract::{Bind, Pattern, Props};
-use crate::runtime::commands::CommandSet as _;
 use crate::runtime::env::Label;
 use egui::Rect;
 

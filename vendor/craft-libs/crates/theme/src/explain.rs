@@ -7,7 +7,7 @@ use super::derive::{Anchoring, ContrastCheck, PassMove, Ramps};
 use super::resolve::{self, Resolved};
 use super::sizes::{Preset, Slot, leaves};
 use super::theme::{Appearance, PinLayer, Size, ThemeDef};
-use super::tokens::{ColorToken, StatusKind};
+use super::tokens::ColorToken;
 use super::values::{self, ColorSource};
 use crate::AppId;
 
@@ -76,62 +76,6 @@ pub struct ColorOrigin {
     pub pass_move: Option<PassMove>,
     /// The final value.
     pub value: Rgba,
-}
-
-impl ColorOrigin {
-    /// The derivation rule in words, with the contrast pass's move when there is one: "neutral
-    /// 4, anchored on surface.panel, pulled toward it for text.muted".
-    pub fn source_words(&self) -> String {
-        let rule = source_words(self.source, self.anchoring.map(|a| a.on));
-        match self.pass_move {
-            Some(PassMove::Pulled(fg)) => format!("{rule}, pulled toward it for {}", fg.path()),
-            Some(PassMove::Relaxed(fg)) => format!("{rule}, moved away from {} for high contrast", fg.path()),
-            Some(PassMove::Solid(fg)) => format!("{rule}, moved away from {}", fg.path()),
-            None => rule,
-        }
-    }
-}
-
-/// A derivation rule in words, e.g. "neutral 10", "neutral 4, anchored on surface.panel" or
-/// "accent 9 → 10 at 0.5". `anchored_on` names what an anchored token keeps its distance from.
-fn source_words(source: ColorSource, anchored_on: Option<ColorToken>) -> String {
-    let status = |kind: StatusKind| match kind {
-        StatusKind::Good => "good",
-        StatusKind::Warn => "warn",
-        StatusKind::Bad => "bad",
-        StatusKind::Info => "info",
-    };
-    match source {
-        ColorSource::Neutral(n) => format!("neutral {n}"),
-        ColorSource::Anchored(n) => format!("neutral {n}, anchored on {}", anchored_on.unwrap_or(ColorToken::SurfacePanel).path()),
-        ColorSource::StateVariant { base, step } => match anchored_on {
-            Some(on) => format!("neutral {step}, anchored on {}", on.path()),
-            None => format!("neutral {step}, anchored on {} when pinned, else {}", base.path(), ColorToken::SurfacePanel.path()),
-        },
-        ColorSource::Lighting(amount) if amount >= 0.0 => format!("{} lit by {amount}", ColorToken::SurfacePanel.path()),
-        ColorSource::Lighting(amount) => format!("{} shaded by {}", ColorToken::SurfacePanel.path(), -amount),
-        ColorSource::NeutralAlpha(n, a) => format!("neutral {n} at alpha {a}"),
-        ColorSource::Faded(t, a) => format!("= {} at alpha {a}", t.path()),
-        ColorSource::Accent(n) => format!("accent {n}"),
-        ColorSource::AccentMix { from, to, t } => format!("accent {from} → {to} at {t}"),
-        ColorSource::Status(kind, n) => format!("status {} {n}", status(kind)),
-        ColorSource::StatusMix { kind, from, to, t } => format!("status {} {from} → {to} at {t}", status(kind)),
-        ColorSource::Fixed(c) => format!("fixed {}", c.to_hex()),
-        ColorSource::Oklch(l, c, h) => format!("oklch {l} {c} {h}"),
-        ColorSource::Same(t) | ColorSource::SolidFrom(t) => format!("= {}", t.path()),
-        ColorSource::ShiftedFrom { base, from, to, away_from, min } => format!(
-            "= {} moved away from {} as far as {} lies from {}, at least {min} lightness (toward it when there is no room)",
-            base.path(),
-            away_from.path(),
-            to.path(),
-            from.path()
-        ),
-        ColorSource::OnSolid([only]) => format!("white or black on {}", only.path()),
-        ColorSource::OnSolid(solids) => match solids.first() {
-            Some(first) => format!("white or black on {} and {} more solids", first.path(), solids.len() - 1),
-            None => "white or black".to_owned(),
-        },
-    }
 }
 
 /// One measured contrast pair. Translucent backgrounds are measured over `surface.panel`;

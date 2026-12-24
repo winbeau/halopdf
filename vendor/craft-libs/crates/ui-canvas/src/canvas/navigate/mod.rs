@@ -7,7 +7,6 @@
 //! the caller clamps the result with the canvas's scroll limits.
 
 pub(crate) mod autoscroll;
-pub(crate) mod bar;
 mod keys;
 mod options;
 #[cfg(feature = "suite")]

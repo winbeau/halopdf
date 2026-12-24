@@ -98,7 +98,6 @@ pub mod bar;
 pub mod context;
 mod driver;
 mod keymap;
-pub(crate) mod keytips;
 mod layout;
 mod modal;
 mod model;

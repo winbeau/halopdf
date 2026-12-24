@@ -3,8 +3,6 @@
 
 mod library;
 
-pub use library::{PresetError, PresetLibrary};
-
 use crate::list::ThumbAspect;
 use crate::primitives::ContentPainterCx;
 use craft_behavior::IconId;

@@ -22,9 +22,6 @@
 //! [`BrushCursor::tip_cell`] at the canvas rect in the canvas body, and the tool hands
 //! [`BrushResize::readout_rows`] to `ToolContext::readout`.
 
-pub(crate) mod cursor;
-pub(crate) mod falloff;
-pub(crate) mod source_marker;
 pub(crate) mod trail;
 
 pub use trail::{CoverageMask, StrokeTrail};

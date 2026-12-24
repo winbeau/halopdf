@@ -9,7 +9,7 @@ use craft_behavior::intent::{MoveMods, NavMove};
 use craft_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
 use craft_behavior::{Flow, PartKey, PartRef, PressPhase, PressState, ValueDrag, Wheel, wheel_step};
 use craft_theme::{KnobShape, Rgba, Stateful, States};
-use egui::{CornerRadius, Pos2, Rangef, Rect, Stroke, Vec2};
+use egui::{CornerRadius, Pos2, Rangef, Rect, Vec2};
 use std::ops::{Range, RangeInclusive};
 
 /// The part a track face paints as: the groove across the middle of the control.
@@ -37,21 +37,6 @@ pub(crate) fn knob(cx: &StyleCx<'_>) -> Stateful<SurfaceStyle> {
     let colors = &cx.tokens.color;
     let disabled = knob.disabled(cx.color(colors.state.disabled_fill).egui(), cx.color(colors.line.divider).egui());
     Stateful::new(knob).off(States::new(knob, knob, knob, disabled))
-}
-
-/// A range slider's thumb: a flat handle in the text colour with a muted edge, all in the disabled text colour when
-/// disabled.
-pub(crate) fn handle(cx: &StyleCx<'_>) -> Stateful<SurfaceStyle> {
-    let text = &cx.tokens.color.text;
-    let width = cx.tokens.stroke.thin;
-    let face = |fill: Rgba, edge: Rgba| SurfaceStyle {
-        fill: cx.color(fill).egui(),
-        radius: UiTokens::corner(cx.tokens.shape.radius.sm),
-        edge: SurfaceEdge::Border(Stroke::new(width, cx.color(edge).egui())),
-        shadow: None,
-    };
-    let on = face(text.normal, text.muted);
-    Stateful::new(on).off(States::new(on, on, on, face(text.disabled, text.disabled)))
 }
 
 /// Paints `points`, a pointer thumb, in the face and edge colours of `face`.

@@ -6,42 +6,18 @@
 //! or a press outside closes it and restores the value.
 
 pub(crate) mod calendar;
-mod codec;
 pub(crate) mod popover;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
 pub use calendar::{Calendar, CalendarView, month_grid};
-pub use codec::DateCodec;
 pub use popover::CalendarPopover;
 
-use super::words::PickerWords;
-use crate::buttons::IconButton;
-use crate::contract::{
-    Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Input, MeasureCx, Overlay, OverlayUi, Overlays as _, PaintUi, PartsCx,
-    Props as _, Remember as _, Role, WordSetCx as _,
-};
-use crate::primitives::{IconSpec, TextKey, TextOptions, TextRun};
-use crate::runtime::env::Label;
-use crate::text::{Adornment, FieldStyle, place, reserve};
-use craft_behavior::{CancelReason, GesturePhase, HitLevel, HitPriority, IconId, Mixed, PartKey, Sense};
-use craft_i18n::{CalendarDate, DateFormat, Weekday};
-use egui::{Rect, Vec2};
-use popover::{CalendarAt, calendar_body};
-use std::sync::Arc;
+use crate::contract::{Component, Edit as _, Overlays as _, Props as _, Remember as _, WordSetCx as _};
+use craft_i18n::CalendarDate;
 
-/// The text part.
-const TEXT: PartKey = PartKey::new("text");
-/// The button that opens the calendar.
-const CALENDAR: PartKey = PartKey::new("calendar");
-/// The button's icon.
-const CALENDAR_ICON: &str = "calendar";
 /// The last year that can be picked (four digits).
 const LAST_YEAR: i32 = 9999;
-
-fn text_key() -> TextKey<Option<PickedDate>> {
-    TextKey::new(TEXT)
-}
 
 /// The precisions a calendar offers: every one when it names none.
 fn offered(precisions: &[DatePrecision]) -> &[DatePrecision] {
@@ -179,181 +155,5 @@ impl PickedDate {
     pub fn in_bounds(&self, min: Option<&PickedDate>, max: Option<&PickedDate>) -> bool {
         min.is_none_or(|m| self.last_day().day_key() >= m.first_day().day_key())
             && max.is_none_or(|m| self.first_day().day_key() <= m.last_day().day_key())
-    }
-}
-
-/// Whether the hover preview of an open calendar has proposed a value that closing must cancel.
-#[derive(Clone, Default)]
-struct Previewing(bool);
-
-/// A text field for a date with a calendar popover. Typing a date commits on Enter or focus loss: ISO (`2026`,
-/// `2026-08`, `2026-08-14`) or, at day precision, the region's short date. The calendar button and Alt+Down open the
-/// popover on the value's page. Arrows move the active day, Page Up and Page Down page by month (by year on a month
-/// page), Home and End go to the week's ends, Enter picks and Escape closes without a change.
-///
-/// ```ignore
-/// DatePicker::new("From", Bind::bound(&mut rule.from)).precisions(&[DatePrecision::Day]).show(ui);
-/// ```
-#[derive(crate::contract::Component, crate::contract::Props)]
-#[component(overlay)]
-pub struct DatePicker<'a> {
-    #[common]
-    common: Common,
-    value: Bind<'a, Option<PickedDate>>,
-    /// The precisions offered; the first is the popup's page when the value has none of them.
-    #[prop]
-    precisions: &'a [DatePrecision],
-    /// The earliest value allowed: a value is allowed when any of its days is in range.
-    #[prop]
-    min: Option<PickedDate>,
-    /// The latest value allowed: a value is allowed when any of its days is in range.
-    #[prop]
-    max: Option<PickedDate>,
-    /// What today is: the calendar rings its cell and the Today link picks it. Without it, the day the host supplies
-    /// (`RootEnv::today`); without either neither shows.
-    #[prop]
-    today: Option<PickedDate>,
-    /// The day the calendar's weeks start on; the locale's when not set.
-    #[prop]
-    first_weekday: Option<Weekday>,
-}
-
-impl<'a> DatePicker<'a> {
-    fn offered(&self) -> &'a [DatePrecision] {
-        offered(self.precisions)
-    }
-
-    /// `dates` with the calendar's first weekday when this picker sets one.
-    fn dates(&self, dates: Arc<DateFormat>) -> Arc<DateFormat> {
-        match self.first_weekday {
-            Some(day) => Arc::new((*dates).clone().with_first_weekday(day)),
-            None => dates,
-        }
-    }
-
-    fn codec(&self, dates: Arc<DateFormat>, mixed: bool) -> DateCodec {
-        DateCodec::new(dates, self.offered()).bounded(self.min, self.max).mixed(mixed)
-    }
-
-    fn trailing(name: Label) -> [Adornment; 1] {
-        [Adornment::button(CALENDAR, IconSpec::svg(IconId::new(CALENDAR_ICON)), name)]
-    }
-}
-
-impl Component for DatePicker<'_> {
-    const ROLE: Role = Role::TEXT_INPUT;
-    const INPUT: Input = Input::Text;
-    type Style = FieldStyle;
-    type Output = EditResponse<Option<PickedDate>>;
-
-    fn style(cx: &crate::style::StyleCx<'_>, _: DatePickerStyleKey) -> FieldStyle {
-        FieldStyle::at(cx)
-    }
-
-    fn sense(&self) -> Sense {
-        Sense::CLICK | Sense::FOCUS | Sense::TAKE_FOCUS
-    }
-
-    /// The widest typical date and the room of the calendar button.
-    fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
-        use craft_behavior::Codec as _;
-        let codec = self.codec(cx.env.dates(), false);
-        let sample = codec.sample(&None);
-        let text = cx.field_text(&TextRun::new(sample.as_ref()));
-        let name = cx.words::<PickerWords>().date_pick.clone();
-        Vec2::new(text.x + reserve(cx.style, &[], &Self::trailing(name)), text.y)
-    }
-
-    fn parts(&mut self, _: Rect, cx: &mut PartsCx<'_, Self>) {
-        let name = cx.words::<PickerWords>().date_pick.clone();
-        let trailing = Self::trailing(name);
-        let placed = place(cx.content_rect, cx.style, &[], &trailing, cx.flow.is_rtl());
-        let shown = cx.value();
-        let codec = self.codec(cx.env.dates(), shown.is_none());
-        cx.text(text_key(), placed.text, &codec, shown.unwrap_or(&None), &TextOptions::new());
-        if let Some(at) = placed.trailing.first() {
-            cx.part(CALENDAR, *at)
-                .sense(Sense::CLICK | Sense::KEEP_FOCUS)
-                .priority(HitPriority::new(HitLevel::Handle, 0))
-                .pointer_only("Alt+Down opens the calendar")
-                .toggles("calendar")
-                .on_click();
-        }
-    }
-
-    fn bind(&mut self) -> Option<BindMut<'_, Option<PickedDate>>> {
-        Some(self.value.reborrow())
-    }
-
-    /// A hover preview that the calendar closed on without a pick is cancelled.
-    fn update(&mut self, cx: &mut Cx<'_, Self>) {
-        let popup = cx.popup("calendar");
-        if popup.is_open(cx) || !cx.memory::<Previewing>().0 {
-            return;
-        }
-        cx.memory::<Previewing>().0 = false;
-        if matches!(cx.gesture(), Some(GesturePhase::Begin | GesturePhase::Update)) {
-            cx.cancel(CancelReason::Dismissed);
-        }
-    }
-
-    /// The calendar: a precision switch when more than one is offered, the page, and Today and Clear. The day under
-    /// the pointer is proposed; a pick proposes and commits, and closes the popover.
-    fn overlay(&mut self, ui: &mut OverlayUi<'_>, cx: &mut Cx<'_, Self>) {
-        crate::menu::text_menu(ui, cx, &TextOptions::new());
-        let popup = cx.popup("calendar");
-        let dates = self.dates(cx.env.dates());
-        let words = cx.words::<PickerWords>();
-        let current = cx.value().copied().flatten();
-        // The page follows the value the hover preview began from: a day this picker proposes under the pointer is
-        // not a value set from outside.
-        let settled = match cx.gesture_before() {
-            Some(Mixed::Same(before)) => before,
-            Some(_) => None,
-            None => current,
-        };
-        let today = self.today.or_else(|| cx.env.today().and_then(PickedDate::from_calendar_date));
-        let name = cx.label();
-        let at = CalendarAt {
-            current,
-            settled,
-            precisions: self.offered(),
-            min: self.min,
-            max: self.max,
-            today,
-            first_weekday: self.first_weekday,
-            dates: &dates,
-            words: &words,
-            name: &name,
-        };
-        let chosen = ui.show(popup, Overlay::popover(), |ui, body| calendar_body(ui, body, at));
-        let Some(chosen) = chosen else { return };
-        match chosen.pick {
-            Some(date) => {
-                cx.propose(date);
-                cx.commit();
-                popup.close(cx);
-            }
-            None => {
-                if let Some(hovered) = chosen.hovered.filter(|hovered| Some(*hovered) != current) {
-                    cx.propose(Some(hovered));
-                    cx.memory::<Previewing>().0 = true;
-                }
-            }
-        }
-    }
-
-    /// The calendar button's node, which reports whether the calendar is open.
-    fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {
-        access.node(CALENDAR, Role::BUTTON);
-    }
-
-    fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
-        let name = cx.words::<PickerWords>().date_pick.clone();
-        ui.face(CALENDAR, IconButton::new(IconId::new(CALENDAR_ICON)).label(name));
-    }
-
-    fn finish(self, cx: Cx<'_, Self>) -> EditResponse<Option<PickedDate>> {
-        cx.edit_response()
     }
 }

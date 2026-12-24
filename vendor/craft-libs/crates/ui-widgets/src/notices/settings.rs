@@ -2,8 +2,6 @@
 //! failed saves and the messages are a value the app owns (`SettingsNoticeState`); the pattern shows the notices
 //! that value calls for.
 
-use crate::runtime::env::Label;
-
 /// The outcome of one save attempt that did something.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -40,18 +38,6 @@ pub enum SettingsStatus {
 pub struct SettingsNoticeState {
     failures: u32,
     status: Option<SettingsStatus>,
-    cant_save: Option<String>,
-    reset: Vec<String>,
-}
-
-/// The notices a `SettingsNoticeState` calls for, newest problem first: an error notice when saving keeps failing
-/// and a warning when stored settings were reset. Nothing shows when there are none. The notices cannot be
-/// dismissed; they go when the problem does.
-#[derive(crate::contract::Pattern, crate::contract::Props)]
-pub struct SettingsNotices {
-    /// The app's name for the messages; "The app" without one.
-    #[prop(into)]
-    app: Label,
     cant_save: Option<String>,
     reset: Vec<String>,
 }
