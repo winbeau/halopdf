@@ -1,7 +1,5 @@
-//! Find (N3.03): [`FindBar`], Acrobat's Cmd+F bar over a document (query, "3 of 12", previous and next, an options
-//! menu with Whole words only and Case-sensitive, close), and [`FindReplaceDialog`], Word's Find and Replace (Find,
-//! Replace and Go To tabs, Search Options, Replace and Replace All) and PowerPoint's simpler Find / Replace, on the
-//! dialog stack. Both search with [`crate::find`]; the document's text and the replacing are the app's.
+//! Find: [`FindBar`], Acrobat's Cmd+F bar over a document (query, "3 of 12", previous and next, an options menu with Whole
+//! words only and Case-sensitive, a row to replace, close). The searching and the replacing are the app's.
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -9,10 +7,8 @@ pub(crate) mod stories;
 pub(crate) mod bar;
 pub(crate) mod dialog;
 
-pub use bar::{FindBar, FindBarOutput, FindBarState, FindStep};
-pub use dialog::{FindReplaceDialog, FindRequest, FindTab, GoToKind, GoToTarget};
-
-use crate::find::{FindError, MAX_COUNT, MAX_PATTERN, RegexError, WildcardError};
+pub use bar::{FindBar, FindBarState};
+pub use dialog::FindRequest;
 
 craft_ui::words! {
     /// The words of the find bar and the Find and Replace dialog.
@@ -107,40 +103,5 @@ craft_ui::words! {
         regex_bad_flag: "find.regexBadFlag" = "This flag is not supported";
         regex_too_big: "find.regexTooBig" = "The expression is too big";
         regex_invalid: "find.regexInvalid" = "This is not a valid regular expression";
-    }
-}
-impl FindLabels {
-    /// What to tell the user of a Find what text the engine refused, in these words (the app shows it under the
-    /// field or through [`FindReplaceDialog::set_message`]).
-    pub fn error(&self, error: &FindError) -> String {
-        match error {
-            FindError::TooLong => self.error_too_long.fill(&[("max", &MAX_PATTERN.to_string())]),
-            FindError::Wildcards(kind) => match kind {
-                WildcardError::UnclosedBrace => self.wildcard_unclosed_brace.as_str().to_owned(),
-                WildcardError::UnclosedBracket => self.wildcard_unclosed_bracket.as_str().to_owned(),
-                WildcardError::BackReference => self.wildcard_back_reference.as_str().to_owned(),
-                WildcardError::BadCount(body) => self.wildcard_bad_count.fill(&[("count", &["{", body, "}"].concat())]),
-                WildcardError::CountTooLarge => self.wildcard_count_too_large.fill(&[("max", &MAX_COUNT.to_string())]),
-                WildcardError::EmptyClass => self.wildcard_empty_class.as_str().to_owned(),
-                WildcardError::ReversedRange { from, to } => {
-                    self.wildcard_reversed_range.fill(&[("from", &from.to_string()), ("to", &to.to_string())])
-                }
-                _ => self.wildcard_refused.as_str().to_owned(),
-            },
-            FindError::Regex(kind) => match kind {
-                RegexError::UnclosedGroup => self.regex_unclosed_group.as_str().to_owned(),
-                RegexError::UnopenedGroup => self.regex_unopened_group.as_str().to_owned(),
-                RegexError::UnclosedClass => self.regex_unclosed_class.as_str().to_owned(),
-                RegexError::NothingToRepeat => self.regex_nothing_to_repeat.as_str().to_owned(),
-                RegexError::BadRepetition => self.regex_bad_repetition.as_str().to_owned(),
-                RegexError::ReversedRange => self.regex_reversed_range.as_str().to_owned(),
-                RegexError::BadEscape => self.regex_bad_escape.as_str().to_owned(),
-                RegexError::BadGroupName => self.regex_bad_group_name.as_str().to_owned(),
-                RegexError::Unsupported => self.regex_unsupported.as_str().to_owned(),
-                RegexError::BadFlag => self.regex_bad_flag.as_str().to_owned(),
-                RegexError::TooBig => self.regex_too_big.as_str().to_owned(),
-                _ => self.regex_invalid.as_str().to_owned(),
-            },
-        }
     }
 }
