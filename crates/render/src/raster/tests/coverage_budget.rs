@@ -127,14 +127,15 @@ fn fast_rectangles_past_the_coverage_are_left_out() {
 
 #[test]
 fn layer_clips_past_the_coverage_are_left_out() {
-    // hayro pushes no clipped layers (its clips go through `push_clip_path`), so the layer clip
-    // is driven through the vello_cpu context directly, with clips as the scene's only coverage.
+    // The renderer pushes no clipped layers (its clips go through `push_clip_path`), so the layer
+    // clip is driven through its canvas directly, with clips as the scene's only coverage.
+    use halopdf_raster::Canvas;
+    use halopdf_raster::vello_cpu::Pixmap;
     use halopdf_raster::vello_cpu::color::palette::css::RED;
     use halopdf_raster::vello_cpu::kurbo::{Circle, Rect, Shape};
-    use halopdf_raster::vello_cpu::{Pixmap, RenderContext, Resources};
 
     let clip = Circle::new((50.0, 50.0), 40.0).to_path(0.1);
-    let mut ctx = RenderContext::new(100, 100);
+    let mut ctx = Canvas::new(100, 100);
     // Room while fewer than 30,000 - 2 x 100 x 100 = 10,000 values are stored.
     ctx.set_max_coverage(30_000);
     assert!(!ctx.coverage_full(), "an empty scene has room");
@@ -147,8 +148,7 @@ fn layer_clips_past_the_coverage_are_left_out() {
     ctx.pop_layer();
     assert!(!ctx.coverage_full(), "the fill inside it fits too");
     let mut pixmap = Pixmap::new(100, 100);
-    ctx.flush();
-    ctx.render_to_pixmap(&mut Resources::new(), &mut pixmap);
+    ctx.render_to_pixmap(&mut pixmap);
     let px = |x: usize, y: usize| pixmap.data_as_u8_slice().get((y * 100 + x) * 4..(y * 100 + x) * 4 + 4).map(<[u8]>::to_vec);
     assert_eq!(px(50, 50), Some(vec![255, 0, 0, 255]), "inside the clip");
     assert_eq!(px(2, 2), Some(vec![0, 0, 0, 0]), "outside the clip");
@@ -160,8 +160,7 @@ fn layer_clips_past_the_coverage_are_left_out() {
     }
     assert!(ctx.coverage_full(), "the clips past the limit were left out, and that is said");
     // The scene still rasterizes: the layers left unclipped have nothing drawn into them.
-    ctx.flush();
-    ctx.render_to_pixmap(&mut Resources::new(), &mut pixmap);
+    ctx.render_to_pixmap(&mut pixmap);
 
     ctx.reset();
     assert!(!ctx.coverage_full(), "a reset scene starts with room");
@@ -171,11 +170,11 @@ fn layer_clips_past_the_coverage_are_left_out() {
 /// for exactly one path, a fill takes it and the clip pushed next is what finds the scene full.
 #[test]
 fn a_layer_clip_past_the_coverage_is_itself_left_out() {
-    use halopdf_raster::vello_cpu::RenderContext;
+    use halopdf_raster::Canvas;
     use halopdf_raster::vello_cpu::color::palette::css::RED;
     use halopdf_raster::vello_cpu::kurbo::{Circle, Rect, Shape};
 
-    let mut ctx = RenderContext::new(100, 100);
+    let mut ctx = Canvas::new(100, 100);
     // Room while fewer than 20,001 - 2 x 100 x 100 = 1 value is stored: for one path.
     ctx.set_max_coverage(20_001);
     ctx.set_paint(RED);

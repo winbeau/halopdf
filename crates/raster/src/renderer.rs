@@ -1,4 +1,5 @@
-use crate::{ColorReplacement, RenderCache, derive_settings};
+use crate::canvas::Canvas;
+use crate::{ColorReplacement, RenderCache};
 use halopdf_interpret::color::Color;
 use halopdf_interpret::encode::EncodedShadingPattern;
 use halopdf_interpret::font::Glyph;
@@ -16,8 +17,8 @@ use std::sync::Arc;
 use vello_cpu::color::DynamicColor;
 use vello_cpu::color::palette::css::BLACK;
 use vello_cpu::color::{AlphaColor, PremulRgba8, Srgb};
-use vello_cpu::peniko::{ColorStop, Compose, Fill, Gradient, ImageQuality, ImageSampler, Mix};
-use vello_cpu::{Image, ImageSource, Mask, PaintType, Pixmap, RenderContext, RenderSettings, peniko};
+use vello_cpu::peniko::{ColorStop, Compose, Fill, Gradient, ImageAlphaType, ImageQuality, ImageSampler, Mix};
+use vello_cpu::{Image, ImageSource, Mask, PaintType, PixelMetadata, Pixmap, peniko};
 
 /// PdfCraft patch: largest image drawn, in pixels (2^28 ≈ 268 MP, well above real page images).
 const MAX_IMAGE_PIXELS: u64 = 1 << 28;
@@ -665,6 +666,11 @@ fn offscreen_pixmap(width: u16, height: u16, tiling_cell: bool) -> Pixmap {
     Pixmap::new(width, height)
 }
 
+/// A pixmap of `rgba`, premultiplied, which must hold `width` × `height` pixels.
+fn premultiplied_pixmap(rgba: Vec<u8>, width: u16, height: u16, may_have_transparency: bool) -> Pixmap {
+    Pixmap::from_parts(rgba, width, height, PixelMetadata::new(ImageAlphaType::AlphaPremultiplied, may_have_transparency))
+}
+
 /// PdfCraft patch: whether a device-space box can paint a pixel of a `width` × `height`
 /// canvas. A box whose bounds miss the canvas is skipped without changing a pixel.
 /// Bounds that aren't finite are drawn as before.
@@ -799,7 +805,7 @@ pub fn set_cmyk_band_pixels(pixels: Option<u64>) {
 }
 
 pub(crate) struct Renderer {
-    pub(crate) ctx: RenderContext,
+    pub(crate) ctx: Canvas,
     /// PdfCraft patch: when set, solid text and line-art paint colours are remapped
     /// while rendering (the "reading colours" view setting).
     color_replacement: Option<ColorReplacement>,
@@ -954,13 +960,12 @@ impl Renderer {
     pub(crate) fn new(
         width: u16,
         height: u16,
-        settings: RenderSettings,
         cache: &RenderCache<'_>,
         color_replacement: Option<ColorReplacement>,
         preview: bool,
     ) -> Self {
         Self {
-            ctx: RenderContext::new_with(width, height, settings),
+            ctx: Canvas::new(width, height),
             color_replacement,
             in_annotations: false,
             knockout: Vec::new(),
@@ -1049,7 +1054,7 @@ impl Renderer {
                 alpha_data.interpolate = true;
             }
             let mut renderer = Self {
-                ctx: RenderContext::new_with(self.ctx.width(), self.ctx.height(), derive_settings(self.ctx.render_settings())),
+                ctx: Canvas::new(self.ctx.width(), self.ctx.height()),
                 // PdfCraft patch: this renders an image's alpha mask, which must keep its
                 // original values, so it is never remapped by the reading-colours setting.
                 color_replacement: None,
@@ -1082,13 +1087,11 @@ impl Renderer {
             // but `draw_image_with_alpha_mask` is only called if the dimensions or interpolate
             // values between alpha_data and rgb_data don't match, which they do here.
             renderer.draw_image(rgb_data, Some(alpha_data));
-            renderer.ctx.flush();
-            let mut resources = vello_cpu::Resources::default();
-            renderer.ctx.render_to_pixmap(&mut resources, &mut mask_pix);
+            renderer.ctx.render_to_pixmap(&mut mask_pix);
             Mask::new_alpha(&mask_pix)
         };
 
-        self.ctx.push_mask_layer(mask);
+        self.ctx.push_layer(None, None, Some(mask));
         self.image_transparency_stack.push(true);
         self.draw_image(image_data, None);
         self.image_transparency_stack.pop();
@@ -1383,7 +1386,7 @@ impl Renderer {
             additional_transform *= Affine::translate((-2.0, -2.0));
             may_have_transparency = true;
         }
-        let pixmap = Pixmap::from_parts_with_opacity(bytemuck::cast_vec(rgba_data), img_width as u16, img_height as u16, may_have_transparency);
+        let pixmap = premultiplied_pixmap(rgba_data, img_width as u16, img_height as u16, may_have_transparency);
         // The snapped transform draws the raster 1:1, so it holds only if the shrink produced the
         // snapped size. A failed resize hands back the source raster: drawn 1:1 it would come out
         // at its source size, so it keeps the full transform instead.
@@ -1408,7 +1411,7 @@ impl Renderer {
             return cell;
         }
         let mut renderer = Self {
-            ctx: RenderContext::new_with(size.0, size.1, derive_settings(self.ctx.render_settings())),
+            ctx: Canvas::new(size.0, size.1),
             // PdfCraft patch: a pattern cell is painted as one artwork, so its content is never
             // remapped by the reading-colours setting.
             color_replacement: None,
@@ -1430,9 +1433,7 @@ impl Renderer {
         };
         t.interpret(&mut renderer, initial_transform, is_stroke);
         let mut pix = offscreen_pixmap(size.0, size.1, true);
-        renderer.ctx.flush();
-        let mut resources = vello_cpu::Resources::default();
-        renderer.ctx.render_to_pixmap(&mut resources, &mut pix);
+        renderer.ctx.render_to_pixmap(&mut pix);
         let pix = Arc::new(pix);
         if let Some(key) = key {
             self.tiling_cells.insert(key, pix.clone());
@@ -1467,7 +1468,7 @@ impl Renderer {
     /// pass has no tints for.
     fn ink_pass(&self, group: &halopdf_interpret::CmykGroup<'_, '_>, pass: InkPass, offset: (f64, f64), width: u16, height: u16) -> Option<Pixmap> {
         let mut renderer = Self {
-            ctx: RenderContext::new_with(width, height, derive_settings(self.ctx.render_settings())),
+            ctx: Canvas::new(width, height),
             color_replacement: None,
             in_annotations: self.in_annotations,
             inside_pattern: self.inside_pattern,
@@ -1488,16 +1489,14 @@ impl Renderer {
         // The pass draws inside a layer of its own. On the bare canvas, vello_cpu fills a tile
         // that a paint covers completely without the blend mode, so the middle of a group wider
         // than about two tiles lost its blend (#3777).
-        renderer.ctx.push_layer(None, None, None, None, None);
+        renderer.ctx.push_layer(None, None, None);
         group.interpret(&mut renderer, offset);
         renderer.ctx.pop_layer();
         if renderer.ink.unsupported {
             return None;
         }
         let mut pix = offscreen_pixmap(width, height, false);
-        renderer.ctx.flush();
-        let mut resources = vello_cpu::Resources::default();
-        renderer.ctx.render_to_pixmap(&mut resources, &mut pix);
+        renderer.ctx.render_to_pixmap(&mut pix);
         Some(pix)
     }
 
@@ -1699,7 +1698,7 @@ impl Renderer {
                         let may_have_transparency = may_have_transparency || self.force_images_may_have_transparency();
                         paint_transform = path_transform.inverse() * transform;
 
-                        let pixmap = Pixmap::from_parts_with_opacity(image, width as u16, height as u16, may_have_transparency);
+                        let pixmap = premultiplied_pixmap(bytemuck::cast_vec(image), width as u16, height as u16, may_have_transparency);
 
                         let image = Image {
                             image: ImageSource::Pixmap(Arc::new(pixmap)),
@@ -1977,7 +1976,7 @@ impl<'a> Device<'a> for Renderer {
                                 let push_layer = alpha != 255 || blend_mode != peniko::BlendMode::default();
                                 self.ctx.set_transform(transform);
                                 if push_layer {
-                                    self.ctx.push_layer(None, Some(blend_mode), Some(alpha as f32 / 255.0), None, None);
+                                    self.ctx.push_layer(Some(blend_mode), Some(alpha as f32 / 255.0), None);
                                 }
                                 let old_rule = *self.ctx.fill_rule();
                                 self.ctx.set_fill_rule(Fill::NonZero);
@@ -2029,7 +2028,7 @@ impl<'a> Device<'a> for Renderer {
                                 self.ctx.push_clip_layer(&layer_clip);
                                 // Unclipped, so isolated: a layer with only a clip draws
                                 // straight into what is under it, which the cut would clear.
-                                self.ctx.push_layer(None, Some(blend_mode), None, None, None);
+                                self.ctx.push_layer(Some(blend_mode), None, None);
                                 self.ctx.set_transform(transform);
 
                                 // PdfCraft patch: a stencil mask is painted with the fill
@@ -2052,7 +2051,7 @@ impl<'a> Device<'a> for Renderer {
                                 // The pattern left its own paint transform, which would place
                                 // the stencil's pixels.
                                 self.ctx.set_paint_transform(Affine::IDENTITY);
-                                self.ctx.push_blend_layer(peniko::BlendMode::new(Mix::Normal, Compose::DestIn));
+                                self.ctx.push_layer(Some(peniko::BlendMode::new(Mix::Normal, Compose::DestIn)), None, None);
                                 self.ctx.set_transform(transform);
                                 // The coverage is drawn as a stencil outside a Type 3 glyph is:
                                 // a glyph's image rules (nearest shrink, padded frame) are for
@@ -2180,11 +2179,9 @@ impl<'a> Device<'a> for Renderer {
         } else {
             (opacity, mask, convert_blend_mode(blend_mode))
         };
-        let settings = *self.ctx.render_settings();
         let force_images_may_have_transparency =
             mask.is_some() || blend_mode != BlendMode::Normal || self.image_transparency_stack.last().copied().unwrap_or(false);
         self.ctx.push_layer(
-            None,
             Some(layer_blend),
             Some(opacity),
             // TODO: Deduplicate
@@ -2192,9 +2189,8 @@ impl<'a> Device<'a> for Renderer {
                 let width = self.ctx.width();
                 let height = self.ctx.height();
 
-                self.soft_mask_cache.entry(m.cache_key()).or_insert_with(|| draw_soft_mask(&m, settings, width, height, self.preview)).clone()
+                self.soft_mask_cache.entry(m.cache_key()).or_insert_with(|| draw_soft_mask(&m, width, height, self.preview)).clone()
             }),
-            None,
         );
         self.image_transparency_stack.push(force_images_may_have_transparency);
         self.knockout.push(false);
@@ -2305,18 +2301,13 @@ impl<'a> Device<'a> for Renderer {
     }
 
     fn set_soft_mask(&mut self, mask: Option<SoftMask<'_>>) {
-        let settings = *self.ctx.render_settings();
         self.cur_mask = mask.map(|m| {
             let width = self.ctx.width();
             let height = self.ctx.height();
 
-            self.soft_mask_cache.entry(m.cache_key()).or_insert_with(|| draw_soft_mask(&m, settings, width, height, self.preview)).clone()
+            self.soft_mask_cache.entry(m.cache_key()).or_insert_with(|| draw_soft_mask(&m, width, height, self.preview)).clone()
         });
-        if let Some(mask) = self.cur_mask.clone() {
-            self.ctx.set_mask(mask);
-        } else {
-            self.ctx.reset_mask();
-        }
+        self.ctx.set_mask(self.cur_mask.clone());
     }
 
     fn draw_path(&mut self, path: &BezPath, transform: Affine, paint: &Paint<'_>, draw_mode: &PathDrawMode) {
@@ -2454,9 +2445,9 @@ fn render_shading_texture(path_bbox: Rect, shading_pattern: &EncodedShadingPatte
     (buf, width, height, Affine::translate((path_bbox.x0, path_bbox.y0)), may_have_transparency)
 }
 
-fn soft_mask_renderer(settings: &RenderSettings, width: u16, height: u16, preview: bool) -> Renderer {
+fn soft_mask_renderer(width: u16, height: u16, preview: bool) -> Renderer {
     Renderer {
-        ctx: RenderContext::new_with(width, height, derive_settings(settings)),
+        ctx: Canvas::new(width, height),
         // PdfCraft patch: a soft mask must keep its original luminance values, so its
         // content is never remapped by the reading-colours setting.
         color_replacement: None,
@@ -2478,11 +2469,11 @@ fn soft_mask_renderer(settings: &RenderSettings, width: u16, height: u16, previe
     }
 }
 
-fn draw_soft_mask(mask: &SoftMask<'_>, settings: RenderSettings, width: u16, height: u16, preview: bool) -> Mask {
+fn draw_soft_mask(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -> Mask {
     let mut rendered_mask = if mask.mask_type() == MaskType::Luminosity && mask.is_device_cmyk() {
-        cmyk_luminosity(mask, &settings, width, height, preview)
+        cmyk_luminosity(mask, width, height, preview)
     } else {
-        let mut renderer = soft_mask_renderer(&settings, width, height, preview);
+        let mut renderer = soft_mask_renderer(width, height, preview);
 
         let bg_color = mask.background_color().to_rgba();
         let apply_bg = bg_color.to_rgba8() != BLACK.to_rgba8().to_u8_array();
@@ -2490,7 +2481,7 @@ fn draw_soft_mask(mask: &SoftMask<'_>, settings: RenderSettings, width: u16, hei
         if apply_bg {
             renderer.ctx.set_paint(AlphaColor::<Srgb>::new(bg_color.components()));
             renderer.ctx.fill_rect(&Rect::new(0.0, 0.0, width as f64, height as f64));
-            renderer.ctx.push_layer(None, None, None, None, None);
+            renderer.ctx.push_layer(None, None, None);
         }
 
         mask.interpret(&mut renderer);
@@ -2500,9 +2491,7 @@ fn draw_soft_mask(mask: &SoftMask<'_>, settings: RenderSettings, width: u16, hei
         }
 
         let mut pix = offscreen_pixmap(width, height, false);
-        renderer.ctx.flush();
-        let mut resources = vello_cpu::Resources::default();
-        renderer.ctx.render_to_pixmap(&mut resources, &mut pix);
+        renderer.ctx.render_to_pixmap(&mut pix);
 
         match mask.mask_type() {
             MaskType::Luminosity => Mask::new_luminance(&pix),
@@ -2530,24 +2519,22 @@ fn draw_soft_mask(mask: &SoftMask<'_>, settings: RenderSettings, width: u16, hei
 /// `1 - min(1, 0.3c + 0.59m + 0.11y + k)`. Taken from the colors as drawn, through the CMYK profile, K 100%
 /// would leave about a tenth of the masked object visible. So each process ink's plate of the
 /// group is drawn over the backdrop's film, and the formula is applied to the four tints.
-fn cmyk_luminosity(mask: &SoftMask<'_>, settings: &RenderSettings, width: u16, height: u16, preview: bool) -> Mask {
+fn cmyk_luminosity(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -> Mask {
     let backdrop = mask.background_color();
     let pixels = usize::from(width) * usize::from(height);
     let mut ink = vec![0.0_f32; pixels];
     for (plate_ink, weight) in halopdf_interpret::color::Ink::PROCESS.into_iter().zip([0.3, 0.59, 0.11, 1.0]) {
         let plate = mask.plate(plate_ink);
         let film = 1.0 - plate.tint(&backdrop);
-        let mut renderer = soft_mask_renderer(settings, width, height, preview);
+        let mut renderer = soft_mask_renderer(width, height, preview);
         renderer.ctx.set_paint(AlphaColor::<Srgb>::new([film, film, film, 1.0]));
         renderer.ctx.fill_rect(&Rect::new(0.0, 0.0, width as f64, height as f64));
-        renderer.ctx.push_layer(None, None, None, None, None);
+        renderer.ctx.push_layer(None, None, None);
         mask.interpret_plate(&mut renderer, plate);
         renderer.ctx.pop_layer();
 
         let mut pix = offscreen_pixmap(width, height, false);
-        renderer.ctx.flush();
-        let mut resources = vello_cpu::Resources::default();
-        renderer.ctx.render_to_pixmap(&mut resources, &mut pix);
+        renderer.ctx.render_to_pixmap(&mut pix);
         // The backdrop is opaque, so every pixel is too: red is the film.
         for (sum, px) in ink.iter_mut().zip(pix.data()) {
             *sum += weight * (1.0 - f32::from(px.r) / 255.0);
