@@ -539,8 +539,8 @@ fn sign(h: &mut App, certify: Option<u8>) {
     app.start_signing(0, Some([100.0, 100.0, 280.0, 160.0]), None, certify);
 }
 
-/// Opens the Certificate Viewer from the Signatures pane of a signed document.
-fn certificate(h: &mut App) {
+/// Shows the Signatures pane of a signed file with its signature open.
+fn signature(h: &mut App) {
     let ctx = h.ctx.clone();
     let signed = include_bytes!("../../../sign/tests/data/openssl-signed.pdf").to_vec();
     h.state_mut().open_bytes(&ctx, "signed.pdf", None, signed).unwrap();
@@ -551,6 +551,11 @@ fn certificate(h: &mut App) {
         .expect("the signature's row")
         .click();
     h.run_steps(4);
+}
+
+/// Opens the Certificate Viewer from the Signatures pane of a signed document.
+fn certificate(h: &mut App) {
+    signature(h);
     // The words of the link depend on the language the test looks at it in.
     let shows = |node: &egui_kittest::Node<'_>| {
         node.accesskit_node().label().is_some_and(|name| name == halopdf_ui_egui::i18n::t("Show certificate…"))
@@ -713,6 +718,28 @@ fn cut_texts(h: &App) -> Vec<Painted> {
     texts
 }
 
+/// Every box, radio button and tab has its name written beside it, not only in what a screen reader is told.
+#[test]
+fn every_box_has_its_name_beside_it() {
+    let mut nameless = Vec::new();
+    for look in LOOKS {
+        let mut h = harness("en", ROOMY);
+        show(&mut h, look);
+        let texts = painted(&h);
+        for role in [CheckBox, RadioButton, Tab] {
+            for node in top(&h).expect("open").query_all_by_role(role) {
+                let (name, rect) = (node.accesskit_node().label().unwrap_or_default(), node.rect());
+                let plain = |text: &str| text.trim_end_matches(':').to_owned();
+                let beside = |text: &Painted| plain(&text.said) == plain(&name) && text.rect.y_range().intersects(rect.y_range());
+                if name.is_empty() || !texts.iter().any(beside) {
+                    nameless.push(format!("{}: {role:?} {name:?} {rect:?}", look.name));
+                }
+            }
+        }
+    }
+    assert!(nameless.is_empty(), "{}", nameless.join("\n"));
+}
+
 /// What a choice on a tab brings into it is drawn, although the card keeps its size.
 #[test]
 fn rows_that_come_into_a_tab_are_drawn() {
@@ -801,6 +828,21 @@ fn every_tool_dialog_fits_a_small_window() {
         }
     }
     assert!(cut.is_empty(), "{}", cut.join("\n"));
+}
+
+/// In the narrowest pane the lines under a signature show whole, and the last of them comes into view by scrolling.
+#[test]
+fn the_lines_under_a_signature_show_whole() {
+    let mut h = harness("en", egui::vec2(1100.0, 700.0));
+    signature(&mut h);
+    for text in ["Signature validity unknown:", "Signing time", "Algorithm", "Signer", "Issued by"] {
+        let found: Vec<_> = painted(&h).into_iter().filter(|found| found.said == text).collect();
+        assert!(!found.is_empty() && found.iter().all(|found| !found.elided), "{text}: {found:?}");
+    }
+    h.get_by_label("Export certificate…").scroll_to_me();
+    h.run_steps(8);
+    let last = painted(&h).into_iter().find(|text| text.said == "Export certificate…").expect("the last link is painted");
+    assert!(last.clip.contains_rect(last.rect) && last.rect.bottom() < 700.0, "{last:?}");
 }
 
 /// `dialog none` closes the windows beside the dialog host too.

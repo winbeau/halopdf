@@ -16,7 +16,7 @@ use craft::ui::text::{NumberField, TextField};
 use super::draft::{ACTION_KINDS, ActionDraft, FieldDraft};
 use super::properties::{check, code_row, count_row, select_row, text_row};
 use super::{CalcOp, Calculate, DATE_PRESETS, Format, TIME_PRESETS, Validate, format_value};
-use crate::dialogs::cards::{fault, hint, listed, under};
+use crate::dialogs::cards::{check_beside, fault, hint, listed, under};
 
 /// The categories of the Format tab.
 #[derive(Clone, Copy, PartialEq)]
@@ -349,10 +349,10 @@ pub(super) fn calculate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
                 let room = Env::of(ui).tokens.size.control.md * FIELD_ROWS;
                 Stack::new().fill_width().room_height(room).show(ui, |ui, _| {
                     let well = Stack::new().fill_width().surface(SurfaceKind::Well).pad(Pad::Control);
-                    well.scroll(Scroll::vertical()).show(ui, |ui, _| {
+                    well.scroll(Scroll::vertical()).show(ui, |ui, cx| {
                         for name in others {
                             let mut on = fields.contains(name);
-                            if check(ui, name, &mut on, true) {
+                            if check_beside(ui, cx, name, &mut on) {
                                 if on {
                                     fields.push(name.clone());
                                 } else {

@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use craft::behavior::{DisplayOrder, IconId, ItemSource};
 use craft::theme::variant::Tone;
 use craft::ui::buttons::{Button, Link};
-use craft::ui::contract::{ActivateOn, CollectionEvent, Show as _, ShowCollection as _, ShowContainer as _};
+use craft::ui::contract::{ActivateOn, CollectionEvent, Scroll, Show as _, ShowCollection as _, ShowContainer as _};
 use craft::ui::layout_components::Stack;
 use craft::ui::list::{List, ListRow, OpenSet};
 use craft::ui::notices::Notice;
@@ -219,7 +219,7 @@ fn head_row(s: &SignatureInfo, open: bool) -> ListRow<'static> {
 }
 
 /// The most columns a name and its value take on one line of the narrowest pane.
-const PAIR: usize = 34;
+const PAIR: usize = 29;
 
 /// The columns `text` takes: a Chinese character is as wide as two letters.
 fn wide(text: &str) -> usize {
@@ -241,7 +241,7 @@ fn line_row<'a>(s: &SignatureInfo, child: &Child, action: &'a RefCell<Option<Pan
         // The findings are sentences: they wrap, for nothing else says them whole.
         Child::Status(details) => row(match s.status {
             SignatureStatus::Valid => tl!("Signature is valid:"),
-            SignatureStatus::Unknown => tl!("Signature validity is UNKNOWN:"),
+            SignatureStatus::Unknown => tl!("Signature validity unknown:"),
             SignatureStatus::Invalid => tl!("Signature is INVALID:"),
         }
         .into())
@@ -296,7 +296,8 @@ fn asked(s: &SignatureInfo, deed: Deed) -> Option<PanelAction> {
 /// The Signatures panel body.
 pub(crate) fn panel(ui: &mut egui::Ui, sigs: &[SignatureInfo], open: &mut OpenSet<String>) -> Option<PanelAction> {
     let action = RefCell::new(None);
-    Stack::new().show(ui, |ui, _| {
+    // The dock does not scroll the pane, and the last lines of a signature are what can be done with it.
+    Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, _| {
         if Button::new(tl!("Validate all")).show(ui).clicked() {
             *action.borrow_mut() = Some(PanelAction::Validate);
         }

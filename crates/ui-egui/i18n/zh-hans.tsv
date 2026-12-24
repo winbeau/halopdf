@@ -674,6 +674,7 @@ link	Color	颜色
 	Encipher Only	仅加密
 	Decipher Only	仅解密
 	Rev. {rev}: Signed by {name}	第 {rev} 版：由 {name} 签名
+	Signature validity unknown:	签名有效性未知：
 	Rev. {rev}: Certified by {name}	第 {rev} 版：由 {name} 认证
 	Rev. {rev}: Signed by an unknown signer	第 {rev} 版：签名者未知
 	Rev. {rev}: Certified by an unknown signer	第 {rev} 版：认证者未知

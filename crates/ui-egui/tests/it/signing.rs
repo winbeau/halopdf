@@ -207,7 +207,7 @@ fn trust_signer_and_inspect_certificate(h: &mut Harness<'static, HaloPdfApp>) {
             .click();
     }
     h.run_steps(2);
-    h.get_by_label("Signature validity is UNKNOWN:");
+    h.get_by_label("Signature validity unknown:");
     // Seed a find so the trust path proves it invalidates the view: trust rebuilds
     // the display copy, and the next frame must draw from it without any zoom change.
     let mut find = halopdf_ui_egui::canvas::Find::default();
