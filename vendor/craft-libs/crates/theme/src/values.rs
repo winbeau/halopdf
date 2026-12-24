@@ -196,6 +196,7 @@ pub(super) fn source(token: ColorToken, mode: Mode) -> ColorSource {
         T::SurfaceInverse => Neutral(12),
         T::SurfaceScrim => Fixed(Rgba::BLACK.with_alpha(alpha(pickf(0.5, 0.35)))),
         T::SurfaceShadow => Fixed(Rgba::BLACK.with_alpha(pick(SHADOW_ALPHA.1, SHADOW_ALPHA.0) as u8)),
+        T::SurfaceDialogShadow => Same(T::SurfaceShadow),
         T::TextNormal => Neutral(12),
         T::TextMuted => Neutral(11),
         T::TextFaint => Neutral(10),
@@ -209,6 +210,7 @@ pub(super) fn source(token: ColorToken, mode: Mode) -> ColorSource {
         T::TextOnInverse => Neutral(1),
         T::LineDivider => Anchored(6),
         T::LineBorder => Anchored(7),
+        T::LineDialog => Same(T::LineBorder),
         T::LineControlEdge => Anchored(8),
         // A light knob needs an outline on a light panel (PhotoCraft's `text_dim`); on a dark one
         // its face is the edge. The Pro themes pin PhotoCraft's dark ring.
@@ -475,9 +477,12 @@ pub const TYPE_ROUNDING: f32 = 0.5;
 /// The shadow of a floating window (`elevation.floating`): PhotoCraft's `window_shadow`
 /// (`theme.rs:1036`), 10 points down with a 32 point blur, in `surface.shadow`'s alpha.
 pub const WINDOW_SHADOW: Elevation = Elevation { offset: [0.0, 10.0], blur: 32.0, spread: 0.0, alpha: 0.0 };
-/// The shadow of a popup, menu or dialog (`elevation.popup`): PhotoCraft's `popup_shadow` (`theme.rs:1037`), 6
+/// The shadow of a popup or menu (`elevation.popup`): PhotoCraft's `popup_shadow` (`theme.rs:1037`), 6
 /// points down with a 20 point blur. Its alpha is `surface.shadow`'s, like every cast shadow's.
 pub const POPUP_SHADOW: Elevation = Elevation { offset: [0.0, 6.0], blur: 20.0, spread: 0.0, alpha: 0.0 };
+/// The shadow of a dialog (`elevation.dialog`): wide and soft, as the window under it is not dimmed. It reaches past every
+/// side, the top included. Its alpha is `surface.dialog_shadow`'s.
+pub const DIALOG_SHADOW: Elevation = Elevation { offset: [0.0, 8.0], blur: 44.0, spread: 0.0, alpha: 0.0 };
 /// The alpha of `surface.shadow` in light and dark mode (0..=255): PhotoCraft's Pro
 /// `Tokens::shadow` (`theme.rs`), 50 in light and 150 in dark; themes pin their own.
 pub const SHADOW_ALPHA: (usize, usize) = (50, 150);

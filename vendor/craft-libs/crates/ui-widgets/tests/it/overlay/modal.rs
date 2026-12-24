@@ -17,9 +17,9 @@ const OPENER: Rect = Rect { min: Pos2::new(100.0, 100.0), max: Pos2::new(180.0, 
 const BELOW: Rect = Rect { min: Pos2::new(600.0, 500.0), max: Pos2::new(660.0, 530.0) };
 
 #[trial]
-fn modal_dialogs_dim_the_window_but_modeless_windows_do_not() {
-    assert_eq!(Overlay::dialog().rank, Rank::modal(Backdrop::Scrim));
-    assert_eq!(Overlay::modal().rank, Rank::modal(Backdrop::None), "a modal popover need not dim its content");
+fn modal_dialogs_leave_the_window_undimmed() {
+    assert_eq!(Overlay::dialog().rank, Rank::modal(Backdrop::None));
+    assert_eq!(Overlay::modal().rank, Rank::modal(Backdrop::None));
     assert_eq!(Overlay::dialog().modeless().rank, Rank::Window);
 }
 

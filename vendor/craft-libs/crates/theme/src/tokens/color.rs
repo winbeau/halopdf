@@ -75,6 +75,9 @@ pub struct SurfaceColors {
     /// tooltips): black at the theme's alpha, as PhotoCraft's `Tokens::shadow`. Each use keeps its
     /// own offset and blur (`elevation.*`).
     pub shadow: Rgba,
+    /// The colour of the shadow a dialog casts, which sets it off from the window it leaves undimmed: `surface.shadow`
+    /// unless pinned.
+    pub dialog_shadow: Rgba,
 }
 
 /// Text and glyph colours.
@@ -110,6 +113,8 @@ pub struct LineColors {
     pub divider: Rgba,
     /// Container borders.
     pub border: Rgba,
+    /// The edge of a dialog, which lies on whatever the window shows: `line.border` unless pinned.
+    pub dialog: Rgba,
     /// The boundary of a control that must be seen to be used (fields, checkboxes).
     pub control_edge: Rgba,
     /// The outline of a `surface.knob` face; clear where the face stands out on its own (dark
@@ -359,9 +364,10 @@ impl ColorTokens {
                 scrim: c,
                 inverse: c,
                 shadow: c,
+                dialog_shadow: c,
             },
             text: TextColors { normal: c, muted: c, faint: c, disabled: c, on_accent: c, on_strong: c, on_status: c, on_selected: c, on_inverse: c },
-            line: LineColors { divider: c, border: c, control_edge: c, knob_edge: c, frame: c, mark: c, grip: c, focus: c },
+            line: LineColors { divider: c, border: c, dialog: c, control_edge: c, knob_edge: c, frame: c, mark: c, grip: c, focus: c },
             accent: AccentColors {
                 solid: c,
                 hover: c,
@@ -482,6 +488,8 @@ color_tokens! {
     SurfaceInverse = "surface.inverse" => surface.inverse;
     /// `surface.shadow`
     SurfaceShadow = "surface.shadow" => surface.shadow;
+    /// `surface.dialog_shadow`
+    SurfaceDialogShadow = "surface.dialog_shadow" => surface.dialog_shadow;
     /// `text.normal`
     TextNormal = "text.normal" => text.normal;
     /// `text.muted`
@@ -504,6 +512,8 @@ color_tokens! {
     LineDivider = "line.divider" => line.divider;
     /// `line.border`
     LineBorder = "line.border" => line.border;
+    /// `line.dialog`
+    LineDialog = "line.dialog" => line.dialog;
     /// `line.control_edge`
     LineControlEdge = "line.control_edge" => line.control_edge;
     /// `line.knob_edge`
