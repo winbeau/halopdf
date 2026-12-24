@@ -56,6 +56,8 @@ struct Base {
     shown: Option<Arc<Vec<u8>>>,
     /// The first object number of the copy's own.
     own: u32,
+    /// The catalog and the page tree without its pages: with one of them changed, the copy is drawn in full.
+    tree: OnceLock<Option<HashSet<u32>>>,
     /// `None` inside: this document's looks can't be told apart, so it is always drawn in full.
     index: OnceLock<Option<Index>>,
 }
@@ -64,8 +66,6 @@ struct Base {
 struct Index {
     /// The written copy, opened.
     shown: Option<Document>,
-    /// The catalog and the page tree without its pages.
-    tree: HashSet<u32>,
     /// What every field's look may depend on.
     form: FormInputs,
     pages: HashMap<u32, ObjRef>,
@@ -106,7 +106,7 @@ impl DisplayBase {
         if rewritten(doc) || shown.as_ref().is_some_and(|bytes| bytes.len() > LARGEST) {
             return Self(None);
         }
-        let base = Arc::new(Base { doc: doc.clone(), form: form.clone(), shown, own, index: OnceLock::new() });
+        let base = Arc::new(Base { doc: doc.clone(), form: form.clone(), shown, own, tree: OnceLock::new(), index: OnceLock::new() });
         #[cfg(not(target_arch = "wasm32"))]
         if base.shown.is_some() && doc.object_numbers().len() > MANY_OBJECTS {
             let ahead = Arc::downgrade(&base);
@@ -137,8 +137,12 @@ impl DisplayBase {
         }
         let live = doc.object_numbers();
         let changed = changes(&base.doc, doc, &live)?;
+        let tree = base.tree.get_or_init(|| page_tree(&base.doc)).as_ref()?;
+        if changed.iter().any(|n| *n >= base.own || tree.contains(n)) {
+            return None;
+        }
         let index = base.index.get_or_init(|| Index::of(base)).as_ref()?;
-        if changed.iter().any(|n| *n >= base.own || index.tree.contains(n) || index.form.contents.contains(n)) {
+        if changed.iter().any(|n| index.form.contents.contains(n)) {
             return None;
         }
         // Filling in the first field makes objects of the form's fonts, which changes no look.
@@ -257,7 +261,6 @@ impl Index {
         };
         let mut index = Index {
             shown,
-            tree: page_tree(doc)?,
             form: form_inputs(doc)?,
             pages: HashMap::new(),
             lists: HashMap::new(),
@@ -342,7 +345,7 @@ fn page_tree(doc: &Document) -> Option<HashSet<u32>> {
     let mut seen = HashSet::from([root.num]);
     let mut open = vec![doc.get(root).as_dict()?.reference(b"Pages")?];
     while let Some(r) = open.pop() {
-        let held = doc.get(r);
+        let held = doc.get_without_piece_info(r);
         let Some(d) = held.as_dict() else { continue };
         let Some(kids) = d.get(b"Kids").filter(|_| d.name(b"Type") != Some(b"Page")) else { continue };
         if boxes_elsewhere(d) {
