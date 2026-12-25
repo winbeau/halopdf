@@ -84,7 +84,9 @@ pub use added::{
 mod apply;
 mod marks;
 mod place;
+mod shrink;
 mod words;
+pub use shrink::annotations_moved;
 pub use words::unspaced_word;
 
 pub use apply::{

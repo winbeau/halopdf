@@ -20,6 +20,7 @@ use halopdf_cos::{Dict, Document, ObjRef, Object, PdfString, Stream};
 
 mod create;
 mod draw;
+mod follow;
 mod info;
 mod lookup;
 mod modify;
@@ -36,6 +37,7 @@ pub use draw::{
     AppearanceCache, PageCrops, draw_all_missing_appearances, draw_missing_appearances, draws_from_itself, set_appearance, with_missing_appearances,
     with_missing_appearances_cached,
 };
+pub use follow::{Shift, follow_content};
 pub use info::{PopupInfo, Props, Summary, is_comment_subtype, is_group_subordinate, props, set_info, summaries};
 #[cfg(test)]
 use lookup::{ANNOTS_ENTRIES_COPIED, PageWalk, annot_dict, annot_ref};

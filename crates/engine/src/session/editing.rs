@@ -229,6 +229,10 @@ impl Session {
             // The kind of form the document is changed with it, not only its fields' values.
             scope = Scope::Full;
         }
+        // The comments, links and fields of a page go along when a header shrinks its content, and when that ends.
+        if scope == Scope::Content && Self::content_refresh_lists(Some(&edit)).1 && halopdf_edit::annotations_moved(&editor.cos, &next) {
+            scope = Scope::Full;
+        }
         // Signed documents are only ever saved incrementally: an edit that needs a full rewrite
         // (applying redactions, changing security, sanitizing) would invalidate the signatures.
         // So does any edit to a file rebuilt from object headers: it has no chain to append to.

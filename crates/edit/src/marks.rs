@@ -165,7 +165,8 @@ pub struct HeaderFooter {
     pub start_number: u32,
     /// Shrink the page content so the header and footer don't cover it (Acrobat's Appearance
     /// Options): the original content is scaled down evenly into the band the header and footer
-    /// leave free, centred across the page. Remove and Update take the scaling away again.
+    /// leave free, centred across the page, and the comments, links and form fields with it. Remove and Update take the
+    /// scaling away again.
     pub shrink: bool,
 }
 
