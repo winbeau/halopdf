@@ -1,14 +1,14 @@
 use std::cell::RefCell;
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::{Button, Link};
-use craft::ui::contract::{ActivateOn, CollectionEvent, Scroll, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::layout_components::Stack;
-use craft::ui::list::{List, ListRow, OpenSet};
-use craft::ui::notices::Notice;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Label;
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{Button, Link};
+use halopdf_ui::contract::{ActivateOn, CollectionEvent, Scroll, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::list::{List, ListRow, OpenSet};
+use halopdf_ui::notices::Notice;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Label;
 
 use super::{Certificate, SignatureInfo, SignatureStatus, sign};
 

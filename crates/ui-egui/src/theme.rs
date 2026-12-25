@@ -19,19 +19,19 @@
 //! - **Compact metrics.** Controls are 24 points high and rows 22; dialogs keep a 20-point margin; the type ramp is
 //!   11 caption (ribbon labels), 12.5 label, 13 body, 14 title, 16 heading, 26 display.
 //!
-//! Colours go through `craft::theme::format::parse` and sizes through [`craft::theme::AppSizes::parse`], so every
+//! Colours go through `halopdf_theme::format::parse` and sizes through [`halopdf_theme::AppSizes::parse`], so every
 //! `halopdf-ui` surface (ribbon, dialogs, panels, menus, the start screen) inherits them; app code draws with theme
 //! tokens, never literal colours. The ribbon's own metrics, which are no theme token, are [`RIBBON_LOOK`].
 
 use std::sync::{Arc, OnceLock};
 
-use craft::menu::ribbon::RibbonLook;
-use craft::theme::{AppSizes, ThemeDef};
-use craft::ui::docking::DockHeaderLook;
+use halopdf_menu::ribbon::RibbonLook;
+use halopdf_theme::{AppSizes, ThemeDef};
+use halopdf_ui::docking::DockHeaderLook;
 
 /// The ribbon's own metrics, which no theme token holds: large icons 26 points and small ones 16, menu arrows as small
 /// triangles in 10 points, the shown tab's underline 2 points high, small buttons 20 points high (three rows on a
-/// 20-point pitch, two on 28, `craft::menu::ribbon::small_rows`), and the body as a white card with untitled groups
+/// 20-point pitch, two on 28, `halopdf_menu::ribbon::small_rows`), and the body as a white card with untitled groups
 /// whose large buttons keep two caption lines for their names.
 pub const RIBBON_LOOK: RibbonLook = RibbonLook::new(26, 16).arrow(10).tabs(2).row(20).card(2);
 
@@ -44,24 +44,24 @@ const PANE_LOOK: DockHeaderLook = DockHeaderLook::new(40, 28, 16);
 /// The root values every HaloPDF surface starts from in `mode`: the Crystal theme and sizes at the comfortable
 /// density, and HaloPDF's looks over the framework's defaults. The app adds the language's direction, the interface
 /// scale, the wheel and the day (`HaloPdfApp::root_env`); a component sample or test uses it as it is.
-pub fn app_root_env(mode: craft::theme::ModeChoice) -> craft::ui::runtime::env::RootEnv {
-    let mut root = craft::ui::runtime::env::RootEnv::new().mode(mode).density(craft::theme::Size::Comfortable);
+pub fn app_root_env(mode: halopdf_theme::ModeChoice) -> halopdf_ui::runtime::env::RootEnv {
+    let mut root = halopdf_ui::runtime::env::RootEnv::new().mode(mode).density(halopdf_theme::Size::Comfortable);
     if let Some(crystal) = crystal_theme() {
         root = root.library_theme(crystal);
-    } else if let Ok(theme) = craft::theme::ThemeId::parse("craft.graphite") {
+    } else if let Ok(theme) = halopdf_theme::ThemeId::parse("craft.graphite") {
         root.set_theme(theme);
     }
     root.sizes = crystal_sizes();
     // Every parameter dialog lays out as a document dialog: inline captions, shaded groups, buttons across the foot.
-    root.values.set(craft::ui::patterns::form_dialogs::DialogLayout(craft::ui::patterns::form_dialogs::ParamLayout::Document));
+    root.values.set(halopdf_ui::patterns::form_dialogs::DialogLayout(halopdf_ui::patterns::form_dialogs::ParamLayout::Document));
     // HaloPDF's looks, opt-in over the framework's defaults: the pop-up button's up and down arrows, shrinking document
     // tabs with the modified dot, the theme's page insets and the note pop-up's flat Reply button. Cancel keeps the
     // plain light grey button beside the accented default, as a document app's dialogs show it.
     root.values
-        .set(craft::ui::controls::disclosure::DropdownArrow::UpDown)
-        .set(craft::ui::tabs::DocumentTabLook::Shrinking)
-        .set(craft::pages::ui::PageInsets::Theme)
-        .set(craft::review::ui::thread::NoteReplyLook::Flat)
+        .set(halopdf_ui::controls::disclosure::DropdownArrow::UpDown)
+        .set(halopdf_ui::tabs::DocumentTabLook::Shrinking)
+        .set(halopdf_pages::ui::PageInsets::Theme)
+        .set(halopdf_review::ui::thread::NoteReplyLook::Flat)
         .set(PANE_LOOK);
     root
 }
@@ -213,7 +213,7 @@ const CRYSTAL_SIZES: &[u8] = br##"{
 pub(crate) fn crystal_theme() -> Option<Arc<ThemeDef>> {
     static THEME: OnceLock<Option<Arc<ThemeDef>>> = OnceLock::new();
     THEME
-        .get_or_init(|| match craft::theme::format::parse(CRYSTAL_JSON) {
+        .get_or_init(|| match halopdf_theme::format::parse(CRYSTAL_JSON) {
             Ok(file) => Some(Arc::new(file.theme)),
             Err(err) => {
                 log::warn!("failed to parse the Crystal theme: {err:?}");
@@ -242,13 +242,13 @@ mod tests {
     }
 
     /// Crystal's colours in light and dark at the standard contrast.
-    fn crystal() -> [(craft::theme::Mode, craft::theme::Resolved); 2] {
-        use craft::theme::{Appearance, Contrast, Mode, Size, TextSize};
+    fn crystal() -> [(halopdf_theme::Mode, halopdf_theme::Resolved); 2] {
+        use halopdf_theme::{Appearance, Contrast, Mode, Size, TextSize};
         let def = crystal_theme().expect("the Crystal theme JSON must parse");
         [Mode::Light, Mode::Dark].map(|mode| {
             let appearance =
                 Appearance { mode, contrast: Contrast::Standard, size: Size::Comfortable, text_size: TextSize::default(), reduced_motion: false };
-            (mode, craft::theme::resolve_sized(&def, appearance, None, &crystal_sizes()))
+            (mode, halopdf_theme::resolve_sized(&def, appearance, None, &crystal_sizes()))
         })
     }
 
@@ -267,7 +267,7 @@ mod tests {
             ];
             for (ink, color) in [("normal", c.text.normal), ("muted", c.text.muted), ("faint", c.text.faint)] {
                 for (ground, fill) in grounds {
-                    let ratio = craft::theme::contrast_ratio(color, fill);
+                    let ratio = halopdf_theme::contrast_ratio(color, fill);
                     assert!(ratio >= 4.5, "{mode:?}: {ink} text on {ground} is {ratio:.2}");
                 }
             }
@@ -278,7 +278,7 @@ mod tests {
                 ("a selected toggle", c.text.on_selected, c.state.selected),
                 ("the shown tab", c.accent.text, c.surface.chrome),
             ] {
-                let ratio = craft::theme::contrast_ratio(ink, fill);
+                let ratio = halopdf_theme::contrast_ratio(ink, fill);
                 assert!(ratio >= 4.5, "{mode:?}: the text of {name} is {ratio:.2}");
             }
         }
@@ -291,11 +291,11 @@ mod tests {
         for (mode, resolved) in crystal() {
             let c = &resolved.tokens.color;
             for (ground, under) in [("another dialog", c.surface.panel), ("a card of one", c.surface.sunken), ("the canvas", c.surface.canvas)] {
-                let ratio = craft::theme::contrast_ratio(c.line.dialog, under);
+                let ratio = halopdf_theme::contrast_ratio(c.line.dialog, under);
                 assert!(ratio >= 1.5, "{mode:?}: a dialog's edge on {ground} is {ratio:.2}");
             }
-            let page = craft::theme::Rgba([255; 4]);
-            let edge = [c.line.dialog, c.surface.panel].map(|side| craft::theme::contrast_ratio(side, page));
+            let page = halopdf_theme::Rgba([255; 4]);
+            let edge = [c.line.dialog, c.surface.panel].map(|side| halopdf_theme::contrast_ratio(side, page));
             assert!(edge.into_iter().fold(1.0, f64::max) >= 1.9, "{mode:?}: a dialog on a page: {edge:?}");
             assert!(c.surface.dialog_shadow.a() > c.surface.shadow.a(), "{mode:?}");
         }
@@ -305,7 +305,7 @@ mod tests {
     /// its chosen segment or toggle from the window.
     #[test]
     fn a_disabled_control_is_fainter_than_an_enabled_one() {
-        use craft::theme::contrast_ratio;
+        use halopdf_theme::contrast_ratio;
         for (mode, resolved) in crystal() {
             let tokens = &resolved.tokens;
             let c = &tokens.color;
@@ -313,7 +313,7 @@ mod tests {
                 let (on, off) = (contrast_ratio(c.control.well, under), contrast_ratio(c.state.disabled_fill, under));
                 assert!(off < on, "{mode:?}: on the {ground} a disabled field stands out {off:.3}, an enabled one {on:.3}");
             }
-            let chosen = craft::theme::variant::disabled_fill_of(c.state.selected, tokens);
+            let chosen = halopdf_theme::variant::disabled_fill_of(c.state.selected, tokens);
             let (on, off) = (contrast_ratio(c.state.selected, c.surface.background), contrast_ratio(chosen, c.surface.background));
             assert!(off < on && off > 1.05, "{mode:?}: a disabled chosen segment stands out {off:.3}, an enabled one {on:.3}");
         }
@@ -322,11 +322,11 @@ mod tests {
     /// A disabled button's label is faint but still legible on its own fill, on the default button's too.
     #[test]
     fn a_disabled_button_s_label_can_still_be_read() {
-        use craft::theme::variant::{Emphasis, Tone, VariantLook};
+        use halopdf_theme::variant::{Emphasis, Tone, VariantLook};
         for (mode, resolved) in crystal() {
             for (name, emphasis, tone) in [("plain", Emphasis::Plain, Tone::Neutral), ("default", Emphasis::Solid, Tone::Accent)] {
                 let look = VariantLook::of(emphasis, tone, &resolved.tokens);
-                let ratio = craft::theme::contrast_ratio(look.text.disabled, look.fill.disabled);
+                let ratio = halopdf_theme::contrast_ratio(look.text.disabled, look.fill.disabled);
                 assert!(ratio >= 2.5, "{mode:?}: the label of a disabled {name} button is {ratio:.2}");
             }
         }

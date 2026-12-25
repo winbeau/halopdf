@@ -2,9 +2,9 @@
 //! frame resolved is the one its visuals draw with, the saved choice the one in the settings the app
 //! would write.
 
-use craft::theme::ModeChoice;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_theme::ModeChoice;
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::settings::import_json;
 
@@ -73,7 +73,7 @@ fn next_theme(h: &mut Harness<'static, HaloPdfApp>, current: &str) {
         h.key_press(egui::Key::Escape);
         h.run_steps(2);
     }
-    craft::ui::runtime::commands::fire(&h.ctx, craft::menu::ThemeChoice::NextMode.command(), craft::ui::runtime::commands::FireSource::Menu);
+    halopdf_ui::runtime::commands::fire(&h.ctx, halopdf_menu::ThemeChoice::NextMode.command(), halopdf_ui::runtime::commands::FireSource::Menu);
     h.run_steps(3);
 }
 

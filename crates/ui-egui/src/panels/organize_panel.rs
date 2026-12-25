@@ -8,17 +8,17 @@
 //! The page actions queue on the view (`pending_edit`, `pending_action`) exactly as the grid's
 //! toolbar did, so they run, refuse and undo the same way.
 
-use craft::behavior::{IconId, Selection};
-use craft::pages::ui::PageRangeField;
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::overlay::Anchor;
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::layout_components::Row;
-use craft::ui::list::{List, ListRow, RowInk};
-use craft::ui::menu::Menu;
-use craft::ui::primitives::IconSpec;
-use craft::ui::sections::Section;
+use halopdf_behavior::{IconId, Selection};
 use halopdf_engine::Edit;
+use halopdf_pages::ui::PageRangeField;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::overlay::Anchor;
+use halopdf_ui::contract::{ActivateOn, Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::list::{List, ListRow, RowInk};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::sections::Section;
 
 use super::tools::Rows;
 use crate::canvas::ViewAction;

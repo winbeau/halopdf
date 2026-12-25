@@ -6,26 +6,26 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection};
-use craft::host::{PickRequest, Picked, WriteIntent};
-use craft::theme::TypeRole;
-use craft::theme::variant::Tone;
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{
+use egui::Ui;
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource, Selection};
+use halopdf_engine::{DocId, EditError, PagesMissing};
+use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_theme::TypeRole;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{
     Bind, CollectionEvent, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
-use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
-use craft::ui::primitives::IconSpec;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::SurfaceKind;
-use craft::ui::text::TextField;
-use egui::Ui;
-use halopdf_engine::{DocId, EditError, PagesMissing};
+use halopdf_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::SurfaceKind;
+use halopdf_ui::text::TextField;
 
 use crate::HaloPdfApp;
 use crate::dialogs::cards::{card, cards};

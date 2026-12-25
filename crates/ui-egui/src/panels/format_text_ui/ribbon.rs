@@ -3,20 +3,20 @@
 //! of them the controls are off and say what to do; what a target can't take is off with the reason
 //! ([`super::unsupported`]). A pick is applied as one change ([`super::apply`]).
 
-use craft::behavior::{IconId, Mixed, Preview};
-#[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow};
-use craft::text::ui::character::COLOR_KEY;
-use craft::theme::Srgba;
-use craft::ui::buttons::{IconButton, PopupMark, ToggleButton};
-use craft::ui::contract::{Bind, Entry, Gap, MemoProps, PopupKind, Props, Show as _, ShowContainer as _, Sizing, TooltipSpec, Trigger, clicked};
-use craft::ui::layout_components::Row;
-use craft::ui::menu::Menu;
-use craft::ui::pickers::ComboBox;
-use craft::ui::primitives::{IconMark, IconSpec};
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::style::DataColor;
 use egui::Ui;
+use halopdf_behavior::{IconId, Mixed, Preview};
+#[cfg(not(target_arch = "wasm32"))]
+use halopdf_font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow};
+use halopdf_text::ui::character::COLOR_KEY;
+use halopdf_theme::Srgba;
+use halopdf_ui::buttons::{IconButton, PopupMark, ToggleButton};
+use halopdf_ui::contract::{Bind, Entry, Gap, MemoProps, PopupKind, Props, Show as _, ShowContainer as _, Sizing, TooltipSpec, Trigger, clicked};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::menu::Menu;
+use halopdf_ui::pickers::ComboBox;
+use halopdf_ui::primitives::{IconMark, IconSpec};
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::style::DataColor;
 
 use super::chosen::Chosen;
 pub(crate) use super::keys::FormatKey;
@@ -205,7 +205,7 @@ pub(crate) struct Shown {
     clear_off: Option<String>,
     /// The keys that do the same as a control, as the keymap has them now, by what they do.
     #[memo_props(hash = "a fieldless enum and plain text")]
-    keys: Vec<(FormatKey, craft::keymap::Chord)>,
+    keys: Vec<(FormatKey, halopdf_keymap::Chord)>,
     /// The font's name; empty when it is mixed.
     family: String,
     size: Option<f64>,
@@ -247,12 +247,12 @@ pub(crate) struct Fonts {
     usual: Vec<(String, String)>,
     /// The installed families.
     #[memo_props(covered_by = "scan", reason = "a scan makes a new catalogue, which nothing changes after")]
-    catalog: std::sync::Arc<craft::font_catalog::Catalog>,
+    catalog: std::sync::Arc<halopdf_font_catalog::Catalog>,
 }
 
 /// The installed fonts: where their catalogue lies and how many they are, and the catalogue.
 #[cfg(not(target_arch = "wasm32"))]
-type Listed = ((usize, usize), std::sync::Arc<craft::font_catalog::Catalog>);
+type Listed = ((usize, usize), std::sync::Arc<halopdf_font_catalog::Catalog>);
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Fonts {
@@ -302,10 +302,10 @@ impl Fonts {
 
 /// The catalogue of the font box before the installed fonts are known.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn no_fonts() -> &'static std::sync::Arc<craft::font_catalog::Catalog> {
-    static EMPTY: std::sync::OnceLock<std::sync::Arc<craft::font_catalog::Catalog>> = std::sync::OnceLock::new();
+pub(super) fn no_fonts() -> &'static std::sync::Arc<halopdf_font_catalog::Catalog> {
+    static EMPTY: std::sync::OnceLock<std::sync::Arc<halopdf_font_catalog::Catalog>> = std::sync::OnceLock::new();
     EMPTY.get_or_init(|| {
-        let catalog = std::sync::Arc::new(craft::font_catalog::Catalog::of_files(Vec::new()));
+        let catalog = std::sync::Arc::new(halopdf_font_catalog::Catalog::of_files(Vec::new()));
         let _ = catalog.families();
         catalog
     })
@@ -432,8 +432,8 @@ impl Shown {
     /// The tooltip of a control called `name` that `key` does the same as: "Bold (⌘B)", as every command's says its key.
     pub(crate) fn tip(&self, ui: &Ui, name: &str, key: Option<FormatKey>) -> String {
         let chord = key.and_then(|key| self.keys.iter().find(|(own, _)| *own == key));
-        let os = craft::ui::runtime::windows::os_of(ui.ctx());
-        chord.map_or_else(|| name.to_owned(), |(_, chord)| craft::ui::contract::tooltip::with_chord(name, chord, os))
+        let os = halopdf_ui::runtime::windows::os_of(ui.ctx());
+        chord.map_or_else(|| name.to_owned(), |(_, chord)| halopdf_ui::contract::tooltip::with_chord(name, chord, os))
     }
 
     /// Why `control` is off.
@@ -537,7 +537,7 @@ const USUAL: &str = "family:";
 /// fonts and go back to the text's own.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Option<&str>), all: bool) -> Option<Pick> {
-    use craft::font_manager::picker::HostFontKind;
+    use halopdf_font_manager::picker::HostFontKind;
     let name = tl!("Font");
     let mut groups = font_rows(&fonts.sources, (fonts.keep_source, fonts.current.as_deref()), fonts.found);
     if !fonts.usual.is_empty() {
@@ -579,7 +579,7 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let entries: Vec<Entry<String>> = STANDARD.iter().map(|font| Entry::new(font.label().to_owned(), font.label())).collect();
     let name = tl!("Font");
     let family = if shown.family.is_empty() { Mixed::Mixed } else { Mixed::Same(shown.family.clone()) };
-    let select = craft::ui::pickers::Select::new(name, Bind::given(family), &entries);
+    let select = halopdf_ui::pickers::Select::new(name, Bind::given(family), &entries);
     let picked = gated(select, name, shown.reason(FormatControl::Font)).show(ui).events.committed().cloned();
     picked.map(|family| Pick::Family(family, None))
 }

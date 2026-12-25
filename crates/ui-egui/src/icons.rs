@@ -2,7 +2,7 @@
 //! built-in catalogue has no icon for. Names the catalogue serves are drawn by the catalogue, so none of them is
 //! listed here (`register_app_icons` refuses a clashing name and only logs it).
 
-use craft::ui::primitives::{AppIcons, IconTone, register_app_icons};
+use halopdf_ui::primitives::{AppIcons, IconTone, register_app_icons};
 
 // PLAN: the writer round's file deletion removed every assets/icons/*.svg; the 83 files listed in `ICONS` and
 // circle-check, triangle-alert and circle-x (the source of crates/sign/src/status_layers.rs's path data, entries kept
@@ -571,9 +571,9 @@ pub(crate) fn register() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::behavior::IconId;
-    use craft::ui::primitives::{has_icon, icon_names};
+    use halopdf_behavior::IconId;
     use halopdf_engine::{catalog, commands, links};
+    use halopdf_ui::primitives::{has_icon, icon_names};
     use std::borrow::Cow;
 
     /// Every icon string the engine carries: groups, items, commands and links.

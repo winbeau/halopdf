@@ -9,17 +9,17 @@
 
 use std::collections::HashSet;
 
-use craft::behavior::CursorIcon;
-use craft::behavior::hit::HitShape;
-use craft::behavior::intent::{Intent, NavMove};
-use craft::behavior::press::PressPhase;
-use craft::keymap::Mods;
-use craft::text::ui::editor::TextSelection;
-use craft::ui::primitives::{Draw, PaintShape, StrokeWidth};
-use craft::ui::style::{Corners, DataColor, SurfaceKind};
 use egui::{Color32, CornerRadius, Pos2, Rect, vec2};
+use halopdf_behavior::CursorIcon;
+use halopdf_behavior::hit::HitShape;
+use halopdf_behavior::intent::{Intent, NavMove};
+use halopdf_behavior::press::PressPhase;
 use halopdf_engine::{Edit, FieldValue, Form, FormField, FormFieldKind, FormWidget, ObjRef, PageWidget, field_flags, form_appearance};
+use halopdf_keymap::Mods;
 use halopdf_render::DocInfo;
+use halopdf_text::ui::editor::TextSelection;
+use halopdf_ui::primitives::{Draw, PaintShape, StrokeWidth};
+use halopdf_ui::style::{Corners, DataColor, SurfaceKind};
 
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{DocView, PageGeometry, PageSession, PageXform};

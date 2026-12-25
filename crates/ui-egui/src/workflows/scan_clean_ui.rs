@@ -5,13 +5,13 @@
 
 use std::sync::Arc;
 
-use craft::pages::PageRange;
-use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::value_drag::SliderScale;
 use halopdf_engine::scan_clean::{ScanCleanReport, ScanCleanSettings, ScanCleaned};
 use halopdf_engine::{DocId, EditError};
+use halopdf_pages::PageRange;
+use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::value_drag::SliderScale;
 
 use super::job_count::JobCount;
 use crate::HaloPdfApp;

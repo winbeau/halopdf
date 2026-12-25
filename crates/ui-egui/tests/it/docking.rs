@@ -6,10 +6,10 @@ use std::sync::Arc;
 use crate::support::AppHarness as _;
 use crate::support::apps::harness;
 use crate::support::drive::{App, doc_facts, pages, run_command};
-use craft::behavior::DockSide;
-use craft::behavior::dock::{Action, DockPlacement, Permissions};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use halopdf_behavior::DockSide;
+use halopdf_behavior::dock::{Action, DockPlacement, Permissions};
 use halopdf_ui_egui::settings::import_json;
 use halopdf_ui_egui::side_panels::{self, PanelId};
 use serde_json::{Value, json};
@@ -53,7 +53,7 @@ fn a_horizontal_toolbar_fits_its_controls_above_or_below_the_page() {
             let pages = h.get_by_role_and_label(Role::Canvas, "Pages").rect();
             let grip = h.get_by_role_and_label(Role::Button, "Toolbar").rect();
             let gap = if side == DockSide::Top { pages.top() - rail.bottom() } else { grip.top() - pages.bottom() + dock_bottom - rail.bottom() };
-            let sizes = craft::ui::docking::DockSizes::of(&h.ctx);
+            let sizes = halopdf_ui::docking::DockSizes::of(&h.ctx);
             // The dock also enforces its theme's minimum panel body and strip height.
             let floor = (sizes.least_pane + sizes.strip - grip.height() - rail.height()).max(0.0);
             assert!((-1.0..=floor + sizes.gap + 1.0).contains(&gap), "{side:?}, width {width}: {gap} blank points between the toolbar and the pages");

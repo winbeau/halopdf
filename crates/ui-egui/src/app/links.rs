@@ -40,7 +40,7 @@ impl HaloPdfApp {
         let path = path.to_string_lossy().into_owned();
         let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
         // PLAN: `OpenRequest::stamp` becomes `Option<FileStamp>` (pdf-hub-w1, `state.rs`)
-        let stamp = craft::platform::watch::FileStamp::at(std::path::Path::new(&path));
+        let stamp = halopdf_desktop::watch::FileStamp::at(std::path::Path::new(&path));
         self.startup_superseded = true;
         self.schedule_open(OpenRequest {
             name: name.clone(),
@@ -52,7 +52,7 @@ impl HaloPdfApp {
             after_open: Some(destination),
             recovered: None,
             then: None,
-            priority: craft::host::queue::Priority::NEAR,
+            priority: halopdf_host::queue::Priority::NEAR,
             target_group: None,
         });
     }
@@ -96,7 +96,7 @@ impl HaloPdfApp {
             self.notify_fmt("{name} isn't a PDF, so the link can't open it.", &[("name", &att.name)]);
             return;
         }
-        if let Err(e) = self.open_bytes(ctx, &craft::docpath::names::safe_file_name(&att.name, "attachment"), None, bytes) {
+        if let Err(e) = self.open_bytes(ctx, &halopdf_docpath::names::safe_file_name(&att.name, "attachment"), None, bytes) {
             self.notify_fmt("Couldn't open {name}: {e}", &[("name", &att.name), ("e", &e.to_string())]);
             return;
         }
@@ -149,7 +149,7 @@ impl HaloPdfApp {
         {
             let looked_up = name.clone();
             // One job per document: the latest request replaces one still waiting.
-            self.named_destinations.submit(id, craft::host::queue::Priority::VISIBLE, move |_| {
+            self.named_destinations.submit(id, halopdf_host::queue::Priority::VISIBLE, move |_| {
                 halopdf_render::named_destination(bytes, password.as_deref(), &looked_up)
             });
             self.pending_destinations.push(PendingDestination { doc: id, name });

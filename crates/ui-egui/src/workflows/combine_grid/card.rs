@@ -3,15 +3,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use craft::behavior::IconId;
-use craft::behavior::kurbo::Size;
-use craft::pages::ui::{PagePreview, PageSource};
-use craft::theme::variant::Tone;
-use craft::ui::contract::CommandSet;
-use craft::ui::list::ThumbAspect;
-use craft::ui::primitives::textures::{Priority, Revision, ThumbPaint, ThumbRender, ThumbRequest, ThumbSource, Thumbnails};
-use craft::ui::style::DataColor;
-use craft::ui::tile_grid::{BadgeKind, BadgeSlot, StackLook, Tile, TileBadge, TileStatus};
+use halopdf_behavior::IconId;
+use halopdf_behavior::kurbo::Size;
+use halopdf_pages::ui::{PagePreview, PageSource};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::CommandSet;
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::primitives::textures::{Priority, Revision, ThumbPaint, ThumbRender, ThumbRequest, ThumbSource, Thumbnails};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::tile_grid::{BadgeKind, BadgeSlot, StackLook, Tile, TileBadge, TileStatus};
 
 use super::source::{CombineThumbs, OpenDocuments, page_job, page_size};
 use super::{HaloPdfApp, MAX_EXPAND};

@@ -5,11 +5,11 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::host::queue::Priority;
-use craft::ui::primitives::textures::{CachedTexture, Revision, TextureStore, TextureStoreOptions};
 use egui::{Pos2, Rect};
 use halopdf_engine::{AddedContent, AddedText, DocId, Edit};
+use halopdf_host::queue::Priority;
 use halopdf_render::RenderedPage;
+use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureStore, TextureStoreOptions};
 
 use super::{Current, Target, current};
 use crate::canvas::PageXform;
@@ -58,7 +58,7 @@ impl FontPreview {
     }
 
     /// Paints the preview over `page`.
-    pub(crate) fn paint(&self, draw: &craft::ui::primitives::Draw<'_>, painter: &egui::Painter, xf: &PageXform, page: usize) {
+    pub(crate) fn paint(&self, draw: &halopdf_ui::primitives::Draw<'_>, painter: &egui::Painter, xf: &PageXform, page: usize) {
         let Some((_, picture)) = self.shown.filter(|(shown, _)| *shown == page) else { return };
         if xf.rot == 0 {
             draw.texture(xf.rect, picture.id, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)));

@@ -7,12 +7,12 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::host::{PickRequest, WriteIntent};
-use craft::ui::contract::Bind;
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 use halopdf_engine::{BATES_MAX_BYTES, BATES_MAX_FILES, BatesError, BatesFormat, EditError, PagesMissing, Session};
+use halopdf_host::{PickRequest, WriteIntent};
 use halopdf_render::OpenError;
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 
 use crate::HaloPdfApp;
 use crate::dialogs::missing_pages::Purpose;
@@ -337,7 +337,7 @@ impl HaloPdfApp {
 #[cfg(test)]
 #[cfg(not(target_arch = "wasm32"))]
 mod tests {
-    use craft::host::{Host, ScriptedFiles};
+    use halopdf_host::{Host, ScriptedFiles};
 
     use super::*;
 

@@ -6,25 +6,25 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
-use craft::host::Wake;
-use craft::host::queue::{Cancel, JobQueue, Priority, QueueOptions};
-use craft::theme::variant::Tone;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Spinner, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::TypeRole;
 use egui::Ui;
 use halopdf_engine::{
     DocId,
     export::ExportSource,
     word_count::{self, Options, Report},
 };
+use halopdf_host::Wake;
+use halopdf_host::queue::{Cancel, JobQueue, Priority, QueueOptions};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use halopdf_ui::display::{Shade, Spinner, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::TypeRole;
 
 use super::cards::{card, cards};
 use crate::HaloPdfApp;
@@ -220,16 +220,16 @@ impl HaloPdfApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::host::ManualJobs;
     use egui_kittest::{Harness, kittest::Queryable};
+    use halopdf_host::ManualJobs;
 
     /// An app whose background jobs wait on `jobs` until the test runs them.
     fn app_on(jobs: Arc<ManualJobs>) -> HaloPdfApp {
-        let info = craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
-        let host = craft::host::Host::builder(info).jobs(jobs).build();
-        let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-        let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-        let watch = craft::platform::watch::FileWatch::new(Wake::none());
+        let info = halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
+        let host = halopdf_host::Host::builder(info).jobs(jobs).build();
+        let (intake, _) = halopdf_desktop::open::FileIntake::new(Wake::none());
+        let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+        let watch = halopdf_desktop::watch::FileWatch::new(Wake::none());
         let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch);
         HaloPdfApp::with_host(Arc::new(host), services)
     }

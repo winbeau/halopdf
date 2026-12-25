@@ -2,15 +2,15 @@
 //! follows each pointer frame, moved or resized, without editing the PDF. Any other comment
 //! follows the pointer while it is moved: its own layer is drawn where it goes.
 
-use craft::behavior::{Input, Sense};
-use craft::review::AnnotationEdit;
-use craft::ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Role};
-use craft::ui::primitives::Draw;
-use craft::ui::primitives::textures::{CachedTexture, Revision, TextureStore, TextureStoreOptions};
-use craft::ui::style::{ComponentStyle, Metrics, StyleCx};
 use egui::{ColorImage, Pos2, Rect, Response, TextureId, Vec2, pos2, vec2};
+use halopdf_behavior::{Input, Sense};
 use halopdf_engine::{Document, Edit};
 use halopdf_render::{PageInfo, RenderPool, RenderRequest, Tile};
+use halopdf_review::AnnotationEdit;
+use halopdf_ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Role};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureStore, TextureStoreOptions};
+use halopdf_ui::style::{ComponentStyle, Metrics, StyleCx};
 
 use super::PageXform;
 use crate::QuickTool;
@@ -433,7 +433,7 @@ pub struct DragLayerStyle {
 /// The comment being dragged over one page, drawn from the drag's layers where it goes: the selected stamp's
 /// ([`SignatureDrag::paint`]), then any other comment being moved ([`SignatureDrag::paint_move`]). Paint only.
 // `unregistered`: it needs a live document and a drag under way, so the suite has no sample of it.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, unregistered)]
 pub(crate) struct DragLayer<'a> {
     #[common]

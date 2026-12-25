@@ -1,6 +1,6 @@
 //! The name in the middle of the title bar.
 
-use craft::ui::shell::Title;
+use halopdf_ui::shell::Title;
 
 use crate::HaloPdfApp;
 

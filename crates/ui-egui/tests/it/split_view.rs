@@ -4,11 +4,11 @@
 //! on, and a tab dropped on the right half of the page splits right with it.
 
 use crate::support::AppHarness as _;
-use craft::ui::primitives::textures::TextureState; // PLAN: assumed facade path of `TextureState`
 use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_ui::primitives::textures::TextureState;
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::panes::Place;
 

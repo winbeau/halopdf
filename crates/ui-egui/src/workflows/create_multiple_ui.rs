@@ -5,9 +5,9 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::docpath::names::{CopyNumbering, safe_file_stem, unique_file_name};
-use craft::host::WriteIntent;
+use halopdf_docpath::names::{CopyNumbering, safe_file_stem, unique_file_name};
 use halopdf_engine::{EditError, SourceKind};
+use halopdf_host::WriteIntent;
 
 use crate::HaloPdfApp;
 use crate::dialogs::missing_pages::Purpose;

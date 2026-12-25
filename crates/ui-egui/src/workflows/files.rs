@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use craft::docpath::names::{is_plain_file_name, safe_file_stem};
-use craft::host::{PickRequest, Picked, WriteIntent};
-use craft::ui::contract::OsFile;
+use halopdf_docpath::names::{is_plain_file_name, safe_file_stem};
 use halopdf_engine::{DocId, Edit, EditError, SplitBy};
+use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_ui::contract::OsFile;
 
 use super::left_signatures;
 use crate::HaloPdfApp;
@@ -89,7 +89,7 @@ pub(crate) struct InstalledFonts {
     /// The scanned font files.
     pub files: Vec<halopdf_engine::text_fonts::FontFile>,
     /// A catalogue of exactly those files, built once when the scan arrives.
-    pub catalog: Arc<craft::font_catalog::Catalog>,
+    pub catalog: Arc<halopdf_font_catalog::Catalog>,
 }
 
 /// The picker for `purpose`: PDFs, and for Create and Insert also what they convert.
@@ -179,7 +179,7 @@ fn name_of(path: &std::path::Path) -> String {
 /// A picked file's name and bytes, read through the host's file service as every pick is, or its
 /// name and why it can't be read.
 #[cfg(not(target_arch = "wasm32"))]
-fn read_named(host: &craft::host::Host, path: &std::path::Path) -> Result<(String, Vec<u8>), (String, String)> {
+fn read_named(host: &halopdf_host::Host, path: &std::path::Path) -> Result<(String, Vec<u8>), (String, String)> {
     let name = name_of(path);
     match host.files().read(path) {
         Ok(bytes) => Ok((name, bytes)),
@@ -900,7 +900,7 @@ impl HaloPdfApp {
             let mut unique_paths: Vec<std::path::PathBuf> = done.result.iter().map(|f| f.path.clone()).collect();
             unique_paths.sort();
             unique_paths.dedup();
-            let catalog = Arc::new(craft::font_catalog::Catalog::of_files(unique_paths));
+            let catalog = Arc::new(halopdf_font_catalog::Catalog::of_files(unique_paths));
             self.document_fonts = Some(InstalledFonts { files: done.result, catalog });
         }
         if reload {
@@ -916,7 +916,7 @@ impl HaloPdfApp {
     /// delivers nothing for a panicked job, which would leave the menu waiting for ever.
     #[cfg(not(target_arch = "wasm32"))]
     fn submit_scan(&mut self, scan: impl FnOnce() -> Vec<halopdf_engine::text_fonts::FontFile> + Send + 'static) {
-        use craft::host::queue::Priority;
+        use halopdf_host::queue::Priority;
         self.font_scan.submit((), Priority::BACKGROUND, move |_| halopdf_engine::guard(scan).unwrap_or_default());
     }
 }
@@ -1083,7 +1083,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::Arc;
 
-    use craft::host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles};
+    use halopdf_host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles};
 
     use crate::HaloPdfApp;
 

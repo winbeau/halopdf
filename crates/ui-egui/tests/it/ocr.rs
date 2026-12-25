@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use crate::support::{AppHarness as _, need_models};
-use craft::host::{InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::ocr::{OcrPage, OcrSettings, PlacedWord};
 use halopdf_engine::{AddedText, Edit, Session, export};
+use halopdf_host::{InlineJobs, Picked, ScriptedFiles};
 use halopdf_ui_egui::HaloPdfApp;
 
 /// The app on a host whose jobs run at once and whose pickers answer from `files`.
@@ -27,7 +27,7 @@ fn set_field(h: &mut Harness<'_, HaloPdfApp>, field: &str, value: serde_json::Va
 
 /// Presses OK of the open Recognize Text dialog.
 fn confirm_recognize(h: &mut Harness<'_, HaloPdfApp>) {
-    use craft::ui::patterns::form_dialogs::HostedParamDialog;
+    use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
     let ctx = h.ctx.clone();
     // The dialog holds its OK: this files the answer for the app, which starts the run on its next pass and answers,
     // and the dialog closes with that answer. An OK that was not enabled would leave the dialog open.

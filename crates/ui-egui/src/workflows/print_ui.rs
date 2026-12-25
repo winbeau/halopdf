@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-#[cfg(not(target_arch = "wasm32"))]
-use craft::host::queue::{JobQueue, Priority, QueueOptions, QueueOrder};
-use craft::host::{Jobs, Wake};
-use craft::print::ui::HostedPrint;
 use halopdf_engine::print::{self, Binding, BookletSubset, Content, Layout, Orientation, PageOrder, SizeMode, Subset, spool};
+#[cfg(not(target_arch = "wasm32"))]
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions, QueueOrder};
+use halopdf_host::{Jobs, Wake};
+use halopdf_system_print::ui::HostedPrint;
 
 use crate::HaloPdfApp;
 
@@ -121,9 +121,9 @@ pub(crate) struct PrintTasks {
     #[cfg(not(target_arch = "wasm32"))]
     papers_cache: std::collections::HashMap<String, PaperInfo>,
     /// The last printer list, which the dialog offers at once the next time it opens.
-    pub(crate) listed: Vec<craft::print::ui::Printer>,
+    pub(crate) listed: Vec<halopdf_system_print::ui::Printer>,
     /// The files handed to the Preview app, removed when HaloPDF quits.
-    previews: craft::platform::temp::TempFiles,
+    previews: halopdf_desktop::temp::TempFiles,
     /// Wakes the app when a job reports.
     pub(crate) wake: Wake,
     /// The browser print being drawn, a sheet a frame (`web_print`).
@@ -194,10 +194,10 @@ fn listed_printers() -> Vec<spool::Printer> {
 
 /// The printers as the dialog offers them. The browser's print dialog decides copies, two-sided
 /// and colour itself, so its entry says so.
-fn offered_printers(list: &[spool::Printer]) -> Vec<craft::print::ui::Printer> {
+fn offered_printers(list: &[spool::Printer]) -> Vec<halopdf_system_print::ui::Printer> {
     list.iter()
         .map(|p| {
-            let printer = craft::print::ui::Printer::new(p.name.clone()).label(printer_label(&p.name)).is_default(p.default);
+            let printer = halopdf_system_print::ui::Printer::new(p.name.clone()).label(printer_label(&p.name)).is_default(p.default);
             if p.name == crate::web_print::BROWSER_PRINTER {
                 printer.own_dialog(tl!("The browser's print dialog decides copies, two-sided printing and colour."))
             } else {
@@ -222,12 +222,12 @@ fn printer_label(name: &str) -> String {
 
 /// The printer the dialog preselects: the one printed to last while it is listed (#2001), else
 /// the system default, else the first.
-fn default_printer(d: &PrintDraft, printers: &[craft::print::ui::Printer]) -> Option<String> {
+fn default_printer(d: &PrintDraft, printers: &[halopdf_system_print::ui::Printer]) -> Option<String> {
     d.last_printer(printers).or_else(|| printers.iter().find(|p| p.default)).or(printers.first()).map(|p| p.name.clone())
 }
 
 /// Whether `printer` can still be chosen from `printers`: Save as PDF (`None`) always can.
-fn offered(printer: Option<&str>, printers: &[craft::print::ui::Printer]) -> bool {
+fn offered(printer: Option<&str>, printers: &[halopdf_system_print::ui::Printer]) -> bool {
     printer.is_none_or(|name| printers.iter().any(|p| p.name == name))
 }
 
@@ -301,7 +301,7 @@ impl HaloPdfApp {
     /// the returned channel for the dialog to take (`HostedPrint::listen`); `poll_print` records
     /// the spooler's own list. A job that died closes the channel.
     #[cfg(not(target_arch = "wasm32"))]
-    fn list_printers(&mut self) -> std::sync::mpsc::Receiver<Vec<craft::print::ui::Printer>> {
+    fn list_printers(&mut self) -> std::sync::mpsc::Receiver<Vec<halopdf_system_print::ui::Printer>> {
         let (tx, rx) = std::sync::mpsc::channel();
         let source = self.printer_source.clone();
         self.print_tasks.lists.submit((), Priority::VISIBLE, move |_| {
@@ -709,7 +709,7 @@ impl HaloPdfApp {
         let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
         let file = format!("{stem} (print).pdf");
         // PLAN: assumed `Files::write(&self, path: &Path, bytes: &[u8]) -> Result<(), E: Display>` (SH-C35; a browser downloads under the file name).
-        match self.host.files().write(std::path::Path::new(&file), &pdf, craft::host::WriteIntent::SaveAs) {
+        match self.host.files().write(std::path::Path::new(&file), &pdf, halopdf_host::WriteIntent::SaveAs) {
             // `false`: no host page took the bytes, so the browser downloaded them.
             Ok(false) => {
                 self.notify_fmt("Couldn't print from the browser ({e}); downloaded {name} to print instead", &[("e", error), ("name", &file)])
@@ -722,11 +722,11 @@ impl HaloPdfApp {
     /// answers the dialog's held OK; a cancelled pick gives the OK back with the settings kept.
     #[cfg(not(target_arch = "wasm32"))]
     fn save_print_pdf(&mut self, name: &str, bytes: Vec<u8>) -> Result<PrintStart, String> {
-        let request = craft::host::PickRequest::save("print").file_name(print_file_name(name)).filter("PDF", &["pdf"]);
+        let request = halopdf_host::PickRequest::save("print").file_name(print_file_name(name)).filter("PDF", &["pdf"]);
         self.pick_file(request, None, move |app, _, picked| {
             let answer = match picked {
                 // A picker that can't open refuses the held OK; only a cancel gives it back.
-                craft::host::Picked::Unavailable(reason) => Err(reason),
+                halopdf_host::Picked::Unavailable(reason) => Err(reason),
                 picked => match picked.first_path() {
                     None => {
                         if let Some(print) = app.dialogs.get_mut::<HostedPrint>() {
@@ -734,7 +734,7 @@ impl HaloPdfApp {
                         }
                         return;
                     }
-                    Some(path) => match app.host.files().write(&path, &bytes, craft::host::WriteIntent::SaveAs) {
+                    Some(path) => match app.host.files().write(&path, &bytes, halopdf_host::WriteIntent::SaveAs) {
                         Ok(_) => {
                             app.notify_fmt("Saved the print-ready PDF to {path}", &[("path", &path.display().to_string())]);
                             Ok(())
@@ -759,7 +759,7 @@ impl HaloPdfApp {
     #[cfg(target_arch = "wasm32")]
     fn save_print_pdf(&mut self, name: &str, bytes: Vec<u8>) -> Result<PrintStart, String> {
         let file = print_file_name(name);
-        match self.host.files().write(std::path::Path::new(&file), &bytes, craft::host::WriteIntent::SaveAs) {
+        match self.host.files().write(std::path::Path::new(&file), &bytes, halopdf_host::WriteIntent::SaveAs) {
             Ok(taken_by_host) => {
                 // Only a browser download is announced here; a host page that took the bytes says its own.
                 if !taken_by_host {
@@ -979,7 +979,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_progress_card_counts_the_sheets_of_a_print_job() {
-        let jobs = Arc::new(craft::host::ManualJobs::new());
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
         let mut app = HaloPdfApp::for_unit_tests();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.print_tasks = PrintTasks::new(jobs.clone(), Wake::none());

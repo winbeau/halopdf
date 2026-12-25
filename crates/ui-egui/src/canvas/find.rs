@@ -1,10 +1,10 @@
-// PLAN: the `craft` dependency in crates/ui-egui/Cargo.toml needs the `text` feature for `craft::text` (owner: pdf-hub-w1).
-use craft::behavior::kurbo::Point;
-use craft::behavior::overlay::Align;
-use craft::pages::ui::TextMark;
-use craft::text::find::{FindMatches, FindOptions};
-use craft::text::ui::find::{FindBar, FindBarState, FindRequest};
-use craft::ui::canvas_controls::TaskBar;
+// PLAN: the `craft` dependency in crates/ui-egui/Cargo.toml needs the `text` feature for `halopdf_text` (owner: pdf-hub-w1).
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::overlay::Align;
+use halopdf_pages::ui::TextMark;
+use halopdf_text::find::{FindMatches, FindOptions};
+use halopdf_text::ui::find::{FindBar, FindBarState, FindRequest};
+use halopdf_ui::canvas_controls::TaskBar;
 
 use super::{DocView, Rect, ViewAction};
 

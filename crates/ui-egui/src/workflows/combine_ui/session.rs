@@ -7,13 +7,13 @@ use super::parts::{Part, items_of, moved_order, parts_of, range_of, takes, title
 use super::{Arc, BTreeSet, CombineTab};
 use crate::HaloPdfApp;
 use crate::workflows::left_signatures;
-use craft::behavior::edit_history::Step;
-use craft::behavior::selection::Selection;
-use craft::behavior::value::{EditEvent, Mixed};
-use craft::docpath::names::natural_cmp;
+use halopdf_behavior::edit_history::Step;
+use halopdf_behavior::selection::Selection;
+use halopdf_behavior::value::{EditEvent, Mixed};
+use halopdf_docpath::names::natural_cmp;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::host::PickRequest;
-use craft::ui::patterns::form_dialogs::Secret;
+use halopdf_host::PickRequest;
+use halopdf_ui::patterns::form_dialogs::Secret;
 
 impl HaloPdfApp {
     /// Show the Combine files tab (File ▸ Combine files…), opening it if needed.
@@ -534,7 +534,7 @@ impl HaloPdfApp {
         let combined = self.session.combine_grouped(&sources, &groups, &passwords);
         let signed = combined.is_ok()
             && sources.iter().zip(&passwords).any(|((_, bytes, range), password)| {
-                left_signatures::in_file(bytes, *password, |count| craft::pages::parse_pages(range.as_deref()?, count).ok())
+                left_signatures::in_file(bytes, *password, |count| halopdf_pages::parse_pages(range.as_deref()?, count).ok())
             });
         let named: Vec<_> = sources.into_iter().map(|(name, bytes, _)| (name, bytes)).collect();
         let Some(combined) = self.unless_missing_in(&named, combined, |app, ctx| app.combine_staged(ctx)) else { return };

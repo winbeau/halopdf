@@ -1,8 +1,8 @@
 //! The signature pad and the lock question, both shown on the dialog host.
 
-use craft::review::ui::signature::{SignaturePadDialog, SignaturePadResult};
-use craft::review::{SavedSignature, SignatureDraft, SignatureTab};
-use craft::ui::dialog::{DialogResult, PromptAnswer, PromptChoice, StandardPrompt};
+use halopdf_review::ui::signature::{SignaturePadDialog, SignaturePadResult};
+use halopdf_review::{SavedSignature, SignatureDraft, SignatureTab};
+use halopdf_ui::dialog::{DialogResult, PromptAnswer, PromptChoice, StandardPrompt};
 
 use crate::HaloPdfApp;
 use crate::editing::PendingLock;
@@ -63,12 +63,12 @@ pub(crate) fn ask_lock(app: &mut HaloPdfApp, pending: PendingLock) {
             .to_string(),
     )
     .title(tl!("Lock your signature into the page?").to_string())
-    .icon(craft::behavior::IconId::new("lock"))
+    .icon(halopdf_behavior::IconId::new("lock"))
     .button(PromptChoice::Proceed, tl!("Lock and save").to_string())
     .button(PromptChoice::Alternate, tl!("Keep editable").to_string())
     .button(PromptChoice::Cancel, tl!("Cancel").to_string())
     // Production's order: Keep editable between Cancel and Lock and save.
-    .alternate_role(craft::ui::sections::DialogRole::Alternative)
+    .alternate_role(halopdf_ui::sections::DialogRole::Alternative)
     .dont_show_again()
     .tag(id)
     .instance("lock-signatures");

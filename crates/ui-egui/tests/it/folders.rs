@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use crate::support::AppHarness as _;
-use craft::host::{ManualJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_host::{ManualJobs, Picked, ScriptedFiles};
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::folders_ui::{MAX_PINNED, PINNED_FILES_SHOWN, folder_name, location};
 

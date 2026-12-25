@@ -22,7 +22,6 @@ bytemuck-1-25-2 = { package = "bytemuck", version = "=1.25.2", default-features 
 cbc-0-2-1 = { package = "cbc", version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "default"] }
 chrono-0-4-45 = { package = "chrono", version = "=0.4.45", default-features = false, features = ["alloc", "clock", "iana-time-zone", "now", "std", "winapi", "windows-link"] }
 cipher-0-5-2 = { package = "cipher", version = "=0.5.2", default-features = false, features = ["alloc", "block-padding"] }
-craft-0-23-1 = { package = "craft", path = "../ui/craft", default-features = false, features = ["atomic", "browse", "color-ui", "dialogs", "docpath", "draw", "font-catalog", "font-manager", "imaging", "keymap", "menu", "pages", "platform", "platform-clipboard", "platform-clipboard-system", "print", "quit", "review", "settings", "text", "text-find", "ui", "ui-app", "ui-testing", "web-host", "window"] }
 crc32fast-1-5-2 = { package = "crc32fast", version = "=1.5.2", default-features = false, features = ["default", "std"] }
 crossbeam-utils-0-8-23 = { package = "crossbeam-utils", version = "=0.8.23", default-features = false, features = ["default", "std"] }
 crypto-common-0-1-7 = { package = "crypto-common", version = "=0.1.7", default-features = false, features = ["std"] }
@@ -142,7 +141,6 @@ zlib-rs-0-6-8 = { package = "zlib-rs", version = "=0.6.8", default-features = fa
 zune-jpeg-0-5-15 = { package = "zune-jpeg", version = "=0.5.15", default-features = false, features = ["default", "neon", "std", "x86"] }
 
 [build-dependencies]
-hashbrown-0-17-1 = { package = "hashbrown", version = "=0.17.1", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
 proc-macro2-1-0-107 = { package = "proc-macro2", version = "=1.0.107", default-features = false, features = ["default", "proc-macro", "span-locations"] }
 quote-1-0-47 = { package = "quote", version = "=1.0.47", default-features = false, features = ["default", "proc-macro"] }
 serde_core-1-0-229 = { package = "serde_core", version = "=1.0.229", default-features = false, features = ["alloc", "result", "std"] }

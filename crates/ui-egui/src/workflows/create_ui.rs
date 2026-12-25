@@ -4,11 +4,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::host::{PickRequest, Picked, WriteIntent};
-use craft::platform::clipboard::TEXT;
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_desktop::clipboard::TEXT;
+use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 
 use halopdf_engine::image_codecs;
 
@@ -391,9 +391,9 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
 
-    use craft::host::{AppInfo, FileError, Files, Host, ManualJobs, PickId, PickRequest, Picked, ScriptedFiles, WriteIntent};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use halopdf_host::{AppInfo, FileError, Files, Host, ManualJobs, PickId, PickRequest, Picked, ScriptedFiles, WriteIntent};
 
     use crate::HaloPdfApp;
 

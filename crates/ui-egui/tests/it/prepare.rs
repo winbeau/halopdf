@@ -2,13 +2,13 @@
 //! Field Properties and deleting.
 
 use crate::support::AppHarness as _;
-use craft::ui::dialog::StackDialog;
-use craft::ui::runtime::env::WindowKey;
-use craft::ui::runtime::toast;
 use egui::Pos2;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use halopdf_ui::dialog::StackDialog;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::runtime::toast;
 use halopdf_ui_egui::field_table_ui::FieldTableDialog;
 use halopdf_ui_egui::prepare::FieldPropsDialog;
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
@@ -22,7 +22,7 @@ fn harness_with(name: &'static str, bytes: Vec<u8>) -> Harness<'static, HaloPdfA
 }
 
 /// The form fixture in an app whose pickers answer from `files`.
-fn harness_with_files(files: std::sync::Arc<craft::host::ScriptedFiles>) -> Harness<'static, HaloPdfApp> {
+fn harness_with_files(files: std::sync::Arc<halopdf_host::ScriptedFiles>) -> Harness<'static, HaloPdfApp> {
     harness_on(crate::support::apps::app_with_files(files), "form.pdf", include_bytes!("../data/form.pdf").to_vec())
 }
 
@@ -1227,7 +1227,7 @@ fn image_fields_take_a_picture_when_clicked() {
     // A picture to choose: the picker answers with it.
     let path = std::env::temp_dir().join(format!("halopdf-image-field-{}.png", std::process::id()));
     image::RgbImage::from_pixel(8, 4, image::Rgb([200, 30, 30])).save(&path).unwrap();
-    let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Paths(vec![path])]));
+    let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Paths(vec![path])]));
     let mut h = harness_with_files(files);
     assert!(h.execute("form.add.image"));
     h.run_steps(2);

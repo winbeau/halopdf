@@ -1,10 +1,10 @@
 //! Edit a PDF ▸ Add content in the real shell (egui_kittest): type text onto a page, move it,
 //! restyle it from the panel, add an image, delete with the keyboard.
 
-use craft::pages::ui::view::GoTo;
 use egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_pages::ui::view::GoTo;
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::gpu;
@@ -40,11 +40,11 @@ fn harness_bytes_with_step_dt(bytes: Vec<u8>, step_dt: f32) -> Harness<'static, 
 
 /// [`harness`] whose jobs, the page renders among them, wait until the test runs them; the pages are rendered once
 /// before it returns.
-fn held_harness() -> (Harness<'static, HaloPdfApp>, std::sync::Arc<craft::host::ManualJobs>) {
+fn held_harness() -> (Harness<'static, HaloPdfApp>, std::sync::Arc<halopdf_host::ManualJobs>) {
     held_harness_bytes(include_bytes!("../data/form.pdf").to_vec())
 }
 
-fn held_harness_bytes(bytes: Vec<u8>) -> (Harness<'static, HaloPdfApp>, std::sync::Arc<craft::host::ManualJobs>) {
+fn held_harness_bytes(bytes: Vec<u8>) -> (Harness<'static, HaloPdfApp>, std::sync::Arc<halopdf_host::ManualJobs>) {
     let (app, jobs) = crate::support::apps::app_with_manual_jobs();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).with_step_dt(0.25).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
@@ -653,7 +653,7 @@ fn ink_at(h: &mut Harness<'static, HaloPdfApp>, from: egui::Rect, to: egui::Rect
 
 /// Types text, finishes it, and drags it up without releasing, until the drag preview shows.
 /// Returns the text's box, its screen rectangles before and after, and the pointer.
-fn drag_added_text(h: &mut Harness<'static, HaloPdfApp>, jobs: Option<&craft::host::ManualJobs>) -> ([f64; 4], egui::Rect, egui::Rect, Pos2) {
+fn drag_added_text(h: &mut Harness<'static, HaloPdfApp>, jobs: Option<&halopdf_host::ManualJobs>) -> ([f64; 4], egui::Rect, egui::Rect, Pos2) {
     assert!(h.execute("edit.text"));
     h.run_steps(2);
     let p = at(h, 40.0, 300.0);
@@ -1439,7 +1439,7 @@ fn redo_from_the_menu_is_enabled_for_the_added_text_boxs_own_typing() {
     assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("Reviewed"), "Undo takes it back in the box");
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_redo(), None, "the document has nothing to redo");
     // A range retained while the unfocused editor still showed its previous text.
-    h.state_mut().views[0].session.content.draft.as_mut().unwrap().selection = Some(craft::text::ui::editor::TextSelection::new(0, 1));
+    h.state_mut().views[0].session.content.draft.as_mut().unwrap().selection = Some(halopdf_text::ui::editor::TextSelection::new(0, 1));
     h.event(egui::Event::PointerMoved(egui::pos2(10.0, 10.0)));
     h.ctx.memory_mut(|m| m.request_focus(egui::Id::unique("test-menu")));
     assert!(h.execute("edit.redo"), "Redo is enabled for the box's own step");

@@ -2,24 +2,24 @@
 //! (replaced blue, inserted green, deleted red), shades them on the newer document's pages, and
 //! offers a report or the differences as comments.
 
-use craft::behavior::{IconId, Selection, keyed};
-use craft::pages::ui::{Lead, PageRangeField, SyncedViews, SyncedViewsState};
-use craft::pages::{format_pages, parse_pages};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Checkbox, Segmented};
-use craft::ui::contract::{Bind, Entry, Pad, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::display::Text;
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{HueTarget, List, ListRow};
-use craft::ui::notices::Notice;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::primitives::IconSpec;
-use craft::ui::style::DataColor;
 use egui::Color32;
+use halopdf_behavior::{IconId, Selection, keyed};
 use halopdf_engine::DocId;
 use halopdf_engine::compare::{Comparison, Kind};
+use halopdf_pages::ui::{Lead, PageRangeField, SyncedViews, SyncedViewsState};
+use halopdf_pages::{format_pages, parse_pages};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Checkbox, Segmented};
+use halopdf_ui::contract::{Bind, Entry, Pad, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{HueTarget, List, ListRow};
+use halopdf_ui::notices::Notice;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::style::DataColor;
 
 use crate::{HaloPdfApp, RightPanel};
 

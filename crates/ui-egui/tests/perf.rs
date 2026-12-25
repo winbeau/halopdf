@@ -3,9 +3,9 @@
 //! script on a small and a large document, from the component runs the framework counts, so a slow or busy machine
 //! cannot fail it and a regression cannot hide behind a fast one. Rendering runs on worker threads and is not counted.
 
-use craft::pages::ui::view::GoTo;
-use craft::ui::testing::last_pass_runs;
 use egui_kittest::Harness;
+use halopdf_pages::ui::view::GoTo;
+use halopdf_ui::testing::last_pass_runs;
 use halopdf_ui_egui::HaloPdfApp;
 
 /// `n` text pages with a few comments each, so panels and overlays have work to do.
@@ -204,9 +204,9 @@ use support::new_app;
 
 /// Installs the framework runtime on a harness context, as `tests/it/support`'s `install_runtime` (L-227).
 fn install_runtime(ctx: &egui::Context) {
-    let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-    craft::ui::shell::embed::install(ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+    let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+    halopdf_ui::shell::embed::install(ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
         .expect("the runtime installs on a fresh context");
     // The same shell on every machine, as `tests/it/support`'s `pin_shell_os`.
-    craft::ui::testing::windows::set_os(ctx, craft::host::target::Os::Linux);
+    halopdf_ui::testing::windows::set_os(ctx, halopdf_host::target::Os::Linux);
 }

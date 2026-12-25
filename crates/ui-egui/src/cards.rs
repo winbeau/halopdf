@@ -2,18 +2,18 @@
 //! badge, a short title, one line of hint and the page's actions as buttons, so an empty page reads as one calm
 //! invitation instead of a line of text in a corner. Every colour, radius and size comes from the theme tokens.
 
-use craft::behavior::IconId;
-use craft::theme::TypeRole;
-use craft::theme::variant::Variant;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Props as _, Show as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Env;
-use craft::ui::style::{DataColor, StyleCx};
 use egui::{Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use halopdf_behavior::IconId;
+use halopdf_theme::TypeRole;
+use halopdf_theme::variant::Variant;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::style::{DataColor, StyleCx};
 
-fn color(c: craft::theme::color::Rgba) -> Color32 {
+fn color(c: halopdf_theme::color::Rgba) -> Color32 {
     let [r, g, b, a] = c.0;
     Color32::from_rgba_unmultiplied(r, g, b, a)
 }
@@ -75,7 +75,8 @@ pub(crate) fn empty_state(ui: &mut Ui, salt: &str, state: &EmptyState<'_>) -> Op
     let badge = Rect::from_center_size(pos2(card.center().x, y + BADGE / 2.0), vec2(BADGE, BADGE));
     painter.rect_filled(badge, CornerRadius::same((BADGE / 2.0) as u8), color(c.accent.soft));
     let icon = Rect::from_center_size(badge.center(), vec2(tokens.size.icon.lg * 1.25, tokens.size.icon.lg * 1.25));
-    let _ = craft::ui::display::Icon::new(IconSpec::svg(IconId::new(state.icon)).data_color(DataColor::new(color(c.accent.solid)))).show_at(ui, icon);
+    let _ =
+        halopdf_ui::display::Icon::new(IconSpec::svg(IconId::new(state.icon)).data_color(DataColor::new(color(c.accent.solid)))).show_at(ui, icon);
     y = badge.bottom() + tokens.space.pad.regular;
 
     // Every width is measured before anything is shown, so the measuring borrow ends first.

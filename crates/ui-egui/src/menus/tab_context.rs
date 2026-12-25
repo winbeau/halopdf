@@ -1,9 +1,9 @@
 //! PDF-tab actions. Closed history contains paths only, never bytes or passwords.
 use std::path::PathBuf;
 
-#[cfg(not(target_arch = "wasm32"))]
-use craft::host::queue::Priority;
 use halopdf_engine::DocId;
+#[cfg(not(target_arch = "wasm32"))]
+use halopdf_host::queue::Priority;
 
 pub(crate) enum Action {
     /// Close a tab, by its view key (`DocView::view_key`: split view can show one document in two
@@ -47,7 +47,7 @@ pub(crate) enum Action {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn reveal_on_jobs(app: &mut crate::HaloPdfApp, path: PathBuf) {
     let target = path.clone();
-    app.reveal_jobs.submit(path, Priority::VISIBLE, move |_| craft::platform::open::reveal(&target));
+    app.reveal_jobs.submit(path, Priority::VISIBLE, move |_| halopdf_desktop::open::reveal(&target));
 }
 
 /// The browser has no file manager to show a file in: the web says so instead.
@@ -171,13 +171,13 @@ mod tests {
     const PDF: &[u8] = include_bytes!("../../tests/data/form.pdf");
 
     /// An English app on a host whose jobs run when the test says.
-    fn app_on(jobs: Arc<craft::host::ManualJobs>) -> HaloPdfApp {
-        let info = craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
-        let host = craft::host::Host::builder(info).jobs(jobs).build();
-        let wake = craft::host::Wake::none();
-        let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
-        let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-        let watch = craft::platform::watch::FileWatch::new(wake.clone());
+    fn app_on(jobs: Arc<halopdf_host::ManualJobs>) -> HaloPdfApp {
+        let info = halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
+        let host = halopdf_host::Host::builder(info).jobs(jobs).build();
+        let wake = halopdf_host::Wake::none();
+        let (intake, _) = halopdf_desktop::open::FileIntake::new(wake.clone());
+        let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+        let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
         let services = crate::AppServices::new(wake, clipboard, None, intake, watch);
         let mut app = HaloPdfApp::with_host(Arc::new(host), services);
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
@@ -185,24 +185,24 @@ mod tests {
     }
 
     /// Runs the queued opens and takes their results, as the next frame would.
-    fn settle(app: &mut HaloPdfApp, jobs: &craft::host::ManualJobs) {
+    fn settle(app: &mut HaloPdfApp, jobs: &halopdf_host::ManualJobs) {
         jobs.run_all();
         app.poll_pending_opens(&egui::Context::default());
     }
 
     /// An English app whose jobs never run.
     fn app() -> HaloPdfApp {
-        app_on(Arc::new(craft::host::ManualJobs::new()))
+        app_on(Arc::new(halopdf_host::ManualJobs::new()))
     }
 
     /// The unsaved-changes dialog's "don't keep the changes" and Cancel answers as the framework words
     /// them on this OS.
     fn answers() -> (String, String) {
-        // PLAN: assumed paths `craft::ui::dialog::DialogWords`, `craft::ui::runtime::words::CommonWords`,
-        // `craft::i18n::WordSet`; their fields display as their English text.
-        use craft::i18n::WordSet as _;
-        let dialog = craft::ui::dialog::DialogWords::english();
-        let common = craft::ui::runtime::words::CommonWords::english();
+        // PLAN: assumed paths `halopdf_ui::dialog::DialogWords`, `halopdf_ui::runtime::words::CommonWords`,
+        // `halopdf_i18n::WordSet`; their fields display as their English text.
+        use halopdf_i18n::WordSet as _;
+        let dialog = halopdf_ui::dialog::DialogWords::english();
+        let common = halopdf_ui::runtime::words::CommonWords::english();
         // The app words the question as production does on every platform: "Don't save", in lower case.
         let _ = dialog;
         ("Don't save".to_string(), common.cancel.as_str().to_string())
@@ -251,7 +251,7 @@ mod tests {
         let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path).unwrap();
         file.write_all(PDF).unwrap();
         drop(file);
-        let jobs = Arc::new(craft::host::ManualJobs::new());
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
         let mut app = app_on(jobs.clone());
         let path_text = path.to_str().unwrap();
         for _ in 0..12 {
@@ -280,7 +280,7 @@ mod tests {
         let mut file = std::fs::OpenOptions::new().create_new(true).write(true).open(&path).unwrap();
         file.write_all(PDF).unwrap();
         drop(file);
-        let jobs = Arc::new(craft::host::ManualJobs::new());
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
         let mut app = app_on(jobs.clone());
         app.open_path(text);
         settle(&mut app, &jobs);
@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn a_failed_reveal_is_reported_back_to_the_ui_thread() {
-        let jobs = Arc::new(craft::host::ManualJobs::new());
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
         let held = jobs.clone();
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::HaloPdfApp::install_runtime(&cc.egui_ctx);

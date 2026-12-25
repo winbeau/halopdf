@@ -9,11 +9,11 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use craft::behavior::dock::{Action, Permissions};
 use egui::accesskit::Role;
 use egui::{Pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
+use halopdf_behavior::dock::{Action, Permissions};
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::i18n::{Lang, tr};
 use halopdf_ui_egui::side_panels::PanelId;
@@ -252,8 +252,8 @@ fn main() -> Result<(), String> {
     let bytes = std::fs::read(document).map_err(|e| e.to_string())?;
     let (language, theme) = (code, if has("dark") { "dark" } else { "light" });
     let mut h: App = Harness::builder().with_size(vec2(width, height)).with_pixels_per_point(2.0).build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs");
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs");
         let mut app = support::app(&cc.egui_ctx);
         for (key, value) in [("language", language.as_str()), ("theme", theme), ("author", "张三")] {
             if let Err(e) = app.set_option(&cc.egui_ctx, key, value) {

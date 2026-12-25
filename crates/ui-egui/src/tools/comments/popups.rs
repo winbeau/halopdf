@@ -1,5 +1,5 @@
-use craft::review::ui::thread::{NOTE_POPUP_LIMITS, NoteDrafts, NotePopup, NotePopupMessage};
-use craft::ui::contract::overlay::PlacementKind;
+use halopdf_review::ui::thread::{NOTE_POPUP_LIMITS, NoteDrafts, NotePopup, NotePopupMessage};
+use halopdf_ui::contract::overlay::PlacementKind;
 
 use super::state::PageCx;
 use super::{Annotation, CommentPrefs, DocInfo, DocView, Edit, Rect};
@@ -179,7 +179,7 @@ pub(crate) fn note_popups(
     let mut edits: Vec<Edit> = Vec::new();
     // The comment each reply files under, as the Comments panel threads them (by reference).
     let tops = info.annotations.tops();
-    let now = (craft::platform::clock::unix_ms() / 1000.0) as i64;
+    let now = (halopdf_desktop::clock::unix_ms() / 1000.0) as i64;
     let limits = NOTE_POPUP_LIMITS;
     let max = limits.max.unwrap_or(egui::Vec2::splat(f32::MAX));
     let clamp = |s: egui::Vec2| s.max(limits.min).min(max);

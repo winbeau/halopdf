@@ -32,8 +32,9 @@ fn dir() -> std::path::PathBuf {
 
 fn harness(dir: std::path::PathBuf) -> Harness<'static, HaloPdfApp> {
     // The signed copy is saved where the pick answers: the test's own folder.
-    let files =
-        std::sync::Arc::new(craft::host::ScriptedFiles::answering((0..4).map(|_| craft::host::Picked::Paths(vec![dir.join("contract_signed.pdf")]))));
+    let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering(
+        (0..4).map(|_| halopdf_host::Picked::Paths(vec![dir.join("contract_signed.pdf")])),
+    ));
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {

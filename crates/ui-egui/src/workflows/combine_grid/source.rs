@@ -10,11 +10,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use craft::host::queue::Cancel;
-use craft::ui::primitives::textures::{
+use halopdf_host::queue::Cancel;
+use halopdf_render::{RenderPool, RenderRequest};
+use halopdf_ui::primitives::textures::{
     LoadFailure, LoadedPicture, Revision, TextureState, ThumbJob, ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails,
 };
-use halopdf_render::{RenderPool, RenderRequest};
 use web_time::Instant;
 
 use super::{PageList, thumbnail_config};

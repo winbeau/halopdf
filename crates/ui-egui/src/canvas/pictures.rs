@@ -4,14 +4,14 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use craft::behavior::kurbo::Size;
-use craft::pages::ui::{PageRevision, PageSource};
-use craft::ui::primitives::textures::{LoadFailure, LoadedPicture, Revision, ThumbRender, ThumbRequest, ThumbSource, fit_rect};
 use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Rect};
+use halopdf_behavior::kurbo::Size;
 use halopdf_engine::{DocId, Session};
+use halopdf_pages::ui::{PageRevision, PageSource};
 use halopdf_render::DocInfo;
 use halopdf_render::{PRINT_TAG, PageRenderer, RenderConfig, RenderRequest, RenderWarning, RequestKind, Tile, device_pixels};
+use halopdf_ui::primitives::textures::{LoadFailure, LoadedPicture, Revision, ThumbRender, ThumbRequest, ThumbSource, fit_rect};
 
 use super::PageXform;
 use super::cache::{grayscale, texture_image};
@@ -408,8 +408,8 @@ mod tests {
         assert!(reports.warned_pages().is_empty());
     }
     use crate::HaloPdfApp;
-    use craft::host::{AppInfo, Host, ManualJobs, Wake};
     use egui_kittest::Harness;
+    use halopdf_host::{AppInfo, Host, ManualJobs, Wake};
 
     /// Runs frames and the queued jobs until every picture has landed.
     fn settle(h: &mut Harness<'static, HaloPdfApp>, jobs: &ManualJobs) {
@@ -448,10 +448,10 @@ mod tests {
                 let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(queue.clone()).build();
                 let services = crate::AppServices::new(
                     Wake::none(),
-                    craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
+                    halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new()),
                     None,
-                    craft::platform::open::FileIntake::new(Wake::none()).0,
-                    craft::platform::watch::FileWatch::new(Wake::none()).inline(),
+                    halopdf_desktop::open::FileIntake::new(Wake::none()).0,
+                    halopdf_desktop::watch::FileWatch::new(Wake::none()).inline(),
                 );
                 let mut app = HaloPdfApp::with_host(Arc::new(host), services);
                 let blank = app.session.create_blank(200.0, 300.0, 3).expect("a blank document");

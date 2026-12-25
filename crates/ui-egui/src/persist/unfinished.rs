@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use craft::host::{FileError, Files, PickId, PickRequest, Picked, WriteIntent};
+use halopdf_host::{FileError, Files, PickId, PickRequest, Picked, WriteIntent};
 
 use super::recent_check::remove_unfinished_in;
 
@@ -130,8 +130,8 @@ mod tests {
     use std::sync::Arc;
     use std::time::SystemTime;
 
-    use craft::host::queue::{JobQueue, QueueOptions};
-    use craft::host::{ManualJobs, NoPickFiles, Wake};
+    use halopdf_host::queue::{JobQueue, QueueOptions};
+    use halopdf_host::{ManualJobs, NoPickFiles, Wake};
 
     use super::super::recent_check::{ABANDONED_AFTER, RecentCheck};
     use super::*;

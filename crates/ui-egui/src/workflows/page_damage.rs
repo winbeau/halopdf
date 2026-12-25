@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use craft::host::queue::Priority;
 use halopdf_engine::{DamageReport, DamagedPage, DocId, LostAnnotations, MissingPages, PageDamage, PartKind, Unread, UnreadPart, print};
+use halopdf_host::queue::Priority;
 
 use crate::HaloPdfApp;
 

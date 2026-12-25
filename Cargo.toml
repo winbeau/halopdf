@@ -15,7 +15,6 @@ repository = "https://github.com/winbeau/halopdf"
 # Small, revision-bound UI drafts (MIT OR Apache-2.0, no dependencies); the existing engine remains the owner of PDF edits/history.
 edit-session = "1.0.0"
 # The interface components (crates/ui), from craft-libs.
-craft = { path = "crates/ui/craft", version = "0.23.1" }
 halopdf-behavior = { path = "crates/ui/behavior", version = "0.23.1" }
 halopdf-browse = { path = "crates/ui/browse", version = "0.23.1" }
 halopdf-color-ui = { path = "crates/ui/color-ui", version = "0.23.1" }

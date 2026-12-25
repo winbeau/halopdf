@@ -1,9 +1,9 @@
 use super::bridge::{self, PageMap};
 use super::*;
-use craft::behavior::kurbo::{Point, Vec2};
-use craft::pages::ui::PlacedPage;
-use craft::review::annotate::{AnnotationEdit, pick_at};
-use craft::review::{AnnotationId, ThreadId};
+use halopdf_behavior::kurbo::{Point, Vec2};
+use halopdf_pages::ui::PlacedPage;
+use halopdf_review::annotate::{AnnotationEdit, pick_at};
+use halopdf_review::{AnnotationId, ThreadId};
 
 /// The screen size, in points, of a comment marker's icon.
 const ICON_POINTS: f32 = 12.0;
@@ -25,13 +25,13 @@ fn placed_page(xf: &PageXform, zoom: f64) -> PlacedPage {
 /// The page map the app feeds `bridge` for `placed` pages shown turned `rotation` degrees, in a canvas view whose
 /// document space is neither the screen nor the page's units, as the page view's is not.
 fn page_map<'a>(placed: &'a [PlacedPage], info: &'a DocInfo, rotation: u16) -> PageMap<'a> {
-    let view = craft::behavior::CanvasView::new(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 800.0)), Point::new(250.0, 300.0), 0.75);
+    let view = halopdf_behavior::CanvasView::new(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 800.0)), Point::new(250.0, 300.0), 0.75);
     PageMap::new(info, placed, rotation, view)
 }
 
 /// A rectangle in page units of `page` on screen, through the page map, for comparing a marker with the page's
 /// screen rectangle.
-fn screen(map: &PageMap<'_>, page: usize, r: craft::behavior::kurbo::Rect) -> Rect {
+fn screen(map: &PageMap<'_>, page: usize, r: halopdf_behavior::kurbo::Rect) -> Rect {
     let corner = |x, y| map.to_screen(page, Point::new(x, y)).expect("the page is placed");
     Rect::from_two_pos(corner(r.x0, r.y0), corner(r.x1, r.y1))
 }
@@ -273,7 +273,7 @@ fn away_from_upright_horizontal_text_the_caret_stays_at_the_click() {
 fn recent_custom_colours_dedupe_cap_and_skip_swatches() {
     use super::SWATCHES;
     use super::colours::{RecentColours, to_srgba};
-    use craft::theme::Srgba;
+    use halopdf_theme::Srgba;
     let same = |a: &Srgba, b: [f64; 3]| {
         let b = to_srgba(b);
         (a.r - b.r).abs() < 1e-3 && (a.g - b.g).abs() < 1e-3 && (a.b - b.b).abs() < 1e-3
@@ -307,8 +307,8 @@ fn tools_round_trip_through_their_commands() {
     for t in ALL {
         assert_eq!(CommentTool::from_command(t.command()), Some(t));
         assert!(halopdf_engine::commands::command(t.command()).is_some(), "{} is registered", t.command());
-        let icon = supplied.icon(craft::review::ui::annotate::AnnotateCommand::of(t.tool())).expect("the app names every tool's icon");
-        assert!(craft::ui::primitives::has_icon(&craft::behavior::IconId::from(std::borrow::Cow::Owned(icon.to_string()))), "icon {icon}");
+        let icon = supplied.icon(halopdf_review::ui::annotate::AnnotateCommand::of(t.tool())).expect("the app names every tool's icon");
+        assert!(halopdf_ui::primitives::has_icon(&halopdf_behavior::IconId::from(std::borrow::Cow::Owned(icon.to_string()))), "icon {icon}");
         assert!(GROUPS[t.group()].contains(&t));
     }
 }
@@ -325,11 +325,11 @@ fn an_arrow_is_created_as_a_line_with_an_open_arrow_end() {
     let mut view = DocView::new(halopdf_engine::DocId(1), &info, crate::canvas::ViewDefaults::default(), false);
     let prefs = CommentPrefs::default();
     let mut created = |kind| {
-        let drawn = craft::review::Annotation {
+        let drawn = halopdf_review::Annotation {
             id: bridge::id_of(0, 0),
             page: 0,
             kind,
-            rect: craft::behavior::kurbo::Rect::new(10.0, 10.0, 60.0, 10.0),
+            rect: halopdf_behavior::kurbo::Rect::new(10.0, 10.0, 60.0, 10.0),
             points: vec![Point::new(10.0, 10.0), Point::new(60.0, 10.0)],
             strokes: Vec::new(),
             color: [255, 0, 0],
@@ -343,14 +343,14 @@ fn an_arrow_is_created_as_a_line_with_an_open_arrow_end() {
         bridge::edit(AnnotationEdit::Create(drawn), &map, &mut view.session.comments, &info, &prefs)
     };
     assert!(matches!(
-        created(craft::review::AnnotationKind::Arrow),
+        created(halopdf_review::AnnotationKind::Arrow),
         Some(Edit::AddAnnotation(halopdf_engine::NewAnnotation {
             shape: Shape::Line { start: LineEnding::None, end: LineEnding::OpenArrow, .. },
             ..
         }))
     ));
     assert!(matches!(
-        created(craft::review::AnnotationKind::Line),
+        created(halopdf_review::AnnotationKind::Line),
         Some(Edit::AddAnnotation(halopdf_engine::NewAnnotation { shape: Shape::Line { end: LineEnding::None, .. }, .. }))
     ));
 }

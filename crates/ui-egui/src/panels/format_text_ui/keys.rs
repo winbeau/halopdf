@@ -3,10 +3,10 @@
 //! text selected on the page; with the keyboard anywhere else they are the app's. They are bound in the keymap like any command, so a key given to another
 //! command there is left to it.
 
-use craft::keymap::CommandRef;
-use craft::text::ui::editor::{TextEditor, TextEditorCommand, TextEditorOutput};
-use craft::ui::contract::{CommandSet, Props as _, Show as _};
-use craft::ui::runtime::commands::{CommandChain, bindings, declare_child, take_around};
+use halopdf_keymap::CommandRef;
+use halopdf_text::ui::editor::{TextEditor, TextEditorCommand, TextEditorOutput};
+use halopdf_ui::contract::{CommandSet, Props as _, Show as _};
+use halopdf_ui::runtime::commands::{CommandChain, bindings, declare_child, take_around};
 
 use super::ribbon::{Alignment, Pick};
 use super::{Current, Format, FormatControl, chosen, current, painter, ribbon};
@@ -88,7 +88,7 @@ impl FormatKey {
     ];
 
     /// The key as the keymap has it now, which the user can have changed; `None` when it has none.
-    pub(crate) fn chord(self, ctx: &egui::Context) -> Option<craft::keymap::Chord> {
+    pub(crate) fn chord(self, ctx: &egui::Context) -> Option<halopdf_keymap::Chord> {
         bindings(ctx, &CommandRef::from(self)).into_iter().next().map(|binding| binding.trigger.chord)
     }
 
@@ -219,13 +219,13 @@ pub(crate) fn take_presses(app: &mut HaloPdfApp, ctx: &egui::Context, raw: &mut 
     if presses.is_empty() || !selection_has_keys(app, ctx) {
         return;
     }
-    let os = craft::ui::runtime::windows::os_of(ctx);
-    let mut layout = craft::keymap::Layout::new();
+    let os = halopdf_ui::runtime::windows::os_of(ctx);
+    let mut layout = halopdf_keymap::Layout::new();
     layout.set_latin(raw.keyboard_layout_is_latin);
     let bound: Vec<_> = FormatKey::ALL.into_iter().filter_map(|key| Some((key, key.chord(ctx)?))).collect();
     let mut taken = Vec::new();
     for (n, press) in presses {
-        let Some(input) = craft::keymap::KeyInput::from_egui(&press, os) else { continue };
+        let Some(input) = halopdf_keymap::KeyInput::from_egui(&press, os) else { continue };
         let key = bound.iter().find(|(_, chord)| layout.matches(chord, &input, os)).map(|(key, _)| *key);
         if key.is_some_and(|key| press_on_selection(app, ctx, key)) {
             taken.push(n);

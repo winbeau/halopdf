@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use craft::host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
-use craft::platform::clipboard::{Clipboard, EventClipboard};
-use craft::platform::open::FileIntake;
-use craft::platform::watch::FileWatch;
 use egui_kittest::Harness;
+use halopdf_desktop::clipboard::{Clipboard, EventClipboard};
+use halopdf_desktop::open::FileIntake;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 use halopdf_ui_egui::{AppServices, HaloPdfApp};
 
 use crate::support;

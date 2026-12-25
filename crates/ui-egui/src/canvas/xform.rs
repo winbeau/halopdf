@@ -1,5 +1,5 @@
-use craft::pages::ui::PlacedPage;
 use egui::{Color32, Pos2, Rect, pos2};
+use halopdf_pages::ui::PlacedPage;
 use halopdf_render::DocInfo;
 
 use super::{DocView, PageSession};

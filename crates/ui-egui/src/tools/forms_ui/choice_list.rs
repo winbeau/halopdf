@@ -1,14 +1,14 @@
 //! A drop-down's option list under its field, as the framework's `PopupList` of document rows.
 
-use craft::behavior::{DisplayOrder, ItemSource};
-// PLAN: assumed `craft::ui::contract::CollectionEvent` re-export of the collection event enum.
-use craft::ui::contract::{Bind, CollectionEvent, LeadOnOpen, Props as _, ShowCollection as _, ShowContainer as _, overlay::Anchor};
-use craft::ui::fonts::FontRef;
-use craft::ui::list::{DocumentRows, List, ListRow};
-use craft::ui::popover::{PopupList, PopupListKind};
-use craft::ui::primitives::HAlign;
+use halopdf_behavior::{DisplayOrder, ItemSource};
+// PLAN: assumed `halopdf_ui::contract::CollectionEvent` re-export of the collection event enum.
 use egui::Rect;
 use halopdf_engine::FormField;
+use halopdf_ui::contract::{Bind, CollectionEvent, LeadOnOpen, Props as _, ShowCollection as _, ShowContainer as _, overlay::Anchor};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::list::{DocumentRows, List, ListRow};
+use halopdf_ui::popover::{PopupList, PopupListKind};
+use halopdf_ui::primitives::HAlign;
 
 use super::field_text_size;
 

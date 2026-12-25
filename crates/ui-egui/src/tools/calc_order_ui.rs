@@ -13,26 +13,26 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use craft::behavior::item_source::keyed;
-use craft::behavior::kurbo::{CubicBez, ParamCurve as _, Point};
-use craft::behavior::selection::Selection;
-use craft::behavior::{EditEvent, IconId, Input, Metrics, ReorderKeys, SelectionChange};
-use craft::theme::variant::Tone as Status;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{
-    Access, Bind, CollectionEvent, Common, Component, Cx, MeasureCx, PaintUi, Props as _, ReorderRule, Role, SelectMode, Show as _,
-    ShowCollection as _, ShowContainer as _,
-};
-use craft::ui::display::{Badge, Shade, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
-use craft::ui::notices::{Notice, NoticeAction};
-use craft::ui::primitives::{HAlign, IconSpec, PaintShape, StrokeWidth, TextRun};
-use craft::ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{CornerRadius, Pos2, Rect, Response, Vec2, pos2, vec2};
+use halopdf_behavior::item_source::keyed;
+use halopdf_behavior::kurbo::{CubicBez, ParamCurve as _, Point};
+use halopdf_behavior::selection::Selection;
+use halopdf_behavior::{EditEvent, IconId, Input, Metrics, ReorderKeys, SelectionChange};
 use halopdf_engine::form_scripts::{CalcOp, Calculate, format_value};
 use halopdf_engine::{CalculatedField, CalculationIssue, CalculationOrder, Edit, FormField, FormFieldKind, ObjRef};
 use halopdf_render::DocInfo;
+use halopdf_theme::variant::Tone as Status;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{
+    Access, Bind, CollectionEvent, Common, Component, Cx, MeasureCx, PaintUi, Props as _, ReorderRule, Role, SelectMode, Show as _,
+    ShowCollection as _, ShowContainer as _,
+};
+use halopdf_ui::display::{Badge, Shade, Text};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
+use halopdf_ui::notices::{Notice, NoticeAction};
+use halopdf_ui::primitives::{HAlign, IconSpec, PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::style::{ComponentStyle, StyleColor, StyleCx};
 
 use crate::canvas::PageXform;
 use crate::{HaloPdfApp, LeftPanel};
@@ -823,7 +823,7 @@ impl CalcOrderOverlayStyle {
 /// focus, the steps of the fields whose place is wrong. A form with many calculations stays
 /// readable either way. Above the pages' top edge a pill says in words what the focus reads and
 /// what reads it. It is display only: the hovered field of a pass comes from the page's parts.
-#[derive(Component, craft::ui::contract::Props)]
+#[derive(Component, halopdf_ui::contract::Props)]
 #[component(canvas_control)]
 pub struct CalcOrderOverlay<'a> {
     #[common]
@@ -833,7 +833,7 @@ pub struct CalcOrderOverlay<'a> {
     info: &'a DocInfo,
     /// The pages on screen this pass.
     #[prop]
-    placed: &'a [craft::pages::ui::PlacedPage],
+    placed: &'a [halopdf_pages::ui::PlacedPage],
     /// The view's rotation.
     #[prop]
     rotation: u16,

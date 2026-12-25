@@ -8,8 +8,8 @@
 
 use std::time::SystemTime;
 
-use craft::host::PickRequest;
-use craft::host::queue::Priority;
+use halopdf_host::PickRequest;
+use halopdf_host::queue::Priority;
 
 use crate::HaloPdfApp;
 

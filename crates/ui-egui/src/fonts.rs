@@ -4,8 +4,10 @@
 
 use std::sync::{Arc, LazyLock};
 
-use craft::ui::fonts::{CjkRows, Emoji, Family, FontCandidates, FontRef, I18nScripts, NoCandidates, SEMIBOLD, SystemCandidates, UiFonts, noto_emoji};
 use egui::epaint::text::{FallbackAlign, FontData, FontTweak, HintingTarget, SmoothHinting};
+use halopdf_ui::fonts::{
+    CjkRows, Emoji, Family, FontCandidates, FontRef, I18nScripts, NoCandidates, SEMIBOLD, SystemCandidates, UiFonts, noto_emoji,
+};
 
 use crate::i18n::{LANGUAGES, Lang};
 
@@ -104,7 +106,7 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
 struct MacAwareSystemCandidates;
 
 impl FontCandidates for MacAwareSystemCandidates {
-    fn files(&self, script: &str, han: Option<craft::i18n::Han>) -> Vec<std::path::PathBuf> {
+    fn files(&self, script: &str, han: Option<halopdf_i18n::Han>) -> Vec<std::path::PathBuf> {
         let mut out = Vec::new();
         #[cfg(target_os = "macos")]
         {
@@ -146,7 +148,7 @@ impl FontCandidates for MacAwareSystemCandidates {
         SystemCandidates.pending()
     }
 
-    fn wake_when_ready(&self, wake: craft::host::Wake) {
+    fn wake_when_ready(&self, wake: halopdf_host::Wake) {
         SystemCandidates.wake_when_ready(wake);
     }
 }

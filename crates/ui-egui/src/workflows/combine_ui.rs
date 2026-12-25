@@ -7,8 +7,8 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
-use craft::behavior::EditHistory;
-use craft::behavior::selection::Selection;
+use halopdf_behavior::EditHistory;
+use halopdf_behavior::selection::Selection;
 
 use crate::combine_grid::OpenDocuments;
 

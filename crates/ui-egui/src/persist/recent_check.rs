@@ -13,7 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
-use craft::host::queue::{JobQueue, Priority};
+use halopdf_host::queue::{JobQueue, Priority};
 
 use crate::HaloPdfApp;
 
@@ -142,8 +142,8 @@ impl HaloPdfApp {
 mod tests {
     use std::sync::Arc;
 
-    use craft::host::queue::QueueOptions;
-    use craft::host::{ManualJobs, Wake};
+    use halopdf_host::queue::QueueOptions;
+    use halopdf_host::{ManualJobs, Wake};
 
     use super::*;
 

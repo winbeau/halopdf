@@ -1,7 +1,7 @@
 //! The app's dialogs: every dialog is a framework dialog on the app's `DialogHost` or one of the windows `host::run`
 //! draws beside it; each area's module opens its dialogs and reads their results in its own pass.
 
-use craft::host::{PickRequest, Picked, WriteIntent};
+use halopdf_host::{PickRequest, Picked, WriteIntent};
 
 use crate::HaloPdfApp;
 
@@ -56,7 +56,7 @@ pub(crate) fn save_text(app: &mut HaloPdfApp, request: PickRequest, text: String
         let Some(path) = picked.first_path() else { return };
         // A browser answers with a name, not a path to write: the files service hands the bytes over as a download.
         let written = match picked {
-            Picked::Paths(_) => craft::atomic::atomic_write(&path, text.as_bytes()).map(|()| done).map_err(|e| e.to_string()),
+            Picked::Paths(_) => halopdf_atomic::atomic_write(&path, text.as_bytes()).map(|()| done).map_err(|e| e.to_string()),
             _ => app.host.files().write(&path, text.as_bytes(), WriteIntent::SaveAs).map(|_| handed_over).map_err(|e| e.to_string()),
         };
         match written {

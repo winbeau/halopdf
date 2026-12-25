@@ -109,7 +109,7 @@ pub(super) fn usual(installed: &crate::files::InstalledFonts) -> Vec<(String, St
 
 /// [`usual`], where `installed` has the names of a family in other languages if the computer has it.
 #[cfg(not(target_arch = "wasm32"))]
-fn usual_of(installed: impl Fn(&str) -> Option<Vec<craft::font_catalog::LocalizedName>>) -> Vec<(String, String)> {
+fn usual_of(installed: impl Fn(&str) -> Option<Vec<halopdf_font_catalog::LocalizedName>>) -> Vec<(String, String)> {
     if !simplified() {
         return Vec::new();
     }
@@ -143,7 +143,7 @@ mod tests {
     /// 黑体 typed into the font box offered the font for traditional characters, which comes first by its name.
     #[test]
     fn the_usual_chinese_fonts_are_those_for_simplified_characters() {
-        let named = |language: &str, name: &str| craft::font_catalog::LocalizedName { language: Some(language.into()), name: name.into() };
+        let named = |language: &str, name: &str| halopdf_font_catalog::LocalizedName { language: Some(language.into()), name: name.into() };
         let installed = |family: &str| match family {
             "Heiti SC" => Some(vec![named("zh-TW", "黑體-簡"), named("zh-CN", "黑体-简")]),
             "Heiti TC" => Some(vec![named("zh-TW", "黑體-繁"), named("zh-CN", "黑体-繁")]),

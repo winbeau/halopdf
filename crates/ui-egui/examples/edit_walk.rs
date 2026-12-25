@@ -25,12 +25,12 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use craft::text::ui::editor::TextSelection;
 use egui::{Event, Key, Modifiers, Pos2, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::TextBlock;
 use halopdf_render::{PageRenderer, RenderRequest};
+use halopdf_text::ui::editor::TextSelection;
 use halopdf_ui_egui::HaloPdfApp;
 use image::RgbaImage;
 
@@ -61,8 +61,8 @@ fn open(bytes: Vec<u8>, options: Vec<(String, String)>, size: egui::Vec2) -> Res
     let zoom = options.iter().find(|(key, _)| key == "zoom").map(|(_, value)| value.clone());
     let given = options;
     let mut h: App = Harness::builder().with_size(size).with_pixels_per_point(2.0).allow_missing_glyphs().build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         let mut app = support::app(&cc.egui_ctx);
         for (key, value) in given.iter().filter(|(key, _)| key != "zoom") {
@@ -72,7 +72,7 @@ fn open(bytes: Vec<u8>, options: Vec<(String, String)>, size: egui::Vec2) -> Res
         }
         app
     });
-    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
+    halopdf_ui::testing::windows::set_os(&h.ctx, halopdf_host::target::Os::Mac);
     h.input_mut().max_texture_side = Some(8192);
     h.run_steps(1);
     let ctx = h.ctx.clone();
@@ -259,7 +259,7 @@ impl Walk {
     }
 
     fn note(&self) -> String {
-        let cards = craft::ui::runtime::toast::cards(&self.h.ctx, &craft::ui::runtime::env::WindowKey::main());
+        let cards = halopdf_ui::runtime::toast::cards(&self.h.ctx, &halopdf_ui::runtime::env::WindowKey::main());
         cards.iter().map(|card| format!("{:?} {:?} {:?}", card.toast.title, card.toast.message, card.toast.lines)).collect::<Vec<_>>().join(" / ")
     }
 

@@ -5,11 +5,11 @@ use crate::support::AppHarness as _;
 use crate::support::fixtures::{pdf_of, stream};
 use std::sync::Arc;
 
-use craft::host::{Picked, ScriptedFiles};
 use egui::Pos2;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::{HaloPdfApp, SaveTarget};
 
 fn harness() -> Harness<'static, HaloPdfApp> {

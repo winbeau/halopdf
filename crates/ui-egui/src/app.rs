@@ -13,16 +13,16 @@ use std::hash::Hash;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::host::queue::{JobQueue, QueueOptions};
-use craft::host::{Host, Wake};
-use craft::platform::autosave::Autosave;
+use halopdf_desktop::autosave::Autosave;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::platform::autosave::RecoveryStore;
-use craft::platform::clipboard::Clipboard;
-use craft::platform::open::FileIntake;
-use craft::ui::runtime::env::{RootEnv, Scale, WheelSpeed};
+use halopdf_desktop::autosave::RecoveryStore;
+use halopdf_desktop::clipboard::Clipboard;
+use halopdf_desktop::open::FileIntake;
+use halopdf_host::queue::{JobQueue, QueueOptions};
+use halopdf_host::{Host, Wake};
+use halopdf_ui::runtime::env::{RootEnv, Scale, WheelSpeed};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::ui::shell::embed;
+use halopdf_ui::shell::embed;
 
 mod clipboard;
 mod commands;
@@ -61,7 +61,7 @@ pub struct AppServices {
     office: crate::OfficePrograms,
     intake: FileIntake,
     #[cfg(not(target_arch = "wasm32"))]
-    watch: craft::platform::watch::FileWatch<DocId>,
+    watch: halopdf_desktop::watch::FileWatch<DocId>,
 }
 
 impl AppServices {
@@ -77,7 +77,7 @@ impl AppServices {
         clipboard: Clipboard,
         recovery_dir: Option<PathBuf>,
         intake: FileIntake,
-        #[cfg(not(target_arch = "wasm32"))] watch: craft::platform::watch::FileWatch<DocId>,
+        #[cfg(not(target_arch = "wasm32"))] watch: halopdf_desktop::watch::FileWatch<DocId>,
     ) -> Self {
         Self {
             wake,
@@ -124,8 +124,8 @@ impl AppServices {
         let wake = wake_of(ctx);
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let clipboard = Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
-            let watch = craft::platform::watch::FileWatch::new(wake.clone());
+            let clipboard = Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new());
+            let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
             Self::new(wake, clipboard, recovery::prepare_platform_recovery_dir(), intake, watch)
                 .with_id_dir(sign_ui::platform_id_dir())
                 .with_copied_picture_dir(canvas::image_pick::platform_clipboard_dir())
@@ -194,7 +194,7 @@ impl HaloPdfApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_intake(ctx: &egui::Context, intake: FileIntake) -> Self {
         let services = AppServices::system(ctx, intake);
-        let (files, panels) = craft::dialogs::service::FileService::new(services.wake.clone());
+        let (files, panels) = halopdf_dialogs::service::FileService::new(services.wake.clone());
         let files = persist::unfinished::NotedFiles { files, notes: services.recovery_dir.as_deref().map(persist::unfinished::notes_beside) };
         let host = Host::builder(APP_INFO).files(Arc::new(files)).i18n(i18n::host_catalogs()).build();
         let mut app = Self::with_host(Arc::new(host), services);
@@ -216,10 +216,10 @@ impl HaloPdfApp {
     pub(crate) fn for_unit_tests_on(host: Arc<Host>) -> Self {
         let services = AppServices::new(
             Wake::none(),
-            Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
+            Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new()),
             None,
             FileIntake::new(Wake::none()).0,
-            craft::platform::watch::FileWatch::new(Wake::none()).inline(),
+            halopdf_desktop::watch::FileWatch::new(Wake::none()).inline(),
         );
         Self::with_host(host, services)
     }
@@ -228,8 +228,8 @@ impl HaloPdfApp {
     /// with a system that opens no OS windows and the interface fonts of English.
     #[cfg(test)]
     pub(crate) fn install_runtime(ctx: &egui::Context) {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(ctx, spec, &crate::fonts::ui_fonts(i18n::Lang::EN)).expect("the runtime installs on a fresh context");
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(ctx, spec, &crate::fonts::ui_fonts(i18n::Lang::EN)).expect("the runtime installs on a fresh context");
     }
 
     /// The app over `host` and `services`, with no document open: every queue runs on the host's
@@ -308,16 +308,16 @@ impl HaloPdfApp {
             #[cfg(not(target_arch = "wasm32"))]
             file_panels: None,
             settings: None,
-            dialogs: craft::ui::dialog::DialogHost::new(),
+            dialogs: halopdf_ui::dialog::DialogHost::new(),
             prompts: Default::default(),
             preferences: None,
             shortcuts: None,
             panes: Default::default(),
-            dock: std::sync::Arc::new(side_panels::default_workspace(craft::behavior::DockSide::Start)),
+            dock: std::sync::Arc::new(side_panels::default_workspace(halopdf_behavior::DockSide::Start)),
             dock_specs: Default::default(),
             dock_shown: Default::default(),
             command_states: Default::default(),
-            rail_side: craft::behavior::DockSide::Start,
+            rail_side: halopdf_behavior::DockSide::Start,
             session: Session::new(),
             status_captions_lang: None,
             views: Vec::new(),
@@ -366,13 +366,13 @@ impl HaloPdfApp {
             colour_picks: Default::default(),
             hotbar: Default::default(),
             // A fresh install follows the desktop's appearance (#1248); saved settings override.
-            theme_preference: craft::theme::ModeChoice::System,
+            theme_preference: halopdf_theme::ModeChoice::System,
             reading_colors: Default::default(),
             show_page_edge_shadows: true,
             show_rulers: false,
             scroll_speed: scroll_speed::ScrollSpeed::default(),
             invert_middle_drag: false,
-            animation_effects: craft::theme::MotionChoice::System,
+            animation_effects: halopdf_theme::MotionChoice::System,
             full_screen_escape_exits: true,
             full_screen_fill: true,
             language: i18n::AUTO.to_string(),
@@ -447,7 +447,7 @@ impl HaloPdfApp {
             quick_access: crate::chrome::quick_access::usual(),
             posted_notices: Vec::new(),
             last_edit_refusal: None,
-            notices: craft::ui::notices::NoticeCenter::new(),
+            notices: halopdf_ui::notices::NoticeCenter::new(),
             progress_requests: Vec::new(),
             progress_cards: Default::default(),
             password_prompt: None,
@@ -608,7 +608,7 @@ impl HaloPdfApp {
     pub(crate) fn root_env(&self, ctx: &egui::Context) -> RootEnv {
         let lang = i18n::Lang::from_pref(&self.language);
         let direction = if lang.rtl() { halopdf_i18n::Direction::Rtl } else { halopdf_i18n::Direction::Ltr };
-        let system = craft::ui::runtime::env::system_text_scale(ctx).unwrap_or(1.0);
+        let system = halopdf_ui::runtime::env::system_text_scale(ctx).unwrap_or(1.0);
         let native = ctx.native_pixels_per_point().unwrap_or(1.0);
         let mut root = crate::theme::app_root_env(self.theme_preference)
             .direction(direction)
@@ -617,7 +617,7 @@ impl HaloPdfApp {
             .wheel_speed(WheelSpeed::new(1.0, self.scroll_speed.touchpad_gain()));
         // Windows caption buttons and the free title band keep the normal arrow while remaining draggable.
         #[cfg(windows)]
-        root.values.set(craft::ui::contract::MoveBandCursor::Arrow);
+        root.values.set(halopdf_ui::contract::MoveBandCursor::Arrow);
         root.motion = self.animation_effects;
         // Today is the session's day, the one its date formats and Fill & Sign's Date tool use: the calendars ring it
         // and pick it.
@@ -649,7 +649,7 @@ impl HaloPdfApp {
     pub(crate) fn modal_open(&self) -> bool {
         // Dialogs other than the full-screen prompt (which leaves the menus on) and the startup recovery offer.
         let fs_open = self.prompts.full_screen.is_some_and(|(id, _)| self.dialogs.open_dialogs().iter().any(|d| d.id == id));
-        self.dialogs.open_dialogs().len() > usize::from(fs_open) + usize::from(self.dialogs.is_open::<craft::ui::dialog::RecoveryDialog>())
+        self.dialogs.open_dialogs().len() > usize::from(fs_open) + usize::from(self.dialogs.is_open::<halopdf_ui::dialog::RecoveryDialog>())
             || self.password_prompt.is_some()
             || self.unlock_prompt.is_some()
             || self.pending_link.is_some()
@@ -669,7 +669,7 @@ impl HaloPdfApp {
 
     /// Show `msg` as a notice.
     pub fn notify(&mut self, msg: impl Into<String>) {
-        self.posted_notices.push(craft::ui::notices::PostedNotice::new(msg));
+        self.posted_notices.push(halopdf_ui::notices::PostedNotice::new(msg));
     }
 
     /// Notify with a static message in the UI language.
@@ -682,7 +682,7 @@ impl HaloPdfApp {
     pub fn notify_error(&mut self, error: impl std::fmt::Display) {
         let error = error.to_string();
         match i18n::refusal(&error) {
-            Some(told) => self.posted_notices.push(craft::ui::notices::PostedNotice::new(told).sticky()),
+            Some(told) => self.posted_notices.push(halopdf_ui::notices::PostedNotice::new(told).sticky()),
             None => self.notify(i18n::engine_text(&error)),
         }
     }
@@ -697,7 +697,7 @@ impl HaloPdfApp {
             return self.notify(i18n::fmt(tl!(template), &args));
         }
         let args: Vec<(&str, &str)> = args.iter().zip(&told).map(|((name, value), told)| (*name, told.as_deref().unwrap_or(value))).collect();
-        self.posted_notices.push(craft::ui::notices::PostedNotice::new(i18n::fmt(tl!(template), &args)).sticky());
+        self.posted_notices.push(halopdf_ui::notices::PostedNotice::new(i18n::fmt(tl!(template), &args)).sticky());
     }
 
     /// `true` while any open document still waits for page renders (used by headless capture).
@@ -866,7 +866,7 @@ impl HaloPdfApp {
         }
         // The browser asks before a reload or a tab close loses that work.
         #[cfg(target_arch = "wasm32")]
-        craft::quit::web::hold_leave(self.work_at_risk());
+        halopdf_quit::web::hold_leave(self.work_at_risk());
         self.poll_print();
         // Scrolling and group-drag previews are transient: never resume after changing tabs,
         // opening a modal/palette, or returning to a window that lost focus.

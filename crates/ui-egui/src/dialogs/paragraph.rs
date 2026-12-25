@@ -1,16 +1,16 @@
 //! Paragraph: how the paragraph being edited is set, and how far apart and how wide its letters are. It is for all of the
 //! paragraph, whatever of it is selected. A value that differs in it is left empty, and what isn't touched stays as it is.
 
-use craft::behavior::Mixed;
-use craft::text::ui::character::FormatControl;
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::text::NumberField;
+use halopdf_behavior::Mixed;
 use halopdf_engine::TextAlign;
+use halopdf_text::ui::character::FormatControl;
+use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::text::NumberField;
 
 use super::font::reasons;
 use crate::HaloPdfApp;

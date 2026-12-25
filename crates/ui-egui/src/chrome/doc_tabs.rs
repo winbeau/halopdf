@@ -6,19 +6,19 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use craft::behavior::{EditEvent, IconId, SelectionChange, keyed};
-use craft::platform::open::CAN_REVEAL;
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::overlay::{Dismiss, Trigger};
-use craft::ui::contract::{
+use halopdf_behavior::{EditEvent, IconId, SelectionChange, keyed};
+use halopdf_desktop::open::CAN_REVEAL;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::overlay::{Dismiss, Trigger};
+use halopdf_ui::contract::{
     Bind, CollectionEvent, DropAt, DropKind, DropPlace, ListDrag, Pad, PadEdges, Props as _, ReorderRule, Show as _, ShowCollection as _,
     ShowContainer as _, Sizing,
 };
-use craft::ui::display::Divider;
-use craft::ui::layout_components::Row;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::popover::Popover;
-use craft::ui::tabs::{Tab, TabStrip, TabStripOutput};
+use halopdf_ui::display::Divider;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::tabs::{Tab, TabStrip, TabStripOutput};
 
 use crate::HaloPdfApp;
 use crate::panes::Place;

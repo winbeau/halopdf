@@ -3,13 +3,13 @@ use super::{DocId, DocView, HaloPdfApp, LeftPanel, Mode, PasswordPrompt, RecentF
 use super::{OpenOutcome, OpenRequest, PendingOpen, open_worker};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::OpeningNotice;
-use craft::docpath::names::safe_file_name;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::host::queue::Priority;
-use craft::host::{FileFilter, PickRequest, Picked};
+use halopdf_desktop::watch::FileStamp;
+use halopdf_docpath::names::safe_file_name;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::platform::watch::FileStamp;
-use craft::ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
+use halopdf_host::queue::Priority;
+use halopdf_host::{FileFilter, PickRequest, Picked};
+use halopdf_ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
 
 /// Whether an open's reply asks for a password: the file is encrypted and none, or a wrong one,
 /// was given.
@@ -24,7 +24,7 @@ fn asks_for_password(kind: &open_worker::ResultKind) -> bool {
 
 /// Whether two paths name the same file: equal, or the same once resolved on disk.
 pub(crate) fn same_file(open: &str, path: &str) -> bool {
-    craft::platform::open::same_file(std::path::Path::new(open), std::path::Path::new(path), None)
+    halopdf_desktop::open::same_file(std::path::Path::new(open), std::path::Path::new(path), None)
 }
 
 impl HaloPdfApp {
@@ -572,7 +572,7 @@ impl HaloPdfApp {
             (Ok(bytes), _) => {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.pick_first(PickRequest::save("attachment").file_name(safe_file_name(&att.name, "attachment")), None, move |app, _, path| {
-                    match app.host.files().write(&path, &bytes, craft::host::WriteIntent::SaveAs) {
+                    match app.host.files().write(&path, &bytes, halopdf_host::WriteIntent::SaveAs) {
                         Ok(taken_by_host) => {
                             // Windows: the file keeps the document's Mark-of-the-Web (#3990). Best
                             // effort: a volume without alternate data streams can't carry it.
@@ -709,11 +709,11 @@ impl HaloPdfApp {
         };
         let mut dialog = PasswordDialog::new(purpose);
         if let Some(error) = error {
-            dialog = dialog.error(craft::ui::runtime::env::Label::from(error));
+            dialog = dialog.error(halopdf_ui::runtime::env::Label::from(error));
         }
         // Open while a prompt waits: a wrong password sets the prompt again, which opens the dialog again.
         let mut open = true;
-        let output = dialog.opened(craft::ui::contract::Bind::bound(&mut open)).show(ui);
+        let output = dialog.opened(halopdf_ui::contract::Bind::bound(&mut open)).show(ui);
         let password = match (output.answer, output.closed) {
             (Some(answer), _) => Some(answer.secret.expose().to_string()),
             (None, Some(_)) => None,

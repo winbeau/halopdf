@@ -6,9 +6,9 @@
 //! preference (`crate::units::Unit`). Ticks use nice 1 / 2 / 5 × 10^n intervals chosen from the active
 //! zoom so labels never overlap, and are hard-capped per frame so degenerate inputs cannot stall rendering.
 
-use craft::pages::ui::PlacedPage;
-use craft::ui::runtime::env::Env;
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Stroke, pos2};
+use halopdf_pages::ui::PlacedPage;
+use halopdf_ui::runtime::env::Env;
 
 use crate::units::Unit;
 
@@ -248,7 +248,7 @@ pub fn page_origin_and_scale(page_rect: Rect, page_size_pt: (f32, f32), view_rot
     None
 }
 
-/// Converts an RGBA theme token value (`craft::theme::Rgba.0`) into an `egui::Color32`.
+/// Converts an RGBA theme token value (`halopdf_theme::Rgba.0`) into an `egui::Color32`.
 fn token_color([r, g, b, a]: [u8; 4]) -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, a)
 }

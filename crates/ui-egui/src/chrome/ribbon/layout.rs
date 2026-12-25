@@ -1,6 +1,6 @@
 //! The Layout tab: the pages themselves, in order, upright, cut to size, and in and out of the document.
 
-use craft::ui::contract::Outbox;
+use halopdf_ui::contract::Outbox;
 
 use super::items::{Item, choice, large, small};
 use super::{Groups, RibbonAction, airy_group};

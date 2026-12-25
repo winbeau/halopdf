@@ -4,16 +4,16 @@
 
 use std::sync::Arc;
 
-use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
-use craft::pages::{PageRange, PageScope};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Show as _, ShowContainer as _, clicked};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::runtime::env::Label;
 use halopdf_engine::DocId;
 use halopdf_engine::ocr::{EngineChoice, LANGUAGES, MergeStrategy, OcrGuard, OcrPage, OcrSettings, OutputMode};
+use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
+use halopdf_pages::{PageRange, PageScope};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _, clicked};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::runtime::env::Label;
 
 use super::job_count::JobCount;
 // PLAN: assumed `crate::notices::{set_progress, end_progress, ProgressKey, ProgressNotice}` from pdf-chrome-w19 (free functions taking the app).
@@ -236,8 +236,8 @@ const DPI_CHOICES: [u32; 4] = [600, 300, 150, 72];
 const CHOOSE_FOLDER: &str = "output_folder.choose";
 
 /// The folder pick for the searchable copies of a multiple-file run and for the dialog's Output folder.
-fn output_folder_request() -> craft::host::PickRequest {
-    craft::host::PickRequest::folder("ocr").title(tl!("Choose a folder for the searchable files").to_string())
+fn output_folder_request() -> halopdf_host::PickRequest {
+    halopdf_host::PickRequest::folder("ocr").title(tl!("Choose a folder for the searchable files").to_string())
 }
 
 /// The page range the draft stands for, in a document of `count` pages.
@@ -485,11 +485,11 @@ impl HaloPdfApp {
     /// is the answer's reason, shown in the dialog).
     pub(crate) fn recognize_text_pass(&mut self, ctx: &egui::Context) {
         keep_asking_while_probing(ctx);
-        let dialog_id = craft::ui::dialog::dialog_id("ocr.recognize");
+        let dialog_id = halopdf_ui::dialog::dialog_id("ocr.recognize");
         // The Output folder row's Choose… asks for a folder; the answer fills the row.
         if self.dialogs.get_mut_by_id::<HostedParamDialog>(dialog_id).and_then(|d| d.take_action()).is_some_and(|action| action == CHOOSE_FOLDER) {
             self.pick_first(output_folder_request(), None, |app, _, dir| {
-                if let Some(dialog) = app.dialogs.get_mut_by_id::<HostedParamDialog>(craft::ui::dialog::dialog_id("ocr.recognize")) {
+                if let Some(dialog) = app.dialogs.get_mut_by_id::<HostedParamDialog>(halopdf_ui::dialog::dialog_id("ocr.recognize")) {
                     dialog.answer_path("output_folder", dir);
                 }
             });
@@ -642,7 +642,7 @@ impl HaloPdfApp {
         let wake = self.wake.clone();
         // A failure is written on the worker thread: in the UI's language.
         let lang = crate::i18n::current();
-        self.ocr_runs.submit(id, craft::host::queue::Priority::default(), move |_| {
+        self.ocr_runs.submit(id, halopdf_host::queue::Priority::default(), move |_| {
             crate::i18n::set_current(lang);
             recognize_guarded(|| {
                 halopdf_engine::ocr::recognizers(&settings).map(|r| {
@@ -741,10 +741,10 @@ impl HaloPdfApp {
         let host = self.host.clone();
         // The summary is written on the worker thread: draw it in the UI's language.
         let lang = crate::i18n::current();
-        self.ocr_batches.submit((), craft::host::queue::Priority::default(), move |_| {
+        self.ocr_batches.submit((), halopdf_host::queue::Priority::default(), move |_| {
             crate::i18n::set_current(lang);
             let write = |name: &str, r: &halopdf_engine::ocr::FileResult| {
-                host.files().write(&dir.join(name), &r.bytes, craft::host::WriteIntent::SaveAs).map(|_| ()).map_err(|e| e.to_string())
+                host.files().write(&dir.join(name), &r.bytes, halopdf_host::WriteIntent::SaveAs).map(|_| ()).map_err(|e| e.to_string())
             };
             // A panic in the recognizer still ends the batch with a summary (#3919).
             let msg = halopdf_engine::guard(|| run_batch_files(files, settings, &recognizers, &counting, &wake, write))
@@ -923,7 +923,7 @@ pub(crate) fn run_batch_files(
     settings: OcrSettings,
     recognizers: &halopdf_engine::ocr::Recognizers,
     count: &JobCount,
-    wake: &craft::host::Wake,
+    wake: &halopdf_host::Wake,
     mut write: impl FnMut(&str, &halopdf_engine::ocr::FileResult) -> Result<(), String>,
 ) -> String {
     let total = files.len();
@@ -1002,9 +1002,9 @@ fn recognize_guarded<T>(recognize: impl FnOnce() -> Result<T, String>) -> Result
 mod tests {
     use super::*;
     use crate::{LeftPanel, Mode, QuickTool};
-    use craft::host::{AppInfo, ManualJobs};
     use halopdf_engine::ocr::{Recognizer, Recognizers};
     use halopdf_engine::{Edit, Session};
+    use halopdf_host::{AppInfo, ManualJobs};
 
     /// A one-page PDF that is one picture covering the page.
     fn scan() -> Vec<u8> {
@@ -1027,7 +1027,7 @@ mod tests {
     /// The app on a host whose jobs run only when the test runs them, with the scan open and Edit on.
     fn app_on_manual_jobs() -> (HaloPdfApp, Arc<ManualJobs>) {
         let jobs = Arc::new(ManualJobs::new());
-        let host = craft::host::Host::builder(AppInfo { id: "halopdf-test", name: "HaloPDF", version: "0" }).jobs(jobs.clone()).build();
+        let host = halopdf_host::Host::builder(AppInfo { id: "halopdf-test", name: "HaloPDF", version: "0" }).jobs(jobs.clone()).build();
         let mut app = HaloPdfApp::for_unit_tests_on(Arc::new(host));
         app.open_bytes(&egui::Context::default(), "doc.pdf", None, scan()).unwrap();
         app.quick_tool = QuickTool::EditText;
@@ -1078,7 +1078,7 @@ mod tests {
 
     /// Puts `result` in the runs' queue as the job would, by running the host's waiting jobs.
     fn deliver(app: &HaloPdfApp, jobs: &ManualJobs, doc: DocId, result: Result<Vec<OcrPage>, String>) {
-        app.ocr_runs.submit(doc, craft::host::queue::Priority::default(), move |_| result);
+        app.ocr_runs.submit(doc, halopdf_host::queue::Priority::default(), move |_| result);
         jobs.run_all();
         assert!(app.ocr_runs.counts().finished > 0, "the result reached the queue");
     }
@@ -1243,7 +1243,7 @@ mod tests {
         let files = vec![("a.pdf".into(), pdf.to_vec()), ("b.pdf".into(), pdf.to_vec())];
         let count = JobCount::default();
         count.cancel();
-        let wake = craft::host::Wake::none();
+        let wake = halopdf_host::Wake::none();
         let recognizers = Recognizers { primary: Arc::new(Fake { confidence: 95.0 }), secondary: None };
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let w = writes.clone();
@@ -1274,7 +1274,7 @@ mod tests {
         let pdf = s.create_from_text("t", "fake scan").expect("fixture");
         let files = vec![("scan.pdf".into(), pdf.to_vec()), ("clean.pdf".into(), pdf.to_vec())];
         let count = JobCount::default();
-        let wake = craft::host::Wake::none();
+        let wake = halopdf_host::Wake::none();
         let recognizers = Recognizers { primary: Arc::new(Fake { confidence: 40.0 }), secondary: None };
         // The fixtures are text PDFs standing in for scans; the default skip-text-pages option
         // would (correctly) leave them alone, so the batch here reads everything.
@@ -1300,7 +1300,7 @@ mod tests {
             let files = vec![("scan.pdf".into(), pdf.to_vec())];
             let count = JobCount::default();
             let settings = OcrSettings { skip_text_pages: false, low_confidence_threshold: threshold, ..Default::default() };
-            run_batch_files(files, settings, &recognizers, &count, &craft::host::Wake::none(), |_, _| Ok(()))
+            run_batch_files(files, settings, &recognizers, &count, &halopdf_host::Wake::none(), |_, _| Ok(()))
         };
         assert!(run(OcrSettings::default().low_confidence_threshold).contains("1 low-confidence word(s)"), "the default flags a 40% word");
         assert!(run(40.0).contains("1 low-confidence word(s)"), "at the threshold counts");

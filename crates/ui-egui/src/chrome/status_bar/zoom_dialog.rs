@@ -1,9 +1,9 @@
 //! The Zoom dialog the status bar's percentage opens: the page's width, the whole page, the usual sizes, or any other.
 
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogId, DialogResult, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::runtime::env::UnitKind;
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogId, DialogResult, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::runtime::env::UnitKind;
 
 use crate::HaloPdfApp;
 use crate::canvas::Fit;

@@ -1,13 +1,17 @@
 //! Measure objects: page-space clicks, live readings and persistent drawing scales.
 use crate::dialogs::cards::note;
 use crate::{HaloPdfApp, LeftPanel, QuickTool, comments::PageMap};
-use craft::behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, geometry::turn_to_45, kurbo};
-use craft::host::{
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, geometry::turn_to_45, kurbo};
+use halopdf_engine::{
+    Document, Edit, Style,
+    measure::{self, Kind, NewMeasurement, PageUnit, Point, Reading, Scale},
+};
+use halopdf_host::{
     Host, PickRequest, Wake,
     queue::{JobQueue, Priority, QueueOptions},
 };
-use craft::theme::variant::Tone;
-use craft::ui::{
+use halopdf_theme::variant::Tone;
+use halopdf_ui::{
     buttons::Button,
     canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer},
     choice::{Checkbox, Segmented},
@@ -20,10 +24,6 @@ use craft::ui::{
     primitives::{Draw, PaintShape, StrokeWidth, TextRun, glyph},
     runtime::env::UnitKind,
     text::{NumberField, TextField},
-};
-use halopdf_engine::{
-    Document, Edit, Style,
-    measure::{self, Kind, NewMeasurement, PageUnit, Point, Reading, Scale},
 };
 // PLAN: assumed `halopdf_render::DocInfo` as the type of `Document::info` (pdf-canvas-w9 passes `cx.info`)
 
@@ -884,7 +884,7 @@ fn export_csv(app: &mut HaloPdfApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::host::{Jobs, ManualJobs};
+    use halopdf_host::{Jobs, ManualJobs};
     use std::sync::Arc;
 
     /// A snapping read queue that runs a job only when the test says so.

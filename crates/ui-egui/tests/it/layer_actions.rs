@@ -131,7 +131,7 @@ fn layer_options_reset_to_initial_visibility() {
     assert_eq!(shown(&h), layers(false, true));
     // The Layers panel's menu holds the catalog command (`layers.reset_visibility`, L-87).
     // PLAN: `DockWords::default()` is assumed to give the framework's English words (`panel_menu`).
-    h.get_by_label(craft::ui::docking::DockWords::default().panel_menu.as_str()).click();
+    h.get_by_label(halopdf_ui::docking::DockWords::default().panel_menu.as_str()).click();
     h.run_steps(2);
     h.get_by_label("Reset to Initial Visibility").click();
     h.run_steps(3);

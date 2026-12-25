@@ -268,7 +268,7 @@ pub(crate) fn print_in_iframe(
     html: &str,
     urls: Vec<String>,
     failed: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
-    wake: craft::host::Wake,
+    wake: halopdf_host::Wake,
 ) -> Result<(), String> {
     use wasm_bindgen::JsCast;
     let err = js_error;

@@ -1,18 +1,18 @@
 use std::collections::BTreeSet;
 
-use craft::behavior::IconId;
-use craft::theme::variant::{Tone, Variant};
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::buttons::{Button, IconButton, SplitButton};
-use craft::ui::choice::Segmented;
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
-use craft::ui::dialog::Prompt;
-use craft::ui::display::Text;
-use craft::ui::menu::Menu;
-use craft::ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
-use craft::ui::popover::DropVeil;
-use craft::ui::sections::{DialogRole, FooterButton, Panel};
-use craft::ui::tile_grid::{ThumbnailSlider, TileZoom};
+use halopdf_behavior::IconId;
+use halopdf_theme::variant::{Tone, Variant};
+use halopdf_ui::bars::{Bar, BarKind};
+use halopdf_ui::buttons::{Button, IconButton, SplitButton};
+use halopdf_ui::choice::Segmented;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::dialog::Prompt;
+use halopdf_ui::display::Text;
+use halopdf_ui::menu::Menu;
+use halopdf_ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
+use halopdf_ui::popover::DropVeil;
+use halopdf_ui::sections::{DialogRole, FooterButton, Panel};
+use halopdf_ui::tile_grid::{ThumbnailSlider, TileZoom};
 
 use super::files::{CombineFile, CombineKey, CombineView, Lock, RowAction};
 use super::table::table;

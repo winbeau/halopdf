@@ -2,7 +2,7 @@
 //! were open when HaloPDF last closed, the page each showed and the active tab. Local only, like
 //! the recent-files list, and kept only while the preference is on.
 
-use craft::platform::session::{self, MAX_DOCUMENTS, Session, SessionDocument};
+use halopdf_desktop::session::{self, MAX_DOCUMENTS, Session, SessionDocument};
 
 use crate::HaloPdfApp;
 

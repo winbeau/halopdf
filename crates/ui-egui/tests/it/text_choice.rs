@@ -167,7 +167,7 @@ fn what_cannot_be_formatted_says_why() {
     let ctx = h.ctx.clone();
     assert!(h.state_mut().apply_edit(&ctx, Edit::DuplicatePages { pages: vec![0], at: Some(1) }));
     let mut h = selecting(h);
-    let two = craft::pages::ui::TextSelection::new(0, craft::pages::ui::TextSpan::run(3, 1, 4));
+    let two = halopdf_pages::ui::TextSelection::new(0, halopdf_pages::ui::TextSpan::run(3, 1, 4));
     h.state_mut().views[0].session.text.selection = Some(two);
     wait_until(&mut h, "both pages", |app| app.views[0].has_page_text(1));
     h.run_steps(4);
@@ -287,8 +287,8 @@ fn the_format_keys_are_for_the_text_selected_on_the_page() {
 /// The Mac's menu bar takes ⌘B before the window does and hands it back as a press: it means the same then.
 #[test]
 fn a_format_key_the_menu_took_is_for_the_selected_text_too() {
-    use craft::keymap::{Chord, Key, Mods};
-    use craft::ui::runtime::windows::{KeyEquivalent, WindowHost};
+    use halopdf_keymap::{Chord, Key, Mods};
+    use halopdf_ui::runtime::windows::{KeyEquivalent, WindowHost};
     let mut h = selecting(harness());
     let words = at(&h, PLAIN_AT, 3.5, 0.0);
     clicks(&mut h, words, 2);
@@ -305,7 +305,7 @@ fn a_format_key_on_text_that_cannot_change_says_why() {
     let ctx = h.ctx.clone();
     assert!(h.state_mut().apply_edit(&ctx, Edit::DuplicatePages { pages: vec![0], at: Some(1) }));
     let mut h = selecting(h);
-    let two = craft::pages::ui::TextSelection::new(0, craft::pages::ui::TextSpan::run(3, 1, 4));
+    let two = halopdf_pages::ui::TextSelection::new(0, halopdf_pages::ui::TextSpan::run(3, 1, 4));
     h.state_mut().views[0].session.text.selection = Some(two);
     wait_until(&mut h, "both pages", |app| app.views[0].has_page_text(1));
     h.run_steps(4);

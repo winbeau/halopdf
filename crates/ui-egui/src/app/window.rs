@@ -1,10 +1,10 @@
 use super::{HaloPdfApp, QuickTool};
-use craft::host::target::Backend;
-use craft::ui::runtime::windows::WindowHost;
-use craft::ui::shell::ScreenMode;
-use craft::window::Prefix;
-use craft::window::policy::{self, TitleBarPref};
 use halopdf_engine::DocId;
+use halopdf_host::target::Backend;
+use halopdf_ui::runtime::windows::WindowHost;
+use halopdf_ui::shell::ScreenMode;
+use halopdf_window::Prefix;
+use halopdf_window::policy::{self, TitleBarPref};
 
 impl HaloPdfApp {
     /// Follow Use system title bar at once: the window gets the frame the policy decides for `pref`

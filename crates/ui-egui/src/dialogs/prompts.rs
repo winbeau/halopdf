@@ -1,7 +1,7 @@
-use craft::behavior::IconId;
-use craft::theme::variant::Tone;
-use craft::ui::dialog::{DialogId, DialogResult, PromptAnswer, PromptChoice, StandardPrompt};
+use halopdf_behavior::IconId;
 use halopdf_engine::DocId;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::dialog::{DialogId, DialogResult, PromptAnswer, PromptChoice, StandardPrompt};
 
 use super::HaloPdfApp;
 

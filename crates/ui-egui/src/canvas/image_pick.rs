@@ -5,14 +5,14 @@
 
 use std::sync::Arc;
 
-use craft::behavior::kurbo::BezPath;
-use craft::host::queue::{JobQueue, Priority, QueueOptions};
-use craft::host::{Jobs, Wake};
-use craft::pages::ui::PageBody;
+use halopdf_behavior::kurbo::BezPath;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::platform::clipboard::Flavor;
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::Show as _;
+use halopdf_desktop::clipboard::Flavor;
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
+use halopdf_host::{Jobs, Wake};
+use halopdf_pages::ui::PageBody;
+use halopdf_ui::canvas_controls::SelectionOutline;
+use halopdf_ui::contract::Show as _;
 
 use crate::HaloPdfApp;
 use crate::canvas::{PageGeometry, PageSession, PageXform};
@@ -141,8 +141,8 @@ impl PagePictures {
 #[cfg(test)]
 mod picture_tests {
     use super::*;
-    use craft::host::{AppInfo, Host, ManualJobs};
     use egui_kittest::Harness;
+    use halopdf_host::{AppInfo, Host, ManualJobs};
 
     /// A page (200 × 300) with a square comment over 20..80 × 20..80 and a link over 120..180 ×
     /// 220..280, in a file past `SMALL_FILE`, so its pictures are found on the job queue.
@@ -182,10 +182,10 @@ mod picture_tests {
                 let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(host_jobs).build();
                 let services = crate::AppServices::new(
                     Wake::none(),
-                    craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
+                    halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new()),
                     None,
-                    craft::platform::open::FileIntake::new(Wake::none()).0,
-                    craft::platform::watch::FileWatch::new(Wake::none()).inline(),
+                    halopdf_desktop::open::FileIntake::new(Wake::none()).0,
+                    halopdf_desktop::watch::FileWatch::new(Wake::none()).inline(),
                 );
                 let mut app = HaloPdfApp::with_host(Arc::new(host), services);
                 app.set_option(&cc.egui_ctx, "language", "en").unwrap();
@@ -462,7 +462,7 @@ impl HaloPdfApp {
     fn put_file_on_clipboard(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let dir = self.copied_picture_dir.as_deref().ok_or("there is no folder for the copied file")?;
         let path = write_clipboard_file(dir, name, bytes)?;
-        // PLAN: assumed `HaloPdfApp.clipboard: craft::platform::clipboard::Clipboard` (pdf-hub-w1, the services given to `with_host`)
+        // PLAN: assumed `HaloPdfApp.clipboard: halopdf_desktop::clipboard::Clipboard` (pdf-hub-w1, the services given to `with_host`)
         self.clipboard.write(&[Flavor::files(&[path])]).map(|_| ()).map_err(|e| e.to_string())
     }
 
@@ -501,12 +501,12 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn a_picture_is_copied_as_a_file_only_where_the_services_say() {
-        use craft::host::{AppInfo, Host, Wake};
+        use halopdf_host::{AppInfo, Host, Wake};
         let app = |dir: Option<std::path::PathBuf>| {
             let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).build();
-            let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-            let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-            let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+            let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+            let (intake, _) = halopdf_desktop::open::FileIntake::new(Wake::none());
+            let watch = halopdf_desktop::watch::FileWatch::new(Wake::none()).inline();
             let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch).with_copied_picture_dir(dir);
             crate::HaloPdfApp::with_host(std::sync::Arc::new(host), services)
         };

@@ -1,7 +1,7 @@
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogId, DialogResult};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use halopdf_engine::{DocId, Edit};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogId, DialogResult};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 
 use super::HaloPdfApp;
 

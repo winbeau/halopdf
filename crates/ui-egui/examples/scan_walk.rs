@@ -178,8 +178,8 @@ fn main() -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let (bytes, options) = (std::fs::read(&args.file).map_err(|e| e.to_string())?, args.options);
     let mut h: App = Harness::builder().with_size(args.size).with_pixels_per_point(2.0).build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         let mut app = support::app(&cc.egui_ctx);
         for (key, value) in &options {
@@ -220,7 +220,7 @@ fn main() -> Result<(), String> {
         let at = opened.find(from.as_str()).map(|at| opened[..at].chars().count()).ok_or("the editor has another text")?;
         let text = opened.replacen(from.as_str(), to, 1);
         if let Some(ed) = h.state_mut().views[0].session.line_editor.as_mut() {
-            ed.selection = Some(craft::text::ui::editor::TextSelection::new(at, at + from.chars().count()));
+            ed.selection = Some(halopdf_text::ui::editor::TextSelection::new(at, at + from.chars().count()));
         }
         h.run_steps(1);
         let set = {

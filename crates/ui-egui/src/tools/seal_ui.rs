@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use craft::behavior::IconId;
-use craft::ui::dialog::{DialogId, PromptAnswer, PromptChoice, StandardPrompt};
+use halopdf_behavior::IconId;
 use halopdf_engine::cutout::Picture;
 use halopdf_engine::seal::MM;
 use halopdf_engine::{DocId, MarkFile};
+use halopdf_ui::dialog::{DialogId, PromptAnswer, PromptChoice, StandardPrompt};
 
 use crate::stamps_ui::CustomStamp;
 use crate::{HaloPdfApp, QuickTool};

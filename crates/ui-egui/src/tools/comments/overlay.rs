@@ -1,16 +1,16 @@
-use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
-use craft::behavior::{Input, Sense};
-use craft::pages::ui::PageBody;
-use craft::review::annotate::pick_at;
-use craft::review::ui::annotate::{AnnotationOverlay, BodyPaint};
-use craft::review::{Annotation as Marked, AnnotationEdit, AnnotationId, AnnotationKind, HandleRule};
-use craft::ui::canvas::ToolContext;
-use craft::ui::canvas_controls::{HoverOutline, HoverShape};
-use craft::ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Role, Show as _};
-use craft::ui::primitives::{Draw, PaintShape, StrokeWidth, TextRun};
-use craft::ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx};
 use egui::{Color32, Pos2, Rect, Response, Vec2, vec2};
+use halopdf_behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
+use halopdf_behavior::{Input, Sense};
 use halopdf_engine::CommentOutline as O;
+use halopdf_pages::ui::PageBody;
+use halopdf_review::annotate::pick_at;
+use halopdf_review::ui::annotate::{AnnotationOverlay, BodyPaint};
+use halopdf_review::{Annotation as Marked, AnnotationEdit, AnnotationId, AnnotationKind, HandleRule};
+use halopdf_ui::canvas::ToolContext;
+use halopdf_ui::canvas_controls::{HoverOutline, HoverShape};
+use halopdf_ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Role, Show as _};
+use halopdf_ui::primitives::{Draw, PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx};
 
 use super::bridge::{self, PageMap};
 use super::state::Settling;
@@ -163,7 +163,7 @@ pub struct RedactionHoverStyle {
 /// A redaction mark's areas filled while the pointer is over the mark, so the marked area reads before anything is
 /// applied. Paint only.
 // `unregistered`: it needs a live document with a redaction mark, so the suite has no sample of it.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, unregistered)]
 struct RedactionHover {
     #[common]

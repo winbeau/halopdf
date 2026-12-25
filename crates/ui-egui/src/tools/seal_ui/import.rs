@@ -3,17 +3,17 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft::behavior::EditEvent;
-use craft::host::queue::{JobQueue, Priority, QueueOptions};
-use craft::host::{Host, Wake};
-use craft::review::ui::signature::ImageImport;
-use craft::review::{SignatureDraft, SignatureImage};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::SliderField;
+use halopdf_behavior::EditEvent;
 use halopdf_engine::cutout::{DEFAULT_STRENGTH, Kind, MAX_SIDE, Picture, Prepared, Settings};
 use halopdf_engine::seal::read_picture;
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
+use halopdf_host::{Host, Wake};
+use halopdf_review::ui::signature::ImageImport;
+use halopdf_review::{SignatureDraft, SignatureImage};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::SliderField;
 
 /// A picture on paper: as it came, and with its mark found.
 #[derive(Clone)]

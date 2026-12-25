@@ -1,7 +1,7 @@
 //! Editing glue: apply engine edits from the UI, undo/redo, save/save-as, and the
 //! "save changes?" prompt when closing a tab or quitting with unsaved edits.
 
-use craft::behavior::edit_history::Step;
+use halopdf_behavior::edit_history::Step;
 use halopdf_engine::{Edit, EditError};
 
 use crate::HaloPdfApp;
@@ -12,7 +12,7 @@ pub(crate) mod save;
 pub(crate) mod scan_wait;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use craft::dialogs::save::SaveTarget;
+pub use halopdf_dialogs::save::SaveTarget;
 #[cfg(test)]
 use halopdf_engine::unredacted_file_name;
 pub use save::PendingLock;
@@ -347,7 +347,7 @@ impl HaloPdfApp {
                     && selection.settled.is_some()
                 {
                     let (document, page) = view.revisions.of(selection.page);
-                    selection.settled_revision = Some(craft::pages::ui::PageRevision { document, page });
+                    selection.settled_revision = Some(halopdf_pages::ui::PageRevision { document, page });
                 }
                 if matches!(edit, Edit::AddAnnotation(_)) || across_pages.is_some() {
                     view.session.comments.comment_added();
@@ -1511,7 +1511,7 @@ impl HaloPdfApp {
 fn step_typing(
     history: &mut crate::edit_text_ui::TypingHistory,
     text: &mut String,
-    selection: &mut Option<craft::text::ui::editor::TextSelection>,
+    selection: &mut Option<halopdf_text::ui::editor::TextSelection>,
     aligns: &mut Vec<Option<halopdf_engine::TextAlign>>,
     step: Step,
 ) -> bool {
@@ -1696,8 +1696,8 @@ mod revert_draft_tests {
             h.run_steps(2);
             // The question's "save it" answer: the app words it as a document app does on every platform.
             let save = {
-                use craft::i18n::WordSet as _;
-                let words = craft::ui::dialog::DialogWords::english();
+                use halopdf_i18n::WordSet as _;
+                let words = halopdf_ui::dialog::DialogWords::english();
                 words.unsaved_save.as_str().to_string()
             };
             press(&mut h, &save);

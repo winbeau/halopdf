@@ -1,18 +1,18 @@
 //! The toolbar: a tool rail in the dock, with a searchable drawer that edits which commands sit on it.
-use craft::behavior::{DockSide, IconId};
-use craft::keymap::CommandRef;
-use craft::theme::Srgba;
-use craft::ui::buttons::IconButton;
-use craft::ui::choice::Swatch;
-use craft::ui::contract::{Bind, Entry, Props as _, Show, Tracked};
-use craft::ui::docking::{DockGrid, PanelSpec};
-use craft::ui::form::SliderField;
-use craft::ui::pickers::Select;
-use craft::ui::rails::{DrawerGroup, DrawerKind, LastUsed, RailTool, SlotId, ToolRail, ToolSlot, ToolbarDrawer, apply_toolbar_edit};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::value_drag::SliderScale;
+use halopdf_behavior::{DockSide, IconId};
 use halopdf_engine::commands::{COMMANDS, command};
 use halopdf_engine::{Edit, Rgb};
+use halopdf_keymap::CommandRef;
+use halopdf_theme::Srgba;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::choice::Swatch;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show, Tracked};
+use halopdf_ui::docking::{DockGrid, PanelSpec};
+use halopdf_ui::form::SliderField;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::rails::{DrawerGroup, DrawerKind, LastUsed, RailTool, SlotId, ToolRail, ToolSlot, ToolbarDrawer, apply_toolbar_edit};
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::value_drag::SliderScale;
 use serde::{Deserialize, Serialize};
 
 use crate::fill_sign::{FILL_TOOLS, FillTool};
@@ -241,7 +241,7 @@ fn from_srgba(color: Srgba) -> Rgb {
 /// Opens the colour picker in the main window, the window the rail's footer lives in, and runs `then` with the answer.
 fn open_picker(
     app: &mut HaloPdfApp,
-    request: craft::ui::runtime::requests::ColorRequest,
+    request: halopdf_ui::runtime::requests::ColorRequest,
     then: impl FnOnce(&mut HaloPdfApp, &egui::Context, Srgba) + 'static,
 ) {
     app.open_colour_picker(crate::colour_picker::PickerHost::App, request, then);
@@ -271,7 +271,7 @@ fn show_rail_over(app: &mut HaloPdfApp, ui: &mut egui::Ui, toolbar: &Tracked<Vec
         app.hotbar.last_used = next;
     }
     // A click by the pointer or by keyboard activation.
-    if output.edit_toolbar.as_ref().is_some_and(craft::ui::contract::clicked) {
+    if output.edit_toolbar.as_ref().is_some_and(halopdf_ui::contract::clicked) {
         app.hotbar.drawer_open = true;
     }
     if !app.hotbar.drawer_open {

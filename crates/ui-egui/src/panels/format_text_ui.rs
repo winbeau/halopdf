@@ -9,16 +9,16 @@
 
 use std::ops::RangeInclusive;
 
-use craft::behavior::EditEvent;
+use halopdf_behavior::EditEvent;
+use halopdf_engine::text_script::Script;
+use halopdf_engine::{AddedText, FontFamily, TextAlign};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::HostFontRow;
-use craft::text::ui::character::{
+use halopdf_font_manager::picker::HostFontRow;
+use halopdf_text::ui::character::{
     BaselinePosition, CharacterChange, CharacterValues, FormatControl, FormatTextChange, LineSpacing, ParagraphChange, ParagraphValues,
     TextAlign as PanelAlign,
 };
-use craft::theme::Rgba;
-use halopdf_engine::text_script::Script;
-use halopdf_engine::{AddedText, FontFamily, TextAlign};
+use halopdf_theme::Rgba;
 
 use crate::HaloPdfApp;
 use crate::content_ui::TextDraft;
@@ -112,7 +112,7 @@ enum Recolour {
 }
 
 /// Applies the colour a picker answered to what it was asked for, as one change.
-fn recolour(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, which: Recolour, color: craft::theme::Srgba) {
+fn recolour(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, which: Recolour, color: halopdf_theme::Srgba) {
     let rgb = [color.r, color.g, color.b].map(f64::from);
     match which {
         Recolour::Paragraph => match current(app).filter(|now| now.view == view).map(|now| now.target) {
@@ -658,13 +658,13 @@ impl HaloPdfApp {
         }
         // The list names a family as its typographic name says, which its file may not.
         let faces = installed.catalog.styles(family);
-        let of = |face: &craft::font_catalog::FaceInfo| {
+        let of = |face: &halopdf_font_catalog::FaceInfo| {
             let path = face.path.as_ref()?;
             installed.files.iter().find(|file| file.path == *path && file.face_index == face.index)
         };
         let wanted = faces.iter().filter(|face| style.is_none_or(|style| face.style.eq_ignore_ascii_case(style)));
         let near =
-            |face: &&craft::font_catalog::FaceInfo| ((face.weight > 550.0) != weight.0, face.italic != weight.1, (face.weight - 400.0).abs() as u32);
+            |face: &&halopdf_font_catalog::FaceInfo| ((face.weight > 550.0) != weight.0, face.italic != weight.1, (face.weight - 400.0).abs() as u32);
         wanted.filter(|face| of(face).is_some()).min_by_key(near).and_then(of).map(|file| (file.path.clone(), file.face_index))
     }
 }
@@ -1049,7 +1049,7 @@ mod tests {
 
     /// A change as the panel reports a one-step pick.
     fn set(change: FormatTextChange) -> EditEvent<FormatTextChange> {
-        EditEvent::set(craft::behavior::Mixed::Mixed, change, "Format text".into(), None)
+        EditEvent::set(halopdf_behavior::Mixed::Mixed, change, "Format text".into(), None)
     }
 
     /// A one-page document with a proper xref table.
@@ -1153,7 +1153,7 @@ mod tests {
             // A preview of a gesture changes nothing; only its commit does.
             let mut app = app_with_text();
             let text = item(&app);
-            let update = EditEvent::update(craft::behavior::GestureId::new(1), FormatTextChange::Character(CharacterChange::Size(value)));
+            let update = EditEvent::update(halopdf_behavior::GestureId::new(1), FormatTextChange::Character(CharacterChange::Size(value)));
             apply(&egui::Context::default(), &mut app, 0, Target::Added { page: 0, index: 0, text }, &[update]);
             assert_eq!(item(&app).size, 12.0, "a preview, {name}");
         }

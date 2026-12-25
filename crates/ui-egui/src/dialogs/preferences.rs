@@ -6,23 +6,23 @@ mod pages;
 
 use std::sync::{Arc, Mutex};
 
-use craft::behavior::DockSide;
-use craft::theme::ModeChoice;
-use craft::theme::color::{Rgba, Srgba};
-use craft::theme::selection::MotionChoice;
-use craft::theme::variant::Tone;
-use craft::ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft::ui::dialog::DialogHost;
-use craft::ui::form::Field;
-use craft::ui::layout_components::Stack;
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::patterns::preferences::{
+use egui::Ui;
+use halopdf_behavior::DockSide;
+use halopdf_theme::ModeChoice;
+use halopdf_theme::color::{Rgba, Srgba};
+use halopdf_theme::selection::MotionChoice;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::DialogHost;
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::patterns::preferences::{
     PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesMode, PreferencesModel, PreferencesState, PreferencesWindow,
 };
-use craft::ui::runtime::env::Label;
-use craft::ui::text::TextField;
-use craft::window::policy::TitleBarPref;
-use egui::Ui;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::text::TextField;
+use halopdf_window::policy::TitleBarPref;
 
 use halopdf_engine::print::Content;
 
@@ -356,7 +356,7 @@ impl Texts {
     fn new(app: &HaloPdfApp, draft: &PrefsDraft, ctx: &egui::Context) -> Self {
         use halopdf_engine::dates::DATE_FORMATS;
         let native_pixels = ctx.native_pixels_per_point().unwrap_or(1.0);
-        let system_text_scale = craft::ui::runtime::env::system_text_scale(ctx).unwrap_or(1.0);
+        let system_text_scale = halopdf_ui::runtime::env::system_text_scale(ctx).unwrap_or(1.0);
         let auto_percent = ui_scale::percent(ui_scale::drawn(None, system_text_scale, native_pixels));
         let sample = |f: &str| format!("{}   {f}", app.date_text(Some(f)).unwrap_or_default());
         let interface = i18n::current().picker_name(|text| picker_text_is_drawable(ctx, text));
@@ -882,7 +882,7 @@ mod tests {
 
     /// Another value for each row of `page` that has one of its own.
     fn changed_values(page: &PageSpec<'_>) -> Vec<(String, PrefValue)> {
-        use craft::ui::patterns::preferences::RowKind;
+        use halopdf_ui::patterns::preferences::RowKind;
         let mut values = Vec::new();
         for row in page.groups.iter().flat_map(|group| &group.rows).filter(|row| row.enabled) {
             let value = match &row.kind {

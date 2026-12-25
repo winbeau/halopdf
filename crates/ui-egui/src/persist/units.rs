@@ -1,8 +1,8 @@
 //! The unit lengths are shown in: page sizes (Document Properties, Print) and the margins typed
 //! in Header & Footer and Set Page Boxes. Preferences ▸ Documents and view ▸ Units.
 
-use craft::ui::contract::MemoProps;
-use craft::ui::runtime::env::UnitKind;
+use halopdf_ui::contract::MemoProps;
+use halopdf_ui::runtime::env::UnitKind;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, MemoProps, Serialize, Deserialize)]
@@ -67,9 +67,9 @@ impl Unit {
     /// Myanmar, millimetres everywhere else; inches when the region can't be told. What Preferences ▸ Units
     /// follows until the user picks one.
     pub fn system() -> Unit {
-        match craft::i18n::Region::system().measurement {
-            craft::i18n::Measurement::Us => Unit::Inches,
-            craft::i18n::Measurement::Metric => Unit::Millimetres,
+        match halopdf_i18n::Region::system().measurement {
+            halopdf_i18n::Measurement::Us => Unit::Inches,
+            halopdf_i18n::Measurement::Metric => Unit::Millimetres,
         }
     }
 

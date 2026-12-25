@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use craft::host::{Host, Wake};
-use craft::platform::clipboard::{Clipboard, SystemClipboard};
-use craft::platform::open::FileIntake;
-use craft::platform::watch::FileWatch;
+use halopdf_desktop::clipboard::{Clipboard, SystemClipboard};
+use halopdf_desktop::open::FileIntake;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{Host, Wake};
 use halopdf_ui_egui::{APP_INFO, AppServices, HaloPdfApp};
 
 /// An app on `ctx` that never reads or writes the user's own folders, unlike `HaloPdfApp::new`: it keeps no recovery

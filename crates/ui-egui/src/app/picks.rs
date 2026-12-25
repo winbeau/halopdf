@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use craft::host::{PickId, PickRequest, Picked};
+use halopdf_host::{PickId, PickRequest, Picked};
 
 use crate::HaloPdfApp;
 use crate::files::PickTarget;

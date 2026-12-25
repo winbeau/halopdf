@@ -1,7 +1,7 @@
 use super::HaloPdfApp;
 
-use craft::ui::runtime::frame::FrameInput;
-use craft::ui::shell::embed;
+use halopdf_ui::runtime::frame::FrameInput;
+use halopdf_ui::shell::embed;
 
 impl HaloPdfApp {
     /// The app's part of [`eframe::App::raw_input_hook`], before egui reads the frame's input:
@@ -25,7 +25,7 @@ impl HaloPdfApp {
         embed::before_input(ctx, |output| {
             for fired in &output.fired {
                 // A key pressed with typing the field refused (⌘S right after Enter) goes with the refusal.
-                if typing_refused && fired.source == craft::ui::runtime::commands::FireSource::Key {
+                if typing_refused && fired.source == halopdf_ui::runtime::commands::FireSource::Key {
                     continue;
                 }
                 self.run_fired(ctx, fired);

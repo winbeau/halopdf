@@ -8,13 +8,13 @@ use std::io::{BufRead, Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::HostedParamDialog;
-use craft::ui::runtime::{env::WindowKey, toast};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::{DocId, Edit, Session};
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
+use halopdf_ui::runtime::{env::WindowKey, toast};
 use halopdf_ui_egui::{HaloPdfApp, PropsTab};
 use serde::Deserialize;
 use serde_json::{Value, json};

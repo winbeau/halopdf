@@ -358,7 +358,7 @@ impl Paragraph {
 /// Applies `changes` to what Format text formats now, as one change.
 fn apply_all(ctx: &egui::Context, app: &mut HaloPdfApp, changes: Vec<FormatTextChange>) {
     let Some(Current { view, target, .. }) = current(app) else { return };
-    let set = |change| EditEvent::set(craft::behavior::Mixed::Mixed, change, tl!("Format text").into(), None);
+    let set = |change| EditEvent::set(halopdf_behavior::Mixed::Mixed, change, tl!("Format text").into(), None);
     let edits: Vec<_> = changes.into_iter().map(set).collect();
     apply(ctx, app, view, target, &edits);
 }

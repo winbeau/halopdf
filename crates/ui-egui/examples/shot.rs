@@ -205,8 +205,8 @@ fn main() -> Result<(), String> {
     let mut harness = Harness::builder().with_size(size).with_pixels_per_point(scale).allow_missing_glyphs().build_eframe(move |cc| {
         // The framework runtime, as the app's window installs it: without it the theme, the root values and the
         // commands never reach the pass, and the shot shows the framework's defaults.
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         let mut app = support::app(&cc.egui_ctx);
         if ocr_verify {
@@ -361,7 +361,7 @@ fn main() -> Result<(), String> {
                 harness.state_mut().views.first_mut().and_then(|view| view.session.line_editor.as_mut()).ok_or("--select: no text is open")?;
             let at = editor.text.find(what.as_str()).ok_or_else(|| format!("--select {what}: not in {:?}", editor.text))?;
             let start = editor.text.get(..at).map_or(0, |before| before.chars().count());
-            editor.selection = Some(craft::text::ui::editor::TextSelection::new(start, start + what.chars().count()));
+            editor.selection = Some(halopdf_text::ui::editor::TextSelection::new(start, start + what.chars().count()));
             editor.focus = true;
         } else {
             let named =

@@ -4,25 +4,25 @@
 //! corrected words outlined. The context menu re-reads a region or the page, and accepts or
 //! rejects the page.
 
-use craft::behavior::kurbo::{Point, Size};
-use craft::behavior::{CancelReason, CanvasView, PixelSize};
-use craft::theme::variant::{Emphasis, Tone};
-use craft::theme::{TypeRole, Variant};
-use craft::ui::canvas::{
-    AppPaint, Canvas, CanvasTool, RasterDisplay, ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer, ViewTarget, tool_pass,
-};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::{Badge, Divider, Shade, Text};
-use craft::ui::layout_components::Row;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::primitives::textures::{
-    Priority, StateLook, TextureState, TextureStoreOptions, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side,
-};
-use craft::ui::primitives::{Draw, PaintShape, StrokeWidth};
-use craft::ui::runtime::memory::Remember as _;
 use egui::{Pos2, Rect, Ui};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CancelReason, CanvasView, PixelSize};
 use halopdf_engine::DocId;
 use halopdf_engine::ocr::{ConfidenceBand, band_for};
+use halopdf_theme::variant::{Emphasis, Tone};
+use halopdf_theme::{TypeRole, Variant};
+use halopdf_ui::canvas::{
+    AppPaint, Canvas, CanvasTool, RasterDisplay, ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer, ViewTarget, tool_pass,
+};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Badge, Divider, Shade, Text};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::primitives::textures::{
+    Priority, StateLook, TextureState, TextureStoreOptions, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side,
+};
+use halopdf_ui::primitives::{Draw, PaintShape, StrokeWidth};
+use halopdf_ui::runtime::memory::Remember as _;
 
 use super::Phase;
 use super::screen::Intents;

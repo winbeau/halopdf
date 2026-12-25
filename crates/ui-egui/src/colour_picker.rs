@@ -1,9 +1,9 @@
 //! The host's colour picker for the Other… cell of the palettes: one request, one continuation.
 
-use craft::color_ui::ui::{ColorPickerDialog, ColorPickerResult};
-use craft::theme::Srgba;
-use craft::ui::dialog::DialogHost;
-use craft::ui::runtime::requests::ColorRequest;
+use halopdf_color_ui::ui::{ColorPickerDialog, ColorPickerResult};
+use halopdf_theme::Srgba;
+use halopdf_ui::dialog::DialogHost;
+use halopdf_ui::runtime::requests::ColorRequest;
 
 use crate::HaloPdfApp;
 use crate::comments::to_rgb;

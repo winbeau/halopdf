@@ -1,10 +1,10 @@
 //! The Select tool on the page view: the framework's text selection, and the pick of a picture under a click.
 
-use craft::behavior::{CancelReason, Cursor};
-use craft::pages::ui::{PageTexts, PlacedPage, TextSelectState, TextSelectTool, TextSelection};
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft::ui::primitives::Draw;
+use halopdf_behavior::{CancelReason, Cursor};
+use halopdf_pages::ui::{PageTexts, PlacedPage, TextSelectState, TextSelectTool, TextSelection};
 use halopdf_render::DocInfo;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::primitives::Draw;
 
 use crate::canvas::PageXform;
 use crate::canvas::image_pick::PickedImage;

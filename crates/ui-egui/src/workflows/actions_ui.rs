@@ -4,22 +4,22 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::docpath::names::{CopyNumbering, unique_file_name};
-use craft::host::queue::Priority;
-use craft::host::{Files, PickRequest, Picked, WriteIntent};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::{FormDialog, ListManager, ListManagerAction, ListManagerChoice, ListManagerEntry, ListManagerWords};
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::Env;
-use craft::ui::sections::Section;
-use craft::ui::text::TextField;
 use egui::Ui;
+use halopdf_docpath::names::{CopyNumbering, unique_file_name};
 use halopdf_engine::actions::{Action, Step, builtin};
+use halopdf_host::queue::Priority;
+use halopdf_host::{Files, PickRequest, Picked, WriteIntent};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::{FormDialog, ListManager, ListManagerAction, ListManagerChoice, ListManagerEntry, ListManagerWords};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::sections::Section;
+use halopdf_ui::text::TextField;
 
 use super::job_count::JobCount;
 use crate::HaloPdfApp;
@@ -33,7 +33,7 @@ pub struct ActionOutcome {
 }
 
 /// The queue of Action Wizard runs: one at a time, each answering with its summary.
-pub(crate) type ActionJobs = craft::host::queue::JobQueue<(), ActionOutcome>;
+pub(crate) type ActionJobs = halopdf_host::queue::JobQueue<(), ActionOutcome>;
 
 /// An action being created or edited, and the step the Add Step choice offers.
 #[derive(Clone, Default, PartialEq)]
@@ -456,7 +456,7 @@ mod tests {
         std::fs::write(dir.join("closed.pdf"), b"mine").unwrap();
         std::fs::set_permissions(dir.join("closed.pdf"), std::fs::Permissions::from_mode(0o200)).unwrap();
         for name in ["linked", "closed"] {
-            write_result(&craft::host::NoPickFiles::default(), &dir, &format!("{name}.pdf"), b"result").unwrap();
+            write_result(&halopdf_host::NoPickFiles::default(), &dir, &format!("{name}.pdf"), b"result").unwrap();
             assert_eq!(std::fs::read(dir.join(format!("{name} (2).pdf"))).ok().as_deref(), Some(&b"result"[..]), "{name}");
         }
         assert!(!dir.join("elsewhere/gone.pdf").exists() && dir.join("linked.pdf").is_symlink(), "nothing goes through the link");

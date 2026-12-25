@@ -1,10 +1,10 @@
 //! Duplicate Field: copies a form field onto the pages a range names.
 
-use craft::pages::PageRange;
-use craft::pages::ui::range::{PageRangeChoices, PageRangeOptions};
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, ParamDialog};
 use halopdf_engine::Edit;
+use halopdf_pages::PageRange;
+use halopdf_pages::ui::range::{PageRangeChoices, PageRangeOptions};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, ParamDialog};
 
 use crate::HaloPdfApp;
 

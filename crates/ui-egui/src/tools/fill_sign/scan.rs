@@ -1,24 +1,24 @@
 use std::sync::Arc;
 
-use craft::behavior::geometry::CropBox;
-use craft::behavior::kurbo::{Point, Rect as DocRect, Size};
-use craft::behavior::{CanvasView, EditEvent, PixelSize};
-use craft::host::queue::{JobQueue, Priority, QueueOptions};
-use craft::host::{Host, PickId, PickRequest, Picked, Wake};
-use craft::review::ui::signature::DrawPad;
-use craft::review::{SignatureDraft, SignatureImage as PadImage};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::canvas::{Canvas, CropOutside, CropOverlay, PixelRect, RasterDisplay, RasterSource};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, clicked};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::SliderField;
-use craft::ui::layout_components::Row;
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::primitives::Revision;
-use craft::ui::runtime::drag::OsFile;
+use halopdf_behavior::geometry::CropBox;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Size};
+use halopdf_behavior::{CanvasView, EditEvent, PixelSize};
 use halopdf_engine::signature_scan::{DEFAULT_SENSITIVITY, MAX_PHOTO_BYTES, PREVIEW_MAX_SIDE, SCAN_MAX_SIDE, ScanError};
 use halopdf_engine::{PhotoRect, SignatureImage, SignaturePhoto, Turn};
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
+use halopdf_host::{Host, PickId, PickRequest, Picked, Wake};
+use halopdf_review::ui::signature::DrawPad;
+use halopdf_review::{SignatureDraft, SignatureImage as PadImage};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::canvas::{Canvas, CropOutside, CropOverlay, PixelRect, RasterDisplay, RasterSource};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, clicked};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::SliderField;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::primitives::Revision;
+use halopdf_ui::runtime::drag::OsFile;
 
 /// The Scan tab's photo, the frame around the signature and how strongly faint ink is picked up.
 #[derive(Clone, Debug, PartialEq)]
@@ -288,12 +288,12 @@ impl ScanTabState {
         .show(ui);
         let (mut choose, mut turn) = (false, None);
         Row::new().show(ui, |ui, _| {
-            choose = clicked(&Button::new(tl!("Choose photo…")).icon(craft::behavior::IconId::new("camera")).show(ui));
+            choose = clicked(&Button::new(tl!("Choose photo…")).icon(halopdf_behavior::IconId::new("camera")).show(ui));
             if self.scan.is_some() {
-                if clicked(&IconButton::new(craft::behavior::IconId::new("rotate_ccw")).label(tl!("Rotate counterclockwise")).show(ui)) {
+                if clicked(&IconButton::new(halopdf_behavior::IconId::new("rotate_ccw")).label(tl!("Rotate counterclockwise")).show(ui)) {
                     turn = Some(Turn::CounterClockwise);
                 }
-                if clicked(&IconButton::new(craft::behavior::IconId::new("rotate_cw")).label(tl!("Rotate clockwise")).show(ui)) {
+                if clicked(&IconButton::new(halopdf_behavior::IconId::new("rotate_cw")).label(tl!("Rotate clockwise")).show(ui)) {
                     turn = Some(Turn::Clockwise);
                 }
             }
@@ -390,12 +390,12 @@ impl ScanTabState {
 /// The Scan tab of the signature pad: choose or drop a photo, frame the signature, adjust the ink. Cleaning runs on
 /// the host's jobs, so a pass never waits for a scan. `draft.image` is set only by a full scan of the current frame
 /// and sensitivity, and cleared on any change, so the pad's Apply waits for the result.
-pub(crate) fn tab(host: Arc<Host>, wake: Wake) -> impl FnMut(&mut egui::Ui, &mut SignatureDraft, craft::review::ui::ScanEvent) + Send + 'static {
+pub(crate) fn tab(host: Arc<Host>, wake: Wake) -> impl FnMut(&mut egui::Ui, &mut SignatureDraft, halopdf_review::ui::ScanEvent) + Send + 'static {
     let queue = JobQueue::new(host.jobs_shared().clone(), wake, QueueOptions::default());
     let mut state = ScanTabState { host, scan: None, preview: None, shown: None, pick: None, queue, request: 0, view: unfitted(), error: None };
     move |ui, draft, event| match event {
-        craft::review::ui::ScanEvent::Show(dropped) => state.show(ui, draft, dropped),
-        craft::review::ui::ScanEvent::Clear => {
+        halopdf_review::ui::ScanEvent::Show(dropped) => state.show(ui, draft, dropped),
+        halopdf_review::ui::ScanEvent::Clear => {
             if let Some(id) = state.pick.take() {
                 state.host.files().forget(id);
             }

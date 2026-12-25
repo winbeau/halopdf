@@ -7,9 +7,9 @@
 //!
 //! A choice of up to four options is a group of radio buttons, a longer one a pop-up menu.
 
-use craft::print::ui::{PrintSection, SectionPlace};
-use craft::theme::variant::Tone;
 use halopdf_engine::print::{self, Binding, BookletSubset, Content, Orientation, PageOrder, SizeMode, Subset, spool};
+use halopdf_system_print::ui::{PrintSection, SectionPlace};
+use halopdf_theme::variant::Tone;
 use halopdf_ui::buttons::Button;
 use halopdf_ui::contract::{Bind, Outcome as _, Politeness, Props as _, Remember as _, Show as _, ShowContainer as _, clicked};
 use halopdf_ui::display::Text;

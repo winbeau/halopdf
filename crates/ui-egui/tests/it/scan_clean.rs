@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use crate::support::AppHarness as _;
-use craft::host::ManualJobs;
-use craft::pages::ui::PageRangeOptions;
-use craft::pages::{PageRange, PageScope};
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::HostedParamDialog;
 use egui_kittest::Harness;
 use halopdf_engine::{Edit, NewAnnotation, NoteIcon, Session, Shape, Style};
+use halopdf_host::ManualJobs;
+use halopdf_pages::ui::PageRangeOptions;
+use halopdf_pages::{PageRange, PageScope};
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
 use halopdf_ui_egui::HaloPdfApp;
 
 /// A two-page PDF: page 1 a grey scan with a darker gutter and text bars (and a sticky note),

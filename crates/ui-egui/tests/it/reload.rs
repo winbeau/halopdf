@@ -82,14 +82,14 @@ impl Drop for TempPdf {
 
 /// An app on a host whose jobs wait for the test (`ManualJobs`) and whose watcher looks inline
 /// on each pass.
-fn app_with(jobs: Arc<craft::host::ManualJobs>) -> HaloPdfApp {
-    use craft::host::{AppInfo, Host, Wake};
-    use craft::platform::clipboard::{Clipboard, SystemClipboard};
-    use craft::platform::open::FileIntake;
-    use craft::platform::watch::FileWatch;
+fn app_with(jobs: Arc<halopdf_host::ManualJobs>) -> HaloPdfApp {
+    use halopdf_desktop::clipboard::{Clipboard, SystemClipboard};
+    use halopdf_desktop::open::FileIntake;
+    use halopdf_desktop::watch::FileWatch;
+    use halopdf_host::{AppInfo, Host, Wake};
     use halopdf_ui_egui::AppServices;
     let info = AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
-    let host = Host::builder(info).jobs(jobs).files(Arc::new(craft::host::NoPickFiles::default())).build();
+    let host = Host::builder(info).jobs(jobs).files(Arc::new(halopdf_host::NoPickFiles::default())).build();
     let (intake, _sender) = FileIntake::new(Wake::none());
     let watch = FileWatch::new(Wake::none()).inline();
     let services = AppServices::new(Wake::none(), Clipboard::new(SystemClipboard::new()), None, intake, watch);
@@ -101,11 +101,11 @@ fn app_with(jobs: Arc<craft::host::ManualJobs>) -> HaloPdfApp {
 
 /// A window over `app_with` whose open job has run.
 fn harness_with(path: &str, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
-    harness_on(path, Arc::new(craft::host::ManualJobs::new()), setup)
+    harness_on(path, Arc::new(halopdf_host::ManualJobs::new()), setup)
 }
 
 /// [`harness_with`] whose later jobs the test runs.
-fn harness_on(path: &str, jobs: Arc<craft::host::ManualJobs>, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
+fn harness_on(path: &str, jobs: Arc<halopdf_host::ManualJobs>, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
     let path = path.to_owned();
     let queue = jobs.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
@@ -147,7 +147,7 @@ fn a_rebuilt_file_reloads_in_place_keeping_the_page_and_zoom() {
     let file = TempPdf::new("rebuild", &fixture(3));
     let mut h = harness(&file.path);
     let id = h.state().views[0].id;
-    h.state_mut().views[0].view.fit = craft::pages::Fit::None;
+    h.state_mut().views[0].view.fit = halopdf_pages::Fit::None;
     h.state_mut().views[0].view.zoom = 1.5;
     h.state_mut().views[0].go_to_page(2);
     h.run_steps(4);
@@ -168,7 +168,7 @@ fn each_new_version_has_its_pages_looked_through() {
     // The last page's content is the font, which is no stream.
     let damaged = String::from_utf8(sound.clone()).unwrap().replace("/Contents 9 0 R", "/Contents 3 0 R").into_bytes();
     let file = TempPdf::new("damaged", &sound);
-    let jobs = Arc::new(craft::host::ManualJobs::new());
+    let jobs = Arc::new(halopdf_host::ManualJobs::new());
     let mut h = harness_on(&file.path, jobs.clone(), |_| {});
     let told = |h: &Harness<'static, HaloPdfApp>| h.query_by_label_contains("Page 3 is damaged").is_some();
     let version = |h: &mut Harness<'static, HaloPdfApp>, bytes: &[u8]| {
@@ -190,8 +190,8 @@ fn each_new_version_has_its_pages_looked_through() {
 
 #[test]
 fn a_watched_label_replacement_keeps_the_display_mode_and_focused_page() {
-    use craft::pages::display_token;
     use halopdf_engine::{Edit, LabelStyle, Session};
+    use halopdf_pages::display_token;
 
     let labelled = |ranges: &[(usize, usize, LabelStyle)]| {
         let mut source = Session::new().with_clock(|| 1_700_000_000);

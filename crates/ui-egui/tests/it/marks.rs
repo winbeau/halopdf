@@ -3,14 +3,14 @@
 use crate::support;
 use crate::support::AppHarness as _;
 use crate::support::off_ribbon;
-use craft::host::ManualJobs;
-use craft::pages::ui::PageRangeOptions;
-use craft::pages::{PageRange, PageScope, Subset};
-use craft::ui::dialog::{DialogId, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::MarkKind;
+use halopdf_host::ManualJobs;
+use halopdf_pages::ui::PageRangeOptions;
+use halopdf_pages::{PageRange, PageScope, Subset};
+use halopdf_ui::dialog::{DialogId, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog};
 use halopdf_ui_egui::HaloPdfApp;
 use serde_json::json;
 use std::ops::{Deref, DerefMut};
@@ -88,10 +88,10 @@ fn harness() -> Rig {
 }
 
 fn harness_with(pdf: Vec<u8>) -> Rig {
-    harness_with_files(pdf, Arc::new(craft::host::ScriptedFiles::new()))
+    harness_with_files(pdf, Arc::new(halopdf_host::ScriptedFiles::new()))
 }
 
-fn harness_with_files(pdf: Vec<u8>, files: Arc<craft::host::ScriptedFiles>) -> Rig {
+fn harness_with_files(pdf: Vec<u8>, files: Arc<halopdf_host::ScriptedFiles>) -> Rig {
     let jobs = Arc::new(ManualJobs::new());
     let uploads = Uploads::default();
     let on = jobs.clone();
@@ -368,7 +368,7 @@ fn watermark_and_background_dialogs() {
 
 #[test]
 fn backgrounds_and_watermarks_from_a_file() {
-    let files = Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Contents(vec![("letterhead.pdf".into(), FIXTURE.to_vec())])]));
+    let files = Arc::new(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Contents(vec![("letterhead.pdf".into(), FIXTURE.to_vec())])]));
     let mut h = harness_with_files(FIXTURE.to_vec(), files);
     h.execute("edit.background");
     h.steps(2);
@@ -894,7 +894,7 @@ fn red_marks(h: &Rig) -> Vec<(egui::Rect, Arc<egui::Mesh>)> {
 
 /// Opens `command`'s dialog on `pdf` and picks `file` as its Source ▸ File.
 fn open_with_file(command: &str, file: Vec<u8>, pdf: Vec<u8>) -> Rig {
-    let files = Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Contents(vec![("stamp.pdf".into(), file)])]));
+    let files = Arc::new(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Contents(vec![("stamp.pdf".into(), file)])]));
     let mut h = harness_with_files(pdf, files);
     assert!(h.execute(command));
     // The dialog grows once it has looked at the page's backdrop; click after it settles.

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use craft::review::AnnotationEdit;
-use craft::review::ui::{AnnotateTool, CommentsPanelState, NoteDrafts};
+use halopdf_review::AnnotationEdit;
+use halopdf_review::ui::{AnnotateTool, CommentsPanelState, NoteDrafts};
 
 use super::bridge::{self, PageMap};
 use super::geometry::{frame, is_markup};

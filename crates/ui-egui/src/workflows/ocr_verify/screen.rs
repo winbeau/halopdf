@@ -3,21 +3,21 @@
 //! reach the screen while focus is in it. The controls write [`Intents`], never the app while
 //! `app.ocr_verify` is read; [`super::apply`] applies them after the drawing.
 
-use craft::behavior::ColumnWidth;
-use craft::theme::variant::Tone;
-use craft::theme::{TypeRole, Variant};
-use craft::ui::bars::{Bar, BarKind, StatusMessage};
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, CommandSet, Commands as _, Entry, LeastWidth, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::{Divider, Shade, Text};
-use craft::ui::layout_components::{Grid, Row, Stack};
-use craft::ui::pickers::Select;
-use craft::ui::runtime::commands::focus_within;
-use craft::ui::sections::Panel;
-use craft::ui::text::NumberField;
 use egui::{Id, Ui};
+use halopdf_behavior::ColumnWidth;
 use halopdf_engine::ocr::{EngineChoice, MergeStrategy, OutputMode};
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{TypeRole, Variant};
+use halopdf_ui::bars::{Bar, BarKind, StatusMessage};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, CommandSet, Commands as _, Entry, LeastWidth, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Divider, Shade, Text};
+use halopdf_ui::layout_components::{Grid, Row, Stack};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::commands::focus_within;
+use halopdf_ui::sections::Panel;
+use halopdf_ui::text::NumberField;
 
 use super::{Phase, apply, panes, source};
 use crate::HaloPdfApp;
@@ -283,7 +283,7 @@ fn options_bar(app: &mut HaloPdfApp, ui: &mut Ui, n: &mut Intents) {
             .show(ui);
         if Button::new(tl!("Next uncertain"))
             .variant(Variant::GHOST)
-            .icon(craft::behavior::IconId::new("chevron_right"))
+            .icon(halopdf_behavior::IconId::new("chevron_right"))
             .tooltip(tl!("F8: next word to review; Shift+F8 goes back"))
             .enabled(review)
             .show(ui)
@@ -293,7 +293,7 @@ fn options_bar(app: &mut HaloPdfApp, ui: &mut Ui, n: &mut Intents) {
         }
         if Button::new(tl!("Previous uncertain"))
             .variant(Variant::GHOST)
-            .icon(craft::behavior::IconId::new("chevron_left"))
+            .icon(halopdf_behavior::IconId::new("chevron_left"))
             .tooltip(tl!("Shift+F8: the previous word to review"))
             .enabled(review)
             .show(ui)
@@ -301,7 +301,7 @@ fn options_bar(app: &mut HaloPdfApp, ui: &mut Ui, n: &mut Intents) {
         {
             n.prev_uncertain = true;
         }
-        if Button::new(tl!("Exit")).variant(Variant::GHOST).icon(craft::behavior::IconId::new("close")).show(ui).clicked() {
+        if Button::new(tl!("Exit")).variant(Variant::GHOST).icon(halopdf_behavior::IconId::new("close")).show(ui).clicked() {
             n.exit = true;
         }
     };

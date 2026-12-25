@@ -1,11 +1,11 @@
 //! The pages of Preferences: their settings, in groups, and the values a choice offers.
 
-use craft::behavior::IconId;
-use craft::theme::ModeChoice;
-use craft::theme::selection::MotionChoice;
-use craft::ui::contract::Entry;
-use craft::ui::patterns::preferences::{GroupSpec, PageSpec, RowKind, RowSpec};
+use halopdf_behavior::IconId;
 use halopdf_engine::print::Content;
+use halopdf_theme::ModeChoice;
+use halopdf_theme::selection::MotionChoice;
+use halopdf_ui::contract::Entry;
+use halopdf_ui::patterns::preferences::{GroupSpec, PageSpec, RowKind, RowSpec};
 
 use super::{AUTO_ID, FOLLOW_ID, Prefs, date_language_picker_name, picker_text_is_drawable, rgb};
 use crate::canvas::{Fit, PageDisplay};

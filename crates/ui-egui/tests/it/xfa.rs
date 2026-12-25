@@ -1,9 +1,9 @@
 //! XFA forms and scripts: HaloPDF supports neither, and says so instead of silently showing a
 //! placeholder page, dropping data or leaving a button without an answer.
 
-use craft::ui::runtime::{env::WindowKey, toast};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_ui::runtime::{env::WindowKey, toast};
 use halopdf_ui_egui::HaloPdfApp;
 
 /// A one-page PDF with a proper xref; `acroform` is the catalog's /AcroForm (or empty), `extra`

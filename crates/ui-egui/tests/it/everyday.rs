@@ -1,11 +1,11 @@
 //! What is done every day takes no more steps than in Word: what is typed goes where it should without a click first, and
 //! what is asked for shows where the user is looking.
 
-use craft::host::{Picked, ScriptedFiles};
 use egui::accesskit::Role;
 use egui::{Key, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::comments::CommentTool;
 use halopdf_ui_egui::{HaloPdfApp, QuickTool, RightPanel};
 

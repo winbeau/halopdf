@@ -2,8 +2,8 @@ use super::{SaveTarget, unredacted_file_name};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 use egui_kittest::Harness;
+use halopdf_host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 
 #[test]
 fn restored_content_is_not_proposed_under_the_redacted_name() {
@@ -29,9 +29,9 @@ fn shown_with_picks() -> (Harness<'static, crate::HaloPdfApp>, Arc<ScriptedFiles
     let jobs = Arc::new(ManualJobs::new());
     let info = AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
     let host = Host::builder(info).jobs(jobs.clone()).files(files.clone()).build();
-    let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-    let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-    let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+    let (intake, _) = halopdf_desktop::open::FileIntake::new(Wake::none());
+    let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+    let watch = halopdf_desktop::watch::FileWatch::new(Wake::none()).inline();
     let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch);
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
         crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
@@ -168,9 +168,9 @@ fn save_commits_the_open_text_box() {
 /// page keeps it.
 #[test]
 fn moving_pages_cancels_an_in_progress_drawing() {
-    use craft::review::ui::AnnotateTool;
-    use craft::review::{AnnotationKind, AnnotationTool};
-    use craft::ui::testing::{ToolFixture, pointer};
+    use halopdf_review::ui::AnnotateTool;
+    use halopdf_review::{AnnotationKind, AnnotationTool};
+    use halopdf_ui::testing::{ToolFixture, pointer};
 
     let objs = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -195,7 +195,11 @@ fn moving_pages_cancels_an_in_progress_drawing() {
     // input; each click waits past the double-click time, so none ends the drawing. The view puts the page's (0, 0) at
     // the canvas's top left corner at zoom 1, so the clicks land on the page.
     let view = |room: egui::Rect| {
-        craft::behavior::CanvasView::new(room, craft::behavior::kurbo::Point::new(f64::from(room.width()) / 2.0, f64::from(room.height()) / 2.0), 1.0)
+        halopdf_behavior::CanvasView::new(
+            room,
+            halopdf_behavior::kurbo::Point::new(f64::from(room.width()) / 2.0, f64::from(room.height()) / 2.0),
+            1.0,
+        )
     };
     let tool = AnnotateTool::new(AnnotationTool::Draw(AnnotationKind::Polygon), 0);
     let mut rig = ToolFixture::with_view("Document", tool, view, |_, _| {});

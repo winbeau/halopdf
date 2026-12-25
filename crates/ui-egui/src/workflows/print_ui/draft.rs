@@ -458,7 +458,7 @@ impl PrintDraft {
     }
 
     /// The printer printed to last, while `printers` still lists it (#2001).
-    pub fn last_printer<'a>(&self, printers: &'a [craft::print::ui::Printer]) -> Option<&'a craft::print::ui::Printer> {
+    pub fn last_printer<'a>(&self, printers: &'a [halopdf_system_print::ui::Printer]) -> Option<&'a halopdf_system_print::ui::Printer> {
         let (last, _) = self.setups.first()?;
         printers.iter().find(|p| p.name == *last)
     }

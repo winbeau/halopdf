@@ -4,13 +4,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(not(target_arch = "wasm32"))]
-use craft::dialogs::save::{SaveDocument, SaveStep};
-use craft::host::{FileFilter, WriteIntent};
-#[cfg(target_arch = "wasm32")]
-use craft::host::{PickId, PickRequest, Picked};
-#[cfg(not(target_arch = "wasm32"))]
-use craft::ui::dialog::{DialogId, PromptChoice, StandardPrompt};
+use halopdf_dialogs::save::{SaveDocument, SaveStep};
 use halopdf_engine::{DocId, EditError, PagesMissing, redacted_file_name, unredacted_file_name};
+use halopdf_host::{FileFilter, WriteIntent};
+#[cfg(target_arch = "wasm32")]
+use halopdf_host::{PickId, PickRequest, Picked};
+#[cfg(not(target_arch = "wasm32"))]
+use halopdf_ui::dialog::{DialogId, PromptChoice, StandardPrompt};
 
 use super::HaloPdfApp;
 #[cfg(not(target_arch = "wasm32"))]
@@ -18,7 +18,7 @@ use super::SaveTarget;
 use crate::dialogs::missing_pages::Purpose;
 
 /// Where a save writes, on the web. The desktop's is the framework save flow's
-/// (`craft::dialogs::save::SaveTarget`); halopdf-dialogs builds only natively (rfd's blocking panels,
+/// (`halopdf_dialogs::save::SaveTarget`); halopdf-dialogs builds only natively (rfd's blocking panels,
 /// threads), so the web keeps the same three answers here.
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -31,7 +31,7 @@ pub enum SaveTarget {
     Copy,
 }
 
-/// A web save the browser's save picker holds ([`craft::host::Files::save`]): the bytes went with the
+/// A web save the browser's save picker holds ([`halopdf_host::Files::save`]): the bytes went with the
 /// request, so the answer only says where they ended up.
 #[cfg(target_arch = "wasm32")]
 struct BrowserSave {
@@ -222,7 +222,7 @@ impl HaloPdfApp {
     }
 
     /// The web's save: the document's own file goes to the page or the downloads now; anything else
-    /// is written through the browser's save picker ([`craft::host::Files::save`], the platform's
+    /// is written through the browser's save picker ([`halopdf_host::Files::save`], the platform's
     /// BrowserFiles), which falls back to a download, and answers on a later pass
     /// ([`Self::save_flow_pass`]). Nothing on the page can change behind the app's back, so there is
     /// no changed-on-disk question.
@@ -389,7 +389,7 @@ impl HaloPdfApp {
                     .button(PromptChoice::Alternate, tl!("Save as…").to_string())
                     .button(PromptChoice::Cancel, tl!("Cancel").to_string())
                     // Production's order: Save as… between Cancel and Save anyway.
-                    .alternate_role(craft::ui::sections::DialogRole::Alternative);
+                    .alternate_role(halopdf_ui::sections::DialogRole::Alternative);
                 let prompt = crate::dialogs::host::open(self, prompt);
                 if let Some(pending) = self.pending_save.as_mut().filter(|p| p.key == key) {
                     pending.prompt = Some(prompt);

@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use craft::ui::dialog::{DialogId, DialogResult, PromptChoice, StandardPrompt};
 use halopdf_engine::{DocId, EditError, PagesMissing, RestKind, Unread, UnreadRest};
+use halopdf_ui::dialog::{DialogId, DialogResult, PromptChoice, StandardPrompt};
 
 use super::HaloPdfApp;
 use crate::i18n::fmt;

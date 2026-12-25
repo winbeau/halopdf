@@ -1,11 +1,11 @@
 //! The switch at the top of the navigation pane: thumbnails, bookmarks, comments and search, and the other panels in a menu.
 
-use craft::behavior::IconId;
-use craft::ui::buttons::ToggleButton;
-use craft::ui::contract::{Bind, Entry, Gap, Show as _, ShowContainer as _, Trigger};
-use craft::ui::layout_components::Row;
-use craft::ui::menu::Menu;
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_ui::buttons::ToggleButton;
+use halopdf_ui::contract::{Bind, Entry, Gap, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::menu::Menu;
 
 use super::{IN_VIEW, PanelId, SIDE, side_icon, side_label};
 use crate::{HaloPdfApp, RightPanel};

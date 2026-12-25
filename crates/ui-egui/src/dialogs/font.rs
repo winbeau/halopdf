@@ -1,21 +1,21 @@
 //! Font: all there is to set of letters, as Word's dialog has it. A value that differs among the letters is left empty, and what
 //! isn't touched stays as it is. OK makes one change of it; at a caret it is for the letters typed next.
 
-use craft::behavior::Mixed;
-use craft::text::ui::character::{BaselinePosition, FormatControl};
-use craft::theme::Srgba;
-use craft::ui::choice::{Checkbox, Swatch};
-use craft::ui::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::pickers::{ComboBox, Select};
-use craft::ui::runtime::env::{Label, UnitKind};
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::text::NumberField;
+use halopdf_behavior::Mixed;
 use halopdf_engine::TextPaint;
+use halopdf_text::ui::character::{BaselinePosition, FormatControl};
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::{Checkbox, Swatch};
+use halopdf_ui::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::pickers::{ComboBox, Select};
+use halopdf_ui::runtime::env::{Label, UnitKind};
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::text::NumberField;
 
 use crate::HaloPdfApp;
 use crate::format_text_ui::change::{FontChoice, Letters, give_letters};

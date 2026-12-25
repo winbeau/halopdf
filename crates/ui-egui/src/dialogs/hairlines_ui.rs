@@ -4,12 +4,12 @@
 
 use halopdf_engine::{Edit, Hairlines};
 
-use craft::pages::PageRange;
-use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
-use craft::ui::contract::Bind;
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::runtime::env::Label;
+use halopdf_pages::PageRange;
+use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::runtime::env::Label;
 
 use crate::HaloPdfApp;
 use crate::pageboxes::unit_kind;

@@ -2,14 +2,14 @@
 
 use std::ops::Range;
 
-use craft::behavior::kurbo::Point;
-use craft::pages::ui::PageBody;
-use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost};
-use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::runtime::focus::FocusRequest;
 use egui::{Color32, FontId, Pos2, Rect, Stroke, vec2};
+use halopdf_behavior::kurbo::Point;
 use halopdf_engine::{BorderShape, Edit};
+use halopdf_pages::ui::PageBody;
 use halopdf_render::DocInfo;
+use halopdf_text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost};
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::runtime::focus::FocusRequest;
 
 use super::{TypedLook, typed_with};
 

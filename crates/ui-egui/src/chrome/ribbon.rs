@@ -1,18 +1,18 @@
-//! The ribbon: Word for Mac's tabs over `craft::menu::Ribbon`, each in a module of its own, and one more while an object of
+//! The ribbon: Word for Mac's tabs over `halopdf_menu::Ribbon`, each in a module of its own, and one more while an object of
 //! the page is selected.
 
-use craft::behavior::IconId;
-use craft::host::target::MenuPlacement;
-use craft::host::{PickRequest, Picked};
-use craft::keymap::CommandRef;
-use craft::menu::{Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab};
-use craft::ui::contract::{Bind, BodyCx, Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft::ui::layout_components::Row;
-use craft::ui::menu::MenuItem;
-use craft::ui::patterns::panels::CommandPalette;
-use craft::ui::runtime::windows::WindowHost;
-use craft::ui::tabs::StripEnd;
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_host::target::MenuPlacement;
+use halopdf_host::{PickRequest, Picked};
+use halopdf_keymap::CommandRef;
+use halopdf_menu::{Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab};
+use halopdf_ui::contract::{Bind, BodyCx, Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::menu::MenuItem;
+use halopdf_ui::patterns::panels::CommandPalette;
+use halopdf_ui::runtime::windows::WindowHost;
+use halopdf_ui::tabs::StripEnd;
 
 pub(crate) use about::about as sentence;
 
@@ -107,9 +107,9 @@ pub(super) fn menus_in_window(app: &HaloPdfApp, ctx: &egui::Context) -> bool {
 }
 
 /// What the command palette searches: every menu command, ready tool group, and catalog item.
-fn palette_entries(app: &HaloPdfApp, ctx: &egui::Context) -> Vec<craft::ui::menu::HelpEntry> {
-    use craft::ui::menu::HelpEntry;
+fn palette_entries(app: &HaloPdfApp, ctx: &egui::Context) -> Vec<halopdf_ui::menu::HelpEntry> {
     use halopdf_engine::catalog::{Availability, TOOL_GROUPS};
+    use halopdf_ui::menu::HelpEntry;
     let mut entries = app.menu_bar(ctx).help_entries(crate::menus::shell_target(ctx), &crate::menus::layout_options());
     for group in TOOL_GROUPS {
         if group.availability == Availability::Ready {

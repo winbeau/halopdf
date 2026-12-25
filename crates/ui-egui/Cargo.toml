@@ -10,18 +10,36 @@ rust-version = "1.95"
 workspace = true
 
 [dependencies]
-# The framework facade with the crates the UI uses (owed by pdf-hub-w1, which owns this manifest).
-craft = { workspace = true, features = ["ui", "ui-app", "color-ui", "draw", "pages", "print", "review", "docpath", "font-catalog", "text", "text-find", "font-manager", "imaging", "window", "settings", "platform", "platform-clipboard", "atomic", "keymap", "menu", "quit", "web-host"] }
 edit-session = { workspace = true }
-halopdf-ui = { workspace = true }
-# The menus: native on macOS, an egui bar elsewhere, from one definition (menus.rs).
-halopdf-menu = { workspace = true }
-halopdf-keymap = { workspace = true }
+# The interface components.
+halopdf-atomic = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-color-ui = { workspace = true, features = ["ui"] }
+halopdf-desktop = { workspace = true, features = ["clipboard", "clipboard-system"] }
+halopdf-dialogs = { workspace = true, features = ["ui"] }
+halopdf-docpath = { workspace = true }
+halopdf-draw = { workspace = true, features = ["ui"] }
+halopdf-font-catalog = { workspace = true, features = ["system"] }
+halopdf-font-manager = { workspace = true, features = ["ui"] }
+halopdf-host = { workspace = true, features = ["ui"] }
 # Interface translations over the embedded craft-i18n catalogs (`build.rs`, `src/i18n.rs`).
 halopdf-i18n = { workspace = true }
+halopdf-imaging = { workspace = true, features = ["ui"] }
+halopdf-keymap = { workspace = true }
+# The menus: native on macOS, an egui bar elsewhere, from one definition (menus.rs).
+halopdf-menu = { workspace = true }
+halopdf-pages = { workspace = true, features = ["ui"] }
 # Quit from the menus asks the window to close, so the unsaved-changes check runs; on macOS a window
 # close also quits through `terminate:` (the Touch Bar crash, #1136).
 halopdf-quit = { workspace = true, features = ["ui"] }
+halopdf-review = { workspace = true, features = ["ui"] }
+halopdf-settings = { workspace = true }
+halopdf-system-print = { workspace = true, features = ["ui"] }
+halopdf-text = { workspace = true, features = ["ui", "find"] }
+halopdf-theme = { workspace = true }
+halopdf-ui = { workspace = true, features = ["app"] }
+halopdf-window = { workspace = true, features = ["ui"] }
+# The document side.
 halopdf-fonts = { workspace = true }
 halopdf-engine = { workspace = true }
 halopdf-ocr = { workspace = true }
@@ -53,9 +71,6 @@ unicode-bidi = "0.3"
 skrifa = "0.44"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# The file service and the save flow (`dialogs`) sit on rfd's blocking panels and threads, so they are native
-# too; the web saves through the platform's BrowserFiles (`editing/save.rs`).
-craft = { workspace = true, features = ["platform-clipboard-system", "dialogs"] }
 # Create ▸ Clipboard (images; already in the tree through egui-winit).
 arboard = { version = "3.6", default-features = false, features = ["image-data"] }
 
@@ -95,7 +110,7 @@ halopdf-image-codecs = { workspace = true }
 halopdf-model = { workspace = true }
 halopdf-zip = { workspace = true }
 # The fixture and suite runner the component trials drive the app's components with.
-craft = { workspace = true, features = ["ui-testing"] }
+halopdf-ui = { workspace = true, features = ["testing"] }
 # A content stream that inflates past the renderer's limits, for the cut-content notice test.
 flate2 = { workspace = true }
 egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }

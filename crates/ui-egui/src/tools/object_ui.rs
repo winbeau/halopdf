@@ -3,18 +3,18 @@
 
 use std::collections::HashMap;
 
-use craft::behavior::CursorIcon;
-use craft::behavior::hit::HitShape;
-use craft::behavior::item_marquee::MarqueeSelect;
-use craft::behavior::kurbo::BezPath;
-use craft::behavior::press::{PressPhase, PressStart};
-use craft::keymap::Mods;
-use craft::pages::ui::{PageBody, PlacedPage};
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::Show as _;
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::CursorIcon;
+use halopdf_behavior::hit::HitShape;
+use halopdf_behavior::item_marquee::MarqueeSelect;
+use halopdf_behavior::kurbo::BezPath;
+use halopdf_behavior::press::{PressPhase, PressStart};
 use halopdf_engine::{Document, Edit, EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget};
+use halopdf_keymap::Mods;
+use halopdf_pages::ui::{PageBody, PlacedPage};
 use halopdf_render::DocInfo;
+use halopdf_ui::canvas_controls::SelectionOutline;
+use halopdf_ui::contract::Show as _;
 
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{DocView, PageGeometry, PageSession, PageXform};
@@ -668,9 +668,9 @@ pub(crate) fn hidden_text(error: &halopdf_engine::EditError) -> Option<&'static 
 
 /// The accent as outline ink: production outlines the selection and the editable paragraphs in blue, not in
 /// the overlay grey the outline component defaults to.
-pub(crate) fn accent_ink(ui: &egui::Ui, share: f32) -> craft::ui::style::DataColor {
-    let [r, g, b, a] = craft::ui::runtime::env::Env::of(ui).tokens.color.accent.solid.0;
-    craft::ui::style::DataColor::new(egui::Color32::from_rgba_unmultiplied(r, g, b, a).gamma_multiply(share))
+pub(crate) fn accent_ink(ui: &egui::Ui, share: f32) -> halopdf_ui::style::DataColor {
+    let [r, g, b, a] = halopdf_ui::runtime::env::Env::of(ui).tokens.color.accent.solid.0;
+    halopdf_ui::style::DataColor::new(egui::Color32::from_rgba_unmultiplied(r, g, b, a).gamma_multiply(share))
 }
 
 #[cfg(test)]

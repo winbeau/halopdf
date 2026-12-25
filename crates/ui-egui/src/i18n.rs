@@ -786,7 +786,7 @@ pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
 }
 
 /// A platform service's message in the current language: its catalog id's row, else the translation of its English.
-pub fn platform_text(text: craft::platform::PlatformText) -> String {
+pub fn platform_text(text: halopdf_desktop::PlatformText) -> String {
     let lang = current();
     lang.i18n().tid(lang.lang, text.key(), text.english).to_owned()
 }

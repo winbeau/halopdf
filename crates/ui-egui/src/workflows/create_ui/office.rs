@@ -9,24 +9,24 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use craft::behavior::IconId;
-use craft::host::queue::{Cancel, JobQueue, Priority, QueueOptions, QueueOrder};
-use craft::host::{Host, PickRequest, Wake};
-use craft::theme::TypeRole;
-use craft::theme::variant::Tone;
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::Dialog;
-use craft::ui::display::{Divider, Icon, Shade, Spinner, Text};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::notices::PostedNotice;
-use craft::ui::pickers::Select;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::focus::Initial;
-use craft::ui::sections::{DialogRole, FooterButton};
+use halopdf_behavior::IconId;
 use halopdf_engine::DocId;
 use halopdf_engine::office::{Converted, Engine, Follow, KeptPicture, OfficeProblem, PictureMode, Pictures, Program, Request, Step, WhyKept};
+use halopdf_host::queue::{Cancel, JobQueue, Priority, QueueOptions, QueueOrder};
+use halopdf_host::{Host, PickRequest, Wake};
+use halopdf_theme::TypeRole;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::display::{Divider, Icon, Shade, Spinner, Text};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::notices::PostedNotice;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::focus::Initial;
+use halopdf_ui::sections::{DialogRole, FooterButton};
 
 use crate::HaloPdfApp;
 use crate::i18n::fmt;
@@ -473,7 +473,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         Some(Press::Choose) => app.pick_office_files(),
         Some(Press::Cancel(key)) => app.office.cancel(Some(key)),
         Some(Press::Settings) => {
-            if let Err(e) = craft::platform::open::open_external(AUTOMATION_SETTINGS) {
+            if let Err(e) = halopdf_desktop::open::open_external(AUTOMATION_SETTINGS) {
                 app.notify_error(e);
             }
         }
@@ -566,9 +566,9 @@ fn options_rows(ui: &mut egui::Ui, options: &mut OfficeOptions) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::host::{AppInfo, ManualJobs, Picked, ScriptedFiles};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use halopdf_host::{AppInfo, ManualJobs, Picked, ScriptedFiles};
 
     const PPTX: &[u8] = b"PK\x03\x04slides";
 

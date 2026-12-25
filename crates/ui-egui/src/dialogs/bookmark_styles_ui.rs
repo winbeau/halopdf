@@ -6,9 +6,9 @@
 use halopdf_engine::text_style_bookmarks::{TextStyle, TextStyleUse};
 use halopdf_engine::{DocId, Edit};
 
-use craft::ui::dialog::{Alert, DialogResult, HostedAlert, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::runtime::env::Label;
+use halopdf_ui::dialog::{Alert, DialogResult, HostedAlert, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::runtime::env::Label;
 
 use crate::HaloPdfApp;
 use crate::side_panels::{PanelId, set_panel_visible};
@@ -89,7 +89,7 @@ impl HaloPdfApp {
         let dialog = HostedParamDialog::new(ctx, KEY, fields, move |fields| {
             ParamDialog::new(KEY, tl!("New bookmarks from text styles"), params.clone())
                 .ok_label(tl!("Create").into())
-                .values(craft::ui::contract::Bind::bound(fields))
+                .values(halopdf_ui::contract::Bind::bound(fields))
         });
         self.dialogs.open(dialog);
     }

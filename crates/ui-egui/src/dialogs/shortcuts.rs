@@ -1,9 +1,9 @@
 //! Help ▸ Keyboard shortcuts: the framework's shortcuts dialog, read-only, over the catalog the keys run on and the
 //! keys the document view handles itself.
 
-use craft::host::PickRequest;
-use craft::keymap::{CommandDef, Keymap, Platform, Scopes};
-use craft::menu::shortcuts::{DialogState, FixedRow, Options, Outcome, ShortcutsDialog};
+use halopdf_host::PickRequest;
+use halopdf_keymap::{CommandDef, Keymap, Platform, Scopes};
+use halopdf_menu::shortcuts::{DialogState, FixedRow, Options, Outcome, ShortcutsDialog};
 
 use crate::HaloPdfApp;
 use crate::commands::{
@@ -84,7 +84,7 @@ fn fixed_rows(ctx: &egui::Context) -> Vec<FixedRow> {
 
 /// The keys that format the text being edited, as the keymap has them.
 fn format_rows(ctx: &egui::Context) -> Vec<FixedRow> {
-    use craft::ui::runtime::commands::{CommandRef, bindings};
+    use halopdf_ui::runtime::commands::{CommandRef, bindings};
     let platform = Platform::of_egui(ctx.os());
     let group = tl!("While editing text");
     let row = |key: FormatKey| {

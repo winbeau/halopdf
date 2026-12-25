@@ -6,17 +6,17 @@
 //! pass's `Context`, so none is lost before the first pass or from a headless caller. Nothing is mirrored every pass.
 
 #[cfg(not(target_arch = "wasm32"))]
-use craft::theme::variant::Tone;
+use halopdf_theme::variant::Tone;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::ui::contract::{Politeness, Props as _, Show as _};
+use halopdf_ui::contract::{Politeness, Props as _, Show as _};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::ui::display::Spinner;
+use halopdf_ui::display::Spinner;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::notices::{NoticeEnd, PostedNotice};
-use craft::ui::runtime::toast::ToastId;
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::notices::{NoticeEnd, PostedNotice};
+use halopdf_ui::runtime::toast::ToastId;
 #[cfg(test)]
-use craft::ui::runtime::{env::WindowKey, toast};
+use halopdf_ui::runtime::{env::WindowKey, toast};
 
 use crate::HaloPdfApp;
 
@@ -173,8 +173,8 @@ fn show_opening(app: &HaloPdfApp, ui: &mut egui::Ui) {
     let Some(notice) = &app.opening_notice else { return };
     let ctx = ui.ctx().clone();
     let screen = ctx.content_rect();
-    let window = craft::ui::runtime::env::WindowKey::main();
-    let toast_count = craft::ui::runtime::toast::cards(&ctx, &window).len();
+    let window = halopdf_ui::runtime::env::WindowKey::main();
+    let toast_count = halopdf_ui::runtime::toast::cards(&ctx, &window).len();
     let lift = (28.0 + toast_count as f32 * 120.0).min((screen.height() - 72.0).max(28.0));
 
     let _ = egui::Area::new(egui::Id::unique("opening-notice"))

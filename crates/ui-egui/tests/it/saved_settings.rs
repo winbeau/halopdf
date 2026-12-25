@@ -1,12 +1,12 @@
 //! A settings file that an earlier build wrote reads whole, whatever crates its types are in by now: `data/settings-before-crates-ui.toml`
 //! is a `config.toml` of the build of 24 December 2026, before the interface components moved to `crates/ui`.
 
-use craft::behavior::ColumnKey;
-use craft::review::SavedSignature;
-use craft::settings::{Location, OpenOptions, SettingsStore};
-use craft::theme::{ModeChoice, MotionChoice};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
+use halopdf_behavior::ColumnKey;
+use halopdf_review::SavedSignature;
+use halopdf_settings::{Location, OpenOptions, SettingsStore};
+use halopdf_theme::{ModeChoice, MotionChoice};
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::settings::HaloPdfSettings;
 

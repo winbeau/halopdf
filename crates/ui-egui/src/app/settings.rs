@@ -5,9 +5,9 @@
 //! clamps and refusals a value needs live in `HaloPdfApp::apply_settings`, so a hostile
 //! `config.toml` and a hostile legacy file reach the same code.
 
-use craft::settings::{LegacyFile, SectionError, Settings};
-use craft::theme::{ModeChoice, MotionChoice};
-use craft::ui::contract::ColumnLayout;
+use halopdf_settings::{LegacyFile, SectionError, Settings};
+use halopdf_theme::{ModeChoice, MotionChoice};
+use halopdf_ui::contract::ColumnLayout;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
@@ -166,7 +166,7 @@ impl Comment {
 pub struct Signature {
     /// Both saved slots use screen-space pad coordinates. Absent in 0.23.0 configurations.
     pub pad_coordinates: Option<bool>,
-    pub signatures: Option<craft::review::ui::signature::SignatureSettings>,
+    pub signatures: Option<halopdf_review::ui::signature::SignatureSettings>,
     pub sign_graphic: Option<crate::sign_ui::SignGraphic>,
     pub sign_graphic_covers: Option<bool>,
     pub digital_ids: Option<Vec<crate::DigitalIdEntry>>,
@@ -183,12 +183,12 @@ pub struct Signature {
 }
 
 impl Signature {
-    pub(crate) fn restored_slots(&self) -> Option<craft::review::ui::signature::SignatureSettings> {
+    pub(crate) fn restored_slots(&self) -> Option<halopdf_review::ui::signature::SignatureSettings> {
         let slots = self.signatures.clone()?;
         #[cfg(not(target_arch = "wasm32"))]
         if self.pad_coordinates != Some(true)
-            && [&slots.signature, &slots.initials].into_iter().any(|s| matches!(s, Some(craft::review::SavedSignature::Drawn(_))))
-            && let Some((previous, _, _)) = craft::settings::migrate::import_legacy(&craft::settings::DiskFiles, &legacy_files())
+            && [&slots.signature, &slots.initials].into_iter().any(|s| matches!(s, Some(halopdf_review::SavedSignature::Drawn(_))))
+            && let Some((previous, _, _)) = halopdf_settings::migrate::import_legacy(&halopdf_settings::DiskFiles, &legacy_files())
             && let Some(source) = previous.signature.signatures
         {
             let mut repaired = slots;
@@ -258,7 +258,7 @@ impl Hotbar {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Session {
-    /// JSON text of a [`craft::platform::session::Session`]; kept only while reopening is on.
+    /// JSON text of a [`halopdf_desktop::session::Session`]; kept only while reopening is on.
     pub last_session: Option<String>,
 }
 
@@ -292,18 +292,18 @@ impl Settings for HaloPdfSettings {
 }
 
 /// The settings store the app reads its preferences from and writes them to.
-pub type Store = craft::settings::SettingsStore<HaloPdfSettings>;
+pub type Store = halopdf_settings::SettingsStore<HaloPdfSettings>;
 
 /// How the data folder was chosen (portable marker, environment, platform folder). Resolved once:
 /// it is a fact of how the app was installed, and the settings store opens at the same folder.
 /// Native only: the web has no folder rules.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn resolution() -> &'static craft::settings::Resolved {
-    use craft::settings::paths::{self, Portable, Probe};
-    static RESOLVED: std::sync::OnceLock<craft::settings::Resolved> = std::sync::OnceLock::new();
+pub fn resolution() -> &'static halopdf_settings::Resolved {
+    use halopdf_settings::paths::{self, Portable, Probe};
+    static RESOLVED: std::sync::OnceLock<halopdf_settings::Resolved> = std::sync::OnceLock::new();
     RESOLVED.get_or_init(|| {
         let portable = Portable { markers: HaloPdfSettings::PORTABLE_MARKERS, dir: HaloPdfSettings::PORTABLE_DIR };
-        paths::resolve_named(HaloPdfSettings::APP_ID, HaloPdfSettings::FOLDER_NAME, &portable, &craft::settings::Location::Auto, &Probe::default())
+        paths::resolve_named(HaloPdfSettings::APP_ID, HaloPdfSettings::FOLDER_NAME, &portable, &halopdf_settings::Location::Auto, &Probe::default())
     })
 }
 
@@ -313,7 +313,7 @@ pub fn portable_dir() -> Option<PathBuf> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let resolved = resolution();
-        if resolved.rule == craft::settings::Rule::Portable { resolved.dir.clone() } else { None }
+        if resolved.rule == halopdf_settings::Rule::Portable { resolved.dir.clone() } else { None }
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -327,14 +327,14 @@ pub fn open() -> Store {
     #[cfg(not(target_arch = "wasm32"))]
     let options = {
         let location = match &resolution().dir {
-            Some(dir) => craft::settings::Location::Dir(dir.clone()),
-            None => craft::settings::Location::Memory,
+            Some(dir) => halopdf_settings::Location::Dir(dir.clone()),
+            None => halopdf_settings::Location::Memory,
         };
-        craft::settings::OpenOptions::new(location).legacy(legacy_files())
+        halopdf_settings::OpenOptions::new(location).legacy(legacy_files())
     };
     #[cfg(target_arch = "wasm32")]
-    let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(PathBuf::from(HaloPdfSettings::APP_ID)))
-        .files(std::sync::Arc::new(craft::settings::LocalStorageFiles::new(4 << 20)));
+    let options = halopdf_settings::OpenOptions::new(halopdf_settings::Location::Dir(PathBuf::from(HaloPdfSettings::APP_ID)))
+        .files(std::sync::Arc::new(halopdf_settings::LocalStorageFiles::new(4 << 20)));
     Store::open_with(options).0
 }
 
@@ -346,11 +346,11 @@ pub fn dictionary_dir() -> Option<PathBuf> {
 
 /// The folders the last releases kept `app.ron` in, nearest first.
 #[cfg(not(target_arch = "wasm32"))]
-fn legacy_folders(resolved: &craft::settings::Resolved) -> Vec<PathBuf> {
+fn legacy_folders(resolved: &halopdf_settings::Resolved) -> Vec<PathBuf> {
     // A portable 0.22 installation kept app.ron alongside its own data. Importing
     // a desktop profile here would both lose that installation's preferences and
     // expose unrelated recent documents in a portable copy.
-    if !matches!(resolved.rule, craft::settings::Rule::Platform | craft::settings::Rule::Fallback) {
+    if !matches!(resolved.rule, halopdf_settings::Rule::Platform | halopdf_settings::Rule::Fallback) {
         return resolved.dir.iter().cloned().collect();
     }
     let mut folders: Vec<_> = resolved.dir.iter().cloned().collect();
@@ -382,7 +382,7 @@ pub fn legacy_files() -> Vec<LegacyFile<HaloPdfSettings>> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn legacy_search_respects_the_selected_profile() {
-    use craft::settings::{Resolved, Rule};
+    use halopdf_settings::{Resolved, Rule};
     let profile = PathBuf::from("HaloPDFData");
     let resolve = |rule, dir| legacy_folders(&Resolved { dir, rule, warning: None });
     for rule in [Rule::Portable, Rule::Override, Rule::EnvVar("HALOPDF_CONFIG_DIR".into())] {
@@ -418,7 +418,7 @@ fn parse_app_ron_printcraft(bytes: &[u8]) -> Parsed {
 #[cfg(not(target_arch = "wasm32"))]
 fn parse_app_ron(bytes: &[u8], key: &str) -> Parsed {
     let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
-    let json = craft::window::restore::legacy::eframe_app_ron_entry(text, key).ok_or_else(|| format!("no `{key}` entry"))?;
+    let json = halopdf_window::restore::legacy::eframe_app_ron_entry(text, key).ok_or_else(|| format!("no `{key}` entry"))?;
     // An eframe file may contain an empty, damaged or older app entry. Returning a
     // successful all-default profile would suppress the next usable migration source.
     let parsed = import_json(&json);
@@ -764,11 +764,11 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
     (HaloPdfSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session }, errors)
 }
 
-/// A saved session as the JSON text of the current [`craft::platform::session::Session`]. The last
+/// A saved session as the JSON text of the current [`halopdf_desktop::session::Session`]. The last
 /// release listed `files` and the front one by index; the current form lists `documents` and the
 /// front one by path.
 fn session_text(value: &Value) -> Option<String> {
-    use craft::platform::session::Session;
+    use halopdf_desktop::session::Session;
     if !value.is_object() {
         return None;
     }

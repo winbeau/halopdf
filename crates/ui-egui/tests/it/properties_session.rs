@@ -1,11 +1,11 @@
 //! Properties drafts belong to the document revision on which the user opened them.
 
 use crate::support::AppHarness as _;
-use craft::ui::dialog::dialog_id;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::Edit;
+use halopdf_ui::dialog::dialog_id;
 use halopdf_ui_egui::HaloPdfApp;
 use serde_json::{Value, json};
 

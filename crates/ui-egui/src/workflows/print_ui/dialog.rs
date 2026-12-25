@@ -1,7 +1,7 @@
 //! Opening the Print dialog and running it each pass: the draft is the model, `HostedPrint` is the dialog over it.
 
-use craft::print::ui::{Destination, DriverControls, Duplex as UiDuplex, HostedPrint, PdfAction, PrintLayout, Settings, State};
 use halopdf_engine::print::{self, spool};
+use halopdf_system_print::ui::{Destination, DriverControls, Duplex as UiDuplex, HostedPrint, PdfAction, PrintLayout, Settings, State};
 use halopdf_ui::patterns::form_dialogs::PagerStep;
 use halopdf_ui::primitives::{ThumbnailOptions, Thumbnails};
 use halopdf_ui::runtime::env::Label;
@@ -174,7 +174,7 @@ impl HaloPdfApp {
     }
 
     /// The printers the spooler lists right now, recorded as the last list.
-    fn sync_listed(&mut self) -> Vec<craft::print::ui::Printer> {
+    fn sync_listed(&mut self) -> Vec<halopdf_system_print::ui::Printer> {
         let list = listed_printers();
         self.record_listed(&list);
         offered_printers(&list)

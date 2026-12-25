@@ -1,10 +1,10 @@
 //! Shared properties and multi-selection through the real Prepare-a-form shell.
 
 use crate::support::AppHarness as _;
-use craft::ui::dialog::StackDialog;
 use egui::accesskit::Role;
 use egui_kittest::{Harness, kittest::Queryable};
 use halopdf_engine::{Edit, FieldFont, FieldProps, FieldValue, NewField, Session, field_flags};
+use halopdf_ui::dialog::StackDialog;
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::bulk_fields::SharedFieldPropsDialog;
 use halopdf_ui_egui::prepare::FieldPropsDialog;

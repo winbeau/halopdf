@@ -6,32 +6,32 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use craft::behavior::geometry::{BoxAllow, BoxHandles, BoxRules, BoxState, ScaleRule};
-use craft::behavior::hit::HitShape;
-use craft::behavior::kurbo::{Point, Rect as DocRect};
-use craft::behavior::press::PressPhase;
-use craft::behavior::{CancelReason, Cursor, CursorIcon, IconId};
-use craft::draw::ui::TransformBox;
-use craft::pages::ui::{PageBody, PlacedPage};
-use craft::platform::clipboard::{BITMAP, ClipboardImage, TEXT};
-use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::IconButton;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft::ui::canvas_controls::{HoverOutline, HoverShape, TaskBar};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::primitives::textures::{CachedTexture, Revision, TextureStore, TextureStoreOptions};
-use craft::ui::primitives::{ContentPainterCx, Draw};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::runtime::focus::FocusRequest;
-use craft::ui::sections::Section;
-use craft::ui::text::NumberField;
 use egui::{Color32, CornerRadius, Pos2, Rect};
+use halopdf_behavior::geometry::{BoxAllow, BoxHandles, BoxRules, BoxState, ScaleRule};
+use halopdf_behavior::hit::HitShape;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::press::PressPhase;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, IconId};
+use halopdf_desktop::clipboard::{BITMAP, ClipboardImage, TEXT};
+use halopdf_draw::ui::TransformBox;
 use halopdf_engine::{Added, AddedContent, AddedText, Document, Edit};
+use halopdf_pages::ui::{PageBody, PlacedPage};
 use halopdf_render::DocInfo;
+use halopdf_text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use halopdf_ui::canvas_controls::{HoverOutline, HoverShape, TaskBar};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureStore, TextureStoreOptions};
+use halopdf_ui::primitives::{ContentPainterCx, Draw};
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::runtime::focus::FocusRequest;
+use halopdf_ui::sections::Section;
+use halopdf_ui::text::NumberField;
 
 use crate::canvas::PageSession;
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
@@ -715,13 +715,13 @@ pub(crate) fn content_controls(
 }
 
 /// `r` (display space) as a box in the canvas's document units.
-fn doc_rect(view: &craft::behavior::CanvasView, frame: &PageFrame, r: [f64; 4]) -> DocRect {
+fn doc_rect(view: &halopdf_behavior::CanvasView, frame: &PageFrame, r: [f64; 4]) -> DocRect {
     let (a, b) = (view.to_doc(frame.screen([r[0], r[1]])), view.to_doc(frame.screen([r[2], r[3]])));
     DocRect::from_points(a, b)
 }
 
 /// The box `state` in display space: its bounds.
-fn display_rect(view: &craft::behavior::CanvasView, frame: &PageFrame, state: &BoxState) -> [f64; 4] {
+fn display_rect(view: &halopdf_behavior::CanvasView, frame: &PageFrame, state: &BoxState) -> [f64; 4] {
     let corners = state.quad.map(|p| frame.display(view.to_screen(p)));
     let fold = |pick: fn(f64, f64) -> f64, i: usize, init: f64| corners.iter().fold(init, |m, c| pick(m, c[i]));
     [fold(f64::min, 0, f64::INFINITY), fold(f64::min, 1, f64::INFINITY), fold(f64::max, 0, f64::NEG_INFINITY), fold(f64::max, 1, f64::NEG_INFINITY)]
@@ -826,7 +826,7 @@ fn byte_at(text: &str, at: usize) -> usize {
 struct AddedTextHost<'a> {
     draft: &'a mut TextDraft,
     ctx: egui::Context,
-    view: craft::behavior::CanvasView,
+    view: halopdf_behavior::CanvasView,
     layout: BoxLayout,
     laid_out: Option<(String, Vec<Option<halopdf_engine::TextAlign>>, Arc<egui::Galley>)>,
 }
@@ -1225,7 +1225,7 @@ impl crate::HaloPdfApp {
     fn pick_image(&mut self, title: &str, pdf: bool, then: impl FnOnce(&mut Self, &egui::Context, String, Vec<u8>) + 'static) {
         let mut kinds = halopdf_engine::PICTURE_EXTENSIONS.to_vec();
         kinds.extend(pdf.then_some("pdf"));
-        let request = craft::host::PickRequest::open("image").title(title).filter(tl!("Images"), &kinds);
+        let request = halopdf_host::PickRequest::open("image").title(title).filter(tl!("Images"), &kinds);
         let target = self.pick_target(self.active_ids().map(|(_, id)| id));
         self.pick_first(request, target, move |app: &mut Self, ctx: &egui::Context, path: std::path::PathBuf| match std::fs::read(&path) {
             Ok(bytes) => {
@@ -1424,9 +1424,9 @@ impl crate::HaloPdfApp {
     }
 
     /// Whether `files`, dropped on the window, are pictures that go on the page under them: `true` when they went there.
-    pub(crate) fn drop_pictures(&mut self, ctx: &egui::Context, files: &[craft::ui::runtime::drag::OsFile]) -> bool {
+    pub(crate) fn drop_pictures(&mut self, ctx: &egui::Context, files: &[halopdf_ui::runtime::drag::OsFile]) -> bool {
         // While files are dragged the system tells no movement, so it is asked where the pointer is.
-        let windows = craft::ui::runtime::windows::WindowHost::of(ctx);
+        let windows = halopdf_ui::runtime::windows::WindowHost::of(ctx);
         let Some(at) = windows.pointer_in(ctx.viewport_id()).or_else(|| ctx.pointer_latest_pos()) else { return false };
         let Some((i, id)) = self.active_ids() else { return false };
         if files.is_empty() || !files.iter().all(is_picture) || self.views.get(i).is_some_and(|v| v.organize) || self.modal_open() {
@@ -1684,7 +1684,7 @@ impl crate::HaloPdfApp {
 }
 
 /// Whether a dropped file is a picture by its name; a PDF is a document to open.
-fn is_picture(file: &craft::ui::runtime::drag::OsFile) -> bool {
+fn is_picture(file: &halopdf_ui::runtime::drag::OsFile) -> bool {
     let name = file.path.as_ref().map_or_else(|| file.name.clone(), |p| p.to_string_lossy().into_owned()).to_ascii_lowercase();
     name.rsplit_once('.').is_some_and(|(_, kind)| halopdf_engine::PICTURE_EXTENSIONS.contains(&kind))
 }
@@ -1882,15 +1882,15 @@ mod tests {
         }
         impl eframe::App for PanelApp {
             fn raw_input_hook(&mut self, ctx: &egui::Context, _raw: &mut egui::RawInput) {
-                craft::ui::shell::embed::before_input(ctx, |_| {
-                    craft::ui::runtime::frame::FrameInput::new(craft::ui::runtime::env::RootEnv::default())
+                halopdf_ui::shell::embed::before_input(ctx, |_| {
+                    halopdf_ui::runtime::frame::FrameInput::new(halopdf_ui::runtime::env::RootEnv::default())
                 });
             }
             fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-                craft::ui::shell::embed::logic(ctx, || craft::ui::shell::embed::CloseDecision::Close);
+                halopdf_ui::shell::embed::logic(ctx, || halopdf_ui::shell::embed::CloseDecision::Close);
             }
             fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-                craft::ui::shell::embed::before_ui(ui.ctx(), frame);
+                halopdf_ui::shell::embed::before_ui(ui.ctx(), frame);
                 egui::CentralPanel::default().show(ui, |ui| {
                     if let Some(ImageAction::Update(AddedContent::Image(i))) = image_panel(ui, &self.img) {
                         self.out = Some(i);

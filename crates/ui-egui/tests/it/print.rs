@@ -6,12 +6,12 @@
 //! does (`ui.dialog.set`, its action ids, its OK) and reads the result through its `State`.
 
 use crate::support::AppHarness as _;
-use craft::host::{ManualJobs, Picked, ScriptedFiles};
-use craft::print::ui::{Destination, HostedPrint};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::print::spool;
+use halopdf_host::{ManualJobs, Picked, ScriptedFiles};
+use halopdf_system_print::ui::{Destination, HostedPrint};
 use halopdf_ui::dialog::{DialogId, HeldOk};
 use halopdf_ui_egui::HaloPdfApp;
 use serde_json::json;
@@ -50,10 +50,14 @@ impl std::ops::DerefMut for Rig {
 
 /// An app on a scripted host, prepared by `setup`.
 pub(crate) fn rig_on(files: ScriptedFiles, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Rig {
-    rig_on_desktop(files, Arc::new(craft::window::system::NoWindows), setup)
+    rig_on_desktop(files, Arc::new(halopdf_window::system::NoWindows), setup)
 }
 
-fn rig_on_desktop(files: ScriptedFiles, windows: Arc<dyn craft::window::system::WindowSystem>, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Rig {
+fn rig_on_desktop(
+    files: ScriptedFiles,
+    windows: Arc<dyn halopdf_window::system::WindowSystem>,
+    setup: impl FnOnce(&mut HaloPdfApp) + 'static,
+) -> Rig {
     let jobs = Arc::new(ManualJobs::new());
     let files = Arc::new(files);
     let (host_jobs, host_files) = (jobs.clone(), files.clone());
@@ -341,8 +345,8 @@ fn current_print_page_saves_the_viewed_page_when_labels_restart() {
 
 #[test]
 fn file_menu_and_print_accept_clicks_on_an_offset_portrait_display() {
-    use craft::behavior::{Monitor, MonitorKey};
-    use craft::window::system::FakeSystem;
+    use halopdf_behavior::{Monitor, MonitorKey};
+    use halopdf_window::system::FakeSystem;
 
     let windows = Arc::new(FakeSystem::new());
     windows.set_monitors(vec![

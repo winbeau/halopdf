@@ -9,7 +9,7 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1000.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::support::held_app(std::sync::Arc::new(craft::host::ManualJobs::new()));
+            let mut app = crate::support::held_app(std::sync::Arc::new(halopdf_host::ManualJobs::new()));
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             setup(&mut app);
             app

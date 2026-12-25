@@ -1,14 +1,14 @@
 //! The part of the Edit a PDF pane for the text being formatted: what the ribbon has no room for, typed as numbers. The font,
 //! the size, the colour, bold and the like, and the alignment are the ribbon's alone ([`super::ribbon`]).
 
-use craft::behavior::Proposal;
-use craft::ui::contract::{Bind, FieldLayout, Show as _, ShowContainer as _};
-use craft::ui::display::Text;
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::sections::Section;
-use craft::ui::text::NumberField;
 use egui::Ui;
+use halopdf_behavior::Proposal;
+use halopdf_ui::contract::{Bind, FieldLayout, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::sections::Section;
+use halopdf_ui::text::NumberField;
 
 use super::ribbon::{Pick, run};
 use super::{CHAR_SPACING_RANGE, Format, LINE_SPACING_RANGE, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target};

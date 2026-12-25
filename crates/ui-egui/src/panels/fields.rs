@@ -4,13 +4,13 @@
 
 use std::collections::HashMap;
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, CollectionEvent, LeadSource, Props as _, SelectMode, Show as _, ShowCollection as _};
-use craft::ui::display::Text;
-use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
-use craft::ui::primitives::IconSpec;
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
 use halopdf_render::{DocInfo, Field, FieldKind};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, CollectionEvent, LeadSource, Props as _, SelectMode, Show as _, ShowCollection as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
+use halopdf_ui::primitives::IconSpec;
 
 use super::right::PanelResult;
 use super::{Nav, empty_state};

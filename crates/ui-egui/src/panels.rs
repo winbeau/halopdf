@@ -37,10 +37,10 @@ pub(crate) enum Nav {
 /// A panel's empty state: a centred notice with the panel's icon and `text`. Every empty-panel message
 /// goes through here.
 pub(crate) fn empty_state(ui: &mut egui::Ui, icon: &'static str, text: &str) {
-    use craft::ui::contract::Show as _;
-    craft::ui::notices::Notice::new(craft::theme::variant::Tone::Neutral, text.to_string())
-        .layout(craft::ui::notices::NoticeLayout::Centred)
-        .icon(craft::ui::notices::NoticeIcon::Custom(craft::ui::primitives::IconSpec::svg(craft::behavior::IconId::new(icon))))
+    use halopdf_ui::contract::Show as _;
+    halopdf_ui::notices::Notice::new(halopdf_theme::variant::Tone::Neutral, text.to_string())
+        .layout(halopdf_ui::notices::NoticeLayout::Centred)
+        .icon(halopdf_ui::notices::NoticeIcon::Custom(halopdf_ui::primitives::IconSpec::svg(halopdf_behavior::IconId::new(icon))))
         .show(ui);
 }
 

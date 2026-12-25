@@ -1,7 +1,7 @@
-use craft::ui::runtime::drag::OsFile; // PLAN: assumed path of `OsFile` in the facade (ui-contract `runtime/drag.rs`)
+use halopdf_ui::runtime::drag::OsFile;
 
 use super::HaloPdfApp;
-use craft::platform::open::Intake;
+use halopdf_desktop::open::Intake;
 
 /// The name a dropped file is opened under when the OS gave none.
 const DROPPED_NAME: &str = "dropped.pdf";

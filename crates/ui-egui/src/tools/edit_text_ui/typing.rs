@@ -3,9 +3,9 @@
 
 use std::ops::Range;
 
-use craft::text::ui::editor::EditKind;
 use halopdf_engine::text_script::Script;
 use halopdf_engine::{FontFamily, FontSource, LetterFonts, RangeStyle, TextFormat, TextPaint};
+use halopdf_text::ui::editor::EditKind;
 
 use super::LineEditor;
 

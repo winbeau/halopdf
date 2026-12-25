@@ -1,8 +1,8 @@
 //! Document Properties keeps its values in the dialog's fields and commits one revision-bound draft.
 
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue};
 use edit_session::EditSession;
 use halopdf_engine::{DocId, Document, Edit, InitialLayout, InitialView, Magnification, Navigation};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue};
 use serde_json::{Value, json};
 
 use crate::HaloPdfApp;
@@ -319,7 +319,7 @@ impl HaloPdfApp {
 mod tests {
     use super::*;
     use crate::dialogs::properties::properties_id;
-    use craft::ui::patterns::form_dialogs::HostedParamDialog;
+    use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
 
     /// Open a one-page document with its Properties dialog and a pending title edit.
     fn app() -> (HaloPdfApp, egui::Context) {

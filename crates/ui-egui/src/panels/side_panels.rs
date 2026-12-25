@@ -7,21 +7,21 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use craft::behavior::dock::{
+use egui::Ui;
+use halopdf_behavior::dock::{
     Action, Column, DockEdge, DockError, DockPlacement, Floating, Group, Layout, Node, PanelPlace, PanelState, Permissions, SplitSize, Target,
     Workspace, node_at,
 };
-use craft::behavior::{Axis, DockSide, IconId};
-use craft::keymap::CommandRef;
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::{Bind, BodyCx, PlainData, Props as _, Show as _, SizeLimits};
-use craft::ui::docking::{DockConfig, DockPanels, DockSizes, GroupAt, HeaderLead, HidePanels, IconicMode, PanelKey, PanelSpec, PanelSpecs};
-use craft::ui::menu::PanelRow;
-use craft::ui::patterns::dock::DockArea;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Env;
-use craft::ui::style::GlyphRole;
-use egui::Ui;
+use halopdf_behavior::{Axis, DockSide, IconId};
+use halopdf_keymap::CommandRef;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::{Bind, BodyCx, PlainData, Props as _, Show as _, SizeLimits};
+use halopdf_ui::docking::{DockConfig, DockPanels, DockSizes, GroupAt, HeaderLead, HidePanels, IconicMode, PanelKey, PanelSpec, PanelSpecs};
+use halopdf_ui::menu::PanelRow;
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::style::GlyphRole;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -1680,8 +1680,8 @@ mod tests {
             assert!(!rows.iter().any(|row| row.starts_with(['，', '；', '。', '）', '”'])), "{width}: {rows:?}");
             assert!(!rows.iter().any(|row| row.ends_with(['（', '“'])), "{width}: {rows:?}");
         }
-        assert_eq!(craft::ui::primitives::whole_parts("打开 example.pdf 文件"), ["example.pdf", "打"]);
-        assert_eq!(craft::ui::primitives::whole_parts("此表单（空）里没有字段"), ["（空）"]);
+        assert_eq!(halopdf_ui::primitives::whole_parts("打开 example.pdf 文件"), ["example.pdf", "打"]);
+        assert_eq!(halopdf_ui::primitives::whole_parts("此表单（空）里没有字段"), ["（空）"]);
     }
 
     /// The "…" menu of every pane has what the bar over it and its drag did, and what the pane had in its menus before.

@@ -32,7 +32,7 @@ pub(super) fn combinable_in(dir: &std::path::Path, recursive: bool) -> (Vec<std:
             }
         }
     }
-    found.sort_by(|a, b| craft::docpath::names::natural_cmp(&a.to_string_lossy(), &b.to_string_lossy()));
+    found.sort_by(|a, b| halopdf_docpath::names::natural_cmp(&a.to_string_lossy(), &b.to_string_lossy()));
     (found, more)
 }
 

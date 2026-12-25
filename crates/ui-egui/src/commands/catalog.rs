@@ -4,18 +4,18 @@
 
 use std::sync::OnceLock;
 
-use craft::keymap::{Key, Mods};
-use craft::menu::Chord;
-use craft::ui::runtime::commands::{
+use halopdf_engine::commands::{self as engine, CommandSpec};
+use halopdf_keymap::{Key, Mods};
+use halopdf_menu::Chord;
+use halopdf_ui::runtime::commands::{
     AppCatalog, Binding, CommandDef, CommandDefError, CommandGate, CommandInput, CommandKind, CommandRef, CommandState, CommandStates, ModalRule,
     Scope,
 };
-use halopdf_engine::commands::{self as engine, CommandSpec};
 
 use crate::menus::{self, CUT, DELETE, DOCUMENT, EXTRA, NO_RECENT, PANEL, PANELS, PASTE, QUIT, SELECT_ALL};
 use crate::{HaloPdfApp, Mode, QuickTool};
-use craft::pages::PageDisplay;
-use craft::theme::ModeChoice;
+use halopdf_pages::PageDisplay;
+use halopdf_theme::ModeChoice;
 
 /// The Font and Paragraph dialogs, for the text being formatted.
 pub(crate) const TEXT_FONT: &str = "text.font";
@@ -277,7 +277,7 @@ fn checked(app: &HaloPdfApp, command: &CommandRef) -> Option<bool> {
         "view.page_gaps" => view.is_some_and(|v| v.page_gaps),
         "view.layout.cover" => view.is_some_and(|v| v.cover),
         "view.full_screen" => app.full_screen(),
-        "view.full_screen_with_menu_bar" => app.screen_mode == craft::ui::shell::ScreenMode::FullScreenWithMenuBar,
+        "view.full_screen_with_menu_bar" => app.screen_mode == halopdf_ui::shell::ScreenMode::FullScreenWithMenuBar,
         "view.read_mode" => app.mode == Mode::Read,
         "view.rulers" => app.show_rulers,
         "view.collapse_ribbon" => app.ribbon_minimised,

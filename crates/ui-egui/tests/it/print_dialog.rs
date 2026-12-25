@@ -383,7 +383,7 @@ fn the_pdf_menu_saves_a_pdf_and_keeps_the_printer() {
     assert!(jobs.lock().unwrap().is_empty(), "nothing went to the printer");
     assert_eq!(h.state().print_draft.printer.as_deref(), Some("Office"));
 
-    let mut h = rig_on(craft::host::ScriptedFiles::answering([craft::host::Picked::Unavailable("no picker".into())]), |app| {
+    let mut h = rig_on(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Unavailable("no picker".into())]), |app| {
         app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
     });
     list_printers(&mut h, &["Office"]);

@@ -1,11 +1,11 @@
 //! The page's right-click menu, shown as a framework context menu from the tool host's `ContextRequest`.
 
-use craft::ui::canvas::ContextRequest;
-use craft::ui::contract::overlay::Anchor;
-use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Divider;
-use craft::ui::menu::{Menu, MenuItem};
 use halopdf_engine::Edit;
+use halopdf_ui::canvas::ContextRequest;
+use halopdf_ui::contract::overlay::Anchor;
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::Divider;
+use halopdf_ui::menu::{Menu, MenuItem};
 
 use super::page_parts::Owner;
 use super::{DocInfo, DocView};
@@ -111,8 +111,8 @@ pub(crate) struct PageMenuCx<'a> {
     /// Comments were copied (in this document or another), so Paste has something to place.
     pub can_paste_comments: bool,
     /// The jobs and wake the picture search runs on.
-    pub jobs: &'a std::sync::Arc<dyn craft::host::Jobs>,
-    pub wake: &'a craft::host::Wake,
+    pub jobs: &'a std::sync::Arc<dyn halopdf_host::Jobs>,
+    pub wake: &'a halopdf_host::Wake,
 }
 
 /// The default rows for a press at `at` on `page`, in Word's order: the clipboard, what can be done here, and the properties
@@ -264,7 +264,7 @@ fn field_rows(
     };
     let mut copies = MenuItem::new(tl!("Copy into Grid…").to_string()).enabled(can_modify && why_not.is_none());
     if let Some(why) = why_not {
-        copies = copies.tooltip(craft::ui::contract::TooltipSpec::new(why).disabled_text(why));
+        copies = copies.tooltip(halopdf_ui::contract::TooltipSpec::new(why).disabled_text(why));
     }
     if copies.show(ui).ran {
         pick.field = Some(FieldMenu::Copies(name.clone(), widget));
@@ -357,7 +357,7 @@ fn rows(ui: &mut egui::Ui, view: &mut DocView, cx: &PageMenuCx<'_>, menu_for: Op
     // The text open for typing: how it is set.
     if view.session.line_editor.is_some() || view.session.content.draft.is_some() {
         for dialog in [crate::commands::catalog::TEXT_FONT, crate::commands::catalog::TEXT_PARAGRAPH] {
-            MenuItem::command(craft::keymap::CommandRef::new(dialog)).show(ui);
+            MenuItem::command(halopdf_keymap::CommandRef::new(dialog)).show(ui);
         }
         Divider::horizontal().show(ui);
     }
@@ -379,7 +379,7 @@ fn rows(ui: &mut egui::Ui, view: &mut DocView, cx: &PageMenuCx<'_>, menu_for: Op
         can_annotate: cx.rights.allowed,
         can_print: cx.doc.allows_printing(),
         can_copy: cx.can_copy,
-        can_cut: craft::ui::runtime::commands::resolve(ui.ctx(), craft::keymap::CommandRef::new(crate::menus::CUT)).enabled,
+        can_cut: halopdf_ui::runtime::commands::resolve(ui.ctx(), halopdf_keymap::CommandRef::new(crate::menus::CUT)).enabled,
         can_copy_items,
         can_paste: cx.can_paste_image && can_modify,
         can_paste_comments: cx.rights.allowed && cx.can_paste_comments,

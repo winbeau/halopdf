@@ -7,12 +7,12 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{By, Queryable};
 use std::sync::{Arc, Mutex};
 
-use craft::host::{Host, Picked, ScriptedFiles, Wake};
-use craft::platform::clipboard::{Clipboard, EventClipboard};
-use craft::platform::open::FileIntake;
-use craft::platform::watch::FileWatch;
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::HostedParamDialog;
+use halopdf_desktop::clipboard::{Clipboard, EventClipboard};
+use halopdf_desktop::open::FileIntake;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{Host, Picked, ScriptedFiles, Wake};
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
 use halopdf_ui_egui::side_panels::PanelId;
 use halopdf_ui_egui::{AppServices, HaloPdfApp, PropsTab};
 use serde_json::json;
@@ -100,7 +100,7 @@ fn app_on(files: Arc<ScriptedFiles>, written: &Written) -> HaloPdfApp {
 }
 
 /// [`app_on`], and the sender the file intake's opens arrive through.
-fn app_with_intake(files: Arc<ScriptedFiles>, written: &Written) -> (HaloPdfApp, craft::platform::open::IntakeSender) {
+fn app_with_intake(files: Arc<ScriptedFiles>, written: &Written) -> (HaloPdfApp, halopdf_desktop::open::IntakeSender) {
     // The clipboard keeps the folder for as long as the app lives.
     let sink = written.clone();
     let pictures = written.1.0.clone();
@@ -649,7 +649,7 @@ fn layouts_fit_height_labels_and_system_theme() {
     assert!(!h.state_mut().views[0].go_to_typed("xx", &labels));
     // Follow the system theme.
     h.set_option("theme", "system").unwrap();
-    assert_eq!(h.state().theme_preference, craft::theme::ModeChoice::System);
+    assert_eq!(h.state().theme_preference, halopdf_theme::ModeChoice::System);
 }
 
 fn page_input_focused(h: &Harness<'static, HaloPdfApp>) -> bool {
@@ -1293,7 +1293,7 @@ fn marquee_zoom_and_snapshot() {
 /// Print area… opens Print on just that area (Fit to paper), and Save as image… writes a PNG.
 #[test]
 fn a_snapshot_area_prints_alone_or_saves_as_an_image() {
-    use craft::print::ui::HostedPrint;
+    use halopdf_system_print::ui::HostedPrint;
     use halopdf_ui_egui::PrintWhich;
     let dir = std::env::temp_dir().join(format!("halopdf-area-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -2850,7 +2850,7 @@ fn selection_wheel_harness() -> (Harness<'static, HaloPdfApp>, usize, egui::Pos2
 
 fn selection_wheel_delta(unit: egui::MouseWheelUnit, amount: f32, held: bool, animated: bool) -> f32 {
     let (mut h, view, end) = selection_wheel_harness();
-    h.state_mut().set_motion(if animated { craft::theme::MotionChoice::Full } else { craft::theme::MotionChoice::Off });
+    h.state_mut().set_motion(if animated { halopdf_theme::MotionChoice::Full } else { halopdf_theme::MotionChoice::Off });
     if !held {
         h.event(egui::Event::PointerButton { pos: end, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
     }

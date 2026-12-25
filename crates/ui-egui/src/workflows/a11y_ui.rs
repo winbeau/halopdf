@@ -6,29 +6,29 @@ use std::collections::BTreeSet;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
-use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
-use craft::pages::{PageRange, PageScope};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{
-    Bind, CollectionEvent, Entry, Outcome as _, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked,
-};
-use craft::ui::dialog::{Alert, DialogId, DialogResult, DialogStack, HostedAlert, StackDialog, dialog_card, dialog_id};
-use craft::ui::display::{Picture, PictureSize, Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::list::{List, ListRow, RowInk, ThumbAspect, ThumbSize};
-use craft::ui::menu::Menu;
-use craft::ui::notices::{Notice, NoticeAction, NoticeIcon};
-use craft::ui::patterns::form_dialogs::{DialogFields, FormDialog, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::primitives::{IconSpec, has_icon};
-use craft::ui::sections::Section;
-use craft::ui::text::TextField;
 use egui::Ui;
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
 use halopdf_engine::a11y::{Category, Figure, Options, Report, Rule, Status};
 use halopdf_engine::{DocId, ObjRef};
+use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
+use halopdf_pages::{PageRange, PageScope};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{
+    Bind, CollectionEvent, Entry, Outcome as _, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked,
+};
+use halopdf_ui::dialog::{Alert, DialogId, DialogResult, DialogStack, HostedAlert, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Picture, PictureSize, Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::list::{List, ListRow, RowInk, ThumbAspect, ThumbSize};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::notices::{Notice, NoticeAction, NoticeIcon};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FormDialog, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::primitives::{IconSpec, has_icon};
+use halopdf_ui::sections::Section;
+use halopdf_ui::text::TextField;
 
 use crate::dialogs::cards::{card, cards};
 use crate::{HaloPdfApp, PropsTab, RightPanel};

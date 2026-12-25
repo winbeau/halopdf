@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use craft::host::{ManualJobs, Picked, ScriptedFiles};
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::HostedParamDialog;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::Edit;
+use halopdf_host::{ManualJobs, Picked, ScriptedFiles};
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
 use halopdf_ui_egui::{HaloPdfApp, PropsTab};
 
 use crate::support::AppHarness as _;
