@@ -311,3 +311,15 @@ fn shared_form_uses_each_pages_ocg_reference() {
     assert_paint(bytes.clone(), 0, vec![(8, 0, true)], true);
     assert_paint(bytes, 1, vec![(9, 0, false)], false);
 }
+
+/// The outer form says what a name is even where that is the form itself, which draws nothing inside itself: the page's is another.
+#[test]
+fn a_name_for_the_outer_form_itself_is_not_the_pages() {
+    for (outer, shown) in [("/X 6 0 R", false), ("/X 99 0 R", true), ("/X null", true), ("", true)] {
+        let page = "/Resources << /XObject << /Fm 6 0 R /X 10 0 R >> >>";
+        let mut fixture = objects(page, &format!("/Resources << /XObject << /Inner 7 0 R {outer} >> >>"), "/Inner Do 0 0 1 rg 50 100 20 20 re f");
+        fixture[6] = form("", "/X Do");
+        fixture.push(form("/Resources << >>", "1 0 0 rg 10 100 20 20 re f"));
+        assert_paint(pdf(&fixture), 0, vec![], shown);
+    }
+}

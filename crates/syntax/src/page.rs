@@ -806,9 +806,15 @@ impl<'a> Resources<'a> {
     }
 }
 
-/// Whether `dict` says what `name` is. One said to be null, or an object the file does not have, is not there.
+/// Whether `dict` says what `name` is. One said to be null, or an object the file does not have, is not there. One that leads back
+/// to the object it is in is, though it can't be read from here.
 fn lists(dict: &Dict<'_>, name: &Name<'_>) -> bool {
-    dict.get::<Object<'_>>(name.deref()).is_some_and(|value| !matches!(value, Object::Null(_)))
+    let value = match dict.get_raw::<Object<'_>>(name.deref()) {
+        Some(MaybeRef::Ref(r)) => dict.ctx().xref().get::<Object<'_>>(r.into()),
+        Some(MaybeRef::NotRef(value)) => Some(value),
+        None => None,
+    };
+    value.is_some_and(|value| !matches!(value, Object::Null(_)))
 }
 
 // <https://github.com/apache/pdfbox/blob/a53a70db16ea3133994120bcf1e216b9e760c05b/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/common/PDRectangle.java#L38>
