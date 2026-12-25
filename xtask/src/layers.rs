@@ -184,6 +184,8 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     // Only its tests and an example, to read pictures.
     ("cutout", "image-codecs"),
     ("render", "raster"),
+    // What the names in content stand for is asked page by page.
+    ("content", "model"),
     // RTF is read into and written from the flow model, and `export` (L4) needs it a layer below itself.
     ("rtf", "flow"),
     ("redact", "edit"),

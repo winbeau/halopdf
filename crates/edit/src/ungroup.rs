@@ -185,8 +185,15 @@ pub(crate) fn ungroup_ops(
     // What it draws is read for text whether it is a group or not, and for blend modes only in a
     // group: without one, blending inside draws the same inline. The form itself is being read,
     // so drawing itself again is content that can't be checked.
-    let mut walk =
-        BlendWalk { path: form.as_ref().into_iter().collect(), known: HashMap::new(), reads: 0, budget, text: false, group: group.is_some() };
+    let mut walk = BlendWalk {
+        page: resources,
+        path: form.as_ref().into_iter().collect(),
+        known: HashMap::new(),
+        reads: 0,
+        budget,
+        text: false,
+        group: group.is_some(),
+    };
     let unchecked = blends_inside(doc, &form_res, &ops, 0, &mut walk);
     if unchecked && group.is_some() {
         return Err(refuse("it is a transparency group with blend modes inside, or content inside that can't be checked"));
@@ -488,9 +495,10 @@ const MAX_NESTED_READS: usize = 1024;
 /// form drawing itself), the answers for each form with resources of its own (whether it blends
 /// or can't be checked, and whether it shows text; neither depends on who draws it), how many
 /// reads it has made, the decode budget they share with the form itself, whether the content
-/// being walked shows text itself or through a Form XObject it draws, and whether blend modes
-/// count (they do in a group).
+/// being walked shows text itself or through a Form XObject it draws, whether blend modes
+/// count (they do in a group), and the page's resources.
 struct BlendWalk<'a> {
+    page: &'a Dict,
     path: Vec<halopdf_cos::ObjRef>,
     known: HashMap<halopdf_cos::ObjRef, (bool, bool)>,
     reads: usize,
@@ -654,7 +662,7 @@ fn blends_inside(doc: &Document, resources: &Dict, ops: &[Op], depth: usize, wal
         let Ok(data) = walk.budget.decode_strict(doc, nested) else { return true };
         let own_resources = nested.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned());
         let has_own = own_resources.is_some();
-        let own = own_resources.unwrap_or_else(|| resources.clone());
+        let own = own_resources.or_else(|| halopdf_model::resources::lent(doc, resources, walk.page)).unwrap_or_else(|| resources.clone());
         let inner = parse(&data);
         if inner.skipped > 0 {
             return true;

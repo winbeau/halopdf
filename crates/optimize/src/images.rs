@@ -59,6 +59,8 @@ const MAX_REWALKS: usize = 100_000;
 /// State of one [`effective_resolutions`] pass.
 struct Walk<'a> {
     doc: &'a Document,
+    /// The resources of the page being walked.
+    page: Dict,
     /// The forms being walked right now, outermost first: a form drawing one of these is a cycle.
     path: Vec<ObjRef>,
     /// Forms with their own resources already walked, by the linear part of their matrix and
@@ -103,23 +105,24 @@ struct Read {
 impl Walk<'_> {
     /// Walk one content stream, recording each image's displayed resolution (pixels per inch, the
     /// smaller of the two axes) and descending into form XObjects. `holder` is the object holding
-    /// `resources`. `defaults`: an enclosing stream's resources remap a device colour space.
-    fn content(&mut self, data: &[u8], resources: &Dict, holder: ObjRef, ctm: Matrix, defaults: bool) {
+    /// `resources`, or `None` for those put together from two that were read as they are.
+    /// `defaults`: an enclosing stream's resources remap a device colour space.
+    fn content(&mut self, data: &[u8], resources: &Dict, holder: Option<ObjRef>, ctm: Matrix, defaults: bool) {
         let doc = self.doc;
         let defaults = defaults || remaps_device_spaces(doc, resources);
         let xobjects = resources.get(b"XObject").map(|x| doc.resolve(x)).and_then(|x| x.as_dict().cloned()).unwrap_or_default();
-        let xholder = match resources.get(b"XObject").and_then(Object::as_ref) {
+        let xholder = holder.map(|holder| match resources.get(b"XObject").and_then(Object::as_ref) {
             Some(x) => {
                 self.read.entries.insert((x.num, holder.num, Entry::XObject));
                 x
             }
             None => holder,
-        };
+        });
         // Every entry counts as read, drawn here or not: content using these resources (a Type3
         // glyph without its own, say) draws it under the same defaults.
         for (name, v) in xobjects.iter() {
             if let Some(r) = v.as_ref() {
-                self.read.entries.insert((r.num, xholder.num, Entry::Name(name.to_vec())));
+                self.read.entries.extend(xholder.map(|xholder| (r.num, xholder.num, Entry::Name(name.to_vec()))));
                 if defaults {
                     self.defaults.insert(r.num);
                 }
@@ -210,7 +213,7 @@ impl Walk<'_> {
                     }
                     None => n,
                 };
-                self.content(&[], &resources, holder, Matrix([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), false);
+                self.content(&[], &resources, Some(holder), Matrix([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), false);
             }
             node = d.reference(b"Parent");
         }
@@ -218,7 +221,7 @@ impl Walk<'_> {
 
     /// Descend into form `r` drawn with `ctm` from a stream whose resources are `resources`, with
     /// the object holding them.
-    fn form(&mut self, r: ObjRef, s: &Stream, (resources, holder): (&Dict, ObjRef), ctm: Matrix, defaults: bool) {
+    fn form(&mut self, r: ObjRef, s: &Stream, (resources, holder): (&Dict, Option<ObjRef>), ctm: Matrix, defaults: bool) {
         if self.path.contains(&r) {
             return;
         }
@@ -262,9 +265,12 @@ impl Walk<'_> {
                     }
                     None => r,
                 };
-                self.content(&data, own, own_holder, inner, defaults);
+                self.content(&data, own, Some(own_holder), inner, defaults);
             }
-            None => self.content(&data, resources, holder, inner, defaults),
+            None => match halopdf_model::resources::lent(doc, resources, &self.page) {
+                Some(lent) => self.content(&data, &lent, None, inner, defaults),
+                None => self.content(&data, resources, holder, inner, defaults),
+            },
         }
         self.path.pop();
     }
@@ -321,6 +327,7 @@ type PagesWalked = (HashMap<ObjRef, ImageMeasurement>, HashSet<u32>, Read);
 fn walk_pages(doc: &Document, pages: &[ObjRef], reporting: bool, tick: &mut dyn FnMut(usize) -> bool) -> Result<PagesWalked, OptimizeError> {
     let mut walk = Walk {
         doc,
+        page: Dict::default(),
         path: Vec::new(),
         walked: HashSet::new(),
         seen: HashSet::new(),
@@ -348,7 +355,8 @@ fn walk_pages(doc: &Document, pages: &[ObjRef], reporting: bool, tick: &mut dyn 
         };
         // Content coordinates are in page units; image resolution is in physical inches.
         let unit = page.user_unit(doc);
-        walk.content(&data, &res, holder, Matrix([unit, 0.0, 0.0, unit, 0.0, 0.0]), false);
+        walk.page = res.clone();
+        walk.content(&data, &res, Some(holder), Matrix([unit, 0.0, 0.0, unit, 0.0, 0.0]), false);
     }
     if !walk.complete {
         walk.out.values_mut().for_each(|v| v.ppi = f64::INFINITY);

@@ -342,6 +342,10 @@ fn filter_at(doc: &mut Document, key: XKey, names: &HashSet<Vec<u8>>) -> Result<
 
 /// Drop the page-resource entries the document's pages never draw. Returns how many were removed.
 pub(crate) fn prune_unused_xobjects(doc: &mut Document) -> Result<usize, OrganizeError> {
+    // Each name is looked for in one dictionary below. Where that can't be so, nothing is dropped.
+    if halopdf_content::settle(doc, None).is_err() {
+        return Ok(0);
+    }
     let pages = crate::walk(doc)?;
     let mut pruner = Pruner {
         doc,

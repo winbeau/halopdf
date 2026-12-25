@@ -3,6 +3,15 @@ use super::{
     overlaps, page_streams, res_dict,
 };
 
+/// Resources a page or page-tree node is left with, to put on it. A dictionary with nothing left in it says that it has no
+/// pictures: an empty one would have those listed above it in the page tree (`halopdf_model::Page::dict`).
+pub(crate) fn left_with(mut resources: Dict) -> Object {
+    if resources.is_empty() {
+        resources.set(b"XObject".to_vec(), Object::Dict(Dict::new()));
+    }
+    Object::Dict(resources)
+}
+
 /// Drop every `replaced` name of the XObject resources `xo` that the rewritten `content` no
 /// longer draws, so a full-rewrite save stops reaching the original image or form it named. A
 /// name still drawn is kept: by a surviving `Do` (the same image shown again outside a mark), or
@@ -743,7 +752,7 @@ pub(crate) fn unlink_pruned_patterns(doc: &mut Document, pruned: &[ObjRef]) -> R
             res.set(b"Pattern".to_vec(), Object::Dict(pat));
         }
         // A private copy on this node: the dictionary object may be shared with other nodes.
-        doc.update_dict(node, |d| d.set(b"Resources".to_vec(), Object::Dict(res)))?;
+        doc.update_dict(node, |d| d.set(b"Resources".to_vec(), left_with(res)))?;
     }
     Ok(())
 }

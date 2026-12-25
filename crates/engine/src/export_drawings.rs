@@ -61,13 +61,15 @@ pub(crate) fn page_drawings(doc: &Document, index: usize) -> (Drawn, bool) {
     let commands: Vec<Vec<u8>> = pieces.into_iter().filter_map(Result::ok).collect();
     let crop = page.crop(doc);
     let state = State { matrix: Matrix::IDENTITY, fill: Paint::START, stroke: Paint::START, width: 1.0, clip: crop };
-    let mut walk = Walk { doc, budget, out: Vec::new(), cropped: Vec::new(), steps: 0, full: false, page: crop };
+    let mut walk = Walk { doc, resources: &resources, budget, out: Vec::new(), cropped: Vec::new(), steps: 0, full: false, page: crop };
     walk.read(&commands.join(&b'\n'), &resources, state, 0);
     (Drawn { shapes: walk.out, cropped: walk.cropped }, walk.full)
 }
 
 struct Walk<'a> {
     doc: &'a Document,
+    /// The page's.
+    resources: &'a Dict,
     budget: DecodeBudget,
     out: Vec<Drawing>,
     cropped: Vec<[Rect; 2]>,
@@ -251,6 +253,7 @@ impl Walk<'_> {
             inner.clip = common(state.clip, inner.matrix.bbox(b)).unwrap_or([0.0; 4]);
         }
         let own = form.dict.get(b"Resources").and_then(|r| self.doc.dict(r));
+        let own = own.or_else(|| halopdf_model::resources::lent(self.doc, resources, self.resources));
         self.read(&commands, own.as_ref().unwrap_or(resources), inner, depth + 1);
     }
 

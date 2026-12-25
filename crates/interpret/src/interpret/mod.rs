@@ -767,8 +767,9 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                     .clone()
                     .into_name()
                     .and_then(|name| {
-                        let r = resources.properties.get_ref(name.as_ref())?;
-                        let d = resources.properties.get::<Dict<'_>>(name).unwrap_or_default();
+                        let properties = resources.properties_with(&name);
+                        let r = properties.get_ref(name.as_ref())?;
+                        let d = properties.get::<Dict<'_>>(name).unwrap_or_default();
                         Some((d, r))
                     })
                     .or_else(|| {
@@ -792,7 +793,7 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                     .map(|(props, _)| props.clone())
                     .or_else(|| {
                         let name = bdc.1.clone().into_name()?;
-                        resources.properties.get::<Dict<'_>>(name)
+                        resources.properties_with(&name).get::<Dict<'_>>(name)
                     })
                     .and_then(|props| props.get::<halopdf_syntax::object::String<'_>>(ACTUAL_TEXT));
                 if let Some(text) = actual {

@@ -2,6 +2,7 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod resources;
 /// Bounded parsing of time-picture values.
 pub mod time_picture;
 
@@ -19,7 +20,8 @@ pub struct Page {
     pub obj: ObjRef,
     /// The page dictionary with inherited attributes filled in, for reading: it may come without
     /// `/PieceInfo`, other programs' private data ([`Document::get_without_piece_info`]). To change
-    /// the page, update the object `obj`.
+    /// the page, update the object `obj`. If its own `/Resources` are an empty dictionary, these have
+    /// the `/XObject` of the node above it.
     pub dict: Dict,
 }
 
@@ -212,10 +214,25 @@ impl Iterator for PageTree<'_> {
             let obj = self.doc.get_without_piece_info(node);
             let Some(d) = obj.as_dict() else { continue };
             let mut inherited = parent.inherited.clone();
+            // Whether the node's own resources give way to what `inherited` then has.
+            let mut instead = false;
             for (key, owner) in INHERITABLE.iter().zip(&mut inherited) {
-                if let Some(value) = d.get(key) {
-                    *owner = Some((obj.clone(), weight(value, 0)));
+                let Some(value) = d.get(key) else { continue };
+                let above = owner.as_ref().and_then(|(above, _)| above.as_dict()).and_then(|above| above.get(key));
+                if *key == b"Resources"
+                    && let Some(all) = above.and_then(|above| resources::in_place_of(self.doc, value, above))
+                {
+                    let weight = weight(&all, 0);
+                    let Some(left) = self.budget.checked_sub(weight) else {
+                        self.pending.clear();
+                        return None;
+                    };
+                    self.budget = left;
+                    *owner = Some((std::sync::Arc::new(Object::Dict(Dict::from_iter([(key.to_vec(), all)]))), weight));
+                    instead = true;
+                    continue;
                 }
+                *owner = Some((obj.clone(), weight(value, 0)));
             }
             let is_pages = d.name(b"Type") == Some(b"Pages") || (d.contains(b"Kids") && d.name(b"Type") != Some(b"Page"));
             if is_pages {
@@ -227,6 +244,9 @@ impl Iterator for PageTree<'_> {
                 self.pending.push(Children { owner, next: 0, inherited });
             } else {
                 let mut dict = d.clone();
+                if instead {
+                    dict.remove(b"Resources");
+                }
                 for (key, owner) in INHERITABLE.iter().zip(&inherited) {
                     if !dict.contains(key)
                         && let Some((owner, weight)) = owner
@@ -311,6 +331,33 @@ mod tests {
         let p = &pages(&d)[0];
         assert_eq!(p.crop(&d), [0.0, 0.0, 300.0, 400.0]);
         assert_eq!(p.display_size(&d), (300.0, 400.0));
+    }
+
+    /// A page draws with its own resources, or those of the nearest node that has some. An empty dictionary is its own too, but
+    /// for the pictures and forms listed above it.
+    #[test]
+    fn an_empty_resource_dictionary_keeps_the_pictures_listed_above() {
+        let near = "/Resources << /Font << /N (near) >> /XObject << /N (near) >> >>";
+        for (node, page, font, picture) in [
+            ("", "", Some("top"), Some("top")),
+            (near, "", Some("near"), Some("near")),
+            (near, "/Resources null", Some("near"), Some("near")),
+            (near, "/Resources << >>", None, Some("near")),
+            (near, "/Resources << /Font << /N (own) >> >>", Some("own"), None),
+            ("/Resources << >>", "", None, Some("top")),
+            ("/Resources << >>", "/Resources << >>", None, Some("top")),
+        ] {
+            let d = doc_from(&[
+                "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /N (top) >> /XObject << /N (top) >> >> >>".to_string(),
+                format!("<< /Type /Pages /Parent 2 0 R /Kids [4 0 R] /Count 1 {node} >>"),
+                format!("<< /Type /Page /Parent 3 0 R {page} >>"),
+            ]);
+            let found = pages(&d);
+            let resources = found[0].dict.get(b"Resources").and_then(Object::as_dict).unwrap();
+            let named = |kind: &[u8]| Some(String::from_utf8(resources.get(kind)?.as_dict()?.get(b"N")?.as_string()?.bytes.clone()).unwrap());
+            assert_eq!((named(b"Font").as_deref(), named(b"XObject").as_deref()), (font, picture), "{node} {page}");
+        }
     }
 
     /// The box can come from further up: a grandparent `/Pages` node's `/MediaBox`, through a

@@ -5179,8 +5179,8 @@ tier = "P0"
 milestone = "M8"
 status = "shipped"
 commands = ["redact.mark"]
-evidence = ["crates/ui-egui/tests/it/redact.rs::marking_applying_and_clearing", "crates/engine/src/tests.rs::redaction_marks_apply_for_good_and_undo", "crates/redact/src/patterns.rs::phone_numbers", "crates/redact/src/tests.rs::glyphs_under_a_mark_go_and_the_rest_stays_put"]
-notes = "drag across text (or select first) with the Redact tool"
+evidence = ["crates/ui-egui/tests/it/redact.rs::marking_applying_and_clearing", "crates/engine/src/tests.rs::redaction_marks_apply_for_good_and_undo", "crates/redact/src/patterns.rs::phone_numbers", "crates/redact/src/tests.rs::glyphs_under_a_mark_go_and_the_rest_stays_put", "crates/redact/src/tests/borrowed_names.rs::a_mark_removes_what_is_shown_by_a_borrowed_name_and_nothing_else"]
+notes = "drag across text (or select first) with the Redact tool. A form without /Resources that another form draws has that form's names and else the page's (property lists: the page's first), and a page with an empty /Resources has the pictures and forms listed above it in the page tree: display, text, printing, page moves, editing and redaction read both the same way. Refused, saying why: a form that several pages draw when what it takes from each page's resources differs"
 
 [[feature]]
 id = "protect.redact-area"

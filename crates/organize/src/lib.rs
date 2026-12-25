@@ -155,6 +155,13 @@ impl Iterator for PageWalk<'_> {
     }
 }
 
+/// What each page of `doc` draws with where that is not the page's own `/Resources`: it has none, or an empty dictionary
+/// (`halopdf_model::Page::dict`). A page that leaves the tree, or whose tree changes, must have it itself, or its pictures are lost.
+fn resources_from_above(doc: &Document) -> std::collections::HashMap<ObjRef, Object> {
+    let all = halopdf_model::pages(doc).into_iter().filter_map(|page| Some((page.obj, page.dict.get(b"Resources")?.clone())));
+    all.filter(|(page, all)| doc.get_without_piece_info(*page).as_dict().is_some_and(|d| d.get(b"Resources") != Some(all))).collect()
+}
+
 /// Leaf pages in document order.
 pub fn pages(doc: &Document) -> Result<Vec<PageRef>, OrganizeError> {
     Ok(walk(doc)?.into_iter().map(|(obj, _)| PageRef { obj }).collect())
@@ -196,15 +203,21 @@ fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeE
 /// Makes `kids`, which are the pages `order` and what stands for others, the page tree.
 fn lay_out(doc: &mut Document, order: &[(ObjRef, Dict)], kids: Vec<Object>, count: usize) -> Result<(), OrganizeError> {
     let root = pages_root(doc)?;
+    let from_above = resources_from_above(doc);
     for (page, inherited) in order {
-        let settled = doc
-            .get_without_piece_info(*page)
-            .as_dict()
-            .is_some_and(|d| d.get(b"Parent") == Some(&Object::Ref(root)) && INHERITABLE.iter().all(|k| d.contains(k) || !inherited.contains(k)));
+        let resources = from_above.get(page);
+        let settled = resources.is_none()
+            && doc
+                .get_without_piece_info(*page)
+                .as_dict()
+                .is_some_and(|d| d.get(b"Parent") == Some(&Object::Ref(root)) && INHERITABLE.iter().all(|k| d.contains(k) || !inherited.contains(k)));
         if settled {
             continue;
         }
         doc.update_dict(*page, |d| {
+            if let Some(all) = resources {
+                d.set(b"Resources".to_vec(), all.clone());
+            }
             for k in INHERITABLE {
                 if !d.contains(k)
                     && let Some(v) = inherited.get(k)

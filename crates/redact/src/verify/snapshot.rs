@@ -71,6 +71,10 @@ impl Snapshot {
     }
 
     pub(crate) fn capture_marks(doc: &Document, chosen: &[&Mark]) -> Result<Snapshot, RedactError> {
+        // Read as applying the marks reads it.
+        let mut settled = doc.clone();
+        halopdf_content::settle(&mut settled, None)?;
+        let doc = &settled;
         let mut by_page: Vec<usize> = chosen.iter().map(|m| m.page).collect();
         by_page.sort_unstable();
         by_page.dedup();
