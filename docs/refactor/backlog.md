@@ -165,3 +165,60 @@
 - 组件库自己的测试有 4 条旧失败：craft-ui 两条要读的文件从来没有；ui-canvas 按住 Control 拖动在 Mac 上算右键；
   pages 的 `shift_and_command_with_the_page_keys_and_arrows_go_to_the_ends`。W4 第三段处理。
 - 组件库的测试多数不用标准测试框架：写 `#[test]` 不会被执行也不报错，要写 `#[trial]`。
+
+## 从旧文档里留下的（2026-12-24）
+
+删掉上游的旧文档（差距表、路线图、各种对照表）时挑出来的，都对着现在的代码核对过，确实还没做。
+
+写中文和认中文：
+
+- 填表：字段指定的字体没有中文时，填进去的中文在 HaloPDF 里显示和打印成 `?`。值存好了，别的程序会重新画（`crates/forms/src/appearance.rs`）。
+  可以像加文字那样用本机的中文字体画。常见的英文表格都会碰到。
+- 打字签名写中文名：窗口里的预览看得到，点页面却什么都不放，没有提示；中英混写时中文被悄悄去掉。`script_missing` 写好了没人调用
+  （`crates/fonts/src/script.rs`，`tools/fill_sign.rs` 的 `place`）。读代码看出来的，没有实测。
+- 涂黑按格式查找认不出连写的手机号、身份证号和“2026年12月24日”（`crates/redact/src/patterns.rs`）。界面没有说明，容易以为找全了。
+- 涂黑的覆盖文字不能写中文，会拒绝。
+- 含中文的 `.txt` 不能转 PDF，会拒绝并指出哪一行（`crates/create/src/text_font.rs`）。
+
+内容和安全：
+
+- “清理文档”不会删掉裁剪掉的图片和图形，也不会删掉被别的东西盖住的内容；界面没有提醒。
+- LibreOffice 转幻灯片时，外部链接的内容可能会去取；转换的进程没有断网。Writer 和 Calc 已经关掉。
+- 签名验证只认自己列表里的证书，不用系统信任的证书，也不联网查吊销，所以多数正规签名显示“有效性未知”。
+- 签名时不能从时间戳服务器取时间戳；USB 证书只有出现在钥匙串里才能用。
+- PDF/A：用了 CMYK 颜色的文件缺输出意图，转不成完全符合的。
+- 整个文件都读进内存：看的时候一份，改的时候两份，保存时最多三份。1 GB 的文件保存时约占 3 GB（上游在 Linux 上量的）。
+
+编辑和整理：
+
+- 单独的线条、形状，以及写在页面内容里的小图，选不中也改不了。
+- 页面上的图片和文字之间不能对齐、等距分布，只有表单域可以。
+- 页眉页脚的“缩小页面内容”不会移动批注、链接和表单域，它们会错位。
+- 设置页面边框时没有“去除白边”。
+- 比较文件只分文字改动和其他差别，不能单看图片、格式或批注；扫描件要先识别。
+- JPEG 2000 图片不能导出或另存。
+- 只能开一个窗口，标签页拖不出去；左右分开看可以。
+- 打印不读文件自己指定的双面设置。
+
+显示，都有写好但跳过的测试（`crates/render/tests/it/`）：
+
+- 嵌套的图形没写自己的资源时，用了外层图形的资源，应该用页面的（`named_form_properties.rs`，3 条）。
+- 只用来裁剪的 Type 3 文字会被画出来（`type3_text_clip.rs`，2 条）。
+- 又填充又描边的半透明文字，描边下面会透出填充（`fill_stroke_knockout.rs`，1 条）。
+
+界面换组件库时留下的 5 条跳过的测试（`crates/ui-egui/tests/it/`），修好后去掉 `#[ignore]`：
+
+| 测试 | 现象 |
+|---|---|
+| `commands::palette_search_by_command_id_runs_the_command_in_a_translated_interface` | 中文界面里，在搜索框打命令编号再回车，不执行 |
+| `comments::a_double_click_on_a_replace_text_opens_its_one_window` | 双击“替换文本”批注打不开它的窗口：第二下点到了画布工具 |
+| `editing::paragraph_edges_and_frames_are_caught_without_aiming_for_the_hairline` | 段落边框的判定范围和“点别处生效”的范围重叠，点文字旁边有时不生效 |
+| `marks::the_preview_shows_the_page_the_range_selects_under_the_marks` | 水印、页眉的预览不显示所选范围的那一页 |
+| `panel_snapshots::every_panel_matches_its_snapshot` | 11 份窗格快照和现在的不一样，要逐个看过再更新 |
+
+检查手段：
+
+- 同一次换组件库还丢了约 90 条界面测试，没有补。名字在 `parity/acrobat-features.toml` 里，搜“still to replace”（37 处）。
+- 本机没装 qpdf，“写出的文件通过 `qpdf --check`”那几条测试一直是跳过的。现在靠 PDFKit 和 poppler 检查。
+- 模糊测试（`cargo xtask fuzz`）和 pdf.js 的测试文件集（`corpus`、`check`、`text-oracle`、`render-oracle`）在这个仓库里没跑过，要先下载。
+- 屏幕阅读器没有实际用过。
