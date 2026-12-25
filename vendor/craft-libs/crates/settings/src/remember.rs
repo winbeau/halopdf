@@ -54,11 +54,6 @@ impl<T: Serialize + DeserializeOwned> Remembered<T> {
         Self { scope: scope.into(), _value: PhantomData }
     }
 
-    /// The scope key.
-    pub fn scope(&self) -> &str {
-        &self.scope
-    }
-
     /// The stored value, or `None` when there is none or it does not fit `T`.
     // pc: crates/ui-egui/src/dialogs/filter_dialog.rs:345 `restore_remembered`
     // (`prefs.dialogs[command]`); here through `Host::setting::<RememberedSection>`.
@@ -79,17 +74,6 @@ impl<T: Serialize + DeserializeOwned> Remembered<T> {
     pub fn forget(&self, host: &Host) {
         let mut section = host.setting::<RememberedSection>();
         if section.scopes.remove(&self.scope).is_some() {
-            host.set_setting(&section);
-        }
-    }
-
-    /// Removes every scope that starts with `prefix` (`"prompt."` resets all warning dialogs).
-    // new: Photoshop's Preferences › General › Reset All Warning Dialogs.
-    pub fn forget_prefix(host: &Host, prefix: &str) {
-        let mut section = host.setting::<RememberedSection>();
-        let before = section.scopes.len();
-        section.scopes.retain(|scope, _| !scope.starts_with(prefix));
-        if section.scopes.len() != before {
             host.set_setting(&section);
         }
     }

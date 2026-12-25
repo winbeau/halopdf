@@ -107,11 +107,6 @@ impl<P: PartialEq> FloatSpace<P> {
         self
     }
 
-    /// Whether the area draws with `DockConfig::side_edge_zones`.
-    pub fn side_edge_zones(&self) -> bool {
-        self.side_edge_zones
-    }
-
     /// Adds the size `panel` floats at alone, whatever size it had where it came from.
     #[must_use]
     pub fn with_panel_size(mut self, panel: P, size: Vec2) -> Self {

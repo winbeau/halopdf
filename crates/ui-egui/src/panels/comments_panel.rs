@@ -4,7 +4,7 @@
 //! [`CommentsPanel`]. This module maps the document's annotations to its threads and its edits
 //! back to engine edits, and draws the pane's filter button and the comments' rows of its "…" menu for the chrome.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::UNIX_EPOCH;
 
 use craft::behavior::IconId;
@@ -18,7 +18,7 @@ use craft::ui::primitives::{IconSpec, SubmitKey};
 use craft::ui::runtime::env::Env;
 use craft::ui::style::GlyphRole;
 use halopdf_engine::{Edit, NoteIcon, ReviewState, Shape};
-use halopdf_render::{Annotation, AttachmentSource, DocInfo, ReviewStates};
+use halopdf_render::{Annotation, Annotations, AttachmentSource, DocInfo, ReviewStates};
 
 use crate::canvas::DocView;
 // PLAN: assumed `crate::comments::{kind_of, pdf_date_seconds, thread_id, rgb8}` re-exported (`rgb8` is private in w7's bridge) and `CommentView::{panel, select_keys, copy_text_request}` (pdf-comments-w7)
@@ -61,13 +61,13 @@ pub fn kind_label(a: &Annotation) -> &str {
 
 /// The number shown in the header: comments, not their replies or status changes.
 pub fn count(info: &DocInfo) -> usize {
-    info.annotations.iter().filter(|a| a.is_comment()).count()
+    info.annotations.counts().0
 }
 
 /// The replies under the header's count, at any depth: not status changes, checkmarks or group
 /// subordinates (`/RT /Group`, such as Replace Text's strikeout: part of the comment, not a reply).
 pub fn reply_count(info: &DocInfo) -> usize {
-    info.annotations.iter().filter(|a| a.is_reply() && a.state.is_none() && !a.is_group_member()).count()
+    info.annotations.counts().1
 }
 
 /// The items a card's menu adds after the framework's own rows.
@@ -85,8 +85,8 @@ enum CardRow {
 /// Which annotation each thread and message is, for turning the panel's edits back into the
 /// engine's `(page, index)` keys.
 struct ThreadMap {
-    /// Per thread, the annotation of each message: the comment first, then its replies.
-    keys: HashMap<ThreadId, Vec<(usize, usize)>>,
+    /// Per thread, its place in the list and the annotation of each message: the comment first, then its replies.
+    keys: HashMap<ThreadId, (usize, Vec<(usize, usize)>)>,
     /// The thread every annotation of a thread belongs to, group members and replies included.
     owner: HashMap<(usize, usize), ThreadId>,
 }
@@ -94,7 +94,54 @@ struct ThreadMap {
 impl ThreadMap {
     /// The annotation of message `index` of `thread`.
     fn key(&self, thread: ThreadId, index: usize) -> Option<(usize, usize)> {
-        self.keys.get(&thread)?.get(index).copied()
+        self.keys.get(&thread)?.1.get(index).copied()
+    }
+}
+
+/// The panel's threads for one list of comments and one reader. The panel and its header use them every frame, and
+/// making them goes through all comments, so they are kept until the comments or the reader's name are others.
+pub(crate) struct Threads {
+    comments: Annotations,
+    reader: String,
+    list: Vec<CommentThread>,
+    map: ThreadMap,
+    /// One thread for each type, author and colour in the list, which is all the filter menu lists.
+    choices: Vec<CommentThread>,
+    /// The thread whose messages say whether they can be deleted ([`Self::mark_deletable`]).
+    lead: Option<usize>,
+}
+
+impl Threads {
+    /// The threads of `doc` as `prefs`' author sees them: `kept` while they are still right.
+    fn of(kept: Option<Self>, doc: &halopdf_engine::Document, prefs: &CommentPrefs) -> Self {
+        let comments = &doc.info.annotations;
+        if let Some(kept) = kept.filter(|kept| kept.comments.same(comments) && kept.reader == prefs.author) {
+            return kept;
+        }
+        let (list, map) = threads(doc, prefs);
+        let mut seen = HashSet::new();
+        let choices = list
+            .iter()
+            .filter(|thread| seen.insert((thread.kind, thread.messages.first().map(|first| &first.author), thread.color)))
+            .cloned()
+            .collect();
+        Self { comments: comments.clone(), reader: prefs.author.clone(), list, map, choices, lead: None }
+    }
+
+    /// Say which messages of `lead` can be deleted. Only the lead card has menus; asking for every comment would go
+    /// through the page's annotations for each of them.
+    fn mark_deletable(&mut self, doc: &halopdf_engine::Document, lead: Option<ThreadId>) {
+        if let Some(before) = self.lead.take().and_then(|at| self.list.get_mut(at)) {
+            for message in &mut before.messages {
+                message.deletable = false;
+            }
+        }
+        let Some((at, keys)) = lead.and_then(|lead| self.map.keys.get(&lead)) else { return };
+        let Some(thread) = self.list.get_mut(*at) else { return };
+        for (message, &(page, index)) in thread.messages.iter_mut().zip(keys) {
+            message.deletable = doc.annotation_deletable(page, index);
+        }
+        self.lead = Some(*at);
     }
 }
 
@@ -159,7 +206,7 @@ fn message(a: &Annotation, deletable: bool) -> craft::review::CommentMessage {
 /// the group's.
 fn threads(doc: &halopdf_engine::Document, prefs: &CommentPrefs) -> (Vec<CommentThread>, ThreadMap) {
     let info = &doc.info;
-    let tops = halopdf_render::thread_tops(&info.annotations);
+    let tops = info.annotations.tops();
     let states = ReviewStates::new(&info.annotations);
     let mut replies: HashMap<(usize, usize), Vec<&Annotation>> = HashMap::new();
     for a in &info.annotations {
@@ -184,6 +231,7 @@ fn threads(doc: &halopdf_engine::Document, prefs: &CommentPrefs) -> (Vec<Comment
             messages.push(message(r, false));
             members.push((r.page, r.index));
         }
+        keys.insert(id, (list.len(), members));
         list.push(CommentThread {
             id,
             anchor: CommentAnchor::Page { page: a.page, at: [f64::from(a.rect[0]), f64::from(a.rect[1])] },
@@ -196,7 +244,6 @@ fn threads(doc: &halopdf_engine::Document, prefs: &CommentPrefs) -> (Vec<Comment
             locked: a.locked,
             resolved: false,
         });
-        keys.insert(id, members);
     }
     let owner = info
         .annotations
@@ -212,7 +259,7 @@ fn threads(doc: &halopdf_engine::Document, prefs: &CommentPrefs) -> (Vec<Comment
 }
 
 fn annotation_at(info: &DocInfo, key: (usize, usize)) -> Option<&Annotation> {
-    info.annotations.iter().find(|a| (a.page, a.index) == key)
+    info.annotations.at(key)
 }
 
 /// The rows a comment's card menu adds: its attachment, checkmark, copy and properties. Replies
@@ -291,7 +338,8 @@ pub(crate) fn show(
     nav: &mut Option<Nav>,
 ) -> Option<Edit> {
     let info = &doc.info;
-    let (mut list, map) = threads(doc, prefs);
+    let mut threads = Threads::of(view.session.comments.threads.take(), doc, prefs);
+    let map = &threads.map;
     // Keep the panel's selection in step with the page's (clicks on the page, or newly added comments),
     // without disturbing an open inline editor.
     let mut selected_threads = Vec::new();
@@ -324,16 +372,9 @@ pub(crate) fn show(
             _ => {}
         }
     }
-    // Only the lead card exposes message menus. Checking every annotation would repeatedly scan the PDF's
-    // annotation list for every row, making a large comments panel quadratic even when its pages are folded.
-    if let Some(lead) = view.session.comments.panel.selected.lead
-        && let Some(thread) = list.iter_mut().find(|thread| thread.id == lead)
-    {
-        for (index, message) in thread.messages.iter_mut().enumerate() {
-            message.deletable = map.key(lead, index).is_some_and(|(page, at)| doc.annotation_deletable(page, at));
-        }
-    }
-    let output = CommentsPanel::new(tl!("Comments"), &list, &mut view.session.comments.panel)
+    threads.mark_deletable(doc, view.session.comments.panel.selected.lead);
+    let (list, map) = (&threads.list, &threads.map);
+    let output = CommentsPanel::new(tl!("Comments"), list, &mut view.session.comments.panel)
         .header(CommentsHeader::Hosted)
         .page_order(PageOrder::Document)
         .select_mode(SelectMode::Multi)
@@ -341,7 +382,7 @@ pub(crate) fn show(
         .read_only(!allowed)
         .now(now_seconds())
         .page_label(|page| info.pages.get(page).map_or("?", |p| p.label.as_str()).to_owned())
-        .card_rows(|thread, index| card_rows(doc, &map, thread, index))
+        .card_rows(|thread, index| card_rows(doc, map, thread, index))
         .show(ui);
     // Picking a card in the panel (even one already selected on the page) acts on the card's
     // comment, forgetting any group subordinate a page click remembered (#4358).
@@ -446,6 +487,7 @@ pub(crate) fn show(
             }
         }
     }
+    view.session.comments.threads = Some(threads);
     match applied.len() {
         0 | 1 => applied.pop(),
         _ => Some(Edit::Batch { label: tl!("Comments").to_string(), edits: applied }),
@@ -454,13 +496,14 @@ pub(crate) fn show(
 
 /// The Comments pane's filter button, with its menu.
 pub(crate) fn header(ui: &mut egui::Ui, doc: &halopdf_engine::Document, view: &mut DocView, prefs: &CommentPrefs) {
-    let (list, _) = threads(doc, prefs);
+    let threads = Threads::of(view.session.comments.threads.take(), doc, prefs);
     let filter = IconButton::new(IconSpec::svg(IconId::new("funnel")))
         .label(tl!("Filter comments").to_string())
         .glyphs(GlyphRole::ToolRail)
         .selected(view.session.comments.panel.filter.is_active())
         .show(ui);
-    comments_filter_menu(ui, &filter, &list, &mut view.session.comments.panel);
+    comments_filter_menu(ui, &filter, &threads.choices, &mut view.session.comments.panel);
+    view.session.comments.threads = Some(threads);
 }
 
 /// What the list is sorted by and, by page, the folding of its pages.
@@ -501,8 +544,9 @@ pub(crate) fn menu_items(
     prefs: &CommentPrefs,
     enabled: impl Fn(&str) -> bool,
 ) -> Option<&'static str> {
-    let (list, _) = threads(doc, prefs);
-    sort_rows(ui, &list, &mut view.session.comments.panel);
+    let threads = Threads::of(view.session.comments.threads.take(), doc, prefs);
+    sort_rows(ui, &threads.list, &mut view.session.comments.panel);
+    view.session.comments.threads = Some(threads);
     Divider::horizontal().show(ui);
     let hide_all = if doc.comments_hidden() { tl!("Show all comments") } else { tl!("Hide all comments") };
     let rows = [
@@ -563,6 +607,55 @@ mod tests {
         assert_eq!(first, chrono::DateTime::parse_from_rfc3339("2026-12-01T08:02:17+08:00").unwrap().timestamp());
         annotation.modified_pdf = Some("D:20261201080218+08'00'".into());
         assert_eq!(message(&annotation, false).created, first + 1);
+    }
+
+    /// The panel's threads are kept while the comments are the same list and the reader the same person, and made again,
+    /// with the new text, after an edit, Undo and a change of the reader's name.
+    #[test]
+    fn threads_are_kept_until_the_comments_or_the_reader_change() {
+        let pdf = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
+        let mut session = halopdf_engine::Session::new();
+        let id = session.open("a.pdf", None, std::sync::Arc::new(pdf.to_vec()), None).expect("opens");
+        let mut prefs = CommentPrefs::default();
+        "Ann".clone_into(&mut prefs.author);
+        let note = |text: &str| {
+            Edit::AddAnnotation(halopdf_engine::NewAnnotation {
+                page: 0,
+                shape: Shape::Note { at: [20.0, 180.0], icon: NoteIcon::Comment },
+                style: Default::default(),
+                contents: text.into(),
+                author: "Ann".into(),
+            })
+        };
+        let texts = |threads: &Threads| threads.list.iter().map(|t| t.messages[0].text.clone()).collect::<Vec<_>>();
+        session.apply(id, note("first")).unwrap();
+        let mut threads = Threads::of(None, session.get(id).unwrap(), &prefs);
+        assert_eq!((texts(&threads), threads.choices.len()), (vec!["first".to_string()], 1));
+        // A mark no reading gives says whether these are the threads made before.
+        threads.list[0].resolved = true;
+        threads.mark_deletable(session.get(id).unwrap(), Some(threads.list[0].id));
+        assert!(threads.list[0].messages[0].deletable);
+        threads.mark_deletable(session.get(id).unwrap(), None);
+        assert!(!threads.list[0].messages[0].deletable, "only the lead card's messages say so");
+        let mut threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert!(threads.list[0].resolved, "nothing changed: kept");
+
+        session.apply(id, Edit::SetAnnotationContents { page: 0, index: 0, text: "changed".into() }).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert_eq!(texts(&threads), ["changed"]);
+        session.apply(id, note("second")).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert_eq!(threads.list.len(), 2);
+        assert_eq!(threads.choices.len(), 1, "both are of one type, author and colour");
+        session.undo(id).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert_eq!(texts(&threads), ["changed"]);
+
+        session.apply(id, Edit::MarkAnnotation { page: 0, index: 0, marked: true, author: "Bob".into() }).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert!(!threads.list[0].marked, "Bob's checkmark is not Ann's");
+        prefs.author = "Bob".into();
+        assert!(Threads::of(Some(threads), session.get(id).unwrap(), &prefs).list[0].marked);
     }
 
     #[test]

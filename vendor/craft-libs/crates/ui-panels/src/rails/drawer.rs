@@ -100,11 +100,6 @@ impl<T> ToolbarEdit<T> {
         ToolbarEdit::Add { tool, at }
     }
 
-    /// Take the tool `tool` off the toolbar.
-    pub fn remove(tool: T) -> Self {
-        ToolbarEdit::Remove { tool }
-    }
-
     /// Move the toolbar's tool `tool` to `at`.
     pub fn move_to(tool: T, at: DropAt) -> Self {
         ToolbarEdit::Move { tool, at }

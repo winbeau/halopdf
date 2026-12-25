@@ -14,13 +14,13 @@ mod surround;
 pub(crate) mod text_measure;
 mod tokens;
 
-pub use cache::{Accepted, accepted_variant};
+pub use cache::accepted_variant;
 pub use craft_behavior::{ControlMetrics, Insets, Metrics};
 #[doc(hidden)]
 pub use craft_theme::GroupValues;
 pub use craft_theme::LetterCase;
 pub use craft_theme::{FlagMask, Flags, Mix, Resolve, State, StateMix, Stateful, States, TokenGroup, Tokens, TypeRole, Variant};
-pub use craft_ui_macros::{ComponentStyle, TokenGroup};
+pub use craft_ui_macros::ComponentStyle;
 pub(crate) use cx::control_metrics;
 pub use cx::{GlyphRole, StyleCx, VariantParts};
 pub use key::{EnvKey, Ink, StyleKey};

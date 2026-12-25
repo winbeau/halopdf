@@ -20,7 +20,6 @@ pub(crate) mod stories;
 ///   shown. State the host owns (the open state of a `Section` bound with `open` or kept under `remember`) outlives
 ///   a change of target.
 /// - No target: the body is replaced by a centred notice, `empty` or "No properties", and the header shows the label.
-/// - The body can hold a `SectionStack` for sections the user reorders.
 /// - Padding: none of its own. An inspector is a dock body, docked or floating, and the dock group insets it.
 #[derive(crate::contract::Pattern)]
 pub struct Inspector<'a> {
@@ -72,20 +71,6 @@ impl<'a> Inspector<'a> {
     #[must_use]
     pub fn empty(mut self, message: impl Into<Label>) -> Self {
         self.empty = Some(message.into());
-        self
-    }
-
-    /// The action parts at the end of the header, in reading order.
-    #[must_use]
-    pub fn actions(mut self, actions: impl IntoIterator<Item = HeaderAction>) -> Self {
-        self.actions = actions.into_iter().collect();
-        self
-    }
-
-    /// The rows of the menu the Menu action opens.
-    #[must_use]
-    pub fn menu(mut self, rows: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
-        self.menu = Some(MenuRows::new(rows));
         self
     }
 

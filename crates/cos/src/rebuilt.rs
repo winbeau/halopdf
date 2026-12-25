@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use craft_pdf::cos::{Dict, Document, Lexer, ObjRef, Object, XrefEntry, is_whitespace, parse_indirect};
+use crate::{Dict, Document, Lexer, ObjRef, Object, XrefEntry, is_whitespace, parse_indirect};
 
 /// What [`settle`] did to a document.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

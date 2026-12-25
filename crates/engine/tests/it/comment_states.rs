@@ -27,7 +27,7 @@ trailer << /Root 1 0 R >>
 fn a_checkmark_on_a_reply_is_not_its_comments() {
     let mut s = Session::new();
     let id = s.open("checked.pdf", None, Arc::new(CHECKED.to_vec()), None).unwrap();
-    let all: Vec<Annotation> = s.get(id).unwrap().info.annotations.clone();
+    let all: Vec<Annotation> = s.get(id).unwrap().info.annotations.to_vec();
     let comments: Vec<&Annotation> = all.iter().filter(|c| c.is_comment()).collect();
     assert_eq!(comments.len(), 1, "{comments:?}");
     let comment = comments[0];

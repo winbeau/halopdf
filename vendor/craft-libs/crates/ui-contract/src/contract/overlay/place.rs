@@ -220,11 +220,4 @@ impl SizeLimits {
     pub fn clamp(self, size: Vec2) -> Vec2 {
         size.min(self.max.unwrap_or(Vec2::INFINITY)).max(self.min)
     }
-
-    /// Whether every value is finite and non-negative, the maximum is no less than the minimum and no value is
-    /// above [`Self::BOUND`].
-    pub fn valid(self) -> bool {
-        let within = |size: Vec2| size.is_finite() && size.x >= 0.0 && size.y >= 0.0 && size.x <= Self::BOUND && size.y <= Self::BOUND;
-        within(self.min) && self.max.is_none_or(|max| within(max) && max.x >= self.min.x && max.y >= self.min.y)
-    }
 }

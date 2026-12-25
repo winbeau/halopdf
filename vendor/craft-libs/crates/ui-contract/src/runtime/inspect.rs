@@ -96,12 +96,6 @@ pub(crate) fn canvas_control(ctx: &Context, type_name: &'static str) {
     });
 }
 
-/// The canvas-control types that have shown on the context.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "read by trials and the debug inspector"))]
-pub(crate) fn canvas_controls(ctx: &Context) -> Vec<&'static str> {
-    pass_state::with::<Log, _>(ctx, |log| log.canvas_controls.clone())
-}
-
 /// What a node says, as step 16 reported it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -144,14 +138,6 @@ pub struct Element {
     pub stop: Option<usize>,
     /// The command bound to the control, when it has one.
     pub command: Option<CommandRef>,
-}
-
-impl Element {
-    /// The id of the access node the element stands for: the component's own id, or the sub-node of its part. A
-    /// member of a collection's run is recorded as such a part of the collection.
-    pub fn node(&self) -> Id {
-        self.part.map_or(self.id, |part| crate::runtime::access::sub_node_id(self.id, part))
-    }
 }
 
 /// A hit area the sensing core registered for a component of the region.
@@ -207,19 +193,6 @@ impl Recorded {
         let element = self.elements.get(index)?;
         let hit = self.hits.iter().find(|hit| hit.owner == element.id && hit.part == element.part);
         Some(hit.map_or(element.rect, |hit| hit.rect))
-    }
-
-    /// The stop rect of the element at `index` (as [`Recorded::stop_rect`]) mapped into the layer `target`.
-    ///
-    /// A region on another layer than its reader (a title bar's toolbar read from the ribbon's layer) has rects in
-    /// its own layer's points; this maps them through the screen, so the reader never composes transforms itself.
-    pub fn rect_in(&self, ctx: &Context, index: usize, target: areas::LayerKey) -> Option<Rect> {
-        let rect = self.stop_rect(index)?;
-        if target == self.layer {
-            return Some(rect);
-        }
-        let to_target = areas::layer_to_screen(ctx, target).inverse() * areas::layer_to_screen(ctx, self.layer);
-        Some(to_target * rect)
     }
 }
 

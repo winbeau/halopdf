@@ -694,11 +694,6 @@ impl<K: TextureKey> TextureStore<K> {
             }
         })
     }
-
-    /// The options the store was made with.
-    pub fn options(&self) -> TextureStoreOptions {
-        self.options
-    }
 }
 
 fn byte_size(size: PixelSize) -> usize {

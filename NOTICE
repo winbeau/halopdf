@@ -50,7 +50,9 @@ list (author, source, license) is in ATTRIBUTION.md.
 - The crates of craft-libs that save files and read and write pictures, colour profiles, stream filters and signatures,
   under the same terms: taken into crates/atomic, docpath, jpeg, tiff, metadata, image-codecs, stream-codecs, cms and
   pkcs7. Before craft-libs, atomic, image-codecs and cms were part of PhotoCraft, as was the JPEG decoder, which is by
-  Michael Higgins (Higgs32584); tiff and metadata were part of LightCraft, and pkcs7 of PdfCraft.
+  Michael Higgins (Higgs32584); tiff and metadata were part of LightCraft, and pkcs7 of PdfCraft. So were the object layer,
+  encryption, filters, content streams and font encodings that craft-pdf held, now in crates/cos, crypt, filters, content
+  and fonts/src/standard; crates/render/src/reader.rs and page_raster.rs are craft-pdf's as well.
   crates/image-codecs writes JPEG with jpeg-encoder 0.6.1 (via crates.io), (MIT OR Apache-2.0) AND IJG: this software is
   based in part on the work of the Independent JPEG Group. See crates/image-codecs/NOTICE and licenses/jpeg-encoder-0.6.1.
   crates/cms/profiles holds two CMYK profiles made by that crate, CC0-1.0. craft-coated-fogra39.icc is fitted to the

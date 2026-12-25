@@ -169,13 +169,6 @@ impl FooterAction {
         self
     }
 
-    /// The hint [`FooterOutput::drop_hint`] reports while an accepted drag is over the action.
-    #[must_use]
-    pub fn drop_hint(mut self, hint: impl Into<Label>) -> Self {
-        self.drop_hint = Some(hint.into());
-        self
-    }
-
     /// Lets drags carrying a `P` that `accepts` takes drop on the action. The action shows the drop outline while
     /// such a drag is over it, and the drop comes back in [`FooterOutput::dropped`]. `accepts` may capture: a caller
     /// checks that the drag comes from its own list.

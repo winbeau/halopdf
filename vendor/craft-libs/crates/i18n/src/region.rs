@@ -87,13 +87,6 @@ impl Region {
         }
     }
 
-    /// The region for an app's saved region setting: `""` or `auto` (any case) is
-    /// [`Region::system`], anything else a locale tag for [`Region::from_tag`].
-    pub fn from_setting(setting: &str) -> Region {
-        let setting = setting.trim();
-        if setting.is_empty() || setting.eq_ignore_ascii_case("auto") { Region::system() } else { Region::from_tag(setting) }
-    }
-
     /// The system's region, read once, then cached:
     ///
     /// - Windows: the regional format and its customised separators, measurement system, paper

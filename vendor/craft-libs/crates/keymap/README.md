@@ -11,13 +11,10 @@ supplies its command catalog, its file-format readers and its UI.
   the command catalog (ids, labels, menu paths, defaults), the readers for other applications'
   files, file dialogs and running the commands.
 - Never crashes: no panics, no `unsafe`. Loading settings never fails; what cannot be used is
-  kept or reported (`Keymap::problems`, the import report).
-- Hostile input is capped: commands, bindings per command, text lengths, import entries, keys,
-  path segments and fuzzy suggestions (the `MAX_*` constants). What is cut is counted.
-- Reserved chords are opt-in. A keymap reserves no chord unless the app passes a list to
-  `Keymap::with_reserved`, e.g. `reserved::system(platform)` for the operating system's window
-  switching and closing chords. A reserved chord cannot be assigned or bound.
-- Dependencies: `serde`, `serde_json` and `roxmltree`; `craft-i18n` and `craft-host`; `egui` with the
+  kept or reported (`Keymap::problems`).
+- Hostile input is capped: commands, bindings per command, text lengths and
+  keys (the `MAX_*` constants). What is cut is counted.
+- Dependencies: `serde` and `serde_json`; `craft-i18n` and `craft-host`; `egui` with the
   `egui` feature.
 
 ## A catalog and dispatch
@@ -76,8 +73,6 @@ macOS it folds into `cmd` (`Chord::effective`).
   double press.
 - `Chord::parse` also reads common aliases (`⇧⌘Z`, `opt+left`, `Ctrl+Cmd+M`).
 - `Chord::display(Platform)` gives `⇧⌘Z` on macOS and `Ctrl+Shift+Z` elsewhere.
-- `chord::foreign::read_foreign` reads key text written by other applications (Windows or Mac
-  modifier names, numeric keypad keys).
 
 ## Keyboard layouts
 
@@ -214,9 +209,6 @@ store.update(|p| p.shortcut_sets = sets.clone());
   overrides that are neither a list nor a map, sets past `MAX_SETS`, and a `version` newer than
   this crate writes. The app shows them before the next save writes the sets without them.
   Stored `Profiles` carry `version = 1`; a file without it reads as version 1.
-- `import_plan(&plan, &keymap, name)` applies an import plan (see Importing a shortcut set) to a
-  copy of the keymap and keeps the result as a new set, so another application's set becomes one
-  the user can switch to and away from.
 
 ```rust
 use craft_keymap::{Overrides, Profiles};
@@ -232,79 +224,6 @@ let text = sets.export("Mine", &builtins).unwrap();
 assert_eq!(sets.import(&text, &builtins), Ok("Mine 2".into()));
 assert_eq!(sets.active_overrides(&builtins), sets.get("Mine", &builtins).unwrap());
 ```
-
-## Importing a shortcut set
-
-The app's reader turns a file (an InDesign Show Set, an Illustrator `.kys`) into an
-[`import::ForeignSet`](src/import.rs): entries with a menu, a path and keys read by
-`ForeignKey::read`. The reader builds it with `ForeignSet::new(entries)`, `with_name` and
-`with_truncated`; the struct is `#[non_exhaustive]`, so struct literals outside the crate do not
-compile. `import::plan` matches each entry to one command and changes nothing;
-`ImportPlan::apply` applies the plan and returns an `ImportReport` (serde, camelCase). Report
-rows carry the entry's `item` (its path) and `line`.
-
-```rust
-use craft_keymap::{Binding, CommandDef, ContextRule, Flavor, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, Keymap, Platform};
-use craft_keymap::{Scope, Scopes, plan};
-
-let save = CommandDef::new("file.save", "Save", Scope::app())
-    .with_path(vec!["File".into(), "Save".into()])
-    .with_default(Binding::parse("Cmd+S").unwrap());
-let mut keymap = Keymap::new(vec![save], Scopes::new(), Platform::Windows);
-
-let read = |text: &str| ForeignKey::read(Some("Default"), text, Flavor::Windows);
-let set = ForeignSet::new(vec![
-    ForeignEntry::new(Some("File"), ["Save"]).with_key(read("Ctrl+Alt+S")).at_line(12),
-    ForeignEntry::new(Some("File"), ["Frobnicate"]).with_key(read("Ctrl+F")).at_line(13),
-])
-.with_name("My Set");
-let options = ImportOptions { contexts: vec![("Default".into(), ContextRule::Home)], ..ImportOptions::default() };
-let planned = plan(&set, &keymap, &options);
-// A review UI can show planned.commands and planned.report here.
-let report = planned.apply(&mut keymap);
-assert_eq!(report.changed[0].to, ["Cmd+Alt+S"]);
-assert_eq!((report.unmatched[0].item.as_str(), report.unmatched[0].line), ("File > Frobnicate", Some(13)));
-```
-
-- Matching, most specific first, each step needing exactly one command: the user's remembered
-  answers, the full menu path, the joined submenu segments as a label or alias in that menu, the
-  label in that menu, the joined segments as a label or alias anywhere, the label anywhere. An
-  entry with no menu and several segments matches only by its full path, unless the reader marks
-  it `in_panel_menu()`. Tool entries match only tools.
-- Names are compared after `import::normalize_label`: case, `…`, `...`, `&`, colons and extra
-  spaces aside, so the alias `Preferences: General…` matches `Edit > Preferences > General...`.
-  Aliases (`CommandDef::with_alias`) count wherever labels do, and import paths
-  (`CommandDef::with_import_path`, such as `["Tools", label]` for a tool) wherever menu paths do;
-  the dialog makes no areas or groups from import paths.
-- Panel menus: sources list panel-menu items with the panel's name in front (InDesign's Panel
-  Menus area writes `Character: All Caps`; Illustrator and Photoshop sets have similar areas).
-  The reader splits the name into segments and marks the entry `ForeignEntry::in_panel_menu()`.
-  Such an entry also matches a catalog path that ends with its segments (with the command's
-  label or the path's last segment last), and its last segment alone as a label. The last
-  segment alone counts only when the first segment, the panel, is a segment of some catalog
-  path, so `History: New Document` matches nothing in an app without a History panel. An entry
-  without keys that matched only these ways leaves the command's shortcuts alone and is listed
-  in `matched_without_change` (reason `PanelMenu`).
-- Show/Hide: a source often lists one toggle as two items, `Show Rulers` and `Hide Rulers`. Names
-  are matched as written first. When no step finds a command, the steps run again on commands
-  marked `CommandDef::toggle()`, with a leading `Show `, `Hide ` or `Show/Hide ` dropped from the
-  entry's label and from the command's label, aliases and path labels. A command not marked as a
-  toggle never matches through a dropped prefix, so `Hide Conveyor` does not match `Conveyor`.
-- `ImportOptions.contexts` says what each source context becomes (home scope, another scope, the
-  home scope only without a home entry, or skipped).
-- The set wins: a chord it gives to a command is taken from commands outside it (except twins
-  sharing it as a default), a later entry takes a chord from an earlier one (as when the entries
-  are applied in file order; the earlier key is listed in `skipped`), and an entry without keys
-  can clear its command. It clears it only when no entry matched to the same command has keys,
-  whatever the order of the entries.
-- Keys read approximately (a numeric keypad key bound as the main key) are listed in
-  `approximated`.
-- With `ImportOptions.suggest`, unmatched entries get fuzzy candidates (`import::namematch`);
-  they are reported, never applied. Only the first 200 unmatched entries with keys get them, and
-  only the first 200 characters of a name are compared. Keys in `ContextRule::Skip` contexts do
-  not count: an unmatched entry with only such keys counts in `unmatched_without_shortcut`.
-- `truncated` counts what was cut at the caps (`MAX_IMPORT_ENTRIES` and the others), plus the
-  entries the app's reader dropped at its own limits, which it passes as `ForeignSet.truncated`.
 
 ## Editor
 

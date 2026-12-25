@@ -202,12 +202,6 @@ impl<'a> ParamRows<'a> {
         self
     }
 
-    /// The state of the Random button's sequence: each press reads it and writes the next.
-    pub fn seed(mut self, seed: Bind<'a, u64>) -> Self {
-        self.seed = Some(seed);
-        self
-    }
-
     /// The canvas (the canvas component's id) the eyedropper rows sample while the rows are inside a modal dialog: an
     /// armed eyedropper lets its press through the dialog's modal layer (`Sampler::pass_canvas_gesture`). The dialog
     /// body keeps the view usable itself with `Sampler::keep_view_open`.
@@ -256,7 +250,7 @@ impl<'a> ParamRows<'a> {
         let words = env.words::<ParamWords>();
         let units = env.units();
         let name: Arc<str> = label.as_str().into();
-        let mut pass = Pass::new(&words, &units, patterns, canvas);
+        let mut pass = Pass::new(&words, &units, patterns);
         pass.previews = preview_colors;
         pass.sliders = sliders;
         pass.document = document;
@@ -348,8 +342,6 @@ struct Pass<'p> {
     sampling: bool,
     /// The patterns a pattern row offers.
     patterns: Option<&'p PresetSource<'p, String>>,
-    /// The canvas a custom row can ask about.
-    canvas: Option<Id>,
     /// The colours shown in colour rows in place of their values (`ParamRows::preview_colors`).
     previews: &'p [(String, Srgba)],
     /// How range rows arrange their slider and number field (`ParamRows::sliders`).
@@ -424,7 +416,7 @@ impl Line<'_> {
 }
 
 impl<'p> Pass<'p> {
-    fn new(words: &'p ParamWords, units: &'p Units, patterns: Option<&'p PresetSource<'p, String>>, canvas: Option<Id>) -> Self {
+    fn new(words: &'p ParamWords, units: &'p Units, patterns: Option<&'p PresetSource<'p, String>>) -> Self {
         Pass {
             words,
             units,
@@ -440,7 +432,6 @@ impl<'p> Pass<'p> {
             action: None,
             sampling: false,
             patterns,
-            canvas,
             previews: &[],
             sliders: SliderFieldLayout::Inline,
             document: false,
@@ -1271,7 +1262,7 @@ impl<'p> Pass<'p> {
 
     fn custom(&mut self, ui: &mut Ui, line: &Line<'_>) {
         let ParamKind::Custom(row) = &line.param.kind else { return };
-        let mut context = CustomContext::new(line.name.clone(), self.canvas);
+        let mut context = CustomContext::new(line.name.clone());
         // In a document dialog a group under a heading of the same name shows no caption of its own, as a radio row's.
         let headed = self.document && self.heading.as_deref() == Some(plain(&line.name).as_str());
         let line = &Line { bare: line.bare || headed, name: line.name.clone(), ..*line };

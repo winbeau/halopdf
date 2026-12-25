@@ -125,13 +125,6 @@ impl Text {
         text
     }
 
-    /// Sets the text in italics: a value set apart from the words around it. The resolved label is what is set, so a
-    /// catalogue word shows in its own language.
-    pub fn italic(mut self) -> Self {
-        self.italic = true;
-        self
-    }
-
     fn doc(&self) -> DocText<'_> {
         let doc = DocText::new(&self.spans);
         if self.elide == Elide::Off { doc } else { doc.elide() }

@@ -5,4 +5,4 @@ mod guide;
 mod navigator_options;
 
 pub use guide::{Guide, GuideColor, GuideDrag, GuideKey, GuideLine};
-pub use navigator_options::{NavigatorOptions, NavigatorSettings, ProxyColor};
+pub use navigator_options::{NavigatorOptions, ProxyColor};

@@ -74,12 +74,6 @@ impl Dismiss {
         self.on_activate = on;
         self
     }
-
-    /// Closes after `seconds`.
-    pub const fn timeout(mut self, seconds: Option<f32>) -> Self {
-        self.timeout = seconds;
-        self
-    }
 }
 
 impl Default for Dismiss {
@@ -435,12 +429,6 @@ impl Overlay {
         self
     }
 
-    /// Sets whether the move band moves the OS window the layer is shown in, in place of the layer.
-    pub fn moves_window(mut self, on: bool) -> Overlay {
-        self.moves_window = on;
-        self
-    }
-
     /// The app moves the OS window from the move band ([`Overlay::moved_by_app`]).
     pub fn moved_by_app(mut self) -> Overlay {
         self.moved_by_app = true;
@@ -464,12 +452,6 @@ impl Overlay {
     /// Sets the dismissal rules.
     pub fn dismiss(mut self, dismiss: Dismiss) -> Overlay {
         self.dismiss = dismiss;
-        self
-    }
-
-    /// Sets the open and close motion.
-    pub fn motion(mut self, motion: MotionSpec) -> Overlay {
-        self.motion = motion;
         self
     }
 

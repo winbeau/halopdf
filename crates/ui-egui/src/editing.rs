@@ -188,9 +188,14 @@ fn form_edit_pages(
 ) -> (std::collections::BTreeSet<usize>, Vec<(String, usize)>) {
     let mut changed_pages = std::collections::BTreeSet::new();
     let mut unbaked = Vec::new();
+    // The first of a name, as a form with thousands of fields can't be searched for each of them.
+    let mut named: std::collections::HashMap<&str, &halopdf_engine::FormField> = std::collections::HashMap::with_capacity(before.len());
+    for old in before {
+        named.entry(old.name.as_str()).or_insert(old);
+    }
     for f in after {
         let pages = |field: &halopdf_engine::FormField| field.widgets.iter().filter_map(|w| w.page).collect::<Vec<_>>();
-        match before.iter().find(|old| old.name == f.name) {
+        match named.get(f.name.as_str()).copied() {
             Some(old) if old == f => {}
             Some(old) => {
                 changed_pages.extend(pages(f));
@@ -205,7 +210,8 @@ fn form_edit_pages(
             }
         }
     }
-    for old in before.iter().filter(|old| !after.iter().any(|f| f.name == old.name)) {
+    let kept: std::collections::HashSet<&str> = after.iter().map(|f| f.name.as_str()).collect();
+    for old in before.iter().filter(|old| !kept.contains(old.name.as_str())) {
         changed_pages.extend(old.widgets.iter().filter_map(|w| w.page));
     }
     (changed_pages, unbaked)
@@ -265,7 +271,7 @@ impl HaloPdfApp {
             _ => None,
         };
         let (form_before, page_count_before, had_xfa, signatures_before) = if let Some(d) = self.session.get(id) {
-            (Some(std::sync::Arc::clone(&d.form)), d.info.pages.len(), d.info.xfa.is_some(), Some(std::sync::Arc::clone(&d.signatures)))
+            (Some(d.form.clone()), d.info.pages.len(), d.info.xfa.is_some(), Some(std::sync::Arc::clone(&d.signatures)))
         } else {
             (None, 0, false, None)
         };

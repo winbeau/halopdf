@@ -560,7 +560,8 @@ fn row_entries<'t>(
         *page_counts.entry(page).or_default() += 1;
     }
     let mut shown_counts: BTreeMap<String, usize> = BTreeMap::new();
-    for thread in shown {
+    // A page's heading counts the page's threads instead.
+    for thread in shown.iter().filter(|thread| !by_page || thread.anchor.page().is_none()) {
         if let Some((title, _)) = heading_of(thread) {
             *shown_counts.entry(title).or_default() += 1;
         }
@@ -570,7 +571,16 @@ fn row_entries<'t>(
     let mut groups = 0;
     // The source lists the rows on show: a folded group keeps its heading and drops its cards.
     let mut folded = false;
+    // The page of the last thread: by page its neighbours have the same heading, which is made once for them all.
+    let mut last_page: Option<usize> = None;
     for &thread in shown {
+        if by_page && last_page.is_some() && thread.anchor.page() == last_page {
+            if !folded {
+                entries.push((CardKey::Thread(thread.id), RowEntry::Card { thread, depth: 1 }));
+            }
+            continue;
+        }
+        last_page = thread.anchor.page();
         let heading = if grouped { heading_of(thread) } else { None };
         let depth = usize::from(heading.is_some());
         if heading.is_none() {
@@ -854,5 +864,55 @@ fn apply_menu<H: Value>(
                 *host = Some((id, index, value.clone()));
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "screen-testing"))]
+pub(crate) mod tests {
+    use super::{CardKey, CommentSort, CommentThread, RowEntry, ThreadId, row_entries};
+    use crate::CommentAnchor;
+    use craft_ui::testing::trial;
+
+    /// By page, the cards are under their page's heading with the count of all its threads, a folded page shows its
+    /// heading alone, a thread on no page has none, and the heading of neighbours on one page is made once.
+    #[trial]
+    fn rows_by_page_make_each_heading_once() {
+        let thread = |id: u64, page: Option<usize>| CommentThread {
+            id: ThreadId(id),
+            anchor: page.map_or(CommentAnchor::Canvas { at: [0.0, 0.0], node: None }, |page| CommentAnchor::Page { page, at: [0.0, 0.0] }),
+            kind: None,
+            color: None,
+            messages: Vec::new(),
+            statuses: Vec::new(),
+            reply_statuses: Vec::new(),
+            marked: false,
+            locked: false,
+            resolved: false,
+        };
+        let pages = [Some(0), Some(0), Some(0), Some(1), Some(1), None, Some(1), Some(2)];
+        let threads: Vec<CommentThread> = (0u64..).zip(pages).map(|(id, page)| thread(id, page)).collect();
+        // The second is filtered out.
+        let shown: Vec<&CommentThread> = threads.iter().filter(|thread| thread.id != ThreadId(1)).collect();
+        let made = std::cell::Cell::new(0);
+        let heading = |thread: &CommentThread| {
+            made.set(made.get() + 1);
+            thread.anchor.page().map(|page| (format!("Page {page}"), Some(page)))
+        };
+        let rows = |collapsed: &[usize]| -> Vec<String> {
+            row_entries(&threads, &shown, CommentSort::Page, collapsed, &heading, &|n| n.to_string())
+                .into_iter()
+                .map(|(key, row)| match row {
+                    RowEntry::Group { title, count, open, .. } => format!("{title}: {count}{}", if open { "" } else { ", folded" }),
+                    RowEntry::Card { thread, depth } => {
+                        assert_eq!(key, CardKey::Thread(thread.id));
+                        format!("{} at {depth}", thread.id.0)
+                    }
+                })
+                .collect()
+        };
+        assert_eq!(rows(&[]), ["Page 0: 3", "0 at 1", "2 at 1", "Page 1: 3", "3 at 1", "4 at 1", "5 at 0", "6 at 1", "Page 2: 1", "7 at 1"]);
+        // One for each run of neighbours, and two for the thread on no page: its heading is asked for to count it.
+        assert_eq!(made.get(), 6);
+        assert_eq!(rows(&[0, 2]), ["Page 0: 3, folded", "Page 1: 3", "3 at 1", "4 at 1", "5 at 0", "6 at 1", "Page 2: 1, folded"]);
     }
 }

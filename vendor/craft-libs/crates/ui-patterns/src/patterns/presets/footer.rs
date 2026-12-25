@@ -102,13 +102,6 @@ impl<'a> PresetFooterOptions<'a> {
         self
     }
 
-    /// The host's own controls before the slider (a "Current Tool Only" check box). The footer runs it each time its
-    /// region runs.
-    pub fn leading(mut self, add: impl Fn(&mut Ui) + 'a) -> Self {
-        self.leading = Some(Arc::new(add));
-        self
-    }
-
     /// Whether Delete can be clicked, which is when something is selected (default yes).
     pub fn can_delete(mut self, can_delete: bool) -> Self {
         self.can_delete = can_delete;

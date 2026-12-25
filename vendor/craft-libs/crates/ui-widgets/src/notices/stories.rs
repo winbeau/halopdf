@@ -1,9 +1,6 @@
 //! Stories of the notices family.
 
-use super::{
-    Notice, NoticeAction, NoticeCenter, NoticeIcon, NoticeLayout, PostedNotice, SaveResult, SettingsLoad, SettingsNoticeState, SettingsNotices,
-    ToastStack,
-};
+use super::{Notice, NoticeAction, NoticeCenter, NoticeIcon, NoticeLayout, PostedNotice, ToastStack};
 use crate::buttons::Button;
 use crate::contract::{Politeness, Show as _, clicked};
 use crate::display::{Shade, Text};
@@ -89,17 +86,6 @@ fn notice_brand(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
         .content(Text::new("No recent files").shade(Shade::Muted), |_| {})
         .show(ui)
         .into()
-}
-
-#[story(SettingsNotices, covers = [], drive = Drive::Never)]
-fn settings_notices(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let mut state = SettingsNoticeState::new();
-    state.loaded(ui.ctx(), &SettingsLoad::new().reset(vec!["interface.uiScale".to_owned(), "tools.brushSize".to_owned()]));
-    for _ in 0..3 {
-        state.ticked(ui.ctx(), &SaveResult::Failed("disk full".to_owned()));
-    }
-    SettingsNotices::new(&state).app("Studio").show(ui);
-    Text::new("Preferences").show(ui).into()
 }
 
 /// Three notices in the bottom corner of the story's stage: a neutral one, a warning with Don't Show Again and an

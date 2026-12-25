@@ -40,13 +40,6 @@ impl StoryButton {
     pub const fn new(label: &'static str) -> Self {
         StoryButton { label, enabled: true }
     }
-
-    /// The same button, enabled only when `on`.
-    #[must_use]
-    pub const fn enabled(mut self, on: bool) -> Self {
-        self.enabled = on;
-        self
-    }
 }
 
 /// How a tool story's view shows its picture.
@@ -54,8 +47,6 @@ impl StoryButton {
 enum StoryZoom {
     /// The document point at the canvas's middle, at a percent ([`story_view`](super::canvas_story::story_view)).
     At(Point, f64),
-    /// The whole picture fits the canvas, centred.
-    Fit,
 }
 
 impl<'a> ToolStory<'a> {
@@ -66,29 +57,6 @@ impl<'a> ToolStory<'a> {
         ToolStory { label, picture, view: StoryZoom::At(centre, 100.0), turn: (0.0, false, 1.0), play: None, buttons: &[] }
     }
 
-    /// The same canvas with the document point `centre` at its middle at `percent`
-    /// ([`story_view`](super::canvas_story::story_view)).
-    #[must_use]
-    pub fn view(mut self, centre: Point, percent: f64) -> Self {
-        self.view = StoryZoom::At(centre, percent);
-        self
-    }
-
-    /// The same canvas with the whole picture fitted to it, centred.
-    #[must_use]
-    pub fn fit(mut self) -> Self {
-        self.view = StoryZoom::Fit;
-        self
-    }
-
-    /// The same canvas with its view turned `rotation` degrees clockwise, mirrored when `flip_x`, with the pixel
-    /// aspect `aspect`.
-    #[must_use]
-    pub fn turned(mut self, rotation: f64, flip_x: bool, aspect: f64) -> Self {
-        self.turn = (rotation, flip_x, aspect);
-        self
-    }
-
     /// The same canvas with a Play button under it that sends `script` to the tool as a hand would, through
     /// [`ToolHost::inject`].
     #[must_use]
@@ -97,24 +65,8 @@ impl<'a> ToolStory<'a> {
         self
     }
 
-    /// The same canvas with the story's own buttons in the row under it (an app's Apply, Undo); the one pressed
-    /// reaches `run` as [`ToolRun::pressed`].
-    #[must_use]
-    pub fn buttons(mut self, buttons: &'a [StoryButton]) -> Self {
-        self.buttons = buttons;
-        self
-    }
-
     fn view_of(&self, room: Rect, pixels_per_point: f32) -> CanvasView {
-        let size = self.picture.size();
-        let (width, height) = (f64::from(size.width.max(1)), f64::from(size.height.max(1)));
-        let (centre, percent) = match self.view {
-            StoryZoom::At(centre, percent) => (centre, percent),
-            StoryZoom::Fit => {
-                let points_per_pixel = (f64::from(room.width()) / width).min(f64::from(room.height()) / height);
-                (Point::new(width / 2.0, height / 2.0), points_per_pixel * f64::from(pixels_per_point) * 100.0)
-            }
-        };
+        let StoryZoom::At(centre, percent) = self.view;
         let mut view = super::canvas_story::story_view(room, pixels_per_point, centre, percent);
         (view.rotation, view.flip_x, view.aspect) = self.turn;
         view
@@ -179,12 +131,6 @@ impl ToolScript {
     pub fn release(mut self, at: Point, mods: Mods) -> Self {
         self.steps.push(ScriptStep::Up(at, mods));
         self
-    }
-
-    /// Adds a click at `at` with `mods` held.
-    #[must_use]
-    pub fn click(self, at: Point, mods: Mods) -> Self {
-        self.press(PointerButton::Primary, at, mods).release(at, mods)
     }
 
     fn last_point(&self) -> Option<Point> {

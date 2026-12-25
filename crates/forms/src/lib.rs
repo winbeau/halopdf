@@ -37,17 +37,20 @@ pub use scripting::{
 };
 
 mod appearances;
+mod form;
 mod read;
 mod tab_order;
 mod values;
 mod xfa;
 
 pub use appearances::{
-    FieldAppearanceCache, declares_pdfa, need_appearances, undrawn_fields, with_appearances_of, with_field_appearances, with_field_appearances_cached,
+    FieldAppearanceCache, FormInputs, declares_pdfa, draw_missing_field_appearances, field_inputs, form_inputs, need_appearances, same_form_looks,
+    undrawn_fields, with_appearances_of, with_field_appearances, with_field_appearances_cached,
 };
+pub use form::{Form, PageWidget};
 pub(crate) use read::page_refs;
 pub use read::selected_options;
-pub use read::{Fields, acroform, adopted_page_fields, fields, fields_with_adopted, form_reads_on_this_thread};
+pub use read::{Fields, acroform, adopted_page_fields, fields, fields_with_adopted, form, form_reads_on_this_thread};
 #[cfg(test)]
 use read::{MAX_SCRIPT_BYTES, PageWalk, enumerate, form_reads_on_this_thread as form_reads};
 use read::{first_by_export, qualified_name, script, script_budget};
@@ -198,6 +201,47 @@ pub struct Field {
 }
 
 impl Field {
+    /// Whether this field is drawn as `other` is, as far as the fields say: they differ in nothing but where the page
+    /// order and the tab order have their widgets.
+    pub fn same_look(&self, other: &Self) -> bool {
+        let Self {
+            name,
+            obj,
+            kind,
+            value,
+            default,
+            flags,
+            max_len,
+            options,
+            selected,
+            single_value_is_array,
+            da,
+            quadding,
+            tooltip,
+            widgets,
+            actions,
+            button,
+        } = self;
+        let placed = |w: &Widget, o: &Widget| o.page == w.page && o.tab == w.tab && o == w || *o == Widget { page: o.page, tab: o.tab, ..w.clone() };
+        *obj == other.obj
+            && *kind == other.kind
+            && *name == other.name
+            && *value == other.value
+            && *default == other.default
+            && *flags == other.flags
+            && *max_len == other.max_len
+            && *selected == other.selected
+            && *single_value_is_array == other.single_value_is_array
+            && *da == other.da
+            && *quadding == other.quadding
+            && *tooltip == other.tooltip
+            && *options == other.options
+            && *button == other.button
+            && *actions == other.actions
+            && widgets.len() == other.widgets.len()
+            && widgets.iter().zip(&other.widgets).all(|(w, o)| placed(w, o))
+    }
+
     pub fn has(&self, flag: u32) -> bool {
         self.flags & flag != 0
     }

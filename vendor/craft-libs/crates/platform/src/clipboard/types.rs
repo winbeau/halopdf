@@ -15,8 +15,6 @@ pub const MATHML: &str = "application/mathml+xml";
 pub const PNG: &str = "image/png";
 /// `image/svg+xml`.
 pub const SVG: &str = "image/svg+xml";
-/// `application/pdf`.
-pub const PDF: &str = "application/pdf";
 /// `text/uri-list`: copied files, one `file://` URI per line (CRLF line ends, RFC 2483).
 pub const URI_LIST: &str = "text/uri-list";
 /// Any bitmap the clipboard holds (`image/png`, `image/bmp`, a TIFF on macOS…). A read returns it
@@ -173,9 +171,6 @@ impl std::fmt::Display for ClipboardError {
 
 impl std::error::Error for ClipboardError {}
 
-/// "The clipboard can't be read here", for [`ClipboardError::Unavailable`] on paste.
-pub const CLIPBOARD_UNAVAILABLE: PlatformText =
-    PlatformText { id: "clipboard.unavailable", english: "The system clipboard can't be reached. Paste works with what was copied in this app." };
 /// A paste over [`ClipboardLimits`]; `{limit}` is the limit as a file size ("1 GB").
 pub const CLIPBOARD_TOO_LARGE: PlatformText =
     PlatformText { id: "clipboard.tooLarge", english: "What's on the clipboard is too large to paste (more than {limit})." };
@@ -187,9 +182,3 @@ pub const CLIPBOARD_BUSY: PlatformText = PlatformText { id: "clipboard.busy", en
 pub const CLIPBOARD_NO_FORMAT: PlatformText = PlatformText { id: "clipboard.noFormat", english: "none of the formats can be put on the clipboard" };
 /// [`ClipboardError::BadImage`] as the `{error}` of [`CLIPBOARD_FAILED`].
 pub const CLIPBOARD_BAD_IMAGE: PlatformText = PlatformText { id: "clipboard.badImage", english: "the image's pixels don't match its size" };
-/// Any other failure; `{error}` is the reason: [`ClipboardError::text`] looked up in the catalog,
-/// or the system's own text of [`ClipboardError::Other`].
-pub const CLIPBOARD_FAILED: PlatformText = PlatformText { id: "clipboard.failed", english: "Couldn't use the clipboard: {error}" };
-/// Every [`PlatformText`] of this module, for the missing-translation report ([`crate::texts`]).
-pub const TEXTS: &[PlatformText] =
-    &[CLIPBOARD_UNAVAILABLE, CLIPBOARD_TOO_LARGE, CLIPBOARD_UNREACHABLE, CLIPBOARD_BUSY, CLIPBOARD_NO_FORMAT, CLIPBOARD_BAD_IMAGE, CLIPBOARD_FAILED];

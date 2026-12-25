@@ -136,13 +136,6 @@ impl UnsavedChangesDialog {
         self
     }
 
-    /// A muted note under the question.
-    #[must_use]
-    pub fn note(mut self, note: impl Into<Label>) -> Self {
-        self.note = Some(note.into());
-        self
-    }
-
     /// An icon of the catalog beside the question.
     #[must_use]
     pub fn icon(mut self, icon: IconId) -> Self {

@@ -93,11 +93,6 @@ impl<'a> EditorSurrounding<'a> {
     pub const fn text(text: &'a str, cursor: usize, anchor: usize) -> Self {
         EditorSurrounding::Text { text, cursor, anchor }
     }
-
-    /// No text to report, at `revision` if the editor keeps one.
-    pub const fn unavailable(revision: Option<u64>) -> Self {
-        EditorSurrounding::Unavailable { revision }
-    }
 }
 
 #[derive(Clone)]

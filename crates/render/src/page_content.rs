@@ -5,7 +5,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, OnceLock};
 
-use craft_pdf::syntax::Pdf;
+use halopdf_syntax::Pdf;
 
 /// The pages of a file as the page view reads them ([`RenderPool::contents`]). To be used on another
 /// thread than the interface's: the first question waits for the file to be opened.

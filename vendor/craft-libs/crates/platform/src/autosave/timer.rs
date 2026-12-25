@@ -1,46 +1,7 @@
-//! The autosave timer and its interval choices.
+//! The autosave timer.
 
-use serde::Deserialize;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
-
-/// PhotoCraft's default interval, `fileHandling.autosaveMinutes = 10` (minimum 1).
-pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(10 * 60);
-
-/// The intervals Photoshop's File Handling page offers for "Automatically Save Recovery
-/// Information Every", in minutes; [`DEFAULT_INTERVAL`] is one of them. Apps offer them as a
-/// preferences row with `craft_ui::preferences::SettingRule::minutes(&INTERVAL_CHOICES_MINUTES)`
-/// and read the stored choice with [`interval_from_minutes`].
-pub const INTERVAL_CHOICES_MINUTES: [u32; 5] = [5, 10, 15, 30, 60];
-
-/// The interval for a stored choice ("10"); `None` when the text is not one of
-/// [`INTERVAL_CHOICES_MINUTES`].
-pub fn interval_from_minutes(text: &str) -> Option<Duration> {
-    let minutes: u32 = text.parse().ok()?;
-    INTERVAL_CHOICES_MINUTES.contains(&minutes).then(|| Duration::from_secs(u64::from(minutes) * 60))
-}
-
-/// The interval for a stored choice as a count; `None` when it is not one of
-/// [`INTERVAL_CHOICES_MINUTES`].
-pub fn interval_for_minutes(minutes: u32) -> Option<Duration> {
-    INTERVAL_CHOICES_MINUTES.contains(&minutes).then(|| Duration::from_secs(u64::from(minutes) * 60))
-}
-
-/// Reads the stored minutes as an integer, or as the text an older settings file holds ("10"),
-/// for a field with `#[serde(deserialize_with = "deserialize_minutes")]`; the preferences row
-/// writes integers.
-pub fn deserialize_minutes<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Stored {
-        Count(u32),
-        Text(String),
-    }
-    match Stored::deserialize(deserializer)? {
-        Stored::Count(minutes) => Ok(minutes),
-        Stored::Text(text) => text.trim().parse().map_err(serde::de::Error::custom),
-    }
-}
 
 /// The status text of a failed autosave (an error in the status bar; no notice, the next
 /// interval tries again). `{error}`: the write error. Catalog id `autosave.failed`.

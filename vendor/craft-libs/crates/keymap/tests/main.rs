@@ -2,7 +2,6 @@
 
 mod chord;
 mod editor;
-mod import;
 mod keymap;
 mod layout;
 mod profiles;

@@ -28,10 +28,8 @@
 //! `FireSource::Menu`. [`MenuBar::help_entries`] lists the bar's commands for the Help menu's search and the
 //! command palette.
 //!
-//! **Keymap.** For the native menu, [`apply_keymap`] sets the items' shortcuts from the app's
-//! [`craft_keymap::Keymap`], user overrides included, and makes toggle commands check items;
-//! [`apply_state`] sets enabled and checked per frame from an [`ItemState`] the app returns for
-//! each command. Both run on the app's bar, before the layout.
+//! **Keymap.** For the native menu, [`apply_state`] sets enabled and checked per frame from an [`ItemState`] the app
+//! returns for each command. It runs on the app's bar, before the layout.
 //!
 //! What the Mac layout does:
 //! - an **app menu** named after the app: About (the item tagged [`ItemRole::About`]), Settings
@@ -53,12 +51,6 @@
 //! **Alternates.** An [`Item`] or [`Row`] can carry an [`Alternate`]: while its modifiers are held
 //! as the row is clicked, the row runs the alternate's command, in the in-window bar and the native
 //! menu. Key equivalents are never swapped.
-//!
-//! **Customization.** [`Customization`] drops the rows the user hid and tints the ones they
-//! coloured, before [`from_items`].
-//!
-//! **Appearance.** [`ThemeMenu`] builds the Appearance submenu and the quick favourites rows, as
-//! [`LanguageMenu`] does for languages.
 //!
 //! The labels the layout writes itself are English unless the app passes its translations in
 //! [`LayoutOptions::label`].
@@ -96,13 +88,8 @@
 
 pub mod bar;
 pub mod context;
-mod customize;
-mod documents;
 mod driver;
-mod help;
 mod keymap;
-pub(crate) mod keytips;
-mod language;
 mod layout;
 mod modal;
 mod model;
@@ -114,26 +101,16 @@ pub mod mac;
 pub mod ribbon;
 pub mod shortcuts;
 
-pub use bar::{MenuBarOutput, MenuBarUi};
+pub use bar::MenuBarUi;
 pub use craft_keymap::{Chord, CommandRef};
-pub use customize::Customization;
-pub use documents::DOCUMENT_COMMAND_PREFIX;
-pub use driver::{Backend, ClipboardKeys, CommandHook, Dispatch, Event, Gate, NativeMenu};
-pub use help::{HelpCommand, HelpLabels, HelpLink, HelpMenu};
-pub use keymap::{ItemState, apply_keymap, apply_state};
-pub use keytips::{KeytipControl, Keytips, KeytipsOutput};
-pub use language::{LANGUAGE_COMMAND, LanguageChoice, LanguageLabels, LanguageMenu, LanguageRow};
-pub use layout::{Clash, Layout, LayoutOptions, Target, desktop_layout, layout, mac_layout, web_layout};
-pub use modal::{ModalRules, NAVIGATION_COMMANDS, PendingRule};
+pub use driver::{Backend, ClipboardKeys, Dispatch, Event, Gate, NativeMenu};
+pub use keymap::{ItemState, apply_state};
+pub use layout::{Layout, LayoutOptions, Target, layout, mac_layout};
 pub use model::{
-    Alternate, Builtin, Document, Item, ItemKind, ItemRole, Menu, MenuBar, MenuRole, Node, Platforms, Row, Standard, from_items, structure_key, tidy,
-    window_key,
+    Alternate, Builtin, Document, Item, ItemKind, ItemRole, Menu, MenuBar, MenuRole, Node, Row, from_items, structure_key, tidy, window_key,
 };
-pub use ribbon::{
-    Gallery, GalleryFace, GalleryItem, GalleryMore, GalleryOutput, GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonOutput,
-    RibbonRow, RibbonTab, plan,
-};
-pub use theme::{THEME_COMMAND, ThemeChoice, ThemeLabels, ThemeMenu, ThemeRow};
+pub use ribbon::{Gallery, GalleryFace, GalleryItem, GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab, plan};
+pub use theme::ThemeChoice;
 
 #[cfg(feature = "screen-testing")]
 /// The stories and words this crate registers, for the story tests.

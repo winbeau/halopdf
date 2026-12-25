@@ -31,12 +31,6 @@ impl ScrollSpan {
     pub const fn new(content: Range<f64>, visible: Range<f64>) -> ScrollSpan {
         ScrollSpan { content, visible, resize_ends: false }
     }
-
-    /// Lets the thumb ends change the visible length.
-    pub const fn resize_ends(mut self, on: bool) -> ScrollSpan {
-        self.resize_ends = on;
-        self
-    }
 }
 
 /// The thumb of `span` on a track `track` points long: its start along the track and its length, at least

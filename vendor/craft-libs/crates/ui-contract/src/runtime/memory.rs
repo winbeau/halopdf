@@ -42,14 +42,6 @@ impl SaveKey {
         SaveKey(Cow::Borrowed(key))
     }
 
-    /// A key `crate_prefix.name` built at run time, for slots kept per item, such as a window for each open
-    /// document. The format is `new`'s; a malformed key panics.
-    pub fn named(key: impl Into<Arc<str>>) -> Self {
-        let key: Arc<str> = key.into();
-        check(&key);
-        SaveKey(Cow::Owned(String::from(&*key)))
-    }
-
     /// The key's text.
     pub fn as_str(&self) -> &str {
         &self.0
@@ -502,12 +494,6 @@ impl MemoryStage {
     #[doc(hidden)]
     pub fn ctx(&self) -> &Context {
         &self.ctx
-    }
-
-    /// A stage whose entries belong to `base`.
-    #[doc(hidden)]
-    pub fn open(ctx: &Context, base: Id) -> Self {
-        Self::open_owned(ctx, base, base)
     }
 
     /// A stage whose entries belong to `owner`: a popup body's stage belongs to the component that shows it.

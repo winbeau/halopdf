@@ -778,11 +778,6 @@ impl<F: Copy + 'static> Stateless<F> {
         const { assert!(size_of::<F>() == 0, "a Stateless callback captures nothing: pass a fn item or a capture-free closure") };
         Stateless(f)
     }
-
-    /// The callback.
-    pub fn get(&self) -> F {
-        self.0
-    }
 }
 
 impl<F> std::fmt::Debug for Stateless<F> {

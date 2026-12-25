@@ -73,13 +73,6 @@ impl Measure {
         Self { a, b, label: None }
     }
 
-    /// The same distance labelled `label`.
-    #[must_use]
-    pub fn labelled(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
     /// The label: the app's, else the distance in the unit of the axis the measure runs more along.
     fn text(&self, rulers: &CanvasRulers, numbers: &Units) -> String {
         if let Some(label) = &self.label {

@@ -19,8 +19,7 @@ use craft_window::system::WindowSystem;
 use egui::{Context, Id, Pos2, Rect, Vec2, ViewportId};
 use std::sync::{Arc, Mutex};
 
-pub use crate::runtime::egui::injected::{InjectedPointer, Released};
-pub use crate::runtime::egui::screenshot::{ScreenshotError, ScreenshotFacts, ScreenshotSlot};
+pub use crate::runtime::egui::injected::InjectedPointer;
 
 mod hit;
 mod host;
@@ -33,7 +32,7 @@ mod viewport;
 pub use hit::{CaptionRegions, HitSink, ResizeEdge, WindowHit};
 pub(crate) use hit::{hit_sink_installed, note_exclusive};
 use hit::{publish_regions, replay_caption_events};
-pub use host::{KeyEquivalent, WindowFacts, WindowHost};
+pub use host::{KeyEquivalent, WindowHost};
 pub(crate) use host::{clear_source_pointer, note_moved_pointer, note_source_pointer, system_pointer};
 #[cfg(windows)]
 #[doc(hidden)]
@@ -195,13 +194,6 @@ struct Geometry {
 
 fn shared<R>(ctx: &Context, f: impl FnOnce(&mut Shared) -> R) -> R {
     pass_state::with::<Shared, _>(ctx, f)
-}
-
-/// The opacity requests made since the last call: a trial's window action stream, as the platform applies them where
-/// no egui command shows them.
-#[cfg(feature = "testing")]
-pub(crate) fn take_sent(ctx: &Context) -> Vec<(ViewportId, WindowAction)> {
-    shared(ctx, |shared| std::mem::take(&mut shared.sent))
 }
 
 /// Whether the OS resizes `viewport`'s window from a frame of its own: it draws the frame (macOS `Inset`, a titled

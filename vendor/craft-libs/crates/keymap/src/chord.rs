@@ -10,8 +10,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::layout::Layout;
 use crate::parity::ReturnGlyph;
 
-pub mod foreign;
-
 /// The longest chord or trigger text [`Chord::parse`] and [`Trigger::parse`] accept, in bytes.
 pub const MAX_CHORD_TEXT: usize = 72;
 
@@ -619,11 +617,6 @@ impl Chord {
         }
     }
 
-    /// Canonical text, the same as `to_string()`: `Cmd+Ctrl+Alt+Shift+Key`.
-    pub fn portable(&self) -> String {
-        self.to_string()
-    }
-
     /// The chord as `platform` sees it: off macOS `ctrl` folds into `cmd`. Lookups and conflict
     /// checks compare effective chords.
     pub const fn effective(self, platform: Platform) -> Chord {
@@ -770,11 +763,6 @@ impl Trigger {
         }
     }
 
-    /// Canonical text, the same as `to_string()`.
-    pub fn portable(&self) -> String {
-        self.to_string()
-    }
-
     /// The trigger with its chord's modifiers as `platform` sees them ([`Mods::effective`]).
     pub const fn effective(self, platform: Platform) -> Trigger {
         Trigger { chord: self.chord.effective(platform), double: self.double }
@@ -783,12 +771,6 @@ impl Trigger {
     /// [`Chord::display`], twice with a space between for a double press.
     pub fn display(&self, platform: Platform) -> String {
         let one = self.chord.display(platform);
-        if self.double { format!("{one} {one}") } else { one }
-    }
-
-    /// [`Chord::display_for`], twice with a space between for a double press.
-    pub fn display_for(&self, platform: Platform, layout: &Layout) -> String {
-        let one = self.chord.display_for(platform, layout);
         if self.double { format!("{one} {one}") } else { one }
     }
 }

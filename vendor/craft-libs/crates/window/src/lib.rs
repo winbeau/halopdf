@@ -58,7 +58,6 @@
 //! connected monitors, and keeps the `window.json` store beside `config.toml` on desktop (memory on the web).
 #![warn(missing_docs)]
 
-pub mod capture;
 pub mod desktop;
 mod layout;
 mod list;
@@ -74,9 +73,7 @@ mod win32;
 
 pub mod restore;
 
-pub use list::{Closed, WindowId, WindowList};
 pub use lock_state::caps_lock;
-pub use menu::{Document, MenuEntry, WindowMenu};
 
 /// The environment-variable prefix an app overrides the frame with: `<PREFIX>_TITLEBAR`.
 ///
@@ -126,12 +123,6 @@ pub enum Frame {
 }
 
 impl Frame {
-    /// Whether the app should keep the OS/compositor decorations on (`true` for [`Frame::Desktop`]).
-    /// This is the value to pass to `egui::ViewportBuilder::with_decorations`.
-    pub fn decorations(&self) -> bool {
-        matches!(self, Frame::Desktop)
-    }
-
     /// The window-button layout when the app draws the frame, else `None`.
     pub fn layout(&self) -> Option<&Layout> {
         match self {
@@ -163,22 +154,6 @@ impl Choice {
             None if app_draws_frame() => Self { frame: Frame::App(Layout::from_desktop()), overridden: None },
             None => Self { frame: Frame::Desktop, overridden: None },
         }
-    }
-
-    /// The decided frame.
-    pub fn frame(&self) -> &Frame {
-        &self.frame
-    }
-
-    /// The decided frame, consumed.
-    pub fn into_frame(self) -> Frame {
-        self.frame
-    }
-
-    /// Whether `<PREFIX>_TITLEBAR` set the frame: `Some(true)` it forced the app's, `Some(false)`
-    /// the desktop's, `None` the platform decided.
-    pub fn overridden(&self) -> Option<bool> {
-        self.overridden
     }
 }
 
@@ -261,11 +236,6 @@ impl Layout {
         let left = side(left);
         let right = side(right);
         Self { left, right }
-    }
-
-    /// The layout with the two sides swapped, for right-to-left UIs.
-    pub fn mirrored(&self) -> Self {
-        Self { left: self.right.clone(), right: self.left.clone() }
     }
 
     /// Whether the layout has at least one button, so the window can be closed by mouse. A layout

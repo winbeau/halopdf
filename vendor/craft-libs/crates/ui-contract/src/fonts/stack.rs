@@ -4,9 +4,7 @@
 //! fallback order for every app, so a label or file name in any shipped script draws in every app:
 //!
 //! 1. the app's own faces for the family (UI face, semibold, mono), or egui's default faces for a
-//!    family the app has none for; with [`InterfaceFont::System`]
-//!    ([`UiFonts::interface_font`]), the OS's interface face goes ahead of them in the proportional
-//!    family, and in the [`SEMIBOLD`] family if the app has one;
+//!    family the app has none for;
 //! 2. craft-fonts faces for the UI language;
 //! 3. craft-fonts faces for every other script the app ships, so a Japanese interface still draws
 //!    Arabic file names;
@@ -31,11 +29,7 @@
 //! Apps keep their font files: their `build.rs` embeds craft-fonts' faces with `craft-fonts-build`
 //! as [`EmbeddedFace`]s or, for a web build, copies them beside the wasm and lists them as
 //! [`ServedFace`]s, which the stack orders the same way and fetches when they are needed (see
-//! [`UiFonts::served_faces`]). For the interface they take `Embed::subset_to(catalogs)`, which
-//! embeds or serves the CJK faces as craft-fonts' interface faces (`Noto Sans TC UI`, BIZ
-//! UDPGothic Regular), cut at build time to the characters the translation catalogs use. A
-//! character a cut face lacks, such as one in a file name, comes from the next face that has it:
-//! another region's interface face, then the installed system fonts. [`UiFonts::stack`] returns a
+//! [`UiFonts::served_faces`]). [`UiFonts::stack`] returns a
 //! [`Stack`] the app can still edit (add, replace and reorder faces) before [`Stack::install`].
 
 mod chain;
@@ -52,9 +46,8 @@ pub(super) use chain::{EM_SQUARE_SCRIPTS, covers, is_cjk};
 pub(crate) use install::{StackFacts, stack_facts};
 
 use super::FontRef;
-use super::coverage::script_sample;
 use super::faces::FaceList;
-use super::language::{I18nScripts, LanguageScripts};
+use super::language::LanguageScripts;
 use super::on_demand::{FontCandidates, OnDemandFonts, han_for_locale};
 use super::served::loader::FontFetcher;
 use super::system::ui_face;
@@ -106,22 +99,6 @@ impl Family {
     /// variable faces are set to this weight.
     pub fn weight(mut self, weight: u16) -> Self {
         self.weight = weight;
-        self
-    }
-
-    /// Put `script`'s faces first, e.g. `Family::named("arabic").script("Arab")` for the
-    /// right-to-left runs an app shapes itself.
-    pub fn script(mut self, script: &str) -> Self {
-        self.lead = Some(script.to_owned());
-        self
-    }
-
-    /// Lay the family out as egui's monospace one, e.g. `Family::named("mono").monospaced()` for
-    /// an app's own code face: its app face stays first in every UI language, a family without
-    /// app faces starts with egui's monospace faces, and craft-fonts' monospace face leads it.
-    pub fn monospaced(mut self) -> Self {
-        self.monospaced = true;
-        self.lead_role = Some(MONO_ROLE);
         self
     }
 }
@@ -243,14 +220,6 @@ impl<'a> UiFonts<'a> {
         self
     }
 
-    /// The scripts the app's own faces cover (default `Latn`, `Cyrl`, `Grek`). A UI language whose
-    /// main script isn't among them gets its craft face ahead of the app's faces, unless the
-    /// script fits a Latin row (Han, kana, Hangul).
-    pub fn app_scripts(mut self, scripts: &[&str]) -> Self {
-        self.app_scripts = scripts.iter().map(|s| (*s).to_owned()).collect();
-        self
-    }
-
     /// The craft-fonts faces this build embedded; may be empty. A face with the `mono` role
     /// leads Monospace and every family declared [`Family::monospaced`].
     pub fn craft_faces(mut self, faces: &[EmbeddedFace]) -> Self {
@@ -292,14 +261,6 @@ impl<'a> UiFonts<'a> {
         self
     }
 
-    /// Prefer the craft face of `family` for `script` (a face tag such as `Jpan`), ahead of other
-    /// faces for the same script and region. A family also names its interface face (`Noto Sans TC`
-    /// names `Noto Sans TC UI`). Earlier calls win over later ones.
-    pub fn prefer(mut self, script: &str, family: &str) -> Self {
-        self.prefer.push((script.to_owned(), family.to_owned()));
-        self
-    }
-
     /// A family to build beyond those the app faces name, or a different weight or lead script for
     /// one of them.
     pub fn family(mut self, family: Family) -> Self {
@@ -320,36 +281,9 @@ impl<'a> UiFonts<'a> {
         self
     }
 
-    /// The face the interface draws with: the app's own faces ([`InterfaceFont::Suite`], the
-    /// default), or the OS's ([`InterfaceFont::System`], see [`super::system_ui_face`]). The system
-    /// face's regular face goes ahead of the app's faces in the proportional family, and its
-    /// semibold face ahead of them in the [`SEMIBOLD`] family if the app has one; the rest of each
-    /// chain is the one [`InterfaceFont::Suite`] builds. The setting changes only the face: the
-    /// families and their weights stay the app's, and the monospace family keeps the app's faces.
-    /// Where no system face resolves (the web, no `system_fonts` feature), the app's faces stay
-    /// first.
-    ///
-    /// Building the stack doesn't wait for the index of installed fonts. Until the face resolves,
-    /// the chains hold [`super::SYSTEM_UI_REGULAR`] and [`super::SYSTEM_UI_SEMIBOLD`] without data,
-    /// which install skips, so the app's faces draw; [`Stack::install`] then installs the stack
-    /// again, with the face's data and any edits made to it, at the start of the first pass after
-    /// the face resolves. Checks and tests that need the face call [`super::system_ui_face`] first,
-    /// which waits.
-    pub fn interface_font(mut self, font: InterfaceFont) -> Self {
-        self.interface = font;
-        self
-    }
-
     /// Whether and how installed system fonts are used.
     pub fn system_fonts(mut self, system: SystemFonts) -> Self {
         self.system = system;
-        self
-    }
-
-    /// The provider to use for installed fonts instead of [`super::system_font_provider`] (with the
-    /// `system_fonts` feature, on desktop). It is wrapped in [`RegularWeight`](super::RegularWeight).
-    pub fn system_provider(mut self, provider: Arc<dyn FontProvider>) -> Self {
-        self.system_provider = Some(provider);
         self
     }
 
@@ -394,8 +328,6 @@ pub struct Stack {
     system: SystemFonts,
     system_provider: Option<Arc<dyn FontProvider>>,
     ui_language: String,
-    /// The scripts of the UI language and every offered language.
-    language_scripts: Vec<(String, Vec<String>)>,
     pub(in crate::fonts) weights: Vec<(FontRef, u16)>,
     /// The served faces in the chains, by name; their data is added as it arrives.
     pub(in crate::fonts) served: Vec<ServedFace>,
@@ -410,11 +342,6 @@ pub struct Stack {
 }
 
 impl Stack {
-    /// Each family's weight, for wrapping another provider in [`RegularWeight`](super::RegularWeight).
-    pub fn weights(&self) -> &[(FontRef, u16)] {
-        &self.weights
-    }
-
     /// The chain of `family`, if the stack has it.
     pub fn chain(&self, family: &FontRef) -> &[String] {
         self.chain_of(&family.family())
@@ -422,49 +349,6 @@ impl Stack {
 
     pub(in crate::fonts) fn chain_of(&self, family: &FontFamily) -> &[String] {
         self.definitions.families.get(family).map_or(&[], Vec::as_slice)
-    }
-
-    /// Insert a face into `family`'s chain at `index` (clamped), adding its data.
-    pub fn insert(&mut self, family: &FontRef, index: usize, name: &str, data: FontData) {
-        self.definitions.font_data.insert(name.to_owned(), Arc::new(data));
-        let chain = self.definitions.families.entry(family.family()).or_default();
-        chain.retain(|n| n != name);
-        chain.insert(index.min(chain.len()), name.to_owned());
-    }
-
-    /// Replace the data of the face called `name`, wherever it is used.
-    pub fn replace(&mut self, name: &str, data: FontData) {
-        if self.after_system.contains(name) {
-            self.after_system.insert(name, data.clone());
-        }
-        self.definitions.font_data.insert(name.to_owned(), Arc::new(data));
-    }
-
-    /// Remove the face called `name` from every chain, including those asked after the system
-    /// fonts.
-    pub fn remove(&mut self, name: &str) {
-        self.definitions.font_data.remove(name);
-        for chain in self.definitions.families.values_mut() {
-            chain.retain(|n| n != name);
-        }
-        self.after_system.remove(name);
-    }
-
-    /// Whether the proportional family can draw `language`'s scripts, e.g. to leave a language out
-    /// of the app's menu on a machine that can't show it. `with_system` also asks the system font
-    /// provider. The scripts come from the stack's [`LanguageScripts`] for the UI language and
-    /// [`UiFonts::languages`], and from craft-i18n for any other language. Each script is checked
-    /// with a few of its common letters. A served face counts for the scripts it is tagged with,
-    /// fetched or not, since it is fetched when text needs it.
-    pub fn covers_language(&self, language: &str, with_system: bool) -> bool {
-        let scripts = match self.language_scripts.iter().find(|(l, _)| l == language) {
-            Some((_, scripts)) => scripts.clone(),
-            None => chain::expand(&I18nScripts.scripts(language)),
-        };
-        let mut probe = self.probe(with_system);
-        let proportional = FontRef::proportional();
-        let served = |script: &str| self.served.iter().any(|face| chain::covers(face.scripts, script));
-        scripts.iter().filter(|s| !served(s)).filter_map(|s| script_sample(s)).flat_map(str::chars).all(|c| probe.has(&proportional, c))
     }
 
     /// The stack as one set of definitions, without providers: each family's chain followed by the

@@ -3857,8 +3857,8 @@ fn collection_page(collection: (&str, &str), encoding: &str, descendant: &str, t
     let (registry, ordering) = collection;
     let mut doc = Builder::new("1.7");
     let (key, program): (&str, Vec<u8>) = if descendant == "CIDFontType0" {
-        let (data, _) = (InterpreterSettings::default().font_resolver)(&craft_pdf::interpret::font::FontQuery::Standard(
-            craft_pdf::interpret::font::StandardFont::Courier,
+        let (data, _) = (InterpreterSettings::default().font_resolver)(&halopdf_interpret::font::FontQuery::Standard(
+            halopdf_interpret::font::StandardFont::Courier,
         ))
         .expect("bundled Courier stand-in font");
         ("FontFile3", (*data).as_ref().to_vec())

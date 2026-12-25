@@ -183,13 +183,6 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> List<'a, K> {
         self
     }
 
-    /// Takes the drops of `kind` from drags that did not start in the list; kinds given earlier come first.
-    #[must_use]
-    pub fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
-        self.drops.push(kind);
-        self
-    }
-
     /// While exactly `mods` are held, the line between two adjacent rows that `test` gives a cursor for is a target of
     /// its own: the band around it shows the cursor and a click there reports `CollectionEvent::EdgePressed` with the
     /// rows above and below, picking neither (Photoshop's Alt-click between two layers clips the upper one). A toggle

@@ -90,11 +90,6 @@ impl WordRows {
     pub fn text(&self, word: Word) -> Option<&str> {
         self.0.iter().rev().find(|(row, _)| *row == word).map(|(_, text)| text.as_str())
     }
-
-    /// The rows in order.
-    pub fn iter(&self) -> impl Iterator<Item = (Word, &str)> {
-        self.0.iter().map(|(word, text)| (*word, text.as_str()))
-    }
 }
 
 /// The lookup of an app: its catalog in its language, or English.

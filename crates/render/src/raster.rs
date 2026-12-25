@@ -23,15 +23,15 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use work_queue::{ResultReceiver, WorkQueue};
 
-use craft_pdf::interpret::font::{FontData, FontQuery};
-use craft_pdf::interpret::halopdf_cmap::CidFamily;
-use craft_pdf::interpret::{ExtendedWarning, InterpreterSettings, InterpreterWarning};
-use craft_pdf::raster::{self as shared_raster, Options as RasterOptions, RenderCache};
-use craft_pdf::syntax::Pdf;
+use crate::page_raster::{self as shared_raster, Options as RasterOptions, RenderCache};
+use halopdf_interpret::font::{FontData, FontQuery};
+use halopdf_interpret::halopdf_cmap::CidFamily;
+use halopdf_interpret::{ExtendedWarning, InterpreterSettings, InterpreterWarning};
 #[cfg(test)]
 use halopdf_raster::vello_cpu::color::palette::css::WHITE;
 #[cfg(test)]
 use halopdf_raster::{RenderSettings, render_into};
+use halopdf_syntax::Pdf;
 
 use crate::{Pixels, ReadingColors};
 

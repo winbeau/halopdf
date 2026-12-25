@@ -108,8 +108,6 @@ pub struct MetadataTableOutput {
     pub checked: Vec<Checked>,
 }
 
-impl MetadataTableOutput {}
-
 impl Outcome for MetadataTableOutput {
     type Value = NoValue;
 

@@ -6,7 +6,7 @@ use crate::nav::NavShape;
 use crate::scroll::ScrollPos;
 use emath::{Pos2, Rect, Vec2};
 use std::collections::BTreeMap;
-use std::ops::{Range, RangeInclusive};
+use std::ops::Range;
 
 /// Item geometry in content units. Offsets are `f64`, so a sheet of a million rows places its last row
 /// exactly. Every rect and point the trait takes or returns is `f32` and relative to the viewport's top-left,
@@ -388,13 +388,6 @@ impl SpanLayout {
         }
     }
 
-    /// The columns with their widths, from the start edge.
-    #[must_use]
-    pub fn columns(mut self, columns: Vec<(ColumnKey, f32)>) -> Self {
-        ItemLayout::set_columns(&mut self, &columns);
-        self
-    }
-
     /// Rows that expand and collapse.
     #[must_use]
     pub fn tree(mut self) -> Self {
@@ -585,9 +578,6 @@ impl ItemLayout for TileLayout {
     }
 }
 
-/// The least and greatest zoom of a sheet (10 %…400 %).
-pub const SHEET_ZOOM: RangeInclusive<f32> = 0.1..=4.0;
-
 /// Rows of a sheet: one position per row, each split into the sheet's columns, over one [`LineIndex`] for the rows
 /// and one for the columns. A row or column has its own size at 100 %, and a size of `0.0` hides it. The first
 /// rows and columns can stay in view while the others scroll, and everything is multiplied by the zoom
@@ -630,30 +620,6 @@ impl SheetLayout {
     pub fn frozen(mut self, count: usize) -> Self {
         self.frozen_columns = line_of(count);
         self
-    }
-
-    /// The first `count` rows stay in view while the others scroll. Hidden rows among them take no room.
-    #[must_use]
-    pub fn frozen_rows(mut self, count: u32) -> Self {
-        self.frozen_rows = count;
-        self
-    }
-
-    /// Every row height and column width is multiplied by `zoom`, clamped to [`SHEET_ZOOM`].
-    #[must_use]
-    pub fn zoom(mut self, zoom: f32) -> Self {
-        self.zoom = zoom.max(*SHEET_ZOOM.start()).min(*SHEET_ZOOM.end());
-        self
-    }
-
-    /// The row extents at 100 %.
-    pub fn rows(&self) -> &LineIndex {
-        &self.rows
-    }
-
-    /// The column extents at 100 %.
-    pub fn columns(&self) -> &LineIndex {
-        &self.columns
     }
 
     fn zoom_factor(&self) -> f64 {

@@ -43,11 +43,6 @@ impl PropertyRow {
         PropertyRow::Field(Box::new(param))
     }
 
-    /// An empty row between two groups of rows.
-    pub fn space() -> Self {
-        PropertyRow::Space
-    }
-
     /// A heading.
     pub fn heading(label: impl Into<Label>) -> Self {
         PropertyRow::Heading(label.into())

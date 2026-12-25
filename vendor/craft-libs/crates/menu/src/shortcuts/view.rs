@@ -1,5 +1,5 @@
 //! The dialog body: the app's tabs, the set row, the header, the table and the detail pane side by side, the
-//! keyboard pane, the import review in place of them, and the bars under them.
+//! keyboard pane, and the bars under them.
 //!
 //! Focus order is the order the parts are shown: set row, Show, Filter, Search, the keyboard toggle, the table,
 //! the detail pane, the conflict bar, the footer.
@@ -32,7 +32,7 @@ use egui::Ui;
 use crate::shortcuts::rows::AreaId;
 use crate::shortcuts::state::{DialogState, Env};
 use crate::shortcuts::words::around_chord;
-use crate::shortcuts::{Layout, keyboard, review, sets};
+use crate::shortcuts::{Layout, keyboard, sets};
 
 /// The table's share of the width beside the detail pane.
 const TABLE_SHARE: f32 = 0.62;
@@ -65,20 +65,15 @@ pub(crate) fn body(ui: &mut Ui, cx: &mut BodyCx<'_>, env: &mut Env<'_>, state: &
         bars::show(ui, cx, env, state);
         return;
     }
-    if !env.options.editable && state.review.is_none() {
+    if !env.options.editable {
         reference(ui, cx, now, env, state);
         state.reveal = false;
         return;
     }
     sets::show(ui, env, state);
-    let browsing = state.review.is_none();
-    Stack::new().enabled(browsing).show(ui, |ui, cx| header::show(ui, cx, now, env, state));
-    if !browsing {
-        Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, cx| review::show(ui, cx, env, state));
-    } else {
-        let idle = state.prompt.is_none();
-        Stack::new().fill().enabled(idle).show(ui, |ui, cx| middle(ui, cx, now, env, state));
-    }
+    Stack::new().show(ui, |ui, cx| header::show(ui, cx, now, env, state));
+    let idle = state.prompt.is_none();
+    Stack::new().fill().enabled(idle).show(ui, |ui, cx| middle(ui, cx, now, env, state));
     bars::show(ui, cx, env, state);
     // The request outlives every run of the table's body in this frame; the frame's last line spends it.
     state.reveal = false;

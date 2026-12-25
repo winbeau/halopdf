@@ -1,7 +1,7 @@
 //! halopdf-render — page rasterization and document inspection.
 //!
-//! **Bootstrap status (see ADR-0004):** rasterization uses the shared `craft-pdf` facade over `hayro`
-//! (halopdf-interpret + vello_cpu). Inspection reads objects lazily through the `cos` reader, which
+//! **Bootstrap status (see ADR-0004):** rasterization uses [`reader`] and [`page_raster`] over what was `hayro`
+//! (halopdf-interpret, halopdf-raster and vello_cpu). Inspection reads objects lazily through the `cos` reader, which
 //! also repairs damaged files. The renderer is replaced by `model` and the DisplayList design in
 //! M1–M2. The public API is what the engine and UI rely on, so the swap stays internal to this
 //! crate.
@@ -12,8 +12,10 @@ mod backend;
 mod inspect;
 mod link_area;
 mod page_content;
+pub mod page_raster;
 mod pixels;
 mod raster;
+pub mod reader;
 mod reading;
 mod structure;
 mod system_font;
@@ -23,10 +25,10 @@ pub mod text;
 pub mod transition;
 
 pub use inspect::{
-    Annotation, Attachment, AttachmentSource, DestView, DocInfo, Field, FieldKind, FontInfo, Layer, LayerItem, LayerOp, LayerRow, Link, LinkTarget,
-    MAX_GROUP_DEPTH, OutlineItem, PageInfo, PageTransition, Popup, Portfolio, PortfolioView, RemoteDestination, ReviewStates, TransitionStyle, Xfa,
-    attachment_data, check_pages, fill_group_text, group_primaries, inspect, link_replies, looks_like_pdf, named_destination, pretty_date,
-    thread_tops,
+    Annotation, Annotations, Attachment, AttachmentSource, DestView, DocInfo, Field, FieldKind, FontInfo, Layer, LayerItem, LayerOp, LayerRow, Link,
+    LinkTarget, MAX_GROUP_DEPTH, OutlineItem, PageInfo, PageTransition, Popup, Portfolio, PortfolioView, RemoteDestination, ReviewStates,
+    TransitionStyle, Xfa, attachment_data, check_pages, fill_group_text, group_primaries, inspect, link_replies, looks_like_pdf, named_destination,
+    page_geometry, pretty_date, thread_tops,
 };
 pub use link_area::{MAX_LINK_QUADS, MAX_URI_BASE_BYTES, link_quads, quad_contains, resolve_uri};
 pub use page_content::{PageContents, content_weight};

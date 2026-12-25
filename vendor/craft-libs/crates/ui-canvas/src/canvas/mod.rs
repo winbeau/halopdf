@@ -10,8 +10,6 @@
 
 pub(crate) mod crop;
 // The full-window dialog family; `dialog` re-exports it.
-pub(crate) mod full_window;
-pub(crate) mod full_window_parts;
 mod march;
 mod readout;
 mod space;
@@ -22,43 +20,38 @@ pub(crate) mod testing;
 mod words;
 
 mod tool;
-mod tool_groups;
 mod tool_host;
 
-pub use crate::canvas_data::{Guide, GuideColor, GuideDrag, GuideKey, GuideLine, NavigatorOptions, NavigatorSettings, ProxyColor};
+pub use crate::canvas_data::{Guide, GuideColor, GuideDrag, GuideKey, GuideLine, NavigatorOptions, ProxyColor};
 pub use craft_behavior::{FRAME_STEP_MAX, frame_step};
-pub use crop::{CropApply, CropOutside, CropOverlay, CropOverlayOutput, CropScope, CropShield, CropStyle, ShieldColor, paint_outside};
+pub use crop::{CropApply, CropOutside, CropOverlay, CropScope, CropShield, paint_outside};
 pub(crate) use march::{MARCH_SECONDS, MARCH_TICK, march_shift};
-pub use readout::{ShowReadouts, hud, readout};
-pub use space::{CanvasSpace, RulerText, canvas_space, pixel_aligned, ruler_guide, with_canvas_space};
+pub use readout::{ShowReadouts, readout};
+pub use space::{CanvasSpace, RulerText, canvas_space, pixel_aligned, with_canvas_space};
 pub use words::CanvasWords;
 
 #[doc(hidden)]
 pub use tool::tool_probe;
-pub use tool::{CanvasTool, NoTool, ToolAccess, ToolAction, ToolAnchor, ToolClaims, ToolContext, ToolKey, ToolPointer, ToolRegion, ViewEase};
-pub use tool_groups::{PickStep, tool_pick};
-pub use tool_host::{ContextRequest, ContextSource, StandInKey, ToolHost, ToolHostResponse, ToolInput, ToolReadout, ViewPan, tool_pass};
+pub use tool::{CanvasTool, NoTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPointer, ToolRegion};
+pub use tool_host::{ContextRequest, ContextSource, StandInKey, ToolHost, ToolHostResponse, ToolInput, tool_pass};
 
 mod raster_source;
 pub use raster_source::{PixelRect, RasterSource};
 
 pub(crate) mod pasteboard;
 pub(crate) mod split;
-pub use pasteboard::{PageBorder, PageFrame, Pasteboard, PasteboardColor, PasteboardOutput, PasteboardStyle};
-pub use split::{PanePress, SplitAt, SplitLayout, SplitPane, SplitPaneAt, SplitStyle, SplitViews, SplitViewsOutput, TabDrop, TabDropTarget};
-pub use words::SplitWords;
+pub use pasteboard::{PageBorder, PageFrame, Pasteboard, PasteboardColor, PasteboardOutput};
+pub use split::{PanePress, SplitAt, SplitLayout, SplitViews, TabDrop, TabDropTarget};
 
 mod app_paint;
 pub(crate) mod raster;
 pub use app_paint::AppPaint;
-pub use raster::{DetailPlan, Extent, RasterDisplay, RasterDisplayOutput, RasterStyle, snap_to_texels};
+pub use raster::{DetailPlan, Extent, RasterDisplay};
 
 // l4d-space
-mod opacity_keys;
 mod snap;
-pub use opacity_keys::OpacityDigit;
 pub use rulers::{NUDGE, NUDGE_FAR};
-pub use snap::{GestureSnap, Snap, canvas_snap, snap_suspended, snap_tolerance};
+pub use snap::{GestureSnap, Snap, canvas_snap, snap_tolerance};
 pub(crate) use space::context_menu;
 pub use space::{BackgroundPress, BodyKeys, CanvasRulers, context_click};
 // End of l4d-space.
@@ -72,29 +65,21 @@ mod zoom_motion;
 
 pub use momentary::{Momentary, MomentaryCommands, MomentaryTool};
 pub use navigate::{
-    Autoscroll, FlickPan, MiddleAutoscrollFeel, MiddleButton, NavigateBar, NavigateBarOutput, NavigationOptions, PageKey, WheelAction, WheelInput,
-    WheelNavigation, WheelScheme, pan,
+    Autoscroll, MiddleAutoscrollFeel, MiddleButton, NavigationOptions, PageKey, WheelAction, WheelInput, WheelNavigation, WheelScheme, pan,
 };
-pub use rotate::{RotateView, RotateViewOutput, RotateViewStyle, ViewTurn};
+pub use rotate::ViewTurn;
 pub use tools::{HandTool, LayerBounds, RotateViewTool, ViewCommands, ViewRequest, ViewTarget, ZoomTool};
-pub use zoom_motion::{HoldZoom, ZoomAnimation, ZoomDrag, easing_view};
 
 pub(crate) mod rulers;
 pub(crate) mod scrollbars;
-pub use rulers::{
-    INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, RulerCommands, RulerMargins, RulerPart, RulerTick, Rulers, RulersOutput, StepLadder, TickRule,
-};
-pub use scrollbars::{CanvasScrollbars, CanvasScrollbarsOutput};
+pub use rulers::{INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, Rulers, RulersOutput, StepLadder, TickRule};
+pub use scrollbars::CanvasScrollbars;
 
 // canvas-navigator-a
 pub(crate) mod navigator;
-pub use navigator::{
-    Navigator, NavigatorCommands, NavigatorOutput, NavigatorPreview, NavigatorZoomRow, NavigatorZoomRowOutput, preview_rect, proxy_quad,
-    view_center_for, zoom_to_document_rect,
-};
+pub use navigator::{Navigator, NavigatorPreview, NavigatorZoomRow};
 // End of canvas-navigator-a.
 // l4e-navprev
-pub use navigator::NavigatorStyle;
 // End of l4e-navprev.
 // The Navigator panel pattern; `patterns::canvas` re-exports it.
 #[doc(hidden)]
@@ -385,14 +370,6 @@ impl<'a> Canvas<'a> {
     #[must_use]
     pub fn jumped(mut self) -> Self {
         self.ease = Some(Steer::Stop);
-        self
-    }
-
-    /// Leaves the view commands to the instance around the canvas that owns its view (a full-window dialog's): the
-    /// canvas is no instance of them, so the chords reach that instance while the canvas has the focus.
-    #[must_use]
-    pub(crate) fn outer_view_commands(mut self) -> Self {
-        self.props.command_scope = None;
         self
     }
 

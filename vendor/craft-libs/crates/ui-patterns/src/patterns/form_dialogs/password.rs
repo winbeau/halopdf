@@ -73,11 +73,6 @@ impl Secret {
     pub fn expose(&self) -> &str {
         &self.0
     }
-
-    /// True when no characters were typed.
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
 }
 
 impl fmt::Debug for Secret {
@@ -192,11 +187,6 @@ pub struct PasswordAnswer {
 }
 
 impl PasswordAnswer {
-    /// The tag the app gave the dialog, if it is a `T`.
-    pub fn tag<T: Any>(&self) -> Option<&T> {
-        self.tag.as_deref()?.downcast_ref()
-    }
-
     /// Takes the tag out; `None` when it isn't a `T` (it stays).
     pub fn take_tag<T: Any>(&mut self) -> Option<T> {
         match self.tag.take()?.downcast::<T>() {

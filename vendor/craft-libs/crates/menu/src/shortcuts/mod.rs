@@ -1,5 +1,5 @@
 //! The Keyboard Shortcuts dialog: a table of the catalog with recording, conflicts, undo, named
-//! sets, import review and a summary, over a [`Keymap`] and optionally [`Profiles`]. It edits the
+//! sets and a summary, over a [`Keymap`] and optionally [`Profiles`]. It edits the
 //! keymap in place, so menus show new keys at once, and Cancel puts everything back as it was when
 //! the dialog opened.
 //!
@@ -12,9 +12,6 @@
 //!    its own pattern.
 //! 3. Act on the [`ShortcutsOutput::outcome`] it returns, and drop the state when
 //!    [`DialogState::is_open`] turns false.
-//!
-//! Apps that import other applications' sets read each file into a
-//! [`ForeignSet`] and call [`ShortcutsDialog::review_import`].
 //!
 //! ```rust,ignore
 //! use craft_menu::shortcuts::{DialogState, Options, Outcome, ShortcutsDialog};
@@ -33,7 +30,6 @@
 //!         Some(Outcome::Import { formats, .. }) => self.pick_import_file(formats),
 //!         Some(Outcome::Export { name, json, .. }) => self.save_file(&name, json),
 //!         Some(Outcome::Summary { name, html, .. }) => self.show_summary(&name, html),
-//!         Some(Outcome::Remembered(answers)) => self.settings.import_answers.extend(answers),
 //!         _ => {}
 //!     }
 //!     if !state.is_open() {
@@ -50,10 +46,9 @@
 //! | `Ok` in [`Layout::CommandLists`] | Close: there is no Cancel, each edit is applied at once and reported as `Changed`, so closing keeps them. |
 //! | `Cancel` | Nothing to save: the keymap and the sets are as they were at open. When Cancel undid edits, `Changed` follows. |
 //! | `Changed` | Updates its menus, or saves at once if it saves live. It comes after each edit and after a Cancel that undid edits. When a pass also has another outcome, `Changed` comes on the next pass; `is_open()` stays true until it has. |
-//! | `Import { formats }` | Opens a file of one of the formats, then calls [`ShortcutsDialog::import_json`] (craft-keymap JSON, [`JSON_FORMAT`]) or reads it into a `ForeignSet` and calls [`ShortcutsDialog::review_import`]. |
+//! | `Import { formats }` | Opens a file of one of the formats, then calls [`ShortcutsDialog::import_json`] (craft-keymap JSON, [`JSON_FORMAT`]). |
 //! | `Export { name, json }`, `ExportAs { format, name, keymap }` | Writes the set where the user chooses (a download on the web). |
 //! | `Summary { name, html, text }` | Shows, saves or prints the summary. |
-//! | `Remembered(answers)` | Keeps the user's import answers for the next import (`ImportOptions::remembered`). |
 //!
 //! The crate never opens a file dialog or touches the file system. When the app's own step fails
 //! while the dialog is open (a file it cannot read), [`DialogState::show_error`] shows the
@@ -77,10 +72,9 @@
 //! lists (hidden entries keep their keys and still count in conflicts).
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 
 use craft_behavior::edit_history::Step;
-use craft_keymap::{Binding, Builtins, CommandDef, CommandRef, ForeignSet, ImportOptions, Keymap, ProfileError, Profiles, Trigger};
+use craft_keymap::{Binding, Builtins, CommandDef, Keymap, ProfileError, Profiles, Trigger};
 use craft_ui::contract::{Animate as _, Bind, NoValue, Pattern, SaveKey, ShowContainer as _};
 use craft_ui::dialog::{Dialog, DialogOutput};
 use craft_ui::runtime::commands::Commands as _;
@@ -102,12 +96,9 @@ macro_rules! fill {
     };
 }
 
-mod codec;
-mod import_offer;
 pub(crate) mod keyboard;
 mod pages;
 pub(crate) mod recorder;
-mod review;
 mod rows;
 mod sets;
 mod state;
@@ -117,11 +108,8 @@ pub mod summary;
 pub(crate) mod view;
 mod words;
 
-pub use codec::ChordCodec;
-pub use import_offer::{ImportOffer, ImportOfferWords, NoOffer, OfferAnswer, OfferRecord};
-pub use pages::{DialogSnapshot, DialogTab};
+pub use pages::DialogTab;
 pub use state::DialogState;
-pub use words::{ShortcutWords, kys_error_text, trigger_text};
 
 use state::Env;
 use words::Say;
@@ -139,7 +127,7 @@ pub enum Outcome {
     /// `Import` after the Save changes prompt, `Changed` follows on the next frame.
     Changed,
     /// The user asked to import: the app opens a file of one of these formats and calls
-    /// [`ShortcutsDialog::import_json`] or [`ShortcutsDialog::review_import`].
+    /// [`ShortcutsDialog::import_json`].
     #[non_exhaustive]
     Import {
         /// Ids of the formats the user may pick from.
@@ -173,8 +161,6 @@ pub enum Outcome {
         /// The summary as plain text.
         text: String,
     },
-    /// Import answers the user gave (item → command), for the app to keep for later imports.
-    Remembered(BTreeMap<String, CommandRef>),
 }
 
 /// What happens when a recorded chord is held by other commands.
@@ -230,13 +216,6 @@ impl FixedRow {
     pub fn new(group: impl Into<String>, label: impl Into<String>, keys: impl Into<String>) -> Self {
         FixedRow { group: group.into(), label: label.into(), keys: keys.into(), chord: None }
     }
-
-    /// The trigger of the row, so a catalog binding on it can be pointed out.
-    #[must_use]
-    pub fn chord(mut self, chord: Trigger) -> Self {
-        self.chord = Some(chord);
-        self
-    }
 }
 
 /// A file format an app reads or writes itself.
@@ -249,13 +228,6 @@ pub struct Format {
     pub label: &'static str,
     /// File extensions of the format, without the dot.
     pub extensions: &'static [&'static str],
-}
-
-impl Format {
-    /// A format with the id `id`, shown as `label`, in files with the extensions `extensions`.
-    pub const fn new(id: &'static str, label: &'static str, extensions: &'static [&'static str]) -> Self {
-        Format { id, label, extensions }
-    }
 }
 
 /// How the dialog arranges its body.
@@ -400,56 +372,6 @@ impl<'a> ShortcutsDialog<'a> {
         self
     }
 
-    /// Sets the value `field` names in `state`, as the user editing that control would
-    /// (`search`, `area`, `command`, `pressed`; `assign` true presses Assign; `remove` takes the text
-    /// of one of the command's keys, as [`DialogSnapshot::keys`] reports it), for automation. It builds the words `Env` that `DialogState::set_field` needs. `Err` says why
-    /// the field was refused.
-    pub fn set_json_field(self, ui: &Ui, state: &mut DialogState, field: &str, value: &serde_json::Value) -> Result<(), String> {
-        use craft_ui::dialog::FieldRefusal;
-        let rejects = || FieldRefusal::Rejects(value).message(field);
-        let inactive = || FieldRefusal::Inactive.message(field);
-        self.with_env(&Say::of(ui), |env| -> Result<(), String> {
-            state.begin(env);
-            match field {
-                "search" => state.set_query(value.as_str().ok_or_else(rejects)?.to_owned()),
-                "area" => {
-                    let key = value.as_str().ok_or_else(rejects)?;
-                    let area = state.areas.iter().find(|area| view::area_key(&area.id) == key).map(|area| area.id.clone()).ok_or_else(rejects)?;
-                    state.set_area(area);
-                }
-                "command" => {
-                    let command = value.as_str().and_then(CommandRef::parse_key).filter(|command| env.keymap.bindable(command).is_some());
-                    state.select_row(&command.ok_or_else(rejects)?);
-                }
-                "pressed" => {
-                    let trigger = Trigger::parse(value.as_str().ok_or_else(rejects)?).map_err(|_| rejects())?;
-                    let command = state.selected.clone().ok_or_else(inactive)?;
-                    state.set_field(env, command, trigger);
-                }
-                "assign" => match value {
-                    serde_json::Value::Bool(true) => {
-                        if state.field.is_none() {
-                            return Err(inactive());
-                        }
-                        state.assign_field(env);
-                    }
-                    serde_json::Value::Bool(false) => {}
-                    _ => return Err(rejects()),
-                },
-                "remove" => {
-                    let wanted = Binding::parse(value.as_str().ok_or_else(rejects)?).map_err(|_| rejects())?;
-                    let command = state.selected.clone().ok_or_else(inactive)?;
-                    if !env.keymap.bindings(&command).contains(&wanted) {
-                        return Err(rejects());
-                    }
-                    state.remove(env, &command, &wanted);
-                }
-                _ => return Err(FieldRefusal::Unknown.message(field)),
-            }
-            Ok(())
-        })
-    }
-
     /// Sets the dialog's [`Options`].
     pub fn options(mut self, options: &'a Options) -> Self {
         self.options = Some(options);
@@ -476,22 +398,6 @@ impl<'a> ShortcutsDialog<'a> {
         self.with_env(&say, |env| frame(ui, env, state))
     }
 
-    /// OK, for hosts that draw their own button.
-    pub fn ok(self, ui: &Ui, state: &mut DialogState) {
-        self.with_env(&Say::of(ui), |env| {
-            state.begin(env);
-            state.ok(env);
-        });
-    }
-
-    /// Cancel, for hosts that draw their own button.
-    pub fn cancel(self, ui: &Ui, state: &mut DialogState) {
-        self.with_env(&Say::of(ui), |env| {
-            state.begin(env);
-            state.cancel(env);
-        });
-    }
-
     /// Reads a craft-keymap JSON set the app loaded after [`Outcome::Import`]. With sets it becomes
     /// a new set, which is loaded; without, its overrides replace the keymap's as one undo step.
     /// Returns the set's name.
@@ -500,15 +406,6 @@ impl<'a> ShortcutsDialog<'a> {
             state.begin(env);
             state.import_json(env, text)
         })
-    }
-
-    /// Opens the review of a foreign set the app read: what will change, what did not match and
-    /// why, with suggestions to pick from.
-    pub fn review_import(self, ui: &Ui, state: &mut DialogState, set: ForeignSet, options: ImportOptions) {
-        self.with_env(&Say::of(ui), |env| {
-            state.begin(env);
-            state.review_import(env, set, options);
-        });
     }
 }
 

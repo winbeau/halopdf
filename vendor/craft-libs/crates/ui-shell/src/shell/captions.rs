@@ -4,5 +4,3 @@
 
 /// A caption button.
 pub use craft_window::Button as Caption;
-
-pub use crate::runtime::windows::{CaptionRegions, WindowHit};

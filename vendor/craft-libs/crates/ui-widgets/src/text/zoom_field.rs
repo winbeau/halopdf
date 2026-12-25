@@ -97,13 +97,6 @@ impl ZoomField {
         self
     }
 
-    /// Whether the field takes input; it is disabled anyway while there is no view.
-    #[must_use]
-    pub fn enabled(mut self, on: bool) -> Self {
-        self.enabled = on;
-        self
-    }
-
     /// Tab applies what was typed and moves to the next control.
     #[must_use]
     pub fn tab_moves(mut self) -> Self {

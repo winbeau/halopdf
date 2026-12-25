@@ -9,7 +9,6 @@
 pub mod access;
 pub mod bypass;
 pub mod contract;
-pub mod dump;
 pub mod face_runs;
 pub mod fixture;
 pub mod focus;
@@ -33,7 +32,7 @@ pub mod relations;
 #[cfg(feature = "suite")]
 pub(crate) mod replay_trials;
 pub mod sensing;
-#[cfg(all(feature = "snapshot", not(target_arch = "wasm32")))]
+#[cfg(feature = "suite")]
 pub mod snapshot;
 mod stage;
 #[cfg(feature = "suite")]
@@ -42,12 +41,11 @@ pub mod story;
 pub mod style;
 #[cfg(feature = "suite")]
 pub mod suite;
-pub mod surface;
 pub mod text;
 pub mod wheel;
 pub mod windows;
 
-pub use crate::contract::{Exemption, PatternKind, PatternProbe, Probe, Registration};
+pub use crate::contract::{Probe, Registration};
 #[cfg(feature = "testing")]
 pub use crate::fonts::document::set_budget as document_face_budget;
 pub use crate::runtime::audit::{in_run as in_audit_run, set as audit_replays};
@@ -57,20 +55,19 @@ pub use crate::runtime::layout_memory::forget_kept as forget_measurements;
 pub use crate::runtime::layout_memory::kept_leaves as kept_measurement_leaves;
 pub use crate::runtime::measure::{
     MemoRun, active as is_measuring, body_runs as measuring_runs, contributions as measured_contributions, last_frame_derived_builds,
-    last_frame_memo_runs, last_pass_access_builds, last_pass_body_runs as last_pass_measuring_runs, last_pass_derived_builds, last_pass_measure_asks,
+    last_frame_memo_runs, last_pass_access_builds, last_pass_body_runs as last_pass_measuring_runs, last_pass_derived_builds,
     last_pass_memo_key_bytes, last_pass_memo_runs, last_pass_runs, last_pass_text_layouts, last_pass_tip_texts, least_runs as shrink_least_runs,
     row_builds, row_measures, run as measuring_run, take_effects, widest_runs,
 };
 pub use craft_ui_macros::{story, trial};
-pub use fixture::{Fixture, Impure, Room, Target};
+pub use fixture::{Fixture, Room, Target};
 pub use frames::Frames;
 #[cfg(feature = "suite")]
 pub use registry::{Registered, Registry};
-pub use stage::{least_stage_width, room_height, stage, stage_fitting, stage_width};
+pub use stage::{stage, stage_fitting};
 #[doc(hidden)]
 pub use story::{
-    CollectionKind, Drive, EditKind, Grip, Required, Story, StoryData, StoryOutput, StoryRegistration, StorySnapshot, ValueAt, show_as_only_item,
-    show_as_only_item_across,
+    Drive, EditKind, Grip, Required, Story, StoryData, StoryOutput, StoryRegistration, ValueAt, show_as_only_item, show_as_only_item_across,
 };
 pub use windows::install_spec;
 
@@ -92,11 +89,6 @@ impl Trial {
     /// A registration, as `#[trial]` writes it.
     pub const fn new(module: &'static str, name: &'static str, run: fn()) -> Trial {
         Trial { module, name, run, ignored: false }
-    }
-
-    /// The registration of an `#[ignore]`d trial, as `#[trial]` writes it.
-    pub const fn ignored(module: &'static str, name: &'static str, run: fn()) -> Trial {
-        Trial { module, name, run, ignored: true }
     }
 
     /// The name filters match: the module path below the crate, then the function.

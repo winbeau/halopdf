@@ -70,11 +70,6 @@ impl<T: Value> EditHistory<T> {
         }
     }
 
-    /// A gesture is open: a caller that restores a draft waits for it to end.
-    pub fn is_open(&self) -> bool {
-        self.open.is_some()
-    }
-
     fn push(&mut self, before: &Mixed<T>, after: &T, name: Arc<str>) {
         let before = before.same().unwrap_or(&self.settled).clone();
         self.settled = after.clone();

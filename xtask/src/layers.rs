@@ -129,6 +129,7 @@ pub const STANDALONE_DEPS: &[(&str, &[&str])] = &[
     ("cmap", &["postscript"]),
     ("syntax", &["jbig2"]),
     ("stream-codecs", &["jbig2"]),
+    ("filters", &["stream-codecs"]),
     ("image-codecs", &["jpeg", "metadata"]),
     ("cutout", &["image-codecs"]),
 ];
@@ -138,6 +139,7 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("cmap", "postscript"),
     ("syntax", "jbig2"),
     ("stream-codecs", "jbig2"),
+    ("filters", "stream-codecs"),
     ("image-codecs", "jpeg"),
     ("image-codecs", "metadata"),
     // Only its tests and an example, to read pictures.
@@ -345,7 +347,7 @@ mod tests {
     fn current_graph_shape_passes() {
         let g = [
             c("halopdf-geom", &[]),
-            c("halopdf-render", &[("craft-pdf", Normal, false)]),
+            c("halopdf-render", &[("craft-print", Normal, false)]),
             c("halopdf-engine", &[("halopdf-render", Normal, true)]),
             c("halopdf-ui-egui", &[("halopdf-engine", Normal, true), ("egui", Normal, false), ("egui_kittest", Dev, false)]),
             c("halopdf", &[("halopdf-ui-egui", Normal, true)]),

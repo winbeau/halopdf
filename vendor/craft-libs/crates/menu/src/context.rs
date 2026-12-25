@@ -10,26 +10,11 @@ use craft_ui::contract::{Props as _, Show as _};
 use craft_ui::display::Divider;
 use craft_ui::menu::{Menu, MenuItem};
 use craft_ui::runtime::commands;
-use craft_ui::runtime::env::Env;
 use craft_ui::runtime::pointer;
 use craft_ui::runtime::windows::{WindowAction, WindowHost};
 use egui::{Ui, ViewportId};
 
-use crate::bar::keymap_platform;
-use crate::layout::Target;
 use crate::model::{Builtin, Item, ItemKind, Node};
-
-/// Shows `nodes` as rows of the menu body `ui` is in: a context menu's
-/// (`Menu::context(label, &response).show(ui, |ui, _| craft_menu::context::rows(ui, &nodes))`) or any other menu's.
-///
-/// A [`Node::Item`] is a command row, a [`Node::Separator`] a divider and a [`Node::Submenu`] a submenu row;
-/// AppKit's own items ([`Node::Standard`]) are left out. The chord of a row without a binding is the item's own
-/// shortcut, written for the shell's operating system.
-pub fn rows(ui: &mut Ui, nodes: &[Node]) {
-    let rows = Rows::new(Target::of_shell(Env::of(ui).view().shell()));
-    let labels = rows.level_labels(nodes, rows.platform(ui));
-    rows.show(ui, nodes, &labels);
-}
 
 /// The text a menu level shows for its nodes, parallel to them: what [`LevelLabels::build`] works out once for a
 /// model, so a pass that shows the menu again writes none of it.
@@ -54,10 +39,9 @@ pub(crate) struct BarLabels {
     pub(crate) menus: Vec<LevelLabels>,
 }
 
-/// How the rows of a menu are written: the target that names the shortcuts and the app's preferred mnemonic
+/// How the rows of a menu are written: the app's preferred mnemonic
 /// letters.
 pub(crate) struct Rows<'a> {
-    target: Target,
     preferred: &'a [(&'a str, char)],
     /// Whether rows show their command's icon.
     icons: bool,
@@ -66,8 +50,8 @@ pub(crate) struct Rows<'a> {
 }
 
 impl<'a> Rows<'a> {
-    pub(crate) fn new(target: Target) -> Self {
-        Rows { target, preferred: &[], icons: true, compact: false }
+    pub(crate) fn new() -> Self {
+        Rows { preferred: &[], icons: true, compact: false }
     }
 
     pub(crate) fn icons(mut self, on: bool) -> Self {
@@ -209,11 +193,6 @@ impl<'a> Rows<'a> {
                 command_row(ui, item, label, shortcut).no_icon(!self.icons).compact(self.compact).show(ui);
             }
         }
-    }
-
-    /// The platform whose key names the shortcut column shows.
-    pub(crate) fn platform(&self, ui: &Ui) -> Platform {
-        keymap_platform(self.target, Env::of(ui).view().shell().os)
     }
 }
 

@@ -98,12 +98,6 @@ impl Stop {
         self
     }
 
-    /// Names the stop for `Initial::Key`.
-    pub fn named(mut self, name: &'static str) -> Self {
-        self.name = Some(name);
-        self
-    }
-
     /// Joins the roving group `group`.
     pub fn in_group(mut self, group: Id) -> Self {
         self.group = Some(group);

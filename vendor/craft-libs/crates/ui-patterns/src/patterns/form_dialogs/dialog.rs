@@ -3,7 +3,7 @@
 
 use super::fields::{DialogFields, FieldValue};
 use crate::patterns::presets::{PresetKind, PresetRow, PresetSource};
-use crate::runtime::requests::{ColorRequest, EyedropperRequest, HostAnswer, ListingRequest, PathRequest};
+use crate::runtime::requests::{ColorRequest, HostAnswer, ListingRequest, PathRequest};
 
 use super::form::{FormDialog, FormDialogWords};
 use super::host_requests::HostRequests;
@@ -249,8 +249,6 @@ pub struct ParamDialogOutput {
     pub action: Option<String>,
     /// The step the preview pager took this pass (`ParamDialog::preview_pager`).
     pub preview_step: Option<PagerStep>,
-    /// The picture point at the centre of the view the preview pane drew this pass; `None` without a preview.
-    pub(crate) preview_centre: Option<Pos2>,
 }
 
 impl Outcome for ParamDialogOutput {
@@ -507,13 +505,6 @@ impl<'a> ParamDialog<'a> {
             held: None,
             host_notes: Vec::new(),
         }
-    }
-
-    /// Changes the built [`Dialog`] before it shows, for the `Dialog` settings a form track needs and `ParamDialog`
-    /// has no setter for (`Dialog::overlay`, say). It runs after the settings `ParamDialog` makes itself.
-    pub fn shaped(mut self, shape: impl FnOnce(Dialog<'a>) -> Dialog<'a> + 'a) -> Self {
-        self.shaped = Some(Shaped(Box::new(shape)));
-        self
     }
 
     /// The answer OK gives with `fields`: with `remember`, it keeps the part of them the dialog saves.
@@ -876,7 +867,6 @@ impl<'a> ParamDialog<'a> {
             preview_click: shown_preview.clicked,
             action,
             preview_step: shown_preview.step,
-            preview_centre: shown_preview.centre,
         }
     }
 }
@@ -1173,8 +1163,6 @@ struct PaneExtras<'p> {
 struct ShownPreview {
     /// The picture point a click landed on.
     clicked: Option<Pos2>,
-    /// The picture point at the centre of the view the pane drew.
-    centre: Option<Pos2>,
     /// The step a press on the pager made.
     step: Option<PagerStep>,
 }
@@ -1199,10 +1187,6 @@ fn show_thumbnail_preview(
     notes: &[Label],
     width: Option<f32>,
 ) -> ShownPreview {
-    let picture = match state {
-        PreviewState::Ready(texture) => Some(texture.size),
-        PreviewState::Pending(_) | PreviewState::Failed(_) => None,
-    };
     let mut shown = ShownPreview::default();
     Stack::new().show(ui, |ui, _| {
         let mut pane = PreviewPane::state(label.clone(), state.clone(), &PreviewView::fixed()).click_centres(click_centres).thumbnail(true);
@@ -1224,13 +1208,13 @@ fn show_thumbnail_preview(
                 Text::new(note.clone()).show(ui);
             }
         });
-        shown = ShownPreview { clicked: pane.clicked, centre: picture.map(|size| pane.shown.centre(size)), step };
+        shown = ShownPreview { clicked: pane.clicked, step };
     });
     shown
 }
 
 /// The pane, the zoom row where `zoom_row` puts it and the pager centred under them. Only a `Ready` picture has a zoom
-/// row above the pane, and a centre: a pending or failed preview has nothing to zoom (the row under it shows always).
+/// row above the pane: a pending or failed preview has nothing to zoom (the row under it shows always).
 fn show_preview(
     ui: &mut Ui,
     label: &Label,
@@ -1240,11 +1224,7 @@ fn show_preview(
     zoom_row: ZoomRow,
     live: &mut Live,
 ) -> ShownPreview {
-    let picture = match state {
-        PreviewState::Ready(texture) => Some(texture.size),
-        PreviewState::Pending(_) | PreviewState::Failed(_) => None,
-    };
-    let above = (picture.is_some() && zoom_row == ZoomRow::Above).then(|| PreviewZoom::new(&live.view).show(ui));
+    let above = (matches!(state, PreviewState::Ready(_)) && zoom_row == ZoomRow::Above).then(|| PreviewZoom::new(&live.view).show(ui));
     let mut pane = PreviewPane::state(label.clone(), state.clone(), &live.view).click_centres(click_centres);
     if let Some(tint) = extras.tint {
         pane = pane.tint(tint);
@@ -1261,7 +1241,7 @@ fn show_preview(
         .as_ref()
         .and_then(|pager| Row::new().fill_width().align(RowAlign::Center).show(ui, |ui, _| pager.clone().show(ui)).inner.flatten());
     live.view = above.or(below).and_then(|zoom| zoom.view).or(pane.view).unwrap_or(pane.shown.clone());
-    ShownPreview { clicked: pane.clicked, centre: picture.map(|size| pane.shown.centre(size)), step }
+    ShownPreview { clicked: pane.clicked, step }
 }
 
 /// Builds the dialog over the host-owned values of a [`HostedParamDialog`] for one pass.
@@ -1323,20 +1303,11 @@ pub struct HostedParamDialog {
     /// The tab a tabbed dialog shows: bound to the dialog's `tab` prop, so the host sets it before a pass.
     tab: usize,
     /// What the dialog showed in its last pass.
-    shown: ShownState,
     /// Whether OK files its answer for the host instead of closing ([`held_ok`](HostedParamDialog::held_ok)).
     hold: bool,
     /// The OK the host holds back until it answers `answer_ok`, and its refusal, shown until a value changes.
     held: HeldAnswer<DialogFields>,
     /// The picture point the next pass centres the preview on ([`centre_preview`](HostedParamDialog::centre_preview)).
-    centre: Option<Pos2>,
-}
-
-/// What a [`HostedParamDialog`] showed in its last pass: whether the Preview check box is held for comparing, and the
-/// picture point at the centre of the preview pane.
-#[derive(Clone, Copy, Debug, Default)]
-struct ShownState {
-    comparing: bool,
     centre: Option<Pos2>,
 }
 
@@ -1415,22 +1386,10 @@ impl HostedParamDialog {
             rows: HostRows::default(),
             ready: Ok(()),
             tab: 0,
-            shown: ShownState::default(),
             hold: false,
             held: HeldAnswer::new(),
             centre: None,
         }
-    }
-
-    /// A hosted command form: the same as [`new`](HostedParamDialog::new), with `build` making a
-    /// [`ParamDialog::command`].
-    pub fn command(
-        ctx: &Context,
-        key: impl Into<String>,
-        fields: DialogFields,
-        build: impl for<'b> Fn(&'b mut DialogFields) -> ParamDialog<'b> + Send + 'static,
-    ) -> Self {
-        Self::new(ctx, key, fields, build)
     }
 
     /// Names this dialog among others made with the same key (one per document, say), so they keep separate state.
@@ -1472,11 +1431,6 @@ impl HostedParamDialog {
     /// Answers the Browse request `key` with the chosen path.
     pub fn answer_path(&mut self, key: impl Into<String>, path: std::path::PathBuf) {
         self.requests.answer_path(key, path);
-    }
-
-    /// Answers the eyedropper request `key` with the sampled colour.
-    pub fn answer_eyedropper(&mut self, key: impl Into<String>, color: craft_theme::Srgba) {
-        self.requests.answer_eyedropper(key, color);
     }
 
     /// Sets what the preview pane shows from the next pass on: the progress line, the failure or the picture; `None`
@@ -1556,27 +1510,12 @@ impl HostedParamDialog {
         self.previews && self.preview_on
     }
 
-    /// Whether the Preview check box was held down in the last pass, to compare with the unfiltered picture.
-    pub fn is_comparing(&self) -> bool {
-        self.shown.comparing
-    }
-
-    /// The eyedropper toggle that was pressed, once.
-    pub fn take_eyedropper(&mut self) -> Option<EyedropperRequest> {
-        self.requests.take_eyedropper()
-    }
-
     /// Makes OK file its answer for the host to take instead of closing: the host checks it and answers with
     /// [`answer_ok`](HostedParamDialog::answer_ok). OK stays disabled until then.
     #[must_use]
     pub fn held_ok(mut self) -> Self {
         self.hold = true;
         self
-    }
-
-    /// [`held_ok`](HostedParamDialog::held_ok) for a dialog already open.
-    pub fn hold_ok(&mut self) {
-        self.hold = true;
     }
 
     /// The OK filed by a held dialog, once.
@@ -1629,11 +1568,6 @@ impl HostedParamDialog {
         Some(Alert::range(title, &alert, &env))
     }
 
-    /// Answers the listing request `key` with the `files` of its folder.
-    pub fn answer_listing(&mut self, key: impl Into<String>, files: Vec<std::path::PathBuf>) {
-        self.requests.answer_listing(key, files);
-    }
-
     /// Sets the value under `key`; the dialog shows it in its next pass. Unchecked: the app writes a value its own
     /// custom row holds (Blur Gallery's pins dragged on the canvas), which has no JSON form to check. It is the app's
     /// own write, not an edit of a row, so it removes no keys a row [`resets`](Param::resets).
@@ -1646,26 +1580,10 @@ impl HostedParamDialog {
         self.fields.remove(key);
     }
 
-    /// Centres the preview pane on `point` of the picture in the next pass, as a click on the pane does. Without a
-    /// preview picture in that pass the point is dropped.
-    pub fn centre_preview(&mut self, point: Pos2) {
-        self.centre = Some(point);
-    }
-
-    /// The point of the picture at the centre of the preview pane in the last pass; `None` before the pane has shown.
-    pub fn preview_centre(&self) -> Option<Pos2> {
-        self.shown.centre
-    }
-
     /// Shows `color` as the live preview of the colour row `key` from the next pass on; `None` ends it. The dialog's
     /// values are left as they are.
     pub fn preview_color(&mut self, key: &str, color: Option<craft_theme::Srgba>) {
         self.requests.preview_color(key, color);
-    }
-
-    /// The colours the colour rows preview in place of their values, by row key ([`preview_color`](Self::preview_color)).
-    pub fn previewed_colors(&self) -> &[(String, Srgba)] {
-        self.requests.previewed_colors()
     }
 
     /// The host cancelled its picker, file dialog or dropper: the requests not taken yet are dropped.
@@ -1810,7 +1728,6 @@ impl StackDialog for HostedParamDialog {
         if let Some(step) = shown.preview_step {
             self.requests.request_preview_step(step);
         }
-        self.shown = ShownState { comparing: shown.comparing, centre: shown.preview_centre };
         match (shown.result, shown.closed) {
             (Some(mut result), _) => {
                 result.id = self.id;

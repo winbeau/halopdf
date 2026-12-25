@@ -11,7 +11,7 @@ use skrifa::{
     raw::TableProvider,
 };
 
-use craft_pdf::fonts::wire::{
+use crate::standard::wire::{
     CidMapping, FontDescriptorSpec, build_cid_encoding_cmap, build_cid_font_dict, build_font_descriptor, build_to_unicode_cmap,
     build_type0_font_dict, font_program_stream,
 };
@@ -404,7 +404,7 @@ pub fn embed_mapping(
         gids.extend_from_slice(&glyph.to_be_bytes());
         widths.push(Object::Real(width));
         cff_widths.insert(glyph, width);
-        cid_mappings.push(CidMapping { cid, glyph, width, unicode });
+        cid_mappings.push(CidMapping { cid, glyph, unicode });
     }
     let cid_encoding = build_cid_encoding_cmap(&cid_mappings);
     let cmap = build_to_unicode_cmap(&cid_mappings);
@@ -772,10 +772,8 @@ mod tests {
         for &(_, glyph, width, _) in &entries {
             cff_widths.insert(glyph, width);
         }
-        let cid_mappings: Vec<_> = entries
-            .iter()
-            .map(|(cid, glyph, width, unicode)| CidMapping { cid: *cid, glyph: *glyph, width: *width, unicode: unicode.as_str() })
-            .collect();
+        let cid_mappings: Vec<_> =
+            entries.iter().map(|(cid, glyph, _, unicode)| CidMapping { cid: *cid, glyph: *glyph, unicode: unicode.as_str() }).collect();
         let cid_encoding = build_cid_encoding_cmap(&cid_mappings);
         let to_unicode = build_to_unicode_cmap(&cid_mappings);
         let program = font_program_stream(&mut doc, b"OTTO", true);

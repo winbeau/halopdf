@@ -13,11 +13,9 @@
 //! [`TempDir`] removes its folder and everything in it on drop (DeckCraft's print previews); a
 //! [`TempFiles`] owns several and removes each when asked or on drop.
 
-use std::fs::{File, Metadata};
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-
-use crate::PlatformText;
 
 /// How many names [`TempDir::new`] tries before giving up: 128 (DeckCraft's loop).
 pub const TEMP_ATTEMPTS: usize = 128;
@@ -61,7 +59,7 @@ impl TempDir {
     /// A new file `name` inside, created exclusively with mode `0600`. `name` is a plain file
     /// name (no separators); make one from user text with `craft_docpath::names::safe_file_name`.
     // cadcraft: crates/ui-egui/src/control.rs:598 create_private_file
-    pub fn create(&self, name: &str) -> std::io::Result<(PathBuf, File)> {
+    pub fn create(&self, name: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
         check_plain(name)?;
         let path = self.path.join(name);
         let mut options = std::fs::OpenOptions::new();
@@ -115,17 +113,6 @@ fn check_plain(name: &str) -> std::io::Result<()> {
     }
 }
 
-/// Whether `meta` is a folder the app may reuse: a directory, not a symlink, with no group or
-/// other permission bits (always true for a directory on platforms without Unix modes). `meta`
-/// must come from `std::fs::symlink_metadata`: `std::fs::metadata` follows a symlink, so its
-/// `is_symlink()` is never true.
-// cadcraft: crates/ui-egui/src/control.rs:609 is_private_shot_dir
-pub fn is_private_dir(meta: &Metadata) -> bool {
-    // A real directory, so nothing is followed, whose mode grants group and other nothing; the
-    // mode comes off this same snapshot, never a second stat.
-    meta.is_dir() && !meta.file_type().is_symlink() && has_private_mode(meta)
-}
-
 /// The Unix half of [`is_private_dir`]: `meta`'s mode has no group or other permission bit. It
 /// reads the mode off the same snapshot the caller was given, so it never stats another file.
 #[cfg(unix)]
@@ -160,15 +147,6 @@ impl TempFiles {
         Ok(path)
     }
 
-    /// Removes the folder that holds `path`, if this owns it.
-    // deckcraft: crates/ui-egui/src/app/files.rs:21 PrintPreviews::discard
-    pub fn discard(&mut self, path: &Path) {
-        let Some(dir) = path.parent() else { return };
-        if let Some(i) = self.dirs.iter().position(|owned| owned == dir) {
-            let _ = std::fs::remove_dir_all(self.dirs.swap_remove(i));
-        }
-    }
-
     /// Removes every owned folder.
     // deckcraft: crates/ui-egui/src/app/files.rs:28 PrintPreviews::cleanup
     pub fn cleanup(&mut self) {
@@ -184,7 +162,13 @@ impl Drop for TempFiles {
     }
 }
 
-/// When no private temporary folder could be made; `{error}`.
-pub const TEMP_FAILED: PlatformText = PlatformText { id: "temp.failed", english: "Couldn't make a private temporary folder: {error}" };
-/// Every [`PlatformText`] of this module, for the missing-translation report ([`crate::texts`]).
-pub const TEXTS: &[PlatformText] = &[TEMP_FAILED];
+/// Whether `meta` is a folder the app may reuse: a directory, not a symlink, with no group or
+/// other permission bits (always true for a directory on platforms without Unix modes). `meta`
+/// must come from `std::fs::symlink_metadata`: `std::fs::metadata` follows a symlink, so its
+/// `is_symlink()` is never true.
+// cadcraft: crates/ui-egui/src/control.rs:609 is_private_shot_dir
+pub fn is_private_dir(meta: &Metadata) -> bool {
+    // A real directory, so nothing is followed, whose mode grants group and other nothing; the
+    // mode comes off this same snapshot, never a second stat.
+    meta.is_dir() && !meta.file_type().is_symlink() && has_private_mode(meta)
+}

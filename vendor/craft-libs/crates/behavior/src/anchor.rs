@@ -41,12 +41,6 @@ impl Anchor9 {
         Anchor9::BottomRight,
     ];
 
-    /// Where the point sits in the box: 0 to 1 across from the left edge and down from the top.
-    pub fn uv(self) -> (f64, f64) {
-        let (column, row) = self.cell();
-        (column as f64 / 2.0, row as f64 / 2.0)
-    }
-
     /// The point's column and row in the 3 by 3 grid, counted from the top left.
     pub fn cell(self) -> (usize, usize) {
         let index = Anchor9::ALL.iter().position(|point| *point == self).unwrap_or(4);

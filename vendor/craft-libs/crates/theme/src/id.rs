@@ -1,7 +1,5 @@
 use std::{fmt, sync::Arc};
 
-/// The id of the theme that stands for each app's own palette.
-pub const APP_DEFAULT: &str = "craft.app-default";
 /// The suite's default theme: the id apps normally put in their [`crate::AppDefaults`].
 pub const SUITE_DEFAULT: &str = "craft.artcraft";
 /// Ids with this prefix belong to the built-in themes and [`APP_DEFAULT`].
@@ -79,21 +77,9 @@ impl IconPackId {
         Ok(IconPackId(Arc::from(s)))
     }
 
-    /// [`IconPackId::parse`], refusing the reserved `craft.` prefix and Windows device names: for packs users create
-    /// or import, whose ids become file names.
-    pub fn parse_user(s: &str) -> Result<Self, IdError> {
-        check_user(s)?;
-        Ok(IconPackId(Arc::from(s)))
-    }
-
     /// The id as text.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    /// True for the built-in sets' `craft.` ids.
-    pub fn is_builtin(&self) -> bool {
-        self.0.starts_with(RESERVED_PREFIX)
     }
 }
 
@@ -166,16 +152,6 @@ impl ThemeId {
     /// The id as text.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    /// True for every id in the reserved `craft.` namespace, including [`APP_DEFAULT`].
-    pub fn is_builtin(&self) -> bool {
-        self.0.starts_with(RESERVED_PREFIX)
-    }
-
-    /// Whether this is [`APP_DEFAULT`].
-    pub fn is_app_default(&self) -> bool {
-        &*self.0 == APP_DEFAULT
     }
 }
 

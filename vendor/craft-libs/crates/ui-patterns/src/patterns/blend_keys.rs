@@ -104,36 +104,6 @@ pub enum BlendShortcut {
 }
 
 impl BlendShortcut {
-    /// Every position, in Photoshop's menu order (as the variants).
-    pub const ALL: [BlendShortcut; 26] = [
-        BlendShortcut::Normal,
-        BlendShortcut::Dissolve,
-        BlendShortcut::Behind,
-        BlendShortcut::Clear,
-        BlendShortcut::PassThrough,
-        BlendShortcut::Darken,
-        BlendShortcut::Multiply,
-        BlendShortcut::ColorBurn,
-        BlendShortcut::LinearBurn,
-        BlendShortcut::Lighten,
-        BlendShortcut::Screen,
-        BlendShortcut::ColorDodge,
-        BlendShortcut::LinearDodge,
-        BlendShortcut::Overlay,
-        BlendShortcut::SoftLight,
-        BlendShortcut::HardLight,
-        BlendShortcut::VividLight,
-        BlendShortcut::LinearLight,
-        BlendShortcut::PinLight,
-        BlendShortcut::HardMix,
-        BlendShortcut::Difference,
-        BlendShortcut::Exclusion,
-        BlendShortcut::Hue,
-        BlendShortcut::Saturation,
-        BlendShortcut::Color,
-        BlendShortcut::Luminosity,
-    ];
-
     /// Whether Photoshop's blend menu starts a new group at this mode: Darken, Lighten, Overlay, Difference and
     /// Hue. Behind, Clear and Pass Through belong to the first group.
     pub const fn starts_group(self) -> bool {
@@ -190,18 +160,6 @@ impl<K> BlendKeyEntry<K> {
     pub fn unlettered(key: K) -> Self {
         Self { key, shortcut: None }
     }
-
-    /// Behind (Shift+Alt+Q), for a painting tool that offers it. Without such an entry Shift+Alt+Q is consumed
-    /// and does nothing.
-    pub fn behind(key: K) -> Self {
-        Self::new(key, BlendShortcut::Behind)
-    }
-
-    /// Clear (Shift+Alt+R), for a painting tool that offers it (PhotoCraft's Brush, Pencil and Paint
-    /// Bucket list it after Dissolve). Without such an entry Shift+Alt+R is consumed and does nothing.
-    pub fn clear(key: K) -> Self {
-        Self::new(key, BlendShortcut::Clear)
-    }
 }
 
 /// What a blend mode key picked: the entry's key, and how.
@@ -215,13 +173,6 @@ pub enum BlendKeyPick<K> {
 }
 
 impl<K> BlendKeyPick<K> {
-    /// The picked entry's key.
-    pub fn key(&self) -> &K {
-        match self {
-            BlendKeyPick::Stepped(key) | BlendKeyPick::Lettered(key) => key,
-        }
-    }
-
     /// The picked entry's key, taken.
     pub fn into_key(self) -> K {
         match self {

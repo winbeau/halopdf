@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+halopdf-content = { workspace = true }
 halopdf-cos = { workspace = true }
 halopdf-filters = { workspace = true }
 halopdf-model = { workspace = true }

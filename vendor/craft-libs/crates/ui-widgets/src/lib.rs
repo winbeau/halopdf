@@ -23,7 +23,6 @@ pub mod controls;
 pub mod display;
 pub mod edit;
 pub mod form;
-pub mod graph;
 pub mod layout_components;
 pub mod list;
 pub mod menu;
@@ -39,12 +38,9 @@ pub mod text;
 pub mod tile_grid;
 pub mod value_drag;
 
-/// The fixture, the suite runner and the story helpers, with the helpers that show components: `props` and
-/// `story_props`.
+/// The fixture, the suite runner and the story helpers.
 #[cfg(feature = "testing")]
 pub mod testing {
-    #[cfg(feature = "suite")]
-    pub use crate::story_kit::{props, story_props};
     pub use craft_ui_contract::testing::*;
 
     #[cfg(feature = "suite")]

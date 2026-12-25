@@ -60,11 +60,6 @@ impl Tone {
         }
     }
 
-    /// The tone [`name`](Self::name) gives `name`; `None` for any other word.
-    pub fn from_name(name: &str) -> Option<Tone> {
-        Tone::ALL.into_iter().find(|tone| tone.name() == name)
-    }
-
     /// The tone's tinted fill: `accent.soft`, the status background, and the sunken surface for no status.
     pub fn soft_fill(self, tokens: &Tokens) -> Rgba {
         tokens.color.get(ToneTokens::of(self).soft_fill)
@@ -290,11 +285,6 @@ impl CustomVariant {
         }
         assert!(prefixed, "a custom variant id is `crate.name`");
         CustomVariant { id, look, for_key: type_id_of::<K> }
-    }
-
-    /// The id, `"crate.name"`.
-    pub const fn id(&self) -> &'static str {
-        self.id
     }
 
     /// The look in `tokens`.

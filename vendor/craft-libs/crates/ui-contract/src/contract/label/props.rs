@@ -235,13 +235,6 @@ impl SideLabel {
         self
     }
 
-    /// Whether the label names or describes its control.
-    #[must_use]
-    pub const fn role(mut self, role: FieldLabelRole) -> Self {
-        self.role = role;
-        self
-    }
-
     /// Lets a drag on the label scrub the control's value.
     #[must_use]
     pub const fn scrub(mut self, on: bool) -> Self {

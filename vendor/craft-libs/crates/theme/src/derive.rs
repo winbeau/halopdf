@@ -47,28 +47,6 @@ pub struct Ramps {
     pub status: Status<Ramp>,
 }
 
-impl Ramps {
-    /// The ramp `source` takes its steps from, the step it uses and, for a mix, the step it
-    /// moves toward; `None` for sources that use no ramp.
-    pub fn steps_of(&self, source: Source) -> Option<(&Ramp, usize, Option<usize>)> {
-        Some(match source {
-            Source::Neutral(n) | Source::Anchored(n) | Source::StateVariant { step: n, .. } | Source::NeutralAlpha(n, _) => (&self.neutral, n, None),
-            Source::Accent(n) => (&self.accent, n, None),
-            Source::AccentMix { from, to, .. } => (&self.accent, from, Some(to)),
-            Source::Status(kind, n) => (self.status.get(kind), n, None),
-            Source::StatusMix { kind, from, to, .. } => (self.status.get(kind), from, Some(to)),
-            Source::Fixed(_)
-            | Source::Oklch(..)
-            | Source::Same(_)
-            | Source::Faded(..)
-            | Source::SolidFrom(_)
-            | Source::ShiftedFrom { .. }
-            | Source::OnSolid(_)
-            | Source::Lighting(_) => return None,
-        })
-    }
-}
-
 /// What an anchored token keeps its curve distance from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]

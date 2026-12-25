@@ -30,11 +30,10 @@ pub(crate) mod text;
 pub(crate) mod text_adapter;
 mod text_input;
 pub mod textures;
-mod tool;
 
 pub use auto_scroll_mark::AutoScrollMark;
 pub use content::{ContentPainterCx, DocRun, DocText, FaceRun};
-pub use draw::{Dashes, DataStrokeWidth, DataWidth, Draw, PaintShape, StrokeColor, StrokePlace, StrokeWidth, WellFill};
+pub use draw::{Dashes, DataWidth, Draw, PaintShape, StrokePlace, StrokeWidth, WellFill};
 pub use faces::FacesCx;
 pub use focus_ring::{FocusKind, FocusRing};
 pub use handle::{Handle, HandleShape};
@@ -42,12 +41,11 @@ pub(crate) use icon::SvgIcon;
 pub use icon::{Glyph, IconMark, IconSet, IconSource, IconSpec, Mirror, has_icon, icon_names};
 pub use ime_surface::ImeSurface;
 pub use kit::{
-    Checker, CheckerArea, GridAxis, GridCrowding, GridInk, GridLines, GridLook, GridStroke, MAX_LINES, RulerFace, Tick, TickEdge, TickRank, dashed,
-    drop_mark, ellipse, fill_polygon, grid_lines, grid_lines_with, marching_ants, outline, ramp, swath, ticks,
+    Checker, CheckerArea, GridAxis, GridInk, GridLines, GridLook, GridStroke, MAX_LINES, RulerFace, Tick, TickEdge, TickRank, ellipse, fill_polygon,
+    marching_ants, outline, ramp, swath,
 };
-pub use marker::{Marker, MarkerSize};
+pub use marker::Marker;
 pub use paint_slot::PaintSlot;
-pub use pointer_art::painted_image;
 pub use reset_mark::ResetMark;
 pub use rule::{RectSide, Rule, RuleKind};
 pub use scroll_bar::{HiddenContent, ScrollBar};
@@ -56,23 +54,21 @@ pub use state_layer::{StateLayer, StateLayerKind};
 pub(crate) use surface::{Frames as SurfaceFrames, SurfaceSlot, fit_to_frame};
 pub use surface::{Surface, frame_surfaces};
 pub use surround::paint_surround;
-#[cfg(feature = "testing")]
+#[cfg(feature = "suite")]
 pub(crate) use svg_set::Layer;
 pub use svg_set::{AppIcons, IconTone, register_app_icons};
-pub use text::{ChordText, HAlign, LayoutRun, LeastLayout, ReadingMeasure, Span, TextLayout, TextRun, Wrap};
+pub use text::{ChordText, HAlign, LeastLayout, Span, TextLayout, TextRun, Wrap};
 pub use text_input::{
     Completer, Completion, EditorLine, EditorPurpose, EditorRun, EditorState, EditorSurrounding, ImeStamp, SubmitKey, TabKey, TextKey, TextOptions,
 };
 pub use textures::TextureCache;
-pub use tool::ToolIcon;
 
 #[cfg(feature = "testing")]
 pub use textures::FakeThumbSource;
 pub use textures::{
-    CachedTexture, LoadFailure, LoadResult, LoadedPicture, LoaderOptions, MAX_TEXTURE, Priority, Revision, Serials, StateLook, TextureBudget,
-    TextureKey, TextureLoader, TextureState, TextureStatistics, TextureStore, TextureStoreOptions, TextureWords, ThumbFit, ThumbJob, ThumbPaint,
-    ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails, fit_image, fit_rect, reduce_image, texture_factor, texture_side,
-    thumb_image,
+    CachedTexture, LoadFailure, LoadResult, LoadedPicture, LoaderOptions, MAX_TEXTURE, Priority, Revision, Serials, TextureBudget, TextureKey,
+    TextureLoader, TextureState, TextureStatistics, TextureStore, TextureStoreOptions, ThumbJob, ThumbPaint, ThumbRequest, ThumbSource,
+    ThumbnailOptions, Thumbnails, fit_rect, texture_factor, texture_side,
 };
 
 pub use crate::runtime::egui::line_breaks::whole_parts;

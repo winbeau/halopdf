@@ -27,6 +27,8 @@ pub(crate) enum Scope {
     Comments,
     /// Only form field values (and their widget appearances).
     Form,
+    /// Which way up pages are: their sizes as shown, and nothing else of the document.
+    Rotation,
     /// Link annotations; the full inspection is refreshed, but page-content indexes stay valid.
     Links,
     /// Only page content streams, resources and added content/marks: the page tree,
@@ -39,6 +41,7 @@ pub(crate) fn scope_of(edit: &Edit) -> Scope {
     match edit {
         Edit::SetInfo { .. } => Scope::Metadata,
         Edit::AddPrinterMarks { .. } => Scope::Full,
+        Edit::RotatePages { .. } => Scope::Rotation,
         // The Attachments list is read from the whole document.
         Edit::AddAttachment { .. } | Edit::DeleteAttachment { .. } | Edit::EditAttachmentDescription { .. } => Scope::Full,
         // A file attachment also changes the Attachments list.
@@ -143,6 +146,8 @@ pub(crate) struct Editor {
     /// for each widget while the objects it was drawn from are unchanged; see
     /// [`halopdf_forms::FieldAppearanceCache`].
     pub(crate) field_appearances: halopdf_forms::FieldAppearanceCache,
+    /// The display copy last drawn in full: after an edit only what it may have changed is drawn again.
+    pub(crate) display: crate::display_base::DisplayBase,
     /// The text blocks last computed for one page, reused while the document is unchanged.
     pub(crate) text_blocks: TextBlocksCache,
 }

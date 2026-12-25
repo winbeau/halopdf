@@ -168,14 +168,6 @@ impl Checker {
         self
     }
 
-    /// The light and dark colours.
-    #[must_use]
-    pub const fn colors(mut self, light: DataColor, dark: DataColor) -> Self {
-        self.light = Some(light);
-        self.dark = Some(dark);
-        self
-    }
-
     /// The texture of the two colours and the side of a cell.
     fn texture(&self, ctx: &Context, tokens: &UiTokens) -> (TextureId, f32) {
         let side = self.size.unwrap_or(tokens.size.checker).max(f32::EPSILON);
@@ -457,29 +449,6 @@ fn rounded_columns(marks: &[(f32, Color32)], corners: &[(f32, bool)], length: f3
 /// Most lines a grid draws along one axis.
 pub const MAX_LINES: usize = 10_000;
 
-/// The smallest step, in screen points, at which a grid axis draws.
-const MIN_STEP: f64 = 6.0;
-
-/// The smallest major step, in screen points, at which crossings draw.
-const CROSSING_MIN: f64 = 8.0;
-
-/// Minor lines' share of the major colour's alpha.
-const MINOR_SHARE: f32 = 0.45;
-
-/// How many times a thinned grid doubles its step before it gives up.
-const MAX_DOUBLINGS: u32 = 32;
-
-/// What a grid does when its lines come closer than the minimum step.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum GridCrowding {
-    /// Draws nothing for an axis whose lines are too close.
-    #[default]
-    Hide,
-    /// Doubles the step, at most 32 times, until the lines fit.
-    Thin,
-}
-
 /// The lines of one axis: positions along it, in the grid's space.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
@@ -488,49 +457,6 @@ pub struct GridAxis {
     pub minor: Vec<f64>,
     /// The major lines.
     pub major: Vec<f64>,
-}
-
-/// The major step an axis draws at `zoom`: `step` when it is at least [`MIN_STEP`] screen points; else, for `Thin`, the
-/// step doubled (at most 32 times) until it is; `None` when the axis draws nothing. Lines and crossings both read it, so
-/// crossings follow what is drawn.
-fn fitted_step(step: f64, zoom: f64, crowding: GridCrowding) -> Option<f64> {
-    if !(step.is_finite() && step > 0.0 && zoom.is_finite() && zoom > 0.0) {
-        return None;
-    }
-    let mut step = step;
-    if crowding == GridCrowding::Thin {
-        for _ in 0..MAX_DOUBLINGS {
-            if step * zoom >= MIN_STEP || !step.is_finite() {
-                break;
-            }
-            step *= 2.0;
-        }
-    }
-    (step.is_finite() && step * zoom >= MIN_STEP).then_some(step)
-}
-
-impl GridAxis {
-    /// The lines of one axis between `lo` and `hi`: majors every `step` from `origin`, minors between them when the
-    /// minor step is at least [`MIN_STEP`] screen points at `zoom`. An axis whose major step is under `MIN_STEP`
-    /// draws nothing; at most [`MAX_LINES`] lines are given.
-    fn spaced(step: f64, subdivisions: u32, origin: f64, (lo, hi): (f64, f64), zoom: f64, crowding: GridCrowding) -> GridAxis {
-        let Some(step) = fitted_step(step, zoom, crowding) else {
-            return GridAxis::default();
-        };
-        let subdivided = subdivisions > 1 && step / f64::from(subdivisions) * zoom >= MIN_STEP;
-        let pitch = if subdivided { step / f64::from(subdivisions) } else { step };
-        let every = if subdivided { i64::from(subdivisions) } else { 1 };
-        let (first, last) = (((lo - origin) / pitch).ceil(), ((hi - origin) / pitch).floor());
-        let mut lines = GridAxis::default();
-        if !(first.is_finite() && last.is_finite()) || last < first {
-            return lines;
-        }
-        for i in (first as i64..=last as i64).take(MAX_LINES) {
-            let at = origin + i as f64 * pitch;
-            if i.rem_euclid(every) == 0 { lines.major.push(at) } else { lines.minor.push(at) }
-        }
-        lines
-    }
 }
 
 /// The lines of a grid, as [`grid_lines`] draws them: vertical lines (by x) and horizontal lines (by y), each
@@ -548,53 +474,6 @@ pub struct GridLines {
     pub crossings: bool,
     /// The view that maps the positions to the screen.
     pub view: Option<CanvasView>,
-}
-
-impl GridLines {
-    /// The lines of a grid in document units: majors every `spacing` from `origin`, `subdivisions` steps to a major
-    /// (1 or 0 is no minor lines), across `extent` as `view` shows it.
-    pub fn document(
-        view: &CanvasView,
-        extent: kurbo::Rect,
-        spacing: kurbo::Vec2,
-        origin: kurbo::Point,
-        subdivisions: u32,
-        crowding: GridCrowding,
-    ) -> Self {
-        let subdivisions = subdivisions.max(1);
-        let x = GridAxis::spaced(spacing.x, subdivisions, origin.x, (extent.x0, extent.x1), view.zoom_x(), crowding);
-        let y = GridAxis::spaced(spacing.y, subdivisions, origin.y, (extent.y0, extent.y1), view.zoom, crowding);
-        let wide = |step: f64, zoom: f64| fitted_step(step, zoom, crowding).is_some_and(|fitted| fitted * zoom >= CROSSING_MIN);
-        let crossings = wide(spacing.x, view.zoom_x()) && wide(spacing.y, view.zoom);
-        GridLines { x, y, extent: Some(extent), crossings, view: Some(*view) }
-    }
-
-    /// The lines over `rect` that `clip` shows, every `spacing` points from the rect's top-left corner, all major.
-    /// Lines closer than a device pixel are drawn a pixel apart.
-    pub fn screen(rect: Rect, spacing: Vec2, clip: Rect, pixels_per_point: f32) -> Self {
-        let visible = rect.intersect(clip);
-        if visible.width() < 0.0 || visible.height() < 0.0 {
-            return GridLines::default();
-        }
-        let pixel = 1.0 / pixels_per_point.max(f32::EPSILON);
-        let along = |spacing: f32, from: f32, lo: f32, hi: f32| {
-            let mut axis = GridAxis::default();
-            if spacing > 0.0 {
-                let step = spacing.max(pixel);
-                let first = ((lo - from) / step).ceil().max(0.0);
-                axis.major = (0..MAX_LINES).map(|n| from + (first + n as f32) * step).take_while(|at| *at <= hi).map(f64::from).collect();
-            }
-            axis
-        };
-        let extent = kurbo::Rect::new(visible.left().into(), visible.top().into(), visible.right().into(), visible.bottom().into());
-        GridLines {
-            x: along(spacing.x, rect.left(), visible.left(), visible.right()),
-            y: along(spacing.y, rect.top(), visible.top(), visible.bottom()),
-            extent: Some(extent),
-            crossings: false,
-            view: None,
-        }
-    }
 }
 
 /// How the lines of a grid are drawn.
@@ -635,13 +514,6 @@ impl GridInk {
         self
     }
 
-    /// The minor lines in `color`.
-    #[must_use]
-    pub const fn minor(mut self, color: DataColor) -> Self {
-        self.minor = Some(color);
-        self
-    }
-
     /// The lines drawn as `stroke`.
     #[must_use]
     pub const fn stroke(mut self, stroke: GridStroke) -> Self {
@@ -665,36 +537,6 @@ impl GridLook {
         let look = rule_look(tokens, RuleKind::Grid);
         GridLook { color: look.color, width: look.width, dash: tokens.stroke.dash, gap: tokens.stroke.dash_gap }
     }
-}
-
-/// The lines of `grid` as `ink` draws them: minor lines first, then the major ones, each running across
-/// the grid's extent and mapped through its view.
-pub fn grid_lines(tokens: &UiTokens, grid: &GridLines, ink: &GridInk, pixels_per_point: f32) -> Vec<Shape> {
-    grid_lines_with(&GridLook::of(tokens), grid, ink, pixels_per_point)
-}
-
-/// [`grid_lines`] from a look read earlier.
-pub fn grid_lines_with(look: &GridLook, grid: &GridLines, ink: &GridInk, pixels_per_point: f32) -> Vec<Shape> {
-    let Some(extent) = grid.extent else { return Vec::new() };
-    let major = ink.major.map_or(look.color, |color| color.0);
-    let minor = ink.minor.map_or_else(|| major.gamma_multiply(MINOR_SHARE), |color| color.0);
-    let screen = |x: f64, y: f64| match &grid.view {
-        Some(view) => view.to_screen(kurbo::Point::new(x, y)),
-        None => pos2(x as f32, y as f32),
-    };
-    let mut shapes = Vec::new();
-    for (color, xs, ys) in [(minor, &grid.x.minor, &grid.y.minor), (major, &grid.x.major, &grid.y.major)] {
-        let ends =
-            xs.iter().map(|&x| (screen(x, extent.y0), screen(x, extent.y1))).chain(ys.iter().map(|&y| (screen(extent.x0, y), screen(extent.x1, y))));
-        for (a, b) in ends {
-            match ink.stroke {
-                GridStroke::Solid => shapes.extend(Rule::shapes(&RuleLook { color, width: look.width }, a, b, pixels_per_point)),
-                GridStroke::Dashed => shapes.extend(dashed(&[a, b], Dashes::new(look.dash, look.gap), look.width.points(pixels_per_point), color)),
-                GridStroke::Dots => shapes.extend(Rule::dotted(&RuleLook { color, width: look.width }, a, b, look.gap, pixels_per_point)),
-            }
-        }
-    }
-    shapes
 }
 
 /// The tick marks of `ticks` along `edge` of `rect` that `clip` shows, `stroke.thin` lines of `text.faint`: minor ones
@@ -905,11 +747,6 @@ fn clip_line(r: Rect, a: Pos2, b: Pos2) -> Option<(Pos2, Pos2)> {
     (t0 <= t1).then(|| (at(t0), at(t1)))
 }
 
-/// The insertion mark of a drop from `from` to `to`.
-pub fn drop_mark(tokens: &UiTokens, from: Pos2, to: Pos2, pixels_per_point: f32) -> Vec<Shape> {
-    Rule::shapes(&rule_look(tokens, RuleKind::DropMark), from, to, pixels_per_point)
-}
-
 /// The points of the ellipse with centre `center` and conjugate half-axes `axes` (a rotated or skewed circle is
 /// a pair of axes), counter-clockwise from the first axis, with a count that keeps the chord error under a
 /// fraction of a point at any size. The first point is not repeated at the end.
@@ -1001,19 +838,9 @@ impl ContentPainterCx<'_> {
         self.painter.extend(Surface::shapes(&style, None, rect, corners, self.direction, self.ppp()));
     }
 
-    /// Paints `icon` centred in `rect`, as `Draw::icon` does: a glyph on a tile the content draws itself.
-    pub fn icon(&self, rect: Rect, icon: &super::IconSpec<'_>) {
-        self.with_draw(|draw| draw.icon(rect, icon));
-    }
-
     /// The ink text and glyphs read on a surface of `kind`.
     pub fn ink_on(&self, kind: SurfaceKind) -> Color32 {
         ink_color(self.tokens, kind.ink())
-    }
-
-    /// Paints the lines of `grid` in `ink`; see [`grid_lines`].
-    pub fn grid_lines(&self, grid: &GridLines, ink: &GridInk) {
-        self.painter.extend(grid_lines(self.tokens, grid, ink, self.ppp()));
     }
 
     /// Paints the checkerboard `checker` over `rect` with corners of `radius`. It shows through data, so it paints as
@@ -1060,10 +887,5 @@ impl ContentPainterCx<'_> {
     /// Paints a swath `width` points wide along `points` in the text-selection fill; see [`swath`].
     pub fn swath(&self, points: &[Pos2], width: f32) {
         self.painter.extend(swath(self.tokens, points, width));
-    }
-
-    /// Paints the insertion mark of a drop.
-    pub fn drop_mark(&self, from: Pos2, to: Pos2) {
-        self.painter.extend(drop_mark(self.tokens, from, to, self.ppp()));
     }
 }

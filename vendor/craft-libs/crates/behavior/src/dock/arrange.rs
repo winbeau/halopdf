@@ -63,19 +63,6 @@ impl Arrangement {
             _ => None,
         }
     }
-
-    /// Whether the entry is enabled with `documents` open and `floating` floating windows:
-    /// n-up needs at least two documents, Float in Window a docked one, Consolidate a second
-    /// group or a floating window, the Match entries at least two documents.
-    pub fn enabled(self, documents: usize, groups: usize, floating: usize) -> bool {
-        match self {
-            Self::ConsolidateAllToTabs => groups > 1 || floating > 0,
-            Self::FloatInWindow => documents > floating,
-            Self::NewWindowForDocument => documents > 0,
-            Self::TileAllVertically | Self::TileAllHorizontally | Self::Cascade | Self::Tile | Self::FloatAllInWindows => documents > 0,
-            _ => documents > 1,
-        }
-    }
 }
 
 /// The cells of an n-up or Tile All arrangement inside `area`, in reading order. `Tile All

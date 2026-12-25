@@ -69,21 +69,9 @@ impl Metrics {
         self
     }
 
-    /// Sets the wrap width.
-    pub const fn max_width(mut self, width: f32) -> Self {
-        self.max_width = Some(width);
-        self
-    }
-
     /// Sets the gap between content parts.
     pub const fn gap(mut self, gap: f32) -> Self {
         self.gap = gap;
-        self
-    }
-
-    /// Sets the least text width.
-    pub const fn min_text(mut self, width: f32) -> Self {
-        self.min_text = width;
         self
     }
 

@@ -6,6 +6,7 @@ use super::*;
 use halopdf_render::{Layer, LayerOp, OpenError, ReadingColors};
 
 mod native_forms;
+mod partial_refresh;
 mod print_marks;
 mod unsupported_forms;
 

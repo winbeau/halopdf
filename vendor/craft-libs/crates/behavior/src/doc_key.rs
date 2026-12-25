@@ -22,9 +22,4 @@ impl DocKey {
         assert!(prefix > 0 && prefix + 1 < bytes.len(), "a DocKey is `crate-prefix.name`");
         DocKey(name)
     }
-
-    /// The name the key was declared with.
-    pub const fn name(self) -> &'static str {
-        self.0
-    }
 }

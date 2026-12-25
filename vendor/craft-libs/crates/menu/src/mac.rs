@@ -85,28 +85,6 @@ pub fn install_with(ctx: &egui::Context, bar: &MenuBar, options: MacOptions) -> 
     Some(NativeMenu::new(Box::new(backend)))
 }
 
-/// Replace winit's default macOS app menu with a minimal one whose Quit (⌘Q) asks the app first,
-/// for an app without a [`MenuBar`] of its own: About, Services, Hide, Hide Others, Show All and
-/// Quit, labelled in English with `app_name` ("Quit WordCraft").
-///
-/// winit's Quit ends the process without asking, so unsaved work is lost. This Quit has the id
-/// [`craft_quit::QUIT_MENU_ID`] and runs [`craft_quit::on_menu_event`]: it asks the root window to
-/// close, and the app's unsaved-changes check runs as for the close button. Call it once from the eframe app creator: winit
-/// builds its default menu before that and would replace one installed earlier.
-///
-/// Does nothing when this menu or a full menu bar ([`install`]) is already installed, and on
-/// platforms without an application menu bar. On error winit's menu stays: the app still runs, but
-/// ⌘Q quits without asking.
-pub fn install_app_menu(ctx: &egui::Context, app_name: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let ctx = ctx.clone();
-    let handler = Arc::new(move |id: &str, _: native::Chosen| {
-        craft_quit::on_menu_event(&ctx, id);
-        // Choosing an item is not window input, so nothing else wakes egui.
-        ctx.request_repaint();
-    });
-    native::install_app_menu(app_name, craft_quit::QUIT_MENU_ID, handler)
-}
-
 /// What each native item runs, by native id, for the handler.
 type Targets = Arc<Mutex<HashMap<String, Target>>>;
 

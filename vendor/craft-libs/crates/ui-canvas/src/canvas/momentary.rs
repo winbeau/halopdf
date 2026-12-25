@@ -90,22 +90,6 @@ impl Momentary {
         self.hand_selected = selected;
     }
 
-    /// The command whose key is down, if any: the signal an app reads to know the Hand key is held.
-    pub fn held(&self) -> Option<MomentaryCommands> {
-        self.held
-    }
-
-    /// Follows a change of the navigation options.
-    pub fn set_options(&mut self, options: NavigationOptions) {
-        self.hand.options = options;
-        self.zoom.options = options;
-    }
-
-    /// Ends a glide of the momentary Hand: the app's clamp of the view moved it, so the view hit a scroll limit.
-    pub fn stop_glide(&mut self) {
-        self.hand.stop_glide();
-    }
-
     /// Takes a fired momentary command: a press puts its tool in effect, a release ends it.
     pub fn fired(&mut self, command: MomentaryCommands, phase: FirePhase) {
         match phase {

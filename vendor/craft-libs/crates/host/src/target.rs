@@ -268,12 +268,6 @@ impl WindowInfo {
         self.chrome = chrome;
         self
     }
-
-    /// Sets the edge insets.
-    pub fn insets(mut self, insets: EdgeInsets) -> Self {
-        self.insets = insets;
-        self
-    }
 }
 
 /// The platform the app runs on and what it offers. The OS-level fields are fixed at install; `window` is the
@@ -357,18 +351,6 @@ impl ShellInfo {
     /// Sets the backend.
     pub fn backend(mut self, backend: Backend) -> Self {
         self.backend = backend;
-        self
-    }
-
-    /// Sets the desktop.
-    pub fn desktop(mut self, desktop: DesktopKind) -> Self {
-        self.desktop = desktop;
-        self
-    }
-
-    /// Sets the title bar double click.
-    pub fn double_click(mut self, double_click: DoubleClick) -> Self {
-        self.double_click = double_click;
         self
     }
 

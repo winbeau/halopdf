@@ -258,6 +258,9 @@ impl Session {
             editor.undo.remove(0);
         }
         editor.redo.clear();
+        if let Some((_, before, ..)) = editor.undo.last().filter(|_| scope == Scope::Comments) {
+            doc.places_stale |= !follow_places(&mut doc.info, before, &editor.cos);
+        }
         Self::adopt_keys(doc);
         let refreshed = guard(|| if scope == Scope::Content { Self::refresh_content(doc, Some(&edit)) } else { Self::refresh_scoped(doc, scope) })
             .unwrap_or_else(|m| Err(EditError::Reopen(m)));
@@ -289,6 +292,9 @@ impl Session {
         let current = std::mem::replace(&mut editor.cos, prev);
         let current_keys = std::mem::replace(&mut editor.keys, keys);
         editor.redo.push((label.clone(), current, current_keys, scope));
+        if let Some((_, before, ..)) = editor.redo.last().filter(|_| scope == Scope::Comments) {
+            doc.places_stale |= !follow_places(&mut doc.info, before, &editor.cos);
+        }
         Self::adopt_keys(doc);
         let refreshed = guard(|| Self::refresh_restored(doc, scope)).unwrap_or_else(|m| Err(EditError::Reopen(m)));
         if let Err(e) = refreshed {
@@ -319,6 +325,9 @@ impl Session {
         let current = std::mem::replace(&mut editor.cos, next);
         let current_keys = std::mem::replace(&mut editor.keys, keys);
         editor.undo.push((label.clone(), current, current_keys, scope));
+        if let Some((_, before, ..)) = editor.undo.last().filter(|_| scope == Scope::Comments) {
+            doc.places_stale |= !follow_places(&mut doc.info, before, &editor.cos);
+        }
         Self::adopt_keys(doc);
         let refreshed = guard(|| Self::refresh_restored(doc, scope)).unwrap_or_else(|m| Err(EditError::Reopen(m)));
         if let Err(e) = refreshed {
@@ -380,6 +389,13 @@ impl Session {
         if scope == Scope::Links {
             return Self::refresh_links(doc);
         }
+        if scope == Scope::Rotation {
+            return Self::refresh_rotation(doc);
+        }
+        // Where the links and attachments are now can't be told: naming the places from before would open or save others.
+        if scope == Scope::Comments && doc.places_stale {
+            return Self::refresh(doc);
+        }
         // Metadata edits keep the renderer, which holds the working file anyway.
         if scope != Scope::Metadata {
             Self::release_working(doc);
@@ -413,11 +429,11 @@ impl Session {
             doc.bytes = bytes;
             return Ok(());
         }
-        let form = Arc::new(halopdf_forms::fields(&editor.cos));
+        let form = halopdf_forms::form(&editor.cos);
         match scope {
             Scope::Metadata => return Ok(()),
             Scope::Comments => {
-                doc.info.annotations = comment_list(&editor.cos);
+                doc.info.annotations = comment_list(&editor.cos).into();
                 // Link indexes are positions in /Annots, so comment insertion/deletion can move them.
                 doc.links = OnceLock::new();
             }
@@ -442,6 +458,7 @@ impl Session {
                 }
             }
             Scope::Links => return Self::refresh_links(doc),
+            Scope::Rotation => return Self::refresh_rotation(doc),
             // Handled above; kept as a full refresh so the match stays total.
             Scope::Full => return Self::refresh(doc),
             // Handled above (content-only refresh); the arm keeps the match total.
@@ -516,6 +533,38 @@ impl Session {
         doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), display_config(&doc.config));
         doc.bytes = bytes;
         doc.fonts_stale = true;
+        Ok(())
+    }
+
+    /// Rebuild working bytes, display bytes and renderer after pages were turned, and read again what that changes: the
+    /// pages' geometry, from the file as written, and the form, whose widgets are listed by page. Page labels, comments,
+    /// bookmarks, links and the rest of the inspection don't say which way up a page is.
+    fn refresh_rotation(doc: &mut Document) -> Result<(), EditError> {
+        if doc.places_stale {
+            return Self::refresh(doc);
+        }
+        if let Some(editor) = doc.editor.as_mut() {
+            editor.appearances.keep_unchanged();
+        }
+        Self::release_working(doc);
+        let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
+        let bytes = if editor.cos.is_modified() { Arc::new(working_file(&editor.cos, &SaveOptions::default())?) } else { editor.cos.bytes().clone() };
+        let pages = halopdf_render::page_geometry(bytes.clone(), doc.password.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
+        if pages.len() != doc.info.pages.len() {
+            return Err(EditError::Reopen(format!("the edit changed the page count from {} to {}", doc.info.pages.len(), pages.len())));
+        }
+        for (shown, read) in doc.info.pages.iter_mut().zip(pages) {
+            *shown = halopdf_render::PageInfo { label: std::mem::take(&mut shown.label), ..read };
+        }
+        doc.info.file_size = bytes.len();
+        doc.form = halopdf_forms::form(&editor.cos);
+        doc.marker_scan = OnceLock::new();
+        doc.links = OnceLock::new();
+        let mut signatures = if doc.signatures.is_empty() { Vec::new() } else { editor_signatures(editor, &bytes, &doc.trust, &doc.sig_cache) };
+        doc.display = display_bytes(Some(editor), &bytes, &mut signatures, &doc.captions);
+        doc.signatures = Arc::new(signatures);
+        doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), display_config(&doc.config));
+        doc.bytes = bytes;
         Ok(())
     }
 
@@ -602,9 +651,10 @@ impl Session {
             }
         }
         doc.info = info;
+        doc.places_stale = false;
         doc.config.print_layers = print_preview_layers(Some(&editor.cos), &doc.info.layers);
         doc.fonts_stale = false;
-        doc.form = Arc::new(halopdf_forms::fields(&editor.cos));
+        doc.form = halopdf_forms::form(&editor.cos);
         if invalidate_markers {
             doc.marker_scan = OnceLock::new();
         }
@@ -618,6 +668,61 @@ impl Session {
         doc.bytes = bytes;
         Ok(())
     }
+}
+
+/// Gives the links and attachments of `info` the places their annotations have in `now`: comments added to `before`,
+/// deleted from it or put in another order move what comes after them in their page's `/Annots`. `false` when that
+/// can't be told, and `info` has to be read again to say it.
+fn follow_places(info: &mut halopdf_render::DocInfo, before: &halopdf_cos::Document, now: &halopdf_cos::Document) -> bool {
+    use halopdf_cos::{ObjRef, Object};
+    use halopdf_render::AttachmentSource;
+    let attached = |a: &halopdf_render::Attachment| matches!(a.source, AttachmentSource::Annotation { .. });
+    if info.links.is_empty() && !info.attachments.iter().any(attached) {
+        return true;
+    }
+    let Ok(pages) = halopdf_annot::page_refs(now) else { return false };
+    if before.source_identity() != now.source_identity() {
+        return false;
+    }
+    let listed = |doc: &halopdf_cos::Document, page: ObjRef| {
+        doc.get_without_piece_info(page).as_dict().and_then(|d| d.get(b"Annots")).map(|list| doc.resolve(list))
+    };
+    // For each page asked about, where each entry of its list went, or `None` when the list is as it was.
+    let mut went: std::collections::HashMap<usize, Option<Vec<Option<usize>>>> = std::collections::HashMap::new();
+    let mut follow = |page: usize, index: &mut usize| -> bool {
+        let Some(at) = pages.get(page) else { return false };
+        let went = went.entry(page).or_insert_with(|| {
+            let (old, new) = (listed(before, *at), listed(now, *at));
+            if old == new {
+                return None;
+            }
+            let entries = |list: &Option<Arc<Object>>| list.as_deref().and_then(Object::as_array).cloned().unwrap_or_default();
+            let (old, new) = (entries(&old), entries(&new));
+            // What comes before the first difference is where it was, also what is written in place in the list: that has no
+            // number to be found by after it.
+            let same = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+            let places: std::collections::HashMap<ObjRef, usize> =
+                new.iter().enumerate().filter_map(|(i, entry)| Some((entry.as_ref()?, i))).collect();
+            Some(old.iter().enumerate().map(|(i, entry)| if i < same { Some(i) } else { places.get(&entry.as_ref()?).copied() }).collect())
+        });
+        match went {
+            None => true,
+            Some(went) => went.get(*index).copied().flatten().map(|to| *index = to).is_some(),
+        }
+    };
+    let mut told = true;
+    for link in &mut info.links {
+        told &= follow(link.page, &mut link.index);
+    }
+    for attachment in &mut info.attachments {
+        if let AttachmentSource::Annotation { page, index } = &mut attachment.source {
+            told &= follow(*page, index);
+        }
+    }
+    // They are listed by place.
+    let places =
+        |a: &halopdf_render::Attachment| if let AttachmentSource::Annotation { page, index } = a.source { Some((page, index)) } else { None };
+    told && info.links.is_sorted_by_key(|link| (link.page, link.index)) && info.attachments.iter().filter_map(places).is_sorted()
 }
 
 /// The optional content groups `cos` lists as layers, in order (what the inspection reads: a group
@@ -665,7 +770,7 @@ fn settle_xfa(
         return Ok(None);
     }
     if halopdf_forms::has_xfa(next) {
-        if halopdf_forms::fields(prev) == halopdf_forms::fields(next) {
+        if halopdf_forms::form(prev) == halopdf_forms::form(next) {
             return Ok(None);
         }
         if unsupported {

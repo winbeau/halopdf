@@ -75,26 +75,6 @@ pub enum SurfaceKind {
 }
 
 impl SurfaceKind {
-    /// Every kind, in the order the gallery shows them.
-    pub const ALL: [SurfaceKind; 16] = [
-        SurfaceKind::Background,
-        SurfaceKind::Canvas,
-        SurfaceKind::Chrome,
-        SurfaceKind::Panel,
-        SurfaceKind::Raised,
-        SurfaceKind::Pressed,
-        SurfaceKind::Sunken,
-        SurfaceKind::Well,
-        SurfaceKind::Knob,
-        SurfaceKind::Popup,
-        SurfaceKind::Dialog,
-        SurfaceKind::Floating,
-        SurfaceKind::Scrim,
-        SurfaceKind::Frame,
-        SurfaceKind::Brand,
-        SurfaceKind::Card,
-    ];
-
     /// The ink text and icons read on this surface.
     pub const fn ink(self) -> super::Ink {
         match self {
@@ -316,13 +296,6 @@ pub struct TrackLook {
     pub mark_color: Stateful<StyleColor>,
     /// How near a mark, along the track, a drag snaps to it.
     pub snap: f32,
-}
-
-impl TrackLook {
-    /// The groove across the middle of `rect`.
-    pub fn groove(&self, rect: egui::Rect) -> egui::Rect {
-        egui::Rect::from_center_size(rect.center(), egui::Vec2::new(rect.width(), self.thickness))
-    }
 }
 
 /// A component's focus ring.

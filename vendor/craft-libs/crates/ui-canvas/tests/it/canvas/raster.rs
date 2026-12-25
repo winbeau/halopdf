@@ -4,7 +4,6 @@ use craft_behavior::geometry::quad::Homography;
 use craft_behavior::kurbo::{Point, Rect as Rect64};
 use craft_behavior::{CanvasView, PixelSize};
 use craft_ui::canvas::{AppPaint, Canvas, Extent, PageFrame, Pasteboard, PixelRect, RasterDisplay, RasterSource};
-use craft_ui::canvas_controls::PixelGrid;
 use craft_ui::contract::{Show as _, ShowContainer as _};
 use craft_ui::primitives::{Checker, Revision};
 use craft_ui::style::DataColor;
@@ -152,8 +151,7 @@ fn the_checkerboard_starts_with_a_light_cell_at_the_document_corner() {
 }
 
 /// A canvas at 800 percent whose body shows, as a document canvas does, the pasteboard with the document's page and
-/// its shadow, a display of `document` with the checkerboard and the edge, and the pixel grid over it. While `painted`
-/// is set the display is a painted one: the app's paint adds a GPU paint callback, as an app with its own compositor
+/// its shadow and a display of `document` with the checkerboard and the edge. While `painted` is set the display is a painted one: the app's paint adds a GPU paint callback, as an app with its own compositor
 /// does, and counts its calls in `paints`.
 fn document_canvas(document: Rc<Document>, painted: Rc<Cell<bool>>, paints: Rc<Cell<usize>>) -> Fixture {
     let size = document.size;
@@ -174,7 +172,6 @@ fn document_canvas(document: Rc<Document>, painted: Rc<Cell<bool>>, paints: Rc<C
                 RasterDisplay::new("Picture", &*document)
             };
             display.checkerboard(Checker::new()).outlined().show_at(ui, body.rect);
-            let _ = PixelGrid::new("Pixel grid", &*document).show_at(ui, body.rect);
         });
     });
     fixture.room(CANVAS);

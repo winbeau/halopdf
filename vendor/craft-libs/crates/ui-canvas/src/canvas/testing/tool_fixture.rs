@@ -33,7 +33,6 @@ pub struct ToolFixture<T: CanvasTool + 'static> {
     label: &'static str,
     gestures: Rc<RefCell<Vec<GesturePhase>>>,
     canvas: Rc<Cell<Id>>,
-    enabled: Rc<Cell<bool>>,
 }
 
 impl<T: CanvasTool + 'static> ToolFixture<T> {
@@ -96,8 +95,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         let tool = Rc::new(RefCell::new(tool));
         let gestures = Rc::new(RefCell::new(Vec::new()));
         let canvas = Rc::new(Cell::new(Id::NULL));
-        let enabled = Rc::new(Cell::new(true));
-        let (shown, seen, id, on) = (Rc::clone(&tool), Rc::clone(&gestures), Rc::clone(&canvas), Rc::clone(&enabled));
+        let (shown, seen, id) = (Rc::clone(&tool), Rc::clone(&gestures), Rc::clone(&canvas));
         let mut fixture = Fixture::new(move |ui| {
             // The tool's claims for the pass, asked before the canvas shows, as an app does.
             let mut held = zero.as_ref().map(|zero| zero.borrow_mut());
@@ -115,7 +113,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
             let canvas = shown_canvas.show(ui, |ui, body_cx| {
                 body(ui, body_cx);
                 if let Some(pass) = tool_pass(&body_cx.env) {
-                    let reply = ToolHost::new().enabled(on.get()).run(ui, &pass, &mut *shown.borrow_mut());
+                    let reply = ToolHost::new().run(ui, &pass, &mut *shown.borrow_mut());
                     if let Some(phase) = reply.gesture {
                         seen.borrow_mut().push(phase);
                     }
@@ -124,7 +122,7 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
             id.set(canvas.output.response.id);
         });
         fixture.settle();
-        ToolFixture { fixture, tool, label, gestures, canvas, enabled }
+        ToolFixture { fixture, tool, label, gestures, canvas }
     }
 
     /// The fixture underneath, for input the helpers here do not cover.
@@ -153,12 +151,6 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
     /// [`ToolHost::in_gesture`] take.
     pub fn canvas_id(&self) -> Id {
         self.canvas.get()
-    }
-
-    /// Runs the host from the next frame on, or leaves it disabled (the app's tool is busy elsewhere).
-    pub fn enabled(&mut self, enabled: bool) -> &mut Self {
-        self.enabled.set(enabled);
-        self
     }
 
     /// The gesture phases the host reported, one per pass that began, moved or ended a gesture, since the last
@@ -218,16 +210,6 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
     pub fn drag(&mut self, by: Vec2) -> &mut Self {
         let from = self.canvas().center();
         self.drag_from(from, by)
-    }
-
-    /// [`ToolFixture::drag_from`] with the middle button, which a canvas keeps for panning.
-    pub fn middle_drag_from(&mut self, from: Pos2, by: Vec2) -> &mut Self {
-        self.drag_with(from, by, pointer::middle)
-    }
-
-    /// [`ToolFixture::drag_from`] with the secondary button.
-    pub fn secondary_drag_from(&mut self, from: Pos2, by: Vec2) -> &mut Self {
-        self.drag_with(from, by, pointer::secondary)
     }
 
     fn drag_with(&mut self, from: Pos2, by: Vec2, button: fn(Pos2, bool) -> Event) -> &mut Self {

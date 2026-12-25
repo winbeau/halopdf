@@ -13,17 +13,17 @@ pub mod search;
 pub(crate) mod stories;
 mod words;
 
-pub use bar::{MenuBar, MenuBarOutput, MenuBarStyle, MenuHelp, MenuTitle};
+pub use bar::{MenuBar, MenuHelp, MenuTitle};
+pub use edit::EditMenu;
 pub(crate) use edit::text_menu;
-pub use edit::{EditMenu, EditMenuOutput};
-pub use icon_row::{MenuIcon, MenuIconRow, MenuIconRowOutput};
-pub use item::{MenuItem, MenuItemOutput, MenuItemStyle, MenuSamplePaint, MenuShortcut};
-pub use panel::{GroupItem, PanelMenu, PanelMenuOutput, PanelRow};
+pub use icon_row::{MenuIcon, MenuIconRow};
+pub use item::{MenuItem, MenuItemOutput};
+pub use panel::{GroupItem, PanelMenu, PanelRow};
 #[doc(hidden)]
 pub use popup::entry_rows;
 #[doc(hidden)]
 pub use popup::layer;
 pub(crate) use popup::pick_values_from;
-pub use popup::{Menu, MenuOutput, MenuPick, MenuStep, MenuStyle};
+pub use popup::{Menu, MenuStep};
 pub use search::HelpEntry;
 pub use words::MenuWords;

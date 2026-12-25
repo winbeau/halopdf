@@ -18,8 +18,8 @@ pub use craft_ui_widgets::story_kit;
 pub use craft_ui_widgets::{__private, __register_command_set, __register_contract, __register_pattern};
 pub use craft_ui_widgets::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
 pub use craft_ui_widgets::{
-    bars, buttons, choice, controls, display, edit, form, graph, layout_components, list, menu, notices, pickers, popover, table, tabs, text,
-    tile_grid, value_drag,
+    bars, buttons, choice, controls, display, edit, form, layout_components, list, menu, notices, pickers, popover, table, tabs, text, tile_grid,
+    value_drag,
 };
 
 #[doc(hidden)]

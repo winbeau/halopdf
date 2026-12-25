@@ -645,9 +645,3 @@ pub(crate) fn count_measure_ask(ctx: &Context, name: &'static str) {
         None => log.asks.push((name, 1)),
     });
 }
-
-/// The leaf types that were asked to measure in the last pass, and how many times each.
-#[cfg(feature = "testing")]
-pub fn last_pass_measure_asks(ctx: &Context) -> Vec<(&'static str, u32)> {
-    last_totals(ctx, |log| log.asks.clone(), Vec::new())
-}

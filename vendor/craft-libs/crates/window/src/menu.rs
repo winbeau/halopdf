@@ -66,11 +66,6 @@ impl WindowMenu {
         Self { entries }
     }
 
-    /// The windows, in the order the menu lists them.
-    pub fn entries(&self) -> &[MenuEntry] {
-        &self.entries
-    }
-
     /// The entry of window `id`, if it is listed.
     pub fn get(&self, id: WindowId) -> Option<&MenuEntry> {
         self.entries.iter().find(|e| e.id == id)

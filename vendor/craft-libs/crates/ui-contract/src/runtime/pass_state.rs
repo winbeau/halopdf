@@ -80,7 +80,6 @@ pass_state! {
         scopes: crate::runtime::access::scope::Stack,
         root_tokens: crate::runtime::env::tokens::RootTokenCache,
         styles: crate::style::cache::StyleCache,
-        style_groups: crate::style::cx::GroupCache,
         #[cfg(feature = "testing")]
         elisions: crate::runtime::egui::painted::Elisions,
         tooltip_grace: crate::contract::tooltip::Grace,

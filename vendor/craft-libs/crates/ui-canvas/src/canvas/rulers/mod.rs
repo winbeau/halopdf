@@ -74,39 +74,6 @@ impl RulerPart {
     }
 }
 
-/// The commands of the rulers. They are app commands: the app that owns the zero point and the unit choice handles a
-/// key bound to one. Reset Zero Point writes the same zero as the rulers' own reset (a double click on the corner, the
-/// units menu's row), which goes through the zero bind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
-#[command(prefix = "canvasRulers")]
-#[non_exhaustive]
-pub enum RulerCommands {
-    /// Put the zero point back at the document's origin.
-    #[command(label = "Reset Zero Point")]
-    ResetZero,
-    /// Measure the rulers in pixels.
-    #[command(label = "Pixels", kind = "radio", group = "rulerUnit")]
-    UnitPixels,
-    /// Measure the rulers in points.
-    #[command(label = "Points", kind = "radio", group = "rulerUnit")]
-    UnitPoints,
-    /// Measure the rulers in picas.
-    #[command(label = "Picas", kind = "radio", group = "rulerUnit")]
-    UnitPicas,
-    /// Measure the rulers in inches.
-    #[command(label = "Inches", kind = "radio", group = "rulerUnit")]
-    UnitInches,
-    /// Measure the rulers in centimetres.
-    #[command(label = "Centimetres", kind = "radio", group = "rulerUnit")]
-    UnitCentimetres,
-    /// Measure the rulers in millimetres.
-    #[command(label = "Millimetres", kind = "radio", group = "rulerUnit")]
-    UnitMillimetres,
-    /// Measure the rulers in percent.
-    #[command(label = "Percent", kind = "radio", group = "rulerUnit")]
-    UnitPercent,
-}
-
 /// The margin bands of the two strips, as document ranges along the x axis (the top strip) and the y axis (the left
 /// strip): a page view's margins, a text frame's insets.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -190,15 +157,14 @@ enum MenuRow {
 /// - Give it to the canvas ([`Canvas::with_rulers`](super::Canvas::with_rulers)), which shows it along the top and
 ///   left of its rect and lays its view out inside the strips. The units come from the canvas
 ///   ([`Canvas::rulers`](super::Canvas::rulers)); the rulers hold the zero point's edit.
-/// - A drag on the top ruler reports a horizontal guide in [`RulersOutput::guide`] and to the canvas's body
-///   ([`ruler_guide`](super::ruler_guide)), one on the left ruler a vertical guide; Alt turns it, Shift snaps it to the ticks, and a release over a ruler or off the document reports no
+/// - A drag on the top ruler reports a horizontal guide in [`RulersOutput::guide`] and to the canvas's body, one on the left ruler a vertical guide; Alt turns it, Shift snaps it to the ticks, and a release over a ruler or off the document reports no
 ///   position, which removes the guide.
 /// - A drag out of the corner moves the zero point: cross hairs show where it lands, Shift snaps to the ticks
 ///   (otherwise the canvas's [`Snap`]), dropped back on the corner it stays, Esc cancels. A double click
 ///   on the corner and the menu's Reset Zero Point put the zero point back at the document's origin, one edit through the zero bind. The arrow keys move the focused corner. [`origin_locked`](Rulers::origin_locked)
 ///   turns the drag and the reset off.
 /// - A secondary click on a strip or the corner, or the Menu key or Shift+F10 on the focused corner, opens the units
-///   menu when [`units`](Rulers::units) lists units, and reports [`RulersOutput::context`] either way. The menu's rows are also the [`RulerCommands`].
+///   menu when [`units`](Rulers::units) lists units, and reports [`RulersOutput::context`] either way.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(canvas_control, content_painter, overlay)]
 pub struct Rulers<'a> {
@@ -674,9 +640,7 @@ impl Component for Rulers<'_> {
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> RulersOutput {
-        let zero = cx.edit_response();
-        let content = Rulers::content_rect_of(cx.rect, cx.style.thickness);
-        RulersOutput { zero, guide: self.guide, unit_picked: self.picked, context: self.context, content }
+        RulersOutput { zero: cx.edit_response(), guide: self.guide, unit_picked: self.picked, context: self.context }
     }
 }
 
@@ -701,14 +665,6 @@ pub struct RulersOutput {
     /// A strip or the corner was clicked with the secondary button, or the focused corner asked for its menu (the Menu
     /// key, Shift+F10).
     pub context: Option<RulerPart>,
-    content: Rect,
-}
-
-impl RulersOutput {
-    /// The part of the canvas's rect inside the strips: where the view lies.
-    pub fn content_rect(&self) -> Rect {
-        self.content
-    }
 }
 
 impl Deref for RulersOutput {

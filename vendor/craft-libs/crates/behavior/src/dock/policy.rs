@@ -57,18 +57,6 @@ impl Permissions {
     /// uses `Permissions::PROTECTED.accepts_splits(true)`.
     pub const PROTECTED: Self = Self { movable: false, floatable: false, closable: false, accepts_tabs: false, accepts_splits: false, ..Self::ALL };
 
-    /// These permissions with [`Self::movable`] set to `movable`.
-    pub const fn movable(mut self, movable: bool) -> Self {
-        self.movable = movable;
-        self
-    }
-
-    /// These permissions with [`Self::floatable`] set to `floatable`.
-    pub const fn floatable(mut self, floatable: bool) -> Self {
-        self.floatable = floatable;
-        self
-    }
-
     /// These permissions with [`Self::closable`] set to `closable`.
     pub const fn closable(mut self, closable: bool) -> Self {
         self.closable = closable;

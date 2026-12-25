@@ -44,9 +44,9 @@ mod view;
 pub use app_values::{AppValues, EnvValue, StyleValue};
 pub use craft_platform::appearance::SystemReader;
 use host_words::{host_dates, host_format, host_words};
-pub use overrides::{Overrides, ThemeScope, WheelScope, WordsOverride, in_room, with_env};
-pub use root::{ResolvedRoot, RootEnv};
-pub use system::{SystemState, system_appearance, system_text_scale};
+pub use overrides::{Overrides, ThemeScope, WheelScope, in_room, with_env};
+pub use root::RootEnv;
+pub use system::{system_appearance, system_text_scale};
 pub(crate) use tokens::TokenInputs;
 #[cfg(feature = "testing")]
 pub(crate) use tokens::root_token_resolves;
@@ -588,11 +588,6 @@ impl Env {
     /// How the scope writes dates: the host's catalog format, else the system region's.
     pub fn dates(&self) -> Arc<DateFormat> {
         Arc::clone(&self.dates)
-    }
-
-    /// Today's date as the host supplied it with `RootEnv::today`; `None` when it gave none.
-    pub fn today(&self) -> Option<CalendarDate> {
-        self.today
     }
 
     /// The scope's number format and unit words, to read and write numbers with their unit.

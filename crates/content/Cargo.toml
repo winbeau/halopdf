@@ -9,9 +9,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-# The parser and serializer live in craft-pdf's `content` feature. Inline images end where
-# the renderer ends them: it asks halopdf-syntax's tokenizer.
-craft-pdf = { workspace = true, features = ["content"] }
-
-[dev-dependencies]
+halopdf-cos = { workspace = true }
+# Inline images end where the renderer ends them: its tokenizer says where.
 halopdf-syntax = { workspace = true }

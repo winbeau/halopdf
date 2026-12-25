@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use halopdf_cos::content::{Matrix, ops};
+use halopdf_content::{Matrix, ops};
 use halopdf_cos::{DecodeBudget, Dict, Document, ImageBudget, ObjRef, Object, SaveOptions, Stream, serialize, write_full};
 use halopdf_model::Page;
 use sha2::{Digest, Sha256};

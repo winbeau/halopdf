@@ -223,7 +223,9 @@ pub fn list(doc: &Document) -> Vec<LinkItem> {
             {
                 continue;
             }
-            let Some(d) = doc.resolve(a).as_dict().cloned() else { continue };
+            // Not copied: most annotations of a document with many are comments and fields.
+            let held = doc.resolve(a);
+            let Some(d) = held.as_dict() else { continue };
             if d.name(b"Subtype") != Some(b"Link") {
                 continue;
             }
@@ -236,8 +238,8 @@ pub fn list(doc: &Document) -> Vec<LinkItem> {
                 index: k,
                 obj: a.as_ref(),
                 rect: [r[0].min(r[2]), r[1].min(r[3]), r[0].max(r[2]), r[1].max(r[3])],
-                action: action_of(doc, &d, &pages, &mut uri_budget),
-                style: style_of(doc, &d),
+                action: action_of(doc, d, &pages, &mut uri_budget),
+                style: style_of(doc, d),
             });
         }
     }

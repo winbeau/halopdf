@@ -1,10 +1,9 @@
-//! The layout services: `LabelColumn`, `ColumnGroup`, the `Grid` cursor, `measure_slot` and `arrange`.
+//! The layout services: `LabelColumn`, `ColumnGroup`, the `Grid` cursor and `arrange`.
 
 pub(crate) mod arrange;
 pub(crate) mod body;
 pub(crate) mod column_group;
 mod label;
-mod slot;
 
 pub use arrange::{Placed, arrange};
 pub use body::{BodyLayout, CellAlign, GridFit, RowAlign, ShrinkOrder, ShrinkUnit, empty_cell, levelled_unit, plan_levels, shrink_widths};
@@ -14,8 +13,7 @@ pub use column_group::ambient_width;
 #[doc(hidden)]
 pub use column_group::report_beyond;
 pub(crate) use column_group::{Columns, GLYPHS, LABELS, Reached, ambient_room};
-pub use label::{control_baseline, place_label, record_control_baseline};
-pub use slot::measure_slot;
+pub use label::{control_baseline, place_label};
 
 pub(crate) use crate::runtime::env::Shrink;
 

@@ -253,12 +253,6 @@ impl<'a, D: Clone + Eq + Hash + Send + Sync + std::fmt::Debug + 'static> Documen
         self
     }
 
-    /// Host content before the tabs, at the reading start, as wide as it measures.
-    pub fn leading(mut self, area: impl FnMut(&mut Ui) + 'a) -> Self {
-        self.leading = Some(Box::new(area));
-        self
-    }
-
     /// Host content after the tabs, at the reading end, as wide as it measures.
     pub fn trailing(mut self, area: impl FnMut(&mut Ui) + 'a) -> Self {
         self.trailing = Some(Box::new(area));

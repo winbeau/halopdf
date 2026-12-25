@@ -14,7 +14,7 @@ use crate::runtime::access::Access;
 use crate::runtime::env::{Env, Label};
 use crate::runtime::focus::Initial;
 use crate::runtime::memory::sub;
-use crate::runtime::overlay::{self, Backdrop, CloseReason, Rank};
+use crate::runtime::overlay::{self, CloseReason};
 use crate::runtime::windows::{self, WindowHost};
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
@@ -191,17 +191,6 @@ impl<'a> Dialog<'a> {
         self.overlay(Overlay::modeless)
     }
 
-    /// What is drawn behind a modal dialog.
-    #[must_use]
-    pub fn backdrop(self, backdrop: Backdrop) -> Self {
-        self.overlay(|mut overlay| {
-            if overlay.rank.is_modal() {
-                overlay.rank = Rank::modal(backdrop);
-            }
-            overlay
-        })
-    }
-
     /// Whether edge grips resize the dialog, and the size the user leaves it at is saved.
     #[must_use]
     pub fn resizable(self, on: bool) -> Self {
@@ -299,7 +288,7 @@ impl<'a> Dialog<'a> {
     /// The footer's content: the closure fills the start of the buttons' line (under the buttons' column with
     /// [`ButtonPlace::Side`] and [`ButtonPlace::Body`]), or a line of its own when there are no buttons.
     #[must_use]
-    pub fn footer(mut self, content: impl FnMut(&mut Ui, &mut FooterCx<'_, '_, '_>) + 'a) -> Self {
+    pub fn footer(mut self, content: impl FnMut(&mut Ui, &mut FooterCx<'_, '_>) + 'a) -> Self {
         let region = self.footer_region();
         self.props = self.props.footer(region);
         self.footer = Some(Box::new(content));

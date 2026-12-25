@@ -197,13 +197,6 @@ impl<F: Fn(Point) -> Color32> StoryPicture<F> {
     pub fn new(width: u32, height: u32, paint: F) -> Self {
         StoryPicture { size: PixelSize::new(width, height), revision: Revision::new(1), paint }
     }
-
-    /// The same picture at `revision`, which changes whenever what `paint` gives changes.
-    #[must_use]
-    pub fn revision(mut self, revision: u64) -> Self {
-        self.revision = Revision::new(revision);
-        self
-    }
 }
 
 impl<F: Fn(Point) -> Color32> RasterSource for StoryPicture<F> {

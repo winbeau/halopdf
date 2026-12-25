@@ -674,6 +674,7 @@ comment sort	Color	颜色
 	A newly written file would lose it. An ordinary save over the original file still works and keeps it.	重新写出的文件会丢失它。直接保存到原文件仍然可以，并且会保留这些内容。
 	A newly written file would lose it. Saving this document now always rewrites the whole file: delete the page, or undo the change that requires this.	重新写出的文件会丢失它。这份文档现在每次保存都会重写整个文件：请删除这一页，或撤销造成整份重写的更改。
 	This copy of the document no longer holds it, only the original file does. Delete the page to save the rest, or go back to the original file.	这份副本里已经没有这些内容，只有原文件里还有。请删除这一页再保存其余部分，或回到原文件。
+	camera raw files (such as CR2, NEF, ARW or DNG) can't be read; export the photo as a JPEG, PNG or TIFF first	相机原始文件（如 CR2、NEF、ARW、DNG）读不了：请先导出成 JPEG、PNG 或 TIFF
 	couldn't use {name}: {reason}	无法使用 {name}：{reason}
 	Leave that page out.	请不要包含这一页。
 

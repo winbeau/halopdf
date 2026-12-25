@@ -770,11 +770,6 @@ impl<'m> ToolHost<'m> {
         let viewport = with_session(ctx, state_id(canvas), |state: &mut HostState| state.viewport);
         crate::primitives::member_gesture_running(ctx, viewport, canvas)
     }
-
-    /// The canvas space the host of `canvas` used in its last pass, `None` before its first.
-    pub fn shown_space(ctx: &Context, canvas: Id) -> Option<CanvasSpace> {
-        with_session(ctx, state_id(canvas), |state: &mut HostState| state.space)
-    }
 }
 
 /// The part of the node that describes the tool's drawing, below the canvas's node.

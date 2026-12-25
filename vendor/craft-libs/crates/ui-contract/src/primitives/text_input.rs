@@ -1,6 +1,5 @@
 //! The types of text parts and editors (18.2, 18.4): keys, options, completion and the own-caret editor state.
 
-use crate::primitives::TextLayout;
 use crate::runtime::env::{Label, Message};
 use crate::style::Ink;
 use craft_behavior::{PartKey, TextPos};
@@ -357,12 +356,5 @@ impl<'a> EditorState<'a> {
         self.shows_marked = true;
         self.composing = composing;
         self
-    }
-}
-
-impl TextLayout {
-    /// The layout's runs as the borrowed runs an editor line takes.
-    pub fn editor_runs(&self) -> Vec<EditorRun<'_>> {
-        self.runs().iter().map(|run| EditorRun::new(run.bytes.clone(), run.rtl, &run.positions, &run.widths)).collect()
     }
 }

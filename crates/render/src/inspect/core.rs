@@ -21,21 +21,26 @@ pub fn check_pages(bytes: Arc<Vec<u8>>, password: Option<&str>, expected: usize)
     Ok(())
 }
 
-/// Inspect a document. Fails only if the renderer itself cannot open the file (or needs a
-/// password). Never panics: parser crashes are caught and reported.
-pub fn inspect(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<DocInfo, OpenError> {
-    let pdf = crate::backend::open(bytes.clone(), password)?;
-    let mut info = DocInfo { file_size: bytes.len(), pdf_version: version_label(&format!("{:?}", pdf.version())), ..Default::default() };
-    let pages = catch_unwind(AssertUnwindSafe(|| {
+/// The pages of a document as [`inspect`] reads them, but for their labels, which are the page numbers. Fails where
+/// the inspection does. For an edit that changes nothing else of what is inspected.
+pub fn page_geometry(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<Vec<PageInfo>, OpenError> {
+    let pdf = crate::backend::open(bytes, password)?;
+    let pages = geometry(&pdf)?;
+    if pages.is_empty() { Err(OpenError::Invalid("the document has no pages".into())) } else { Ok(pages) }
+}
+
+/// The size, visible region and rotation of each page, labelled with its number.
+fn geometry(pdf: &halopdf_syntax::Pdf) -> Result<Vec<PageInfo>, OpenError> {
+    catch_unwind(AssertUnwindSafe(|| {
         let mut out = Vec::new();
         for (i, page) in pdf.pages().iter().enumerate() {
             let (w, h) = page.render_dimensions();
             let c = page.intersected_crop_box();
             let rotation = match page.rotation() {
-                craft_pdf::syntax::page::Rotation::None => 0,
-                craft_pdf::syntax::page::Rotation::Horizontal => 90,
-                craft_pdf::syntax::page::Rotation::Flipped => 180,
-                craft_pdf::syntax::page::Rotation::FlippedHorizontal => 270,
+                halopdf_syntax::page::Rotation::None => 0,
+                halopdf_syntax::page::Rotation::Horizontal => 90,
+                halopdf_syntax::page::Rotation::Flipped => 180,
+                halopdf_syntax::page::Rotation::FlippedHorizontal => 270,
             };
             let crop = [c.x0 as f32, c.y0 as f32, c.x1 as f32, c.y1 as f32];
             // Degenerate boxes still get a usable placeholder size so layout never divides by zero.
@@ -43,11 +48,16 @@ pub fn inspect(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<DocInfo, O
             out.push(PageInfo { width: w, height: h, label: (i + 1).to_string(), crop, rotation });
         }
         out
-    }));
-    match pages {
-        Ok(p) => info.pages = p,
-        Err(p) => return Err(OpenError::Invalid(format!("the page tree could not be read: {}", crate::raster::panic_message(&p)))),
-    }
+    }))
+    .map_err(|p| OpenError::Invalid(format!("the page tree could not be read: {}", crate::raster::panic_message(&p))))
+}
+
+/// Inspect a document. Fails only if the renderer itself cannot open the file (or needs a
+/// password). Never panics: parser crashes are caught and reported.
+pub fn inspect(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<DocInfo, OpenError> {
+    let pdf = crate::backend::open(bytes.clone(), password)?;
+    let mut info = DocInfo { file_size: bytes.len(), pdf_version: version_label(&format!("{:?}", pdf.version())), ..Default::default() };
+    info.pages = geometry(&pdf)?;
     // Never silent: the pages of a file whose last update has no `/Prev` were found by rebuilding
     // its cross-reference data (`halopdf-cos` rebuilds it under the same conditions and logs it).
     let unlinked = pdf.rebuilt_unlinked_update();

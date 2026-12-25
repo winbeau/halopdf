@@ -12,11 +12,6 @@ pub struct CommandFlags {
 }
 
 impl CommandFlags {
-    /// Flags with the given enabled and checked state.
-    pub const fn new(enabled: bool, checked: Option<bool>) -> Self {
-        CommandFlags { enabled, checked }
-    }
-
     /// A command nobody published a state for: enabled, with no checked state.
     pub const DEFAULT: CommandFlags = CommandFlags { enabled: true, checked: None };
 }

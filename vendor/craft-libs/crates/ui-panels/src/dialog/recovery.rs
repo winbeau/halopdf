@@ -120,11 +120,6 @@ impl RecoveryDialog {
         self.remaining = n;
         self
     }
-
-    /// The document asked about; the app reads its key with the answer.
-    pub fn document(&self) -> &RecoveredDocument {
-        &self.document
-    }
 }
 
 impl RecoveryDialog {

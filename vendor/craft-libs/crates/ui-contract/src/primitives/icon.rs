@@ -169,12 +169,6 @@ impl<'a> IconSpec<'a> {
         IconSpec { source: IconSource::Svg(id), ink: Ink::OnPanel, color: None, mirror: Mirror::Auto, badge: None }
     }
 
-    /// An icon whose glyph is the mark of the cursor `badge` (the plus or minus drawn at the cursor), painted by the
-    /// one cursor-badge painter.
-    pub fn mark(badge: craft_behavior::CursorBadge) -> IconSpec<'a> {
-        IconSpec { source: IconSource::Mark(badge), ink: Ink::OnPanel, color: None, mirror: Mirror::Auto, badge: None }
-    }
-
     /// An icon of `glyph` in the panel ink.
     pub fn glyph(glyph: &'a (dyn Glyph + 'static)) -> Self {
         IconSpec { source: IconSource::Glyph(glyph), ink: Ink::OnPanel, color: None, mirror: Mirror::Auto, badge: None }
@@ -185,23 +179,11 @@ impl<'a> IconSpec<'a> {
         IconSpec { source: IconSource::Swatch(Some(color)), ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
-    /// The empty swatch of a colour the theme decides (a "Default" pasteboard colour): it keeps a swatch's place, so
-    /// the labels after a column of swatches line up.
-    pub fn empty_swatch() -> Self {
-        IconSpec { source: IconSource::Swatch(None), ..IconSpec::swatch(Srgba::rgb(0.0, 0.0, 0.0)) }
-    }
-
     /// The first letter of `name` in capitals, in an outlined box, in the panel ink: the icon of something that has
     /// none. A blank name shows an empty box.
     pub fn initial(name: &str) -> Self {
         let letter = name.trim_start().chars().next().map_or(' ', |first| first.to_uppercase().next().unwrap_or(first));
         IconSpec { source: IconSource::Initial(letter), ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
-    }
-
-    /// A filled circle in the panel ink, or in the colour [`color`](Self::color) or [`data_color`](Self::data_color)
-    /// sets (a status dot, a person's dot).
-    pub fn disc() -> Self {
-        IconSpec { source: IconSource::Disc, ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
     /// Sets the ink.

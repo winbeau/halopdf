@@ -10,7 +10,7 @@
 //!   regions, symbol dictionaries, a dictionary shared by a group of images).
 //!
 //! The crate knows no container: a caller hands it bytes and parameters. A PDF `/Filter` chain
-//! (order, limits across stages, Flate) is `craft_pdf::filters`, built on this crate.
+//! (order, limits across stages, Flate) is `halopdf-filters`, built on this crate.
 //!
 //! Every decoder is bounded by a caller-supplied output limit and never panics on malformed
 //! input. A decoder that fails returns what it decoded before the damage ([`Failure`]), so a

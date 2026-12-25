@@ -70,11 +70,6 @@ impl NoticeAction {
         NoticeAction { label: label.into(), command: None, default: false }
     }
 
-    /// An action that shows `command`'s label and fires it when taken; the notice reports it as well.
-    pub fn command(command: impl Into<CommandRef>) -> Self {
-        NoticeAction { label: Label::Empty, command: Some(command.into()), default: false }
-    }
-
     /// Makes this the notice's default action: a layer with `Initial::Default` focuses it when it opens, so Enter
     /// takes it. When several actions are marked, the last one is the default.
     #[must_use]

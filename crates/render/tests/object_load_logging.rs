@@ -17,7 +17,7 @@ struct Capture;
 impl Log for Capture {
     /// Capture what the readers inspection goes through log: the document model and HaloPDF's own.
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target().starts_with("craft_pdf") || metadata.target().starts_with("halopdf")
+        metadata.target().starts_with("halopdf")
     }
     /// Record matching messages and severity for the serialized test capture.
     fn log(&self, record: &Record<'_>) {

@@ -37,7 +37,8 @@ pub(crate) fn draw_appearance(doc: &mut Document, r: ObjRef) -> Result<(), Annot
     let direct = with_direct_values(doc, &d);
     let Some(stream) = build_appearance(doc, &d, &direct, page) else { return Err(AnnotError::Unsupported(subtype)) };
     let built = Built::new(stream, &direct);
-    apply_appearance(doc, r, &d, built)
+    let kept = kept_appearances(doc, &d);
+    apply_appearance(doc, r, kept, built)
 }
 
 /// Whether [`set_appearance`] can draw the annotation `d`: read as the display reads it, with
@@ -58,7 +59,8 @@ pub(crate) fn build_listed_by(doc: &Document, d: &Dict, page: ObjRef) -> Option<
 
 /// Store an appearance [`build_listed_by`] built from `d` on the annotation `r`.
 pub(crate) fn store_built(doc: &mut Document, r: ObjRef, d: &Dict, built: Built) -> Result<(), AnnotError> {
-    apply_appearance(doc, r, d, built)
+    let kept = kept_appearances(doc, d);
+    apply_appearance(doc, r, kept, built)
 }
 
 /// The visible region (`Page::crop`) of the page that lists `r` among its annotations: the page
@@ -286,8 +288,14 @@ impl Built {
     }
 }
 
-/// Store a built appearance on the annotation: the cheap half of [`set_appearance`].
-fn apply_appearance(doc: &mut Document, r: ObjRef, d: &Dict, built: Built) -> Result<(), AnnotError> {
+/// The appearances the annotation `d` has in `doc`, to keep beside a new normal one.
+fn kept_appearances(doc: &Document, d: &Dict) -> Dict {
+    d.get(b"AP").map(|a| doc.resolve(a)).and_then(|a| a.as_dict().cloned()).unwrap_or_default()
+}
+
+/// Store a built appearance on the annotation beside those `kept` ([`kept_appearances`]): the cheap half of
+/// [`set_appearance`].
+fn apply_appearance(doc: &mut Document, r: ObjRef, kept: Dict, built: Built) -> Result<(), AnnotError> {
     // `missing`: characters the standard fonts can't draw came out as `?`; the annotation is
     // marked with the first.
     let Built { mut stream, missing, rect, markup_rect } = built;
@@ -296,7 +304,7 @@ fn apply_appearance(doc: &mut Document, r: ObjRef, d: &Dict, built: Built) -> Re
     let ap = doc.add(Object::Stream(stream));
     // A copy (a shared /AP is left alone) that keeps unknown entries; the old down and rollover
     // appearances would show the previous look on press or hover, so they go with the old /N.
-    let mut apd = d.get(b"AP").map(|a| doc.resolve(a)).and_then(|a| a.as_dict().cloned()).unwrap_or_default();
+    let mut apd = kept;
     apd.remove(b"D");
     apd.remove(b"R");
     apd.set(b"N".to_vec(), Object::Ref(ap));
@@ -428,49 +436,80 @@ pub fn with_missing_appearances(doc: &Document) -> Option<Document> {
 /// redrawing it. See [`AppearanceCache`] for when entries stay valid.
 pub fn with_missing_appearances_cached(doc: &Document, cache: &mut AppearanceCache) -> Option<Document> {
     let mut copy: Option<Document> = None;
+    draw_all_missing_appearances(doc, cache, &mut copy, || doc.clone());
+    copy
+}
+
+/// [`with_missing_appearances_cached`] in `target`, which `copy` makes when something is drawn.
+pub fn draw_all_missing_appearances(doc: &Document, cache: &mut AppearanceCache, target: &mut Option<Document>, copy: impl FnMut() -> Document) {
+    let pages = page_refs(doc).unwrap_or_default();
+    let listed = pages.into_iter().flat_map(|page| annots(doc, page).into_iter().filter_map(move |annotation| Some((page, annotation.as_ref()?))));
+    draw_missing_appearances(doc, listed, &PageCrops::default(), cache, target, copy);
+}
+
+/// The visible region of each page of a document, read once and only when an annotation drawn through its points is.
+#[derive(Default)]
+pub struct PageCrops(std::sync::OnceLock<std::collections::HashMap<ObjRef, [f64; 4]>>);
+
+impl PageCrops {
+    fn of(&self, doc: &Document, page: ObjRef) -> Option<[f64; 4]> {
+        self.0.get_or_init(|| halopdf_model::pages(doc).iter().map(|p| (p.obj, p.crop(doc))).collect()).get(&page).copied()
+    }
+}
+
+/// Whether the drawing of an annotation without an appearance depends on nothing but the annotation's own dictionary and
+/// the visible region of its page.
+pub fn draws_from_itself(annotation: &std::sync::Arc<Object>) -> bool {
+    drawn_from_itself(annotation).is_some()
+}
+
+/// Draws those of the annotations `listed`, each after the page that lists it, that have no normal appearance (see
+/// [`with_missing_appearances`]) in `target`, a copy of `doc` that may show more already. Nothing to draw leaves
+/// `target` as it is, and `copy` makes it when it is `None` and something is drawn.
+pub fn draw_missing_appearances(
+    doc: &Document,
+    listed: impl IntoIterator<Item = (ObjRef, ObjRef)>,
+    crops: &PageCrops,
+    cache: &mut AppearanceCache,
+    target: &mut Option<Document>,
+    mut copy: impl FnMut() -> Document,
+) {
     // An annotation listed more than once, on one page or several, is drawn once. `has_normal`
     // reads `doc`, which never gets the appearance, so every repeat used to add another stream to
     // the copy, and the display bytes grew with the number of listings.
     let mut seen = std::collections::HashSet::new();
-    // Pages' visible regions, read once and only when an annotation drawn through its points is.
-    let mut crops: Option<std::collections::HashMap<ObjRef, [f64; 4]>> = None;
     let mut budget = PASS_BUDGET;
-    for page in page_refs(doc).ok()? {
-        for r in annots(doc, page).iter().filter_map(Object::as_ref) {
-            if !seen.insert(r) {
-                continue;
-            }
-            let annotation = doc.get(r);
-            let Some(d) = annotation.as_dict() else { continue };
-            if matches!(d.name(b"Subtype"), None | Some(b"Link" | b"Widget" | b"Popup")) {
-                continue;
-            }
-            let has_normal = d.get(b"AP").is_some_and(|ap| doc.resolve(ap).as_dict().is_some_and(|ap| ap.contains(b"N")));
-            if has_normal {
-                continue;
-            }
-            let crop = appearance::is_drawn_from_points(d)
-                .then(|| crops.get_or_insert_with(|| halopdf_model::pages(doc).iter().map(|p| (p.obj, p.crop(doc))).collect()).get(&page).copied())
-                .flatten();
-            if let Some(built) = cache.get(r, &annotation, crop) {
-                // Fails only when `r` isn't a dictionary, which the cached build ruled out.
-                apply_appearance(copy.get_or_insert_with(|| doc.clone()), r, d, built).ok();
-                continue;
-            }
-            // Another program's stamp gets a drawing for display only (ISO 32000-2 Table 184). Its
-            // `/AP`, if any, has no `/N` to keep here.
-            let other_stamp = || {
-                let mut bare = d.clone();
-                bare.remove(b"AP");
-                appearance::display_stamp(&bare)
-            };
-            let direct = with_direct_values_within(doc, d, &mut budget);
-            let Some(stream) = build_appearance(doc, d, &direct, crop).or_else(other_stamp) else { continue };
-            let built = Built::new(stream, &direct);
-            cache.insert(r, &annotation, crop, &built);
-            // Fails only when `r` isn't a dictionary, which the build just ruled out.
-            apply_appearance(copy.get_or_insert_with(|| doc.clone()), r, d, built).ok();
+    for (page, r) in listed {
+        if !seen.insert(r) {
+            continue;
         }
+        let annotation = doc.get(r);
+        let Some(d) = annotation.as_dict() else { continue };
+        if matches!(d.name(b"Subtype"), None | Some(b"Link" | b"Widget" | b"Popup")) {
+            continue;
+        }
+        let has_normal = d.get(b"AP").is_some_and(|ap| doc.resolve(ap).as_dict().is_some_and(|ap| ap.contains(b"N")));
+        if has_normal {
+            continue;
+        }
+        let crop = appearance::is_drawn_from_points(d).then(|| crops.of(doc, page)).flatten();
+        if let Some(built) = cache.get(r, &annotation, crop) {
+            // Fails only when `r` isn't a dictionary, which the cached build ruled out.
+            apply_appearance(target.get_or_insert_with(&mut copy), r, kept_appearances(doc, d), built).ok();
+            continue;
+        }
+        // Another program's stamp gets a drawing for display only (ISO 32000-2 Table 184). Its
+        // `/AP`, if any, has no `/N` to keep here.
+        let other_stamp = || {
+            let mut bare = d.clone();
+            bare.remove(b"AP");
+            appearance::display_stamp(&bare)
+        };
+        let direct = with_direct_values_within(doc, d, &mut budget);
+        let Some(stream) = build_appearance(doc, d, &direct, crop).or_else(other_stamp) else { continue };
+        let built = Built::new(stream, &direct);
+        cache.insert(r, &annotation, crop, &built);
+        // Fails only when `r` isn't a dictionary, which the build just ruled out.
+        apply_appearance(target.get_or_insert_with(&mut copy), r, kept_appearances(doc, d), built).ok();
     }
-    copy
 }

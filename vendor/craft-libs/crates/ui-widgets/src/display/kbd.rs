@@ -70,15 +70,6 @@ pub struct ChordWrite {
     pub return_glyph: ReturnGlyph,
 }
 
-impl ChordWrite {
-    /// Return shown as `glyph` on a Mac.
-    #[must_use]
-    pub fn return_glyph(mut self, glyph: ReturnGlyph) -> Self {
-        self.return_glyph = glyph;
-        self
-    }
-}
-
 /// A key chord. It shows the chord of the bound command in the platform's notation (`Ctrl+Shift+S`, `⇧⌘S`); with
 /// no command it shows the text it was given, written by the caller. A chord keeps its left-to-right order under
 /// right-to-left. The keycap form draws each key in its own small raised box. AccessKit reports a label with the

@@ -178,7 +178,7 @@ pub(crate) fn note_popups(
 ) -> Option<Edit> {
     let mut edits: Vec<Edit> = Vec::new();
     // The comment each reply files under, as the Comments panel threads them (by reference).
-    let tops = halopdf_render::thread_tops(&info.annotations);
+    let tops = info.annotations.tops();
     let now = (craft::platform::clock::unix_ms() / 1000.0) as i64;
     let limits = NOTE_POPUP_LIMITS;
     let max = limits.max.unwrap_or(egui::Vec2::splat(f32::MAX));
@@ -186,7 +186,7 @@ pub(crate) fn note_popups(
     for (page, xf) in view.page_xforms() {
         let pcx = PageCx { page, xf: &xf, info, prefs, allowed, hidden };
         let shown: Vec<&Annotation> =
-            info.annotations.iter().filter(|a| !hidden && a.page == page && has_popup(a) && a.popup.is_some_and(|p| p.open)).collect();
+            info.annotations.on_page(page).map(|(_, a)| a).filter(|a| !hidden && has_popup(a) && a.popup.is_some_and(|p| p.open)).collect();
         for a in shown {
             let Some(p) = a.popup else { continue };
             let placed = xf.user_rect(info, page, p.rect);
@@ -195,7 +195,7 @@ pub(crate) fn note_popups(
             let side = |lo: f32, hi: f32| Some((hi - lo).abs()).filter(|v| v.is_finite()).unwrap_or(0.0);
             let saved = clamp(egui::vec2(side(p.rect[0], p.rect[2]), side(p.rect[1], p.rect[3])));
             let rect = Rect::from_min_size(placed.left_top(), saved);
-            let (owned, holder) = messages(info, &tops, a, allowed);
+            let (owned, holder) = messages(info, tops, a, allowed);
             let msgs: Vec<NotePopupMessage<'_>> = owned
                 .iter()
                 .map(|m| NotePopupMessage {
@@ -230,7 +230,7 @@ pub(crate) fn note_popups(
             }
             if let Some(text) = out.body {
                 let text = text.trim_end().to_string();
-                let current = info.annotations.iter().find(|r| (r.page, r.index) == holder).and_then(|r| r.contents.as_deref()).unwrap_or_default();
+                let current = info.annotations.at(holder).and_then(|r| r.contents.as_deref()).unwrap_or_default();
                 if text != current {
                     edits.push(Edit::SetAnnotationContents { page: holder.0, index: holder.1, text });
                 }

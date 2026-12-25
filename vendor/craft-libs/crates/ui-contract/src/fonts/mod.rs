@@ -8,22 +8,18 @@ pub(crate) mod script;
 pub(crate) mod system;
 
 pub use defaults::{deflated_default_definitions, emoji_icon_font, noto_emoji};
-pub use document::{FaceBytes, FaceState, MAX_DOCUMENT_FACE_BYTES};
+pub use document::{FaceBytes, FaceState};
 pub use faces::{FaceList, RegularWeight, set_weight};
-pub use on_demand::{FontCandidates, MAX_SCRIPT_READS, NoCandidates, OnDemandFonts, SystemCandidates, han_for_locale, on_demand_registered};
+pub use on_demand::{FontCandidates, MAX_SCRIPT_READS, NoCandidates, SystemCandidates, han_for_locale, on_demand_registered};
 pub use system::system_font_provider;
-pub use system::ui_face::{SYSTEM_UI_OPTICAL_SIZE, SYSTEM_UI_REGULAR, SYSTEM_UI_SEMIBOLD, SystemUiFace, poll_system_ui_face, system_ui_face};
 
-mod coverage;
 mod language;
 mod served;
 mod stack;
 
-pub use coverage::{Missing, Sample, assert_covers, assert_covers_with_system, missing_glyphs};
-pub use craft_fonts_build::{EmbeddedFace, ServedFace};
-pub use language::{I18nScripts, LanguageScripts};
+pub use craft_fonts_build::EmbeddedFace;
+pub use language::I18nScripts;
 pub use served::loader::{FetchDone, FetchWake, FontFetcher};
-pub use served::loading;
 pub use stack::{CjkRows, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 pub(crate) use stack::{StackFacts, stack_facts};
 

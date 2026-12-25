@@ -18,7 +18,7 @@ use craft::text::ui::editor::TextSelection;
 use craft::ui::primitives::{Draw, PaintShape, StrokeWidth};
 use craft::ui::style::{Corners, DataColor, SurfaceKind};
 use egui::{Color32, CornerRadius, Pos2, Rect, vec2};
-use halopdf_engine::{Edit, FieldValue, FormField, FormFieldKind, FormWidget, ObjRef, field_flags, form_appearance};
+use halopdf_engine::{Edit, FieldValue, Form, FormField, FormFieldKind, FormWidget, ObjRef, PageWidget, field_flags, form_appearance};
 use halopdf_render::DocInfo;
 
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
@@ -160,34 +160,37 @@ fn takes_focus(f: &FormField) -> bool {
 
 /// The widgets that take the focus, in the order Tab and Shift+Tab visit them.
 pub fn tab_order(form: &[FormField], info: &DocInfo) -> Vec<(usize, usize)> {
-    let mut order: Vec<(usize, usize, usize)> = form
-        .iter()
-        .enumerate()
-        .filter(|(_, field)| takes_focus(field))
-        .flat_map(|(fi, field)| {
-            field
-                .widgets
-                .iter()
-                .enumerate()
-                .filter(|(_, widget)| {
-                    let Some(page) = widget.page.and_then(|page| info.pages.get(page)) else { return false };
-                    let [x0, y0, x1, y1] = widget.rect;
-                    let [cx0, cy0, cx1, cy1] = page.crop.map(f64::from);
-                    !widget.hidden
-                        && !widget.read_only
-                        && [x0, y0, x1, y1].into_iter().all(f64::is_finite)
-                        && x0 < x1
-                        && y0 < y1
-                        && x1 > cx0
-                        && x0 < cx1
-                        && y1 > cy0
-                        && y0 < cy1
-                })
-                .map(move |(wi, widget)| (widget.tab, fi, wi))
-        })
-        .collect();
+    in_tab_order(form.iter().enumerate().flat_map(|(fi, field)| {
+        field.widgets.iter().enumerate().filter(|(_, widget)| is_stop(field, widget, info)).map(move |(wi, widget)| (widget.tab, fi, wi))
+    }))
+}
+
+/// The part of [`tab_order`] on one page: the stops of the page are the same, in the same order.
+fn tab_order_on(form: &Form, info: &DocInfo, page: usize) -> Vec<(usize, usize)> {
+    in_tab_order(form.on_page(page).filter(|w| is_stop(w.of, w.at, info)).map(|w| (w.at.tab, w.field, w.widget)))
+}
+
+fn in_tab_order(stops: impl Iterator<Item = (usize, usize, usize)>) -> Vec<(usize, usize)> {
+    let mut order: Vec<(usize, usize, usize)> = stops.collect();
     order.sort_by_key(|(tab, _, _)| *tab);
     order.into_iter().map(|(_, fi, wi)| (fi, wi)).collect()
+}
+
+/// Whether Tab stops at `widget` of `field`: one that takes the focus and shows on its page.
+fn is_stop(field: &FormField, widget: &FormWidget, info: &DocInfo) -> bool {
+    let Some(page) = widget.page.and_then(|page| info.pages.get(page)) else { return false };
+    let [x0, y0, x1, y1] = widget.rect;
+    let [cx0, cy0, cx1, cy1] = page.crop.map(f64::from);
+    takes_focus(field)
+        && !widget.hidden
+        && !widget.read_only
+        && [x0, y0, x1, y1].into_iter().all(f64::is_finite)
+        && x0 < x1
+        && y0 < y1
+        && x1 > cx0
+        && x0 < cx1
+        && y1 > cy0
+        && y0 < cy1
 }
 
 /// Whether a combo box takes typed text as well as a choice from its list: the Edit flag
@@ -333,14 +336,14 @@ pub(crate) fn field_parts(
     geo: PageGeometry<'_>,
 ) -> Vec<PagePart> {
     let Some(xf) = session.page_xform(page, geo) else { return Vec::new() };
-    let form = doc.form.as_slice();
+    let form = &doc.form;
     let badges = if badge_tips { crate::canvas::signature_badges(&doc.signatures, page) } else { Vec::new() };
-    let tabbed = tab_order(form, info);
+    let tabbed = tab_order_on(form, info, page);
     let in_order: HashSet<(usize, usize)> = tabbed.iter().copied().collect();
     let part = |fi: usize, wi: usize| -> Option<PagePart> {
         let f = form.get(fi)?;
         let w = f.widgets.get(wi)?;
-        if w.page != Some(page) || w.hidden {
+        if w.hidden {
             return None;
         }
         let r = widget_rect(&xf, info, page, w.rect);
@@ -371,13 +374,7 @@ pub(crate) fn field_parts(
         Some(part)
     };
     let mut parts: Vec<PagePart> = tabbed.iter().filter_map(|&(fi, wi)| part(fi, wi)).collect();
-    for (fi, f) in form.iter().enumerate() {
-        for wi in 0..f.widgets.len() {
-            if !in_order.contains(&(fi, wi)) {
-                parts.extend(part(fi, wi));
-            }
-        }
-    }
+    parts.extend(form.on_page(page).filter(|w| !in_order.contains(&(w.field, w.widget))).filter_map(|w| part(w.field, w.widget)));
     parts
 }
 
@@ -649,7 +646,7 @@ pub(crate) fn paint_page(
     painter: &egui::Painter,
     (xf, page): (&PageXform, usize),
     info: &DocInfo,
-    form: &[FormField],
+    form: &Form,
     session: &PageSession,
     hover: Option<&Owner>,
 ) {
@@ -657,17 +654,15 @@ pub(crate) fn paint_page(
         Some(&Owner::Field { field, widget }) => Some((field, widget)),
         _ => None,
     };
-    for (fi, f) in form.iter().enumerate() {
-        for (wi, w) in f.widgets.iter().enumerate().filter(|(_, w)| w.page == Some(page) && !w.hidden) {
-            let r = widget_rect(xf, info, page, w.rect);
-            if session.forms.unbaked.contains(&(f.name.clone(), page)) {
-                paint_unbaked_widget(draw, painter, xf, TextFrame::of(xf, info, page, w, r), (f, wi, w), r);
-            } else if fillable(f) && hovered == Some((fi, wi)) {
-                draw.surface(r.expand(1.0), SurfaceKind::Frame, Corners::All);
-            }
-            if f.kind == FormFieldKind::Combo && fillable(f) {
-                paint_drop_down_arrow(draw, r);
-            }
+    for PageWidget { field: fi, widget: wi, of: f, at: w } in form.on_page(page).filter(|w| !w.at.hidden) {
+        let r = widget_rect(xf, info, page, w.rect);
+        if session.forms.unbaked.contains(&(f.name.clone(), page)) {
+            paint_unbaked_widget(draw, painter, xf, TextFrame::of(xf, info, page, w, r), (f, wi, w), r);
+        } else if fillable(f) && hovered == Some((fi, wi)) {
+            draw.surface(r.expand(1.0), SurfaceKind::Frame, Corners::All);
+        }
+        if f.kind == FormFieldKind::Combo && fillable(f) {
+            paint_drop_down_arrow(draw, r);
         }
     }
 }
@@ -941,6 +936,38 @@ mod tests {
 
     fn near(a: egui::Pos2, b: egui::Pos2) -> bool {
         (a - b).length() < 1e-3
+    }
+
+    /// The stops of each page are those of the whole document's tab order that are on it, in that order.
+    #[test]
+    fn a_pages_tab_order_is_its_part_of_the_documents() {
+        let widget = "/Type /Annot /Subtype /Widget /FT /Tx";
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R 7 0 R 8 0 R 9 0 R] >> >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 600 800] >>".into(),
+            "<< /Type /Page /Parent 2 0 R /Tabs /R /Annots [5 0 R 7 0 R 9 0 R] >>".into(),
+            "<< /Type /Page /Parent 2 0 R /Annots [8 0 R 6 0 R] >>".into(),
+            format!("<< {widget} /T (low) /Rect [10 100 90 120] >>"),
+            format!("<< {widget} /T (second) /Rect [10 100 90 120] >>"),
+            format!("<< {widget} /T (high) /Rect [10 700 90 720] >>"),
+            format!("<< {widget} /T (first) /Rect [10 50 90 70] >>"),
+            format!("<< {widget} /T (hidden) /F 2 /Rect [10 400 90 420] >>"),
+        ];
+        let mut pdf = b"%PDF-1.7\n".to_vec();
+        for (i, o) in objects.iter().enumerate() {
+            pdf.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        pdf.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        let mut session = halopdf_engine::Session::new();
+        let id = session.open("form.pdf", None, std::sync::Arc::new(pdf), None).unwrap();
+        let doc = session.get(id).unwrap();
+        let all = tab_order(&doc.form, &doc.info);
+        let names = |order: &[(usize, usize)]| order.iter().map(|(f, _)| doc.form[*f].name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&all), ["high", "low", "first", "second"]);
+        for page in 0..2 {
+            let there: Vec<_> = all.iter().copied().filter(|(f, w)| doc.form[*f].widgets[*w].page == Some(page)).collect();
+            assert_eq!(tab_order_on(&doc.form, &doc.info, page), there, "page {page}");
+        }
     }
 
     /// #4296: a tall field turned 90 degrees counterclockwise lays its text out in a box as wide

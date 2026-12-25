@@ -10,7 +10,7 @@ use craft_ui::runtime::windows::{KeyEquivalent, WindowAction, WindowHost};
 
 use crate::layout::{Clash, Layout};
 use crate::modal::ModalRules;
-use crate::model::{Alternate, Builtin, Item, ItemKind, MenuBar, Node};
+use crate::model::{Alternate, Builtin, ItemKind, MenuBar, Node};
 
 /// What the native menu reports.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,30 +66,10 @@ impl Gate {
         self
     }
 
-    /// The shortcut editor is recording a chord.
-    pub fn recording_shortcut(mut self, on: bool) -> Gate {
-        self.recording_shortcut = on;
-        self
-    }
-
     /// A text field has the keys.
     pub fn text_editing(mut self, on: bool) -> Gate {
         self.text_editing = on;
         self
-    }
-
-    /// Whether `item` may run now: while a modal dialog is open or a shortcut is being recorded,
-    /// only the built-in items (Hide, Hide Others, Minimize, Quit) do. The built-in Quit stays
-    /// because it asks the window to close, and the app's close guard knows about its dialogs; an
-    /// app's own Quit item ([`crate::ItemRole::Quit`]) is greyed with its other commands. A text field having the keys doesn't stop a click: menu commands run while
-    /// typing, as in a Mac app, and the keys a field keeps are handled before the menus see them.
-    pub fn allows(&self, item: &Item) -> bool {
-        self.allows_command(&item.command)
-    }
-
-    /// [`Gate::allows`] for an item that runs `command`.
-    pub fn allows_command(&self, command: &CommandRef) -> bool {
-        !(self.modal || self.recording_shortcut) || Builtin::of(command).is_some()
     }
 
     /// `bar` with every item the gate forbids disabled, so the menus show them greyed, but the
@@ -214,8 +194,6 @@ pub struct NativeMenu {
     paste: bool,
     gate: Gate,
     rules: ModalRules,
-    /// The revision of the rules last set; `None` before the first call.
-    rules_revision: Option<u64>,
     dispatch: Dispatch,
     /// The menus last laid out, before the gate greyed anything, and the gate they were last
     /// synced with: a gate change re-syncs them without laying them out again.
@@ -241,7 +219,6 @@ impl NativeMenu {
             paste: false,
             gate: Gate::default(),
             rules: ModalRules::default(),
-            rules_revision: None,
             dispatch,
             bar: None,
             synced_gate: None,
@@ -253,23 +230,6 @@ impl NativeMenu {
     pub fn clipboard_keys(mut self, keys: ClipboardKeys) -> NativeMenu {
         self.clipboard = keys;
         self
-    }
-
-    /// The per-command rules under the gate ([`Gate::allows_under`]), set beside
-    /// [`NativeMenu::set_gate`] when they change: the items they forbid are greyed, and their
-    /// clicks and key equivalents dropped, as for the gate.
-    ///
-    /// Rules hold a closure and can't be compared: the caller bumps [`ModalRules::revision`] when
-    /// they change, and a call with the revision it last set does nothing.
-    pub fn set_modal_rules(&mut self, rules: ModalRules) {
-        if self.rules_revision == Some(rules.revision) {
-            return;
-        }
-        self.rules_revision = Some(rules.revision);
-        self.dispatch.lock().rules = rules.clone();
-        self.rules = rules;
-        // Sync the greying again without laying out.
-        self.synced_gate = None;
     }
 
     /// What may run from the menus. Call it every frame, before [`NativeMenu::take_clicks`]; it

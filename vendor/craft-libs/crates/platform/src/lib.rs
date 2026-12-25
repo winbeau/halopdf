@@ -21,19 +21,13 @@ pub mod clock;
 pub mod default_app;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod default_app_tests;
-pub mod dialog_outcome;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod dialogs;
 pub mod logs;
 mod message;
-#[cfg(test)]
-mod message_tests;
 pub mod open;
 #[cfg(test)]
 mod open_tests;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod owner_only;
-pub mod pacing;
 #[cfg(all(feature = "appearance", unix, not(target_os = "macos"), not(target_arch = "wasm32")))]
 mod process;
 #[cfg(feature = "screen")]
@@ -49,7 +43,7 @@ pub mod watch;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod watch_tests;
 
-pub use message::{PlatformText, texts};
+pub use message::PlatformText;
 
 #[cfg(test)]
 extern crate self as craft_platform;

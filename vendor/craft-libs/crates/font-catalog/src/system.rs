@@ -125,18 +125,6 @@ mod imp {
         f(shared)
     }
 
-    pub fn collection() -> Collection {
-        with(false, |s| s.collection.clone())
-    }
-
-    pub fn generation() -> u64 {
-        SHARED.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map_or(0, |s| s.generation)
-    }
-
-    pub fn refresh() {
-        with(true, |_| ());
-    }
-
     pub fn font_files(refresh: bool) -> Vec<PathBuf> {
         with(refresh, |s| {
             let names: Vec<String> = s.collection.family_names().map(str::to_owned).collect();
@@ -241,28 +229,6 @@ mod imp {
     pub fn font_files(_refresh: bool) -> Vec<PathBuf> {
         Vec::new()
     }
-}
-
-#[cfg(all(feature = "system", not(target_arch = "wasm32")))]
-/// The process's fontique collection of the system's fonts and the font store's, built on the
-/// first call (which waits for the enumeration; later calls are cheap clones that share it).
-/// Clones taken before a rescan keep the fonts as they were: compare [`generation`] to know when
-/// to take a new one.
-pub fn collection() -> fontique::Collection {
-    imp::collection()
-}
-
-#[cfg(all(feature = "system", not(target_arch = "wasm32")))]
-/// Counts the builds of [`collection`]: 0 before the first, one more after each rescan that asked
-/// the font service again.
-pub fn generation() -> u64 {
-    imp::generation()
-}
-
-#[cfg(all(feature = "system", not(target_arch = "wasm32")))]
-/// Enumerate the system's fonts again (a catalog's [`crate::Catalog::rescan`] does this).
-pub fn refresh() {
-    imp::refresh();
 }
 
 /// The font files the platform's font service lists, enumerating again first with `refresh`.

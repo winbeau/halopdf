@@ -7,6 +7,6 @@ pub(crate) mod stories;
 pub(crate) mod view;
 mod words;
 
-pub use metadata::{Checked, FieldKey, MetadataGroup, MetadataRow, MetadataTable, MetadataTableOutput};
+pub use metadata::{MetadataGroup, MetadataRow, MetadataTable};
 pub use sort::sort_rows;
-pub use view::{Table, TableStyle};
+pub use view::Table;

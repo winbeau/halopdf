@@ -337,11 +337,6 @@ impl<K> CellSelection<K> {
         &self.ranges
     }
 
-    /// The range Shift extends: the last one added, until Enter or Tab moves into another.
-    pub fn current(&self) -> Option<&CellRange<K>> {
-        self.ranges.get(self.current)
-    }
-
     /// The active cell: the one an entry goes into.
     pub fn active(&self) -> Option<&CellAt<K>> {
         self.active.as_ref()
@@ -351,26 +346,9 @@ impl<K> CellSelection<K> {
     pub fn anchor_cell(&self) -> Option<&CellAt<K>> {
         self.anchor.as_ref()
     }
-
-    /// The cells taken out of the ranges.
-    pub fn toggled(&self) -> &[CellAt<K>] {
-        &self.toggled
-    }
 }
 
 impl<K: Clone> CellSelection<K> {
-    /// One cell, active and the anchor. A cell inside a merge selects the merge through `select` instead.
-    pub fn cell(c: CellAt<K>) -> Self {
-        let range = CellRange::new(c.row.clone(), c.row.clone(), c.column..c.column.saturating_add(1), c.column);
-        CellSelection { ranges: vec![range], current: 0, active: Some(c.clone()), anchor: Some(c), tab_run: None, toggled: Vec::new() }
-    }
-
-    /// One range with its first row and first column active and the anchor.
-    pub fn range(r: CellRange<K>) -> Self {
-        let top_left = CellAt::new(r.first.clone(), r.columns.start);
-        CellSelection { ranges: vec![r], current: 0, active: Some(top_left.clone()), anchor: Some(top_left), tab_run: None, toggled: Vec::new() }
-    }
-
     /// Several ranges with `active` in the last one, which is the current range, and the anchor at `active`. `None`
     /// when `ranges` is empty or the last range's columns do not hold the column of `active`. The row of `active` is
     /// checked against the range by the first rule that runs.

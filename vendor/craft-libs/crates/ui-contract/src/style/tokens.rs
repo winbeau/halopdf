@@ -2,7 +2,7 @@
 
 use crate::fonts::{SEMIBOLD, StackFacts};
 use crate::primitives::IconSet;
-use craft_theme::{AppId, AppSizes, Appearance, Contrast, GroupValues, IconPackId, Size, ThemeDef, Tokens, TypeRole, resolve_sized};
+use craft_theme::{AppId, AppSizes, Appearance, Contrast, IconPackId, Size, ThemeDef, Tokens, TypeRole, resolve_sized};
 use egui::{CornerRadius, FontFamily, FontId};
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
@@ -35,9 +35,7 @@ fn theme_icons(pack: Option<&IconPackId>) -> IconSet {
 #[derive(Clone, Debug)]
 pub struct UiTokens {
     tokens: Arc<Tokens>,
-    groups: Arc<GroupValues>,
     contrast: Contrast,
-    density: Size,
     icons: IconSet,
     key: u64,
 }
@@ -66,8 +64,7 @@ impl UiTokens {
     }
 
     fn with_icons(tokens: Arc<Tokens>, contrast: Contrast, density: Size, icons: IconSet) -> Self {
-        let groups = Arc::new(GroupValues::new());
-        UiTokens { key: content_key(&tokens, &groups, contrast, density, icons), tokens, groups, contrast, density, icons }
+        UiTokens { key: content_key(&tokens, contrast, density, icons), tokens, contrast, icons }
     }
 
     /// The icon set SVG icons are drawn from.
@@ -80,11 +77,6 @@ impl UiTokens {
         self.contrast
     }
 
-    /// The density preset the set was resolved under.
-    pub(crate) fn density(&self) -> Size {
-        self.density
-    }
-
     /// The source tokens.
     pub fn tokens(&self) -> &Arc<Tokens> {
         &self.tokens
@@ -93,11 +85,6 @@ impl UiTokens {
     /// Whether the resolved source tokens used by text layout are equal.
     pub(crate) fn same_source_tokens(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.tokens, &other.tokens) || self.tokens == other.tokens
-    }
-
-    /// The theme's token-group values.
-    pub fn groups(&self) -> &GroupValues {
-        &self.groups
     }
 
     /// Equal for equal sets and distinct for different ones; the token-group and style caches key on it.
@@ -146,9 +133,9 @@ impl UiTokens {
 }
 
 /// The key of a token set: the hash of its resolved values, which are all `f32` and so have no `Hash`.
-fn content_key(tokens: &Tokens, groups: &GroupValues, contrast: Contrast, density: Size, icons: IconSet) -> u64 {
+fn content_key(tokens: &Tokens, contrast: Contrast, density: Size, icons: IconSet) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    format!("{tokens:?}{groups:?}").hash(&mut hasher);
+    format!("{tokens:?}").hash(&mut hasher);
     contrast.hash(&mut hasher);
     density.hash(&mut hasher);
     icons.hash(&mut hasher);

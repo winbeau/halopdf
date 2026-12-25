@@ -357,11 +357,6 @@ pub(crate) fn key_reached(ctx: &Context, key: Key) -> bool {
     ctx.input(|input| input.key_pressed(key))
 }
 
-/// Gives egui back the option the runtime turns off at install: `Cmd` with `=` or `-` zooms the interface.
-pub(crate) fn allow_zoom_keys(ctx: &Context) {
-    ctx.options_mut(|options| options.zoom_with_keyboard = true);
-}
-
 /// Sets egui's click options, as an app does for its own widgets: the longest movement and the longest press that
 /// still count as a click.
 #[cfg(feature = "suite")]
@@ -407,23 +402,6 @@ pub(crate) fn bare_context() -> Context {
 fn test_fonts() -> egui::FontDefinitions {
     static FONTS: std::sync::OnceLock<egui::FontDefinitions> = std::sync::OnceLock::new();
     FONTS.get_or_init(crate::fonts::deflated_default_definitions).clone()
-}
-
-/// A paragraph of `text` wrapped to the available width.
-pub(crate) fn wrapped_text(ui: &mut Ui, text: &str) {
-    ui.add(egui::Label::new(text).wrap());
-}
-
-/// The test font definitions with the proportional family's first font moved to the end, a change that
-/// needs a new layout of every text.
-pub(crate) fn reordered_fonts() -> egui::FontDefinitions {
-    let mut definitions = test_fonts();
-    if let Some(proportional) = definitions.families.get_mut(&egui::FontFamily::Proportional)
-        && !proportional.is_empty()
-    {
-        proportional.rotate_left(1);
-    }
-    definitions
 }
 
 /// Runs one frame like `run_frame` and returns the shapes it painted, nested shapes flattened.
@@ -627,74 +605,11 @@ pub(crate) fn access_request_node(kind: AccessActionKind, target: crate::runtime
     })
 }
 
-/// An AccessKit `SetValue` request carrying `value` for the node of `target`.
-pub(crate) fn access_set_value(target: egui::Id, value: f64) -> Event {
-    let target_node = accesskit::NodeId(crate::runtime::egui::access::node_key(target));
-    Event::AccessKitActionRequest(accesskit::ActionRequest {
-        action: accesskit::Action::SetValue,
-        target_tree: accesskit::TreeId::ROOT,
-        target_node,
-        data: Some(accesskit::ActionData::NumericValue(value)),
-    })
-}
-
-/// An IME preedit event of `text` with no cursor range.
-pub fn ime_preedit(text: &str) -> Event {
-    Event::Ime(egui::ImeEvent::Preedit { text: text.into(), active_range_chars: None })
-}
-
 pub use egui::{FullOutput, RawInput};
-
-/// The id of the widget egui is dragging.
-pub fn dragged_id(ctx: &Context) -> Option<egui::Id> {
-    ctx.dragged_id()
-}
-
-/// Adds a plugin to `ctx` that records, for each input hook call, the viewport of the raw input and the
-/// viewport that is current on the context.
-pub fn record_input_hooks(ctx: &Context, log: std::sync::Arc<std::sync::Mutex<Vec<(egui::ViewportId, egui::ViewportId)>>>) {
-    struct Recorder(std::sync::Arc<std::sync::Mutex<Vec<(egui::ViewportId, egui::ViewportId)>>>);
-    impl egui::Plugin for Recorder {
-        fn debug_name(&self) -> &'static str {
-            "craft_ui.fixture.input_hooks"
-        }
-
-        fn input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
-            if let Ok(mut log) = self.0.lock() {
-                log.push((input.viewport_id, ctx.viewport_id()));
-            }
-        }
-    }
-    ctx.add_plugin(Recorder(log));
-}
 
 /// The area `ui` has allocated so far.
 pub(crate) fn used_rect(ui: &Ui) -> Rect {
     ui.min_rect()
-}
-
-/// An AccessKit `SetValue` request carrying `text` for the node of `target`.
-pub fn set_value_request(target: egui::Id, text: &str) -> Event {
-    let target_node = accesskit::NodeId(crate::runtime::egui::access::node_key(target));
-    Event::AccessKitActionRequest(accesskit::ActionRequest {
-        action: accesskit::Action::SetValue,
-        target_tree: accesskit::TreeId::ROOT,
-        target_node,
-        data: Some(accesskit::ActionData::Value(text.into())),
-    })
-}
-
-/// An AccessKit `SetTextSelection` request for the node of `target`, from character `anchor.1` of the run node
-/// `anchor.0` to character `focus.1` of `focus.0`.
-pub fn text_selection_request(target: egui::Id, anchor: (egui::Id, usize), focus: (egui::Id, usize)) -> Event {
-    let target_node = accesskit::NodeId(crate::runtime::egui::access::node_key(target));
-    let position = |(node, character_index): (egui::Id, usize)| accesskit::TextPosition { node: node.accesskit_id(), character_index };
-    Event::AccessKitActionRequest(accesskit::ActionRequest {
-        action: accesskit::Action::SetTextSelection,
-        target_tree: accesskit::TreeId::ROOT,
-        target_node,
-        data: Some(accesskit::ActionData::SetTextSelection(accesskit::TextSelection { anchor: position(anchor), focus: position(focus) })),
-    })
 }
 
 /// A globally unique id named by `name`.

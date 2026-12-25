@@ -22,14 +22,12 @@ mod facade;
 mod memory;
 #[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
 mod offer;
-mod probe;
 mod types;
 
 pub use backend::*;
 pub use event::*;
 pub use facade::*;
 pub use memory::MemoryClipboard;
-pub use probe::*;
 pub use types::*;
 
 // The probe's backend lives on its worker.

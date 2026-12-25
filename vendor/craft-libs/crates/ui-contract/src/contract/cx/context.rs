@@ -4,8 +4,8 @@ use super::parts::{PartKeys, Toggle};
 use super::pointer::Pointer;
 use super::scroll::ScrollMove;
 use crate::contract::{Component, Resolved, Validity, ValueOf};
+use crate::primitives::PaintRecord;
 use crate::primitives::sensing::PartResults;
-use crate::primitives::{PaintRecord, TextLayout};
 use crate::runtime::commands::{self, CommandRef, FireSource, ResolvedCommand};
 use crate::runtime::env::{Env, EnvView};
 use crate::runtime::focus::{self};
@@ -231,15 +231,9 @@ pub struct CxCore<'a> {
 }
 
 impl<C: Component> Cx<'_, C> {
-    /// The part a reset aimed at, when it declared `own_reset`; `update` proposes the value with that part at its
-    /// default. Reads `None` when the reset was the whole binding's, which step 9 applied.
-    pub fn reset_part(&self) -> Option<PartRef> {
-        self.core.reset_part
-    }
-
     /// Lays document `text` out `text.wrap` wide: the call `ContentPainterCx::layout` and `MeasureCx::layout_doc`
     /// make, so `update` finds a character at a point in the galley that `paint` draws.
-    pub fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> TextLayout {
+    pub fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> crate::primitives::TextLayout {
         text.layout(&self.core.ctx, &Env::of_root(&self.core.ctx).tokens, craft_i18n::Direction::Ltr)
     }
 

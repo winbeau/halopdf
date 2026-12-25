@@ -1,4 +1,4 @@
-//! `ListRow`: one row of a list, the item component of `List`, `FindingsList` and `EventLog`.
+//! `ListRow`: one row of a list, the item component of `List` and `FindingsList`.
 //!
 //! In reading order a row has its toggle cells (in the columns the collection lays out), an indent and a
 //! disclosure column for a tree, a clipping mark, an icon or thumbnails, the label with an optional detail line and
@@ -9,15 +9,14 @@
 
 use super::toggle::ToggleCell;
 use super::view::DocumentRows;
-use super::words::ListWords;
 use crate::contract::{Common, OpenChange, RowHeight, RowPressed, RowState, Show};
 use crate::primitives::{ContentPainterCx, HAlign, IconSpec, Span, TextRun};
 use crate::runtime::env::Label;
 use crate::style::DataColor;
 use craft_behavior::{ColumnKey, Cursor};
 use craft_i18n::Word;
+use craft_theme::TypeRole;
 use craft_theme::variant::Tone;
-use craft_theme::{LabelColor, TypeRole};
 use egui::Rect;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -31,16 +30,15 @@ pub(crate) mod thumb;
 mod trailing;
 
 use crate::contract::Hosting;
-pub use output::{RowEvent, RowOutput};
+pub use output::RowEvent;
 #[cfg(feature = "testing")]
 pub use placement::RowPlacement;
+pub use placement::TreeLeaves;
 #[cfg(feature = "testing")]
 #[doc(hidden)]
-pub use placement::indent_steps;
 #[cfg(feature = "testing")]
 #[doc(hidden)]
 pub use placement::placement_under_fixed_sizes;
-pub use placement::{TreeLeaves, tree_steps};
 pub use style::{ListRowStyle, RowStyleCx};
 pub(crate) use thumb::RowThumb;
 pub(super) use thumb::Thumb;
@@ -58,25 +56,6 @@ pub enum RowDragSpot {
     Thumb(ThumbTarget),
     /// A trailing part.
     Trailing(TrailingPart),
-}
-
-/// The name of a label colour, or of no label, in the language of `words`.
-pub fn label_color_label(color: Option<LabelColor>, words: &ListWords) -> Label {
-    let word = match color {
-        None => &words.label_none,
-        Some(LabelColor::Red) => &words.label_red,
-        Some(LabelColor::Orange) => &words.label_orange,
-        Some(LabelColor::Yellow) => &words.label_yellow,
-        Some(LabelColor::Green) => &words.label_green,
-        Some(LabelColor::Seafoam) => &words.label_seafoam,
-        Some(LabelColor::Blue) => &words.label_blue,
-        Some(LabelColor::Indigo) => &words.label_indigo,
-        Some(LabelColor::Magenta) => &words.label_magenta,
-        Some(LabelColor::Fuchsia) => &words.label_fuchsia,
-        Some(LabelColor::Violet) => &words.label_violet,
-        Some(LabelColor::Gray) => &words.label_gray,
-    };
-    word.clone()
 }
 
 /// How strongly a row's label reads.
@@ -695,14 +674,6 @@ impl<'a> ListRow<'a> {
         self
     }
 
-    /// A short mark shown as [`trailing_named`](Self::trailing_named) shows one, in the caption role's semibold face
-    /// (a layer's `fx`).
-    #[must_use]
-    pub fn trailing_strong(mut self, text: impl Into<Label>, name: impl Into<Label>) -> Self {
-        self.trailing.push(Trailing { item: TrailingItem::Text { text: text.into(), name: Some(name.into()), strong: true }, optional: false });
-        self
-    }
-
     /// A text at the trailing end that drops out when the label would get narrower than its least width with it. A row
     /// sized to its content makes room for it.
     #[must_use]
@@ -800,28 +771,6 @@ impl<'a> ListRow<'a> {
     #[must_use]
     pub fn lead_text(mut self, text: impl Into<Label>, widest: impl Into<Label>) -> Self {
         self.lead_text = Some((text.into(), widest.into()));
-        self
-    }
-
-    /// A drag that starts on `spot` drags `payload` through the drag session, with a ghost as large as the part, and
-    /// reports [`RowEvent::PartDrag`]; the row does not drag.
-    ///
-    /// A thumbnail keeps its click. A trailing part that drags is a handle on the row: a click on it is a click on the
-    /// row and reports no [`RowEvent::Trailing`], and it is no focus stop (a layer's `fx`, whose drag carries the
-    /// layer's effects).
-    #[must_use]
-    pub fn part_drag<P: Clone + Send + Sync + 'static>(mut self, spot: RowDragSpot, payload: P) -> Self {
-        self.drags.retain(|(held, _)| *held != spot);
-        self.drags.push((spot, Arc::new(payload)));
-        self
-    }
-
-    /// The cursor while the pointer is over the thumbnail `target` (the load-selection hand while Cmd is held over a
-    /// layer's thumbnail).
-    #[must_use]
-    pub fn thumb_cursor(mut self, target: ThumbTarget, cursor: impl Into<Cursor>) -> Self {
-        self.cursors.retain(|(held, _)| *held != target);
-        self.cursors.push((target, cursor.into()));
         self
     }
 

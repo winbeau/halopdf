@@ -34,9 +34,9 @@
 
 use std::collections::VecDeque;
 
-use crate::chord::{Chord, Key, Platform, Trigger};
+use crate::chord::{Chord, Key, Trigger};
 use crate::command::CommandRef;
-use crate::keymap::{AssignError, Assigned, Binding, CommandDef, Holder, Keymap, Overrides, Policy};
+use crate::keymap::{AssignError, Assigned, Binding, Holder, Keymap, Overrides, Policy};
 
 /// Undo steps an [`EditSession`] keeps; older ones are dropped.
 pub const MAX_UNDO: usize = 500;
@@ -233,26 +233,4 @@ impl Recorder {
     pub fn reset(&mut self) {
         self.last = None;
     }
-}
-
-/// The bindables matching `query`, in catalog order: a case-insensitive substring of the label,
-/// an alias, a menu path segment, the command id, or a binding's canonical or `platform` display
-/// text. An empty query matches everything.
-pub fn search<'a>(keymap: &'a Keymap, query: &str, platform: Platform) -> Vec<&'a CommandDef> {
-    let q = query.trim().to_lowercase();
-    keymap
-        .catalog()
-        .iter()
-        .filter(|b| {
-            if q.is_empty() {
-                return true;
-            }
-            let hit = |s: &str| s.to_lowercase().contains(&q);
-            hit(&b.label)
-                || b.aliases.iter().any(|a| hit(a))
-                || b.paths.iter().flatten().any(|s| hit(s))
-                || hit(&b.command.id)
-                || keymap.bindings(&b.command).iter().any(|binding| hit(&binding.trigger.to_string()) || hit(&binding.trigger.display(platform)))
-        })
-        .collect()
 }

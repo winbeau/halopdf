@@ -196,11 +196,6 @@ impl NoticeCenter {
         Some(id)
     }
 
-    /// Keeps notice `id` until it is closed, whatever the timeout (an error the user must read).
-    pub fn keep(&self, ctx: &Context, id: ToastId) {
-        toast::keep(ctx, id);
-    }
-
     /// Sets how far the job of notice `id` has got, `fraction` between 0 and 1, and its message; the center keeps
     /// tracking the id.
     pub fn set_progress(&self, ctx: &Context, id: ToastId, fraction: f32, message: Option<Label>) {

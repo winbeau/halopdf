@@ -3,7 +3,7 @@
 //! One host (`host`) creates the egui layer through `runtime::egui::areas` and applies rank, backdrop, fit, scroll,
 //! dismissal and the focus scope. `OverlayUi::show` and the tooltip and toast hosts run it.
 
-pub use crate::runtime::overlay::{OpenFilter, any_open, close_popups, family, is_open, request_close, top};
+pub use crate::runtime::overlay::close_popups;
 
 pub(crate) mod container_open;
 mod dismissal;
@@ -23,7 +23,7 @@ pub(crate) use host::{Layer, forget_layer, host, host_window};
 pub(crate) use opener::{LayerFloor, anchor_floor};
 pub use opener::{Opener, Trigger};
 pub use place::{Anchor, FloatPlace, OverlayFit, Place, Resize, ResizeEdges, SizeLimits, ViewportShare};
-pub use placement::{PopupRegion, layer_room};
+pub use placement::layer_room;
 pub(crate) use placement::{measuring_room, region_for, resolve_anchor, screen_for};
 pub(crate) use popups::dwell;
 pub use popups::{HOLD, Overlays, PopupHandle};

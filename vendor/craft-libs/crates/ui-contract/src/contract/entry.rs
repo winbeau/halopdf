@@ -80,13 +80,6 @@ impl<T> Entry<T> {
         self.icon(IconSpec::swatch(color))
     }
 
-    /// The empty swatch of a colour the theme decides, in the icon's place, so the label lines up with the labels of
-    /// entries that have swatches. A separator has none.
-    #[must_use]
-    pub fn empty_swatch(self) -> Self {
-        self.icon(IconSpec::empty_swatch())
-    }
-
     /// The text a closed control shows for the entry in place of its label (a tab leader's fill without its number).
     /// The list, type-ahead and the accessible value keep the label. A heading or separator has none.
     #[must_use]

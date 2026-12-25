@@ -179,8 +179,7 @@ impl PreviewView {
     }
 
     /// The view at the same zoom with the point `point` of a picture of `picture` points at the well's centre, as a
-    /// click there centres it; it no longer follows the well. The pane settles it at the picture's edges. The inverse
-    /// of [`centre`](PreviewView::centre).
+    /// click there centres it; it no longer follows the well. The pane settles it at the picture's edges.
     #[must_use]
     pub(crate) fn centred_on(&self, point: Pos2, picture: Vec2) -> Self {
         if self.fixed {
@@ -188,12 +187,6 @@ impl PreviewView {
         }
         let scale = self.transform.scale;
         PreviewView { transform: CanvasTransform::new(scale, (picture / 2.0 - point.to_vec2()) * scale), fit: false, ..self.clone() }
-    }
-
-    /// The point of a picture of `picture` points at the well's centre in this view: `offset` is how far the
-    /// picture's centre lies from the well's centre, at the view's zoom.
-    pub(crate) fn centre(&self, picture: Vec2) -> Pos2 {
-        (picture / 2.0 - self.transform.offset / self.transform.scale).to_pos2()
     }
 }
 
@@ -340,26 +333,6 @@ impl PreviewPane<'_> {
             fixed: view.fixed,
         }
         .label(label)
-    }
-
-    /// The view at the next zoom level above the view's, with the picture's centre kept in place.
-    pub fn zoom_in(view: CanvasTransform) -> CanvasTransform {
-        Self::zoom_in_within(view, &ZOOM_RANGE)
-    }
-
-    /// The view at the next zoom level below the view's, with the picture's centre kept in place.
-    pub fn zoom_out(view: CanvasTransform) -> CanvasTransform {
-        Self::zoom_out_within(view, &ZOOM_RANGE)
-    }
-
-    /// Whether `view` can zoom further in.
-    pub fn can_zoom_in(view: CanvasTransform) -> bool {
-        Self::can_zoom_in_within(view, &ZOOM_RANGE)
-    }
-
-    /// Whether `view` can zoom further out.
-    pub fn can_zoom_out(view: CanvasTransform) -> bool {
-        Self::can_zoom_out_within(view, &ZOOM_RANGE)
     }
 
     /// `zoom_in` with the zoom kept inside `range`: the levels are the base ones inside it and its two ends.

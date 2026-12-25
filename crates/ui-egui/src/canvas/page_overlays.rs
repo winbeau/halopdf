@@ -580,29 +580,28 @@ impl PageOverlays<'_> {
     /// is marked: a push button holds no value (the frames and controls of a LaTeX `animate` animation are
     /// push buttons), and a read-only widget is left as it is drawn.
     fn paint_field_highlights(&self, draw: &Draw<'_>, style: &PageOverlaysStyle) {
-        for field in self.doc.form.iter().filter(|f| f.kind != FormFieldKind::PushButton) {
+        let shown = |w: &halopdf_engine::PageWidget<'_>| w.of.kind != FormFieldKind::PushButton && !w.at.hidden && !w.at.read_only;
+        for halopdf_engine::PageWidget { of: field, at: widget, .. } in self.doc.form.on_page(self.page).filter(shown) {
             let required = field.has(halopdf_engine::field_flags::REQUIRED);
             let (width, line, edge) = if required {
                 (StrokeWidth::Thick, style.outline, style.required_edge)
             } else {
                 (StrokeWidth::Thin, style.field_line, style.field_edge)
             };
-            for widget in field.widgets.iter().filter(|w| w.page == Some(self.page) && !w.hidden && !w.read_only) {
-                let rect = self.xf.user_rect_f64(&self.doc.info, self.page, widget.rect);
-                // The page transform can turn a finite widget into one the screen cannot place.
-                if !rect.is_finite() {
-                    continue;
-                }
-                // The outline lies inside the widget: a rectangle strokes inside its edge, a circle on its radius.
-                let radius = rect.width().min(rect.height()) / 2.0;
-                let (shape, outline) = if widget.round {
-                    (PaintShape::Circle(rect.center(), radius), PaintShape::Circle(rect.center(), radius - line / 2.0))
-                } else {
-                    (PaintShape::Rect(rect, CornerRadius::ZERO), PaintShape::Rect(rect, CornerRadius::ZERO))
-                };
-                draw.faded(48.0 / 255.0, |draw| draw.fill(&shape, style.field_fill));
-                draw.stroke(&outline, width, edge);
+            let rect = self.xf.user_rect_f64(&self.doc.info, self.page, widget.rect);
+            // The page transform can turn a finite widget into one the screen cannot place.
+            if !rect.is_finite() {
+                continue;
             }
+            // The outline lies inside the widget: a rectangle strokes inside its edge, a circle on its radius.
+            let radius = rect.width().min(rect.height()) / 2.0;
+            let (shape, outline) = if widget.round {
+                (PaintShape::Circle(rect.center(), radius), PaintShape::Circle(rect.center(), radius - line / 2.0))
+            } else {
+                (PaintShape::Rect(rect, CornerRadius::ZERO), PaintShape::Rect(rect, CornerRadius::ZERO))
+            };
+            draw.faded(48.0 / 255.0, |draw| draw.fill(&shape, style.field_fill));
+            draw.stroke(&outline, width, edge);
         }
     }
 
@@ -677,7 +676,7 @@ pub(crate) struct PageBackdrop<'a> {
     info: &'a DocInfo,
     session: &'a PageSession,
     /// The document's fields and the part under the pointer: the unbaked widgets, the hover frame and the drop-down arrows.
-    form: &'a [halopdf_engine::FormField],
+    form: &'a halopdf_engine::Form,
     hover: Option<&'a Owner>,
 }
 
@@ -688,7 +687,7 @@ impl<'a> PageBackdrop<'a> {
         rotation: u16,
         info: &'a DocInfo,
         session: &'a PageSession,
-        form: &'a [halopdf_engine::FormField],
+        form: &'a halopdf_engine::Form,
         hover: Option<&'a Owner>,
     ) -> Self {
         Self { common: Common::new(), pages, sizes, rotation, info, session, form, hover }

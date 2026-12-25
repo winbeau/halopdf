@@ -129,13 +129,6 @@ impl ToggleCell {
         cell
     }
 
-    /// The cell's name for a screen reader in place of its default: a whole pattern with `{row}` for the row's label.
-    #[must_use]
-    pub fn name(mut self, name: impl Into<Label>) -> Self {
-        self.name = CellName::Given(name.into());
-        self
-    }
-
     /// The name pattern the cell announces: the one given, else the list words' for its kind.
     pub(super) fn name_pattern<'a>(&'a self, words: &'a ListWords) -> &'a Label {
         match &self.name {
@@ -145,31 +138,10 @@ impl ToggleCell {
         }
     }
 
-    /// The tooltip of the cell.
-    #[must_use]
-    pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
-        self.tooltip = Some(tooltip.into());
-        self
-    }
-
-    /// Fills the cell under its icon.
-    #[must_use]
-    pub fn fill(mut self, color: DataColor) -> Self {
-        self.fill = Some(color);
-        self
-    }
-
     /// The off icon shows in every row.
     #[must_use]
     pub fn always_visible(mut self) -> Self {
         self.always_visible = true;
-        self
-    }
-
-    /// The off icon never shows, also under the pointer: an off cell stays an empty box.
-    #[must_use]
-    pub fn empty_off(mut self) -> Self {
-        self.empty_off = true;
         self
     }
 

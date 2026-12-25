@@ -70,7 +70,7 @@ fn an_upright_note_on_a_turned_page_is_in_view_where_it_is_drawn() {
     // Screen x is user y here: `/Rect` spans x 20..40, the upright note x 40..70.
     let viewport = Rect::from_min_max(pos2(50.0, 0.0), pos2(140.0, 200.0));
     for (no_rotate, in_view) in [(true, true), (false, false)] {
-        let info = DocInfo { pages: vec![page.clone()], annotations: vec![note(no_rotate)], ..Default::default() };
+        let info = DocInfo { pages: vec![page.clone()], annotations: vec![note(no_rotate)].into(), ..Default::default() };
         let cx = PageCx { page: 0, xf: &xf, info: &info, prefs: &prefs, allowed: true, hidden: false };
         assert_eq!(super::composer::edited_in_view(&cx, 0, viewport), in_view, "no_rotate: {no_rotate}");
     }
@@ -131,8 +131,8 @@ fn a_kept_comment_is_found_where_a_delete_moved_it() {
     let changed = vec![listed(0, 0, "something else", None), listed(0, 1, "B", Some((0, 0)))];
     assert_eq!(after_delete(&before, &changed, gone, (0, 2)), None);
 
-    let info = DocInfo { annotations: before.clone(), ..Default::default() };
-    let moved = DocInfo { annotations: after.clone(), ..Default::default() };
+    let info = DocInfo { annotations: before.clone().into(), ..Default::default() };
+    let moved = DocInfo { annotations: after.clone().into(), ..Default::default() };
     let thread = |key: (usize, usize)| ThreadId(bridge::id_of(key.0, key.1).0);
     let mut view = CommentView::from_info(&info);
     view.select_only((0, 2));
@@ -400,7 +400,7 @@ fn markup_comment_markers_stay_inside_turned_and_zoomed_pages() {
             let placed = [placed_page(&xf, f64::from(zoom))];
             let map = page_map(&placed, &info, rotation);
             let side = icon_side(&map);
-            let with = |annotations: Vec<Annotation>| DocInfo { annotations, ..info.clone() };
+            let with = |annotations: Vec<Annotation>| DocInfo { annotations: annotations.into(), ..info.clone() };
             for rect in [[0.0, 180.0, 30.0, 200.0], [270.0, 180.0, 300.0, 200.0], [270.0, 0.0, 300.0, 20.0], [0.0, 0.0, 30.0, 20.0]] {
                 let [x0, y0, x1, y1] = rect;
                 let a = Annotation {
@@ -446,7 +446,7 @@ fn stale_comment_state_is_cleared_and_delete_never_hits_non_comment_slots() {
     // Page 0 has a Widget at index 0 (not in `info.annotations`), and Text comments at 1 and 2.
     let info = DocInfo {
         pages: vec![PageInfo { width: 300.0, height: 400.0, label: String::new(), crop: [0.0, 0.0, 300.0, 400.0], rotation: 0 }],
-        annotations: vec![annot(1, "c1"), annot(2, "c2")],
+        annotations: vec![annot(1, "c1"), annot(2, "c2")].into(),
         ..Default::default()
     };
     let thread = |index: usize| ThreadId(bridge::id_of(0, index).0);
@@ -468,7 +468,7 @@ fn stale_comment_state_is_cleared_and_delete_never_hits_non_comment_slots() {
 
     // Deleting comment 1 shifts comment 2 down to index 1: stale state at (0, 2) and shifted (0, 1) must clear.
     let mut shifted = info.clone();
-    shifted.annotations = vec![annot(1, "c2")];
+    shifted.annotations = vec![annot(1, "c2")].into();
     view.session.comments.select_only((0, 1));
     view.session.comments.panel.editing = Some((thread(1), 0, "for c1, not c2".into()));
     view.session.comments.composer = Some(composer(1, "for c1"));
@@ -494,7 +494,7 @@ fn stale_comment_state_is_cleared_and_delete_never_hits_non_comment_slots() {
 fn an_unnamed_shift_clears_state_for_the_old_index() {
     let annot = |index: usize| Annotation { page: 0, index, rect: [10.0, 10.0, 30.0, 30.0], ..annotation("Text", None, false) };
     let page = || PageInfo { width: 300.0, height: 400.0, label: String::new(), crop: [0.0, 0.0, 300.0, 400.0], rotation: 0 };
-    let info = DocInfo { pages: vec![page(), page()], annotations: vec![annot(1), annot(2)], ..Default::default() };
+    let info = DocInfo { pages: vec![page(), page()], annotations: vec![annot(1), annot(2)].into(), ..Default::default() };
     let mut view = DocView::new(halopdf_engine::DocId(1), &info, crate::canvas::ViewDefaults::default(), false);
     view.session.comments.select_only((0, 1));
     view.session.comments.panel.editing = Some((ThreadId(bridge::id_of(0, 1).0), 0, "the first note".into()));
@@ -506,7 +506,7 @@ fn an_unnamed_shift_clears_state_for_the_old_index() {
     let deleted = bridge::edit(AnnotationEdit::Delete(vec![bridge::id_of(0, 1)]), &map, &mut view.session.comments, &info, &CommentPrefs::default());
     assert!(deleted.is_some(), "the unnamed comment is deletable");
     let mut shifted = info.clone();
-    shifted.annotations = vec![annot(1)];
+    shifted.annotations = vec![annot(1)].into();
     view.document_changed(&egui::Context::default(), &shifted);
     assert!(view.session.comments.selection().is_empty());
     assert_eq!(view.session.comments.panel.editing, None);
@@ -542,8 +542,9 @@ fn a_replace_text_group_makes_replace_text_defaults() {
         text_box: None,
         popup: None,
     };
-    let all =
-        vec![annot(0, "Caret", Some("Replace"), None), annot(1, "StrikeOut", Some("StrikeOutTextEdit"), Some((0, 0))), annot(2, "Caret", None, None)];
+    let all: super::Annotations =
+        vec![annot(0, "Caret", Some("Replace"), None), annot(1, "StrikeOut", Some("StrikeOutTextEdit"), Some((0, 0))), annot(2, "Caret", None, None)]
+            .into();
     assert_eq!(tool_for_default(&all, &all[0], None), Some(CommentTool::ReplaceText));
     assert_eq!(tool_for_default(&all, &all[2], None), Some(CommentTool::Caret));
 }
@@ -555,7 +556,7 @@ fn the_hover_outline_goes_round_what_a_press_would_take() {
     let page = PageInfo { width: 200.0, height: 200.0, label: String::new(), crop: [0.0, 0.0, 200.0, 200.0], rotation: 0 };
     let xf = PageXform { rect: Rect::from_min_size(Pos2::ZERO, vec2(200.0, 200.0)), rot: 0, pw: 200.0, ph: 200.0 };
     let highlight = Annotation { rect: [50.0, 50.0, 150.0, 150.0], ..annotation("Highlight", None, false) };
-    let info = DocInfo { pages: vec![page], annotations: vec![highlight], ..Default::default() };
+    let info = DocInfo { pages: vec![page], annotations: vec![highlight].into(), ..Default::default() };
     let prefs = CommentPrefs::default();
     let placed = [placed_page(&xf, 1.0)];
     let map = page_map(&placed, &info, 0);
@@ -592,7 +593,7 @@ fn an_annotation_round_trips_through_the_page_map_on_turned_and_zoomed_pages() {
         let square = Annotation { rect: [40.0, 60.0, 100.0, 100.0], ..annotation("Square", Some("Box"), false) };
         let info = DocInfo {
             pages: vec![PageInfo { width: pw, height: ph, label: String::new(), crop: [0.0, 0.0, 300.0, 200.0], rotation: page_rotation }],
-            annotations: vec![square],
+            annotations: vec![square].into(),
             ..Default::default()
         };
         let placed = [placed_page(&xf, f64::from(zoom))];

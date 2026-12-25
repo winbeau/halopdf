@@ -26,7 +26,7 @@ use crate::runtime::env::{AppValues, EnvValue, Label, in_room};
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
 use craft_behavior::dock::arrange_rects;
-use craft_behavior::{Axis, CanvasView, Flow, HitLevel, HitPriority, Metrics, PartKey, Sense};
+use craft_behavior::{Axis, Flow, HitLevel, HitPriority, Metrics, PartKey, Sense};
 use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2};
 use std::sync::Arc;
 
@@ -187,23 +187,6 @@ fn lay_out(layout: SplitLayout, count: usize, at: &SplitAt, full: Rect) -> Laid 
 /// The number of panes `layout` shows with `count` documents.
 fn pane_count(layout: SplitLayout, count: usize) -> usize {
     lay_out(layout, count, &SplitAt::lines(Vec::new(), Vec::new()), Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.0))).panes.len()
-}
-
-/// One pane's view: its own, or linked to the main view's zoom and position.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct SplitPane {
-    /// The pane's own view; ignored for centre and zoom while `linked`.
-    pub view: CanvasView,
-    /// The pane follows the main view's centre and zoom (its rotation stays its own).
-    pub linked: bool,
-}
-
-impl SplitPane {
-    /// A pane showing `view`.
-    pub const fn new(view: CanvasView, linked: bool) -> Self {
-        SplitPane { view, linked }
-    }
 }
 
 /// One pane as [`SplitViews::show_panes`] gives it to the pane's body.
@@ -418,14 +401,6 @@ impl<'a> SplitViews<'a> {
     pub fn takes_tabs<D: Clone + Send + Sync + 'static>(self, accepts: impl Fn(&[D], TabDropTarget) -> bool + 'a) -> SplitViews<'a, D> {
         let SplitViews { common, props, layout, at, active, pane_press, count, activated, accepts: _, tab_drop: _ } = self;
         SplitViews { common, props, layout, at, active, pane_press, count, activated, accepts: Some(Box::new(accepts)), tab_drop: None }
-    }
-
-    /// Copies the main view's centre and zoom into the linked panes, each keeping its own rect and rotation.
-    pub fn follow(main: &CanvasView, panes: &mut [SplitPane]) {
-        for pane in panes.iter_mut().filter(|pane| pane.linked) {
-            pane.view.center = main.center;
-            pane.view.zoom = main.zoom;
-        }
     }
 }
 

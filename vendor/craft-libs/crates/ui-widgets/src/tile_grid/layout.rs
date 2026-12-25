@@ -334,12 +334,6 @@ impl TileArrangement {
         self.tiles.len() + self.starts.len()
     }
 
-    /// The row holding tile `at`.
-    pub fn row_of(&self, at: usize) -> Option<usize> {
-        let row = self.rows.partition_point(|r| r.tiles.end <= at);
-        self.rows.get(row).filter(|r| r.tiles.contains(&at)).map(|_| row)
-    }
-
     /// The header pinned at the top of a view scrolled to `top`, and where it stands: the header of the group whose
     /// tiles cross the top edge, lifted out by the next header.
     pub fn pinned(&self, top: f32) -> Option<(usize, Rect)> {

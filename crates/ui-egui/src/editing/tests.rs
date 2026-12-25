@@ -361,3 +361,27 @@ fn a_save_action_queued_with_a_rejected_value_does_not_run() {
     let doc = h.state().session.get(h.state().views[0].id).unwrap();
     assert_eq!(doc.form.iter().find(|f| f.name == "qty").map(|f| f.value.clone()), Some(vec!["4".to_string()]), "qty keeps its value");
 }
+
+/// The pages to draw again after a form edit, and the values that show until they are: each field against the first of
+/// its name before, a new one and one that is gone with their pages.
+#[test]
+fn a_form_edit_draws_the_pages_of_what_changed() {
+    let mut session = halopdf_engine::Session::new();
+    let id = session.open("form.pdf", None, Arc::new(validated_form()), None).unwrap();
+    let field = |name: &str, page: usize, value: &str| {
+        let mut field = session.get(id).unwrap().form.first().unwrap().clone();
+        field.name = name.into();
+        field.value = vec![value.into()];
+        for widget in &mut field.widgets {
+            widget.page = Some(page);
+        }
+        field
+    };
+    let before = [field("same", 0, "a"), field("typed", 1, "a"), field("moved", 2, "a"), field("gone", 4, "a"), field("same", 5, "twin")];
+    let after = [field("same", 0, "a"), field("typed", 1, "b"), field("moved", 3, "a"), field("new", 6, "a")];
+    let (pages, unbaked) = super::form_edit_pages(&before, &after);
+    assert_eq!(pages.into_iter().collect::<Vec<_>>(), [1, 2, 3, 4, 6]);
+    assert_eq!(unbaked, [("typed".to_string(), 1), ("new".to_string(), 6)]);
+    let (pages, unbaked) = super::form_edit_pages(&before[..3], &before[..3]);
+    assert!(pages.is_empty() && unbaked.is_empty());
+}

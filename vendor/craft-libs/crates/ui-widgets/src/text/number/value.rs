@@ -77,52 +77,6 @@ impl NumberValue for Option<f64> {
     }
 }
 
-/// A name a [`NamedOr`] value holds, tied to a `NumberPick::Choice` id of the field's presets.
-pub trait NumberName: Value + Copy {
-    /// The id of the `NumberPick::Choice` row that names it.
-    fn id(self) -> u32;
-    /// The name behind a row id, `None` for an id that names nothing.
-    fn from_id(id: u32) -> Option<Self>;
-}
-
-/// A number or a name from the presets list (kerning: Metrics, Optical or a number). Empty text is not a value.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum NamedOr<K> {
-    /// A name; the presets row `NumberPick::Choice(name.id())` shows its label.
-    Named(K),
-    /// A number.
-    Number(f64),
-}
-
-impl<K: NumberName> NumberValue for NamedOr<K> {
-    fn number(&self) -> Option<f64> {
-        match self {
-            NamedOr::Number(number) => Some(*number),
-            NamedOr::Named(_) => None,
-        }
-    }
-
-    fn of_number(number: f64) -> Self {
-        NamedOr::Number(number)
-    }
-
-    fn blank() -> Option<Self> {
-        None
-    }
-
-    fn named(&self) -> Option<u32> {
-        match self {
-            NamedOr::Named(name) => Some(name.id()),
-            NamedOr::Number(_) => None,
-        }
-    }
-
-    fn from_name(id: u32) -> Option<Self> {
-        K::from_id(id).map(NamedOr::Named)
-    }
-}
-
 /// What a number field reports: the edit and the preset row picked this pass.
 #[non_exhaustive]
 pub struct NumberOutput<V: NumberValue = Option<f64>> {

@@ -25,21 +25,6 @@ pub fn on_menu_event(ctx: &Context, id: &str) -> bool {
     true
 }
 
-/// Holds a window close while the app asks about unsaved documents. Call in `logic` when the
-/// root window was asked to close and `unsaved` documents exist: it sends `CancelClose` and
-/// returns `true`, and the app starts a [`CloseGuard`] for [`CloseScope::Quit`]. Without unsaved
-/// documents it returns `false` and the close goes on.
-// pc: crates/ui-egui/src/dialogs/discard_ui.rs:124 `guard_window_close`.
-#[cfg(feature = "ui")]
-pub fn intercept_close(ctx: &Context, unsaved: bool) -> bool {
-    if !unsaved || ctx.viewport_id() != ViewportId::ROOT || !ctx.input(|i| i.viewport().close_requested()) {
-        return false;
-    }
-    ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-    ctx.send_viewport_cmd(ViewportCommand::Focus);
-    true
-}
-
 /// What the user set out to do; it decides the question's wording and what Cancel stops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CloseScope {
@@ -189,11 +174,6 @@ impl<D: Clone + PartialEq> CloseGuard<D> {
         }
         self.apply_to_all = None;
         GuardStep::Ask(doc)
-    }
-
-    /// A document closed elsewhere while the guard ran (a script): it is no longer asked about.
-    pub fn forget(&mut self, doc: &D) {
-        self.pending.retain(|d| d != doc);
     }
 
     /// Whether no document is left to ask about or save, or the operation was cancelled.

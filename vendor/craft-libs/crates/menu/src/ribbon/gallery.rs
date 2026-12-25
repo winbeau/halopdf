@@ -248,16 +248,6 @@ fn blank_picture(aspect: ThumbAspect, size: ThumbSize) -> Picture<'static> {
 }
 
 impl<'a> GalleryFace<'a> {
-    /// An image from `Picture`'s store under `key`, made by `image` again when `revision` changes.
-    pub fn image(key: u64, revision: Revision, image: &'a dyn Fn() -> ColorImage) -> Self {
-        GalleryFace::Image { key, revision, image }
-    }
-
-    /// A thumbnail under `key`, rendered by `source` into `thumbnails`.
-    pub fn rendered(key: u64, thumbnails: &'a Thumbnails<u64>, source: &'a dyn ThumbSource<u64>) -> Self {
-        GalleryFace::Rendered { key, thumbnails, source }
-    }
-
     /// The picture this face shows, `size` high and `aspect` times as wide. It is decoration: the tile that holds it
     /// carries the name.
     fn picture(&self, aspect: ThumbAspect, size: ThumbSize) -> Picture<'a> {

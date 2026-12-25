@@ -1,5 +1,4 @@
-//! Panel Options as data: `NavigatorSettings`, `NavigatorOptions` and `ProxyColor`. The dialog that edits them is
-//! `patterns::form_dialogs::NavigatorOptionsDialog`.
+//! Panel Options as data: `NavigatorOptions` and `ProxyColor`.
 
 use craft_theme::Srgba;
 use egui::Color32;
@@ -33,18 +32,6 @@ pub enum ProxyColor {
 }
 
 impl ProxyColor {
-    /// The colours the dialog lists, in order; Custom… follows them.
-    pub const ALL: [ProxyColor; 8] = [
-        ProxyColor::Default,
-        ProxyColor::Red,
-        ProxyColor::Orange,
-        ProxyColor::Yellow,
-        ProxyColor::Green,
-        ProxyColor::Blue,
-        ProxyColor::Violet,
-        ProxyColor::Gray,
-    ];
-
     /// The colour as 8-bit sRGB: `Default` is the default proxy colour (255, 84, 84); red is 255, 84, 84; orange 255,
     /// 160, 60; yellow 255, 214, 64; green 92, 214, 110; blue 84, 160, 255; violet 176, 124, 255; gray 200, 200, 200;
     /// `Custom` is its own value.
@@ -81,30 +68,4 @@ impl ProxyColor {
 pub struct NavigatorOptions {
     /// The proxy rectangle's colour.
     pub proxy_color: ProxyColor,
-}
-
-impl NavigatorOptions {
-    /// Options with the proxy drawn in `proxy_color`.
-    pub fn new(proxy_color: ProxyColor) -> Self {
-        NavigatorOptions { proxy_color }
-    }
-}
-
-/// The Navigator's persisted section: the app keeps it with its preferences. It holds the dialog's
-/// [`NavigatorOptions`] flattened, so the document reads `proxyColor = "Red"`. Unknown fields are ignored and missing
-/// ones take their defaults.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-#[non_exhaustive]
-pub struct NavigatorSettings {
-    /// The Panel Options values.
-    #[serde(flatten)]
-    pub options: NavigatorOptions,
-}
-
-impl NavigatorSettings {
-    /// Settings that hold `options`.
-    pub fn new(options: NavigatorOptions) -> Self {
-        NavigatorSettings { options }
-    }
 }

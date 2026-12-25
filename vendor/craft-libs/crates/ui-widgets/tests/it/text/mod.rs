@@ -1,11 +1,8 @@
 pub(crate) mod access;
-pub(crate) mod alt_text;
-pub(crate) mod chips;
 pub(crate) mod edit_menu;
 pub(crate) mod fields;
 pub(crate) mod hex;
 mod kit;
-pub(crate) mod linked;
 pub(crate) mod mixed_blank;
 pub(crate) mod number;
 pub(crate) mod number_length;

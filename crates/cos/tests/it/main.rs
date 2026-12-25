@@ -8,4 +8,5 @@ mod generations;
 mod proptests;
 mod serialize_format;
 mod shared_streams;
+mod testing_pdf;
 mod writer;

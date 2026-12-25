@@ -1172,12 +1172,6 @@ pub(crate) fn chord(ctx: &Context, command: &CommandRef) -> Option<Chord> {
     with(ctx, |board| board.keymap.as_ref().and_then(|cache| cache.keymap.shown_chord(command)))
 }
 
-/// The window's own keymap: the registry scopes, the app catalog, the window shortcuts and the app's overrides, as the
-/// board resolves keys with it; none before the first frame builds one.
-pub fn keymap(ctx: &Context) -> Option<Arc<Keymap>> {
-    with(ctx, |board| board.keymap.as_ref().map(|cache| Arc::clone(&cache.keymap)))
-}
-
 /// The command that holds `chord` in the window's keymap (`Keymap::holder`); none before the first frame builds one.
 pub(crate) fn holder(ctx: &Context, chord: &Chord) -> Option<CommandRef> {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Keymap);
@@ -1224,18 +1218,6 @@ pub(crate) fn take_delivered(ctx: &Context) -> Vec<Fired> {
 pub fn focus_within(ctx: &Context, id: Id) -> bool {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Focus);
     with(ctx, |board| board.here.focused.iter().any(|(_, chain)| chain.contains(&id)))
-}
-
-/// Simulates a focus change after the command board's previous begin hook.
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub fn clear_focus_vantage(ctx: &Context) {
-    with(ctx, |board| {
-        board.here.inside_modal.clear();
-        for (_, chain) in &mut board.here.focused {
-            chain.clear();
-        }
-    });
 }
 
 /// Records that the container `id` is an instance of `scope` in the running pass of its viewport.
@@ -2160,6 +2142,18 @@ pub(crate) fn end(ctx: &Context) {
         match oldest {
             Some(oldest) => board.state_log.retain(|(seq, _)| *seq > oldest),
             None => board.state_log.clear(),
+        }
+    });
+}
+
+/// Simulates a focus change after the command board's previous begin hook.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub fn clear_focus_vantage(ctx: &Context) {
+    with(ctx, |board| {
+        board.here.inside_modal.clear();
+        for (_, chain) in &mut board.here.focused {
+            chain.clear();
         }
     });
 }

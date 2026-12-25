@@ -164,12 +164,6 @@ impl FocusPolicy {
         self.escape_keeps_typing = on;
         self
     }
-
-    /// Whether Ctrl+Tab cycles pages.
-    pub const fn pages(mut self, on: bool) -> Self {
-        self.pages = on;
-        self
-    }
 }
 
 impl Default for FocusPolicy {
@@ -475,12 +469,6 @@ impl KeyUse {
         self
     }
 
-    /// The same use declaring that the component acts on Delete and Backspace.
-    pub const fn with_deletes(mut self) -> Self {
-        self.deletes = true;
-        self
-    }
-
     /// The same use declaring that the component holds its arena's edit session (`session`).
     pub const fn with_session(mut self) -> Self {
         self.session = true;
@@ -490,12 +478,6 @@ impl KeyUse {
     /// The same use declaring that the component acts on Enter and takes `Intent::Submit`.
     pub const fn with_submits(mut self) -> Self {
         self.submits = true;
-        self
-    }
-
-    /// The same use with `end` as the meaning of a bare End.
-    pub const fn with_end(mut self, end: EndKey) -> Self {
-        self.end = end;
         self
     }
 
@@ -523,11 +505,6 @@ impl KeyUse {
     /// a field inside the chrome.
     pub const fn is_document_editor(&self) -> bool {
         self.chrome_key && matches!(self.owner, OwnerClass::Text)
-    }
-
-    /// Whether the component claims `chord`.
-    pub fn claims_chord(&self, chord: &Chord) -> bool {
-        self.claims.contains(chord)
     }
 }
 
