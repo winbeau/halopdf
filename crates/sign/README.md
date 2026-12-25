@@ -15,9 +15,8 @@ for s in signatures(&doc, &bytes, &trust) {                                // li
   PBES2 (PBKDF2 + AES/3DES), the legacy SHA-1 3DES/RC2 schemes, and MAC checks. Writing uses
   OpenSSL 3's defaults (AES-256-CBC, HMAC-SHA-256).
 - **Keys:** RSA, ECDSA P-256 and P-384. Verification uses RustCrypto everywhere. RSA
-  private-key operations (signing, key generation) use `aws-lc-rs` on native targets and are
-  refused in the browser (ADR-0009: the `rsa` crate's Marvin advisory, RUSTSEC-2023-0071, has
-  no fix, so `rsa` is only used to verify). ECDSA signs with deterministic nonces (RFC 6979).
+  private-key operations (signing, key generation) use `aws-lc-rs` (the `rsa` crate's Marvin
+  advisory, RUSTSEC-2023-0071, has no fix, so `rsa` is only used to verify). ECDSA signs with deterministic nonces (RFC 6979).
 - **Signing:** PAdES B-B (`ETSI.CAdES.detached`, signing-certificate-v2, SHA-256/384, no SHA-1).
   An existing unsigned field or a new one (visible with Acrobat's name-and-details appearance,
   or invisible); certification with DocMDP P=1/2/3. A visible signature can show a `Graphic`
@@ -119,8 +118,8 @@ needs a prompt to open is listed and asks at signing (issue #179).
   Lists' qualified CAs, say) is kept apart from it (`TrustStore::lists`), off until loaded, and
   named in the details when it vouches. Nothing of the kind is embedded. A list vouches for
   signers, never for a time-stamp authority: trusted time comes from the user's own certificates.
-- **Not Adobe's list.** Adobe's AATL is not used: Adobe-authored data outside the closed list in
-  AGENTS.md §1.1 needs the owner's explicit approval, and the EU Trusted Lists (and, planned, the
+- **Not Adobe's list.** Adobe's AATL is not used: Adobe-authored data needs the owner's
+  explicit approval (docs/development.md "字体和素材的来源"), and the EU Trusted Lists (and, planned, the
   operating system's store) cover the same ground. A signer that chains only to an AATL root stays
   "unknown" until the user trusts that root.
 - **Validation algorithms:** digests SHA-1, SHA-224/256/384/512, SHA-512/224, SHA-512/256,

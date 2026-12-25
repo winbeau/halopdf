@@ -2821,6 +2821,7 @@ name = "halopdf-content"
 version = "0.23.1"
 dependencies = [
  "halopdf-cos",
+ "halopdf-model",
  "halopdf-syntax",
 ]
 

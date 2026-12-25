@@ -10663,14 +10663,13 @@ trailer << /Root 1 0 R >>
 }
 
 /// ISO 32000-2 §9.3.6: text in a Type 3 font is rendered from its glyph descriptions in every
-/// text rendering mode but 3 and 7 (vendored hayro-interpret patches 42 and 64 in
-/// `show_glyph`). Print-stream PDFs set `2 Tr` for Type 3 bitmap fonts, and the glyph
+/// text rendering mode but 3 and 7 (`show_glyph`). Print-stream PDFs set `2 Tr` for Type 3 bitmap fonts, and the glyph
 /// procedure ran twice (fill, then stroke), so its anti-aliased edges doubled up and the text
-/// looked bold; under `1 Tr` an uncoloured glyph took the stroking colour. Modes 3 and 7
-/// render nothing (`tests/it/type3_text_clip.rs` covers the clip). Both glyph kinds have
+/// looked bold; under `1 Tr` an uncoloured glyph took the stroking colour. Mode 7 is drawn too,
+/// as other programs do (`tests/it/type3_text_clip.rs` says why, and covers the clip). Both glyph kinds have
 /// edges between pixels.
 #[test]
-fn rendering_modes_but_3_and_7_draw_type3_glyphs_as_filled() {
+fn rendering_modes_but_3_draw_type3_glyphs_as_filled() {
     let render = |glyph: &str, mode: u8| {
         let content = format!("BT 1 0 0 RG 6 w 0 g /F1 20 Tf {mode} Tr 10.3 10.3 Td (A) Tj ET");
         let pdf = format!(

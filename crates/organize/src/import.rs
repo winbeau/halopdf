@@ -601,6 +601,10 @@ pub fn import_value(dst: &mut Document, src: &Document, value: &Object) -> Resul
 /// as displayed. Returns the form and its displayed size in points.
 pub fn page_as_form(dst: &mut Document, src: &Document, page: usize) -> Result<(ObjRef, (f64, f64)), OrganizeError> {
     use halopdf_cos::Stream;
+    // On a page of `dst`, what its forms take from the page's resources would be another page's.
+    let mut settled = src.clone();
+    halopdf_content::settle(&mut settled, Some(&[page])).map_err(|e| OrganizeError::Invalid(e.to_string()))?;
+    let src = &settled;
     let all = walk(src)?;
     // `walk` gives the inheritable attributes (resources, boxes, rotation); the content is
     // the page's own.

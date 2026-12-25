@@ -275,7 +275,11 @@ impl<'a> Type3<'a> {
 
         // A procedure's own dictionary replaces the font's, and the font's replaces the
         // enclosing scope. Only absence inherits; an explicit empty dictionary is isolated.
-        let resources = Resources::from_scope(program.dict().get(RESOURCES).or_else(|| self.dict.get(RESOURCES)), glyph.parent_resources.clone());
+        let shown_with = glyph.parent_resources.clone();
+        let resources = match program.dict().get(RESOURCES).or_else(|| self.dict.get(RESOURCES)) {
+            Some(own) => Resources::from_scope(Some(own), shown_with),
+            None => shown_with,
+        };
 
         if is_shape_glyph {
             let mut device = Type3ShapeGlyphDevice::new(device, paint.clone());

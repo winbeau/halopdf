@@ -552,6 +552,10 @@ font	Size	字号
 	a tiling pattern carries text or images that cannot be removed safely	填充图案里有文字或图片，无法确保删除
 	pattern resources or content cannot be read completely	填充图案的内容读不全
 	pattern inspection exceeded its resource, depth or decoded-content budget	填充图案太复杂，检查不完
+	page {a} draws a form that takes a name from the page's resources, where it is not what it is on another page	第 {a} 页和另一页共用一个图形，但它在这两页上用到的内容不同
+	a tagged form draws with the resources of more than one other form	一个带标签的图形用在几个图形里，在每个里用到的内容不同
+	the forms the document's pages draw are more than can be followed	文档的页面用到的图形太多，检查不完
+	the forms a page draws are more than one page may read ({a})	有一页用到的图形太多，读不完（{a}）
 	page {a} has vertical-writing text while a redaction mark is pending, and HaloPDF cannot tell whether that text lies under the mark yet, so nothing was changed	第 {a} 页有直排的文字，还不能判断它是否在涂黑标记下，所以没有更改
 	page {a} shows text in a font whose CMap has codespace ranges HaloPDF could not read, so it cannot tell which text a string holds while a redaction mark is pending; nothing was changed	第 {a} 页有一种字体的编码无法读取，不知道哪些文字在涂黑标记下，所以没有更改
 	redaction appearance has invalid geometry or exceeds the 8 MiB budget; reduce the marked area, turn off repeated text or apply fewer pages at once (nothing was redacted)	涂黑区域上要画的内容太多。请缩小范围、关闭重复文字，或减少一次应用的页数。没有涂黑
@@ -2222,6 +2226,7 @@ preferences	Saving	保存
 	That password is not correct.	密码不正确。
 	The app	应用
 	The file was not found.	找不到文件。
+	The folder already had files of the same name. They were kept, and the new ones have a number, such as {name}.	文件夹里已有同名文件，都已保留；新文件的名字后加了编号，例如 {name}。
 	The name in the save dialog was “{answered}”.	保存窗口里填的名称是“{answered}”。
 	The newest {shown} of {total}	共 {total} 个，显示最新的 {shown} 个
 	The preferences file held values {app} can't read for {paths}. Those settings are back to their defaults; the rest of your preferences loaded.	首选项文件里 {paths} 的值 {app} 无法读取。这些设置已恢复默认，其余首选项已载入。

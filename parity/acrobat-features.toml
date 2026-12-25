@@ -87,8 +87,8 @@ tier = "P0"
 milestone = "M1"
 status = "shipped"
 commands = []
-evidence = ["crates/cos/tests/it/generations.rs::indirect_stream_lengths_require_the_referenced_generation", "crates/cos/tests/it/generations.rs::compressed_objects_only_accept_generation_zero", "crates/cos/tests/it/writer.rs::incremental_saves_stack_on_an_xref_stream_file", "crates/cos/tests/it/writer.rs::page_tree_loops_in_object_streams_do_not_crash_readers", "crates/cos/src/document/tests.rs::an_object_stream_member_does_not_read_its_neighbour", "crates/cos/src/document/tests.rs::light_copies_of_object_stream_members_do_not_read_the_neighbour", "crates/cos/src/document/tests.rs::object_stream_members_read_the_same_with_white_space_and_comments_around_them", "crates/cos/src/document/tests.rs::object_stream_offsets_past_the_data_or_repeated_do_not_move_members", "crates/engine/tests/it/unreadable_content.rs::an_ordinary_save_keeps_a_page_whose_content_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::save_as_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::a_save_that_rewrites_the_file_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::optimizing_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::extracting_refuses_only_the_page_whose_content_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::splitting_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::combining_names_the_file_whose_content_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::signing_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::content_reached_through_a_sound_object_stream_is_written", "crates/engine/tests/it/unreadable_content.rs::a_recovered_copy_still_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::a_recovered_copy_that_holds_the_original_can_be_saved", "crates/engine/tests/it/unreadable_content.rs::a_file_repaired_on_opening_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::an_open_document_with_unsaved_edits_is_not_combined_without_its_damaged_page", "crates/engine/tests/it/unreadable_content.rs::a_new_file_keeps_the_damage_of_its_pages_or_is_refused", "crates/engine/tests/it/unreadable_content.rs::pages_that_are_empty_or_untidy_but_whole_are_written", "crates/engine/tests/it/unreadable_content.rs::pages_from_another_file_keep_their_damage_or_are_refused", "crates/engine/tests/it/unreadable_content.rs::a_duplicated_damaged_page_is_as_damaged", "crates/engine/tests/it/page_damage.rs::a_print_says_which_of_its_pages_cannot_be_read", "crates/engine/tests/it/page_damage.rs::a_version_read_again_from_disk_is_judged_by_its_own_pages", "crates/engine/tests/it/page_damage.rs::a_page_whose_font_cannot_be_read_can_be_saved", "crates/engine/tests/it/page_damage.rs::content_that_only_the_page_view_cannot_read_is_found", "crates/engine/tests/it/missing_pages.rs::missing_pages_are_found_with_their_place_and_number", "crates/engine/tests/it/missing_pages.rs::missing_pages_keep_their_place_when_pages_are_edited", "crates/engine/tests/it/missing_pages.rs::a_recovered_copy_still_says_that_pages_are_missing", "crates/engine/tests/it/missing_pages.rs::annotations_that_cannot_be_read_are_counted", "crates/engine/tests/it/missing_pages.rs::a_file_without_the_missing_pages_is_written_only_after_a_yes", "crates/engine/tests/it/missing_pages.rs::taking_some_pages_and_an_ordinary_save_need_no_yes", "crates/engine/tests/it/missing_pages.rs::a_recovered_copy_replaces_the_original_only_after_a_yes", "crates/engine/tests/it/missing_pages.rs::marks_of_a_recovered_copy_stay_out_of_every_file", "crates/engine/tests/it/missing_pages.rs::combining_whole_files_asks_about_each_with_missing_pages", "crates/engine/tests/it/missing_pages.rs::a_file_read_again_from_disk_is_asked_about_again", "crates/engine/tests/it/missing_pages.rs::inserting_a_whole_file_asks_about_its_missing_pages", "crates/render/tests/it/deleted_content.rs::content_deleted_by_an_update_is_not_drawn", "crates/render/tests/it/deleted_content.rs::content_that_is_not_deleted_is_drawn", "crates/render/tests/it/deleted_content.rs::what_the_stream_of_a_hybrid_update_holds_is_drawn", "crates/cos/src/document/tests.rs::an_object_called_free_from_the_start_is_told_from_a_deleted_one"]
-notes = "Compressed objects accept generation zero only; indirect stream lengths are resolved by their complete reference. A member of an object stream is read up to where the next one starts, so a damaged one is unreadable instead of taking in its neighbour's bytes, and an offset listed for several numbers is the first one's. Partial: the page view does not bound members yet, so on such a damaged file a page can show content that the panels and editing leave out. Save As, optimizing, extracting, splitting, combining, signing and any save that has to rewrite the file refuse when such a member, or any other object that can't be read or that the file doesn't account for, is on the way to a page's content, its resources or a picture or form they list, naming the page; an ordinary save appends and keeps it. A content stream that is there but breaks off or can't be decoded is copied as it is, so the new file is as damaged and says so. A copy written anew for crash recovery, or to repair a file on opening, marks the page, and no save of that copy goes through until the page is deleted. Inserting and replacing pages from another file refuse in the same way, naming the file. Printing goes ahead; the engine tells which of the printed pages can't be read in full. Pages whose own object, or whose branch of the page tree, can't be read are missing from the document and from a new file; the engine tells where and, when the file says, how many, keeps their place when pages are edited and in recovery copies, and counts annotations that can't be read. A file that would have all pages but the missing ones is written only after the user agrees (the engine refuses with an error of its own until told so); it then names none of them and counts the pages it has. The marks in recovery copies stay out of every file of the user's. Content that only the page view can't read is told of as well. What an update deleted from a file is not drawn, unless the file's table had to be rebuilt by scanning it. Synthetic regression coverage."
+evidence = ["crates/cos/tests/it/generations.rs::indirect_stream_lengths_require_the_referenced_generation", "crates/cos/tests/it/generations.rs::compressed_objects_only_accept_generation_zero", "crates/cos/tests/it/writer.rs::incremental_saves_stack_on_an_xref_stream_file", "crates/cos/tests/it/writer.rs::page_tree_loops_in_object_streams_do_not_crash_readers", "crates/render/tests/it/object_stream_members.rs::the_page_and_the_document_model_find_the_same_members", "crates/cos/src/document/tests.rs::an_object_stream_member_does_not_read_its_neighbour", "crates/cos/src/document/tests.rs::light_copies_of_object_stream_members_do_not_read_the_neighbour", "crates/cos/src/document/tests.rs::object_stream_members_read_the_same_with_white_space_and_comments_around_them", "crates/cos/src/document/tests.rs::object_stream_offsets_past_the_data_or_repeated_do_not_move_members", "crates/engine/tests/it/unreadable_content.rs::an_ordinary_save_keeps_a_page_whose_content_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::save_as_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::a_save_that_rewrites_the_file_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::optimizing_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::extracting_refuses_only_the_page_whose_content_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::splitting_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::combining_names_the_file_whose_content_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::signing_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::content_reached_through_a_sound_object_stream_is_written", "crates/engine/tests/it/unreadable_content.rs::a_recovered_copy_still_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::a_recovered_copy_that_holds_the_original_can_be_saved", "crates/engine/tests/it/unreadable_content.rs::a_file_repaired_on_opening_refuses_to_lose_content_that_cannot_be_read", "crates/engine/tests/it/unreadable_content.rs::an_open_document_with_unsaved_edits_is_not_combined_without_its_damaged_page", "crates/engine/tests/it/unreadable_content.rs::a_new_file_keeps_the_damage_of_its_pages_or_is_refused", "crates/engine/tests/it/unreadable_content.rs::pages_that_are_empty_or_untidy_but_whole_are_written", "crates/engine/tests/it/unreadable_content.rs::pages_from_another_file_keep_their_damage_or_are_refused", "crates/engine/tests/it/unreadable_content.rs::a_duplicated_damaged_page_is_as_damaged", "crates/engine/tests/it/page_damage.rs::a_print_says_which_of_its_pages_cannot_be_read", "crates/engine/tests/it/page_damage.rs::a_version_read_again_from_disk_is_judged_by_its_own_pages", "crates/engine/tests/it/page_damage.rs::a_page_whose_font_cannot_be_read_can_be_saved", "crates/engine/tests/it/page_damage.rs::content_that_only_the_page_view_cannot_read_is_found", "crates/engine/tests/it/missing_pages.rs::missing_pages_are_found_with_their_place_and_number", "crates/engine/tests/it/missing_pages.rs::missing_pages_keep_their_place_when_pages_are_edited", "crates/engine/tests/it/missing_pages.rs::a_recovered_copy_still_says_that_pages_are_missing", "crates/engine/tests/it/missing_pages.rs::annotations_that_cannot_be_read_are_counted", "crates/engine/tests/it/missing_pages.rs::a_file_without_the_missing_pages_is_written_only_after_a_yes", "crates/engine/tests/it/missing_pages.rs::taking_some_pages_and_an_ordinary_save_need_no_yes", "crates/engine/tests/it/missing_pages.rs::a_recovered_copy_replaces_the_original_only_after_a_yes", "crates/engine/tests/it/missing_pages.rs::marks_of_a_recovered_copy_stay_out_of_every_file", "crates/engine/tests/it/missing_pages.rs::combining_whole_files_asks_about_each_with_missing_pages", "crates/engine/tests/it/missing_pages.rs::a_file_read_again_from_disk_is_asked_about_again", "crates/engine/tests/it/missing_pages.rs::inserting_a_whole_file_asks_about_its_missing_pages", "crates/render/tests/it/deleted_content.rs::content_deleted_by_an_update_is_not_drawn", "crates/render/tests/it/deleted_content.rs::content_that_is_not_deleted_is_drawn", "crates/render/tests/it/deleted_content.rs::what_the_stream_of_a_hybrid_update_holds_is_drawn", "crates/cos/src/document/tests.rs::an_object_called_free_from_the_start_is_told_from_a_deleted_one"]
+notes = "Compressed objects accept generation zero only; indirect stream lengths are resolved by their complete reference. A member of an object stream is read up to where the next one starts, so a damaged one is unreadable instead of taking in its neighbour's bytes, and of several numbers listed at one offset the last has what is there, the others being empty. The page view reads members the same way. Save As, optimizing, extracting, splitting, combining, signing and any save that has to rewrite the file refuse when such a member, or any other object that can't be read or that the file doesn't account for, is on the way to a page's content, its resources or a picture or form they list, naming the page; an ordinary save appends and keeps it. A content stream that is there but breaks off or can't be decoded is copied as it is, so the new file is as damaged and says so. A copy written anew for crash recovery, or to repair a file on opening, marks the page, and no save of that copy goes through until the page is deleted. Inserting and replacing pages from another file refuse in the same way, naming the file. Printing goes ahead; the engine tells which of the printed pages can't be read in full. Pages whose own object, or whose branch of the page tree, can't be read are missing from the document and from a new file; the engine tells where and, when the file says, how many, keeps their place when pages are edited and in recovery copies, and counts annotations that can't be read. A file that would have all pages but the missing ones is written only after the user agrees (the engine refuses with an error of its own until told so); it then names none of them and counts the pages it has. The marks in recovery copies stay out of every file of the user's. Content that only the page view can't read is told of as well. What an update deleted from a file is not drawn, unless the file's table had to be rebuilt by scanning it. Synthetic regression coverage."
 
 [[feature]]
 id = "core.hybrid-xref"
@@ -393,10 +393,10 @@ title = "PDF 2.0 UTF-8 text strings"
 area = "A"
 tier = "P1"
 milestone = "M2"
-status = "planned"
+status = "shipped"
 commands = []
-evidence = []
-notes = ""
+evidence = ["crates/cos/src/object.rs::text_string_encodings"]
+notes = "Read wherever a text string is, with one or more byte order marks, and damaged UTF-8 as far as it goes. Texts HaloPDF writes are PDFDocEncoding or UTF-16BE, which every reader knows."
 
 [[feature]]
 id = "core.pdf20-associated-files"
@@ -729,8 +729,8 @@ tier = "P0"
 milestone = "M2"
 status = "partial"
 commands = []
-evidence = ["crates/render/src/raster/tests/type3_proc_widths.rs::a_type3_font_without_widths_advances_by_its_glyph_procedures", "crates/render/src/raster/tests/type3_proc_widths.rs::widths_the_font_gives_are_kept", "crates/render/src/raster/tests/type3_proc_widths.rs::a_type3_font_without_widths_is_reported"]
-notes = "hayro bootstrap with vendored patches. Text rendering modes follow ISO 32000-2 §9.3.6 for Type 3 fonts: 3 and 7 render nothing, the others render the glyph descriptions filled (never stroked), and 4 to 7 add nothing to the clipping path (hayro-interpret patches 42 and 64). A font without /Widths advances each glyph by its glyph procedure's d0/d1 width (§9.6.4) in rendering and text alike, and the page reports a render warning that the font's /Widths is missing (patch 90). Coverage is synthetic fixtures; no fidelity comparison across a Type 3 corpus yet"
+evidence = ["crates/render/tests/it/type3_text_clip.rs::clip_only_type3_text_is_rendered_and_leaves_no_clip", "crates/redact/src/tests/type3_modes.rs::type3_text_in_clip_mode_is_found_and_goes_under_a_mark", "crates/render/tests/it/type3_text_clip.rs::only_outline_glyphs_shape_a_clip_shared_with_type3_text", "crates/render/src/raster/tests/type3_proc_widths.rs::a_type3_font_without_widths_advances_by_its_glyph_procedures", "crates/render/src/raster/tests/type3_proc_widths.rs::widths_the_font_gives_are_kept", "crates/render/src/raster/tests/type3_proc_widths.rs::a_type3_font_without_widths_is_reported"]
+notes = "hayro bootstrap with vendored patches. Text rendering modes of Type 3 fonts: 3 renders nothing, the others render the glyph descriptions filled (never stroked), and 4 to 7 add nothing to the clipping path (ISO 32000-2 §9.3.6). Mode 7 should render nothing by the standard; it is rendered as other programs do, so that what they show is seen, found and redacted here too. A font without /Widths advances each glyph by its glyph procedure's d0/d1 width (§9.6.4) in rendering and text alike, and the page reports a render warning that the font's /Widths is missing (patch 90). Coverage is synthetic fixtures; no fidelity comparison across a Type 3 corpus yet"
 
 [[feature]]
 id = "view.render-cid-fonts"
@@ -859,10 +859,10 @@ title = "Show or hide gaps between pages"
 area = "B"
 tier = "P2"
 milestone = "M3"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["view.page_gaps"]
+evidence = ["crates/ui-egui/tests/it/view.rs::page_gaps_toggle_joins_edges_without_changing_the_document", "crates/ui-egui/tests/it/view.rs::page_gaps_in_organizer_do_not_move_the_document_scroll_position"]
+notes = "View ▸ Page Gaps, and Preferences ▸ View. The document does not change."
 
 [[feature]]
 id = "view.auto-scroll"
@@ -1886,10 +1886,10 @@ title = "Edit rotated text"
 area = "C"
 tier = "P2"
 milestone = "M7"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["edit.edit_text"]
+evidence = ["crates/edit/src/tests.rs::a_paragraph_at_a_slant_rewraps_at_the_width_it_has_upright", "crates/edit/src/tests.rs::turned_paragraph_keeps_its_line_breaks_when_a_word_is_added", "crates/edit/tests/it/bold_and_italic.rs::turned_text_becomes_bold_and_italic_as_a_whole"]
+notes = "Text at any angle is edited in place and wraps at the width it has upright. Missing: a format for some of the letters (it goes on the whole paragraph), and vertical writing."
 
 [[feature]]
 id = "edit.keep-tags-on-edit"
@@ -2339,7 +2339,7 @@ milestone = "M7"
 status = "partial"
 commands = ["edit.bates", "edit.header_footer"]
 evidence = ["crates/edit/src/tests.rs::tokens_expand"]
-notes = "Bates ▸ Add opens Header & Footer with a Bates number; no multi-file batch yet"
+notes = "Bates ▸ Add opens Header & Footer with a Bates number; several files at once are Bates ▸ Add to files…"
 
 [[feature]]
 id = "edit.bates-multi-file"
@@ -2714,10 +2714,10 @@ title = "Name split parts after bookmarks; never overwrite"
 area = "D"
 tier = "P2"
 milestone = "M4"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["page.split"]
+evidence = ["crates/ui-egui/tests/it/editing.rs::split_at_bookmarks_with_equal_titles_keeps_every_part", "crates/engine/src/tests.rs::split_by_size_and_bookmarks_and_page_filters", "crates/ui-egui/src/workflows/files.rs::written_files_never_replace_what_the_folder_has"]
+notes = "Parts are named after the bookmark that starts them, or their pages. A name the folder has already gets a number; nothing there is replaced."
 
 [[feature]]
 id = "organize.split-multiple-files"
@@ -5179,8 +5179,8 @@ tier = "P0"
 milestone = "M8"
 status = "shipped"
 commands = ["redact.mark"]
-evidence = ["crates/ui-egui/tests/it/redact.rs::marking_applying_and_clearing", "crates/engine/src/tests.rs::redaction_marks_apply_for_good_and_undo", "crates/redact/src/patterns.rs::phone_numbers", "crates/redact/src/tests.rs::glyphs_under_a_mark_go_and_the_rest_stays_put"]
-notes = "drag across text (or select first) with the Redact tool"
+evidence = ["crates/ui-egui/tests/it/redact.rs::marking_applying_and_clearing", "crates/engine/src/tests.rs::redaction_marks_apply_for_good_and_undo", "crates/redact/src/patterns.rs::phone_numbers", "crates/redact/src/tests.rs::glyphs_under_a_mark_go_and_the_rest_stays_put", "crates/redact/src/tests/borrowed_names.rs::a_mark_removes_what_is_shown_by_a_borrowed_name_and_nothing_else"]
+notes = "drag across text (or select first) with the Redact tool. A form without /Resources that another form draws has that form's names and else the page's (property lists: the page's first), and a page with an empty /Resources has the pictures and forms listed above it in the page tree: display, text, printing, page moves, editing and redaction read both the same way. Refused, saying why: a form that several pages draw when what it takes from each page's resources differs"
 
 [[feature]]
 id = "protect.redact-area"
@@ -5254,10 +5254,10 @@ title = "Pattern sets per locale"
 area = "G"
 tier = "P1"
 milestone = "M8"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["redact.search"]
+evidence = ["crates/redact/src/patterns/china/tests.rs::chinese_identity_numbers", "crates/redact/src/patterns/china/tests.rs::chinese_mobile_numbers", "crates/redact/src/patterns/china/tests.rs::chinese_dates", "crates/redact/src/patterns.rs::dates_with_german_french_and_italian_month_names", "crates/redact/src/patterns.rs::iban_matches_the_registry_example_of_every_country"]
+notes = "Chinese phone, identity card and date forms, US Social Security numbers, IBANs of every country and month names in several languages are looked for at once; there is nothing to pick. Missing: identity numbers of other countries."
 
 [[feature]]
 id = "protect.redact-partial-words"
@@ -7830,10 +7830,10 @@ title = "Full keyboard operation of the app"
 area = "M"
 tier = "P0"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["help.shortcuts", "view.palette"]
+evidence = ["crates/ui-egui/tests/it/text_press.rs::the_keyboard_goes_from_paragraph_to_paragraph", "crates/ui-egui/tests/it/home.rs::the_rail_takes_the_keyboard_to_new_and_to_recent", "crates/ui-egui/tests/it/preferences_pages.rs::a_category_opens_from_the_keyboard"]
+notes = "Every command is in the command palette, and tabs, menus, dialogs, panels and paragraphs are reached by keyboard. Not walked through from end to end without a mouse."
 
 [[feature]]
 id = "a11y.checker"
@@ -8967,10 +8967,10 @@ title = "Preferences: general"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences.rs::preference_rows_apply_live_and_survive_closing", "crates/ui-egui/tests/it/preferences_pages.rs::each_category_opens_its_page_and_back", "crates/ui-egui/tests/it/preferences_pages.rs::defaults_come_back_for_one_page_and_can_be_taken_back"]
+notes = "Preferences ▸ General: the workspace a document opens in, the sides of the panels, recent files, and the files open at the last close."
 
 [[feature]]
 id = "misc.prefs-page-display"
@@ -9000,10 +9000,10 @@ title = "Preferences: commenting"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences.rs::preference_rows_apply_live_and_survive_closing"]
+notes = "Preferences ▸ Comments: the name on new comments, and previews of highlights without text. Missing: fonts, opacity and pop-up behaviour."
 
 [[feature]]
 id = "misc.prefs-forms"
@@ -9022,10 +9022,10 @@ title = "Preferences: identity"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences.rs::preference_rows_apply_live_and_survive_closing"]
+notes = "The name on new comments. Missing: organisation, title and email address."
 
 [[feature]]
 id = "misc.prefs-full-screen"
@@ -9143,10 +9143,10 @@ title = "Preferences: units and guides"
 area = "N"
 tier = "P2"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences_pages.rs::units_follow_the_system_until_one_is_picked"]
+notes = "Units of page sizes and margins; they follow the system until one is picked. There are no guides or grid."
 
 [[feature]]
 id = "misc.prefs-content-editing"
@@ -9201,7 +9201,7 @@ milestone = "M14"
 status = "partial"
 commands = []
 evidence = ["crates/ui-egui/src/i18n/tests.rs::bundled_catalogs_are_consistent", "crates/ui-egui/src/i18n/tests.rs::date_languages_are_the_interface_languages", "crates/ui-egui/src/i18n/tests.rs::language_persists_and_invalid_input_keeps_current_language"]
-notes = "The UI offers 22 non-English catalogs plus English fallback (entry counts vary by language), and the selected language persists. Partial because the languages are not all usable yet: Simplified Chinese has a native release LXGW WenKai Lite face but the web build has no Hans face (#826, #688), the release-pinned craft-fonts has no Telugu face, Arabic labels stay logical with explicit right-to-left direction and mirrored stock chrome while native/browser/IME RTL workflows are not yet qualified (misc.rtl-ui), and strings missing from a catalog fall back to English (localization-parity.md)."
+notes = "The UI offers 22 non-English catalogs plus English fallback (entry counts vary by language), and the selected language persists. Partial because the languages are not all usable yet: the release-pinned craft-fonts has no Telugu face, Arabic labels stay logical with explicit right-to-left direction and mirrored stock chrome while RTL workflows with input methods are not yet qualified (misc.rtl-ui), and strings missing from a catalog fall back to English. Simplified Chinese is complete."
 
 [[feature]]
 id = "misc.rtl-ui"
@@ -9242,10 +9242,10 @@ title = "Meet performance budgets on Tier-1 platforms"
 area = "N"
 tier = "P0"
 milestone = "M14"
-status = "planned"
+status = "partial"
 commands = []
 evidence = []
-notes = ""
+notes = "Measured with the release build, with the times in docs/performance.md. No check fails when one gets worse."
 
 [[feature]]
 id = "misc.send-email"
@@ -9264,7 +9264,7 @@ title = "User documentation and keyboard reference"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["help.shortcuts"]
+evidence = ["crates/ui-egui/tests/it/preferences_pages.rs::keyboard_shortcuts_open_their_own_window"]
+notes = "Guides in Chinese in docs/guide, and a window with every keyboard shortcut. Missing: the guides are not opened from the Help menu."

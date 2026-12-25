@@ -168,7 +168,7 @@ fn main() -> eframe::Result {
         let name = halopdf_platform::crypto_env::IA32CAP;
         log::warn!("{name} was set to {value}; HaloPDF started again without it (aws-lc stops on a CPU feature the processor lacks)");
     }
-    // Last-resort guard (app-agents.md rule 13): commands, edits, opens and saves catch panics and report
+    // Last-resort guard (AGENTS.md rule 5): commands, edits, opens and saves catch panics and report
     // them; this hook logs every panic, caught or not, with a backtrace when RUST_BACKTRACE is set.
     std::panic::set_hook(Box::new(|info| {
         let trace = std::backtrace::Backtrace::capture();

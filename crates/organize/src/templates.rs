@@ -94,7 +94,11 @@ pub fn set_template_hidden(doc: &mut Document, name: &str, hidden: bool) -> Resu
         }
         // Out of the tree, the page no longer inherits: it keeps what it showed with.
         let (_, inherited) = order.remove(at);
+        let resources = crate::resources_from_above(doc).remove(&page);
         doc.update_dict(page, |d| {
+            if let Some(all) = resources {
+                d.set(b"Resources".to_vec(), all);
+            }
             for k in INHERITABLE {
                 if !d.contains(k)
                     && let Some(v) = inherited.get(k)

@@ -940,7 +940,7 @@ fn remove_font_from_holders(
             && clean_res(doc, &mut res)
         {
             doc.update_dict(*node, |d| {
-                d.set(b"Resources".to_vec(), Object::Dict(res));
+                d.set(b"Resources".to_vec(), crate::interp::left_with(res));
             })?;
         }
     }

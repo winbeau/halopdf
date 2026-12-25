@@ -360,7 +360,7 @@ impl HaloPdfApp {
     /// Run a registered command by id. Returns `false` when the id is unknown or the command
     /// is disabled right now (the user is told why).
     ///
-    /// Last-resort guard (app-agents.md rule 13): a command that panics is reported and the app, with its
+    /// Last-resort guard (AGENTS.md rule 5): a command that panics is reported and the app, with its
     /// open documents, keeps running. Edits are applied to a copy, so the document is unchanged.
     pub fn execute(&mut self, ctx: &egui::Context, id: &str) -> bool {
         let outer = self.running_command.replace(id.to_owned());

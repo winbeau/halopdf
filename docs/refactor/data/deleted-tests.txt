@@ -1,1 +1,3 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/render::lib::halopdf_render	raster::tests::rendering_modes_but_3_and_7_draw_type3_glyphs_as_filled	renamed to rendering_modes_but_3_draw_type3_glyphs_as_filled, which is what it checks: 7 Tr draws them too
+crates/render::test::it	type3_text_clip::clip_only_type3_text_is_not_rendered_and_leaves_no_clip	it was ignored; now clip_only_type3_text_is_rendered_and_leaves_no_clip, as other programs paint such text and what others can read must be seen here

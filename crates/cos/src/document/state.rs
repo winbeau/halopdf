@@ -212,8 +212,9 @@ pub(super) struct ObjStm {
     /// position: (object number, byte offset within `data`), or `None` for a member whose number
     /// or offset is unusable ([`objstm_member`]).
     pub(super) index: Vec<Option<(u32, usize)>>,
-    /// Where members start, ascending, each offset once with the number of the first member
-    /// listed there. The next one is where a member ends.
+    /// Where members start, ascending, each offset once with the number of the last member listed
+    /// there: nothing is between that offset and itself, so the ones before it are empty. The next
+    /// one is where a member ends.
     starts: Vec<(usize, u32)>,
     pub(super) data: Arc<Vec<u8>>,
     /// What parsing it read: the stream itself and its `/Length`, `/DecodeParms` and so on.
@@ -222,15 +223,15 @@ pub(super) struct ObjStm {
 
 impl ObjStm {
     pub(super) fn new(index: Vec<Option<(u32, usize)>>, data: Vec<u8>, reads: Reads) -> Self {
-        let mut starts: Vec<(usize, u32)> = index.iter().flatten().map(|&(num, start)| (start, num)).collect();
-        starts.sort_by_key(|&(start, _)| start); // stable: members listed at one offset keep their order
+        let mut starts: Vec<(usize, u32)> = index.iter().rev().flatten().map(|&(num, start)| (start, num)).collect();
+        starts.sort_by_key(|&(start, _)| start); // stable: of the members listed at one offset, the last comes first
         starts.dedup_by_key(|&mut (start, _)| start);
         Self { index, starts, data: Arc::new(data), reads }
     }
 
     /// Member `num`, which the index has at `start`: the object in the bytes up to the next
     /// member. A damaged member must not take in its neighbour's bytes as its own, and an offset
-    /// that several numbers share is the first one's, or a small file could have one large member
+    /// that several numbers share is one's alone, or a small file could have one large member
     /// read once for every number.
     pub(super) fn member(&self, num: u32, start: usize) -> Result<Object, CosError> {
         let at = self.starts.partition_point(|&(other, _)| other < start);

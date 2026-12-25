@@ -577,7 +577,7 @@ pub(crate) fn refusal(text: &str) -> Option<String> {
 
 /// The engine's errors with a value in them, as catalog keys; the first that fits is taken, so one that says more stands
 /// before a shorter one it would fit. A test checks that the engine still words them so.
-const ENGINE_TEMPLATES: [&str; 115] = [
+const ENGINE_TEMPLATES: [&str; 117] = [
     "the full path would be over this system's limit of {a} characters: use a shorter name",
     "a file name can be at most {a} bytes",
     "{a} is a name Windows reserves for a device",
@@ -672,6 +672,8 @@ const ENGINE_TEMPLATES: [&str; 115] = [
     "page {a} cannot be redacted safely: {b}; nothing was changed",
     "page {a} can't be redacted safely: {b}; the operation was refused",
     "the document can't be redacted safely: {a}; the operation was refused",
+    "page {a} draws a form that takes a name from the page's resources, where it is not what it is on another page",
+    "the forms a page draws are more than one page may read ({a})",
     "page {a} has vertical-writing text while a redaction mark is pending, and HaloPDF cannot tell whether that text lies under the mark yet, so nothing was changed",
     "page {a} shows text in a font whose CMap has codespace ranges HaloPDF could not read, so it cannot tell which text a string holds while a redaction mark is pending; nothing was changed",
     "the redaction marks could not be tried ({a}); the document was not changed",

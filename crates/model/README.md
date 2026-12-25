@@ -21,5 +21,4 @@ A walk copies at most `MAX_INHERITED_COPIES` (1 GiB, approximate heap bytes) of 
 values into the leaves; past it the walk stops, as it does past its leaf cap, and the pages
 after that point are not listed.
 
-`organize`, `annot` and `forms` still carry their own small walkers; they move here as the model
-grows (ADR-0004).
+`organize`, `annot` and `forms` still carry their own small walkers.

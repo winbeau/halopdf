@@ -1,7 +1,7 @@
 //! Digests, public keys (verification everywhere) and private keys (signing).
 //!
 //! Verification uses RustCrypto. RSA private-key operations use `aws-lc-rs` on native targets
-//! (constant-time; ADR-0009: the `rsa` crate is never used for private keys there). ECDSA
+//! (constant-time; RUSTSEC-2023-0071: the `rsa` crate is never used for private keys there). ECDSA
 //! signing uses RustCrypto with deterministic nonces (RFC 6979).
 
 use zeroize::Zeroizing;

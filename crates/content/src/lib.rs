@@ -11,8 +11,11 @@
 
 use halopdf_cos::{Dict, Lexer, Object, PdfString, serialize};
 
+mod settle;
 #[cfg(test)]
 mod tests;
+
+pub use settle::{Unsettled, settle};
 
 /// One operator with its operands.
 #[derive(Clone, Debug, PartialEq)]

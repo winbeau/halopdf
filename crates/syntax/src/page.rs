@@ -9,18 +9,17 @@ use crate::object::Rect;
 use crate::object::Stream;
 use crate::object::array::ArrayIter;
 use crate::object::dict::keys::{
-    COLORSPACE, CONTENTS, CROP_BOX, EXT_G_STATE, FONT, KIDS, MEDIA_BOX, PAGES, PATTERN, PROPERTIES, RESOURCES, ROTATE, SHADING, TYPE, USER_UNIT,
-    XOBJECT,
+    COLORSPACE, CONTENTS, CROP_BOX, DEFAULT_CMYK, DEFAULT_GRAY, DEFAULT_RGB, EXT_G_STATE, FONT, KIDS, MEDIA_BOX, PAGES, PATTERN, PROPERTIES,
+    RESOURCES, ROTATE, SHADING, TYPE, USER_UNIT, XOBJECT,
 };
 use crate::object::stream::Incremental;
 use crate::object::{MaybeRef, Object, ObjectLike};
 use crate::reader::ReaderContext;
-use crate::sync::OnceLock;
+use crate::sync::{Arc, OnceLock};
 use crate::transform::Transform;
 use crate::util::FloatExt;
 use crate::xref::XRef;
 use alloc::borrow::Cow;
-use alloc::boxed::Box;
 use alloc::collections::{BTreeSet, VecDeque};
 use alloc::vec;
 use alloc::vec::Vec;
@@ -67,7 +66,7 @@ impl<'a> Pages<'a> {
         for object in xref.objects() {
             crate::cancel::check(ctx.control())?;
             if let Some(dict) = object.into_dict()
-                && let Some(page) = Page::new(&dict, &PagesContext::new(), Resources::new(Dict::empty(), None, ctx), true)
+                && let Some(page) = Page::new(&dict, &PagesContext::new(), Arc::new(Resources::new(Dict::empty(), None, ctx)), true)
             {
                 pages.push(page);
             }
@@ -112,15 +111,15 @@ enum PageTreeError {
 struct PageTreeFrame<'a> {
     kids: ArrayIter<'a>,
     ctx: PagesContext,
-    resources: Resources<'a>,
+    resources: Arc<Resources<'a>>,
 }
 
 impl<'a> PageTreeFrame<'a> {
-    fn new(dict: &Dict<'a>, mut ctx: PagesContext, resources: Resources<'a>) -> Option<Self> {
+    fn new(dict: &Dict<'a>, mut ctx: PagesContext, resources: Arc<Resources<'a>>) -> Option<Self> {
         ctx.media_box = dict.get::<Rect>(MEDIA_BOX).or(ctx.media_box);
         ctx.crop_box = dict.get::<Rect>(CROP_BOX).or(ctx.crop_box);
         ctx.rotate = dict.get::<i32>(ROTATE).or(ctx.rotate);
-        let resources = Resources::from_scope(dict.get::<Dict<'a>>(RESOURCES), resources);
+        let resources = Resources::of_node(dict.get::<Dict<'a>>(RESOURCES), resources);
 
         Some(Self { kids: dict.get::<Array<'a>>(KIDS)?.raw_iter(), ctx, resources })
     }
@@ -138,8 +137,8 @@ fn resolve_pages<'a>(
 ) -> Result<(), PageTreeError> {
     crate::cancel::check(reader_ctx.control()).ok_or(PageTreeError::Cancelled)?;
     let mut remaining = work_limit.checked_sub(1).ok_or(PageTreeError::Limit)?;
-    let root =
-        PageTreeFrame::new(pages_dict, PagesContext::new(), Resources::new(Dict::empty(), None, reader_ctx)).ok_or(PageTreeError::Malformed)?;
+    let root = PageTreeFrame::new(pages_dict, PagesContext::new(), Arc::new(Resources::new(Dict::empty(), None, reader_ctx)))
+        .ok_or(PageTreeError::Malformed)?;
     let mut visited = BTreeSet::new();
     if let Some(id) = pages_dict.obj_id() {
         visited.insert(id);
@@ -411,12 +410,12 @@ pub struct Page<'a> {
     rotation: Rotation,
     user_unit: f32,
     page_streams: OnceLock<Option<Vec<u8>>>,
-    resources: Resources<'a>,
+    resources: Arc<Resources<'a>>,
     ctx: ReaderContext<'a>,
 }
 
 impl<'a> Page<'a> {
-    fn new(dict: &Dict<'a>, ctx: &PagesContext, resources: Resources<'a>, brute_force: bool) -> Option<Self> {
+    fn new(dict: &Dict<'a>, ctx: &PagesContext, resources: Arc<Resources<'a>>, brute_force: bool) -> Option<Self> {
         // In general, pages without content are allowed, but in case we are brute-forcing
         // we ignore them.
         if brute_force && !dict.contains_key(CONTENTS) {
@@ -461,7 +460,7 @@ impl<'a> Page<'a> {
         let user_unit = dict.get::<f64>(USER_UNIT).filter(|u| *u >= 1.0).map_or(1.0, |u| u.min(MAX_USER_UNIT) as f32);
 
         let ctx = resources.ctx.clone();
-        let resources = Resources::from_scope(dict.get::<Dict<'_>>(RESOURCES), resources);
+        let resources = Resources::of_node(dict.get::<Dict<'_>>(RESOURCES), resources);
 
         Some(Self { inner: dict.clone(), media_box, crop_box, rotation, user_unit, page_streams: OnceLock::new(), resources, ctx })
     }
@@ -672,18 +671,21 @@ impl<'a> Page<'a> {
     }
 }
 
-/// A structure keeping track of the resources of a page.
+/// The resources that names in a content stream are looked up in.
 #[derive(Clone, Debug)]
 pub struct Resources<'a> {
-    parent: Option<Box<Self>>,
+    /// Where to look for a name that these lack: what the page lists, for a form without resources of its own.
+    parent: Option<Arc<Self>>,
+    /// Those of the page, when these are what something drawn on it draws with.
+    page: Option<Arc<Self>>,
+    /// These are lent to a form without resources of its own.
+    lent: bool,
     ctx: ReaderContext<'a>,
-    // PdfCraft patch: legacy forms without Resources use the page, not their caller.
-    page_properties: Dict<'a>,
     /// The raw dictionary of external graphics states.
     pub ext_g_states: Dict<'a>,
     /// The raw dictionary of fonts.
     pub fonts: Dict<'a>,
-    /// The effective property dictionary selected at page or form entry.
+    /// The raw dictionary of property lists.
     pub properties: Dict<'a>,
     /// The raw dictionary of color spaces.
     pub color_spaces: Dict<'a>,
@@ -696,38 +698,42 @@ pub struct Resources<'a> {
 }
 
 impl<'a> Resources<'a> {
-    /// Use an object's entire resource dictionary, or inherit the enclosing scope when absent.
+    /// The resources of something drawn from content that uses `caller`: its own, when it has some, and then no others.
+    /// An explicit dictionary, an empty one included, is all it draws with.
     ///
-    /// An explicit dictionary, including an empty one, replaces the enclosing resources;
-    /// missing names do not fall back individually. The enclosing reader context is retained
-    /// so indirect resources keep the document's cross-references and decode limits.
-    pub fn from_scope(resources: Option<Dict<'a>>, parent: Self) -> Self {
-        match resources {
-            Some(resources) => Self::new(resources, None, &parent.ctx),
-            None => parent,
+    /// A form without any (`None`) draws with the page's (ISO 32000-2, 7.8.3), but other programs look in those of the form
+    /// that draws it, and files rely on that. So it gets both: a name is what the caller calls so, and else what the page
+    /// does. Only a property list is the page's first: which layer content is on, and what text it stands for, is what the
+    /// standard says. `halopdf_model::resources` answers the same for editing and redaction.
+    pub fn from_scope(own: Option<Dict<'a>>, caller: Self) -> Self {
+        match own {
+            Some(own) => {
+                let ctx = caller.ctx.clone();
+                let page = caller.page.clone().unwrap_or_else(|| Arc::new(caller));
+                Self { page: Some(page), ..Self::new(own, None, &ctx) }
+            }
+            None => match caller.page.clone() {
+                Some(page) if !caller.lent => Self { parent: Some(page), lent: true, ..caller },
+                _ => caller,
+            },
         }
     }
 
-    /// Create a new `Resources` object from a dictionary with a parent.
-    pub fn from_parent(resources: Dict<'a>, parent: Self) -> Self {
-        let ctx = parent.ctx.clone();
-
-        Self::new(resources, Some(parent), &ctx)
-    }
-
-    /// Create form resources, using page Properties only when Resources is absent.
-    /// Other resource categories retain their existing parent-chain lookup.
-    // PdfCraft patch: ISO 32000-2, 7.8.3 and Table 93 require the page origin.
-    pub fn for_form(resources: Option<Dict<'a>>, parent: Self) -> Self {
-        let properties =
-            resources.as_ref().map_or_else(|| parent.page_properties.clone(), |dict| dict.get::<Dict<'_>>(PROPERTIES).unwrap_or_default());
-        let mut result = Self::from_parent(resources.unwrap_or_default(), parent);
-        result.properties = properties;
-        result
+    /// The resources of a page, or of a node of the page tree, below a node that has `above`: its own, when it has some, or
+    /// else those. By the standard a dictionary without entries is its own like any other. But then all the pictures and forms
+    /// that the page draws would be lost, and other programs show them, so it does have those that are listed above.
+    fn of_node(own: Option<Dict<'a>>, above: Arc<Self>) -> Arc<Self> {
+        let Some(own) = own else { return above };
+        let nothing = own.is_empty();
+        let mut own = Self::new(own, None, &above.ctx);
+        if nothing {
+            own.x_objects = above.x_objects.clone();
+        }
+        Arc::new(own)
     }
 
     /// Create a new `Resources` object.
-    pub(crate) fn new(resources: Dict<'a>, parent: Option<Self>, ctx: &ReaderContext<'a>) -> Self {
+    pub(crate) fn new(resources: Dict<'a>, parent: Option<Arc<Self>>, ctx: &ReaderContext<'a>) -> Self {
         let ext_g_states = resources.get::<Dict<'_>>(EXT_G_STATE).unwrap_or_default();
         let fonts = resources.get::<Dict<'_>>(FONT).unwrap_or_default();
         let color_spaces = resources.get::<Dict<'_>>(COLORSPACE).unwrap_or_default();
@@ -736,50 +742,67 @@ impl<'a> Resources<'a> {
         let shadings = resources.get::<Dict<'_>>(SHADING).unwrap_or_default();
         let properties = resources.get::<Dict<'_>>(PROPERTIES).unwrap_or_default();
 
-        // PdfCraft patch: generic child resources retain the page origin.
-        let page_properties = parent.as_ref().map_or_else(|| properties.clone(), |parent| parent.page_properties.clone());
-        let parent = parent.map(Box::new);
-
-        Self { parent, ext_g_states, fonts, color_spaces, properties, page_properties, x_objects, patterns, shadings, ctx: ctx.clone() }
+        Self { parent, page: None, lent: false, ext_g_states, fonts, color_spaces, properties, x_objects, patterns, shadings, ctx: ctx.clone() }
     }
 
-    fn get_resource<T: ObjectLike<'a>>(&self, name: &Name<'_>, dict: &Dict<'a>) -> Option<T> {
-        dict.get::<T>(name.deref())
+    /// What `name` is in the dictionary `of` picks: the first that has it says what it is, be that of the wrong type.
+    fn find<T: ObjectLike<'a>>(&self, name: &Name<'_>, of: fn(&Self) -> &Dict<'a>) -> Option<T> {
+        let mut at = self;
+        loop {
+            if let Some(found) = of(at).get::<T>(name.deref()) {
+                return Some(found);
+            }
+            at = at.parent.as_deref().filter(|_| !of(at).has(name.deref()))?;
+        }
     }
 
-    /// Get the parent in the resource, chain, if available.
+    /// Where names these lack are looked up next, if anywhere.
     pub fn parent(&self) -> Option<&Self> {
         self.parent.as_deref()
     }
 
-    /// Get an external graphics state by name.
-    pub fn get_ext_g_state(&self, name: &Name<'_>) -> Option<Dict<'a>> {
-        self.get_resource::<Dict<'_>>(name, &self.ext_g_states).or_else(|| self.parent.as_ref().and_then(|p| p.get_ext_g_state(name)))
+    /// Those of the page, when these are what something drawn on it draws with.
+    pub fn page(&self) -> Option<&Self> {
+        self.page.as_deref()
     }
 
-    /// Get a color space by name.
+    /// Get an external graphics state by name.
+    pub fn get_ext_g_state(&self, name: &Name<'_>) -> Option<Dict<'a>> {
+        self.find(name, |r| &r.ext_g_states)
+    }
+
+    /// Get a color space by name. One that stands in for a device color space applies to what is drawn with the dictionary it
+    /// is in, and is no name that content uses, so it is not looked up any further.
     pub fn get_color_space(&self, name: &Name<'_>) -> Option<Object<'a>> {
-        self.get_resource::<Object<'_>>(name, &self.color_spaces).or_else(|| self.parent.as_ref().and_then(|p| p.get_color_space(name)))
+        if matches!(name.deref(), DEFAULT_GRAY | DEFAULT_RGB | DEFAULT_CMYK) {
+            return self.color_spaces.get(name.deref());
+        }
+        self.find(name, |r| &r.color_spaces)
     }
 
     /// Get a font by name.
     pub fn get_font(&self, name: &Name<'_>) -> Option<Dict<'a>> {
-        self.get_resource::<Dict<'_>>(name, &self.fonts).or_else(|| self.parent.as_ref().and_then(|p| p.get_font(name)))
+        self.find(name, |r| &r.fonts)
     }
 
     /// Get a pattern by name.
     pub fn get_pattern(&self, name: &Name<'_>) -> Option<Object<'a>> {
-        self.get_resource::<Object<'_>>(name, &self.patterns).or_else(|| self.parent.as_ref().and_then(|p| p.get_pattern(name)))
+        self.find(name, |r| &r.patterns)
     }
 
     /// Get an x object by name.
     pub fn get_x_object(&self, name: &Name<'_>) -> Option<Stream<'a>> {
-        self.get_resource::<Stream<'_>>(name, &self.x_objects).or_else(|| self.parent.as_ref().and_then(|p| p.get_x_object(name)))
+        self.find(name, |r| &r.x_objects)
     }
 
     /// Get a shading by name.
     pub fn get_shading(&self, name: &Name<'_>) -> Option<Object<'a>> {
-        self.get_resource::<Object<'_>>(name, &self.shadings).or_else(|| self.parent.as_ref().and_then(|p| p.get_shading(name)))
+        self.find(name, |r| &r.shadings)
+    }
+
+    /// The dictionary that says what the property list `name` is.
+    pub fn properties_with(&self, name: &Name<'_>) -> &Dict<'a> {
+        self.page.as_deref().filter(|_| self.lent).map(|page| &page.properties).filter(|page| page.has(name.deref())).unwrap_or(&self.properties)
     }
 }
 

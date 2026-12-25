@@ -802,7 +802,7 @@ fn settle_xfa(
     Ok(Some(EditNotice::XfaRemoved { lost: halopdf_forms::xfa_only_values(prev) }))
 }
 
-/// What `edit`, taking `prev` to `next`, wants said: never silent (app-agents.md rule 13).
+/// What `edit`, taking `prev` to `next`, wants said: never silent (AGENTS.md rule 7).
 fn edit_notices(edit: &Edit, prev: &halopdf_cos::Document, next: &halopdf_cos::Document) -> Vec<EditNotice> {
     // What it drew with `?` (a value or comment text its font can't draw, stored as typed).
     let mut notices: Vec<EditNotice> = if matches!(scope_of(edit), Scope::Form | Scope::Comments | Scope::Full) {

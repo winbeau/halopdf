@@ -47,7 +47,7 @@ pub fn run(args: &[String]) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
 
-    // Fonts: only the pinned, openly licensed files listed in ATTRIBUTION.toml (clean-room.md and licences.md).
+    // Fonts: only the pinned, openly licensed files listed in ATTRIBUTION.toml (docs/development.md "字体和素材的来源").
     let manifest = crate::assets::load(&root)?;
     let fonts = root.join("target/demo-fonts");
     crate::assets::all_of_kind(&manifest, &fonts, "font", fetch, "cargo xtask demo-pdf")?;
@@ -76,7 +76,7 @@ pub fn run(args: &[String]) -> Result<()> {
     doc.compress();
     let foreign = foreign_fonts(&doc);
     if !foreign.is_empty() {
-        bail!("the PDF embeds fonts that are not in ATTRIBUTION.toml (Chrome fell back to system fonts; AGENTS.md §1): {}", foreign.join(", "));
+        bail!("the PDF embeds fonts that are not in ATTRIBUTION.toml (Chrome fell back to system fonts; AGENTS.md rule 4): {}", foreign.join(", "));
     }
     doc.save(&out).with_context(|| format!("writing {}", out.display()))?;
 

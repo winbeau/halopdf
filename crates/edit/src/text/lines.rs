@@ -835,15 +835,25 @@ pub const MAX_FORM_VISITS: usize = 50_000;
 pub(crate) struct FormBudget {
     visits: usize,
     decode: DecodeBudget,
+    /// The page's resources.
+    page: Dict,
+    /// What the forms with resources of their own lend to those without (`halopdf_model::resources::lent`), worked out once.
+    lent: HashMap<halopdf_cos::ObjRef, Option<Arc<Object>>>,
     /// A form was left unread because it nests deeper than [`MAX_FORM_DEPTH`], comes past
     /// [`MAX_FORM_VISITS`] or past the decode budget: what it draws is missing from the walk.
     pub(crate) truncated: bool,
 }
 
 impl FormBudget {
-    /// The walk of a page's forms, spending what `decode` has left after the page's content.
-    pub(crate) fn new(decode: DecodeBudget) -> Self {
-        Self { visits: 0, decode, truncated: false }
+    /// The walk of the forms of a page with the resources `page`, spending what `decode` has left after its content.
+    pub(crate) fn new(decode: DecodeBudget, page: &Dict) -> Self {
+        Self { visits: 0, decode, page: page.clone(), lent: HashMap::new(), truncated: false }
+    }
+
+    /// What a form without resources is read with, drawn by the form `caller` with `resources`. `None` when that is all it has.
+    fn lent(&mut self, doc: &Document, caller: halopdf_cos::ObjRef, resources: &Dict) -> Option<Arc<Object>> {
+        let page = &self.page;
+        self.lent.entry(caller).or_insert_with(|| halopdf_model::resources::lent(doc, resources, page).map(|all| Arc::new(Object::Dict(all)))).clone()
     }
 }
 
@@ -854,7 +864,7 @@ pub(crate) struct FormCall {
     pub(crate) obj: Option<halopdf_cos::ObjRef>,
     pub(crate) data: Vec<u8>,
     /// The form, and its `/Resources` when they are an object of their own, which is what
-    /// [`FormCall::resources`] reads.
+    /// [`FormCall::resources`] reads. Without any, what the form that draws it lends it.
     form: Arc<Object>,
     own: Option<Arc<Object>>,
     pub(crate) ctm: Matrix,
@@ -927,7 +937,10 @@ pub(crate) fn form_call(
         let v: Vec<f64> = a.iter().filter_map(|x| doc.resolve(x).as_f64()).collect();
         <[f64; 6]>::try_from(v).ok().filter(|v| v.iter().all(|x| x.is_finite()))
     });
-    let own = s.dict.get(b"Resources").filter(|r| matches!(r, Object::Ref(_))).map(|r| doc.resolve(r));
+    let own = match halopdf_model::resources::entry(doc, &s.dict) {
+        Some(own) => Some(own).filter(|r| matches!(r, Object::Ref(_))).map(|r| doc.resolve(r)),
+        None => path.last().and_then(|caller| budget.lent(doc, *caller, resources)),
+    };
     // Four finite numbers, or no bound at all: a member that isn't one makes the box unknown, and
     // reading the numbers around it would invent a clip.
     let bbox = s.dict.get(b"BBox").map(|b| doc.resolve(b)).and_then(|b| {
@@ -1039,7 +1052,7 @@ pub(super) fn reading_lines(doc: &Document, page: usize) -> Result<(Vec<TextLine
     let res = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     let mut decode = DecodeBudget::page();
     let streams = content_streams_within(doc, &p.dict, &mut decode)?;
-    let mut w = Walk { doc, lines: Vec::new(), next_stream: streams.len(), path: Vec::new(), budget: FormBudget::new(decode) };
+    let mut w = Walk { doc, lines: Vec::new(), next_stream: streams.len(), path: Vec::new(), budget: FormBudget::new(decode, &res) };
     let mut carry = Carry::new();
     // Read the page's streams as the one stream they are, in one pass, as rendering and editing
     // do: a comment, an operator's operands or a marked-content sequence (its /ActualText too)

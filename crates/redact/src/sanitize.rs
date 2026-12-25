@@ -675,6 +675,10 @@ fn content_pass(doc: &mut Document, text: bool, layers: bool, write: bool) -> Re
     }
     #[cfg(test)]
     CONTENT_PASSES.with(|n| n.set(n.get() + 1));
+    if let Err(error) = halopdf_content::settle(doc, None) {
+        // As for content that can't be read below: counted, so that the removal runs and refuses.
+        return if write { Err(error.into()) } else { Ok((1, std::collections::HashSet::new())) };
+    }
     let mut total = 0;
     let mut retained_off_layers = std::collections::HashSet::new();
     // The original image and form XObjects the rewrite drops or replaces, on any page.
@@ -772,7 +776,7 @@ fn content_pass(doc: &mut Document, text: bool, layers: bool, write: bool) -> Re
             crate::type3::prune_type3_from_resources(doc, &mut budget, &mut res, &page_content, Some(&page.dict)).map_err(|e| e.on_page(pi + 1))?;
             doc.update_dict(page.obj, |d| {
                 d.set(b"Contents".to_vec(), Object::Array(new_list));
-                d.set(b"Resources".to_vec(), Object::Dict(res));
+                d.set(b"Resources".to_vec(), crate::interp::left_with(res));
             })?;
             // Tags must not describe or point at what the page no longer shows.
             let (changed_ids, empty_ids) = crate::tags::touched(
