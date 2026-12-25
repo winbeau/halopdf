@@ -44,6 +44,12 @@ impl Drop for Note {
     }
 }
 
+/// Runs `write`, which writes the file `target`, with a note in `notes` of its folder until it is done.
+pub(crate) fn noted<T>(notes: Option<&Path>, target: &Path, write: impl FnOnce() -> T) -> T {
+    let _note = notes.map(|notes| Note::new(notes, target));
+    write()
+}
+
 /// The file service `files`, with a note in `notes` of each folder while it writes there.
 pub(crate) struct NotedFiles<F> {
     pub(crate) files: F,
@@ -52,8 +58,7 @@ pub(crate) struct NotedFiles<F> {
 
 impl<F: Files> Files for NotedFiles<F> {
     fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
-        let _note = self.notes.as_deref().map(|notes| Note::new(notes, path));
-        self.files.write(path, bytes)
+        noted(self.notes.as_deref(), path, || self.files.write(path, bytes))
     }
 
     fn pick(&self, request: PickRequest) -> PickId {
@@ -159,10 +164,12 @@ mod tests {
         assert!(files.write(&dir.join("missing/new.pdf"), b"%PDF-1.7").is_err());
         assert_eq!(std::fs::read(&target).unwrap(), b"%PDF-1.7");
         assert_eq!(names(&notes), [""; 0], "written or refused, no note is left");
-        let note = Note::new(&notes, &target);
-        assert_eq!(std::fs::read_to_string(note.0.as_ref().unwrap()).unwrap(), dir.to_str().unwrap());
-        assert!(names(&notes).iter().all(|name| is_note(name)));
-        drop(note);
+        noted(Some(&notes), &target, || {
+            let [note] = names(&notes).try_into().unwrap();
+            assert!(is_note(&note));
+            assert_eq!(std::fs::read_to_string(notes.join(note)).unwrap(), dir.to_str().unwrap());
+        });
+        assert_eq!(names(&notes), [""; 0]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

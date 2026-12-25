@@ -25,19 +25,26 @@ pub struct RecentCheck {
     checks: JobQueue<String, bool>,
     /// Paths opened while a check was pending: the file is there now, whatever the job found.
     opened: Vec<String>,
-    /// The notes of folders that were being written to ([`super::unfinished`]), looked at on the next frame.
+    /// The notes of folders that are being written to ([`super::unfinished`]).
     notes: Option<PathBuf>,
+    /// They are looked at on the next frame, for what earlier runs left.
+    unread: bool,
 }
 
 impl RecentCheck {
     /// A check whose jobs run on `checks`.
     pub(crate) fn new(checks: JobQueue<String, bool>) -> Self {
-        Self { unchecked: Vec::new(), checks, opened: Vec::new(), notes: None }
+        Self { unchecked: Vec::new(), checks, opened: Vec::new(), notes: None, unread: false }
     }
 
     /// The same, looking also into the folders that `notes` holds a note of.
     pub(crate) fn noted_in(self, notes: Option<PathBuf>) -> Self {
-        Self { notes, ..self }
+        Self { unread: notes.is_some(), notes, ..self }
+    }
+
+    /// Runs `write`, which writes the file `target` itself instead of through the file service, with a note of its folder.
+    pub(crate) fn noting<T>(&self, target: &Path, write: impl FnOnce() -> T) -> T {
+        super::unfinished::noted(self.notes.as_deref(), target, write)
     }
 
     /// Runs the jobs that wait, for a test.
@@ -109,7 +116,9 @@ impl HaloPdfApp {
     /// far (called each frame).
     pub(crate) fn check_restored_recent(&mut self) {
         let paths = std::mem::take(&mut self.recent_check.unchecked);
-        if let Some(notes) = self.recent_check.notes.take() {
+        if std::mem::take(&mut self.recent_check.unread)
+            && let Some(notes) = self.recent_check.notes.clone()
+        {
             self.recent_check.checks.submit(notes.to_string_lossy().into_owned(), Priority::BACKGROUND, move |_| {
                 super::unfinished::clear(&notes);
                 false
