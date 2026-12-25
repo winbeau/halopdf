@@ -1,6 +1,6 @@
 # 打包
 
-只有 Apple 芯片的 Mac 这一条路在本机走通过，最近一次是 2026-12-25 的 `trial.20`。
+只有 Apple 芯片的 Mac 这一条路在本机走通过，最近一次是 2026-12-25 的 `trial.22`。
 没有自动发布流程，也没有更新服务：打好的程序自己复制过去。
 
 ## 打一个自己用的版本
@@ -13,7 +13,7 @@ HALO_NOW=1 HALOPDF_BUILD_LABEL=trial.19 docs/refactor/tools/quiet.py \
   bash -c 'bash packaging/macos/package.sh --arch aarch64'
 ```
 
-从头编译约 16 分钟，要 10 GB 以上空闲磁盘。`quiet.py` 会设好翻译、字体、模型的位置。不经过它时，要自己设这两个，
+从头编译 16 到 31 分钟，看用几个作业；编译时要占约 11 GB，先留出 20 GB 空闲磁盘。`quiet.py` 会设好翻译、字体、模型的位置。不经过它时，要自己设这两个，
 少了第一个界面是英文，少了第二个包里没有字体的许可证：
 
 ```bash
