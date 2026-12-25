@@ -5721,7 +5721,6 @@ fn alt_arrows_navigate_instead_of_nudging_a_selected_image() {
 
 /// A paragraph's edge and an open paragraph's frame are caught a few pixels either side of
 /// their hairline, and the cursor shows exactly where a press takes hold (#2203).
-#[ignore = "known gap of the egui-to-craft port: see docs/refactor/backlog.md"]
 #[test]
 fn paragraph_edges_and_frames_are_caught_without_aiming_for_the_hairline() {
     let start = |h: &mut Harness<'static, HaloPdfApp>| {
@@ -5739,9 +5738,15 @@ fn paragraph_edges_and_frames_are_caught_without_aiming_for_the_hairline() {
         .expand(2.0);
         (id, bx)
     };
-    // A closed paragraph's right edge, a pixel over the last letter and 7 px outside: the rewrap arrow, and a
+    // A pixel over the last letter is text, so that a drag from there selects it (`the_edges_of_the_letters_are_text`).
+    let mut h = harness(1, |_| {});
+    let (_, bx) = start(&mut h);
+    h.hover_at(egui::pos2(bx.right() - 3.0, bx.center().y));
+    h.run_steps(2);
+    assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::Text, "over the last letter");
+    // A closed paragraph's right edge, just beside the last letter and 7 px outside: the rewrap arrow, and a
     // drag from there changes the width rather than moving the box.
-    for dx in [-3.0f32, 7.0] {
+    for dx in [-1.0f32, 7.0] {
         let mut h = harness(1, |_| {});
         let (id, bx) = start(&mut h);
         let p = egui::pos2(bx.right() + dx, bx.center().y);

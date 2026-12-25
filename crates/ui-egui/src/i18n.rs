@@ -751,6 +751,12 @@ pub(crate) fn document_warning(text: &str) -> String {
     TEMPLATES.into_iter().find_map(filled).unwrap_or_else(|| t(text).to_owned())
 }
 
+/// Whether `text`, a warning of the renderer's, only counts objects that can't be read.
+pub(crate) fn counts_unread(text: &str) -> bool {
+    text.starts_with("One object of the file could not be read;")
+        || text.ends_with(" objects of the file could not be read; what they hold is not listed.")
+}
+
 /// Why a file can't be opened, in the current language. What is wrong with one that is no readable PDF is a wording of
 /// the renderer's, looked up as the engine's are.
 pub(crate) fn open_error(error: &halopdf_render::OpenError) -> String {

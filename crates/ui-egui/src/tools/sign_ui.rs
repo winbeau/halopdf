@@ -500,7 +500,8 @@ impl HaloPdfApp {
 
     /// Writes the `signed` document to `path`, and shows it.
     fn save_signed(&mut self, signed: Arc<Vec<u8>>, signing: Signing, path: &Path) -> Result<(), String> {
-        halopdf_atomic::atomic_write(path, signed.as_slice()).map_err(|e| format!("Could not save: {e}"))?;
+        // Noted like a save through the file service, so that what is left of one cut short goes at the next start.
+        self.recent_check.noting(path, || halopdf_atomic::atomic_write(path, signed.as_slice())).map_err(|e| format!("Could not save: {e}"))?;
         // Our own write is not a change on disk to reload (#431).
         self.watch.known_now(signing.doc, path);
         self.session.mark_signed(signing.doc, signed, Some(path.to_string_lossy().into_owned())).map_err(|e| e.to_string())?;
@@ -1096,9 +1097,14 @@ mod tests {
         sign_draft.step = SignStep::SignAs;
         sign_draft.password = "secret12".into();
         import_app.sign_draft = Some(sign_draft);
+        let notes = dir.join("Unfinished saves");
+        let options = halopdf_host::queue::QueueOptions { lanes: 0, ..Default::default() };
+        let queue = halopdf_host::queue::JobQueue::new(std::sync::Arc::new(halopdf_host::ManualJobs::new()), halopdf_host::Wake::none(), options);
+        import_app.recent_check = crate::persist::recent_check::RecentCheck::new(queue).noted_in(Some(notes.clone()));
         assert_eq!(import_app.finish_signing(&egui::Context::default()), Ok(()));
         import_app.process_picks(&egui::Context::default());
         assert!(out_pdf.exists());
+        assert_eq!(std::fs::read_dir(&notes).expect("the folder was noted while it was written to").count(), 0, "and not after");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

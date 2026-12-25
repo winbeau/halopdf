@@ -10,19 +10,19 @@ use halopdf_behavior::{CancelReason, Cursor, CursorIcon, IconId, PressState, key
 use halopdf_engine::{BorderShape, Edit, FillMark, NewAnnotation, Rgb, Shape, Style};
 use halopdf_keymap::CommandRef;
 use halopdf_render::{DocInfo, PageInfo};
-use halopdf_review::ui::signature::{SignatureSettings, paint_signature};
+use halopdf_review::ui::signature::SignatureSettings;
 use halopdf_review::{SavedSignature, SignatureImage as SavedImage};
 use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
 use halopdf_ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, Sizing};
 use halopdf_ui::list::ThumbAspect;
 use halopdf_ui::primitives::Draw;
-use halopdf_ui::style::DataColor;
 use halopdf_ui::tile_grid::{Tile, TileActionPlace, TileGrid, TilePartEvent};
 
 use crate::canvas::PageXform;
 use crate::canvas::page_tools::PageToolCx;
 
 pub(crate) mod scan;
+pub(crate) mod shown;
 pub mod type_box;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -615,7 +615,7 @@ pub(crate) fn signature_entries(ui: &mut egui::Ui, app: &mut crate::HaloPdfApp) 
             let saved = slot.saved;
             Tile::new(ctx_less_label("Use {what}", slot.what))
                 .thumb(ThumbAspect::new(3, 1), move |cx, rect| {
-                    cx.with_draw(|draw| paint_signature(cx.painter.ctx(), draw, rect, saved, DataColor::new(cx.ink())));
+                    cx.with_draw(|draw| shown::paint_saved(cx.painter.ctx(), draw, rect, saved, cx.ink()));
                 })
                 .action_named(IconId::new("pencil"), CommandRef::new(slot.change_id), ctx_less_label("Change {what}", slot.what))
                 .action_named(IconId::new("close"), CommandRef::new(slot.remove_id), ctx_less_label("Remove saved {what}", slot.what))

@@ -1,7 +1,9 @@
 # HaloPDF
 
-A desktop PDF editor: a Rust workspace with an egui app. The refactoring plan in `docs/refactor/` is the
-source for current work; read its `README.md` and `01-rules.md` before changing code.
+A desktop PDF editor: a Rust workspace with an egui app. How the code is built and what must not
+break is in `docs/architecture.md`; how to build and test in `docs/development.md`; what the interface has to be like
+in `docs/interface.md`; what is known to be missing in `docs/refactor/backlog.md`. Read the one that fits before
+changing code, and `docs/refactor/01-rules.md` when several agents work at once.
 
 ## Rules
 

@@ -121,8 +121,6 @@ bitflags::bitflags! {
         const VIEWPORTS = 1;
         /// Window commands (move, resize, minimize, maximize).
         const WINDOW_COMMANDS = 1 << 1;
-        /// Screen capture.
-        const SCREEN_CAPTURE = 1 << 4;
         /// A native menu bar.
         const NATIVE_MENU_BAR = 1 << 6;
         /// The OS resizes undecorated windows from their edges.
@@ -139,10 +137,9 @@ impl Caps {
         let base = Caps::VIEWPORTS.union(Caps::WINDOW_COMMANDS);
         match os {
             // AppKit moves a window smoothly; a window the app moves by its position jitters there.
-            Os::Mac => base.union(Caps::NATIVE_MENU_BAR).union(Caps::SCREEN_CAPTURE).union(Caps::OS_MOVES_TRACKED),
-            Os::Windows => base.union(Caps::OS_RESIZES_UNDECORATED).union(Caps::SCREEN_CAPTURE),
-            // X11 captures with `GetImage`, Wayland picks through the Screenshot portal.
-            Os::Linux => base.union(Caps::SCREEN_CAPTURE),
+            Os::Mac => base.union(Caps::NATIVE_MENU_BAR).union(Caps::OS_MOVES_TRACKED),
+            Os::Windows => base.union(Caps::OS_RESIZES_UNDECORATED),
+            Os::Linux => base,
         }
     }
 }

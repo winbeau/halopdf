@@ -374,9 +374,11 @@ impl<'a> Notice<'a> {
         self.layout != NoticeLayout::Centred
     }
 
-    /// The face of a centred notice's action `at`: the first is the primary button.
-    fn button(at: usize, label: Label) -> Button<'static> {
-        Button::new(label).variant(if at == 0 { Variant::PRIMARY } else { Variant::SECONDARY })
+    /// The face of the action `at` of a centred notice, whose first is the primary button, or of a bar: over what the user
+    /// works on only a [default](NoticeAction::default_action) stands out.
+    fn button(&self, at: usize, label: Label) -> Button<'static> {
+        let first = if self.layout == NoticeLayout::Bar { self.actions.get(at).is_some_and(|action| action.default) } else { at == 0 };
+        Button::new(label).variant(if first { Variant::PRIMARY } else { Variant::SECONDARY })
     }
 
     /// The face of an inline or card notice's action.
@@ -390,7 +392,7 @@ impl<'a> Notice<'a> {
         if self.row() && self.layout != NoticeLayout::Bar {
             return labels.into_iter().map(|label| cx.face(Self::link(cx.style.message.role, label))).collect();
         }
-        let sizes: Vec<Vec2> = labels.into_iter().enumerate().map(|(at, label)| cx.face(Self::button(at, label))).collect();
+        let sizes: Vec<Vec2> = labels.into_iter().enumerate().map(|(at, label)| cx.face(self.button(at, label))).collect();
         if self.layout == NoticeLayout::Bar {
             return sizes;
         }
@@ -826,7 +828,7 @@ impl Component for Notice<'_> {
             if self.row() && self.layout != NoticeLayout::Bar {
                 ui.face(part, Self::link(cx.style.message.role, label));
             } else {
-                ui.face(part, Self::button(at, label));
+                ui.face(part, self.button(at, label));
             }
         }
         if placed.dismiss.is_some() {

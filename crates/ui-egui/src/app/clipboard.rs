@@ -437,13 +437,13 @@ impl HaloPdfApp {
         // So are a selection's pages not read yet (a selection across pages copied before every
         // page it covers has its text), rather than copying nothing.
         let waiting = v.selection_waits_for_text();
-        if (v.session.all_text && !v.pages_without_text().is_empty()) || waiting.is_some() {
+        if (v.all_text_active() && !v.pages_without_text().is_empty()) || waiting.is_some() {
             // Checked before any page is read: a document that refuses copying reads nothing.
             if !self.may_copy(id) {
                 return false;
             }
             let job = |v: &crate::DocView, doc: &halopdf_engine::Document| match waiting {
-                Some(span) if !v.session.all_text => DocumentCopyJob::of_selection(v, doc, span),
+                Some(span) if !v.all_text_active() => DocumentCopyJob::of_selection(v, doc, span),
                 _ => DocumentCopyJob::of(v, doc),
             };
             let Some(job) = self.views.get(i).and_then(|v| Some(job(v, self.session.get(id)?))) else { return false };

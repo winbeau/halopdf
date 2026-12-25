@@ -1,14 +1,16 @@
-Label = "Pages"
-Label = "2"
-Button "Close" [off]
-Button "Page tools" [off]
-Label = "Thumbnail size"
-Label = "100%"
-Button "Smaller thumbnails" [off]
-Slider "Thumbnail size"
-Button "Larger thumbnails" [off]
-Group "Pages"
-Button "Page 1" [off]
-Label = "1"
-Button "Page 2" [off]
-Label = "2"
+TabPanel "Page thumbnails"
+  Button "Close Page thumbnails"
+  Button "Panel Menu"
+  Label "Page thumbnails"
+  Button "Page thumbnails" [on]
+  Button "Bookmarks"
+  Button "Comments"
+  Button "Search"
+  Button "More panes"
+  Group "Thumbnail size"
+    Button "Smaller Thumbnails"
+    Button "Larger Thumbnails"
+    Slider "Thumbnail size" = "1.00"
+  ListBox "Pages"
+    ListItem "Page 1"
+    ListItem "Page 2"

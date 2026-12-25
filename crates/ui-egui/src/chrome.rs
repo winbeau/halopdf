@@ -15,7 +15,6 @@ pub(crate) mod quick_access;
 pub(crate) mod ribbon;
 mod status_bar;
 mod title;
-#[allow(dead_code)]
 pub(crate) mod view_rail;
 
 pub use ribbon::RibbonTabId;

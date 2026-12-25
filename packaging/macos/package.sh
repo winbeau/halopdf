@@ -134,6 +134,12 @@ cp "$ROOT/NOTICE" "$APP/Contents/Resources/NOTICE"
 # the website and Discord links the in-app About dialog has (#1287).
 cp "$HERE/Credits.rtf" "$APP/Contents/Resources/Credits.rtf"
 copy_docs "$APP/Contents/Resources"
+# The licences of the crates that are compiled in, which ask for their notice in every copy.
+licence_targets=()
+for t in "${TARGETS[@]}"; do licence_targets+=(--target "$t"); done
+(cd "$ROOT" && cargo xtask crate-licenses "$APP/Contents/Resources/THIRD-PARTY-LICENSES.txt" "${licence_targets[@]}")
+# And of Rust's own library, which the toolchain comes with a page for.
+cp "$(cd "$ROOT" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$APP/Contents/Resources/RUST-LIBRARY-COPYRIGHT.html"
 # OCR models: the app finds them at Contents/MacOS/../Resources/models. Before signing, so the
 # bundle's seal covers them.
 stage_models "$APP/Contents/Resources/models"

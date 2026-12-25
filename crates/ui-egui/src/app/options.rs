@@ -501,6 +501,7 @@ impl HaloPdfApp {
             "advanced" => self.open_properties(ctx, PropsTab::Advanced),
             "space-audit" => self.open_properties(ctx, PropsTab::SpaceAudit),
             "shortcuts" => self.open_shortcuts(ctx),
+            "guide" => self.open_guide(),
             "split" => self.open_split(ctx, false),
             "protect" => self.open_protect(),
             "page-boxes" => self.open_page_boxes(ctx, false),

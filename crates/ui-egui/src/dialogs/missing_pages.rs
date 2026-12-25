@@ -148,7 +148,7 @@ fn told(missing: &PagesMissing) -> String {
 }
 
 /// What is said of things that no page shows as missing.
-fn rest_told(rest: &[UnreadRest]) -> Vec<String> {
+pub(crate) fn rest_told(rest: &[UnreadRest]) -> Vec<String> {
     let (mut told, mut parts) = (Vec::new(), Vec::new());
     for UnreadRest { kind, pages } in rest {
         let name = match kind {

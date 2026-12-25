@@ -117,6 +117,10 @@ impl CommentView {
     }
 }
 
+/// A comment that a reply is being written to: its page, its name (its place on the page when it has none) and its author,
+/// which stay as comments before it come and go.
+pub(crate) type ReplyTo = (usize, String, Option<String>);
+
 /// Per-document commenting state. The selection lives on [`Self::tool`] (`tool.selected`), the one store.
 #[derive(Default)]
 pub struct CommentView {
@@ -144,6 +148,10 @@ pub struct CommentView {
     pub composer: Option<Composer>,
     /// The Comments panel's own state: search, sort, filter, folded pages, inline edit and drafts.
     pub panel: CommentsPanelState,
+    /// The comment the panel's reply box answers, and the replies begun under other comments, which are there again when
+    /// their card is selected.
+    pub(crate) replying_to: Option<ReplyTo>,
+    pub(crate) reply_drafts: HashMap<ReplyTo, String>,
     /// What is typed or being dragged in each open pop-up window, by the comment's (page, index).
     pub popup_drafts: HashMap<(usize, usize), NoteDrafts>,
     /// Stable per-window id for each entry in [`Self::popup_drafts`], so a pop-up's unsaved text
@@ -170,6 +178,9 @@ pub struct CommentView {
     /// The annotation tool took the open press (it did not answer `Ignored`): the drag, release and cancel are its,
     /// not the text selection's.
     pub(crate) tool_pressed: bool,
+    /// The text markup under a press that no part of the page took, until it is a click or a drag: a finger or a pen comes
+    /// down on it without having been over it, and only what the pointer is over has a part.
+    pub(crate) markup_pressed: Option<halopdf_review::AnnotationId>,
     /// Snapshot of `(page, index)` comment slot identity from the last `DocInfo`, used to detect
     /// when an edit removes or shifts `/Annots` entries under an active selection or editor.
     pub(crate) slots: std::collections::HashMap<(usize, usize), CommentSlot>,

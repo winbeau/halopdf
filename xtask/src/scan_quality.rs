@@ -7,7 +7,7 @@
 //!
 //! Matching a typeface and copying letters go by pixels, so run this before and after a change to the
 //! renderer, to image decoding or scaling, or to `crates/engine/src/scan_text`. The numbers it holds
-//! the results against are in [`SAMPLES`] and [`PAIRS`], and in docs/refactor/15-scan-editing.md.
+//! the results against are in [`SAMPLES`] and [`PAIRS`], and in docs/scan-editing.md.
 //!
 //! The samples of [`SAMPLES`] are set in fonts macOS comes with, because they are about text whose
 //! typeface is installed. Those of [`PAIRS`] use fonts a Mac doesn't have; ATTRIBUTION.toml

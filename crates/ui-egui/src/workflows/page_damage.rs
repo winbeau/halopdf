@@ -1,7 +1,7 @@
 //! Pages whose content the file holds only in part. Each document is looked through once, in the background after it
 //! opens, and what is found is told above its pages: the page view draws what it can, and nothing on it says that
-//! something is missing. Whole pages, pictures and annotations that can't be read are told of too, and form fields that
-//! only a script would bring up to date. The same record answers for the pages about to be printed or cut.
+//! something is missing. Whole pages, pictures and annotations that can't be read are told of too, what no page shows as
+//! missing, such as bookmarks and attached files, and form fields that only a script would bring up to date. The same record answers for the pages about to be printed or cut.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -9,6 +9,7 @@ use halopdf_engine::{DamageReport, DamagedPage, DocId, LostAnnotations, MissingP
 use halopdf_host::queue::Priority;
 
 use crate::HaloPdfApp;
+use crate::dialogs::missing_pages::rest_told;
 
 /// Most pages the notice names.
 const NAMED: usize = 5;
@@ -40,15 +41,21 @@ impl DamagedPages {
         (!pages.is_empty()).then(|| numbers(&pages))
     }
 
+    /// Whether it names what can't be read and no page shows as missing, such as bookmarks.
+    pub(crate) fn names_rest(&self) -> bool {
+        !self.report.rest.is_empty()
+    }
+
     /// What the notice says: a sentence each for the damaged pages, the missing ones, each kind of thing the pages draw
-    /// with, and the annotations.
+    /// with, and the annotations, and what no page shows as missing as the question before a save names it.
     pub(crate) fn message(&self) -> String {
-        let DamageReport { pages, missing, annotations, parts, deleted_may_show, uncalculated } = &self.report;
+        let DamageReport { pages, missing, annotations, parts, rest, deleted_may_show, uncalculated } = &self.report;
         let mut told = Vec::new();
         told.extend((!pages.is_empty()).then(|| pages_told(pages)));
         told.extend((!missing.is_empty()).then(|| gaps_told(missing)));
         told.extend(parts_told(parts));
         told.extend((!annotations.is_empty()).then(|| annotations_told(annotations)));
+        told.extend(rest_told(rest));
         let rebuilt = tl!(
             "This file is damaged and was reconstructed. The last changes made to it may be missing, and something deleted from it may show again."
         );

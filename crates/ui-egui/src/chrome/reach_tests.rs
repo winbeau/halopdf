@@ -29,6 +29,8 @@ const REPLACED: &[(&str, &[&str])] = &[
     ("button Excel", &["button Excel\nto PDF"]),
     ("button PPT", &["button PPT\nto PDF"]),
     ("button Stamp", &["comment.stamp"]),
+    // The page on the web that it opened isn't there. The program has its guide in it.
+    ("help.github", &["help.guide"]),
 ];
 const PDF: &[u8] = include_bytes!("../../tests/data/form.pdf");
 

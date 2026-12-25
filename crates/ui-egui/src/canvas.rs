@@ -240,13 +240,9 @@ pub struct DocView {
     page_sizes: Vec<(f32, f32)>,
     /// Pages that Edit already tried to turn into editable text (once each, so Undo sticks).
     pub(crate) auto_ocr_tried: std::collections::HashSet<usize>,
-    /// Pages Edit looked at and found not to be a scan, with the document's edit generation then:
-    /// they are looked at again only after the document changes (an image added, say).
+    /// Pages Edit looked at and found not to be a scan, or to be one that no engine could read, with the document's edit
+    /// generation then: they are looked at again only after the document changes (an image added, say).
     pub(crate) auto_ocr_skipped: std::collections::HashMap<usize, u64>,
-    /// Scans Edit found while no engine could read them, with the document's edit generation
-    /// then: they wait for one, and are
-    /// read once the models are in (see `HaloPdfApp::ocr_models_loaded`) or the document changes.
-    pub(crate) auto_ocr_awaiting_models: std::collections::HashMap<usize, u64>,
     /// Pages selected in the organize grid or the Pages panel (0-based). Empty means "the current page".
     pub selected: Selection<usize>,
     /// A non-edit action requested by the organize toolbar, handled by the app.
@@ -716,7 +712,6 @@ impl DocView {
             page_sizes: info.pages.iter().map(|p| (p.width, p.height)).collect(),
             auto_ocr_tried: Default::default(),
             auto_ocr_skipped: Default::default(),
-            auto_ocr_awaiting_models: Default::default(),
             selected: Selection::new(Vec::new(), None, None),
             pending_action: None,
             insert_at: None,
@@ -1011,6 +1006,8 @@ struct PageBodyCx<'a> {
     status_bar: bool,
     shown_boxes: &'a [[Option<[f64; 4]>; 3]],
     find_marks: &'a [TextMark],
+    /// The pages scroll continuously, where Select All takes the whole document's text.
+    continuous: bool,
     table_preview: Option<&'a crate::field_table_ui::Preview>,
 }
 
@@ -1446,6 +1443,13 @@ fn page_before(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallb
         let mut tool = page_tool(cx.chosen, tool_cx, session, &mut bench, &mut fill, &mut area_mark, &pass.press);
         let reply = ToolHost::new().momentary(momentary).run(ui, pass, &mut tool);
         let mut finish = tool.finish();
+        // A click on text markup that had no part, as the pointer was not over it before: it is the comment's all the same.
+        if pass.press.phase.is_click()
+            && let Some((page, index)) = session.comments.markup_pressed.take().map(comments::key_of)
+        {
+            let press = page_parts::PagePress { owner: Owner::Comment { index }, page, phase: pass.press.phase, mods: pass.press.mods };
+            route_press(ui, session, &press, &parts, cx, body, out);
+        }
         // The comment gestures the run finished: each committed one is an engine edit, one undo step per drag.
         let map = comments::PageMap::new(cx.info, body.pages, cx.rotation, body.view);
         let now = ui.input(|i| i.time);
@@ -1661,7 +1665,9 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
     let texts = selection::DocTexts::new(&session.texts, &session.text_failed, cx.rotation, cx.sizes);
     let paints_selection = !page_tools::tool_selects_text(cx.tool, cx.preparing);
     let marks = TextMarks::new(body.pages, &texts, cx.find_marks);
-    let marks = match session.text.selection.filter(|_| paints_selection) {
+    // All of the document's text runs from its first glyph to past its last page: every page is taken whole.
+    let all = (session.all_text && cx.continuous).then(|| TextSelection::new(0, halopdf_pages::ui::TextSpan::run(0, cx.sizes.len(), 0)));
+    let marks = match all.or(session.text.selection.filter(|_| paints_selection)) {
         Some(selection) => marks.selection(selection),
         None => marks,
     };
@@ -1780,10 +1786,11 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     // PLAN: assumed `notices(view, doc, secured, repaired, lock_offer, banner, ui)`: pdf-canvas-w16 drops the tokens
     // argument and gives no other change.
     let bars_top = ui.available_rect_before_wrap().top();
+    let looking = app.page_checks.contains(&doc_id);
     let notice = notices(
         view,
         doc,
-        bars::NoticeFlags { show_form_field_reminder: app.show_form_field_reminder, secured, repaired, lock_offer },
+        bars::NoticeFlags { show_form_field_reminder: app.show_form_field_reminder, secured, repaired, lock_offer, looking },
         app.damaged_pages.get_mut(&doc_id),
         crate::sign_ui::banner(&doc.signatures),
         ui,
@@ -1855,6 +1862,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     }
     view.session.move_background.prepare(ui.ctx(), doc, &view.session.content, scale);
 
+    let continuous = view.view.continuous;
     let find_marks: Vec<TextMark> = view.find.as_ref().map(Find::marks).unwrap_or_default();
     let present_at = presenting.then_some(presenter::PresentAt {
         current: view.view.current,
@@ -1965,6 +1973,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         status_bar,
         shown_boxes: &shown_boxes,
         find_marks: &find_marks,
+        continuous,
         table_preview: table_preview.as_ref(),
     };
     let source =

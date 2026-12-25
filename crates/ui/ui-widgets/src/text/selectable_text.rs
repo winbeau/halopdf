@@ -79,7 +79,14 @@ impl Component for SelectableText {
     }
 
     fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
-        cx.layout(&self.run(cx.style.text.role)).size()
+        let run = self.run(cx.style.text.role);
+        if self.wrap != Wrap::Wrap || cx.room.is_some() {
+            return cx.layout(&run).size();
+        }
+        // Where no room is offered yet it is the column's: a long text is as high as its lines there, not one line that is
+        // cut when it shows.
+        let inset = cx.style.metrics.padding.start + cx.style.metrics.padding.end;
+        cx.layout_at(&run, cx.column_room().map_or(f32::INFINITY, |room| (room - inset).max(1.0))).size()
     }
 
     fn parts(&mut self, _: Rect, cx: &mut PartsCx<'_, Self>) {

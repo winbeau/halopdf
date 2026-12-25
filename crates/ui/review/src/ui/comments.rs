@@ -661,7 +661,11 @@ impl<H: Value> CommentsPanel<'_, H> {
                 }
                 CommentsHeader::Hosted => {
                     if state.search_open {
-                        TextField::search(words.search.clone(), Bind::bound(&mut state.search)).placeholder(words.search.clone()).show(ui);
+                        // As wide as the field for a new comment, which stands under it.
+                        TextField::search(words.search.clone(), Bind::bound(&mut state.search))
+                            .placeholder(words.search.clone())
+                            .sizing(Sizing::FillWidth)
+                            .show(ui);
                     }
                 }
             }

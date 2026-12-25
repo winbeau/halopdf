@@ -340,7 +340,7 @@ impl HaloPdfApp {
                     // Selected text, or a picked picture, which Copy takes in its original format.
                     !v.organize
                         && (self.is_preparing() && v.session.prepare.selected.is_some()
-                            || v.session.all_text
+                            || v.all_text_active()
                             || v.selection_waits_for_text().is_some()
                             || v.selected_text().is_some_and(|t| !t.is_empty())
                             || v.session.picked_image.is_some()
@@ -513,11 +513,6 @@ impl HaloPdfApp {
                     self.notify_tr("Security will be removed when you save");
                 }
             }
-            link if halopdf_engine::links::for_command(link).is_some() => {
-                if let Some(l) = halopdf_engine::links::for_command(link) {
-                    self.open_url(l.url);
-                }
-            }
             "app.preferences" => self.open_preferences(),
             "protect.remove_hidden" => self.open_remove_hidden(),
             "print.dialog" => self.open_print(),
@@ -535,6 +530,7 @@ impl HaloPdfApp {
             "create.images" => self.create_from_images_dialog(),
             "create.clipboard" => self.create_from_clipboard(),
             "optimize.reduce" => self.reduce_file_size(ctx),
+            "help.guide" => self.open_guide(),
             "help.shortcuts" => self.open_shortcuts(ctx),
             "help.about" => self.open_about(halopdf_ui::patterns::form_dialogs::AboutTab::default()),
             _ => return None,
@@ -786,6 +782,9 @@ impl HaloPdfApp {
                 }
                 self.comment_prefs.group_tool[tool.group()] = tool;
                 self.quick_tool = crate::QuickTool::Comment(tool);
+                if tool.markup().is_some() && active.and_then(|i| self.views.get(i)).is_some_and(crate::DocView::all_text_active) {
+                    self.notify_tr("The text of the whole document can't be marked at once. Drag over the text to mark.");
+                }
                 // A text selection made before picking a markup tool is marked right away, on
                 // every page it covers, in one undo step.
                 if let (Some(kind), Some(i)) = (tool.markup(), active)
@@ -1094,7 +1093,8 @@ impl HaloPdfApp {
                         crate::canvas::ToolMarks::Unreadable => {
                             self.notify_tr("Part of the selected text is on a page whose text could not be read, so nothing was marked for redaction. Mark that page with a box instead.");
                         }
-                        crate::canvas::ToolMarks::None if !in_hand => {
+                        // Nothing to say while the selected text waits for its pages.
+                        crate::canvas::ToolMarks::None if !in_hand && self.views[i].session.marks_waiting.is_none() => {
                             self.notify_tr("Drag over the text or the area to black out, then choose Apply");
                         }
                         crate::canvas::ToolMarks::None => {}

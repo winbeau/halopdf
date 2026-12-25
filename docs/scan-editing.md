@@ -1,6 +1,6 @@
 # 扫描页文字编辑
 
-让用户直接修改扫描件或图片 PDF 里的字，改完看不出改过。引擎部分已于 2026-12-22 从旧仓库搬入（P1，分支 `scan-edit`，来源是快照 `d9565f5b9`）。界面部分同日搬入（分支 `scan-ui`）。
+让用户直接修改扫描件或图片 PDF 里的字，改完看不出改过。2026-12-22 从 PdfCraft 的旧仓库搬来，来源是快照 `d9565f5b9`。
 
 ## 功能是什么
 
@@ -34,19 +34,6 @@
 
 界面用到的接口：`Document::scan_text_job(page, block)` 在后台读一段，得到 `ScanText`；`ScanText::compose(草稿)` 得到 `SetText`（补丁图、每个字的位置）。提交时照常用 `Edit::EditTextBlock`，引擎自己换成 `Edit::RedrawScannedText`，所以预览和保存的一致。`Document::draw_scan_draft` 用页面自己的渲染器画预览，缩放方式也一样，所以应用前后屏幕上不变。
 
-## 对各任务的影响
-
-| 任务 | 要注意什么 |
-|---|---|
-| F0 | `ocr`、`editing` 相关的界面测试是搬入后的防线，修好它们 |
-| F1 | `edit/run.rs`、`open.rs`、`document.rs`、`session/editing.rs` 也被这个功能改过。删 XFA、JS 时只做删除，不顺手重排 |
-| T2 | 换渲染库会改变像素，字体匹配靠像素比对。换库前后各跑一次画质评测 |
-| W1、W2、W3 | `rten`、`rten-tensor`、`rten-imageproc` 和读取系统字体的代码不能当死代码删掉 |
-| W3 | 图像缩放、JPEG 解码换库后，同样要跑画质评测 |
-| S1 | 界面只通过 `ScanText`、`SetText` 使用它，已符合要求，保持这样 |
-| S2 | 搬入后独立成 `crates/scan-text`，不留在 `engine` 里。它只依赖页面图像、字体和认字结果 |
-| S4 | 每次修改 0.1 到 0.6 秒，要借字时 0.7 到 1.9 秒（dev 构建），是搬入时的参考值 |
-
 ## 画质评测
 
 `cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [--out 文件夹] [--fonts 文件夹] [--fetch]`
@@ -55,7 +42,7 @@
 
 - 任何一项比记录差 0.02 以上，或者诱饵行变了一个像素，命令就失败。
 - 只能在 macOS 上跑，因为 `borrowed` 以外的各组用系统自带的字体。`borrowed` 组用的 7 个 OFL 字体登记在 `ATTRIBUTION.toml`，只在本机用，不分发。命令只用本机已有的：默认在 `target/scan-fonts/`，或用 `--fonts` 指定文件夹。缺了会列出缺哪几个并失败；只有加 `--fetch` 才下载，下载后核对 SHA-256。
-- **T2 换渲染库、W3 换图像库、改动 `scan_text` 之前和之后各跑一次。** 换库后数值整体变了，先看图判断好坏，再决定改记录还是改代码。
+- **换渲染库或图像库、改动 `scan_text` 之前和之后各跑一次。** 换库后数值整体变了，先看图判断好坏，再决定改记录还是改代码。
 
 **电脑上有同款字体**（2026-12-22，dev 构建；时间是打开、改字、保存合计）
 

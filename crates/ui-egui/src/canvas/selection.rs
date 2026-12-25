@@ -299,9 +299,10 @@ impl PageSession {
         true
     }
 
-    /// Drops the selection, with the bar and the marks that waited on it.
+    /// Drops the selection, Select All of the document too, with the bar and the marks that waited on it.
     pub(crate) fn clear_selection(&mut self) {
         self.text.selection = None;
+        self.all_text = false;
         self.actions_dismissed = None;
         self.marks_waiting = None;
     }
@@ -454,7 +455,7 @@ impl DocView {
     /// the others, [`DocView::pages_without_text`]). A selection across pages has each page's
     /// part on a line of its own, as Select All of the document does.
     pub fn selected_text(&self) -> Option<String> {
-        if self.session.all_text {
+        if self.all_text_active() {
             return Some(self.whole_text(&HashMap::new())).filter(|x| !x.is_empty());
         }
         self.session.text.selection?.text(&self.doc_texts()).filter(|x| !x.is_empty())
@@ -466,7 +467,7 @@ impl DocView {
     /// selection across pages, whose formatted copy would hold one page of it: it copies plain
     /// text, every page's.
     pub(crate) fn selected_glyphs(&self) -> Option<(usize, Arc<PageText>, Vec<usize>)> {
-        if self.session.all_text {
+        if self.all_text_active() {
             return None;
         }
         let s = self.session.text.selection.filter(|s| s.pages().start() == s.pages().end())?;

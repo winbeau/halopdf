@@ -10,7 +10,7 @@ use halopdf_cos::{DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_full, w
 use halopdf_organize::{Held, held};
 use halopdf_render::{PageContents, content_weight};
 
-use crate::unread_parts::{self, Findings, PartKind, Survey, UnreadPart};
+use crate::unread_parts::{self, Findings, Lost, PartKind, Survey, UnreadPart};
 use crate::unread_rest::{self, UnreadRest};
 use crate::{Document, EditError};
 
@@ -245,12 +245,7 @@ fn unread_among(doc: &halopdf_cos::Document, taken: Taken<'_>) -> Option<PagesMi
         let survey = Survey::of(doc);
         let found = survey.findings();
         places.extend(unread_on(found.parts, &survey.annotations, on));
-        let mut left: HashSet<u32> = lost.iter().map(|lost| lost.obj.num).collect();
-        survey.objects().for_each(|num| {
-            left.remove(&num);
-        });
-        rest.extend(found.rest);
-        rest.extend(unread_rest::told(doc, left));
+        rest.extend(rest_of(doc, &survey, found.rest, &lost));
     }
     rest = unread_rest::joined(rest.into_iter());
     if taken != Taken::Everything {
@@ -261,6 +256,19 @@ fn unread_among(doc: &halopdf_cos::Document, taken: Taken<'_>) -> Option<PagesMi
     }
     let left_out = noted || gaps.iter().any(|gap| gap.left_out) || lost.iter().any(|lost| lost.left_out);
     Some(PagesMissing { source: None, places, rest, ordinary_save_keeps: !rewritten_in_full(doc) && !left_out })
+}
+
+/// What can't be read of `doc` and no page shows as missing: what `survey` has `found` of it on its way through the pages, and
+/// the `lost` objects that it didn't come by.
+fn rest_of(doc: &halopdf_cos::Document, survey: &Survey<'_>, mut found: Vec<UnreadRest>, lost: &[Lost]) -> Vec<UnreadRest> {
+    let mut left: HashSet<u32> = lost.iter().map(|lost| lost.obj.num).collect();
+    survey.objects().for_each(|num| {
+        left.remove(&num);
+    });
+    if !left.is_empty() {
+        found.extend(unread_rest::told(doc, left));
+    }
+    found
 }
 
 /// What was found on the pages that `on` picks, other pages not named.
@@ -315,6 +323,9 @@ pub struct DamageReport {
     /// Pictures and other parts of pages and annotations that can't be read, each once however many
     /// pages share it.
     pub parts: Vec<UnreadPart>,
+    /// What else can't be read, which no page shows as missing: bookmarks, attached files and the like, in the order of
+    /// [`crate::RestKind`].
+    pub rest: Vec<UnreadRest>,
     /// An update of the file, which may have deleted or replaced something, can't be read: its end is
     /// missing, or the index of the file's objects was rebuilt without it. That may show again.
     pub deleted_may_show: bool,
@@ -366,13 +377,15 @@ impl PageCheck {
     pub fn report(&self) -> DamageReport {
         let missing = halopdf_organize::gaps(&self.doc).iter().map(MissingPages::of).collect();
         let survey = Survey::with_broken(&self.doc);
-        let Findings { parts, broken, .. } = survey.findings();
+        let Findings { parts, broken, rest } = survey.findings();
+        let rest = rest_of(&self.doc, &survey, rest, &unread_parts::lost(&self.doc));
         let lacking: HashSet<usize> = parts.iter().flat_map(|part| part.pages.iter().copied()).collect();
         DamageReport {
             pages: with_partial(self.among(|_| true, &lacking), broken),
             missing,
             annotations: survey.annotations,
             parts,
+            rest: unread_rest::joined(unread_rest::noted(&self.doc).into_iter().chain(rest)),
             deleted_may_show: self.deleted_may_show,
             uncalculated: halopdf_forms::uncalculated_fields(&self.doc),
         }

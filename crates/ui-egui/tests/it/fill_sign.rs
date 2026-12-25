@@ -980,6 +980,40 @@ fn saved_signature_cards_remove_and_add_without_changing_the_document() {
     assert_eq!(format!("{:?}", h.state().session.get(h.state().views[0].id).unwrap().info.annotations), original);
 }
 
+/// The card of a typed signature shows the outlines that the page gets. The interface's own letters stand Chinese upright,
+/// which leans on the page.
+#[test]
+fn a_typed_signatures_card_shows_what_the_page_gets() {
+    for text in ["Ada Lovelace", "\u{5f20}\u{4e09}"] {
+        if halopdf_engine::script_missing(text).is_some() {
+            eprintln!("skipping {text}: built without craft-fonts (set CRAFT_FONTS_DIR)");
+            continue;
+        }
+        let mut h = harness();
+        h.state_mut().signature = Some(SavedSig::Typed(text.into()));
+        h.state_mut().left = halopdf_ui_egui::LeftPanel::Tool("fill_sign");
+        h.state_mut().set_left_open(true);
+        h.run_steps(3);
+        let card = h.get_by_label("Use signature").rect();
+        assert_eq!(drawn_sizes(&h, text), [0.0f32; 0], "{text}: not in a font of the interface");
+        let pictures = h.output().shapes.iter().filter(
+            |shape| matches!(&shape.shape, egui::Shape::Mesh(mesh) if card.contains_rect(mesh.calc_bounds()) && mesh.calc_bounds().height() > 10.0),
+        );
+        assert_eq!(pictures.count(), 1, "{text}: its picture");
+    }
+}
+
+/// So does the pad while the name is typed: only its field has it in a font of the interface.
+#[test]
+fn the_signature_pad_shows_typed_text_as_it_is_placed() {
+    let mut h = harness();
+    h.state_mut().signature = Some(SavedSig::Typed("Ada Lovelace".into()));
+    h.execute("sign.fill.signature.change");
+    h.run_steps(4);
+    assert!(shows(&h, "Ada Lovelace"), "the pad is named by its text");
+    assert_eq!(drawn_sizes(&h, "Ada Lovelace").len(), 1);
+}
+
 #[test]
 fn long_typed_names_fit_the_placed_signature_and_keep_every_outline() {
     let text = "Alexandria Catherine Elizabeth Montgomery-Wellington";

@@ -1,11 +1,23 @@
-Label = "Search"
-Button "Close" [off]
-Label = "What word or phrase would you like to search for?"
-TextInput "What word or phrase would you like to search for?" = "sample"
-CheckBox "Whole words only" [off]
-CheckBox "Case-sensitive" [off]
-Label = "2 instances"
-Label = "Page 1"
-Button "…Panel sample Draft notes…" [on]
-Label = "Page 2"
-Button "…Second page sample text…" [off]
+TabPanel "Search"
+  Button "Close Search"
+  Button "Panel Menu"
+  Label "Search"
+  Button "Page thumbnails"
+  Button "Bookmarks"
+  Button "Comments"
+  Button "Search" [on]
+  Button "More panes"
+  Label "What word or phrase would you like to search for?"
+  TextInput "Search" = "sample"
+    Button "Clear"
+  TextInput = "sample"
+  Label "Whole words only"
+  CheckBox "Whole words only" [off]
+  Label "Case-sensitive"
+  CheckBox "Case-sensitive" [off]
+  Label "2 instances"
+  List "Search results"
+    ListItem "Page 1"
+    ListItem "…Panel sample Draft notes…" [selected]
+    ListItem "Page 2"
+    ListItem "…Second page sample text…"

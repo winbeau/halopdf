@@ -18,7 +18,15 @@ PowerPoint 导出时会压缩图片，HaloPDF 会把原图换回去。裁剪过�
 
 LibreOffice 转的 Word，字体和分页可能和 Word 里不同。在意版式的文件，从 Word 里自己导出 PDF 更可靠。
 
-失败了怎么办见 [../troubleshooting.md](../troubleshooting.md)。
+转换失败时：
+
+| 提示 | 怎么办 |
+|---|---|
+| 不允许控制 PowerPoint | 系统设置 › 隐私与安全性 › 自动化，允许 HaloPDF 控制 PowerPoint |
+| 超时没有响应 | 切到 PowerPoint，看它是不是在等你回答什么；处理后点“重试” |
+| 在 PowerPoint 里有没保存的更改 | 先在 PowerPoint 里保存 |
+| 打开它需要密码 | 另存一份不带密码的再转 |
+| 没有安装能转换它的程序 | 装 LibreOffice |
 
 ## 图片转 PDF
 

@@ -8,6 +8,7 @@ use super::place::{
     END, Isolation, add_page_resources, add_resources, begin, check, check_on_top, content_list, contents, first_wrapper, free_font_name, isolation,
     page_fonts, page_list, place, place_at, place_inside_wrapper, stream_tag, undrawable, wrapper_role,
 };
+use super::shrink::{MOVED_KEY, moved_with, with_annotations};
 use super::{Document, EditError, ObjRef, Object, added, backdrop, helvetica_width};
 
 /// Commit one complete mark operation only after every selected page succeeds. The snapshot
@@ -22,11 +23,12 @@ fn apply_mark_transaction(doc: &mut Document, apply: impl FnOnce(&mut Document) 
 }
 
 /// Add a header and footer to `pages` (0-based). With `replace`, existing headers and footers on
-/// those pages are removed first (Acrobat's Replace Existing). The whole call is atomic:
-/// on error, the document (including earlier selected pages) is unchanged.
+/// those pages are removed first (Acrobat's Replace Existing). Where the content of a page is shrunk for it, or gets its size
+/// back, the comments, links and form fields there go along. The whole call is atomic: on error, the document (including
+/// earlier selected pages) is unchanged.
 pub fn add_header_footer(doc: &mut Document, pages: &[usize], hf: &HeaderFooter, replace: bool, cx: &Context) -> Result<(), EditError> {
     let replacing = if replace { Replacing::OnThosePages } else { Replacing::Nothing };
-    apply_mark_transaction(doc, |staged| add_header_footer_in_place(staged, pages, hf, replacing, cx))
+    apply_mark_transaction(doc, |staged| with_annotations(staged, |staged| add_header_footer_in_place(staged, pages, hf, replacing, cx)))
 }
 
 /// Replace one header and footer: `old` (settings from [`header_footers`]) goes from every page
@@ -34,7 +36,7 @@ pub fn add_header_footer(doc: &mut Document, pages: &[usize], hf: &HeaderFooter,
 /// (#5785). On a page `old` was on, `hf` takes its place among the page's marks, so one added
 /// after `old` still draws over it; on the others it goes on top. The whole call is atomic.
 pub fn update_header_footer(doc: &mut Document, old: &HeaderFooter, pages: &[usize], hf: &HeaderFooter, cx: &Context) -> Result<(), EditError> {
-    apply_mark_transaction(doc, |staged| add_header_footer_in_place(staged, pages, hf, Replacing::Only(old), cx))
+    apply_mark_transaction(doc, |staged| with_annotations(staged, |staged| add_header_footer_in_place(staged, pages, hf, Replacing::Only(old), cx)))
 }
 
 /// How many different headers and footers [`header_footers`] lists: enough for any real document,
@@ -235,7 +237,7 @@ fn add_header_footer_in_place(doc: &mut Document, pages: &[usize], hf: &HeaderFo
     match replacing {
         Replacing::Nothing => {}
         Replacing::OnThosePages => {
-            remove_marks(doc, pages, MarkKind::HeaderFooter)?;
+            remove_all(doc, pages, MarkKind::HeaderFooter)?;
         }
         Replacing::Only(old) => {
             // Where the new one goes, `old` stays for now, to mark its place.
@@ -328,7 +330,10 @@ fn add_header_footer_in_place(doc: &mut Document, pages: &[usize], hf: &HeaderFo
             let page = &page_list(doc)[i];
             // The shrink goes with its header: it records the same settings, so Update takes it too.
             if let Some(shrink) = place_inside_wrapper(doc, page, MarkKind::HeaderFooter.tag(), cm.into_bytes())? {
-                doc.update_dict(shrink, |d| d.set(SETTINGS_KEY.to_vec(), settings.clone()))?;
+                doc.update_dict(shrink, |d| {
+                    d.set(SETTINGS_KEY.to_vec(), settings.clone());
+                    d.set(MOVED_KEY.to_vec(), moved_with(*m));
+                })?;
             }
         }
     }
@@ -477,8 +482,17 @@ fn add_background_in_place(doc: &mut Document, pages: &[usize], bg: &Background,
 /// nothing after them go too, restoring the original content list; a wrapper that content
 /// after it still relies on (another tool's appended stream) stays. Removing backgrounds also
 /// turns a backdrop [`add_background`] replaced back on where that is still safe; the pages where
-/// it isn't are [`backdrops_left_off`].
+/// it isn't are [`backdrops_left_off`]. Removing a header that shrank the content of its page takes the comments, links and
+/// fields there back with it.
 pub fn remove_marks(doc: &mut Document, pages: &[usize], kind: MarkKind) -> Result<usize, EditError> {
+    if kind == MarkKind::HeaderFooter {
+        return with_annotations(doc, |doc| remove_all(doc, pages, kind));
+    }
+    remove_all(doc, pages, kind)
+}
+
+/// [`remove_marks`], the annotations left where they are.
+fn remove_all(doc: &mut Document, pages: &[usize], kind: MarkKind) -> Result<usize, EditError> {
     remove_matching(doc, pages, kind, |_, _| true, |_, _, _| None)
 }
 
@@ -488,7 +502,7 @@ pub fn remove_marks(doc: &mut Document, pages: &[usize], kind: MarkKind) -> Resu
 /// any more, or when the document records more header and footer text than one scan reads, so
 /// not every page it is on can be known.
 pub fn remove_header_footer(doc: &mut Document, old: &HeaderFooter) -> Result<usize, EditError> {
-    remove_recorded(doc, old, &[])
+    with_annotations(doc, |doc| remove_recorded(doc, old, &[]))
 }
 
 /// [`remove_header_footer`], except that on `kept_on` (pages, 0-based) the stream `old` draws

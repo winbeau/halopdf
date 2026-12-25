@@ -223,7 +223,8 @@ pub(crate) fn panel(
     let matching = visible_tags(tags, &query, &state.collapsed);
     let parents: HashSet<ObjRef> = tags.iter().filter_map(|tag| tag.parent).collect();
     let dirty = state.selected.and_then(|r| tags.iter().find(|t| t.object == r)).is_some_and(|tag| state.draft.edit(tag).is_some());
-    Text::new(crate::i18n::fmt(tl!("{n} tags"), &[("n", &matching.len().to_string())])).shade(Shade::Muted).show(ui);
+    let counted = if matching.len() == 1 { tl!("1 tag") } else { tl!("{n} tags") };
+    Text::new(crate::i18n::fmt(counted, &[("n", &matching.len().to_string())])).shade(Shade::Muted).show(ui);
     let mut page = None;
     let source =
         TagRows { rows: &matching, parents: &parents, collapsed: &state.collapsed, searching: !query.is_empty(), selected: state.selected, dirty };

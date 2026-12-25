@@ -82,7 +82,7 @@ HaloPDF 是一个 Cargo 工作区：`crates/` 是库，`apps/halopdf` 是桌面�
 ### egui 和 winit
 
 用的是 storytold 维护的分支，固定在一个提交上，写在根 `Cargo.toml` 的 `[patch.crates-io]`。
-为什么不用官方版，见 [refactor/egui-official.md](refactor/egui-official.md)。
+为什么不用官方版，见 [egui-fork.md](egui-fork.md)。
 
 每个补丁改了什么、对应哪个上游 PR、什么时候可以去掉，记在两个分支自己的 `PATCHES.md` 里，编译过一次以后本机的
 `~/.cargo/git/checkouts/` 里就有。winit 的底子是官方 0.30.13，egui 的是 0.37.0。换回官方版，用户会感觉到这些：

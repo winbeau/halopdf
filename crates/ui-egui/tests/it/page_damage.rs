@@ -64,6 +64,53 @@ fn told(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
     h.query_all_by_label_contains("damaged").filter_map(|node| node.accesskit_node().label()).collect()
 }
 
+/// `catalog` is what the document has beside its page, `own` its objects from 5 on.
+fn harness_of(catalog: &str, own: &[&str]) -> (Harness<'static, HaloPdfApp>, Arc<ManualJobs>) {
+    let mut objs = vec![
+        format!("<< /Type /Catalog /Pages 2 0 R {catalog} >>").into_bytes(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 300] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>".to_vec(),
+        stream("", b"0 0 9 9 re f"),
+    ];
+    objs.extend(own.iter().map(|own| own.as_bytes().to_vec()));
+    let bytes = pdf_of(&objs);
+    let (mut app, jobs) = crate::support::apps::app_with_manual_jobs();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "doc.pdf", None, bytes).unwrap();
+        app
+    });
+    h.run_steps(2);
+    (h, jobs)
+}
+
+/// What can't be read is told by what it is, in the words of the question before a save, not by how many objects it is.
+#[test]
+fn what_no_page_shows_as_missing_is_named_when_the_document_opens() {
+    let bad = "<< /Length 3 /Kind (cut >>\nstream\nq Q\nendstream";
+    let of = |h: &Harness<'static, HaloPdfApp>, part: &str| -> Vec<String> {
+        h.query_all_by_label_contains(part).filter_map(|node| node.accesskit_node().label()).collect()
+    };
+    let cases = [
+        ("/Outlines 5 0 R", "bookmarks"),
+        ("/Names << /EmbeddedFiles 5 0 R >>", "attached files"),
+        ("/AcroForm << /Fields [5 0 R] >>", "form fields"),
+        ("/OpenAction 5 0 R", "other data"),
+        ("/AcroForm << /Fields [5 0 R] >> /Names << /EmbeddedFiles 6 0 R >>", "attached files, form fields"),
+    ];
+    for (catalog, name) in cases {
+        let (mut h, jobs) = harness_of(catalog, &[bad, bad]);
+        assert_eq!(of(&h, "could not be read"), [""; 0], "{name}: nothing vague while it is looked into");
+        run_jobs(&mut h, &jobs);
+        assert_eq!(of(&h, "can't be read in full"), [format!("These can't be read in full: {name}.")]);
+        assert_eq!(of(&h, "could not be read"), [""; 0], "{name}");
+        h.get_by_label("Dismiss").click();
+        h.run_steps(4);
+        assert_eq!((of(&h, "can't be read"), of(&h, "could not be read")), (Vec::new(), Vec::new()), "{name}: put away for good");
+    }
+}
+
 fn button<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &'h str) -> Option<egui_kittest::Node<'h>> {
     h.query_by_role_and_label(Role::Button, label)
 }

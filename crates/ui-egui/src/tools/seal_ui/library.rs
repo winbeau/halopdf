@@ -7,7 +7,6 @@ use halopdf_behavior::selection::Selection;
 use halopdf_engine::seal::SIDES_MM;
 use halopdf_keymap::CommandRef;
 use halopdf_review::SavedSignature;
-use halopdf_review::ui::signature::paint_signature;
 use halopdf_ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
 use halopdf_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use halopdf_ui::display::{Shade, Text};
@@ -23,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use super::add::{INK, ink_row};
 use crate::HaloPdfApp;
 use crate::fill_sign::FillTool;
+use crate::fill_sign::shown::paint_saved;
 
 /// A signature kept under a name. The one in use is [`HaloPdfApp::signature`] too.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -120,7 +120,7 @@ impl Library {
                         // On the page's paper, as it will print.
                         let paper = halopdf_ui::primitives::PaintShape::Rect(rect, egui::CornerRadius::same(4));
                         draw.data_fill(&paper, DataColor::new(Color32::WHITE));
-                        paint_signature(cx.painter.ctx(), draw, rect.shrink(rect.width() * 0.06), &s.picture, DataColor::new(Color32::BLACK));
+                        paint_saved(cx.painter.ctx(), draw, rect.shrink(rect.width() * 0.06), &s.picture, Color32::BLACK);
                     });
                 })
                 .action_named(

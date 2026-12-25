@@ -24,7 +24,7 @@ pub use crate::AreaMode;
 pub use area::{AreaShape, ColorArea};
 pub use compare::CompareSwatch;
 pub use palette::{SwatchPalette, SwatchPaletteOutput};
-pub use picker::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PickedColor, ScreenPickGesture};
+pub use picker::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PickedColor};
 pub use picker_dialog::{ColorPickerDialog, ColorPickerDialogLayout, ColorPickerResult, ColorPickerTab};
 pub use popover::ColorPopover;
 pub use strip::ColorStrip;

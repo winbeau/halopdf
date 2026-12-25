@@ -22,8 +22,6 @@ mod open_tests;
 pub mod owner_only;
 #[cfg(all(feature = "appearance", unix, not(target_os = "macos")))]
 mod process;
-#[cfg(feature = "screen")]
-pub mod screen;
 pub mod session;
 #[cfg(test)]
 mod session_tests;

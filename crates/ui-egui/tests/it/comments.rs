@@ -1879,6 +1879,29 @@ const REVIEW_FIXTURE: &[u8] = b"%PDF-1.7
 trailer << /Root 1 0 R >>
 %%EOF";
 
+/// The pane's menu brings the search over the list, and takes it and what it hid away again.
+#[test]
+fn comments_are_searched_from_the_panes_menu() {
+    let mut h = harness_with_bytes(REVIEW_FIXTURE.to_vec(), |app| app.set_option(&egui::Context::default(), "panel", "comments").unwrap());
+    let toggle = |h: &mut Harness<'static, HaloPdfApp>| {
+        h.get_by_role_and_label(Role::Button, "Panel Menu").click();
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::MenuItemCheckBox, "Search comments").click();
+        h.run_steps(4);
+    };
+    let shown = |h: &Harness<'static, HaloPdfApp>, text: &str| h.query_all_by_label_contains(text).count() > 0;
+    assert!(shown(&h, "First root") && shown(&h, "Unnamed root"));
+    toggle(&mut h);
+    h.get_by_role_and_label(Role::TextInput, "Search comments").click();
+    h.run_steps(2);
+    h.event(egui::Event::Text("needle".into()));
+    h.run_steps(4);
+    assert!(shown(&h, "First root") && !shown(&h, "Unnamed root"));
+    toggle(&mut h);
+    assert!(shown(&h, "First root") && shown(&h, "Unnamed root"));
+    assert!(h.query_by_role_and_label(Role::TextInput, "Search comments").is_none());
+}
+
 #[test]
 fn the_panel_preserves_threads_source_order_and_unfiltered_page_counts() {
     let mut h = harness_with_bytes(REVIEW_FIXTURE.to_vec(), |app| {
@@ -4111,7 +4134,6 @@ fn a_locked_replace_text_window_shows_the_replacement_read_only() {
 /// A double-click on a Replace Text proposal opens the group's one window, the primary's, in
 /// either layout. (A double-click on the member grouped under it opens the same
 /// window once members are picked on the page; main hit-tests only the primary.)
-#[ignore = "known gap of the egui-to-craft port: see docs/refactor/backlog.md"]
 #[test]
 fn a_double_click_on_a_replace_text_opens_its_one_window() {
     for (caret_first, on_caret) in [(true, true), (false, false)] {

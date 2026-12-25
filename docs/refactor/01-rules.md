@@ -1,4 +1,6 @@
-# 执行规则
+# 几个 agent 同时开工时的规则
+
+一个人改代码时只看 [AGENTS.md](../../AGENTS.md) 就够了。
 
 ## subagent 规则
 
@@ -17,9 +19,8 @@
 
 本机 12 核、36 GB 内存，磁盘空间紧张。一份完整的测试编译约占 7 GB。磁盘至少留 8 GB 空闲，`quiet.py` 在剩余不足 10 GB 时拒绝编译。
 
-- 最多两个写代码的 subagent：界面线、可靠性线各一个，外加一个只读的。
-- `ui-egui` 和界面组件（`crates/ui/` 的 `menu ui-widgets ui-panels ui-contract ui-shell theme`）同一时间只归界面线。可靠性线要改界面代码时，写清问题交给界面线；会丢数据的问题优先插入。
-- 固定两个工作树反复用：`agent-a9415c9fc472c6102`（界面线）和 `agent-a3b09271da63f1b1c`（可靠性线）。换任务前先确认旧成果已合并或已保存，再从 main 开新分支，分支名用任务名。
+- 每个写代码的 subagent 一个工作树，各改各的文件，不重叠。会丢数据的问题优先。
+- 工作树反复用，不新建。换任务前先确认旧成果已合并或已保存，再从 main 开新分支，分支名用任务名。
 - 每个任务切到半天内能合并，超过就拆。分支每天至少合一次 main。
 - 所有 cargo 命令和测试程序都通过 `quiet.py` 运行，不直接调用 cargo，也不加 `-j`：
 
@@ -28,7 +29,7 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 ```
 
   所有工作树合起来，同一时间最多两个编译和一个测试在跑，其余按先后排队（用户 2026-12-23 说这台 Mac 不再跑别的重任务，从一个编译放宽到两个）。以低优先级运行，每个编译用 4 个作业；用户 5 分钟没碰电脑时用满全部核心（这时测试在编译旁边只开 4 个线程）；发现别的项目在编译时降到 2 个。`cargo test` 会自动拆成编译和运行两步。排队可能要等很久，用后台命令等着，不要绕过它。
-  两条线同等优先；`dist/queue-low.txt` 里列出的工作树只在别人不排队时编译。
+  `dist/queue-low.txt` 里列出的工作树只在别人不排队时编译。
   发布版编译、新工作树的首次编译、测速是长任务，只在用户离开电脑 5 分钟、且没有别的命令在排队时开始。测速命令前加 `HALO_LONG=1`，它运行时独占两条队。
   每次编译前，`quiet.py` 把工作树的改动（含新文件，遵守 `.gitignore`）存到 `refs/safety/<分支名>`，不动文件和正常的 index。取回一个文件：`git show refs/safety/<分支名>:<路径>`。
   2026-12-21 曾因为几个 cargo 各开 4 个作业同时编译，12 个核心全满，用户的电脑卡死，所以有这条。
@@ -55,7 +56,7 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 - 日志、测试结果、样张和状态放在 `dist/`（不进 git），不放 `/tmp`：重启会清空。也不放进 `target/`：`cargo clean` 会删掉它们。清理前先列出要删的东西。
 - 平时只跑改动涉及的 crate：`cargo clippy -p <crate> --all-targets --offline -- -D warnings`、`cargo test -p <crate> --offline`、`cargo fmt --all --check`。
 - 全量测试由主会话在合并时跑，同样通过 `quiet.py`。
-- 不再使用的工作树运行 `cargo clean`；两个固定的工作树保留编译产物。
+- 不再使用的工作树运行 `cargo clean`。
 
 ## 不丢成果
 
@@ -82,9 +83,9 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 
 ## 主会话的步骤
 
-1. 派发：用 Agent 工具，在两个固定的工作树里做，不新建工作树，按任务表指定 `model`。提示词写清：目标、能改的目录、不能碰的目录、完成标准、要跑的测试。
+1. 派发：用 Agent 工具，在空着的工作树里做。提示词写清：目标、能改的目录、不能碰的目录、完成标准、要跑的测试。
 2. 全局钩子限制每 5 分钟最多启动 10 个 subagent，并禁止 fork。不要关闭钩子。
 3. 收到汇报后先看 diff，重点看：删掉的测试、放宽的断言、新增的 `allow`、越界的文件。
 4. 在任务的工作树里先合入最新的 main，再跑上面“进 main 前”的全部检查，用 `tools/compare.py` 和基线比。全部通过后才合并到 `main`，合并结果必须和测过的内容相同（`git diff` 为空），再用 `--accept` 更新基线。
-5. 每个任务一个提交或一次合并，更新任务表状态。
+5. 每批合并一次，同时更新 [backlog.md](backlog.md)。
 6. 一个阶段结束时，提醒用户开新会话继续。

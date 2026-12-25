@@ -191,6 +191,7 @@ fn a_chinese_window_shows_no_english() {
         "advanced",
         "space-audit",
         "shortcuts",
+        "guide",
         "split",
         "protect",
         "page-boxes",

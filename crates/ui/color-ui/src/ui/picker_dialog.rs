@@ -13,7 +13,6 @@ use egui::{Context, Id, Ui};
 use halopdf_behavior::{Mixed, Selection, SelectionChange, keyed};
 use halopdf_cms::convert::CmykConverter;
 use halopdf_host::Host;
-use halopdf_host::target::Caps;
 use halopdf_settings::Remembered;
 use halopdf_theme::{ColorModel, Srgba, builtin_models};
 use halopdf_ui::choice::{SwatchArrangement, SwatchTable};
@@ -34,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use super::{ColorPicker, ColorPickerLayout, ColorWarning, PickedColor, ScreenPickGesture};
+use super::{ColorPicker, ColorPickerLayout, ColorWarning, PickedColor};
 use crate::{AreaMode, CmykModel, not_web_safe, web_safe};
 
 type StandardColors = (Vec<(Label, Srgba)>, Vec<(Label, Srgba)>);
@@ -48,7 +47,6 @@ halopdf_ui::words! {
         title: "colorPickerDialog.title" = "Color Picker";
         foreground_title: "colorPickerDialog.foregroundTitle" = "Color Picker (Foreground Color)";
         background_title: "colorPickerDialog.backgroundTitle" = "Color Picker (Background Color)";
-        add_to_swatches: "colorPickerDialog.addToSwatches" = "Add to Swatches";
         out_of_gamut: "colorPickerDialog.outOfGamut" = "Out of gamut for printing: click for the nearest printable color";
         not_web_color: "colorPickerDialog.notWebColor" = "Not a web color: click for the nearest web color";
         standard_tab: "colorPickerDialog.standardTab" = "Standard";
@@ -120,7 +118,7 @@ enum Title {
 }
 
 /// Photoshop's Color Picker dialog on the `DialogHost`: the Full `ColorPicker` with the compare block, the
-/// out-of-gamut and web-colour warnings, Only Web Colors and the eyedroppers, and OK, Cancel and Add to Swatches as the
+/// out-of-gamut and web-colour warnings, Only Web Colors and the canvas eyedropper, and OK and Cancel as the
 /// dialog's buttons, which stand in the picker's actions cell over its second field group (`ButtonPlace::Body`). The
 /// dialog takes the picker's size: one arrangement in every room.
 ///
@@ -131,14 +129,11 @@ enum Title {
 /// - **Warnings:** the out-of-gamut chip shows when the colour leaves the CMYK gamut of the [`cmyk`](Self::cmyk)
 ///   converter (ΔE over 3); with Only Web Colors off, the web-colour chip shows for a colour that is not one. A click
 ///   on a chip takes its nearest colour.
-/// - **Eyedroppers:** while the dialog is the top dialog it files an `EyedropperRequest` through
+/// - **Eyedropper:** while the dialog is the top dialog it files an `EyedropperRequest` through
 ///   [`requests`](Self::requests); the host runs its canvas dropper, which samples under the dialog (the dialog
-///   registers [`canvas`](Self::canvas) with the sampler) and answers with `HostRequests::answer_eyedropper`. The
-///   picker's screen-pick press is kept for the host ([`take_screen_pick`](Self::take_screen_pick)), which drives
-///   its `ScreenPick` and answers with [`set_color`](Self::set_color).
+///   registers [`canvas`](Self::canvas) with the sampler) and answers with `HostRequests::answer_eyedropper`.
 /// - **Buttons:** Enter is OK and Esc is Cancel (not while a popup is open or a gesture runs). Alt turns Cancel into
-///   Reset: the colour from when the dialog opened, and the dialog stays open. Add to Swatches keeps the dialog open;
-///   the app takes the colour with [`take_add_to_swatches`](Self::take_add_to_swatches).
+///   Reset: the colour from when the dialog opened, and the dialog stays open.
 /// - **Preview:** [`current`](Self::current) follows every edit, so an app that previews reads it each pass through
 ///   `DialogHost::get_by_id` and shows it live; Cancel is the app's cue to put the old colour back.
 #[derive(halopdf_ui::contract::Pattern)]
@@ -155,15 +150,10 @@ pub struct ColorPickerDialog {
     current: Option<PickedColor>,
     compare: bool,
     remember: bool,
-    add_to_swatches: bool,
     cmyk: Option<CmykConverter>,
-    eyedropper: bool,
     canvas_samples: bool,
     canvas: Option<Id>,
-    screen_busy: bool,
     memory: ColorPickerMemory,
-    pending_swatch: Option<PickedColor>,
-    pending_screen: Option<ScreenPickGesture>,
     requests: HostRequests,
     sampling: bool,
     sample: Option<Srgba>,
@@ -296,15 +286,10 @@ impl ColorPickerDialog {
             current: opening,
             compare: true,
             remember: true,
-            add_to_swatches: true,
             cmyk: None,
-            eyedropper: true,
             canvas_samples: true,
             canvas: None,
-            screen_busy: false,
             memory: ColorPickerMemory::default(),
-            pending_swatch: None,
-            pending_screen: None,
             requests: HostRequests::new(),
             sampling: false,
             sample: None,
@@ -373,13 +358,6 @@ impl ColorPickerDialog {
         self
     }
 
-    /// The screen eyedropper button; on by default, and shown only where the platform can capture the screen.
-    #[must_use]
-    pub fn eyedropper(mut self, on: bool) -> ColorPickerDialog {
-        self.eyedropper = on;
-        self
-    }
-
     /// The canvas whose presses pass through the dialog's modal layer while the dropper is armed
     /// (`Sampler::pass_canvas_gesture`), and whose view stays usable (`keep_view_open`).
     #[must_use]
@@ -404,7 +382,7 @@ impl ColorPickerDialog {
         self.opening
     }
 
-    /// Sets the colour as an edit would, for automation, scripts and the host's screen pick: the fields show `picked`'s
+    /// Sets the colour as an edit would, for automation and scripts: the fields show `picked`'s
     /// model values when it has them, and the colour is what OK answers. The compare swatch keeps the opening colour.
     pub fn set_color(&mut self, picked: PickedColor) {
         self.current = Some(picked);
@@ -549,20 +527,16 @@ impl StackDialog for ColorPickerDialog {
         let cmyk = CmykModel::new(self.cmyk.clone().unwrap_or_else(|| CmykConverter::coated().clone()));
         let footer = ResetFooter::new(ui, None, true);
         let changed = self.current != self.opening;
-        let mut buttons = footer.buttons(FooterButton::new(common.ok.clone(), DialogRole::Accept).enabled(self.current.is_some()), changed).to_vec();
-        if self.add_to_swatches && self.layout == ColorPickerDialogLayout::Full {
-            buttons.push(FooterButton::new(words.add_to_swatches.clone(), DialogRole::Other).stays_open(true));
-        }
+        let buttons = footer.buttons(FooterButton::new(common.ok.clone(), DialogRole::Accept).enabled(self.current.is_some()), changed).to_vec();
 
         let arm = self.sampling.then_some(self.canvas).flatten();
         let keep_open = self.canvas;
-        let screen = self.eyedropper && self.layout == ColorPickerDialogLayout::Full && env.view().shell().caps.contains(Caps::SCREEN_CAPTURE);
         // The Full picker keeps a cell for the buttons; the tabbed body has none, so they stand in the side column, as in
         // Word's Colors dialog.
         let place = if self.layout == ColorPickerDialogLayout::Full { ButtonPlace::Body } else { ButtonPlace::Side };
-        let Self { current, opening, compare, memory, screen_busy, sample, pending_screen, open, layout, standard, .. } = self;
+        let Self { current, opening, compare, memory, sample, open, layout, standard, .. } = self;
         let mut held: Mixed<PickedColor> = current.map_or(Mixed::Mixed, Mixed::Same);
-        let (sampled, busy, compare_with) = (sample.take(), *screen_busy, compare.then(|| opening.map_or(Mixed::Mixed, Mixed::Same)));
+        let (sampled, compare_with) = (sample.take(), compare.then(|| opening.map_or(Mixed::Mixed, Mixed::Same)));
         let color = current.map(|current| current.color);
         let web_only = memory.web_colors;
         let shown = Dialog::new(title.clone())
@@ -605,18 +579,14 @@ impl StackDialog for ColorPickerDialog {
                     .models(models)
                     .mode(Bind::bound(&mut memory.mode))
                     .web_colors(Bind::bound(&mut memory.web_colors))
-                    .warnings(warnings)
-                    .eyedropper(screen)
-                    .eyedropper_busy(busy);
+                    .warnings(warnings);
                 if let Some(sampled) = sampled {
                     picker = picker.sampled(sampled);
                 }
                 if let Some(compare) = compare_with {
                     picker = picker.compare(compare);
                 }
-                if let Some(gesture) = picker.show(ui).screen_pick {
-                    *pending_screen = Some(gesture);
-                }
+                let _ = picker.show(ui);
             });
         self.current = held.same().copied();
 
@@ -624,10 +594,6 @@ impl StackDialog for ColorPickerDialog {
         let ok = (picked == Some(0) || closed == Some(CloseReason::Enter)) && self.current.is_some();
         if !ok && picked == Some(1) && footer.resetting() {
             self.current = self.opening;
-            return None;
-        }
-        if picked == Some(2) {
-            self.pending_swatch = self.current;
             return None;
         }
         match (ok, closed) {

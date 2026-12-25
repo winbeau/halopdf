@@ -59,6 +59,7 @@ mod rename_name_length;
 mod room;
 mod save;
 mod seals;
+mod shrunk_pages;
 mod signed_page_copies;
 mod suggest_outline;
 mod text_box_fill;

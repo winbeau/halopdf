@@ -1,5 +1,5 @@
 //! The U1 sample sheet: every base component of the Word-for-Mac look in one page, light or dark, with disabled and
-//! keyboard-focus states (docs/refactor/35-office-ui.md). Headless, as `shot`.
+//! keyboard-focus states (docs/interface.md). Headless, as `shot`.
 //!
 //! ```text
 //! cargo run -p halopdf-ui-egui --example u1_sheet -- out-light.png --theme light

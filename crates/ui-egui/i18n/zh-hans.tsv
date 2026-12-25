@@ -1635,6 +1635,7 @@ preferences	Saving	保存
 	Shows what differs between two versions of a document.	显示两个版本之间的不同。
 	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
 	Drag over the text or the area to black out, then choose Apply	拖过要涂黑的文字或区域，再点“应用”
+	The text of the whole document can't be marked at once. Drag over the text to mark.	不能一次标记整份文档的文字。请拖过要标记的文字。
 	Takes all the marks away; the content stays.	去掉所有标记，内容不变。
 	Redaction options	涂黑选项
 	Marks whole pages, or sets how the redacted areas look.	标记整页，或设置涂黑后的样子。
@@ -1949,6 +1950,11 @@ preferences	Saving	保存
 	Filter:	筛选：
 	Search by key	按按键搜索
 	Select a command to see its shortcuts	选择一条命令，查看它的快捷键
+	User guide	使用说明
+	Search the guide	搜索说明
+guide	Contents	目录
+guide	Nothing found	没有找到
+	1 tag	1 个标签
 	"{page}" is not a page number or label	“{page}”不是页码或页面标签
 	(default)	（默认）
 	A number between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的数。已填入最接近的值。

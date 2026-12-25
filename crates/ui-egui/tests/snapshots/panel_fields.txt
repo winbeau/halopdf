@@ -1,6 +1,13 @@
-Label = "Fields"
-Label = "2"
-Button "Close" [off]
-Label = "Page 1"
-Button "Name" [off]
-Button "Approval" [off]
+TabPanel "Form fields"
+  Button "Close Form fields"
+  Button "Panel Menu"
+  Label "Form fields"
+  Button "Page thumbnails"
+  Button "Bookmarks"
+  Button "Comments"
+  Button "Search"
+  Button "More panes" [on]
+  List "Fields"
+    ListItem "Page 1"
+    ListItem "Name"
+    ListItem "Approval"

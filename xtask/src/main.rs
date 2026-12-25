@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 mod assets;
 mod corpus;
+mod crate_licenses;
 mod demo_pdf;
 mod doc_links;
 mod fuzz;
@@ -35,6 +36,11 @@ const COMMANDS: &[(&str, &str, Command)] = &[
     ),
     ("test", "Workspace tests: cargo nextest (cargo test when it is missing), then doctests", gates::test),
     ("i18n-report", "Print the strings each interface language lacks (counts and a few keys); never fails", gates::i18n_report),
+    (
+        "crate-licenses",
+        "Write the licence texts of the crates in the program to a file, for its packages (<file> --target <triple>)",
+        crate_licenses::run,
+    ),
     ("license-check", "Offline source licence documents, attribution and metadata", license_check::run),
     (
         "assets",

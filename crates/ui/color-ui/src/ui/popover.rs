@@ -9,7 +9,7 @@ use halopdf_ui::layout_components::Stack;
 use halopdf_ui::popover::Popover;
 use halopdf_ui::runtime::env::Label;
 
-use super::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PickedColor, ScreenPickGesture};
+use super::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PickedColor};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -53,8 +53,6 @@ pub struct ColorPopoverOutput {
     pub response: Response,
     /// The edits of the picker in the popover, in order; empty while the popover is closed.
     pub events: EditEvents<PickedColor>,
-    /// The picker's screen-pick button was pressed; the app drives its `ScreenPick`.
-    pub screen_pick: Option<ScreenPickGesture>,
     /// Whether the popover is open after this pass.
     pub open: bool,
 }
@@ -78,7 +76,7 @@ impl<'a> ColorPopover<'a> {
         ColorPopover { label: label.into(), value, setup: None, anchor: None }
     }
 
-    /// Sets up the picker in the popover (alpha, eyedropper, constraint, models): `setup` gets the Compact picker the
+    /// Sets up the picker in the popover (alpha, constraint, models): `setup` gets the Compact picker the
     /// popover made, in each run of the popover's body, so the measuring run and the real run show the same picker.
     pub fn picker(mut self, setup: impl for<'b> Fn(ColorPicker<'b>) -> ColorPicker<'b> + 'a) -> Self {
         self.setup = Some(Box::new(setup));
@@ -96,8 +94,8 @@ impl<'a> ColorPopover<'a> {
     pub fn show(self, ui: &mut Ui) -> ColorPopoverOutput {
         let ColorPopover { label, mut value, setup, anchor } = self;
         if let Some((opener, mut open)) = anchor {
-            let (events, screen_pick, shown) = popover(ui, &label, &mut value, setup.as_ref(), &opener, open.reborrowed());
-            return ColorPopoverOutput { response: opener, events, screen_pick, open: shown };
+            let (events, shown) = popover(ui, &label, &mut value, setup.as_ref(), &opener, open.reborrowed());
+            return ColorPopoverOutput { response: opener, events, open: shown };
         }
         let shown = Stack::new().show(ui, |ui, cx| {
             let color = value.reborrow().read(cx).and_then(|held| held.same().map(|picked| picked.color)).unwrap_or(Srgba::rgb(0.0, 0.0, 0.0));
@@ -106,17 +104,17 @@ impl<'a> ColorPopover<'a> {
             if well.clicked {
                 state.open = !state.open;
             }
-            let (events, screen_pick, open) = popover(ui, &label, &mut value, setup.as_ref(), &well.response, Bind::bound(&mut state.open));
-            ColorPopoverOutput { response: well.response, events, screen_pick, open }
+            let (events, open) = popover(ui, &label, &mut value, setup.as_ref(), &well.response, Bind::bound(&mut state.open));
+            ColorPopoverOutput { response: well.response, events, open }
         });
         match shown.inner {
             Some(output) => output,
-            None => ColorPopoverOutput { response: shown.output, events: EditEvents::new(), screen_pick: None, open: false },
+            None => ColorPopoverOutput { response: shown.output, events: EditEvents::new(), open: false },
         }
     }
 }
 
-/// The popover under `opener` while `open` is true: its picker's edit and screen pick, and whether it stays open.
+/// The popover under `opener` while `open` is true: its picker's edits, and whether it stays open.
 fn popover(
     ui: &mut Ui,
     label: &Label,
@@ -124,7 +122,7 @@ fn popover(
     setup: Option<&Setup<'_>>,
     opener: &Response,
     open: Bind<'_, bool>,
-) -> (EditEvents<PickedColor>, Option<ScreenPickGesture>, bool) {
+) -> (EditEvents<PickedColor>, bool) {
     let shown = Popover::new(label.clone(), open).opened_by(opener).show(ui, |ui, _| {
         let mut picker = compact_picker(label.clone(), value.reborrowed(), None);
         if let Some(setup) = setup {
@@ -134,8 +132,8 @@ fn popover(
     });
     let open = shown.output.open;
     match shown.inner {
-        Some(ColorPickerOutput { events, screen_pick, .. }) => (events, screen_pick, open),
-        None => (EditEvents::new(), None, open),
+        Some(ColorPickerOutput { events, .. }) => (events, open),
+        None => (EditEvents::new(), open),
     }
 }
 
