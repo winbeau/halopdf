@@ -1,7 +1,7 @@
 # 打包
 
 只有 Apple 芯片的 Mac 这一条路在本机走通过，最近一次是 2026-12-25 的 `trial.22`。
-没有自动发布流程，也没有更新服务：打好的程序自己复制过去。
+没有自动发布流程，也没有更新服务：程序不会自己升级，要重新下载安装。
 
 ## 打一个自己用的版本
 
@@ -45,6 +45,21 @@ grep -E 'ERROR|panic' /tmp/halo-home/Library/Application\ Support/HaloPDF/logs/h
 ```
 
 没问题再替换旧的。先退出正在运行的 HaloPDF，并留着上一个版本。
+
+## 发布到 GitHub
+
+α 测试期间的版本叫 `v<版本号>-alpha.<第几次>`，都标成预发布。标签指向的提交必须过了全量测试；之后只改过文档也可以。
+
+```bash
+HALO_NOW=1 HALOPDF_BUILD_LABEL=alpha.1 HALOPDF_BUILD_SHA="$(git rev-parse --short HEAD)" docs/refactor/tools/quiet.py \
+  bash -c 'bash packaging/macos/package.sh --arch aarch64'
+git tag -a v0.23.1-alpha.1 -m "HaloPDF 0.23.1 alpha.1"
+git push origin main v0.23.1-alpha.1
+gh release create v0.23.1-alpha.1 --prerelease --title "HaloPDF 0.23.1 α1" --notes-file 说明.md \
+  dist/release/halopdf-0.23.1-macos-aarch64.dmg
+```
+
+先按上一节试一下包，再打标签。只推 `main` 和标签，`refs/safety/` 里的是没提交的草稿，不要推。
 
 ## 签名
 

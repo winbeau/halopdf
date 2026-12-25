@@ -15,6 +15,17 @@ Mac 上的 PDF 编辑器，用 Rust 写，全部在本机处理，不联网。
 
 不支持：XFA 动态表单、PDF 里的 JavaScript、证书加密的文件、3D 和多媒体。代码里有 Windows 和 Linux 的部分，但只在 Mac 上验证过。
 
+## 现在是 α 测试阶段
+
+功能已经齐了，自动测试都通过，但还没有人在日常工作里长时间用过。**重要文件请用副本。**
+
+安装包在 [Releases](https://github.com/winbeau/halopdf/releases)，要 Apple 芯片的 Mac。打开 dmg，拖进“应用程序”。
+它没有经过苹果公证，第一次打开会被拦下：到“系统设置 › 隐私与安全性”，在下方点“仍要打开”。
+
+遇到问题请说明：做了什么、想得到什么、实际怎样，最好带一张截图。丢内容、文件打不开的问题最先修。
+不要附上有隐私的文件；日志里有文件路径和作者名，发之前先看一遍，位置见 [docs/troubleshooting.md](docs/troubleshooting.md)。
+已知的不足在 [docs/refactor/backlog.md](docs/refactor/backlog.md)。
+
 ## 运行
 
 ```bash
@@ -35,7 +46,7 @@ cargo run --release -p halopdf
 | 代码怎么搭的，哪些规则不能破坏 | [docs/architecture.md](docs/architecture.md) |
 | 有多快，怎么量 | [docs/performance.md](docs/performance.md) |
 | 怎么打包，许可证怎么查 | [docs/releasing.md](docs/releasing.md) |
-| 正在做的整理和待办 | [docs/refactor/](docs/refactor/README.md) |
+| 已知的不足和待办 | [docs/refactor/](docs/refactor/README.md) |
 
 ## 来源和许可
 
