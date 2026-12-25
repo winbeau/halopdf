@@ -2149,6 +2149,27 @@ fn light_copies_of_object_stream_members_do_not_read_the_neighbour() {
     assert!(doc.get(member).as_dict().unwrap().contains(b"PieceInfo"), "the object itself keeps it");
 }
 
+/// Looking through the pages of a book for what they list leaves nothing of the private data on them behind, and reads
+/// each page once. A page someone wanted whole stays whole, and reads the same either way.
+#[test]
+fn whole_pages_read_only_for_their_light_copies_are_not_kept() {
+    let page = "<< /Type /Page /PieceInfo << /App [1 2 3 4 5 6 7 8 9 10 11 12] >> /Tabs /S >>";
+    let bodies = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>", page, page];
+    let doc = Document::open(Arc::new(build(&bodies, ""))).unwrap();
+    let (first, second) = (ObjRef::new(3, 0), ObjRef::new(4, 0));
+    let whole = doc.get(first);
+    let kept = |r: ObjRef| doc.cache.lock().unwrap().contains_key(&r.num);
+    let before = (doc.cache.lock().unwrap().owned(), Document::loads_on_this_thread());
+    for _ in 0..3 {
+        assert_eq!(doc.get_without_piece_info(first), doc.get_without_piece_info(second));
+    }
+    assert!(kept(first) && !kept(second));
+    assert_eq!((doc.cache.lock().unwrap().owned(), Document::loads_on_this_thread()), (before.0, before.1 + 1));
+    assert!(Arc::ptr_eq(&whole, &doc.get(first)));
+    assert_eq!(whole, doc.get(second));
+    assert!(kept(second));
+}
+
 /// White space and comments around the members of a sound object stream change nothing, whether or
 /// not the offsets skip them, and neither does the order the members are listed in.
 #[test]

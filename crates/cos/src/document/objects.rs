@@ -276,7 +276,8 @@ impl Document {
     /// [`Self::get`] for looking through many pages at what they list (`/Annots`, `/Kids`, `/Tabs`):
     /// a dictionary may come without its `/PieceInfo`, other programs' private data. InDesign puts
     /// kilobytes of it on every page, so that the whole pages of a book don't fit the cache and
-    /// each pass over them would parse them all again. Not for an object that is written back.
+    /// each pass over them would parse them all again. The whole object isn't kept when it was read
+    /// for this alone. Not for an object that is written back.
     pub fn get_without_piece_info(&self, r: ObjRef) -> Arc<Object> {
         // An edited object is held whole anyway.
         if self.overlay.contains_key(&r.num) || !self.reference_matches(r) {
@@ -289,6 +290,7 @@ impl Document {
             note_read(r.num, Some(reads));
             return object.clone();
         }
+        let wanted_whole = self.cache.lock().is_ok_and(|cache| cache.get(&r.num).is_some());
         let whole = self.get(r);
         let Some(dict) = whole.as_dict().filter(|d| d.get(b"PieceInfo").is_some_and(|p| !matches!(p, Object::Ref(_)))) else { return whole };
         let mut light = Dict::new();
@@ -299,6 +301,9 @@ impl Document {
         if let Ok(mut cache) = self.cache.lock() {
             let owned = held_bytes(&light, &self.data, 0);
             cache.insert_light(r.num, light.clone(), owned);
+            if !wanted_whole {
+                cache.remove(r.num);
+            }
         }
         light
     }
