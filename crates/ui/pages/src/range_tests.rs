@@ -1,6 +1,6 @@
 //! Page range text and From/To ranges.
 
-use super::*;
+use super::{PageRange, PageRangeError, PageScope, Subset, parse_pages};
 use halopdf_ui::testing::trial;
 
 #[trial]

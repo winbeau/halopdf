@@ -867,7 +867,7 @@ fn apply_menu<H: Value>(
     }
 }
 
-#[cfg(all(test, feature = "screen-testing"))]
+#[cfg(feature = "suite")]
 pub(crate) mod tests {
     use super::{CardKey, CommentSort, CommentThread, RowEntry, ThreadId, row_entries};
     use crate::CommentAnchor;

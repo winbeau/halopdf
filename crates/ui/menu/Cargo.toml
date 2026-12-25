@@ -29,7 +29,8 @@ suite = ["screen-testing", "halopdf-ui/suite"]
 screen-testing = ["halopdf-ui/testing"]
 
 [dev-dependencies]
-# The menu integration runner needs the suite runner even when only screen-testing is selected.
+# The tests run with the stories: `cargo test` turns the suite on by itself.
+halopdf-menu = { path = ".", features = ["suite"] }
 halopdf-ui = { workspace = true, features = ["suite"] }
 # `default_fonts` so that the shortcuts dialog and native menu tests lay out text.
 egui = { workspace = true }

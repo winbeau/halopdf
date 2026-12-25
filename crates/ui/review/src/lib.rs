@@ -19,7 +19,7 @@ pub mod testing {
     halopdf_ui::registry!();
 }
 
-#[cfg(test)]
+#[cfg(feature = "suite")]
 pub(crate) mod annotate_tests;
 
 pub use annotate::{
@@ -29,15 +29,3 @@ pub use annotate::{
 pub use annotate::{AnnotationEdit, Placement};
 pub use comments::{CommentAnchor, CommentFilter, CommentMessage, CommentSort, CommentThread, PageOrder, ReviewStatus, ReviewerStatus, ThreadId};
 pub use signature::{SavedSignature, SignatureDraft, SignatureImage, SignatureTab};
-
-#[cfg(all(test, feature = "screen-testing"))]
-extern crate self as halopdf_review;
-#[cfg(all(test, feature = "screen-testing"))]
-#[path = "../tests/it/main.rs"]
-pub(crate) mod integration;
-
-#[cfg(test)]
-fn main() {
-    halopdf_ui::registry!();
-    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &halopdf_ui::testing::Registry::of(&[register]));
-}

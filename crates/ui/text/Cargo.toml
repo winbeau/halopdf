@@ -9,9 +9,14 @@ description = "The text editor on a canvas, the find bar with its matches, and t
 autotests = false
 
 [lib]
-# The lib's test target is the crate's one test executable: its trials and, with `screen-testing`, the
-# screen tests in tests/it.
+# Every test lives in the `it` integration binary.
+test = false
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
 harness = false
+required-features = ["suite"]
 
 [lints]
 workspace = true
@@ -25,6 +30,8 @@ halopdf-keymap = { workspace = true, optional = true }
 serde = { workspace = true }
 
 [dev-dependencies]
+# The tests run with the stories: `cargo test` turns the suite on by itself.
+halopdf-text = { path = ".", features = ["suite"] }
 halopdf-ui = { workspace = true, features = ["suite"] }
 
 [features]
