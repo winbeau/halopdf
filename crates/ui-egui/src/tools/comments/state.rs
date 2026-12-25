@@ -170,6 +170,9 @@ pub struct CommentView {
     /// The annotation tool took the open press (it did not answer `Ignored`): the drag, release and cancel are its,
     /// not the text selection's.
     pub(crate) tool_pressed: bool,
+    /// The text markup under a press that no part of the page took, until it is a click or a drag: a finger or a pen comes
+    /// down on it without having been over it, and only what the pointer is over has a part.
+    pub(crate) markup_pressed: Option<halopdf_review::AnnotationId>,
     /// Snapshot of `(page, index)` comment slot identity from the last `DocInfo`, used to detect
     /// when an edit removes or shifts `/Annots` entries under an active selection or editor.
     pub(crate) slots: std::collections::HashMap<(usize, usize), CommentSlot>,

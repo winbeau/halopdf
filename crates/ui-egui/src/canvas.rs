@@ -1441,6 +1441,13 @@ fn page_before(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallb
         let mut tool = page_tool(cx.chosen, tool_cx, session, &mut bench, &mut fill, &mut area_mark, &pass.press);
         let reply = ToolHost::new().momentary(momentary).run(ui, pass, &mut tool);
         let mut finish = tool.finish();
+        // A click on text markup that had no part, as the pointer was not over it before: it is the comment's all the same.
+        if pass.press.phase.is_click()
+            && let Some((page, index)) = session.comments.markup_pressed.take().map(comments::key_of)
+        {
+            let press = page_parts::PagePress { owner: Owner::Comment { index }, page, phase: pass.press.phase, mods: pass.press.mods };
+            route_press(ui, session, &press, &parts, cx, body, out);
+        }
         // The comment gestures the run finished: each committed one is an engine edit, one undo step per drag.
         let map = comments::PageMap::new(cx.info, body.pages, cx.rotation, body.view);
         let now = ui.input(|i| i.time);

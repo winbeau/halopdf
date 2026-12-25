@@ -375,6 +375,15 @@ fn tip_of(info: &DocInfo, prefs: &CommentPrefs, tool: QuickTool, id: AnnotationI
         .find_map(|a| hover_tip(a, prefs))
 }
 
+/// The text markup a press at the screen point `screen` is on, found as [`parts`] finds the comment under the pointer.
+pub(super) fn markup_at(info: &DocInfo, map: &PageMap<'_>, screen: Point, tolerance: f64, icon_side: f64) -> Option<AnnotationId> {
+    let page = map.page_at(screen)?;
+    let at = map.to_page(page, screen)?;
+    let anns: Vec<Marked> = annotations(info, map, QuickTool::Select, true).into_iter().filter(|a| a.page == page).collect();
+    let id = pick_at(&anns, at, tolerance, icon_side, &marker_boxes(map, &anns, icon_side))?;
+    anns.iter().any(|a| a.id == id && a.kind.is_markup()).then_some(id)
+}
+
 /// The one part for the comment under the screen point `pointer`, as `pick_at` finds it (so overlapping comments
 /// never meet the arena's nearest-centre rule). `tolerance` and `icon_side` are page units ([`PageMap::doc_len`] of
 /// the tool host's slop and icon side). Registers only under Select. With `on_link` (a link lies under the pointer) a

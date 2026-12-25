@@ -52,6 +52,7 @@ pub(crate) struct CommentsTool<'a> {
     hidden: bool,
     caret: Option<CaretSnap>,
     image_aspect: Option<(halopdf_review::AnnotationId, f64)>,
+    markup: Option<&'a mut Option<halopdf_review::AnnotationId>>,
 }
 
 impl<'a> CommentsTool<'a> {
@@ -80,7 +81,15 @@ impl<'a> CommentsTool<'a> {
             hidden: false,
             caret: None,
             image_aspect: None,
+            markup: None,
         }
+    }
+
+    /// Where the text markup under a press stands until it is a click, which `slot` then still has, or a drag
+    /// (`CommentView::markup_pressed`).
+    pub(crate) fn markup(mut self, slot: &'a mut Option<halopdf_review::AnnotationId>) -> Self {
+        self.markup = Some(slot);
+        self
     }
 
     /// The tool a press no comment takes goes on to: the text selection, or Fill & Sign's placing.
@@ -142,6 +151,11 @@ impl<'a> CommentsTool<'a> {
     /// release and cancel are its, else the tool's beneath.
     fn annotating(&self) -> bool {
         *self.pressed || !self.annotate.drawing().is_empty()
+    }
+
+    /// Whether the press is still one on text markup.
+    fn on_markup(&self) -> bool {
+        self.markup.as_ref().is_some_and(|slot| slot.is_some())
     }
 
     fn place(&mut self, page: usize, at: Pos2) {
@@ -276,6 +290,16 @@ impl CanvasTool for CommentsTool<'_> {
         }
         let action = self.annotate.press(pointer, cx);
         *self.pressed = action != ToolAction::Ignored;
+        // A click on text markup is the comment's, a drag the text's: which of them the press is shows later.
+        let markup = (action == ToolAction::Ignored && self.quick == QuickTool::Select && pointer.button == PointerButton::Primary && !self.hidden)
+            .then(|| {
+                let at = Point::new(f64::from(pointer.pos.x), f64::from(pointer.pos.y));
+                bridge::markup_at(self.map.info, &self.map, at, self.map.doc_len(cx.slop), self.map.doc_len(cx.icon_side()))
+            })
+            .flatten();
+        if let Some(slot) = self.markup.as_deref_mut() {
+            *slot = markup;
+        }
         // A press on no comment passes through to the tool beneath (`EmptyPress::PassThrough`): it leaves the comments
         // selected only while Shift or Cmd adds to the selection. A press that began off the pages is no page's and
         // leaves them selected.
@@ -284,6 +308,7 @@ impl CanvasTool for CommentsTool<'_> {
             && pointer.button == PointerButton::Primary
             && !(pointer.mods.shift || pointer.mods.cmd)
             && self.page_under(pointer.pos).is_some()
+            && !self.on_markup()
         {
             self.annotate.selected.clear();
         }
@@ -297,6 +322,9 @@ impl CanvasTool for CommentsTool<'_> {
     }
 
     fn drag(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) {
+        if self.markup.as_deref_mut().is_some_and(|slot| slot.take().is_some()) && !(pointer.mods.shift || pointer.mods.cmd) {
+            self.annotate.selected.clear();
+        }
         if self.annotating() {
             self.annotate.drag(pointer, cx);
         } else if let Some(beneath) = self.beneath.as_mut() {
@@ -305,10 +333,12 @@ impl CanvasTool for CommentsTool<'_> {
     }
 
     fn release(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) {
+        let on_markup = self.on_markup();
         if self.annotating() {
             self.annotate.release(pointer, cx);
         } else if let Some(beneath) = self.beneath.as_mut() {
-            beneath.release(pointer, cx);
+            // The click is the comment's, so that the text beneath takes back what the press began.
+            if on_markup { beneath.cancel(CancelReason::Unchanged, cx) } else { beneath.release(pointer, cx) }
         }
         *self.pressed = false;
     }
@@ -321,6 +351,9 @@ impl CanvasTool for CommentsTool<'_> {
     }
 
     fn cancel(&mut self, reason: CancelReason, cx: &mut ToolContext<'_>) {
+        if let Some(slot) = self.markup.as_deref_mut() {
+            *slot = None;
+        }
         if self.annotating() {
             self.annotate.cancel(reason, cx);
         } else if let Some(beneath) = self.beneath.as_mut() {

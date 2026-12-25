@@ -348,6 +348,7 @@ pub(crate) fn page_tool<'a>(
                     let map = comments::PageMap::new(cx.info, cx.pages, cx.rotation, cx.view);
                     let annotate = CommentsTool::new(&mut view.tool, &mut view.paste, map, &mut view.tool_done, &mut view.tool_pressed)
                         .image_aspect(aspect)
+                        .markup(&mut view.markup_pressed)
                         .settings(tool, cx.comment_prefs, cx.allowed, cx.doc.comments_hidden())
                         .outcome(&mut session.pending_edit, &mut view.notice);
                     let annotate = match snap {

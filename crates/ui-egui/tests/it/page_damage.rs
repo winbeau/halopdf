@@ -97,7 +97,7 @@ fn what_no_page_shows_as_missing_is_named_when_the_document_opens() {
         ("/Names << /EmbeddedFiles 5 0 R >>", "attached files"),
         ("/AcroForm << /Fields [5 0 R] >>", "form fields"),
         ("/OpenAction 5 0 R", "other data"),
-        ("/Outlines 5 0 R /AcroForm << /Fields [5 0 R] >> /PageLabels 6 0 R", "form fields, page labels"),
+        ("/AcroForm << /Fields [5 0 R] >> /Names << /EmbeddedFiles 6 0 R >>", "attached files, form fields"),
     ];
     for (catalog, name) in cases {
         let (mut h, jobs) = harness_of(catalog, &[bad, bad]);
