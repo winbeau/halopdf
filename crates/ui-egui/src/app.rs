@@ -784,7 +784,7 @@ impl eframe::App for HaloPdfApp {
     /// Each frame's work before drawing: opens, the
     /// background jobs' results, and last the close path (the "save changes?" questions).
     ///
-    /// Last-resort guard (app-agents.md rule 13, #3914): a panic in a frame is reported and the app, with
+    /// Last-resort guard (AGENTS.md rule 5, #3914): a panic in a frame is reported and the app, with
     /// every open tab, keeps running; see `frame_guard`.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.begin_logic();

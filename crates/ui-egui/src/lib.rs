@@ -1,7 +1,7 @@
 //! halopdf-ui-egui — the first HaloPDF shell (L7).
 //!
-//! Layout grammar follows plan/acrobat/02-ui-ux.md §1: tab strip, mode bar, left tool panel,
-//! floating quick-action bar, document area, right panel + right rail with page navigation.
+//! Title bar, ribbon tabs, side panes on the left and right of the pages, and a status bar, after Word for Mac
+//! (docs/refactor/35-office-ui.md).
 //! Everything here is presentation: documents, rendering and the tool catalogue live in
 //! `halopdf-engine`.
 

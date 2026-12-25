@@ -1,7 +1,7 @@
 //! Digests, public keys (verification everywhere) and private keys (signing).
 //!
 //! Verification uses RustCrypto. RSA private-key operations use `aws-lc-rs` on native targets
-//! (constant-time; ADR-0009: the `rsa` crate is never used for private keys there). ECDSA
+//! (constant-time; RUSTSEC-2023-0071: the `rsa` crate is never used for private keys there). ECDSA
 //! signing uses RustCrypto with deterministic nonces (RFC 6979).
 
 use zeroize::Zeroizing;
@@ -632,7 +632,7 @@ impl PrivateKey {
         PrivateKey::from_pkcs8(der.as_ref())
     }
 
-    /// RSA keys are generated only on native targets (ADR-0009).
+    /// RSA keys are generated only on native targets (RUSTSEC-2023-0071).
     #[cfg(target_arch = "wasm32")]
     pub fn generate_rsa(_bits: usize) -> Result<PrivateKey, SignError> {
         Err(SignError::Unsupported("creating RSA keys in the browser (use a P-256 key)".into()))

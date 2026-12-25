@@ -164,7 +164,7 @@ pub fn wrap_with(text: &str, size: f64, width: f64, measure: impl Fn(&str, f64) 
 /// The first character of `s` the standard fonts (Helvetica and the rest of the standard 14, in
 /// WinAnsiEncoding) can't draw, so that a generated appearance would show it as `?`. Line breaks
 /// don't count: appearances lay lines out themselves. HaloPDF refuses such text with
-/// [`undrawable_message`] instead of writing `?` (app-agents.md rule 13: never lose work silently).
+/// [`undrawable_message`] instead of writing `?` (AGENTS.md rule 7: never lose work silently).
 pub fn first_undrawable(s: &str) -> Option<char> {
     s.chars().find(|c| !matches!(c, '\n' | '\r') && !win_ansi_encodable(*c))
 }

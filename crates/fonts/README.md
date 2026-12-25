@@ -6,7 +6,7 @@ Today it holds what generated appearances need without a font program:
 
 - `helvetica_width`: the **exact** standard-14 advance widths, via `Std14::Helvetica`. It was an
   estimate by character class until the generated tables landed; those tables are Adobe-authored
-  non-visual technical data, the item clean-room.md permits, carried in `std14_metrics.rs` with
+  non-visual technical data, which is allowed (docs/development.md "字体和素材的来源"), carried in `std14_metrics.rs` with
   `adobe_data = true` in `ATTRIBUTION.toml`. **No font program or typeface from any vendor is
   bundled** — widths and encodings only. Reach for `Std14` directly for any other face.
 - `wrap`: greedy line breaking with that measure (paragraphs on newlines, long words split).

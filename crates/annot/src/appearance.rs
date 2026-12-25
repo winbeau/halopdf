@@ -8,7 +8,7 @@
 //! itself; for the other values, callers that hold the document follow references first
 //! (`draw::with_direct_values`).
 //!
-//! The note icons are HaloPDF's own drawings (clean-room.md and licences.md). Text boxes use a standard text
+//! The note icons are HaloPDF's own drawings (docs/development.md "字体和素材的来源"). Text boxes use a standard text
 //! font with WinAnsi encoding: Helvetica, or the face their `/DA` or `/DS` asks for
 //! ([`crate::text_style`]), and draw Thai, Chinese, Japanese and Korean from the craft-fonts faces,
 //! and Greek and Cyrillic from the bundled Inter face, as Type 3 glyphs

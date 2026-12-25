@@ -80,7 +80,7 @@ impl HaloPdfApp {
             if chosen && !self.still_pick_target(target) {
                 continue;
             }
-            // Last-resort guard (AGENTS.md §4), as for commands: this work runs on behalf of the
+            // Last-resort guard (AGENTS.md rule 5), as for commands: this work runs on behalf of the
             // command that asked, and a panic in it must not take the app down.
             if let Err(m) = halopdf_engine::guard(|| then(self, ctx, picked)) {
                 self.notify_fmt("That didn't work: an internal error stopped it ({m}).", &[("m", m.as_str())]);
