@@ -314,6 +314,20 @@ fn select_all_copies_the_whole_document_while_scrolling_continuously() {
     assert_eq!(paragraphs.map(|glyphs| colour_of_text(&mut h, glyphs)), plain);
 }
 
+/// With the text of the whole document selected a marking tool is picked up but marks nothing, and says so.
+#[test]
+fn a_marking_tool_says_that_it_does_not_mark_the_whole_document() {
+    let (mut h, _jobs) = open(3, RecordingClipboard::default());
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run_steps(2);
+    assert!(h.execute("comment.highlight"));
+    h.run_steps(2);
+    let told = crate::support::shown_notice(&h).unwrap_or_default();
+    assert!(told.contains("can't be marked at once"), "{told:?}");
+    let id = h.state().views[0].id;
+    assert!(h.state().session.get(id).unwrap().info.annotations.is_empty());
+}
+
 /// One page at a time it takes the page shown, and so it does in a document of one page. What was selected of the whole
 /// document is not copied from a view of one page, which can't show it.
 #[test]

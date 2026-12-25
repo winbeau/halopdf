@@ -103,9 +103,9 @@ fn a_document_colour_is_kept_where_it_reads() {
     }
 }
 
-/// The values of Document Properties are in one column, the fields to type in too, and a long one keeps to the window.
+/// The values of Document Properties are in one column, the fields to type in too, and a long one takes the lines it needs.
 #[test]
-fn document_properties_values_line_up() {
+fn document_properties_values_line_up_and_long_fields_wrap() {
     let producer = "A Producer With A Very Long Name That Goes On And On And Lists Every Library It Was Built With, Among Them ".repeat(6);
     let mut h = harness(numbered_pages(2), |_, _| {});
     let ctx = h.ctx.clone();
@@ -132,6 +132,10 @@ fn document_properties_values_line_up() {
     assert!(first.left() <= column && column - first.left() < 16.0, "the fields start with the values: {fields:?}, {column}");
     let long = place("A Producer");
     assert!(long.left() >= window.left() + 8.0 && long.right() <= window.right() - 8.0, "{long:?} in {window:?}");
+    assert!((long.left() - column).abs() < 1.0, "beside its label, as the others: {long:?}, {column}");
+    let line = place("Writer").height();
+    let shown = h.query_all_by(|n| n.value().is_some_and(|value| value == producer.trim_end())).map(|n| n.rect()).next().expect("the producer");
+    assert!(shown.height() > 6.0 * line && shown.contains_rect(long), "all of its lines show: {shown:?} for {long:?}, a line is {line}");
 }
 
 /// The sizes and shares of the space audit end where their headers end.

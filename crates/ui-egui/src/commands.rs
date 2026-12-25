@@ -782,6 +782,9 @@ impl HaloPdfApp {
                 }
                 self.comment_prefs.group_tool[tool.group()] = tool;
                 self.quick_tool = crate::QuickTool::Comment(tool);
+                if tool.markup().is_some() && active.and_then(|i| self.views.get(i)).is_some_and(crate::DocView::all_text_active) {
+                    self.notify_tr("The text of the whole document can't be marked at once. Drag over the text to mark.");
+                }
                 // A text selection made before picking a markup tool is marked right away, on
                 // every page it covers, in one undo step.
                 if let (Some(kind), Some(i)) = (tool.markup(), active)
