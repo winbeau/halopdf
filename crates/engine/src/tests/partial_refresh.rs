@@ -384,7 +384,8 @@ fn annotations_written_in_the_list_itself_are_still_found() {
     };
     check(&mut s, "as opened");
     let note = Shape::Note { at: [300.0, 300.0], icon: NoteIcon::Comment };
-    s.apply(id, Edit::AddAnnotation(NewAnnotation { page: 0, shape: note, contents: "new".into(), author: "Ann".into(), style: Style::default() })).unwrap();
+    s.apply(id, Edit::AddAnnotation(NewAnnotation { page: 0, shape: note, contents: "new".into(), author: "Ann".into(), style: Style::default() }))
+        .unwrap();
     assert!(!s.get(id).unwrap().places_stale);
     check(&mut s, "a comment added after them");
     s.apply(id, Edit::DeleteAnnotation { page: 0, index: 0 }).unwrap();
