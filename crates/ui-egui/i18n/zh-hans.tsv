@@ -189,7 +189,7 @@
 	The image has been copied as a {ext} file	图片已复制为 {ext} 文件
 	the image is empty	图片为空
 	The page has changed; select the image again	页面已更改；请重新选择图片
-	The signature font can't draw “{c}” ({code}). Type it in Latin, Cyrillic or Greek letters, or use Draw or Image.	签名字体无法显示“{c}”（{code}）。请使用拉丁、西里尔或希腊字母输入，或改用“绘制”或“图片”。
+	The signature fonts can't draw “{c}” ({code}). Type it another way, or use Draw or Image.	签名字体写不出“{c}”（{code}）。请换一种写法，或改用“绘制”或“图片”。
 	This comment's appearance can't be changed yet.	此批注的外观尚无法更改。
 	This document has no comments to flatten	本文档没有可拼合的批注
 	This is a picture of a signature, not a digital signature: only the mark on the page goes. The original file is kept as it is.	这是签名的图片，不是数字签名：只会移除页面上的标记。原始文件保持不变。

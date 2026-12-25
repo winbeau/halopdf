@@ -2,11 +2,11 @@
 
 use craft::review::ui::signature::{SignaturePadDialog, SignaturePadResult};
 use craft::review::{SavedSignature, SignatureDraft, SignatureTab};
-use craft::ui::dialog::{DialogResult, PromptAnswer, PromptChoice, StandardPrompt};
+use craft::ui::dialog::{DialogResult, PromptAnswer, PromptChoice, StackDialog as _, StandardPrompt};
 
 use crate::HaloPdfApp;
 use crate::editing::PendingLock;
-use crate::fill_sign::FillTool;
+use crate::fill_sign::{FillTool, undrawn, undrawn_message};
 // PLAN: `fill_sign::scan` must be `pub(crate) mod scan` (pdf-forms-w5 owns `fill_sign.rs`).
 use crate::fill_sign::scan;
 
@@ -32,15 +32,42 @@ pub(crate) fn open(app: &mut HaloPdfApp, initials: bool, editing: bool) {
     }
     draft.editing = editing;
     app.seal_state.changes_signature = editing;
+    show_pad(app, draft);
+}
+
+fn show_pad(app: &mut HaloPdfApp, draft: SignatureDraft) {
     let tab = scan::tab(app.host.clone(), app.wake.clone());
     // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D) -> DialogId` (pdf-hub-w2).
     let import = crate::seal_ui::import::signature(app.host.clone(), app.wake.clone());
     crate::dialogs::host::open(app, SignaturePadDialog::new(draft).scan(tab).import(import));
 }
 
-/// The pad's answer: Apply stores the slot and selects its Fill & Sign tool; Cancel changes nothing.
+/// While the pad is open: says at once which typed character the signature fonts can't draw, once for each.
+pub(crate) fn watch(ctx: &egui::Context, app: &mut HaloPdfApp) {
+    let told = egui::Id::new("signature-undrawn");
+    // `confirm` gives what Apply would keep, without closing the pad.
+    let missing = app.dialogs.get_mut::<SignaturePadDialog>().and_then(|pad| pad.confirm(ctx)).and_then(|kept| undrawn(&kept.signature));
+    let before = ctx.data_mut(|data| data.get_temp::<Option<char>>(told)).flatten();
+    if missing != before {
+        ctx.data_mut(|data| data.insert_temp(told, missing));
+        if let Some(c) = missing {
+            app.notify(undrawn_message(c));
+        }
+    }
+}
+
+/// The pad's answer: Apply stores the slot and selects its Fill & Sign tool; Cancel changes nothing. A name with a
+/// character that can't be drawn is not kept: the pad opens again with it, and says which.
 pub(crate) fn finish(app: &mut HaloPdfApp, result: DialogResult<SignaturePadResult>) {
     let DialogResult::Ok(done) = result else { return };
+    if let (SavedSignature::Typed(text), Some(c)) = (&done.signature, undrawn(&done.signature)) {
+        let mut draft = SignatureDraft::new(done.initials, "");
+        draft.text = text.clone();
+        draft.editing = app.seal_state.changes_signature;
+        show_pad(app, draft);
+        app.notify(undrawn_message(c));
+        return;
+    }
     let tool = if done.initials {
         app.initials = Some(done.signature);
         FillTool::Initials
