@@ -18,7 +18,7 @@
 本机 12 核、36 GB 内存，磁盘空间紧张。一份完整的测试编译约占 7 GB。磁盘至少留 8 GB 空闲，`quiet.py` 在剩余不足 10 GB 时拒绝编译。
 
 - 最多两个写代码的 subagent：界面线、可靠性线各一个，外加一个只读的。
-- `ui-egui` 和界面组件（`vendor/craft-libs` 的 `menu ui-widgets ui-panels ui-contract ui-shell theme`）同一时间只归界面线。可靠性线要改界面代码时，写清问题交给界面线；会丢数据的问题优先插入。
+- `ui-egui` 和界面组件（`crates/ui/` 的 `menu ui-widgets ui-panels ui-contract ui-shell theme`）同一时间只归界面线。可靠性线要改界面代码时，写清问题交给界面线；会丢数据的问题优先插入。
 - 固定两个工作树反复用：`agent-a9415c9fc472c6102`（界面线）和 `agent-a3b09271da63f1b1c`（可靠性线）。换任务前先确认旧成果已合并或已保存，再从 main 开新分支，分支名用任务名。
 - 每个任务切到半天内能合并，超过就拆。分支每天至少合一次 main。
 - 所有 cargo 命令和测试程序都通过 `quiet.py` 运行，不直接调用 cargo，也不加 `-j`：
@@ -68,7 +68,7 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 - 改动中：攒一批改动再 `cargo check`，只跑按名字过滤的相关测试。
 - 提交合并前：改到的模块和依赖它的模块，全部测试加 clippy。
 - 进 main 前：全量测试、全工作区 clippy、fmt、xtask 的 `layers parity assets`。没过的代码不进 main。几个分支可以合成一批，失败再逐个查。
-- 改了 `Cargo.lock`、`vendor/` 或公共组件，直接按进 main 的标准跑。
+- 改了 `Cargo.lock` 或公共组件（`crates/ui/`），直接按进 main 的标准跑。
 - 改了打开、保存、编辑或涂黑的代码，还要重跑验收文件。
 
 ## 汇报格式
