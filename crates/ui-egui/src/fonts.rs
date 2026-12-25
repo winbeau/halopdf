@@ -12,7 +12,7 @@ use crate::i18n::{LANGUAGES, Lang};
 /// The family of the medium-weight interface face.
 const MEDIUM: &str = "medium";
 
-/// Maps a language to the scripts it is written in, from craft-i18n's table.
+/// Maps a language to the scripts it is written in, from halopdf-i18n's table.
 static SCRIPTS: I18nScripts = I18nScripts;
 
 /// The platform whose font rules apply; a parameter so a test can compare them.
@@ -106,7 +106,7 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
     if system_fonts_off { fonts.on_demand(Arc::new(NoCandidates)) } else { fonts.on_demand(Arc::new(MacAwareSystemCandidates)) }
 }
 
-/// System-font candidate provider that augments `craft-ui`'s `SystemCandidates` with modern macOS
+/// System-font candidate provider that augments `halopdf-ui`'s `SystemCandidates` with modern macOS
 /// font locations (including `FontServices.framework/.../Reserved/PingFangUI.ttc`, `STHeiti Medium.ttc`,
 /// `Supplemental/Songti.ttc`, `CJKSymbolsFallback.ttc`, and user `~/Library/Fonts`).
 struct MacAwareSystemCandidates;

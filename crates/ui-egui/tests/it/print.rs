@@ -8,11 +8,11 @@
 use crate::support::AppHarness as _;
 use craft::host::{ManualJobs, Picked, ScriptedFiles};
 use craft::print::ui::{Destination, HostedPrint};
-use craft_ui::dialog::{DialogId, HeldOk};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::print::spool;
+use halopdf_ui::dialog::{DialogId, HeldOk};
 use halopdf_ui_egui::HaloPdfApp;
 use serde_json::json;
 use std::path::{Path, PathBuf};

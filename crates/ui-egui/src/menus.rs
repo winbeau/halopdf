@@ -1,5 +1,5 @@
 //! The menus: one definition ([`HaloPdfApp::menu_bar`]) for the native macOS menu bar and the
-//! in-window bar on Windows, Linux and the web, laid out for each platform by craft-menu.
+//! in-window bar on Windows, Linux and the web, laid out for each platform by halopdf-menu.
 //!
 //! Items run registry commands (`halopdf_engine::commands`) by id, with the registry's label and
 //! shortcut, so a menu click and its shortcut run the same command. A few items have menu-only
@@ -264,8 +264,8 @@ pub(crate) fn menu_path(id: &str) -> Option<&'static [&'static str]> {
     PLACES.iter().find(|(ids, _)| ids.contains(&id)).map(|(_, path)| *path)
 }
 
-/// A registry shortcut as a craft-keymap chord: `command` is ⌘ (Ctrl elsewhere) and `mac_ctrl`
-/// the Control key on macOS. `None` for a key craft-keymap doesn't name.
+/// A registry shortcut as a halopdf-keymap chord: `command` is ⌘ (Ctrl elsewhere) and `mac_ctrl`
+/// the Control key on macOS. `None` for a key halopdf-keymap doesn't name.
 pub(crate) fn chord(s: Shortcut) -> Option<Chord> {
     let key = Key::parse(s.key)?;
     Some(Chord::new(Mods { cmd: s.command, ctrl: s.mac_ctrl, alt: s.alt, shift: s.shift }, key))
@@ -581,7 +581,7 @@ pub(crate) fn frame(app: &mut HaloPdfApp, ctx: &egui::Context) {
     }
     let gate = gate(app, text_editing(ctx));
     let clicks = app.native_menu.as_mut().map(|native| {
-        // The menu events since the last frame, before the gate as craft-menu asks: clicks wait
+        // The menu events since the last frame, before the gate as halopdf-menu asks: clicks wait
         // for `take_clicks`, key equivalents become the key presses they were.
         native.poll(ctx);
         native.set_gate(gate);

@@ -72,7 +72,7 @@ This change does not alter persistence of other print preferences.
 Headless `doc_print` defaults are unchanged.
 
 `spool` delegates discovery, driver options, preferences and submission to
-[`craft-print`](https://github.com/storytold/craft-libs/tree/main/crates/print).
+[`halopdf-system-print`](https://github.com/storytold/craft-libs/tree/main/crates/print).
 HaloPDF retains page selection, imposition, annotations and print-permission checks.
 CUPS jobs stream through stdin with `fit-to-page=false`, and with `orientation-requested=4` when
 every sheet is landscape (`cups_orientation`), since CUPS would otherwise shrink a landscape
@@ -136,7 +136,7 @@ this is not per-page paper-source selection.
 
 **PDF scale** describes the source-to-sheet transform in the previewed print-ready
 PDF, not measured physical output. Fit reserves an 18 pt margin and can reduce even
-a matching page. On Windows craft-print sends the sheets as vectors with a PrintTicket
+a matching page. On Windows halopdf-system-print sends the sheets as vectors with a PrintTicket
 for the sheet's exact paper and no scaling (#599's approach), validated by the driver:
 a job is refused, not shrunk, when the driver lacks the paper or would change it. Verify
 the driver's paper settings and physical calibration before relying on drawing scale.

@@ -1,0 +1,37 @@
+//! Built-in words of the docking family.
+
+halopdf_ui::words! {
+    /// The words of the dock's handles and chrome.
+    pub struct DockWords {
+        resize: "splitter.resize" = "Resize panels";
+        /// The name of the dock area for assistive technology.
+        panels: "dockRoot.panels" = "Panels";
+        /// The name of a group's drag bar and top border. `{name}` stands for the label of the panel the group shows.
+        move_group: template "dockGroup.move" = "Move tab group";
+        /// The name of a column bar. `{name}` stands for the labels of the panels the column's groups show, joined
+        /// by ", ".
+        move_column: template "dockColumn.move" = "Move panel column";
+        collapse_column: "dockColumn.collapse" = "Collapse column to icons";
+        expand_column: "dockColumn.expand" = "Expand column";
+        /// The double arrow of a stepped column at one step, which widens it to two.
+        two_steps: "dockColumn.twoSteps" = "Show in two columns";
+        /// The double arrow of a stepped column at more than one step, which narrows it to one.
+        one_step: "dockColumn.oneStep" = "Show in one column";
+        move_window: "floatingGroup.move" = "Move panel window";
+        close_window: "floatingGroup.close" = "Close panel window";
+        /// The tooltip and accessible name of the panel-menu button.
+        panel_menu: "dockGroup.panelMenu" = "Panel Menu";
+        /// The name of the close button in a titled group's header.
+        close_panel: template "dockGroup.closePanel" = "Close {name}";
+
+        // The panel commands, as the menus name them.
+        move_to_other_side: "dock.moveToOtherSide" = "Move to Other Side";
+        float_panel: "dock.floatPanel" = "Float";
+        float_group: "dock.floatGroup" = "Float Tab Group";
+        dock_panel: "dock.dockPanel" = "Dock Panel";
+        close: "dock.closePanel" = "Close";
+        close_group: "dock.closeGroup" = "Close Tab Group";
+
+
+    }
+}

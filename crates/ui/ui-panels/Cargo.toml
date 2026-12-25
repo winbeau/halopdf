@@ -1,0 +1,47 @@
+[package]
+name = "halopdf-ui-panels"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Sections, dialogs, docking and rails of the craft UI library"
+
+[lib]
+# Every test lives in the `it` integration binary.
+test = false
+
+[lints]
+workspace = true
+
+[features]
+suite = ["testing", "halopdf-ui-widgets/suite"]
+default = []
+# `halopdf_ui::testing` with `testing::internals`.
+testing = ["halopdf-ui-widgets/testing"]
+
+[dependencies]
+halopdf-ui-widgets = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-keymap = { workspace = true, features = ["egui"] }
+halopdf-theme = { workspace = true }
+halopdf-ui-macros = { workspace = true }
+egui = { workspace = true }
+halopdf-host = { workspace = true }
+# `dialog::UnsavedChangesDialog` answers a `halopdf_quit` close.
+halopdf-quit = { workspace = true }
+halopdf-i18n = { workspace = true, features = ["collate"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+halopdf-ui-panels = { path = ".", features = ["suite"] }
+halopdf-behavior = { workspace = true }
+halopdf-keymap = { workspace = true, features = ["egui"] }
+egui = { workspace = true }
+serde = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+harness = false

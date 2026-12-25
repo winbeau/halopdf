@@ -58,6 +58,12 @@ list (author, source, license) is in ATTRIBUTION.md.
   crates/cms/profiles holds two CMYK profiles made by that crate, CC0-1.0. craft-coated-fogra39.icc is fitted to the
   FOGRA39 characterisation data of Fogra (Fogra Forschungsinstitut für Medientechnologien e.V.), www.fogra.org; the name
   identifies the reference data and implies no certification, approval or endorsement by Fogra.
+- The interface components of craft-libs, under the same terms: windows, menus, dialogs, panels, controls, themes, settings,
+  translations and printing, taken into crates/ui. crates/ui/NOTICE names the applications their parts came from and their
+  contributors. Its icon sets are Lucide (ISC and MIT), Phosphor (MIT), IBM Carbon (Apache-2.0) and Tabler Icons (MIT), and
+  its fonts Inter (SIL OFL 1.1): see the licence file in each folder of crates/ui/ui-contract/icons and fonts. Its data for
+  sorting, dates and numbers (crates/ui/i18n/data) is made from Unicode's CLDR and ICU, Unicode-3.0
+  (licenses/ICU4X-LICENSE.txt).
 - egui default fonts (epaint_default_fonts, via eframe) — Ubuntu Light (Ubuntu Font Licence 1.0),
   Hack (MIT / Bitstream Vera licence), Noto Emoji (SIL OFL 1.1), emoji-icon-font (MIT).
 - Colour profile in crates/interpret/assets — CGATS001Compat-v2-micro.icc (CC0-1.0, Clinton Ingram).

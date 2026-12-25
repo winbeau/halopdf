@@ -20,7 +20,7 @@
 //!   11 caption (ribbon labels), 12.5 label, 13 body, 14 title, 16 heading, 26 display.
 //!
 //! Colours go through `craft::theme::format::parse` and sizes through [`craft::theme::AppSizes::parse`], so every
-//! `craft-ui` surface (ribbon, dialogs, panels, menus, the start screen) inherits them; app code draws with theme
+//! `halopdf-ui` surface (ribbon, dialogs, panels, menus, the start screen) inherits them; app code draws with theme
 //! tokens, never literal colours. The ribbon's own metrics, which are no theme token, are [`RIBBON_LOOK`].
 
 use std::sync::{Arc, OnceLock};

@@ -18,6 +18,7 @@ jobs = int(sys.argv[4]) if len(sys.argv) > 4 else 2
 THREADS = max(1, int(os.environ.get("RUST_TEST_THREADS", "4")))  # quiet.py sets the total
 ALONE = "crates/ui-egui::test::it"
 TREE = snapshot.tree(repo)
+RUST_LIBS = subprocess.run(["rustc", "--print", "target-libdir"], cwd=repo, capture_output=True, text=True).stdout.strip()
 
 
 def programs():
@@ -39,6 +40,9 @@ def outcomes(text):
     r = {}
     for m in re.finditer(r"^test (.+?)(?: - should panic)? \.\.\. (?:.*?)(ok|FAILED|ignored)\b", text, re.M):
         r[m.group(1)] = m.group(2)
+    # What another test prints on stderr at the same moment can stand before it on the line.
+    for m in re.finditer(r"(?<=\S )test (\S+) \.\.\. (ok|FAILED|ignored)$", text, re.M):
+        r.setdefault(m.group(1), m.group(2))
     failures = re.search(r"\nfailures:\n((?:    \S.*\n)+)\ntest result", text)
     for name in failures.group(1).split("\n") if failures else []:
         if name.strip():
@@ -65,6 +69,7 @@ def run(key, exe, folder, threads):
     passed = [t for t, o in state["tests"].items() if o == "ok"]
     env = dict(os.environ, CARGO_MANIFEST_DIR=folder, RUST_BACKTRACE="0", CARGO=os.path.expanduser("~/.cargo/bin/cargo"))
     env["PATH"] = os.path.dirname(os.path.dirname(exe)) + ":" + env["PATH"]
+    env["DYLD_FALLBACK_LIBRARY_PATH"] = RUST_LIBS  # the tests of a macro crate load the compiler's libraries
     skip = ["--exact", *(a for t in passed for a in ("--skip", t))] if passed else []
     began = time.time()
     with open(name + ".log", "w") as f:

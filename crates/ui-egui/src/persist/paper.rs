@@ -17,7 +17,7 @@ impl Paper {
         }
     }
 
-    /// The system region's paper (craft-i18n reads it once per process).
+    /// The system region's paper (halopdf-i18n reads it once per process).
     pub fn system() -> Paper {
         match craft::i18n::Region::system().paper {
             craft::i18n::Paper::A4 => Paper::A4,

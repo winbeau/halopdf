@@ -37,7 +37,7 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Shared UI, PDF components and spooler; Cargo.toml pins immutable revisions. craft-print pins
+# Shared UI, PDF components and spooler; Cargo.toml pins immutable revisions. halopdf-system-print pins
 # storytold's winprint fork (Windows printing, #1107) to an immutable revision of its own.
 allow-git = [
     "https://github.com/storytold/craft-libs",
@@ -59,9 +59,9 @@ ignore = [
     # (ADR-0009). Revisit when a fixed `rsa` ships.
     { id = "RUSTSEC-2023-0071", reason = "rsa is used for verification only (ADR-0009)" },
     # proc-macro-error is unmaintained (no vulnerability). It reaches the tree as a proc macro of
-    # winprint's fmt-derive (craft-print's Windows spooler), so it runs at compile time on Windows
+    # winprint's fmt-derive (halopdf-system-print's Windows spooler), so it runs at compile time on Windows
     # and is not in the binary.
-    { id = "RUSTSEC-2024-0370", reason = "compile-time proc macro of winprint's fmt-derive (craft-print Windows printing, #1107)" },
+    { id = "RUSTSEC-2024-0370", reason = "compile-time proc macro of winprint's fmt-derive (halopdf-system-print Windows printing, #1107)" },
     # zvariant, zbus_names and zvariant_derive are unmaintained (no vulnerability, and no fixed
     # release to move to). They reach the tree as the D-Bus stack behind `accesskit_unix` ->
     # `atspi`, which is Linux accessibility only, and as a dev-dependency of halopdf-platform.
@@ -82,8 +82,8 @@ ignore = [
 crate = "epaint_default_fonts"
 allow = ["OFL-1.1", "Ubuntu-font-1.0"]
 
-# winprint (craft-print's Windows spooler, #1107) lists reqwest as a build-dependency for its
-# PDFium download, which only runs with its `pdfium` feature; craft-print turns that off. The CA
+# winprint (halopdf-system-print's Windows spooler, #1107) lists reqwest as a build-dependency for its
+# PDFium download, which only runs with its `pdfium` feature; halopdf-system-print turns that off. The CA
 # bundle reqwest brings is CDLA-Permissive-2.0 data and is compiled into winprint's build script
 # only, never into HaloPDF. Remove when winprint makes those build-dependencies optional.
 [[licenses.exceptions]]

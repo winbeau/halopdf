@@ -1,0 +1,44 @@
+//! The Appearance menu: "Sync with System", the light and dark themes as radio rows, and a row
+//! that steps to the next mode.
+//!
+//! The Mac layout puts the submenu in the app menu ([`crate::ItemRole::Appearance`]); Windows and
+//! Linux keep it where the app puts it. Choosing a row reports [`THEME_COMMAND`] with the choice;
+//! the app stores it and installs the theme. The app passes the theme rows, so this crate needs
+//! no theme store.
+
+use halopdf_keymap::CommandRef;
+use halopdf_theme::ThemeId;
+
+/// The command every Appearance row runs: `{"mode":"system"}`, `{"mode":"next"}` or
+/// `{"theme": "<id>", "dark": <bool>}`.
+pub const THEME_COMMAND: &str = "app.theme";
+
+/// What an Appearance row chose.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ThemeChoice {
+    /// Follow the system's light or dark mode.
+    System,
+    /// A theme in its light (`dark: false`) or dark mode.
+    #[non_exhaustive]
+    Theme {
+        /// The theme.
+        id: ThemeId,
+        /// Whether its dark mode is chosen.
+        dark: bool,
+    },
+    /// Step to the next mode.
+    NextMode,
+}
+
+impl ThemeChoice {
+    /// The command that makes this choice.
+    pub fn command(&self) -> CommandRef {
+        let params = match self {
+            ThemeChoice::System => serde_json::json!({ "mode": "system" }),
+            ThemeChoice::NextMode => serde_json::json!({ "mode": "next" }),
+            ThemeChoice::Theme { id, dark } => serde_json::json!({ "theme": id.as_str(), "dark": dark }),
+        };
+        CommandRef::with_params(THEME_COMMAND, params)
+    }
+}

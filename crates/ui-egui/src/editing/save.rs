@@ -18,7 +18,7 @@ use super::SaveTarget;
 use crate::dialogs::missing_pages::Purpose;
 
 /// Where a save writes, on the web. The desktop's is the framework save flow's
-/// (`craft::dialogs::save::SaveTarget`); craft-dialogs builds only natively (rfd's blocking panels,
+/// (`craft::dialogs::save::SaveTarget`); halopdf-dialogs builds only natively (rfd's blocking panels,
 /// threads), so the web keeps the same three answers here.
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

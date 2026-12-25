@@ -111,6 +111,7 @@ mod recovery;
 mod redact;
 mod reload;
 mod save_refusals;
+mod saved_settings;
 mod scan_clean;
 mod script_noop;
 mod scrollbars;

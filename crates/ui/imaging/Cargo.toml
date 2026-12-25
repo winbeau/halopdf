@@ -1,0 +1,35 @@
+[package]
+name = "halopdf-imaging"
+description = "The moving pixels of a picture that is dragged or resized on a canvas."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+autotests = false
+
+[lib]
+# The lib's test target is the crate's one test executable: its trials and, with `screen-testing`, the
+# screen tests in tests/it.
+harness = false
+
+[lints]
+workspace = true
+
+[features]
+suite = ["screen-testing", "halopdf-ui/suite"]
+default = []
+# The widget (`halopdf_imaging::ui`).
+ui = ["dep:halopdf-behavior", "dep:halopdf-ui", "dep:egui"]
+# Stories and integration trials of the widget.
+screen-testing = ["ui", "halopdf-ui/testing"]
+
+[dependencies]
+halopdf-behavior = { workspace = true, optional = true }
+halopdf-host = { workspace = true }
+halopdf-ui = { workspace = true, optional = true }
+egui = { workspace = true, optional = true }
+
+[dev-dependencies]
+halopdf-ui = { workspace = true, features = ["suite"] }
+egui = { workspace = true }

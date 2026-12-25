@@ -1,0 +1,25 @@
+[package]
+name = "halopdf-ui-test-kit"
+description = "Test kits shared by the halopdf-ui crates' integration binaries."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[features]
+suite = ["halopdf-ui-contract/suite"]
+
+[dependencies]
+halopdf-ui-contract = { workspace = true, features = ["testing"] }
+egui = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-host = { workspace = true }

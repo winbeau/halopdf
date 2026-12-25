@@ -1,0 +1,155 @@
+[package]
+autotests = false
+name = "craft"
+description = "The craft libraries in one dependency: one feature per crate, `ui` for their egui side"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+halopdf-behavior = { workspace = true }
+halopdf-host = { workspace = true }
+halopdf-i18n = { workspace = true }
+halopdf-theme = { workspace = true }
+egui = { workspace = true, optional = true }
+toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
+halopdf-atomic = { workspace = true, optional = true }
+halopdf-color-ui = { workspace = true, optional = true }
+halopdf-dialogs = { workspace = true, optional = true }
+halopdf-docpath = { workspace = true, optional = true }
+halopdf-draw = { workspace = true, optional = true }
+halopdf-font-catalog = { workspace = true, features = ["default"], optional = true }
+halopdf-font-manager = { workspace = true, optional = true }
+halopdf-imaging = { workspace = true, optional = true }
+halopdf-keymap = { workspace = true, optional = true }
+halopdf-menu = { workspace = true, optional = true }
+halopdf-desktop = { workspace = true, optional = true }
+halopdf-pages = { workspace = true, optional = true }
+halopdf-system-print = { workspace = true, optional = true }
+halopdf-quit = { workspace = true, optional = true }
+halopdf-settings = { workspace = true, optional = true }
+halopdf-review = { workspace = true, optional = true }
+halopdf-text = { workspace = true, optional = true }
+halopdf-web-api = { workspace = true, optional = true }
+halopdf-web-host = { workspace = true, optional = true }
+halopdf-window = { workspace = true, optional = true }
+halopdf-ui = { workspace = true, optional = true }
+halopdf-svg = { workspace = true, optional = true }
+halopdf-tracked = { workspace = true, optional = true }
+halopdf-browse = { workspace = true, optional = true }
+
+[features]
+ui = [
+    "dep:halopdf-ui",
+    "dep:egui",
+    "halopdf-color-ui?/ui",
+    "halopdf-dialogs?/ui",
+    "halopdf-draw?/ui",
+    "halopdf-font-manager?/ui",
+    "halopdf-host/ui",
+    "halopdf-imaging?/ui",
+    "halopdf-pages?/ui",
+    "halopdf-system-print?/ui",
+    "halopdf-quit?/ui",
+    "halopdf-review?/ui",
+    "halopdf-text?/ui",
+    "halopdf-window?/ui",
+]
+screen-testing = [
+    "ui",
+    "halopdf-ui/testing",
+    "halopdf-color-ui?/screen-testing",
+    "halopdf-dialogs?/screen-testing",
+    "halopdf-draw?/screen-testing",
+    "halopdf-font-manager?/screen-testing",
+    "halopdf-imaging?/screen-testing",
+    "halopdf-menu?/screen-testing",
+    "halopdf-pages?/screen-testing",
+    "halopdf-system-print?/screen-testing",
+    "halopdf-review?/screen-testing",
+    "halopdf-text?/screen-testing",
+]
+suite = [
+    "screen-testing",
+    "halopdf-ui/suite",
+    "halopdf-color-ui?/suite",
+    "halopdf-dialogs?/suite",
+    "halopdf-draw?/suite",
+    "halopdf-font-manager?/suite",
+    "halopdf-imaging?/suite",
+    "halopdf-menu?/suite",
+    "halopdf-pages?/suite",
+    "halopdf-system-print?/suite",
+    "halopdf-review?/suite",
+    "halopdf-text?/suite",
+]
+atomic = ["dep:halopdf-atomic"]
+
+browse = ["dep:halopdf-browse"]
+
+color-ui = ["dep:halopdf-color-ui", "settings"]
+
+dialogs = ["dep:halopdf-dialogs", "browse"] # native only: rfd's folder picker and file paths
+
+docpath = ["dep:halopdf-docpath"]
+
+draw = ["dep:halopdf-draw", "keymap"]
+
+font-catalog = ["dep:halopdf-font-catalog"]
+font-catalog-system = ["font-catalog", "halopdf-font-catalog/system"]
+
+font-manager = ["dep:halopdf-font-manager"]
+
+i18n-collate = ["halopdf-i18n/collate"]
+
+imaging = ["dep:halopdf-imaging"]
+
+keymap = ["dep:halopdf-keymap"]
+keymap-egui = ["keymap", "halopdf-keymap/egui"]
+
+menu = ["dep:halopdf-menu"]
+
+pages = ["dep:halopdf-pages", "keymap"]
+
+platform = ["dep:halopdf-desktop"]
+platform-appearance = ["platform", "halopdf-desktop/appearance"]
+platform-browser = ["platform", "halopdf-desktop/browser"]
+platform-clipboard = ["platform", "halopdf-desktop/clipboard"]
+platform-clipboard-system = ["platform", "halopdf-desktop/clipboard-system"]
+platform-screen = ["platform", "halopdf-desktop/screen"]
+platform-testing = ["platform", "halopdf-desktop/testing"]
+
+print = ["dep:halopdf-system-print"]
+
+quit = ["dep:halopdf-quit"]
+
+review = ["dep:halopdf-review", "keymap"]
+
+settings = ["dep:halopdf-settings"]
+settings-testing = ["settings", "halopdf-settings/testing"]
+
+svg = ["dep:halopdf-svg"]
+svg-draw = ["svg", "halopdf-svg/draw"]
+svg-tree-core = ["svg", "halopdf-svg/tree-core"]
+
+text = ["dep:halopdf-text", "keymap"]
+text-find = ["text", "halopdf-text/find"]
+
+tracked = ["dep:halopdf-tracked"]
+tracked-serde = ["tracked", "halopdf-tracked/serde"]
+
+ui-app = ["ui", "halopdf-ui/app"]
+ui-testing = ["ui", "halopdf-ui/testing"]
+
+web-api = ["dep:halopdf-web-api"]
+
+web-host = ["dep:halopdf-web-host"]
+
+window = ["dep:halopdf-window"]
+window-appkit = ["window", "halopdf-window/appkit"]
+

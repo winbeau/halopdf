@@ -29,7 +29,7 @@ pub mod input;
 
 /// Numeric fields follow the formatting region even when the interface language is English.
 pub fn typed_decimal(value: f64, places: usize) -> String {
-    craft_i18n::Format::new(&craft_i18n::Region::system(), craft_i18n::Digits::Locale).number_ungrouped(value, places)
+    halopdf_i18n::Format::new(&halopdf_i18n::Region::system(), halopdf_i18n::Digits::Locale).number_ungrouped(value, places)
 }
 
 /// Step frames until `ready` holds or 30 seconds pass, and say whether it held. For background work

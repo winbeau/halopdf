@@ -1,5 +1,5 @@
 //! `LinkSearch` and `SearchHit`: a cancellable folder search for missing links, run as a job
-//! (craft-browse's `SearchRun` runs it on a `JobQueue`).
+//! (halopdf-browse's `SearchRun` runs it on a `JobQueue`).
 
 use std::path::PathBuf;
 
