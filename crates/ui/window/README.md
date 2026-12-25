@@ -20,7 +20,7 @@ title bar" (`TitleBarPref::System`) gives the frame to the OS, window manager or
 | Platform, desktop, backend | Default | With "Use system title bar" |
 | --- | --- | --- |
 | macOS | `Inset`: full-size content view, hidden title, traffic lights over the app's bar | `Native` |
-| Windows | `Integrated(Windows)`: minimize, maximize, close at the right | `Native` |
+| Windows | `Native` | `Native` |
 | GNOME, Wayland or XWayland | `Integrated(Adwaita)`, in the order of `button-layout` | `Native` |
 | KDE, Wayland or X11 | `Integrated(Breeze)`, in the order of KWin's `ButtonsOnLeft` and `ButtonsOnRight` | `Native` |
 | COSMIC, Xfce, Cinnamon, MATE, other floating desktops | `Integrated(Generic)` in the order of `gtk-decoration-layout`; Adwaita or Breeze when the GTK theme is one of those | `Native` |

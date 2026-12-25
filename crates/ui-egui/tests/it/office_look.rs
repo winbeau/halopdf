@@ -57,8 +57,8 @@ impl<S> eframe::App for Bench<S> {
         halopdf_ui::shell::embed::logic(ctx, || halopdf_ui::shell::embed::CloseDecision::Close);
     }
 
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        halopdf_ui::shell::embed::before_ui(ui.ctx(), frame);
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        halopdf_ui::shell::embed::before_ui(ui.ctx());
         egui::CentralPanel::default().show(ui, |ui| (self.body)(ui, &mut self.state));
     }
 }

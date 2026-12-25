@@ -2528,7 +2528,7 @@ fn home_recent_context_menu_reveals_the_target_without_opening_or_removing_it() 
 
 #[test]
 fn unused_document_tab_space_moves_and_maximizes_the_integrated_window() {
-    unused_document_tab_space_moves_and_zooms_the_window(halopdf_window::policy::Os::Windows);
+    unused_document_tab_space_moves_and_zooms_the_window(halopdf_window::policy::Os::Linux);
 }
 
 #[test]

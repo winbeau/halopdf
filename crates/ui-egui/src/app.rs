@@ -709,7 +709,7 @@ impl eframe::App for HaloPdfApp {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        embed::before_ui(ui.ctx(), frame);
+        embed::before_ui(ui.ctx());
         #[cfg(target_os = "macos")]
         self.metal_fullscreen.apply(ui.ctx(), frame);
         self.begin_ui();

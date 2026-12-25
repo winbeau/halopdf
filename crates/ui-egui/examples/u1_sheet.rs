@@ -115,8 +115,8 @@ impl eframe::App for Sheet {
         halopdf_ui::shell::embed::logic(ctx, || halopdf_ui::shell::embed::CloseDecision::Close);
     }
 
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        halopdf_ui::shell::embed::before_ui(ui.ctx(), frame);
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        halopdf_ui::shell::embed::before_ui(ui.ctx());
         egui::CentralPanel::default().frame(egui::Frame::new()).show(ui, |ui| {
             // The window's light grey (dark grey in dark mode) behind everything, as the app's chrome.
             let ground = Stack::new().surface(SurfaceKind::Background).sizing(Sizing::Fill).pad(Pad::Regular).gap(Gap::Section);

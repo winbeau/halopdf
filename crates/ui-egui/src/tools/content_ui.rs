@@ -1859,8 +1859,8 @@ mod tests {
             fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
                 halopdf_ui::shell::embed::logic(ctx, || halopdf_ui::shell::embed::CloseDecision::Close);
             }
-            fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-                halopdf_ui::shell::embed::before_ui(ui.ctx(), frame);
+            fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+                halopdf_ui::shell::embed::before_ui(ui.ctx());
                 egui::CentralPanel::default().show(ui, |ui| {
                     if let Some(ImageAction::Update(AddedContent::Image(i))) = image_panel(ui, &self.img) {
                         self.out = Some(i);

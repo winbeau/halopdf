@@ -29,14 +29,11 @@ mod shell;
 mod spec;
 mod viewport;
 
-pub use hit::{CaptionRegions, HitSink, ResizeEdge, WindowHit};
-pub(crate) use hit::{hit_sink_installed, note_exclusive};
-use hit::{publish_regions, replay_caption_events};
+pub(crate) use hit::note_exclusive;
+use hit::publish_regions;
+pub use hit::{CaptionRegions, ResizeEdge, WindowHit};
 pub use host::{KeyEquivalent, WindowHost};
 pub(crate) use host::{clear_source_pointer, note_moved_pointer, note_source_pointer, system_pointer};
-#[cfg(windows)]
-#[doc(hidden)]
-pub use native::route_root;
 pub use native::{WindowAction, act, double_click_action};
 use placement::record_placement;
 pub(crate) use shell::base_shell;
@@ -126,14 +123,10 @@ pub(crate) struct Record {
     placed: Option<Geometry>,
     last_pos: Option<Pos2>,
     last_inner_size: Option<Vec2>,
-    /// The window procedure's hit test, once the platform layer installed it.
-    sink: Option<HitSink>,
     /// The title the window was opened with, which finds its OS window.
     title: Option<String>,
     /// The OS window, once found.
     native: Option<NativeWindow>,
-    /// The pass of the last failed search for the OS window, so the search repeats only every `SEARCH_EVERY` passes.
-    searched: Option<u64>,
     /// The opacity the window was last set to; 1 is opaque.
     opacity: Option<f32>,
     /// The app runs the window's move from its move band (a dock window's title row, whose move docks the window), so a
@@ -170,9 +163,6 @@ enum Raise {
     /// The modal's window was raised.
     Done,
 }
-
-/// Passes between searches for an OS window that was not found.
-const SEARCH_EVERY: u64 = 20;
 
 /// An OS move or resize started in the pass `pass`: the OS keeps the press and sends no release. `released` is the
 /// pass whose input the runtime ended the press in.
@@ -290,7 +280,6 @@ fn size_changed(before: egui::Vec2, now: egui::Vec2) -> bool {
 /// event.
 pub(crate) fn input_hook(ctx: &Context, input: &mut RawInput) -> bool {
     let viewport = input.viewport_id;
-    replay_caption_events(ctx, viewport, input);
     let located = locate_wheel(ctx, input);
     let base = base_shell(ctx);
     let undecorated = base.caps.contains(Caps::OS_RESIZES_UNDECORATED) && window_info(ctx, viewport, &base).chrome == WindowChrome::Integrated;

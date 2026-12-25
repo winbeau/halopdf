@@ -7,7 +7,7 @@
 //! | Platform, desktop, backend | Default | With "Use system title bar" |
 //! |---|---|---|
 //! | macOS | `Inset` | `Native` |
-//! | Windows | `Integrated(Windows)` | `Native` |
+//! | Windows | `Native` | `Native` |
 //! | GNOME, Wayland or XWayland | `Integrated(Adwaita)`, `button-layout` order | `Native` |
 //! | KDE, Wayland or X11 | `Integrated(Breeze)`, KWin's order | `Native` |
 //! | COSMIC, Xfce, Cinnamon, MATE, other floating desktops | `Integrated(Generic)`, or Adwaita or Breeze when the GTK theme is one of those | `Native` |
@@ -137,7 +137,7 @@ pub struct Decision {
     /// system's, `None` when the platform and setting decided.
     pub overridden: Option<bool>,
     /// The desktop the decision was made for, so an app can hide the "Use system title bar" row
-    /// where it changes nothing (tiling compositors, web) without probing again.
+    /// where it changes nothing (Windows, tiling compositors) without probing again.
     pub desktop: Desktop,
 }
 
@@ -224,6 +224,9 @@ fn integrated_frame(
     };
     match os {
         Os::Mac => Frame::Inset(MacInset::default()),
+        // The system draws the title bar: snap layouts, the system menu and the resize borders are its own. Only the
+        // override asks for the app's bar here.
+        Os::Windows if !forced => Frame::Native,
         Os::Windows => captions(CaptionFamily::Windows),
         // Linux and every other system.
         _ => {
@@ -331,7 +334,7 @@ mod tests {
     fn decided(pref: TitleBarPref, style: Option<&str>, layout: Option<&str>) -> Frame {
         let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
         let inputs = Inputs {
-            os: Os::Windows,
+            os: Os::Linux,
             runtime: Runtime::Native,
             backend: Backend::Wayland,
             desktop: &desktop,
@@ -354,7 +357,7 @@ mod tests {
     #[test]
     fn a_caption_override_replaces_an_integrated_frames_family_and_usable_layout() {
         let base = captions(decided(TitleBarPref::Integrated, None, None));
-        assert_eq!(base.family, CaptionFamily::Windows);
+        assert_eq!(base.family, CaptionFamily::Generic);
 
         let styled = captions(decided(TitleBarPref::Integrated, Some("Breeze"), None));
         assert_eq!(styled.family, CaptionFamily::Breeze, "the family variable picks the family");
@@ -368,6 +371,16 @@ mod tests {
         assert_ne!(laid.layout, base.layout);
 
         assert_eq!(decided(TitleBarPref::System, Some("breeze"), Some("close:")), Frame::Native, "a native frame has no captions to change");
+    }
+
+    /// Windows draws its own title bar, whatever the setting says; only the override asks for the app's bar.
+    #[test]
+    fn windows_has_the_systems_title_bar() {
+        let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
+        let frame = |pref, env| decide(Os::Windows, Runtime::Native, Backend::X11, &desktop, WindowKind::Main, pref, env).frame;
+        assert_eq!(frame(TitleBarPref::Integrated, None), Frame::Native);
+        assert_eq!(frame(TitleBarPref::System, None), Frame::Native);
+        assert_eq!(captions(frame(TitleBarPref::System, Some("app"))).family, CaptionFamily::Windows);
     }
 
     #[cfg(feature = "ui")]

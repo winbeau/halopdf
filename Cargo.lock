@@ -3967,7 +3967,6 @@ dependencies = [
  "halopdf-ui-shell",
  "halopdf-ui-test-kit",
  "halopdf-window",
- "raw-window-handle",
  "serde",
 ]
 
@@ -4002,13 +4001,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "halopdf-win32"
-version = "0.23.1"
-dependencies = [
- "winsafe",
-]
-
-[[package]]
 name = "halopdf-window"
 version = "0.23.1"
 dependencies = [
@@ -4017,12 +4009,10 @@ dependencies = [
  "halopdf-behavior",
  "halopdf-host",
  "halopdf-settings",
- "halopdf-win32",
  "muda",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "raw-window-handle",
  "serde_json",
  "tempfile",
  "wayland-client",

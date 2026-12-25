@@ -134,8 +134,8 @@ impl<A: ShellApp> eframe::App for Driver<A> {
         embed::logic(ctx, || self.app.close_requested());
     }
 
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        embed::before_ui(ui.ctx(), frame);
+    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        embed::before_ui(ui.ctx());
         self.app.ui(ui);
     }
 }

@@ -1,19 +1,17 @@
-//! The OS window of a viewport: finding it, sending it window commands, routing its hit test and the OS move hand-off.
+//! The OS window of a viewport: finding it, sending it window commands and the OS move hand-off.
 
-use super::hit::{HitSink, ResizeEdge, hit_sink_installed};
-use super::host::scale_of;
+use super::hit::ResizeEdge;
 #[cfg(doc)]
 use super::logic;
 use super::shell::{base_shell, os_of, window_info};
 use super::spec::{Standing, WindowLevel};
-use super::{HandOff, Record, SEARCH_EVERY, shared};
+use super::{HandOff, Record, shared};
 use crate::runtime::egui::{pass, viewports};
 use crate::runtime::frame::{PerViewport, Stored};
 use egui::{Context, Pos2, Rect, Vec2, ViewportId};
 use halopdf_host::target::{Caps, DoubleClick, Os, WindowState};
 use halopdf_window::native::NativeWindow;
 use halopdf_window::policy::Frame;
-use std::sync::Arc;
 
 /// The last title the host set for a viewport.
 #[derive(Default)]
@@ -60,7 +58,7 @@ pub enum WindowAction {
     /// Changes the window's title.
     SetTitle(String),
     /// Sets the window's opacity, 1 being opaque (a dock window fades while its drag highlights a drop target).
-    /// The platform applies it where it can: a layered window on Windows, `NSWindow.alphaValue` on macOS. The
+    /// The platform applies it where it can: `NSWindow.alphaValue` on macOS. The
     /// action returns whether the platform applied it.
     SetOpacity(f32),
 }
@@ -197,8 +195,8 @@ fn standing(ctx: &Context, viewport: ViewportId, level: WindowLevel) -> Standing
     level.standing(viewport, shared(ctx, |shared| shared.app), os_of(ctx))
 }
 
-/// Applies `opacity` to the OS window. A faded window is told again in every pass, because the window system's own
-/// style changes can drop the layered style; an opaque one only when it was faded. Returns whether the platform applied
+/// Applies `opacity` to the OS window. A faded window is told again in every pass; an opaque one only when it was
+/// faded. Returns whether the platform applied
 /// it now.
 fn set_opacity(ctx: &Context, viewport: ViewportId, opacity: f32) -> bool {
     let opacity = opacity.clamp(0.0, 1.0);
@@ -211,54 +209,16 @@ fn set_opacity(ctx: &Context, viewport: ViewportId, opacity: f32) -> bool {
     faded && native_of(ctx, viewport).is_some_and(|native| native.set_opacity(opacity))
 }
 
-/// The OS window of `viewport`, found once its window exists: by its title among the thread's windows, when exactly
-/// one starts at the reported client origin. A failed search repeats every `SEARCH_EVERY` passes. The root window's is
-/// set by [`route_root`].
+/// The OS window of `viewport`, found by its title once its window exists.
 fn native_of(ctx: &Context, viewport: ViewportId) -> Option<NativeWindow> {
-    let pass = pass::pass_nr(ctx, viewport);
-    let (known, title, searched, facts) =
-        PerViewport::<Record>::with(ctx, viewport, |record| (record.native.clone(), record.title.clone(), record.searched, record.facts));
-    if known.is_some() || searched.is_some_and(|last| pass < last + SEARCH_EVERY) {
+    let (known, title, facts) = PerViewport::<Record>::with(ctx, viewport, |record| (record.native.clone(), record.title.clone(), record.facts));
+    if known.is_some() {
         return known;
     }
-    let (title, inner) = (title?, facts?.inner?);
-    let scale = scale_of(ctx, &facts?)?;
-    let origin = [(inner.min.x * scale).round() as i32, (inner.min.y * scale).round() as i32];
-    let found = NativeWindow::titled(&title, Some(origin));
-    PerViewport::<Record>::with(ctx, viewport, |record| {
-        record.searched = found.is_none().then_some(pass);
-        record.native = found.clone();
-    });
+    facts?.inner?;
+    let found = NativeWindow::titled(&title?);
+    PerViewport::<Record>::with(ctx, viewport, |record| record.native = found.clone());
     found
-}
-
-/// Routes the Windows hit test of `viewport`'s window to its hit sink, once, when the OS window exists and the app
-/// draws its frame. A platform without the routing leaves the sink uninstalled, so the app moves and resizes the
-/// window itself.
-pub(super) fn route_hit_test(ctx: &Context, viewport: ViewportId) {
-    if hit_sink_installed(ctx, viewport) || PerViewport::<Record>::with(ctx, viewport, |record| record.moved_by_app) {
-        return;
-    }
-    let Some(native) = native_of(ctx, viewport) else { return };
-    let sink = HitSink::linked(ctx, viewport);
-    if native.route_hits(Arc::new(sink.clone())) {
-        PerViewport::<Record>::with(ctx, viewport, |record| record.sink = Some(sink));
-    }
-}
-
-/// Gives the root window its OS window (`handle` finds it from eframe's window handle; it runs until the window is
-/// known) and routes its hit test while the app draws the frame. Runs each pass: a frame that becomes integrated later
-/// is routed then.
-#[cfg(windows)]
-#[doc(hidden)]
-pub fn route_root(ctx: &Context, handle: impl FnOnce() -> Option<NativeWindow>) {
-    if PerViewport::<Record>::with(ctx, ViewportId::ROOT, |record| record.native.is_none()) {
-        let Some(native) = handle() else { return };
-        PerViewport::<Record>::with(ctx, ViewportId::ROOT, |record| record.native = Some(native));
-    }
-    if matches!(shared(ctx, |shared| shared.root_frame.clone()), Some(Frame::Integrated(_))) {
-        route_hit_test(ctx, ViewportId::ROOT);
-    }
 }
 
 /// The OS took the press that started a move or resize of `viewport`'s window: [`input_hook`] ends it once the system

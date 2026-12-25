@@ -143,7 +143,6 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ui-patterns", Class::Layer(7)),
     ("ui-shell", Class::Layer(7)),
     ("ui-widgets", Class::Layer(7)),
-    ("win32", Class::Layer(7)),
     ("window", Class::Layer(7)),
     // test support
     ("fonts-build-consumer", Class::Testkit),
@@ -245,8 +244,7 @@ pub const UI_PARTS: &[(&str, &[&str])] = &[
     ("ui-shell", &["behavior", "host", "i18n", "svg", "theme", "ui-macros", "ui-panels", "window"]),
     ("ui-test-kit", &["behavior", "host", "ui-contract"]),
     ("ui-widgets", &["behavior", "host", "i18n", "keymap", "svg", "theme", "ui-contract", "ui-macros"]),
-    ("win32", &[]),
-    ("window", &["atomic", "behavior", "host", "settings", "win32"]),
+    ("window", &["atomic", "behavior", "host", "settings"]),
 ];
 
 /// The workspace crates the interface may use outside its tests: all that reads or changes a document goes through `engine`.

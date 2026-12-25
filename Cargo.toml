@@ -47,7 +47,6 @@ halopdf-ui-patterns = { path = "crates/ui/ui-patterns", version = "0.23.1" }
 halopdf-ui-shell = { path = "crates/ui/ui-shell", version = "0.23.1" }
 halopdf-ui-test-kit = { path = "crates/ui/ui-test-kit", version = "0.23.1" }
 halopdf-ui-widgets = { path = "crates/ui/ui-widgets", version = "0.23.1" }
-halopdf-win32 = { path = "crates/ui/win32", version = "0.23.1" }
 halopdf-window = { path = "crates/ui/window", version = "0.23.1" }
 # internal
 halopdf-atomic = { path = "crates/atomic", version = "0.23.1" }

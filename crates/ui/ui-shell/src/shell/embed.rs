@@ -52,14 +52,9 @@ pub fn logic(ctx: &Context, close_requested: impl FnOnce() -> CloseDecision) {
     windows::logic(ctx);
 }
 
-/// Each pass of the root window, from eframe's `App::ui`, before the app's UI: hands the runtime the root's native
-/// window (`window`, eframe's `Frame`) where the runtime drives it (Windows), and fits the root window to its monitor
-/// once the monitor is known.
-pub fn before_ui(ctx: &Context, window: &impl raw_window_handle::HasWindowHandle) {
-    #[cfg(windows)]
-    windows::route_root(ctx, || halopdf_window::native::NativeWindow::of_handle(window));
-    #[cfg(not(windows))]
-    let _ = window;
+/// Each pass of the root window, from eframe's `App::ui`, before the app's UI: fits the root window to its
+/// monitor once the monitor is known.
+pub fn before_ui(ctx: &Context) {
     fit_once(ctx);
 }
 

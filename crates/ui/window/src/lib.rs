@@ -68,8 +68,6 @@ pub mod native;
 pub mod native_menu;
 pub mod policy;
 pub mod system;
-#[cfg(windows)]
-mod win32;
 
 pub mod restore;
 
