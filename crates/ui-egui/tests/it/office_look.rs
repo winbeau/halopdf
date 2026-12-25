@@ -234,6 +234,28 @@ fn keyboard_focus_rings_a_plain_button_in_the_accent() {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, MemoProps)]
 struct OnlyTab;
 
+fn bars(ui: &mut Ui, _: &mut ()) {
+    use halopdf_ui::notices::{Notice, NoticeAction, NoticeLayout};
+    let bar =
+        |id: &str| Notice::new(halopdf_theme::variant::Tone::Info, "This document has fields.").layout(NoticeLayout::Bar).id_salt(id.to_owned());
+    let _ = bar("plain").action(NoticeAction::new("Highlight")).show(ui);
+    let _ = bar("default").action(NoticeAction::new("Unlock").default_action()).show(ui);
+}
+
+/// In a bar over the pages only what the user is asked to do stands out.
+#[test]
+fn only_a_default_action_of_a_bar_is_in_the_accent() {
+    let _gpu = crate::gpu();
+    for mode in [ModeChoice::Light, ModeChoice::Dark] {
+        let mut h = bench(mode, (), bars);
+        h.run_steps(3);
+        let image = h.render().expect("the bench renders");
+        let accents = |label: &str| accent_pixels(&image, h.get_by_label(label).rect());
+        assert_eq!(accents("Highlight"), 0);
+        assert!(accents("Unlock") > 200, "{}", accents("Unlock"));
+    }
+}
+
 #[test]
 fn untitled_ribbon_groups_keep_their_names_for_assistive_technology() {
     let h = bench(ModeChoice::Light, (), |ui, _| {
