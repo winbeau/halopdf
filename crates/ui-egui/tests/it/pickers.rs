@@ -1072,12 +1072,17 @@ fn files_written_from_an_attachment_tab_stay_inside_the_chosen_folder() {
         let written = files_written(&h);
         assert_eq!(written.len(), 2, "{name}: two split parts, got {written:?}");
         assert!(written.iter().all(|p| p.parent() == Some(out.as_path())), "{name}: {written:?}");
-        // Extract writes page 1 under the name Split gave it.
+        // Extract would give page 1 the name Split gave it: that file is kept, and the new one gets a number in the same folder.
+        let split: Vec<_> = written.iter().map(|p| h.files.file(p)).collect();
         open_extract(&mut h, Extract { separate: true, ..Default::default() });
         confirm_extract(&mut h);
         h.answer(Picked::Paths(vec![out.clone()]));
         assert!(support::shown_notice(&h).is_some(), "{name}: Extract reports what it wrote");
-        assert_eq!(files_written(&h), written, "{name}");
+        let numbered = written[0].with_file_name(format!("{} (2).pdf", written[0].file_stem().unwrap().to_string_lossy()));
+        let mut all = [written.clone(), vec![numbered]].concat();
+        all.sort();
+        assert_eq!(files_written(&h), all, "{name}");
+        assert_eq!(written.iter().map(|p| h.files.file(p)).collect::<Vec<_>>(), split, "{name}: the split parts are as they were");
         std::fs::remove_dir_all(dir.0.join("a")).unwrap();
     }
 }

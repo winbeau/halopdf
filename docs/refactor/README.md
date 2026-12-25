@@ -95,7 +95,7 @@ P1（扫描件改字）例外：用户 2026-12-22 定为界面第一版合并后
 | W1 | 删除框架里的死代码和关闭的功能 | sonnet | W0、T3；W1a、W1c 还要等 U7 | 按三组并行 | W1b 完成（`95d43921`）：格式和编解码代码从 30.6 万行减到 20.4 万行，输出逐字节不变；W1a 完成（`5e3f38eb`）：12 个界面组件 crate 的源码从 19.7 万行减到 4.2 万行，图和导出的文件不变；W1c 完成（`84c4ed3f`）：组件库再减约 6.2 万行，和之前比 866 个画面和文件，不同的 9 个都是密钥或出现早晚 |
 | W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 完成（`b748b38a`）：15 个 crate 里 11 个搬成 `halopdf-*`，4 个小的并进 `xfdf` 和 `export`，输出逐字节不变，见 [45-remaining.md](45-remaining.md) |
 | W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 完成（`b9add457`、`84c4ed3f`）：`atomic jpeg tiff metadata image-codecs pkcs7 cms docpath stream-codecs` 搬进 `crates/`，输出逐字节不变；`craft-pdf` 并进 crypt、filters、cos、content、fonts、render，见 [45-remaining.md](45-remaining.md) |
-| W4 | 界面框架并入 `crates/`，删除 `craft` 门面 | opus | W1、T4 | W2、W3 | 第一段完成（`24cd3567`）：34 个组件搬进 `crates/ui/`，改名 `halopdf-*`，只剩一个工作区、一份 `Cargo.lock`，画面不变；接着删门面，再把没进全量的测试收齐，见 [45-remaining.md](45-remaining.md) |
+| W4 | 界面框架并入 `crates/`，删除 `craft` 门面 | opus | W1、T4 | W2、W3 | 完成（`24cd3567`、`c7d98b39`）：34 个组件搬进 `crates/ui/`，改名 `halopdf-*`；门面、网页版代码、带 unsafe 的 Windows 模块删掉，`vendor/` 清空；组件自带的 517 条测试进了全量，见 [45-remaining.md](45-remaining.md) |
 | S1 | 界面只经过 engine | opus | W4 | S2 | 完成（`b748b38a`）：`xtask layers` 不许界面在测试以外依赖 engine、render、fonts、ocr、platform 之外的 crate |
 | S2 | 合并过小的 crate，整理 engine 内部 | opus | W3 | S1 | 不做：只是目录更整齐 |
 | S3 | 拆分一千行以上的文件 | sonnet | S1、S2 | 按目录并行 | 不单独排，改到哪个文件顺手拆哪个 |
