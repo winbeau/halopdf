@@ -211,7 +211,7 @@
 	Images	图片
 	Number pages	页码
 	Connected lines	折线
-	Reverse	逆序
+	Reverse	倒序
 	From PowerPoint	从 PPT
 font	Size	字号
 	CONFIDENTIAL	机密
@@ -306,7 +306,7 @@ font	Size	字号
 	the scale must be more than 0%	缩放比例必须大于 0%
 	page {a} has more content than can be printed	第 {a} 页内容太多，无法打印
 	there are no bookmarks to add	没有可添加的书签
-	reversing needs at least two pages	至少要有两页才能逆序
+	reversing needs at least two pages	至少要有两页才能倒序
 	the attachment needs a file name	附件需要文件名
 	a custom property needs a name	自定义属性需要名称
 	this document has no tagged headings to make bookmarks from	文档没有带标记的标题，无法据此生成书签
@@ -1405,7 +1405,7 @@ printed in	Colour	彩色
 	Even and Odd Pages	奇数页和偶数页
 	Pages from	从
 	of {count}	共 {count} 页
-	Reverse pages	逆序打印
+	Reverse pages	页面倒序
 	A booklet chooses the sides itself: see Scale & Layout.	小册子自己决定印哪几面，见“缩放与版面”。
 	A selected area prints on a sheet of its own.	选定的区域单独印在一张纸上。
 	Select pages in the Pages pane first, then open Print.	先在“页面”窗格里选中几页，再打开“打印”。
