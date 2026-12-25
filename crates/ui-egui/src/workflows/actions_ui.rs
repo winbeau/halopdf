@@ -1,14 +1,13 @@
 //! Action Wizard: the actions (HaloPDF's and your own), running one over files in the
 //! background, and creating or editing an action's steps. Your actions are remembered.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use egui::Ui;
-use halopdf_docpath::names::{CopyNumbering, unique_file_name};
 use halopdf_engine::actions::{Action, Step, builtin};
 use halopdf_host::queue::Priority;
-use halopdf_host::{Files, PickRequest, Picked};
+use halopdf_host::{PickRequest, Picked};
 use halopdf_ui::buttons::Button;
 use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
 use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
@@ -21,6 +20,7 @@ use halopdf_ui::runtime::env::Env;
 use halopdf_ui::sections::Section;
 use halopdf_ui::text::TextField;
 
+use super::files::write_beside;
 use super::job_count::JobCount;
 use crate::HaloPdfApp;
 use crate::dialogs::cards::{card, cards};
@@ -258,22 +258,6 @@ pub(crate) fn pass(app: &mut HaloPdfApp) {
     }
 }
 
-/// Keep each result, including when input basenames repeat or an earlier run already used the name.
-/// The search is bounded and never falls back to an occupied destination.
-fn write_result(files: &dyn Files, dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
-    // Taken by anything of that name, whether it can be read or not: a file of the user's that can't be would be
-    // replaced, and a link to a file that is gone would have the result written wherever it leads.
-    let taken = |n: &str| {
-        let path = dir.join(n);
-        files.exists(&path) || files.read(&path).is_ok() || std::fs::symlink_metadata(&path).is_ok()
-    };
-    let unique = unique_file_name(name, CopyNumbering::Parenthesized, taken);
-    if taken(&unique) {
-        return Err(crate::i18n::fmt(tl!("No free file name for {name}"), &[("name", name)]));
-    }
-    files.write(&dir.join(&unique), bytes).map_err(|e| e.to_string())
-}
-
 impl HaloPdfApp {
     /// Built-in actions, then the user's.
     pub fn all_actions(&self) -> Vec<Action> {
@@ -316,9 +300,9 @@ impl HaloPdfApp {
                 job_count.set(i, total);
                 wake.wake();
                 let r = halopdf_engine::actions::run_on(&action, &name, Arc::new(bytes), |_, _| {})
-                    .and_then(|r| write_result(host.files(), &dir, &name, &r.bytes));
+                    .and_then(|r| write_beside(host.files(), &dir, &name, &r.bytes));
                 match r {
-                    Ok(()) => ok += 1,
+                    Ok(_) => ok += 1,
                     Err(e) => failed.push(format!("{name}: {e}")),
                 }
             }
@@ -439,7 +423,8 @@ mod tests {
         std::fs::write(dir.join("closed.pdf"), b"mine").unwrap();
         std::fs::set_permissions(dir.join("closed.pdf"), std::fs::Permissions::from_mode(0o200)).unwrap();
         for name in ["linked", "closed"] {
-            write_result(&halopdf_host::NoPickFiles::default(), &dir, &format!("{name}.pdf"), b"result").unwrap();
+            let written = write_beside(&halopdf_host::NoPickFiles::default(), &dir, &format!("{name}.pdf"), b"result");
+            assert_eq!(written.as_deref(), Ok(&*format!("{name} (2).pdf")));
             assert_eq!(std::fs::read(dir.join(format!("{name} (2).pdf"))).ok().as_deref(), Some(&b"result"[..]), "{name}");
         }
         assert!(!dir.join("elsewhere/gone.pdf").exists() && dir.join("linked.pdf").is_symlink(), "nothing goes through the link");

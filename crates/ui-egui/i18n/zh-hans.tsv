@@ -2226,6 +2226,7 @@ preferences	Saving	保存
 	That password is not correct.	密码不正确。
 	The app	应用
 	The file was not found.	找不到文件。
+	The folder already had files of the same name. They were kept, and the new ones have a number, such as {name}.	文件夹里已有同名文件，都已保留；新文件的名字后加了编号，例如 {name}。
 	The name in the save dialog was “{answered}”.	保存窗口里填的名称是“{answered}”。
 	The newest {shown} of {total}	共 {total} 个，显示最新的 {shown} 个
 	The preferences file held values {app} can't read for {paths}. Those settings are back to their defaults; the rest of your preferences loaded.	首选项文件里 {paths} 的值 {app} 无法读取。这些设置已恢复默认，其余首选项已载入。

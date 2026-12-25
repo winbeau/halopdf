@@ -3,11 +3,12 @@
 //! Files are picked and written through the host's `Files` service on every target: a pick is
 //! asked for now and used on a later frame, once `process_picks` hands its answer back.
 
+use std::path::Path;
 use std::sync::Arc;
 
-use halopdf_docpath::names::{is_plain_file_name, safe_file_stem};
+use halopdf_docpath::names::{CopyNumbering, is_plain_file_name, safe_file_stem, unique_file_name};
 use halopdf_engine::{DocId, Edit, EditError, SplitBy};
-use halopdf_host::{PickRequest, Picked};
+use halopdf_host::{Files, PickRequest, Picked};
 use halopdf_ui::contract::OsFile;
 
 use super::left_signatures;
@@ -637,7 +638,7 @@ impl HaloPdfApp {
     /// [`Self::write_files`], then `after` once every file is written, on the later frame when
     /// the user chooses the folder. `after` never runs when writing fails or is cancelled.
     /// Every name must be a plain file name ([`is_plain_file_name`]); otherwise nothing is written
-    /// and no folder is asked for.
+    /// and no folder is asked for. A file the folder already has is kept, and the new one gets a number.
     pub(crate) fn write_files_then(
         &mut self,
         named: Vec<(String, Arc<Vec<u8>>)>,
@@ -650,16 +651,25 @@ impl HaloPdfApp {
         {
             let write = move |app: &mut Self, ctx: &egui::Context, picked: Picked| {
                 let Some(dir) = picked.first_path() else { return };
+                let mut numbered = Vec::new();
                 for (name, bytes) in &named {
-                    if let Err(e) = app.host.files().write(&dir.join(name), bytes) {
-                        app.notify_fmt("Couldn't write {name}: {e}", &[("name", name), ("e", &e.to_string())]);
-                        return;
+                    match write_beside(app.host.files(), &dir, name, bytes) {
+                        Ok(written) if written == *name => {}
+                        Ok(written) => numbered.push(written),
+                        Err(e) => {
+                            app.notify_fmt("Couldn't write {name}: {e}", &[("name", name), ("e", &e)]);
+                            return;
+                        }
                     }
                 }
                 if named.len() == 1 {
                     app.notify_fmt("Wrote 1 file to {dir}", &[("dir", &dir.display().to_string())]);
                 } else {
                     app.notify_fmt("Wrote {n} files to {dir}", &[("n", &named.len().to_string()), ("dir", &dir.display().to_string())]);
+                }
+                if let Some(name) = numbered.first() {
+                    let text = "The folder already had files of the same name. They were kept, and the new ones have a number, such as {name}.";
+                    app.notify_fmt(text, &[("name", name)]);
                 }
                 after(app, ctx);
             };
@@ -1026,6 +1036,23 @@ impl HaloPdfApp {
     }
 }
 
+/// Writes `bytes` in `dir` under `name`, or with a number if something there has that name, and returns the name used. The search
+/// for a name is bounded and never falls back to one that is taken.
+pub(super) fn write_beside(files: &dyn Files, dir: &Path, name: &str, bytes: &[u8]) -> Result<String, String> {
+    // Taken by anything of that name, whether it can be read or not: a file of the user's that can't be would be
+    // replaced, and a link to a file that is gone would have the result written wherever it leads.
+    let taken = |n: &str| {
+        let path = dir.join(n);
+        files.exists(&path) || files.read(&path).is_ok() || std::fs::symlink_metadata(&path).is_ok()
+    };
+    let unique = unique_file_name(name, CopyNumbering::Parenthesized, taken);
+    if taken(&unique) {
+        return Err(crate::i18n::fmt(tl!("No free file name for {name}"), &[("name", name)]));
+    }
+    files.write(&dir.join(&unique), bytes).map_err(|e| e.to_string())?;
+    Ok(unique)
+}
+
 /// A file that couldn't be read: its name and why.
 type Unread = (String, String);
 
@@ -1065,6 +1092,24 @@ mod tests {
         app.process_picks(&egui::Context::default());
         assert_eq!(files.requests().len(), 1);
         assert_eq!(files.file(&out.join("x.pdf")).as_deref(), Some(&b"%PDF"[..]));
+    }
+
+    /// Splitting a document twice into one folder, or extracting pages there, leaves what is there as it is.
+    #[test]
+    fn written_files_never_replace_what_the_folder_has() {
+        let out = PathBuf::from("/scripted/out");
+        let files = ScriptedFiles::answering([Picked::Paths(vec![out.clone()])]).with_file(out.join("a.pdf"), b"mine".to_vec());
+        let files = Arc::new(files);
+        let mut app = app_with(files.clone(), Arc::new(ManualJobs::new()));
+        let ctx = egui::Context::default();
+        app.write_files(&[("a.pdf".into(), Arc::new(b"new a".to_vec())), ("b.pdf".into(), Arc::new(b"new b".to_vec()))], "t");
+        app.process_picks(&ctx);
+        let at = |name: &str| files.file(&out.join(name));
+        assert_eq!(at("a.pdf").as_deref(), Some(&b"mine"[..]), "the user's file is kept");
+        assert_eq!(at("a (2).pdf").as_deref(), Some(&b"new a"[..]));
+        assert_eq!(at("b.pdf").as_deref(), Some(&b"new b"[..]));
+        let said = crate::notices::texts(&mut app, &ctx);
+        assert!(said.iter().any(|t| t.contains("Wrote 2 files")) && said.iter().any(|t| t.contains("a (2).pdf")), "{said:?}");
     }
 
     fn font(name: &str) -> halopdf_engine::text_fonts::FontFile {
