@@ -335,3 +335,33 @@ fn rgb(numbers: &[f64]) -> Option<[f64; 3]> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    /// A form without `/Resources` that a form draws has the page's names too.
+    #[test]
+    fn a_shape_drawn_by_a_borrowed_name_is_taken_along() {
+        let form = "/Type /XObject /Subtype /Form /BBox [0 0 200 200]";
+        let stream = |dict: &str, data: &str| format!("<< {dict} /Length {} >>\nstream\n{data}\nendstream", data.len());
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /XObject << /Outer 5 0 R /Box 7 0 R >> >> >>"
+                .to_string(),
+            stream("", "/Outer Do"),
+            stream(&format!("{form} /Resources << /XObject << /Inner 6 0 R >> >>"), "/Inner Do"),
+            stream(form, "/Box Do"),
+            stream(&format!("{form} /Resources << >>"), "1 0 0 rg 10 20 30 40 re f"),
+        ];
+        let body: String = objects.iter().enumerate().map(|(i, object)| format!("{} 0 obj\n{object}\nendobj\n", i + 1)).collect();
+        let file = format!("%PDF-1.7\n{body}trailer << /Root 1 0 R /Size 8 >>\n%%EOF\n");
+        let (drawn, cut_short) = page_drawings(&Document::open(Arc::new(file.into_bytes())).unwrap(), 0);
+        assert!(!cut_short);
+        let shapes: Vec<_> = drawn.shapes.iter().map(|shape| (shape.bounds(), shape.fill)).collect();
+        assert_eq!(shapes, [(Some([10.0, 20.0, 40.0, 60.0]), Some([1.0, 0.0, 0.0]))]);
+    }
+}

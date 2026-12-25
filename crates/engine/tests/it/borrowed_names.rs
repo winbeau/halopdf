@@ -147,3 +147,55 @@ fn deleting_a_picture_leaves_the_one_a_form_borrows() {
         assert!((0..PAGES).all(|other| saved(&doc, other) == shown(file(), other)), "page {page}");
     }
 }
+
+/// A page that draws a form, which draws one without `/Resources` with `drawn` for content. `named` are the page's resources but for
+/// its forms, and `forms` more of these.
+fn borrowing(named: &str, forms: &str, group: &str, drawn: &str, more: Vec<u8>) -> Document {
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 200 200]";
+    open(pdf::build(
+        &[
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /XObject << /Top 5 0 R {forms} >> {named} >> >>"
+            )
+            .into_bytes(),
+            pdf::stream("", "/Top Do"),
+            pdf::stream(&format!("{form} {group} /Resources << /XObject << /Outer 6 0 R >> >>"), "/Outer Do"),
+            pdf::stream(&format!("{form} /Resources << /XObject << /Inner 7 0 R >> >>"), "/Inner Do"),
+            pdf::stream(form, drawn),
+            more,
+        ],
+        "",
+    ))
+}
+
+#[test]
+fn a_borrowed_drawing_can_be_measured() {
+    let line = pdf::stream("/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Resources << >>", "10 20 m 110 20 l S");
+    let doc = borrowing("", "/Line 8 0 R", "", "/Line Do", line);
+    let found: Vec<_> = halopdf_measure::snap::geometry(&doc, 0).unwrap().segments().collect();
+    assert_eq!(found, [[[10.0, 20.0], [110.0, 20.0]]]);
+}
+
+#[test]
+fn a_borrowed_picture_is_as_large_as_it_is_drawn() {
+    let picture = pdf::stream("/Type /XObject /Subtype /Image /Width 100 /Height 100 /BitsPerComponent 1 /ColorSpace /DeviceGray", [0u8; 1300]);
+    let doc = borrowing("", "/Picture 8 0 R", "", "q 72 0 0 72 10 10 cm /Picture Do Q", picture);
+    let page = halopdf_organize::pages(&doc).unwrap()[0].obj;
+    let sizes = halopdf_optimize::effective_resolutions(&doc, &[page]);
+    assert_eq!(sizes.get(&ObjRef::new(8, 0)).map(|ppi| ppi.round()), Some(100.0), "{sizes:?}");
+}
+
+/// Taken out of its group, what blends would blend with the page.
+#[test]
+fn a_group_with_a_borrowed_blend_mode_inside_is_not_ungrouped() {
+    for (mode, refused) in [("Multiply", true), ("Normal", false)] {
+        let named = format!("/ExtGState << /Mode << /BM /{mode} >> >>");
+        let mut doc = borrowing(&named, "", "/Group << /S /Transparency >>", "/Mode gs 0 0 50 50 re f", b"null".to_vec());
+        let done = change_image(&mut doc, 0, 0, &ImageChange::Ungroup);
+        let said = done.as_ref().err().map(ToString::to_string).unwrap_or_default();
+        assert_eq!(said.contains("blend modes inside"), refused, "{mode}: {said}");
+        assert_eq!(done.is_err(), refused, "{mode}: {said}");
+    }
+}
