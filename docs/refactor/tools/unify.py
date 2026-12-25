@@ -3,7 +3,8 @@
 
 Cargo picks the features of a dependency from the packages a command selects, so `-p halopdf-engine` and
 `-p halopdf-ui-egui` compile different copies of the same dependencies. `build-unify` has no code; it asks for the
-features the whole workspace uses, and quiet.py selects it beside every `-p`, so all commands share one copy.
+features the whole workspace uses, and quiet.py selects it beside every `-p`, so all commands share one copy. That goes for
+our own crates too: the interface components are built with what their tests need, or `ui-egui` would build them again.
 Run this again when dependencies change. Release builds do not select the package.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -90,7 +91,7 @@ def main():
         with ThreadPoolExecutor(6) as pool:
             trees = pool.map(lambda m: tree("-p", m, *also), members)
         found = {k for t in trees for k, f in t.items() if f != everything.get(k)}
-        return {k for k in found if k in everything and k[0] not in members}
+        return {k for k in found if k in everything}
 
     if "--check" in sys.argv:
         left = differing("-p", NAME)

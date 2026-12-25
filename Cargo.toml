@@ -162,8 +162,7 @@ wildcard_imports = "deny"
 dbg_macro = "warn"
 todo = "warn"
 
-# `"*"` matches every non-workspace package: crates.io dependencies and the
-# vendored crates under `vendor/` (excluded from the workspace). Dependencies
+# `"*"` matches every non-workspace package: crates.io and git dependencies. Dependencies
 # carry no debug info and our own crates only line tables: backtraces and
 # panics still show file and line, while test binaries and the target dir stay
 # small (each UI test binary had a 500-600 MB PDB on Windows, #454).
@@ -216,7 +215,6 @@ incremental = false
 lto = "thin"
 codegen-units = 1
 
-# Vendored, patched third-party crates (see vendor/README.md). Each patch is meant to go upstream.
 [workspace.metadata.cl]
 selection = ["halopdf", "halopdf-ui-egui"]
 tracked = ["egui", "eframe"]

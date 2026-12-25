@@ -56,6 +56,9 @@ pub const TABLE: &[(&str, Class)] = &[
     ("stream-codecs", Class::Standalone(0)),
     ("cms", Class::Standalone(0)),
     ("pkcs7", Class::Standalone(0)),
+    // Installed fonts, and the fonts a build embeds: interface components that the engine and `fonts` read too.
+    ("font-catalog", Class::Standalone(0)),
+    ("fonts-build", Class::Standalone(0)),
     // L1 object layer
     ("cos", Class::Standalone(1)),
     // Office documents (from craft-libs), below the exports: each at the lowest layer its dependencies allow
@@ -111,7 +114,44 @@ pub const TABLE: &[(&str, Class)] = &[
     ("platform", Class::Layer(7)),
     ("ui-common", Class::Layer(7)),
     ("ui-egui", Class::Layer(7)),
+    // Interface components (crates/ui, from craft-libs); `UI_PARTS` says which may use which
+    ("craft", Class::Layer(7)),
+    ("behavior", Class::Layer(7)),
+    ("browse", Class::Layer(7)),
+    ("color-ui", Class::Layer(7)),
+    ("desktop", Class::Layer(7)),
+    ("dialogs", Class::Layer(7)),
+    ("draw", Class::Layer(7)),
+    ("font-manager", Class::Layer(7)),
+    ("host", Class::Layer(7)),
+    ("i18n", Class::Layer(7)),
+    ("imaging", Class::Layer(7)),
+    ("keymap", Class::Layer(7)),
+    ("menu", Class::Layer(7)),
+    ("pages", Class::Layer(7)),
+    ("quit", Class::Layer(7)),
+    ("review", Class::Layer(7)),
+    ("settings", Class::Layer(7)),
+    ("svg", Class::Layer(7)),
+    ("system-print", Class::Layer(7)),
+    ("text", Class::Layer(7)),
+    ("theme", Class::Layer(7)),
+    ("tracked", Class::Layer(7)),
+    ("ui", Class::Layer(7)),
+    ("ui-canvas", Class::Layer(7)),
+    ("ui-contract", Class::Layer(7)),
+    ("ui-macros", Class::Layer(7)),
+    ("ui-panels", Class::Layer(7)),
+    ("ui-patterns", Class::Layer(7)),
+    ("ui-shell", Class::Layer(7)),
+    ("ui-widgets", Class::Layer(7)),
+    ("web-api", Class::Layer(7)),
+    ("web-host", Class::Layer(7)),
+    ("win32", Class::Layer(7)),
+    ("window", Class::Layer(7)),
     // test support
+    ("fonts-build-consumer", Class::Testkit),
+    ("ui-test-kit", Class::Testkit),
     ("testkit", Class::Testkit),
     ("oracle", Class::Testkit),
     // L8 apps + tooling
@@ -157,12 +197,103 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("ui-egui", "platform"),
 ];
 
+/// The interface components and the workspace crates each may use outside its tests. `ui-egui` may use all of them, the
+/// crates below the interface none, but for `print`, which hands jobs to the system through `system-print`.
+pub const UI_PARTS: &[(&str, &[&str])] = &[
+    ("behavior", &["host", "keymap", "theme", "tracked", "ui-macros"]),
+    ("browse", &["desktop", "host"]),
+    ("color-ui", &["behavior", "cms", "host", "i18n", "settings", "theme", "ui"]),
+    (
+        "craft",
+        &[
+            "atomic",
+            "behavior",
+            "browse",
+            "color-ui",
+            "desktop",
+            "dialogs",
+            "docpath",
+            "draw",
+            "font-catalog",
+            "font-manager",
+            "host",
+            "i18n",
+            "imaging",
+            "keymap",
+            "menu",
+            "pages",
+            "quit",
+            "review",
+            "settings",
+            "svg",
+            "system-print",
+            "text",
+            "theme",
+            "tracked",
+            "ui",
+            "web-api",
+            "web-host",
+            "window",
+        ],
+    ),
+    ("desktop", &["atomic", "docpath", "host", "theme"]),
+    ("dialogs", &["atomic", "behavior", "browse", "desktop", "host", "i18n", "ui"]),
+    ("draw", &["behavior", "keymap", "theme", "ui"]),
+    ("font-manager", &["behavior", "font-catalog", "fonts-build", "host", "i18n", "theme", "ui"]),
+    ("host", &["i18n"]),
+    ("i18n", &[]),
+    ("imaging", &["behavior", "host", "ui"]),
+    ("keymap", &["host", "i18n", "tracked", "ui-macros"]),
+    ("menu", &["behavior", "host", "i18n", "keymap", "quit", "theme", "ui", "window"]),
+    ("pages", &["behavior", "keymap", "theme", "ui"]),
+    ("quit", &[]),
+    ("review", &["behavior", "host", "i18n", "keymap", "theme", "ui"]),
+    ("settings", &["atomic", "host"]),
+    ("svg", &[]),
+    ("system-print", &["behavior", "host", "theme", "ui"]),
+    ("text", &["behavior", "keymap", "theme", "ui"]),
+    ("theme", &["tracked", "ui-macros"]),
+    ("tracked", &[]),
+    ("ui", &["ui-canvas", "ui-contract", "ui-panels", "ui-patterns", "ui-shell", "ui-widgets"]),
+    ("ui-canvas", &["behavior", "i18n", "keymap", "theme", "ui-macros", "ui-panels"]),
+    (
+        "ui-contract",
+        &[
+            "behavior",
+            "codepage",
+            "desktop",
+            "font-catalog",
+            "fonts-build",
+            "host",
+            "i18n",
+            "keymap",
+            "quit",
+            "settings",
+            "svg",
+            "theme",
+            "tracked",
+            "ui-macros",
+            "window",
+        ],
+    ),
+    ("ui-macros", &[]),
+    ("ui-panels", &["behavior", "host", "i18n", "keymap", "quit", "theme", "ui-macros", "ui-widgets"]),
+    ("ui-patterns", &["behavior", "host", "i18n", "keymap", "theme", "ui-macros", "ui-panels"]),
+    ("ui-shell", &["behavior", "host", "i18n", "svg", "theme", "ui-macros", "ui-panels", "window"]),
+    ("ui-test-kit", &["behavior", "host", "ui-contract"]),
+    ("ui-widgets", &["behavior", "host", "i18n", "keymap", "svg", "theme", "ui-contract", "ui-macros"]),
+    ("web-api", &[]),
+    ("web-host", &["desktop", "host"]),
+    ("win32", &[]),
+    ("window", &["atomic", "behavior", "host", "settings", "win32"]),
+];
+
 /// The workspace crates the interface may use outside its tests: all that reads or changes a document goes through `engine`.
 /// `render` is here for what a page is drawn with, `ocr` for its models.
 pub const UI_DEPS: &[&str] = &["engine", "fonts", "ocr", "platform", "render"];
 
 /// External crates that constitute a UI toolkit / windowing dependency (prefix match with `*`).
-pub const UI_CRATES: &[&str] = &["egui", "eframe", "winit", "egui_kittest", "craft-ui", "egui_extras", "egui_dock", "egui_tiles", "rfd", "wgpu*"];
+pub const UI_CRATES: &[&str] = &["egui", "eframe", "winit", "egui_kittest", "egui_extras", "egui_dock", "egui_tiles", "rfd", "wgpu*"];
 pub const UI_MIN_LAYER: u8 = 7;
 
 pub fn short_name(pkg: &str) -> &str {
@@ -183,6 +314,11 @@ fn is_ui_crate(name: &str) -> bool {
 
 fn sideways_allowed(from: &str, to: &str) -> bool {
     SIDEWAYS.contains(&(short_name(from), short_name(to)))
+}
+
+/// The crates an interface component may use; `None` for any other crate.
+fn part(name: &str) -> Option<&'static [&'static str]> {
+    UI_PARTS.iter().find(|(n, _)| *n == short_name(name)).map(|(_, may)| *may)
 }
 
 fn standalone_allowed(from: &str, to: &str) -> bool {
@@ -217,6 +353,7 @@ pub enum Violation {
     TestkitAsNormalDep { krate: String, dep: String },
     UiBelowL7 { krate: String, dep: String, layer: u8 },
     PastEngine { krate: String, dep: String },
+    UnlistedPart { krate: String, dep: String },
 }
 
 impl std::fmt::Display for Violation {
@@ -236,6 +373,9 @@ impl std::fmt::Display for Violation {
             Violation::PastEngine { krate, dep } => {
                 write!(f, "{krate}: {dep} is reached through halopdf-engine; only the tests may depend on it")
             }
+            Violation::UnlistedPart { krate, dep } => {
+                write!(f, "{krate}: an interface component uses only the crates UI_PARTS in xtask/src/layers.rs gives it, not {dep}")
+            }
         }
     }
 }
@@ -250,6 +390,16 @@ fn check_workspace_dep(c: &Crate, class: Class, layer: u8, d: &Dep, out: &mut Ve
     let testkit_dev = dep_class == Some(Class::Testkit) && d.kind == DepKind::Dev;
     if matches!(class, Class::Standalone(_)) && !testkit_dev && !standalone_allowed(&c.name, &d.name) {
         out.push(Violation::StandaloneHasWorkspaceDep { krate: c.name.clone(), dep: d.name.clone() });
+        return;
+    }
+    if let Some(may) = part(&c.name) {
+        if d.kind != DepKind::Dev && !may.contains(&short_name(&d.name)) {
+            out.push(Violation::UnlistedPart { krate: c.name.clone(), dep: d.name.clone() });
+        }
+        return;
+    }
+    let to_part = part(&d.name).is_some();
+    if to_part && (short_name(&c.name) == "ui-egui" || (short_name(&c.name), short_name(&d.name)) == ("print", "system-print")) {
         return;
     }
     match dep_class {
@@ -347,9 +497,12 @@ mod tests {
     fn current_graph_shape_passes() {
         let g = [
             c("halopdf-geom", &[]),
-            c("halopdf-render", &[("craft-print", Normal, false)]),
+            c("halopdf-print", &[("halopdf-system-print", Normal, true)]),
             c("halopdf-engine", &[("halopdf-render", Normal, true)]),
-            c("halopdf-ui-egui", &[("halopdf-engine", Normal, true), ("egui", Normal, false), ("egui_kittest", Dev, false)]),
+            c(
+                "halopdf-ui-egui",
+                &[("halopdf-engine", Normal, true), ("halopdf-ui", Normal, true), ("egui", Normal, false), ("egui_kittest", Dev, false)],
+            ),
             c("halopdf", &[("halopdf-ui-egui", Normal, true)]),
         ];
         assert!(check(&g).is_empty(), "{:?}", check(&g));
@@ -380,12 +533,36 @@ mod tests {
 
     #[test]
     fn ui_crates_below_l7_flagged() {
-        for dep in ["egui", "eframe", "winit", "rfd", "wgpu", "wgpu-core", "egui_dock", "craft-ui"] {
+        for dep in ["egui", "eframe", "winit", "rfd", "wgpu", "wgpu-core", "egui_dock"] {
             let v = check(&[c("halopdf-engine", &[(dep, Normal, false)])]);
             assert!(matches!(v[..], [Violation::UiBelowL7 { layer: 6, .. }]), "{dep}");
         }
         assert!(check(&[c("halopdf-platform", &[("winit", Normal, false)])]).is_empty());
-        assert!(check(&[c("halopdf-ui-egui", &[("craft-ui", Normal, false)])]).is_empty());
+    }
+
+    #[test]
+    fn interface_components_stay_above_the_engine_and_use_what_is_listed() {
+        for below in ["halopdf-engine", "halopdf-render", "halopdf-fonts"] {
+            let v = check(&[c(below, &[("halopdf-ui", Normal, true)])]);
+            assert!(matches!(v[..], [Violation::Upward { to: 7, .. }]), "{below}: {v:?}");
+        }
+        assert!(!check(&[c("halopdf-export", &[("halopdf-system-print", Normal, true)])]).is_empty());
+        for (dep, kind, allowed) in [
+            ("halopdf-theme", Normal, true),
+            ("halopdf-ui-widgets", Normal, false),
+            ("halopdf-ui-widgets", Dev, true),
+            ("halopdf-engine", Normal, false),
+        ] {
+            let found = check(&[c("halopdf-behavior", &[(dep, kind, true)])]);
+            let expected = if allowed { vec![] } else { vec![Violation::UnlistedPart { krate: "halopdf-behavior".into(), dep: dep.into() }] };
+            assert_eq!(found, expected, "{dep}");
+        }
+        // A component left out of the list would be held to nothing.
+        let first = TABLE.iter().position(|(n, _)| *n == "craft").unwrap();
+        let listed = |class: Class| matches!(class, Class::Layer(7));
+        for (name, _) in TABLE[first..].iter().take_while(|(_, class)| listed(*class)) {
+            assert!(part(name).is_some(), "{name}");
+        }
     }
 
     #[test]
