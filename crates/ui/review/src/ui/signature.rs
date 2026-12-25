@@ -432,6 +432,9 @@ pub type ImageControls = Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft) + Sen
 /// Why typed text can't be the signature, `None` when it can: a character the host has no font for.
 pub type RefuseText = Box<dyn Fn(&str) -> Option<String> + Send>;
 
+/// The picture of typed text as the host places it, in the ink given; `None` for text it has none of.
+pub type TypedPicture = Box<dyn FnMut(&str, egui::Color32) -> Option<SignatureImage> + Send>;
+
 /// The Image tab's import, supplied by the host in place of the pad's own: what it reads, and what it shows above the pad
 /// about the picture last read.
 pub struct ImageImport {
@@ -457,6 +460,7 @@ pub struct SignaturePadDialog {
     scan: Option<ScanTab>,
     import: Option<ImageImport>,
     refuse: Option<RefuseText>,
+    typed: Option<TypedPicture>,
     open: bool,
     /// The Browse… pick waiting for its answer.
     pick: Option<PickId>,
@@ -479,13 +483,20 @@ pub struct SignaturePadResult {
 impl SignaturePadDialog {
     /// A pad that starts from `draft`.
     pub fn new(draft: SignatureDraft) -> Self {
-        Self { draft, scan: None, import: None, refuse: None, open: true, pick: None, decoding: None, error: None }
+        Self { draft, scan: None, import: None, refuse: None, typed: None, open: true, pick: None, decoding: None, error: None }
     }
 
     /// Asks `refuse` about the text on the Type tab: what it answers stands under the field, and Apply waits for other text.
     #[must_use]
     pub fn refuse(mut self, refuse: impl Fn(&str) -> Option<String> + Send + 'static) -> Self {
         self.refuse = Some(Box::new(refuse));
+        self
+    }
+
+    /// Shows the text on the Type tab as `picture` draws it, which is what the host places, not in the signature face.
+    #[must_use]
+    pub fn typed(mut self, picture: impl FnMut(&str, egui::Color32) -> Option<SignatureImage> + Send + 'static) -> Self {
+        self.typed = Some(Box::new(picture));
         self
     }
 
@@ -619,8 +630,9 @@ impl StackDialog for SignaturePadDialog {
         let mut browse = false;
         // A file dropped on the Image tab this pass.
         let mut dropped: Option<OsFile> = None;
-        let SignaturePadDialog { draft, scan, import, open, decoding, error, .. } = self;
+        let SignaturePadDialog { draft, scan, import, typed, open, decoding, error, .. } = self;
         let decoding = decoding.is_some();
+        let ink = halopdf_ui::style::ink_color(&env.tokens, halopdf_ui::style::Ink::OnPanel);
         let shown = Dialog::new(title.clone()).opened(Bind::bound(open)).buttons(buttons).show(ui, |ui, _| {
             let mut tabs = vec![
                 Entry::new(SignatureTab::Type, words.type_tab.clone()),
@@ -644,7 +656,10 @@ impl StackDialog for SignaturePadDialog {
                         if let Some(why) = &refused {
                             Notice::new(Tone::Bad, why.clone()).layout(NoticeLayout::Inline).show(ui);
                         }
-                        DrawPad::typed(draft.text.clone(), &draft.text).show(ui);
+                        match typed.as_mut().and_then(|picture| picture(draft.text.trim(), ink)) {
+                            Some(picture) => DrawPad::image(draft.text.clone(), Some(&picture)).show(ui),
+                            None => DrawPad::typed(draft.text.clone(), &draft.text).show(ui),
+                        };
                     }
                     SignatureTab::Draw => {
                         DrawPad::new(words.draw_tab.clone(), Bind::bound(&mut draft.strokes)).show(ui);

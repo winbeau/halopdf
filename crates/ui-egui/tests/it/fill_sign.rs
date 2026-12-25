@@ -1003,6 +1003,17 @@ fn a_typed_signatures_card_shows_what_the_page_gets() {
     }
 }
 
+/// So does the pad while the name is typed: only its field has it in a font of the interface.
+#[test]
+fn the_signature_pad_shows_typed_text_as_it_is_placed() {
+    let mut h = harness();
+    h.state_mut().signature = Some(SavedSig::Typed("Ada Lovelace".into()));
+    h.execute("sign.fill.signature.change");
+    h.run_steps(4);
+    assert!(shows(&h, "Ada Lovelace"), "the pad is named by its text");
+    assert_eq!(drawn_sizes(&h, "Ada Lovelace").len(), 1);
+}
+
 #[test]
 fn long_typed_names_fit_the_placed_signature_and_keep_every_outline() {
     let text = "Alexandria Catherine Elizabeth Montgomery-Wellington";
