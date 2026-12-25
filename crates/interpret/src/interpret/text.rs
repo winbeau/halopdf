@@ -99,11 +99,11 @@ fn show_glyph<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, glyph: &G
     crate::interpret::path::set_overprint(ctx, device);
     let stroke_props = ctx.stroke_props();
 
-    // PdfCraft patch: only mode 3 has any effect on text in a Type 3 font (ISO 32000-1
-    // 9.3.6). Stroking ran the glyph procedure a second time, so `2 Tr` made bitmap fonts
-    // look bold, and the clip modes have no outline to clip with.
+    // PdfCraft patch: of the modes, only 3 and 7 have any effect on text in a Type 3 font: they
+    // render nothing (ISO 32000-2 §9.3.6). Stroking ran the glyph procedure a second time, so
+    // `2 Tr` made bitmap fonts look bold.
     let render_mode = match (glyph, ctx.get().text_state.render_mode, pass) {
-        (Glyph::Type3(_), TextRenderingMode::Invisible, _) => TextRenderingMode::Invisible,
+        (Glyph::Type3(_), mode @ (TextRenderingMode::Invisible | TextRenderingMode::Clip), _) => mode,
         (Glyph::Type3(_), _, _) => TextRenderingMode::Fill,
         (_, TextRenderingMode::FillAndStrokeAndClip, TextPass::Fill) => TextRenderingMode::FillAndClip,
         (_, _, TextPass::Fill) => TextRenderingMode::Fill,
@@ -150,25 +150,16 @@ fn show_glyph<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, glyph: &G
     }
 }
 
+/// Adds a glyph shown in a clipping mode to the clip the text object makes at `ET`. A glyph of a Type 3 font adds nothing
+/// to it (ISO 32000-2 §9.3.6): text in such a font alone leaves no clip.
 pub(crate) fn clip_glyph(context: &mut Context<'_>, glyph: &Glyph<'_>, transform: Affine) {
+    let Glyph::Outline(o) = glyph else { return };
     // PdfCraft patch: this glyph is shown in a clipping mode, so the text object clips at `ET`
     // whether or not the glyph has an outline to clip to.
     context.get_mut().text_state.clip_shown = true;
-    match glyph {
-        Glyph::Outline(o) => {
-            let outline = transform * o.outline();
-            let has_outline = outline.segments().next().is_some();
-
-            if has_outline {
-                context.get_mut().text_state.clip_paths.extend(outline);
-            }
-        }
-        Glyph::Type3(_) => {
-            warn!("text rendering mode clip not implemented for shape glyphs");
-            // PdfCraft patch: the clip this glyph belongs to cannot be built, so `ET` leaves what
-            // follows unclipped rather than applying an empty clip and hiding it.
-            context.get_mut().text_state.clip_unsupported = true;
-        }
+    let outline = transform * o.outline();
+    if outline.segments().next().is_some() {
+        context.get_mut().text_state.clip_paths.extend(outline);
     }
 }
 
