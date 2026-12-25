@@ -396,6 +396,7 @@ mod tests {
             kind: "model".into(),
             usage: "test".into(),
             sha256: "b".repeat(64),
+            bytes: None,
         });
         assert!(check(&root, &docs, &m).is_empty());
         m.fetched.get_mut(0).unwrap().licence_sha256 = "z".repeat(64);

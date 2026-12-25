@@ -132,6 +132,9 @@ pub struct Fetched {
     pub kind: String,
     pub usage: String,
     pub sha256: String,
+    /// The size of the file, where it is known: said before it is downloaded.
+    #[serde(default)]
+    pub bytes: Option<u64>,
 }
 
 pub fn root() -> PathBuf {
@@ -317,15 +320,32 @@ pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(
     problems
 }
 
-/// Download (if needed) and verify every `[[fetched]]` entry of `kind` into `dir`, with its licence
-/// text. Returns the paths of the fetched files. Uses `curl`, present on macOS, Windows 10+ and Linux.
-pub fn fetch_all(m: &Manifest, dir: &Path, kind: &str) -> Result<Vec<PathBuf>> {
+/// Every `[[fetched]]` entry of `kind` in `dir`, with its licence text, verified. What isn't there is downloaded only
+/// if `fetch` says so; otherwise this fails and says what that would be and that `command` with `--fetch` does it.
+/// Returns the paths of the files. Uses `curl`, present on macOS, Windows 10+ and Linux.
+pub fn all_of_kind(m: &Manifest, dir: &Path, kind: &str, fetch: bool, command: &str) -> Result<Vec<PathBuf>> {
+    let entries = || m.fetched.iter().filter(|f| f.kind == kind);
+    let mut wanted: Vec<Wanted<'_>> = entries().map(Wanted::file).collect();
+    // One licence text goes with several files.
+    wanted.extend(entries().map(|f| Wanted { name: licence_name(f), url: &f.licence_url, sha256: &f.licence_sha256, bytes: None }));
+    wanted.retain(|w| !w.is_in(dir));
+    if !wanted.is_empty() {
+        let told = listed(&wanted);
+        if !fetch {
+            bail!(
+                "{} files are not in {}, or not as ATTRIBUTION.toml has them:\n{told}`{command} --fetch` downloads them.",
+                wanted.len(),
+                dir.display()
+            );
+        }
+        println!("assets: {} files to download into {}:\n{told}", wanted.len(), dir.display());
+    }
     std::fs::create_dir_all(dir)?;
     let mut out = Vec::new();
-    for f in m.fetched.iter().filter(|f| f.kind == kind) {
+    for f in entries() {
         let path = dir.join(&f.file);
         fetch_verified(&f.url, &path, &f.sha256)?;
-        let licence = dir.join(format!("{}.LICENCE.txt", f.file));
+        let licence = dir.join(licence_name(f));
         fetch_verified(&f.licence_url, &licence, &f.licence_sha256)?;
         out.push(path);
     }
@@ -355,6 +375,42 @@ pub fn missing_files<'a>(m: &'a Manifest, dir: &Path, files: &[&str]) -> Result<
     Ok(missing)
 }
 
+/// The name the licence text of `f` has beside it.
+fn licence_name(f: &Fetched) -> String {
+    format!("{}.LICENCE.txt", f.file)
+}
+
+/// A file that may have to be downloaded.
+pub struct Wanted<'a> {
+    name: String,
+    url: &'a str,
+    sha256: &'a str,
+    bytes: Option<u64>,
+}
+
+impl<'a> Wanted<'a> {
+    pub fn file(f: &'a Fetched) -> Self {
+        Self { name: f.file.clone(), url: &f.url, sha256: &f.sha256, bytes: f.bytes }
+    }
+
+    fn is_in(&self, dir: &Path) -> bool {
+        std::fs::read(dir.join(&self.name)).is_ok_and(|bytes| sha256_hex(&bytes) == self.sha256)
+    }
+}
+
+/// `wanted`, a line each with its size and address, and how much it is together.
+pub fn listed(wanted: &[Wanted<'_>]) -> String {
+    let size = |bytes: u64| if bytes < 100_000 { format!("{:.0} KB", bytes as f64 / 1e3) } else { format!("{:.1} MB", bytes as f64 / 1e6) };
+    let mut s: String =
+        wanted.iter().map(|w| format!("  {}  {}  {}\n", w.name, w.bytes.map_or_else(|| "size not known".into(), size), w.url)).collect();
+    let unknown = wanted.iter().filter(|w| w.bytes.is_none()).count();
+    let _ = write!(s, "Together {}", size(wanted.iter().filter_map(|w| w.bytes).sum()));
+    if unknown > 0 {
+        let _ = write!(s, " and {unknown} whose size is not known");
+    }
+    s + ".\n"
+}
+
 fn fetch_verified(url: &str, path: &Path, sha256: &str) -> Result<()> {
     if std::fs::read(path).is_ok_and(|b| sha256_hex(&b) == sha256) {
         return Ok(());
@@ -374,14 +430,23 @@ fn fetch_verified(url: &str, path: &Path, sha256: &str) -> Result<()> {
     Ok(())
 }
 
-/// `cargo xtask models [DIR]`: fetch the OCR models (`kind = "model"`) into `assets/models/` (git-ignored),
-/// where the app and tests look for them. Each comes with its licence (`<file>.LICENCE.txt`), and
-/// `ATTRIBUTION.txt` credits them all, so the release packages can ship the directory as it is.
+/// `cargo xtask models [DIR] [--fetch]`: check that the OCR models (`kind = "model"`) are in `assets/models/`
+/// (git-ignored), where the app and tests look for them, and with `--fetch` download those that aren't. Each comes
+/// with its licence (`<file>.LICENCE.txt`), and `ATTRIBUTION.txt` credits them all, so the release packages can ship
+/// the directory as it is.
 pub fn models(args: &[String]) -> Result<()> {
     let root = root();
     let m = load(&root)?;
-    let dir = args.first().map(PathBuf::from).unwrap_or_else(|| root.join("assets/models"));
-    for p in fetch_all(&m, &dir, "model")? {
+    let (flags, dirs): (Vec<&String>, Vec<&String>) = args.iter().partition(|arg| arg.starts_with('-'));
+    if let Some(other) = flags.iter().find(|flag| **flag != "--fetch") {
+        bail!("unexpected argument `{other}`\nUsage: cargo xtask models [<folder>] [--fetch]");
+    }
+    let dir = dirs.first().map(PathBuf::from).unwrap_or_else(|| root.join("assets/models"));
+    let command = match dirs.first() {
+        Some(dir) => format!("cargo xtask models {dir}"),
+        None => "cargo xtask models".into(),
+    };
+    for p in all_of_kind(&m, &dir, "model", !flags.is_empty(), &command)? {
         println!("models: {}", p.display());
     }
     std::fs::write(dir.join("ATTRIBUTION.txt"), models_attribution(&m))?;
@@ -440,7 +505,7 @@ pub fn render_markdown(m: &Manifest) -> String {
         );
     }
     s.push_str(&format!(
-        "\n## Downloaded at build time ({})\n\nFonts are fetched by `cargo xtask demo-pdf` into `target/demo-fonts/`, those of the scan samples by `cargo xtask scan-quality --fetch` into `target/scan-fonts/`, OCR models by `cargo xtask models` into `assets/models/`; each is verified by SHA-256 and never committed.\n\n| File | Title | Author | Licence | Source | Used for |\n|---|---|---|---|---|---|\n",
+        "\n## Downloaded at build time ({})\n\nFonts are fetched by `cargo xtask demo-pdf --fetch` into `target/demo-fonts/`, those of the scan samples by `cargo xtask scan-quality --fetch` into `target/scan-fonts/`, OCR models by `cargo xtask models --fetch` into `assets/models/`; each is verified by SHA-256 and never committed.\n\n| File | Title | Author | Licence | Source | Used for |\n|---|---|---|---|---|---|\n",
         m.fetched.len()
     ));
     for f in &m.fetched {
@@ -481,6 +546,34 @@ mod tests {
         for f in models {
             assert!(text.contains(&f.file) && text.contains(&f.author) && text.contains(&f.licence), "{}", f.file);
         }
+    }
+
+    /// Nothing is downloaded unasked: what is missing is named with its size, and what is there is enough.
+    #[test]
+    fn missing_files_are_named_with_their_sizes_and_not_downloaded() {
+        let mut m = load(&root()).unwrap();
+        m.fetched.retain(|f| f.kind == "model");
+        assert!(m.fetched.len() > 1 && m.fetched.iter().all(|f| f.bytes.is_some()), "the size of each model is known");
+        let dir = std::env::temp_dir().join(format!("halopdf-models-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let check = |m: &Manifest| all_of_kind(m, &dir, "model", false, "cargo xtask models").map_err(|e| e.to_string());
+        let told = check(&m).unwrap_err();
+        assert!(told.contains("ppocrv6-small-rec.onnx  21.2 MB  https://") && told.contains("Together 31.2 MB"), "{told}");
+        assert!(told.contains("`cargo xtask models --fetch` downloads them"), "{told}");
+        assert!(!dir.exists(), "nothing was put there");
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in &mut m.fetched {
+            std::fs::write(dir.join(&f.file), &f.file).unwrap();
+            f.sha256 = sha256_hex(f.file.as_bytes());
+        }
+        let told = check(&m).unwrap_err();
+        assert!(told.contains("LICENCE.txt  size not known") && !told.contains(".onnx  "), "the licences belong to them: {told}");
+        for f in &mut m.fetched {
+            std::fs::write(dir.join(licence_name(f)), "terms").unwrap();
+            f.licence_sha256 = sha256_hex(b"terms");
+        }
+        assert_eq!(check(&m).map(|paths| paths.len()), Ok(m.fetched.len()));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn asset(path: &str, author: &str, kind: &str, licence: &str) -> Asset {
