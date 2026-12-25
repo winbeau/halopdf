@@ -1,9 +1,9 @@
-//! Decodes of the libjpeg-turbo test images (vendor/craft-libs/test-data/jpeg, see SOURCE.md there).
+//! Decodes of the libjpeg-turbo test images (tests/data, see SOURCE.md there).
 
 use halopdf_jpeg::{Decoded, Limits, Samples, decode};
 
 fn fixture(name: &str) -> Vec<u8> {
-    let path = format!("{}/../../vendor/craft-libs/test-data/jpeg/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/tests/data/{name}", env!("CARGO_MANIFEST_DIR"));
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 

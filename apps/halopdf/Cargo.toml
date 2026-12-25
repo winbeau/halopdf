@@ -56,7 +56,7 @@ pollster = "1.0"
 egui_kittest = { workspace = true, features = ["eframe"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-# Exercise the vendored Wayland scroll policy with the actual winit event type.
+# Exercise the winit fork's Wayland scroll policy with the actual winit event type.
 winit = { version = "0.30", default-features = false, features = ["wayland"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

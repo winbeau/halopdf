@@ -622,7 +622,7 @@ fn extended_huffman_matches_zune_on_baseline_data() {
 
 #[test]
 fn progressive_huffman_matches_zune() {
-    let bytes = include_bytes!("../../../vendor/craft-libs/test-data/jpeg/testorig-huffman-progressive.jpg");
+    let bytes = include_bytes!("../tests/data/testorig-huffman-progressive.jpg");
     let (reference, (w, h)) = zune_decode(bytes);
     let ours = decode_default(bytes).unwrap();
     assert_eq!((ours.width, ours.height, ours.components), (w, h, 3));

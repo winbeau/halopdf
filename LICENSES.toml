@@ -72,6 +72,18 @@ sha256 = "ee36eeaa9df1f7f09c7046f428ce4a848fcf518394e63d3e2125ec261949e8ba"
 origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#src/avx2/fdct.rs"
 
 [[document]]
+source = "crates/jpeg/tests/data/README.ijg"
+destination = "crates/jpeg/tests/data/README.ijg"
+sha256 = "5c1f9094835d21f66ee0e9ce81c57264d2dd50801b19832d6723dc8cdbda080e"
+origin = "https://github.com/libjpeg-turbo/libjpeg-turbo/blob/3.0.0/README.ijg"
+
+[[document]]
+source = "crates/cms/tests/data/LICENSE-FOGRA39.txt"
+destination = "crates/cms/tests/data/LICENSE-FOGRA39.txt"
+sha256 = "594a793a2c3c62b627f93f7749eccf3e454fdc698a71f31972be281426f24760"
+origin = "https://fogra.org/en/downloads/work-tools/characterisation-data"
+
+[[document]]
 source = "crates/ui/ui-contract/icons/lucide/LICENSE"
 licences = ["ISC", "MIT"]
 destination = "crates/ui/ui-contract/icons/lucide/LICENSE"

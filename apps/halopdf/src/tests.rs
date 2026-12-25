@@ -305,7 +305,7 @@ fn surface_fit_never_empties_or_overflows_a_surface() {
 fn a_gpu_error_while_a_window_is_set_up_is_returned_not_a_panic() {
     // Issue #519: on a 2015 Intel GPU, wgpu's GL backend couldn't configure the window's
     // surface (`GpuWaitTimeout`), and wgpu's default error handler panicked before the app was
-    // created, so HaloPDF never got to retry with OpenGL. vendor/egui-wgpu configures a new
+    // created, so HaloPDF never got to retry with OpenGL. The egui-wgpu fork configures a new
     // window's surface inside `catch_errors`. A real device on HaloPDF's own GPU settings,
     // and an error wgpu raises before anything reaches the driver: a texture one pixel wider
     // than the device allows.

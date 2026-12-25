@@ -48,7 +48,7 @@
 //! `max_alloc` well below the default.
 //!
 //! `fuzz/` is a cargo-fuzz crate of its own; its seeds are the small streams in `fuzz/corpus/decode`
-//! and the test pictures in `vendor/craft-libs/test-data/jpeg-fuzz-seeds`.
+//! and the test pictures in `tests/data`.
 #![warn(missing_docs)]
 
 /// Why a stream could not be decoded.

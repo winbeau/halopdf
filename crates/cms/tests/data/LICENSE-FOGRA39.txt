@@ -1,0 +1,8 @@
+FOGRA39.txt: FOGRA39 characterisation data, distributed unmodified.
+  Source: Fogra (Fogra Forschungsinstitut für Medientechnologien e.V.), www.fogra.org, from
+  https://fogra.org/fileadmin/files/7_downloads/Charakterisierungsdaten/FOGRA39_to_FOGRA60_v2.zip
+  Fogra's terms: "Free use and redistribution of the Fogra characterisation data is permitted,
+  including redistribution as part of commercial and non-commercial software, provided that
+  the data are distributed unmodified and Fogra is identified as the source. The designation
+  FOGRAxx may be used solely to identify the respective reference data. Such use does not
+  imply certification, approval or endorsement by Fogra."
