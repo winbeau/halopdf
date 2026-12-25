@@ -158,7 +158,7 @@ fn pictures_of(doc: &Document, pages: &[Page], slide_of: &[usize]) -> BTreeMap<O
         let pieces = page.dict.get(b"Contents").map(|c| budget.decode_contents(doc, c)).unwrap_or_default();
         // A page that can't be read whole says nothing certain about its pictures.
         let Ok(pieces) = pieces.into_iter().collect::<Result<Vec<_>, _>>() else { continue };
-        let mut walk = PageWalk { doc, slide, corner, budget, found: &mut found };
+        let mut walk = PageWalk { doc, slide, corner, resources: &resources, budget, found: &mut found };
         walk.read(&pieces.join(&b'\n'), &resources, 0);
     }
     found
@@ -170,6 +170,8 @@ struct PageWalk<'a> {
     slide: usize,
     /// The page's left edge and its top.
     corner: Option<(f64, f64)>,
+    /// The page's.
+    resources: &'a Dict,
     budget: DecodeBudget,
     found: &'a mut BTreeMap<ObjRef, Drawn>,
 }
@@ -216,6 +218,7 @@ impl PageWalk<'_> {
             Some(b"Form") if depth < MAX_FORM_DEPTH && self.budget.first_visit(reference) && self.budget.enter_form() => {
                 let Ok(commands) = self.budget.decode(s) else { return };
                 let own = s.dict.get(b"Resources").and_then(|r| self.doc.dict(r));
+                let own = own.or_else(|| halopdf_model::resources::lent(self.doc, resources, self.resources));
                 self.read(&commands, own.as_ref().unwrap_or(resources), depth + 1);
             }
             _ => {}

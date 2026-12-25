@@ -108,6 +108,28 @@ impl<'a> Readable<'a> for Array<'a> {
     }
 }
 
+impl<'a> Array<'a> {
+    /// The items that are whole of an array whose data ends before it does. `None` for one that has its end.
+    pub(crate) fn read_cut_short(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
+        r.forward_tag(b"[")?;
+        let items = r.tail()?;
+        let start = r.offset();
+        let mut end = start;
+        while skip_whole(r).is_some() {
+            end = r.offset();
+        }
+        r.forward_tag(b"]").is_none().then(|| Self { data: &items[..end - start], ctx: ctx.clone() })
+    }
+}
+
+/// Skips the object at `r`, in data that is cut short, if all of it is there: a number or a name at the very end may go on.
+pub(crate) fn skip_whole(r: &mut Reader<'_>) -> Option<()> {
+    r.skip_white_spaces_and_comments();
+    let object = r.skip::<MaybeRef<Object<'_>>>(false)?;
+    let ends = matches!(object, [.., b')' | b'>' | b']'] | [b'0'..=b'9', .., b'R']);
+    (ends || !r.at_end()).then_some(())
+}
+
 /// An iterator over the items of an array.
 pub struct ArrayIter<'a> {
     reader: Reader<'a>,

@@ -1,5 +1,6 @@
 //! Dictionaries.
 
+use crate::object::array::skip_whole;
 use crate::object::macros::object;
 use crate::object::r#ref::{MaybeRef, ObjRef};
 use crate::object::{Name, ObjectIdentifier};
@@ -75,6 +76,17 @@ impl<'a> Dict<'a> {
         T: ObjectLike<'a>,
     {
         self.get_raw::<T>(key.as_ref())?.resolve(self.ctx())
+    }
+
+    /// Whether something is there under `key`. An entry that is null, or an object the file does not have, is as good as none
+    /// (ISO 32000-2 §7.3.7). One that leads back to the object it is in is there, though it can't be read from here.
+    pub fn has(&self, key: impl AsRef<[u8]>) -> bool {
+        let value = match self.get_raw::<Object<'_>>(key) {
+            Some(MaybeRef::Ref(r)) => self.ctx().xref().get::<Object<'_>>(r.into()),
+            Some(MaybeRef::NotRef(value)) => Some(value),
+            None => None,
+        };
+        value.is_some_and(|value| !matches!(value, Object::Null(_)))
     }
 
     /// Get the object reference linked to a key.
@@ -200,6 +212,28 @@ impl Skippable for Dict<'_> {
 impl<'a> Readable<'a> for Dict<'a> {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
         read_inner(r, ctx, Some(b"<<"), b">>")
+    }
+}
+
+impl<'a> Dict<'a> {
+    /// The entries that are whole of a dictionary whose data ends before it does. `None` for one that has its end.
+    pub(crate) fn read_cut_short(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
+        let (data, start) = (r.tail()?, r.offset());
+        r.forward_tag(b"<<")?;
+        let (mut offsets, mut end) = (new_offsets(), r.offset());
+        r.skip_white_spaces_and_comments();
+        while let Some(name) = r.read_without_context::<Name<'_>>() {
+            r.skip_white_spaces_and_comments();
+            let offset = r.offset() - start;
+            if skip_whole(r).is_none() {
+                break;
+            }
+            offsets.insert(name.into_owned(), offset);
+            end = r.offset();
+            r.skip_white_spaces_and_comments();
+        }
+        let repr = Repr { data: &data[..end - start], offsets: Arc::new(OnceLock::from(offsets)), inline: false, ctx: ctx.clone() };
+        r.forward_tag(b">>").is_none().then(|| Self(Inner::Some(Arc::new(repr))))
     }
 }
 

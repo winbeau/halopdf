@@ -2189,3 +2189,25 @@ fn checker_reports_each_untagged_annotation_without_copying_shared_dictionaries(
     let found = content::page_rule(&doc, Rule::TaggedAnnotations, &pages, &[0], &Default::default(), false);
     assert_eq!(found.len(), 2, "the popup is skipped, each listed text annotation reported");
 }
+
+/// A form without `/Resources` that a form draws has the page's names too: a scan can be shown that way.
+#[test]
+fn a_scan_shown_by_a_name_a_form_borrows_is_a_page_without_text() {
+    let form = |more: &str, data: &str| {
+        format!("<< /Type /XObject /Subtype /Form /BBox [0 0 200 200] {more} /Length {} >>\nstream\n{data}\nendstream", data.len())
+    };
+    let doc = pdf(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /XObject << /Outer 5 0 R /Scan 7 0 R >> >> >>".into(),
+            stream("/Outer Do"),
+            form("/Resources << /XObject << /Inner 6 0 R >> >>", "/Inner Do"),
+            form("", "q 200 0 0 200 0 0 cm /Scan Do Q"),
+            "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Length 1 >>\nstream\n0\nendstream"
+                .into(),
+        ],
+        "",
+    );
+    assert_eq!(status(&check(&doc, &Options::default()), Rule::ImageOnly), Status::Failed);
+}

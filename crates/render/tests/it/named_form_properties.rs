@@ -151,16 +151,15 @@ fn own_form_dictionary_stops_property_fallback() {
         ("/Resources << /Properties << /P 99 0 R >> >>", "glyphs"),
         ("/Resources << /Properties 42 >>", "glyphs"),
         ("/Resources 42", "glyphs"),
-        ("/Resources 99 0 R", "glyphs"),
-        // Preserve the pre-fix behavior for an explicitly present null entry.
-        ("/Resources null", "glyphs"),
+        // An entry that is null, or an object the file does not have, is as good as none (ISO 32000-2 §7.3.7, §7.3.10).
+        ("/Resources 99 0 R", "PAGE"),
+        ("/Resources null", "PAGE"),
     ] {
         assert_text(pdf(&objects(&page, own, GLYPHS)), 0, expected);
     }
 }
 
 #[test]
-#[ignore = "craft-libs Resources::from_scope inherits caller resources rather than page-origin resources"]
 fn nested_resource_less_form_uses_page_origin_and_own_form_shadows_it() {
     let page = format!("/Resources {}", resources("/Properties << /P << /ActualText (PAGE) >> >>"));
     let outer = format!("/Resources {}", resources("/Properties << /P << /ActualText (CALLER) >> >>"));
@@ -184,7 +183,6 @@ fn shared_form_uses_each_pages_properties() {
 }
 
 #[test]
-#[ignore = "craft-libs Resources::from_scope inherits caller resources rather than page-origin resources"]
 fn page_tree_properties_inherit_only_until_an_own_resources_dictionary() {
     let root = resources("/Properties << /P << /ActualText (ROOT) >> >>");
     let near = resources("/Properties << /P << /ActualText (NEAR) >> >>");
@@ -225,7 +223,6 @@ fn indirect_page_properties_preserve_ocg_identity_and_visibility_overrides() {
 }
 
 #[test]
-#[ignore = "craft-libs Resources::from_scope inherits caller resources rather than page-origin resources"]
 fn nested_ocg_uses_page_origin_and_own_dictionary_boundaries() {
     let page = format!("/Resources {}", resources("/Properties << /O 8 0 R >>"));
     let caller = format!("/Resources {}", resources("/Properties << /O 9 0 R >>"));
@@ -313,4 +310,16 @@ fn shared_form_uses_each_pages_ocg_reference() {
     assert_paint(bytes.clone(), 1, vec![], true);
     assert_paint(bytes.clone(), 0, vec![(8, 0, true)], true);
     assert_paint(bytes, 1, vec![(9, 0, false)], false);
+}
+
+/// The outer form says what a name is even where that is the form itself, which draws nothing inside itself: the page's is another.
+#[test]
+fn a_name_for_the_outer_form_itself_is_not_the_pages() {
+    for (outer, shown) in [("/X 6 0 R", false), ("/X 99 0 R", true), ("/X null", true), ("", true)] {
+        let page = "/Resources << /XObject << /Fm 6 0 R /X 10 0 R >> >>";
+        let mut fixture = objects(page, &format!("/Resources << /XObject << /Inner 7 0 R {outer} >> >>"), "/Inner Do 0 0 1 rg 50 100 20 20 re f");
+        fixture[6] = form("", "/X Do");
+        fixture.push(form("/Resources << >>", "1 0 0 rg 10 100 20 20 re f"));
+        assert_paint(pdf(&fixture), 0, vec![], shown);
+    }
 }

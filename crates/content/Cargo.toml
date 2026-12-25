@@ -10,5 +10,6 @@ workspace = true
 
 [dependencies]
 halopdf-cos = { workspace = true }
+halopdf-model = { workspace = true }
 # Inline images end where the renderer ends them: its tokenizer says where.
 halopdf-syntax = { workspace = true }

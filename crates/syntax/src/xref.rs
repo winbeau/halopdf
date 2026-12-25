@@ -1,7 +1,7 @@
 //! Reading and querying the xref table of a PDF file.
 
 use crate::crypto::{DecryptionError, DecryptionTarget, Decryptor, get};
-use crate::data::Data;
+use crate::data::{Data, Members};
 use crate::metadata::Metadata;
 use crate::object::Name;
 use crate::object::Number;
@@ -261,7 +261,7 @@ fn fallback_xref_map_inner<'a>(
                             && let Some(last_obj_num) = last_obj_num
                             && let Some(obj_stream) = ObjectStream::new(stream, &data, &dummy_ctx)
                         {
-                            for (idx, (obj_num, _)) in obj_stream.offsets.iter().enumerate() {
+                            for (idx, (obj_num, _)) in obj_stream.members.index.iter().enumerate() {
                                 let id = ObjectIdentifier::new(*obj_num as i32, 0);
                                 // If we already found an entry for that object number that was not
                                 // inside an object stream. Somewhat arbitrary and maybe
@@ -358,7 +358,8 @@ fn choose_trailer<'a>(trailer_dicts: Vec<Dict<'a>>, xref_map: &XrefMap, data: &'
                                     let stream = stream.get();
                                     if let Some(data) = stream.decoded().ok()
                                         && let Some(object_stream) = ObjectStream::new(stream, &data, ctx)
-                                        && let Some(obj) = object_stream.get::<Dict<'_>>(*idx)
+                                        && let Ok(num) = u32::try_from(r.obj_number)
+                                        && let Some(obj) = object_stream.get::<Dict<'_>>(num, *idx)
                                     {
                                         check(&obj)
                                     } else {
@@ -812,7 +813,7 @@ impl XRef {
 
                 let data = repr.data.get_with(obj_stream_id, &ctx)?;
                 // PdfCraft patch: the offset table is parsed once per stream (see Data).
-                let offsets = repr.data.object_offsets(obj_stream_id, || {
+                let members = repr.data.object_offsets(obj_stream_id, || {
                     let _loading = repr.data.enter_loading(obj_stream_id)?;
                     let Fetched::Object(dict) = self.fetch::<Dict<'_>>(obj_stream_id, &ctx)? else {
                         return None;
@@ -821,11 +822,12 @@ impl XRef {
                     let first_offset = dict.get::<usize>(FIRST)?;
                     read_object_stream_index(num_objects, first_offset, data)
                 })?;
-                let object_stream = ObjectStream::with_offsets(offsets, data, &ctx);
-                if let Some(next) = object_stream.reference(index) {
+                let object_stream = ObjectStream::with_members(members, data, &ctx);
+                let num = u32::try_from(id.obj_number).ok()?;
+                if let Some(next) = object_stream.reference(num, index) {
                     return Some(Fetched::Reference(next));
                 }
-                object_stream.get(index).map(Fetched::Object)
+                object_stream.get(num, index).or_else(|| object_stream.cut_short(num, index)).map(Fetched::Object)
             }
         }
     }
@@ -1487,19 +1489,19 @@ fn read_object_stream_index(num_objects: usize, first_offset: usize, data: &[u8]
 struct ObjectStream<'a> {
     data: &'a [u8],
     ctx: ReaderContext<'a>,
-    offsets: Arc<Vec<(u32, usize)>>,
+    members: Arc<Members>,
 }
 
 impl<'a> ObjectStream<'a> {
     fn new(inner: Stream<'_>, data: &'a [u8], ctx: &ReaderContext<'a>) -> Option<Self> {
-        Some(Self::with_offsets(Arc::new(Self::offsets(inner, data)?), data, ctx))
+        Some(Self::with_members(Arc::new(Members::new(Self::offsets(inner, data)?)), data, ctx))
     }
 
-    fn with_offsets(offsets: Arc<Vec<(u32, usize)>>, data: &'a [u8], ctx: &ReaderContext<'a>) -> Self {
+    fn with_members(members: Arc<Members>, data: &'a [u8], ctx: &ReaderContext<'a>) -> Self {
         let mut ctx = ctx.clone();
         ctx.set_in_object_stream(true);
 
-        Self { data, ctx, offsets }
+        Self { data, ctx, members }
     }
 
     /// The `/N` pairs of object number and absolute offset at the start of `data`.
@@ -1525,28 +1527,43 @@ impl<'a> ObjectStream<'a> {
         Some(offsets)
     }
 
-    fn get<T>(&self, index: u32) -> Option<T>
+    /// A reader of object `num`, which the xref has at place `index`, that ends where the next object starts.
+    fn reader(&self, num: u32, index: u32) -> Option<Reader<'a>> {
+        let range = self.members.range(num, index as usize)?;
+        let mut r = Reader::new(self.data.get(..range.end).unwrap_or(self.data));
+        r.set_control(self.ctx.control().cloned());
+        r.jump(range.start);
+        r.skip_white_spaces_and_comments();
+        Some(r)
+    }
+
+    fn get<T>(&self, num: u32, index: u32) -> Option<T>
     where
         T: ObjectLike<'a>,
     {
-        let offset = self.offsets.get(index as usize)?.1;
-        let mut r = Reader::new(self.data);
-        r.set_control(self.ctx.control().cloned());
-        r.jump(offset);
-        r.skip_white_spaces_and_comments();
-
-        r.read_with_context::<T>(&self.ctx)
+        self.reader(num, index)?.read_with_context::<T>(&self.ctx)
     }
 
-    /// PdfCraft patch: (hayro-syntax (33)) what the object at `index` refers to, when a reference is
-    /// all it holds.
-    fn reference(&self, index: u32) -> Option<ObjectIdentifier> {
-        let offset = self.offsets.get(index as usize)?.1;
-        let mut r = Reader::new(self.data);
-        r.jump(offset);
-        r.skip_white_spaces_and_comments();
+    /// What is there of an array or dictionary `num`, at `index`, that has no end because the next object starts before it: the
+    /// items that are whole. Only the page view uses it, to show what it can. The document model does not read such an object, so
+    /// that the file is not edited, saved or redacted as if it were all there.
+    fn cut_short<T>(&self, num: u32, index: u32) -> Option<T>
+    where
+        T: ObjectLike<'a>,
+    {
+        let mut r = self.reader(num, index).filter(|r| r.len() < self.data.len())?;
+        let object = match r.peek_byte()? {
+            b'[' => Object::Array(Array::read_cut_short(&mut r, &self.ctx)?),
+            b'<' => Object::Dict(Dict::read_cut_short(&mut r, &self.ctx)?),
+            _ => return None,
+        };
+        object.cast::<T>()
+    }
 
-        Some(r.read_without_context::<ObjRef>()?.into())
+    /// PdfCraft patch: (hayro-syntax (33)) what object `num`, at `index`, refers to, when a reference
+    /// is all it holds.
+    fn reference(&self, num: u32, index: u32) -> Option<ObjectIdentifier> {
+        Some(self.reader(num, index)?.read_without_context::<ObjRef>()?.into())
     }
 }
 
@@ -1833,6 +1850,53 @@ mod tests {
         update.insert(ObjectIdentifier::new(0, 0), EntryType::Normal(42));
         assert!(merge_entries(&mut map, update).is_some());
         assert_eq!(map.get(&ObjectIdentifier::new(0, 0)), Some(&EntryType::Normal(42)));
+    }
+
+    /// Object stream 10 with `index` before `body`, and the string its xref entries find for each of `asked`, an object number
+    /// with its place in the stream.
+    fn packed_strings(index: &str, body: &str, asked: &[(u32, u16)]) -> Vec<Option<Vec<u8>>> {
+        let n = index.split_whitespace().count() / 2;
+        let data = alloc::format!("{index}{body}");
+        let stream =
+            alloc::format!("<< /Type /ObjStm /N {n} /First {} /Length {} >> stream\n{data}\nendstream", index.len(), data.len()).into_bytes();
+        let mut stored = page_objects();
+        stored.push((10, stream));
+        let packed: Vec<_> = asked.iter().map(|&(num, at)| (num, 10, at)).collect();
+        let pdf = Pdf::new(with_xref_stream(&stored, &packed)).unwrap();
+        asked.iter().map(|&(num, _)| pdf.xref().get::<object::String<'_>>(ObjectIdentifier::new(num as i32, 0)).map(|s| s.to_vec())).collect()
+    }
+
+    /// What is left of a damaged member ends where the next one starts: nothing of that one is shown as its own.
+    #[test]
+    fn a_member_of_an_object_stream_ends_where_the_next_starts() {
+        for (own, next) in [("(mine ", "next)"), ("<61", "62>"), (" \n", "(next)"), ("% only a comment\n", "(next)"), ("", "(next)")] {
+            let read = packed_strings(&alloc::format!("21 0 22 {} ", own.len()), &alloc::format!("{own}{next}"), &[(21, 0), (22, 1)]);
+            assert_eq!(read[0], None, "{own:?} before {next:?}");
+            assert_eq!(read[1].as_deref(), next.starts_with('(').then_some(b"next".as_slice()), "{own:?} before {next:?}");
+        }
+        // Sound members, stored in one order and listed in another.
+        let read = packed_strings("21 7 22 0 23 3 ", "(b)(c) (a)", &[(21, 0), (22, 1), (23, 2)]);
+        assert_eq!(read, [Some(b"a".to_vec()), Some(b"b".to_vec()), Some(b"c".to_vec())]);
+        // The reference a member holds ends there as well.
+        assert_eq!(packed_strings("21 0 22 2 23 6 ", "22 0 R(b)", &[(21, 0), (23, 2)]), [None, Some(b"b".to_vec())]);
+    }
+
+    /// An empty member is listed at the offset of the one after it, which alone has what is there.
+    #[test]
+    fn an_empty_member_of_an_object_stream_is_not_the_one_after_it() {
+        let read = packed_strings("21 0 22 0 23 0 24 3 ", "(c)(d)", &[(21, 0), (22, 1), (23, 2), (24, 3)]);
+        assert_eq!(read, [None, None, Some(b"c".to_vec()), Some(b"d".to_vec())]);
+        // One object listed twice at one place is still that object.
+        assert_eq!(packed_strings("21 0 21 0 ", "(a)", &[(21, 0)]), [Some(b"a".to_vec())]);
+    }
+
+    /// The stream itself says which object is where: an xref entry with the wrong place in it finds the object all the same.
+    #[test]
+    fn an_xref_entry_with_the_wrong_place_finds_its_own_object() {
+        let read = packed_strings("21 0 22 3 23 6 ", "(a)(b)(c)", &[(21, 2), (22, 0), (23, 9)]);
+        assert_eq!(read, [Some(b"a".to_vec()), Some(b"b".to_vec()), Some(b"c".to_vec())]);
+        // Listed nowhere, it is not the other object at that place.
+        assert_eq!(packed_strings("21 0 99 3 ", "(a)(b)", &[(21, 0), (22, 1)]), [Some(b"a".to_vec()), None]);
     }
 
     #[test]

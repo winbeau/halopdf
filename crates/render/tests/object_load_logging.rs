@@ -305,7 +305,7 @@ fn object_stream_member_warnings_are_bounded_across_all_streams() {
     for kind in ["outside", "duplicate", "whitespace"] {
         start_capture();
         let info = inspect_page(member_fixture(1000, kind), None);
-        // Of the members sharing an offset, the first of each stream is read.
+        // Of the members sharing an offset, the last of each stream is read.
         let read = if kind == "duplicate" { 2 } else { 0 };
         assert_eq!(info.annotations.len(), read, "{kind}");
         assert_counted(&info, 2000 - read);
@@ -415,7 +415,7 @@ fn strict_error_still_reports_the_suppressed_diagnostics() {
     assert_counted(&info, 2500);
 }
 
-/// Small counts are exact, and the first of the members listed at one offset still reads.
+/// Small counts are exact, and the last of the members listed at one offset still reads.
 #[test]
 fn small_stream_diagnostics_keep_their_text_level_and_objects() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -426,7 +426,7 @@ fn small_stream_diagnostics_keep_their_text_level_and_objects() {
     }
     start_capture();
     let info = inspect_page(member_fixture(1000, "duplicate"), None);
-    assert_eq!(info.annotations.len(), 2, "the first valid member survives duplicate offsets");
+    assert_eq!(info.annotations.len(), 2, "the last member survives duplicate offsets");
     assert_counted(&info, 1998);
 }
 

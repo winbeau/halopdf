@@ -169,6 +169,8 @@ impl ImageRewriteBudget {
 struct ImageUseCensus<'a> {
     doc: &'a Document,
     target: ObjRef,
+    /// The resources of the page being read.
+    page: Dict,
     used: bool,
     incomplete: bool,
     bytes: usize,
@@ -294,8 +296,8 @@ impl ImageUseCensus<'_> {
             }
             return;
         }
-        let resources =
-            stream.dict.get(b"Resources").map(|r| self.doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_else(|| inherited.clone());
+        let own = stream.dict.get(b"Resources").map(|r| self.doc.resolve(r)).and_then(|r| r.as_dict().cloned());
+        let resources = own.or_else(|| halopdf_model::resources::lent(self.doc, inherited, &self.page)).unwrap_or_else(|| inherited.clone());
         let Some(data) = self.charge_stream(stream) else {
             if let Some(reference) = reference {
                 path.remove(&reference);
@@ -579,7 +581,7 @@ fn prune_unused_image(doc: &mut Document, target: ObjRef) {
     if object_count > IMAGE_CENSUS_MAX_OBJECTS {
         return;
     }
-    let mut census = ImageUseCensus { doc, target, used: false, incomplete: false, bytes: 0, operators: 0, visits: 0 };
+    let mut census = ImageUseCensus { doc, target, page: Dict::new(), used: false, incomplete: false, bytes: 0, operators: 0, visits: 0 };
     let mut path = std::collections::HashSet::new();
     let pages = halopdf_model::pages(doc);
     if pages.len() > IMAGE_CENSUS_MAX_OBJECTS {
@@ -597,6 +599,7 @@ fn prune_unused_image(doc: &mut Document, target: ObjRef) {
                 resources
             }
         };
+        census.page = resources.clone();
         let contents_object = page.dict.get(b"Contents").map(|value| doc.resolve(value));
         let contents: &[Object] = match contents_object.as_deref() {
             None => &[],
@@ -1260,7 +1263,7 @@ pub fn reading_images(doc: &Document, page: usize) -> Result<Vec<PageImage>, Edi
     let mut st = ImageState::new(Matrix::IDENTITY, p.crop(doc), Vec::new());
     let mut decode = halopdf_cos::DecodeBudget::page();
     let pieces = joined(&crate::text::content_streams_within(doc, &p.dict, &mut decode)?);
-    let mut forms = Forms { path: Vec::new(), budget: crate::text::FormBudget::new(decode) };
+    let mut forms = Forms { path: Vec::new(), budget: crate::text::FormBudget::new(decode, &res) };
     walk(doc, &pieces.parse().ops, &res, &mut st, &|op| pieces.piece_of(op.span.start), &mut forms, &mut out)?;
     Ok(out)
 }

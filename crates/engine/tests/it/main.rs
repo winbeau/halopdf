@@ -11,6 +11,7 @@ mod actions;
 mod attachments;
 mod big_file_edits;
 mod bookmark_position;
+mod borrowed_names;
 mod calculation_order;
 mod check_box_exports;
 mod chinese_everywhere;
