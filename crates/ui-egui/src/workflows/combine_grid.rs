@@ -228,7 +228,8 @@ pub(crate) fn grid(app: &mut HaloPdfApp, ui: &mut egui::Ui, checks: &[Result<usi
         View { draft: &app.combine_draft, index: app.combine_draft.iter().enumerate().map(|(at, f)| (f.id, at)).collect(), lists: &lists, checks };
     let tiles = keyed(&rows.tiles, |key: &CombineKey| *key);
 
-    let shown = TileGrid::<CombineKey>::new(tl!("Files").to_string())
+    let reveal = app.combine_tab.reveal.take();
+    let mut grid = TileGrid::<CombineKey>::new(tl!("Files").to_string())
         .id(crate::combine_ui::collection_id())
         .card()
         .detail_line()
@@ -239,20 +240,23 @@ pub(crate) fn grid(app: &mut HaloPdfApp, ui: &mut egui::Ui, checks: &[Result<usi
         .reorder(ReorderRule::new().keys(ReorderKeys::AltArrows))
         .deletable(true)
         .action_place(TileActionPlace::Band)
-        .space(SpaceAction::Preview)
-        .show_items(ui, &tiles, &mut |key, _| {
-            let tile = match *key {
-                CombineKey::File(id) => view.file(id).map(|(at, f)| {
-                    let check = checks.get(at).cloned().unwrap_or(Ok(f.pages));
-                    card::file_tile(f, &check, twice.get(at).copied().unwrap_or(false), pictures)
-                }),
-                CombineKey::Page(id, nth) => view.file(id).and_then(|(_, f)| {
-                    let page = *lists.get(&id)?.order.get(nth)?;
-                    Some(card::page_tile(f, nth, page, pictures))
-                }),
-            };
-            tile.unwrap_or_else(|| Tile::new(String::new()))
-        });
+        .space(SpaceAction::Preview);
+    if let Some(key) = reveal {
+        grid = grid.reveal(key);
+    }
+    let shown = grid.show_items(ui, &tiles, &mut |key, _| {
+        let tile = match *key {
+            CombineKey::File(id) => view.file(id).map(|(at, f)| {
+                let check = checks.get(at).cloned().unwrap_or(Ok(f.pages));
+                card::file_tile(f, &check, twice.get(at).copied().unwrap_or(false), pictures)
+            }),
+            CombineKey::Page(id, nth) => view.file(id).and_then(|(_, f)| {
+                let page = *lists.get(&id)?.order.get(nth)?;
+                Some(card::page_tile(f, nth, page, pictures))
+            }),
+        };
+        tile.unwrap_or_else(|| Tile::new(String::new()))
+    });
 
     let mut actions = Vec::new();
     let mut selection_changed = false;

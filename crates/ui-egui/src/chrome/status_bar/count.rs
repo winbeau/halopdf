@@ -72,7 +72,7 @@ pub(super) fn words(app: &mut HaloPdfApp, ctx: &egui::Context) -> Option<String>
     }
     let total = facts.total.filter(|(of, _)| *of == id).map(|(_, words)| words);
     let selected = app.views.get(index).and_then(|view| {
-        if view.session.all_text {
+        if view.all_text_active() {
             return total;
         }
         let selection = view.session.text.selection?;

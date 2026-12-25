@@ -24,12 +24,17 @@ use crate::combine_ui::{CombineFile, CombineKey};
 /// asks for more than this and is drawn a little upscaled.
 pub(super) const MAX_SIDE: u32 = 1536;
 
+/// How many pictures are made at once. Each reads its whole file, which can be hundreds of megabytes of scans.
+const LANES: usize = 3;
+
 /// The store's salt: the grid's thumbnails and nothing else live under it.
 const SALT: &str = "halopdf-combine-thumbnails";
 
 /// The thumbnails of the Combine grid in `ctx`.
 pub(super) fn thumbnails(ctx: &egui::Context) -> Thumbnails<CombineKey> {
-    Thumbnails::<CombineKey>::in_context(ctx, SALT, ThumbnailOptions::new().max_side(MAX_SIDE))
+    let mut options = ThumbnailOptions::new().max_side(MAX_SIDE);
+    options.lanes = LANES;
+    Thumbnails::<CombineKey>::in_context(ctx, SALT, options)
 }
 
 /// Page `page`'s size in points when it is one a picture can be drawn at.

@@ -386,6 +386,7 @@ impl HaloPdfApp {
             os_events: None,
             close_guard: None,
             close_guard_dialog: None,
+            close_guard_calls: false,
             props_session: None,
             summary_sort: Default::default(),
             summarize_dialog: None,

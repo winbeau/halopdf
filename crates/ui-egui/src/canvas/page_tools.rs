@@ -31,7 +31,7 @@ use crate::tools::fill_sign::{FillInput, FillOutcome, FillSignTool, TextBorder};
 use crate::tools::link_ui::LinkTool;
 use crate::tools::measure_ui::MeasureTool;
 use crate::tools::prepare::tool::PrepareTool;
-use crate::tools::redact_ui::tool::{AreaMarkResult, AreaMarkTool};
+use crate::tools::redact_ui::tool::{AreaMarkResult, AreaMarkTool, land_waiting};
 use crate::tools::sign_ui::tool::SignAreaTool;
 use crate::tools::stamps_ui::{CustomStamp, StampChoice, StampTool};
 
@@ -549,6 +549,8 @@ impl ToolFinish {
         }
         if let Some(mark) = area_mark {
             mark.land(session, cx.info, cx.geometry());
+        } else if self.text_tool == Some(QuickTool::Redact) {
+            land_waiting(session, cx.info, cx.geometry());
         }
         match fill {
             Some(FillOutcome::Edit(edit)) => session.pending_edit = Some(*edit),

@@ -13,6 +13,16 @@ fn close_root_window(ctx: &egui::Context) {
     ctx.request_repaint();
 }
 
+/// Whether the app's window has the keyboard, as far as the window system says.
+fn in_front(ctx: &egui::Context) -> bool {
+    ctx.input(|input| input.viewport().focused.unwrap_or(input.focused))
+}
+
+/// Asks for the user's attention (the Dock icon bounces, the taskbar button flashes), or withdraws that.
+fn call_user(ctx: &egui::Context, kind: egui::UserAttentionType) {
+    ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::RequestUserAttention(kind));
+}
+
 impl HaloPdfApp {
     /// Close a tab, asking first if it has unsaved changes. A document under OCR review stays
     /// open until the review is accepted or rejected.
@@ -195,6 +205,11 @@ impl HaloPdfApp {
     /// Takes the answer of the unsaved-changes dialog and runs what follows. Called once per
     /// frame with the dialogs' other results.
     pub(crate) fn close_guard_pass(&mut self, ctx: &egui::Context) {
+        // The user is back, or the question is gone.
+        if self.close_guard_calls && (in_front(ctx) || self.close_guard_dialog.is_none()) {
+            self.close_guard_calls = false;
+            call_user(ctx, egui::UserAttentionType::Reset);
+        }
         let Some(result) = self.dialogs.take::<UnsavedChangesDialog>() else { return };
         let (answer, all) = result.ok().map_or((CloseAnswer::Cancel, false), |a| (a.answer, a.apply_to_all));
         self.answer_close(ctx, answer, all);
@@ -277,6 +292,11 @@ impl HaloPdfApp {
                 .dont_save_label(tl!("Don't save"))
         };
         self.close_guard_dialog = Some(self.dialogs.open(dialog));
+        // Quit in the Dock's menu, or logging out: nothing else says that a question is waiting.
+        if scope != CloseScope::Revert && !self.close_guard_calls && !in_front(ctx) {
+            self.close_guard_calls = true;
+            call_user(ctx, egui::UserAttentionType::Critical);
+        }
     }
 
     /// Saves `doc`, then lets the guard go on. The save may finish on a later frame (the user

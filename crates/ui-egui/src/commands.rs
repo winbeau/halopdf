@@ -340,7 +340,7 @@ impl HaloPdfApp {
                     // Selected text, or a picked picture, which Copy takes in its original format.
                     !v.organize
                         && (self.is_preparing() && v.session.prepare.selected.is_some()
-                            || v.session.all_text
+                            || v.all_text_active()
                             || v.selection_waits_for_text().is_some()
                             || v.selected_text().is_some_and(|t| !t.is_empty())
                             || v.session.picked_image.is_some()
@@ -1090,7 +1090,8 @@ impl HaloPdfApp {
                         crate::canvas::ToolMarks::Unreadable => {
                             self.notify_tr("Part of the selected text is on a page whose text could not be read, so nothing was marked for redaction. Mark that page with a box instead.");
                         }
-                        crate::canvas::ToolMarks::None if !in_hand => {
+                        // Nothing to say while the selected text waits for its pages.
+                        crate::canvas::ToolMarks::None if !in_hand && self.views[i].session.marks_waiting.is_none() => {
                             self.notify_tr("Drag over the text or the area to black out, then choose Apply");
                         }
                         crate::canvas::ToolMarks::None => {}

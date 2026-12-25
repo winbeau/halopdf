@@ -64,6 +64,8 @@ pub struct CombineTab {
     duplicates: Option<(u64, Arc<[bool]>)>,
     /// Files shown as their pages in the grid (a view, not an edit: no undo step).
     pub(crate) expanded: BTreeSet<u64>,
+    /// The card the grid scrolls to next: of a file whose pages were many rows and are one card again.
+    pub(crate) reveal: Option<CombineKey>,
     /// A file shown large (a card's magnifier), while it shows.
     pub(crate) preview: Option<Preview>,
     /// "Leave out files that can't be read?", asked when Combine is clicked with such files in the
@@ -87,6 +89,7 @@ impl Default for CombineTab {
             revision: 0,
             duplicates: None,
             expanded: BTreeSet::new(),
+            reveal: None,
             preview: None,
             confirm_skip: false,
             open_documents: Arc::default(),

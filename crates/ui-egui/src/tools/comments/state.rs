@@ -117,6 +117,10 @@ impl CommentView {
     }
 }
 
+/// A comment that a reply is being written to: its page, its name (its place on the page when it has none) and its author,
+/// which stay as comments before it come and go.
+pub(crate) type ReplyTo = (usize, String, Option<String>);
+
 /// Per-document commenting state. The selection lives on [`Self::tool`] (`tool.selected`), the one store.
 #[derive(Default)]
 pub struct CommentView {
@@ -144,6 +148,10 @@ pub struct CommentView {
     pub composer: Option<Composer>,
     /// The Comments panel's own state: search, sort, filter, folded pages, inline edit and drafts.
     pub panel: CommentsPanelState,
+    /// The comment the panel's reply box answers, and the replies begun under other comments, which are there again when
+    /// their card is selected.
+    pub(crate) replying_to: Option<ReplyTo>,
+    pub(crate) reply_drafts: HashMap<ReplyTo, String>,
     /// What is typed or being dragged in each open pop-up window, by the comment's (page, index).
     pub popup_drafts: HashMap<(usize, usize), NoteDrafts>,
     /// Stable per-window id for each entry in [`Self::popup_drafts`], so a pop-up's unsaved text
