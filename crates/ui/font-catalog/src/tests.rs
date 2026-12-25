@@ -3,12 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use write_fonts::FontBuilder;
-use write_fonts::tables::fvar::{AxisInstanceArrays, Fvar, InstanceRecord, VariationAxisRecord};
-use write_fonts::tables::name::{Name, NameRecord};
-use write_fonts::tables::os2::{Os2, SelectionFlags};
-use write_fonts::types::{Fixed, NameId, Tag};
-
+use crate::test_fonts::{self, NameRecord};
 use crate::*;
 
 /// A test font: only the tables the catalog reads, and an empty `glyf` so it counts as drawable.
@@ -35,7 +30,7 @@ fn spec(family: &'static str, style: &'static str, weight: u16) -> Spec {
 
 fn font(s: &Spec) -> Vec<u8> {
     let mut records = Vec::new();
-    let mut add = |lang: u16, id: u16, text: String| records.push(NameRecord::new(3, 1, lang, NameId::new(id), text.into()));
+    let mut add = |language: u16, id: u16, text: String| records.push(NameRecord { language, id, text });
     let ps = format!("{}-{}", s.family.replace(' ', ""), s.style.replace(' ', ""));
     match s.legacy {
         Some((family, style)) => {
@@ -57,41 +52,20 @@ fn font(s: &Spec) -> Vec<u8> {
     let mut instances = Vec::new();
     for (next_id, (style, wght)) in (256..).zip(&s.instances) {
         add(0x409, next_id, (*style).into());
-        instances.push(InstanceRecord {
-            subfamily_name_id: NameId::new(next_id),
-            flags: 0,
-            coordinates: vec![Fixed::from_f64(*wght)],
-            post_script_name_id: None,
-        });
+        instances.push((next_id, *wght));
     }
-    records.sort_by_key(|r| (r.platform_id, r.encoding_id, r.language_id, r.name_id));
-    let mut builder = FontBuilder::new();
-    builder.add_table(&Name::new(records)).unwrap();
-    let os2 = Os2 {
-        us_weight_class: s.weight,
-        us_width_class: s.width,
-        fs_type: s.fs_type,
-        fs_selection: if s.italic { SelectionFlags::ITALIC } else { SelectionFlags::REGULAR },
-        ul_code_page_range_1: Some(1),
-        ul_code_page_range_2: Some(0),
-        ..Default::default()
-    };
-    builder.add_table(&os2).unwrap();
+    let (italic, regular) = (1, 0x40);
+    let mut tables = vec![
+        (*b"name", test_fonts::name(records)),
+        (*b"OS/2", test_fonts::os2(s.weight, s.width, s.fs_type, if s.italic { italic } else { regular })),
+    ];
     if !instances.is_empty() {
-        let axis = VariationAxisRecord {
-            axis_tag: Tag::new(b"wght"),
-            min_value: Fixed::from_f64(100.0),
-            default_value: Fixed::from_f64(400.0),
-            max_value: Fixed::from_f64(900.0),
-            flags: 0,
-            axis_name_id: NameId::new(255),
-        };
-        builder.add_table(&Fvar::new(AxisInstanceArrays::new(vec![axis], instances))).unwrap();
+        tables.push((*b"fvar", test_fonts::fvar(&instances)));
     }
     if s.outlines {
-        builder.add_raw(Tag::new(b"glyf"), vec![0u8; 4]);
+        tables.push((*b"glyf", vec![0; 4]));
     }
-    builder.build()
+    test_fonts::font(tables)
 }
 
 /// A font collection of `fonts`: their table directories, with offsets moved to the new file.
@@ -256,8 +230,7 @@ fn lookup_by_every_name_kind() {
 #[test]
 fn repeated_name_records_are_bounded_before_pairing() {
     // Thousands of legacy family and style records in one language: pairing them all would
-    // allocate millions of strings. write-fonts refuses unsorted or repeated records, so the
-    // `name` table is written by hand.
+    // allocate millions of strings. The strings are stored once each, as 4,000 of them would not fit.
     let mut names: Vec<(u16, String)> = Vec::new();
     for i in 0..2000 {
         names.push((1, format!("Family {}", i % 1000)));
@@ -284,10 +257,8 @@ fn repeated_name_records_are_bounded_before_pairing() {
     }
     name.extend(records);
     name.extend(strings);
-    let mut builder = FontBuilder::new();
-    builder.add_raw(Tag::new(b"name"), name);
-    builder.add_raw(Tag::new(b"glyf"), vec![0u8; 4]);
-    let faces = crate::scan::data_faces(&builder.build(), 1, None, Source::User);
+    let font = test_fonts::font(vec![(*b"name", name), (*b"glyf", vec![0; 4])]);
+    let faces = crate::scan::data_faces(&font, 1, None, Source::User);
     let face = faces.first().expect("a face");
     assert_eq!(face.info.family, "Typo Family");
     assert!(!face.keys.legacy.is_empty());

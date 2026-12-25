@@ -24,8 +24,5 @@ fontique = { version = "0.11.1", default-features = false, features = ["system",
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
 
-[dev-dependencies]
-write-fonts = "0.54"
-
 [lints]
 workspace = true

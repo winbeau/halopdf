@@ -192,19 +192,15 @@ mod imp {
 
         #[test]
         fn store_fonts_join_their_family_once() {
-            use write_fonts::FontBuilder;
-            use write_fonts::tables::cmap::Cmap;
-            use write_fonts::tables::name::{Name, NameRecord};
-            use write_fonts::tables::os2::Os2;
-            use write_fonts::types::{GlyphId, NameId};
+            use crate::test_fonts::{self, NameRecord};
             let font = |style: &str, weight: u16| {
                 let records = [(1, "Craft Store Sans".to_string()), (2, style.to_string()), (6, format!("CraftStoreSans-{style}"))]
-                    .map(|(id, text)| NameRecord::new(3, 1, 0x409, NameId::new(id), text.into()));
-                let mut builder = FontBuilder::new();
-                builder.add_table(&Name::new(records.into())).unwrap();
-                builder.add_table(&Os2 { us_weight_class: weight, us_width_class: 5, ..Default::default() }).unwrap();
-                builder.add_table(&Cmap::from_mappings([('a', GlyphId::new(1))]).unwrap()).unwrap();
-                builder.build()
+                    .map(|(id, text)| NameRecord { language: 0x409, id, text });
+                test_fonts::font(vec![
+                    (*b"name", test_fonts::name(records.into())),
+                    (*b"OS/2", test_fonts::os2(weight, 5, 0, 0)),
+                    (*b"cmap", test_fonts::cmap('a', 1)),
+                ])
             };
             let dir = std::env::temp_dir().join(format!("craft-font-catalog-load-store-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);

@@ -17,6 +17,7 @@ pub(crate) mod layout;
 pub(crate) mod motion;
 pub(crate) mod paint;
 
+pub(crate) mod runner;
 pub(crate) mod runtime;
 
 pub(crate) mod story_command_subsets;

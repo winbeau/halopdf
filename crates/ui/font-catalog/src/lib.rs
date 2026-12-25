@@ -33,4 +33,6 @@ pub use env::{FontEnv, Os, font_dirs, font_store_dir};
 pub use scan::{FaceInfo, LocalizedName, Outlines, Source, is_font_file};
 
 #[cfg(test)]
+mod test_fonts;
+#[cfg(test)]
 mod tests;

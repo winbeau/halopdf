@@ -2,7 +2,7 @@
 //! stories the crate registered for the type (22.4). A registered pattern gets one trial that shows its stories (24.4).
 //!
 //! A crate's integration binary calls [`trials`] once with its package name and `testing::registered()`, and hands
-//! the result to `libtest-mimic` beside its own `#[trial]` functions.
+//! the result to the [`runner`](super::runner) beside its own `#[trial]` functions.
 //!
 //! The cases live in modules by family. A module exports `CASES`, its list of `Case`s; `GROUPS` puts the modules
 //! in named groups, each a trial of its own, so a type's cases spread over the test threads. A new family of cases adds
@@ -31,11 +31,11 @@ pub use size::text_size_case;
 pub use states::required_states;
 pub use variants::rtl_case;
 
+use super::runner::{Failed, Trial};
 use super::Registry;
 use super::fixture::Fixture;
 use super::story::Story;
 use crate::contract::{PatternProbe, Probe, Registration, ShapeKind};
-use libtest_mimic::{Failed, Trial};
 use std::cell::OnceCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

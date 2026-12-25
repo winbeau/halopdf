@@ -19,7 +19,7 @@ default = []
 # `craft_ui::testing`: the fixture and helpers used by application tests.
 # The suite runner, stories and registrations are opt-in.
 testing = ["craft-platform/testing"]
-suite = ["testing", "dep:libtest-mimic"]
+suite = ["testing"]
 
 [dependencies]
 craft-behavior = { workspace = true }
@@ -39,7 +39,6 @@ serde_json = { workspace = true }
 craft-settings = { workspace = true }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
 egui = { workspace = true }
-libtest-mimic = { version = "0.8", optional = true }
 craft-host = { workspace = true }
 # `WindowSystem` and `restore::Store`, which viewport mounts place windows through.
 # `ui`: the window crate's egui side builds once, the same for the runtime, the shell's `app` and the apps.

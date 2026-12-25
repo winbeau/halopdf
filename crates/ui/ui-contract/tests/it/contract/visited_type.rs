@@ -4,6 +4,7 @@
 
 use craft_ui::contract::{Common, Component, Cx, MeasureCx, Props as _, Role, Show as _};
 use craft_ui::style::StyleCx;
+use craft_ui::testing::runner::{Arguments, run};
 use craft_ui::testing::{Required, Story, StoryData, StoryOutput, StoryRegistration, trial};
 use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Ui, Vec2};
@@ -88,7 +89,7 @@ fn stories_of_another_packages_type_run_its_cases_in_the_declaring_package() {
     let visited = std::any::type_name::<Visited>();
     assert!(names.contains(&format!("suite::{visited}::reads")), "the visitor runs the visited type's cases: {names:?}");
     assert!(!names.iter().any(|name| name.starts_with("suite::stories::")), "no story is reported unlinked: {names:?}");
-    let arguments = libtest_mimic::Arguments { test_threads: Some(1), quiet: true, ..libtest_mimic::Arguments::default() };
-    let conclusion = libtest_mimic::run(&arguments, trials);
+    let arguments = Arguments { test_threads: Some(1), quiet: true, ..Arguments::default() };
+    let conclusion = run(&arguments, trials);
     assert_eq!(conclusion.num_failed, 0, "the cases pass without the type's required states");
 }

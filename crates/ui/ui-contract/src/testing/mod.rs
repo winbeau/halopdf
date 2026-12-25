@@ -31,6 +31,8 @@ mod registry;
 pub mod relations;
 #[cfg(feature = "suite")]
 pub(crate) mod replay_trials;
+#[cfg(feature = "suite")]
+pub mod runner;
 pub mod sensing;
 #[cfg(feature = "suite")]
 pub mod snapshot;
@@ -113,14 +115,14 @@ pub fn run(crate_root: &str, package: &'static str, registry: &Registry) -> ! {
     let own = |module: &str| {
         [crate_root, library.as_str()].into_iter().any(|root| module.strip_prefix(root).is_some_and(|rest| rest.is_empty() || rest.starts_with("::")))
     };
-    let mut tests: Vec<libtest_mimic::Trial> = registry
+    let mut tests: Vec<runner::Trial> = registry
         .trials()
         .iter()
         .filter(|trial| own(trial.module))
         .map(|trial| {
             let run = trial.run;
             let story_sets = registry.story_selection();
-            libtest_mimic::Trial::test(trial.full_name(), move || {
+            runner::Trial::test(trial.full_name(), move || {
                 crate::runtime::commands::with_story_sets(&story_sets, || {
                     run();
                     Ok(())
@@ -132,8 +134,13 @@ pub fn run(crate_root: &str, package: &'static str, registry: &Registry) -> ! {
     tests.extend(suite::trials(package, registry));
     // A trial that re-runs its executable as a stand-in for another program passes that program's arguments after
     // `--`; they are the stand-in's, not the runner's.
-    let args = libtest_mimic::Arguments::from_iter(std::env::args().take_while(|arg| arg != "--"));
-    libtest_mimic::run(&args, tests).exit()
+    match runner::Arguments::parse(std::env::args().take_while(|arg| arg != "--")) {
+        Ok(args) => runner::run(&args, tests).exit(),
+        Err(why) => {
+            eprintln!("{why}");
+            std::process::exit(2)
+        }
+    }
 }
 
 #[cfg(feature = "suite")]
