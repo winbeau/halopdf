@@ -170,15 +170,11 @@ pub fn first_undrawable(s: &str) -> Option<char> {
     s.chars().find(|c| !matches!(c, '\n' | '\r') && !win_ansi_encodable(*c))
 }
 
-/// The error for text the standard fonts can't draw ([`first_undrawable`]): which character, in
-/// what (`"the comment"`, `"the reason"`), and what can be written instead. One wording for every
-/// path that writes text in the standard fonts, so agents and users can act on it the same way.
+/// The error for text no font here can draw ([`shaped_text::first_undrawable`]): which character, in
+/// what (`"the comment"`, `"the reason"`). One wording for every
+/// path that writes text, so agents and users can act on it the same way.
 pub fn undrawable_message(what: &str, c: char) -> String {
-    format!(
-        "the standard fonts can't draw \"{}\" (U+{:04X}) in {what}; only Western European characters can be written there for now",
-        c.escape_debug(),
-        u32::from(c)
-    )
+    format!("HaloPDF's fonts can't draw \"{}\" (U+{:04X}) in {what}; write it another way", c.escape_debug(), u32::from(c))
 }
 
 /// The private key on an annotation (a comment or a form field's widget) whose appearance HaloPDF
@@ -284,7 +280,7 @@ mod tests {
         assert_eq!(first_undrawable("a\u{7}b"), Some('\u{7}'));
         assert_eq!(first_undrawable("𠀋"), Some('𠀋'));
         let m = undrawable_message("the comment", '签');
-        assert_eq!(m, "the standard fonts can't draw \"签\" (U+7B7E) in the comment; only Western European characters can be written there for now");
+        assert_eq!(m, "HaloPDF's fonts can't draw \"签\" (U+7B7E) in the comment; write it another way");
         assert!(undrawable_message("the reason", '\u{7}').contains("\"\\u{7}\" (U+0007)"));
         assert!(undrawable_message("x", '𠀋').contains("(U+2000B)"));
     }
