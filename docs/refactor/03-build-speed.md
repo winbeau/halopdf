@@ -34,8 +34,6 @@ cargo 自带的统一开关（`feature-unification`）还没有稳定。我们�
 `quiet.py` 在每个带 `-p` 的开发编译里一起选中它。`docs/refactor/tools/unify.py` 生成它，依赖变了要重新运行，`--check` 检查是否过期。
 发布版编译和 `cargo run` 不带它，产品不变；测试用到的依赖功能和全量测试时相同。
 
-F3 合并时再测一次，结果补在这里。
-
 ## 查过的其他做法
 
 | 做法 | 结论 |

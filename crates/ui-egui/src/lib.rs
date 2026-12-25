@@ -1,7 +1,7 @@
 //! halopdf-ui-egui — the first HaloPDF shell (L7).
 //!
 //! Title bar, ribbon tabs, side panes on the left and right of the pages, and a status bar, after Word for Mac
-//! (docs/refactor/35-office-ui.md).
+//! (docs/interface.md).
 //! Everything here is presentation: documents, rendering and the tool catalogue live in
 //! `halopdf-engine`.
 

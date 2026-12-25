@@ -1,4 +1,6 @@
-# T4 试验：egui、winit 换成 crates.io 官方版
+# 为什么用 egui 和 winit 的分支
+
+2026-12-21 试过换成 crates.io 官方版，这一页是当时的记录。里面的 `craft-*`、`vendor/craft-libs` 后来搬进了 `crates/ui/`，改名 `halopdf-*`。
 
 只出报告，不合并。试验分支 `worktree-agent-a101be9b5f31f81bf`，起点 `main` 的 `971518f`，2026-12-21。
 
@@ -142,7 +144,7 @@
 ## 建议
 
 1. 继续固定分支提交，不换。
-2. W4（界面框架并入 `crates/`）时把 `craft-ui-contract` 当作唯一的 egui 接入点保留下来：分支接口全在这里，以后换版本只改这一处。
+2. `ui-contract` 是唯一的 egui 接入点：分支接口全在这里，以后换版本只改这一处。
 3. 把标为 upstreamable 的补丁（E23–E35 等）和已有上游 PR 的 winit 补丁继续往上游提，缩小差异。
 4. egui 改用 winit 0.31 后再做一次这个试验：winit master 已经有 `Ime::DeleteSurrounding`、W1、W2、W6 的修复，那时 IME 和窗口部分的代价会小很多。
 

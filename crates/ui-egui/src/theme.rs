@@ -1,5 +1,5 @@
 //! HaloPDF's visual system, "Crystal": the look of Word for Mac in HaloPDF's own red, in light and dark
-//! (docs/refactor/35-office-ui.md, "颜色与文字").
+//! (docs/interface.md, "颜色与文字").
 //!
 //! The rules every surface follows:
 //! - **One accent, where Word puts its blue.** Crimson marks the shown tab's underline, the default button, check marks

@@ -1,4 +1,4 @@
-//! The base components of the Word-for-Mac look (U1, docs/refactor/35-office-ui.md) under HaloPDF's theme: a large
+//! The base components of the Word-for-Mac look (docs/interface.md) under HaloPDF's theme: a large
 //! split button's arrow beside its icon opens the menu while the rest runs the button, the stepper of a number field
 //! steps it, two-tone icons take the theme's fill tokens (the disabled one while disabled), keyboard focus shows in
 //! the accent, untitled ribbon groups keep their names for assistive technology, a ribbon row runs again only when what

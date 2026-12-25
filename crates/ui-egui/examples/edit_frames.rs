@@ -1,5 +1,5 @@
 //! Frame time while the text of a page is edited: typing, and selecting with the pointer
-//! (docs/refactor/35-office-ui.md, "每个任务的完成标准" 6).
+//! (docs/interface.md, "改动的完成标准" 6).
 //!
 //! ```text
 //! cargo run -p halopdf-ui-egui --example edit_frames -- [--frames 240]

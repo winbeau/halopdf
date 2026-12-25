@@ -1,5 +1,5 @@
 //! Frame time of the shell with a document open, the ribbon shown and minimised: the number a ribbon change must not
-//! make worse (docs/refactor/35-office-ui.md, "每个任务的完成标准" 6).
+//! make worse (docs/interface.md, "改动的完成标准" 6).
 //!
 //! ```text
 //! cargo run -p halopdf-ui-egui --example ribbon_frames -- [--frames 120] [--size 1440x900]
