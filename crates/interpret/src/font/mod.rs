@@ -277,6 +277,10 @@ impl<'a> Font<'a> {
         matches!(&self.1, FontType::Type3(t) if t.widths_missing())
     }
 
+    pub(crate) fn is_type3(&self) -> bool {
+        matches!(&self.1, FontType::Type3(_))
+    }
+
     pub(crate) fn new_standard(standard_font: StandardFont, font_resolver: &FontResolverFn) -> Option<Self> {
         let font = Type1Font::new_standard(standard_font, font_resolver)?;
 

@@ -2,18 +2,18 @@ use crate::GlyphDrawMode;
 use crate::context::Context;
 use crate::device::Device;
 use crate::font::Glyph;
-use crate::interpret::path::get_paint;
+use crate::interpret::path::{get_paint, with_fill_stroke_group};
 use crate::interpret::state::TextStateFont;
 use halopdf_syntax::object;
 use halopdf_syntax::page::Resources;
 use kurbo::Affine;
 
 pub(crate) fn show_text_string<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, resources: &Resources<'a>, text: &object::String<'_>) {
-    show_text_run(ctx, |ctx, pass| show_string_pass(ctx, device, resources, text, pass));
+    show_text_run(ctx, device, |ctx, device, pass| show_string_pass(ctx, device, resources, text, pass));
 }
 
 pub(crate) fn show_text_array<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, resources: &Resources<'a>, text: &object::Array<'_>) {
-    show_text_run(ctx, |ctx, pass| {
+    show_text_run(ctx, device, |ctx, device, pass| {
         for item in text.iter::<object::Object<'_>>() {
             match item {
                 object::Object::Number(number) => ctx.get_mut().text_state.apply_adjustment(number.as_f32()),
@@ -34,16 +34,29 @@ enum TextPass {
 /// Fill the entire text-showing operation before stroking it, including all strings in TJ.
 /// Replaying the source avoids an input-sized vector of positioned glyphs. Only the text
 /// matrix advances while reading these operands; clipping paths from the first pass remain.
-fn show_text_run<'a>(ctx: &mut Context<'a>, mut draw: impl FnMut(&mut Context<'a>, TextPass)) {
-    if matches!(ctx.get().text_state.render_mode, TextRenderingMode::FillStroke | TextRenderingMode::FillAndStrokeAndClip) {
+///
+/// The two passes are one knockout group, so that a translucent outline shows the page behind it
+/// and not the fill under it (ISO 32000-2 §11.7.4.4), as for a path that `B` fills and strokes.
+fn show_text_run<'a, D: Device<'a>>(ctx: &mut Context<'a>, device: &mut D, mut draw: impl FnMut(&mut Context<'a>, &mut D, TextPass)) {
+    if !matches!(ctx.get().text_state.render_mode, TextRenderingMode::FillStroke | TextRenderingMode::FillAndStrokeAndClip) {
+        draw(ctx, device, TextPass::All);
+        return;
+    }
+    let mut fill_and_stroke = |ctx: &mut Context<'a>, device: &mut D| {
         let start = ctx.get().text_state.text_matrix;
-        draw(ctx, TextPass::Fill);
+        draw(ctx, device, TextPass::Fill);
         let end = ctx.get().text_state.text_matrix;
         ctx.get_mut().text_state.text_matrix = start;
-        draw(ctx, TextPass::Stroke);
+        draw(ctx, device, TextPass::Stroke);
         ctx.get_mut().text_state.text_matrix = end;
+    };
+    // Glyphs of a Type 3 font are not stroked, and what one paints must not knock out the rest of it. An outline that can't
+    // be seen is left out of the group too: it would only make the letters thinner, or take thin ones away.
+    let state = ctx.get();
+    if state.text_state.font.as_ref().is_some_and(|font| font.is_type3()) || state.graphics_state.stroke_alpha <= 0.0 {
+        fill_and_stroke(ctx, device);
     } else {
-        draw(ctx, TextPass::All);
+        with_fill_stroke_group(ctx, device, fill_and_stroke);
     }
 }
 
