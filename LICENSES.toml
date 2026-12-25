@@ -104,7 +104,7 @@ sha256 = "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
 [[document]]
 source = "crates/ui/NOTICE"
 destination = "crates/ui/NOTICE"
-sha256 = "0c8a121ce57c9d1a8d7d54e75244d139ff91eda9a620f822a3a4ac2b66b51eff"
+sha256 = "7b1fa0784c7febe75cfbbad4b52d19607ea9dc4df856de460d6e0df4a3a36e8d"
 
 [[document]]
 source = "licenses/ui-test-fonts/OFL-NotoSans.txt"

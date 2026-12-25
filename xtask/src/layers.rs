@@ -80,7 +80,6 @@ pub const TABLE: &[(&str, Class)] = &[
     // L3 core services
     ("raster", Class::Layer(3)),
     ("render", Class::Layer(3)),
-    ("text", Class::Layer(3)),
     ("annot", Class::Layer(3)),
     ("forms", Class::Layer(3)),
     ("ml", Class::Layer(3)),
@@ -556,6 +555,10 @@ mod tests {
             let found = check(&[c("halopdf-behavior", &[(dep, kind, true)])]);
             let expected = if allowed { vec![] } else { vec![Violation::UnlistedPart { krate: "halopdf-behavior".into(), dep: dep.into() }] };
             assert_eq!(found, expected, "{dep}");
+        }
+        // The first of two rows would win.
+        for (i, (name, _)) in TABLE.iter().enumerate() {
+            assert!(!TABLE[..i].iter().any(|(n, _)| n == name), "{name} is listed twice");
         }
         // A component left out of the list would be held to nothing.
         let first = TABLE.iter().position(|(n, _)| *n == "craft").unwrap();
