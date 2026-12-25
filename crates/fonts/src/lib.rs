@@ -77,7 +77,7 @@ pub fn inter_width(s: &str, size: f64) -> f64 {
 }
 
 /// East Asian wide and full-width characters (Unicode UAX #11 W and F, by block).
-fn is_wide(c: char) -> bool {
+pub fn is_wide(c: char) -> bool {
     matches!(c,
         '\u{1100}'..='\u{115f}' // Hangul Jamo initials
         | '\u{2e80}'..='\u{303e}' // CJK radicals, Kangxi, ideographic description, CJK symbols
@@ -94,8 +94,9 @@ fn is_wide(c: char) -> bool {
     )
 }
 
-/// Greedy line breaking within `width` points (paragraphs split on line breaks, where CRLF counts as one; words longer
-/// than a line are broken by character).
+/// Greedy line breaking within `width` points: at spaces, and inside Chinese and Japanese where a line may end
+/// ([`linebreak::pieces`]). Paragraphs are split on line breaks, where CRLF counts as one, and words longer than a line are
+/// broken by character.
 pub fn wrap(text: &str, size: f64, width: f64) -> Vec<String> {
     wrap_with(text, size, width, helvetica_width)
 }
@@ -114,44 +115,47 @@ pub fn wrap_with(text: &str, size: f64, width: f64, measure: impl Fn(&str, f64) 
         // No word is on the line yet; an empty word (a leading space) still starts it.
         let mut fresh = true;
         for word in para.split(' ') {
-            let word_width = measure(word, size);
-            let candidate = if fresh { word_width } else { line_width + space + word_width };
-            if candidate <= width {
-                if !fresh {
-                    line.push(' ');
+            // A space goes before the word, and nothing before its other pieces.
+            for (gap, piece) in std::iter::once(true).chain(std::iter::repeat(false)).zip(linebreak::pieces(word)) {
+                let piece_width = measure(piece, size);
+                let candidate = if fresh { piece_width } else { line_width + if gap { space } else { 0.0 } + piece_width };
+                if candidate <= width {
+                    if gap && !fresh {
+                        line.push(' ');
+                    }
+                    line.push_str(piece);
+                    line_width = candidate;
+                    fresh = false;
+                    continue;
                 }
-                line.push_str(word);
-                line_width = candidate;
-                fresh = false;
-                continue;
-            }
-            // Indentation alone is not a line: drop it before an over-long word.
-            if line.trim().is_empty() {
-                line.clear();
-            } else {
-                lines.push(std::mem::take(&mut line));
-            }
-            line_width = 0.0;
-            // Broken between characters, but never before a Thai mark: it stays on its letter.
-            let mut start = 0;
-            let mut units = Vec::new();
-            for (i, ch) in word.char_indices().skip(1) {
-                if !shaped_text::joins_previous(ch) {
-                    units.extend(word.get(start..i));
-                    start = i;
-                }
-            }
-            units.extend(word.get(start..).filter(|u| !u.is_empty()));
-            for unit in units {
-                let unit_width = measure(unit, size);
-                if !line.is_empty() && line_width + unit_width > width {
+                // Indentation alone is not a line: drop it before an over-long word.
+                if line.trim().is_empty() {
+                    line.clear();
+                } else {
                     lines.push(std::mem::take(&mut line));
-                    line_width = 0.0;
                 }
-                line.push_str(unit);
-                line_width += unit_width;
+                line_width = 0.0;
+                // Broken between characters, but never before a Thai mark: it stays on its letter.
+                let mut start = 0;
+                let mut units = Vec::new();
+                for (i, ch) in piece.char_indices().skip(1) {
+                    if !shaped_text::joins_previous(ch) {
+                        units.extend(piece.get(start..i));
+                        start = i;
+                    }
+                }
+                units.extend(piece.get(start..).filter(|u| !u.is_empty()));
+                for unit in units {
+                    let unit_width = measure(unit, size);
+                    if !line.is_empty() && line_width + unit_width > width {
+                        lines.push(std::mem::take(&mut line));
+                        line_width = 0.0;
+                    }
+                    line.push_str(unit);
+                    line_width += unit_width;
+                }
+                fresh = line.is_empty();
             }
-            fresh = line.is_empty();
         }
         lines.push(line);
     }
@@ -240,6 +244,19 @@ mod tests {
         assert_eq!(lines.concat(), "น้ำปั้นบุญฤทธิ์");
         assert_eq!(lines, ["น้ำ", "ปั้", "น", "บุ", "ญฤ", "ท", "ธิ์"]);
         assert!(lines.iter().all(|l| l.chars().next().is_some_and(|c| !shaped_text::joins_previous(c))), "{lines:?}");
+    }
+
+    /// Chinese fills the line that Latin began, breaks between any two characters and keeps its punctuation off the start
+    /// of a line.
+    #[test]
+    fn chinese_wraps_between_characters() {
+        let wrap = |text: &str, width: f64| wrap_with(text, 1.0, width, |s, _| s.chars().count() as f64);
+        assert_eq!(wrap("Name 合同编号甲方", 7.0), ["Name 合同", "编号甲方"]);
+        assert_eq!(wrap("合同编号，甲方（张三）", 4.0), ["合同编", "号，甲方", "（张三）"]);
+        assert_eq!(wrap("甲方 乙方", 3.0), ["甲方", "乙方"]);
+        assert_eq!(wrap("甲方 乙方", 4.0), ["甲方 乙", "方"]);
+        // A box narrower than a character with its punctuation still holds every character.
+        assert_eq!(wrap("张，三", 1.0), ["张", "，", "三"]);
     }
 
     #[test]

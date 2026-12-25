@@ -102,6 +102,7 @@ fn fill(doc: &mut Document, all: &[Field], named: &[usize], name: &str, value: &
     if f.read_only() || first.read_only() || radio_locked {
         return Err(FormError::ReadOnly(name.into()));
     }
+    share_glyphs(doc, all, value);
     write_value(doc, f, value)?;
     author::form_fonts_as_objects(doc, all)?;
     // Fields with the same fully qualified name are one field (§12.7.3.1). Writers that repeat a
@@ -125,6 +126,37 @@ fn fill(doc: &mut Document, all: &[Field], named: &[usize], name: &str, value: &
         }
     }
     Ok(())
+}
+
+/// Before a `value` with characters the standard fonts lack is drawn: name to the document the glyphs that its fields'
+/// appearances have already ([`Document::share`]), so that filling in another one doesn't write them again. Once is
+/// enough, as what is drawn from then on is known.
+fn share_glyphs(doc: &mut Document, all: &[Field], value: &FieldValue) {
+    let plain = |s: &String| s.chars().all(halopdf_fonts::win_ansi_encodable);
+    let needed = match value {
+        FieldValue::Text(t) => !plain(t),
+        FieldValue::Choice(v) => !v.iter().all(plain),
+        // Shows an option's text, which isn't looked up here.
+        FieldValue::ChoiceIndices(_) => true,
+        _ => false,
+    };
+    if !needed || doc.shares_streams() {
+        return;
+    }
+    let mut glyphs = Vec::new();
+    for w in all.iter().flat_map(|f| &f.widgets) {
+        let widget = doc.get(w.obj);
+        let Some(looks) = widget.as_dict().and_then(|d| d.get(b"AP")).map(|ap| doc.resolve(ap)) else { continue };
+        let Some(normal) = looks.as_dict().and_then(|ap| ap.get(b"N")).map(|n| doc.resolve(n)) else { continue };
+        let Object::Stream(look) = &*normal else { continue };
+        let fonts = look.dict.get(b"Resources").and_then(|r| doc.dict(r)).and_then(|r| doc.dict(r.get(b"Font")?)).unwrap_or_default();
+        for (_, font) in fonts.iter().filter(|(name, _)| name.starts_with(b"PCTh") || name.starts_with(b"PCLa")) {
+            let Some(font) = doc.dict(font) else { continue };
+            glyphs.extend(font.reference(b"ToUnicode"));
+            glyphs.extend(font.get(b"CharProcs").and_then(|c| doc.dict(c)).unwrap_or_default().iter().filter_map(|(_, glyph)| glyph.as_ref()));
+        }
+    }
+    doc.share(glyphs);
 }
 
 /// Give `twin` the value `source` (a field and its options) holds: its `/V`, and a choice's `/I`
@@ -622,7 +654,7 @@ fn redraw(doc: &mut Document, f: &Field, values: &[String]) -> Result<(), FormEr
     for w in &f.widgets {
         let (mut stream, missing) = appearance::field_appearance_drawn(doc, f, w, values, !unformatted);
         undrawn |= missing.is_some();
-        // Thai glyphs are streams of their own.
+        // The glyphs of the faces beside its font are streams of their own.
         halopdf_fonts::shaped_text::store_streams(doc, &mut stream.dict);
         let existing_ap = in_place
             .then(|| {

@@ -103,7 +103,7 @@ pub fn draw_missing_field_appearances(
             };
             let target = target.get_or_insert_with(&mut copy);
             let mut stream = stream;
-            // Thai glyphs are streams of their own.
+            // The glyphs of the faces beside its font are streams of their own.
             halopdf_fonts::shaped_text::store_streams(target, &mut stream.dict);
             let ap = target.add(Object::Stream(stream));
             let mut fresh = Dict::new();
@@ -363,6 +363,17 @@ impl<'a> Reach<'a> {
     }
 }
 
+/// The data of the streams written directly into `d`: an appearance not yet in a document holds its glyphs so.
+fn held_bytes(d: &Dict) -> usize {
+    d.iter()
+        .map(|(_, o)| match o {
+            Object::Stream(s) => s.raw.len(),
+            Object::Dict(d) => held_bytes(d),
+            _ => 0,
+        })
+        .sum()
+}
+
 fn same_objects(a: &[std::sync::Arc<Object>], b: &[std::sync::Arc<Object>]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| std::sync::Arc::ptr_eq(a, b))
 }
@@ -412,13 +423,14 @@ impl FieldAppearanceCache {
 
     fn insert(&mut self, w: ObjRef, inputs: Vec<std::sync::Arc<Object>>, stream: &halopdf_cos::Stream) {
         self.builds += 1;
-        if self.bytes.saturating_add(stream.raw.len()) > Self::MAX_BYTES {
+        let bytes = held_bytes(&stream.dict).saturating_add(stream.raw.len());
+        if self.bytes.saturating_add(bytes) > Self::MAX_BYTES {
             self.entries.clear();
             self.bytes = 0;
         }
-        self.bytes = self.bytes.saturating_add(stream.raw.len());
+        self.bytes = self.bytes.saturating_add(bytes);
         if let Some((_, old)) = self.entries.insert(w, (inputs, stream.clone())) {
-            self.bytes = self.bytes.saturating_sub(old.raw.len());
+            self.bytes = self.bytes.saturating_sub(held_bytes(&old.dict).saturating_add(old.raw.len()));
         }
     }
 
