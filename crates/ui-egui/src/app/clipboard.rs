@@ -1,5 +1,5 @@
-use halopdf_host::queue::Priority;
 use halopdf_desktop::clipboard::{ClipboardImage, Flavor, HTML, RGBA8, TEXT};
+use halopdf_host::queue::Priority;
 
 #[cfg(target_os = "linux")]
 mod wayland;
