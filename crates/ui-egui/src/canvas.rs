@@ -1011,6 +1011,8 @@ struct PageBodyCx<'a> {
     status_bar: bool,
     shown_boxes: &'a [[Option<[f64; 4]>; 3]],
     find_marks: &'a [TextMark],
+    /// The pages scroll continuously, where Select All takes the whole document's text.
+    continuous: bool,
     table_preview: Option<&'a crate::field_table_ui::Preview>,
 }
 
@@ -1661,7 +1663,9 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
     let texts = selection::DocTexts::new(&session.texts, &session.text_failed, cx.rotation, cx.sizes);
     let paints_selection = !page_tools::tool_selects_text(cx.tool, cx.preparing);
     let marks = TextMarks::new(body.pages, &texts, cx.find_marks);
-    let marks = match session.text.selection.filter(|_| paints_selection) {
+    // All of the document's text runs from its first glyph to past its last page: every page is taken whole.
+    let all = (session.all_text && cx.continuous).then(|| TextSelection::new(0, halopdf_pages::ui::TextSpan::run(0, cx.sizes.len(), 0)));
+    let marks = match all.or(session.text.selection.filter(|_| paints_selection)) {
         Some(selection) => marks.selection(selection),
         None => marks,
     };
@@ -1855,6 +1859,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     }
     view.session.move_background.prepare(ui.ctx(), doc, &view.session.content, scale);
 
+    let continuous = view.view.continuous;
     let find_marks: Vec<TextMark> = view.find.as_ref().map(Find::marks).unwrap_or_default();
     let present_at = presenting.then_some(presenter::PresentAt {
         current: view.view.current,
@@ -1965,6 +1970,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         status_bar,
         shown_boxes: &shown_boxes,
         find_marks: &find_marks,
+        continuous,
         table_preview: table_preview.as_ref(),
     };
     let source =

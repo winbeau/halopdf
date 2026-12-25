@@ -340,7 +340,7 @@ impl HaloPdfApp {
                     // Selected text, or a picked picture, which Copy takes in its original format.
                     !v.organize
                         && (self.is_preparing() && v.session.prepare.selected.is_some()
-                            || v.session.all_text
+                            || v.all_text_active()
                             || v.selection_waits_for_text().is_some()
                             || v.selected_text().is_some_and(|t| !t.is_empty())
                             || v.session.picked_image.is_some()

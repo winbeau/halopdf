@@ -30,6 +30,11 @@ impl HaloPdfApp {
             return;
         }
         if let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
+            && view.all_text_active()
+        {
+            // The canvas's tool takes Escape for the text selected on pages; all of the document's is not one of those.
+            view.clear_selection();
+        } else if let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
             && view.escape_closes_find()
         {
             view.find = None;
