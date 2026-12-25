@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "6d7037dbe177d4aadf68383499dd7a17b41490acd225f91df793ebb0cb687e67"
+sha256 = "859866ac2ea6fea3430ab428ec37aab9686795b4e14b1852e87ab492f55cd447"
 
 [[document]]
 source = "licenses/edit-session/LICENSE-MIT"
@@ -70,6 +70,65 @@ source = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
 destination = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
 sha256 = "ee36eeaa9df1f7f09c7046f428ce4a848fcf518394e63d3e2125ec261949e8ba"
 origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#src/avx2/fdct.rs"
+
+[[document]]
+source = "crates/ui/ui-contract/icons/lucide/LICENSE"
+licences = ["ISC", "MIT"]
+destination = "crates/ui/ui-contract/icons/lucide/LICENSE"
+sha256 = "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+
+[[document]]
+source = "crates/ui/ui-contract/icons/phosphor/LICENSE"
+licences = ["MIT"]
+destination = "crates/ui/ui-contract/icons/phosphor/LICENSE"
+sha256 = "b5b1f1da112d18ea2147decfd48ddc1bf2b5aeb6c265381579340e95b15a2bb2"
+
+[[document]]
+source = "crates/ui/ui-contract/icons/carbon/LICENSE"
+licences = ["Apache-2.0"]
+destination = "crates/ui/ui-contract/icons/carbon/LICENSE"
+sha256 = "037b3e9eaff51477b270e9082f54b99175e4dd893548654f00995045b68294b8"
+
+[[document]]
+source = "crates/ui/ui-contract/icons/tabler/LICENSE"
+licences = ["MIT"]
+destination = "crates/ui/ui-contract/icons/tabler/LICENSE"
+sha256 = "b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db"
+
+[[document]]
+source = "crates/ui/ui-contract/fonts/inter/OFL.txt"
+licences = ["OFL-1.1"]
+destination = "crates/ui/ui-contract/fonts/inter/OFL.txt"
+sha256 = "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+
+[[document]]
+source = "crates/ui/NOTICE"
+destination = "crates/ui/NOTICE"
+sha256 = "7b1fa0784c7febe75cfbbad4b52d19607ea9dc4df856de460d6e0df4a3a36e8d"
+
+[[document]]
+source = "licenses/ui-test-fonts/OFL-NotoSans.txt"
+licences = ["OFL-1.1"]
+destination = "licenses/ui-test-fonts/OFL-NotoSans.txt"
+sha256 = "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a"
+
+[[document]]
+source = "licenses/ui-test-fonts/OFL-NotoSansArabic.txt"
+licences = ["OFL-1.1"]
+destination = "licenses/ui-test-fonts/OFL-NotoSansArabic.txt"
+sha256 = "07fc70bfeb985cc1a87a8587d0a0c80bab11c86c9dc3fd95b6f0cb332f983e96"
+
+[[document]]
+source = "licenses/ui-test-fonts/OFL-NotoSansCJK.txt"
+licences = ["OFL-1.1"]
+destination = "licenses/ui-test-fonts/OFL-NotoSansCJK.txt"
+sha256 = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+
+[[document]]
+source = "licenses/ui-test-fonts/OFL-NotoSansSymbols.txt"
+licences = ["OFL-1.1"]
+destination = "licenses/ui-test-fonts/OFL-NotoSansSymbols.txt"
+sha256 = "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0"
 
 [[document]]
 source = "licenses/pptx-precise-mac/LICENSE"

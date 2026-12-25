@@ -1,0 +1,301 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use crate::catalog::{FontFileError, Lister};
+#[cfg(unix)]
+use crate::fontconfig::fontconfig_dirs;
+use crate::test_fonts::{self, NameRecord};
+use crate::*;
+
+/// A test font: only the tables the catalog reads, and an empty `glyf` so it counts as drawable.
+#[derive(Clone)]
+struct Spec {
+    family: &'static str,
+    style: &'static str,
+    /// Legacy family and style (name IDs 1 and 2); the names above are then typographic.
+    legacy: Option<(&'static str, &'static str)>,
+    /// Japanese family name.
+    ja: Option<&'static str>,
+    weight: u16,
+    width: u16,
+    italic: bool,
+    fs_type: u16,
+    /// Named instances: style and `wght`; the font gets a `wght` axis from 100 to 900, default 400.
+    instances: Vec<(&'static str, f64)>,
+    outlines: bool,
+}
+
+fn spec(family: &'static str, style: &'static str, weight: u16) -> Spec {
+    Spec { family, style, legacy: None, ja: None, weight, width: 5, italic: false, fs_type: 0, instances: vec![], outlines: true }
+}
+
+fn font(s: &Spec) -> Vec<u8> {
+    let mut records = Vec::new();
+    let mut add = |language: u16, id: u16, text: String| records.push(NameRecord { language, id, text });
+    let ps = format!("{}-{}", s.family.replace(' ', ""), s.style.replace(' ', ""));
+    match s.legacy {
+        Some((family, style)) => {
+            add(0x409, 1, family.into());
+            add(0x409, 2, style.into());
+            add(0x409, 16, s.family.into());
+            add(0x409, 17, s.style.into());
+        }
+        None => {
+            add(0x409, 1, s.family.into());
+            add(0x409, 2, s.style.into());
+        }
+    }
+    add(0x409, 4, format!("{} {}", s.family, s.style));
+    add(0x409, 6, ps);
+    if let Some(ja) = s.ja {
+        add(0x411, if s.legacy.is_some() { 16 } else { 1 }, ja.into());
+    }
+    let mut instances = Vec::new();
+    for (next_id, (style, wght)) in (256..).zip(&s.instances) {
+        add(0x409, next_id, (*style).into());
+        instances.push((next_id, *wght));
+    }
+    let (italic, regular) = (1, 0x40);
+    let mut tables = vec![
+        (*b"name", test_fonts::name(records)),
+        (*b"OS/2", test_fonts::os2(s.weight, s.width, s.fs_type, if s.italic { italic } else { regular })),
+    ];
+    if !instances.is_empty() {
+        tables.push((*b"fvar", test_fonts::fvar(&instances)));
+    }
+    if s.outlines {
+        tables.push((*b"glyf", vec![0; 4]));
+    }
+    test_fonts::font(tables)
+}
+
+/// A font collection of `fonts`: their table directories, with offsets moved to the new file.
+fn collection(fonts: &[Vec<u8>]) -> Vec<u8> {
+    let header = 12 + 4 * fonts.len();
+    let mut out = Vec::new();
+    out.extend_from_slice(b"ttcf");
+    out.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+    out.extend_from_slice(&(fonts.len() as u32).to_be_bytes());
+    let mut base = header;
+    let mut bodies = Vec::new();
+    for f in fonts {
+        out.extend_from_slice(&(base as u32).to_be_bytes());
+        let mut f = f.clone();
+        let tables = u16::from_be_bytes([f[4], f[5]]) as usize;
+        for t in 0..tables {
+            let at = 12 + 16 * t + 8;
+            let offset = u32::from_be_bytes(f[at..at + 4].try_into().unwrap()) + base as u32;
+            f[at..at + 4].copy_from_slice(&offset.to_be_bytes());
+        }
+        base += f.len();
+        bodies.push(f);
+    }
+    for b in bodies {
+        out.extend(b);
+    }
+    out
+}
+
+fn temp(name: &str) -> PathBuf {
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let d = std::env::temp_dir().join(format!("craft-font-catalog-{name}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn write(path: &Path, data: impl AsRef<[u8]>) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, data).unwrap();
+}
+
+/// A Linux system under `root` with no fontconfig configuration and no other XDG folders.
+fn linux_env(root: &Path) -> FontEnv {
+    FontEnv {
+        os: Os::Unix,
+        root: root.to_path_buf(),
+        home: Some(root.join("home")),
+        xdg_data_dirs: Some(root.join("share").into_os_string()),
+        ..Default::default()
+    }
+}
+
+// Uses Unix paths, which Windows doesn't treat as absolute (#619).
+#[cfg(unix)]
+#[test]
+fn fontconfig_dirs_follow_includes_prefixes_and_skip_the_rest() {
+    let root = temp("conf");
+    let etc = root.join("etc/fonts");
+    write(
+        &etc.join("fonts.conf"),
+        r#"<?xml version="1.0"?>
+<fontconfig>
+  <!-- <dir>/commented/out</dir> -->
+  <dir>/sys/fonts</dir>
+  <dir prefix="xdg">fonts</dir>
+  <dir>~/.fonts</dir>
+  <cachedir>/var/cache/fontconfig</cachedir>
+  <dir prefix="relative">local-fonts</dir>
+  <dir salt="x">/a&amp;b/fonts</dir>
+  <include ignore_missing="yes">conf.d</include>
+  <include ignore_missing="yes">missing.conf</include>
+  <include>fonts.conf</include>
+</fontconfig>"#,
+    );
+    write(&etc.join("conf.d/60-remap.conf"), "<fontconfig><remap-dir as-path=\"/usr/share/fonts\">/remapped/fonts</remap-dir></fontconfig>");
+    write(&etc.join("conf.d/README"), "<dir>/not/a/conf/file</dir>");
+    write(&etc.join("conf.d/nodigit.conf"), "<fontconfig><dir>/no/digit</dir></fontconfig>");
+    write(&etc.join("b.conf"), "<fontconfig><include>fonts.conf</include><dir>/unclosed");
+    write(
+        &root.join("home/.config/fontconfig/fonts.conf"),
+        "<fontconfig><dir>/user/conf/fonts</dir><include>../../../etc/fonts/b.conf</include></fontconfig>",
+    );
+    let home = root.join("home");
+    assert_eq!(
+        fontconfig_dirs(&linux_env(&root)),
+        vec![
+            root.join("sys/fonts"),
+            home.join(".local/share/fonts"),
+            home.join(".fonts"),
+            etc.join("local-fonts"),
+            root.join("a&b/fonts"),
+            root.join("remapped/fonts"),
+            root.join("user/conf/fonts"),
+        ]
+    );
+}
+
+/// A Linux system with fonts in a system folder, the Flatpak host folder, the user's folder and
+/// the font store, plus a collection, a lister's file without an extension, and files that aren't
+/// fonts.
+fn system(root: &Path) -> Arc<Catalog> {
+    let sys = root.join("usr/share/fonts/test");
+    write(&sys.join("TestSans-Regular.ttf"), font(&spec("Test Sans", "Regular", 400)));
+    write(&sys.join("TestSans-Bold.ttf"), font(&spec("Test Sans", "Bold", 700)));
+    write(&sys.join("TestSans-Italic.TTF"), font(&Spec { italic: true, ..spec("Test Sans", "Italic", 400) }));
+    write(&sys.join("TestSans-Light.ttf"), font(&Spec { legacy: Some(("Test Sans Light", "Regular")), ..spec("Test Sans", "Light", 300) }));
+    write(&sys.join("TestSans-Condensed.ttf"), font(&Spec { width: 3, ..spec("Test Sans", "Condensed", 400) }));
+    write(&sys.join("Bitmap.ttf"), font(&Spec { outlines: false, ..spec("Bitmap Only", "Regular", 400) }));
+    write(&sys.join("damaged.otf"), b"OTTO\0\x10garbage");
+    write(&sys.join("notes.txt"), font(&spec("Not Scanned", "Regular", 400)));
+    write(
+        &root.join("run/host/fonts/HostSerif.ttc"),
+        collection(&[font(&spec("Host Serif", "Regular", 400)), font(&spec("Host Serif", "Bold", 700))]),
+    );
+    write(
+        &root.join("home/.local/share/fonts/Gothic.otf"),
+        font(&Spec { legacy: Some(("Test Gothic W3", "Regular")), ja: Some("テストゴシック"), ..spec("Test Gothic", "W3", 300) }),
+    );
+    write(
+        &root.join("home/.local/share/fonts/Variable.ttf"),
+        font(&Spec { instances: vec![("Regular", 400.0), ("Thin", 100.0), ("Black", 900.0)], ..spec("Test Variable", "Regular", 400) }),
+    );
+    write(&root.join("home/.local/share/craft-fonts/Store/StoreFace.ttf"), font(&spec("Store Face", "Regular", 400)));
+    let service = root.join("service/.hidden/f1");
+    write(&service, font(&Spec { fs_type: 2, ..spec("Service Font", "Regular", 400) }));
+    Arc::new(Catalog::new(linux_env(root)).with_font_service(false).with_lister(Arc::new(move || vec![service.clone()])))
+}
+
+#[test]
+fn lookup_by_every_name_kind() {
+    let root = temp("lookup");
+    let cat = system(&root);
+    let found = |name: &str, style: &str| cat.resolve(name, style).map(|(f, m)| (f.family, f.style, m));
+    let exact = |family: &str, style: &str| Some((family.to_string(), style.to_string(), Match::Exact));
+    let nearest = |family: &str, style: &str| Some((family.to_string(), style.to_string(), Match::NearestStyle));
+    assert_eq!(found("TEST SANS", "bold"), exact("Test Sans", "Bold"));
+    assert_eq!(found("Test Sans", ""), exact("Test Sans", "Regular"));
+    // Nearest weight, italic differing costing more than any weight.
+    assert_eq!(found("Test Sans", "Semibold"), nearest("Test Sans", "Bold"));
+    assert_eq!(found("Test Sans", "Bold Italic"), nearest("Test Sans", "Italic"));
+    assert_eq!(found("Test Sans", "Thin"), nearest("Test Sans", "Light"));
+    // Equal weights: the nearest width.
+    assert_eq!(found("Test Sans", "Book Condensed"), nearest("Test Sans", "Condensed"));
+    // A legacy family with its legacy style, a localized family, full and PostScript names.
+    assert_eq!(found("Test Sans Light", "Regular"), exact("Test Sans", "Light"));
+    assert_eq!(found("Test Gothic W3", "Regular"), exact("Test Gothic", "W3"));
+    assert_eq!(found("テストゴシック", "W3"), exact("Test Gothic", "W3"));
+    assert_eq!(cat.family("testgothic"), Some("Test Gothic".into()));
+    assert_eq!(found("Test Sans Bold", ""), exact("Test Sans", "Bold"));
+    assert_eq!(found("TestSans-Bold", "Regular"), exact("Test Sans", "Bold"));
+    assert_eq!(cat.by_postscript_name("TestSans-Italic").map(|f| f.style), Some("Italic".into()));
+    // Named instances: by style, by their PostScript names, and the default instance names the face.
+    let thin = cat.resolve("Test Variable", "Thin").unwrap().0;
+    assert_eq!((thin.weight, thin.variations.clone()), (100.0, vec![(*b"wght", 100.0)]));
+    assert_eq!(cat.by_postscript_name("TestVariable-Black").map(|f| f.weight), Some(900.0));
+    assert_eq!(cat.styles("Test Variable").len(), 3);
+    assert_eq!(found("Missing Family", "Regular"), None);
+    assert_eq!(cat.by_postscript_name("Missing-Regular"), None);
+}
+
+#[test]
+fn repeated_name_records_are_bounded_before_pairing() {
+    // Thousands of legacy family and style records in one language: pairing them all would
+    // allocate millions of strings. The strings are stored once each, as 4,000 of them would not fit.
+    let mut names: Vec<(u16, String)> = Vec::new();
+    for i in 0..2000 {
+        names.push((1, format!("Family {}", i % 1000)));
+        names.push((2, format!("Style {}", i % 1000)));
+    }
+    names.push((16, "Typo Family".into()));
+    names.push((17, "Regular".into()));
+    let mut records = Vec::new();
+    let mut strings = Vec::new();
+    let mut stored: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (id, text) in &names {
+        let utf16: Vec<u8> = text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let offset = *stored.entry(text.as_str()).or_insert_with(|| {
+            strings.extend_from_slice(&utf16);
+            strings.len() - utf16.len()
+        });
+        for v in [3u16, 1, 0x409, *id, utf16.len() as u16, offset as u16] {
+            records.extend_from_slice(&v.to_be_bytes());
+        }
+    }
+    let mut name = Vec::new();
+    for v in [0u16, names.len() as u16, (6 + records.len()) as u16] {
+        name.extend_from_slice(&v.to_be_bytes());
+    }
+    name.extend(records);
+    name.extend(strings);
+    let font = test_fonts::font(vec![(*b"name", name), (*b"glyf", vec![0; 4])]);
+    let faces = crate::scan::data_faces(&font, 1, None, Source::User);
+    let face = faces.first().expect("a face");
+    assert_eq!(face.info.family, "Typo Family");
+    assert!(!face.keys.legacy.is_empty());
+    assert_eq!(face.keys.legacy.len(), 256, "the pair budget counts distinct pairs");
+}
+
+/// A read stops at its cap, whatever the file has grown to since its size was checked.
+#[test]
+fn a_read_is_capped_where_the_file_has_grown() {
+    use crate::catalog::read_capped;
+    let path = std::env::temp_dir().join(format!("craft-font-catalog-cap-{}", std::process::id()));
+    std::fs::write(&path, b"0123456789").unwrap();
+    assert_eq!(read_capped(&path, 10).unwrap(), b"0123456789");
+    assert!(matches!(read_capped(&path, 9), Err(FontFileError::TooLarge { size: 10, max: 9 })));
+    assert!(matches!(read_capped(&path.with_extension("missing"), 9), Err(FontFileError::Io(_))));
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_background_scan_that_panics_lets_the_next_call_scan_again() {
+    let root = temp("panic");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&calls);
+    let lister: Lister = Arc::new(move || {
+        assert!(counted.fetch_add(1, Ordering::Relaxed) > 0, "the first scan fails");
+        Vec::new()
+    });
+    let cat = Arc::new(Catalog::new(linux_env(&root)).with_font_service(false).with_lister(lister));
+    // Each call starts a scan only when none is running; the second starts once the failed one has ended.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !cat.is_ready() && std::time::Instant::now() < deadline {
+        cat.scan_in_background();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(cat.is_ready(), "a failed scan must not leave the catalog waiting on it");
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+}

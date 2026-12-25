@@ -1,10 +1,10 @@
 //! Opening the Print dialog and running it each pass: the draft is the model, `HostedPrint` is the dialog over it.
 
 use craft::print::ui::{Destination, DriverControls, Duplex as UiDuplex, HostedPrint, PdfAction, PrintLayout, Settings, State};
-use craft_ui::patterns::form_dialogs::PagerStep;
-use craft_ui::primitives::{ThumbnailOptions, Thumbnails};
-use craft_ui::runtime::env::Label;
 use halopdf_engine::print::{self, spool};
+use halopdf_ui::patterns::form_dialogs::PagerStep;
+use halopdf_ui::primitives::{ThumbnailOptions, Thumbnails};
+use halopdf_ui::runtime::env::Label;
 
 use super::draft::{Handling, PrintDraft, Which};
 use super::groups::Group;

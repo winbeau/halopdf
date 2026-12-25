@@ -1,7 +1,7 @@
-//! System print spooler supplied by craft-print. PDF composition and permission checks
+//! System print spooler supplied by halopdf-system-print. PDF composition and permission checks
 //! stay in HaloPDF; these adapters retain the application's print-error surface.
 
-pub use craft_print::{
+pub use halopdf_system_print::{
     AUTO_SELECT, Duplex, HANDLED_OPTIONS, HAS_PRINTER_PREFERENCES, Job, Printer, PrinterOption, Scaling, apply_queue_defaults, lp_args,
     lpstat_command, parse_lpoptions, parse_lpstat, parse_lpstat_e, parse_ppd, parse_windows_printers, ppd_text, printers_parsed,
 };
@@ -75,7 +75,7 @@ pub fn printers() -> Vec<Printer> {
     PRINTER_BACKEND_CALLS.with(|c| c.set(c.get().saturating_add(1)));
     #[cfg(windows)]
     let _provider = print_ticket_provider();
-    craft_print::printers()
+    halopdf_system_print::printers()
 }
 
 /// The system's print queues without asking any driver, so a Print dialog's list never waits on
@@ -86,7 +86,7 @@ pub fn printer_queues() -> Vec<Printer> {
     }
     #[cfg(all(windows, test))]
     PRINTER_BACKEND_CALLS.with(|c| c.set(c.get().saturating_add(1)));
-    craft_print::printer_queues()
+    halopdf_system_print::printer_queues()
 }
 
 /// Whether `printer`'s driver renders XPS itself (Windows: v4 drivers, and v3 drivers with an XPS
@@ -98,7 +98,7 @@ pub fn xps_driver(printer: &str) -> Option<bool> {
     }
     #[cfg(windows)]
     let _provider = print_ticket_provider();
-    craft_print::xps_driver(printer)
+    halopdf_system_print::xps_driver(printer)
 }
 
 /// Whether `printer`'s driver is a GDI (v3) one, which the XPS print API reaches through Windows'
@@ -120,7 +120,7 @@ pub fn two_sided(printer: &str) -> Option<bool> {
     PRINTER_BACKEND_CALLS.with(|c| c.set(c.get().saturating_add(1)));
     #[cfg(windows)]
     let _provider = print_ticket_provider();
-    craft_print::two_sided(printer)
+    halopdf_system_print::two_sided(printer)
 }
 
 /// The driver's job options for a printer (CUPS: its PPD, with the queue's current defaults);
@@ -141,7 +141,7 @@ pub fn printer_options_in(printer: &str, lang: &str) -> Vec<PrinterOption> {
     #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
     {
         let _ = lang;
-        craft_print::printer_options(printer)
+        halopdf_system_print::printer_options(printer)
     }
 }
 
@@ -279,7 +279,7 @@ pub(crate) fn printer_options_via_within(
     options
 }
 
-/// Caps that match [`craft_print::parse_ppd`]: a malformed spooler answer is not allowed to
+/// Caps that match [`halopdf_system_print::parse_ppd`]: a malformed spooler answer is not allowed to
 /// dominate memory or the dialog.
 #[cfg(all(unix, not(target_arch = "wasm32")))]
 const MAX_LPOPTIONS_OPTIONS: usize = 400;
@@ -290,7 +290,7 @@ const MAX_LPOPTIONS_LABEL: usize = 256;
 
 /// A PPD keyword: printable ASCII without spaces, `/`, `:`, `=` or `"`.
 #[cfg(all(unix, not(target_arch = "wasm32")))]
-// The three name helpers below mirror `is_ppd_keyword`, `name_label` and `ppd_label` in craft-print,
+// The three name helpers below mirror `is_ppd_keyword`, `name_label` and `ppd_label` in halopdf-system-print,
 // which are private there: keep them in step with that crate, or they will accept in one reader what
 // the other refuses.
 fn is_lpoptions_keyword(s: &str) -> bool {
@@ -443,7 +443,7 @@ pub fn submit(pdf: &[u8], job: &Job) -> Result<String, crate::PrintError> {
     #[cfg(windows)]
     let job = resolved.as_ref();
     let pdf = spooled_pdf(pdf, crate::font_names::RENAME_FOR_SPOOLER);
-    craft_print::submit(&pdf, &spooled(job)).map_err(|e| crate::PrintError::Spool(e.to_string()))
+    halopdf_system_print::submit(&pdf, &spooled(job)).map_err(|e| crate::PrintError::Spool(e.to_string()))
 }
 
 /// [`submit`], told `(sent, sheets)` as each sheet reaches the spooler (Windows; CUPS takes the
@@ -459,7 +459,7 @@ pub fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usiz
     #[cfg(windows)]
     let job = resolved.as_ref();
     let pdf = spooled_pdf(pdf, crate::font_names::RENAME_FOR_SPOOLER);
-    craft_print::submit_with_progress(&pdf, &spooled(job), progress).map_err(|e| crate::PrintError::Spool(e.to_string()))
+    halopdf_system_print::submit_with_progress(&pdf, &spooled(job), progress).map_err(|e| crate::PrintError::Spool(e.to_string()))
 }
 
 /// The PDF as the system spooler takes it: with `rename` (Windows), its embedded TrueType and
@@ -478,7 +478,7 @@ pub(crate) fn spooled_pdf(pdf: &[u8], rename: bool) -> std::borrow::Cow<'_, [u8]
 
 /// Opens the printer driver's native Printing Preferences window (Windows `printui.dll`).
 pub fn open_printer_preferences(printer: &str) -> Result<(), crate::PrintError> {
-    craft_print::open_printer_preferences(printer).map_err(|e| crate::PrintError::Spool(e.to_string()))
+    halopdf_system_print::open_printer_preferences(printer).map_err(|e| crate::PrintError::Spool(e.to_string()))
 }
 
 /// A named paper with dimensions in points `(width, height)`.
@@ -758,8 +758,8 @@ pub fn printer_paper_info(printer: &str) -> (Vec<Paper>, Option<Paper>) {
     let (papers, cups_default) = cups_paper_info(printer);
     #[cfg(windows)]
     let default_paper = {
-        let settings = craft_print::rgb::default_settings(printer).ok();
-        let page = settings.as_ref().and_then(|s| craft_print::rgb::page(printer, Some(s)).ok());
+        let settings = halopdf_system_print::rgb::default_settings(printer).ok();
+        let page = settings.as_ref().and_then(|s| halopdf_system_print::rgb::page(printer, Some(s)).ok());
         page.map(|p| resolve_paper_name(&papers, p.paper))
     };
     #[cfg(not(windows))]
@@ -778,7 +778,7 @@ pub fn show_printer_properties(printer: &str, parent: Option<isize>) -> Result<O
     }
     #[cfg(windows)]
     {
-        let devmode = match craft_print::rgb::settings_dialog(printer, None, parent) {
+        let devmode = match halopdf_system_print::rgb::settings_dialog(printer, None, parent) {
             Ok(Some(dm)) => dm,
             Ok(None) => return Ok(None),
             Err(_) => {
@@ -786,7 +786,7 @@ pub fn show_printer_properties(printer: &str, parent: Option<isize>) -> Result<O
                 return Ok(None);
             }
         };
-        let page = craft_print::rgb::page(printer, Some(&devmode)).map_err(|e| crate::PrintError::Spool(e.to_string()))?;
+        let page = halopdf_system_print::rgb::page(printer, Some(&devmode)).map_err(|e| crate::PrintError::Spool(e.to_string()))?;
         let papers = printer_papers(printer);
         Ok(Some(resolve_paper_name(&papers, page.paper)))
     }

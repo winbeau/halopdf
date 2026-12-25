@@ -2,22 +2,22 @@
 //! a photographed document; Enhance page straightens what they enclose
 //! (`Session::enhance_camera_page`, one undoable step).
 
-// PLAN: `craft-draw`, `craft-pages` and `craft-behavior` must be dependencies of halopdf-ui-egui (Cargo.toml is not in this set's files).
+// PLAN: `halopdf-draw`, `halopdf-pages` and `halopdf-behavior` must be dependencies of halopdf-ui-egui (Cargo.toml is not in this set's files).
 use craft::behavior::kurbo::{Point, Rect as DocRect};
 use craft::behavior::overlay::Align;
 use craft::behavior::{CancelReason, Cursor, CursorIcon, IconId, PressState};
 use craft::draw::ui::PerspectiveCropQuad;
 use craft::pages::ui::view::{PageBody, PlacedPage};
 use craft::ui::display::Text;
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::canvas::{CanvasTool, CropShield, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft_ui::canvas_controls::TaskBar;
-use craft_ui::choice::Segmented;
-use craft_ui::contract::{Bind, Entry, Props as _, Show as _, clicked};
-use craft_ui::primitives::Draw;
-use craft_ui::style::Variant;
-use craft_ui::value_drag::Slider;
 use egui::Ui;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::canvas::{CanvasTool, CropShield, ToolAction, ToolContext, ToolPath, ToolPointer};
+use halopdf_ui::canvas_controls::TaskBar;
+use halopdf_ui::choice::Segmented;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _, clicked};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::style::Variant;
+use halopdf_ui::value_drag::Slider;
 
 use crate::canvas::{PageSession, ViewAction};
 pub use halopdf_engine::camera_clean::Look;

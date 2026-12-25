@@ -1,0 +1,23 @@
+//! Built-in words of the preferences family.
+
+halopdf_ui::words! {
+    /// The words of the preferences window: its title, search, page list or categories and buttons that are not shared words. OK and
+    /// Cancel are `CommonWords`.
+    pub struct PreferencesWords {
+        title: "preferences.title" = "Preferences";
+        search_label: "preferences.searchLabel" = "Search settings";
+        search_placeholder: "preferences.searchPlaceholder" = "Search";
+        pages_label: "preferences.pagesLabel" = "Pages";
+        settings_label: "preferences.settingsLabel" = "Settings";
+        show_all: "preferences.showAll" = "Show All";
+        match_one: template "preferences.matchOne" = "{n} match";
+        match_other: template "preferences.matchOther" = "{n} matches";
+        no_matches: "preferences.noMatches" = "No matching settings";
+        empty_page: "preferences.emptyPage" = "These settings aren't available yet.";
+        apply: "preferences.apply" = "Apply";
+        reset_section: "preferences.resetSection" = "Reset Section";
+        restore_defaults: "preferences.restoreDefaults" = "Restore Defaults";
+        undo_restore: "preferences.undoRestore" = "Undo Restore";
+        cannot_ok: "preferences.cannotOk" = "These settings can't be applied yet.";
+    }
+}

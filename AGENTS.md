@@ -31,7 +31,10 @@ source for current work; read its `README.md` and `01-rules.md` before changing 
   `engine` the application logic, the rest PDF features and file formats.
 - `apps/halopdf`: the desktop binary. `xtask`: repository checks. `parity/`: the feature list with the
   tests that cover each feature.
-- `vendor/`: upstream code still to be replaced or absorbed. Do not add to it.
+- `crates/ui/`: the interface components `ui-egui` is built from (windows, menus, dialogs, panels, controls, themes).
+  `UI_PARTS` in `xtask/src/layers.rs` says which may use which. Their tests are `#[trial]` functions run by
+  `ui-contract`'s own runner, not `#[test]`: check that a new one shows up in the output.
+- `vendor/`: only the test pictures of `jpeg` and `cms`, and where the code came from. Do not add to it.
 
 ## Checks
 

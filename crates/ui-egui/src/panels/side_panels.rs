@@ -1059,7 +1059,7 @@ fn read_side_panels(value: &Value) -> Option<Old> {
     })
 }
 
-/// The old `docking` value (craft-ui's `Workspace`) as plain JSON. `None` when it has no document view, which the
+/// The old `docking` value (halopdf-ui's `Workspace`) as plain JSON. `None` when it has no document view, which the
 /// old layout always held.
 fn read_docking(saved: &Value) -> Option<Old> {
     let old = saved.get("docking")?;

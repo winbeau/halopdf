@@ -1,0 +1,50 @@
+[package]
+name = "halopdf-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Runtime, contract, components, patterns and shell of the craft UI library, on egui"
+autotests = false
+
+[lib]
+# Every test lives in the `it` integration binary, so `cargo test` builds the library once.
+test = false
+
+[lints]
+workspace = true
+
+[features]
+suite = ["testing", "halopdf-ui-contract/suite", "halopdf-ui-widgets/suite", "halopdf-ui-panels/suite", "halopdf-ui-canvas/suite", "halopdf-ui-patterns/suite", "halopdf-ui-shell/suite"]
+default = []
+# `shell::app`: the eframe entry point.
+app = ["halopdf-ui-shell/app"]
+# `halopdf_ui::testing`: the fixture and suite runner, with every crate's test helpers.
+testing = [
+    "halopdf-ui-contract/testing",
+    "halopdf-ui-widgets/testing",
+    "halopdf-ui-panels/testing",
+    "halopdf-ui-canvas/testing",
+    "halopdf-ui-patterns/testing",
+    "halopdf-ui-shell/testing",
+]
+
+[dependencies]
+halopdf-ui-contract = { workspace = true }
+halopdf-ui-widgets = { workspace = true }
+halopdf-ui-panels = { workspace = true }
+halopdf-ui-canvas = { workspace = true }
+halopdf-ui-patterns = { workspace = true }
+halopdf-ui-shell = { workspace = true }
+
+[dev-dependencies]
+halopdf-ui = { path = ".", features = ["suite"] }
+halopdf-behavior = { workspace = true }
+halopdf-i18n = { workspace = true, features = ["collate"] }
+egui = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+harness = false

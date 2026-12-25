@@ -933,7 +933,7 @@ impl OcrVerify {
         self.message = if is_region { tl!("Re-reading the region…").to_string() } else { tl!("Re-reading the page…").to_string() };
         self.ticket = self.ticket.wrapping_add(1);
         let ticket = self.ticket;
-        // PLAN: assumed `HaloPdfApp::verify_jobs: JobQueue<VerifyJob, VerifyDone>` and `HaloPdfApp::wake: craft_host::Wake` (pdf-hub-w1).
+        // PLAN: assumed `HaloPdfApp::verify_jobs: JobQueue<VerifyJob, VerifyDone>` and `HaloPdfApp::wake: halopdf_host::Wake` (pdf-hub-w1).
         let wake = app.wake.clone();
         app.verify_jobs.submit(VerifyJob::Reread(ticket), Priority::default(), move |cancel| {
             let result = halopdf_engine::ocr::recognizers(&job.settings).and_then(|r| {

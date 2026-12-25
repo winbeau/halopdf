@@ -1,0 +1,205 @@
+//! `DockConfig`: how a dock behaves, apart from how it looks (the dock's `ComponentStyle`) and what it says
+//! (`DockWords`).
+
+use super::IconicMode;
+use super::targets::ZoneRule;
+use halopdf_behavior::DockSide;
+
+/// A set of the sides of the layout's outer edge or of a group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct DockSides {
+    /// Before the layout or group along the reading direction.
+    pub start: bool,
+    /// After it along the reading direction.
+    pub end: bool,
+    /// Above it.
+    pub top: bool,
+    /// Below it.
+    pub bottom: bool,
+}
+
+impl DockSides {
+    /// All four sides.
+    pub const ALL: DockSides = DockSides { start: true, end: true, top: true, bottom: true };
+
+    /// Whether `side` is in the set; never `DockSide::Center`.
+    pub const fn contains(self, side: DockSide) -> bool {
+        match side {
+            DockSide::Start => self.start,
+            DockSide::End => self.end,
+            DockSide::Top => self.top,
+            DockSide::Bottom => self.bottom,
+            _ => false,
+        }
+    }
+}
+
+/// How a dock behaves. The sizes of its drop bands and zones are `DockSizes`; the
+/// look is the dock's style; the words are `DockWords`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct DockConfig {
+    /// The picture-frame profile: a group's side zones are `DockSizes::zone_depth` deep and the outer edge band
+    /// also runs along the start and end edges, where a drop adds a full-height column. Off: only the top and
+    /// bottom edges add a full-width row, a group's zones are `SIDE_ZONE_FRACTION` of its body and every preview
+    /// is a line or a tab outline.
+    pub side_edge_zones: bool,
+    /// Which sides of the layout's outer edge, and of a group that takes no tabs (a canvas) without
+    /// `new_dock_zones`, take a drop. With `new_dock_zones` a canvas body takes no drop. Without
+    /// `side_edge_zones` the outer start and end edges are new docks, so only top and bottom apply there. A
+    /// dock-column app whose palettes dock only at the start and end sets `DockSides::NONE` with `new_dock_zones`
+    /// on. Not used with `side_edge_zones`. Groups that take tabs keep all four sides.
+    pub drop_edges: DockSides,
+    /// The docking profile: the docked area's start and end edges, where no dock is yet, take a drop as a new dock.
+    /// Without `side_edge_zones`, the body of a frame or floating group that takes no tabs takes no drop: a
+    /// release there floats as over no target.
+    pub new_dock_zones: bool,
+    /// Group menu item Close Other Panels in Group.
+    pub close_others_item: bool,
+    /// Group menu item Maximize Frame / Restore Frame Size, for groups of the split tree.
+    pub maximize_item: bool,
+    /// A drag released over no drop target inside the window floats what it carries, such as a panel dropped on a
+    /// protected canvas; a release over the dragged unit's own group leaves it where it is. Off: that release cancels
+    /// the drag; only Ctrl/Cmd held at the release or a release outside the window floats.
+    pub float_on_empty_drop: bool,
+    /// Dragging a floating window's title bar onto a drop target docks the whole window there. Off: the title bar
+    /// only moves the window; tabs and drag bars dock.
+    pub title_bar_docks: bool,
+    /// Shows the built-in Close items in tab and group menus for closable panels. A host that draws its own Close
+    /// items turns this off.
+    pub close_menu_items: bool,
+    /// Shows a close action on the title bar of a floating window whose panels are all closable.
+    pub close_button: bool,
+    /// A floating window's title row is a bare grip (no menu, float or close action, no column arrow): a quick-action
+    /// strip's look.
+    pub floating_grip: bool,
+    /// The surfaces inside a floating window keep to its rounded corners, and its edge shows over them along its
+    /// sides ([`FloatingGroup::rounded_body`](super::FloatingGroup)): a floating tool rail reads as one rounded piece.
+    /// Off: the panels and rails inside paint their own square surfaces to the window's edge.
+    pub floating_rounded_body: bool,
+    /// Shows a close button on the tabs of closable panels in docked and floating groups, where a middle click also
+    /// closes them, for tabs that act as documents. Off: panels close from their menu. Accordion headers and iconic
+    /// columns never show it.
+    pub tab_close_buttons: bool,
+    /// A group's header is a title row in place of a tab strip ([`DockGroup::titled`](super::DockGroup::titled)): the
+    /// shown panel's title and count, and the buttons; the panels are shown from a rail or a menu instead. Closing
+    /// follows `tab_close_buttons`.
+    pub titled_headers: bool,
+    /// The wheel over a tab strip shows the next or previous panel, one per wheel notch.
+    pub wheel_selects_tabs: bool,
+    /// A floating window opens in an OS window of its own where the window host opens OS windows and reports where
+    /// they are on the desktop (not on Wayland) and its panels allow it (`PanelSpec::allow_native`). Elsewhere, and
+    /// with this off, it shows in the app window.
+    pub native_windows: bool,
+    /// Docked groups' menus get Minimize and Move Group Up and Down.
+    pub group_order_items: bool,
+    /// Each expanded docked column has its bar on top: the double arrow and the band that moves the column and opens its
+    /// menu. Off: the column starts with its first group's header, whose drag moves the column when the group is alone
+    /// in it, and every group shows its panel menu button, whose menu carries the bar's commands and Move to Other Side.
+    /// A stepped column (a tool rail), whose groups have no header, keeps its bar.
+    pub column_bars: bool,
+    /// Without column bars, the group menus offer Collapse column to icons and Auto-Collapse Iconic Panels, as the bars'
+    /// menus do. Off for a host that shows no collapsed columns, where a collapse would only hide the panel, as Close
+    /// does.
+    pub collapse_items: bool,
+    /// What the icons of a docked column collapsed to icons open: flyouts, or with [`IconicMode::Rail`] the column
+    /// itself, whose icons then stay beside it while it is expanded. Floating windows' icons open flyouts.
+    pub iconic_mode: IconicMode,
+}
+
+impl Default for DockConfig {
+    fn default() -> Self {
+        DockConfig {
+            side_edge_zones: false,
+            drop_edges: DockSides::ALL,
+            new_dock_zones: true,
+            close_others_item: false,
+            maximize_item: false,
+            float_on_empty_drop: true,
+            title_bar_docks: true,
+            close_menu_items: true,
+            close_button: true,
+            floating_grip: false,
+            floating_rounded_body: false,
+            tab_close_buttons: false,
+            titled_headers: false,
+            wheel_selects_tabs: false,
+            native_windows: true,
+            group_order_items: false,
+            column_bars: true,
+            collapse_items: true,
+            iconic_mode: IconicMode::Flyouts,
+        }
+    }
+}
+
+impl DockConfig {
+    /// What the icons of docked iconic columns open.
+    #[must_use]
+    pub fn iconic_mode(mut self, mode: IconicMode) -> Self {
+        self.iconic_mode = mode;
+        self
+    }
+
+    /// The bars of docked columns on or off ([`column_bars`](Self::column_bars)).
+    #[must_use]
+    pub fn column_bars(mut self, on: bool) -> Self {
+        self.column_bars = on;
+        self
+    }
+
+    /// The collapse rows of the group menus on or off ([`collapse_items`](Self::collapse_items)).
+    #[must_use]
+    pub fn collapse_items(mut self, on: bool) -> Self {
+        self.collapse_items = on;
+        self
+    }
+
+    /// Whether a floating window's title bar docks it.
+    #[must_use]
+    pub fn title_bar_docks(mut self, on: bool) -> Self {
+        self.title_bar_docks = on;
+        self
+    }
+
+    /// A floating window's title row as a bare grip on or off.
+    #[must_use]
+    pub fn floating_grip(mut self, on: bool) -> Self {
+        self.floating_grip = on;
+        self
+    }
+
+    /// A floating window's body keeping to its rounded corners on or off ([`floating_rounded_body`](Self::floating_rounded_body)).
+    #[must_use]
+    pub fn floating_rounded_body(mut self, on: bool) -> Self {
+        self.floating_rounded_body = on;
+        self
+    }
+
+    /// Close buttons on tabs on or off.
+    #[must_use]
+    pub fn tab_close_buttons(mut self, on: bool) -> Self {
+        self.tab_close_buttons = on;
+        self
+    }
+
+    /// Titled group headers on or off.
+    #[must_use]
+    pub fn titled_headers(mut self, on: bool) -> Self {
+        self.titled_headers = on;
+        self
+    }
+
+    /// Native floating windows on or off.
+    #[must_use]
+    pub fn native_windows(mut self, on: bool) -> Self {
+        self.native_windows = on;
+        self
+    }
+
+    /// How a group's body divides into side zones in this profile.
+    pub fn zone_rule(&self) -> ZoneRule {
+        if self.side_edge_zones { ZoneRule::Depth } else { ZoneRule::Fraction }
+    }
+}

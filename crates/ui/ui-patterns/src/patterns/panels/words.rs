@@ -1,0 +1,14 @@
+//! Built-in words of the panels family.
+
+halopdf_ui::words! {
+    /// The words of the panel patterns; each id is `<type>.<name>`.
+    pub struct PanelWords {
+        inspector_empty: "inspector.empty" = "No properties";
+        palette_search: "commandPalette.search" = "Search commands";
+        palette_placeholder: "commandPalette.placeholder" = "Search commands, tools and panels…";
+        palette_list: "commandPalette.list" = "Commands";
+        palette_empty: "commandPalette.empty" = "No matching commands";
+        palette_hint: "commandPalette.hint" = "↑↓ navigate  Enter run  Esc close";
+        palette_results: count "commandPalette.results" = "{n} result" | "{n} results";
+    }
+}
