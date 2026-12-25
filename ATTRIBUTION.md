@@ -1319,7 +1319,7 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 
 ## Downloaded at build time (29)
 
-Fonts are fetched by `cargo xtask demo-pdf` into `target/demo-fonts/`, those of the scan samples by `cargo xtask scan-quality --fetch` into `target/scan-fonts/`, OCR models by `cargo xtask models` into `assets/models/`; each is verified by SHA-256 and never committed.
+Fonts are fetched by `cargo xtask demo-pdf --fetch` into `target/demo-fonts/`, those of the scan samples by `cargo xtask scan-quality --fetch` into `target/scan-fonts/`, OCR models by `cargo xtask models --fetch` into `assets/models/`; each is verified by SHA-256 and never committed.
 
 | File | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|

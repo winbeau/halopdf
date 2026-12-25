@@ -53,13 +53,17 @@ const COMMANDS: &[(&str, &str, Command)] = &[
         gates::render_oracle,
     ),
     ("screenshots", "Regenerate the README screenshots in docs/images/ and their ATTRIBUTION entries", screenshots::run),
-    ("models", "Fetch the OCR models (ATTRIBUTION.toml kind = \"model\") into assets/models/, verified by SHA-256", assets::models),
+    (
+        "models",
+        "Check the OCR models (ATTRIBUTION.toml kind = \"model\") in assets/models/ by SHA-256; --fetch downloads the missing ones",
+        assets::models,
+    ),
     (
         "scan-quality",
         "Edit words in made-up scans and hold them against the same pages printed so (macOS; --out keeps the pictures)",
         scan_quality::run,
     ),
-    ("demo-pdf", "Build dist/demo/halopdf-showcase.pdf (needs Google Chrome or Chromium)", demo_pdf::run),
+    ("demo-pdf", "Build dist/demo/halopdf-showcase.pdf (needs Google Chrome or Chromium; --fetch downloads missing fonts)", demo_pdf::run),
 ];
 
 fn version_cmd(args: &[String]) -> anyhow::Result<()> {

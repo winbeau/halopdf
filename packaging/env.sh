@@ -84,19 +84,18 @@ copy_font_licences() {
   done
 }
 
-# Fetch the OCR models into a package directory (#103): `cargo xtask models DEST` downloads every
-# ATTRIBUTION.toml `kind = "model"` file, verified by SHA-256, with its licence text and an
-# ATTRIBUTION.txt crediting them. DEST must be where halopdf_ocr::Models::dirs_beside_exe looks
+# Put the OCR models into a package directory (#103): `cargo xtask models DEST` checks that every
+# ATTRIBUTION.toml `kind = "model"` file is there by its SHA-256, with its licence text, and writes an
+# ATTRIBUTION.txt crediting them. A package build downloads nothing: run `cargo xtask models --fetch` before the first. DEST must be where halopdf_ocr::Models::dirs_beside_exe looks
 # from the installed executable. Nothing here names a model file, so a model added to the manifest
 # later ships without changing the packaging.
 stage_models() {
   local dest="$1"
   mkdir -p "$dest"
   dest="$(cd "$dest" && pwd)"
-  # Start from the models already fetched into assets/models (`cargo xtask models`), so a package
-  # build needs no network once they are there; xtask checks each one's SHA-256 and fetches only
-  # what is missing or different. Only the current ones: the folder may still hold older models,
-  # which aren't credited any more.
+  # From assets/models, where `cargo xtask models --fetch` puts them; xtask then says what is missing
+  # or different, with its size, and fails. Only the current ones: the folder may still hold older
+  # models, which aren't credited any more.
   if [[ -d "$ROOT/assets/models" ]]; then
     cp "$ROOT"/assets/models/ppocrv6-small-* "$dest"/ 2>/dev/null || true
   fi

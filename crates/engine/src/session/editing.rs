@@ -3,9 +3,9 @@ use super::check_refresh_panic;
 use super::{
     Arc, DocId, Document, Edit, EditCtx, EditError, Label, MAX_UNDO, ObjectKind, OnceLock, RenderPool, SaveOptions, Scope, Session,
     carry_verdict_marks, check_permission, comment_list, display_bytes, display_config, editor_signatures, guard, info_fields, inspect, keys_after,
-    render_threads, run_edit, scan_colours, scope_of, shown_under_redactions, undrawn_notices,
+    render_threads, run_edit, scan_colours, scope_of, shown_under_redactions, undrawn_notices, write_full,
 };
-use crate::page_damage::working_file;
+use crate::page_damage::{rewritten_in_full, working_file};
 use crate::{EditNotice, MarkKind, print_preview_layers, scan_text};
 
 /// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft.
@@ -233,9 +233,12 @@ impl Session {
         // (applying redactions, changing security, sanitizing) would invalidate the signatures.
         // So does any edit to a file rebuilt from object headers: it has no chain to append to.
         // Deleted pages remain in earlier incremental revisions (#3407), so rewrite
-        // unsigned files in full. Signed files must retain their signed bytes.
+        // unsigned files in full. Signed files must retain their signed bytes. The working file isn't
+        // a file of the user's: it is appended to like any other, or each edit from now on would take
+        // as long as writing and checking the whole document. That it can be written is seen once, here.
+        let try_rewrite = !signed && deletes_pages(&edit) && !rewritten_in_full(&editor.cos);
         if !signed && deletes_pages(&edit) {
-            next.require_full_save();
+            next.require_full_save_of_files();
         }
         let rewrites = |c: &halopdf_cos::Document| c.full_save_required() || c.encryption_changed();
         if signed && ((rewrites(&next) && !rewrites(&editor.cos)) || (next.is_modified() && next.revisions().is_empty())) {
@@ -262,8 +265,16 @@ impl Session {
             doc.places_stale |= !follow_places(&mut doc.info, before, &editor.cos);
         }
         Self::adopt_keys(doc);
-        let refreshed = guard(|| if scope == Scope::Content { Self::refresh_content(doc, Some(&edit)) } else { Self::refresh_scoped(doc, scope) })
-            .unwrap_or_else(|m| Err(EditError::Reopen(m)));
+        let refreshed = guard(|| {
+            let rewritten = if try_rewrite { Some(Self::try_rewrite(doc)?) } else { None };
+            let refreshed = if scope == Scope::Content { Self::refresh_content(doc, Some(&edit)) } else { Self::refresh_scoped(doc, scope) };
+            refreshed?;
+            match rewritten.filter(|pages| *pages != doc.info.pages.len()) {
+                Some(pages) => Err(EditError::Reopen(format!("written anew it would have {pages} pages instead of {}", doc.info.pages.len()))),
+                None => Ok(()),
+            }
+        })
+        .unwrap_or_else(|m| Err(EditError::Reopen(m)));
         if let Err(e) = refreshed {
             // Roll back: the edit produced something we cannot display.
             if let Some(ed) = doc.editor.as_mut()
@@ -282,6 +293,16 @@ impl Session {
         doc.generation += 1;
         doc.edit_notices = notices;
         Ok(cx.prepared)
+    }
+
+    /// Writes `doc` in full, as every save has to after an edit just made, and reads it back as [`Self::check_save`] does:
+    /// how many pages it shows. That it can't be written must not come out only at the save, with other edits made since.
+    fn try_rewrite(doc: &mut Document) -> Result<usize, EditError> {
+        Self::release_working(doc);
+        let Some(editor) = doc.editor.as_ref() else { return Ok(doc.info.pages.len()) };
+        let bytes = Arc::new(write_full(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?);
+        halopdf_cos::Document::open_with_password(bytes.clone(), editor.keys.reopen.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
+        halopdf_render::count_pages(bytes, doc.password.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))
     }
 
     /// Undo the last edit of document `id`, keeping it for [`Session::redo`]. Returns its label.

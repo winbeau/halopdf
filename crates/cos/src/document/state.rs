@@ -494,6 +494,13 @@ impl ObjectCache {
         self.owned = self.owned.saturating_add(owned);
     }
 
+    /// Forget what loading `num` gave, but not its light copy.
+    pub(super) fn remove(&mut self, num: u32) {
+        if let Some((_, owned, _)) = self.entries.remove(&num) {
+            self.owned = self.owned.saturating_sub(owned);
+        }
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }

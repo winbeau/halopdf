@@ -125,17 +125,58 @@ pub fn damaged() -> Vec<Damaged> {
     let mut cases: Vec<Damaged> =
         own.into_iter().map(|(what, contents, own, damage, written)| (what, document(contents, &own), damage, written)).collect();
     let bad = b"<< /Length 3 /Kind (cut >>\nstream\nq Q\nendstream".to_vec();
-    let with = |resources: &str, own: &[Vec<u8>]| {
-        let page = document("/Contents 7 0 R /Rest 0", own);
-        let (from, to) = ("/Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R /Rest 0", format!("/Resources {resources} /Contents 7 0 R"));
-        rebuilt(&String::from_utf8(page).unwrap().replace(from, &to))
+    let drawn_with = |contents: &str, resources: &str, own: &[Vec<u8>]| {
+        let page = document(&format!("{contents} /Rest 0"), own);
+        let from = format!("/Resources << /Font << /F1 3 0 R >> >> {contents} /Rest 0");
+        rebuilt(&String::from_utf8(page).unwrap().replace(&from, &format!("/Resources {resources} {contents}")))
     };
+    let with = |resources: &str, own: &[Vec<u8>]| drawn_with("/Contents 7 0 R", resources, own);
     cases.push(("the list of resources", with("10 0 R", &[b"<< /Font << /F1 3 0 R >>".to_vec()]), PageDamage::Partial, Never));
     cases.push(("the list of pictures", with("<< /XObject 10 0 R >>", &[b"<< /Im1 7 0 R".to_vec()]), PageDamage::Partial, Never));
     cases.push(("a picture", with("<< /XObject << /Im1 10 0 R >> >>", &[bad]), PageDamage::Partial, Never));
+    // What a drawing on the page draws, like the page's own content: a save keeps it as it is.
+    let torn = |kind: &str| torn_drawing(kind, &torn);
+    let drawing = |more: &str, data: &str| pdf::stream(&format!("/Type /XObject /Subtype /Form /BBox [0 0 200 200] {more}"), data);
+    let garbled = format!("{long}\n<2<2B>-1<2C>- 4326>-1<2C>)) q Q");
+    let form = "/Type /XObject /Subtype /Form";
+    for (what, own) in [
+        ("a drawing torn halfway", vec![torn(form), pdf::stream("", "/Im1 Do")]),
+        ("a drawing with garbled instructions", vec![drawing("", &garbled), pdf::stream("", "/Im1 Do")]),
+        (
+            "a drawing torn halfway in another one",
+            vec![drawing("/Resources << /XObject << /Im2 12 0 R >> >>", "/Im2 Do"), pdf::stream("", "/Im1 Do"), torn(form)],
+        ),
+    ] {
+        let resources = "<< /Font << /F1 3 0 R >> /XObject << /Im1 10 0 R >> >>";
+        cases.push((what, drawn_with("/Contents [7 0 R 11 0 R]", resources, &own), PageDamage::Partial, AsItIs));
+    }
+    let own = [torn("/PatternType 1 /PaintType 1 /TilingType 1 /XStep 200 /YStep 200"), pdf::stream("", "/Pattern cs /P1 scn 0 0 9 9 re f")];
+    let resources = "<< /Font << /F1 3 0 R >> /Pattern << /P1 10 0 R >> >>";
+    cases.push(("a pattern torn halfway", drawn_with("/Contents [7 0 R 11 0 R]", resources, &own), PageDamage::Partial, AsItIs));
     cases.push(("an object called free that is there", called_free("/Contents 10 0 R"), PageDamage::Whole, Never));
     cases.push(("one of two called free that is there", called_free("/Contents [7 0 R 10 0 R]"), PageDamage::Partial, Never));
     cases
+}
+
+/// A drawing whose compressed instructions, the first part of `data`, break off, written in letters.
+fn torn_drawing(kind: &str, data: &[u8]) -> Vec<u8> {
+    let data: String = data.iter().map(|b| format!("{b:02x}")).chain([">".to_string()]).collect();
+    pdf::stream(&format!("{kind} /BBox [0 0 200 200] /Resources << >> /Filter [/ASCIIHexDecode /FlateDecode]"), data)
+}
+
+/// So does the look of a comment that breaks off, on the page the comment is on.
+#[test]
+fn a_page_with_a_comment_whose_look_breaks_off_is_found() {
+    let look = flate(&(0..400).map(|i| format!("{} {} m {} 200 l S\n", i, i * 7 % 200, i * 13 % 200)).collect::<String>());
+    let stamp = "/Contents 7 0 R /Annots [<< /Type /Annot /Subtype /Stamp /Rect [9 9 99 99] /AP << /N 10 0 R >> >>]";
+    for (length, expected) in [(look.len(), vec![]), (look.len() / 2, vec![DamagedPage { page: 1, damage: PageDamage::Partial }])] {
+        let file = Arc::new(document(stamp, &[torn_drawing("/Type /XObject /Subtype /Form", &look[..length])]));
+        assert_eq!(found_in(&file, None), expected);
+        let mut s = Session::new().with_clock(|| 1_700_000_000);
+        let id = s.open("a.pdf", None, file, None).unwrap();
+        s.apply(id, Edit::SetInfo { key: "Title".into(), value: "T".into() }).unwrap();
+        assert_eq!(found_in(&s.save_full_bytes(id).unwrap(), None), expected, "a new file has it as it is, and nothing is asked");
+    }
 }
 
 #[test]
@@ -183,6 +224,10 @@ pub fn untidy() -> Vec<(&'static str, Vec<u8>)> {
         .unwrap()
         .replace("/F1 3 0 R >> >> /Contents 7 0 R /Rest 0", "/F1 3 0 R /F2 99 0 R >> /XObject 98 0 R >> /Contents 7 0 R");
     cases.push(("resources the file doesn't have", rebuilt(&unused)));
+    let drawn =
+        String::from_utf8(document("/Contents 7 0 R /Rest 0", &[pdf::stream("/Subtype /Form /BBox [0 0 9 9]", "0 0 9 9 re f\nq Q ")])).unwrap();
+    let drawn = drawn.replace("/F1 3 0 R >> >> /Contents 7 0 R /Rest 0", "/F1 3 0 R >> /XObject << /Im1 10 0 R >> >> /Contents 7 0 R");
+    cases.push(("a sound drawing", rebuilt(&drawn)));
     // What an editor that appends to the file leaves of content it took out.
     cases.push(("content deleted by an update", deleted(one("/Contents 10 0 R", shown()), 10)));
     cases.push(("one of two deleted by an update", deleted(one("/Contents [7 0 R 10 0 R]", shown()), 10)));
@@ -221,7 +266,8 @@ fn content_that_only_the_page_view_cannot_read_is_found() {
 }
 
 /// A font that can't be read takes no content with it: the text is drawn with another one, and a
-/// new file reads the same. Pages share fonts, so a refusal would be one for the whole document.
+/// new file reads the same. Its page isn't called damaged, but before a file is written without the
+/// font the user is asked, once for all the pages that share it.
 #[test]
 fn a_page_whose_font_cannot_be_read_can_be_saved() {
     let file = String::from_utf8(document("/Contents 7 0 R", &[])).unwrap().replace("/BaseFont /Helvetica >>", "/BaseFont /Helvetica");
@@ -229,6 +275,9 @@ fn a_page_whose_font_cannot_be_read_can_be_saved() {
     assert_eq!(found_in(&file, None), []);
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let id = s.open("a.pdf", None, file.clone(), None).unwrap();
+    let why = s.save_full_bytes(id).unwrap_err().to_string();
+    assert!(why.starts_with("These can't be read in full: the fonts on pages 1, 2, 3. "), "{why}");
+    s.accept_missing_pages(id);
     let saved = s.save_full_bytes(id).unwrap();
     assert_eq!((pdf::text(&saved, 1), pdf::text(&file, 1)), ("Shown".into(), "Shown".into()));
 }

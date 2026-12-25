@@ -69,6 +69,9 @@ impl Skippable for Array<'_> {
         r.forward_tag(b"[")?;
         r.enter_container()?;
 
+        // How many whole numbers in a row were skipped, up to two: with an `R` after them the last two are a reference.
+        // Trying each number for the start of one read most numbers of a long list three times.
+        let mut whole = 0_u8;
         // PdfCraft patch: leave even when an element's skip fails through `?`.
         let result = (|| loop {
             r.skip_white_spaces_and_comments();
@@ -77,8 +80,13 @@ impl Skippable for Array<'_> {
                 return Some(());
             } else if is_content_stream {
                 r.skip::<Object<'_>>(true)?;
+            } else if whole == 2 && r.forward_tag(b"R").is_some() {
+                whole = 0;
+            } else if r.skip::<i32>(false).is_some() {
+                whole = 2.min(whole + 1);
             } else {
-                r.skip::<MaybeRef<Object<'_>>>(false)?;
+                whole = 0;
+                r.skip::<Object<'_>>(false)?;
             }
         })();
         r.leave_container();
@@ -438,6 +446,72 @@ mod tests {
         let res = array_impl(b"[(Hi) /Test]trialing data").unwrap();
         assert!(matches!(res[0], Object::String(_)));
         assert!(matches!(res[1], Object::Name(_)));
+    }
+
+    /// The items of an array are told apart in one pass. It ends where trying each of them for a reference and then for
+    /// anything else does, whatever the array is made of.
+    #[test]
+    fn an_array_ends_where_reading_it_item_by_item_does() {
+        fn by_item(r: &mut Reader<'_>) -> Option<()> {
+            r.forward_tag(b"[")?;
+            loop {
+                r.skip_white_spaces_and_comments();
+                if r.forward_tag(b"]").is_some() {
+                    return Some(());
+                }
+                r.skip::<MaybeRef<Object<'_>>>(false)?;
+            }
+        }
+        const PARTS: [&str; 26] = [
+            "1",
+            "20",
+            "R",
+            "R",
+            " ",
+            " ",
+            " ",
+            "\n",
+            "0",
+            "65535",
+            "-3",
+            "+4",
+            "4.5",
+            ".5",
+            "--6",
+            "-",
+            "7-8",
+            "%c\n",
+            "/N",
+            "(s)",
+            "<41>",
+            "[2 0 R]",
+            "<</K 3 0 R>>",
+            "true",
+            "null",
+            "Rx",
+        ];
+        let mut state = 5_u64;
+        let mut below = |n: usize| {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 33) as usize % n
+        };
+        let (mut read, mut refused) = (0, 0);
+        for _ in 0..200_000 {
+            let mut text = alloc::string::String::from("[");
+            for _ in 0..below(12) {
+                text.push_str(PARTS[below(PARTS.len())]);
+                // Most writers put a space between two items.
+                if below(4) > 0 {
+                    text.push(' ');
+                }
+            }
+            text.push_str("] 9");
+            let (mut one, mut other) = (Reader::new(text.as_bytes()), Reader::new(text.as_bytes()));
+            let ends = (one.skip::<Array<'_>>(false).map(|_| one.offset), by_item(&mut other).map(|()| other.offset));
+            assert_eq!(ends.0, ends.1, "{text}");
+            if ends.0.is_some() { read += 1 } else { refused += 1 }
+        }
+        assert!(read > 20_000 && refused > 20_000, "{read} read, {refused} refused");
     }
 
     #[test]

@@ -27,8 +27,8 @@ pub mod transition;
 pub use inspect::{
     Annotation, Annotations, Attachment, AttachmentSource, DestView, DocInfo, Field, FieldKind, FontInfo, Layer, LayerItem, LayerOp, LayerRow, Link,
     LinkTarget, MAX_GROUP_DEPTH, OutlineItem, PageInfo, PageTransition, Popup, Portfolio, PortfolioView, RemoteDestination, ReviewStates,
-    TransitionStyle, Xfa, attachment_data, check_pages, fill_group_text, group_primaries, inspect, link_replies, looks_like_pdf, named_destination,
-    page_geometry, pretty_date, thread_tops,
+    TransitionStyle, Xfa, attachment_data, check_pages, count_pages, fill_group_text, group_primaries, inspect, link_replies, looks_like_pdf,
+    named_destination, page_geometry, pretty_date, thread_tops,
 };
 pub use link_area::{MAX_LINK_QUADS, MAX_URI_BASE_BYTES, link_quads, quad_contains, resolve_uri};
 pub use page_content::{PageContents, content_weight};

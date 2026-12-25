@@ -18,16 +18,19 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
-const USAGE: &str = "Usage: cargo xtask demo-pdf [--chrome <path>] [--out <file.pdf>]";
+const USAGE: &str = "Usage: cargo xtask demo-pdf [--chrome <path>] [--out <file.pdf>] [--fetch]
+Its fonts are taken from target/demo-fonts; those that aren't there are downloaded only with --fetch.";
 
 pub fn run(args: &[String]) -> Result<()> {
     let mut chrome_override = None;
     let mut out_override = None;
+    let mut fetch = false;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--chrome" => chrome_override = Some(PathBuf::from(it.next().context(USAGE)?)),
             "--out" => out_override = Some(PathBuf::from(it.next().context(USAGE)?)),
+            "--fetch" => fetch = true,
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return Ok(());
@@ -47,7 +50,7 @@ pub fn run(args: &[String]) -> Result<()> {
     // Fonts: only the pinned, openly licensed files listed in ATTRIBUTION.toml (clean-room.md and licences.md).
     let manifest = crate::assets::load(&root)?;
     let fonts = root.join("target/demo-fonts");
-    crate::assets::fetch_all(&manifest, &fonts, "font")?;
+    crate::assets::all_of_kind(&manifest, &fonts, "font", fetch, "cargo xtask demo-pdf")?;
 
     println!("demo-pdf: rendering raster");
     let png = raster::mandelbrot_png(640)?;

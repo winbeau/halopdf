@@ -21,6 +21,23 @@ fn what_is_reachable_is_what_a_full_save_keeps() {
     assert!(holds(7) && !holds(8));
 }
 
+/// A full save says what it leaves out: an object that is there and can't be read, once, however often it is
+/// referred to. Not one that the file doesn't have, nor one that nothing leads to.
+#[test]
+fn a_full_save_says_what_it_cannot_read() {
+    let list = "[4 0 R 4 0 R 9 0 R 5 0 R]";
+    let bodies =
+        ["<< /Type /Catalog /Pages 2 0 R /Held 3 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>", list, "<< /Cut (off", "(text)", "<< /Cut (off"];
+    let doc = Document::open(Arc::new(build(&bodies, ""))).unwrap();
+    let mut shown = (Vec::new(), Vec::new());
+    crate::look_through_saved(&doc, &mut |r, read| if read.is_ok() { shown.0.push(r.num) } else { shown.1.push(r.num) }).unwrap();
+    assert_eq!(shown, (vec![1, 2, 3, 5], vec![4]));
+    let mut again = (Vec::new(), Vec::new());
+    let look = &mut |r: ObjRef, read: Result<&Object, &CosError>| if read.is_ok() { again.0.push(r.num) } else { again.1.push(r.num) };
+    let written = crate::write_full_looking(&doc, &crate::SaveOptions::default(), look).unwrap();
+    assert_eq!((written, again), (crate::write_full(&doc, &crate::SaveOptions::default()).unwrap(), shown));
+}
+
 std::thread_local! {
     /// How many times `Document::scan_for` read the file on this thread.
     pub(super) static FILE_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -2130,6 +2147,27 @@ fn light_copies_of_object_stream_members_do_not_read_the_neighbour() {
         assert_eq!(*light, Lexer::new(b"<< /Member (mine) >>", 0).object().unwrap(), "from {from}");
     }
     assert!(doc.get(member).as_dict().unwrap().contains(b"PieceInfo"), "the object itself keeps it");
+}
+
+/// Looking through the pages of a book for what they list leaves nothing of the private data on them behind, and reads
+/// each page once. A page someone wanted whole stays whole, and reads the same either way.
+#[test]
+fn whole_pages_read_only_for_their_light_copies_are_not_kept() {
+    let page = "<< /Type /Page /PieceInfo << /App [1 2 3 4 5 6 7 8 9 10 11 12] >> /Tabs /S >>";
+    let bodies = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>", page, page];
+    let doc = Document::open(Arc::new(build(&bodies, ""))).unwrap();
+    let (first, second) = (ObjRef::new(3, 0), ObjRef::new(4, 0));
+    let whole = doc.get(first);
+    let kept = |r: ObjRef| doc.cache.lock().unwrap().contains_key(&r.num);
+    let before = (doc.cache.lock().unwrap().owned(), Document::loads_on_this_thread());
+    for _ in 0..3 {
+        assert_eq!(doc.get_without_piece_info(first), doc.get_without_piece_info(second));
+    }
+    assert!(kept(first) && !kept(second));
+    assert_eq!((doc.cache.lock().unwrap().owned(), Document::loads_on_this_thread()), (before.0, before.1 + 1));
+    assert!(Arc::ptr_eq(&whole, &doc.get(first)));
+    assert_eq!(whole, doc.get(second));
+    assert!(kept(second));
 }
 
 /// White space and comments around the members of a sound object stream change nothing, whether or

@@ -12,13 +12,18 @@ use std::cell::Cell;
 /// but must still catch an edit that produced something the viewer cannot display, so the
 /// caller can roll it back. Never panics: parser crashes are caught and reported.
 pub fn check_pages(bytes: Arc<Vec<u8>>, password: Option<&str>, expected: usize) -> Result<(), OpenError> {
-    let pdf = crate::backend::open(bytes, password)?;
-    let pages = catch_unwind(AssertUnwindSafe(|| pdf.pages().len()))
-        .map_err(|p| OpenError::Invalid(format!("the page tree could not be read: {}", crate::raster::panic_message(&p))))?;
+    let pages = count_pages(bytes, password)?;
     if pages != expected {
         return Err(OpenError::Invalid(format!("the edit changed the page count from {expected} to {pages}")));
     }
     Ok(())
+}
+
+/// How many pages the viewer finds in `bytes`. Never panics, as [`check_pages`].
+pub fn count_pages(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<usize, OpenError> {
+    let pdf = crate::backend::open(bytes, password)?;
+    catch_unwind(AssertUnwindSafe(|| pdf.pages().len()))
+        .map_err(|p| OpenError::Invalid(format!("the page tree could not be read: {}", crate::raster::panic_message(&p))))
 }
 
 /// The pages of a document as [`inspect`] reads them, but for their labels, which are the page numbers. Fails where

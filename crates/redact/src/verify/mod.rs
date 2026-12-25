@@ -19,8 +19,8 @@
 //!    and width model (the font's `/Widths`, else a flat guess) and fails a region when the
 //!    centre of a surviving glyph lies inside it, whatever the interpreter decided.
 //! 4. It also re-checks the non-text content under each region — on the page and in the
-//!    appearance streams of the annotations left on it: no image still carries pixels there, and
-//!    no path or shading paints there unclipped.
+//!    appearance streams of the annotations left on it: no image still carries pixels there (a JPEG
+//!    may have an even tone in the blocks at the edge), and no path or shading paints there unclipped.
 //!
 //! The proof fails closed: a survivor, but also anything it could not sweep (page content, a form
 //! or an appearance stream, XMP, or an attachment that won't decode in full or can't be opened; a

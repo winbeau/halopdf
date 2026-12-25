@@ -410,7 +410,7 @@ fn sample_fonts(manifest: &crate::assets::Manifest, dir: &Path, files: &[&str], 
     if missing.is_empty() {
         return Ok(());
     }
-    let list: String = missing.iter().map(|f| format!("  {}  {}\n", f.file, f.url)).collect();
+    let list = crate::assets::listed(&missing.iter().map(|f| crate::assets::Wanted::file(f)).collect::<Vec<_>>());
     bail!(
         "{} sample fonts are not in {}, or not as ATTRIBUTION.toml has them:\n{list}Copy them there, name their folder with --fonts, or let --fetch download them from these addresses. The other groups run without them.",
         missing.len(),

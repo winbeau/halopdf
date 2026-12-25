@@ -22,7 +22,7 @@ let layer = visible_text_layer(&placed, &plan);          // visible text: the ed
   the languages it reads, and reads `Vec<Line>` from an image. The built-in one is `PpOcr`:
   PP-OCRv6 small (PaddlePaddle, Apache-2.0) run by rten, which reads Chinese, Japanese and the
   Latin alphabet with accents and reports a confidence and a place for every character.
-  `cargo xtask models` fetches its three files; they are found via `$HALOPDF_MODELS` or `models/`
+  `cargo xtask models --fetch` downloads its three files; they are found via `$HALOPDF_MODELS` or `models/`
   beside the executable, all in one folder, and only with the SHA-256 ATTRIBUTION.toml names.
   There is also
   `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external

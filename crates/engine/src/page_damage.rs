@@ -3,13 +3,15 @@
 //! The same reading tells a save which pages it would lose ([`lost_pages`]).
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::sync::Arc;
 
-use halopdf_cos::{DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_incremental};
+use halopdf_cos::{DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_full, write_full_looking, write_own_copy};
 use halopdf_organize::{Held, held};
 use halopdf_render::{PageContents, content_weight};
 
-use crate::unread_parts::{self, PartKind, Survey, UnreadPart};
+use crate::unread_parts::{self, Findings, PartKind, Survey, UnreadPart};
+use crate::unread_rest::{self, UnreadRest};
 use crate::{Document, EditError};
 
 /// How much of a page's own content can't be read.
@@ -71,8 +73,8 @@ impl PartialEq<Unread> for MissingPages {
     }
 }
 
-/// Why a file wasn't written: it would be without pages, pictures or comments that the document's
-/// file still holds, though no one can read them. Unlike a page whose own content is damaged,
+/// Why a file wasn't written: it would be without something that the document's file still holds,
+/// though no one can read it: pages, pictures, comments, bookmarks. Unlike a page whose own content is damaged,
 /// deleting something doesn't let the rest be saved: missing pages aren't shown, and pages share
 /// their pictures. So the user is asked, and [`Session::accept_missing_pages`] says yes.
 ///
@@ -83,6 +85,8 @@ pub struct PagesMissing {
     pub source: Option<String>,
     /// What is missing and where: pages in page order, then what other pages lack.
     pub places: Vec<Unread>,
+    /// What else is missing, which no page shows as missing, in the order of [`crate::RestKind`].
+    pub rest: Vec<UnreadRest>,
     /// An ordinary save over the original file keeps them. Otherwise every save now leaves them
     /// out, and only the file as it is on disk has them.
     pub ordinary_save_keeps: bool,
@@ -96,34 +100,71 @@ impl std::fmt::Display for PagesMissing {
         let places = self.places.iter().filter_map(|place| if let Unread::Pages(pages) = place { Some(pages) } else { None });
         let places: Vec<String> = places.map(place_named).collect();
         let others: Vec<(String, &[usize])> = self.places.iter().filter_map(part_named).collect();
+        let rest: Vec<(String, &[usize])> = self.rest.iter().map(|rest| (rest.named().to_string(), rest.pages.as_slice())).collect();
         if !places.is_empty() {
             write!(f, "Some pages can't be read and aren't shown: {}. ", listed(&places, "in ", " more places"))?;
         }
-        match others.as_slice() {
-            [] => {}
-            // Everything is on one page.
-            [(_, [page]), rest @ ..] if places.is_empty() && rest.iter().all(|(_, pages)| pages == &[*page]) => {
-                write!(f, "Page {} has content that can't be read. ", page + 1)?;
-                if self.source.is_some() {
-                    return write!(f, "Leave that page out.");
-                }
-                let names: Vec<String> = others.iter().map(|(name, _)| name.clone()).collect();
-                write!(f, "Not shown: {}. ", listed(&names, "", " more"))?;
+        if let Some(page) = self.only_page() {
+            write!(f, "Page {} has content that can't be read. ", page + 1)?;
+            if self.source.is_some() {
+                return write!(f, "Leave that page out.");
             }
-            _ => {
-                let named = others.iter().map(|(name, pages)| {
-                    let numbers: Vec<String> = pages.iter().map(|page| (page + 1).to_string()).collect();
-                    format!("{name} on {} {}", if numbers.len() == 1 { "page" } else { "pages" }, listed(&numbers, "", " more"))
-                });
-                write!(f, "Some content can't be read and isn't shown: {}. ", listed(&named.collect::<Vec<_>>(), "", " more"))?;
+            let names = |found: &[(String, &[usize])]| listed(&found.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>(), "", " more");
+            if !others.is_empty() {
+                write!(f, "Not shown: {}. ", names(&others))?;
+            }
+            if !rest.is_empty() {
+                write!(f, "Not read in full: {}. ", names(&rest))?;
+            }
+        } else {
+            let named = |(name, pages): &(String, &[usize])| {
+                let numbers: Vec<String> = pages.iter().map(|page| (page + 1).to_string()).collect();
+                match numbers.len() {
+                    0 => name.clone(),
+                    n => format!("{name} on {} {}", if n == 1 { "page" } else { "pages" }, listed(&numbers, "", " more")),
+                }
+            };
+            let names = |found: &[(String, &[usize])]| listed(&found.iter().map(named).collect::<Vec<_>>(), "", " more");
+            if !others.is_empty() {
+                write!(f, "Some content can't be read and isn't shown: {}. ", names(&others))?;
+            }
+            if !rest.is_empty() {
+                write!(f, "These can't be read in full: {}. ", names(&rest))?;
             }
         }
-        let them = if places.is_empty() && others.len() < 2 { "it" } else { "them" };
+        let them = if places.is_empty() && rest.is_empty() && others.len() < 2 { "it" } else { "them" };
         write!(f, "A newly written file would not have {them}.")?;
         if self.ordinary_save_keeps && self.source.is_none() {
             write!(f, " An ordinary save over the original file still works and keeps {them}.")?;
         }
         Ok(())
+    }
+}
+
+impl PagesMissing {
+    /// The page that everything is missing from, when it is one.
+    fn only_page(&self) -> Option<usize> {
+        let places = self.places.iter().map(|place| part_named(place).map(|(_, pages)| pages));
+        let mut on = places.chain(self.rest.iter().map(|rest| Some(rest.pages.as_slice())));
+        let Some([page]) = on.next()? else { return None };
+        on.all(|pages| pages == Some(std::slice::from_ref(page))).then_some(*page)
+    }
+
+    /// Whether this can be about the PDF `bytes`: it lacks all that is told here. For telling several files of one
+    /// name apart. `None` when it can't be opened to see.
+    pub fn is_of(&self, bytes: &Arc<Vec<u8>>) -> Option<bool> {
+        let doc = crate::guard(|| crate::open_source("", bytes)).ok()?.ok()?;
+        let Some(lacks) = unread_among(&doc, Taken::Pages(None)) else { return Some(false) };
+        // Of a choice of its pages less is told than of all.
+        let within = |some: &[usize], all: &[usize]| some.iter().all(|page| all.contains(page));
+        let place = |told: &Unread| {
+            lacks.places.iter().any(|place| match (told, place) {
+                (Unread::Part(told), Unread::Part(part)) => told.kind == part.kind && within(&told.pages, &part.pages),
+                _ => told == place,
+            })
+        };
+        let rest = |told: &UnreadRest| lacks.rest.iter().any(|rest| told.kind == rest.kind && within(&told.pages, &rest.pages));
+        Some(self.places.iter().all(place) && self.rest.iter().all(rest))
     }
 }
 
@@ -174,44 +215,71 @@ fn part_named(place: &Unread) -> Option<(String, &[usize])> {
     }
 }
 
-/// What a file with `pages` of `doc` (0-based; `None` for all) would be without. Missing pages
-/// count only when `pages` are all there are: taking some of the pages is no claim to have all.
-fn unread_among(doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> (Vec<Unread>, bool) {
-    let wanted = pages.map(|pages| pages.iter().copied().collect::<std::collections::HashSet<usize>>());
-    let mut gaps = halopdf_organize::gaps(doc);
-    if !gaps.is_empty()
-        && let Some(taken) = &wanted
-        && !halopdf_organize::page_count(doc).is_ok_and(|n| (0..n).all(|page| taken.contains(&page)))
-    {
-        gaps.clear();
-    }
-    let survey = Survey::of(doc);
-    let left_out = survey.any_left_out() || gaps.iter().any(|gap| gap.left_out);
-    let on = |page: &usize| wanted.as_ref().is_none_or(|wanted| wanted.contains(page));
-    let mut found: Vec<Unread> = gaps.iter().map(|gap| Unread::Pages(MissingPages::of(gap))).collect();
-    found.extend(unread_on(&survey, on));
-    (found, left_out)
+/// What of a document goes into a file written from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Taken<'a> {
+    /// The document itself.
+    Everything,
+    /// Copies of these pages, 0-based; `None` for all of them.
+    Pages(Option<&'a [usize]>),
 }
 
-/// What `survey` found on the pages that `on` picks, other pages not named.
-fn unread_on(survey: &Survey<'_>, on: impl Fn(&usize) -> bool) -> Vec<Unread> {
-    let parts = survey.parts().into_iter().filter_map(|mut part| {
+/// What a file with `taken` of `doc` would be without; `None` when that is nothing. Missing pages, and what belongs to the
+/// whole document, count only when all its pages are taken: taking some of them is no claim to have all.
+fn unread_among(doc: &halopdf_cos::Document, taken: Taken<'_>) -> Option<PagesMissing> {
+    let wanted = match taken {
+        Taken::Pages(Some(pages)) => Some(pages.iter().copied().collect::<HashSet<usize>>()),
+        Taken::Pages(None) | Taken::Everything => None,
+    };
+    let whole = wanted.as_ref().is_none_or(|taken| halopdf_organize::page_count(doc).is_ok_and(|n| (0..n).all(|page| taken.contains(&page))));
+    let gaps = if whole { halopdf_organize::gaps(doc) } else { Vec::new() };
+    let mut places: Vec<Unread> = gaps.iter().map(|gap| Unread::Pages(MissingPages::of(gap))).collect();
+    // What a copy of ours says it lacks already.
+    let mut rest = unread_rest::noted(doc);
+    let noted = !rest.is_empty();
+    let on = |page: &usize| wanted.as_ref().is_none_or(|wanted| wanted.contains(page));
+    // Pages taken one by one, each into a file of its own, must not cost a look through the whole document each.
+    let lost = if whole || unread_rest::any_lost_on(doc, on) { unread_parts::lost(doc) } else { Vec::new() };
+    // Of a sound document nothing more is looked at.
+    if !lost.is_empty() {
+        let survey = Survey::of(doc);
+        let found = survey.findings();
+        places.extend(unread_on(found.parts, &survey.annotations, on));
+        let mut left: HashSet<u32> = lost.iter().map(|lost| lost.obj.num).collect();
+        survey.objects().for_each(|num| {
+            left.remove(&num);
+        });
+        rest.extend(found.rest);
+        rest.extend(unread_rest::told(doc, left));
+    }
+    rest = unread_rest::joined(rest.into_iter());
+    if taken != Taken::Everything {
+        rest = rest.into_iter().filter_map(|rest| rest.copied(on, whole)).collect();
+    }
+    if places.is_empty() && rest.is_empty() {
+        return None;
+    }
+    let left_out = noted || gaps.iter().any(|gap| gap.left_out) || lost.iter().any(|lost| lost.left_out);
+    Some(PagesMissing { source: None, places, rest, ordinary_save_keeps: !rewritten_in_full(doc) && !left_out })
+}
+
+/// What was found on the pages that `on` picks, other pages not named.
+fn unread_on(parts: Vec<UnreadPart>, annotations: &[LostAnnotations], on: impl Fn(&usize) -> bool) -> Vec<Unread> {
+    let parts = parts.into_iter().filter_map(|mut part| {
         part.pages.retain(&on);
         (!part.pages.is_empty()).then_some(Unread::Part(part))
     });
-    let annotations = survey.annotations.iter().filter(|lost| on(&lost.page)).map(|lost| Unread::Annotations(*lost));
+    let annotations = annotations.iter().filter(|lost| on(&lost.page)).map(|lost| Unread::Annotations(*lost));
     parts.chain(annotations).collect()
 }
 
-/// Refuses to write a file with `pages` of `doc` (0-based; `None` for all) that would be without
-/// something on them, or without pages it claims to have.
-pub(crate) fn check_whole(source: Option<&str>, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
-    let (places, left_out) = unread_among(doc, pages);
-    if places.is_empty() {
-        return Ok(());
+/// Refuses to write a file with `taken` of `doc` that would be without something of it. `source` is the name of `doc` when it
+/// is one of several files to take from.
+pub(crate) fn check_whole(source: Option<&str>, doc: &halopdf_cos::Document, taken: Taken<'_>) -> Result<(), EditError> {
+    match unread_among(doc, taken) {
+        None => Ok(()),
+        Some(missing) => Err(EditError::MissingPages(PagesMissing { source: source.map(str::to_string), ..missing })),
     }
-    let ordinary_save_keeps = !rewritten_in_full(doc) && !left_out;
-    Err(EditError::MissingPages(PagesMissing { source: source.map(str::to_string), places, ordinary_save_keeps }))
 }
 
 /// `doc` as it goes into a file of the user's, the losses told and agreed to: without the marks of
@@ -238,7 +306,7 @@ pub struct LostAnnotations {
 /// Everything a check finds ([`PageCheck::report`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DamageReport {
-    /// Pages whose own content can't be read in full, in page order.
+    /// Pages whose own content, or that of a drawing on them, can't be read in full, in page order.
     pub pages: Vec<DamagedPage>,
     /// Places where pages are missing, in page order.
     pub missing: Vec<MissingPages>,
@@ -263,14 +331,14 @@ impl DamageReport {
     /// Every page that is shown without something, in page order: [`Self::pages`], and those a part
     /// is missing from.
     pub fn incomplete(&self) -> Vec<DamagedPage> {
-        with_parts(self.pages.clone(), &self.parts)
+        with_partial(self.pages.clone(), self.parts.iter().flat_map(|part| part.pages.iter().copied()))
     }
 }
 
-/// `pages` and the ones that `parts` are missing from, in page order.
-fn with_parts(mut pages: Vec<DamagedPage>, parts: &[UnreadPart]) -> Vec<DamagedPage> {
-    let known: std::collections::HashSet<usize> = pages.iter().map(|found| found.page).collect();
-    let more: std::collections::BTreeSet<usize> = parts.iter().flat_map(|part| part.pages.iter().copied()).filter(|p| !known.contains(p)).collect();
+/// `pages` and those of `more` that aren't among them, in page order.
+fn with_partial(mut pages: Vec<DamagedPage>, more: impl IntoIterator<Item = usize>) -> Vec<DamagedPage> {
+    let known: HashSet<usize> = pages.iter().map(|found| found.page).collect();
+    let more: std::collections::BTreeSet<usize> = more.into_iter().filter(|page| !known.contains(page)).collect();
     pages.extend(more.into_iter().map(|page| DamagedPage { page, damage: PageDamage::Partial }));
     pages.sort_by_key(|found| found.page);
     pages
@@ -287,7 +355,8 @@ pub struct PageCheck {
 
 impl PageCheck {
     /// The pages with content that can't be read, in page order, the pictures, masks, patterns and
-    /// gradients they draw with included, however deep in one another. Fonts are not looked into.
+    /// gradients they draw with included, however deep in one another. Not those with a font or colours that
+    /// can't be read: everything on them is shown.
     pub fn run(&self) -> Vec<DamagedPage> {
         self.report().incomplete()
     }
@@ -296,11 +365,11 @@ impl PageCheck {
     /// a trace on any page.
     pub fn report(&self) -> DamageReport {
         let missing = halopdf_organize::gaps(&self.doc).iter().map(MissingPages::of).collect();
-        let survey = Survey::of(&self.doc);
-        let parts = survey.parts();
-        let lacking: std::collections::HashSet<usize> = parts.iter().flat_map(|part| part.pages.iter().copied()).collect();
+        let survey = Survey::with_broken(&self.doc);
+        let Findings { parts, broken, .. } = survey.findings();
+        let lacking: HashSet<usize> = parts.iter().flat_map(|part| part.pages.iter().copied()).collect();
         DamageReport {
-            pages: self.among(|_| true, &lacking),
+            pages: with_partial(self.among(|_| true, &lacking), broken),
             missing,
             annotations: survey.annotations,
             parts,
@@ -311,7 +380,7 @@ impl PageCheck {
 
     /// The pages `wanted` picks whose own content can't be read in full. Those `lacking` something
     /// they draw with are known to be shown without it, whatever the page view reads of them.
-    fn among(&self, wanted: impl Fn(usize) -> bool, lacking: &std::collections::HashSet<usize>) -> Vec<DamagedPage> {
+    fn among(&self, wanted: impl Fn(usize) -> bool, lacking: &HashSet<usize>) -> Vec<DamagedPage> {
         let pages = halopdf_model::pages(&self.doc);
         // Page by page the two readings are compared, so both have to find the same pages.
         let view = Some(&self.view).filter(|view| view.pages() == pages.len());
@@ -340,12 +409,12 @@ impl Document {
         if settings.content == halopdf_print::Content::FormFieldsOnly {
             return Vec::new();
         }
-        let printed: std::collections::HashSet<usize> = settings.pages.iter().copied().collect();
+        let printed: HashSet<usize> = settings.pages.iter().copied().collect();
         let Some(check) = self.page_check() else { return Vec::new() };
-        let mut parts = Survey::of(&check.doc).parts();
-        parts.iter_mut().for_each(|part| part.pages.retain(|page| printed.contains(page)));
-        let lacking = parts.iter().flat_map(|part| part.pages.iter().copied()).collect();
-        with_parts(check.among(|page| printed.contains(&page), &lacking), &parts)
+        let Findings { parts, broken, .. } = Survey::with_broken(&check.doc).findings();
+        let lacking: HashSet<usize> = parts.into_iter().flat_map(|part| part.pages).filter(|page| printed.contains(page)).collect();
+        let found = check.among(|page| printed.contains(&page), &lacking);
+        with_partial(found, broken.into_iter().filter(|page| printed.contains(page)).chain(lacking.iter().copied()))
     }
 }
 
@@ -357,6 +426,10 @@ fn left_out(page: &Dict) -> bool {
     page.get(LEFT_OUT) == Some(&Object::Bool(true))
 }
 
+/// Set to true in the trailer of a [`working_file`] that has something in its earlier part which the user has deleted: no
+/// file of the user's may be appended to that.
+const REWRITE: &[u8] = b"HaloPDFRewrite";
+
 fn holds_marks(doc: &halopdf_cos::Document) -> bool {
     !pages_left_out(doc).is_empty() || unread_parts::marked(doc) || halopdf_organize::gaps(doc).iter().any(|gap| gap.left_out)
 }
@@ -365,6 +438,10 @@ fn holds_marks(doc: &halopdf_cos::Document) -> bool {
 /// marks don't go into a file of the user's. A save that appends to the copy would have them in the
 /// part it was appended to, so every save of this document writes the file anew.
 pub(crate) fn keep_marks_out(doc: &mut halopdf_cos::Document) {
+    if doc.trailer().contains(REWRITE) {
+        doc.trailer_mut().remove(REWRITE);
+        doc.require_full_save_of_files();
+    }
     if holds_marks(doc) {
         doc.require_full_save();
     }
@@ -423,10 +500,26 @@ pub(crate) fn pages_left_out(doc: &halopdf_cos::Document) -> Vec<LostPage> {
     marked.map(|(page, p)| LostPage { page, obj: p.obj, loss: Loss::LeftOut }).collect()
 }
 
-/// Whether [`write_incremental`] would write `doc` out in full: it has no cross-reference chain to
+/// Whether a save writes `doc` out in full ([`halopdf_cos::write_incremental`]): it has no cross-reference chain to
 /// append to, or its old bytes may not stay in the file.
 pub(crate) fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
     doc.reconstructed() || doc.encryption_changed() || doc.full_save_required()
+}
+
+/// [`rewritten_in_full`] for a copy for the application's own use, which may still hold pages that were deleted.
+pub(crate) fn copied_in_full(doc: &halopdf_cos::Document) -> bool {
+    doc.reconstructed() || doc.encryption_changed() || doc.full_copy_required()
+}
+
+/// `doc` written anew, or `None` when that file would be without something of it, or `doc` is without something
+/// already. The writing itself tells, so for a sound document this takes no longer than writing it.
+pub(crate) fn written_whole(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Option<Vec<u8>>, EditError> {
+    if unread_parts::marked(doc) || !lost_pages(doc).is_empty() || !halopdf_organize::gaps(doc).is_empty() {
+        return Ok(None);
+    }
+    let mut whole = true;
+    let file = write_full_looking(doc, opts, &mut |_, read| whole &= read.is_ok());
+    if whole { file.map(Some).map_err(|e| EditError::Write(e.to_string())) } else { Ok(None) }
 }
 
 /// `doc` with its edits as a file for the application's own use: what the views read, what a crash
@@ -438,24 +531,25 @@ pub(crate) fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
 /// marked pages, and take out the other marks once the user has agreed to go without what they
 /// stand for.
 pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, EditError> {
-    let written = |doc: &halopdf_cos::Document| write_incremental(doc, opts).map_err(|e| EditError::Write(e.to_string()));
-    if !rewritten_in_full(doc) {
-        return written(doc);
+    let failed = |e: halopdf_cos::CosError| EditError::Write(e.to_string());
+    if !copied_in_full(doc) {
+        if !rewritten_in_full(doc) {
+            return write_own_copy(doc, opts).map_err(failed);
+        }
+        let mut noted = doc.clone();
+        noted.trailer_mut().set(REWRITE.to_vec(), Object::Bool(true));
+        return write_own_copy(&noted, opts).map_err(failed);
     }
-    let lost = lost_pages(doc);
-    let missing = halopdf_organize::gaps(doc).iter().any(|gap| !gap.left_out);
-    let mut parts = Survey::of(doc).lost();
-    parts.retain(|part| !part.left_out);
-    if lost.is_empty() && !missing && parts.is_empty() {
-        return written(doc);
+    if let Some(file) = written_whole(doc, opts)? {
+        return Ok(file);
     }
     let mut marked = doc.clone();
-    unread_parts::mark(&mut marked, &parts).map_err(|e| EditError::Write(e.to_string()))?;
-    for page in lost {
-        marked.update_dict(page.obj, |d| d.set(LEFT_OUT.to_vec(), Object::Bool(true))).map_err(|e| EditError::Write(e.to_string()))?;
+    unread_parts::mark(&mut marked).map_err(failed)?;
+    for page in lost_pages(doc) {
+        marked.update_dict(page.obj, |d| d.set(LEFT_OUT.to_vec(), Object::Bool(true))).map_err(failed)?;
     }
     halopdf_organize::mark_gaps(&mut marked)?;
-    written(&marked)
+    write_full(&marked, opts).map_err(failed)
 }
 
 /// The damage of the content of `page`. `shown` gives the [`content_weight`] the page view reads for it, if known.
