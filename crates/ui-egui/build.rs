@@ -18,8 +18,14 @@ use std::fmt::Write as _;
 
 use serde_json::Value;
 
+/// This crate's folder. Asked while the script runs: a compiled script can be a copy that another worktree made, and
+/// `env!` would name that one's folder.
+fn crate_dir() -> std::path::PathBuf {
+    std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default().into()
+}
+
 fn main() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contributors");
+    let dir = crate_dir().join("../../contributors");
     let json = read(&dir.join("contributors.json"), "the About window shows no contributors", |t| {
         serde_json::from_str::<Value>(t).map_err(|e| e.to_string())
     })
@@ -117,7 +123,7 @@ fn locales(dir: &std::path::Path) -> Result<Vec<Locale>, String> {
 fn catalog(app: &std::path::Path, code: &str) -> Result<std::path::PathBuf, String> {
     let read = |path: &std::path::Path| std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()));
     let text = read(app)?.replace("PdfCraft", "HaloPDF");
-    let own = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("i18n").join(format!("{}.tsv", code.to_ascii_lowercase()));
+    let own = crate_dir().join("i18n").join(format!("{}.tsv", code.to_ascii_lowercase()));
     let own = if own.is_file() { read(&own)? } else { String::new() };
     // A row's context and English text, which name it.
     let key = |line: &str| line.rsplit_once('\t').filter(|_| !line.starts_with('#')).map(|(key, _)| key.to_owned());
