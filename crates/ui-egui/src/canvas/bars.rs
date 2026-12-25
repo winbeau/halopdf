@@ -131,8 +131,8 @@ pub(super) fn notices(
             return Some(Notice::Close);
         }
     }
-    // How many objects can't be read says nothing once it is told what they are.
-    let named = looking || damaged.as_ref().is_some_and(|damaged| damaged.names_unread());
+    // How many objects can't be read says nothing once it is told what those are that no page shows as missing.
+    let named = looking || damaged.as_ref().is_some_and(|damaged| damaged.names_rest());
     let warning = info.warnings.iter().find(|warning| !(named && crate::i18n::counts_unread(warning)));
     // Content the file has lost is told whatever else there is to say: the bars below can't replace it.
     if let Some(damaged) = damaged.filter(|damaged| damaged.untold()) {
