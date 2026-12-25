@@ -56,6 +56,8 @@ const THREE: &[ColumnWidth] = &[ColumnWidth::fill(1.0), ColumnWidth::fill(1.0), 
 pub(crate) struct Guide {
     query: String,
     page: Selection<usize>,
+    /// The search that the page in front was last chosen for.
+    searched: String,
     /// The search and the page the body was last brought to what is found for.
     brought: Option<(String, usize)>,
 }
@@ -84,7 +86,7 @@ fn words(query: &str) -> Vec<String> {
     query.split_whitespace().map(str::to_ascii_lowercase).collect()
 }
 
-/// The pages that have every one of `words`, all of them without any.
+/// The pages that have every one of `words`, all of them without any. Those that have them in their name come first.
 fn found(words: &[String]) -> Vec<usize> {
     let has = |page: &Page| {
         let mut text = page.title.to_ascii_lowercase();
@@ -93,7 +95,10 @@ fn found(words: &[String]) -> Vec<usize> {
         }
         words.iter().all(|word| text.contains(word.as_str()))
     };
-    PAGES.iter().enumerate().filter(|(_, page)| has(page)).map(|(at, _)| at).collect()
+    let mut found: Vec<usize> = PAGES.iter().enumerate().filter(|(_, page)| has(page)).map(|(at, _)| at).collect();
+    let named = |at: &usize| PAGES.get(*at).is_some_and(|page| words.iter().all(|word| page.title.to_ascii_lowercase().contains(word.as_str())));
+    found.sort_by_key(|at| !named(at));
+    found
 }
 
 /// Stands between two lines, so that no word is found across them.
@@ -203,7 +208,7 @@ fn show_block(ui: &mut Ui, block: &Block, words: &[String], to: &mut Option<usiz
 
 impl Guide {
     fn new() -> Self {
-        Self { query: String::new(), page: Selection::single(0), brought: None }
+        Self { query: String::new(), page: Selection::single(0), searched: String::new(), brought: None }
     }
 
     /// The page in front: the one chosen, or the first found when that one isn't.
@@ -214,8 +219,15 @@ impl Guide {
 
     /// The search and the names of the pages.
     fn contents(&mut self, ui: &mut Ui) -> Option<usize> {
-        TextField::search(tl!("Search the guide"), Bind::bound(&mut self.query)).show(ui);
+        TextField::search(tl!("Search the guide"), Bind::bound(&mut self.query)).placeholder(tl!("Search the guide")).show(ui);
         let found = found(&words(&self.query));
+        if self.searched != self.query {
+            self.searched.clone_from(&self.query);
+            // Another search shows what it finds first.
+            if let Some(first) = found.first().filter(|_| !self.query.trim().is_empty()) {
+                self.page = Selection::single(*first);
+            }
+        }
         let shown = self.shown(&found);
         if let Some(shown) = shown.filter(|shown| self.page.lead != Some(*shown)) {
             self.page = Selection::single(shown);
@@ -241,13 +253,18 @@ impl Guide {
             ui,
             |ui, _| {
                 Text::new(page.title.clone()).role(TypeRole::Heading).show(ui);
-                for (at, block) in page.blocks.iter().enumerate() {
-                    let has = |line: &&Line| line.iter().any(|piece| cut(&piece.text, &words).iter().any(|(_, is_word)| *is_word));
-                    let found = bring && first.is_none() && block.lines().iter().any(has);
-                    let shown = Stack::new().id_salt(("block", at)).fill_width().show(ui, |ui, _| show_block(ui, block, &words, &mut to));
-                    if found {
-                        first = Some(shown.output.rect);
-                    }
+                let has = |line: &&Line| line.iter().any(|piece| cut(&piece.text, &words).iter().any(|(_, is_word)| *is_word));
+                let item = |block: &Block| matches!(block, Block::Item { .. });
+                // The items of a list stand closer together than the rest.
+                for (at, together) in page.blocks.chunk_by(|a, b| item(a) && item(b)).enumerate() {
+                    Stack::new().id_salt(("blocks", at)).fill_width().gap(Gap::Stack).show(ui, |ui, _| {
+                        for (at, block) in together.iter().enumerate() {
+                            let shown = Stack::new().id_salt(("block", at)).fill_width().show(ui, |ui, _| show_block(ui, block, &words, &mut to));
+                            if bring && first.is_none() && block.lines().iter().any(has) {
+                                first = Some(shown.output.rect);
+                            }
+                        }
+                    });
                 }
                 if let Some(rect) = first {
                     ui.scroll_to_rect(rect, None);
@@ -344,6 +361,7 @@ mod tests {
     fn a_search_finds_pages_by_all_its_words() {
         assert_eq!(found(&[]).len(), PAGES.len());
         assert_eq!(found(&words("骑马钉")), [9]);
+        assert_eq!(found(&words("涂黑"))[..2], [7, 0], "the page of that name before one that mentions it");
         assert_eq!(found(&words("aes-256  权限")), [7], "in small letters too");
         assert!(found(&words("没有这个词")).is_empty());
         let marked = |text, query| {
