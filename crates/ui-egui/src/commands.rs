@@ -513,11 +513,6 @@ impl HaloPdfApp {
                     self.notify_tr("Security will be removed when you save");
                 }
             }
-            link if halopdf_engine::links::for_command(link).is_some() => {
-                if let Some(l) = halopdf_engine::links::for_command(link) {
-                    self.open_url(l.url);
-                }
-            }
             "app.preferences" => self.open_preferences(),
             "protect.remove_hidden" => self.open_remove_hidden(),
             "print.dialog" => self.open_print(),
@@ -535,6 +530,7 @@ impl HaloPdfApp {
             "create.images" => self.create_from_images_dialog(),
             "create.clipboard" => self.create_from_clipboard(),
             "optimize.reduce" => self.reduce_file_size(ctx),
+            "help.guide" => self.open_guide(),
             "help.shortcuts" => self.open_shortcuts(ctx),
             "help.about" => self.open_about(halopdf_ui::patterns::form_dialogs::AboutTab::default()),
             _ => return None,

@@ -61,6 +61,7 @@ mod form_reminder;
 mod format_painter;
 mod format_room;
 mod forms;
+mod guide;
 mod home;
 mod identity;
 mod javascript;

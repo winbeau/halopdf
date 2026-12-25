@@ -1,26 +1,7 @@
-//! Where HaloPDF lives on the web. One table, so the Help menu and the About dialog agree.
+//! Which addresses a document may ask to open, on the web and beside it, and why the others are refused.
 
 use icu_properties::props::Script;
 use std::path::{Path, PathBuf};
-
-pub const GITHUB: &str = "https://github.com/winbeau/halopdf";
-
-/// A link and the registry command that opens it.
-#[derive(Clone, Copy, Debug)]
-pub struct Link {
-    pub command: &'static str,
-    pub label: &'static str,
-    pub url: &'static str,
-    /// Icon name: a name of the UI catalogue, or one of the app's own set.
-    pub icon: &'static str,
-}
-
-/// In the order they are shown.
-pub const LINKS: &[Link] = &[Link { command: "help.github", label: "HaloPDF on GitHub", url: GITHUB, icon: "code-xml" }];
-
-pub fn for_command(id: &str) -> Option<&'static Link> {
-    LINKS.iter().find(|l| l.command == id)
-}
 
 /// The kinds of address a document may ask HaloPDF to open: web pages and email. Anything
 /// else (`file:`, `javascript:`, `data:`, `smb:`, app handlers such as `ms-settings:`) is refused,
@@ -77,7 +58,7 @@ fn hides_text(c: char) -> bool {
 
 /// Check an address that came from a document (a link, a button's URI action or a script's
 /// `app.launchURL`) before HaloPDF offers to open it. Returns the address trimmed of
-/// surrounding whitespace. HaloPDF's own links (Help, About, updates) don't come through here.
+/// surrounding whitespace.
 pub fn document_url(raw: &str) -> Result<String, BlockedLink> {
     let url = raw.trim();
     if url.is_empty() {
