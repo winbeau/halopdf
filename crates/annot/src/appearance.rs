@@ -552,27 +552,26 @@ pub(crate) fn inset(d: &Dict) -> Option<[f64; 4]> {
     rd.iter().all(|x| x.is_finite() && *x > -0.001).then(|| rd.map(|x| x.max(0.0)))
 }
 
-/// The first text [`build`] would draw in the standard fonts (Helvetica, WinAnsiEncoding) that
-/// they can't, which would come out as `?`: what it is (for the message) and the character. The
-/// text of a text box, callout or Fill & Sign text (whose Thai the Thai face draws, where this
-/// build has one), a line's caption, a measurement's label, a
+/// The first text [`build`] would draw that no font here can, which would come out as `?`: what it is (for the message)
+/// and the character. The
+/// text of a text box, callout or Fill & Sign text, a line's caption, a measurement's label, a
 /// dynamic stamp's "By …" line, and a redaction mark's overlay text (drawn when it is applied). `None` when all of
 /// it can be drawn.
 pub fn undrawable_text(d: &Dict) -> Option<(&'static str, char)> {
     let text = |key: &[u8]| d.get(key).and_then(Object::as_string).map(PdfString::to_text);
     let (what, text) = match d.name(b"Subtype")? {
         // A text box draws Thai too.
-        b"FreeText" => return Some(("the comment's text", shaped_text::first_undrawable(&text(b"Contents")?)?)),
+        b"FreeText" => ("the comment's text", text(b"Contents")?),
         b"Line" if !d.contains(b"PCMeasureValue") => ("the line's caption", line_caption(d)?),
         b"Line" | b"PolyLine" | b"Polygon" => ("the measurement label", text(b"PCMeasureValue")?),
         b"Stamp" if matches!(d.get(b"PCStamp"), Some(Object::Bool(true))) || d.contains(b"PCPicture") => {
-            return Some(("the stamp's \"By\" line", shaped_text::first_undrawable(&text(b"PCByLine")?)?));
+            ("the stamp's \"By\" line", text(b"PCByLine")?)
         }
-        // Drawn in Helvetica when the redaction is applied: refused when it is marked.
+        // Drawn when the redaction is applied: refused when it is marked.
         b"Redact" => ("the redaction's overlay text", text(b"OverlayText")?),
         _ => return None,
     };
-    Some((what, first_undrawable(&text)?))
+    Some((what, shaped_text::first_undrawable(&text)?))
 }
 
 /// `/Font` resources naming `/Helv`: standard Helvetica with WinAnsiEncoding.
@@ -916,14 +915,34 @@ fn finish_appearance(context: &AppearanceContext<'_>, mut drawing: AppearanceDra
             let x = (context.rect[0] + context.rect[2] - text_width(&value, size)) * 0.5;
             let y = context.rect[3] - 12.0;
             let col = context.stroke.unwrap_or([0.0, 0.47, 0.84]);
-            out.extend(format!("{}BT /Helv {} Tf {} {} Td ", rg(col), n(size), n(x), n(y)).bytes());
-            // WinAnsi bytes (e.g. 0xB2 for "²") go into the stream as-is, not through UTF-8.
-            out.extend(literal(&win_ansi(&value)));
-            out.extend_from_slice(b" Tj ET\n");
-            drawing.resources.set(b"Font".to_vec(), helvetica_resource());
+            if first_undrawable(&value).is_none() {
+                out.extend(format!("{}BT /Helv {} Tf {} {} Td ", rg(col), n(size), n(x), n(y)).bytes());
+                // WinAnsi bytes (e.g. 0xB2 for "²") go into the stream as-is, not through UTF-8.
+                out.extend(literal(&win_ansi(&value)));
+                out.extend_from_slice(b" Tj ET\n");
+                drawing.resources.set(b"Font".to_vec(), helvetica_resource());
+            } else {
+                out.extend(rg(col).bytes());
+                drawing.resources.set(b"Font".to_vec(), label(&mut out, &value, x, y, size));
+            }
         }
     }
     Some(form(context.rect, &out, drawing.resources))
+}
+
+/// Shows the one-line label `text` from `x` on baseline `y` at `size`, in Helvetica with the faces beside it for the characters it
+/// lacks, and gives the fonts of both. What none has is written as `?`, which [`undrawable_text`] reports.
+fn label(out: &mut Vec<u8>, text: &str, x: f64, y: f64, size: f64) -> Object {
+    let face = halopdf_fonts::Std14::Helvetica;
+    let name = crate::text_style::resource_name(face);
+    let mut fonts = font_resources(face);
+    let (lines, shaped) = shaped_text::appearance_lines(&[text.to_owned()], &mut fonts);
+    out.extend(format!("BT /{name} {} Tf ", n(size)).bytes());
+    for pieces in &lines {
+        shaped.show_line(out, pieces, x, y, size, name, win_ansi, |s| face.text_width(s, size), &mut None);
+    }
+    out.extend_from_slice(b"ET\n");
+    Object::Dict(fonts)
 }
 
 /// The line width of an underline or strike-out over a quad `h` high.
@@ -1129,7 +1148,12 @@ fn draw_line(context: &AppearanceContext<'_>, drawing: &mut AppearanceDrawing) -
             return None;
         }
     }
-    if let Some((text, m)) = layout.caption {
+    if let Some((text, m)) = layout.caption.as_ref().filter(|(text, _)| first_undrawable(text).is_some()) {
+        // In the coordinates of its line, as the characters of other faces are placed one by one.
+        tail.extend(format!("q {} {} {} {} {} {} cm 0 g ", n(m[0]), n(m[1]), n(m[2]), n(m[3]), n(m[4]), n(m[5])).bytes());
+        res.set(b"Font".to_vec(), label(tail, text, 0.0, 0.0, CAPTION_SIZE));
+        tail.extend_from_slice(b"Q\n");
+    } else if let Some((text, m)) = layout.caption {
         // The caption is black, in the standard font the measurement label uses.
         tail.extend(
             format!("q 0 g BT /Helv {} Tf {} {} {} {} {} {} Tm ", n(CAPTION_SIZE), n(m[0]), n(m[1]), n(m[2]), n(m[3]), n(m[4]), n(m[5])).bytes(),

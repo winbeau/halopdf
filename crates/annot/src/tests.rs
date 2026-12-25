@@ -3751,16 +3751,44 @@ fn a_diagonal_lines_leaders_are_perpendicular_and_its_caption_turns_with_it() {
     assert!(back[0] > 0.0, "{back:?}");
 }
 
+/// The text an appearance shows, read back through its fonts, which it holds itself.
+fn shown_text(look: &halopdf_cos::Stream) -> String {
+    let mut doc = bare_doc();
+    let mut resources = look.dict.get(b"Resources").and_then(Object::as_dict).cloned().unwrap();
+    halopdf_fonts::shaped_text::store_streams(&mut doc, &mut resources);
+    let fonts = resources.get(b"Font").and_then(Object::as_dict).cloned().unwrap();
+    let (mut font, mut out) = (halopdf_fonts::pdf::Metrics::fallback(), String::new());
+    for op in halopdf_content::parse(&look.decoded().unwrap()).ops {
+        if op.is("Tf") {
+            font = halopdf_fonts::pdf::Metrics::from_dict(&doc, fonts.get(op.name(0).unwrap()).and_then(Object::as_dict).unwrap());
+        } else if op.is("Tj") {
+            out.push_str(&font.decode(&op.operands[0].as_string().unwrap().bytes));
+        }
+    }
+    out
+}
+
 #[test]
 fn a_caption_from_rich_text_and_one_the_font_cant_draw() {
     let rc = "<?xml version=\"1.0\"?><body xmlns=\"http://www.w3.org/1999/xhtml\"><p>Dim &amp; <b>5</b>0&#x20;mm &lt;x&gt;</p></body>";
     let d = table_178_line([0.0, 0.0, 100.0, 0.0], &[("Cap", Object::Bool(true)), ("RC", Object::String(PdfString::text(rc)))]);
     let s = crate::appearance::build(&bare_doc(), &d).unwrap().decoded().unwrap();
     assert!(s.windows(17).any(|w| w == b"(Dim & 50 mm <x>)"), "{}", String::from_utf8_lossy(&s));
-    let cjk = table_178_line([0.0, 0.0, 100.0, 0.0], &[("Cap", Object::Bool(true)), ("Contents", Object::String(PdfString::text("長さ")))]);
-    assert_eq!(crate::appearance::undrawable_text(&cjk), Some(("the line's caption", '長')));
+    let caption =
+        |text: &str| table_178_line([0.0, 0.0, 100.0, 0.0], &[("Cap", Object::Bool(true)), ("Contents", Object::String(PdfString::text(text)))]);
+    let lost = caption("\u{fdd0}さ");
+    assert_eq!(crate::appearance::undrawable_text(&lost), Some(("the line's caption", '\u{fdd0}')));
+    // Characters the standard fonts lack are drawn along the line from faces of their own, each once.
+    if halopdf_fonts::cjk_has('長') {
+        for (key, value) in [(&b"Contents"[..], "长度 5 米"), (b"PCMeasureValue", "面积：5 平方米")] {
+            let mut d = table_178_line([0.0, 0.0, 100.0, 100.0], &[("Cap", Object::Bool(true))]);
+            d.set(key.to_vec(), Object::String(PdfString::text(value)));
+            assert_eq!(crate::appearance::undrawable_text(&d), None);
+            assert_eq!(shown_text(&crate::appearance::build(&bare_doc(), &d).unwrap()), value);
+        }
+    }
     // A HaloPDF measurement's label is its caption: the comment text isn't drawn a second time.
-    let mut measured = cjk.clone();
+    let mut measured = lost.clone();
     measured.set(b"PCMeasureValue".to_vec(), Object::String(PdfString::text("5 mm")));
     assert_eq!(crate::appearance::undrawable_text(&measured), None);
     let content = line_drawing(&measured);
