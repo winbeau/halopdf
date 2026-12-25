@@ -9,7 +9,6 @@ use halopdf_ui::runtime::env::Label;
 use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::channel::{ChannelRow, ChannelRule, TrackRamp};
-use super::screen_pick::ScreenPickButton;
 use super::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PickedColor};
 use crate::ui::{AreaMode, ColorPickerDialog, ColorPickerDialogLayout, ColorPickerTab, ColorWarning};
 
@@ -111,11 +110,11 @@ fn start() -> PickedColor {
     PickedColor::rgb(Srgba::rgb(0.2, 0.5, 0.8))
 }
 
-/// The compact popup's picker: the default models and the screen-pick button.
+/// The compact popup's picker: the default models.
 #[story(ColorPicker<'static>, covers = [Default], drive = Drive::Never)]
 fn color_picker_compact(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let (color, color_at) = data.value_at("color", start());
-    let shown = ColorPicker::new("Foreground color", color_at.bind(color)).eyedropper(true).show(ui);
+    let shown = ColorPicker::new("Foreground color", color_at.bind(color)).show(ui);
     with_readout(data, shown)
 }
 
@@ -123,7 +122,7 @@ fn color_picker_compact(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 #[story(ColorPicker<'static>, covers = [], drive = Drive::Never)]
 fn color_picker_compact_alpha(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let (color, color_at) = data.value_at("color", start());
-    let shown = ColorPicker::new("Foreground color", color_at.bind(color)).alpha(true).eyedropper(true).show(ui);
+    let shown = ColorPicker::new("Foreground color", color_at.bind(color)).alpha(true).show(ui);
     with_readout(data, shown)
 }
 
@@ -137,8 +136,8 @@ fn color_picker_web_colors(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     with_readout(data, shown)
 }
 
-/// Photoshop's Color Picker body: HSB, RGB, Lab and the host's CMYK, the compare block with both warnings, Only Web
-/// Colors and the screen-pick button; outside a dialog the actions cell is empty.
+/// Photoshop's Color Picker body: HSB, RGB, Lab and the host's CMYK, the compare block with both warnings and Only Web
+/// Colors; outside a dialog the actions cell is empty.
 #[story(ColorPicker<'static>, covers = [], drive = Drive::Never)]
 fn color_picker_full(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let mut mode = *data.value("mode", AreaMode::default());
@@ -154,7 +153,6 @@ fn color_picker_full(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
             ColorWarning::new("Out of gamut for printing", Srgba::rgb(0.9, 0.1, 0.9)),
             ColorWarning::web_colors("Not a web color", Srgba::rgb(1.0, 0.0, 0.8)),
         ])
-        .eyedropper(true)
         .show(ui);
     with_readout(data, shown)
 }
@@ -168,16 +166,11 @@ fn color_picker_full_models(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     with_readout(data, shown)
 }
 
-/// The Color Picker dialog (`ColorPickerDialog`) behind its button: OK, Cancel and Add to Swatches stand in the
-/// picker's actions cell.
+/// The Color Picker dialog (`ColorPickerDialog`) behind its button: OK and Cancel stand in the picker's
+/// actions cell.
 #[story(ColorPicker<'static>, covers = [], drive = Drive::Never)]
 fn color_picker_dialog(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     hosted(ui, data, (), || ColorPickerDialog::foreground(Srgba::rgb(0.2, 0.5, 0.8)))
-}
-
-#[story(ScreenPickButton, covers = [Default], drive = Drive::Never)]
-fn screen_pick_button(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    ScreenPickButton::new().label("Sample color from the screen").show(ui).into()
 }
 
 #[story(TrackRamp, covers = [Default], drive = Drive::Never)]

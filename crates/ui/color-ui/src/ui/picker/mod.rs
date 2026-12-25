@@ -5,14 +5,13 @@
 pub(crate) mod channel;
 mod compact;
 mod full;
-pub(crate) mod screen_pick;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 mod value;
 
 use std::sync::Arc;
 
-use egui::{Pos2, Response, Ui};
+use egui::{Response, Ui};
 use halopdf_behavior::{EditEvent, EditEvents, GestureId, Mixed, Value};
 use halopdf_theme::{ColorModel, ModelValues, Srgba, builtin_models};
 use halopdf_ui::contract::{Bind, BindMut, BodyCx, EditResponse, Outcome, Props as _, Remember as _, ShowContainer};
@@ -62,33 +61,13 @@ impl PickedColor {
 pub enum ColorPickerLayout {
     /// The compact popup of a colour well (Photoshop's and Illustrator's Color panel in a popover): the area at plot
     /// proportions and the strip, which set the width, over the channel slider rows of one model, the opacity row, a
-    /// model switch and the hex row with the screen-pick button at its end.
+    /// model switch and the hex row.
     #[default]
     Compact,
     /// The Color Picker dialog every app's "choose a colour" modal shows (Photoshop's): the square area and the strip
     /// over Only Web Colors; beside them the compare block with its warnings column and the actions cell (the dialog's
     /// buttons), over two field groups, every model's channels at once with radios choosing what the area shows.
     Full,
-}
-
-/// The screen-pick button's press, for the host that samples the screen.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum ScreenPickGesture {
-    /// The button was clicked: the host starts sampling and answers with [`ColorPicker::sampled`].
-    Clicked,
-    /// The button is held and the pointer moved to `at`: Photoshop's press and drag.
-    #[non_exhaustive]
-    Held {
-        /// The pointer, in the picker's points.
-        at: Pos2,
-    },
-    /// The held button was released at `at`.
-    #[non_exhaustive]
-    Released {
-        /// The pointer, in the picker's points.
-        at: Pos2,
-    },
 }
 
 /// What [`ColorPicker`] reports.
@@ -101,8 +80,6 @@ pub struct ColorPickerOutput {
     /// The picker's edits of its colour in this pass, in order, each with the whole colour as its value; empty when
     /// nothing was edited. A colour bound by reference has taken them; a given one needs the host to apply them.
     pub events: EditEvents<PickedColor>,
-    /// The screen-pick button's press this pass.
-    pub screen_pick: Option<ScreenPickGesture>,
 }
 
 impl Outcome for ColorPickerOutput {
@@ -147,8 +124,6 @@ halopdf_ui::words! {
         grid_label: template "colorPicker.gridLabel" = "{label}:";
         /// The check box under the Full strip.
         only_web_colors: "colorPicker.onlyWebColors" = "Only Web Colors";
-        /// The screen-pick button's name and tooltip.
-        sample_screen: "colorPicker.sampleScreen" = "Sample color from the screen";
         /// The channel rows' group name.
         channels: "colorPicker.channels" = "Channels";
     }
@@ -178,7 +153,6 @@ struct Collected {
     edits: EditEvents<PickedColor>,
     /// Colours the compare swatch and the warning chips set.
     clicks: Vec<PickedColor>,
-    screen_pick: Option<ScreenPickGesture>,
     model_pick: Option<&'static str>,
     /// The mode the "Field shows" group picked.
     mode_pick: Option<AreaMode>,
@@ -246,9 +220,8 @@ impl Pass<'_> {
 /// - Compact: the area at plot proportions and the strip, then rows as wide as they are: the channel rows of one
 ///   model (a label that scrubs, a slider whose track shows the channel's colours, a number field), with
 ///   [`alpha`](ColorPicker::alpha) an "Opacity" row over the checkerboard, a model switch when there is more than one
-///   model, and the hex row with the screen-pick button at its end.
-/// - Full: the square area and the strip at its reading end, over Only Web Colors with the screen-pick button at the
-///   row's end. Beside them the [`CompareSwatch`](super::CompareSwatch) (new over current: the
+///   model, and the hex row.
+/// - Full: the square area and the strip at its reading end, over Only Web Colors. Beside them the [`CompareSwatch`](super::CompareSwatch) (new over current: the
 ///   [`compare`](ColorPicker::compare) colour, else the colour at the first show) with the host's
 ///   [`warnings`](ColorPicker::warnings) in its column, and the actions cell, a `FooterSlot` where a dialog that puts
 ///   its buttons in its body (`ButtonPlace::Body`) shows them; under both the two field groups: H S B, R G B, then "#"
@@ -289,12 +262,6 @@ pub struct ColorPicker<'a> {
     /// panel's Dynamic Color Sliders).
     #[prop]
     dynamic_tracks: bool,
-    /// Shows the screen-pick button.
-    #[prop]
-    eyedropper: bool,
-    /// Disables the screen-pick button while the host samples.
-    #[prop]
-    eyedropper_busy: bool,
     /// The Full layout's compare block: the colour being edited over this one, the colour the host started from; a
     /// click on it sets it again, with the model values it carries. Without it the block shows the colour at the
     /// picker's first show.
@@ -304,7 +271,7 @@ pub struct ColorPicker<'a> {
     /// Applied to every colour before it is reported, after Only Web Colors' snap.
     #[prop(func = "Fn(Srgba) -> Srgba")]
     constrain: Option<ColorConstraint<'a>>,
-    /// The host's answer to a screen or canvas pick, for this pass; a `Set` that keeps the picker's alpha.
+    /// The host's answer to a canvas pick, for this pass; a `Set` that keeps the picker's alpha.
     #[prop]
     sampled: Option<Srgba>,
     /// The Compact rows' model, held by the host; kept per picker without it.
@@ -324,8 +291,6 @@ impl<'a> ColorPicker<'a> {
             web_colors: None,
             alpha: false,
             dynamic_tracks: true,
-            eyedropper: false,
-            eyedropper_busy: false,
             compare: None,
             warnings: Vec::new(),
             constrain: None,
@@ -382,8 +347,6 @@ impl<'a> ColorPicker<'a> {
             mut web_colors,
             alpha,
             dynamic_tracks,
-            eyedropper,
-            eyedropper_busy,
             compare,
             warnings,
             constrain,
@@ -393,16 +356,7 @@ impl<'a> ColorPicker<'a> {
         let full = layout == ColorPickerLayout::Full;
         let models: Vec<&'a dyn ColorModel> = models
             .unwrap_or_else(|| builtin_models().into_iter().filter(|m| if full { m.default_on().full } else { m.default_on().compact }).collect());
-        let parts = compact::Body {
-            layout,
-            models: models.clone(),
-            warnings,
-            compare: compare.is_some(),
-            alpha,
-            dynamic_tracks,
-            eyedropper,
-            eyedropper_busy,
-        };
+        let parts = compact::Body { layout, models: models.clone(), warnings, compare: compare.is_some(), alpha, dynamic_tracks };
         let mut run = Run {
             name: Arc::from(label.as_str()),
             full,
@@ -420,8 +374,7 @@ impl<'a> ColorPicker<'a> {
             events: EditEvents::new(),
         };
         let shown = Stack::new().label(label).show(ui, |ui, body| run.show(ui, body));
-        let (events, screen_pick) = shown.inner.unwrap_or_default();
-        ColorPickerOutput { response: shown.output, events, screen_pick }
+        ColorPickerOutput { response: shown.output, events: shown.inner.unwrap_or_default() }
     }
 }
 
@@ -451,7 +404,7 @@ struct Run<'s, 'a> {
 }
 
 impl<'a> Run<'_, 'a> {
-    fn show(&mut self, ui: &mut Ui, body: &mut BodyCx<'_>) -> (EditEvents<PickedColor>, Option<ScreenPickGesture>) {
+    fn show(&mut self, ui: &mut Ui, body: &mut BodyCx<'_>) -> EditEvents<PickedColor> {
         let memo = body.memory::<Memo>().clone();
         let held_mode = self.mode.as_ref().and_then(|held| held.read(&mut *body)).and_then(|held| held.same().copied());
         let mut mode = held_mode.unwrap_or(memo.mode);
@@ -536,7 +489,7 @@ impl<'a> Run<'_, 'a> {
                 None => body.memory::<Memo>().model = Some(next),
             }
         }
-        (std::mem::take(&mut self.events), got.screen_pick)
+        std::mem::take(&mut self.events)
     }
 
     /// Lands `event`, an edit of the colour: a gesture's end takes the colour it began from, the binding takes the

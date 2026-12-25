@@ -126,7 +126,6 @@ struct FullParts {
     hex: Rect,
     hash: Rect,
     web: Rect,
-    sample: Rect,
     warnings: Vec<Rect>,
     /// The unit texts ("°", "%").
     units: Vec<Rect>,
@@ -152,7 +151,6 @@ impl FullParts {
             hex: rect("Hex color"),
             hash: *text("#").first().expect("the # before the hex field"),
             web: rect("Only Web Colors"),
-            sample: rect("Sample color from the screen"),
             warnings: tips[..warnings].iter().map(|tip| named(fixture, tip)).collect(),
             units: [text("\u{b0}"), text("%")].concat(),
         }
@@ -160,14 +158,14 @@ impl FullParts {
 
     /// Every part's rect, for the pairwise overlap check.
     fn all(&self) -> Vec<Rect> {
-        let one = [self.area, self.strip, self.block, self.hex, self.hash, self.web, self.sample];
+        let one = [self.area, self.strip, self.block, self.hex, self.hash, self.web];
         one.into_iter().chain(self.radios.iter().copied()).chain(self.fields.iter().copied()).chain(self.units.iter().copied()).collect()
     }
 }
 
 /// Every part a Full picker shows, found by role and name without requiring any: what a narrow room leaves of it.
 fn fixture_parts(fixture: &Fixture) -> Vec<Rect> {
-    let labelled = ["Saturation and brightness", "New color", "Hex color", "Only Web Colors", "Sample color from the screen"];
+    let labelled = ["Saturation and brightness", "New color", "Hex color", "Only Web Colors"];
     let named = labelled.iter().filter_map(|label| fixture.by_label(label)).map(|t| t.rect);
     let roles = [Role::SLIDER, Role::RADIO_BUTTON, Role::SPIN_BUTTON].into_iter().flat_map(|role| fixture.by_role(role)).map(|t| t.rect);
     let texts = fixture.texts().iter().filter(|run| ["#", "\u{b0}", "%"].contains(&run.text.as_str())).map(|run| run.rect);
@@ -191,7 +189,6 @@ fn full_picker(width: f32, (density, theme): (Size, &str), warnings: usize) -> F
             .models(models)
             .compare(PickedColor::rgb(Srgba::rgb(0.9, 0.2, 0.1)))
             .warnings(all.into_iter().take(warnings))
-            .eyedropper(true)
             .show(ui);
     });
     fixture.density(density).theme_id(ThemeId::parse(theme).expect("a theme id")).room(vec2(width, 700.0));
@@ -203,7 +200,7 @@ fn full_picker(width: f32, (density, theme): (Size, &str), warnings: usize) -> F
 /// stretches; the area is square with the strip beside it; the compare block's halves are one block taller than wide
 /// with its warnings column after it from its top; both field groups start under the compare block on one row; the
 /// fields of a group share x and width with their units after them; the "#" stands before the hex field in the radio
-/// column; Only Web Colors and the screen-pick button share the row under the area; and no two parts overlap.
+/// column; Only Web Colors stands under the area; and no two parts overlap.
 #[trial]
 fn the_full_picker_keeps_photoshops_arrangement_in_every_room_density_and_theme() {
     for look in LOOKS {
@@ -282,14 +279,13 @@ fn the_field_groups_stand_under_the_compare_block(look: Look, parts: &FullParts)
 }
 
 fn the_hex_field_and_the_rows_under_the_area_stand_as_in_photoshop(look: Look, parts: &FullParts) {
-    let FullParts { area, ref radios, ref fields, hex, hash, web, sample, .. } = *parts;
+    let FullParts { area, ref radios, ref fields, hex, hash, web, .. } = *parts;
     let first_left = fields.iter().map(|f| f.left()).fold(f32::MAX, f32::min);
     let first_radio = radios.iter().map(|r| r.left()).fold(f32::MAX, f32::min);
     assert!(hash.left() >= first_radio - SLACK && hash.right() <= first_left, "{look:?}: the # stands in the radio column: {hash:?}");
     assert!(hex.left() > hash.right() && hex.left() < first_left, "{look:?}: the hex field starts in the letter column: {hex:?}");
 
     assert!(web.top() >= area.bottom() && near(web.left(), area.left()), "{look:?}: Only Web Colors stands under the area at its start");
-    assert!(sample.left() > web.right() && near(sample.center().y, web.center().y), "{look:?}: the screen-pick button ends Only Web Colors' row");
 }
 
 /// The Color Picker dialog takes the picker's size, its buttons in the picker's actions cell over the second field
@@ -306,13 +302,13 @@ fn the_color_picker_dialog_stands_its_buttons_over_the_second_group_in_photoshop
         fixture.idle(6);
         let rect = |label: &str| fixture.by_label(label).unwrap_or_else(|| panic!("the dialog shows {label}")).rect;
         let dialog = fixture.by_role(Role::DIALOG).first().expect("the dialog").rect;
-        let (area, ok, cancel, add) = (rect("Saturation and brightness"), rect("OK"), rect("Cancel"), rect("Add to Swatches"));
+        let (area, ok, cancel) = (rect("Saturation and brightness"), rect("OK"), rect("Cancel"));
         let radios: Vec<Rect> = fixture.by_role(Role::RADIO_BUTTON).into_iter().map(|t| t.rect).collect();
         let fields: Vec<Rect> = fixture.by_role(Role::SPIN_BUTTON).into_iter().map(|t| t.rect).collect();
         let second = radios.iter().map(|r| r.left()).fold(f32::MIN, f32::max);
-        assert!(ok.bottom() <= cancel.top() && cancel.bottom() <= add.top(), "{look:?}: OK, Cancel, then Add to Swatches");
+        assert!(ok.bottom() <= cancel.top(), "{look:?}: OK, then Cancel");
         assert!(near(ok.left(), second), "{look:?}: the buttons start at the second group's edge: {ok:?} against {second}");
-        assert!(fields.iter().all(|f| f.top() >= add.bottom()), "{look:?}: the groups start under the buttons");
+        assert!(fields.iter().all(|f| f.top() >= cancel.bottom()), "{look:?}: the groups start under the buttons");
         assert!(ok.right() <= dialog.right() && dialog.right() - ok.right() < ok.width(), "{look:?}: no button column stands beside the body");
         let wide = dialog.width() / area.width();
         let tall = dialog.height() / area.width();
@@ -329,7 +325,7 @@ fn the_compact_picker_is_as_wide_as_its_area_and_strip_wherever_it_opens() {
         let mut fixture = Fixture::new(move |ui| {
             let mut color = PickedColor::rgb(Srgba::rgb(0.2, 0.4, 0.6));
             Row::new().fill_width().align(align).show(ui, |ui, _| {
-                let _ = ColorPopover::new("Fill", Bind::bound(&mut color)).picker(|picker| picker.eyedropper(true)).show(ui);
+                let _ = ColorPopover::new("Fill", Bind::bound(&mut color)).show(ui);
             });
         });
         fixture.room(vec2(width, 700.0));
@@ -338,9 +334,9 @@ fn the_compact_picker_is_as_wide_as_its_area_and_strip_wherever_it_opens() {
         fixture.click(&well).idle(4);
         let area = fixture.by_label("Saturation and brightness").expect("the popover's area").rect;
         let hex = fixture.by_label("Hex color").expect("the hex field").rect;
-        let sample = fixture.by_label("Sample color from the screen").expect("the screen-pick button").rect;
+        let fields = fixture.by_role(Role::SPIN_BUTTON).into_iter().map(|field| field.rect.right()).reduce(f32::max).expect("the channel rows");
         assert!(hex.left() >= area.left() - SLACK, "the hex row starts under the area");
-        (area.size(), sample.right() - area.left())
+        (area.size(), fields - area.left())
     };
     let first = span(600.0, RowAlign::Start);
     for (width, align) in [(600.0, RowAlign::End), (1200.0, RowAlign::Start), (1200.0, RowAlign::End)] {

@@ -41,20 +41,14 @@ impl<'a> Body<'a> {
     pub(super) fn full(&self, ui: &mut Ui, pass: &Pass<'a>, got: &mut Collected) {
         let words = Env::of(ui).words::<ColorPickerWords>();
         let visible: Vec<&dyn ColorModel> = self.models.iter().copied().chain([pass.mode.model()]).collect();
-        // The two halves in a grid that never stacks or squeezes, so each keeps its width in any room: the Only Web Colors
-        // row spans the area and the strip, its button under the strip's end.
+        // The two halves in a grid that never stacks or squeezes, so each keeps its width in any room.
         Grid::new(TWO_COLUMNS).fit(GridFit::Fixed).cells(CellAlign::Top).gap(Gap::Section).show(ui, |ui, _| {
             Stack::new().gap(Gap::Item).show(ui, |ui, _| {
                 self.area_and_strip(ui, pass, &visible, AreaShape::Square, got);
-                // The check box at the row's start; the rest of the row puts the screen-pick button at its end, under the
-                // strip.
-                Row::new().fill_width().show(ui, |ui, _| {
-                    let check = Checkbox::new(Bind::given(pass.web)).label(words.only_web_colors.as_str().to_owned()).show(ui);
-                    if let Some(on) = check.value() {
-                        got.web_pick = Some(*on);
-                    }
-                    Row::new().fill_width().align(RowAlign::End).show(ui, |ui, _| self.sample_button(ui, &words, got));
-                });
+                let check = Checkbox::new(Bind::given(pass.web)).label(words.only_web_colors.as_str().to_owned()).show(ui);
+                if let Some(on) = check.value() {
+                    got.web_pick = Some(*on);
+                }
             });
             self.right_half(ui, pass, &visible, &words, got);
         });

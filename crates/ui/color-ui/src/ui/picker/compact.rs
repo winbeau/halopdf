@@ -13,7 +13,6 @@ use halopdf_ui::runtime::focus::{self, FocusTarget};
 use halopdf_ui::text::{HexField, TextField};
 
 use super::channel::{ChannelRow, ChannelRule, ChannelUnit, channel_name};
-use super::screen_pick::ScreenPickButton;
 use super::{Collected, ColorPickerLayout, ColorPickerWords, Pass};
 use crate::ui::channels::WEB_LEVELS;
 use crate::ui::{AreaMode, AreaShape, ColorArea, ColorStrip, ColorWarning};
@@ -28,8 +27,6 @@ pub(super) struct Body<'a> {
     pub compare: bool,
     pub alpha: bool,
     pub dynamic_tracks: bool,
-    pub eyedropper: bool,
-    pub eyedropper_busy: bool,
 }
 
 impl<'a> Body<'a> {
@@ -42,7 +39,7 @@ impl<'a> Body<'a> {
     }
 
     /// The area at plot proportions and the strip, which set the width, over rows across it: the channel rows of one
-    /// model, the opacity row, the model switch, and the hex row with the screen-pick button at its end.
+    /// model, the opacity row, the model switch, and the hex row.
     fn compact(&self, ui: &mut Ui, pass: &Pass<'a>, got: &mut Collected) {
         let words = Env::of(ui).words::<ColorPickerWords>();
         let model = self.models.iter().copied().find(|m| Some(m.id()) == pass.model);
@@ -82,10 +79,8 @@ impl<'a> Body<'a> {
                 }
             }
         }
-        // The hex field at the row's start; the rest of the row puts the screen-pick button at its end.
         Row::new().fill_width().show(ui, |ui, _| {
             Field::new(words.hex.as_str().to_owned()).side(HexField::hash_label()).show(ui, |ui, _| self.hex_field(ui, pass, &words, None, got));
-            Row::new().fill_width().align(RowAlign::End).show(ui, |ui, _| self.sample_button(ui, &words, got));
         });
     }
 
@@ -144,15 +139,5 @@ impl<'a> Body<'a> {
             focus::request(ui.ctx(), FocusTarget::Id(edit.response.id));
         }
         got.adopt(edit, pass.shown, |v, mine| *mine = mine.with_hex(*v, &pass.rules));
-    }
-
-    /// The screen-pick button; its press is the output's `screen_pick`.
-    pub(super) fn sample_button(&self, ui: &mut Ui, words: &ColorPickerWords, got: &mut Collected) {
-        if !self.eyedropper {
-            return;
-        }
-        let label = words.sample_screen.as_str().to_owned();
-        let out = ScreenPickButton::new().label(label.clone()).tooltip(label).enabled(!self.eyedropper_busy).show(ui);
-        got.screen_pick = out.gesture;
     }
 }
