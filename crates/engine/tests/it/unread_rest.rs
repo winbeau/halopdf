@@ -250,6 +250,18 @@ fn copies_of_pages_ask_about_what_they_would_have() {
     }
 }
 
+/// Pages taken out one by one, as a book split into its pages is, are each looked through alone, not the whole book every time.
+#[test]
+fn taking_one_page_reads_only_what_it_leads_to() {
+    use halopdf_cos::Document;
+    let (s, id) = open(&Arc::new(pdf::pages(400, "")));
+    s.extract(id, &[0]).unwrap();
+    let before = Document::loads_on_this_thread();
+    s.extract(id, &[200]).unwrap();
+    let read = Document::loads_on_this_thread() - before;
+    assert!(read < 200, "{read} objects of a book of 400 pages were read again for one of them");
+}
+
 /// Everything of these can be read, or was never in the file.
 #[test]
 fn sound_documents_are_written_without_a_question() {

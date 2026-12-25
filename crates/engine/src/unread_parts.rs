@@ -58,7 +58,8 @@ pub(crate) fn marked(doc: &Document) -> bool {
     doc.root().is_some_and(|root| doc.get(root).as_dict().is_some_and(holds))
 }
 
-fn stands_in(o: &Object) -> bool {
+/// Whether `o` is what a copy of ours has in place of something it was written without.
+pub(crate) fn stands_in(o: &Object) -> bool {
     matches!(o, Object::Name(name) if name.as_slice() == STAND_IN)
 }
 

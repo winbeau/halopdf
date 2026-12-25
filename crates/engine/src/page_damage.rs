@@ -237,8 +237,9 @@ fn unread_among(doc: &halopdf_cos::Document, taken: Taken<'_>) -> Option<PagesMi
     // What a copy of ours says it lacks already.
     let mut rest = unread_rest::noted(doc);
     let noted = !rest.is_empty();
-    let lost = unread_parts::lost(doc);
     let on = |page: &usize| wanted.as_ref().is_none_or(|wanted| wanted.contains(page));
+    // Pages taken one by one, each into a file of its own, must not cost a look through the whole document each.
+    let lost = if whole || unread_rest::any_lost_on(doc, on) { unread_parts::lost(doc) } else { Vec::new() };
     // Of a sound document nothing more is looked at.
     if !lost.is_empty() {
         let survey = Survey::of(doc);

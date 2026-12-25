@@ -7,6 +7,8 @@ use std::sync::Arc;
 
 use halopdf_cos::{CosError, Dict, Document, Object};
 
+use crate::unread_parts::stands_in;
+
 /// What something that can't be read belongs to, beside what is told as a part of a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum RestKind {
@@ -159,6 +161,34 @@ pub(crate) fn of_pages(doc: &Document) -> HashSet<u32> {
     found
 }
 
+/// Whether anything that the pages `wanted` picks lead to, their content aside, can't be read or was left out.
+pub(crate) fn any_lost_on(doc: &Document, wanted: impl Fn(&usize) -> bool) -> bool {
+    let mut seen = of_pages(doc);
+    for (_, p) in halopdf_model::pages(doc).iter().enumerate().filter(|(page, _)| wanted(page)) {
+        let mut pending = page_refs(doc, p);
+        while let Some((_, num)) = pending.pop() {
+            if !seen.insert(num) {
+                continue;
+            }
+            match doc.try_get(num) {
+                Ok(o) if !stands_in(&o) => pending.extend(refs(RestKind::Page, &o, ELSEWHERE)),
+                _ => return true,
+            }
+        }
+    }
+    false
+}
+
+/// A box leads to its field, but not on to the other boxes of it, nor a page to the articles that go on elsewhere.
+const ELSEWHERE: &[&[u8]] = &[b"Kids", b"B"];
+
+/// What the page `p` refers to: what it inherits is in the one dictionary, its private data in the other.
+fn page_refs(doc: &Document, p: &halopdf_model::Page) -> Vec<(RestKind, u32)> {
+    let own = doc.get(p.obj);
+    let entries = [own.as_dict(), Some(&p.dict)].into_iter().flatten().flat_map(|dict| dict.iter());
+    entries.filter(|(key, _)| *key != b"Parent" && *key != b"B").flat_map(|(_, value)| refs(RestKind::Page, value, ELSEWHERE)).collect()
+}
+
 /// Tells what the objects `lost` of `doc`, by number, belong to: each to the first of the kinds, in the order below, that it
 /// is reached from. Of a kind there may be some that pages have and some that only the document has: those are told apart.
 pub(crate) fn told(doc: &Document, lost: HashSet<u32>) -> Vec<UnreadRest> {
@@ -228,17 +258,8 @@ impl Search<'_> {
 
     /// Looks through everything the pages lead to. `seen` are the pages themselves.
     fn pages(&mut self, mut seen: HashSet<u32>) {
-        // A box leads to its field, but not on to the other boxes of it, nor a page to the articles that go on elsewhere.
-        const ELSEWHERE: &[&[u8]] = &[b"Kids", b"B"];
         for (page, p) in halopdf_model::pages(self.doc).iter().enumerate() {
-            // What it inherits is in the one, its private data in the other.
-            let own = self.doc.get(p.obj);
-            let mut pending = Vec::new();
-            for dict in [own.as_dict(), Some(&p.dict)].into_iter().flatten() {
-                for (_, value) in dict.iter().filter(|(key, _)| *key != b"Parent" && *key != b"B") {
-                    pending.extend(refs(RestKind::Page, value, ELSEWHERE));
-                }
-            }
+            let mut pending = page_refs(self.doc, p);
             for (_, num) in &pending {
                 self.owners.entry(*num).or_default().push(Owner::Page(page));
             }
