@@ -18,6 +18,7 @@ jobs = int(sys.argv[4]) if len(sys.argv) > 4 else 2
 THREADS = max(1, int(os.environ.get("RUST_TEST_THREADS", "4")))  # quiet.py sets the total
 ALONE = "crates/ui-egui::test::it"
 TREE = snapshot.tree(repo)
+RUST_LIBS = subprocess.run(["rustc", "--print", "target-libdir"], cwd=repo, capture_output=True, text=True).stdout.strip()
 
 
 def programs():
@@ -65,6 +66,7 @@ def run(key, exe, folder, threads):
     passed = [t for t, o in state["tests"].items() if o == "ok"]
     env = dict(os.environ, CARGO_MANIFEST_DIR=folder, RUST_BACKTRACE="0", CARGO=os.path.expanduser("~/.cargo/bin/cargo"))
     env["PATH"] = os.path.dirname(os.path.dirname(exe)) + ":" + env["PATH"]
+    env["DYLD_FALLBACK_LIBRARY_PATH"] = RUST_LIBS  # the tests of a macro crate load the compiler's libraries
     skip = ["--exact", *(a for t in passed for a in ("--skip", t))] if passed else []
     began = time.time()
     with open(name + ".log", "w") as f:

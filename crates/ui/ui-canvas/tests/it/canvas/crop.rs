@@ -459,7 +459,18 @@ fn the_control_key_held_during_a_resize_turns_snapping_off() {
             s.snap_x = Some(310.0);
             s
         });
-        rig.drag(rig.at(300.0, 220.0), rig.at(307.0, 220.0), held);
+        let (from, to) = (rig.at(300.0, 220.0), rig.at(307.0, 220.0));
+        // On a Mac a press with the Control key down is a right click, so there the key goes down once the drag has begun.
+        if cfg!(target_os = "macos") {
+            rig.press(from);
+            rig.frames.hold(held);
+            rig.move_to(from.lerp(to, 0.5));
+            rig.move_to(to);
+            rig.release(to);
+            rig.frames.hold(Modifiers::NONE);
+        } else {
+            rig.drag(from, to, held);
+        }
         assert!((rig.rect().x1 - right).abs() < 1e-6, "{held:?}: {:?}", rig.rect());
     }
 }
