@@ -3,7 +3,6 @@
 
 use super::create::{finite, normalize};
 use super::lookup::{annots, change_annots};
-use super::modify::n;
 use super::{AnnotError, Dict, Document, HashSet, ObjRef, Object, PdfString};
 
 /// How the content of a page went: a point `p` of it is now at `scale * p + by`, in the page's user space.
@@ -173,8 +172,16 @@ fn default_appearance(da: &[u8], scale: f64) -> Option<Vec<u8>> {
     if !(size.is_finite() && size > 0.0) {
         return None;
     }
-    let size = n(size * scale);
+    let size = written(size * scale);
     Some(words.iter().enumerate().map(|(i, word)| if i == at { size.as_bytes() } else { word }).collect::<Vec<_>>().join(&b' '))
+}
+
+/// The size `value` as text, so exactly that what was scaled and is scaled back comes out as it was: within half a
+/// thousandth of a size with two decimals it is that one.
+fn written(value: f64) -> String {
+    let plain = (value * 100.0).round() / 100.0;
+    let text = format!("{:.5}", if (value - plain).abs() < 5e-4 { plain } else { value });
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 /// The CSS `style` with every length in points `scale` times as long.
@@ -188,7 +195,7 @@ fn points_in(style: &str, scale: f64) -> String {
         let ends = !after.bytes().nth(2).is_some_and(|b| b.is_ascii_alphanumeric());
         out.push_str(text);
         match number.parse::<f64>() {
-            Ok(value) if ends => out.push_str(&n(value * scale)),
+            Ok(value) if ends => out.push_str(&written(value * scale)),
             _ => out.push_str(number),
         }
         out.push_str("pt");
@@ -226,9 +233,11 @@ mod tests {
         let rich = "<body style=\"font-size:12pt\"><p>Set in 12pt &lt; 3pt</p></body>";
         assert_eq!(rich_text(rich, 0.5), "<body style=\"font-size:6pt\"><p>Set in 12pt &lt; 3pt</p></body>");
         // There and back again.
-        for scale in [0.913_4, 0.5, 0.777_7] {
-            let small = da("0 g /Helv 11.5 Tf", scale).unwrap();
-            assert_eq!(da(&small, 1.0 / scale).as_deref(), Some("0 g /Helv 11.5 Tf"), "{small}");
+        for scale in [0.913_4, 0.5, 0.777_7, 0.94] {
+            for size in ["0 g /Helv 11.5 Tf", "0 g /Helv 7.25 Tf", "0 g /Helv 120 Tf"] {
+                let small = da(size, scale).unwrap();
+                assert_eq!(da(&small, 1.0 / scale).as_deref(), Some(size), "{small}");
+            }
             assert_eq!(rich_text(&rich_text(rich, scale), 1.0 / scale), rich);
         }
     }

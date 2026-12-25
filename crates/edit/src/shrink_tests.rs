@@ -91,8 +91,11 @@ fn annotations_go_with_the_content_a_header_shrinks_and_come_back_with_it() {
         for (num, key) in [(101, b"RD".as_slice()), (102, b"Border")] {
             assert_near("lengths", &numbers(doc, num, key), &numbers(&before, num, key).iter().map(|v| v * scale).collect::<Vec<_>>());
         }
-        assert_eq!(string(doc, 104, b"DA"), format!("/Helv {} Tf 0 g", n(12.0 * scale)));
-        assert_eq!(string(doc, 107, b"RC"), format!("<p style=\"font-size:{}pt\">at 10pt</p>", n(10.0 * scale)));
+        let size = |text: String, before: &str, after: &str| -> f64 {
+            text.strip_prefix(before).and_then(|text| text.strip_suffix(after)).unwrap_or_else(|| panic!("{text}")).parse().unwrap()
+        };
+        assert!((size(string(doc, 104, b"DA"), "/Helv ", " Tf 0 g") - 12.0 * scale).abs() < 1e-3);
+        assert!((size(string(doc, 107, b"RC"), "<p style=\"font-size:", "pt\">at 10pt</p>") - 10.0 * scale).abs() < 1e-3);
         // An icon and a window are as large as before, where the corner of their place went.
         for num in [105, 106] {
             let ([x0, _, _, y1], now) = (<[f64; 4]>::try_from(numbers(&before, num, b"Rect")).unwrap(), numbers(doc, num, b"Rect"));
@@ -200,6 +203,6 @@ fn what_is_measured_stays_the_same() {
     };
     assert_near("before", &read(&doc), &[2.0, 6.0, 8.0]);
     add_header_footer(&mut doc, &[0], &shrinking("Top", ""), false, &cx()).unwrap();
-    assert!((numbers(&doc, 100, b"L")[2] - 300.0).abs() > 1.0, "it went along");
+    assert!((numbers(&doc, 100, b"L")[0] - 100.0).abs() > 1.0, "it went along");
     assert_near("shrunk", &read(&doc), &[2.0, 6.0, 8.0]);
 }
