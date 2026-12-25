@@ -33,7 +33,7 @@ use halopdf_desktop::open::FileIntake;
 use halopdf_desktop::watch::FileWatch;
 use halopdf_engine::office::{OfficeProblem, Program, Step};
 use halopdf_engine::print::spool::Printer;
-use halopdf_host::{FileError, Files, PickId, PickKind, PickRequest, Picked, WriteIntent};
+use halopdf_host::{FileError, Files, PickId, PickKind, PickRequest, Picked};
 use halopdf_host::{Host, Wake};
 use halopdf_ui_egui::i18n::Lang;
 use halopdf_ui_egui::{APP_INFO, AppServices, HaloPdfApp};
@@ -103,8 +103,8 @@ impl Files for WalkFiles {
         std::fs::read(path).map_err(FileError::from)
     }
 
-    fn write(&self, path: &Path, bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
-        std::fs::write(path, bytes).map(|()| false).map_err(FileError::from)
+    fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
+        std::fs::write(path, bytes).map_err(FileError::from)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -117,14 +117,6 @@ impl Files for WalkFiles {
 
     fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
         self.ask(&request, Some(bytes))
-    }
-
-    fn can_pick(&self) -> bool {
-        true
-    }
-
-    fn browser_saves(&self) -> bool {
-        false
     }
 }
 

@@ -7,7 +7,7 @@ use crate::runtime::egui::viewports;
 use crate::runtime::frame::PerViewport;
 use egui::{Context, ViewportId};
 #[cfg(feature = "testing")]
-use halopdf_host::target::{Caps, Runtime};
+use halopdf_host::target::Caps;
 use halopdf_host::target::{EdgeInsets, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind, WindowState};
 use std::sync::Arc;
 
@@ -40,11 +40,9 @@ pub(crate) fn set_os(ctx: &Context, os: Os) {
         let root_chrome = shared.root_frame.as_ref().map(chrome_of);
         let shell = shared.shell.get_or_insert_with(ShellInfo::default);
         shell.os = os;
-        if shell.runtime == Runtime::Native {
-            shell.caps = Caps::native(os);
-            if let Some(chrome) = root_chrome {
-                std::sync::Arc::make_mut(&mut shell.window).chrome = chrome;
-            }
+        shell.caps = Caps::native(os);
+        if let Some(chrome) = root_chrome {
+            std::sync::Arc::make_mut(&mut shell.window).chrome = chrome;
         }
     });
 }

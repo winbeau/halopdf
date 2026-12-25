@@ -1389,8 +1389,8 @@ fn save_editable(app: &mut HaloPdfApp, bytes: Arc<Vec<u8>>, name: String, doc: O
 fn write_editable(app: &mut HaloPdfApp, target: &std::path::Path, bytes: Arc<Vec<u8>>) {
     with_state(app, |v, _| v.phase = Phase::Saving);
     // PLAN: assumed `HaloPdfApp::host: Arc<Host>` (pdf-hub-w1).
-    match app.host.files().write(target, &bytes, halopdf_host::WriteIntent::SaveAs) {
-        Ok(_) => {
+    match app.host.files().write(target, &bytes) {
+        Ok(()) => {
             with_state(app, |v, _| v.finish());
             app.notify(crate::i18n::fmt(tl!("Wrote {name}"), &[("name", &target.to_string_lossy())]));
         }

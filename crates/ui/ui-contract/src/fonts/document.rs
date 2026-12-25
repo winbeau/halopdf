@@ -266,7 +266,7 @@ fn begin_pass(ctx: &Context) {
         registry.frame = now;
         registry.queue.as_ref().filter(|queue| queue.lanes == 0).map(|queue| Arc::clone(&queue.queue))
     });
-    // Without lanes (wasm32) one load runs per pass, here.
+    // Without lanes one load runs per pass, here.
     if let Some(queue) = inline {
         queue.run_inline(1);
     }

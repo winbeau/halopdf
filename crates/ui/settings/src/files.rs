@@ -1,5 +1,5 @@
 //! [`SettingsFiles`]: the file access a [`SettingsStore`](crate::SettingsStore) goes through, so an
-//! app can route its settings elsewhere (PhotoCraft's `Services` file closures, browser storage).
+//! app can route its settings elsewhere (PhotoCraft's `Services` file closures).
 
 use std::any::Any;
 use std::io;
@@ -22,7 +22,7 @@ pub trait SettingsFiles: Send + Sync {
     /// Writes the backup beside `path` ([`write_backup`](crate::recovery::write_backup)'s rules).
     fn write_backup(&self, path: &Path, text: &str) -> io::Result<()>;
     /// Makes sure the folder exists before the store checks it. Files that have no folders
-    /// (browser storage) keep the default, which does nothing.
+    /// keep the default, which does nothing.
     fn create_dir(&self, dir: &Path) -> io::Result<()> {
         let _ = dir;
         Ok(())

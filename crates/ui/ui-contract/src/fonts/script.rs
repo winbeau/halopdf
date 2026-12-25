@@ -1,4 +1,4 @@
-//! The one table from a character to the ISO 15924 script of the face that draws it, for the served faces and the
+//! The one table from a character to the ISO 15924 script of the face that draws it, for the
 //! on-demand faces.
 
 /// The script of emoji presented as pictures.
@@ -154,19 +154,6 @@ pub(crate) fn script_of(c: char) -> Option<&'static str> {
         SYMBOLS if find(EMOJI_PRESENTATION, c, |r| *r).is_some() => EMOJI,
         EMOJI if find(TEXT_PRESENTATION, c, |r| *r).is_some() => SYMBOLS,
         script => script,
-    })
-}
-
-/// `script_of` the cluster's first character, with an emoji or text variation selector
-/// (U+FE0F, U+FE0E) choosing between [`EMOJI`] and [`SYMBOLS`].
-pub(crate) fn script_of_cluster(cluster: &str) -> Option<&'static str> {
-    let script = script_of(cluster.chars().next()?)?;
-    Some(if cluster.contains('\u{FE0F}') {
-        EMOJI
-    } else if script == EMOJI && cluster.contains('\u{FE0E}') {
-        SYMBOLS
-    } else {
-        script
     })
 }
 

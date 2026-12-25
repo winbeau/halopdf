@@ -124,7 +124,7 @@ impl HaloPdfApp {
         }
         if let Some(Outcome::Summary { html, .. }) = shown.outcome {
             let request = PickRequest::save("shortcuts.summary").file_name(format!("{}.html", tl!("Keyboard shortcuts"))).filter("HTML", &["html"]);
-            super::save_text(self, request, html, tl!("Saved the summary of shortcuts."), tl!("Downloaded the summary of shortcuts."));
+            super::save_text(self, request, html, tl!("Saved the summary of shortcuts."));
         }
     }
 }

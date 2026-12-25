@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use halopdf_docpath::names::{CopyNumbering, safe_file_stem, unique_file_name};
 use halopdf_engine::{EditError, SourceKind};
-use halopdf_host::WriteIntent;
 
 use crate::HaloPdfApp;
 use crate::dialogs::missing_pages::Purpose;
@@ -64,8 +63,8 @@ impl HaloPdfApp {
             });
             used.insert(filename.to_lowercase());
             let path = dir.join(&filename);
-            match self.host.files().write(&path, &pdf, WriteIntent::SaveAs) {
-                Ok(_) => made += 1,
+            match self.host.files().write(&path, &pdf) {
+                Ok(()) => made += 1,
                 Err(error) => refused.push(format!("{filename} ({error})")),
             }
         }

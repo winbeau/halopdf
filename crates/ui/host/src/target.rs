@@ -1,6 +1,6 @@
 //! The target platform, egui-free so layers below the UI read it.
 
-/// The operating system of the host, also in a browser: shortcut labels in a browser on a Mac read "Mac".
+/// The operating system of the host.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
@@ -15,8 +15,7 @@ pub enum Os {
 }
 
 impl Os {
-    /// The system this build runs on. Web builds count as Linux; with the `ui` feature,
-    /// [`Os::of_egui`] gives the browser's operating system.
+    /// The system this build runs on.
     pub const fn current() -> Os {
         if cfg!(target_os = "macos") {
             Os::Mac
@@ -41,24 +40,6 @@ impl Os {
             OperatingSystem::Windows => Os::Windows,
             OperatingSystem::Nix | OperatingSystem::Android | OperatingSystem::Unknown => Os::Linux,
         }
-    }
-}
-
-/// What runs the app: a native process or a browser.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Runtime {
-    /// A native process.
-    #[default]
-    Native,
-    /// A browser (wasm).
-    Web,
-}
-
-impl Runtime {
-    /// The runtime this build runs in.
-    pub const fn current() -> Runtime {
-        if cfg!(target_arch = "wasm32") { Runtime::Web } else { Runtime::Native }
     }
 }
 
@@ -140,14 +121,8 @@ bitflags::bitflags! {
         const VIEWPORTS = 1;
         /// Window commands (move, resize, minimize, maximize).
         const WINDOW_COMMANDS = 1 << 1;
-        /// A file system.
-        const FILE_SYSTEM = 1 << 2;
-        /// Threads.
-        const THREADS = 1 << 3;
         /// Screen capture.
         const SCREEN_CAPTURE = 1 << 4;
-        /// The app sets the system cursor.
-        const SYSTEM_CURSOR = 1 << 5;
         /// A native menu bar.
         const NATIVE_MENU_BAR = 1 << 6;
         /// The OS resizes undecorated windows from their edges.
@@ -161,7 +136,7 @@ bitflags::bitflags! {
 impl Caps {
     /// The capabilities of a native desktop build on `os`.
     pub const fn native(os: Os) -> Caps {
-        let base = Caps::VIEWPORTS.union(Caps::WINDOW_COMMANDS).union(Caps::FILE_SYSTEM).union(Caps::THREADS).union(Caps::SYSTEM_CURSOR);
+        let base = Caps::VIEWPORTS.union(Caps::WINDOW_COMMANDS);
         match os {
             // AppKit moves a window smoothly; a window the app moves by its position jitters there.
             Os::Mac => base.union(Caps::NATIVE_MENU_BAR).union(Caps::SCREEN_CAPTURE).union(Caps::OS_MOVES_TRACKED),
@@ -169,11 +144,6 @@ impl Caps {
             // X11 captures with `GetImage`, Wayland picks through the Screenshot portal.
             Os::Linux => base.union(Caps::SCREEN_CAPTURE),
         }
-    }
-
-    /// The capabilities of a browser build.
-    pub const fn web() -> Caps {
-        Caps::SYSTEM_CURSOR
     }
 }
 
@@ -275,10 +245,8 @@ impl WindowInfo {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ShellInfo {
-    /// The host OS, also in a browser.
+    /// The host OS.
     pub os: Os,
-    /// Native or web.
-    pub runtime: Runtime,
     /// The windowing backend.
     pub backend: Backend,
     /// The desktop.
@@ -297,48 +265,36 @@ impl ShellInfo {
         MenuPlacement::of(self.caps, self.window.chrome)
     }
 
-    /// Whether the platform reports where its windows are on the desktop and moves them there: a native build, except
+    /// Whether the platform reports where its windows are on the desktop and moves them there: everywhere except
     /// on Wayland, whose compositor keeps window positions to itself.
     pub fn window_positions(&self) -> bool {
-        self.runtime == Runtime::Native && self.backend != Backend::Wayland
+        self.backend != Backend::Wayland
     }
 
     /// Whether a window at `native_scale` device pixels per point shows an image the app hands it as the system cursor
-    /// at its true size: a native build, except on Wayland off scale 1, where some compositors ignore the viewport
+    /// at its true size: everywhere except on Wayland off scale 1, where some compositors ignore the viewport
     /// winit sizes cursor surfaces with (Hyprland 0.56, Mutter before GNOME 48) and show the image one pixel per point,
     /// too large and off the pointer.
     pub fn cursor_images(&self, native_scale: f32) -> bool {
-        self.runtime == Runtime::Native && (self.backend != Backend::Wayland || native_scale == 1.0)
+        self.backend != Backend::Wayland || native_scale == 1.0
     }
 
-    /// The shell of the running build: the OS, runtime and capabilities this binary has.
+    /// The shell of the running build: the OS and capabilities this binary has.
     pub fn current() -> ShellInfo {
         let os = Os::current();
-        let runtime = Runtime::current();
-        let caps = match runtime {
-            Runtime::Native => Caps::native(os),
-            Runtime::Web => Caps::web(),
-        };
         ShellInfo {
             os,
-            runtime,
             backend: Backend::default(),
             desktop: DesktopKind::default(),
-            caps,
+            caps: Caps::native(os),
             double_click: DoubleClick::default(),
             window: std::sync::Arc::new(WindowInfo::new(WindowKind::Main)),
         }
     }
 
-    /// Sets the capabilities, for a native build run as web in tests. The menu placement follows them.
+    /// Sets the capabilities, for a test of a host that lacks some. The menu placement follows them.
     pub fn caps(mut self, caps: Caps) -> Self {
         self.caps = caps;
-        self
-    }
-
-    /// Sets the runtime.
-    pub fn runtime(mut self, runtime: Runtime) -> Self {
-        self.runtime = runtime;
         self
     }
 

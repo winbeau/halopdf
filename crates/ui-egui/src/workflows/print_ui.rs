@@ -580,8 +580,8 @@ impl HaloPdfApp {
                         }
                         return;
                     }
-                    Some(path) => match app.host.files().write(&path, &bytes, halopdf_host::WriteIntent::SaveAs) {
-                        Ok(_) => {
+                    Some(path) => match app.host.files().write(&path, &bytes) {
+                        Ok(()) => {
                             app.notify_fmt("Saved the print-ready PDF to {path}", &[("path", &path.display().to_string())]);
                             Ok(())
                         }

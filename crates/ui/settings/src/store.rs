@@ -87,7 +87,7 @@ impl<T> OpenOptions<T> {
         self
     }
 
-    /// Routes the store's file access through `files` (an app's own I/O, browser storage).
+    /// Routes the store's file access through `files` (an app's own I/O).
     pub fn files(mut self, files: Arc<dyn SettingsFiles>) -> Self {
         self.files = files;
         self

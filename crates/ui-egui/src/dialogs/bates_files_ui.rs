@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use halopdf_engine::{BATES_MAX_BYTES, BATES_MAX_FILES, BatesError, BatesFormat, EditError, PagesMissing, Session};
-use halopdf_host::{PickRequest, WriteIntent};
+use halopdf_host::PickRequest;
 use halopdf_render::OpenError;
 use halopdf_ui::contract::Bind;
 use halopdf_ui::dialog::dialog_id;
@@ -232,7 +232,7 @@ impl HaloPdfApp {
             }
         };
         for (done, file) in numbered.iter().enumerate() {
-            if let Err(e) = self.host.files().write(&file.target, &file.bytes, WriteIntent::SaveAs) {
+            if let Err(e) = self.host.files().write(&file.target, &file.bytes) {
                 let (n, total) = (done.to_string(), numbered.len().to_string());
                 let args = [("n", n.as_str()), ("total", total.as_str()), ("name", &name_of(&file.target)), ("e", &e.to_string())];
                 self.notify_fmt("Wrote {n} of {total} numbered copies; couldn't write {name}: {e}", &args);
@@ -313,7 +313,7 @@ impl HaloPdfApp {
             crate::i18n::fmt(tl!("the files come to more than {n} MB at {name}"), &[("n", &mb), ("name", &name)])
         };
         // A file on this machine's disk is measured before it is read, so an oversized one is
-        // never loaded. A host with no such disk (the browser) is checked on the bytes it gives.
+        // never loaded.
         if size_on_disk(source).is_some_and(|len| within(*read, len, max_bytes).is_none()) {
             return Err(too_big());
         }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use halopdf_docpath::names::{is_plain_file_name, safe_file_stem};
 use halopdf_engine::{DocId, Edit, EditError, SplitBy};
-use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_host::{PickRequest, Picked};
 use halopdf_ui::contract::OsFile;
 
 use super::left_signatures;
@@ -651,7 +651,7 @@ impl HaloPdfApp {
             let write = move |app: &mut Self, ctx: &egui::Context, picked: Picked| {
                 let Some(dir) = picked.first_path() else { return };
                 for (name, bytes) in &named {
-                    if let Err(e) = app.host.files().write(&dir.join(name), bytes, WriteIntent::SaveAs) {
+                    if let Err(e) = app.host.files().write(&dir.join(name), bytes) {
                         app.notify_fmt("Couldn't write {name}: {e}", &[("name", name), ("e", &e.to_string())]);
                         return;
                     }
@@ -948,8 +948,8 @@ impl HaloPdfApp {
         }
         self.pick_file(request, None, move |app, _, picked| {
             let Some(path) = picked.first_path() else { return };
-            match app.host.files().write(&path, &bytes, WriteIntent::SaveAs) {
-                Ok(_) => app.notify_fmt("Exported to {path}", &[("path", &path.display().to_string())]),
+            match app.host.files().write(&path, &bytes) {
+                Ok(()) => app.notify_fmt("Exported to {path}", &[("path", &path.display().to_string())]),
                 Err(e) => app.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]),
             }
         });
@@ -979,9 +979,9 @@ impl HaloPdfApp {
         let request = PickRequest::save("export.data").title(tl!("Save the spreadsheet")).filter("CSV", &["csv"]).file_name("report.csv");
         self.pick_file(request, None, move |app, _, picked| {
             let Some(path) = picked.first_path() else { return };
-            match app.host.files().write(&path, csv.as_bytes(), WriteIntent::SaveAs) {
-                Ok(_) if count == 1 => app.notify_fmt("Merged 1 file into {path}", &[("path", &path.display().to_string())]),
-                Ok(_) => app.notify_fmt("Merged {n} files into {path}", &[("n", &count.to_string()), ("path", &path.display().to_string())]),
+            match app.host.files().write(&path, csv.as_bytes()) {
+                Ok(()) if count == 1 => app.notify_fmt("Merged 1 file into {path}", &[("path", &path.display().to_string())]),
+                Ok(()) => app.notify_fmt("Merged {n} files into {path}", &[("n", &count.to_string()), ("path", &path.display().to_string())]),
                 Err(e) => app.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]),
             }
         });
@@ -1016,8 +1016,8 @@ impl HaloPdfApp {
             let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
             let format = halopdf_engine::DataFormat::from_extension(&ext).unwrap_or(halopdf_engine::DataFormat::Xfdf);
             match app.session.export_data(id, format, comments, fields) {
-                Ok(bytes) => match app.host.files().write(&path, &bytes, WriteIntent::SaveAs) {
-                    Ok(_) => app.notify_fmt("Exported to {path}", &[("path", &path.display().to_string())]),
+                Ok(bytes) => match app.host.files().write(&path, &bytes) {
+                    Ok(()) => app.notify_fmt("Exported to {path}", &[("path", &path.display().to_string())]),
                     Err(e) => app.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]),
                 },
                 Err(e) => app.notify_error(e),

@@ -1,14 +1,13 @@
 //! Building the chains: for each family, which faces come in which order.
 
 use egui::{FontData, FontDefinitions, FontFamily};
-use halopdf_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE, ServedFace};
+use halopdf_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE};
 use halopdf_i18n::Han;
 use halopdf_theme::InterfaceFont;
 
 use super::{CjkRows, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 use crate::fonts::defaults::SUITE_FACES;
 use crate::fonts::faces::{FaceList, baseline_fallback};
-use crate::fonts::script::EMOJI;
 use crate::fonts::system::ui_face::{SYSTEM_UI_REGULAR, SYSTEM_UI_SEMIBOLD, SystemUiFace};
 use crate::fonts::{FontRef, set_weight};
 
@@ -21,12 +20,6 @@ pub(in crate::fonts) const EM_SQUARE_SCRIPTS: &[&str] = &["Hani", "Hira", "Kana"
 
 /// craft-fonts' interface face for Japanese; its manifest also lists serif Japanese faces.
 const DEFAULT_PREFER: &[(&str, &str)] = &[("Jpan", "BIZ UDPGothic")];
-
-/// A served face as the stack orders it, without bytes.
-pub(super) fn without_bytes(face: &ServedFace) -> EmbeddedFace {
-    // A served face carries no role: a web build that serves its faces keeps egui's Hack first in Monospace.
-    EmbeddedFace { family: face.family, style: face.style, scripts: face.scripts, index: face.index, bytes: &[], role: None }
-}
 
 /// Whether a face tagged `tags` draws `script`; the union tags cover their parts.
 pub(in crate::fonts) fn covers(tags: &[&str], script: &str) -> bool {
@@ -129,8 +122,6 @@ fn region_rank(face: Option<Han>, wanted: Option<Han>) -> u8 {
 struct Face {
     name: String,
     data: FontData,
-    /// The served face this stands for; `data` is empty until it is fetched.
-    served: Option<ServedFace>,
     /// The system face's slot, whose data the stack adds when the face resolves.
     system_ui: bool,
 }
@@ -140,13 +131,11 @@ struct Chain {
     configured: Vec<Face>,
     /// Faces asked after the system fonts.
     after: Vec<Face>,
-    /// Names of the served faces the UI language needs in this family.
-    ui_downloads: Vec<String>,
 }
 
 impl Face {
     fn new(name: &str, data: FontData) -> Self {
-        Self { name: name.to_owned(), data, served: None, system_ui: false }
+        Self { name: name.to_owned(), data, system_ui: false }
     }
 
     /// Set a variable face to `weight`. A face that isn't at regular weight gets its own name, so
@@ -169,12 +158,8 @@ impl UiFonts<'_> {
             system_provider: self.system_provider.clone(),
             ui_language: self.ui_language.clone(),
             weights: Vec::new(),
-            served: Vec::new(),
-            ui_downloads: Vec::new(),
-            cjk_rows: self.cjk_rows,
             cjk_faces: Vec::new(),
             system_ui_pending: false,
-            fetcher: self.fetcher.clone(),
         };
         let defaults = crate::fonts::deflated_default_definitions();
         let cjk_names: Vec<String> = match self.cjk_rows {
@@ -206,11 +191,6 @@ impl UiFonts<'_> {
             );
             let mut configured: Vec<String> = chain.configured.into_iter().map(|face| stack.add_configured(face.weighted(family.weight))).collect();
             let mut tail: Vec<String> = chain.after.into_iter().map(|face| stack.add_after(face.weighted(family.weight))).collect();
-            for face in chain.ui_downloads {
-                if !stack.ui_downloads.contains(&face) {
-                    stack.ui_downloads.push(face);
-                }
-            }
             dedup(&mut configured);
             tail.retain(|name| !configured.contains(name));
             dedup(&mut tail);
@@ -295,14 +275,6 @@ impl UiFonts<'_> {
         let main_needs_lead = ui_scripts.first().is_some_and(|main| !covered(main) && !EM_SQUARE_SCRIPTS.contains(&main.as_str()));
         let language_first = !family.monospaced && main_needs_lead;
         let craft = |indices: Vec<usize>| indices.into_iter().map(|i| self.craft_face(i)).collect::<Vec<_>>();
-        // The best face for each of the UI language's scripts, the ones a web build fetches first.
-        let ui_downloads = ui_scripts
-            .iter()
-            .filter(|s| !covered(s))
-            .filter_map(|s| self.candidates(s, ui_han, weight).first().map(|i| self.craft_face(*i)))
-            .filter(|face| face.served.is_some())
-            .map(|face| face.name)
-            .collect();
         base.splice(0..0, self.system_ui_slot(&family.family));
 
         // The craft-fonts faces of the family's role lead it when the build embeds them (the monospace face ahead of
@@ -339,14 +311,9 @@ impl UiFonts<'_> {
         }
         let emoji = |name: &str, data: &Option<FontData>| Some(Face::new(name, data.clone()?));
         after.extend(emoji("emoji-color", &self.emoji.color));
-        after.extend(emoji("emoji-web", &self.emoji.web));
-        after.extend(self.emoji.served.map(|face| {
-            let face = ServedFace { scripts: &[EMOJI], ..face };
-            Face { served: Some(face), ..Face::new(&face.name(), FontData::from_static(&[])) }
-        }));
         after.extend(emoji("emoji-monochrome", &self.emoji.monochrome));
         after.extend(egui_tail);
-        Chain { configured, after, ui_downloads }
+        Chain { configured, after }
     }
 
     /// With [`InterfaceFont::System`], the system face's slot ahead of the app's faces in the
@@ -407,12 +374,7 @@ impl UiFonts<'_> {
 
     fn craft_face(&self, index: usize) -> Face {
         let face = self.craft_faces.get(index);
-        Face {
-            name: face.map(EmbeddedFace::name).unwrap_or_default(),
-            data: face.map_or_else(|| FontData::from_static(&[]), data),
-            served: self.served.get(index).copied().flatten(),
-            system_ui: false,
-        }
+        Face { name: face.map(EmbeddedFace::name).unwrap_or_default(), data: face.map_or_else(|| FontData::from_static(&[]), data), system_ui: false }
     }
 
     fn app_covers(&self, script: &str) -> bool {
@@ -434,22 +396,13 @@ impl UiFonts<'_> {
 
 impl Stack {
     fn add_configured(&mut self, face: Face) -> String {
-        if !face.system_ui && !self.add_served(&face) {
+        if !face.system_ui {
             self.definitions.font_data.entry(face.name.clone()).or_insert_with(|| std::sync::Arc::new(face.data));
         }
         face.name
     }
 
     fn add_after(&mut self, face: Face) -> String {
-        if self.add_served(&face) { face.name } else { self.after_system.add(face.name, face.data) }
-    }
-
-    /// Record a served face, whose data comes later; false for any other face.
-    fn add_served(&mut self, face: &Face) -> bool {
-        let Some(served) = face.served else { return false };
-        if !self.served.iter().any(|s| s.name() == face.name) {
-            self.served.push(served);
-        }
-        true
+        self.after_system.add(face.name, face.data)
     }
 }

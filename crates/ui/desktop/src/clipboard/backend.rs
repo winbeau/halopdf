@@ -21,7 +21,7 @@ pub enum Written {
     Fenced,
 }
 
-/// Where clipboard bytes go: the OS clipboard, the browser's, or a test's.
+/// Where clipboard bytes go: the OS clipboard, one fed by paste events, or a test's.
 ///
 /// `Send` so a [`ClipboardProbe`](crate::clipboard::ClipboardProbe) can own one on its worker thread. Every method may block on a
 /// slow clipboard owner (an X11 client that never answers); the UI thread calls only
@@ -41,7 +41,7 @@ pub trait ClipboardBackend: Send {
     fn read_files(&mut self, limit: usize) -> Result<Option<Vec<PathBuf>>, ClipboardError>;
     /// Does the clipboard hold one of `mimes`? Cheap enough to ask a few times a second.
     fn has(&mut self, mimes: &[&str]) -> bool;
-    /// The flavours of a paste the host delivered as an event (the browser's Paste). Only
+    /// The flavours of a paste the host delivered as an event. Only
     /// [`EventClipboard`](crate::clipboard::EventClipboard) keeps them; the system clipboard ignores them.
     fn offer(&mut self, _flavors: Vec<Flavor>) {}
     /// The MIME names of the formats on offer.

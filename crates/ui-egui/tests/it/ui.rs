@@ -2538,10 +2538,10 @@ fn unused_document_tab_space_moves_and_zooms_the_macos_inset_window() {
 
 fn unused_document_tab_space_moves_and_zooms_the_window(os: halopdf_window::policy::Os) {
     use halopdf_ui::testing::windows::set_os;
-    use halopdf_window::policy::{self, Backend, Desktop, Runtime, TitleBarPref, WindowKind};
+    use halopdf_window::policy::{self, Backend, Desktop, TitleBarPref, WindowKind};
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(|cc| {
         let desktop = Desktop { kind: Default::default(), ssd: None, gtk_theme: None, icon_theme: None };
-        let frame = policy::decide(os, Runtime::Native, Backend::X11, &desktop, WindowKind::Main, TitleBarPref::Integrated, None);
+        let frame = policy::decide(os, Backend::X11, &desktop, WindowKind::Main, TitleBarPref::Integrated, None);
         assert!(os != policy::Os::Mac || matches!(frame.frame, policy::Frame::Inset(_)), "macOS draws an inset title bar");
         let spec = halopdf_ui::InstallSpec::new(Default::default(), std::sync::Arc::new(halopdf_window::system::NoWindows)).frame(frame);
         halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN)).unwrap();

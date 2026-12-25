@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use halopdf_host::{FileError, Files, PickId, PickRequest, Picked, WriteIntent};
+use halopdf_host::{FileError, Files, PickId, PickRequest, Picked};
 
 use super::recent_check::remove_unfinished_in;
 
@@ -51,9 +51,9 @@ pub(crate) struct NotedFiles<F> {
 }
 
 impl<F: Files> Files for NotedFiles<F> {
-    fn write(&self, path: &Path, bytes: &[u8], intent: WriteIntent) -> Result<bool, FileError> {
+    fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
         let _note = self.notes.as_deref().map(|notes| Note::new(notes, path));
-        self.files.write(path, bytes, intent)
+        self.files.write(path, bytes)
     }
 
     fn pick(&self, request: PickRequest) -> PickId {
@@ -86,14 +86,6 @@ impl<F: Files> Files for NotedFiles<F> {
 
     fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
         self.files.save(request, bytes)
-    }
-
-    fn can_pick(&self) -> bool {
-        self.files.can_pick()
-    }
-
-    fn browser_saves(&self) -> bool {
-        self.files.browser_saves()
     }
 
     fn answer_next(&self, picked: Picked) -> Result<(), FileError> {
@@ -163,8 +155,8 @@ mod tests {
         let notes = notes_beside(&dir.join("Recovery"));
         let files = NotedFiles { files: NoPickFiles::default(), notes: Some(notes.clone()) };
         let target = dir.join("new.pdf");
-        assert!(files.write(&target, b"%PDF-1.7", WriteIntent::SaveAs).is_ok());
-        assert!(files.write(&dir.join("missing/new.pdf"), b"%PDF-1.7", WriteIntent::SaveAs).is_err());
+        assert!(files.write(&target, b"%PDF-1.7").is_ok());
+        assert!(files.write(&dir.join("missing/new.pdf"), b"%PDF-1.7").is_err());
         assert_eq!(std::fs::read(&target).unwrap(), b"%PDF-1.7");
         assert_eq!(names(&notes), [""; 0], "written or refused, no note is left");
         let note = Note::new(&notes, &target);

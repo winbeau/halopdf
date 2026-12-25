@@ -21,18 +21,7 @@ impl HaloPdfApp {
     pub(crate) fn system_title_bar_available(&self, ctx: &egui::Context) -> bool {
         let Some(desktop) = WindowHost::of(ctx).desktop() else { return false };
         let env = std::env::var(Prefix::new("HALOPDF").var_name()).or_else(|_| std::env::var(Prefix::default().var_name())).ok();
-        let frame = |pref| {
-            policy::decide(
-                policy::Os::current(),
-                policy::Runtime::current(),
-                Backend::from_env(),
-                &desktop,
-                policy::WindowKind::Main,
-                pref,
-                env.as_deref(),
-            )
-            .frame
-        };
+        let frame = |pref| policy::decide(policy::Os::current(), Backend::from_env(), &desktop, policy::WindowKind::Main, pref, env.as_deref()).frame;
         frame(TitleBarPref::Integrated) != frame(TitleBarPref::System)
     }
 

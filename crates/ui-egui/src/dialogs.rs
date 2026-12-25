@@ -1,7 +1,7 @@
 //! The app's dialogs: every dialog is a framework dialog on the app's `DialogHost` or one of the windows `host::run`
 //! draws beside it; each area's module opens its dialogs and reads their results in its own pass.
 
-use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_host::PickRequest;
 
 use crate::HaloPdfApp;
 
@@ -49,18 +49,11 @@ pub(crate) fn discard_inactive_password_drafts(app: &mut HaloPdfApp) {
     }
 }
 
-/// Asks with `request` where to save `text`, writes it there and says so: `done` when it is in the file, `handed_over` when a
-/// browser took it as a download.
-pub(crate) fn save_text(app: &mut HaloPdfApp, request: PickRequest, text: String, done: &'static str, handed_over: &'static str) {
-    app.pick_file(request, None, move |app: &mut HaloPdfApp, _: &egui::Context, picked: Picked| {
-        let Some(path) = picked.first_path() else { return };
-        // A browser answers with a name, not a path to write: the files service hands the bytes over as a download.
-        let written = match picked {
-            Picked::Paths(_) => halopdf_atomic::atomic_write(&path, text.as_bytes()).map(|()| done).map_err(|e| e.to_string()),
-            _ => app.host.files().write(&path, text.as_bytes(), WriteIntent::SaveAs).map(|_| handed_over).map_err(|e| e.to_string()),
-        };
-        match written {
-            Ok(said) => app.notify(said),
+/// Asks with `request` where to save `text`, writes it there and says so: `done` when it is in the file.
+pub(crate) fn save_text(app: &mut HaloPdfApp, request: PickRequest, text: String, done: &'static str) {
+    app.pick_first(request, None, move |app: &mut HaloPdfApp, _: &egui::Context, path: std::path::PathBuf| {
+        match halopdf_atomic::atomic_write(&path, text.as_bytes()) {
+            Ok(()) => app.notify(done),
             Err(e) => app.notify_error(e),
         }
     });

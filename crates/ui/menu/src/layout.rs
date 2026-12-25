@@ -1,6 +1,6 @@
 //! The platform layouts of an app's menus. See the crate docs for what they do.
 
-use halopdf_host::target::{Os, Runtime, ShellInfo};
+use halopdf_host::target::{Os, ShellInfo};
 use halopdf_keymap::{Chord, CommandRef, Key, Mods};
 
 use crate::model::{Builtin, Item, ItemRole, Menu, MenuBar, MenuRole, Node, Platforms, Standard, tidy};
@@ -26,22 +26,15 @@ pub enum Target {
     Windows,
     #[allow(missing_docs)]
     Linux,
-    /// A browser, on any operating system.
-    Web,
 }
 
 impl Target {
     /// The platform of the shell a frame runs in, as [`Env`](halopdf_ui::runtime::env::Env) reports it: a test
-    /// or a browser can run on another operating system than the build's.
+    /// can run on another operating system than the build's.
     pub const fn of_shell(shell: &ShellInfo) -> Target {
-        Target::on(shell.runtime, shell.os)
-    }
-
-    const fn on(runtime: Runtime, os: Os) -> Target {
-        match (runtime, os) {
-            (Runtime::Web, _) => Target::Web,
-            (_, Os::Mac) => Target::Mac,
-            (_, Os::Windows) => Target::Windows,
+        match shell.os {
+            Os::Mac => Target::Mac,
+            Os::Windows => Target::Windows,
             _ => Target::Linux,
         }
     }
@@ -52,7 +45,6 @@ impl Target {
             Target::Mac => Platforms::MAC,
             Target::Windows => Platforms::WINDOWS,
             Target::Linux => Platforms::LINUX,
-            Target::Web => Platforms::WEB,
         }
     }
 }
@@ -115,13 +107,13 @@ fn no_keys(_: &Chord) -> Option<CommandRef> {
     None
 }
 
-/// A system or browser shortcut the app also uses for one of its commands.
+/// A system shortcut the app also uses for one of its commands.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Clash {
     /// The shortcut the app binds.
     pub shortcut: Chord,
-    /// What macOS or the browser uses it for.
+    /// What macOS uses it for.
     pub system: &'static str,
     /// The app's command bound to it.
     pub command: CommandRef,
@@ -139,12 +131,11 @@ pub struct Layout {
     pub clashes: Vec<Clash>,
 }
 
-/// Lay an app's menus out for `target`: [`mac_layout`], [`desktop_layout`] or [`web_layout`].
+/// Lay an app's menus out for `target`: [`mac_layout`] or [`desktop_layout`].
 pub fn layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
     match target {
         Target::Mac => mac_layout(bar, options),
         Target::Windows | Target::Linux => desktop_layout(bar, target, options),
-        Target::Web => web_layout(bar, options),
     }
 }
 
@@ -291,50 +282,11 @@ pub fn mac_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
 /// the app's shortcuts. AppKit's items ([`Node::Standard`]) are dropped.
 pub fn desktop_layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
     let quit = if target == Target::Windows { "Exit" } else { "Quit" };
-    Layout { bar: desktop_bar(bar, target, Some(quit), options), clashes: Vec::new() }
+    Layout { bar: desktop_bar(bar, target, quit, options), clashes: Vec::new() }
 }
 
-/// Lay an app's menus out for a browser: [`desktop_layout`] without a Quit item. Shortcuts the
-/// browser keeps for itself (Ctrl or ⌘ with W, N, T or Q, and with Shift+N, Shift+T or Shift+W)
-/// are taken off the items and reported as clashes, since the page never sees them.
-pub fn web_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
-    let mut bar = desktop_bar(bar, Target::Web, None, options);
-    let mut clashes = Vec::new();
-    bar.for_each_item_mut(|it| {
-        if let Some(shortcut) = it.shortcut
-            && let Some(system) = browser_reserved(shortcut)
-        {
-            clashes.push(Clash { shortcut, system, command: it.command.clone(), resolution: "not shown: the browser keeps it" });
-            it.shortcut = None;
-        }
-    });
-    Layout { bar, clashes }
-}
-
-// Browsers run these themselves and never pass them to the page. halopdf_keymap::reserved lists
-// only the operating systems' chords.
-const BROWSER: &[(Key, bool, &str)] = &[
-    (Key::W, false, "Close Tab"),
-    (Key::N, false, "New Window"),
-    (Key::T, false, "New Tab"),
-    (Key::Q, false, "Quit"),
-    (Key::N, true, "New Private Window"),
-    (Key::T, true, "Reopen Closed Tab"),
-    (Key::W, true, "Close Window"),
-];
-
-/// What the browser uses `chord` for, if it keeps it. Either command modifier counts (Ctrl off
-/// macOS, ⌘ on it), since a web build serves both.
-fn browser_reserved(chord: Chord) -> Option<&'static str> {
-    let m = chord.mods;
-    if m.cmd == m.ctrl || m.alt {
-        return None;
-    }
-    BROWSER.iter().find(|(key, shift, _)| *key == chord.key && *shift == m.shift).map(|(_, _, what)| *what)
-}
-
-/// [`desktop_layout`], with Quit labelled `quit` or left out.
-fn desktop_bar(bar: &MenuBar, target: Target, quit: Option<&'static str>, options: &LayoutOptions) -> MenuBar {
+/// [`desktop_layout`], with Quit labelled `quit`.
+fn desktop_bar(bar: &MenuBar, target: Target, quit: &'static str, options: &LayoutOptions) -> MenuBar {
     let mut bar = shown_on(bar, target);
     let item = |role: ItemRole| move |n: &Node| matches!(n, Node::Item(it) if it.role == Some(role));
     let about = take(&mut bar, item(ItemRole::About));
@@ -345,15 +297,13 @@ fn desktop_bar(bar: &MenuBar, target: Target, quit: Option<&'static str>, option
     });
     let own_quit = take(&mut bar, item(ItemRole::Quit));
 
-    if let Some(label) = quit {
-        let mut it = match own_quit {
-            Some(Node::Item(it)) => it,
-            _ => Item::new(Builtin::Quit.command(), "").role(ItemRole::Quit),
-        };
-        it.label = options.text(label);
-        it.english = Some(options.english_text(label));
-        ensure_menu(&mut bar, MenuRole::File, "File", options).children.extend([Node::Separator, Node::Item(it)]);
-    }
+    let mut it = match own_quit {
+        Some(Node::Item(it)) => it,
+        _ => Item::new(Builtin::Quit.command(), "").role(ItemRole::Quit),
+    };
+    it.label = options.text(quit);
+    it.english = Some(options.english_text(quit));
+    ensure_menu(&mut bar, MenuRole::File, "File", options).children.extend([Node::Separator, Node::Item(it)]);
     if let Some(s) = settings {
         let s = match s {
             Node::Item(mut it) => {

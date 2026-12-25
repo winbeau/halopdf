@@ -1001,14 +1001,6 @@ fn a_saved_attachment_carries_the_documents_zone() {
             self.0.save(request, bytes)
         }
 
-        fn can_pick(&self) -> bool {
-            self.0.can_pick()
-        }
-
-        fn browser_saves(&self) -> bool {
-            self.0.browser_saves()
-        }
-
         fn take_answer(&self, id: halopdf_host::PickId) -> Option<Picked> {
             self.0.take_answer(id)
         }
@@ -1025,8 +1017,8 @@ fn a_saved_attachment_carries_the_documents_zone() {
             halopdf_host::NoPickFiles::default().read(path)
         }
 
-        fn write(&self, path: &std::path::Path, bytes: &[u8], intent: halopdf_host::WriteIntent) -> Result<bool, halopdf_host::FileError> {
-            halopdf_host::NoPickFiles::default().write(path, bytes, intent)
+        fn write(&self, path: &std::path::Path, bytes: &[u8]) -> Result<(), halopdf_host::FileError> {
+            halopdf_host::NoPickFiles::default().write(path, bytes)
         }
 
         fn last_folder(&self, purpose: &str) -> Option<std::path::PathBuf> {

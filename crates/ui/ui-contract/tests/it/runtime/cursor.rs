@@ -3,7 +3,7 @@
 
 use egui::{CustomCursorImage, Pos2, Rect, Vec2, ViewportId};
 use halopdf_behavior::{CountMark, Cursor, CursorBadge, CursorIcon, CursorPriority, IconId, PaintedCursor, PointerGlyph};
-use halopdf_host::target::{Backend, Os, Runtime, ShellInfo};
+use halopdf_host::target::{Backend, Os, ShellInfo};
 use halopdf_ui::runtime::cursor;
 use halopdf_ui::testing::pointer::moved;
 use halopdf_ui::testing::{Frames, install_spec, trial};
@@ -59,19 +59,18 @@ fn linux() -> ShellInfo {
     ShellInfo::default().os(Os::Linux).backend(Backend::X11)
 }
 
-/// The window takes the image on a native build, Wayland only at scale 1 (compositors that ignore winit's cursor
+/// The window takes the image, Wayland only at scale 1 (compositors that ignore winit's cursor
 /// viewport show it too large and off the pointer); elsewhere the pointer is painted and the system cursor hidden.
 /// macOS sizes the image in points, so it does not grow with the display's density.
 #[trial]
 fn a_painted_pointer_is_the_window_cursor_image_where_the_window_takes_one() {
     let wayland = || linux().backend(Backend::Wayland);
-    let rows: [(&str, ShellInfo, f32, bool); 8] = [
+    let rows: [(&str, ShellInfo, f32, bool); 7] = [
         ("X11 at 1", linux(), 1.0, true),
         ("X11 at 1.25", linux(), 1.25, true),
         ("Wayland at 1", wayland(), 1.0, true),
         ("Wayland at 1.25", wayland(), 1.25, false),
         ("Wayland at 2", wayland(), 2.0, false),
-        ("web", linux().runtime(Runtime::Web), 1.0, false),
         ("macOS at 2", linux().os(Os::Mac), 2.0, true),
         ("Windows at 1.5", linux().os(Os::Windows), 1.5, true),
     ];

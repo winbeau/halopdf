@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use halopdf_desktop::clipboard::TEXT;
-use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_host::{PickRequest, Picked};
 use halopdf_ui::contract::Bind;
 use halopdf_ui::dialog::{DialogResult, dialog_id};
 use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
@@ -204,7 +204,7 @@ impl HaloPdfApp {
                     images
                 }
                 // Save answers (a failed write, a download) never come to an open pick.
-                Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) | Picked::Downloaded(_) => return,
+                Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) => return,
             };
             app.begin_image_import(ctx, images);
         });
@@ -348,8 +348,8 @@ impl HaloPdfApp {
         bytes: Arc<Vec<u8>>,
         saved: impl FnOnce(&mut Self, String) + 'static,
     ) {
-        match self.host.files().write(Path::new(&path), &bytes, WriteIntent::SaveAs) {
-            Ok(_) => saved(self, path),
+        match self.host.files().write(Path::new(&path), &bytes) {
+            Ok(()) => saved(self, path),
             Err(e) => {
                 self.notify_fmt("Couldn't write {path}: {e}", &[("path", &path), ("e", &e.to_string())]);
                 self.ask_where_to_save_optimized(name, folder, bytes, saved);
@@ -390,7 +390,7 @@ mod tests {
 
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
-    use halopdf_host::{AppInfo, FileError, Files, Host, ManualJobs, PickId, PickRequest, Picked, ScriptedFiles, WriteIntent};
+    use halopdf_host::{AppInfo, FileError, Files, Host, ManualJobs, PickId, PickRequest, Picked, ScriptedFiles};
 
     use crate::HaloPdfApp;
 
@@ -465,26 +465,20 @@ mod tests {
         fn read(&self, path: &Path) -> Result<Vec<u8>, FileError> {
             self.inner.read(path)
         }
-        fn write(&self, path: &Path, bytes: &[u8], intent: WriteIntent) -> Result<bool, FileError> {
+        fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
             let mut fails = self.fails.lock().unwrap_or_else(|e| e.into_inner());
             if *fails > 0 {
                 *fails -= 1;
                 return Err(FileError::PermissionDenied(path.to_path_buf()));
             }
             drop(fails);
-            self.inner.write(path, bytes, intent)
+            self.inner.write(path, bytes)
         }
         fn last_folder(&self, purpose: &str) -> Option<PathBuf> {
             self.inner.last_folder(purpose)
         }
         fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
             self.inner.save(request, bytes)
-        }
-        fn can_pick(&self) -> bool {
-            self.inner.can_pick()
-        }
-        fn browser_saves(&self) -> bool {
-            self.inner.browser_saves()
         }
     }
 

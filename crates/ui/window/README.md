@@ -26,7 +26,6 @@ title bar" (`TitleBarPref::System`) gives the frame to the OS, window manager or
 | COSMIC, Xfce, Cinnamon, MATE, other floating desktops | `Integrated(Generic)` in the order of `gtk-decoration-layout`; Adwaita or Breeze when the GTK theme is one of those | `Native` |
 | Tiling compositors and window managers (Sway, Hyprland, i3, niri, river, from `XDG_CURRENT_DESKTOP`) | `Native` | `Native` |
 | Wayland without server-side decorations, not GNOME | `Integrated(Generic)` | `Native` |
-| Web | `Native`; no frame code runs | `Native` |
 
 The backend is the one the app opens its window on: an app that forces XWayland on a Wayland
 session passes `Backend::X11`. The Wayland registry is probed (500 ms at most) only for

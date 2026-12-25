@@ -743,9 +743,7 @@ impl HaloPdfApp {
         let lang = crate::i18n::current();
         self.ocr_batches.submit((), halopdf_host::queue::Priority::default(), move |_| {
             crate::i18n::set_current(lang);
-            let write = |name: &str, r: &halopdf_engine::ocr::FileResult| {
-                host.files().write(&dir.join(name), &r.bytes, halopdf_host::WriteIntent::SaveAs).map(|_| ()).map_err(|e| e.to_string())
-            };
+            let write = |name: &str, r: &halopdf_engine::ocr::FileResult| host.files().write(&dir.join(name), &r.bytes).map_err(|e| e.to_string());
             // A panic in the recognizer still ends the batch with a summary (#3919).
             let msg = halopdf_engine::guard(|| run_batch_files(files, settings, &recognizers, &counting, &wake, write))
                 .unwrap_or_else(|panic| failed(&panic));

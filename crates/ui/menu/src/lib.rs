@@ -9,16 +9,15 @@
 //! its [`ItemKind`] makes it plain, a check item or a radio item. [`layout`]
 //! arranges them the way the platform's apps do, and [`NativeMenu`] hands the result to a platform
 //! [`Backend`] and brings its events back. This part is pure and platform-free, so it is tested
-//! everywhere and builds for the web; only the backend touches AppKit, in `halopdf_window::native_menu`.
+//! everywhere; only the backend touches AppKit, in `halopdf_window::native_menu`.
 //! `mac::install` builds the menu bar through it and returns the [`NativeMenu`] (`None` off macOS).
 //!
 //! **Layouts.** [`layout`] takes a [`Target`] ([`Target::current`] for this build) and calls
-//! [`mac_layout`], [`desktop_layout`] (Windows and Linux) or [`web_layout`]. Each first drops the
+//! [`mac_layout`] or [`desktop_layout`] (Windows and Linux). Each first drops the
 //! items and submenus whose [`Platforms`] leave the target out, and every one lists
 //! [`MenuBar::documents`] (but the hidden ones) last in the Window menu, as check items with the
 //! active document checked. On Windows and Linux About goes last in Help, Settings last in Edit
-//! as Preferences, and Quit last in File, as Exit on Windows; the web layout has no Quit and takes
-//! the browser's own shortcuts (Ctrl+W, Ctrl+T, …) off the items, reporting each as a [`Clash`].
+//! as Preferences, and Quit last in File, as Exit on Windows.
 //! A layout adds the menus it needs when the app has none. A submenu left empty goes; a dynamic
 //! list with nothing in it shows the disabled placeholder item the app supplies.
 //!

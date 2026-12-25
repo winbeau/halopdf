@@ -62,7 +62,7 @@ skrifa = { version = "0.44", default-features = false, features = ["std"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # The installed font folders, for the on-demand font candidates (`fonts::SystemCandidates`).
 halopdf-font-catalog = { workspace = true }
-# The craft-fonts faces (`fonts::EmbeddedFace`, `fonts::ServedFace`).
+# The craft-fonts faces (`fonts::EmbeddedFace`).
 halopdf-fonts-build = { workspace = true }
 
 # Icon parsing and rasterising: the bounded usvg/resvg stack every Craft app shares, without text or raster images.

@@ -1,4 +1,4 @@
-//! A clipboard fed by browser clipboard events.
+//! A clipboard fed by paste events.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -8,13 +8,11 @@ use super::backend::ClipboardBackend;
 use super::convert::{parse_uri_list, rgba8_image};
 use super::types::{BITMAP, ClipboardError, ClipboardImage, Flavor, RGBA8, URI_LIST};
 
-/// A clipboard fed by the app from paste events: the browser's (its Paste event carries text,
-/// pictures and files; a page can't read the clipboard on its own) and any host that delivers
-/// pastes as events. Writes go out through `out`.
+/// A clipboard fed by the app from paste events: the window's on Wayland, a test's. Writes go out through `out`.
 ///
 /// [`offer`](Self::offer) holds one paste's flavours for the pass it was offered in. The
 /// clipboard counts passes itself (`pass`), so a menu Paste in a later pass finds nothing and
-/// [`Clipboard::has`](crate::clipboard::Clipboard::has) is false: the browser can't be read outside a paste event. The app does
+/// [`Clipboard::has`](crate::clipboard::Clipboard::has) is false. The app does
 /// nothing at the end of a pass.
 pub struct EventClipboard {
     pasted: Vec<Flavor>,
@@ -30,7 +28,7 @@ struct LateInner {
     wake: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
 }
 
-/// The queue of an [`EventClipboard`](crate::clipboard::EventClipboard) for a paste the browser delivers outside a pass; `Send + Sync`.
+/// The queue of an [`EventClipboard`](crate::clipboard::EventClipboard) for a paste delivered outside a pass; `Send + Sync`.
 #[derive(Clone)]
 pub struct LateOffers {
     inner: Arc<LateInner>,
@@ -82,7 +80,6 @@ impl EventClipboard {
 }
 
 impl ClipboardBackend for EventClipboard {
-    // new: the browser has no clipboard read; PhotoCraft's web shell maps Event::PasteImage (apps/photocraft-web/src/web.rs:344)
     fn write(&mut self, flavors: &[Flavor]) -> Result<usize, ClipboardError> {
         (self.out)(flavors)
     }

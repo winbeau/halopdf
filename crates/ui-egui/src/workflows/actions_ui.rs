@@ -8,7 +8,7 @@ use egui::Ui;
 use halopdf_docpath::names::{CopyNumbering, unique_file_name};
 use halopdf_engine::actions::{Action, Step, builtin};
 use halopdf_host::queue::Priority;
-use halopdf_host::{Files, PickRequest, Picked, WriteIntent};
+use halopdf_host::{Files, PickRequest, Picked};
 use halopdf_ui::buttons::Button;
 use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
 use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
@@ -271,7 +271,7 @@ fn write_result(files: &dyn Files, dir: &Path, name: &str, bytes: &[u8]) -> Resu
     if taken(&unique) {
         return Err(crate::i18n::fmt(tl!("No free file name for {name}"), &[("name", name)]));
     }
-    files.write(&dir.join(&unique), bytes, WriteIntent::SaveAs).map(|_| ()).map_err(|e| e.to_string())
+    files.write(&dir.join(&unique), bytes).map_err(|e| e.to_string())
 }
 
 impl HaloPdfApp {

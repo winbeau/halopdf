@@ -73,7 +73,7 @@ fn queue_pick(paths: &[&std::path::Path]) {
     FILES.with(|f| {
         for path in paths {
             if let Ok(bytes) = std::fs::read(path) {
-                let _ = f.write(path, &bytes, halopdf_host::WriteIntent::SaveAs);
+                let _ = f.write(path, &bytes);
             }
         }
         f.queue(halopdf_host::Picked::Paths(paths.iter().map(|p| p.to_path_buf()).collect()));

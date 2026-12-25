@@ -9,7 +9,7 @@ use std::sync::Arc;
 use egui::Ui;
 use halopdf_behavior::{DisplayOrder, IconId, ItemSource, Selection};
 use halopdf_engine::{DocId, EditError, PagesMissing};
-use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_host::{PickRequest, Picked};
 use halopdf_theme::TypeRole;
 use halopdf_theme::variant::Tone;
 use halopdf_ui::buttons::{Button, IconButton};
@@ -501,7 +501,7 @@ impl HaloPdfApp {
     }
 
     fn write_merged_output(&mut self, path: PathBuf, bytes: Arc<Vec<u8>>, count: usize, signed: bool, open_after: bool) {
-        if let Err(e) = self.host.files().write(&path, &bytes, WriteIntent::SaveAs) {
+        if let Err(e) = self.host.files().write(&path, &bytes) {
             self.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]);
             return;
         }

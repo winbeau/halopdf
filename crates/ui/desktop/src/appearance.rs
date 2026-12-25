@@ -185,7 +185,7 @@ impl Watcher {
     }
     /// Start observing with explicit control over wake notifications.
     /// An inactive subscription still updates its cache. Unsupported targets and worker
-    /// startup failure return `None`; browser targets never start a desktop watcher.
+    /// startup failure return `None`.
     ///
     /// Linux and the BSDs subscribe to the XDG Settings portal. Windows and macOS start a worker
     /// that reads the system's animation setting once a second and answers

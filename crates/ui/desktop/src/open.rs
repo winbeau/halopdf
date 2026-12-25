@@ -47,10 +47,10 @@ pub enum DropTarget {
     Elsewhere,
 }
 
-/// A dropped file as the app got it. On the web there is no path, only the name and bytes.
+/// A dropped file as the app got it. A source without a file gives only the name and bytes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DroppedFile {
-    /// The file's path; `None` on the web.
+    /// The file's path, when it has one.
     pub path: Option<PathBuf>,
     /// The file's name.
     pub name: String,

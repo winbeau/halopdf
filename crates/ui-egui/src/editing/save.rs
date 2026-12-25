@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use halopdf_dialogs::save::{SaveDocument, SaveStep};
 use halopdf_engine::{DocId, EditError, PagesMissing, redacted_file_name, unredacted_file_name};
-use halopdf_host::{FileFilter, WriteIntent};
+use halopdf_host::FileFilter;
 use halopdf_ui::dialog::{DialogId, PromptChoice, StandardPrompt};
 
 use super::HaloPdfApp;
@@ -365,25 +365,16 @@ impl HaloPdfApp {
     fn save_doc_to(&mut self, ctx: &egui::Context, id: DocId, dest: &Path, target: SaveTarget) -> Result<(), Unwritten> {
         let dest_text = dest.to_string_lossy().into_owned();
         let (_, bytes) = self.document_bytes(ctx, id, target, Some(&dest_text))?;
-        let intent = if target == SaveTarget::InPlace { WriteIntent::Save } else { WriteIntent::SaveAs };
-        let to_page = match self.host.files().write(dest, &bytes, intent) {
-            Ok(to_page) => to_page,
-            Err(e) => {
-                self.notify_fmt("Couldn't save {name}: {e}", &[("name", &dest_text), ("e", &e.to_string())]);
-                return Err(Unwritten::Told);
-            }
-        };
+        if let Err(e) = self.host.files().write(dest, &bytes) {
+            self.notify_fmt("Couldn't save {name}: {e}", &[("name", &dest_text), ("e", &e.to_string())]);
+            return Err(Unwritten::Told);
+        }
         // Our own write is not a change on disk to reload (#431), and the flow is free again.
         self.save_flow.written(&mut self.watch, id, dest);
         if !self.finish_save(ctx, id, bytes, Some(dest_text)) {
             return Err(Unwritten::Told);
         }
-        // A page that took the bytes reports where they went itself; the browser's downloads say
-        // nothing, so the notice does.
-        if !to_page {
-            let short = short_name(dest);
-            self.notify_fmt("Saved {name}", &[("name", &short)]);
-        }
+        self.notify_fmt("Saved {name}", &[("name", &short_name(dest))]);
         #[cfg(target_os = "macos")]
         crate::macos_association::repair(dest);
         Ok(())

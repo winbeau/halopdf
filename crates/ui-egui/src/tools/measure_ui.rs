@@ -873,7 +873,7 @@ fn export_csv(app: &mut HaloPdfApp) {
                 ));
             }
             let request = PickRequest::save("measurements").file_name("measurements.csv").filter("CSV", &["csv"]);
-            crate::dialogs::save_text(app, request, csv, tl!("Saved measurements."), tl!("Downloaded measurements."));
+            crate::dialogs::save_text(app, request, csv, tl!("Saved measurements."));
         }
     }
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use egui::Ui;
 use halopdf_engine::{Edit, EditError, LabelStyle, PageOrientation, PageParity, PagesMissing, Session, SplitBy};
-use halopdf_host::{PickRequest, Picked, WriteIntent};
+use halopdf_host::{PickRequest, Picked};
 use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
 use halopdf_pages::{PageRange, PageScope, Subset};
 use halopdf_theme::TypeRole;
@@ -755,7 +755,7 @@ impl HaloPdfApp {
     fn write_split_outputs(&mut self, named: &[(String, Arc<Vec<u8>>)], signed: bool, output_dir: Option<&Path>) {
         if let Some(dir) = output_dir {
             for (name, bytes) in named {
-                if let Err(e) = self.host.files().write(&dir.join(name), bytes, WriteIntent::SaveAs) {
+                if let Err(e) = self.host.files().write(&dir.join(name), bytes) {
                     self.notify_fmt("Couldn't write {name}: {e}", &[("name", name), ("e", &e.to_string())]);
                     return;
                 }

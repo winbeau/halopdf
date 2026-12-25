@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use halopdf_docpath::names::{CopyNumbering, unique_file_name};
 use halopdf_engine::export::{ExportSource, Exporter, ImageFormat};
+use halopdf_host::PickRequest;
 use halopdf_host::queue::Priority;
-use halopdf_host::{PickRequest, WriteIntent};
 use halopdf_pages::PageRange;
 use halopdf_pages::ui::range::{PageRangeChoices, PageRangeOptions};
 use halopdf_ui::contract::Bind;
@@ -342,16 +342,13 @@ impl HaloPdfApp {
             let mut first = None;
             let sink = |name: &str, bytes: Vec<u8>| {
                 // A file that is there already is kept: the new one gets a number.
-                let name = unique_file_name(name, CopyNumbering::Parenthesized, |taken| !shown.is_empty() && host.files().exists(&dir.join(taken)));
+                let name = unique_file_name(name, CopyNumbering::Parenthesized, |taken| host.files().exists(&dir.join(taken)));
                 let path = dir.join(&name);
-                host.files().write(&path, &bytes, WriteIntent::SaveAs).map_err(|e| format!("{name}: {e}"))?;
+                host.files().write(&path, &bytes).map_err(|e| format!("{name}: {e}"))?;
                 first.get_or_insert(path);
                 Ok(())
             };
             let message = run(ExportTask { src, kind, dpi, format, min_side, pages, stem, status: &job_count, lang }, sink);
-            if shown.is_empty() {
-                return Exported { message, first: None };
-            }
             Exported { message: crate::i18n::fmt(tl!("{msg} to {dir}"), &[("msg", &message), ("dir", &shown)]), first }
         });
         self.export_status = Some(count);
