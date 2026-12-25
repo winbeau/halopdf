@@ -868,6 +868,15 @@ ribbon tab	Review	审阅
 	{who} in this document tried to open an address HaloPDF won't open: {e}. Only web (http, https) and email (mailto) links open from documents.	这份文档里的{who}想打开一个 HaloPDF 不会打开的地址：{e}。文档里只有网页（http、https）和电子邮件（mailto）链接可以打开。
 
 # Redaction: blacking out, not the ciphertext the shared words say.
+	Chinese ID Card Numbers	身份证号
+	Finds Chinese mobile numbers (with or without +86, spaces or hyphens), landline numbers with their area code, 400 numbers, and international and North American numbers in groups.	能找到：手机号（连写或用空格、短横线分开，可带 +86）、带区号的固定电话、400 电话，以及分组书写的国际和北美号码。
+	Finds addresses such as name@example.com.	能找到：name@example.com 这样的地址。
+	Finds card numbers of 13 to 19 digits whose check digit is right, with or without spaces or hyphens.	能找到：13 到 19 位、校验位正确的卡号，连写或用空格、短横线分开都可以。
+	Finds US numbers written 123-45-6789 or 123 45 6789.	能找到：写成 123-45-6789 或 123 45 6789 的美国号码。中国的身份证号请选“身份证号”。
+	Finds the 18-digit numbers whose check digit is right, the last of which may be X, and the old 15-digit ones with a real date of birth.	能找到：校验位正确的 18 位号码（末位可以是 X），以及出生日期合理的 15 位老号码。
+	Finds 2026年12月24日, 2026年12月, 12月24日 and the same in Chinese numerals, 2026-12-24, 2026.12.24, 12/24/2026, and dates with English, German, French, Italian or Turkish month names.	能找到：2026年12月24日、2026年12月、12月24日（数字用汉字写也可以）、2026-12-24、2026.12.24、12/24/2026，以及用英、德、法、意、土耳其文月份名写的日期。
+	Finds bank account numbers that start with a country code, such as DE89 3704 0044 0532 0130 00, whose check digits are right.	能找到：以国家代码开头、校验位正确的银行账号，例如 DE89 3704 0044 0532 0130 00。
+	Other ways of writing them are missed, and other numbers may be marked: look over the pages yourself before applying.	别的写法找不到，看着像的数字也可能被标上。应用之前，请自己再看一遍。
 	A signature that is part of a page's content, like a scanned page, is not a field or an annotation, so it can't be removed on its own, and HaloPDF doesn't erase parts of a page to hide it. To take it out, redact that area (Redact), or delete the picture with Edit PDF when the signature is an image of its own.	属于页面内容一部分的签名（例如扫描页面上的签名）既不是字段也不是批注，因此无法单独移除，HaloPDF 也不会为隐藏它而擦除页面的某些部分。要去掉它，请对该区域进行涂黑处理（涂黑），如果签名是一张独立的图片，也可以用“编辑 PDF”删除该图片。
 	Add redaction mark	添加涂黑标记
 	Applied 1 redaction mark. Save to remove the content from the file.	已应用 1 个涂黑标记。保存以从文件中删除内容。

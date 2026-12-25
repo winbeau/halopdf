@@ -28,7 +28,7 @@ use halopdf_engine::{DocId, Edit, EditError, OverlayFont, REDACT_PATTERNS, REDAC
 
 use super::{HiddenDraft, RedactPrefs, SearchDraft, SearchMode};
 use crate::comments::colours::{self, RecentColours, Unset};
-use crate::dialogs::cards::{card, cards, check_beside, headed, hint, radio_row, under};
+use crate::dialogs::cards::{card, cards, check_beside, headed, hint, note, radio_row, under};
 use crate::{FilePurpose, HaloPdfApp};
 
 const FILL_KEY: &str = "redact.fill";
@@ -233,6 +233,29 @@ pub(crate) fn finish_pages(ctx: &egui::Context, app: &mut HaloPdfApp, fields: &D
     app.redact_pages(ctx, &pages);
 }
 
+/// Which ways of writing a pattern finds.
+fn recognised(pattern: RedactPattern) -> &'static str {
+    match pattern {
+        RedactPattern::Phone => tl!(
+            "Finds Chinese mobile numbers (with or without +86, spaces or hyphens), landline numbers with their area code, 400 numbers, and international and North American numbers in groups."
+        ),
+        RedactPattern::Email => tl!("Finds addresses such as name@example.com."),
+        RedactPattern::CreditCard => tl!("Finds card numbers of 13 to 19 digits whose check digit is right, with or without spaces or hyphens."),
+        RedactPattern::Ssn => tl!("Finds US numbers written 123-45-6789 or 123 45 6789."),
+        RedactPattern::IdentityCard => {
+            tl!(
+                "Finds the 18-digit numbers whose check digit is right, the last of which may be X, and the old 15-digit ones with a real date of birth."
+            )
+        }
+        RedactPattern::Date => tl!(
+            "Finds 2026年12月24日, 2026年12月, 12月24日 and the same in Chinese numerals, 2026-12-24, 2026.12.24, 12/24/2026, and dates with English, German, French, Italian or Turkish month names."
+        ),
+        RedactPattern::Iban => {
+            tl!("Finds bank account numbers that start with a country code, such as DE89 3704 0044 0532 0130 00, whose check digits are right.")
+        }
+    }
+}
+
 /// What is looked for, each choice with its field after it, and how.
 fn search_rows(ui: &mut Ui, d: &mut SearchDraft, import: &mut bool) {
     let mode = d.mode;
@@ -271,6 +294,13 @@ fn search_rows(ui: &mut Ui, d: &mut SearchDraft, import: &mut bool) {
                     if let Some(p) = Select::new(tl!("Pattern"), Bind::given(d.pattern), &patterns).show(ui).value().copied() {
                         d.pattern = p;
                     }
+                });
+                under(ui, "recognised", |ui| note(ui, recognised(d.pattern)));
+                under(ui, "look over", |ui| {
+                    note(
+                        ui,
+                        tl!("Other ways of writing them are missed, and other numbers may be marked: look over the pages yourself before applying."),
+                    );
                 });
             }
         }
