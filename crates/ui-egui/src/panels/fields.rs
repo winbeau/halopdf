@@ -295,7 +295,7 @@ mod field_rows_tests {
     }
 
     /// The fields the engine reads from `bytes`: the inspector's list and the form.
-    fn open(bytes: Vec<u8>) -> (Vec<halopdf_render::Field>, Arc<Vec<halopdf_engine::FormField>>) {
+    fn open(bytes: Vec<u8>) -> (Vec<halopdf_render::Field>, halopdf_engine::Form) {
         let mut session = halopdf_engine::Session::new();
         let id = session.open("form.pdf", None, Arc::new(bytes), None).expect("opens");
         let doc = session.get(id).expect("open");

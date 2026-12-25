@@ -5,7 +5,10 @@
 //! ```
 //! The window is 1440 × 900 at two pixels a point and headless: nothing is presented, and pages are drawn in the background as
 //! in the app. The first table has single actions in milliseconds, the second frames: the mean, the median, the slowest
-//! twentieth and the slowest of all. A frame over 16.7 ms is one the eye can miss on most screens.
+//! twentieth and the slowest of all. A frame over 16.7 ms is one the eye can miss on most screens. A step of `scrolling`
+//! and of `next page` is two frames, since the test harness gives each event, and each command, a frame of its own; the
+//! lines `one frame` have one each. The changes of a field and a comment are timed twice: to the next frame, and to the
+//! page's new picture.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -68,6 +71,32 @@ fn wheel(h: &mut App, frame: usize) {
     });
 }
 
+/// Turns the wheel with the pointer where it is: one event, so one frame.
+fn wheel_alone(h: &mut App, frame: usize) {
+    h.input_mut().events.push(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        delta: egui::vec2(0.0, if (frame / 60).is_multiple_of(2) { -3.0 } else { 3.0 }),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    });
+}
+
+/// Makes `edit`, prints how long it is to the next frame, and runs frames until the current page's picture has it.
+fn change_and_draw(h: &mut App, name: &str, edit: Edit) -> Result<(), String> {
+    let start = Instant::now();
+    once(name, || change(h, edit))?;
+    while !h.state().views.first().is_some_and(|view| view.shows_current_page_as_it_is()) {
+        if start.elapsed() > PATIENCE {
+            return Err("not drawn".into());
+        }
+        h.step();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    println!("  {:<34} {:9.1} ms", "  … to the page's new picture", ms(start.elapsed()));
+    Ok(())
+}
+
 fn command(h: &mut App, id: &str) -> Result<(), String> {
     let ctx = h.ctx.clone();
     let ran = h.state_mut().execute(&ctx, id);
@@ -113,14 +142,33 @@ fn measure(path: &Path) -> Result<(), String> {
     h.run_steps(20);
     frames(&mut h, "nothing happens", 120, |_, _| ());
     frames(&mut h, "scrolling", 360, wheel);
+    frames(&mut h, "scrolling, one frame", 240, wheel_alone);
     frames(&mut h, "next page", 60.min(pages), |h, _| _ = command(h, "view.next_page"));
     frames(&mut h, "zooming in and out", 40, |h, frame| _ = command(h, if (frame / 5).is_multiple_of(2) { "view.zoom.in" } else { "view.zoom.out" }));
     once("to the last page", || command(&mut h, "view.last_page"))?;
     once("to the first page", || command(&mut h, "view.first_page"))?;
+    h.run_steps(20);
+    let (field, comment) = h.state().session.docs().first().map_or((None, None), |doc| {
+        let field = doc.form.on_page(0).find(|w| w.of.kind == halopdf_engine::FormFieldKind::Text && !w.at.hidden && !w.at.read_only);
+        (field.map(|w| w.of.name.clone()), doc.info.annotations.on_page(0).find(|(_, a)| a.is_comment()).map(|(_, a)| a.index))
+    });
+    if let Some(name) = field {
+        for (n, line) in ["fill in a field", "fill it in again", "and once more"].into_iter().enumerate() {
+            let value = halopdf_engine::FieldValue::Text(format!("{n}"));
+            let _ = change_and_draw(&mut h, line, Edit::SetFieldValue { name: name.clone(), value });
+        }
+    }
+    if let Some(index) = comment {
+        for (n, line) in ["change a comment", "change it again"].into_iter().enumerate() {
+            let _ = change_and_draw(&mut h, line, Edit::SetAnnotationContents { page: 0, index, text: format!("said {n}") });
+        }
+    }
     // A file that may not be changed is only looked at.
     let _ = once("organize pages", || command(&mut h, "page.organize"));
     frames(&mut h, "scrolling the page thumbnails", 240, wheel);
     let _ = once("turn a page", || change(&mut h, Edit::RotatePages { pages: vec![0], degrees: 90 }));
+    let _ = once("turn it again", || change(&mut h, Edit::RotatePages { pages: vec![0], degrees: 90 }));
+    let _ = once("undo a turn", || command(&mut h, "edit.undo"));
     if pages > 2 {
         let _ = once("delete a page", || change(&mut h, Edit::DeletePages { pages: vec![pages / 2] }));
     }

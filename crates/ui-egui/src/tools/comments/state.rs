@@ -174,6 +174,8 @@ pub struct CommentView {
     /// Snapshot of `(page, index)` comment slot identity from the last `DocInfo`, used to detect
     /// when an edit removes or shifts `/Annots` entries under an active selection or editor.
     pub(crate) slots: std::collections::HashMap<(usize, usize), CommentSlot>,
+    /// The Comments panel's threads, as last made.
+    pub(crate) threads: Option<crate::comments_panel::Threads>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -527,7 +529,7 @@ impl PageCx<'_> {
 
     /// Top-level comments on this page, in inspection order.
     pub(super) fn comments(&self) -> impl Iterator<Item = &Annotation> {
-        self.info.annotations.iter().filter(move |a| !self.hidden && a.page == self.page && a.is_comment() && a.subtype != "Popup")
+        self.info.annotations.on_page(self.page).map(|(_, a)| a).filter(move |a| !self.hidden && a.is_comment() && a.subtype != "Popup")
     }
 
     /// Where a comment is on screen: one rectangle, or one per marked line for text markup.
@@ -556,8 +558,9 @@ impl PageCx<'_> {
         let strikes = self
             .info
             .annotations
-            .iter()
-            .filter(|a| !self.hidden && a.page == self.page && a.grouped && a.intent.as_deref() == Some("StrikeOutTextEdit"))
+            .on_page(self.page)
+            .map(|(_, a)| a)
+            .filter(|a| !self.hidden && a.grouped && a.intent.as_deref() == Some("StrikeOutTextEdit"))
             .filter(under)
             .filter_map(|s| {
                 let (page, index) = s.parent?;
@@ -576,14 +579,13 @@ impl PageCx<'_> {
     pub(super) fn group_members(&self) -> Vec<(&Annotation, &Annotation)> {
         let all = &self.info.annotations;
         // Painted every frame a comment is selected: most documents have no group to look up.
-        if self.hidden || !all.iter().any(|a| a.is_group_member() && a.page == self.page) {
+        if self.hidden || !all.on_page(self.page).any(|(_, a)| a.is_group_member()) {
             return Vec::new();
         }
-        let primaries = halopdf_render::group_primaries(all);
-        all.iter()
-            .zip(primaries)
-            .filter(|(a, _)| a.is_group_member() && a.page == self.page)
-            .filter_map(|(a, p)| Some((a, all.get(p?).filter(|p| p.page == self.page && p.is_comment())?)))
+        let primaries = all.primaries();
+        all.on_page(self.page)
+            .filter(|(_, a)| a.is_group_member())
+            .filter_map(|(i, a)| Some((a, all.get((*primaries.get(i)?)?).filter(|p| p.page == self.page && p.is_comment())?)))
             .collect()
     }
 

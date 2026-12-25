@@ -3,7 +3,7 @@
 //! of a screen point), where every placed page sits at its place in the layout; [`PageMap`] maps a page's user space
 //! to it and back, through the page as shown (its `/Rotate` and the view's quarter turn both applied).
 
-use std::collections::HashMap;
+use std::collections::BTreeSet;
 
 use chrono::NaiveDate;
 use craft::behavior::kurbo::{Point, Rect, Vec2};
@@ -16,7 +16,9 @@ use craft::review::{Annotation as Marked, AnnotationEdit, AnnotationId, Annotati
 use super::geometry::{CARET_SIZE, frame, on_text, reshapable, resizable};
 use super::popups::has_popup;
 use super::state::{CommentView, Composer, ComposerKind, PageCx};
-use super::{Annotation, CommentPrefs, CommentTool, DocInfo, Edit, LineEnding, NewAnnotation, PageInfo, QuickTool, Shape, tool_for_default};
+use super::{
+    Annotation, Annotations, CommentPrefs, CommentTool, DocInfo, Edit, LineEnding, NewAnnotation, PageInfo, QuickTool, Shape, tool_for_default,
+};
 // PLAN: assumed `PagePart::new(owner, page, shape: Vec<egui::Rect>, layer)` with `.passes_drag()`, `.tip(String)` and
 // `.cursor(CursorIcon)`, and `Owner::Comment { index }` (pdf-canvas-w9, `canvas/page_parts.rs`).
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart};
@@ -65,10 +67,6 @@ impl<'a> PageMap<'a> {
 
     fn placed(&self, page: usize) -> Option<&PlacedPage> {
         self.pages.iter().find(|p| p.page == page)
-    }
-
-    fn shows(&self, page: usize) -> bool {
-        self.info.pages.get(page).is_some() && self.placed(page).is_some()
     }
 
     /// The map between `page`'s displayed units and document space, when the page is placed.
@@ -234,7 +232,7 @@ fn bounds(points: &[Point]) -> Option<Rect> {
 /// The annotation as the framework's `AnnotationKind`: the kind of tool that makes it, and for what no tool makes (a
 /// stamp, typed text, a sound) the nearest that behaves alike.
 // PLAN: `DocInfo` carries no line endings, so an arrow reads as a Line here.
-pub(crate) fn kind_of(all: &[Annotation], a: &Annotation) -> AnnotationKind {
+pub(crate) fn kind_of(all: &Annotations, a: &Annotation) -> AnnotationKind {
     // A drawn signature is picked by its box, including the spaces between its strokes.
     if a.fill_sign && a.subtype == "Ink" {
         return AnnotationKind::Rectangle;
@@ -327,18 +325,12 @@ fn reach(tool: QuickTool) -> Option<fn(&Annotation) -> bool> {
 pub(crate) fn annotations(info: &DocInfo, map: &PageMap<'_>, tool: QuickTool, allowed: bool) -> Vec<Marked> {
     let Some(pick) = reach(tool) else { return Vec::new() };
     let all = &info.annotations;
-    let primaries = halopdf_render::group_primaries(all);
-    let mut members: HashMap<usize, Vec<&Annotation>> = HashMap::new();
-    for (m, primary) in all.iter().zip(&primaries) {
-        if let (true, Some(p)) = (m.is_group_member(), primary) {
-            members.entry(*p).or_default().push(m);
-        }
-    }
+    let pages: BTreeSet<usize> = map.pages.iter().map(|placed| placed.page).filter(|page| info.pages.get(*page).is_some()).collect();
     let mut shown: Vec<(usize, &Annotation)> =
-        all.iter().enumerate().filter(|(_, a)| a.is_comment() && a.subtype != "Popup" && map.shows(a.page) && pick(a)).collect();
+        pages.into_iter().flat_map(|page| all.on_page(page)).filter(|(_, a)| a.is_comment() && a.subtype != "Popup" && pick(a)).collect();
     // In paint order (`/Annots`), not the inspection's: the framework takes the last listed as the topmost.
     shown.sort_by_key(|(_, a)| (a.page, a.index));
-    shown.into_iter().filter_map(|(i, a)| marked(map, a, members.get(&i).map_or(&[][..], Vec::as_slice), allowed)).collect()
+    shown.into_iter().filter_map(|(i, a)| marked(map, a, &all.members(i).collect::<Vec<_>>(), allowed)).collect()
 }
 
 fn marker_boxes(map: &PageMap<'_>, anns: &[Marked], icon_side: f64) -> Vec<(AnnotationId, Rect)> {
@@ -370,16 +362,17 @@ pub(super) fn hover_tip(a: &Annotation, prefs: &CommentPrefs) -> Option<String> 
     Some(if body.is_empty() { who } else { format!("{who}\n{body}") })
 }
 
-/// The tips of the comments with something to say; an open pop-up already shows its comment, so it has none.
-pub(crate) fn tips(info: &DocInfo, prefs: &CommentPrefs, tool: QuickTool) -> Vec<(AnnotationId, String)> {
+/// The tip of the comment `id`, when it has something to say; an open pop-up already shows its comment, so it has none.
+fn tip_of(info: &DocInfo, prefs: &CommentPrefs, tool: QuickTool, id: AnnotationId) -> Option<String> {
     if !tool_tips(tool) {
-        return Vec::new();
+        return None;
     }
+    let (page, index) = key_of(id);
     info.annotations
-        .iter()
-        .filter(|a| a.is_comment() && a.subtype != "Popup" && !a.popup.is_some_and(|w| w.open))
-        .filter_map(|a| hover_tip(a, prefs).map(|t| (id_of(a.page, a.index), t)))
-        .collect()
+        .on_page(page)
+        .map(|(_, a)| a)
+        .filter(|a| a.index == index && a.is_comment() && a.subtype != "Popup" && !a.popup.is_some_and(|w| w.open))
+        .find_map(|a| hover_tip(a, prefs))
 }
 
 /// The one part for the comment under the screen point `pointer`, as `pick_at` finds it (so overlapping comments
@@ -441,7 +434,7 @@ pub(crate) fn parts(
         // The link's hand and tip show there.
         return vec![PagePart::new(owner, page, shape, PageLayer::Comment).context_only()];
     }
-    let tip = tips(info, prefs, tool).into_iter().find(|(t, _)| *t == id).map(|(_, tip)| tip);
+    let tip = tip_of(info, prefs, tool, id);
     let layer = if found.kind.is_markup() && !engine(info, page, index).is_some_and(|a| a.fill_sign) {
         PageLayer::Comment
     } else {
@@ -458,7 +451,7 @@ pub(crate) fn parts(
 }
 
 fn engine(info: &DocInfo, page: usize, index: usize) -> Option<&Annotation> {
-    info.annotations.iter().find(|a| a.page == page && a.index == index)
+    info.annotations.at((page, index))
 }
 
 /// Whether the in-flight `edit` moves, resizes or reshapes the annotation `id`.

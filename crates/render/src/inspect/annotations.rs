@@ -186,6 +186,7 @@ impl<'a> Inspector<'a> {
                 entries.push((page, index, a));
             }
         }
+        let mut comments: Vec<Annotation> = Vec::new();
         let mut kept = 0usize;
         // Once the comment budget is spent, comments are no longer built, but links and attachments
         // are still listed.
@@ -346,11 +347,12 @@ impl<'a> Inspector<'a> {
                 comments_full = true;
                 continue;
             }
-            info.annotations.push(annotation);
+            comments.push(annotation);
         }
-        info.annotations.sort_by(|a, b| a.page.cmp(&b.page).then(b.rect[3].total_cmp(&a.rect[3])));
-        link_replies(&mut info.annotations);
-        fill_group_text(&mut info.annotations);
+        comments.sort_by(|a, b| a.page.cmp(&b.page).then(b.rect[3].total_cmp(&a.rect[3])));
+        link_replies(&mut comments);
+        fill_group_text(&mut comments);
+        info.annotations = comments.into();
     }
 
     /// A callout's arrow point and knee (`/CL`, four or six numbers, without the end that meets

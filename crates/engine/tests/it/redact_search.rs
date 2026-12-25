@@ -118,7 +118,7 @@ fn redact_apply_refuses_unreadable_annotations_then_recovers() {
             };
             let before = state(&s);
             let listed = |s: &Session| {
-                let all = s.get(id).unwrap().info.annotations.clone();
+                let all = s.get(id).unwrap().info.annotations.to_vec();
                 all.into_iter().map(|a| (a.page, a.index, a.subtype, a.name, a.contents, a.rect)).collect::<Vec<_>>()
             };
             let comments = listed(&s);

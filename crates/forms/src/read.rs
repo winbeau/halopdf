@@ -1,5 +1,5 @@
 use super::tab_order::rank_tabs;
-use super::{DecodeBudget, Dict, Document, Field, FieldKind, ObjRef, Object, PdfString, Widget, af, appearance, flags, name_text, text_of};
+use super::{DecodeBudget, Dict, Document, Field, FieldKind, Form, ObjRef, Object, PdfString, Widget, af, appearance, flags, name_text, text_of};
 
 /// At most this many `/State` entries of a set-layer-visibility action are read.
 const MAX_LAYER_STATE: usize = 1024;
@@ -400,58 +400,73 @@ struct Inherited {
 /// Every terminal field: the `/Fields` tree in order, then the fields reachable only through the
 /// page annotations (see [`adopt_page_fields`]).
 pub fn fields(doc: &Document) -> Vec<Field> {
-    fields_with_adopted(doc).items
+    form(doc).to_vec()
+}
+
+/// [`fields`], shared: what only looks at the fields needs no copy of them, and a document that
+/// still reads as the last one read on this thread gives that same [`Form`] again.
+pub fn form(doc: &Document) -> Form {
+    reading(doc).0
 }
 
 /// How many of [`fields`] were reachable only through the page annotations: the form's `/Fields`
 /// list names none or only some of them, so the leniency that adopts them is worth recording.
 pub fn adopted_page_fields(doc: &Document) -> usize {
-    fields_with_adopted(doc).adopted_page_fields
+    reading(doc).1
 }
 
 /// The terminal fields and page-only fields adopted while reading a form.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fields {
     /// Terminal fields in tree order, followed by adopted page-only fields.
-    pub items: Vec<Field>,
+    pub items: Form,
     /// How many fields were reachable only through page annotations.
     pub adopted_page_fields: usize,
 }
 
 /// Read all terminal fields and the page-only adoption count in one enumeration.
+pub fn fields_with_adopted(doc: &Document) -> Fields {
+    let (items, adopted_page_fields) = reading(doc);
+    Fields { items, adopted_page_fields }
+}
+
+/// The fields of `doc` and how many of them only its pages list.
 ///
 /// The last reading on this thread is kept with the state of the document it read
 /// ([`halopdf_cos::ReadState`], which every change to the document replaces), and a document
-/// that still reads as that state gets a copy of it instead of a new walk. One form edit reads
+/// that still reads as that state gets it instead of a new walk. One form edit reads
 /// the fields in several steps (filling, recalculating, the XFA data, the view), most of them
 /// with nothing changed since the step before: on a form with a thousand fields each walk takes
 /// tens of milliseconds.
-pub fn fields_with_adopted(doc: &Document) -> Fields {
+fn reading(doc: &Document) -> (Form, usize) {
     let kept = LAST_READING
         .try_with(|last| match last.try_borrow().as_deref() {
-            Ok(Some((state, fields))) if state.matches(doc) => Some(fields.clone()),
+            Ok(Some((state, form, adopted))) if state.matches(doc) => Some((form.clone(), *adopted)),
             _ => None,
         })
         .ok()
         .flatten();
-    if let Some(fields) = kept {
-        return fields;
+    if let Some(reading) = kept {
+        return reading;
     }
-    let (items, adopted_page_fields) = enumerate(doc);
-    let fields = Fields { items, adopted_page_fields };
+    let (items, adopted) = enumerate(doc);
+    let form = Form::from(items);
     // Not kept (the thread is ending, or the slot is in use) costs only a later walk.
     let _ = LAST_READING.try_with(|last| {
         if let Ok(mut last) = last.try_borrow_mut() {
-            *last = Some((doc.read_state(), fields.clone()));
+            *last = Some((doc.read_state(), form.clone(), adopted));
         }
     });
-    fields
+    (form, adopted)
 }
 
+/// A form, how many of its fields only the pages list, and the state of the document it was read from.
+type Reading = (halopdf_cos::ReadState, Form, usize);
+
 thread_local! {
-    /// The last [`fields_with_adopted`] on this thread, with the state of the document it read.
+    /// The last [`reading`] on this thread, with the state of the document it read.
     /// One entry: one form's fields, and the objects that document had changed when it was read.
-    static LAST_READING: std::cell::RefCell<Option<(halopdf_cos::ReadState, Fields)>> = const { std::cell::RefCell::new(None) };
+    static LAST_READING: std::cell::RefCell<Option<Reading>> = const { std::cell::RefCell::new(None) };
     /// Whole-form walks ([`enumerate`]) on this thread.
     static FORM_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

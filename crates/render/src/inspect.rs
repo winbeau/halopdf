@@ -20,6 +20,7 @@ use crate::OpenError;
 use crate::structure::{Dict, LazyStructure, Object, ObjectId, Structure, Value};
 
 mod annotations;
+mod comments;
 mod core;
 mod model;
 mod navigation;
@@ -27,8 +28,9 @@ mod resources;
 
 #[cfg(test)]
 use annotations::{MAX_ANNOTATION_BYTES, MAX_LINK_ATTACHMENT_TEXT_BYTES, MAX_REMOTE_FILE_SPEC_BYTES, retained};
+pub use comments::Annotations;
 use core::Inspector;
-pub use core::{check_pages, inspect, pretty_date};
+pub use core::{check_pages, inspect, page_geometry, pretty_date};
 #[cfg(test)]
 use core::{inspect_structure, read_warnings, spend};
 pub use model::{
@@ -67,7 +69,7 @@ pub struct DocInfo {
     pub outline: Vec<OutlineItem>,
     /// The outline has bookmarks that `outline` leaves out (see `OUTLINE_WINDOW`, `OUTLINE_DEPTH`).
     pub outline_more: bool,
-    pub annotations: Vec<Annotation>,
+    pub annotations: Annotations,
     pub fields: Vec<Field>,
     pub links: Vec<Link>,
     /// The catalog's `/URI /Base` (ISO 32000-2 Table 211), the base for relative URI actions, when
