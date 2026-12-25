@@ -44,7 +44,7 @@ fn show_pad(app: &mut HaloPdfApp, draft: SignatureDraft) {
 
 /// While the pad is open: says at once which typed character the signature fonts can't draw, once for each.
 pub(crate) fn watch(ctx: &egui::Context, app: &mut HaloPdfApp) {
-    let told = egui::Id::new("signature-undrawn");
+    let told = egui::Id::unique("signature-undrawn");
     // `confirm` gives what Apply would keep, without closing the pad.
     let missing = app.dialogs.get_mut::<SignaturePadDialog>().and_then(|pad| pad.confirm(ctx)).and_then(|kept| undrawn(&kept.signature));
     let before = ctx.data_mut(|data| data.get_temp::<Option<char>>(told)).flatten();

@@ -1023,18 +1023,22 @@ fn a_chinese_name_signs_and_one_that_cannot_be_drawn_is_refused() {
         eprintln!("skipping: built without craft-fonts (set CRAFT_FONTS_DIR)");
         return;
     }
+    // Georgian: the interface shows it, and the fonts of signatures lack it.
+    if crate::support::skip_without_glyphs("a_chinese_name_signs_and_one_that_cannot_be_drawn_is_refused", "en", "张三ა") {
+        return;
+    }
     let mut h = harness();
     for (command, name, short) in [("sign.fill.signature", "张三 Li", false), ("sign.fill.initials", "张", true)] {
         assert!(h.execute(command));
         h.run_steps(3);
         assert!(pad_open(&h));
-        retype(&mut h, "张\u{fdd0}");
+        retype(&mut h, "张ა");
         let told = crate::support::shown_notice(&h).unwrap_or_default();
-        assert!(told.contains("U+FDD0"), "{told}");
+        assert!(told.contains("U+10D0"), "{told}");
         h.get_by_label("Apply").click();
         h.run_steps(3);
         assert!(pad_open(&h), "the pad stays, with what was typed");
-        assert!(shows(&h, "张\u{fdd0}"));
+        assert!(shows(&h, "张ა"));
         assert_eq!(if short { &h.state().initials } else { &h.state().signature }, &None);
         retype(&mut h, name);
         h.get_by_label("Apply").click();
@@ -1047,13 +1051,13 @@ fn a_chinese_name_signs_and_one_that_cannot_be_drawn_is_refused() {
     }
     // One saved before such names were refused places nothing, and says why.
     let before = items(&h).len();
-    h.state_mut().signature = Some(SavedSig::Typed("张\u{fdd0}".into()));
+    h.state_mut().signature = Some(SavedSig::Typed("张ა".into()));
     assert!(h.execute("sign.fill.signature"));
     h.run_steps(2);
     click(&mut h, 100.0, 80.0);
     assert_eq!(items(&h).len(), before);
     let told = crate::support::shown_notice(&h).unwrap_or_default();
-    assert!(told.contains("U+FDD0"), "{told}");
+    assert!(told.contains("U+10D0"), "{told}");
 }
 
 fn signature_file(test: &str) -> std::path::PathBuf {

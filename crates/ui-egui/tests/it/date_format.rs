@@ -178,6 +178,13 @@ fn month_names_follow_the_date_language_or_else_the_interface_language() {
 
 #[test]
 fn a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first() {
+    if crate::support::skip_without_glyphs(
+        "a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first",
+        "en",
+        "सोमवारमंगलवारबुधवारगुरुवारशुक्रवारशनिवाररविवार",
+    ) {
+        return;
+    }
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -185,8 +192,9 @@ fn a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first() {
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, PDF.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
-            // A character no font has a glyph for.
-            app.set_option(&egui::Context::default(), "date-format", "yyyy\\\u{fdd0}").unwrap();
+            // Hindi weekday names: the interface shows them, and no font that writes into a PDF has them.
+            app.set_option(&egui::Context::default(), "date-format", "dddd").unwrap();
+            app.set_option(&egui::Context::default(), "date-language", "hi").unwrap();
             app.open_preferences_at("fill");
             app
         }
