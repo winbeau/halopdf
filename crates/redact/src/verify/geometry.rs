@@ -582,7 +582,7 @@ fn jpeg_cleared(doc: &Document, ctx: &Ctx, s: &Stream, (w, h): (usize, usize), c
 
 /// The largest sampling factors of the components of the JPEG `data`, across and down, from its frame header.
 fn jpeg_sampling(data: &[u8]) -> Option<(usize, usize)> {
-    let mut at = 2;
+    let mut at = 2_usize;
     loop {
         let [0xFF, marker, a, b] = *data.get(at..at.checked_add(4)?)?.first_chunk::<4>()? else { return None };
         if matches!(marker, 0xC0..=0xCF) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
