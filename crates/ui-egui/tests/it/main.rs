@@ -70,6 +70,7 @@ mod left_signatures;
 mod legacy_settings;
 mod links;
 mod lost_bookmarks;
+mod lost_combine;
 mod lost_comments;
 mod lost_forms;
 mod lost_save_prompt;

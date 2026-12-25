@@ -196,7 +196,9 @@ impl HaloPdfApp {
                         self.combine_tab.expanded.insert(id);
                     }
                 } else {
-                    self.combine_tab.expanded.remove(&id);
+                    if self.combine_tab.expanded.remove(&id) {
+                        self.combine_tab.reveal = Some(CombineKey::File(id));
+                    }
                     // Pages stay picked only while they show.
                     self.combine_drop_page_keys(Some(id));
                 }
