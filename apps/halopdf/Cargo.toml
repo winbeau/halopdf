@@ -22,7 +22,7 @@ halopdf-platform = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "glow", "accesskit", "wayland", "x11", "persistence", "links", "clipboard"] }
 egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
 serde_json = { workspace = true }
-# Records from every crate go to standard error and the log file (`craft_platform::logs`).
+# Records from every crate go to standard error and the log file (`halopdf_desktop::logs`).
 log = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]

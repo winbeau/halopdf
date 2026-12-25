@@ -77,9 +77,7 @@ HaloPDF 是一个 Cargo 工作区：`crates/` 是库，`apps/halopdf` 是桌面�
 | `font-catalog` `font-manager` `fonts-build` | 本机装了哪些字体、字体列表、编译时嵌入字体 |
 | `i18n` `svg` `system-print` | 翻译、SVG、把打印任务交给系统 |
 
-> **到 W4 合并为止**：上面这一段写的是搬完以后的样子。合并之前，这些组件在 `vendor/craft-libs/crates/<名>`，包名是 `craft-<名>`，
-> 界面通过门面 `craft` 使用它们（`craft::ui::…`）。两个名字不同：`desktop` 原来叫 `craft-platform`，`system-print` 原来叫
-> `craft-print`。合并后删掉这一段，再删掉 `vendor/README.md` 里只和旧位置有关的话。
+它们的测试多数写成 `#[trial]`，由 `ui-contract` 自己的运行器跑，见 [development.md](development.md) 的“常见的坑”。
 
 ### egui 和 winit
 

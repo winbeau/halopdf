@@ -123,7 +123,7 @@ impl HaloPdfApp {
     pub(crate) fn ask_remote_link(&mut self) {
         let Some(pending) = self.pending_remote_link.as_ref() else { return };
         // A local path reads left to right in every language, so its final component stays last.
-        let path = craft_i18n::ltr(&pending.path.to_string_lossy());
+        let path = halopdf_i18n::ltr(&pending.path.to_string_lossy());
         let prompt = StandardPrompt::custom(tl!("This document is trying to open a local file:"))
             .title(tl!("Open this local PDF?"))
             .paragraph(path)

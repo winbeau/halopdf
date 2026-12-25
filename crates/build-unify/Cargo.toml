@@ -15,24 +15,14 @@ doctest = false
 workspace = true
 
 [dependencies]
+accesskit-0-25-1 = { package = "accesskit", version = "=0.25.1", default-features = false, features = ["enumn", "serde"] }
+ahash-0-8-12 = { package = "ahash", version = "=0.8.12", default-features = false, features = ["no-rng", "serde", "std"] }
 bitflags-2-13-2 = { package = "bitflags", version = "=2.13.2", default-features = false, features = ["serde", "serde_core", "std"] }
 bytemuck-1-25-2 = { package = "bytemuck", version = "=1.25.2", default-features = false, features = ["aarch64_simd", "bytemuck_derive", "derive", "extern_crate_alloc", "min_const_generics"] }
 cbc-0-2-1 = { package = "cbc", version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "default"] }
 chrono-0-4-45 = { package = "chrono", version = "=0.4.45", default-features = false, features = ["alloc", "clock", "iana-time-zone", "now", "std", "winapi", "windows-link"] }
 cipher-0-5-2 = { package = "cipher", version = "=0.5.2", default-features = false, features = ["alloc", "block-padding"] }
-craft-0-1-0 = { package = "craft", path = "../../vendor/craft-libs/crates/craft", default-features = false, features = ["atomic", "browse", "color-ui", "dialogs", "docpath", "draw", "font-catalog", "font-manager", "imaging", "keymap", "menu", "pages", "platform", "platform-clipboard", "platform-clipboard-system", "print", "quit", "review", "settings", "text", "text-find", "ui", "ui-app", "ui-testing", "web-host", "window"] }
-craft-font-catalog-0-1-0 = { package = "craft-font-catalog", path = "../../vendor/craft-libs/crates/font-catalog", default-features = false, features = ["default", "system"] }
-craft-host-0-1-0 = { package = "craft-host", path = "../../vendor/craft-libs/crates/host", default-features = false, features = ["ui"] }
-craft-i18n-0-1-0 = { package = "craft-i18n", path = "../../vendor/craft-libs/crates/i18n", default-features = false, features = ["collate"] }
-craft-platform-0-1-0 = { package = "craft-platform", path = "../../vendor/craft-libs/crates/platform", default-features = false, features = ["appearance", "clipboard", "clipboard-system", "default", "testing"] }
-craft-print-0-1-0 = { package = "craft-print", path = "../../vendor/craft-libs/crates/print", default-features = false, features = ["default", "ui"] }
-craft-ui-0-1-0 = { package = "craft-ui", path = "../../vendor/craft-libs/crates/ui", default-features = false, features = ["app", "default", "testing"] }
-craft-ui-canvas-0-1-0 = { package = "craft-ui-canvas", path = "../../vendor/craft-libs/crates/ui-canvas", default-features = false, features = ["default", "testing"] }
-craft-ui-contract-0-1-0 = { package = "craft-ui-contract", path = "../../vendor/craft-libs/crates/ui-contract", default-features = false, features = ["default", "testing"] }
-craft-ui-panels-0-1-0 = { package = "craft-ui-panels", path = "../../vendor/craft-libs/crates/ui-panels", default-features = false, features = ["default", "testing"] }
-craft-ui-patterns-0-1-0 = { package = "craft-ui-patterns", path = "../../vendor/craft-libs/crates/ui-patterns", default-features = false, features = ["default", "testing"] }
-craft-ui-shell-0-1-0 = { package = "craft-ui-shell", path = "../../vendor/craft-libs/crates/ui-shell", default-features = false, features = ["app", "default", "testing"] }
-craft-ui-widgets-0-1-0 = { package = "craft-ui-widgets", path = "../../vendor/craft-libs/crates/ui-widgets", default-features = false, features = ["default", "testing"] }
+craft-0-23-1 = { package = "craft", path = "../ui/craft", default-features = false, features = ["atomic", "browse", "color-ui", "dialogs", "docpath", "draw", "font-catalog", "font-manager", "imaging", "keymap", "menu", "pages", "platform", "platform-clipboard", "platform-clipboard-system", "print", "quit", "review", "settings", "text", "text-find", "ui", "ui-app", "ui-testing", "web-host", "window"] }
 crc32fast-1-5-2 = { package = "crc32fast", version = "=1.5.2", default-features = false, features = ["default", "std"] }
 crossbeam-utils-0-8-23 = { package = "crossbeam-utils", version = "=0.8.23", default-features = false, features = ["default", "std"] }
 crypto-common-0-1-7 = { package = "crypto-common", version = "=0.1.7", default-features = false, features = ["std"] }
@@ -40,13 +30,16 @@ crypto-common-0-2-2 = { package = "crypto-common", version = "=0.2.2", default-f
 ctutils-0-4-8 = { package = "ctutils", version = "=0.4.8", default-features = false, features = ["subtle"] }
 digest-0-10-7 = { package = "digest", version = "=0.10.7", default-features = false, features = ["alloc", "block-buffer", "core-api", "default", "std"] }
 digest-0-11-3 = { package = "digest", version = "=0.11.3", default-features = false, features = ["alloc", "block-api", "default", "mac", "oid"] }
+dispatch2-0-3-1 = { package = "dispatch2", version = "=0.3.1", default-features = false, features = ["alloc", "block2", "default", "libc", "objc2", "std"] }
+ecolor-0-37-0 = { package = "ecolor", version = "=0.37.0", default-features = false, features = ["bytemuck", "serde"] }
 eframe-0-37-0 = { package = "eframe", version = "=0.37.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "ron", "serde", "wayland", "wgpu", "wgpu_no_default_features", "x11"] }
-egui-0-37-0 = { package = "egui", version = "=0.37.0", default-features = false, features = ["bytemuck", "default", "default_fonts", "monochrome_emoji_fonts", "persistence", "ron", "serde"] }
+egui-0-37-0 = { package = "egui", version = "=0.37.0", default-features = false, features = ["bytemuck", "default_fonts", "monochrome_emoji_fonts", "persistence", "ron", "serde"] }
 egui-wgpu-0-37-0 = { package = "egui-wgpu", version = "=0.37.0", default-features = false, features = ["capture", "default", "fragile-send-sync-non-atomic-wasm", "macos-window-resize-jitter-fix", "wayland", "winit", "x11"] }
 egui-winit-0-37-0 = { package = "egui-winit", version = "=0.37.0", default-features = false, features = ["accesskit", "arboard", "bytemuck", "clipboard", "clipboard-image", "links", "serde", "smithay-clipboard", "wayland", "webbrowser", "x11"] }
 egui_glow-0-37-0 = { package = "egui_glow", version = "=0.37.0", default-features = false, features = ["wayland", "x11"] }
 egui_kittest-0-37-0 = { package = "egui_kittest", version = "=0.37.0", default-features = false, features = ["eframe", "wgpu"] }
 either-1-18-0 = { package = "either", version = "=1.18.0", default-features = false, features = ["std", "use_std"] }
+emath-0-37-0 = { package = "emath", version = "=0.37.0", default-features = false, features = ["bytemuck", "serde"] }
 epaint-0-37-0 = { package = "epaint", version = "=0.37.0", default-features = false, features = ["bytemuck", "default_fonts", "epaint_default_fonts", "monochrome_emoji_fonts", "serde"] }
 epaint_default_fonts-0-37-0 = { package = "epaint_default_fonts", version = "=0.37.0", default-features = false, features = ["default", "monochrome_emoji_fonts"] }
 errno-0-3-14 = { package = "errno", version = "=0.3.14", default-features = false, features = ["default", "std"] }
@@ -57,6 +50,35 @@ getrandom-0-4-3 = { package = "getrandom", version = "=0.4.3", default-features 
 glutin-0-32-3 = { package = "glutin", version = "=0.32.3", default-features = false, features = ["egl", "glutin_egl_sys", "glutin_glx_sys", "glutin_wgl_sys", "glx", "libloading", "wayland", "wayland-sys", "wgl", "windows-sys", "x11", "x11-dl"] }
 glutin-winit-0-5-0 = { package = "glutin-winit", version = "=0.5.0", default-features = false, features = ["egl", "glx", "wayland", "wgl", "x11"] }
 half-2-7-1 = { package = "half", version = "=2.7.1", default-features = false, features = ["alloc", "default", "num-traits", "std"] }
+halopdf-color-ui-0-23-1 = { package = "halopdf-color-ui", path = "../ui/color-ui", default-features = false, features = ["default", "ui"] }
+halopdf-desktop-0-23-1 = { package = "halopdf-desktop", path = "../ui/desktop", default-features = false, features = ["appearance", "clipboard", "clipboard-system", "default", "testing"] }
+halopdf-dialogs-0-23-1 = { package = "halopdf-dialogs", path = "../ui/dialogs", default-features = false, features = ["default", "ui"] }
+halopdf-draw-0-23-1 = { package = "halopdf-draw", path = "../ui/draw", default-features = false, features = ["default", "ui"] }
+halopdf-font-catalog-0-23-1 = { package = "halopdf-font-catalog", path = "../ui/font-catalog", default-features = false, features = ["default", "system"] }
+halopdf-font-manager-0-23-1 = { package = "halopdf-font-manager", path = "../ui/font-manager", default-features = false, features = ["default", "screen-testing", "suite", "ui"] }
+halopdf-host-0-23-1 = { package = "halopdf-host", path = "../ui/host", default-features = false, features = ["ui"] }
+halopdf-i18n-0-23-1 = { package = "halopdf-i18n", path = "../ui/i18n", default-features = false, features = ["collate"] }
+halopdf-imaging-0-23-1 = { package = "halopdf-imaging", path = "../ui/imaging", default-features = false, features = ["default", "ui"] }
+halopdf-keymap-0-23-1 = { package = "halopdf-keymap", path = "../ui/keymap", default-features = false, features = ["egui"] }
+halopdf-opc-0-23-1 = { package = "halopdf-opc", path = "../opc", default-features = false, features = ["test-support"] }
+halopdf-pages-0-23-1 = { package = "halopdf-pages", path = "../ui/pages", default-features = false, features = ["default", "ui"] }
+halopdf-quit-0-23-1 = { package = "halopdf-quit", path = "../ui/quit", default-features = false, features = ["ui"] }
+halopdf-review-0-23-1 = { package = "halopdf-review", path = "../ui/review", default-features = false, features = ["default", "ui"] }
+halopdf-settings-0-23-1 = { package = "halopdf-settings", path = "../ui/settings", default-features = false, features = ["testing"] }
+halopdf-svg-0-23-1 = { package = "halopdf-svg", path = "../ui/svg", default-features = false, features = ["draw", "tree-core"] }
+halopdf-system-print-0-23-1 = { package = "halopdf-system-print", path = "../ui/system-print", default-features = false, features = ["default", "ui"] }
+halopdf-text-0-23-1 = { package = "halopdf-text", path = "../ui/text", default-features = false, features = ["default", "find", "ui"] }
+halopdf-ui-0-23-1 = { package = "halopdf-ui", path = "../ui/ui", default-features = false, features = ["app", "default", "suite", "testing"] }
+halopdf-ui-canvas-0-23-1 = { package = "halopdf-ui-canvas", path = "../ui/ui-canvas", default-features = false, features = ["default", "suite", "testing"] }
+halopdf-ui-contract-0-23-1 = { package = "halopdf-ui-contract", path = "../ui/ui-contract", default-features = false, features = ["default", "suite", "testing"] }
+halopdf-ui-panels-0-23-1 = { package = "halopdf-ui-panels", path = "../ui/ui-panels", default-features = false, features = ["default", "suite", "testing"] }
+halopdf-ui-patterns-0-23-1 = { package = "halopdf-ui-patterns", path = "../ui/ui-patterns", default-features = false, features = ["default", "suite", "testing"] }
+halopdf-ui-shell-0-23-1 = { package = "halopdf-ui-shell", path = "../ui/ui-shell", default-features = false, features = ["app", "default", "suite", "testing"] }
+halopdf-ui-test-kit-0-23-1 = { package = "halopdf-ui-test-kit", path = "../ui/ui-test-kit", default-features = false, features = ["suite"] }
+halopdf-ui-widgets-0-23-1 = { package = "halopdf-ui-widgets", path = "../ui/ui-widgets", default-features = false, features = ["default", "suite", "testing"] }
+halopdf-window-0-23-1 = { package = "halopdf-window", path = "../ui/window", default-features = false, features = ["appkit", "ui"] }
+halopdf-wordmodel-0-23-1 = { package = "halopdf-wordmodel", path = "../wordmodel", default-features = false, features = ["test-support"] }
+halopdf-zip-0-23-1 = { package = "halopdf-zip", path = "../zip", default-features = false, features = ["test-support"] }
 hashbrown-0-17-1 = { package = "hashbrown", version = "=0.17.1", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
 hybrid-array-0-4-15 = { package = "hybrid-array", version = "=0.4.15", default-features = false, features = ["alloc", "subtle", "zeroize"] }
 icu_collections-2-3-0 = { package = "icu_collections", version = "=2.3.0", default-features = false, features = ["alloc", "serde"] }
@@ -70,15 +92,21 @@ image-0-25-10 = { package = "image", version = "=0.25.10", default-features = fa
 inout-0-2-2 = { package = "inout", version = "=0.2.2", default-features = false, features = ["block-padding"] }
 kurbo-0-13-1 = { package = "kurbo", version = "=0.13.1", default-features = false, features = ["default", "serde", "std"] }
 libc-0-2-189 = { package = "libc", version = "=0.2.189", default-features = false, features = ["default", "extra_traits", "std"] }
+linebender_resource_handle-0-1-1 = { package = "linebender_resource_handle", version = "=0.1.1", default-features = false, features = ["std"] }
 litemap-0-8-3 = { package = "litemap", version = "=0.8.3", default-features = false, features = ["alloc", "serde"] }
 log-0-4-34 = { package = "log", version = "=0.4.34", default-features = false, features = ["alloc", "std"] }
 memchr-2-8-3 = { package = "memchr", version = "=2.8.3", default-features = false, features = ["alloc", "default", "std"] }
 num-traits-0-2-19 = { package = "num-traits", version = "=0.2.19", default-features = false, features = ["default", "libm", "std"] }
 objc2-0-6-5 = { package = "objc2", version = "=0.6.5", default-features = false, features = ["alloc", "default", "relax-sign-encoding", "std"] }
-objc2-foundation-0-3-2 = { package = "objc2-foundation", version = "=0.3.2", default-features = false, features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSAttributedString", "NSBundle", "NSCoder", "NSData", "NSDate", "NSDateFormatter", "NSDictionary", "NSEnumerator", "NSError", "NSException", "NSFileManager", "NSFileWrapper", "NSFormatter", "NSGeometry", "NSItemProvider", "NSKeyValueObserving", "NSLocale", "NSLock", "NSNotification", "NSNull", "NSObjCRuntime", "NSObject", "NSPathUtilities", "NSProcessInfo", "NSRange", "NSSet", "NSString", "NSThread", "NSURL", "NSUndoManager", "NSUserActivity", "NSValue", "NSZone", "alloc", "bitflags", "block2", "objc2-core-foundation", "std"] }
+objc2-app-kit-0-3-2 = { package = "objc2-app-kit", version = "=0.3.2", default-features = false, features = ["NSAccessibility", "NSAlert", "NSApplication", "NSAttributedString", "NSBitmapImageRep", "NSButton", "NSCell", "NSControl", "NSEvent", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSOpenGL", "NSOpenGLView", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSScreen", "NSUserInterfaceLayout", "NSView", "NSWindow", "NSWorkspace", "alloc", "bitflags", "block2", "objc2-core-foundation", "objc2-core-graphics", "std"] }
+objc2-core-foundation-0-3-2 = { package = "objc2-core-foundation", version = "=0.3.2", default-features = false, features = ["CFArray", "CFAttributedString", "CFBase", "CFBundle", "CFCGTypes", "CFCalendar", "CFCharacterSet", "CFData", "CFDate", "CFDictionary", "CFError", "CFFileSecurity", "CFLocale", "CFMachPort", "CFMessagePort", "CFNumber", "CFRunLoop", "CFSet", "CFStream", "CFString", "CFURL", "CFUserNotification", "alloc", "bitflags", "objc2", "std"] }
+objc2-foundation-0-3-2 = { package = "objc2-foundation", version = "=0.3.2", default-features = false, features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSAttributedString", "NSBundle", "NSCoder", "NSData", "NSDate", "NSDateFormatter", "NSDictionary", "NSEnumerator", "NSError", "NSException", "NSFileManager", "NSFileWrapper", "NSFormatter", "NSGeometry", "NSItemProvider", "NSKeyValueObserving", "NSLocale", "NSLock", "NSNotification", "NSNull", "NSObjCRuntime", "NSObject", "NSPathUtilities", "NSProcessInfo", "NSRange", "NSRunLoop", "NSSet", "NSString", "NSThread", "NSURL", "NSUndoManager", "NSUserActivity", "NSValue", "NSZone", "alloc", "bitflags", "block2", "objc2-core-foundation", "std"] }
 once_cell-1-21-4 = { package = "once_cell", version = "=1.21.4", default-features = false, features = ["alloc", "default", "race", "std"] }
 postcard-1-1-3 = { package = "postcard", version = "=1.1.3", default-features = false, features = ["alloc"] }
 potential_utf-0-1-6 = { package = "potential_utf", version = "=0.1.6", default-features = false, features = ["alloc", "serde", "writeable", "zerovec"] }
+proc-macro2-1-0-107 = { package = "proc-macro2", version = "=1.0.107", default-features = false, features = ["default", "proc-macro", "span-locations"] }
+raw-window-handle-0-6-2 = { package = "raw-window-handle", version = "=0.6.2", default-features = false, features = ["alloc", "std"] }
+read-fonts-0-41-0 = { package = "read-fonts", version = "=0.41.0", default-features = false, features = ["experimental_font_api", "std"] }
 regex-syntax-0-8-11 = { package = "regex-syntax", version = "=0.8.11", default-features = false, features = ["default", "std", "unicode", "unicode-age", "unicode-bool", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-script", "unicode-segment"] }
 rfd-0-17-2 = { package = "rfd", version = "=0.17.2", default-features = false, features = ["default", "pollster", "wayland", "wayland-backend", "wayland-client", "wayland-protocols", "xdg-portal"] }
 rustix-1-1-6 = { package = "rustix", version = "=1.1.6", default-features = false, features = ["alloc", "default", "event", "fs", "net", "pipe", "process", "std", "time"] }
@@ -91,12 +119,13 @@ skrifa-0-44-0 = { package = "skrifa", version = "=0.44.0", default-features = fa
 skrifa-0-47-0 = { package = "skrifa", version = "=0.47.0", default-features = false, features = ["autohint_shaping", "default", "std"] }
 smallvec-1-16-2 = { package = "smallvec", version = "=1.16.2", default-features = false, features = ["const_generics", "const_new", "serde", "union"] }
 subtle-2-6-1 = { package = "subtle", version = "=2.6.1", default-features = false, features = ["const-generics", "i128"] }
+syn-2-0-119 = { package = "syn", version = "=2.0.119", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "visit", "visit-mut"] }
 thiserror-2-0-21 = { package = "thiserror", version = "=2.0.21", default-features = false, features = ["default", "std"] }
 tinystr-0-8-4 = { package = "tinystr", version = "=0.8.4", default-features = false, features = ["alloc", "serde", "zerovec"] }
-toml-1-1-6-spec-1-1-0 = { package = "toml", version = "=1.1.6+spec-1.1.0", default-features = false, features = ["default", "display", "parse", "serde", "std"] }
-toml_datetime-1-1-1-spec-1-1-0 = { package = "toml_datetime", version = "=1.1.1+spec-1.1.0", default-features = false, features = ["alloc", "default", "serde", "std"] }
-toml_parser-1-1-3-spec-1-1-0 = { package = "toml_parser", version = "=1.1.3+spec-1.1.0", default-features = false, features = ["alloc", "default", "std"] }
-toml_writer-1-1-2-spec-1-1-0 = { package = "toml_writer", version = "=1.1.2+spec-1.1.0", default-features = false, features = ["alloc", "default", "std"] }
+toml-1-1-6-spec-1-1-0 = { package = "toml", version = "=1.1.6", default-features = false, features = ["default", "display", "parse", "serde", "std"] }
+toml_datetime-1-1-1-spec-1-1-0 = { package = "toml_datetime", version = "=1.1.1", default-features = false, features = ["alloc", "default", "serde", "std"] }
+toml_parser-1-1-3-spec-1-1-0 = { package = "toml_parser", version = "=1.1.3", default-features = false, features = ["alloc", "default", "std"] }
+toml_writer-1-1-2-spec-1-1-0 = { package = "toml_writer", version = "=1.1.2", default-features = false, features = ["alloc", "default", "std"] }
 tracing-0-1-44 = { package = "tracing", version = "=0.1.44", default-features = false, features = ["attributes", "default", "std", "tracing-attributes"] }
 tracing-core-0-1-36 = { package = "tracing-core", version = "=0.1.36", default-features = false, features = ["once_cell", "std"] }
 typenum-1-20-1 = { package = "typenum", version = "=1.20.1", default-features = false, features = ["const-generics"] }
@@ -106,16 +135,18 @@ uuid-1-26-1 = { package = "uuid", version = "=1.26.1", default-features = false,
 winnow-1-0-4 = { package = "winnow", version = "=1.0.4", default-features = false, features = ["alloc", "ascii", "binary", "default", "parser", "std"] }
 writeable-0-6-4 = { package = "writeable", version = "=0.6.4", default-features = false, features = ["alloc", "default", "either"] }
 yoke-0-8-3 = { package = "yoke", version = "=0.8.3", default-features = false, features = ["alloc", "default", "derive", "serde", "zerofrom"] }
+zerocopy-0-8-59 = { package = "zerocopy", version = "=0.8.59", default-features = false, features = ["derive", "simd", "zerocopy-derive"] }
 zerotrie-0-2-5 = { package = "zerotrie", version = "=0.2.5", default-features = false, features = ["alloc", "litemap", "serde", "yoke", "zerofrom", "zerovec"] }
 zerovec-0-11-8 = { package = "zerovec", version = "=0.11.8", default-features = false, features = ["alloc", "derive", "serde", "yoke"] }
 zlib-rs-0-6-8 = { package = "zlib-rs", version = "=0.6.8", default-features = false, features = ["rust-allocator", "std"] }
 zune-jpeg-0-5-15 = { package = "zune-jpeg", version = "=0.5.15", default-features = false, features = ["default", "neon", "std", "x86"] }
 
 [build-dependencies]
+hashbrown-0-17-1 = { package = "hashbrown", version = "=0.17.1", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
 proc-macro2-1-0-107 = { package = "proc-macro2", version = "=1.0.107", default-features = false, features = ["default", "proc-macro", "span-locations"] }
 quote-1-0-47 = { package = "quote", version = "=1.0.47", default-features = false, features = ["default", "proc-macro"] }
 serde_core-1-0-229 = { package = "serde_core", version = "=1.0.229", default-features = false, features = ["alloc", "result", "std"] }
 syn-2-0-119 = { package = "syn", version = "=2.0.119", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "visit", "visit-mut"] }
 syn-3-0-6 = { package = "syn", version = "=3.0.6", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "visit", "visit-mut"] }
-toml-1-1-6-spec-1-1-0 = { package = "toml", version = "=1.1.6+spec-1.1.0", default-features = false, features = ["default", "display", "parse", "serde", "std"] }
-toml_datetime-1-1-1-spec-1-1-0 = { package = "toml_datetime", version = "=1.1.1+spec-1.1.0", default-features = false, features = ["alloc", "default", "serde", "std"] }
+toml-1-1-6-spec-1-1-0 = { package = "toml", version = "=1.1.6", default-features = false, features = ["default", "display", "parse", "serde", "std"] }
+toml_datetime-1-1-1-spec-1-1-0 = { package = "toml_datetime", version = "=1.1.1", default-features = false, features = ["alloc", "default", "serde", "std"] }

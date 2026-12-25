@@ -203,6 +203,3 @@ shasum -a 256 crates/ui-egui/i18n/zh-hans.tsv
 - **`xtask layers` 说 `unknown workspace crate`**：新 crate 没在 `TABLE` 登记。
 - **界面里用了 `cos`、`model` 之类**：`layers` 会报 `is reached through halopdf-engine`。从 `engine` 再导出，或把逻辑放进 `engine`。
 - **不要每一帧都把整份文档过一遍**：上万条批注的文件会卡。按 `Document::edit_generation` 缓存，文档改了才重算。
-
-> **到 W4 合并为止**：组件库在 `vendor/craft-libs` 自己的工作区里，不在根工作区。根目录的 `cargo test --workspace` 跑不到它们的测试。
-> 合并后它们在 `crates/ui/`，用 `cargo test -p halopdf-ui-widgets` 这样的命令跑，全量里也有。

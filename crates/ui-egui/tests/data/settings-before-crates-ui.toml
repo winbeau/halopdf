@@ -1,0 +1,126 @@
+schema_version = 1
+
+[layout]
+reopen_last_session = false
+restore_last_view = true
+last_views = "[]"
+system_title_bar = false
+reload_changed_files = true
+show_secured_notice = true
+text_links = true
+pinned_folders = '["/tmp/报告"]'
+pinned_folders_collapsed = "[]"
+pinned_tools = ["edit"]
+quick_access = ["file.save", "edit.undo", "edit.redo", "print.dialog"]
+theme = "dark"
+scroll_speed = "normal"
+invert_middle_drag = false
+animation_effects = "reduced"
+default_mode = "all"
+default_layout = "continuous"
+combine_view = "grid"
+combine_zoom = 1.0
+organize_zoom = 1.0
+
+[layout.combine_columns]
+order = ["name", "size", "pages", "modified", "warnings"]
+widths = [["name", 312.5], ["pages", 90.0]]
+hidden = ["warnings"]
+
+[print]
+print_custom_papers = "[]"
+print_paper = "US Letter"
+print_paper_size = [612.0, 792.0]
+print_paper_overridden = false
+print_printers = "[]"
+duplex = "long_edge"
+grayscale = false
+collate = true
+custom_scale = 100.0
+size = "fit"
+comments_forms = "document-and-markups"
+binding = "left"
+as_image = false
+dpi = 300.0
+presets = "[]"
+open_groups = ["layout"]
+
+[behavior]
+default_page_gaps = true
+full_screen_fill = true
+full_screen_escape_exits = true
+units = "inches"
+units_follow_system = true
+show_page_boxes = false
+always_default_view = false
+show_form_field_reminder = true
+highlight_fields = true
+right_panel_closed = false
+ocr = '{"auto_rotate":false,"binarize":false,"denoise":false,"deskew":false,"engine":"ocrs","force_ocr":false,"language":"en","output_folder":null,"output_mode":"searchable","skip_text_files":false,"skip_text_pages":true,"strategy":"primary"}'
+default_zoom = "fit-width"
+language = "en"
+flatten_fill_sign = false
+ask_to_lock_signatures = true
+fill_text_size = 10.0
+fill_text_color = [0.0, 0.0, 0.0]
+show_page_edge_shadows = true
+show_rulers = false
+ribbon_collapsed = false
+fill_text_border = 0.0
+fill_text_border_shape = "Rectangle"
+fill_text_border_color = [0.25, 0.5, 0.75]
+redact_prefs = '{"align":1,"code_set":"foia","codes":[],"color":[1.0,0.0,0.0],"fill":[0.0,0.0,0.0],"font":"Helv","hover_fill":[0.89,0.13,0.13],"opacity":1.0,"outline":[0.89,0.13,0.13],"overlay":"","repeat":false,"size":0.0,"use_code":false,"use_overlay":false}'
+office_engine = "automatic"
+office_exact_pictures = false
+
+[view]
+ui_scale = 1.25
+date_format = "m/d/yyyy"
+date_language = "zh-hans"
+author = "王五"
+hide_empty_highlight_hover = false
+comment_tool_pinned = false
+
+[view.reading_colors]
+
+[comment]
+comment_styles = '[{"border_color":null,"border_shape":"Rectangle","color":[1.0,0.94,0.0],"fill":null,"fill_opacity":null,"opacity":0.35,"text_opacity":null,"tool":"comment.freehand_highlight","width":14.0},{"border_color":null,"border_shape":"Rectangle","color":[0.0,0.4,0.87],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.eraser","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.replace","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.0,0.47,0.84],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.attach","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.polygon","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.polyline","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.cloud","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.0,0.0,0.0],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.callout","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.0,0.47,0.84],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.caret","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[1.0,0.82,0.0],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.note","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.0,0.0,0.0],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.freetext","width":0.0},{"border_color":null,"border_shape":"Rectangle","color":[1.0,0.94,0.0],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.highlight","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.0,0.47,0.84],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.underline","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.strikeout","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.18,0.62,0.36],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.squiggly","width":1.0},{"border_color":null,"border_shape":"Rectangle","color":[0.0,0.4,0.87],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.ink","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.line","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.arrow","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.square","width":2.0},{"border_color":null,"border_shape":"Rectangle","color":[0.89,0.13,0.13],"fill":null,"fill_opacity":null,"opacity":1.0,"text_opacity":null,"tool":"comment.circle","width":2.0}]'
+comment_font_sizes = '[{"font_size":10.0,"tool":"comment.callout"},{"font_size":12.0,"tool":"comment.freetext"}]'
+english_stamps = true
+
+[signature]
+pad_coordinates = true
+sign_graphic = "Name"
+sign_graphic_covers = false
+digital_ids = []
+trusted = []
+kept_signatures = "[]"
+custom_stamps = "[]"
+seal_told = false
+actions = "[]"
+
+[signature.signatures]
+
+[signature.signatures.signature]
+Drawn = [[[0.125, 0.25], [0.5, 0.75]], [[0.625, 0.5]]]
+
+[signature.signatures.initials]
+Typed = "WW"
+
+[dock]
+dock = '{"version":4,"layout":{"root":{"Split":{"axis":"X","size":{"Ratio":0.75},"first":{"Split":{"axis":"X","size":{"Ratio":0.2},"first":{"Dock":{"side":"Start","columns":[{"groups":[{"panels":["pages","bookmarks","comments","search","layers","attachments","signatures","fields","accessibility","tags","compare"],"active":1,"minimized":false,"height":null}],"width":346.0,"iconic":false,"iconic_width":null}]}},"second":{"Tabs":{"panels":["document"],"active":0}}}},"second":{"Dock":{"side":"End","columns":[{"groups":[{"panels":["tools"],"active":0,"minimized":false,"height":null}],"width":288.0,"iconic":false,"iconic_width":null}]}}}},"floating":[]},"hidden":[["toolbar",{"floating":[10.0,14.0,48.0,400.0],"anchor":null,"placement":{"Tab":{"before":null}},"size":null,"stack":null,"sibling":[],"group":{"minimized":false,"height":null,"column":{"side":null,"width":null,"iconic":false,"iconic_width":null,"steps":1}}}]]}'
+rail_side = "Start"
+arrangement = 2
+
+[recent]
+recent = "[]"
+recent_limit = 12
+recent_view = "list"
+recent_sort = "opened"
+new_collapsed = false
+recent_fonts = ["Songti SC", "Inter"]
+
+[hotbar]
+tools = []
+
+[session]

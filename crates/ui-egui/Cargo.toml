@@ -13,15 +13,15 @@ workspace = true
 # The framework facade with the crates the UI uses (owed by pdf-hub-w1, which owns this manifest).
 craft = { workspace = true, features = ["ui", "ui-app", "color-ui", "draw", "pages", "print", "review", "docpath", "font-catalog", "text", "text-find", "font-manager", "imaging", "window", "settings", "platform", "platform-clipboard", "atomic", "keymap", "menu", "quit", "web-host"] }
 edit-session = { workspace = true }
-craft-ui = { workspace = true }
+halopdf-ui = { workspace = true }
 # The menus: native on macOS, an egui bar elsewhere, from one definition (menus.rs).
-craft-menu = { workspace = true }
-craft-keymap = { workspace = true }
+halopdf-menu = { workspace = true }
+halopdf-keymap = { workspace = true }
 # Interface translations over the embedded craft-i18n catalogs (`build.rs`, `src/i18n.rs`).
-craft-i18n = { workspace = true }
+halopdf-i18n = { workspace = true }
 # Quit from the menus asks the window to close, so the unsaved-changes check runs; on macOS a window
 # close also quits through `terminate:` (the Touch Bar crash, #1136).
-craft-quit = { workspace = true, features = ["ui"] }
+halopdf-quit = { workspace = true, features = ["ui"] }
 halopdf-fonts = { workspace = true }
 halopdf-engine = { workspace = true }
 halopdf-ocr = { workspace = true }

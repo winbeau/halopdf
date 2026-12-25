@@ -1,0 +1,38 @@
+[package]
+name = "halopdf-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "The text editor on a canvas, the find bar with its matches, and the values of the font controls."
+autotests = false
+
+[lib]
+# The lib's test target is the crate's one test executable: its trials and, with `screen-testing`, the
+# screen tests in tests/it.
+harness = false
+
+[lints]
+workspace = true
+
+[dependencies]
+egui = { workspace = true, optional = true }
+halopdf-ui = { workspace = true, optional = true }
+halopdf-behavior = { workspace = true, optional = true }
+halopdf-theme = { workspace = true, optional = true }
+halopdf-keymap = { workspace = true, optional = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+halopdf-ui = { workspace = true, features = ["suite"] }
+
+[features]
+suite = ["screen-testing", "halopdf-ui/suite"]
+default = []
+# The matches of a search (`find`), and the find bar (`ui::find`, with `ui`).
+find = []
+# The egui parts: `ui::editor` (canvas text editor on halopdf-ui's IME composer), `ui::character` and `ui::find`.
+ui = ["dep:egui", "dep:halopdf-behavior", "dep:halopdf-ui", "dep:halopdf-theme", "dep:halopdf-keymap"]
+# The screen tests and the stories: the integration binary `it` and the stories registered in halopdf-ui's registry.
+screen-testing = ["ui", "halopdf-ui/testing"]

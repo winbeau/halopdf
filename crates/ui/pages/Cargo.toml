@@ -1,0 +1,43 @@
+[package]
+name = "halopdf-pages"
+description = "Pages of a document: their places on screen and page ranges; with `ui`, the page view, thumbnails, text selection and the page range field."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+autotests = false
+
+[lib]
+# The lib's test target is the crate's one test executable: its trials and, with `screen-testing`, the
+# screen tests in tests/it.
+harness = false
+
+[lints]
+workspace = true
+
+[features]
+suite = ["screen-testing", "halopdf-ui/suite"]
+default = []
+# The page widgets (`halopdf_pages::ui`), on halopdf-ui.
+ui = ["dep:halopdf-behavior", "dep:halopdf-keymap", "dep:halopdf-ui", "dep:halopdf-theme", "dep:egui", "dep:serde_json"]
+# The stories and the integration tests (`tests/it`).
+screen-testing = ["ui", "halopdf-ui/testing"]
+
+[dependencies]
+kurbo = { workspace = true }
+serde = { workspace = true }
+# `ui::range` keeps a page-range row's value as a dialog's JSON field.
+serde_json = { workspace = true, optional = true }
+halopdf-behavior = { workspace = true, optional = true }
+# The arrows the page view reads come with the modifiers held.
+halopdf-keymap = { workspace = true, optional = true }
+halopdf-ui = { workspace = true, optional = true }
+halopdf-theme = { workspace = true, optional = true }
+egui = { workspace = true, optional = true }
+
+[dev-dependencies]
+halopdf-ui = { workspace = true, features = ["suite"] }
+egui = { workspace = true }
+halopdf-i18n = { workspace = true }
+serde_json = { workspace = true }

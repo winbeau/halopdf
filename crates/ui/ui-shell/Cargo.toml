@@ -1,0 +1,63 @@
+[package]
+name = "halopdf-ui-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "The app shell and title bar of the craft UI library, and its eframe entry point"
+
+[lib]
+# Every test lives in the `it` integration binary.
+test = false
+
+[lints]
+workspace = true
+
+[features]
+suite = ["testing", "halopdf-ui-panels/suite"]
+default = []
+# `shell::app`: the eframe entry point.
+app = ["dep:eframe"]
+# `halopdf_ui::testing`.
+testing = ["halopdf-ui-panels/testing"]
+
+[dependencies]
+halopdf-ui-panels = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-theme = { workspace = true }
+halopdf-ui-macros = { workspace = true }
+egui = { workspace = true }
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "x11", "default_fonts"], optional = true }
+halopdf-host = { workspace = true }
+# `ui`: `desktop::fits`, for `embed::before_ui`'s first fit.
+halopdf-window = { workspace = true, features = ["ui"] }
+halopdf-i18n = { workspace = true }
+# The saved forms of `ScreenMode`.
+serde = { workspace = true }
+# The caption button icons.
+halopdf-svg = { workspace = true, features = ["draw"] }
+# `std::time::Instant` on native; the browser clock on wasm, where `Instant::now` panics.
+web-time = "1.1"
+
+# `embed::before_ui` takes the root window's handle (eframe's `Frame`).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+raw-window-handle = "0.6"
+
+# `AppSpec::new` installs `halopdf_window::system::SystemWindows`, which reads AppKit without halopdf-window's egui layer.
+[target.'cfg(target_os = "macos")'.dependencies]
+halopdf-window = { workspace = true, features = ["appkit"] }
+
+[dev-dependencies]
+halopdf-ui-shell = { path = ".", features = ["suite"] }
+halopdf-behavior = { workspace = true }
+halopdf-host = { workspace = true }
+halopdf-theme = { workspace = true }
+halopdf-ui-test-kit = { workspace = true, features = ["suite"] }
+halopdf-window = { workspace = true }
+egui = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+harness = false

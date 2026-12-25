@@ -6,7 +6,7 @@
 
 /// A font from the optional craft-fonts build input, with the manifest line's face index and role
 /// (`ui`, `mono`, `signature`), which the interface font stack reads.
-pub use craft_fonts_build::EmbeddedFace;
+pub use halopdf_fonts_build::EmbeddedFace;
 
 include!(concat!(env!("OUT_DIR"), "/craft_fonts.rs"));
 

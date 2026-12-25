@@ -1,0 +1,85 @@
+//! Per-command modal rules: which of the app's menu commands still run while a dialog, a
+//! full-window workspace or a pending operation has the window.
+//!
+//! [`Gate`] alone greys every app command while [`Gate::modal`] is set. Photoshop is finer: with a
+//! dialog open the view commands (Zoom In, Zoom Out, Fit on Screen, 100 %) still run from their
+//! shortcuts and menus; Camera Raw and the full-window workspaces (Liquify, Select and Mask) block
+//! every command; a pending crop greys most of Image, Layer and Select but leaves the view and
+//! Help commands. [`ModalRules`] says that per command, and [`Gate::allows_under`] applies it.
+//! The app sets the rules when they change, beside the gate ([`crate::NativeMenu::set_modal_rules`]).
+
+use std::fmt;
+use std::sync::Arc;
+
+use halopdf_keymap::CommandRef;
+use halopdf_ui::contract::MemoProps;
+
+use crate::driver::Gate;
+use crate::model::{Builtin, Item};
+
+/// Whether a command may run while a pending operation (an uncommitted crop) is open.
+pub type PendingRule = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
+
+/// What runs from the menus, per command, while the window is modal. Built once by the app and
+/// changed when a workspace or pending operation starts or ends.
+#[derive(Clone, Default, MemoProps)]
+#[non_exhaustive]
+pub struct ModalRules {
+    /// Commands that still run while [`Gate::modal`] is set (a dialog or prompt is open), by
+    /// command id. Empty: none of the app's commands do, as with the gate alone.
+    pub in_dialogs: Vec<String>,
+    /// A full-window workspace (Camera Raw, Liquify, Select and Mask) has the window: no app
+    /// command runs from the menus, [`Self::in_dialogs`] included. The built-in items still do.
+    pub workspace: bool,
+    /// A pending operation is open (an uncommitted crop): only the commands this returns true for
+    /// run. `None`: no pending operation.
+    #[memo_props(covered_by = "revision", reason = "the caller moves the revision with every rule change")]
+    pub pending: Option<PendingRule>,
+    /// The caller's count of rule changes. A rule holds a closure and cannot be compared, so the
+    /// caller says when the rules changed; the menu skips the resync, and the runtime's command gate keeps its answers,
+    /// while it stays the same.
+    pub revision: u64,
+}
+
+// `NativeMenu` keeps the rules in its shared dispatch state, which the platform's menu handler
+// reads from another thread.
+const _: () = {
+    const fn send_sync<T: Send + Sync>() {}
+    send_sync::<ModalRules>()
+};
+
+impl fmt::Debug for ModalRules {
+    // new: `PendingRule` is a closure; print whether one is set.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ModalRules")
+            .field("in_dialogs", &self.in_dialogs)
+            .field("workspace", &self.workspace)
+            .field("pending", &self.pending.is_some())
+            .field("revision", &self.revision)
+            .finish()
+    }
+}
+
+impl Gate {
+    /// Whether `command` may run now under `rules`. The built-in items (Hide, Minimize, the
+    /// built-in Quit) always may. Otherwise, in this order: a workspace blocks every app command;
+    /// a pending operation blocks what its rule refuses; while a shortcut is being recorded
+    /// nothing runs; while a dialog is open ([`Gate::modal`]) only [`ModalRules::in_dialogs`]
+    /// runs. A text field having the keys stops nothing, as with [`Gate::allows`].
+    ///
+    /// With `ModalRules::default()` this is [`Gate::allows_command`].
+    pub fn allows_under(&self, rules: &ModalRules, command: &CommandRef) -> bool {
+        if Builtin::of(command).is_some() {
+            return true;
+        }
+        if rules.workspace || rules.pending.as_ref().is_some_and(|allowed| !allowed(command)) || self.recording_shortcut {
+            return false;
+        }
+        !self.modal || rules.in_dialogs.contains(&command.id)
+    }
+
+    /// [`Gate::allows_under`] for an item.
+    pub fn allows_item_under(&self, rules: &ModalRules, item: &Item) -> bool {
+        self.allows_under(rules, &item.command)
+    }
+}

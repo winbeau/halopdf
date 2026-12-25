@@ -17,7 +17,7 @@
 //! # The built-in profiles
 //!
 //! They are all made by this crate and CC0-1.0. Their descriptions and copyright texts keep the
-//! PhotoCraft and craft-cms names they were first published with: they are embedded in users' files,
+//! PhotoCraft and halopdf-cms names they were first published with: they are embedded in users' files,
 //! which must go on matching byte for byte. **Do not rename them.**
 //!
 //! `profiles/photocraft-coated-cmyk.icc` comes from a Yule–Nielsen modified Neugebauer model of the 16

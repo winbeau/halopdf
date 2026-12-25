@@ -1001,11 +1001,11 @@ fn lithuanian_calendar_localizes_months_and_days_without_changing_field_values()
         assert!(painted.iter().any(|text| text == day), "the Lithuanian weekday header {day} is painted: {painted:?}");
     }
     // A real day cell exposes its full date.
-    let dates = craft_i18n::DateFormat::new(&craft_i18n::Region::from_tag("lt"));
+    let dates = halopdf_i18n::DateFormat::new(&halopdf_i18n::Region::from_tag("lt"));
     let day_label = |year, month| {
         dates.format(
-            craft_i18n::DateTime { date: craft_i18n::CalendarDate::new(year, month, 15).unwrap(), hour: 0, minute: 0, second: 0 },
-            craft_i18n::DateStyle { date: Some(craft_i18n::DateLength::Long), time: None },
+            halopdf_i18n::DateTime { date: halopdf_i18n::CalendarDate::new(year, month, 15).unwrap(), hour: 0, minute: 0, second: 0 },
+            halopdf_i18n::DateStyle { date: Some(halopdf_i18n::DateLength::Long), time: None },
         )
     };
     h.get_by_label(&day_label(y, u8::try_from(m).unwrap()));
@@ -1023,7 +1023,7 @@ fn lithuanian_calendar_localizes_months_and_days_without_changing_field_values()
     h.set_option("date-language", "en").unwrap();
     h.run_steps(2);
     click_field(&mut h, "due", 0);
-    let english = craft_i18n::DateFormat::new(&craft_i18n::Region::from_tag("en"));
+    let english = halopdf_i18n::DateFormat::new(&halopdf_i18n::Region::from_tag("en"));
     h.get_by_label(&english.year_month(ny, u8::try_from(nm).unwrap()));
     h.get_by_label("Pirmyn");
     assert_eq!(value(&h, "due"), saved, "changing the calendar language must not edit the field");

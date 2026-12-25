@@ -1,10 +1,10 @@
 //! The Print dialog as a person uses it: its cards and groups, the pages to print, presets, the PDF menu and the keys.
 
 use crate::print::{Rig, list_printers, record_spooler, restore, rig_on, saves, shown_button};
-use craft_ui::dialog::HeldOk;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::print::{Binding, BookletSubset, Content, Orientation, PageOrder, SizeMode, Subset, spool::Duplex};
+use halopdf_ui::dialog::HeldOk;
 use halopdf_ui_egui::{HaloPdfApp, PrintDraft, PrintGroup, PrintHandling, PrintWhich};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};

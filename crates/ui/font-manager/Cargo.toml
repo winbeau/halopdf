@@ -1,0 +1,54 @@
+[package]
+name = "halopdf-font-manager"
+description = "The font picker: a family field with a list of the installed families, each in its own face."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+
+[lib]
+# Every test lives in the `it` integration binary, so `cargo test` builds the library once.
+test = false
+
+[features]
+suite = ["screen-testing", "halopdf-ui/suite"]
+default = []
+# The picker.
+ui = ["dep:halopdf-behavior", "dep:halopdf-theme", "dep:egui", "dep:halopdf-ui", "dep:halopdf-host", "dep:serde"]
+# The widgets' stories and trials (`tests/it`).
+screen-testing = ["ui", "halopdf-ui/testing", "dep:epaint_default_fonts", "egui/default_fonts"]
+
+[dependencies]
+halopdf-font-catalog = { workspace = true, features = ["default"] }
+halopdf-i18n = { workspace = true }
+egui = { workspace = true, optional = true }
+# The story's installed faces.
+epaint_default_fonts = { version = "0.37", optional = true }
+# A host that wants installed fonts for characters its interface faces lack (language names in
+# their own scripts in the language filter) enables halopdf-ui's `system_fonts` itself.
+halopdf-ui = { workspace = true, optional = true }
+# The Host: settings section, jobs and interface language.
+halopdf-host = { workspace = true, optional = true }
+halopdf-behavior = { workspace = true, optional = true }
+halopdf-theme = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+# Which characters a face has, for its class and its sample.
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
+
+[build-dependencies]
+# The Arabic sample story's face, from the craft fonts set when `CRAFT_FONTS_DIR` names one.
+halopdf-fonts-build = { workspace = true }
+
+[dev-dependencies]
+halopdf-font-manager = { path = ".", features = ["suite"] }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+harness = false
+required-features = ["suite"]
+
+[lints]
+workspace = true

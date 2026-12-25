@@ -40,7 +40,7 @@ fn main() {
 /// PdfCraft's, so [`catalog`] puts this app's name in them.
 const APP_CATALOG: &str = "pdfcraft.tsv";
 
-/// `CRAFT_I18N` from `CRAFT_I18N_DIR`: the `Embedded` list the craft-i18n crate reads.
+/// `CRAFT_I18N` from `CRAFT_I18N_DIR`: the `Embedded` list the halopdf-i18n crate reads.
 fn craft_i18n() -> String {
     println!("cargo::rerun-if-env-changed=CRAFT_I18N_DIR");
     println!("cargo::rerun-if-env-changed=CRAFT_I18N_REQUIRED");
@@ -64,7 +64,7 @@ fn craft_i18n() -> String {
         }
     };
     let mut o = String::from("/// (locale, shared catalog, HaloPDF's catalog), one entry per locale; `\"\"` for a missing file.\n");
-    o.push_str("pub static CRAFT_I18N: &craft_i18n::Embedded = &[\n");
+    o.push_str("pub static CRAFT_I18N: &halopdf_i18n::Embedded = &[\n");
     for (code, shared, app) in entries {
         // `{:?}` escapes the path (Windows backslashes) as a Rust string literal.
         let shared = shared.map_or_else(|| "\"\"".to_string(), |p| format!("include_str!({p:?})"));

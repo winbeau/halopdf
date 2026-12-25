@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use craft_font_catalog::{Catalog, FaceInfo};
+use halopdf_font_catalog::{Catalog, FaceInfo};
 use halopdf_fonts::GlyphOutline;
 
 use super::pixels::{Blur, Field};
@@ -258,7 +258,7 @@ pub(super) fn others() -> &'static [Arc<Face>] {
         let catalog = Catalog::global();
         let known: std::collections::HashSet<String> = LATIN.iter().chain(CJK).filter_map(|f| catalog.family(f)).collect();
         let families = catalog.families();
-        installed(families.iter().filter(|f| !known.contains(*f) && !craft_font_catalog::is_private_family(f)).map(String::as_str))
+        installed(families.iter().filter(|f| !known.contains(*f) && !halopdf_font_catalog::is_private_family(f)).map(String::as_str))
     })
 }
 

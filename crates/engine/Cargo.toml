@@ -10,7 +10,7 @@ workspace = true
 
 [dependencies]
 halopdf-docpath = { workspace = true }
-craft-font-catalog = { workspace = true }
+halopdf-font-catalog = { workspace = true }
 halopdf-image-codecs = { workspace = true }
 halopdf-measure = { workspace = true }
 image = { version = "0.25", default-features = false }

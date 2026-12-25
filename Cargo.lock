@@ -1136,554 +1136,38 @@ dependencies = [
 
 [[package]]
 name = "craft"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
- "craft-behavior",
- "craft-browse",
- "craft-color-ui",
- "craft-dialogs",
- "craft-draw",
- "craft-font-catalog",
- "craft-font-manager",
- "craft-host",
- "craft-i18n",
- "craft-imaging",
- "craft-keymap",
- "craft-menu",
- "craft-pages",
- "craft-platform",
- "craft-print",
- "craft-quit",
- "craft-review",
- "craft-settings",
- "craft-text",
- "craft-theme",
- "craft-ui",
- "craft-web-host",
- "craft-window",
  "egui",
  "halopdf-atomic",
+ "halopdf-behavior",
+ "halopdf-browse",
+ "halopdf-color-ui",
+ "halopdf-desktop",
+ "halopdf-dialogs",
  "halopdf-docpath",
+ "halopdf-draw",
+ "halopdf-font-catalog",
+ "halopdf-font-manager",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-imaging",
+ "halopdf-keymap",
+ "halopdf-menu",
+ "halopdf-pages",
+ "halopdf-quit",
+ "halopdf-review",
+ "halopdf-settings",
+ "halopdf-svg",
+ "halopdf-system-print",
+ "halopdf-text",
+ "halopdf-theme",
+ "halopdf-tracked",
+ "halopdf-ui",
+ "halopdf-web-api",
+ "halopdf-web-host",
+ "halopdf-window",
  "toml",
-]
-
-[[package]]
-name = "craft-behavior"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "bitflags 2.13.2",
- "craft-host",
- "craft-keymap",
- "craft-theme",
- "craft-tracked",
- "craft-ui-macros",
- "emath",
- "kurbo 0.13.1",
- "serde",
- "smallvec",
-]
-
-[[package]]
-name = "craft-browse"
-version = "0.1.0"
-dependencies = [
- "craft-host",
- "craft-platform",
-]
-
-[[package]]
-name = "craft-color-ui"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-settings",
- "craft-theme",
- "craft-ui",
- "egui",
- "halopdf-cms",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-dialogs"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "craft-behavior",
- "craft-browse",
- "craft-host",
- "craft-i18n",
- "craft-platform",
- "craft-ui",
- "egui",
- "futures-lite",
- "halopdf-atomic",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "raw-window-handle",
- "rfd",
- "serde_json",
- "zbus",
-]
-
-[[package]]
-name = "craft-draw"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
- "egui",
-]
-
-[[package]]
-name = "craft-font-catalog"
-version = "0.1.0"
-dependencies = [
- "fontique",
- "skrifa 0.47.0",
- "thiserror 2.0.21",
- "windows-registry",
-]
-
-[[package]]
-name = "craft-font-manager"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-font-catalog",
- "craft-fonts-build",
- "craft-host",
- "craft-i18n",
- "craft-theme",
- "craft-ui",
- "egui",
- "serde",
- "skrifa 0.44.0",
-]
-
-[[package]]
-name = "craft-fonts-build"
-version = "0.1.0"
-
-[[package]]
-name = "craft-host"
-version = "0.1.0"
-dependencies = [
- "bitflags 2.13.2",
- "craft-i18n",
- "egui",
- "serde",
- "toml",
- "web-time",
-]
-
-[[package]]
-name = "craft-i18n"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "fixed_decimal",
- "icu_calendar",
- "icu_collator",
- "icu_datetime",
- "icu_decimal",
- "icu_locale_core",
- "icu_locale_fallback",
- "icu_normalizer",
- "icu_plurals",
- "icu_properties",
- "icu_provider",
- "icu_provider_adapters",
- "icu_provider_blob",
- "icu_time",
- "log",
- "objc2-foundation 0.3.2",
- "sys-locale",
- "unicode-bidi",
- "windows-registry",
- "writeable",
-]
-
-[[package]]
-name = "craft-imaging"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-ui",
- "egui",
-]
-
-[[package]]
-name = "craft-keymap"
-version = "0.1.0"
-dependencies = [
- "craft-host",
- "craft-i18n",
- "craft-tracked",
- "craft-ui-macros",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-menu"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-quit",
- "craft-theme",
- "craft-ui",
- "craft-window",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-pages"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
- "egui",
- "kurbo 0.13.1",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-platform"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "async-channel",
- "async-io",
- "async-process",
- "clipboard-win",
- "core-graphics2",
- "craft-host",
- "craft-theme",
- "futures-lite",
- "halopdf-atomic",
- "halopdf-docpath",
- "js-sys",
- "log",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "rfd",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "windows",
- "wl-clipboard-rs",
- "x11rb",
- "xcap",
- "zbus",
-]
-
-[[package]]
-name = "craft-print"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-theme",
- "craft-ui",
- "craft-winprint-gdi",
- "egui",
- "log",
- "miniz_oxide 0.9.1",
- "roxmltree 0.21.2",
- "serde",
- "serde_json",
- "tempfile",
- "winprint 0.2.1 (git+https://github.com/storytold/winprint.rs?rev=8ae097ef941b432b0e7671b1ec3a506800e65e57)",
- "winsafe",
-]
-
-[[package]]
-name = "craft-quit"
-version = "0.1.0"
-dependencies = [
- "dispatch2",
- "egui",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
-name = "craft-review"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
- "egui",
- "image",
- "kurbo 0.13.1",
- "serde",
-]
-
-[[package]]
-name = "craft-settings"
-version = "0.1.0"
-dependencies = [
- "craft-host",
- "dirs",
- "halopdf-atomic",
- "log",
- "serde",
- "toml",
- "toml_edit",
- "web-sys",
- "web-time",
-]
-
-[[package]]
-name = "craft-svg"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "resvg 0.48.1",
- "roxmltree 0.21.2",
- "thiserror 2.0.21",
- "usvg 0.48.1",
-]
-
-[[package]]
-name = "craft-text"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
- "egui",
- "serde",
-]
-
-[[package]]
-name = "craft-theme"
-version = "0.1.0"
-dependencies = [
- "bitflags 2.13.2",
- "craft-tracked",
- "craft-ui-macros",
- "ecolor",
- "log",
- "serde",
- "serde_json",
- "smallvec",
-]
-
-[[package]]
-name = "craft-tracked"
-version = "0.1.0"
-
-[[package]]
-name = "craft-ui"
-version = "0.1.0"
-dependencies = [
- "craft-ui-canvas",
- "craft-ui-contract",
- "craft-ui-panels",
- "craft-ui-patterns",
- "craft-ui-shell",
- "craft-ui-widgets",
-]
-
-[[package]]
-name = "craft-ui-canvas"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-i18n",
- "craft-keymap",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
- "egui",
- "serde",
-]
-
-[[package]]
-name = "craft-ui-contract"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "craft-behavior",
- "craft-font-catalog",
- "craft-fonts-build",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-platform",
- "craft-quit",
- "craft-settings",
- "craft-svg",
- "craft-theme",
- "craft-tracked",
- "craft-ui-macros",
- "craft-window",
- "egui",
- "epaint_default_fonts",
- "flate2",
- "halopdf-codepage",
- "inventory",
- "log",
- "scoped-tls",
- "serde",
- "serde_json",
- "siphasher",
- "skrifa 0.44.0",
- "smallvec",
- "toml",
- "typeid",
- "wasm-bindgen-futures",
- "web-time",
-]
-
-[[package]]
-name = "craft-ui-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro-crate",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "craft-ui-panels"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-quit",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-widgets",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-ui-patterns"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
- "egui",
- "serde",
- "serde_json",
- "zeroize",
-]
-
-[[package]]
-name = "craft-ui-shell"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-svg",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
- "craft-window",
- "eframe",
- "egui",
- "raw-window-handle",
- "serde",
- "web-time",
-]
-
-[[package]]
-name = "craft-ui-widgets"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-svg",
- "craft-theme",
- "craft-ui-contract",
- "craft-ui-macros",
- "egui",
- "log",
- "serde",
- "smallvec",
-]
-
-[[package]]
-name = "craft-web-host"
-version = "0.1.0"
-dependencies = [
- "craft-host",
- "craft-platform",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
-name = "craft-win32"
-version = "0.1.0"
-dependencies = [
- "winsafe",
-]
-
-[[package]]
-name = "craft-window"
-version = "0.1.0"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-settings",
- "craft-win32",
- "egui",
- "halopdf-atomic",
- "muda",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "raw-window-handle",
- "serde_json",
- "wayland-client",
- "winsafe",
 ]
 
 [[package]]
@@ -3156,27 +2640,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-behavior"
+version = "0.23.1"
+dependencies = [
+ "accesskit",
+ "bitflags 2.13.2",
+ "emath",
+ "halopdf-host",
+ "halopdf-keymap",
+ "halopdf-theme",
+ "halopdf-tracked",
+ "halopdf-ui-macros",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+ "smallvec",
+]
+
+[[package]]
+name = "halopdf-browse"
+version = "0.23.1"
+dependencies = [
+ "halopdf-desktop",
+ "halopdf-host",
+ "halopdf-ui",
+]
+
+[[package]]
 name = "halopdf-build-unify"
 version = "0.0.0"
 dependencies = [
+ "accesskit",
+ "ahash",
  "bitflags 2.13.2",
  "bytemuck",
  "cbc",
  "chrono",
  "cipher",
  "craft",
- "craft-font-catalog",
- "craft-host",
- "craft-i18n",
- "craft-platform",
- "craft-print",
- "craft-ui",
- "craft-ui-canvas",
- "craft-ui-contract",
- "craft-ui-panels",
- "craft-ui-patterns",
- "craft-ui-shell",
- "craft-ui-widgets",
  "crc32fast",
  "crossbeam-utils",
  "crypto-common 0.1.7",
@@ -3184,6 +2685,8 @@ dependencies = [
  "ctutils",
  "digest 0.10.7",
  "digest 0.11.3",
+ "dispatch2",
+ "ecolor",
  "eframe",
  "egui",
  "egui-wgpu",
@@ -3191,6 +2694,7 @@ dependencies = [
  "egui_glow",
  "egui_kittest",
  "either",
+ "emath",
  "epaint",
  "epaint_default_fonts",
  "errno",
@@ -3201,6 +2705,35 @@ dependencies = [
  "glutin",
  "glutin-winit",
  "half",
+ "halopdf-color-ui",
+ "halopdf-desktop",
+ "halopdf-dialogs",
+ "halopdf-draw",
+ "halopdf-font-catalog",
+ "halopdf-font-manager",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-imaging",
+ "halopdf-keymap",
+ "halopdf-opc",
+ "halopdf-pages",
+ "halopdf-quit",
+ "halopdf-review",
+ "halopdf-settings",
+ "halopdf-svg",
+ "halopdf-system-print",
+ "halopdf-text",
+ "halopdf-ui",
+ "halopdf-ui-canvas",
+ "halopdf-ui-contract",
+ "halopdf-ui-panels",
+ "halopdf-ui-patterns",
+ "halopdf-ui-shell",
+ "halopdf-ui-test-kit",
+ "halopdf-ui-widgets",
+ "halopdf-window",
+ "halopdf-wordmodel",
+ "halopdf-zip",
  "hashbrown 0.17.1",
  "hybrid-array",
  "icu_collections",
@@ -3214,17 +2747,22 @@ dependencies = [
  "inout",
  "kurbo 0.13.1",
  "libc",
+ "linebender_resource_handle",
  "litemap",
  "log",
  "memchr",
  "num-traits",
  "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
  "objc2-foundation 0.3.2",
  "once_cell",
  "postcard",
  "potential_utf",
  "proc-macro2",
  "quote",
+ "raw-window-handle",
+ "read-fonts 0.41.0",
  "regex-syntax",
  "rfd",
  "rustix 1.1.6",
@@ -3254,6 +2792,7 @@ dependencies = [
  "winnow",
  "writeable",
  "yoke",
+ "zerocopy",
  "zerotrie",
  "zerovec",
  "zlib-rs",
@@ -3282,6 +2821,22 @@ name = "halopdf-codepage"
 version = "0.23.1"
 dependencies = [
  "encoding_rs",
+]
+
+[[package]]
+name = "halopdf-color-ui"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-cms",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-settings",
+ "halopdf-theme",
+ "halopdf-ui",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3358,6 +2913,63 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-desktop"
+version = "0.23.1"
+dependencies = [
+ "arboard",
+ "async-channel",
+ "async-io",
+ "async-process",
+ "clipboard-win",
+ "core-graphics2",
+ "futures-lite",
+ "halopdf-atomic",
+ "halopdf-docpath",
+ "halopdf-host",
+ "halopdf-theme",
+ "js-sys",
+ "log",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "rfd",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "windows",
+ "wl-clipboard-rs",
+ "x11rb",
+ "xcap",
+ "zbus",
+]
+
+[[package]]
+name = "halopdf-dialogs"
+version = "0.23.1"
+dependencies = [
+ "block2 0.6.2",
+ "egui",
+ "futures-lite",
+ "halopdf-atomic",
+ "halopdf-behavior",
+ "halopdf-browse",
+ "halopdf-desktop",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-ui",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "rfd",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
 name = "halopdf-docpath"
 version = "0.23.1"
 dependencies = [
@@ -3382,6 +2994,17 @@ dependencies = [
  "thiserror 2.0.21",
  "unicode-bidi",
  "zip",
+]
+
+[[package]]
+name = "halopdf-draw"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-keymap",
+ "halopdf-theme",
+ "halopdf-ui",
 ]
 
 [[package]]
@@ -3421,7 +3044,6 @@ name = "halopdf-engine"
 version = "0.23.1"
 dependencies = [
  "chrono",
- "craft-font-catalog",
  "getrandom 0.4.3",
  "halopdf-a11y",
  "halopdf-annot",
@@ -3436,6 +3058,7 @@ dependencies = [
  "halopdf-edit",
  "halopdf-export",
  "halopdf-filters",
+ "halopdf-font-catalog",
  "halopdf-fonts",
  "halopdf-forms",
  "halopdf-geom",
@@ -3498,14 +3121,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-font-catalog"
+version = "0.23.1"
+dependencies = [
+ "fontique",
+ "skrifa 0.47.0",
+ "thiserror 2.0.21",
+ "windows-registry",
+]
+
+[[package]]
+name = "halopdf-font-manager"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "epaint_default_fonts",
+ "halopdf-behavior",
+ "halopdf-font-catalog",
+ "halopdf-font-manager",
+ "halopdf-fonts-build",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-theme",
+ "halopdf-ui",
+ "serde",
+ "skrifa 0.44.0",
+]
+
+[[package]]
 name = "halopdf-fonts"
 version = "0.23.1"
 dependencies = [
- "craft-fonts-build",
  "halopdf-cos",
+ "halopdf-fonts-build",
  "harfrust",
  "skrifa 0.44.0",
  "unicode-bidi",
+]
+
+[[package]]
+name = "halopdf-fonts-build"
+version = "0.23.1"
+dependencies = [
+ "halopdf-fonts-build-consumer",
+]
+
+[[package]]
+name = "halopdf-fonts-build-consumer"
+version = "0.23.1"
+dependencies = [
+ "halopdf-fonts-build",
 ]
 
 [[package]]
@@ -3528,6 +3193,45 @@ name = "halopdf-geom"
 version = "0.23.1"
 
 [[package]]
+name = "halopdf-host"
+version = "0.23.1"
+dependencies = [
+ "bitflags 2.13.2",
+ "egui",
+ "halopdf-i18n",
+ "serde",
+ "toml",
+ "web-time",
+]
+
+[[package]]
+name = "halopdf-i18n"
+version = "0.23.1"
+dependencies = [
+ "chrono",
+ "fixed_decimal",
+ "icu_calendar",
+ "icu_collator",
+ "icu_datetime",
+ "icu_decimal",
+ "icu_locale_core",
+ "icu_locale_fallback",
+ "icu_normalizer",
+ "icu_plurals",
+ "icu_properties",
+ "icu_provider",
+ "icu_provider_adapters",
+ "icu_provider_blob",
+ "icu_time",
+ "log",
+ "objc2-foundation 0.3.2",
+ "sys-locale",
+ "unicode-bidi",
+ "windows-registry",
+ "writeable",
+]
+
+[[package]]
 name = "halopdf-image-codecs"
 version = "0.23.1"
 dependencies = [
@@ -3547,6 +3251,16 @@ dependencies = [
  "tiff",
  "zune-core",
  "zune-jpeg",
+]
+
+[[package]]
+name = "halopdf-imaging"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-ui",
 ]
 
 [[package]]
@@ -3586,6 +3300,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-keymap"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-settings",
+ "halopdf-tracked",
+ "halopdf-ui-macros",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "halopdf-math"
 version = "0.23.1"
 dependencies = [
@@ -3607,6 +3336,26 @@ dependencies = [
  "halopdf-testkit",
  "serde",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-menu"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-quit",
+ "halopdf-theme",
+ "halopdf-ui",
+ "halopdf-window",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3681,6 +3430,21 @@ dependencies = [
  "halopdf-oracle",
  "halopdf-syntax",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-pages"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-theme",
+ "halopdf-ui",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3759,16 +3523,28 @@ dependencies = [
 name = "halopdf-print"
 version = "0.23.1"
 dependencies = [
- "craft-print",
  "halopdf-cms",
  "halopdf-content",
  "halopdf-cos",
  "halopdf-model",
  "halopdf-render",
+ "halopdf-system-print",
  "log",
  "skrifa 0.44.0",
  "thiserror 2.0.21",
  "winprint 0.2.1 (git+https://github.com/storytold/winprint.rs?rev=5f80b9baf6b58937c401656634e42d33f00ddf49)",
+]
+
+[[package]]
+name = "halopdf-quit"
+version = "0.23.1"
+dependencies = [
+ "dispatch2",
+ "egui",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -3832,6 +3608,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-review"
+version = "0.23.1"
+dependencies = [
+ "base64 0.23.1",
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-theme",
+ "halopdf-ui",
+ "image",
+ "kurbo 0.13.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "halopdf-rtf"
 version = "0.23.1"
 dependencies = [
@@ -3840,6 +3634,23 @@ dependencies = [
  "halopdf-flow",
  "halopdf-wordmodel",
  "image",
+]
+
+[[package]]
+name = "halopdf-settings"
+version = "0.23.1"
+dependencies = [
+ "dirs",
+ "halopdf-atomic",
+ "halopdf-host",
+ "halopdf-settings",
+ "log",
+ "serde",
+ "tempfile",
+ "toml",
+ "toml_edit",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]
@@ -3895,6 +3706,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-svg"
+version = "0.23.1"
+dependencies = [
+ "flate2",
+ "resvg 0.48.1",
+ "roxmltree 0.21.2",
+ "thiserror 2.0.21",
+ "usvg 0.48.1",
+]
+
+[[package]]
 name = "halopdf-syntax"
 version = "0.23.1"
 dependencies = [
@@ -3916,8 +3738,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-system-print"
+version = "0.23.1"
+dependencies = [
+ "craft-winprint-gdi",
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-theme",
+ "halopdf-ui",
+ "log",
+ "miniz_oxide 0.9.1",
+ "roxmltree 0.21.2",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "winprint 0.2.1 (git+https://github.com/storytold/winprint.rs?rev=8ae097ef941b432b0e7671b1ec3a506800e65e57)",
+ "winsafe",
+]
+
+[[package]]
 name = "halopdf-testkit"
 version = "0.23.1"
+
+[[package]]
+name = "halopdf-text"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-keymap",
+ "halopdf-theme",
+ "halopdf-ui",
+ "serde",
+]
+
+[[package]]
+name = "halopdf-theme"
+version = "0.23.1"
+dependencies = [
+ "bitflags 2.13.2",
+ "ecolor",
+ "halopdf-tracked",
+ "halopdf-ui-macros",
+ "log",
+ "serde",
+ "serde_json",
+ "smallvec",
+]
 
 [[package]]
 name = "halopdf-tiff"
@@ -3930,6 +3798,87 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-tracked"
+version = "0.23.1"
+dependencies = [
+ "halopdf-ui-macros",
+ "serde",
+]
+
+[[package]]
+name = "halopdf-ui"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-i18n",
+ "halopdf-ui",
+ "halopdf-ui-canvas",
+ "halopdf-ui-contract",
+ "halopdf-ui-panels",
+ "halopdf-ui-patterns",
+ "halopdf-ui-shell",
+ "halopdf-ui-widgets",
+]
+
+[[package]]
+name = "halopdf-ui-canvas"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-theme",
+ "halopdf-ui-canvas",
+ "halopdf-ui-macros",
+ "halopdf-ui-panels",
+ "halopdf-ui-test-kit",
+ "serde",
+]
+
+[[package]]
+name = "halopdf-ui-contract"
+version = "0.23.1"
+dependencies = [
+ "accesskit",
+ "egui",
+ "epaint_default_fonts",
+ "flate2",
+ "halopdf-behavior",
+ "halopdf-codepage",
+ "halopdf-desktop",
+ "halopdf-font-catalog",
+ "halopdf-fonts-build",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-quit",
+ "halopdf-settings",
+ "halopdf-svg",
+ "halopdf-theme",
+ "halopdf-tracked",
+ "halopdf-ui-contract",
+ "halopdf-ui-macros",
+ "halopdf-ui-test-kit",
+ "halopdf-window",
+ "inventory",
+ "log",
+ "proc-macro2",
+ "scoped-tls",
+ "serde",
+ "serde_json",
+ "siphasher",
+ "skrifa 0.44.0",
+ "smallvec",
+ "syn 2.0.119",
+ "toml",
+ "typeid",
+ "wasm-bindgen-futures",
+ "web-time",
+]
+
+[[package]]
 name = "halopdf-ui-egui"
 version = "0.23.1"
 dependencies = [
@@ -3939,11 +3888,6 @@ dependencies = [
  "bytemuck",
  "chrono",
  "craft",
- "craft-i18n",
- "craft-keymap",
- "craft-menu",
- "craft-quit",
- "craft-ui",
  "edit-session",
  "eframe",
  "egui",
@@ -3954,12 +3898,17 @@ dependencies = [
  "halopdf-cos",
  "halopdf-engine",
  "halopdf-fonts",
+ "halopdf-i18n",
  "halopdf-image-codecs",
+ "halopdf-keymap",
+ "halopdf-menu",
  "halopdf-model",
  "halopdf-ocr",
  "halopdf-platform",
+ "halopdf-quit",
  "halopdf-render",
  "halopdf-testkit",
+ "halopdf-ui",
  "halopdf-zip",
  "image",
  "js-sys",
@@ -3985,6 +3934,153 @@ dependencies = [
  "winsafe",
  "xattr",
  "zeroize",
+]
+
+[[package]]
+name = "halopdf-ui-macros"
+version = "0.23.1"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "halopdf-ui-panels"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-quit",
+ "halopdf-theme",
+ "halopdf-ui-macros",
+ "halopdf-ui-panels",
+ "halopdf-ui-widgets",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "halopdf-ui-patterns"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-theme",
+ "halopdf-ui-macros",
+ "halopdf-ui-panels",
+ "halopdf-ui-patterns",
+ "halopdf-ui-test-kit",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
+name = "halopdf-ui-shell"
+version = "0.23.1"
+dependencies = [
+ "eframe",
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-svg",
+ "halopdf-theme",
+ "halopdf-ui-macros",
+ "halopdf-ui-panels",
+ "halopdf-ui-shell",
+ "halopdf-ui-test-kit",
+ "halopdf-window",
+ "raw-window-handle",
+ "serde",
+ "web-time",
+]
+
+[[package]]
+name = "halopdf-ui-test-kit"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-ui-contract",
+]
+
+[[package]]
+name = "halopdf-ui-widgets"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-i18n",
+ "halopdf-keymap",
+ "halopdf-svg",
+ "halopdf-theme",
+ "halopdf-ui-contract",
+ "halopdf-ui-macros",
+ "halopdf-ui-test-kit",
+ "halopdf-ui-widgets",
+ "log",
+ "serde",
+ "smallvec",
+]
+
+[[package]]
+name = "halopdf-web-api"
+version = "0.23.1"
+dependencies = [
+ "js-sys",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "halopdf-web-host"
+version = "0.23.1"
+dependencies = [
+ "halopdf-desktop",
+ "halopdf-host",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "halopdf-win32"
+version = "0.23.1"
+dependencies = [
+ "winsafe",
+]
+
+[[package]]
+name = "halopdf-window"
+version = "0.23.1"
+dependencies = [
+ "egui",
+ "halopdf-atomic",
+ "halopdf-behavior",
+ "halopdf-host",
+ "halopdf-settings",
+ "halopdf-win32",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "serde_json",
+ "tempfile",
+ "wayland-client",
+ "winsafe",
 ]
 
 [[package]]

@@ -1,0 +1,141 @@
+//! A move by drag: direction lock and snapping along a ray.
+//!
+//! - [`MoveGesture`]: the Move tool's rules as a value the tool owns. ⇧ locks the offset from the
+//!   press to 4 or 8 directions ([`lock_direction`]) and ⌥ held at the press copies once the
+//!   pointer has travelled [`ConstrainStyle::copy_reach`]. The gesture reports values; the tool
+//!   owns the gesture id, the label, the value before and the cancel, so the duplicate and the
+//!   move are one undo step from the tool's mark at the press.
+//!
+//! There is no library Move tool: picking what moves and changing the document are the app's.
+//! A tool passes `ToolContext::slop` for both distances of the [`ConstrainStyle`]: a stroke
+//! width is not a distance, so no token feeds either.
+//!
+//! ```no_run
+//! use halopdf_behavior::geometry::{ConstrainStyle, Directions, MoveGesture};
+//! use halopdf_keymap::Mods;
+//! use kurbo::Point;
+//! # fn demo(slop: f64, doc: Point, mods: Mods, zoom: f64) {
+//! // `CanvasTool::press`: the tool takes its undo mark and gesture id.
+//! let mut drag = MoveGesture::press(&ConstrainStyle::new(slop, slop), doc, mods, Directions::Four);
+//! // `CanvasTool::drag`, each sample:
+//! if let Some(value) = drag.follow(doc, mods, zoom) {
+//!     let _ = value.delta; // an update event with `value`
+//! }
+//! // `CanvasTool::release`:
+//! let _ = drag.release(doc, mods, zoom).delta; // a commit event; no offset means no undo step
+//! # }
+//! ```
+//! `CanvasTool::cancel` drops the gesture and restores the tool's mark, which also takes back a
+//! copy.
+
+use halopdf_keymap::Mods;
+use kurbo::{Point, Vec2};
+
+use super::lock::{Directions, lock_direction};
+
+/// The distances of the move and stroke rules, in screen points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ConstrainStyle {
+    /// Screen points an ⌥-drag travels before it copies.
+    pub copy_reach: f64,
+    /// Screen points a ⇧ stroke travels from its origin before its direction locks.
+    pub stroke_lock: f64,
+}
+
+impl ConstrainStyle {
+    /// A style with the two distances; a tool passes `ToolContext::slop` for both.
+    pub const fn new(copy_reach: f64, stroke_lock: f64) -> Self {
+        Self { copy_reach, stroke_lock }
+    }
+}
+
+/// The value of a move drag.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct MoveValue {
+    /// The offset from the press in document units, after the ⇧ lock.
+    pub delta: Vec2,
+    /// True from the first value after the pointer travelled
+    /// [`copy_reach`](ConstrainStyle::copy_reach) screen points with ⌥ held at the press, and for
+    /// the rest of the drag. The tool duplicates on the first value that carries it. ⌥ pressed
+    /// after the press does nothing.
+    pub copy: bool,
+}
+
+/// A Move-tool drag in progress: the press, whether ⌥ was held at it, and the last locked
+/// offset. The tool keeps it between events and drops it after [`release`](Self::release) or on
+/// cancel.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MoveGesture {
+    start: Point,
+    directions: Directions,
+    copy_reach: f64,
+    alt_at_press: bool,
+    value: MoveValue,
+    /// The last locked offset, for the hysteresis; `None` while ⇧ is up.
+    locked: Option<Vec2>,
+    /// The pointer has been half a document unit or more from the press on an axis.
+    left: bool,
+}
+
+impl MoveGesture {
+    /// Starts a drag at `start` (document units) with the keys held at the press.
+    pub fn press(style: &ConstrainStyle, start: Point, mods: Mods, directions: Directions) -> MoveGesture {
+        MoveGesture {
+            start,
+            directions,
+            copy_reach: style.copy_reach,
+            alt_at_press: mods.alt,
+            value: MoveValue::default(),
+            locked: None,
+            left: false,
+        }
+    }
+
+    /// The pointer moved to `at` (document units) with `mods` at `zoom` screen points per
+    /// document unit. ⇧ locks the offset to the gesture's directions with hysteresis from the
+    /// last locked offset; without ⇧ the offset is free and the lock is forgotten. `copy` turns
+    /// on when ⌥ was held at the press and `|delta| × zoom ≥ copy_reach`. Returns the value when
+    /// it changed since the last call, else `None`.
+    pub fn follow(&mut self, at: Point, mods: Mods, zoom: f64) -> Option<MoveValue> {
+        let next = self.value_at(at, mods, zoom);
+        if next == self.value {
+            return None;
+        }
+        self.value = next;
+        Some(next)
+    }
+
+    /// The release at `at`: the same lock as [`follow`](Self::follow) applies, so a release where
+    /// the last value was ends there.
+    pub fn release(mut self, at: Point, mods: Mods, zoom: f64) -> MoveValue {
+        self.value_at(at, mods, zoom)
+    }
+
+    /// The value of the last [`follow`](Self::follow): the offset and whether it copies.
+    pub fn value(&self) -> MoveValue {
+        self.value
+    }
+
+    /// The direction ⇧ holds the offset to, as the last locked offset; `None` while the move is free.
+    pub fn locked(&self) -> Option<Vec2> {
+        self.locked
+    }
+
+    /// The value at `at`, updating the remembered lock; `copy` stays on once on.
+    fn value_at(&mut self, at: Point, mods: Mods, zoom: f64) -> MoveValue {
+        let d = at - self.start;
+        self.left |= d.x.round() != 0.0 || d.y.round() != 0.0;
+        let delta = if mods.shift {
+            let locked = lock_direction(d, self.locked, self.directions);
+            self.locked = Some(locked);
+            locked
+        } else {
+            self.locked = None;
+            d
+        };
+        let copy = self.value.copy || (self.alt_at_press && delta.hypot() * zoom >= self.copy_reach);
+        MoveValue { delta, copy }
+    }
+}

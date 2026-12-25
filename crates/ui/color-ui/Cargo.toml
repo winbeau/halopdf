@@ -1,0 +1,41 @@
+[package]
+name = "halopdf-color-ui"
+description = "The colour picker dialog and the swatch palette."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+autotests = false
+
+[lib]
+# The lib's test target is the crate's one test executable: its trials and, with `screen-testing`, the
+# screen tests in tests/it.
+harness = false
+
+[lints]
+workspace = true
+
+[features]
+suite = ["screen-testing", "halopdf-ui/suite"]
+default = []
+# The colour widgets (`halopdf_color_ui::ui`).
+ui = ["dep:halopdf-behavior", "dep:halopdf-ui", "dep:egui", "dep:halopdf-settings", "dep:serde_json"]
+# The widgets' stories and trials (`tests/it`).
+screen-testing = ["ui", "halopdf-ui/testing"]
+
+[dependencies]
+halopdf-behavior = { workspace = true, optional = true }
+halopdf-cms = { workspace = true }
+halopdf-host = { workspace = true }
+halopdf-i18n = { workspace = true }
+halopdf-settings = { workspace = true, optional = true }
+halopdf-theme = { workspace = true }
+halopdf-ui = { workspace = true, optional = true }
+egui = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+halopdf-ui = { workspace = true, features = ["suite"] }
+egui = { workspace = true }
