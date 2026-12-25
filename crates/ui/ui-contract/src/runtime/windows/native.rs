@@ -196,8 +196,7 @@ fn standing(ctx: &Context, viewport: ViewportId, level: WindowLevel) -> Standing
 }
 
 /// Applies `opacity` to the OS window. A faded window is told again in every pass; an opaque one only when it was
-/// faded. Returns whether the platform applied
-/// it now.
+/// faded. Returns whether the platform applied it now.
 fn set_opacity(ctx: &Context, viewport: ViewportId, opacity: f32) -> bool {
     let opacity = opacity.clamp(0.0, 1.0);
     let before = PerViewport::<Record>::with(ctx, viewport, |record| record.opacity.replace(opacity));

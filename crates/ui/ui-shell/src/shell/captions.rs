@@ -1,4 +1,5 @@
-//! The caption record: where an app-drawn title bar put its caption buttons and drag areas. A bar registers them as exclusive parts (`PartBuilder::exclusive`) and
+//! The caption record: where an app-drawn title bar put its caption buttons and drag areas. A bar registers them as
+//! exclusive parts (`PartBuilder::exclusive`) and
 //! [`WindowHost::caption_regions`](crate::runtime::windows::WindowHost::caption_regions) reads them back.
 
 /// A caption button.

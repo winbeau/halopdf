@@ -738,9 +738,8 @@ impl BodyHooks<'_> {
 
     /// The move band and the grips (16.3). A layer's move and resize the layer; those of an OS window (`os_window`)
     /// stand by `WindowParts` and join the window's exclusive list (`WindowHost::caption_regions`). A layer's parts never
-    /// join it, except the band of a layer that moves the
-    /// window it is shown in (`Overlay::moves_window`): that band is a drag area of the window. `held` is the grip a
-    /// drag holds (`WindowMode::held`), which stays declared until its release.
+    /// join it, except the band of a layer that moves the window it is shown in (`Overlay::moves_window`): that band is
+    /// a drag area of the window. `held` is the grip a drag holds (`WindowMode::held`), which stays declared until its release.
     pub(super) fn move_parts<C: Container>(props: &ContainerProps, regions: &Regions, rect: Rect, held: Option<usize>, pcx: &mut PartsCx<'_, C>) {
         let ctx = pcx.ui.ctx().clone();
         let reason = "the Move and Size commands of the window command set do the same";

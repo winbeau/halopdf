@@ -208,7 +208,7 @@ pub struct HaloPdfApp {
     ui_font_language: Option<&'static str>,
     /// Asks for a frame from any thread; every queue calls it when a job finishes.
     pub(crate) wake: halopdf_host::Wake,
-    /// Files the operating system, another launch, a drop or the embedding page asked to open.
+    /// Files the operating system, another launch or a drop asked to open.
     intake: halopdf_desktop::open::FileIntake,
     /// The native file panels the host's file service asks through; pumped every pass.
     file_panels: Option<halopdf_dialogs::service::FilePanels>,
