@@ -5,7 +5,6 @@ use egui::Ui;
 use halopdf_theme::ColorModel;
 use halopdf_ui::contract::{Bind, Entry, Gap, LabelScheme, Props as _, Show as _, ShowContainer as _, Sizing};
 use halopdf_ui::form::{Field, FieldGroup};
-use halopdf_ui::layout::RowAlign;
 use halopdf_ui::layout_components::Row;
 use halopdf_ui::pickers::Select;
 use halopdf_ui::runtime::env::{Env, Label};

@@ -7,7 +7,7 @@ use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
 use halopdf_ui::contract::{Bind, FieldLayout, FooterSlot, Gap, GlyphLabel, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
 use halopdf_ui::display::{Shade, Text};
 use halopdf_ui::form::Field;
-use halopdf_ui::layout::{CellAlign, GridFit, RowAlign, empty_cell};
+use halopdf_ui::layout::{CellAlign, GridFit, empty_cell};
 use halopdf_ui::layout_components::{Grid, Row, Stack};
 use halopdf_ui::runtime::env::{Env, Label, UnitKind};
 use halopdf_ui::text::{HexField, NumberField, UnitPlacement};

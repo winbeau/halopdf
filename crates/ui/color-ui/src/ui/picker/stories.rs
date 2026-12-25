@@ -3,7 +3,7 @@
 
 use egui::Ui;
 use halopdf_theme::{Channel, ColorModel, DefaultOn, HsbModel, LabModel, MAX_CHANNELS, ModelValues, OklchModel, RgbModel, Srgba};
-use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::contract::{Bind, Show as _};
 use halopdf_ui::dialog::stories::hosted;
 use halopdf_ui::runtime::env::Label;
 use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
