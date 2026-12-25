@@ -1,11 +1,13 @@
 use crate::object::ObjectIdentifier;
 use crate::reader::ReaderContext;
 use crate::sync::HashMap;
-use crate::sync::{Arc, Mutex, MutexExt};
+use crate::sync::{Arc, Mutex, MutexExt, OnceLock};
 use crate::util::SegmentList;
 use alloc::borrow::Cow;
 use alloc::vec::Vec;
+use core::cmp::Reverse;
 use core::fmt::{Debug, Formatter};
+use core::ops::Range;
 
 /// A container for the bytes of a PDF file.
 #[derive(Clone)]
@@ -37,8 +39,52 @@ impl From<Vec<u8>> for PdfData {
     }
 }
 
-/// The `(object number, offset)` pairs at the start of an object stream.
-type ObjectOffsets = Arc<Vec<(u32, usize)>>;
+/// The members an object stream lists.
+#[derive(Debug)]
+pub(crate) struct Members {
+    /// The `(object number, offset)` pairs at the start of the stream, in order.
+    pub(crate) index: Vec<(u32, usize)>,
+    /// Places in `index`, by where the members there start: of those listed at one offset, the last. Nothing is between that
+    /// offset and itself, so the ones before it are empty.
+    starts: Vec<usize>,
+    /// The places in `index`, by object number. Only an xref entry that names the wrong place needs them.
+    numbers: OnceLock<Vec<usize>>,
+}
+
+impl Members {
+    pub(crate) fn new(index: Vec<(u32, usize)>) -> Self {
+        let mut starts: Vec<usize> = (0..index.len()).collect();
+        let start = |at: usize| index.get(at).map_or(usize::MAX, |entry| entry.1);
+        // The last of equals first, which is the one `dedup_by_key` keeps.
+        starts.sort_unstable_by_key(|&at| (start(at), Reverse(at)));
+        starts.dedup_by_key(|at| start(*at));
+        Self { index, starts, numbers: OnceLock::new() }
+    }
+
+    /// The first entry that lists object `num`.
+    fn listed(&self, num: u32) -> Option<(u32, usize)> {
+        let number = |at: usize| self.index.get(at).map_or(u32::MAX, |entry| entry.0);
+        let numbers = self.numbers.get_or_init(|| {
+            let mut places: Vec<usize> = (0..self.index.len()).collect();
+            places.sort_by_key(|&at| number(at));
+            places
+        });
+        let at = *numbers.get(numbers.partition_point(|&at| number(at) < num))?;
+        self.index.get(at).copied().filter(|entry| entry.0 == num)
+    }
+
+    /// Where object `num` is, which its xref entry has at place `at`: from its offset to where the next member starts, so that a
+    /// damaged one does not take in its neighbour's bytes. If the stream lists another object there, it is where the stream does
+    /// list `num`. `None` for one it does not list, and for an empty one, at whose offset another member is.
+    pub(crate) fn range(&self, num: u32, at: usize) -> Option<Range<usize>> {
+        let (_, start) = self.index.get(at).copied().filter(|entry| entry.0 == num).or_else(|| self.listed(num))?;
+        let entry = |place: Option<&usize>| place.and_then(|&at| self.index.get(at));
+        let next = self.starts.partition_point(|at| entry(Some(at)).is_some_and(|entry| entry.1 <= start));
+        let holder = entry(self.starts.get(next.checked_sub(1)?))?;
+        let end = entry(self.starts.get(next)).map_or(usize::MAX, |entry| entry.1);
+        (holder.0 == num).then_some(start..end)
+    }
+}
 
 /// A structure for storing the data of the PDF.
 // To explain further: This crate uses a zero-parse approach, meaning that objects like
@@ -60,7 +106,7 @@ pub(crate) struct Data {
     // PdfCraft patch: each object stream's header pairs, parsed once. Looking up every object of
     // a stream otherwise reparsed all /N pairs per lookup, quadratic in /N. An entry is at most
     // one pair per four decoded bytes, and decoded streams are kept for the document anyway.
-    object_offsets: Mutex<HashMap<ObjectIdentifier, ObjectOffsets>>,
+    object_offsets: Mutex<HashMap<ObjectIdentifier, Arc<Members>>>,
 }
 
 impl Debug for Data {
@@ -86,13 +132,13 @@ impl Data {
         &self.data
     }
 
-    /// PdfCraft patch: the header pairs of object stream `id`, from `parse` on first use.
-    pub(crate) fn object_offsets(&self, id: ObjectIdentifier, parse: impl FnOnce() -> Option<Vec<(u32, usize)>>) -> Option<Arc<Vec<(u32, usize)>>> {
+    /// PdfCraft patch: the members of object stream `id`, their header pairs from `parse` on first use.
+    pub(crate) fn object_offsets(&self, id: ObjectIdentifier, parse: impl FnOnce() -> Option<Vec<(u32, usize)>>) -> Option<Arc<Members>> {
         if let Some(offsets) = self.object_offsets.get().get(&id) {
             return Some(offsets.clone());
         }
         // Parsed without the lock held; a racing parse of the same stream gives the same table.
-        let parsed = Arc::new(parse()?);
+        let parsed = Arc::new(Members::new(parse()?));
         Some(self.object_offsets.get().entry(id).or_insert(parsed).clone())
     }
 
