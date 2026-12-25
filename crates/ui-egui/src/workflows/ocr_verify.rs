@@ -203,15 +203,6 @@ pub struct Reread {
     pub(crate) ticket: u64,
 }
 
-/// What the Verify screen was asked to read while the models were still being downloaded
-/// ([`OcrVerify::models_landed`] starts it once they are in).
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[allow(dead_code)]
-pub(crate) enum AwaitingModels {
-    Run,
-    Reread { page: usize, region: Option<[f32; 4]> },
-}
-
 /// The OCR Verify screen. One instance per app; lives across frames.
 pub struct OcrVerify {
     pub open: bool,
@@ -240,8 +231,6 @@ pub struct OcrVerify {
     /// A page or region re-read in the job queue: the screen stays live (the review edits and
     /// navigation work) and the reading is applied by [`Self::land_reread`].
     pub reread: Option<Reread>,
-    /// A run or re-read waiting for the models to be downloaded.
-    pub(crate) awaiting_models: Option<AwaitingModels>,
     /// The correction text field's current contents.
     pub correction: String,
     /// Where the per-language dictionary files live (`None`: off).
@@ -289,7 +278,6 @@ impl Default for OcrVerify {
             run: None,
             ticket: 0,
             reread: None,
-            awaiting_models: None,
             correction: String::new(),
             dictionary_dir: None,
             dictionary_language: "en".into(),
@@ -953,25 +941,6 @@ impl OcrVerify {
             VerifyDone::Reread(result)
         });
         self.reread = Some(Reread { page, region, ticket });
-    }
-
-    /// The model download is over: run what waited for it, or say why it can't. Nothing runs
-    /// once the screen is closed.
-    #[allow(dead_code)]
-    pub(crate) fn models_landed(&mut self, app: &mut HaloPdfApp, outcome: Result<(), String>) {
-        let Some(what) = self.awaiting_models.take() else { return };
-        self.message.clear();
-        if let Err(e) = outcome {
-            self.message = crate::i18n::fmt(tl!("Couldn't download the text recognition models: {e}"), &[("e", &e)]);
-            return;
-        }
-        if !self.open {
-            return;
-        }
-        match what {
-            AwaitingModels::Run => self.start_run(app),
-            AwaitingModels::Reread { page, region } => self.start_reread(app, page, region),
-        }
     }
 
     /// Drop a re-read in flight: its key leaves the queue, so whatever the job makes of it is
@@ -1725,62 +1694,6 @@ mod tests {
         assert_eq!(app.ocr_verify.phase, Phase::ReviewReady, "the review survives a failed re-read");
         assert_eq!(app.ocr_verify.page(0).expect("page").words.len(), 1, "the words survive");
         assert!(!app.ocr_verify.message.contains("Re-reading"), "the failure is said: {}", app.ocr_verify.message);
-    }
-
-    /// A Run OCR asked for while the models download runs once they land, rather
-    /// than failing at once with the desktop's "set HALOPDF_MODELS" message.
-    #[test]
-    fn a_run_that_waited_for_the_models_starts_when_they_land() {
-        let (mut app, _) = app_review(vec![vec![word("one", Some(95.0))]]);
-        app.ocr_verify.open = true;
-        app.ocr_verify.awaiting_models = Some(AwaitingModels::Run);
-        with_state(&mut app, |v, app| v.models_landed(app, Ok(())));
-        assert_eq!(app.ocr_verify.awaiting_models, None);
-        assert_eq!(app.ocr_verify.phase, Phase::Running, "the run was submitted");
-        run_jobs(&mut app);
-        // The run either read the blank page (no words) or failed for want of models on this
-        // machine. Either way the old review was replaced by a run.
-        let ran = app.ocr_verify.phase == Phase::RecoverableError || app.ocr_verify.page(0).is_some_and(|p| p.words.is_empty());
-        assert!(ran, "the run started: {:?} {}", app.ocr_verify.phase, app.ocr_verify.message);
-    }
-
-    /// The same for a page or region re-read.
-    #[test]
-    fn a_reread_that_waited_for_the_models_starts_when_they_land() {
-        let (mut app, _) = app_review(vec![vec![word("one", Some(95.0))]]);
-        app.ocr_verify.open = true;
-        app.ocr_verify.awaiting_models = Some(AwaitingModels::Reread { page: 0, region: None });
-        with_state(&mut app, |v, app| v.models_landed(app, Ok(())));
-        assert_eq!(app.ocr_verify.awaiting_models, None);
-        assert!(app.ocr_verify.reread.is_some(), "the re-read started");
-        run_jobs(&mut app);
-        assert!(app.ocr_verify.reread.is_none(), "and landed");
-        assert_eq!(app.ocr_verify.phase, Phase::ReviewReady);
-    }
-
-    /// A failed download is said in the status line, and nothing runs or changes.
-    #[test]
-    fn a_failed_model_download_is_said_and_nothing_runs() {
-        let (mut app, _) = app_review(vec![vec![word("one", Some(95.0))]]);
-        app.ocr_verify.open = true;
-        app.ocr_verify.awaiting_models = Some(AwaitingModels::Run);
-        with_state(&mut app, |v, app| v.models_landed(app, Err("ppocrv6-small-det.onnx: HTTP 404".into())));
-        assert_eq!(app.ocr_verify.awaiting_models, None);
-        assert!(app.ocr_verify.message.contains("Couldn't download") && app.ocr_verify.message.contains("HTTP 404"), "{}", app.ocr_verify.message);
-        assert_eq!(app.ocr_verify.phase, Phase::ReviewReady);
-        assert_eq!(app.ocr_verify.page(0).expect("page").words.len(), 1, "the words are untouched");
-    }
-
-    /// Closing the screen while the models download drops what waited: nothing runs behind it.
-    #[test]
-    fn nothing_waiting_for_the_models_runs_once_the_screen_is_closed() {
-        let (mut app, _) = app_review(vec![vec![word("one", Some(95.0))]]);
-        app.ocr_verify.open = false;
-        app.ocr_verify.awaiting_models = Some(AwaitingModels::Reread { page: 0, region: None });
-        with_state(&mut app, |v, app| v.models_landed(app, Ok(())));
-        assert_eq!(app.ocr_verify.awaiting_models, None);
-        assert!(app.ocr_verify.reread.is_none());
-        assert_eq!(app.ocr_verify.page(0).expect("page").words.len(), 1);
     }
 
     /// A re-read that finds nothing is a typed failure: the words stay, the review stays.

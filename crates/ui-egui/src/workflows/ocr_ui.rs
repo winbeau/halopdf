@@ -529,13 +529,13 @@ impl HaloPdfApp {
     /// boxes over it do not count as text, but real page text does, and such a page (a flyer with a
     /// background picture) is left alone, and is judged again only when the document changes. It
     /// is one undoable step, "Recognize text", and is not run again for that page after Undo.
-    /// Without an engine the page waits for one (see [`Self::await_ocr_models`]).
+    /// Without an engine to read it the page is left alone until the document changes, too.
     pub(crate) fn auto_ocr_scanned_page(&mut self, ctx: &egui::Context) {
         let Some(scan) = self.scan_to_read() else { return };
         // the engine this run will use, not always the built-in one
         let mut settings = self.ocr_draft.settings();
         if halopdf_engine::ocr::engine_unavailable_reason(settings.engine).is_some() {
-            self.await_ocr_models(&scan);
+            self.views[scan.view].auto_ocr_skipped.insert(scan.page, scan.generation);
             return;
         }
         self.views[scan.view].auto_ocr_tried.insert(scan.page);
@@ -545,21 +545,6 @@ impl HaloPdfApp {
         settings.skip_text_pages = true;
         settings.native_text_only = true;
         self.start_ocr_pages(ctx, scan.doc, &[scan.page], settings, true);
-    }
-
-    /// Edit found a scan but no engine can read it. The page is set aside until one can, rather
-    /// than judged again every frame.
-    fn await_ocr_models(&mut self, scan: &ScanToRead) {
-        self.views[scan.view].auto_ocr_awaiting_models.insert(scan.page, scan.generation);
-    }
-
-    /// The OCR models have just loaded: the scans Edit set aside for want of them may be read.
-    /// Nothing loads them while the app runs yet: the model package will (docs/refactor/16-fonts-models.md).
-    #[allow(dead_code)]
-    pub(crate) fn ocr_models_loaded(&mut self) {
-        for view in &mut self.views {
-            view.auto_ocr_awaiting_models.clear();
-        }
     }
 
     /// The page Edit should read now, if there is one: Edit is on outside Read mode with no dialog
@@ -590,9 +575,7 @@ impl HaloPdfApp {
         // A page found not to be a scan is judged again only once the document has changed, not
         // every frame (listing its images parses the page).
         let generation = document.edit_generation();
-        if self.views[view].auto_ocr_skipped.get(&page) == Some(&generation)
-            || self.views[view].auto_ocr_awaiting_models.get(&page) == Some(&generation)
-        {
+        if self.views[view].auto_ocr_skipped.get(&page) == Some(&generation) {
             return None;
         }
         let info = document.info.pages.get(page)?;
@@ -1134,18 +1117,6 @@ mod tests {
         let add = Edit::AddImage { page: 0, rect: Some([0.0, 0.0, 595.0, 842.0]), name: "scan.png".into(), bytes: Arc::new(png) };
         app.session.apply(id, add).unwrap();
         assert_eq!(found(&mut app), Some(0), "a picture over the page makes it a scan");
-    }
-    /// A scan found while no engine could read it waits for one, and is read once the models
-    /// load, though the document has not changed. Before, it was taken for no scan and left unread.
-    #[test]
-    fn a_scan_found_without_the_models_is_read_once_they_load() {
-        let mut app = app_with(scan());
-        let scan = app.scan_to_read().unwrap();
-        app.await_ocr_models(&scan);
-        assert_eq!(found(&mut app), None, "it waits for the models, not judged every frame");
-        app.ocr_models_loaded();
-        assert_eq!(found(&mut app), Some(0), "read once they are in");
-        assert!(app.views[0].auto_ocr_skipped.is_empty(), "never taken for no scan");
     }
     /// A finished run Edit started is applied only once Read mode and dialogs are gone, and waits
     /// in the queue until then; one the user asked for is applied at once. The result is made up,

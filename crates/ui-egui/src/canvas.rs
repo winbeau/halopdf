@@ -240,13 +240,9 @@ pub struct DocView {
     page_sizes: Vec<(f32, f32)>,
     /// Pages that Edit already tried to turn into editable text (once each, so Undo sticks).
     pub(crate) auto_ocr_tried: std::collections::HashSet<usize>,
-    /// Pages Edit looked at and found not to be a scan, with the document's edit generation then:
-    /// they are looked at again only after the document changes (an image added, say).
+    /// Pages Edit looked at and found not to be a scan, or to be one that no engine could read, with the document's edit
+    /// generation then: they are looked at again only after the document changes (an image added, say).
     pub(crate) auto_ocr_skipped: std::collections::HashMap<usize, u64>,
-    /// Scans Edit found while no engine could read them, with the document's edit generation
-    /// then: they wait for one, and are
-    /// read once the models are in (see `HaloPdfApp::ocr_models_loaded`) or the document changes.
-    pub(crate) auto_ocr_awaiting_models: std::collections::HashMap<usize, u64>,
     /// Pages selected in the organize grid or the Pages panel (0-based). Empty means "the current page".
     pub selected: Selection<usize>,
     /// A non-edit action requested by the organize toolbar, handled by the app.
@@ -716,7 +712,6 @@ impl DocView {
             page_sizes: info.pages.iter().map(|p| (p.width, p.height)).collect(),
             auto_ocr_tried: Default::default(),
             auto_ocr_skipped: Default::default(),
-            auto_ocr_awaiting_models: Default::default(),
             selected: Selection::new(Vec::new(), None, None),
             pending_action: None,
             insert_at: None,
