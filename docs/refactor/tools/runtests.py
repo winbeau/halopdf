@@ -40,6 +40,9 @@ def outcomes(text):
     r = {}
     for m in re.finditer(r"^test (.+?)(?: - should panic)? \.\.\. (?:.*?)(ok|FAILED|ignored)\b", text, re.M):
         r[m.group(1)] = m.group(2)
+    # What another test prints on stderr at the same moment can stand before it on the line.
+    for m in re.finditer(r"(?<=\S )test (\S+) \.\.\. (ok|FAILED|ignored)$", text, re.M):
+        r.setdefault(m.group(1), m.group(2))
     failures = re.search(r"\nfailures:\n((?:    \S.*\n)+)\ntest result", text)
     for name in failures.group(1).split("\n") if failures else []:
         if name.strip():
