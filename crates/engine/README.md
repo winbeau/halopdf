@@ -4,7 +4,7 @@ The façade every frontend talks to. It holds the open documents, their edit his
 catalogue; frontends never reach past it into the parsing, rendering or editing crates.
 
 `word_count::count` provides cancellable, page-at-a-time Unicode word and character statistics
-with optional semantic exclusions; see [word-count behavior and limits](../../docs/word-count.md).
+with optional semantic exclusions; what counts as a word is said in `src/word_count.rs`.
 
 - **Layer:** L6. It depends on most of L1–L4 and on nothing above itself. **No UI toolkit** —
   `egui`, `winit`, `eframe` and `rfd` are forbidden below L7, and `xtask layers` enforces it.
@@ -12,9 +12,7 @@ with optional semantic exclusions; see [word-count behavior and limits](../../do
   code keep a last-resort `catch_unwind` guard so an escaped panic becomes an error and the user
   keeps their document.
 
-Two frontends exist on top of it today: `halopdf-ui-egui` (desktop and web) and
-`halopdf-automation` (headless tools, the CLI and MCP). Anything one can do, the other must be
-able to do — see app-agents.md rule 14.
+One frontend stands on top of it: `halopdf-ui-egui`.
 
 HaloPDF supports neither XFA forms nor scripts, and says so (`Document::xfa_form`,
 `Document::unrun_scripts`). A form's calculations and formats made with Acrobat's AF functions
@@ -58,10 +56,10 @@ let bytes = s.save_full_bytes(id)?;   // full rewrite, garbage-collected
 s.mark_saved(id, bytes.clone(), path)?;
 ```
 
-`Edit` is one enum of 75 variants — every undoable change in the product, from
+`Edit` is one enum (`src/edit.rs`) — every undoable change in the product, from
 `RotatePages` to `AddAnnotation`, `SetFieldValue`, `ApplyRedactions` and `AddWatermark`. Adding a
 feature means adding a variant and handling it in `apply`, which is what keeps undo, the dirty
-flag, autosave and the automation tools consistent for free.
+flag and autosave consistent for free.
 
 `Session` also owns the operations that produce a *new* document rather than editing one:
 `create_blank`, `create_from_images`, `create_from_text`, `combine`, `extract`, `split`,
@@ -72,11 +70,11 @@ family (`sign`, `sign_with_timestamp`, `timestamp_document`, `embed_ltv`).
 
 | Module | What it holds |
 |---|---|
-| `commands` | The command registry: id, label, menu, shortcut, and a `Needs` precondition encoding document security. Menus, the ⇧⌘K palette, shortcuts and the control channel all read it, so every surface agrees on what exists and when it is enabled |
+| `commands` | The command registry: id, label, menu, shortcut, and a `Needs` precondition encoding document security. Menus, the ⇧⌘K palette, and shortcuts all read it, so every surface agrees on what exists and when it is enabled |
 | `catalog` | Acrobat's "All tools" information architecture as data — groups, sections, icons, hues, and an `Availability` of `Ready`, `Planned(milestone)` or `Provider`. The UI renders what is *not* built yet, honestly |
 | `actions` | PDF action dispatch (go-to, URI, named, set-layer-state) |
 | `links` | Link creation, properties, and finding URLs in page text |
-| `open_parameters` | A path's PDF open parameters (`manual.pdf#nameddest=Intro`, `#page=12`): the file to open and where to show it. The app and `doc_open` both read them |
+| `open_parameters` | A path's PDF open parameters (`manual.pdf#nameddest=Intro`, `#page=12`): the file to open and where to show it. The app reads them when it opens a path |
 | `ocr`, `compare`, `export` | Façades over the L3/L4 crates of the same names |
 
 Command shortcuts are resolved with `CommandSpec::shortcut_for(mac)` before displaying or
@@ -85,12 +83,10 @@ available for the system Minimize action.
 
 ## Not done here
 
-- **Rendering is still borrowed.** `halopdf-render` wraps `hayro` and inspects through `cos`
-  (ADR-0004). The engine only sees `inspect() -> DocInfo`, `RenderPool` and `text::PageText`, and
-  that API stays frozen while M2 replaces what is behind it.
+- **Drawing pages.** `halopdf-render` does that with `raster` and `interpret`, taken over from
+  `hayro`, and inspects through `cos`. The engine only sees `inspect() -> DocInfo`, `RenderPool` and
+  `text::PageText`.
 - Performance budgets (`misc.performance-budgets`) are not set or enforced.
-- Some shipped features are still reachable only from the UI, not through an `automation` tool;
-  `cargo xtask parity` lists them; closing that gap is tracked in the execution plan (D4).
 
 `doc.text_edit_preview(page, block)` prepares a read-only page background with the selected
 paragraph’s glyphs removed, preserving text positioning, images and colours. It shares the

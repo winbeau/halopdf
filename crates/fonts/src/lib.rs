@@ -1,9 +1,8 @@
 //! halopdf-fonts — font metrics and encodings for generated appearances (L2).
 //!
 //! Standard-14 advance widths are exact (`Std14`, ISO 32000-2 Annex D). What remains approximate
-//! is everything that needs a font *program*: this crate reads font dictionaries, never embedded
-//! programs, so it has no glyph outlines for document fonts and cannot subset or re-embed. That
-//! is phase F 4.2 in docs/plan/execution-plan.md.
+//! is what is read from font dictionaries alone. Font programs are embedded by [`embedding`] and
+//! shaped by the `shaping` module.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 

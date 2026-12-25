@@ -7,7 +7,7 @@
 //! first (see `japanese_fallback` in `raster.rs`); this module is the last resort: one face
 //! already installed on this machine, used for the viewer only (`RenderConfig::system_fonts`, off
 //! for exports, printing and OCR). It is read at runtime and never embedded or shipped
-//! (docs/development.md "Fonts and attribution"), Noto CJK and Source Han are left out on purpose (clean-room.md), and
+//! (docs/development.md "字体和素材的来源"), Noto CJK and Source Han are left out on purpose (clean-room.md), and
 //! `HALOPDF_SYSTEM_FONTS=0` turns it off, as for the interface font.
 
 use std::collections::HashMap;

@@ -44,4 +44,5 @@ HaloPDF 由 ArtCraft Team 和贡献者的 [PdfCraft](https://github.com/storytol
 
 和它们一样，HaloPDF 采用双许可，任选其一：[MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE)。
 
-第三方的代码和素材列在 [NOTICE](NOTICE) 和 [ATTRIBUTION.md](ATTRIBUTION.md)。
+第三方的代码和素材列在 [NOTICE](NOTICE) 和 [ATTRIBUTION.md](ATTRIBUTION.md)。为 PdfCraft 写过代码的人列在程序的“关于 › 贡献者”里，
+数据在 `contributors/`。

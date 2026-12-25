@@ -5,6 +5,7 @@ use std::process::ExitCode;
 mod assets;
 mod corpus;
 mod demo_pdf;
+mod doc_links;
 mod fuzz;
 mod gates;
 mod layers;
@@ -22,7 +23,7 @@ type Command = fn(&[String]) -> anyhow::Result<()>;
 /// Every subcommand: name, one-line summary, entry point.
 const COMMANDS: &[(&str, &str, Command)] = &[
     ("version", "Print the workspace version, or `version set X.Y.Z[-pre]` to change it and refresh Cargo.lock", version_cmd),
-    ("layers", "Enforce the crate dependency layering (plan/architecture.md §3)", gates::layers),
+    ("layers", "Enforce the crate dependency layering (docs/architecture.md)", gates::layers),
     ("pdf-deps", "Check the pinned shared PDF reader, its backend and the local inspector", |_| {
         pdf_deps::run(&gates::root()).map_err(anyhow::Error::msg)
     }),
@@ -36,7 +37,7 @@ const COMMANDS: &[(&str, &str, Command)] = &[
     ("test", "Workspace tests: cargo nextest (cargo test when it is missing), then doctests", gates::test),
     ("i18n-report", "Print the strings each interface language lacks (counts and a few keys); never fails", gates::i18n_report),
     ("license-check", "Offline source licence documents, attribution and metadata", license_check::run),
-    ("assets", "Enforce the asset policy (AGENTS.md §1) against ATTRIBUTION.toml; --write regenerates ATTRIBUTION.md", assets::run),
+    ("assets", "Check every asset against ATTRIBUTION.toml, and that documents linked or named exist; --write regenerates ATTRIBUTION.md", assets::run),
     ("corpus", "Fetch the pinned pdf.js test corpus into corpus/ (git-ignored) and verify it; --update-pin re-records the pin", gates::corpus),
     ("check", "Robustness sweep over corpus/, one process per file; fails on crashes or regressions vs xtask/baselines", gates::check),
     ("fuzz", "Mutation fuzzing of open/render/edit/save in child processes; findings in fuzz-out/ (--time 300)", fuzz::run),

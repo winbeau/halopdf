@@ -55,7 +55,7 @@ fn metadata() -> anyhow::Result<serde_json::Value> {
 
 pub fn layers(_: &[String]) -> anyhow::Result<()> {
     let crates = layers::from_metadata(&metadata()?).map_err(|e| anyhow!(e))?;
-    println!("Dependency layering (plan/architecture.md §3)\n");
+    println!("Dependency layering (docs/architecture.md)\n");
     println!("{:<24} {:<14} workspace deps", "crate", "layer");
     for c in &crates {
         let ws: Vec<String> = c
@@ -365,10 +365,8 @@ impl Drop for PrivateDir {
 
 /// Compare our rendering against Poppler's, page 1 of every PDF in a directory.
 ///
-/// This is the measured half of the fidelity gap (`docs/gaps.md` gap 12): until it exists, every
-/// claim about rendering quality is a judgement. It reports rather than gates, because the corpus
-/// is not fetched on CI and because a first reading of a borrowed renderer is a baseline to
-/// improve on, not a bar to clear.
+/// It reports rather than gates: the corpus has to be downloaded first, and a page at the top of the list may as well be
+/// one that Poppler draws wrongly, so a person has to look at both pictures.
 ///
 /// The score is the share of pixels with no near match in the other renderer's 3x3 neighbourhood
 /// (`halopdf_oracle::pixels`), which forgives antialiasing and subpixel placement but not
