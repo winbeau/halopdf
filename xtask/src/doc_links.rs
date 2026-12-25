@@ -129,8 +129,7 @@ mod tests {
         std::fs::write(root.join(&old), format!("{gone} [bad](missing.md)\n"))?;
         std::fs::write(root.join("code.rs"), format!("//! {here}\n// {gone}\n// craft-i18n's `{}`\n", ELSEWHERE[0]))?;
         std::fs::write(root.join("picture.bin"), &gone)?;
-        let files: Vec<String> =
-            [here.as_str(), old.as_str(), "code.rs", "picture.bin", "deleted.md"].iter().map(ToString::to_string).collect();
+        let files: Vec<String> = [here.as_str(), old.as_str(), "code.rs", "picture.bin", "deleted.md"].iter().map(ToString::to_string).collect();
         let found = check(&root, &files);
         std::fs::remove_dir_all(&root)?;
         assert_eq!(
