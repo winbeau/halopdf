@@ -115,15 +115,12 @@ impl HaloPdfApp {
                 false
             });
         }
-        // The web build's recent files aren't paths on a file system.
-        if !cfg!(target_arch = "wasm32") {
-            for path in paths {
-                let asked = path.clone();
-                self.recent_check.checks.submit(path, Priority::BACKGROUND, move |_| {
-                    remove_unfinished(&asked);
-                    gone(&asked)
-                });
-            }
+        for path in paths {
+            let asked = path.clone();
+            self.recent_check.checks.submit(path, Priority::BACKGROUND, move |_| {
+                remove_unfinished(&asked);
+                gone(&asked)
+            });
         }
         while let Some(answer) = self.recent_check.checks.try_recv() {
             // A file opened since the check began is there, whatever the job found.

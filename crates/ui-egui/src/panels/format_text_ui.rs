@@ -12,7 +12,6 @@ use std::ops::RangeInclusive;
 use halopdf_behavior::EditEvent;
 use halopdf_engine::text_script::Script;
 use halopdf_engine::{AddedText, FontFamily, TextAlign};
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_font_manager::picker::HostFontRow;
 use halopdf_text::ui::character::{
     BaselinePosition, CharacterChange, CharacterValues, FormatControl, FormatTextChange, LineSpacing, ParagraphChange, ParagraphValues,
@@ -39,7 +38,6 @@ mod names;
 pub(crate) mod painter;
 #[path = "format_text_ui/pane.rs"]
 pub(crate) mod pane;
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "format_text_ui/preview.rs"]
 pub(crate) mod preview;
 #[path = "format_text_ui/ribbon.rs"]
@@ -566,18 +564,15 @@ fn part_of(ed: &LineEditor) -> Option<std::ops::Range<usize>> {
 }
 
 /// Rows of the font picker under one heading.
-#[cfg(not(target_arch = "wasm32"))]
 type FontRows = (Option<&'static str>, Vec<HostFontRow>);
 
 /// How the name starts of a font that the app brings and every page is offered beside its own.
-#[cfg(not(target_arch = "wasm32"))]
 const BUNDLED: &str = "builtin:";
 
 /// The rows the font picker lists between the recent families and all of them, as groups of rows: the page's fonts and `Keep
 /// source fonts` (when `keep_source`, i.e. editing an existing paragraph), then the standard three, then `Load font…`,
 /// `Reload` and what the installed-font scan found. The caller borrows each group's rows into a `HostFontGroup`. `current` is
 /// the key of the row that is current, `found` whether the scan found any; `None` while it runs.
-#[cfg(not(target_arch = "wasm32"))]
 fn font_rows(sources: &[(String, String)], (keep_source, current): (bool, Option<&str>), found: Option<bool>) -> Vec<FontRows> {
     let mut page: Vec<HostFontRow> = Vec::new();
     let mut standard: Vec<HostFontRow> = STANDARD.into_iter().map(|f| HostFontRow::face(FontPick::Family(f).key(), f.label(), None)).collect();
@@ -614,7 +609,6 @@ fn font_rows(sources: &[(String, String)], (keep_source, current): (bool, Option
 
 /// The face's style as the picker's style rows name it: the face's OpenType subfamily style,
 /// else the face without its family's name.
-#[cfg(not(target_arch = "wasm32"))]
 fn face_style(font: &halopdf_engine::text_fonts::FontFile) -> &str {
     if !font.style.is_empty() {
         &font.style
@@ -625,7 +619,6 @@ fn face_style(font: &halopdf_engine::text_fonts::FontFile) -> &str {
 
 /// The installed font file of `family`, in `style` when one is given: the face of that style, else the one as bold and as
 /// italic as `weight`, else the family's plain face, else its first.
-#[cfg(not(target_arch = "wasm32"))]
 fn pick_installed<'a>(
     files: &'a [halopdf_engine::text_fonts::FontFile],
     family: &str,
@@ -647,7 +640,6 @@ fn pick_installed<'a>(
     wanted.or_else(weighted).or_else(plain).or_else(|| of_family().next())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl HaloPdfApp {
     /// The file and the face in it of the installed `family`, as [`pick_installed`] picks it. `None` while the installed fonts
     /// are being looked for, and for a family that isn't among them.
@@ -840,19 +832,15 @@ impl AddedFontAction {
         {
             app.pick_files(crate::files::FilePurpose::TextFont { page }, false);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if self.reload {
-                let _ = app.installed_document_fonts(true);
-            }
-            if let (Some(family), Some(page)) = (self.installed_family, page)
-                && let Some((path, face_index)) = app.installed_face(&family, self.installed_style.as_deref(), (false, false))
-            {
-                app.load_installed_text_font(ctx, page, &path, face_index);
-            }
+
+        if self.reload {
+            let _ = app.installed_document_fonts(true);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = (ctx, self.reload, self.installed_family, self.installed_style);
+        if let (Some(family), Some(page)) = (self.installed_family, page)
+            && let Some((path, face_index)) = app.installed_face(&family, self.installed_style.as_deref(), (false, false))
+        {
+            app.load_installed_text_font(ctx, page, &path, face_index);
+        }
     }
 }
 
@@ -1018,7 +1006,6 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
                 }
                 FontPick::Load => app.pick_files(crate::files::FilePurpose::TextFont { page: ed.page }, false),
                 FontPick::Reload => {
-                    #[cfg(not(target_arch = "wasm32"))]
                     let _ = app.installed_document_fonts(true);
                 }
             },
@@ -1027,7 +1014,6 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
             None => {}
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(family) = family {
         let weight = current(app).map_or((false, false), |now| now.format.weight());
         if let Some((path, face_index)) = app.installed_face(&family, style.as_deref(), weight)
@@ -1036,8 +1022,6 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
             changed |= app.give_font(ed, bytes, &family);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = (family, style);
     changed || (ed.look.clone(), ed.extras) != before
 }
 
@@ -1105,7 +1089,6 @@ mod tests {
     }
 
     /// The Thai font the app brings was listed under "Fonts on this page" of pages without a Thai letter.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn only_a_pages_own_fonts_are_listed_as_its_fonts() {
         let sources = [("F1".to_owned(), "宋体-简".to_owned()), ("builtin:thai".to_owned(), "Noto Sans Thai".to_owned())];

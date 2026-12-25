@@ -305,7 +305,7 @@ fn match_user_font(_name: &str) -> Option<(FontData, u32)> {
 /// The installed face to draw a non-embedded font with, as `(data, face index)`.
 /// `None` when turned off or nothing fits.
 pub(crate) fn fallback(query: &FallbackFontQuery) -> Option<(FontData, u32)> {
-    if cfg!(target_arch = "wasm32") || std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0") {
+    if std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0") {
         return None;
     }
     let ps_name = query.post_script_name.as_deref().or(query.font_name.as_deref()).unwrap_or_default();

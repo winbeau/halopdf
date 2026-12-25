@@ -346,7 +346,6 @@ impl RibbonAction {
             Self::Change(change) => change.run(app, ctx),
             Self::PickOffice(kind) => pick_office_to_pdf(app, kind),
             Self::OfficeOptions => {
-                #[cfg(not(target_arch = "wasm32"))]
                 app.show_office_window();
             }
         }
@@ -355,7 +354,6 @@ impl RibbonAction {
 
 pub(crate) fn pick_office_to_pdf(app: &mut HaloPdfApp, kind: OfficePickKind) {
     app.pick_file(kind.request(), None, move |app, ctx, picked| match picked {
-        #[cfg(not(target_arch = "wasm32"))]
         Picked::Paths(paths) => {
             for path in paths {
                 app.open_path_in_group(&path.to_string_lossy(), None);

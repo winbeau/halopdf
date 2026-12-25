@@ -509,7 +509,6 @@ impl HaloPdfApp {
         self.tell_signatures_left(signed);
         if open_after {
             let name = file_name_of(&path);
-            #[cfg(not(target_arch = "wasm32"))]
             {
                 let path_str = path.to_string_lossy().into_owned();
                 if path.is_file() {

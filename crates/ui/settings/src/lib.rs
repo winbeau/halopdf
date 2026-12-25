@@ -32,7 +32,7 @@
 //!
 //! let (mut store, report) = SettingsStore::<Prefs>::open(Location::Auto);
 //! store.update(|p| p.appearance.theme = "dark".into());
-//! // Call `store.tick(web_time::Instant::now())` every frame and `store.flush()` on exit.
+//! // Call `store.tick(std::time::Instant::now())` every frame and `store.flush()` on exit.
 //! ```
 #![warn(missing_docs)]
 
@@ -45,23 +45,15 @@ pub mod remember;
 pub mod paths;
 pub mod recovery;
 pub mod store;
-#[cfg(all(feature = "testing", not(target_arch = "wasm32")))]
+#[cfg(feature = "testing")]
 pub mod testing;
 
 pub use document::MergeRule;
 pub use error::{LoadReport, MigrateError, ReadOnlyReason, SaveStatus, SectionError, SettingsError, Source, TickResult};
-#[cfg(not(target_arch = "wasm32"))]
 pub use files::DiskFiles;
-#[cfg(target_arch = "wasm32")]
-pub use files::LocalStorageFiles;
-/// The browser's settings storage under its former name.
-#[cfg(target_arch = "wasm32")]
-#[deprecated(note = "use `LocalStorageFiles::new(cap)`")]
-pub type BrowserFiles = LocalStorageFiles;
 pub use files::SettingsFiles;
 pub use migrate::LegacyFile;
 pub use paths::{Location, Portable, Probe, Resolved, Rule};
-#[cfg(not(target_arch = "wasm32"))]
 pub use remember::{Remembered, RememberedSection};
 pub use store::{OpenOptions, SettingsStore, SharedSettings};
 pub use toml_edit::DocumentMut;
@@ -69,7 +61,7 @@ pub use toml_edit::DocumentMut;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-/// Suite-default portable names, kept here so the trait also compiles on wasm.
+/// Suite-default portable names.
 mod paths_default {
     pub const MARKERS: &[&str] = &["portable"];
     pub const DIR: &str = "config";

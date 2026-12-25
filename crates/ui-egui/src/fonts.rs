@@ -214,7 +214,6 @@ const INTER_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-SemiBo
 const JETBRAINS_MONO: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
 
 /// The OS locale tag, which orders the regional Han faces when the interface language has none.
-#[cfg(not(target_arch = "wasm32"))]
 fn os_locale() -> Option<String> {
     static LOCALE: LazyLock<Option<String>> = LazyLock::new(|| {
         ["LC_ALL", "LC_MESSAGES", "LANG"]
@@ -239,13 +238,7 @@ fn macos_apple_language() -> Option<String> {
 }
 
 #[cfg(not(target_os = "macos"))]
-#[cfg(not(target_arch = "wasm32"))]
 fn macos_apple_language() -> Option<String> {
-    None
-}
-
-#[cfg(target_arch = "wasm32")]
-fn os_locale() -> Option<String> {
     None
 }
 

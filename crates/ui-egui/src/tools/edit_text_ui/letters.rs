@@ -60,7 +60,7 @@ impl Letters {
         }
         let style = ed.style();
         if self.set.as_ref().is_none_or(|((text, known), _)| *text != ed.text || *known != style) {
-            let begun = web_time::Instant::now();
+            let begun = std::time::Instant::now();
             let placed = Placed::of_letters(doc, ed, &style);
             self.slow = begun.elapsed().as_secs_f64() > LONGEST;
             self.set = Some(((ed.text.clone(), style), placed));

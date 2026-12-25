@@ -119,7 +119,6 @@ impl HaloPdfApp {
     }
 
     /// Absolute document-controlled local paths require consent before any filesystem access.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn ask_remote_link(&mut self) {
         let Some(pending) = self.pending_remote_link.as_ref() else { return };
         // A local path reads left to right in every language, so its final component stays last.
@@ -184,7 +183,6 @@ impl HaloPdfApp {
                 self.prompts.link = None;
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(dialog) = self.prompts.remote_link {
             if let Some(open) = proceeded(self.dialogs.take_by_id::<StandardPrompt>(dialog)) {
                 self.prompts.remote_link = None;
@@ -229,7 +227,6 @@ impl HaloPdfApp {
         if self.pending_link.is_some() && self.prompts.link.is_none() {
             self.ask_link();
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if self.pending_remote_link.is_some() && self.prompts.remote_link.is_none() {
             self.ask_remote_link();
         }

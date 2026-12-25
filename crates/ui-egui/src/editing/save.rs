@@ -1,43 +1,15 @@
 use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::sync::Arc;
 
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_dialogs::save::{SaveDocument, SaveStep};
 use halopdf_engine::{DocId, EditError, PagesMissing, redacted_file_name, unredacted_file_name};
 use halopdf_host::{FileFilter, WriteIntent};
-#[cfg(target_arch = "wasm32")]
-use halopdf_host::{PickId, PickRequest, Picked};
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_ui::dialog::{DialogId, PromptChoice, StandardPrompt};
 
 use super::HaloPdfApp;
-#[cfg(not(target_arch = "wasm32"))]
 use super::SaveTarget;
 use crate::dialogs::missing_pages::Purpose;
-
-/// Where a save writes, on the web. The desktop's is the framework save flow's
-/// (`halopdf_dialogs::save::SaveTarget`); halopdf-dialogs builds only natively (rfd's blocking panels,
-/// threads), so the web keeps the same three answers here.
-#[cfg(target_arch = "wasm32")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SaveTarget {
-    /// File › Save: the document's own file; asks for one when it has none.
-    InPlace,
-    /// File › Save As: always asks; the document takes the new file.
-    As,
-    /// File › Save a Copy: always asks; the document keeps its own file.
-    Copy,
-}
-
-/// A web save the browser's save picker holds ([`halopdf_host::Files::save`]): the bytes went with the
-/// request, so the answer only says where they ended up.
-#[cfg(target_arch = "wasm32")]
-struct BrowserSave {
-    ticket: PickId,
-    bytes: Arc<Vec<u8>>,
-}
 
 /// Why nothing was written.
 #[derive(Debug, PartialEq)]
@@ -76,20 +48,14 @@ pub struct PendingSave {
     /// save proposed its name: a change while the picker was open makes that name wrong.
     // PLAN: the decision names `(usize, usize)` counts; the rule compares these two facts, as the old continuation did (`save.rs:112-113`), so a further Apply alone does not ask again
     // The web asks nothing between the name and the write: its bytes go with the picker.
-    #[cfg(not(target_arch = "wasm32"))]
     redactions: (bool, bool),
     /// The changed-on-disk question on screen, answered in [`HaloPdfApp::save_flow_pass`].
-    #[cfg(not(target_arch = "wasm32"))]
     prompt: Option<DialogId>,
-    /// The browser's save picker, on the web.
-    #[cfg(target_arch = "wasm32")]
-    browser: Option<BrowserSave>,
 }
 
 impl PendingSave {
     /// The changed-on-disk question is on screen or answered and not yet taken: the document must
     /// stay the version the user was asked about until the save takes the answer.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn asking(&self) -> bool {
         self.prompt.is_some()
     }
@@ -170,22 +136,12 @@ impl HaloPdfApp {
         // anyone who can write the recovery folder can name any file there (#3923). An email
         // attachment's temporary copy asks too: that is the flow's own rule.
         let target = if not_delivered || unredacted || self.recovered_paths.contains(&id) { SaveTarget::As } else { target };
-        let pending = PendingSave {
-            key: id,
-            after: Some(Box::new(after)),
-            failed: Some(Box::new(failed)),
-            #[cfg(not(target_arch = "wasm32"))]
-            redactions: (redacted, unredacted),
-            #[cfg(not(target_arch = "wasm32"))]
-            prompt: None,
-            #[cfg(target_arch = "wasm32")]
-            browser: None,
-        };
+        let pending =
+            PendingSave { key: id, after: Some(Box::new(after)), failed: Some(Box::new(failed)), redactions: (redacted, unredacted), prompt: None };
         self.start_save(ctx, pending, name, path, saved, target)
     }
 
     /// Hands the save to the framework's save flow: the picker, the changed-on-disk question, then the write.
-    #[cfg(not(target_arch = "wasm32"))]
     fn start_save(
         &mut self,
         ctx: &egui::Context,
@@ -221,133 +177,9 @@ impl HaloPdfApp {
         self.run_save_step(ctx, step)
     }
 
-    /// The web's save: the document's own file goes to the page or the downloads now; anything else
-    /// is written through the browser's save picker ([`halopdf_host::Files::save`], the platform's
-    /// BrowserFiles), which falls back to a download, and answers on a later pass
-    /// ([`Self::save_flow_pass`]). Nothing on the page can change behind the app's back, so there is
-    /// no changed-on-disk question.
-    #[cfg(target_arch = "wasm32")]
-    fn start_save(
-        &mut self,
-        ctx: &egui::Context,
-        mut pending: PendingSave,
-        name: String,
-        path: Option<String>,
-        saved: Arc<Vec<u8>>,
-        target: SaveTarget,
-    ) -> bool {
-        let id = pending.key;
-        if self.pending_save.is_some() {
-            self.notify_tr("Finish the save in progress before starting another.");
-            if let Some(failed) = pending.failed.take() {
-                failed(self, ctx);
-            }
-            return false;
-        }
-        let done = if let Some(done) = self.save_to_host(ctx, id, &name, target) {
-            done
-        } else if let Some(path) = path.as_deref().filter(|_| target == SaveTarget::InPlace) {
-            self.save_doc_to(ctx, id, Path::new(path), target)
-        } else {
-            match self.document_bytes(ctx, id, target, None) {
-                Ok((_, bytes)) => return self.pick_in_browser(pending, name, bytes),
-                Err(unwritten) => Err(unwritten),
-            }
-        };
-        if let Err(Unwritten::Missing(missing)) = &done {
-            self.ask_missing_pages(missing, Purpose::Save, move |app, ctx, yes| {
-                if yes {
-                    app.session.accept_missing_pages(id);
-                    app.start_save(ctx, pending, name, path, saved, target);
-                } else if let Some(failed) = pending.failed {
-                    failed(app, ctx);
-                }
-            });
-            return false;
-        }
-        let then = if done.is_ok() { pending.after.take() } else { pending.failed.take() };
-        if let Some(then) = then {
-            then(self, ctx);
-        }
-        done.is_ok()
-    }
-
-    /// Hands `bytes` to the browser's save picker, for the save `pending`.
-    #[cfg(target_arch = "wasm32")]
-    fn pick_in_browser(&mut self, mut pending: PendingSave, name: String, bytes: Arc<Vec<u8>>) -> bool {
-        let file_name = if name.to_ascii_lowercase().ends_with(".pdf") { name } else { format!("{name}.pdf") };
-        let mut request = PickRequest::save("document").file_name(file_name).suggested_extension("pdf");
-        request.filters = vec![FileFilter::new("PDF", &["pdf"])];
-        let ticket = self.host.files().save(request, bytes.to_vec());
-        pending.browser = Some(BrowserSave { ticket, bytes });
-        self.pending_save = Some(pending);
-        false
-    }
-
-    /// Deliver through a connected embedding page; `None` leaves an unhosted save to the picker.
-    #[cfg(any(target_arch = "wasm32", test))]
-    pub(super) fn save_to_host(&mut self, ctx: &egui::Context, id: DocId, name: &str, target: SaveTarget) -> Option<Result<(), Unwritten>> {
-        self.host_save.as_ref()?;
-        let bytes = match self.document_bytes(ctx, id, target, None) {
-            Ok((_, bytes)) => bytes,
-            Err(unwritten) => return Some(Err(unwritten)),
-        };
-        let result = self.host_save.as_ref()?(name, &bytes, target != SaveTarget::InPlace);
-        match result {
-            Ok(()) if target == SaveTarget::Copy => Some(Ok(())),
-            Ok(()) => Some(if self.finish_save(ctx, id, bytes, None) { Ok(()) } else { Err(Unwritten::Told) }),
-            Err(e) => {
-                self.notify_fmt("Couldn't save {name}: {e}", &[("name", name), ("e", &e)]);
-                Some(Err(Unwritten::Told))
-            }
-        }
-    }
-
-    /// The browser's save picker answered: where the bytes went, a failure or a cancel.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn save_flow_pass(&mut self, ctx: &egui::Context) {
-        let Some(ticket) = self.pending_save.as_ref().and_then(|p| p.browser.as_ref()).map(|b| b.ticket) else { return };
-        let Some(picked) = self.host.files().take_answer(ticket) else { return };
-        let Some(mut pending) = self.pending_save.take() else { return };
-        let Some(browser) = pending.browser.take() else { return };
-        let id = pending.key;
-        let name = self.session.get(id).map(|d| d.name.clone()).unwrap_or_default();
-        let saved = match picked {
-            // The picker wrote the file the user chose; the document takes its name.
-            Picked::Paths(paths) => match paths.first() {
-                Some(path) => {
-                    let saved = self.finish_save(ctx, id, browser.bytes, Some(path.to_string_lossy().into_owned()));
-                    if saved {
-                        self.notify_fmt("Saved {name}", &[("name", &short_name(path))]);
-                    }
-                    saved
-                }
-                None => false,
-            },
-            // A download names no file the app could write again: the document keeps its own.
-            Picked::Downloaded(file) => {
-                let saved = self.finish_save(ctx, id, browser.bytes, None);
-                if saved {
-                    self.notify_fmt("Downloaded {name}", &[("name", &file)]);
-                }
-                saved
-            }
-            Picked::Failed(e) => {
-                self.notify_fmt("Couldn't save {name}: {e}", &[("name", &name), ("e", &e)]);
-                false
-            }
-            Picked::Cancelled | Picked::Unavailable(_) | Picked::Contents(_) => false,
-        };
-        let then = if saved { pending.after.take() } else { pending.failed.take() };
-        if let Some(then) = then {
-            then(self, ctx);
-        }
-    }
-
     /// Each pass: the save picker's answer, and the changed-on-disk question's. Neither is the
     /// frame's input: both are taken once from where they wait, so a second pass in a frame finds
     /// nothing the first took, and no answer is applied twice.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn save_flow_pass(&mut self, ctx: &egui::Context) {
         if let Some(step) = self.save_flow.take_pick(self.host.files(), &self.watch) {
             self.run_save_step(ctx, step);
@@ -371,7 +203,6 @@ impl HaloPdfApp {
     }
 
     /// Carry out what the save flow asked for next. Returns `true` if the document was written.
-    #[cfg(not(target_arch = "wasm32"))]
     fn run_save_step(&mut self, ctx: &egui::Context, step: SaveStep<DocId>) -> bool {
         match step {
             SaveStep::Write { key, path, target } => self.write_step(ctx, key, &path, target),
@@ -407,7 +238,6 @@ impl HaloPdfApp {
     }
 
     /// The flow's Write step: write document `id` to `path`, then run what waited on the save.
-    #[cfg(not(target_arch = "wasm32"))]
     fn write_step(&mut self, ctx: &egui::Context, id: DocId, path: &Path, target: SaveTarget) -> bool {
         // An Apply redactions or an Undo of one while the picker was open makes the name it
         // proposed wrong: ask again with the name for the current content.
@@ -455,7 +285,6 @@ impl HaloPdfApp {
     }
 
     /// The write the flow asked for document `id` has ended: frees the flow and runs what waited on it.
-    #[cfg(not(target_arch = "wasm32"))]
     fn write_ended(&mut self, ctx: &egui::Context, id: DocId, saved: bool) {
         if !saved {
             self.save_flow.failed(&id);
@@ -532,8 +361,7 @@ impl HaloPdfApp {
     }
 
     /// Write document `id` to `dest` through the host's file service and, unless the target is
-    /// the document's own file kept as it is, make `dest` the document's file. The service writes atomically on the desktop and hands the bytes to the page or
-    /// the browser's downloads on the web.
+    /// the document's own file kept as it is, make `dest` the document's file. The service writes atomically.
     fn save_doc_to(&mut self, ctx: &egui::Context, id: DocId, dest: &Path, target: SaveTarget) -> Result<(), Unwritten> {
         let dest_text = dest.to_string_lossy().into_owned();
         let (_, bytes) = self.document_bytes(ctx, id, target, Some(&dest_text))?;
@@ -546,7 +374,6 @@ impl HaloPdfApp {
             }
         };
         // Our own write is not a change on disk to reload (#431), and the flow is free again.
-        #[cfg(not(target_arch = "wasm32"))]
         self.save_flow.written(&mut self.watch, id, dest);
         if !self.finish_save(ctx, id, bytes, Some(dest_text)) {
             return Err(Unwritten::Told);
@@ -555,11 +382,7 @@ impl HaloPdfApp {
         // nothing, so the notice does.
         if !to_page {
             let short = short_name(dest);
-            if cfg!(target_arch = "wasm32") {
-                self.notify_fmt("Downloaded {name}", &[("name", &short)]);
-            } else {
-                self.notify_fmt("Saved {name}", &[("name", &short)]);
-            }
+            self.notify_fmt("Saved {name}", &[("name", &short)]);
         }
         #[cfg(target_os = "macos")]
         crate::macos_association::repair(dest);

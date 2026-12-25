@@ -2,7 +2,6 @@
 use std::path::PathBuf;
 
 use halopdf_engine::DocId;
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_host::queue::Priority;
 
 pub(crate) enum Action {
@@ -44,16 +43,9 @@ pub(crate) enum Action {
 /// blocks (a disconnected network mount, a slow `dbus-send` or `explorer.exe`), so it runs as a
 /// job on the host's queue; a failure is shown by [`HaloPdfApp::drain_reveals`] on the pass that
 /// receives the result.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn reveal_on_jobs(app: &mut crate::HaloPdfApp, path: PathBuf) {
     let target = path.clone();
     app.reveal_jobs.submit(path, Priority::VISIBLE, move |_| halopdf_desktop::open::reveal(&target));
-}
-
-/// The browser has no file manager to show a file in: the web says so instead.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn reveal_on_jobs(app: &mut crate::HaloPdfApp, _path: PathBuf) {
-    app.notify_error("The browser can't show files in a folder.".to_string());
 }
 
 impl crate::HaloPdfApp {
@@ -131,7 +123,6 @@ impl crate::HaloPdfApp {
                 }
             }
             Action::Reopen => {
-                #[cfg(not(target_arch = "wasm32"))]
                 if let Some(path) = self.closed_tabs.last().cloned() {
                     // A tab that shows the file already (opened again through File > Open) comes to the front.
                     // Otherwise the open is queued, and its entry goes only once the file has opened.
@@ -157,7 +148,6 @@ impl crate::HaloPdfApp {
 }
 
 #[cfg(test)]
-#[cfg(not(target_arch = "wasm32"))]
 mod tests {
     use super::*;
     use crate::HaloPdfApp;

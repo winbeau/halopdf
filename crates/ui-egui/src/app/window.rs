@@ -16,7 +16,7 @@ impl HaloPdfApp {
     }
 
     /// Whether Use system title bar changes anything here: the policy gives the desktop the window
-    /// was framed for another frame for each setting. It doesn't on the web, on a tiling
+    /// was framed for another frame for each setting. It doesn't on a tiling
     /// compositor, or where `HALOPDF_TITLEBAR` decides; nor before the window's frame is known.
     pub(crate) fn system_title_bar_available(&self, ctx: &egui::Context) -> bool {
         let Some(desktop) = WindowHost::of(ctx).desktop() else { return false };

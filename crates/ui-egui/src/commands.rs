@@ -34,7 +34,7 @@ pub(crate) const FIRST_PAGE: Shortcut = Shortcut::cmd_shift("↑");
 pub(crate) const LAST_PAGE: Shortcut = Shortcut::cmd_shift("↓");
 
 /// Whether shortcuts are written the macOS way (`⇧⌘S`) rather than `Ctrl+Shift+S`. egui knows the
-/// platform from the build target, and on the web from the browser's user agent. The catalog picks
+/// platform from the build target. The catalog picks
 /// each command's chord by it.
 pub(crate) fn mac_shortcuts(ctx: &egui::Context) -> bool {
     ctx.os() == egui::os::OperatingSystem::Mac
@@ -452,7 +452,7 @@ impl HaloPdfApp {
             return if id == "edit.copy" { self.copy_from_canvas(ctx, i) } else { self.cut_from_canvas(ctx, i) };
         }
         let Some(spec) = commands::command(id) else { return false };
-        let close_empty_window = id == "file.close" && self.active.is_none() && mac_shortcuts(ctx) && !cfg!(target_arch = "wasm32");
+        let close_empty_window = id == "file.close" && self.active.is_none() && mac_shortcuts(ctx);
         if !close_empty_window && !self.command_enabled(spec) {
             let why = self.disabled_reason(spec);
             self.notify(why);
@@ -488,7 +488,7 @@ impl HaloPdfApp {
             "file.close" => match active {
                 Some(i) => self.request_close_tab(ctx, i),
                 // macOS ⌘W closes the window when no document is open (#869), through the quit guard.
-                None if crate::commands::mac_shortcuts(ctx) && !cfg!(target_arch = "wasm32") => {
+                None if crate::commands::mac_shortcuts(ctx) => {
                     self.request_quit(ctx);
                 }
                 None => {}

@@ -1,7 +1,5 @@
 use super::state::{DocumentCopyJob, LeftPanel, LinkOrigin, Mode, PasswordPrompt, PendingLink, QuickTool, RecentFile, RightPanel, UnlockPrompt};
-#[cfg(not(target_arch = "wasm32"))]
 use super::state::{OpenOutcome, OpenRequest, PendingRemoteLink};
-#[cfg(not(target_arch = "wasm32"))]
 use super::{APP_INFO, PendingDestination, PendingOpen, open_worker, recovery};
 use super::{
     CommentClip, DocId, DocView, HaloPdfApp, PrintDraft, PropsTab, RedactPrefs, RedactSearchDraft, Session, a11y_ui, actions_ui, canvas, chrome,
@@ -14,14 +12,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use halopdf_desktop::autosave::Autosave;
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_desktop::autosave::RecoveryStore;
 use halopdf_desktop::clipboard::Clipboard;
 use halopdf_desktop::open::FileIntake;
 use halopdf_host::queue::{JobQueue, QueueOptions};
 use halopdf_host::{Host, Wake};
 use halopdf_ui::runtime::env::{RootEnv, Scale, WheelSpeed};
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_ui::shell::embed;
 
 mod clipboard;
@@ -36,8 +32,7 @@ mod metal_fullscreen;
 mod options;
 pub(crate) mod picks;
 mod prefs;
-// Reloading a document whose file changed on disk; the web watches no files.
-#[cfg(not(target_arch = "wasm32"))]
+// Reloading a document whose file changed on disk.
 pub(crate) mod reload;
 pub mod settings;
 mod window;
@@ -55,12 +50,9 @@ pub struct AppServices {
     clipboard: Clipboard,
     recovery_dir: Option<PathBuf>,
     id_dir: Option<PathBuf>,
-    #[cfg(not(target_arch = "wasm32"))]
     copied_picture_dir: Option<PathBuf>,
-    #[cfg(not(target_arch = "wasm32"))]
     office: crate::OfficePrograms,
     intake: FileIntake,
-    #[cfg(not(target_arch = "wasm32"))]
     watch: halopdf_desktop::watch::FileWatch<DocId>,
 }
 
@@ -77,19 +69,16 @@ impl AppServices {
         clipboard: Clipboard,
         recovery_dir: Option<PathBuf>,
         intake: FileIntake,
-        #[cfg(not(target_arch = "wasm32"))] watch: halopdf_desktop::watch::FileWatch<DocId>,
+        watch: halopdf_desktop::watch::FileWatch<DocId>,
     ) -> Self {
         Self {
             wake,
             clipboard,
             recovery_dir,
             id_dir: None,
-            #[cfg(not(target_arch = "wasm32"))]
             copied_picture_dir: None,
-            #[cfg(not(target_arch = "wasm32"))]
             office: crate::OfficePrograms::default(),
             intake,
-            #[cfg(not(target_arch = "wasm32"))]
             watch: reload::document_watch(watch),
         }
     }
@@ -102,7 +91,6 @@ impl AppServices {
     }
 
     /// The file of a picture copied in its original format goes into `dir`, a folder for nothing else.
-    #[cfg(not(target_arch = "wasm32"))]
     #[must_use]
     pub fn with_copied_picture_dir(mut self, dir: Option<PathBuf>) -> Self {
         self.copied_picture_dir = dir;
@@ -111,30 +99,22 @@ impl AppServices {
 
     /// The programs that may convert Office documents. Without this only LibreOffice, unseen: a test never drives the
     /// user's PowerPoint.
-    #[cfg(not(target_arch = "wasm32"))]
     #[must_use]
     pub fn with_office(mut self, programs: crate::OfficePrograms) -> Self {
         self.office = programs;
         self
     }
 
-    /// The desktop's or the browser's own services, waking `ctx`, reading the files to open from
+    /// The desktop's own services, waking `ctx`, reading the files to open from
     /// `intake`.
     pub fn system(ctx: &egui::Context, intake: FileIntake) -> Self {
         let wake = wake_of(ctx);
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let clipboard = Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new());
-            let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
-            Self::new(wake, clipboard, recovery::prepare_platform_recovery_dir(), intake, watch)
-                .with_id_dir(sign_ui::platform_id_dir())
-                .with_copied_picture_dir(canvas::image_pick::platform_clipboard_dir())
-                .with_office(crate::OfficePrograms::Installed)
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            Self::new(wake, clipboard::web_clipboard(ctx), None, intake)
-        }
+        let clipboard = Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new());
+        let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
+        Self::new(wake, clipboard, recovery::prepare_platform_recovery_dir(), intake, watch)
+            .with_id_dir(sign_ui::platform_id_dir())
+            .with_copied_picture_dir(canvas::image_pick::platform_clipboard_dir())
+            .with_office(crate::OfficePrograms::Installed)
     }
 }
 
@@ -150,9 +130,8 @@ fn queue<K: Clone + Eq + Hash + Send + 'static, R: Send + 'static>(host: &Host, 
 }
 
 impl HaloPdfApp {
-    /// The window's title and, on the web, the page's, from the active document (#3640). Done in
-    /// `logic` too, which also runs while the window or browser tab is hidden: a document opened
-    /// then (a `?file=` download finishing) still names the page an embedding host reads.
+    /// The window's title, from the active document (#3640). Done in `logic` too, which also runs
+    /// while the window is hidden.
     fn sync_titles(&mut self, ctx: &egui::Context) {
         // The window shows the active document's name (or title, if it asks for that), with •
         // while it has unsaved changes, as the other Craft apps write it (#3640). Unsaved means
@@ -166,32 +145,19 @@ impl HaloPdfApp {
                 .map_or_else(|| "HaloPDF".to_owned(), |name| format!("{name}{mark} — HaloPDF"))
         };
         let title = titled(front.and_then(|i| crate::canvas::tab_label(self, i)));
-        // The web page's title is what an embedding host reads to tell which file opened, so it
-        // names the file even when the document asks to show its own title.
-        let page_title = titled(front.and_then(|i| self.views.get(i)).and_then(|v| self.session.get(v.id)).map(|d| d.name.clone()));
         if title != self.window_title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.window_title = title;
         }
-        if page_title != self.page_title {
-            // eframe's web runner ignores Title: set the page's own.
-            #[cfg(target_arch = "wasm32")]
-            if let Some(document) = web_sys::window().and_then(|w| w.document()) {
-                document.set_title(&page_title);
-            }
-            self.page_title = page_title;
-        }
     }
 
     /// The app over the desktop's own services, waking `ctx`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(ctx: &egui::Context) -> Self {
         let (intake, _) = FileIntake::new(wake_of(ctx));
         Self::with_intake(ctx, intake)
     }
 
     /// [`Self::new`] reading the files to open from `intake` (another launch's, the Apple events').
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn with_intake(ctx: &egui::Context, intake: FileIntake) -> Self {
         let services = AppServices::system(ctx, intake);
         let (files, panels) = halopdf_dialogs::service::FileService::new(services.wake.clone());
@@ -205,14 +171,12 @@ impl HaloPdfApp {
     /// The app unit tests start from: the default host (threads run its jobs, pickers answer Cancelled), no
     /// wake-ups, no autosave folder, a fresh intake and an inline watch.
     #[cfg(test)]
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn for_unit_tests() -> Self {
         Self::for_unit_tests_on(Arc::new(Host::builder(APP_INFO).build()))
     }
 
     /// [`for_unit_tests`](Self::for_unit_tests) over `host`, for a test whose jobs or files are scripted.
     #[cfg(test)]
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn for_unit_tests_on(host: Arc<Host>) -> Self {
         let services = AppServices::new(
             Wake::none(),
@@ -236,21 +200,8 @@ impl HaloPdfApp {
     /// jobs, so a test passes a host over `ManualJobs` and `ScriptedFiles`.
     pub fn with_host(host: Arc<Host>, services: AppServices) -> Self {
         crate::icons::register();
-        let AppServices {
-            wake,
-            clipboard,
-            recovery_dir,
-            id_dir,
-            #[cfg(not(target_arch = "wasm32"))]
-            copied_picture_dir,
-            #[cfg(not(target_arch = "wasm32"))]
-            office,
-            intake,
-            #[cfg(not(target_arch = "wasm32"))]
-            watch,
-        } = services;
+        let AppServices { wake, clipboard, recovery_dir, id_dir, copied_picture_dir, office, intake, watch } = services;
         let unfinished = recovery_dir.as_deref().map(persist::unfinished::notes_beside);
-        #[cfg(not(target_arch = "wasm32"))]
         let store = recovery_dir.and_then(|dir| match RecoveryStore::open(dir) {
             Ok(store) => Some(Arc::new(store)),
             Err(e) => {
@@ -258,23 +209,12 @@ impl HaloPdfApp {
                 None
             }
         });
-        #[cfg(not(target_arch = "wasm32"))]
         let recovered = store.as_ref().map(|s| s.leftovers()).unwrap_or_default();
-        #[cfg(not(target_arch = "wasm32"))]
         let autosave = Autosave::new(store.is_some().then(|| std::time::Duration::from_secs_f64(recovery::AUTOSAVE_SECS)));
-        // The browser keeps no recovery folder: autosave is off on the web, and nothing is offered.
-        #[cfg(target_arch = "wasm32")]
-        let (recovered, autosave) = {
-            let _ = recovery_dir;
-            (Vec::new(), Autosave::new(None))
-        };
         Self {
-            #[cfg(not(target_arch = "wasm32"))]
             // PLAN: assumed open_worker::queue(&Host, Wake) -> JobQueue<u64, ResultKind> (pdf-shell-w13).
             opens: open_worker::queue(&host, wake.clone()),
-            #[cfg(not(target_arch = "wasm32"))]
             named_destinations: queue(&host, &wake, "halopdf-destinations"),
-            #[cfg(not(target_arch = "wasm32"))]
             pending_destinations: Vec::new(),
             pinned_jobs: queue(&host, &wake, "halopdf-pinned-folders"),
             losses_jobs: queue(&host, &wake, "halopdf-redaction-losses"),
@@ -298,14 +238,12 @@ impl HaloPdfApp {
             page_checks: queue(&host, &wake, "halopdf-page-check"),
             damaged_pages: Default::default(),
             print_tasks: print_ui::PrintTasks::new(host.jobs_shared().clone(), wake.clone()),
-            #[cfg(not(target_arch = "wasm32"))]
             office: crate::create_ui::office::OfficeWork::new(&host, wake.clone(), office),
             host,
             host_date_language: None,
             ui_font_language: None,
             wake,
             intake,
-            #[cfg(not(target_arch = "wasm32"))]
             file_panels: None,
             settings: None,
             dialogs: halopdf_ui::dialog::DialogHost::new(),
@@ -422,24 +360,15 @@ impl HaloPdfApp {
             show_secured_notice: true,
             text_links: true,
             always_default_view: false,
-            #[cfg(not(target_arch = "wasm32"))]
             watch,
-            #[cfg(not(target_arch = "wasm32"))]
             reload_request: None,
-            #[cfg(not(target_arch = "wasm32"))]
             pending_opens: Vec::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             opening_notice: None,
-            #[cfg(not(target_arch = "wasm32"))]
             password_retry: None,
-            #[cfg(not(target_arch = "wasm32"))]
             next_open_token: 0,
-            #[cfg(not(target_arch = "wasm32"))]
             launch_layout: None,
-            #[cfg(not(target_arch = "wasm32"))]
             launch_display_target: None,
             picks: Default::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             save_flow: Default::default(),
             pending_save: None,
             pinned: Default::default(),
@@ -454,8 +383,6 @@ impl HaloPdfApp {
             unlock_prompt: None,
             screen_mode: Default::default(),
             screen_mode_before_full_screen: Default::default(),
-            host_save: None,
-            host_dirty: None,
             os_events: None,
             close_guard: None,
             close_guard_dialog: None,
@@ -516,12 +443,10 @@ impl HaloPdfApp {
             last_copied_file: None,
             clipboard,
             id_dir,
-            #[cfg(not(target_arch = "wasm32"))]
             copied_picture_dir,
             page_props_draft: None,
             delete_pages_draft: None,
             form_preview: false,
-            #[cfg(not(target_arch = "wasm32"))]
             recovery: store,
             recovered,
             autosave,
@@ -529,7 +454,6 @@ impl HaloPdfApp {
             native_menu: None,
             window_menu_bar: Default::default(),
             window_title: String::new(),
-            page_title: String::new(),
             bookmark_clipboard: None,
             word_count_options: Default::default(),
             english_stamps: None,
@@ -563,7 +487,6 @@ impl HaloPdfApp {
             text_font_page: None,
             edit_more: false,
             replace_source: None,
-            #[cfg(not(target_arch = "wasm32"))]
             document_fonts: None,
             pending_urls: Vec::new(),
             startup_superseded: false,
@@ -715,14 +638,7 @@ impl HaloPdfApp {
     /// catalogue is built, and a list opened before that closes when it arrives, so a headless
     /// test waits for this to be `false` before it opens the field.
     pub fn installed_fonts_pending(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.document_fonts.as_ref().is_none_or(|fonts| !fonts.catalog.is_ready())
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
-        }
+        self.document_fonts.as_ref().is_none_or(|fonts| !fonts.catalog.is_ready())
     }
 
     /// Check whether a tool group is pinned to Home.
@@ -793,15 +709,11 @@ impl eframe::App for HaloPdfApp {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        #[cfg(not(target_arch = "wasm32"))]
         embed::before_ui(ui.ctx(), frame);
         #[cfg(target_os = "macos")]
         self.metal_fullscreen.apply(ui.ctx(), frame);
-        #[cfg(target_arch = "wasm32")]
-        let _ = frame;
         self.begin_ui();
         // The native file panels the host's file service asked for, over this window.
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(panels) = self.file_panels.as_mut() {
             panels.pump_with(&mut self.dialogs, Some(&*frame));
         }
@@ -831,12 +743,11 @@ impl HaloPdfApp {
         // Form date fields name months in the date language (Preferences ▸ Date format), which
         // follows the interface language until one is picked (#5303).
         halopdf_engine::dates::use_form_date_language(self.session.date_language().unwrap_or(lang.code()));
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.poll_pending_opens(ctx);
-            self.poll_office(ctx);
-            self.poll_pending_destinations();
-        }
+
+        self.poll_pending_opens(ctx);
+        self.poll_office(ctx);
+        self.poll_pending_destinations();
+
         self.poll_page_checks();
         self.check_restored_recent();
         // Showing a document hides the Combine files tab.
@@ -853,20 +764,9 @@ impl HaloPdfApp {
         // PLAN: assumed HaloPdfApp::open_intake(&mut self, &egui::Context), which opens what the intake holds (pdf-shell-w13).
         self.open_intake(ctx);
         self.present_portfolios(ctx);
-        self.autosave_tick(ctx, web_time::Instant::now());
+        self.autosave_tick(ctx, std::time::Instant::now());
         // Reload documents whose files a build rewrote (#431).
-        #[cfg(not(target_arch = "wasm32"))]
         self.watch_files(ctx);
-        if self.host_dirty.is_some() {
-            // An OCR review not yet accepted or rejected is work the page would lose, too.
-            let dirty = self.work_at_risk();
-            if let Some(report) = self.host_dirty.as_mut() {
-                report(dirty);
-            }
-        }
-        // The browser asks before a reload or a tab close loses that work.
-        #[cfg(target_arch = "wasm32")]
-        halopdf_quit::web::hold_leave(self.work_at_risk());
         self.poll_print();
         // Scrolling and group-drag previews are transient: never resume after changing tabs,
         // opening a modal/palette, or returning to a window that lost focus.
@@ -944,7 +844,6 @@ impl HaloPdfApp {
         }
         // Dialogs and notices show in full screen too: a refused field value or a failed save must be seen.
         dialogs::show(self, ui);
-        #[cfg(not(target_arch = "wasm32"))]
         crate::create_ui::office::show(self, ui);
         crate::notices::show(self, ui);
         // A notice or progress change made after the notices' turn (a finished job's result) is posted next pass: ask for it.

@@ -3,10 +3,9 @@
 //! - [`place`](halopdf_behavior::placement::place) (in halopdf-behavior, which floating dock windows share): saved
 //!   [`Placement`](halopdf_behavior::placement::Placement) + connected [`Monitor`](halopdf_behavior::Monitor)s + app
 //!   [`Defaults`](halopdf_behavior::placement::Defaults) → the geometry to open with.
-//! - [`Store`]: `window.json` beside the app's `config.toml` on desktop, memory on the web (the
-//!   browser owns the tab's size, so nothing is written), one [`Placement`](halopdf_behavior::placement::Placement) per window key
+//! - [`Store`]: `window.json` beside the app's `config.toml` , one [`Placement`](halopdf_behavior::placement::Placement) per window key
 //!   (`"main"` for the first window).
-//! - `legacy` (desktop only): readers for what apps stored before, such as eframe's `"window"`
+//! - `legacy`: readers for what apps stored before, such as eframe's `"window"`
 //!   entry in `app.ron`.
 //!
 //! Keep one [`Store`] per app, shared by every window (for example behind an `Arc<Mutex<_>>`):
@@ -26,7 +25,6 @@
 //! assert_eq!(store.get("main"), Some(opened));
 //! ```
 
-#[cfg(not(target_arch = "wasm32"))]
 pub mod legacy;
 mod store;
 

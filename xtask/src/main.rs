@@ -26,11 +26,10 @@ const COMMANDS: &[(&str, &str, Command)] = &[
     ("pdf-deps", "Check the pinned shared PDF reader, its backend and the local inspector", |_| {
         pdf_deps::run(&gates::root()).map_err(anyhow::Error::msg)
     }),
-    ("wasm", "cargo check --target wasm32-unknown-unknown for every crate below L8, in one call", gates::wasm),
     ("deny", "Dependency licences, bans, sources and advisories (deny.toml; needs cargo-deny)", gates::deny),
     (
         "ci",
-        "fmt --check, clippy -D warnings, test, i18n-report, layers, wasm, license-check, deny, parity (runs every step, then reports each failure)",
+        "fmt --check, clippy -D warnings, test, i18n-report, layers, license-check, deny, parity (runs every step, then reports each failure)",
         gates::ci,
     ),
     ("test", "Workspace tests: cargo nextest (cargo test when it is missing), then doctests", gates::test),

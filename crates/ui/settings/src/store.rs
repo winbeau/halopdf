@@ -4,17 +4,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use web_time::Instant;
+use std::time::Instant;
 
 use toml_edit::DocumentMut;
 
 use crate::Settings;
 use crate::document::{self, merge_changes, merge_into, set_schema_version};
 use crate::error::{LoadReport, ReadOnlyReason, SaveStatus, SettingsError, Source, TickResult};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::files::DiskFiles;
-#[cfg(target_arch = "wasm32")]
-use crate::files::LocalStorageFiles;
 use crate::files::SettingsFiles;
 use crate::migrate::{self, LegacyFile, Upgrade};
 use crate::paths::{self, Location, Portable, Probe};
@@ -61,11 +58,7 @@ pub struct OpenOptions<T> {
 
 impl<T> Default for OpenOptions<T> {
     fn default() -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
         let files: Arc<dyn SettingsFiles> = Arc::new(DiskFiles);
-        // localStorage holds about 5 MB per site.
-        #[cfg(target_arch = "wasm32")]
-        let files: Arc<dyn SettingsFiles> = Arc::new(LocalStorageFiles::new(4 << 20));
         Self { location: Location::Auto, legacy: Vec::new(), debounce: DEFAULT_DEBOUNCE, probe: Probe::default(), files }
     }
 }

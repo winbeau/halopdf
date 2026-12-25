@@ -15,7 +15,7 @@ use halopdf_render::{RenderPool, RenderRequest};
 use halopdf_ui::primitives::textures::{
     LoadFailure, LoadedPicture, Revision, TextureState, ThumbJob, ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails,
 };
-use web_time::Instant;
+use std::time::Instant;
 
 use super::{PageList, thumbnail_config};
 use crate::combine_ui::{CombineFile, CombineKey};

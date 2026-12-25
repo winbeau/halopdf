@@ -162,7 +162,6 @@ fn icon(ui: &mut Ui, name: &'static str, rect: Rect, ink: Option<Color32>) {
 
 /// Draws Home.
 pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
-    #[cfg(not(target_arch = "wasm32"))]
     app.refresh_pinned(ui.input(|i| i.time));
     // The page is also drawn disabled, to be measured, and a disabled widget gives up the focus: it is given back.
     let held = ui.is_sizing_pass().then(|| ui.memory(|m| m.focused())).flatten();
@@ -242,10 +241,7 @@ fn run(app: &mut HaloPdfApp, ctx: &egui::Context, ask: Asked) {
         Asked::Cancel => app.leave_home(),
         Asked::Remove(path) => app.remove_recent(&path),
         Asked::Favourite(path, name) => app.toggle_favourite(&path, &name),
-        #[cfg(not(target_arch = "wasm32"))]
         Asked::Reveal(path) => crate::menus::tab_context::reveal_on_jobs(app, path.into()),
-        #[cfg(target_arch = "wasm32")]
-        Asked::Reveal(_) => {}
         Asked::Copy(path) => ctx.copy_text(path),
         Asked::ClearRecent => app.clear_recent(ctx),
         Asked::PinFolder => app.pin_folder_dialog(),

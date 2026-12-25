@@ -17,11 +17,7 @@
 //!
 //! ```ignore
 //! println!("cargo::rerun-if-changed=build.rs");
-//! let wasm = halopdf_fonts_build::target_is_wasm();
-//! let embedded = halopdf_fonts_build::Embed::new()
-//!     // Web builds have a size budget: embed only the Japanese interface face there.
-//!     .filter(move |face| !wasm || face.has_script("Jpan"))
-//!     .write("craft_fonts.rs");
+//! let embedded = halopdf_fonts_build::Embed::new().write("craft_fonts.rs");
 //! if let Err(e) = embedded {
 //!     println!("cargo::error={e}");
 //! }
@@ -54,7 +50,7 @@ mod manifest;
 #[cfg(test)]
 mod tests;
 
-pub use embed::{Embed, Error, target_is_wasm};
+pub use embed::{Embed, Error};
 pub use manifest::{CJK_SCRIPTS, MONO_ROLE, ManifestEntry, ParseError, SIGNATURE_ROLE, UI_ROLE, parse_manifest};
 
 /// A craft-fonts face embedded by [`Embed`]: one line of `fonts/manifest.txt`.

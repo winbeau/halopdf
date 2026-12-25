@@ -236,7 +236,7 @@ fn enabled(app: &HaloPdfApp, ctx: &egui::Context, command: &CommandRef) -> bool 
         "file.clear_recent" => !app.recent.is_empty(),
         DOCUMENT => index.is_some_and(|i| i < app.views.len()),
         // macOS ⌘W closes the window when no document is open (#869).
-        "file.close" if !has_doc && super::mac_shortcuts(ctx) && !cfg!(target_arch = "wasm32") => true,
+        "file.close" if !has_doc && super::mac_shortcuts(ctx) => true,
         "edit.copy" if organize => enabled_id("page.copy"),
         "edit.copy" if view.is_some_and(|v| v.session.picked_image.is_some()) => doc.is_some_and(|d| d.allows_copying()),
         // Copy takes the fields selected while preparing a form.

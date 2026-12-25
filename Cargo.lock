@@ -2832,11 +2832,9 @@ dependencies = [
  "halopdf-oracle",
  "halopdf-syntax",
  "halopdf-testkit",
- "js-sys",
  "proptest",
  "serde_json",
  "thiserror 2.0.21",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -2898,17 +2896,11 @@ dependencies = [
  "halopdf-docpath",
  "halopdf-host",
  "halopdf-theme",
- "js-sys",
  "log",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "rfd",
  "serde",
  "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
  "windows",
  "wl-clipboard-rs",
  "x11rb",
@@ -3172,7 +3164,6 @@ dependencies = [
  "halopdf-i18n",
  "serde",
  "toml",
- "web-time",
 ]
 
 [[package]]
@@ -3514,8 +3505,6 @@ dependencies = [
  "egui",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
- "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]
@@ -3620,8 +3609,6 @@ dependencies = [
  "tempfile",
  "toml",
  "toml_edit",
- "web-sys",
- "web-time",
 ]
 
 [[package]]
@@ -3845,8 +3832,6 @@ dependencies = [
  "syn 2.0.119",
  "toml",
  "typeid",
- "wasm-bindgen-futures",
- "web-time",
 ]
 
 [[package]]
@@ -3899,7 +3884,6 @@ dependencies = [
  "halopdf-window",
  "halopdf-zip",
  "image",
- "js-sys",
  "log",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -3915,10 +3899,6 @@ dependencies = [
  "tempfile",
  "toml",
  "unicode-bidi",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
  "winsafe",
  "xattr",
  "zeroize",
@@ -3989,7 +3969,6 @@ dependencies = [
  "halopdf-window",
  "raw-window-handle",
  "serde",
- "web-time",
 ]
 
 [[package]]
@@ -4020,27 +3999,6 @@ dependencies = [
  "log",
  "serde",
  "smallvec",
-]
-
-[[package]]
-name = "halopdf-web-api"
-version = "0.23.1"
-dependencies = [
- "js-sys",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
-]
-
-[[package]]
-name = "halopdf-web-host"
-version = "0.23.1"
-dependencies = [
- "halopdf-desktop",
- "halopdf-host",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
@@ -7969,10 +7927,7 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
 dependencies = [
- "js-sys",
  "libc",
- "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]

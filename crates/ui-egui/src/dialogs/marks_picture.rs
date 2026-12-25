@@ -221,8 +221,6 @@ impl Glass {
                 Ok(crate::canvas::texture_image([out.width as usize, out.height as usize], out.rgba))
             });
         }
-        #[cfg(target_arch = "wasm32")]
-        self.renders.run_inline(1);
         None
     }
 }

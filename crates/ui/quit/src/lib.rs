@@ -18,8 +18,6 @@
 mod close;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(target_arch = "wasm32")]
-pub mod web;
 
 #[cfg(feature = "ui")]
 pub use close::on_menu_event;

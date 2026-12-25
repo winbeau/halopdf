@@ -3,7 +3,7 @@
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
-use web_time::Instant;
+use std::time::Instant;
 
 /// Why a schema migration step failed.
 #[derive(Debug, Clone, PartialEq, Eq)]

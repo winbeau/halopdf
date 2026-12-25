@@ -206,7 +206,7 @@ pub struct Reread {
 /// What the Verify screen was asked to read while the models were still being downloaded
 /// ([`OcrVerify::models_landed`] starts it once they are in).
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[allow(dead_code)]
 pub(crate) enum AwaitingModels {
     Run,
     Reread { page: usize, region: Option<[f32; 4]> },
@@ -244,7 +244,7 @@ pub struct OcrVerify {
     pub(crate) awaiting_models: Option<AwaitingModels>,
     /// The correction text field's current contents.
     pub correction: String,
-    /// Where the per-language dictionary files live (`None`: off, e.g. the web build).
+    /// Where the per-language dictionary files live (`None`: off).
     pub dictionary_dir: Option<PathBuf>,
     /// Language of the captured recognition, independent of the interface locale.
     pub dictionary_language: String,
@@ -957,7 +957,7 @@ impl OcrVerify {
 
     /// The model download is over: run what waited for it, or say why it can't. Nothing runs
     /// once the screen is closed.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[allow(dead_code)]
     pub(crate) fn models_landed(&mut self, app: &mut HaloPdfApp, outcome: Result<(), String>) {
         let Some(what) = self.awaiting_models.take() else { return };
         self.message.clear();
@@ -2263,25 +2263,6 @@ mod tests {
         assert!(app.ocr_verify.holds_reading_of(a), "the review is still of the first document");
         assert_eq!(app.ocr_verify.phase, Phase::ReviewReady);
         assert_eq!(app.ocr_verify.text_of((0, 0)), Some("Edited"));
-    }
-
-    /// The embedding page hears an open review as work it would lose, as the reload warning does,
-    /// and hears it go once the review is rejected.
-    #[test]
-    fn the_embedding_page_hears_an_open_review() {
-        let (mut app, _) = reviewing_the_first_of_three();
-        let reports = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let sink = reports.clone();
-        app.host_dirty = Some(Box::new(move |dirty| sink.lock().expect("not poisoned").push(dirty)));
-        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
-            crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
-            app
-        });
-        h.run_steps(2);
-        assert_eq!(reports.lock().expect("not poisoned").last(), Some(&true), "an open review is work at risk");
-        assert!(h.state_mut().ocr_verify.reject());
-        h.run_steps(2);
-        assert_eq!(reports.lock().expect("not poisoned").last(), Some(&false), "rejected, nothing is at risk");
     }
 
     /// A run of one page shows that page when its reading lands, not page 1.

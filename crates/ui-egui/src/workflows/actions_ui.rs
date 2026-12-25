@@ -288,16 +288,12 @@ impl HaloPdfApp {
             self.notify_tr("An action is already running");
             return;
         }
-        // The web has no folder to pick: the results download.
-        #[cfg(target_arch = "wasm32")]
-        self.run_action_into(action, files, PathBuf::new());
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_first(PickRequest::folder("action.results").title(tl!("Choose a folder for the results")), None, move |app, _, dir| {
             app.run_action_into(action, files, dir)
         });
     }
 
-    /// [`Self::run_action_on`] once the folder for the results is known (empty on the web).
+    /// [`Self::run_action_on`] once the folder for the results is known.
     fn run_action_into(&mut self, action: Action, files: Vec<(String, Vec<u8>)>, dir: PathBuf) {
         // Another run may have started while the folder picker was open.
         if self.action_run.is_some() {
@@ -340,9 +336,6 @@ impl HaloPdfApp {
 
     /// Show the running action's progress, and its summary when done.
     pub(crate) fn poll_action(&mut self) {
-        // Without lanes the owner runs the job, one per pass.
-        #[cfg(target_arch = "wasm32")]
-        self.action_jobs.run_inline(1);
         let Some(count) = self.action_run.clone() else { return };
         if let Some(finished) = self.action_jobs.try_recv() {
             self.action_run = None;
@@ -361,34 +354,24 @@ impl HaloPdfApp {
     /// Start: ask for the files, then run the action named `name` on them.
     pub(crate) fn start_selected_action(&mut self, name: &str) {
         let Some(action) = self.all_actions().into_iter().find(|a| a.name == name) else { return };
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let title = crate::i18n::fmt(tl!("Files for {name}"), &[("name", &action.name)]);
-            let request = PickRequest::open_many("action.files").title(title).filter("PDF", &["pdf"]);
-            self.pick_file(request, None, move |app, _, picked| {
-                let Picked::Paths(paths) = picked else { return };
-                let mut files = Vec::new();
-                for p in paths {
-                    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    match app.host.files().read(&p) {
-                        Ok(b) => files.push((name, b)),
-                        Err(e) => return app.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &e.to_string())]),
-                    }
+
+        let title = crate::i18n::fmt(tl!("Files for {name}"), &[("name", &action.name)]);
+        let request = PickRequest::open_many("action.files").title(title).filter("PDF", &["pdf"]);
+        self.pick_file(request, None, move |app, _, picked| {
+            let Picked::Paths(paths) = picked else { return };
+            let mut files = Vec::new();
+            for p in paths {
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                match app.host.files().read(&p) {
+                    Ok(b) => files.push((name, b)),
+                    Err(e) => return app.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &e.to_string())]),
                 }
-                if !files.is_empty() {
-                    // Asks for the results folder: a second picker, now that this one has closed.
-                    app.run_action_on(action, files);
-                }
-            });
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            // The open document stands in for a file picker.
-            if let Some(doc) = self.active_ids().and_then(|(_, id)| self.session.get(id)) {
-                let files = vec![(doc.name.clone(), doc.bytes.to_vec())];
-                self.run_action_on(action, files);
             }
-        }
+            if !files.is_empty() {
+                // Asks for the results folder: a second picker, now that this one has closed.
+                app.run_action_on(action, files);
+            }
+        });
     }
 }
 

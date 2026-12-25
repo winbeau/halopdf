@@ -962,7 +962,7 @@ fn a_paper_picked_from_the_menu_while_in_label_is_kept() {
 /// dialog keeps drawing while the read is pending, and a read that dies leaves the panel with
 /// nothing rather than waiting (#1818). On Windows Properties… opens the driver's own window
 /// (`HAS_PRINTER_PREFERENCES`), so there is no read to test.
-#[cfg(not(any(target_arch = "wasm32", windows)))]
+#[cfg(not(windows))]
 #[test]
 fn printer_options_are_read_off_the_gui_thread_and_a_dead_read_offers_nothing() {
     use halopdf_engine::print::spool::PrinterOption;

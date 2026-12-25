@@ -131,5 +131,4 @@ calls in the app.
   zenity, instead of an empty answer that looks like Cancel.
 - A dialog that never answers (a hung portal) keeps `is_open()` true and the queue waiting. A
   timeout or a way to give up on it would free the app.
-- wasm: the same API, answering with file contents, without `std::thread`.
 - Android.

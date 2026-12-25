@@ -1514,11 +1514,10 @@ fn the_window_title_marks_a_draft_that_is_not_applied_yet() {
     let s = h.state();
     assert!(!s.session.get(s.views[i].id).unwrap().dirty, "nothing applied to the document yet");
     assert_eq!(s.window_title, "b.pdf • — HaloPDF");
-    assert_eq!(s.page_title, "b.pdf • — HaloPDF");
 }
 
-/// #3640: a document that arrives while the window or browser tab is hidden, when eframe runs
-/// only `App::logic` and no frame is drawn, still gives the titles its name.
+/// #3640: a document that arrives while the window is hidden, when eframe runs
+/// only `App::logic` and no frame is drawn, still gives the title its name.
 #[test]
 fn a_document_opened_while_hidden_names_the_titles() {
     // A deliberate Open whose picker answers with the file's contents, as a browser's does.
@@ -1550,27 +1549,7 @@ fn a_document_opened_while_hidden_names_the_titles() {
     }
     let s = h.state();
     assert_eq!(s.views.len(), before + 1, "the document opened in logic");
-    assert_eq!(s.page_title, "arrived.pdf — HaloPDF");
     assert_eq!(s.window_title, "arrived.pdf — HaloPDF");
-}
-
-/// #3640: a document that asks to show its own title shows it in the window, but the web page's
-/// title, which an embedding host reads to tell which file opened, keeps the file's name.
-#[test]
-fn the_web_page_title_names_the_file_when_the_document_shows_its_title() {
-    use halopdf_engine::Edit;
-    let mut h = harness();
-    {
-        let s = h.state_mut();
-        let id = s.views[s.active.unwrap()].id;
-        s.session.apply(id, Edit::SetInfo { key: "Title".into(), value: "Budget 2026".into() }).unwrap();
-        let mut v = s.session.get(id).unwrap().initial_view();
-        v.display_title = true;
-        s.session.apply(id, Edit::SetInitialView(Box::new(v))).unwrap();
-    }
-    h.run_steps(2);
-    assert_eq!(h.state().window_title, "Budget 2026 • — HaloPDF");
-    assert_eq!(h.state().page_title, "b.pdf • — HaloPDF");
 }
 
 #[test]

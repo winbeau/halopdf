@@ -2,7 +2,6 @@
 //! first time a visible character of that script has no glyph, instead of every candidate face
 //! being installed up front. It covers CJK and every other script the same way.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod files;
 
 use std::path::{Path, PathBuf};
@@ -10,8 +9,6 @@ use std::sync::Arc;
 
 use egui::{Context, FontData, Shape};
 use halopdf_host::Wake;
-#[cfg(not(target_arch = "wasm32"))]
-use halopdf_host::target::Runtime;
 use halopdf_i18n::Han;
 use skrifa::MetadataProvider as _;
 use skrifa::raw::{FileRef, TableProvider as _};
@@ -50,18 +47,13 @@ pub trait FontCandidates: Send + Sync {
 }
 
 /// The installed fonts as candidates: fontconfig on Linux, the font directories on macOS and
-/// Windows (`halopdf_font_catalog::font_dirs`). Not on the web.
+/// Windows (`halopdf_font_catalog::font_dirs`).
 #[derive(Clone, Debug, Default)]
 pub struct SystemCandidates;
 
 impl FontCandidates for SystemCandidates {
     fn files(&self, script: &str, han: Option<Han>) -> Vec<PathBuf> {
-        #[cfg(not(target_arch = "wasm32"))]
-        if Runtime::current() != Runtime::Web {
-            return files::files(script, han);
-        }
-        let _ = (script, han);
-        Vec::new()
+        files::files(script, han)
     }
 
     fn covers(&self, data: &[u8], c: char) -> Option<u32> {
@@ -69,22 +61,15 @@ impl FontCandidates for SystemCandidates {
     }
 
     fn pending(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        return Runtime::current() == Runtime::Native && files::pending();
-        #[cfg(target_arch = "wasm32")]
-        false
+        files::pending()
     }
 
     fn wake_when_ready(&self, wake: Wake) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if Runtime::current() != Runtime::Web {
-            return files::wake_when_ready(wake);
-        }
-        wake.wake();
+        files::wake_when_ready(wake);
     }
 }
 
-/// No candidates: text draws with the installed stack only (tests, the web build).
+/// No candidates: text draws with the installed stack only (tests).
 #[derive(Clone, Debug, Default)]
 pub struct NoCandidates;
 

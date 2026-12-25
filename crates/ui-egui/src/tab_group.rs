@@ -660,7 +660,6 @@ mod tests {
         assert_eq!(remaining, ["pinned.pdf", "second.pdf", "main_d.pdf"]);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn open_path_in_group_adds_opened_tab_to_group() {
         use std::io::Write as _;
@@ -688,7 +687,6 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn open_path_in_group_in_second_pane_places_tab_next_to_group() {
         use std::io::Write as _;

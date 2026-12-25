@@ -14,7 +14,6 @@ use halopdf_engine::image_codecs;
 
 use crate::HaloPdfApp;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod office;
 
 /// The dialog key of the image import: the id its result is taken by.
@@ -103,7 +102,6 @@ impl HaloPdfApp {
     pub(crate) fn open_converted(&mut self, name: &str, bytes: &[u8]) -> Option<Result<(), String>> {
         use halopdf_engine::SourceKind;
         let kind = halopdf_engine::source_kind(name, bytes)?;
-        #[cfg(not(target_arch = "wasm32"))]
         if kind == SourceKind::Office {
             let bytes = Arc::new(bytes.to_vec());
             self.convert_office(office::OfficeFile { name: name.to_owned(), path: None, bytes, activate: true, then: None, target_group: None });
@@ -219,7 +217,6 @@ impl HaloPdfApp {
 
     /// Stage selected images for the DPI chooser; no document is created until confirmed.
     // PLAN: `apps/halopdf/src/main.rs:536` must pass its `egui::Context` (the owner of that caller)
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn begin_image_import_paths(&mut self, ctx: &egui::Context, paths: &[String]) -> Result<(), String> {
         let images = paths
             .iter()

@@ -2484,7 +2484,6 @@ fn full_screen_neither_is_remembered_nor_hides_the_last_view() {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn home_recent_context_menu_reveals_the_target_without_opening_or_removing_it() {
     let missing = std::env::temp_dir().join(format!("halopdf-recent-missing-{}", std::process::id())).join("jährlicher report.pdf");

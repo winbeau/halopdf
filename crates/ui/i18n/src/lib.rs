@@ -390,7 +390,7 @@ impl I18n {
     }
 
     /// The language the system asks for (`LANG` and friends, the macOS and Windows preferred
-    /// languages, the browser's on the web); English if none fits. Read once, then cached.
+    /// languages); English if none fits. Read once, then cached.
     pub fn system_lang(&self) -> Lang {
         *self.system.get_or_init(|| {
             // sys-locale drops glibc's script modifier (`sr_RS@latin` → `sr-RS`), so read its variables raw.

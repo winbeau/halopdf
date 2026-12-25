@@ -22,17 +22,8 @@ log = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
 toml_edit = { version = "0.25", features = ["serde"] }
-web-time = "1.1"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 dirs = "7"
-
-# `LocalStorageFiles`: the browser's localStorage.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "0.3", features = ["Storage", "Window"] }
 
 [dev-dependencies]
 halopdf-settings = { path = ".", features = ["testing"] }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3"

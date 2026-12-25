@@ -13,7 +13,7 @@ use halopdf_window::policy::Decision;
 use halopdf_window::restore::Store;
 use halopdf_window::system::{SystemWindows, WindowSystem};
 use std::sync::{Arc, Mutex};
-use web_time::Instant;
+use std::time::Instant;
 
 /// What `run` needs of the app.
 #[non_exhaustive]
@@ -135,16 +135,12 @@ impl<A: ShellApp> eframe::App for Driver<A> {
     }
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        #[cfg(not(target_arch = "wasm32"))]
         embed::before_ui(ui.ctx(), frame);
-        #[cfg(target_arch = "wasm32")]
-        let _ = frame;
         self.app.ui(ui);
     }
 }
 
 /// The native options for the root window: its saved placement, else the defaults.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
     use egui::{Pos2, ViewportBuilder};
     use halopdf_behavior::placement::place;
@@ -195,22 +191,8 @@ fn create<A: ShellApp + 'static>(
 
 /// Opens the root window and runs `make`'s app until it closes. The runtime is installed on eframe's context
 /// before `make` runs; an install error ends the run with it.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn run<A: ShellApp + 'static>(spec: AppSpec, make: impl FnOnce(&Context) -> A + 'static) -> eframe::Result {
     let options = native_options(&spec);
     let title = spec.app_id.clone();
     eframe::run_native(&title, options, Box::new(create(spec, make)))
-}
-
-/// Runs `make`'s app on `canvas`. The runtime is installed on eframe's context before `make` runs. The returned
-/// runner owns the running app; dropping it does not stop the app, `destroy` does.
-#[cfg(target_arch = "wasm32")]
-pub async fn start_web<A: ShellApp + 'static>(
-    canvas: eframe::web_sys::HtmlCanvasElement,
-    spec: AppSpec,
-    make: impl FnOnce(&Context) -> A + 'static,
-) -> Result<eframe::WebRunner, eframe::wasm_bindgen::JsValue> {
-    let runner = eframe::WebRunner::new();
-    runner.start(canvas, eframe::WebOptions::default(), Box::new(create(spec, make))).await?;
-    Ok(runner)
 }

@@ -206,7 +206,7 @@ pub(super) fn is_cjk(c: char) -> bool {
 
 /// Whether the installed fonts may be used (`HALOPDF_SYSTEM_FONTS=0` turns them off).
 fn installed_allowed() -> bool {
-    !cfg!(target_arch = "wasm32") && std::env::var_os("HALOPDF_SYSTEM_FONTS").is_none_or(|v| v != "0")
+    std::env::var_os("HALOPDF_SYSTEM_FONTS").is_none_or(|v| v != "0")
 }
 
 fn installed<'a>(families: impl IntoIterator<Item = &'a str>) -> Vec<Arc<Face>> {

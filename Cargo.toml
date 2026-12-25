@@ -47,8 +47,6 @@ halopdf-ui-patterns = { path = "crates/ui/ui-patterns", version = "0.23.1" }
 halopdf-ui-shell = { path = "crates/ui/ui-shell", version = "0.23.1" }
 halopdf-ui-test-kit = { path = "crates/ui/ui-test-kit", version = "0.23.1" }
 halopdf-ui-widgets = { path = "crates/ui/ui-widgets", version = "0.23.1" }
-halopdf-web-api = { path = "crates/ui/web-api", version = "0.23.1" }
-halopdf-web-host = { path = "crates/ui/web-host", version = "0.23.1" }
 halopdf-win32 = { path = "crates/ui/win32", version = "0.23.1" }
 halopdf-window = { path = "crates/ui/window", version = "0.23.1" }
 # internal
@@ -148,8 +146,6 @@ egui_extras = { version = "0.37", default-features = false, features = ["svg"] }
 eframe = { version = "0.37", default-features = false }
 egui_kittest = "0.37"
 rfd = "0.17"
-# Monotonic time for logic-only work on native and web (`App::logic` runs without a UI pass).
-web-time = "1.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

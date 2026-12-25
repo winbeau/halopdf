@@ -5,7 +5,6 @@
 
 use egui::Ui;
 use halopdf_behavior::{IconId, Mixed, Preview};
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow};
 use halopdf_text::ui::character::COLOR_KEY;
 use halopdf_theme::Srgba;
@@ -133,9 +132,7 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
         Pick::FontDialog => return crate::dialogs::font::open(app),
         Pick::Painter => return painter::press(app, ctx),
         Pick::Clear => return painter::clear(app, ctx),
-        #[cfg(not(target_arch = "wasm32"))]
         Pick::Preview(family) => return preview::show(app, family.as_deref()),
-        #[cfg(not(target_arch = "wasm32"))]
         Pick::Family(family, _) => {
             preview::pick(app);
             note_font(app, family);
@@ -181,7 +178,6 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
 
 /// Puts the installed `family` first among those picked before. A name typed in part, or of a font that isn't here, is no font
 /// that was used.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn note_font(app: &mut HaloPdfApp, family: &str) {
     if app.installed_face(family, None, (false, false)).is_some() {
         app.recent_fonts.retain(|recent| recent != family);
@@ -223,12 +219,10 @@ pub(crate) struct Shown {
     /// The controls that are off, each with why.
     #[memo_props(hash = "a fieldless enum and plain text")]
     off: Vec<(FormatControl, String)>,
-    #[cfg(not(target_arch = "wasm32"))]
     fonts: Fonts,
 }
 
 /// The fonts the font box lists.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(MemoProps)]
 pub(crate) struct Fonts {
     /// The page's fonts, by resource and face.
@@ -251,10 +245,8 @@ pub(crate) struct Fonts {
 }
 
 /// The installed fonts: where their catalogue lies and how many they are, and the catalogue.
-#[cfg(not(target_arch = "wasm32"))]
 type Listed = ((usize, usize), std::sync::Arc<halopdf_font_catalog::Catalog>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Fonts {
     /// The fonts there are for `target` among those of its page, `sources`, of which `font` is the row it is in.
     pub(crate) fn of(app: &mut HaloPdfApp, target: &Target, font: Option<&FontPick>, sources: Vec<(String, String)>) -> Self {
@@ -301,7 +293,6 @@ impl Fonts {
 }
 
 /// The catalogue of the font box before the installed fonts are known.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn no_fonts() -> &'static std::sync::Arc<halopdf_font_catalog::Catalog> {
     static EMPTY: std::sync::OnceLock<std::sync::Arc<halopdf_font_catalog::Catalog>> = std::sync::OnceLock::new();
     EMPTY.get_or_init(|| {
@@ -339,10 +330,7 @@ impl Shown {
         let Values { character, paragraph, line_spacing, font } = values(&target, &format, &sources);
         let position = character.position;
         let is = |wanted: BaselinePosition| position.map(|position| position == wanted);
-        #[cfg(not(target_arch = "wasm32"))]
         let fonts = Fonts::of(app, &target, font.as_ref(), sources);
-        #[cfg(target_arch = "wasm32")]
-        let _ = font;
         Shown {
             painting,
             can_copy: painter::can_copy(Some(&target)),
@@ -369,7 +357,6 @@ impl Shown {
             paragraph_spacing: paragraph.space_after.map(f64::from),
             char_spacing: character.char_spacing.map(f64::from),
             off: reasons(&target),
-            #[cfg(not(target_arch = "wasm32"))]
             fonts,
         }
     }
@@ -415,7 +402,6 @@ impl Shown {
             paragraph_spacing: None,
             char_spacing: None,
             off: CONTROLS.iter().map(|&control| (control, why.to_owned())).collect(),
-            #[cfg(not(target_arch = "wasm32"))]
             fonts: Fonts {
                 sources: Vec::new(),
                 keep_source: false,
@@ -524,18 +510,15 @@ pub(crate) fn size_text(size: f64) -> String {
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     font_list(ui, &shown.fonts, (&shown.family, shown.reason(FormatControl::Font)), true)
 }
 
 /// What the key of a family among the usual ones starts with, before the family.
-#[cfg(not(target_arch = "wasm32"))]
 const USUAL: &str = "family:";
 
 /// The font box with the list of `fonts`, on `family` (empty for several), off for `reason`. With `all` its list can also load
 /// fonts and go back to the text's own.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Option<&str>), all: bool) -> Option<Pick> {
     use halopdf_font_manager::picker::HostFontKind;
     let name = tl!("Font");
@@ -571,17 +554,6 @@ pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Opt
         (None, None, Preview::Ended) => Some(Pick::Preview(None)),
         (None, None, _) => None,
     }
-}
-
-/// A browser has no installed fonts: the standard families.
-#[cfg(target_arch = "wasm32")]
-fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
-    let entries: Vec<Entry<String>> = STANDARD.iter().map(|font| Entry::new(font.label().to_owned(), font.label())).collect();
-    let name = tl!("Font");
-    let family = if shown.family.is_empty() { Mixed::Mixed } else { Mixed::Same(shown.family.clone()) };
-    let select = halopdf_ui::pickers::Select::new(name, Bind::given(family), &entries);
-    let picked = gated(select, name, shown.reason(FormatControl::Font)).show(ui).events.committed().cloned();
-    picked.map(|family| Pick::Family(family, None))
 }
 
 /// Bold and the text's colour, as the bar beside the text selected on the page begins with them.

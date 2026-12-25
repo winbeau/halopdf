@@ -19,7 +19,6 @@ mod fake;
 mod index;
 mod remap;
 mod search;
-#[cfg(not(target_arch = "wasm32"))]
 mod system;
 #[cfg(test)]
 mod tests;
@@ -37,7 +36,6 @@ pub use fake::FakeLinkFiles;
 pub use index::{FolderIndex, index_folder};
 pub use remap::{Remap, derive_remap, folder_match, folder_matches};
 pub use search::{LinkSearch, SearchEnd, SearchHit, SearchUpdate};
-#[cfg(not(target_arch = "wasm32"))]
 pub use system::SystemLinkFiles;
 
 /// How much of each end of a file the fingerprint reads: 1 MiB (FilmCraft's `FINGERPRINT_SPAN`).

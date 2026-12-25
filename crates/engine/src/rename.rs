@@ -105,7 +105,7 @@ fn path_len(path: &Path) -> usize {
         use std::os::unix::ffi::OsStrExt;
         path.as_os_str().as_bytes().len()
     }
-    // Neither (the browser build): the encoded length, which only its tests see.
+    // Neither: the encoded length, which only its tests see.
     #[cfg(not(any(unix, windows)))]
     {
         path.as_os_str().len()

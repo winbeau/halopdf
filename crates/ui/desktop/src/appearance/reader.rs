@@ -1,5 +1,5 @@
 //! One call for the OS's colour scheme, contrast and reduced-motion preferences on every target:
-//! the settings portal's [`Watcher`] where one exists, the browser's media queries on the web,
+//! the settings portal's [`Watcher`] where one exists,
 //! and the colour scheme the windowing integration reports.
 
 use super::{Contrast, Theme, Watcher};
@@ -33,7 +33,7 @@ impl From<Reading> for halopdf_theme::SystemAppearance {
 }
 
 /// Reads the OS's appearance preferences. Owns the desktop [`Watcher`] where the target has
-/// one; on the web it asks the browser's contrast and motion queries on each read. The host
+/// one. The host
 /// reports the colour scheme its windowing integration gives ([`SystemReader::report_theme`]);
 /// where the watcher knows the scheme, the watcher's answer wins.
 pub struct SystemReader {
@@ -75,8 +75,7 @@ impl SystemReader {
         Self { watcher: Watcher::start(wake), reported: Reported::default() }
     }
 
-    /// A reader without a desktop watcher: it answers what the host reports (and the browser's
-    /// queries on the web).
+    /// A reader without a desktop watcher: it answers what the host reports.
     pub fn unwatched() -> Self {
         Self { watcher: None, reported: Reported::default() }
     }
@@ -126,26 +125,26 @@ impl SystemReader {
     /// Rises each time a preference [`SystemReader::read`] or [`SystemReader::text_scale`] answers
     /// from changes, as its source reports it: the watcher's theme, contrast, reduced motion or text
     /// scale, or a reported value. Read
-    /// again when it moved. On the web the browser's queries raise it in no case. Read it before
+    /// again when it moved. Read it before
     /// [`SystemReader::read`]: the watcher stores a value before it raises the generation.
     pub fn generation(&self) -> u64 {
         self.watcher.as_ref().map_or(0, Watcher::generation) + self.reported.generation.load(Ordering::Acquire)
     }
 
     /// GNOME's `button-layout` as the watcher last heard it; see [`Watcher::button_layout`].
-    /// `None` on the web and where no watcher runs.
+    /// `None` where no watcher runs.
     pub fn button_layout(&self) -> Option<String> {
         self.watcher.as_ref().and_then(Watcher::button_layout)
     }
 
     /// GNOME's `icon-theme` name as the watcher last heard it; see [`Watcher::icon_theme`].
-    /// `None` on the web and where no watcher runs.
+    /// `None` where no watcher runs.
     pub fn icon_theme(&self) -> Option<String> {
         self.watcher.as_ref().and_then(Watcher::icon_theme)
     }
 
     /// The desktop text scale as the watcher last heard it; see [`Watcher::text_scale`]. `None` where the platform
-    /// does not say, on the web and where no watcher runs; the host then applies no text scaling.
+    /// does not say and where no watcher runs; the host then applies no text scaling.
     pub fn text_scale(&self) -> Option<f32> {
         let reported = self.reported.text_scale.load(Ordering::Acquire);
         self.watcher.as_ref().and_then(Watcher::text_scale).or_else(|| (reported != 0).then(|| f32::from_bits(reported)))
@@ -169,18 +168,12 @@ impl SystemReader {
             2 => Some(true),
             _ => None,
         };
-        #[cfg(target_arch = "wasm32")]
-        {
-            Reading { theme, contrast: super::browser_contrast().or(contrast), reduced_motion: super::browser_reduced_motion().or(reduced_motion) }
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let watcher = self.watcher.as_ref();
-            Reading {
-                theme: watcher.and_then(Watcher::current).or(theme),
-                contrast: watcher.and_then(Watcher::contrast).or(contrast),
-                reduced_motion: watcher.and_then(Watcher::reduced_motion).or(reduced_motion),
-            }
+
+        let watcher = self.watcher.as_ref();
+        Reading {
+            theme: watcher.and_then(Watcher::current).or(theme),
+            contrast: watcher.and_then(Watcher::contrast).or(contrast),
+            reduced_motion: watcher.and_then(Watcher::reduced_motion).or(reduced_motion),
         }
     }
 }

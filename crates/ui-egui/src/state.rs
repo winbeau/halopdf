@@ -1,4 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
 use super::open_worker;
 use super::{DocId, DocView, comments, fill_sign, measure_ui, prepare};
 
@@ -232,7 +231,6 @@ pub struct PasswordPrompt {
     pub name: String,
     pub path: Option<String>,
     pub bytes: std::sync::Arc<Vec<u8>>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) stamp: Option<halopdf_desktop::watch::FileStamp>,
     pub error: Option<String>,
     /// A late startup file must stay in the background even after it is unlocked.
@@ -251,7 +249,6 @@ pub struct PasswordPrompt {
     pub(crate) target_group: Option<(crate::tab_group::TabGroupId, crate::panes::Place)>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct OpenRequest {
     pub(crate) name: String,
     pub(crate) path: Option<String>,

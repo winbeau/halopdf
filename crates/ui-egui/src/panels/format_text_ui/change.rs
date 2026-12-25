@@ -46,7 +46,6 @@ pub(crate) struct Paragraph {
 pub(super) enum Font {
     Ready(FontSource),
     /// A face of a font file, not read yet.
-    #[cfg(not(target_arch = "wasm32"))]
     File(std::path::PathBuf, u32),
 }
 
@@ -59,13 +58,7 @@ pub(super) fn font_of(app: &mut HaloPdfApp, page: usize, choice: &FontChoice, we
             if let Some(family) = super::STANDARD.into_iter().find(|family| family.label() == name) {
                 return Some(standard(family));
             }
-            #[cfg(not(target_arch = "wasm32"))]
-            return app.installed_face(name, style.as_deref(), weight).map(|(path, face)| (Font::File(path, face), name.clone()));
-            #[cfg(target_arch = "wasm32")]
-            {
-                let _ = (style, weight);
-                None
-            }
+            app.installed_face(name, style.as_deref(), weight).map(|(path, face)| (Font::File(path, face), name.clone()))
         }
         FontChoice::Listed(FontPick::Family(family)) => Some(standard(*family)),
         FontChoice::Listed(FontPick::Resource(resource)) => {
@@ -140,14 +133,12 @@ pub(crate) fn give_letters(ctx: &egui::Context, app: &mut HaloPdfApp, letters: &
         Target::Armed(_) => app.views.get(view).map_or(0, |view| view.current()),
     };
     let found = letters.font.as_ref().and_then(|choice| font_of(app, page, choice, weight));
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(FontChoice::Family(family, _)) = &letters.font {
         super::ribbon::note_font(app, family);
     }
     let font = found.and_then(|(font, name)| {
         let source = match font {
             Font::Ready(source) => source,
-            #[cfg(not(target_arch = "wasm32"))]
             Font::File(path, face) => FontSource::File(app.read_installed_face(&path, face)?),
         };
         Some((source, name))
@@ -176,7 +167,6 @@ pub(crate) fn give_letters(ctx: &egui::Context, app: &mut HaloPdfApp, letters: &
                 let change = FormatTextChange::Character(CharacterChange::Position(position));
                 apply_all(ctx, app, vec![change]);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(FontSource::File(bytes)) = source {
                 app.use_files(ctx, crate::files::FilePurpose::TextFont { page }, vec![(String::new(), bytes.to_vec())]);
             }

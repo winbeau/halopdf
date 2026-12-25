@@ -250,7 +250,6 @@ pub(crate) fn stands_for(app: &mut HaloPdfApp, ctx: &egui::Context, command: &Co
 /// for something the text can't have says why.
 pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
     painter::run(app, ctx, view);
-    #[cfg(not(target_arch = "wasm32"))]
     super::preview::poll(app, ctx, view);
     super::room::run(app, ctx, view);
     if app.views.get_mut(view).is_some_and(|v| std::mem::take(&mut v.session.wants_select)) {

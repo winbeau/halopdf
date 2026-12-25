@@ -644,15 +644,9 @@ fn encode_v2(lab: [f64; 3]) -> [f32; 3] {
     ]
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn par_map<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync + Send) -> Vec<T> {
     use rayon::prelude::*;
     (0..n).into_par_iter().map(f).collect()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn par_map<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync + Send) -> Vec<T> {
-    (0..n).map(f).collect()
 }
 
 /// Grid coordinate of a legacy-encoded PCS value through the [`CmykParams::white_on_node`]

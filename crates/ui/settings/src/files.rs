@@ -1,12 +1,6 @@
 //! [`SettingsFiles`]: the file access a [`SettingsStore`](crate::SettingsStore) goes through, so an
 //! app can route its settings elsewhere (PhotoCraft's `Services` file closures, browser storage).
 
-#[cfg(target_arch = "wasm32")]
-mod local_storage;
-
-#[cfg(target_arch = "wasm32")]
-pub use local_storage::LocalStorageFiles;
-
 use std::any::Any;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -45,11 +39,9 @@ pub trait SettingsFiles: Send + Sync {
 
 /// The file system, through `halopdf-atomic` and [`recovery`](crate::recovery): what the store does
 /// today, unchanged.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DiskFiles;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SettingsFiles for DiskFiles {
     fn read(&self, path: &Path) -> io::Result<Option<String>> {
         match std::fs::read_to_string(path) {
@@ -115,21 +107,19 @@ impl SettingsFiles for DiskFiles {
 
 /// How long a save waits for another process's save to finish before going ahead anyway: a save takes
 /// milliseconds, and a process stuck holding the lock must not stop this one from saving.
-#[cfg(not(target_arch = "wasm32"))]
 const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// How often a waiting save tries the lock again.
-#[cfg(not(target_arch = "wasm32"))]
 const LOCK_POLL: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// New files are owner-only; on a replace `halopdf-atomic` keeps the existing file's mode.
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 fn restrict_permissions(file: &std::fs::File) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     file.set_permissions(std::fs::Permissions::from_mode(0o600))
 }
 
-#[cfg(all(not(unix), not(target_arch = "wasm32")))]
+#[cfg(not(unix))]
 fn restrict_permissions(_file: &std::fs::File) -> io::Result<()> {
     Ok(())
 }

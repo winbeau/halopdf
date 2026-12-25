@@ -307,7 +307,6 @@ fn converted_legacy_strokes(mut strokes: Vec<Vec<[f32; 2]>>) -> Option<SavedSign
 
 /// Version 0.23.0 copied old pen coordinates unchanged. Repair only slots that still
 /// match the original after conversion; a new drawing can coexist with old initials.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn recover_imported_strokes(current: &mut SignatureSettings, source: &SignatureSettings) {
     for (slot, old) in [(&mut current.signature, &source.signature), (&mut current.initials, &source.initials)] {
         if let (Some(SavedSignature::Drawn(points)), Some(SavedSignature::Drawn(_))) = (&*slot, old)
@@ -318,7 +317,7 @@ pub(crate) fn recover_imported_strokes(current: &mut SignatureSettings, source: 
     }
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 #[test]
 fn repair_only_matches_unchanged_0230_legacy_ink() {
     let old = vec![vec![[0.2, 0.05], [0.7, 0.2]]];

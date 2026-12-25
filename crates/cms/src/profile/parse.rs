@@ -33,7 +33,7 @@ impl<'a> Reader<'a> {
 }
 
 /// `base + n * size` for a count or offset read from the file, or `Truncated` when it does not
-/// fit a `usize`. Such fields reach `u32::MAX`, which overflows on 32-bit targets (wasm32):
+/// fit a `usize`. Such fields reach `u32::MAX`, which overflows on 32-bit targets:
 /// a panic with overflow checks on, a wrapped offset that reads the wrong bytes without (#4976).
 fn extent(base: usize, n: usize, size: usize) -> Result<usize, CmsError> {
     n.checked_mul(size).and_then(|len| base.checked_add(len)).ok_or(CmsError::Truncated)
@@ -218,7 +218,7 @@ fn parse_curve(d: &[u8]) -> Result<(Curve, usize), CmsError> {
         b"curv" => {
             let n = r.u32(8)? as usize;
             // Bounded before it is used: `n * 2` is computed next, and a count straight from the
-            // file overflows a 32-bit `usize` (wasm32) with overflow checks on, panicking before
+            // file overflows a 32-bit `usize` with overflow checks on, panicking before
             // this guard could reject it.
             if n > 1 << 20 {
                 return Err(CmsError::Invalid("curve too long".into()));
@@ -445,7 +445,7 @@ fn parse_text(d: &[u8]) -> String {
                 // from local offsets inside the 12-byte record, so no `o + 4` / `o + 8` is ever
                 // computed on a file-derived offset. Reading the fields eagerly at `o`, `o + 4`,
                 // `o + 8` evaluates every addition first: with `o` fitting but `o + 8` overflowing
-                // a 32-bit `usize` (wasm32, overflow checks on), the addition panics before the
+                // a 32-bit `usize` (overflow checks on), the addition panics before the
                 // failed read could break the loop.
                 let Ok(rec) = r.slice(o, 12) else { break };
                 let rr = Reader { b: rec };

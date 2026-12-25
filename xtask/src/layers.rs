@@ -143,8 +143,6 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ui-patterns", Class::Layer(7)),
     ("ui-shell", Class::Layer(7)),
     ("ui-widgets", Class::Layer(7)),
-    ("web-api", Class::Layer(7)),
-    ("web-host", Class::Layer(7)),
     ("win32", Class::Layer(7)),
     ("window", Class::Layer(7)),
     // test support
@@ -247,16 +245,14 @@ pub const UI_PARTS: &[(&str, &[&str])] = &[
     ("ui-shell", &["behavior", "host", "i18n", "svg", "theme", "ui-macros", "ui-panels", "window"]),
     ("ui-test-kit", &["behavior", "host", "ui-contract"]),
     ("ui-widgets", &["behavior", "host", "i18n", "keymap", "svg", "theme", "ui-contract", "ui-macros"]),
-    ("web-api", &[]),
-    ("web-host", &["desktop", "host"]),
     ("win32", &[]),
     ("window", &["atomic", "behavior", "host", "settings", "win32"]),
 ];
 
 /// The workspace crates the interface may use outside its tests: all that reads or changes a document goes through `engine`.
 /// `render` is here for what a page is drawn with, `ocr` for its models, `atomic` for writing files that are no documents,
-/// `docpath` for file names.
-pub const UI_DEPS: &[&str] = &["atomic", "docpath", "engine", "fonts", "ocr", "platform", "render"];
+/// `docpath` for file names, `font-catalog` for the installed fonts its lists show.
+pub const UI_DEPS: &[&str] = &["atomic", "docpath", "engine", "font-catalog", "fonts", "ocr", "platform", "render"];
 
 /// External crates that constitute a UI toolkit / windowing dependency (prefix match with `*`).
 pub const UI_CRATES: &[&str] = &["egui", "eframe", "winit", "egui_kittest", "egui_extras", "egui_dock", "egui_tiles", "rfd", "wgpu*"];

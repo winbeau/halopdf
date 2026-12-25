@@ -109,15 +109,8 @@ impl SessionKeeper {
 }
 
 /// `path` made absolute against the current directory, without resolving links (and without
-/// Windows' `\\?\` prefix, which `canonicalize` adds). Unchanged on the web.
+/// Windows' `\\?\` prefix, which `canonicalize` adds).
 // pdfcraft: crates/ui-egui/src/persist/last_session.rs:55 `absolute`.
 pub fn absolute(path: &str) -> String {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::path::absolute(path).map_or_else(|_| path.to_string(), |p| p.to_string_lossy().into_owned())
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        path.to_string()
-    }
+    std::path::absolute(path).map_or_else(|_| path.to_string(), |p| p.to_string_lossy().into_owned())
 }

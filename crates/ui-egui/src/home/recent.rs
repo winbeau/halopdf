@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use std::path::Path;
 
 use halopdf_i18n::{Collator, DateTime, TimeZone};
-use web_time::{SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::RecentFile;
 

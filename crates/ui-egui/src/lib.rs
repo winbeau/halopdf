@@ -39,7 +39,6 @@ pub mod marks {
 }
 pub use content_ui::TextDraft;
 pub use create_ui::Clip;
-#[cfg(not(target_arch = "wasm32"))]
 pub use create_ui::office::OfficePrograms;
 pub use sign_ui::{DigitalIdEntry, SignDraft, SignGraphic, SignStep};
 mod dialogs;
@@ -63,7 +62,6 @@ pub mod viewer_prefs;
 use halopdf_engine::{DocId, Session};
 
 pub use app::AppServices;
-#[cfg(not(target_arch = "wasm32"))]
 pub use canvas::DocView;
 pub use theme::{RIBBON_LOOK, app_root_env};
 
@@ -85,7 +83,6 @@ pub(crate) mod colour_picker;
 pub(crate) mod credits_data;
 pub mod fonts;
 mod frame_guard;
-mod hooks;
 pub(crate) mod icons;
 pub(crate) mod notices;
 mod persist;
@@ -114,7 +111,6 @@ use dialogs::standards_ui;
 use dialogs::word_count_ui;
 pub use home::recent::{RecentSort, when_text};
 pub use home::{HomeState, HomeTab, NewCard, Pick, folders_ui};
-pub use hooks::{HostDirtyFn, HostSaveFn};
 use menus::tab_context;
 use panels::all_tools_ui;
 use panels::comments_panel;
@@ -128,10 +124,8 @@ use persist::recovery;
 pub use persist::units;
 #[cfg(target_os = "macos")]
 use platform::macos_association;
-#[cfg(not(target_arch = "wasm32"))]
 use platform::open_worker;
 pub use platform::ui_scale;
-#[cfg(not(target_arch = "wasm32"))]
 use state::OpenRequest;
 pub use state::{
     CommentClip, DeletePagesDraft, LeftPanel, LinkOrigin, Mode, OpenOutcome, PageClip, PagePropsDraft, PasswordPrompt, PendingLink,
@@ -171,13 +165,11 @@ use workflows::optimize_ui;
 use workflows::print_paper;
 use workflows::print_ui;
 use workflows::scan_clean_ui;
-use workflows::web_print;
 
 /// A background job queue of the app, built over the host's jobs and the app's wake.
 type Queue<K, R> = halopdf_host::queue::JobQueue<K, R>;
 
 /// A file being opened in the background, waiting for the open queue's answer.
-#[cfg(not(target_arch = "wasm32"))]
 struct PendingOpen {
     token: u64,
     name: String,
@@ -198,13 +190,11 @@ struct PendingOpen {
 }
 
 /// A named destination being looked up in a document.
-#[cfg(not(target_arch = "wasm32"))]
 struct PendingDestination {
     doc: DocId,
     name: String,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct OpeningNotice {
     token: u64,
     lang: i18n::Lang,
@@ -221,7 +211,6 @@ pub struct HaloPdfApp {
     /// Files the operating system, another launch, a drop or the embedding page asked to open.
     intake: halopdf_desktop::open::FileIntake,
     /// The native file panels the host's file service asks through; pumped every pass.
-    #[cfg(not(target_arch = "wasm32"))]
     file_panels: Option<halopdf_dialogs::service::FilePanels>,
     /// The settings store the preferences are read from and written to.
     pub(crate) settings: Option<settings::Store>,
@@ -421,7 +410,6 @@ pub struct HaloPdfApp {
     /// see [`TwoSidedSource`]). Without one the dialog goes by the printer list alone.
     pub two_sided_source: Option<TwoSidedSource>,
     // A browser has no background print work: the type is empty there.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) print_tasks: print_ui::PrintTasks,
     pub palette_open: bool,
     pub all_tools_expanded: bool,
@@ -471,42 +459,30 @@ pub struct HaloPdfApp {
     /// layout or zoom it asks for (#1618).
     pub always_default_view: bool,
     /// Open documents' files, watched for changes on disk.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) watch: halopdf_desktop::watch::FileWatch<DocId>,
     // PLAN: assumed Option<DocId>, the document whose changed file waits to be reloaded (pdf-shell-w14).
     /// A document whose changed file waits to be reloaded.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) reload_request: Option<DocId>,
     /// Opened files read and prepared off the UI thread, by open token.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) opens: Queue<u64, open_worker::ResultKind>,
-    #[cfg(not(target_arch = "wasm32"))]
     pending_opens: Vec<PendingOpen>,
     /// The open retrying a closed password prompt's file with its password: replies behind it
     /// wait for it.
-    #[cfg(not(target_arch = "wasm32"))]
     password_retry: Option<u64>,
     /// Named destinations being looked up off the UI thread: reading a large document's name tree
     /// takes a noticeable moment.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) named_destinations: Queue<DocId, Option<(usize, halopdf_render::DestView)>>,
     /// The documents a lookup in `named_destinations` is for, and the name asked.
-    #[cfg(not(target_arch = "wasm32"))]
     pending_destinations: Vec<PendingDestination>,
-    #[cfg(not(target_arch = "wasm32"))]
     opening_notice: Option<OpeningNotice>,
-    #[cfg(not(target_arch = "wasm32"))]
     next_open_token: u64,
     /// Explicit CLI layout waits for flagged launch opens, never targeting restored tabs.
-    #[cfg(not(target_arch = "wasm32"))]
     launch_layout: Option<(halopdf_pages::PageDisplay, bool)>,
-    #[cfg(not(target_arch = "wasm32"))]
     launch_display_target: Option<DocId>,
     /// The file picks asked of the host's file service and not answered yet.
     pub(crate) picks: app::picks::Picks,
     /// Where a save that asks first (Save As, a replace question) stands. The web saves through the
     /// browser's own picker instead ([`editing::save::PendingSave`]).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) save_flow: halopdf_dialogs::save::SaveFlow<DocId>,
     /// A save waiting for the answer to a question it asked.
     pub(crate) pending_save: Option<editing::save::PendingSave>,
@@ -541,10 +517,6 @@ pub struct HaloPdfApp {
     /// The mode full screen mode (⌃⌘F) was entered from, given back on leaving it, so a window
     /// already full screen with its menu bar (F11) stays so.
     screen_mode_before_full_screen: halopdf_ui::shell::ScreenMode,
-    /// Saves documents through a connected embedding page instead of the browser picker.
-    pub host_save: Option<HostSaveFn>,
-    /// Reports unsaved work, or an open OCR review, to the embedding page (web, see [`HostDirtyFn`]).
-    pub host_dirty: Option<HostDirtyFn>,
     /// Requests from the operating system, polled at the start of every frame's logic (macOS Apple
     /// events: files opened from the Finder, Open With or the Dock, and quit).
     pub os_events: Option<Box<dyn Fn()>>,
@@ -633,7 +605,6 @@ pub struct HaloPdfApp {
     /// Images waiting for the resolution choice (released on cancel).
     pub image_import: Option<create_ui::ImageImport>,
     /// Word, Excel and PowerPoint files on their way to PDFs.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) office: create_ui::office::OfficeWork,
     /// The custom stamp library.
     pub custom_stamps: Vec<stamps_ui::CustomStamp>,
@@ -675,7 +646,6 @@ pub struct HaloPdfApp {
     /// Where new digital IDs are saved (`None`: none can be created).
     pub(crate) id_dir: Option<std::path::PathBuf>,
     /// Where the file of a picture copied in its original format goes (`None`: it can't be copied so).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) copied_picture_dir: Option<std::path::PathBuf>,
     /// Page Properties: which pages, and the tab order they have.
     pub page_props_draft: Option<PagePropsDraft>,
@@ -683,10 +653,9 @@ pub struct HaloPdfApp {
     pub delete_pages_draft: Option<DeletePagesDraft>,
     /// Prepare a form ▸ Preview: fill the form instead of editing its fields.
     pub form_preview: bool,
-    /// Where autosaves go (`None`: autosave off, e.g. on the web and in tests).
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Where autosaves go (`None`: autosave off, e.g. in tests).
     pub(crate) recovery: Option<std::sync::Arc<halopdf_desktop::autosave::RecoveryStore>>,
-    /// Copies an earlier run left, offered for recovery (none on the web, which keeps no recovery folder).
+    /// Copies an earlier run left, offered for recovery.
     pub(crate) recovered: Vec<halopdf_desktop::autosave::RecoveryEntry>,
     /// When each document is due for its next autosave.
     pub(crate) autosave: halopdf_desktop::autosave::Autosave,
@@ -699,8 +668,6 @@ pub struct HaloPdfApp {
     pub(crate) window_menu_bar: halopdf_ui::contract::Tracked<halopdf_menu::MenuBar>,
     /// The window title last sent to the platform.
     pub window_title: String,
-    /// The web page's title last set: the window title, but always with the file's name.
-    pub page_title: String,
     /// Bookmarks copied or cut in the Bookmarks panel, with their subtrees, ready to paste into
     /// any document. Destinations are page indices.
     pub bookmark_clipboard: Option<Vec<halopdf_engine::OutlineNode>>,
@@ -764,7 +731,6 @@ pub struct HaloPdfApp {
     /// The file Replace pages takes its pages from, once picked.
     pub(crate) replace_source: Option<std::sync::Arc<dialogs::page_dialogs::ReplaceSource>>,
     /// The fonts installed on this machine, for Add text and font embedding (desktop).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) document_fonts: Option<files::InstalledFonts>,
     /// The installed fonts being listed off the UI thread.
     pub(crate) font_scan: Queue<(), Vec<halopdf_engine::text_fonts::FontFile>>,

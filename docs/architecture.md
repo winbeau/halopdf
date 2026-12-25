@@ -91,7 +91,7 @@ The PDF object graph *is* the model (`crates/engine/README.md` §The editing mod
 
 `cargo xtask ci` runs fmt, clippy (`-D warnings`), the tests (`xtask test`: cargo-nextest when installed, else `cargo test`, then the
 doctests), `xtask i18n-report` (the strings each interface language has no translation for; it
-never fails), the layering check, the WASM check (one `cargo check` over every crate below L8),
+never fails), the layering check,
 `xtask assets` (asset licences and hashes), `xtask parity` (checklist claims must cite real commands
 and tests) and `xtask deny` (dependency licences). Other tasks: `xtask fuzz`, `xtask corpus` and `xtask check` (robustness
 sweep over the pinned pdf.js corpus), `xtask text-oracle` (word F1 and reading order against `pdftotext`),

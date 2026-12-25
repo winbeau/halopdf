@@ -3,7 +3,6 @@
 // Requests heard on another thread (a second launch, an Apple Event) reach the UI once each, in
 // the order they arrived, an open for an action never merged with a plain open, and each wakes
 // the UI: a lost wake leaves a file unopened until the user moves the mouse.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn an_intake_delivers_each_batch_once_in_order_and_wakes() {
     use crate::open::{FileIntake, Intake};
@@ -52,7 +51,6 @@ fn an_intake_delivers_each_batch_once_in_order_and_wakes() {
 
 // The target is one argument after `--` (or the Windows handler), so no shell reads a `&` and no
 // tool reads a leading `-` as an option.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn open_command_keeps_the_target_one_inert_argument() {
     let target = "https://x.test/?a=1&calc";

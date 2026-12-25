@@ -16,10 +16,8 @@
 //! position for [`DropTarget`] itself.
 
 use std::collections::VecDeque;
-#[cfg(not(target_arch = "wasm32"))]
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-#[cfg(not(target_arch = "wasm32"))]
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -208,26 +206,19 @@ impl FileIntake {
 /// Whether an open document's path `open` names the file at `path`. Equal paths match at once;
 /// otherwise both are resolved on disk (`fs::canonicalize`), `path` once by the caller
 /// (`canonical`) and `open` only when the cheap checks fail. A file moved or deleted since it was
-/// opened matches only its old path as written. On wasm only equal paths match.
+/// opened matches only its old path as written.
 // pc: crates/ui-egui/src/file_open.rs:438 same_file, :425 canonical
 pub fn same_file(open: &Path, path: &Path, canonical: Option<&Path>) -> bool {
     open == path || canonical.is_some_and(|c| open == c || resolve(open).is_some_and(|q| q == c))
 }
 
-/// `path` with symlinks, `.` and `..` resolved; `None` when it can't be (a missing file, or wasm).
-#[cfg(not(target_arch = "wasm32"))]
+/// `path` with symlinks, `.` and `..` resolved; `None` when it can't be (a missing file).
 fn resolve(path: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(path).ok()
 }
 
-#[cfg(target_arch = "wasm32")]
-fn resolve(_path: &Path) -> Option<PathBuf> {
-    None
-}
-
-/// `path` made absolute against the working directory; unchanged when that fails (and on wasm).
+/// `path` made absolute against the working directory; unchanged when that fails.
 fn absolute(path: &Path) -> PathBuf {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Ok(a) = std::path::absolute(path) {
         return a;
     }
@@ -238,20 +229,16 @@ fn push(queue: &Mutex<VecDeque<Intake>>, batch: Intake) {
     queue.lock().unwrap_or_else(PoisonError::into_inner).push_back(batch);
 }
 
-/// Whether `reveal` can show a file on this platform.
-pub const CAN_REVEAL: bool = cfg!(not(target_arch = "wasm32"));
-
 /// Shows `path` selected in the system file manager: `open -R` on macOS, Explorer's
 /// `/select,"<path>"` on Windows (raw arguments; a path containing `"` is refused), and on Linux
 /// and FreeBSD the FileManager1 D-Bus call through `dbus-send`, falling back to `xdg-open` on the
 /// folder. The path is made absolute first (so a name starting with `-` is never an option); a
-/// path that no longer exists is [`FILE_GONE`]. Not on wasm.
+/// path that no longer exists is [`FILE_GONE`].
 ///
 /// It runs on the caller's thread and returns the real result. On Linux and FreeBSD it can block
 /// up to the D-Bus reply timeout (2 s) before the fallback runs, so call it from the host's
 /// `Jobs`, never from the UI thread.
 // pdfcraft: crates/ui-egui/src/menus/tab_context.rs:51 reveal, :77 reveal_process, :92 reveal_via
-#[cfg(not(target_arch = "wasm32"))]
 pub fn reveal(path: &Path) -> Result<(), String> {
     // Absolute paths also keep a file name starting with '-' from becoming an option.
     let path = std::path::absolute(path).map_err(|e| e.to_string())?;
@@ -264,7 +251,6 @@ pub fn reveal(path: &Path) -> Result<(), String> {
 
 /// The process that runs `program` with `args`. Windows: the arguments go on the command line as
 /// written, because Rust's own quoting of an argument with a space breaks Explorer's `/select,`.
-#[cfg(not(target_arch = "wasm32"))]
 fn reveal_process(program: &str, args: &[OsString]) -> Command {
     let mut command = Command::new(program);
     #[cfg(windows)]
@@ -279,7 +265,6 @@ fn reveal_process(program: &str, args: &[OsString]) -> Command {
     command
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn reveal_via(platform: &str, path: &Path, mut run: impl FnMut(&str, &[OsString]) -> Result<bool, String>) -> Result<(), String> {
     let (program, args) = reveal_command(platform, path)?;
     if run(program, &args).unwrap_or(false) {
@@ -295,7 +280,6 @@ fn reveal_via(platform: &str, path: &Path, mut run: impl FnMut(&str, &[OsString]
     Err(REVEAL_FAILED.english.into())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn reveal_command(platform: &str, path: &Path) -> Result<(&'static str, Vec<OsString>), String> {
     match platform {
         "windows" => {
@@ -337,26 +321,12 @@ fn reveal_command(platform: &str, path: &Path) -> Result<(&'static str, Vec<OsSt
     }
 }
 
-/// Opens `target` in a new browser tab with `window.open(target, "_blank", "noopener,noreferrer")`; a `null` return
-/// is success. The one web opener. Not on native targets (see the native `open_external`).
-#[cfg(all(target_arch = "wasm32", feature = "browser"))]
-pub fn open_external(target: &str) -> Result<(), String> {
-    let window = web_sys::window().ok_or("There is no browser window to open the link in")?;
-    // With `noopener` the browser hands back no window, so `None` is the usual success.
-    window
-        .open_with_url_and_target_and_features(target, "_blank", "noopener,noreferrer")
-        .map(|_| ())
-        .map_err(|e| e.as_string().unwrap_or_else(|| format!("{e:?}")))
-}
-
 /// Opens a file or an `http(s)` URL with the system's handler (`open`, `rundll32
-/// url.dll,FileProtocolHandler`, `xdg-open`), without waiting for it. On wasm the browser
-/// build's `open_external` opens the URL in a new tab instead.
+/// url.dll,FileProtocolHandler`, `xdg-open`), without waiting for it.
 ///
 /// No shell sees the target: on Windows `cmd` would run the part of a link after a `&`, and on
 /// macOS and Linux a target that starts with `-` would be read as an option, so `--` precedes it.
 // new: PdfCraft, LightCraft, VectorCraft and FilmCraft each shell out for this (N10.05)
-#[cfg(not(target_arch = "wasm32"))]
 pub fn open_external(target: &str) -> Result<(), String> {
     let mut command = open_command(target);
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -364,7 +334,6 @@ pub fn open_external(target: &str) -> Result<(), String> {
 }
 
 /// The command that opens `target`; see [`open_external`].
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn open_command(target: &str) -> Command {
     if cfg!(target_os = "macos") {
         let mut c = Command::new("open");

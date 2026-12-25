@@ -109,7 +109,7 @@ impl<'a> TiffBands<'a> {
     pub fn open(bytes: &'a [u8], page: Option<usize>, limits: &Limits) -> Result<Self, CodecError> {
         let (file, dir, more) = open_page(bytes, page)?;
         // On 32-bit targets the whole image must still fit `max_alloc`, as it did before: the
-        // document holding it shares the same small address space (wasm32: 4 GiB).
+        // document holding it shares the same small address space (4 GiB on a 32-bit target).
         let p = prepare(&file, &dir, limits, cfg!(target_pointer_width = "32"))?;
         let band = p.band_bytes()?;
         if band as u64 > limits.max_alloc {
@@ -173,10 +173,7 @@ impl<'a> TiffBands<'a> {
     /// Bands decoded at once: about [`GROUP_BYTES`], at least one per worker, at most `max_alloc`.
     fn bands_per_group(&self) -> Result<usize, CodecError> {
         let band = self.p.band_bytes()?.max(1);
-        #[cfg(not(target_arch = "wasm32"))]
         let workers = rayon::current_num_threads();
-        #[cfg(target_arch = "wasm32")]
-        let workers = 1;
         let cap = usize::try_from(self.cap).unwrap_or(usize::MAX);
         Ok((GROUP_BYTES / band).max(workers).min(cap / band).max(1))
     }
@@ -881,7 +878,7 @@ mod tests {
     use super::*;
     use crate::{EncodeOptions, ExtraSample, Format};
 
-    /// `TiffBands::open` drops extra samples over the budget only on 32-bit targets (wasm32),
+    /// `TiffBands::open` drops extra samples over the budget only on 32-bit targets,
     /// so it reports them through the same function as the whole-image decode.
     #[test]
     fn extra_samples_over_the_budget_are_reported_by_both_decoders() {

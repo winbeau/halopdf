@@ -333,18 +333,11 @@ impl Files for NoPickFiles {
         false
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn read(&self, path: &Path) -> Result<Vec<u8>, FileError> {
         std::fs::read(path).map_err(|e| with_path(e, path))
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn read(&self, _path: &Path) -> Result<Vec<u8>, FileError> {
-        Err(FileError::Unsupported)
-    }
-
     // No page to hand the bytes to: every intent writes the path, and no page took them.
-    #[cfg(not(target_arch = "wasm32"))]
     fn write(&self, path: &Path, bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
         let tmp = path.with_extension(format!("{}.tmp", path.extension().and_then(|e| e.to_str()).unwrap_or("")));
         std::fs::write(&tmp, bytes).map_err(|e| with_path(e, path))?;
@@ -352,19 +345,8 @@ impl Files for NoPickFiles {
         Ok(false)
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn write(&self, _path: &Path, _bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
-        Err(FileError::Unsupported)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     fn exists(&self, path: &Path) -> bool {
         path.exists()
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn exists(&self, _path: &Path) -> bool {
-        false
     }
 
     fn last_folder(&self, _purpose: &str) -> Option<PathBuf> {
@@ -625,7 +607,6 @@ impl Files for ScriptedFiles {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn with_path(e: std::io::Error, path: &Path) -> FileError {
     match FileError::from(e) {
         FileError::NotFound(_) => FileError::NotFound(path.to_owned()),

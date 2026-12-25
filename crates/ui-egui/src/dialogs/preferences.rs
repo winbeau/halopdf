@@ -428,18 +428,10 @@ fn rgb(c: [u8; 3]) -> Rgba {
 
 /// Whether the interface can draw a language picker's native name in both the body and semibold faces.
 fn picker_text_is_drawable(ctx: &egui::Context, text: &str) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (ctx, text);
-        true
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        ctx.fonts_mut(|fonts| {
-            fonts.has_glyphs(&egui::FontId::proportional(13.0), text)
-                && fonts.has_glyphs(&egui::FontId::new(13.0, egui::FontFamily::Name("semibold".into())), text)
-        })
-    }
+    ctx.fonts_mut(|fonts| {
+        fonts.has_glyphs(&egui::FontId::proportional(13.0), text)
+            && fonts.has_glyphs(&egui::FontId::new(13.0, egui::FontFamily::Name("semibold".into())), text)
+    })
 }
 
 /// The name a date-language option shows: the language's own name when the fonts can draw it, else English.
@@ -776,7 +768,6 @@ fn apply_view_pref_changes(view: &mut crate::DocView, defaults: &ViewDefaults, c
 }
 
 #[cfg(test)]
-#[cfg(not(target_arch = "wasm32"))]
 mod tests {
     use super::*;
 

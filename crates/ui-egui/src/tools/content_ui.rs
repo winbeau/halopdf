@@ -1221,7 +1221,6 @@ impl crate::HaloPdfApp {
     /// Pick an image file for the active document, read it, and call `then` with its name and
     /// bytes on the frame the answer arrives, and only if that document is still the active one. With `pdf` it may be a PDF,
     /// of which the first page is placed.
-    #[cfg(not(target_arch = "wasm32"))]
     fn pick_image(&mut self, title: &str, pdf: bool, then: impl FnOnce(&mut Self, &egui::Context, String, Vec<u8>) + 'static) {
         let mut kinds = halopdf_engine::PICTURE_EXTENSIONS.to_vec();
         kinds.extend(pdf.then_some("pdf"));
@@ -1241,26 +1240,17 @@ impl crate::HaloPdfApp {
 
     /// Edit a PDF ▸ Add content ▸ Image: pick a file and place it in the middle of the current page.
     pub fn add_image_dialog(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_image(tl!("Choose an image"), true, |app, ctx, name, bytes| app.add_image(ctx, name, bytes));
-        #[cfg(target_arch = "wasm32")]
-        self.notify_tr("Adding images arrives on the web with file pickers for images");
     }
 
     /// Edit text & images ▸ Replace Image: pick a file to draw in a page image's place.
     pub(crate) fn replace_page_image_dialog(&mut self, page: usize, index: usize) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_image(tl!("Replace image"), false, move |app, ctx, name, bytes| {
             app.apply_edit(
                 ctx,
                 Edit::EditPageImage { page, index, change: halopdf_engine::ImageEdit::Replace { name, bytes: std::sync::Arc::new(bytes) } },
             );
         });
-        #[cfg(target_arch = "wasm32")]
-        self.notify_fmt(
-            "Replacing images on page {p} arrives on the web with image pickers ({i})",
-            &[("p", &(page + 1).to_string()), ("i", &index.to_string())],
-        );
     }
 
     /// Edit text & images ▸ Save Image As.
@@ -1369,51 +1359,39 @@ impl crate::HaloPdfApp {
             self.notify_tr("The selected image field identity is invalid");
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let name = name.to_string();
-            let Some(generation) = self.session.get(id).map(|d| d.edit_generation()) else { return };
-            self.pick_image(tl!("Select Icon"), false, move |app, ctx, _, bytes| {
-                if app.session.get(id).is_none_or(|d| d.edit_generation() != generation) {
-                    app.notify_tr("The document changed while choosing the image; the picture was not applied");
-                    return;
+
+        let name = name.to_string();
+        let Some(generation) = self.session.get(id).map(|d| d.edit_generation()) else { return };
+        self.pick_image(tl!("Select Icon"), false, move |app, ctx, _, bytes| {
+            if app.session.get(id).is_none_or(|d| d.edit_generation() != generation) {
+                app.notify_tr("The document changed while choosing the image; the picture was not applied");
+                return;
+            }
+            let image = std::sync::Arc::new(bytes);
+            let edit = match identity {
+                Some(key) => {
+                    Edit::SetFieldImageTarget { name, object: halopdf_engine::ObjRef { num: (key >> 16) as u32, generation: key as u16 }, image }
                 }
-                let image = std::sync::Arc::new(bytes);
-                let edit = match identity {
-                    Some(key) => {
-                        Edit::SetFieldImageTarget { name, object: halopdf_engine::ObjRef { num: (key >> 16) as u32, generation: key as u16 }, image }
+                None => Edit::SetFieldImage { name, image },
+            };
+            match app.session.apply(id, edit) {
+                Ok(_) => {
+                    if let Some(view) = app.views.iter_mut().find(|v| v.id == id)
+                        && let Some(doc) = app.session.get(id)
+                    {
+                        view.document_changed(ctx, &doc.info);
                     }
-                    None => Edit::SetFieldImage { name, image },
-                };
-                match app.session.apply(id, edit) {
-                    Ok(_) => {
-                        if let Some(view) = app.views.iter_mut().find(|v| v.id == id)
-                            && let Some(doc) = app.session.get(id)
-                        {
-                            view.document_changed(ctx, &doc.info);
-                        }
-                    }
-                    Err(e) => app.notify_error(e),
                 }
-            });
-        }
-        #[cfg(target_arch = "wasm32")]
-        let _ = (id, identity);
-        #[cfg(target_arch = "wasm32")]
-        self.notify_fmt("{name}: choosing images arrives on the web with file pickers for images", &[("name", &name)]);
+                Err(e) => app.notify_error(e),
+            }
+        });
     }
 
     /// Edit image ▸ Replace: pick a file for the selected image.
     pub fn replace_image_dialog(&mut self, page: usize, index: usize) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_image(tl!("Replace image"), false, move |app, ctx, name, bytes| {
             app.apply_edit(ctx, Edit::ReplaceImage { page, index, name, bytes: std::sync::Arc::new(bytes) });
         });
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (page, index);
-            self.notify_tr("Replacing images arrives on the web with image file pickers");
-        }
     }
 
     /// Place image `bytes` in the middle of what is seen of the current page and select it.
@@ -1523,22 +1501,14 @@ impl crate::HaloPdfApp {
         true
     }
 
-    /// Whether there is an image on the clipboard (or, on the web, in the in-app copy) ready to
-    /// paste. Text on the clipboard wins over an image copied before it.
+    /// Whether there is an image on the clipboard ready to paste. Text on the clipboard wins over an image copied before it.
     // PLAN: reading the clipboard takes `&mut` (`Clipboard::has`, `read_image`), so this takes `&mut self`;
     // its callers `canvas.rs:3222` (pdf-canvas-w8) and `tests/it/editing.rs:8715` (pdf-edit-w12, `state_mut()`) follow.
     pub fn can_paste_image(&mut self) -> bool {
         if self.clipboard.has(&[TEXT]) {
             return false;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.clipboard.has(&[BITMAP])
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.last_copied_image.is_some() || self.last_copied_file.is_some()
-        }
+        self.clipboard.has(&[BITMAP])
     }
 
     /// Paste the integration's delivered pixels without rereading a clipboard that may have changed.
@@ -1587,7 +1557,7 @@ impl crate::HaloPdfApp {
                 rgba: image.rgba,
             })
         };
-        self.paste_image_with_system(ctx, page, rect, at, system, cfg!(not(target_arch = "wasm32")), None)
+        self.paste_image_with_system(ctx, page, rect, at, system, true, None)
     }
 
     #[allow(clippy::too_many_arguments)]

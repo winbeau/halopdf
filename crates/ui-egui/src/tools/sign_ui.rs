@@ -203,7 +203,6 @@ pub struct SignView {
 
 /// Where the desktop app saves new digital IDs: next to the recovery folder (`…/HaloPDF/Digital IDs`,
 /// or `HaloPDFData/Digital IDs` in portable mode). The app takes it through its services.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn platform_id_dir() -> Option<PathBuf> {
     crate::recovery::default_dir().and_then(|d| d.parent().map(|p| p.join("Digital IDs")))
 }
@@ -503,7 +502,6 @@ impl HaloPdfApp {
     fn save_signed(&mut self, signed: Arc<Vec<u8>>, signing: Signing, path: &Path) -> Result<(), String> {
         halopdf_atomic::atomic_write(path, signed.as_slice()).map_err(|e| format!("Could not save: {e}"))?;
         // Our own write is not a change on disk to reload (#431).
-        #[cfg(not(target_arch = "wasm32"))]
         self.watch.known_now(signing.doc, path);
         self.session.mark_signed(signing.doc, signed, Some(path.to_string_lossy().into_owned())).map_err(|e| e.to_string())?;
         #[cfg(target_os = "macos")]

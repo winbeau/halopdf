@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, ThreadId};
 use std::time::Duration;
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{Jobs, Wake};
 
@@ -98,9 +98,6 @@ impl QueueOptions {
     // lightcraft: crates/preview/src/pool.rs:104 `default_threads` (cores − 1 clamped to 2..=8;
     // ours is 0 on wasm32 instead of 1, because wasm runs jobs only through `run_inline`).
     pub fn default_lanes() -> usize {
-        #[cfg(target_arch = "wasm32")]
-        return 0;
-        #[cfg(not(target_arch = "wasm32"))]
         thread::available_parallelism().map_or(4, |n| n.get().saturating_sub(1).clamp(2, 8))
     }
 }

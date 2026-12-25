@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use halopdf_host::queue::Cancel;
 use halopdf_ui::primitives::textures::LoadedPicture;
-use web_time::Instant;
+use std::time::Instant;
 
 use super::source::{self, OpenDocuments};
 use super::*;

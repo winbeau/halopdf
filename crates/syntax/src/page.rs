@@ -926,7 +926,6 @@ mod page_tree_tests {
     #[test]
     fn deeply_nested_indirect_page_tree_preserves_inheritance() {
         assert_deep_tree();
-        #[cfg(not(target_arch = "wasm32"))]
         std::thread::Builder::new().stack_size(1 << 20).spawn(assert_deep_tree).unwrap().join().unwrap();
     }
 

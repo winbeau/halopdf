@@ -579,8 +579,6 @@ pub(crate) fn pass(app: &mut HaloPdfApp, ctx: &egui::Context) {
     for id in [dialog_id((OPTIMIZER_AUDIT_KEY, AUDIT_INSTANCE)), dialog_id(SPACE_AUDIT_KEY)] {
         let _ = app.dialogs.take_by_id::<HostedParamDialog>(id);
     }
-    #[cfg(target_arch = "wasm32")]
-    app.space_audit_jobs.run_inline(1);
     let current = app.active_ids().and_then(|(_, id)| app.session.get(id).map(|doc| (id, doc.edit_generation())));
     while let Some(done) = app.space_audit_jobs.try_recv() {
         // A late audit of another document, or of this one before a later edit, is not the audit to show.
@@ -752,7 +750,6 @@ impl HaloPdfApp {
         let stage = Arc::new(Mutex::new(OptimizeStage::default()));
         let (count, shown) = (progress.clone(), stage.clone());
         self.optimize_jobs.submit(id, Priority::BACKGROUND, move |cancel| {
-            #[cfg(not(target_arch = "wasm32"))]
             halopdf_engine::optimize::give_way_to_other_programs();
             job.run(|now| {
                 *shown.lock().unwrap_or_else(PoisonError::into_inner) = now;
@@ -787,9 +784,6 @@ impl HaloPdfApp {
 
     /// Show progress; save the copy once the job is done.
     pub(crate) fn poll_optimize(&mut self) {
-        // Without lanes (wasm32) the owner runs one job per pass.
-        #[cfg(target_arch = "wasm32")]
-        self.optimize_jobs.run_inline(1);
         while let Some(done) = self.optimize_jobs.try_recv() {
             let Some(run) = self.optimize_run.take_if(|run| run.doc == done.key) else { continue };
             let OptimizeRun { doc, kind, destination, settings, discard, .. } = run;

@@ -555,7 +555,7 @@ impl HaloPdfApp {
 
     /// The OCR models have just loaded: the scans Edit set aside for want of them may be read.
     /// Nothing loads them while the app runs yet: the model package will (docs/refactor/16-fonts-models.md).
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[allow(dead_code)]
     pub(crate) fn ocr_models_loaded(&mut self) {
         for view in &mut self.views {
             view.auto_ocr_awaiting_models.clear();

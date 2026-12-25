@@ -64,7 +64,6 @@ impl FilePurpose {
 }
 
 /// Why a font file gives no font.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) enum Unusable {
     /// It can't be read.
     Unread(String),
@@ -73,7 +72,6 @@ pub(crate) enum Unusable {
 }
 
 /// Face `face_index` of the font file at `path` (`.ttf`, `.otf`, `.ttc`, `.otc`), as a font file of its own.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn read_face(path: &std::path::Path, face_index: u32) -> Result<Vec<u8>, Unusable> {
     use std::io::Read as _;
     let mut raw = Vec::new();
@@ -84,7 +82,6 @@ pub(crate) fn read_face(path: &std::path::Path, face_index: u32) -> Result<Vec<u
 }
 
 /// The fonts installed on this machine that documents may use, and the catalogue over them.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct InstalledFonts {
     /// The scanned font files.
     pub files: Vec<halopdf_engine::text_fonts::FontFile>,
@@ -178,7 +175,6 @@ fn name_of(path: &std::path::Path) -> String {
 
 /// A picked file's name and bytes, read through the host's file service as every pick is, or its
 /// name and why it can't be read.
-#[cfg(not(target_arch = "wasm32"))]
 fn read_named(host: &halopdf_host::Host, path: &std::path::Path) -> Result<(String, Vec<u8>), (String, String)> {
     let name = name_of(path);
     match host.files().read(path) {
@@ -243,7 +239,6 @@ impl HaloPdfApp {
     /// (`process_picks` reports it).
     pub(crate) fn use_picked(&mut self, ctx: &egui::Context, purpose: FilePurpose, picked: Picked) {
         match picked {
-            #[cfg(not(target_arch = "wasm32"))]
             Picked::Paths(paths) => self.use_paths(ctx, purpose, &paths),
             Picked::Contents(files) if !files.is_empty() => self.use_files(ctx, purpose, files),
             _ => {}
@@ -251,7 +246,6 @@ impl HaloPdfApp {
     }
 
     /// Read the picked files and use them.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn use_paths(&mut self, ctx: &egui::Context, purpose: FilePurpose, paths: &[std::path::PathBuf]) {
         if matches!(purpose, FilePurpose::DigitalId | FilePurpose::SignGraphic | FilePurpose::SignedCopy) {
             return;
@@ -320,20 +314,16 @@ impl HaloPdfApp {
         }
     }
 
-    /// Ask for the folder the separate PDFs go to, then convert `sources` into it. Where there
-    /// is no folder to choose (the web) they are downloaded at once.
+    /// Ask for the folder the separate PDFs go to, then convert `sources` into it.
     pub(crate) fn ask_separate_folder<I>(&mut self, sources: I)
     where
         I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>> + 'static,
     {
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_file(PickRequest::folder("export.separate").title(tl!("Choose a folder for the exported files")), None, move |app, _, picked| {
             if let Some(dir) = picked.first_path() {
-                app.stage_create_separate(sources, Some(dir));
+                app.stage_create_separate(sources, &dir);
             }
         });
-        #[cfg(target_arch = "wasm32")]
-        self.stage_create_separate(sources, None);
     }
 
     /// Files dropped on the Combine files tab join its list in the order dropped (see
@@ -343,7 +333,6 @@ impl HaloPdfApp {
         for f in files {
             let name = dropped_name(&f);
             // A file on disk is read from there, with when it was last modified.
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(path) = f.path.as_deref().filter(|p| p.is_absolute()) {
                 if path.is_dir() {
                     // After the files dropped before it.
@@ -611,13 +600,7 @@ impl HaloPdfApp {
                     app.notify_tr("The pages were extracted but not deleted, because the document changed while you were choosing a folder.");
                 }
             };
-            #[cfg(not(target_arch = "wasm32"))]
             self.write_files_then(named, tl!("Choose a folder for the extracted pages"), delete);
-            // The web has no folder to ask for: the files download now, and the pages go with them.
-            #[cfg(target_arch = "wasm32")]
-            if self.download_files(&named) {
-                delete(self, ctx);
-            }
             return;
         }
         let (extracted, again) = (self.session.extract(id, &pages), opts.clone());
@@ -648,20 +631,13 @@ impl HaloPdfApp {
 
     /// Write named files into a chosen folder (desktop) or as downloads (web).
     pub(crate) fn write_files(&mut self, named: &[(String, Arc<Vec<u8>>)], title: &str) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.write_files_then(named.to_vec(), title, |_, _| {});
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = title;
-            self.download_files(named);
-        }
     }
 
     /// [`Self::write_files`], then `after` once every file is written, on the later frame when
     /// the user chooses the folder. `after` never runs when writing fails or is cancelled.
     /// Every name must be a plain file name ([`is_plain_file_name`]); otherwise nothing is written
     /// and no folder is asked for.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn write_files_then(
         &mut self,
         named: Vec<(String, Arc<Vec<u8>>)>,
@@ -689,22 +665,6 @@ impl HaloPdfApp {
             };
             self.pick_file(PickRequest::folder("export.folder").title(title), None, write);
         }
-    }
-
-    /// The web's [`Self::write_files`]: there is no folder to ask for, so each file is a download.
-    /// Returns `true` once every file is handed over.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn download_files(&mut self, named: &[(String, Arc<Vec<u8>>)]) -> bool {
-        if !self.plain_file_names(named) {
-            return false;
-        }
-        for (name, bytes) in named {
-            if let Err(e) = self.host.files().write(std::path::Path::new(name), bytes, WriteIntent::SaveAs) {
-                self.notify_fmt("Couldn't download {name}: {e}", &[("name", name), ("e", &e.to_string())]);
-                return false;
-            }
-        }
-        true
     }
 
     /// Whether every name in `named` is a plain file name ([`is_plain_file_name`]); otherwise the
@@ -790,12 +750,7 @@ impl HaloPdfApp {
 
     /// Writes the files a document was split into where the user chooses. `signed`: its pages had digital signatures.
     pub(crate) fn write_split_files(&mut self, named: Vec<(String, Arc<Vec<u8>>)>, signed: bool) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.write_files_then(named, "Choose a folder for the split files", move |app, _| app.tell_signatures_left(signed));
-        #[cfg(target_arch = "wasm32")]
-        if self.download_files(&named) {
-            self.tell_signatures_left(signed);
-        }
     }
 
     /// Summarize Comments: make the summary and open it as a new document.
@@ -859,7 +814,6 @@ impl HaloPdfApp {
     }
 
     /// Load face `face_index` from an installed font file (`.ttf`, `.otf`, `.ttc`, `.otc`) into `page`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn load_installed_text_font(&mut self, ctx: &egui::Context, page: usize, path: &std::path::Path, face_index: u32) {
         if let Some(bytes) = self.read_installed_face(path, face_index) {
             self.use_files(ctx, FilePurpose::TextFont { page }, vec![(name_of(path), bytes.to_vec())]);
@@ -867,7 +821,6 @@ impl HaloPdfApp {
     }
 
     /// Face `face_index` of an installed font file. One that can't be read says why.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn read_installed_face(&mut self, path: &std::path::Path, face_index: u32) -> Option<Arc<Vec<u8>>> {
         let (says, e) = match read_face(path, face_index) {
             Ok(bytes) => return Some(Arc::new(bytes)),
@@ -893,7 +846,6 @@ impl HaloPdfApp {
     /// The fonts installed on this machine, scanned off the UI thread: `None` while the scan
     /// runs (and it is started if none is). `reload` rescans to find newly installed fonts or to
     /// retry a failed scan.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn installed_document_fonts(&mut self, reload: bool) -> Option<&InstalledFonts> {
         use halopdf_engine::text_fonts;
         if let Some(done) = self.font_scan.try_recv() {
@@ -914,7 +866,6 @@ impl HaloPdfApp {
 
     /// Run `scan` as the font scan job. A scan that panics ends as an empty list: the queue
     /// delivers nothing for a panicked job, which would leave the menu waiting for ever.
-    #[cfg(not(target_arch = "wasm32"))]
     fn submit_scan(&mut self, scan: impl FnOnce() -> Vec<halopdf_engine::text_fonts::FontFile> + Send + 'static) {
         use halopdf_host::queue::Priority;
         self.font_scan.submit((), Priority::BACKGROUND, move |_| halopdf_engine::guard(scan).unwrap_or_default());

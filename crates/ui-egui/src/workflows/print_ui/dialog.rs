@@ -64,7 +64,6 @@ impl HaloPdfApp {
     /// Open the Print dialog, preselecting the default printer and reading papers in the background.
     pub fn open_print(&mut self) {
         let Some((i, id)) = self.active_ids() else { return };
-        #[cfg(not(target_arch = "wasm32"))]
         let (printers, listening) = if self.printer_source.is_some() {
             // The list from the last time the dialog opened, until the fresh one arrives.
             let receiver = self.list_printers();
@@ -72,8 +71,6 @@ impl HaloPdfApp {
         } else {
             (self.sync_listed(), None)
         };
-        #[cfg(target_arch = "wasm32")]
-        let printers = self.sync_listed();
 
         let current = self.views[i].current();
         let selected: Vec<usize> = self.views[i].selected.items.to_vec();
@@ -139,14 +136,12 @@ impl HaloPdfApp {
             // back with the printer even when the other choices are this session's.
             self.print_draft.apply_setup_reverse();
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(p) = printer {
             self.read_papers_in_background(p);
         }
 
         let mut state = State::default();
         state.printers = printers;
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(receiver) = listening {
             state.listen(receiver);
         }
@@ -195,7 +190,6 @@ impl HaloPdfApp {
         if self.dialogs.get::<HostedPrint>().is_some_and(|dialog| dialog.state().discovering()) {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if self.printer_source.is_some() {
             let receiver = self.list_printers();
             if let Some(dialog) = self.dialogs.get_mut::<HostedPrint>() {
@@ -276,7 +270,6 @@ impl HaloPdfApp {
             d.reset_unoverridden_custom_paper();
             d.apply_printer_papers(Vec::new());
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if printer_changed && let Some(p) = self.print_draft.printer.clone() {
             self.read_papers_in_background(p);
         }
@@ -378,7 +371,6 @@ impl HaloPdfApp {
     /// Shows the printer the app chose outside the dialog (a fresh list's default, the one printed to last) and the
     /// two-sided choice its setup brought back in the open dialog, whose settings the next pass reads into the draft:
     /// the dialog's own fallback for a printer the list doesn't have would otherwise win.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn show_chosen_printer(&mut self) {
         let Some(printer) = self.print_draft.printer.clone() else { return };
         let duplex = duplex_to_ui(self.print_draft.duplex);
@@ -484,7 +476,6 @@ impl HaloPdfApp {
             d.driver_options_loading = Some(p.clone());
         }
         d.show_driver_options = !d.show_driver_options;
-        #[cfg(not(target_arch = "wasm32"))]
         if read {
             self.read_options_in_background(p);
         }

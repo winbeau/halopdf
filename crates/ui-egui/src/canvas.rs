@@ -244,7 +244,7 @@ pub struct DocView {
     /// they are looked at again only after the document changes (an image added, say).
     pub(crate) auto_ocr_skipped: std::collections::HashMap<usize, u64>,
     /// Scans Edit found while no engine could read them, with the document's edit generation
-    /// then: they wait for one (the web build downloads the models when first needed), and are
+    /// then: they wait for one, and are
     /// read once the models are in (see `HaloPdfApp::ocr_models_loaded`) or the document changes.
     pub(crate) auto_ocr_awaiting_models: std::collections::HashMap<usize, u64>,
     /// Pages selected in the organize grid or the Pages panel (0-based). Empty means "the current page".
@@ -854,10 +854,7 @@ impl DocView {
 /// Acts on the notice bar button that was clicked.
 fn apply_notice(app: &mut HaloPdfApp, ctx: &egui::Context, index: usize, notice: Option<Notice>) {
     match notice {
-        #[cfg(not(target_arch = "wasm32"))]
         Some(Notice::Reload) => app.reload_request = app.views.get(index).map(|view| view.id),
-        #[cfg(target_arch = "wasm32")]
-        Some(Notice::Reload) => {}
         Some(Notice::Repairs) => app.open_properties(ctx, crate::PropsTab::Advanced),
         Some(Notice::Security) => app.open_properties(ctx, crate::PropsTab::Security),
         Some(Notice::Unlock) => {

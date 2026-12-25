@@ -433,7 +433,7 @@ pub fn ppd_text(bytes: &[u8]) -> String {
 /// empty when it has none or on other platforms. Reads files and runs `lpoptions`, so call it
 /// when the user asks, not every frame.
 pub fn printer_options(printer: &str) -> Vec<PrinterOption> {
-    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    #[cfg(unix)]
     {
         // Queue names never contain `/`; anything else is not a queue and not a path to follow.
         if !is_ppd_keyword(printer) {
@@ -450,7 +450,7 @@ pub fn printer_options(printer: &str) -> Vec<PrinterOption> {
         apply_queue_defaults(&mut options, &current);
         options
     }
-    #[cfg(not(all(unix, not(target_arch = "wasm32"))))]
+    #[cfg(not(unix))]
     {
         let _ = printer;
         Vec::new()
@@ -592,7 +592,7 @@ pub fn lpstat_command() -> std::process::Command {
 ///
 /// Gated like its only caller, `printers`' unix block: off unix this is dead code, and the
 /// Windows clippy gate builds with `-D warnings`.
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 fn lpstat_e_command() -> std::process::Command {
     lpstat_with(&["-e"])
 }
@@ -601,11 +601,11 @@ fn lpstat_e_command() -> std::process::Command {
 /// it answers at once unless `cupsd` itself has stopped answering (storytold/pdfcraft#6761, where
 /// macOS's scheduler had stopped serving its local socket and the Print dialog looked for printers
 /// forever).
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 const QUEUES_LIMIT: std::time::Duration = std::time::Duration::from_secs(15);
 /// How long the printer list waits for `lpstat -e`, which also browses the network for driverless
 /// printers. Past it the list has the queues without them.
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 const DISCOVERY_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The printers the system knows (empty when there are none or no spooler): its queues, then the
@@ -613,7 +613,7 @@ const DISCOVERY_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
 /// than `QUEUES_LIMIT` and `DISCOVERY_LIMIT`: a scheduler that doesn't answer gives an empty
 /// list rather than a Print dialog that waits forever.
 pub fn printers() -> Vec<Printer> {
-    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    #[cfg(unix)]
     {
         printers_via(&mut lpstat_command(), QUEUES_LIMIT, &mut lpstat_e_command(), DISCOVERY_LIMIT)
     }
@@ -621,7 +621,7 @@ pub fn printers() -> Vec<Printer> {
     {
         windows::printers()
     }
-    #[cfg(not(any(windows, all(unix, not(target_arch = "wasm32")))))]
+    #[cfg(not(any(windows, unix)))]
     {
         Vec::new()
     }
@@ -629,7 +629,7 @@ pub fn printers() -> Vec<Printer> {
 
 /// [`printers`] with the two `lpstat` commands and their limits supplied, so tests can stand in a
 /// command that hangs.
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 fn printers_via(
     queues: &mut std::process::Command,
     queues_limit: std::time::Duration,
@@ -664,19 +664,19 @@ fn printers_via(
 
 /// The queue's current choices from `lpoptions -p NAME -l`, run like the `lpstat` commands: its
 /// output capped, and given `limit` to answer (none when it doesn't).
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 fn queue_defaults(command: &mut std::process::Command, limit: std::time::Duration) -> Vec<(String, String)> {
     output_within(command, limit).map(|out| parse_lpoptions(&String::from_utf8_lossy(&out))).unwrap_or_default()
 }
 
 /// The most of a command's output that is read: far more than any `lpstat` listing.
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 const OUTPUT_CAP: u64 = 4 << 20;
 
 /// Run `command` and collect its standard output, giving it `limit`: a command still running
 /// then is killed and reaped, and the error is `TimedOut`. Standard input and error are not
 /// connected. The exit status is not checked, as `Command::output` leaves it to the caller.
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 fn output_within(command: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<Vec<u8>> {
     use std::io::Read as _;
     use std::process::Stdio;
@@ -857,9 +857,9 @@ pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicU8>);
 
 const PENDING: u8 = 0;
 const CANCELLED: u8 = 1;
-#[cfg(any(test, windows, all(unix, not(target_arch = "wasm32"))))]
+#[cfg(any(test, windows, unix))]
 const SENDING: u8 = 2;
-#[cfg(any(test, windows, all(unix, not(target_arch = "wasm32"))))]
+#[cfg(any(test, windows, unix))]
 const CANCELLED_MESSAGE: &str = "the print job was cancelled before anything was sent to the printer";
 
 impl Cancel {
@@ -881,7 +881,7 @@ impl Cancel {
 
     /// The last point before anything reaches the spooler: the job is being sent from here on,
     /// unless it was cancelled.
-    #[cfg(any(test, windows, all(unix, not(target_arch = "wasm32"))))]
+    #[cfg(any(test, windows, unix))]
     pub(crate) fn start_sending(&self) -> Result<(), Error> {
         use std::sync::atomic::Ordering::{AcqRel, Acquire};
         match self.0.compare_exchange(PENDING, SENDING, AcqRel, Acquire) {
@@ -917,7 +917,7 @@ pub fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usiz
 /// PrintTicket provider, on macOS and Linux before `lp` starts. A cancelled job returns an error
 /// and nothing is sent.
 pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize, usize), cancel: &Cancel) -> Result<String, Error> {
-    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    #[cfg(unix)]
     {
         let _ = progress;
         submit_via(std::process::Command::new("lp"), pdf, job, cancel)
@@ -926,7 +926,7 @@ pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize,
     {
         windows::submit_with_progress(pdf, job, progress, cancel)
     }
-    #[cfg(not(any(windows, all(unix, not(target_arch = "wasm32")))))]
+    #[cfg(not(any(windows, unix)))]
     {
         let _ = (pdf, job, progress, cancel);
         Err(Error::Spool("printing to a printer isn't available on this platform yet; save the print-ready PDF instead".into()))
@@ -938,7 +938,7 @@ pub fn submit_cancellable(pdf: &[u8], job: &Job, progress: &mut dyn FnMut(usize,
 /// The job goes to `lp` on stdin, never through a file: a predictable job folder in a shared
 /// temp directory lets another local user read printed documents or swap the file before `lp`
 /// reads it.
-#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+#[cfg(any(test, unix))]
 pub(crate) fn submit_via(mut lp: std::process::Command, pdf: &[u8], job: &Job, cancel: &Cancel) -> Result<String, Error> {
     use std::io::Write;
     use std::process::Stdio;
@@ -988,7 +988,7 @@ pub(crate) fn submit_via(mut lp: std::process::Command, pdf: &[u8], job: &Job, c
 
 /// `lp`'s reply ("request id is Office-12"), without the "(0 file(s))" CUPS adds when the job came
 /// on stdin: it reads as if nothing was sent.
-#[cfg(any(test, all(unix, not(target_arch = "wasm32"))))]
+#[cfg(any(test, unix))]
 pub(crate) fn job_message(stdout: &[u8]) -> String {
     let s = String::from_utf8_lossy(stdout);
     let s = s.trim();
@@ -1043,7 +1043,7 @@ fn windows_preview(job: &Job, default: Option<&str>) -> Vec<String> {
     preview
 }
 
-/// The platform backend. No backend is available in the browser.
+/// The platform backend.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Backend {
     /// CUPS, through `lp` and `lpstat` (Linux, macOS, BSDs).
@@ -1056,7 +1056,7 @@ pub enum Backend {
 pub const fn backend() -> Option<Backend> {
     if cfg!(windows) {
         Some(Backend::WindowsPdf)
-    } else if cfg!(all(unix, not(target_arch = "wasm32"))) {
+    } else if cfg!(unix) {
         Some(Backend::Cups)
     } else {
         None

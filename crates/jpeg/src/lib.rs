@@ -93,8 +93,8 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        // 2^30 pixels (e.g. 32768²) and, on 64-bit targets, 8 GiB. On 32-bit targets (wasm32 has
-        // a 4 GiB address space shared with the rest of the app) 1 GiB is the most one buffer can
+        // 2^30 pixels (e.g. 32768²) and, on 64-bit targets, 8 GiB. On 32-bit targets (a
+        // 4 GiB address space shared with the rest of the app) 1 GiB is the most one buffer can
         // safely ask for.
         let max_alloc = if cfg!(target_pointer_width = "64") { 8 << 30 } else { 1 << 30 };
         Limits { max_pixels: 1 << 30, max_alloc }

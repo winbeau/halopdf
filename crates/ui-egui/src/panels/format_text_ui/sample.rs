@@ -62,7 +62,6 @@ impl Work {
         let Work { mut copy, font, change, of } = self;
         let source = match font {
             Some(Font::Ready(source)) => Some(source),
-            #[cfg(not(target_arch = "wasm32"))]
             Some(Font::File(path, face)) => crate::files::read_face(&path, face).ok().map(|bytes| FontSource::File(Arc::new(bytes))),
             None => None,
         };

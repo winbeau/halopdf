@@ -127,7 +127,6 @@ fn candidates_walk_from_specific_to_general() {
 /// The locale variables, the first detection step: `LC_ALL` over `LC_MESSAGES` over `LANG`, an
 /// unsupported value passed over, and HaloPDF's own mappings (`no`/`nn` → Bokmål, Portuguese →
 /// Brazilian, Chinese by region), which the crate's matching doesn't all make.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn locale_variables_pick_the_language_with_halopdf_mappings() {
     let env = |vars: &'static [(&'static str, &'static str)]| move |name: &str| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| v.to_string());
@@ -158,7 +157,7 @@ fn macos_language_list_is_parsed() {
     assert_eq!(first_supported("(\n    \"nn-NO\",\n    \"en-US\"\n)\n"), Lang::from_code("nb"));
 }
 
-/// #2954: the web build's Auto language follows the browser's preferred languages in order,
+/// #2954: a list of preferred languages is followed in order,
 /// skipping ones without a catalog, and is English only when none is supported.
 #[test]
 fn browser_language_list_is_followed_in_order() {

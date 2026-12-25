@@ -12,9 +12,8 @@ Atomic writes come from [`halopdf-atomic`](../atomic/README.md).
 
 - Never crashes: every error comes back in a `LoadReport`, `TickResult` or `Result`; the crate
   denies `unwrap`, `expect`, `panic` and friends, and the workspace forbids `unsafe`.
-- No application code: it depends only on `halopdf-atomic`, `serde`, `toml_edit`, `web-time`,
-  `log`, `dirs` (native) and `web-sys` (browser), and
-  knows nothing about any app's settings, defaults, UI or file formats. Apps supply their type
+- No application code: it depends only on `halopdf-atomic`, `serde`, `toml_edit`, `log` and
+  `dirs`, and knows nothing about any app's settings, defaults, UI or file formats. Apps supply their type
   and their own parsers for older files.
 - No UI: it reports; the application decides what to show.
 
@@ -79,14 +78,13 @@ store.update(|p| p.appearance.theme = "dark".into());
 store.update_loaded(|p| p.spelling.words = words);
 
 // Every frame: saves 500 ms after the last change, retries failures with backoff.
-// `web_time::Instant` is `std::time::Instant` on native targets and also works in a browser.
-let tick = store.tick(web_time::Instant::now());
+let tick = store.tick(std::time::Instant::now());
 if let SaveStatus::Failed(err) = &tick.status {
     // show it; the store keeps retrying
 }
 if let Some(deadline) = tick.next_deadline {
     // eframe only repaints on input, so ask for one at the deadline or an idle app never saves:
-    ctx.request_repaint_after(deadline.saturating_duration_since(web_time::Instant::now()));
+    ctx.request_repaint_after(deadline.saturating_duration_since(std::time::Instant::now()));
 }
 
 // On exit.
@@ -204,29 +202,13 @@ lock, such as browser storage, keep the default `lock`, which holds none.
 
 ## Validation
 
-Before merging (from `AGENTS.md`), plus the wasm check:
+Before merging (from `AGENTS.md`):
 
 ```sh
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo check --target wasm32-unknown-unknown -p halopdf-settings
 ```
 
 The native tests in `tests/` write only to temporary folders and never touch the real config
-folder. `tests/local_storage.rs` runs only in a browser: `cargo test -p halopdf-settings --target
-wasm32-unknown-unknown` with a matching `wasm-bindgen-test-runner` as the target's runner.
-
-On `wasm32` the whole store is available: `SettingsStore`, `OpenOptions`, `SharedSettings`,
-`paths` (`Location`, `Probe`, `Resolved`), `migrate` and `LegacyFile`, the `Settings` trait, the
-document helpers, the error types, `Remembered` and `recovery::backup_path`. Native only: `DiskFiles`,
-the rest of `recovery` and `testing`.
-
-In a browser `OpenOptions::default()` stores files in localStorage through
-`LocalStorageFiles::new(4 << 20)`: each file is one item keyed by its path, so
-`Location::Dir(dir)` names the key prefix, and `Location::Auto` keeps settings in memory, as a
-browser has no folders. A stored item over the cap reads as absent (the store uses defaults and
-the next save replaces it); a write over the cap fails and leaves the old item. A damaged item is
-moved aside to `config.aside-<n>.toml`, as `std::time::SystemTime` does not work in a browser
-to give the native timestamp name. A `LegacyFile` is read through the same files, so an app's old localStorage item imports
-into a fresh store.
+folder.

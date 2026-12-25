@@ -5,13 +5,9 @@
 //! removed when the job ends ([`end_progress`]); both only queue a [`ProgressRequest`] that [`show`] applies with the
 //! pass's `Context`, so none is lost before the first pass or from a headless caller. Nothing is mirrored every pass.
 
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_theme::variant::Tone;
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_ui::contract::{Politeness, Props as _, Show as _};
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_ui::display::Spinner;
-#[cfg(not(target_arch = "wasm32"))]
 use halopdf_ui::notices::{Notice, NoticeLayout};
 use halopdf_ui::notices::{NoticeEnd, PostedNotice};
 use halopdf_ui::runtime::toast::ToastId;
@@ -163,12 +159,10 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     for end in ends {
         route(app, &end);
     }
-    #[cfg(not(target_arch = "wasm32"))]
     show_opening(app, ui);
 }
 
 /// Shows the pending native document, above the toast stack.
-#[cfg(not(target_arch = "wasm32"))]
 fn show_opening(app: &HaloPdfApp, ui: &mut egui::Ui) {
     let Some(notice) = &app.opening_notice else { return };
     let ctx = ui.ctx().clone();

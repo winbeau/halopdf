@@ -247,7 +247,7 @@ impl Page<'_> {
             // A folder's file says more at its end, so its buttons stand further in.
             let shift = if file.folder.is_some() { vec2(-60.0, 0.0) } else { vec2(0.0, 0.0) };
             let reveal = reveal_words();
-            if halopdf_desktop::open::CAN_REVEAL && self.action(ui, side(2.0).translate(shift), &file.path, "fluent-folder-open", reveal) {
+            if self.action(ui, side(2.0).translate(shift), &file.path, "fluent-folder-open", reveal) {
                 self.asked.push(Asked::Reveal(file.path.clone()));
             }
             let (star, words) =
@@ -331,9 +331,7 @@ impl Page<'_> {
                     }
                 };
                 item(ui, tl!("Open"), Asked::Open(file.path.clone()));
-                if halopdf_desktop::open::CAN_REVEAL {
-                    item(ui, reveal_words(), Asked::Reveal(file.path.clone()));
-                }
+                item(ui, reveal_words(), Asked::Reveal(file.path.clone()));
                 item(ui, tl!("Copy path"), Asked::Copy(file.path.clone()));
                 let favourite = if file.favourite { tl!("Remove from Favourites") } else { tl!("Add to Favourites") };
                 item(ui, favourite, Asked::Favourite(file.path.clone(), file.name.clone()));
@@ -443,7 +441,7 @@ impl Page<'_> {
         let asked = &mut self.asked;
         ui.push_id(("home-folder-menu", folder), |ui| {
             Menu::context(tl!("Pinned folder").to_owned(), &response).show(ui, |ui, _| {
-                if halopdf_desktop::open::CAN_REVEAL && MenuItem::new(reveal_words().to_owned()).show(ui).ran {
+                if MenuItem::new(reveal_words().to_owned()).show(ui).ran {
                     asked.push(Asked::Reveal(folder.to_owned()));
                 }
                 if MenuItem::new(tl!("Unpin").to_owned()).show(ui).ran {

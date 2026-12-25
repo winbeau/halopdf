@@ -420,13 +420,10 @@ pub(super) fn half_size(img: &Image) -> Result<Image, CodecError> {
     }
     let mut out = super::bands::zeroed(len)?;
     let level = Level { data: img.data(), w: w as usize, h: h as usize, ch, sample, src_row, alpha: layout.has_alpha() };
-    #[cfg(not(target_arch = "wasm32"))]
     {
         use rayon::prelude::*;
         out.par_chunks_mut(out_row.max(1)).enumerate().for_each(|(y, row)| level.row(y, row));
     }
-    #[cfg(target_arch = "wasm32")]
-    out.chunks_mut(out_row.max(1)).enumerate().for_each(|(y, row)| level.row(y, row));
     let mut img2 = Image::from_raw(nw, nh, layout, sample, out)?;
     img2.icc = img.icc.clone();
     Ok(img2)
@@ -623,8 +620,8 @@ fn encode_ready(img: &Image, opts: &EncodeOptions) -> Result<Vec<u8>, CodecError
         // An uncompressed file is allocated once at its estimated size: grown as written, the
         // buffer would double near the end and copy the file (#6607). Compressed output is
         // usually a fraction of the estimate, so it grows as written instead: reserving the
-        // estimate would hold a second full-size buffer while encoding, which wasm32 never
-        // returns and Windows counts as committed memory.
+        // estimate would hold a second full-size buffer while encoding, which
+        // Windows counts as committed memory.
         let mut out = Vec::new();
         if matches!(opts.tiff_compression, TiffCompression::None) {
             // Best effort: without the room the buffer grows as before.

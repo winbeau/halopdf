@@ -1030,8 +1030,6 @@ impl MarksPreview {
                 self.backdrops.submit(job_key, Priority::VISIBLE, move |_| halopdf_engine::export::page_backdrops(&source, &next));
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        self.backdrops.run_inline(1);
         n
     }
 
@@ -1106,8 +1104,6 @@ impl MarksPreview {
             });
         }
         self.renders.reprioritize(|k, p| wanted.contains(k).then_some(p));
-        #[cfg(target_arch = "wasm32")]
-        self.renders.run_inline(1);
         self.pictures.retain(|k, _| wanted.contains(k));
         if self.failed.contains(&shown) {
             return None;
@@ -1159,8 +1155,6 @@ impl MarksPreview {
                 halopdf_engine::mark_picture(&file, PICTURE_SIDE).and_then(Rendered::new)
             });
         }
-        #[cfg(target_arch = "wasm32")]
-        self.files.run_inline(1);
         match &self.file {
             Some((k, Ok(picture))) if *k == want => Some(picture.clone()),
             _ => None,

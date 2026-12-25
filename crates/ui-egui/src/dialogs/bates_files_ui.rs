@@ -335,7 +335,6 @@ impl HaloPdfApp {
 }
 
 #[cfg(test)]
-#[cfg(not(target_arch = "wasm32"))]
 mod tests {
     use halopdf_host::{Host, ScriptedFiles};
 

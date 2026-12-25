@@ -20,7 +20,7 @@ mod convert;
 mod event;
 mod facade;
 mod memory;
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 mod offer;
 mod types;
 

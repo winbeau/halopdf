@@ -1,7 +1,7 @@
 //! Export a PDF ▸ Image (PNG, JPEG, TIFF) and Text (Acrobat's Export a PDF tool, first formats).
 //!
 //! The export runs as a job and reports progress in the notice bar; the files go through the host's
-//! file service, which downloads them on the web.
+//! file service.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -29,7 +29,7 @@ pub(crate) type ExportJobs = halopdf_host::queue::JobQueue<crate::DocId, Exporte
 pub(crate) struct Exported {
     /// The summary line.
     message: String,
-    /// The first file written, to show in its folder; none on the web, which downloads them.
+    /// The first file written, to show in its folder.
     first: Option<PathBuf>,
 }
 
@@ -324,16 +324,12 @@ impl HaloPdfApp {
         let format = self.export_draft.format;
         let min_side = self.export_draft.min_side;
         let task = move |app: &mut Self, dir: PathBuf| app.submit_export(id, ExportTask_ { src, kind, dpi, format, min_side, pages, stem }, dir);
-        // The web has no folder to pick: the files download.
-        #[cfg(target_arch = "wasm32")]
-        task(self, PathBuf::new());
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_first(PickRequest::folder("export.folder").title(tl!("Choose a folder for the exported files")), None, move |app, _, dir| {
             task(app, dir)
         });
     }
 
-    /// Submits the export of `task` into `dir` (empty on the web).
+    /// Submits the export of `task` into `dir`.
     fn submit_export(&mut self, id: crate::DocId, task: ExportTask_, dir: PathBuf) {
         let ExportTask_ { src, kind, dpi, format, min_side, pages, stem } = task;
         let count = Arc::new(JobCount::default());
@@ -363,9 +359,6 @@ impl HaloPdfApp {
 
     /// Show export progress, and the result once it is done.
     pub(crate) fn poll_export(&mut self, ctx: &egui::Context) {
-        // Without lanes the owner runs the job, one per pass.
-        #[cfg(target_arch = "wasm32")]
-        self.export_jobs.run_inline(1);
         let Some(count) = self.export_status.clone() else { return };
         if let Some(finished) = self.export_jobs.try_recv() {
             self.export_status = None;

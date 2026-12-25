@@ -27,7 +27,7 @@ let layer = visible_text_layer(&placed, &plan);          // visible text: the ed
   There is also
   `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
   process: never linked, bundled or downloaded. Implementations are shared across threads
-  (`Send + Sync`); nothing spawns on wasm32.
+  (`Send + Sync`).
 - **The tesseract process is fenced in.** The program comes from a user-configured location or
   the PATH, never from document data (the engine validates a configured path as an absolute
   path to an existing executable file before it is used). The language code is allow-listed
@@ -101,6 +101,6 @@ updates the UI's per-language dictionary format through an explicitly root-confi
 
 Not yet: languages beyond the tested set (the built-in models read Chinese, Japanese and
 Latin; the Tesseract side is bounded by its allow-list and whatever its installed language packs cover),
-OCR in the browser (the tesseract module is compiled out for wasm32), the deep scan-cleanup
+the deep scan-cleanup
 options (descreen, background removal, edge-shadow removal), and editable glyph coverage
 beyond the available attributed faces.

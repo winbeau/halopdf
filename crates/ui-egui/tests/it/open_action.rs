@@ -212,7 +212,6 @@ fn manual(test: &str) -> String {
 }
 
 /// A window with no document, in English.
-#[cfg(not(target_arch = "wasm32"))]
 fn bare_window() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
@@ -226,7 +225,6 @@ fn bare_window() -> Harness<'static, HaloPdfApp> {
     h
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_file_named_with_open_parameters_opens_at_their_destination() {
     // #3425: a help system starts HaloPDF with `manual.pdf#nameddest=…`.
@@ -255,7 +253,6 @@ fn a_file_named_with_open_parameters_opens_at_their_destination() {
     assert!(h.state().views.is_empty());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn open_parameters_handed_to_the_running_app_show_their_destination() {
     // A second launch hands `manual.pdf#…` to the running app, which opens it in the background.
@@ -290,7 +287,6 @@ fn open_parameters_handed_to_the_running_app_show_their_destination() {
     assert_eq!(h.state().views[0].current(), 4);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn open_parameters_wait_with_their_file_behind_a_password_prompt_and_a_full_queue() {
     // Launched with a protected file first and many files after it: the later ones wait behind

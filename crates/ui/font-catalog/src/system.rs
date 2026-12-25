@@ -7,7 +7,7 @@
 //! font fallback ([`collection`]) queries the same collection, so the system's fonts are
 //! enumerated once.
 
-#[cfg(all(feature = "system", not(target_arch = "wasm32")))]
+#[cfg(feature = "system")]
 mod imp {
     use std::collections::HashSet;
     use std::path::{Path, PathBuf};
@@ -218,7 +218,7 @@ mod imp {
     }
 }
 
-#[cfg(not(all(feature = "system", not(target_arch = "wasm32"))))]
+#[cfg(not(feature = "system"))]
 mod imp {
     use std::path::PathBuf;
 

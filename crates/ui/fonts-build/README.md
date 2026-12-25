@@ -111,14 +111,10 @@ selected stay.
 
 ```rust
 let fonts = halopdf_fonts_build::Embed::new();
-let written = if halopdf_fonts_build::target_is_wasm() {
-    fonts.serve("web/fonts", "fonts/").write("craft_fonts.rs")
-} else {
-    fonts.write("craft_fonts.rs")
-};
+let written = fonts.serve("web/fonts", "fonts/").write("craft_fonts.rs");
 ```
 
-The crate includes the table as `&[ServedFace]` on wasm and `&[EmbeddedFace]` elsewhere. halopdf-ui's
+The crate includes the table as `&[ServedFace]`. halopdf-ui's
 README shows a whole eframe web app, Trunk copy included.
 
 ## Interface faces

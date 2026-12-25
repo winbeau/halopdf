@@ -289,9 +289,6 @@ fn start_read(state: &mut MeasureView, doc: &Document, page: usize, generation: 
         let read = halopdf_engine::guard(job).unwrap_or_else(|_| Err("the snapping read stopped unexpectedly".into()));
         (page, generation, read)
     });
-    // Without lanes (the web) the owner runs the job.
-    #[cfg(target_arch = "wasm32")]
-    queue.run_inline(1);
     state.pending_read = Some((page, generation));
     false
 }

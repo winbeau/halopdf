@@ -13,7 +13,6 @@ use std::sync::Arc;
 use halopdf_i18n::{I18n, Lang};
 
 pub use files::{FileError, FileFilter, Files, NoPickFiles, PickAnswer, PickId, PickKind, PickRequest, Picked, ScriptedFiles, WriteIntent};
-#[cfg(not(target_arch = "wasm32"))]
 pub use services::ThreadJobs;
 pub use services::{AppInfo, Commands, InlineJobs, Jobs, ManualJobs, MemorySections, NoCommands, Section, SectionStore, Wake};
 
@@ -172,15 +171,8 @@ impl HostBuilder {
 /// host is installed: [`ThreadJobs`] on native targets. On wasm32 it is [`InlineJobs`]; a [`queue::JobQueue`] there
 /// has no lanes (`QueueOptions::default_lanes` is 0), so its owner runs one job per pass with `run_inline` and no
 /// job runs inside the call that queued it.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn default_jobs() -> Arc<dyn Jobs> {
     Arc::new(ThreadJobs)
-}
-
-/// The jobs a host runs when its builder sets none; see the native definition.
-#[cfg(target_arch = "wasm32")]
-pub fn default_jobs() -> Arc<dyn Jobs> {
-    Arc::new(InlineJobs)
 }
 
 #[cfg(feature = "ui")]
@@ -254,22 +246,19 @@ mod tests {
         assert_eq!(files.write(missing, b"ok", WriteIntent::SaveAs), Ok(false));
         assert!(files.exists(missing), "an accepted write exists afterwards");
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let dir = std::env::temp_dir().join(format!("craft-host-exists-{}", std::process::id()));
-            std::fs::create_dir_all(&dir).unwrap();
-            let on_disk = dir.join("present.pdf");
-            let absent = dir.join("absent.pdf");
-            let _ = std::fs::remove_file(&on_disk);
-            let _ = std::fs::remove_file(&absent);
-            let disk = NoPickFiles::default();
-            assert!(!disk.exists(&on_disk));
-            assert!(!disk.exists(&absent));
-            assert_eq!(disk.write(&on_disk, b"data", WriteIntent::SaveAs), Ok(false));
-            assert!(disk.exists(&on_disk), "NoPickFiles reports a written file on disk");
-            assert!(!disk.exists(&absent), "NoPickFiles reports a missing path as absent");
-            let _ = std::fs::remove_file(&on_disk);
-            let _ = std::fs::remove_dir(&dir);
-        }
+        let dir = std::env::temp_dir().join(format!("craft-host-exists-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let on_disk = dir.join("present.pdf");
+        let absent = dir.join("absent.pdf");
+        let _ = std::fs::remove_file(&on_disk);
+        let _ = std::fs::remove_file(&absent);
+        let disk = NoPickFiles::default();
+        assert!(!disk.exists(&on_disk));
+        assert!(!disk.exists(&absent));
+        assert_eq!(disk.write(&on_disk, b"data", WriteIntent::SaveAs), Ok(false));
+        assert!(disk.exists(&on_disk), "NoPickFiles reports a written file on disk");
+        assert!(!disk.exists(&absent), "NoPickFiles reports a missing path as absent");
+        let _ = std::fs::remove_file(&on_disk);
+        let _ = std::fs::remove_dir(&dir);
     }
 }

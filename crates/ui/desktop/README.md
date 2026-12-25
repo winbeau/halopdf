@@ -9,8 +9,7 @@ pull in heavier dependencies.
 | default | `PlatformText`; `open` (see below); no backend or toolkit. |
 | always | `From<appearance::Reading> for halopdf_theme::SystemAppearance`, so a host hands the OS answer to `Base::resolve`. |
 | `appearance` | Linux/BSD XDG desktop preference observation (colour scheme, contrast, reduced motion, GNOME's text scale, button layout); reduced motion on Windows and macOS; browser contrast and motion media queries; owned cancellable subscriptions, bounded reads/helper capture, legacy compatibility and reconnect. |
-| `browser` | Wasm download link/object URL ownership, cleanup on setup failure or abandonment, and cleanup timer registration before clicking; the file picker and save. |
-| always | `clock::unix_ms`: the time of day, also in the browser. |
+| always | `clock::unix_ms`: the time of day. |
 | always | The app log: `log` records to standard error and `<dir>/<app>.log` with `RUST_LOG`-style filters, rotation to `.1`/`.2`, per-instance logs while another instance runs, a size cap. |
 | always | `session::Session` and `SessionKeeper`: the documents open at the last quit and where the user was in each, stored in the app's settings (serde) for a "Reopen Last Session" preference; `to_reopen` skips what is already open; a stored list longer than 64 documents is cut. No egui. |
 | always | `open::FileIntake` with `IntakeSender` (OS open requests, second-instance hand-over, the web host and `IntakeSender::dropped` and `quit` feed it; `open::apple_events` under `apple-events` on macOS): one queue, in arrival order, for files the OS asks the app to open (`open`, as `Intake::Open`), files it asks to open for one of the app's own actions such as combining (`open_for`, as `Intake::OpenFor` with the action's name; made absolute and sorted like `open`), files that arrive as bytes with no path (`open_bytes`, as `Intake::Bytes`), files dropped on the window (`DroppedFile`, `DropTarget`: canvas, tab strip or window) and the OS asking the app to quit (`Intake::Quit`). Each batch stays separate, empty input is ignored, and every sender call wakes the UI. `natural_cmp` and `same_file` for opening order and duplicates; `reveal` (on the caller's thread; on Linux and BSD it can wait up to 2 s for the file manager, so hosts run it on their `Jobs`) and `open_external` (on the web, a new tab without `window.opener`); the shared open-error texts. No egui. |
@@ -23,14 +22,13 @@ pull in heavier dependencies.
 | always | `PlatformText`: a user-visible message of a platform service (id, English text with `{name}` placeholders) that the app looks up in its own catalog. The open, clipboard and watch services and halopdf-dialogs' save flow use it. No words table lists them yet, so the missing-translation list does not show them. |
 | `screen` | Screen capture for the screen colour picker (`halopdf_desktop::screen`). |
 
-
 ## Appearance
 
 `appearance::Watcher` caches the desktop preference and wakes only on changes. Subscription precedes
 the first read. ReadOne/legacy Read, the standard namespace and GNOME fallback are handled together;
 on GNOME the "default" (Light) setting and portal value 0 read as light; elsewhere 0 is no preference.
 Malformed values retain the last valid answer, and explicit no-preference clears it.
-`SystemReader::read()` gives colour scheme, contrast and reduced motion in one call on every target: the watcher on Linux/BSD, the browser's contrast and motion queries on the web, and the colour scheme the host reports from its windowing integration (`report_theme`; the watcher's answer wins where it has one). macOS and Windows have a reduced-motion source and no contrast source. `SystemReader::generation()` rises on each change a source reports (the watcher's theme, contrast or motion, a reported theme), the change notice the halopdf-ui runtime and apps re-resolve themes on.
+`SystemReader::read()` gives colour scheme, contrast and reduced motion in one call on every target: the watcher on Linux/BSD and the colour scheme the host reports from its windowing integration (`report_theme`; the watcher's answer wins where it has one). macOS and Windows have a reduced-motion source and no contrast source. `SystemReader::generation()` rises on each change a source reports (the watcher's theme, contrast or motion, a reported theme), the change notice the halopdf-ui runtime and apps re-resolve themes on.
 
 `Watcher::wait_first(timeout)` blocks until the first answer, a known absence, or the timeout (about 250 ms in an eframe creator), so the first frame uses the desktop theme. Disconnection
 retains the last valid value until a fresh answer. A later service owner triggers a reread; session
@@ -63,17 +61,7 @@ and a change runs the same wake callback. `None` means no answer yet or no such 
 portal has none, the desktop's settings files are read (`appearance/files.rs`); the `gsettings`
 fallback doesn't read them.
 On macOS and Windows a worker polls the system's reduced-motion setting once a second
-(`NSWorkspace`, `UISettings`) and runs the wake callback when it changes. On the web, `browser_contrast()` and `browser_reduced_motion()` evaluate the
-`prefers-contrast: more` and `prefers-reduced-motion: reduce` media queries on each call, with
-no change notification.
-
-## Browser downloads
-
-`PreparedDownload::{bytes,blob}` owns a detached anchor and URL until click or drop. Call `click`
-with the application's positive URL lifetime; setup/attachment/timer failure releases resources
-without clicking. A successful return means a click was issued, not that the browser saved a file.
-Applications own names, MIME types, pacing, capture hooks and user activation. File System Access
-and print iframe lifetimes remain separate. This service has no native filesystem semantics.
+(`NSWorkspace`, `UISettings`) and runs the wake callback when it changes.
 
 ## Integration
 
