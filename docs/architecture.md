@@ -72,7 +72,7 @@ HaloPDF 是一个 Cargo 工作区：`crates/` 是库，`apps/halopdf` 是桌面�
 | `ui-contract` `ui-widgets` `ui-panels` `ui-patterns` `ui-canvas` `ui-shell` `ui-macros` | 控件、面板、对话框、画布、窗口外壳和它们用的宏 |
 | `ui-test-kit` | 组件自己的测试工具 |
 | `behavior` `keymap` `theme` `menu` `window` `quit` | 按下和拖动的规则、快捷键、主题、菜单、窗口边框、退出 |
-| `host` `settings` `desktop` `dialogs` `browse` | 后台任务和文件服务、设置文件、日志和恢复副本和剪贴板、系统文件窗口、文件夹列表 |
+| `host` `settings` `desktop` `dialogs` `browse` | 后台任务和文件服务、设置文件、日志、恢复副本、剪贴板、系统文件窗口、文件夹列表 |
 | `pages` `text` `draw` `imaging` `review` `color-ui` | 页面排布、画布上的文字编辑、拖动框、拖动中的图片、批注列表、取色 |
 | `font-catalog` `font-manager` `fonts-build` | 本机装了哪些字体、字体列表、编译时嵌入字体 |
 | `i18n` `svg` `system-print` | 翻译、SVG、把打印任务交给系统 |
@@ -96,7 +96,7 @@ HaloPDF 是一个 Cargo 工作区：`crates/` 是库，`apps/halopdf` 是桌面�
 |---|---|
 | `Editor::saved` | 用户文件的字节，打开时读到的或上次保存的 |
 | `Editor::cos` | 可以改的对象图。复制它很便宜，撤销就是留着旧的一份 |
-| `Document::bytes` | **工作文件**：带着未保存改动的完整 PDF，程序自己用。画面、撤销、恢复副本都从它来 |
+| `Document::bytes` | **工作文件**：带着未保存改动的完整 PDF，程序自己用。画面和恢复副本都从它来 |
 | `Document::display` | 显示用的副本：在工作文件上补画没有外观的批注和表单域。只在内存里 |
 
 ### 打开
