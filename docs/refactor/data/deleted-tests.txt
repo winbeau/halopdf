@@ -1,2 +1,1 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
-crates/print::lib::halopdf_print	colour::tests::installed_profiles_are_rgb_and_grey_ones	nothing lists the profiles installed on the computer since the print production tools went

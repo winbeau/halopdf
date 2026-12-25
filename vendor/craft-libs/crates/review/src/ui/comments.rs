@@ -867,13 +867,15 @@ fn apply_menu<H: Value>(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[cfg(all(test, feature = "screen-testing"))]
+pub(crate) mod tests {
+    use super::{CardKey, CommentSort, CommentThread, RowEntry, ThreadId, row_entries};
+    use crate::CommentAnchor;
+    use craft_ui::testing::trial;
 
     /// By page, the cards are under their page's heading with the count of all its threads, a folded page shows its
     /// heading alone, a thread on no page has none, and the heading of neighbours on one page is made once.
-    #[test]
+    #[trial]
     fn rows_by_page_make_each_heading_once() {
         let thread = |id: u64, page: Option<usize>| CommentThread {
             id: ThreadId(id),
@@ -899,9 +901,12 @@ mod tests {
         let rows = |collapsed: &[usize]| -> Vec<String> {
             row_entries(&threads, &shown, CommentSort::Page, collapsed, &heading, &|n| n.to_string())
                 .into_iter()
-                .map(|(_, row)| match row {
+                .map(|(key, row)| match row {
                     RowEntry::Group { title, count, open, .. } => format!("{title}: {count}{}", if open { "" } else { ", folded" }),
-                    RowEntry::Card { thread, depth } => format!("{} at {depth}", thread.id.0),
+                    RowEntry::Card { thread, depth } => {
+                        assert_eq!(key, CardKey::Thread(thread.id));
+                        format!("{} at {depth}", thread.id.0)
+                    }
                 })
                 .collect()
         };
