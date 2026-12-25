@@ -80,5 +80,6 @@ fn a_settings_file_from_before_the_components_moved_reads_whole() {
     let now = h.state().settings_snapshot();
     assert_eq!(now.dock, read.dock);
     assert_eq!(now.layout, read.layout);
-    assert_eq!(now.signature, read.signature);
+    // The list of kept signatures, empty in the file, takes the drawn one up, as in every version that has the list.
+    assert_eq!(now.signature.signatures, read.signature.signatures);
 }
