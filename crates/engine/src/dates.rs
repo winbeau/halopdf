@@ -933,8 +933,8 @@ mod tests {
         assert_eq!(s.today_text_for_pdf(Some("d mmmm yyyy"), None).as_deref(), Ok("14 November 2023"));
     }
 
-    /// Hindi and Korean names are the same with and after a day number. Neither is Western
-    /// European, so the date-text path refuses them with what to use instead.
+    /// Hindi and Korean names are the same with and after a day number. Korean comes from its own face; none here
+    /// shapes Hindi, so the date-text path refuses it with what to use instead.
     #[test]
     fn hindi_and_korean_month_and_weekday_names() {
         assert_eq!(in_lang("d mmmm yyyy", "hi"), "7 मार्च 2026");
@@ -943,9 +943,11 @@ mod tests {
         assert_eq!(in_lang("yyyy\\년 mmmm d\\일 dddd", "ko"), "2026년 3월 7일 토요일");
         assert_eq!(in_lang("ddd", "ko"), "토");
         let mut s = Session::new().with_clock(|| 1_700_000_000);
-        for code in ["hi", "ko"] {
-            s.set_date_language(Some(code)).unwrap();
-            assert!(s.today_text_for_pdf(Some("d mmmm yyyy"), None).unwrap_err().contains("dd.mm.yyyy"), "{code}");
+        s.set_date_language(Some("hi")).unwrap();
+        assert!(s.today_text_for_pdf(Some("d mmmm yyyy"), None).unwrap_err().contains("dd.mm.yyyy"));
+        s.set_date_language(Some("ko")).unwrap();
+        if halopdf_fonts::cjk_has('월') {
+            assert_eq!(s.today_text_for_pdf(Some("d mmmm yyyy"), None).as_deref(), Ok("14 11월 2023"));
         }
     }
 

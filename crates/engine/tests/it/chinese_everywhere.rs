@@ -13,7 +13,7 @@ use halopdf_engine::{
 };
 use halopdf_fonts::pdf::Metrics;
 
-use crate::support::pdf::{build, stream, text};
+use crate::support::pdf::{build, pages, stream, text};
 
 const TEXT: &str = "合同编号：甲方（张三）2026 年";
 
@@ -226,11 +226,33 @@ fn fixture() -> Vec<u8> {
     )
 }
 
+/// A page whose square is tagged as a figure.
+fn tagged_figure() -> Vec<u8> {
+    build(
+        &[
+            b"<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 300] >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /StructParents 0 >>".to_vec(),
+            stream("", "/Figure << /MCID 0 >> BDC 20 20 60 60 re f EMC"),
+            b"<< /Type /StructTreeRoot /K 6 0 R /ParentTree 7 0 R >>".to_vec(),
+            b"<< /Type /StructElem /S /Document /P 5 0 R /K 8 0 R >>".to_vec(),
+            b"<< /Nums [0 [8 0 R]] >>".to_vec(),
+            b"<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 0 >>".to_vec(),
+        ],
+        "",
+    )
+}
+
 impl Run {
     fn new() -> Self {
         let mut session = Session::new();
         let id = session.open("form.pdf", None, Arc::new(fixture()), None).unwrap();
         Run { session, id, used: BTreeSet::new() }
+    }
+
+    /// Starts over with a document without a form: only there text is tagged.
+    fn plain(&mut self) {
+        self.id = self.session.open("plain.pdf", None, Arc::new(pages(1, "")), None).unwrap();
     }
 
     fn go(&mut self, edit: Edit) {
@@ -317,7 +339,13 @@ impl Run {
             Way::TextBox => self.comment(Shape::TextBox { rect: SQUARE, font_size: 12.0 }, TEXT),
             Way::Typewriter => self.comment(Shape::Typewriter { rect: SQUARE, font_size: 12.0 }, TEXT),
             Way::Callout => {
-                let shape = Shape::Callout { rect: SQUARE, knee: [50.0, 280.0], point: [40.0, 250.0], font_size: 12.0, ending: Default::default() };
+                let shape = Shape::Callout {
+                    rect: SQUARE,
+                    knee: [50.0, 280.0],
+                    point: [40.0, 250.0],
+                    font_size: 12.0,
+                    ending: halopdf_annot::LineEnding::OpenArrow,
+                };
                 self.comment(shape, TEXT);
             }
             Way::Stamp => self.comment(Shape::Stamp { rect: SQUARE, stamp: StampKind::Approved, by: Some(text), words: Default::default() }, ""),
@@ -414,7 +442,16 @@ impl Run {
                 return Found::Stored;
             }
             Way::ImportBookmarks => {
-                let node = halopdf_organize::OutlineNode { title: text, page: Some(0), ..Default::default() };
+                let node = halopdf_organize::OutlineNode {
+                    title: text,
+                    page: Some(0),
+                    view: None,
+                    color: None,
+                    italic: false,
+                    bold: false,
+                    open: false,
+                    children: vec![],
+                };
                 self.go(Edit::ImportBookmarks { parent: vec![], index: 0, bookmarks: vec![node], replace: false });
                 return Found::Stored;
             }
@@ -449,19 +486,17 @@ impl Run {
             }
             Way::AttachmentDescription => {
                 self.go(Edit::AddAttachment { name: "a.txt".into(), bytes: b"x".to_vec(), description: None, mime: None });
-                let key = self.session.get(self.id).unwrap().info.attachments[0].key.clone();
-                self.go(Edit::EditAttachmentDescription { key, description: Some(text) });
+                self.go(Edit::EditAttachmentDescription { key: "a.txt".into(), description: Some(text) });
                 return Found::Stored;
             }
             Way::AlternateText => {
-                let bytes = Arc::new(picture());
-                self.go(Edit::AddImage { page: 0, rect: Some([60.0, 300.0, 260.0, 400.0]), name: "p.png".into(), bytes });
-                self.go(Edit::AutoTagText);
-                let figure = self.session.get(self.id).unwrap().figures().first().expect("a figure to describe").object;
+                self.id = self.session.open("tagged.pdf", None, Arc::new(tagged_figure()), None).unwrap();
+                let figure = self.session.get(self.id).unwrap().figures().first().expect("a figure to describe").obj.num;
                 self.go(Edit::SetAltText { figure, alt: Some(text) });
                 return Found::Stored;
             }
             Way::TagText => {
+                self.plain();
                 self.go(Edit::AutoTagText);
                 let object = self.session.get(self.id).unwrap().tags().last().expect("a tag").object;
                 self.go(Edit::SetTagProperty { object, property: TagProperty::ActualText, value: Some(text) });
@@ -472,7 +507,7 @@ impl Run {
                 return Found::Stored;
             }
             Way::FieldScript => {
-                self.go(Edit::SetFieldScript { name: field(), event: "Validate".into(), script: Some(format!("app.alert(\"{TEXT}\");")) });
+                self.go(Edit::SetFieldScript { name: field(), event: "validate".into(), script: Some(format!("app.alert(\"{TEXT}\");")) });
                 return Found::Stored;
             }
         }

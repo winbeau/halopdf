@@ -105,16 +105,18 @@ fn other_numbers_are_not_chinese_phone_numbers() {
     );
 }
 
-/// Lines come joined by one space. A number broken where it has a separator, or anywhere in a mobile number, is whole;
-/// a landline number broken inside a group of its digits is not found.
+/// Lines come joined by one space. A number broken by the end of a line is found whole, wherever it is broken; one broken
+/// inside a group of its digits only when no other number stands beside it.
 #[test]
 fn a_number_broken_at_the_end_of_a_line() {
-    whole(Pattern::Phone, &["138-1234- 5678", "138 1234 5678", "1381 2345678", "13812345 678", "0571- 88888888", "0571-8888 8888"]);
+    whole(
+        Pattern::Phone,
+        &["138-1234- 5678", "138 1234 5678", "1381 2345678", "13812345 678", "0571- 88888888", "0571-8888 8888", "0571-888 88888", "05 71-88888888"],
+    );
     whole(Pattern::IdentityCard, &["11010119900101 1237", "110101 199001011237"]);
     whole(Pattern::Date, &["2026年 12月24日", "2026年12月 24日", "2026年12 月24日", "2026-12- 24", "二〇二六年十二月 二十四日"]);
-    none(Pattern::Phone, &["0571-888 88888"]);
-    // Two numbers that only add up to eleven digits, with more beside them.
-    none(Pattern::Phone, &["1500 2026123 88", "12 1500 2026123"]);
+    // Digits that only add up to a phone number, with more beside them.
+    none(Pattern::Phone, &["1500 2026123 88", "12 1500 2026123", "0571-888 88888 2026"]);
 }
 
 #[test]

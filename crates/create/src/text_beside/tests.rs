@@ -35,6 +35,8 @@ fn shown(doc: &Document) -> Vec<Vec<Shown>> {
                 size = op.num(1).unwrap();
             } else if op.is("Tm") {
                 at = op.nums().unwrap();
+                // The lines of a table are stretched about the middle of their row.
+                at[5] += (at[3] - 1.0) * 0.38 * size;
             } else if op.is("Tj") {
                 let metrics = fonts.entry(font.clone()).or_insert_with(|| Metrics::from_dict(&doc, &doc.dict(all.get(&font).unwrap()).unwrap()));
                 let bytes = &op.operands[0].as_string().unwrap().bytes;
@@ -51,7 +53,7 @@ fn shown(doc: &Document) -> Vec<Vec<Shown>> {
 fn lines(page: &[Shown]) -> Vec<String> {
     let mut out: Vec<(f64, String)> = Vec::new();
     for piece in page {
-        match out.last_mut().filter(|line| line.0 == piece.y) {
+        match out.last_mut().filter(|line| (line.0 - piece.y).abs() < 0.01) {
             Some(line) => line.1.push_str(&piece.text),
             None => out.push((piece.y, piece.text.clone())),
         }

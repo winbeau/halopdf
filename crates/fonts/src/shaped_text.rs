@@ -6,6 +6,8 @@
 //! Cyrillic and CJK with it, beside the standard font that draws the rest ([`Fallback`]).
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use halopdf_cos::{Dict, Document, Object, PdfString, Stream};
 
@@ -500,6 +502,55 @@ pub fn add_type3_font(doc: &mut Document, clusters: &[&ShapedCluster], outlines:
     doc.add(Object::Dict(font))
 }
 
+/// The procedure that draws `c` from its glyphs' `outlines`, compressed, and the box of its ink.
+///
+/// Each form field and each comment has fonts of its own, so filling in a form writes the same few characters over and
+/// over: the last ones written are kept, by what they are drawn from.
+fn glyph_procedure(c: &ShapedCluster, outlines: &HashMap<(ShapedScript, u32), GlyphOutline>) -> (Stream, [f64; 4]) {
+    /// Procedures kept: about one or two kilobytes each.
+    const MOST: usize = 4096;
+    type Known = Mutex<HashMap<(ClusterKey, u64), (Stream, [f64; 4])>>;
+    static KNOWN: OnceLock<Known> = OnceLock::new();
+    let mut drawn = DefaultHasher::new();
+    for p in c.glyphs.iter().filter_map(|(id, _)| outlines.get(&(c.script, *id))).flat_map(|g| &g.contours) {
+        p.len().hash(&mut drawn);
+        p.iter().flatten().for_each(|v| v.to_bits().hash(&mut drawn));
+    }
+    let key = (cluster_key(c), drawn.finish());
+    let known = KNOWN.get_or_init(Mutex::default);
+    if let Some(found) = known.lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
+        return found.clone();
+    }
+    // Glyph space is 1000 units per em.
+    let mut paths = Vec::new();
+    let mut ink: Option<[f64; 4]> = None;
+    for (id, [dx, dy]) in &c.glyphs {
+        let Some(g) = outlines.get(&(c.script, *id)) else { continue };
+        for contour in &g.contours {
+            for (j, p) in contour.iter().enumerate() {
+                paths.extend(format!("{} {} {}\n", n((p[0] + dx) * 1000.0), n((p[1] + dy) * 1000.0), if j == 0 { "m" } else { "l" }).bytes());
+            }
+            paths.extend_from_slice(b"h\n");
+            let b = [g.bbox[0] + dx, g.bbox[1] + dy, g.bbox[2] + dx, g.bbox[3] + dy];
+            ink = Some(ink.map_or(b, |a| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]));
+        }
+    }
+    // Rounded outwards so no ink is clipped.
+    let ink = ink.map_or([0.0; 4], |b| [(b[0] * 1000.0).floor(), (b[1] * 1000.0).floor(), (b[2] * 1000.0).ceil(), (b[3] * 1000.0).ceil()]);
+    let mut proc = format!("{} 0 {} {} {} {} d1\n", n(c.advance * 1000.0), n(ink[0]), n(ink[1]), n(ink[2]), n(ink[3])).into_bytes();
+    if !paths.is_empty() {
+        proc.extend(paths);
+        proc.extend_from_slice(b"f\n");
+    }
+    let made = (Stream::flate(Dict::new(), &proc), ink);
+    let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
+    if known.len() >= MOST {
+        known.clear();
+    }
+    known.insert(key, made.clone());
+    made
+}
+
 /// A Type 3 font with `clusters` as codes 1…, each drawn from its script face's glyph `outlines`.
 fn type3_font(clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32), GlyphOutline>, store: &mut dyn FnMut(Object) -> Object) -> Dict {
     let mut charprocs = Dict::new();
@@ -509,31 +560,10 @@ fn type3_font(clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32
     let mut to_unicode = Vec::new();
     for (i, c) in clusters.iter().enumerate() {
         let code = i + 1;
-        // Glyph space is 1000 units per em.
-        let mut paths = Vec::new();
-        let mut ink: Option<[f64; 4]> = None;
-        for (id, [dx, dy]) in &c.glyphs {
-            let Some(g) = outlines.get(&(c.script, *id)) else { continue };
-            for contour in &g.contours {
-                for (j, p) in contour.iter().enumerate() {
-                    paths.extend(format!("{} {} {}\n", n((p[0] + dx) * 1000.0), n((p[1] + dy) * 1000.0), if j == 0 { "m" } else { "l" }).bytes());
-                }
-                paths.extend_from_slice(b"h\n");
-                let b = [g.bbox[0] + dx, g.bbox[1] + dy, g.bbox[2] + dx, g.bbox[3] + dy];
-                ink = Some(ink.map_or(b, |a| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]));
-            }
-        }
-        // Rounded outwards so no ink is clipped.
-        let [x0, y0, x1, y1] =
-            ink.map_or([0.0; 4], |b| [(b[0] * 1000.0).floor(), (b[1] * 1000.0).floor(), (b[2] * 1000.0).ceil(), (b[3] * 1000.0).ceil()]);
+        let (proc, [x0, y0, x1, y1]) = glyph_procedure(c, outlines);
         bbox = [bbox[0].min(x0), bbox[1].min(y0), bbox[2].max(x1), bbox[3].max(y1)];
-        let mut proc = format!("{} 0 {} {} {} {} d1\n", n(c.advance * 1000.0), n(x0), n(y0), n(x1), n(y1)).into_bytes();
-        if !paths.is_empty() {
-            proc.extend(paths);
-            proc.extend_from_slice(b"f\n");
-        }
         let glyph = format!("g{code:02X}");
-        charprocs.set(glyph.clone().into_bytes(), store(Object::Stream(Stream::flate(Dict::new(), &proc))));
+        charprocs.set(glyph.clone().into_bytes(), store(Object::Stream(proc)));
         differences.push(Object::name(&glyph));
         widths.push(Object::Real((c.advance * 1000.0).round()));
         if !c.text.is_empty() {
