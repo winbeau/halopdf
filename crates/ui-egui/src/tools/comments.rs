@@ -53,11 +53,11 @@ pub use menu::CanvasAction;
 pub(crate) use menu::{CommentMenuCx, MenuRights, context_rows, popover_from, quick_bar_controls};
 pub(crate) use overlay::{Hover, show};
 pub(crate) use popups::note_popups;
-pub(crate) use state::PageCx;
 #[cfg(test)]
 use state::after_delete;
 use state::login_name;
 pub use state::{CommentView, Composer, ComposerKind};
+pub(crate) use state::{PageCx, ReplyTo};
 pub(crate) use tool::{CommentsTool, PastePlacement, context_anchor, context_comment, context_target, page_after_text, part_pressed, take_edits};
 
 /// Maximum stroke thickness offered by commenting controls, in PDF points.

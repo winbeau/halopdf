@@ -3,7 +3,6 @@ use halopdf_behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
 use halopdf_behavior::{Input, Sense};
 use halopdf_engine::CommentOutline as O;
 use halopdf_pages::ui::PageBody;
-use halopdf_review::annotate::pick_at;
 use halopdf_review::ui::annotate::{AnnotationOverlay, BodyPaint};
 use halopdf_review::{Annotation as Marked, AnnotationEdit, AnnotationId, AnnotationKind, HandleRule};
 use halopdf_ui::canvas::ToolContext;
@@ -83,7 +82,7 @@ pub(crate) fn show(
         let Some(at) = hover.pointer.filter(|p| idle && page.rect.contains(*p)) else { continue };
         let at = body.view.to_doc(at);
         let (tolerance, icon_side) = hover.pick;
-        let under = pick_at(&on_page, at, tolerance, icon_side, &markers).and_then(|id| on_page.iter().find(|a| a.id == id));
+        let under = bridge::comment_at(&on_page, at, tolerance, icon_side, &markers).and_then(|id| on_page.iter().find(|a| a.id == id));
         if let Some(a) = under
             && let (page_of, index) = bridge::key_of(a.id)
             && info.annotations.on_page(page_of).any(|(_, e)| e.index == index && e.subtype == "Redact")

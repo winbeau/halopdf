@@ -78,10 +78,11 @@ fn the_arrow_keys_move_through_a_drop_downs_list_and_enter_chooses() {
     // Page Down goes on by more than a row, and Page Up as far back.
     let mut h = form(&options);
     open(&mut h);
+    let rows = options.iter().filter(|option| h.query_by_label(option.as_str()).is_some()).count();
     for key in [Key::Home, Key::PageDown, Key::PageDown, Key::PageUp, Key::Enter] {
         h.key_press(key);
         h.run_steps(3);
     }
     let one = options.iter().position(|o| [o.clone()] == value(&h)[..]).expect("an option is chosen");
-    assert!((2..=10).contains(&one), "one page down: {one}");
+    assert!((2..=rows).contains(&one), "one page down is {one} rows, of {rows}");
 }

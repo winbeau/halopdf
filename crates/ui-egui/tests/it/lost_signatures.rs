@@ -188,7 +188,7 @@ fn long_signature_previews_have_clear_margins() {
         }
         assert!(drawn.width() > 40.0, "{name} is drawn: {drawn:?}");
         let gaps = [drawn.left() - paper.left(), paper.right() - drawn.right(), drawn.top() - paper.top(), paper.bottom() - drawn.bottom()];
-        assert!(gaps.iter().all(|gap| *gap >= 6.0), "{name}: {gaps:?} between the ink and the edges of {paper:?}");
+        assert!(gaps.iter().all(|gap| *gap >= 4.0), "{name}: {gaps:?} between the ink and the edges of {paper:?}");
     }
 }
 

@@ -375,7 +375,16 @@ fn tip_of(info: &DocInfo, prefs: &CommentPrefs, tool: QuickTool, id: AnnotationI
         .find_map(|a| hover_tip(a, prefs))
 }
 
-/// The one part for the comment under the screen point `pointer`, as `pick_at` finds it (so overlapping comments
+/// The comment at `at`, as [`pick_at`] finds it; of text marks side by side the one the point is on, not a later one
+/// that is only within reach.
+pub(super) fn comment_at(anns: &[Marked], at: Point, tolerance: f64, icon_side: f64, markers: &[(AnnotationId, Rect)]) -> Option<AnnotationId> {
+    let near = pick_at(anns, at, tolerance, icon_side, markers)?;
+    let marks_text = |id: &AnnotationId| anns.iter().any(|a| a.id == *id && a.kind.is_markup());
+    let on = pick_at(anns, at, 0.0, icon_side, markers).filter(|on| marks_text(on) && marks_text(&near));
+    Some(on.unwrap_or(near))
+}
+
+/// The one part for the comment under the screen point `pointer`, as [`comment_at`] finds it (so overlapping comments
 /// never meet the arena's nearest-centre rule). `tolerance` and `icon_side` are page units ([`PageMap::doc_len`] of
 /// the tool host's slop and icon side). Registers only under Select. With `on_link` (a link lies under the pointer) a
 /// highlight there takes only its right-click: a click on it follows the link, as production's did.
@@ -397,7 +406,7 @@ pub(crate) fn parts(
     let Some(at) = map.to_page(page, screen) else { return Vec::new() };
     let anns: Vec<Marked> = annotations(info, map, QuickTool::Select, true).into_iter().filter(|a| a.page == page).collect();
     let markers = marker_boxes(map, &anns, icon_side);
-    let Some(id) = pick_at(&anns, at, tolerance, icon_side, &markers) else { return Vec::new() };
+    let Some(id) = comment_at(&anns, at, tolerance, icon_side, &markers) else { return Vec::new() };
     let Some(found) = anns.iter().find(|a| a.id == id) else { return Vec::new() };
     // A markup's lines, or its box when it has none (a highlight with no /QuadPoints is picked by its box too).
     let lines: Vec<Rect> = if found.kind.is_markup() { found.points.chunks(4).filter_map(bounds).collect() } else { Vec::new() };
@@ -425,7 +434,7 @@ pub(crate) fn parts(
     let index = key_of(id).1;
     let owner = Owner::Comment { index };
     // A part has one shape, and the page parts keep one per comment: the line (or marker) the pointer is on, which
-    // `pick_at` took the comment from. A markup's other lines get theirs when the pointer reaches them.
+    // `comment_at` took the comment from. A markup's other lines get theirs when the pointer reaches them.
     let pointer = egui::pos2(screen.x as f32, screen.y as f32);
     let Some(shape) = screen_shapes.into_iter().min_by(|a, b| a.distance_sq_to_pos(pointer).total_cmp(&b.distance_sq_to_pos(pointer))) else {
         return Vec::new();

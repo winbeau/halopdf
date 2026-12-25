@@ -8,7 +8,7 @@ use halopdf_engine::Edit;
 use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support::fixtures::numbered_pages;
-use crate::support::{AppHarness as _, off_ribbon};
+use crate::support::off_ribbon;
 
 type App = Harness<'static, HaloPdfApp>;
 

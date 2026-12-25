@@ -4,7 +4,7 @@
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, pos2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use halopdf_engine::{Edit, NewAnnotation, NoteIcon, Shape, Style};
 use halopdf_render::Annotation;
 use halopdf_settings::{Location, OpenOptions, SettingsStore};
@@ -54,7 +54,12 @@ fn harness(bytes: Vec<u8>, setup: impl FnOnce(&mut HaloPdfApp, &egui::Context) +
 }
 
 fn note(app: &mut HaloPdfApp, ctx: &egui::Context, text: &str) {
-    let shape = Shape::Note { at: [250.0, 180.0], icon: NoteIcon::Comment };
+    note_at(app, ctx, text, [250.0, 180.0]);
+}
+
+/// A note whose icon has its upper left corner at `at`, in PDF points.
+fn note_at(app: &mut HaloPdfApp, ctx: &egui::Context, text: &str, at: [f64; 2]) {
+    let shape = Shape::Note { at, icon: NoteIcon::Comment };
     let style = Style::default_for(&shape);
     assert!(app.apply_edit(ctx, Edit::AddAnnotation(NewAnnotation { page: 0, shape, style, contents: text.into(), author: "Tester".into() })));
 }
@@ -124,19 +129,19 @@ fn the_comment_composer_shortcut_only_posts_the_focused_editor() {
             note(app, ctx, "First");
             app.set_option(ctx, "panel", "comments").unwrap();
         });
-        h.state_mut().views[0].session.comments.select_only((0, 0));
-        h.run_steps(4);
-        field(&h, "Add a reply").click();
-        h.run_steps(3);
-        type_text(&mut h, "A reply");
         h.set_option("quick", "note").unwrap();
         h.run_steps(2);
         let place = at(&h, 60.0, 60.0);
         click(&mut h, place);
         assert!(h.state().views[0].session.comments.composer.is_some(), "the new note's box is open");
         type_text(&mut h, "A note");
-        if reply_focused {
-            field(&h, "Add a reply").click();
+        h.state_mut().views[0].session.comments.select_only((0, 0));
+        h.run_steps(4);
+        field(&h, "Add a reply").click();
+        h.run_steps(3);
+        type_text(&mut h, "A reply");
+        if !reply_focused {
+            h.query_all_by_value("A note").next().expect("the note's box").click();
             h.run_steps(3);
         }
         h.key_press_modifiers(Modifiers::CTRL, Key::Enter);
@@ -147,9 +152,53 @@ fn the_comment_composer_shortcut_only_posts_the_focused_editor() {
             let kept = h.state().views[0].session.comments.composer.as_ref().map(|c| c.text.clone());
             assert_eq!(kept.as_deref(), Some("A note"), "the note is still being written");
         } else {
-            assert_eq!(field(&h, "Add a reply").value().as_deref(), Some("A reply"), "the reply is still being written");
+            h.state_mut().views[0].session.comments.select_only((0, 0));
+            h.run_steps(4);
+            let reply = h.query_all_by_role_and_label(Role::TextInput, "Add a reply").next().and_then(|n| n.value());
+            assert_eq!(reply.as_deref(), Some("A reply"), "the reply is still being written");
         }
     }
+}
+
+/// A reply begun under a comment stays with it while another one is looked at, and is not posted to that one.
+#[test]
+fn a_reply_begun_stays_with_its_comment() {
+    let mut h = harness(text_pages(&[]), |app, ctx| {
+        note_at(app, ctx, "First", [250.0, 180.0]);
+        note_at(app, ctx, "Second", [250.0, 80.0]);
+        app.set_option(ctx, "panel", "comments").unwrap();
+    });
+    let reply = |h: &App| h.query_all_by_role_and_label(Role::TextInput, "Add a reply").next().expect("the reply box").value().unwrap_or_default();
+    // A click on the comment's icon on the page.
+    let pick = |h: &mut App, index: usize| {
+        let icon = at(h, 258.0, [172.0, 72.0][index]);
+        click(h, icon);
+        let picked = h.state().views[0].session.comments.primary();
+        let text = comments(h).into_iter().find(|a| Some((a.page, a.index)) == picked).and_then(|a| a.contents);
+        assert_eq!(text.as_deref(), Some(["First", "Second"][index]));
+    };
+    pick(&mut h, 0);
+    field(&h, "Add a reply").click();
+    h.run_steps(3);
+    type_text(&mut h, "For the first");
+    pick(&mut h, 1);
+    assert_eq!(reply(&h), "", "nothing was typed under the second");
+    // Picked in the list, not on the page.
+    let card = h.query_all_by(|n| n.label().is_some_and(|l| l.contains("First")) || n.value().is_some_and(|v| v.contains("First")));
+    let card = card.map(|n| n.rect()).min_by(|a, b| a.area().total_cmp(&b.area())).expect("the first card").center();
+    click(&mut h, card);
+    assert_eq!(reply(&h), "For the first");
+    pick(&mut h, 1);
+    pick(&mut h, 0);
+    h.query_all_by_value("For the first").next().expect("the reply").click();
+    h.run_steps(3);
+    h.key_press_modifiers(Modifiers::CTRL, Key::Enter);
+    h.run_steps(4);
+    let posted: Vec<_> = comments(&h).iter().filter(|a| a.is_reply()).map(|a| (a.parent, a.contents.clone())).collect();
+    assert_eq!(posted, [(Some((0, 0)), Some("For the first".to_owned()))]);
+    pick(&mut h, 1);
+    pick(&mut h, 0);
+    assert_eq!(reply(&h), "", "posted, it does not come back");
 }
 
 /// The note of a new highlight: Shift+Enter begins another line and Ctrl+Enter saves it.
@@ -267,20 +316,21 @@ fn neighboring_markup_hover_changes_to_its_own_comment() {
 fn alt_arrows_navigate_instead_of_nudging_the_selected_comment() {
     let mut h = harness(text_pages(&[]), |app, ctx| note(app, ctx, "First"));
     h.set_option("quick", "select").unwrap();
-    h.state_mut().views[0].go_to_page(2);
-    h.run_steps(3);
+    for page in [2, 0] {
+        h.state_mut().views[0].go_to_page(page);
+        h.run_steps(3);
+    }
     h.state_mut().views[0].session.comments.select_only((0, 0));
     h.run_steps(2);
     let place = |h: &App| comments(h)[0].rect;
     let before = place(&h);
     h.key_press_modifiers(Modifiers::ALT, Key::ArrowLeft);
     h.run_steps(3);
-    assert_eq!((h.state().views[0].current(), place(&h)), (0, before), "back, and the comment stands still");
+    assert_eq!((h.state().views[0].current(), place(&h)), (2, before), "back, and the comment stands still");
     h.key_press_modifiers(Modifiers::ALT, Key::ArrowRight);
     h.run_steps(3);
-    assert_eq!((h.state().views[0].current(), place(&h)), (2, before), "forward");
-    h.state_mut().views[0].session.comments.select_only((0, 0));
-    h.run_steps(2);
+    assert_eq!((h.state().views[0].current(), place(&h)), (0, before), "forward");
+    assert_eq!(h.state().views[0].session.comments.primary(), Some((0, 0)), "still selected");
     h.key_press(Key::ArrowRight);
     h.run_steps(3);
     assert!(place(&h)[0] > before[0], "the arrow alone moves it");

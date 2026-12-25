@@ -22,7 +22,7 @@ use halopdf_ui::style::GlyphRole;
 
 use crate::canvas::DocView;
 // PLAN: assumed `crate::comments::{kind_of, pdf_date_seconds, thread_id, rgb8}` re-exported (`rgb8` is private in w7's bridge) and `CommentView::{panel, select_keys, copy_text_request}` (pdf-comments-w7)
-use crate::comments::{CommentPrefs, CommentTool, kind_of, pdf_date_seconds, rgb8, thread_id};
+use crate::comments::{CommentPrefs, CommentTool, CommentView, ReplyTo, kind_of, pdf_date_seconds, rgb8, thread_id};
 use crate::panels::Nav;
 
 /// Where a new note goes: this far from the page's right edge and down from its top, in page units.
@@ -328,6 +328,22 @@ fn now_seconds() -> i64 {
     crate::platform::wall_time().duration_since(UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok()).unwrap_or(0)
 }
 
+/// Keeps `typed`, the reply begun under the comment that led the list, when another one leads it now, and brings back
+/// the one begun under that. Without it the text would answer the wrong comment, or be lost.
+fn switch_reply(comments: &mut CommentView, typed: String, info: &DocInfo, map: &ThreadMap) {
+    let lead = comments.panel.selected.lead.and_then(|lead| map.key(lead, 0)).and_then(|key| annotation_at(info, key));
+    let to: Option<ReplyTo> = lead.map(|a| (a.page, a.name.clone().unwrap_or_else(|| a.index.to_string()), a.author.clone()));
+    if to == comments.replying_to {
+        return;
+    }
+    if let Some(from) = std::mem::replace(&mut comments.replying_to, to.clone())
+        && !typed.trim().is_empty()
+    {
+        comments.reply_drafts.insert(from, typed);
+    }
+    comments.panel.reply = to.and_then(|to| comments.reply_drafts.remove(&to)).unwrap_or_default();
+}
+
 /// Draw the panel. Returns an edit to apply (posting, replying, deleting…).
 pub(crate) fn show(
     ui: &mut egui::Ui,
@@ -351,6 +367,7 @@ pub(crate) fn show(
         }
     }
     let lead = selected_threads.first().copied();
+    let reply = view.session.comments.panel.reply.clone();
     let synced = halopdf_behavior::Selection::new(selected_threads, lead, lead);
     if view.session.comments.panel.selected.items != synced.items || view.session.comments.panel.selected.lead != synced.lead {
         view.session.comments.panel.selected = synced;
@@ -372,6 +389,8 @@ pub(crate) fn show(
             _ => {}
         }
     }
+    switch_reply(&mut view.session.comments, reply, info, &threads.map);
+    let reply = view.session.comments.panel.reply.clone();
     threads.mark_deletable(doc, view.session.comments.panel.selected.lead);
     let (list, map) = (&threads.list, &threads.map);
     let output = CommentsPanel::new(tl!("Comments"), list, &mut view.session.comments.panel)
@@ -384,6 +403,7 @@ pub(crate) fn show(
         .page_label(|page| info.pages.get(page).map_or("?", |p| p.label.as_str()).to_owned())
         .card_rows(|thread, index| card_rows(doc, map, thread, index))
         .show(ui);
+    switch_reply(&mut view.session.comments, reply, info, map);
     // Picking a card in the panel (even one already selected on the page) acts on the card's
     // comment, forgetting any group subordinate a page click remembered (#4358).
     if output.response.contains_pointer() && ui.input(|i| i.pointer.any_pressed()) {
