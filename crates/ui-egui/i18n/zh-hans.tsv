@@ -432,6 +432,11 @@ font	Size	字号
 	"{a}" can't be shown by the {b} fallback	备用字体 {b} 显示不了“{a}”
 	"{a}" can't be shown	无法显示“{a}”
 	the bundled Inter face can't draw "{a}"	内置的 Inter 字体显示不了“{a}”
+	HaloPDF's fonts can't draw "{a}" (U+{b}) in the text (line {c}); remove it or write it another way	文字第 {c} 行的“{a}”（U+{b}）哪种字体里都没有。请删掉它，或换一种写法
+	HaloPDF's fonts can't draw "{a}" (U+{b}) in {c}; write it another way	{c}里的“{a}”（U+{b}）哪种字体里都没有。请换一种写法
+	the overlay text of a redaction mark on page {a}	第 {a} 页涂黑标记的覆盖文字
+	"{a}" can't be written into the PDF yet: no font Fill & Sign writes with has {b}; pick a numeric format such as dd.mm.yyyy	“{a}”写不进 PDF：哪种字体里都没有 {b}。请改用 yyyy-mm-dd 这样的数字格式
+	{chars} can't be written into the PDF yet: no font here has them. Pick a numeric format such as dd.mm.yyyy.	{chars} 写不进 PDF：哪种字体里都没有。请改用 yyyy-mm-dd 这样的数字格式。
 	the selected font resource {a} cannot show {b}	选中的字体 {a} 显示不了 {b}
 	the selected font {a} cannot show {b}	选中的字体 {a} 显示不了 {b}
 	the {a} face can't show {b}	字体 {a} 显示不了 {b}

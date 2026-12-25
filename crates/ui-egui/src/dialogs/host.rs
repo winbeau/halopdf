@@ -80,7 +80,6 @@ fn results(app: &mut HaloPdfApp, ctx: &egui::Context) {
 
     crate::colour_picker::colour_picker_pass(app, ctx);
     // Forms.
-    super::signature::watch(ctx, app);
     if let Some(result) = app.dialogs.take::<SignaturePadDialog>() {
         super::signature::finish(app, result);
     }

@@ -1033,12 +1033,8 @@ fn a_chinese_name_signs_and_one_that_cannot_be_drawn_is_refused() {
         h.run_steps(3);
         assert!(pad_open(&h));
         retype(&mut h, "张ა");
-        let told = crate::support::shown_notice(&h).unwrap_or_default();
-        assert!(told.contains("U+10D0"), "{told}");
-        h.get_by_label("Apply").click();
-        h.run_steps(3);
-        assert!(pad_open(&h), "the pad stays, with what was typed");
-        assert!(shows(&h, "张ა"));
+        h.get_by_label_contains("U+10D0");
+        assert!(!can_apply(&h));
         assert_eq!(if short { &h.state().initials } else { &h.state().signature }, &None);
         retype(&mut h, name);
         h.get_by_label("Apply").click();

@@ -366,7 +366,7 @@ impl Texts {
         } else {
             i18n::fmt(
                 tl!(
-                    "{chars} can't be written into the PDF yet: Fill & Sign text is Western European only. Pick a numeric format such as dd.mm.yyyy."
+                    "{chars} can't be written into the PDF yet: no font here has them. Pick a numeric format such as dd.mm.yyyy."
                 ),
                 &[("chars", &bad)],
             )
