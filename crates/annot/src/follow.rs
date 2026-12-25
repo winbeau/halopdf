@@ -192,7 +192,7 @@ fn points_in(style: &str, scale: f64) -> String {
         let (before, after) = rest.split_at(unit);
         let digits = before.bytes().rev().take_while(|b| b.is_ascii_digit() || *b == b'.').count();
         let (text, number) = before.split_at(before.len() - digits);
-        let ends = !after.bytes().nth(2).is_some_and(|b| b.is_ascii_alphanumeric());
+        let ends = !after.as_bytes().get(2).is_some_and(u8::is_ascii_alphanumeric);
         out.push_str(text);
         match number.parse::<f64>() {
             Ok(value) if ends => out.push_str(&written(value * scale)),
