@@ -170,6 +170,26 @@ fn what_no_page_shows_as_missing_is_told_and_not_written_off_unasked() {
     }
 }
 
+/// The check of a document that was just opened names it, and no longer once it is deleted. A recovered copy says so too.
+#[test]
+fn the_check_of_an_opened_document_names_what_no_page_shows_as_missing() {
+    let found = |s: &Session, id: DocId| s.get(id).unwrap().page_check().unwrap().report();
+    for (what, bytes, told) in cases() {
+        let (mut s, id) = open(&bytes);
+        let report = found(&s, id);
+        assert_eq!((report.rest.as_slice(), report.is_empty()), (std::slice::from_ref(&told), false), "{what}");
+        s.apply(id, Edit::RotatePages { pages: vec![1], degrees: 90 }).unwrap();
+        let (again, copy) = open(&s.recovery_snapshot(id).unwrap().bytes);
+        assert_eq!(found(&again, copy).rest, std::slice::from_ref(&told), "{what}: recovered");
+        if !told.pages.is_empty() {
+            s.apply(id, Edit::DeletePages { pages: told.pages.clone() }).unwrap();
+            assert!(found(&s, id).rest.iter().all(|rest| rest.pages.is_empty()), "{what}: its page is gone");
+        }
+    }
+    let (s, id) = open(&Arc::new(pdf::pages(3, "")));
+    assert!(found(&s, id).is_empty());
+}
+
 /// The copy kept for a crash still says so, through edits and a second crash, also when it was written without it.
 #[test]
 fn a_recovered_copy_still_says_what_is_missing() {

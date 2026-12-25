@@ -1780,10 +1780,11 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     // PLAN: assumed `notices(view, doc, secured, repaired, lock_offer, banner, ui)`: pdf-canvas-w16 drops the tokens
     // argument and gives no other change.
     let bars_top = ui.available_rect_before_wrap().top();
+    let looking = app.page_checks.contains(&doc_id);
     let notice = notices(
         view,
         doc,
-        bars::NoticeFlags { show_form_field_reminder: app.show_form_field_reminder, secured, repaired, lock_offer },
+        bars::NoticeFlags { show_form_field_reminder: app.show_form_field_reminder, secured, repaired, lock_offer, looking },
         app.damaged_pages.get_mut(&doc_id),
         crate::sign_ui::banner(&doc.signatures),
         ui,

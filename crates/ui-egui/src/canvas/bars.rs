@@ -71,6 +71,8 @@ pub(super) struct NoticeFlags {
     pub repaired: bool,
     /// Offer to lock a signature just placed into the page; false for a digitally signed document.
     pub lock_offer: bool,
+    /// The document is still being looked through for what can't be read.
+    pub looking: bool,
 }
 
 /// The notices above the pages, one after another: a file changed on disk first, then what a historical
@@ -85,7 +87,7 @@ pub(super) fn notices(
     signed: Option<(&'static str, Tone, &str, String, String)>,
     ui: &mut egui::Ui,
 ) -> Option<Notice> {
-    let NoticeFlags { show_form_field_reminder, secured, repaired, lock_offer } = flags;
+    let NoticeFlags { show_form_field_reminder, secured, repaired, lock_offer, looking } = flags;
     // Full screen shows the page and nothing else (#1459), so the notice bar above the pages waits
     // until it is left; filling the screen, a bar would push the page past its bottom (#576).
     if view.presenting() {
@@ -129,6 +131,9 @@ pub(super) fn notices(
             return Some(Notice::Close);
         }
     }
+    // How many objects can't be read says nothing once it is told what they are.
+    let named = looking || damaged.as_ref().is_some_and(|damaged| damaged.names_unread());
+    let warning = info.warnings.iter().find(|warning| !(named && crate::i18n::counts_unread(warning)));
     // Content the file has lost is told whatever else there is to say: the bars below can't replace it.
     if let Some(damaged) = damaged.filter(|damaged| damaged.untold()) {
         damaged_pages_bar(view, damaged, ui);
@@ -230,10 +235,8 @@ pub(super) fn notices(
             tl!("This file was damaged and has been repaired. Saving keeps the repaired version.").to_string(),
             false,
         ))
-    } else if !info.warnings.is_empty() {
-        Some((IconId::new("triangle-alert"), Tone::Warn, crate::i18n::document_warning(&info.warnings[0]), false))
     } else {
-        None
+        warning.map(|warning| (IconId::new("triangle-alert"), Tone::Warn, crate::i18n::document_warning(warning), false))
     };
     // Scripts the file holds, which HaloPDF leaves in it unrun: said after whatever else the bar says.
     let scripts = doc.unrun_scripts.then(|| tl!("This document has scripts. HaloPDF doesn't run them; they stay in the file unchanged."));
