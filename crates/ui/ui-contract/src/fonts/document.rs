@@ -253,7 +253,7 @@ fn queue_of(ctx: &Context, registry: &mut Registry) -> Arc<JobQueue<String, Opti
     let wake_ctx = ctx.clone();
     let wake = Wake::new(move || repaint::request(&wake_ctx));
     let lanes = QueueOptions::default_lanes();
-    let queue = Arc::new(JobQueue::new(jobs, wake, QueueOptions { lanes, name: "craft-document-faces", ..QueueOptions::default() }));
+    let queue = Arc::new(JobQueue::new(jobs, wake, QueueOptions { lanes, name: "halopdf-document-faces", ..QueueOptions::default() }));
     registry.queue = Some(Queue { lanes, queue: Arc::clone(&queue) });
     queue
 }

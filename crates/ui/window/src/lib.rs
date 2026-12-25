@@ -305,7 +305,7 @@ mod platform {
     /// also kills and reaps the child on timeout; this helper only bounds the caller's wait.
     fn bounded<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
         let (send, receive) = mpsc::sync_channel(1);
-        let spawned = std::thread::Builder::new().name("craft-window-probe".into()).spawn(move || {
+        let spawned = std::thread::Builder::new().name("halopdf-window-probe".into()).spawn(move || {
             let _ = send.send(f());
         });
         if spawned.is_err() {
@@ -347,7 +347,7 @@ mod platform {
             .ok()?;
         let stdout = child.stdout.take()?;
         let (send, receive) = mpsc::sync_channel(1);
-        let reader = std::thread::Builder::new().name("craft-window-gsettings".into()).spawn(move || {
+        let reader = std::thread::Builder::new().name("halopdf-window-gsettings".into()).spawn(move || {
             let mut stdout = stdout;
             let mut buf = String::new();
             let read = std::io::Read::read_to_string(&mut stdout, &mut buf);

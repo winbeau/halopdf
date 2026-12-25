@@ -103,10 +103,10 @@ impl QueueOptions {
 }
 
 impl Default for QueueOptions {
-    /// [`default_lanes`](QueueOptions::default_lanes) lanes named `"craft-queue"`, newest first.
+    /// [`default_lanes`](QueueOptions::default_lanes) lanes named `"halopdf-queue"`, newest first.
     fn default() -> Self {
         // new: the default every library queue starts from.
-        Self { lanes: Self::default_lanes(), name: "craft-queue", order: QueueOrder::default() }
+        Self { lanes: Self::default_lanes(), name: "halopdf-queue", order: QueueOrder::default() }
     }
 }
 

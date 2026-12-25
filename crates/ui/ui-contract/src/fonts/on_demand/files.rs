@@ -469,7 +469,7 @@ mod fontconfig {
         if scan.started.swap(true, Ordering::Relaxed) {
             return;
         }
-        let spawned = std::thread::Builder::new().name("craft-ui-fontconfig-cjk".into()).spawn(move || {
+        let spawned = std::thread::Builder::new().name("halopdf-fontconfig-cjk".into()).spawn(move || {
             scan.finish(REGIONS.map(fc_match));
         });
         if spawned.is_err() {

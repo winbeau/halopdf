@@ -322,7 +322,7 @@ impl<K: Clone + Eq + Hash + Send + 'static> FileWatch<K> {
             let (tx, rx) = mpsc::channel();
             let out = Arc::clone(&self.found);
             let (wake, policy) = (self.wake.clone(), self.policy.clone());
-            if std::thread::Builder::new().name("craft-file-watch".into()).spawn(move || run(&rx, &out, &wake, &policy)).is_err() {
+            if std::thread::Builder::new().name("halopdf-file-watch".into()).spawn(move || run(&rx, &out, &wake, &policy)).is_err() {
                 return false;
             }
             self.inbox = Some(tx);

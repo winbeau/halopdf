@@ -203,7 +203,7 @@ impl<K: TextureKey> TextureLoader<K> {
                     Wake::new(move || repaint::request(&ctx))
                 };
                 let queue =
-                    Arc::new(JobQueue::new(jobs, wake, QueueOptions { lanes: options.lanes, name: "craft-textures", ..QueueOptions::default() }));
+                    Arc::new(JobQueue::new(jobs, wake, QueueOptions { lanes: options.lanes, name: "halopdf-textures", ..QueueOptions::default() }));
                 memory::with(ctx, |pools: &mut Pools<K>| {
                     let pool = pools.by_salt.entry(id).or_insert_with(|| Pool::new(queue, options.lanes));
                     (Arc::clone(&pool.queue), pool.lanes)

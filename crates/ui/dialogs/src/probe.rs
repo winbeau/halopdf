@@ -72,7 +72,7 @@ pub(crate) fn start() {
                 let _ = RESULT.set(problem(findings));
             });
             if let Err(e) = spawned {
-                eprintln!("craft-dialogs: couldn't start the file dialog probe: {e}");
+                eprintln!("halopdf-dialogs: couldn't start the file dialog probe: {e}");
             }
         });
     }
