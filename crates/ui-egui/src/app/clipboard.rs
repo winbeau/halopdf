@@ -1,5 +1,4 @@
 use halopdf_host::queue::Priority;
-// PLAN: needs the `platform-clipboard` feature on the `craft` dependency in crates/ui-egui/Cargo.toml (owner: pdf-hub-w1); `halopdf_desktop::clipboard` exists only with it
 use halopdf_desktop::clipboard::{ClipboardImage, Flavor, HTML, RGBA8, TEXT};
 
 #[cfg(target_os = "linux")]

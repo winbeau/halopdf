@@ -1,4 +1,3 @@
-// PLAN: the `craft` dependency in crates/ui-egui/Cargo.toml needs the `text` feature for `halopdf_text` (owner: pdf-hub-w1).
 use halopdf_behavior::kurbo::Point;
 use halopdf_behavior::overlay::Align;
 use halopdf_pages::ui::TextMark;
