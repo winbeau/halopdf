@@ -78,13 +78,6 @@ impl BarItem {
         self.display = display;
         self
     }
-
-    /// Sets whether the item may overflow.
-    #[must_use]
-    pub const fn keep(mut self, keep: FitKeep) -> Self {
-        self.keep = keep;
-        self
-    }
 }
 
 /// The style of a bar item strip: the gap between items, the space around the rule of a section change and the

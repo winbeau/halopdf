@@ -73,13 +73,6 @@ impl HeaderCommand {
     pub fn new(icon: IconId, command: impl Into<CommandRef>) -> Self {
         HeaderCommand { icon, command: command.into(), size: None }
     }
-
-    /// The control size of the button, in place of the row's.
-    #[must_use]
-    pub fn size(mut self, size: ControlSize) -> Self {
-        self.size = Some(size);
-        self
-    }
 }
 
 /// What `TitleRow` reports: the lead's value edits and the action taken.

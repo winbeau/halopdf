@@ -36,16 +36,6 @@ pub fn same_column(a: Rect, b: Rect) -> bool {
     aligned_left(a, b) && (a.width() - b.width()).abs() <= EPS
 }
 
-/// `a` and `b` share a horizontal centre.
-pub fn centred_across(a: Rect, b: Rect) -> bool {
-    (a.center().x - b.center().x).abs() <= EPS
-}
-
-/// `a` and `b` share a vertical centre: they stand on one line.
-pub fn on_one_line(a: Rect, b: Rect) -> bool {
-    (a.center().y - b.center().y).abs() <= EPS
-}
-
 /// `inner` lies within `outer`.
 pub fn inside(inner: Rect, outer: Rect) -> bool {
     inner.min.x >= outer.min.x - EPS && inner.min.y >= outer.min.y - EPS && inner.max.x <= outer.max.x + EPS && inner.max.y <= outer.max.y + EPS
@@ -68,9 +58,4 @@ pub fn mirrored(left_to_right: Rect, right_to_left: Rect, within: Rect) -> bool 
 /// `grown` is at least `base` along one axis: a measure under a larger text size grows or stays.
 pub fn grows_with(base: f32, grown: f32) -> bool {
     grown >= base - EPS
-}
-
-/// `measured` equals the token value `token`.
-pub fn equals_token(measured: f32, token: f32) -> bool {
-    (measured - token).abs() <= EPS
 }

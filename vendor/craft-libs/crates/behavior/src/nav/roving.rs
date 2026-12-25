@@ -83,21 +83,9 @@ impl Roving {
         self
     }
 
-    /// Whether Home and End move to the ends.
-    pub const fn home_end(mut self, on: bool) -> Self {
-        self.home_end = on;
-        self
-    }
-
     /// Rows a Page key covers.
     pub const fn page(mut self, rows: Option<usize>) -> Self {
         self.page = rows;
-        self
-    }
-
-    /// Whether letters pick entries.
-    pub const fn letters(mut self, letters: Letters) -> Self {
-        self.letters = letters;
         self
     }
 
@@ -181,11 +169,6 @@ pub struct TypeAhead {
 impl TypeAhead {
     /// The seconds after which the next letter starts a new prefix.
     const RESET_AFTER: f64 = 1.0;
-
-    /// An empty buffer.
-    pub const fn new() -> Self {
-        TypeAhead { buffer: String::new(), last: f64::NEG_INFINITY }
-    }
 
     /// Adds `letter` typed at `now` seconds and returns the prefix, its letters as typed: case is the caller's fold,
     /// applied in `pick`, so it follows the interface language.

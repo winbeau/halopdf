@@ -10,8 +10,6 @@ pub(crate) mod navigate;
 
 pub(crate) mod navigator;
 
-pub(crate) mod opacity_keys;
-
 pub(crate) mod press_focus;
 
 pub(crate) mod pasteboard;

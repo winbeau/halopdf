@@ -4,7 +4,6 @@ use super::RasterDisplayOutput;
 use super::{Extent, RasterDisplay};
 use crate::canvas::testing::canvas_story::{StoryPicture, on_canvas_view, story_view};
 use crate::canvas::{AppPaint, PageFrame, Pasteboard, PixelRect};
-use crate::canvas_controls::PixelGrid;
 use crate::contract::Show as _;
 use crate::primitives::{Checker, ContentPainterCx};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
@@ -120,24 +119,20 @@ fn turned(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     on_canvas_view(ui, view, None, |ui, at, _| gradient(ui, at, checker))
 }
 
-/// The gradient painted by the app, on a pasteboard with its page shadow and under the pixel grid, which reads the
-/// same gradient from a source: the display draws the checkerboard and the edge around the app's picture.
+/// The gradient painted by the app, on a pasteboard with its page shadow: the display draws the checkerboard and the edge around the app's picture.
 #[story(RasterDisplay<'static>, covers = [Default], drive = Drive::Never)]
 fn painted(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let view = view_values(data, 100.0, 0.0);
     let checker = checker_of(data);
     let pages = [PageFrame::new(Rect64::new(0.0, 0.0, f64::from(DOCUMENT.width), f64::from(DOCUMENT.height)))];
-    let source = StoryPicture::new(DOCUMENT.width, DOCUMENT.height, gradient_pixel);
     on_canvas_view(ui, view, None, |ui, at, _| {
         let _ = Pasteboard::new("Pasteboard", &pages).show_at(ui, at);
         let display = RasterDisplay::painted("Picture", DOCUMENT, AppPaint::new(paint_gradient)).outlined();
-        let output = match checker {
+        match checker {
             Some(checker) => display.checkerboard(checker),
             None => display,
         }
-        .show_at(ui, at);
-        let _ = PixelGrid::new("Pixel grid", &source).show_at(ui, at);
-        output
+        .show_at(ui, at)
     })
 }
 

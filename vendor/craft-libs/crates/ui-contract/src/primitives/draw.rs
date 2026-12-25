@@ -135,17 +135,6 @@ impl From<StrokeWidth> for DataStrokeWidth {
     }
 }
 
-impl DataStrokeWidth {
-    /// The width with a document width multiplied by `scale` (a view's zoom); a theme width stays as the theme names
-    /// it.
-    pub fn scaled(self, scale: f32) -> Self {
-        match self {
-            DataStrokeWidth::Data(DataWidth(points)) => DataStrokeWidth::Data(DataWidth(points * scale)),
-            named @ DataStrokeWidth::Named(_) => named,
-        }
-    }
-}
-
 impl From<DataWidth> for DataStrokeWidth {
     fn from(width: DataWidth) -> Self {
         DataStrokeWidth::Data(width)
@@ -195,12 +184,6 @@ impl Dashes {
     /// Dashes of `length` with gaps of the same length, starting at the pattern's beginning.
     pub fn even(length: f32) -> Self {
         Dashes { dash: length, gap: length, phase: 0.0 }
-    }
-
-    /// The pattern advanced by `phase` points.
-    pub fn phase(mut self, phase: f32) -> Self {
-        self.phase = phase;
-        self
     }
 }
 
@@ -504,11 +487,6 @@ impl<'a> Draw<'a> {
         self.galley(square.center() - layout.size() / 2.0, &layout);
     }
 
-    /// Paints the auto-scroll mark of `look` at `anchor`.
-    pub fn auto_scroll_mark(&self, look: &crate::style::AutoScrollMarkLook, anchor: Pos2) {
-        self.painter.extend(super::AutoScrollMark::shapes(look, anchor));
-    }
-
     /// Paints the reset mark of `look` centred on `center`: the dot while the value `differs`, else the ring.
     pub fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
         self.painter.extend(super::ResetMark::shapes(look, center, differs));
@@ -559,11 +537,6 @@ impl<'a> Draw<'a> {
     /// colour or width.
     pub fn rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2) {
         self.painter.extend(super::rule::Rule::shapes(look, from, to, self.painter.pixels_per_point()));
-    }
-
-    /// Paints the line `look` from `from` to `to` as dots `gap` points apart (`Rule::dotted`): a dotted line.
-    pub fn dotted_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32) {
-        self.painter.extend(super::rule::Rule::dotted(look, from, to, gap, self.painter.pixels_per_point()));
     }
 
     /// Paints the line `look` from `from` to `to` as ticks `across` points long, `gap` points apart (`Rule::ticks`):

@@ -108,12 +108,6 @@ pub enum ToolKey {
 }
 
 impl ToolKey {
-    /// An arrow key: a unit direction on screen and the modifiers held; what the host passes for an arrow, built by
-    /// a test of a tool.
-    pub fn nudge(direction: Vec2, mods: Mods) -> Self {
-        ToolKey::Nudge { direction, mods }
-    }
-
     /// Delete (`forward`) or Backspace.
     pub fn delete(forward: bool) -> Self {
         ToolKey::Delete { forward }
@@ -174,13 +168,6 @@ impl ToolAccess {
         self.bounds = Some(bounds);
         self
     }
-
-    /// Adds an anchor after those already given.
-    #[must_use]
-    pub fn anchor(mut self, anchor: ToolAnchor) -> Self {
-        self.anchors.push(anchor);
-        self
-    }
 }
 
 /// A point of a tool's drawing for assistive technology (a pen's anchor point, a crop corner).
@@ -193,20 +180,6 @@ pub struct ToolAnchor {
     pub at: Point,
     /// What the anchor adds to its name, such as its coordinates.
     pub description: Option<String>,
-}
-
-impl ToolAnchor {
-    /// An anchor named `name` at `at`.
-    pub fn new(name: impl Into<String>, at: Point) -> Self {
-        ToolAnchor { name: name.into(), at, description: None }
-    }
-
-    /// The anchor's description.
-    #[must_use]
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.description = Some(description.into());
-        self
-    }
 }
 
 /// What a tool asked the host for in a call; the host applies it after the call.
@@ -416,12 +389,6 @@ impl<'a> ToolContext<'a> {
         Point::new(self.snap_along(Axis::Y, point.x), self.snap_along(Axis::X, point.y))
     }
 
-    /// [`snap`](Self::snap) to the targets of a kind in `kinds` only, with no lines: a click that selects at the point
-    /// leaves out the selection it replaces.
-    pub fn snap_of(&self, point: Point, kinds: SnapKinds) -> Point {
-        self.snap.map_or(point, |snap| snap.point(point, self.mods, super::GestureSnap::default().kinds(kinds)).0)
-    }
-
     /// The coordinate `position` across a guide that would run along `along`, snapped as [`snap`](Self::snap) does:
     /// an x coordinate is across `Axis::Y`.
     pub fn snap_along(&self, along: Axis, position: f64) -> f64 {
@@ -441,11 +408,6 @@ impl<'a> ToolContext<'a> {
         let (offset, lines) = snap.rect_of(rect, self.mods, kinds);
         self.requests.snapped.extend(lines);
         offset
-    }
-
-    /// Adds the snap lines a canvas control the tool shows snapped this pass, handed to the host in the same pass.
-    pub fn add_snapped(&mut self, lines: impl IntoIterator<Item = SnapLine>) {
-        self.requests.snapped.extend(lines);
     }
 
     /// Sets the view for a pan (as [`set_view`](Self::set_view)); the host reports it as [`ViewPan`](super::ViewPan).
@@ -478,16 +440,6 @@ impl<'a> ToolContext<'a> {
         match self.env {
             Some(env) => env.words::<L>(),
             None => fallback().1.set::<L>(),
-        }
-    }
-
-    /// The one reach source for tool handles and hit tests: how far from a handle, point or edge a press still takes
-    /// it, in screen points. The theme's `size.hit.target` for the pass; the default theme's for a context built
-    /// without an env.
-    pub fn reach(&self) -> f32 {
-        match self.env {
-            Some(env) => env.hit_reach(),
-            None => crate::runtime::frame::resolved_hit(&craft_theme::AppSizes::default()).target,
         }
     }
 

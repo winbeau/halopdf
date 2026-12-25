@@ -7,7 +7,7 @@ use crate::contract::cx::CxCore;
 use crate::runtime::egui::areas;
 use crate::runtime::memory::sub;
 use crate::runtime::pointer;
-use craft_behavior::{Cursor, CursorPriority, PartRef, PressState};
+use craft_behavior::{PartRef, PressState};
 
 /// Whether the second press of a double click went down on the container's move band in this pass.
 #[derive(Clone, Default)]
@@ -43,24 +43,6 @@ impl BodyCx<'_> {
     /// no focus by itself.
     pub fn surface_pressed(&self) -> bool {
         self.memory.recall::<SurfacePress>(sub(self.id, "surface_press")).pressed
-    }
-
-    /// Whether the press of [`surface_pressed`](Self::surface_pressed) is the second press of a double click: no child
-    /// or part takes it and its click count is two or more. One own-surface signal for every container (an empty
-    /// workspace opens a file on it). A measuring run sees none, for the reason
-    /// [`band_double_pressed`](Self::band_double_pressed) gives.
-    pub fn surface_double_pressed(&self) -> bool {
-        !self.memory.is_peek() && self.memory.recall::<SurfacePress>(sub(self.id, "surface_press")).double
-    }
-
-    /// Requests `cursor` at `priority` for this pass, in the cursor service the parts' and components' requests go
-    /// to: the highest priority of the pass wins, the later request on a tie. A body that learns something only after
-    /// its children ran (a drag its panes report as refused) sets the cursor in the same pass. A measuring run
-    /// requests nothing.
-    pub fn cursor(&mut self, cursor: impl Into<Cursor>, priority: CursorPriority) {
-        if !self.memory.is_peek() {
-            crate::runtime::cursor::request(self.memory.ctx(), cursor.into(), priority);
-        }
     }
 }
 

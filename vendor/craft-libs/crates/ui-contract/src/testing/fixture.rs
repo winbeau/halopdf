@@ -12,7 +12,7 @@ use crate::runtime::egui::sizing::HELD_UPDATE_RERUN;
 use crate::runtime::env::{Direction, Overrides, RootEnv, Scale, with_env};
 use craft_behavior::{MotionMode, PartRef};
 use craft_host::target::Os;
-use craft_theme::{Contrast, Mode, Size, TextSize, ThemeId};
+use craft_theme::{Contrast, Mode, Size, TextSize};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -254,11 +254,6 @@ impl Fixture {
         self
     }
 
-    /// The root values of every following frame, whole: the env an app's settings restore.
-    pub fn root(&mut self, root: RootEnv) -> &mut Self {
-        self.set_root(|held| *held = root)
-    }
-
     /// The command input of every following pass, whole, as an app's `FrameInput.commands` gives it: the states and
     /// gate a runner folds from the stories it shows ([`Story::command_states`]).
     pub fn commands(&mut self, commands: CommandInput) -> &mut Self {
@@ -271,18 +266,6 @@ impl Fixture {
     pub fn pixels_per_point(&mut self, pixels_per_point: f32) -> &mut Self {
         self.frames.pixels_per_point(pixels_per_point);
         self
-    }
-
-    /// Keeps what every following frame paints, for [`Fixture::take_paint`].
-    pub fn record_paint(&mut self) -> &mut Self {
-        self.frames.record_paint();
-        self
-    }
-
-    /// What the frames painted since the last call, as a renderer takes it: the latest frame's shapes and every texture
-    /// change since. `None` unless [`Fixture::record_paint`] was called.
-    pub fn take_paint(&mut self) -> Option<fixture::FullOutput> {
-        self.frames.take_paint()
     }
 
     /// Gives app-scope `command` this state in every following pass, as an app's `FrameInput.commands` does; a later
@@ -335,7 +318,7 @@ impl Fixture {
     }
 
     /// The theme: one of the built-ins (`craft.adwaita`) or one a test registered.
-    pub fn theme_id(&mut self, theme: ThemeId) -> &mut Self {
+    pub fn theme_id(&mut self, theme: craft_theme::ThemeId) -> &mut Self {
         self.set_root(|root| root.set_theme(theme))
     }
 
@@ -441,11 +424,6 @@ impl Fixture {
     /// The texts the latest frame put on the clipboard.
     pub fn copied(&self) -> &[String] {
         self.frames.copied()
-    }
-
-    /// Every URL the fixture's frames asked to open, in order, each with whether it asked for a new tab.
-    pub fn opened(&self) -> &[(String, bool)] {
-        self.frames.opened()
     }
 
     /// The visual bounds of the shapes the latest frame painted.
@@ -807,18 +785,5 @@ impl Fixture {
         let focused = self.tree.focused_key();
         let owner = crate::runtime::access::fold::owner_of(&self.frames.ctx, id);
         Some(owner.filter(|owner| NodeKey::of(*owner) == focused).unwrap_or(id))
-    }
-}
-
-impl Fixture {
-    /// `events` as one OS frame, followed by the frames an app runs for it: one for each step of input the one-press
-    /// rule held back, then the frame egui repaints for after the last frame that carried input (a release the press
-    /// machine reports a pass after its drag started lands there).
-    pub fn frame_through(&mut self, events: Vec<Event>) -> &mut Self {
-        self.frame(events);
-        while crate::runtime::frame::holds_input(self.ctx(), egui::ViewportId::ROOT) {
-            self.frame(Vec::new());
-        }
-        self.frame(Vec::new())
     }
 }

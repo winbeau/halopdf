@@ -17,11 +17,9 @@ workspace = true
 [features]
 default = []
 # `craft_ui::testing`: the fixture and helpers used by application tests.
-# The suite runner, stories, registrations and snapshots are opt-in.
+# The suite runner, stories and registrations are opt-in.
 testing = ["craft-platform/testing"]
-suite = ["testing", "dep:libtest-mimic", "snapshot"]
-# `craft_ui::testing::snapshot`: stories rendered to images offscreen (desktop only).
-snapshot = ["dep:egui_kittest", "dep:image"]
+suite = ["testing", "dep:libtest-mimic"]
 
 [dependencies]
 craft-behavior = { workspace = true }
@@ -72,11 +70,6 @@ craft-fonts-build = { workspace = true }
 craft-svg = { workspace = true, features = ["draw"] }
 # `std::time::Instant` on native; the browser clock on wasm, where `Instant::now` panics.
 web-time = "1.1"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# `testing::snapshot`: egui's wgpu test renderer, which prefers a software adapter, and PNG output.
-egui_kittest = { version = "0.37", features = ["wgpu"], optional = true }
-image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 
 # The window host's end hook sets `NSWindow.movable` through craft-window's AppKit code.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

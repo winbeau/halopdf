@@ -501,12 +501,6 @@ impl StoryData {
         ((value_a, at_a), (value_b, at_b))
     }
 
-    /// Like [`StoryData::value_at`] for a number the Properties editor keeps inside `range`.
-    pub fn ranged_at<T: Value>(&mut self, name: &'static str, init: T, range: RangeInclusive<f64>) -> (&mut T, ValueAt<'_>) {
-        self.how.entry((name, TypeId::of::<T>())).or_insert(Edit::Range(range));
-        self.value_at(name, init)
-    }
-
     /// Like [`StoryData::value_at`] for a value that is one of `options`, which the Properties editor offers by label.
     pub fn choice_at<T: Value>(&mut self, name: &'static str, init: T, options: &[(&'static str, T)]) -> (&mut T, ValueAt<'_>) {
         self.choice(name, init.clone(), options);

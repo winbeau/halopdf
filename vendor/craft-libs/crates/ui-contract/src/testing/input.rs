@@ -23,11 +23,6 @@ pub fn key_reached(ctx: &Context, key: Key) -> bool {
     fixture::key_reached(ctx, key)
 }
 
-/// Gives egui back the option the runtime turns off at install: `Cmd` with `=` or `-` zooms the interface.
-pub fn allow_zoom_keys(ctx: &Context) {
-    fixture::allow_zoom_keys(ctx);
-}
-
 /// How far a press may move and still be a click, in points: the framework's slop.
 pub fn slop(ctx: &Context) -> f32 {
     crate::runtime::frame::slop(ctx)

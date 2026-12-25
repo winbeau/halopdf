@@ -1,12 +1,9 @@
 //! The window skeleton's interface: what `ShellCx` answers by mode and reveal, and how a body reads it.
 
 pub(crate) mod app_shell;
-pub(crate) mod canvas_panel;
 pub(crate) mod caption_button;
-pub(crate) mod document_window;
 pub(crate) mod embed;
 pub(crate) mod f6;
-pub(crate) mod opening;
 pub(crate) mod reveal;
 pub(crate) mod screen_mode;
 pub(crate) mod title_bar;

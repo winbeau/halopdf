@@ -2,9 +2,7 @@
 //! Shortcuts For areas, the app's own tabs beside the shortcuts, and the dialog's state as
 //! automation reads it.
 //!
-//! Undo, Accept and Go to Conflict, the Set row and Summarize… are the dialog's already; the Set
-//! row's `.kys` export is an [`super::Options::export_formats`] entry the app writes with
-//! [`craft_keymap::import::kys::write`].
+//! Undo, Accept and Go to Conflict, the Set row and Summarize… are the dialog's already.
 
 use serde::Serialize;
 

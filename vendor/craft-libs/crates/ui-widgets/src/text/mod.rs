@@ -1,8 +1,6 @@
 //! Text and number fields: `TextField<C>` and `NumberField` on the text part (18.3).
 
 mod adorn;
-pub(crate) mod alt_text;
-pub(crate) mod chips;
 mod completions;
 pub(crate) mod hex;
 pub(crate) mod linked;
@@ -13,17 +11,15 @@ pub(crate) mod word_run;
 mod words;
 pub(crate) mod zoom_field;
 
-pub use adorn::{Adornment, Placed, place, reserve};
-pub use alt_text::{AltText, AltTextField, AltTextFieldStyle, AltTextWords};
-pub use chips::{ChipCodec, ChipField, ChipFieldOutput, ChipFieldStyle, ChipWords, PartialChips};
-pub use hex::{HexCodec, HexField};
-pub use linked::{LinkMode, LinkedFields, LinkedFieldsStyle, LinkedLayout, LinkedOutput, LinkedWords, follow_equal, follow_ratio, link_toggle};
-pub use number::{NamedOr, NumberField, NumberName, NumberOutput, NumberPick, NumberStepper, NumberStyle, NumberValue, RangeAlert, UnitPlacement};
-pub use selectable_text::{SelectableStyle, SelectableText};
+pub use adorn::{Adornment, place, reserve};
+pub use hex::HexField;
+pub use linked::{LinkMode, link_toggle};
+pub use number::{NumberField, NumberPick, RangeAlert, UnitPlacement};
+pub use selectable_text::SelectableText;
 pub use text_field::TextField;
-pub use word_run::{RunWord, WordRun, WordRunOutput, WordRunStyle, WordState};
+pub use word_run::{RunWord, WordRun, WordState};
 pub use words::TextWords;
-pub use zoom_field::{InvalidZoom, ZoomField, ZoomFieldOutput, ZoomScale};
+pub use zoom_field::{InvalidZoom, ZoomField, ZoomScale};
 
 use crate::contract::{Bind, EditResponse};
 use crate::primitives::TextKey;
@@ -73,14 +69,6 @@ impl FieldStyle {
     #[must_use]
     pub fn sized_by_content(mut self) -> FieldStyle {
         self.metrics = self.metrics.min_size(Vec2::new(0.0, self.metrics.min_size.y)).ideal_width(0.0);
-        self
-    }
-
-    /// The style of a field with no field length to widen it past its shortest width (`size.length.short`): a field
-    /// that keeps that width whatever it shows.
-    #[must_use]
-    pub fn shortest(mut self) -> FieldStyle {
-        self.metrics = self.metrics.ideal_width(self.metrics.min_size.x);
         self
     }
 

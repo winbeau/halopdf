@@ -23,10 +23,8 @@ pub(crate) mod hidden;
 pub(crate) mod columns;
 pub(crate) mod dock_back;
 pub(crate) mod group_view;
-pub(crate) mod workspace_dialogs;
 
 pub(crate) mod native;
-pub(crate) mod panes;
 
 /// The docking sizes of the default theme with the given divider gap, least pane and strip height.
 fn sizes(gap: f32, least_pane: f32, strip: f32) -> DockSizes {

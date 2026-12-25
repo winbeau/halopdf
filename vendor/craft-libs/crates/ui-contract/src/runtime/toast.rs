@@ -168,13 +168,6 @@ pub fn set_progress(ctx: &Context, id: ToastId, fraction: f32, message: Option<L
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ToastId(u64);
 
-impl ToastId {
-    /// The handle as a number, unique among the toasts of one queue: what a host reports to automation.
-    pub fn value(self) -> u64 {
-        self.0
-    }
-}
-
 /// A toast in the queue, as the host reads it.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -343,19 +336,6 @@ pub(crate) fn queued(ctx: &Context) -> Vec<(WindowKey, Vec<ToastId>)> {
     PerViewport::<Queue>::with(ctx, pass::current_viewport(ctx), |queue| {
         queue.windows.iter().map(|(key, live)| (key.clone(), live.iter().map(|live| live.card.id).collect())).collect()
     })
-}
-
-/// Every live viewport's cards with their windows, oldest first, for `ui.inspect`; `cards` is the running viewport's.
-pub fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
-    let mut cards = Vec::new();
-    for viewport in pass::live_viewports(ctx) {
-        PerViewport::<Queue>::with(ctx, viewport, |queue| {
-            for (key, live) in &queue.windows {
-                cards.extend(live.iter().map(|live| (key.clone(), live.card.clone())));
-            }
-        });
-    }
-    cards
 }
 
 /// The host shows `id` in this pass; `held` says the pointer or focus is on it. The first show announces it. A card

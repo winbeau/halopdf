@@ -162,36 +162,6 @@ fn plurals_take_the_languages_categories() {
 }
 
 #[test]
-fn a_file_name_or_path_keeps_its_extension_and_separators_left_to_right_in_a_right_to_left_text() {
-    let rtl = Direction::Rtl;
-    let lrm = '\u{200E}';
-    // What the isolates and marks wrap is the input, unchanged.
-    let bare = |shown: &str| strip_isolates(shown).replace(lrm, "");
-
-    let named = file_name("تقرير 2.docx", rtl);
-    assert!(named.contains(&format!("{lrm}.docx")), "a mark directly before the extension: {named:?}");
-    assert_eq!(bare(&named), "تقرير 2.docx");
-    for text in ["ملاحظات", "v1.2 تقرير"] {
-        let shown = file_name(text, rtl);
-        assert!(!shown.contains(lrm), "no extension, no mark: {shown:?}");
-        assert_eq!(bare(&shown), text);
-    }
-
-    for sep in ['/', '\\'] {
-        let input = format!("C:{sep}ملفات{sep}تقرير.docx");
-        let shown = path(&input, rtl);
-        assert_eq!(shown.matches(&format!("{sep}{lrm}")).count(), 2, "a mark after every {sep:?}: {shown:?}");
-        assert!(shown.contains(&format!("{lrm}.docx")), "a mark before the extension: {shown:?}");
-        assert_eq!(bare(&shown), input);
-    }
-
-    for text in ["تقرير 2.docx", "v1.2 تقرير", "C:/ملفات/تقرير.docx"] {
-        assert_eq!(file_name(text, Direction::Ltr), text);
-        assert_eq!(path(text, Direction::Ltr), text);
-    }
-}
-
-#[test]
 fn check_all_reports_every_bad_row() {
     let (i, problems) = all(E);
     assert!(i.parsed().is_empty(), "new parses nothing");

@@ -4,13 +4,11 @@ use super::SplitFramesCx as _;
 use super::group::MENU;
 use super::stack::{StackSection, StackSections};
 use super::tree::FrameRules;
-use super::{
-    DockCommands, DockGroup, DragUnit, GroupGrip, HANDLE, PanelKey, PanelSpec, PanelSpecs, PanelTitle, SplitArea, Splitter, Titles, WindowMenuRows,
-};
+use super::{DockCommands, DockGroup, DragUnit, GroupGrip, HANDLE, PanelKey, PanelTitle, SplitArea, Splitter, Titles};
 use crate::buttons::Button;
 use crate::contract::SizeLimits;
-use crate::contract::{Bind, Props as _, Show as _, ShowContainer as _, Tracked, Validity};
-use crate::menu::{Menu, PanelRow};
+use crate::contract::{Bind, Props as _, Show as _, ShowContainer as _, Validity};
+use crate::menu::PanelRow;
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
@@ -150,23 +148,4 @@ fn between_rows(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
 #[story(StackSections, covers = [Default])]
 fn between_sections(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
     StackSections::new(vec![StackSection::new(true), StackSection::new(true)]).label("Sections").show(ui, |_, _| ()).output.into()
-}
-
-/// The panels of the Window menu story: each labelled by its number.
-#[derive(crate::contract::PlainData)]
-struct NumberedPanels;
-
-impl PanelSpecs<u32> for NumberedPanels {
-    fn spec(&self, panel: &u32) -> PanelSpec {
-        PanelSpec::new(format!("Panel {panel}"))
-    }
-}
-
-#[story(WindowMenuRows<'static, u32>, covers = [Default], drive = Drive::Never)]
-fn window_menu(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let layout = Layout::new(Some(Node::tabs(vec![1], 0)), Vec::new());
-    let menu = Menu::new("Window").open(data.bind("open", true)).show(ui, |ui, _| {
-        WindowMenuRows::new(&layout, &Tracked::new(NumberedPanels), &[1, 2]).show(ui);
-    });
-    StoryOutput::from(menu.output)
 }

@@ -17,10 +17,6 @@ use craft_ui::contract::MemoProps;
 use crate::driver::Gate;
 use crate::model::{Builtin, Item};
 
-/// The view commands Photoshop runs while a dialog is open: Zoom In, Zoom Out, Fit on Screen and
-/// 100 %. An app whose ids differ passes its own list.
-pub const NAVIGATION_COMMANDS: [&str; 4] = ["view.zoomIn", "view.zoomOut", "view.fitOnScreen", "view.actualPixels"];
-
 /// Whether a command may run while a pending operation (an uncommitted crop) is open.
 pub type PendingRule = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 
@@ -62,32 +58,6 @@ const _: () = {
     const fn send_sync<T: Send + Sync>() {}
     send_sync::<ModalRules>()
 };
-
-impl ModalRules {
-    /// The commands that run while a dialog is open: [`NAVIGATION_COMMANDS`] for an app with those ids.
-    pub fn in_dialogs<S: Into<String>>(mut self, ids: impl IntoIterator<Item = S>) -> Self {
-        self.in_dialogs = ids.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Sets [`Self::workspace`].
-    pub fn workspace(mut self, open: bool) -> Self {
-        self.workspace = open;
-        self
-    }
-
-    /// Sets [`Self::revision`].
-    pub fn with_revision(mut self, revision: u64) -> Self {
-        self.revision = revision;
-        self
-    }
-
-    /// Sets [`Self::pending`].
-    pub fn pending(mut self, rule: Option<PendingRule>) -> Self {
-        self.pending = rule;
-        self
-    }
-}
 
 impl fmt::Debug for ModalRules {
     // new: `PendingRule` is a closure; print whether one is set.

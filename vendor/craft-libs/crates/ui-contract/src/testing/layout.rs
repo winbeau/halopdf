@@ -3,7 +3,6 @@
 
 use crate::contract::{Common, Component, Cx, MeasureCx, Role};
 use crate::layout::{BodyLayout, place_in_flow, run_body};
-use crate::runtime::egui::fixture;
 use crate::runtime::layout_memory;
 use crate::runtime::memory::sub;
 use crate::style::{ComponentStyle, StyleCx};
@@ -30,41 +29,6 @@ pub fn measured_block(ui: &Ui, key: &'static str, real: Vec2) -> Option<Vec2> {
     let placed = layout_memory::read(ui.ctx(), id);
     layout_memory::record(ui.ctx(), id, real);
     placed
-}
-
-/// Starts a size tween under `key`.
-pub fn start_tween(ui: &Ui, key: &'static str, from: Vec2, to: Vec2, duration: f64) {
-    layout_memory::tween(ui.ctx(), sub(ui.scope_id(), key), from, to, duration);
-}
-
-/// The size under `key` as a placement reads it.
-pub fn read_size(ui: &Ui, key: &'static str) -> Option<Vec2> {
-    layout_memory::read(ui.ctx(), sub(ui.scope_id(), key))
-}
-
-/// The size under `key` without a placement using it.
-pub fn peek_size(ui: &Ui, key: &'static str) -> Option<Vec2> {
-    layout_memory::peek(ui.ctx(), sub(ui.scope_id(), key))
-}
-
-/// Whether the tween under `key` is still running.
-pub fn is_animating(ui: &Ui, key: &'static str) -> bool {
-    layout_memory::is_animating(ui.ctx(), sub(ui.scope_id(), key))
-}
-
-/// The id a keyed entry of this `Ui` lives under.
-pub fn entry_id(ui: &Ui, key: &'static str) -> Id {
-    sub(ui.scope_id(), key)
-}
-
-/// Shows `text` wrapped to the available width of a sizing slot, for `measure_slot` trials.
-pub fn wrapped_text(ui: &mut Ui, text: &str) {
-    fixture::wrapped_text(ui, text);
-}
-
-/// The test font definitions in another order.
-pub fn reordered_fonts() -> egui::FontDefinitions {
-    fixture::reordered_fonts()
 }
 
 /// A placeholder child of a fixed size: a leaf that measures `size`, senses nothing and paints nothing.
@@ -126,11 +90,6 @@ impl Component for Block {
 /// Runs `body` in a child `Ui` whose region is `rect`.
 pub fn in_region<R>(ui: &mut Ui, rect: egui::Rect, body: impl FnOnce(&mut Ui) -> R) -> R {
     crate::runtime::egui::child::block(ui, Some(rect), egui::Layout::top_down(egui::Align::Min), body).0
-}
-
-/// Runs `body` in a child `Ui` whose region is `rect`, laid out as a row with its items centred across.
-pub fn in_row_region<R>(ui: &mut Ui, rect: egui::Rect, body: impl FnOnce(&mut Ui) -> R) -> R {
-    crate::runtime::egui::child::block(ui, Some(rect), egui::Layout::left_to_right(egui::Align::Center), body).0
 }
 
 /// Takes `size` in the layout of `ui` and returns its rect.

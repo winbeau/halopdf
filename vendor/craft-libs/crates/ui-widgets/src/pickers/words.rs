@@ -13,10 +13,6 @@ craft_ui::words! {
         header_menu: "select.headerMenu" = "More options";
         /// The name of the combo box's option list.
         combo_options: "comboBox.options" = "Options";
-        /// Shown in a tree picker with no pick.
-        tree_placeholder: "treePicker.placeholder" = "Choose…";
-        /// The calendar button's tooltip and accessible name.
-        date_pick: "datePicker.pick" = "Pick a date";
         /// The name of the year page's switch segment.
         date_year: "datePicker.year" = "Year";
         /// The name of the month page's switch segment.
@@ -33,12 +29,8 @@ craft_ui::words! {
         date_clear: "datePicker.clear" = "Clear";
         /// The name of the precision switch.
         date_precision: "datePicker.precision" = "Pick by";
-        /// The name of the icon picker's search field.
-        icon_search: "iconPicker.search" = "Search icons";
         /// The icon picker's filter row entry that shows every group.
         all: "iconPicker.all" = "All";
-        /// Shown in the icon picker when no icon matches the search.
-        icon_no_match: "iconPicker.noMatch" = "No icons match your search.";
         /// The name of the reference point picker's top left point.
         point_top_left: "referencePoint.topLeft" = "Top left";
         /// The name of the reference point picker's top point.

@@ -6,7 +6,7 @@ use std::hash::Hash;
 
 use emath::{Rect, Vec2};
 
-use super::{action::Action, arrange::Arrangement, layout::Layout};
+use super::arrange::Arrangement;
 use crate::placement::cascade_rects;
 
 /// A document group: the documents in one tab strip, one of them shown.
@@ -221,14 +221,6 @@ impl<D: Clone + Eq + Hash> DocumentWindows<D> {
         true
     }
 
-    /// Adds `document` to the first docked group, or to a new docked group when there is none. A document a group
-    /// already holds stays where it is.
-    pub fn add_document(&mut self, document: &D) {
-        if !self.documents().any(|held| held == document) {
-            self.dock(vec![document.clone()], None);
-        }
-    }
-
     /// Puts `documents` at the end of the first docked group, or into a new docked group showing `shown` (else the
     /// first of them) when there is none.
     fn dock(&mut self, documents: Vec<D>, shown: Option<D>) {
@@ -248,37 +240,6 @@ impl<D: Clone + Eq + Hash> DocumentWindows<D> {
                 self.docked.push(DocumentGroup { id, documents, shown });
             }
         }
-    }
-
-    /// The dock actions that put `self` into `layout`, for the dock to draw the windows. The
-    /// dock holds the floating groups only, one panel (`panel_of(group id)`) each; the docked
-    /// groups are drawn as tabs in the canvas
-    /// area. A floating group whose panel is absent opens and floats, a docked one floats, one
-    /// already floating moves when its rect differs; the panel of a docked group still in the
-    /// layout closes.
-    pub fn to_actions<P: Clone + Eq + Hash>(&self, layout: &Layout<P>, panel_of: impl Fn(u64) -> P) -> Vec<Action<P>> {
-        let mut actions = Vec::new();
-        for (group, rect) in &self.floating {
-            let panel = panel_of(group.id);
-            let rect = *rect;
-            match layout.floating.iter().find(|w| w.contains(&panel)) {
-                Some(window) if window.rect == rect => {}
-                Some(_) => actions.push(Action::move_floating(panel, rect)),
-                None => {
-                    if !layout.contains(&panel) {
-                        actions.push(Action::Open { panel: panel_of(group.id), anchor: None });
-                    }
-                    actions.push(Action::Float { panel, rect });
-                }
-            }
-        }
-        for group in &self.docked {
-            let panel = panel_of(group.id);
-            if layout.contains(&panel) {
-                actions.push(Action::Close { panel });
-            }
-        }
-        actions
     }
 }
 

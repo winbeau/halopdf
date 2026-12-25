@@ -3,13 +3,10 @@
 //! Keyboard bindings for the Craft suite.
 //!
 //! [`chord`] holds the key and modifier types, the canonical text form that settings and control
-//! protocols store, display text per platform, and a reader for other applications' key text.
+//! protocols store, and display text per platform.
 //! [`command`] names what a binding runs, [`scope`] where it works, and [`keymap`] holds an app's
 //! catalog with default bindings, the user's [`Overrides`], dispatch ([`Keymap::lookup`]),
-//! editing and conflicts. [`profiles`] keeps named sets of overrides; [`reserved`] lists the
-//! chords each operating system takes, and a keymap reserves no chord unless the app opts in with
-//! [`Keymap::with_reserved`], e.g. `with_reserved(reserved::system(platform))`. [`import`] brings
-//! in other applications' shortcut sets. [`layout`] decides which chord a key press means on the
+//! editing and conflicts. [`profiles`] keeps named sets of overrides. [`layout`] decides which chord a key press means on the
 //! user's keyboard layout, for matching, recording and labels. [`editor`] is the model of a
 //! shortcut editor: undo, a chord recorder, conflict queries and search. With the `egui` feature,
 //! the `egui` module
@@ -101,69 +98,33 @@
 //! An app with named sets stores only [`Profiles`] in place of the `Overrides` field and builds
 //! the keymap from the active set:
 //! `with_overrides(prefs.shortcut_sets.active_overrides(&builtins).clone())`.
-//!
-//! # Importing a shortcut set
-//!
-//! The app's reader builds a [`ForeignSet`]; [`plan`] matches it without changing anything, so a
-//! review UI can show [`ImportPlan::commands`] and the report first.
-//!
-//! ```
-//! use craft_keymap::{CommandDef, Binding, ContextRule, Flavor, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, Keymap, Platform};
-//! use craft_keymap::{Scope, Scopes, plan};
-//!
-//! let save = CommandDef::new("file.save", "Save", Scope::app())
-//!     .with_path(vec!["File".into(), "Save".into()])
-//!     .with_default(Binding::parse("Cmd+S").unwrap());
-//! let mut keymap = Keymap::new(vec![save], Scopes::new(), Platform::Windows);
-//!
-//! let read = |text: &str| ForeignKey::read(Some("Default"), text, Flavor::Windows);
-//! let set = ForeignSet::new(vec![
-//!     ForeignEntry::new(Some("File"), ["Save"]).with_key(read("Ctrl+Alt+S")).at_line(12),
-//!     ForeignEntry::new(Some("File"), ["Frobnicate"]).with_key(read("Ctrl+F")).at_line(13),
-//! ])
-//! .with_name("My Set");
-//! let options = ImportOptions { contexts: vec![("Default".into(), ContextRule::Home)], ..ImportOptions::default() };
-//! let planned = plan(&set, &keymap, &options);
-//! assert_eq!(planned.commands.len(), 1);
-//!
-//! let report = planned.apply(&mut keymap);
-//! assert_eq!(report.changed[0].to, ["Cmd+Alt+S"]);
-//! assert_eq!((report.unmatched[0].item.as_str(), report.unmatched[0].line), ("File > Frobnicate", Some(13)));
-//! assert_eq!(keymap.bindings(&"file.save".into()), [Binding::parse("Cmd+Alt+S").unwrap()]);
-//! ```
 #![warn(missing_docs)]
 
 pub mod chord;
 pub mod command;
-mod commands;
 pub mod editor;
 #[cfg(feature = "egui")]
 pub mod egui;
-pub mod import;
 pub mod keymap;
 pub mod layout;
 mod matcher;
 pub mod mnemonic;
 mod parity;
 pub mod profiles;
-pub mod reserved;
 pub mod scope;
 
-pub use chord::foreign::Flavor;
-pub use chord::{Chord, Key, MAX_CHORD_TEXT, Mods, ParseError, Platform, Trigger};
-pub use command::{CommandRef, MAX_KEY};
-pub use commands::KeymapCommands;
-pub use editor::{DOUBLE_PRESS, EditSession, MAX_UNDO, MAX_UNDO_BYTES, Recorded, Recorder};
-pub use import::{ContextRule, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, ImportPlan, ImportReport, NoneDefined, Start, plan};
+pub use chord::{Chord, Key, Mods, ParseError, Platform, Trigger};
+pub use command::CommandRef;
+pub use editor::{DOUBLE_PRESS, EditSession};
 pub use keymap::{
-    AssignError, Assigned, Binding, BindingError, CommandDef, CommandKind, Conflict, ConflictKind, DropReason, Holder, Keymap, Lookup,
-    MAX_BINDING_TEXT, MAX_BINDINGS, MAX_COMMANDS, MAX_CONFLICTS, ModalRule, Overrides, Policy, Problem, TypingRule, text_editing_chords,
+    AssignError, Assigned, Binding, BindingError, CommandDef, CommandKind, DropReason, Holder, Keymap, Lookup, MAX_BINDINGS, MAX_COMMANDS, ModalRule,
+    Overrides, Policy, Problem, TypingRule, text_editing_chords,
 };
-pub use layout::{COMMON_SYMBOLS, KeyInput, Layout, SYMBOL_TABLE, SymbolLayout};
+pub use layout::{KeyInput, Layout};
 pub use matcher::{Hit, Matcher, Press};
 pub use parity::ReturnGlyph;
-pub use profiles::{Builtins, MAX_EXPORT_BYTES, MAX_SET_NAME, MAX_SETS, ProfileError, Profiles, SetProblem};
-pub use scope::{Active, CommandScope, MAX_SCOPE_NAME, Scope, ScopeKind, Scopes};
+pub use profiles::{Builtins, ProfileError, Profiles};
+pub use scope::{Active, CommandScope, Scope, Scopes};
 
 #[cfg(test)]
 extern crate self as craft_keymap;

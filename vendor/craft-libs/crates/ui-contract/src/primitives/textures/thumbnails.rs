@@ -15,7 +15,6 @@ use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Context, Rect, Vec2, pos2, vec2};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 /// What a thumbnail is asked at: the side in pixels, the screen's density and the part of the frame wanted.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,27 +128,6 @@ impl ThumbnailOptions {
         self.store = store;
         self
     }
-
-    /// Lanes of the queue for `Later` renders.
-    #[must_use]
-    pub fn lanes(mut self, lanes: usize) -> Self {
-        self.lanes = lanes;
-        self
-    }
-
-    /// Where the lanes run.
-    #[must_use]
-    pub fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
-        self.jobs = Some(jobs);
-        self
-    }
-
-    /// Renders on the UI thread per pass.
-    #[must_use]
-    pub fn renders_per_pass(mut self, renders: usize) -> Self {
-        self.renders_per_pass = renders;
-        self
-    }
 }
 
 impl Default for ThumbnailOptions {
@@ -228,13 +206,6 @@ impl ThumbPaint {
         self
     }
 
-    /// Sets the tint that multiplies the picture.
-    #[must_use]
-    pub fn tint(mut self, tint: DataColor) -> Self {
-        self.tint = tint;
-        self
-    }
-
     /// Sets what a picture that is not ready, or failed, shows.
     #[must_use]
     pub fn states(mut self, states: StateLook) -> Self {
@@ -308,12 +279,6 @@ const _: () = {
 };
 
 impl<K: TextureKey> Thumbnails<K> {
-    /// Seconds `key` has waited for its picture since its job was queued, `None` when no job of it waits
-    /// (`TextureLoader::waited`).
-    pub fn waited(&self, ctx: &Context, key: &K) -> Option<f64> {
-        self.loader.waited(ctx, key)
-    }
-
     /// The thumbnails stored in `ctx` under `salt`, made with `options` the first time; the loader and its store
     /// live under the same salt.
     pub fn in_context(ctx: &Context, salt: impl std::hash::Hash + std::fmt::Debug, options: ThumbnailOptions) -> Self {
@@ -420,12 +385,6 @@ impl<K: TextureKey> Thumbnails<K> {
                 true
             }
         }
-    }
-
-    /// Stops the queue of `Later` renders and waits up to `timeout` for the running ones to end
-    /// (`TextureLoader::shutdown`); returns whether they have. For an app about to exit the process.
-    pub fn shutdown(&self, timeout: Duration) -> bool {
-        self.loader.shutdown(timeout)
     }
 
     /// Freezes the shown pictures while `hold`: no render starts and no job is queued; `state` returns the current
@@ -616,23 +575,6 @@ impl<K: std::hash::Hash + PartialEq + Clone + Send + 'static> FakeThumbSource<K>
     pub fn failing(mut self, keys: impl IntoIterator<Item = K>) -> Self {
         self.failing.extend(keys);
         self
-    }
-
-    /// These keys have no picture.
-    #[must_use]
-    pub fn blank(mut self, keys: impl IntoIterator<Item = K>) -> Self {
-        self.blank.extend(keys);
-        self
-    }
-
-    /// Every key's revision.
-    pub fn set_revision(&mut self, revision: u64) {
-        self.revision = revision;
-    }
-
-    /// Moves every key's revision on by one.
-    pub fn bump(&mut self) {
-        self.revision += 1;
     }
 }
 

@@ -16,10 +16,6 @@ use craft_behavior::dock::{Column, DockEdge, Node, SplitSize};
 use craft_behavior::{Axis, Flow};
 use egui::{Rect, Vec2, pos2, vec2};
 
-/// How far each divider beside a group that a drop makes smaller can still travel both ways: the group keeps this
-/// much above its minimum, or the groups beyond it give the room.
-pub const DROP_MARGIN: f32 = 1.0;
-
 type DockWidthFn<'a, P> = dyn Fn(&[Column<P>]) -> f32 + 'a;
 
 /// What the maths asks of the app: each panel's limits, the width of a dock's columns and which panels have no
@@ -87,11 +83,6 @@ impl<P> GroupFrame<'_, P> {
             _ => None,
         }
     }
-
-    /// The leaf is a dock, which dock columns draw.
-    pub fn is_dock(&self) -> bool {
-        matches!(self.node, Node::Dock { .. })
-    }
 }
 
 /// The divider between the two children of a split that neither side owns.
@@ -156,11 +147,6 @@ pub fn drag_sizes<P>(
 /// How far the divider of the split at `path` can move: `(lo, hi)` with `lo <= 0 <= hi`.
 pub fn drag_range<P>(root: &Node<P>, rect: Rect, sizes: &DockSizes, rules: &FrameRules<'_, P>, path: &[bool]) -> (f32, f32) {
     Sizer { rules, sizes }.range((root, rect), path)
-}
-
-/// Whether every divider across `axis` along a side of the group at `group` can travel `DROP_MARGIN` both ways.
-pub fn frees<P>(root: &Node<P>, rect: Rect, sizes: &DockSizes, rules: &FrameRules<'_, P>, group: Rect, axis: Axis) -> bool {
-    Sizer { rules, sizes }.frees((root, rect), group, axis)
 }
 
 /// Writes `sizes` (from `drag_sizes`) into the splits of `root`.
@@ -589,33 +575,6 @@ impl<P> Sizer<'_, '_, P> {
             }
         }
         (-first_in.min(second_out), first_out.min(second_in))
-    }
-
-    /// Whether every divider of `root` across `axis` that runs along a side of the group drawn at `group` can travel
-    /// `DROP_MARGIN` both ways: a group at its minimum holds no divider still while the groups beyond it can give way.
-    fn frees(&self, root: (&Node<P>, Rect), group: Rect, axis: Axis) -> bool {
-        let edges = |rect: Rect| match axis {
-            Axis::X => (rect.left(), rect.right()),
-            _ => (rect.top(), rect.bottom()),
-        };
-        let (start, end) = edges(group);
-        let beside = |child: Rect, edge: f32, own: f32| child.contains(group.center()) && (edge - own).abs() < 0.5;
-        let mut nodes = vec![(root.0, root.1, Vec::new())];
-        while let Some((node, rect, path)) = nodes.pop() {
-            let (Node::Split { axis: split_axis, .. }, Some([a, b])) = (node, self.children(node, rect)) else { continue };
-            if *split_axis == axis && (beside(a.1, edges(a.1).1, end) || beside(b.1, edges(b.1).0, start)) {
-                let (lo, hi) = self.range(root, &path);
-                if -lo < DROP_MARGIN || hi < DROP_MARGIN {
-                    return false;
-                }
-            }
-            for (second, (child, rect)) in [(false, a), (true, b)] {
-                let mut path = path.clone();
-                path.push(second);
-                nodes.push((child, rect, path));
-            }
-        }
-        true
     }
 }
 

@@ -243,11 +243,6 @@ impl ParamKind {
         ParamKind::Point { default }
     }
 
-    /// A channel by index, shown by name.
-    pub fn channel(names: Vec<String>, default: usize) -> Self {
-        ParamKind::Channel { names, default }
-    }
-
     /// A text field.
     pub fn text(default: impl Into<String>) -> Self {
         ParamKind::Text { default: default.into() }
@@ -393,7 +388,6 @@ impl PartialEq for CustomRow {
 pub struct CustomContext {
     title: Label,
     request: Option<ColorRequest>,
-    canvas: Option<egui::Id>,
     eyedropper: Option<EyedropperRequest>,
     sampling: bool,
     action: Option<String>,
@@ -401,23 +395,8 @@ pub struct CustomContext {
 
 impl CustomContext {
     /// The context of a row labelled `title`.
-    pub(crate) fn new(title: Label, canvas: Option<egui::Id>) -> Self {
-        CustomContext { title, request: None, canvas, eyedropper: None, sampling: false, action: None }
-    }
-
-    /// Arms the host's eyedropper for the colour under `request.key`, as a colour row's dropper toggle does.
-    pub fn arm_eyedropper(&mut self, request: EyedropperRequest) {
-        self.eyedropper = Some(request);
-    }
-
-    /// Whether the row's dropper samples now: `true` while the row wants canvas presses to pick colours.
-    pub fn sampling(&mut self, on: bool) {
-        self.sampling = on;
-    }
-
-    /// The canvas the dialog's rows work on (`ParamDialog::canvas`), when it has one.
-    pub fn canvas(&self) -> Option<egui::Id> {
-        self.canvas
+    pub(crate) fn new(title: Label) -> Self {
+        CustomContext { title, request: None, eyedropper: None, sampling: false, action: None }
     }
 
     /// Asks the host for its colour picker, open at `color` (the colour the row shows) and titled with the row's label;
@@ -854,18 +833,6 @@ impl Param {
         param
     }
 
-    /// The unit of a [`Param::number_with_units`] row that is chosen when the form opens; an id the row does not have
-    /// leaves the first.
-    #[must_use]
-    pub fn default_unit(mut self, id: &str) -> Self {
-        if let Some(choices) = self.options.get_or_insert_default().units.as_mut()
-            && let Some(at) = choices.units.iter().position(|unit| unit.id == id)
-        {
-            choices.initial = at;
-        }
-        self
-    }
-
     /// The key a [`Param::number_with_units`] row stores its chosen unit's id under: `"{key}.unit"`.
     pub fn unit_key(&self) -> Option<&str> {
         self.options.as_deref()?.units.as_ref().filter(|units| !units.shared).map(|units| units.key.as_str())
@@ -968,32 +935,6 @@ impl Param {
     #[must_use]
     pub fn popup_slider(mut self) -> Self {
         self.options.get_or_insert_default().popup_slider = true;
-        self
-    }
-
-    /// A Random button after the field of a [`ParamKind::Int`] row (a seed): it sets a random value within the row's
-    /// bounds (an open side is `0` or `i32::MAX`); other kinds are unchanged.
-    #[must_use]
-    pub fn randomize(mut self) -> Self {
-        self.options.get_or_insert_default().randomize = true;
-        self
-    }
-
-    /// A pipette toggle after the colour control of a [`ParamKind::Color`] row. A press comes back as
-    /// `ParamRowsOutput::eyedropper`, and the host arms or disarms its own dropper from it; other kinds are
-    /// unchanged.
-    #[must_use]
-    pub fn eyedropper(mut self) -> Self {
-        self.options.get_or_insert_default().eyedropper = true;
-        self
-    }
-
-    /// Arms the [`eyedropper`](Param::eyedropper) toggle of a colour row when `armed` becomes true (it opens armed if
-    /// it starts true) and disarms it when it becomes false. Only one row is armed at a time. Rows without an
-    /// eyedropper are unchanged.
-    #[must_use]
-    pub fn armed(mut self, armed: bool) -> Self {
-        self.options.get_or_insert_default().eyedropper_armed = armed;
         self
     }
 
@@ -1113,14 +1054,6 @@ impl Param {
     #[must_use]
     pub fn multiline(mut self, lines: usize) -> Self {
         self.options.get_or_insert_default().lines = Some(lines);
-        self
-    }
-
-    /// Leaves the row out of the remembered values: a choice that refers to something in the document (a depth
-    /// channel, a menu of open documents) opens from its default every time.
-    #[must_use]
-    pub fn not_remembered(mut self) -> Self {
-        self.options.get_or_insert_default().not_remembered = true;
         self
     }
 
@@ -1378,11 +1311,6 @@ pub(crate) fn rounded(value: f64, places: Option<u32>) -> FieldValue {
             FieldValue::Number((value * scale).round() / scale)
         }
     }
-}
-
-/// An sRGB component in 0..=1 as a byte.
-pub fn encode(component: f32) -> u8 {
-    (component.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
 /// Writes `color` into the colour parameter `key` of `params`, or into a key no parameter has when a

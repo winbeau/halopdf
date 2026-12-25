@@ -2,13 +2,12 @@
 //! open state, and an optional trailing region for the app's controls. The body shows while the section is open.
 
 use super::group_box::SECTION_LEVEL;
-use super::stack::StackSlot;
 use super::title_row::{HeaderAction, HeaderStrength, MenuRows, TitleRow};
 use super::words::SectionWords;
 use crate::contract::overlay::Popup;
 use crate::contract::{
     Bind, BindMut, BodyCx, Collapse, Common, Component, Container, ContainerProps, Cx, DragBand, Gap, HeaderRegion, NoValue, Outcome, Pointer as _,
-    Props as _, REORDER_BAND, Role, SaveKey, Show as _, Sizing, WordSetCx as _, reorder,
+    Props as _, REORDER_BAND, Role, Show as _, Sizing, WordSetCx as _, reorder,
 };
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
@@ -114,27 +113,12 @@ impl<'a> Section<'a> {
         self
     }
 
-    /// Keeps the open state across runs in the slot `key`.
-    #[must_use]
-    pub fn remember(mut self, key: SaveKey) -> Self {
-        self.props = self.props.save(key);
-        self
-    }
-
     /// Whether dragging the header reorders the section among its siblings.
     #[must_use]
     pub fn reorder(mut self, on: bool) -> Self {
         let band = if on { DragBand::Reorder } else { DragBand::None };
         self.update_header(|header| header.band(band));
         self
-    }
-
-    /// The section is a member of a `SectionStack`: its header reorders it and it reports its place among the
-    /// stack's sections.
-    #[must_use]
-    pub fn in_stack(mut self, slot: StackSlot) -> Self {
-        self.props = self.props.position(slot.position());
-        self.reorder(true).id_salt(slot.salt())
     }
 
     /// Fills the trailing region of the header with the app's controls (a Segmented, a Select, an icon button, count

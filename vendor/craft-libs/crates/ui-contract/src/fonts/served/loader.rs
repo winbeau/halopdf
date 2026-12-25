@@ -71,10 +71,6 @@ pub(in crate::fonts) fn install(ctx: &Context, mut stack: Stack, fetcher: Arc<dy
     }
 }
 
-pub(in crate::fonts) fn loading(ctx: &Context) -> bool {
-    loader_of(ctx).is_some_and(|loader| !loader.lock().ui_pending.is_empty())
-}
-
 /// The context's fetched files and the stack they go into. Also the provider asked for characters
 /// no face has, which starts fetching the face that draws them.
 struct Loader {

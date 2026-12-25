@@ -1,4 +1,4 @@
-//! What `Slider`, `RangeSlider` and `ThumbRow` share: the scale that spreads a range over a track, the groove and fill,
+//! The track of `Slider`: the scale that spreads a range over a track, the groove and fill,
 //! marks, and the press resolver that says which thumb a press moves and how.
 
 use crate::contract::{PaintUi, Show};
@@ -7,9 +7,9 @@ use crate::runtime::env::Label;
 use crate::style::{StyleColor, StyleCx, SurfaceEdge, SurfaceKind, SurfaceStyle, TextLook, TrackLook, TypeRole, UiTokens};
 use craft_behavior::intent::{MoveMods, NavMove};
 use craft_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
-use craft_behavior::{Flow, PartKey, PartRef, PressPhase, PressState, ValueDrag, Wheel, wheel_step};
+use craft_behavior::{Flow, PartKey, PartRef, PressState, ValueDrag, Wheel, wheel_step};
 use craft_theme::{KnobShape, Rgba, Stateful, States};
-use egui::{CornerRadius, Pos2, Rangef, Rect, Stroke, Vec2};
+use egui::{CornerRadius, Pos2, Rangef, Rect, Vec2};
 use std::ops::{Range, RangeInclusive};
 
 /// The part a track face paints as: the groove across the middle of the control.
@@ -37,21 +37,6 @@ pub(crate) fn knob(cx: &StyleCx<'_>) -> Stateful<SurfaceStyle> {
     let colors = &cx.tokens.color;
     let disabled = knob.disabled(cx.color(colors.state.disabled_fill).egui(), cx.color(colors.line.divider).egui());
     Stateful::new(knob).off(States::new(knob, knob, knob, disabled))
-}
-
-/// A range slider's thumb: a flat handle in the text colour with a muted edge, all in the disabled text colour when
-/// disabled.
-pub(crate) fn handle(cx: &StyleCx<'_>) -> Stateful<SurfaceStyle> {
-    let text = &cx.tokens.color.text;
-    let width = cx.tokens.stroke.thin;
-    let face = |fill: Rgba, edge: Rgba| SurfaceStyle {
-        fill: cx.color(fill).egui(),
-        radius: UiTokens::corner(cx.tokens.shape.radius.sm),
-        edge: SurfaceEdge::Border(Stroke::new(width, cx.color(edge).egui())),
-        shadow: None,
-    };
-    let on = face(text.normal, text.muted);
-    Stateful::new(on).off(States::new(on, on, on, face(text.disabled, text.disabled)))
 }
 
 /// Paints `points`, a pointer thumb, in the face and edge colours of `face`.
@@ -446,16 +431,6 @@ pub(crate) enum Press {
 }
 
 impl Press {
-    /// The thumb the press moves with the pointer at `x`, from `origin`.
-    pub fn thumb(self, origin: f32, x: f32) -> Option<usize> {
-        match self {
-            Press::Grab(i) | Press::Jump(i) => Some(i),
-            Press::Either { first, .. } if x < origin => Some(first),
-            Press::Either { last, .. } if x > origin => Some(last),
-            Press::Either { .. } | Press::Span => None,
-        }
-    }
-
     /// The press moves a thumb by the pointer's travel instead of taking it to the pointer.
     pub fn grabs(self) -> bool {
         !matches!(self, Press::Jump(_))
@@ -535,16 +510,6 @@ pub(crate) fn grown(points: &[Pos2], out: f32) -> Vec<Pos2> {
     }
     let k = (radius + out) / radius;
     points.iter().map(|p| centre + (*p - centre) * k).collect()
-}
-
-/// Where the pointer was when the press began and where it is, once a drag has started.
-pub(crate) fn pointer(state: &PressState) -> Option<(Pos2, Pos2)> {
-    match state.phase {
-        PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. } | PressPhase::Release { start, pos, .. } => {
-            Some((start.origin, pos))
-        }
-        _ => None,
-    }
 }
 
 /// Which thumb a press at a point moves, for thumbs at given places along a track.

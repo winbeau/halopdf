@@ -47,11 +47,6 @@ impl PenSource {
         readings.current = sample;
     }
 
-    /// Sets whether the barrel button is down.
-    pub fn set_barrel(&self, down: bool) {
-        self.lock().barrel = down;
-    }
-
     /// Takes the readings queued since the last drain, in order, with the last reading of the drain before. A pen
     /// reports pressure 0 while it hovers and as it lifts (X11, macOS), which is no contact: a batch that also holds a
     /// contact reading drops its pressure-0 readings, so a stroke's last moves keep the pressure the pen left with and

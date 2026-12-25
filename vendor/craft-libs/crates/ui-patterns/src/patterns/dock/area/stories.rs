@@ -7,7 +7,7 @@ use crate::contract::{BodyCx, Props as _, Show as _, Tracked};
 use crate::display::Text;
 use crate::docking::{DockConfig, DockGrid, DockPanels, GroupAt, IconicMode, PanelSpec, PanelSpecs};
 use crate::menu::PanelRow;
-use crate::patterns::presets::{PresetPanelMenu, PresetView};
+use crate::runtime::env::Label;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
 use craft_behavior::dock::{Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace};
 use craft_behavior::{Axis, IconId, Proposal};
@@ -83,7 +83,11 @@ impl DockPanels<usize> for Demo {
     }
 
     fn panel_rows(&mut self, panel: &usize) -> Vec<PanelRow> {
-        if self.host_rows && *panel == SWATCHES { PresetPanelMenu::<usize>::new(PresetView::Grid).new_group(true).rows() } else { Vec::new() }
+        if self.host_rows && *panel == SWATCHES {
+            vec![PanelRow::Submenu(Label::from("View"), vec![PanelRow::Separator]), PanelRow::Separator]
+        } else {
+            Vec::new()
+        }
     }
 
     fn group_view(&mut self, panels: &[usize], _: usize, ui: &mut Ui, at: GroupAt, _: &mut BodyCx<'_>) -> Option<f32> {

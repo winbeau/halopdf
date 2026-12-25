@@ -584,16 +584,6 @@ impl<T: Copy> PressMachine<T> {
         self.open.map(|open| open.target)
     }
 
-    /// The button of the open press.
-    pub fn button(&self) -> Option<PointerButton> {
-        self.open.map(|open| open.start.button)
-    }
-
-    /// Whether a drag holds the pointer.
-    pub fn dragging(&self) -> bool {
-        self.open.is_some_and(|open| open.dragging)
-    }
-
     /// Whether the button went up and the release waits for a later pass, which the caller must ask for: no input may
     /// come to start it.
     pub fn release_held(&self) -> bool {

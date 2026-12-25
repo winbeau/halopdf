@@ -31,12 +31,6 @@ pub struct SizeSetFile {
     raw: Map<String, Value>,
 }
 
-/// A size set file for `set`, as if parsed from the file [`write_sizes`] produces.
-pub fn sizes_to_file(set: &SizeSet) -> Result<SizeSetFile, FormatErrors> {
-    set.validate()?;
-    Ok(SizeSetFile { set: set.clone(), raw: Map::new() })
-}
-
 fn err(path: &[String], kind: ErrorKind) -> FormatError {
     FormatError { path: path.to_vec(), kind }
 }

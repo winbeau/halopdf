@@ -288,13 +288,6 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + MemoProps + 'static> PresetBrowser
         self.actions = labels.into_iter().collect();
         self
     }
-
-    /// Rows added to the context menu after the standard ones; running one reports `PresetEvent::Menu` with the
-    /// entry's value.
-    pub fn extra_items(mut self, items: impl IntoIterator<Item = Entry<String>>) -> Self {
-        self.extra_items = items.into_iter().collect();
-        self
-    }
 }
 
 /// The rows the browser shows, as a display order over `rows`, then `actions` action rows.
@@ -533,13 +526,6 @@ fn commit<K: Clone + Eq + Hash + Send + Sync + 'static>(cx: &mut BodyCx<'_>, sta
 }
 
 impl<K: Clone + Eq + Hash + Send + Sync + MemoProps + 'static> PresetBrowser<'_, K> {
-    /// Asks the browser with the id `browser` (the one given to `browser_id`, or the `scope_id` of the `Ui`
-    /// it is shown in) to start renaming the row `key` at its next pass, as the row menu's Rename does. A key the
-    /// browser lacks or may not rename is ignored; the request is taken once.
-    pub fn request_rename(ctx: &egui::Context, browser: Id, key: &K) {
-        request_rename(ctx, rows_id(browser), &BrowserKey::Preset(key.clone()));
-    }
-
     /// Shows the browser across the available width and reports what the user did, in order.
     pub fn show(self, ui: &mut Ui) -> PresetOutput<K> {
         let PresetBrowser {

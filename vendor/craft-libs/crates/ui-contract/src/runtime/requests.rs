@@ -76,13 +76,6 @@ pub struct PathFilter {
     pub extensions: Vec<String>,
 }
 
-impl PathFilter {
-    /// A filter named `name` for `extensions`.
-    pub fn new(name: impl Into<String>, extensions: &[&str]) -> Self {
-        Self { name: name.into(), extensions: extensions.iter().map(|e| (*e).to_owned()).collect() }
-    }
-}
-
 /// A pressed Browse button: the host opens its file dialog for `kind` and writes the answer into `key` as a
 /// `FieldValue::Text`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -102,11 +95,6 @@ impl PathRequest {
     /// A request for the path of `key`.
     pub fn new(key: impl Into<String>, kind: PathKind) -> Self {
         Self { key: key.into(), kind, file_name: None, filters: Vec::new() }
-    }
-
-    /// A request for a file to write under `key`, suggesting `file_name` and offering `filters`.
-    pub fn save(key: impl Into<String>, file_name: impl Into<String>, filters: impl IntoIterator<Item = PathFilter>) -> Self {
-        Self { key: key.into(), kind: PathKind::SaveFile, file_name: Some(file_name.into()), filters: filters.into_iter().collect() }
     }
 }
 

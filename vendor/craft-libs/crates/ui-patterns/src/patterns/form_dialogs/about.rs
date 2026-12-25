@@ -6,7 +6,7 @@ mod credits;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use contributors::{CommitShare, ContributorSort, NameMode};
+pub use contributors::{ContributorSort, NameMode};
 pub use credits::{AboutImage, AboutInfo, AboutLink, Contributor, Credits, ModelCredit};
 
 use crate::buttons::{Button, IconButton, Link};

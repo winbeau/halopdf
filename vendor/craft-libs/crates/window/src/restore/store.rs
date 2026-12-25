@@ -78,14 +78,6 @@ pub struct Store {
 
 impl Store {
     #[cfg(not(target_arch = "wasm32"))]
-    /// The store for `app_id` in the folder `craft_settings` picks for its `config.toml`, with
-    /// the suite's default portable marker. In an isolated or in-memory configuration
-    /// (`<APP>_CONFIG_DIR` empty) nothing is read or written.
-    pub fn open(app_id: &str) -> Self {
-        Self::open_with(app_id, &Portable::DEFAULT, &Location::Auto, &Probe::default())
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     /// [`open`](Self::open) with the app's own portable names, location override and probe: the
     /// same arguments its `craft_settings` options use.
     pub fn open_with(app_id: &str, portable: &Portable, location: &Location, probe: &Probe) -> Self {
@@ -106,11 +98,6 @@ impl Store {
     /// A store that reads and writes nothing: tests, agents, the web.
     pub fn in_memory() -> Self {
         Self { path: None, windows: BTreeMap::new(), extra: Map::new(), read_only: None, generation: 0, saved: 0, moved_aside: None }
-    }
-
-    /// The file this store writes, if it has one.
-    pub fn path(&self) -> Option<&Path> {
-        self.path.as_deref()
     }
 
     /// Where a damaged file was moved to while opening, if one was.
@@ -147,18 +134,6 @@ impl Store {
             self.windows.insert(key.to_owned(), merged);
             self.generation += 1;
         }
-    }
-
-    /// Forgets `key`.
-    pub fn remove(&mut self, key: &str) {
-        if self.windows.remove(key).is_some() {
-            self.generation += 1;
-        }
-    }
-
-    /// The keys with an entry, in order.
-    pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.windows.keys().map(String::as_str)
     }
 
     /// Whether something changed since the last successful write.

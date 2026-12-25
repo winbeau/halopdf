@@ -397,11 +397,6 @@ pub enum InterfaceFont {
     System,
 }
 
-impl InterfaceFont {
-    /// Every choice, default first.
-    pub const ALL: [InterfaceFont; 2] = [InterfaceFont::Suite, InterfaceFont::System];
-}
-
 /// The user's appearance choices, after "System" has been replaced by what the OS reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Appearance {

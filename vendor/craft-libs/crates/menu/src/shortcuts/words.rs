@@ -37,7 +37,6 @@ craft_ui::words! {
         // Table and detail pane.
         command: "keyboardShortcuts.command" = "Command";
         commands: "keyboardShortcuts.commands" = "Commands";
-        detail_pane_size: "keyboardShortcuts.detailPaneSize" = "Detail pane size";
         select_a_command_to_see: "keyboardShortcuts.selectACommandToSee" = "Select a command to see its shortcuts";
         select_a_command_to_see_and: "keyboardShortcuts.selectACommandToSeeAnd" = "Select a command to see and change its shortcuts";
         shortcut: "keyboardShortcuts.shortcut" = "Shortcut";
@@ -155,60 +154,19 @@ craft_ui::words! {
         this_is_not_a_craft_keymap: "keyboardShortcuts.thisIsNotACraftKeymap" = "This is not a craft-keymap file";
         this_file_is_from_a_newer: template "keyboardShortcuts.thisFileIsFromANewer" = "This file is from a newer version (format {n})";
         the_file_is_too_large: "keyboardShortcuts.theFileIsTooLarge" = "The file is too large";
-        // Import review.
-        import_set: template "keyboardShortcuts.importSet" = "Import “{set}”";
         set_name: "keyboardShortcuts.setName" = "Set name:";
         import: "keyboardShortcuts.import" = "Import";
-        cancel_import: "keyboardShortcuts.cancelImport" = "Cancel Import";
-        line_n: template "keyboardShortcuts.lineN" = "line {n}";
-        will_change: "keyboardShortcuts.willChange" = "Will change";
-        not_matched: "keyboardShortcuts.notMatched" = "Not matched";
-        unreadable: "keyboardShortcuts.unreadable" = "Unreadable";
-        approximated: "keyboardShortcuts.approximated" = "Approximated";
-        title_n: template "keyboardShortcuts.titleN" = "{title} ({n})";
-        suggestions_n: template "keyboardShortcuts.suggestionsN" = "Suggestions ({n})";
-        numeric_keypad_key_read_as_main: "keyboardShortcuts.numericKeypadKeyReadAsMain" = "numeric keypad key read as main key";
-        matched_without_change: "keyboardShortcuts.matchedWithoutChange" = "Matched without change";
-        command_for_item: template "keyboardShortcuts.commandForItem" = "Command for {item}";
-        choose_a_command_more: "keyboardShortcuts.chooseACommandMore" = "Choose a command…";
-        no_command_has_this_name: "keyboardShortcuts.noCommandHasThisName" = "no command has this name";
-        more_than_one_command_fits: "keyboardShortcuts.moreThanOneCommandFits" = "more than one command fits";
-        in_a_context_that_is_not: "keyboardShortcuts.inAContextThatIsNot" = "in a context that is not imported";
-        only_a_command_of_the_other: "keyboardShortcuts.onlyACommandOfTheOther" = "only a command of the other kind fits (tool or menu command)";
         empty_shortcut: "keyboardShortcuts.emptyShortcut" = "empty shortcut";
         the_shortcut_is_too_long: "keyboardShortcuts.theShortcutIsTooLong" = "the shortcut is too long";
         unknown_key_key: template "keyboardShortcuts.unknownKeyKey" = "unknown key {key}";
-        unsupported_modifier_key: template "keyboardShortcuts.unsupportedModifierKey" = "unsupported modifier {key}";
-        label_keeps_its_shortcuts_matched_by: template "keyboardShortcuts.labelKeepsItsShortcutsMatchedBy" = "{label} keeps its shortcuts (matched by a panel menu name)";
-        import_as_new_set: "keyboardShortcuts.importAsNewSet" = "Import as New Set";
-        imported: "keyboardShortcuts.imported" = "Imported";
-        imported_as_set: template "keyboardShortcuts.importedAsSet" = "Imported as “{set}”";
         skipped: "keyboardShortcuts.skipped" = "Skipped";
-        taken_from_other_commands: "keyboardShortcuts.takenFromOtherCommands" = "Taken from other commands";
-        not_changed: "keyboardShortcuts.notChanged" = "Not changed";
-        taken_by_label: template "keyboardShortcuts.takenByLabel" = "taken by {label}";
-        taken_by_a_later_entry: "keyboardShortcuts.takenByALaterEntry" = "taken by a later entry";
-        reserved_by_the_system: "keyboardShortcuts.reservedByTheSystem" = "reserved by the system";
-        the_scope_is_unknown: "keyboardShortcuts.theScopeIsUnknown" = "the scope is unknown";
-        the_sets_shortcuts_could_not_be: "keyboardShortcuts.theSetsShortcutsCouldNotBe" = "the set's shortcuts could not be added";
-        the_shortcuts_could_not_be_removed: "keyboardShortcuts.theShortcutsCouldNotBeRemoved" = "the shortcuts could not be removed";
-        copy_report: "keyboardShortcuts.copyReport" = "Copy Report";
         done: "keyboardShortcuts.done" = "Done";
-        // Why a `.kys` file is refused (`KysError`), and the tooltip of a saved text that is not a shortcut.
-        the_file_is_larger_than_a: "keyboardShortcuts.theFileIsLargerThanA" = "The file is larger than a keyboard shortcut set can be.";
-        the_file_is_not_a_photoshop: template "keyboardShortcuts.theFileIsNotAPhotoshop" = "The file is not a Photoshop keyboard shortcut set: {message}";
+        // The tooltip of a saved text that is not a shortcut.
         this_saved_text_is_not_a: "keyboardShortcuts.thisSavedTextIsNotA" = "This saved text is not a shortcut and is not used.";
         count_clashes: count "shortcuts.clashes" = "{n} shortcut is assigned more than once" | "{n} shortcuts are assigned more than once";
         count_other_scope: count "shortcuts.otherScope" = "{n} shortcut also works in another scope" | "{n} shortcuts also work in another scope";
         count_unusable: count "shortcuts.unusable" = "{n} saved shortcut could not be used" | "{n} saved shortcuts could not be used";
         count_ignored: count "shortcuts.ignored" = "{n} entry was ignored: too many commands" | "{n} entries were ignored: too many commands";
-        count_will_change: count "shortcuts.willChange" = "{n} command will change" | "{n} commands will change";
-        count_not_matched: count "shortcuts.notMatched" = "{n} item not matched" | "{n} items not matched";
-        count_without_shortcut: count "shortcuts.withoutShortcut" = "{n} item without a shortcut" | "{n} items without a shortcut";
-        count_unreadable: count "shortcuts.unreadable" = "{n} item could not be read" | "{n} items could not be read";
-        count_approximate: count "shortcuts.approximate" = "{n} key read approximately" | "{n} keys read approximately";
-        count_cut: count "shortcuts.cut" = "{n} entry cut at a limit" | "{n} entries cut at a limit";
-        count_changed: count "shortcuts.changed" = "{n} command changed" | "{n} commands changed";
     }
 }
 
@@ -217,7 +175,6 @@ use std::sync::Arc;
 
 use craft_host::Host;
 use craft_i18n::Folder;
-use craft_keymap::import::kys::KysError;
 use craft_keymap::{CommandDef, Key, Platform, Trigger};
 use craft_ui::display::{ChordWrite, DisplayWords, Kbd};
 use craft_ui::runtime::env::Env;
@@ -299,15 +256,6 @@ pub(crate) fn around_chord(rtl: bool, s: &str, chord: &str) -> String {
     let (before, rest) = s.split_at(i);
     let after = &rest[chord.len()..];
     if rtl { format!("{after}{chord}{before}") } else { format!("{before}{chord}{after}") }
-}
-
-/// The sentence for a refused `.kys` file.
-pub fn kys_error_text(e: &KysError, w: &ShortcutWords) -> String {
-    match e {
-        KysError::TooLarge => w.the_file_is_larger_than_a.as_str().to_owned(),
-        KysError::NotASet(message) => w.the_file_is_not_a_photoshop.fill(&[("message", message.as_str())]),
-        other => other.to_string(),
-    }
 }
 
 impl Say {

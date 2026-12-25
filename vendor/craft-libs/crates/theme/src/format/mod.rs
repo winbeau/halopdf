@@ -24,7 +24,7 @@ pub fn parse_app_sizes(bytes: &[u8]) -> Result<crate::AppSizes, FormatErrors> {
     app_sizes::parse(bytes)
 }
 pub use app_sizes::write_app_sizes;
-pub use sizes::{SIZES_SCHEMA, SIZES_SCHEMA_VERSION, SizeSetFile, parse_sizes, sizes_to_file, write_sizes};
+pub use sizes::{parse_sizes, write_sizes};
 pub use write::write;
 
 /// The `schema` value of a theme file.
@@ -55,13 +55,6 @@ pub struct ThemeFile {
     /// The theme. [`fn@write`] refuses one that [`ThemeDef::validate`] rejects.
     pub theme: ThemeDef,
     raw: Map<String, Value>,
-}
-
-/// A theme file for `theme`, as if it had been parsed from the file [`fn@write`] produces. Fails
-/// when [`ThemeDef::validate`] does.
-pub fn to_file(theme: &ThemeDef) -> Result<ThemeFile, FormatErrors> {
-    theme.validate()?;
-    Ok(ThemeFile { theme: theme.clone(), raw: Map::new() })
 }
 
 /// What is wrong at one place in a file.
@@ -203,24 +196,6 @@ impl std::error::Error for FormatError {}
 /// alone; field errors are all reported together.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FormatErrors(pub Vec<FormatError>);
-
-impl FormatErrors {
-    /// The error that stopped parsing before any field was read, if any: the reason the file was not read at all.
-    pub fn file_level(&self) -> Option<&ErrorKind> {
-        let stops = |k: &ErrorKind| {
-            matches!(
-                k,
-                ErrorKind::TooLarge { .. }
-                    | ErrorKind::Json(_)
-                    | ErrorKind::NotObject
-                    | ErrorKind::OtherSchema { .. }
-                    | ErrorKind::TooNew { .. }
-                    | ErrorKind::BadSchemaVersion
-            )
-        };
-        self.0.iter().map(|e| &e.kind).find(|k| stops(k))
-    }
-}
 
 impl fmt::Display for FormatErrors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

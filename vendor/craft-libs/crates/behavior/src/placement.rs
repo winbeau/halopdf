@@ -114,18 +114,6 @@ impl Defaults {
         Self { size, min, screen_room: SCREEN_ROOM, restore_fullscreen: false, no_position: false }
     }
 
-    /// Set the room a monitor loses to the taskbar, Dock or menu bar.
-    pub fn with_screen_room(mut self, room: [f32; 2]) -> Self {
-        self.screen_room = room;
-        self
-    }
-
-    /// Set whether full screen is restored.
-    pub fn with_restore_fullscreen(mut self, on: bool) -> Self {
-        self.restore_fullscreen = on;
-        self
-    }
-
     /// Set whether the platform hides window positions.
     pub fn with_no_position(mut self, on: bool) -> Self {
         self.no_position = on;

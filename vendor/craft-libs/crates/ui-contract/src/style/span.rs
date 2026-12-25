@@ -79,12 +79,6 @@ impl<'a> Span<'a> {
         self
     }
 
-    /// A shortcut hint.
-    pub fn shortcut(mut self) -> Self {
-        self.shortcut = true;
-        self
-    }
-
     /// A match highlight.
     pub fn highlight(mut self) -> Self {
         self.highlight = true;

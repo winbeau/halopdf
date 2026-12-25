@@ -7,8 +7,6 @@ use crate::runtime::egui::areas::{self, Forward};
 use crate::runtime::egui::{fixture, response};
 use crate::runtime::env::ArenaId;
 use crate::runtime::memory::sub;
-use crate::runtime::pointer;
-use craft_behavior::focus::{PressFocus, classify_press};
 use craft_behavior::{CanvasTransform, Cursor, CursorIcon, CursorPriority, HitLevel, HitPriority, PartKey, PressPhase, PressState, Sense};
 use egui::emath::TSTransform;
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
@@ -41,24 +39,6 @@ impl ProbePart {
     /// Send a passed drag to the arena root.
     pub fn drag_to_root(mut self) -> Self {
         self.drag_to_root = true;
-        self
-    }
-
-    /// The part sits above the body members.
-    pub fn over(mut self) -> Self {
-        self.over = true;
-        self
-    }
-
-    /// The cursor the part asks for while hovered.
-    pub fn cursor(mut self, icon: CursorIcon) -> Self {
-        self.cursor = Some(icon);
-        self
-    }
-
-    /// One of a repeated part.
-    pub fn at(mut self, index: u64) -> Self {
-        self.index = Some(index);
         self
     }
 
@@ -161,18 +141,6 @@ impl ProbeRoot {
     /// Adds an allocating egui widget of `size` over the body, as app code may.
     pub fn blocker(mut self, size: Vec2) -> Self {
         self.blocker = Some(size);
-        self
-    }
-
-    /// A cursor the root requests while the pointer is over it, as a tool does.
-    pub fn requests(mut self, cursor: impl Into<Cursor>, priority: CursorPriority) -> Self {
-        self.cursor = Some((cursor.into(), priority));
-        self
-    }
-
-    /// Turns the root disabled.
-    pub fn disabled(mut self) -> Self {
-        self.enabled = false;
         self
     }
 
@@ -393,17 +361,4 @@ fn show_root(ui: &mut Ui, ctx: &Context, root: &ProbeRoot) -> RootReport {
 /// The widget id egui's hit test chose as the click target at the latest pointer position.
 pub fn egui_click_target(ctx: &Context) -> Option<Id> {
     fixture::click_target(ctx)
-}
-
-/// How the focus service classifies a press at `at`, from last pass's shape record and egui's hit test at the
-/// latest pointer position, so the pointer must have moved to `at` in a frame before; `None` when no shape under it
-/// takes it.
-pub fn press_focus(ctx: &Context, at: Pos2) -> Option<PressFocus> {
-    let (click, drag) = crate::runtime::egui::input::hit_targets(ctx);
-    pointer::press_winner(ctx, at, pointer::PressTargets { click, drag }).map(|(winner, _)| classify_press(Some(winner.sense)))
-}
-
-/// Shows an egui area of `size` over everything else, as a popup does.
-pub fn cover(ctx: &Context, size: Vec2) {
-    areas::show_cover(ctx, "probe_cover", |ui| fixture::allocate_blocker(ui, size));
 }

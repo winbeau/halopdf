@@ -2,12 +2,10 @@
 
 use emath::{Pos2, Vec2};
 
-mod history;
 mod units;
 mod view;
 pub mod zoom;
 
-pub use history::{ViewHistory, ViewPlace};
 pub use units::{RulerUnits, Ticks};
 pub use view::{CanvasView, resize_cursor};
 pub use zoom::ZoomLadder;

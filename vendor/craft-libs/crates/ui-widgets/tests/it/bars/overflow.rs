@@ -3,9 +3,8 @@
 //! hides is not drawn, and a settled bar replays it so; a button label elides no further than its readable least.
 
 use craft_behavior::IconId;
-use craft_behavior::geometry::Constraint;
 use craft_i18n::Direction;
-use craft_ui::bars::{Bar, BarItem, BarItems, BarKind, ConstraintFields, ItemDisplay};
+use craft_ui::bars::{Bar, BarItem, BarItems, BarKind, ItemDisplay};
 use craft_ui::buttons::{Button, IconButton};
 use craft_ui::choice::Checkbox;
 use craft_ui::contract::{Bind, Entry, MemoProps, MemoView, Props as _, Show as _, ShowContainer as _, Sizing};
@@ -17,6 +16,7 @@ use craft_ui::runtime::commands::EditCommands;
 use craft_ui::testing::layout::in_region;
 use craft_ui::testing::pointer;
 use craft_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, trial};
+use craft_ui::text::NumberField;
 use craft_ui::value_drag::Slider;
 use egui::{Pos2, Rect, Shape, Ui, Vec2};
 use std::cell::Cell;
@@ -29,9 +29,12 @@ const NAMES: &[&str] = &["Style", "Width", "Height", "Undo"];
 /// An options bar with the Style, Width and Height cells, a rule and a text item strip, in `direction`.
 fn options_bar(direction: Direction) -> Fixture {
     let mut fixture = Fixture::new(|ui| {
-        let mut constraint = Constraint::Free;
+        let styles = [Entry::new(0u8, "Normal"), Entry::new(1, "Fixed Ratio")];
         Bar::new("Options", BarKind::Options).show(ui, |ui, _| {
-            ConstraintFields::new(Bind::bound(&mut constraint)).show(ui);
+            Field::new("Style").show(ui, |ui, _| Select::new("Style", Bind::given(0u8), &styles).show(ui));
+            for name in ["Width", "Height"] {
+                Field::new(name).show(ui, |ui, _| NumberField::new(name, Bind::given(Some(10.0))).show(ui));
+            }
             Divider::vertical().show(ui);
             let items = [EditCommands::Undo, EditCommands::Redo].map(|command| BarItem::new(command).display(ItemDisplay::Text));
             BarItems::new(items.to_vec()).label("Edit").show(ui);

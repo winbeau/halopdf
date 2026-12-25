@@ -130,11 +130,6 @@ impl CaptionPlan {
         &self.left
     }
 
-    /// The buttons at the right end, left to right.
-    pub fn right(&self) -> &[Caption] {
-        &self.right
-    }
-
     /// The width the buttons of the left end take, edge gap included.
     pub fn left_width(&self) -> f32 {
         Self::side_width(self.family, &self.left)

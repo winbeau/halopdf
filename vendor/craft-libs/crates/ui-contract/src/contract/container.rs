@@ -12,7 +12,6 @@ use crate::runtime::windows::WindowSpec;
 use crate::style::{GlyphRole, SurfaceKind};
 use craft_behavior::{CanvasTransform, Roving};
 use craft_theme::ControlSize;
-use craft_theme::variant::Tone;
 use egui::Rect;
 
 pub use crate::runtime::env::{InBar, PaneEdge, ThemeScope};
@@ -363,13 +362,6 @@ impl HeaderRegion {
         self
     }
 
-    /// A band behind the header in `tone`'s tinted fill (a slicer's caption band); the header's title row takes the
-    /// tone's ink for that fill (`TitleRow::tone`).
-    pub const fn tint(mut self, tone: Tone) -> Self {
-        self.fill = Some(BandFill::Tone(tone));
-        self
-    }
-
     /// The space between a stacked header and the body.
     pub const fn gap(mut self, gap: Gap) -> Self {
         self.gap = Some(gap);
@@ -667,23 +659,6 @@ impl Scroll {
         Scroll::on(ScrollAxes::Horizontal)
     }
 
-    /// Scrolls along both axes.
-    pub const fn both() -> Scroll {
-        Scroll::on(ScrollAxes::Both)
-    }
-
-    /// Stays at the end when the content grows.
-    pub const fn anchored_end(mut self) -> Scroll {
-        self.anchor = ScrollAnchor::End;
-        self
-    }
-
-    /// The distance of one wheel notch.
-    pub const fn notch(mut self, notch: Notch) -> Scroll {
-        self.notch = notch;
-        self
-    }
-
     /// Whether the x axis scrolls.
     pub const fn horizontal_on(&self) -> bool {
         matches!(self.axes, ScrollAxes::Horizontal | ScrollAxes::Both)
@@ -714,12 +689,6 @@ impl Collapse {
     /// Whether the body starts open.
     pub const fn initially_open(mut self, on: bool) -> Self {
         self.initially_open = on;
-        self
-    }
-
-    /// Whether opening and closing animate.
-    pub const fn animated(mut self, on: bool) -> Self {
-        self.animated = on;
         self
     }
 }
@@ -1141,12 +1110,6 @@ impl ContainerProps {
     /// Makes the container an arena root.
     pub const fn arena(mut self, on: bool) -> Self {
         self.arena = on;
-        self
-    }
-
-    /// Makes the container its body's scroll owner with a view of its own (`ContainerProps::scroll_owner`).
-    pub const fn scroll_owner(mut self, on: bool) -> Self {
-        self.scroll_owner = on;
         self
     }
 

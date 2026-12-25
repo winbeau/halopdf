@@ -40,13 +40,9 @@ pub mod document;
 pub mod error;
 pub mod files;
 pub mod migrate;
-mod names;
-pub mod presets;
 pub mod remember;
 
 pub mod paths;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod profiles;
 pub mod recovery;
 pub mod store;
 #[cfg(all(feature = "testing", not(target_arch = "wasm32")))]
@@ -66,7 +62,6 @@ pub use files::SettingsFiles;
 pub use migrate::LegacyFile;
 pub use paths::{Location, Portable, Probe, Resolved, Rule};
 #[cfg(not(target_arch = "wasm32"))]
-pub use profiles::{ProfileError, Profiles};
 pub use remember::{Remembered, RememberedSection};
 pub use store::{OpenOptions, SettingsStore, SharedSettings};
 pub use toml_edit::DocumentMut;

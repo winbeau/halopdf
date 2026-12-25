@@ -76,20 +76,6 @@ impl ViewTarget {
         self
     }
 
-    /// The screen resolution Print Size shows the document at.
-    #[must_use]
-    pub fn screen_ppi(mut self, screen_ppi: f64) -> Self {
-        self.screen_ppi = screen_ppi;
-        self
-    }
-
-    /// The highest device zoom Fit on Screen reaches.
-    #[must_use]
-    pub fn fit_ceiling(mut self, device: f64) -> Self {
-        self.fit_ceiling = device;
-        self
-    }
-
     /// Print Size's device zoom: the screen resolution over the document's.
     fn print_zoom(&self) -> Option<f64> {
         self.ppi.filter(|ppi| ppi.is_finite() && *ppi > 0.0).map(|ppi| self.screen_ppi / ppi).filter(|zoom| zoom.is_finite() && *zoom > 0.0)
@@ -291,12 +277,6 @@ impl HandTool {
     pub(super) fn lent(mut self) -> Self {
         self.lent = true;
         self
-    }
-
-    /// Ends a glide: the app's clamp of the view the tool set (Overscroll off) moved it, so the view hit a scroll
-    /// limit.
-    pub fn stop_glide(&mut self) {
-        self.flick.stop();
     }
 
     /// Whether a flick glides on.

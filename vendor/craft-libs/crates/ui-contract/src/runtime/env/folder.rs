@@ -31,11 +31,6 @@ impl Env {
     pub fn folder(&self) -> Folder {
         self.language_folder()
     }
-
-    /// Orders text in the scope's language, with runs of digits by value (`Layer 2` before `Layer 10`).
-    pub fn collator(&self) -> Arc<Collator> {
-        self.language_collator()
-    }
 }
 
 impl EnvView<'_> {

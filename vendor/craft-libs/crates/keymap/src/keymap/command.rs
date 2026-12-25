@@ -149,12 +149,6 @@ impl CommandDef {
         self
     }
 
-    /// Adds a path only import matching reads ([`CommandDef::import_paths`]).
-    pub fn with_import_path(mut self, path: Vec<String>) -> CommandDef {
-        self.import_paths.push(path);
-        self
-    }
-
     /// Adds an alias.
     pub fn with_alias(mut self, alias: impl Into<String>) -> CommandDef {
         self.aliases.push(alias.into());

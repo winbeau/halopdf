@@ -2,8 +2,8 @@
 
 use craft_behavior::Axis;
 use craft_behavior::dock::{
-    Action, Column, DockEdge, DockError, DockPlacement, DockSide, Floating, Group, Layout, NamedWorkspace, Node, PanelPlace, PanelState, Permissions,
-    SplitSize, Target, Workspace, WorkspaceChrome, WorkspaceKeeps, WorkspaceSet, node_at,
+    Action, Column, DockEdge, DockError, DockPlacement, DockSide, Floating, Group, Layout, Node, PanelPlace, PanelState, Permissions, SplitSize,
+    Target, Workspace, node_at,
 };
 use emath::{Rect, pos2, vec2};
 
@@ -101,73 +101,6 @@ fn reconcile_drops_unknown_panels_and_places_missing_registered_ones() {
     let mut broken = Workspace::new(layout);
     broken.reconcile(registered, allow, &default);
     assert_eq!(broken.layout(), default.layout());
-}
-
-#[test]
-fn a_workspace_set_with_a_floating_group_round_trips_through_json() {
-    let layout = Layout::new(Some(Node::tabs(vec![1u32, 2], 0)), vec![Floating::single(5, vec![3u32], 0, rect(1.0, 2.0, 300.0, 200.0))]);
-    let mut set = WorkspaceSet::new(vec![NamedWorkspace::new("essentials", "Essentials", Workspace::default())]);
-    set.save("Mine", Workspace::new(layout), WorkspaceChrome::default(), WorkspaceKeeps::new(false, true, true)).unwrap();
-    let saved = serde_json::to_string(&set).unwrap();
-    let mut loaded: WorkspaceSet<u32> = serde_json::from_str(&saved).unwrap();
-    assert!(loaded.builtin.is_empty(), "built-ins are code, not stored");
-    loaded.builtin = set.builtin.clone();
-    assert_eq!(loaded, set);
-    assert!(loaded.saved[0].keeps.toolbar && loaded.saved[0].keeps.menus, "the captures are stored with the workspace");
-
-    let older = saved.replace(",\"keeps_toolbar\":true", "");
-    assert_ne!(older, saved, "the file names keeps_toolbar");
-    let older: WorkspaceSet<u32> = serde_json::from_str(&older).unwrap();
-    assert_eq!(older.saved[0].keeps, WorkspaceKeeps::new(false, true, false), "a file from before the toolbar box loads with it off");
-}
-
-/// A workspace whose layout has a bottom frame (Motion's Timeline) shows it when selected and drops it when another
-/// workspace is selected; the host sees the switch in the live layout.
-#[test]
-fn a_workspace_with_a_bottom_pane_opens_and_closes_it_on_switch() {
-    const TIMELINE: u32 = 9;
-    let photography = Workspace::new(Layout::new(Some(tabs(&[1, 2], 0)), Vec::new()));
-    let motion =
-        Workspace::new(Layout::new(Some(Node::split(Axis::Y, SplitSize::FixedSecond(200.0), tabs(&[1, 2], 0), tabs(&[TIMELINE], 0))), Vec::new()));
-    let mut set = WorkspaceSet::new(vec![
-        NamedWorkspace::new("photography", "Photography", photography.clone()),
-        NamedWorkspace::new("motion", "Motion", motion),
-    ]);
-    let mut live = photography;
-    set.select("motion", &mut live).unwrap();
-    let bottom = live.layout().place(&TIMELINE).unwrap();
-    assert_eq!(bottom, PanelPlace::Node(vec![true]), "the Timeline is the second (bottom) frame of the split");
-    set.select("photography", &mut live).unwrap();
-    assert!(!live.layout().contains(&TIMELINE), "leaving Motion closes the Timeline");
-    set.select("motion", &mut live).unwrap();
-    assert!(live.layout().contains(&TIMELINE), "coming back opens it again");
-}
-
-/// Switching and resetting replace the live workspace and move it to a new generation; edits and selecting the shown
-/// workspace keep it, and the generation is neither saved nor compared.
-#[test]
-fn only_a_replacement_changes_the_live_generation() {
-    let essentials = Workspace::new(Layout::new(Some(tabs(&[1, 2], 0)), Vec::new()));
-    let painting = Workspace::new(Layout::new(Some(tabs(&[3], 0)), Vec::new()));
-    let mut set = WorkspaceSet::new(vec![
-        NamedWorkspace::new("essentials", "Essentials", essentials.clone()),
-        NamedWorkspace::new("painting", "Painting", painting),
-    ]);
-    let mut live = essentials.clone();
-    let start = live.generation();
-    live.apply(Action::activate(2), false, allow).unwrap();
-    live.set_visible(1, false, None, false, allow).unwrap();
-    set.select("essentials", &mut live).unwrap();
-    assert_eq!(live.generation(), start, "edits and selecting the shown workspace keep the generation");
-    set.select("painting", &mut live).unwrap();
-    let switched = live.generation();
-    assert!(switched != start && live.layout().contains(&3), "a switch replaces the live workspace");
-    set.reset(&mut live).unwrap();
-    assert!(live.generation() != switched, "a reset replaces it again");
-    set.select("essentials", &mut live).unwrap();
-    assert!(!live.layout().contains(&1), "the switch back shows the edited essentials");
-    let loaded: Workspace<u32> = serde_json::from_str(&serde_json::to_string(&live).unwrap()).unwrap();
-    assert_eq!(loaded, live, "the generation is not saved and not part of equality");
 }
 
 /// Open of a hidden panel follows its record: a floating panel returns to its window; a record whose anchor is gone

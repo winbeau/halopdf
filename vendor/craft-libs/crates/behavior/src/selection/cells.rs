@@ -208,23 +208,6 @@ impl<'a, K: Value> CellSpace<'a, K> {
         self
     }
 
-    /// Which cells a click or a move may land on; the arrows step over the others in their direction and stay put
-    /// when there is none.
-    pub fn selectable(mut self, selectable: &'a dyn Fn(CellAt<u32>) -> bool) -> Self {
-        self.selectable = Some(selectable);
-        self
-    }
-
-    /// The number of rows.
-    pub fn row_count(&self) -> u32 {
-        self.row_total
-    }
-
-    /// The number of columns.
-    pub fn column_count(&self) -> u32 {
-        self.columns
-    }
-
     /// The position of the cell `c`; `None` when its row left the order.
     pub fn place(&self, c: &CellAt<K>) -> Option<CellAt<u32>> {
         let at = u32::try_from(self.rows.index_of(&c.row)?).ok()?;
@@ -251,11 +234,6 @@ impl<'a, K: Value> CellSpace<'a, K> {
     /// The merged cell holding `c`, if any.
     pub fn merge_at(&self, c: CellAt<u32>) -> Option<CellRange<u32>> {
         self.merges.iter().find(|m| m.contains(c)).cloned()
-    }
-
-    /// Every cell (Cmd/Ctrl+A on a sheet, Select › Table in a document); `None` when the order has no rows.
-    pub fn all(&self) -> Option<CellRange<u32>> {
-        self.whole_columns(0, self.columns - 1)
     }
 
     /// Rows `first..=last` across every column (a row header click, or a drag over row headers).
@@ -302,15 +280,6 @@ impl<'a, K: Value> CellSpace<'a, K> {
                 return Some(target);
             }
         }
-    }
-
-    /// A document table's Tab (InDesign, Word): the next cell along the row, then the first cell of the next row
-    /// (`back`: the previous cell, then the last cell of the row above); a merged cell is visited once, at its
-    /// top-left; hidden lines and unselectable cells are skipped. `None` past the last cell or before the first:
-    /// InDesign and Word add a row there, which is the app's edit. A sheet's Tab is [`CellSelection::advance`],
-    /// which stops at the sheet's edge.
-    pub fn next_in_reading_order(&self, from: CellAt<u32>, back: bool) -> Option<CellAt<u32>> {
-        self.scan(self.all()?, Some(from), CellAdvance::Tab, back)
     }
 
     fn is_hidden(&self, c: CellAt<u32>) -> bool {
@@ -446,12 +415,6 @@ impl Placed {
 }
 
 impl<K: Value> CellSelection<K> {
-    /// The smallest range holding every selected range, by position; `None` for the empty selection.
-    pub fn bounds(&self, space: &CellSpace<'_, K>) -> Option<CellRange<u32>> {
-        let placed = Placed::of(self, space)?;
-        Some(placed.ranges.iter().fold(CellRange::cell(placed.active), |a, b| a.union(b)))
-    }
-
     /// The corner of the current range opposite the anchor: the end Shift+arrows move; `None` for the empty
     /// selection.
     pub fn head(&self, space: &CellSpace<'_, K>) -> Option<CellAt<u32>> {
@@ -521,38 +484,6 @@ impl<K: Value> CellSelection<K> {
         ranges.push(range);
         self.store(Placed { current: ranges.len() - 1, ranges, active, anchor: active, tab_run: None }, space);
         true
-    }
-
-    /// Cmd+click (Ctrl+click) on a row or column header: `range` joins as a new range after the others, covered over
-    /// merges unless it is whole lines ([`CellSpace::cover`]); the active cell and the anchor at its top-left. A drag
-    /// from there extends it with [`extend_current`](Self::extend_current). Ends a Tab run.
-    pub fn add_range(&mut self, range: CellRange<K>, space: &CellSpace<'_, K>) -> bool {
-        let Some(placed) = Placed::of(self, space) else {
-            return self.select_range(range, space);
-        };
-        let Some(range) = space.place_range(&range) else {
-            return false;
-        };
-        let range = space.cover(range);
-        let active = range.top_left();
-        let mut ranges = placed.ranges;
-        ranges.push(range);
-        self.store(Placed { current: ranges.len() - 1, ranges, active, anchor: active, tab_run: None }, space)
-    }
-
-    /// Shift+click on a header and a drag over the headers: the current range becomes `range`, covered as
-    /// [`select_range`](Self::select_range) covers it; the other ranges, the active cell and the anchor stay. On the
-    /// empty selection it selects `range`. Ends a Tab run.
-    pub fn extend_current(&mut self, range: CellRange<K>, space: &CellSpace<'_, K>) -> bool {
-        let Some(mut placed) = Placed::of(self, space) else {
-            return self.select_range(range, space);
-        };
-        let Some(range) = space.place_range(&range) else {
-            return false;
-        };
-        placed.ranges[placed.current] = space.cover(range);
-        placed.tab_run = None;
-        self.store(placed, space)
     }
 
     /// Cmd+click (Ctrl+click) on any cell: a cell a range holds is taken out of the selection (and joins it again

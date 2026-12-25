@@ -16,11 +16,6 @@ pub struct Segment {
 }
 
 impl Segment {
-    /// A segment of `extent` that stays within `min` and `max`.
-    pub const fn new(extent: f32, min: f32, max: f32) -> Self {
-        Segment { extent, min, max }
-    }
-
     /// A segment of `extent` with no upper limit.
     pub const fn unbounded(extent: f32, min: f32) -> Self {
         Segment { extent, min, max: f32::INFINITY }

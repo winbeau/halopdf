@@ -55,17 +55,6 @@ impl CropBox {
         Self { rect, angle: 0.0 }
     }
 
-    /// The part a press at `point` (document units) lands on, with `reach` document units of reach: a corner or an
-    /// edge, [`BoxPart::Inside`] or [`BoxPart::Outside`] (the turn zone). Outside the frame the full reach applies,
-    /// inside it at most a quarter of the side, so a small frame stays movable.
-    pub fn part_at(&self, point: Point, reach: f64) -> BoxPart {
-        match hit(self, point, reach) {
-            Hit::Handle(hx, hy) => handle_part(hx, hy),
-            Hit::Inside => BoxPart::Inside,
-            Hit::Outside => BoxPart::Outside,
-        }
-    }
-
     /// Whether the rect and the angle are finite numbers.
     pub fn is_finite(&self) -> bool {
         let r = self.rect;
@@ -346,30 +335,6 @@ pub fn direction(c: Point, p: Point) -> f64 {
     (p.y - c.y).atan2(p.x - c.x)
 }
 
-/// What a press lands on, in the frame's own axes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Hit {
-    /// An edge or corner: `hx`, `hy` are -1 (left, top), 1 (right, bottom) or 0.
-    Handle(i8, i8),
-    Inside,
-    Outside,
-}
-
-/// The part for handle (`hx`, `hy`): corners clockwise from the top left, edges clockwise from the top.
-fn handle_part(hx: i8, hy: i8) -> BoxPart {
-    match (hx.signum(), hy.signum()) {
-        (-1, -1) => BoxPart::Corner(0),
-        (1, -1) => BoxPart::Corner(1),
-        (1, 1) => BoxPart::Corner(2),
-        (-1, 1) => BoxPart::Corner(3),
-        (0, -1) => BoxPart::Edge(0),
-        (1, 0) => BoxPart::Edge(1),
-        (0, 1) => BoxPart::Edge(2),
-        (-1, 0) => BoxPart::Edge(3),
-        _ => BoxPart::Inside,
-    }
-}
-
 /// The handle (`hx`, `hy`) of a corner or edge part.
 fn part_handle(part: BoxPart) -> Option<(i8, i8)> {
     match part {
@@ -377,43 +342,6 @@ fn part_handle(part: BoxPart) -> Option<(i8, i8)> {
         BoxPart::Edge(i) => Some([(0, -1), (1, 0), (0, 1), (-1, 0)][usize::from(i % 4)]),
         _ => None,
     }
-}
-
-fn hit(b: &CropBox, p: Point, tol: f64) -> Hit {
-    let r = b.rect.abs();
-    let p = turn(p, r.center(), -b.angle);
-    let axis = |lo: f64, hi: f64, v: f64, other_in: bool| -> i8 {
-        let t = tol.min((hi - lo) / 4.0).max(0.0);
-        let near = |e: f64, outward: f64| (v - e) * outward <= tol && (e - v) * outward <= t;
-        match (other_in, near(lo, -1.0), near(hi, 1.0)) {
-            (false, ..) => 0,
-            (_, true, true) => {
-                if (v - lo).abs() <= (v - hi).abs() {
-                    -1
-                } else {
-                    1
-                }
-            }
-            (_, true, false) => -1,
-            (_, false, true) => 1,
-            _ => 0,
-        }
-    };
-    let in_x = p.x >= r.x0 - tol && p.x <= r.x1 + tol;
-    let in_y = p.y >= r.y0 - tol && p.y <= r.y1 + tol;
-    let (hx, hy) = (axis(r.x0, r.x1, p.x, in_y), axis(r.y0, r.y1, p.y, in_x));
-    if hx != 0 || hy != 0 {
-        Hit::Handle(hx, hy)
-    } else if p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1 {
-        Hit::Inside
-    } else {
-        Hit::Outside
-    }
-}
-
-/// [`CropBox::part_at`] for a plain upright `rect`, with no frame or view.
-pub fn hit_rect(rect: Rect, point: Point, reach: f64) -> BoxPart {
-    CropBox::upright(rect).part_at(point, reach)
 }
 
 /// The drag and the ratio a resize of handle (`hx`, `hy`) of frame `r` by `d` applies for `hold`: a `Diagonal` corner
@@ -605,19 +533,6 @@ impl CropGuide {
         }
     }
 
-    /// The next guide (O); the orientation starts over at 0.
-    pub fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|k| *k == self).unwrap_or(0);
-        Self::ALL.get((i + 1) % Self::ALL.len()).copied().unwrap_or_default()
-    }
-
-    /// The guide's next orientation (Shift+O) after `orientation`; a symmetric guide stays at 0 and a stray value
-    /// comes back in range.
-    pub fn next_orientation(self, orientation: u8) -> u8 {
-        let n = self.orientations().max(1);
-        (orientation % n + 1) % n
-    }
-
     /// The guide's polylines for a frame `w` x `h` screen points, in its unit square (0..1 along its top edge, 0..1
     /// down its left edge), so one geometry maps onto an upright or a turned frame. The Grid guide has cells of
     /// about `grid_step` points and at most `grid_max` lines per axis. `orientation` is taken modulo
@@ -741,9 +656,6 @@ pub enum GuideShow {
 }
 
 impl GuideShow {
-    /// Every rule, in menu order.
-    pub const ALL: [GuideShow; 3] = [Self::Auto, Self::Always, Self::Never];
-
     /// Whether the guide shows, `gesture` being a crop drag in progress.
     pub fn shows(self, gesture: bool) -> bool {
         match self {

@@ -282,12 +282,6 @@ impl<K: TextureKey> TextureLoader<K> {
         TextureState::Loading { stand_in, waited: None }
     }
 
-    /// Stops the loader's queue: waiting jobs are dropped, running ones are cancelled, and the call waits up to
-    /// `timeout` for them to end. Returns whether every job has. For an app about to exit the process.
-    pub fn shutdown(&self, timeout: std::time::Duration) -> bool {
-        self.queue.shutdown(timeout)
-    }
-
     /// Runs `f` on the loader's state under the service lock. `f` runs no app code and makes no call that reaches
     /// the context.
     fn with<R>(&self, ctx: &Context, f: impl FnOnce(&mut Pool<K>) -> R) -> R {

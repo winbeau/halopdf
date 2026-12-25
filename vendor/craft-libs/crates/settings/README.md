@@ -219,8 +219,7 @@ wasm32-unknown-unknown` with a matching `wasm-bindgen-test-runner` as the target
 
 On `wasm32` the whole store is available: `SettingsStore`, `OpenOptions`, `SharedSettings`,
 `paths` (`Location`, `Probe`, `Resolved`), `migrate` and `LegacyFile`, the `Settings` trait, the
-document helpers, the error types, `Remembered`, `presets` (`PresetFolder`, with entries kept in
-the app's settings sections) and `recovery::backup_path`. Native only: `DiskFiles`, `profiles`,
+document helpers, the error types, `Remembered` and `recovery::backup_path`. Native only: `DiskFiles`,
 the rest of `recovery` and `testing`.
 
 In a browser `OpenOptions::default()` stores files in localStorage through

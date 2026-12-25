@@ -34,7 +34,7 @@ mod value;
 
 pub use rule::NumberStepper;
 use rule::{Rule, Ruled, key_scale, round_to};
-pub use value::{NamedOr, NumberName, NumberOutput, NumberPick, NumberValue, RangeAlert};
+pub use value::{NumberOutput, NumberPick, NumberValue, RangeAlert};
 
 /// The step of an arrow press, the wheel and a scrub when the field sets none.
 const DEFAULT_STEP: f64 = 1.0;
@@ -205,11 +205,6 @@ impl<'a> NumberField<'a, Option<f64>> {
 }
 
 impl<'a, V: NumberValue + 'static> NumberField<'a, V> {
-    /// A number field named `label` over a value of another type, such as [`NamedOr`].
-    pub fn named(label: impl Into<Label>, value: Bind<'a, V>) -> Self {
-        Self::of(label, value)
-    }
-
     /// The lengths the field keeps and shows, as [`NumberField::length`] gives them: a named-number field reads and
     /// shows lengths through the one units path.
     #[must_use]
@@ -255,14 +250,6 @@ impl<'a, V: NumberValue + 'static> NumberField<'a, V> {
             value_width: 0.0,
         }
         .label(label)
-    }
-
-    /// The caller hangs a context menu of its own on the field (`Menu::context` over its response, a unit menu): a
-    /// right click opens that menu instead of the field's edit menu.
-    #[must_use]
-    pub fn own_context_menu(mut self) -> Self {
-        self.options.own_menu = true;
-        self
     }
 
     /// Zoom typing: a Tab rewrites the draft and a press on the field's other parts keeps it unapplied.

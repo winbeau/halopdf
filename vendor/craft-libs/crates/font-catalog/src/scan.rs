@@ -13,7 +13,7 @@ pub enum Source {
     System,
     /// The suite's font store ([`crate::font_store_dir`]).
     Store,
-    /// A folder the app added ([`crate::Catalog::set_app_dirs`]).
+    /// A folder the app added.
     App,
     /// Bundled with the app and added as bytes.
     Bundled,

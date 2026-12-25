@@ -56,7 +56,6 @@ pub struct ItemCx<'a, 'r, K> {
     pub(crate) openers: Vec<ItemOpener>,
     pub(crate) item: Id,
     pub(crate) cells: Vec<(craft_behavior::ColumnKey, Rect)>,
-    pub(crate) grid: Option<&'a craft_behavior::GridView>,
 }
 
 impl<'r, K> ItemCx<'_, 'r, K> {
@@ -73,16 +72,6 @@ impl<'r, K> ItemCx<'_, 'r, K> {
     /// The rect of column `key` in this row.
     pub fn cell(&self, key: &craft_behavior::ColumnKey) -> Option<Rect> {
         self.cells.iter().find(|(column, _)| column == key).map(|(_, rect)| *rect)
-    }
-
-    /// The sections of a sheet layout.
-    pub fn grid(&self) -> Option<&craft_behavior::GridView> {
-        self.grid
-    }
-
-    /// Rich tooltip content for the item; it may borrow app data.
-    pub fn tip(&mut self, tip: impl FnOnce(&mut Ui) + 'r) {
-        self.tip = Some(Box::new(tip));
     }
 
     /// The opener for the item's part `part`: after the collection is shown, `CollectionResponse::opener` gives the

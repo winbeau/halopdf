@@ -234,12 +234,6 @@ impl<'a, T: Value> Bind<'a, T> {
         self
     }
 
-    /// When a write-through source is written.
-    pub fn policy(mut self, policy: EditPolicy) -> Self {
-        self.policy = policy;
-        self
-    }
-
     /// The check on a value: `Fix` replaces it; `Warn`, `Refuse` and `Error` set the component's state, and `Refuse`
     /// also refuses a commit. `check` is a `fn`, which captures nothing; a check that reads other values takes them as
     /// inputs ([`check_with`](Self::check_with)).
@@ -725,40 +719,6 @@ impl<T> EditResponse<T> {
     /// event carries one (a gesture's begin or cancel).
     pub fn value(&self) -> Option<&T> {
         self.events.value()
-    }
-}
-
-impl<T: Clone> EditResponse<T> {
-    /// The response of a child component's edit as the response of the edit of a value built from it: the events, the
-    /// shown value and a fix are mapped by `f`; the response and flags are the child's own.
-    pub fn map<U>(self, f: impl Fn(T) -> U) -> EditResponse<U> {
-        let validity = match self.validity {
-            Validity::Ok => Validity::Ok,
-            Validity::Fix(value) => Validity::Fix(f(value)),
-            Validity::Warn(message) => Validity::Warn(message),
-            Validity::Refuse(message) => Validity::Refuse(message),
-            Validity::Error(message) => Validity::Error(message),
-            _ => Validity::Ok,
-        };
-        let shown = self.shown.map(|shown| match shown {
-            Mixed::Same(value) => Mixed::Same(Arc::new(f(Arc::unwrap_or_clone(value)))),
-            Mixed::Mixed => Mixed::Mixed,
-        });
-        EditResponse {
-            response: self.response,
-            events: self.events.map(&f),
-            submitted: self.submitted,
-            submit_mods: self.submit_mods,
-            left_by_tab: self.left_by_tab,
-            escaped: self.escaped,
-            unparsed: self.unparsed,
-            validity,
-            shown,
-            value_text: self.value_text,
-            tab: self.tab,
-            caret: self.caret,
-            hover: self.hover,
-        }
     }
 }
 

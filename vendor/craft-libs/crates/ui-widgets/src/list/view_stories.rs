@@ -1,9 +1,8 @@
-//! Stories of `List`, `FindingsList`, `FindingsSummary`, `EventList` and `UndoList`.
+//! Stories of `List`, `FindingsList`, and `FindingsSummary`.
 
-use super::view_words::{EventWords, FindingsWords, UndoWords};
+use super::view_words::FindingsWords;
 use super::{
-    EventLevel, EventList, EventLog, EventLogState, Finding, Findings, FindingsList, FindingsSummary, List, ListRow, LogEvent, OpenSet, RowEvent,
-    RowInk, Severity, ThumbSize, ThumbTarget, ToggleCell, UndoList, UndoMark, UndoRows, footer_text,
+    Finding, Findings, FindingsList, FindingsSummary, List, ListRow, OpenSet, RowEvent, RowInk, Severity, ThumbSize, ThumbTarget, ToggleCell,
 };
 use crate::buttons::Button;
 use crate::contract::{
@@ -12,11 +11,10 @@ use crate::contract::{
 };
 use crate::layout_components::Stack;
 use crate::menu::Menu;
-use crate::popover::Popover;
 use crate::primitives::{ContentPainterCx, IconSpec, Span};
 use crate::runtime::env::{Env, Label};
 use crate::style::{Corners, SurfaceKind};
-use crate::testing::{Drive, Fixture, StoryData, StoryOutput, ValueAt, story};
+use crate::testing::{Drive, StoryData, StoryOutput, story};
 use craft_behavior::{ColumnKey, ColumnWidth, DisplayOrder, EditEvent, IconId, ItemSource, Selection};
 use craft_keymap::{Chord, Key, Mods};
 use egui::{Rect, Ui};
@@ -569,94 +567,4 @@ fn findings_empty(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
 #[story(FindingsSummary<'static>, covers = [Default], drive = Drive::Never)]
 fn findings_summary(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
     FindingsSummary::new(&findings(3)).show(ui).into()
-}
-
-/// The time the event stories take as now, in milliseconds.
-const NOW_MS: u64 = 3_600_000;
-
-fn events(count: usize) -> Vec<LogEvent> {
-    let levels = [EventLevel::Info, EventLevel::Warning, EventLevel::Error];
-    (0..count)
-        .map(|n| {
-            LogEvent::new(n as u64 + 1, levels[n % 3], "Render", format!("Event {}", n + 1), NOW_MS - (n as u64 + 1) * 60_000)
-                .count(1 + (n % 2) as u32)
-        })
-        .collect()
-}
-
-fn event_list(ui: &mut Ui, count: usize) -> StoryOutput {
-    let events = events(count);
-    let log = EventLog::new(&events, &EventLogState::default());
-    EventList::new("Events")
-        .show_items(ui, &log, &mut |_, icx| {
-            let Some(event) = log.event(icx.at) else { return ListRow::spacer() };
-            let age = format!("{} min ago", event.age_seconds(NOW_MS) / 60);
-            event.row(&age, &icx.words::<EventWords>(), icx.format(), icx.row.striped)
-        })
-        .into()
-}
-
-#[story(EventList<'static>, covers = [Default, Many], drive = Drive::Never)]
-fn event_list_many(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    event_list(ui, 12)
-}
-
-#[story(EventList<'static>, covers = [One], drive = Drive::Never)]
-fn event_list_one(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    event_list(ui, 1)
-}
-
-#[story(EventList<'static>, covers = [Empty], drive = Drive::Never)]
-fn event_list_empty(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    event_list(ui, 0)
-}
-
-/// An undo list of `count` actions, "Step 1" the oldest, starting with `mark`, and its footer as the readout: the
-/// actions a pick undoes, or Cancel while none is marked.
-fn undo_list(ui: &mut Ui, mark: &mut UndoMark, mark_at: ValueAt<'_>, count: usize) -> StoryOutput {
-    let labels: Vec<String> = (1..=count).rev().map(|n| format!("Step {n}")).collect();
-    let rows = UndoRows::new(&labels);
-    let out = UndoList::new("Undo History").selection(mark_at.bind(&mut *mark)).show_items(ui, &rows, &mut |key, _| rows.row(*key));
-    let env = Env::of(ui);
-    let words = env.words::<UndoWords>();
-    let footer = footer_text(&words, env.format(), mark).map_or_else(|| words.cancel.clone(), Label::from);
-    StoryOutput::from(out).readout(footer.as_str())
-}
-
-/// WordCraft's undo list: 30 actions, the newest three marked.
-#[story(UndoList<'static>, covers = [Default, Many], drive = Drive::Never)]
-fn undo_list_many(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (mark, mark_at) = data.value_at("mark", UndoMark::at(2));
-    undo_list(ui, mark, mark_at, 30)
-}
-
-/// The drive of the popover story: a click on its button.
-fn open_undo_history(fixture: &mut Fixture) {
-    if let Some(opener) = fixture.by_label("Undo History") {
-        fixture.click(&opener);
-    }
-}
-
-/// The list as WordCraft hosts it: a button opens it in a popover.
-#[story(UndoList<'static>, covers = [Open], drive = Drive::Custom(open_undo_history))]
-fn undo_list_in_a_popover(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let opener = Button::new("Undo History").show(ui);
-    let ((open, open_at), (mark, mark_at)) = data.pair_at(("open", false), ("mark", UndoMark::at(2)));
-    let mut shown = None;
-    let popover = Popover::new("Undo History", open_at.bind(open)).opened_by(&opener).show(ui, |ui, _| {
-        shown = Some(undo_list(ui, mark, mark_at, 30));
-    });
-    shown.unwrap_or_else(|| popover.output.into())
-}
-
-#[story(UndoList<'static>, covers = [One], drive = Drive::Never)]
-fn undo_list_one(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (mark, mark_at) = data.value_at("mark", UndoMark::default());
-    undo_list(ui, mark, mark_at, 1)
-}
-
-#[story(UndoList<'static>, covers = [Empty], drive = Drive::Never)]
-fn undo_list_empty(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let (mark, mark_at) = data.value_at("mark", UndoMark::default());
-    undo_list(ui, mark, mark_at, 0)
 }

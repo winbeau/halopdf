@@ -42,10 +42,6 @@ fn behind_modal(ctx: &Context, viewport: ViewportId, layer: egui::LayerId) -> bo
     crate::runtime::commands::modal_root(ctx, viewport).is_some() && !ctx.memory(|memory| memory.is_above_modal_layer(layer))
 }
 
-/// The AccessKit id of a node, as a host test holds it.
-#[cfg(feature = "testing")]
-pub type NodeId = accesskit::NodeId;
-
 /// Settles the AccessKit update's focus: when it is not among the update's nodes, focus goes to the tree root, or
 /// to egui's root node when the update carries no tree info but holds that node. A platform adapter rejects an
 /// update whose focus names no node, so no pass may hand one out. The runtime plugin's output hook calls it once per
@@ -108,12 +104,6 @@ fn prune_settled(ctx: &Context, live: &[ViewportId]) {
 /// The settled update of `viewport`'s last pass; `None` while AccessKit is off or before the viewport has run.
 pub(crate) fn settled_tree(ctx: &Context, viewport: ViewportId) -> Option<accesskit::TreeUpdate> {
     memory::with::<Settled, _>(ctx, |settled| settled.trees.get(&viewport).cloned())
-}
-
-/// The AccessKit id of the node of `id`.
-#[cfg(feature = "testing")]
-pub(crate) fn node_id(id: Id) -> NodeId {
-    id.accesskit_id()
 }
 
 /// The AccessKit role of a node.
@@ -335,18 +325,6 @@ pub(crate) fn offer_context_menu(ctx: &Context, id: Id) {
 /// Whether `id` has a `Trigger::Context` opener recorded in this pass.
 pub(crate) fn offers_context_menu(ctx: &Context, id: Id) -> bool {
     with_emitted(ctx, |emitted| emitted.context.contains(&id))
-}
-
-/// Turns AccessKit output on, so every viewport's pass settles an update ([`settle_output`]) that automation reads
-/// ([`kept_tree`]).
-pub(crate) fn keep_trees(ctx: &Context) {
-    ctx.enable_accesskit();
-}
-
-/// The settled update of `viewport`'s last pass as a tree to walk; `None` before its first pass or while AccessKit is
-/// off.
-pub(crate) fn kept_tree(ctx: &Context, viewport: ViewportId) -> Option<AccessTree> {
-    settled_tree(ctx, viewport).map(AccessTree::new)
 }
 
 /// The tree update of a finished frame.

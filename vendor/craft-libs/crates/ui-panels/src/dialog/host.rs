@@ -218,7 +218,6 @@ trait AnyStackDialog: Send {
     fn instance(&self) -> Option<DialogId>;
     fn confirm_erased(&mut self, ctx: &Context) -> Option<Box<dyn Any + Send>>;
     fn held_state(&self) -> Option<HeldOk>;
-    fn canvas(&self) -> Option<egui::Id>;
     fn json_fields(&self) -> Option<Value>;
     fn set_json_field(&mut self, ctx: &Context, field: &str, value: Value) -> Result<(), String>;
     fn show_erased(&mut self, ui: &mut Ui, stack: &DialogStack) -> Option<Box<dyn Any + Send>>;
@@ -228,7 +227,6 @@ trait AnyStackDialog: Send {
     fn cancelled(&self) -> Box<dyn Any + Send>;
     /// [`StackDialog::cancelled`].
     fn release(&mut self, ctx: &Context);
-    fn preview_color(&mut self, key: &str, color: Option<craft_theme::Srgba>);
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }
@@ -262,10 +260,6 @@ impl<D: StackDialog> AnyStackDialog for D {
         StackDialog::held_state(self)
     }
 
-    fn canvas(&self) -> Option<egui::Id> {
-        StackDialog::canvas(self)
-    }
-
     fn json_fields(&self) -> Option<Value> {
         StackDialog::json_fields(self)
     }
@@ -288,10 +282,6 @@ impl<D: StackDialog> AnyStackDialog for D {
 
     fn cancelled(&self) -> Box<dyn Any + Send> {
         Box::new(DialogResult::<D::Result>::Cancel)
-    }
-
-    fn preview_color(&mut self, key: &str, color: Option<craft_theme::Srgba>) {
-        StackDialog::preview_color(self, key, color);
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -543,12 +533,6 @@ impl DialogHost {
         self.open.iter().find(|dialog| dialog.id() == id)?.held_state()
     }
 
-    /// The canvas of the most recently opened dialog that shows the document on one ([`StackDialog::canvas`]): where
-    /// the app's tool input in document points goes while it is open. `None` when no open dialog has one.
-    pub fn canvas(&self) -> Option<egui::Id> {
-        self.open.iter().rev().find_map(|dialog| dialog.canvas())
-    }
-
     /// [`confirm`](DialogHost::confirm) for the open dialog `id` names, whatever its type.
     pub fn confirm_by_id(&mut self, ctx: &Context, id: DialogId) -> bool {
         match self.position_by_id(id) {
@@ -579,14 +563,6 @@ impl DialogHost {
         match self.position::<D>() {
             Some(at) => self.cancel_at(ctx, at),
             None => false,
-        }
-    }
-
-    /// Passes a child picker's live colour to the open dialog `id` names ([`StackDialog::preview_color`]); does
-    /// nothing when no dialog has that id.
-    pub fn preview_color(&mut self, id: DialogId, key: &str, color: Option<craft_theme::Srgba>) {
-        if let Some(dialog) = self.open.iter_mut().find(|dialog| dialog.id() == id) {
-            dialog.preview_color(key, color);
         }
     }
 

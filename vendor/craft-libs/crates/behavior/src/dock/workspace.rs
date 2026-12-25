@@ -90,11 +90,6 @@ impl<P> Workspace<P> {
         Self { version: Self::VERSION, layout, hidden, floated, generation: 0, revision: Tracked::default() }
     }
 
-    /// The format version the workspace was read with.
-    pub fn version(&self) -> u32 {
-        self.version
-    }
-
     /// The current arrangement.
     pub fn layout(&self) -> &Layout<P> {
         &self.layout
@@ -118,13 +113,6 @@ impl<P> Workspace<P> {
     /// The generation of this live workspace: it moves with every [`replace`](Self::replace) and nothing else.
     pub fn generation(&self) -> u64 {
         self.generation
-    }
-
-    /// The workspace with its arrangement replaced by `layout`, for a stored set whose saved arrangement is kept apart.
-    pub(super) fn with_layout(mut self, layout: Layout<P>) -> Self {
-        self.layout = layout;
-        self.touch();
-        self
     }
 
     /// Keeps the ids of new floating windows at or above `floor`. A dock that showed windows below `floor` raises a

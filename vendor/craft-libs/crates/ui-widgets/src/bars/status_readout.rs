@@ -196,14 +196,6 @@ impl<'a> StatusReadout<'a> {
         StatusReadout { view, document, item, values, tips: Vec::new() }
     }
 
-    /// A tooltip for the info text while `item` is the one shown.
-    #[must_use]
-    pub fn tooltip(mut self, item: StatusItem, text: impl Into<Label>) -> Self {
-        self.tips.retain(|(shown, _)| *shown != item);
-        self.tips.push((item, text.into()));
-        self
-    }
-
     /// Shows the readout in a row: the zoom field, which scrubs the zoom, the info text and the menu button.
     pub fn show(mut self, ui: &mut Ui) -> StatusReadoutOutput {
         let env = Env::of(ui);

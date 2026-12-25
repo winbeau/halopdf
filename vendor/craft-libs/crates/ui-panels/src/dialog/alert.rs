@@ -63,13 +63,6 @@ impl<'a> Alert<'a> {
         self
     }
 
-    /// A collapsible section under the message; `label` names its header ("Details").
-    #[must_use]
-    pub fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
-        self.details = Some((label.into(), text.into()));
-        self
-    }
-
     /// The alert that reports a typed value clamped to its range, worded by the text family's range sentences: the
     /// whole-number one when `alert.whole`, the value one when it has a unit, else the number one.
     /// The ends are written at the field's own decimals and carry its unit: a unit label through the `range_end`

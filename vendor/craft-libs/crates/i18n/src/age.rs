@@ -6,7 +6,7 @@
 //! years, and the short minute and hour forms). [`I18n::relative_age`] reads the catalogs;
 //! [`relative_age`] reads a UI scope's [`Words`] and [`Format`].
 
-use crate::{Counted, Format, I18n, Lang, Word, Words, ltr};
+use crate::{Counted, Format, Word, Words, ltr};
 
 const JUST_NOW: Word = Word::keyed("age.justNow", "Just now");
 const YESTERDAY: Word = Word::keyed("age.yesterday", "Yesterday");
@@ -37,15 +37,6 @@ const DAY: u64 = 24 * HOUR;
 const TWO_DAYS: u64 = 2 * DAY;
 const MONTH: u64 = 30 * DAY;
 const YEAR: u64 = 365 * DAY;
-
-/// From this age on a list column shows the date instead: seven days. The caller writes the date
-/// with [`DateFormat`](crate::DateFormat):
-///
-/// ```ignore
-/// let text = if age < AGE_SHOWN_AS_DATE { relative_age(&words, &format, age, AgeStyle::Short) }
-///            else { i18n.dates().format(DateTime::from_unix(then, TimeZone::Local), DateStyle::DATE) };
-/// ```
-pub const AGE_SHOWN_AS_DATE: u64 = 7 * DAY;
 
 /// The step `seconds` falls in: a word alone, or a count of whole units.
 enum Step {
@@ -81,15 +72,5 @@ pub fn relative_age(words: &Words, format: &Format, seconds: u64, style: AgeStyl
     match step(seconds, style) {
         Step::Word(word) => words.get(word).into_owned(),
         Step::Count(count, n) => words.counted(count, n, &ltr(&format.integer(n))),
-    }
-}
-
-impl I18n {
-    /// [`relative_age`] in `lang` with the catalogs and number format of this `I18n`.
-    pub fn relative_age(&self, lang: Lang, seconds: u64, style: AgeStyle) -> String {
-        match step(seconds, style) {
-            Step::Word(word) => self.tid(lang, word.id, word.english).to_owned(),
-            Step::Count(count, n) => self.trn(lang, n, count.one, count.word.english),
-        }
     }
 }

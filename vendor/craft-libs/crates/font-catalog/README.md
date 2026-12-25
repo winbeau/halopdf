@@ -10,7 +10,6 @@ A `Catalog` reads, in this order:
 |---|---|---|
 | The platform's font folders (`font_dirs`) | `System` | all |
 | The suite's font store (`font_store_dir`) | `Store` | all |
-| The app's own folders (`Catalog::set_app_dirs`, for example `office_font_dirs`) | `App` | all |
 | Files the platform's font service knows (`system` feature, through fontique) | `System` | macOS, Windows, Linux, FreeBSD |
 | The registry's font list | `System` | Windows |
 | Files from injected listers (`Catalog::with_lister`) | `System` | all |
@@ -59,30 +58,8 @@ Each face (`FaceInfo`) has its family and style, legacy family and style, family
 
 - The first scan runs on first use, or on a background thread after `scan_in_background`. Lookups wait for it.
 - Lookups read an immutable snapshot, so a rescan never blocks them.
-- `load_family` reads a family's files once. Other threads asking for the same family wait and share the result; other families load at the same time. Faces of one file share its bytes (`Arc<[u8]>`).
-- `add_bytes` and `add_file` add fonts from documents, downloads or the app's bundle, within `Limits`. Added faces win over installed faces of the same family and style. `remove_added` removes a source's faces, for example when a document closes.
-
-## Changes
-
-- `rescan` scans again, reading only new and changed files.
-- `installed_fonts_changed` compares the modification times of every folder the scan read (and the folders of files a font service named) and, on Windows, the registry's font list. It costs a few hundred `stat` calls, not a scan.
-- `rescan_if_changed` does both; apps call it when their window is activated.
-- `store_changed` compares the modification times of the font store's folders only, cheap enough to poll every second.
-- `watch(interval, on_change)` polls on a background thread.
-- `generation` counts the catalog's changes; `changes_since(generation)` names the families added, removed and changed since then (`full` when the history of the last 64 changes no longer reaches back that far).
-
-## In an app
-
-`app::start(AppFonts { .. })` at launch sets the app's folders, starts the first scan on a background thread and polls the font store's folders every second, so a family the launcher installs shows at once. `app::on_activated()` on window activation rescans on a worker thread when any folder changed, with a full rescan at most every five minutes. `AppFonts::on_change` wakes the app after a change; the app then calls `app::changes_since` with the generation it last saw. A CLI calls `app::configure` instead, which neither scans in the background nor polls.
+- `add_bytes` adds fonts from documents, downloads or the app's bundle, within `Limits`. Added faces win over installed faces of the same family and style.
 
 ## One enumeration for the UI and documents
 
 With the `system` feature, `system::collection()` returns the process's fontique `Collection`: the system's fonts and the font store's. The catalog lists its files, and craft-ui's font fallback can query the same collection instead of building its own, so the system's fonts are enumerated once per process. A rescan builds a new collection; `system::generation()` tells holders of an older clone to take a new one.
-
-## Try it
-
-```sh
-cargo run -p craft-font-catalog --example fonts             # counts, folders, faces outside them
-cargo run -p craft-font-catalog --example fonts -- Arial     # a family's faces
-cargo run -p craft-font-catalog --example fonts -- --watch   # report fonts installed or removed
-```

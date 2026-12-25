@@ -561,12 +561,6 @@ impl<'a> Tile<'a> {
         self
     }
 
-    /// What a tile adds around its picture: its padding, the caption band under the picture or the column at its
-    /// reading start. A tile grid sizes a tile as the picture plus this.
-    pub fn around_picture(cx: &StyleCx<'_>, place: CaptionPlace, detail: bool) -> Around {
-        Sizes::of(cx, false, CardText::File, place, false).around(place, detail)
-    }
-
     /// What a tile adds around its picture for every caption arrangement.
     pub(super) fn around(cx: &StyleCx<'_>, card: bool, text: CardText, regular_card_padding: bool, action_place: TileActionPlace) -> AroundPicture {
         AroundPicture::of(cx, card, text, regular_card_padding, action_place)

@@ -41,42 +41,6 @@ impl<I, K> PresetFns<I, K> {
         PresetFns { rows, can_rename: None, can_delete: None, can_move: None, accepts: None, thumb: None }
     }
 
-    /// Which presets and groups may be renamed.
-    #[must_use]
-    pub fn can_rename(mut self, test: fn(&I, &K) -> bool) -> Self {
-        self.can_rename = Some(test);
-        self
-    }
-
-    /// Which presets and groups the row menu, the Delete key and the footer may delete.
-    #[must_use]
-    pub fn can_delete(mut self, test: fn(&I, &K) -> bool) -> Self {
-        self.can_delete = Some(test);
-        self
-    }
-
-    /// Which presets the row menu's Move to may move.
-    #[must_use]
-    pub fn can_move(mut self, test: fn(&I, &K) -> bool) -> Self {
-        self.can_move = Some(test);
-        self
-    }
-
-    /// Refuses the reorder landings for which the test is false: it gets the drag, the row under the pointer (none
-    /// over an empty browser) and the position before which the dragged rows would go.
-    #[must_use]
-    pub fn accepts(mut self, test: AcceptsFn<I, K>) -> Self {
-        self.accepts = Some(test);
-        self
-    }
-
-    /// Paints every preset's thumbnail (a swatch, a gradient ramp) in place of its row's own `preview`.
-    #[must_use]
-    pub fn thumb(mut self, paint: ThumbFn<I, K>) -> Self {
-        self.thumb = Some(paint);
-        self
-    }
-
     /// Feeds the addresses of the `fn`s: two sources over equal inputs key apart when they build or answer
     /// differently.
     fn key(&self, key: &mut MemoKey) {
@@ -134,11 +98,6 @@ impl<'a, K: Clone + PartialEq + Send + Sync + 'static> PresetSource<'a, K> {
         self.0.accepts(drag, over, insert)
     }
 
-    /// Whether the host paints thumbnails itself.
-    pub fn paints_thumbs(&self) -> bool {
-        self.0.paints_thumbs()
-    }
-
     /// Paints a thumbnail with the host's painter; `false` when it has none, and the row's `preview` paints.
     pub fn thumb(&self, cx: &ContentPainterCx, rect: Rect, info: ThumbInfo<'_, K>) -> bool {
         self.0.thumb(cx, rect, info)
@@ -160,7 +119,6 @@ trait Source<K> {
     fn can_delete(&self, key: &K) -> bool;
     fn can_move(&self, key: &K) -> bool;
     fn accepts(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool;
-    fn paints_thumbs(&self) -> bool;
     fn thumb(&self, cx: &ContentPainterCx, rect: Rect, info: ThumbInfo<'_, K>) -> bool;
 }
 
@@ -194,10 +152,6 @@ impl<I: MemoProps, K> Source<K> for WithInputs<I, K> {
 
     fn accepts(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool {
         self.fns.accepts.is_none_or(|test| test(&self.inputs, drag, over, insert))
-    }
-
-    fn paints_thumbs(&self) -> bool {
-        self.fns.thumb.is_some()
     }
 
     fn thumb(&self, cx: &ContentPainterCx, rect: Rect, info: ThumbInfo<'_, K>) -> bool {

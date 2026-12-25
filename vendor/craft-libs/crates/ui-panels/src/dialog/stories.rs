@@ -1,7 +1,7 @@
 //! Stories of the dialog shells.
 
 use super::modal::ModalDragStrip;
-use super::{BlockingOverlay, ButtonPlace, Dialog, DialogFrame, DialogHost, StackDialog};
+use super::{ButtonPlace, Dialog, DialogFrame, DialogHost, StackDialog};
 use crate::buttons::Button;
 use crate::choice::Checkbox;
 use crate::contract::{Bind, FooterSlot, Props as _, Show as _, ShowContainer as _, clicked};
@@ -269,27 +269,6 @@ fn dialog_frame_with_footer(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
         .into();
     *data.value("checks", [true, false]) = checks;
     shown
-}
-
-/// The drive of the overlay story: the opener's click.
-#[doc(hidden)]
-pub fn open_export(fixture: &mut Fixture) {
-    if let Some(open) = fixture.by_label(EXPORT) {
-        fixture.click(&open);
-    }
-}
-
-/// The opener of the overlay story.
-const EXPORT: &str = "Export…";
-
-#[story(BlockingOverlay<'static>, covers = [Default], drive = Drive::Custom(open_export))]
-fn blocking_overlay(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let scrim = *data.value("scrim", true);
-    let card = *data.value("wait card", true);
-    let overlay = BlockingOverlay::new("Exporting").scrim(scrim);
-    let overlay = if card { overlay.message("Exporting 24 pages…").cancel("Cancel") } else { overlay };
-    // Escape closes it too, so the story's overlay without a card can close.
-    overlay.cancellable(true).opened(Bind::bound(opener(ui, data, EXPORT))).show(ui, |_, _| {}).into()
 }
 
 #[story(ModalDragStrip, covers = [Default], drive = Drive::Never)]

@@ -130,10 +130,6 @@ impl ColumnArrow {
     }
 }
 
-/// The caller's view of one group: the group, the rect it takes and the body step's context. The dock passes the
-/// group to `DockPanels::group_view` or shows a `DockGroup` in it.
-pub type GroupView<'a, P> = Box<dyn FnMut(&Group<P>, Rect, &mut Ui, &mut BodyCx<'_>) + 'a>;
-
 /// What a dock column reports.
 #[derive(Debug)]
 #[non_exhaustive]

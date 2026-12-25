@@ -38,12 +38,6 @@ impl Document {
         Document { command: command.into(), label: label.into(), active: false, hidden: false }
     }
 
-    /// Keep the document open but not listed.
-    pub fn hidden(mut self, hidden: bool) -> Document {
-        self.hidden = hidden;
-        self
-    }
-
     /// Mark the document as the one in front.
     pub fn active(mut self, active: bool) -> Document {
         self.active = active;
@@ -93,8 +87,6 @@ pub enum MenuRole {
 pub struct Platforms(u8);
 
 impl Platforms {
-    /// No platform.
-    pub const NONE: Platforms = Platforms(0);
     /// macOS.
     pub const MAC: Platforms = Platforms(1);
     /// Windows.
@@ -109,16 +101,6 @@ impl Platforms {
     /// Whether every platform in `other` is in `self`.
     pub const fn contains(self, other: Platforms) -> bool {
         self.0 & other.0 == other.0
-    }
-
-    /// `self` without the platforms in `other`: `Platforms::ALL.without(Platforms::WEB)`.
-    pub const fn without(self, other: Platforms) -> Platforms {
-        Platforms(self.0 & !other.0)
-    }
-
-    /// Whether no platform is in the set.
-    pub const fn is_empty(self) -> bool {
-        self.0 == 0
     }
 }
 
@@ -245,16 +227,6 @@ pub enum ItemKind {
     /// One choice of a group: the radio items next to each other between separators. Whether it
     /// is the selected one. macOS shows it as a check item.
     Radio(bool),
-}
-
-impl ItemKind {
-    /// The checked or selected state, `None` for a plain item.
-    pub fn checked(self) -> Option<bool> {
-        match self {
-            ItemKind::Plain => None,
-            ItemKind::Check(on) | ItemKind::Radio(on) => Some(on),
-        }
-    }
 }
 
 /// Items the layouts put in fixed places. The app tags its own About, Settings, Quit, Appearance
@@ -413,30 +385,6 @@ impl Item {
         self.role = Some(role);
         self
     }
-
-    /// Set the label's English name ([`Item::english`] field).
-    pub fn english(mut self, english: impl Into<String>) -> Item {
-        self.english = Some(english.into());
-        self
-    }
-
-    /// Show the item only on `platforms`.
-    pub fn platforms(mut self, platforms: Platforms) -> Item {
-        self.platforms = platforms;
-        self
-    }
-
-    /// Colour the row's background in the in-window bar.
-    pub fn tint(mut self, color: impl Into<Srgba>) -> Item {
-        self.tint = Some(color.into());
-        self
-    }
-
-    /// Show `text` when the pointer rests on the row in the in-window bar.
-    pub fn tooltip(mut self, text: impl Into<String>) -> Item {
-        self.tooltip = Some(text.into());
-        self
-    }
 }
 
 impl From<Item> for Node {
@@ -446,24 +394,9 @@ impl From<Item> for Node {
 }
 
 impl Node {
-    /// An item AppKit provides and runs itself, with the label to show.
-    pub fn standard(kind: Standard, label: impl Into<String>) -> Node {
-        Node::Standard { kind, label: label.into() }
-    }
-
     /// An enabled submenu shown on every platform.
     pub fn submenu(label: impl Into<String>, children: Vec<Node>) -> Node {
         Node::Submenu { label: label.into(), english: None, children, role: None, platforms: Platforms::ALL, enabled: true }
-    }
-
-    /// Set the English name of an item's label or a submenu's title.
-    pub fn english(mut self, english: impl Into<String>) -> Node {
-        match &mut self {
-            Node::Item(it) => it.english = Some(english.into()),
-            Node::Submenu { english: e, .. } => *e = Some(english.into()),
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
     }
 
     /// Set whether an item can be chosen or a submenu opened:
@@ -472,26 +405,6 @@ impl Node {
         match &mut self {
             Node::Item(it) => it.enabled = on,
             Node::Submenu { enabled, .. } => *enabled = on,
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
-    }
-
-    /// Give an item or a submenu a role: `Node::submenu("Theme", pages).role(ItemRole::Appearance)`.
-    pub fn role(mut self, role: ItemRole) -> Node {
-        match &mut self {
-            Node::Item(it) => it.role = Some(role),
-            Node::Submenu { role: r, .. } => *r = Some(role),
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
-    }
-
-    /// Show an item or a submenu only on `platforms`.
-    pub fn platforms(mut self, platforms: Platforms) -> Node {
-        match &mut self {
-            Node::Item(it) => it.platforms = platforms,
-            Node::Submenu { platforms: p, .. } => *p = platforms,
             Node::Separator | Node::Standard { .. } => {}
         }
         self
@@ -661,36 +574,6 @@ impl Row {
     /// Set the label's English name.
     pub fn english(mut self, english: impl Into<String>) -> Row {
         self.english = Some(english.into());
-        self
-    }
-
-    /// Whether the row can be chosen.
-    pub fn enabled(mut self, on: bool) -> Row {
-        self.enabled = on;
-        self
-    }
-
-    /// Plain, check or radio.
-    pub fn kind(mut self, kind: ItemKind) -> Row {
-        self.kind = kind;
-        self
-    }
-
-    /// The row's label colour.
-    pub fn tint(mut self, color: impl Into<Srgba>) -> Row {
-        self.tint = Some(color.into());
-        self
-    }
-
-    /// The row's hover tooltip.
-    pub fn tooltip(mut self, text: impl Into<String>) -> Row {
-        self.tooltip = Some(text.into());
-        self
-    }
-
-    /// The command the row runs while the alternate's modifiers are held as it is chosen.
-    pub fn alternate(mut self, alternate: Alternate) -> Row {
-        self.alternate = Some(alternate);
         self
     }
 

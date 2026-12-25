@@ -33,7 +33,7 @@ use bidi::{FSI, has_bidi_control, has_rtl, is_one_isolate, unwrap_isolate, wrap}
 use negotiation::posix_env_tags;
 use negotiation::{bare, candidates, is_region, marked, plural_rules};
 
-pub use bidi::{file_name, isolate, ltr, path, strip_isolates};
+pub use bidi::{isolate, ltr, strip_isolates};
 
 /// The CLDR number, plural and date data for every CLDR locale, from `data/generate.sh`.
 mod data {
@@ -70,23 +70,20 @@ mod data {
 }
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
 use icu_locale_core::Locale as IcuLocale;
 use icu_plurals::{PluralCategory, PluralOperands, PluralRules};
 
-pub use age::{AGE_SHOWN_AS_DATE, AgeStyle, relative_age};
+pub use age::{AgeStyle, relative_age};
 #[cfg(feature = "collate")]
 pub use collate::Collator;
-pub use date::{
-    CalendarDate, CalendarKind, DateFormat, DateLength, DateStyle, DateTime, LocalDate, NameLength, TimePrecision, TimeZone, Weekday, utc_stamp,
-};
-pub use fold::{Folded, Folder};
+pub use date::{CalendarDate, DateFormat, DateLength, DateStyle, DateTime, LocalDate, NameLength, TimeZone, Weekday};
+pub use fold::Folder;
 pub use format::{Digits, Format};
-pub use number::{NumberError, parse_number};
 pub use region::{HourCycle, Measurement, Paper, Region};
-pub use scripts::{Direction, Han, Script, base_direction, direction, han, scripts};
+pub use scripts::{Direction, Han, base_direction, han, scripts};
 pub use size::{FileSize, SizeUnit};
 pub use words::{Count, Counted, Word, WordRows, WordSet, WordTemplate, Words};
 
@@ -315,18 +312,6 @@ impl I18n {
         strip_isolates(&self.plural(lang, Some(PluralOperands::from(n)), n == 1, &n.to_string(), one, other))
     }
 
-    /// [`I18n::trn`] for a count with `decimals` digits after the decimal separator (`1.5 files`).
-    /// The plural form follows the digits shown, so `1.0` takes English `other`; infinities and NaN
-    /// (`∞`, `NaN`) take `other` too.
-    pub fn trn_decimal(&self, lang: Lang, n: f64, decimals: usize, one: &str, other: &str) -> String {
-        let format = self.format();
-        let Some(d) = format::to_decimal(n, decimals) else {
-            return self.plural(lang, None, false, &format.number(n, decimals), one, other);
-        };
-        let english_one = d.to_string() == "1";
-        self.plural(lang, Some(PluralOperands::from(&d)), english_one, &format.write(&d), one, other)
-    }
-
     /// `operands` `None` is the `other` category.
     fn plural(&self, lang: Lang, operands: Option<PluralOperands>, english_one: bool, n: &str, one: &str, other: &str) -> String {
         let key = format!("{one}|{other}");
@@ -366,21 +351,9 @@ impl I18n {
         Arc::clone(slot.get_or_insert_with(|| Arc::new(Format::new(&Region::system(), Digits::Locale))))
     }
 
-    /// Write numbers and dates in `region` with `digits`: the user's region setting, in one call
-    /// so the two cannot differ.
-    pub fn set_region(&self, region: &Region, digits: Digits) {
-        self.set_format(Format::new(region, digits));
-        self.set_dates(DateFormat::new(region).with_digits(digits));
-    }
-
     /// Write numbers as `format` does from now on: the user's region setting, or Latin digits.
     pub fn set_format(&self, format: Format) {
         *self.format.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(format));
-    }
-
-    /// Write numbers as the system region does again, undoing [`I18n::set_format`].
-    pub fn reset_format(&self) {
-        *self.format.write().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
     /// The languages to offer: English first, then the offered locales by code. Never the
@@ -399,12 +372,6 @@ impl I18n {
             return "English";
         }
         self.locale(lang).and_then(Locale::language_name).unwrap_or_else(|| self.code(lang))
-    }
-
-    /// Whether the language is written right to left ([`direction`]). Putting text into display
-    /// order is the app's job.
-    pub fn rtl(&self, lang: Lang) -> bool {
-        direction(self.code(lang)) == Direction::Rtl
     }
 
     /// The language for a system locale tag (`fr_CA.UTF-8`, `zh-Hant-MO`); `C` and `POSIX` are
@@ -433,12 +400,6 @@ impl I18n {
             let tags: Vec<String> = sys_locale::get_locales().collect();
             self.match_tags(tags.iter().map(String::as_str))
         })
-    }
-
-    /// Every source text looked up in the pseudo locale so far, for an audit to check against a
-    /// complete catalog. Plurals aren't recorded.
-    pub fn looked_up(&self) -> BTreeSet<String> {
-        self.pseudo.lock().unwrap_or_else(PoisonError::into_inner).keys().cloned().collect()
     }
 
     /// `source` marked for the pseudo locale, made once per string.

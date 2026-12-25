@@ -7,7 +7,6 @@ pub(crate) mod canvas;
 pub(crate) mod canvas_controls;
 pub(crate) mod contract;
 // full-window parts
-pub(crate) mod full_window_parts;
 // end of full-window parts
 
 craft_ui::registry!();

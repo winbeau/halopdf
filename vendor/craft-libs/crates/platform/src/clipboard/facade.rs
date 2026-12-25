@@ -38,12 +38,6 @@ impl Clipboard {
         Self { backend: Box::new(backend), limits: ClipboardLimits::DEFAULT, synthetic: false, ours: None }
     }
 
-    /// Sets the size limits that writes are checked against.
-    pub fn limits(mut self, limits: ClipboardLimits) -> Self {
-        self.limits = limits;
-        self
-    }
-
     /// While `true` (a frame that processes input injected by automation or a test's control
     /// channel), writes are dropped with [`Written::Fenced`] and reads still work. FigCraft's
     /// rule: "Input injected through the control channel never replaces what the user copied."
@@ -164,23 +158,10 @@ impl Clipboard {
         }
     }
 
-    /// Whether `image`, already read, is the one this app wrote last: PhotoCraft's check that a
-    /// pasted bitmap is its own copy (paste the in-app clipboard with its layers) or another
-    /// app's, without a second read.
-    // pc: crates/ui-egui/src/app/clipboard.rs:69 import_os_clipboard (os_clip_sig == sig)
-    pub fn is_ours(&self, image: &ClipboardImage) -> bool {
-        matches!(self.ours, Some(Ours::Image(signature)) if signature == image_signature(image.width, image.height, &image.rgba))
-    }
-
     /// A paste event's flavours for the backend ([`ClipboardBackend::offer`](crate::clipboard::ClipboardBackend::offer)); the web shell
     /// calls it with `flavors_from_event` before the paste command runs.
     pub fn offer_paste(&mut self, flavors: Vec<Flavor>) {
         self.backend.offer(flavors);
-    }
-
-    /// Forgets the last write's signature (the in-app copy was cleared).
-    pub fn forget_ours(&mut self) {
-        self.ours = None;
     }
 
     /// The backend, for calls the wrapper does not forward.

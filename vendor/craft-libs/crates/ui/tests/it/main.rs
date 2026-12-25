@@ -3,7 +3,6 @@
 pub(crate) mod api_map;
 pub(crate) mod canvas;
 pub(crate) mod components_index;
-pub(crate) mod form_dialogs;
 
 pub(crate) mod shell;
 

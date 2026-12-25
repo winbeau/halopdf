@@ -78,15 +78,6 @@ pub fn tree_panels<P>(root: &Node<P>) -> Vec<&P> {
     panels
 }
 
-/// The shown panel of a tree's first group.
-pub fn first_active<P>(root: &Node<P>) -> Option<&P> {
-    match leaves(root).into_iter().next()?.0 {
-        Node::Tabs { panels, active } => panels.get(*active),
-        Node::Stack { entries } => entries.first().map(|e| &e.panel),
-        Node::Split { .. } | Node::Dock { .. } => None,
-    }
-}
-
 /// Put `new` on the `zone` side of the frame at `path`: the frame splits into two halves and
 /// every other frame keeps its size.
 pub(super) fn split_frame<P>(root: &mut Node<P>, path: &[bool], new: Node<P>, zone: DockSide) -> bool {
@@ -271,11 +262,6 @@ impl<P: Clone + Eq + Hash> Layout<P> {
     /// The group at `place` of a dock column or a floating window; `None` for a `Tabs` or `Stack` node.
     pub fn group(&self, place: &PanelPlace) -> Option<&Group<P>> {
         self.column(place)?.groups.get(place.group_index()?)
-    }
-
-    /// Whether opening `panel` shows its column's flyout instead of the column: its column is collapsed to icons.
-    pub fn opens_in_flyout(&self, panel: &P) -> bool {
-        self.place(panel).is_some_and(|place| self.column(&place).is_some_and(|column| column.iconic))
     }
 }
 

@@ -15,32 +15,16 @@
 
 use crate::runtime::egui::sizing;
 use crate::runtime::frame::{self, PerViewport};
-use craft_behavior::layout_memory::{SizeTween, measure_tolerance, measured_change_asks_for_discard};
+use craft_behavior::layout_memory::{measure_tolerance, measured_change_asks_for_discard};
 use craft_behavior::{Axis, Proposal};
 use egui::{Context, Id, IdMap, IdSet, Vec2};
 use std::any::Any;
 use std::sync::{Arc, Mutex};
 
-/// What an entry holds.
-#[derive(Clone, Copy, Debug)]
-enum Value {
-    Size(Vec2),
-    #[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "size tweens are used by the body step"))]
-    Tween(SizeTween),
-}
-
-impl Value {
-    fn at(self, now: f64) -> Vec2 {
-        match self {
-            Value::Size(size) => size,
-            Value::Tween(tween) => tween.at(now),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 struct Entry {
-    value: Option<Value>,
+    /// The size it holds.
+    value: Option<Vec2>,
     /// The pass that read the entry for a placement, and what it read.
     used: Option<(u64, Option<Vec2>)>,
     /// The frame the size last changed in.
@@ -91,15 +75,12 @@ pub(crate) trait Contribution: Send + Sync {
 /// Restores what a contribution changed in its aggregator ([`Contribution::undo`]).
 pub(crate) type TakeBack = Box<dyn FnOnce(&Context) + Send + Sync>;
 
-/// What a record holds: a measure, or a text the run found that content outside the body shows (the value text a
-/// viewer shows beside a story). A text is an output of the measuring run as much as its size, so it serves exactly
-/// when the run's measure does.
+/// What a record holds: a measure.
 #[derive(Clone, Debug, PartialEq)]
 enum Recorded {
     Measured(Measured),
     /// The width a row's shrink step gave a unit, as a measure, and whether it narrowed the unit or dropped it.
     Shrink(Measured, ShrinkGiven),
-    Text(Option<Arc<str>>),
 }
 
 /// One thing a measuring run handed forward, in the order it did.
@@ -399,18 +380,17 @@ impl Entries {
     }
 }
 
-/// The pass, frame and clock of the running viewport, read before the service lock is taken.
+/// The pass and frame of the running viewport, read before the service lock is taken.
 struct Moment {
     viewport: egui::ViewportId,
     pass: u64,
     frame: u64,
-    now: f64,
 }
 
 impl Moment {
     fn of(ctx: &Context) -> Moment {
         let facts = frame::facts(ctx);
-        Moment { viewport: facts.viewport, pass: facts.pass_nr, frame: facts.frame_nr, now: facts.now }
+        Moment { viewport: facts.viewport, pass: facts.pass_nr, frame: facts.frame_nr }
     }
 }
 
@@ -439,7 +419,7 @@ pub(crate) fn read(ctx: &Context, id: Id) -> Option<Vec2> {
     with(ctx, &moment, |memory| {
         let entry = memory.entries.entry(id).or_default();
         entry.touched = moment.frame;
-        let value = entry.value.map(|value| value.at(moment.now));
+        let value = entry.value;
         if entry.used.is_none_or(|(pass, _)| pass != moment.pass) {
             entry.used = Some((moment.pass, value));
         }
@@ -447,17 +427,11 @@ pub(crate) fn read(ctx: &Context, id: Id) -> Option<Vec2> {
     })
 }
 
-/// The size entry under `id` without a placement using it.
-#[cfg(feature = "testing")]
-pub(crate) fn peek(ctx: &Context, id: Id) -> Option<Vec2> {
-    peeking(ctx, |read| read(id))
-}
-
 /// Runs `f` with a reader of the size entries that takes no placement and fixes the pass and clock once, for a
 /// caller that reads many entries.
 pub(crate) fn peeking<R>(ctx: &Context, f: impl FnOnce(&dyn Fn(Id) -> Option<Vec2>) -> R) -> R {
     let moment = Moment::of(ctx);
-    with(ctx, &moment, |memory| f(&|id| memory.entries.get(&id).and_then(|entry| entry.value).map(|value| value.at(moment.now))))
+    with(ctx, &moment, |memory| f(&|id| memory.entries.get(&id).and_then(|entry| entry.value)))
 }
 
 /// Records the size a block measured this pass. A change asks for a discard pass only under the tolerance
@@ -471,7 +445,7 @@ pub(crate) fn record(ctx: &Context, id: Id, real: Vec2) {
         entry.touched = moment.frame;
         let placed = entry.used.take().filter(|(pass, _)| *pass == moment.pass).map(|(_, value)| value);
         let changed_last_frame = entry.changed.is_some_and(|frame| frame + 1 == moment.frame);
-        let previous = entry.value.map(|value| value.at(moment.now));
+        let previous = entry.value;
         if let Some(recorded) = placed
             && measured_change_asks_for_discard(recorded, real, changed_last_frame, tolerance)
         {
@@ -483,7 +457,7 @@ pub(crate) fn record(ctx: &Context, id: Id, real: Vec2) {
         if differs {
             entry.changed = Some(moment.frame);
         }
-        entry.value = Some(Value::Size(if differs { real } else { previous.unwrap_or(real) }));
+        entry.value = Some(if differs { real } else { previous.unwrap_or(real) });
     });
 }
 
@@ -513,34 +487,14 @@ pub(crate) fn emit_shrink(ctx: &Context, id: Id, measured: Measured, given: Shri
     emit(ctx, id, Recorded::Shrink(measured, given));
 }
 
-/// Hands forward a text a run found under `id` that content outside the body it runs in shows, as `emit_record`
-/// hands forward a measure: it serves the rest of this pass, and a later pass that takes the kept measurement of a body
-/// it ran in gets it with that measurement, where the content that found it does not run. A real run emits it too: a
-/// text other than the one a kept transcript gave the pass shows that transcript changed.
-///
-/// A memoized view that replays emits it again.
-pub fn emit_text(ctx: &Context, id: Id, text: Option<&str>) {
-    emit(ctx, id, Recorded::Text(text.map(Arc::from)));
-    super::replay::journal(ctx, || (id, text.map(Arc::<str>::from)), |ctx, (id, text)| emit(ctx, *id, Recorded::Text(text.clone())));
-}
-
-/// The text a run of this pass handed forward under `id` ([`emit_text`]), or a kept transcript gave this pass.
-pub fn text(ctx: &Context, id: Id) -> Option<Arc<str>> {
-    let moment = Moment::of(ctx);
-    let pass = ctx.cumulative_pass_nr();
-    with(ctx, &moment, |memory| match memory.measured.get(&id).filter(|found| found.pass == pass) {
-        Some(Found { recorded: Recorded::Text(text), .. }) => text.clone(),
-        _ => None,
-    })
-}
-
 fn emit(ctx: &Context, id: Id, mut recorded: Recorded) {
     let moment = Moment::of(ctx);
     let pass = ctx.cumulative_pass_nr();
     let tolerance = measure_tolerance(crate::runtime::egui::scale::pixels_per_point(ctx));
     with(ctx, &moment, |memory| {
         // A measure keys on what it read: the room, and the inputs the innermost open body read so far.
-        if let Recorded::Measured(measured) | Recorded::Shrink(measured, _) = &mut recorded {
+        {
+            let (Recorded::Measured(measured) | Recorded::Shrink(measured, _)) = &mut recorded;
             measured.inputs = memory
                 .measuring
                 .iter()
@@ -1131,27 +1085,6 @@ pub(crate) fn close_content(ctx: &Context, regions: &[(Id, Vec2)]) {
             memory.changed(moment.frame, scope.body);
         }
     });
-}
-
-/// Starts a size tween under `id` that readers evaluate at their clock. It asks for no discard pass: the
-/// size changes by design while it runs.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "size tweens are used by the body step"))]
-pub(crate) fn tween(ctx: &Context, id: Id, from: Vec2, to: Vec2, duration: f64) {
-    let moment = Moment::of(ctx);
-    with(ctx, &moment, |memory| {
-        let entry = memory.entries.entry(id).or_default();
-        entry.touched = moment.frame;
-        entry.value = Some(Value::Tween(SizeTween::new(from, to, moment.now, duration)));
-    });
-}
-
-/// Whether a tween under `id` has not reached its end.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "size tweens are used by the body step"))]
-pub(crate) fn is_animating(ctx: &Context, id: Id) -> bool {
-    let moment = Moment::of(ctx);
-    with(ctx, &moment, |memory| {
-        memory.entries.get(&id).is_some_and(|entry| matches!(entry.value, Some(Value::Tween(tween)) if !tween.is_done(moment.now)))
-    })
 }
 
 /// Drops every kept measurement, so the next pass measures each body as a first pass would.

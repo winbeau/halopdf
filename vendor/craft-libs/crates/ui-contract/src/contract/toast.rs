@@ -38,18 +38,6 @@ impl CardOutcome {
 pub struct ToastHost;
 
 impl ToastHost {
-    /// Lays out every queued toast of `window`, oldest at the top, at the end-bottom corner of `body` (a rect of `ui`'s
-    /// layer), and
-    /// draws each with `card(ui, toast, salt)`, where `salt` is stable for the card. A card the pointer rests on keeps
-    /// its timer paused; the first show of a toast announces it. When the queue empties the layer fades out with the
-    /// last cards.
-    ///
-    /// The layer takes no room in the body that calls it, so a sizing pass of that body skips it and the real run
-    /// opens the layer's stages once per pass.
-    pub fn show(ui: &Ui, window: &WindowKey, body: Rect, card: &mut dyn FnMut(&mut Ui, &Toast, IdSalt) -> CardOutcome) {
-        Self::show_at(ui, window, body, None, card);
-    }
-
     /// Shows the queue at a bottom alignment of its body, or at the locale's trailing bottom corner when `None`.
     pub fn show_at(ui: &Ui, window: &WindowKey, body: Rect, alignment: Option<Align2>, card: &mut dyn FnMut(&mut Ui, &Toast, IdSalt) -> CardOutcome) {
         let ctx = ui.ctx();

@@ -523,32 +523,6 @@ impl<K: Clone + Eq + Hash + Send + 'static, R: Send + 'static> JobQueue<K, R> {
         let state = self.shared.lock();
         QueueCounts { queued: state.queued.len(), running: state.running.len(), finished: state.finished.len() }
     }
-
-    /// Stops the queue: waiting jobs are dropped, running ones are cancelled, no new job starts,
-    /// and the call waits up to `timeout` for the running ones to end. Returns whether every one
-    /// has; one that hasn't is left to end on its own and its result is discarded. For owners about
-    /// to end the process (`std::process::exit` never drops the queue). Never waits for a job
-    /// running on the calling thread (a queue shut down by one of its own jobs).
-    // lightcraft: crates/preview/src/pool.rs:155 `shutdown` (storytold/lightcraft#620).
-    pub fn shutdown(&self, timeout: Duration) -> bool {
-        let me = thread::current().id();
-        let deadline = Instant::now().checked_add(timeout);
-        let mut state = self.shared.lock();
-        state.stop();
-        loop {
-            if !state.running.iter().any(|r| r.thread != me) {
-                return true;
-            }
-            let left = match deadline {
-                Some(deadline) => deadline.saturating_duration_since(Instant::now()),
-                None => timeout,
-            };
-            if left.is_zero() {
-                return false;
-            }
-            state = self.shared.ended.wait_timeout(state, left).unwrap_or_else(|e| e.into_inner()).0;
-        }
-    }
 }
 
 impl<K, R> Drop for JobQueue<K, R> {

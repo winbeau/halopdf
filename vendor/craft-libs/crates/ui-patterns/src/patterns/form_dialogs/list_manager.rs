@@ -158,13 +158,6 @@ impl ListManagerAction {
         self
     }
 
-    /// Tells `tooltip` while the button is enabled.
-    #[must_use]
-    pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
-        self.tooltip = Some(tooltip.into());
-        self
-    }
-
     /// Enabled only on entries of `kind`.
     #[must_use]
     pub fn kind(mut self, kind: u32) -> Self {

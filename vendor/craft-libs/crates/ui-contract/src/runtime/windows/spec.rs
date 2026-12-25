@@ -124,49 +124,10 @@ impl WindowSpec {
         }
     }
 
-    /// Sets what the window is for.
-    #[must_use]
-    pub fn kind(mut self, kind: WindowKind) -> Self {
-        self.kind = kind;
-        self
-    }
-
-    /// Sets who draws the frame, whatever the installed decision says.
-    #[must_use]
-    pub fn chrome(mut self, chrome: WindowChrome) -> Self {
-        self.chrome = Some(chrome);
-        self
-    }
-
-    /// Sets the caption buttons.
-    #[must_use]
-    pub fn captions(mut self, captions: Option<Captions>) -> Self {
-        self.captions = captions;
-        self
-    }
-
-    /// Takes the chrome and the captions from a decided `frame`; a frame without buttons has no captions.
-    #[must_use]
-    pub fn frame(mut self, frame: &Frame) -> Self {
-        self.chrome = Some(chrome_of(frame));
-        self.captions = match frame {
-            Frame::Integrated(captions) if !captions.is_empty() => Some(captions.clone()),
-            _ => None,
-        };
-        self
-    }
-
     /// Sets the level.
     #[must_use]
     pub fn level(mut self, level: WindowLevel) -> Self {
         self.level = level;
-        self
-    }
-
-    /// Sets whether the window has a taskbar or Dock entry.
-    #[must_use]
-    pub fn taskbar(mut self, taskbar: bool) -> Self {
-        self.taskbar = taskbar;
         self
     }
 
@@ -181,14 +142,6 @@ impl WindowSpec {
     #[must_use]
     pub fn passes_pointer(mut self, passes_pointer: bool) -> Self {
         self.passes_pointer = passes_pointer;
-        self
-    }
-
-    /// Sets whether the window opens hidden and appears after its first paint, so a window that shows a capture or
-    /// other content that must be ready does not flash an empty frame.
-    #[must_use]
-    pub fn shown_after_first_paint(mut self, hidden_until_painted: bool) -> Self {
-        self.shown_after_first_paint = hidden_until_painted;
         self
     }
 }

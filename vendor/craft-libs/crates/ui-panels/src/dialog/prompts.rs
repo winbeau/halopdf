@@ -99,24 +99,6 @@ pub struct PromptAnswer {
     tag: Option<Box<dyn Any + Send>>,
 }
 
-impl PromptAnswer {
-    /// The tag, when the prompt had one of type `T`.
-    pub fn tag<T: Any>(&self) -> Option<&T> {
-        self.tag.as_deref()?.downcast_ref()
-    }
-
-    /// Takes the tag out when it is a `T`; a tag of another type stays.
-    pub fn take_tag<T: Any>(&mut self) -> Option<T> {
-        match self.tag.take()?.downcast::<T>() {
-            Ok(tag) => Some(*tag),
-            Err(other) => {
-                self.tag = Some(other);
-                None
-            }
-        }
-    }
-}
-
 impl fmt::Debug for PromptAnswer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PromptAnswer").field("choice", &self.choice).field("skip", &self.skip).field("tag", &self.tag.is_some()).finish()
@@ -218,11 +200,6 @@ pub struct StandardPrompt {
 type Content = (Label, Label, Vec<(PromptChoice, Reply)>);
 
 impl StandardPrompt {
-    /// The tag attached with the `tag` builder, when it is a `T`: tells which family's prompt is open.
-    pub fn tag_as<T: Any>(&self) -> Option<&T> {
-        self.tag.as_deref()?.downcast_ref()
-    }
-
     /// A prompt asking `kind`, with no tag and no "Don't show again" box.
     pub fn new(kind: PromptKind) -> Self {
         Self {
@@ -330,13 +307,6 @@ impl StandardPrompt {
         self
     }
 
-    /// A collapsible section under the message; `label` names its header ("Details").
-    #[must_use]
-    pub fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
-        self.details = Some((label.into(), text.into()));
-        self
-    }
-
     /// A line under the message in the colour of `tone`.
     #[must_use]
     pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
@@ -356,16 +326,6 @@ impl StandardPrompt {
     pub fn dont_show_again(mut self) -> Self {
         self.skip_box = true;
         self
-    }
-
-    /// The framework's damaged-file prompt for the file `name`: Open Anyway or Cancel.
-    pub fn damaged_file(name: impl Into<String>) -> Self {
-        Self::new(PromptKind::DamagedFile { name: name.into() })
-    }
-
-    /// The question this prompt asks.
-    pub fn kind(&self) -> &PromptKind {
-        &self.kind
     }
 
     /// The title, message and answers of the kind, with the app's replacements applied.

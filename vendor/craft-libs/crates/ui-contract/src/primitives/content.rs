@@ -17,8 +17,6 @@ use std::sync::Arc;
 
 /// The weight of a regular run.
 const REGULAR: u16 = 400;
-/// The weight of a bold run.
-const BOLD: u16 = 700;
 /// The lightest weight that takes the semibold family.
 const BOLD_FROM: u16 = 600;
 
@@ -75,21 +73,6 @@ impl<'a> ContentPainterCx<'a> {
     /// that strokes with the raw painter takes its widths here, so a hairline stays one physical pixel.
     pub fn stroke_width(&self, width: StrokeWidth) -> f32 {
         width.points(self.tokens, self.painter.ctx().pixels_per_point())
-    }
-
-    /// Runs `paint` with a `ContentPainterCx` whose painting is `share` as opaque as it would be: the fade
-    /// `Draw::faded` applies (fades multiply; a value outside 0 to 1 is clamped and a non-finite one leaves the
-    /// opacity as it was).
-    pub fn faded(&self, share: f32, paint: impl FnOnce(&ContentPainterCx<'_>)) {
-        let faded = ContentPainterCx {
-            painter: super::draw::faded_painter(&self.painter, share),
-            tokens: self.tokens,
-            direction: self.direction,
-            env: self.env,
-            ink: self.ink,
-            data: self.data,
-        };
-        paint(&faded);
     }
 
     /// Runs `paint` with a `ContentPainterCx` whose painting is clipped to `rect` (inside the clip it already has).
@@ -149,11 +132,6 @@ impl<'a> DocText<'a> {
     pub const fn elide(mut self) -> Self {
         self.elide = true;
         self
-    }
-
-    /// The text of every run, joined.
-    pub fn full_text(&self) -> String {
-        self.runs.iter().map(|run| run.text.as_ref()).collect()
     }
 
     /// Lays the runs out with the context's fonts: the call behind `ContentPainterCx::layout`, `Draw::doc` and `Text`
@@ -279,34 +257,6 @@ impl<'a> DocRun<'a> {
     #[must_use]
     pub fn italic(mut self) -> Self {
         self.italic = true;
-        self
-    }
-
-    /// Bold weight.
-    #[must_use]
-    pub fn bold(mut self) -> Self {
-        self.weight = BOLD;
-        self
-    }
-
-    /// Underlined.
-    #[must_use]
-    pub fn underline(mut self) -> Self {
-        self.underline = true;
-        self
-    }
-
-    /// Struck through.
-    #[must_use]
-    pub fn strikethrough(mut self) -> Self {
-        self.strikethrough = true;
-        self
-    }
-
-    /// `points` of space before the run.
-    #[must_use]
-    pub fn indent(mut self, points: f32) -> Self {
-        self.indent = points;
         self
     }
 

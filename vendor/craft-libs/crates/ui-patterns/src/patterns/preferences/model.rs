@@ -97,13 +97,6 @@ impl<'a> PageSpec<'a> {
         self
     }
 
-    /// Sets extra search text for the page.
-    #[must_use]
-    pub fn keywords(mut self, keywords: &'a str) -> Self {
-        self.keywords = keywords;
-        self
-    }
-
     /// Whether the page has anything to show: a custom page, or a visible row.
     pub fn has_content(&self) -> bool {
         self.custom || self.elsewhere || self.groups.iter().any(|g| g.rows.iter().any(|r| r.visible))
@@ -187,20 +180,6 @@ impl<'a> RowSpec<'a> {
     #[must_use]
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
-        self
-    }
-
-    /// Chooses how a [`RowKind::Choice`] row draws its options: `true` as segments, `false` as a drop-down.
-    #[must_use]
-    pub fn pills(mut self, pills: bool) -> Self {
-        self.pills = Some(pills);
-        self
-    }
-
-    /// Sets the step of a [`RowKind::Float`] row.
-    #[must_use]
-    pub fn step(mut self, step: f64) -> Self {
-        self.step = Some(step);
         self
     }
 }

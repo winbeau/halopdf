@@ -16,7 +16,6 @@ enum Token {
     Open,
     Move,
     Caret,
-    Outline,
 }
 
 /// How a value approaches its target.
@@ -53,7 +52,6 @@ impl MotionSpec {
             Token::Open => tokens.open,
             Token::Move => tokens.r#move,
             Token::Caret => tokens.caret,
-            Token::Outline => tokens.outline,
         }
     }
 }
@@ -72,14 +70,8 @@ pub mod spec {
     pub const OPEN_RISE: MotionSpec = MotionSpec::new(Token::Open, MotionKind::Travel, Curve::Tween);
     /// An element moving within the screen.
     pub const MOVE: MotionSpec = MotionSpec::new(Token::Move, MotionKind::Travel, Curve::Tween);
-    /// A text caret gliding to its new place.
-    pub const CARET: MotionSpec = MotionSpec::new(Token::Caret, MotionKind::Travel, Curve::Tween);
-    /// A selection outline gliding to its new cells.
-    pub const OUTLINE: MotionSpec = MotionSpec::new(Token::Outline, MotionKind::Travel, Curve::Tween);
     /// A target that moves every frame: zoom ease, remote cursors, autoscroll.
     pub const FOLLOW: MotionSpec = MotionSpec::new(Token::Move, MotionKind::Travel, Curve::Follow);
-    /// A spinner, marching ants or a pulse.
-    pub const LOOP: MotionSpec = MotionSpec::new(Token::Move, MotionKind::Loop, Curve::Tween);
     /// A text caret's blink.
     pub const BLINK: MotionSpec = MotionSpec::new(Token::Caret, MotionKind::Blink, Curve::Tween);
 }

@@ -78,11 +78,6 @@ impl<G: GroupKind> GroupHandle<G> {
         }
     }
 
-    /// The group's pick this frame.
-    pub fn selected(&self) -> Option<G::Member> {
-        self.with(|state| state.selected.clone())
-    }
-
     /// Whether `value` is the group's pick.
     pub fn is(&self, value: &G::Member) -> bool {
         self.with(|state| state.selected.as_ref() == Some(value))

@@ -52,11 +52,6 @@ impl Collator {
             None => a.cmp(b),
         }
     }
-
-    /// Sort `items` by the text `key` gives each one.
-    pub fn sort_by_key<T>(&self, items: &mut [T], key: impl Fn(&T) -> &str) {
-        items.sort_by(|a, b| self.compare(key(a), key(b)));
-    }
 }
 
 /// `locale` as a BCP 47 tag: `_` → `-`, a glibc codeset dropped and its script modifier made a

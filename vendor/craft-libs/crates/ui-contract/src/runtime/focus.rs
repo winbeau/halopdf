@@ -23,7 +23,6 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub use crate::runtime::keys::Intents;
 pub use craft_behavior::{Letters, Roving};
 pub use policy::{ActivateKeys, EditSet, EndKey, EnterRule, FocusPolicy, FocusRequest, FocusTarget, Initial, KeepKeys, KeyUse, NudgeMods, TabReach};
 
@@ -946,12 +945,6 @@ pub(crate) fn take_reveal_of(ctx: &Context, id: Id) -> Option<Option<PartRef>> {
 /// components `of` takes: each member of a roving group, whatever the platform's Tab setting.
 pub(crate) fn tab_order(ctx: &Context, of: impl Fn(Id) -> bool) -> Vec<StopKey> {
     with(ctx, |state| state.tab_order(|rec| of(rec.stop.id)))
-}
-
-/// The component the last `request` or Tab move asked the enclosing scroll owner to reveal.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "the component pipeline (F3) registers and reads it"))]
-pub(crate) fn take_reveal(ctx: &Context) -> Option<StopKey> {
-    with(ctx, |state| state.revealed.take())
 }
 
 /// The begin hook: applies a pending request and this pass's Tab and F6 moves, then classifies the press.

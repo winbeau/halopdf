@@ -311,14 +311,6 @@ impl Keymap {
         self
     }
 
-    /// Chords that cannot be assigned or bound, e.g. [`reserved::system`](crate::reserved::system).
-    /// Without this call the keymap reserves no chord.
-    pub fn with_reserved(mut self, chords: Vec<Chord>) -> Keymap {
-        self.reserved = chords;
-        self.reload();
-        self
-    }
-
     /// Loads `overrides` ([`Keymap::set_overrides`]).
     pub fn with_overrides(mut self, overrides: Overrides) -> Keymap {
         self.set_overrides(overrides);
@@ -645,18 +637,6 @@ impl Keymap {
         let Some(i) = self.find(command) else { return Vec::new() };
         let new: Vec<Bound> = bindings.iter().map(|b| self.bound(i, b)).collect();
         self.clashes(i, &new).into_iter().map(|(j, b)| Holder { command: self.catalog[j].command.clone(), binding: self.public(j, &b) }).collect()
-    }
-
-    /// Whether binding `x` of command `a` and binding `y` of another command `b` clash, by the
-    /// rules of [`Keymap::clashing`].
-    pub(crate) fn pair_clashes(&self, a: &CommandRef, x: &Binding, b: &CommandRef, y: &Binding) -> bool {
-        let (Some(i), Some(j)) = (self.find(a), self.find(b)) else { return false };
-        if i == j || self.same_group(i, j) {
-            return false;
-        }
-        let (bx, by) = (self.bound(i, x), self.bound(j, y));
-        let t = bx.0.effective(self.platform);
-        t == by.0.effective(self.platform) && !self.twins(i, j, t) && self.scopes.relation(&bx.1, &by.1) == Some(true)
     }
 
     /// Whether both commands of `conflict` have its chord among their defaults, so they share it by

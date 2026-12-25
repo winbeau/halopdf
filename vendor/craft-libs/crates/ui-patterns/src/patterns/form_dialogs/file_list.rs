@@ -37,7 +37,6 @@ craft_ui::words! {
         add_open_files: "fileListPicker.addOpenFiles" = "Add Open Files";
         sort_by_name: "fileListPicker.sortByName" = "Sort By Name";
         add_files: "fileListPicker.addFiles" = "Add the files to load";
-        choose_folder: "fileListPicker.chooseFolder" = "Choose a folder to load";
     }
 }
 
@@ -75,26 +74,6 @@ impl FileList {
                 self.files.push(path);
             }
         }
-    }
-
-    /// Whether OK may run: Files mode needs a file, Folder mode a folder.
-    pub fn is_valid(&self) -> bool {
-        match self.mode {
-            FileListMode::Files => !self.files.is_empty(),
-            FileListMode::Folder => self.folder.as_ref().is_some_and(|folder| !folder.as_os_str().is_empty()),
-        }
-    }
-
-    /// Why OK can't run, for the dialog's message: "Add the files to load" or "Choose a folder to load"; `None` when
-    /// [`is_valid`](Self::is_valid).
-    pub fn problem<'l>(&self, words: &'l FileListWords) -> Option<&'l str> {
-        if self.is_valid() {
-            return None;
-        }
-        Some(match self.mode {
-            FileListMode::Files => words.add_files.as_str(),
-            FileListMode::Folder => words.choose_folder.as_str(),
-        })
     }
 }
 

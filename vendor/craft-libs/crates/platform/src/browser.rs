@@ -30,6 +30,7 @@ impl PreparedDownload {
         options.set_type(mime);
         Self::blob(name, &Blob::new_with_u8_array_sequence_and_options(&parts, &options)?)
     }
+
     /// Prepare a hidden link and owned object URL for an existing Blob.
     /// Blank filenames, missing browser DOM and setup failures return an error.
     pub fn blob(name: &str, blob: &Blob) -> Result<Self, JsValue> {

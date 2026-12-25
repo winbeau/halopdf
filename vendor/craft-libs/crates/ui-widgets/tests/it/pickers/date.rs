@@ -4,10 +4,10 @@ use craft_behavior::NavMove;
 use craft_i18n::{DateFormat, Weekday};
 use craft_ui::buttons::Button;
 use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::pickers::{CalendarPopover, CalendarView, DatePicker, DatePrecision, PickedDate};
+use craft_ui::pickers::{CalendarPopover, CalendarView, DatePrecision, PickedDate};
 use craft_ui::runtime::env::Env;
 use craft_ui::testing::Fixture;
-use egui::{Key, Modifiers, Ui};
+use egui::Ui;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -97,20 +97,6 @@ fn the_calendar_popover_follows_a_value_set_while_it_is_open() {
     });
     fixture.idle(10);
     follows(&mut fixture, &value, &titles, "the calendar popover");
-
-    let value = Rc::new(Cell::new(Some(PickedDate::day(YEAR, AUGUST, 14))));
-    let (shown, named) = (value.clone(), titles.clone());
-    let mut fixture = Fixture::new(move |ui| {
-        record_titles(ui, &named);
-        let mut now = shown.get();
-        DatePicker::new("From", Bind::bound(&mut now)).precisions(&[DatePrecision::Day]).show(ui);
-        shown.set(now);
-    });
-    fixture.idle(10);
-    fixture.key(Key::Tab, Modifiers::NONE);
-    fixture.key(Key::ArrowDown, Modifiers::ALT);
-    fixture.idle(4);
-    follows(&mut fixture, &value, &titles, "the date picker's calendar");
 }
 
 /// A date format keeps the weeks starting where the app puts them, whatever the locale says.

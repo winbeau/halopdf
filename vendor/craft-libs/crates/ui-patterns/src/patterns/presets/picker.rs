@@ -26,7 +26,6 @@ use crate::pickers::{FaceKind, SelectFace};
 use crate::popover::Popover;
 use crate::runtime::env::{Env, EnvView, Label};
 use crate::runtime::focus::Initial;
-use crate::runtime::memory::StageAccess;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, FocusLook, StyleCx, SurfaceLook, UiTokens};
 use crate::tile_grid::TileZoom;
@@ -276,26 +275,6 @@ impl<'a, K: Value + Eq + Hash + MemoProps + 'static> PresetPicker<'a, K> {
             columns: 6,
             resizable: None,
             opened_at: None,
-        }
-    }
-
-    /// Opens the popover at `at`, a point in the parent's layer space, while `open` is true, and shows no field: the
-    /// app opens it (a right-click on the canvas) and every close writes `false`.
-    pub fn open_at(mut self, at: Pos2, open: Bind<'a, bool>) -> Self {
-        self.opened_at = Some((at, open));
-        self
-    }
-
-    /// The presets the picker chooses among.
-    pub(super) fn preset_source(&self) -> &'a PresetSource<'a, K> {
-        self.source
-    }
-
-    /// The key the binding holds, when it holds one.
-    pub(super) fn held_key(&mut self, cx: &mut impl StageAccess) -> Option<K> {
-        match self.value.reborrow().read(cx) {
-            Some(Mixed::Same(held)) => held,
-            _ => None,
         }
     }
 

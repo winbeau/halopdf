@@ -53,22 +53,6 @@ impl ColumnKey {
     pub const fn index(column: u32) -> Self {
         ColumnKey(KeyRepr::Position(column))
     }
-
-    /// The name of a key made by [`ColumnKey::new`]; `None` for a numbered key.
-    pub fn as_str(&self) -> Option<&str> {
-        match &self.0 {
-            KeyRepr::Name(name) => Some(name),
-            KeyRepr::Position(_) => None,
-        }
-    }
-
-    /// The position a key made by [`ColumnKey::index`] holds; `None` for a named key.
-    pub fn position(&self) -> Option<u32> {
-        match self.0 {
-            KeyRepr::Position(column) => Some(column),
-            KeyRepr::Name(_) => None,
-        }
-    }
 }
 
 /// How wide a column is.

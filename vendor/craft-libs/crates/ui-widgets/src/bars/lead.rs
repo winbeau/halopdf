@@ -26,12 +26,6 @@ impl<'a> BarHome<'a> {
         BarHome { label: label.into(), on, enabled: true }
     }
 
-    /// Whether the button takes input; it is enabled by default.
-    pub fn enabled(mut self, on: bool) -> Self {
-        self.enabled = on;
-        self
-    }
-
     /// Shows the button and the rule after it.
     pub fn show(self, ui: &mut Ui) -> EditResponse<bool> {
         let shown = ToggleButton::new(self.label, self.on).icon(IconSpec::svg(IconId::new("home"))).icon_only().enabled(self.enabled).show(ui);
@@ -71,12 +65,6 @@ impl BarTool {
     /// The icon `icon` of the tool named `label`.
     pub fn new(icon: IconId, label: impl Into<Label>) -> Self {
         BarTool { icon, label: label.into(), enabled: true }
-    }
-
-    /// Whether the icon takes input; it is enabled by default. The arrow draws in the disabled look with it.
-    pub fn enabled(mut self, on: bool) -> Self {
-        self.enabled = on;
-        self
     }
 
     /// Shows the icon, its arrow and the rule after them.

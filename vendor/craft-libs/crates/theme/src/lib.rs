@@ -1,8 +1,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 //! The Craft design system's theme model: primitives (sRGB and OKLCH colour, WCAG contrast,
 //! 12-step colour ramps, fixed scales), the semantic layer built on them (themes as seeds and
-//! pins, derivation with a contrast pass, Size presets, type roles and [`resolve`]), the user's selection with its resolution
-//! ([`resolve_selection`]), and
+//! pins, derivation with a contrast pass, Size presets, type roles and [`resolve`]), the user's selection, and
 //! [`explain`], which reports how each colour got its value and every contrast pair measured.
 //!
 //! Pure data and functions: no egui, no I/O, no threads. `craft_ui::theme` turns tokens into egui
@@ -28,7 +27,6 @@ mod color_model;
 pub mod contrast;
 mod derive;
 pub mod dump;
-pub mod edit;
 mod explain;
 pub mod format;
 mod id;
@@ -52,8 +50,6 @@ mod app_sizes_tests;
 #[cfg(test)]
 mod color_model_tests;
 #[cfg(test)]
-mod edit_tests;
-#[cfg(test)]
 mod explain_tests;
 #[cfg(test)]
 mod format_tests;
@@ -66,40 +62,31 @@ mod stateful_tests;
 #[cfg(test)]
 mod tests;
 
-pub use app_sizes::{AppSizes, SizeMap, SizeValue};
+pub use app_sizes::AppSizes;
 pub use builtins::builtins;
-pub use color::{Hsb, Lab, Oklab, Oklch, Rgba, Srgba};
-pub use color_model::{
-    Channel, ColorModel, DefaultOn, HsbModel, LabModel, MAX_CHANNELS, ModelValues, OklchModel, RgbModel, builtin_models, kept_or_converted,
-};
-pub use contrast::{contrast_ratio, ensure_contrast, relative_luminance, text_contrast_min};
-pub use derive::{Anchoring, ContrastCheck, PassMove, Ramps, over};
+pub use color::{Hsb, Rgba, Srgba};
+pub use color_model::{Channel, ColorModel, DefaultOn, HsbModel, LabModel, MAX_CHANNELS, ModelValues, OklchModel, RgbModel, builtin_models};
+pub use contrast::{contrast_ratio, ensure_contrast, text_contrast_min};
+pub use derive::{ContrastCheck, PassMove, over};
 pub use explain::{ColorOrigin, Explained, PairReport, SizeLayer, SizeOrigin, explain, explain_sized};
-pub use id::{APP_DEFAULT, AppId, IconPackId, IdError, RESERVED_PREFIX, SUITE_DEFAULT, ThemeId};
-pub use identify::{Identify, identifiable_outline, visible_hover};
-pub use parts::{
-    BadgeColors, BadgeStyle, BadgeTone, BorderColors, ButtonColors, ButtonVariant, BySize, CheckOffColors, CheckOnColors, CheckSwitchColors,
-    ControlSize, Dimmed, FieldPart, ItemColors, LabelColor, MenuTint, State, States, ThumbColors,
-};
-pub use ramp::{Mode, Ramp, RampKind};
+pub use id::{AppId, IconPackId, IdError, RESERVED_PREFIX, SUITE_DEFAULT, ThemeId};
+pub use identify::identifiable_outline;
+pub use parts::{BySize, ControlSize, LabelColor, MenuTint, State, States};
+pub use ramp::Mode;
 pub use resolve::{Resolved, resolve, resolve_sized};
-pub use scale::{Duration, Easing, Elevation, Opacity, Radius, Space, Stroke};
-pub use selection::{
-    AppChoice, AppDefaults, ComponentSet, ContrastChoice, Fallback, ModeChoice, MotionChoice, Selection, Shown, SuiteChoice, SystemAppearance,
-    ThemePair, resolve_selection,
-};
+pub use scale::{Duration, Easing, Elevation, Opacity, Stroke};
+pub use selection::{ComponentSet, ContrastChoice, ModeChoice, MotionChoice, SystemAppearance};
 pub use stateful::{FlagMask, Flags, Mix, Resolve, StateMix, Stateful};
 pub use theme::{
-    AppOverrides, Appearance, Contrast, ContrastIntent, EdgeSeed, GripSeed, InterfaceFont, ModePins, ModeSeeds, PinLayer, Pins, RadiusOffset,
-    SeedOverrides, Seeds, ShapeSeed, Size, TextSize, TextSizeSteps, ThemeDef, Variants,
+    Appearance, Contrast, ContrastIntent, EdgeSeed, GripSeed, InterfaceFont, ModePins, ModeSeeds, Pins, Seeds, ShapeSeed, Size, TextSize, ThemeDef,
+    Variants,
 };
 pub use token_group::{GroupValues, TokenGroup};
 pub use tokens::{
-    AccentColors, BarSizes, CaptionColors, ColorToken, ColorTokens, ControlColors, ControlSizes, DataColors, DialogSizes, DockColumnSizes, Edge,
-    EdgeColors, ElevationTokens, FloatSizes, FontSlot, Gaps, GripMark, GripShape, HandleSizes, HitSizes, IconColors, IconSizes, Insets, KnobShape,
-    LengthSizes, LetterCase, LineColors, Motion, MotionTokens, OverlayColors, Pads, PaneSizes, PlotSizes, RadiusSet, RailSizes, RampSizes, RowSizes,
-    ShapeTokens, SizeTokens, SpaceTokens, StateColors, Status, StatusColors, StatusKind, StrokeTokens, SurfaceColors, TextColors, ThumbSamples,
-    ThumbSizes, Tokens, TypeRole, TypeStyle, TypeTokens, WellShape, WindowSizes,
+    BarSizes, ColorToken, ColorTokens, ControlSizes, DialogSizes, DockColumnSizes, Edge, ElevationTokens, FloatSizes, FontSlot, Gaps, GripMark,
+    GripShape, HandleSizes, HitSizes, IconSizes, Insets, KnobShape, LengthSizes, LetterCase, Motion, MotionTokens, Pads, PaneSizes, PlotSizes,
+    RadiusSet, RailSizes, RampSizes, RowSizes, ShapeTokens, SizeTokens, SpaceTokens, Status, StrokeTokens, ThumbSamples, ThumbSizes, Tokens,
+    TypeRole, TypeStyle, TypeTokens, WellShape, WindowSizes,
 };
 pub use values::ColorSource;
 pub use variant::{CustomVariant, Emphasis, RadiusStep, Variant, VariantLook};

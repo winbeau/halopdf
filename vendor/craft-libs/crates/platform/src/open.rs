@@ -29,22 +29,10 @@ pub use craft_docpath::names::natural_cmp;
 
 use crate::PlatformText;
 
-/// "Couldn't open {name}: {error}", shown in the status bar and as an error notice.
-pub const OPEN_FAILED: PlatformText = PlatformText { id: "open.failed", english: "Couldn't open {name}: {error}" };
-/// "Couldn't place {name}: {error}", for a file dropped on the canvas.
-pub const PLACE_FAILED: PlatformText = PlatformText { id: "open.placeFailed", english: "Couldn't place {name}: {error}" };
-/// A path that isn't valid Unicode, when opening.
-pub const PATH_NOT_UNICODE_OPEN: PlatformText =
-    PlatformText { id: "open.pathNotUnicode", english: "{path}: the path is not valid Unicode; rename the file and open it again." };
-/// A path that isn't valid Unicode, when saving.
-pub const PATH_NOT_UNICODE_SAVE: PlatformText =
-    PlatformText { id: "open.pathNotUnicodeSave", english: "{path}: the path is not valid Unicode; save under another name." };
 /// [`reveal`] of a file that was moved or deleted.
 pub const FILE_GONE: PlatformText = PlatformText { id: "open.fileGone", english: "The file no longer exists" };
 /// [`reveal`] when no file manager answered.
 pub const REVEAL_FAILED: PlatformText = PlatformText { id: "open.revealFailed", english: "Could not reveal the file in the system file manager" };
-/// Every [`PlatformText`] of this module, for the missing-translation report ([`crate::texts`]).
-pub const TEXTS: &[PlatformText] = &[OPEN_FAILED, PLACE_FAILED, PATH_NOT_UNICODE_OPEN, PATH_NOT_UNICODE_SAVE, FILE_GONE, REVEAL_FAILED];
 
 /// Where files dropped on the window land. winit's drops carry no position, so the app finds it
 /// from the pointer (PhotoCraft asks the OS while files hover); unknown counts as
@@ -248,16 +236,6 @@ fn absolute(path: &Path) -> PathBuf {
 
 fn push(queue: &Mutex<VecDeque<Intake>>, batch: Intake) {
     queue.lock().unwrap_or_else(PoisonError::into_inner).push_back(batch);
-}
-
-/// A path as text, or the message for one that isn't valid Unicode ([`PATH_NOT_UNICODE_SAVE`]
-/// when `saving`, else [`PATH_NOT_UNICODE_OPEN`]) with `{path}` filled in lossily.
-// pc: crates/ui-egui/src/file_open.rs:75 path_text
-pub fn path_text(path: &Path, saving: bool) -> Result<String, String> {
-    path.to_str().map(str::to_owned).ok_or_else(|| {
-        let line = if saving { PATH_NOT_UNICODE_SAVE } else { PATH_NOT_UNICODE_OPEN };
-        line.english.replace("{path}", &path.to_string_lossy())
-    })
 }
 
 /// Whether `reveal` can show a file on this platform.

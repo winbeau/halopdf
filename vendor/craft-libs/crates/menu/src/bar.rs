@@ -24,9 +24,6 @@ use crate::layout::Target;
 use crate::model::{MenuBar, MenuRole};
 use crate::palette::entries_of;
 
-/// Whether a menu of the bar is open; the app's single-key shortcuts wait while it is true.
-pub use craft_ui::menu::bar::{is_focused, is_open};
-
 craft_ui::words! {
     /// The words of the in-window bar that the menu family does not hold.
     struct BarWords {
@@ -170,7 +167,7 @@ impl<'a> MenuBarUi<'a> {
 
 /// The bar's view: the titles through [`craft_ui::menu::MenuBar`], each menu's rows as command rows.
 fn show_bar(props: &mut BarProps<'_>, ui: &mut Ui) -> MenuBarOutput {
-    let rows = Rows::new(props.target).preferred(props.preferred).icons(props.icons).compact(props.compact);
+    let rows = Rows::new().preferred(props.preferred).icons(props.icons).compact(props.compact);
     let env = Env::of(ui);
     let os = env.view().shell().os;
     // The text of every menu is worked out once for these inputs and kept: a pass that shows an open menu again writes none of it.

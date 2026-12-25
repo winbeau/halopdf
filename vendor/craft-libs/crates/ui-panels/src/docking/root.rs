@@ -1,7 +1,7 @@
 //! `DockRoot`: the room a docking pattern shows its parts in. It resolves the docking sizes for its body and takes the
 //! drops released on the room.
 //!
-//! `DockArea` and `PaneArea` both run their body inside one: the body reads the sizes with
+//! `DockArea` runs its body inside one: the body reads the sizes with
 //! `BodyCx::style::<DockRoot<..>>()`, and the drop taker, which runs in the root's `update` (only a component's
 //! context registers a drop target), returns what a drop made for the output.
 

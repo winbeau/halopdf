@@ -461,26 +461,4 @@ impl Srgba {
     pub fn from_rgb_array([r, g, b]: [f32; 3]) -> Srgba {
         Srgba::rgb(r, g, b)
     }
-
-    /// The encoded channels with alpha.
-    pub fn to_array(self) -> [f32; 4] {
-        [self.r, self.g, self.b, self.a]
-    }
-
-    /// A colour from encoded channels with alpha.
-    pub fn from_array([r, g, b, a]: [f32; 4]) -> Srgba {
-        Srgba::new(r, g, b, a)
-    }
-}
-
-impl Rgba {
-    /// The channels as `[f32; 3]` in 0–1, without alpha.
-    pub fn to_rgb_array(self) -> [f32; 3] {
-        Srgba::from(self).to_rgb_array()
-    }
-
-    /// An opaque colour from 0–1 channels, rounded to 8 bits.
-    pub fn from_rgb_array(rgb: [f32; 3]) -> Rgba {
-        Srgba::from_rgb_array(rgb).to_rgba()
-    }
 }

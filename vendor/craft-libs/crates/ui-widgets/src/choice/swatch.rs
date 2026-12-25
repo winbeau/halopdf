@@ -11,17 +11,14 @@ use crate::contract::{
 use crate::primitives::{ContentPainterCx, IconSpec, PaintShape, StrokeWidth, TextureCache, WellFill, textures};
 use crate::runtime::focus::FocusShape;
 use crate::runtime::requests::ColorRequest;
-use crate::style::{ComponentStyle, DataColor, Flags, FocusLook, State, StateMix, StateSet, StyleColor, StyleCx, UiTokens, resolve_style};
+use crate::style::{ComponentStyle, Flags, FocusLook, State, StateMix, StateSet, StyleColor, StyleCx, UiTokens, resolve_style};
 use craft_behavior::{IconId, Metrics, Mixed, Sense, Value};
-use craft_theme::{Hsb, Rgba, Srgba, Stateful, States, over};
+use craft_theme::{Hsb, Rgba, Srgba, Stateful, States};
 use egui::{Color32, ColorImage, CornerRadius, Mesh, Pos2, Rect, Response, Shape, Vec2, pos2};
 use std::sync::Arc;
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
-
-/// Opacity of the black or white ring that stands out from a well's colour.
-const INNER_EDGE_ALPHA: u8 = 0x80;
 
 /// The points a hue wheel takes along each edge of its well's outline: enough that the colours between them blend
 /// into a smooth wheel at any well size.
@@ -77,20 +74,7 @@ pub struct SwatchStyle {
     mixed_rgba: Rgba,
 }
 
-impl SwatchStyle {
-    /// A ring of black or white at partial alpha that stands out from `color`, or from the mixed well for `None`: for
-    /// a composition that paints a well apart from its colours.
-    pub fn inner_edge(&self, color: Option<Srgba>) -> DataColor {
-        let color = color.map_or(self.mixed_rgba, Srgba::to_rgba);
-        let shown = self.checker.map(|behind| over(color, behind));
-        let ring = |base: Rgba| base.with_alpha(INNER_EDGE_ALPHA);
-        let least = |base: Rgba| shown.iter().map(|&s| craft_theme::contrast_ratio(over(ring(base), s), s)).fold(f64::INFINITY, f64::min);
-        let (black, white) = (Srgba::BLACK.to_rgba(), Srgba::WHITE.to_rgba());
-        let base = if least(black) >= least(white) { black } else { white };
-        let [r, g, b, a] = ring(base).0;
-        DataColor::new(Color32::from_rgba_unmultiplied(r, g, b, a))
-    }
-}
+impl SwatchStyle {}
 
 /// The shape of a swatch's well.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -640,18 +624,6 @@ impl SwatchFace {
             Mixed::Mixed => Mixed::Mixed,
         };
         SwatchFace { color, selected: false }
-    }
-
-    /// The face of a colour that can be "no colour": `None` paints the sunken well with the diagonal.
-    pub fn optional(color: impl Into<Mixed<Option<Srgba>>>) -> SwatchFace {
-        SwatchFace { color: color.into(), selected: false }
-    }
-
-    /// Whether the selected ring shows.
-    #[must_use]
-    pub const fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
-        self
     }
 
     /// Paints the face filling `rect`.

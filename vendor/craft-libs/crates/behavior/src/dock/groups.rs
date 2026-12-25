@@ -79,41 +79,7 @@ pub struct Column<P> {
     pub steps: Option<u16>,
 }
 
-impl GroupLocation {
-    /// A group location with the given state and column.
-    pub const fn new(minimized: bool, height: Option<f32>, column: Option<ColumnLocation>) -> Self {
-        Self { minimized, height, flyout_width: None, flyout_offset: None, column }
-    }
-
-    /// The location with the group's flyout `width` points wide.
-    #[must_use]
-    pub const fn with_flyout_width(mut self, width: Option<f32>) -> Self {
-        self.flyout_width = width;
-        self
-    }
-
-    /// The location with the group's flyout top `offset` points from its icons' top.
-    #[must_use]
-    pub const fn with_flyout_offset(mut self, offset: Option<f32>) -> Self {
-        self.flyout_offset = offset;
-        self
-    }
-}
-
 impl ColumnLocation {
-    /// A column location on `side` (`None` for a floating window's column), `width` points wide when expanded (the
-    /// theme's column width for `None`).
-    pub const fn new(side: Option<DockEdge>, width: Option<f32>, iconic: bool, iconic_width: Option<f32>) -> Self {
-        Self { side, width, iconic, iconic_width, steps: None }
-    }
-
-    /// The location with the column `steps` content columns wide ([`Column::steps`]).
-    #[must_use]
-    pub const fn with_steps(mut self, steps: Option<u16>) -> Self {
-        self.steps = steps;
-        self
-    }
-
     /// The location of `column`, docked on `side` or floating (`None`).
     pub(super) fn of<P>(column: &Column<P>, side: Option<DockEdge>) -> Self {
         Self { side, width: column.width, iconic: column.iconic, iconic_width: column.iconic_width, steps: column.steps }

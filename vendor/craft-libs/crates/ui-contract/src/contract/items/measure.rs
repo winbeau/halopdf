@@ -199,7 +199,6 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
             env: view,
             id: sub(item_id, "item"),
             cells,
-            grid: None,
             tip: None,
             openers: Vec::new(),
             item: item_id,

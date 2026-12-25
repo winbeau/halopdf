@@ -500,12 +500,6 @@ pub const MOTION_EASING: Easing = Easing::Standard;
 /// every built-in theme).
 pub const MENU_TINT_ALPHA: f32 = 0.24;
 
-/// Least contrast ratio (standard, high) between a list row's hover fill and the fills it sits
-/// beside: the rest surface and the selected fill. The built-in hover steps are 1.1 to 1.4 away
-/// from the panel; 1.12 is the least that still reads on a screen at normal brightness. A hover
-/// step that is closer is moved away along OKLCH lightness.
-pub const LIST_HOVER_MIN: (f64, f64) = (1.12, 1.12);
-
 // Step 5 controls (S5C-F8).
 
 /// Duration of a text caret's glide, in milliseconds (WordCraft's `caret_glide.rs`, measured from Word).
