@@ -33,13 +33,12 @@ impl SizeUnit {
 }
 
 /// How [`I18n::file_size`] writes a byte count: the step between units, their names, and the
-/// digits after the decimal point. Start from [`FileSize::BINARY`], [`FileSize::IEC`] or
-/// [`FileSize::DECIMAL`] and adjust:
+/// digits after the decimal point. Start from [`FileSize::BINARY`] and adjust:
 ///
 /// ```
 /// use halopdf_i18n::{FileSize, SizeUnit};
-/// // `12 MB`, `3.4 MB`, `640 KB`: decimal steps, whole kilobytes, no decimals from 10 MB.
-/// let style = FileSize::DECIMAL.smallest(SizeUnit::Kilo).largest(SizeUnit::Mega).unit_decimals(SizeUnit::Kilo, 0).whole_from(10);
+/// // `0.6 KB` where the size is under a kilobyte.
+/// let style = FileSize::BINARY.smallest(SizeUnit::Kilo);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FileSize {

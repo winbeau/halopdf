@@ -22,8 +22,7 @@
 //!     let _ = value.delta; // an update event with `value`
 //! }
 //! // `CanvasTool::release`:
-//! let value = drag.release(doc, mods, zoom);
-//! let _ = value.changed(); // a commit event, `changed` false means no undo step
+//! let _ = drag.release(doc, mods, zoom).delta; // a commit event; no offset means no undo step
 //! # }
 //! ```
 //! `CanvasTool::cancel` drops the gesture and restores the tool's mark, which also takes back a

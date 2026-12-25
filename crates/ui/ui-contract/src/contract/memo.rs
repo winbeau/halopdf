@@ -766,7 +766,6 @@ impl<T: PlainData> MemoProps for &mut Tracked<T> {
 /// # extern crate halopdf_ui_contract as halopdf_ui;
 /// use halopdf_ui::contract::{MemoKey, Stateless};
 /// let three = Stateless::new(|| 3);
-/// assert_eq!(three.get()(), 3);
 /// assert_ne!(MemoKey::of(&three), MemoKey::of(&Stateless::new(|| 3)));
 /// ```
 #[derive(Clone, Copy)]

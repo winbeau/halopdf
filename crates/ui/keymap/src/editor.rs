@@ -4,8 +4,8 @@
 //! A shortcut dialog drives it like this:
 //!
 //! ```
-//! use halopdf_keymap::editor::holders;
-//! use halopdf_keymap::{AssignError, CommandDef, Binding, Chord, EditSession, Keymap, Platform, Policy, Recorded, Recorder, Scope, Scopes};
+//! use halopdf_keymap::editor::{Recorded, Recorder, holders};
+//! use halopdf_keymap::{AssignError, CommandDef, Binding, Chord, EditSession, Keymap, Platform, Policy, Scope, Scopes};
 //!
 //! let catalog = vec![
 //!     CommandDef::new("file.save", "Save", Scope::app()).with_default(Binding::parse("Cmd+S").unwrap()),

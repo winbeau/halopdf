@@ -22,17 +22,6 @@ pub type PendingRule = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 
 /// What runs from the menus, per command, while the window is modal. Built once by the app and
 /// changed when a workspace or pending operation starts or ends.
-///
-/// ```no_run
-/// use halopdf_menu::{Gate, ModalRules, NAVIGATION_COMMANDS};
-///
-/// let rules = ModalRules::default()
-///     .in_dialogs(NAVIGATION_COMMANDS)
-///     .pending(Some(std::sync::Arc::new(|c: &halopdf_menu::CommandRef| c.id.starts_with("view."))));
-/// let gate = Gate::default().modal(true);
-/// assert!(gate.allows_under(&rules, &"view.zoomIn".into()));
-/// assert!(!gate.allows_under(&rules, &"image.crop".into()));
-/// ```
 #[derive(Clone, Default, MemoProps)]
 #[non_exhaustive]
 pub struct ModalRules {

@@ -8,7 +8,7 @@
 //! use halopdf_imaging::ui::transform_preview::{PreviewMap, PreviewPixels, PreviewTextures, TransformPreview};
 //! use halopdf_ui::contract::Show as _;
 //! use halopdf_ui::primitives::Serials;
-//! # fn demo(ui: &mut egui::Ui, canvas_rect: egui::Rect, image: egui::ColorImage, quad: [kurbo::Point; 4]) {
+//! # fn demo(ui: &mut egui::Ui, canvas_rect: egui::Rect, image: egui::ColorImage, quad: [halopdf_behavior::kurbo::Point; 4]) {
 //! // Once per session, with the `Serials` the owner of the previews holds:
 //! let mut serials = Serials::default();
 //! let textures = PreviewTextures::new(&mut serials, "ft-preview", PreviewPixels::new(image, [1.0, 1.0]));
