@@ -204,11 +204,29 @@ fn state_refreshed_in_full(doc: &mut Document) -> (Vec<String>, Vec<Vec<u8>>) {
 
 #[test]
 fn an_edit_shows_what_a_full_refresh_shows() {
+    let updated = edits_at_random(1..=6, None);
+    assert!(updated > 100, "only {updated} display copies were made from the one before");
+}
+
+/// With a page deleted every save has to write the file anew, but what is shown is still brought up to date like after any
+/// other edit.
+#[test]
+fn an_edit_after_a_page_was_deleted_shows_what_a_full_refresh_shows() {
+    let updated = edits_at_random(7..=9, Some(Edit::DeletePages { pages: vec![1] }));
+    assert!(updated > 50, "only {updated} display copies were made from the one before");
+}
+
+/// Makes edits chosen by each of `seeds` after `first`, each compared with a full refresh. How many display copies were made
+/// from the one before.
+fn edits_at_random(seeds: std::ops::RangeInclusive<u64>, first: Option<Edit>) -> usize {
     let mut updated = 0;
-    for seed in 1..=6u64 {
+    for seed in seeds {
         let mut dice = Dice(seed);
         let mut s = Session::new().with_clock(|| 1_790_000_000);
         let id = s.open("a.pdf", None, Arc::new(document()), None).unwrap();
+        if let Some(first) = &first {
+            s.apply(id, first.clone()).unwrap();
+        }
         let mut history = Vec::new();
         for n in 0..40 {
             let before = crate::display_base::updates_on_this_thread();
@@ -233,7 +251,7 @@ fn an_edit_shows_what_a_full_refresh_shows() {
             assert!(pictures == full_pictures, "the pages look different: {}", steps());
         }
     }
-    assert!(updated > 100, "only {updated} display copies were made from the one before");
+    updated
 }
 
 /// `doc` as it is displayed, drawn in full, and the first number of the display copy's own objects.
@@ -384,7 +402,8 @@ fn annotations_written_in_the_list_itself_are_still_found() {
     };
     check(&mut s, "as opened");
     let note = Shape::Note { at: [300.0, 300.0], icon: NoteIcon::Comment };
-    s.apply(id, Edit::AddAnnotation(NewAnnotation { page: 0, shape: note, contents: "new".into(), author: "Ann".into(), style: Style::default() })).unwrap();
+    s.apply(id, Edit::AddAnnotation(NewAnnotation { page: 0, shape: note, contents: "new".into(), author: "Ann".into(), style: Style::default() }))
+        .unwrap();
     assert!(!s.get(id).unwrap().places_stale);
     check(&mut s, "a comment added after them");
     s.apply(id, Edit::DeleteAnnotation { page: 0, index: 0 }).unwrap();

@@ -286,6 +286,25 @@ pub fn write_incremental(doc: &Document, opts: &SaveOptions) -> Result<Vec<u8>, 
     if doc.reconstructed() || doc.encryption_changed() || doc.full_save_required() {
         return write_full(doc, opts);
     }
+    append(doc, opts)
+}
+
+/// [`write_incremental`] for a copy that the application keeps for itself, to show the document from or to recover it
+/// after a crash. It is appended to the file as it was even where a file of the user's has to be written in full because
+/// of what earlier revisions hold ([`Document::require_full_save_of_files`]): never hand it to the user.
+pub fn write_own_copy(doc: &Document, opts: &SaveOptions) -> Result<Vec<u8>, CosError> {
+    if !doc.full_save_required() || doc.reconstructed() || doc.encryption_changed() || doc.full_copy_required() {
+        return write_incremental(doc, opts);
+    }
+    if doc.stream_limited() {
+        return Err(CosError::ReadOnlyLimit);
+    }
+    keyless_check(doc)?;
+    append(doc, opts)
+}
+
+/// The original bytes of `doc` and one more revision with its edits.
+fn append(doc: &Document, opts: &SaveOptions) -> Result<Vec<u8>, CosError> {
     let mut doc = doc.clone();
     stamp_mod_date(&mut doc, opts);
     let original = doc.bytes().clone();

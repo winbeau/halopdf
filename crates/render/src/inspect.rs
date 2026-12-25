@@ -30,7 +30,7 @@ mod resources;
 use annotations::{MAX_ANNOTATION_BYTES, MAX_LINK_ATTACHMENT_TEXT_BYTES, MAX_REMOTE_FILE_SPEC_BYTES, retained};
 pub use comments::Annotations;
 use core::Inspector;
-pub use core::{check_pages, inspect, page_geometry, pretty_date};
+pub use core::{check_pages, count_pages, inspect, page_geometry, pretty_date};
 #[cfg(test)]
 use core::{inspect_structure, read_warnings, spend};
 pub use model::{

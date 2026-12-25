@@ -85,6 +85,9 @@ pub struct Document {
     encryption_changed: bool,
     /// Set by edits that must not leave earlier revisions in the file (redaction).
     full_save: bool,
+    /// Set by edits that must not leave earlier revisions in a file of the user's, but may in the application's own
+    /// copies ([`Document::require_full_save_of_files`]).
+    full_save_of_files: bool,
     /// The next full save also gives the file a new identifier (`/ID`), see
     /// [`Document::require_full_save_with_new_id`].
     new_id: bool,

@@ -169,10 +169,12 @@ fn what_no_page_shows_as_missing_is_told_and_not_written_off_unasked() {
     }
 }
 
-/// The copy kept for a crash is written without it, and says so, through edits and a second crash.
+/// The copy kept for a crash still says so, through edits and a second crash, also when it was written without it.
 #[test]
 fn a_recovered_copy_still_says_what_is_missing() {
-    for (what, bytes, told) in cases() {
+    // Without cross-reference data the copy is written anew. With it the deletion is appended, and only a save writes anew.
+    let copies = |(what, bytes, told): Case| [(what, pdf::without_table(&bytes), told.clone()), (what, bytes, told)];
+    for (what, bytes, told) in cases().into_iter().flat_map(copies) {
         let (mut s, mut id) = open(&bytes);
         s.apply(id, Edit::DeletePages { pages: vec![1] }).unwrap();
         for crash in ["none yet", "the first", "the second"] {
@@ -203,10 +205,11 @@ fn a_recovered_copy_still_says_what_is_missing() {
 #[test]
 fn a_page_looks_the_same_in_a_copy_that_says_what_is_missing() {
     for (what, bytes, _) in on_pages() {
-        let (mut s, id) = open(&bytes);
+        let without_table = pdf::without_table(&bytes);
+        let (mut s, id) = open(&without_table);
         s.apply(id, Edit::DeletePages { pages: vec![1] }).unwrap();
         let shown = &s.get(id).unwrap().bytes;
-        assert!(!shown.starts_with(&bytes), "{what}: written anew");
+        assert!(!shown.starts_with(&without_table), "{what}: written anew");
         assert_eq!(pdf::render(shown, 0, 1.0), pdf::render(&bytes, 0, 1.0), "{what}");
     }
 }

@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use halopdf_cos::{DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_full, write_full_looking, write_incremental};
+use halopdf_cos::{DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_full, write_full_looking, write_own_copy};
 use halopdf_organize::{Held, held};
 use halopdf_render::{PageContents, content_weight};
 
@@ -422,6 +422,10 @@ fn left_out(page: &Dict) -> bool {
     page.get(LEFT_OUT) == Some(&Object::Bool(true))
 }
 
+/// Set to true in the trailer of a [`working_file`] that has something in its earlier part which the user has deleted: no
+/// file of the user's may be appended to that.
+const REWRITE: &[u8] = b"HaloPDFRewrite";
+
 fn holds_marks(doc: &halopdf_cos::Document) -> bool {
     !pages_left_out(doc).is_empty() || unread_parts::marked(doc) || halopdf_organize::gaps(doc).iter().any(|gap| gap.left_out)
 }
@@ -430,6 +434,10 @@ fn holds_marks(doc: &halopdf_cos::Document) -> bool {
 /// marks don't go into a file of the user's. A save that appends to the copy would have them in the
 /// part it was appended to, so every save of this document writes the file anew.
 pub(crate) fn keep_marks_out(doc: &mut halopdf_cos::Document) {
+    if doc.trailer().contains(REWRITE) {
+        doc.trailer_mut().remove(REWRITE);
+        doc.require_full_save_of_files();
+    }
     if holds_marks(doc) {
         doc.require_full_save();
     }
@@ -488,10 +496,15 @@ pub(crate) fn pages_left_out(doc: &halopdf_cos::Document) -> Vec<LostPage> {
     marked.map(|(page, p)| LostPage { page, obj: p.obj, loss: Loss::LeftOut }).collect()
 }
 
-/// Whether [`write_incremental`] would write `doc` out in full: it has no cross-reference chain to
+/// Whether a save writes `doc` out in full ([`halopdf_cos::write_incremental`]): it has no cross-reference chain to
 /// append to, or its old bytes may not stay in the file.
 pub(crate) fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
     doc.reconstructed() || doc.encryption_changed() || doc.full_save_required()
+}
+
+/// [`rewritten_in_full`] for a copy for the application's own use, which may still hold pages that were deleted.
+pub(crate) fn copied_in_full(doc: &halopdf_cos::Document) -> bool {
+    doc.reconstructed() || doc.encryption_changed() || doc.full_copy_required()
 }
 
 /// `doc` with its edits as a file for the application's own use: what the views read, what a crash
@@ -504,8 +517,13 @@ pub(crate) fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
 /// stand for.
 pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, EditError> {
     let failed = |e: halopdf_cos::CosError| EditError::Write(e.to_string());
-    if !rewritten_in_full(doc) {
-        return write_incremental(doc, opts).map_err(failed);
+    if !copied_in_full(doc) {
+        if !rewritten_in_full(doc) {
+            return write_own_copy(doc, opts).map_err(failed);
+        }
+        let mut noted = doc.clone();
+        noted.trailer_mut().set(REWRITE.to_vec(), Object::Bool(true));
+        return write_own_copy(&noted, opts).map_err(failed);
     }
     let lost = lost_pages(doc);
     let missing = halopdf_organize::gaps(doc).iter().any(|gap| !gap.left_out);

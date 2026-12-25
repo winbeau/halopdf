@@ -34,7 +34,7 @@ pub use parser::{Lexer, is_whitespace, parse_indirect};
 pub use rebuilt::{Settled, settle};
 pub use writer::{
     SaveOptions, civil_from_days, look_through_saved, new_file_id, pdf_date, reachable_objects, serialize, write_full, write_full_looking,
-    write_incremental,
+    write_incremental, write_own_copy,
 };
 
 #[derive(Debug, thiserror::Error, Clone, PartialEq)]

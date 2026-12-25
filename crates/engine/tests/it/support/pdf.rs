@@ -50,6 +50,12 @@ pub fn pages(n: usize, catalog: &str) -> Vec<u8> {
     build(&bodies, "")
 }
 
+/// `file` ([`build`]) without its cross-reference table: every copy of it is written anew.
+pub fn without_table(file: &[u8]) -> Arc<Vec<u8>> {
+    let table = file.windows(7).rposition(|w| w == b"xref\n0 ").unwrap();
+    Arc::new(file[..table].to_vec())
+}
+
 /// Page `page` drawn at `scale`: its width, height and RGBA bytes.
 pub fn render(bytes: &Arc<Vec<u8>>, page: usize, scale: f32) -> (u32, u32, Vec<u8>) {
     let mut renderer = PageRenderer::new(bytes.clone(), RenderConfig::default());

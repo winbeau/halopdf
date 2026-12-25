@@ -115,7 +115,9 @@ impl Session {
         let doc = self.get(id).ok_or(EditError::NoDocument)?;
         let Some(editor) = doc.editor.as_ref() else { return Ok(doc.bytes.clone()) };
         let on_saved = Arc::ptr_eq(editor.cos.bytes(), &editor.saved);
-        if !editor.cos.is_modified() && on_saved && (!editor.cos.reconstructed() || doc.is_signed()) {
+        // A recovered copy may still hold pages that were deleted before the crash.
+        let as_it_is = on_saved && !editor.cos.is_modified() && !editor.cos.full_save_required();
+        if as_it_is && (!editor.cos.reconstructed() || doc.is_signed()) {
             // Only a copy that lacks something is not to be written as it is.
             if let Cow::Borrowed(_) = Self::complete(&editor.cos, false, doc.missing_accepted)? {
                 return Ok(editor.saved.clone());

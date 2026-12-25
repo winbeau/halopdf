@@ -19,6 +19,7 @@ mod comment_groups;
 mod comment_reshape;
 mod comment_states;
 mod compare_marks;
+mod deleted_pages;
 mod dingbat_check_box;
 mod document_fonts;
 mod document_info;

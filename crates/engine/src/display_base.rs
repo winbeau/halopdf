@@ -16,6 +16,8 @@ use halopdf_annot::{AppearanceCache, PageCrops, draw_missing_appearances, draws_
 use halopdf_cos::{Dict, Document, ObjRef, Object};
 use halopdf_forms::{FieldAppearanceCache, Form, FormInputs, draw_missing_field_appearances, field_inputs, form_inputs, same_form_looks};
 
+use crate::page_damage::copied_in_full;
+
 /// Object numbers kept free between the document's own and those of the display copy's drawings, for what later edits
 /// add to the document.
 const ROOM: u32 = 1 << 16;
@@ -95,9 +97,9 @@ pub(crate) fn with_room(doc: &Document) -> (Document, u32) {
     (copy, own)
 }
 
-/// A document that is written anew as a whole: its copy has other object numbers.
+/// A document whose copy is written anew as a whole: that has other object numbers.
 fn rewritten(doc: &Document) -> bool {
-    doc.reconstructed() || doc.full_save_required() || doc.encryption_changed() || doc.security().is_some() || doc.output_handler().is_some()
+    copied_in_full(doc) || doc.security().is_some() || doc.output_handler().is_some()
 }
 
 impl DisplayBase {
