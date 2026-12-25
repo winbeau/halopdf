@@ -1006,6 +1006,56 @@ fn long_typed_names_fit_the_placed_signature_and_keep_every_outline() {
     assert!(a.rect[2] <= 190.001, "the full name fits on the page: {:?}", a.rect);
 }
 
+/// The text in the signature pad's field becomes `text`.
+fn retype(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
+    h.get_by_label("Type text").click();
+    h.run_steps(1);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(text.into()));
+    h.run_steps(3);
+}
+
+/// A Chinese name signs like a Latin one. One with a character no font has is named as soon as it is typed, and the pad
+/// does not take it: a signature with a character left out looks like somebody else's name.
+#[test]
+fn a_chinese_name_signs_and_one_that_cannot_be_drawn_is_refused() {
+    if halopdf_engine::script_missing("张三").is_some() {
+        eprintln!("skipping: built without craft-fonts (set CRAFT_FONTS_DIR)");
+        return;
+    }
+    let mut h = harness();
+    for (command, name, short) in [("sign.fill.signature", "张三 Li", false), ("sign.fill.initials", "张", true)] {
+        assert!(h.execute(command));
+        h.run_steps(3);
+        assert!(pad_open(&h));
+        retype(&mut h, "张\u{fdd0}");
+        let told = crate::support::shown_notice(&h).unwrap_or_default();
+        assert!(told.contains("U+FDD0"), "{told}");
+        h.get_by_label("Apply").click();
+        h.run_steps(3);
+        assert!(pad_open(&h), "the pad stays, with what was typed");
+        assert!(shows(&h, "张\u{fdd0}"));
+        assert_eq!(if short { &h.state().initials } else { &h.state().signature }, &None);
+        retype(&mut h, name);
+        h.get_by_label("Apply").click();
+        h.run_steps(3);
+        assert!(!pad_open(&h));
+        assert_eq!(if short { &h.state().initials } else { &h.state().signature }, &Some(SavedSig::Typed(name.into())));
+        let before = items(&h).len();
+        click(&mut h, 100.0, if short { 150.0 } else { 250.0 });
+        assert_eq!(items(&h).len(), before + 1, "{name} is placed");
+    }
+    // One saved before such names were refused places nothing, and says why.
+    let before = items(&h).len();
+    h.state_mut().signature = Some(SavedSig::Typed("张\u{fdd0}".into()));
+    assert!(h.execute("sign.fill.signature"));
+    h.run_steps(2);
+    click(&mut h, 100.0, 80.0);
+    assert_eq!(items(&h).len(), before);
+    let told = crate::support::shown_notice(&h).unwrap_or_default();
+    assert!(told.contains("U+FDD0"), "{told}");
+}
+
 fn signature_file(test: &str) -> std::path::PathBuf {
     signature_file_with_mark(test, 10..20)
 }
