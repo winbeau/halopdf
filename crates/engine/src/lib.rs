@@ -220,7 +220,7 @@ use doc_state::{LOW_RESOLUTION_PRINT_DPI, editor_signatures, render_threads, ren
 /// The configuration of the pool that draws the viewer: the document's own, plus installed CJK
 /// fonts for fonts a PDF does not embed (`halopdf_render::RenderConfig::system_fonts`). Exports,
 /// printing, OCR and automation use the document configuration itself, so nothing drawn with an
-/// installed font is saved or printed (licences.md; docs/development.md "Fonts and attribution").
+/// installed font is saved or printed (docs/development.md "字体和素材的来源").
 fn display_config(config: &halopdf_render::RenderConfig) -> halopdf_render::RenderConfig {
     config.clone().on_screen()
 }

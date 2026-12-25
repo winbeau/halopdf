@@ -1,285 +1,103 @@
-# Releasing HaloPDF
+# 打包
 
-Every push to the `release` branch runs `.github/workflows/release.yml`. It builds installers for
-macOS, Windows, Linux, FreeBSD and the web, signs the ones it has certificates for, and creates or
-updates a **draft** GitHub Release named `HaloPDF v<version>`. Nobody sees a draft until a
-maintainer publishes it.
+只有 Apple 芯片的 Mac 这一条路在本机走通过，最近一次是 2026-12-24 的 `trial.18`。
+没有自动发布流程，也没有更新服务：打好的程序自己复制过去。
 
-The pipeline was ported from PhotoCraft's. User-facing names say **HaloPDF**; files, binaries and
-ids stay lowercase (`halopdf-<version>-<platform>-<arch>.<ext>`, `io.github.winbeau.halopdf`).
+## 打一个自己用的版本
 
-## Cutting a release
+先确认三样东西都在：`../craft-i18n`、`craft-fonts/`、`assets/models/`（见 [development.md](development.md) 开头）。
+缺模型时打包会停下来，说出缺哪个文件；不会自己下载。
 
-1. **Bump the version** on `main`. It lives only in `[workspace.package] version` in the root
-   `Cargo.toml`:
-
-   ```sh
-   cargo xtask version                 # prints the current version
-   cargo xtask version set 0.3.0       # or 0.3.0-rc.1; updates Cargo.toml and Cargo.lock
-   ```
-
-   Commit the change through the normal review flow (see the `Release: HaloPDF v0.2.1` PR).
-2. **Merge `main` into `release`** (or fast-forward it) and push. The workflow starts by itself.
-3. **Wait for the draft.** When every job has finished (the macOS compile is the long wait, then signing and notarization), the
-   Releases page has a draft `HaloPDF v0.3.0` targeting the pushed commit, with every artifact
-   and `SHA256SUMS.txt`. The notes are generated from the merged PRs.
-4. **Check it.** Download an installer or two and read the job summaries. A `::warning::` there
-   means a signing secret was missing and that artifact is unsigned.
-5. **Publish** the draft in the GitHub UI. Publishing creates the `v0.3.0` tag. Versions with a
-   pre-release suffix (`-rc.1`) are marked as pre-releases.
-
-Pushing to `release` again before you publish rebuilds the same draft and replaces its assets.
-Once the draft is published, the workflow refuses to touch that version again, so bump it first.
-
-**Test runs:** *Actions ▸ Release ▸ Run workflow* runs the whole pipeline by hand. The optional
-`version` input (such as `0.3.0-rc.1`) overrides `Cargo.toml` for that run only; each job applies it
-with `cargo xtask version set` before building, so the binaries report it too. The signing jobs
-(macOS, Windows) and the draft-release job use the `release` environment, so pick the `release`
-branch in the dialog for a full run. On any other branch the same dispatch is a **dry run**: the
-Linux, Flatpak, FreeBSD and web jobs build and check everything, the signing jobs are refused by the
-environment's branch rule, and the draft-release job (which needs them) is skipped, so nothing is
-published (`gh workflow run release.yml --ref <branch>`).
-
-## What gets built
-
-| Platform | Artifacts | Built on |
-|---|---|---|
-| macOS 11+ (universal: Apple silicon + Intel) | `halopdf-<v>-macos-universal.dmg` | `macos-15` (each architecture on its own runner, then packaged) |
-| Windows 10+ x64 | `halopdf-<v>-windows-x64.msi`, `halopdf-<v>-windows-x64-portable.zip` | `windows-latest` |
-| Windows 10+ x86 (32-bit) | `halopdf-<v>-windows-x86.msi`, `halopdf-<v>-windows-x86-portable.zip` | `windows-latest` |
-| Windows 11 on ARM64 | `halopdf-<v>-windows-arm64.msi`, `halopdf-<v>-windows-arm64-portable.zip` | `windows-latest` (cross-compiled) |
-| Linux x86_64 | `halopdf-<v>-linux-x86_64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04` |
-| Linux aarch64 | `halopdf-<v>-linux-aarch64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04-arm` |
-| Linux riscv64 | `halopdf-<v>-linux-riscv64.tar.gz` (glibc 2.39+) | `ubuntu-24.04` (cross-compiled; `--version` smoke-tested under QEMU) |
-| Flatpak x86_64 | `halopdf-<v>-linux-x86_64.flatpak` | `ubuntu-24.04` (repackages the Linux tarball) |
-| Flatpak aarch64 | `halopdf-<v>-linux-aarch64.flatpak` | `ubuntu-24.04-arm` (repackages the Linux tarball) |
-| FreeBSD 15.1+ x86_64 | `halopdf-<v>-freebsd-x86_64.tar.gz` | FreeBSD VM on `ubuntu-latest` |
-
-The ARM64 Windows build is cross-compiled on the x64 runner, so signing and WiX work as for the
-other Windows builds; `.github/workflows/windows-arm64.yml` installs and runs it on ARM64 hardware.
-
-Every binary reports its version (`halopdf --version`, *Help ▸ About*).
-The workflow sets `HALOPDF_BUILD_SHA` and `HALOPDF_BUILD_DATE` (`packaging/env.sh` fills them in
-for local builds): the commit is recorded in the macOS `Info.plist` (`HaloPDFBuildCommit`) and the
-date in the AppStream metadata. The binaries don't embed the commit yet.
-
-**Fonts:** every job checks out [craft-fonts](https://github.com/storytold/craft-fonts) at the commit
-pinned in `release.yml` and builds with `CRAFT_FONTS_DIR` and `CRAFT_FONTS_REQUIRED=1`, so releases
-embed its Japanese fonts and fail rather than ship without them (docs/development.md "Fonts and attribution"). Bump the pin
-deliberately.
-
-**OCR models:** desktop packaging stages the Scan & OCR models (#103).
-The packaging scripts call `stage_models` (`packaging/env.sh`; `package.ps1` on Windows), which copies them from `assets/models/` and runs `cargo xtask models` to verify the SHA-256 of every `kind = "model"` file in `ATTRIBUTION.toml`.
-The current files are `ppocrv6-small-det.onnx`, `ppocrv6-small-rec.onnx` and `ppocrv6-small-rec.yml`, 31.2 MB together.
-Each comes with its licence text and the directory's `ATTRIBUTION.txt`. Packaging downloads nothing: it stops and names what is missing, and `cargo xtask models --fetch` downloads that.
-
-A directory counts only with all three files, so an interrupted update is passed over and files from different directories are never combined.
-Directories are looked in in this order: `$HALOPDF_MODELS`, the release-package locations beside the executable, then the source tree's `assets/models/`.
-A file whose SHA-256 differs is refused.
-
-The release-package locations are `models\` beside `halopdf.exe` (MSI, portable zip), `HaloPDF.app/Contents/Resources/models` (macOS), and `share/halopdf/models` beside `bin/` (deb, rpm, tar.gz, AppImage, Flatpak, FreeBSD).
-The models read Chinese, Japanese and the Latin alphabet with accents.
-
-### macOS
-
-`packaging/macos/package.sh` builds both architectures (or, with `--skip-build`, uses binaries
-already in `target/<triple>/release` for `halopdf`), joins them with `lipo`,
-and assembles `HaloPDF.app` from `Info.plist.in` (bundle id `io.github.winbeau.halopdf`, macOS 11+,
-PDF declared as a document type with rank Alternate, so HaloPDF is offered under Open With
-without taking over from Preview). Files opened from Finder arrive as Apple events, which
-`apps/halopdf/src/apple_events.rs` receives.
-
-The release workflow sets `macos-split-build: true`, so each architecture is compiled on its own
-`macos-15` runner and the packaging job runs `packaging/macos/package.sh --arch universal --skip-build`.
-
-- **Signing** uses the hardened runtime and a secure timestamp, executable first, then the bundle.
-  `packaging/macos/import-cert.sh` puts the certificate in a temporary keychain, deleted at the end
-  of the job.
-- **Notarization:** the app is zipped and sent with `xcrun notarytool submit --wait`, the ticket is
-  stapled, and the result is checked with `codesign --verify`, `stapler validate` and `spctl`. The
-  app ships on a drag-to-Applications DMG, which is signed and notarized too.
-  Its Finder window (background, icon size and positions) comes from
-  [`packaging/macos/dmg/`](../packaging/macos/dmg/README.md), and its volume is named `HaloPDF`
-  without the version, which the window's background needs; the DMG file name keeps the version.
-
-Without certificates (locally) the script signs ad-hoc and skips notarization:
-
-```sh
-packaging/macos/package.sh --arch aarch64     # quicker, host-only; --arch universal needs both targets
-packaging/macos/package.sh --arch universal --skip-build  # lipo, sign and notarize prebuilt binaries
+```bash
+HALO_NOW=1 HALOPDF_BUILD_LABEL=trial.19 docs/refactor/tools/quiet.py \
+  bash -c 'bash packaging/macos/package.sh --arch aarch64'
 ```
 
-### Windows
+从头编译约 16 分钟，要 10 GB 以上空闲磁盘。`quiet.py` 会设好翻译、字体、模型的位置。不经过它时，要自己设这两个，
+少了第一个界面是英文，少了第二个包里没有字体的许可证：
 
-`packaging/windows/package.ps1 -Arch x64|x86|arm64` builds with `-C target-feature=+crt-static`, so
-neither the MSI nor the portable zip needs the Visual C++ redistributable.
+```bash
+export CRAFT_I18N_DIR="$PWD/../craft-i18n" CRAFT_FONTS_DIR="$PWD/craft-fonts"
+```
 
-- Before packaging, it reads the executable's PE header: the machine type must match `-Arch`, and
-  `halopdf.exe` must be a GUI-subsystem program (no console window, #57).
-- `halopdf.wxs` (WiX v5) is a dual-scope package (per-user by default into
-  `%LOCALAPPDATA%\Programs\ArtCraft\HaloPDF`, per-machine into `Program Files\ArtCraft\HaloPDF` (`Program Files (x86)` for the 32-bit build),
-  see `packaging/windows/INSTALLATION.md`) with a Start Menu shortcut, a
-  desktop shortcut (on by default) and an App Paths entry. Both shortcuts are plain links to
-  `halopdf.exe`, not advertised MSI shortcuts (#107, #143). The MSI version is the numeric `X.Y.Z`
-  (MSI has no pre-release field), and same-version upgrades are allowed so release candidates replace
-  each other. Icon ids end in `.ico` or `.exe` (Windows Installer requires it); packaging-lint checks
-  this.
-- `installer-ui.wxs` supplies native welcome, maintenance, progress, files-in-use and outcome
-  dialogs. Full UI confirms success with Finish; failures and cancellations have distinct messages.
-  The welcome dialog has an "Install to" row (a `PathEdit`, and Browse… into `BrowseFolder`, a
-  native folder browser: drive list, folder list, Up, New folder, typed path; #1139), a "Create a
-  desktop shortcut" checkbox and an "Add Edit and Combine files to the right-click menu of PDF
-  files" checkbox, both ticked by default. Install sets the folder (`SetTargetPath`) before the
-  dialog closes. `INSTALLFOLDER` is secure, so the choice reaches the elevated install, and
-  `INSTALLFOLDER=<path>` works on the command line. The row starts on the folder
-  `install-policy.wxi` chose for the scope picked on the first page (the recorded folder on an
-  update), and an update installs into the recorded folder unless the command line gives one
-  (`INSTALLATION.md`). `/qn` and `/qb` stay unattended and create both unless
-  `INSTALLDESKTOPSHORTCUT=0` or `INSTALLPDFCONTEXTMENU=0` is passed;
-  `INSTALLIMAGECONTEXTMENU=0` (no checkbox) leaves out the image menu. An update (the launcher runs
-  `msiexec /passive` with no properties) keeps the desktop shortcut only if `HaloPDF.lnk` is still
-  on the all-users desktop, so deleting it once keeps it away (#1058), and keeps each menu only if
-  its key path is still in HKLM (#305). Both are AppSearch results read before the old version is
-  removed. An update from a release that didn't have a menu yet (before 0.7.1 for the PDF menu,
-  before 0.4.0 for the image menu, found by `OnlyDetect` Upgrade rows) adds it like a first install.
-  A value given on the command line wins.
-- The PDF right-click entry (#682) is a classic verb under
-  `HKLM\Software\Classes\SystemFileAssociations\.pdf\shell\HaloPDF.Edit`, so it shows whichever app
-  is the default for `.pdf` and never changes that default. Several selected PDFs (up to 15, the
-  limit for a `Document` verb) start one `halopdf.exe "<file>"` each, and the single-instance
-  hand-off opens them as tabs. On Windows 11 it is under "Show more options"; a first-level entry
-  needs an `IExplorerCommand` handler and package identity (a sparse MSIX package), which the MSI
-  doesn't have. "Combine files in HaloPDF" (#585) is a second verb in the same component,
-  `HaloPDF.Combine`, running `halopdf --combine "<file>"` once per selected file; the
-  single-instance hand-off sends them with `"combine": true`, and the running app adds them to
-  its Combine files tab (`Intake::OpenFor` with action "combine"). Both verbs come and go with `INSTALLPDFCONTEXTMENU`.
-- The image right-click entry (#190) is the same kind of verb, `HaloPDF.CreatePdf`, for ten image
-  types, in its own component (`HalopdfImageContextMenu`) since it became optional. Its rows moved
-  out of `HalopdfApp`; that's safe because `MajorUpgrade` removes the old version before installing
-  the new one (`afterInstallValidate`), which `test-msi.ps1` checks.
-- `test-msi.ps1 <file.msi>` checks the compiled shortcut, context-menu and dialog tables, and
-  evaluates the first-install and update conditions of the desktop shortcut and both menus. Packaging
-  runs it in a child process before signing, so the MSI isn't held open when signtool runs. The ARM64 install
-  smoke test checks that both all-users shortcuts point at the installed `halopdf.exe` and are
-  removed on uninstall, and that `INSTALLDESKTOPSHORTCUT=0` skips the desktop one.
-- The portable zip holds both executables, the README, the licences, the OFL licence of each
-  embedded craft-fonts family, and `portable.txt`. That marker beside `halopdf.exe` keeps the
-  settings, logs, crash recovery and new digital IDs in `HaloPDFData\` next to the exe instead of
-  `%APPDATA%` and `%LOCALAPPDATA%` (`crates/ui-egui/src/platform/portable.rs`). The MSI carries the same
-  OFL notices; `-SkipBuild` requires `CRAFT_FONTS_DIR` so they can be staged, or
-  `-BuiltWithoutCraftFonts` for binaries built without that input, and `test-msi.ps1` checks that
-  the compiled MSI has OFL notice rows when expected (and none for a no-font build).
-  Before either package is created, `font-notices.ps1` validates every declared OFL notice in
-  `fonts/manifest.txt` and the native `fonts/simplified-chinese-manifest.txt` when present
-  (required when `CRAFT_FONTS_REQUIRED` is set). Missing or empty family notices fail packaging;
-  one family's notice cannot cover another. The check conservatively includes declared faces
-  omitted by build-time size caps. `test-font-notices.ps1` exercises these failures in CI.
-  The supplied checkout must match the existing binaries when using `-SkipBuild`.
-  That presence check does not establish byte-for-byte payload or installation coverage;
-  final package qualification still checks all notices against the staged files.
-- **Signing:** `packaging/windows/sign.ps1` signs both executables and the MSI with `signtool`
-  (SHA-256, RFC 3161 timestamp), from a `.pfx` (`WINDOWS_CERTIFICATE`) or Azure Trusted Signing
-  (`AZURE_*`), whichever is configured. It is the one place to change when signing changes.
+结果有两份：
 
-Locally: `dotnet tool install -g wix --version 5.0.2`, then `pwsh packaging/windows/package.ps1 -Arch x64`.
+- `target/macos-package/HaloPDF.app`：约 230 MB，直接能用；
+- `dist/release/halopdf-<版本>-macos-aarch64.dmg`：约 110 MB，拖进“应用程序”安装。
 
-### Linux
+标签会显示在“关于”和 `--version` 里，用来分清是哪一次打的。
 
-`packaging/linux/package.sh` stages one FHS tree (the binary, the desktop entry, hicolor icons,
-AppStream metainfo) and makes every format from it: an **AppImage** (any distribution, nothing to
-install), a **.deb** and an **.rpm** (built with [nfpm](https://nfpm.goreleaser.com) from
-`nfpm.yaml`; they integrate with the menu, MIME and icon caches) and a **.tar.gz**. `--formats`
-picks a subset (`appimage deb rpm tar`).
+## 换上之前试一下
 
-The binaries are built on Ubuntu 22.04, the oldest GitHub-hosted image, so they need only
-**glibc ≥ 2.35**: Ubuntu 22.04+, Debian 12+, Fedora 36+, RHEL 10. Windowing (X11, Wayland,
-xkbcommon) and the GPU (Vulkan, EGL) are loaded at runtime from the system; the .deb and .rpm declare
-them as dependencies (see `nfpm.yaml`).
+用一个临时的主目录打开，不动自己的设置：
 
-An AppImage carries no update information and no `.zsync` is published: HaloPDF does not update
-itself and does not check for a newer release.
+```bash
+codesign --verify --strict --deep target/macos-package/HaloPDF.app
+A=target/macos-package/HaloPDF.app/Contents/MacOS/HaloPDF
+$A --version
+env -i HOME=/tmp/halo-home PATH=/usr/bin:/bin $A 文件.pdf
+```
 
-**Flatpak:** the `flatpak` job turns each arch's tarball into a single-file bundle with
-`packaging/linux/flatpak-bundle.sh` and `flatpak/io.github.winbeau.halopdf.bundle.yml` (no Rust build;
-the same binaries), then installs it and runs `halopdf --version` in the sandbox.
-`flatpak/io.github.winbeau.halopdf.yml` is the from-source manifest for a later Flathub submission;
-packaging-lint keeps the runtime and sandbox permissions (`finish-args`) of the two identical.
-Printing is not available in the Flatpak yet: it runs `lp`, which the freedesktop runtime lacks
-(the job logs a note); it needs the print portal. Users install the bundle with `flatpak install --user halopdf-<v>-linux-<arch>.flatpak`; the
-freedesktop runtime comes from Flathub.
+看界面是不是中文，日志里有没有错误：
 
-Locally (on Linux, with nfpm): `packaging/linux/package.sh` or `--formats "deb tar"`; then
-`packaging/linux/flatpak-bundle.sh` for the Flatpak.
+```bash
+grep -E 'ERROR|panic' /tmp/halo-home/Library/Application\ Support/HaloPDF/logs/halopdf.log
+```
 
-### FreeBSD
+没问题再替换旧的。先退出正在运行的 HaloPDF，并留着上一个版本。
 
-GitHub has no FreeBSD runners, so the `freebsd` job runs `packaging/freebsd/package.sh` in a FreeBSD
-15.1 VM (shared 15.1-STABLE target) with the packages from `.github/workflows/freebsd.yml`. The tarball is a `/usr/local`-style tree
-with the same desktop entry, metainfo and icons as Linux. FreeBSD has no code signing for loose
-binaries; check the tarball against `SHA256SUMS.txt`.
+## 签名
 
-## Secrets
+- 默认是临时签名（ad-hoc）：只能在本机用，每次重新打包后 macOS 会再问一遍文件夹权限。
+- 运行一次 `packaging/macos/local-identity.sh`，会在登录钥匙串里建一个本机证书，以后打包自动用它，权限就不用重复给。
+  它会改钥匙串，`--remove` 可以删掉。打包到现在都没有用过它，没有验证。
+- 给别人的 Mac 用要苹果开发者证书和公证。脚本支持（`MACOS_SIGN_IDENTITY`、`APPLE_ID`、`APPLE_PASSWORD`、`APPLE_TEAM_ID`），
+  没有验证。没公证的程序在别人的 Mac 上会被拦下。
+- `--arch universal` 要先装 Intel 目标，没有验证。
 
-The signing secrets live in the repository's **`release` environment** (*Settings ▸ Environments ▸
-release*), restricted to the `release` branch; every job in `release.yml` declares
-`environment: release`. Each secret is optional: if one is missing, that platform's artifacts are
-unsigned and the run shows a warning.
+## 改版本号
 
-| Secret | Used for |
+```bash
+cargo xtask version
+cargo xtask version set 0.24.0
+```
+
+版本只写在根 `Cargo.toml` 一处，这个命令会一起改内部依赖和 `Cargo.lock`。
+
+## 许可证
+
+给别人之前必须过这一项：
+
+```bash
+cargo xtask license-check
+```
+
+它查三件事：每个图标、字体、图片在 `ATTRIBUTION.toml` 有来源、许可证、哈希；`LICENSES.toml` 列出的许可证文件都在、没被改过；
+`ATTRIBUTION.md` 是最新的。它不检查打好的包，也不检查依赖的许可证（那要用 `cargo xtask deny`，本机没装 cargo-deny）。
+
+改了这些以后要做的：
+
+| 改了什么 | 做什么 |
 |---|---|
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | base64 Developer ID Application `.p12` and its password |
-| `KEYCHAIN_PASSWORD` | the temporary CI keychain (random if unset) |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | `notarytool` (an app-specific password) |
-| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | base64 `.pfx` code-signing certificate and its password |
-| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | service principal for Azure Trusted Signing (instead of a `.pfx`) |
-| `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERT_PROFILE` | Trusted Signing endpoint, account and certificate profile |
+| 加、换图标或字体 | 在 `ATTRIBUTION.toml` 登记，跑 `cargo xtask assets --write` |
+| `NOTICE` 或 `licenses/` 里的文件 | 先核对内容，再改 `LICENSES.toml` 里的 `sha256` |
+| 抄来或改写的代码 | 保留原版权声明，在 `NOTICE` 里写一条 |
 
-`GITHUB_TOKEN` creates the release; only the final job gets `contents: write`.
+包里会带上 `LICENSE-MIT`、`LICENSE-APACHE`、`NOTICE`、`ATTRIBUTION.md`、`licenses/`、每种嵌入字体的 `OFL-*.txt`
+和模型的许可证。打完看一眼 `HaloPDF.app/Contents/Resources`。
 
-## Checks
+“ArtCraft”的名称、字标和标志是 ArtCraft Team 的商标，不在开源许可之内。HaloPDF 用自己的名称和图标，不能暗示和他们有关系。
 
-`.github/workflows/packaging-lint.yml` runs on changes to `packaging/` and the workflows: actionlint, shellcheck,
-a PowerShell parse, xmllint (WiX, plist, MIME), `desktop-file-validate`, `appstreamcli validate`, and
-the MSI icon-id check. The FreeBSD and Windows ARM64 workflows also exercise their packaging before a
-release does.
+## 其他系统
 
-## Scanner detections
+`packaging/windows`、`packaging/linux`、`packaging/freebsd` 是上游留下的脚本，改过名字和路径，**没有在本机验证过**。
+对外发布之前至少还有这些要改：
 
-Antivirus and reputation scanners sometimes flag a released file. Check the facts before you change
-code or answer publicly. The first report was [issue #747](https://github.com/storytold/pdfcraft/issues/747),
-a match of the `CobaltStrikeBeacon` family rule.
+- Windows 安装包仍装在 `Programs\ArtCraft\HaloPDF` 下，更新地址指向 getartcraft.com；
+- Linux 的软件信息（`nfpm.yaml`、`metainfo.xml.in`）里，主页和联系方式还是 ArtCraft 的；
+- macOS 的“关于”面板（`packaging/macos/Credits.rtf`）也是。
 
-1. **Confirm the file is the release.** Compare its SHA-256 with `SHA256SUMS.txt` on the GitHub
-   Release. Only a file whose hash matches the release says anything about that release.
-2. **Record the signature.** `packaging/windows/security-audit.ps1` prints the Authenticode status:
-   - `Valid`: the signature verifies.
-   - `NotSigned`: no signature, as in developer and test builds. Not evidence of compromise by itself.
-   - `HashMismatch`: the file changed after it was signed. Investigate.
-   - `NotTrusted` or `UnknownError`: a signature exists but did not validate on this machine. Compare
-     the signer and the hash with the release.
-3. **Extract the payloads without running them.** Scan the executables inside the MSI and the
-   portable zip, not only the outer installer. `7z x -oDIR halopdf-<version>-windows-x64.msi`
-   extracts them. The payload names are WiX-internal, so tell the executables apart by their file
-   type. Don't install or run the MSI or the extracted files.
-4. **Scan with YARA and keep every match.** Use your own copies of YARA and the rule. HaloPDF
-   bundles neither, and the helper never runs in the app, the installer or CI:
+### 杀毒软件误报
 
-   ```powershell
-   pwsh packaging/windows/security-audit.ps1 -Path .\halopdf.exe -YaraExe C:\tools\yara64.exe -YaraRule C:\rules\CobaltStrikeBeacon.yar
-   ```
-
-   The output lists each matched identifier with its offset, and the SHA-256 of the rule file.
-   Record where the rule came from and its revision. For CAPEv2's `CobaltStrikeBeacon` rule, that is
-   the commit that last changed `data/yara/CAPE/CobaltStrikeBeacon.yar`.
-5. **Find the condition branch.** Family rules usually have alternative branches, such as
-   `all of ($x*) or 2 of ($a*) or ...`. Copy the rule, make one rule per branch with only the strings
-   it uses, and scan again to see which branch fired.
-6. **Interpret with care.** A match on generic repeated-byte patterns says much less than a match on
-   distinctive code or strings, and it does not show that the software belongs to the family. Rules
-   change too: CAPEv2 commit `9b599185` (2024-12-05) lengthened this rule's two repeated-byte patterns
-   from 4 to 16 bytes to reduce false positives, so an older rule revision can match files that the
-   current one does not. Don't alter HaloPDF's binaries to change a scanner's result. That changes
-   nothing about the software.
-7. **Report.** To the scanner, send the file's SHA-256, the release URL, the rule name and revision,
-   and the matched identifiers and offsets. Report HaloPDF problems at
-   <https://github.com/storytold/pdfcraft/issues> with the same facts.
+`packaging/windows/security-audit.ps1` 能查 Windows 程序的签名状态和 YARA 匹配（没有验证）。
+先核对文件的 SHA-256 确实是自己打的那一份，再看匹配的是有特征的代码，还是普通的重复字节。不要为了躲开扫描去改程序。
