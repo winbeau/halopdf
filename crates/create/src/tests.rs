@@ -151,23 +151,23 @@ fn text_keeps_leading_spaces_and_tabs() {
     assert!(content.contains("(plain) Tj"), "{content}");
 }
 
-/// Text Helvetica can't draw is refused with its line and character, never set as `?`; text
+/// Text no font here can draw is refused with its line and character, never set as `?`; text
 /// HaloPDF generates writes such characters as [U+XXXX] and says so.
 #[test]
 fn text_helvetica_cannot_draw_is_refused_or_escaped() {
-    let err = from_text("notes", "Café —\tok\r\n\u{c}第二页 notes", LETTER, 11.0).unwrap_err();
+    let err = from_text("notes", "Café —\tok\r\n\u{c}\u{fdd0} notes", LETTER, 11.0).unwrap_err();
     let CreateError::Invalid(msg) = &err else { panic!("{err:?}") };
-    assert!(msg.contains("(line 2)") && msg.contains("\"第\" (U+7B2C)") && msg.contains("Cyrillic letters"), "{msg}");
+    assert!(msg.contains("(line 2)") && msg.contains("(U+FDD0)"), "{msg}");
     // Western European text, tabs, CRLF and form feeds included, still converts.
     from_text("notes", "Café —\tok\r\n\u{c}Seite zwei: Grüße", LETTER, 11.0).unwrap();
-    let (doc, escaped) = from_text_escaped("Summary of Comments on 报告.pdf", "Comment: 签名 ok\nPage 2", LETTER, 11.0).unwrap();
+    let (doc, escaped) = from_text_escaped("Summary of Comments on 报告.pdf", "Comment: \u{fdd0}\u{fdd1} ok\nPage 2", LETTER, 11.0).unwrap();
     assert_eq!(escaped, 2);
     let doc = reopen(&doc);
     let p = pages(&doc);
     let c = doc.resolve(p[0].get(b"Contents").unwrap());
     let Object::Stream(s) = &*c else { panic!() };
     let shown = String::from_utf8_lossy(&s.decoded().unwrap()).into_owned();
-    assert!(shown.contains("(Comment: [U+7B7E][U+540D] ok) Tj") && shown.contains(&format!("({ESCAPED_NOTE}) Tj")), "{shown}");
+    assert!(shown.contains("(Comment: [U+FDD0][U+FDD1] ok) Tj") && shown.contains(&format!("({ESCAPED_NOTE}) Tj")), "{shown}");
     assert!(!shown.contains('?'), "{shown}");
     // Nothing to escape: no note.
     let (doc, escaped) = from_text_escaped("r", "Plain report", LETTER, 11.0).unwrap();
@@ -243,18 +243,18 @@ fn text_with_cyrillic_is_set_in_the_bundled_face() {
     assert_eq!(per_page(&cyrillic), per_page(&latin));
 }
 
-/// Text the bundled face can't draw all of keeps the Helvetica way: refused, naming the first
-/// character neither face draws, or, for text HaloPDF generates, escaped as before. Text it draws
+/// Text with a character no font here draws is refused, naming it, or, for text HaloPDF generates, has that
+/// character escaped. Text the bundled face draws
 /// all of is set in it with nothing escaped, and Western European text stays in Helvetica.
 #[test]
 fn text_the_bundled_face_cannot_draw_is_refused_or_escaped_as_before() {
-    let err = from_text("t", "Бележка\nПодпис: 签名", LETTER, 11.0).unwrap_err();
+    let err = from_text("t", "Бележка\nПодпис: \u{fdd0}", LETTER, 11.0).unwrap_err();
     let CreateError::Invalid(msg) = &err else { panic!("{err:?}") };
-    assert!(msg.contains("(line 2)") && msg.contains("\"签\" (U+7B7E)"), "{msg}");
-    let (doc, escaped) = from_text_escaped("r", "Бележка: 签名", LETTER, 11.0).unwrap();
-    assert_eq!(escaped, 9, "every character Helvetica can't draw, as before");
-    let shown = page_contents(&reopen(&doc)).join("\n");
-    assert!(shown.contains(&format!("({ESCAPED_NOTE}) Tj")) && shown.contains("([U+0411][U+0435]"), "{shown}");
+    assert!(msg.contains("(line 2)") && msg.contains("(U+FDD0)"), "{msg}");
+    let (doc, escaped) = from_text_escaped("r", "Бележка: \u{fdd0}", LETTER, 11.0).unwrap();
+    assert_eq!(escaped, 1, "only the character nothing draws");
+    let doc = reopen(&doc);
+    assert_eq!(page_text(&doc, &pages(&doc)[0]), [ESCAPED_NOTE, "", "Бележка: [U+FDD0]"]);
     let (doc, escaped) = from_text_escaped("Обобщение на коментарите", &format!("Коментар: {PANGRAM}\nPage 2"), LETTER, 11.0).unwrap();
     assert_eq!(escaped, 0);
     let doc = reopen(&doc);

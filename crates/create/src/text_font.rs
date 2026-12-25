@@ -1,7 +1,7 @@
 //! The font a text document is set in: standard Helvetica, or, for text Helvetica can't draw, the
 //! bundled Inter face (`halopdf_fonts::document_latin_fonts`), which every build has and which
 //! carries the Latin, Greek and Cyrillic letters WinAnsiEncoding lacks. Text Helvetica draws is
-//! set in Helvetica exactly as before.
+//! set in Helvetica exactly as before, and text neither draws alone in several faces ([`crate::text_beside`]).
 
 use halopdf_cos::{Dict, Document, ObjRef, Object};
 use halopdf_fonts::pdf::Metrics;
@@ -41,10 +41,10 @@ pub(crate) fn first_missing(text: &str) -> Option<(usize, char)> {
     })
 }
 
-/// The refusal for text with `c` on `line`, which neither Helvetica nor the bundled face can draw.
+/// The refusal for text with `c` on `line`, which no font here can draw.
 pub(crate) fn undrawable_message(line: usize, c: char) -> String {
     format!(
-        "neither Helvetica nor the bundled Inter face can draw \"{}\" (U+{:04X}) in the text (line {line}); only Latin, Greek and Cyrillic letters can be written there for now",
+        "HaloPDF's fonts can't draw \"{}\" (U+{:04X}) in the text (line {line}); remove it or write it another way",
         c.escape_debug(),
         u32::from(c)
     )
