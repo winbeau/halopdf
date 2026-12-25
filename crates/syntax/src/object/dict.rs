@@ -1,5 +1,6 @@
 //! Dictionaries.
 
+use crate::object::array::skip_whole;
 use crate::object::macros::object;
 use crate::object::r#ref::{MaybeRef, ObjRef};
 use crate::object::{Name, ObjectIdentifier};
@@ -200,6 +201,28 @@ impl Skippable for Dict<'_> {
 impl<'a> Readable<'a> for Dict<'a> {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
         read_inner(r, ctx, Some(b"<<"), b">>")
+    }
+}
+
+impl<'a> Dict<'a> {
+    /// The entries that are whole of a dictionary whose data ends before it does. `None` for one that has its end.
+    pub(crate) fn read_cut_short(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
+        let (data, start) = (r.tail()?, r.offset());
+        r.forward_tag(b"<<")?;
+        let (mut offsets, mut end) = (new_offsets(), r.offset());
+        r.skip_white_spaces_and_comments();
+        while let Some(name) = r.read_without_context::<Name<'_>>() {
+            r.skip_white_spaces_and_comments();
+            let offset = r.offset() - start;
+            if skip_whole(r).is_none() {
+                break;
+            }
+            offsets.insert(name.into_owned(), offset);
+            end = r.offset();
+            r.skip_white_spaces_and_comments();
+        }
+        let repr = Repr { data: &data[..end - start], offsets: Arc::new(OnceLock::from(offsets)), inline: false, ctx: ctx.clone() };
+        r.forward_tag(b">>").is_none().then(|| Self(Inner::Some(Arc::new(repr))))
     }
 }
 

@@ -80,3 +80,60 @@ fn the_page_and_the_document_model_find_the_same_members() {
         assert_eq!(read(packed(index, body, at), at.len()), want, "{index}{body}");
     }
 }
+
+/// What the page's reader has of object 21, and whether the document model has it: it must not take part of an object for all.
+fn cut(body: &str, next: usize) -> (Option<object::Object<'static>>, bool) {
+    let bytes = packed(&format!("21 0 22 {next} "), body, &[0, 1]);
+    let document = Document::open(Arc::new(bytes.clone())).unwrap();
+    let edited = !matches!(&*document.get(ObjRef::new(21, 0)), Object::Null);
+    let pdf: &'static Pdf = Box::leak(Box::new(Pdf::new(bytes).unwrap()));
+    (pdf.xref().get(object::ObjectIdentifier::new(21, 0)), edited)
+}
+
+/// An array or dictionary that ends where the next object starts is shown as far as it is there, by whole items: what the page
+/// draws with them is not hidden for the one that is lost. It is not edited, saved or redacted.
+#[test]
+fn an_array_or_dictionary_cut_short_is_shown_as_far_as_it_is_whole() {
+    let numbers = |body: &str, next| match cut(body, next) {
+        (Some(object::Object::Array(items)), false) => {
+            let raw = items.raw_iter().map(|item| match item {
+                object::MaybeRef::Ref(r) => format!("{} R", r.obj_number),
+                object::MaybeRef::NotRef(object::Object::Number(n)) => n.as_i64().to_string(),
+                object::MaybeRef::NotRef(_) => "other".into(),
+            });
+            Some(raw.collect::<Vec<_>>())
+        }
+        (None, _) => None,
+        (other, edited) => panic!("{body}: {other:?}, edited: {edited}"),
+    };
+    for (body, next, want) in [
+        ("[5 0 R 6 0 R]", 7, Some(vec!["5 R"])),
+        ("[5 0 R 6 0 R]", 6, Some(vec!["5 R"])),
+        ("[5 0 R 60 0 R]", 8, Some(vec!["5 R"])),
+        ("[1 (a)(b)]", 6, Some(vec!["1", "other"])),
+        ("[1 (a)(b)]", 5, Some(vec!["1"])),
+        ("[1 [2 3] 4]", 7, Some(vec!["1"])),
+        ("[1 2]", 1, Some(vec![])),
+        ("(no array)", 3, None),
+    ] {
+        assert_eq!(numbers(body, next), want.map(|items| items.into_iter().map(str::to_owned).collect()), "{body} cut at {next}");
+    }
+
+    let body = "<< /A 1 /B [2 3] /C << /D 4 >> /E 5 >>";
+    let keys = |next| match cut(body, next) {
+        (Some(object::Object::Dict(dict)), false) => (
+            ["A", "B", "C", "E"].into_iter().filter(|key| dict.contains_key(key)).collect::<String>(),
+            dict.get::<i32>("A"),
+            dict.get::<object::Array<'_>>("B").is_some(),
+        ),
+        other => panic!("cut at {next}: {other:?}"),
+    };
+    assert_eq!(keys(body.find("/E").unwrap()), ("ABC".into(), Some(1), true));
+    assert_eq!(keys(body.find("4 >>").unwrap()), ("AB".into(), Some(1), true));
+    assert_eq!(keys(body.find("3]").unwrap()), ("A".into(), Some(1), false));
+    assert_eq!(keys(2), (String::new(), None, false));
+
+    // All there: read as ever, whatever type is asked for.
+    let (whole, edited) = cut("[1 2](b)", 5);
+    assert!(edited && matches!(whole, Some(object::Object::Array(items)) if items.raw_iter().count() == 2));
+}

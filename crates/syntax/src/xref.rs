@@ -827,7 +827,7 @@ impl XRef {
                 if let Some(next) = object_stream.reference(num, index) {
                     return Some(Fetched::Reference(next));
                 }
-                object_stream.get(num, index).map(Fetched::Object)
+                object_stream.get(num, index).or_else(|| object_stream.cut_short(num, index)).map(Fetched::Object)
             }
         }
     }
@@ -1542,6 +1542,22 @@ impl<'a> ObjectStream<'a> {
         T: ObjectLike<'a>,
     {
         self.reader(num, index)?.read_with_context::<T>(&self.ctx)
+    }
+
+    /// What is there of an array or dictionary `num`, at `index`, that has no end because the next object starts before it: the
+    /// items that are whole. Only the page view uses it, to show what it can. The document model does not read such an object, so
+    /// that the file is not edited, saved or redacted as if it were all there.
+    fn cut_short<T>(&self, num: u32, index: u32) -> Option<T>
+    where
+        T: ObjectLike<'a>,
+    {
+        let mut r = self.reader(num, index).filter(|r| r.len() < self.data.len())?;
+        let object = match r.peek_byte()? {
+            b'[' => Object::Array(Array::read_cut_short(&mut r, &self.ctx)?),
+            b'<' => Object::Dict(Dict::read_cut_short(&mut r, &self.ctx)?),
+            _ => return None,
+        };
+        object.cast::<T>()
     }
 
     /// PdfCraft patch: (hayro-syntax (33)) what object `num`, at `index`, refers to, when a reference
