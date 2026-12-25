@@ -7,8 +7,8 @@ use halopdf_content::{Matrix, contains, overlaps, parse};
 use halopdf_cos::{Dict, Document, ObjRef, Object, Stream};
 
 use super::extract::{appearance_matrix, bbox_of, matrix_of, page_content, res_dict};
-use super::util::{Ctx, image_codec};
-use crate::verify::limits::{MAX_CLIP_SUBPATHS, MAX_DEPTH, MAX_GS_STACK, MAX_HOLES, MAX_PIXELS};
+use super::util::{Ctx, filter_names, image_codec};
+use crate::verify::limits::{MAX_CLIP_SUBPATHS, MAX_DEPTH, MAX_GS_STACK, MAX_HOLES, MAX_PIXELS, MAX_UNEVEN};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Finding {
@@ -435,7 +435,9 @@ fn axis_aligned_rect(pts: &[(f64, f64)]) -> Option<[f64; 4]> {
 /// the sample that does not paint)? `Err` when the image can't be inspected.
 #[allow(clippy::result_unit_err)]
 pub(super) fn image_cleared(doc: &Document, ctx: &Ctx, s: &Stream, ctm: &Matrix, region: [f64; 4]) -> Result<bool, ()> {
-    if image_codec(&s.dict) {
+    // Redaction writes a picture as a JPEG and nothing around it, or with no image codec at all.
+    let jpeg = matches!(filter_names(&s.dict).as_slice(), [one] if matches!(one.as_slice(), b"DCTDecode" | b"DCT"));
+    if image_codec(&s.dict) && !jpeg {
         // Still encoded pixels: nothing was cleared.
         return Ok(false);
     }
@@ -444,6 +446,12 @@ pub(super) fn image_cleared(doc: &Document, ctx: &Ctx, s: &Stream, ctm: &Matrix,
         return Err(());
     }
     let (w, h) = (usize::try_from(w).map_err(|_| ())?, usize::try_from(h).map_err(|_| ())?);
+    if jpeg {
+        return jpeg_cleared(doc, ctx, s, (w, h), |i, j| {
+            let (x, y) = ctm.apply((i as f64 + 0.5) / w as f64, 1.0 - (j as f64 + 0.5) / h as f64);
+            x >= region[0] && x <= region[2] && y >= region[1] && y <= region[3]
+        });
+    }
     let mask = matches!(s.dict.get(b"ImageMask"), Some(Object::Bool(true)));
     let (ncomp, bpc) = if mask {
         (1, 1)
@@ -504,4 +512,89 @@ pub(super) fn image_cleared(doc: &Document, ctx: &Ctx, s: &Stream, ctm: &Matrix,
         }
     }
     Ok(true)
+}
+
+/// [`image_cleared`] for the JPEG `s` of `w` by `h` pixels, of which `covered` says which lie in the region.
+///
+/// Only the blocks with covered pixels are coded anew. Those covered as a whole are black. Of the others the
+/// covered part is one even tone, made from the pixels beside it: it isn't black, so what is asked of it is that
+/// nothing can be made out in it.
+#[allow(clippy::result_unit_err)]
+fn jpeg_cleared(doc: &Document, ctx: &Ctx, s: &Stream, (w, h): (usize, usize), covered: impl Fn(usize, usize) -> bool) -> Result<bool, ()> {
+    let pixels = (w as u64).checked_mul(h as u64).ok_or(())?;
+    if !ctx.spend_decoded(pixels.saturating_mul(4)) {
+        return Err(());
+    }
+    let parms = s.dict.get(b"DecodeParms").map(|p| doc.resolve(p));
+    let parms = match parms.as_deref() {
+        Some(Object::Array(a)) => a.first().map(|p| doc.resolve(p)),
+        _ => parms,
+    };
+    let transform = parms.as_deref().and_then(Object::as_dict).and_then(|d| d.int(b"ColorTransform")).and_then(|t| u8::try_from(t).ok());
+    let mut limits = halopdf_jpeg::Limits::default();
+    limits.max_pixels = pixels;
+    let picture = halopdf_jpeg::decode(&s.raw, &limits, halopdf_jpeg::adobe_transform(&s.raw).or(transform)).map_err(|_| ())?;
+    let halopdf_jpeg::Samples::U8(samples) = &picture.samples else { return Err(()) };
+    if picture.damaged || (picture.width as usize, picture.height as usize) != (w, h) {
+        return Err(());
+    }
+    // How many pixels a sample of the most thinned component stands for: a block of it is eight times that.
+    let (across, down) = jpeg_sampling(&s.raw).ok_or(())?;
+    // The region is a parallelogram on the picture, so a rectangle lies in it when its corners do.
+    let whole = |i: usize, j: usize| {
+        let (x0, y0) = (i / (8 * across) * 8 * across, j / (8 * down) * 8 * down);
+        let (x1, y1) = ((x0 + 8 * across).min(w) - 1, (y0 + 8 * down).min(h) - 1);
+        covered(x0, y0) && covered(x1, y0) && covered(x0, y1) && covered(x1, y1)
+    };
+    // Thinned components are blended over their neighbours when they are drawn: next to a block that keeps something,
+    // a black one takes on some of its colour.
+    let (reach_x, reach_y) = (if across > 1 { across } else { 0 }, if down > 1 { down } else { 0 });
+    let deep = |i: usize, j: usize| {
+        let (left, right) = (i.saturating_sub(reach_x), (i + reach_x).min(w - 1));
+        let (top, bottom) = (j.saturating_sub(reach_y), (j + reach_y).min(h - 1));
+        whole(left, top) && whole(right, top) && whole(left, bottom) && whole(right, bottom)
+    };
+    let mut tones: std::collections::HashMap<(usize, usize), ([u8; 4], [u8; 4])> = std::collections::HashMap::new();
+    for (at, pixel) in samples.chunks_exact(usize::from(picture.components.max(1))).enumerate() {
+        let (i, j) = (at % w, at / w);
+        if !covered(i, j) {
+            continue;
+        }
+        let black = match pixel {
+            // Ink, not light, and the first three may be light all the same (YCCK).
+            [c, m, y, k] => *k == u8::MAX && c == m && m == y && matches!(*c, 0 | u8::MAX),
+            light => light.iter().all(|v| *v == 0),
+        };
+        if black {
+            continue;
+        }
+        if deep(i, j) {
+            return Ok(false);
+        }
+        let (least, most) = tones.entry((i / 8, j / 8)).or_insert(([u8::MAX; 4], [0; 4]));
+        for ((least, most), v) in least.iter_mut().zip(most).zip(pixel) {
+            (*least, *most) = ((*least).min(*v), (*most).max(*v));
+        }
+    }
+    let even = |(least, most): &([u8; 4], [u8; 4])| least.iter().zip(most).all(|(least, most)| most.saturating_sub(*least) <= MAX_UNEVEN);
+    Ok(tones.values().all(even))
+}
+
+/// The largest sampling factors of the components of the JPEG `data`, across and down, from its frame header.
+fn jpeg_sampling(data: &[u8]) -> Option<(usize, usize)> {
+    let mut at = 2;
+    loop {
+        let [0xFF, marker, a, b] = *data.get(at..at.checked_add(4)?)?.first_chunk::<4>()? else { return None };
+        if matches!(marker, 0xC0..=0xCF) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
+            let count = usize::from(*data.get(at + 9)?);
+            let factors = data.get(at + 10..)?.chunks_exact(3).take(count).map(|component| component.get(1).copied().unwrap_or(0));
+            let (mut across, mut down) = (1, 1);
+            // They say nothing about a single component.
+            for factor in factors.filter(|_| count > 1) {
+                (across, down) = (across.max(usize::from(factor >> 4)), down.max(usize::from(factor & 15)));
+            }
+            return Some((across, down));
+        }
+        at = at.checked_add(2 + usize::from(u16::from_be_bytes([a, b])))?;
+    }
 }

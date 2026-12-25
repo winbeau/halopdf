@@ -37,6 +37,9 @@ pub(crate) const MIN_STRUCTURED_NEEDLE: usize = 6;
 /// follow: the bound the interpreter itself walks forms at, so the proof reaches everything a
 /// redaction could have removed and the two cannot drift apart.
 pub(crate) const MAX_DEPTH: usize = crate::interp::MAX_DEPTH;
+/// How far apart two samples of a cleared part of a JPEG block may be. It was filled with one tone, which coding the
+/// block roughens by the coarseness of its quantization; writing on paper is twice as far from the paper.
+pub(crate) const MAX_UNEVEN: u8 = 64;
 /// Most pixels an image may have for the proof to inspect it (larger ones are removed by
 /// [`apply`](crate::apply), and the proof's pixel look has the same ceiling: `crate::image`).
 pub(crate) const MAX_PIXELS: u64 = crate::image::MAX_PIXELS;
