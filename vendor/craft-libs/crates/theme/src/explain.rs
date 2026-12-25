@@ -156,8 +156,6 @@ pub struct PairReport {
     pub fixed_by_pass: bool,
 }
 
-impl PairReport {}
-
 impl Explained {
     /// The origin of `token`.
     pub fn color(&self, token: ColorToken) -> Option<&ColorOrigin> {

@@ -89,8 +89,6 @@ pub struct Panes {
     pub(crate) drawing: Place,
 }
 
-impl Panes {}
-
 impl HaloPdfApp {
     /// The tabs shown in `place`, in their strip's order (indexes into `views`).
     pub fn tabs_in(&self, place: Place) -> Vec<usize> {

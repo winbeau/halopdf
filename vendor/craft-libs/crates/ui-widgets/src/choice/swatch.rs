@@ -74,8 +74,6 @@ pub struct SwatchStyle {
     mixed_rgba: Rgba,
 }
 
-impl SwatchStyle {}
-
 /// The shape of a swatch's well.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]

@@ -226,8 +226,6 @@ pub struct CatalogEntry {
     pub name: String,
 }
 
-impl CatalogEntry {}
-
 /// Every registered type that has a level, in listing order (level, then name ignoring case), and the types that
 /// have none.
 #[derive(Clone, Debug, Default)]

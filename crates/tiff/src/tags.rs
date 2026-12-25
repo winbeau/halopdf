@@ -33,9 +33,3 @@ pub const MAKER_NOTE: u16 = 37500;
 
 pub const GPS_LATITUDE_REF: u16 = 1;
 pub const GPS_LATITUDE: u16 = 2;
-
-// --- Compression codes (TIFF 6.0, DNG, and widely used registrations)
-pub mod compression {}
-
-// --- PhotometricInterpretation
-pub mod photometric {}
