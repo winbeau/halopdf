@@ -157,22 +157,6 @@ fn macos_language_list_is_parsed() {
     assert_eq!(first_supported("(\n    \"nn-NO\",\n    \"en-US\"\n)\n"), Lang::from_code("nb"));
 }
 
-/// #2954: a list of preferred languages is followed in order,
-/// skipping ones without a catalog, and is English only when none is supported.
-#[test]
-fn browser_language_list_is_followed_in_order() {
-    assert_eq!(first_supported_tag(["", "xx"]), None);
-    assert_eq!(first_supported_tag(Vec::<String>::new()), None);
-    needs_catalogs!();
-    assert_eq!(first_supported_tag(["it-IT", "en-US"]), Lang::from_code("it"));
-    assert_eq!(first_supported_tag(["xx-YY", "ja", "fr-FR"]), Some(JA()));
-    assert_eq!(first_supported_tag(["zh-TW"]), Lang::from_code("zh-hant"));
-    assert_eq!(first_supported_tag(["en-GB", "fr-FR"]), Some(Lang::EN));
-    assert_eq!(first_supported_tag([" pt-PT "]), Lang::from_code("pt-br"));
-    let long = std::iter::repeat_n("xx", 10_000).chain(["fr"]);
-    assert_eq!(first_supported_tag(long), None, "only the first tags are read");
-}
-
 /// The Windows display languages (`sys_locale`), the last step: one tag per line, with the same
 /// mappings.
 #[test]
