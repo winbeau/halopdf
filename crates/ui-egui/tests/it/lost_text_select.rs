@@ -270,14 +270,38 @@ fn waiting_marks_are_dropped_when_their_pages_change() {
     }
 }
 
-/// Scrolling continuously, Select All takes the text of every page, those never shown too, and Copy waits for them.
+/// The mean colour of the first page over the glyphs `from` to `to`.
+fn colour_of_text(h: &mut App, (from, to): (usize, usize)) -> [u64; 3] {
+    let view = &h.state().views[0];
+    let area = view.glyph_screen_rect(0, from).unwrap().union(view.glyph_screen_rect(0, to).unwrap());
+    assert!(view.viewport_rect().contains_rect(area), "the text is in view: {area:?}");
+    let picture = h.render().expect("renders");
+    let mut sum = [0; 3];
+    for y in area.top() as u32..area.bottom() as u32 {
+        for x in area.left() as u32..area.right() as u32 {
+            sum.iter_mut().zip(picture.get_pixel(x, y).0).for_each(|(sum, part)| *sum += u64::from(part));
+        }
+    }
+    let count = u64::from(area.height() as u32 * area.width() as u32).max(1);
+    sum.map(|sum| sum / count)
+}
+
+/// Scrolling continuously, Select All takes the text of every page, those never shown too, and Copy waits for them. The
+/// text in view is highlighted, as any that is selected, until Esc.
 #[test]
 fn select_all_copies_the_whole_document_while_scrolling_continuously() {
+    let _gpu = crate::gpu();
     let clipboard = RecordingClipboard::default();
     let (mut h, jobs) = open(8, clipboard.clone());
+    let paragraphs = [(0, 11), (12, 24)];
+    let plain = paragraphs.map(|glyphs| colour_of_text(&mut h, glyphs));
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.run_steps(2);
     assert!(h.state().views[0].all_text_active());
+    let shown = paragraphs.map(|glyphs| colour_of_text(&mut h, glyphs));
+    for (plain, shown) in plain.iter().zip(shown) {
+        assert!(plain.iter().zip(shown).any(|(a, b)| a.abs_diff(b) > 15), "highlighted: {plain:?} and {shown:?}");
+    }
     assert!(h.execute("edit.copy"));
     h.run_steps(4);
     assert!(clipboard.writes().is_empty(), "nothing is copied short");
@@ -287,6 +311,7 @@ fn select_all_copies_the_whole_document_while_scrolling_continuously() {
     h.key_press(Key::Escape);
     h.run_steps(3);
     assert_eq!(selected(&h), None, "Esc lets go of it, as of any selection");
+    assert_eq!(paragraphs.map(|glyphs| colour_of_text(&mut h, glyphs)), plain);
 }
 
 /// One page at a time it takes the page shown, and so it does in a document of one page. What was selected of the whole
