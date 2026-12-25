@@ -66,6 +66,7 @@ cargo test -p halopdf-ui-egui --test it -- recovery
 | `parity` | `parity/acrobat-features.toml` 里说做好的功能，命令和测试是否真的存在；`--partial` 列出只做了一部分的 |
 | `assets` | 图标、字体、图片都登记了来源和哈希；文档里的链接指向真有的文件。`--write` 重新生成 `ATTRIBUTION.md` |
 | `license-check` | 先跑 `assets`，再查许可证文件 |
+| `crate-licenses` | 收集编进程序的第三方 crate 的许可证原文，打包时用 |
 | `pdf-deps` | 没有混进第二套 PDF 读取器 |
 | `models` | 识别模型在不在、对不对 |
 | `scan-quality` | 扫描件改字的画质，和记录的数值比。改了渲染、图片解码、`engine/src/scan_text` 之后跑 |

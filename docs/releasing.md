@@ -86,11 +86,12 @@ cargo xtask license-check
 包里会带上 `LICENSE-MIT`、`LICENSE-APACHE`、`NOTICE`、`ATTRIBUTION.md`、`licenses/`、每种嵌入字体的 `OFL-*.txt`
 和模型的许可证。打完看一眼 `HaloPDF.app/Contents/Resources`。
 
+编进程序的第三方 crate（Mac 版 445 个，2026-12-25）的许可证原文由 `cargo xtask crate-licenses` 收集成
+`THIRD-PARTY-LICENSES.txt`，打包时自动放进去；哪个 crate 找不到原文，打包就停下来。它们都是宽松许可，
+只有 `option-ext` 是 MPL-2.0（没有改过，允许使用）。Rust 标准库的在 `RUST-LIBRARY-COPYRIGHT.html`。
+
 ### 给别人之前还差的
 
-- **依赖的许可证原文没有放进包里。** Mac 版编进了 503 个第三方 crate，2026-12-25 用 `cargo metadata` 逐个看过：
-  都是宽松许可，只有 `option-ext` 是 MPL-2.0（没有改过，允许使用）。MIT、BSD 这些要求随程序附上版权声明，
-  发布前要从 `~/.cargo/registry/src` 收集成一个文件，放进 `Contents/Resources`。
 - **Linux 和 Windows 的打包文件还写着上游的网址**：`packaging/linux/*.metainfo.xml.in`、`nfpm.yaml`、`packaging/windows/halopdf.wxs`、
   `sign.ps1`、`install-policy.wxi`（安装目录叫 `ArtCraft`）。有了自己的主页再改，那两个系统的包也从没打过。
 
@@ -102,8 +103,7 @@ cargo xtask license-check
 对外发布之前至少还有这些要改：
 
 - Windows 安装包仍装在 `Programs\ArtCraft\HaloPDF` 下，更新地址指向 getartcraft.com；
-- Linux 的软件信息（`nfpm.yaml`、`metainfo.xml.in`）里，主页和联系方式还是 ArtCraft 的；
-- macOS 的“关于”面板（`packaging/macos/Credits.rtf`）也是。
+- Linux 的软件信息（`nfpm.yaml`、`metainfo.xml.in`）里，主页和联系方式还是 ArtCraft 的。
 
 ### 杀毒软件误报
 
