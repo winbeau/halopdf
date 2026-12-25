@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! The panels of the craft UI library: sections, dialogs, docking and rails (layer 5), and the canvas data that
+//! The panels of HaloPDF's interface library: sections, dialogs, docking and rails (layer 5), and the canvas data that
 //! patterns read without the canvas.
 //!
 //! The root re-exports halopdf-ui-widgets' modules and the ones it re-exports.

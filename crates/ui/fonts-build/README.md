@@ -19,14 +19,14 @@ Give `CRAFT_FONTS_DIR` as an absolute path: Cargo runs build scripts in the pack
 
 ## Using it
 
-`Cargo.toml` (same `rev` as the app's other craft-libs crates).
+`Cargo.toml`:
 
 ```toml
 [dependencies]
-halopdf-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
+halopdf-fonts-build = { workspace = true }
 
 [build-dependencies]
-halopdf-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
+halopdf-fonts-build = { workspace = true }
 ```
 
 `build.rs`:

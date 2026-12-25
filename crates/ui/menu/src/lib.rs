@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! A Craft app's menus, laid out for macOS, Windows, Linux and the web.
+//! The app's menus, laid out for macOS, Windows and Linux.
 //!
 //! The app supplies its menus as a tree ([`MenuBar`]), built directly or from the flat rows of
 //! its in-window bar ([`from_items`]), gives each top-level menu its role ([`MenuRole`]), and

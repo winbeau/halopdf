@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! The patterns of the craft UI library: ready-made dialogs, presets, preferences, dock areas and panels (layer 6).
+//! The patterns of HaloPDF's interface library: ready-made dialogs, presets, preferences, dock areas and panels (layer 6).
 //!
 //! The root re-exports halopdf-ui-panels' modules and the ones it re-exports.
 #![warn(missing_docs)]

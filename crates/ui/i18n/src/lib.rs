@@ -1,4 +1,4 @@
-//! Translations for the Craft apps.
+//! Translations for HaloPDF.
 //!
 //! An app embeds the [craft-i18n](https://github.com/benandez/craft-i18n) catalogs at build time
 //! as an [`Embedded`] static, builds one [`I18n`] from it, and looks English source text up in a

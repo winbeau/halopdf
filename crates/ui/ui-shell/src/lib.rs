@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! The shell of the craft UI library: `AppShell`, the title bar and the eframe entry point (layer 7).
+//! The shell of HaloPDF's interface library: `AppShell`, the title bar and the eframe entry point (layer 7).
 //!
 //! The root re-exports halopdf-ui-panels' modules and the ones it re-exports.
 #![warn(missing_docs)]

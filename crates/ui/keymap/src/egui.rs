@@ -65,7 +65,7 @@ impl Mods {
 
 impl KeyInput {
     /// What an egui key press reports: the logical key as typed and the physical key. On a layout
-    /// that is not Latin, the suite's egui-winit reports the Latin layout's letter as the logical
+    /// that is not Latin, the fork's egui-winit reports the Latin layout's letter as the logical
     /// key (Linux, Windows, and macOS with ⌘ held), and crates.io egui the physical key, so
     /// [`Layout::resolve`] takes a letter there before the position. The Latin layout's character
     /// comes from the frame's input. egui reports no Shift

@@ -1,7 +1,6 @@
 # halopdf-system-print
 
-Submit a print-ready PDF to the system spooler. Used by PdfCraft and DesignCraft;
-there are no dependencies on either app or on a UI framework. Requires Rust 1.95.
+Submit a print-ready PDF to the system spooler. Used by `halopdf-print`; without `ui` it depends on no UI framework. Requires Rust 1.95.
 
 ```rust,no_run
 let job = halopdf_system_print::Job { title: "Report".into(), ..Default::default() };

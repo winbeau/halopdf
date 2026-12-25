@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! The canvas of the craft UI library: `Canvas` with its tool host, tools, rulers and navigator, the canvas
+//! The canvas of HaloPDF's interface library: `Canvas` with its tool host, tools, rulers and navigator, the canvas
 //! controls, and the full-window dialogs that show a canvas (layers 5 and 6).
 //!
 //! The root re-exports halopdf-ui-panels' modules and the ones it re-exports; `dialog` adds the full-window family to

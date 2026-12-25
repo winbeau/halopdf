@@ -1,6 +1,6 @@
 [package]
 name = "halopdf-font-catalog"
-description = "Installed fonts for the Craft apps: discovery on every platform, family, style and PostScript lookup, and loading shared between threads."
+description = "Installed fonts for HaloPDF: discovery on every platform, family, style and PostScript lookup, and loading shared between threads."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

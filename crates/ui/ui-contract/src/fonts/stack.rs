@@ -1,4 +1,4 @@
-//! The UI font stack every Craft app installs.
+//! The font stack of the interface.
 //!
 //! egui draws a character only if one of its installed faces has it. [`UiFonts`] builds the same
 //! fallback order for every app, so a label or file name in any shipped script draws in every app:
@@ -22,7 +22,7 @@
 //! embeds it, ahead of egui's Hack. The same way, a craft face with the `signature` role leads the
 //! [`FontRef::signature`] family, which every stack registers and which falls back to the
 //! proportional chain; no other family takes that face.
-//! On the suite's egui fork, the other craft faces and installed text faces used as fallbacks sit
+//! On the egui fork, the other craft faces and installed text faces used as fallbacks sit
 //! on the row's baseline and rows grow to fit them by themselves; emoji and symbol faces stay
 //! centred.
 //!
@@ -124,7 +124,7 @@ pub enum CjkRows {
     #[default]
     Fit,
     /// CJK faces keep their own metrics, so rows take their taller line in Chinese, Japanese and
-    /// Korean UIs. Rows grow only on the suite's egui fork.
+    /// Korean UIs. Rows grow only on the egui fork.
     Grow,
 }
 

@@ -74,7 +74,7 @@ fn weighted(mut insert: FontInsert, weight: u16) -> FontInsert {
     insert
 }
 
-/// A craft face's data, set to sit on the primary face's baseline (the suite's egui fork puts a fallback face's glyphs
+/// A craft face's data, set to sit on the primary face's baseline (the egui fork puts a fallback face's glyphs
 /// on the primary face's baseline and grows the row to fit them).
 pub(crate) fn baseline_fallback(mut data: FontData) -> FontData {
     data.tweak.set_baseline_fallback(true);

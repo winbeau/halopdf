@@ -83,7 +83,7 @@ pub(super) fn marked(text: &str) -> String {
 
 /// The script a code without one means, for languages written in more than one (CLDR likely
 /// subtags). Any other language is taken to have one script.
-// ponytail: the multi-script languages a Craft app could plausibly ship; add a row with the locale.
+// ponytail: the multi-script languages the app could plausibly ship; add a row with the locale.
 pub(super) fn usual_script(language: &str) -> Option<&'static str> {
     Some(match language {
         "be" | "kk" | "ky" | "mn" | "sr" | "tg" => "cyrl",

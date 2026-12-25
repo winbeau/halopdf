@@ -1,6 +1,6 @@
 [package]
 name = "halopdf-window"
-description = "Decide who draws the window frame (the desktop or the app) so every Craft app gets the same titlebar and borders per desktop, make an app-drawn strip act as the title bar, and keep the window list, cascade placement and Window menu for apps with one window per document."
+description = "Decide who draws the window frame (the desktop or the app) so the app has the right title bar and borders on each desktop, make an app-drawn strip act as the title bar, and keep the window list, cascade placement and Window menu for apps with one window per document."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

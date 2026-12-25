@@ -1,6 +1,6 @@
 # halopdf-i18n
 
-Translations for the Craft apps: lookup with fallback, plurals, language names and the system
+Translations for HaloPDF: lookup with fallback, plurals, language names and the system
 locale, over the catalogs of [craft-i18n](https://github.com/benandez/craft-i18n) (the data
 repository, same name).
 

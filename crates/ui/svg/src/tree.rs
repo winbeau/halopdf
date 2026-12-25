@@ -1,9 +1,9 @@
 //! The full SVG parser: usvg, behind one bounded entry point.
 //!
 //! usvg (re-exported as [`usvg`]) turns an SVG into a tree with styles resolved, `use` expanded,
-//! text laid out and units converted. It is the parser every Craft app that reads SVG in full
-//! shares, at the one version this crate pins; apps take it from here and not as a dependency of
-//! their own, so they also share the checks it needs. usvg trusts its input more than a file
+//! text laid out and units converted. It is the parser for all that reads SVG in full, at
+//! the one version this crate pins; the others take it from here and not as a dependency of their
+//! own, so they also share the checks it needs. usvg trusts its input more than a file
 //! from anywhere deserves: it unpacks SVGZ with no limit, expands entities with no total limit,
 //! and converts the tree by recursion, a few stack frames an element, so a small hostile file
 //! can exhaust memory or overflow the stack (an abort, not an error).

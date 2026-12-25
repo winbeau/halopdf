@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "Shared settings storage for the Craft suite: platform folders, config.toml, atomic saves, recovery and migration"
+description = "Shared settings storage for HaloPDF: platform folders, config.toml, atomic saves, recovery and migration"
 
 [lints]
 workspace = true

@@ -1,4 +1,4 @@
-# Craft Settings
+# halopdf-settings
 
 `halopdf-settings` stores an application's settings in `config.toml`: it picks the folder, loads
 without ever failing, saves atomically while the application runs, keeps a backup, moves damaged
@@ -101,7 +101,7 @@ import, a different debounce, and a `Probe` for tests.
 `Location::Auto` applies these rules in order; the report says which one won:
 
 1. `Location::Dir(path)`: an application override, such as a `--config-dir` flag.
-2. `<APP>_CONFIG_DIR` (`PHOTOCRAFT_CONFIG_DIR`). Set but **empty** means isolated: the store
+2. `<APP>_CONFIG_DIR` (`HALOPDF_CONFIG_DIR`). Set but **empty** means isolated: the store
    is in memory only and nothing is read or written, so tests and agents never touch the real
    profile.
 3. A portable marker next to the executable (next to the `.app` bundle on macOS): by default a
@@ -109,15 +109,15 @@ import, a different debounce, and a `Probe` for tests.
    layout keeps it by overriding `Settings::PORTABLE_MARKERS` and `Settings::PORTABLE_DIR`:
 
    ```rust,ignore
-   const PORTABLE_MARKERS: &'static [&'static str] = &["portable.txt", "PhotoCraft.portable"];
-   const PORTABLE_DIR: &'static str = "PhotoCraftData";
+   const PORTABLE_MARKERS: &'static [&'static str] = &["portable.txt", "Example.portable"];
+   const PORTABLE_DIR: &'static str = "ExampleData";
    ```
 
    If the portable folder cannot be created or written, the platform folder is used and
    `LoadReport::warning` says why.
 4. The platform config folder: `$XDG_CONFIG_HOME/<app>/` or `~/.config/<app>/` on Linux,
    `~/Library/Application Support/<app>/` on macOS, `%APPDATA%\<app>\` on Windows. `Settings::FOLDER_NAME` renames `<app>` (default `APP_ID`)
-   for an app whose existing folder is spelled differently, such as `Photocraft`.
+   for an app whose existing folder is spelled differently, such as `Example`.
 
 With no folder (isolated or `Location::Memory`), `store.dir()` and `store.path()` are `None`,
 `is_persistent()` is false, legacy files are not imported, and `flush()` returns `Ok`.
@@ -197,16 +197,16 @@ the earlier one wrote. A save waits at most 2 seconds for the lock; past that, o
 file cannot be opened, it logs a warning and saves without it, so a stuck process never stops
 another from saving. Hand edits and a second instance's unknown keys and comments are preserved
 as above. A read (`SettingsStore::read`) takes no lock and writes nothing. Files with nothing to
-lock, such as browser storage, keep the default `lock`, which holds none.
+lock keep the default `lock`, which holds none.
 
 ## Validation
 
-Before merging (from `AGENTS.md`):
+Before merging:
 
 ```sh
 cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy -p halopdf-settings --all-targets -- -D warnings
+cargo test -p halopdf-settings
 ```
 
 The native tests in `tests/` write only to temporary folders and never touch the real config

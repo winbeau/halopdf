@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! Shared settings storage for the Craft suite.
+//! Shared settings storage for HaloPDF.
 //!
 //! Each application keeps its own settings type and defaults. This crate decides where the
 //! `config.toml` lives, loads it without ever failing, saves it atomically while the

@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Runtime, style, fonts, primitives, the component contract, layout and the test kit of the craft UI library, on egui"
+description = "Runtime, style, fonts, primitives, the component contract, layout and the test kit of HaloPDF's interface library, on egui"
 
 [lib]
 # Every test lives in the `it` integration binary.
@@ -65,7 +65,7 @@ halopdf-font-catalog = { workspace = true }
 # The craft-fonts faces (`fonts::EmbeddedFace`).
 halopdf-fonts-build = { workspace = true }
 
-# Icon parsing and rasterising: the bounded usvg/resvg stack every Craft app shares, without text or raster images.
+# Icon parsing and rasterising: the bounded usvg/resvg stack of halopdf-svg, without text or raster images.
 halopdf-svg = { workspace = true, features = ["draw"] }
 
 # The window host's end hook sets `NSWindow.movable` through halopdf-window's AppKit code.

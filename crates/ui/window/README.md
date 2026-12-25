@@ -1,15 +1,14 @@
 halopdf-window
 ============
 
-Decide who draws the window frame — the desktop or the app — so every Craft app shows the same
-titlebar and borders on a given desktop, and keep the window list and Window menu for apps with one
+Decide who draws the window frame — the desktop or the app — so the app has the right
+title bar and borders on each desktop, and keep the window list and Window menu for apps with one
 window per document.
 
 ## Why
 
 egui apps either keep the desktop's window frame (title bar, borders, window buttons) or turn it
-off and draw their own. This crate makes that decision in one place, so every Craft app wears the
-same title bar on a given desktop.
+off and draw their own. This crate makes that decision in one place.
 
 ## The rule
 
@@ -39,7 +38,7 @@ reads the platform once and calls it.
 `<PREFIX>_TITLEBAR` wins over the setting; `<PREFIX>_CAPTION_STYLE` and `<PREFIX>_CAPTION_LAYOUT` do the
 same for the caption buttons' style and layout. With the default prefix `CRAFT`: `CRAFT_TITLEBAR=app`
 forces the app's bar (also on tiling compositors), `=system` or `=desktop` forces the native frame.
-Apps pass their own prefix (`Prefix::new("PDFCRAFT")` reads `PDFCRAFT_TITLEBAR`).
+Apps pass their own prefix (`Prefix::new("HALOPDF")` reads `HALOPDF_TITLEBAR`).
 When `<PREFIX>_TITLEBAR` is unset, `CRAFT_TITLEBAR` applies, so one variable covers every app. `Decision::overridden` reports `Some(true)` or `Some(false)` when the variable decided.
 
 ## Use
@@ -51,8 +50,8 @@ use halopdf_window::policy::{Backend, Frame, TitleBarPref, apply, decide_for};
 // Once at startup, before the window is created:
 let pref = if settings.system_title_bar { TitleBarPref::System } else { TitleBarPref::Integrated };
 // Backend::from_env() is what winit opens; an app that forces XWayland passes Backend::X11.
-let decision = decide_for(Prefix::new("PHOTOCRAFT"), Backend::from_env(), pref);
-let viewport = apply(egui::ViewportBuilder::default().with_title("PhotoCraft"), &decision.frame);
+let decision = decide_for(Prefix::new("HALOPDF"), Backend::from_env(), pref);
+let viewport = apply(egui::ViewportBuilder::default().with_title("HaloPDF"), &decision.frame);
 
 if let Frame::Integrated(captions) = &decision.frame {
     // captions.family picks the button look; captions.layout.left / .right place the buttons.

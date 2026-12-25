@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! The installed fonts, for every Craft app: discovery on every platform, lookup by family and
+//! The installed fonts: discovery on every platform, lookup by family and
 //! style or by any other name, and loading shared between threads.
 //!
 //! A [`Catalog`] scans the platform's font folders ([`font_dirs`]), the suite's font store

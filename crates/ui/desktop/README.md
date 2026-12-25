@@ -1,14 +1,13 @@
 # halopdf-desktop
 
-Small platform lifecycle services for Craft applications. Application state, settings, palettes,
-document policy and native command routing remain in their current owners. Only the services a host enables
+Small platform lifecycle services for HaloPDF. Only the services a host enables
 pull in heavier dependencies.
 
 | Feature | Shared responsibility |
 | --- | --- |
 | default | `PlatformText`; `open` (see below); no backend or toolkit. |
 | always | `From<appearance::Reading> for halopdf_theme::SystemAppearance`, so a host hands the OS answer to `Base::resolve`. |
-| `appearance` | Linux/BSD XDG desktop preference observation (colour scheme, contrast, reduced motion, GNOME's text scale, button layout); reduced motion on Windows and macOS; browser contrast and motion media queries; owned cancellable subscriptions, bounded reads/helper capture, legacy compatibility and reconnect. |
+| `appearance` | Linux/BSD XDG desktop preference observation (colour scheme, contrast, reduced motion, GNOME's text scale, button layout); reduced motion on Windows and macOS; owned cancellable subscriptions, bounded reads/helper capture, legacy compatibility and reconnect. |
 | always | `clock::unix_ms`: the time of day. |
 | always | The app log: `log` records to standard error and `<dir>/<app>.log` with `RUST_LOG`-style filters, rotation to `.1`/`.2`, per-instance logs while another instance runs, a size cap. |
 | always | `session::Session` and `SessionKeeper`: the documents open at the last quit and where the user was in each, stored in the app's settings (serde) for a "Reopen Last Session" preference; `to_reopen` skips what is already open; a stored list longer than 64 documents is cut. No egui. |

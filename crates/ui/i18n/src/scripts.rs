@@ -151,7 +151,7 @@ pub enum Han {
 /// usual script. Latin product names and units appear in every language, so Latn is listed only
 /// where it is the language's own script. A language not in the table is taken to be written in
 /// Latin.
-// ponytail: the languages a Craft app ships or could plausibly ship; add a row with the locale.
+// ponytail: the languages the app ships or could plausibly ship; add a row with the locale.
 pub fn scripts(tag: &str) -> &'static [Script] {
     use Script::{
         Arab, Armn, Beng, Cyrl, Deva, Ethi, Geor, Grek, Gujr, Guru, Hang, Hani, Hebr, Hira, Kana, Khmr, Knda, Laoo, Latn, Mlym, Mymr, Orya, Sinh,

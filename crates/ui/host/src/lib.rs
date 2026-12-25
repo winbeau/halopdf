@@ -139,7 +139,7 @@ impl HostBuilder {
         self
     }
 
-    /// Default: `ThreadJobs`; [`InlineJobs`] on wasm32.
+    /// Default: `ThreadJobs`.
     pub fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
         self.jobs = Some(jobs);
         self

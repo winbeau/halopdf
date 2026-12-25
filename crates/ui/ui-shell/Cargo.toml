@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "The app shell and title bar of the craft UI library, and its eframe entry point"
+description = "The app shell and title bar of HaloPDF's interface library, and its eframe entry point"
 
 [lib]
 # Every test lives in the `it` integration binary.

@@ -1,6 +1,6 @@
-# Craft Keymap
+# halopdf-keymap
 
-`halopdf-keymap` holds the data and logic for keyboard bindings in the Craft apps: chords and their
+`halopdf-keymap` holds the data and logic for keyboard bindings in HaloPDF: chords and their
 text forms, bindings from chords to commands, scopes, conflicts, user overrides, named sets, an
 import pipeline for other applications' shortcut sets, and an editor model. Each application
 supplies its command catalog, its file-format readers and its UI.
@@ -81,7 +81,7 @@ macOS it folds into `cmd` (`Chord::effective`).
 (`Chord::display_for`):
 
 1. Letters A–Z: the layout's Latin letter for the key. On a layout that is not Latin (Russian,
-   Arabic, Hebrew, Greek, Thai), the suite's egui reports the Latin layout's character for each
+   Arabic, Hebrew, Greek, Thai), the egui fork reports the Latin layout's character for each
    key: Ctrl+С on Dvorak + Russian is Dvorak's Ctrl+J, and Ctrl+Й, `'` on Dvorak, runs no letter
    binding. Without that report, the letter the toolkit reports for shortcuts, else the key's
    position. On a Latin layout (Dvorak, AZERTY), the letter typed. Arabic Ctrl+Shift+D is

@@ -1,14 +1,11 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-//! Decide who draws the window frame, so every Craft app shows the same titlebar and borders on a
-//! given desktop.
+//! Decide who draws the window frame, so the app has the right title bar and borders on each
+//! desktop.
 //!
 //! egui apps either let the desktop draw the window frame (the title bar, borders and window
-//! buttons) or turn it off and draw their own. Across the suite this decision had drifted: some
-//! apps always drew their own frame on Linux, some always kept the desktop's, and some probed the
-//! compositor — so on KDE, say, one app wore KWin's title bar while another wore its own. This
-//! crate makes the decision one place.
+//! buttons) or turn it off and draw their own. This crate makes that decision in one place.
 //!
 //! The current rule is in [`policy`]: the app's own bar is the title bar by default, and the user
 //! setting "Use system title bar" turns that off. The first-generation rule ([`Choice::probe`],

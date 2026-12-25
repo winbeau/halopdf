@@ -1,6 +1,6 @@
 # halopdf-font-catalog
 
-The installed fonts for the Craft apps: discovery on every platform, lookup by family and style or by any other name, and loading shared between threads.
+The installed fonts: discovery on every platform, lookup by family and style or by any other name, and loading shared between threads.
 
 ## What it finds
 
@@ -31,7 +31,7 @@ The font service covers fonts outside those folders:
 
 ## The font store
 
-`font_store_dir` is the one per-user folder that the suite's font store installs fonts into and every app's catalog reads. No other program reads it.
+`font_store_dir` is a per-user folder of fonts, which ArtCraft's programs share; HaloPDF reads it and installs nothing into it.
 
 | Platform | Folder |
 |---|---|
