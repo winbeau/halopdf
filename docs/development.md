@@ -1,216 +1,208 @@
-# Developing HaloPDF
+# 开发
 
-Working instructions for agents and contributors are in `AGENTS.md` and `CLAUDE.md`. This page
-collects what the desktop app reads from its environment and where it writes its diagnostics.
+命令都在仓库根目录 `/Users/winbeau/Developer/tools/halopdf` 里运行。代码怎么搭的见 [architecture.md](architecture.md)。
 
-## Low-disk Cargo profile
+## 要准备什么
 
-When local build storage is constrained, select the opt-in `low-disk` profile explicitly:
+- Rust 1.95 以上（本机是 1.100.1），Xcode 命令行工具。
+- 三样东西不在 git 里，本机都有：
 
-```sh
-cargo build --profile low-disk -p halopdf
-cargo test --profile low-disk -p halopdf-cos --lib
+| 是什么 | 放在哪 | 没有会怎样 |
+|---|---|---|
+| 界面翻译 craft-i18n，提交号在 `craft-i18n.rev` | `../craft-i18n` | 界面全是英文 |
+| 字体 craft-fonts | `craft-fonts/` | 中文界面靠系统字体；写日文、韩文、泰文会报错 |
+| 文字识别模型，31.2 MB | `assets/models/` | 不能识别文字 |
+
+模型缺了用 `cargo xtask models` 看缺哪个，加 `--fetch` 才下载。
+
+## 编译和运行
+
+```bash
+export CRAFT_I18N_DIR="$PWD/../craft-i18n"
+cargo run --release -p halopdf
 ```
 
-The profile inherits the normal development settings, including debug assertions, overflow
-checks and line-table-only debug information, and disables incremental compilation for this
-profile only. Ordinary `cargo build` and `cargo test` keep incremental compilation.
+不设 `CRAFT_I18N_DIR`，编译能过，但界面只有英文。`craft-fonts` 由 `.cargo/config.toml` 自动指到仓库里那一份，不用设。
+正式版从头编译约 16 分钟（12 个作业，2026-12-24 打包时的记录）。
 
-The development profile itself keeps only line tables for workspace code and no debug information
-for dependencies. Backtraces show file and line numbers but no local variables or parameters; for
-full debug information in workspace code (for a debugger), build with
-`CARGO_PROFILE_DEV_DEBUG=true`.
+开发时去掉 `--release`：改一行界面代码再编译快得多，但程序慢，不能用来量速度。
 
-Cargo stores custom-profile artifacts separately under `target/low-disk`. Switching between the
-normal and low-disk profiles can therefore leave both sets of artifacts on disk. To remove only
-the low-disk artifacts, run `cargo clean --profile low-disk`.
+常用参数写在 `apps/halopdf/src/main.rs` 开头，例如：
 
-Building HaloPDF requires Rust 1.95 or later: the UI crate and its `egui` and `craft-ui`
-dependencies need it, and the workspace `rust-version` states the same minimum.
+```bash
+target/release/halopdf --page 3 --zoom 150 文件.pdf
+```
 
-## Annotation tool pin
+不想动自己的设置和最近文件，就给它一个临时的设置文件夹：
 
-The annotation quick bar's **Keep tool selected** pin is a shared preference, stored as the
-boolean `comment_tool_pinned`. It survives application restarts, including when switched off.
-Startup uses Select; the remembered pin applies when an annotation tool is picked. Older settings
-without the key keep the default one-shot behavior. Non-boolean values are ignored, preserving
-the current choice and the other valid settings.
+```bash
+HALOPDF_CONFIG_DIR=/tmp/halo-try target/release/halopdf 文件.pdf
+```
 
-The `--comment-tool-pinned true|false` option sets it for a run; other values are refused before the preference changes. This changes interface settings only.
+## 检查和测试
 
-## Interface appearance
+只查改到的包：
 
-Display theme saves System, Light or Dark separately from the palette currently drawn. New
-installations still default to Light. System follows native appearance events on macOS and
-Windows. The native window keeps its inherited appearance in every mode; both egui style branches
-use the selected application palette, so desktop changes cannot override a manual choice.
+```bash
+cargo fmt --all --check
+cargo clippy -p halopdf-engine --all-targets -- -D warnings
+cargo test -p halopdf-engine
+```
 
-On Linux the native app starts an XDG Settings portal subscription when System is first selected.
-It reads `org.freedesktop.appearance` / `color-scheme`, where numeric `1` requests Dark, `2` requests
-Light, and `0` means no preference. When that states no preference or is missing, it falls back to
-`org.gnome.desktop.interface` / `color-scheme` (`prefer-dark`, `prefer-light`, `default`), which
-XFCE's portal answers instead of the freedesktop namespace; KDE answers only the freedesktop one. The subscription is installed before the initial read. Initial
-results and later `SettingChanged` signals wake an idle window. There is no periodic desktop
-polling, and signals received in a manual mode update the cache without requesting frames.
+界面的测试分两份。改动时按名字只跑相关的：
 
-System falls back to Light if no appearance is available, including an absent portal, an
-unsupported appearance backend, no preference, an unknown value or a failed connection. This
-does not rewrite the saved System choice. The watcher cancels when its window closes; it does not
-reconnect after a session-bus disconnection. Headless UI contexts use their supplied egui input and
-do not contact a desktop session bus. Page and document colours retain their existing behavior.
+```bash
+cargo test -p halopdf-ui-egui --lib
+cargo test -p halopdf-ui-egui --test it -- recovery
+```
 
+测 `ui-egui` 要带 `--lib` 或 `--test it`。不带的话会把例子也编出来，每个约 300 MB。
 
-## Logs
+### cargo xtask
 
-The desktop app writes its `log` records to standard error and to `logs/halopdf.log` in its
-data folder: Linux and FreeBSD `~/.local/share/halopdf/logs/` (or
-`$XDG_DATA_HOME/halopdf/logs/`), macOS `~/Library/Application Support/HaloPDF/logs/`, Windows
-`%APPDATA%\HaloPDF\data\logs\`. In portable mode (a `portable.txt` file next to the executable, as
-the Windows portable zip ships) the settings folder is `HaloPDFData\` beside the executable, and
-crash recovery and new digital IDs go there too. A start from a desktop menu, Finder or the Start
-menu has no terminal, so this file is what to attach to a bug report: a failed autosave, a page that
-would not render, a render worker that could not start and the report of an internal error all land
-there.
-Each launch moves the previous log to `halopdf.1.log` (and that one to `halopdf.2.log`), so the
-log of a run that crashed survives the next start. The file stops growing at 16 MiB. `--version`
-writes no file.
-
-By default HaloPDF's own crates (`halopdf*`) log at `info` and everything else at `warn`.
-`RUST_LOG` replaces that with env_logger-style directives, for example `RUST_LOG=debug`,
-`RUST_LOG=warn,halopdf_render=trace` or `RUST_LOG=info,wgpu_core=warn`; a directive ending in `*`
-covers every target starting with it (`halopdf*=debug`). The logger is
-`craft_platform::logs`. It never records the control-channel token or document passwords.
-
-## GPU surface limits
-
-The desktop renderer enables the selected adapter's supported 2D texture extent, while keeping
-egui-wgpu's other device requirements. Restored windows on mixed-DPI monitors can exceed its
-default 8192-pixel extent even when the GPU supports a larger surface (#577). The enabled extent
-never exceeds the adapter's capability. A window larger than even that (restored at another
-monitor's scale, or stretched across monitors) gets a surface fitted within the limit and is drawn
-at a correspondingly lower scale instead of panicking in `Surface::configure` (vendored egui-wgpu,
-`surface_fit`; see `vendor/README.md`). On DX12, HaloPDF's Windows default, the surface is
-stretched over the window: softer, but complete and lined up with the pointer. wgpu's GL backend
-copies it unscaled into a corner of the window instead.
-
-For blurry or incorrectly scaled UI reports, attach `halopdf.log`. Look for the successful
-startup `renderer:` line, which records the wgpu adapter, device type, backend and enabled texture
-limit, or the OpenGL renderer. Also look for the `drawing it at … and scaling it up` warning: it
-means HaloPDF hit the surface-size safety fallback and rendered below the physical window size, so
-softness is expected.
-
-## Renderer fallback
-
-HaloPDF draws with wgpu, and starts again with eframe's own OpenGL renderer (glow) when wgpu fails
-before the app is created: no adapter, no device, or a window surface the device can't configure.
-The last of these was a panic, not an error, because wgpu's default error handler panics and
-eframe configures the surface before any app code runs; a 2015 Intel GPU whose driver timed out in
-`Surface::configure` on wgpu's GL backend closed HaloPDF at launch (#519). Vendored egui-wgpu
-configures a new window's surface inside `winit::catch_errors` and returns a validation,
-out-of-memory or internal error as `WgpuError::ConfigureSurface` (see `vendor/README.md`). Still a
-panic, as upstream: an error in a later reconfigure (resizing, a lost surface); a device lost
-during that first configure (wgpu reports it only to a callback, so the first frame panics, after
-the app has started); and a window shown at zero size, which is first configured on resize. If
-OpenGL can't start either, HaloPDF exits with both errors in the log. The fallback is logged at
-`error`, with the wgpu error. Renderer resource creation now uses the same scopes and returns
-`WgpuError::CreateRenderer` before the app is created, so a rejected `egui_pipeline` can also
-reach this retry instead of the uncaptured-error panic handler. This does not fix the failing
-driver's shader compilation, and explicit `HALOPDF_RENDERER=wgpu` still disables the retry.
-`HALOPDF_RENDERER` skips it or chooses OpenGL from the start.
-
-## Back up or recover preferences on Windows
-
-Close HaloPDF before copying its settings. For an installed copy, paste `%APPDATA%\HaloPDF` into File Explorer and back up `config.toml`. For a portable copy, back up `HaloPDFData\config.toml` beside the executable. To restore a backup, keep a copy of the current file, put the backup in the same folder, and reopen HaloPDF. Settings may contain recent paths, comment authors and other personal information.
-
-To recover a 0.22 setup after preferences reset in 0.23.0, first close the app and make a backup of the current `config.toml`. In an installed copy, check for the old `%APPDATA%\HaloPDF\data\app.ron`. In a portable copy, check `HaloPDFData\app.ron`. Keep a backup of this file too. Move the current `config.toml` to a backup name and open HaloPDF 0.23.1. It imports the older profile if its HaloPDF settings are still present. To return to settings you already changed in 0.23, close HaloPDF and restore your backed-up `config.toml`.
-
-## Preferences
-
-Linux and FreeBSD store `app.ron` in `$XDG_CONFIG_HOME/halopdf/`, or
-`~/.config/halopdf/` when that variable is unset, empty or relative. This follows the
-[XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/).
-On first launch after upgrading, existing `app.ron` preferences are copied from the old
-data folder without replacing an existing configuration file. The old copy is retained;
-logs, crash recovery and digital IDs stay in their data locations. If migration fails,
-the app logs the failure and continues using the original preferences folder.
-The existing PrintCraft-to-HaloPDF migration runs first. macOS, Windows and portable
-copies retain their current preferences locations.
-
-Preferences ▸ Documents and view ▸ **Show form field reminder** controls the ordinary
-"This document contains … interactive form fields" notice. Closing that notice turns the
-preference off for all open and future documents, including after a restart. Turn the checkbox
-back on to restore it immediately. Older settings default to showing the reminder; malformed
-values are ignored. This does not change field highlighting or hide security, repair, signature
-or XFA notices, and it does not modify the PDF.
-Secured forms retain their combined form/security notice and field-highlighting controls with
-either reminder preference. Closing that security notice dismisses it only for the current view.
-
-The same option is available as `halopdf --form-reminder off`.
-
-## Environment variables
-
-| Variable | Effect |
+| 命令 | 做什么 |
 |---|---|
-| `RUST_LOG` | Log levels for standard error and the log file (see [Logs](#logs)) |
-| `RUST_BACKTRACE` | `1` adds a backtrace to the report of an internal error |
-| `XDG_CONFIG_HOME` | Linux/FreeBSD: absolute configuration base for `halopdf/app.ron`; defaults to `~/.config` |
-| `XDG_DATA_HOME` | Linux/FreeBSD: base of the log folder and crash recovery; previous preferences are migrated from here |
-| `WGPU_POWER_PREF` | GPU choice; by default HaloPDF draws on the GPU the Wayland compositor draws with (it says so through linux-dmabuf feedback), else the GPU that drives the primary display (Windows) or the built-in panel (Linux), else the low-power (integrated) GPU. The log says which one was chosen |
-| `WGPU_BACKEND` | Graphics backend; by default Windows uses Direct3D 12, falling back to OpenGL |
-| `WGPU_DX12_PRESENTATION_SYSTEM` | Windows, Direct3D 12: `hwnd` presents through a swap chain on the window itself, which Windows stretches while the window is resized (#2738); unset or `visual`, HaloPDF presents through a DirectComposition visual |
-| `WGPU_VALIDATION_INDIRECT_CALL` | `1` turns wgpu's check of indirect draw arguments back on. HaloPDF draws nothing indirectly and turns it off, since the compute shader the check needs fails to compile on some drivers (Metal on an Intel Iris Pro), which lost the device at start-up |
-| `HALOPDF_RENDERER` | `gl` starts with OpenGL (glow) and never loads wgpu; `wgpu` reports a wgpu failure instead of retrying with OpenGL; unset, wgpu is retried with OpenGL when it can't start (see [Renderer fallback](#renderer-fallback)) |
-| `HALOPDF_TITLEBAR` | Linux: `app` draws HaloPDF's own title bar (window buttons in the tab strip, in the order of GNOME's `button-layout`, and resize edges); `system` keeps the frame winit or the desktop draws; unset, HaloPDF draws its own when the Wayland compositor draws no frames (GNOME), and leaves it to the desktop otherwise (KDE, Sway, Hyprland, X11). Where HaloPDF draws it, Preferences ▸ Use system title bar switches back to winit's frame without a restart; `system` also hides that option |
-| `HALOPDF_BUILD_LABEL` | Build time: a label for a local or patched build (letters, digits, inner dots), shown after the version in `--version`, About and the log (`0.7.1 (titlebar)`). `packaging/linux/package.sh` also puts it in the file names and the .rpm/.deb release (`1.titlebar`), which upgrades over the release of the same version |
-| `CRAFT_FONTS_DIR` | Build time: a [craft-fonts](https://github.com/storytold/craft-fonts) checkout to embed (Japanese fonts) |
-| `CRAFT_I18N_DIR` | Build time: a [craft-i18n](https://github.com/storytold/craft-i18n) checkout, at the commit in `craft-i18n.rev`, whose catalogs the build embeds. Unset, the build is English only; `CRAFT_I18N_REQUIRED=1` makes that an error (see [localization](localization.md)) |
-| `HALOPDF_SYSTEM_FONTS` | `0` disables installed-font fallback for both interface text and non-embedded CJK page text in the desktop viewer, Combine thumbnails and accessibility figure previews (`cargo xtask screenshots` sets it). The fallback for page text is display-only: exports, printing, OCR and automation retain the bundled-font path. It also keeps Chinese characters typed into a document from being drawn with an installed face. |
-| `FONTCONFIG_FILE` | On Linux/Unix, the Fontconfig configuration file used to discover installed UI fallback fonts (default: `/etc/fonts/fonts.conf`); relative filenames are resolved under `FONTCONFIG_PATH` |
-| `FONTCONFIG_PATH` | Directory for a relative `FONTCONFIG_FILE` (default: `/etc/fonts`; the first entry of a search path is used) |
+| `layers` | 依赖有没有违反分层 |
+| `parity` | `parity/acrobat-features.toml` 里说做好的功能，命令和测试是否真的存在；`--partial` 列出只做了一部分的 |
+| `assets` | 图标、字体、图片都登记了来源和哈希；文档里的链接指向真有的文件。`--write` 重新生成 `ATTRIBUTION.md` |
+| `license-check` | 先跑 `assets`，再查许可证文件 |
+| `pdf-deps` | 没有混进第二套 PDF 读取器 |
+| `models` | 识别模型在不在、对不对 |
+| `scan-quality` | 扫描件改字的画质，和记录的数值比。改了渲染、图片解码、`engine/src/scan_text` 之后跑 |
+| `version` | 看版本；`version set X.Y.Z` 改版本 |
 
-On Linux/Unix, the UI's existing fallback filenames are also searched in Fontconfig's configured
-directories and their subdirectories. This finds fonts in Nix store paths and user font directories
-without invoking `fc-match` or linking libfontconfig. The scan is cached and bounded; missing or
-malformed configuration leaves the ordinary `/usr/share/fonts` and `/usr/local/share/fonts`
-candidates available. Font size and glyph-coverage checks still apply. This only reads installed
-fonts for the interface; it does not embed them into PDFs or packages.
+下面这些没有在本机验证过，或者缺东西跑不了：`wasm`（没装 wasm 目标）、`deny`（没装 cargo-deny，会跳过）、
+`corpus` `check` `text-oracle` `render-oracle`（要先下载 pdf.js 的测试文件）、`fuzz`、`demo-pdf`、`screenshots`、
+`macos-integration`、`ci`（把上面大多数连着跑一遍）。
 
-Relative includes resolve beside the config that contains them. Included directories load only
-digit-prefixed `*.conf` files, in lexical order; backups and disabled files are ignored. The scan
-limits each config to 1 MiB, visits at most 256 config files/directories, and bounds include depth
-to 16 and directory entries to 32,768. Cyclic includes are skipped.
+## 多个任务同时编译时
 
-## Fonts and attribution
+`docs/refactor/tools/` 里的脚本是给几个工作树同时开工准备的。只有自己一个人在编译时，直接用 `cargo` 就行。
 
-- `CRAFT_FONTS_DIR=<craft-fonts checkout> cargo build` makes `crates/fonts/build.rs` embed the
-  craft-fonts faces as `halopdf_fonts::CRAFT_FONTS`. Without it HaloPDF builds, tests and runs, but
-  has no Japanese face: Japanese UI text shows replacement boxes and writing Japanese into a PDF
-  returns an error. Release builds set it (`.github/workflows/release.yml`), and `ATTRIBUTION.toml`
-  lists it as a `[[build_input]]`. Code that uses `CRAFT_FONTS` works when it is empty.
-- The desktop app reads one font already installed on the machine at run time, as the last interface
-  fallback (`OnDemandFonts` with `SystemCandidates`, the craft font catalog). The page viewer can draw a CID font of an Adobe CJK
-  collection that a PDF does not embed with an installed face, on screen only
-  (`crates/render/src/system_font.rs`; `RenderConfig::system_fonts` is off by default and set by
-  `RenderConfig::on_screen`). Neither font is embedded, shipped, committed or copied, and nothing drawn
-  with them is saved or printed: the print preview uses the output's font policy, not the viewer's.
-- Text written into a PDF takes the craft-fonts and bundled faces, with two exceptions, both for installed
-  faces (`crates/fonts/src/installed.rs`) whose `fsType` allows editable embedding and subsetting. Letters
-  added to existing text come from the paragraph's own font or one that looks like it. Chinese characters
-  in added text, comments and headers come from a Hei face, or a Song one beside a serif font. Only the
-  glyphs used go into the file. The application asks for this as it starts
-  (`halopdf_engine::use_installed_fonts`); tests and other callers don't, so what they write does not
-  depend on the machine (see [editing existing text](editing-existing-text.md)).
-- Editing the words of a scanned page (`crates/engine/src/scan_text.rs`) compares the scanned letters
-  with all the installed faces to find the one they were printed in. A letter the line already has is
-  copied from the scan; one it lacks is drawn in the matched face, blurred and coloured like the rest,
-  and saved as part of the page's picture. So pixels drawn with any installed font can be saved here,
-  but never the font or its outlines.
-- `HALOPDF_SYSTEM_FONTS=0` turns all four off, and leaves the editing of scanned pages only the bundled
-  faces; `cargo xtask screenshots` sets it.
-- `cargo xtask assets` fails when an asset file has no `ATTRIBUTION.toml` entry, an entry's hash is
-  missing or wrong, a licence is not on the allowlist or its file is missing, or an image, icon or font
-  names Adobe as author, except a font under OFL-1.1 alone. The Adobe non-visual data allowed is the
-  closed list in `xtask/src/assets.rs` (`adobe_data = true`). `cargo xtask demo-pdf` fails if the PDF
-  embeds a font that is not an `ATTRIBUTION.toml` entry.
-- The ArtCraft name, wordmark and logos in `docs/brand/` are trademarks of the ArtCraft Team, not open
-  source (terms in `docs/brand/LICENSE-brand.txt`); they stay in HaloPDF, unmodified.
+**`quiet.py`**：在命令前面加上它，就会排队、限制占用的核心、磁盘不够时不开始。
+
+```bash
+docs/refactor/tools/quiet.py cargo test -p halopdf-engine
+```
+
+- 同时最多两个编译、一个测试。编译各用 4 个作业，电脑 5 分钟没人碰才用满。
+- 剩余磁盘不到 10 GB 就拒绝编译。
+- 正式版编译、新工作树的第一次编译会等到电脑没人用。要马上开始就加 `HALO_NOW=1`。
+- 测速度加 `HALO_LONG=1`：等到没人用时独占机器。
+- 每次编译前把没提交的改动存到 `refs/safety/<分支名>`。取回一个文件：`git show refs/safety/<分支名>:<路径>`。
+- 会自动设好字体、翻译、模型的位置。
+- 不管从哪个工作树调用，实际运行的都是主目录里的那一份。
+
+**全量测试并和上次比**：结果放在 `dist/full`。步骤和说明见 [refactor/02-baseline.md](refactor/02-baseline.md)。
+
+```bash
+mkdir -p dist/full
+docs/refactor/tools/quiet.py cargo test --workspace --offline --no-run --message-format=json > dist/full/tests.json
+docs/refactor/tools/quiet.py python3 docs/refactor/tools/runtests.py "$PWD" dist/full/tests.json dist/full/run 2
+python3 docs/refactor/tools/compare.py dist/full/run/results.json
+```
+
+`compare.py` 发现测试失败、消失、变成忽略，或者测试程序没跑完，都返回 1。有意删掉的测试要写进
+`docs/refactor/data/deleted-tests.txt`。通过并合并后加 `--accept <提交号>` 更新基线。
+
+**验收**：`acceptance.py` 让每个 PDF 走一遍打开、改字、批注、整理页面、保存、再打开、涂黑、填表、加密码，再用系统的 PDFKit 打开检查。
+
+```bash
+docs/refactor/tools/quiet.py cargo build -p halopdf-engine --example acceptance
+docs/refactor/tools/quiet.py python3 docs/refactor/tools/acceptance.py dist/acceptance/results/试一次 dist/acceptance/generated
+```
+
+不是 `ok` 的步骤会打印出来，全部结果在输出文件夹的 `report.tsv`。用 PDFKit 检查的小程序只在主目录的
+`dist/acceptance/make/verify`，不在 git 里。
+
+**其他**：`unify.py` 见下面“常见的坑”；`snapshot.py` 由 `quiet.py` 调用；`port.py` 是从旧仓库搬代码用的。
+
+## 翻译
+
+代码里的界面文字写英文，用 `tl!("…")`。中文在两个地方，后面的优先：
+
+1. craft-i18n 的 `locales/zh-hans/common.tsv` 和 `pdfcraft.tsv`；
+2. 本仓库的 `crates/ui-egui/i18n/zh-hans.tsv`，每行是 `语境<TAB>英文<TAB>中文`。
+
+加词条写在第 2 个文件里相近的词旁边。改完更新 `ATTRIBUTION.toml` 里它的 `sha256`，再跑 `cargo xtask assets --write`：
+
+```bash
+shasum -a 256 crates/ui-egui/i18n/zh-hans.tsv
+```
+
+`crates/ui-egui/tests/it/english_left.rs` 会走一遍界面，找出还是英文的地方。
+
+## 环境变量
+
+代码里真的会读的，常用的在前面。
+
+运行时：
+
+| 变量 | 作用 |
+|---|---|
+| `RUST_LOG` | 日志级别，例如 `debug`、`warn,halopdf_render=trace`。默认自己的代码记 `info`，其他记 `warn` |
+| `RUST_BACKTRACE=1` | 内部错误带上调用栈 |
+| `HALOPDF_CONFIG_DIR` | 设置和恢复副本放到这个文件夹。设成空字符串就什么都不读不写。日志不跟着走 |
+| `HALOPDF_RENDERER` | `gl` 直接用 OpenGL；`wgpu` 只用 wgpu，失败就报错。不设时先 wgpu，不行再 OpenGL |
+| `HALOPDF_MODELS` | 识别模型的文件夹 |
+| `HALOPDF_SOFFICE` | LibreOffice 的 `soffice` 在哪 |
+| `HALOPDF_TESSERACT` | tesseract 的完整路径 |
+| `HALOPDF_SYSTEM_FONTS=0` | 不用本机安装的字体 |
+| `WGPU_BACKEND` `WGPU_POWER_PREF` `WGPU_VALIDATION_INDIRECT_CALL` | 传给 wgpu：图形接口、用哪块显卡、是否检查间接绘制 |
+
+只在 Linux 上有用：`HALOPDF_TITLEBAR`、`XDG_CONFIG_HOME`、`XDG_DATA_HOME`、`XDG_STATE_HOME`、`FONTCONFIG_FILE`。没有在本机验证。
+
+编译时：
+
+| 变量 | 作用 |
+|---|---|
+| `CRAFT_I18N_DIR` | craft-i18n 的位置；`CRAFT_I18N_REQUIRED=1` 时没有就报错 |
+| `CRAFT_FONTS_DIR` | craft-fonts 的位置；设了 `CRAFT_FONTS_REQUIRED` 时没有就报错 |
+| `HALOPDF_BUILD_LABEL` | 版本号后面的标签，例如 `trial.19`，显示在“关于”和 `--version` |
+
+测试时：
+
+| 变量 | 作用 |
+|---|---|
+| `HALOPDF_ORACLES_REQUIRED` | 缺 qpdf、pdftotext 这类外部程序时报错，不是跳过。本机没装 qpdf |
+| `UPDATE_SNAPSHOTS=1` | 重写 `crates/ui-egui/tests/snapshots/` |
+| `CRAFT_UI_AUDIT_REPLAY=1` | 检查界面里“没变就不重画”的部分是不是真的没变 |
+| `HALOPDF_SHOTS` | 部分界面测试把截图存到这个文件夹 |
+| `ACCEPTANCE_BIN` `ACCEPTANCE_TIMEOUT` | `acceptance.py` 用哪个程序、每个文件最多几秒 |
+
+## 字体和素材的来源
+
+代码里好几处注释指着这一节。
+
+- **登记**：图标、图片、字体、翻译、PDF 样本这类文件，都要在 `ATTRIBUTION.toml` 里写明作者、来源、许可证和 SHA-256，
+  否则 `cargo xtask assets` 不过。允许的许可证在 `xtask/src/assets.rs` 的 `ALLOWED_LICENCES`。
+- **Adobe 的东西**：Adobe 设计的图标、图片不能用；它的字体只有 OFL 许可的可以；非图形的数据只允许 `ADOBE_DATA_FILES` 列出的两个。
+- **编进程序的字体**：craft-fonts 的字体在编译时嵌进 `halopdf_fonts::CRAFT_FONTS`。没有这一份也能编译，
+  用到它的代码要能接受列表是空的。
+- **本机安装的字体**分四种用途，规则不同：
+
+| 用途 | 规则 |
+|---|---|
+| 显示界面 | 自带字体没有的字，用系统字体补 |
+| 显示 PDF 里没嵌入的中日韩字体 | 只用在屏幕上，不会被保存、导出或打印（`render/src/system_font.rs`，`RenderConfig::on_screen`） |
+| 写进 PDF 的字 | 改已有的文字，以及加中文，可以用系统字体，但它的许可标志必须允许嵌入，而且只写用到的字（`fonts/src/installed.rs`） |
+| 改扫描件上的字 | 用最像的字体画成像素，存进页面图片；字体本身不进文件（`engine/src/scan_text.rs`） |
+
+- 写进 PDF 那一种，只有桌面程序启动时调了 `halopdf_engine::use_installed_fonts` 才生效。测试不调，结果就不随机器变。
+- `HALOPDF_SYSTEM_FONTS=0` 把四种都关掉。
+
+## 常见的坑
+
+- **`harness = false` 的组件库里，`#[test]` 不会执行，也不报错。** 要写 `#[trial]`。加完看一眼输出里有没有它。
+  组件库的 `tests/it` 多数是这样。
+- **界面是英文**：编译时没设 `CRAFT_I18N_DIR`。
+- **磁盘**：一个工作树的编译产物有 5 到 11 GB。先删 `target/debug/incremental`，它会自动重建。
+  不用的工作树运行 `cargo clean`。
+- **换一个 `-p` 就重编一大片依赖**：cargo 按选中的包决定依赖开哪些功能。`crates/build-unify` 把它们统一起来，`quiet.py` 会自动带上它。
+  依赖有增减时运行 `python3 docs/refactor/tools/unify.py` 并提交结果；加 `--check` 只检查。
+- **`xtask layers` 说 `unknown workspace crate`**：新 crate 没在 `TABLE` 登记。
+- **界面里用了 `cos`、`model` 之类**：`layers` 会报 `is reached through halopdf-engine`。从 `engine` 再导出，或把逻辑放进 `engine`。
+- **不要每一帧都把整份文档过一遍**：上万条批注的文件会卡。按 `Document::edit_generation` 缓存，文档改了才重算。
+
+> **到 W4 合并为止**：组件库在 `vendor/craft-libs` 自己的工作区里，不在根工作区。根目录的 `cargo test --workspace` 跑不到它们的测试。
+> 合并后它们在 `crates/ui/`，用 `cargo test -p halopdf-ui-widgets` 这样的命令跑，全量里也有。

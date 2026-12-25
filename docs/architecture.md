@@ -63,7 +63,8 @@ HaloPDF 是一个 Cargo 工作区：`crates/` 是库，`apps/halopdf` 是桌面�
 ### 界面组件
 
 窗口、菜单、对话框、面板、控件、主题来自 craft-libs。它们在 `crates/ui/<名>`，包名 `halopdf-<名>`；谁能用谁写在
-`layers.rs` 的 `UI_PARTS`。
+`layers.rs` 的 `UI_PARTS`。下层不许用它们，只有三个例外：`font-catalog` 和 `fonts-build` 算 L0，`engine` 和 `fonts` 也用；`print`
+通过 `system-print` 把任务交给系统。
 
 | 组件 | 做什么 |
 |---|---|
