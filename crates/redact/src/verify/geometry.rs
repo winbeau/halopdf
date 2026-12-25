@@ -587,7 +587,7 @@ fn jpeg_sampling(data: &[u8]) -> Option<(usize, usize)> {
         let [0xFF, marker, a, b] = *data.get(at..at.checked_add(4)?)?.first_chunk::<4>()? else { return None };
         if matches!(marker, 0xC0..=0xCF) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
             let count = usize::from(*data.get(at + 9)?);
-            let factors = data.get(at + 10..)?.chunks_exact(3).take(count).map(|component| component.get(1).copied().unwrap_or(0));
+            let factors = data.get(at + 10..)?.as_chunks::<3>().0.iter().take(count).map(|[_, factors, _]| *factors);
             let (mut across, mut down) = (1, 1);
             // They say nothing about a single component.
             for factor in factors.filter(|_| count > 1) {

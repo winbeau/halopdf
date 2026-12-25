@@ -183,7 +183,7 @@ fn a_recovered_copy_still_says_what_is_missing() {
         s.apply(id, Edit::DeletePages { pages: vec![1] }).unwrap();
         for crash in ["none yet", "the first", "the second"] {
             let missing = asked(what, s.save_bytes(id));
-            assert_eq!(missing.rest, [told.clone()], "{what}: {crash}");
+            assert_eq!(missing.rest, std::slice::from_ref(&told), "{what}: {crash}");
             assert!(missing.places.is_empty() && !missing.ordinary_save_keeps, "{what}: {crash}");
             s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
             let copy = s.recovery_snapshot(id).unwrap().bytes;
@@ -233,8 +233,8 @@ fn copies_of_pages_ask_about_what_they_would_have() {
             assert!(s.split(id, &SplitBy::PageCount(1)).is_ok(), "{what}");
             continue;
         }
-        assert_eq!(asked(what, s.extract(id, &[1, 0])).rest, [told.clone()], "{what}");
-        assert_eq!(asked(what, s.split(id, &SplitBy::PageCount(1))).rest, [told.clone()], "{what}");
+        assert_eq!(asked(what, s.extract(id, &[1, 0])).rest, std::slice::from_ref(&told), "{what}");
+        assert_eq!(asked(what, s.split(id, &SplitBy::PageCount(1))).rest, std::slice::from_ref(&told), "{what}");
         let (mut into, dest) = open(&Arc::new(pdf::pages(1, "")));
         let sources = [("b.pdf".to_string(), bytes.clone())];
         let whole = Edit::InsertPagesFrom { name: "b.pdf".into(), bytes: bytes.clone(), pages: None, at: 0, field_conflicts: FieldConflicts::Rename };
