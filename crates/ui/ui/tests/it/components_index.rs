@@ -9,13 +9,18 @@ use std::path::Path;
 
 #[trial]
 fn the_committed_components_index_is_what_the_registrations_give() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let committed = std::fs::read_to_string(root.join("docs/components-index.md")).unwrap_or_default();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let file = root.join("docs/components-index.md");
     let registry = library_registrations();
     let registrations: Vec<_> = registry.registrations().iter().collect();
+    let index = components_index(&root, &registrations);
+    if std::env::var_os("UPDATE_COMPONENTS_INDEX").is_some() {
+        std::fs::write(&file, &index).unwrap();
+    }
+    let committed = std::fs::read_to_string(&file).unwrap_or_default();
     assert!(
-        committed == components_index(&root, &registrations),
-        "docs/components-index.md is stale; run `cargo run -p craft-ui-gallery --bin components-index`"
+        committed == index,
+        "docs/components-index.md is stale; run `UPDATE_COMPONENTS_INDEX=1 cargo test -p halopdf-ui --test it components_index`"
     );
 }
 

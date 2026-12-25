@@ -275,7 +275,7 @@ impl Profiles {
         self.add(&base, overrides, builtins)
     }
 
-    /// A set as a JSON document: `{"format":"halopdf-keymap","version":1,"name":…,"overrides":…}`,
+    /// A set as a JSON document: `{"format":"craft-keymap","version":1,"name":…,"overrides":…}`,
     /// overrides as [`Overrides`] serializes them.
     pub fn export(&self, name: &str, builtins: &Builtins) -> Result<String, ProfileError> {
         let overrides = self.get(name, builtins).ok_or(ProfileError::NotFound)?;

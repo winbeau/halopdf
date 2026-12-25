@@ -3,6 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
+use crate::catalog::{FontFileError, Lister};
+#[cfg(unix)]
+use crate::fontconfig::fontconfig_dirs;
 use crate::test_fonts::{self, NameRecord};
 use crate::*;
 

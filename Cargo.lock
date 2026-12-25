@@ -3819,8 +3819,6 @@ dependencies = [
  "halopdf-ui-patterns",
  "halopdf-ui-shell",
  "halopdf-ui-widgets",
- "syn 2.0.119",
- "toml",
 ]
 
 [[package]]

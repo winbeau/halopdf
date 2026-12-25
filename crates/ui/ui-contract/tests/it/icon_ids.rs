@@ -49,9 +49,9 @@ fn uses_icon_ids(krate: &Path) -> bool {
 
 #[trial]
 fn every_icon_id_literal_in_the_workspace_names_a_catalog_icon() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut files = Vec::new();
-    for krate in std::fs::read_dir(root.join("crates")).unwrap().flatten() {
+    for krate in std::fs::read_dir(&root).unwrap().flatten() {
         if uses_icon_ids(&krate.path()) {
             sources(&krate.path().join("src"), &mut files);
         }

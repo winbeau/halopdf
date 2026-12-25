@@ -151,11 +151,11 @@ pub fn run(args: &Arguments, trials: Vec<Trial>) -> Conclusion {
         return conclusion;
     }
     say(format!("\nrunning {} test{}", picked.len(), if picked.len() == 1 { "" } else { "s" }));
-    let (ignored, queued): (Vec<_>, VecDeque<_>) = picked.into_iter().partition(|trial| trial.ignored && !args.ignored && !args.include_ignored);
+    let (ignored, queued): (Vec<_>, Vec<_>) = picked.into_iter().partition(|trial| trial.ignored && !args.ignored && !args.include_ignored);
     ignored.iter().for_each(|trial| say(format!("test {} ... ignored", trial.name)));
     conclusion.num_ignored = ignored.len();
     let threads = args.threads().min(queued.len());
-    let (queue, done) = (Mutex::new(queued), Mutex::new((0, Vec::<(String, Failed)>::new())));
+    let (queue, done) = (Mutex::new(VecDeque::from(queued)), Mutex::new((0, Vec::<(String, Failed)>::new())));
     let work = || {
         loop {
             let Some(trial) = lock(&queue).pop_front() else { break };
