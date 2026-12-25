@@ -1953,6 +1953,7 @@ preferences	Saving	保存
 	Search the guide	搜索说明
 guide	Contents	目录
 guide	Nothing found	没有找到
+	1 tag	1 个标签
 	"{page}" is not a page number or label	“{page}”不是页码或页面标签
 	(default)	（默认）
 	A number between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的数。已填入最接近的值。

@@ -1,7 +1,14 @@
-Label = "Signatures"
-Label = "0"
-Button "Close" [off]
-Button "Validate all"
-Button "Expand" [off]
-Image
-Label = "Unsigned signature field: Approval"
+TabPanel "Signatures"
+  Button "Close Signatures"
+  Button "Panel Menu"
+  Label "Signatures"
+  Button "Page thumbnails"
+  Button "Bookmarks"
+  Button "Comments"
+  Button "Search"
+  Button "More panes" [on]
+  Group
+    Button "Validate all"
+    List "Signatures"
+      TreeItem "Unsigned signature field: Approval"
+        Button "Expand Unsigned signature field: Approval"

@@ -535,7 +535,7 @@ fn sort_rows(ui: &mut egui::Ui, list: &[CommentThread], state: &mut CommentsPane
     }
 }
 
-/// The comments' rows of the pane's "…" menu, over the pane's own: the sort, then the commands on all comments. Returns
+/// The comments' rows of the pane's "…" menu, over the pane's own: the search, the sort, then the commands on all comments. Returns
 /// the command of the row picked, for the caller to run.
 pub(crate) fn menu_items(
     ui: &mut egui::Ui,
@@ -545,7 +545,13 @@ pub(crate) fn menu_items(
     enabled: impl Fn(&str) -> bool,
 ) -> Option<&'static str> {
     let threads = Threads::of(view.session.comments.threads.take(), doc, prefs);
-    sort_rows(ui, &threads.list, &mut view.session.comments.panel);
+    let panel = &mut view.session.comments.panel;
+    // The field stands over the list while it is on. Without it nothing says why comments are missing, so its text goes too.
+    if MenuItem::new(tl!("Search comments")).check(panel.search_open).show(ui).ran {
+        panel.search_open = !panel.search_open;
+        panel.search.clear();
+    }
+    sort_rows(ui, &threads.list, panel);
     view.session.comments.threads = Some(threads);
     Divider::horizontal().show(ui);
     let hide_all = if doc.comments_hidden() { tl!("Show all comments") } else { tl!("Hide all comments") };

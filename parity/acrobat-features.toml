@@ -3809,7 +3809,7 @@ tier = "P1"
 milestone = "M5"
 status = "partial"
 commands = ["comment.list"]
-evidence = ["crates/ui-egui/tests/it/comments.rs::search_finds_a_comment_by_the_status_set_on_one_of_its_replies"]
+evidence = ["crates/ui-egui/tests/it/comments.rs::comments_are_searched_from_the_panes_menu", "crates/ui-egui/tests/it/comments.rs::search_finds_a_comment_by_the_status_set_on_one_of_its_replies"]
 notes = "search by author, text and type in the panel; not yet in the Find bar"
 
 [[feature]]

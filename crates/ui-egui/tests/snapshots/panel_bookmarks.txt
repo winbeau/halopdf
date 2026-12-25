@@ -1,9 +1,15 @@
-Label = "Bookmarks"
-Button "Close" [off]
-Button "Bookmark options" [off]
-Button "New bookmark (Ctrl+B)" [off]
-Label = "Search"
-TextInput "Search"
-Button "Clear" [off]
-Button "Introduction"
-Button "Details"
+TabPanel "Bookmarks"
+  Button "Close Bookmarks"
+  Button "Panel Menu"
+  Button "New bookmark"
+  Label "Bookmarks"
+  Button "Page thumbnails"
+  Button "Bookmarks" [on]
+  Button "Comments"
+  Button "Search"
+  Button "More panes"
+  TextInput "Search"
+  TextInput
+  List "Bookmarks"
+    TreeItem "Introduction"
+    TreeItem "Details"

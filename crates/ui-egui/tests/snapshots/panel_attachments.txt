@@ -1,9 +1,14 @@
-Label = "Attachments"
-Label = "1"
-Button "Close" [off]
-Button "Attach a file…"
-Image
-Label = "notes.txt"
-Label = "5 bytes"
-Button "Save attachment…" [off]
-Button "Delete attachment" [off]
+TabPanel "Attachments"
+  Button "Close Attachments"
+  Button "Panel Menu"
+  Label "Attachments"
+  Button "Page thumbnails"
+  Button "Bookmarks"
+  Button "Comments"
+  Button "Search"
+  Button "More panes" [on]
+  Button "Attach a file…"
+  List "Attachments"
+    ListItem "notes.txt, 5 bytes"
+      Button "Save attachment…"
+      Button "Delete attachment"

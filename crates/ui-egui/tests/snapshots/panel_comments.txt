@@ -1,14 +1,16 @@
-Label = "Comments"
-Label = "1"
-Button "Close" [off]
-Button "More options" [off]
-Button "Filter comments" [off]
-Button "Search comments" [off]
-TextInput "Add a comment"
-Button "Collapse" [off]
-Label = "Page 1"
-Label = "1"
-Label = "Reviewer"
-Label = "2026-01-01 12:00"
-Label = "Check this heading"
-Unknown "Note — click to show it on the page"
+TabPanel "Comments"
+  Button "Close Comments"
+  Button "Panel Menu"
+  Button "Filter comments"
+  Label "Comments"
+  Label "1"
+  Button "Page thumbnails"
+  Button "Bookmarks"
+  Button "Comments" [on]
+  Button "Search"
+  Button "More panes"
+  TextInput "Add a comment"
+  TextInput
+  Tree "Comments"
+    TreeItem "Page 1, 1"
+    TreeItem "Reviewer: Check this heading, Jan 1, 2026"
