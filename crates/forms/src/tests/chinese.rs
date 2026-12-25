@@ -279,14 +279,11 @@ fn chinese_values_left_to_the_viewer_are_drawn() {
         ("name", &format!("{TX} /V <FEFF5F204E09>"), [50, 700, 250, 720]),
         ("day", &format!("{TX} /AA << /F << /S /JavaScript /JS <FEFF{}> >> >>", utf16("AFDate_FormatEx(\"yyyy年m月d日\");")), [50, 660, 250, 680]),
     ]);
-    set_value(&mut doc, "day", &FieldValue::Text("2026-12-24".into())).ok();
+    set_value(&mut doc, "day", &FieldValue::Text("2026-12-24".into())).unwrap();
     ask_viewers_to_redraw(&mut doc).unwrap();
     let copy = with_field_appearances(&doc).expect("fields to draw");
     assert_eq!(texts(&copy, "name"), ["张三"]);
-    if field(&fields(&doc), "day").value.is_empty() {
-        return;
-    }
-    assert!(texts(&copy, "day").concat().contains('年'), "{:?}", texts(&copy, "day"));
+    assert_eq!(texts(&copy, "day").concat(), "2026年12月24日");
 }
 
 fn utf16(text: &str) -> String {

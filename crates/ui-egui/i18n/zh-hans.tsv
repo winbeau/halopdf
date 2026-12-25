@@ -869,6 +869,7 @@ ribbon tab	Review	审阅
 
 # Redaction: blacking out, not the ciphertext the shared words say.
 	Chinese ID Card Numbers	身份证号
+	IBAN Numbers	国际银行账号（IBAN）
 	Finds Chinese mobile numbers (with or without +86, spaces or hyphens), landline numbers with their area code, 400 numbers, and international and North American numbers in groups.	能找到：手机号（连写或用空格、短横线分开，可带 +86）、带区号的固定电话、400 电话，以及分组书写的国际和北美号码。
 	Finds addresses such as name@example.com.	能找到：name@example.com 这样的地址。
 	Finds card numbers of 13 to 19 digits whose check digit is right, with or without spaces or hyphens.	能找到：13 到 19 位、校验位正确的卡号，连写或用空格、短横线分开都可以。
