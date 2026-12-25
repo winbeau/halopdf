@@ -365,9 +365,7 @@ impl Texts {
             String::new()
         } else {
             i18n::fmt(
-                tl!(
-                    "{chars} can't be written into the PDF yet: no font here has them. Pick a numeric format such as dd.mm.yyyy."
-                ),
+                tl!("{chars} can't be written into the PDF yet: no font here has them. Pick a numeric format such as dd.mm.yyyy."),
                 &[("chars", &bad)],
             )
         };
