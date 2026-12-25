@@ -2,8 +2,8 @@
 //! the page gets, not from the interface's fonts, which stand Chinese upright where a signature leans it.
 
 use egui::{Color32, Pos2, Rect, Vec2};
-use halopdf_review::SavedSignature;
 use halopdf_review::ui::signature::paint_signature;
+use halopdf_review::{SavedSignature, SignatureImage};
 use halopdf_ui::primitives::Draw;
 use halopdf_ui::style::DataColor;
 
@@ -27,6 +27,23 @@ pub(crate) fn paint_saved(ctx: &egui::Context, draw: &Draw<'_>, rect: Rect, sign
     let size = size.map(|side| side as f32);
     let fitted = Vec2::from(size) * (rect.width() / size[0]).min(rect.height() / size[1]);
     draw.texture(Rect::from_center_size(rect.center(), fitted), texture, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)));
+}
+
+/// Makes the pictures of typed text for the signature pad, each once while the text stays.
+pub(crate) fn pictures() -> impl FnMut(&str, Color32) -> Option<SignatureImage> + Send + 'static {
+    let mut kept: Option<(String, Color32, SignatureImage)> = None;
+    move |text, ink| {
+        if text.is_empty() || halopdf_engine::script_missing(text).is_some() {
+            return None;
+        }
+        if kept.as_ref().is_none_or(|(of, in_ink, _)| of != text || *in_ink != ink) {
+            let shown = picture(text, ink);
+            let [width, height] = shown.size.map(|side| side as u32);
+            let rgba = shown.pixels.iter().flat_map(|pixel| pixel.to_srgba_unmultiplied()).collect();
+            kept = Some((text.to_owned(), ink, SignatureImage::new(width, height, rgba)));
+        }
+        kept.as_ref().map(|(_, _, picture)| picture.clone())
+    }
 }
 
 /// The size in pixels of a picture of what has `bounds`.

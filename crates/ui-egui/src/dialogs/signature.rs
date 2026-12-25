@@ -40,7 +40,10 @@ fn show_pad(app: &mut HaloPdfApp, draft: SignatureDraft) {
     // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D) -> DialogId` (pdf-hub-w2).
     let import = crate::seal_ui::import::signature(app.host.clone(), app.wake.clone());
     let refuse = |text: &str| halopdf_engine::script_missing(text).map(undrawn_message);
-    crate::dialogs::host::open(app, SignaturePadDialog::new(draft).scan(tab).import(import).refuse(refuse));
+    crate::dialogs::host::open(
+        app,
+        SignaturePadDialog::new(draft).scan(tab).import(import).refuse(refuse).typed(crate::fill_sign::shown::pictures()),
+    );
 }
 
 /// The pad's answer: Apply stores the slot and selects its Fill & Sign tool; Cancel changes nothing.
