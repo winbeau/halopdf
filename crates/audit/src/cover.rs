@@ -390,13 +390,7 @@ impl<'a> Walker<'a> {
                         gs.text_render_mode = mode as u8;
                     }
                 }
-                b"Tf" => {
-                    if let Some(name) = op.operands.len().checked_sub(2).and_then(|i| op.name(i)) {
-                        let fonts = resources.get(b"Font").map(|fonts| self.doc.resolve(fonts));
-                        gs.type3 =
-                            fonts.as_deref().and_then(Object::as_dict).and_then(|fonts| fonts.get(name)).is_some_and(|f| is_type3(self.doc, f));
-                    }
-                }
+                b"Tf" => gs.type3 = is_type3(self.doc, resources, op).unwrap_or(gs.type3),
                 b"Tj" | b"TJ" | b"'" | b"\"" if shows_glyphs(op) => {
                     let clips = gs.text_render_mode >= 4 && !gs.type3;
                     glyph_clip_pending |= clips && (at_do.is_some() || !self.blank_clips.contains(&i));
@@ -513,8 +507,13 @@ impl Gs {
     }
 }
 
-fn is_type3(doc: &Document, font: &Object) -> bool {
-    doc.resolve(font).as_dict().is_some_and(|font| font.name(b"Subtype") == Some(b"Type3"))
+/// Whether the font that the `Tf` operator `op` selects is a Type 3 font. `None` when it names none.
+fn is_type3(doc: &Document, resources: &Dict, op: &Op) -> Option<bool> {
+    let name = op.operands.len().checked_sub(2).and_then(|i| op.name(i))?;
+    // Borrowed, not copied: a `Tf` must not cost the size of the whole font table.
+    let fonts = resources.get(b"Font").map(|fonts| doc.resolve(fonts));
+    let font = fonts.as_deref().and_then(Object::as_dict).and_then(|fonts| fonts.get(name)).map(|font| doc.resolve(font));
+    Some(font.as_deref().and_then(Object::as_dict).is_some_and(|font| font.name(b"Subtype") == Some(b"Type3")))
 }
 
 /// Apply what a named ExtGState sets of the state tracked here: the non-stroking and stroking
