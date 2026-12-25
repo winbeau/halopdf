@@ -267,7 +267,8 @@ impl Session {
         Self::adopt_keys(doc);
         let refreshed = guard(|| {
             let rewritten = if try_rewrite { Some(Self::try_rewrite(doc)?) } else { None };
-            if scope == Scope::Content { Self::refresh_content(doc, Some(&edit)) } else { Self::refresh_scoped(doc, scope) }?;
+            let refreshed = if scope == Scope::Content { Self::refresh_content(doc, Some(&edit)) } else { Self::refresh_scoped(doc, scope) };
+            refreshed?;
             match rewritten.filter(|pages| *pages != doc.info.pages.len()) {
                 Some(pages) => Err(EditError::Reopen(format!("written anew it would have {pages} pages instead of {}", doc.info.pages.len()))),
                 None => Ok(()),
