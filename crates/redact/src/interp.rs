@@ -108,6 +108,9 @@ struct Gs {
     /// or its drawing stays in the file (#3647).
     fill_pattern: Option<Vec<u8>>,
     stroke_pattern: Option<Vec<u8>>,
+    /// The current font is a Type 3 font: its glyphs are painted, with the fill colour, in every text rendering mode but 3
+    /// (see `show_glyph` in `crates/interpret`).
+    type3: bool,
     /// The current font is a Type 3 font without `/Resources`: its glyph descriptions look their
     /// names up in this scope's resources (ISO 32000-2 §9.6.4), so a shown glyph may paint with
     /// any of this scope's patterns.
@@ -452,6 +455,7 @@ pub(crate) fn process(doc: &mut Document, scope: &mut Scope<'_>, streams: &[Vec<
         line_cap: 0,
         fill_pattern: None,
         stroke_pattern: None,
+        type3: false,
         type3_inherits: false,
     };
     process_from(doc, scope, streams, resources, gs)
@@ -846,8 +850,7 @@ impl Walk {
             _ => {
                 if let Some((font, vertical, size)) = op.last_name().and_then(|n| extgstate_font(doc, scope, &self.ext_gstates, n, &self.fallback)) {
                     (self.gs.font, self.gs.vertical, self.gs.size) = (font, vertical, size);
-                    // As for `Tf`: a Type 3 font without /Resources paints through this scope's.
-                    self.gs.type3_inherits = op.last_name().is_some_and(|n| extgstate_type3_inherits(doc, &self.ext_gstates, n));
+                    self.gs.note_type3(doc, op.last_name().and_then(|n| extgstate_font_dict(doc, &self.ext_gstates, n)).as_ref());
                 }
                 if let Some(state) = op.name(0).and_then(|n| self.ext_gstates.get(n)).and_then(|s| doc.resolve(s).as_dict().cloned()) {
                     let num = |key: &[u8]| state.get(key).and_then(|v| doc.resolve(v).as_f64());
@@ -867,7 +870,7 @@ impl Walk {
         let Some(name) = op.operands.len().checked_sub(2).and_then(|i| op.name(i)) else { return };
         let font_dict = self.fonts_res.get(name).and_then(|f| doc.resolve(f).as_dict().cloned());
         self.gs.vertical = font_dict.as_ref().is_some_and(|d| is_vertical(doc, d));
-        self.gs.type3_inherits = font_dict.as_ref().is_some_and(|d| type3_without_resources(doc, d));
+        self.gs.note_type3(doc, font_dict.as_ref());
         self.gs.font = match scope.fonts.get(name) {
             Some(f) => f.clone(),
             None => {
@@ -920,9 +923,10 @@ impl Walk {
     /// `Tj`, `TJ`, `'` and `"`: glyphs under a region are cut out (or counted, when verifying).
     fn show_text(&mut self, scope: &mut Scope<'_>, op: Op, piece: &mut Piece) -> Option<Op> {
         // Text paints with the fill pattern, and with the stroke pattern in the stroking render
-        // modes. Mode 3 paints nothing and mode 7 only clips.
+        // modes. Mode 3 paints nothing and mode 7 only clips, but for a Type 3 font.
         let mode = self.gs.render_mode;
-        uses_patterns(&mut self.out, &self.gs, matches!(mode, 0 | 2 | 4 | 6), matches!(mode, 1 | 2 | 5 | 6));
+        let fills = matches!(mode, 0 | 2 | 4 | 6) || (self.gs.type3 && self.gs.paints_text());
+        uses_patterns(&mut self.out, &self.gs, fills, matches!(mode, 1 | 2 | 5 | 6));
         // A Type 3 glyph without resources of its own paints through this scope's: keep every
         // pattern it could select, as with a form that has no /Resources.
         if self.gs.type3_inherits {
@@ -1127,10 +1131,10 @@ fn show(scope: &mut Scope<'_>, gs: &Gs, tm: &mut Matrix, items: &[Object]) -> (V
                     let advance = w0 * size + spacing;
                     let mut rects = Vec::new();
                     let hit = match scope.hidden_text {
-                        // Invisible (Tr 3) and clip-only (Tr 7) text, or text wholly off the page.
+                        // Invisible (Tr 3) and clip-only (Tr 7) text the page doesn't show, or text wholly off the page.
                         Some(page) => {
                             let degenerate = b[2] - b[0] < 0.01 && b[3] - b[1] < 0.01;
-                            matches!(gs.render_mode, 3 | 7) || !(overlaps(page, b, 0.0) || degenerate)
+                            !gs.paints_text() || !(overlaps(page, b, 0.0) || degenerate)
                         }
                         None => {
                             rects = scope.glyph_rects(b, origin);
@@ -1520,17 +1524,28 @@ fn xobject(
     }
 }
 
-/// Whether the ExtGState `name` sets a Type 3 font that has no `/Resources` of its own.
-fn extgstate_type3_inherits(doc: &Document, ext_gstates: &Dict, name: &[u8]) -> bool {
-    let Some(state) = ext_gstates.get(name).map(|s| doc.resolve(s)) else { return false };
-    let Some(font) = state.as_dict().and_then(|d| d.get(b"Font")).map(|f| doc.resolve(f)) else { return false };
-    let Some(reference) = font.as_array().and_then(|a| a.first()) else { return false };
-    let dict = doc.resolve(reference);
-    dict.as_dict().is_some_and(|d| type3_without_resources(doc, d))
+/// The font that the ExtGState `name` sets.
+fn extgstate_font_dict(doc: &Document, ext_gstates: &Dict, name: &[u8]) -> Option<Dict> {
+    let state = doc.resolve(ext_gstates.get(name)?);
+    let font = doc.resolve(state.as_dict()?.get(b"Font")?);
+    doc.resolve(font.as_array()?.first()?).as_dict().cloned()
 }
 
-/// A Type 3 font whose glyph descriptions use the resources of whatever shows them: no
-/// `/Resources`, or `/Resources null`, which is the same thing.
-fn type3_without_resources(doc: &Document, font: &Dict) -> bool {
-    font.name(b"Subtype") == Some(b"Type3") && font.get(b"Resources").is_none_or(|r| matches!(&*doc.resolve(r), Object::Null))
+impl Gs {
+    /// Notes whether the font just set is a Type 3 font, and whether its glyph descriptions use the resources of whatever shows
+    /// them: it has no `/Resources`, or `/Resources null`, which is the same thing.
+    fn note_type3(&mut self, doc: &Document, font: Option<&Dict>) {
+        let font = font.filter(|font| font.name(b"Subtype") == Some(b"Type3"));
+        self.type3 = font.is_some();
+        self.type3_inherits = font.is_some_and(|font| font.get(b"Resources").is_none_or(|r| matches!(&*doc.resolve(r), Object::Null)));
+    }
+
+    /// Whether text shown now is painted on the page.
+    fn paints_text(&self) -> bool {
+        match self.render_mode {
+            3 => false,
+            7 => self.type3,
+            _ => true,
+        }
+    }
 }

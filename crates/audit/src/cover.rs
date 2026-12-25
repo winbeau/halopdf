@@ -89,6 +89,9 @@ struct Gs {
     stroke_alpha: f64,
     clip: Clip,
     text_render_mode: u8,
+    /// The font is a Type 3 font, whose glyphs are painted in every text rendering mode but 3 and add nothing to a clip, as
+    /// the page view shows them.
+    type3: bool,
     glyph_source: Option<GlyphSource>,
     /// Line width, in the space the path is drawn in.
     width: f64,
@@ -186,6 +189,7 @@ impl Default for Gs {
             stroke_alpha: 1.0,
             clip: Clip::Unbounded,
             text_render_mode: 0,
+            type3: false,
             glyph_source: None,
             width: 1.0,
             cap: 0,
@@ -386,8 +390,15 @@ impl<'a> Walker<'a> {
                         gs.text_render_mode = mode as u8;
                     }
                 }
+                b"Tf" => {
+                    if let Some(name) = op.operands.len().checked_sub(2).and_then(|i| op.name(i)) {
+                        let fonts = resources.get(b"Font").map(|fonts| self.doc.resolve(fonts));
+                        gs.type3 =
+                            fonts.as_deref().and_then(Object::as_dict).and_then(|fonts| fonts.get(name)).is_some_and(|f| is_type3(self.doc, f));
+                    }
+                }
                 b"Tj" | b"TJ" | b"'" | b"\"" if shows_glyphs(op) => {
-                    let clips = gs.text_render_mode >= 4;
+                    let clips = gs.text_render_mode >= 4 && !gs.type3;
                     glyph_clip_pending |= clips && (at_do.is_some() || !self.blank_clips.contains(&i));
                     glyph_only_text &= clips;
                     glyph_source_painted |= hidden_depth == 0
@@ -500,6 +511,10 @@ impl Gs {
     fn color(&mut self, stroking: bool) -> &mut [f64; 3] {
         if stroking { &mut self.stroke } else { &mut self.fill }
     }
+}
+
+fn is_type3(doc: &Document, font: &Object) -> bool {
+    doc.resolve(font).as_dict().is_some_and(|font| font.name(b"Subtype") == Some(b"Type3"))
 }
 
 /// Apply what a named ExtGState sets of the state tracked here: the non-stroking and stroking

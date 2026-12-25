@@ -1,7 +1,10 @@
 //! Contributor-original synthetic pages: text in a Type 3 font in the text rendering modes
-//! (ISO 32000-2 §9.3.6, Table 104). For a Type 3 font, modes 3 and 7 render nothing, the other
-//! modes render the glyph descriptions, and modes 4 to 7 add nothing to the clipping path
-//! (vendored hayro-interpret patch 64).
+//! (ISO 32000-2 §9.3.6, Table 104). For a Type 3 font, modes 3 and 7 should render nothing, the other
+//! modes the glyph descriptions, and modes 4 to 7 add nothing to the clipping path.
+//!
+//! Text under `7 Tr` is rendered all the same: macOS and poppler paint it, so others can read it, and
+//! text that is not seen here is not checked or redacted. It adds nothing to the clip, as the standard
+//! says and as in poppler (macOS clips to it): what comes after it must not be hidden.
 use halopdf_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
 use std::sync::Arc;
 
@@ -87,6 +90,7 @@ impl Page {
     }
 }
 
+const BLACK: [u8; 3] = [0; 3];
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
 const WHITE: [u8; 3] = [255, 255, 255];
@@ -96,22 +100,22 @@ const WHITE: [u8; 3] = [255, 255, 255];
 const ABA: &str = "/T3 20 Tf 10 40 Td (ABA) Tj";
 
 #[test]
-fn clip_only_type3_text_is_not_rendered_and_leaves_no_clip() {
-    // The fill stops at x 60, inside the second square: a glyph painted under `7 Tr` would show
+fn clip_only_type3_text_is_rendered_and_leaves_no_clip() {
+    // The fill stops at x 60, inside the second square: the glyph painted under `7 Tr` shows
     // past it as a bar beside the box.
     let page = Page::render(&format!("BT 7 Tr {ABA} ET 1 0 0 rg 0 0 60 100 re f"));
     assert_eq!(page.at(20, 48), RED, "the fill over the first square");
     assert_eq!(page.at(5, 5), RED, "no clip: the fill covers its whole box");
     assert_eq!(page.at(29, 45), RED, "no clip between the glyphs either");
     assert_eq!(page.at(33, 57), RED, "no clip beside the triangle");
-    assert_eq!(page.at(64, 48), WHITE, "the second square past the fill is not rendered");
+    assert_eq!(page.at(64, 48), BLACK, "the second square past the fill is rendered");
     assert_eq!(page.at(80, 80), WHITE, "outside the fill");
-    assert!(!page.has_black(), "7 Tr renders no glyph");
 
-    // Alone, neither shape glyphs nor a coloured glyph leave a mark.
+    // Alone, shape glyphs and a coloured glyph look as under `0 Tr`.
     for text in [ABA, "/T3 20 Tf 10 40 Td (C) Tj"] {
-        let page = Page::render(&format!("BT 7 Tr {text} ET"));
-        assert!(page.0.as_chunks::<4>().0.iter().all(|p| p[..3] == WHITE), "7 Tr {text} renders nothing");
+        let page = |mode| Page::render(&format!("BT {mode} Tr {text} ET")).0;
+        assert!(page(7) == page(0), "7 Tr {text}");
+        assert!(page(0).as_chunks::<4>().0.iter().any(|p| p[..3] != WHITE), "{text} renders something");
     }
 }
 
@@ -125,7 +129,7 @@ fn invisible_type3_text_is_not_rendered() {
 
 #[test]
 fn other_modes_render_type3_glyphs_filled_and_never_clip() {
-    for mode in [0, 1, 2, 4, 5, 6] {
+    for mode in [0, 1, 2, 4, 5, 6, 7] {
         let page = Page::render(&format!("BT 0 0 1 rg 1 1 0 RG 6 w {mode} Tr {ABA} ET 1 0 0 rg 0 0 60 100 re f"));
         assert_eq!(page.at(64, 48), BLUE, "{mode} Tr: the glyph is rendered, in the fill colour");
         assert_eq!(page.at(70, 48), WHITE, "{mode} Tr: and not stroked");
@@ -142,12 +146,11 @@ fn other_modes_render_type3_glyphs_filled_and_never_clip() {
 #[test]
 fn only_outline_glyphs_shape_a_clip_shared_with_type3_text() {
     // `I` in Helvetica at 40 pt from (60, 10): its stem covers (65, 20). The square A from
-    // (10, 40) at 20 pt adds nothing to the clip and is not rendered.
+    // (10, 40) at 20 pt is rendered and adds nothing to the clip.
     let page = Page::render("BT 7 Tr /F1 40 Tf 60 10 Td (I) Tj /T3 20 Tf -50 30 Td (A) Tj ET 1 0 0 rg 0 0 100 100 re f");
     assert_eq!(page.at(65, 20), RED, "inside the outline glyph's clip");
-    assert_eq!(page.at(20, 48), WHITE, "the Type 3 square neither clips nor paints");
+    assert_eq!(page.at(20, 48), BLACK, "the Type 3 square paints, and the fill does not reach it through the clip");
     assert_eq!(page.at(5, 5), WHITE, "outside the clip");
-    assert!(!page.has_black());
 }
 
 #[test]

@@ -1272,6 +1272,25 @@ fn text_clipping_mode_fill_is_not_reported_as_cover() {
     assert!(findings[0].covered_text.contains("SECRET"));
 }
 
+/// Text in a Type 3 font does not clip, so a box after it covers it in every mode that paints it.
+#[test]
+fn a_box_over_type3_text_in_a_clipping_mode_is_a_cover() {
+    for mode in [0, 4, 7] {
+        let mut b = Builder::new();
+        b.add("<< /Type /Catalog /Pages 2 0 R >>");
+        b.add("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        b.add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /T3 5 0 R >> >> >>");
+        b.add_stream(format!("q BT /T3 24 Tf {mode} Tr 100 700 Td (SECRET) Tj ET 0 g 90 688 220 32 re f Q").as_bytes());
+        b.add(
+            "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /S 6 0 R /E 6 0 R /C 6 0 R /R 6 0 R /T 6 0 R >> \
+             /Encoding << /Differences [67 /C 69 /E 82 /R /S /T] >> /FirstChar 65 /LastChar 90 /Widths [1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000] >>",
+        );
+        b.add_stream(b"1000 0 0 0 800 800 d1 0 0 800 800 re f");
+        let findings = audit_redactions(&open(b.build())).expect("audit must run");
+        assert!(findings.iter().any(|finding| finding.covered_text.contains("SECRET")), "{mode} Tr: {findings:?}");
+    }
+}
+
 #[test]
 fn white_cover_distinguishes_painted_and_clip_only_glyph_sources() {
     let doc = open(one_page(b"BT /F1 24 Tf 100 700 Td (Sample) Tj ET", ""));

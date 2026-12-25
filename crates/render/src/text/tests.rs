@@ -577,9 +577,8 @@ fn clipping_mode_filter_keeps_titles_and_excludes_ocr() {
     }
 }
 
-/// ISO 32000-2 §9.3.6: Type 3 text under `7 Tr` is not rendered (vendored hayro-interpret
-/// patch 64), but it is still clipping text, not an invisible text layer: the filter that
-/// drops OCR layers keeps it, as it keeps clipping text in other fonts.
+/// Type 3 text under `7 Tr` is rendered (`tests/it/type3_text_clip.rs`), so it is no invisible text
+/// layer: the filter that drops OCR layers keeps it, as it keeps clipping text in other fonts.
 #[test]
 fn clipping_mode_type3_text_is_kept_by_the_ocr_filter() {
     let font = "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] \

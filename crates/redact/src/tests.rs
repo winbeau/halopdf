@@ -7054,6 +7054,7 @@ mod property_retirement;
 mod refusal_pages;
 mod surviving_references;
 mod text_state;
+mod type3_modes;
 mod unparsed;
 
 /// `[(FIRSTARR)] [(LASTARR)] TJ` is malformed (a surplus array operand), but the operator still

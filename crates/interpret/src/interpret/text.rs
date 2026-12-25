@@ -112,11 +112,12 @@ fn show_glyph<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>, glyph: &G
     crate::interpret::path::set_overprint(ctx, device);
     let stroke_props = ctx.stroke_props();
 
-    // PdfCraft patch: of the modes, only 3 and 7 have any effect on text in a Type 3 font: they
-    // render nothing (ISO 32000-2 §9.3.6). Stroking ran the glyph procedure a second time, so
-    // `2 Tr` made bitmap fonts look bold.
+    // PdfCraft patch: of the modes, only 3 has any effect on text in a Type 3 font. Stroking ran the
+    // glyph procedure a second time, so `2 Tr` made bitmap fonts look bold. Mode 7 should render
+    // nothing either (ISO 32000-2 §9.3.6), but other programs paint such text, and text that others
+    // can read has to be seen here to be redacted.
     let render_mode = match (glyph, ctx.get().text_state.render_mode, pass) {
-        (Glyph::Type3(_), mode @ (TextRenderingMode::Invisible | TextRenderingMode::Clip), _) => mode,
+        (Glyph::Type3(_), TextRenderingMode::Invisible, _) => TextRenderingMode::Invisible,
         (Glyph::Type3(_), _, _) => TextRenderingMode::Fill,
         (_, TextRenderingMode::FillAndStrokeAndClip, TextPass::Fill) => TextRenderingMode::FillAndClip,
         (_, _, TextPass::Fill) => TextRenderingMode::Fill,
