@@ -144,7 +144,8 @@ fn assert_whole(what: &str, file: &Arc<Vec<u8>>) {
     }
     let doc = halopdf_cos::Document::open(file.clone()).unwrap();
     let catalog = doc.get(doc.root().unwrap());
-    assert!(!catalog.as_dict().unwrap().contains(b"HaloPDFPartsLeftOut"), "{what}: the mark stays out of the user's file");
+    let ours = catalog.as_dict().unwrap().iter().any(|(key, _)| key.starts_with(b"HaloPDF"));
+    assert!(!ours, "{what}: the mark stays out of the user's file");
 }
 
 #[test]
@@ -173,8 +174,11 @@ fn what_no_page_shows_as_missing_is_told_and_not_written_off_unasked() {
 #[test]
 fn a_recovered_copy_still_says_what_is_missing() {
     // Without cross-reference data the copy is written anew. With it the deletion is appended, and only a save writes anew.
-    let copies = |(what, bytes, told): Case| [(what, pdf::without_table(&bytes), told.clone()), (what, bytes, told)];
-    for (what, bytes, told) in cases().into_iter().flat_map(copies) {
+    let mut copies = cases();
+    copies.extend(cases().into_iter().map(|(what, bytes, told)| (what, pdf::without_table(&bytes), told)));
+    // The trailer, which names it, went with the table.
+    copies.retain(|(what, bytes, _)| *what != "the title and author" || bytes.ends_with(b"%%EOF\n"));
+    for (what, bytes, told) in copies {
         let (mut s, mut id) = open(&bytes);
         s.apply(id, Edit::DeletePages { pages: vec![1] }).unwrap();
         for crash in ["none yet", "the first", "the second"] {

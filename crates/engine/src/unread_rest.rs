@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use halopdf_cos::{Dict, Document, Object};
+use halopdf_cos::{CosError, Dict, Document, Object};
 
 /// What something that can't be read belongs to, beside what is told as a part of a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -30,6 +30,22 @@ pub enum RestKind {
     /// None of these, or what it is can't be told.
     Other,
 }
+
+/// The kinds, by the names they have in a note ([`note`]).
+const KINDS: [(&[u8], RestKind); 12] = [
+    (b"Fonts", RestKind::Fonts),
+    (b"Colours", RestKind::Colours),
+    (b"Page", RestKind::Page),
+    (b"Bookmarks", RestKind::Bookmarks),
+    (b"Attachments", RestKind::Attachments),
+    (b"Tags", RestKind::Tags),
+    (b"Destinations", RestKind::Destinations),
+    (b"Fields", RestKind::Fields),
+    (b"Layers", RestKind::Layers),
+    (b"PageLabels", RestKind::PageLabels),
+    (b"Properties", RestKind::Properties),
+    (b"Other", RestKind::Other),
+];
 
 impl RestKind {
     /// Whether copies of all the pages have it too when it is the document's.
@@ -73,6 +89,51 @@ impl UnreadRest {
             RestKind::Other => "other data",
         }
     }
+}
+
+/// Where the catalog of a copy for the application's own use says what it was written without: a list of dictionaries, each
+/// with a `/Kind`, and the `/Pages` that had it unless it was only the document's.
+pub(crate) const NOTED: &[u8] = b"HaloPDFRestLeftOut";
+
+/// Notes in `doc`, a copy about to be written without it, `rest` beside what it says already.
+pub(crate) fn note(doc: &mut Document, rest: Vec<UnreadRest>) -> Result<(), CosError> {
+    let Some(root) = doc.root().filter(|_| !rest.is_empty()) else { return Ok(()) };
+    let pages = halopdf_model::pages(doc);
+    let entries = joined(noted(doc).into_iter().chain(rest)).into_iter().map(|rest| {
+        let mut entry = Dict::new();
+        let kind = KINDS.iter().find(|(_, kind)| *kind == rest.kind).map_or(b"Other".as_slice(), |(name, _)| *name);
+        entry.set(b"Kind".to_vec(), Object::Name(kind.to_vec()));
+        if !rest.pages.is_empty() {
+            let pages = rest.pages.iter().filter_map(|page| Some(Object::Ref(pages.get(*page)?.obj)));
+            entry.set(b"Pages".to_vec(), Object::Array(pages.collect()));
+        }
+        Object::Dict(entry)
+    });
+    let entries = Object::Array(entries.collect());
+    doc.update_dict(root, |catalog| catalog.set(NOTED.to_vec(), entries))
+}
+
+/// What `doc` says it was written without ([`note`]). What only pages had that are deleted is gone with them.
+pub(crate) fn noted(doc: &Document) -> Vec<UnreadRest> {
+    let catalog = doc.root().map(|root| doc.get(root));
+    let Some(Object::Array(entries)) = catalog.as_deref().and_then(Object::as_dict).and_then(|catalog| catalog.get(NOTED)) else { return Vec::new() };
+    let pages: HashMap<_, usize> = halopdf_model::pages(doc).iter().enumerate().map(|(page, p)| (p.obj, page)).collect();
+    let entries = entries.iter().filter_map(Object::as_dict).filter_map(|entry| {
+        let kind = entry.name(b"Kind").and_then(|name| KINDS.iter().find(|(known, _)| *known == name)).map_or(RestKind::Other, |(_, kind)| *kind);
+        let Some(listed) = entry.get(b"Pages") else { return Some(UnreadRest { kind, pages: Vec::new() }) };
+        let on: BTreeSet<usize> = listed.as_array()?.iter().filter_map(|page| pages.get(&page.as_ref()?).copied()).collect();
+        (!on.is_empty()).then(|| UnreadRest { kind, pages: on.into_iter().collect() })
+    });
+    entries.collect()
+}
+
+/// `rest` with each kind once, or twice when both pages and the document as a whole have some, in the order of the kinds.
+pub(crate) fn joined(rest: impl Iterator<Item = UnreadRest>) -> Vec<UnreadRest> {
+    let mut found: BTreeMap<(RestKind, bool), BTreeSet<usize>> = BTreeMap::new();
+    for UnreadRest { kind, pages } in rest {
+        found.entry((kind, !pages.is_empty())).or_default().extend(pages);
+    }
+    found.into_iter().map(|((kind, _), pages)| UnreadRest { kind, pages: pages.into_iter().collect() }).collect()
 }
 
 /// The numbers of the objects that the page tree of `doc` and the content of its pages are made of. One that can't be read

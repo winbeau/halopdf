@@ -9,7 +9,7 @@ use std::sync::Arc;
 use halopdf_cos::{CosError, DecodeBudget, Dict, Document, ObjRef, Object, Stream};
 
 use crate::page_damage::LostAnnotations;
-use crate::unread_rest::{RestKind, UnreadRest, of_pages};
+use crate::unread_rest::{self, RestKind, UnreadRest, of_pages};
 
 /// What a part of a page is, as far as the place that names it tells: the object itself can't be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -43,17 +43,19 @@ pub(crate) struct Lost {
     pub(crate) left_out: bool,
 }
 
-/// The object a copy for the application's own use has in place of one that can't be read, so that
-/// it still says that something was there. To whoever reads the page, a name in these places is
-/// nothing, as an object that can't be read is.
+/// The object a copy for the application's own use has in place of a part of a page that can't be read, so
+/// that it still says that something was there. To whoever draws the page, a name in these places is
+/// nothing, as an object that can't be read is. Elsewhere it might be taken for something: what no page shows
+/// as missing is noted in the catalog instead ([`unread_rest::note`]).
 const STAND_IN: &[u8] = b"HaloPDFPartLeftOut";
 
 /// Set to true in the catalog of a document that has [`STAND_IN`]s.
 const HAS_STAND_INS: &[u8] = b"HaloPDFPartsLeftOut";
 
-/// Whether `doc` is a copy that was written without some parts ([`mark`]).
+/// Whether `doc` is a copy that was written without something ([`mark`]).
 pub(crate) fn marked(doc: &Document) -> bool {
-    doc.root().is_some_and(|root| doc.get(root).as_dict().is_some_and(|catalog| catalog.contains(HAS_STAND_INS)))
+    let holds = |catalog: &Dict| catalog.contains(HAS_STAND_INS) || catalog.contains(unread_rest::NOTED);
+    doc.root().is_some_and(|root| doc.get(root).as_dict().is_some_and(holds))
 }
 
 /// What an object that a full save of a document comes to, `read` being what was read of it, says of what
@@ -78,23 +80,28 @@ pub(crate) fn lost(doc: &Document) -> Vec<Lost> {
     lost
 }
 
-/// Puts a stand-in for everything `doc`, a copy about to be written anew, holds and can't be read. Not for
-/// pages and their content, which are marked where they are missing.
+/// Marks in `doc`, a copy about to be written anew, everything it holds and can't be read. Not pages and their
+/// content, which are marked where they are missing.
 pub(crate) fn mark(doc: &mut Document) -> Result<(), CosError> {
     let mut lost = lost(doc);
-    if lost.iter().all(|lost| lost.left_out) {
-        return Ok(());
-    }
-    let pages = of_pages(doc);
-    lost.retain(|lost| !lost.left_out && !pages.contains(&lost.obj.num));
+    lost.retain(|lost| !lost.left_out);
     let Some(root) = doc.root().filter(|_| !lost.is_empty()) else { return Ok(()) };
-    for lost in lost {
+    let pages = of_pages(doc);
+    let survey = Survey::of(doc);
+    let stood_in: HashSet<u32> = survey.drawn().filter(|num| !pages.contains(num)).collect();
+    let mut rest = survey.findings().rest;
+    let found: HashSet<u32> = survey.objects().collect();
+    rest.extend(unread_rest::told(doc, lost.iter().map(|lost| lost.obj.num).filter(|num| !found.contains(num)).collect()));
+    for lost in lost.iter().filter(|lost| stood_in.contains(&lost.obj.num)) {
         doc.set(lost.obj, Object::Name(STAND_IN.to_vec()));
     }
-    doc.update_dict(root, |catalog| catalog.set(HAS_STAND_INS.to_vec(), Object::Bool(true)))
+    if !stood_in.is_empty() {
+        doc.update_dict(root, |catalog| catalog.set(HAS_STAND_INS.to_vec(), Object::Bool(true)))?;
+    }
+    unread_rest::note(doc, rest)
 }
 
-/// Takes the stand-ins out of `doc`, for a file of the user's.
+/// Takes the marks out of `doc`, for a file of the user's.
 pub(crate) fn unmark(doc: &mut Document) -> Result<(), CosError> {
     let Some(root) = doc.root().filter(|_| marked(doc)) else { return Ok(()) };
     for lost in lost(doc).into_iter().filter(|lost| lost.left_out) {
@@ -102,6 +109,7 @@ pub(crate) fn unmark(doc: &mut Document) -> Result<(), CosError> {
     }
     doc.update_dict(root, |catalog| {
         catalog.remove(HAS_STAND_INS);
+        catalog.remove(unread_rest::NOTED);
     })
 }
 
@@ -327,6 +335,11 @@ impl<'a> Survey<'a> {
             }
         }
         survey
+    }
+
+    /// Those of [`Self::objects`] that pages, or comments on them, are shown without.
+    pub(crate) fn drawn(&self) -> impl Iterator<Item = u32> + '_ {
+        self.parts.iter().filter(|(_, told)| matches!(told, Told::Part(_))).map(|(num, _)| *num).chain(self.unread.iter().copied())
     }
 
     /// The numbers of the objects found that can't be read or were left out.

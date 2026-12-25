@@ -234,11 +234,13 @@ fn unread_among(doc: &halopdf_cos::Document, taken: Taken<'_>) -> Option<PagesMi
     let whole = wanted.as_ref().is_none_or(|taken| halopdf_organize::page_count(doc).is_ok_and(|n| (0..n).all(|page| taken.contains(&page))));
     let gaps = if whole { halopdf_organize::gaps(doc) } else { Vec::new() };
     let mut places: Vec<Unread> = gaps.iter().map(|gap| Unread::Pages(MissingPages::of(gap))).collect();
-    let mut rest = Vec::new();
+    // What a copy of ours says it lacks already.
+    let mut rest = unread_rest::noted(doc);
+    let noted = !rest.is_empty();
     let lost = unread_parts::lost(doc);
+    let on = |page: &usize| wanted.as_ref().is_none_or(|wanted| wanted.contains(page));
     // Of a sound document nothing more is looked at.
     if !lost.is_empty() {
-        let on = |page: &usize| wanted.as_ref().is_none_or(|wanted| wanted.contains(page));
         let survey = Survey::of(doc);
         let found = survey.findings();
         places.extend(unread_on(found.parts, &survey.annotations, on));
@@ -246,16 +248,17 @@ fn unread_among(doc: &halopdf_cos::Document, taken: Taken<'_>) -> Option<PagesMi
         survey.objects().for_each(|num| {
             left.remove(&num);
         });
-        rest = found.rest;
+        rest.extend(found.rest);
         rest.extend(unread_rest::told(doc, left));
-        if taken != Taken::Everything {
-            rest = rest.into_iter().filter_map(|rest| rest.copied(on, whole)).collect();
-        }
+    }
+    rest = unread_rest::joined(rest.into_iter());
+    if taken != Taken::Everything {
+        rest = rest.into_iter().filter_map(|rest| rest.copied(on, whole)).collect();
     }
     if places.is_empty() && rest.is_empty() {
         return None;
     }
-    let left_out = gaps.iter().any(|gap| gap.left_out) || lost.iter().any(|lost| lost.left_out);
+    let left_out = noted || gaps.iter().any(|gap| gap.left_out) || lost.iter().any(|lost| lost.left_out);
     Some(PagesMissing { source: None, places, rest, ordinary_save_keeps: !rewritten_in_full(doc) && !left_out })
 }
 
