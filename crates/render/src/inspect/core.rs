@@ -30,7 +30,7 @@ pub fn page_geometry(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<Vec<
 }
 
 /// The size, visible region and rotation of each page, labelled with its number.
-fn geometry(pdf: &craft_pdf::syntax::Pdf) -> Result<Vec<PageInfo>, OpenError> {
+fn geometry(pdf: &halopdf_syntax::Pdf) -> Result<Vec<PageInfo>, OpenError> {
     catch_unwind(AssertUnwindSafe(|| {
         let mut out = Vec::new();
         for (i, page) in pdf.pages().iter().enumerate() {

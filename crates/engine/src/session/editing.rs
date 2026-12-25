@@ -392,6 +392,10 @@ impl Session {
         if scope == Scope::Rotation {
             return Self::refresh_rotation(doc);
         }
+        // Where the links and attachments are now can't be told: naming the places from before would open or save others.
+        if scope == Scope::Comments && doc.places_stale {
+            return Self::refresh(doc);
+        }
         // Metadata edits keep the renderer, which holds the working file anyway.
         if scope != Scope::Metadata {
             Self::release_working(doc);
@@ -692,11 +696,14 @@ fn follow_places(info: &mut halopdf_render::DocInfo, before: &halopdf_cos::Docum
             if old == new {
                 return None;
             }
-            let entries = |list: &Option<Arc<Object>>| -> Vec<Option<ObjRef>> {
-                list.as_deref().and_then(Object::as_array).into_iter().flatten().map(Object::as_ref).collect()
-            };
-            let places: std::collections::HashMap<ObjRef, usize> = entries(&new).into_iter().enumerate().filter_map(|(i, r)| Some((r?, i))).collect();
-            Some(entries(&old).into_iter().map(|r| places.get(&r?).copied()).collect())
+            let entries = |list: &Option<Arc<Object>>| list.as_deref().and_then(Object::as_array).cloned().unwrap_or_default();
+            let (old, new) = (entries(&old), entries(&new));
+            // What comes before the first difference is where it was, also what is written in place in the list: that has no
+            // number to be found by after it.
+            let same = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+            let places: std::collections::HashMap<ObjRef, usize> =
+                new.iter().enumerate().filter_map(|(i, entry)| Some((entry.as_ref()?, i))).collect();
+            Some(old.iter().enumerate().map(|(i, entry)| if i < same { Some(i) } else { places.get(&entry.as_ref()?).copied() }).collect())
         });
         match went {
             None => true,

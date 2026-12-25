@@ -349,3 +349,46 @@ fn what_follows_a_deleted_comment_is_still_found() {
     s.undo(id).unwrap();
     assert_eq!(places(&s), first);
 }
+
+/// Annotations written in place in their page's list have no number to be found by: a comment added after them leaves
+/// them where they were, and with one deleted before them the document is read again, so that the inspection never names
+/// what isn't there.
+#[test]
+fn annotations_written_in_the_list_itself_are_still_found() {
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>",
+        "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R << /Type /Annot /Subtype /Link /Rect [20 380 60 400] /Dest [3 0 R /Fit] >> \
+         << /Type /Annot /Subtype /FileAttachment /Rect [500 20 520 40] /FS << /F (first.txt) >> >> \
+         << /Type /Annot /Subtype /FileAttachment /Rect [540 20 560 40] /FS << /F (second.txt) >> >>] >>",
+        "<< /Type /Annot /Subtype /Text /Rect [20 700 40 720] /Contents (one) >>",
+        "<< /Type /Annot /Subtype /Text /Rect [20 600 40 620] /Contents (two) >>",
+    ];
+    let mut file = b"%PDF-1.7\n".to_vec();
+    for (i, o) in objects.iter().enumerate() {
+        file.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    file.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+    let mut s = Session::new();
+    let id = s.open("a.pdf", None, Arc::new(file), None).unwrap();
+    let check = |s: &mut Session, said: &str| {
+        let doc = s.doc_mut(id).unwrap();
+        let named = |doc: &Document| {
+            let files: Vec<_> = doc.info.attachments.iter().map(|a| (a.name.clone(), format!("{:?}", a.source))).collect();
+            (doc.info.links.iter().map(|l| (l.page, l.index)).collect::<Vec<_>>(), files)
+        };
+        let shown = named(doc);
+        assert_eq!((shown.0.len(), shown.1.len()), (1, 2), "{said}");
+        Session::refresh(doc).unwrap();
+        assert_eq!(shown, named(doc), "{said}");
+    };
+    check(&mut s, "as opened");
+    let note = Shape::Note { at: [300.0, 300.0], icon: NoteIcon::Comment };
+    s.apply(id, Edit::AddAnnotation(NewAnnotation { page: 0, shape: note, contents: "new".into(), author: "Ann".into(), style: Style::default() })).unwrap();
+    assert!(!s.get(id).unwrap().places_stale);
+    check(&mut s, "a comment added after them");
+    s.apply(id, Edit::DeleteAnnotation { page: 0, index: 0 }).unwrap();
+    check(&mut s, "one deleted before them");
+    s.undo(id).unwrap();
+    check(&mut s, "and brought back");
+}
