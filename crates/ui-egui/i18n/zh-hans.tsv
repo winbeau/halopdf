@@ -1170,7 +1170,6 @@ paragraph	Alignment	对齐方式
 	Line Thickness	线条粗细
 	Link Type	链接类型
 	Selected link	所选链接
-	Downloaded measurements.	已下载测量结果。
 	Page length	页面上的长度
 	Page {page}: {reading} {label}	第 {page} 页：{reading} {label}
 	Page {page}: {reason}	第 {page} 页：{reason}
@@ -2130,7 +2129,6 @@ preferences	Saving	保存
 	Print settings	打印设置
 	Printer Setup	打印机设置
 	Saved the summary of shortcuts.	已保存快捷键汇总。
-	Downloaded the summary of shortcuts.	已下载快捷键汇总。
 	With Shortcut	有快捷键
 	Changed	已更改
 	Conflicts	有冲突
