@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use crate::page_damage::{check_whole, lost_among, without_part_marks};
+use crate::page_damage::{Taken, check_whole, lost_among, without_part_marks};
 use crate::{EditError, SourceProblem, guard, office};
 
 /// A file to combine: its name (the bookmark title), bytes, and page range (`None`: all).
@@ -83,7 +83,7 @@ pub(crate) fn whole_source<'a>(
 ) -> Result<Cow<'a, halopdf_cos::Document>, EditError> {
     check_source(name, doc, pages)?;
     if !accepted.iter().any(|known| known.ptr_eq(&Arc::downgrade(bytes))) {
-        check_whole(Some(name), doc, pages)?;
+        check_whole(Some(name), doc, Taken::Pages(pages))?;
     }
     without_part_marks(doc)
 }

@@ -64,4 +64,5 @@ mod text_links;
 mod text_preview;
 mod text_reading;
 mod unread_parts;
+mod unread_rest;
 mod unreadable_content;

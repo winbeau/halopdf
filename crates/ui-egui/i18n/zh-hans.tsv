@@ -717,6 +717,21 @@ comment sort	Color	颜色
 
 	Some content can't be read	有内容无法读取
 	{name} has pages that can't be read.	{name} 里有无法读取的内容。
+	{name} has content that can't be read.	{name} 里有无法读取的内容。
+	The fonts on {pages} can't be read in full, so text there may look different.	{pages}用到的字体无法完整读取，文字可能换了样子。
+	The colours on {pages} can't be read in full and may look different.	{pages}用到的颜色无法完整读取，看起来可能和原来不同。
+	These can't be read in full: {parts}.	以下内容无法完整读取：{parts}。
+	{part} on {pages}	{pages}的{part}
+	other content	其他内容
+	bookmarks	书签
+	attached files	附件
+	accessibility tags	无障碍标签
+	named destinations	命名目标
+	form fields	表单域
+	layers	图层
+	page labels	页面标签
+	document properties	文档属性
+	other data	其他数据
 	The new file will not have them. Saving over the original file keeps them.	新文件里不会有这些内容。直接保存到原文件则会保留它们。
 	The new file will not have them. Only the original file on disk still does: save under another name to keep it.	新文件里不会有这些内容，只有磁盘上的原文件里还有。要保留原文件，请另存为其他名称。
 	The new file will not have them. The original file stays as it is.	新文件里不会有这些内容。原文件保持不变。

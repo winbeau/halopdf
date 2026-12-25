@@ -21,6 +21,23 @@ fn what_is_reachable_is_what_a_full_save_keeps() {
     assert!(holds(7) && !holds(8));
 }
 
+/// A full save says what it leaves out: an object that is there and can't be read, once, however often it is
+/// referred to. Not one that the file doesn't have, nor one that nothing leads to.
+#[test]
+fn a_full_save_says_what_it_cannot_read() {
+    let list = "[4 0 R 4 0 R 9 0 R 5 0 R]";
+    let bodies =
+        ["<< /Type /Catalog /Pages 2 0 R /Held 3 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>", list, "<< /Cut (off", "(text)", "<< /Cut (off"];
+    let doc = Document::open(Arc::new(build(&bodies, ""))).unwrap();
+    let mut shown = (Vec::new(), Vec::new());
+    crate::look_through_saved(&doc, &mut |r, read| if read.is_ok() { shown.0.push(r.num) } else { shown.1.push(r.num) }).unwrap();
+    assert_eq!(shown, (vec![1, 2, 3, 5], vec![4]));
+    let mut again = (Vec::new(), Vec::new());
+    let look = &mut |r: ObjRef, read: Result<&Object, &CosError>| if read.is_ok() { again.0.push(r.num) } else { again.1.push(r.num) };
+    let written = crate::write_full_looking(&doc, &crate::SaveOptions::default(), look).unwrap();
+    assert_eq!((written, again), (crate::write_full(&doc, &crate::SaveOptions::default()).unwrap(), shown));
+}
+
 std::thread_local! {
     /// How many times `Document::scan_for` read the file on this thread.
     pub(super) static FILE_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };

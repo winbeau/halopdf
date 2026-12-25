@@ -356,7 +356,9 @@ type SaveOrder = (HashMap<ObjRef, u32>, Vec<(ObjRef, bool)>, Vec<Option<Arc<Obje
 /// Number the objects reachable from the trailer. `retain` keeps parsed objects for the write
 /// pass, up to the budget. A caller that needs only the numbers passes `false`, so the traversal
 /// holds no parsed objects beyond the current one.
-fn full_save_order(reader: &mut ObjectReader, trailer_in: &Dict, retain: bool) -> Result<SaveOrder, CosError> {
+///
+/// `look` is shown every object on the way, once each, and those that can't be read ([`look_through_saved`]).
+fn full_save_order(reader: &mut ObjectReader, trailer_in: &Dict, retain: bool, look: Look<'_>) -> Result<SaveOrder, CosError> {
     // Breadth-first walk from the trailer, assigning new numbers in visit order.
     let mut map: HashMap<ObjRef, u32> = HashMap::new();
     // Record the type while traversing so classifying packed objects needs no second parse.
@@ -366,6 +368,7 @@ fn full_save_order(reader: &mut ObjectReader, trailer_in: &Dict, retain: bool) -
     let mut kept: Vec<Option<Arc<Object>>> = Vec::new();
     let mut kept_budget = KeptObjects::default();
     let mut queue: VecDeque<ObjRef> = VecDeque::new();
+    let mut unread: HashSet<u32> = HashSet::new();
     let visit_refs = |o: &Object, queue: &mut VecDeque<ObjRef>| collect_refs(o, &mut |r| queue.push_back(r));
     for key in [&b"Root"[..], b"Info", b"Encrypt"] {
         if let Some(r) = trailer_in.reference(key) {
@@ -387,7 +390,16 @@ fn full_save_order(reader: &mut ObjectReader, trailer_in: &Dict, retain: bool) -
         if map.contains_key(&r) {
             continue;
         }
-        let o = reader.get(r);
+        let o = match reader.try_get(r) {
+            Ok(o) => o,
+            Err(e) => {
+                // Written as null by renumbering below, like a dangling reference.
+                if unread.insert(r.num) {
+                    look(r, Err(&e));
+                }
+                continue;
+            }
+        };
         if matches!(*o, Object::Null) {
             continue; // dangling reference: written as null by renumbering below
         }
@@ -402,6 +414,7 @@ fn full_save_order(reader: &mut ObjectReader, trailer_in: &Dict, retain: bool) -
         map.insert(r, num);
         map.insert(canonical, num);
         order.push((canonical, matches!(*o, Object::Stream(_))));
+        look(canonical, Ok(&o));
         visit_refs(&o, &mut queue);
         kept.push((retain && kept_budget.admit(&o, reader.document.bytes())).then_some(o));
     }
@@ -414,12 +427,28 @@ fn full_save_order(reader: &mut ObjectReader, trailer_in: &Dict, retain: bool) -
 pub fn reachable_objects(doc: &Document) -> Result<HashSet<u32>, CosError> {
     let mut reader = doc.object_reader();
     let trailer_in = reader.document.trailer().clone();
-    let (_, order, _) = full_save_order(&mut reader, &trailer_in, false)?;
+    let (_, order, _) = full_save_order(&mut reader, &trailer_in, false, &mut |_, _| {})?;
     Ok(order.into_iter().map(|(r, _)| r.num).collect())
+}
+
+/// What is told of each object a full save reads: the object, or why it can't be read.
+type Look<'a> = &'a mut dyn FnMut(ObjRef, Result<&Object, &CosError>);
+
+/// Shows `look` every object [`write_full`] would write for `doc`, and every one it would leave out because it can't be
+/// read: the document holds something there, and the new file has null for it.
+pub fn look_through_saved(doc: &Document, look: Look<'_>) -> Result<(), CosError> {
+    let mut reader = doc.object_reader();
+    let trailer_in = reader.document.trailer().clone();
+    full_save_order(&mut reader, &trailer_in, false, look).map(|_| ())
 }
 
 /// Write only reachable objects, renumbered from 1, with a table or cross-reference stream.
 pub fn write_full(doc: &Document, opts: &SaveOptions) -> Result<Vec<u8>, CosError> {
+    write_full_looking(doc, opts, &mut |_, _| {})
+}
+
+/// [`write_full`], with what [`look_through_saved`] shows shown on the way.
+pub fn write_full_looking(doc: &Document, opts: &SaveOptions, look: Look<'_>) -> Result<Vec<u8>, CosError> {
     if doc.stream_limited() {
         return Err(CosError::ReadOnlyLimit);
     }
@@ -436,7 +465,7 @@ pub fn write_full(doc: &Document, opts: &SaveOptions) -> Result<Vec<u8>, CosErro
     let mut reader = doc.object_reader();
     stamp_mod_date(&mut reader.document, opts);
     let trailer_in = reader.document.trailer().clone();
-    let (map, order, mut kept) = full_save_order(&mut reader, &trailer_in, true)?;
+    let (map, order, mut kept) = full_save_order(&mut reader, &trailer_in, true, look)?;
     let version = reader.document.version().chars().take(3).collect::<String>();
     let version = if opts.object_streams && version.as_str() < "1.5" { "1.5".to_string() } else { version };
     let mut out = Vec::new();

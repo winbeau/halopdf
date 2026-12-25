@@ -1,13 +1,15 @@
 //! What pages draw with beside their own content, looked through for what can't be read: pictures,
-//! drawings kept like pictures, masks, patterns and gradients, and the appearances of annotations,
-//! however deep in one another. Pages share these, so each is told once, with the pages it is on.
+//! drawings kept like pictures, masks, patterns and gradients, fonts and colours, and the appearances
+//! of annotations, however deep in one another. Pages share these, so each is told once, with the
+//! pages it is on.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use halopdf_cos::{DecodeBudget, Dict, Document, ObjRef, Object};
+use halopdf_cos::{CosError, DecodeBudget, Dict, Document, ObjRef, Object, Stream};
 
 use crate::page_damage::LostAnnotations;
+use crate::unread_rest::{RestKind, UnreadRest, of_pages};
 
 /// What a part of a page is, as far as the place that names it tells: the object itself can't be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -54,8 +56,37 @@ pub(crate) fn marked(doc: &Document) -> bool {
     doc.root().is_some_and(|root| doc.get(root).as_dict().is_some_and(|catalog| catalog.contains(HAS_STAND_INS)))
 }
 
-/// Puts a stand-in for each of `lost` into `doc`, a copy about to be written anew.
-pub(crate) fn mark(doc: &mut Document, lost: &[Lost]) -> Result<(), halopdf_cos::CosError> {
+/// What an object that a full save of a document comes to, `read` being what was read of it, says of what
+/// the new file is without ([`halopdf_cos::look_through_saved`]).
+pub(crate) fn lost_at(obj: ObjRef, read: Result<&Object, &CosError>) -> Option<Lost> {
+    match read {
+        Err(_) => Some(Lost { obj, left_out: false }),
+        Ok(o) => stands_in(o).then_some(Lost { obj, left_out: true }),
+    }
+}
+
+fn stands_in(o: &Object) -> bool {
+    matches!(o, Object::Name(name) if name.as_slice() == STAND_IN)
+}
+
+/// Everything a file written anew from `doc` would be without, or is without already, wherever it is. The way
+/// is the writer's own, so nothing it leaves out is missing here.
+pub(crate) fn lost(doc: &Document) -> Vec<Lost> {
+    let mut lost = Vec::new();
+    // It fails only for more objects than a file can have, and then nothing can be written either.
+    let _ = halopdf_cos::look_through_saved(doc, &mut |obj, read| lost.extend(lost_at(obj, read)));
+    lost
+}
+
+/// Puts a stand-in for everything `doc`, a copy about to be written anew, holds and can't be read. Not for
+/// pages and their content, which are marked where they are missing.
+pub(crate) fn mark(doc: &mut Document) -> Result<(), CosError> {
+    let mut lost = lost(doc);
+    if lost.iter().all(|lost| lost.left_out) {
+        return Ok(());
+    }
+    let pages = of_pages(doc);
+    lost.retain(|lost| !lost.left_out && !pages.contains(&lost.obj.num));
     let Some(root) = doc.root().filter(|_| !lost.is_empty()) else { return Ok(()) };
     for lost in lost {
         doc.set(lost.obj, Object::Name(STAND_IN.to_vec()));
@@ -64,9 +95,9 @@ pub(crate) fn mark(doc: &mut Document, lost: &[Lost]) -> Result<(), halopdf_cos:
 }
 
 /// Takes the stand-ins out of `doc`, for a file of the user's.
-pub(crate) fn unmark(doc: &mut Document) -> Result<(), halopdf_cos::CosError> {
+pub(crate) fn unmark(doc: &mut Document) -> Result<(), CosError> {
     let Some(root) = doc.root().filter(|_| marked(doc)) else { return Ok(()) };
-    for lost in Survey::of(doc).lost().into_iter().filter(|lost| lost.left_out) {
+    for lost in lost(doc).into_iter().filter(|lost| lost.left_out) {
         doc.free(lost.obj);
     }
     doc.update_dict(root, |catalog| {
@@ -83,6 +114,8 @@ enum Role {
     Fills,
     Shadings,
     States,
+    Fonts,
+    Colours,
     /// An image or form XObject.
     Picture,
     Mask,
@@ -90,23 +123,54 @@ enum Role {
     Fill,
     /// A graphics state parameter dictionary.
     State,
+    /// A font, or what one is made of.
+    Font,
+    /// A colour space, or what one is made of.
+    Colour,
     /// An annotation's `/AP`, or an entry of it with so many levels of lists below.
     Look(u8),
 }
 
-/// The lists of resources that are looked through. Not the fonts: text whose font can't be read
-/// stays, drawn with another font before a save as after it.
-const LISTS: [(&[u8], Role); 4] =
-    [(b"XObject", Role::Pictures), (b"Pattern", Role::Fills), (b"Shading", Role::Shadings), (b"ExtGState", Role::States)];
+/// The lists of resources that are looked through.
+const LISTS: [(&[u8], Role); 6] = [
+    (b"XObject", Role::Pictures),
+    (b"Pattern", Role::Fills),
+    (b"Shading", Role::Shadings),
+    (b"ExtGState", Role::States),
+    (b"Font", Role::Fonts),
+    (b"ColorSpace", Role::Colours),
+];
+
+/// What something found on a page is told as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Told {
+    Part(PartKind),
+    /// Text and colours stay without it, but look different.
+    Rest(RestKind),
+    /// It can be read, but its own drawing instructions break off or are garbled: a save keeps it as it is.
+    Broken,
+}
 
 impl Role {
-    fn kind(self) -> PartKind {
-        match self {
-            Self::Resources | Self::Pictures | Self::Fills | Self::Shadings | Self::States => PartKind::Resources,
+    fn told(self) -> Told {
+        Told::Part(match self {
+            Self::Resources | Self::Pictures | Self::Fills | Self::Shadings | Self::States | Self::Fonts | Self::Colours => PartKind::Resources,
             Self::Picture => PartKind::Picture,
             Self::Mask | Self::State => PartKind::Mask,
             Self::Fill => PartKind::Fill,
             Self::Look(_) => PartKind::Appearance,
+            Self::Font => return Told::Rest(RestKind::Fonts),
+            Self::Colour => return Told::Rest(RestKind::Colours),
+        })
+    }
+
+    /// Whether `stream` in this role is drawn by instructions of its own.
+    fn draws(self, stream: &Stream) -> bool {
+        match self {
+            Self::Picture | Self::Mask => stream.dict.name(b"Subtype") == Some(b"Form"),
+            Self::Look(_) => true,
+            Self::Fill => stream.dict.int(b"PatternType") == Some(1),
+            _ => false,
         }
     }
 
@@ -115,7 +179,9 @@ impl Role {
         let dict = match o {
             Object::Dict(d) => d,
             Object::Stream(s) => &s.dict,
-            Object::Array(items) if self == Self::Fill => return items.iter().map(|item| (Self::Fill, item)).collect(),
+            Object::Array(items) if matches!(self, Self::Fill | Self::Font | Self::Colour) => {
+                return items.iter().filter(|item| holds(item)).map(|item| (self, item)).collect();
+            }
             _ => return Vec::new(),
         };
         let all = |role| dict.iter().map(|(_, value)| (role, value)).collect();
@@ -125,12 +191,26 @@ impl Role {
             Self::Pictures => all(Self::Picture),
             Self::Fills | Self::Shadings => all(Self::Fill),
             Self::States => all(Self::State),
+            Self::Fonts => all(Self::Font),
+            Self::Colours => all(Self::Colour),
             Self::Look(levels @ 1..) if matches!(o, Object::Dict(_)) => all(Self::Look(levels - 1)),
             // `/Mask` may be a list of colours instead, which names nothing.
-            Self::Picture | Self::Mask | Self::Look(_) => {
-                named(&[(b"Resources", Self::Resources), (b"SMask", Self::Mask), (b"Mask", Self::Mask), (b"G", Self::Mask)])
-            }
-            Self::State => named(&[(b"SMask", Self::Mask)]),
+            Self::Picture | Self::Mask | Self::Look(_) => named(&[
+                (b"Resources", Self::Resources),
+                (b"SMask", Self::Mask),
+                (b"Mask", Self::Mask),
+                (b"G", Self::Mask),
+                (b"ColorSpace", Self::Colour),
+                (b"Group", Self::Colour),
+            ]),
+            Self::State => named(&[(b"SMask", Self::Mask), (b"Font", Self::Font)]),
+            // The glyphs of a font that is drawn by instructions have resources of their own.
+            Self::Font => dict
+                .iter()
+                .filter(|(_, value)| holds(value))
+                .map(|(key, value)| (if key == b"Resources" { Self::Resources } else { self }, value))
+                .collect(),
+            Self::Colour => all(Self::Colour),
             Self::Fill => named(&[
                 (b"Resources", Self::Resources),
                 (b"Shading", Self::Fill),
@@ -141,6 +221,11 @@ impl Role {
             ]),
         }
     }
+}
+
+/// Whether `o` may lead to another object.
+fn holds(o: &Object) -> bool {
+    matches!(o, Object::Ref(_) | Object::Array(_) | Object::Dict(_) | Object::Stream(_))
 }
 
 type Key = (Role, u32);
@@ -163,8 +248,11 @@ struct Entry {
 /// What can't be read of the pages of a document, their content aside.
 pub(crate) struct Survey<'a> {
     doc: &'a Document,
-    parts: Vec<(Lost, PartKind)>,
+    /// What was found, and the number of its object.
+    parts: Vec<(u32, Told)>,
     by_object: HashMap<u32, usize>,
+    /// Look for drawings whose own instructions can't be read in full, too.
+    broken: bool,
     nodes: HashMap<Key, Arc<Node>>,
     /// Lists of resources that pages share, each looked through once.
     lists: HashMap<Key, Arc<Vec<Entry>>>,
@@ -173,24 +261,46 @@ pub(crate) struct Survey<'a> {
     /// The pages with annotations drawn with a part.
     annotated: BTreeSet<(usize, usize)>,
     /// Annotations, and lists of them, that can't be read.
-    unread: Vec<Lost>,
+    unread: Vec<u32>,
     pub(crate) annotations: Vec<LostAnnotations>,
     /// Looking through annotations: what is found first there belongs to them.
     in_annotation: bool,
 }
 
-/// An object a reference leads to.
+/// An object a reference leads to, or the number of one that can't be read or was left out.
 enum Read {
     Object(Arc<Object>),
-    Lost(Lost),
+    Lost(u32),
+}
+
+/// What a [`Survey`] found, for the user.
+#[derive(Default)]
+pub(crate) struct Findings {
+    /// Those on the first pages first.
+    pub(crate) parts: Vec<UnreadPart>,
+    /// Fonts and colours, each kind once.
+    pub(crate) rest: Vec<UnreadRest>,
+    /// Pages with a drawing whose own instructions can't be read in full.
+    pub(crate) broken: BTreeSet<usize>,
 }
 
 impl<'a> Survey<'a> {
+    /// What can't be read at all, which a save would lose.
     pub(crate) fn of(doc: &'a Document) -> Self {
+        Self::looking(doc, false)
+    }
+
+    /// [`Self::of`], and the drawings that can be read only in part. All of them are decoded for it.
+    pub(crate) fn with_broken(doc: &'a Document) -> Self {
+        Self::looking(doc, true)
+    }
+
+    fn looking(doc: &'a Document, broken: bool) -> Self {
         let mut survey = Self {
             doc,
             parts: Vec::new(),
             by_object: HashMap::new(),
+            broken,
             nodes: HashMap::new(),
             lists: HashMap::new(),
             listed: Vec::new(),
@@ -219,19 +329,14 @@ impl<'a> Survey<'a> {
         survey
     }
 
-    /// Everything that can't be read or was left out, whatever page it is on.
-    pub(crate) fn lost(&self) -> Vec<Lost> {
-        self.parts.iter().map(|(lost, _)| *lost).chain(self.unread.iter().copied()).collect()
+    /// The numbers of the objects found that can't be read or were left out.
+    pub(crate) fn objects(&self) -> impl Iterator<Item = u32> + '_ {
+        self.parts.iter().filter(|(_, told)| *told != Told::Broken).map(|(num, _)| *num).chain(self.unread.iter().copied())
     }
 
-    /// Whether this copy was written without some of it.
-    pub(crate) fn any_left_out(&self) -> bool {
-        self.lost().iter().any(|lost| lost.left_out)
-    }
-
-    /// The parts with their pages, those on the first pages first. Decodes the content of pages
-    /// that could draw one, to see which do.
-    pub(crate) fn parts(&self) -> Vec<UnreadPart> {
+    /// What was found, with the pages it is on. Decodes the content of pages that could draw
+    /// something of it, to see which do.
+    pub(crate) fn findings(&self) -> Findings {
         let mut drawn: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); self.parts.len()];
         let mut could = drawn.clone();
         let add = |to: &mut Vec<BTreeSet<usize>>, part: usize, page: usize| {
@@ -247,18 +352,25 @@ impl<'a> Survey<'a> {
             let names = pages.get(*page).and_then(|p| self.names_drawn(&p.dict));
             for entry in entries.iter() {
                 // Of a page that can't be read in full, what it draws isn't known.
-                let used = names.as_ref().zip(entry.name.as_ref()).is_none_or(|(names, name)| names.contains(name));
+                let used = names.as_ref().zip(entry.name.as_ref()).is_none_or(|(names, name)| names.contains(name) || by_default(name));
                 for &part in &entry.parts {
                     add(if used { &mut drawn } else { &mut could }, part, *page);
                 }
             }
         }
-        let told = self.parts.iter().zip(drawn.into_iter().zip(could));
-        let mut parts: Vec<UnreadPart> = told
-            .map(|((_, kind), (drawn, could))| UnreadPart { kind: *kind, pages: if drawn.is_empty() { could } else { drawn }.into_iter().collect() })
-            .collect();
-        parts.sort_by_key(|part| part.pages.first().copied());
-        parts
+        let mut found = Findings::default();
+        let mut looks: BTreeMap<RestKind, BTreeSet<usize>> = BTreeMap::new();
+        for ((_, told), (drawn, could)) in self.parts.iter().zip(drawn.into_iter().zip(could)) {
+            let pages = if drawn.is_empty() { could } else { drawn };
+            match told {
+                Told::Part(kind) => found.parts.push(UnreadPart { kind: *kind, pages: pages.into_iter().collect() }),
+                Told::Rest(kind) => looks.entry(*kind).or_default().extend(pages),
+                Told::Broken => found.broken.extend(pages),
+            }
+        }
+        found.parts.sort_by_key(|part| part.pages.first().copied());
+        found.rest = looks.into_iter().map(|(kind, pages)| UnreadRest { kind, pages: pages.into_iter().collect() }).collect();
+        found
     }
 
     /// The names by which the content of `page` draws what its resources list; `None` when the
@@ -285,6 +397,9 @@ impl<'a> Survey<'a> {
                 b"sh" => Role::Shadings,
                 b"gs" => Role::States,
                 b"scn" | b"SCN" => Role::Fills,
+                b"cs" | b"CS" => Role::Colours,
+                // The size comes after the name.
+                b"Tf" => return Some((Role::Fonts, op.operands.first()?.as_name()?.to_vec())),
                 _ => return None,
             };
             Some((list, op.operands.last()?.as_name()?.to_vec()))
@@ -300,7 +415,7 @@ impl<'a> Survey<'a> {
         }
         let mut found = Vec::new();
         match self.read(resources) {
-            Read::Lost(lost) => found.push(Entry { name: None, parts: vec![self.part(lost, role)] }),
+            Read::Lost(lost) => found.push(Entry { name: None, parts: vec![self.part(lost, role.told())] }),
             Read::Object(o) if role == Role::Resources => {
                 for (list, value) in role.needs(&o) {
                     let entries = self.entries(list, value);
@@ -372,20 +487,32 @@ impl<'a> Survey<'a> {
         }
         let (role, num) = key;
         let node = Arc::new(match self.read(&Object::Ref(ObjRef::new(num, self.doc.generation(num)))) {
-            Read::Lost(lost) => Node { lost: Some(self.part(lost, role)), next: Vec::new() },
-            Read::Object(o) => Node { lost: None, next: refs(role.needs(&o)) },
+            Read::Lost(lost) => Node { lost: Some(self.part(lost, role.told())), next: Vec::new() },
+            Read::Object(o) => {
+                let broken = self.broken && matches!(&*o, Object::Stream(stream) if role.draws(stream) && self.breaks_off(stream));
+                Node { lost: broken.then(|| self.part(num, Told::Broken)), next: refs(role.needs(&o)) }
+            }
         });
         self.nodes.insert(key, node.clone());
         node
     }
 
-    /// The index of `lost` among the parts, found as `role`.
-    fn part(&mut self, lost: Lost, role: Role) -> usize {
-        *self.by_object.entry(lost.obj.num).or_insert_with(|| {
-            let kind = if self.in_annotation { PartKind::Appearance } else { role.kind() };
-            self.parts.push((lost, kind));
+    /// The index of object `num` among the parts.
+    fn part(&mut self, num: u32, told: Told) -> usize {
+        *self.by_object.entry(num).or_insert_with(|| {
+            let told = if self.in_annotation && matches!(told, Told::Part(_)) { Told::Part(PartKind::Appearance) } else { told };
+            self.parts.push((num, told));
             self.parts.len() - 1
         })
+    }
+
+    /// Whether the instructions in `stream` can be read only in part, as [`crate::PageCheck`] tells it of
+    /// the content of a page.
+    fn breaks_off(&self, stream: &Stream) -> bool {
+        let mut budget = DecodeBudget::page();
+        let read = budget.decode_with_damage(self.doc, stream, usize::MAX);
+        // More than is read of any drawing: too long to judge.
+        !budget.exhausted() && read.map_or(true, |(data, damaged)| damaged || halopdf_content::parse(&data).skipped > 0)
     }
 
     /// Reads what `value` names. Only an object that is there and can't be read is lost: a name for
@@ -398,14 +525,19 @@ impl<'a> Survey<'a> {
             last = Some(r);
             match self.doc.try_get(r.num) {
                 Ok(o) => value = o,
-                Err(_) => return Read::Lost(Lost { obj: r, left_out: false }),
+                Err(_) => return Read::Lost(r.num),
             }
         }
         match last {
-            Some(obj) if matches!(&*value, Object::Name(name) if name.as_slice() == STAND_IN) => Read::Lost(Lost { obj, left_out: true }),
+            Some(r) if stands_in(&value) => Read::Lost(r.num),
             _ => Read::Object(value),
         }
     }
+}
+
+/// Whether pages use an entry of their resources without naming it: colour spaces put in place of the plain ones.
+fn by_default((list, name): &(Role, Vec<u8>)) -> bool {
+    *list == Role::Colours && matches!(name.as_slice(), b"DefaultGray" | b"DefaultRGB" | b"DefaultCMYK")
 }
 
 /// Whether `contents`, the `/Contents` of a page, has any piece.

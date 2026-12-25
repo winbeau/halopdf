@@ -5,7 +5,7 @@ use super::{
     display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental,
 };
 use crate::page_damage::{
-    Loss, LostPage, check_whole, keep_marks_out, lost_among, lost_pages, pages_left_out, rewritten_in_full, without_part_marks, working_file,
+    Loss, LostPage, Taken, check_whole, keep_marks_out, lost_among, lost_pages, pages_left_out, rewritten_in_full, without_part_marks, working_file,
 };
 use crate::unread_parts::marked;
 
@@ -74,7 +74,7 @@ impl Session {
         refuse(doc, if anew { lost_pages(doc) } else { pages_left_out(doc) })?;
         let gap = halopdf_organize::gaps(doc).iter().any(|gap| anew || gap.left_out);
         if !missing_accepted && (anew || gap || marked(doc)) {
-            check_whole(None, doc, None)?;
+            check_whole(None, doc, Taken::Everything)?;
         }
         let mut written = without_part_marks(doc)?;
         if gap {
