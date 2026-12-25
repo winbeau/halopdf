@@ -2,11 +2,12 @@
 //! text it stands for) becomes one glyph of a Type 3 font drawn from the craft-fonts face's
 //! outlines, with a `/ToUnicode` map so copy and search get each character once. No font file is
 //! embedded: only the glyphs the text uses. Add text writes Arabic, Hebrew, Thai and CJK with it;
-//! text boxes, Fill & Sign text, form fields, headers, footers and watermarks write Thai, Greek and
-//! Cyrillic with it, and CJK too except in form fields, beside the standard font that draws the rest
-//! ([`fallback_pieces_with_cjk`]).
+//! text boxes, Fill & Sign text, form fields, headers, footers and watermarks write Thai, Greek,
+//! Cyrillic and CJK with it, beside the standard font that draws the rest ([`Fallback`]).
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use halopdf_cos::{Dict, Document, Object, PdfString, Stream};
 
@@ -81,58 +82,133 @@ pub fn fallback_pieces(line: &str, thai: bool, latin: bool) -> Result<Vec<Piece>
 
 /// [`fallback_pieces`] with optional CJK fallback shaping (`cjk`).
 pub fn fallback_pieces_with_cjk(line: &str, thai: bool, latin: bool, cjk: bool) -> Result<Vec<Piece>, GlyphError> {
-    #[derive(Clone, Copy, PartialEq)]
-    enum Run {
-        Thai,
-        Latin,
-        Cjk,
-        Standard,
+    Fallback::new(line, thai, latin, cjk).pieces(line)
+}
+
+/// What a generated appearance draws beside its standard font: Thai from the Thai face, the Latin, Greek and Cyrillic
+/// the standard fonts lack from the bundled Inter face, and CJK from the faces Add text writes it in ([`CjkPlan`]).
+/// Settled once for a whole text, so that each line of it is measured and drawn in the same faces.
+#[derive(Default)]
+pub struct Fallback {
+    thai: bool,
+    latin: bool,
+    cjk: Option<CjkPlan>,
+    /// The CJK characters the text's own font draws.
+    held: HashSet<char>,
+}
+
+impl Fallback {
+    /// The faces for `text`: its Thai with `thai`, its Latin, Greek and Cyrillic with `latin`, its CJK with `cjk`.
+    pub fn new(text: &str, thai: bool, latin: bool, cjk: bool) -> Self {
+        Self { thai, latin, ..Self::default() }.with_cjk(cjk.then_some(text), false, false)
     }
-    let kind = |c: char| {
-        if thai && is_thai(c) {
-            Run::Thai
-        } else if latin && latin_fallback(c) {
-            Run::Latin
-        } else if cjk && cjk_fallback(c) {
-            Run::Cjk
-        } else {
-            Run::Standard
+
+    /// The same, drawing the CJK of `text`, if there is any, in a serif or sans face of the asked weight.
+    #[must_use]
+    pub fn with_cjk(self, text: Option<&str>, serif: bool, bold: bool) -> Self {
+        let cjk = text.filter(|text| text.chars().any(cjk_fallback)).map(|text| CjkPlan::new(text, serif, bold));
+        Self { cjk, ..self }
+    }
+
+    /// The same, leaving these CJK characters to the text's own font.
+    #[must_use]
+    pub fn holding(self, held: HashSet<char>) -> Self {
+        Self { held, ..self }
+    }
+
+    /// Whether `c` is drawn from a face of its own rather than the text's font.
+    pub fn draws(&self, c: char) -> bool {
+        (self.thai && is_thai(c)) || (self.latin && latin_fallback(c)) || self.draws_cjk(c)
+    }
+
+    /// Whether `c` is drawn from a CJK face.
+    pub fn draws_cjk(&self, c: char) -> bool {
+        self.cjk.is_some() && cjk_fallback(c) && !self.held.contains(&c)
+    }
+
+    /// `line` split as it is drawn, in typing order. An error when a run can't be shaped (no Thai face, a missing
+    /// character).
+    pub fn pieces(&self, line: &str) -> Result<Vec<Piece>, GlyphError> {
+        #[derive(Clone, Copy, PartialEq)]
+        enum Run {
+            Thai,
+            Latin,
+            Cjk,
+            Standard,
         }
-    };
-    let plan = (cjk && line.chars().any(cjk_fallback)).then(|| CjkPlan::new(line, false, false));
-    let mut runs: Vec<(Run, String)> = Vec::new();
-    for c in line.chars() {
-        let k = kind(c);
-        // A combining mark the standard font lacks is drawn on its letter by the bundled face:
-        // the letter moves from the standard font's run into a run of the face's.
-        if k == Run::Latin
-            && is_mark(c)
-            && let Some((Run::Standard, s)) = runs.last_mut()
-            && let Some(base) = s.chars().last().filter(|b| latin_has(*b) && !matches!(b, '\n' | '\r'))
-        {
-            s.pop();
-            if s.is_empty() {
-                runs.pop();
+        let kind = |c: char| {
+            if self.thai && is_thai(c) {
+                Run::Thai
+            } else if self.latin && latin_fallback(c) {
+                Run::Latin
+            } else if self.draws_cjk(c) {
+                Run::Cjk
+            } else {
+                Run::Standard
+            }
+        };
+        let mut runs: Vec<(Run, String)> = Vec::new();
+        for c in line.chars() {
+            let k = kind(c);
+            // A combining mark the standard font lacks is drawn on its letter by the bundled face:
+            // the letter moves from the standard font's run into a run of the face's.
+            if k == Run::Latin
+                && is_mark(c)
+                && let Some((Run::Standard, s)) = runs.last_mut()
+                && let Some(base) = s.chars().last().filter(|b| latin_has(*b) && !matches!(b, '\n' | '\r'))
+            {
+                s.pop();
+                if s.is_empty() {
+                    runs.pop();
+                }
+                match runs.last_mut() {
+                    Some((Run::Latin, s)) => s.extend([base, c]),
+                    _ => runs.push((Run::Latin, [base, c].into_iter().collect())),
+                }
+                continue;
             }
             match runs.last_mut() {
-                Some((Run::Latin, s)) => s.extend([base, c]),
-                _ => runs.push((Run::Latin, [base, c].into_iter().collect())),
+                Some((run, s)) if *run == k => s.push(c),
+                _ => runs.push((k, c.to_string())),
             }
-            continue;
         }
-        match runs.last_mut() {
-            Some((run, s)) if *run == k => s.push(c),
-            _ => runs.push((k, c.to_string())),
+        runs.into_iter()
+            .map(|(run, s)| match run {
+                Run::Thai => shape_thai(&s).map(Piece::Shaped),
+                Run::Latin => shape_latin(&s).map(Piece::Shaped),
+                Run::Cjk => self.cjk.as_ref().ok_or(GlyphError::NoFont).and_then(|plan| plan.shape(&s)).map(Piece::Shaped),
+                Run::Standard => Ok(Piece::Latin(s)),
+            })
+            .collect()
+    }
+
+    /// The width of `text` at `size` as it is drawn, the text's own font measured by `standard`. Text with nothing for
+    /// the other faces, or that they can't shape, is measured by `standard` as a whole (drawing then reports why).
+    pub fn width(&self, text: &str, size: f64, standard: impl Fn(&str, f64) -> f64) -> f64 {
+        if !text.chars().any(|c| self.draws(c)) {
+            return standard(text, size);
+        }
+        match self.pieces(text) {
+            Ok(pieces) => pieces_width(&pieces, size, 0.0, standard),
+            Err(_) => standard(text, size),
         }
     }
-    runs.into_iter()
-        .map(|(run, s)| match run {
-            Run::Thai => shape_thai(&s).map(Piece::Shaped),
-            Run::Latin => shape_latin(&s).map(Piece::Shaped),
-            Run::Cjk => plan.as_ref().ok_or(GlyphError::NoFont).and_then(|plan| plan.shape(&s)).map(Piece::Shaped),
-            Run::Standard => Ok(Piece::Latin(s)),
-        })
-        .collect()
+
+    /// `lines` as an appearance not yet in a document draws them: each line's pieces, and the Type 3 fonts for them,
+    /// built into `fonts` (the form's font resources) as direct objects, whose streams [`store_streams`] moves into the
+    /// document with the appearance. The fonts are named `PCTh…` when Thai is drawn, else `PCLa…`. A line whose runs
+    /// can't be shaped, and every line when a glyph can't be read, is left to the standard font, which writes `?` for
+    /// what it lacks; the caller reports that.
+    pub fn lines(&self, lines: &[String], fonts: &mut Dict) -> (Vec<Vec<Piece>>, ShapedFonts) {
+        let plain = |l: &String| vec![Piece::Latin(l.clone())];
+        let pieces: Vec<Vec<Piece>> =
+            lines.iter().map(|l| if l.chars().any(|c| self.draws(c)) { self.pieces(l).unwrap_or_else(|_| plain(l)) } else { plain(l) }).collect();
+        let prefix = if self.thai { "PCTh" } else { "PCLa" };
+        match ShapedFonts::new(clusters(pieces.iter().map(Vec::as_slice)), shaped_glyph, &Dict::new(), fonts, prefix, &mut |o| o) {
+            Ok(shaped) => (pieces, shaped),
+            Err(_) => (lines.iter().map(plain).collect(), ShapedFonts::default()),
+        }
+    }
 }
 
 /// A combining diacritical mark (U+0300–U+036F), drawn on the letter before it.
@@ -149,13 +225,7 @@ pub fn fallback_width(text: &str, size: f64, thai: bool, latin: bool, standard: 
 
 /// [`fallback_width`] with optional CJK fallback measurement (`cjk`).
 pub fn fallback_width_with_cjk(text: &str, size: f64, thai: bool, latin: bool, cjk: bool, standard: impl Fn(&str, f64) -> f64) -> f64 {
-    if !text.chars().any(|c| (thai && is_thai(c)) || (latin && latin_fallback(c)) || (cjk && cjk_fallback(c))) {
-        return standard(text, size);
-    }
-    match fallback_pieces_with_cjk(text, thai, latin, cjk) {
-        Ok(pieces) => pieces_width(&pieces, size, 0.0, standard),
-        Err(_) => standard(text, size),
-    }
+    Fallback::new(text, thai, latin, cjk).width(text, size, standard)
 }
 
 /// A piece of a line of shaped text, in drawing order.
@@ -376,20 +446,14 @@ pub fn fallback_appearance_lines(lines: &[String], thai: bool, latin: bool, font
     fallback_appearance_lines_with_cjk(lines, thai, latin, false, fonts)
 }
 
-/// [`fallback_appearance_lines`] with optional CJK Type 3 fallback (`cjk`).
+/// [`fallback_appearance_lines`] with optional CJK Type 3 fallback (`cjk`), the same faces for every line.
 pub fn fallback_appearance_lines_with_cjk(lines: &[String], thai: bool, latin: bool, cjk: bool, fonts: &mut Dict) -> (Vec<Vec<Piece>>, ShapedFonts) {
-    let plain = |l: &String| vec![Piece::Latin(l.clone())];
-    let needs = |c: char| (thai && is_thai(c)) || (latin && latin_fallback(c)) || (cjk && cjk_fallback(c));
-    let pieces: Vec<Vec<Piece>> = lines
-        .iter()
-        .map(|l| if l.chars().any(needs) { fallback_pieces_with_cjk(l, thai, latin, cjk).unwrap_or_else(|_| plain(l)) } else { plain(l) })
-        .collect();
-    let prefix = if thai { "PCTh" } else { "PCLa" };
-    match ShapedFonts::new(clusters(pieces.iter().map(Vec::as_slice)), shaped_glyph, &Dict::new(), fonts, prefix, &mut |o| o).map_err(|(e, _)| e) {
-        Ok(shaped) => (pieces, shaped),
-        Err(_) => (lines.iter().map(plain).collect(), ShapedFonts::default()),
-    }
+    Fallback::new(&lines.concat(), thai, latin, cjk).lines(lines, fonts)
 }
+
+/// How far CJK characters reach below and above the baseline, in em units: the box they are drawn in, from which a line
+/// is centred the same whatever its characters.
+pub const CJK_REACH: [f64; 2] = [-0.12, 0.88];
 
 /// How far the Thai glyphs of `line` reach below and above its baseline, in em units; `None`
 /// without Thai, or with Thai the face can't draw.
@@ -438,6 +502,55 @@ pub fn add_type3_font(doc: &mut Document, clusters: &[&ShapedCluster], outlines:
     doc.add(Object::Dict(font))
 }
 
+/// The procedure that draws `c` from its glyphs' `outlines`, compressed, and the box of its ink.
+///
+/// Each form field and each comment has fonts of its own, so filling in a form writes the same few characters over and
+/// over: the last ones written are kept, by what they are drawn from.
+fn glyph_procedure(c: &ShapedCluster, outlines: &HashMap<(ShapedScript, u32), GlyphOutline>) -> (Stream, [f64; 4]) {
+    /// Procedures kept: about one or two kilobytes each.
+    const MOST: usize = 4096;
+    type Known = Mutex<HashMap<(ClusterKey, u64), (Stream, [f64; 4])>>;
+    static KNOWN: OnceLock<Known> = OnceLock::new();
+    let mut drawn = DefaultHasher::new();
+    for p in c.glyphs.iter().filter_map(|(id, _)| outlines.get(&(c.script, *id))).flat_map(|g| &g.contours) {
+        p.len().hash(&mut drawn);
+        p.iter().flatten().for_each(|v| v.to_bits().hash(&mut drawn));
+    }
+    let key = (cluster_key(c), drawn.finish());
+    let known = KNOWN.get_or_init(Mutex::default);
+    if let Some(found) = known.lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
+        return found.clone();
+    }
+    // Glyph space is 1000 units per em.
+    let mut paths = Vec::new();
+    let mut ink: Option<[f64; 4]> = None;
+    for (id, [dx, dy]) in &c.glyphs {
+        let Some(g) = outlines.get(&(c.script, *id)) else { continue };
+        for contour in &g.contours {
+            for (j, p) in contour.iter().enumerate() {
+                paths.extend(format!("{} {} {}\n", n((p[0] + dx) * 1000.0), n((p[1] + dy) * 1000.0), if j == 0 { "m" } else { "l" }).bytes());
+            }
+            paths.extend_from_slice(b"h\n");
+            let b = [g.bbox[0] + dx, g.bbox[1] + dy, g.bbox[2] + dx, g.bbox[3] + dy];
+            ink = Some(ink.map_or(b, |a| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]));
+        }
+    }
+    // Rounded outwards so no ink is clipped.
+    let ink = ink.map_or([0.0; 4], |b| [(b[0] * 1000.0).floor(), (b[1] * 1000.0).floor(), (b[2] * 1000.0).ceil(), (b[3] * 1000.0).ceil()]);
+    let mut proc = format!("{} 0 {} {} {} {} d1\n", n(c.advance * 1000.0), n(ink[0]), n(ink[1]), n(ink[2]), n(ink[3])).into_bytes();
+    if !paths.is_empty() {
+        proc.extend(paths);
+        proc.extend_from_slice(b"f\n");
+    }
+    let made = (Stream::flate(Dict::new(), &proc), ink);
+    let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
+    if known.len() >= MOST {
+        known.clear();
+    }
+    known.insert(key, made.clone());
+    made
+}
+
 /// A Type 3 font with `clusters` as codes 1…, each drawn from its script face's glyph `outlines`.
 fn type3_font(clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32), GlyphOutline>, store: &mut dyn FnMut(Object) -> Object) -> Dict {
     let mut charprocs = Dict::new();
@@ -447,31 +560,10 @@ fn type3_font(clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32
     let mut to_unicode = Vec::new();
     for (i, c) in clusters.iter().enumerate() {
         let code = i + 1;
-        // Glyph space is 1000 units per em.
-        let mut paths = Vec::new();
-        let mut ink: Option<[f64; 4]> = None;
-        for (id, [dx, dy]) in &c.glyphs {
-            let Some(g) = outlines.get(&(c.script, *id)) else { continue };
-            for contour in &g.contours {
-                for (j, p) in contour.iter().enumerate() {
-                    paths.extend(format!("{} {} {}\n", n((p[0] + dx) * 1000.0), n((p[1] + dy) * 1000.0), if j == 0 { "m" } else { "l" }).bytes());
-                }
-                paths.extend_from_slice(b"h\n");
-                let b = [g.bbox[0] + dx, g.bbox[1] + dy, g.bbox[2] + dx, g.bbox[3] + dy];
-                ink = Some(ink.map_or(b, |a| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]));
-            }
-        }
-        // Rounded outwards so no ink is clipped.
-        let [x0, y0, x1, y1] =
-            ink.map_or([0.0; 4], |b| [(b[0] * 1000.0).floor(), (b[1] * 1000.0).floor(), (b[2] * 1000.0).ceil(), (b[3] * 1000.0).ceil()]);
+        let (proc, [x0, y0, x1, y1]) = glyph_procedure(c, outlines);
         bbox = [bbox[0].min(x0), bbox[1].min(y0), bbox[2].max(x1), bbox[3].max(y1)];
-        let mut proc = format!("{} 0 {} {} {} {} d1\n", n(c.advance * 1000.0), n(x0), n(y0), n(x1), n(y1)).into_bytes();
-        if !paths.is_empty() {
-            proc.extend(paths);
-            proc.extend_from_slice(b"f\n");
-        }
         let glyph = format!("g{code:02X}");
-        charprocs.set(glyph.clone().into_bytes(), store(Object::Stream(Stream::flate(Dict::new(), &proc))));
+        charprocs.set(glyph.clone().into_bytes(), store(Object::Stream(proc)));
         differences.push(Object::name(&glyph));
         widths.push(Object::Real((c.advance * 1000.0).round()));
         if !c.text.is_empty() {
@@ -536,7 +628,8 @@ const STREAM_DEPTH: usize = 8;
 
 /// Move the streams written into `d` (the fonts [`ShapedFonts::new`] built for an appearance not
 /// yet in a document) into `doc` as objects of their own, leaving references: a stream is never a
-/// direct object (ISO 32000-2 §7.3.8).
+/// direct object (ISO 32000-2 §7.3.8). A glyph that other appearances draw too is in the file once
+/// ([`Document::add_shared`]).
 pub fn store_streams(doc: &mut Document, d: &mut Dict) {
     fn walk(doc: &mut Document, o: &mut Object, depth: usize) {
         if depth > STREAM_DEPTH {
@@ -546,7 +639,7 @@ pub fn store_streams(doc: &mut Document, d: &mut Dict) {
             Object::Stream(_) => {
                 let Object::Stream(mut s) = std::mem::replace(o, Object::Null) else { return };
                 walk_dict(doc, &mut s.dict, depth + 1);
-                *o = Object::Ref(doc.add(Object::Stream(s)));
+                *o = Object::Ref(doc.add_shared(s));
             }
             Object::Dict(d) => walk_dict(doc, d, depth + 1),
             Object::Array(a) => a.iter_mut().for_each(|o| walk(doc, o, depth + 1)),

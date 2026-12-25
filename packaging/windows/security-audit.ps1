@@ -6,7 +6,7 @@
 .DESCRIPTION
   Read-only. It never changes, runs or unpacks the files it inspects, makes no network connection
   itself and needs no administrator rights. Neither YARA nor any rule is bundled or downloaded: pass
-  your own copies. See docs/releasing.md ("Scanner detections").
+  your own copies. See docs/releasing.md ("杀毒软件误报").
 
   A YARA match only means that a byte pattern occurred in the file. It is not proof of malware.
   Report the rule file's SHA-256 (printed here), the matched identifiers and offsets, and the

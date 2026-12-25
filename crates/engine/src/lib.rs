@@ -128,7 +128,7 @@ pub use halopdf_forms::{
     FieldKind as FormFieldKind, FieldProps, FieldValue, Form, Look as FieldLook, LookPatch as FieldLookPatch, NewField, PageWidget, TabOrder,
     Trigger as FieldTrigger, Widget as FormWidget, af as form_scripts, appearance as form_appearance,
     appearance::auto_text_size_by as field_auto_text_size_by, appearance::comb_auto_text_size as field_comb_auto_text_size,
-    calculations_changed as form_calculations_changed, flags as field_flags,
+    appearance::comb_text_size as field_comb_text_size, calculations_changed as form_calculations_changed, flags as field_flags,
 };
 pub use halopdf_model::view_matrix_for;
 
@@ -220,7 +220,7 @@ use doc_state::{LOW_RESOLUTION_PRINT_DPI, editor_signatures, render_threads, ren
 /// The configuration of the pool that draws the viewer: the document's own, plus installed CJK
 /// fonts for fonts a PDF does not embed (`halopdf_render::RenderConfig::system_fonts`). Exports,
 /// printing, OCR and automation use the document configuration itself, so nothing drawn with an
-/// installed font is saved or printed (licences.md; docs/development.md "Fonts and attribution").
+/// installed font is saved or printed (docs/development.md "字体和素材的来源").
 fn display_config(config: &halopdf_render::RenderConfig) -> halopdf_render::RenderConfig {
     config.clone().on_screen()
 }

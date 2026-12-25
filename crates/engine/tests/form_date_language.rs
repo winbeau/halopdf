@@ -216,24 +216,33 @@ fn fill_with(doc: &mut Document, name: &str, value: &str) {
 }
 
 /// Month names in the date language that no font of the field can draw are drawn in English,
-/// never as `?` ("18-??-26" in Japanese); a font that holds them keeps them (#5303). Russian,
+/// never as `?` ("18-?????-26" in Hindi); a font that holds them keeps them (#5303). Russian,
 /// Czech and Greek names keep theirs in a Helvetica field too: the bundled Inter face draws the
-/// letters Helvetica lacks (#6822).
+/// letters Helvetica lacks (#6822), and the faces Add text uses draw Japanese ones.
 #[test]
 fn date_names_no_field_font_can_draw_are_drawn_in_english() {
     let _names = names_lock();
     let date = "AFDate_FormatEx(\"dd-mmm-yy\");";
     let fields = [("helv", "Helv", date), ("song", "Song", date)];
-    for (language, local) in [("ru", "окт."), ("cs", "říj"), ("ja", "10月"), ("el", "Οκτ")] {
+    for (language, local) in [("ru", "окт."), ("cs", "říj"), ("ja", "10月"), ("hi", "अक्तू॰"), ("el", "Οκτ")] {
+        if language == "ja" && !halopdf_fonts::cjk_has('月') {
+            continue;
+        }
         use_form_date_language(language);
         let mut doc = form(&fields);
         fill(&mut doc, "helv");
         fill(&mut doc, "song");
         let helv = appearance(&doc, "helv");
-        if language == "ja" {
+        // What of the name Helvetica has: the digits of "10月".
+        let own: String = local.chars().take_while(char::is_ascii).collect();
+        if language == "hi" {
             assert!(contains(&helv, b"(18-Oct-26) Tj"), "{language}: {}", String::from_utf8_lossy(&helv));
         } else {
-            assert!(contains(&helv, b"(18-) Tj") && contains(&helv, b"/PCLa"), "{language}: {}", String::from_utf8_lossy(&helv));
+            assert!(
+                contains(&helv, format!("(18-{own}) Tj").as_bytes()) && contains(&helv, b"/PCLa"),
+                "{language}: {}",
+                String::from_utf8_lossy(&helv)
+            );
             assert!(!contains(&helv, b"Oct"), "{language} keeps its name: {}", String::from_utf8_lossy(&helv));
         }
         assert!(!helv.contains(&b'?'), "{language}: {}", String::from_utf8_lossy(&helv));

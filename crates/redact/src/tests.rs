@@ -6118,7 +6118,7 @@ fn overlay_extreme_counts_and_invalid_geometry_are_refused_without_large_allocat
         let mut mark = original.clone();
         mark.rects = vec![rect];
         let mut remaining = overlay::MAX_BYTES;
-        assert_eq!(overlay::content(&[&mark], &mut remaining), Err(RedactError::OverlayLimit));
+        assert_eq!(overlay::content(&[&mark], &halopdf_edit::MarkText::default(), &mut remaining), Err(RedactError::OverlayLimit));
     }
 }
 
@@ -6128,16 +6128,16 @@ fn repeated_overlay_keeps_its_exact_appearance_and_counts_escaped_bytes() {
     let mut mark = marks(&doc).remove(0);
     let expected = b"q 0 0 0 rg\n0 0 20 10 re f\nQ\nq 0 0 20 10 re W n BT 1 0 0 rg /PCHelv 2 Tf 1 0 0 1 1.773 7.9 Tm (X X X X X X X X X) Tj 1 0 0 1 1.773 5.5 Tm (X X X X X X X X X) Tj 1 0 0 1 1.773 3.1 Tm (X X X X X X X X X) Tj 1 0 0 1 1.773 0.7 Tm (X X X X X X X X X) Tj ET Q\n";
     let mut remaining = expected.len();
-    assert_eq!(overlay::content(&[&mark], &mut remaining).unwrap(), expected);
+    assert_eq!(overlay::content(&[&mark], &halopdf_edit::MarkText::default(), &mut remaining).unwrap(), expected);
     assert_eq!(remaining, 0);
     mark.overlay = "é(\\)".into();
     let mut remaining = overlay::MAX_BYTES;
-    let encoded = overlay::content(&[&mark], &mut remaining).unwrap();
+    let encoded = overlay::content(&[&mark], &halopdf_edit::MarkText::default(), &mut remaining).unwrap();
     let escaped = b"\xe9\\(\\\\\\)";
     assert!(encoded.windows(escaped.len()).any(|w| w == escaped));
     assert_eq!(overlay::MAX_BYTES - remaining, encoded.len());
     let mut too_small = encoded.len() - 1;
-    assert_eq!(overlay::content(&[&mark], &mut too_small), Err(RedactError::OverlayLimit));
+    assert_eq!(overlay::content(&[&mark], &halopdf_edit::MarkText::default(), &mut too_small), Err(RedactError::OverlayLimit));
 }
 
 #[test]
@@ -6152,7 +6152,7 @@ fn repeated_overlay_timing_probe() {
         let mut bytes = Vec::new();
         for _ in 0..20 {
             let mut remaining = overlay::MAX_BYTES;
-            bytes = std::hint::black_box(overlay::content(std::hint::black_box(&refs), &mut remaining).unwrap());
+            bytes = std::hint::black_box(overlay::content(std::hint::black_box(&refs), &halopdf_edit::MarkText::default(), &mut remaining).unwrap());
         }
         let elapsed = start.elapsed().as_secs_f64() * 1000.0 / 20.0;
         let mut hash = std::collections::hash_map::DefaultHasher::new();
@@ -6161,7 +6161,65 @@ fn repeated_overlay_timing_probe() {
     }
 }
 
-/// Overlay text the standard fonts can't draw: refused when it is marked, and for a mark another
+/// The text a page's stream shows, read back through its fonts, one entry for each string operand.
+fn shown(doc: &Document, page: usize, stream: ObjRef) -> Vec<String> {
+    let p = halopdf_model::pages(doc).swap_remove(page);
+    let fonts = doc.dict(doc.dict(p.dict.get(b"Resources").unwrap()).unwrap().get(b"Font").unwrap()).unwrap();
+    let Object::Stream(s) = &*doc.get(stream) else { panic!() };
+    let (mut font, mut out) = (halopdf_fonts::pdf::Metrics::fallback(), Vec::new());
+    for op in halopdf_content::parse(&s.decoded().unwrap()).ops {
+        if op.is("Tf") {
+            font = halopdf_fonts::pdf::Metrics::from_dict(doc, &doc.dict(fonts.get(op.name(0).unwrap()).unwrap()).unwrap());
+        } else if op.is("Tj") {
+            out.push(font.decode(&op.operands[0].as_string().unwrap().bytes));
+        }
+    }
+    out
+}
+
+/// Chinese overlay text is drawn, centred, sized to its box and repeated like Latin, and the file has the overlay's
+/// characters only: nothing of the text that was removed, in the page or in the fonts added.
+#[test]
+fn chinese_overlay_text_is_drawn_and_brings_nothing_back() {
+    if !halopdf_fonts::cjk_has('机') {
+        eprintln!("skipping: built without craft-fonts (set CRAFT_FONTS_DIR)");
+        return;
+    }
+    let mut doc = one_page(b"BT /F1 12 Tf 20 250 Td (Secret salary figures) Tj ET BT /F1 12 Tf 20 50 Td (Kept) Tj ET", "", Vec::new());
+    mark(&mut doc, 0, &[[10.0, 200.0, 290.0, 270.0]], "已删除 (b)(6)");
+    let report = apply(&mut doc, None).unwrap();
+    assert_eq!(report.overlays.len(), 1);
+    assert_eq!(shown(&doc, 0, report.overlays[0]).concat(), "已删除 (b)(6)");
+    let ops = halopdf_content::parse(&match &*doc.get(report.overlays[0]) {
+        Object::Stream(s) => s.decoded().unwrap(),
+        _ => panic!(),
+    })
+    .ops;
+    // 12 pt text, as wide on the left of its middle as on the right.
+    let start = ops.iter().find(|op| op.is("Tm")).and_then(|op| op.num(4)).unwrap();
+    let width = 3.0 * 12.0 + halopdf_fonts::helvetica_width(" (b)(6)", 12.0);
+    assert!((start - (150.0 - width / 2.0)).abs() < 0.01, "{start}");
+    let doc = reopen(&doc);
+    let kept: String = content(&doc, 0);
+    assert!(kept.contains("Kept") && !kept.contains("Secret") && !kept.contains("figures"));
+    for (_, object) in doc.scan_objects() {
+        if let Object::Stream(s) = &*object {
+            let text = String::from_utf8_lossy(&s.decoded().unwrap_or_default()).into_owned();
+            assert!(!text.contains("Secret") && !text.contains("0053") && !text.contains("salary"), "{text}");
+        }
+    }
+    // Repeated over the area, each row the same.
+    let mut doc = one_page(b"BT /F1 12 Tf 20 250 Td (Secret) Tj ET", "", Vec::new());
+    let look = halopdf_annot::OverlayLook { size: 10.0, repeat: true, ..Default::default() };
+    let shape = Shape::Redact { quads: vec![rect_quad([10.0, 200.0, 110.0, 240.0])], overlay: "机密".into(), look };
+    let style = Style::default_for(&shape);
+    add_annotation(&mut doc, &NewAnnotation { page: 0, shape, style, contents: String::new(), author: "T".into() }, &Meta::default()).unwrap();
+    let report = apply(&mut doc, None).unwrap();
+    // 22.78 pt for each with its space across 98 pt, 12 pt for each row down 40 pt.
+    assert_eq!(shown(&doc, 0, report.overlays[0]).concat(), "机密 机密 机密 机密".repeat(3));
+}
+
+/// Overlay text no font here can draw: refused when it is marked, and for a mark another
 /// program made, refused when it is applied, before anything is redacted, rather than burnt into
 /// the page as `?`.
 #[test]
@@ -6173,17 +6231,17 @@ fn overlay_text_the_standard_fonts_cannot_draw_is_refused() {
         let style = Style::default_for(&shape);
         add_annotation(doc, &NewAnnotation { page: 0, shape, style, contents: String::new(), author: "T".into() }, &Meta::default())
     };
-    let err = add(&mut doc, mark("机密")).unwrap_err().to_string();
-    assert!(err.contains("\"机\" (U+673A)") && err.contains("overlay text"), "{err}");
+    let err = add(&mut doc, mark("\u{fdd0}密")).unwrap_err().to_string();
+    assert!(err.contains("(U+FDD0)") && err.contains("overlay text"), "{err}");
     assert!(marks(&doc).is_empty());
     // A mark whose overlay text was written by another program.
     add(&mut doc, mark("REDACTED")).unwrap();
     let obj = marks(&doc)[0].obj;
-    doc.update_dict(obj, |d| d.set(b"OverlayText".to_vec(), halopdf_cos::PdfString::text("机密"))).unwrap();
+    doc.update_dict(obj, |d| d.set(b"OverlayText".to_vec(), halopdf_cos::PdfString::text("\u{fdd0}密"))).unwrap();
     let before = content(&doc, 0);
     let err = apply(&mut doc, None).unwrap_err();
     assert!(
-        matches!(&err, RedactError::Undrawable(m) if m.contains("page 1") && m.contains("U+673A") && m.contains("nothing was redacted")),
+        matches!(&err, RedactError::Undrawable(m) if m.contains("page 1") && m.contains("U+FDD0") && m.contains("nothing was redacted")),
         "{err:?}"
     );
     assert_eq!(content(&doc, 0), before, "nothing was redacted");

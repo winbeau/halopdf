@@ -3027,3 +3027,36 @@ fn a_spaced_key_read_from_a_clone_edit_is_not_listed_for_the_source() {
     assert!(doc.repaired_objects().is_empty(), "{:?}", doc.repaired_objects());
     assert!(doc.get(ObjRef::new(3, 0)).as_dict().is_some_and(|d| d.get(b"Universal PDF").is_none()));
 }
+
+/// A stream many objects write again is in the file once, also after the file was reopened and named what it has; an
+/// undone edit's number never stands for another stream.
+#[test]
+fn a_shared_stream_is_added_once() {
+    let glyph = |text: &str| Stream::flate(Dict::new(), text.as_bytes());
+    let mut doc = Document::new_empty();
+    assert!(!doc.shares_streams());
+    let before = doc.clone();
+    let first = doc.add_shared(glyph("0 0 m"));
+    assert_eq!(doc.add_shared(glyph("0 0 m")), first);
+    let second = doc.add_shared(glyph("1 1 m"));
+    assert_ne!(second, first);
+    let mut other = glyph("0 0 m");
+    other.dict.set(b"Resources".to_vec(), Object::Dict(Dict::new()));
+    assert_ne!(doc.add_shared(other), first, "its entries differ");
+    // The number of an undone stream is given to something else.
+    let mut undone = before;
+    undone.shared = doc.shared.clone();
+    let taken = undone.add(Object::Int(1));
+    assert_eq!(taken, first);
+    assert_ne!(undone.add_shared(glyph("0 0 m")), first);
+    // Read from a file, where streams have their /Length.
+    let root = doc.root().unwrap();
+    doc.update_dict(root, |d| d.set(b"Kept".to_vec(), Object::Array(vec![Object::Ref(first), Object::Ref(second)]))).unwrap();
+    let mut doc = Document::open(Arc::new(crate::write_full(&doc, &crate::SaveOptions::default()).unwrap())).unwrap();
+    let kept: Vec<ObjRef> =
+        doc.get(doc.root().unwrap()).as_dict().unwrap().get(b"Kept").unwrap().as_array().unwrap().iter().filter_map(Object::as_ref).collect();
+    doc.share(kept.iter().copied());
+    assert!(doc.shares_streams());
+    assert_eq!(doc.add_shared(glyph("0 0 m")), kept[0]);
+    assert_eq!(doc.add_shared(glyph("1 1 m")), kept[1]);
+}

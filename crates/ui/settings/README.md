@@ -3,10 +3,9 @@
 `halopdf-settings` stores an application's settings in `config.toml`: it picks the folder, loads
 without ever failing, saves atomically while the application runs, keeps a backup, moves damaged
 files aside and runs schema migrations. Each application keeps its own settings type and
-defaults. The suite-wide policy (what belongs where) is in
-[docs/settings-storage.md](../../docs/settings-storage.md).
+defaults.
 
-Atomic writes come from [`halopdf-atomic`](../atomic/README.md).
+Atomic writes come from `halopdf-atomic` (`crates/atomic`).
 
 ## Boundaries
 

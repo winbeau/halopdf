@@ -1,6 +1,6 @@
 //! The hooks an app with its own eframe `App` calls to host the runtime: [`install`] once, then [`before_input`] and
 //! [`logic`] each frame and [`before_ui`] each pass, in that order. `app::run`'s driver is such an app and calls the
-//! same hooks. What the app calls where, and what the install takes over, is in docs/craft-framework.md section 2.2.
+//! same hooks.
 //!
 //! The window's keys that no component took (an Escape while nothing has framework focus) are read with
 //! [`crate::runtime::keys::with_window_intents`], last in the app's UI.

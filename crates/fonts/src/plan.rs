@@ -100,8 +100,10 @@ impl TextPlan {
                     run = Some(where_.0);
                     continue;
                 }
-                if let Ok(glyph) = craft_glyph(face, ch)
-                    && plan.planned_glyphs() < MAX_PLAN_GLYPHS
+                // Its word's face, or any that has the character.
+                let drawn = || std::iter::once(face).chain(faces.iter().copied()).find_map(|face| Some((face, craft_glyph(face, ch).ok()?)));
+                if plan.planned_glyphs() < MAX_PLAN_GLYPHS
+                    && let Some((face, glyph)) = drawn()
                     && let Some((fi, code)) = plan.add_glyph(face, ch, glyph)
                 {
                     plan.index.insert(ch, (fi, code));
@@ -109,7 +111,7 @@ impl TextPlan {
                     run = Some(fi);
                     continue;
                 }
-                // The face has no glyph for the character (or the plan is full): substitute
+                // No face has a glyph for the character (or the plan is full): substitute
                 // the font's '?', in the font the surrounding run is set in.
                 if let Some((fi, code)) = plan.question_mark(face, run.filter(|&f| plan.fonts[f].family == face.family)) {
                     enc.push((fi, code));

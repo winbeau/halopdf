@@ -649,9 +649,9 @@ fn apply_steps(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos:
     if chosen.is_empty() {
         return Err(RedactError::NothingToApply);
     }
-    // Overlay text is drawn in Helvetica; applying can't be undone in the file, so text it can't
-    // draw (a mark another program made) is refused before anything changes, never burnt in as `?`.
-    if let Some((m, c)) = chosen.iter().find_map(|m| halopdf_fonts::first_undrawable(&m.overlay).map(|c| (m, c))) {
+    // Applying can't be undone in the file, so overlay text no font here can draw (a mark another program
+    // made) is refused before anything changes, never burnt in as `?`.
+    if let Some((m, c)) = chosen.iter().find_map(|m| halopdf_fonts::shaped_text::first_undrawable(&m.overlay).map(|c| (m, c))) {
         return Err(RedactError::Undrawable(format!(
             "{}; change or clear that mark's overlay text, then apply again (nothing was redacted)",
             halopdf_fonts::undrawable_message(&format!("the overlay text of a redaction mark on page {}", m.page + 1), c)
@@ -683,9 +683,14 @@ fn apply_steps(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos:
     });
     // Budget failures must leave even a direct library caller's document untouched.
     let mut remaining = overlay::MAX_BYTES;
+    // The overlay text the standard fonts lack, in faces of its own: only the letters of the overlays, never of the page.
+    let overlay_text = halopdf_edit::MarkText::new(doc, &source_pages, &by_page, chosen.iter().map(|m| m.overlay.as_str()))?;
     let overlays = groups
         .iter()
-        .map(|&(pi, page_marks)| overlay::content(page_marks, &mut remaining).map(|content| (pi, content)))
+        .map(|&(pi, page_marks)| {
+            let faces = page_marks.iter().any(|m| m.overlay.chars().any(halopdf_edit::from_a_face));
+            overlay::content(page_marks, &overlay_text, &mut remaining).map(|content| (pi, content, faces))
+        })
         .collect::<Result<Vec<_>, _>>()?;
     report.pages = by_page.len();
     localize_resources(doc, &by_page)?;
@@ -860,8 +865,11 @@ fn apply_steps(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos:
     report.xfa_removed = halopdf_forms::remove_xfa(doc, false)?;
 
     // 4. The boxes.
-    for (pi, content) in overlays {
+    for (pi, content, faces) in overlays {
         if !content.is_empty() {
+            if faces {
+                overlay_text.add_to(doc, &halopdf_model::pages(doc).swap_remove(pi))?;
+            }
             report.overlays.push(halopdf_edit::stamp(doc, pi, "Redaction", content)?);
         }
     }

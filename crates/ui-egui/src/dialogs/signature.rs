@@ -6,7 +6,7 @@ use halopdf_ui::dialog::{DialogResult, PromptAnswer, PromptChoice, StandardPromp
 
 use crate::HaloPdfApp;
 use crate::editing::PendingLock;
-use crate::fill_sign::FillTool;
+use crate::fill_sign::{FillTool, undrawn_message};
 // PLAN: `fill_sign::scan` must be `pub(crate) mod scan` (pdf-forms-w5 owns `fill_sign.rs`).
 use crate::fill_sign::scan;
 
@@ -32,10 +32,15 @@ pub(crate) fn open(app: &mut HaloPdfApp, initials: bool, editing: bool) {
     }
     draft.editing = editing;
     app.seal_state.changes_signature = editing;
+    show_pad(app, draft);
+}
+
+fn show_pad(app: &mut HaloPdfApp, draft: SignatureDraft) {
     let tab = scan::tab(app.host.clone(), app.wake.clone());
     // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D) -> DialogId` (pdf-hub-w2).
     let import = crate::seal_ui::import::signature(app.host.clone(), app.wake.clone());
-    crate::dialogs::host::open(app, SignaturePadDialog::new(draft).scan(tab).import(import));
+    let refuse = |text: &str| halopdf_engine::script_missing(text).map(undrawn_message);
+    crate::dialogs::host::open(app, SignaturePadDialog::new(draft).scan(tab).import(import).refuse(refuse));
 }
 
 /// The pad's answer: Apply stores the slot and selects its Fill & Sign tool; Cancel changes nothing.

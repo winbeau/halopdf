@@ -5721,7 +5721,7 @@ fn alt_arrows_navigate_instead_of_nudging_a_selected_image() {
 
 /// A paragraph's edge and an open paragraph's frame are caught a few pixels either side of
 /// their hairline, and the cursor shows exactly where a press takes hold (#2203).
-#[ignore = "known gap of the egui-to-craft port: see docs/port-known-gaps.md"]
+#[ignore = "known gap of the egui-to-craft port: see docs/refactor/backlog.md"]
 #[test]
 fn paragraph_edges_and_frames_are_caught_without_aiming_for_the_hairline() {
     let start = |h: &mut Harness<'static, HaloPdfApp>| {

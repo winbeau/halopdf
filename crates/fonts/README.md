@@ -76,7 +76,7 @@ The descriptor does not change glyph programs or replace the Type 3 `FontBBox` m
 `Ascent`/`Descent` are omitted (PDF Reference 1.7, tables 5.9 and 5.19). No new font assets are needed.
 
 Font files are never
-committed here (docs/development.md "Fonts and attribution").
+committed here (docs/development.md "字体和素材的来源").
 
 The full font subsystem (parsing, shaping, subsetting and embedding) arrives with M2.2/M7.
 
@@ -84,7 +84,7 @@ The full font subsystem (parsing, shaping, subsetting and embedding) arrives wit
 Document font inputs use `embedding`: bounded static TrueType/OpenType-CFF validation,
 exact program preservation, Unicode/CID/GID mapping and full-face subset completion.
 `shaping` uses the same program with harfrust and UAX #9; source UI fallback fonts are
-never exported. See [existing-text editing](../../docs/editing-existing-text.md).
+never exported. What this means for the user is in the [guide](../../docs/guide/editing-text.md).
 
 `pdf::embedded_sfnt_within` reconstructs a missing Unicode cmap for Identity-H TrueType
 subsets from the PDF's ToUnicode and CID-to-glyph maps, and completes a THSarabunPSK subset's

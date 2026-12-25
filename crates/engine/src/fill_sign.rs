@@ -1,15 +1,16 @@
 //! Fill & Sign geometry: typed signatures, and boxes placed as a turned page displays them.
 
-use crate::{Shape, script_outline, signature_image};
+use crate::{ScriptOutline, Shape, script_missing, script_outline, signature_image};
 
 /// Fill & Sign: `text` in the script font as a typed signature, its left edge at `at` (user
-/// space, vertically centred) and `height` points tall. `None` for text with no outlines.
+/// space, vertically centred) and `height` points tall. `None` for text with no outlines, and for text with a character
+/// no font of signatures has ([`script_missing`]): a name is never signed with a letter left out.
 ///
 /// Left, centred and upright are as displayed on a page turned by `rotation` (its `/Rotate`):
 /// the box runs along the displayed axes, like an image signature's
 /// ([`SignatureImage::rect`](crate::SignatureImage::rect)), and the outlines are turned back so the name reads across.
 pub fn typed_signature_shape(at: [f64; 2], text: &str, height: f64, rotation: i64) -> Option<Shape> {
-    let o = script_outline(text);
+    let o = whole_outline(text)?;
     let [left, bottom, right, top] = o.bounds();
     let span = (top - bottom).max(0.1);
     let width = right - left;
@@ -39,9 +40,14 @@ pub fn text_box_at(rotation: i64, at: [f64; 2], width: f64, height: f64) -> Opti
     signature_image::upright_box(rotation, displayed_offset(rotation, at, 0.0, -height / 2.0), width, height)
 }
 
+/// The outlines of `text` in the script font, `None` when a character of it can't be drawn.
+fn whole_outline(text: &str) -> Option<ScriptOutline> {
+    script_missing(text).is_none().then(|| script_outline(text))
+}
+
 /// `text` in the script font as the graphic of a visible digital signature, as Fill & Sign types
-/// it. `None` for text with no outlines.
+/// it. `None` for text with no outlines or a character that can't be drawn.
 pub fn typed_signature_graphic(text: &str) -> Option<halopdf_sign::Graphic> {
-    let o = script_outline(text);
+    let o = whole_outline(text)?;
     o.contours.iter().any(|c| c.len() > 2).then_some(halopdf_sign::Graphic::Outlines(o.contours))
 }

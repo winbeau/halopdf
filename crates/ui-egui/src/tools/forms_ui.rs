@@ -706,9 +706,9 @@ pub fn field_text_size(painter: &egui::Painter, f: &FormField, w: &FormWidget, t
         // A field turned a quarter lays its text out along its height, as its appearance does.
         let (across, up) = if matches!(w.rotation, 90 | 270) { (up, across) } else { (across, up) };
         let (width, height) = (across - 2.0 * pad, up - 2.0 * pad);
-        // Comb cells hold one character each, so only the height limits them, as on the page.
+        // Comb cells hold one character each, so only their own size limits it, as on the page.
         if f.is_comb() {
-            return halopdf_engine::field_comb_auto_text_size(height);
+            return halopdf_engine::field_comb_text_size(text, height, across / f.max_len.unwrap_or(1).max(1) as f64);
         }
         let font = |size: f64| egui::FontId::proportional(size as f32);
         let line_width = |size: f64| {
@@ -757,21 +757,8 @@ fn paint_unbaked_widget(
             if !text.is_empty() {
                 let unrotated_w = if xf.rot % 180 == 90 { xf.ph } else { xf.pw };
                 let zoom = xf.rect.width() / unrotated_w.max(1.0);
-                let font_size = field_screen_font(painter, f, w, text, zoom);
-                let display_text = if f.has(field_flags::PASSWORD) { "•".repeat(text.chars().count()) } else { text.to_string() };
-                let p = painter.with_clip_rect(r);
-                // Laid out upright in the frame's box, then turned onto the field (#4296).
-                let b = frame.upright;
-                let (align, pos) = match f.quadding {
-                    1 => (egui::Align2::CENTER_TOP, egui::pos2(b.center().x, b.min.y + 1.0)),
-                    2 => (egui::Align2::RIGHT_TOP, egui::pos2(b.max.x - 3.0, b.min.y + 1.0)),
-                    _ => (egui::Align2::LEFT_TOP, egui::pos2(b.min.x + 3.0, b.min.y + 1.0)),
-                };
-                // Multiline fields wrap at the box, as their page appearance does.
-                // At the width the size was fitted to: the box less 3 pt each side, scaled.
-                let wrap = if f.has(field_flags::MULTILINE) { (b.width() - 6.0 * zoom).max(1.0) } else { f32::INFINITY };
-                let galley = p.layout(display_text, egui::FontId::proportional(font_size), Color32::BLACK, wrap);
-                frame.paint_galley(&p, align.anchor_size(pos, galley.size()).min, galley, Color32::BLACK);
+                // As the editor shows it, and as the page appearance will.
+                editor::paint_text(&painter.with_clip_rect(r), f, w, frame, zoom, text);
             }
         }
         FormFieldKind::List => {

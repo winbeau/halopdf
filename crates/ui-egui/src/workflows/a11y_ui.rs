@@ -694,7 +694,7 @@ fn figure_image(bytes: &Arc<Vec<u8>>, password: Option<&str>, shot: Option<&Figu
         h: (h * scale).ceil().max(1.0) as u32,
     };
     // The picture is only shown in the panel, so it draws like the viewer (installed CJK faces
-    // for fonts the PDF doesn't embed); nothing is saved from it (docs/development.md "Fonts and attribution").
+    // for fonts the PDF doesn't embed); nothing is saved from it (docs/development.md "字体和素材的来源").
     let config = halopdf_render::RenderConfig { password: password.map(Arc::from), ..Default::default() }.on_screen();
     let mut r = halopdf_render::PageRenderer::new(bytes.clone(), config);
     let out = r.render(halopdf_render::RenderRequest {
