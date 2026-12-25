@@ -393,10 +393,10 @@ title = "PDF 2.0 UTF-8 text strings"
 area = "A"
 tier = "P1"
 milestone = "M2"
-status = "planned"
+status = "shipped"
 commands = []
-evidence = []
-notes = ""
+evidence = ["crates/cos/src/object.rs::text_string_encodings"]
+notes = "Read wherever a text string is, with one or more byte order marks, and damaged UTF-8 as far as it goes. Texts HaloPDF writes are PDFDocEncoding or UTF-16BE, which every reader knows."
 
 [[feature]]
 id = "core.pdf20-associated-files"
@@ -859,10 +859,10 @@ title = "Show or hide gaps between pages"
 area = "B"
 tier = "P2"
 milestone = "M3"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["view.page_gaps"]
+evidence = ["crates/ui-egui/tests/it/view.rs::page_gaps_toggle_joins_edges_without_changing_the_document", "crates/ui-egui/tests/it/view.rs::page_gaps_in_organizer_do_not_move_the_document_scroll_position"]
+notes = "View ▸ Page Gaps, and Preferences ▸ View. The document does not change."
 
 [[feature]]
 id = "view.auto-scroll"
@@ -1886,10 +1886,10 @@ title = "Edit rotated text"
 area = "C"
 tier = "P2"
 milestone = "M7"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["edit.edit_text"]
+evidence = ["crates/edit/src/tests.rs::a_paragraph_at_a_slant_rewraps_at_the_width_it_has_upright", "crates/edit/src/tests.rs::turned_paragraph_keeps_its_line_breaks_when_a_word_is_added", "crates/edit/tests/it/bold_and_italic.rs::turned_text_becomes_bold_and_italic_as_a_whole"]
+notes = "Text at any angle is edited in place and wraps at the width it has upright. Missing: a format for some of the letters (it goes on the whole paragraph), and vertical writing."
 
 [[feature]]
 id = "edit.keep-tags-on-edit"
@@ -2339,7 +2339,7 @@ milestone = "M7"
 status = "partial"
 commands = ["edit.bates", "edit.header_footer"]
 evidence = ["crates/edit/src/tests.rs::tokens_expand"]
-notes = "Bates ▸ Add opens Header & Footer with a Bates number; no multi-file batch yet"
+notes = "Bates ▸ Add opens Header & Footer with a Bates number; several files at once are Bates ▸ Add to files…"
 
 [[feature]]
 id = "edit.bates-multi-file"
@@ -2714,10 +2714,10 @@ title = "Name split parts after bookmarks; never overwrite"
 area = "D"
 tier = "P2"
 milestone = "M4"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["page.split"]
+evidence = ["crates/ui-egui/tests/it/editing.rs::split_at_bookmarks_with_equal_titles_keeps_every_part", "crates/engine/src/tests.rs::split_by_size_and_bookmarks_and_page_filters", "crates/ui-egui/src/workflows/files.rs::written_files_never_replace_what_the_folder_has"]
+notes = "Parts are named after the bookmark that starts them, or their pages. A name the folder has already gets a number; nothing there is replaced."
 
 [[feature]]
 id = "organize.split-multiple-files"
@@ -5254,10 +5254,10 @@ title = "Pattern sets per locale"
 area = "G"
 tier = "P1"
 milestone = "M8"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["redact.search"]
+evidence = ["crates/redact/src/patterns/china/tests.rs::chinese_identity_numbers", "crates/redact/src/patterns/china/tests.rs::chinese_mobile_numbers", "crates/redact/src/patterns/china/tests.rs::chinese_dates", "crates/redact/src/patterns.rs::dates_with_german_french_and_italian_month_names", "crates/redact/src/patterns.rs::iban_matches_the_registry_example_of_every_country"]
+notes = "Chinese phone, identity card and date forms, US Social Security numbers, IBANs of every country and month names in several languages are looked for at once; there is nothing to pick. Missing: identity numbers of other countries."
 
 [[feature]]
 id = "protect.redact-partial-words"
@@ -7830,10 +7830,10 @@ title = "Full keyboard operation of the app"
 area = "M"
 tier = "P0"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["help.shortcuts", "view.palette"]
+evidence = ["crates/ui-egui/tests/it/text_press.rs::the_keyboard_goes_from_paragraph_to_paragraph", "crates/ui-egui/tests/it/home.rs::the_rail_takes_the_keyboard_to_new_and_to_recent", "crates/ui-egui/tests/it/preferences_pages.rs::a_category_opens_from_the_keyboard"]
+notes = "Every command is in the command palette, and tabs, menus, dialogs, panels and paragraphs are reached by keyboard. Not walked through from end to end without a mouse."
 
 [[feature]]
 id = "a11y.checker"
@@ -8967,10 +8967,10 @@ title = "Preferences: general"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "shipped"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences.rs::preference_rows_apply_live_and_survive_closing", "crates/ui-egui/tests/it/preferences_pages.rs::each_category_opens_its_page_and_back", "crates/ui-egui/tests/it/preferences_pages.rs::defaults_come_back_for_one_page_and_can_be_taken_back"]
+notes = "Preferences ▸ General: the workspace a document opens in, the sides of the panels, recent files, and the files open at the last close."
 
 [[feature]]
 id = "misc.prefs-page-display"
@@ -9000,10 +9000,10 @@ title = "Preferences: commenting"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences.rs::preference_rows_apply_live_and_survive_closing"]
+notes = "Preferences ▸ Comments: the name on new comments, and previews of highlights without text. Missing: fonts, opacity and pop-up behaviour."
 
 [[feature]]
 id = "misc.prefs-forms"
@@ -9022,10 +9022,10 @@ title = "Preferences: identity"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences.rs::preference_rows_apply_live_and_survive_closing"]
+notes = "The name on new comments. Missing: organisation, title and email address."
 
 [[feature]]
 id = "misc.prefs-full-screen"
@@ -9143,10 +9143,10 @@ title = "Preferences: units and guides"
 area = "N"
 tier = "P2"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["app.preferences"]
+evidence = ["crates/ui-egui/tests/it/preferences_pages.rs::units_follow_the_system_until_one_is_picked"]
+notes = "Units of page sizes and margins; they follow the system until one is picked. There are no guides or grid."
 
 [[feature]]
 id = "misc.prefs-content-editing"
@@ -9201,7 +9201,7 @@ milestone = "M14"
 status = "partial"
 commands = []
 evidence = ["crates/ui-egui/src/i18n/tests.rs::bundled_catalogs_are_consistent", "crates/ui-egui/src/i18n/tests.rs::date_languages_are_the_interface_languages", "crates/ui-egui/src/i18n/tests.rs::language_persists_and_invalid_input_keeps_current_language"]
-notes = "The UI offers 22 non-English catalogs plus English fallback (entry counts vary by language), and the selected language persists. Partial because the languages are not all usable yet: Simplified Chinese has a native release LXGW WenKai Lite face but the web build has no Hans face (#826, #688), the release-pinned craft-fonts has no Telugu face, Arabic labels stay logical with explicit right-to-left direction and mirrored stock chrome while native/browser/IME RTL workflows are not yet qualified (misc.rtl-ui), and strings missing from a catalog fall back to English (localization-parity.md)."
+notes = "The UI offers 22 non-English catalogs plus English fallback (entry counts vary by language), and the selected language persists. Partial because the languages are not all usable yet: the release-pinned craft-fonts has no Telugu face, Arabic labels stay logical with explicit right-to-left direction and mirrored stock chrome while RTL workflows with input methods are not yet qualified (misc.rtl-ui), and strings missing from a catalog fall back to English. Simplified Chinese is complete."
 
 [[feature]]
 id = "misc.rtl-ui"
@@ -9242,10 +9242,10 @@ title = "Meet performance budgets on Tier-1 platforms"
 area = "N"
 tier = "P0"
 milestone = "M14"
-status = "planned"
+status = "partial"
 commands = []
 evidence = []
-notes = ""
+notes = "Measured with the release build, with the times in docs/performance.md. No check fails when one gets worse."
 
 [[feature]]
 id = "misc.send-email"
@@ -9264,7 +9264,7 @@ title = "User documentation and keyboard reference"
 area = "N"
 tier = "P1"
 milestone = "M14"
-status = "planned"
-commands = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["help.shortcuts"]
+evidence = ["crates/ui-egui/tests/it/preferences_pages.rs::keyboard_shortcuts_open_their_own_window"]
+notes = "Guides in Chinese in docs/guide, and a window with every keyboard shortcut. Missing: the guides are not opened from the Help menu."
