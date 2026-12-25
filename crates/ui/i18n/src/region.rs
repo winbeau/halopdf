@@ -384,6 +384,7 @@ fn read_system() -> Region {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
     use super::*;
 
     #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]

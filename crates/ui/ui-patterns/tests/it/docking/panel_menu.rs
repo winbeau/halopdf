@@ -162,7 +162,7 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
 
     let (mut fixture, workspace) = plain(config().column_bars(false));
     assert!(!named(&fixture, "Collapse column to icons"), "no bar, no arrow");
-    let first = menus(&fixture)[0].clone();
+    let first = menus(&fixture)[0];
     assert!(first.rect.top() < 20.0, "the title row is at the column's top: {first:?}");
     fixture.click(&first).idle(2);
     for row in
@@ -185,7 +185,7 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
     fixture.click(&row).settle();
     assert_eq!(sides(&workspace), [vec![], vec![3, 2, 4]], "the column is in the end dock now");
     // After the canvas's own button: the moved column stands inward of the one that was there.
-    let back = menus(&fixture)[1].clone();
+    let back = menus(&fixture)[1];
     fixture.click(&back).idle(2);
     let row = fixture.by_label("Move to Other Side").expect("the row shows again");
     fixture.click(&row).settle();
@@ -196,7 +196,7 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
 #[trial]
 fn a_host_without_icons_offers_no_collapse() {
     let (mut fixture, _) = plain(DockConfig::default().titled_headers(true).column_bars(false).collapse_items(false));
-    let button = menus(&fixture)[0].clone();
+    let button = menus(&fixture)[0];
     fixture.click(&button).idle(2);
     assert!(fixture.by_label("Move to Other Side").is_some(), "the menu is open");
     for row in ["Collapse column to icons", "Auto-Collapse Iconic Panels"] {

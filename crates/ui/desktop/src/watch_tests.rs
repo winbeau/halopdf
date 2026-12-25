@@ -43,7 +43,7 @@ fn another_writer_is_a_change_and_an_own_save_is_not() {
     let changes = watch.take_changes();
     assert_eq!(changes.len(), 1);
     assert_eq!((changes[0].key, changes[0].bytes.clone()), (1, None));
-    assert_eq!(changes[0].stamp.len(), 4);
+    assert_eq!(changes[0].stamp.size(), 4);
 
     // The app's own save.
     std::fs::write(&path, "three").unwrap();

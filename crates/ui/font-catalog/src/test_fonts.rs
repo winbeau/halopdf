@@ -68,7 +68,7 @@ pub fn font(mut tables: Vec<([u8; 4], Vec<u8>)>) -> Vec<u8> {
     for (tag, table) in tables {
         let length = table.len();
         let padded: Vec<u8> = table.into_iter().chain(std::iter::repeat_n(0, length.next_multiple_of(4) - length)).collect();
-        let sum = padded.chunks_exact(4).fold(0u32, |sum, b| sum.wrapping_add(u32::from_be_bytes([b[0], b[1], b[2], b[3]])));
+        let sum = padded.as_chunks::<4>().0.iter().fold(0u32, |sum, word| sum.wrapping_add(u32::from_be_bytes(*word)));
         out.extend(tag);
         out.extend([sum, at as u32, length as u32].iter().flat_map(|v| v.to_be_bytes()));
         at += padded.len();

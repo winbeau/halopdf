@@ -194,7 +194,8 @@ fn a_tabbed_document_dialog_aligns_its_fields_and_keeps_their_length() {
 fn a_tabbed_document_dialog_keeps_its_size_from_tab_to_tab() {
     use halopdf_ui::patterns::form_dialogs::{ParamKind, ParamTab};
     let ways = || vec![("file".to_owned(), "File name".into()), ("title".to_owned(), "Document title".into())];
-    let kinds: [(&str, fn(&str) -> Param); 4] = [
+    type Make = fn(&str) -> Param;
+    let kinds: [(&str, Make); 4] = [
         ("captioned", |key| Param::new(key, "Resize the window", ParamKind::bool(false)).captioned("Window options")),
         ("helped", |key| Param::new(key, "Resize the window", ParamKind::bool(false)).help("What it does")),
         ("choice", |key| Param::new(key, "Page layout", ParamKind::choice(vec![("one".to_owned(), "One".into())], None))),

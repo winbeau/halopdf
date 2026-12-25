@@ -70,7 +70,7 @@ impl FileStamp {
     }
 
     /// The file's length in bytes when stamped.
-    pub fn len(&self) -> u64 {
+    pub fn size(&self) -> u64 {
         self.len
     }
 

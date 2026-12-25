@@ -61,9 +61,6 @@ fn on_canvas(ui: &mut Ui, mut body: impl FnMut(&mut Ui, egui::Rect)) -> egui::Re
     room
 }
 
-/// The toolbar with the app's glyphs for Note, Highlight, Freehand-Highlight and Draw, beside the framework's for the
-/// rest, so the two sets can be compared.
-
 /// A box, a line, ink, a text markup and a note; the box, the line and the markup are selected.
 #[story(AnnotationOverlay<'static>, covers = [Default], drive = Drive::Never)]
 fn overlay(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

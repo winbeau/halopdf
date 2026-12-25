@@ -426,6 +426,9 @@ pub type ScanTab = Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft, ScanEvent) 
 /// How the host reads a picture for the Image tab: the bytes of the file to the image, `None` when they are none.
 pub type ReadImage = std::sync::Arc<dyn Fn(&[u8]) -> Option<SignatureImage> + Send + Sync>;
 
+/// What the host shows above the pad on the Image tab.
+pub type ImageControls = Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft) + Send>;
+
 /// The Image tab's import, supplied by the host in place of the pad's own: what it reads, and what it shows above the pad
 /// about the picture last read.
 pub struct ImageImport {
@@ -434,7 +437,7 @@ pub struct ImageImport {
     /// Runs on a job.
     pub read: ReadImage,
     /// Drawn above the pad; it may change `draft.image`.
-    pub controls: Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft) + Send>,
+    pub controls: ImageControls,
 }
 
 /// Acrobat's signature pad on the dialog host: "Create signature" or "Change initials" with the tabs Type (a field over
