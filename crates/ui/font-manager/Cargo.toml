@@ -27,7 +27,7 @@ ui = ["dep:craft-behavior", "dep:craft-theme", "dep:egui", "dep:craft-ui", "dep:
 screen-testing = ["ui", "craft-ui/testing", "dep:epaint_default_fonts", "egui/default_fonts"]
 
 [dependencies]
-craft-font-catalog = { workspace = true }
+craft-font-catalog = { workspace = true, features = ["default"] }
 craft-i18n = { workspace = true }
 egui = { workspace = true, optional = true }
 # The story's installed faces.

@@ -20,19 +20,6 @@ bytemuck-1-25-2 = { package = "bytemuck", version = "=1.25.2", default-features 
 cbc-0-2-1 = { package = "cbc", version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "default"] }
 chrono-0-4-45 = { package = "chrono", version = "=0.4.45", default-features = false, features = ["alloc", "clock", "iana-time-zone", "now", "std", "winapi", "windows-link"] }
 cipher-0-5-2 = { package = "cipher", version = "=0.5.2", default-features = false, features = ["alloc", "block-padding"] }
-craft-0-1-0 = { package = "craft", path = "../../vendor/craft-libs/crates/craft", default-features = false, features = ["atomic", "browse", "color-ui", "dialogs", "docpath", "draw", "font-catalog", "font-manager", "imaging", "keymap", "menu", "pages", "platform", "platform-clipboard", "platform-clipboard-system", "print", "quit", "review", "settings", "text", "text-find", "ui", "ui-app", "ui-testing", "web-host", "window"] }
-craft-font-catalog-0-1-0 = { package = "craft-font-catalog", path = "../../vendor/craft-libs/crates/font-catalog", default-features = false, features = ["default", "system"] }
-craft-host-0-1-0 = { package = "craft-host", path = "../../vendor/craft-libs/crates/host", default-features = false, features = ["ui"] }
-craft-i18n-0-1-0 = { package = "craft-i18n", path = "../../vendor/craft-libs/crates/i18n", default-features = false, features = ["collate"] }
-craft-platform-0-1-0 = { package = "craft-platform", path = "../../vendor/craft-libs/crates/platform", default-features = false, features = ["appearance", "clipboard", "clipboard-system", "default", "testing"] }
-craft-print-0-1-0 = { package = "craft-print", path = "../../vendor/craft-libs/crates/print", default-features = false, features = ["default", "ui"] }
-craft-ui-0-1-0 = { package = "craft-ui", path = "../../vendor/craft-libs/crates/ui", default-features = false, features = ["app", "default", "testing"] }
-craft-ui-canvas-0-1-0 = { package = "craft-ui-canvas", path = "../../vendor/craft-libs/crates/ui-canvas", default-features = false, features = ["default", "testing"] }
-craft-ui-contract-0-1-0 = { package = "craft-ui-contract", path = "../../vendor/craft-libs/crates/ui-contract", default-features = false, features = ["default", "testing"] }
-craft-ui-panels-0-1-0 = { package = "craft-ui-panels", path = "../../vendor/craft-libs/crates/ui-panels", default-features = false, features = ["default", "testing"] }
-craft-ui-patterns-0-1-0 = { package = "craft-ui-patterns", path = "../../vendor/craft-libs/crates/ui-patterns", default-features = false, features = ["default", "testing"] }
-craft-ui-shell-0-1-0 = { package = "craft-ui-shell", path = "../../vendor/craft-libs/crates/ui-shell", default-features = false, features = ["app", "default", "testing"] }
-craft-ui-widgets-0-1-0 = { package = "craft-ui-widgets", path = "../../vendor/craft-libs/crates/ui-widgets", default-features = false, features = ["default", "testing"] }
 crc32fast-1-5-2 = { package = "crc32fast", version = "=1.5.2", default-features = false, features = ["default", "std"] }
 crossbeam-utils-0-8-23 = { package = "crossbeam-utils", version = "=0.8.23", default-features = false, features = ["default", "std"] }
 crypto-common-0-1-7 = { package = "crypto-common", version = "=0.1.7", default-features = false, features = ["std"] }

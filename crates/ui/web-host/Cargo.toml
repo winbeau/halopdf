@@ -31,9 +31,6 @@ web-sys = { version = "0.3", features = [
     "Window",
 ] }
 
-[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-wasm-bindgen-test = "0.3"
-web-sys = { version = "0.3", features = ["MessageEventInit"] }
 
 [lints]
 workspace = true
