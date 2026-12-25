@@ -519,7 +519,6 @@ pub(super) fn image_cleared(doc: &Document, ctx: &Ctx, s: &Stream, ctm: &Matrix,
 /// Only the blocks with covered pixels are coded anew. Those covered as a whole are black. Of the others the
 /// covered part is one even tone, made from the pixels beside it: it isn't black, so what is asked of it is that
 /// nothing can be made out in it.
-#[allow(clippy::result_unit_err)]
 fn jpeg_cleared(doc: &Document, ctx: &Ctx, s: &Stream, (w, h): (usize, usize), covered: impl Fn(usize, usize) -> bool) -> Result<bool, ()> {
     let pixels = (w as u64).checked_mul(h as u64).ok_or(())?;
     if !ctx.spend_decoded(pixels.saturating_mul(4)) {

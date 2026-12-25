@@ -69,9 +69,9 @@ embed its Japanese fonts and fail rather than ship without them (docs/developmen
 deliberately.
 
 **OCR models:** desktop packaging stages the Scan & OCR models (#103).
-The packaging scripts call `stage_models` (`packaging/env.sh`; `package.ps1` on Windows), which runs `cargo xtask models` to fetch every `kind = "model"` file in `ATTRIBUTION.toml` and verify its SHA-256.
+The packaging scripts call `stage_models` (`packaging/env.sh`; `package.ps1` on Windows), which copies them from `assets/models/` and runs `cargo xtask models` to verify the SHA-256 of every `kind = "model"` file in `ATTRIBUTION.toml`.
 The current files are `ppocrv6-small-det.onnx`, `ppocrv6-small-rec.onnx` and `ppocrv6-small-rec.yml`, 31.2 MB together.
-Each comes with its licence text and the directory's `ATTRIBUTION.txt`, so packaging needs the network unless they are in `assets/models/` already.
+Each comes with its licence text and the directory's `ATTRIBUTION.txt`. Packaging downloads nothing: it stops and names what is missing, and `cargo xtask models --fetch` downloads that.
 
 A directory counts only with all three files, so an interrupted update is passed over and files from different directories are never combined.
 Directories are looked in in this order: `$HALOPDF_MODELS`, the release-package locations beside the executable, then the source tree's `assets/models/`.
