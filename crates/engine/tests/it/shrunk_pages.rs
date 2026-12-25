@@ -27,7 +27,7 @@ fn places(session: &Session, id: DocId) -> [[f32; 4]; 4] {
     let doc = session.get(id).unwrap();
     let comment = doc.info.annotations.iter().find(|a| a.subtype == "Highlight").unwrap().rect;
     let word = doc.text_blocks(0).iter().find(|block| block.text.contains("Marked")).unwrap().rect.map(|v| v as f32);
-    [comment, doc.info.links[0].rect, doc.info.fields[0].rect, word]
+    [comment, doc.info.links[0].rect, doc.info.fields[0].rect.unwrap(), word]
 }
 
 fn header(text: &str, shrink: bool) -> HeaderFooter {

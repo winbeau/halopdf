@@ -214,9 +214,8 @@ impl Guide {
 
     /// The search and the names of the pages.
     fn contents(&mut self, ui: &mut Ui) -> Option<usize> {
-        let Self { query, page, .. } = self;
-        TextField::search(tl!("Search the guide"), Bind::bound(query)).show(ui);
-        let found = found(&words(query));
+        TextField::search(tl!("Search the guide"), Bind::bound(&mut self.query)).show(ui);
+        let found = found(&words(&self.query));
         let shown = self.shown(&found);
         if let Some(shown) = shown.filter(|shown| self.page.lead != Some(*shown)) {
             self.page = Selection::single(shown);

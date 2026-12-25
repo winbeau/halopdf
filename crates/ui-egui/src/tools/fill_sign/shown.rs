@@ -22,7 +22,7 @@ pub(crate) fn paint_saved(ctx: &egui::Context, draw: &Draw<'_>, rect: Rect, sign
     let texture = draw.cached_texture(("typed-signature", text.to_owned(), ink), || picture(text, ink));
     // Kept, so that a frame that draws the picture again need not outline the text for it.
     let size = ctx.data_mut(|kept| {
-        *kept.get_temp_mut_or_insert_with(egui::Id::new(("typed-signature-size", text)), || size_of(halopdf_engine::script_outline(text).bounds()))
+        *kept.get_temp_mut_or_insert_with(egui::Id::unique(("typed-signature-size", text)), || size_of(halopdf_engine::script_outline(text).bounds()))
     });
     let size = size.map(|side| side as f32);
     let fitted = Vec2::from(size) * (rect.width() / size[0]).min(rect.height() / size[1]);
