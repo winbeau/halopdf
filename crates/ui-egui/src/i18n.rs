@@ -599,7 +599,7 @@ pub(crate) fn refusal(text: &str) -> Option<String> {
 
 /// The engine's errors with a value in them, as catalog keys; the first that fits is taken, so one that says more stands
 /// before a shorter one it would fit. A test checks that the engine still words them so.
-const ENGINE_TEMPLATES: [&str; 111] = [
+const ENGINE_TEMPLATES: [&str; 115] = [
     "the full path would be over this system's limit of {a} characters: use a shorter name",
     "a file name can be at most {a} bytes",
     "{a} is a name Windows reserves for a device",
@@ -638,6 +638,10 @@ const ENGINE_TEMPLATES: [&str; 111] = [
     "\"{a}\" can't be shown by the {b} fallback",
     "\"{a}\" can't be shown",
     "the bundled Inter face can't draw \"{a}\"",
+    "HaloPDF's fonts can't draw \"{a}\" (U+{b}) in the text (line {c}); remove it or write it another way",
+    "HaloPDF's fonts can't draw \"{a}\" (U+{b}) in {c}; write it another way",
+    "the overlay text of a redaction mark on page {a}",
+    "\"{a}\" can't be written into the PDF yet: no font Fill & Sign writes with has {b}; pick a numeric format such as dd.mm.yyyy",
     "the selected font resource {a} cannot show {b}",
     "the selected font {a} cannot show {b}",
     "the {a} face can't show {b}",

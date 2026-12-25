@@ -1,4 +1,4 @@
-//! Dependency layering rules (plan/architecture.md §3), enforced by `cargo xtask layers`.
+//! Dependency layering rules (docs/architecture.md), enforced by `cargo xtask layers`.
 //!
 //! The rule engine works on a small, metadata-independent model so it can be unit-tested;
 //! `from_metadata` builds that model from `cargo metadata`. (Structure shared with PhotoCraft.)
@@ -361,7 +361,7 @@ impl std::fmt::Display for Violation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Violation::Unregistered { krate } => {
-                write!(f, "{krate}: unknown workspace crate; register it in xtask/src/layers.rs TABLE (plan/architecture.md §3)")
+                write!(f, "{krate}: unknown workspace crate; register it in xtask/src/layers.rs TABLE (docs/architecture.md)")
             }
             Violation::Upward { krate, dep, from, to, kind } => {
                 write!(f, "{krate} (L{from}) -> {dep} (L{to}) [{kind:?}]: may only depend on lower layers (or an allowed sideways edge)")

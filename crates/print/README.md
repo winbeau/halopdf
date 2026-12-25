@@ -15,7 +15,7 @@ spool::submit(&pdf, &spool::Job { printer: None, copies: 2, ..Default::default()
 - **Multiple**: 2/4/6/9/16 (or any n) pages per sheet, horizontal/vertical (reversed) order,
   page borders, auto-rotation of pages that don't match the cell. With auto orientation a
   predefined count turns the sheet to suit its grid (2 per sheet prints side by side on
-  landscape). A custom grid (`Layout::grid`, `doc_print` `cols`/`rows`, 1-99 each) is laid
+  landscape). A custom grid (`Layout::grid`, 1-99 columns and rows) is laid
   out across and down the sheet as given and doesn't turn it: auto prints portrait.
 - **Cut and stack** (Multiple's page order): consecutive pages in each cell's pile,
   with aligned cut marks in the gutters. For example, 10 pages at 4 per sheet give
@@ -23,12 +23,10 @@ spool::submit(&pdf, &spool::Job { printer: None, copies: 2, ..Default::default()
   keep sheets in output order, cut at the marks, then stack the cell piles from
   left to right, top to bottom. Blank cells can be discarded. Page ranges and
   Reverse pages are applied before imposition. Duplex imposition is not supported.
-  Headless: `doc_print` with `layout: "multiple"`, `order: "cut-stack"` and
-  `per_sheet: 4` (or any supported grid size), plus `path` or `printer`.
 - **Booklet**: saddle-stitch imposition padded to a multiple of 4; both sides, front or back
   only; left or right binding; creep compensation, which moves each sheet's pages toward the
   fold by its place from the outside times the creep (points per sheet, up to `MAX_CREEP`),
-  clipped at the fold. Headless: `doc_print` with `layout: "booklet"` and `creep`.
+  clipped at the fold.
 - **Poster**: tile scale, overlap shared by neighbouring tiles, cut marks.
 - **Comments & forms**: document, + markups, + stamps, or form fields only; annotations print
   only with their Print flag, drawn from their appearance streams (Algorithm 8.1).
@@ -40,9 +38,8 @@ spool::submit(&pdf, &spool::Job { printer: None, copies: 2, ..Default::default()
   kills and reaps the command at the deadline).
 - **Remembered choices** (#2001): the dialog keeps two-sided (including leaving it to the
   printer), grayscale, collate, page sizing (with its custom percent), Comments & forms and a
-  booklet's binding side across restarts, in the settings file under `print` with the names
-  `doc_print` takes (`names::duplex`, `names::content`, `names::size_mode` and their `parse_*`
-  counterparts are the one vocabulary). The paper is saved by its own setting (#2156).
+  booklet's binding side across restarts, in the settings file under `print` with the names of
+  `names::duplex`, `names::content` and `names::size_mode`, which their `parse_*` counterparts read. The paper is saved by its own setting (#2156).
 - **Each job starts afresh**: copies, pages (the choice, the range, odd/even and reverse), the
   layout with its own options (pages per sheet, order, borders, booklet subset, poster scale,
   overlap and cut marks) and orientation reset to the defaults each time Print opens, in the
@@ -69,7 +66,6 @@ The GUI Print dialog remembers its last selected paper size across application s
 including when Print is cancelled. The preference stores a canonical name such as `A4`;
 unrecognized saved values retain the current selection (US Letter on a fresh app).
 This change does not alter persistence of other print preferences.
-Headless `doc_print` defaults are unchanged.
 
 `spool` delegates discovery, driver options, preferences and submission to
 [`halopdf-system-print`](https://github.com/storytold/craft-libs/tree/main/crates/print).
@@ -86,8 +82,7 @@ are removed on success and failure. Other targets offer the print-ready PDF inst
 
 On Windows, **Printer default** reads the selected driver's current `DEVMODEW` duplex
 setting immediately before submission and carries that binding explicitly into the job
-(#5130). This also applies to `doc_print` with `duplex: "printer"`; its omitted-argument
-default remains `off`. Explicit Off/Long Edge/Short Edge choices, booklet binding and
+(#5130). Explicit Off/Long Edge/Short Edge choices, booklet binding and
 single-sided cut-and-stack bypass this lookup. Drivers without `DM_DUPLEX` retain the
 unspecified setting. Two-sided defaults also stay unspecified when the driver does not
 confirm automatic two-sided support, preserving manual duplex preferences (#5772).
@@ -107,7 +102,7 @@ program HaloPDF can't read and rewrite keeps its old name in the PDF too, so a v
 can't load it either still picks its substitute by that name.
 
 The shared dependency requires Rust 1.95. Transport and native Windows regression tests
-live in craft-libs; local tests retain composition, facade, engine, automation and UI coverage.
+live in craft-libs; local tests cover composition, the engine and the UI.
 The desktop UI discovers printers and submits jobs on workers, so neither operation blocks
 the dialog; the Windows backend starts without a console window. Physical printer output
 still needs hardware validation.
@@ -121,12 +116,9 @@ grayscale.
 
 ## Architectural sheets and scale
 
-The Paper menu and `doc_print` share Letter, Legal, Tabloid, A3/A4/A5/A6 plus
+The Paper menu has Letter, Legal, Tabloid, A3/A4/A5/A6 plus
 ARCH A/B/C/D/E1/E, ANSI C/D/E and ISO A0/A1/A2. ARCH D is 24 × 36 inches;
 ANSI D is 22 × 34 inches. Dimensions follow the [HP DesignJet paper-size table](https://support.hp.com/hr-en/document/bpp01676).
-Automation accepts short names such as `"ARCH D"` (case-insensitive) or the full menu label.
-For example, `doc_print` with `paper: "ARCH D"`, `layout: "actual"`,
-`orientation: "auto"` and `path: "plan.pdf"` writes a print-ready PDF at 100%.
 
 **Match page at 100%** uses the currently viewed document page to choose a standard
 sheet (either orientation, within 0.5 pt for rounded metric dimensions), Actual size

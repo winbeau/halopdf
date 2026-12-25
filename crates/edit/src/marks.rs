@@ -10,13 +10,13 @@ use super::{Dict, Document, EditError, Object, Rgb, added};
 /// Whether a header, footer or text watermark draws `c` from a face of its own rather than the
 /// page font: Thai from the Thai face, CJK from the craft-fonts CJK faces, and the Latin, Greek and
 /// Cyrillic letters WinAnsiEncoding lacks from the bundled Inter face.
-pub(crate) fn from_a_face(c: char) -> bool {
+pub fn from_a_face(c: char) -> bool {
     is_thai(c) || latin_fallback(c) || cjk_fallback(c)
 }
 
 /// The width of `line` at `size`: what [`MarkText`] draws from faces of their own measured with them, the
 /// rest by `page_font`.
-pub(crate) fn line_width(line: &str, size: f64, page_font: impl Fn(&str, f64) -> f64) -> f64 {
+pub fn line_width(line: &str, size: f64, page_font: impl Fn(&str, f64) -> f64) -> f64 {
     fallback_width_with_cjk(line, size, true, true, true, page_font)
 }
 
@@ -31,11 +31,11 @@ fn refusal(e: GlyphError, line: &str) -> String {
     }
 }
 
-/// The Thai, CJK, Greek and Cyrillic of a header, footer or text watermark, drawn from their faces as Add
+/// The Thai, CJK, Greek and Cyrillic of a header, footer, text watermark or redaction label, drawn from their faces as Add
 /// text draws them: Type 3 fonts holding the glyphs the text uses, added to the document once and to each
 /// page the mark goes on, beside the page font that draws the rest.
 #[derive(Default)]
-pub(crate) struct MarkText {
+pub struct MarkText {
     shaped: ShapedFonts,
     /// The fonts, by the resource names the marked pages give them.
     fonts: Dict,
@@ -45,7 +45,11 @@ impl MarkText {
     /// The fonts for the text of `lines` (every line the mark draws, on any page) that has a face of
     /// its own, named so that none of `pages` (of `all`) has the name already. Text this build can't
     /// draw (it has no Thai face, or the faces lack a character) is refused, saying what to do.
-    pub(crate) fn new<'a>(
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Invalid`] with that refusal.
+    pub fn new<'a>(
         doc: &mut Document,
         all: &[halopdf_model::Page],
         pages: &[usize],
@@ -84,7 +88,7 @@ impl MarkText {
     /// Show `line` inside `BT … ET` from `x` on baseline `y` at `size`: its text with a face of its own from
     /// the fonts, the rest in the page font `latin` (selected when `current` is `None`), `width` wide.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn show(
+    pub fn show(
         &self,
         out: &mut Vec<u8>,
         line: &str,
@@ -106,7 +110,11 @@ impl MarkText {
     }
 
     /// Add the fonts to `page`'s own resources.
-    pub(crate) fn add_to(&self, doc: &mut Document, page: &halopdf_model::Page) -> Result<(), EditError> {
+    ///
+    /// # Errors
+    ///
+    /// The page can't be changed.
+    pub fn add_to(&self, doc: &mut Document, page: &halopdf_model::Page) -> Result<(), EditError> {
         if self.fonts.is_empty() {
             return Ok(());
         }

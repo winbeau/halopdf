@@ -674,7 +674,7 @@ fn localized_shortcuts_update_immediately_and_keep_command_ids_and_key_bindings(
 
 /// Searching by the stable command id works in a translated interface: the id is typed into the open palette
 /// and Enter runs the match. The port's palette does not take a typed query yet (the `palette` option only opens it).
-#[ignore = "known gap of the egui-to-craft port: see docs/port-known-gaps.md"]
+#[ignore = "known gap of the egui-to-craft port: see docs/refactor/backlog.md"]
 #[test]
 fn palette_search_by_command_id_runs_the_command_in_a_translated_interface() {
     if crate::support::skip_without_catalogs("palette_search_by_command_id_runs_the_command_in_a_translated_interface") {

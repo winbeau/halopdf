@@ -2085,6 +2085,21 @@ fn the_field_editor_sizes_auto_size_text_as_the_page_does() {
     assert_eq!(screen("huge", 0.5), ((400.0 - 6.0) / 1.15) as f32 * 0.5, "below it at 50%");
 }
 
+/// Chinese typed into narrow comb cells is as large as its page appearance draws it: one character to a cell.
+#[test]
+fn the_field_editor_keeps_a_chinese_character_inside_its_comb_cell() {
+    let bytes = pdf_from_objects(&[
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 5 0 R >> >> >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>",
+        "<< /Type /Page /Parent 2 0 R /Annots [4 0 R] >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (comb) /Ff 16777216 /MaxLen 10 /Rect [50 740 150 770] /P 3 0 R /F 4 >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]);
+    let h = harness_with_bytes("comb.pdf", bytes);
+    assert_eq!(on_screen_fit(&h, "comb", "张三").0, 10.0, "the width of a cell");
+    assert_eq!(on_screen_fit(&h, "comb", "ab").0, 12.0, "as before");
+}
+
 /// The one-page PDF `guide_fixture` attaches as `Guide.pdf`.
 const GUIDE_INNER: &str = "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
                  3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";

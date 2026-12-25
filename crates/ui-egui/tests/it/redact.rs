@@ -894,6 +894,49 @@ fn redacting_an_imported_word_list() {
     assert_eq!(h.state().redact_search.words, "Ada\nprivate\nabsent", "an oversized list changes nothing");
 }
 
+/// The numbers and dates of a Chinese document are marked whole, each kind by its own pattern, and the dialog says which
+/// ways of writing it finds.
+#[test]
+fn chinese_numbers_and_dates_are_marked_by_pattern() {
+    use halopdf_engine::RedactPattern;
+    let text =
+        "姓名：张三，手机：13812345678，座机 0571-88888888\n身份证号：110101199001011237\n签订日期：2026年12月24日，订单号 202612240013812345678";
+    let memo = match halopdf_engine::Session::new().create_from_text("memo", text) {
+        Ok(memo) => memo.to_vec(),
+        Err(e) => {
+            eprintln!("skipping: {e} (set CRAFT_FONTS_DIR)");
+            return;
+        }
+    };
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        {
+            let mut app = crate::support::apps::new_app();
+            app.set_option(&egui::Context::default(), "language", "en").unwrap();
+            app.open_bytes(&egui::Context::default(), "memo.pdf", None, memo.clone()).unwrap();
+            app
+        }
+    });
+    h.run_steps(4);
+    h.execute("redact.search");
+    let mut marked = 0;
+    for (pattern, found, says) in [
+        (RedactPattern::Phone, 2, "Finds Chinese mobile numbers"),
+        (RedactPattern::IdentityCard, 1, "Finds the 18-digit numbers"),
+        (RedactPattern::Date, 1, "Finds 2026年12月24日"),
+    ] {
+        h.state_mut().redact_search.mode = halopdf_ui_egui::RedactSearchMode::Patterns;
+        h.state_mut().redact_search.pattern = pattern;
+        h.run_steps(3);
+        h.get_by_label_contains(says);
+        h.get_by_label_contains("look over the pages yourself");
+        h.get_by_label("Mark all").click();
+        h.run_steps(3);
+        marked += found;
+        assert_eq!((marks(&h), h.state().redact_search.found), (marked, Some(found)), "{pattern:?}");
+    }
+}
+
 #[test]
 fn redaction_search_can_match_case_and_whole_words() {
     let memo = halopdf_engine::Session::new().create_from_text("memo", "Ada ada Adaline\nAda beta betamax").unwrap().to_vec();

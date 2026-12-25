@@ -1,8 +1,11 @@
 //! Search & Redact patterns (Acrobat's Find Text ▸ Patterns): phone numbers, email addresses,
-//! credit card numbers, US Social Security numbers, dates and IBANs. Each matcher works on a page's
-//! text as characters and returns character ranges; callers map them to glyphs and areas.
+//! credit card numbers, US Social Security numbers, Chinese identity numbers, dates and IBANs. Each matcher
+//! works on a page's text as characters and returns character ranges; callers map them to glyphs and areas.
 
+use std::borrow::Cow;
 use std::ops::Range;
+
+mod china;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pattern {
@@ -10,11 +13,14 @@ pub enum Pattern {
     Email,
     CreditCard,
     Ssn,
+    /// The identity numbers of Chinese residents.
+    IdentityCard,
     Date,
     Iban,
 }
 
-pub const PATTERNS: [Pattern; 6] = [Pattern::Phone, Pattern::Email, Pattern::CreditCard, Pattern::Ssn, Pattern::Date, Pattern::Iban];
+pub const PATTERNS: [Pattern; 7] =
+    [Pattern::Phone, Pattern::Email, Pattern::CreditCard, Pattern::Ssn, Pattern::IdentityCard, Pattern::Date, Pattern::Iban];
 
 impl Pattern {
     pub fn label(self) -> &'static str {
@@ -23,6 +29,7 @@ impl Pattern {
             Pattern::Email => "Email Addresses",
             Pattern::CreditCard => "Credit Cards",
             Pattern::Ssn => "Social Security Numbers",
+            Pattern::IdentityCard => "Chinese ID Card Numbers",
             Pattern::Date => "Dates",
             Pattern::Iban => "IBAN Numbers",
         }
@@ -34,6 +41,7 @@ impl Pattern {
             Pattern::Email => "email",
             Pattern::CreditCard => "credit-card",
             Pattern::Ssn => "ssn",
+            Pattern::IdentityCard => "identity-card",
             Pattern::Date => "date",
             Pattern::Iban => "iban",
         }
@@ -48,8 +56,9 @@ fn digit(c: Option<&char>) -> bool {
     c.is_some_and(char::is_ascii_digit)
 }
 
+/// A letter or digit that a number beside it belongs to. Not one of a script without spaces: "电话010-12345678".
 fn word(c: Option<&char>) -> bool {
-    c.is_some_and(|c| c.is_alphanumeric())
+    c.is_some_and(|c| address_char(*c))
 }
 
 /// Digits and the separators allowed between them, from `start`: (end, digit count).
@@ -131,11 +140,12 @@ fn labelled(s: &[char], i: usize) -> bool {
     while end - j < 12 && before(j).is_some_and(char::is_alphabetic) {
         j -= 1;
     }
-    if end == i || before(j).is_some_and(char::is_alphanumeric) {
-        return false;
-    }
     let label: String = s.get(j..end).unwrap_or_default().iter().flat_map(|c| c.to_lowercase()).collect();
-    PHONE_LABELS.contains(&label.as_str())
+    // Chinese runs on without spaces, before the label and after it.
+    if china::phone_label(&label) {
+        return true;
+    }
+    end < i && !before(j).is_some_and(char::is_alphanumeric) && PHONE_LABELS.contains(&label.as_str())
 }
 
 fn phone(s: &[char], i: usize) -> Option<usize> {
@@ -155,6 +165,10 @@ fn phone(s: &[char], i: usize) -> Option<usize> {
     let first = if plus { i + 1 } else { i };
     let (end, n) = digit_run(s, first, &RUN_SEPS, 28);
     let run = s.get(first..end)?;
+    // A bracket around the whole number is not part of it.
+    if s[i] == '(' && !run.contains(&')') {
+        return None;
+    }
     let seps = run.iter().filter(|c| !c.is_ascii_digit()).count();
     // Grouped by at least one separator, or labelled ("cell. 3451234567", #3205), so plain
     // numbers never match; nor does the head of a run too long to be a phone number.
@@ -365,17 +379,24 @@ fn date(s: &[char], i: usize) -> Option<usize> {
         return None;
     }
     let spaces = |k: usize| s[k.min(s.len())..].iter().take_while(|c| **c == ' ').count();
+    if let Some(n) = china::date(s, i) {
+        return Some(n);
+    }
     // Numeric: m/d/yy(yy), m-d-yyyy, d.m.yyyy, yyyy-mm-dd.
     if let Some(a) = number(s, i, 1, 4) {
         let sep = s.get(i + a).copied();
+        // A line may end after a separator of a date that starts with its year.
+        let past = |k: usize| k + 1 + usize::from(a == 4 && s.get(k + 1) == Some(&' '));
         if matches!(sep, Some('-'..='/'))
-            && let Some(b) = number(s, i + a + 1, 1, 2)
-            && s.get(i + a + 1 + b).copied() == sep
-            && let Some(c) = number(s, i + a + b + 2, if a == 4 { 1 } else { 2 }, if a == 4 { 2 } else { 4 })
+            && let second = past(i + a)
+            && let Some(b) = number(s, second, 1, 2)
+            && s.get(second + b).copied() == sep
+            && let third = past(second + b)
+            && let Some(c) = number(s, third, if a == 4 { 1 } else { 2 }, if a == 4 { 2 } else { 4 })
             && (a <= 2 || a == 4)
-            && !digit(s.get(i + a + b + 2 + c))
+            && !digit(s.get(third + c))
         {
-            return Some(a + b + c + 2);
+            return Some(third + c - i);
         }
         // "5 January 2024", "5 Ekim 2024", "5. Oktober 2024".
         let day = i + a + usize::from(s.get(i + a) == Some(&'.'));
@@ -420,7 +441,7 @@ fn iban(s: &[char], i: usize) -> Option<usize> {
         return None;
     }
     // Not the tail of a longer alphanumeric run.
-    if s.get(i.wrapping_sub(1)).is_some_and(|c| c.is_alphanumeric()) {
+    if word(s.get(i.wrapping_sub(1))) {
         return None;
     }
     let country: String = s.iter().skip(i).take(2).map(char::to_ascii_uppercase).collect();
@@ -443,7 +464,7 @@ fn iban(s: &[char], i: usize) -> Option<usize> {
     }
     // Reject an IBAN glued directly to trailing alphanumerics ("...00ABC").
     // A space-separated suffix ("...00 123") is not part of the IBAN.
-    if s.get(j).is_some_and(|c| c.is_alphanumeric()) {
+    if word(s.get(j)) {
         return None;
     }
     iban_check(&digits).then_some(j - i)
@@ -571,16 +592,33 @@ fn iban_length(country: &str) -> Option<usize> {
     IBAN_LENGTHS.iter().find(|(code, _)| *code == country).map(|&(_, len)| len)
 }
 
+/// The ASCII character a full-width digit, letter or sign stands for: "１３８" is the number 138.
+fn half_width(c: char) -> char {
+    match c {
+        '\u{3000}' => ' ',
+        '\u{ff01}'..='\u{ff5e}' => char::from_u32(u32::from(c) - 0xfee0).unwrap_or(c),
+        _ => c,
+    }
+}
+
 /// Character ranges of `text` matching `pattern`.
 pub fn find(pattern: Pattern, text: &[char]) -> Vec<Range<usize>> {
     let f: fn(&[char], usize) -> Option<usize> = match pattern {
-        Pattern::Phone => phone,
+        Pattern::Phone => |s, i| china::phone(s, i).or_else(|| phone(s, i)),
         Pattern::Email => email,
         Pattern::CreditCard => credit_card,
         Pattern::Ssn => ssn,
+        Pattern::IdentityCard => china::identity,
         Pattern::Date => date,
         Pattern::Iban => iban,
     };
+    // Numbers are read as if written in half width. An address isn't: full-width text around it is not part of it.
+    let text = match pattern {
+        Pattern::Email => Cow::Borrowed(text),
+        _ if text.iter().all(|c| half_width(*c) == *c) => Cow::Borrowed(text),
+        _ => Cow::Owned(text.iter().map(|c| half_width(*c)).collect()),
+    };
+    let text: &[char] = &text;
     let mut out = Vec::new();
     let mut i = 0;
     while i < text.len() {

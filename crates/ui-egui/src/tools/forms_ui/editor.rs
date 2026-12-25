@@ -103,8 +103,11 @@ impl FieldLayout {
         }
         let row_height = galley.pos_from_cursor(CCursor::new(0)).height().max(1.0);
 
-        let cell = (f.is_comb()).then_some(f.max_len).flatten().filter(|n| *n > 0).map(|n| inner_w / n as f32);
-        let mut origin = upright.min + vec2(3.0, 1.0);
+        // The cells divide the whole box, as the page's lines between them do.
+        let cell = (f.is_comb()).then_some(f.max_len).flatten().filter(|n| *n > 0).map(|n| upright.width() / n as f32);
+        // Several lines hang from the top; one is in the middle.
+        let top = if multiline { upright.min.y + 1.0 } else { upright.center().y - row_height / 2.0 };
+        let mut origin = pos2(upright.min.x + if cell.is_some() { 0.0 } else { 3.0 * geo.zoom }, top);
         if cell.is_none() {
             let width = galley.rect.width();
             let caret_at = galley.pos_from_cursor(CCursor::new(caret.min(count)));
@@ -184,6 +187,11 @@ impl FieldLayout {
             self.frame.paint_galley(painter, pos2(x, self.origin.y), glyph, Color32::BLACK);
         }
     }
+}
+
+/// Paint `text` in a field that is not being typed in, laid out as its editor lays it out.
+pub(super) fn paint_text(painter: &egui::Painter, f: &FormField, w: &FormWidget, frame: TextFrame, zoom: f32, text: &str) {
+    FieldLayout::build(painter.ctx(), f, w, Geometry { frame, zoom }, text, 0).paint(painter);
 }
 
 /// A focused field's draft as the framework's text editor sees it.

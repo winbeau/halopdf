@@ -8,7 +8,8 @@
 //! - an icon, image or font names Adobe as author or source, or an `adobe_data` entry is not on
 //!   the closed list approved in clean-room.md;
 //! - a `[[bundled]]` crate version is not the one in Cargo.lock;
-//! - `ATTRIBUTION.md` is out of date (`--write` regenerates it).
+//! - `ATTRIBUTION.md` is out of date (`--write` regenerates it);
+//! - a link to a document, or a document named in a comment, leads nowhere ([`crate::doc_links`]).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -163,7 +164,9 @@ pub fn run(args: &[String]) -> Result<()> {
         std::fs::write(root.join("ATTRIBUTION.md"), &markdown)?;
         println!("assets: wrote ATTRIBUTION.md");
     }
-    let mut problems = check(&root, &manifest, &repo_files(&root)?, &cargo_lock_versions(&root)?);
+    let files = repo_files(&root)?;
+    let mut problems = check(&root, &manifest, &files, &cargo_lock_versions(&root)?);
+    problems.extend(crate::doc_links::check(&root, &files));
     match std::fs::read_to_string(root.join("ATTRIBUTION.md")) {
         Ok(existing) if existing == markdown => {}
         _ => problems.push("ATTRIBUTION.md is out of date: run `cargo xtask assets --write`".into()),
@@ -180,7 +183,7 @@ pub fn run(args: &[String]) -> Result<()> {
         for p in &problems {
             eprintln!("  ✗ {p}");
         }
-        bail!("{} asset policy violation(s); see AGENTS.md §1", problems.len())
+        bail!("{} problem(s) with assets, their attribution or links to documents", problems.len())
     }
 }
 

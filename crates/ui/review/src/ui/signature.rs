@@ -429,6 +429,9 @@ pub type ReadImage = std::sync::Arc<dyn Fn(&[u8]) -> Option<SignatureImage> + Se
 /// What the host shows above the pad on the Image tab.
 pub type ImageControls = Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft) + Send>;
 
+/// Why typed text can't be the signature, `None` when it can: a character the host has no font for.
+pub type RefuseText = Box<dyn Fn(&str) -> Option<String> + Send>;
+
 /// The Image tab's import, supplied by the host in place of the pad's own: what it reads, and what it shows above the pad
 /// about the picture last read.
 pub struct ImageImport {
@@ -453,6 +456,7 @@ pub struct SignaturePadDialog {
     draft: SignatureDraft,
     scan: Option<ScanTab>,
     import: Option<ImageImport>,
+    refuse: Option<RefuseText>,
     open: bool,
     /// The Browse… pick waiting for its answer.
     pick: Option<PickId>,
@@ -475,7 +479,20 @@ pub struct SignaturePadResult {
 impl SignaturePadDialog {
     /// A pad that starts from `draft`.
     pub fn new(draft: SignatureDraft) -> Self {
-        Self { draft, scan: None, import: None, open: true, pick: None, decoding: None, error: None }
+        Self { draft, scan: None, import: None, refuse: None, open: true, pick: None, decoding: None, error: None }
+    }
+
+    /// Asks `refuse` about the text on the Type tab: what it answers stands under the field, and Apply waits for other text.
+    #[must_use]
+    pub fn refuse(mut self, refuse: impl Fn(&str) -> Option<String> + Send + 'static) -> Self {
+        self.refuse = Some(Box::new(refuse));
+        self
+    }
+
+    /// Why the text on the Type tab can't be the signature.
+    fn refused(&self) -> Option<String> {
+        let refuse = self.refuse.as_ref().filter(|_| self.draft.tab == SignatureTab::Type)?;
+        refuse(self.draft.text.trim())
     }
 
     /// Reads the Image tab's pictures with `import`.
@@ -585,7 +602,8 @@ impl StackDialog for SignaturePadDialog {
         }
         let what = if self.draft.initials { words.initials.as_str() } else { words.signature.as_str() };
         let title = if self.draft.editing { words.change.fill(&[("what", what)]) } else { words.create.fill(&[("what", what)]) };
-        let ready = self.draft.ready();
+        let refused = self.refused();
+        let ready = self.draft.ready() && refused.is_none();
         // Why Apply is off.
         let missing = match self.draft.tab {
             SignatureTab::Type => &words.no_text,
@@ -593,7 +611,9 @@ impl StackDialog for SignaturePadDialog {
             SignatureTab::Image | SignatureTab::Scan => &words.no_image,
         };
         let buttons = vec![
-            FooterButton::new(words.apply.clone(), DialogRole::Accept).enabled(ready).disabled_reason(missing.clone()),
+            FooterButton::new(words.apply.clone(), DialogRole::Accept)
+                .enabled(ready)
+                .disabled_reason(refused.clone().map_or_else(|| missing.clone(), Into::into)),
             FooterButton::new(words.cancel.clone(), DialogRole::Cancel),
         ];
         let mut browse = false;
@@ -621,6 +641,9 @@ impl StackDialog for SignaturePadDialog {
                             .limit(MAX_SIGNATURE_CHARS)
                             .sizing(Sizing::FillWidth)
                             .show(ui);
+                        if let Some(why) = &refused {
+                            Notice::new(Tone::Bad, why.clone()).layout(NoticeLayout::Inline).show(ui);
+                        }
                         DrawPad::typed(draft.text.clone(), &draft.text).show(ui);
                     }
                     SignatureTab::Draw => {
@@ -669,7 +692,7 @@ impl StackDialog for SignaturePadDialog {
                 });
             });
             // The line keeps its place, so the buttons do not move as the signature becomes ready.
-            let told = if ready { "\u{a0}".into() } else { missing.clone() };
+            let told = if ready || refused.is_some() { "\u{a0}".into() } else { missing.clone() };
             Text::new(told).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
         });
         if browse && let Some(host) = &host {
@@ -684,7 +707,7 @@ impl StackDialog for SignaturePadDialog {
         let output = shown.output;
         match output.picked {
             Some(0) => {
-                let saved = self.draft.saved()?;
+                let saved = self.draft.saved().filter(|_| ready)?;
                 self.forget_pick(host.as_deref());
                 Some(DialogResult::Ok(SignaturePadResult { signature: saved, initials: self.draft.initials }))
             }
@@ -697,7 +720,7 @@ impl StackDialog for SignaturePadDialog {
     }
 
     fn confirm(&mut self, _: &egui::Context) -> Option<Self::Result> {
-        self.draft.saved().map(|signature| SignaturePadResult { signature, initials: self.draft.initials })
+        self.draft.saved().filter(|_| self.refused().is_none()).map(|signature| SignaturePadResult { signature, initials: self.draft.initials })
     }
 
     fn cancelled(&mut self, _: &egui::Context) {

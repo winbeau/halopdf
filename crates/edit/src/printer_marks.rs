@@ -8,9 +8,9 @@
 //! four-ink alternate. The colour bars are process inks and stay DeviceCMYK.
 
 use halopdf_cos::{Dict, Document, Object};
-use halopdf_fonts::{literal, win_ansi};
+use halopdf_fonts::{helvetica_width, literal, win_ansi};
 
-use crate::marks::{MarkKind, n};
+use crate::marks::{MarkKind, MarkText, from_a_face, n};
 use crate::place::{END, add_resources, begin, check, page_list, place};
 use crate::{EditError, remove_marks};
 
@@ -99,8 +99,30 @@ impl PrinterMarks {
         r
     }
 
+    /// The page information line of `page` of `count` (1-based): the label, the page and the date.
+    fn info(&self, page: usize, count: usize) -> String {
+        let mut info = String::new();
+        if !self.label.trim().is_empty() {
+            info.push_str(self.label.trim());
+            info.push_str("  ");
+        }
+        info.push_str(&format!("{page} of {count}"));
+        if !self.date.trim().is_empty() {
+            info.push_str("  ");
+            info.push_str(self.date.trim());
+        }
+        // A file's name may have characters without a glyph anywhere: marks for the printer do without them.
+        info.chars().filter(|c| halopdf_fonts::win_ansi_encodable(*c) || from_a_face(*c)).collect()
+    }
+
+    /// Where the page information line starts beside the trim box `trim`.
+    fn info_at([x0, y0, ..]: [f64; 4]) -> [f64; 2] {
+        [x0 + LENGTH + GAP + 12.0, y0 - GAP - BAR]
+    }
+
     /// The marks' content for a page whose trim box is `trim` and bleed box `bleed` (user
-    /// space), `page` of `count` (1-based).
+    /// space), `page` of `count` (1-based). An information line with characters the standard fonts lack is not in it: it
+    /// needs fonts of its own.
     pub fn content(&self, trim: [f64; 4], bleed: [f64; 4], page: usize, count: usize) -> String {
         let w = self.line_weight.clamp(*Self::WEIGHTS.start(), *Self::WEIGHTS.end());
         // Registration colour: every plate.
@@ -190,19 +212,10 @@ impl PrinterMarks {
             }
             c.push_str(&format!("/{REGISTRATION} cs 1 scn\n"));
         }
-        if self.page_info {
-            let mut info = String::new();
-            if !self.label.trim().is_empty() {
-                info.push_str(self.label.trim());
-                info.push_str("  ");
-            }
-            info.push_str(&format!("{page} of {count}"));
-            if !self.date.trim().is_empty() {
-                info.push_str("  ");
-                info.push_str(self.date.trim());
-            }
-            let info: String = info.chars().filter(|ch| halopdf_fonts::win_ansi_encodable(*ch)).collect();
-            c.push_str(&format!("BT /PCHelv {} Tf 1 0 0 1 {} {} Tm ", n(INFO_SIZE), n(x0 + LENGTH + GAP + 12.0), n(y0 - GAP - BAR)));
+        let info = self.info(page, count);
+        if self.page_info && !info.chars().any(from_a_face) {
+            let [x, y] = Self::info_at(trim);
+            c.push_str(&format!("BT /PCHelv {} Tf 1 0 0 1 {} {} Tm ", n(INFO_SIZE), n(x), n(y)));
             c.push_str(&ascii_literal(&literal(&win_ansi(&info))));
             c.push_str(" Tj ET\n");
         }
@@ -255,6 +268,8 @@ pub fn add_printer_marks(doc: &mut Document, pages: &[usize], marks: &PrinterMar
         remove_marks(doc, pages, MarkKind::PrinterMarks)?;
     }
     let count = all.len();
+    let infos: Vec<String> = pages.iter().map(|i| marks.info(i + 1, count)).collect();
+    let text = MarkText::new(doc, &all, pages, infos.iter().map(String::as_str).filter(|_| marks.page_info))?;
     let mut widened = Vec::new();
     for &i in pages {
         let [media, crop, bleed, trim, art] = halopdf_organize_boxes(doc, i)?;
@@ -308,8 +323,20 @@ pub fn add_printer_marks(doc: &mut Document, pages: &[usize], marks: &PrinterMar
         }
         let page = page_list(doc)[i].clone();
         let content = marks.content(trim, bleed, i + 1, count);
-        let body = format!("{}{}{}", begin(MarkKind::PrinterMarks, "PrinterMarks", [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), content, END);
-        add_resources(doc, &page, None, Some(body.as_bytes()))?;
+        let mut body = format!("{}{}", begin(MarkKind::PrinterMarks, "PrinterMarks", [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), content).into_bytes();
+        let info = marks.info(i + 1, count);
+        let shaped = marks.page_info && info.chars().any(from_a_face);
+        if shaped {
+            let [x, y] = PrinterMarks::info_at(trim);
+            body.extend(format!("BT /PCHelv {} Tf ", n(INFO_SIZE)).bytes());
+            text.show(&mut body, &info, x, y, INFO_SIZE, "PCHelv", |s| helvetica_width(s, INFO_SIZE), &mut None);
+            body.extend_from_slice(b"ET\n");
+        }
+        body.extend_from_slice(END.as_bytes());
+        add_resources(doc, &page, None, Some(&body))?;
+        if shaped {
+            text.add_to(doc, &page_list(doc)[i])?;
+        }
         let page = page_list(doc)[i].clone();
         // add_resources gave the page resources of its own.
         let mut res = page.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
@@ -318,7 +345,7 @@ pub fn add_printer_marks(doc: &mut Document, pages: &[usize], marks: &PrinterMar
         res.set(b"ColorSpace".to_vec(), Object::Dict(spaces));
         doc.update_dict(page.obj, |d| d.set(b"Resources".to_vec(), Object::Dict(res)))?;
         let page = page_list(doc)[i].clone();
-        place(doc, &page, MarkKind::PrinterMarks, body.into_bytes(), false)?;
+        place(doc, &page, MarkKind::PrinterMarks, body, false)?;
     }
     Ok(widened)
 }

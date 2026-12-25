@@ -181,7 +181,7 @@ fn a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first() {
     if crate::support::skip_without_glyphs(
         "a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first",
         "en",
-        "日曜日月曜日火曜日水曜日木曜日金曜日土曜日",
+        "सोमवारमंगलवारबुधवारगुरुवारशुक्रवारशनिवाररविवार",
     ) {
         return;
     }
@@ -192,9 +192,9 @@ fn a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first() {
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, PDF.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
-            // Japanese weekday names: Fill & Sign text can't hold them yet.
+            // Hindi weekday names: the interface shows them, and no font that writes into a PDF has them.
             app.set_option(&egui::Context::default(), "date-format", "dddd").unwrap();
-            app.set_option(&egui::Context::default(), "date-language", "ja").unwrap();
+            app.set_option(&egui::Context::default(), "date-language", "hi").unwrap();
             app.open_preferences_at("fill");
             app
         }

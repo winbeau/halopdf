@@ -189,7 +189,7 @@
 	The image has been copied as a {ext} file	图片已复制为 {ext} 文件
 	the image is empty	图片为空
 	The page has changed; select the image again	页面已更改；请重新选择图片
-	The signature font can't draw “{c}” ({code}). Type it in Latin, Cyrillic or Greek letters, or use Draw or Image.	签名字体无法显示“{c}”（{code}）。请使用拉丁、西里尔或希腊字母输入，或改用“绘制”或“图片”。
+	The signature fonts can't draw “{c}” ({code}). Type it another way, or use Draw or Image.	签名字体写不出“{c}”（{code}）。请换一种写法，或改用“绘制”或“图片”。
 	This comment's appearance can't be changed yet.	此批注的外观尚无法更改。
 	This document has no comments to flatten	本文档没有可拼合的批注
 	This is a picture of a signature, not a digital signature: only the mark on the page goes. The original file is kept as it is.	这是签名的图片，不是数字签名：只会移除页面上的标记。原始文件保持不变。
@@ -211,7 +211,7 @@
 	Images	图片
 	Number pages	页码
 	Connected lines	折线
-	Reverse	逆序
+	Reverse	倒序
 	From PowerPoint	从 PPT
 font	Size	字号
 	CONFIDENTIAL	机密
@@ -306,7 +306,7 @@ font	Size	字号
 	the scale must be more than 0%	缩放比例必须大于 0%
 	page {a} has more content than can be printed	第 {a} 页内容太多，无法打印
 	there are no bookmarks to add	没有可添加的书签
-	reversing needs at least two pages	至少要有两页才能逆序
+	reversing needs at least two pages	至少要有两页才能倒序
 	the attachment needs a file name	附件需要文件名
 	a custom property needs a name	自定义属性需要名称
 	this document has no tagged headings to make bookmarks from	文档没有带标记的标题，无法据此生成书签
@@ -432,6 +432,11 @@ font	Size	字号
 	"{a}" can't be shown by the {b} fallback	备用字体 {b} 显示不了“{a}”
 	"{a}" can't be shown	无法显示“{a}”
 	the bundled Inter face can't draw "{a}"	内置的 Inter 字体显示不了“{a}”
+	HaloPDF's fonts can't draw "{a}" (U+{b}) in the text (line {c}); remove it or write it another way	文字第 {c} 行的“{a}”（U+{b}）哪种字体里都没有。请删掉它，或换一种写法
+	HaloPDF's fonts can't draw "{a}" (U+{b}) in {c}; write it another way	{c}里的“{a}”（U+{b}）哪种字体里都没有。请换一种写法
+	the overlay text of a redaction mark on page {a}	第 {a} 页涂黑标记的覆盖文字
+	"{a}" can't be written into the PDF yet: no font Fill & Sign writes with has {b}; pick a numeric format such as dd.mm.yyyy	“{a}”写不进 PDF：哪种字体里都没有 {b}。请改用 yyyy-mm-dd 这样的数字格式
+	{chars} can't be written into the PDF yet: no font here has them. Pick a numeric format such as dd.mm.yyyy.	{chars} 写不进 PDF：哪种字体里都没有。请改用 yyyy-mm-dd 这样的数字格式。
 	the selected font resource {a} cannot show {b}	选中的字体 {a} 显示不了 {b}
 	the selected font {a} cannot show {b}	选中的字体 {a} 显示不了 {b}
 	the {a} face can't show {b}	字体 {a} 显示不了 {b}
@@ -868,6 +873,16 @@ ribbon tab	Review	审阅
 	{who} in this document tried to open an address HaloPDF won't open: {e}. Only web (http, https) and email (mailto) links open from documents.	这份文档里的{who}想打开一个 HaloPDF 不会打开的地址：{e}。文档里只有网页（http、https）和电子邮件（mailto）链接可以打开。
 
 # Redaction: blacking out, not the ciphertext the shared words say.
+	Chinese ID Card Numbers	身份证号
+	IBAN Numbers	国际银行账号（IBAN）
+	Finds Chinese mobile numbers (with or without +86, spaces or hyphens), landline numbers with their area code, 400 numbers, and international and North American numbers in groups.	能找到：手机号（连写或用空格、短横线分开，可带 +86）、带区号的固定电话、400 电话，以及分组书写的国际和北美号码。
+	Finds addresses such as name@example.com.	能找到：name@example.com 这样的地址。
+	Finds card numbers of 13 to 19 digits whose check digit is right, with or without spaces or hyphens.	能找到：13 到 19 位、校验位正确的卡号，连写或用空格、短横线分开都可以。
+	Finds US numbers written 123-45-6789 or 123 45 6789.	能找到：写成 123-45-6789 或 123 45 6789 的美国号码。中国的身份证号请选“身份证号”。
+	Finds the 18-digit numbers whose check digit is right, the last of which may be X, and the old 15-digit ones with a real date of birth.	能找到：校验位正确的 18 位号码（末位可以是 X），以及出生日期合理的 15 位老号码。
+	Finds 2026年12月24日, 2026年12月, 12月24日 and the same in Chinese numerals, 2026-12-24, 2026.12.24, 12/24/2026, and dates with English, German, French, Italian or Turkish month names.	能找到：2026年12月24日、2026年12月、12月24日（数字用汉字写也可以）、2026-12-24、2026.12.24、12/24/2026，以及用英、德、法、意、土耳其文月份名写的日期。
+	Finds bank account numbers that start with a country code, such as DE89 3704 0044 0532 0130 00, whose check digits are right.	能找到：以国家代码开头、校验位正确的银行账号，例如 DE89 3704 0044 0532 0130 00。
+	Other ways of writing them are missed, and other numbers may be marked: look over the pages yourself before applying.	别的写法找不到，看着像的数字也可能被标上。应用之前，请自己再看一遍。
 	A signature that is part of a page's content, like a scanned page, is not a field or an annotation, so it can't be removed on its own, and HaloPDF doesn't erase parts of a page to hide it. To take it out, redact that area (Redact), or delete the picture with Edit PDF when the signature is an image of its own.	属于页面内容一部分的签名（例如扫描页面上的签名）既不是字段也不是批注，因此无法单独移除，HaloPDF 也不会为隐藏它而擦除页面的某些部分。要去掉它，请对该区域进行涂黑处理（涂黑），如果签名是一张独立的图片，也可以用“编辑 PDF”删除该图片。
 	Add redaction mark	添加涂黑标记
 	Applied 1 redaction mark. Save to remove the content from the file.	已应用 1 个涂黑标记。保存以从文件中删除内容。
@@ -1396,7 +1411,7 @@ printed in	Colour	彩色
 	Even and Odd Pages	奇数页和偶数页
 	Pages from	从
 	of {count}	共 {count} 页
-	Reverse pages	逆序打印
+	Reverse pages	页面倒序
 	A booklet chooses the sides itself: see Scale & Layout.	小册子自己决定印哪几面，见“缩放与版面”。
 	A selected area prints on a sheet of its own.	选定的区域单独印在一张纸上。
 	Select pages in the Pages pane first, then open Print.	先在“页面”窗格里选中几页，再打开“打印”。
