@@ -46,11 +46,7 @@ fn asking(h: &App) -> bool {
 /// The button of the question that has the keyboard.
 fn chosen(h: &App) -> Option<String> {
     let question = h.get_by_role(Role::AlertDialog);
-    let name = question
-        .query_all_by_role(Role::Button)
-        .find(|button| button.accesskit_node().is_focused())
-        .and_then(|button| button.accesskit_node().label());
-    name
+    question.query_all_by_role(Role::Button).find(|button| button.accesskit_node().is_focused()).and_then(|button| button.accesskit_node().label())
 }
 
 /// What the answer did: whether the document closed, and whether its file was written.
