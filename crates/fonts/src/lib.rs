@@ -16,6 +16,7 @@ pub mod embedding;
 pub mod fallback;
 pub mod installed;
 mod likeness;
+pub mod linebreak;
 pub mod pdf;
 pub mod plan;
 mod script;
