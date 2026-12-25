@@ -7,13 +7,12 @@
 //! | Platform, desktop, backend | Default | With "Use system title bar" |
 //! |---|---|---|
 //! | macOS | `Inset` | `Native` |
-//! | Windows | `Integrated(Windows)` | `Native` |
+//! | Windows | `Native` | `Native` |
 //! | GNOME, Wayland or XWayland | `Integrated(Adwaita)`, `button-layout` order | `Native` |
 //! | KDE, Wayland or X11 | `Integrated(Breeze)`, KWin's order | `Native` |
 //! | COSMIC, Xfce, Cinnamon, MATE, other floating desktops | `Integrated(Generic)`, or Adwaita or Breeze when the GTK theme is one of those | `Native` |
 //! | Tiling compositors and window managers | `Native` | `Native` |
 //! | Wayland without server-side decorations, not GNOME | `Integrated(Generic)` | `Native` |
-//! | Web | `Native` (no frame code runs) | `Native` |
 //!
 //! A tool window (a palette, a native dock window) draws its own title row whatever the main window has
 //! ([`tool_frame`]): `Inset` with the traffic lights hidden on macOS, `Integrated` without caption buttons elsewhere.
@@ -29,7 +28,7 @@
 pub use crate::desktop::{Backend, Desktop, DesktopKind};
 pub use crate::layout::LayoutWatch;
 use crate::{Layout, Prefix, layout};
-pub use halopdf_host::target::{Os, Runtime, WindowKind};
+pub use halopdf_host::target::{Os, WindowKind};
 
 /// Whether KDE, COSMIC, Xfce, Cinnamon, MATE and X11 window managers, which draw their own frame,
 /// get the app's bar by default. Set to `false` for [`Frame::Native`] on those desktops instead;
@@ -137,22 +136,21 @@ pub struct Decision {
     /// system's, `None` when the platform and setting decided.
     pub overridden: Option<bool>,
     /// The desktop the decision was made for, so an app can hide the "Use system title bar" row
-    /// where it changes nothing (tiling compositors, web) without probing again.
+    /// where it changes nothing (Windows, tiling compositors) without probing again.
     pub desktop: Desktop,
 }
 
 /// The decision for a window of `kind`, pure. `env` is the value of `<PREFIX>_TITLEBAR` (`app`, `system`
 /// or `desktop`); it wins over `pref`. Caption layouts are each family's default; [`decide_for`] fills in
-/// the desktop's own. A browser draws no frame code ([`Frame::Native`]). A tool window's frame is
+/// the desktop's own. A tool window's frame is
 /// [`tool_frame`], whatever `pref` and `env` say.
-pub fn decide(os: Os, runtime: Runtime, backend: Backend, desktop: &Desktop, kind: WindowKind, pref: TitleBarPref, env: Option<&str>) -> Decision {
-    decide_with(&Inputs { os, runtime, backend, desktop, kind, pref, env, caption_style: None, caption_layout: None }, &layout::default_layout)
+pub fn decide(os: Os, backend: Backend, desktop: &Desktop, kind: WindowKind, pref: TitleBarPref, env: Option<&str>) -> Decision {
+    decide_with(&Inputs { os, backend, desktop, kind, pref, env, caption_style: None, caption_layout: None }, &layout::default_layout)
 }
 
 /// What a decision reads.
 struct Inputs<'a> {
     os: Os,
-    runtime: Runtime,
     backend: Backend,
     desktop: &'a Desktop,
     kind: WindowKind,
@@ -167,20 +165,17 @@ struct Inputs<'a> {
 /// `layout` supplies the caption layout for a desktop kind; it is called only when the frame comes
 /// out integrated.
 fn decide_with(inputs: &Inputs<'_>, layout: &dyn Fn(DesktopKind) -> Layout) -> Decision {
-    let Inputs { os, runtime, backend, desktop, kind, pref, env, caption_style, caption_layout } = *inputs;
+    let Inputs { os, backend, desktop, kind, pref, env, caption_style, caption_layout } = *inputs;
     let overridden = crate::parse_override(env);
     if kind == WindowKind::Tool {
-        return Decision { frame: tool_frame(os, runtime), overridden, desktop: desktop.clone() };
+        return Decision { frame: tool_frame(os), overridden, desktop: desktop.clone() };
     }
     let integrated = match (overridden, pref) {
         (Some(app), _) => app,
         (None, pref) => pref == TitleBarPref::Integrated,
     };
-    let mut frame = if integrated && runtime == Runtime::Native {
-        integrated_frame(os, backend, desktop, overridden.is_some(), INTEGRATED_ON_SSD_DESKTOPS, layout)
-    } else {
-        Frame::Native
-    };
+    let mut frame =
+        if integrated { integrated_frame(os, backend, desktop, overridden.is_some(), INTEGRATED_ON_SSD_DESKTOPS, layout) } else { Frame::Native };
     // The overrides pick the look and order of the app's own caption buttons; an unknown family and a layout with no
     // usable button leave what the platform decided.
     if let Frame::Integrated(captions) = &mut frame {
@@ -197,12 +192,11 @@ fn decide_with(inputs: &Inputs<'_>, layout: &dyn Fn(DesktopKind) -> Layout) -> D
 /// The frame of a tool window on `os`: its own title row replaces the OS title bar, whatever frame the main window
 /// has. macOS keeps the OS frame with the title bar hidden (`Inset`; a tool window shows no traffic lights), so AppKit
 /// still resizes it from its edges and draws its rounded corners and shadow; elsewhere decorations are off, with no
-/// caption buttons. A browser draws no frame code.
-pub fn tool_frame(os: Os, runtime: Runtime) -> Frame {
-    match (runtime, os) {
-        (Runtime::Web, _) => Frame::Native,
-        (_, Os::Mac) => Frame::Inset(MacInset::default()),
-        (_, Os::Windows) => Frame::Integrated(Captions { family: CaptionFamily::Windows, layout: Layout { left: Vec::new(), right: Vec::new() } }),
+/// caption buttons.
+pub fn tool_frame(os: Os) -> Frame {
+    match os {
+        Os::Mac => Frame::Inset(MacInset::default()),
+        Os::Windows => Frame::Integrated(Captions { family: CaptionFamily::Windows, layout: Layout { left: Vec::new(), right: Vec::new() } }),
         _ => Frame::Integrated(Captions { family: CaptionFamily::Generic, layout: Layout { left: Vec::new(), right: Vec::new() } }),
     }
 }
@@ -224,6 +218,9 @@ fn integrated_frame(
     };
     match os {
         Os::Mac => Frame::Inset(MacInset::default()),
+        // The system draws the title bar: snap layouts, the system menu and the resize borders are its own. Only the
+        // override asks for the app's bar here.
+        Os::Windows if !forced => Frame::Native,
         Os::Windows => captions(CaptionFamily::Windows),
         // Linux and every other system.
         _ => {
@@ -254,7 +251,6 @@ pub fn decide_for(prefix: Prefix, backend: Backend, pref: TitleBarPref) -> Decis
 /// [`decide_for`] for a window of `kind`.
 pub fn decide_for_kind(prefix: Prefix, backend: Backend, kind: WindowKind, pref: TitleBarPref) -> Decision {
     let os = Os::current();
-    let runtime = Runtime::current();
     let read = |own: String, shared: String| std::env::var(own).or_else(|_| std::env::var(shared)).ok();
     let shared = Prefix::default();
     let env = read(prefix.var_name(), shared.var_name());
@@ -264,7 +260,6 @@ pub fn decide_for_kind(prefix: Prefix, backend: Backend, kind: WindowKind, pref:
         if os == Os::Linux { Desktop::detect(backend) } else { Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None } };
     let inputs = Inputs {
         os,
-        runtime,
         backend,
         desktop: &desktop,
         kind,
@@ -331,8 +326,7 @@ mod tests {
     fn decided(pref: TitleBarPref, style: Option<&str>, layout: Option<&str>) -> Frame {
         let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
         let inputs = Inputs {
-            os: Os::Windows,
-            runtime: Runtime::Native,
+            os: Os::Linux,
             backend: Backend::Wayland,
             desktop: &desktop,
             kind: WindowKind::Main,
@@ -354,7 +348,7 @@ mod tests {
     #[test]
     fn a_caption_override_replaces_an_integrated_frames_family_and_usable_layout() {
         let base = captions(decided(TitleBarPref::Integrated, None, None));
-        assert_eq!(base.family, CaptionFamily::Windows);
+        assert_eq!(base.family, CaptionFamily::Generic);
 
         let styled = captions(decided(TitleBarPref::Integrated, Some("Breeze"), None));
         assert_eq!(styled.family, CaptionFamily::Breeze, "the family variable picks the family");
@@ -368,6 +362,16 @@ mod tests {
         assert_ne!(laid.layout, base.layout);
 
         assert_eq!(decided(TitleBarPref::System, Some("breeze"), Some("close:")), Frame::Native, "a native frame has no captions to change");
+    }
+
+    /// Windows draws its own title bar, whatever the setting says; only the override asks for the app's bar.
+    #[test]
+    fn windows_has_the_systems_title_bar() {
+        let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
+        let frame = |pref, env| decide(Os::Windows, Backend::X11, &desktop, WindowKind::Main, pref, env).frame;
+        assert_eq!(frame(TitleBarPref::Integrated, None), Frame::Native);
+        assert_eq!(frame(TitleBarPref::System, None), Frame::Native);
+        assert_eq!(captions(frame(TitleBarPref::System, Some("app"))).family, CaptionFamily::Windows);
     }
 
     #[cfg(feature = "ui")]

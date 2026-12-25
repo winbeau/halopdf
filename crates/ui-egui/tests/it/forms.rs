@@ -7,9 +7,9 @@ use halopdf_ui_egui::HaloPdfApp;
 use std::sync::Arc;
 
 use crate::support::AppHarness as _;
-use craft::host::{AppInfo, Host, Picked, ScriptedFiles};
-use craft::ui::runtime::env::WindowKey;
-use craft::ui::runtime::toast;
+use halopdf_host::{AppInfo, Host, Picked, ScriptedFiles};
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::runtime::toast;
 
 /// The app with `name` open from `bytes` at `zoom` percent, on a host whose file picker answers the
 /// first save or export with `out`, as the user choosing that file would. The host keeps what the
@@ -1556,7 +1556,6 @@ fn flattening_while_typing_flattens_the_typed_text() {
     assert!(text.contains("Flat Ada"), "into the page: {text:?}");
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod revert_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;

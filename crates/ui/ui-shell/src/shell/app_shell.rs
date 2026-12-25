@@ -777,7 +777,7 @@ impl<'a, S> AppShell<'a, S> {
             let real = !measured_now.is_empty() && !ui.is_sizing_pass() && crate::runtime::measure::effect(&ctx, "shell::slot_extent");
             if real && remeasure(&mut kept.measured, &measured_now) {
                 if crate::runtime::frame::discardable(&ctx) {
-                    crate::runtime::frame::discard_pass(&ctx, "craft_ui: a content slot's extent changed");
+                    crate::runtime::frame::discard_pass(&ctx, "halopdf_ui: a content slot's extent changed");
                 } else {
                     crate::runtime::frame::request_repaint(&ctx);
                 }

@@ -5,9 +5,9 @@
 use std::sync::{Arc, Mutex};
 
 use crate::support::AppHarness as _;
-use craft::host::{ManualJobs, ScriptedFiles};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_host::{ManualJobs, ScriptedFiles};
 use halopdf_ui_egui::{HaloPdfApp, RightPanel};
 
 /// A one-page PDF.

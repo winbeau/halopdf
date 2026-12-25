@@ -43,7 +43,6 @@ pub use x509::{Certificate, Name};
 /// aws-lc-rs asks for it before most operations but not all: an RSA key generation went without,
 /// and ran on aws-lc's portable code. So each executable calls this once at start, after
 /// `crypto_env` has run it again without an `OPENSSL_ia32cap` that would stop it here.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn init_crypto() {
     aws_lc_rs::init();
 }

@@ -5,7 +5,7 @@ use egui::{Response, Ui};
 use halopdf_ui::buttons::Button;
 use halopdf_ui::choice::Checkbox;
 use halopdf_ui::contract::{Bind, Entry, FieldLayout, Held, NoValue, Outcome, Props as _, Show as _, ShowContainer as _, SideLabel, clicked};
-use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::display::Text;
 use halopdf_ui::form::{Field, FieldGroup};
 use halopdf_ui::layout_components::Row;
 use halopdf_ui::pickers::Select;
@@ -116,8 +116,6 @@ impl Outcome for PrintPanelOutput {
 /// - Refresh is disabled while printers are being found, and the whole panel while a job runs.
 /// - [`PrintPanel::part`] shows the printer alone or the copies alone, for a dialog that puts them on cards of their own.
 /// - Copies, Collate and Grayscale share one row. Copies step with the arrow keys, by ten with Shift.
-/// - While the chosen printer has its own dialog ([`Printer::own_dialog`]), Copies, Collate, Grayscale and Two-sided
-///   are disabled and its note shows under them.
 /// - `DriverControls::Properties` puts Properties… after Refresh; `DriverControls::Page` shows Print Settings…,
 ///   Portrait/Landscape and the page line with `page` and `page_error`, which the caller keeps. Their presses go into
 ///   the output.
@@ -252,27 +250,20 @@ impl<'a> PrintPanel<'a> {
             if part == PanelPart::Destination {
                 return (now != before).then_some((before, now));
             }
-            // The chosen printer's own dialog decides the job controls: they show the settings, disabled, with its note.
-            let own_dialog = match &now.destination {
-                Destination::Printer(name) => printers.iter().find(|printer| printer.name == *name).and_then(|printer| printer.own_dialog.clone()),
-                Destination::File => None,
-            };
-            let free = own_dialog.is_none();
             Field::new(words.copies.clone()).id_salt("copies").show(ui, |ui, _| {
                 Row::new().show(ui, |ui, cx| {
-                    let field = copies_field(&words.copies, now.copies).steppers(part == PanelPart::Copies).enabled(free);
+                    let field = copies_field(&words.copies, now.copies).steppers(part == PanelPart::Copies);
                     if let Some(copies) = field.show(ui).value().copied().flatten() {
                         now.copies = (copies.round() as u32).clamp(1, MOST_COPIES);
                     }
                     // The Field's label names the copies field, so each check box shows its own text through the label step.
                     let after = SideLabel::new().layout(FieldLayout::After);
-                    let collate =
-                        cx.labelled(ui, "collate", words.collate.clone(), after.clone(), Checkbox::new(Bind::given(now.collate)).enabled(free));
+                    let collate = cx.labelled(ui, "collate", words.collate.clone(), after.clone(), Checkbox::new(Bind::given(now.collate)));
                     if let Some(on) = collate.value().copied() {
                         now.collate = on;
                     }
                     if part == PanelPart::All {
-                        let check = Checkbox::new(Bind::given(now.grayscale)).enabled(free);
+                        let check = Checkbox::new(Bind::given(now.grayscale));
                         if let Some(on) = cx.labelled(ui, "grayscale", words.grayscale.clone(), after, check).value().copied() {
                             now.grayscale = on;
                         }
@@ -281,14 +272,11 @@ impl<'a> PrintPanel<'a> {
             });
             if !duplex_by_layout && part == PanelPart::All {
                 Field::new(words.duplex.clone()).id_salt("duplex").show(ui, |ui, _| {
-                    let picked = Select::new(words.duplex.clone(), Bind::given(now.duplex), &duplexes).enabled(free).id_salt("duplex").show(ui);
+                    let picked = Select::new(words.duplex.clone(), Bind::given(now.duplex), &duplexes).id_salt("duplex").show(ui);
                     if let Some(duplex) = picked.value().copied() {
                         now.duplex = duplex;
                     }
                 });
-            }
-            if let Some(note) = own_dialog {
-                Text::new(note).shade(Shade::Muted).show(ui);
             }
             if driver == DriverControls::Page {
                 Field::new(words.print_settings.clone()).id_salt("driver").show(ui, |ui, _| {

@@ -1,12 +1,12 @@
 //! Window composition, as Word for Mac's: the title bar with its quick access buttons, the ribbon, a row of document
 //! tabs when there is more than one to go to, the dock and the status bar.
 
-use craft::behavior::IconId;
-use craft::ui::buttons::{CommandSearch, IconButton};
-use craft::ui::contract::{Bind, BodyCx, Props as _, Show as _, ShowContainer as _};
-use craft::ui::popover::DropVeil;
-use craft::ui::runtime::env::WindowKey;
-use craft::ui::shell::{AppShell, Slot, SlotSize, TitleBar};
+use halopdf_behavior::IconId;
+use halopdf_ui::buttons::{CommandSearch, IconButton};
+use halopdf_ui::contract::{Bind, BodyCx, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::popover::DropVeil;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::shell::{AppShell, Slot, SlotSize, TitleBar};
 
 use crate::{HaloPdfApp, side_panels};
 
@@ -29,7 +29,7 @@ pub(crate) const HOME_ICON: &str = "fluent-home";
 /// app, which does the presentation work in one place.
 pub(crate) fn shell(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     // Production's dialogs end with their buttons: no close x in the title row.
-    craft::ui::dialog::set_close_button(ui.ctx(), false);
+    halopdf_ui::dialog::set_close_button(ui.ctx(), false);
     let hidden = app.hidden_interface();
     // On Home the ribbon's place holds the menus alone, where the window shows them.
     let ribbon_visible =

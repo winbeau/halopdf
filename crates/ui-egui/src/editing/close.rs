@@ -1,8 +1,8 @@
-use craft::quit::{CloseAnswer, CloseGuard, CloseScope, GuardStep};
-use craft::ui::dialog::UnsavedChangesDialog;
-use craft::ui::runtime::windows::{WindowAction, WindowHost};
-use craft::ui::shell::embed::CloseDecision;
 use halopdf_engine::DocId;
+use halopdf_quit::{CloseAnswer, CloseGuard, CloseScope, GuardStep};
+use halopdf_ui::dialog::UnsavedChangesDialog;
+use halopdf_ui::runtime::windows::{WindowAction, WindowHost};
+use halopdf_ui::shell::embed::CloseDecision;
 
 use super::HaloPdfApp;
 use super::SaveTarget;
@@ -273,7 +273,7 @@ impl HaloPdfApp {
                 .document_wording(true)
                 .title(crate::i18n::fmt(template, &[("name", &shown)]))
                 .message(tl!("Your changes will be lost if you don't save them."))
-                .icon(craft::behavior::IconId::new("save"))
+                .icon(halopdf_behavior::IconId::new("save"))
                 .dont_save_label(tl!("Don't save"))
         };
         self.close_guard_dialog = Some(self.dialogs.open(dialog));
@@ -363,32 +363,25 @@ impl HaloPdfApp {
         }
         self.session_keeper.quit_cancelled();
     }
-
-    /// Whether leaving would lose work: a document with unsaved changes, or an OCR review not yet
-    /// accepted or rejected. The browser's reload warning and the embedding page (`host_dirty`)
-    /// both hear this.
-    pub(crate) fn work_at_risk(&self) -> bool {
-        self.first_dirty().is_some() || self.ocr_review_index().is_some()
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
-    use craft::host::{AppInfo, Host, ManualJobs, ScriptedFiles};
-    use craft::ui::dialog::UnsavedChangesDialog;
-    use craft::ui::shell::embed::CloseDecision;
+    use halopdf_host::{AppInfo, Host, ManualJobs, ScriptedFiles};
+    use halopdf_ui::dialog::UnsavedChangesDialog;
+    use halopdf_ui::shell::embed::CloseDecision;
 
     use crate::HaloPdfApp;
 
     fn app() -> HaloPdfApp {
         let info = AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
         let host = Host::builder(info).jobs(Arc::new(ManualJobs::new())).files(Arc::new(ScriptedFiles::new())).build();
-        let wake = craft::host::Wake::none();
-        let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
-        let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
-        let watch = craft::platform::watch::FileWatch::new(wake.clone());
+        let wake = halopdf_host::Wake::none();
+        let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new());
+        let (intake, _) = halopdf_desktop::open::FileIntake::new(wake.clone());
+        let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
         HaloPdfApp::with_host(Arc::new(host), crate::AppServices::new(wake, clipboard, None, intake, watch))
     }
 

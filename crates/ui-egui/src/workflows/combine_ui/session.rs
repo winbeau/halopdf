@@ -1,19 +1,16 @@
-#[cfg(not(target_arch = "wasm32"))]
 use super::MAX_FOLDER_FILES;
 use super::files::{AssessError, Assessed, CombineFile, CombineKey, CombineList, Incoming, SortKey, UnlockAsk, assess};
-#[cfg(not(target_arch = "wasm32"))]
 use super::parts::combinable_in;
 use super::parts::{Part, items_of, moved_order, parts_of, range_of, takes, title_of};
 use super::{Arc, BTreeSet, CombineTab};
 use crate::HaloPdfApp;
 use crate::workflows::left_signatures;
-use craft::behavior::edit_history::Step;
-use craft::behavior::selection::Selection;
-use craft::behavior::value::{EditEvent, Mixed};
-use craft::docpath::names::natural_cmp;
-#[cfg(not(target_arch = "wasm32"))]
-use craft::host::PickRequest;
-use craft::ui::patterns::form_dialogs::Secret;
+use halopdf_behavior::edit_history::Step;
+use halopdf_behavior::selection::Selection;
+use halopdf_behavior::value::{EditEvent, Mixed};
+use halopdf_docpath::names::natural_cmp;
+use halopdf_host::PickRequest;
+use halopdf_ui::patterns::form_dialogs::Secret;
 
 impl HaloPdfApp {
     /// Show the Combine files tab (File ▸ Combine files…), opening it if needed.
@@ -443,23 +440,17 @@ impl HaloPdfApp {
     /// Add every PDF, image and text file in a folder the user picks (and its subfolders, if
     /// `recursive`).
     pub fn combine_add_folder(&mut self, recursive: bool) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let title = if recursive { tl!("Add folder and subfolders") } else { tl!("Add folder") };
+        let title = if recursive { tl!("Add folder and subfolders") } else { tl!("Add folder") };
 
-            self.pick_first(PickRequest::folder("combine.folder").title(title), None, move |app, ctx, dir| {
-                app.add_folder_to_combine(ctx, &dir, recursive)
-            });
-        }
-        #[cfg(target_arch = "wasm32")]
-        let _ = recursive;
+        self.pick_first(PickRequest::folder("combine.folder").title(title), None, move |app, ctx, dir| {
+            app.add_folder_to_combine(ctx, &dir, recursive)
+        });
     }
 
     /// Add the files at `paths` to the Combine files list and show it: `halopdf --combine` and
     /// File Explorer's "Combine files in HaloPDF" (#585), where each selected file arrives as a
     /// launch of its own and the running HaloPDF collects them here. Nothing to add shows the
     /// tab all the same.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn combine_paths(&mut self, ctx: &egui::Context, paths: &[String]) {
         // A file still opening from before (another launch's Open), or waiting for its password,
         // opens in the background, so finishing doesn't hide the tab shown here; a later Open
@@ -483,7 +474,6 @@ impl HaloPdfApp {
     }
 
     /// Add the PDFs, images and text files in `dir` to the Combine files list, as one undo step.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn add_folder_to_combine(&mut self, ctx: &egui::Context, dir: &std::path::Path, recursive: bool) {
         let (paths, more) = combinable_in(dir, recursive);
         let folder = dir.file_name().map_or_else(|| dir.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
@@ -507,10 +497,7 @@ impl HaloPdfApp {
             if self.combine_draft.iter().any(|f| f.open_doc == Some(doc.id)) {
                 continue;
             }
-            #[cfg(not(target_arch = "wasm32"))]
             let modified = if doc.dirty { None } else { doc.path.as_ref().and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()) };
-            #[cfg(target_arch = "wasm32")]
-            let modified = None;
             let note = doc.dirty.then(|| tl!("Includes unsaved changes").to_string());
             let name = if doc.name.to_ascii_lowercase().ends_with(".pdf") { doc.name.clone() } else { format!("{}.pdf", doc.name) };
             incoming.push(Incoming { name, bytes: doc.bytes.clone(), modified, note, open_doc: Some(doc.id) });
@@ -534,7 +521,7 @@ impl HaloPdfApp {
         let combined = self.session.combine_grouped(&sources, &groups, &passwords);
         let signed = combined.is_ok()
             && sources.iter().zip(&passwords).any(|((_, bytes, range), password)| {
-                left_signatures::in_file(bytes, *password, |count| craft::pages::parse_pages(range.as_deref()?, count).ok())
+                left_signatures::in_file(bytes, *password, |count| halopdf_pages::parse_pages(range.as_deref()?, count).ok())
             });
         let named: Vec<_> = sources.into_iter().map(|(name, bytes, _)| (name, bytes)).collect();
         let Some(combined) = self.unless_missing_in(&named, combined, |app, ctx| app.combine_staged(ctx)) else { return };

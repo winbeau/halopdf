@@ -2,14 +2,14 @@
 //! what is selected (arrows move it, Delete removes it, Escape lets go). Tab goes from paragraph to paragraph, whose box shows
 //! where it is, and Enter opens it; Escape comes back to the box, and from there puts the tool down.
 
-use craft::behavior::press::PressState;
-use craft::behavior::{CancelReason, Cursor, CursorIcon};
-use craft::keymap::{Chord, Key, Mods};
-use craft::pages::ui::PlacedPage;
-use craft::ui::canvas::{CanvasTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft::ui::primitives::Draw;
+use halopdf_behavior::press::PressState;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon};
 use halopdf_engine::Document;
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_pages::ui::PlacedPage;
 use halopdf_render::DocInfo;
+use halopdf_ui::canvas::{CanvasTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::primitives::Draw;
 
 use crate::canvas::{PageGeometry, PageSession};
 use crate::object_ui;

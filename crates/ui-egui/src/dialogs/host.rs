@@ -1,9 +1,9 @@
 //! The app's dialog host: runs the stack dialogs and the windows beside them each pass, then hands each area its
 //! results. Every area opens its dialogs through [`open`] or [`open_over`] and reads its answers in its own pass.
 
-use craft::review::ui::signature::SignaturePadDialog;
-use craft::ui::dialog::{DialogId, StackDialog, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog};
+use halopdf_review::ui::signature::SignaturePadDialog;
+use halopdf_ui::dialog::{DialogId, StackDialog, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog};
 
 use crate::HaloPdfApp;
 

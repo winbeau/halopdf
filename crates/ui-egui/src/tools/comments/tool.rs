@@ -1,14 +1,14 @@
-use craft::behavior::kurbo::Point;
-use craft::behavior::{CancelReason, Cursor, CursorIcon, EditEvent, PointerButton, PressPhase};
-use craft::keymap::Mods;
-use craft::review::ui::annotate::{
+use egui::Pos2;
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, EditEvent, PointerButton, PressPhase};
+use halopdf_keymap::Mods;
+use halopdf_review::ui::annotate::{
     AnnotateTool, AnnotateWords, DrawOptions, EmptyPress, EraseMode, FarNudge, HandlesWhileDrawing, InkStrokes, MarkupPress, OpenOn, SelectOptions,
     ToggleMods,
 };
-use craft::review::{Annotation as Marked, AnnotationEdit, AnnotationKind, AnnotationTool, ShiftLock};
-use craft::ui::canvas::{CanvasTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft::ui::primitives::Draw;
-use egui::Pos2;
+use halopdf_review::{Annotation as Marked, AnnotationEdit, AnnotationKind, AnnotationTool, ShiftLock};
+use halopdf_ui::canvas::{CanvasTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::primitives::Draw;
 
 use super::bridge::{self, PageMap};
 use super::state::{Composer, ComposerKind, PageCx};
@@ -51,7 +51,7 @@ pub(crate) struct CommentsTool<'a> {
     allowed: bool,
     hidden: bool,
     caret: Option<CaretSnap>,
-    image_aspect: Option<(craft::review::AnnotationId, f64)>,
+    image_aspect: Option<(halopdf_review::AnnotationId, f64)>,
 }
 
 impl<'a> CommentsTool<'a> {

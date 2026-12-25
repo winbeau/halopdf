@@ -2,12 +2,12 @@
 //! Open and Delete on each row and the row's menu.
 // PLAN: assumed `super::right::PanelResult` and a `BodyCx` passed to `show` (pdf-chrome-w13 calls `show(app, ui)` today).
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{BodyCx, CollectionEvent, Entry, SelectMode, Show as _, ShowCollection as _};
-use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
-use craft::ui::menu::Menu;
-use craft::ui::primitives::IconSpec;
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{BodyCx, CollectionEvent, Entry, SelectMode, Show as _, ShowCollection as _};
+use halopdf_ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::primitives::IconSpec;
 
 use super::right::PanelResult;
 use super::{empty_state, human_size};

@@ -1,14 +1,14 @@
 //! The size and angle of the selected picture or stamp, as fields of its tab.
 
-use craft::menu::ribbon::{SmallRows, small_rows};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Gap, MemoProps, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Row;
-use craft::ui::runtime::env::{LengthUnits, UnitKind};
-use craft::ui::text::NumberField;
 use halopdf_engine::{Edit, ImageEdit, Matrix, PageImage, StampShape};
+use halopdf_menu::ribbon::{SmallRows, small_rows};
 use halopdf_render::PageInfo;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Gap, MemoProps, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::runtime::env::{LengthUnits, UnitKind};
+use halopdf_ui::text::NumberField;
 
 use super::{Groups, airy_group};
 use crate::units::Unit;

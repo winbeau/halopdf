@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "The app shell and title bar of the craft UI library, and its eframe entry point"
+description = "The app shell and title bar of HaloPDF's interface library, and its eframe entry point"
 
 [lib]
 # Every test lives in the `it` integration binary.
@@ -37,12 +37,6 @@ halopdf-i18n = { workspace = true }
 serde = { workspace = true }
 # The caption button icons.
 halopdf-svg = { workspace = true, features = ["draw"] }
-# `std::time::Instant` on native; the browser clock on wasm, where `Instant::now` panics.
-web-time = "1.1"
-
-# `embed::before_ui` takes the root window's handle (eframe's `Frame`).
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-raw-window-handle = "0.6"
 
 # `AppSpec::new` installs `halopdf_window::system::SystemWindows`, which reads AppKit without halopdf-window's egui layer.
 [target.'cfg(target_os = "macos")'.dependencies]

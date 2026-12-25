@@ -2,7 +2,7 @@ use super::bridge::new_comment;
 use super::geometry::{drawn_text_box_rect, page_rotation, text_box_rect};
 use super::state::{ComposerKind, PageCx};
 use super::{CommentPrefs, CommentTool, DocInfo, DocView, Edit, LineEnding, Markup, NoteIcon, Rect, Shape};
-use craft::review::ui::thread::{CommentComposer, ComposerClose, ComposerDraft};
+use halopdf_review::ui::thread::{CommentComposer, ComposerClose, ComposerDraft};
 
 /// The floating composer card (new note, new text box, edit). Returns the edit to apply.
 pub(crate) fn composer(ui: &mut egui::Ui, view: &mut DocView, info: &DocInfo, prefs: &CommentPrefs) -> Option<Edit> {
@@ -20,7 +20,7 @@ pub(crate) fn composer(ui: &mut egui::Ui, view: &mut DocView, info: &DocInfo, pr
         _ => &[],
     };
     let mark = {
-        let [r, g, b, a] = craft::ui::runtime::env::Env::of(ui).tokens.color.state.text_selection.0;
+        let [r, g, b, a] = halopdf_ui::runtime::env::Env::of(ui).tokens.color.state.text_selection.0;
         egui::Color32::from_rgba_unmultiplied(r, g, b, a)
     };
     let painter = ui.painter().with_clip_rect(viewport.intersect(ui.clip_rect()));

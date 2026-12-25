@@ -37,5 +37,7 @@ serde = { workspace = true }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The tests run with the stories: `cargo test` turns the suite on by itself.
+halopdf-color-ui = { path = ".", features = ["suite"] }
 halopdf-ui = { workspace = true, features = ["suite"] }
 egui = { workspace = true }

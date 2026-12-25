@@ -422,7 +422,7 @@ fn a_width_shows_the_same_controls_however_the_window_got_there() {
 /// something they show changes.
 #[test]
 fn scrolling_the_pages_does_not_run_the_ribbon() {
-    use craft::ui::testing::{MemoRun, last_frame_memo_runs};
+    use halopdf_ui::testing::{MemoRun, last_frame_memo_runs};
     let mut h = harness_at(egui::vec2(1200.0, 700.0));
     for (tab, _) in TABS {
         ribbon_tab(&h, tab).click();

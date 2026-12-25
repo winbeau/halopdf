@@ -1,12 +1,12 @@
 use super::right::PanelResult;
 use super::{HaloPdfApp, Nav};
-use craft::behavior::GesturePhase;
-use craft::keymap::CommandRef;
-use craft::pages::ui::{PageThumbnails, ThumbnailEvent, moved_page};
-use craft::ui::contract::{Props, Show, ShowContainer};
-use craft::ui::display::{Divider, Text};
-use craft::ui::menu::{Menu, MenuItem, PanelRow};
-use craft::ui::style::DataColor;
+use halopdf_behavior::GesturePhase;
+use halopdf_keymap::CommandRef;
+use halopdf_pages::ui::{PageThumbnails, ThumbnailEvent, moved_page};
+use halopdf_ui::contract::{Props, Show, ShowContainer};
+use halopdf_ui::display::{Divider, Text};
+use halopdf_ui::menu::{Menu, MenuItem, PanelRow};
+use halopdf_ui::style::DataColor;
 
 /// The Pages panel's tools menu rows: insert a blank page or pages from a file, rotate, extract and delete. Each
 /// runs its command on the selected pages (the current page when none is), so it does what Pages ▸ … does.
@@ -40,7 +40,7 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
     let mut zoom = f64::from(before);
     let current = view.current();
     let grid_id = crate::canvas::organize::pages_panel_grid_id(view);
-    let dragging = craft::ui::runtime::drag::active::<craft::ui::contract::ListDrag<usize>>(ui.ctx()).is_some_and(|drag| drag.list == grid_id);
+    let dragging = halopdf_ui::runtime::drag::active::<halopdf_ui::contract::ListDrag<usize>>(ui.ctx()).is_some_and(|drag| drag.list == grid_id);
     let reveal = (!dragging && (view.panel_followed != Some(current) || view.panel_zoom_followed != before)).then_some(current);
     view.panel_followed = Some(current);
     view.panel_zoom_followed = before;
@@ -84,7 +84,7 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
             }
             ThumbnailEvent::Delete(_) => {
                 // The menu bar owns keys while its menu is open, even over the thumbnails.
-                if editable && !craft::ui::menu::bar::is_open(ui.ctx()) {
+                if editable && !halopdf_ui::menu::bar::is_open(ui.ctx()) {
                     delete_pages(view, count, doc.edit_generation());
                 }
             }

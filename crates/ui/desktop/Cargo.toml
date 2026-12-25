@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "Small platform lifecycle services for the Craft suite"
+description = "Small platform lifecycle services for HaloPDF"
 
 [lints]
 workspace = true
@@ -14,9 +14,7 @@ workspace = true
 [features]
 default = []
 # `appearance`: also Windows' UI settings and macOS' accessibility display setting (reduced motion).
-appearance = ["dep:zbus", "dep:futures-lite", "dep:async-channel", "dep:async-io", "dep:async-process", "dep:web-sys", "dep:windows", "dep:objc2-app-kit"]
-# `browser`: downloads, and the file picker and save through `rfd`.
-browser = ["dep:wasm-bindgen", "dep:js-sys", "dep:web-sys", "dep:rfd", "dep:wasm-bindgen-futures"]
+appearance = ["dep:zbus", "dep:futures-lite", "dep:async-channel", "dep:async-io", "dep:async-process", "dep:windows", "dep:objc2-app-kit"]
 # `SystemReader::report_contrast` and `report_reduced_motion`: preferences a test sets in place of an OS source.
 testing = ["appearance"]
 # Screen capture for the screen colour picker (`halopdf_desktop::screen`).
@@ -29,18 +27,15 @@ clipboard-system = ["clipboard", "dep:arboard", "dep:clipboard-win", "dep:objc2-
 [dependencies]
 halopdf-theme = { workspace = true }
 log = "0.4"
-web-time = "1.1"
 halopdf-atomic = { workspace = true }
 halopdf-docpath = { workspace = true }
 halopdf-host = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-
 # Version eframe already pulls in; image data only (no default features beyond it).
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"], optional = true }
 
-[target.'cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 zbus = { version = "5", default-features = false, features = ["async-io"], optional = true }
 futures-lite = { version = "2", optional = true }
 async-channel = { version = "2", optional = true }
@@ -64,10 +59,3 @@ clipboard-win = { version = "5.3.1", features = ["std"], optional = true }
 # The system's reduced-motion setting (`UISettings`).
 windows = { version = "0.62", features = ["UI_ViewManagement"], optional = true }
 xcap = { version = "=0.9.8", optional = true }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen = { version = "0.2", optional = true }
-js-sys = { version = "0.3", optional = true }
-web-sys = { version = "0.3", features = ["Window", "Document", "HtmlElement", "HtmlAnchorElement", "Blob", "BlobPropertyBag", "Url", "Node", "Element", "MediaQueryList"], optional = true }
-rfd = { version = "0.17.2", default-features = false, optional = true }
-wasm-bindgen-futures = { version = "0.4", optional = true }

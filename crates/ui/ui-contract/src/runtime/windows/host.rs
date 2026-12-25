@@ -1,6 +1,6 @@
 //! WindowHost, the multi-window driver: window facts, monitors and the pointer of a drag across windows.
 
-use super::hit::{CaptionRegions, HitSink, with_exclusive};
+use super::hit::{CaptionRegions, with_exclusive};
 use super::native::{WindowAction, act};
 use super::placement::placement_of;
 use super::shell::{base_shell, shell_of, window_info};
@@ -329,14 +329,6 @@ impl WindowHost {
     /// zones and the drag areas. `None` while the window declared none.
     pub fn caption_regions(&self, viewport: ViewportId) -> Option<CaptionRegions> {
         with_exclusive(&self.ctx, viewport, |exclusive| exclusive.done.clone())
-    }
-
-    /// The hit-test sink of `viewport`'s window, made on the first call. The platform layer calls it once it has put
-    /// its window procedure in place and holds the sink there; from then on the platform answers that window's move,
-    /// resize and caption hits. The window's move and resize parts still register, as the exclusive parts the sink
-    /// reads, and a press on them starts no app move.
-    pub fn install_hit_sink(&self, viewport: ViewportId) -> HitSink {
-        PerViewport::<Record>::with(&self.ctx, viewport, |record| record.sink.get_or_insert_with(|| HitSink::linked(&self.ctx, viewport)).clone())
     }
 
     /// The desktop pointer in the coordinates of `viewport`, when it lies inside that window.

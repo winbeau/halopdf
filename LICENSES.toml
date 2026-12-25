@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "859866ac2ea6fea3430ab428ec37aab9686795b4e14b1852e87ab492f55cd447"
+sha256 = "6204b9109c0c60b5681e746e7fd00f140c7b0c8c2e88cc581a3aeda946068c0b"
 
 [[document]]
 source = "licenses/edit-session/LICENSE-MIT"
@@ -70,6 +70,18 @@ source = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
 destination = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
 sha256 = "ee36eeaa9df1f7f09c7046f428ce4a848fcf518394e63d3e2125ec261949e8ba"
 origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#src/avx2/fdct.rs"
+
+[[document]]
+source = "crates/jpeg/tests/data/README.ijg"
+destination = "crates/jpeg/tests/data/README.ijg"
+sha256 = "5c1f9094835d21f66ee0e9ce81c57264d2dd50801b19832d6723dc8cdbda080e"
+origin = "https://github.com/libjpeg-turbo/libjpeg-turbo/blob/3.0.0/README.ijg"
+
+[[document]]
+source = "crates/cms/tests/data/LICENSE-FOGRA39.txt"
+destination = "crates/cms/tests/data/LICENSE-FOGRA39.txt"
+sha256 = "594a793a2c3c62b627f93f7749eccf3e454fdc698a71f31972be281426f24760"
+origin = "https://fogra.org/en/downloads/work-tools/characterisation-data"
 
 [[document]]
 source = "crates/ui/ui-contract/icons/lucide/LICENSE"

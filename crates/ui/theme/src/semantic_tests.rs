@@ -119,7 +119,7 @@ const TEXT_BGS: [T; 7] =
     [T::SurfaceBackground, T::SurfacePanel, T::SurfaceChrome, T::SurfaceRaised, T::SurfaceSunken, T::StateHover, T::StatePressed];
 const CONTROL_BGS: [T; 3] = [T::SurfacePanel, T::SurfaceRaised, T::SurfaceSunken];
 
-/// The §3 pairs, written out independently of the pass's own table: (fg, bg, standard, high).
+/// The pairs that must keep a contrast, written out independently of the pass's own table: (fg, bg, standard, high).
 fn spec_pairs() -> Vec<(T, T, f64, f64)> {
     let mut p = Vec::new();
     for fg in [T::TextNormal, T::TextMuted, T::TextFaint] {

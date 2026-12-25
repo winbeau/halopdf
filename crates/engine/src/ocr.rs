@@ -8,7 +8,6 @@
 //! stale result with a named reason instead of writing into a changed document.
 
 use std::sync::{Arc, Mutex};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 
 use halopdf_render::text::TextFilter;
@@ -266,12 +265,10 @@ fn built_in_ready() -> bool {
 /// How long a negative engine probe (no program there) is remembered. A short TTL, not
 /// forever: a tesseract installed while the app runs is found by the next job, without a
 /// restart. An engine that was found is remembered for the session.
-#[cfg(not(target_arch = "wasm32"))]
 const NEGATIVE_TTL: Duration = Duration::from_secs(30);
 
 /// The remembered Tesseract probe: the configured location it answers for, the engine it
 /// found (`None` for a probe that failed), and when that probe happened.
-#[cfg(not(target_arch = "wasm32"))]
 struct CachedTesseract {
     key: Option<String>,
     found: Option<Arc<dyn Recognizer>>,
@@ -280,18 +277,15 @@ struct CachedTesseract {
 
 /// Whether a probe result still counts: a found engine for the session, a failed probe until
 /// [`NEGATIVE_TTL`] passes (split out so tests can pass the clock).
-#[cfg(not(target_arch = "wasm32"))]
 fn probe_fresh(found: bool, at: Instant, now: Instant) -> bool {
     found || now.duration_since(at) < NEGATIVE_TTL
 }
 
 /// The remembered Tesseract probe (one slot: the last location asked about).
-#[cfg(not(target_arch = "wasm32"))]
 static TESSERACT_PROBE: Mutex<Option<CachedTesseract>> = Mutex::new(None);
 
 /// Whether a background probe, started for the UI by [`tesseract_engine_now`], is running now.
 /// At most one runs at a time.
-#[cfg(not(target_arch = "wasm32"))]
 static PROBING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The Tesseract engine: found once (it answers `--list-langs` through a process) and then
@@ -303,7 +297,6 @@ static PROBING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 /// environment variable) is validated before any process starts; an invalid configuration is
 /// unavailable rather than a PATH fallback. This waits for the probe: the UI thread uses
 /// [`tesseract_engine_now`].
-#[cfg(not(target_arch = "wasm32"))]
 fn tesseract_engine(configured: Option<&str>) -> Option<Arc<dyn Recognizer>> {
     if let Cached::Fresh(found) = cached_tesseract(configured) {
         return found;
@@ -319,7 +312,6 @@ fn tesseract_engine(configured: Option<&str>) -> Option<Arc<dyn Recognizer>> {
 }
 
 /// What the UI may know about the Tesseract probe without waiting for it.
-#[cfg(not(target_arch = "wasm32"))]
 enum Probe {
     /// An answer: the engine, or `None` when there is none. It may be an old one that a
     /// background probe is refreshing.
@@ -329,7 +321,6 @@ enum Probe {
 }
 
 /// What the cache holds for a location.
-#[cfg(not(target_arch = "wasm32"))]
 enum Cached {
     /// A usable answer (see [`probe_fresh`]).
     Fresh(Option<Arc<dyn Recognizer>>),
@@ -343,7 +334,6 @@ enum Cached {
 /// answer is returned at once, and when it is missing or due for a retry one background thread
 /// runs the probe (it fills the cache). The answer is [`Probe::Pending`] only until the first
 /// probe of a location lands, so a retry never makes the choice flicker.
-#[cfg(not(target_arch = "wasm32"))]
 fn tesseract_engine_now(configured: Option<&str>) -> Probe {
     let known = match cached_tesseract(configured) {
         Cached::Fresh(found) => return Probe::Known(found),
@@ -366,25 +356,16 @@ fn tesseract_engine_now(configured: Option<&str>) -> Probe {
 /// Whether the Tesseract probe is running in the background right now. The interface asks it
 /// while it shows an engine choice that read as "still checking", to look again soon.
 pub fn engine_probe_running() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        PROBING.load(std::sync::atomic::Ordering::Acquire)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
+    PROBING.load(std::sync::atomic::Ordering::Acquire)
 }
 
 /// What the cache holds for `configured`. Never starts a process.
-#[cfg(not(target_arch = "wasm32"))]
 fn cached_tesseract(configured: Option<&str>) -> Cached {
     let slot = TESSERACT_PROBE.lock().unwrap_or_else(|e| e.into_inner());
     cache_lookup(slot.as_ref(), configured, Instant::now())
 }
 
 /// [`cached_tesseract`] over an explicit slot and clock (so tests can pass both).
-#[cfg(not(target_arch = "wasm32"))]
 fn cache_lookup(slot: Option<&CachedTesseract>, configured: Option<&str>, now: Instant) -> Cached {
     match slot {
         Some(c) if c.key.as_deref() == configured => {
@@ -400,7 +381,6 @@ fn cache_lookup(slot: Option<&CachedTesseract>, configured: Option<&str>, now: I
 
 /// Whether the built-in engine's models are installed, remembered like the Tesseract probe (found: for the
 /// session; missing: for [`NEGATIVE_TTL`]), so per-frame UI checks do not search the disk.
-#[cfg(not(target_arch = "wasm32"))]
 fn models_installed_cached() -> bool {
     static MODELS: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
     let mut slot = MODELS.lock().unwrap_or_else(|e| e.into_inner());
@@ -414,16 +394,9 @@ fn models_installed_cached() -> bool {
     found
 }
 
-/// The web build has no model files.
-#[cfg(target_arch = "wasm32")]
-fn models_installed_cached() -> bool {
-    false
-}
-
 /// The program's `--version` line, remembered per program path for the session (`ocr_status`
 /// asks every time it is called; the version of an installed binary does not change under a
 /// running app often enough to start a process each time).
-#[cfg(not(target_arch = "wasm32"))]
 fn tesseract_version(program: &str) -> Option<String> {
     static VERSIONS: Mutex<Vec<(String, Option<String>)>> = Mutex::new(Vec::new());
     if let Some((_, v)) = VERSIONS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(p, _)| p == program) {
@@ -444,9 +417,7 @@ fn tesseract_version(program: &str) -> Option<String> {
 /// starts no process (the PATH search only looks at files), so a path here says where the
 /// engine looks, not that a program answers there; [`engines_status`], which reports it, does
 /// run the cached `--list-langs` probe and a cached `--version`. `None` when nothing is
-/// configured and the PATH holds no `tesseract` (or, on the web, when there is no process to
-/// run).
-#[cfg(not(target_arch = "wasm32"))]
+/// configured and the PATH holds no `tesseract`.
 pub fn tesseract_program_path(configured: Option<&str>) -> Option<String> {
     match configured {
         Some(p) => Some(p.to_string()),
@@ -455,7 +426,7 @@ pub fn tesseract_program_path(configured: Option<&str>) -> Option<String> {
 }
 
 /// One engine's status, for `ocr_status`: whether it can run, why not when it cannot, and for
-/// Tesseract the program it would run and that program's version (both `None` on the web).
+/// Tesseract the program it would run and that program's version.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EngineStatus {
     pub id: &'static str,
@@ -482,7 +453,6 @@ pub fn engines_status_for(settings: &OcrSettings) -> Vec<EngineStatus> {
     let ready = built_in_ready();
     let built_in = EngineChoice::Ocrs.name();
     let mut out = vec![EngineStatus { id: built_in, available: ready, why_not: (!ready).then(models_missing), program: None, version: None }];
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let configured = configured_tesseract(settings);
         let configured = configured.as_deref();
@@ -498,19 +468,7 @@ pub fn engines_status_for(settings: &OcrSettings) -> Vec<EngineStatus> {
         });
         out.push(EngineStatus { id: "tesseract", available, why_not, program, version });
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = settings;
-        out.push(EngineStatus { id: "tesseract", available: false, why_not: Some(tesseract_unavailable()), program: None, version: None });
-    }
     out
-}
-
-/// The web build never spawns processes, so it never has Tesseract.
-#[cfg(target_arch = "wasm32")]
-fn tesseract_engine(configured: Option<&str>) -> Option<Arc<dyn Recognizer>> {
-    let _ = configured;
-    None
 }
 
 /// The configured Tesseract location: the user preference wins; the environment variable is
@@ -549,15 +507,8 @@ pub fn recognizers(settings: &OcrSettings) -> Result<Recognizers, String> {
 }
 
 /// Why Tesseract cannot run, named for the user.
-#[cfg(not(target_arch = "wasm32"))]
 fn tesseract_unavailable() -> String {
     "the tesseract program was not found (install it, or add it to the PATH)".into()
-}
-
-/// Why Tesseract cannot run, named for the user (the web build has no processes).
-#[cfg(target_arch = "wasm32")]
-fn tesseract_unavailable() -> String {
-    "the tesseract engine is not available in the web build".into()
 }
 
 /// Why the built-in engine cannot run, in the end-user wording the UI catalogs translate (the
@@ -587,7 +538,6 @@ pub fn available() -> bool {
 /// [`engine_probe_running`], to ask for another frame meanwhile).
 pub fn engine_unavailable_reason(engine: EngineChoice) -> Option<String> {
     let built_in = models_installed_cached();
-    #[cfg(not(target_arch = "wasm32"))]
     let tesseract = {
         let configured = std::env::var_os("HALOPDF_TESSERACT").map(|v| v.to_string_lossy().into_owned());
         match tesseract_engine_now(configured.as_deref()) {
@@ -596,8 +546,6 @@ pub fn engine_unavailable_reason(engine: EngineChoice) -> Option<String> {
             Probe::Pending => Err(tesseract_checking()),
         }
     };
-    #[cfg(target_arch = "wasm32")]
-    let tesseract: Result<(), String> = Err(tesseract_unavailable());
     match engine {
         EngineChoice::Ocrs => (!built_in).then(models_missing),
         EngineChoice::Tesseract => tesseract.err(),
@@ -609,7 +557,6 @@ pub fn engine_unavailable_reason(engine: EngineChoice) -> Option<String> {
 }
 
 /// Why Tesseract cannot be chosen yet: its probe is still running in the background.
-#[cfg(not(target_arch = "wasm32"))]
 fn tesseract_checking() -> String {
     "still checking whether the tesseract program can run; try again in a moment".into()
 }

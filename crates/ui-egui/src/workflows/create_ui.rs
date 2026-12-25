@@ -4,17 +4,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::host::{PickRequest, Picked, WriteIntent};
-use craft::platform::clipboard::TEXT;
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_desktop::clipboard::TEXT;
+use halopdf_host::{PickRequest, Picked};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 
 use halopdf_engine::image_codecs;
 
 use crate::HaloPdfApp;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod office;
 
 /// The dialog key of the image import: the id its result is taken by.
@@ -103,7 +102,6 @@ impl HaloPdfApp {
     pub(crate) fn open_converted(&mut self, name: &str, bytes: &[u8]) -> Option<Result<(), String>> {
         use halopdf_engine::SourceKind;
         let kind = halopdf_engine::source_kind(name, bytes)?;
-        #[cfg(not(target_arch = "wasm32"))]
         if kind == SourceKind::Office {
             let bytes = Arc::new(bytes.to_vec());
             self.convert_office(office::OfficeFile { name: name.to_owned(), path: None, bytes, activate: true, then: None, target_group: None });
@@ -206,7 +204,7 @@ impl HaloPdfApp {
                     images
                 }
                 // Save answers (a failed write, a download) never come to an open pick.
-                Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) | Picked::Downloaded(_) => return,
+                Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) => return,
             };
             app.begin_image_import(ctx, images);
         });
@@ -219,7 +217,6 @@ impl HaloPdfApp {
 
     /// Stage selected images for the DPI chooser; no document is created until confirmed.
     // PLAN: `apps/halopdf/src/main.rs:536` must pass its `egui::Context` (the owner of that caller)
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn begin_image_import_paths(&mut self, ctx: &egui::Context, paths: &[String]) -> Result<(), String> {
         let images = paths
             .iter()
@@ -351,8 +348,8 @@ impl HaloPdfApp {
         bytes: Arc<Vec<u8>>,
         saved: impl FnOnce(&mut Self, String) + 'static,
     ) {
-        match self.host.files().write(Path::new(&path), &bytes, WriteIntent::SaveAs) {
-            Ok(_) => saved(self, path),
+        match self.host.files().write(Path::new(&path), &bytes) {
+            Ok(()) => saved(self, path),
             Err(e) => {
                 self.notify_fmt("Couldn't write {path}: {e}", &[("path", &path), ("e", &e.to_string())]);
                 self.ask_where_to_save_optimized(name, folder, bytes, saved);
@@ -391,9 +388,9 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
 
-    use craft::host::{AppInfo, FileError, Files, Host, ManualJobs, PickId, PickRequest, Picked, ScriptedFiles, WriteIntent};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use halopdf_host::{AppInfo, FileError, Files, Host, ManualJobs, PickId, PickRequest, Picked, ScriptedFiles};
 
     use crate::HaloPdfApp;
 
@@ -468,26 +465,20 @@ mod tests {
         fn read(&self, path: &Path) -> Result<Vec<u8>, FileError> {
             self.inner.read(path)
         }
-        fn write(&self, path: &Path, bytes: &[u8], intent: WriteIntent) -> Result<bool, FileError> {
+        fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
             let mut fails = self.fails.lock().unwrap_or_else(|e| e.into_inner());
             if *fails > 0 {
                 *fails -= 1;
                 return Err(FileError::PermissionDenied(path.to_path_buf()));
             }
             drop(fails);
-            self.inner.write(path, bytes, intent)
+            self.inner.write(path, bytes)
         }
         fn last_folder(&self, purpose: &str) -> Option<PathBuf> {
             self.inner.last_folder(purpose)
         }
         fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
             self.inner.save(request, bytes)
-        }
-        fn can_pick(&self) -> bool {
-            self.inner.can_pick()
-        }
-        fn browser_saves(&self) -> bool {
-            self.inner.browser_saves()
         }
     }
 

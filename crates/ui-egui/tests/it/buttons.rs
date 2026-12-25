@@ -1,8 +1,8 @@
 //! Push buttons run their actions (Reset form, Named, …) without a JavaScript engine.
 
-use craft::print::ui::HostedPrint;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_system_print::ui::HostedPrint;
 use halopdf_ui_egui::HaloPdfApp;
 
 /// Two pages; page 1 has a text field "name" (filled), a Reset button, a Next page button and a

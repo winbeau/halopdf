@@ -7,12 +7,12 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{By, Queryable};
 use std::sync::{Arc, Mutex};
 
-use craft::host::{Host, Picked, ScriptedFiles, Wake};
-use craft::platform::clipboard::{Clipboard, EventClipboard};
-use craft::platform::open::FileIntake;
-use craft::platform::watch::FileWatch;
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::HostedParamDialog;
+use halopdf_desktop::clipboard::{Clipboard, EventClipboard};
+use halopdf_desktop::open::FileIntake;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{Host, Picked, ScriptedFiles, Wake};
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
 use halopdf_ui_egui::side_panels::PanelId;
 use halopdf_ui_egui::{AppServices, HaloPdfApp, PropsTab};
 use serde_json::json;
@@ -100,7 +100,7 @@ fn app_on(files: Arc<ScriptedFiles>, written: &Written) -> HaloPdfApp {
 }
 
 /// [`app_on`], and the sender the file intake's opens arrive through.
-fn app_with_intake(files: Arc<ScriptedFiles>, written: &Written) -> (HaloPdfApp, craft::platform::open::IntakeSender) {
+fn app_with_intake(files: Arc<ScriptedFiles>, written: &Written) -> (HaloPdfApp, halopdf_desktop::open::IntakeSender) {
     // The clipboard keeps the folder for as long as the app lives.
     let sink = written.clone();
     let pictures = written.1.0.clone();
@@ -649,7 +649,7 @@ fn layouts_fit_height_labels_and_system_theme() {
     assert!(!h.state_mut().views[0].go_to_typed("xx", &labels));
     // Follow the system theme.
     h.set_option("theme", "system").unwrap();
-    assert_eq!(h.state().theme_preference, craft::theme::ModeChoice::System);
+    assert_eq!(h.state().theme_preference, halopdf_theme::ModeChoice::System);
 }
 
 fn page_input_focused(h: &Harness<'static, HaloPdfApp>) -> bool {
@@ -1293,7 +1293,7 @@ fn marquee_zoom_and_snapshot() {
 /// Print area… opens Print on just that area (Fit to paper), and Save as image… writes a PNG.
 #[test]
 fn a_snapshot_area_prints_alone_or_saves_as_an_image() {
-    use craft::print::ui::HostedPrint;
+    use halopdf_system_print::ui::HostedPrint;
     use halopdf_ui_egui::PrintWhich;
     let dir = std::env::temp_dir().join(format!("halopdf-area-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -1514,11 +1514,10 @@ fn the_window_title_marks_a_draft_that_is_not_applied_yet() {
     let s = h.state();
     assert!(!s.session.get(s.views[i].id).unwrap().dirty, "nothing applied to the document yet");
     assert_eq!(s.window_title, "b.pdf • — HaloPDF");
-    assert_eq!(s.page_title, "b.pdf • — HaloPDF");
 }
 
-/// #3640: a document that arrives while the window or browser tab is hidden, when eframe runs
-/// only `App::logic` and no frame is drawn, still gives the titles its name.
+/// #3640: a document that arrives while the window is hidden, when eframe runs
+/// only `App::logic` and no frame is drawn, still gives the title its name.
 #[test]
 fn a_document_opened_while_hidden_names_the_titles() {
     // A deliberate Open whose picker answers with the file's contents, as a browser's does.
@@ -1550,27 +1549,7 @@ fn a_document_opened_while_hidden_names_the_titles() {
     }
     let s = h.state();
     assert_eq!(s.views.len(), before + 1, "the document opened in logic");
-    assert_eq!(s.page_title, "arrived.pdf — HaloPDF");
     assert_eq!(s.window_title, "arrived.pdf — HaloPDF");
-}
-
-/// #3640: a document that asks to show its own title shows it in the window, but the web page's
-/// title, which an embedding host reads to tell which file opened, keeps the file's name.
-#[test]
-fn the_web_page_title_names_the_file_when_the_document_shows_its_title() {
-    use halopdf_engine::Edit;
-    let mut h = harness();
-    {
-        let s = h.state_mut();
-        let id = s.views[s.active.unwrap()].id;
-        s.session.apply(id, Edit::SetInfo { key: "Title".into(), value: "Budget 2026".into() }).unwrap();
-        let mut v = s.session.get(id).unwrap().initial_view();
-        v.display_title = true;
-        s.session.apply(id, Edit::SetInitialView(Box::new(v))).unwrap();
-    }
-    h.run_steps(2);
-    assert_eq!(h.state().window_title, "Budget 2026 • — HaloPDF");
-    assert_eq!(h.state().page_title, "b.pdf • — HaloPDF");
 }
 
 #[test]
@@ -2850,7 +2829,7 @@ fn selection_wheel_harness() -> (Harness<'static, HaloPdfApp>, usize, egui::Pos2
 
 fn selection_wheel_delta(unit: egui::MouseWheelUnit, amount: f32, held: bool, animated: bool) -> f32 {
     let (mut h, view, end) = selection_wheel_harness();
-    h.state_mut().set_motion(if animated { craft::theme::MotionChoice::Full } else { craft::theme::MotionChoice::Off });
+    h.state_mut().set_motion(if animated { halopdf_theme::MotionChoice::Full } else { halopdf_theme::MotionChoice::Off });
     if !held {
         h.event(egui::Event::PointerButton { pos: end, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
     }

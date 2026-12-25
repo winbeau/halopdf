@@ -1,31 +1,10 @@
-use craft::host::queue::Priority;
-// PLAN: needs the `platform-clipboard` feature on the `craft` dependency in crates/ui-egui/Cargo.toml (owner: pdf-hub-w1); `craft::platform::clipboard` exists only with it
-use craft::platform::clipboard::{ClipboardImage, Flavor, HTML, RGBA8, TEXT};
+use halopdf_desktop::clipboard::{ClipboardImage, Flavor, HTML, RGBA8, TEXT};
+use halopdf_host::queue::Priority;
 
 #[cfg(target_os = "linux")]
 mod wayland;
 
 use super::{CommentClip, DocId, DocView, DocumentCopyJob, HaloPdfApp, QuickTool, comments};
-
-/// The browser's clipboard: a page can't read it outside a paste event, so pastes arrive as events
-/// ([`HaloPdfApp::offer_clip_content`]) and copies go out through egui's platform output, which
-/// eframe's web runner hands to the page. Only text goes out; the browser takes no other flavour from
-/// a canvas app.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn web_clipboard(ctx: &egui::Context) -> craft::platform::clipboard::Clipboard {
-    use craft::platform::clipboard::{Clipboard, ClipboardError, EventClipboard};
-    let (pass, out, wake) = (ctx.clone(), ctx.clone(), ctx.clone());
-    let events = EventClipboard::new(
-        move || pass.cumulative_pass_nr(),
-        move |flavors: &[Flavor]| {
-            let (index, text) = flavors.iter().enumerate().find(|(_, f)| f.mime == TEXT).ok_or(ClipboardError::NoFormat)?;
-            out.copy_text(String::from_utf8_lossy(&text.data).into_owned());
-            Ok(index)
-        },
-    )
-    .with_wake(move || wake.request_repaint());
-    Clipboard::new(events)
-}
 
 /// Why nothing can be copied out of the document: its security doesn't allow it (Table 22,
 /// bit 5; #568).
@@ -81,7 +60,7 @@ impl HaloPdfApp {
     }
 
     /// Offer the content delivered with the fired paste in the frame that runs it.
-    pub(crate) fn offer_clip_content(&mut self, content: &craft::ui::runtime::commands::ClipContent) {
+    pub(crate) fn offer_clip_content(&mut self, content: &halopdf_ui::runtime::commands::ClipContent) {
         let mut flavors = Vec::new();
         if let Some(text) = &content.text {
             flavors.push(Flavor::text(text.as_ref()));
@@ -201,7 +180,7 @@ impl HaloPdfApp {
 
     /// [`Self::paste_from_clipboard`], preferring content delivered with the paste event (`pasted`, F-89)
     /// over a fresh system-clipboard read so desktop `SystemClipboard` hosts still receive event payloads.
-    pub(crate) fn paste_from_clipboard_with(&mut self, ctx: &egui::Context, i: usize, pasted: Option<&craft::ui::runtime::commands::ClipContent>) {
+    pub(crate) fn paste_from_clipboard_with(&mut self, ctx: &egui::Context, i: usize, pasted: Option<&halopdf_ui::runtime::commands::ClipContent>) {
         self.paste_from_clipboard_at(ctx, i, pasted, None);
     }
 
@@ -209,7 +188,7 @@ impl HaloPdfApp {
         &mut self,
         ctx: &egui::Context,
         i: usize,
-        pasted: Option<&craft::ui::runtime::commands::ClipContent>,
+        pasted: Option<&halopdf_ui::runtime::commands::ClipContent>,
         at: Option<egui::Pos2>,
     ) {
         if self.views.get(i).is_some_and(|v| v.session.forms.focus.is_some() || v.organize) {
@@ -498,9 +477,9 @@ impl HaloPdfApp {
 mod review_tests {
     use std::sync::{Arc, Mutex};
 
-    use craft::host::queue::{JobQueue, QueueOptions};
-    use craft::host::{ManualJobs, Wake};
-    use craft::platform::clipboard::{Clipboard, EventClipboard};
+    use halopdf_desktop::clipboard::{Clipboard, EventClipboard};
+    use halopdf_host::queue::{JobQueue, QueueOptions};
+    use halopdf_host::{ManualJobs, Wake};
 
     use super::*;
 
@@ -528,7 +507,7 @@ mod review_tests {
 
     /// One frame's paste events offered, then Paste run as its command; the images on page 1.
     fn paste(app: &mut HaloPdfApp, events: Vec<egui::Event>) -> usize {
-        let mut content = craft::ui::runtime::commands::ClipContent::default();
+        let mut content = halopdf_ui::runtime::commands::ClipContent::default();
         for event in events {
             match event {
                 egui::Event::Paste(text) => content.text = Some(text.into()),
@@ -553,7 +532,7 @@ mod review_tests {
         let (mut app, _) = app_with_clipboard();
         let image = ClipboardImage { width: 1, height: 1, rgba: vec![0, 255, 0, 255] };
         app.clipboard.offer_paste(vec![Flavor::rgba8(&image)]);
-        let mut pasted = craft::ui::runtime::commands::ClipContent::default();
+        let mut pasted = halopdf_ui::runtime::commands::ClipContent::default();
         pasted.text = Some("from the focused seat".into());
         app.paste_from_clipboard_at(&egui::Context::default(), 0, Some(&pasted), None);
         assert!(app.session.get(app.views[0].id).unwrap().page_images(0).is_empty());

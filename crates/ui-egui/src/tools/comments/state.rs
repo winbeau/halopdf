@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use craft::review::AnnotationEdit;
-use craft::review::ui::{AnnotateTool, CommentsPanelState, NoteDrafts};
+use halopdf_review::AnnotationEdit;
+use halopdf_review::ui::{AnnotateTool, CommentsPanelState, NoteDrafts};
 
 use super::bridge::{self, PageMap};
 use super::geometry::{frame, is_markup};
@@ -10,7 +10,6 @@ use super::{Annotation, CommentPrefs, CommentTool, DocInfo, Edit, PageXform, Pos
 
 /// The user's login name, which Acrobat uses as the default comment author.
 pub(super) fn login_name() -> String {
-    #[cfg(not(target_arch = "wasm32"))]
     for var in ["USER", "USERNAME", "LOGNAME"] {
         if let Ok(v) = std::env::var(var)
             && !v.trim().is_empty()

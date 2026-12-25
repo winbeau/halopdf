@@ -4,7 +4,7 @@ use egui::{Context, Layout, Rect, Ui, UiBuilder, Vec2};
 
 /// The reason of the rerun that delivers an update a given binding held in the pass before. That rerun writes the update to
 /// the host, so the purity check of the suite's fixture lets it change state.
-pub(crate) const HELD_UPDATE_RERUN: &str = "craft_ui: an update is held for the next pass";
+pub(crate) const HELD_UPDATE_RERUN: &str = "halopdf_ui: an update is held for the next pass";
 
 /// Why a pass asks egui to discard it and run again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,8 +24,8 @@ pub(crate) enum Rerun {
 impl Rerun {
     fn reason(self) -> &'static str {
         match self {
-            Rerun::Layout => "craft_ui: layout memory changed",
-            Rerun::Edit => "craft_ui: an edit changed the value",
+            Rerun::Layout => "halopdf_ui: layout memory changed",
+            Rerun::Edit => "halopdf_ui: an edit changed the value",
             Rerun::HeldUpdate => HELD_UPDATE_RERUN,
             Rerun::Input(reason) | Rerun::App(reason) => reason,
         }
@@ -48,7 +48,7 @@ fn running_pass(ctx: &Context) -> u64 {
 }
 
 /// The `log` target of the rerun diagnostics: each ask names its class here, and the site that asks names what changed.
-pub(crate) const RERUN_LOG: &str = "craft_ui::rerun";
+pub(crate) const RERUN_LOG: &str = "halopdf_ui::rerun";
 
 /// Asks egui to discard the running pass and run it again.
 pub(crate) fn request_discard(ctx: &Context, rerun: Rerun) {

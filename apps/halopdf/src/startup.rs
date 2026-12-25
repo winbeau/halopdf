@@ -1,5 +1,5 @@
 //! Native launch arguments and per-file view overrides (#1354).
-use craft::pages::PageDisplay;
+use halopdf_pages::PageDisplay;
 use halopdf_ui_egui::HaloPdfApp;
 
 #[derive(Default)]
@@ -48,7 +48,7 @@ impl Arguments {
                     let value = args.next().unwrap_or_default();
                     parsed.options.push((flag.trim_start_matches("--").to_string(), value));
                 }
-                _ => parsed.files.push(craft::platform::default_app::path_from_arg(a)),
+                _ => parsed.files.push(halopdf_desktop::default_app::path_from_arg(a)),
             }
         }
         parsed
@@ -69,10 +69,10 @@ pub(super) fn open_files(app: &mut HaloPdfApp, files: &[String], two_paged: bool
 /// An app on an in-memory host whose jobs run inline, so an open has finished when it returns.
 #[cfg(test)]
 pub(crate) fn test_app() -> HaloPdfApp {
-    use craft::host::{AppInfo, Host, InlineJobs, Wake};
-    use craft::platform::clipboard::{Clipboard, SystemClipboard};
-    use craft::platform::open::FileIntake;
-    use craft::platform::watch::FileWatch;
+    use halopdf_desktop::clipboard::{Clipboard, SystemClipboard};
+    use halopdf_desktop::open::FileIntake;
+    use halopdf_desktop::watch::FileWatch;
+    use halopdf_host::{AppInfo, Host, InlineJobs, Wake};
     let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(std::sync::Arc::new(InlineJobs)).build();
     let clipboard = Clipboard::new(SystemClipboard::new());
     let services =
@@ -103,7 +103,7 @@ mod tests {
     /// The display the saved settings name as the default: what a restart would open with.
     fn saved_display(app: &HaloPdfApp) -> PageDisplay {
         let token = app.settings_snapshot().layout.default_layout;
-        token.as_deref().and_then(craft::pages::parse_display_token).map(|(display, _)| display).unwrap_or_default()
+        token.as_deref().and_then(halopdf_pages::parse_display_token).map(|(display, _)| display).unwrap_or_default()
     }
 
     fn parse(args: &[&str]) -> Arguments {

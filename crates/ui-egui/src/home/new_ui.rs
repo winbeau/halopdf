@@ -1,10 +1,10 @@
 //! Home's New section: a thumbnail for each way to start a document, and the tools the user pinned.
 
-use craft::ui::contract::overlay::Trigger;
-use craft::ui::contract::{Show as _, ShowContainer as _};
-use craft::ui::menu::{Menu, MenuItem};
 use egui::{Color32, CornerRadius, Id, Rect, Sense, Shape, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 use halopdf_engine::catalog::{self, ToolGroup};
+use halopdf_ui::contract::overlay::Trigger;
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::menu::{Menu, MenuItem};
 
 use super::{Asked, Page, Pick, color, focus_ring, font, icon, line, radius};
 use crate::HaloPdfApp;

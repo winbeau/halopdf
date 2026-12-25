@@ -4,24 +4,24 @@
 //! the accent, untitled ribbon groups keep their names for assistive technology, a ribbon row runs again only when what
 //! it shows changed, and a dialog takes Enter as its default button and Escape as Cancel.
 
-use craft::behavior::IconId;
-use craft::menu::ribbon::{SmallRows, small_rows};
-use craft::menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
-use craft::theme::ModeChoice;
-use craft::theme::variant::Variant;
-use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
-use craft::ui::contract::{Bind, Entry, MemoProps, Outbox, Pad, Props as _, Show as _, ShowContainer as _};
-use craft::ui::dialog::{Dialog, DialogFrame};
-use craft::ui::display::{Icon, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::primitives::{AppIcons, IconSpec, IconTone, register_app_icons};
-use craft::ui::runtime::overlay::CloseReason;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::text::NumberField;
 use egui::accesskit::Role;
 use egui::{Color32, Pos2, Rect, Ui};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use halopdf_behavior::IconId;
+use halopdf_menu::ribbon::{SmallRows, small_rows};
+use halopdf_menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
+use halopdf_theme::ModeChoice;
+use halopdf_theme::variant::Variant;
+use halopdf_ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
+use halopdf_ui::contract::{Bind, Entry, MemoProps, Outbox, Pad, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::{Dialog, DialogFrame};
+use halopdf_ui::display::{Icon, Text};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::primitives::{AppIcons, IconSpec, IconTone, register_app_icons};
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::text::NumberField;
 
 /// A thin ring: the outline layer, which leaves the middle empty.
 const RING: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1"><circle cx="12" cy="12" r="11"/></svg>"##;
@@ -50,15 +50,15 @@ struct Bench<S> {
 impl<S> eframe::App for Bench<S> {
     fn raw_input_hook(&mut self, ctx: &egui::Context, _raw: &mut egui::RawInput) {
         let mode = self.mode;
-        craft::ui::shell::embed::before_input(ctx, |_| craft::ui::runtime::frame::FrameInput::new(halopdf_ui_egui::app_root_env(mode)));
+        halopdf_ui::shell::embed::before_input(ctx, |_| halopdf_ui::runtime::frame::FrameInput::new(halopdf_ui_egui::app_root_env(mode)));
     }
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        craft::ui::shell::embed::logic(ctx, || craft::ui::shell::embed::CloseDecision::Close);
+        halopdf_ui::shell::embed::logic(ctx, || halopdf_ui::shell::embed::CloseDecision::Close);
     }
 
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        craft::ui::shell::embed::before_ui(ui.ctx(), frame);
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        halopdf_ui::shell::embed::before_ui(ui.ctx());
         egui::CentralPanel::default().show(ui, |ui| (self.body)(ui, &mut self.state));
     }
 }
@@ -375,7 +375,7 @@ fn a_ribbon_row_runs_again_only_for_a_change_or_a_click() {
     let pin = |h: &Harness<'static, Bench<(bool, u32)>>| h.get_by_role_and_label(Role::Button, "Pin").accesskit_node().toggled();
     let off = pin(&h);
     // The replay audit runs what would be kept to compare the two, so the runs count only without it.
-    craft::ui::testing::audit_replays(&h.ctx, false);
+    halopdf_ui::testing::audit_replays(&h.ctx, false);
     h.run_steps(4);
     let rested = ROW_RUNS.get();
     h.run_steps(10);

@@ -7,10 +7,10 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use craft::ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
 use halopdf_engine::scan_text::{FirstRead, ScanRead, ScanText, SetText};
 use halopdf_engine::{BlockStyle, DraftPreview, Edit, TextBlock, TextLine};
 use halopdf_render::Tile;
+use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
 
 use super::letters::Letters;
 use super::{LineEditor, PageXform};
@@ -603,9 +603,9 @@ mod tests {
     const PRINTED: [&str; 3] = ["Reading", "margins", "aside"];
 
     /// An app with the picture of [`PRINTED`] open as a scan, `placed` its recognized words, kept in `/scans/scan.pdf`.
-    fn scanned(files: Arc<craft::host::ScriptedFiles>, placed: impl FnOnce(Vec<PlacedWord>) -> Vec<PlacedWord>) -> App {
+    fn scanned(files: Arc<halopdf_host::ScriptedFiles>, placed: impl FnOnce(Vec<PlacedWord>) -> Vec<PlacedWord>) -> App {
         let (rgba, words) = letters(&PRINTED);
-        let host = craft::host::Host::builder(craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).files(files).build();
+        let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).files(files).build();
         let mut app = crate::HaloPdfApp::for_unit_tests_on(Arc::new(host));
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         let png = halopdf_engine::export::encode_png(SIZE[0] as u32, SIZE[1] as u32, &rgba).unwrap();
@@ -626,8 +626,8 @@ mod tests {
         h
     }
 
-    fn files() -> Arc<craft::host::ScriptedFiles> {
-        Arc::new(craft::host::ScriptedFiles::new())
+    fn files() -> Arc<halopdf_host::ScriptedFiles> {
+        Arc::new(halopdf_host::ScriptedFiles::new())
     }
 
     fn scan(h: &App) -> &ScanDraft {

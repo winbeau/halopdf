@@ -1,12 +1,12 @@
 use super::{Arc, DocInfo, DocView, Edit, PageGeometry, PageSession, PageText, Pos2, Range, Rect, comments};
 use crate::QuickTool;
-use craft::behavior::kurbo::{self, Point};
-use craft::behavior::overlay::Side;
-use craft::behavior::{IconId, Selection};
-use craft::pages::ui::{PageBody, PageTextSource, PageTexts, TextSelection, TextSpan as FwSpan};
-use craft::ui::buttons::IconButton;
-use craft::ui::canvas_controls::TaskBar;
-use craft::ui::contract::{Props as _, Show as _};
+use halopdf_behavior::kurbo::{self, Point};
+use halopdf_behavior::overlay::Side;
+use halopdf_behavior::{IconId, Selection};
+use halopdf_pages::ui::{PageBody, PageTextSource, PageTexts, TextSelection, TextSpan as FwSpan};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::canvas_controls::TaskBar;
+use halopdf_ui::contract::{Props as _, Show as _};
 use std::collections::{HashMap, HashSet};
 
 use crate::format_text_ui::ribbon::{Shown, bar_buttons};

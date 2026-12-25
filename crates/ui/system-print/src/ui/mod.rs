@@ -29,14 +29,12 @@ pub struct Printer {
     pub label: String,
     /// Whether it is the system's default printer.
     pub default: bool,
-    /// The note shown when the printer's own dialog decides copies, collate, two-sided and colour.
-    pub own_dialog: Option<String>,
 }
 
 impl Printer {
     /// A printer queue named `name`, with no label, not the default.
     pub fn new(name: impl Into<String>) -> Self {
-        Printer { name: name.into(), label: String::new(), default: false, own_dialog: None }
+        Printer { name: name.into(), label: String::new(), default: false }
     }
 
     /// The text the dialog shows for the printer.
@@ -50,14 +48,6 @@ impl Printer {
     #[must_use]
     pub fn is_default(mut self, default: bool) -> Self {
         self.default = default;
-        self
-    }
-
-    /// Marks the printer's own dialog as deciding copies, collate, two-sided and colour; the panel disables those
-    /// controls and shows `note` under them while the printer is chosen.
-    #[must_use]
-    pub fn own_dialog(mut self, note: impl Into<String>) -> Self {
-        self.own_dialog = Some(note.into());
         self
     }
 }

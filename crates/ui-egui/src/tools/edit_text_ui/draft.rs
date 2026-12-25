@@ -4,12 +4,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use craft::behavior::{Input, Sense};
-use craft::ui::contract::{Access, Common, Component, Cx, DisabledLook, MeasureCx, NoValue, Outcome, PaintUi, Role};
-use craft::ui::fonts::FontRef;
-use craft::ui::primitives::FacesCx;
-use craft::ui::style::{ComponentStyle, Metrics, StyleCx};
 use egui::{Color32, CornerRadius, Pos2, Rect, Response, Shape, Vec2, vec2};
+use halopdf_behavior::{Input, Sense};
+use halopdf_ui::contract::{Access, Common, Component, Cx, DisabledLook, MeasureCx, NoValue, Outcome, PaintUi, Role};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::primitives::FacesCx;
+use halopdf_ui::style::{ComponentStyle, Metrics, StyleCx};
 
 use super::LineEditor;
 use super::layout::{color32, editor_fill, editor_galley, editor_job, source_faces, typed_faces};
@@ -54,7 +54,7 @@ impl Outcome for ParagraphCoverOutput {
 /// The open paragraph's layout in its source faces, and, when `cover` is set, the box that hides the page's own text
 /// under the editor while the textless page is not ready: shown over the page, clipped to it, before the editor.
 // `unregistered`: it needs a live document and an open paragraph, so the suite has no sample of it.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, content_painter, unregistered)]
 pub(super) struct ParagraphCover<'a> {
     #[common]
@@ -154,7 +154,7 @@ impl Component for ParagraphCover<'_> {
 /// The open paragraph's changed text, in its own colour, shown over the page after the editor so it paints over the
 /// selection, clipped to the page.
 // `unregistered`: it paints a galley the open paragraph lays out, so the suite has no sample of it.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, content_painter, unregistered)]
 pub(super) struct ParagraphText {
     #[common]

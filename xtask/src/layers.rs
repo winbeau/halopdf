@@ -114,7 +114,6 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ui-common", Class::Layer(7)),
     ("ui-egui", Class::Layer(7)),
     // Interface components (crates/ui, from craft-libs); `UI_PARTS` says which may use which
-    ("craft", Class::Layer(7)),
     ("behavior", Class::Layer(7)),
     ("browse", Class::Layer(7)),
     ("color-ui", Class::Layer(7)),
@@ -144,9 +143,6 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ui-patterns", Class::Layer(7)),
     ("ui-shell", Class::Layer(7)),
     ("ui-widgets", Class::Layer(7)),
-    ("web-api", Class::Layer(7)),
-    ("web-host", Class::Layer(7)),
-    ("win32", Class::Layer(7)),
     ("window", Class::Layer(7)),
     // test support
     ("fonts-build-consumer", Class::Testkit),
@@ -202,39 +198,6 @@ pub const UI_PARTS: &[(&str, &[&str])] = &[
     ("behavior", &["host", "keymap", "theme", "tracked", "ui-macros"]),
     ("browse", &["desktop", "host"]),
     ("color-ui", &["behavior", "cms", "host", "i18n", "settings", "theme", "ui"]),
-    (
-        "craft",
-        &[
-            "atomic",
-            "behavior",
-            "browse",
-            "color-ui",
-            "desktop",
-            "dialogs",
-            "docpath",
-            "draw",
-            "font-catalog",
-            "font-manager",
-            "host",
-            "i18n",
-            "imaging",
-            "keymap",
-            "menu",
-            "pages",
-            "quit",
-            "review",
-            "settings",
-            "svg",
-            "system-print",
-            "text",
-            "theme",
-            "tracked",
-            "ui",
-            "web-api",
-            "web-host",
-            "window",
-        ],
-    ),
     ("desktop", &["atomic", "docpath", "host", "theme"]),
     ("dialogs", &["atomic", "behavior", "browse", "desktop", "host", "i18n", "ui"]),
     ("draw", &["behavior", "keymap", "theme", "ui"]),
@@ -281,15 +244,13 @@ pub const UI_PARTS: &[(&str, &[&str])] = &[
     ("ui-shell", &["behavior", "host", "i18n", "svg", "theme", "ui-macros", "ui-panels", "window"]),
     ("ui-test-kit", &["behavior", "host", "ui-contract"]),
     ("ui-widgets", &["behavior", "host", "i18n", "keymap", "svg", "theme", "ui-contract", "ui-macros"]),
-    ("web-api", &[]),
-    ("web-host", &["desktop", "host"]),
-    ("win32", &[]),
-    ("window", &["atomic", "behavior", "host", "settings", "win32"]),
+    ("window", &["atomic", "behavior", "host", "settings"]),
 ];
 
 /// The workspace crates the interface may use outside its tests: all that reads or changes a document goes through `engine`.
-/// `render` is here for what a page is drawn with, `ocr` for its models.
-pub const UI_DEPS: &[&str] = &["engine", "fonts", "ocr", "platform", "render"];
+/// `render` is here for what a page is drawn with, `ocr` for its models, `atomic` for writing files that are no documents,
+/// `docpath` for file names, `font-catalog` for the installed fonts its lists show.
+pub const UI_DEPS: &[&str] = &["atomic", "docpath", "engine", "font-catalog", "fonts", "ocr", "platform", "render"];
 
 /// External crates that constitute a UI toolkit / windowing dependency (prefix match with `*`).
 pub const UI_CRATES: &[&str] = &["egui", "eframe", "winit", "egui_kittest", "egui_extras", "egui_dock", "egui_tiles", "rfd", "wgpu*"];
@@ -561,7 +522,7 @@ mod tests {
             assert!(!TABLE[..i].iter().any(|(n, _)| n == name), "{name} is listed twice");
         }
         // A component left out of the list would be held to nothing.
-        let first = TABLE.iter().position(|(n, _)| *n == "craft").unwrap();
+        let first = TABLE.iter().position(|(n, _)| *n == "behavior").unwrap();
         let listed = |class: Class| matches!(class, Class::Layer(7));
         for (name, _) in TABLE[first..].iter().take_while(|(_, class)| listed(*class)) {
             assert!(part(name).is_some(), "{name}");

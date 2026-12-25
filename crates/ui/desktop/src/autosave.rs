@@ -13,5 +13,4 @@ pub use recovery::*;
 pub use timer::*;
 
 /// Moving a legacy recovery folder into the new one, without ever replacing anything.
-#[cfg(not(target_arch = "wasm32"))]
 mod migrate;

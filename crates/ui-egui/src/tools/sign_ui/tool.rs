@@ -1,11 +1,11 @@
 //! The Digitally sign and Certify (visible signature) page tool: drag a rectangle on a page.
 
-use craft::behavior::{CancelReason, Cursor, CursorIcon};
-use craft::pages::ui::PlacedPage;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft::ui::primitives::Draw;
 use egui::Pos2;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon};
+use halopdf_pages::ui::PlacedPage;
 use halopdf_render::DocInfo;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use halopdf_ui::primitives::Draw;
 
 use crate::canvas::{PageBoxDrag, PageXform};
 

@@ -111,7 +111,7 @@ fn open_lines_up_with_the_document_tab_when_a_file_is_open() {
 fn app_start_registers_its_icons() {
     let _app = crate::support::apps::new_app();
     for name in ["file-output", "code-xml", "message-square-text", "files", "text-cursor-input", "paperclip", "signature", "tag"] {
-        assert!(craft::ui::primitives::has_icon(&craft::behavior::IconId::new(name)), "missing icon {name}");
+        assert!(halopdf_ui::primitives::has_icon(&halopdf_behavior::IconId::new(name)), "missing icon {name}");
     }
 }
 
@@ -166,7 +166,7 @@ fn run_command(h: &mut Harness<'static, HaloPdfApp>, id: &str) {
 
 /// The text of every notice card the main window shows, oldest first.
 fn posted_notices(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
-    use craft::ui::runtime::{env::WindowKey, toast};
+    use halopdf_ui::runtime::{env::WindowKey, toast};
     // A posted notice's text is the card's title; a message and lines may follow it.
     toast::cards(&h.ctx, &WindowKey::main())
         .into_iter()
@@ -1179,10 +1179,10 @@ fn persistence_round_trips_and_tolerates_garbage() {
     let mut b = crate::support::apps::new_app();
     b.set_option(&egui::Context::default(), "language", "en").unwrap();
     b.apply_settings(&a.settings_snapshot());
-    assert_eq!(b.theme_preference, craft::theme::ModeChoice::Dark);
+    assert_eq!(b.theme_preference, halopdf_theme::ModeChoice::Dark);
     b.apply_settings(&halopdf_ui_egui::settings::import_json("{not json").0);
     b.apply_settings(&halopdf_ui_egui::settings::import_json("{\"recent\": 5, \"theme\": \"Purple\"}").0);
-    assert_eq!(b.theme_preference, craft::theme::ModeChoice::Dark);
+    assert_eq!(b.theme_preference, halopdf_theme::ModeChoice::Dark);
 }
 
 /// A tool's saved "no fill" (`"fill": null`) clears a fill it had as its default; a missing or
@@ -1580,10 +1580,10 @@ fn a_pdf_dropped_on_a_document_opens_while_the_combine_tab_waits_behind_it() {
 
 /// An app on a host whose jobs run on `jobs`, taking its file requests from `intake`, with an
 /// inline file watcher.
-fn host_app(jobs: std::sync::Arc<dyn craft::host::Jobs>, intake: craft::platform::open::FileIntake) -> HaloPdfApp {
-    use craft::host::{AppInfo, Host, ScriptedFiles, Wake};
-    use craft::platform::clipboard::{Clipboard, SystemClipboard};
-    use craft::platform::watch::FileWatch;
+fn host_app(jobs: std::sync::Arc<dyn halopdf_host::Jobs>, intake: halopdf_desktop::open::FileIntake) -> HaloPdfApp {
+    use halopdf_desktop::clipboard::{Clipboard, SystemClipboard};
+    use halopdf_desktop::watch::FileWatch;
+    use halopdf_host::{AppInfo, Host, ScriptedFiles, Wake};
     let info = AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
     let host = Host::builder(info).jobs(jobs).files(std::sync::Arc::new(ScriptedFiles::new())).build();
     let services =
@@ -1593,14 +1593,14 @@ fn host_app(jobs: std::sync::Arc<dyn craft::host::Jobs>, intake: craft::platform
 
 /// A window whose app takes the OS's file requests from the returned sender (`FileIntake`). Its
 /// jobs run on threads, as the running app's do, so a requested file opens while the test steps.
-fn intake_harness() -> (Harness<'static, HaloPdfApp>, craft::platform::open::IntakeSender) {
-    use craft::host::Wake;
-    use craft::platform::open::FileIntake;
+fn intake_harness() -> (Harness<'static, HaloPdfApp>, halopdf_desktop::open::IntakeSender) {
+    use halopdf_desktop::open::FileIntake;
+    use halopdf_host::Wake;
     let (intake, sender) = FileIntake::new(Wake::none());
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = host_app(std::sync::Arc::new(craft::host::ThreadJobs), intake);
+            let mut app = host_app(std::sync::Arc::new(halopdf_host::ThreadJobs), intake);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
@@ -1633,7 +1633,7 @@ fn files_and_quit_from_the_operating_system() {
     assert!(commands.contains(&egui::ViewportCommand::Minimized(false)), "{commands:?}");
     assert!(commands.contains(&egui::ViewportCommand::Focus), "{commands:?}");
     // Quit closes the window like the close button, so unsaved changes are asked about.
-    craft::quit::on_menu_event(&h.ctx, craft::quit::QUIT_MENU_ID);
+    halopdf_quit::on_menu_event(&h.ctx, halopdf_quit::QUIT_MENU_ID);
     h.step();
     let closing = h.output().viewport_output.values().any(|v| v.commands.iter().any(|c| matches!(c, egui::ViewportCommand::Close)));
     assert!(closing);
@@ -1760,7 +1760,7 @@ fn newly_opened_pdfs_use_the_default_workspace() {
         String::from_utf8(FIXTURE.to_vec()).unwrap().replace("/Outlines 6 0 R", "/Outlines 6 0 R /PageLayout /TwoColumnLeft /PageMode /UseOutlines");
     app.open_bytes(&egui::Context::default(), "initial-view.pdf", None, pdf.into_bytes()).unwrap();
     assert_eq!(app.mode, Mode::Read);
-    assert_eq!(app.views.last().unwrap().view.display, craft::pages::PageDisplay::TwoUp);
+    assert_eq!(app.views.last().unwrap().view.display, halopdf_pages::PageDisplay::TwoUp);
     assert_eq!(right(&app), Some(halopdf_ui_egui::RightPanel::Bookmarks));
 }
 
@@ -1793,7 +1793,7 @@ fn explicit_mode_overrides_default_before_and_after_open() {
 /// Off. The choice is saved, and settings holding anything else leave it alone.
 #[test]
 fn preferences_choose_animation_effects_and_the_choice_is_saved() {
-    use craft::theme::MotionChoice;
+    use halopdf_theme::MotionChoice;
     let mut h = harness(|app| app.set_option(&egui::Context::default(), "dialog", "preferences").unwrap());
     // PLAN: assumed the app keeps the choice in `animation_effects: MotionChoice` and the settings JSON key `animation_effects` (pdf-shell-w9)
     assert_eq!(h.state().animation_effects, MotionChoice::System);
@@ -2360,7 +2360,7 @@ fn pages_fixture(n: usize) -> Vec<u8> {
 /// and not at all with the preference off. Settings are untrusted: bad entries are ignored.
 #[test]
 fn a_file_opened_again_shows_its_last_view() {
-    use craft::pages::PageDisplay;
+    use halopdf_pages::PageDisplay;
     use halopdf_ui_egui::canvas::Fit;
     let path = std::env::temp_dir().join(format!("halopdf-last-view-{}.pdf", std::process::id())).to_string_lossy().into_owned();
     let p = path.clone();
@@ -2444,7 +2444,7 @@ fn a_fractional_zoom_is_remembered_exactly() {
 /// screen for the remembered view.
 #[test]
 fn full_screen_neither_is_remembered_nor_hides_the_last_view() {
-    use craft::pages::PageDisplay;
+    use halopdf_pages::PageDisplay;
     use halopdf_ui_egui::canvas::Fit;
     let path = std::env::temp_dir().join(format!("halopdf-last-view-fs-{}.pdf", std::process::id())).to_string_lossy().into_owned();
     let p = path.clone();
@@ -2484,7 +2484,6 @@ fn full_screen_neither_is_remembered_nor_hides_the_last_view() {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn home_recent_context_menu_reveals_the_target_without_opening_or_removing_it() {
     let missing = std::env::temp_dir().join(format!("halopdf-recent-missing-{}", std::process::id())).join("jährlicher report.pdf");
@@ -2492,12 +2491,12 @@ fn home_recent_context_menu_reveals_the_target_without_opening_or_removing_it() 
     let expected = missing.to_string_lossy().into_owned();
     let target = expected.clone();
     // The existence check runs as a job the test runs itself, so no worker races the frames.
-    let jobs = std::sync::Arc::new(craft::host::ManualJobs::new());
+    let jobs = std::sync::Arc::new(halopdf_host::ManualJobs::new());
     let queue = jobs.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1600.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let (intake, _sender) = craft::platform::open::FileIntake::new(craft::host::Wake::none());
+            let (intake, _sender) = halopdf_desktop::open::FileIntake::new(halopdf_host::Wake::none());
             let mut app = host_app(jobs, intake);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             for (name, path) in [("first.pdf", ".".to_owned()), ("target.pdf", target)] {
@@ -2529,23 +2528,23 @@ fn home_recent_context_menu_reveals_the_target_without_opening_or_removing_it() 
 
 #[test]
 fn unused_document_tab_space_moves_and_maximizes_the_integrated_window() {
-    unused_document_tab_space_moves_and_zooms_the_window(craft::window::policy::Os::Windows);
+    unused_document_tab_space_moves_and_zooms_the_window(halopdf_window::policy::Os::Linux);
 }
 
 #[test]
 fn unused_document_tab_space_moves_and_zooms_the_macos_inset_window() {
-    unused_document_tab_space_moves_and_zooms_the_window(craft::window::policy::Os::Mac);
+    unused_document_tab_space_moves_and_zooms_the_window(halopdf_window::policy::Os::Mac);
 }
 
-fn unused_document_tab_space_moves_and_zooms_the_window(os: craft::window::policy::Os) {
-    use craft::ui::testing::windows::set_os;
-    use craft::window::policy::{self, Backend, Desktop, Runtime, TitleBarPref, WindowKind};
+fn unused_document_tab_space_moves_and_zooms_the_window(os: halopdf_window::policy::Os) {
+    use halopdf_ui::testing::windows::set_os;
+    use halopdf_window::policy::{self, Backend, Desktop, TitleBarPref, WindowKind};
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(|cc| {
         let desktop = Desktop { kind: Default::default(), ssd: None, gtk_theme: None, icon_theme: None };
-        let frame = policy::decide(os, Runtime::Native, Backend::X11, &desktop, WindowKind::Main, TitleBarPref::Integrated, None);
+        let frame = policy::decide(os, Backend::X11, &desktop, WindowKind::Main, TitleBarPref::Integrated, None);
         assert!(os != policy::Os::Mac || matches!(frame.frame, policy::Frame::Inset(_)), "macOS draws an inset title bar");
-        let spec = craft::ui::InstallSpec::new(Default::default(), std::sync::Arc::new(craft::window::system::NoWindows)).frame(frame);
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN)).unwrap();
+        let spec = halopdf_ui::InstallSpec::new(Default::default(), std::sync::Arc::new(halopdf_window::system::NoWindows)).frame(frame);
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN)).unwrap();
         set_os(&cc.egui_ctx, os);
         crate::support::apps::new_app()
     });

@@ -1,13 +1,13 @@
 //! Microsoft Edge-styled tab grouping and management for document tabs.
 
-use craft::theme::Variant;
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Swatch, SwatchShape};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::{Divider, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::text::TextField;
 use egui::{Color32, CornerRadius, Rect, Stroke, pos2, vec2};
+use halopdf_theme::Variant;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Swatch, SwatchShape};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Divider, Text};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::text::TextField;
 
 use crate::HaloPdfApp;
 
@@ -212,7 +212,7 @@ impl HaloPdfApp {
             }
         }
         if !dirty.is_empty() {
-            self.begin_close(ctx, craft::quit::CloseScope::Close, dirty);
+            self.begin_close(ctx, halopdf_quit::CloseScope::Close, dirty);
         }
     }
 
@@ -398,7 +398,7 @@ pub fn group_editor_popup(app: &mut HaloPdfApp, ui: &mut egui::Ui, place: crate:
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
             for &color in &TabGroupColor::ALL {
                 let [r, g, b, _] = color.color32().to_srgba_unmultiplied();
-                let srgba = craft::theme::Srgba::rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
+                let srgba = halopdf_theme::Srgba::rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
                 let selected = group.color == color;
                 if Swatch::new(tl!(color.name()), srgba).shape(SwatchShape::Round).cell().selected(selected).show(ui).clicked
                     && let Some(g) = app.group_mut(group_id)
@@ -660,7 +660,6 @@ mod tests {
         assert_eq!(remaining, ["pinned.pdf", "second.pdf", "main_d.pdf"]);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn open_path_in_group_adds_opened_tab_to_group() {
         use std::io::Write as _;
@@ -671,8 +670,8 @@ mod tests {
         file.write_all(FIXTURE).unwrap();
         drop(file);
 
-        let jobs = Arc::new(craft::host::ManualJobs::new());
-        let host = craft::host::Host::builder(crate::APP_INFO).jobs(jobs.clone()).build();
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
+        let host = halopdf_host::Host::builder(crate::APP_INFO).jobs(jobs.clone()).build();
         let mut app = HaloPdfApp::for_unit_tests_on(Arc::new(host));
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "first.pdf", None, FIXTURE.to_vec()).unwrap();
@@ -688,7 +687,6 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn open_path_in_group_in_second_pane_places_tab_next_to_group() {
         use std::io::Write as _;
@@ -700,8 +698,8 @@ mod tests {
         file.write_all(FIXTURE).unwrap();
         drop(file);
 
-        let jobs = Arc::new(craft::host::ManualJobs::new());
-        let host = craft::host::Host::builder(crate::APP_INFO).jobs(jobs.clone()).build();
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
+        let host = halopdf_host::Host::builder(crate::APP_INFO).jobs(jobs.clone()).build();
         let mut app = HaloPdfApp::for_unit_tests_on(Arc::new(host));
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "main.pdf", None, FIXTURE.to_vec()).unwrap();

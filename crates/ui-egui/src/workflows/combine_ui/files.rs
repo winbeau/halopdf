@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use craft::ui::patterns::form_dialogs::Secret;
 use halopdf_engine::SourceProblem;
+use halopdf_ui::patterns::form_dialogs::Secret;
 
 /// A column of the list: what it shows and what it sorts by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

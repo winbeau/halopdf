@@ -28,8 +28,6 @@ jpeg-encoder = "0.6"
 halopdf-jpeg = { workspace = true }
 halopdf-metadata = { workspace = true }
 hayro-jpeg2000 = { version = "=0.3.5", default-features = false, features = ["std", "simd"] }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rayon = "1"
 
 [dev-dependencies]

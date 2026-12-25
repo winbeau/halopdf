@@ -1,6 +1,6 @@
 # halopdf-menu
 
-A Craft app's menus, laid out for macOS, Windows, Linux and the web. The app supplies its menu
+The app's menus, laid out for macOS, Windows and Linux. The app supplies its menu
 tree and runs its commands; this crate lays the menus out the way each platform's apps do, takes
 shortcuts from halopdf-keymap, drives a platform `Backend`, and turns the menu's key
 equivalents back into the input egui would have had without it. It depends on egui,
@@ -44,7 +44,7 @@ handles.
 
 ## Layouts
 
-`layout(&bar, target, &LayoutOptions::new("PhotoCraft"))` lays the menus out for a `Target`
+`layout(&bar, target, &LayoutOptions::new("HaloPDF"))` lays the menus out for a `Target`
 (`Mac`, `Windows`, `Linux`, `Web`; `Target::current()` for this build) and returns the bar and
 the clashes it resolved. Every layout first drops the items and submenus whose `.platforms(..)`
 leave the target out, and lists the open documents (but the hidden ones) last in the Window menu
@@ -56,15 +56,12 @@ as radio items, the one in front selected. A submenu left empty goes; for an emp
 | `Mac` | app menu | app menu, Settings… (⌘,) | app menu, ⌘Q | Services, Hide, Minimize, Zoom, Close Window |
 | `Windows` | last in Help | last in Edit, Preferences… | last in File, Exit | |
 | `Linux` | last in Help | last in Edit, Preferences… | last in File, Quit | |
-| `Web` | last in Help | last in Edit, Preferences… | none | browser shortcuts removed |
 
 The layouts find these items by role, never by title, and add a File, Edit, Window or Help menu
 when the app has none to put them in. Language and Appearance stay where the app put them off
-macOS, and the Windows, Linux and web layouts keep the app's shortcuts. The browser keeps Ctrl or
-⌘ with W, N, T and Q, and with Shift+N, Shift+T and Shift+W, for its tabs and windows, so the
-web layout takes those shortcuts off the items and reports each as a `Clash`.
+macOS, and the Windows and Linux layouts keep the app's shortcuts.
 
-`mac_layout(&bar, &LayoutOptions::new("PhotoCraft"))` returns the Mac menu bar and the clashes
+`mac_layout(&bar, &LayoutOptions::new("HaloPDF"))` returns the Mac menu bar and the clashes
 it resolved:
 
 - **App menu:** About, Settings (⌘,), Language, Appearance, Services, Hide (⌘H), Hide Others
@@ -77,7 +74,7 @@ it resolved:
   it. Hide and Minimize move to ⌃⌘H and ⌃⌘M, the others go without a shortcut, and each case is
   reported as a `Clash`. The command the app's keymap gives a key to counts, in a menu or not (tool
   and canvas keys), when the app passes its keymap's holder:
-  `LayoutOptions::new("PhotoCraft").keys(&|chord| commands::holder(ctx, chord))`.
+  `LayoutOptions::new("HaloPDF").keys(&|chord| commands::holder(ctx, chord))`.
 
 The labels the layouts write (`About {app}`, `Preferences…`, `Exit`, `Window`, `Minimize`, …)
 are English. To translate them, pass `LayoutOptions::new(app_name).label(label)`,
@@ -146,9 +143,9 @@ egui::Panel::top("menu-bar").show(ui, |ui| {
 - **Mouse and keys inside the menus** are `halopdf_ui::menu::MenuBar`'s. `halopdf_ui::menu::any_open(ctx)`
   is true while any menu is open; `halopdf_ui::menu::bar::is_open(ctx)` and `is_focused(ctx)` answer
   for the bar alone.
-- **Keyboard access (Windows, Linux, web):** F10 or a tap on Alt puts the keyboard on the bar, and
-  Alt with a letter opens the menu with that mnemonic. A Mac, also in a browser, has no mnemonics
-  and leaves Alt alone; F10 still reaches the in-window bar of a browser. `.keyboard(false)`
+- **Keyboard access (Windows, Linux):** F10 or a tap on Alt puts the keyboard on the bar, and
+  Alt with a letter opens the menu with that mnemonic. A Mac has no mnemonics
+  and leaves Alt alone. `.keyboard(false)`
   turns the bar's keys off (a modal dialog or the shortcut recorder has them); on `Target::Mac`
   they are off unless set. `.mnemonics(&[("View", 'W'), ("file.open", 'P')])` names preferred
   letters by title as shown or by command id. A label without an ASCII letter or digit shows its
@@ -173,7 +170,7 @@ menu doesn't stay up). `None` means AppKit refused the menus: keep the in-window
 
 ```rust
 #[cfg(target_os = "macos")]
-let native_menu = halopdf_menu::mac::install(&cc.egui_ctx, &halopdf_menu::mac_layout(&menu_bar, &LayoutOptions::new("PhotoCraft")).bar);
+let native_menu = halopdf_menu::mac::install(&cc.egui_ctx, &halopdf_menu::mac_layout(&menu_bar, &LayoutOptions::new("HaloPDF")).bar);
 ```
 
 An app without a `MenuBar` yet installs the minimal app menu instead: About, Services, Hide,
@@ -181,7 +178,7 @@ Hide Others, Show All and Quit, where Quit asks the app first.
 
 ```rust
 #[cfg(target_os = "macos")]
-halopdf_menu::mac::install_app_menu(&cc.egui_ctx, "WordCraft")?;
+halopdf_menu::mac::install_app_menu(&cc.egui_ctx, "HaloPDF")?;
 ```
 
 halopdf-menu owns the process's menu event handler (muda keeps the first one set, in halopdf-window), so the
@@ -254,7 +251,7 @@ if let Some(menu) = &mut self.native_menu {
     for command in menu.take_clicks(ctx) {
         self.run_command(ctx, &command);
     }
-    for c in menu.sync_with(&(&self.menu_bar, &self.workspace), || halopdf_menu::mac_layout(&self.menu_bar(), &LayoutOptions::new("PhotoCraft"))) {
+    for c in menu.sync_with(&(&self.menu_bar, &self.workspace), || halopdf_menu::mac_layout(&self.menu_bar(), &LayoutOptions::new("HaloPDF"))) {
         log::info!("menu: {} is {} on macOS and {} in the app; {}", c.shortcut, c.system, c.command, c.resolution);
     }
 }

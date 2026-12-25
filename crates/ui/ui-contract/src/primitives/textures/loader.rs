@@ -21,11 +21,10 @@ pub use halopdf_host::queue::Priority;
 pub struct LoaderOptions {
     /// Settings of the loader's store.
     pub store: TextureStoreOptions,
-    /// Jobs running at once; 0 runs one job per frame on the UI thread (wasm32).
+    /// Jobs running at once; 0 runs one job per frame on the UI thread.
     pub lanes: usize,
     /// Where the lanes run. `None`: the installed host's `Jobs`, else the jobs the runtime was installed with (inline
-    /// in tests and story trials), else `halopdf_host::default_jobs()` (threads on native targets, one job per frame on
-    /// wasm32). Stories and tests pass a `ManualJobs` to finish one job at a time.
+    /// in tests and story trials), else `halopdf_host::default_jobs()` (threads). Stories and tests pass a `ManualJobs` to finish one job at a time.
     pub jobs: Option<Arc<dyn Jobs>>,
 }
 
@@ -203,7 +202,7 @@ impl<K: TextureKey> TextureLoader<K> {
                     Wake::new(move || repaint::request(&ctx))
                 };
                 let queue =
-                    Arc::new(JobQueue::new(jobs, wake, QueueOptions { lanes: options.lanes, name: "craft-textures", ..QueueOptions::default() }));
+                    Arc::new(JobQueue::new(jobs, wake, QueueOptions { lanes: options.lanes, name: "halopdf-textures", ..QueueOptions::default() }));
                 memory::with(ctx, |pools: &mut Pools<K>| {
                     let pool = pools.by_salt.entry(id).or_insert_with(|| Pool::new(queue, options.lanes));
                     (Arc::clone(&pool.queue), pool.lanes)

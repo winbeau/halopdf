@@ -8,25 +8,25 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
-use craft::behavior::{CanvasView, PointerButton, PressPhase, Selection};
-use craft::host::queue::{JobQueue, QueueOptions};
-use craft::pages::ui::{
-    GoToPlace, PageBody, PageView, PageViewOutput, PageViewState, PlacedPage, TextMark, TextMarks, TextSelectState, TextSelection,
-};
-use craft::review::ui::annotate::AnnotateWords;
-use craft::ui::canvas::{ContextRequest, Momentary, NavigationOptions, PageBorder, PasteboardColor, ToolHost};
-use craft::ui::contract::{Props as _, Show as _};
-use craft::ui::display::Text;
-use craft::ui::list::OpenSet;
-use craft::ui::primitives::TextureStatistics;
-use craft::ui::primitives::textures::TextureState;
-use craft::ui::runtime::env::Env;
-use craft::ui::runtime::focus::{self, FocusTarget};
-use craft::ui::style::DataColor;
 use egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
+use halopdf_behavior::{CanvasView, PointerButton, PressPhase, Selection};
 use halopdf_engine::text_links::TextLink;
 use halopdf_engine::{DocId, Edit};
+use halopdf_host::queue::{JobQueue, QueueOptions};
+use halopdf_pages::ui::{
+    GoToPlace, PageBody, PageView, PageViewOutput, PageViewState, PlacedPage, TextMark, TextMarks, TextSelectState, TextSelection,
+};
 use halopdf_render::{DestView, DocInfo, LayerOp, LinkTarget, PageText, RenderRequest, RequestKind};
+use halopdf_review::ui::annotate::AnnotateWords;
+use halopdf_ui::canvas::{ContextRequest, Momentary, NavigationOptions, PageBorder, PasteboardColor, ToolHost};
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::list::OpenSet;
+use halopdf_ui::primitives::TextureStatistics;
+use halopdf_ui::primitives::textures::TextureState;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::style::DataColor;
 
 use crate::{HaloPdfApp, QuickTool, RightPanel, comments};
 
@@ -59,9 +59,9 @@ pub(crate) use area::signature_states_changed;
 use area::{run_button, set_layers};
 use bars::{Notice, notices, page_size_hint};
 pub(crate) use cache::{BASE_SIDE, TILE_THRESHOLD, texture_image};
-pub use craft::pages::{Fit, PageDisplay, PageSpacing, ViewDefaults, display_token, parse_display_token};
 pub use find::Find;
 use find::find_bar;
+pub use halopdf_pages::{Fit, PageDisplay, PageSpacing, ViewDefaults, display_token, parse_display_token};
 use organize::organize_grid;
 use page_menu::{FieldMenu, PageMenuAction};
 use page_overlays::{LinkEvent, LinkMode, PageLinks, PageOverlays, overlay_parts};
@@ -244,7 +244,7 @@ pub struct DocView {
     /// they are looked at again only after the document changes (an image added, say).
     pub(crate) auto_ocr_skipped: std::collections::HashMap<usize, u64>,
     /// Scans Edit found while no engine could read them, with the document's edit generation
-    /// then: they wait for one (the web build downloads the models when first needed), and are
+    /// then: they wait for one, and are
     /// read once the models are in (see `HaloPdfApp::ocr_models_loaded`) or the document changes.
     pub(crate) auto_ocr_awaiting_models: std::collections::HashMap<usize, u64>,
     /// Pages selected in the organize grid or the Pages panel (0-based). Empty means "the current page".
@@ -264,7 +264,7 @@ pub struct DocView {
     pub panel_gap: Option<usize>,
     /// Files dropped on a gap of the page grid or the Pages panel, with the gap, until the app
     /// inserts them.
-    pub(crate) dropped_files: Option<(usize, Vec<craft::ui::runtime::drag::OsFile>)>,
+    pub(crate) dropped_files: Option<(usize, Vec<halopdf_ui::runtime::drag::OsFile>)>,
     /// Transient keyboard owner for this document's Pages sidebar.
     pub(crate) pages_focus_id: Option<egui::Id>,
     /// Scale of the thumbnails in the Pages inspector, independent of document and grid zoom.
@@ -416,7 +416,7 @@ pub struct PageSession {
     pub(crate) objects: crate::object_ui::ObjectSelection,
     pub image_selection: Option<crate::edit_text_ui::ImageSelection>,
     /// Tells each picture preview cut for a gesture from the one before it under the same name.
-    pub(crate) image_serials: craft::ui::primitives::Serials,
+    pub(crate) image_serials: halopdf_ui::primitives::Serials,
     /// What the selected picture lines up with while it is dragged.
     pub(crate) picture_guides: crate::edit_text_ui::PictureGuides,
     /// Select tool: the picture clicked, to copy in its original format.
@@ -451,15 +451,15 @@ pub struct PageSession {
     /// Fill & Sign text being typed.
     pub fill_text: Option<crate::fill_sign::TypeBox>,
     /// The caret and selection in the Fill & Sign text being typed.
-    pub fill_selection: craft::text::ui::editor::TextSelection,
+    pub fill_selection: halopdf_text::ui::editor::TextSelection,
     pub(crate) signature_drag: crate::signature_drag::SignatureDrag,
     /// The rectangle being dragged on a page by Snapshot, Crop, Redact or a signature area: the page tools are built
     /// each pass, so the drag lives here from its press to its release.
     pub(crate) box_drag: PageBoxDrag,
     /// The Hand tool and Marquee Zoom's Zoom tool: each keeps its gesture (the press, the last
     /// point, a flick's glide) from pass to pass, so the page tool lends them rather than building them.
-    pub(crate) hand: craft::ui::canvas::HandTool,
-    pub(crate) marquee_zoom: craft::ui::canvas::ZoomTool,
+    pub(crate) hand: halopdf_ui::canvas::HandTool,
+    pub(crate) marquee_zoom: halopdf_ui::canvas::ZoomTool,
     /// What an area-mark press (Redact or Highlight off text) is doing, from the press to its release.
     pub(crate) mark_gesture: crate::tools::redact_ui::tool::AreaMarkGesture,
     /// The Stamp tool's press, from the press to its release.
@@ -548,8 +548,8 @@ impl PageSession {
             fill_selection: Default::default(),
             signature_drag: Default::default(),
             box_drag: PageBoxDrag::default(),
-            hand: craft::ui::canvas::HandTool::new(Default::default()),
-            marquee_zoom: craft::ui::canvas::ZoomTool::new(Default::default()),
+            hand: halopdf_ui::canvas::HandTool::new(Default::default()),
+            marquee_zoom: halopdf_ui::canvas::ZoomTool::new(Default::default()),
             mark_gesture: Default::default(),
             stamp_press: None,
             menu_for: None,
@@ -629,7 +629,7 @@ impl DocView {
     /// until the new one is drawn.
     pub fn shows_current_page_as_it_is(&self) -> bool {
         let (document, page) = self.revisions.of(self.view.current);
-        let revision = Some(craft::pages::ui::PageRevision { document, page });
+        let revision = Some(halopdf_pages::ui::PageRevision { document, page });
         self.session.placed.iter().filter(|placed| placed.page == self.view.current).all(|placed| placed.picture_revision == revision)
     }
 
@@ -671,7 +671,7 @@ impl DocView {
         self.session.comments.tool.cancel_drawing();
         self.session.stroke = None;
         self.cancel_page_drags(ctx);
-        craft::ui::primitives::cancel_press_of(ctx, page_parts::control_id(self.view_key()));
+        halopdf_ui::primitives::cancel_press_of(ctx, page_parts::control_id(self.view_key()));
     }
 
     /// A view of a newly opened document, shown as `defaults` say, with fields highlighted when `highlight_fields`
@@ -854,10 +854,7 @@ impl DocView {
 /// Acts on the notice bar button that was clicked.
 fn apply_notice(app: &mut HaloPdfApp, ctx: &egui::Context, index: usize, notice: Option<Notice>) {
     match notice {
-        #[cfg(not(target_arch = "wasm32"))]
         Some(Notice::Reload) => app.reload_request = app.views.get(index).map(|view| view.id),
-        #[cfg(target_arch = "wasm32")]
-        Some(Notice::Reload) => {}
         Some(Notice::Repairs) => app.open_properties(ctx, crate::PropsTab::Advanced),
         Some(Notice::Security) => app.open_properties(ctx, crate::PropsTab::Security),
         Some(Notice::Unlock) => {
@@ -1103,7 +1100,7 @@ fn page_parts_of(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSessi
         // icon size, both as the tools on the canvas read them.
         let env = Env::of(ui);
         let map = comments::PageMap::new(cx.info, body.pages, cx.rotation, body.view);
-        let pointer = ui.input(|i| i.pointer.hover_pos()).map(|p| craft::behavior::kurbo::Point::new(p.x.into(), p.y.into()));
+        let pointer = ui.input(|i| i.pointer.hover_pos()).map(|p| halopdf_behavior::kurbo::Point::new(p.x.into(), p.y.into()));
         let (tolerance, icon_side) = (map.doc_len(env.hit_reach()), map.doc_len(env.tokens.size.icon.md));
         let on_link = ui
             .input(|i| i.pointer.hover_pos())
@@ -1316,7 +1313,7 @@ fn request_paste_at_page(app: &HaloPdfApp, ctx: &egui::Context, index: usize, pa
     let Some(info) = app.session.get(view.id).and_then(|doc| doc.info.pages.get(page)) else { return };
     let Some(xf) = view.page_xform(page) else { return };
     let point = info.user_to_view(at[0] as f32, at[1] as f32);
-    craft::ui::runtime::commands::request_paste_at(ctx, xf.norm_to_screen(point[0] / xf.pw, point[1] / xf.ph));
+    halopdf_ui::runtime::commands::request_paste_at(ctx, xf.norm_to_screen(point[0] / xf.pw, point[1] / xf.ph));
 }
 
 /// A right-click no part took, or the Menu key, at `at`. The page's menu is anchored on the page under it, the first
@@ -1596,7 +1593,7 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
         for placed in body.pages.iter().filter(|p| matches!(p.picture, TextureState::Ready(_))) {
             session.forms.unbaked.retain(|(_, p)| *p != placed.page);
             let (document, page) = cx.revisions.of(placed.page);
-            if placed.picture_revision == Some(craft::pages::ui::PageRevision { document, page }) {
+            if placed.picture_revision == Some(halopdf_pages::ui::PageRevision { document, page }) {
                 if session.pending_edit.is_none() {
                     session.comments.page_rendered(placed.page);
                 }
@@ -1904,7 +1901,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         sizes: &page_sizes[..],
         rotation: state.rotation,
         viewport: Rect::NOTHING,
-        view: CanvasView::new(Rect::NOTHING, craft::behavior::kurbo::Point::ORIGIN, 1.0),
+        view: CanvasView::new(Rect::NOTHING, halopdf_behavior::kurbo::Point::ORIGIN, 1.0),
         current: state.current,
         button_held: false,
         text_style: &app.text_style,
@@ -2101,7 +2098,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     // it needs.
     if view.session.text_queue.is_none() {
         let ctx = ui.ctx().clone();
-        let wake = craft::host::Wake::new(move || ctx.request_repaint());
+        let wake = halopdf_host::Wake::new(move || ctx.request_repaint());
         view.session.text_queue =
             Some(JobQueue::new(app.host.jobs_shared().clone(), wake, QueueOptions { name: "text-layers", ..QueueOptions::default() }));
     }

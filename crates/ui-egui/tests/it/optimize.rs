@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use craft::host::{ManualJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
+use halopdf_host::{ManualJobs, Picked, ScriptedFiles};
 use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support;

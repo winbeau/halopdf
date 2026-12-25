@@ -102,7 +102,7 @@ fn decode_ccitt(data: &[u8], p: &CcittParams, max_rows: u32) -> Result<Vec<u8>, 
         },
         invert_black: false,
     };
-    // u32 to usize: wasm32 and up have at least 32-bit usize.
+    // u32 to usize: every target has at least a 32-bit usize.
     let mut out = Rows::new(columns as usize, rows as usize, p.black_is_1);
     // The rows decoded before damaged data are kept.
     let _ = hayro_ccitt::decode(data, &mut out, &mut hayro_ccitt::DecoderContext::new(settings));

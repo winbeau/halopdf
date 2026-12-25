@@ -9,9 +9,14 @@ repository.workspace = true
 autotests = false
 
 [lib]
-# The lib's test target is the crate's one test executable: its trials and, with `screen-testing`, the
-# screen tests in tests/it.
+# Every test lives in the `it` integration binary.
+test = false
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
 harness = false
+required-features = ["suite"]
 
 [lints]
 workspace = true
@@ -39,6 +44,8 @@ kurbo = { workspace = true, features = ["serde"] }
 serde = { workspace = true }
 
 [dev-dependencies]
+# The tests run with the stories: `cargo test` turns the suite on by itself.
+halopdf-review = { path = ".", features = ["suite"] }
 halopdf-ui = { workspace = true, features = ["suite"] }
 egui = { workspace = true }
 serde_json = { workspace = true }

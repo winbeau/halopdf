@@ -1,7 +1,6 @@
-// PLAN: `craft::text::find::FindMatches` needs the facade's `text` feature and halopdf-text's `find` feature in the app's Cargo.toml (pdf-hub-w1 owns the manifest); every other error here is a `DocView` field (`view`, `placed`, `revisions`, `reports`, `text_queue`, `text`) that pdf-canvas-w8's `DocView` hunk adds
-use craft::host::queue::{Priority, QueueCounts};
-use craft::text::find::FindMatches;
-use craft::ui::primitives::textures::TextureState;
+use halopdf_host::queue::{Priority, QueueCounts};
+use halopdf_text::find::FindMatches;
+use halopdf_ui::primitives::textures::TextureState;
 
 use super::{Arc, Color32, DocView, HashSet, PT, PageText, RenderRequest, RequestKind, TextLink};
 

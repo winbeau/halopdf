@@ -132,7 +132,7 @@ pub fn check_input_size_with(size: usize, options: &OpenOptions) -> Result<(), O
 /// so applications can distinguish a missing/wrong password and implement owner-password
 /// compatibility. Parsing is bounded by the backend's own structural limits too.
 ///
-/// Native unwinding panics become errors. WASM aborts and process-wide allocation failures
+/// Unwinding panics become errors. Process-wide allocation failures
 /// cannot be caught; these guards do not replace input and allocation limits.
 pub fn open(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<syntax::Pdf, OpenError> {
     open_with_options(bytes, password, &OpenOptions::default())
@@ -162,7 +162,7 @@ pub fn open_slice_with_options(bytes: &[u8], password: Option<&str>, options: &O
 
 /// A guarded page interpreter entry point for editable import and text devices.
 /// After an error the caller must discard the partially populated device and its cache.
-/// This catches native unwinding panics, not WASM aborts.
+/// This catches unwinding panics, not aborts.
 pub fn interpret_page<'a>(
     page: &'a syntax::page::Page<'a>,
     context: &mut interpret::Context<'a>,

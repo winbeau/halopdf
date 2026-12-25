@@ -4,6 +4,7 @@
 use halopdf_behavior::geometry::{CropBox, SnapKind, SnapOptions, SnapTarget};
 use halopdf_behavior::{Axis, CancelReason, CanvasView, EditCommand};
 use halopdf_behavior::{GESTURE_GAP, kurbo};
+use halopdf_host::target::Os;
 use halopdf_pages::layout::{Fit, LayoutOptions, PageDisplay, PagedLayout};
 use halopdf_pages::ui::fixtures::{DemoPages, PAPER};
 use halopdf_pages::ui::{
@@ -1198,10 +1199,13 @@ fn page_keys_and_arrows_page_the_view_with_nothing_focused() {
     assert_eq!(fixture.focused_stop(), None, "the keys leave the focus where it was");
 }
 
+/// Home and End, also with Shift, and the page keys and vertical arrows with Shift and the command modifier go to the first
+/// and last page on every system. Ctrl+Home and Ctrl+End do so off macOS only: ⌘Home and ⌘End are no keys there (the key
+/// table leaves them out) and the view stays where it is.
 #[trial]
 fn shift_and_command_with_the_page_keys_and_arrows_go_to_the_ends() {
     let both = Modifiers::COMMAND | Modifiers::SHIFT;
-    for continuous in [false, true] {
+    for (os, continuous) in [(Os::Mac, false), (Os::Mac, true), (Os::Linux, false), (Os::Linux, true)] {
         let (mut fixture, state, _) = layout_rig(
             5,
             state_with(|s| {
@@ -1209,18 +1213,28 @@ fn shift_and_command_with_the_page_keys_and_arrows_go_to_the_ends() {
                 s.fit = Fit::Page;
             }),
         );
+        fixture.os(os);
         focus_canvas(&mut fixture);
         let keys = [(Key::PageDown, both, 4), (Key::PageUp, both, 0), (Key::ArrowDown, both, 4), (Key::ArrowUp, both, 0)];
-        let ends = [
-            (Key::End, Modifiers::SHIFT, 4),
-            (Key::Home, Modifiers::SHIFT, 0),
-            (Key::End, Modifiers::COMMAND, 4),
-            (Key::Home, Modifiers::COMMAND, 0),
-        ];
-        for (key, mods, want) in keys.into_iter().chain(ends) {
+        let ends = [(Key::End, Modifiers::SHIFT, 4), (Key::Home, Modifiers::SHIFT, 0)];
+        let own = match os {
+            Os::Mac => [
+                (Key::End, Modifiers::COMMAND, 0),
+                (Key::End, Modifiers::NONE, 4),
+                (Key::Home, Modifiers::COMMAND, 4),
+                (Key::Home, Modifiers::NONE, 0),
+            ],
+            _ => [
+                (Key::End, Modifiers::COMMAND, 4),
+                (Key::Home, Modifiers::COMMAND, 0),
+                (Key::End, Modifiers::NONE, 4),
+                (Key::Home, Modifiers::NONE, 0),
+            ],
+        };
+        for (key, mods, want) in keys.into_iter().chain(ends).chain(own) {
             fixture.key(key, mods);
             fixture.idle(2);
-            assert_eq!(state.borrow().current, want, "{key:?} with {mods:?}, continuous {continuous}");
+            assert_eq!(state.borrow().current, want, "{os:?}: {key:?} with {mods:?}, continuous {continuous}");
         }
     }
 }

@@ -164,8 +164,8 @@ impl PartBuilder<'_> {
     }
 
     /// The part is what `hit` says for the OS window: its move area, one of its edge zones or a caption button. It
-    /// joins the exclusive list of the window's viewport, which `WindowHost::caption_regions` reads for the Windows
-    /// hit-test sink. The rect is the part's shape bounds, which lie in viewport points for a window's own content;
+    /// joins the exclusive list of the window's viewport, which `WindowHost::caption_regions` reads.
+    /// The rect is the part's shape bounds, which lie in viewport points for a window's own content;
     /// presses inside the app on the part follow the press-target rule.
     pub fn exclusive(self, hit: crate::runtime::windows::WindowHit) -> Self {
         if let Some((ctx, owner)) = self.window {

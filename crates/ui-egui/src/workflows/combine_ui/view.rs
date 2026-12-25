@@ -1,25 +1,24 @@
 use std::collections::BTreeSet;
 
-use craft::behavior::IconId;
-use craft::theme::variant::{Tone, Variant};
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::buttons::{Button, IconButton, SplitButton};
-use craft::ui::choice::Segmented;
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
-use craft::ui::dialog::Prompt;
-use craft::ui::display::Text;
-use craft::ui::menu::Menu;
-use craft::ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
-use craft::ui::popover::DropVeil;
-use craft::ui::sections::{DialogRole, FooterButton, Panel};
-use craft::ui::tile_grid::{ThumbnailSlider, TileZoom};
+use halopdf_behavior::IconId;
+use halopdf_theme::variant::{Tone, Variant};
+use halopdf_ui::bars::{Bar, BarKind};
+use halopdf_ui::buttons::{Button, IconButton, SplitButton};
+use halopdf_ui::choice::Segmented;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::dialog::Prompt;
+use halopdf_ui::display::Text;
+use halopdf_ui::menu::Menu;
+use halopdf_ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
+use halopdf_ui::popover::DropVeil;
+use halopdf_ui::sections::{DialogRole, FooterButton, Panel};
+use halopdf_ui::tile_grid::{ThumbnailSlider, TileZoom};
 
 use super::files::{CombineFile, CombineKey, CombineView, Lock, RowAction};
 use super::table::table;
 use crate::HaloPdfApp;
 
 /// How the Add files split button adds.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AddHow {
     Files,
@@ -154,14 +153,11 @@ pub(crate) fn page(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
                 dropped = Some(files.files.clone());
             }
             if n == 0 {
-                // Choose the files, or on the desktop a folder of them.
-                let actions: &[&str] =
-                    if cfg!(not(target_arch = "wasm32")) { &[tl!("Add files…"), tl!("Add folder…")] } else { &[tl!("Add files…")] };
                 let empty = crate::cards::EmptyState {
                     icon: "files",
                     title: tl!("Add the files to combine"),
                     hint: tl!("Drop PDFs, images, text files or folders here, or choose them."),
-                    actions,
+                    actions: &[tl!("Add files…"), tl!("Add folder…")],
                 };
                 match crate::cards::empty_state(ui, "combine", &empty) {
                     Some(0) => app.combine_dialog(),
@@ -227,7 +223,6 @@ pub(crate) fn page(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
 }
 
 /// "Add files…" with a menu of the other ways to add: folders (desktop).
-#[cfg(not(target_arch = "wasm32"))]
 fn add_files(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     let entries = [
         Entry::new(AddHow::Files, tl!("Add files…")).icon(IconId::new("new_file")),
@@ -243,14 +238,6 @@ fn add_files(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         Some(AddHow::Folder) => app.combine_add_folder(false),
         Some(AddHow::Subfolders) => app.combine_add_folder(true),
         None => {}
-    }
-}
-
-/// "Add files…" alone: a browser has no folders to add.
-#[cfg(target_arch = "wasm32")]
-fn add_files(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
-    if Button::new(tl!("Add files…")).icon(IconId::new("plus")).show(ui).clicked() {
-        app.combine_dialog();
     }
 }
 

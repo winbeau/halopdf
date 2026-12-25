@@ -101,7 +101,7 @@ mod tests {
         // A display that reports 200% (#456: a 1080p screen whose system reports 2×), and a desktop text scale of 125%.
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1000.0, 700.0)).with_pixels_per_point(2.0).build_eframe(|cc| {
             crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
-            craft::ui::testing::style::report_os_text_scale(&cc.egui_ctx, Some(1.25));
+            halopdf_ui::testing::style::report_os_text_scale(&cc.egui_ctx, Some(1.25));
             crate::HaloPdfApp::for_unit_tests()
         });
         h.run_steps(3);

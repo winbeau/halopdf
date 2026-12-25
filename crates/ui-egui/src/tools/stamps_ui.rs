@@ -5,20 +5,20 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use craft::behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::host::{PickRequest, Picked};
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft::ui::contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::dialog::DialogId;
-use craft::ui::list::{List, ListRow};
-use craft::ui::menu::Menu;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::pickers::ComboBox;
-use craft::ui::primitives::Draw;
-use craft::ui::sections::Section;
-use craft::ui::text::TextField;
 use egui::Pos2;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, SelectionChange};
 use halopdf_engine::{Edit, MarkFile, NewAnnotation, Shape, StampGroup, StampKind, StampWords, Style};
+use halopdf_host::{PickRequest, Picked};
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::dialog::DialogId;
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::pickers::ComboBox;
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::sections::Section;
+use halopdf_ui::text::TextField;
 use serde::{Deserialize, Serialize};
 
 use crate::comments::PageMap;
@@ -400,7 +400,7 @@ pub(crate) fn palette_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     if let Some(i) = remove {
         app.remove_custom_stamp(i);
     }
-    if craft::ui::buttons::Button::new(tl!("Create custom stamp…")).tooltip(tl!("From a PDF page or an image")).show(ui).clicked() {
+    if halopdf_ui::buttons::Button::new(tl!("Create custom stamp…")).tooltip(tl!("From a PDF page or an image")).show(ui).clicked() {
         app.pick_stamp_file();
     }
 }

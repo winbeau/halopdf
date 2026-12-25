@@ -1,7 +1,7 @@
 //! Viewport mounts: opening a mount's OS viewport and its close requests.
 
 use super::host::monitors;
-use super::native::{WindowAction, act, route_hit_test};
+use super::native::{WindowAction, act};
 use super::placement::{record_placement, saved_placement};
 use super::shell::{app_id, base_shell, os_of, refresh};
 use super::spec::{WindowSpec, frame_of_spec};
@@ -10,7 +10,7 @@ use crate::runtime::egui::viewports;
 use crate::runtime::frame::PerViewport;
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2, ViewportId};
 use halopdf_behavior::placement::{Defaults, place};
-use halopdf_host::target::{Os, WindowChrome, WindowKind};
+use halopdf_host::target::{WindowChrome, WindowKind};
 
 /// What a viewport mount asks for.
 pub(crate) struct ViewportOpen<'a> {
@@ -67,11 +67,7 @@ pub(crate) fn show_viewport(ctx: &Context, open: &ViewportOpen<'_>, mut body: im
         record.awaiting_first_paint |= spec.shown_after_first_paint && record.facts.is_none();
         if record.title.as_deref() != Some(open.title) {
             record.title = Some(open.title.to_owned());
-            // A routed window keeps its handle: the title the system shows changes after this pass.
-            if record.sink.is_none() {
-                record.native = None;
-                record.searched = None;
-            }
+            record.native = None;
         }
         record.level.get_or_insert(spec.level).standing(viewport, state, os)
     });
@@ -113,9 +109,6 @@ pub(crate) fn show_viewport(ctx: &Context, open: &ViewportOpen<'_>, mut body: im
             });
         }
         body(ui);
-        if chrome == WindowChrome::Integrated && os == Os::Windows {
-            route_hit_test(&ctx, viewport);
-        }
         if let Some(key) = open.save {
             record_placement(&ctx, viewport, key, &at_known(&ctx, viewport, viewports::current(&ctx)));
         }

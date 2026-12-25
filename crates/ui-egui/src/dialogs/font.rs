@@ -1,25 +1,24 @@
 //! Font: all there is to set of letters, as Word's dialog has it. A value that differs among the letters is left empty, and what
 //! isn't touched stays as it is. OK makes one change of it; at a caret it is for the letters typed next.
 
-use craft::behavior::Mixed;
-use craft::text::ui::character::{BaselinePosition, FormatControl};
-use craft::theme::Srgba;
-use craft::ui::choice::{Checkbox, Swatch};
-use craft::ui::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::pickers::{ComboBox, Select};
-use craft::ui::runtime::env::{Label, UnitKind};
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::text::NumberField;
+use halopdf_behavior::Mixed;
 use halopdf_engine::TextPaint;
+use halopdf_text::ui::character::{BaselinePosition, FormatControl};
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::{Checkbox, Swatch};
+use halopdf_ui::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::pickers::{ComboBox, Select};
+use halopdf_ui::runtime::env::{Label, UnitKind};
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::text::NumberField;
 
 use crate::HaloPdfApp;
 use crate::format_text_ui::change::{FontChoice, Letters, give_letters};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::format_text_ui::ribbon::{Fonts, Pick, font_list};
 use crate::format_text_ui::ribbon::{off_for, size_text};
 use crate::format_text_ui::sample::{Pane, Picked, Sample};
@@ -88,7 +87,6 @@ pub(crate) struct FontDialog {
     opened: Draft,
     /// The controls the text can't have used on it, each with why.
     off: Vec<(FormatControl, &'static str)>,
-    #[cfg(not(target_arch = "wasm32"))]
     fonts: Fonts,
     open: bool,
     colour: Option<ColorRequest>,
@@ -122,7 +120,6 @@ pub(crate) fn open(app: &mut HaloPdfApp) {
         opened: draft.clone(),
         draft,
         off: unsupported(&target),
-        #[cfg(not(target_arch = "wasm32"))]
         fonts: Fonts::of(app, &target, shown.font.as_ref(), sources),
         open: true,
         colour: None,
@@ -153,7 +150,6 @@ fn mixed<T>(value: Option<T>) -> Mixed<T> {
 }
 
 impl FontDialog {
-    #[cfg(not(target_arch = "wasm32"))]
     fn font_field(ui: &mut egui::Ui, draft: &mut Draft, fonts: &mut Fonts, reason: Option<&str>) {
         match font_list(ui, fonts, (&draft.family, reason), false) {
             Some(Pick::Family(family, style)) => {
@@ -169,18 +165,6 @@ impl FontDialog {
                 fonts.pick(Some(key));
             }
             _ => {}
-        }
-    }
-
-    /// A browser has no installed fonts: the standard families.
-    #[cfg(target_arch = "wasm32")]
-    fn font_field(ui: &mut egui::Ui, draft: &mut Draft, reason: Option<&str>) {
-        let entries: Vec<Entry<String>> = crate::format_text_ui::STANDARD.iter().map(|f| Entry::new(f.label().to_owned(), f.label())).collect();
-        let name = tl!("Font");
-        let shown = if draft.family.is_empty() { Mixed::Mixed } else { Mixed::Same(draft.family.clone()) };
-        if let Some(family) = off_for(Select::new(name, Bind::given(shown), &entries), name, reason).show(ui).value().cloned() {
-            draft.family.clone_from(&family);
-            draft.font = Some(FontChoice::Family(family, None));
         }
     }
 }
@@ -247,7 +231,6 @@ impl StackDialog for FontDialog {
 
     fn show(&mut self, ui: &mut egui::Ui, _: &DialogStack) -> Option<DialogResult<Letters>> {
         let FontDialog { draft, opened, off, open, colour, sample, .. } = self;
-        #[cfg(not(target_arch = "wasm32"))]
         let fonts = &mut self.fonts;
         let off = off.as_slice();
         let form = FormDialog::new(tl!("Font"), Bind::bound(&mut *draft)).opened(Bind::bound(open));
@@ -256,10 +239,7 @@ impl StackDialog for FontDialog {
                 dialog_card(ui, |ui, _| {
                     FieldGroup::new(tl!("Font")).joined().show(ui, |ui, _| {
                         Field::new(tl!("Font")).show(ui, |ui, _| {
-                            #[cfg(not(target_arch = "wasm32"))]
                             Self::font_field(ui, draft, fonts, why(off, FormatControl::Font));
-                            #[cfg(target_arch = "wasm32")]
-                            Self::font_field(ui, draft, why(off, FormatControl::Font));
                         });
                         let styled = why(off, FormatControl::Bold).or(why(off, FormatControl::Italic));
                         Field::new(tl!("Font style")).show(ui, |ui, _| style_field(ui, draft, styled));
@@ -330,11 +310,9 @@ pub(crate) fn pass(app: &mut HaloPdfApp, ctx: &egui::Context) {
     let picked = Picked::Letters(Box::new(dialog.draft.picked(&dialog.opened)));
     let Some(mut sample) = dialog.sample.take() else { return };
     sample.update(app, ctx, picked);
-    #[cfg(not(target_arch = "wasm32"))]
     let listed = app.installed_document_fonts(false).map(Fonts::listed);
     if let Some(dialog) = app.dialogs.get_mut::<FontDialog>() {
         dialog.sample = Some(sample);
-        #[cfg(not(target_arch = "wasm32"))]
         dialog.fonts.list(listed);
     }
 }

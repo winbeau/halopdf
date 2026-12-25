@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! The components of the craft UI library: buttons, choices, display, forms, lists, menus, notices, text fields, value
+//! The components of HaloPDF's interface library: buttons, choices, display, forms, lists, menus, notices, text fields, value
 //! drags, pickers, tabs, tables, graphs and bars (layer 5).
 //!
 //! The root re-exports halopdf-ui-contract's modules, so components name them as `crate::runtime::…` and derive output

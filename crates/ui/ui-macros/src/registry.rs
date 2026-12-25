@@ -263,7 +263,7 @@ mod tests {
             assert!(generated.contains("__registry_trial_path_trial"));
             assert!(generated.contains("crate :: child :: other :: nested :: __registry_trial_nested_path_trial"));
             assert!(generated.contains("crate :: child :: inline_alias :: nested :: __registry_trial_nested_path_trial"));
-            assert!(generated.contains("cfg (not (target_arch = \"wasm32\"))"));
+            assert!(generated.contains("cfg (not (target_os = \"android\"))"));
             assert!(!generated.contains("# !"));
         }
     }

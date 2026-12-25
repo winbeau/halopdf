@@ -7,7 +7,7 @@
 //! * [`caps`] declares per-format capabilities and [`fidelity_warnings`]
 //!   tells the UI exactly what an export will lose.
 //! * APIs use bytes or caller-provided readers, with no ambient filesystem access,
-//!   and build for `wasm32-unknown-unknown`. Decoders enforce [`Limits`].
+//!   on every target. Decoders enforce [`Limits`].
 //!
 //! Conversions between colour models here (CMYK to RGB, RGB to gray) are plain formulas; `halopdf-cms`
 //! converts through profiles. JPEG is written with `jpeg-encoder`, whose notices are in this crate's

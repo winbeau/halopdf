@@ -1327,7 +1327,7 @@ pub(crate) mod guard {
             return;
         }
         if std::env::var_os("CRAFT_UI_GUARD_LOG").is_some() {
-            eprintln!("craft-ui guard: {name}");
+            eprintln!("halopdf-ui guard: {name}");
             return;
         }
         panic!("a measuring run touched the service {name} outside layout_memory::emit_record and contribute");

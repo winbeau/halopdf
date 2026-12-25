@@ -104,7 +104,7 @@ fn the_default_workspace_applies_to_new_documents_and_a_session_choice_overrides
 
 #[test]
 fn theme_commands_and_options_set_the_preference_and_the_effective_colours() {
-    use craft::theme::ModeChoice;
+    use halopdf_theme::ModeChoice;
     let mut h = harness();
     // The desktop reports its scheme as the windowing integration does: the raw field and an event.
     let desktop = |h: &mut App, theme: egui::Theme| {

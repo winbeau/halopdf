@@ -648,7 +648,7 @@ fn a_colour_is_one_well_that_opens_the_palette() {
     let mut h = harness("en", ROOMY);
     show(&mut h, LOOKS.iter().find(|look| look.name == "Field Properties, Appearance").expect("a look"));
     let held = |h: &App| {
-        use craft::ui::dialog::StackDialog as _;
+        use halopdf_ui::dialog::StackDialog as _;
         h.state().dialogs.get::<halopdf_ui_egui::prepare::FieldPropsDialog>().and_then(|d| d.json_fields()).expect("open")["border"].clone()
     };
     let before = held(&h);
@@ -861,7 +861,7 @@ fn the_summary_of_shortcuts_is_saved() {
     let folder = std::env::temp_dir().join(format!("halopdf-shortcut-summary-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("keys.html");
-    let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Paths(vec![path.clone()])]));
+    let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Paths(vec![path.clone()])]));
     let mut h = Harness::builder().with_size(ROOMY).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = crate::support::apps::app_with_files(files);

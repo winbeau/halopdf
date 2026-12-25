@@ -1,12 +1,12 @@
 //! The handle that turns the selected stamp about its centre, as a picture's does: a knob over its top edge. Near an upright
 //! angle it stops there, and with Shift it goes in steps.
 
-use craft::behavior::{CursorIcon, HitLevel, HitPriority, HitShape, Metrics, PartKey, PressPhase, PressState, Sense};
-use craft::ui::contract::{Access, Common, Component, Cx, MeasureCx, Name, PaintUi, PartsCx, Pointer as _, Props as _, Role, Show as _};
-use craft::ui::primitives::{PaintShape, StrokeWidth};
-use craft::ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{Pos2, Rect, Response, Vec2, vec2};
+use halopdf_behavior::{CursorIcon, HitLevel, HitPriority, HitShape, Metrics, PartKey, PressPhase, PressState, Sense};
 use halopdf_engine::{Document, Edit, StampShape};
+use halopdf_ui::contract::{Access, Common, Component, Cx, MeasureCx, Name, PaintUi, PartsCx, Pointer as _, Props as _, Role, Show as _};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+use halopdf_ui::style::{ComponentStyle, StyleColor, StyleCx};
 
 use super::signature_drag::{Turning, turned};
 use super::{PageBody, PageGeometry, PageSession, PageXform};
@@ -132,7 +132,7 @@ pub struct TurnHandleStyle {
 
 /// The knob, its stalk, and the stamp's outline while it turns.
 // `unregistered`: it needs a live document with a stamp, so the suite has no sample of it.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, unregistered)]
 struct TurnHandle<'a> {
     #[common]

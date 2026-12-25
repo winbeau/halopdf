@@ -1,9 +1,9 @@
 //! Split view: an edit made after both views drew their frame (#3149) leaves neither showing the
 //! old page.
 
-use craft::ui::primitives::textures::TextureState; // PLAN: assumed facade path of `TextureState`
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
+use halopdf_ui::primitives::textures::TextureState;
 use halopdf_ui_egui::HaloPdfApp;
 
 fn harness() -> Harness<'static, HaloPdfApp> {

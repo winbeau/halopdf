@@ -3,15 +3,15 @@
 
 use std::sync::Arc;
 
-use craft::host::queue::{JobQueue, Priority, QueueOptions};
-use craft::ui::contract::Show as _;
-use craft::ui::display::{Picture, PictureSize};
-use craft::ui::list::ThumbAspect;
-use craft::ui::primitives::{PaintShape, StrokeWidth};
-use craft::ui::style::DataColor;
 use egui::{Color32, CornerRadius, Pos2, Rect, Vec2};
 use halopdf_engine::{AddedText, Edit, FontSource, FormatPreview, LetterFonts, PictureOf, TextPaint, TextPlace};
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
 use halopdf_render::RenderedPage;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::display::{Picture, PictureSize};
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+use halopdf_ui::style::DataColor;
 
 use super::change::{Font, Letters, Paragraph, dressed, font_of, place_of, with_position};
 use super::{Current, Target, current, painter};
@@ -62,7 +62,6 @@ impl Work {
         let Work { mut copy, font, change, of } = self;
         let source = match font {
             Some(Font::Ready(source)) => Some(source),
-            #[cfg(not(target_arch = "wasm32"))]
             Some(Font::File(path, face)) => crate::files::read_face(&path, face).ok().map(|bytes| FontSource::File(Arc::new(bytes))),
             None => None,
         };
@@ -222,7 +221,7 @@ impl Sample {
         const EDGE: Color32 = Color32::from_gray(200);
         let Pane { width, height } = self.pane;
         let shown = self.texture.as_ref().map(|texture| (texture.id(), texture.size_vec2() / self.density));
-        let paint = move |cx: &craft::ui::primitives::ContentPainterCx<'_>, rect: Rect| {
+        let paint = move |cx: &halopdf_ui::primitives::ContentPainterCx<'_>, rect: Rect| {
             cx.with_draw(|draw| {
                 let paper = PaintShape::Rect(rect, CornerRadius::same(4));
                 draw.data_fill(&paper, DataColor::new(Color32::WHITE));

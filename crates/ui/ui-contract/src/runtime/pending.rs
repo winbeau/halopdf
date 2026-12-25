@@ -199,7 +199,7 @@ fn queue_of(ctx: &Context, jobs: &Arc<dyn Jobs>) -> Arc<JobQueue<Id, ()>> {
         _ => {
             let wake_ctx = ctx.clone();
             let wake = Wake::new(move || repaint::request(&wake_ctx));
-            let queue = Arc::new(JobQueue::new(jobs.clone(), wake, QueueOptions { name: "craft-pending", ..QueueOptions::default() }));
+            let queue = Arc::new(JobQueue::new(jobs.clone(), wake, QueueOptions { name: "halopdf-pending", ..QueueOptions::default() }));
             state.queue = Some((jobs.clone(), queue.clone()));
             queue
         }

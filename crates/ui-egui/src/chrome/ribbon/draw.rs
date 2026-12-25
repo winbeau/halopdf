@@ -1,11 +1,11 @@
 //! The Draw tab: pens ready to use, shapes and measuring.
 
-use craft::behavior::IconId;
-use craft::menu::RibbonGroup;
-use craft::ui::contract::{MemoProps, Outbox};
-use craft::ui::primitives::{ContentPainterCx, PaintShape};
-use craft::ui::style::DataColor;
 use egui::{CornerRadius, Rect, Shape, Stroke, pos2, vec2};
+use halopdf_behavior::IconId;
+use halopdf_menu::RibbonGroup;
+use halopdf_ui::contract::{MemoProps, Outbox};
+use halopdf_ui::primitives::{ContentPainterCx, PaintShape};
+use halopdf_ui::style::DataColor;
 
 use super::items::{Item, choice, large, named, small};
 use super::samples::{gallery, highlighter, on_card};

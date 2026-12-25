@@ -10,9 +10,15 @@ workspace = true
 
 [dependencies]
 halopdf-ui-egui = { workspace = true }
-# The framework, through its facade (contract head): host, platform, pages and quit,
-# and the UI runtime and window policy the window is installed with.
-craft = { workspace = true, features = ["platform", "pages", "quit", "ui", "window"] }
+# The interface components the window is installed with.
+halopdf-behavior = { workspace = true }
+halopdf-desktop = { workspace = true }
+halopdf-host = { workspace = true, features = ["ui"] }
+halopdf-pages = { workspace = true, features = ["ui"] }
+halopdf-quit = { workspace = true, features = ["ui"] }
+halopdf-settings = { workspace = true }
+halopdf-ui = { workspace = true }
+halopdf-window = { workspace = true, features = ["ui"] }
 # `build_info`: the version and compile-time build label for `--version` and the log.
 halopdf-engine = { workspace = true }
 # `crypto_env`: the cryptography environment the engine opens files with.
@@ -43,13 +49,14 @@ wayland-protocols = { version = "0.32", features = ["client"] }
 raw-window-handle = "0.6"
 
 [dev-dependencies]
+halopdf-atomic = { workspace = true }
 # Waits for wgpu's adapter, device and error-scope futures in tests (already in the tree through wgpu).
 pollster = "1.0"
 # Runs the app for a frame in tests, so what it shows (its notices) can be read (already in the tree through the UI crate's tests).
 egui_kittest = { workspace = true, features = ["eframe"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-# Exercise the vendored Wayland scroll policy with the actual winit event type.
+# Exercise the winit fork's Wayland scroll policy with the actual winit event type.
 winit = { version = "0.30", default-features = false, features = ["wayland"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

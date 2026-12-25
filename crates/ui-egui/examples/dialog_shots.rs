@@ -13,13 +13,13 @@
 
 use std::sync::Arc;
 
-use craft::print::ui::HostedPrint;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use halopdf_engine::form_scripts::Format;
 use halopdf_engine::print::spool;
 use halopdf_engine::{Edit, FieldProps};
+use halopdf_system_print::ui::HostedPrint;
 use halopdf_ui_egui::{DigitalIdEntry, HaloPdfApp};
 use serde_json::{Value, json};
 
@@ -563,8 +563,8 @@ fn printer(name: &str, default: bool) -> spool::Printer {
 fn shell(file: &str, lang: &str, theme: &str, size: egui::Vec2, printers: bool) -> Shell {
     let (file, lang, theme) = (file.to_owned(), lang.to_owned(), theme.to_owned());
     let mut h = Harness::builder().with_size(size).with_pixels_per_point(2.0).build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         let mut app = support::app(&cc.egui_ctx);
         let listed = if printers { vec![printer("Office LaserJet", true), printer("Studio Photo", false)] } else { Vec::new() };

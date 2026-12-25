@@ -4,13 +4,13 @@
 use std::time::Duration;
 
 use crate::support::AppHarness as _;
-use craft::ui::primitives::textures::{TextureState, ThumbRequest};
-use craft::ui::tile_grid::TileZoom;
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, Pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_render::{PageRenderer, RenderRequest, RequestKind};
+use halopdf_ui::primitives::textures::{TextureState, ThumbRequest};
+use halopdf_ui::tile_grid::TileZoom;
 use halopdf_ui_egui::settings::import_json;
 use halopdf_ui_egui::{CombineView, FilePurpose, HaloPdfApp};
 
@@ -163,7 +163,7 @@ fn settle(h: &mut Harness<'static, HaloPdfApp>, done: impl Fn(&HaloPdfApp) -> bo
 
 /// What the grid's thumbnails are read at.
 fn request(h: &Harness<'static, HaloPdfApp>, name: &str, stacked: bool) -> ThumbRequest {
-    let env = craft::ui::runtime::env::Env::of_root(&h.ctx);
+    let env = halopdf_ui::runtime::env::Env::of_root(&h.ctx);
     let tokens = &env.tokens;
     let side = card(h, name).width() - 2.0 * tokens.size.icon.md - if stacked { 2.0 * tokens.space.gap.tight } else { 0.0 };
     ThumbRequest::for_cell(side, h.ctx.pixels_per_point())

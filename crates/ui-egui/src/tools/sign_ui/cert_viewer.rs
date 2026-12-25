@@ -1,16 +1,16 @@
 //! The Certificate Viewer dialog: the chain as a tree, and under it the selected certificate's tabs.
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, CollectionEvent, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::dialog::{Dialog, dialog_card};
-use craft::ui::form::Field;
-use craft::ui::list::{List, ListRow};
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::runtime::env::Label;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::text::SelectableText;
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, CollectionEvent, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::dialog::{Dialog, dialog_card};
+use halopdf_ui::form::Field;
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::text::SelectableText;
 
 use super::panel::{CertTab, CertViewer, hex, key_usage};
 use super::{Certificate, HaloPdfApp, sign};

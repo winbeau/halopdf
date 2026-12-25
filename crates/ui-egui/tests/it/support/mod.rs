@@ -4,22 +4,22 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use craft::host::target::ShellInfo;
-use craft::host::{AppInfo, Files, Host, InlineJobs, Jobs, ManualJobs, ScriptedFiles, Wake};
-use craft::keymap::CommandRef;
-use craft::platform::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, Flavor, TEXT};
-use craft::platform::open::FileIntake;
-use craft::platform::watch::FileWatch;
-use craft::ui::InstallSpec;
-use craft::ui::runtime::commands::{FireSource, fire};
-use craft::ui::runtime::env::WindowKey;
-use craft::ui::runtime::toast;
-use craft::ui::shell::embed;
-use craft::window::system::NoWindows;
 use egui::FontId;
 use egui::epaint::text::{Fonts, TextOptions};
 use egui_kittest::Harness;
+use halopdf_desktop::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, Flavor, TEXT};
+use halopdf_desktop::open::FileIntake;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::target::ShellInfo;
+use halopdf_host::{AppInfo, Files, Host, InlineJobs, Jobs, ManualJobs, ScriptedFiles, Wake};
+use halopdf_keymap::CommandRef;
+use halopdf_ui::InstallSpec;
+use halopdf_ui::runtime::commands::{FireSource, fire};
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::runtime::toast;
+use halopdf_ui::shell::embed;
 use halopdf_ui_egui::{AppServices, HaloPdfApp, RightPanel, i18n};
+use halopdf_window::system::NoWindows;
 use std::path::PathBuf;
 
 pub mod apps;
@@ -174,7 +174,7 @@ pub fn install_runtime(ctx: &egui::Context) {
 }
 
 /// Install a runtime with the supplied desktop topology.
-pub fn install_runtime_with(ctx: &egui::Context, windows: Arc<dyn craft::window::system::WindowSystem>) {
+pub fn install_runtime_with(ctx: &egui::Context, windows: Arc<dyn halopdf_window::system::WindowSystem>) {
     let spec = InstallSpec::new(ShellInfo::default(), windows);
     embed::install(ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(i18n::Lang::EN)).expect("the runtime installs on a fresh context");
     pin_shell_os(ctx);
@@ -184,9 +184,9 @@ pub fn install_runtime_with(ctx: &egui::Context, windows: Arc<dyn craft::window:
 /// and capabilities. Without it a macOS runner gave the tests its own shell (⌘ chords, the macOS
 /// menu layout), so tests written for the in-window menu bar and Ctrl failed there and passed on
 /// Linux and Windows. A test of another platform's behaviour sets it with
-/// `craft::ui::testing::windows::set_os` (the shell) or `ctx.set_os` (egui's OS only), as before.
+/// `halopdf_ui::testing::windows::set_os` (the shell) or `ctx.set_os` (egui's OS only), as before.
 pub fn pin_shell_os(ctx: &egui::Context) {
-    craft::ui::testing::windows::set_os(ctx, craft::host::target::Os::Linux);
+    halopdf_ui::testing::windows::set_os(ctx, halopdf_host::target::Os::Linux);
 }
 
 /// A clipboard backend the tests share: what the app writes is read back through the clone the test keeps.

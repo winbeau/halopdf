@@ -12,8 +12,7 @@ use std::sync::Arc;
 
 use halopdf_i18n::{I18n, Lang};
 
-pub use files::{FileError, FileFilter, Files, NoPickFiles, PickAnswer, PickId, PickKind, PickRequest, Picked, ScriptedFiles, WriteIntent};
-#[cfg(not(target_arch = "wasm32"))]
+pub use files::{FileError, FileFilter, Files, NoPickFiles, PickAnswer, PickId, PickKind, PickRequest, Picked, ScriptedFiles};
 pub use services::ThreadJobs;
 pub use services::{AppInfo, Commands, InlineJobs, Jobs, ManualJobs, MemorySections, NoCommands, Section, SectionStore, Wake};
 
@@ -140,7 +139,7 @@ impl HostBuilder {
         self
     }
 
-    /// Default: `ThreadJobs`; [`InlineJobs`] on wasm32.
+    /// Default: `ThreadJobs`.
     pub fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
         self.jobs = Some(jobs);
         self
@@ -169,18 +168,9 @@ impl HostBuilder {
 }
 
 /// The jobs a host runs when its builder sets none, and what a library feature runs its background work on when no
-/// host is installed: [`ThreadJobs`] on native targets. On wasm32 it is [`InlineJobs`]; a [`queue::JobQueue`] there
-/// has no lanes (`QueueOptions::default_lanes` is 0), so its owner runs one job per pass with `run_inline` and no
-/// job runs inside the call that queued it.
-#[cfg(not(target_arch = "wasm32"))]
+/// host is installed: [`ThreadJobs`].
 pub fn default_jobs() -> Arc<dyn Jobs> {
     Arc::new(ThreadJobs)
-}
-
-/// The jobs a host runs when its builder sets none; see the native definition.
-#[cfg(target_arch = "wasm32")]
-pub fn default_jobs() -> Arc<dyn Jobs> {
-    Arc::new(InlineJobs)
 }
 
 #[cfg(feature = "ui")]
@@ -220,10 +210,10 @@ mod tests {
     #[test]
     fn failing_writes_refuse_only_their_path() {
         let files = ScriptedFiles::new().with_file("/docs/a.pdf", b"old".to_vec()).failing_writes("/docs/a.pdf");
-        let refused = files.write(std::path::Path::new("/docs/a.pdf"), b"new", WriteIntent::Save);
+        let refused = files.write(std::path::Path::new("/docs/a.pdf"), b"new");
         assert_eq!(refused, Err(FileError::PermissionDenied("/docs/a.pdf".into())));
         assert_eq!(files.file(std::path::Path::new("/docs/a.pdf")).as_deref(), Some(&b"old"[..]), "the refused write kept the old bytes");
-        assert_eq!(files.write(std::path::Path::new("/docs/b.pdf"), b"new", WriteIntent::Save), Ok(false));
+        assert_eq!(files.write(std::path::Path::new("/docs/b.pdf"), b"new"), Ok(()));
         assert_eq!(files.file(std::path::Path::new("/docs/b.pdf")).as_deref(), Some(&b"new"[..]));
     }
 
@@ -233,7 +223,7 @@ mod tests {
     fn written_lists_the_writes_that_took_in_order() {
         let files = ScriptedFiles::new().with_file("/docs/kept.pdf", b"old".to_vec()).failing_writes("/docs/refused.pdf");
         for path in ["/out/b.pdf", "/docs/refused.pdf", "/out/a.pdf", "/out/b.pdf"] {
-            let _ = files.write(std::path::Path::new(path), b"new", WriteIntent::Save);
+            let _ = files.write(std::path::Path::new(path), b"new");
         }
         let written: Vec<std::path::PathBuf> = ["/out/b.pdf", "/out/a.pdf", "/out/b.pdf"].map(Into::into).into();
         assert_eq!(files.written(), written);
@@ -249,27 +239,24 @@ mod tests {
         let files = ScriptedFiles::new().with_file(existing, b"keep".to_vec()).failing_writes(refused);
         assert!(files.exists(existing), "a pre-existing scripted file exists");
         assert!(!files.exists(missing), "a path not in the service does not exist");
-        assert!(files.write(refused, b"no", WriteIntent::SaveAs).is_err());
+        assert!(files.write(refused, b"no").is_err());
         assert!(!files.exists(refused), "a refused write does not create an entry");
-        assert_eq!(files.write(missing, b"ok", WriteIntent::SaveAs), Ok(false));
+        assert_eq!(files.write(missing, b"ok"), Ok(()));
         assert!(files.exists(missing), "an accepted write exists afterwards");
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let dir = std::env::temp_dir().join(format!("craft-host-exists-{}", std::process::id()));
-            std::fs::create_dir_all(&dir).unwrap();
-            let on_disk = dir.join("present.pdf");
-            let absent = dir.join("absent.pdf");
-            let _ = std::fs::remove_file(&on_disk);
-            let _ = std::fs::remove_file(&absent);
-            let disk = NoPickFiles::default();
-            assert!(!disk.exists(&on_disk));
-            assert!(!disk.exists(&absent));
-            assert_eq!(disk.write(&on_disk, b"data", WriteIntent::SaveAs), Ok(false));
-            assert!(disk.exists(&on_disk), "NoPickFiles reports a written file on disk");
-            assert!(!disk.exists(&absent), "NoPickFiles reports a missing path as absent");
-            let _ = std::fs::remove_file(&on_disk);
-            let _ = std::fs::remove_dir(&dir);
-        }
+        let dir = std::env::temp_dir().join(format!("craft-host-exists-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let on_disk = dir.join("present.pdf");
+        let absent = dir.join("absent.pdf");
+        let _ = std::fs::remove_file(&on_disk);
+        let _ = std::fs::remove_file(&absent);
+        let disk = NoPickFiles::default();
+        assert!(!disk.exists(&on_disk));
+        assert!(!disk.exists(&absent));
+        assert_eq!(disk.write(&on_disk, b"data"), Ok(()));
+        assert!(disk.exists(&on_disk), "NoPickFiles reports a written file on disk");
+        assert!(!disk.exists(&absent), "NoPickFiles reports a missing path as absent");
+        let _ = std::fs::remove_file(&on_disk);
+        let _ = std::fs::remove_dir(&dir);
     }
 }

@@ -1,5 +1,5 @@
-use craft::pages::ui::THUMBNAIL_ZOOM;
-use craft::pages::{Fit, LayoutOptions, PageDisplay, shown_row};
+use halopdf_pages::ui::THUMBNAIL_ZOOM;
+use halopdf_pages::{Fit, LayoutOptions, PageDisplay, shown_row};
 
 use super::{DocInfo, DocView, PT, SavedDisplay, vec2};
 

@@ -6,11 +6,11 @@
 //! one a key fired while it is disabled to [`HaloPdfApp::run_declined`].
 
 pub(crate) mod catalog;
-use craft::pages::PageDisplay;
-use craft::theme::ModeChoice;
-use craft::ui::runtime::commands::Fired;
 use halopdf_engine::Edit;
 use halopdf_engine::commands::{self, CommandSpec, Shortcut};
+use halopdf_pages::PageDisplay;
+use halopdf_theme::ModeChoice;
+use halopdf_ui::runtime::commands::Fired;
 
 use crate::{HaloPdfApp, Mode, PropsTab, RightPanel, SaveTarget};
 
@@ -34,7 +34,7 @@ pub(crate) const FIRST_PAGE: Shortcut = Shortcut::cmd_shift("↑");
 pub(crate) const LAST_PAGE: Shortcut = Shortcut::cmd_shift("↓");
 
 /// Whether shortcuts are written the macOS way (`⇧⌘S`) rather than `Ctrl+Shift+S`. egui knows the
-/// platform from the build target, and on the web from the browser's user agent. The catalog picks
+/// platform from the build target. The catalog picks
 /// each command's chord by it.
 pub(crate) fn mac_shortcuts(ctx: &egui::Context) -> bool {
     ctx.os() == egui::os::OperatingSystem::Mac
@@ -102,12 +102,12 @@ impl HaloPdfApp {
         }
         let id = fired.command.id.as_str();
         // A collapsed ribbon opened for one command goes back once it has run.
-        if fired.source != craft::ui::runtime::commands::FireSource::Key {
+        if fired.source != halopdf_ui::runtime::commands::FireSource::Key {
             self.ribbon_open = None;
         }
         // A Save shortcut pressed on one frame fires at the start of the next frame; if another
         // document became active meanwhile, the shortcut belongs to the first document, not the new one.
-        if fired.source == craft::ui::runtime::commands::FireSource::Key
+        if fired.source == halopdf_ui::runtime::commands::FireSource::Key
             && matches!(id, "file.save" | "file.save_as")
             && self.last_frame_active.is_some()
             && self.last_frame_active != self.active_ids().map(|(_, doc)| doc)
@@ -116,13 +116,13 @@ impl HaloPdfApp {
         }
         // In a text the arrows with ⌘ move the caret, and select with ⇧: the text took the press, and the page stays.
         if matches!(id, "view.previous_page" | "view.next_page" | "view.first_page" | "view.last_page")
-            && fired.source == craft::ui::runtime::commands::FireSource::Key
+            && fired.source == halopdf_ui::runtime::commands::FireSource::Key
             && crate::menus::text_editing(ctx)
         {
             return;
         }
         // The menu bar took a key that is Format text's for the text selected on the page.
-        if fired.source == craft::ui::runtime::commands::FireSource::Key && crate::format_text_ui::keys::stands_for(self, ctx, &fired.command) {
+        if fired.source == halopdf_ui::runtime::commands::FireSource::Key && crate::format_text_ui::keys::stands_for(self, ctx, &fired.command) {
             return;
         }
         // The OCR Verify screen keeps the window's toolbars and owns F8 and Shift+F8 (the next
@@ -140,9 +140,9 @@ impl HaloPdfApp {
             && !self.is_preparing()
             && id == crate::menus::PASTE
             && fired.pasted.is_none()
-            && fired.source == craft::ui::runtime::commands::FireSource::Menu
+            && fired.source == halopdf_ui::runtime::commands::FireSource::Menu
         {
-            craft::ui::runtime::overlay::close_popups(ctx);
+            halopdf_ui::runtime::overlay::close_popups(ctx);
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
             return;
         }
@@ -226,7 +226,7 @@ impl HaloPdfApp {
                 }
             }
             "view.rail.left" | "view.rail.right" => {
-                use craft::behavior::DockSide;
+                use halopdf_behavior::DockSide;
                 let side = if id == "view.rail.left" { DockSide::Start } else { DockSide::End };
                 if let Err(e) = crate::side_panels::set_rail_side(self, side) {
                     self.notify_error(e);
@@ -319,7 +319,7 @@ impl HaloPdfApp {
 
     /// Switches between light and dark from the mode the interface shows now.
     fn toggle_theme(&mut self, ctx: &egui::Context) {
-        let next = if self.root_env(ctx).resolved(ctx).mode == craft::theme::Mode::Light { ModeChoice::Dark } else { ModeChoice::Light };
+        let next = if self.root_env(ctx).resolved(ctx).mode == halopdf_theme::Mode::Light { ModeChoice::Dark } else { ModeChoice::Light };
         self.set_theme_preference(next);
     }
 
@@ -452,7 +452,7 @@ impl HaloPdfApp {
             return if id == "edit.copy" { self.copy_from_canvas(ctx, i) } else { self.cut_from_canvas(ctx, i) };
         }
         let Some(spec) = commands::command(id) else { return false };
-        let close_empty_window = id == "file.close" && self.active.is_none() && mac_shortcuts(ctx) && !cfg!(target_arch = "wasm32");
+        let close_empty_window = id == "file.close" && self.active.is_none() && mac_shortcuts(ctx);
         if !close_empty_window && !self.command_enabled(spec) {
             let why = self.disabled_reason(spec);
             self.notify(why);
@@ -488,7 +488,7 @@ impl HaloPdfApp {
             "file.close" => match active {
                 Some(i) => self.request_close_tab(ctx, i),
                 // macOS ⌘W closes the window when no document is open (#869), through the quit guard.
-                None if crate::commands::mac_shortcuts(ctx) && !cfg!(target_arch = "wasm32") => {
+                None if crate::commands::mac_shortcuts(ctx) => {
                     self.request_quit(ctx);
                 }
                 None => {}
@@ -536,7 +536,7 @@ impl HaloPdfApp {
             "create.clipboard" => self.create_from_clipboard(),
             "optimize.reduce" => self.reduce_file_size(ctx),
             "help.shortcuts" => self.open_shortcuts(ctx),
-            "help.about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
+            "help.about" => self.open_about(halopdf_ui::patterns::form_dialogs::AboutTab::default()),
             _ => return None,
         }
         Some(true)
@@ -573,7 +573,7 @@ impl HaloPdfApp {
                         // Navigation and this command can arrive before the next rail frame.
                         view.page_input = view.current_page_label(doc.info.pages.get(view.current()).map(|p| p.label.as_str()));
                     }
-                    craft::ui::runtime::focus::request(ctx, craft::ui::runtime::focus::FocusTarget::Id(id));
+                    halopdf_ui::runtime::focus::request(ctx, halopdf_ui::runtime::focus::FocusTarget::Id(id));
                     view.page_input_reselect = true;
                 }
             }

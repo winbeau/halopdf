@@ -4,16 +4,16 @@
 
 use std::collections::HashMap;
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Row;
-use craft::ui::list::{List, ListRow};
-use craft::ui::runtime::env::Label;
-use craft::ui::runtime::focus::{self, FocusTarget};
-use craft::ui::style::Span;
-use craft::ui::text::TextField;
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::style::Span;
+use halopdf_ui::text::TextField;
 
 use super::right::PanelResult;
 use crate::HaloPdfApp;

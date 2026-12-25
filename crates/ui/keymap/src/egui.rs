@@ -1,16 +1,13 @@
 //! Conversions between the crate's keys and egui's, and matching egui key presses to chords.
-//! [`platform`] gives the platform to build a keymap for, the browser's operating system included
-//! on the web.
+//! [`platform`] gives the platform to build a keymap for.
 
 use ::egui::{Context, Event, Key as EguiKey, Modifiers};
 
 use crate::chord::{Key, Mods, Platform};
 use crate::layout::KeyInput;
 
-/// The platform to build a keymap for in this context. Unlike [`Platform::current`], a web build
-/// gets the browser's operating system, which eframe reads from the user agent, so a Mac browser
-/// shows and matches Cmd shortcuts. eframe sets it before the first frame; an app that builds its
-/// keymap earlier rebuilds it when this differs.
+/// The platform to build a keymap for in this context. It differs from
+/// [`Platform::current`] in a test that sets another system.
 pub fn platform(ctx: &Context) -> Platform {
     Platform::of_egui(ctx.os())
 }
@@ -68,7 +65,7 @@ impl Mods {
 
 impl KeyInput {
     /// What an egui key press reports: the logical key as typed and the physical key. On a layout
-    /// that is not Latin, the suite's egui-winit reports the Latin layout's letter as the logical
+    /// that is not Latin, the fork's egui-winit reports the Latin layout's letter as the logical
     /// key (Linux, Windows, and macOS with ⌘ held), and crates.io egui the physical key, so
     /// [`Layout::resolve`] takes a letter there before the position. The Latin layout's character
     /// comes from the frame's input. egui reports no Shift

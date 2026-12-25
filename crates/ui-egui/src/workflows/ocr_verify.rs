@@ -16,9 +16,9 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::host::queue::Priority;
 use halopdf_engine::ocr::{OcrGuard, OcrPage, OcrSettings, OutputMode, PlacedWord, clamp_region};
 use halopdf_engine::{DocId, Session};
+use halopdf_host::queue::Priority;
 
 // PLAN: assumed `super::job_count::JobCount` (pdf-print-ocr-w6): `Default`, `set(done, total)`, `read() -> (usize, usize)`, `cancel()`, `cancelled() -> bool`.
 use super::job_count::JobCount;
@@ -206,7 +206,7 @@ pub struct Reread {
 /// What the Verify screen was asked to read while the models were still being downloaded
 /// ([`OcrVerify::models_landed`] starts it once they are in).
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[allow(dead_code)]
 pub(crate) enum AwaitingModels {
     Run,
     Reread { page: usize, region: Option<[f32; 4]> },
@@ -244,7 +244,7 @@ pub struct OcrVerify {
     pub(crate) awaiting_models: Option<AwaitingModels>,
     /// The correction text field's current contents.
     pub correction: String,
-    /// Where the per-language dictionary files live (`None`: off, e.g. the web build).
+    /// Where the per-language dictionary files live (`None`: off).
     pub dictionary_dir: Option<PathBuf>,
     /// Language of the captured recognition, independent of the interface locale.
     pub dictionary_language: String,
@@ -554,8 +554,8 @@ impl OcrVerify {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
-            // PLAN: assumed `craft::atomic::atomic_write(&Path, &[u8]) -> Result<(), impl Display>` (pdf-shell-w14 note).
-            craft::atomic::atomic_write(&path, text.as_bytes()).map_err(|e| e.to_string())?;
+            // PLAN: assumed `halopdf_atomic::atomic_write(&Path, &[u8]) -> Result<(), impl Display>` (pdf-shell-w14 note).
+            halopdf_atomic::atomic_write(&path, text.as_bytes()).map_err(|e| e.to_string())?;
         }
         Ok((entries, changed))
     }
@@ -957,7 +957,7 @@ impl OcrVerify {
 
     /// The model download is over: run what waited for it, or say why it can't. Nothing runs
     /// once the screen is closed.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[allow(dead_code)]
     pub(crate) fn models_landed(&mut self, app: &mut HaloPdfApp, outcome: Result<(), String>) {
         let Some(what) = self.awaiting_models.take() else { return };
         self.message.clear();
@@ -1371,7 +1371,7 @@ fn save_editable(app: &mut HaloPdfApp, bytes: Arc<Vec<u8>>, name: String, doc: O
             .is_some_and(|(s, parent)| s.parent().is_some_and(|p| p == parent));
         same_name && same_folder
     };
-    let request = craft::host::PickRequest::save("export").filter("PDF", &["pdf"]).file_name(name.clone());
+    let request = halopdf_host::PickRequest::save("export").filter("PDF", &["pdf"]).file_name(name.clone());
     app.pick_file(request, None, move |app, _, picked| {
         // A cancelled or unavailable picker leaves the review as it was.
         let Some(picked) = picked.first_path() else { return };
@@ -1389,8 +1389,8 @@ fn save_editable(app: &mut HaloPdfApp, bytes: Arc<Vec<u8>>, name: String, doc: O
 fn write_editable(app: &mut HaloPdfApp, target: &std::path::Path, bytes: Arc<Vec<u8>>) {
     with_state(app, |v, _| v.phase = Phase::Saving);
     // PLAN: assumed `HaloPdfApp::host: Arc<Host>` (pdf-hub-w1).
-    match app.host.files().write(target, &bytes, craft::host::WriteIntent::SaveAs) {
-        Ok(_) => {
+    match app.host.files().write(target, &bytes) {
+        Ok(()) => {
             with_state(app, |v, _| v.finish());
             app.notify(crate::i18n::fmt(tl!("Wrote {name}"), &[("name", &target.to_string_lossy())]));
         }
@@ -1413,9 +1413,9 @@ fn refresh_view(app: &mut HaloPdfApp, ctx: &egui::Context, doc: DocId) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::host::Picked;
     use halopdf_engine::Session;
     use halopdf_engine::ocr::EngineChoice;
+    use halopdf_host::Picked;
 
     /// A word box that sits where a real placed word would (high on the page, reading left
     /// to right).
@@ -1916,8 +1916,8 @@ mod tests {
     /// save dialog never touches the review either — Accept can simply be tried again.
     #[test]
     fn editable_save_lands_and_a_failed_or_cancelled_one_keeps_the_review() {
-        let files = Arc::new(craft::host::ScriptedFiles::new());
-        let host = craft::host::Host::builder(crate::APP_INFO).files(files.clone()).build();
+        let files = Arc::new(halopdf_host::ScriptedFiles::new());
+        let host = halopdf_host::Host::builder(crate::APP_INFO).files(files.clone()).build();
         let mut app = HaloPdfApp::for_unit_tests_on(Arc::new(host));
         let text = app.session.create_from_text("t", "Recognize these scanned words").expect("fixture");
         // The source is a file on disk, which the destination is compared with.
@@ -1936,7 +1936,7 @@ mod tests {
         app.ocr_draft.output_mode = OutputMode::EditableText;
         // The source file as the destination is refused: nothing is written, the review stays
         // in ReviewReady with the edit, Accept is enabled again.
-        use craft::host::Files as _;
+        use halopdf_host::Files as _;
         // Each answer is queued for the save dialog the next Accept opens.
         files.answer_next(Picked::Paths(vec![source.clone()])).expect("queued");
         with_state(&mut app, |v, app| do_accept(v, app, &egui::Context::default()));
@@ -2265,25 +2265,6 @@ mod tests {
         assert_eq!(app.ocr_verify.text_of((0, 0)), Some("Edited"));
     }
 
-    /// The embedding page hears an open review as work it would lose, as the reload warning does,
-    /// and hears it go once the review is rejected.
-    #[test]
-    fn the_embedding_page_hears_an_open_review() {
-        let (mut app, _) = reviewing_the_first_of_three();
-        let reports = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let sink = reports.clone();
-        app.host_dirty = Some(Box::new(move |dirty| sink.lock().expect("not poisoned").push(dirty)));
-        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
-            crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
-            app
-        });
-        h.run_steps(2);
-        assert_eq!(reports.lock().expect("not poisoned").last(), Some(&true), "an open review is work at risk");
-        assert!(h.state_mut().ocr_verify.reject());
-        h.run_steps(2);
-        assert_eq!(reports.lock().expect("not poisoned").last(), Some(&false), "rejected, nothing is at risk");
-    }
-
     /// A run of one page shows that page when its reading lands, not page 1.
     #[test]
     fn a_finished_run_shows_a_page_it_read() {
@@ -2322,7 +2303,7 @@ mod tests {
     #[test]
     fn quitting_brings_an_open_review_forward() {
         // PLAN: assumed `HaloPdfApp::close_requested(&mut self) -> CloseDecision` (pdf-shell-w15) and the shell's `CloseDecision` at this path.
-        use craft::ui::shell::embed::CloseDecision;
+        use halopdf_ui::shell::embed::CloseDecision;
         let mut app = HaloPdfApp::for_unit_tests();
         let bytes = Session::new().create_from_text("t", "Recognize these scanned words").expect("fixture").to_vec();
         for name in ["a.pdf", "b.pdf"] {

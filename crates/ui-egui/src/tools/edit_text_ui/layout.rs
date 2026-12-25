@@ -1,5 +1,5 @@
-use craft::ui::fonts::{FaceBytes, FaceState, FontRef};
-use craft::ui::primitives::FacesCx;
+use halopdf_ui::fonts::{FaceBytes, FaceState, FontRef};
+use halopdf_ui::primitives::FacesCx;
 
 use egui::{Color32, FontFamily, FontId};
 use halopdf_engine::FontSource;

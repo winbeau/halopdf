@@ -1,6 +1,6 @@
 //! The Convert tab: other files into PDF, PDF into other files, and scans read and made smaller.
 
-use craft::ui::contract::Outbox;
+use halopdf_ui::contract::Outbox;
 
 use super::items::{Item, large, small};
 use super::{Groups, OfficePickKind, RibbonAction, airy_group};

@@ -8,23 +8,23 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-use craft::behavior::CanvasView;
-use craft::behavior::edit_history::{EditHistory, Step};
-use craft::behavior::geometry::quad::{BoxAllow, BoxHandles, BoxRules, BoxState, ScaleRule};
-use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
-use craft::behavior::value::{EditEvent, GestureId, Mixed};
-use craft::draw::ui::transform::TransformBox;
-use craft::pages::ui::PageBody;
-use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection, click_selection};
-use craft::theme::variant::Tone;
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::fonts::FontRef;
-use craft::ui::runtime::focus::FocusRequest;
 use egui::epaint::text::CharIndex;
 use egui::{Pos2, Rect, Vec2, pos2, vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::edit_history::{EditHistory, Step};
+use halopdf_behavior::geometry::quad::{BoxAllow, BoxHandles, BoxRules, BoxState, ScaleRule};
+use halopdf_behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
+use halopdf_behavior::value::{EditEvent, GestureId, Mixed};
+use halopdf_draw::ui::transform::TransformBox;
 use halopdf_engine::{Edit, FontSource, LetterFonts, TextFormat};
+use halopdf_pages::ui::PageBody;
 use halopdf_render::DocInfo;
+use halopdf_text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection, click_selection};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::canvas_controls::SelectionOutline;
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::runtime::focus::FocusRequest;
 
 use crate::canvas::page_parts::{Owner, PagePartsOutput};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
@@ -1167,7 +1167,7 @@ pub(crate) fn paragraph_controls(
         let held = blocks
             .iter()
             .enumerate()
-            .find_map(|(block, _)| craft::ui::runtime::pointer::active_part(ui.ctx(), width_frame_id(ui, page, block)).map(|_| (page, block)));
+            .find_map(|(block, _)| halopdf_ui::runtime::pointer::active_part(ui.ctx(), width_frame_id(ui, page, block)).map(|_| (page, block)));
         let framed = held
             .or(hovered)
             .filter(|(p, _)| *p == page)
@@ -1617,7 +1617,7 @@ impl TextEditorHost for ParagraphHost<'_> {
     /// The page's rows are one paragraph, though its text has a line break after each for the editor.
     fn paragraph(&mut self, offset: usize) -> Range<usize> {
         let text = &self.ed.text;
-        let Some((block, _)) = &self.ed.source else { return craft::text::ui::editor::paragraph_of(text, offset) };
+        let Some((block, _)) = &self.ed.source else { return halopdf_text::ui::editor::paragraph_of(text, offset) };
         let bytes = block.paragraph_in(text, byte_of(text, offset));
         char_of(text, bytes.start)..char_of(text, bytes.end)
     }
@@ -1881,7 +1881,7 @@ fn brush_over(
     ctx: &egui::Context,
     brush: &mut painter::Brush,
     pressed_closed: bool,
-    output: &craft::text::ui::editor::TextEditorOutput,
+    output: &halopdf_text::ui::editor::TextEditorOutput,
     ended: Option<EditorEnd>,
 ) -> Option<EditorEnd> {
     brush.in_editor |= output.response.is_pointer_button_down_on() && !pressed_closed;
@@ -1929,7 +1929,7 @@ pub(crate) fn editor_notes(
     notes: &[(Tone, &'static str)],
     offer: Option<&'static str>,
 ) -> (Option<Rect>, bool) {
-    use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
+    use halopdf_ui::notices::{Notice, NoticeAction, NoticeLayout};
     /// The height of a note of one line, in points, and of one with a button.
     const NOTE: f32 = 48.0;
     const OFFER: f32 = 84.0;
@@ -2013,9 +2013,9 @@ pub(crate) fn finished_edit(ed: LineEditor) -> Option<Edit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::ui::primitives::textures::{Revision, TextureState};
     use egui::Color32;
     use halopdf_engine::TextAlign::{Center, Right};
+    use halopdf_ui::primitives::textures::{Revision, TextureState};
 
     /// A box's text and its rows' alignments, as its history holds them.
     fn typed(text: &str, aligns: &[Option<halopdf_engine::TextAlign>]) -> Typed {

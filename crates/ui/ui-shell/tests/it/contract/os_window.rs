@@ -18,11 +18,10 @@ use halopdf_window::policy::{Decision, Desktop, DesktopKind};
 use std::cell::Cell;
 use std::sync::Arc;
 
-/// With the platform answering the hit test (a sink installed), the strips a modal shows over the title bar join the
-/// window's exclusive list as drag areas, as the bar's band does: the bar beside the dialog still moves the window,
-/// through the platform.
+/// The strips a modal shows over the title bar join the window's exclusive list as drag areas, as the bar's band does:
+/// the bar beside the dialog still moves the window.
 #[trial]
-fn a_modals_strip_stands_for_the_hit_sink() {
+fn the_bar_beside_a_modal_still_moves_the_window() {
     let shell = ShellInfo::default();
     let shell = shell.clone().caps(shell.caps.union(Caps::OS_RESIZES_UNDECORATED));
     let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
@@ -30,7 +29,6 @@ fn a_modals_strip_stands_for_the_hit_sink() {
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
     let windows = Windows::with(InstallSpec::new(shell, Arc::new(NoWindows)).frame(Decision { frame, overridden: None, desktop }));
     let host = WindowHost::of(&windows.ctx);
-    let _sink = host.install_hit_sink(ViewportId::ROOT);
     let (bar, dialog) = (Cell::new(Rect::NOTHING), Cell::new(Rect::NOTHING));
     let at = Pos2::new(300.0, 4.0);
     let frame = |events: Vec<egui::Event>| {
@@ -55,10 +53,11 @@ fn a_modals_strip_stands_for_the_hit_sink() {
     assert!(dialog.get().intersects(bar.get()) && dialog.get().left() > bar.get().left(), "the dialog lies over the bar");
     let beside = Pos2::new((bar.get().left() + dialog.get().left()) / 2.0, bar.get().center().y);
     let regions = host.caption_regions(ViewportId::ROOT).expect("the bar registered its parts");
-    assert_eq!(regions.hit(beside), Some(WindowHit::Move), "the strip beside the dialog is a drag area for the sink: {regions:?}");
+    assert_eq!(regions.hit(beside), Some(WindowHit::Move), "the strip beside the dialog is a drag area: {regions:?}");
     let mut sent = Vec::new();
     for events in [vec![moved(beside)], vec![press(beside)], vec![moved(beside + vec2(20.0, 0.0))], vec![release(beside + vec2(20.0, 0.0))]] {
         sent.extend(frame(events));
     }
-    assert!(sent.iter().all(|(_, command)| *command != ViewportCommand::StartDrag), "the platform moves the window, not the app: {sent:?}");
+    let moves = sent.iter().filter(|(_, command)| *command == ViewportCommand::StartDrag).count();
+    assert_eq!(moves, 1, "a drag of the strip starts one move of the window: {sent:?}");
 }

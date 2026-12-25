@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use craft::host::{Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use halopdf_engine::Edit;
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::{HaloPdfApp, SaveTarget};
 
 use crate::support::fixtures::stream;

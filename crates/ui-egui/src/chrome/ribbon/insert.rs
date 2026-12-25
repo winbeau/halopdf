@@ -1,6 +1,6 @@
 //! The Insert tab: pages, objects, references, comments, page marks and signatures.
 
-use craft::ui::contract::Outbox;
+use halopdf_ui::contract::Outbox;
 
 use super::items::{Item, choice, large, small};
 use super::{Groups, RibbonAction, airy_group};

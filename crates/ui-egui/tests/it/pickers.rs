@@ -10,12 +10,12 @@ use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
 use crate::support::AppHarness as _;
-use craft::host::{AppInfo, Host, ManualJobs, PickKind, Picked, ScriptedFiles, Wake};
-use craft::platform::clipboard::{Clipboard, EventClipboard};
-use craft::platform::open::{FileIntake, IntakeSender};
-use craft::platform::watch::FileWatch;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_desktop::clipboard::{Clipboard, EventClipboard};
+use halopdf_desktop::open::{FileIntake, IntakeSender};
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{AppInfo, Host, ManualJobs, PickKind, Picked, ScriptedFiles, Wake};
 use halopdf_render::{PageRenderer, RenderRequest, RequestKind};
 use halopdf_ui_egui::{AppServices, HaloPdfApp};
 
@@ -104,7 +104,7 @@ fn rig(docs: &[usize], files: ScriptedFiles) -> Rig {
     rig_with_file_service(docs, files.clone(), files)
 }
 
-fn rig_with_file_service(docs: &[usize], files: Arc<ScriptedFiles>, file_service: Arc<dyn craft::host::Files>) -> Rig {
+fn rig_with_file_service(docs: &[usize], files: Arc<ScriptedFiles>, file_service: Arc<dyn halopdf_host::Files>) -> Rig {
     let jobs = Arc::new(ManualJobs::new());
     let host = Arc::new(Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(jobs.clone()).files(file_service).build());
 
@@ -992,28 +992,20 @@ fn a_saved_attachment_carries_the_documents_zone() {
     // Hold the native picker at the host boundary but save through the real filesystem,
     // so the production callback can attach an actual NTFS alternate data stream.
     struct DiskWrites(Arc<ScriptedFiles>);
-    impl craft::host::Files for DiskWrites {
-        fn pick(&self, request: craft::host::PickRequest) -> craft::host::PickId {
+    impl halopdf_host::Files for DiskWrites {
+        fn pick(&self, request: halopdf_host::PickRequest) -> halopdf_host::PickId {
             self.0.pick(request)
         }
 
-        fn save(&self, request: craft::host::PickRequest, bytes: Vec<u8>) -> craft::host::PickId {
+        fn save(&self, request: halopdf_host::PickRequest, bytes: Vec<u8>) -> halopdf_host::PickId {
             self.0.save(request, bytes)
         }
 
-        fn can_pick(&self) -> bool {
-            self.0.can_pick()
-        }
-
-        fn browser_saves(&self) -> bool {
-            self.0.browser_saves()
-        }
-
-        fn take_answer(&self, id: craft::host::PickId) -> Option<Picked> {
+        fn take_answer(&self, id: halopdf_host::PickId) -> Option<Picked> {
             self.0.take_answer(id)
         }
 
-        fn forget(&self, id: craft::host::PickId) {
+        fn forget(&self, id: halopdf_host::PickId) {
             self.0.forget(id);
         }
 
@@ -1021,12 +1013,12 @@ fn a_saved_attachment_carries_the_documents_zone() {
             self.0.pick_pending()
         }
 
-        fn read(&self, path: &std::path::Path) -> Result<Vec<u8>, craft::host::FileError> {
-            craft::host::NoPickFiles::default().read(path)
+        fn read(&self, path: &std::path::Path) -> Result<Vec<u8>, halopdf_host::FileError> {
+            halopdf_host::NoPickFiles::default().read(path)
         }
 
-        fn write(&self, path: &std::path::Path, bytes: &[u8], intent: craft::host::WriteIntent) -> Result<bool, craft::host::FileError> {
-            craft::host::NoPickFiles::default().write(path, bytes, intent)
+        fn write(&self, path: &std::path::Path, bytes: &[u8]) -> Result<(), halopdf_host::FileError> {
+            halopdf_host::NoPickFiles::default().write(path, bytes)
         }
 
         fn last_folder(&self, purpose: &str) -> Option<std::path::PathBuf> {

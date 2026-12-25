@@ -1,9 +1,9 @@
 //! A rectangle dragged on one placed page: the one gesture of Snapshot, Crop, Prepare's field draw,
 //! Redact and SignArea.
 
-use craft::pages::ui::PlacedPage;
-use craft::ui::canvas::ToolContext;
 use egui::{Pos2, Rect, pos2};
+use halopdf_pages::ui::PlacedPage;
+use halopdf_ui::canvas::ToolContext;
 
 /// The placed page under `at`, if any.
 pub(crate) fn page_under(placed: &[PlacedPage], at: Pos2) -> Option<&PlacedPage> {

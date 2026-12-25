@@ -4,8 +4,8 @@
 use egui::{Key, Modifiers, Pos2};
 use std::sync::Arc;
 
-use craft::host::{Host, InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
+use halopdf_host::{Host, InlineJobs, Picked, ScriptedFiles};
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::panes::Place;
 

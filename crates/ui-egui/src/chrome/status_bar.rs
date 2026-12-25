@@ -3,21 +3,21 @@
 
 use std::cell::Cell;
 
-use craft::behavior::IconId;
-use craft::behavior::kurbo::Size;
-use craft::behavior::{EditEvent, canvas::zoom};
-use craft::theme::{TypeRole, Variant};
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::buttons::{Button, IconButton, ToggleButton};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::{Divider, Shade, Text};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Env;
-use craft::ui::runtime::focus::{self, FocusTarget};
-use craft::ui::text::TextField;
-use craft::ui::value_drag::{Slider, SliderScale};
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_behavior::kurbo::Size;
+use halopdf_behavior::{EditEvent, canvas::zoom};
 use halopdf_render::DocInfo;
+use halopdf_theme::{TypeRole, Variant};
+use halopdf_ui::bars::{Bar, BarKind};
+use halopdf_ui::buttons::{Button, IconButton, ToggleButton};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Divider, Shade, Text};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::text::TextField;
+use halopdf_ui::value_drag::{Slider, SliderScale};
 
 use crate::units::Unit;
 use crate::{DocView, HaloPdfApp, RightPanel};
@@ -198,7 +198,7 @@ fn page_part(ui: &mut Ui, view: &mut DocView, before: &str, after: &str, info: &
     let (before, after) = (before.trim(), after.trim());
     // The field is as wide as the number in it, so that the three read as one line, which never breaks.
     let widths = [wide(before) + 1.0, wide(&view.page_input).max(gap) + gap, wide(after) + 1.0];
-    let whole = craft::ui::layout::place_in_flow(ui, egui::vec2(widths.iter().sum(), height));
+    let whole = halopdf_ui::layout::place_in_flow(ui, egui::vec2(widths.iter().sum(), height));
     let from_right = ui.layout().prefer_right_to_left();
     let part = |at: usize, height: f32| {
         let before: f32 = if from_right { widths[at + 1..].iter().sum() } else { widths[..at].iter().sum() };

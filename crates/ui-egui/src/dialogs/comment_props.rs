@@ -4,18 +4,18 @@
 //! is a tabbed parameter dialog the app's dialog host shows; [`edited`] maps its values back to
 //! the comment's properties.
 
-use craft::behavior::Mixed;
-use craft::host::{PickRequest, Picked};
-use craft::theme::Srgba;
-use craft::ui::contract::Bind;
-use craft::ui::dialog::DialogId;
-use craft::ui::dialog::DialogResult;
-use craft::ui::patterns::form_dialogs::{
+use halopdf_behavior::Mixed;
+use halopdf_engine::{BorderShape, CommentProps, Edit, LineEnding, NoteIcon};
+use halopdf_host::{PickRequest, Picked};
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::DialogId;
+use halopdf_ui::dialog::DialogResult;
+use halopdf_ui::patterns::form_dialogs::{
     DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, PropertiesDialog, PropertiesTab, PropertyRow, SharedRows,
 };
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::value_drag::SliderScale;
-use halopdf_engine::{BorderShape, CommentProps, Edit, LineEnding, NoteIcon};
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::value_drag::SliderScale;
 
 use crate::HaloPdfApp;
 use crate::colour_picker::PickerHost;

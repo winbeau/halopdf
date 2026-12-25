@@ -567,10 +567,7 @@ fn ecdsa_rs(sig: &[u8], field_len: usize, notes: &mut Vec<&'static str>) -> Opti
 }
 
 enum Inner {
-    #[cfg(not(target_arch = "wasm32"))]
     Rsa(aws_lc_rs::signature::RsaKeyPair),
-    #[cfg(target_arch = "wasm32")]
-    Rsa,
     P256(p256::ecdsa::SigningKey),
     P384(p384::ecdsa::SigningKey),
 }
@@ -604,14 +601,11 @@ impl PrivateKey {
                     [_, n, e, ..] => (n.uint_bytes().to_vec(), e.uint_bytes().to_vec()),
                     _ => return Err(Error::Malformed("RSAPrivateKey".into())),
                 };
-                #[cfg(not(target_arch = "wasm32"))]
                 let inner = Inner::Rsa(
                     aws_lc_rs::signature::RsaKeyPair::from_pkcs8(info)
                         .or_else(|_| aws_lc_rs::signature::RsaKeyPair::from_der(key.value))
                         .map_err(|e| Error::Malformed(format!("RSA private key: {e}")))?,
                 );
-                #[cfg(target_arch = "wasm32")]
-                let inner = Inner::Rsa;
                 Ok(PrivateKey { inner, public: PublicKey::Rsa { n, e }, pkcs8: Zeroizing::new(info.to_vec()) })
             }
             oid::EC => {
@@ -646,7 +640,6 @@ impl PrivateKey {
     }
 
     /// A new RSA key (Acrobat's default for a self-signed digital ID is 2048-bit RSA).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn generate_rsa(bits: usize) -> Result<PrivateKey, Error> {
         use aws_lc_rs::encoding::AsDer;
         use aws_lc_rs::rsa::KeySize;
@@ -659,12 +652,6 @@ impl PrivateKey {
         let kp = aws_lc_rs::signature::RsaKeyPair::generate(size).map_err(|_| Error::Crypto("RSA key generation failed".into()))?;
         let der = kp.as_der().map_err(|_| Error::Crypto("RSA key encoding failed".into()))?;
         PrivateKey::from_pkcs8(der.as_ref())
-    }
-
-    /// RSA keys are generated only on native targets.
-    #[cfg(target_arch = "wasm32")]
-    pub fn generate_rsa(_bits: usize) -> Result<PrivateKey, Error> {
-        Err(Error::Unsupported("creating RSA keys in the browser (use a P-256 key)".into()))
     }
 
     /// A new P-256 key.
@@ -718,7 +705,6 @@ impl PrivateKey {
             return Err(Error::Unsupported(format!("{} for new signatures", alg.name())));
         }
         match &self.inner {
-            #[cfg(not(target_arch = "wasm32"))]
             Inner::Rsa(kp) => {
                 use aws_lc_rs::signature::{RSA_PKCS1_SHA256, RSA_PKCS1_SHA384, RSA_PKCS1_SHA512};
                 let enc: &'static dyn aws_lc_rs::signature::RsaEncoding = match alg {
@@ -730,8 +716,6 @@ impl PrivateKey {
                 kp.sign(enc, &aws_lc_rs::rand::SystemRandom::new(), msg, &mut sig).map_err(|_| Error::Crypto("RSA signing failed".into()))?;
                 Ok(sig)
             }
-            #[cfg(target_arch = "wasm32")]
-            Inner::Rsa => Err(Error::Unsupported("RSA signing in the browser".into())),
             Inner::P256(k) => {
                 use p256::ecdsa::signature::hazmat::PrehashSigner;
                 let s: p256::ecdsa::Signature = k.sign_prehash(&alg.digest(&[msg])).map_err(|e| Error::Crypto(e.to_string()))?;

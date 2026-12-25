@@ -15,8 +15,8 @@ fn gpu() -> std::sync::MutexGuard<'static, ()> {
 /// that opens no OS windows and the interface fonts of English.
 pub(crate) fn install_runtime(ctx: &egui::Context) {
     use halopdf_ui_egui::i18n::Lang;
-    let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-    craft::ui::shell::embed::install(ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs on a fresh context");
+    let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+    halopdf_ui::shell::embed::install(ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs on a fresh context");
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_software_renderer_is_shown_to_the_user() {
             app
         });
         h.run_steps(2);
-        let cards = craft::ui::runtime::toast::cards(&h.ctx, &craft::ui::runtime::env::WindowKey::main());
+        let cards = halopdf_ui::runtime::toast::cards(&h.ctx, &halopdf_ui::runtime::env::WindowKey::main());
         // A posted notice's text is the card's title; a message and bullet lines follow it.
         cards
             .iter()
@@ -305,7 +305,7 @@ fn surface_fit_never_empties_or_overflows_a_surface() {
 fn a_gpu_error_while_a_window_is_set_up_is_returned_not_a_panic() {
     // Issue #519: on a 2015 Intel GPU, wgpu's GL backend couldn't configure the window's
     // surface (`GpuWaitTimeout`), and wgpu's default error handler panicked before the app was
-    // created, so HaloPDF never got to retry with OpenGL. vendor/egui-wgpu configures a new
+    // created, so HaloPDF never got to retry with OpenGL. The egui-wgpu fork configures a new
     // window's surface inside `catch_errors`. A real device on HaloPDF's own GPU settings,
     // and an error wgpu raises before anything reaches the driver: a texture one pixel wider
     // than the device allows.
@@ -595,7 +595,7 @@ fn start_up_and_the_panic_hook_never_use_eprintln() {
     );
 }
 
-/// Saving goes through `craft::atomic`: a save that was killed leaves a hidden file beside the
+/// Saving goes through `halopdf_atomic`: a save that was killed leaves a hidden file beside the
 /// document, and the next save of the same document takes it away.
 #[test]
 fn saving_again_removes_what_a_killed_save_left_beside_the_document() {
@@ -605,7 +605,7 @@ fn saving_again_removes_what_a_killed_save_left_beside_the_document() {
     std::fs::write(&document, b"before").unwrap();
     let yesterday = std::time::SystemTime::now() - std::time::Duration::from_secs(24 * 60 * 60);
     std::fs::File::create(&left).unwrap().set_times(std::fs::FileTimes::new().set_modified(yesterday)).unwrap();
-    craft::atomic::atomic_write(&document, b"after").unwrap();
+    halopdf_atomic::atomic_write(&document, b"after").unwrap();
     assert_eq!(std::fs::read(&document).unwrap(), b"after");
     assert!(!left.exists());
     std::fs::remove_dir_all(folder).unwrap();

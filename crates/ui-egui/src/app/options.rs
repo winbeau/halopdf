@@ -18,9 +18,9 @@ impl HaloPdfApp {
             }
             ("theme", _) => {
                 let preference = match value {
-                    "system" => craft::theme::ModeChoice::System,
-                    "light" => craft::theme::ModeChoice::Light,
-                    "dark" => craft::theme::ModeChoice::Dark,
+                    "system" => halopdf_theme::ModeChoice::System,
+                    "light" => halopdf_theme::ModeChoice::Light,
+                    "dark" => halopdf_theme::ModeChoice::Dark,
                     _ => return Err("theme must be light, dark, or system".into()),
                 };
                 self.set_theme_preference(preference);
@@ -226,7 +226,7 @@ impl HaloPdfApp {
             // Inspector thumbnail size, in percent, independent of document and grid zoom.
             ("thumbnail-zoom", Some(v)) => {
                 let percent = value.trim_end_matches('%').parse::<f64>().map_err(|e| e.to_string())?;
-                if !percent.is_finite() || !craft::pages::ui::THUMBNAIL_ZOOM.range().contains(&(percent / 100.0)) {
+                if !percent.is_finite() || !halopdf_pages::ui::THUMBNAIL_ZOOM.range().contains(&(percent / 100.0)) {
                     return Err("thumbnail-zoom must be between 50 and 150".into());
                 }
                 v.set_thumbnail_zoom((percent / 100.0) as f32);
@@ -235,7 +235,7 @@ impl HaloPdfApp {
             // grid's size is one for every document, as it is remembered.
             ("grid-zoom", Some(_)) => {
                 let percent = value.trim_end_matches('%').parse::<f64>().map_err(|e| e.to_string())?;
-                if !percent.is_finite() || !craft::pages::ui::ORGANIZE_ZOOM.range().contains(&(percent / 100.0)) {
+                if !percent.is_finite() || !halopdf_pages::ui::ORGANIZE_ZOOM.range().contains(&(percent / 100.0)) {
                     return Err("grid-zoom must be between 50 and 300".into());
                 }
                 // PLAN: assumed `organize_zoom: f64` (CV-C27, pdf-hub-w1).
@@ -271,7 +271,7 @@ impl HaloPdfApp {
             ("fields", Some(v)) => v.session.highlight_fields = value != "off",
             ("select", Some(v)) => {
                 // The same physical page ranges as the Organize Pages selection field.
-                let pages = craft::pages::parse_pages(value, v.page_count()).map_err(|e| e.to_string())?;
+                let pages = halopdf_pages::parse_pages(value, v.page_count()).map_err(|e| e.to_string())?;
                 // PLAN: assumed `select_pages(&mut self, &[usize])` builds the view's `Selection` (pdf-chrome-w17, canvas-03 :68).
                 v.select_pages(&pages);
             }
@@ -421,8 +421,8 @@ impl HaloPdfApp {
             }
             ("system-title-bar", _) => {
                 self.title_bar_choice = match value {
-                    "true" => craft::window::policy::TitleBarPref::System,
-                    "false" => craft::window::policy::TitleBarPref::Integrated,
+                    "true" => halopdf_window::policy::TitleBarPref::System,
+                    "false" => halopdf_window::policy::TitleBarPref::Integrated,
                     _ => return Err("system-title-bar must be true or false".into()),
                 };
             }
@@ -448,7 +448,7 @@ impl HaloPdfApp {
             }
             // `--combine-zoom 150`: the size of the cards in the Combine grid, in percent.
             ("combine-zoom", _) => {
-                let range = craft::ui::tile_grid::TileZoom::Ladder.range();
+                let range = halopdf_ui::tile_grid::TileZoom::Ladder.range();
                 let percent = value.trim_end_matches('%').parse::<f64>().map_err(|e| e.to_string())?;
                 if !percent.is_finite() || !range.contains(&(percent / 100.0)) {
                     return Err(format!("combine-zoom must be between {} and {}", range.start() * 100.0, range.end() * 100.0));
@@ -574,8 +574,8 @@ impl HaloPdfApp {
                 self.shortcuts = None;
             }
             "merge" => self.open_merge_dialog(),
-            "about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
-            _ => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
+            "about" => self.open_about(halopdf_ui::patterns::form_dialogs::AboutTab::default()),
+            _ => self.open_about(halopdf_ui::patterns::form_dialogs::AboutTab::default()),
         }
         Ok(())
     }

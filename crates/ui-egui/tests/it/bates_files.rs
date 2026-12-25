@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::support::AppHarness as _;
-use craft::host::{Picked, ScriptedFiles};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_render::{PageRenderer, RenderRequest, RequestKind};
 use halopdf_ui_egui::HaloPdfApp;
 

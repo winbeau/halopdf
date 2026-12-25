@@ -3,21 +3,21 @@
 
 use std::hash::Hash;
 
-use craft::behavior::Value;
-use craft::theme::variant::Tone;
-use craft::ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
-use craft::ui::contract::{
+use egui::Ui;
+use halopdf_behavior::Value;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
+use halopdf_ui::contract::{
     Bind, BodyCx, Entry, FieldLayout, Gap, Pad, Pages, Politeness, Props as _, RowAlign, Show as _, ShowContainer as _, SideLabel,
 };
-use craft::ui::dialog::dialog_card;
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::runtime::env::Label;
-use craft::ui::sections::Section;
-use craft::ui::style::{SurfaceKind, TypeRole};
-use egui::Ui;
+use halopdf_ui::dialog::dialog_card;
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::sections::Section;
+use halopdf_ui::style::{SurfaceKind, TypeRole};
 
 /// The body of a dialog named `name`: `add` shows its cards one under another.
 pub(crate) fn cards(ui: &mut Ui, name: &str, mut add: impl FnMut(&mut Ui)) {

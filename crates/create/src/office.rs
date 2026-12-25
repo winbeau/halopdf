@@ -17,22 +17,14 @@ use std::path::Path;
 
 use crate::CreateError;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod check;
-#[cfg(not(target_arch = "wasm32"))]
 mod libreoffice;
-#[cfg(not(target_arch = "wasm32"))]
 mod microsoft;
-#[cfg(not(target_arch = "wasm32"))]
 mod package;
-#[cfg(not(target_arch = "wasm32"))]
 mod pictures;
-#[cfg(not(target_arch = "wasm32"))]
 mod process;
-#[cfg(not(target_arch = "wasm32"))]
 mod restore;
 #[cfg(test)]
-#[cfg(not(target_arch = "wasm32"))]
 mod restore_tests;
 
 /// File extensions of the Office documents converted to PDF.
@@ -50,11 +42,9 @@ const OLE: &[u8] = &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
 /// The longest a conversion may run before LibreOffice is stopped. A fresh profile costs a
 /// few seconds on its own; large spreadsheets take longer.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// The largest PDF read back from a converter.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 const MAX_PDF: u64 = 512 * 1024 * 1024;
 
 /// `name`'s extension as it appears in [`OFFICE_EXTENSIONS`], if it is one.
@@ -91,14 +81,10 @@ impl Program {
 
     /// Whether it is on this computer.
     pub fn is_installed(self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        let found = match self {
+        match self {
             Self::LibreOffice => libreoffice::libreoffice().is_some(),
             _ => microsoft::is_installed(self),
-        };
-        #[cfg(target_arch = "wasm32")]
-        let found = false;
-        found
+        }
     }
 }
 
@@ -298,14 +284,6 @@ pub struct Follow<'a> {
 
 /// Convert an Office document to PDF. It takes seconds to minutes, so callers keep it off the frame
 /// thread.
-#[cfg(target_arch = "wasm32")]
-pub fn convert_office(_: &Request<'_>, _: Follow<'_>) -> Result<Converted, OfficeProblem> {
-    Err(OfficeProblem::Missing(Program::LibreOffice))
-}
-
-/// Convert an Office document to PDF. It takes seconds to minutes, so callers keep it off the frame
-/// thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn convert_office(request: &Request<'_>, follow: Follow<'_>) -> Result<Converted, OfficeProblem> {
     let ext = office_extension(request.name).ok_or(OfficeProblem::NotOffice)?;
     if package::needs_password(request.bytes) {
@@ -326,12 +304,10 @@ pub fn convert_office(request: &Request<'_>, follow: Follow<'_>) -> Result<Conve
 }
 
 /// Makes the PDF of a document's bytes, of the kind an extension names.
-#[cfg(not(target_arch = "wasm32"))]
 type Export<'a> = &'a dyn Fn(&[u8], &str) -> Result<Vec<u8>, OfficeProblem>;
 
 /// Convert with one of Microsoft's programs. `export` makes the PDF of a document with an extension;
 /// tests put in one that was made before.
-#[cfg(not(target_arch = "wasm32"))]
 fn with_microsoft(program: Program, request: &Request<'_>, follow: Follow<'_>, export: Export<'_>) -> Result<Converted, OfficeProblem> {
     let packaged = package::is_package(request.bytes);
     let (old, new) = match program {
@@ -362,7 +338,6 @@ fn with_microsoft(program: Program, request: &Request<'_>, follow: Follow<'_>, e
 }
 
 /// Put the pictures of a presentation back into a PDF PowerPoint made of it before.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn restore_pictures(request: &Request<'_>, native: Vec<u8>, follow: Follow<'_>) -> Result<Converted, OfficeProblem> {
     with_microsoft(Program::PowerPoint, request, follow, &|_, _| Ok(native.clone()))
 }
@@ -377,7 +352,6 @@ pub fn office_to_pdf(name: &str, bytes: &[u8]) -> Result<Vec<u8>, CreateError> {
 
 /// Where LibreOffice is installed, if it is: `HALOPDF_SOFFICE`, then the `PATH`, then the
 /// usual install folders.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn libreoffice() -> Option<std::path::PathBuf> {
     libreoffice::libreoffice()
 }

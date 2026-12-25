@@ -13,7 +13,7 @@
 //! searchable layer uses empty Type3 programs and ToUnicode maps, preserving Unicode without
 //! display fonts. WinAnsi-only invisible text keeps the standard Helvetica layout here.
 //!
-//! PP-OCRv6 reads Chinese, Japanese and the Latin alphabet with accents; Tesseract (the `tesseract` module, off the web build) reads whatever its installed
+//! PP-OCRv6 reads Chinese, Japanese and the Latin alphabet with accents; Tesseract (the `tesseract` module) reads whatever its installed
 //! language packs cover.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -23,7 +23,6 @@ pub mod merge;
 mod ppocr;
 pub mod preprocess;
 mod stacked;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod tesseract;
 
 pub use confidence::{ConfidenceBand, band_for, is_suspect, low_confidence};

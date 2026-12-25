@@ -6,9 +6,9 @@
 //! its name; clicks select fields instead of filling them in, as in Acrobat. The pointer work is
 //! [`tool::PrepareTool`]; this module keeps the selection, the field tools and the pure geometry.
 
-use craft::behavior::geometry::MoveGesture;
-use craft::behavior::item_marquee::MarqueeSelect;
 use egui::{Pos2, Rect, vec2};
+use halopdf_behavior::geometry::MoveGesture;
+use halopdf_behavior::item_marquee::MarqueeSelect;
 use halopdf_engine::form_scripts::{CalcOp, Calculate, DATE_PRESETS, Format, TIME_PRESETS, Validate, format_value};
 use halopdf_engine::{BorderStyle, Edit, FieldFont, FieldLook, FieldProps, FormField, FormFieldKind, NewField};
 use halopdf_render::DocInfo;

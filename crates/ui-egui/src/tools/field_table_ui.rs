@@ -9,26 +9,26 @@
 
 use std::sync::Arc;
 
-use craft::behavior::{Input, Metrics};
-use craft::pages::ui::ColumnBar;
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{
-    Access, Bind, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Scroll, Show as _, ShowContainer as _, SideLabel, clicked,
-};
-use craft::ui::dialog::{DialogHost, DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Stack;
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::primitives::{Draw, HAlign, PaintShape, StrokeWidth, TextRun};
-use craft::ui::runtime::env::Label;
-use craft::ui::runtime::overlay::CloseReason;
-use craft::ui::style::{ComponentStyle, StyleColor, StyleCx};
-use craft::ui::text::{NumberField, TextField};
 use egui::{Context, CornerRadius, Rect, Response, Ui};
+use halopdf_behavior::{Input, Metrics};
 use halopdf_engine::field_table::{self, Cell, FieldTable, MAX_COLUMNS, MAX_FIRST_ROW, MAX_ROWS, TableError};
 use halopdf_engine::{DocId, Edit, FormField};
+use halopdf_pages::ui::ColumnBar;
 use halopdf_render::PageInfo;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{
+    Access, Bind, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Scroll, Show as _, ShowContainer as _, SideLabel, clicked,
+};
+use halopdf_ui::dialog::{DialogHost, DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::primitives::{Draw, HAlign, PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::style::{ComponentStyle, StyleColor, StyleCx};
+use halopdf_ui::text::{NumberField, TextField};
 use serde_json::{Value as Json, json};
 
 use crate::canvas::PageXform;
@@ -169,7 +169,7 @@ impl StackDialog for FieldTableDialog {
     }
 
     fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<()>> {
-        let measuring = craft::ui::runtime::measure::active(ui.ctx());
+        let measuring = halopdf_ui::runtime::measure::active(ui.ctx());
         let finish = self.held.is_accepted();
         let FieldTableDialog { draft, info, form, held } = self;
         let waiting = held.is_waiting();
@@ -496,7 +496,7 @@ pub(crate) struct TablePreviewStyle {
 
 /// The table being set up, on its page: each cell with its name, or the table's outline with the reason it can't be laid
 /// out. Only the cells in view are drawn, and only those with room for it get their name: a table can have 5,000 cells.
-#[derive(craft::ui::contract::Component, craft::ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(canvas_control)]
 pub(crate) struct TablePreview<'a> {
     #[common]

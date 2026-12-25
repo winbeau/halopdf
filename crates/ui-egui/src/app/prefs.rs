@@ -1,9 +1,9 @@
 use super::settings::{self, HaloPdfSettings};
 use super::{HaloPdfApp, RedactPrefs, Session, actions_ui, canvas, combine_ui, fill_sign, i18n, print_paper, print_ui, stamps_ui, ui_scale};
 use crate::units::Unit;
-use craft::theme::ModeChoice;
-use craft::window::policy::TitleBarPref;
 use halopdf_engine::print::names as print_names;
+use halopdf_theme::ModeChoice;
+use halopdf_window::policy::TitleBarPref;
 
 /// [`HaloPdfApp::date_text`] for callers that already borrow other parts of the app.
 pub(crate) fn date_text(session: &Session, fmt: Option<&str>) -> Result<String, String> {
@@ -44,8 +44,8 @@ fn from_name<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
 impl HaloPdfApp {
     /// The canvas's navigation choices: the scroll speed, the middle-button direction and whether zooms and wheel
     /// notches ease. The rest keep the framework's defaults.
-    pub(crate) fn navigation_options(&self) -> craft::ui::canvas::NavigationOptions {
-        let mut options = craft::ui::canvas::NavigationOptions::default();
+    pub(crate) fn navigation_options(&self) -> halopdf_ui::canvas::NavigationOptions {
+        let mut options = halopdf_ui::canvas::NavigationOptions::default();
         options.wheel_line = self.scroll_speed.wheel_line();
         options.key_line = self.scroll_speed.key_line();
         options.invert_middle = self.invert_middle_drag;
@@ -53,11 +53,11 @@ impl HaloPdfApp {
         options.flick_panning = false;
         // Linux latches a middle-click auto-scroll; the other platforms drag the view.
         if cfg!(target_os = "linux") {
-            options.middle_button = craft::behavior::MiddleButton::AutoScroll;
+            options.middle_button = halopdf_behavior::MiddleButton::AutoScroll;
         }
         // Production's autoscroll: the speed grows with the pointer's whole distance from the mark, a release inside a
         // short hold keeps it running, and it ends when the page view loses the keys.
-        options.middle_autoscroll = craft::ui::canvas::MiddleAutoscrollFeel::Reader;
+        options.middle_autoscroll = halopdf_ui::canvas::MiddleAutoscrollFeel::Reader;
         let eased = !self.animation_effects.reduced(None);
         options.animated_zoom = eased;
         options.eased_wheel = eased;
@@ -81,7 +81,7 @@ impl HaloPdfApp {
 
     /// Sets Preferences ▸ Animation effects; the next frame's [`Self::root_env`] carries it and
     /// the next [`Self::save_settings`] keeps it.
-    pub fn set_motion(&mut self, motion: craft::theme::MotionChoice) {
+    pub fn set_motion(&mut self, motion: halopdf_theme::MotionChoice) {
         self.animation_effects = motion;
     }
 
@@ -164,13 +164,10 @@ impl HaloPdfApp {
             presets: json_text(&print_ui::presets_to_json(&d.presets)),
             open_groups: Some(d.open_groups.iter().map(|group| group.id().to_owned()).collect()),
         };
-        #[cfg(not(target_arch = "wasm32"))]
         let (office_engine, office_exact_pictures) = {
             let (engine, exact) = self.office.options.saved();
             (Some(engine), Some(exact))
         };
-        #[cfg(target_arch = "wasm32")]
-        let (office_engine, office_exact_pictures) = (None, None);
         let behavior = settings::Behavior {
             default_page_gaps: Some(self.view_defaults.page_gaps),
             full_screen_fill: Some(self.full_screen_fill),
@@ -233,7 +230,7 @@ impl HaloPdfApp {
         let signature = settings::Signature {
             pad_coordinates: Some(true),
             signatures: Some({
-                let mut slots = craft::review::ui::signature::SignatureSettings::default();
+                let mut slots = halopdf_review::ui::signature::SignatureSettings::default();
                 slots.signature = self.signature.clone();
                 slots.initials = self.initials.clone();
                 slots
@@ -305,7 +302,7 @@ impl HaloPdfApp {
             if s.arrangement.is_none()
                 && let Some(next) = crate::side_panels::with_navigation(&workspace)
             {
-                (workspace, self.rail_side) = (next, craft::behavior::DockSide::Start);
+                (workspace, self.rail_side) = (next, halopdf_behavior::DockSide::Start);
             }
             std::sync::Arc::make_mut(&mut self.dock).replace(workspace);
             if let Some(front) = crate::side_panels::front_of(&self.dock) {
@@ -353,7 +350,7 @@ impl HaloPdfApp {
         }
         // Clamped like any grid zoom; nonsense keeps the usual size.
         if let Some(zoom) = s.organize_zoom.filter(|z| z.is_finite()) {
-            let range = craft::pages::ui::ORGANIZE_ZOOM.range();
+            let range = halopdf_pages::ui::ORGANIZE_ZOOM.range();
             self.organize_zoom = zoom.clamp(*range.start(), *range.end());
         }
         if let Some(on) = s.reopen_last_session {
@@ -413,7 +410,7 @@ impl HaloPdfApp {
     /// The windows to reopen. Absent clears them, as the choice is saved only while reopening is on.
     fn apply_session(&mut self, s: &settings::Session) {
         let value = parsed(&s.last_session).unwrap_or(serde_json::Value::Null);
-        self.last_session = craft::platform::session::Session::from_json(&value);
+        self.last_session = halopdf_desktop::session::Session::from_json(&value);
     }
 
     /// The Print dialog's papers, each printer's setup and the choices it keeps (#2001).
@@ -566,7 +563,6 @@ impl HaloPdfApp {
         self.fill_text_border = self.fill_text_default.width;
         self.fill_text_border_color = self.fill_text_default.color;
         self.fill_text_border_shape = self.fill_text_default.shape;
-        #[cfg(not(target_arch = "wasm32"))]
         self.office.options.restore(b.office_engine.as_deref(), b.office_exact_pictures);
         if let Some(prefs) = parsed(&b.redact_prefs).and_then(|v| RedactPrefs::from_json(&v)) {
             self.redact_prefs = prefs.clone();

@@ -12,9 +12,6 @@
 //! // In a later pass, after the wake:
 //! while let Some(Finished { key, result }) = queue.try_recv() { show(key, result) }
 //! ```
-//!
-//! On wasm32 there are no threads: [`QueueOptions::default_lanes`] is 0 and the owner calls
-//! [`JobQueue::run_inline`] once per pass.
 
 use std::cmp::Reverse;
 use std::collections::VecDeque;
@@ -23,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, ThreadId};
 use std::time::Duration;
-use web_time::Instant;
+use std::time::Instant;
 
 use crate::{Jobs, Wake};
 
@@ -69,8 +66,7 @@ impl Cancel {
 /// A queue's settings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueOptions {
-    /// How many jobs run at once. 0: none runs until [`JobQueue::run_inline`] runs it (wasm32,
-    /// tests).
+    /// How many jobs run at once. 0: none runs until [`JobQueue::run_inline`] runs it (tests).
     pub lanes: usize,
     /// The name each lane's job is spawned with (a thread name with `ThreadJobs`).
     pub name: &'static str,
@@ -94,22 +90,18 @@ pub enum QueueOrder {
 
 impl QueueOptions {
     /// Lanes for this machine: the number of cores less one, at least 2 and at most 8 (4 when
-    /// the core count is unknown); 0 on wasm32.
-    // lightcraft: crates/preview/src/pool.rs:104 `default_threads` (cores − 1 clamped to 2..=8;
-    // ours is 0 on wasm32 instead of 1, because wasm runs jobs only through `run_inline`).
+    /// the core count is unknown).
+    // lightcraft: crates/preview/src/pool.rs:104 `default_threads` (cores − 1 clamped to 2..=8).
     pub fn default_lanes() -> usize {
-        #[cfg(target_arch = "wasm32")]
-        return 0;
-        #[cfg(not(target_arch = "wasm32"))]
         thread::available_parallelism().map_or(4, |n| n.get().saturating_sub(1).clamp(2, 8))
     }
 }
 
 impl Default for QueueOptions {
-    /// [`default_lanes`](QueueOptions::default_lanes) lanes named `"craft-queue"`, newest first.
+    /// [`default_lanes`](QueueOptions::default_lanes) lanes named `"halopdf-queue"`, newest first.
     fn default() -> Self {
         // new: the default every library queue starts from.
-        Self { lanes: Self::default_lanes(), name: "craft-queue", order: QueueOrder::default() }
+        Self { lanes: Self::default_lanes(), name: "halopdf-queue", order: QueueOrder::default() }
     }
 }
 
@@ -338,7 +330,7 @@ impl<K: Clone + Eq + Send + 'static, R: Send + 'static> Shared<K, R> {
 /// - **Results.** A finished job's result waits for [`try_recv`](Self::try_recv), in the order
 ///   jobs finished, and the queue calls its [`Wake`] once per finished job; the owner reads the
 ///   results in its next pass. Nothing polls on a timer.
-/// - **Without lanes** (`lanes == 0`, wasm32 and tests) no job runs until
+/// - **Without lanes** (`lanes == 0`, tests) no job runs until
 ///   [`run_inline`](Self::run_inline) runs some on the calling thread.
 /// - **End.** [`shutdown`](Self::shutdown) drops the waiting jobs, cancels the running ones and
 ///   waits, bounded, for them to end (a render still inside a GPU driver while the process exits
@@ -440,7 +432,7 @@ impl<K: Clone + Eq + Hash + Send + 'static, R: Send + 'static> JobQueue<K, R> {
 
     /// Runs up to `max_jobs` waiting jobs, best first, on the calling thread, and returns how
     /// many ran. Each result waits for [`try_recv`](Self::try_recv) and calls the wake, as from a
-    /// lane. Used when `lanes == 0` (wasm32: the owner runs one per pass); with lanes it runs jobs
+    /// lane. Used when `lanes == 0`; with lanes it runs jobs
     /// beside them, still one per key.
     // lightcraft: crates/preview/src/pool.rs:237 `run_inline`.
     pub fn run_inline(&self, max_jobs: usize) -> usize {

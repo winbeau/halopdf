@@ -1,13 +1,13 @@
 //! A press on a closed paragraph, as in Word: on its letters it opens the paragraph and selects what the pointer goes over up
 //! to the release, and on its frame, above or below the letters, a drag moves the paragraph and a click selects its box.
 
-use craft::behavior::hit::HitShape;
-use craft::behavior::{CursorIcon, PressPhase};
-use craft::pages::ui::{PageBody, PlacedPage, TextSelection, TextSpan};
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::Show as _;
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::hit::HitShape;
+use halopdf_behavior::{CursorIcon, PressPhase};
 use halopdf_engine::{Document, Edit, ObjectKind, ObjectTarget};
+use halopdf_pages::ui::{PageBody, PlacedPage, TextSelection, TextSpan};
+use halopdf_ui::canvas_controls::SelectionOutline;
+use halopdf_ui::contract::Show as _;
 
 use super::{EDGE_REACH, ROOM, blocks_of, doc_rect, has_edges, open_by_click, open_editor, paragraph_box, rect_path, user_box};
 use crate::QuickTool;

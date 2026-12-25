@@ -4,8 +4,8 @@
 use std::cmp::Ordering;
 use std::path::Path;
 
-use craft::i18n::{Collator, DateTime, TimeZone};
-use web_time::{SystemTime, UNIX_EPOCH};
+use halopdf_i18n::{Collator, DateTime, TimeZone};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::RecentFile;
 
@@ -125,8 +125,8 @@ pub fn when_text(opened: i64, now: i64, zone: TimeZone) -> String {
     }
 }
 
-fn weekday(day: craft::i18n::Weekday) -> &'static str {
-    use craft::i18n::Weekday;
+fn weekday(day: halopdf_i18n::Weekday) -> &'static str {
+    use halopdf_i18n::Weekday;
     match day {
         Weekday::Monday => tl!("Monday"),
         Weekday::Tuesday => tl!("Tuesday"),

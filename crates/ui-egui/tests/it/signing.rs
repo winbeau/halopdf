@@ -4,11 +4,11 @@ use crate::support;
 use crate::support::AppHarness as _;
 use std::sync::Arc;
 
-use craft::host::{Picked, ScriptedFiles};
 use egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::SignatureStatus;
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::{HaloPdfApp, QuickTool, RightPanel, SignStep};
 
 const FIXTURE: &[u8] = b"%PDF-1.7
@@ -600,9 +600,8 @@ fn a_seal_that_covers_does_so_in_a_digital_signature() {
 /// A digital signature can show the Fill & Sign signature or an image where the name would be.
 #[test]
 fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
+    use halopdf_review::SavedSignature;
     use halopdf_ui_egui::SignGraphic;
-    // PLAN: assumed the test crate reaches the framework through the `craft` facade.
-    use craft::review::SavedSignature;
     let dir = dir().join("graphic");
     std::fs::create_dir_all(&dir).unwrap();
     let mut h = harness(dir.clone());
@@ -641,7 +640,7 @@ fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
     assert_eq!(h.state().sign_draft.as_ref().unwrap().graphic, SignGraphic::FillSign);
 
     // An image (the picker's result is set directly: the file dialog is native).
-    let image = craft::review::SignatureImage::new(60, 20, [200, 0, 0, 255].repeat(60 * 20));
+    let image = halopdf_review::SignatureImage::new(60, 20, [200, 0, 0, 255].repeat(60 * 20));
     h.state_mut().sign_draft.as_mut().unwrap().graphic = SignGraphic::Image(image.clone());
     h.run_steps(2);
     h.get_by_label("Choose image…");

@@ -48,7 +48,7 @@ pub struct AppInfo {
 }
 
 /// Library features' settings sections in the app's settings file, one TOML table per section.
-/// [`MemorySections`] keeps them in memory (tests, wasm without storage).
+/// [`MemorySections`] keeps them in memory (tests).
 pub trait SectionStore: Send + Sync {
     /// The table stored under `key`, if any.
     fn read(&self, key: &str) -> Option<toml::Table>;
@@ -104,10 +104,8 @@ pub trait Jobs: Send + Sync {
 }
 
 /// Spawns a thread per job.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct ThreadJobs;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Jobs for ThreadJobs {
     fn spawn(&self, name: &str, job: Box<dyn FnOnce() + Send>) {
         // A failed spawn drops the job: background work is never required for correctness.
@@ -115,7 +113,7 @@ impl Jobs for ThreadJobs {
     }
 }
 
-/// Runs each job at once on the calling thread (tests, wasm).
+/// Runs each job at once on the calling thread (tests).
 pub struct InlineJobs;
 
 impl Jobs for InlineJobs {

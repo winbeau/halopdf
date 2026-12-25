@@ -88,7 +88,7 @@ pub(super) fn opened(bytes: Vec<u8>) -> App {
         app.open_bytes(&egui::Context::default(), "text.pdf", None, bytes).unwrap();
         app
     });
-    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
+    halopdf_ui::testing::windows::set_os(&h.ctx, halopdf_host::target::Os::Mac);
     h.run_steps(4);
     h
 }
@@ -133,7 +133,7 @@ pub(super) fn select(h: &mut App, word: &str) {
     let ed = h.state_mut().views[0].session.line_editor.as_mut().expect("a paragraph is open");
     let at = ed.text.find(word).unwrap_or_else(|| panic!("{word:?} in {:?}", ed.text));
     let start = ed.text[..at].chars().count();
-    ed.selection = Some(craft::text::ui::editor::TextSelection::new(start, start + word.chars().count()));
+    ed.selection = Some(halopdf_text::ui::editor::TextSelection::new(start, start + word.chars().count()));
     ed.focus = true;
     h.run_steps(3);
 }

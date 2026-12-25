@@ -361,7 +361,7 @@ fn shapes(face: &Face, words: &[Word]) -> Option<Vec<Shape>> {
 
 /// Run `work` on each of `items` on a few threads, keeping their order.
 fn spread<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Option<R> + Sync) -> Vec<R> {
-    let threads = if cfg!(target_arch = "wasm32") { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) };
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
     if threads < 2 || items.len() < 2 {
         return items.iter().filter_map(work).collect();
     }

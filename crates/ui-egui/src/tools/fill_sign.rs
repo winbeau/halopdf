@@ -4,20 +4,20 @@
 //! can be moved, deleted and undone like any comment.
 
 use base64::Engine as _;
-use craft::behavior::selection::Selection;
-use craft::behavior::{CancelReason, Cursor, CursorIcon, IconId, PressState, keyed};
-use craft::keymap::CommandRef;
-use craft::review::ui::signature::{SignatureSettings, paint_signature};
-use craft::review::{SavedSignature, SignatureImage as SavedImage};
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, Sizing};
-use craft::ui::list::ThumbAspect;
-use craft::ui::primitives::Draw;
-use craft::ui::style::DataColor;
-use craft::ui::tile_grid::{Tile, TileActionPlace, TileGrid, TilePartEvent};
 use egui::Pos2;
+use halopdf_behavior::selection::Selection;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, IconId, PressState, keyed};
 use halopdf_engine::{BorderShape, Edit, FillMark, NewAnnotation, Rgb, Shape, Style};
+use halopdf_keymap::CommandRef;
 use halopdf_render::{DocInfo, PageInfo};
+use halopdf_review::ui::signature::{SignatureSettings, paint_signature};
+use halopdf_review::{SavedSignature, SignatureImage as SavedImage};
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, Sizing};
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::style::DataColor;
+use halopdf_ui::tile_grid::{Tile, TileActionPlace, TileGrid, TilePartEvent};
 
 use crate::canvas::PageXform;
 use crate::canvas::page_tools::PageToolCx;
@@ -323,7 +323,6 @@ fn converted_legacy_strokes(mut strokes: Vec<Vec<[f32; 2]>>) -> Option<SavedSign
 
 /// Version 0.23.0 copied old pen coordinates unchanged. Repair only slots that still
 /// match the original after conversion; a new drawing can coexist with old initials.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn recover_imported_strokes(current: &mut SignatureSettings, source: &SignatureSettings) {
     for (slot, old) in [(&mut current.signature, &source.signature), (&mut current.initials, &source.initials)] {
         if let (Some(SavedSignature::Drawn(points)), Some(SavedSignature::Drawn(_))) = (&*slot, old)
@@ -334,7 +333,7 @@ pub(crate) fn recover_imported_strokes(current: &mut SignatureSettings, source: 
     }
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 #[test]
 fn repair_only_matches_unchanged_0230_legacy_ink() {
     let old = vec![vec![[0.2, 0.05], [0.7, 0.2]]];
@@ -588,7 +587,7 @@ pub(crate) fn signature_entries(ui: &mut egui::Ui, app: &mut crate::HaloPdfApp) 
     let mut shown = Vec::new();
     for (saved, what, use_id, change_id, remove_id, tool) in slots {
         let Some(saved) = saved else {
-            if craft::ui::buttons::Button::new(label("Add {what}", what)).icon(IconId::new("plus")).show(ui).clicked() {
+            if halopdf_ui::buttons::Button::new(label("Add {what}", what)).icon(IconId::new("plus")).show(ui).clicked() {
                 command = Some(use_id);
             }
             continue;

@@ -24,7 +24,7 @@ struct Pending {
 pub(crate) fn add_key_equivalent(ctx: &Context, viewport: ViewportId, equivalent: KeyEquivalent) {
     Service::<Pending>::run(ctx, |pending| pending.by_viewport.entry(viewport).or_default().push(equivalent));
     repaint::request_of(ctx, viewport);
-    repeat_running_pass(ctx, viewport, "craft_ui: a key equivalent reached a pass after its input was taken");
+    repeat_running_pass(ctx, viewport, "halopdf_ui: a key equivalent reached a pass after its input was taken");
 }
 
 /// Discards the pass that is running for `viewport`, so the input hook runs again for it with what the filter holds
@@ -94,7 +94,7 @@ pub(crate) fn set_menu_open(ctx: &Context, viewport: ViewportId, open: bool) {
     });
     // A menu that opens after the pass took its input: the repeat drops the click that belongs to the menu.
     if opened {
-        repeat_running_pass(ctx, viewport, "craft_ui: the platform's menu opened after the pass took its input");
+        repeat_running_pass(ctx, viewport, "halopdf_ui: the platform's menu opened after the pass took its input");
     }
 }
 

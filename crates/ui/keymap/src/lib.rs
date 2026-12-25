@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! Keyboard bindings for the Craft suite.
+//! Keyboard bindings for HaloPDF.
 //!
 //! [`chord`] holds the key and modifier types, the canonical text form that settings and control
 //! protocols store, and display text per platform.

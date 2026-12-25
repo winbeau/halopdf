@@ -1,4 +1,4 @@
-//! Translations for the Craft apps.
+//! Translations for HaloPDF.
 //!
 //! An app embeds the [craft-i18n](https://github.com/benandez/craft-i18n) catalogs at build time
 //! as an [`Embedded`] static, builds one [`I18n`] from it, and looks English source text up in a
@@ -390,7 +390,7 @@ impl I18n {
     }
 
     /// The language the system asks for (`LANG` and friends, the macOS and Windows preferred
-    /// languages, the browser's on the web); English if none fits. Read once, then cached.
+    /// languages); English if none fits. Read once, then cached.
     pub fn system_lang(&self) -> Lang {
         *self.system.get_or_init(|| {
             // sys-locale drops glibc's script modifier (`sr_RS@latin` → `sr-RS`), so read its variables raw.

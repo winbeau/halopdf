@@ -3,16 +3,16 @@
 
 use std::borrow::Cow;
 
-use craft::behavior::IconId;
-use craft::keymap::CommandRef;
-use craft::menu::ribbon::{GroupLevel, SmallRows, small_rows};
-use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
-use craft::ui::contract::{Bind, BodyCx, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
-use craft::ui::controls::disclosure::DisclosureGlyph;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Env;
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_keymap::CommandRef;
+use halopdf_menu::ribbon::{GroupLevel, SmallRows, small_rows};
+use halopdf_ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
+use halopdf_ui::contract::{Bind, BodyCx, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
+use halopdf_ui::controls::disclosure::DisclosureGlyph;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Env;
 
 use super::RibbonAction;
 
@@ -213,7 +213,7 @@ impl Item {
             }
             Does::Split(command, more) => {
                 let menu = |ui: &mut Ui, _: &mut BodyCx<'_>| done = rows(ui, more).or(done.take());
-                SplitButton::<u8>::command(command.clone(), craft::ui::buttons::SplitMenu::Body(Box::new(menu)))
+                SplitButton::<u8>::command(command.clone(), halopdf_ui::buttons::SplitMenu::Body(Box::new(menu)))
                     .label(self.label)
                     .tooltip(self.tip())
                     .arrow_label(crate::i18n::fmt(tl!("More of {name}"), &[("name", self.label)]))

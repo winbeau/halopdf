@@ -1135,42 +1135,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft"
-version = "0.23.1"
-dependencies = [
- "egui",
- "halopdf-atomic",
- "halopdf-behavior",
- "halopdf-browse",
- "halopdf-color-ui",
- "halopdf-desktop",
- "halopdf-dialogs",
- "halopdf-docpath",
- "halopdf-draw",
- "halopdf-font-catalog",
- "halopdf-font-manager",
- "halopdf-host",
- "halopdf-i18n",
- "halopdf-imaging",
- "halopdf-keymap",
- "halopdf-menu",
- "halopdf-pages",
- "halopdf-quit",
- "halopdf-review",
- "halopdf-settings",
- "halopdf-svg",
- "halopdf-system-print",
- "halopdf-text",
- "halopdf-theme",
- "halopdf-tracked",
- "halopdf-ui",
- "halopdf-web-api",
- "halopdf-web-host",
- "halopdf-window",
- "toml",
-]
-
-[[package]]
 name = "craft-winprint-gdi"
 version = "0.1.0"
 source = "git+https://github.com/storytold/winprint.rs?rev=64e7afd4d1483512385012c340ecaaaf0f3beb7f#64e7afd4d1483512385012c340ecaaaf0f3beb7f"
@@ -2576,14 +2540,22 @@ dependencies = [
 name = "halopdf"
 version = "0.23.1"
 dependencies = [
- "craft",
  "eframe",
  "egui",
  "egui_kittest",
  "fmv-macos-events",
+ "halopdf-atomic",
+ "halopdf-behavior",
+ "halopdf-desktop",
  "halopdf-engine",
+ "halopdf-host",
+ "halopdf-pages",
  "halopdf-platform",
+ "halopdf-quit",
+ "halopdf-settings",
+ "halopdf-ui",
  "halopdf-ui-egui",
+ "halopdf-window",
  "log",
  "pollster 1.0.1",
  "raw-window-handle",
@@ -2677,7 +2649,6 @@ dependencies = [
  "cbc",
  "chrono",
  "cipher",
- "craft",
  "crc32fast",
  "crossbeam-utils",
  "crypto-common 0.1.7",
@@ -2715,6 +2686,7 @@ dependencies = [
  "halopdf-i18n",
  "halopdf-imaging",
  "halopdf-keymap",
+ "halopdf-menu",
  "halopdf-opc",
  "halopdf-pages",
  "halopdf-quit",
@@ -2830,6 +2802,7 @@ dependencies = [
  "egui",
  "halopdf-behavior",
  "halopdf-cms",
+ "halopdf-color-ui",
  "halopdf-host",
  "halopdf-i18n",
  "halopdf-settings",
@@ -2861,11 +2834,9 @@ dependencies = [
  "halopdf-oracle",
  "halopdf-syntax",
  "halopdf-testkit",
- "js-sys",
  "proptest",
  "serde_json",
  "thiserror 2.0.21",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -2927,17 +2898,11 @@ dependencies = [
  "halopdf-docpath",
  "halopdf-host",
  "halopdf-theme",
- "js-sys",
  "log",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "rfd",
  "serde",
  "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
  "windows",
  "wl-clipboard-rs",
  "x11rb",
@@ -2956,6 +2921,7 @@ dependencies = [
  "halopdf-behavior",
  "halopdf-browse",
  "halopdf-desktop",
+ "halopdf-dialogs",
  "halopdf-host",
  "halopdf-i18n",
  "halopdf-ui",
@@ -3002,6 +2968,7 @@ version = "0.23.1"
 dependencies = [
  "egui",
  "halopdf-behavior",
+ "halopdf-draw",
  "halopdf-keymap",
  "halopdf-theme",
  "halopdf-ui",
@@ -3201,7 +3168,6 @@ dependencies = [
  "halopdf-i18n",
  "serde",
  "toml",
- "web-time",
 ]
 
 [[package]]
@@ -3260,6 +3226,7 @@ dependencies = [
  "egui",
  "halopdf-behavior",
  "halopdf-host",
+ "halopdf-imaging",
  "halopdf-ui",
 ]
 
@@ -3347,6 +3314,7 @@ dependencies = [
  "halopdf-host",
  "halopdf-i18n",
  "halopdf-keymap",
+ "halopdf-menu",
  "halopdf-quit",
  "halopdf-theme",
  "halopdf-ui",
@@ -3438,8 +3406,10 @@ version = "0.23.1"
 dependencies = [
  "egui",
  "halopdf-behavior",
+ "halopdf-host",
  "halopdf-i18n",
  "halopdf-keymap",
+ "halopdf-pages",
  "halopdf-theme",
  "halopdf-ui",
  "kurbo 0.13.1",
@@ -3543,8 +3513,6 @@ dependencies = [
  "egui",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
- "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]
@@ -3617,6 +3585,7 @@ dependencies = [
  "halopdf-host",
  "halopdf-i18n",
  "halopdf-keymap",
+ "halopdf-review",
  "halopdf-theme",
  "halopdf-ui",
  "image",
@@ -3649,8 +3618,6 @@ dependencies = [
  "tempfile",
  "toml",
  "toml_edit",
- "web-sys",
- "web-time",
 ]
 
 [[package]]
@@ -3745,6 +3712,7 @@ dependencies = [
  "egui",
  "halopdf-behavior",
  "halopdf-host",
+ "halopdf-system-print",
  "halopdf-theme",
  "halopdf-ui",
  "log",
@@ -3768,6 +3736,7 @@ dependencies = [
  "egui",
  "halopdf-behavior",
  "halopdf-keymap",
+ "halopdf-text",
  "halopdf-theme",
  "halopdf-ui",
  "serde",
@@ -3874,8 +3843,6 @@ dependencies = [
  "syn 2.0.119",
  "toml",
  "typeid",
- "wasm-bindgen-futures",
- "web-time",
 ]
 
 [[package]]
@@ -3887,31 +3854,47 @@ dependencies = [
  "block2 0.6.2",
  "bytemuck",
  "chrono",
- "craft",
  "edit-session",
  "eframe",
  "egui",
  "egui_extras",
  "egui_kittest",
  "flate2",
+ "halopdf-atomic",
+ "halopdf-behavior",
+ "halopdf-color-ui",
  "halopdf-content",
  "halopdf-cos",
+ "halopdf-desktop",
+ "halopdf-dialogs",
+ "halopdf-docpath",
+ "halopdf-draw",
  "halopdf-engine",
+ "halopdf-font-catalog",
+ "halopdf-font-manager",
  "halopdf-fonts",
+ "halopdf-host",
  "halopdf-i18n",
  "halopdf-image-codecs",
+ "halopdf-imaging",
  "halopdf-keymap",
  "halopdf-menu",
  "halopdf-model",
  "halopdf-ocr",
+ "halopdf-pages",
  "halopdf-platform",
  "halopdf-quit",
  "halopdf-render",
+ "halopdf-review",
+ "halopdf-settings",
+ "halopdf-system-print",
  "halopdf-testkit",
+ "halopdf-text",
+ "halopdf-theme",
  "halopdf-ui",
+ "halopdf-window",
  "halopdf-zip",
  "image",
- "js-sys",
  "log",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -3927,10 +3910,6 @@ dependencies = [
  "tempfile",
  "toml",
  "unicode-bidi",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
  "winsafe",
  "xattr",
  "zeroize",
@@ -3999,9 +3978,7 @@ dependencies = [
  "halopdf-ui-shell",
  "halopdf-ui-test-kit",
  "halopdf-window",
- "raw-window-handle",
  "serde",
- "web-time",
 ]
 
 [[package]]
@@ -4035,34 +4012,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "halopdf-web-api"
-version = "0.23.1"
-dependencies = [
- "js-sys",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
-]
-
-[[package]]
-name = "halopdf-web-host"
-version = "0.23.1"
-dependencies = [
- "halopdf-desktop",
- "halopdf-host",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
-name = "halopdf-win32"
-version = "0.23.1"
-dependencies = [
- "winsafe",
-]
-
-[[package]]
 name = "halopdf-window"
 version = "0.23.1"
 dependencies = [
@@ -4071,12 +4020,10 @@ dependencies = [
  "halopdf-behavior",
  "halopdf-host",
  "halopdf-settings",
- "halopdf-win32",
  "muda",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "raw-window-handle",
  "serde_json",
  "tempfile",
  "wayland-client",
@@ -7981,10 +7928,7 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
 dependencies = [
- "js-sys",
  "libc",
- "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]

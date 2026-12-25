@@ -1,6 +1,6 @@
-use craft::ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
-use craft::ui::primitives::{ContentPainterCx, Draw};
 use egui::Color32;
+use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
+use halopdf_ui::primitives::{ContentPainterCx, Draw};
 
 use super::scan::ScanDraft;
 use super::{Arc, Edit, LineEditor, PageXform, Pos2, TextTarget};

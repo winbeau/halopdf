@@ -27,7 +27,7 @@ let layer = visible_text_layer(&placed, &plan);          // visible text: the ed
   There is also
   `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
   process: never linked, bundled or downloaded. Implementations are shared across threads
-  (`Send + Sync`); nothing spawns on wasm32.
+  (`Send + Sync`).
 - **The tesseract process is fenced in.** The program comes from a user-configured location or
   the PATH, never from document data (the engine validates a configured path as an absolute
   path to an existing executable file before it is used). The language code is allow-listed
@@ -96,6 +96,6 @@ step; editable acceptance writes a separate file.
 
 Not yet: languages beyond the tested set (the built-in models read Chinese, Japanese and
 Latin; the Tesseract side is bounded by its allow-list and whatever its installed language packs cover),
-tesseract in the browser (its module is compiled out for wasm32), descreening, and editable glyph
+descreening, and editable glyph
 coverage beyond the available attributed faces. Background and edge-shadow removal are not options
 here: Enhance scanned file does them (`halopdf_engine::scan_clean`).

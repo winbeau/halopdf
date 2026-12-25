@@ -1,7 +1,6 @@
 # halopdf-system-print
 
-Submit a print-ready PDF to the system spooler. Used by PdfCraft and DesignCraft;
-there are no dependencies on either app or on a UI framework. Requires Rust 1.95.
+Submit a print-ready PDF to the system spooler. Used by `halopdf-print`; without `ui` it depends on no UI framework. Requires Rust 1.95.
 
 ```rust,no_run
 let job = halopdf_system_print::Job { title: "Report".into(), ..Default::default() };
@@ -252,5 +251,4 @@ An empty or failed discovery cannot leave a stale printer ready to submit.
 dropping a receiver does not cancel a native job. Apps must test readiness before invoking the
 host submit callback and keep active work alive when closing a window. Queue-default duplex is
 represented by `None`, independently of explicit one-sided, long-edge or short-edge choices.
-Receipts and backend errors remain unmodified data for the app to display. These controls work
-on WASM too; browser PDF printing remains an app-owned service.
+Receipts and backend errors remain unmodified data for the app to display.

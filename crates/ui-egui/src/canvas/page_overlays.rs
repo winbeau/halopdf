@@ -9,15 +9,15 @@
 // `content_controls`, `forms_ui::paint_page`, ..) are shown by w8's page body before `PageOverlays`, because each is
 // its own component and their signatures are their owners'.
 
-use craft::behavior::{CursorIcon, HitShape, IconId, Input, PointerButton, PressPhase, Sense};
-use craft::pages::ui::PlacedPage;
-use craft::theme::variant::Tone;
-use craft::ui::contract::{Access, Animate as _, Common, Component, Cx, MeasureCx, NoValue, Outcome, PaintUi, Props, Role, Show as _};
-use craft::ui::primitives::{Draw, IconSpec, PaintShape, StrokeWidth, TextRun};
-use craft::ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx, TypeRole};
 use egui::{Color32, CornerRadius, Rect, Response, Vec2, pos2};
+use halopdf_behavior::{CursorIcon, HitShape, IconId, Input, PointerButton, PressPhase, Sense};
 use halopdf_engine::{Document, FormFieldKind, LinkItem};
+use halopdf_pages::ui::PlacedPage;
 use halopdf_render::{DocInfo, Link, LinkTarget};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::{Access, Animate as _, Common, Component, Cx, MeasureCx, NoValue, Outcome, PaintUi, Props, Role, Show as _};
+use halopdf_ui::primitives::{Draw, IconSpec, PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx, TypeRole};
 
 use super::area::{MARK_ICON_SHARE, SignTab, mark_anchor, sign_tab_on_page, sign_tabs, signature_badges, verdict_mark_rect};
 use super::page_parts::{Owner, PageLayer, PagePart, PagePress};
@@ -371,7 +371,7 @@ impl Outcome for SignTabMetricsOutput {
 
 /// A leaf of no size that gives the sign tab's layout the width of its label from the resolved style, in the
 /// pass that registers the tab's part (`StyleCx::text_width`), so no layout reads the previous pass.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(sample = SignTabMetrics::sample)]
 pub(crate) struct SignTabMetrics {
     #[common]
@@ -461,7 +461,7 @@ impl PageOverlaysStyle {
 /// the flash, the sign tabs and the validation badges. Paint only: the parts that take presses are
 /// registered by `PageParts` (a signed field's own part carries its verdict as its tip).
 // `unregistered`: it needs a live document, so the suite has no sample of it.
-#[derive(craft::ui::contract::Component, Props)]
+#[derive(halopdf_ui::contract::Component, Props)]
 #[component(canvas_control, unregistered)]
 pub(crate) struct PageOverlays<'a> {
     #[common]
@@ -665,7 +665,7 @@ impl PageOverlays<'_> {
 
 /// Paints the textless page background (for an open paragraph or added-text draft) and the moving-item
 /// background/preview (`MoveBackground`) over the placed pages before the overlays and controls.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, content_painter, unregistered)]
 pub(crate) struct PageBackdrop<'a> {
     #[common]
@@ -754,7 +754,7 @@ impl Component for PageBackdrop<'_> {
 }
 
 /// Paints the open added-text draft's paper and text under the editor's caret.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, content_painter, unregistered)]
 pub(crate) struct PageDraft<'a> {
     #[common]

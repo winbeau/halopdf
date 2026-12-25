@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use craft::host::{PickId, PickRequest, Picked};
+use halopdf_host::{PickId, PickRequest, Picked};
 
 use crate::HaloPdfApp;
 use crate::files::PickTarget;
@@ -50,7 +50,7 @@ impl HaloPdfApp {
     }
 
     /// [`Self::pick_file`] for one path: `then` gets the first chosen path, and nothing runs when
-    /// the picker is cancelled. On the web the path is the browser's file name.
+    /// the picker is cancelled.
     pub(crate) fn pick_first(
         &mut self,
         request: PickRequest,

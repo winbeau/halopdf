@@ -454,7 +454,7 @@ pub(crate) fn decode(bytes: &[u8], limits: &Limits) -> Result<Image, CodecError>
     if let Some((w, h, nc)) = meta.frame {
         limits.check_bytes(w, h, u64::from(nc.max(1)))?;
     }
-    // Where a panic aborts (wasm32), the frames zune-jpeg may panic on can't be caught below.
+    // Where a panic aborts, the frames zune-jpeg may panic on can't be caught below.
     if uses_halopdf_jpeg(bytes) || (cfg!(panic = "abort") && first_component_subsampled(bytes)) {
         return decode_whole(bytes, limits, meta, end, scan_bytes);
     }

@@ -13,7 +13,7 @@ impl HaloPdfApp {
         // The window's Escape: the one no component took this pass (a dialog, a menu, a field, the
         // canvas's tool and sessions all take theirs first). Escape moves nothing, so the
         // direction does not matter.
-        let cancel = craft::ui::runtime::keys::with_window_intents(ctx, false, |window| window.take_exact(&craft::behavior::Intent::Cancel));
+        let cancel = halopdf_ui::runtime::keys::with_window_intents(ctx, false, |window| window.take_exact(&halopdf_behavior::Intent::Cancel));
         if cancel {
             self.escape(ctx);
         }

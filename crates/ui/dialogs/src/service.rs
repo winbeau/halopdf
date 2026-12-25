@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use halopdf_host::{FileError, Files, PickAnswer, PickId, PickRequest, Wake, WriteIntent};
+use halopdf_host::{FileError, Files, PickAnswer, PickId, PickRequest, Wake};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 #[cfg(feature = "ui")]
@@ -702,10 +702,8 @@ impl Files for FileService {
         std::fs::read(path).map_err(|e| file_error(e, path))
     }
 
-    // A desktop app has no host page: every intent writes the path, and no page took the bytes.
-    fn write(&self, path: &Path, bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
-        write_file(path, bytes)?;
-        Ok(false)
+    fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
+        write_file(path, bytes)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -718,20 +716,12 @@ impl Files for FileService {
         self.ask(request, Some(bytes))
     }
 
-    fn can_pick(&self) -> bool {
-        true
-    }
-
-    fn browser_saves(&self) -> bool {
-        false
-    }
-
     fn last_folder(&self, purpose: &str) -> Option<PathBuf> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).last_folder.get(purpose).cloned()
     }
 
     /// Answers the next pick with `picked` instead of showing a panel, through the settling a native answer passes.
-    /// `Picked::Contents`, `Failed` and `Downloaded` have no `Answer` form: they are `Err(FileError::Unsupported)`.
+    /// `Picked::Contents` and `Failed` have no `Answer` form: they are `Err(FileError::Unsupported)`.
     fn answer_next(&self, picked: Picked) -> Result<(), FileError> {
         let answer = match picked {
             Picked::Paths(paths) => Answer::Paths(paths),
@@ -739,7 +729,7 @@ impl Files for FileService {
             Picked::Unavailable(why) => Answer::Unavailable(why),
             // A native service reads paths; it has no file contents to hand over, and a write's
             // outcome is its own to report.
-            Picked::Contents(_) | Picked::Failed(_) | Picked::Downloaded(_) => return Err(FileError::Unsupported),
+            Picked::Contents(_) | Picked::Failed(_) => return Err(FileError::Unsupported),
         };
         lock(&self.inner).forced.push_back(answer);
         Ok(())
@@ -1012,7 +1002,7 @@ pub(crate) mod service_tests {
         let _ = std::fs::remove_file(&missing);
         let (service, _panels) = FileService::new(Wake::none());
         assert!(!service.exists(&present));
-        assert_eq!(service.write(&present, b"data", WriteIntent::SaveAs), Ok(false));
+        assert_eq!(service.write(&present, b"data"), Ok(()));
         assert!(service.exists(&present));
         assert!(!service.exists(&missing));
         let _ = std::fs::remove_dir_all(&dir);

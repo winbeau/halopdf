@@ -1,10 +1,10 @@
 //! Page Properties ▸ Tab Order for the pages the dialog opened on: Use Row Order, Use Column Order, Use Document
 //! Structure and Unspecified, as a hosted dialog with one radio row.
 
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use halopdf_engine::{Edit, TabOrder};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 
 use crate::{HaloPdfApp, PagePropsDraft};
 

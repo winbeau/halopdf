@@ -10,8 +10,8 @@
 //! winit's delegate alone, behind a safe main-thread API. This module forwards its events to the
 //! app's file intake and quit handling.
 
-use craft::platform::open::IntakeSender;
 use fmv_macos_events::{Event, Inbox, Registration};
+use halopdf_desktop::open::IntakeSender;
 
 /// Keeps the Apple-event handlers registered; hold it until the event loop returns.
 pub struct AppleEvents {
@@ -43,7 +43,7 @@ impl AppleEvents {
                 match event {
                     Event::Open(paths) => sender.open(paths),
                     Event::Quit => {
-                        craft::quit::on_menu_event(&ctx, craft::quit::QUIT_MENU_ID);
+                        halopdf_quit::on_menu_event(&ctx, halopdf_quit::QUIT_MENU_ID);
                     }
                 }
             }

@@ -1,5 +1,5 @@
 //! [`Files`]: the file service of a [`Host`](crate::Host). Features pick, read and write files
-//! through it; halopdf-dialogs implements it over the native panels, apps on wasm over the browser.
+//! through it; halopdf-dialogs implements it over the native panels.
 //!
 //! Pickers never block the frame: [`Files::pick`] returns a [`PickId`] at once and the answer
 //! arrives on a later pass through [`Files::take_answer`]. One picker shows at a time; later
@@ -173,9 +173,6 @@ pub enum Picked {
     Unavailable(String),
     /// A chosen save path that could not be written; the message is the system's.
     Failed(String),
-    /// A save the browser handed to the user as a download, under this file name. The page holds no
-    /// file of the document, so it names nothing the app could reopen.
-    Downloaded(String),
 }
 
 impl Picked {
@@ -184,7 +181,7 @@ impl Picked {
         match self {
             Picked::Paths(paths) => paths.first().cloned(),
             Picked::Contents(files) => files.first().map(|(name, _)| PathBuf::from(name)),
-            Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) | Picked::Downloaded(_) => None,
+            Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) => None,
         }
     }
 
@@ -193,7 +190,7 @@ impl Picked {
         match self {
             Picked::Paths(paths) => paths.clone(),
             Picked::Contents(files) => files.iter().map(|(name, _)| PathBuf::from(name)).collect(),
-            Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) | Picked::Downloaded(_) => Vec::new(),
+            Picked::Cancelled | Picked::Unavailable(_) | Picked::Failed(_) => Vec::new(),
         }
     }
 }
@@ -209,18 +206,6 @@ pub struct PickAnswer {
     pub picked: Picked,
 }
 
-/// Why a file is written: a Save to the document's own place, or a Save As to a new one. A
-/// service that hands the bytes to an embedding page passes it on, so the page can tell the two
-/// apart.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum WriteIntent {
-    /// Save to the place the document already has.
-    Save,
-    /// Save to a new place.
-    SaveAs,
-}
-
 /// Why a read or write failed. The message reads the same in every app (F15.06).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileError {
@@ -229,7 +214,7 @@ pub enum FileError {
     /// The path exists but the process may not use it. A conversion from `std::io::Error`
     /// leaves the path empty.
     PermissionDenied(PathBuf),
-    /// The service cannot do this on the platform (write a path on wasm).
+    /// The service cannot do this on the platform.
     Unsupported,
     /// Any other failure, with the system's message.
     Other(String),
@@ -274,11 +259,10 @@ pub trait Files: Send + Sync {
     fn pick_pending(&self) -> bool;
     /// Reads the whole file at `path`.
     fn read(&self, path: &Path) -> Result<Vec<u8>, FileError>;
-    /// Writes atomically where the platform allows (temp file and rename). `Ok(true)` when a host page took the bytes
-    /// (a browser embedded in a page), `Ok(false)` when they were written here.
-    fn write(&self, path: &Path, bytes: &[u8], intent: WriteIntent) -> Result<bool, FileError>;
+    /// Writes atomically where the platform allows (temp file and rename).
+    fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError>;
     /// Whether something already exists at `path`. `false` when the service has no file system to
-    /// check (a browser).
+    /// check.
     fn exists(&self, path: &Path) -> bool {
         let _ = path;
         false
@@ -287,13 +271,9 @@ pub trait Files: Send + Sync {
     fn last_folder(&self, purpose: &str) -> Option<PathBuf>;
     /// Queues a save of `bytes` as ticket `request`'s answer, taken with
     /// [`take_answer`](Files::take_answer): the desktop service asks for the path, then writes
-    /// atomically; the browser service opens the save picker or makes one download. Counted in
+    /// atomically. Counted in
     /// [`pick_pending`](Files::pick_pending).
     fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId;
-    /// Whether a pick can answer paths that [`read`](Files::read) opens again.
-    fn can_pick(&self) -> bool;
-    /// Whether [`save`](Files::save) hands the bytes to the browser instead of writing a path.
-    fn browser_saves(&self) -> bool;
     /// Answers the next pick, or the oldest pick still open, with `picked` instead of showing a
     /// picker; the answer arrives through [`take_answer`](Files::take_answer) on a later pass.
     fn answer_next(&self, picked: Picked) -> Result<(), FileError> {
@@ -303,7 +283,7 @@ pub trait Files: Send + Sync {
 }
 
 /// No pickers (every pick answers `Cancelled`); reads and writes go to the file system. The
-/// default on native when the app installs no service; tests use it too.
+/// default when the app installs no service; tests use it too.
 #[derive(Default)]
 pub struct NoPickFiles {
     next: Mutex<u64>,
@@ -333,38 +313,18 @@ impl Files for NoPickFiles {
         false
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn read(&self, path: &Path) -> Result<Vec<u8>, FileError> {
         std::fs::read(path).map_err(|e| with_path(e, path))
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn read(&self, _path: &Path) -> Result<Vec<u8>, FileError> {
-        Err(FileError::Unsupported)
-    }
-
-    // No page to hand the bytes to: every intent writes the path, and no page took them.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn write(&self, path: &Path, bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
+    fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
         let tmp = path.with_extension(format!("{}.tmp", path.extension().and_then(|e| e.to_str()).unwrap_or("")));
         std::fs::write(&tmp, bytes).map_err(|e| with_path(e, path))?;
-        std::fs::rename(&tmp, path).map_err(|e| with_path(e, path))?;
-        Ok(false)
+        std::fs::rename(&tmp, path).map_err(|e| with_path(e, path))
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn write(&self, _path: &Path, _bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
-        Err(FileError::Unsupported)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     fn exists(&self, path: &Path) -> bool {
         path.exists()
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn exists(&self, _path: &Path) -> bool {
-        false
     }
 
     fn last_folder(&self, _purpose: &str) -> Option<PathBuf> {
@@ -374,14 +334,6 @@ impl Files for NoPickFiles {
     /// Answers `Cancelled` like [`pick`](Files::pick); nothing is written.
     fn save(&self, request: PickRequest, _bytes: Vec<u8>) -> PickId {
         self.pick(request)
-    }
-
-    fn can_pick(&self) -> bool {
-        false
-    }
-
-    fn browser_saves(&self) -> bool {
-        false
     }
 }
 
@@ -419,8 +371,6 @@ struct ScriptState {
     written: Vec<PathBuf>,
     /// The bytes of the saves not answered yet, written to the chosen path with the answer.
     saves: HashMap<PickId, Vec<u8>>,
-    /// Stands in for a browser host.
-    browser: bool,
 }
 
 impl ScriptState {
@@ -579,15 +529,14 @@ impl Files for ScriptedFiles {
         self.file(path).ok_or_else(|| FileError::NotFound(path.to_owned()))
     }
 
-    // Kept in memory whatever the intent; no page takes the bytes.
-    fn write(&self, path: &Path, bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
+    fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
         let mut state = self.state();
         if state.refused.contains(path) {
             return Err(FileError::PermissionDenied(path.to_owned()));
         }
         state.files.insert(path.to_owned(), bytes.to_vec());
         state.written.push(path.to_owned());
-        Ok(false)
+        Ok(())
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -615,17 +564,8 @@ impl Files for ScriptedFiles {
     fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
         self.ask(request, Some(bytes))
     }
-
-    fn can_pick(&self) -> bool {
-        !self.state().browser
-    }
-
-    fn browser_saves(&self) -> bool {
-        self.state().browser
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn with_path(e: std::io::Error, path: &Path) -> FileError {
     match FileError::from(e) {
         FileError::NotFound(_) => FileError::NotFound(path.to_owned()),

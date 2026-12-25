@@ -1,5 +1,5 @@
-use craft::ui::contract::{BodyCx, Scroll, ShowContainer as _};
-use craft::ui::layout_components::Stack;
+use halopdf_ui::contract::{BodyCx, Scroll, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
 
 use super::bookmarks::BmAction;
 use super::{HaloPdfApp, Nav, RightPanel};

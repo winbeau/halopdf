@@ -31,8 +31,7 @@ pub fn convert_office(request: &office::Request<'_>, follow: office::Follow<'_>)
 
 /// Convert the Office document `bytes` named `name` to PDF with an installed LibreOffice, and check
 /// the result opens: for callers that can neither follow a conversion nor stop it. It runs a separate
-/// process for seconds, so callers keep it off the frame thread. Desktop only: on the web it
-/// returns an error.
+/// process for seconds, so callers keep it off the frame thread.
 pub fn office_to_pdf(name: &str, bytes: &Arc<Vec<u8>>) -> Result<Arc<Vec<u8>>, EditError> {
     let pdf = Arc::new(halopdf_create::office_to_pdf(name, bytes)?);
     open_source(name, &pdf)?;

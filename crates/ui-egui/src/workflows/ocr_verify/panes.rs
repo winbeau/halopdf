@@ -3,20 +3,20 @@
 
 use std::borrow::Cow;
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::theme::TypeRole;
-use craft::ui::buttons::Button;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::display::{Picture, Shade, Text};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow, ThumbAspect};
-use craft::ui::patterns::panels::Inspector;
-use craft::ui::primitives::textures::TextureState;
-use craft::ui::runtime::focus::FocusRequest;
-use craft::ui::text::{RunWord, TextField, WordRun, WordState};
 use egui::Rect;
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
 use halopdf_engine::ocr::{OcrPage, is_suspect};
+use halopdf_theme::TypeRole;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::display::{Picture, Shade, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow, ThumbAspect};
+use halopdf_ui::patterns::panels::Inspector;
+use halopdf_ui::primitives::textures::TextureState;
+use halopdf_ui::runtime::focus::FocusRequest;
+use halopdf_ui::text::{RunWord, TextField, WordRun, WordState};
 
 use super::screen::Intents;
 use super::{source, suggestions};
@@ -115,7 +115,7 @@ pub(super) fn text(app: &HaloPdfApp, ui: &mut egui::Ui, n: &mut Intents) {
         })
         .collect();
     // A long page scrolls inside the pane, as production capped it, so the inspector under it stays in view.
-    Stack::new().scroll(craft::ui::contract::Scroll::vertical()).room_height(TEXT_ROOM).show(ui, |ui, _| {
+    Stack::new().scroll(halopdf_ui::contract::Scroll::vertical()).room_height(TEXT_ROOM).show(ui, |ui, _| {
         if let Some(key) = WordRun::new(tl!("Recognized text"), &words, Bind::given(v.selected)).show(ui).picked {
             n.select_word = Some(key);
         }

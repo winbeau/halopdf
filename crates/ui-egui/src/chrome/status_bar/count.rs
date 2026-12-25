@@ -1,10 +1,10 @@
 //! What the status bar says of the document that takes time to find out: its words, which are counted in the background once
 //! it has been left alone for a moment, and whether it was repaired as it opened.
 
-use craft::host::queue::{Cancel, JobQueue, Priority, QueueOptions};
-use craft::pages::ui::TextSelection;
 use halopdf_engine::DocId;
 use halopdf_engine::word_count::{self, Counts, Options, Report};
+use halopdf_host::queue::{Cancel, JobQueue, Priority, QueueOptions};
+use halopdf_pages::ui::TextSelection;
 
 use crate::HaloPdfApp;
 

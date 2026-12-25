@@ -9,16 +9,15 @@
 
 use std::ops::RangeInclusive;
 
-use craft::behavior::EditEvent;
-#[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::HostFontRow;
-use craft::text::ui::character::{
+use halopdf_behavior::EditEvent;
+use halopdf_engine::text_script::Script;
+use halopdf_engine::{AddedText, FontFamily, TextAlign};
+use halopdf_font_manager::picker::HostFontRow;
+use halopdf_text::ui::character::{
     BaselinePosition, CharacterChange, CharacterValues, FormatControl, FormatTextChange, LineSpacing, ParagraphChange, ParagraphValues,
     TextAlign as PanelAlign,
 };
-use craft::theme::Rgba;
-use halopdf_engine::text_script::Script;
-use halopdf_engine::{AddedText, FontFamily, TextAlign};
+use halopdf_theme::Rgba;
 
 use crate::HaloPdfApp;
 use crate::content_ui::TextDraft;
@@ -39,7 +38,6 @@ mod names;
 pub(crate) mod painter;
 #[path = "format_text_ui/pane.rs"]
 pub(crate) mod pane;
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "format_text_ui/preview.rs"]
 pub(crate) mod preview;
 #[path = "format_text_ui/ribbon.rs"]
@@ -112,7 +110,7 @@ enum Recolour {
 }
 
 /// Applies the colour a picker answered to what it was asked for, as one change.
-fn recolour(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, which: Recolour, color: craft::theme::Srgba) {
+fn recolour(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, which: Recolour, color: halopdf_theme::Srgba) {
     let rgb = [color.r, color.g, color.b].map(f64::from);
     match which {
         Recolour::Paragraph => match current(app).filter(|now| now.view == view).map(|now| now.target) {
@@ -566,18 +564,15 @@ fn part_of(ed: &LineEditor) -> Option<std::ops::Range<usize>> {
 }
 
 /// Rows of the font picker under one heading.
-#[cfg(not(target_arch = "wasm32"))]
 type FontRows = (Option<&'static str>, Vec<HostFontRow>);
 
 /// How the name starts of a font that the app brings and every page is offered beside its own.
-#[cfg(not(target_arch = "wasm32"))]
 const BUNDLED: &str = "builtin:";
 
 /// The rows the font picker lists between the recent families and all of them, as groups of rows: the page's fonts and `Keep
 /// source fonts` (when `keep_source`, i.e. editing an existing paragraph), then the standard three, then `Load font…`,
 /// `Reload` and what the installed-font scan found. The caller borrows each group's rows into a `HostFontGroup`. `current` is
 /// the key of the row that is current, `found` whether the scan found any; `None` while it runs.
-#[cfg(not(target_arch = "wasm32"))]
 fn font_rows(sources: &[(String, String)], (keep_source, current): (bool, Option<&str>), found: Option<bool>) -> Vec<FontRows> {
     let mut page: Vec<HostFontRow> = Vec::new();
     let mut standard: Vec<HostFontRow> = STANDARD.into_iter().map(|f| HostFontRow::face(FontPick::Family(f).key(), f.label(), None)).collect();
@@ -614,7 +609,6 @@ fn font_rows(sources: &[(String, String)], (keep_source, current): (bool, Option
 
 /// The face's style as the picker's style rows name it: the face's OpenType subfamily style,
 /// else the face without its family's name.
-#[cfg(not(target_arch = "wasm32"))]
 fn face_style(font: &halopdf_engine::text_fonts::FontFile) -> &str {
     if !font.style.is_empty() {
         &font.style
@@ -625,7 +619,6 @@ fn face_style(font: &halopdf_engine::text_fonts::FontFile) -> &str {
 
 /// The installed font file of `family`, in `style` when one is given: the face of that style, else the one as bold and as
 /// italic as `weight`, else the family's plain face, else its first.
-#[cfg(not(target_arch = "wasm32"))]
 fn pick_installed<'a>(
     files: &'a [halopdf_engine::text_fonts::FontFile],
     family: &str,
@@ -647,7 +640,6 @@ fn pick_installed<'a>(
     wanted.or_else(weighted).or_else(plain).or_else(|| of_family().next())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl HaloPdfApp {
     /// The file and the face in it of the installed `family`, as [`pick_installed`] picks it. `None` while the installed fonts
     /// are being looked for, and for a family that isn't among them.
@@ -658,13 +650,13 @@ impl HaloPdfApp {
         }
         // The list names a family as its typographic name says, which its file may not.
         let faces = installed.catalog.styles(family);
-        let of = |face: &craft::font_catalog::FaceInfo| {
+        let of = |face: &halopdf_font_catalog::FaceInfo| {
             let path = face.path.as_ref()?;
             installed.files.iter().find(|file| file.path == *path && file.face_index == face.index)
         };
         let wanted = faces.iter().filter(|face| style.is_none_or(|style| face.style.eq_ignore_ascii_case(style)));
         let near =
-            |face: &&craft::font_catalog::FaceInfo| ((face.weight > 550.0) != weight.0, face.italic != weight.1, (face.weight - 400.0).abs() as u32);
+            |face: &&halopdf_font_catalog::FaceInfo| ((face.weight > 550.0) != weight.0, face.italic != weight.1, (face.weight - 400.0).abs() as u32);
         wanted.filter(|face| of(face).is_some()).min_by_key(near).and_then(of).map(|file| (file.path.clone(), file.face_index))
     }
 }
@@ -840,19 +832,15 @@ impl AddedFontAction {
         {
             app.pick_files(crate::files::FilePurpose::TextFont { page }, false);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if self.reload {
-                let _ = app.installed_document_fonts(true);
-            }
-            if let (Some(family), Some(page)) = (self.installed_family, page)
-                && let Some((path, face_index)) = app.installed_face(&family, self.installed_style.as_deref(), (false, false))
-            {
-                app.load_installed_text_font(ctx, page, &path, face_index);
-            }
+
+        if self.reload {
+            let _ = app.installed_document_fonts(true);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = (ctx, self.reload, self.installed_family, self.installed_style);
+        if let (Some(family), Some(page)) = (self.installed_family, page)
+            && let Some((path, face_index)) = app.installed_face(&family, self.installed_style.as_deref(), (false, false))
+        {
+            app.load_installed_text_font(ctx, page, &path, face_index);
+        }
     }
 }
 
@@ -1018,7 +1006,6 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
                 }
                 FontPick::Load => app.pick_files(crate::files::FilePurpose::TextFont { page: ed.page }, false),
                 FontPick::Reload => {
-                    #[cfg(not(target_arch = "wasm32"))]
                     let _ = app.installed_document_fonts(true);
                 }
             },
@@ -1027,7 +1014,6 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
             None => {}
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(family) = family {
         let weight = current(app).map_or((false, false), |now| now.format.weight());
         if let Some((path, face_index)) = app.installed_face(&family, style.as_deref(), weight)
@@ -1036,8 +1022,6 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
             changed |= app.give_font(ed, bytes, &family);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = (family, style);
     changed || (ed.look.clone(), ed.extras) != before
 }
 
@@ -1049,7 +1033,7 @@ mod tests {
 
     /// A change as the panel reports a one-step pick.
     fn set(change: FormatTextChange) -> EditEvent<FormatTextChange> {
-        EditEvent::set(craft::behavior::Mixed::Mixed, change, "Format text".into(), None)
+        EditEvent::set(halopdf_behavior::Mixed::Mixed, change, "Format text".into(), None)
     }
 
     /// A one-page document with a proper xref table.
@@ -1105,7 +1089,6 @@ mod tests {
     }
 
     /// The Thai font the app brings was listed under "Fonts on this page" of pages without a Thai letter.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn only_a_pages_own_fonts_are_listed_as_its_fonts() {
         let sources = [("F1".to_owned(), "宋体-简".to_owned()), ("builtin:thai".to_owned(), "Noto Sans Thai".to_owned())];
@@ -1153,7 +1136,7 @@ mod tests {
             // A preview of a gesture changes nothing; only its commit does.
             let mut app = app_with_text();
             let text = item(&app);
-            let update = EditEvent::update(craft::behavior::GestureId::new(1), FormatTextChange::Character(CharacterChange::Size(value)));
+            let update = EditEvent::update(halopdf_behavior::GestureId::new(1), FormatTextChange::Character(CharacterChange::Size(value)));
             apply(&egui::Context::default(), &mut app, 0, Target::Added { page: 0, index: 0, text }, &[update]);
             assert_eq!(item(&app).size, 12.0, "a preview, {name}");
         }

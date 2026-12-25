@@ -28,13 +28,11 @@
 //! }
 //! ```
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::Write;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
-use web_time::SystemTime;
+use std::time::SystemTime;
 
 use log::LevelFilter;
 
@@ -57,7 +55,6 @@ pub struct LogNames {
     stem: &'static str,
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "the file side is native only"))]
 impl LogNames {
     /// Names for the app `stem`, the lower-case app name its crates start with.
     pub const fn new(stem: &'static str) -> Self {
@@ -183,13 +180,11 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn open_lock(path: &Path) -> std::io::Result<File> {
     OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)
 }
 
 /// Take `file`'s lock without waiting: `Ok(true)` holds it, `Ok(false)` when another holder has it.
-#[cfg(not(target_arch = "wasm32"))]
 fn try_hold(file: &File) -> std::io::Result<bool> {
     match file.try_lock() {
         Ok(()) => Ok(true),
@@ -198,7 +193,6 @@ fn try_hold(file: &File) -> std::io::Result<bool> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn rotate_locked(dir: &Path, names: LogNames) -> std::io::Result<LogFile> {
     prune_instance_logs(dir, names);
     let owner = open_lock(&dir.join(names.owner_lock()))?;
@@ -227,7 +221,6 @@ fn rotate_locked(dir: &Path, names: LogNames) -> std::io::Result<LogFile> {
 /// Remove the logs of exited side-by-side instances, all but the newest [`KEEP`]. A log whose
 /// lock is held belongs to a running instance and stays. Failures are ignored: pruning only
 /// saves disk space.
-#[cfg(not(target_arch = "wasm32"))]
 fn prune_instance_logs(dir: &Path, names: LogNames) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     let mut finished: Vec<(SystemTime, u32)> = Vec::new();
@@ -239,7 +232,7 @@ fn prune_instance_logs(dir: &Path, names: LogNames) {
             Err(_) => false,
         };
         if !running {
-            let modified = entry.metadata().and_then(|m| m.modified()).unwrap_or(web_time::UNIX_EPOCH);
+            let modified = entry.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
             finished.push((modified, pid));
         }
     }
@@ -251,7 +244,6 @@ fn prune_instance_logs(dir: &Path, names: LogNames) {
 }
 
 impl Sink {
-    #[cfg(not(target_arch = "wasm32"))]
     fn append(&mut self, line: &str) {
         if self.capped {
             return;
@@ -279,7 +271,7 @@ impl Sink {
 /// count by the civil-from-days algorithm.
 pub fn timestamp(t: SystemTime) -> String {
     // pc: apps/photocraft/src/logging.rs:96
-    let since = t.duration_since(web_time::UNIX_EPOCH).unwrap_or_default();
+    let since = t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let secs = i64::try_from(since.as_secs()).unwrap_or(i64::MAX);
     let (days, sod) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     let (y, m, d) = civil_from_days(days);
@@ -295,7 +287,6 @@ pub fn format_line(ts: &str, level: log::Level, thread: &str, target: &str, mess
 }
 
 /// A log file opened by [`rotate`].
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 pub struct LogFile {
     /// The log file's path.
@@ -314,7 +305,6 @@ pub struct LogFile {
 /// writes `<stem>-<pid>.log`: rotating would move that instance's live log away. Instance logs of
 /// exited instances are pruned to the newest [`KEEP`]. On a file system without locks every start
 /// rotates. [`ROTATE_LOCK`] serialises two starts at once.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn rotate(dir: &Path, names: LogNames) -> std::io::Result<LogFile> {
     // pc: apps/photocraft/src/logging.rs:177 (rotate_locked :186, prune_instance_logs :214)
     std::fs::create_dir_all(dir)?;
@@ -327,10 +317,8 @@ pub fn rotate(dir: &Path, names: LogNames) -> std::io::Result<LogFile> {
 
 /// Where formatted lines go besides standard error: kept in memory until a file is attached,
 /// then appended to it until it reaches its size cap.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "the file side is native only"))]
 #[derive(Debug)]
 pub struct Sink {
-    #[cfg(not(target_arch = "wasm32"))]
     file: Option<File>,
     pending: Vec<String>,
     dropped: usize,
@@ -343,15 +331,7 @@ impl Sink {
     /// An empty sink whose file stops at `max_bytes`.
     pub fn new(max_bytes: u64) -> Self {
         // pc: apps/photocraft/src/logging.rs:262
-        Self {
-            #[cfg(not(target_arch = "wasm32"))]
-            file: None,
-            pending: Vec::new(),
-            dropped: 0,
-            written: 0,
-            max_bytes,
-            capped: false,
-        }
+        Self { file: None, pending: Vec::new(), dropped: 0, written: 0, max_bytes, capped: false }
     }
 
     /// Append `line` to the file, or keep it (up to [`MAX_PENDING`], counting the rest) until
@@ -361,7 +341,6 @@ impl Sink {
         if self.capped {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if self.file.is_some() {
             self.append(line);
             return;
@@ -378,7 +357,6 @@ impl Sink {
     /// take the file past `max_bytes` is replaced by
     /// `log file reached {max_bytes} bytes; later records go to standard error only\n` and nothing
     /// follows it. A write error drops the file and stops keeping lines (no file will come).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn attach(&mut self, file: File) {
         // pc: apps/photocraft/src/logging.rs:280
         self.file = Some(file);
@@ -395,10 +373,9 @@ impl Sink {
     /// No file will come: drop the kept lines and keep none from now on.
     pub fn close(&mut self) {
         // filmcraft: apps/filmcraft/src/logging.rs:202
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.file = None;
-        }
+
+        self.file = None;
+
         self.pending = Vec::new();
         self.dropped = 0;
         self.capped = true;
@@ -406,7 +383,6 @@ impl Sink {
 }
 
 /// The installed logger: a [`Filter`], standard error and a [`Sink`].
-#[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "the file side is native only"))]
 #[derive(Debug)]
 pub struct AppLogger {
     names: LogNames,
@@ -414,7 +390,6 @@ pub struct AppLogger {
     stderr: bool,
     sink: Mutex<Sink>,
     /// The lock marking the attached file as in use (see [`rotate`]); held until exit.
-    #[cfg(not(target_arch = "wasm32"))]
     owner: Mutex<Option<File>>,
 }
 
@@ -422,20 +397,12 @@ impl AppLogger {
     /// A logger for `names` with `filter`, also writing to standard error when `stderr`.
     pub fn new(names: LogNames, filter: Filter, stderr: bool) -> Self {
         // pc: apps/photocraft/src/logging.rs:323
-        Self {
-            names,
-            filter,
-            stderr,
-            sink: Mutex::new(Sink::new(MAX_FILE_BYTES)),
-            #[cfg(not(target_arch = "wasm32"))]
-            owner: Mutex::new(None),
-        }
+        Self { names, filter, stderr, sink: Mutex::new(Sink::new(MAX_FILE_BYTES)), owner: Mutex::new(None) }
     }
 
     /// Rotate the logs in `dir` and send records to the fresh file; returns its path. An unusable
     /// directory leaves standard error as the only sink ([`Self::stderr_only`]) and returns
     /// `<dir>: <error>`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn attach_dir(&self, dir: &Path) -> Result<PathBuf, String> {
         // pc: apps/photocraft/src/logging.rs:328 with filmcraft: apps/filmcraft/src/logging.rs:244 (stderr_only on error)
         match rotate(dir, self.names) {
@@ -499,6 +466,6 @@ pub fn install(names: LogNames) -> Option<&'static AppLogger> {
     Some(logger)
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 #[path = "logs_tests.rs"]
 mod logs_tests;

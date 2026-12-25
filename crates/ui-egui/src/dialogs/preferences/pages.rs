@@ -1,11 +1,11 @@
 //! The pages of Preferences: their settings, in groups, and the values a choice offers.
 
-use craft::behavior::IconId;
-use craft::theme::ModeChoice;
-use craft::theme::selection::MotionChoice;
-use craft::ui::contract::Entry;
-use craft::ui::patterns::preferences::{GroupSpec, PageSpec, RowKind, RowSpec};
+use halopdf_behavior::IconId;
 use halopdf_engine::print::Content;
+use halopdf_theme::ModeChoice;
+use halopdf_theme::selection::MotionChoice;
+use halopdf_ui::contract::Entry;
+use halopdf_ui::patterns::preferences::{GroupSpec, PageSpec, RowKind, RowSpec};
 
 use super::{AUTO_ID, FOLLOW_ID, Prefs, date_language_picker_name, picker_text_is_drawable, rgb};
 use crate::canvas::{Fit, PageDisplay};
@@ -129,31 +129,18 @@ impl Prefs<'_> {
 
     fn general_groups(&self) -> Vec<GroupSpec<'_>> {
         let d = &*self.draft;
-        let mut files = Vec::new();
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            files.push(RowSpec::new(
-                "general.reopen",
-                tl!("Reopen the files that were open when HaloPDF last closed"),
-                RowKind::Bool(d.reopen_last_session),
-            ));
-            files.push(RowSpec::new(
+        let files = vec![
+            RowSpec::new("general.reopen", tl!("Reopen the files that were open when HaloPDF last closed"), RowKind::Bool(d.reopen_last_session)),
+            RowSpec::new(
                 "general.restore_view",
                 tl!("Restore the last view (page, zoom and page display) when a document is opened again"),
                 RowKind::Bool(d.restore_last_view),
-            ));
-            files.push(RowSpec::new(
-                "general.reload",
-                tl!("Reload documents when their files change on disk"),
-                RowKind::Bool(d.reload_changed_files),
-            ));
-        }
-        files.push(RowSpec::new("general.secured_notice", tl!("Show a notice when a document is secured"), RowKind::Bool(d.show_secured_notice)));
-        #[cfg(not(target_arch = "wasm32"))]
-        files.push(
+            ),
+            RowSpec::new("general.reload", tl!("Reload documents when their files change on disk"), RowKind::Bool(d.reload_changed_files)),
+            RowSpec::new("general.secured_notice", tl!("Show a notice when a document is secured"), RowKind::Bool(d.show_secured_notice)),
             RowSpec::new("general.recent", tl!("Recent files to keep"), RowKind::int(d.recent_limit as i64, 0..=crate::RECENT_FILES_MAX as i64))
                 .help(tl!("Lowering this forgets the oldest files. At 0 there is no list.")),
-        );
+        ];
         let window = vec![
             choice_row("view.mode", tl!("Default workspace mode"), d.default_mode, &mode_table())
                 .help(tl!("Used when opening PDFs. An explicit launch or control mode takes precedence for the session.")),

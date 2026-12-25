@@ -13,24 +13,19 @@
 //! is whole, so a crash meanwhile leaves the last. Closing the window waits for the one under way.
 //!
 //! Encrypted documents are stored encrypted (the working file is), so recovery never writes
-//! plaintext of a protected document to disk. The web build has no recovery store.
+//! plaintext of a protected document to disk.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::SystemTime;
 
-#[cfg(not(target_arch = "wasm32"))]
-use craft::platform::autosave::{AutosaveDoc, RecoveryEntry, SettingsMode, adopt_legacy_recovery, recovery_dir};
-#[cfg(not(target_arch = "wasm32"))]
-use craft::settings::{Resolved, Rule};
-use craft::ui::dialog::{DialogResult, RecoveredDocument, RecoveryAnswer, RecoveryDialog};
+use halopdf_desktop::autosave::{AutosaveDoc, RecoveryEntry, SettingsMode, adopt_legacy_recovery, recovery_dir};
+use halopdf_settings::{Resolved, Rule};
+use halopdf_ui::dialog::{DialogResult, RecoveredDocument, RecoveryAnswer, RecoveryDialog};
 
 use crate::HaloPdfApp;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod writes;
-#[cfg(not(target_arch = "wasm32"))]
 use writes::Written;
 
 /// How often unsaved changes are written to the recovery folder.
@@ -60,7 +55,6 @@ fn default_dir_in(portable: Option<&Path>, env: impl Fn(&str) -> Option<OsString
 }
 
 /// Where recovery copies go, and the older folder whose copies move there first.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, PartialEq, Eq)]
 struct RecoveryFolders {
     dir: PathBuf,
@@ -70,7 +64,6 @@ struct RecoveryFolders {
 
 /// The recovery folders for the settings folder `settings` and the variables `env` reads; `None` when no file is to be
 /// kept. macOS has no variable that names a folder for them: there they go into the settings folder.
-#[cfg(not(target_arch = "wasm32"))]
 fn recovery_folders(settings: &Resolved, env: impl Fn(&str) -> Option<OsString>) -> Option<RecoveryFolders> {
     let portable = settings.dir.as_deref().filter(|_| settings.rule == Rule::Portable);
     let mode = if portable.is_some() { SettingsMode::SelfContained } else { SettingsMode::Platform };
@@ -84,7 +77,6 @@ fn recovery_folders(settings: &Resolved, env: impl Fn(&str) -> Option<OsString>)
 
 /// The recovery folder of this machine, after moving what the old folder ([`default_dir`]) holds
 /// into it. The app's constructor takes it through its services.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
     let settings = crate::settings::resolution();
     let Some(folders) = recovery_folders(settings, |k| std::env::var_os(k)) else {
@@ -99,8 +91,7 @@ pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
 
 /// The OCR Verify screen's per-language user dictionary folder, next to the recovery store:
 /// the portable data folder's `Dictionary` in portable mode, otherwise
-/// `…/HaloPDF/Dictionary` in the platform's per-user data folder. `None` where files are not
-/// kept (the web build).
+/// `…/HaloPDF/Dictionary` in the platform's per-user data folder.
 pub fn default_dictionary_dir() -> Option<PathBuf> {
     if let Some(dir) = crate::settings::portable_dir() {
         return Some(dir.join("Dictionary"));
@@ -122,13 +113,12 @@ impl HaloPdfApp {
         // A document whose copy is still being written isn't due, so that one ends first.
         self.settle_copies();
         self.autosave.autosave_now();
-        self.autosave_pass(web_time::Instant::now());
+        self.autosave_pass(std::time::Instant::now());
         self.settle_copies();
     }
 
     /// Waits for the copies under way.
     fn settle_copies(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(store) = self.recovery.clone() {
             writes::of(&store).wait();
             self.take_written(&store);
@@ -136,8 +126,7 @@ impl HaloPdfApp {
     }
 
     /// Tells the timer of the copies that ended.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn take_written(&mut self, store: &std::sync::Arc<craft::platform::autosave::RecoveryStore>) {
+    fn take_written(&mut self, store: &std::sync::Arc<halopdf_desktop::autosave::RecoveryStore>) {
         for Written { id, revision, result } in writes::of(store).take() {
             // A failure leaves the document due again at the next interval.
             if let Some(message) = self.autosave.finished(id, revision, result) {
@@ -147,9 +136,8 @@ impl HaloPdfApp {
     }
 
     /// Removes the copy of document `id`, after a write of it that is under way.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn discard_copy(&self, store: &std::sync::Arc<craft::platform::autosave::RecoveryStore>, id: u64) {
-        let discard = move |store: &craft::platform::autosave::RecoveryStore| {
+    fn discard_copy(&self, store: &std::sync::Arc<halopdf_desktop::autosave::RecoveryStore>, id: u64) {
+        let discard = move |store: &halopdf_desktop::autosave::RecoveryStore| {
             if let Err(e) = store.discard(id) {
                 log::warn!("couldn't remove a recovery copy: {e}");
             }
@@ -158,7 +146,7 @@ impl HaloPdfApp {
         if !writes.busy() {
             return discard(store);
         }
-        let after = move |store: &craft::platform::autosave::RecoveryStore| {
+        let after = move |store: &halopdf_desktop::autosave::RecoveryStore| {
             discard(store);
             None
         };
@@ -167,38 +155,32 @@ impl HaloPdfApp {
 
     /// Decide what is due at `now` and have it written in the background. Whatever the timer stops
     /// tracking (a saved, undone-clean or closed document) loses its copy.
-    fn autosave_pass(&mut self, now: web_time::Instant) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let Some(store) = self.recovery.clone() else { return };
-            self.take_written(&store);
-            let docs: Vec<AutosaveDoc> =
-                self.session.autosave_docs().map(|(id, revision, dirty)| AutosaveDoc { id: id.0, revision, dirty }).collect();
-            let due = self.autosave.due(now, docs.iter().cloned());
-            for id in due.discard {
-                self.discard_copy(&store, id);
-            }
-            for id in due.save {
-                let revision = docs.iter().find(|d| d.id == id).map_or(0, |d| d.revision);
-                let job = self.session.recovery_job(halopdf_engine::DocId(id));
-                let write = move |store: &craft::platform::autosave::RecoveryStore| -> Result<(), String> {
-                    let snap = halopdf_engine::guard(|| job.and_then(halopdf_engine::RecoveryJob::run)).ok().flatten();
-                    let snap = snap.ok_or("the document could not be copied without its password fields")?;
-                    let meta = craft::platform::autosave::RecoveryMeta {
-                        name: snap.name,
-                        original: snap.path.map(PathBuf::from),
-                        extension: "pdf".into(),
-                        revision,
-                        protected: snap.encrypted,
-                    };
-                    store.write(id, &meta, &snap.bytes).map_err(|e| e.to_string())
-                };
-                let wake = self.wake.clone();
-                writes::of(&store).push(&store, move |store| Some(Written { id, revision, result: write(store) }), move || wake.wake());
-            }
+    fn autosave_pass(&mut self, now: std::time::Instant) {
+        let Some(store) = self.recovery.clone() else { return };
+        self.take_written(&store);
+        let docs: Vec<AutosaveDoc> = self.session.autosave_docs().map(|(id, revision, dirty)| AutosaveDoc { id: id.0, revision, dirty }).collect();
+        let due = self.autosave.due(now, docs.iter().cloned());
+        for id in due.discard {
+            self.discard_copy(&store, id);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = now;
+        for id in due.save {
+            let revision = docs.iter().find(|d| d.id == id).map_or(0, |d| d.revision);
+            let job = self.session.recovery_job(halopdf_engine::DocId(id));
+            let write = move |store: &halopdf_desktop::autosave::RecoveryStore| -> Result<(), String> {
+                let snap = halopdf_engine::guard(|| job.and_then(halopdf_engine::RecoveryJob::run)).ok().flatten();
+                let snap = snap.ok_or("the document could not be copied without its password fields")?;
+                let meta = halopdf_desktop::autosave::RecoveryMeta {
+                    name: snap.name,
+                    original: snap.path.map(PathBuf::from),
+                    extension: "pdf".into(),
+                    revision,
+                    protected: snap.encrypted,
+                };
+                store.write(id, &meta, &snap.bytes).map_err(|e| e.to_string())
+            };
+            let wake = self.wake.clone();
+            writes::of(&store).push(&store, move |store| Some(Written { id, revision, result: write(store) }), move || wake.wake());
+        }
     }
 
     /// Drop a document's recovery entry (it was saved, discarded or closed).
@@ -207,7 +189,6 @@ impl HaloPdfApp {
         // no longer only what the sidecar said.
         self.recovered_paths.remove(&doc);
         self.autosave.forget(doc.0);
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(store) = &self.recovery {
             self.discard_copy(store, doc.0);
         }
@@ -223,10 +204,9 @@ impl HaloPdfApp {
 
     /// Autosave when the interval has passed (called by `logic`, which also runs while hidden).
     ///
-    /// The deadline is monotonic (`web_time::Instant`): egui's input clock does not advance
+    /// The deadline is monotonic (`std::time::Instant`): egui's input clock does not advance
     /// during a hidden `run_logic`, so using it would stall autosave or restart its interval.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn autosave_tick(&mut self, ctx: &egui::Context, now: web_time::Instant) {
+    pub(crate) fn autosave_tick(&mut self, ctx: &egui::Context, now: std::time::Instant) {
         if self.recovery.is_none() {
             return;
         }
@@ -238,16 +218,11 @@ impl HaloPdfApp {
         }
     }
 
-    /// The web keeps no recovery folder: nothing is autosaved.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn autosave_tick(&mut self, _ctx: &egui::Context, _now: web_time::Instant) {}
-
     /// Opens the offer for the first entry a previous run left, once nothing else (a password
     /// prompt of an entry just recovered) is in front, and acts on the answer. Called once per
     /// frame with the dialogs' other results.
     pub(crate) fn recovery_pass(&mut self, _ctx: &egui::Context) {
         if let Some(result) = self.dialogs.take::<RecoveryDialog>() {
-            #[cfg(not(target_arch = "wasm32"))]
             match result {
                 DialogResult::Ok(choice) => {
                     let keys: Vec<String> = if choice.apply_to_all {
@@ -265,10 +240,7 @@ impl HaloPdfApp {
                 // Escape keeps the copy for the next launch and stops offering it in this run.
                 _ => self.skip_offer(),
             }
-            #[cfg(target_arch = "wasm32")]
-            let _ = result;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if self.password_prompt.is_none()
             && !self.dialogs.is_open::<RecoveryDialog>()
             && let Some(entry) = self.recovered.first()
@@ -284,7 +256,6 @@ impl HaloPdfApp {
     }
 
     /// Stops offering the first entry in this run; its copy stays for the next launch.
-    #[cfg(not(target_arch = "wasm32"))]
     fn skip_offer(&mut self) {
         if !self.recovered.is_empty() {
             self.recovered.remove(0);
@@ -293,7 +264,6 @@ impl HaloPdfApp {
 
     /// Reopen recovered documents (`keys`), as unsaved changes at their original paths.
     pub fn recover(&mut self, keys: &[String]) {
-        #[cfg(not(target_arch = "wasm32"))]
         for key in keys {
             let Some(at) = self.recovered.iter().position(|e| &e.key == key) else { continue };
             let entry = self.recovered.remove(at);
@@ -308,18 +278,15 @@ impl HaloPdfApp {
                 after_open: None,
                 recovered: Some(entry.clone()),
                 then: None,
-                priority: craft::host::queue::Priority::VISIBLE,
+                priority: halopdf_host::queue::Priority::VISIBLE,
                 target_group: None,
             });
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = keys;
     }
 
     /// The most recently opened tab came from `entry`: keep its recovery entry and path. The
     /// store replaces the old copy with this document's autosaves, and a sidecar that was
     /// missing or damaged is written again now, over the same bytes.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn finish_recovery(&mut self, entry: &RecoveryEntry) {
         let Some(id) = self.views.last().map(|v| v.id) else { return };
         let path = entry.meta.original.as_ref().map(|p| p.to_string_lossy().into_owned());
@@ -336,7 +303,7 @@ impl HaloPdfApp {
         meta.revision = revision;
         meta.protected |= self.session.get(id).is_some_and(|d| d.info.encrypted);
         let path = entry.path.clone();
-        let again = move |store: &craft::platform::autosave::RecoveryStore| {
+        let again = move |store: &halopdf_desktop::autosave::RecoveryStore| {
             match std::fs::read(&path) {
                 Ok(bytes) => {
                     if let Err(e) = store.write(id.0, &meta, &bytes) {
@@ -352,26 +319,20 @@ impl HaloPdfApp {
 
     /// Delete recovery entries the user chose not to recover.
     pub fn discard_recovered(&mut self, keys: &[String]) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if let Some(store) = &self.recovery {
-                for entry in self.recovered.iter().filter(|e| keys.contains(&e.key)) {
-                    if let Err(e) = store.remove(entry) {
-                        log::warn!("couldn't remove recovery entry {}: {e}", entry.key);
-                    }
+        if let Some(store) = &self.recovery {
+            for entry in self.recovered.iter().filter(|e| keys.contains(&e.key)) {
+                if let Err(e) = store.remove(entry) {
+                    log::warn!("couldn't remove recovery entry {}: {e}", entry.key);
                 }
             }
-            self.recovered.retain(|e| !keys.contains(&e.key));
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = keys;
+        self.recovered.retain(|e| !keys.contains(&e.key));
     }
 
     /// Clean shutdown: documents were saved or discarded, so nothing needs recovering. A copy under
     /// way is waited for: the process ends after this, whatever its other threads are doing.
     pub fn shutdown_recovery(&mut self) {
         self.settle_copies();
-        #[cfg(not(target_arch = "wasm32"))]
         if self.first_dirty().is_none()
             && let Some(store) = &self.recovery
         {
@@ -460,7 +421,7 @@ mod idle_tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
 
-    use craft::host::{AppInfo, Host, ManualJobs, ScriptedFiles};
+    use halopdf_host::{AppInfo, Host, ManualJobs, ScriptedFiles};
 
     pub(super) struct TestDir(PathBuf);
 
@@ -497,10 +458,10 @@ mod idle_tests {
         let jobs = Arc::new(ManualJobs::new());
         let info = AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
         let host = Host::builder(info).jobs(jobs.clone()).files(files.clone()).build();
-        let wake = craft::host::Wake::none();
-        let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
-        let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
-        let watch = craft::platform::watch::FileWatch::new(wake.clone());
+        let wake = halopdf_host::Wake::none();
+        let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new());
+        let (intake, _) = halopdf_desktop::open::FileIntake::new(wake.clone());
+        let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
         let services = crate::AppServices::new(wake, clipboard, recovery.map(Path::to_path_buf), intake, watch);
         (HaloPdfApp::with_host(Arc::new(host), services), files, jobs)
     }
@@ -511,7 +472,7 @@ mod idle_tests {
         read.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "pdf")).collect()
     }
 
-    fn frame(app: &mut HaloPdfApp, ctx: &egui::Context, now: web_time::Instant) -> Duration {
+    fn frame(app: &mut HaloPdfApp, ctx: &egui::Context, now: std::time::Instant) -> Duration {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             app.autosave_tick(ui.ctx(), now);
         });
@@ -532,7 +493,7 @@ mod idle_tests {
         app.autosave_now();
         let (release, held) = std::sync::mpsc::channel::<()>();
         let store = app.recovery.clone().unwrap();
-        let wait = move |_: &craft::platform::autosave::RecoveryStore| {
+        let wait = move |_: &halopdf_desktop::autosave::RecoveryStore| {
             let _ = held.recv();
             None
         };
@@ -561,7 +522,7 @@ mod idle_tests {
         let dir = TestDir::new();
         let (mut app, id, release) = held(&dir);
         set_title(&mut app, id, "Second");
-        let start = web_time::Instant::now();
+        let start = std::time::Instant::now();
         app.autosave_pass(start + Duration::from_secs(120));
         assert!(writes::of(app.recovery.as_ref().unwrap()).busy(), "the frame is over, the copy isn't written");
         assert_eq!(titles(&dir), ["First"], "a crash now leaves the last copy");
@@ -583,7 +544,7 @@ mod idle_tests {
         let dir = TestDir::new();
         let (mut app, id, release) = held(&dir);
         set_title(&mut app, id, "Second");
-        app.autosave_pass(web_time::Instant::now() + Duration::from_secs(120));
+        app.autosave_pass(std::time::Instant::now() + Duration::from_secs(120));
         app.forget_recovery(id);
         assert_eq!(titles(&dir), ["First"], "the window doesn't wait for it either");
         release.send(()).unwrap();
@@ -597,7 +558,7 @@ mod idle_tests {
         let dir = TestDir::new();
         let (mut app, id, release) = held(&dir);
         set_title(&mut app, id, "Second");
-        app.autosave_pass(web_time::Instant::now() + Duration::from_secs(120));
+        app.autosave_pass(std::time::Instant::now() + Duration::from_secs(120));
         let releasing = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(50));
             release.send(()).unwrap();
@@ -620,7 +581,7 @@ mod idle_tests {
         let name = copy.file_name().unwrap().to_string_lossy().into_owned();
         std::fs::write(folder.join(format!(".{name}.4242-0.craft_tmp")), b"%PDF-1.7\nhalf a co").unwrap();
         drop(app);
-        let left = craft::platform::autosave::RecoveryStore::open(&folder).unwrap().leftovers();
+        let left = halopdf_desktop::autosave::RecoveryStore::open(&folder).unwrap().leftovers();
         assert_eq!(left.iter().map(|entry| &entry.path).collect::<Vec<_>>(), [&copy]);
         assert_eq!(titles(&dir), ["First"]);
     }
@@ -631,11 +592,11 @@ mod idle_tests {
     #[cfg(unix)]
     #[test]
     fn a_snapshot_that_is_not_a_regular_file_is_refused_at_once() {
-        use craft::platform::autosave::RecoveryStore;
+        use halopdf_desktop::autosave::RecoveryStore;
 
         let dir = TestDir::new();
         let folder = dir.path().join("recovery");
-        let meta = |name: &str| craft::platform::autosave::RecoveryMeta {
+        let meta = |name: &str| halopdf_desktop::autosave::RecoveryMeta {
             name: name.into(),
             original: None,
             extension: "pdf".into(),
@@ -678,7 +639,7 @@ mod idle_tests {
         let bytes = app.session.create_blank(200.0, 300.0, 1).unwrap();
         let id = app.session.open_new("Untitled.pdf", bytes).unwrap();
         let ctx = egui::Context::default();
-        let base = web_time::Instant::now();
+        let base = std::time::Instant::now();
         frame(&mut app, &ctx, base);
         frame(&mut app, &ctx, base + Duration::from_secs(60));
         let entries = copies(&folder);
@@ -727,7 +688,7 @@ mod idle_tests {
                 app.session.open_new("Unsaved.pdf", bytes).unwrap();
             }
             let ctx = egui::Context::default();
-            let base = web_time::Instant::now();
+            let base = std::time::Instant::now();
             let mut delay = Duration::ZERO;
             for _ in 0..4 {
                 delay = frame(&mut app, &ctx, base + Duration::from_secs(15));
@@ -784,7 +745,7 @@ mod sidecar_tests {
         }
         assert_eq!(h.state().views.len(), 1);
         let chosen = dir.path().join("chosen.pdf");
-        files.queue(craft::host::Picked::Paths(vec![chosen.clone()]));
+        files.queue(halopdf_host::Picked::Paths(vec![chosen.clone()]));
 
         assert!(!h.state_mut().save_active(ctx, SaveTarget::InPlace), "Save asks instead of writing the sidecar's path");
         for _ in 0..20 {

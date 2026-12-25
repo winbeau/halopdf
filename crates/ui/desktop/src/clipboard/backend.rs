@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 use super::convert::{trim_cr, uri_list};
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 use super::offer;
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 use super::types::{BITMAP, HTML, RGBA8, RTF, TEXT, URI_LIST};
 use super::types::{ClipboardError, ClipboardImage, Flavor};
 
@@ -21,7 +21,7 @@ pub enum Written {
     Fenced,
 }
 
-/// Where clipboard bytes go: the OS clipboard, the browser's, or a test's.
+/// Where clipboard bytes go: the OS clipboard, one fed by paste events, or a test's.
 ///
 /// `Send` so a [`ClipboardProbe`](crate::clipboard::ClipboardProbe) can own one on its worker thread. Every method may block on a
 /// slow clipboard owner (an X11 client that never answers); the UI thread calls only
@@ -41,7 +41,7 @@ pub trait ClipboardBackend: Send {
     fn read_files(&mut self, limit: usize) -> Result<Option<Vec<PathBuf>>, ClipboardError>;
     /// Does the clipboard hold one of `mimes`? Cheap enough to ask a few times a second.
     fn has(&mut self, mimes: &[&str]) -> bool;
-    /// The flavours of a paste the host delivered as an event (the browser's Paste). Only
+    /// The flavours of a paste the host delivered as an event. Only
     /// [`EventClipboard`](crate::clipboard::EventClipboard) keeps them; the system clipboard ignores them.
     fn offer(&mut self, _flavors: Vec<Flavor>) {}
     /// The MIME names of the formats on offer.
@@ -59,7 +59,7 @@ pub trait ClipboardBackend: Send {
 }
 
 /// The desktop's clipboard through arboard and the platform's own offer code: X11 and Wayland,
-/// macOS, Windows. Not on wasm.
+/// macOS, Windows.
 ///
 /// The handle opens on first use and stays open (on X11 the last handle alive hands what the app
 /// copied to the clipboard manager at exit). When no backend opens, every call answers
@@ -70,7 +70,7 @@ pub trait ClipboardBackend: Send {
 /// A write puts every flavour it can hold on the clipboard as one offer, tagged with a token that
 /// is unique to this `SystemClipboard`, so [`owns`](ClipboardBackend::owns) can tell its copy from
 /// another app's.
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 pub struct SystemClipboard {
     handle: Option<arboard::Clipboard>,
     unreadable: bool,
@@ -80,12 +80,12 @@ pub struct SystemClipboard {
 }
 
 /// The app's decoder for encoded bitmaps ([`SystemClipboard::decoder`]).
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 pub(crate) type Decode = Box<dyn Fn(&[u8]) -> Option<ClipboardImage> + Send>;
 
 /// A token no other process or `SystemClipboard` shares: random hasher keys, the process id and
 /// the time.
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 fn owner_token() -> [u8; 16] {
     use std::hash::{BuildHasher, Hash, Hasher};
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|time| time.as_nanos()).unwrap_or_default();
@@ -100,7 +100,7 @@ fn owner_token() -> [u8; 16] {
     token
 }
 
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 impl SystemClipboard {
     /// A clipboard that connects to the system clipboard on first use.
     pub fn new() -> Self {
@@ -136,7 +136,7 @@ impl SystemClipboard {
     }
 }
 
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 pub(super) fn system_error(error: arboard::Error) -> ClipboardError {
     match error {
         arboard::Error::ClipboardOccupied => ClipboardError::Busy,
@@ -147,7 +147,7 @@ pub(super) fn system_error(error: arboard::Error) -> ClipboardError {
 
 /// A read's value, or `None` when the clipboard holds nothing in that format. `unconvertible`
 /// also counts content the format can't be converted from (text that isn't UTF-8) as nothing.
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 pub(super) fn present<T>(read: Result<T, arboard::Error>, unconvertible: bool) -> Result<Option<T>, ClipboardError> {
     match read {
         Ok(value) => Ok(Some(value)),
@@ -157,14 +157,14 @@ pub(super) fn present<T>(read: Result<T, arboard::Error>, unconvertible: bool) -
     }
 }
 
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 impl Default for SystemClipboard {
     fn default() -> Self {
         Self::new()
     }
 }
 
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 impl ClipboardBackend for SystemClipboard {
     // pc: apps/photocraft/src/services.rs:702 clipboard_set_image (open on first use, "clipboard is busy")
     fn write(&mut self, flavors: &[Flavor]) -> Result<usize, ClipboardError> {

@@ -1,4 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
 use super::open_worker;
 use super::{DocId, DocView, comments, fill_sign, measure_ui, prepare};
 
@@ -181,7 +180,7 @@ impl DocumentCopyJob {
     /// The document's text in page order, a page per line run. Each page read here is let go
     /// once its text is taken, so a large document never holds every page's text layer at once.
     /// `None` when `cancel` was set.
-    pub(crate) fn text(self, cancel: &craft::host::queue::Cancel) -> Option<String> {
+    pub(crate) fn text(self, cancel: &halopdf_host::queue::Cancel) -> Option<String> {
         let mut renderer: Option<halopdf_render::PageRenderer> = None;
         let mut out = String::new();
         let mut push = |text: String| {
@@ -232,39 +231,37 @@ pub struct PasswordPrompt {
     pub name: String,
     pub path: Option<String>,
     pub bytes: std::sync::Arc<Vec<u8>>,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) stamp: Option<craft::platform::watch::FileStamp>,
+    pub(crate) stamp: Option<halopdf_desktop::watch::FileStamp>,
     pub error: Option<String>,
     /// A late startup file must stay in the background even after it is unlocked.
     pub(crate) activate: bool,
     /// The bytes are a recovery snapshot: once the document is open it takes the snapshot's
     /// path and recovery entry. Cancelling the prompt drops the association with it (#813).
-    pub(crate) recovered: Option<craft::platform::autosave::RecoveryEntry>,
+    pub(crate) recovered: Option<halopdf_desktop::autosave::RecoveryEntry>,
     /// The tool that asked for this file (a tool chosen with no document open): it runs once
     /// the document is unlocked.
     pub(crate) then: Option<&'static str>,
     /// A link destination to apply after the linked PDF is unlocked.
     pub(crate) after_open: Option<halopdf_render::RemoteDestination>,
     /// A launch-time display override, applied only after this PDF is unlocked.
-    pub(crate) display_override: Option<(craft::pages::PageDisplay, bool)>,
+    pub(crate) display_override: Option<(halopdf_pages::PageDisplay, bool)>,
     /// Optional tab group and originating pane to join once unlocked ("New tab in group").
     pub(crate) target_group: Option<(crate::tab_group::TabGroupId, crate::panes::Place)>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct OpenRequest {
     pub(crate) name: String,
     pub(crate) path: Option<String>,
-    pub(crate) stamp: Option<craft::platform::watch::FileStamp>,
+    pub(crate) stamp: Option<halopdf_desktop::watch::FileStamp>,
     pub(crate) input: open_worker::Input,
     pub(crate) password: Option<zeroize::Zeroizing<String>>,
     pub(crate) activate: bool,
     pub(crate) after_open: Option<halopdf_render::RemoteDestination>,
-    pub(crate) recovered: Option<craft::platform::autosave::RecoveryEntry>,
+    pub(crate) recovered: Option<halopdf_desktop::autosave::RecoveryEntry>,
     pub(crate) then: Option<&'static str>,
     /// Where the open waits in the worker's queue: a file the user named goes before files
     /// reopened from the last session.
-    pub(crate) priority: craft::host::queue::Priority,
+    pub(crate) priority: halopdf_host::queue::Priority,
     /// Optional tab group and originating pane to join once opened ("New tab in group").
     pub(crate) target_group: Option<(crate::tab_group::TabGroupId, crate::panes::Place)>,
 }

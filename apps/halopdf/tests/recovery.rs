@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use craft::platform::autosave::RecoveryStore;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_desktop::autosave::RecoveryStore;
 use halopdf_engine::Edit;
 use halopdf_ui_egui::HaloPdfApp;
 
@@ -114,8 +114,8 @@ fn part_two_offers_the_copy() {
         return;
     }
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN)).unwrap();
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN)).unwrap();
         let mut app = HaloPdfApp::new(&cc.egui_ctx);
         app.set_option(&cc.egui_ctx, "language", "en").unwrap();
         app

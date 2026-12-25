@@ -4,9 +4,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use craft::host::{Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::HaloPdfApp;
 
 /// A one-page PDF with no embedded files, to attach to.

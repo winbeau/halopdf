@@ -46,8 +46,8 @@ fn convert(request: &Request<'_>, follow: Follow<'_>) -> Result<Converted, Offic
 fn picture(out: &Path, state: &str, files: &[&str], theme: &str, language: &str) -> Result<(), String> {
     let (theme, language) = (theme.to_owned(), language.to_owned());
     let mut harness = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_pixels_per_point(1.0).build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         let mut app: HaloPdfApp = support::app(&cc.egui_ctx);
         for (key, value) in [("language", &language), ("theme", &theme)] {

@@ -1,19 +1,14 @@
 use super::{DocId, DocView, HaloPdfApp, LeftPanel, Mode, PasswordPrompt, RecentFile, RightPanel, UnlockPrompt, canvas, i18n};
-#[cfg(not(target_arch = "wasm32"))]
 use super::{OpenOutcome, OpenRequest, PendingOpen, open_worker};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::OpeningNotice;
-use craft::docpath::names::safe_file_name;
-#[cfg(not(target_arch = "wasm32"))]
-use craft::host::queue::Priority;
-use craft::host::{FileFilter, PickRequest, Picked};
-#[cfg(not(target_arch = "wasm32"))]
-use craft::platform::watch::FileStamp;
-use craft::ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
+use halopdf_desktop::watch::FileStamp;
+use halopdf_docpath::names::safe_file_name;
+use halopdf_host::queue::Priority;
+use halopdf_host::{FileFilter, PickRequest, Picked};
+use halopdf_ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
 
 /// Whether an open's reply asks for a password: the file is encrypted and none, or a wrong one,
 /// was given.
-#[cfg(not(target_arch = "wasm32"))]
 fn asks_for_password(kind: &open_worker::ResultKind) -> bool {
     matches!(
         kind,
@@ -24,7 +19,7 @@ fn asks_for_password(kind: &open_worker::ResultKind) -> bool {
 
 /// Whether two paths name the same file: equal, or the same once resolved on disk.
 pub(crate) fn same_file(open: &str, path: &str) -> bool {
-    craft::platform::open::same_file(std::path::Path::new(open), std::path::Path::new(path), None)
+    halopdf_desktop::open::same_file(std::path::Path::new(open), std::path::Path::new(path), None)
 }
 
 impl HaloPdfApp {
@@ -137,7 +132,6 @@ impl HaloPdfApp {
 
     /// Hand `request` to the open queue; the result arrives later as a pending open, under the
     /// returned token.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn schedule_open(&mut self, request: OpenRequest) -> u64 {
         let token = self.next_open_token.wrapping_add(1);
         self.next_open_token = token;
@@ -173,7 +167,6 @@ impl HaloPdfApp {
         token
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     /// Updates the notice for the first pending native document, including its current language.
     fn refresh_opening_notice(&mut self) {
         let Some(pending) = self.pending_opens.first() else {
@@ -188,7 +181,6 @@ impl HaloPdfApp {
             Some(OpeningNotice { token: pending.token, lang, label: i18n::fmt(tl!("Opening {name}…"), &[("name", &pending.name)]) });
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn poll_pending_opens(&mut self, ctx: &egui::Context) {
         // The queue delivers in the order jobs finish; each result goes to its entry, so the list
         // keeps the order the files were asked for.
@@ -246,7 +238,6 @@ impl HaloPdfApp {
         self.settle_launch_layout();
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn finish_pending_open(&mut self, ctx: &egui::Context, pending: PendingOpen, kind: open_worker::ResultKind) {
         match kind {
             open_worker::ResultKind::Missing(reason) => match pending.path.clone().filter(|p| self.recent.iter().any(|r| r.path == *p)) {
@@ -360,13 +351,11 @@ impl HaloPdfApp {
             Ok(prepared) => prepared,
             Err(e @ (OpenError::NeedsPassword | OpenError::WrongPassword)) => {
                 let error = matches!(e, OpenError::WrongPassword).then(|| tl!("Incorrect password. Try again.").to_string());
-                #[cfg(not(target_arch = "wasm32"))]
                 let stamp = path.as_deref().and_then(|path| FileStamp::at(std::path::Path::new(path)));
                 self.password_prompt = Some(PasswordPrompt {
                     name: name.to_string(),
                     path,
                     bytes,
-                    #[cfg(not(target_arch = "wasm32"))]
                     stamp,
                     error,
                     activate,
@@ -507,15 +496,11 @@ impl HaloPdfApp {
         if self.active_ids().is_none() {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let target = self.pick_target(self.active_ids().map(|(_, id)| id));
-            self.pick_first(PickRequest::open("attachment").title(tl!("Attach a file").to_string()), target, |app, ctx, path| {
-                app.attach_file(ctx, &path)
-            });
-        }
-        #[cfg(target_arch = "wasm32")]
-        self.notify_tr("Attaching files is not available on the web yet");
+
+        let target = self.pick_target(self.active_ids().map(|(_, id)| id));
+        self.pick_first(PickRequest::open("attachment").title(tl!("Attach a file").to_string()), target, |app, ctx, path| {
+            app.attach_file(ctx, &path)
+        });
     }
 
     /// Attach the file at `path` to the active document (document level: the Attachments
@@ -542,7 +527,6 @@ impl HaloPdfApp {
         let Some(d) = self.session.get(doc) else { return };
         let Some(att) = d.info.attachments.get(index).cloned() else { return };
         let data = halopdf_render::attachment_data(&d.bytes, d.password.as_deref(), &att);
-        #[cfg(not(target_arch = "wasm32"))]
         let source = d.path.clone();
         match (data, open) {
             (Err(e), _) => self.notify_fmt("Couldn't read {name}: {e}", &[("name", &att.name), ("e", &e.to_string())]),
@@ -570,22 +554,17 @@ impl HaloPdfApp {
                 }
             }
             (Ok(bytes), _) => {
-                #[cfg(not(target_arch = "wasm32"))]
                 self.pick_first(PickRequest::save("attachment").file_name(safe_file_name(&att.name, "attachment")), None, move |app, _, path| {
-                    match app.host.files().write(&path, &bytes, craft::host::WriteIntent::SaveAs) {
-                        Ok(taken_by_host) => {
+                    match app.host.files().write(&path, &bytes) {
+                        Ok(()) => {
                             // Windows: the file keeps the document's Mark-of-the-Web (#3990). Best
                             // effort: a volume without alternate data streams can't carry it.
-                            if !taken_by_host {
-                                let _ = halopdf_platform::zone::mark_from(&path, source.as_deref().map(std::path::Path::new));
-                            }
+                            let _ = halopdf_platform::zone::mark_from(&path, source.as_deref().map(std::path::Path::new));
                             app.notify_fmt("Saved {name}", &[("name", &path.display().to_string())])
                         }
                         Err(e) => app.notify_fmt("Couldn't save: {e}", &[("e", &e.to_string())]),
                     }
                 });
-                #[cfg(target_arch = "wasm32")]
-                self.notify_fmt("Downloading attachments on the web arrives with M3.10 ({n} bytes ready)", &[("n", &bytes.len().to_string())]);
             }
         }
     }
@@ -600,13 +579,8 @@ impl HaloPdfApp {
         // A prompt or picker over the window belongs to the document it was raised for (the
         // password of a file opened together with the portfolio, say): the initial document
         // waits for its answer, and opening it then would close the prompt. A file still
-        // opening in the background (in the open worker, or a browser read of a drop or a
-        // picked file) comes to the front when it arrives, so it is waited for too.
-        // On the web a drop or pick arrives as bytes and opens at once, so nothing is in flight.
-        #[cfg(not(target_arch = "wasm32"))]
+        // opening in the background (in the open worker) comes to the front when it arrives, so it is waited for too.
         let busy = self.modal_open() || self.picks_pending() || self.pending_opens.iter().any(|p| p.activate);
-        #[cfg(target_arch = "wasm32")]
-        let busy = self.modal_open();
         if !busy
             && let Some((doc, key)) = self.portfolio_initial.take()
             && self.active_ids().is_some_and(|(_, id)| id == doc)
@@ -709,11 +683,11 @@ impl HaloPdfApp {
         };
         let mut dialog = PasswordDialog::new(purpose);
         if let Some(error) = error {
-            dialog = dialog.error(craft::ui::runtime::env::Label::from(error));
+            dialog = dialog.error(halopdf_ui::runtime::env::Label::from(error));
         }
         // Open while a prompt waits: a wrong password sets the prompt again, which opens the dialog again.
         let mut open = true;
-        let output = dialog.opened(craft::ui::contract::Bind::bound(&mut open)).show(ui);
+        let output = dialog.opened(halopdf_ui::contract::Bind::bound(&mut open)).show(ui);
         let password = match (output.answer, output.closed) {
             (Some(answer), _) => Some(answer.secret.expose().to_string()),
             (None, Some(_)) => None,
@@ -728,7 +702,6 @@ impl HaloPdfApp {
 
     /// Answer the password prompt (`None` cancels).
     pub fn submit_password(&mut self, ctx: &egui::Context, password: Option<String>) {
-        #[cfg(not(target_arch = "wasm32"))]
         let _ = ctx;
         let Some(mut p) = self.password_prompt.take() else { return };
         let Some(pw) = password.map(zeroize::Zeroizing::new) else {
@@ -737,74 +710,28 @@ impl HaloPdfApp {
             if let Some(meta) = p.recovered.take() {
                 self.recovered.push(meta);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             self.settle_launch_layout();
             return;
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let token = self.schedule_open(OpenRequest {
-                name: p.name.clone(),
-                path: p.path.clone(),
-                stamp: p.stamp,
-                input: open_worker::Input::Bytes(p.bytes.clone()),
-                password: Some(pw),
-                activate: p.activate,
-                after_open: p.after_open.clone(),
-                recovered: p.recovered.clone(),
-                then: p.then,
-                priority: Priority::VISIBLE,
-                target_group: p.target_group,
-            });
-            if let Some(pending) = self.pending_opens.iter_mut().find(|pending| pending.token == token) {
-                pending.display_override = p.display_override;
-            }
-            // Replies behind it that ask for a password wait for its outcome (`poll_pending_opens`).
-            self.password_retry = Some(token);
-        }
-        #[cfg(target_arch = "wasm32")]
-        self.retry_inline(ctx, p, pw);
-    }
 
-    /// The web has no queue: the retry opens the held bytes at once.
-    #[cfg(target_arch = "wasm32")]
-    fn retry_inline(&mut self, ctx: &egui::Context, mut p: PasswordPrompt, pw: zeroize::Zeroizing<String>) {
-        let after_open = p.after_open.clone();
-        let before = self.views.len();
-        let target_group = p.target_group;
-        let opened = self.try_open(ctx, &p.name, p.path.take(), p.bytes.clone(), Some(&pw), p.activate);
-        drop(pw);
-        match opened {
-            Err(e) => self.notify_fmt("Couldn't open {name}: {e}", &[("name", &p.name), ("e", &e.to_string())]),
-            // A recovered encrypted document is open once its prompt is gone.
-            Ok(()) if self.password_prompt.is_none() => {
-                if self.views.len() > before {
-                    self.attach_tab_to_target_group(self.views.len() - 1, target_group);
-                }
-                if let Some(destination) = after_open {
-                    self.apply_remote_destination(destination);
-                }
-                if let Some((layout, continuous)) = p.display_override
-                    && let Some(view) = self.views.last_mut()
-                {
-                    (view.view.display, view.view.continuous) = (layout, continuous);
-                }
-                if let Some(command) = p.then {
-                    self.execute(ctx, command);
-                }
-            }
-            // Wrong password: the new prompt is for the same bytes, so it keeps the snapshot
-            // and the tool waiting for it.
-            Ok(()) => {
-                if let Some(prompt) = self.password_prompt.as_mut() {
-                    prompt.recovered = p.recovered.take();
-                    prompt.then = p.then;
-                    prompt.after_open = after_open;
-                    prompt.display_override = p.display_override;
-                    prompt.target_group = target_group;
-                }
-            }
+        let token = self.schedule_open(OpenRequest {
+            name: p.name.clone(),
+            path: p.path.clone(),
+            stamp: p.stamp,
+            input: open_worker::Input::Bytes(p.bytes.clone()),
+            password: Some(pw),
+            activate: p.activate,
+            after_open: p.after_open.clone(),
+            recovered: p.recovered.clone(),
+            then: p.then,
+            priority: Priority::VISIBLE,
+            target_group: p.target_group,
+        });
+        if let Some(pending) = self.pending_opens.iter_mut().find(|pending| pending.token == token) {
+            pending.display_override = p.display_override;
         }
+        // Replies behind it that ask for a password wait for its outcome (`poll_pending_opens`).
+        self.password_retry = Some(token);
     }
 
     /// Ask for the active document's permissions password, then run `then` (if any).
@@ -847,19 +774,14 @@ impl HaloPdfApp {
         if let Some(i) = self.tab_showing(path) {
             self.active = Some(i);
         } else {
-            #[cfg(not(target_arch = "wasm32"))]
             self.open_path(path);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = path;
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn open_path(&mut self, path: &str) -> OpenOutcome {
         self.open_path_request(path, None, None, None)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn open_path_in_group(
         &mut self,
         path: &str,
@@ -871,7 +793,6 @@ impl HaloPdfApp {
     /// Keep a chosen tool with its file until preparation and any password entry finish. The
     /// return value is the programmatic open contract (#1620): callers that must know whether
     /// the file opened, focused its tab, was handed to the background worker, or failed.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn open_path_then(&mut self, ctx: &egui::Context, path: &str, then: Option<&'static str>) -> OpenOutcome {
         let outcome = self.open_path_request(path, then, None, None);
         // A file that was open already is focused at once, and the tool it was opened for runs on it.
@@ -881,7 +802,6 @@ impl HaloPdfApp {
         outcome
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn open_path_request(
         &mut self,
         path: &str,
@@ -899,7 +819,6 @@ impl HaloPdfApp {
 
     /// Open the file `path`, shown at `after_open` once open. A file that waits for room in the
     /// worker's queue keeps its destination with it, as its path is the file alone (#3425).
-    #[cfg(not(target_arch = "wasm32"))]
     fn open_file_request(
         &mut self,
         path: &str,
@@ -980,7 +899,6 @@ impl HaloPdfApp {
     }
 
     /// Reopen `path` from the last session: shown at `place` once open, and brought to the front only when `front`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn reopen_path(&mut self, path: &str, place: halopdf_render::RemoteDestination, front: bool) {
         if !matches!(self.open_file_request(path, Some(place), None, None, None), OpenOutcome::Pending) {
             return;
@@ -991,7 +909,6 @@ impl HaloPdfApp {
     }
 
     /// Apply an explicit launch layout after the command-line display overrides settle.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn set_launch_layout(&mut self, value: &str) -> Result<(), String> {
         let (layout, continuous) = canvas::parse_display_token(value).ok_or("layout must be single, continuous, two-up or two-page")?;
         self.launch_layout = Some((layout, continuous));
@@ -1002,7 +919,6 @@ impl HaloPdfApp {
         Ok(())
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn settle_launch_layout(&mut self) {
         if self.pending_opens.iter().any(|open| open.display_override.is_some())
             || self.password_prompt.as_ref().is_some_and(|prompt| prompt.display_override.is_some())
@@ -1020,7 +936,6 @@ impl HaloPdfApp {
     }
 
     /// Open one native file with a transient display override, including after a password prompt.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn open_path_with_display(&mut self, path: &str, layout: canvas::PageDisplay, continuous: bool) {
         self.open_path_request(path, None, Some((layout, continuous)), None);
     }
@@ -1041,15 +956,14 @@ impl HaloPdfApp {
     }
 
     /// The File ▸ Open picker's file types, in order; the first, PDF, is the default. Images, text
-    /// and (on the desktop, through PowerPoint or LibreOffice) Office documents open as new, unsaved PDFs.
-    /// No "All files" in the browser or on macOS, whose panel merges every type into one list
+    /// and (through PowerPoint or LibreOffice) Office documents open as new, unsaved PDFs.
+    /// No "All files" on macOS, whose panel merges every type into one list
     /// rather than offering a choice.
     pub(crate) fn open_filters() -> Vec<FileFilter> {
         let mut filters = vec![FileFilter::new("PDF", &["pdf"]), FileFilter::new(tl!("Images").to_string(), &halopdf_engine::PICTURE_EXTENSIONS)];
-        #[cfg(not(target_arch = "wasm32"))]
         filters.push(FileFilter::new(tl!("Office documents").to_string(), halopdf_engine::OFFICE_EXTENSIONS));
         filters.push(FileFilter::new(tl!("Text").to_string(), &halopdf_engine::TEXT_EXTENSIONS));
-        #[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
+        #[cfg(not(target_os = "macos"))]
         filters.push(FileFilter::new(tl!("All files").to_string(), &["*"]));
         filters
     }
@@ -1071,7 +985,6 @@ impl HaloPdfApp {
         self.startup_superseded = true;
         // The web answers `Picked::Contents`, the desktop `Picked::Paths`.
         self.pick_file(Self::open_request(), None, move |app, ctx, picked| match picked {
-            #[cfg(not(target_arch = "wasm32"))]
             Picked::Paths(paths) => {
                 for path in paths {
                     app.open_path_in_group(&path.to_string_lossy(), target_group);
@@ -1101,7 +1014,6 @@ impl HaloPdfApp {
     pub fn open_picked_then(&mut self, ctx: &egui::Context, picked: Picked, then: &'static str) {
         self.startup_superseded = true;
         match picked {
-            #[cfg(not(target_arch = "wasm32"))]
             Picked::Paths(paths) => {
                 for path in paths {
                     self.open_path_then(ctx, &path.to_string_lossy(), Some(then));
@@ -1133,7 +1045,6 @@ impl HaloPdfApp {
         }
         // Another tab showing the same document (split view) keeps it open.
         if !self.views.iter().any(|v| v.id == id) {
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(path) = self.session.get(id).and_then(|d| d.path.clone()) {
                 if self.closed_tabs.len() == 10 {
                     self.closed_tabs.remove(0);

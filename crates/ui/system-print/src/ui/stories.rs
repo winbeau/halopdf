@@ -226,21 +226,6 @@ fn print_dialog_to_file(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
         .into()
 }
 
-/// A browser printer whose own dialog decides the job: Copies, Collate, Grayscale and Two-sided are disabled under its
-/// note.
-#[story(PrintDialog<'static>, covers = [], drive = Drive::Never)]
-fn print_dialog_browser_printer(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    let mut printers = printers();
-    printers.push(Printer::new("Browser").own_dialog("The browser's print dialog sets copies, collate, two-sided and colour."));
-    let sheet = document_sheet(ui);
-    let start = Settings { destination: Destination::Printer("Browser".to_owned()), ..Settings::default() };
-    PrintDialog::new(data.bind("settings", start), &printers, Bind::given(DialogFields::default()), &sheet)
-        .layout(PrintLayout::Document)
-        .ready(true)
-        .show(ui)
-        .into()
-}
-
 /// A booklet sets two-sided printing itself: the panel has no Two-sided row.
 #[story(PrintDialog<'static>, covers = [], drive = Drive::Never)]
 fn print_dialog_booklet(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {

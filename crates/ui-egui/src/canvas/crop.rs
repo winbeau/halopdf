@@ -2,12 +2,12 @@
 //! opens with its margins taken from that rectangle, to adjust before anything is cropped
 //! (#5695); double-click a page to open Set Page Boxes for it as it is.
 
-use craft::behavior::{CancelReason, Cursor, CursorIcon};
-use craft::pages::ui::PlacedPage;
-use craft::ui::canvas::{CanvasTool, CropShield, ToolAction, ToolContext, ToolPath, ToolPointer, paint_outside};
-use craft::ui::primitives::Draw;
-use craft::ui::style::DataColor;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon};
+use halopdf_pages::ui::PlacedPage;
 use halopdf_render::DocInfo;
+use halopdf_ui::canvas::{CanvasTool, CropShield, ToolAction, ToolContext, ToolPath, ToolPointer, paint_outside};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::style::DataColor;
 
 use super::page_box_drag::{PageBoxDrag, page_under};
 use crate::canvas::PageXform;

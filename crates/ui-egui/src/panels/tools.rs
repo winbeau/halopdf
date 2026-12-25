@@ -1,17 +1,17 @@
-use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection};
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Checkbox, Segmented};
-use craft::ui::contract::{
+use egui::Color32;
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource, Selection};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Checkbox, Segmented};
+use halopdf_ui::contract::{
     ActivateOn, Bind, CollectionEvent, Entry, Outcome as _, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _,
     Sizing, clicked,
 };
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::list::{HueTarget, List, ListRow, RowEvent, RowInk, TrailingFace, TrailingPart};
-use craft::ui::primitives::IconSpec;
-use craft::ui::sections::Section;
-use craft::ui::style::DataColor;
-use egui::Color32;
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::list::{HueTarget, List, ListRow, RowEvent, RowInk, TrailingFace, TrailingPart};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::sections::Section;
+use halopdf_ui::style::DataColor;
 
 use super::edit::{edit_panel, stamp_palette};
 use super::{Availability, HaloPdfApp, LeftPanel, TOOL_GROUPS, ToolGroup, ToolItem, catalog};
@@ -51,7 +51,7 @@ pub(super) fn data_hue(g: &ToolGroup) -> DataColor {
 }
 
 /// A quiet note in the body.
-pub(super) fn note(ui: &mut egui::Ui, text: impl Into<craft::ui::runtime::env::Label>) {
+pub(super) fn note(ui: &mut egui::Ui, text: impl Into<halopdf_ui::runtime::env::Label>) {
     Text::new(text).shade(Shade::Muted).show(ui);
 }
 
@@ -96,14 +96,14 @@ fn visible_tools(expanded: bool) -> &'static [ToolGroup] {
 
 /// The natural sidebar width of all localized rows, including icons, badges, pins and the dock body's two insets.
 pub(super) fn all_tools_width(ui: &egui::Ui, expanded: bool) -> f32 {
-    let env = craft::ui::runtime::env::Env::of(ui);
+    let env = halopdf_ui::runtime::env::Env::of(ui);
     let cache = egui::Id::unique(("all-tools-width", crate::i18n::current().code(), expanded));
     if let Some((tokens, width)) = ui.data(|data| data.get_temp::<(std::sync::Arc<_>, f32)>(cache))
         && std::sync::Arc::ptr_eq(&tokens, &env.tokens)
     {
         return width;
     }
-    let rows = visible_tools(expanded).iter().map(|group| tool_row(group, true).measure_in(ui, craft::behavior::Proposal::Ideal).x);
+    let rows = visible_tools(expanded).iter().map(|group| tool_row(group, true).measure_in(ui, halopdf_behavior::Proposal::Ideal).x);
     let width = (rows.fold(0.0, f32::max) + 2.0 * env.tokens.space.pad.regular).ceil();
     ui.data_mut(|data| data.insert_temp(cache, (std::sync::Arc::clone(&env.tokens), width)));
     width
@@ -144,10 +144,10 @@ fn all_tools_body(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         }
     }
     let more = if app.all_tools_expanded { "View less" } else { "View more" };
-    if clicked(craft::ui::buttons::Link::new(tl!(more).to_owned()).show(ui).response()) {
+    if clicked(halopdf_ui::buttons::Link::new(tl!(more).to_owned()).show(ui).response()) {
         app.all_tools_expanded = !app.all_tools_expanded;
     }
-    if clicked(craft::ui::buttons::Link::new(tl!("Pin a tool…").to_owned()).show(ui).response()) {
+    if clicked(halopdf_ui::buttons::Link::new(tl!("Pin a tool…").to_owned()).show(ui).response()) {
         app.open_pin_tools();
     }
 }

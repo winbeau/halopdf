@@ -166,7 +166,7 @@ pub struct DateTime {
 
 impl DateTime {
     /// The moment `unix` seconds after 1970-01-01T00:00Z, on `zone`'s clock. The local offset
-    /// is the system's (chrono's `Local`; the browser's `Date` on wasm).
+    /// is the system's (chrono's `Local`).
     // effectcraft: crates/ui-egui/src/panels/home.rs:74 utc_parts
     pub fn from_unix(unix: i64, zone: TimeZone) -> DateTime {
         let offset = match zone {

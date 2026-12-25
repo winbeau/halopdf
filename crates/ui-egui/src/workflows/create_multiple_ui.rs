@@ -2,11 +2,10 @@
 //! Separate writes one PDF per convertible source without opening tabs.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Arc;
 
-use craft::docpath::names::{CopyNumbering, safe_file_stem, unique_file_name};
-use craft::host::WriteIntent;
+use halopdf_docpath::names::{CopyNumbering, safe_file_stem, unique_file_name};
 use halopdf_engine::{EditError, SourceKind};
 
 use crate::HaloPdfApp;
@@ -31,7 +30,7 @@ impl From<EditError> for Stop {
 impl HaloPdfApp {
     /// Convert each selected non-PDF file into its own PDF. Existing outputs and duplicate input
     /// names receive numbered names, so a batch never silently replaces an earlier file.
-    pub(crate) fn stage_create_separate<I>(&mut self, files: I, dir: Option<PathBuf>)
+    pub(crate) fn stage_create_separate<I>(&mut self, files: I, dir: &Path)
     where
         I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>>,
     {
@@ -60,23 +59,17 @@ impl HaloPdfApp {
             let base = safe_file_stem(stem(&name), "pdf");
             let base = if base.is_empty() { "document" } else { &base };
             let filename = unique_file_name(&format!("{base}.pdf"), CopyNumbering::Parenthesized, |candidate| {
-                used.contains(&candidate.to_lowercase()) || dir.as_ref().is_some_and(|d| self.host.files().exists(&d.join(candidate)))
+                used.contains(&candidate.to_lowercase()) || self.host.files().exists(&dir.join(candidate))
             });
             used.insert(filename.to_lowercase());
-            // Without a folder (the web) the write is a download.
-            let path = dir.as_ref().map_or_else(|| PathBuf::from(&filename), |d| d.join(&filename));
-            match self.host.files().write(&path, &pdf, WriteIntent::SaveAs) {
-                Ok(_) => made += 1,
+            let path = dir.join(&filename);
+            match self.host.files().write(&path, &pdf) {
+                Ok(()) => made += 1,
                 Err(error) => refused.push(format!("{filename} ({error})")),
             }
         }
         if made > 0 {
-            #[cfg(not(target_arch = "wasm32"))]
-            if let Some(dir) = &dir {
-                self.notify_fmt("Wrote {n} files to {dir}", &[("n", &made.to_string()), ("dir", &dir.display().to_string())]);
-            }
-            #[cfg(target_arch = "wasm32")]
-            self.notify(crate::i18n::trn(crate::i18n::current(), made as u64, "Downloaded {n} PDF", "Downloaded {n} PDFs"));
+            self.notify_fmt("Wrote {n} files to {dir}", &[("n", &made.to_string()), ("dir", &dir.display().to_string())]);
         }
         if !refused.is_empty() {
             self.notify(crate::i18n::fmt(tl!("Left out: {names}"), &[("names", &refused.join(", "))]));

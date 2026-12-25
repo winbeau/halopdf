@@ -2,25 +2,25 @@
 //! (go to a page, open a web page) in Link Properties; with the Link tool, existing links show
 //! their outlines, a click selects one, a double-click edits it and Delete removes it.
 
-use craft::behavior::kurbo::{BezPath, Point};
-use craft::behavior::{CancelReason, Cursor, CursorIcon, Mixed, PointerButton, PressPhase, PressState};
-use craft::pages::ui::{PageBody, PlacedPage};
-use craft::theme::Srgba;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::pickers::Select;
-use craft::ui::primitives::Draw;
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::text::{NumberField, TextField};
 use egui::{Pos2, Rect};
+use halopdf_behavior::kurbo::{BezPath, Point};
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, Mixed, PointerButton, PressPhase, PressState};
 use halopdf_engine::{Edit, LinkAction, LinkHighlight, LinkItem, LinkStyle, LinkZoom};
+use halopdf_pages::ui::{PageBody, PlacedPage};
 use halopdf_render::{DocInfo, LinkTarget};
+use halopdf_theme::Srgba;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::canvas_controls::SelectionOutline;
+use halopdf_ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::text::{NumberField, TextField};
 
 use crate::HaloPdfApp;
 use crate::canvas::PageSession;

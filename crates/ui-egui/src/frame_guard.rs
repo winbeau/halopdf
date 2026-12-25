@@ -83,7 +83,7 @@ impl HaloPdfApp {
     /// (a text being typed) is lost. If even that panics, the close is cancelled; the user can
     /// close again. It runs `embed::logic` once, which also runs the windows' own logic.
     pub(crate) fn run_close_path(&mut self, ctx: &egui::Context) {
-        if halopdf_engine::guard(|| craft::ui::shell::embed::logic(ctx, || self.close_requested(ctx))).is_err() {
+        if halopdf_engine::guard(|| halopdf_ui::shell::embed::logic(ctx, || self.close_requested(ctx))).is_err() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
     }
@@ -117,10 +117,10 @@ impl HaloPdfApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::ui::dialog::UnsavedChangesDialog;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
     use halopdf_engine::{Edit, Session};
+    use halopdf_ui::dialog::UnsavedChangesDialog;
 
     /// A recovery folder of its own, removed on drop. The app opens the store in it.
     struct Store(std::path::PathBuf);
@@ -150,13 +150,13 @@ mod tests {
 
     /// An app built through `with_host`, with recovery in `dir` when given.
     fn app(dir: Option<&std::path::Path>) -> HaloPdfApp {
-        let wake = craft::host::Wake::none();
-        let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
-        let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-        let watch = craft::platform::watch::FileWatch::new(wake.clone());
+        let wake = halopdf_host::Wake::none();
+        let (intake, _) = halopdf_desktop::open::FileIntake::new(wake.clone());
+        let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+        let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
         let services = crate::AppServices::new(wake, clipboard, dir.map(std::path::Path::to_path_buf), intake, watch);
-        let info = craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
-        HaloPdfApp::with_host(std::sync::Arc::new(craft::host::Host::builder(info).build()), services)
+        let info = halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
+        HaloPdfApp::with_host(std::sync::Arc::new(halopdf_host::Host::builder(info).build()), services)
     }
 
     /// Two tabs, the second with an unsaved edit, and the About dialog open when `about`.

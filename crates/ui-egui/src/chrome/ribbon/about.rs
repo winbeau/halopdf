@@ -1,6 +1,6 @@
 //! What the commands of the ribbon do, in a sentence for their tooltips, and the icons of those in the menus of its buttons.
 
-use craft::keymap::CommandRef;
+use halopdf_keymap::CommandRef;
 
 /// A sentence for the tooltip of command `id`.
 #[rustfmt::skip]

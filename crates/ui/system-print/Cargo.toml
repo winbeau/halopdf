@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "System PDF print spooler for the Craft apps: CUPS and Windows"
+description = "System PDF print spooler for HaloPDF: CUPS and Windows"
 autotests = false
 
 [lib]
@@ -70,6 +70,8 @@ roxmltree = "0.21"
 miniz_oxide = "0.9"
 
 [dev-dependencies]
+# The tests run with the stories: `cargo test` turns the suite on by itself.
+halopdf-system-print = { path = ".", features = ["suite"] }
 halopdf-ui = { workspace = true, features = ["suite"] }
 tempfile = "3"
 roxmltree = "0.21"

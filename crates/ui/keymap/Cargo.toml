@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Keyboard bindings for the Craft suite: chords, keymaps, conflicts and overrides"
+description = "Keyboard bindings for HaloPDF: chords, keymaps, conflicts and overrides"
 
 [lints]
 workspace = true
@@ -22,7 +22,7 @@ halopdf-tracked = { workspace = true }
 halopdf-ui-macros = { workspace = true }
 
 [dev-dependencies]
-# `serde` for setting `RawInput` fields only the suite's egui fork has.
+# `serde` for setting `RawInput` fields only the egui fork has.
 egui = { workspace = true }
 halopdf-settings = { workspace = true }
 tempfile = "3"

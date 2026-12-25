@@ -2,10 +2,10 @@
 //! files into a spreadsheet and field detection.
 
 use crate::support::AppHarness as _;
-use craft::theme::variant::Tone;
-use craft::ui::runtime::{env::WindowKey, toast};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::runtime::{env::WindowKey, toast};
 use halopdf_ui_egui::HaloPdfApp;
 
 /// A form with a text field and a push button whose Mouse Up script fills it in.
@@ -104,7 +104,7 @@ fn merge_data_files_into_a_spreadsheet() {
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("report.csv");
     // PLAN: assumed `crate::support::host_with_files(ScriptedFiles) -> Arc<Host>` (pdf-chrome-w9) and `HaloPdfApp::with_host`
-    let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Paths(vec![out.clone()])]));
+    let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Paths(vec![out.clone()])]));
     let host = crate::support::host_with_files(files.clone());
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
@@ -180,7 +180,7 @@ fn clicking_duplicate_image_buttons_imports_only_into_the_clicked_field() {
     let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     std::fs::write(&path, png).unwrap();
     // The image picker answers with the PNG.
-    let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Paths(vec![path.clone()])]));
+    let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Paths(vec![path.clone()])]));
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {

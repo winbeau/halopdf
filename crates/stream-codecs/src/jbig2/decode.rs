@@ -49,7 +49,7 @@ pub fn decode_jbig2_within(data: &[u8], globals: Option<&[u8]>, columns: u32, ro
     if u64::from(width) * u64::from(height) > MAX_JBIG2_PIXELS {
         return Err(CodecError::Unsupported(format!("JBIG2 pages of {width} × {height} pixels")));
     }
-    // u32 to usize: wasm32 and up have at least 32-bit usize.
+    // u32 to usize: every target has at least a 32-bit usize.
     let (width, height) = (width as usize, height as usize);
     if width.div_ceil(8).checked_mul(height).is_none_or(|bytes| bytes > max) {
         return Err(CodecError::LimitExceeded(max));

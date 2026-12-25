@@ -5,13 +5,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::support::AppHarness as _;
-use craft::host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
-use craft::platform::autosave::RecoveryStore;
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_desktop::autosave::RecoveryStore;
 use halopdf_engine::Edit;
+use halopdf_host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 use halopdf_ui_egui::{AppServices, HaloPdfApp};
 
 fn fixture(n: usize) -> Vec<u8> {
@@ -79,9 +79,9 @@ fn new_app(dir: &Path) -> (HaloPdfApp, Rig) {
     let catalogs = halopdf_ui_egui::i18n::host_catalogs();
     let host = Host::builder(info).i18n(catalogs).jobs(jobs.clone()).files(files.clone()).build();
     let wake = Wake::none();
-    let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
-    let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
-    let watch = craft::platform::watch::FileWatch::new(wake.clone());
+    let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new());
+    let (intake, _) = halopdf_desktop::open::FileIntake::new(wake.clone());
+    let watch = halopdf_desktop::watch::FileWatch::new(wake.clone());
     // A recovery folder turns autosave and recovery on.
     let services = AppServices::new(wake, clipboard, Some(dir.to_path_buf()), intake, watch);
     let mut app = HaloPdfApp::with_host(Arc::new(host), services);
@@ -130,7 +130,7 @@ fn crashed_session(dir: &Path, bytes: Vec<u8>, password: Option<&str>, path: Opt
 }
 
 /// What a store opened after the crash lists.
-fn leftovers(dir: &Path) -> Vec<craft::platform::autosave::RecoveryEntry> {
+fn leftovers(dir: &Path) -> Vec<halopdf_desktop::autosave::RecoveryEntry> {
     RecoveryStore::open(dir).unwrap().leftovers()
 }
 

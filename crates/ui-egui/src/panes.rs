@@ -17,10 +17,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use craft::quit::CloseScope;
-use craft::ui::canvas::{PanePress, SplitAt, SplitLayout, SplitViews, TabDropTarget};
-use craft::ui::contract::Bind; // PLAN: assumed path of `Bind` through the facade
 use halopdf_engine::DocId;
+use halopdf_quit::CloseScope;
+use halopdf_ui::canvas::{PanePress, SplitAt, SplitLayout, SplitViews, TabDropTarget};
+use halopdf_ui::contract::Bind;
 
 use crate::HaloPdfApp;
 // PLAN: chrome.rs (pdf-chrome-w10) declares `pub(crate) mod doc_tabs;` for this path.

@@ -2,19 +2,19 @@
 
 use std::cell::Cell;
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource};
-use craft::ui::buttons::ToggleButton;
-use craft::ui::contract::{Bind, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Stack;
-use craft::ui::list::{HueTarget, List, ListRow};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Label;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::DataColor;
-use craft::ui::text::TextField;
 use egui::{Color32, Ui};
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource};
+use halopdf_ui::buttons::ToggleButton;
+use halopdf_ui::contract::{Bind, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::list::{HueTarget, List, ListRow};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::text::TextField;
 
 use crate::HaloPdfApp;
 

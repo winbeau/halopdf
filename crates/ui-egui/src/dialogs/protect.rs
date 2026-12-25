@@ -5,18 +5,18 @@
 //! Advanced Options can also set the other password so an open password and a permissions
 //! password can be configured together.
 
-use craft::theme::variant::Tone;
-use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::form::{Field, Help};
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::{FormDialog, PasswordFields};
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::Label;
-use craft::ui::text::TextField;
 use egui::Ui;
 use halopdf_engine::{Algorithm, Changes, Edit, Printing, Protection};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use halopdf_ui::form::{Field, Help};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::{FormDialog, PasswordFields};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::text::TextField;
 
 use super::cards::{card, cards, folding};
 use crate::HaloPdfApp;

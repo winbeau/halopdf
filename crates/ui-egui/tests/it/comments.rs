@@ -1,14 +1,14 @@
 //! Commenting in the real shell (egui_kittest): tools, gestures, selection, the composer and
 //! the Comments panel.
 
-use craft::host::{AppInfo, Host, Picked, ScriptedFiles};
-use craft::review::{CommentSort, ReviewStatus};
-use craft::ui::patterns::form_dialogs::{FieldValue, HostedParamDialog};
 use egui::accesskit::Role;
 use egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_host::{AppInfo, Host, Picked, ScriptedFiles};
 use halopdf_render::Annotation;
+use halopdf_review::{CommentSort, ReviewStatus};
+use halopdf_ui::patterns::form_dialogs::{FieldValue, HostedParamDialog};
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::support;
@@ -964,7 +964,7 @@ const PEN_WIDTH: f64 = 7.0;
 
 /// A harness with the Ink tool armed in the pen colour and width above, whose jobs (the page
 /// renders among them) wait until the test runs them; the pages are rendered once before it returns.
-fn pen_harness() -> (Harness<'static, HaloPdfApp>, std::sync::Arc<craft::host::ManualJobs>) {
+fn pen_harness() -> (Harness<'static, HaloPdfApp>, std::sync::Arc<halopdf_host::ManualJobs>) {
     let (app, jobs) = crate::support::apps::app_with_manual_jobs();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
@@ -5302,7 +5302,7 @@ fn edit_delete_from_a_native_menu_under_the_full_screen_prompt_leaves_the_commen
         h.run_steps(3);
         let prompt = |h: &Harness<'static, HaloPdfApp>| h.query_by_role_and_label(Role::Dialog, "Open in Full Screen mode?").is_some();
         assert!(prompt(&h), "the full-screen prompt is open");
-        support::fire_menu(&mut h, craft::menu::CommandRef::with_params("window.document", serde_json::json!({ "index": 0 })));
+        support::fire_menu(&mut h, halopdf_menu::CommandRef::with_params("window.document", serde_json::json!({ "index": 0 })));
         h.run_steps(3);
         assert_eq!(h.state().active, Some(0), "Window ▸ the first document switched to it");
         assert!(prompt(&h), "the full-screen prompt is still open");

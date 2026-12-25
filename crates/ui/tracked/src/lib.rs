@@ -22,8 +22,8 @@
 //!
 //! # App types
 //!
-//! App types derive the marker with `#[derive(PlainData)]` (halopdf-ui-macros, re-exported by halopdf-ui and the
-//! `craft` facade), which requires it of every field and names the field whose type has none:
+//! App types derive the marker with `#[derive(PlainData)]` (halopdf-ui-macros, re-exported by
+//! halopdf-ui), which requires it of every field and names the field whose type has none:
 //!
 //! ```
 //! use halopdf_tracked::Tracked;

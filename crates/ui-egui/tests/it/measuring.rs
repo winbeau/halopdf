@@ -6,10 +6,10 @@ use crate::support::AppHarness as _;
 use crate::support::apps::{harness_pages, harness_with_files};
 use crate::support::drive::{App, run_command};
 use crate::support::input::{Button, click_at};
-use craft::host::{Picked, ScriptedFiles};
 use egui::{Key, accesskit::Role};
 use egui_kittest::kittest::Queryable as _;
 use halopdf_engine::measure::{self, Kind};
+use halopdf_host::{Picked, ScriptedFiles};
 
 /// Clicks the page point `(x, y)` (in points of the 200 x 300 page) with the pointer.
 fn click_page(h: &mut App, x: f32, y: f32) {
