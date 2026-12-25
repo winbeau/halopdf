@@ -151,9 +151,9 @@ fn own_form_dictionary_stops_property_fallback() {
         ("/Resources << /Properties << /P 99 0 R >> >>", "glyphs"),
         ("/Resources << /Properties 42 >>", "glyphs"),
         ("/Resources 42", "glyphs"),
-        ("/Resources 99 0 R", "glyphs"),
-        // Preserve the pre-fix behavior for an explicitly present null entry.
-        ("/Resources null", "glyphs"),
+        // An entry that is null, or an object the file does not have, is as good as none (ISO 32000-2 §7.3.7, §7.3.10).
+        ("/Resources 99 0 R", "PAGE"),
+        ("/Resources null", "PAGE"),
     ] {
         assert_text(pdf(&objects(&page, own, GLYPHS)), 0, expected);
     }

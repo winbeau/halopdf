@@ -382,3 +382,30 @@ fn a_page_left_with_no_resources_shows_no_more_than_before() {
     assert_eq!(apply(&mut doc, None).unwrap().patterns_removed, 1);
     assert_eq!(middle(&shown(&doc, 0), [10.0, 10.0]), WHITE);
 }
+
+/// An entry that is null, or an object the file does not have, is no `/Resources`: what the page then lends is shown, and goes
+/// under a mark.
+#[test]
+fn a_form_whose_resources_are_null_takes_the_pages() {
+    for resources in ["", "/Resources null", "/Resources 99 0 R"] {
+        let mut doc = pdf(vec![
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /Resources << /XObject << /Outer 5 0 R /X 7 0 R >> >> >>".to_vec(),
+            stream("", b"/Outer Do"),
+            form("/Resources << /XObject << /Inner 6 0 R >> >>", "/Inner Do").into_bytes(),
+            form(resources, "q 1 0 0 1 100 100 cm /X Do Q").into_bytes(),
+            form("/Resources << >>", "1 0 0 rg 0 0 20 20 re f").into_bytes(),
+        ]);
+        assert_eq!(middle(&shown(&doc, 0), [100.0, 100.0]), [255, 0, 0], "{resources}: shown");
+        mark(&mut doc, 0, &[[90.0, 90.0, 130.0, 130.0]], "");
+        let snapshot = Snapshot::capture(&doc, None).unwrap();
+        let report = apply(&mut doc, None).unwrap();
+        for r in &report.overlays {
+            doc.set(*r, Object::Stream(Stream::from_raw(Dict::new(), Vec::new())));
+        }
+        let proof = snapshot.prove(&doc, None, &ProofOptions::default());
+        assert!(proof.passed(), "{resources}: {}", proof.to_text());
+        assert_eq!(middle(&shown(&doc, 0), [100.0, 100.0]), WHITE, "{resources}: redacted");
+    }
+}

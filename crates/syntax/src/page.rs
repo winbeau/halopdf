@@ -752,7 +752,7 @@ impl<'a> Resources<'a> {
             if let Some(found) = of(at).get::<T>(name.deref()) {
                 return Some(found);
             }
-            at = at.parent.as_deref().filter(|_| !lists(of(at), name))?;
+            at = at.parent.as_deref().filter(|_| !of(at).has(name.deref()))?;
         }
     }
 
@@ -802,19 +802,8 @@ impl<'a> Resources<'a> {
 
     /// The dictionary that says what the property list `name` is.
     pub fn properties_with(&self, name: &Name<'_>) -> &Dict<'a> {
-        self.page.as_deref().filter(|_| self.lent).map(|page| &page.properties).filter(|page| lists(page, name)).unwrap_or(&self.properties)
+        self.page.as_deref().filter(|_| self.lent).map(|page| &page.properties).filter(|page| page.has(name.deref())).unwrap_or(&self.properties)
     }
-}
-
-/// Whether `dict` says what `name` is. One said to be null, or an object the file does not have, is not there. One that leads back
-/// to the object it is in is, though it can't be read from here.
-fn lists(dict: &Dict<'_>, name: &Name<'_>) -> bool {
-    let value = match dict.get_raw::<Object<'_>>(name.deref()) {
-        Some(MaybeRef::Ref(r)) => dict.ctx().xref().get::<Object<'_>>(r.into()),
-        Some(MaybeRef::NotRef(value)) => Some(value),
-        None => None,
-    };
-    value.is_some_and(|value| !matches!(value, Object::Null(_)))
 }
 
 // <https://github.com/apache/pdfbox/blob/a53a70db16ea3133994120bcf1e216b9e760c05b/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/common/PDRectangle.java#L38>

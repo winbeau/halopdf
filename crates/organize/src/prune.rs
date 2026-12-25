@@ -150,7 +150,7 @@ impl Pruner<'_> {
             let font_ref = font.as_ref();
             let resolved = self.doc.resolve(font);
             let Some(font) = resolved.as_dict().filter(|f| f.name(b"Subtype") == Some(b"Type3")) else { continue };
-            if let Some(glyph_resources) = font.get(b"Resources") {
+            if let Some(glyph_resources) = halopdf_model::resources::entry(self.doc, font) {
                 if let Some(r) = font_ref
                     && !self.glyph_fonts.insert(r)
                 {
@@ -235,7 +235,7 @@ impl Pruner<'_> {
         if s.dict.name(b"Subtype") != Some(b"Form") {
             return;
         }
-        let (inner, inner_owner) = match s.dict.get(b"Resources") {
+        let (inner, inner_owner) = match halopdf_model::resources::entry(self.doc, &s.dict) {
             Some(res) => match res.as_ref() {
                 Some(rr) => match self.doc.get(rr).as_dict().cloned() {
                     Some(d) => (d, Owner::Resources(rr)),

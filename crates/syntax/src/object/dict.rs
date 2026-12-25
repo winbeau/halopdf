@@ -78,6 +78,17 @@ impl<'a> Dict<'a> {
         self.get_raw::<T>(key.as_ref())?.resolve(self.ctx())
     }
 
+    /// Whether something is there under `key`. An entry that is null, or an object the file does not have, is as good as none
+    /// (ISO 32000-2 §7.3.7). One that leads back to the object it is in is there, though it can't be read from here.
+    pub fn has(&self, key: impl AsRef<[u8]>) -> bool {
+        let value = match self.get_raw::<Object<'_>>(key) {
+            Some(MaybeRef::Ref(r)) => self.ctx().xref().get::<Object<'_>>(r.into()),
+            Some(MaybeRef::NotRef(value)) => Some(value),
+            None => None,
+        };
+        value.is_some_and(|value| !matches!(value, Object::Null(_)))
+    }
+
     /// Get the object reference linked to a key.
     pub fn get_ref(&self, key: impl AsRef<[u8]>) -> Option<ObjRef> {
         let offset = *self.offsets()?.get(key.as_ref())?;

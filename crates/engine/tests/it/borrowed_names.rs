@@ -20,6 +20,11 @@ const WHITE: [u8; 3] = [255; 3];
 const PAGES: usize = 3;
 
 fn file() -> Vec<u8> {
+    file_with("")
+}
+
+/// `resources` is what the innermost form has for an entry of its own.
+fn file_with(resources: &str) -> Vec<u8> {
     let names = |outer: u32| format!("/XObject << /Outer {outer} 0 R /Red 9 0 R >> /Font << /F1 11 0 R >>");
     let page = |resources: &str| {
         format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 6 0 R /Resources << {resources} >> >>").into_bytes()
@@ -34,7 +39,10 @@ fn file() -> Vec<u8> {
         page(""),
         pdf::stream("", "/Outer Do"),
         outer(),
-        pdf::stream(form, "q 40 0 0 40 20 140 cm /Red Do Q q 40 0 0 40 80 140 cm /Blue Do Q BT /F1 24 Tf 20 40 Td (Nested) Tj ET"),
+        pdf::stream(
+            &format!("{form} {resources}"),
+            "q 40 0 0 40 20 140 cm /Red Do Q q 40 0 0 40 80 140 cm /Blue Do Q BT /F1 24 Tf 20 40 Td (Nested) Tj ET",
+        ),
         pdf::stream("/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceRGB", [255u8, 0, 0]),
         pdf::stream("/Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources << >>", "0 0 1 rg 0 0 1 1 re f"),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_vec(),
@@ -120,6 +128,69 @@ fn text_and_pictures_with_borrowed_names_are_read_as_shown() {
         assert_eq!(blocks.iter().map(|block| block.text.as_str()).collect::<Vec<_>>(), ["Nested"], "page {page}");
         assert_eq!(blocks[0].base_font == "Courier", page < 2, "page {page}: {}", blocks[0].base_font);
         assert_eq!(reading_images(&doc, page).unwrap().iter().filter(|image| image.name == "Red").count(), 1, "page {page}");
+    }
+}
+
+/// An entry that is null, or an object the file does not have, is no `/Resources`, for what is shown and all else.
+#[test]
+fn a_form_whose_resources_are_null_has_none() {
+    for resources in ["/Resources null", "/Resources 99 0 R"] {
+        let doc = open(file_with(resources));
+        for page in 0..PAGES {
+            assert!(shown(file_with(resources), page) == shown(file(), page), "{resources}, page {page}");
+            let blocks = reading_blocks(&doc, page).unwrap();
+            assert_eq!(blocks.iter().map(|block| block.text.as_str()).collect::<Vec<_>>(), ["Nested"], "{resources}, page {page}");
+            assert_eq!(blocks[0].base_font == "Courier", page < 2, "{resources}, page {page}: {}", blocks[0].base_font);
+            assert_eq!(parts(&saved(&halopdf_organize::extract_pages(&doc, &[page]).unwrap(), 0)), ALL, "{resources}, page {page} extracted");
+        }
+    }
+
+    // Drawn by the page itself, it uses what the page lists: a page taken out keeps that.
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 200 200]";
+    let page_form = |resources: &str| {
+        open(pdf::build(
+            &[
+                b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /XObject << /Form 5 0 R /Box 6 0 R /Unused 7 0 R >> >> >>".to_vec(),
+                pdf::stream("", "/Form Do"),
+                pdf::stream(&format!("{form} {resources}"), "/Box Do"),
+                pdf::stream(&format!("{form} /Resources << >>"), "1 0 0 rg 20 140 40 40 re f"),
+                pdf::stream(&format!("{form} /Resources << >>"), "0 1 0 rg 0 0 200 200 re f"),
+            ],
+            "",
+        ))
+    };
+    for resources in ["", "/Resources null", "/Resources 99 0 R"] {
+        let taken = halopdf_organize::extract_pages(&page_form(resources), &[0]).unwrap();
+        assert_eq!(parts(&saved(&taken, 0)).0[0], [255, 0, 0], "{resources}");
+    }
+}
+
+/// A form in it that has no resources would find the page's names, once these stand in for the group's.
+#[test]
+fn artwork_with_a_form_that_borrows_its_names_is_not_ungrouped_over_the_pages() {
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 200 200]";
+    for (resources, refused) in [("", true), ("/Resources null", true), ("/Resources << /XObject << /Box 7 0 R >> >>", false)] {
+        let mut doc = open(pdf::build(
+            &[
+                b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /XObject << /Art 5 0 R /Box 8 0 R >> >> >>"
+                    .to_vec(),
+                pdf::stream("", "/Art Do"),
+                pdf::stream(&format!("{form} /Resources << /XObject << /Inner 6 0 R /Box 7 0 R >> >>"), "/Inner Do"),
+                pdf::stream(&format!("{form} {resources}"), "/Box Do"),
+                pdf::stream(&format!("{form} /Resources << >>"), "1 0 0 rg 20 140 40 40 re f"),
+                pdf::stream(&format!("{form} /Resources << >>"), "0 1 0 rg 20 140 40 40 re f"),
+            ],
+            "",
+        ));
+        let before = saved(&doc, 0);
+        assert_eq!(parts(&before).0[0], [255, 0, 0], "{resources}");
+        let done = change_image(&mut doc, 0, 0, &ImageChange::Ungroup);
+        assert_eq!(done.is_err(), refused, "{resources}: {:?}", done.err());
+        assert!(saved(&doc, 0) == before, "{resources}: it looks as before");
     }
 }
 

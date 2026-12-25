@@ -937,7 +937,7 @@ pub(crate) fn form_call(
         let v: Vec<f64> = a.iter().filter_map(|x| doc.resolve(x).as_f64()).collect();
         <[f64; 6]>::try_from(v).ok().filter(|v| v.iter().all(|x| x.is_finite()))
     });
-    let own = match s.dict.get(b"Resources") {
+    let own = match halopdf_model::resources::entry(doc, &s.dict) {
         Some(own) => Some(own).filter(|r| matches!(r, Object::Ref(_))).map(|r| doc.resolve(r)),
         None => path.last().and_then(|caller| budget.lent(doc, *caller, resources)),
     };

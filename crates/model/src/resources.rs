@@ -11,7 +11,13 @@ const DRAWN: [&[u8]; 6] = [b"XObject", b"Font", b"ExtGState", b"ColorSpace", b"P
 /// These apply to all that is drawn with the dictionary they are in. They are no names that content uses.
 const DEFAULT_SPACES: [&[u8]; 3] = [b"DefaultGray", b"DefaultRGB", b"DefaultCMYK"];
 
-/// The resources of a form that has no `/Resources`, drawn from content that uses `caller` on a page with `page`
+/// The `/Resources` of `dict`, a form's or a font's, if it has any. An entry that is null, or an object the file does not have, is
+/// as good as none (ISO 32000-2 §7.3.7).
+pub fn entry<'a>(doc: &Document, dict: &'a Dict) -> Option<&'a Object> {
+    dict.get(b"Resources").filter(|own| !matches!(&*doc.resolve(own), Object::Null))
+}
+
+/// The resources of a form that has no `/Resources` ([`entry`]), drawn from content that uses `caller` on a page with `page`
 /// ([`Page::dict`](crate::Page::dict)'s). `None` when they are `caller` as it is, as always when the page itself draws the form.
 ///
 /// They should be the page's (ISO 32000-2 §7.8.3), but other programs look in those of the form that draws it, and files rely on
@@ -139,6 +145,16 @@ mod tests {
         let doc = document("<< >>");
         let page = dict("<< /ColorSpace << /DefaultRGB [/CalRGB << >>] /C /DeviceRGB >> >>");
         assert_eq!(lent(&doc, &dict("<< >>"), &page), Some(dict("<< /ColorSpace << /C /DeviceRGB >> >>")));
+    }
+
+    #[test]
+    fn a_null_entry_is_none() {
+        let doc = document("<< >>");
+        for (own, there) in
+            [("", false), ("/Resources null", false), ("/Resources 99 0 R", false), ("/Resources << >>", true), ("/Resources 5", true)]
+        {
+            assert_eq!(entry(&doc, &dict(&format!("<< {own} >>"))).is_some(), there, "{own}");
+        }
     }
 
     #[test]

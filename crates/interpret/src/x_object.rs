@@ -78,8 +78,8 @@ impl<'a> FormXObject<'a> {
 
         // PdfCraft patch: see `context::MAX_PAGE_CONTENT`.
         let decoded = crate::context::decode_content(stream)?;
-        // PdfCraft patch: retain absence; present malformed dictionaries stay local-empty.
-        let resources = dict.contains_key(RESOURCES).then(|| dict.get::<Dict<'_>>(RESOURCES).unwrap_or_default());
+        // PdfCraft patch: retain absence, which null is too; present malformed dictionaries stay local-empty.
+        let resources = dict.has(RESOURCES).then(|| dict.get::<Dict<'_>>(RESOURCES).unwrap_or_default());
 
         let matrix = Affine::new(dict.get::<[f64; 6]>(MATRIX).unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
         let bbox = dict.get::<[f32; 4]>(BBOX)?;

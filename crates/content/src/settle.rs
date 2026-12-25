@@ -97,7 +97,7 @@ fn mask_group(doc: &Document, state: &Object) -> Option<ObjRef> {
 /// Whether the form or soft mask group at `r` has no `/Resources`, so that it draws with those of what draws it. An entry that is
 /// no dictionary gives it none, as the renderer reads it, and nothing is lent to it.
 fn borrows(doc: &Document, r: ObjRef) -> bool {
-    matches!(&*doc.resolve(&Object::Ref(r)), Object::Stream(s) if !s.dict.contains(b"Resources"))
+    matches!(&*doc.resolve(&Object::Ref(r)), Object::Stream(s) if halopdf_model::resources::entry(doc, &s.dict).is_none())
 }
 
 /// The resources of its own that the object at `r` has.

@@ -143,8 +143,9 @@ pub(crate) fn ungroup_ops(
         None => None,
         Some(_) => Some(Matrix(numbers(b"Matrix", 6).and_then(|m| <[f64; 6]>::try_from(m).ok()).ok_or_else(|| invalid("its matrix is unreadable"))?)),
     };
-    let own = s.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned());
-    if s.dict.get(b"Resources").is_some() && own.is_none() {
+    let entry = halopdf_model::resources::entry(doc, &s.dict);
+    let own = entry.map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned());
+    if entry.is_some() && own.is_none() {
         return Err(invalid("its resources can't be read"));
     }
     // A form without its own resources uses the ones it is drawn with (PDF 1.1).
@@ -583,7 +584,7 @@ fn inherits_resources(doc: &Document, resources: &Dict, op: &Op, budget: &mut De
         // A shading pattern has no content of its own.
         _ => int_of(doc, dict, b"PatternType") == Some(1),
     };
-    drawn && dict.get(b"Resources").is_none() && (cat == b"Font" || stream.is_none_or(|s| names_resources(doc, s, budget)))
+    drawn && halopdf_model::resources::entry(doc, dict).is_none() && (cat == b"Font" || stream.is_none_or(|s| names_resources(doc, s, budget)))
 }
 
 /// Whether content stream `s` names a resource (or can't be read within `budget` to tell): device
