@@ -524,6 +524,8 @@ pub struct HaloPdfApp {
     pub(crate) close_guard: Option<halopdf_quit::CloseGuard<DocId>>,
     /// The open `UnsavedChangesDialog` belonging to `close_guard`, kept across a frame panic.
     pub(crate) close_guard_dialog: Option<halopdf_ui::dialog::DialogId>,
+    /// That question opened while the user was in another program, and asked for attention.
+    pub(crate) close_guard_calls: bool,
     /// Original values and document revision for the editable Properties tabs.
     pub(crate) props_session: Option<properties_session::Draft>,
     /// Summarize Comments: sort order.

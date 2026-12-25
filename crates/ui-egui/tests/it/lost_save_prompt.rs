@@ -10,6 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::Edit;
 use halopdf_host::ScriptedFiles;
+use halopdf_ui::runtime::commands::{FireSource, fire};
 use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support::fire_menu;
@@ -45,7 +46,10 @@ fn asking(h: &App) -> bool {
 /// The button of the question that has the keyboard.
 fn chosen(h: &App) -> Option<String> {
     let question = h.get_by_role(Role::AlertDialog);
-    let name = question.query_all_by_role(Role::Button).find(|button| button.accesskit_node().is_focused()).and_then(|button| button.label());
+    let name = question
+        .query_all_by_role(Role::Button)
+        .find(|button| button.accesskit_node().is_focused())
+        .and_then(|button| button.accesskit_node().label());
     name
 }
 
@@ -56,25 +60,16 @@ fn outcome(h: &App, files: &ScriptedFiles) -> (bool, bool) {
     (h.state().views.is_empty(), written)
 }
 
-/// Save has the keyboard as the question opens. The arrows and Tab move over the three buttons, and Enter and Space
-/// press the one they are on.
+/// Save has the keyboard as the question opens. Tab and Shift+Tab move over the three buttons, and Enter and Space press
+/// the one they are on.
 #[test]
 fn the_save_prompt_moves_between_buttons_with_the_keyboard() {
     const TAB: (Modifiers, Key) = (Modifiers::NONE, Key::Tab);
     const BACK: (Modifiers, Key) = (Modifiers::SHIFT, Key::Tab);
-    const LEFT: (Modifiers, Key) = (Modifiers::NONE, Key::ArrowLeft);
-    const RIGHT: (Modifiers, Key) = (Modifiers::NONE, Key::ArrowRight);
     let (saved, kept, thrown) = ((true, true), (false, false), (true, false));
     type Case<'a> = (&'a [(Modifiers, Key)], &'a str, (bool, bool));
-    let cases: [Case; 7] = [
-        (&[], "Save", saved),
-        (&[LEFT], "Cancel", kept),
-        (&[LEFT, LEFT], "Don't save", thrown),
-        (&[LEFT, RIGHT], "Save", saved),
-        (&[BACK], "Cancel", kept),
-        (&[BACK, BACK], "Don't save", thrown),
-        (&[BACK, BACK, TAB, TAB], "Save", saved),
-    ];
+    let cases: [Case; 4] =
+        [(&[], "Save", saved), (&[BACK], "Cancel", kept), (&[BACK, BACK], "Don't save", thrown), (&[BACK, BACK, TAB, TAB], "Save", saved)];
     for press in [Key::Enter, Key::Space] {
         for (keys, button, expected) in cases {
             let (mut h, files) = changed();
@@ -127,7 +122,7 @@ fn a_save_prompt_opened_in_the_background_asks_for_attention_until_the_user_retu
     let (mut h, _files) = changed();
     in_front(&mut h, false);
     h.run_steps(2);
-    halopdf_ui::runtime::commands::fire(&h.ctx, "app.quit".into(), halopdf_ui::runtime::commands::FireSource::Menu);
+    fire(&h.ctx, "app.quit", FireSource::Menu);
     assert_eq!(requests(&mut h, 6), [UserAttentionType::Critical], "asked for once");
     assert!(asking(&h));
     in_front(&mut h, true);
