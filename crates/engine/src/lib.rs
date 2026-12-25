@@ -81,6 +81,7 @@ mod text_preview;
 pub mod text_script;
 pub mod text_style_bookmarks;
 mod unread_parts;
+mod unread_rest;
 pub mod word_count;
 
 use std::sync::Arc;
@@ -205,6 +206,7 @@ use test_hooks::{
 };
 pub use text_format::{FormatPreview, PictureOf, TextPlace};
 pub use unread_parts::{PartKind, UnreadPart};
+pub use unread_rest::{RestKind, UnreadRest};
 
 mod clock;
 mod doc_state;

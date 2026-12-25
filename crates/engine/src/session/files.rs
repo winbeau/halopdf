@@ -5,7 +5,7 @@ use super::{
     LOW_RESOLUTION_PRINT_DPI, OptimizeReport, SaveOptions, Session, SourceKind, SplitPart, decode_text, guard, office_to_pdf, open_source,
     open_source_with, optimize, print, print_layer_states, print_raster, set_default_layer_state, source_kind, writable, write_full,
 };
-use crate::page_damage::{check_whole, without_part_marks};
+use crate::page_damage::{Taken, check_whole, without_part_marks};
 use crate::sources::whole_source;
 
 /// Why printer's marks were refused for a print that goes as pictures.
@@ -619,7 +619,7 @@ impl Session {
     ) -> Result<Cow<'a, halopdf_cos::Document>, EditError> {
         Self::check_page_content(cos, pages)?;
         if !self.get(id).is_some_and(|doc| doc.missing_accepted) {
-            check_whole(None, cos, pages)?;
+            check_whole(None, cos, Taken::Pages(pages))?;
         }
         without_part_marks(cos)
     }

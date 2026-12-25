@@ -47,6 +47,12 @@ impl Ctx {
         result.map_err(|_| ())
     }
 
+    /// Pay for `bytes` of a picture decoded outside [`Self::decode`]; false when there isn't that much left.
+    pub(super) fn spend_decoded(&self, bytes: u64) -> bool {
+        self.decoded.set(self.decoded.get().saturating_add(bytes));
+        self.decoded.get() <= MAX_TOTAL_DECODED
+    }
+
     /// Is the cumulative decode allowance used up? A decode refused then says nothing about the
     /// stream, so it must not pass for a stream that can't be decoded.
     pub(super) fn decode_spent(&self) -> bool {

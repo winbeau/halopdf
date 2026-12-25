@@ -39,6 +39,7 @@ impl Document {
             headers: Arc::default(),
             encryption_changed: false,
             full_save: false,
+            full_save_of_files: false,
             new_id: false,
             out_security: None,
             out_encrypt_num: None,
@@ -130,6 +131,7 @@ impl Document {
             headers: Arc::default(),
             encryption_changed: false,
             full_save: false,
+            full_save_of_files: false,
             new_id: false,
             out_security: None,
             out_encrypt_num: None,
@@ -386,6 +388,13 @@ impl Document {
         self.full_save = true;
     }
 
+    /// [`Self::require_full_save`] for an edit that takes out what the user may bring back, such as pages. A file of the
+    /// user's must not have it, but a copy that the application keeps for itself until then may ([`crate::write_own_copy`]):
+    /// it is appended to the file as it was, which takes a fraction of the time.
+    pub fn require_full_save_of_files(&mut self) {
+        self.full_save_of_files = true;
+    }
+
     /// Like [`Document::require_full_save`], and the rewritten file also gets a new file identifier
     /// (`/ID`), so that a redacted or sanitized copy never claims to be its source (ISO 32000-2
     /// §14.4). An encrypted file keeps the first string of its identifier, which its key depends on.
@@ -397,6 +406,11 @@ impl Document {
     /// The next save must rewrite the whole file (see [`Document::require_full_save`]).
     /// Repair-aware edits retaining two accepted generations cannot use one incremental slot.
     pub fn full_save_required(&self) -> bool {
+        self.full_save_of_files || self.full_copy_required()
+    }
+
+    /// [`Self::full_save_required`] for a copy that the application keeps for itself ([`crate::write_own_copy`]).
+    pub fn full_copy_required(&self) -> bool {
         self.full_save || self.overlay.values().any(|slot| matches!(slot, Slot::RepairedSet(..)))
     }
 

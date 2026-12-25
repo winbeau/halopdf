@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use halopdf_cos::{SaveOptions, write_incremental};
+use halopdf_cos::{SaveOptions, write_incremental, write_own_copy};
 use halopdf_render::{DocInfo, RenderConfig, RenderPool};
 
 use crate::display_base::{DisplayBase, with_room};
@@ -957,7 +957,7 @@ pub(crate) fn write_display_copy(
     display: &halopdf_cos::Document,
     signatures: &mut [SignatureInfo],
 ) -> Arc<Vec<u8>> {
-    match write_incremental(display, &SaveOptions::default()) {
+    match write_own_copy(display, &SaveOptions::default()) {
         Ok(written) => Arc::new(written),
         Err(err) => {
             for sig in signatures.iter_mut() {

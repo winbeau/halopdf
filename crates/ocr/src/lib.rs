@@ -1,7 +1,7 @@
 //! halopdf-ocr — Scan & OCR ▸ Recognize text (L4).
 //!
 //! The caller renders a page to pixels ([`OcrImage`]) and hands it to a [`Recognizer`]. The
-//! built-in one is [`PpOcr`] (PP-OCRv6 small, Apache-2.0), whose models `cargo xtask models` fetches
+//! built-in one is [`PpOcr`] (PP-OCRv6 small, Apache-2.0), whose models `cargo xtask models --fetch` downloads
 //! (see ATTRIBUTION.toml). `tesseract::TesseractCli` drives an installed `tesseract` binary as an external
 //! process. `merge` combines two engines' readings (ROVER), `preprocess` cleans the raster up
 //! between rendering and recognition, and [`text_layer`] turns words placed in user space into

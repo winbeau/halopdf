@@ -356,16 +356,19 @@ fn recovered(s: &Session, id: DocId, password: Option<&str>) -> (Session, DocId)
 fn a_recovered_copy_still_refuses_to_lose_content_that_cannot_be_read() {
     let password = "openme";
     let protect = || Edit::Protect(Protection { open_password: Some(password.into()), ..Protection::default() });
+    let delete = || Edit::DeletePages { pages: vec![0] };
     let cases = [
-        ("no cross-reference data", without_xref(SHAPES[0], CUT), title(), None, 2),
-        ("a new password", file(SHAPES[0], CUT), protect(), Some(password), 2),
-        ("another page deleted", file(SHAPES[1], CUT), Edit::DeletePages { pages: vec![0] }, None, 1),
+        ("no cross-reference data", without_xref(SHAPES[0], CUT), title(), None, 2, LEFT_OUT),
+        ("a new password", file(SHAPES[0], CUT), protect(), Some(password), 2, LEFT_OUT),
+        ("neither that nor the first page", without_xref(SHAPES[1], CUT), delete(), None, 1, LEFT_OUT),
+        // This copy is the original with the deletion appended. Only a save has to write it anew.
+        ("another page deleted", file(SHAPES[1], CUT), delete(), None, 1, REWRITES),
     ];
-    for (what, bytes, edit, password, page) in cases {
+    for (what, bytes, edit, password, page, why) in cases {
         let (mut s, id) = open(&bytes);
         s.apply(id, edit).unwrap();
         let (mut s, id) = recovered(&s, id, password);
-        let expected = format!("Page {page} {LEFT_OUT}");
+        let expected = format!("Page {page} {why}");
         assert_eq!(refusal(s.save_bytes(id)), expected, "{what}: save");
         assert_eq!(refusal(s.save_full_bytes(id)), expected, "{what}: save as");
         let found = s.get(id).unwrap().page_check().unwrap().run();

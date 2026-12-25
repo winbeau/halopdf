@@ -109,11 +109,12 @@ Copy-Item (Join-Path $Root 'assets\app-icon\LICENSE-document.txt') $Stage
 
 & (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'halopdf.exe')
 
-# OCR models (#103): the app looks in models\ beside halopdf.exe. `cargo xtask models` fetches every
-# ATTRIBUTION.toml `kind = "model"` file (verified by SHA-256) with its licence and ATTRIBUTION.txt;
+# OCR models (#103): the app looks in models\ beside halopdf.exe. `cargo xtask models --fetch` puts every
+# ATTRIBUTION.toml `kind = "model"` file (verified by SHA-256) into assets\models with its licence and ATTRIBUTION.txt, once;
 # the MSI and the portable zip take the whole folder, so new models ship without naming them here.
 $Models = Join-Path $Stage 'models'
 New-Item -ItemType Directory -Force -Path $Models | Out-Null
+Copy-Item (Join-Path $Root 'assets\models\ppocrv6-small-*') $Models -ErrorAction SilentlyContinue
 Push-Location $Root
 try { Invoke-Native 'cargo xtask models' { cargo xtask models $Models } } finally { Pop-Location }
 Remove-Item -Force (Join-Path $Models '*.part') -ErrorAction SilentlyContinue

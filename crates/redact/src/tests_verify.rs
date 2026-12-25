@@ -470,6 +470,60 @@ fn a_word_that_remains_in_a_structural_name_does_not_fail_the_proof() {
     assert!(!proof.passed(), "{}", proof.to_text());
 }
 
+/// A page that shows the JPEG `data`, 160 by 112 pixels of `n` samples, a point a pixel from (100, 20) up. The mark covers
+/// columns 21 to 86 of rows 13 to 70, which begin and end inside blocks.
+fn jpeg_doc(data: &[u8], n: usize) -> Document {
+    let space = if n == 1 { "/DeviceGray" } else { "/DeviceRGB" };
+    let dict = format!("/Type /XObject /Subtype /Image /Width 160 /Height 112 /ColorSpace {space} /BitsPerComponent 8 /Filter /DCTDecode");
+    let spec = Spec { resources: "/XObject << /Im1 7 0 R >>", extra: vec![stream(&dict, data)], ..Spec::default() };
+    let mut doc = open(build_with(b"BT /F1 10 Tf 10 200 Td (Public) Tj ET q 160 0 0 112 100 20 cm /Im1 Do Q", spec));
+    mark(&mut doc, &[[121.25, 61.25, 186.75, 118.75]]);
+    doc
+}
+
+/// Redaction leaves a scan a JPEG with the covered pixels cleared. The proof looks at those, and doesn't take any JPEG for a
+/// picture that was left as it was.
+#[test]
+fn a_jpeg_that_was_cleared_passes_the_proof() {
+    for n in [1, 3] {
+        let jpeg = crate::tests::jpeg_of(&crate::tests::scan(160, 112, n, [16, 8, 96, 80]), 160, 112, n);
+        let mut doc = jpeg_doc(&jpeg, n);
+        let (report, proof) = run(&mut doc);
+        assert_eq!(report.unwrap().images_cleared, 1, "{n} samples");
+        assert!(proof.passed(), "{n} samples: {}", proof.to_text());
+    }
+}
+
+/// Pixels that are still there fail it: all of them, or a few columns or rows at an edge of what should be cleared, which lie in
+/// blocks that keep something.
+#[test]
+fn a_jpeg_with_pixels_left_under_the_mark_fails_the_proof() {
+    let left = |jpeg: &[u8], n: usize| {
+        let proof = prove_unapplied(&mut jpeg_doc(jpeg, n));
+        proof.entries[0].detail.contains("an image still carries pixels under the region")
+    };
+    for n in [1, 3] {
+        let jpeg = crate::tests::jpeg_of(&crate::tests::scan(160, 112, n, [16, 8, 96, 80]), 160, 112, n);
+        assert!(left(&jpeg, n), "{n} samples: as it was");
+        let clear = |columns: std::ops::Range<u32>, rows: std::ops::Range<u32>| {
+            let spans: Vec<_> = rows.map(|row| halopdf_jpeg::Span { row, columns: columns.clone() }).collect();
+            halopdf_jpeg::clear(&jpeg, &halopdf_jpeg::Limits::default(), (160, 112), &spans, None).unwrap().unwrap()
+        };
+        assert!(!left(&clear(21..87, 13..71), n), "{n} samples: cleared");
+        for (what, columns, rows) in [
+            ("the last columns", 21..81, 13..71),
+            ("the first columns", 32..87, 13..71),
+            ("the last rows", 21..87, 13..64),
+            ("the first rows", 21..87, 24..71),
+        ] {
+            assert!(left(&clear(columns, rows), n), "{n} samples: {what} left");
+        }
+        // What can't be read says nothing either way.
+        let proof = prove_unapplied(&mut jpeg_doc(&jpeg[..jpeg.len() / 2], n));
+        assert!(proof.entries[0].detail.contains("can't be inspected") && !proof.passed(), "{}", proof.to_text());
+    }
+}
+
 fn attachment_spec(payload: &[u8]) -> Spec<'static> {
     Spec {
         catalog: "/Names << /EmbeddedFiles << /Names [(a.bin) 7 0 R] >> >>",

@@ -6660,7 +6660,7 @@ fn only_image(doc: &Document) -> Stream {
 
 /// A scanned page: paper with dark strokes, and `n` samples a pixel. Pixels in `area` (columns
 /// `x0..x1` of rows `y0..y1`) are a pattern found nowhere else.
-fn scan(w: usize, h: usize, n: usize, [x0, y0, x1, y1]: [usize; 4]) -> Vec<u8> {
+pub(super) fn scan(w: usize, h: usize, n: usize, [x0, y0, x1, y1]: [usize; 4]) -> Vec<u8> {
     let mut px = Vec::with_capacity(w * h * n);
     for y in 0..h {
         for x in 0..w {
@@ -6678,7 +6678,7 @@ fn scan(w: usize, h: usize, n: usize, [x0, y0, x1, y1]: [usize; 4]) -> Vec<u8> {
     px
 }
 
-fn jpeg_of(px: &[u8], w: usize, h: usize, n: usize) -> Vec<u8> {
+pub(super) fn jpeg_of(px: &[u8], w: usize, h: usize, n: usize) -> Vec<u8> {
     let exif = (0xE1, b"Exif\0\0LEAK_THUMBNAIL".to_vec());
     halopdf_jpeg::encode_baseline(px, w, h, n, 85, halopdf_jpeg::ChromaSubsampling::S420, &[exif]).unwrap()
 }

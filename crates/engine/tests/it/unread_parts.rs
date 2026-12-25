@@ -218,7 +218,8 @@ fn a_recovered_copy_still_says_which_parts_are_missing() {
     let marks = |file: &Arc<Vec<u8>>| holds(file, "HaloPDFPart");
     let protect = || Edit::Protect(Protection { permissions_password: Some(PASSWORD.into()), ..Protection::default() });
     for (what, bytes, kind) in cases() {
-        let (mut s, id) = open(&bytes, None);
+        // Without cross-reference data there is nothing to append to.
+        let (mut s, id) = open(&pdf::without_table(&bytes), None);
         s.apply(id, Edit::DuplicatePages { pages: vec![0], at: None }).unwrap();
         s.apply(id, Edit::DeletePages { pages: vec![0] }).unwrap();
         let mut copy = s.recovery_snapshot(id).unwrap().bytes;
