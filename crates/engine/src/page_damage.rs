@@ -510,6 +510,17 @@ pub(crate) fn copied_in_full(doc: &halopdf_cos::Document) -> bool {
     doc.reconstructed() || doc.encryption_changed() || doc.full_copy_required()
 }
 
+/// `doc` written anew, or `None` when that file would be without something of it, or `doc` is without something
+/// already. The writing itself tells, so for a sound document this takes no longer than writing it.
+pub(crate) fn written_whole(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Option<Vec<u8>>, EditError> {
+    if unread_parts::marked(doc) || !lost_pages(doc).is_empty() || !halopdf_organize::gaps(doc).is_empty() {
+        return Ok(None);
+    }
+    let mut whole = true;
+    let file = write_full_looking(doc, opts, &mut |_, read| whole &= read.is_ok());
+    if whole { file.map(Some).map_err(|e| EditError::Write(e.to_string())) } else { Ok(None) }
+}
+
 /// `doc` with its edits as a file for the application's own use: what the views read, what a crash
 /// is recovered from, and what copying and combining pages of an open document start from. Unlike a
 /// save it is never refused, so where writing it leaves out content that can't be read, the page is
@@ -528,21 +539,12 @@ pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> R
         noted.trailer_mut().set(REWRITE.to_vec(), Object::Bool(true));
         return write_own_copy(&noted, opts).map_err(failed);
     }
-    let lost = lost_pages(doc);
-    let missing = halopdf_organize::gaps(doc).iter().any(|gap| !gap.left_out);
-    // Writing it says whether anything else is left out: nearly always nothing is, and the file is done.
-    let mut whole = lost.is_empty() && !missing;
-    if whole {
-        let file = write_full_looking(doc, opts, &mut |obj, read| {
-            whole &= unread_parts::lost_at(obj, read).is_none_or(|lost| lost.left_out);
-        });
-        if whole {
-            return file.map_err(failed);
-        }
+    if let Some(file) = written_whole(doc, opts)? {
+        return Ok(file);
     }
     let mut marked = doc.clone();
     unread_parts::mark(&mut marked).map_err(failed)?;
-    for page in lost {
+    for page in lost_pages(doc) {
         marked.update_dict(page.obj, |d| d.set(LEFT_OUT.to_vec(), Object::Bool(true))).map_err(failed)?;
     }
     halopdf_organize::mark_gaps(&mut marked)?;

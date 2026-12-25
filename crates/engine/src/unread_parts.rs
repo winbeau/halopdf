@@ -58,15 +58,6 @@ pub(crate) fn marked(doc: &Document) -> bool {
     doc.root().is_some_and(|root| doc.get(root).as_dict().is_some_and(holds))
 }
 
-/// What an object that a full save of a document comes to, `read` being what was read of it, says of what
-/// the new file is without ([`halopdf_cos::look_through_saved`]).
-pub(crate) fn lost_at(obj: ObjRef, read: Result<&Object, &CosError>) -> Option<Lost> {
-    match read {
-        Err(_) => Some(Lost { obj, left_out: false }),
-        Ok(o) => stands_in(o).then_some(Lost { obj, left_out: true }),
-    }
-}
-
 fn stands_in(o: &Object) -> bool {
     matches!(o, Object::Name(name) if name.as_slice() == STAND_IN)
 }
@@ -76,7 +67,12 @@ fn stands_in(o: &Object) -> bool {
 pub(crate) fn lost(doc: &Document) -> Vec<Lost> {
     let mut lost = Vec::new();
     // It fails only for more objects than a file can have, and then nothing can be written either.
-    let _ = halopdf_cos::look_through_saved(doc, &mut |obj, read| lost.extend(lost_at(obj, read)));
+    let _ = halopdf_cos::look_through_saved(doc, &mut |obj, read| {
+        let left_out = read.is_ok_and(stands_in);
+        if left_out || read.is_err() {
+            lost.push(Lost { obj, left_out });
+        }
+    });
     lost
 }
 

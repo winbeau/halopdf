@@ -6,6 +6,7 @@ use super::{
 };
 use crate::page_damage::{
     Loss, LostPage, Taken, check_whole, keep_marks_out, lost_among, lost_pages, pages_left_out, rewritten_in_full, without_part_marks, working_file,
+    written_whole,
 };
 use crate::unread_parts::marked;
 
@@ -31,7 +32,18 @@ fn update_of(doc: &halopdf_cos::Document, missing_accepted: bool) -> Result<Cow<
 
 /// [`write_incremental`] for what [`update_of`] lets through.
 fn update(doc: &halopdf_cos::Document, opts: &SaveOptions, missing_accepted: bool) -> Result<Vec<u8>, EditError> {
+    if rewritten_in_full(doc) {
+        return anew(doc, opts, missing_accepted);
+    }
     write_incremental(&*update_of(doc, missing_accepted)?, opts).map_err(|e| EditError::Write(e.to_string()))
+}
+
+/// [`write_full`] for what [`Session::complete`] lets through, which is looked into only when the file would lack something.
+fn anew(doc: &halopdf_cos::Document, opts: &SaveOptions, missing_accepted: bool) -> Result<Vec<u8>, EditError> {
+    match written_whole(doc, opts)? {
+        Some(file) => Ok(file),
+        None => write_full(&*Session::complete(doc, true, missing_accepted)?, opts).map_err(|e| EditError::Write(e.to_string())),
+    }
 }
 
 /// The work of [`Session::recovery_snapshot`] ([`Session::recovery_job`]).
@@ -154,8 +166,7 @@ impl Session {
         let editor = doc.editor.as_ref().ok_or_else(|| EditError::ReadOnly(doc.read_only_reason.clone().unwrap_or_default()))?;
         let opts = SaveOptions { mod_date: self.now().map(halopdf_cos::pdf_date), ..SaveOptions::default() };
         let cos = writable(&editor.cos)?;
-        let cos = Self::complete(&cos, true, doc.missing_accepted)?;
-        guard(|| write_full(&cos, &opts)).map_err(EditError::Write)?.map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
+        guard(|| anew(&cos, &opts, doc.missing_accepted)).map_err(EditError::Write)?.map(Arc::new)
     }
 
     /// Check that `bytes`, from [`Self::save_bytes`] or [`Self::save_full_bytes`], reopen as this
