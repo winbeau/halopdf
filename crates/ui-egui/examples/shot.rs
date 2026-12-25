@@ -364,8 +364,9 @@ fn main() -> Result<(), String> {
             editor.selection = Some(halopdf_text::ui::editor::TextSelection::new(start, start + what.chars().count()));
             editor.focus = true;
         } else {
-            let named =
-                [Role::Button, Role::RadioButton, Role::MenuItem].into_iter().find_map(|role| harness.query_all_by_role_and_label(role, what).next());
+            let named = [Role::Button, Role::RadioButton, Role::MenuItem, Role::MenuItemCheckBox]
+                .into_iter()
+                .find_map(|role| harness.query_all_by_role_and_label(role, what).next());
             // A button that fits no line of its own is clicked with the pointer, which a drag before may have left elsewhere.
             let at = named.ok_or_else(|| format!("--press {what}: no such button"))?.rect().center();
             harness.hover_at(at);

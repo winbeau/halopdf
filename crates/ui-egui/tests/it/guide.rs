@@ -64,11 +64,24 @@ fn the_guide_is_opened_searched_and_read_by_keyboard() {
     assert!(h.state().dialogs.is_empty(), "Escape closes it");
 }
 
+/// A search brings the page to the first thing found on it, however far down.
+#[test]
+fn a_search_brings_the_page_to_what_is_found() {
+    let mut h = harness();
+    h.event(Event::Text("需要权限密码".into()));
+    h.run_steps(8);
+    assert_eq!(listed(&h).1.as_deref(), Some("涂黑、清理、密码"));
+    let window = h.get_by_role_and_label(egui::accesskit::Role::Dialog, "User guide").rect();
+    let place = |text: &str| h.query_all_by_label_contains(text).map(|n| n.rect()).next().unwrap();
+    let (first, found) = (place("用黑色方框盖住"), place("需要权限密码"));
+    assert!(window.contains(found.center()) && !window.contains(first.center()), "{found:?} and {first:?} in {window:?}");
+}
+
 /// A link to another page of the guide goes there, also from a search that doesn't find it.
 #[test]
 fn a_link_in_the_guide_goes_to_its_page() {
     let mut h = harness();
-    h.event(Event::Text("看文件".into()));
+    h.event(Event::Text("识别扫描件".into()));
     h.run_steps(4);
     assert_eq!(listed(&h).1.as_deref(), Some("使用说明"));
     h.get_by_role_and_label(egui::accesskit::Role::Link, "扫描件").click();

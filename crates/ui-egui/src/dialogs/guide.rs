@@ -9,7 +9,7 @@ use egui::Ui;
 use halopdf_behavior::{ColumnWidth, DisplayOrder, ItemSource, Selection};
 use halopdf_ui::buttons::Link;
 use halopdf_ui::contract::{
-    Bind, Gap, LeastWidth, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
+    Bind, Gap, Lazy, LeastWidth, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
 use halopdf_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use halopdf_ui::display::{Divider, Shade, Text};
@@ -48,6 +48,8 @@ const LEAST: egui::Vec2 = egui::vec2(560.0, 360.0);
 const PANES: &[ColumnWidth] = &[ColumnWidth::Fixed(200.0), ColumnWidth::fill(1.0)];
 /// The mark of an item and its text.
 const ITEM: &[ColumnWidth] = &[ColumnWidth::Fixed(18.0), ColumnWidth::fill(1.0)];
+/// About how high the block is that a search comes to, until it was shown.
+const FOUND: f32 = 24.0;
 /// The columns of a table of two, the first of which has names or keys, and of any other.
 const TWO: &[ColumnWidth] = &[ColumnWidth::fill(0.4), ColumnWidth::fill(0.6)];
 const THREE: &[ColumnWidth] = &[ColumnWidth::fill(1.0), ColumnWidth::fill(1.0), ColumnWidth::fill(1.0)];
@@ -118,7 +120,8 @@ fn cut<'a>(text: &'a str, words: &[String]) -> Vec<(&'a str, bool)> {
     parts
 }
 
-/// `line` with what is searched for marked.
+/// `line` with what is searched for marked. Bold words among others are underlined instead: the interface's bold Chinese is
+/// another face, which stands higher in the line than the letters beside it.
 fn styled(line: &Line, words: &[String]) -> Text {
     let mut spans: Vec<Span<'static>> = Vec::new();
     for piece in line {
@@ -126,7 +129,8 @@ fn styled(line: &Line, words: &[String]) -> Text {
         spans.extend(quoted.then(|| Span::new("“")));
         for (part, is_word) in cut(&piece.text, words) {
             let mut span = Span::new(part.to_owned());
-            span.strong = piece.kind == Kind::Strong;
+            span.strong = piece.kind == Kind::Strong && line.len() == 1;
+            span.underline = piece.kind == Kind::Strong && line.len() > 1;
             span.mono = piece.kind == Kind::Code;
             span.highlight = is_word;
             spans.push(span);
@@ -246,32 +250,36 @@ impl Guide {
         let Some(page) = PAGES.get(shown) else { return };
         let words = words(&self.query);
         let mut to = None;
+        let has = |line: &&Line| line.iter().any(|piece| cut(&piece.text, &words).iter().any(|(_, is_word)| *is_word));
+        let found = page.blocks.iter().position(|block| block.lines().iter().any(has));
         // Each page keeps its own place. It comes to the first thing found once for every search.
-        let bring = !words.is_empty() && self.brought.as_ref().is_none_or(|(query, page)| *query != self.query || *page != shown);
-        let mut first = None;
+        let bring = found.is_some() && self.brought.as_ref().is_none_or(|(query, page)| *query != self.query || *page != shown);
+        let mut one = |ui: &mut Ui, at: usize, block: &Block| {
+            let mut add = |ui: &mut Ui| {
+                Stack::new().id_salt(("block", at)).fill_width().show(ui, |ui, _| show_block(ui, block, &words, &mut to));
+            };
+            if found == Some(at) {
+                Lazy::new("guide-found", FOUND).reveal(bring).show(ui, add);
+            } else {
+                add(ui);
+            }
+        };
         Stack::new().id_salt(("guide-page", shown)).label(page.title.clone()).fill().gap(Gap::Section).scroll(Scroll::vertical()).show(
             ui,
             |ui, _| {
                 Text::new(page.title.clone()).role(TypeRole::Heading).show(ui);
-                let has = |line: &&Line| line.iter().any(|piece| cut(&piece.text, &words).iter().any(|(_, is_word)| *is_word));
-                let item = |block: &Block| matches!(block, Block::Item { .. });
                 // The items of a list stand closer together than the rest.
-                for (at, together) in page.blocks.chunk_by(|a, b| item(a) && item(b)).enumerate() {
-                    Stack::new().id_salt(("blocks", at)).fill_width().gap(Gap::Stack).show(ui, |ui, _| {
-                        for (at, block) in together.iter().enumerate() {
-                            let shown = Stack::new().id_salt(("block", at)).fill_width().show(ui, |ui, _| show_block(ui, block, &words, &mut to));
-                            if bring && first.is_none() && block.lines().iter().any(has) {
-                                first = Some(shown.output.rect);
-                            }
-                        }
+                let item = |(_, block): &(usize, &Block)| matches!(block, Block::Item { .. });
+                let blocks: Vec<(usize, &Block)> = page.blocks.iter().enumerate().collect();
+                for together in blocks.chunk_by(|a, b| item(a) && item(b)) {
+                    Stack::new().id_salt(("blocks", together.first().map(|(at, _)| *at))).fill_width().gap(Gap::Stack).show(ui, |ui, _| {
+                        together.iter().for_each(|(at, block)| one(ui, *at, block));
                     });
-                }
-                if let Some(rect) = first {
-                    ui.scroll_to_rect(rect, None);
                 }
             },
         );
-        if bring {
+        // The window's body runs to be measured, too, and only what it asks for when it is shown is done.
+        if bring && !ui.is_sizing_pass() && !halopdf_ui::runtime::measure::active(ui.ctx()) {
             self.brought = Some((self.query.clone(), shown));
         }
         if let Some(to) = to {
