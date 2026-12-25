@@ -177,7 +177,7 @@ pub(super) fn union(a: &mut [f32; 4], b: &[f32; 4]) {
 /// Reading-order layout. Glyphs are reordered so that `glyphs` is in reading order, lines are
 /// numbered in that order, and word gaps are inferred per line.
 ///
-/// Heuristics (documented so they can be tuned and tested; plan/architecture.md §8):
+/// Heuristics (documented so they can be tuned and tested):
 /// 1. *Segments:* consecutive glyphs (content order) on one baseline with no column-sized gap.
 ///    A smaller glyph right next to the previous one (a sub- or superscript) stays in the segment.
 ///    Segments on the same baseline that nearly touch are merged (text drawn out of order), and so

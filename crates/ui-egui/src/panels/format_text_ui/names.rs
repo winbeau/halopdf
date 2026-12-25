@@ -63,7 +63,6 @@ fn in_interface<'n>(names: impl Iterator<Item = (Option<&'n str>, &'n str)> + Cl
 /// a font that has no name in that language.
 fn named(app: &HaloPdfApp, name: &str) -> Option<(String, Option<String>)> {
     let name = strip_subset_tag(name);
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(face) = app.document_fonts.as_ref().and_then(|fonts| fonts.catalog.by_postscript_name(name)) {
         let names = face.localized_families.iter().map(|n| (n.language.as_deref(), n.name.as_str()));
         if let Some(family) = in_interface(names) {
@@ -71,8 +70,6 @@ fn named(app: &HaloPdfApp, name: &str) -> Option<(String, Option<String>)> {
             return Some((family.to_owned(), (!plain).then(|| face.style.clone())));
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = app;
     if !simplified() {
         return None;
     }
@@ -99,7 +96,6 @@ pub(super) fn face(app: &HaloPdfApp, name: String) -> String {
 /// The families Chinese is usually set in that are installed, each with its name in the interface. They stand above the list of
 /// all fonts, which goes by the names: there the font for traditional characters (黑体-繁) comes before the one for simplified
 /// (黑体-简).
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn usual(installed: &crate::files::InstalledFonts) -> Vec<(String, String)> {
     usual_of(|family| {
         installed.files.iter().find(|file| file.family == family)?;
@@ -108,8 +104,7 @@ pub(super) fn usual(installed: &crate::files::InstalledFonts) -> Vec<(String, St
 }
 
 /// [`usual`], where `installed` has the names of a family in other languages if the computer has it.
-#[cfg(not(target_arch = "wasm32"))]
-fn usual_of(installed: impl Fn(&str) -> Option<Vec<craft::font_catalog::LocalizedName>>) -> Vec<(String, String)> {
+fn usual_of(installed: impl Fn(&str) -> Option<Vec<halopdf_font_catalog::LocalizedName>>) -> Vec<(String, String)> {
     if !simplified() {
         return Vec::new();
     }
@@ -143,7 +138,7 @@ mod tests {
     /// 黑体 typed into the font box offered the font for traditional characters, which comes first by its name.
     #[test]
     fn the_usual_chinese_fonts_are_those_for_simplified_characters() {
-        let named = |language: &str, name: &str| craft::font_catalog::LocalizedName { language: Some(language.into()), name: name.into() };
+        let named = |language: &str, name: &str| halopdf_font_catalog::LocalizedName { language: Some(language.into()), name: name.into() };
         let installed = |family: &str| match family {
             "Heiti SC" => Some(vec![named("zh-TW", "黑體-簡"), named("zh-CN", "黑体-简")]),
             "Heiti TC" => Some(vec![named("zh-TW", "黑體-繁"), named("zh-CN", "黑体-繁")]),

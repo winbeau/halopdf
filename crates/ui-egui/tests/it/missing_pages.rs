@@ -4,11 +4,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use craft::host::{Picked, ScriptedFiles};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::{DocId, Edit, Session, SplitBy};
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::{ExtractOptions, FilePurpose, HaloPdfApp, SaveTarget, SplitPlan};
 
 use crate::support::drive::page_texts;

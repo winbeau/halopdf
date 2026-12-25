@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use craft::print::ui::HostedPrint;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_system_print::ui::HostedPrint;
 use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support::AppHarness as _;

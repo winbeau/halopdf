@@ -1,17 +1,17 @@
 //! Home: the start page, as Word for Mac's. A rail of icons at the start; New with its thumbnails above; the recent
 //! files, the favourites and the pinned folders below; Cancel and Open (or New) at the foot.
 
-use craft::behavior::IconId;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Props as _, Show as _};
-use craft::ui::display::Text;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Env;
-use craft::ui::runtime::focus::{self, FocusTarget};
-use craft::ui::runtime::toast::ToastId;
-use craft::ui::style::{DataColor, UiTokens};
-use craft::ui::text::TextField;
 use egui::{Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2};
+use halopdf_behavior::IconId;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::runtime::toast::ToastId;
+use halopdf_ui::style::{DataColor, UiTokens};
+use halopdf_ui::text::TextField;
 
 use crate::{HaloPdfApp, RecentFile};
 
@@ -117,7 +117,7 @@ struct Page<'a> {
     focus: bool,
 }
 
-fn color(c: craft::theme::color::Rgba) -> Color32 {
+fn color(c: halopdf_theme::color::Rgba) -> Color32 {
     let [r, g, b, a] = c.0;
     Color32::from_rgba_unmultiplied(r, g, b, a)
 }
@@ -157,12 +157,11 @@ fn icon(ui: &mut Ui, name: &'static str, rect: Rect, ink: Option<Color32>) {
     if let Some(ink) = ink {
         spec = spec.data_color(DataColor::new(ink));
     }
-    let _ = craft::ui::display::Icon::new(spec).show_at(ui, rect);
+    let _ = halopdf_ui::display::Icon::new(spec).show_at(ui, rect);
 }
 
 /// Draws Home.
 pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
-    #[cfg(not(target_arch = "wasm32"))]
     app.refresh_pinned(ui.input(|i| i.time));
     // The page is also drawn disabled, to be measured, and a disabled widget gives up the focus: it is given back.
     let held = ui.is_sizing_pass().then(|| ui.memory(|m| m.focused())).flatten();
@@ -204,7 +203,7 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             ui.set_width(wide);
             ui.spacing_mut().item_spacing = vec2(tokens.space.gap.item, tokens.space.gap.item);
             ui.add_space(tokens.space.gap.section);
-            Text::new("HaloPDF").role(craft::theme::TypeRole::Heading).show(ui);
+            Text::new("HaloPDF").role(halopdf_theme::TypeRole::Heading).show(ui);
             page.new_section(app, ui);
             page.lists(app, ui, &files);
             // A double click on the room the page leaves empty asks for a file, as Open does.
@@ -242,10 +241,7 @@ fn run(app: &mut HaloPdfApp, ctx: &egui::Context, ask: Asked) {
         Asked::Cancel => app.leave_home(),
         Asked::Remove(path) => app.remove_recent(&path),
         Asked::Favourite(path, name) => app.toggle_favourite(&path, &name),
-        #[cfg(not(target_arch = "wasm32"))]
         Asked::Reveal(path) => crate::menus::tab_context::reveal_on_jobs(app, path.into()),
-        #[cfg(target_arch = "wasm32")]
-        Asked::Reveal(_) => {}
         Asked::Copy(path) => ctx.copy_text(path),
         Asked::ClearRecent => app.clear_recent(ctx),
         Asked::PinFolder => app.pin_folder_dialog(),
@@ -447,7 +443,7 @@ impl Page<'_> {
         // From the end of the row: the default button, then Cancel before it.
         let builder = UiBuilder::new().max_rect(foot).layout(egui::Layout::right_to_left(egui::Align::Center));
         ui.scope_builder(builder, |ui| {
-            let button = Button::new(label.to_owned()).id_salt("home-go").variant(craft::theme::variant::Variant::PRIMARY).enabled(enabled);
+            let button = Button::new(label.to_owned()).id_salt("home-go").variant(halopdf_theme::variant::Variant::PRIMARY).enabled(enabled);
             if button.show(ui).clicked() {
                 match (&self.state.selected, file) {
                     (Some(Pick::New(card)), _) => self.asked.push(Asked::Run(*card)),
@@ -478,7 +474,7 @@ impl Page<'_> {
 
         let filter_wide = 200.0_f32.min(row.width() / 3.0);
         let at = Rect::from_min_size(pos2(row.right() - filter_wide, row.top()), vec2(filter_wide, self.tokens.size.control.md));
-        let field = TextField::search(tl!("Filter files").to_owned(), craft::ui::contract::Bind::bound(&mut self.state.filter))
+        let field = TextField::search(tl!("Filter files").to_owned(), halopdf_ui::contract::Bind::bound(&mut self.state.filter))
             .placeholder(tl!("Type to filter"))
             .show_at(ui, at);
         let id = field.response.id;
@@ -578,21 +574,21 @@ impl HaloPdfApp {
         let before = self.recent.clone();
         self.recent.retain(|file| file.favorite);
         self.home.selected = None;
-        let notice = craft::ui::notices::PostedNotice::new(tl!("Recent files cleared").to_owned()).action(tl!("Undo").to_owned());
+        let notice = halopdf_ui::notices::PostedNotice::new(tl!("Recent files cleared").to_owned()).action(tl!("Undo").to_owned());
         self.post_home_notice(ctx, &notice, NoticeAction::UndoClear(before));
     }
 
     /// A recent file that was asked for isn't there: says so and offers to take it off the list.
     pub(crate) fn notify_missing_recent(&mut self, ctx: &egui::Context, name: &str, path: String) {
         let message = crate::i18n::fmt(tl!("{name} may have been moved or deleted."), &[("name", name)]);
-        let notice = craft::ui::notices::PostedNotice::new(tl!("Can't find this file").to_owned())
+        let notice = halopdf_ui::notices::PostedNotice::new(tl!("Can't find this file").to_owned())
             .message(message)
             .action(tl!("Remove from list").to_owned())
             .sticky();
         self.post_home_notice(ctx, &notice, NoticeAction::Remove(path));
     }
 
-    fn post_home_notice(&mut self, ctx: &egui::Context, notice: &craft::ui::notices::PostedNotice, action: NoticeAction) {
+    fn post_home_notice(&mut self, ctx: &egui::Context, notice: &halopdf_ui::notices::PostedNotice, action: NoticeAction) {
         if let Some(id) = self.notices.post(ctx, notice, &[]) {
             self.home.notices.push((id, action));
         }
@@ -614,7 +610,7 @@ impl HaloPdfApp {
 
     /// Says `message`, with a button that shows `file` in its folder.
     pub(crate) fn notify_with_reveal(&mut self, ctx: &egui::Context, message: String, file: std::path::PathBuf) {
-        let notice = craft::ui::notices::PostedNotice::new(message).action(list_ui::reveal_words().to_owned());
+        let notice = halopdf_ui::notices::PostedNotice::new(message).action(list_ui::reveal_words().to_owned());
         self.post_home_notice(ctx, &notice, NoticeAction::Reveal(file));
     }
 }

@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use craft::host::ScriptedFiles;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_host::ScriptedFiles;
 use halopdf_ui_egui::{FilePurpose, HaloPdfApp, QuickTool};
 
 use crate::support::{AppHarness as _, install_runtime, shown_notice, wait_until};
@@ -203,7 +203,7 @@ fn a_photo_becomes_a_stamp() {
 #[test]
 fn a_photo_becomes_a_watermark_and_a_background() {
     for command in ["edit.watermark", "edit.background"] {
-        let picked = craft::host::Picked::Contents(vec![("photo.heic".into(), heic())]);
+        let picked = halopdf_host::Picked::Contents(vec![("photo.heic".into(), heic())]);
         let mut h = opened(Arc::new(ScriptedFiles::answering([picked])), true);
         assert!(h.execute(command));
         h.run_steps(3);
@@ -232,7 +232,7 @@ fn photos_are_combined_with_other_files() {
     let folder = std::env::temp_dir().join(format!("halopdf-phone-folder-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("IMG_2.HEIC"), heic()).unwrap();
-    let mut h = opened(Arc::new(ScriptedFiles::answering([craft::host::Picked::Paths(vec![folder.clone()])])), false);
+    let mut h = opened(Arc::new(ScriptedFiles::answering([halopdf_host::Picked::Paths(vec![folder.clone()])])), false);
     h.state_mut().combine_add_folder(false);
     h.run_steps(6);
     let _ = std::fs::remove_dir_all(&folder);

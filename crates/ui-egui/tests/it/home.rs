@@ -389,11 +389,11 @@ fn the_menu_key_opens_a_rows_menu_and_delete_takes_the_row_off() {
 #[test]
 fn a_double_click_on_the_pages_empty_room_asks_for_a_file() {
     let (dir, files) = on_disk("room", &["picked.pdf"]);
-    let picked = craft::host::Picked::Paths(vec![std::path::PathBuf::from(&files[0].path)]);
+    let picked = halopdf_host::Picked::Paths(vec![std::path::PathBuf::from(&files[0].path)]);
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         support::install_runtime(&cc.egui_ctx);
-        let scripted = std::sync::Arc::new(craft::host::ScriptedFiles::answering([picked]));
-        let mut app = support::test_app(support::host_with(std::sync::Arc::new(craft::host::InlineJobs), scripted));
+        let scripted = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering([picked]));
+        let mut app = support::test_app(support::host_with(std::sync::Arc::new(halopdf_host::InlineJobs), scripted));
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.recent = vec![file("other.pdf", 1)];
         app

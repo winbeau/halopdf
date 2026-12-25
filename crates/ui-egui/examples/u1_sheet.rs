@@ -9,26 +9,26 @@
 //! The two-tone icons are placeholders drawn here (an outline over a filled shape of the same outline), standing in
 //! for the Fluent icons U2 installs; the full-colour ones are the originals in `assets/icons/own/`.
 
-use craft::behavior::IconId;
-use craft::menu::ribbon::{SmallRows, small_rows};
-use craft::menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
-use craft::theme::ModeChoice;
-use craft::theme::variant::Variant;
-use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
-use craft::ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
-use craft::ui::contract::{Bind, Entry, Gap, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::{DialogFrame, dialog_card};
-use craft::ui::display::Text;
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::pickers::Select;
-use craft::ui::primitives::{AppIcons, IconTone, register_app_icons};
-use craft::ui::sections::{DialogRole, FooterBar, FooterButton};
-use craft::ui::style::SurfaceKind;
-use craft::ui::text::NumberField;
-use craft::ui::value_drag::Slider;
 use egui::Ui;
 use egui_kittest::Harness;
+use halopdf_behavior::IconId;
+use halopdf_menu::ribbon::{SmallRows, small_rows};
+use halopdf_menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
+use halopdf_theme::ModeChoice;
+use halopdf_theme::variant::Variant;
+use halopdf_ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
+use halopdf_ui::contract::{Bind, Entry, Gap, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::{DialogFrame, dialog_card};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::{AppIcons, IconTone, register_app_icons};
+use halopdf_ui::sections::{DialogRole, FooterBar, FooterButton};
+use halopdf_ui::style::SurfaceKind;
+use halopdf_ui::text::NumberField;
+use halopdf_ui::value_drag::Slider;
 
 /// An outline: a page with a folded corner.
 const PAGE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"><path d="M6 2.75h8l4.25 4.25v14.25H6z"/><path d="M14 2.75V7h4.25"/><path d="M8.75 12h6.5M8.75 15h6.5M8.75 18h4"/></svg>"##;
@@ -108,15 +108,15 @@ struct Sheet {
 impl eframe::App for Sheet {
     fn raw_input_hook(&mut self, ctx: &egui::Context, _raw: &mut egui::RawInput) {
         let mode = self.mode;
-        craft::ui::shell::embed::before_input(ctx, |_| craft::ui::runtime::frame::FrameInput::new(halopdf_ui_egui::app_root_env(mode)));
+        halopdf_ui::shell::embed::before_input(ctx, |_| halopdf_ui::runtime::frame::FrameInput::new(halopdf_ui_egui::app_root_env(mode)));
     }
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        craft::ui::shell::embed::logic(ctx, || craft::ui::shell::embed::CloseDecision::Close);
+        halopdf_ui::shell::embed::logic(ctx, || halopdf_ui::shell::embed::CloseDecision::Close);
     }
 
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        craft::ui::shell::embed::before_ui(ui.ctx(), frame);
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        halopdf_ui::shell::embed::before_ui(ui.ctx());
         egui::CentralPanel::default().frame(egui::Frame::new()).show(ui, |ui| {
             // The window's light grey (dark grey in dark mode) behind everything, as the app's chrome.
             let ground = Stack::new().surface(SurfaceKind::Background).sizing(Sizing::Fill).pad(Pad::Regular).gap(Gap::Section);
@@ -328,8 +328,8 @@ fn main() -> Result<(), String> {
     register_app_icons(&TWO_TONE);
     register_app_icons(&COLOUR);
     let mut harness = Harness::builder().with_size(size).with_pixels_per_point(2.0).build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         Sheet { mode, toggle: true, check: true, radio: Pick::One, segment: Pick::Two, select: Pick::One, number: Some(1.0), slider: 60.0 }
     });

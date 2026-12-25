@@ -4,15 +4,15 @@
 
 use std::sync::{Arc, PoisonError, RwLock};
 
-use craft::behavior::Mixed;
-use craft::color_ui::ui::SwatchPalette;
-use craft::theme::Srgba;
-use craft::ui::buttons::ToggleButton;
-use craft::ui::choice::Swatch;
-use craft::ui::contract::{Bind, Show as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::runtime::env::Label;
-use craft::ui::runtime::requests::ColorRequest;
+use halopdf_behavior::Mixed;
+use halopdf_color_ui::ui::SwatchPalette;
+use halopdf_theme::Srgba;
+use halopdf_ui::buttons::ToggleButton;
+use halopdf_ui::choice::Swatch;
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::requests::ColorRequest;
 
 use super::{Rgb, SWATCHES};
 

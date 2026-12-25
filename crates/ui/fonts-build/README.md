@@ -19,14 +19,14 @@ Give `CRAFT_FONTS_DIR` as an absolute path: Cargo runs build scripts in the pack
 
 ## Using it
 
-`Cargo.toml` (same `rev` as the app's other craft-libs crates).
+`Cargo.toml`:
 
 ```toml
 [dependencies]
-halopdf-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
+halopdf-fonts-build = { workspace = true }
 
 [build-dependencies]
-halopdf-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
+halopdf-fonts-build = { workspace = true }
 ```
 
 `build.rs`:
@@ -90,36 +90,6 @@ manifest lacks is an `Error::UnknownFamilies` listing the manifest's families: a
 `CRAFT_FONTS_REQUIRED=1`, and a `cargo::warning` with an empty table otherwise, as for any
 checkout that can't be used. `scripts` and `filter` narrow the families further, for example to
 their Regular faces.
-
-## Serving the faces (web builds)
-
-`Embed::serve(dir, url_prefix)` copies the selected faces into `dir` instead of embedding them,
-and writes a table of `ServedFace { family, style, scripts, index, url, size, integrity, coverage }`
-literals for the app to fetch at run time (halopdf-ui's `fonts::UiFonts::served_faces` does). Each
-font file and its licence keep their path under the checkout's `fonts/` directory, and `url` is
-`url_prefix` plus that path: `serve("web/fonts", "fonts/")` copies
-`fonts/noto-sans-arabic/NotoSansArabic.ttf` to `web/fonts/noto-sans-arabic/NotoSansArabic.ttf`, with
-the URL `fonts/noto-sans-arabic/NotoSansArabic.ttf`. Faces of one collection share a file and a
-URL. `integrity` is the manifest's SHA-256 as a Subresource Integrity value. `coverage` holds the
-code points the face's `cmap` maps, as the `coverage` module encodes them (sorted ranges as LEB128
-gaps and lengths; `coverage::contains` reads them), so an app fetches a face only for characters
-it has: about 3 KB for a CJK face cut to some of its characters, under 1 KB for a full one.
-
-A relative `dir` is under the package directory. Files already there with the same bytes are not
-copied again, a deleted one is copied again on the next build, and files of faces no longer
-selected stay.
-
-```rust
-let fonts = halopdf_fonts_build::Embed::new();
-let written = if halopdf_fonts_build::target_is_wasm() {
-    fonts.serve("web/fonts", "fonts/").write("craft_fonts.rs")
-} else {
-    fonts.write("craft_fonts.rs")
-};
-```
-
-The crate includes the table as `&[ServedFace]` on wasm and `&[EmbeddedFace]` elsewhere. halopdf-ui's
-README shows a whole eframe web app, Trunk copy included.
 
 ## Interface faces
 

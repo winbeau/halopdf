@@ -1,15 +1,15 @@
-use craft::behavior::{IconId, Mixed};
-use craft::ui::buttons::{IconButton, ToggleButton};
-use craft::ui::choice::Swatch;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Divider;
-use craft::ui::form::SliderField;
+use halopdf_behavior::{IconId, Mixed};
+use halopdf_ui::buttons::{IconButton, ToggleButton};
+use halopdf_ui::choice::Swatch;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::Divider;
+use halopdf_ui::form::SliderField;
 
-use craft::review::ui::annotate::AnnotateWords;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::popover::Popover;
-use craft::ui::runtime::env::Env;
-use craft::ui::runtime::requests::ColorRequest;
+use halopdf_review::ui::annotate::AnnotateWords;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::requests::ColorRequest;
 
 // PLAN: `mod colours;` is declared in `tools/comments.rs` (pdf-comments-w7).
 use super::colours::{self, RecentColours, fill_choice, palette, to_srgba};
@@ -290,7 +290,7 @@ pub(crate) fn popover_from(
     let key = resp.id.with("popover-open");
     let mut open = ui.memory(|m| m.data.get_temp::<bool>(key)).unwrap_or(false);
     // A click by the pointer or by keyboard activation.
-    if craft::ui::contract::clicked(&resp) {
+    if halopdf_ui::contract::clicked(&resp) {
         open = !open;
     }
     let mut done = false;

@@ -3,9 +3,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::host::queue::{Cancel, JobQueue, QueueOptions, QueueOrder};
-use craft::host::{Host, Wake};
 use halopdf_engine::{OpenContext, PreparedDocument, SourceKind};
+use halopdf_host::queue::{Cancel, JobQueue, QueueOptions, QueueOrder};
+use halopdf_host::{Host, Wake};
 use halopdf_render::OpenError;
 
 /// Where an open reads its bytes from.
@@ -108,5 +108,4 @@ fn prepare(job: Job, cancel: &Cancel) -> ResultKind {
 }
 
 #[cfg(test)]
-#[cfg(not(target_arch = "wasm32"))]
 mod tests;

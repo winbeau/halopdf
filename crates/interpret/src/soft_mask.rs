@@ -261,7 +261,8 @@ fn resources_cache_key(resources: &Resources<'_>) -> u128 {
         resources.patterns.obj_id(),
         resources.shadings.obj_id(),
     );
-    hash128(&(local, resources.parent().map(resources_cache_key)))
+    // A mask without resources of its own draws with the page's as well.
+    hash128(&(local, resources.parent().map(resources_cache_key), resources.page().map(resources_cache_key)))
 }
 
 #[cfg(test)]

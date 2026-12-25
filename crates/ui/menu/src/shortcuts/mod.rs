@@ -47,7 +47,7 @@
 //! | `Cancel` | Nothing to save: the keymap and the sets are as they were at open. When Cancel undid edits, `Changed` follows. |
 //! | `Changed` | Updates its menus, or saves at once if it saves live. It comes after each edit and after a Cancel that undid edits. When a pass also has another outcome, `Changed` comes on the next pass; `is_open()` stays true until it has. |
 //! | `Import { formats }` | Opens a file of one of the formats, then calls [`ShortcutsDialog::import_json`] (halopdf-keymap JSON, [`JSON_FORMAT`]). |
-//! | `Export { name, json }`, `ExportAs { format, name, keymap }` | Writes the set where the user chooses (a download on the web). |
+//! | `Export { name, json }`, `ExportAs { format, name, keymap }` | Writes the set where the user chooses. |
 //! | `Summary { name, html, text }` | Shows, saves or prints the summary. |
 //!
 //! The crate never opens a file dialog or touches the file system. When the app's own step fails

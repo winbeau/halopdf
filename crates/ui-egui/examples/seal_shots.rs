@@ -97,8 +97,8 @@ fn main() -> Result<(), String> {
     let seal = std::fs::read(photo).map_err(|e| e.to_string())?;
     let (language, theme) = (code.to_owned(), if dark { "dark" } else { "light" });
     let mut h: App = Harness::builder().with_size(vec2(1440.0, 900.0)).with_pixels_per_point(2.0).build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs");
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs");
         let mut app = support::app(&cc.egui_ctx);
         app.open_bytes(&cc.egui_ctx, "contract.pdf", None, bytes).expect("the document opens");
         for (key, value) in [("language", language.as_str()), ("theme", theme), ("left", "closed"), ("author", "Ada")] {
@@ -174,7 +174,7 @@ fn main() -> Result<(), String> {
     run(&mut h, "edit.undo")?;
 
     for text in ["张三", "Ada Lovelace"] {
-        h.state_mut().keep_signature(craft::review::SavedSignature::Typed(text.into()), false);
+        h.state_mut().keep_signature(halopdf_review::SavedSignature::Typed(text.into()), false);
     }
     h.state_mut().start_seal(&ctx, "finance.jpg", &seal);
     settle(&mut h);

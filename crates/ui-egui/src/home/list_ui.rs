@@ -1,11 +1,11 @@
 //! Home's lists: the recent files and the favourites as rows under their column heads, and the pinned folders.
 
-use craft::i18n::TimeZone;
-use craft::ui::buttons::Button;
-use craft::ui::contract::overlay::{Anchor, Trigger};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::menu::{Menu, MenuItem};
 use egui::{CornerRadius, Id, Rect, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
+use halopdf_i18n::TimeZone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::overlay::{Anchor, Trigger};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::menu::{Menu, MenuItem};
 
 use super::folders_ui::{PINNED_FILES_SHOWN, folder_name, location};
 use super::recent::{RecentSort, compare, folder_shown, matches, never_opened, unix_now, user_home, when_text};
@@ -77,7 +77,7 @@ pub(super) fn files(app: &HaloPdfApp, page: &Page<'_>) -> Vec<Row> {
         }
         return rows;
     }
-    let collator = craft::i18n::Collator::new(crate::i18n::current().code());
+    let collator = halopdf_i18n::Collator::new(crate::i18n::current().code());
     let favourites = page.state.tab == HomeTab::Favourites;
     let mut shown: Vec<&RecentFile> = app.recent.iter().filter(|file| if favourites { file.favorite } else { !never_opened(file) }).collect();
     shown.sort_by(|a, b| compare(a, b, page.state.sort, &collator));
@@ -247,7 +247,7 @@ impl Page<'_> {
             // A folder's file says more at its end, so its buttons stand further in.
             let shift = if file.folder.is_some() { vec2(-60.0, 0.0) } else { vec2(0.0, 0.0) };
             let reveal = reveal_words();
-            if craft::platform::open::CAN_REVEAL && self.action(ui, side(2.0).translate(shift), &file.path, "fluent-folder-open", reveal) {
+            if self.action(ui, side(2.0).translate(shift), &file.path, "fluent-folder-open", reveal) {
                 self.asked.push(Asked::Reveal(file.path.clone()));
             }
             let (star, words) =
@@ -331,9 +331,7 @@ impl Page<'_> {
                     }
                 };
                 item(ui, tl!("Open"), Asked::Open(file.path.clone()));
-                if craft::platform::open::CAN_REVEAL {
-                    item(ui, reveal_words(), Asked::Reveal(file.path.clone()));
-                }
+                item(ui, reveal_words(), Asked::Reveal(file.path.clone()));
                 item(ui, tl!("Copy path"), Asked::Copy(file.path.clone()));
                 let favourite = if file.favourite { tl!("Remove from Favourites") } else { tl!("Add to Favourites") };
                 item(ui, favourite, Asked::Favourite(file.path.clone(), file.name.clone()));
@@ -443,7 +441,7 @@ impl Page<'_> {
         let asked = &mut self.asked;
         ui.push_id(("home-folder-menu", folder), |ui| {
             Menu::context(tl!("Pinned folder").to_owned(), &response).show(ui, |ui, _| {
-                if craft::platform::open::CAN_REVEAL && MenuItem::new(reveal_words().to_owned()).show(ui).ran {
+                if MenuItem::new(reveal_words().to_owned()).show(ui).ran {
                     asked.push(Asked::Reveal(folder.to_owned()));
                 }
                 if MenuItem::new(tl!("Unpin").to_owned()).show(ui).ran {

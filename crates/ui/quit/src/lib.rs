@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! Quit a Craft app the platform's own way.
+//! Quit the app the platform's own way.
 //!
 //! On macOS an eframe app must not leave by closing its window. eframe drops the window while
 //! AppKit's run loop is still running, and in the next display cycle AppKit's Touch Bar finder
@@ -18,8 +18,6 @@
 mod close;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(target_arch = "wasm32")]
-pub mod web;
 
 #[cfg(feature = "ui")]
 pub use close::on_menu_event;

@@ -4,10 +4,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use craft::host::queue::{JobQueue, Priority};
 use egui::emath::Rot2;
 use egui::{Color32, Rect, pos2, vec2};
 use halopdf_engine::{DocId, MarkKind, UnmarkedPages};
+use halopdf_host::queue::{JobQueue, Priority};
 
 /// Pixels along the longer side of the picture as rendered for the preview, whose page is at
 /// most 190 points across: sharp on a screen of more than twice that density.
@@ -221,8 +221,6 @@ impl Glass {
                 Ok(crate::canvas::texture_image([out.width as usize, out.height as usize], out.rgba))
             });
         }
-        #[cfg(target_arch = "wasm32")]
-        self.renders.run_inline(1);
         None
     }
 }

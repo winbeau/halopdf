@@ -1,13 +1,12 @@
-use craft::ui::runtime::drag::OsFile; // PLAN: assumed path of `OsFile` in the facade (ui-contract `runtime/drag.rs`)
+use halopdf_ui::runtime::drag::OsFile;
 
 use super::HaloPdfApp;
-use craft::platform::open::Intake;
+use halopdf_desktop::open::Intake;
 
 /// The name a dropped file is opened under when the OS gave none.
 const DROPPED_NAME: &str = "dropped.pdf";
 
 /// The action a `--combine` launch sends with its files (`single_instance::deliver`).
-#[cfg(not(target_arch = "wasm32"))]
 const COMBINE_ACTION: &str = "combine";
 
 /// Raises the window for an open request from the OS.
@@ -27,16 +26,12 @@ impl HaloPdfApp {
         for batch in self.intake.take() {
             match batch {
                 Intake::Open(paths) => {
-                    #[cfg(not(target_arch = "wasm32"))]
                     for path in &paths {
                         self.open_path(&path.to_string_lossy());
                     }
-                    #[cfg(target_arch = "wasm32")]
-                    drop(paths);
                     bring_to_front(ctx);
                 }
                 Intake::OpenFor { paths, action } => {
-                    #[cfg(not(target_arch = "wasm32"))]
                     {
                         let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
                         if action == COMBINE_ACTION {
@@ -47,8 +42,6 @@ impl HaloPdfApp {
                             }
                         }
                     }
-                    #[cfg(target_arch = "wasm32")]
-                    drop((paths, action));
                     bring_to_front(ctx);
                 }
                 Intake::Quit => {
@@ -73,10 +66,7 @@ impl HaloPdfApp {
     /// opens in front only while the user has started nothing; after that it waits in a background
     /// tab (#171).
     fn open_startup_files(&mut self, ctx: &egui::Context) {
-        #[cfg(not(target_arch = "wasm32"))]
         let opening = !self.pending_opens.is_empty();
-        #[cfg(target_arch = "wasm32")]
-        let opening = false;
         if self.startup_files.is_empty() || opening || self.image_import.is_some() || self.modal_open() {
             return;
         }
@@ -89,7 +79,7 @@ impl HaloPdfApp {
     }
 
     /// Opens the files dropped on the window: a file with a path like File ▸ Open, one that
-    /// arrived as bytes (the web) as a new tab.
+    /// arrived as bytes as a new tab.
     pub(crate) fn open_dropped(&mut self, ctx: &egui::Context, files: Vec<OsFile>) {
         for file in files {
             self.open_dropped_file(ctx, file.name, file.path, file.bytes);
@@ -99,13 +89,10 @@ impl HaloPdfApp {
     /// Opens one dropped file, from the window or from the OS's file intake: by its path when it has one, else from
     /// its bytes under `name`.
     fn open_dropped_file(&mut self, ctx: &egui::Context, name: String, path: Option<std::path::PathBuf>, bytes: Option<std::sync::Arc<[u8]>>) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(path) = &path {
             self.open_path(&path.to_string_lossy());
             return;
         }
-        #[cfg(target_arch = "wasm32")]
-        drop(path);
         let name = if name.is_empty() { DROPPED_NAME.to_string() } else { name };
         let Some(bytes) = bytes else {
             self.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", "the file has no contents")]);

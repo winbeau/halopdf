@@ -1,17 +1,17 @@
 //! The view rail: the end slot's column of view controls (dock side, page display, rotation, fit, zoom, page
 //! stepping, history and the page box) for the active document.
 
-use craft::behavior::kurbo::Size;
-use craft::behavior::{DockSide, IconId};
-use craft::pages::PageDisplay;
-use craft::theme::TypeRole;
-use craft::ui::buttons::{IconButton, ToggleButton};
-use craft::ui::contract::{Bind, PopupKind, Props as _, Show as _, ShowContainer as _, Trigger};
-use craft::ui::display::Text;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::runtime::{env::Env, focus};
-use craft::ui::text::{TextField, ZoomField, ZoomScale};
 use egui::Ui;
+use halopdf_behavior::kurbo::Size;
+use halopdf_behavior::{DockSide, IconId};
+use halopdf_pages::PageDisplay;
+use halopdf_theme::TypeRole;
+use halopdf_ui::buttons::{IconButton, ToggleButton};
+use halopdf_ui::contract::{Bind, PopupKind, Props as _, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::display::Text;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::runtime::{env::Env, focus};
+use halopdf_ui::text::{TextField, ZoomField, ZoomScale};
 
 use crate::HaloPdfApp;
 

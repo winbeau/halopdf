@@ -4,8 +4,10 @@
 
 use std::sync::{Arc, LazyLock};
 
-use craft::ui::fonts::{CjkRows, Emoji, Family, FontCandidates, FontRef, I18nScripts, NoCandidates, SEMIBOLD, SystemCandidates, UiFonts, noto_emoji};
 use egui::epaint::text::{FallbackAlign, FontData, FontTweak, HintingTarget, SmoothHinting};
+use halopdf_ui::fonts::{
+    CjkRows, Emoji, Family, FontCandidates, FontRef, I18nScripts, NoCandidates, SEMIBOLD, SystemCandidates, UiFonts, noto_emoji,
+};
 
 use crate::i18n::{LANGUAGES, Lang};
 
@@ -112,7 +114,7 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
 struct MacAwareSystemCandidates;
 
 impl FontCandidates for MacAwareSystemCandidates {
-    fn files(&self, script: &str, han: Option<craft::i18n::Han>) -> Vec<std::path::PathBuf> {
+    fn files(&self, script: &str, han: Option<halopdf_i18n::Han>) -> Vec<std::path::PathBuf> {
         let mut out = Vec::new();
         #[cfg(target_os = "macos")]
         {
@@ -154,7 +156,7 @@ impl FontCandidates for MacAwareSystemCandidates {
         SystemCandidates.pending()
     }
 
-    fn wake_when_ready(&self, wake: craft::host::Wake) {
+    fn wake_when_ready(&self, wake: halopdf_host::Wake) {
         SystemCandidates.wake_when_ready(wake);
     }
 }
@@ -220,7 +222,6 @@ const INTER_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-SemiBo
 const JETBRAINS_MONO: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
 
 /// The OS locale tag, which orders the regional Han faces when the interface language has none.
-#[cfg(not(target_arch = "wasm32"))]
 fn os_locale() -> Option<String> {
     static LOCALE: LazyLock<Option<String>> = LazyLock::new(|| {
         ["LC_ALL", "LC_MESSAGES", "LANG"]
@@ -245,13 +246,7 @@ fn macos_apple_language() -> Option<String> {
 }
 
 #[cfg(not(target_os = "macos"))]
-#[cfg(not(target_arch = "wasm32"))]
 fn macos_apple_language() -> Option<String> {
-    None
-}
-
-#[cfg(target_arch = "wasm32")]
-fn os_locale() -> Option<String> {
     None
 }
 

@@ -6,7 +6,6 @@ use egui::{Context, FontFamily, FontProvider};
 
 use super::{SEMIBOLD, Stack, SystemFonts};
 use crate::fonts::faces::{Installed, on_baseline};
-use crate::fonts::served::loader;
 use crate::fonts::system::installed_system_font_provider;
 use crate::fonts::system::ui_face::{self, SYSTEM_UI_REGULAR, SYSTEM_UI_SEMIBOLD, SystemUiFace};
 use crate::fonts::{FontRef, RegularWeight, load, system_font_provider};
@@ -72,9 +71,6 @@ impl Stack {
     /// eframe adds, as does [`SystemFonts::Off`]. Without one, the context keeps its providers and
     /// the stack's faces are asked after them.
     ///
-    /// A stack with [`super::UiFonts::served_faces`] and a [`super::UiFonts::fetcher`] also fetches
-    /// them (see there); the faces already fetched for an earlier stack are added at once.
-    ///
     /// A stack built with [`halopdf_theme::InterfaceFont::System`] before the system face resolved is
     /// installed without it, then again with it at the start of the first pass after it resolves,
     /// unless another stack is installed in `ctx` first (see [`super::UiFonts::interface_font`]).
@@ -86,16 +82,6 @@ impl Stack {
             stack.provide_system_ui(face);
             return stack.install(ctx);
         }
-        if !self.served.is_empty()
-            && let Some(fetcher) = &self.fetcher
-        {
-            return loader::install(ctx, self.clone(), Arc::clone(fetcher));
-        }
-        self.install_faces(ctx, None);
-    }
-
-    /// [`Self::install`] without fetching; `miss` is asked for characters no face has.
-    pub(in crate::fonts) fn install_faces(&self, ctx: &Context, miss: Option<Arc<dyn FontProvider>>) {
         load(ctx, self.checked_definitions());
         let system_ui = self.has_system_ui();
         let semibold = self.definitions.families.contains_key(&FontFamily::Name(SEMIBOLD.into()));
@@ -120,7 +106,7 @@ impl Stack {
         if added && system.is_none() {
             egui_fonts::add_provider(ctx, Arc::clone(&installed) as Arc<dyn FontProvider>);
         }
-        installed.set(self.after_system.clone(), miss);
+        installed.set(self.after_system.clone());
         if let Some(system) = system {
             let mut providers = system.into_iter().collect::<Vec<_>>();
             providers.push(installed as Arc<dyn FontProvider>);

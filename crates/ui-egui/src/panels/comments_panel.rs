@@ -7,18 +7,18 @@
 use std::collections::{HashMap, HashSet};
 use std::time::UNIX_EPOCH;
 
-use craft::behavior::IconId;
-use craft::review::ui::comments::{CommentEdit, CommentsHeader, CommentsPanel, CommentsPanelState, CommentsWords, comments_filter_menu};
-use craft::review::{CommentAnchor, CommentSort, CommentThread, PageOrder, ReviewStatus, ReviewerStatus, ThreadId};
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::{Entry, Props as _, SelectMode, Show as _};
-use craft::ui::display::Divider;
-use craft::ui::menu::{MenuItem, entry_rows};
-use craft::ui::primitives::{IconSpec, SubmitKey};
-use craft::ui::runtime::env::Env;
-use craft::ui::style::GlyphRole;
+use halopdf_behavior::IconId;
 use halopdf_engine::{Edit, NoteIcon, ReviewState, Shape};
 use halopdf_render::{Annotation, Annotations, AttachmentSource, DocInfo, ReviewStates};
+use halopdf_review::ui::comments::{CommentEdit, CommentsHeader, CommentsPanel, CommentsPanelState, CommentsWords, comments_filter_menu};
+use halopdf_review::{CommentAnchor, CommentSort, CommentThread, PageOrder, ReviewStatus, ReviewerStatus, ThreadId};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::{Entry, Props as _, SelectMode, Show as _};
+use halopdf_ui::display::Divider;
+use halopdf_ui::menu::{MenuItem, entry_rows};
+use halopdf_ui::primitives::{IconSpec, SubmitKey};
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::style::GlyphRole;
 
 use crate::canvas::DocView;
 // PLAN: assumed `crate::comments::{kind_of, pdf_date_seconds, thread_id, rgb8}` re-exported (`rgb8` is private in w7's bridge) and `CommentView::{panel, select_keys, copy_text_request}` (pdf-comments-w7)
@@ -186,8 +186,8 @@ fn reviewer_statuses(states: &ReviewStates<'_>, a: &Annotation) -> Vec<ReviewerS
         .collect()
 }
 
-fn message(a: &Annotation, deletable: bool) -> craft::review::CommentMessage {
-    craft::review::CommentMessage {
+fn message(a: &Annotation, deletable: bool) -> halopdf_review::CommentMessage {
+    halopdf_review::CommentMessage {
         author: a.author.clone().unwrap_or_default(),
         created: a.modified_pdf.as_deref().and_then(pdf_date_seconds).unwrap_or(0),
         modified: None,
@@ -351,7 +351,7 @@ pub(crate) fn show(
         }
     }
     let lead = selected_threads.first().copied();
-    let synced = craft::behavior::Selection::new(selected_threads, lead, lead);
+    let synced = halopdf_behavior::Selection::new(selected_threads, lead, lead);
     if view.session.comments.panel.selected.items != synced.items || view.session.comments.panel.selected.lead != synced.lead {
         view.session.comments.panel.selected = synced;
     }

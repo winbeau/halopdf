@@ -14,12 +14,10 @@ pub use on_demand::{FontCandidates, MAX_SCRIPT_READS, NoCandidates, SystemCandid
 pub use system::system_font_provider;
 
 mod language;
-mod served;
 mod stack;
 
 pub use halopdf_fonts_build::EmbeddedFace;
 pub use language::I18nScripts;
-pub use served::loader::{FetchDone, FetchWake, FontFetcher};
 pub use stack::{CjkRows, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 pub(crate) use stack::{StackFacts, stack_facts};
 

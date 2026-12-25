@@ -163,7 +163,7 @@ fn telugu_ui_text_uses_craft_fonts() {
 
 /// Built with craft-fonts, Hindi text renders with real glyphs (no tofu) in every family: a
 /// `Deva` face is in the configured stack. Without craft-fonts it is the installed
-/// face's job (the framework's on-demand search), and the web build has neither.
+/// face's job (the framework's on-demand search).
 #[test]
 fn devanagari_ui_text_uses_craft_fonts() {
     if halopdf_fonts::ui_devanagari_fonts().is_empty() {

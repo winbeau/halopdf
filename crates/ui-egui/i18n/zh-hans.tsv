@@ -14,7 +14,6 @@
 	Add image…	添加图片…
 	Added 1 comment	已添加 1 条批注
 	Added {n} comments	已添加 {n} 条批注
-	Adding images arrives on the web with file pickers for images	Web 端添加图片将使用图片文件选择器
 	Adds invisible text over each word; the page image is not changed	在每个词上添加不可见文本；页面图片保持不变
 	All annotations are tagged	所有批注都已标记
 	Alternate text on an element that contains a link or field hides that annotation from assistive technology. Move the alternate text.	包含链接或字段的元素上的替代文本会向辅助技术隐藏该批注。请移动替代文本。
@@ -149,8 +148,6 @@
 	Remove hidden information and flatten comments and form fields, so recipients see only the pages.	删除隐藏信息并拼合批注和表单域，使接收者仅看到页面。
 	Replace image	替换图片
 	Replace Image…	替换图片…
-	Replacing images arrives on the web with image file pickers	Web 端替换图片将使用图片文件选择器
-	Replacing images on page {p} arrives on the web with image pickers ({i})	在 Web 端替换第{p}页的图片将使用图片选择器（{i}）
 	Reshape comment	更改批注形状
 	Resize comment	调整批注大小
 	Rotate comment	旋转批注
@@ -203,7 +200,6 @@
 	Use it when a printer skips text, shading or transparency. The print is no longer searchable text; with Print in grayscale, the pictures are grey.	当打印机漏印文字、渐变或透明效果时使用。打印结果不再是可搜索的文字；配合灰度打印时图片为灰色。
 	Video, sound and rich media must be tagged to be announced. Tag the multimedia annotations.	视频、声音和富媒体必须标记才能被播报。请标记多媒体批注。
 	{names} certifies this document without allowing comments, and will report this change.	{names} 认证此文档且不允许批注，会报告此更改。
-	{name}: choosing images arrives on the web with file pickers for images	{name}：在 Web 端选择图片将使用图片文件选择器
 	Add a comment	添加批注
 	Comments	批注
 	Image	图片
@@ -556,6 +552,10 @@ font	Size	字号
 	a tiling pattern carries text or images that cannot be removed safely	填充图案里有文字或图片，无法确保删除
 	pattern resources or content cannot be read completely	填充图案的内容读不全
 	pattern inspection exceeded its resource, depth or decoded-content budget	填充图案太复杂，检查不完
+	page {a} draws a form that takes a name from the page's resources, where it is not what it is on another page	第 {a} 页和另一页共用一个图形，但它在这两页上用到的内容不同
+	a tagged form draws with the resources of more than one other form	一个带标签的图形用在几个图形里，在每个里用到的内容不同
+	the forms the document's pages draw are more than can be followed	文档的页面用到的图形太多，检查不完
+	the forms a page draws are more than one page may read ({a})	有一页用到的图形太多，读不完（{a}）
 	page {a} has vertical-writing text while a redaction mark is pending, and HaloPDF cannot tell whether that text lies under the mark yet, so nothing was changed	第 {a} 页有直排的文字，还不能判断它是否在涂黑标记下，所以没有更改
 	page {a} shows text in a font whose CMap has codespace ranges HaloPDF could not read, so it cannot tell which text a string holds while a redaction mark is pending; nothing was changed	第 {a} 页有一种字体的编码无法读取，不知道哪些文字在涂黑标记下，所以没有更改
 	redaction appearance has invalid geometry or exceeds the 8 MiB budget; reduce the marked area, turn off repeated text or apply fewer pages at once (nothing was redacted)	涂黑区域上要画的内容太多。请缩小范围、关闭重复文字，或减少一次应用的页数。没有涂黑
@@ -868,7 +868,6 @@ ribbon tab	Review	审阅
 	Switch to document	切换到文档
 	Tool group	工具组
 	TrueType / OpenType font	TrueType 或 OpenType 字体
-	The browser can't show files in a folder.	浏览器不能在文件夹里显示文件。
 	{who} in this document tried to open an address HaloPDF won't open: {e}.	这份文档里的{who}想打开一个 HaloPDF 不会打开的地址：{e}。
 	{who} in this document tried to open an address HaloPDF won't open: {e}. Only web (http, https) and email (mailto) links open from documents.	这份文档里的{who}想打开一个 HaloPDF 不会打开的地址：{e}。文档里只有网页（http、https）和电子邮件（mailto）链接可以打开。
 
@@ -1175,7 +1174,6 @@ paragraph	Alignment	对齐方式
 	Line Thickness	线条粗细
 	Link Type	链接类型
 	Selected link	所选链接
-	Downloaded measurements.	已下载测量结果。
 	Page length	页面上的长度
 	Page {page}: {reading} {label}	第 {page} 页：{reading} {label}
 	Page {page}: {reason}	第 {page} 页：{reason}
@@ -1786,7 +1784,6 @@ preferences	Saving	保存
 @plural	{n} image optimized|{n} images optimized	优化了 {n} 张图片
 @plural	{n} item discarded|{n} items discarded	去掉了 {n} 项
 	A form field has text that can't be kept yet.	有一个表单字段里的文字还不能保存。
-	The browser's print dialog decides copies, two-sided printing and colour.	份数、双面和颜色由浏览器的打印窗口决定。
 	There is no document to print.	没有可以打印的文档。
 	Creep:	爬移：
 	Custom scale	自定义缩放
@@ -2136,7 +2133,6 @@ preferences	Saving	保存
 	Print settings	打印设置
 	Printer Setup	打印机设置
 	Saved the summary of shortcuts.	已保存快捷键汇总。
-	Downloaded the summary of shortcuts.	已下载快捷键汇总。
 	With Shortcut	有快捷键
 	Changed	已更改
 	Conflicts	有冲突
@@ -2230,6 +2226,7 @@ preferences	Saving	保存
 	That password is not correct.	密码不正确。
 	The app	应用
 	The file was not found.	找不到文件。
+	The folder already had files of the same name. They were kept, and the new ones have a number, such as {name}.	文件夹里已有同名文件，都已保留；新文件的名字后加了编号，例如 {name}。
 	The name in the save dialog was “{answered}”.	保存窗口里填的名称是“{answered}”。
 	The newest {shown} of {total}	共 {total} 个，显示最新的 {shown} 个
 	The preferences file held values {app} can't read for {paths}. Those settings are back to their defaults; the rest of your preferences loaded.	首选项文件里 {paths} 的值 {app} 无法读取。这些设置已恢复默认，其余首选项已载入。

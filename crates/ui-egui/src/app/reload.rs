@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::platform::watch::{Changed, FileStamp, FileWatch, ReadPolicy};
+use halopdf_desktop::watch::{Changed, FileStamp, FileWatch, ReadPolicy};
 use halopdf_engine::DocId;
 
 use crate::HaloPdfApp;
@@ -155,9 +155,9 @@ mod tests {
     use std::sync::Arc;
     use std::time::{Duration, SystemTime};
 
-    use craft::host::{AppInfo, Host, ManualJobs, NoPickFiles, Wake};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use halopdf_host::{AppInfo, Host, ManualJobs, NoPickFiles, Wake};
 
     use super::*;
     use crate::SaveTarget;
@@ -224,8 +224,8 @@ mod tests {
             let jobs = Arc::new(ManualJobs::new());
             let info = AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
             let host = Arc::new(Host::builder(info).jobs(jobs.clone()).files(Arc::new(NoPickFiles::default())).build());
-            let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-            let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+            let (intake, _) = halopdf_desktop::open::FileIntake::new(Wake::none());
+            let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
             let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline());
             let path = path.to_owned();
             let h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {

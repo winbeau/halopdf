@@ -3,24 +3,24 @@
 
 use std::borrow::Cow;
 
-use craft::behavior::{ColumnWidth, DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::host::PickRequest;
-use craft::review::SavedSignature;
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Radio, RadioGroup};
-use craft::ui::contract::{Bind, CollectionEvent, Gap, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::dialog_card;
-use craft::ui::display::{Picture, PictureSize, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::{Grid, Row, Stack};
-use craft::ui::list::{List, ListRow, ThumbAspect};
-use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::primitives::{PaintShape, StrokeWidth};
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::DataColor;
-use craft::ui::text::TextField;
+use halopdf_behavior::{ColumnWidth, DisplayOrder, ItemSource, Selection, SelectionChange};
+use halopdf_host::PickRequest;
+use halopdf_review::SavedSignature;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, CollectionEvent, Gap, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::dialog_card;
+use halopdf_ui::display::{Picture, PictureSize, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Grid, Row, Stack};
+use halopdf_ui::list::{List, ListRow, ThumbAspect};
+use halopdf_ui::notices::{Notice, NoticeAction, NoticeLayout};
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::text::TextField;
 
 use super::{
     Appearance, AppearanceLabels, DigitalIdEntry, HaloPdfApp, KEY_ALGORITHMS, NewIdDraft, SignDraft, SignGraphic, SignStep, StatusCaptions, sign,

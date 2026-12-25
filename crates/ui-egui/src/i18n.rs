@@ -411,7 +411,6 @@ pub fn system_lang() -> Lang {
     *SYSTEM.get_or_init(detect_system_lang)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn detect_system_lang() -> Lang {
     if let Some(l) = env_lang(|var| std::env::var(var).ok()) {
         return l;
@@ -434,14 +433,12 @@ fn detect_system_lang() -> Lang {
 
 /// The language the locale variables name, `LC_ALL` first, then `LC_MESSAGES`, then `LANG`;
 /// `var` reads one.
-#[cfg(not(target_arch = "wasm32"))]
 fn env_lang(var: impl Fn(&str) -> Option<String>) -> Option<Lang> {
     ["LC_ALL", "LC_MESSAGES", "LANG"].into_iter().find_map(|name| var(name).and_then(|v| language_override(&v)))
 }
 
 /// A named locale can override the display language. On Windows, the neutral
 /// C/POSIX locale inherited from a launcher says nothing about the user's UI language.
-#[cfg(not(target_arch = "wasm32"))]
 fn language_override(tag: &str) -> Option<Lang> {
     let tag = tag.trim();
     if cfg!(target_os = "windows") && matches!(candidates(tag).first().map(String::as_str), Some("c" | "posix")) {
@@ -463,25 +460,6 @@ fn windows_ui_language() -> Option<String> {
 #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 fn first_supported(list: &str) -> Option<Lang> {
     list.split(['(', ')', ',', '"', '\n']).map(str::trim).filter(|s| !s.is_empty()).find_map(lang_from_tag)
-}
-
-/// The first supported language among BCP 47 tags in preference order, as the browser lists them
-/// in `navigator.languages` (#2954). Only the first few tags are looked at: the list is short in
-/// practice, and a page can't make Auto walk an unbounded one.
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-fn first_supported_tag<S: AsRef<str>>(tags: impl IntoIterator<Item = S>) -> Option<Lang> {
-    tags.into_iter().take(32).find_map(|tag| lang_from_tag(tag.as_ref().trim()))
-}
-
-/// The browser's preferred languages, as the desktop builds use the system's: `navigator.languages`
-/// in order, then `navigator.language` (kept within the 32 tags `first_supported_tag` reads).
-/// English when the browser offers none we have a catalog for.
-#[cfg(target_arch = "wasm32")]
-fn detect_system_lang() -> Lang {
-    let Some(navigator) = web_sys::window().map(|w| w.navigator()) else { return Lang::EN };
-    let mut tags: Vec<String> = navigator.languages().iter().take(31).filter_map(|v| v.as_string()).collect();
-    tags.extend(navigator.language());
-    first_supported_tag(&tags).unwrap_or(Lang::EN)
 }
 
 thread_local! {
@@ -599,7 +577,7 @@ pub(crate) fn refusal(text: &str) -> Option<String> {
 
 /// The engine's errors with a value in them, as catalog keys; the first that fits is taken, so one that says more stands
 /// before a shorter one it would fit. A test checks that the engine still words them so.
-const ENGINE_TEMPLATES: [&str; 115] = [
+const ENGINE_TEMPLATES: [&str; 117] = [
     "the full path would be over this system's limit of {a} characters: use a shorter name",
     "a file name can be at most {a} bytes",
     "{a} is a name Windows reserves for a device",
@@ -694,6 +672,8 @@ const ENGINE_TEMPLATES: [&str; 115] = [
     "page {a} cannot be redacted safely: {b}; nothing was changed",
     "page {a} can't be redacted safely: {b}; the operation was refused",
     "the document can't be redacted safely: {a}; the operation was refused",
+    "page {a} draws a form that takes a name from the page's resources, where it is not what it is on another page",
+    "the forms a page draws are more than one page may read ({a})",
     "page {a} has vertical-writing text while a redaction mark is pending, and HaloPDF cannot tell whether that text lies under the mark yet, so nothing was changed",
     "page {a} shows text in a font whose CMap has codespace ranges HaloPDF could not read, so it cannot tell which text a string holds while a redaction mark is pending; nothing was changed",
     "the redaction marks could not be tried ({a}); the document was not changed",
@@ -790,7 +770,7 @@ pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
 }
 
 /// A platform service's message in the current language: its catalog id's row, else the translation of its English.
-pub fn platform_text(text: craft::platform::PlatformText) -> String {
+pub fn platform_text(text: halopdf_desktop::PlatformText) -> String {
     let lang = current();
     lang.i18n().tid(lang.lang, text.key(), text.english).to_owned()
 }

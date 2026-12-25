@@ -19,7 +19,7 @@ use halopdf_ui::testing::windows::{FakeSystem, NoWindows};
 use halopdf_ui::testing::{Fixture, trial};
 use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use halopdf_ui_test_kit::windows::{Out, Windows};
-use halopdf_window::policy::{Decision, Desktop, DesktopKind, Frame, MacInset, Runtime, TitleBarPref};
+use halopdf_window::policy::{Decision, Desktop, DesktopKind, Frame, MacInset, TitleBarPref};
 use halopdf_window::restore::Store;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -166,7 +166,7 @@ fn a_minimized_window_keeps_its_last_shown_placement() {
 #[trial]
 fn the_root_frame_changes_at_once_when_the_app_decides_again() {
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
-    let decided = |pref| halopdf_window::policy::decide(Os::Linux, Runtime::Native, Backend::X11, &desktop, WindowKind::Main, pref, None);
+    let decided = |pref| halopdf_window::policy::decide(Os::Linux, Backend::X11, &desktop, WindowKind::Main, pref, None);
     let native = decided(TitleBarPref::System);
     let integrated = decided(TitleBarPref::Integrated);
     assert!(native.frame == Frame::Native && matches!(integrated.frame, Frame::Integrated(_)), "the trial's two decisions");

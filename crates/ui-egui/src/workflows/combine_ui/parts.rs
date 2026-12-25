@@ -3,12 +3,10 @@ use std::time::SystemTime;
 
 use chrono::{DateTime, Datelike, Timelike, Utc};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::{MAX_FOLDER_DEPTH, MAX_FOLDER_FILES};
 
 /// The PDFs, images and text files in `dir` (and, if `recursive`, the folders inside it, not
 /// following links), in natural order, at most [`MAX_FOLDER_FILES`]; and whether there were more.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn combinable_in(dir: &std::path::Path, recursive: bool) -> (Vec<std::path::PathBuf>, bool) {
     let mut found = Vec::new();
     let mut more = false;
@@ -32,7 +30,7 @@ pub(super) fn combinable_in(dir: &std::path::Path, recursive: bool) -> (Vec<std:
             }
         }
     }
-    found.sort_by(|a, b| craft::docpath::names::natural_cmp(&a.to_string_lossy(), &b.to_string_lossy()));
+    found.sort_by(|a, b| halopdf_docpath::names::natural_cmp(&a.to_string_lossy(), &b.to_string_lossy()));
     (found, more)
 }
 

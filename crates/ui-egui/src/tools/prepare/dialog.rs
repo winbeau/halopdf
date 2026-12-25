@@ -1,13 +1,13 @@
 //! The Field Properties dialog: one field's properties as a hosted form dialog whose OK is held until
 //! the app has applied the edit, so a refused edit keeps what was typed.
 
-use craft::theme::Srgba;
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::runtime::env::Label;
-use craft::ui::runtime::overlay::CloseReason;
-use craft::ui::runtime::requests::ColorRequest;
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::runtime::requests::ColorRequest;
 use serde_json::{Value, json};
 
 use super::draft::{FieldDraft, FieldTab};
@@ -182,7 +182,7 @@ impl StackDialog for FieldPropsDialog {
             .show(ui, |ui, form, d| {
                 // A measuring run closes nothing: the real run of the same pass makes the close, as in
                 // `HostedParamDialog`.
-                if finish_held && !craft::ui::runtime::measure::active(ui.ctx()) {
+                if finish_held && !halopdf_ui::runtime::measure::active(ui.ctx()) {
                     form.request_close_as(CloseReason::Activated);
                 }
                 body(ui, d, Shared { recent: &*recent, pending_colour: &mut *pending_colour, refusal: refusal.as_ref(), waiting })

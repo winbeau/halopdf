@@ -6,12 +6,12 @@
 use std::collections::BTreeSet;
 
 use chrono::NaiveDate;
-use craft::behavior::kurbo::{Point, Rect, Vec2};
-use craft::behavior::{CanvasView, Cursor, CursorIcon};
-use craft::pages::ui::PlacedPage;
-use craft::review::annotate::{marker_rect, pick_at};
-use craft::review::ui::AnnotateTool;
-use craft::review::{Annotation as Marked, AnnotationEdit, AnnotationId, AnnotationKind, HandleRule, Placement, ThreadId};
+use halopdf_behavior::kurbo::{Point, Rect, Vec2};
+use halopdf_behavior::{CanvasView, Cursor, CursorIcon};
+use halopdf_pages::ui::PlacedPage;
+use halopdf_review::annotate::{marker_rect, pick_at};
+use halopdf_review::ui::AnnotateTool;
+use halopdf_review::{Annotation as Marked, AnnotationEdit, AnnotationId, AnnotationKind, HandleRule, Placement, ThreadId};
 
 use super::geometry::{CARET_SIZE, frame, on_text, reshapable, resizable};
 use super::popups::has_popup;

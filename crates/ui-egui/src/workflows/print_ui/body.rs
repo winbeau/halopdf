@@ -7,9 +7,9 @@
 //!
 //! A choice of up to four options is a group of radio buttons, a longer one a pop-up menu.
 
-use craft::print::ui::{PrintSection, SectionPlace};
-use craft::theme::variant::Tone;
 use halopdf_engine::print::{self, Binding, BookletSubset, Content, Orientation, PageOrder, SizeMode, Subset, spool};
+use halopdf_system_print::ui::{PrintSection, SectionPlace};
+use halopdf_theme::variant::Tone;
 use halopdf_ui::buttons::Button;
 use halopdf_ui::contract::{Bind, Outcome as _, Politeness, Props as _, Remember as _, Show as _, ShowContainer as _, clicked};
 use halopdf_ui::display::Text;
@@ -329,8 +329,7 @@ fn paper_params(d: &PrintDraft, sizes: &[(f64, f64)], units: Unit) -> Vec<Param>
 /// What can be done with the paper: a size of one's own (`Custom…` and its form), Remove for such a paper, the driver's
 /// Page Setup and Match page at 100%.
 fn paper_actions(d: &PrintDraft, sizes: &[(f64, f64)], units: Unit) -> Vec<Param> {
-    let browser = d.printer.as_deref() == Some(crate::web_print::BROWSER_PRINTER);
-    let has_printer = d.printer.is_some() && !browser;
+    let has_printer = d.printer.is_some();
     let mut params = Vec::new();
     // Only the buttons that are relevant on this platform and for this document.
     let mut buttons = vec![("custom", lbl(tl!("Custom…")), true, Some(lbl(tl!("Add a paper size of your own to the list"))))];
@@ -591,13 +590,12 @@ fn layout_params(d: &PrintDraft) -> Vec<Param> {
 
 /// Two-sided printing and colour. A booklet decides two-sided itself.
 fn sides_params(d: &PrintDraft) -> Vec<Param> {
-    let browser = d.printer.as_deref() == Some(crate::web_print::BROWSER_PRINTER);
     let mut params = Vec::new();
     if d.handling == Handling::Booklet {
         params.push(aside("note.booklet_sides", tl!("A booklet chooses the sides itself: see Scale & Layout.")));
     } else {
         let sides = radios("duplex_ui", lbl(tl!("Two-sided")), named(&DUPLEX, duplex_name), id_of(&DUPLEX, d.duplex));
-        params.push(if browser { sides.disabled() } else { sides });
+        params.push(sides);
     }
     // Windows says which drivers can't print two-sided as they're asked; they keep their own setting.
     if d.printer_two_sided() == Some(false) {
@@ -609,7 +607,7 @@ fn sides_params(d: &PrintDraft) -> Vec<Param> {
     }
     let colours = [false, true].map(|grey| (colour_id(grey).to_owned(), lbl(colour_name(grey))));
     let colour = radios("color_mode", lbl(tl!("Colour")), colours.to_vec(), colour_id(d.grayscale)).options_in_row();
-    params.push(if browser { colour.disabled() } else { colour });
+    params.push(colour);
     params
 }
 

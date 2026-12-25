@@ -36,8 +36,8 @@ use std::os::unix::net::{UnixListener, UnixStream};
 #[cfg(windows)]
 use uds_windows::{UnixListener, UnixStream};
 
-use craft::host::Wake;
-use craft::platform::open::{FileIntake, IntakeSender};
+use halopdf_desktop::open::{FileIntake, IntakeSender};
+use halopdf_host::Wake;
 
 /// Longest request read: one line of JSON, far longer than any real list of paths.
 #[cfg_attr(not(any(windows, all(unix, not(target_os = "macos")))), allow(dead_code))]
@@ -372,7 +372,7 @@ fn receive(stream: &UnixStream, sender: &IntakeSender) -> std::io::Result<()> {
 mod tests {
     use super::*;
     #[cfg(any(windows, all(unix, not(target_os = "macos"))))]
-    use craft::platform::open::Intake;
+    use halopdf_desktop::open::Intake;
 
     #[test]
     fn a_request_names_the_paths_and_round_trips() {

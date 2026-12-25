@@ -16,16 +16,16 @@ use egui::{Color32, Pos2, Rect};
 use halopdf_engine::{Edit, LineEnding, Markup, NewAnnotation, NoteIcon, ReviewState, Rgb, Shape, Style};
 use halopdf_render::{Annotation, Annotations, DocInfo, PageInfo, PageText};
 
-use craft::review::{AnnotationKind, AnnotationTool};
+use halopdf_review::{AnnotationKind, AnnotationTool};
 
 use crate::QuickTool;
 use crate::canvas::{DocView, PageXform};
 #[cfg(test)]
 use crate::icons;
 #[cfg(test)]
-use craft::review::ui::annotate::{AnnotateCommand, AnnotateIcons};
-#[cfg(test)]
 use egui::{pos2, vec2};
+#[cfg(test)]
+use halopdf_review::ui::annotate::{AnnotateCommand, AnnotateIcons};
 
 mod bridge;
 pub(crate) mod colours;

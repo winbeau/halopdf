@@ -155,6 +155,16 @@ pub enum RedactError {
     Cos(#[from] halopdf_cos::CosError),
 }
 
+impl From<halopdf_content::Unsettled> for RedactError {
+    fn from(error: halopdf_content::Unsettled) -> Self {
+        match error {
+            halopdf_content::Unsettled::ReadLimit(error) => RedactError::past_allowance(error),
+            halopdf_content::Unsettled::Cos(error) => RedactError::Cos(error),
+            other => RedactError::Refused(other.to_string()),
+        }
+    }
+}
+
 /// What a `DecodeBudget` said when it refused: a filter's message as it stands, another error as
 /// it displays.
 fn budget_detail(error: halopdf_cos::CosError) -> String {
@@ -665,6 +675,7 @@ fn apply_steps(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos:
         if watch(done, steps) { Ok(()) } else { Err(RedactError::Stopped) }
     };
     step(0)?;
+    halopdf_content::settle(doc, None)?;
     let kept_before = globals::kept(doc)?;
     let mut report = Report { marks: chosen.len(), ..Report::default() };
     // `marks` visits pages in order. Keep slices of that order for appearance generation,
@@ -1109,7 +1120,7 @@ fn redact_page_content(
         type3::prune_type3_from_resources(doc, &mut budget, &mut res, &cleaned_data, Some(&page.dict))?;
         doc.update_dict(page.obj, |d| {
             d.set(b"Contents".to_vec(), Object::Array(new_list));
-            d.set(b"Resources".to_vec(), Object::Dict(res));
+            d.set(b"Resources".to_vec(), interp::left_with(res));
         })?;
         // Tags must not keep what the page no longer shows.
         let after = doc.get(page.obj).as_dict().cloned().unwrap_or_default();

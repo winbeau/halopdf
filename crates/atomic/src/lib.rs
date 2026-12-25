@@ -50,7 +50,6 @@
 //! - **Apple Network Shares (macOS)**: `sync_all` issues `F_FULLFSYNC`. Where SMB shares or
 //!   virtual filesystems reject this with `ENOTSUP` or `ENOTTY`, [`sync_file`] falls back to standard
 //!   `fsync`.
-//! - **Web / WASM**: On `wasm32`, returns standard unsupported `io::Error` rather than panicking.
 //! - **Failure Injection**: [`atomic_write_custom`] accepts an [`AtomicFs`] implementation so
 //!   callers and test suites can inject disk-full, lock-contention, or permission errors at each stage.
 #![warn(missing_docs)]
@@ -467,10 +466,7 @@ fn stage(
             })
             .and_then(|()| keep_attributes(&file, replaced.filter(|(_, m)| m.is_file())).map_err(|e| attributes_error(e, path)))
             .and_then(|()| fs.sync(&file).map_err(|e| write_error(e, path, dir, existed)));
-        #[allow(
-            clippy::drop_non_drop,
-            reason = "File has no drop glue on wasm32-unknown-unknown; on other targets the drop closes it before the next step"
-        )]
+        #[allow(clippy::drop_non_drop, reason = "the drop closes it before the next step")]
         drop(file);
         if written.is_err() {
             let _ = fs.remove(&tmp);
@@ -708,10 +704,7 @@ fn copy_new(fs: &dyn AtomicFs, tmp: &Path, target: &Path, permissions: NewFilePe
         }
         fs.sync(&to)
     });
-    #[allow(
-        clippy::drop_non_drop,
-        reason = "File has no drop glue on wasm32-unknown-unknown; on other targets the drop closes it before the next step"
-    )]
+    #[allow(clippy::drop_non_drop, reason = "the drop closes it before the next step")]
     drop(to);
     if copied.is_err() {
         let _ = fs.remove(target);
@@ -745,14 +738,11 @@ fn is_transient_lock(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn sleep_ms(ms: u64) {
     if ms > 0 {
         std::thread::sleep(std::time::Duration::from_millis(ms));
     }
 }
-#[cfg(target_arch = "wasm32")]
-fn sleep_ms(_ms: u64) {}
 
 /// Symbolic links followed before giving up (a loop, or an absurd chain).
 const MAX_LINKS: usize = 40;
@@ -788,10 +778,7 @@ pub fn temp_name(file: &str) -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let stem = temp_stem(file);
-    #[cfg(not(target_arch = "wasm32"))]
     let pid = std::process::id();
-    #[cfg(target_arch = "wasm32")]
-    let pid = 0;
     format!(".{stem}.{pid}-{n}.craft_tmp")
 }
 

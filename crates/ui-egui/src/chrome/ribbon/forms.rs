@@ -1,6 +1,6 @@
 //! The Forms & Sign tab: making a form, filling one in, and signing.
 
-use craft::ui::contract::Outbox;
+use halopdf_ui::contract::Outbox;
 
 use super::items::{Item, act, choice, large, named, small};
 use super::{Groups, RibbonAction, airy_group};

@@ -3,19 +3,19 @@
 //! edit, a drawn rectangle, a page to move the camera quadrilateral to) is read from it after the run
 //! ([`PageTool::finish`]) and applied to the session ([`ToolFinish::apply`]).
 
-use craft::behavior::press::PressState;
-use craft::behavior::{CancelReason, Cursor, PointerButton};
-use craft::host::{Host, Wake};
-use craft::keymap::Mods;
-use craft::pages::ui::{PageTextSource as _, PageTexts, PlacedPage, TextSelectState};
-use craft::review::SavedSignature;
-use craft::ui::canvas::{
+use egui::Pos2;
+use halopdf_behavior::press::PressState;
+use halopdf_behavior::{CancelReason, Cursor, PointerButton};
+use halopdf_engine::{Document, Edit, FormField};
+use halopdf_host::{Host, Wake};
+use halopdf_keymap::Mods;
+use halopdf_pages::ui::{PageTextSource as _, PageTexts, PlacedPage, TextSelectState};
+use halopdf_render::DocInfo;
+use halopdf_review::SavedSignature;
+use halopdf_ui::canvas::{
     CanvasTool, HandTool, NavigationOptions, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer, ToolRegion, ZoomTool,
 };
-use craft::ui::primitives::Draw;
-use egui::Pos2;
-use halopdf_engine::{Document, Edit, FormField};
-use halopdf_render::DocInfo;
+use halopdf_ui::primitives::Draw;
 
 use super::crop::{CropResult, CropTool};
 use super::page_parts::{Owner, PagePress};
@@ -75,7 +75,7 @@ pub(crate) struct PageToolCx<'a> {
     /// The page body's rect this pass, filled from the body each run as `pages` is.
     pub(crate) viewport: egui::Rect,
     /// The canvas view the pages are shown in this pass, filled from the body each run as `pages` is.
-    pub(crate) view: craft::behavior::CanvasView,
+    pub(crate) view: halopdf_behavior::CanvasView,
     /// The page shown.
     pub(crate) current: usize,
     /// A pointer button is down this pass, filled from the body each run as `pages` is: a key waits for it to come
@@ -265,7 +265,7 @@ fn caret_snap(
     cx: &PageToolCx<'_>,
     texts: &std::collections::HashMap<usize, std::sync::Arc<halopdf_render::PageText>>,
     page: usize,
-) -> Option<impl Fn(craft::behavior::kurbo::Point) -> Option<(craft::behavior::kurbo::Point, f64)> + Send + 'static> {
+) -> Option<impl Fn(halopdf_behavior::kurbo::Point) -> Option<(halopdf_behavior::kurbo::Point, f64)> + Send + 'static> {
     if tool != QuickTool::Comment(comments::CommentTool::Caret) || !cx.rotation.is_multiple_of(360) {
         return None;
     }
@@ -273,9 +273,9 @@ fn caret_snap(
         return None;
     }
     let text = texts.get(&page)?.clone();
-    Some(move |at: craft::behavior::kurbo::Point| {
+    Some(move |at: halopdf_behavior::kurbo::Point| {
         let ([x, y], side) = comments::caret_snap(&text, at.x as f32, at.y as f32)?;
-        Some((craft::behavior::kurbo::Point::new(f64::from(x), f64::from(y)), f64::from(side)))
+        Some((halopdf_behavior::kurbo::Point::new(f64::from(x), f64::from(y)), f64::from(side)))
     })
 }
 
@@ -608,7 +608,7 @@ pub(crate) fn edit_text_press(
     }
     match press.owner {
         Owner::Objects { index } => {
-            if let craft::behavior::PressPhase::Release { start, pos, click: true, .. } = press.phase
+            if let halopdf_behavior::PressPhase::Release { start, pos, click: true, .. } = press.phase
                 && start.clicks >= 2
                 && start.origin.distance(pos) <= 3.0
                 && let Some(target) = session.objects.target_at(index)

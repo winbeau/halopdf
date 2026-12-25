@@ -4,7 +4,10 @@
 use std::sync::Arc;
 
 use halopdf_engine::sign::{DigitalId, SignError, TimestampAuthority, dss::Evidence};
-use halopdf_engine::{CombineSource, DamagedPage, DocId, Edit, EditError, FieldConflicts, Protection, Session, SignOptions, SplitBy, optimize};
+use halopdf_engine::{
+    CombineSource, DamagedPage, DocId, Edit, EditError, FieldConflicts, NewAnnotation, PageDamage, Protection, Session, Shape, SignOptions, SplitBy,
+    Style, optimize,
+};
 
 use crate::page_damage::{Written, damaged, found_in, untidy};
 use crate::support::pdf;
@@ -73,6 +76,29 @@ fn refusal<T>(result: Result<T, EditError>) -> String {
 
 fn title() -> Edit {
     Edit::SetInfo { key: "Title".into(), value: "T".into() }
+}
+
+/// What is left of the cut list is shown, and none of what the next object holds. That does not pass for the page's content: the
+/// user is told, and nothing takes the page for whole. (The tests below are about the ways to save it.)
+#[test]
+fn a_page_shows_what_can_be_read_of_a_list_cut_short_and_is_not_saved_redacted() {
+    for (contents, damage, shown) in [(SHAPES[0], PageDamage::Whole, "SECOND"), (SHAPES[1], PageDamage::Partial, "FIRST")] {
+        let damaged = file(contents, CUT);
+        assert_eq!(pdf::text(&damaged, 1).split_whitespace().collect::<Vec<_>>().join(" "), shown, "{contents}");
+        assert!(pdf::render(&damaged, 1, 1.0) == pdf::render(&file(contents, SOUND), 1, 1.0), "{contents}: as with the list whole");
+        assert_eq!(found_in(&damaged, None), [DamagedPage { page: 1, damage }], "{contents}");
+
+        let (mut s, id) = open(&damaged);
+        let quads = vec![[0.0, 300.0, 200.0, 300.0, 0.0, 0.0, 200.0, 0.0]];
+        let shape = Shape::Redact { quads, overlay: String::new(), look: Default::default() };
+        let mark = NewAnnotation { page: 1, style: Style::default_for(&shape), shape, contents: String::new(), author: "Reviewer".into() };
+        s.apply(id, Edit::AddAnnotation(mark)).unwrap();
+        s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+        // What was shown can't be taken out of the file, so no file is written that is said to be redacted.
+        for refused in [refusal(s.save_bytes(id)), refusal(s.save_full_bytes(id)), refusal(s.extract(id, &[1]))] {
+            assert_eq!(refused, format!("Page 2 {REWRITES}"), "{contents}");
+        }
+    }
 }
 
 #[test]

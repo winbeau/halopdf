@@ -1,7 +1,7 @@
 //! Supply the real Windows desktop coordinates and work areas for menus and modal dialogs.
 
-use craft::behavior::{Monitor, MonitorKey};
-use craft::window::system::{SystemWindows, WindowSystem};
+use halopdf_behavior::{Monitor, MonitorKey};
+use halopdf_window::system::{SystemWindows, WindowSystem};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 use winit::window::Window;

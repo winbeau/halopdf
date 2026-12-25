@@ -4,11 +4,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use craft::host::{ManualJobs, Picked, ScriptedFiles};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::Session;
+use halopdf_host::{ManualJobs, Picked, ScriptedFiles};
 use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support;

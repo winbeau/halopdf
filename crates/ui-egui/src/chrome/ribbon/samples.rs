@@ -2,12 +2,12 @@
 //! under More. The samples stand on the gallery's own surface, light or dark, so each paints in colours that read there
 //! ([`on_card`]).
 
-use craft::menu::ribbon::{Gallery, GalleryFace, GalleryItem, GalleryMore};
-use craft::theme::{Rgba, contrast_ratio};
-use craft::ui::contract::Show as _;
-use craft::ui::list::{ThumbAspect, ThumbSize};
-use craft::ui::primitives::ContentPainterCx;
 use egui::{Color32, Rect, Ui};
+use halopdf_menu::ribbon::{Gallery, GalleryFace, GalleryItem, GalleryMore};
+use halopdf_theme::{Rgba, contrast_ratio};
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::list::{ThumbAspect, ThumbSize};
+use halopdf_ui::primitives::ContentPainterCx;
 
 /// How much a sample's colour stands out from the card it is on at the least.
 const LEAST_CONTRAST: f64 = 3.0;

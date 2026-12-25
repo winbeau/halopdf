@@ -339,7 +339,6 @@ pub(crate) mod binding_tests {
         address
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[trial]
     fn worker_repaints_leave_the_ui_threads_pass_state_owned_by_its_pass() {
         use crate::runtime::egui::repaint;

@@ -1,10 +1,10 @@
 use super::{HaloPdfApp, QuickTool};
-use craft::host::target::Backend;
-use craft::ui::runtime::windows::WindowHost;
-use craft::ui::shell::ScreenMode;
-use craft::window::Prefix;
-use craft::window::policy::{self, TitleBarPref};
 use halopdf_engine::DocId;
+use halopdf_host::target::Backend;
+use halopdf_ui::runtime::windows::WindowHost;
+use halopdf_ui::shell::ScreenMode;
+use halopdf_window::Prefix;
+use halopdf_window::policy::{self, TitleBarPref};
 
 impl HaloPdfApp {
     /// Follow Use system title bar at once: the window gets the frame the policy decides for `pref`
@@ -16,23 +16,12 @@ impl HaloPdfApp {
     }
 
     /// Whether Use system title bar changes anything here: the policy gives the desktop the window
-    /// was framed for another frame for each setting. It doesn't on the web, on a tiling
+    /// was framed for another frame for each setting. It doesn't on a tiling
     /// compositor, or where `HALOPDF_TITLEBAR` decides; nor before the window's frame is known.
     pub(crate) fn system_title_bar_available(&self, ctx: &egui::Context) -> bool {
         let Some(desktop) = WindowHost::of(ctx).desktop() else { return false };
         let env = std::env::var(Prefix::new("HALOPDF").var_name()).or_else(|_| std::env::var(Prefix::default().var_name())).ok();
-        let frame = |pref| {
-            policy::decide(
-                policy::Os::current(),
-                policy::Runtime::current(),
-                Backend::from_env(),
-                &desktop,
-                policy::WindowKind::Main,
-                pref,
-                env.as_deref(),
-            )
-            .frame
-        };
+        let frame = |pref| policy::decide(policy::Os::current(), Backend::from_env(), &desktop, policy::WindowKind::Main, pref, env.as_deref()).frame;
         frame(TitleBarPref::Integrated) != frame(TitleBarPref::System)
     }
 

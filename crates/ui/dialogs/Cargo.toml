@@ -56,6 +56,8 @@ ui = ["dep:halopdf-behavior", "dep:halopdf-browse", "dep:halopdf-ui", "dep:egui"
 screen-testing = ["ui", "halopdf-ui/testing"]
 
 [dev-dependencies]
+# The tests run with the stories: `cargo test` turns the suite on by itself.
+halopdf-dialogs = { path = ".", features = ["suite"] }
 halopdf-ui = { workspace = true, features = ["suite"] }
 
 [lints]

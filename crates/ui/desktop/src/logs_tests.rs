@@ -6,7 +6,6 @@ use super::*;
 
 const NAMES: LogNames = LogNames::new("photocraft");
 
-#[cfg(not(target_arch = "wasm32"))]
 fn temp_dir(tag: &str) -> PathBuf {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static N: AtomicUsize = AtomicUsize::new(0);
@@ -15,7 +14,6 @@ fn temp_dir(tag: &str) -> PathBuf {
     d
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).expect("read log")
 }
@@ -66,7 +64,7 @@ fn filter_directives_follow_env_logger_and_hostile_specs_never_panic() {
 #[test]
 fn timestamps_are_utc_with_milliseconds() {
     use std::time::Duration;
-    use web_time::UNIX_EPOCH;
+    use std::time::UNIX_EPOCH;
     assert_eq!(timestamp(UNIX_EPOCH), "1970-01-01T00:00:00.000Z");
     assert_eq!(timestamp(UNIX_EPOCH + Duration::from_millis(1_791_446_357_728)), "2026-10-08T07:59:17.728Z");
     assert_eq!(timestamp(UNIX_EPOCH + Duration::from_secs(1_709_164_800)), "2024-02-29T00:00:00.000Z");
@@ -174,7 +172,6 @@ fn records_from_many_threads_are_whole_lines() {
 }
 
 // Each start shifts app.log to app.1.log and app.2.log; while another instance holds the owner lock, a start writes app-<pid>.log and leaves the chain alone.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn rotation_keeps_previous_logs_and_a_running_instance_log() {
     let dir = temp_dir("rotate");
@@ -251,7 +248,7 @@ fn filter_directives_pick_the_most_specific_match_and_hostile_specs_fall_back() 
 #[test]
 fn timestamps_are_utc_with_milliseconds_across_leap_days() {
     use std::time::Duration;
-    let at = |millis: u64| timestamp(web_time::UNIX_EPOCH + Duration::from_millis(millis));
+    let at = |millis: u64| timestamp(std::time::UNIX_EPOCH + Duration::from_millis(millis));
     // 2024-02-29T00:00:00Z is 1_709_164_800 s after the epoch.
     assert_eq!(at(1_709_164_800_250), "2024-02-29T00:00:00.250Z");
     assert_eq!(at(1_709_251_199_999), "2024-02-29T23:59:59.999Z");
@@ -262,7 +259,7 @@ fn timestamps_are_utc_with_milliseconds_across_leap_days() {
     assert_eq!(at(4_107_542_400_000), "2100-03-01T00:00:00.000Z", "2100 has no 29 February");
     assert_eq!(at(0), "1970-01-01T00:00:00.000Z");
     assert_eq!(at(1), "1970-01-01T00:00:00.001Z");
-    let before = web_time::UNIX_EPOCH.checked_sub(Duration::from_secs(5)).unwrap();
+    let before = std::time::UNIX_EPOCH.checked_sub(Duration::from_secs(5)).unwrap();
     assert_eq!(timestamp(before), "1970-01-01T00:00:00.000Z", "a clock before the epoch reads as the epoch");
 }
 

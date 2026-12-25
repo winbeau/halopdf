@@ -4,18 +4,18 @@
 
 use std::hash::{Hash, Hasher};
 
-use craft::behavior::{IconId, Selection};
-use craft::i18n::matcher::Matcher;
-use craft::keymap::CommandRef;
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::focus::FocusRequest;
-use craft::ui::sections::{HeaderCommand, Panel};
-use craft::ui::style::DataColor;
-use craft::ui::text::TextField;
-use craft::ui::tile_grid::{BadgeKind, BadgeSlot, Tile, TileBadge, TileGrid, TileGroup};
 use egui::Color32;
+use halopdf_behavior::{IconId, Selection};
 use halopdf_engine::catalog::{self, Availability, TOOL_CATEGORIES, ToolGroup};
+use halopdf_i18n::matcher::Matcher;
+use halopdf_keymap::CommandRef;
+use halopdf_ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::focus::FocusRequest;
+use halopdf_ui::sections::{HeaderCommand, Panel};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::text::TextField;
+use halopdf_ui::tile_grid::{BadgeKind, BadgeSlot, Tile, TileBadge, TileGrid, TileGroup};
 
 use super::tools::Rows;
 use crate::HaloPdfApp;
@@ -72,7 +72,7 @@ fn tile(g: &'static ToolGroup, items: &[&'static str]) -> Tile<'static> {
     }
     match g.badge {
         Some(b) => {
-            tile.badge(TileBadge::new(BadgeSlot::EndTop, BadgeKind::Text(tl!(b).to_owned().into()), craft::theme::variant::Tone::Accent, None))
+            tile.badge(TileBadge::new(BadgeSlot::EndTop, BadgeKind::Text(tl!(b).to_owned().into()), halopdf_theme::variant::Tone::Accent, None))
         }
         None => tile,
     }
@@ -92,7 +92,7 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
                 .request_focus(FocusRequest::WhenNone)
                 .show(ui);
             let query = app.all_tools_query.trim().to_owned();
-            let matcher = Matcher::new(&craft::i18n::Folder::new(crate::i18n::current().code()), &query);
+            let matcher = Matcher::new(&halopdf_i18n::Folder::new(crate::i18n::current().code()), &query);
 
             let mut shown: Vec<(&'static ToolGroup, Vec<&'static str>)> = Vec::new();
             let mut spans = Vec::new();
@@ -143,7 +143,7 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::i18n::Folder;
+    use halopdf_i18n::Folder;
 
     fn group(id: &str) -> &'static ToolGroup {
         catalog::group(id).expect("catalogue group")

@@ -24,17 +24,17 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use craft::host::{FileError, Files, PickId, PickKind, PickRequest, Picked, WriteIntent};
-use craft::host::{Host, Wake};
-use craft::platform::clipboard::{Clipboard, MemoryClipboard};
-use craft::platform::open::FileIntake;
-use craft::platform::watch::FileWatch;
 use egui::accesskit::Role;
 use egui::{Modifiers, PointerButton, Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_desktop::clipboard::{Clipboard, MemoryClipboard};
+use halopdf_desktop::open::FileIntake;
+use halopdf_desktop::watch::FileWatch;
 use halopdf_engine::office::{OfficeProblem, Program, Step};
 use halopdf_engine::print::spool::Printer;
+use halopdf_host::{FileError, Files, PickId, PickKind, PickRequest, Picked};
+use halopdf_host::{Host, Wake};
 use halopdf_ui_egui::i18n::Lang;
 use halopdf_ui_egui::{APP_INFO, AppServices, HaloPdfApp};
 
@@ -103,8 +103,8 @@ impl Files for WalkFiles {
         std::fs::read(path).map_err(FileError::from)
     }
 
-    fn write(&self, path: &Path, bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
-        std::fs::write(path, bytes).map(|()| false).map_err(FileError::from)
+    fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), FileError> {
+        std::fs::write(path, bytes).map_err(FileError::from)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -117,14 +117,6 @@ impl Files for WalkFiles {
 
     fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
         self.ask(&request, Some(bytes))
-    }
-
-    fn can_pick(&self) -> bool {
-        true
-    }
-
-    fn browser_saves(&self) -> bool {
-        false
     }
 }
 
@@ -485,8 +477,8 @@ fn main() -> Result<(), String> {
     let files = Arc::new(WalkFiles { folder: PathBuf::from(folder), ..Default::default() });
     let panels = files.clone();
     let mut h: App = Harness::builder().with_size(size).with_pixels_per_point(scale).allow_missing_glyphs().build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs");
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs");
         let services = AppServices::new(
             Wake::none(),
             Clipboard::new(MemoryClipboard::default()),
@@ -522,7 +514,7 @@ fn main() -> Result<(), String> {
         });
         app
     });
-    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
+    halopdf_ui::testing::windows::set_os(&h.ctx, halopdf_host::target::Os::Mac);
     h.input_mut().max_texture_side = Some(8192);
     settle(&mut h);
     let mut walk = Walk { folder: PathBuf::from(folder), files, count: Count::default(), pointer: Pos2::ZERO };

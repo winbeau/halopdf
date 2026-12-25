@@ -282,7 +282,7 @@ fn always_default_view_wins_over_a_remembered_view() {
     assert!(app.restore_last_view);
     app.open_bytes(&egui::Context::default(), "x.pdf", Some(path), fixture("/PageLayout /SinglePage")).unwrap();
     let v = &app.views[0];
-    assert_eq!((v.fit(), v.view.display, v.view.continuous, v.current()), (Fit::Width, craft::pages::PageDisplay::Single, true, 1));
+    assert_eq!((v.fit(), v.view.display, v.view.continuous, v.current()), (Fit::Width, halopdf_pages::PageDisplay::Single, true, 1));
 }
 
 /// The last `InnerSize` and `OuterPosition` asked for over `frames` frames.

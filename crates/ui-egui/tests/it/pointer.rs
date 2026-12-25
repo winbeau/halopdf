@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use craft::host::{AppInfo, Host, Wake};
-use craft::platform::clipboard::EventClipboard;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_desktop::clipboard::EventClipboard;
 use halopdf_engine::StampKind;
+use halopdf_host::{AppInfo, Host, Wake};
 use halopdf_ui_egui::comments::CommentTool;
 use halopdf_ui_egui::fill_sign::FillTool;
 use halopdf_ui_egui::{AppServices, HaloPdfApp, QuickTool};
@@ -167,10 +167,10 @@ fn highlighted_checkbox_pdf() -> Vec<u8> {
 /// paste arrives in the pass that reads it, so its pass clock never needs to move) whose copies go
 /// nowhere, a recovery folder of the test process's own, and no update source.
 fn services() -> AppServices {
-    let clipboard = craft::platform::clipboard::Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0)));
+    let clipboard = halopdf_desktop::clipboard::Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0)));
     let recovery = std::env::temp_dir().join(format!("halopdf-pointer-{}", std::process::id()));
-    let (intake, _sender) = craft::platform::open::FileIntake::new(Wake::none());
-    let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+    let (intake, _sender) = halopdf_desktop::open::FileIntake::new(Wake::none());
+    let watch = halopdf_desktop::watch::FileWatch::new(Wake::none()).inline();
     AppServices::new(Wake::none(), clipboard, Some(recovery), intake, watch)
 }
 
@@ -1342,7 +1342,7 @@ fn a_long_press_on_a_comment_selects_it_for_its_menu() {
 fn the_kept_ribbon_follows_the_first_touch() {
     let mut h = open(two_pages_pdf(), "100", false);
     // Runs the row where it would be kept, and compares the two.
-    craft::ui::testing::audit_replays(&h.ctx, true);
+    halopdf_ui::testing::audit_replays(&h.ctx, true);
     let pos = h.state().views[0].page_screen_rect(0).expect("page 1 on screen").center();
     for phase in [egui::TouchPhase::Start, egui::TouchPhase::End] {
         one_frame(&mut h, [egui::Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(1), phase, pos, force: None }]);

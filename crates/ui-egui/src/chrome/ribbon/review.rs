@@ -1,6 +1,6 @@
 //! The Review tab: comments and marks on the text, comparing, redacting, protecting, and checking the document.
 
-use craft::ui::contract::Outbox;
+use halopdf_ui::contract::Outbox;
 
 use super::items::{Item, choice, large, named, small};
 use super::{Groups, RibbonAction, RibbonState, airy_group};

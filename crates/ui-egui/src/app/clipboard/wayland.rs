@@ -1,6 +1,6 @@
 //! The focused Wayland seat owns regular Copy and Paste. Access to the compositor's
 //! separate data-control protocol (used for richer offers) is optional in a sandbox.
-use craft::platform::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, EventClipboard, Flavor, RGBA8, SystemClipboard, TEXT};
+use halopdf_desktop::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, EventClipboard, Flavor, RGBA8, SystemClipboard, TEXT};
 use std::path::PathBuf;
 
 struct WaylandClipboard {

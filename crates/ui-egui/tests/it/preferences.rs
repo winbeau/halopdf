@@ -2,8 +2,8 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-// PLAN: assumed public `halopdf_ui_egui::{Mode, units::Unit}` and `craft::theme::selection::MotionChoice` for tests
-use craft::theme::selection::MotionChoice;
+// PLAN: assumed public `halopdf_ui_egui::{Mode, units::Unit}` and `halopdf_theme::selection::MotionChoice` for tests
+use halopdf_theme::selection::MotionChoice;
 use halopdf_ui_egui::units::Unit;
 use halopdf_ui_egui::{HaloPdfApp, Mode, side_panels};
 
@@ -105,7 +105,7 @@ fn cases() -> Vec<Case> {
             },
             applied: |a| {
                 let v = &a.views[0].view;
-                v.display == craft::pages::PageDisplay::TwoUp && v.continuous != crate::support::apps::new_app().views.first().is_none_or(|_| true)
+                v.display == halopdf_pages::PageDisplay::TwoUp && v.continuous != crate::support::apps::new_app().views.first().is_none_or(|_| true)
             },
         },
         Case {

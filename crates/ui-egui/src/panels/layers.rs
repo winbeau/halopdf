@@ -2,13 +2,13 @@
 //! menu's rows.
 // PLAN: assumed `super::right::PanelResult` (pdf-chrome-w13).
 
-use craft::behavior::{ColumnKey, ColumnWidth, DisplayOrder, IconId, ItemSource, SelectionChange};
-use craft::keymap::CommandRef;
-use craft::ui::contract::{CollectionEvent, ColumnSpec, SelectMode, ShowCollection as _};
-use craft::ui::list::{List, ListRow, RowInk, ToggleCell};
-use craft::ui::menu::PanelRow;
-use craft::ui::runtime::env::Label;
+use halopdf_behavior::{ColumnKey, ColumnWidth, DisplayOrder, IconId, ItemSource, SelectionChange};
+use halopdf_keymap::CommandRef;
 use halopdf_render::{DocInfo, LayerItem};
+use halopdf_ui::contract::{CollectionEvent, ColumnSpec, SelectMode, ShowCollection as _};
+use halopdf_ui::list::{List, ListRow, RowInk, ToggleCell};
+use halopdf_ui::menu::PanelRow;
+use halopdf_ui::runtime::env::Label;
 
 use super::empty_state;
 use super::right::PanelResult;
@@ -83,7 +83,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
     }
     let order = Order(info);
     let columns = vec![
-        ColumnSpec::toggle(EYE, Label::Empty, craft::ui::contract::ToggleColumn::sweepable()).icon(IconId::new("eye")),
+        ColumnSpec::toggle(EYE, Label::Empty, halopdf_ui::contract::ToggleColumn::sweepable()).icon(IconId::new("eye")),
         ColumnSpec::new(NAME, Label::Empty, ColumnWidth::fill(1.0)),
     ];
     let out = List::<usize>::new(tl!("Layers").to_string()).header(false).tree(true).select(SelectMode::Single).columns(columns).show_items(

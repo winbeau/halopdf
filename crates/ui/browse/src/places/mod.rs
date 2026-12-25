@@ -9,7 +9,6 @@ pub(crate) mod tests;
 use std::path::Path;
 
 pub use cache::{Entries, FolderCache, Listing};
-#[cfg(not(target_arch = "wasm32"))]
 pub use directories::SystemDirectories;
 pub use directories::{Directories, Entry, FakeDirectories, Folder, FolderEntries, StandardFolder, Volume};
 

@@ -1,14 +1,14 @@
 //! The quick access buttons at the start of the title bar: Home, then the commands the user keeps there, then the menu
 //! that chooses them. Undo has a list of the steps it can take back beside it.
 
-use craft::behavior::IconId;
-use craft::ui::buttons::{ControlPlace, GroupLevel, IconButton, SplitButton, SplitMenu};
-use craft::ui::contract::overlay::Trigger;
-use craft::ui::contract::{BodyCx, PopupKind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::runtime::env::{Overrides, with_env};
 use egui::{Response, Ui};
+use halopdf_behavior::IconId;
 use halopdf_engine::commands::{self, Needs};
+use halopdf_ui::buttons::{ControlPlace, GroupLevel, IconButton, SplitButton, SplitMenu};
+use halopdf_ui::contract::overlay::Trigger;
+use halopdf_ui::contract::{BodyCx, PopupKind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::runtime::env::{Overrides, with_env};
 
 use crate::HaloPdfApp;
 

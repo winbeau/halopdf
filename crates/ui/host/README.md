@@ -1,12 +1,12 @@
 # halopdf-host
 
-The services every Craft library feature reads from the app: who the app is (`AppInfo`), the
+The services every component reads from the app: who the app is (`AppInfo`), the
 catalogs and current language, settings sections, command words and background jobs. The app builds
 one `Host` at startup and installs it on the egui context; features read it with `Host::of(ui)` and
 never take services as parameters.
 
 ```ignore
-let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "photocraft", name: "PhotoCraft", version: "1.0" })
+let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "1.0" })
     .i18n(i18n)
     .settings(settings)
     .build();
@@ -19,7 +19,7 @@ Every service has a default, so a test writes `Host::builder(app).install(ctx)`:
 | --- | --- | --- |
 | Settings sections | `SectionStore` | `MemorySections` |
 | Command words | `Commands` | `NoCommands` (English labels) |
-| Background work | `Jobs` | `ThreadJobs`; `InlineJobs` on wasm32 |
+| Background work | `Jobs` | `ThreadJobs` |
 | Catalogs | `halopdf_i18n::I18n` | none (English) |
 
 `queue::JobQueue` runs prioritised background work with one job per key on the host's `Jobs`.

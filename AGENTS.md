@@ -34,7 +34,6 @@ source for current work; read its `README.md` and `01-rules.md` before changing 
 - `crates/ui/`: the interface components `ui-egui` is built from (windows, menus, dialogs, panels, controls, themes).
   `UI_PARTS` in `xtask/src/layers.rs` says which may use which. Their tests are `#[trial]` functions run by
   `ui-contract`'s own runner, not `#[test]`: check that a new one shows up in the output.
-- `vendor/`: only the test pictures of `jpeg` and `cms`, and where the code came from. Do not add to it.
 
 ## Checks
 

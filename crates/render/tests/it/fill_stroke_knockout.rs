@@ -18,6 +18,7 @@ fn pdf_with_content(content: &str) -> Vec<u8> {
             /ExtGState << \
               /GS50 << /Type /ExtGState /ca 0.5 /CA 0.5 >> \
               /GSStroke50 << /Type /ExtGState /ca 1.0 /CA 0.5 >> \
+              /GSStroke0 << /Type /ExtGState /ca 1.0 /CA 0 >> \
               /GSMul << /Type /ExtGState /BM /Multiply /ca 1.0 /CA 1.0 >> \
               /GSMask << /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> \
             >> \
@@ -135,7 +136,6 @@ fn fill_stroke_path_applies_blend_mode_and_soft_mask_once() {
 }
 
 #[test]
-#[ignore = "craft-libs uses two-pass TextPass instead of knockout text rendering for 2/6 Tr"]
 fn text_rendering_modes_2_and_6_knock_out_fill_under_stroke() {
     for mode in [2, 6] {
         let page = Page::render(&format!("q /GS50 gs 1 0 0 rg 0 0 1 RG 12 w BT /F1 120 Tf 30 50 Td {mode} Tr (I) Tj ET Q"));
@@ -164,4 +164,23 @@ fn text_rendering_modes_2_and_6_knock_out_fill_under_stroke() {
     );
     // Outside the glyph (10, 10), the green rectangle is clipped away.
     clipped.assert_close(10, 10, [255, 255, 255], "outside 6 Tr glyph clip");
+}
+
+/// An outline that can't be seen takes nothing off the letters: `CA 0` text in `2 Tr` looks like text in `0 Tr`.
+#[test]
+fn an_unseen_outline_leaves_the_letters_whole() {
+    let show = |mode: u8| Page::render(&format!("q /GSStroke0 gs 1 0 0 rg 0 0 1 RG 12 w BT /F1 120 Tf 30 50 Td {mode} Tr (I) Tj ET Q"));
+    let (filled, both) = (show(0), show(2));
+    assert!(filled.0.as_chunks::<4>().0.iter().any(|p| p[..3] == [255, 0, 0]), "the letter is red");
+    assert!(filled.0 == both.0, "2 Tr with an outline that can't be seen is the letter as filled");
+}
+
+/// Letters of one run that touch keep their fills, and the outline of each knocks out the fill of the other.
+#[test]
+fn a_run_of_letters_is_one_group() {
+    let page = Page::render("q /GS50 gs 1 0 0 rg 0 0 1 RG 4 w BT /F1 90 Tf -30 Tc 10 60 Td 2 Tr (HOH) Tj ET Q");
+    for (at, &[r, g, b, _]) in page.0.as_chunks::<4>().0.iter().enumerate() {
+        // Two outlines that cross replace each other as well, so nothing is painted twice.
+        assert!(g >= 126, "pixel ({}, {}) is [{r}, {g}, {b}]", at % 200, 199 - at / 200);
+    }
 }

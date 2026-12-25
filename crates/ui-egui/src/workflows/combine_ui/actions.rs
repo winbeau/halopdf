@@ -3,7 +3,7 @@ use super::files::{CombineKey, Preview, RowAction};
 use super::parts::{moved_pages, removed_pages};
 use super::view::expandable;
 use crate::HaloPdfApp;
-use craft::behavior::selection::Selection;
+use halopdf_behavior::selection::Selection;
 
 impl HaloPdfApp {
     pub(crate) fn combine_apply(&mut self, action: RowAction) {

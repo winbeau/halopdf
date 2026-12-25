@@ -37,7 +37,7 @@ impl Scan {
             if budget.remaining() == 0 {
                 s.incomplete.insert(p);
             }
-            let mut w = Walk { doc, scan: &mut s, page: p, forms: HashSet::new(), budget };
+            let mut w = Walk { doc, scan: &mut s, page: p, resources: &res, forms: HashSet::new(), budget };
             w.content(&data, &res, false, 0);
         }
         s
@@ -48,6 +48,8 @@ struct Walk<'a> {
     doc: &'a Document,
     scan: &'a mut Scan,
     page: usize,
+    /// The page's.
+    resources: &'a Dict,
     forms: HashSet<ObjRef>,
     /// Decoded bytes and form entries left for this page.
     budget: DecodeBudget,
@@ -125,6 +127,7 @@ impl Walk<'_> {
                                 .get(b"Resources")
                                 .map(|o| self.doc.resolve(o))
                                 .and_then(|o| o.as_dict().cloned())
+                                .or_else(|| halopdf_model::resources::lent(self.doc, res, self.resources))
                                 .unwrap_or_else(|| res.clone());
                             self.content(&data, &inner, inside, depth + 1);
                             self.forms.remove(&r);

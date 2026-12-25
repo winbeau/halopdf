@@ -7,11 +7,11 @@
 //! keys, the recent files and the open documents. Each is a command of the app's catalog
 //! (`commands::catalog`), fired once per click, whichever bar it came from.
 
-use craft::keymap::{Key, Mods};
-use craft::menu::{Chord, CommandRef, Document, Gate, Item, ItemRole, ItemState, Layout, LayoutOptions, Menu, MenuBar, MenuRole, Node, Target};
-use craft::ui::runtime::commands::{FireSource, fire, resolve};
 use halopdf_engine::catalog::{Availability, TOOL_GROUPS};
 use halopdf_engine::commands::{self, Shortcut};
+use halopdf_keymap::{Key, Mods};
+use halopdf_menu::{Chord, CommandRef, Document, Gate, Item, ItemRole, ItemState, Layout, LayoutOptions, Menu, MenuBar, MenuRole, Node, Target};
+use halopdf_ui::runtime::commands::{FireSource, fire, resolve};
 
 use crate::{HaloPdfApp, RightPanel};
 
@@ -311,7 +311,7 @@ pub(crate) fn layout_options() -> LayoutOptions<'static> {
 
 /// The platform the window's shell runs on, for menus drawn in the window.
 pub(crate) fn shell_target(ctx: &egui::Context) -> Target {
-    Target::of_shell(&craft::ui::runtime::windows::WindowHost::of(ctx).shell())
+    Target::of_shell(&halopdf_ui::runtime::windows::WindowHost::of(ctx).shell())
 }
 
 /// Whether a dialog, a prompt or the command palette holds the window: the gate over the menu bar's
@@ -325,7 +325,7 @@ pub(crate) fn gated(app: &HaloPdfApp) -> bool {
 /// menu's gate. A text field only, as production's `text_edit_focused`: egui's keyboard focus alone is
 /// also on an open menu's rows or a button, which would hand Edit ▸ Copy and Paste to them.
 pub(crate) fn text_editing(ctx: &egui::Context) -> bool {
-    craft::ui::runtime::windows::WindowHost::of(ctx).typing()
+    halopdf_ui::runtime::windows::WindowHost::of(ctx).typing()
 }
 
 impl HaloPdfApp {
@@ -424,7 +424,7 @@ impl HaloPdfApp {
         view.push(Node::submenu(tl!("Tools"), self.tools_menu(&used, mac)));
         view.extend(list(&["view.palette"], &mut used));
         for nodes in [&mut file, &mut edit, &mut view, &mut sign, &mut help] {
-            craft::menu::tidy(nodes);
+            halopdf_menu::tidy(nodes);
         }
         let mut bar = MenuBar::new(vec![
             Menu::new(tl!("File"), file).role(MenuRole::File),
@@ -529,9 +529,9 @@ impl HaloPdfApp {
     /// state is its command's, read from the board. The one reader of command state for the native
     /// bar.
     pub(crate) fn native_bar(&self, ctx: &egui::Context) -> Layout {
-        let mut layout = craft::menu::mac_layout(&self.menu_bar(ctx), &layout_options());
-        let mut bar = craft::ui::contract::Tracked::new(std::mem::take(&mut layout.bar));
-        craft::menu::apply_state(&mut bar, |command| {
+        let mut layout = halopdf_menu::mac_layout(&self.menu_bar(ctx), &layout_options());
+        let mut bar = halopdf_ui::contract::Tracked::new(std::mem::take(&mut layout.bar));
+        halopdf_menu::apply_state(&mut bar, |command| {
             let resolved = resolve(ctx, command.clone());
             ItemState::default().enabled(resolved.enabled).checked(resolved.checked)
         });
@@ -544,12 +544,12 @@ impl HaloPdfApp {
     pub(crate) fn menu_bar_ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let target = shell_target(&ctx);
-        let bar = craft::menu::layout(&self.menu_bar(&ctx), target, &layout_options()).bar;
+        let bar = halopdf_menu::layout(&self.menu_bar(&ctx), target, &layout_options()).bar;
         let modal = gated(self);
         if *self.window_menu_bar != bar {
             *self.window_menu_bar = bar;
         }
-        craft::menu::MenuBarUi::new(&self.window_menu_bar).target(target).keyboard(!modal).icons(false).compact(true).show(ui);
+        halopdf_menu::MenuBarUi::new(&self.window_menu_bar).target(target).keyboard(!modal).icons(false).compact(true).show(ui);
     }
 
     /// Install the native menu bar (macOS), once, from the eframe app creator. `false` when
@@ -559,7 +559,7 @@ impl HaloPdfApp {
         crate::i18n::set_current(crate::i18n::Lang::from_pref(&self.language));
         let bar = self.native_bar(ctx).bar;
         // The Window menu lists the open documents itself, so AppKit's window list stays off.
-        self.native_menu = craft::menu::mac::install_with(ctx, &bar, craft::menu::mac::MacOptions::default().window_list(false));
+        self.native_menu = halopdf_menu::mac::install_with(ctx, &bar, halopdf_menu::mac::MacOptions::default().window_list(false));
         self.native_menu.is_some()
     }
 }
@@ -614,7 +614,7 @@ pub(crate) fn panel(command: &CommandRef) -> Option<RightPanel> {
 
 #[cfg(test)]
 mod tests {
-    use craft::menu::Builtin;
+    use halopdf_menu::Builtin;
 
     use super::*;
 
@@ -630,7 +630,7 @@ mod tests {
     }
 
     fn linux(app: &HaloPdfApp, ctx: &egui::Context) -> MenuBar {
-        craft::menu::layout(&app.menu_bar(ctx), Target::Linux, &layout_options()).bar
+        halopdf_menu::layout(&app.menu_bar(ctx), Target::Linux, &layout_options()).bar
     }
 
     fn item<'b>(bar: &'b MenuBar, command: &CommandRef) -> &'b Item {
@@ -697,7 +697,7 @@ mod tests {
             .collect();
         assert_eq!(documents, ["a.pdf", "b.pdf"], "each open document once, in tab order");
         // The macOS layout lists them once too.
-        let mac = craft::menu::mac_layout(&app.menu_bar(&ctx), &layout_options()).bar;
+        let mac = halopdf_menu::mac_layout(&app.menu_bar(&ctx), &layout_options()).bar;
         let listed = mac.items().iter().filter(|it| it.command.id == DOCUMENT).count();
         assert_eq!(listed, 2);
         app.recent.clear();

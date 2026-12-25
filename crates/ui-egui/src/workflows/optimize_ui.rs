@@ -8,25 +8,24 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-use craft::behavior::{ColumnKey, ColumnWidth, DisplayOrder, ItemSource};
-use craft::host::queue::{JobQueue, Priority};
-use craft::ui::contract::{Bind, ColumnSpec, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Stack;
-use craft::ui::list::ListRow;
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamTab, SharedRows};
-use craft::ui::runtime::env::Label;
-use craft::ui::table::Table;
+use halopdf_behavior::{ColumnKey, ColumnWidth, DisplayOrder, ItemSource};
 use halopdf_engine::optimize::{
     Compatibility, Compression, ImageSettings, MonoCompression, MonoSettings, Preset, QUALITIES, Settings, SpaceCategory, SpaceUse,
 };
 use halopdf_engine::optimizer::{OptimizeStage, Optimized};
 use halopdf_engine::{DocId, EditError, Hidden, OptimizeReport};
+use halopdf_host::queue::{JobQueue, Priority};
+use halopdf_ui::contract::{Bind, ColumnSpec, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::list::ListRow;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamTab, SharedRows};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::table::Table;
 
 // PLAN: assumed `crate::JobCount` (pdf-print-ocr-w6), `crate::notices::{ProgressKey, ProgressNotice, set_progress, end_progress}` (pdf-chrome-w19),
-// `crate::dialogs::host::{open, open_over}(app, dialog[, parent])` (pdf-hub-w2) and the facade paths above (`craft::ui::patterns::form_dialogs`, `craft::ui::table`,
-// `craft::ui::display::Text::show`, `Table::show_items(..).response`).
+// `crate::dialogs::host::{open, open_over}(app, dialog[, parent])` (pdf-hub-w2).
 use super::job_count::JobCount;
 use crate::HaloPdfApp;
 use crate::notices::{self, ProgressKey, ProgressNotice};
@@ -580,8 +579,6 @@ pub(crate) fn pass(app: &mut HaloPdfApp, ctx: &egui::Context) {
     for id in [dialog_id((OPTIMIZER_AUDIT_KEY, AUDIT_INSTANCE)), dialog_id(SPACE_AUDIT_KEY)] {
         let _ = app.dialogs.take_by_id::<HostedParamDialog>(id);
     }
-    #[cfg(target_arch = "wasm32")]
-    app.space_audit_jobs.run_inline(1);
     let current = app.active_ids().and_then(|(_, id)| app.session.get(id).map(|doc| (id, doc.edit_generation())));
     while let Some(done) = app.space_audit_jobs.try_recv() {
         // A late audit of another document, or of this one before a later edit, is not the audit to show.
@@ -753,7 +750,6 @@ impl HaloPdfApp {
         let stage = Arc::new(Mutex::new(OptimizeStage::default()));
         let (count, shown) = (progress.clone(), stage.clone());
         self.optimize_jobs.submit(id, Priority::BACKGROUND, move |cancel| {
-            #[cfg(not(target_arch = "wasm32"))]
             halopdf_engine::optimize::give_way_to_other_programs();
             job.run(|now| {
                 *shown.lock().unwrap_or_else(PoisonError::into_inner) = now;
@@ -788,9 +784,6 @@ impl HaloPdfApp {
 
     /// Show progress; save the copy once the job is done.
     pub(crate) fn poll_optimize(&mut self) {
-        // Without lanes (wasm32) the owner runs one job per pass.
-        #[cfg(target_arch = "wasm32")]
-        self.optimize_jobs.run_inline(1);
         while let Some(done) = self.optimize_jobs.try_recv() {
             let Some(run) = self.optimize_run.take_if(|run| run.doc == done.key) else { continue };
             let OptimizeRun { doc, kind, destination, settings, discard, .. } = run;
@@ -827,8 +820,8 @@ mod tests {
     /// Cancelling while a queued optimization is waiting must reach its worker before it saves a copy.
     #[test]
     fn cancelling_a_queued_optimization_stops_the_worker() {
-        let jobs = Arc::new(craft::host::ManualJobs::new());
-        let host = craft::host::Host::builder(craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(jobs.clone()).build();
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
+        let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(jobs.clone()).build();
         let mut app = HaloPdfApp::for_unit_tests_on(Arc::new(host));
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "notes.txt", None, b"hello".to_vec()).unwrap();
@@ -846,13 +839,14 @@ mod tests {
         progress.set(3, 10);
         let stage = Arc::new(Mutex::new(OptimizeStage::Images { done: 3, total: 10 }));
         let (p, s) = (progress.clone(), stage.clone());
-        let jobs = Arc::new(craft::host::ManualJobs::new());
+        let jobs = Arc::new(halopdf_host::ManualJobs::new());
         let host_jobs = jobs.clone();
         let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
             crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
             {
-                let host =
-                    craft::host::Host::builder(craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(host_jobs.clone()).build();
+                let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" })
+                    .jobs(host_jobs.clone())
+                    .build();
                 let mut app = HaloPdfApp::for_unit_tests_on(Arc::new(host));
                 app.set_option(&cc.egui_ctx, "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "notes.txt", None, b"hello".to_vec()).unwrap();

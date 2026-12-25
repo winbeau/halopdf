@@ -1,17 +1,17 @@
 //! The Document JavaScripts dialog, held in `HaloPdfApp::js_dialog`: it shows and edits the scripts a file
 //! holds. HaloPDF runs none of them.
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection};
-use craft::ui::contract::{Bind, CollectionEvent, Pad, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::dialog::{Dialog, dialog_card};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow};
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::{SurfaceKind, TypeRole};
-use craft::ui::text::TextField;
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection};
 use halopdf_engine::Edit;
+use halopdf_ui::contract::{Bind, CollectionEvent, Pad, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::dialog::{Dialog, dialog_card};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::{SurfaceKind, TypeRole};
+use halopdf_ui::text::TextField;
 
 use crate::HaloPdfApp;
 use crate::dialogs::cards::{card, cards};

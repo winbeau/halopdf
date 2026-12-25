@@ -4,13 +4,13 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use craft::keymap::CommandRef;
-use craft::menu::Target;
-use craft::ui::contract::tooltip::with_chord;
-use craft::ui::runtime::inspect::{self, Element, Recorded};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_keymap::CommandRef;
+use halopdf_menu::Target;
+use halopdf_ui::contract::tooltip::with_chord;
+use halopdf_ui::runtime::inspect::{self, Element, Recorded};
 
 use super::RibbonTabId;
 use crate::HaloPdfApp;
@@ -119,7 +119,7 @@ fn reachable() -> BTreeSet<(String, String)> {
 
     let app = &h.state().0;
     for (place, target) in [("menus", Target::Linux), ("macOS menus", Target::Mac)] {
-        let bar = craft::menu::layout(&app.menu_bar(&h.ctx), target, &crate::menus::layout_options()).bar;
+        let bar = halopdf_menu::layout(&app.menu_bar(&h.ctx), target, &crate::menus::layout_options()).bar;
         add(place, bar.items().into_iter().map(|item| item.command.key()).collect());
     }
 
@@ -147,11 +147,11 @@ fn every_button_of_the_ribbon_says_its_key() {
         h.run_steps(4);
         let places = h.ctx.data(|data| data.get_temp::<Vec<(CommandRef, egui::Pos2)>>(places_id())).unwrap_or_default();
         for (command, at) in places {
-            let Some(chord) = craft::ui::runtime::commands::chord(&h.ctx, &command) else {
+            let Some(chord) = halopdf_ui::runtime::commands::chord(&h.ctx, &command) else {
                 keyless.insert(command.key());
                 continue;
             };
-            let keys = with_chord("", &chord, craft::ui::runtime::windows::os_of(&h.ctx)).trim().to_owned();
+            let keys = with_chord("", &chord, halopdf_ui::runtime::windows::os_of(&h.ctx)).trim().to_owned();
             h.hover_at(at);
             h.run_steps(40);
             let texts = h.query_all_by(|n| matches!(n.role(), Role::Tooltip | Role::Label)).filter_map(|n| n.accesskit_node().label());

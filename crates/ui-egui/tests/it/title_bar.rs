@@ -1,12 +1,12 @@
 //! The title bar and the document tabs, as in Word for Mac: quick access at the start, the document's name in the middle,
 //! the search at the end, and a row of tabs under the ribbon only when there is another tab to go to.
 
-use craft::host::target::Os;
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::Edit;
+use halopdf_host::target::Os;
 use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support::AppHarness as _;
@@ -270,7 +270,7 @@ fn a_narrow_window_cuts_the_name_and_keeps_the_buttons() {
 #[test]
 fn nothing_stands_between_the_title_bar_and_the_ribbon_on_a_mac() {
     let mut h = harness(&["report.pdf"]);
-    craft::ui::testing::windows::set_os(&h.ctx, Os::Mac);
+    halopdf_ui::testing::windows::set_os(&h.ctx, Os::Mac);
     h.run_steps(4);
     let (bar, tab) = (bar(&h), ribbon_tab(&h, "Home").rect());
     assert!(tab.top() - bar.bottom() <= 8.0, "the tabs {tab:?} follow the title bar {bar:?}");

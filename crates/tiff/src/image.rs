@@ -113,7 +113,7 @@ impl ImageInfo {
     /// costs it a length check.
     fn chunk_grid(&self) -> (usize, u32, usize) {
         let (across, down) = self.grid();
-        // saturating: two u32s multiply past a 32-bit usize (wasm32), where an unchecked product wraps
+        // saturating: two u32s multiply past a 32-bit usize, where an unchecked product wraps
         let per_plane = (across as usize).saturating_mul(down as usize);
         let planes = if self.planar == 2 { self.samples_per_pixel as usize } else { 1 };
         (self.offsets.len().min(per_plane.saturating_mul(planes)), across, per_plane)

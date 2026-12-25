@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use craft::host::queue::Cancel;
-use craft::ui::primitives::textures::LoadedPicture;
-use web_time::Instant;
+use halopdf_host::queue::Cancel;
+use halopdf_ui::primitives::textures::LoadedPicture;
+use std::time::Instant;
 
 use super::source::{self, OpenDocuments};
 use super::*;

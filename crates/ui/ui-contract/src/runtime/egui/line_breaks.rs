@@ -71,23 +71,24 @@ pub fn whole_parts(text: &str) -> Vec<&str> {
     parts
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[cfg(all(feature = "testing", any(test, feature = "suite")))]
+pub(crate) mod tests {
+    use super::{Breaker, LineBreaker as _, whole_parts};
+    use crate::testing::trial;
 
-    #[test]
+    #[trial]
     fn chinese_breaks_between_characters_but_not_beside_its_marks() {
         let mut breaks = Vec::new();
         Breaker.line_breaks("请先（在“属性”里）设置，再试 PDF 一次。", None, &mut breaks);
         let text = "请先（在“属性”里）设置，再试 PDF 一次。";
-        let lines: Vec<&str> = {
+        let lines: Option<Vec<&str>> = {
             let mut from = 0;
-            breaks.iter().map(|b| b.offset).chain([text.len()]).map(|at| text.get(std::mem::replace(&mut from, at)..at).unwrap()).collect()
+            breaks.iter().map(|b| b.offset).chain([text.len()]).map(|at| text.get(std::mem::replace(&mut from, at)..at)).collect()
         };
-        assert_eq!(lines, ["请", "先", "（在", "“属", "性”", "里）", "设", "置，", "再", "试 ", "PDF ", "一", "次。"]);
+        assert_eq!(lines, Some(vec!["请", "先", "（在", "“属", "性”", "里）", "设", "置，", "再", "试 ", "PDF ", "一", "次。"]));
     }
 
-    #[test]
+    #[trial]
     fn the_widest_part_is_a_word_or_a_few_characters() {
         assert_eq!(whole_parts("a longer word"), ["a", "longer", "word"]);
         assert_eq!(whole_parts("此表单（空）里没有字段"), ["（空）"]);

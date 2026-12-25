@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "The canvas, its tools and controls, and the full-window dialogs of the craft UI library"
+description = "The canvas, its tools and controls, and the full-window dialogs of HaloPDF's interface library"
 
 [lib]
 # Every test lives in the `it` integration binary.

@@ -109,52 +109,10 @@ fn title_bar(_: &mut (), ui: &mut egui::Ui) {
     Bar { common: Common::new() }.id_salt("bar").show(ui);
 }
 
-/// The maximize button under a window procedure that owns the pointer there (Windows 11 snap layouts answer the hit
-/// test `HTMAXBUTTON`): the procedure reports hover, press and release through the sink, and the button shows and acts
-/// as it does under the app's own pointer, so a release on it is a click and a press that ends elsewhere is none.
+/// The root window of an app that draws its own frame: its record has a corner resize 3 points inside the window's
+/// corner and the move area on the title bar, and a drag on the corner asks the platform for one resize from there.
 #[trial]
-fn caption_events_from_the_window_procedure_drive_the_maximize_button() {
-    use halopdf_ui::shell::{CaptionButton, CaptionFamily};
-    use halopdf_window::native::{CaptionEvent, Hits};
-
-    let windows = Windows::new();
-    let maximize = |windows: &Windows| {
-        let mut shown = None;
-        windows.frame(vec![], vec![], |ui| shown = Some(CaptionButton::new(Caption::Maximize, CaptionFamily::Windows).id_salt("maximize").show(ui)));
-        shown.expect("the button was shown")
-    };
-    for _ in 0..3 {
-        maximize(&windows);
-    }
-    let sink = WindowHost::of(&windows.ctx).install_hit_sink(ViewportId::ROOT);
-    let mut button = maximize(&windows);
-    assert!(!button.hovered() && !button.is_pointer_button_down_on(), "the pointer is not on the button");
-
-    sink.caption(CaptionEvent::Hover(Caption::Maximize));
-    button = maximize(&windows);
-    assert!(button.hovered(), "the reported hover lights the button");
-
-    sink.caption(CaptionEvent::Press(Caption::Maximize));
-    button = maximize(&windows);
-    assert!(button.is_pointer_button_down_on(), "the reported press presses it");
-
-    sink.caption(CaptionEvent::Release(Caption::Maximize));
-    button = maximize(&windows);
-    assert!(button.clicked(), "the reported release on the button is its click");
-
-    sink.caption(CaptionEvent::Press(Caption::Maximize));
-    maximize(&windows);
-    sink.caption(CaptionEvent::Cancel);
-    button = maximize(&windows);
-    assert!(!button.clicked() && !button.is_pointer_button_down_on(), "a press that ended away from the button is no click");
-}
-
-/// The root window of an app on Windows that draws its own frame and hands the runtime its native window
-/// (`embed::before_ui`), so the hit sink is installed: the platform's hit test finds a corner resize 3 points inside the
-/// window's corner and the move area on the title bar, so the OS starts both at the press. A drag on the corner then
-/// sends no resize of the app's.
-#[trial]
-fn with_the_hit_sink_the_window_region_answers_the_platforms_hit_test() {
+fn the_window_region_records_its_corner_and_bar_and_resizes_from_the_corner() {
     use egui::ViewportCommand;
     use halopdf_host::target::{Caps, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind};
     use halopdf_ui::contract::ShowContainer as _;
@@ -175,7 +133,6 @@ fn with_the_hit_sink_the_window_region_answers_the_platforms_hit_test() {
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
     let windows = Windows::with(InstallSpec::new(shell, Arc::new(NoWindows)).frame(Decision { frame, overridden: None, desktop }));
     let host = WindowHost::of(&windows.ctx);
-    let _sink = host.install_hit_sink(ViewportId::ROOT);
     let (window, bar) = (Cell::new(Rect::NOTHING), Cell::new(Rect::NOTHING));
     let frame = |events: Vec<egui::Event>| -> Vec<ViewportCommand> {
         windows
@@ -195,14 +152,15 @@ fn with_the_hit_sink_the_window_region_answers_the_platforms_hit_test() {
     }
     let regions = host.caption_regions(ViewportId::ROOT).expect("the window registered its parts");
     let corner = window.get().max - vec2(3.0, 3.0);
-    assert_eq!(regions.hit(corner), Some(WindowHit::Resize(ResizeEdge::BottomRight)), "the corner is a resize for the platform: {regions:?}");
+    assert_eq!(regions.hit(corner), Some(WindowHit::Resize(ResizeEdge::BottomRight)), "the corner is a resize: {regions:?}");
     let band = bar.get().center();
-    assert_eq!(regions.hit(band), Some(WindowHit::Move), "the title bar is the move area for the platform: {regions:?}");
+    assert_eq!(regions.hit(band), Some(WindowHit::Move), "the title bar is the move area: {regions:?}");
     let mut sent = frame(vec![moved(corner)]);
     sent.extend(frame(vec![press(corner)]));
     for step in 1..=4 {
         sent.extend(frame(vec![moved(corner + vec2(10.0, 10.0) * step as f32)]));
     }
     sent.extend(frame(vec![release(corner + vec2(40.0, 40.0))]));
-    assert!(sent.iter().all(|command| !matches!(command, ViewportCommand::BeginResize(_))), "the platform resizes the window, not the app: {sent:?}");
+    let resizes: Vec<_> = sent.iter().filter(|command| matches!(command, ViewportCommand::BeginResize(_))).collect();
+    assert_eq!(resizes, [&ViewportCommand::BeginResize(egui::ResizeDirection::SouthEast)], "one resize from the corner: {sent:?}");
 }

@@ -7039,6 +7039,7 @@ fn unused_descriptions_in_shared_or_inherited_resources_are_retired() {
 }
 
 mod annotation_geometry;
+mod borrowed_names;
 mod descriptions;
 mod elsewhere;
 mod form_matrix;
@@ -7053,6 +7054,7 @@ mod property_retirement;
 mod refusal_pages;
 mod surviving_references;
 mod text_state;
+mod type3_modes;
 mod unparsed;
 
 /// `[(FIRSTARR)] [(LASTARR)] TJ` is malformed (a surplus array operand), but the operator still

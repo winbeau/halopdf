@@ -9,12 +9,12 @@ use crate::support;
 use crate::support::apps::{app_with_files, new_app};
 
 use crate::support::AppHarness as _;
-use craft::host::{Picked, ScriptedFiles};
 use egui::os::OperatingSystem;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::commands::COMMANDS;
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::{HaloPdfApp, side_panels};
 
 fn fixture(n: usize) -> Vec<u8> {
@@ -376,8 +376,8 @@ fn mac_cmd_m_is_left_to_the_os(h: &mut Harness<'static, HaloPdfApp>) {
     let command_m = Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE };
     h.input_mut().events.push(egui::Event::Key { key: Key::M, physical_key: None, pressed: true, repeat: false, modifiers: command_m });
     h.step();
-    let chord = craft::menu::Chord::new(craft::keymap::Mods { cmd: true, ..Default::default() }, craft::keymap::Key::M);
-    assert!(craft::ui::runtime::commands::holder(&h.ctx, &chord).is_none(), "Command+M must be available for Minimize");
+    let chord = halopdf_menu::Chord::new(halopdf_keymap::Mods { cmd: true, ..Default::default() }, halopdf_keymap::Key::M);
+    assert!(halopdf_ui::runtime::commands::holder(&h.ctx, &chord).is_none(), "Command+M must be available for Minimize");
     h.run_steps(2);
     assert!(!comments_panel_open(h), "no app command ran");
 }
@@ -447,7 +447,7 @@ fn escape_leaves_full_screen(h: &mut Harness<'static, HaloPdfApp>) {
 /// F11 in full screen mode leaves it.
 #[test]
 fn f11_toggles_full_screen_with_menu_bar_apart_from_full_screen_mode() {
-    use craft::ui::shell::ScreenMode;
+    use halopdf_ui::shell::ScreenMode;
     let mut h = harness();
     h.ctx.set_os(OperatingSystem::Windows);
     h.run_steps(2);
@@ -760,7 +760,7 @@ fn command_w_closes_empty_macos_window_but_not_an_empty_windows_window() {
 fn words_keys_on_a_mac() {
     let mut h = harness();
     h.ctx.set_os(OperatingSystem::Mac);
-    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
+    halopdf_ui::testing::windows::set_os(&h.ctx, halopdf_host::target::Os::Mac);
     h.run_steps(2);
     let (cmd, shift) = (Modifiers::COMMAND | Modifiers::MAC_CMD, Modifiers::SHIFT);
     let press = |h: &mut Harness<'static, HaloPdfApp>, modifiers: Modifiers, key: Key| {

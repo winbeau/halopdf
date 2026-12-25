@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 
-use craft::platform::autosave::RecoveryStore;
+use halopdf_desktop::autosave::RecoveryStore;
 
 /// A change to the folder. A write says how it went, for the timer.
 type Job = Box<dyn FnOnce(&RecoveryStore) -> Option<Written> + Send>;

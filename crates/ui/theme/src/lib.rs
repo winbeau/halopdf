@@ -1,5 +1,5 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
-//! The Craft design system's theme model: primitives (sRGB and OKLCH colour, WCAG contrast,
+//! HaloPDF's theme model: primitives (sRGB and OKLCH colour, WCAG contrast,
 //! 12-step colour ramps, fixed scales), the semantic layer built on them (themes as seeds and
 //! pins, derivation with a contrast pass, Size presets, type roles and [`resolve`]), the user's selection, and
 //! [`explain`], which reports how each colour got its value and every contrast pair measured.

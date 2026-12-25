@@ -2114,7 +2114,7 @@ fn near_pages(placed: &Placed, continuous: bool, visible: &Range<usize>, count: 
     }
 }
 
-#[cfg(test)]
+#[cfg(feature = "suite")]
 pub(crate) mod tests {
     use super::clamp_between;
     use halopdf_ui::testing::trial;

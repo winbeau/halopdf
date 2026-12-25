@@ -7,7 +7,7 @@
 //! first (see `japanese_fallback` in `raster.rs`); this module is the last resort: one face
 //! already installed on this machine, used for the viewer only (`RenderConfig::system_fonts`, off
 //! for exports, printing and OCR). It is read at runtime and never embedded or shipped
-//! (docs/development.md "字体和素材的来源"), Noto CJK and Source Han are left out on purpose (clean-room.md), and
+//! (docs/development.md "字体和素材的来源"), Noto CJK and Source Han are left out on purpose, and
 //! `HALOPDF_SYSTEM_FONTS=0` turns it off, as for the interface font.
 
 use std::collections::HashMap;
@@ -305,7 +305,7 @@ fn match_user_font(_name: &str) -> Option<(FontData, u32)> {
 /// The installed face to draw a non-embedded font with, as `(data, face index)`.
 /// `None` when turned off or nothing fits.
 pub(crate) fn fallback(query: &FallbackFontQuery) -> Option<(FontData, u32)> {
-    if cfg!(target_arch = "wasm32") || std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0") {
+    if std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0") {
         return None;
     }
     let ps_name = query.post_script_name.as_deref().or(query.font_name.as_deref()).unwrap_or_default();

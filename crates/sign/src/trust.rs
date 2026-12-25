@@ -16,8 +16,8 @@
 //! to issue signing certificates is not thereby a source of trusted time, so trusted time still
 //! comes only from the user's own certificates.
 //!
-//! Adobe's AATL is not used in any form: Adobe-authored data outside the closed list in AGENTS.md §1.1
-//! needs the owner's explicit approval, and the EU Trusted Lists cover the same ground.
+//! Adobe's AATL is not used in any form: Adobe-authored data needs the owner's explicit approval
+//! (docs/development.md "字体和素材的来源"), and the EU Trusted Lists cover the same ground.
 
 use std::sync::Arc;
 

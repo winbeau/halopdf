@@ -37,7 +37,7 @@ impl HaloPdfApp {
     /// when the picker is cancelled or the file doesn't open.
     fn open_then_run(&mut self, spec: &'static halopdf_engine::commands::CommandSpec) {
         self.startup_superseded = true;
-        let request = craft::host::PickRequest::open("open").title(tl!(spec.label).trim_end_matches('…'));
+        let request = halopdf_host::PickRequest::open("open").title(tl!(spec.label).trim_end_matches('…'));
         let command = spec.id;
         self.pick_file(request, None, move |app, ctx, picked| app.open_picked_then(ctx, picked, command));
     }

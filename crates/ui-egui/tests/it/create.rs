@@ -4,10 +4,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::support::AppHarness as _;
-use craft::host::{ManualJobs, Picked, ScriptedFiles};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_host::{ManualJobs, Picked, ScriptedFiles};
 use halopdf_ui_egui::HaloPdfApp;
 
 fn png() -> Vec<u8> {

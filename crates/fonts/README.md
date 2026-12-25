@@ -6,7 +6,7 @@ Today it holds what generated appearances need without a font program:
 
 - `helvetica_width`: the **exact** standard-14 advance widths, via `Std14::Helvetica`. It was an
   estimate by character class until the generated tables landed; those tables are Adobe-authored
-  non-visual technical data, the item clean-room.md permits, carried in `std14_metrics.rs` with
+  non-visual technical data, which is allowed (docs/development.md "字体和素材的来源"), carried in `std14_metrics.rs` with
   `adobe_data = true` in `ATTRIBUTION.toml`. **No font program or typeface from any vendor is
   bundled** — widths and encodings only. Reach for `Std14` directly for any other face.
 - `wrap`: greedy line breaking with that measure (paragraphs on newlines, long words split).
@@ -73,12 +73,8 @@ Generated Japanese Type 3 fonts record the fallback face's family and style in a
 `FontDescriptor`. `pdf::Metrics::base_font` uses its `FontName` when the Type 3 dictionary has
 no `BaseFont`, so text inspection and edit-tool results identify the fallback after save/reopen.
 The descriptor does not change glyph programs or replace the Type 3 `FontBBox` metrics when
-`Ascent`/`Descent` are omitted (PDF Reference 1.7, tables 5.9 and 5.19). The small web input has
-only Gothic Regular, so it cannot preserve bold. No new font assets or changes to that input are
-needed.
+`Ascent`/`Descent` are omitted (PDF Reference 1.7, tables 5.9 and 5.19). No new font assets are needed.
 
-wasm32 builds embed only BIZ UDPGothic Regular and any `Arab`, `Telu`, `Hebr` or `Thai` face, to keep the web build small: the web build
-currently has no Chinese face, so Chinese there still shows the replacement glyph.
 Font files are never
 committed here (docs/development.md "字体和素材的来源").
 

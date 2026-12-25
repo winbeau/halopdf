@@ -44,9 +44,9 @@ fn compare_two_versions() {
     assert_eq!(h.state().views[old_i].session.compare_marks.len(), 2, "replaced words shaded on the old file too");
     assert!(h.state().views[old_i].session.flash.is_some(), "the old half jumped to the change");
     h.state_mut().views[i].view.zoom = 1.5;
-    h.state_mut().views[i].view.fit = craft::pages::Fit::None;
+    h.state_mut().views[i].view.fit = halopdf_pages::Fit::None;
     h.run_steps(3);
-    assert_eq!((h.state().views[old_i].view.zoom, h.state().views[old_i].view.fit), (1.5, craft::pages::Fit::None), "the old half follows");
+    assert_eq!((h.state().views[old_i].view.zoom, h.state().views[old_i].view.fit), (1.5, halopdf_pages::Fit::None), "the old half follows");
     h.get_by_label("New file only").click();
     h.run_steps(2);
     assert!(!h.state().compare.as_ref().unwrap().side_by_side);
@@ -264,7 +264,7 @@ fn export_to_word_html_and_rtf() {
     let doc = Session::new().create_from_text("t", "Exported words").unwrap().to_vec();
     for ext in ["docx", "pptx", "html", "rtf"] {
         // Each save is answered with the suggested name in the suggested folder.
-        let files = std::sync::Arc::new(craft::host::ScriptedFiles::new().saving_suggested());
+        let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::new().saving_suggested());
         let (app_files, doc) = (files.clone(), doc.clone());
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);

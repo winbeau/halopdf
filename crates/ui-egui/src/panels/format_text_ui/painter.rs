@@ -8,8 +8,8 @@
 
 use std::ops::Range;
 
-use craft::text::ui::editor::TextSelection;
 use halopdf_engine::{DocId, Edit, FormatNote, TextPaint, TextPlace};
+use halopdf_text::ui::editor::TextSelection;
 
 use super::{Current, Target, current};
 use crate::HaloPdfApp;
@@ -131,7 +131,7 @@ fn take(app: &mut HaloPdfApp, ctx: &egui::Context, now: f64) {
         ed.focus = true;
     }
     let how = tl!("Format painter is on. Drag over text or click a word to give it the format. Escape stops.");
-    craft::ui::runtime::access::announce(ctx, how, craft::ui::runtime::access::Politeness::Polite);
+    halopdf_ui::runtime::access::announce(ctx, how, halopdf_ui::runtime::access::Politeness::Polite);
 }
 
 /// Puts the brush down.

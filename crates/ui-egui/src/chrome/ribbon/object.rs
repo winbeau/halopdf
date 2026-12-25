@@ -1,13 +1,13 @@
 //! The tab that comes with a selected object: a picture, a drawn shape, another comment, or a form field. It stands after
 //! the others while the object is selected and does what the object's own menu does.
 
-use craft::theme::Srgba;
-use craft::ui::contract::{MemoProps, Outbox};
-use craft::ui::primitives::{ContentPainterCx, PaintShape, StrokeWidth};
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::style::DataColor;
 use egui::{Rect, vec2};
 use halopdf_engine::{ArrangeOrder, Edit, ImageEdit};
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::{MemoProps, Outbox};
+use halopdf_ui::primitives::{ContentPainterCx, PaintShape, StrokeWidth};
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::style::DataColor;
 
 use super::frame::{Frame, FrameChange, frame_group};
 use super::items::{Item, act, large, small};
@@ -306,7 +306,7 @@ fn comment_tab(row: &mut Groups<'_, '_>, comment: &Comment, actions: &mut Outbox
     let locked = (!comment.allowed).then(|| tl!("The document doesn't allow changes to its comments."));
     let row_of = |change, label: String| act(RibbonAction::Change(Change::Comment(change)), label);
     if comment.look {
-        let colors = craft::menu::RibbonGroup::new("comment.color", tl!("Colour"), craft::behavior::IconId::new("fluent-color-24").into());
+        let colors = halopdf_menu::RibbonGroup::new("comment.color", tl!("Colour"), halopdf_behavior::IconId::new("fluent-color-24").into());
         airy(row, colors.first_to_shrink(), |ui| {
             let all: Vec<(usize, &'static str)> = SWATCHES.iter().enumerate().map(|(at, (name, _))| (at, tl!(name))).collect();
             if let Some(at) = gallery(ui, tl!("Colours"), &all, comment.color, swatch) {

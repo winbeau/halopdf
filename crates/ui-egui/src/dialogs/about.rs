@@ -1,7 +1,7 @@
 //! Help ▸ About: the framework's hosted About dialog over the app's info and the baked credits.
 
-use craft::behavior::IconId;
-use craft::ui::patterns::form_dialogs::{AboutImage, AboutInfo, AboutLink, AboutTab, HostedAbout};
+use halopdf_behavior::IconId;
+use halopdf_ui::patterns::form_dialogs::{AboutImage, AboutInfo, AboutLink, AboutTab, HostedAbout};
 
 use crate::HaloPdfApp;
 
@@ -43,7 +43,7 @@ mod tests {
         assert_eq!(info.links.len(), halopdf_engine::links::LINKS.len());
         for (shown, expected) in info.links.iter().zip(halopdf_engine::links::LINKS) {
             assert_eq!(shown.url, expected.url);
-            assert_eq!(shown.icon, Some(craft::behavior::IconId::new(expected.icon)));
+            assert_eq!(shown.icon, Some(halopdf_behavior::IconId::new(expected.icon)));
         }
     }
 }

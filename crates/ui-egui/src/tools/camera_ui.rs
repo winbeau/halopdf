@@ -3,18 +3,18 @@
 //! (`Session::enhance_camera_page`, one undoable step).
 
 // PLAN: `halopdf-draw`, `halopdf-pages` and `halopdf-behavior` must be dependencies of halopdf-ui-egui (Cargo.toml is not in this set's files).
-use craft::behavior::kurbo::{Point, Rect as DocRect};
-use craft::behavior::overlay::Align;
-use craft::behavior::{CancelReason, Cursor, CursorIcon, IconId, PressState};
-use craft::draw::ui::PerspectiveCropQuad;
-use craft::pages::ui::view::{PageBody, PlacedPage};
-use craft::ui::display::Text;
 use egui::Ui;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::overlay::Align;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, IconId, PressState};
+use halopdf_draw::ui::PerspectiveCropQuad;
+use halopdf_pages::ui::view::{PageBody, PlacedPage};
 use halopdf_ui::buttons::{Button, IconButton};
 use halopdf_ui::canvas::{CanvasTool, CropShield, ToolAction, ToolContext, ToolPath, ToolPointer};
 use halopdf_ui::canvas_controls::TaskBar;
 use halopdf_ui::choice::Segmented;
 use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _, clicked};
+use halopdf_ui::display::Text;
 use halopdf_ui::primitives::Draw;
 use halopdf_ui::style::Variant;
 use halopdf_ui::value_drag::Slider;

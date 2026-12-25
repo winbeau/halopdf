@@ -1,13 +1,13 @@
 //! Shared text-or-area marking tool (Redact and Highlight, L-262): a press over text selects it,
 //! a press on free page space draws a box that becomes one mark.
 
-use craft::behavior::{CancelReason, Cursor, CursorIcon};
-use craft::pages::ui::PlacedPage;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft::ui::primitives::Draw;
 use egui::Pos2;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon};
 use halopdf_engine::rect_quad;
+use halopdf_pages::ui::PlacedPage;
 use halopdf_render::DocInfo;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use halopdf_ui::primitives::Draw;
 
 use crate::QuickTool;
 use crate::canvas::PageXform;

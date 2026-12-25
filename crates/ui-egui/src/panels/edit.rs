@@ -1,17 +1,17 @@
-use craft::behavior::{IconId, Selection};
-use craft::ui::buttons::IconButton;
-use craft::ui::choice::Segmented;
-use craft::ui::contract::{
+use halopdf_behavior::{IconId, Selection};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::choice::Segmented;
+use halopdf_ui::contract::{
     Bind, Entry, Gap, Outcome as _, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked,
 };
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{ListRow, ThumbAspect};
-use craft::ui::menu::Menu;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Label;
-use craft::ui::sections::{HeaderAction, Panel, Section};
-use craft::ui::tile_grid::{CaptionPlace, Tile, TileGrid, TileGroup};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{ListRow, ThumbAspect};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::sections::{HeaderAction, Panel, Section};
+use halopdf_ui::tile_grid::{CaptionPlace, Tile, TileGrid, TileGroup};
 
 use super::tools::item_row;
 use super::{HaloPdfApp, ToolGroup, ToolItem, catalog};
@@ -94,7 +94,7 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
             });
             if content.len() > EDIT_CONTENT_SHOWN {
                 let label = if app.edit_more { tl!("Less") } else { tl!("More") };
-                if clicked(craft::ui::buttons::Link::new(label.to_string()).show(ui).response()) {
+                if clicked(halopdf_ui::buttons::Link::new(label.to_string()).show(ui).response()) {
                     app.edit_more = !app.edit_more;
                 }
             }
@@ -147,7 +147,7 @@ const STRIP_ASPECT: f32 = 6.0;
 /// The stamps a [`TileGrid`] lists: one tile per kind, in the order of their groups.
 struct Stamps(usize);
 
-impl craft::behavior::DisplayOrder<usize> for Stamps {
+impl halopdf_behavior::DisplayOrder<usize> for Stamps {
     fn len(&self) -> usize {
         self.0
     }
@@ -161,9 +161,9 @@ impl craft::behavior::DisplayOrder<usize> for Stamps {
     }
 }
 
-impl craft::behavior::ItemSource<usize> for Stamps {
-    fn size_hint(&self, _at: usize) -> craft::behavior::SizeHint {
-        craft::behavior::SizeHint::Aspect(STRIP_ASPECT)
+impl halopdf_behavior::ItemSource<usize> for Stamps {
+    fn size_hint(&self, _at: usize) -> halopdf_behavior::SizeHint {
+        halopdf_behavior::SizeHint::Aspect(STRIP_ASPECT)
     }
 }
 
@@ -173,7 +173,7 @@ pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     use halopdf_engine::{StampGroup, StampKind, StampWords};
     // A strip's height that makes it as wide as the panel: every strip then has one size, the last of a group included.
     // A tile keeps 20 points of its width around its picture, and the panel's scroll bar 5.
-    let card = craft::ui::runtime::env::Env::of(ui).tokens.size.thumb.card;
+    let card = halopdf_ui::runtime::env::Env::of(ui).tokens.size.thumb.card;
     let zoom = f64::from((ui.available_width() - 25.0).max(60.0) / STRIP_ASPECT / card);
     // The dock's group header already names the tool and closes it; a second title here showed "Add a stamp" twice.
     let shown = Panel::new(tl!("Add a stamp").to_string()).pad(Pad::None).show(ui, |ui, _| {
@@ -210,7 +210,7 @@ pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             let _ = TileGrid::<usize>::new(tl!("Stamps").to_string())
                 .natural_height(true)
                 .justified()
-                .zoom(craft::ui::tile_grid::GridZoom::Fixed(zoom))
+                .zoom(halopdf_ui::tile_grid::GridZoom::Fixed(zoom))
                 .caption(CaptionPlace::None)
                 .select(SelectMode::Single)
                 .selection(Bind::bound(&mut selection))
@@ -240,17 +240,17 @@ pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
 /// A stamp's chip: its colour as a tinted frame (Sign Here as a pentagon pointing left, with the label
 /// in white), the label, and the Dynamic stamps' second line.
 fn paint_chip(
-    cx: &craft::ui::primitives::ContentPainterCx<'_>,
+    cx: &halopdf_ui::primitives::ContentPainterCx<'_>,
     chip: egui::Rect,
     group: halopdf_engine::StampGroup,
     label: &str,
     by: &str,
     col: egui::Color32,
 ) {
-    use craft::ui::primitives::{PaintShape, StrokeWidth};
-    use craft::ui::style::DataColor;
     use egui::vec2;
     use halopdf_engine::StampGroup;
+    use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+    use halopdf_ui::style::DataColor;
     // Sizes follow the chip's height, so the chip scales with its tile.
     let height = chip.height();
     let line = cx.stroke_width(StrokeWidth::Thin);
@@ -277,10 +277,10 @@ fn paint_chip(
 }
 
 /// `text` in the proportional face, centred on `at`, in a colour from the stamp's data.
-fn centred_text(cx: &craft::ui::primitives::ContentPainterCx<'_>, at: egui::Pos2, text: &str, size: f32, color: egui::Color32) {
-    use craft::ui::fonts::FontRef;
-    use craft::ui::primitives::{DocRun, DocText};
-    use craft::ui::style::DataColor;
+fn centred_text(cx: &halopdf_ui::primitives::ContentPainterCx<'_>, at: egui::Pos2, text: &str, size: f32, color: egui::Color32) {
+    use halopdf_ui::fonts::FontRef;
+    use halopdf_ui::primitives::{DocRun, DocText};
+    use halopdf_ui::style::DataColor;
     let runs = [DocRun::new(text, FontRef::proportional(), size, DataColor::new(color))];
     let layout = cx.layout(&DocText::new(&runs));
     let pos = at - layout.galley.size() / 2.0;

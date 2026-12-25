@@ -9,15 +9,15 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use craft::behavior::CanvasView;
-use craft::behavior::kurbo::Point;
-use craft::pages::ui::view::PageBody;
-use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, EditorMode, HostLine, HostRun, TextEditor, TextEditorHost};
-use craft::ui::contract::{Bind, Props as _, Show as _};
 use egui::text::{CCursor, CharIndex, LayoutJob};
 use egui::{Align, Color32, CornerRadius, FontId, Pos2, Rect, pos2, vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::Point;
 use halopdf_engine::{Document, FormField, FormFieldKind, FormWidget, field_flags, form_appearance};
+use halopdf_pages::ui::view::PageBody;
 use halopdf_render::DocInfo;
+use halopdf_text::ui::editor::{CaretLine, EditKind, EditorEnd, EditorMode, HostLine, HostRun, TextEditor, TextEditorHost};
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
 
 use super::{FIELD_FILL, FOCUS_BLUE, Focus, TextFrame, commit, editable_combo, field_screen_font, focused_field, list_pick_edit, widget_rect};
 use crate::canvas::{PageGeometry, PageSession};

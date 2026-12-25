@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use craft::host::{Picked, ScriptedFiles};
-use craft::review::SavedSignature as SavedSig;
-use craft::review::ui::signature::SignaturePadDialog;
 use egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_host::{Picked, ScriptedFiles};
+use halopdf_review::SavedSignature as SavedSig;
+use halopdf_review::ui::signature::SignaturePadDialog;
 use halopdf_ui_egui::fill_sign::FillTool;
 use halopdf_ui_egui::settings::import_json;
 use halopdf_ui_egui::{HaloPdfApp, QuickTool, SaveTarget};
@@ -1076,10 +1076,10 @@ fn signature_file_with_mark(test: &str, mark: std::ops::Range<u32>) -> std::path
 }
 
 /// The picture in `path` as the saved-signature slot holds it.
-fn saved_image(path: &std::path::Path) -> craft::review::SignatureImage {
+fn saved_image(path: &std::path::Path) -> halopdf_review::SignatureImage {
     let image = halopdf_engine::SignatureImage::read(std::fs::File::open(path).unwrap()).unwrap();
     let [width, height] = image.size();
-    craft::review::SignatureImage::new(width as u32, height as u32, image.rgba().to_vec())
+    halopdf_review::SignatureImage::new(width as u32, height as u32, image.rgba().to_vec())
 }
 
 /// Browse… on the pad's Image tab, answered with the file `path` as the user choosing it.
@@ -2100,10 +2100,10 @@ fn settle_scan(h: &mut Harness<'static, HaloPdfApp>) -> bool {
 /// Draw a new scan frame on the pad's photo from one point of the photo (800 × 600) to another.
 fn drag_frame(h: &mut Harness<'static, HaloPdfApp>, from: (f32, f32), to: (f32, f32)) -> bool {
     let area = h.get_by_label("Photo").rect();
-    let mut view = craft::behavior::CanvasView::new(area, craft::behavior::kurbo::Point::ORIGIN, 1.0);
-    let target = craft::ui::canvas::ViewTarget::new(craft::behavior::kurbo::Size::new(800.0, 600.0));
-    craft::ui::canvas::ViewCommands::FitOnScreen.apply(&mut view, &target, None, h.ctx.pixels_per_point());
-    let to_screen = |p: (f32, f32)| view.to_screen(craft::behavior::kurbo::Point::new(f64::from(p.0), f64::from(p.1)));
+    let mut view = halopdf_behavior::CanvasView::new(area, halopdf_behavior::kurbo::Point::ORIGIN, 1.0);
+    let target = halopdf_ui::canvas::ViewTarget::new(halopdf_behavior::kurbo::Size::new(800.0, 600.0));
+    halopdf_ui::canvas::ViewCommands::FitOnScreen.apply(&mut view, &target, None, h.ctx.pixels_per_point());
+    let to_screen = |p: (f32, f32)| view.to_screen(halopdf_behavior::kurbo::Point::new(f64::from(p.0), f64::from(p.1)));
     let (a, b) = (to_screen(from), to_screen(to));
     h.hover_at(a);
     h.run_steps(1);
@@ -2119,7 +2119,7 @@ fn drag_frame(h: &mut Harness<'static, HaloPdfApp>, from: (f32, f32), to: (f32, 
 }
 
 /// A transparent signature in the ink's colour: no paper, table or shadow is left.
-fn assert_clean_signature(image: &craft::review::SignatureImage) {
+fn assert_clean_signature(image: &halopdf_review::SignatureImage) {
     let (w, h) = (image.width() as usize, image.height() as usize);
     assert!(w > 200 && w > h * 2, "both words are framed and trimmed: {w}×{h}");
     let rgba = image.rgba();

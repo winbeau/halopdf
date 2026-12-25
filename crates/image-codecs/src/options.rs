@@ -24,7 +24,7 @@ impl Default for Limits {
     fn default() -> Self {
         // 2^30 pixels (e.g. 32768²) and, on 64-bit targets, 8 GiB: enough for the large
         // documents Photoshop users open (a 20000² RGBA 16-bit image is 3.2 GB). On 32-bit
-        // targets (wasm32 has a 4 GiB address space shared with the document, history and
+        // targets (a 4 GiB address space shared with the document, history and
         // the decoder's own buffers) 1 GiB is the most one buffer can safely ask for.
         let max_alloc = if cfg!(target_pointer_width = "64") { 8 << 30 } else { 1 << 30 };
         Limits { max_width: 1 << 18, max_height: 1 << 18, max_pixels: 1 << 30, max_alloc }
@@ -39,7 +39,7 @@ impl Limits {
     /// For a decoder that writes a band of rows at a time into the document's tiles instead of
     /// one buffer (TIFF, #8169): the largest document size, 300,000 px a side, on 64-bit
     /// targets, with `max_alloc` bounding each group of bands. 32-bit targets keep the
-    /// [`Default`] limits: wasm32's 4 GiB address space can't hold a larger document anyway.
+    /// [`Default`] limits: a 4 GiB address space can't hold a larger document anyway.
     pub fn banded() -> Self {
         let l = Limits::default();
         if cfg!(target_pointer_width = "64") { Limits { max_width: 300_000, max_height: 300_000, max_pixels: 300_000 * 300_000, ..l } } else { l }

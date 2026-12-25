@@ -31,14 +31,12 @@ halopdf_ui::words! {
     }
 }
 
-/// The platform whose key names a target's shortcut column shows; for the web, the one the browser runs on
-/// (`os`, the shell's).
-pub(crate) fn keymap_platform(target: Target, os: Platform) -> Platform {
+/// The platform whose key names a target's shortcut column shows.
+pub(crate) fn keymap_platform(target: Target) -> Platform {
     match target {
         Target::Mac => Platform::Mac,
         Target::Windows => Platform::Windows,
         Target::Linux => Platform::Linux,
-        Target::Web => os,
     }
 }
 
@@ -102,7 +100,7 @@ impl<'a> MenuBarUi<'a> {
 
 impl<'a> MenuBarUi<'a> {
     /// The platform the bar is on, for the shortcut column ([`halopdf_keymap::Chord::display`]): ⌘ glyphs on
-    /// [`Target::Mac`] and in a browser on a Mac, Ctrl names everywhere else. On [`Target::Mac`] the native bar
+    /// [`Target::Mac`], Ctrl names everywhere else. On [`Target::Mac`] the native bar
     /// has the keys, and this one takes none unless [`keyboard`](Self::keyboard) says so.
     pub fn target(mut self, target: Target) -> MenuBarUi<'a> {
         self.target = Some(target);
@@ -180,7 +178,7 @@ fn show_bar(props: &mut BarProps<'_>, ui: &mut Ui) -> MenuBarOutput {
         keymap: halopdf_ui::runtime::commands::keymap_generation(ui.ctx()),
     };
     let labels = halopdf_ui::runtime::derived::derived(ui.ctx(), ui.scope_id().with("menu-labels"), &key, || {
-        rows.bar_labels(&props.bar.menus, keymap_platform(props.target, os))
+        rows.bar_labels(&props.bar.menus, keymap_platform(props.target))
     });
     let (shared, labels) = (&rows, &*labels);
     let titles: Vec<MenuTitle<'_>> = props

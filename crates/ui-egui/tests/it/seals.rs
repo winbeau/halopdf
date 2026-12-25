@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use craft::host::{Picked, ScriptedFiles};
 use egui::{Pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_host::{Picked, ScriptedFiles};
 use halopdf_ui_egui::fill_sign::FillTool;
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
@@ -339,7 +339,7 @@ fn act(h: &mut App, tile: &str, name: &str) {
 /// Signatures and Seals: another name and size, another one first, and gone.
 #[test]
 fn kept_signatures_and_seals_can_be_named_sized_and_thrown_away() {
-    use craft::review::SavedSignature;
+    use halopdf_review::SavedSignature;
     let mut h = harness(1);
     add_seal(&mut h);
     add_seal(&mut h);
@@ -507,7 +507,7 @@ fn picture_format_sets_size_angle_and_opacity() {
 /// A photo of a signature comes into the signature pad without its paper, and with it when the user wants it.
 #[test]
 fn a_photographed_signature_loses_its_paper_in_the_pad() {
-    use craft::review::SavedSignature;
+    use halopdf_review::SavedSignature;
     let photo = {
         let image = image::RgbImage::from_fn(400, 160, |x, y| {
             let line = 80.0 + 40.0 * (f64::from(x) / 35.0).sin();
@@ -590,7 +590,7 @@ fn the_file_with_the_seals_is_the_users_alone() {
     use std::os::unix::fs::PermissionsExt as _;
     let folder = std::env::temp_dir().join(format!("halopdf-seal-settings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
-    let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(folder.clone()));
+    let options = halopdf_settings::OpenOptions::new(halopdf_settings::Location::Dir(folder.clone()));
     let (mut store, _) = halopdf_ui_egui::settings::Store::open_with(options);
     let mut h = harness(1);
     add_seal(&mut h);

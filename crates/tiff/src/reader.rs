@@ -624,7 +624,7 @@ mod tests {
 
     #[test]
     fn a_bigtiff_count_past_u32_max_never_follows_the_next_pointer() {
-        // the whole chain: on 32-bit targets (wasm32) the old cast truncated these counts to 1 and followed the pointer
+        // the whole chain: on 32-bit targets the old cast truncated these counts to 1 and followed the pointer
         for order in [ByteOrder::Little, ByteOrder::Big] {
             for declared in [(1u64 << 32) + 1, (2u64 << 32) + 1, (1u64 << 63) + 1] {
                 let d = bigtiff_chain(order, declared, 16);

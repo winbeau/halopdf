@@ -1,11 +1,11 @@
-//! SVG: the one place the Craft apps' SVG format code lives.
+//! SVG: the one place the SVG format code lives.
 //!
 //! - [`sniff`]: is this an SVG, or a gzip-compressed one (SVGZ)?
 //! - [`svgz`]: SVG text from the bytes of a file: SVGZ unpacked within a byte limit, UTF-8,
 //!   UTF-16 and ISO 8859-1 decoded.
 //! - [`guard`]: checks on the text before any XML reader or SVG converter sees it: how deep the
 //!   elements nest, and what the document type's entities expand to.
-//! - `tree` (feature `tree-core`): the full parser. usvg at the one version the Craft apps share,
+//! - `tree` (feature `tree-core`): the full parser. usvg at one version,
 //!   re-exported, behind an entry point that runs the checks above before it parses.
 //!
 //! Input is treated as hostile throughout: every size, count and depth is bounded, and a file

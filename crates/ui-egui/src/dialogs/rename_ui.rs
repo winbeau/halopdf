@@ -6,10 +6,10 @@
 
 use std::path::PathBuf;
 
-use craft::ui::contract::Bind;
-use craft::ui::dialog::dialog_id;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use halopdf_engine::{DocId, RenameError};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 
 use crate::HaloPdfApp;
 use crate::editing::SaveTarget;
@@ -204,7 +204,6 @@ impl HaloPdfApp {
                     *closed = new.clone();
                 }
                 // The renamed file is the version the document came from: not a change on disk.
-                #[cfg(not(target_arch = "wasm32"))]
                 self.watch.known_now(id, std::path::Path::new(&new));
                 self.notify_fmt("Renamed to {name}", &[("name", &name)]);
             }
@@ -218,18 +217,17 @@ impl HaloPdfApp {
 }
 
 #[cfg(test)]
-#[cfg(not(target_arch = "wasm32"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::KEY;
     use crate::HaloPdfApp;
-    use craft::ui::dialog::dialog_id;
-    use craft::ui::patterns::form_dialogs::HostedParamDialog;
     use egui::accesskit::Role;
     use egui_kittest::{
         Harness,
         kittest::{NodeT, Queryable},
     };
+    use halopdf_ui::dialog::dialog_id;
+    use halopdf_ui::patterns::form_dialogs::HostedParamDialog;
 
     const PDF: &[u8] = include_bytes!("../../tests/data/form.pdf");
 

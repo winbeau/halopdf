@@ -3,18 +3,18 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, CollectionEvent, Outcome as _, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::list::{List, ListRow};
-use craft::ui::notices::Notice;
-use craft::ui::text::TextField;
 use egui::Ui;
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
 use halopdf_engine::a11y::{TagContentItem, TagInfo, TagPlacement, TagProperty};
 use halopdf_engine::{DocId, Edit, ObjRef};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, CollectionEvent, Outcome as _, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::notices::Notice;
+use halopdf_ui::text::TextField;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {

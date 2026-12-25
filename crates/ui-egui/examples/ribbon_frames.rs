@@ -83,8 +83,8 @@ fn main() -> Result<(), String> {
     }
     let (bytes, long) = (document(2)?, document(1000)?);
     let mut harness = Harness::builder().with_size(size).with_pixels_per_point(2.0).build_eframe(move |cc| {
-        let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
+        let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_window::system::NoWindows));
+        halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         let mut app = support::app(&cc.egui_ctx);
         if let Err(e) = app.open_bytes(&cc.egui_ctx, "measure.pdf", None, bytes.clone()) {

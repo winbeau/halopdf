@@ -1,14 +1,11 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-//! Decide who draws the window frame, so every Craft app shows the same titlebar and borders on a
-//! given desktop.
+//! Decide who draws the window frame, so the app has the right title bar and borders on each
+//! desktop.
 //!
 //! egui apps either let the desktop draw the window frame (the title bar, borders and window
-//! buttons) or turn it off and draw their own. Across the suite this decision had drifted: some
-//! apps always drew their own frame on Linux, some always kept the desktop's, and some probed the
-//! compositor — so on KDE, say, one app wore KWin's title bar while another wore its own. This
-//! crate makes the decision one place.
+//! buttons) or turn it off and draw their own. This crate makes that decision in one place.
 //!
 //! The current rule is in [`policy`]: the app's own bar is the title bar by default, and the user
 //! setting "Use system title bar" turns that off. The first-generation rule ([`Choice::probe`],
@@ -55,7 +52,7 @@
 //! # Window restore
 //!
 //! [`restore`] (no egui) decides where a window opens, from the last session's geometry and the
-//! connected monitors, and keeps the `window.json` store beside `config.toml` on desktop (memory on the web).
+//! connected monitors, and keeps the `window.json` store beside `config.toml`.
 #![warn(missing_docs)]
 
 pub mod desktop;
@@ -68,8 +65,6 @@ pub mod native;
 pub mod native_menu;
 pub mod policy;
 pub mod system;
-#[cfg(windows)]
-mod win32;
 
 pub mod restore;
 
@@ -307,7 +302,7 @@ mod platform {
     /// also kills and reaps the child on timeout; this helper only bounds the caller's wait.
     fn bounded<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
         let (send, receive) = mpsc::sync_channel(1);
-        let spawned = std::thread::Builder::new().name("craft-window-probe".into()).spawn(move || {
+        let spawned = std::thread::Builder::new().name("halopdf-window-probe".into()).spawn(move || {
             let _ = send.send(f());
         });
         if spawned.is_err() {
@@ -349,7 +344,7 @@ mod platform {
             .ok()?;
         let stdout = child.stdout.take()?;
         let (send, receive) = mpsc::sync_channel(1);
-        let reader = std::thread::Builder::new().name("craft-window-gsettings".into()).spawn(move || {
+        let reader = std::thread::Builder::new().name("halopdf-window-gsettings".into()).spawn(move || {
             let mut stdout = stdout;
             let mut buf = String::new();
             let read = std::io::Read::read_to_string(&mut stdout, &mut buf);

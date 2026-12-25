@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use craft::host::{AppInfo, Host, ManualJobs, ScriptedFiles, Wake};
-use craft::platform::open::FileIntake;
-use craft::platform::watch::FileWatch;
+use halopdf_desktop::open::FileIntake;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{AppInfo, Host, ManualJobs, ScriptedFiles, Wake};
 use halopdf_ui_egui::{AppServices, HaloPdfApp};
 
 /// The app's identity for a test host.
@@ -18,7 +18,7 @@ pub(crate) fn info() -> AppInfo {
 pub(crate) fn services() -> AppServices {
     AppServices::new(
         Wake::none(),
-        craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
+        halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new()),
         None,
         FileIntake::new(Wake::none()).0,
         FileWatch::new(Wake::none()).inline(),

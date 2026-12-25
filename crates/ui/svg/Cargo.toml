@@ -15,7 +15,7 @@ workspace = true
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 roxmltree = "0.21.2"
 thiserror = { workspace = true }
-# The full SVG parser (Apache-2.0 OR MIT). The one version every Craft app uses: apps depend on
+# The full SVG parser (Apache-2.0 OR MIT). One version for all: the others depend on
 # halopdf-svg's `tree-core` feature and take usvg from its re-export, never directly.
 usvg = { version = "=0.48.1", default-features = false, optional = true }
 # Rendering the parsed tree uses the matching renderer version. Keep it behind an opt-in feature

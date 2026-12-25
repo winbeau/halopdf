@@ -1,11 +1,11 @@
 //! Room below text that a change of its format made longer: the note about what it runs over has a button that makes the change
 //! again with everything under the text moved down, as one step.
 
-use craft::pages::ui::PageBody;
-use craft::theme::variant::Tone;
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::Show as _;
 use halopdf_engine::{Document, Edit};
+use halopdf_pages::ui::PageBody;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::canvas_controls::SelectionOutline;
+use halopdf_ui::contract::Show as _;
 
 use super::chosen::{self, Chosen};
 use crate::HaloPdfApp;

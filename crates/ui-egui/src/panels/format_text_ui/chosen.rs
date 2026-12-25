@@ -5,8 +5,8 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use craft::pages::ui::{TextSelection as PageSelection, TextSpan};
 use halopdf_engine::{Document, PageLetters, Unfit};
+use halopdf_pages::ui::{TextSelection as PageSelection, TextSpan};
 use halopdf_render::PageText;
 
 use crate::canvas::PageSession;

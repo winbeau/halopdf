@@ -2,10 +2,10 @@
 //! makes. The dialog is a command dialog the app's dialog host shows.
 // PLAN: `dialogs.rs` needs `mod summarize;` (pdf-hub-w2 owns it); the pass runs from the host's `results`.
 
-use craft::ui::contract::Bind;
-use craft::ui::dialog::DialogResult;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use halopdf_engine::SummarySort;
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::DialogResult;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 
 use crate::HaloPdfApp;
 

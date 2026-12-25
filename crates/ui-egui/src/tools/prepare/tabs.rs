@@ -1,18 +1,18 @@
-use craft::behavior::{IconId, Value, keyed};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Radio, RadioGroup};
-use craft::ui::contract::{
+use halopdf_behavior::{IconId, Value, keyed};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Radio, RadioGroup};
+use halopdf_ui::contract::{
     Bind, CollectionEvent, Entry, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
-use craft::ui::display::Text;
-use craft::ui::form::{Field, Help};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::{Env, Label};
-use craft::ui::style::SurfaceKind;
-use craft::ui::text::{NumberField, TextField};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::{Field, Help};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::style::SurfaceKind;
+use halopdf_ui::text::{NumberField, TextField};
 
 use super::draft::{ACTION_KINDS, ActionDraft, FieldDraft};
 use super::properties::{check, code_row, count_row, select_row, text_row};

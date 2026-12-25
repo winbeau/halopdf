@@ -3,16 +3,16 @@
 //! hit priority ranks them against each other and the press machine holds each press to its release. The tool host
 //! shown after it takes every press no part took.
 
-use craft::behavior::{CursorIcon, HitLevel, HitPriority, HitShape, Input, Intent, Metrics, NavMove, PartKey, PartRef, PressPhase, Sense};
-use craft::keymap::{Chord, Key, Mods};
-use craft::ui::contract::{
+use egui::{Rect, Response, Vec2};
+use halopdf_behavior::{CursorIcon, HitLevel, HitPriority, HitShape, Input, Intent, Metrics, NavMove, PartKey, PartRef, PressPhase, Sense};
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_ui::contract::{
     Common, Component, Cx, Focus as _, MeasureCx, NoValue, Outcome, PartsCx, Pointer as _, Props as _, Role, TooltipAt, TooltipSpec, TooltipWhen,
 };
-use craft::ui::runtime::commands::FireSource;
-use craft::ui::runtime::env::Label;
-use craft::ui::runtime::focus::KeyUse;
-use craft::ui::style::{ComponentStyle, StyleCx};
-use egui::{Rect, Response, Vec2};
+use halopdf_ui::runtime::commands::FireSource;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
 
 /// What a part on the pages is: the page module that offered it reads its own presses by it. Each variant names its
 /// thing by the numbers the module keeps it by, never by its place in the part list, so a press held across passes

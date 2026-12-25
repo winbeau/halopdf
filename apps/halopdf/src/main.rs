@@ -18,7 +18,6 @@
 //! `--new-window` opens a window of its own. Without it, on Windows, a launch that only names files
 //! hands them to the HaloPDF already running, where they open as tabs (`single_instance`).
 //!
-// PLAN: apps/halopdf/Cargo.toml needs `craft = { workspace = true, features = ["automation", "window", "platform", "settings", "host", "ui"] }`; the manifest is not in this set's Files table.
 // PLAN: forms-02's `reorder_keys` wiring names no signature this set can call; its owner wires it here.
 
 // Release builds on Windows are GUI-subsystem programs, so launching the app doesn't open a console
@@ -92,7 +91,7 @@ fn settings_dir() -> Option<std::path::PathBuf> {
 
 /// Whether settings, logs and recovery live beside the executable (#157).
 fn portable() -> bool {
-    halopdf_ui_egui::settings::resolution().rule == craft::settings::Rule::Portable
+    halopdf_ui_egui::settings::resolution().rule == halopdf_settings::Rule::Portable
 }
 
 /// Move the settings and crash-recovery folders of the app's former name, PrintCraft, to the new
@@ -164,12 +163,12 @@ fn main() -> eframe::Result {
     halopdf_engine::use_installed_fonts();
     let raw_args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     // First, so the panic hook and every start-up warning are recorded.
-    let logger = craft::platform::logs::install(craft::platform::logs::LogNames::new("halopdf"));
+    let logger = halopdf_desktop::logs::install(halopdf_desktop::logs::LogNames::new("halopdf"));
     if let Some(value) = halopdf_platform::crypto_env::dropped() {
         let name = halopdf_platform::crypto_env::IA32CAP;
         log::warn!("{name} was set to {value}; HaloPDF started again without it (aws-lc stops on a CPU feature the processor lacks)");
     }
-    // Last-resort guard (app-agents.md rule 13): commands, edits, opens and saves catch panics and report
+    // Last-resort guard (AGENTS.md rule 5): commands, edits, opens and saves catch panics and report
     // them; this hook logs every panic, caught or not, with a backtrace when RUST_BACKTRACE is set.
     std::panic::set_hook(Box::new(|info| {
         let trace = std::backtrace::Backtrace::capture();
@@ -231,11 +230,11 @@ fn main() -> eframe::Result {
         let settings = halopdf_ui_egui::settings::open();
         let saved = settings.get();
         let title_bar = saved.layout.system_title_bar.map_or(Default::default(), |on| {
-            if on { craft::window::policy::TitleBarPref::System } else { craft::window::policy::TitleBarPref::Integrated }
+            if on { halopdf_window::policy::TitleBarPref::System } else { halopdf_window::policy::TitleBarPref::Integrated }
         });
         (title_bar, saved.behavior.language.clone())
     };
-    let frame = craft::window::policy::decide_for(craft::window::Prefix::new("HALOPDF"), craft::window::policy::Backend::from_env(), title_bar);
+    let frame = halopdf_window::policy::decide_for(halopdf_window::Prefix::new("HALOPDF"), halopdf_window::policy::Backend::from_env(), title_bar);
     let lang = startup_lang(saved_lang.as_deref(), &options);
     let choice = renderer_choice(std::env::var("HALOPDF_RENDERER").ok().as_deref());
     let launch = Launch { startup_time, files, options, create_images, combine, frame, lang, two_paged };
@@ -364,7 +363,7 @@ struct Launch {
     /// `--combine`: the files go to the Combine files tab.
     combine: bool,
     /// Who draws the root window's frame.
-    frame: craft::window::policy::Decision,
+    frame: halopdf_window::policy::Decision,
     /// The language the interface starts in, whose fonts are installed with the runtime.
     lang: halopdf_ui_egui::i18n::Lang,
     two_paged: bool,
@@ -373,7 +372,7 @@ struct Launch {
 impl Launch {
     /// Whether the app's bar is the title bar.
     fn integrated(&self) -> bool {
-        !matches!(self.frame.frame, craft::window::policy::Frame::Native)
+        !matches!(self.frame.frame, halopdf_window::policy::Frame::Native)
     }
 }
 
@@ -389,19 +388,19 @@ fn startup_lang(saved: Option<&str>, options: &[(String, String)]) -> halopdf_ui
 /// interface fonts of `lang`. Once per context, before the app is built.
 fn install_runtime(
     cc: &eframe::CreationContext<'_>,
-    frame: craft::window::policy::Decision,
+    frame: halopdf_window::policy::Decision,
     lang: halopdf_ui_egui::i18n::Lang,
 ) -> Result<(), String> {
-    use craft::host::target::{Backend, ShellInfo};
-    use craft::ui::InstallSpec;
+    use halopdf_host::target::{Backend, ShellInfo};
+    use halopdf_ui::InstallSpec;
     let ctx = cc.egui_ctx.clone();
-    let system = craft::ui::runtime::env::SystemReader::start(move || ctx.request_repaint());
+    let system = halopdf_ui::runtime::env::SystemReader::start(move || ctx.request_repaint());
     #[cfg(target_os = "windows")]
     let windows = std::sync::Arc::new(desktop_monitors::DesktopWindows::new(cc.winit_window()));
     #[cfg(not(target_os = "windows"))]
-    let windows = std::sync::Arc::new(craft::window::system::SystemWindows);
+    let windows = std::sync::Arc::new(halopdf_window::system::SystemWindows);
     let spec = InstallSpec::new(ShellInfo::default().backend(Backend::from_env()), windows).system(system).app_id(APP_ID).frame(frame);
-    craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(lang))
+    halopdf_ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(lang))
         .map(drop)
         .map_err(|error| format!("the runtime could not be installed: {error}"))
 }
@@ -457,18 +456,18 @@ fn app_creator<'a>(
     let Launch { startup_time, files, options, create_images, combine, frame, lang, two_paged } = launch;
     // Whether the app's own bar is the title bar, so the window is undecorated.
     #[cfg(target_os = "windows")]
-    let integrated = !matches!(frame.frame, craft::window::policy::Frame::Native);
+    let integrated = !matches!(frame.frame, halopdf_window::policy::Frame::Native);
     Box::new(move |cc| {
         started.set(true);
         startup_stage(startup_time, "renderer ready, installing fonts and runtime");
         install_runtime(cc, frame, lang)?;
         let ctx = cc.egui_ctx.clone();
-        let wake = craft::host::Wake::new(move || ctx.request_repaint());
+        let wake = halopdf_host::Wake::new(move || ctx.request_repaint());
         // Files a second launch hands over arrive through the single-instance server.
         // PLAN: assumed single_instance::Server::connect(&self, &egui::Context) -> FileIntake and apple_events::AppleEvents::connect(&self, IntakeSender, &egui::Context) (pdf-shell-w6).
         let intake = match instance {
             Some(server) => server.connect(&cc.egui_ctx),
-            None => craft::platform::open::FileIntake::new(wake).0,
+            None => halopdf_desktop::open::FileIntake::new(wake).0,
         };
         // Finder, Open With and the Dock deliver files as Apple events, not arguments; each frame
         // drains them into the intake.

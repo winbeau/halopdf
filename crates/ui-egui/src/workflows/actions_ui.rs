@@ -1,26 +1,26 @@
 //! Action Wizard: the actions (HaloPDF's and your own), running one over files in the
 //! background, and creating or editing an action's steps. Your actions are remembered.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::docpath::names::{CopyNumbering, unique_file_name};
-use craft::host::queue::Priority;
-use craft::host::{Files, PickRequest, Picked, WriteIntent};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::{FormDialog, ListManager, ListManagerAction, ListManagerChoice, ListManagerEntry, ListManagerWords};
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::Env;
-use craft::ui::sections::Section;
-use craft::ui::text::TextField;
 use egui::Ui;
 use halopdf_engine::actions::{Action, Step, builtin};
+use halopdf_host::queue::Priority;
+use halopdf_host::{PickRequest, Picked};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::{FormDialog, ListManager, ListManagerAction, ListManagerChoice, ListManagerEntry, ListManagerWords};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::sections::Section;
+use halopdf_ui::text::TextField;
 
+use super::files::write_beside;
 use super::job_count::JobCount;
 use crate::HaloPdfApp;
 use crate::dialogs::cards::{card, cards};
@@ -33,7 +33,7 @@ pub struct ActionOutcome {
 }
 
 /// The queue of Action Wizard runs: one at a time, each answering with its summary.
-pub(crate) type ActionJobs = craft::host::queue::JobQueue<(), ActionOutcome>;
+pub(crate) type ActionJobs = halopdf_host::queue::JobQueue<(), ActionOutcome>;
 
 /// An action being created or edited, and the step the Add Step choice offers.
 #[derive(Clone, Default, PartialEq)]
@@ -258,22 +258,6 @@ pub(crate) fn pass(app: &mut HaloPdfApp) {
     }
 }
 
-/// Keep each result, including when input basenames repeat or an earlier run already used the name.
-/// The search is bounded and never falls back to an occupied destination.
-fn write_result(files: &dyn Files, dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
-    // Taken by anything of that name, whether it can be read or not: a file of the user's that can't be would be
-    // replaced, and a link to a file that is gone would have the result written wherever it leads.
-    let taken = |n: &str| {
-        let path = dir.join(n);
-        files.exists(&path) || files.read(&path).is_ok() || std::fs::symlink_metadata(&path).is_ok()
-    };
-    let unique = unique_file_name(name, CopyNumbering::Parenthesized, taken);
-    if taken(&unique) {
-        return Err(crate::i18n::fmt(tl!("No free file name for {name}"), &[("name", name)]));
-    }
-    files.write(&dir.join(&unique), bytes, WriteIntent::SaveAs).map(|_| ()).map_err(|e| e.to_string())
-}
-
 impl HaloPdfApp {
     /// Built-in actions, then the user's.
     pub fn all_actions(&self) -> Vec<Action> {
@@ -288,16 +272,12 @@ impl HaloPdfApp {
             self.notify_tr("An action is already running");
             return;
         }
-        // The web has no folder to pick: the results download.
-        #[cfg(target_arch = "wasm32")]
-        self.run_action_into(action, files, PathBuf::new());
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_first(PickRequest::folder("action.results").title(tl!("Choose a folder for the results")), None, move |app, _, dir| {
             app.run_action_into(action, files, dir)
         });
     }
 
-    /// [`Self::run_action_on`] once the folder for the results is known (empty on the web).
+    /// [`Self::run_action_on`] once the folder for the results is known.
     fn run_action_into(&mut self, action: Action, files: Vec<(String, Vec<u8>)>, dir: PathBuf) {
         // Another run may have started while the folder picker was open.
         if self.action_run.is_some() {
@@ -320,9 +300,9 @@ impl HaloPdfApp {
                 job_count.set(i, total);
                 wake.wake();
                 let r = halopdf_engine::actions::run_on(&action, &name, Arc::new(bytes), |_, _| {})
-                    .and_then(|r| write_result(host.files(), &dir, &name, &r.bytes));
+                    .and_then(|r| write_beside(host.files(), &dir, &name, &r.bytes));
                 match r {
-                    Ok(()) => ok += 1,
+                    Ok(_) => ok += 1,
                     Err(e) => failed.push(format!("{name}: {e}")),
                 }
             }
@@ -340,9 +320,6 @@ impl HaloPdfApp {
 
     /// Show the running action's progress, and its summary when done.
     pub(crate) fn poll_action(&mut self) {
-        // Without lanes the owner runs the job, one per pass.
-        #[cfg(target_arch = "wasm32")]
-        self.action_jobs.run_inline(1);
         let Some(count) = self.action_run.clone() else { return };
         if let Some(finished) = self.action_jobs.try_recv() {
             self.action_run = None;
@@ -361,34 +338,24 @@ impl HaloPdfApp {
     /// Start: ask for the files, then run the action named `name` on them.
     pub(crate) fn start_selected_action(&mut self, name: &str) {
         let Some(action) = self.all_actions().into_iter().find(|a| a.name == name) else { return };
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let title = crate::i18n::fmt(tl!("Files for {name}"), &[("name", &action.name)]);
-            let request = PickRequest::open_many("action.files").title(title).filter("PDF", &["pdf"]);
-            self.pick_file(request, None, move |app, _, picked| {
-                let Picked::Paths(paths) = picked else { return };
-                let mut files = Vec::new();
-                for p in paths {
-                    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    match app.host.files().read(&p) {
-                        Ok(b) => files.push((name, b)),
-                        Err(e) => return app.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &e.to_string())]),
-                    }
+
+        let title = crate::i18n::fmt(tl!("Files for {name}"), &[("name", &action.name)]);
+        let request = PickRequest::open_many("action.files").title(title).filter("PDF", &["pdf"]);
+        self.pick_file(request, None, move |app, _, picked| {
+            let Picked::Paths(paths) = picked else { return };
+            let mut files = Vec::new();
+            for p in paths {
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                match app.host.files().read(&p) {
+                    Ok(b) => files.push((name, b)),
+                    Err(e) => return app.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &e.to_string())]),
                 }
-                if !files.is_empty() {
-                    // Asks for the results folder: a second picker, now that this one has closed.
-                    app.run_action_on(action, files);
-                }
-            });
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            // The open document stands in for a file picker.
-            if let Some(doc) = self.active_ids().and_then(|(_, id)| self.session.get(id)) {
-                let files = vec![(doc.name.clone(), doc.bytes.to_vec())];
-                self.run_action_on(action, files);
             }
-        }
+            if !files.is_empty() {
+                // Asks for the results folder: a second picker, now that this one has closed.
+                app.run_action_on(action, files);
+            }
+        });
     }
 }
 
@@ -456,7 +423,8 @@ mod tests {
         std::fs::write(dir.join("closed.pdf"), b"mine").unwrap();
         std::fs::set_permissions(dir.join("closed.pdf"), std::fs::Permissions::from_mode(0o200)).unwrap();
         for name in ["linked", "closed"] {
-            write_result(&craft::host::NoPickFiles::default(), &dir, &format!("{name}.pdf"), b"result").unwrap();
+            let written = write_beside(&halopdf_host::NoPickFiles::default(), &dir, &format!("{name}.pdf"), b"result");
+            assert_eq!(written.as_deref(), Ok(&*format!("{name} (2).pdf")));
             assert_eq!(std::fs::read(dir.join(format!("{name} (2).pdf"))).ok().as_deref(), Some(&b"result"[..]), "{name}");
         }
         assert!(!dir.join("elsewhere/gone.pdf").exists() && dir.join("linked.pdf").is_symlink(), "nothing goes through the link");

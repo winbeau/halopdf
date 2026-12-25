@@ -49,8 +49,8 @@ fn has_field(h: &Harness<'static, HaloPdfApp>, placeholder: &str) -> bool {
 
 /// The find bar's Replace All button label, as the framework words it.
 fn replace_all() -> String {
-    use craft::i18n::WordSet as _;
-    craft::text::ui::find::FindLabels::english().replace_all.as_str().to_owned()
+    use halopdf_i18n::WordSet as _;
+    halopdf_text::ui::find::FindLabels::english().replace_all.as_str().to_owned()
 }
 
 /// The find bar's Replace with field: a text field named by its label, with no placeholder.

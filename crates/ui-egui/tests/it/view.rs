@@ -273,7 +273,7 @@ fn page_gaps_comparison_harness() -> Harness<'static, HaloPdfApp> {
         h.run_steps(1);
     }
     h.run_steps(2);
-    assert_eq!(h.state().compare.as_ref().unwrap().views.lead, craft::pages::ui::Lead::Left);
+    assert_eq!(h.state().compare.as_ref().unwrap().views.lead, halopdf_pages::ui::Lead::Left);
     assert_eq!(h.state().active, Some(1));
     h
 }
@@ -754,7 +754,7 @@ fn the_rail_page_box_and_position_fit_a_long_document() {
     let page_box = h.get_by_role_and_label(Role::TextInput, "Current page");
     assert_eq!(page_box.value().as_deref(), Some("1488"));
     // The box has the room for four digits: its text is not cut off.
-    let body = craft::ui::runtime::env::Env::of_root(&h.ctx).tokens.typography.body.size;
+    let body = halopdf_ui::runtime::env::Env::of_root(&h.ctx).tokens.typography.body.size;
     let digits = h.ctx.fonts_mut(|fonts| fonts.layout_no_wrap("1488".into(), egui::FontId::proportional(body), egui::Color32::PLACEHOLDER).size().x);
     assert!(page_box.rect().width() >= digits + 6.0, "page box {:?} cuts off four digits ({digits} points wide)", page_box.rect());
     // The position beside it ("(1500 of 1500)") stays inside the window rather than running past the bar.
@@ -1715,7 +1715,7 @@ fn the_hand_tool_moves_the_page_with_the_pointer() {
 fn required_fields_get_a_red_border_when_highlighting() {
     let _gpu = gpu();
     let mut h = form_harness();
-    h.state_mut().set_theme_preference(craft::theme::ModeChoice::Light);
+    h.state_mut().set_theme_preference(halopdf_theme::ModeChoice::Light);
     h.set_option("panel", "none").unwrap();
     h.set_option("fields", "on").unwrap();
     let props = halopdf_engine::FieldProps { required: Some(true), ..Default::default() };
@@ -1729,7 +1729,7 @@ fn required_fields_get_a_red_border_when_highlighting() {
     let img = h.render().expect("renders");
     let px = *img.get_pixel((at.x * ppp) as u32, (at.y * ppp) as u32);
     // The colour of the theme the app is showing (Crystal), not of a built-in one.
-    let expected = craft::ui::runtime::env::Env::of_root(&h.ctx).tokens.color.status.bad.solid.0;
+    let expected = halopdf_ui::runtime::env::Env::of_root(&h.ctx).tokens.color.status.bad.solid.0;
     assert_eq!(px.0, expected, "the required field uses the status-bad border");
 }
 
@@ -2214,9 +2214,9 @@ fn the_pages_panel_tools_insert_from_a_file_and_extract() {
     let out = dir.join("out");
     std::fs::create_dir_all(&out).unwrap();
     // The file picker answers with the file to insert, then the folder picker with the folder to extract into.
-    let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([
-        craft::host::Picked::Paths(vec![more.clone()]),
-        craft::host::Picked::Paths(vec![out.clone()]),
+    let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering([
+        halopdf_host::Picked::Paths(vec![more.clone()]),
+        halopdf_host::Picked::Paths(vec![out.clone()]),
     ]));
     let host_files = files.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
@@ -2246,7 +2246,7 @@ fn the_pages_panel_tools_insert_from_a_file_and_extract() {
 
     h.state_mut().views[0].select_pages(&[1, 2]);
     tool(&mut h, "page.extract");
-    assert!(h.state().dialogs.is_open::<craft::ui::patterns::form_dialogs::HostedParamDialog>(), "Extract opens for the selection");
+    assert!(h.state().dialogs.is_open::<halopdf_ui::patterns::form_dialogs::HostedParamDialog>(), "Extract opens for the selection");
     h.get_by_label("Extract pages as separate files").click();
     h.run_steps(2);
     h.get_all_by_label("Extract").last().unwrap().click();

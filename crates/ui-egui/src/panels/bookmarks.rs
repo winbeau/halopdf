@@ -1,19 +1,19 @@
 use super::right::PanelResult;
 use super::{HaloPdfApp, Nav};
-use craft::behavior::IconId;
-use craft::behavior::{DisplayOrder, GesturePhase, ItemSource, Mixed, Selection};
-use craft::keymap::CommandRef;
-use craft::ui::buttons::IconButton;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Props, SelectMode, Show, ShowCollection, ShowContainer, Sizing, request_rename};
-use craft::ui::display::Divider;
-use craft::ui::list::{HueTarget, List, ListRow, OpenSet};
-use craft::ui::menu::{Menu, MenuItem, PanelRow};
-use craft::ui::notices::Notice;
-use craft::ui::primitives::IconSpec;
-use craft::ui::style::{DataColor, GlyphRole};
-use craft::ui::text::TextField;
+use halopdf_behavior::IconId;
+use halopdf_behavior::{DisplayOrder, GesturePhase, ItemSource, Mixed, Selection};
+use halopdf_keymap::CommandRef;
 use halopdf_render::OutlineItem;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{ActivateOn, Bind, CollectionEvent, Props, SelectMode, Show, ShowCollection, ShowContainer, Sizing, request_rename};
+use halopdf_ui::display::Divider;
+use halopdf_ui::list::{HueTarget, List, ListRow, OpenSet};
+use halopdf_ui::menu::{Menu, MenuItem, PanelRow};
+use halopdf_ui::notices::Notice;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::style::{DataColor, GlyphRole};
+use halopdf_ui::text::TextField;
 
 /// What the user asked to do with a bookmark (applied after the panel is drawn).
 #[derive(Clone, Debug, PartialEq)]
@@ -231,9 +231,9 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
         // Centred in the panel with a glyph above, as the old panel showed an empty list.
         ui.add_space(40.0);
         ui.vertical_centered(|ui| {
-            craft::ui::display::Icon::new(IconSpec::svg(IconId::new("bookmark-plus"))).show(ui);
+            halopdf_ui::display::Icon::new(IconSpec::svg(IconId::new("bookmark-plus"))).show(ui);
             ui.add_space(8.0);
-            craft::ui::display::Text::new(tl!("This document has no bookmarks.").to_string()).show(ui);
+            halopdf_ui::display::Text::new(tl!("This document has no bookmarks.").to_string()).show(ui);
         });
         return result;
     }
@@ -391,7 +391,7 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
 
     if info.outline_more {
         Notice::new(
-            craft::theme::variant::Tone::Neutral,
+            halopdf_theme::variant::Tone::Neutral,
             tl!("Some bookmarks are not shown here: the panel lists a limited number, nested a limited depth."),
         )
         .show(ui);

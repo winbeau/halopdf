@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use craft::host::{PickId, PickRequest, Picked};
+use halopdf_host::{PickId, PickRequest, Picked};
 
 use crate::HaloPdfApp;
 use crate::files::PickTarget;
@@ -50,7 +50,7 @@ impl HaloPdfApp {
     }
 
     /// [`Self::pick_file`] for one path: `then` gets the first chosen path, and nothing runs when
-    /// the picker is cancelled. On the web the path is the browser's file name.
+    /// the picker is cancelled.
     pub(crate) fn pick_first(
         &mut self,
         request: PickRequest,
@@ -80,7 +80,7 @@ impl HaloPdfApp {
             if chosen && !self.still_pick_target(target) {
                 continue;
             }
-            // Last-resort guard (AGENTS.md §4), as for commands: this work runs on behalf of the
+            // Last-resort guard (AGENTS.md rule 5), as for commands: this work runs on behalf of the
             // command that asked, and a panic in it must not take the app down.
             if let Err(m) = halopdf_engine::guard(|| then(self, ctx, picked)) {
                 self.notify_fmt("That didn't work: an internal error stopped it ({m}).", &[("m", m.as_str())]);

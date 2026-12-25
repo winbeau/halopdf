@@ -143,8 +143,9 @@ pub(crate) fn ungroup_ops(
         None => None,
         Some(_) => Some(Matrix(numbers(b"Matrix", 6).and_then(|m| <[f64; 6]>::try_from(m).ok()).ok_or_else(|| invalid("its matrix is unreadable"))?)),
     };
-    let own = s.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned());
-    if s.dict.get(b"Resources").is_some() && own.is_none() {
+    let entry = halopdf_model::resources::entry(doc, &s.dict);
+    let own = entry.map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned());
+    if entry.is_some() && own.is_none() {
         return Err(invalid("its resources can't be read"));
     }
     // A form without its own resources uses the ones it is drawn with (PDF 1.1).
@@ -185,8 +186,15 @@ pub(crate) fn ungroup_ops(
     // What it draws is read for text whether it is a group or not, and for blend modes only in a
     // group: without one, blending inside draws the same inline. The form itself is being read,
     // so drawing itself again is content that can't be checked.
-    let mut walk =
-        BlendWalk { path: form.as_ref().into_iter().collect(), known: HashMap::new(), reads: 0, budget, text: false, group: group.is_some() };
+    let mut walk = BlendWalk {
+        page: resources,
+        path: form.as_ref().into_iter().collect(),
+        known: HashMap::new(),
+        reads: 0,
+        budget,
+        text: false,
+        group: group.is_some(),
+    };
     let unchecked = blends_inside(doc, &form_res, &ops, 0, &mut walk);
     if unchecked && group.is_some() {
         return Err(refuse("it is a transparency group with blend modes inside, or content inside that can't be checked"));
@@ -488,9 +496,10 @@ const MAX_NESTED_READS: usize = 1024;
 /// form drawing itself), the answers for each form with resources of its own (whether it blends
 /// or can't be checked, and whether it shows text; neither depends on who draws it), how many
 /// reads it has made, the decode budget they share with the form itself, whether the content
-/// being walked shows text itself or through a Form XObject it draws, and whether blend modes
-/// count (they do in a group).
+/// being walked shows text itself or through a Form XObject it draws, whether blend modes
+/// count (they do in a group), and the page's resources.
 struct BlendWalk<'a> {
+    page: &'a Dict,
     path: Vec<halopdf_cos::ObjRef>,
     known: HashMap<halopdf_cos::ObjRef, (bool, bool)>,
     reads: usize,
@@ -575,7 +584,7 @@ fn inherits_resources(doc: &Document, resources: &Dict, op: &Op, budget: &mut De
         // A shading pattern has no content of its own.
         _ => int_of(doc, dict, b"PatternType") == Some(1),
     };
-    drawn && dict.get(b"Resources").is_none() && (cat == b"Font" || stream.is_none_or(|s| names_resources(doc, s, budget)))
+    drawn && halopdf_model::resources::entry(doc, dict).is_none() && (cat == b"Font" || stream.is_none_or(|s| names_resources(doc, s, budget)))
 }
 
 /// Whether content stream `s` names a resource (or can't be read within `budget` to tell): device
@@ -654,7 +663,7 @@ fn blends_inside(doc: &Document, resources: &Dict, ops: &[Op], depth: usize, wal
         let Ok(data) = walk.budget.decode_strict(doc, nested) else { return true };
         let own_resources = nested.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned());
         let has_own = own_resources.is_some();
-        let own = own_resources.unwrap_or_else(|| resources.clone());
+        let own = own_resources.or_else(|| halopdf_model::resources::lent(doc, resources, walk.page)).unwrap_or_else(|| resources.clone());
         let inner = parse(&data);
         if inner.skipped > 0 {
             return true;

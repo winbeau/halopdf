@@ -5,10 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::host::PickRequest;
-use craft::review::SignatureImage;
 use halopdf_engine::sign::{self, Appearance, AppearanceLabels, Certificate, DigitalId, Name, PrivateKey};
 use halopdf_engine::{DocId, EditError, SignOptions, SignatureInfo, SignatureStatus, StatusCaptions};
+use halopdf_host::PickRequest;
+use halopdf_review::SignatureImage;
 
 use crate::FilePurpose;
 use crate::HaloPdfApp;
@@ -203,7 +203,6 @@ pub struct SignView {
 
 /// Where the desktop app saves new digital IDs: next to the recovery folder (`…/HaloPDF/Digital IDs`,
 /// or `HaloPDFData/Digital IDs` in portable mode). The app takes it through its services.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn platform_id_dir() -> Option<PathBuf> {
     crate::recovery::default_dir().and_then(|d| d.parent().map(|p| p.join("Digital IDs")))
 }
@@ -285,7 +284,7 @@ fn entry_unusable(u: &sign::windows::Unusable) -> DigitalIdEntry {
 impl HaloPdfApp {
     /// Export certificate: write `c` as PEM into a chosen folder, named after its subject.
     pub(crate) fn export_certificate(&mut self, c: &Certificate) {
-        let name = format!("{}.cer", craft::docpath::names::safe_file_name(&c.display_name(), "attachment"));
+        let name = format!("{}.cer", halopdf_docpath::names::safe_file_name(&c.display_name(), "attachment"));
         self.write_files(&[(name, std::sync::Arc::new(certificate_pem(c).into_bytes()))], "Export certificate");
     }
 
@@ -501,9 +500,8 @@ impl HaloPdfApp {
 
     /// Writes the `signed` document to `path`, and shows it.
     fn save_signed(&mut self, signed: Arc<Vec<u8>>, signing: Signing, path: &Path) -> Result<(), String> {
-        craft::atomic::atomic_write(path, signed.as_slice()).map_err(|e| format!("Could not save: {e}"))?;
+        halopdf_atomic::atomic_write(path, signed.as_slice()).map_err(|e| format!("Could not save: {e}"))?;
         // Our own write is not a change on disk to reload (#431).
-        #[cfg(not(target_arch = "wasm32"))]
         self.watch.known_now(signing.doc, path);
         self.session.mark_signed(signing.doc, signed, Some(path.to_string_lossy().into_owned())).map_err(|e| e.to_string())?;
         #[cfg(target_os = "macos")]
@@ -715,12 +713,12 @@ mod tests {
     /// folder, as a test's, says so: it used to save the private key among the user's own.
     #[test]
     fn a_new_digital_id_is_saved_only_where_the_services_say() {
-        use craft::host::Wake;
+        use halopdf_host::Wake;
         let app = |ids: Option<PathBuf>| {
-            let host = craft::host::Host::builder(craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).build();
-            let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-            let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-            let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+            let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).build();
+            let (intake, _) = halopdf_desktop::open::FileIntake::new(Wake::none());
+            let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+            let watch = halopdf_desktop::watch::FileWatch::new(Wake::none()).inline();
             let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch).with_id_dir(ids);
             let mut app = HaloPdfApp::with_host(std::sync::Arc::new(host), services);
             app.sign_draft = Some(new_id_draft());
@@ -752,10 +750,10 @@ mod tests {
 
     #[test]
     fn an_exported_certificate_is_written_inside_the_chosen_folder() {
-        use craft::host::{AppInfo, Host, Picked, ScriptedFiles, Wake};
-        use craft::platform::clipboard::{Clipboard, EventClipboard};
-        use craft::platform::open::FileIntake;
-        use craft::platform::watch::FileWatch;
+        use halopdf_desktop::clipboard::{Clipboard, EventClipboard};
+        use halopdf_desktop::open::FileIntake;
+        use halopdf_desktop::watch::FileWatch;
+        use halopdf_host::{AppInfo, Host, Picked, ScriptedFiles, Wake};
         use std::sync::Arc;
 
         let out = PathBuf::from("/scripted/out");
@@ -1077,12 +1075,12 @@ mod tests {
         let dir = scratch();
         let saved = create_in(&dir).unwrap();
         let out_pdf = dir.join("signed.pdf");
-        let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Paths(vec![out_pdf.clone()])]));
-        let host = craft::host::Host::builder(craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).files(files).build();
-        let (intake, _) = craft::platform::open::FileIntake::new(craft::host::Wake::none());
-        let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-        let watch = craft::platform::watch::FileWatch::new(craft::host::Wake::none()).inline();
-        let services = crate::AppServices::new(craft::host::Wake::none(), clipboard, None, intake, watch);
+        let files = std::sync::Arc::new(halopdf_host::ScriptedFiles::answering([halopdf_host::Picked::Paths(vec![out_pdf.clone()])]));
+        let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).files(files).build();
+        let (intake, _) = halopdf_desktop::open::FileIntake::new(halopdf_host::Wake::none());
+        let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+        let watch = halopdf_desktop::watch::FileWatch::new(halopdf_host::Wake::none()).inline();
+        let services = crate::AppServices::new(halopdf_host::Wake::none(), clipboard, None, intake, watch);
         let mut import_app = HaloPdfApp::with_host(std::sync::Arc::new(host), services);
         let mut import_draft = SignDraft::new(0, None, None, None, &[]);
         import_draft.new_id.create = false;

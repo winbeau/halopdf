@@ -1,21 +1,21 @@
 //! Shared Field Properties for Prepare a form. Each property is opt-in, and appearance
 //! changes are merged per field so a mixed selection keeps everything the user did not edit.
 
-use craft::behavior::{ColumnWidth, Mixed, Value};
-use craft::theme::Srgba;
-use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::{Grid, Row};
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::Label;
-use craft::ui::runtime::overlay::CloseReason;
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::text::{NumberField, TextField};
 use egui::{Context, Ui};
+use halopdf_behavior::{ColumnWidth, Mixed, Value};
 use halopdf_engine::{BorderStyle, CheckStyle, DocId, Edit, FieldFont, FieldLookPatch, FieldProps, FormFieldKind, field_flags};
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, HeldAnswer, HeldOk, StackDialog, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::{Grid, Row};
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::text::{NumberField, TextField};
 use serde_json::{Value as Json, json};
 
 use crate::comments::colours::{self, RecentColours, Unset};
@@ -298,7 +298,7 @@ impl StackDialog for SharedFieldPropsDialog {
     }
 
     fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<()>> {
-        let measuring = craft::ui::runtime::measure::active(ui.ctx());
+        let measuring = halopdf_ui::runtime::measure::active(ui.ctx());
         let finish = self.held.is_accepted();
         let SharedFieldPropsDialog { draft, held, recent, pending_colour } = self;
         let refusal = held.refusal().filter(|(_, refused)| **refused == *draft).map(|(reason, _)| reason.clone());

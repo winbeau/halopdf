@@ -8,12 +8,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use craft::host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
-use craft::platform::clipboard::{Clipboard, SystemClipboard};
-use craft::platform::open::{FileIntake, IntakeSender};
-use craft::platform::watch::FileWatch;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use halopdf_desktop::clipboard::{Clipboard, SystemClipboard};
+use halopdf_desktop::open::{FileIntake, IntakeSender};
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 
 use crate::canvas::PageDisplay;
 use crate::{AppServices, HaloPdfApp};

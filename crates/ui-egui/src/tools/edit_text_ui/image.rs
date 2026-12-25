@@ -1,21 +1,21 @@
 use super::{DocInfo, Edit, MAX_OUTLINES, PageGeometry, PageSession, PageXform, Pos2, Rect, Stroke, user_box};
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
-use craft::behavior::geometry::{
+use halopdf_behavior::geometry::{
     BoxAllow, BoxPart, BoxRules, BoxState, CropBox, CropGuide, ScaleRule, SnapKind, SnapOptions, SnapTarget, TransformMode,
 };
-use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Vec2};
-use craft::behavior::{CanvasView, CursorIcon, EditEvent, HitShape, IconId, PointerButton};
-use craft::draw::ui::transform::{RotateZone, TransformBox};
-use craft::imaging::ui::transform_preview::{PreviewMap, PreviewPixels, PreviewTextures, TransformPreview};
-use craft::pages::ui::{PageBody, PageRevision, PageSnap, PlacedPage};
-use craft::ui::buttons::Button;
-use craft::ui::canvas::{CropApply, CropOutside, CropOverlay};
-use craft::ui::canvas_controls::{SelectionOutline, SmartGuides, SmartLine, TaskBar};
-use craft::ui::contract::{Access, Bind, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Show as _};
-use craft::ui::display::Divider;
-use craft::ui::menu::{Menu, MenuIcon, MenuIconRow, MenuItem};
-use craft::ui::primitives::Serials;
-use craft::ui::style::{ComponentStyle, Metrics, StyleCx};
+use halopdf_behavior::kurbo::{BezPath, Point, Rect as DocRect, Vec2};
+use halopdf_behavior::{CanvasView, CursorIcon, EditEvent, HitShape, IconId, PointerButton};
+use halopdf_draw::ui::transform::{RotateZone, TransformBox};
+use halopdf_imaging::ui::transform_preview::{PreviewMap, PreviewPixels, PreviewTextures, TransformPreview};
+use halopdf_pages::ui::{PageBody, PageRevision, PageSnap, PlacedPage};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::canvas::{CropApply, CropOutside, CropOverlay};
+use halopdf_ui::canvas_controls::{SelectionOutline, SmartGuides, SmartLine, TaskBar};
+use halopdf_ui::contract::{Access, Bind, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Show as _};
+use halopdf_ui::display::Divider;
+use halopdf_ui::menu::{Menu, MenuIcon, MenuIconRow, MenuItem};
+use halopdf_ui::primitives::Serials;
+use halopdf_ui::style::{ComponentStyle, Metrics, StyleCx};
 
 pub(crate) use halopdf_engine::Matrix;
 
@@ -241,8 +241,8 @@ fn guides(doc: &halopdf_engine::Document, page: usize, picture: usize, rotation:
     let mut out = Vec::new();
     let mut add = |r: DocRect, edge: SnapKind, middle: Option<SnapKind>, whole: bool| {
         for (along, ends, centre, span) in [
-            (craft::behavior::Axis::Y, [r.x0, r.x1], r.center().x, (r.y0, r.y1)),
-            (craft::behavior::Axis::X, [r.y0, r.y1], r.center().y, (r.x0, r.x1)),
+            (halopdf_behavior::Axis::Y, [r.x0, r.x1], r.center().x, (r.y0, r.y1)),
+            (halopdf_behavior::Axis::X, [r.y0, r.y1], r.center().y, (r.x0, r.x1)),
         ] {
             let mut line = |at: f64, kind: SnapKind| {
                 let mut target = SnapTarget::new(along, at, kind);
@@ -524,7 +524,7 @@ struct PicturePaperStyle {
 
 /// Fills the quad a moving or resized picture left behind on its page with white paper, so the old pixels
 /// on the page raster do not show beside or under `TransformPreview`.
-#[derive(craft::ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(canvas_control, content_painter, unregistered)]
 struct PicturePaper {
     #[common]
@@ -542,7 +542,7 @@ impl PicturePaper {
 impl Component for PicturePaper {
     const ROLE: Role = Role::GROUP;
     const ALT_ROLES: &'static [Role] = &[Role::None];
-    const INPUT: craft::behavior::Input = craft::behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const PARTS: bool = false;
     const STOPS: bool = false;
     const OVERLAYS: bool = false;
@@ -558,8 +558,8 @@ impl Component for PicturePaper {
         egui::Vec2::ZERO
     }
 
-    fn sense(&self) -> craft::behavior::Sense {
-        craft::behavior::Sense::empty()
+    fn sense(&self) -> halopdf_behavior::Sense {
+        halopdf_behavior::Sense::empty()
     }
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
@@ -634,7 +634,7 @@ fn crop_controls(
     let has_crop = image.has_editor_crop() || !same_rect(keep, initial_keep);
     let (mut reset, mut cancel, mut done) = (false, false, false);
     let anchor = corners_of(match &shown.edit.shown {
-        Some(craft::behavior::Mixed::Same(shown)) => shown.rect,
+        Some(halopdf_behavior::Mixed::Same(shown)) => shown.rect,
         _ => before.rect,
     });
     let _ = TaskBar::fixed(tl!("Crop"), &anchor).show(ui, body.rect, |ui, _| {
@@ -808,7 +808,7 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
     let xf = session.page_xform(page, geo);
     let mut end = start.origin;
     if !press.phase.is_click() {
-        let craft::behavior::PressPhase::Release { pos, .. } = press.phase else { return None };
+        let halopdf_behavior::PressPhase::Release { pos, .. } = press.phase else { return None };
         let (selected, is_form) = (session.image_selection.is_some(), doc.page_images(page).get(index).is_some_and(|image| image.is_form));
         let along = xf.as_ref().is_some_and(|xf| along_letters(session, page, xf.screen_to_view(start.origin), xf.screen_to_view(pos)));
         if selected || !is_form || !along {

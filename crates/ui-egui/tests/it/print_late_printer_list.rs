@@ -2,8 +2,8 @@
 //! the printer it names is the one the dialog already has.
 
 use crate::print::{harness, printer};
-use craft::print::ui::Destination;
 use halopdf_engine::print::{PAPERS, SizeMode};
+use halopdf_system_print::ui::Destination;
 use halopdf_ui_egui::PrinterSetup;
 use serde_json::json;
 use std::sync::Arc;

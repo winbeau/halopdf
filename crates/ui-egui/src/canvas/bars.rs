@@ -1,8 +1,8 @@
-use craft::behavior::IconId;
-use craft::pages::ui::PageBody;
-use craft::theme::variant::Tone;
-use craft::ui::contract::Show as _;
-use craft::ui::notices::{Notice as Bar, NoticeAction, NoticeIcon, NoticeLayout};
+use halopdf_behavior::IconId;
+use halopdf_pages::ui::PageBody;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::notices::{Notice as Bar, NoticeAction, NoticeIcon, NoticeLayout};
 
 use super::{DocView, Pos2, Rect, SnapshotKind};
 use crate::workflows::page_damage::DamagedPages;

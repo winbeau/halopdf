@@ -2,15 +2,15 @@
 //! marks, the line weight, whether to widen the page to make room, and the pages. The marks are
 //! a removable page mark (Remove printer marks takes them off; adding again replaces them).
 
-use craft::pages::PageRange;
-use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, FieldLayout, ShowContainer as _, SideLabel};
-use craft::ui::dialog::dialog_id;
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::runtime::env::Label;
 use halopdf_engine::{Edit, PrinterMarks};
+use halopdf_pages::PageRange;
+use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, FieldLayout, ShowContainer as _, SideLabel};
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::runtime::env::Label;
 
 use crate::HaloPdfApp;
 use crate::pageboxes::unit_kind;

@@ -1,7 +1,7 @@
 //! The last release's `app.ron` becomes `config.toml` once.
 
-use craft::settings::{Location, OpenOptions, SettingsStore};
-use craft::theme::ModeChoice;
+use halopdf_settings::{Location, OpenOptions, SettingsStore};
+use halopdf_theme::ModeChoice;
 use halopdf_ui_egui::settings::{HaloPdfSettings, legacy_files_in};
 
 /// A RON string literal holding `text`.

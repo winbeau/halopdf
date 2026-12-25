@@ -263,6 +263,8 @@ pub fn ortho(last: Point, point: Point) -> Point {
 }
 struct Walker<'a> {
     doc: &'a Document,
+    /// The page's.
+    resources: &'a Dict,
     geometry: Geometry,
     seen: HashSet<ObjRef>,
     /// Decoded bytes left for the page: every filter stage's output counts, so a stream that
@@ -487,7 +489,9 @@ impl Walker<'_> {
                                     .unwrap_or_default()
                                     .then(&matrix);
                                 let own = s.dict.get(b"Resources").map(|o| self.doc.resolve(o));
-                                let res = own.as_ref().and_then(|o| o.as_dict()).unwrap_or(resources);
+                                let own = own.as_ref().and_then(|o| o.as_dict());
+                                let lent = own.is_none().then(|| halopdf_model::resources::lent(self.doc, resources, self.resources)).flatten();
+                                let res = own.or(lent.as_ref()).unwrap_or(resources);
                                 if let Some(r) = r {
                                     self.seen.insert(r);
                                 }
@@ -530,6 +534,7 @@ pub fn geometry_with_limits(doc: &Document, page_index: usize, limits: Limits) -
     let resources = resources.as_ref().and_then(|o| o.as_dict()).unwrap_or(&empty);
     let mut walker = Walker {
         doc,
+        resources,
         geometry: Geometry::with_limits(limits),
         seen: HashSet::new(),
         budget: DecodeBudget::new(limits.bytes, usize::MAX),

@@ -1,4 +1,4 @@
-//! The UI font stack every Craft app installs.
+//! The font stack of the interface.
 //!
 //! egui draws a character only if one of its installed faces has it. [`UiFonts`] builds the same
 //! fallback order for every app, so a label or file name in any shipped script draws in every app:
@@ -22,14 +22,12 @@
 //! embeds it, ahead of egui's Hack. The same way, a craft face with the `signature` role leads the
 //! [`FontRef::signature`] family, which every stack registers and which falls back to the
 //! proportional chain; no other family takes that face.
-//! On the suite's egui fork, the other craft faces and installed text faces used as fallbacks sit
+//! On the egui fork, the other craft faces and installed text faces used as fallbacks sit
 //! on the row's baseline and rows grow to fit them by themselves; emoji and symbol faces stay
 //! centred.
 //!
 //! Apps keep their font files: their `build.rs` embeds craft-fonts' faces with `halopdf-fonts-build`
-//! as [`EmbeddedFace`]s or, for a web build, copies them beside the wasm and lists them as
-//! [`ServedFace`]s, which the stack orders the same way and fetches when they are needed (see
-//! [`UiFonts::served_faces`]). [`UiFonts::stack`] returns a
+//! as [`EmbeddedFace`]s. [`UiFonts::stack`] returns a
 //! [`Stack`] the app can still edit (add, replace and reorder faces) before [`Stack::install`].
 
 mod chain;
@@ -39,17 +37,16 @@ mod install;
 use std::sync::Arc;
 
 use egui::{FontData, FontDefinitions, FontFamily, FontProvider};
-use halopdf_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE, ServedFace};
+use halopdf_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE};
 use halopdf_theme::InterfaceFont;
 
-pub(super) use chain::{EM_SQUARE_SCRIPTS, covers, is_cjk};
+pub(super) use chain::is_cjk;
 pub(crate) use install::{StackFacts, stack_facts};
 
 use super::FontRef;
 use super::faces::FaceList;
 use super::language::LanguageScripts;
 use super::on_demand::{FontCandidates, OnDemandFonts, han_for_locale};
-use super::served::loader::FontFetcher;
 use super::system::ui_face;
 
 /// The family [`crate::style`] draws the semibold type roles with (strong body text, titles,
@@ -109,17 +106,11 @@ const REGULAR: u16 = 400;
 /// Emoji faces the app embeds, asked in this order after the system fonts.
 ///
 /// egui's default faces have only a few monochrome emoji and lack symbols such as ⊞ ☰ 🔍.
-/// On the web there are no system fonts, so emoji draw as boxes unless one of these is set.
 #[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct Emoji {
-    /// A colour emoji font, e.g. Noto Color Emoji (COLRv1) on desktop.
+    /// A colour emoji font, e.g. Noto Color Emoji (COLRv1).
     pub color: Option<FontData>,
-    /// A lighter colour emoji font for web builds, e.g. Twemoji.
-    pub web: Option<FontData>,
-    /// A colour emoji font served beside the wasm, fetched the first time text needs an emoji;
-    /// asked after `web`. Needs a [`FontFetcher`].
-    pub served: Option<ServedFace>,
     /// A monochrome emoji font, e.g. Noto Emoji; the last resort.
     pub monochrome: Option<FontData>,
 }
@@ -133,7 +124,7 @@ pub enum CjkRows {
     #[default]
     Fit,
     /// CJK faces keep their own metrics, so rows take their taller line in Chinese, Japanese and
-    /// Korean UIs. Rows grow only on the suite's egui fork.
+    /// Korean UIs. Rows grow only on the egui fork.
     Grow,
 }
 
@@ -164,8 +155,6 @@ pub struct UiFonts<'a> {
     egui_faces: Vec<(String, Vec<FontFamily>)>,
     app_scripts: Vec<String>,
     craft_faces: Vec<EmbeddedFace>,
-    /// For each of `craft_faces`, the served face it stands for, whose data is fetched later.
-    served: Vec<Option<ServedFace>>,
     languages: Vec<String>,
     ui_language: String,
     prefer: Vec<(String, String)>,
@@ -177,7 +166,6 @@ pub struct UiFonts<'a> {
     interface: InterfaceFont,
     candidates: Option<Arc<dyn FontCandidates>>,
     os_locale: Option<String>,
-    fetcher: Option<Arc<dyn FontFetcher>>,
 }
 
 impl<'a> UiFonts<'a> {
@@ -189,7 +177,6 @@ impl<'a> UiFonts<'a> {
             egui_faces: Vec::new(),
             app_scripts: chain::APP_SCRIPTS.iter().map(|s| (*s).to_owned()).collect(),
             craft_faces: Vec::new(),
-            served: Vec::new(),
             languages: Vec::new(),
             ui_language: "en".to_owned(),
             prefer: Vec::new(),
@@ -201,7 +188,6 @@ impl<'a> UiFonts<'a> {
             interface: InterfaceFont::default(),
             candidates: None,
             os_locale: None,
-            fetcher: None,
         }
     }
 
@@ -224,28 +210,6 @@ impl<'a> UiFonts<'a> {
     /// leads Monospace and every family declared [`Family::monospaced`].
     pub fn craft_faces(mut self, faces: &[EmbeddedFace]) -> Self {
         self.craft_faces.extend_from_slice(faces);
-        self.served.resize(self.craft_faces.len(), None);
-        self
-    }
-
-    /// The craft-fonts faces a web build serves beside its wasm (see `halopdf-fonts-build`'s
-    /// `Embed::serve`); may be empty. They take the places embedded faces would, and with a
-    /// [`Self::fetcher`] [`Stack::install`] fetches them: the UI language's faces at once
-    /// ([`Stack::ui_downloads`]), others the first time text needs a character that their files
-    /// map and the faces already installed lack ([`Stack::downloads_for`]). Until a face arrives,
-    /// text falls back to the faces after it. Without a fetcher they are never fetched.
-    pub fn served_faces(mut self, faces: &[ServedFace]) -> Self {
-        for face in faces {
-            self.craft_faces.push(chain::without_bytes(face));
-            self.served.push(Some(*face));
-        }
-        self
-    }
-
-    /// What fetches the served faces: the browser's fetcher on the web. Without one, served faces
-    /// are only ordered, never fetched.
-    pub fn fetcher(mut self, fetcher: Arc<dyn FontFetcher>) -> Self {
-        self.fetcher = Some(fetcher);
         self
     }
 
@@ -329,16 +293,10 @@ pub struct Stack {
     system_provider: Option<Arc<dyn FontProvider>>,
     ui_language: String,
     pub(in crate::fonts) weights: Vec<(FontRef, u16)>,
-    /// The served faces in the chains, by name; their data is added as it arrives.
-    pub(in crate::fonts) served: Vec<ServedFace>,
-    pub(in crate::fonts) cjk_rows: CjkRows,
-    /// Names of the served faces to fetch at install.
-    pub(in crate::fonts) ui_downloads: Vec<String>,
     /// The CJK faces fitted into the rows of the proportional family's first face.
     cjk_faces: Vec<String>,
     /// The stack has [`InterfaceFont::System`] and the system face hasn't resolved yet.
     system_ui_pending: bool,
-    pub(in crate::fonts) fetcher: Option<Arc<dyn FontFetcher>>,
 }
 
 impl Stack {

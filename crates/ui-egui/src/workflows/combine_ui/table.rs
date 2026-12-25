@@ -1,15 +1,15 @@
 use std::cell::RefCell;
 
-use craft::behavior::{ColumnKey, ColumnWidth, DisplayOrder, EditEvent, IconId, ItemSource, ReorderKeys};
-use craft::theme::variant::Tone;
-use craft::ui::contract::{
+use halopdf_behavior::{ColumnKey, ColumnWidth, DisplayOrder, EditEvent, IconId, ItemSource, ReorderKeys};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::{
     Bind, CollectionEvent, ColumnEvent, ColumnLayout, ColumnSort, ColumnSpec, Entry, Props as _, ReorderMove, ReorderRule, ShowCollection as _,
     SpaceAction,
 };
-use craft::ui::list::{CellStatus, ListRow, RowEvent};
-use craft::ui::menu::Menu;
-use craft::ui::table::Table;
-use craft::ui::text::TextField;
+use halopdf_ui::list::{CellStatus, ListRow, RowEvent};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::table::Table;
+use halopdf_ui::text::TextField;
 
 // PLAN: assumed `CombineKey::{File(u64), Page(u64, usize)}` in `files` (pdf-workflows-w5)
 use super::files::{CombineFile, CombineKey, Lock, RowAction, SortKey};
@@ -216,7 +216,7 @@ pub(super) fn table(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> Option<RowAction
 
     let out = Table::<CombineKey>::new(tl!("Files"), columns())
         .id(super::collection_id())
-        .request_focus(craft::ui::runtime::focus::FocusRequest::WhenNone)
+        .request_focus(halopdf_ui::runtime::focus::FocusRequest::WhenNone)
         .sort(sort)
         .selection(Bind::bound(&mut app.combine_tab.selection))
         .column_layout(Bind::bound(&mut app.combine_columns))
@@ -240,7 +240,9 @@ pub(super) fn table(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> Option<RowAction
                 .cell_tip(PAGES, row.range_tip.clone())
                 .cell(SIZE, row.size.clone());
             list = match &row.modified {
-                Some((age, stamp)) => list.cell(MODIFIED, icx.env.relative_age(*age, craft::i18n::AgeStyle::Short)).cell_tip(MODIFIED, stamp.clone()),
+                Some((age, stamp)) => {
+                    list.cell(MODIFIED, icx.env.relative_age(*age, halopdf_i18n::AgeStyle::Short)).cell_tip(MODIFIED, stamp.clone())
+                }
                 None => list.cell(MODIFIED, "—"),
             };
             if let Some((tone, first, all)) = &row.status {

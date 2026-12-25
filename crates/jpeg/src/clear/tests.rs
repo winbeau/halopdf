@@ -154,10 +154,10 @@ fn segments_that_can_hold_the_picture_are_left_out() {
 #[test]
 fn progressive_and_arithmetic_files_are_cleared() {
     for bytes in [
-        &include_bytes!("../../../../vendor/craft-libs/test-data/jpeg/testorig.jpg")[..],
-        include_bytes!("../../../../vendor/craft-libs/test-data/jpeg/testorig-huffman-progressive.jpg"),
-        include_bytes!("../../../../vendor/craft-libs/test-data/jpeg/testorig-ari-progressive-restart.jpg"),
-        include_bytes!("../../../../vendor/craft-libs/test-data/jpeg/testimgari.jpg"),
+        &include_bytes!("../../tests/data/testorig.jpg")[..],
+        include_bytes!("../../tests/data/testorig-huffman-progressive.jpg"),
+        include_bytes!("../../tests/data/testorig-ari-progressive-restart.jpg"),
+        include_bytes!("../../tests/data/testimgari.jpg"),
     ] {
         let (d, _) = decoded(bytes);
         let (x, y) = (35..110, 20..90);
@@ -217,7 +217,7 @@ fn uncertain_files_are_refused() {
     assert!(!refused(&jpeg, (160, 120)));
     assert!(refused(&jpeg, (160, 121)) && refused(&jpeg, (80, 60)));
     assert!(refused(&jpeg[..jpeg.len() / 2], (160, 120)));
-    let twelve = include_bytes!("../../../../vendor/craft-libs/test-data/jpeg/testorig12-ari-progressive.jpg");
+    let twelve = include_bytes!("../../tests/data/testorig12-ari-progressive.jpg");
     let d = decode(twelve, &Limits::default(), None).unwrap();
     assert!(refused(twelve, (d.width, d.height)));
     let mut zero = jpeg.clone();
@@ -230,7 +230,7 @@ fn uncertain_files_are_refused() {
 #[test]
 fn damaged_files_do_not_panic() {
     let jpeg = encode_baseline(&picture(64, 48, 3, None), 64, 48, 3, 70, ChromaSubsampling::S420, &[]).unwrap();
-    let progressive = &include_bytes!("../../../../vendor/craft-libs/test-data/jpeg/testorig-huffman-progressive.jpg")[..];
+    let progressive = &include_bytes!("../../tests/data/testorig-huffman-progressive.jpg")[..];
     let (d, _) = decoded(progressive);
     let (mut state, mut written) = (0x9E37_79B9u32, 0);
     let mut next = |n: usize| {

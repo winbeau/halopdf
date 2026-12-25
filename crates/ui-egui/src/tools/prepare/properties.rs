@@ -3,22 +3,22 @@
 
 use std::ops::RangeInclusive;
 
-use craft::behavior::{IconId, Mixed, Value, keyed};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{
+use halopdf_behavior::{IconId, Mixed, Value, keyed};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{
     Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
-use craft::ui::form::{Field, Help};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::pickers::Select;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Label;
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::text::{NumberField, TextField};
+use halopdf_ui::form::{Field, Help};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::text::{NumberField, TextField};
 
 use super::draft::{FieldDraft, FieldTab};
 use super::tabs::{actions_tab, calculate_tab, format_tab, validate_tab};

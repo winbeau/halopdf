@@ -1,16 +1,16 @@
 use super::{DocView, Edit, Pos2, ViewAction};
-use craft::behavior::{GesturePhase, IconId, MiddleButton, Selection};
-use craft::keymap::CommandRef;
-use craft::pages::ui::thumbnails::{ORGANIZE_ZOOM, PageThumbnails, ThumbnailArrangement, ThumbnailEvent};
-use craft::theme::Variant;
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::overlay::Anchor;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::{Divider, Text};
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::style::DataColor;
-use craft::ui::tile_grid::ThumbnailSlider;
+use halopdf_behavior::{GesturePhase, IconId, MiddleButton, Selection};
+use halopdf_keymap::CommandRef;
+use halopdf_pages::ui::thumbnails::{ORGANIZE_ZOOM, PageThumbnails, ThumbnailArrangement, ThumbnailEvent};
+use halopdf_theme::Variant;
+use halopdf_ui::bars::{Bar, BarKind};
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::overlay::Anchor;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Divider, Text};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::tile_grid::ThumbnailSlider;
 
 /// What `organize_grid` is shown with: the `Ui` it fills and the app's own settings it reads and writes.
 // PLAN: assumed this struct is the `cx` of the call `organize_grid(view, doc, cx)` (pdf-canvas-w8); it carries `app.organize_zoom` and
@@ -166,7 +166,7 @@ pub(super) fn organize_grid(view: &mut DocView, doc: &halopdf_engine::Document, 
             ThumbnailSlider::new(tl!("Page size"), Bind::bound(&mut *zoom), ORGANIZE_ZOOM).show(ui);
             // What the grid shows is what is saved.
             // PLAN: assumed `Props::tooltip(impl Into<Tooltip>)` and `TooltipSpec -> Tooltip`.
-            let hint = craft::ui::contract::TooltipSpec::new(tl!("Save these pages as one PDF")).disabled_text(tl!("No changes to save"));
+            let hint = halopdf_ui::contract::TooltipSpec::new(tl!("Save these pages as one PDF")).disabled_text(tl!("No changes to save"));
             save |= Button::new(tl!("Save pages")).variant(Variant::PRIMARY).enabled(dirty).tooltip(hint).show(ui).clicked();
             close |= Button::new(tl!("Close")).variant(Variant::GHOST).icon(IconId::new("close")).show(ui).clicked();
         })

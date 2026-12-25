@@ -16,14 +16,14 @@ pub enum Os {
     Unix,
     /// Haiku.
     Haiku,
-    /// The web, Android, iOS and anything else without font folders to scan.
+    /// Android, iOS and anything else without font folders to scan.
     None,
 }
 
 impl Os {
     /// The platform this build runs on.
     pub fn current() -> Self {
-        if cfg!(target_arch = "wasm32") || cfg!(target_os = "android") || cfg!(target_os = "ios") {
+        if cfg!(target_os = "android") || cfg!(target_os = "ios") {
             Self::None
         } else if cfg!(target_os = "macos") {
             Self::MacOs

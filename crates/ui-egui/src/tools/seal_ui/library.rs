@@ -1,23 +1,23 @@
 //! Signatures and Seals: everything kept for signing and stamping, to use, name, size, put first or throw away.
 
-use craft::behavior::IconId;
-use craft::behavior::keyed;
-use craft::behavior::selection::Selection;
-use craft::keymap::CommandRef;
-use craft::review::SavedSignature;
-use craft::review::ui::signature::paint_signature;
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::list::ThumbAspect;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::sections::{DialogRole, FooterButton, Section};
-use craft::ui::style::DataColor;
-use craft::ui::tile_grid::{Tile, TileActionPlace, TileGrid, TilePartEvent};
 use egui::{Color32, Ui};
+use halopdf_behavior::IconId;
+use halopdf_behavior::keyed;
+use halopdf_behavior::selection::Selection;
 use halopdf_engine::seal::SIDES_MM;
+use halopdf_keymap::CommandRef;
+use halopdf_review::SavedSignature;
+use halopdf_review::ui::signature::paint_signature;
+use halopdf_ui::contract::{ActivateOn, Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::sections::{DialogRole, FooterButton, Section};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::tile_grid::{Tile, TileActionPlace, TileGrid, TilePartEvent};
 use serde::{Deserialize, Serialize};
 
 use super::add::{INK, ink_row};
@@ -118,7 +118,7 @@ impl Library {
                 tile.thumb(aspect, move |cx, rect| {
                     cx.with_draw(|draw| {
                         // On the page's paper, as it will print.
-                        let paper = craft::ui::primitives::PaintShape::Rect(rect, egui::CornerRadius::same(4));
+                        let paper = halopdf_ui::primitives::PaintShape::Rect(rect, egui::CornerRadius::same(4));
                         draw.data_fill(&paper, DataColor::new(Color32::WHITE));
                         paint_signature(cx.painter.ctx(), draw, rect.shrink(rect.width() * 0.06), &s.picture, DataColor::new(Color32::BLACK));
                     });
@@ -215,7 +215,7 @@ impl HaloPdfApp {
             .filter_map(|i| {
                 let stamp = self.custom_stamps.get(*i)?;
                 let picture = stamp.picture()?;
-                let image = craft::review::SignatureImage::new(picture.width(), picture.height(), picture.into_rgba());
+                let image = halopdf_review::SignatureImage::new(picture.width(), picture.height(), picture.into_rgba());
                 Some(Shown {
                     key: Kept::Seal(*i),
                     name: stamp.name.clone(),

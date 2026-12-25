@@ -22,14 +22,7 @@ pub enum ScrollSpeed {
 }
 
 /// Points one wheel line scrolls at Normal speed.
-const NORMAL_LINE_POINTS: f32 = if cfg!(target_arch = "wasm32") {
-    // The browser's line deltas, which egui already scales for the web.
-    8.0
-} else if cfg!(target_os = "macos") {
-    40.0
-} else {
-    100.0
-};
+const NORMAL_LINE_POINTS: f32 = if cfg!(target_os = "macos") { 40.0 } else { 100.0 };
 
 /// Points one arrow-key step scrolls at Normal speed.
 const KEY_LINE_POINTS: f32 = 40.0;

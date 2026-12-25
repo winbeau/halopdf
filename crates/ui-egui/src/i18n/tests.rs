@@ -127,7 +127,6 @@ fn candidates_walk_from_specific_to_general() {
 /// The locale variables, the first detection step: `LC_ALL` over `LC_MESSAGES` over `LANG`, an
 /// unsupported value passed over, and HaloPDF's own mappings (`no`/`nn` → Bokmål, Portuguese →
 /// Brazilian, Chinese by region), which the crate's matching doesn't all make.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn locale_variables_pick_the_language_with_halopdf_mappings() {
     let env = |vars: &'static [(&'static str, &'static str)]| move |name: &str| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| v.to_string());
@@ -156,22 +155,6 @@ fn macos_language_list_is_parsed() {
     assert_eq!(first_supported("(\n    \"xx-YY\",\n    \"zh-HK\"\n)\n"), Lang::from_code("zh-hant"));
     assert_eq!(first_supported("(\n    \"pt-PT\",\n    \"en-US\"\n)\n"), Lang::from_code("pt-br"));
     assert_eq!(first_supported("(\n    \"nn-NO\",\n    \"en-US\"\n)\n"), Lang::from_code("nb"));
-}
-
-/// #2954: the web build's Auto language follows the browser's preferred languages in order,
-/// skipping ones without a catalog, and is English only when none is supported.
-#[test]
-fn browser_language_list_is_followed_in_order() {
-    assert_eq!(first_supported_tag(["", "xx"]), None);
-    assert_eq!(first_supported_tag(Vec::<String>::new()), None);
-    needs_catalogs!();
-    assert_eq!(first_supported_tag(["it-IT", "en-US"]), Lang::from_code("it"));
-    assert_eq!(first_supported_tag(["xx-YY", "ja", "fr-FR"]), Some(JA()));
-    assert_eq!(first_supported_tag(["zh-TW"]), Lang::from_code("zh-hant"));
-    assert_eq!(first_supported_tag(["en-GB", "fr-FR"]), Some(Lang::EN));
-    assert_eq!(first_supported_tag([" pt-PT "]), Lang::from_code("pt-br"));
-    let long = std::iter::repeat_n("xx", 10_000).chain(["fr"]);
-    assert_eq!(first_supported_tag(long), None, "only the first tags are read");
 }
 
 /// The Windows display languages (`sys_locale`), the last step: one tag per line, with the same

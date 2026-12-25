@@ -238,6 +238,38 @@ fn a_photo_comes_back_at_full_size_with_every_pixel_or_as_a_fine_jpeg() {
     assert!(compact.pdf.len() < exact.pdf.len());
 }
 
+/// A form without `/Resources` that a form draws has the page's names too.
+#[test]
+fn a_picture_shown_by_a_name_a_form_borrows_comes_back() {
+    let source = photo(600, 450, 1);
+    let (deck, pdf) = one(&source, as_png(&source));
+    let mut doc = Document::open(pdf).unwrap();
+    let mut form = |resources: Option<(&str, ObjRef)>, content: &[u8]| {
+        let mut dict = Dict::new();
+        dict.set(b"Subtype".to_vec(), Object::name("Form"));
+        if let Some((name, object)) = resources {
+            let names = Dict::from_iter([(name.as_bytes().to_vec(), Object::Ref(object))]);
+            dict.set(b"Resources".to_vec(), Object::Dict(Dict::from_iter([(b"XObject".to_vec(), Object::Dict(names))])));
+        }
+        doc.add(Object::Stream(Stream::flate(dict, content)))
+    };
+    let inner = form(None, b"q 200 0 0 150 20 39 cm /Im0 Do Q");
+    let outer = form(Some(("Inner", inner)), b"/Inner Do");
+    let page = halopdf_model::pages(&doc).remove(0);
+    let mut resources = doc.dict(page.dict.get(b"Resources").unwrap()).unwrap();
+    let mut objects = doc.dict(resources.get(b"XObject").unwrap()).unwrap();
+    objects.set(b"Outer".to_vec(), Object::Ref(outer));
+    resources.set(b"XObject".to_vec(), Object::Dict(objects));
+    let content = doc.add(Object::Stream(Stream::flate(Dict::new(), b"/Outer Do")));
+    doc.update_dict(page.obj, |d| {
+        d.set(b"Resources".to_vec(), Object::Dict(resources));
+        d.set(b"Contents".to_vec(), Object::Ref(content));
+    })
+    .unwrap();
+    let made = run(&deck, &bytes_of(&doc), PictureMode::Lossless);
+    assert_eq!(made.pictures, Pictures { restored: 1, ..Pictures::default() });
+}
+
 /// The JPEG of the presentation goes in as it is, in both modes: compressing it again would lose
 /// quality for nothing. The camera's notes, with the place the photo was taken, stay out.
 #[test]

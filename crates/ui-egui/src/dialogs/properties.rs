@@ -1,20 +1,20 @@
 //! Document Properties: one hosted tabbed dialog over seven tabs built from the document at each open. The values
 //! live in the dialog's fields; `properties_session` binds them to the revision they were opened on.
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked};
-use craft::ui::dialog::{DialogId, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamKind, PropertiesDialog, PropertiesTab, PropertyRow};
-use craft::ui::runtime::env::Label;
-use craft::ui::style::SurfaceKind;
-use craft::ui::text::TextField;
 use edit_session::EditSession;
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection};
 use halopdf_engine::Document;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked};
+use halopdf_ui::dialog::{DialogId, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamKind, PropertiesDialog, PropertiesTab, PropertyRow};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::SurfaceKind;
+use halopdf_ui::text::TextField;
 use serde_json::Value;
 
 use crate::HaloPdfApp;

@@ -1,19 +1,19 @@
 //! Standards ▸ PDF/A: what the document declares, verifying it against PDF/A-2b or 3b, and
 //! fixing what can be fixed (Save as PDF/A).
 
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Radio, RadioGroup};
-use craft::ui::contract::{Bind, Gap, Props as _, Show as _, ShowCollection as _, ShowContainer as _, WordSetCx as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::list::{Finding, Findings, FindingsList, FindingsSummary, FindingsWords, Severity};
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::TypeRole;
 use egui::Ui;
 use halopdf_engine::pdfa::{Issue, Level};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, Gap, Props as _, Show as _, ShowCollection as _, ShowContainer as _, WordSetCx as _};
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::list::{Finding, Findings, FindingsList, FindingsSummary, FindingsWords, Severity};
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::TypeRole;
 
 use super::cards::{card, cards};
 use crate::HaloPdfApp;

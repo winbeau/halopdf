@@ -235,10 +235,6 @@ impl FolderCache {
 
     /// Takes in the jobs that finished since the last call.
     fn drain(&mut self) {
-        // Without lanes (wasm32) the jobs run here, one per pass.
-        if QueueOptions::default_lanes() == 0 {
-            self.queue.run_inline(1);
-        }
         while let Some(done) = self.queue.try_recv() {
             let (generation, found) = done.result;
             let current = self.generations.get(&done.key).is_none_or(|&latest| latest == generation);

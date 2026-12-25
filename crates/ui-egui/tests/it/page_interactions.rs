@@ -51,7 +51,7 @@ fn bookmark_titles_can_be_searched_by_typing() {
 fn ctrl_dragging_a_thumbnail_copies_the_page() {
     let mut h = harness_pages(3);
     // Exercise the OS the tests run on in the shell, not the pinned Linux one: the gesture reads the OS.
-    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::current());
+    halopdf_ui::testing::windows::set_os(&h.ctx, halopdf_host::target::Os::current());
     h.set_option("tool", "organize").unwrap();
     h.run_steps(3);
     // The grid cell of a page: the node labelled exactly "Page N" (the checkbox says "Select page N").
@@ -86,7 +86,7 @@ fn the_organize_overview_selects_and_rotates_pages() {
 #[test]
 fn the_saved_signature_can_be_changed_and_removed() {
     let mut h = harness();
-    h.state_mut().signature = Some(craft::review::SavedSignature::Typed("Ada Lovelace".into()));
+    h.state_mut().signature = Some(halopdf_review::SavedSignature::Typed("Ada Lovelace".into()));
     run_command(&mut h, "sign.fill.signature.change");
     h.run_steps(1);
     // The pad opens on the saved text: its text field shows it.
@@ -95,11 +95,11 @@ fn the_saved_signature_can_be_changed_and_removed() {
     press_command(&mut h, Key::A, Modifiers::NONE);
     type_text(&mut h, "Grace Hopper");
     click_label(&mut h, "Apply");
-    assert_eq!(h.state().signature, Some(craft::review::SavedSignature::Typed("Grace Hopper".into())));
+    assert_eq!(h.state().signature, Some(halopdf_review::SavedSignature::Typed("Grace Hopper".into())));
     assert_eq!(h.state().quick_tool, QuickTool::Fill(FillTool::Signature));
     run_command(&mut h, "sign.fill.signature.remove");
     assert_eq!(h.state().signature, None);
-    h.state_mut().initials = Some(craft::review::SavedSignature::Typed("GH".into()));
+    h.state_mut().initials = Some(halopdf_review::SavedSignature::Typed("GH".into()));
     run_command(&mut h, "sign.fill.initials.remove");
     assert_eq!(h.state().initials, None);
 }

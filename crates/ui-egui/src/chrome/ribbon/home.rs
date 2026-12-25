@@ -1,16 +1,16 @@
 //! The Home tab, as Word's: the clipboard, the font, the paragraph, ready-made markup, the tools in hand, and finding.
 
-use craft::behavior::IconId;
-use craft::keymap::CommandRef;
-use craft::menu::RibbonGroup;
-use craft::menu::ribbon::{SmallRows, small_rows};
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::{Gap, MemoProps, Outbox, Props as _, Show as _, ShowContainer as _};
-use craft::ui::layout_components::Row;
-use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape, StrokeWidth, TextLayout};
-use craft::ui::style::DataColor;
 use egui::{Color32, Rect, vec2};
+use halopdf_behavior::IconId;
 use halopdf_engine::{StampKind, StampWords};
+use halopdf_keymap::CommandRef;
+use halopdf_menu::RibbonGroup;
+use halopdf_menu::ribbon::{SmallRows, small_rows};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::{Gap, MemoProps, Outbox, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape, StrokeWidth, TextLayout};
+use halopdf_ui::style::DataColor;
 
 use super::items::{Item, choice, columns, large, small};
 use super::samples::{gallery, highlighter, on_card};
@@ -188,7 +188,7 @@ impl Word {
     /// `text` in the middle of `rect`, `size` high, or smaller where it would not fit.
     fn new(cx: &ContentPainterCx<'_>, rect: Rect, text: &str, size: f32, color: Color32) -> Self {
         let lay = |size: f32| {
-            let runs = [DocRun::new(text, craft::ui::fonts::FontRef::proportional(), size, DataColor::new(color))];
+            let runs = [DocRun::new(text, halopdf_ui::fonts::FontRef::proportional(), size, DataColor::new(color))];
             cx.layout(&DocText::new(&runs))
         };
         let (mut laid, mut size) = (lay(size), size);

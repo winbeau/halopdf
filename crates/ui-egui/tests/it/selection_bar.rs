@@ -100,7 +100,7 @@ fn what_cannot_be_formatted_leaves_bold_off_in_the_bar() {
     let ctx = h.ctx.clone();
     assert!(h.state_mut().apply_edit(&ctx, Edit::DuplicatePages { pages: vec![0], at: Some(1) }));
     let mut h = selecting(h);
-    let two = craft::pages::ui::TextSelection::new(1, craft::pages::ui::TextSpan::run(3, 0, 4));
+    let two = halopdf_pages::ui::TextSelection::new(1, halopdf_pages::ui::TextSpan::run(3, 0, 4));
     h.state_mut().views[0].session.text.selection = Some(two);
     wait_until(&mut h, "both pages", |app| app.views[0].has_page_text(1));
     h.run_steps(4);

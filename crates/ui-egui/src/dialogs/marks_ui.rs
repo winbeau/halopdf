@@ -6,26 +6,26 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use craft::behavior::CanvasTransform;
-use craft::host::queue::{JobQueue, Priority, QueueOptions, QueueOrder};
-use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
-use craft::pages::{PageRange, PageScope, Subset};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Props as _, Show as _, ShowContainer as _, clicked};
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::patterns::form_dialogs::{
+use egui::{Color32, CornerRadius, Rect, pos2, vec2};
+use halopdf_behavior::CanvasTransform;
+use halopdf_engine::{Backdrop, Background, DocId, Edit, FontFamily, HeaderFooter, MarkKind, Watermark};
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions, QueueOrder};
+use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
+use halopdf_pages::{PageRange, PageScope, Subset};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _, clicked};
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::patterns::form_dialogs::{
     DialogFields, FieldValue, HostedParamDialog, PagerStep, PagerUnit, PanePager, Param, ParamDialog, ParamKind, ParamResult, PreviewState,
     SharedOverlay,
 };
-use craft::ui::primitives::ContentPainterCx;
-use craft::ui::primitives::textures::{TextureState, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails};
-use craft::ui::runtime::env::{Label, UnitKind};
-use craft::ui::runtime::requests::PathKind;
-use craft::ui::style::DataColor;
-use craft::ui::text::TextField;
-use egui::{Color32, CornerRadius, Rect, pos2, vec2};
-use halopdf_engine::{Backdrop, Background, DocId, Edit, FontFamily, HeaderFooter, MarkKind, Watermark};
+use halopdf_ui::primitives::ContentPainterCx;
+use halopdf_ui::primitives::textures::{TextureState, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails};
+use halopdf_ui::runtime::env::{Label, UnitKind};
+use halopdf_ui::runtime::requests::PathKind;
+use halopdf_ui::style::DataColor;
+use halopdf_ui::text::TextField;
 
 use super::marks_picture::{FileKey, Glass, Layer, PICTURE_SIDE, Picture, PictureMark, Rendered};
 use crate::HaloPdfApp;
@@ -770,7 +770,7 @@ fn boxes_row() -> Param {
                         let key = format!("hf.text.{k}");
                         let before = fields.text(&key).unwrap_or_default().to_owned();
                         let mut text = before.clone();
-                        let field = TextField::new(tl!(name), craft::ui::contract::Bind::bound(&mut text))
+                        let field = TextField::new(tl!(name), halopdf_ui::contract::Bind::bound(&mut text))
                             .id_salt(("hf-box", k))
                             .lines(2)
                             // The box's name in it while it is empty, so the six read as header and footer slots without a
@@ -779,7 +779,7 @@ fn boxes_row() -> Param {
                             .width_chars(16);
                         let r = field.show(ui).response;
                         // The field's focus stop is the component: egui's focus sits on its text part.
-                        use craft::ui::runtime::focus;
+                        use halopdf_ui::runtime::focus;
                         let focused = focus::is_focused(ui.ctx(), r.id);
                         if fields.int("hf.entered").is_some() {
                             if focused {
@@ -985,15 +985,15 @@ pub struct MarksPreview {
 }
 
 fn queue<K: Clone + Eq + std::hash::Hash + Send + 'static, R: Send + 'static>(
-    jobs: Arc<dyn craft::host::Jobs>,
-    wake: craft::host::Wake,
+    jobs: Arc<dyn halopdf_host::Jobs>,
+    wake: halopdf_host::Wake,
     name: &'static str,
 ) -> JobQueue<K, R> {
     JobQueue::new(jobs, wake, QueueOptions { lanes: QueueOptions::default_lanes(), name, order: QueueOrder::default() })
 }
 
 impl MarksPreview {
-    fn new(kind: MarkKind, jobs: Arc<dyn craft::host::Jobs>, wake: craft::host::Wake) -> Self {
+    fn new(kind: MarkKind, jobs: Arc<dyn halopdf_host::Jobs>, wake: halopdf_host::Wake) -> Self {
         Self {
             kind,
             backdrops: queue(jobs.clone(), wake.clone(), "marks-backdrops"),
@@ -1030,8 +1030,6 @@ impl MarksPreview {
                 self.backdrops.submit(job_key, Priority::VISIBLE, move |_| halopdf_engine::export::page_backdrops(&source, &next));
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        self.backdrops.run_inline(1);
         n
     }
 
@@ -1106,8 +1104,6 @@ impl MarksPreview {
             });
         }
         self.renders.reprioritize(|k, p| wanted.contains(k).then_some(p));
-        #[cfg(target_arch = "wasm32")]
-        self.renders.run_inline(1);
         self.pictures.retain(|k, _| wanted.contains(k));
         if self.failed.contains(&shown) {
             return None;
@@ -1159,8 +1155,6 @@ impl MarksPreview {
                 halopdf_engine::mark_picture(&file, PICTURE_SIDE).and_then(Rendered::new)
             });
         }
-        #[cfg(target_arch = "wasm32")]
-        self.files.run_inline(1);
         match &self.file {
             Some((k, Ok(picture))) if *k == want => Some(picture.clone()),
             _ => None,
@@ -1344,7 +1338,7 @@ impl HaloPdfApp {
                 });
             }
             let mut dialog = ParamDialog::new(dialog_key(kind), heading.clone(), rows(kind, &geometry, which.as_deref()))
-                .values(craft::ui::contract::Bind::bound(fields))
+                .values(halopdf_ui::contract::Bind::bound(fields))
                 .previews(true)
                 .ok_enabled(notes.ready)
                 .ok_label(if replace { tl!("Update") } else { tl!("Add") }.into())
@@ -1404,7 +1398,7 @@ impl HaloPdfApp {
         }
         if let Some(request) = path {
             let serial = self.dialogs.open_serial(id);
-            let mut pick = craft::host::PickRequest::open("marks");
+            let mut pick = halopdf_host::PickRequest::open("marks");
             for filter in &request.filters {
                 let extensions: Vec<&str> = filter.extensions.iter().map(String::as_str).collect();
                 pick = pick.filter(filter.name.clone(), &extensions);

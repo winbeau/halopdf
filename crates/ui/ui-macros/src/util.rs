@@ -45,20 +45,11 @@ pub(crate) fn is_named(ty: &Type, name: &str) -> bool {
 
 /// The path of the framework crate (`halopdf-ui-contract`) as the crate being compiled reaches it.
 ///
-/// Apps depend on the `craft` facade, which re-exports it as `craft::ui`; the facade is looked up first because no
-/// framework crate depends on it, while an app may also list `halopdf-ui-contract` (for example as a dev-dependency,
-/// which proc-macro-crate does not tell apart). Framework crates reach it as `::halopdf_ui`: each declares that name
-/// (`extern crate self as halopdf_ui` in the crates that re-export it, an `extern crate` alias in the others). A
-/// renamed dependency is reached by its own name. With neither crate, `::halopdf_ui` is used so the error names it.
+/// The interface depends on `halopdf-ui`, which re-exports it. The component crates reach it as `::halopdf_ui` too: each
+/// declares that name (`extern crate self as halopdf_ui` in the crates that re-export it, an `extern crate` alias in the
+/// others). A renamed dependency is reached by its own name. With neither crate, `::halopdf_ui` is used so the error
+/// names it.
 pub(crate) fn ui_crate() -> TokenStream {
-    match crate_name("craft") {
-        Ok(FoundCrate::Name(name)) => {
-            let name = format_ident!("{name}");
-            return quote!(::#name::ui);
-        }
-        Ok(FoundCrate::Itself) => return quote!(::craft::ui),
-        Err(_) => {}
-    }
     match crate_name("halopdf-ui-contract") {
         Ok(FoundCrate::Name(name)) if name != "halopdf_ui_contract" => {
             let name = format_ident!("{name}");

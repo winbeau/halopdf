@@ -27,8 +27,7 @@ const GRIP: PartKey = PartKey::new("resize_grip");
 /// every move band and grip of an OS window reads. Both need a frame the app draws (the chrome is not `Native`). The
 /// band stands on a maximized window too, so its double click restores the window and a drag is the platform's (it
 /// restores and moves); the grips stand only on a window that is neither maximized nor full screen, nor one the OS
-/// resizes from its own frame (`windows::os_resizes`: AppKit's edges, where app grips would contest its presses). The
-/// parts stand whether or not a hit-test sink is installed: the sink reads them as the window's exclusive parts.
+/// resizes from its own frame (`windows::os_resizes`: AppKit's edges, where app grips would contest its presses).
 #[derive(Clone, Copy)]
 struct WindowParts {
     band: bool,
@@ -73,14 +72,6 @@ pub(super) fn top_band(props: &ContainerProps, ctx: &Context, id: Id, tokens: &U
 /// `size.handle.sm`. A corner grip reaches twice as far along each of its edges.
 pub fn grip_band(tokens: &UiTokens) -> f32 {
     tokens.tokens().size.handle.sm
-}
-
-/// Whether the platform answers the hit test of `viewport`'s undecorated window itself, as it does for a window whose
-/// hit-test sink is installed (`WindowHost::install_hit_sink`): it takes the move, edge and caption hits from the
-/// window's exclusive parts, so a press on the move band or a grip never reaches the app as a move.
-fn answered_by_platform(ctx: &Context, viewport: ViewportId) -> bool {
-    let shell = windows::shell_of(ctx, viewport);
-    shell.caps.contains(Caps::OS_RESIZES_UNDECORATED) && shell.window.chrome == WindowChrome::Integrated && windows::hit_sink_installed(ctx, viewport)
 }
 
 /// The viewport of the OS window a container's move and resize parts act on: a viewport mount's own window, the
@@ -532,9 +523,7 @@ impl BodyHooks<'_> {
 
     /// A press on the move band or a grip of a container in an OS window starts the OS move or resize; the band of a
     /// window whose move the app runs starts that move instead ([`Self::window_move`]), and a grip of a window its
-    /// caller sizes that resize ([`Self::window_resize`]). Where the platform answers the hit test
-    /// (`answered_by_platform`), the parts it takes stand for its sink only; the grips of a window its caller sizes
-    /// are never its.
+    /// caller sizes that resize ([`Self::window_resize`]).
     pub(super) fn window_os<C: Container>(&mut self, viewport: ViewportId, props: &ContainerProps, cx: &mut Cx<'_, C>) {
         let by_caller = overlay_of(props).is_some_and(|overlay| overlay.resize.by_caller);
         if by_caller {
@@ -542,9 +531,6 @@ impl BodyHooks<'_> {
             if let Some(limits) = limits {
                 self.window_resize(viewport, &limits, cx.core);
             }
-        }
-        if answered_by_platform(&cx.core.ctx, viewport) {
-            return;
         }
         let app_moves = windows::app_moves(&cx.core.ctx, viewport);
         if app_moves {
@@ -751,10 +737,9 @@ impl BodyHooks<'_> {
     }
 
     /// The move band and the grips (16.3). A layer's move and resize the layer; those of an OS window (`os_window`)
-    /// stand by `WindowParts` and join the window's exclusive list, which the hit-test sink reads. A layer's parts never
-    /// join it, or the sink would move the OS window from a dialog inside it, except the band of a layer that moves the
-    /// window it is shown in (`Overlay::moves_window`): that band is a drag area of the window. `held` is the grip a
-    /// drag holds (`WindowMode::held`), which stays declared until its release.
+    /// stand by `WindowParts` and join the window's exclusive list (`WindowHost::caption_regions`). A layer's parts never
+    /// join it, except the band of a layer that moves the window it is shown in (`Overlay::moves_window`): that band is
+    /// a drag area of the window. `held` is the grip a drag holds (`WindowMode::held`), which stays declared until its release.
     pub(super) fn move_parts<C: Container>(props: &ContainerProps, regions: &Regions, rect: Rect, held: Option<usize>, pcx: &mut PartsCx<'_, C>) {
         let ctx = pcx.ui.ctx().clone();
         let reason = "the Move and Size commands of the window command set do the same";

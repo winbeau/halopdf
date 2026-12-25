@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use halopdf_desktop::watch::FileWatch;
-use halopdf_host::{FileError, FileFilter, Files, PickId, PickRequest, Picked, WriteIntent};
+use halopdf_host::{FileError, FileFilter, Files, PickId, PickRequest, Picked};
 
 use crate::save::{SaveDocument, SaveFlow, SaveStep, SaveTarget, save_dialog_folder};
 
@@ -55,20 +55,12 @@ impl Files for ScriptedFiles {
         Err(FileError::Unsupported)
     }
 
-    fn write(&self, _path: &Path, _bytes: &[u8], _intent: WriteIntent) -> Result<bool, FileError> {
+    fn write(&self, _path: &Path, _bytes: &[u8]) -> Result<(), FileError> {
         Err(FileError::Unsupported)
     }
 
     fn save(&self, request: PickRequest, _bytes: Vec<u8>) -> PickId {
         self.pick(request)
-    }
-
-    fn can_pick(&self) -> bool {
-        true
-    }
-
-    fn browser_saves(&self) -> bool {
-        false
     }
 
     fn last_folder(&self, _purpose: &str) -> Option<PathBuf> {

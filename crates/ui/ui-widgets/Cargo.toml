@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Components of the craft UI library: buttons, choices, fields, lists, menus, pickers, tabs, tables and bars"
+description = "Components of HaloPDF's interface library: buttons, choices, fields, lists, menus, pickers, tabs, tables and bars"
 
 [lib]
 # Every test lives in the `it` integration binary.
@@ -31,7 +31,7 @@ halopdf-host = { workspace = true }
 halopdf-i18n = { workspace = true, features = ["collate"] }
 smallvec = { workspace = true }
 serde = { workspace = true }
-# Picture rasterising: the bounded usvg/resvg stack every Craft app shares, without text or raster images.
+# Picture rasterising: the bounded usvg/resvg stack of halopdf-svg, without text or raster images.
 halopdf-svg = { workspace = true, features = ["draw"] }
 # A picture whose SVG is refused says why once, as the icon set does.
 log = { workspace = true }

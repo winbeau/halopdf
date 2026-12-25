@@ -1,7 +1,7 @@
 //! How a window opens: its level, its spec and the frame it gets.
 
 use super::shared;
-use super::shell::{base_shell, os_of};
+use super::shell::os_of;
 use egui::{Context, ViewportId};
 use halopdf_host::target::{Os, WindowChrome, WindowKind};
 use halopdf_window::policy::{CaptionFamily, Captions, Frame, MacInset, tool_frame};
@@ -150,7 +150,7 @@ impl WindowSpec {
 /// the installed decision's. `None` for those while no decision is installed.
 fn installed_frame(ctx: &Context, kind: WindowKind) -> Option<Frame> {
     if kind == WindowKind::Tool {
-        return Some(tool_frame(os_of(ctx), base_shell(ctx).runtime));
+        return Some(tool_frame(os_of(ctx)));
     }
     shared(ctx, |shared| shared.root_frame.clone())
 }

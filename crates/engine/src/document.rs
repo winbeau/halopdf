@@ -74,7 +74,7 @@ pub struct Document {
 }
 
 /// Something the last successful edit did that the user should hear about, never left silent
-/// (app-agents.md rule 13).
+/// (AGENTS.md rule 7).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditNotice {
     /// Text stored as typed but drawn with `?`.

@@ -4,11 +4,11 @@
 //! characters, as Chinese and Japanese are also written, lies no way, so turning it wouldn't help: what was typed would be
 //! set across the narrow column and could not be read. It says that this can't be edited yet.
 
-use craft::theme::variant::Tone;
-use craft::ui::contract::{Politeness, Show as _};
-use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
 use halopdf_engine::{BlockKey, Edit, ObjectKind, ObjectTarget, TextBlock, TextLine};
 use halopdf_render::{DocInfo, PageInfo};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::{Politeness, Show as _};
+use halopdf_ui::notices::{Notice, NoticeAction, NoticeLayout};
 
 use super::{PageBody, PageGeometry, PageSession, beside, blocks_of, paragraph_box};
 

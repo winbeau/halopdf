@@ -3,20 +3,20 @@
 
 use std::sync::Arc;
 
-use craft::host::queue::{JobQueue, Priority, QueueOptions};
-use craft::pages::PageRange;
-use craft::pages::ui::range::{PageRangeChoices, PageRangeOptions};
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogId, DialogResult};
-use craft::ui::patterns::form_dialogs::{
-    DialogFields, FieldValue, HostedParamDialog, PagerStep, PagerUnit, PanePager, Param, ParamDialog, ParamKind, PreviewState,
-};
-use craft::ui::runtime::env::{Label, UnitKind};
-use craft::ui::value_drag::SliderScale;
 use halopdf_engine::cutout::Picture;
 use halopdf_engine::seal::{Across, MM, Mark, Side, Spot, stamp_pages};
 use halopdf_engine::{DocId, Document, Edit};
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
+use halopdf_pages::PageRange;
+use halopdf_pages::ui::range::{PageRangeChoices, PageRangeOptions};
 use halopdf_render::{DocInfo, PageRenderer, RenderConfig, RenderRequest, RenderedPage};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogId, DialogResult};
+use halopdf_ui::patterns::form_dialogs::{
+    DialogFields, FieldValue, HostedParamDialog, PagerStep, PagerUnit, PanePager, Param, ParamDialog, ParamKind, PreviewState,
+};
+use halopdf_ui::runtime::env::{Label, UnitKind};
+use halopdf_ui::value_drag::SliderScale;
 
 use super::sheet::{Area, Sheet};
 use crate::HaloPdfApp;

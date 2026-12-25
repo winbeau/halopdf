@@ -2194,17 +2194,18 @@ fn object_stream_members_read_the_same_with_white_space_and_comments_around_them
     assert_eq!(doc.try_get(3).unwrap().as_string().map(|s| s.bytes.as_slice()), Some(&b"own"[..]));
 }
 
-/// Offsets no writer gives: one past the data bounds no member, and one listed again is the first
-/// entry's, so that a file cannot have one long member read once for every number it lists.
+/// Offsets no writer gives: one past the data bounds no member, and one listed again is the last
+/// entry's, so that a file cannot have one long member read once for every number it lists. The
+/// entries before it are of empty members: nothing is between their offset and the next one.
 #[test]
 fn object_stream_offsets_past_the_data_or_repeated_do_not_move_members() {
     let doc = Document::open(Arc::new(object_stream_file("3 0 7 4000 8 -5 ", "<< /Member (yes) >>", 0))).unwrap();
     assert_eq!(text_of(&doc, 3, b"Member").as_deref(), Some("yes"));
-    let first = Document::open(Arc::new(object_stream_file("3 0 7 0 8 0 ", "<< /Member (yes) >>", 0))).unwrap();
-    assert_eq!(text_of(&first, 3, b"Member").as_deref(), Some("yes"));
-    let again = Document::open(Arc::new(object_stream_file("7 0 3 0 ", "<< /Member (yes) >>", 1))).unwrap();
-    assert!(matches!(again.try_get(3), Err(CosError::Syntax { .. })), "{:?}", again.try_get(3));
-    assert_eq!(again.unreadable_objects().len(), 1, "it is listed, not lost without a word");
+    let last = Document::open(Arc::new(object_stream_file("7 0 8 0 3 0 ", "<< /Member (yes) >>", 2))).unwrap();
+    assert_eq!(text_of(&last, 3, b"Member").as_deref(), Some("yes"));
+    let empty = Document::open(Arc::new(object_stream_file("3 0 7 0 ", "<< /Member (yes) >>", 0))).unwrap();
+    assert!(matches!(empty.try_get(3), Err(CosError::Syntax { .. })), "{:?}", empty.try_get(3));
+    assert_eq!(empty.unreadable_objects().len(), 1, "it is listed, not lost without a word");
     // The number itself listed twice at one place is one member.
     let twice = Document::open(Arc::new(object_stream_file("3 0 3 0 ", "<< /Member (yes) >>", 1))).unwrap();
     assert_eq!(text_of(&twice, 3, b"Member").as_deref(), Some("yes"));
@@ -2628,8 +2629,6 @@ fn the_chain_row_limit_counts_rows_an_xref_stream_index_repeats() {
     assert!(detail.contains("more than 7 entries"), "{detail}");
 }
 
-// Not on the web: it times the load on a thread, and wasm32-unknown-unknown has none.
-#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_stream_whose_length_is_itself_and_never_ends_loads_quickly() {
     // From the nightly fuzz job: `6 0 obj << /Length 6 0 R >> stream` with no `endstream`

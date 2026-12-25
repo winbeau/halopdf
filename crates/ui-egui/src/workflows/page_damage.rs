@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use craft::host::queue::Priority;
 use halopdf_engine::{DamageReport, DamagedPage, DocId, LostAnnotations, MissingPages, PageDamage, PartKind, Unread, UnreadPart, print};
+use halopdf_host::queue::Priority;
 
 use crate::HaloPdfApp;
 
@@ -225,8 +225,6 @@ impl HaloPdfApp {
     /// Takes the checks that are done. An edit of a document with damaged pages may have moved or deleted them, so
     /// those documents, and no others, are looked through again after each edit.
     pub(crate) fn poll_page_checks(&mut self) {
-        #[cfg(target_arch = "wasm32")]
-        self.page_checks.run_inline(1);
         while let Some(done) = self.page_checks.try_recv() {
             let (generation, report) = done.result;
             if self.session.get(done.key).is_none() {

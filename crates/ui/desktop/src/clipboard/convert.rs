@@ -53,7 +53,7 @@ pub(super) fn percent_decode(text: &str) -> String {
 
 /// `files` as a `text/uri-list` (CRLF line ends, RFC 2483). With `windows`, paths are drive paths
 /// and become `file:///C:/Users/…` (the drive kept, separators turned to `/`).
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 pub(crate) fn uri_list(files: &[PathBuf], windows: bool) -> String {
     let mut list = String::new();
     for file in files {
@@ -72,7 +72,7 @@ pub(crate) fn uri_list(files: &[PathBuf], windows: bool) -> String {
     list
 }
 
-#[cfg(all(feature = "clipboard-system", not(target_arch = "wasm32")))]
+#[cfg(feature = "clipboard-system")]
 pub(super) fn trim_cr(path: PathBuf) -> PathBuf {
     match path.to_str() {
         Some(text) if text.ends_with('\r') => PathBuf::from(text.trim_end_matches('\r')),

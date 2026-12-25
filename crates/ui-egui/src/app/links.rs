@@ -1,9 +1,7 @@
 use super::{DocId, HaloPdfApp, LinkOrigin, PendingLink};
-#[cfg(not(target_arch = "wasm32"))]
 use super::{OpenRequest, PendingDestination, PendingRemoteLink, open_worker};
 
 impl HaloPdfApp {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn open_remote_link(&mut self, source: DocId, file: String, destination: halopdf_render::RemoteDestination) {
         if self.pending_remote_link.is_some() || self.pending_link.is_some() {
             return;
@@ -25,7 +23,6 @@ impl HaloPdfApp {
     }
 
     /// Take a pending request exactly once. Closing its source invalidates the request.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn resolve_pending_remote_link(&mut self, open: bool) {
         if let Some(pending) = self.pending_remote_link.take()
             && open
@@ -35,12 +32,11 @@ impl HaloPdfApp {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn open_resolved_remote_link(&mut self, path: std::path::PathBuf, destination: halopdf_render::RemoteDestination) {
         let path = path.to_string_lossy().into_owned();
         let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
         // PLAN: `OpenRequest::stamp` becomes `Option<FileStamp>` (pdf-hub-w1, `state.rs`)
-        let stamp = craft::platform::watch::FileStamp::at(std::path::Path::new(&path));
+        let stamp = halopdf_desktop::watch::FileStamp::at(std::path::Path::new(&path));
         self.startup_superseded = true;
         self.schedule_open(OpenRequest {
             name: name.clone(),
@@ -52,19 +48,9 @@ impl HaloPdfApp {
             after_open: Some(destination),
             recovered: None,
             then: None,
-            priority: craft::host::queue::Priority::NEAR,
+            priority: halopdf_host::queue::Priority::NEAR,
             target_group: None,
         });
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn open_remote_link(&mut self, _source: DocId, _file: String, _destination: halopdf_render::RemoteDestination) {
-        self.notify_tr("Local cross-PDF links require the desktop app");
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn resolve_pending_remote_link(&mut self, _open: bool) {
-        self.pending_remote_link = None;
     }
 
     /// Follow a link's embedded Go-To action (ISO 32000-2 §12.6.4.4): open the PDF attached to
@@ -96,7 +82,7 @@ impl HaloPdfApp {
             self.notify_fmt("{name} isn't a PDF, so the link can't open it.", &[("name", &att.name)]);
             return;
         }
-        if let Err(e) = self.open_bytes(ctx, &craft::docpath::names::safe_file_name(&att.name, "attachment"), None, bytes) {
+        if let Err(e) = self.open_bytes(ctx, &halopdf_docpath::names::safe_file_name(&att.name, "attachment"), None, bytes) {
             self.notify_fmt("Couldn't open {name}: {e}", &[("name", &att.name), ("e", &e.to_string())]);
             return;
         }
@@ -115,7 +101,6 @@ impl HaloPdfApp {
 
     /// Show the named destination `name` that an open looked up with its document (`found`), in the tab it just
     /// opened.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn apply_looked_up_destination(&mut self, name: String, found: Option<(usize, halopdf_render::DestView)>) {
         if let Some(index) = self.views.len().checked_sub(1) {
             self.show_destination_at(index, found_destination(found, name));
@@ -127,7 +112,6 @@ impl HaloPdfApp {
     /// for a document wins over a named destination still being looked up.
     pub(super) fn apply_destination_at(&mut self, index: usize, destination: halopdf_render::RemoteDestination) {
         let Some(id) = self.views.get(index).map(|view| view.id) else { return };
-        #[cfg(not(target_arch = "wasm32"))]
         self.pending_destinations.retain(|pending| pending.doc != id);
         let destination = match destination {
             halopdf_render::RemoteDestination::Named(name) => match self.look_up_named_destination(id, name) {
@@ -145,22 +129,16 @@ impl HaloPdfApp {
     fn look_up_named_destination(&mut self, id: DocId, name: String) -> Option<halopdf_render::RemoteDestination> {
         let doc = self.session.get(id)?;
         let (bytes, password) = (doc.bytes.clone(), doc.password.clone());
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let looked_up = name.clone();
-            // One job per document: the latest request replaces one still waiting.
-            self.named_destinations.submit(id, craft::host::queue::Priority::VISIBLE, move |_| {
-                halopdf_render::named_destination(bytes, password.as_deref(), &looked_up)
-            });
-            self.pending_destinations.push(PendingDestination { doc: id, name });
-            None
-        }
-        #[cfg(target_arch = "wasm32")]
-        Some(found_destination(halopdf_render::named_destination(bytes, password.as_deref(), &name), name))
+
+        let looked_up = name.clone();
+        // One job per document: the latest request replaces one still waiting.
+        self.named_destinations
+            .submit(id, halopdf_host::queue::Priority::VISIBLE, move |_| halopdf_render::named_destination(bytes, password.as_deref(), &looked_up));
+        self.pending_destinations.push(PendingDestination { doc: id, name });
+        None
     }
 
     /// Show each named destination whose lookup has finished, in its document's tab.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn poll_pending_destinations(&mut self) {
         while let Some(done) = self.named_destinations.try_recv() {
             let Some(at) = self.pending_destinations.iter().position(|pending| pending.doc == done.key) else { continue };
@@ -188,7 +166,7 @@ impl HaloPdfApp {
         }
     }
 
-    /// Open a web link in the system browser (a new `noopener` tab on the web). Only for
+    /// Open a web link in the system browser. Only for
     /// HaloPDF's own links; an address that came from a document goes through
     /// [`Self::request_document_url`]. This runs outside a pass, so the URL waits on
     /// `pending_urls` and the frame opens it through the runtime.

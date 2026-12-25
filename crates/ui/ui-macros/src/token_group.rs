@@ -36,7 +36,7 @@ pub(crate) fn derive(input: TokenStream) -> syn::Result<TokenStream> {
     let ident = &input.ident;
     let path = path.ok_or_else(|| syn::Error::new_spanned(ident, "a token group names its path: `#[group(path = \"crate_name.group\")]`"))?;
     if !valid_path(&path.value()) {
-        return Err(syn::Error::new(path.span(), "a group path is a crate prefix and a name in snake case, such as `craft_timeline.clips`"));
+        return Err(syn::Error::new(path.span(), "a group path is a crate prefix and a name in snake case, such as `halopdf_timeline.clips`"));
     }
     let mut overlays = Vec::new();
     for field in fields_or_unit(&input, "TokenGroup")? {

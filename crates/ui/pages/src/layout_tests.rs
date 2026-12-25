@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use kurbo::{Point, Size};
 
-use super::*;
+use super::{Fit, LayoutOptions, PageDisplay, PageSpacing, fit_scale, page_at, place_pages, shown_row, spread_first};
 
 /// Spacing for the tests: the numbers the assertions are written against.
 const SPACING: PageSpacing = PageSpacing { gap: 14.0, margin: 28.0, side: 10.0, white_space_pad: 6.0, seam: 1.0 };

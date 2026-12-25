@@ -28,7 +28,7 @@ impl Containers {
             doc,
             containers: Self::default(),
             path: Vec::new(),
-            budget: super::lines::FormBudget::new(halopdf_cos::DecodeBudget::page()),
+            budget: super::lines::FormBudget::new(halopdf_cos::DecodeBudget::page(), resources),
         };
         collector.walk(ops, resources, Matrix::IDENTITY, &[]);
         let mut first = std::collections::HashMap::new();

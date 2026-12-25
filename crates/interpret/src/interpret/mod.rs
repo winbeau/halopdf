@@ -767,8 +767,9 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                     .clone()
                     .into_name()
                     .and_then(|name| {
-                        let r = resources.properties.get_ref(name.as_ref())?;
-                        let d = resources.properties.get::<Dict<'_>>(name).unwrap_or_default();
+                        let properties = resources.properties_with(&name);
+                        let r = properties.get_ref(name.as_ref())?;
+                        let d = properties.get::<Dict<'_>>(name).unwrap_or_default();
                         Some((d, r))
                     })
                     .or_else(|| {
@@ -792,7 +793,7 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                     .map(|(props, _)| props.clone())
                     .or_else(|| {
                         let name = bdc.1.clone().into_name()?;
-                        resources.properties.get::<Dict<'_>>(name)
+                        resources.properties_with(&name).get::<Dict<'_>>(name)
                     })
                     .and_then(|props| props.get::<halopdf_syntax::object::String<'_>>(ACTUAL_TEXT));
                 if let Some(text) = actual {
@@ -825,12 +826,9 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                 // still clips -- the clip is empty, so nothing paints through it, as a glyph with
                 // an outline clips to its shape. Applying nothing instead left what followed
                 // unmasked. A text object that shows no glyph at all is not this case and leaves
-                // the clipping path alone, and a glyph whose outline is unavailable (Type 3)
-                // leaves the real clip unknown, so both stay unclipped.
-                let state = &context.get().text_state;
-                let empty_clip = state.clip_shown && !state.clip_unsupported;
-
-                if has_outline || empty_clip {
+                // the clipping path alone, as does one that shows only Type 3 glyphs, which add
+                // nothing to it.
+                if has_outline || context.get().text_state.clip_shown {
                     let clip_path = context.get().ctm * context.get().text_state.clip_paths.clone();
 
                     context.push_clip_path(clip_path, FillRule::NonZero, device);
@@ -838,7 +836,6 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
 
                 context.get_mut().text_state.clip_paths.truncate(0);
                 context.get_mut().text_state.clip_shown = false;
-                context.get_mut().text_state.clip_unsupported = false;
             }
             TypedInstruction::TextFont(t) => {
                 let name = t.0;

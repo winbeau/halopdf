@@ -43,7 +43,7 @@ fn fixture(n: usize) -> Vec<u8> {
 thread_local! {
     /// The file service of this test thread's apps: the files an app saves land in it, and a Save's picker
     /// answers from it.
-    static FILES: std::sync::Arc<craft::host::ScriptedFiles> = std::sync::Arc::default();
+    static FILES: std::sync::Arc<halopdf_host::ScriptedFiles> = std::sync::Arc::default();
 }
 
 /// An app whose pickers and writes go to this thread's [`FILES`].
@@ -63,20 +63,20 @@ fn dont_save() -> &'static str {
 
 /// The next Save's picker answers `path`.
 fn queue_save(path: &std::path::Path) {
-    FILES.with(|f| f.queue(craft::host::Picked::Paths(vec![path.to_path_buf()])));
+    FILES.with(|f| f.queue(halopdf_host::Picked::Paths(vec![path.to_path_buf()])));
 }
 
 /// The next picker answers `paths`; a file among them is also put in the file service's memory, for what
 /// reads through it.
 fn queue_pick(paths: &[&std::path::Path]) {
-    use craft::host::Files as _;
+    use halopdf_host::Files as _;
     FILES.with(|f| {
         for path in paths {
             if let Ok(bytes) = std::fs::read(path) {
-                let _ = f.write(path, &bytes, craft::host::WriteIntent::SaveAs);
+                let _ = f.write(path, &bytes);
             }
         }
-        f.queue(craft::host::Picked::Paths(paths.iter().map(|p| p.to_path_buf()).collect()));
+        f.queue(halopdf_host::Picked::Paths(paths.iter().map(|p| p.to_path_buf()).collect()));
     });
 }
 
@@ -109,7 +109,7 @@ fn harness(pages: usize, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harne
 }
 
 /// What an app writes to its injected clipboard: the flavours of each copy, in order.
-pub(crate) type Copies = std::sync::Arc<std::sync::Mutex<Vec<Vec<craft::platform::clipboard::Flavor>>>>;
+pub(crate) type Copies = std::sync::Arc<std::sync::Mutex<Vec<Vec<halopdf_desktop::clipboard::Flavor>>>>;
 
 /// The text of the latest copy in `copies`.
 pub(crate) fn copied_text(copies: &Copies) -> Option<String> {
@@ -120,7 +120,7 @@ pub(crate) fn copied_text(copies: &Copies) -> Option<String> {
 /// An app over a host and an `EventClipboard`: a paste reaches it as the frame's raw paste event, and what
 /// it copies is recorded in `copies`.
 pub(crate) fn clipboard_app(ctx: &egui::Context, copies: &Copies) -> HaloPdfApp {
-    use craft::platform::clipboard::{Clipboard, EventClipboard};
+    use halopdf_desktop::clipboard::{Clipboard, EventClipboard};
     let pass = ctx.clone();
     let sink = copies.clone();
     let clipboard = Clipboard::new(EventClipboard::new(
@@ -133,13 +133,13 @@ pub(crate) fn clipboard_app(ctx: &egui::Context, copies: &Copies) -> HaloPdfApp 
         },
     ));
     let services = halopdf_ui_egui::AppServices::new(
-        craft::host::Wake::none(),
+        halopdf_host::Wake::none(),
         clipboard,
         None,
-        craft::platform::open::FileIntake::new(craft::host::Wake::none()).0,
-        craft::platform::watch::FileWatch::new(craft::host::Wake::none()).inline(),
+        halopdf_desktop::open::FileIntake::new(halopdf_host::Wake::none()).0,
+        halopdf_desktop::watch::FileWatch::new(halopdf_host::Wake::none()).inline(),
     );
-    HaloPdfApp::with_host(std::sync::Arc::new(craft::host::Host::builder(halopdf_ui_egui::APP_INFO).build()), services)
+    HaloPdfApp::with_host(std::sync::Arc::new(halopdf_host::Host::builder(halopdf_ui_egui::APP_INFO).build()), services)
 }
 
 /// A harness over `bytes` opened as `name`, with the clipboard of [`clipboard_app`].
@@ -828,7 +828,7 @@ fn inline_session_harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let host = craft::host::Host::builder(crate::support::apps::info()).jobs(std::sync::Arc::new(craft::host::InlineJobs)).build();
+            let host = halopdf_host::Host::builder(crate::support::apps::info()).jobs(std::sync::Arc::new(halopdf_host::InlineJobs)).build();
             let mut app = crate::support::apps::app_on(host);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.reopen_last_session = true;
@@ -1056,8 +1056,7 @@ fn save_prompt_stays_inside_the_screen_for_a_long_filename() {
 #[test]
 fn save_prompt_fits_the_smallest_window_whatever_the_name() {
     // Issue #236: wrapping (#161) kept the prompt narrow, but a long enough name still grew it
-    // taller than the window and pushed the buttons off-screen. On the web a `?file=` URL names
-    // the document, so the name has no length limit. Long names now give way in the middle.
+    // taller than the window and pushed the buttons off-screen. Long names now give way in the middle.
     let names = [
         format!("{}.pdf", "a".repeat(400)),
         format!("{}.pdf", "Quarterly_Report_FY2026_Final_v3_".repeat(12)),
@@ -1774,7 +1773,7 @@ fn the_whole_heading_sorts_and_dragging_it_moves_the_column() {
     let size = h.get_by_label("Size").rect().center();
     let name = h.get_by_label("File name").rect();
     drag(&mut h, size, egui::pos2(name.left() + 10.0, name.center().y));
-    let order = ["size", "name", "pages", "modified", "warnings"].map(craft::behavior::ColumnKey::new);
+    let order = ["size", "name", "pages", "modified", "warnings"].map(halopdf_behavior::ColumnKey::new);
     assert_eq!(h.state().combine_columns.order, order);
     assert_eq!(combine_names(&h), ["a.pdf", "b.pdf"], "moving a column doesn't sort");
     let (size, name) = (h.get_by_label("Size").rect(), h.get_by_label("File name").rect());
@@ -1789,7 +1788,7 @@ fn columns_resize_and_the_layout_is_kept_in_the_settings() {
     let edge = egui::pos2(size.right() - 2.0, size.center().y);
     drag(&mut h, edge, edge + egui::vec2(60.0, 0.0));
     let widths = h.state().combine_columns.widths.clone();
-    let size_key = craft::behavior::ColumnKey::new("size");
+    let size_key = halopdf_behavior::ColumnKey::new("size");
     let size_width = widths.iter().find(|(key, _)| *key == size_key).map(|(_, width)| *width).expect("a resized column keeps its width");
     assert!(size_width > 120.0, "{widths:?}");
     let saved = h.state().settings_snapshot();
@@ -2330,7 +2329,7 @@ fn zoomed_pages_in_view_are_rendered_at_the_size_drawn() {
     });
     // The grid keeps each page picture in the shared thumbnail store.
     let picture = |h: &Harness<'static, HaloPdfApp>, page: usize| {
-        use craft::ui::primitives::textures::{Revision, ThumbnailOptions, Thumbnails};
+        use halopdf_ui::primitives::textures::{Revision, ThumbnailOptions, Thumbnails};
         Thumbnails::<usize>::in_context(&h.ctx, "page-thumbnails", ThumbnailOptions::new()).cache().state(&h.ctx, &page, Revision::of(&())).shown()
     };
     let drawn = |h: &Harness<'static, HaloPdfApp>| {
@@ -3271,9 +3270,9 @@ fn extract_options_and_rotate_pages_dialog() {
     // Rotate Pages: odd page numbers only.
     h.state_mut().run_command(&egui::Context::default(), "page.rotate_dialog");
     h.run_steps(2);
-    let odd = craft::pages::PageRange { scope: craft::pages::PageScope::All, subset: craft::pages::Subset::Odd, ..Default::default() };
+    let odd = halopdf_pages::PageRange { scope: halopdf_pages::PageScope::All, subset: halopdf_pages::Subset::Odd, ..Default::default() };
     let ctx = h.ctx.clone();
-    let rotate = craft::ui::dialog::dialog_id("page.rotate_dialog");
+    let rotate = halopdf_ui::dialog::dialog_id("page.rotate_dialog");
     h.state_mut().dialogs.set_json_field(&ctx, rotate, "pages", serde_json::to_value(odd).unwrap()).unwrap();
     h.run_steps(1);
     h.get_by_role_and_label(Role::Dialog, "Rotate Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Rotate").click();
@@ -3294,9 +3293,9 @@ fn rotate_pages_keeps_a_typed_last_page() {
         h.state_mut().run_command(&egui::Context::default(), "page.rotate_dialog");
         h.run_steps(2);
         // Pages 5 to 5, as the range's From and To show them.
-        let range = craft::pages::PageRange { scope: craft::pages::PageScope::Range, from: 5, to: Some(5), ..Default::default() };
+        let range = halopdf_pages::PageRange { scope: halopdf_pages::PageScope::Range, from: 5, to: Some(5), ..Default::default() };
         let ctx = h.ctx.clone();
-        let rotate = craft::ui::dialog::dialog_id("page.rotate_dialog");
+        let rotate = halopdf_ui::dialog::dialog_id("page.rotate_dialog");
         h.state_mut().dialogs.set_json_field(&ctx, rotate, "pages", serde_json::to_value(range).unwrap()).unwrap();
         h.run_steps(1);
         h.get_by_role_and_label(Role::SpinButton, "to").click();
@@ -3390,12 +3389,12 @@ fn organize_tile_image(h: &Harness<'static, HaloPdfApp>, uploads: &OrganizeUploa
 #[test]
 fn moved_organize_page_updates_the_painted_thumbnail_in_the_same_session() {
     use std::sync::Arc;
-    let jobs = Arc::new(craft::host::ManualJobs::new());
+    let jobs = Arc::new(halopdf_host::ManualJobs::new());
     let uploads = OrganizeUploads::default();
     let on = jobs.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).renderer(uploads.clone()).build_eframe(move |cc| {
         support::install_runtime(&cc.egui_ctx);
-        let mut app = support::test_app(support::host_with(on.clone(), Arc::new(craft::host::ScriptedFiles::new())));
+        let mut app = support::test_app(support::host_with(on.clone(), Arc::new(halopdf_host::ScriptedFiles::new())));
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture(4)).unwrap();
         app.set_option(&egui::Context::default(), "organize", "on").unwrap();
@@ -3437,8 +3436,7 @@ fn copy_drag(h: &mut Harness<'static, HaloPdfApp>, from: egui::Pos2, to: egui::P
 }
 
 /// The copy modifier of the OS the app reports: Option on macOS, Ctrl elsewhere. That is the OS
-/// the gesture itself reads, so a Mac browser — a wasm build, where `cfg!(target_os = "macos")` is
-/// false — is covered by asking the context rather than the target.
+/// the gesture itself reads, so it is read from the context rather than the target.
 fn copy_modifiers(h: &Harness<'static, HaloPdfApp>) -> Modifiers {
     if h.ctx.os() == egui::os::OperatingSystem::Mac { Modifiers::ALT } else { Modifiers::CTRL }
 }
@@ -3476,9 +3474,8 @@ fn dragging_with_the_copy_modifier_copies_the_pages_into_the_gap() {
     assert_eq!(sel, vec![3], "the copy is selected");
 }
 
-/// macOS is not only `cfg!(target_os = "macos")`: the wasm build runs in a Mac browser, where the
-/// cfg is false but the context says Mac. The gesture must follow the context, or Option-drag
-/// there moves the pages instead of copying them (#3092 review).
+/// The gesture must follow the system the context reports, not the build target, or Option-drag
+/// moves the pages instead of copying them (#3092 review).
 #[test]
 fn option_copies_and_ctrl_moves_when_the_context_reports_macos() {
     let grab = |h: &Harness<'static, HaloPdfApp>, label: &str| h.get_by_label(label).rect();
@@ -3487,7 +3484,7 @@ fn option_copies_and_ctrl_moves_when_the_context_reports_macos() {
     // ⌘, where Ctrl copies elsewhere, is not the copy modifier on macOS, so that drag moves the page. (Control-press is
     // the context click there.)
     let mut h = organize(3);
-    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
+    halopdf_ui::testing::windows::set_os(&h.ctx, halopdf_host::target::Os::Mac);
     let before = page_texts(h.state());
     let (from, to) = points(&h);
     page_drag(&mut h, from, to, Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE });
@@ -3496,7 +3493,7 @@ fn option_copies_and_ctrl_moves_when_the_context_reports_macos() {
 
     // Option is, so the same drag drops a copy at the gap.
     let mut h = organize(3);
-    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
+    halopdf_ui::testing::windows::set_os(&h.ctx, halopdf_host::target::Os::Mac);
     let before = page_texts(h.state());
     let (from, to) = points(&h);
     page_drag(&mut h, from, to, Modifiers::ALT);
@@ -4133,7 +4130,7 @@ fn a_paragraph_editor_opens_at_full_opacity() {
     h.run_steps(1);
     h.drop_at(top.center());
     // The outline colour of the theme the app runs with (HaloPDF's own, not a built-in one).
-    let [r, g, b, a] = craft::ui::runtime::env::Env::of_root(&h.ctx).tokens.color.overlay.line.0;
+    let [r, g, b, a] = halopdf_ui::runtime::env::Env::of_root(&h.ctx).tokens.color.overlay.line.0;
     assert_eq!(a, 255, "the theme's outline is opaque");
     let accent = egui::Color32::from_rgba_unmultiplied(r, g, b, a);
     for frame in 0..8 {
@@ -5330,7 +5327,7 @@ fn bold_keeps_the_selection_it_was_applied_to() {
     h.run_steps(1);
     h.drop_at(at);
     h.run_steps(3);
-    let selected = craft::text::ui::editor::TextSelection::new(0, 4);
+    let selected = halopdf_text::ui::editor::TextSelection::new(0, 4);
     let ed = h.state_mut().views[0].session.line_editor.as_mut().expect("editing");
     assert_eq!(ed.text, "Page 1");
     ed.selection = Some(selected);
@@ -5366,7 +5363,7 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
 
     // In line editor, select "1" in "Page 1":
     let ed = h.state_mut().views[0].session.line_editor.as_mut().unwrap();
-    ed.selection = Some(craft::text::ui::editor::TextSelection::new(5, 6));
+    ed.selection = Some(halopdf_text::ui::editor::TextSelection::new(5, 6));
     ed.focus = true;
     h.run_steps(1);
 
@@ -5383,7 +5380,7 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
 
     // Select "¹" in "Page ¹" to toggle it back:
     let ed = h.state_mut().views[0].session.line_editor.as_mut().unwrap();
-    ed.selection = Some(craft::text::ui::editor::TextSelection::new(5, 7));
+    ed.selection = Some(halopdf_text::ui::editor::TextSelection::new(5, 7));
     ed.focus = true;
     h.run_steps(1);
 
@@ -5398,7 +5395,7 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
     h.state_mut().views[0].session.line_editor = None;
     h.state_mut().quick_tool = halopdf_ui_egui::QuickTool::AddText;
     let mut draft = halopdf_ui_egui::TextDraft::new(0, None, [20.0, 20.0, 120.0, 40.0], "H2O".into(), Default::default());
-    draft.selection = Some(craft::text::ui::editor::TextSelection::new(1, 2));
+    draft.selection = Some(halopdf_text::ui::editor::TextSelection::new(1, 2));
     h.state_mut().views[0].session.content.draft = Some(draft);
     h.run_steps(2);
 
@@ -5535,7 +5532,7 @@ fn selected_text_formatting_keeps_the_rest_of_the_paragraph_and_reopens() {
     h.run_steps(1);
     h.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
     h.run_steps(2);
-    assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().selection, Some(craft::text::ui::editor::TextSelection::new(6, 5)));
+    assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().selection, Some(halopdf_text::ui::editor::TextSelection::new(6, 5)));
     in_ribbon(&h, "Bold").click();
     h.run_steps(5);
     let id = h.state().views[0].id;
@@ -6709,27 +6706,6 @@ fn the_delete_key_deletes_pages_picked_in_the_pages_panel_but_never_every_page()
     h.run_steps(3);
     assert_eq!(page_texts(h.state()), ["Page 1"]);
     assert_eq!(h.state().views[0].current(), 0);
-}
-
-#[test]
-fn host_dirty_hears_when_unsaved_work_appears_and_goes() {
-    let reports = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let sink = reports.clone();
-    let mut h = harness(2, move |app| {
-        app.set_option(&egui::Context::default(), "organize", "on").unwrap();
-        crate::support::open_tools(app);
-        app.host_dirty = Some(Box::new(move |dirty| sink.lock().unwrap().push(dirty)));
-    });
-    assert_eq!(reports.lock().unwrap().last(), Some(&false), "a freshly opened document has nothing unsaved");
-    h.get_by_label("Rotate clockwise").click();
-    h.run_steps(3);
-    assert_eq!(reports.lock().unwrap().last(), Some(&true), "an edit is unsaved work");
-
-    let out = temp_path("host-dirty.pdf");
-    queue_save(&out);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::S);
-    h.run_steps(3);
-    assert_eq!(reports.lock().unwrap().last(), Some(&false), "saving clears it");
 }
 
 #[test]
@@ -8585,7 +8561,7 @@ fn shift_click_anchor_resets_after_page_deletion() {
     h.state_mut().views[0].view.current = 1;
     h.state_mut().views[0].clear_page_selection(Some(1));
     // Select Page 2 and Page 3.
-    h.state_mut().views[0].selected = craft::behavior::Selection::new(vec![1, 2], Some(2), Some(1));
+    h.state_mut().views[0].selected = halopdf_behavior::Selection::new(vec![1, 2], Some(2), Some(1));
     assert_eq!(h.state().views[0].selected.items, vec![1, 2]);
 
     // Request deletion of pages 1 and 2, then confirm.
@@ -8603,7 +8579,7 @@ fn shift_click_anchor_resets_after_page_deletion() {
     let anchor = h.state().views[0].selected.anchor.unwrap_or(h.state().views[0].current());
     let low = anchor.min(3);
     let high = anchor.max(3);
-    h.state_mut().views[0].selected = craft::behavior::Selection::new((low..=high).collect(), Some(3), Some(anchor));
+    h.state_mut().views[0].selected = halopdf_behavior::Selection::new((low..=high).collect(), Some(3), Some(anchor));
     // Range must be from current (1) to 3: [1, 2, 3] (original Pages 4, 5, 6), not [2, 3].
     assert_eq!(h.state().views[0].selected.items, vec![1, 2, 3]);
 }
@@ -10547,18 +10523,18 @@ fn mode_tab(h: &Harness<'static, HaloPdfApp>, label: &str) -> egui::Rect {
 /// its rect reaches over them, past the canvas's edge.
 fn scroll_text_under_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
     let tabs = mode_tab(h, "Convert").center().y;
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
+    h.state_mut().views[0].view.go_to = Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
     let page = h.state().views[0].page_screen_rect(0).expect("on screen");
     let fraction = f64::from((page.top() - (tabs - text.center().y)) / page.height());
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction });
+    h.state_mut().views[0].view.go_to = Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction });
     h.run_steps(4);
 }
 
 /// Hover each ribbon tab that page 1's text lies under after scrolling it up over the strip (Forms & Sign,
 /// Review and Convert): each shows the cursor a tab shows over a page with nothing beneath it.
 fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
+    h.state_mut().views[0].view.go_to = Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
     let at_rest = cursor_over(h, mode_tab(h, "Convert").center());
     scroll_text_under_tabs(h, text);
@@ -10586,7 +10562,7 @@ fn mode_tabs_keep_the_hand_over_page_text_scrolled_under_them() {
     let mut h = harness(2, |app| app.set_option(&egui::Context::default(), "left", "closed").unwrap());
     let text = page_text(&h);
     // Where the page shows, its text takes the I-beam, once the page's text has arrived.
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.3 });
+    h.state_mut().views[0].view.go_to = Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction: 0.3 });
     h.run_steps(4);
     let top = h.state().views[0].page_screen_rect(0).expect("on screen").top();
     let mut cursor = egui::CursorIcon::Default;
@@ -10611,7 +10587,7 @@ fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
     let text = page_text(&h);
     hover_mode_tabs(&mut h, text);
     // Open it, where it shows.
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.3 });
+    h.state_mut().views[0].view.go_to = Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction: 0.3 });
     h.run_steps(4);
     let top = h.state().views[0].page_screen_rect(0).expect("on screen").top();
     click_at(&mut h, text.center() + egui::vec2(0.0, top));
@@ -10620,17 +10596,17 @@ fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
     // Nor does the editor's frame, with the paragraph's top edge just under a tab (the frame
     // reaches 2 to 6 points outside it).
     let convert = mode_tab(&h, "Convert").center();
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
+    h.state_mut().views[0].view.go_to = Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
     let page = h.state().views[0].page_screen_rect(0).expect("on screen");
     h.state_mut().views[0].view.go_to =
-        Some(craft::pages::ui::GoTo::Top { page: 0, fraction: f64::from((page.top() - (convert.y + 4.0 - text.top())) / page.height()) });
+        Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction: f64::from((page.top() - (convert.y + 4.0 - text.top())) / page.height()) });
     h.run_steps(4);
     let page = h.state().views[0].page_screen_rect(0).expect("on screen");
     assert!((page.top() + text.top() - convert.y - 4.0).abs() < 1.0, "Convert lies on the paragraph's frame");
     h.hover_at(convert);
     h.run_steps(2);
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.5 });
+    h.state_mut().views[0].view.go_to = Some(halopdf_pages::ui::GoTo::Top { page: 0, fraction: 0.5 });
     h.run_steps(4);
     click_at(&mut h, convert);
     assert_eq!(support::ribbon_tab(&h, "Convert").accesskit_node().is_selected(), Some(true), "the tab takes the click, not the paragraph's editor");
@@ -11154,7 +11130,7 @@ fn redo_from_the_menu_is_enabled_for_the_boxs_own_typing() {
     assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().text, original, "the typing is taken back");
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_redo(), None, "the document has nothing to redo");
     // A range retained while the unfocused editor still showed its previous text.
-    h.state_mut().views[0].session.line_editor.as_mut().unwrap().selection = Some(craft::text::ui::editor::TextSelection::new(0, 1));
+    h.state_mut().views[0].session.line_editor.as_mut().unwrap().selection = Some(halopdf_text::ui::editor::TextSelection::new(0, 1));
     h.event(egui::Event::PointerMoved(egui::pos2(10.0, 10.0)));
     h.ctx.memory_mut(|m| m.request_focus(egui::Id::unique("test-menu")));
     assert!(h.execute("edit.redo"), "Redo is enabled for the box's own step");

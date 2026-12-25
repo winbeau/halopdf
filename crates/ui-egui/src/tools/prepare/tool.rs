@@ -2,20 +2,20 @@
 //! fields pressable (`page_parts`), the press handler for those parts (`field_press`), the
 //! selection's resize box (`selection_box`) and the fields' look (`PrepareOverlay`).
 
-use craft::behavior::geometry::{BoxAllow, BoxHandles, BoxRules, BoxState, ConstrainStyle, Directions, MoveGesture, ScaleRule};
-use craft::behavior::item_marquee::MarqueeSelect;
-use craft::behavior::kurbo::{Point, Rect as KRect};
-use craft::behavior::press::{PointerButton, PressPhase};
-use craft::behavior::{CancelReason, Cursor, CursorIcon, EditEvent, Input, Metrics};
-use craft::draw::ui::transform::TransformBox;
-use craft::pages::ui::PlacedPage;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft::ui::contract::{Bind, Common, Component, Cx, MeasureCx, PaintUi, Props, Role, Show as _};
-use craft::ui::primitives::{Draw, PaintShape, StrokePlace, StrokeWidth, TextRun};
-use craft::ui::style::{ComponentStyle, StyleColor, StyleCx, TypeRole};
 use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2, vec2};
+use halopdf_behavior::geometry::{BoxAllow, BoxHandles, BoxRules, BoxState, ConstrainStyle, Directions, MoveGesture, ScaleRule};
+use halopdf_behavior::item_marquee::MarqueeSelect;
+use halopdf_behavior::kurbo::{Point, Rect as KRect};
+use halopdf_behavior::press::{PointerButton, PressPhase};
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, EditEvent, Input, Metrics};
+use halopdf_draw::ui::transform::TransformBox;
 use halopdf_engine::{Edit, FieldProps, FormField};
+use halopdf_pages::ui::PlacedPage;
 use halopdf_render::DocInfo;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::contract::{Bind, Common, Component, Cx, MeasureCx, PaintUi, Props, Role, Show as _};
+use halopdf_ui::primitives::{Draw, PaintShape, StrokePlace, StrokeWidth, TextRun};
+use halopdf_ui::style::{ComponentStyle, StyleColor, StyleCx, TypeRole};
 
 use super::{FieldTool, Gesture, PrepareView, delete_selected_from, place_tab_badge, screen_rect, table_rect, to_user, user_rect};
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
@@ -184,7 +184,7 @@ impl<'a> PrepareTool<'a> {
         self.prepare.outcome.placed = true;
     }
 
-    fn finish_move(&mut self, page: usize, offset: craft::behavior::kurbo::Vec2, widget: (String, usize)) {
+    fn finish_move(&mut self, page: usize, offset: halopdf_behavior::kurbo::Vec2, widget: (String, usize)) {
         // A move under a point changes nothing.
         if offset.hypot() < 1.0 {
             return;
@@ -336,7 +336,7 @@ impl CanvasTool for PrepareTool<'_> {
 pub(crate) fn selection_box(
     ui: &mut Ui,
     body: Rect,
-    view: craft::behavior::CanvasView,
+    view: halopdf_behavior::CanvasView,
     session: &mut PageSession,
     form: &[FormField],
     info: &DocInfo,
@@ -386,7 +386,7 @@ pub(crate) fn selection_box(
 pub(crate) fn show_overlays(
     ui: &mut Ui,
     body: Rect,
-    view: craft::behavior::CanvasView,
+    view: halopdf_behavior::CanvasView,
     session: &mut PageSession,
     form: &[FormField],
     info: &DocInfo,

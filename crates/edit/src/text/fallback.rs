@@ -133,7 +133,9 @@ fn fonts_shown(doc: &Document, page: &Dict, resources: &Dict) -> Option<std::col
     }
     // And so do Type 3 glyph procedures without their own (the generated fonts' are outlines only).
     for (_, f) in resources.get(b"Font").and_then(|f| doc.dict(f)).unwrap_or_default().iter() {
-        if let Some(font) = doc.dict(f).filter(|d| d.name(b"Subtype") == Some(b"Type3") && !d.contains(b"Resources") && !is_type3_fallback(d)) {
+        if let Some(font) =
+            doc.dict(f).filter(|d| d.name(b"Subtype") == Some(b"Type3") && halopdf_model::resources::entry(doc, d).is_none() && !is_type3_fallback(d))
+        {
             streams.extend(font.get(b"CharProcs").and_then(|c| doc.dict(c)).unwrap_or_default().iter().map(|(_, proc)| proc.clone()));
         }
     }

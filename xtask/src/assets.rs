@@ -1,12 +1,12 @@
-//! `cargo xtask assets`: enforce the asset policy (clean-room.md and licences.md).
+//! `cargo xtask assets`: enforce the asset policy (AGENTS.md rule 4, docs/development.md "字体和素材的来源").
 //!
-//! `ATTRIBUTION.toml` lists every asset: committed or vendored files (`[[asset]]`), files that
+//! `ATTRIBUTION.toml` lists every asset: committed files (`[[asset]]`), files that
 //! Cargo dependencies compile into HaloPDF (`[[bundled]]`), and files xtask downloads at build
 //! time (`[[fetched]]`). This gate fails when:
 //! - an asset-like file in the repository has no entry, or its SHA-256 is missing or differs;
 //! - a licence is not on the allowlist, or a declared licence file is missing;
 //! - an icon, image or font names Adobe as author or source, or an `adobe_data` entry is not on
-//!   the closed list approved in clean-room.md;
+//!   the closed list [`ADOBE_DATA_ALLOWED`];
 //! - a `[[bundled]]` crate version is not the one in Cargo.lock;
 //! - `ATTRIBUTION.md` is out of date (`--write` regenerates it);
 //! - a link to a document, or a document named in a comment, leads nowhere ([`crate::doc_links`]).
@@ -20,7 +20,7 @@ use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-/// Licences allowed by licences.md (SPDX identifiers).
+/// Licences allowed by AGENTS.md rule 4 (SPDX identifiers).
 pub const ALLOWED_LICENCES: &[&str] = &[
     "ISC",
     "MIT",
@@ -36,7 +36,10 @@ pub const ALLOWED_LICENCES: &[&str] = &[
     "LicenseRef-Public-Domain",
 ];
 
-/// The closed list of Adobe-authored, non-visual technical data that dependencies bring (clean-room.md): (crate, path).
+/// Terms of test data that no program contains: allowed in a crate's `tests` folder and nowhere else.
+const TEST_DATA_LICENCES: &[&str] = &["IJG", "LicenseRef-Fogra"];
+
+/// The closed list of Adobe-authored, non-visual technical data that dependencies bring: (crate, path).
 /// Empty since the reader and renderer became our own crates.
 pub const ADOBE_DATA_ALLOWED: &[(&str, &str)] = &[];
 
@@ -197,15 +200,7 @@ fn repo_files(root: &Path) -> Result<Vec<String>> {
     if !out.status.success() {
         bail!("git ls-files failed");
     }
-    // `vendor/` holds absorbed libraries that carry their own attribution (vendor/craft-libs/ATTRIBUTION.md and
-    // NOTICE); this manifest covers the app's own assets.
-    Ok(out
-        .stdout
-        .split(|b| *b == 0)
-        .filter(|s| !s.is_empty())
-        .map(|s| String::from_utf8_lossy(s).into_owned())
-        .filter(|path| !path.starts_with("vendor/"))
-        .collect())
+    Ok(out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty()).map(|s| String::from_utf8_lossy(s).into_owned()).collect())
 }
 
 fn cargo_lock_versions(root: &Path) -> Result<BTreeSet<(String, String)>> {
@@ -239,17 +234,18 @@ fn mentions_adobe(s: &str) -> bool {
 pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(String, String)>) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();
-    // Kinds that may never come from Adobe (clean-room.md): visual design, and UI translations
+    // Kinds that may never come from Adobe: visual design, and UI translations
     // (which must be clean-room, never taken from a product's string tables).
     let visual = |kind: &str| matches!(kind, "icon" | "image" | "font" | "sample-font" | "logo" | "cursor" | "video" | "translation");
-    // Typefaces under the SIL Open Font License are allowed whoever designed them (clean-room.md).
+    // Typefaces under the SIL Open Font License are allowed whoever designed them.
     let ofl_font = |kind: &str, licence: &str| {
         matches!(kind, "font" | "sample-font") && licence_ids(licence).next().is_some() && licence_ids(licence).all(|id| id == "OFL-1.1")
     };
     let licence_ok = |what: &str, licence: &str, problems: &mut Vec<String>| {
         for id in licence_ids(licence) {
-            if !ALLOWED_LICENCES.contains(&id) {
-                problems.push(format!("{what}: licence `{id}` is not on the allowlist (AGENTS.md §1.2)"));
+            let test_data = TEST_DATA_LICENCES.contains(&id) && what.starts_with("crates/") && what.contains("/tests/data/");
+            if !ALLOWED_LICENCES.contains(&id) && !test_data {
+                problems.push(format!("{what}: licence `{id}` is not on the allowlist (AGENTS.md rule 4)"));
             }
         }
     };
@@ -262,10 +258,10 @@ pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(
             problems.push(format!("{}: licence file {} is missing", a.path, a.licence_file));
         }
         if visual(&a.kind) && !ofl_font(&a.kind, &a.licence) && (mentions_adobe(&a.author) || mentions_adobe(&a.source) || mentions_adobe(&a.title)) {
-            problems.push(format!("{}: {} from Adobe is forbidden (AGENTS.md §1.1)", a.path, a.kind));
+            problems.push(format!("{}: {} from Adobe is forbidden (docs/development.md \"字体和素材的来源\")", a.path, a.kind));
         }
         if a.adobe_data && !(ADOBE_DATA_FILES.contains(&a.path.as_str()) && a.kind == "data") {
-            problems.push(format!("{}: adobe_data is only allowed for the closed list in AGENTS.md §1.1", a.path));
+            problems.push(format!("{}: adobe_data is only allowed for the closed list in xtask/src/assets.rs", a.path));
         }
         match (std::fs::read(root.join(&a.path)), &a.sha256) {
             (Err(_), _) => problems.push(format!("{}: listed but missing", a.path)),
@@ -288,12 +284,12 @@ pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(
             problems.push(format!("{what}: crate version not in Cargo.lock (dependency changed: re-audit its bundled assets)"));
         }
         if visual(&b.kind) && !ofl_font(&b.kind, &b.licence) && (mentions_adobe(&b.author) || mentions_adobe(&b.source)) {
-            problems.push(format!("{what}: {} from Adobe is forbidden (AGENTS.md §1.1)", b.kind));
+            problems.push(format!("{what}: {} from Adobe is forbidden (docs/development.md \"字体和素材的来源\")", b.kind));
         }
         let adobe = mentions_adobe(&b.author) && !ofl_font(&b.kind, &b.licence);
         let approved = ADOBE_DATA_ALLOWED.contains(&(b.krate.as_str(), b.path.as_str())) && b.kind == "data";
         if (adobe || b.adobe_data) && !(approved && b.adobe_data) {
-            problems.push(format!("{what}: Adobe-authored material outside the closed list in AGENTS.md §1.1"));
+            problems.push(format!("{what}: Adobe-authored material outside the closed list in xtask/src/assets.rs"));
         }
         if b.sha256.len() != 64 {
             problems.push(format!("{what}: sha256 must be 64 hex digits"));
@@ -302,7 +298,7 @@ pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(
     for f in &m.fetched {
         licence_ok(&f.file, &f.licence, &mut problems);
         if visual(&f.kind) && !ofl_font(&f.kind, &f.licence) && (mentions_adobe(&f.author) || mentions_adobe(&f.source) || mentions_adobe(&f.title)) {
-            problems.push(format!("{}: {} from Adobe is forbidden (AGENTS.md §1.1)", f.file, f.kind));
+            problems.push(format!("{}: {} from Adobe is forbidden (docs/development.md \"字体和素材的来源\")", f.file, f.kind));
         }
         if f.sha256.len() != 64 || f.licence_sha256.len() != 64 {
             problems.push(format!("{}: sha256 and licence_sha256 must be 64 hex digits", f.file));
@@ -314,7 +310,7 @@ pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(
     for b in &m.build_input {
         licence_ok(&b.name, &b.licence, &mut problems);
         if visual(&b.kind) && !ofl_font(&b.kind, &b.licence) && (mentions_adobe(&b.author) || mentions_adobe(&b.source) || mentions_adobe(&b.title)) {
-            problems.push(format!("{}: {} from Adobe is forbidden (AGENTS.md §1.1)", b.name, b.kind));
+            problems.push(format!("{}: {} from Adobe is forbidden (docs/development.md \"字体和素材的来源\")", b.name, b.kind));
         }
         if !b.source.starts_with("https://") || !b.attribution.starts_with("https://") {
             problems.push(format!("{}: URLs must be https", b.name));
@@ -492,7 +488,7 @@ pub fn render_markdown(m: &Manifest) -> String {
         m.bundled.len()
     ));
     for b in &m.bundled {
-        let note = if b.adobe_data { " (non-visual data, AGENTS.md §1.1)" } else { "" };
+        let note = if b.adobe_data { " (non-visual data)" } else { "" };
         let _ = writeln!(
             s,
             "| `{}` {} | `{}` | {}{} | {} | {} | {} | {} |",
@@ -675,6 +671,19 @@ mod tests {
         let m = Manifest { asset: vec![asset("assets/icons/x.svg", "Someone", "icon", "LicenseRef-Proprietary OR MIT")], ..Default::default() };
         let p = check(&root(), &m, &[], &lock(&[]));
         assert!(p.iter().any(|p| p.contains("not on the allowlist")), "{p:?}");
+    }
+
+    #[test]
+    fn terms_of_test_data_hold_for_no_shipped_file() {
+        let problems = |path: &str, licence: &str| {
+            let m = Manifest { asset: vec![asset(path, "Independent JPEG Group", "data", licence)], ..Manifest::default() };
+            check(&root(), &m, &[], &lock(&[])).iter().filter(|p| p.contains("allowlist")).count()
+        };
+        for licence in ["IJG", "LicenseRef-Fogra"] {
+            assert_eq!(problems("crates/jpeg/tests/data/a.jpg", licence), 0);
+            assert_eq!(problems("crates/jpeg/src/a.jpg", licence), 1, "{licence} in a file a program could contain");
+            assert_eq!(problems("assets/tests/data/a.jpg", licence), 1);
+        }
     }
 
     #[test]

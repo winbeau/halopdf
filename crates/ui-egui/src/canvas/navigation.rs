@@ -1,6 +1,6 @@
-use craft::behavior::kurbo::{Point, Rect};
-use craft::pages::Fit;
-use craft::pages::ui::view::GoTo;
+use halopdf_behavior::kurbo::{Point, Rect};
+use halopdf_pages::Fit;
+use halopdf_pages::ui::view::GoTo;
 
 use super::selection::DocTexts;
 use super::{DestView, DocInfo, DocView, pos2};

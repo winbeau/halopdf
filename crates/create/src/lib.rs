@@ -19,7 +19,6 @@ pub use heic::{heic_to_jpeg, is_heic};
 pub use upright_image::jpeg_exif_orientation;
 pub mod office;
 use halopdf_fonts::wrap_with;
-#[cfg(not(target_arch = "wasm32"))]
 pub use office::libreoffice;
 pub use office::{OFFICE_EXTENSIONS, is_office, office_to_pdf};
 use text_font::TextFont;
@@ -482,7 +481,7 @@ const MAX_DECODED_BYTES: usize = 2 << 30;
 
 /// Most decoded bytes all the pages of one TIFF may take together: its pages stay in memory until
 /// they are embedded, and many small directories can share one compressed strip. Saturates to the
-/// whole address space on 32-bit targets (wasm32), where 4 GiB doesn't fit in `usize`.
+/// whole address space on 32-bit targets, where 4 GiB doesn't fit in `usize`.
 const MAX_DECODED_TOTAL: usize = MAX_DECODED_BYTES.saturating_mul(2);
 
 /// Returns whether the TIFF directory at `ifd_offset` is a 1-bit bilevel grayscale image.

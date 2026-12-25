@@ -2,8 +2,8 @@ use super::{SaveTarget, unredacted_file_name};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 use egui_kittest::Harness;
+use halopdf_host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 
 #[test]
 fn restored_content_is_not_proposed_under_the_redacted_name() {
@@ -29,9 +29,9 @@ fn shown_with_picks() -> (Harness<'static, crate::HaloPdfApp>, Arc<ScriptedFiles
     let jobs = Arc::new(ManualJobs::new());
     let info = AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
     let host = Host::builder(info).jobs(jobs.clone()).files(files.clone()).build();
-    let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-    let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-    let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+    let (intake, _) = halopdf_desktop::open::FileIntake::new(Wake::none());
+    let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+    let watch = halopdf_desktop::watch::FileWatch::new(Wake::none()).inline();
     let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch);
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
         crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
@@ -72,41 +72,6 @@ fn one_page_pdf() -> Vec<u8> {
     }
     out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
     out
-}
-
-/// #9005: a pathless host document sends the changed PDF to the page and keeps no invented path.
-#[test]
-fn host_save_delivers_pathless_document_and_preserves_failures() {
-    use std::sync::Mutex;
-    let mut app = crate::HaloPdfApp::for_unit_tests();
-    let ctx = egui::Context::default();
-    app.open_bytes(&ctx, "sample.pdf", None, one_page_pdf()).unwrap();
-    let id = app.views[0].id;
-    app.apply_edit(&ctx, halopdf_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
-    assert!(app.session.get(id).unwrap().dirty);
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), None, "unhosted saves still use the browser picker");
-    app.host_save = Some(Box::new(|_, _, _| Err("host rejected".into())));
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(Err(super::save::Unwritten::Told)));
-    assert!(app.session.get(id).unwrap().dirty, "a failed delivery does not mark the document saved");
-    let received = Arc::new(Mutex::new(Vec::<(String, Vec<u8>, bool)>::new()));
-    let sink = received.clone();
-    app.host_save = Some(Box::new(move |name, bytes, as_copy| {
-        sink.lock().unwrap().push((name.to_owned(), bytes.to_vec(), as_copy));
-        Ok(())
-    }));
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(Ok(())));
-    assert!(!app.session.get(id).unwrap().dirty);
-    assert!(app.session.get(id).unwrap().path.is_none(), "host delivery does not create a filesystem path");
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::As), Some(Ok(())));
-    app.apply_edit(&ctx, halopdf_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::Copy), Some(Ok(())));
-    assert!(app.session.get(id).unwrap().dirty, "saving a copy does not mark the original saved");
-    let saved = received.lock().unwrap();
-    assert_eq!(saved.len(), 3);
-    assert_eq!((saved[0].0.as_str(), saved[0].2, saved[1].2, saved[2].2), ("sample.pdf", false, true, true));
-    let mut reopened = halopdf_engine::Session::new();
-    let opened = reopened.open("saved.pdf", None, Arc::new(saved[0].1.clone()), None).unwrap();
-    assert_eq!(reopened.get(opened).unwrap().info.pages[0].rotation, 90);
 }
 
 /// `one_page_pdf`, opening without a password, whose permissions refuse changes.
@@ -168,9 +133,9 @@ fn save_commits_the_open_text_box() {
 /// page keeps it.
 #[test]
 fn moving_pages_cancels_an_in_progress_drawing() {
-    use craft::review::ui::AnnotateTool;
-    use craft::review::{AnnotationKind, AnnotationTool};
-    use craft::ui::testing::{ToolFixture, pointer};
+    use halopdf_review::ui::AnnotateTool;
+    use halopdf_review::{AnnotationKind, AnnotationTool};
+    use halopdf_ui::testing::{ToolFixture, pointer};
 
     let objs = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -195,7 +160,11 @@ fn moving_pages_cancels_an_in_progress_drawing() {
     // input; each click waits past the double-click time, so none ends the drawing. The view puts the page's (0, 0) at
     // the canvas's top left corner at zoom 1, so the clicks land on the page.
     let view = |room: egui::Rect| {
-        craft::behavior::CanvasView::new(room, craft::behavior::kurbo::Point::new(f64::from(room.width()) / 2.0, f64::from(room.height()) / 2.0), 1.0)
+        halopdf_behavior::CanvasView::new(
+            room,
+            halopdf_behavior::kurbo::Point::new(f64::from(room.width()) / 2.0, f64::from(room.height()) / 2.0),
+            1.0,
+        )
     };
     let tool = AnnotateTool::new(AnnotationTool::Draw(AnnotationKind::Polygon), 0);
     let mut rig = ToolFixture::with_view("Document", tool, view, |_, _| {});

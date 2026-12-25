@@ -1,4 +1,4 @@
-#![cfg(not(target_arch = "wasm32"))]
+#![cfg(not(target_os = "android"))]
 
 #[story(Widget)]
 fn view() {}

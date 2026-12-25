@@ -14,9 +14,7 @@ impl Session {
         self
     }
 
-    /// A real clock for a host that has neither a clock nor a time zone of its own (a
-    /// `wasm32-unknown-unknown` build: `now()` would be empty and `local_utc_offset()` is 0, so
-    /// Fill & Sign stamps 1 Jan 1970 and `/ModDate` is never written). `clock` is the UTC time in
+    /// A real clock for a host that has neither a clock nor a time zone of its own. `clock` is the UTC time in
     /// seconds since the epoch; `utc_offset` is the local zone's seconds east of UTC, asked on every
     /// use because the zone changes with the date (daylight saving). Unlike
     /// [`Session::with_clock`], which is a test shortcut, nothing here is taken as local time.
@@ -45,10 +43,7 @@ impl Session {
         if let Some(c) = self.clock {
             return Some(c());
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        return std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs() as i64);
-        #[cfg(target_arch = "wasm32")]
-        return None;
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs() as i64)
     }
 
     /// A dynamic stamp's second line: "By Ada at 2:14 pm, Oct 02, 2026" (local time).

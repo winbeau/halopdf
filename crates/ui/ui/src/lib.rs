@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-//! The craft UI library: runtime, style, fonts, primitives, the component contract, layout, components, patterns and
+//! HaloPDF's interface library: runtime, style, fonts, primitives, the component contract, layout, components, patterns and
 //! the shell (layers 2 to 7).
 //!
 //! The library is built as crates along its layers: halopdf-ui-contract (runtime to contract, and the test kit),

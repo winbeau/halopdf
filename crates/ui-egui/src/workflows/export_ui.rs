@@ -1,35 +1,35 @@
 //! Export a PDF ▸ Image (PNG, JPEG, TIFF) and Text (Acrobat's Export a PDF tool, first formats).
 //!
 //! The export runs as a job and reports progress in the notice bar; the files go through the host's
-//! file service, which downloads them on the web.
+//! file service.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use craft::docpath::names::{CopyNumbering, unique_file_name};
-use craft::host::queue::Priority;
-use craft::host::{PickRequest, WriteIntent};
-use craft::pages::PageRange;
-use craft::pages::ui::range::{PageRangeChoices, PageRangeOptions};
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
-use craft::ui::runtime::env::Label;
-use craft::ui::value_drag::SliderScale;
+use halopdf_docpath::names::{CopyNumbering, unique_file_name};
 use halopdf_engine::export::{ExportSource, Exporter, ImageFormat};
+use halopdf_host::PickRequest;
+use halopdf_host::queue::Priority;
+use halopdf_pages::PageRange;
+use halopdf_pages::ui::range::{PageRangeChoices, PageRangeOptions};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogResult, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::value_drag::SliderScale;
 
 use super::job_count::JobCount;
 use crate::HaloPdfApp;
 use crate::notices::{self, ProgressKey, ProgressNotice};
 
 /// The queue of exports, keyed by document, each answering with how it went.
-pub(crate) type ExportJobs = craft::host::queue::JobQueue<crate::DocId, Exported>;
+pub(crate) type ExportJobs = halopdf_host::queue::JobQueue<crate::DocId, Exported>;
 
 /// How an export went.
 pub(crate) struct Exported {
     /// The summary line.
     message: String,
-    /// The first file written, to show in its folder; none on the web, which downloads them.
+    /// The first file written, to show in its folder.
     first: Option<PathBuf>,
 }
 
@@ -324,16 +324,12 @@ impl HaloPdfApp {
         let format = self.export_draft.format;
         let min_side = self.export_draft.min_side;
         let task = move |app: &mut Self, dir: PathBuf| app.submit_export(id, ExportTask_ { src, kind, dpi, format, min_side, pages, stem }, dir);
-        // The web has no folder to pick: the files download.
-        #[cfg(target_arch = "wasm32")]
-        task(self, PathBuf::new());
-        #[cfg(not(target_arch = "wasm32"))]
         self.pick_first(PickRequest::folder("export.folder").title(tl!("Choose a folder for the exported files")), None, move |app, _, dir| {
             task(app, dir)
         });
     }
 
-    /// Submits the export of `task` into `dir` (empty on the web).
+    /// Submits the export of `task` into `dir`.
     fn submit_export(&mut self, id: crate::DocId, task: ExportTask_, dir: PathBuf) {
         let ExportTask_ { src, kind, dpi, format, min_side, pages, stem } = task;
         let count = Arc::new(JobCount::default());
@@ -346,16 +342,13 @@ impl HaloPdfApp {
             let mut first = None;
             let sink = |name: &str, bytes: Vec<u8>| {
                 // A file that is there already is kept: the new one gets a number.
-                let name = unique_file_name(name, CopyNumbering::Parenthesized, |taken| !shown.is_empty() && host.files().exists(&dir.join(taken)));
+                let name = unique_file_name(name, CopyNumbering::Parenthesized, |taken| host.files().exists(&dir.join(taken)));
                 let path = dir.join(&name);
-                host.files().write(&path, &bytes, WriteIntent::SaveAs).map_err(|e| format!("{name}: {e}"))?;
+                host.files().write(&path, &bytes).map_err(|e| format!("{name}: {e}"))?;
                 first.get_or_insert(path);
                 Ok(())
             };
             let message = run(ExportTask { src, kind, dpi, format, min_side, pages, stem, status: &job_count, lang }, sink);
-            if shown.is_empty() {
-                return Exported { message, first: None };
-            }
             Exported { message: crate::i18n::fmt(tl!("{msg} to {dir}"), &[("msg", &message), ("dir", &shown)]), first }
         });
         self.export_status = Some(count);
@@ -363,9 +356,6 @@ impl HaloPdfApp {
 
     /// Show export progress, and the result once it is done.
     pub(crate) fn poll_export(&mut self, ctx: &egui::Context) {
-        // Without lanes the owner runs the job, one per pass.
-        #[cfg(target_arch = "wasm32")]
-        self.export_jobs.run_inline(1);
         let Some(count) = self.export_status.clone() else { return };
         if let Some(finished) = self.export_jobs.try_recv() {
             self.export_status = None;

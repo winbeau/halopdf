@@ -1,16 +1,16 @@
 //! Edit ▸ Take a Snapshot (drag a rectangle to copy that area as an image) and Fit Visible.
 
-use craft::behavior::{CancelReason, Cursor, CursorIcon};
-use craft::host::PickRequest;
-use craft::pages::Fit;
-use craft::pages::ui::{GoTo, PlacedPage};
-use craft::platform::clipboard::ClipboardImage;
-use craft::print::ui::HostedPrint;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft::ui::canvas_controls::TaskBar;
-use craft::ui::contract::Show as _;
-use craft::ui::primitives::Draw;
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon};
+use halopdf_desktop::clipboard::ClipboardImage;
+use halopdf_host::PickRequest;
+use halopdf_pages::Fit;
+use halopdf_pages::ui::{GoTo, PlacedPage};
 use halopdf_render::{RenderConfig, RenderRequest, RequestKind, Tile};
+use halopdf_system_print::ui::HostedPrint;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use halopdf_ui::canvas_controls::TaskBar;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::primitives::Draw;
 
 use super::page_box_drag::{PageBoxDrag, page_under};
 use crate::HaloPdfApp;
@@ -102,7 +102,7 @@ impl CanvasTool for SnapshotTool<'_> {
 /// with it: the choice made this pass. The outline itself is the page body's (marching ants).
 pub(crate) fn area_bar(
     ui: &mut egui::Ui,
-    body: &craft::pages::ui::PageBody<'_>,
+    body: &halopdf_pages::ui::PageBody<'_>,
     placed: &[PlacedPage],
     area_pick: Option<(usize, [f32; 4])>,
     rotation: u16,
@@ -114,10 +114,10 @@ pub(crate) fn area_bar(
     let anchor = [screen.left_top(), screen.right_top(), screen.right_bottom(), screen.left_bottom()].map(|p| body.view.to_doc(p));
     let mut choice = None;
     TaskBar::fixed(tl!("Snapshot area"), &anchor).show(ui, body.rect, |ui, _cx| {
-        if craft::ui::buttons::Button::new(tl!("Print area…")).show(ui).clicked() {
+        if halopdf_ui::buttons::Button::new(tl!("Print area…")).show(ui).clicked() {
             choice = Some(AreaChoice::Print);
         }
-        if craft::ui::buttons::Button::new(tl!("Save as image…")).show(ui).clicked() {
+        if halopdf_ui::buttons::Button::new(tl!("Save as image…")).show(ui).clicked() {
             choice = Some(AreaChoice::Save);
         }
     });
@@ -176,7 +176,7 @@ impl HaloPdfApp {
                 let (y0, y1) = (f64::from(a.1.min(b.1)) * shown_h, f64::from(a.1.max(b.1)) * shown_h);
                 view.fit = Fit::None;
                 // The page view fits `rect` to its viewport in its own pass; a margin of 0 keeps its side gap.
-                view.go_to = Some(GoTo::Rect { page, rect: craft::behavior::kurbo::Rect::new(x0, y0, x1, y1), margin: 0.0 });
+                view.go_to = Some(GoTo::Rect { page, rect: halopdf_behavior::kurbo::Rect::new(x0, y0, x1, y1), margin: 0.0 });
             }
             None => view.fit = Fit::Width,
         }
@@ -222,7 +222,7 @@ impl HaloPdfApp {
             .map_or_else(String::new, |d| d.name.trim_end_matches(".pdf").trim_end_matches(".PDF").to_string());
         let name = format!("{stem} area.png");
         self.pick_first(PickRequest::save("snapshot").file_name(name).filter("PNG", &["png"]), None, move |app, _, path| {
-            match craft::atomic::atomic_write(&path, &png) {
+            match halopdf_atomic::atomic_write(&path, &png) {
                 Ok(()) => app.notify_fmt("Exported to {path}", &[("path", &path.display().to_string())]),
                 Err(e) => app.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]),
             }

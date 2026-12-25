@@ -114,7 +114,7 @@ impl Clipboard {
         Ok(Some(files).filter(|files| !files.is_empty()))
     }
 
-    /// Does the clipboard hold one of `mimes`? For Paste's enabled state on the web and in
+    /// Does the clipboard hold one of `mimes`? For Paste's enabled state in
     /// tests; on the desktop a [`ClipboardProbe`](crate::clipboard::ClipboardProbe) asks off the UI thread.
     pub fn has(&mut self, mimes: &[&str]) -> bool {
         self.backend.has(mimes)

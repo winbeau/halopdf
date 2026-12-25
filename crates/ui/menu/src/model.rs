@@ -93,10 +93,8 @@ impl Platforms {
     pub const WINDOWS: Platforms = Platforms(1 << 1);
     /// Linux.
     pub const LINUX: Platforms = Platforms(1 << 2);
-    /// A browser, on any operating system.
-    pub const WEB: Platforms = Platforms(1 << 3);
     /// Every platform.
-    pub const ALL: Platforms = Platforms(0b1111);
+    pub const ALL: Platforms = Platforms(0b111);
 
     /// Whether every platform in `other` is in `self`.
     pub const fn contains(self, other: Platforms) -> bool {

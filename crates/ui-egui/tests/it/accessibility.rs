@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use crate::support::AppHarness as _;
-use craft::host::{PickKind, Picked, ScriptedFiles};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::a11y::{Rule, Status};
+use halopdf_host::{PickKind, Picked, ScriptedFiles};
 use halopdf_ui_egui::{HaloPdfApp, RightPanel};
 
 const FIXTURE: &[u8] = b"%PDF-1.7

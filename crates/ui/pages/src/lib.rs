@@ -13,10 +13,10 @@
 #![warn(missing_docs)]
 
 pub mod layout;
-#[cfg(test)]
+#[cfg(feature = "suite")]
 pub(crate) mod layout_tests;
 pub mod range;
-#[cfg(test)]
+#[cfg(feature = "suite")]
 pub(crate) mod range_tests;
 #[cfg(feature = "ui")]
 pub mod ui;
@@ -33,16 +33,4 @@ pub mod testing {
 
     #[cfg(feature = "suite")]
     halopdf_ui::registry!();
-}
-
-#[cfg(all(test, feature = "screen-testing"))]
-extern crate self as halopdf_pages;
-#[cfg(all(test, feature = "screen-testing"))]
-#[path = "../tests/it/main.rs"]
-pub(crate) mod integration;
-
-#[cfg(test)]
-fn main() {
-    halopdf_ui::registry!();
-    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &halopdf_ui::testing::Registry::of(&[register]));
 }

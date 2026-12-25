@@ -6,10 +6,6 @@ use crate::cmap::Cmap;
 use crate::embed::Env;
 use crate::{Embed, Error};
 
-fn fixture() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixture/craft-fonts")
-}
-
 /// A fresh scratch directory under the system temp dir.
 struct Scratch(PathBuf);
 
@@ -44,18 +40,6 @@ fn run(embed: Embed, dir: Option<&Path>, required: Option<&str>) -> Run {
     let result = embed.run(&env, Path::new("craft_fonts.rs"), &mut cargo);
     let table = std::fs::read_to_string(scratch.0.join("craft_fonts.rs")).unwrap();
     Run { result: result.map(|faces| faces.iter().map(|f| format!("{} {}", f.family, f.style)).collect()), cargo, table }
-}
-
-#[test]
-fn serve_replaces_a_stale_copy_of_the_same_size() {
-    let scratch = Scratch::new("serve-stale");
-    let served = scratch.0.join("served");
-    let source = std::fs::read(fixture().join("fonts/sans-jp/SansJP-Regular.ttf")).unwrap();
-    std::fs::create_dir_all(served.join("sans-jp")).unwrap();
-    std::fs::write(served.join("sans-jp/SansJP-Regular.ttf"), vec![0; source.len()]).unwrap();
-    let r = run(Embed::new().scripts(&["Jpan"]).filter(|f| f.style == "Regular").serve(&served, "fonts/"), Some(&fixture()), Some("1"));
-    r.result.unwrap();
-    assert_eq!(std::fs::read(served.join("sans-jp/SansJP-Regular.ttf")).unwrap(), source);
 }
 
 /// A font with only a `cmap` table: a Windows format 4 subtable with `bmp` segments `(first,
@@ -166,44 +150,8 @@ fn cmap_reads_formats_4_and_12_and_collections() {
     assert!(Cmap::read(&font[..40], 0).is_none());
 }
 
-/// A craft-fonts checkout in `scratch` with these `(family, scripts, role, font)` faces, all
-/// Regular.
-fn checkout(scratch: &Scratch, faces: &[(&str, &str, &str, Vec<u8>)]) -> PathBuf {
-    let dir = scratch.0.join("craft-fonts");
-    std::fs::create_dir_all(dir.join("fonts")).unwrap();
-    let mut manifest = String::new();
-    for (i, (family, scripts, role, font)) in faces.iter().enumerate() {
-        std::fs::write(dir.join(format!("fonts/{i}.ttf")), font).unwrap();
-        manifest += &format!("{family} | Regular | fonts/{i}.ttf | {scripts} | OFL-1.1 | fonts/OFL.txt | 00 | src | {role}\n");
-    }
-    std::fs::write(dir.join("fonts/manifest.txt"), manifest).unwrap();
-    dir
-}
-
 fn warnings(r: &Run) -> Vec<String> {
     r.cargo.iter().filter(|l| l.starts_with("cargo::warning")).cloned().collect()
-}
-
-#[test]
-fn served_faces_carry_the_characters_their_cmap_maps() {
-    let font = tiny_font(&[(0x41, 0x5A, None), (0x4E00, 0x4E02, Some(&[5, 0, 7]))], &[(0x4E03, 0x4E03), (0x2_0000, 0x2_0001)]);
-    let coverage = crate::coverage::of_face(&font, 0).unwrap();
-    assert_eq!(Cmap::read(&font, 0).unwrap().ranges(), [(0x41, 0x5A), (0x4E00, 0x4E00), (0x4E02, 0x4E03), (0x2_0000, 0x2_0001)]);
-    let covered: Vec<char> =
-        "@AZ[一丁丂七丄\u{FFFF}\u{20000}\u{20001}\u{20002}".chars().filter(|&c| crate::coverage::contains(&coverage, c)).collect();
-    assert_eq!(covered, ['A', 'Z', '一', '丂', '七', '\u{20000}', '\u{20001}']);
-    assert!(!crate::coverage::contains(&[], 'A') && !crate::coverage::contains(&[0x80], 'A'));
-    assert_eq!(crate::coverage::encode(&[(0, 0x10_FFFF)]), [0, 0xFF, 0xFF, 0x43]);
-
-    let scratch = Scratch::new("serve-coverage");
-    let dir = checkout(&scratch, &[("Noto Sans", "Latn", "", font), ("Broken", "Latn", "", b"not a font".to_vec())]);
-    let r = run(Embed::new().serve(scratch.0.join("served"), "fonts/"), Some(&dir), None);
-    assert_eq!(r.result.as_ref().unwrap().len(), 2);
-    let table = &r.table;
-    // Gaps and lengths 0x41 0x19, 0x4DA5 0, 1 1, 0x1_B1FC 1 as LEB128.
-    assert!(table.contains(r#"coverage: b"A\x19\xa5\x9b\x01\x00\x01\x01\xfc\xe3\x06\x01" }"#), "{table}");
-    assert!(table.contains(r#"family: "Broken""#) && table.ends_with("coverage: b\"\" },\n]\n"), "{table}");
-    assert!(warnings(&r).iter().any(|w| w.contains("no character map in fonts/1.ttf")), "{:?}", warnings(&r));
 }
 
 #[test]
@@ -215,11 +163,10 @@ fn manifest_paths_stay_inside_the_checkout() {
     std::fs::write(dir.join("fonts/OFL.txt"), b"licence").unwrap();
     let secret = scratch.0.join("secret.txt");
     std::fs::write(&secret, b"host file").unwrap();
-    let served = scratch.0.join("served");
     let line = |file: &str, licence: &str| format!("Sans | Regular | {file} | Latn | OFL-1.1 | {licence} | 00 | src\n");
     let outside = |r: &Run| matches!(r.result, Err(Error::OutsideCheckout { .. }));
 
-    // Parent components and absolute paths, for the face and for its licence, embedded or served.
+    // Parent components and absolute paths, for the face and for its licence.
     for (file, licence) in [
         ("../secret.txt", "fonts/OFL.txt"),
         (secret.to_str().unwrap(), "fonts/OFL.txt"),
@@ -232,9 +179,7 @@ fn manifest_paths_stay_inside_the_checkout() {
         assert!(r.result.is_ok() && !r.table.contains("include_bytes!"), "{file} {licence}: {:?} {}", r.result, r.table);
         assert!(warnings(&r).iter().any(|w| w.contains("not a file inside the checkout")), "{file} {licence}: {:?}", r.cargo);
         assert!(outside(&run(Embed::new(), Some(&dir), Some("1"))), "{file} {licence}");
-        assert!(outside(&run(Embed::new().serve(&served, "fonts/"), Some(&dir), Some("1"))), "{file} {licence}");
     }
-    assert!(!served.exists());
 
     // A symlink in the checkout that leads out of it.
     #[cfg(unix)]
@@ -245,8 +190,6 @@ fn manifest_paths_stay_inside_the_checkout() {
         assert!(outside(&run(Embed::new(), Some(&dir), Some("1"))));
         std::fs::write(dir.join("fonts/manifest.txt"), line("fonts/a.ttf", "fonts/LINK.txt")).unwrap();
         assert!(outside(&run(Embed::new(), Some(&dir), Some("1"))));
-        assert!(outside(&run(Embed::new().serve(&served, "fonts/"), Some(&dir), Some("1"))));
-        assert!(!served.join("LINK.txt").exists());
 
         // An embedded_elsewhere face behind such a symlink is not read for coverage.
         let text = scratch.0.join("text.ftl");
@@ -256,44 +199,11 @@ fn manifest_paths_stay_inside_the_checkout() {
         std::fs::write(dir.join("fonts/manifest.txt"), manifest).unwrap();
         let r = run(Embed::documents(&["Sans"]).embedded_elsewhere(&["Mono"]).check_text([&text]), Some(&dir), None);
         assert!(warnings(&r).iter().any(|w| w.contains("\"fonts/link.ttf\" is not a file inside the checkout")), "{:?}", r.cargo);
-
-        // A symlink in the served directory doesn't redirect the copy.
-        std::fs::write(dir.join("fonts/manifest.txt"), line("fonts/a.ttf", "fonts/OFL.txt")).unwrap();
-        std::fs::create_dir_all(&served).unwrap();
-        std::os::unix::fs::symlink(&secret, served.join("OFL.txt")).unwrap();
-        let r = run(Embed::new().serve(&served, "fonts/"), Some(&dir), Some("1"));
-        assert!(matches!(r.result, Err(Error::Write { .. })), "{:?}", r.result);
-        assert_eq!(std::fs::read(&secret).unwrap(), b"host file");
-        std::fs::remove_file(served.join("OFL.txt")).unwrap();
     }
 
-    // A plain checkout path still embeds and serves.
+    // A plain checkout path still embeds.
     std::fs::write(dir.join("fonts/manifest.txt"), line("fonts/a.ttf", "fonts/OFL.txt")).unwrap();
     assert_eq!(run(Embed::new(), Some(&dir), Some("1")).result.unwrap(), ["Sans Regular"]);
-    run(Embed::new().serve(&served, "fonts/"), Some(&dir), Some("1")).result.unwrap();
-    assert_eq!(std::fs::read(served.join("OFL.txt")).unwrap(), b"licence");
-}
-
-/// A supplier's licence is published as plain text under its own stem, whatever extension it has:
-/// an `.html` licence would be a page on the site's origin.
-#[test]
-fn a_served_licence_is_always_plain_text() {
-    let scratch = Scratch::new("licence-name");
-    let dir = scratch.0.join("craft-fonts");
-    std::fs::create_dir_all(dir.join("fonts/a")).unwrap();
-    std::fs::write(dir.join("fonts/a/a.ttf"), b"a").unwrap();
-    let served = scratch.0.join("served");
-    for (licence, published) in [("LICENSE.html", "LICENSE.txt"), ("COPYING", "COPYING.txt"), ("OFL.txt", "OFL.txt"), ("NOTICE.svg", "NOTICE.txt")] {
-        std::fs::write(dir.join("fonts/a").join(licence), b"<script>alert(1)</script>").unwrap();
-        let line = format!("Sans | Regular | fonts/a/a.ttf | Latn | OFL-1.1 | fonts/a/{licence} | 00 | src\n");
-        std::fs::write(dir.join("fonts/manifest.txt"), line).unwrap();
-        run(Embed::new().serve(&served, "fonts/"), Some(&dir), Some("1")).result.unwrap();
-        assert_eq!(std::fs::read(served.join("a").join(published)).unwrap(), b"<script>alert(1)</script>", "{licence}");
-        if published != licence {
-            assert!(!served.join("a").join(licence).exists(), "{licence} is published under its own name");
-        }
-        std::fs::remove_dir_all(&served).unwrap();
-    }
 }
 
 /// `cargo::rerun-if-changed` is one line: a path with a line break would print a second instruction.
@@ -301,7 +211,6 @@ fn a_served_licence_is_always_plain_text() {
 #[test]
 fn a_path_with_a_line_break_is_refused_before_cargo_is_told_to_watch_it() {
     let scratch = Scratch::new("line-break");
-    let served = scratch.0.join("served");
     let dir = scratch.0.join("craft-fonts");
     std::fs::create_dir_all(dir.join("fonts")).unwrap();
     std::fs::write(dir.join("fonts/OFL.txt"), b"licence").unwrap();
@@ -309,12 +218,10 @@ fn a_path_with_a_line_break_is_refused_before_cargo_is_told_to_watch_it() {
     std::fs::write(dir.join("fonts/a\rcargo::warning=x.ttf"), b"a").unwrap();
     let line = "Sans | Regular | fonts/a\rcargo::warning=x.ttf | Latn | OFL-1.1 | fonts/OFL.txt | 00 | src\n";
     std::fs::write(dir.join("fonts/manifest.txt"), line).unwrap();
-    for embed in [Embed::new(), Embed::new().serve(&served, "fonts/")] {
-        let r = run(embed, Some(&dir), Some("1"));
-        assert!(matches!(r.result, Err(Error::LineBreakInPath { .. })), "{:?}", r.result);
-        assert!(r.cargo.iter().all(|line| !line.contains('\r') && !line.contains('\n')), "{:?}", r.cargo);
-        assert!(!r.table.contains("include_bytes!"));
-    }
+    let r = run(Embed::new(), Some(&dir), Some("1"));
+    assert!(matches!(r.result, Err(Error::LineBreakInPath { .. })), "{:?}", r.result);
+    assert!(r.cargo.iter().all(|line| !line.contains('\r') && !line.contains('\n')), "{:?}", r.cargo);
+    assert!(!r.table.contains("include_bytes!"));
     // The same through a checkout directory, and a catalog, whose names are the caller's.
     let odd = scratch.0.join("odd\rdir");
     std::fs::create_dir_all(odd.join("fonts")).unwrap();

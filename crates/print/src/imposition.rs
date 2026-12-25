@@ -404,6 +404,11 @@ pub fn impose(src: &Document, settings: &Settings) -> Result<Vec<u8>, PrintError
     let sizes: Vec<(f64, f64)> = pages.iter().map(|p| p.display_size(src)).collect();
     let sheets = layout(&sizes, settings)?;
     let mut doc = src.clone();
+    // A page becomes a form on a sheet, where what its forms take from the page's resources would be the sheet's.
+    let mut printed: Vec<usize> = sheets.iter().flat_map(|sheet| &sheet.placed).map(|placed| placed.page).collect();
+    printed.sort_unstable();
+    printed.dedup();
+    halopdf_content::settle(&mut doc, Some(&printed)).map_err(|e| PrintError::Invalid(e.to_string()))?;
     // One form per source page used (a page may appear on several sheets: posters).
     let mut forms: std::collections::HashMap<usize, ObjRef> = std::collections::HashMap::new();
     let mut promoted = std::collections::HashMap::new();

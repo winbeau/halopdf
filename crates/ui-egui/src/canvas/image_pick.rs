@@ -5,14 +5,13 @@
 
 use std::sync::Arc;
 
-use craft::behavior::kurbo::BezPath;
-use craft::host::queue::{JobQueue, Priority, QueueOptions};
-use craft::host::{Jobs, Wake};
-use craft::pages::ui::PageBody;
-#[cfg(not(target_arch = "wasm32"))]
-use craft::platform::clipboard::Flavor;
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::Show as _;
+use halopdf_behavior::kurbo::BezPath;
+use halopdf_desktop::clipboard::Flavor;
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
+use halopdf_host::{Jobs, Wake};
+use halopdf_pages::ui::PageBody;
+use halopdf_ui::canvas_controls::SelectionOutline;
+use halopdf_ui::contract::Show as _;
 
 use crate::HaloPdfApp;
 use crate::canvas::{PageGeometry, PageSession, PageXform};
@@ -71,8 +70,7 @@ pub(crate) fn resolve_pending(
 type PictureKey = (usize, u64);
 
 /// The pictures of the page last asked about, found on a job queue: the search reads every drawing operator on the
-/// page, seconds on a dense one. A small file answers on the spot, so its menu and selection don't flicker. On the web
-/// the queue has no lanes and each pass runs one search inline, so a dense page never holds a whole frame.
+/// page, seconds on a dense one. A small file answers on the spot, so its menu and selection don't flicker.
 ///
 /// One search at a time: a page left while it is read is dropped, and cancelled if it is running.
 #[derive(Default)]
@@ -119,19 +117,17 @@ impl PagePictures {
         work: impl FnOnce() -> Vec<halopdf_engine::PagePicture> + Send + 'static,
     ) {
         let queue = self.queue.get_or_insert_with(|| {
-            // One search at a time: each is a full read of a page. The web has no lanes; `poll` runs the job.
-            let options = QueueOptions { lanes: if cfg!(target_arch = "wasm32") { 0 } else { 1 }, name: "page-pictures", ..QueueOptions::default() };
+            // One search at a time: each is a full read of a page.
+            let options = QueueOptions { lanes: 1, name: "page-pictures", ..QueueOptions::default() };
             JobQueue::new(Arc::clone(jobs), wake.clone(), options)
         });
         queue.reprioritize(|k, priority| (*k == key).then_some(priority));
         queue.submit(key, Priority::VISIBLE, move |_| work());
     }
 
-    /// Take the answers that have come; on the web, first run one waiting search.
+    /// Take the answers that have come.
     fn poll(&mut self) {
         let Some(queue) = &self.queue else { return };
-        #[cfg(target_arch = "wasm32")]
-        queue.run_inline(1);
         while let Some(done) = queue.try_recv() {
             self.ready = Some((done.key, done.result));
         }
@@ -141,8 +137,8 @@ impl PagePictures {
 #[cfg(test)]
 mod picture_tests {
     use super::*;
-    use craft::host::{AppInfo, Host, ManualJobs};
     use egui_kittest::Harness;
+    use halopdf_host::{AppInfo, Host, ManualJobs};
 
     /// A page (200 × 300) with a square comment over 20..80 × 20..80 and a link over 120..180 ×
     /// 220..280, in a file past `SMALL_FILE`, so its pictures are found on the job queue.
@@ -182,10 +178,10 @@ mod picture_tests {
                 let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(host_jobs).build();
                 let services = crate::AppServices::new(
                     Wake::none(),
-                    craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
+                    halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::SystemClipboard::new()),
                     None,
-                    craft::platform::open::FileIntake::new(Wake::none()).0,
-                    craft::platform::watch::FileWatch::new(Wake::none()).inline(),
+                    halopdf_desktop::open::FileIntake::new(Wake::none()).0,
+                    halopdf_desktop::watch::FileWatch::new(Wake::none()).inline(),
                 );
                 let mut app = HaloPdfApp::with_host(Arc::new(host), services);
                 app.set_option(&cc.egui_ctx, "language", "en").unwrap();
@@ -341,7 +337,6 @@ pub(crate) fn safe_name(s: &str) -> String {
 /// `%LOCALAPPDATA%\HaloPDF\Clipboard` (Windows), or `$XDG_CACHE_HOME/halopdf/clipboard` /
 /// `~/.cache/halopdf/clipboard` (others). Never the shared temporary folder, where another user
 /// could plant a link or a folder of their own. The app takes it through its services.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn platform_clipboard_dir() -> Option<std::path::PathBuf> {
     use std::path::PathBuf;
     if let Some(dir) = crate::settings::portable_dir() {
@@ -359,7 +354,6 @@ pub(crate) fn platform_clipboard_dir() -> Option<std::path::PathBuf> {
 
 /// Whether `name` is a file Copy Image in Original Format writes: `<stem> p<page> img<index>.<ext>`
 /// with a JPEG or PNG extension. Only such files are ever removed from the clipboard folder.
-#[cfg(not(target_arch = "wasm32"))]
 fn is_copied_image_name(name: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let Some((rest, ext)) = name.rsplit_once('.') else { return false };
@@ -374,7 +368,6 @@ fn is_copied_image_name(name: &str) -> bool {
 /// Makes `dir` (a real folder, not a link, owned by us and private to us on Unix), removes the
 /// earlier copies HaloPDF wrote there, and writes `bytes` as a new file `name`. Links are never
 /// followed and nothing else in the folder is touched.
-#[cfg(not(target_arch = "wasm32"))]
 fn write_clipboard_file(dir: &std::path::Path, name: &str, bytes: &[u8]) -> Result<std::path::PathBuf, String> {
     use std::io::Write;
     if !is_copied_image_name(name) || name.contains(['/', '\\']) {
@@ -458,24 +451,17 @@ impl HaloPdfApp {
 
     /// Writes `bytes` to HaloPDF's private clipboard folder ([`platform_clipboard_dir`] on the
     /// desktop), replacing the previous copy, and puts that file on the system clipboard.
-    #[cfg(not(target_arch = "wasm32"))]
     fn put_file_on_clipboard(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let dir = self.copied_picture_dir.as_deref().ok_or("there is no folder for the copied file")?;
         let path = write_clipboard_file(dir, name, bytes)?;
-        // PLAN: assumed `HaloPdfApp.clipboard: craft::platform::clipboard::Clipboard` (pdf-hub-w1, the services given to `with_host`)
+        // PLAN: assumed `HaloPdfApp.clipboard: halopdf_desktop::clipboard::Clipboard` (pdf-hub-w1, the services given to `with_host`)
         self.clipboard.write(&[Flavor::files(&[path])]).map(|_| ()).map_err(|e| e.to_string())
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn put_file_on_clipboard(&mut self, _name: &str, _bytes: &[u8]) -> Result<(), String> {
-        Err("the web version can't put files on the clipboard yet; use Save Image As".to_string())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::safe_name;
-    #[cfg(not(target_arch = "wasm32"))]
     use super::{is_copied_image_name, write_clipboard_file};
 
     #[test]
@@ -486,7 +472,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn copied_image_names_are_recognised() {
         assert!(is_copied_image_name("Report p1 img2.jpg"));
         assert!(is_copied_image_name("a p12 img3.png"));
@@ -499,14 +484,13 @@ mod tests {
     /// The file of a copied picture goes where the app's services say. An app whose services name no
     /// folder, as a test's, copies none: it used to replace the user's own last copy.
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn a_picture_is_copied_as_a_file_only_where_the_services_say() {
-        use craft::host::{AppInfo, Host, Wake};
+        use halopdf_host::{AppInfo, Host, Wake};
         let app = |dir: Option<std::path::PathBuf>| {
             let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).build();
-            let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
-            let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
-            let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+            let clipboard = halopdf_desktop::clipboard::Clipboard::new(halopdf_desktop::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+            let (intake, _) = halopdf_desktop::open::FileIntake::new(Wake::none());
+            let watch = halopdf_desktop::watch::FileWatch::new(Wake::none()).inline();
             let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch).with_copied_picture_dir(dir);
             crate::HaloPdfApp::with_host(std::sync::Arc::new(host), services)
         };
@@ -520,7 +504,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_arch = "wasm32"))]
     fn clipboard_folder_only_replaces_our_own_copies() {
         let dir = std::env::temp_dir().join(format!("halopdf-clipboard-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

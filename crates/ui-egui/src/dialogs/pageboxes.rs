@@ -3,18 +3,18 @@
 //! Choose a box (crop, trim, bleed, art, media), margins from the media box in points, inches,
 //! millimetres or centimetres, and the pages. A preview shows the current page's media box and the new box.
 
-use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
-use craft::pages::{PageRange, PageScope};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Show as _};
-use craft::ui::dialog::dialog_id;
-use craft::ui::display::{Picture, PictureSize};
-use craft::ui::list::ThumbAspect;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, NumberUnit, Param, ParamDialog, ParamKind};
-use craft::ui::primitives::StrokeWidth;
-use craft::ui::runtime::env::UnitKind;
 use egui::{CornerRadius, Rect, Stroke, pos2, vec2};
 use halopdf_engine::{BoxSpec, DocId, Edit, PageBox};
+use halopdf_pages::ui::{PageRangeChoices, PageRangeOptions};
+use halopdf_pages::{PageRange, PageScope};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::dialog::dialog_id;
+use halopdf_ui::display::{Picture, PictureSize};
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, NumberUnit, Param, ParamDialog, ParamKind};
+use halopdf_ui::primitives::StrokeWidth;
+use halopdf_ui::runtime::env::UnitKind;
 
 use crate::HaloPdfApp;
 use crate::units::Unit;
@@ -161,7 +161,7 @@ fn margins_of(f: &DialogFields) -> [f64; 4] {
 
 /// Draws the media box and the new box inside it, to scale. The media box is in user space and the
 /// margins in physical points, so they are drawn divided by the page's `/UserUnit`, `page_unit`.
-fn paint_preview(cx: &craft::ui::primitives::ContentPainterCx<'_>, rect: Rect, media: [f64; 4], margins: [f64; 4], page_unit: f64) {
+fn paint_preview(cx: &halopdf_ui::primitives::ContentPainterCx<'_>, rect: Rect, media: [f64; 4], margins: [f64; 4], page_unit: f64) {
     let style = cx.style_cx();
     let c = &style.tokens.color;
     let paint = |token| style.color(token).egui();

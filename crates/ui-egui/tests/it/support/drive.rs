@@ -1,9 +1,9 @@
 //! What a test does to the running app with the harness alone, the way a user's input and a screen
 //! reader's reach it: the accessibility tree, the pointer and the keyboard.
 
-use craft::host::ManualJobs;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable};
+use halopdf_host::ManualJobs;
 use halopdf_render::{PageRenderer, RenderRequest, RequestKind};
 use halopdf_ui_egui::HaloPdfApp;
 
@@ -201,9 +201,9 @@ pub fn close_requested(h: &App) -> bool {
 
 /// The light or dark mode the app resolves its preference to on this desktop, as its frames draw with it.
 pub fn resolved_theme(h: &App) -> &'static str {
-    let root = craft::ui::runtime::env::RootEnv::new().mode(h.state().theme_preference);
+    let root = halopdf_ui::runtime::env::RootEnv::new().mode(h.state().theme_preference);
     match root.resolved(&h.ctx).mode {
-        craft::theme::Mode::Light => "Light",
-        craft::theme::Mode::Dark => "Dark",
+        halopdf_theme::Mode::Light => "Light",
+        halopdf_theme::Mode::Dark => "Dark",
     }
 }
