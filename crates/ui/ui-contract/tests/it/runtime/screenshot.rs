@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use craft_ui::runtime::egui::screenshot::ScreenshotSlot;
-use craft_ui::testing::trial;
 use egui::{Color32, ColorImage, Context, ViewportId};
+use halopdf_ui::runtime::egui::screenshot::ScreenshotSlot;
+use halopdf_ui::testing::trial;
 
 fn image(size: [usize; 2]) -> Arc<ColorImage> {
     Arc::new(ColorImage::filled(size, Color32::default()))

@@ -1,4 +1,4 @@
-//! `craft_platform::open`.
+//! `halopdf_desktop::open`.
 
 // Requests heard on another thread (a second launch, an Apple Event) reach the UI once each, in
 // the order they arrived, an open for an action never merged with a plain open, and each wakes
@@ -7,7 +7,7 @@
 #[test]
 fn an_intake_delivers_each_batch_once_in_order_and_wakes() {
     use crate::open::{FileIntake, Intake};
-    use craft_host::Wake;
+    use halopdf_host::Wake;
     use std::path::PathBuf;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};

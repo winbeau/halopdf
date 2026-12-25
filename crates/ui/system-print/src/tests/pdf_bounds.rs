@@ -1,7 +1,7 @@
 use super::object::{Lexer, Obj, get};
 use super::xref::{Budget, decode};
 use super::*;
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 
 fn fixture(contents: &str, compressed: bool, unit: &str) -> Vec<u8> {
     let objects = [

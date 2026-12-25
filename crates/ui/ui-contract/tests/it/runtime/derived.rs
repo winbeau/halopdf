@@ -1,8 +1,8 @@
 //! Derived values: built once per key, kept while the key is unchanged, and dropped by the memo rule once absent.
 
-use craft_ui::runtime::derived::derived;
-use craft_ui::testing::{Fixture, MemoRun, last_frame_memo_runs, last_pass_derived_builds, trial};
 use egui::Id;
+use halopdf_ui::runtime::derived::derived;
+use halopdf_ui::testing::{Fixture, MemoRun, last_frame_memo_runs, last_pass_derived_builds, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -65,8 +65,8 @@ fn an_absent_derived_value_is_dropped_by_the_memo_rule() {
 /// view, it finds them.
 #[trial]
 fn a_replayed_view_keeps_the_values_it_derived() {
-    use craft_ui::contract::MemoView;
-    use craft_ui::testing::pointer;
+    use halopdf_ui::contract::MemoView;
+    use halopdf_ui::testing::pointer;
     let at: Rc<Cell<egui::Pos2>> = Rc::default();
     let shown = Rc::clone(&at);
     let mut fixture = Fixture::new(move |ui| {

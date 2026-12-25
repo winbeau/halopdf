@@ -1,6 +1,6 @@
 //! Page placement, fits and spreads.
 
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use std::ops::Range;
 
 use kurbo::{Point, Size};

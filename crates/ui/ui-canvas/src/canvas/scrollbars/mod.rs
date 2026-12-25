@@ -31,11 +31,11 @@ use crate::runtime::env::Label;
 use crate::runtime::focus::KeyUse;
 use crate::runtime::frame;
 use crate::style::{ComponentStyle, ScrollBarKind, ScrollBarLook, Stateful, StyleColor, StyleCx};
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use craft_behavior::overlay::{Align, Side};
-use craft_behavior::scroll::ScrollSpan;
-use craft_behavior::{Axis, CanvasView, Metrics, PartKey, PartRef, PressPhase, PressStart, Sense};
 use egui::{CornerRadius, Pos2, Rect, Response, Vec2, pos2, vec2};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::overlay::{Align, Side};
+use halopdf_behavior::scroll::ScrollSpan;
+use halopdf_behavior::{Axis, CanvasView, Metrics, PartKey, PartRef, PressPhase, PressStart, Sense};
 use std::ops::{Deref, Range};
 
 const HORIZONTAL: PartKey = PartKey::new("horizontal");
@@ -373,9 +373,9 @@ fn rounded_as_proposed(proposed: &CanvasView, host: &CanvasView) -> bool {
     rounded.center = host.center;
     rounded.zoom = host.zoom;
     rounded == *host
-        && craft_behavior::same_in_f32_at(proposed.center.x, host.center.x, magnitude)
-        && craft_behavior::same_in_f32_at(proposed.center.y, host.center.y, magnitude)
-        && craft_behavior::same_in_f32(proposed.zoom, host.zoom)
+        && halopdf_behavior::same_in_f32_at(proposed.center.x, host.center.x, magnitude)
+        && halopdf_behavior::same_in_f32_at(proposed.center.y, host.center.y, magnitude)
+        && halopdf_behavior::same_in_f32(proposed.zoom, host.zoom)
 }
 
 /// The four corners of a document rectangle.
@@ -578,7 +578,7 @@ impl Component for CanvasScrollbars<'_> {
                     let pixel_zoom = view.zoom * scale * f64::from(cx.response.ctx.pixels_per_point());
                     let toward_end = after != (axis == Axis::X && cx.flow.is_rtl());
                     let sign = if toward_end { 1.0 } else { -1.0 };
-                    let range = craft_behavior::scroll::shifted(&bar.span, sign * ARROW_STEP_PIXELS / pixel_zoom);
+                    let range = halopdf_behavior::scroll::shifted(&bar.span, sign * ARROW_STEP_PIXELS / pixel_zoom);
                     let next = moved(&view, self.document, axis, &range);
                     if next != view {
                         cx.set(next);
@@ -621,7 +621,7 @@ impl Component for CanvasScrollbars<'_> {
                         _ => moved_by.y,
                     };
                     let pressed = ScrollSpan::new(held.content.clone(), held.visible.clone());
-                    craft_behavior::scroll::drag(&pressed, scroll_track_length(bar.track, axis), min_thumb, along)
+                    halopdf_behavior::scroll::drag(&pressed, scroll_track_length(bar.track, axis), min_thumb, along)
                 }
                 _ => {
                     let Some(range) = cx.scroll_moved(key) else { continue };

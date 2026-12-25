@@ -7,9 +7,9 @@ use crate::runtime::egui::areas::{self, Forward};
 use crate::runtime::egui::{fixture, response};
 use crate::runtime::env::ArenaId;
 use crate::runtime::memory::sub;
-use craft_behavior::{CanvasTransform, Cursor, CursorIcon, CursorPriority, HitLevel, HitPriority, PartKey, PressPhase, PressState, Sense};
 use egui::emath::TSTransform;
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{CanvasTransform, Cursor, CursorIcon, CursorPriority, HitLevel, HitPriority, PartKey, PressPhase, PressState, Sense};
 
 /// A part of a probe.
 #[derive(Clone, Debug)]

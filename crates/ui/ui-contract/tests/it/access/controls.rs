@@ -1,8 +1,8 @@
 //! Relations that name a node the update does not carry.
 
-use craft_ui::testing::access::prune_controls;
-use craft_ui::testing::trial;
 use egui::accesskit::{Node, NodeId, Role, TreeId, TreeUpdate};
+use halopdf_ui::testing::access::prune_controls;
+use halopdf_ui::testing::trial;
 
 fn update(controls: Vec<NodeId>, carried: Vec<NodeId>) -> TreeUpdate {
     let mut node = Node::new(Role::Button);

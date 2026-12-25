@@ -1,4 +1,4 @@
-# craft-fonts-build
+# halopdf-fonts-build
 
 Embeds the optional [craft-fonts](https://github.com/storytold/craft-fonts) faces from an app's
 `build.rs`, and defines `EmbeddedFace`, the plain data type of the generated table. No
@@ -23,10 +23,10 @@ Give `CRAFT_FONTS_DIR` as an absolute path: Cargo runs build scripts in the pack
 
 ```toml
 [dependencies]
-craft-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
+halopdf-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
 
 [build-dependencies]
-craft-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
+halopdf-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "…" }
 ```
 
 `build.rs`:
@@ -34,7 +34,7 @@ craft-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "�
 ```rust
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
-    if let Err(e) = craft_fonts_build::Embed::new().write("craft_fonts.rs") {
+    if let Err(e) = halopdf_fonts_build::Embed::new().write("craft_fonts.rs") {
         println!("cargo::error={e}");
     }
 }
@@ -43,7 +43,7 @@ fn main() {
 The crate:
 
 ```rust
-use craft_fonts_build::EmbeddedFace;
+use halopdf_fonts_build::EmbeddedFace;
 
 /// craft-fonts faces; empty unless built with `CRAFT_FONTS_DIR`.
 pub static CRAFT_FONTS: &[EmbeddedFace] = include!(concat!(env!("OUT_DIR"), "/craft_fonts.rs"));
@@ -67,7 +67,7 @@ below), and `Embed::documents(&["Noto Sans", …])` only the families it names (
 is present". The generated file is a slice expression of `EmbeddedFace { family, style, scripts,
 index, bytes, role }` literals; any struct with those fields and that name in scope works too.
 `role` is the manifest line's ninth field: `Some("ui")`, `Some("mono")`, `Some("signature")` or
-`None`; craft-ui's font stack leads the Monospace family with the `mono` face and the signature
+`None`; halopdf-ui's font stack leads the Monospace family with the `mono` face and the signature
 family (`FontRef::signature()`) with the `signature` face. `EmbeddedFace` itself has `name()`,
 `has_script(tag)`, `is_cjk()` and `weight()`.
 
@@ -77,7 +77,7 @@ An app that draws document text (titles, layouts, vector text) embeds the famili
 use, and only those, in a table of its own:
 
 ```rust
-let embedded = craft_fonts_build::Embed::documents(&["Noto Sans", "Shippori Mincho"])
+let embedded = halopdf_fonts_build::Embed::documents(&["Noto Sans", "Shippori Mincho"])
     // The interface table holds the symbol faces.
     .embedded_elsewhere(&["Noto Sans Math", "Noto Sans Symbols 2"])
     .write("document_fonts.rs");
@@ -95,7 +95,7 @@ their Regular faces.
 
 `Embed::serve(dir, url_prefix)` copies the selected faces into `dir` instead of embedding them,
 and writes a table of `ServedFace { family, style, scripts, index, url, size, integrity, coverage }`
-literals for the app to fetch at run time (craft-ui's `fonts::UiFonts::served_faces` does). Each
+literals for the app to fetch at run time (halopdf-ui's `fonts::UiFonts::served_faces` does). Each
 font file and its licence keep their path under the checkout's `fonts/` directory, and `url` is
 `url_prefix` plus that path: `serve("web/fonts", "fonts/")` copies
 `fonts/noto-sans-arabic/NotoSansArabic.ttf` to `web/fonts/noto-sans-arabic/NotoSansArabic.ttf`, with
@@ -110,15 +110,15 @@ copied again, a deleted one is copied again on the next build, and files of face
 selected stay.
 
 ```rust
-let fonts = craft_fonts_build::Embed::new();
-let written = if craft_fonts_build::target_is_wasm() {
+let fonts = halopdf_fonts_build::Embed::new();
+let written = if halopdf_fonts_build::target_is_wasm() {
     fonts.serve("web/fonts", "fonts/").write("craft_fonts.rs")
 } else {
     fonts.write("craft_fonts.rs")
 };
 ```
 
-The crate includes the table as `&[ServedFace]` on wasm and `&[EmbeddedFace]` elsewhere. craft-ui's
+The crate includes the table as `&[ServedFace]` on wasm and `&[EmbeddedFace]` elsewhere. halopdf-ui's
 README shows a whole eframe web app, Trunk copy included.
 
 ## Interface faces

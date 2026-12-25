@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use craft_font_catalog::{Limits, Os};
+use halopdf_font_catalog::{Limits, Os};
 
 use crate::{Catalog, FontEnv, Source};
 

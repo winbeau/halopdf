@@ -4,10 +4,10 @@ use super::ButtonOutput;
 use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Pointer as _, Role, Styled as _};
 use crate::primitives::{Span, TextLayout, TextRun, Wrap};
 use crate::style::{ComponentStyle, FocusLook, Stateful, StyleCx, TextLook, TypeRole};
-use craft_behavior::{Flow, Metrics, PointerButton, PressPhase, Proposal, Sense};
-use craft_theme::variant::Tone;
-use craft_theme::{Contrast, States};
 use egui::{Pos2, Vec2};
+use halopdf_behavior::{Flow, Metrics, PointerButton, PressPhase, Proposal, Sense};
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{Contrast, States};
 
 /// The style of a link.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]

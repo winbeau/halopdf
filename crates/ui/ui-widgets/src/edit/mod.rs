@@ -1,15 +1,15 @@
 //! Undo adapters over `EditHistory`, panel events and `DialogValue`.
 //!
 //! The adapter turns the events of a value component into undo steps of an app that keeps its own history, behind one
-//! sink trait. Dialogs, tool sessions and the keymap editor use `craft_behavior::EditHistory` instead.
+//! sink trait. Dialogs, tool sessions and the keymap editor use `halopdf_behavior::EditHistory` instead.
 
 #[doc(hidden)]
 pub mod outer;
 
 use crate::runtime::edit::cancel_all;
 use crate::runtime::frame::{FrameOutput, OuterEdit};
-use craft_behavior::{CancelReason, DocKey, EditEvent, GestureId, Mixed, Value};
 use egui::Context;
+use halopdf_behavior::{CancelReason, DocKey, EditEvent, GestureId, Mixed, Value};
 use std::any::Any;
 use std::sync::Arc;
 

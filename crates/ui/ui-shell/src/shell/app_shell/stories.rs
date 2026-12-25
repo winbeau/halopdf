@@ -10,8 +10,8 @@ use crate::runtime::commands::CommandScope;
 use crate::runtime::env::WindowKey;
 use crate::shell::{ScreenMode, ScreenModeSet, Slot};
 use crate::testing::{Drive, StoryData, StoryOutput, stage, story};
-use craft_behavior::ColumnWidth;
 use egui::Ui;
+use halopdf_behavior::ColumnWidth;
 
 #[story(AppShell<'static, ()>, covers = [Default], drive = Drive::Never)]
 fn app_shell(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

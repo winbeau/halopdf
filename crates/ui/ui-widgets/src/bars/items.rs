@@ -12,10 +12,10 @@ use crate::primitives::IconSpec;
 use crate::runtime::commands::{CommandRef, ResolvedCommand};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, GlyphRole, StyleCx};
-use craft_behavior::fit::{FitItem, FitKeep, fit_items};
-use craft_behavior::{Axis, IconId, Metrics, NavShape, PartKey, PartRef, Proposal, Roving, Sense};
-use craft_theme::Variant;
 use egui::{Rect, Response, Vec2, pos2};
+use halopdf_behavior::fit::{FitItem, FitKeep, fit_items};
+use halopdf_behavior::{Axis, IconId, Metrics, NavShape, PartKey, PartRef, Proposal, Roving, Sense};
+use halopdf_theme::Variant;
 
 const ITEM: PartKey = PartKey::new("item");
 const MORE: PartKey = PartKey::new("more");

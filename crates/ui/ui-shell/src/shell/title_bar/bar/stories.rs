@@ -6,8 +6,8 @@ use crate::display::Text;
 use crate::shell::Title;
 use crate::shell::{Caption, CaptionFamily, Captions, Frame, MacInset};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_window::Layout;
 use egui::Ui;
+use halopdf_window::Layout;
 
 fn captions(family: CaptionFamily, left: &[Caption], right: &[Caption]) -> Frame {
     Frame::Integrated(Captions { family, layout: Layout { left: left.to_vec(), right: right.to_vec() } })

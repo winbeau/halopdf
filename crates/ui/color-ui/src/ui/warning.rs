@@ -1,15 +1,15 @@
 //! [`ColorWarning`] and [`ColorWarningChip`]: a warning about the colour shown beside a swatch (out of the printing
 //! gamut, not a web colour), with a chip of the nearest colour that passes.
 
-use craft_behavior::{IconId, Metrics, Sense};
-use craft_theme::Srgba;
-use craft_ui::choice::Swatch;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, Outcome, PaintUi, Props as _, Role};
-use craft_ui::display::Icon;
-use craft_ui::primitives::IconSpec;
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, StyleCx};
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::{IconId, Metrics, Sense};
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::Swatch;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, Outcome, PaintUi, Props as _, Role};
+use halopdf_ui::display::Icon;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -82,7 +82,7 @@ pub struct ColorWarningChipOutput {
 }
 
 impl Outcome for ColorWarningChipOutput {
-    type Value = craft_ui::contract::NoValue;
+    type Value = halopdf_ui::contract::NoValue;
 
     fn response(&self) -> &Response {
         &self.response
@@ -93,7 +93,7 @@ impl Outcome for ColorWarningChipOutput {
 /// passing colour, in its [`arrangement`](ColorWarningChip::arrangement). The host applies [`ColorWarning::nearest`]
 /// when it is clicked. The tip is the tooltip and the accessible name.
 #[must_use = "show the chip with `show`"]
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 pub struct ColorWarningChip<'a> {
     #[common]
     common: Common,
@@ -143,7 +143,7 @@ impl Component for ColorWarningChip<'_> {
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
         let style = cx.style;
-        let flow = craft_behavior::Flow::new(cx.rect, cx.flow.is_rtl());
+        let flow = halopdf_behavior::Flow::new(cx.rect, cx.flow.is_rtl());
         let (icon, chip) = match self.arrangement {
             ColorWarningArrangement::Stacked => {
                 let icon = Rect::from_center_size(egui::pos2(cx.rect.center().x, cx.rect.top() + style.icon / 2.0), Vec2::splat(style.icon));

@@ -7,7 +7,7 @@ use super::measure::MeasureCx;
 use crate::contract::Component;
 use crate::primitives::ContentPainterCx;
 use crate::runtime::env::Label;
-use craft_i18n::{Format, WordSet};
+use halopdf_i18n::{Format, WordSet};
 use std::sync::Arc;
 
 /// The label a component shows and the built-in text it reads (chapter 19).

@@ -57,7 +57,7 @@ impl TempDir {
     }
 
     /// A new file `name` inside, created exclusively with mode `0600`. `name` is a plain file
-    /// name (no separators); make one from user text with `craft_docpath::names::safe_file_name`.
+    /// name (no separators); make one from user text with `halopdf_docpath::names::safe_file_name`.
     // cadcraft: crates/ui-egui/src/control.rs:598 create_private_file
     pub fn create(&self, name: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
         check_plain(name)?;

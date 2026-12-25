@@ -2,13 +2,13 @@
 //! a secondary click on the pasteboard does where it lands; the pasteboard is the canvas minus the pages and the
 //! uncovered rects in any view; and a press on it keeps a typed zoom unapplied, as a press on the image does not.
 
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Rect, Size};
-use craft_ui::buttons::Button;
-use craft_ui::canvas::{Canvas, NavigatorZoomRow, PageFrame, Pasteboard};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers, Pos2, pos2, vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Rect, Size};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::canvas::{Canvas, NavigatorZoomRow, PageFrame, Pasteboard};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

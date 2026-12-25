@@ -8,8 +8,8 @@ use crate::layout::{CellAlign, GridFit, empty_cell};
 use crate::story_kit::sample::{outlined, words};
 use crate::testing::{StoryData, StoryOutput, story};
 use crate::text::{NumberField, link_toggle};
-use craft_behavior::ColumnWidth;
 use egui::Ui;
+use halopdf_behavior::ColumnWidth;
 
 /// The gap and padding tier the Row and Stack stories edit.
 fn spacing(data: &mut StoryData, gap: Gap, gaps: &'static [(&'static str, Gap)]) -> (Gap, Pad) {

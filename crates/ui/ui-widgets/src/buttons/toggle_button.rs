@@ -9,10 +9,10 @@ use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, FocusLook, IconLook, StyleCx, SurfaceLook, TextLook, TypeRole};
-use craft_behavior::{Metrics, Sense};
-use craft_keymap::{Chord, Key};
-use craft_theme::{Flags, Variant};
 use egui::Vec2;
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_keymap::{Chord, Key};
+use halopdf_theme::{Flags, Variant};
 
 /// The chords an armed button keeps.
 const ESCAPE: &[Chord] = &[Chord::plain(Key::Escape)];

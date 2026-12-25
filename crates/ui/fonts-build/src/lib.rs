@@ -17,8 +17,8 @@
 //!
 //! ```ignore
 //! println!("cargo::rerun-if-changed=build.rs");
-//! let wasm = craft_fonts_build::target_is_wasm();
-//! let embedded = craft_fonts_build::Embed::new()
+//! let wasm = halopdf_fonts_build::target_is_wasm();
+//! let embedded = halopdf_fonts_build::Embed::new()
 //!     // Web builds have a size budget: embed only the Japanese interface face there.
 //!     .filter(move |face| !wasm || face.has_script("Jpan"))
 //!     .write("craft_fonts.rs");
@@ -30,7 +30,7 @@
 //! and in the crate:
 //!
 //! ```ignore
-//! use craft_fonts_build::EmbeddedFace;
+//! use halopdf_fonts_build::EmbeddedFace;
 //!
 //! pub static CRAFT_FONTS: &[EmbeddedFace] = include!(concat!(env!("OUT_DIR"), "/craft_fonts.rs"));
 //! ```
@@ -179,7 +179,7 @@ impl std::fmt::Debug for EmbeddedFace {
 }
 
 #[cfg(test)]
-extern crate self as craft_fonts_build;
+extern crate self as halopdf_fonts_build;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

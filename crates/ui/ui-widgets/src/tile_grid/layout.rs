@@ -1,11 +1,11 @@
 //! Where tiles, group headers and tail rows go: `arrange` lays out justified rows and card grids under group headers,
 //! the tail rows follow them, and `GridLayout` is the item layout the grid hands the item step. Equal tiles without
-//! groups or tail rows are `craft_behavior::TileLayout`; everything else is an arrangement. Every tile is its picture
+//! groups or tail rows are `halopdf_behavior::TileLayout`; everything else is an arrangement. Every tile is its picture
 //! plus what the tile adds around it (`Around`), in every tiling.
 
 use crate::runtime::env::Label;
-use craft_behavior::{IconId, ItemLayout, ItemSource, NavShape, ScrollPos, SizeHint, TileLayout as EqualTiles};
 use egui::{Pos2, Rect, Vec2, pos2, vec2};
+use halopdf_behavior::{IconId, ItemLayout, ItemSource, NavShape, ScrollPos, SizeHint, TileLayout as EqualTiles};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -537,7 +537,7 @@ enum Kind {
 }
 
 impl GridLayout {
-    /// Equal cards of `card` in no group: `craft_behavior::TileLayout` inside `inset` on every side.
+    /// Equal cards of `card` in no group: `halopdf_behavior::TileLayout` inside `inset` on every side.
     pub fn equal<K>(source: &dyn ItemSource<K>, width: f32, inset: f32, card: Vec2, gap: f32) -> Self {
         Self::equal_in(source, width, inset, card, gap, 0)
     }

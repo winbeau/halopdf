@@ -4,7 +4,7 @@
 //! host takes them.
 
 use crate::runtime::env::Label;
-use craft_theme::Srgba;
+use halopdf_theme::Srgba;
 use std::path::PathBuf;
 
 /// The image file extensions a file dialog offers for pictures, without the dot, in lower case.

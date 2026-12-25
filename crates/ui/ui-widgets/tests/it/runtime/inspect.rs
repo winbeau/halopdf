@@ -1,13 +1,13 @@
 //! Inspected regions: a region records its own components, hit areas and focus stops, names a node by its label, a
 //! reader shown before it gets the record of the same pass, and the inspector numbers every stop.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{CommandSet, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::commands::CommandRef;
-use craft_ui::runtime::inspect::{self, Recorded};
-use craft_ui::testing::{Fixture, trial};
 use egui::Id;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{CommandSet, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::commands::CommandRef;
+use halopdf_ui::runtime::inspect::{self, Recorded};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;

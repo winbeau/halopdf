@@ -1,10 +1,10 @@
 //! A closed menu runs nothing: its opener runs, and the menu's run starts when it opens.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Show as _, ShowContainer as _, Trigger};
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::testing::{Fixture, last_pass_runs, trial};
 use egui::{Key, Modifiers};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::testing::{Fixture, last_pass_runs, trial};
 
 fn menu_runs(fixture: &Fixture) -> u32 {
     last_pass_runs(fixture.ctx()).iter().filter(|(ty, _)| ty.ends_with("::Menu<'_>") || ty.ends_with("::Menu")).map(|(_, runs)| runs).sum()

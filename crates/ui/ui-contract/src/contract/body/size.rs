@@ -11,8 +11,8 @@ use crate::runtime::env::Env;
 use crate::runtime::layout_memory;
 use crate::runtime::memory::sub;
 use crate::style::UiTokens;
-use craft_behavior::layout_memory::measure_tolerance;
 use egui::{Context, Id, Rect, Ui, Vec2};
+use halopdf_behavior::layout_memory::measure_tolerance;
 use std::sync::Arc;
 
 /// The inputs a body's measuring run measures under. A later pass offering the same takes the body's kept
@@ -49,7 +49,7 @@ impl PartialEq for MeasuredProps {
 pub(crate) struct EnvFacts {
     style: crate::style::EnvKey,
     words: u64,
-    size: craft_theme::ControlSize,
+    size: halopdf_theme::ControlSize,
     enabled: bool,
     text_direction: crate::runtime::env::Direction,
     content: (bool, bool),
@@ -349,7 +349,7 @@ impl<'b> BodyHooks<'b> {
                     // A body that fills the height of a `Stack` body that scrolls along y takes a share of what the view
                     // shows (`layout::view_room`): it runs in that room, bounded like a body in a room that does not scroll.
                     let shares_view = !room.y.is_finite() && self.sizing(props).fills_height() && crate::layout::shares_y(ui);
-                    let y = shares_view.then(|| crate::layout::view_room(ui, craft_behavior::Axis::Y)).flatten().unwrap_or(room.y);
+                    let y = shares_view.then(|| crate::layout::view_room(ui, halopdf_behavior::Axis::Y)).flatten().unwrap_or(room.y);
                     // A body that fills the height of the row line it stands on runs in that line.
                     let y = self.line_height(props, &Env::of(ui), at).unwrap_or(y);
                     Vec2::new(cap.map_or(room.x, |cap| room.x.min(cap)), props.room_height.unwrap_or(y))

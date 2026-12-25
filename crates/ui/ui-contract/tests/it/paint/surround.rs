@@ -1,11 +1,11 @@
 //! The canvas surround: a theme's pattern draws the dot texture over the fill; a theme without one, or the preference
 //! turned off, draws the fill alone and makes no texture (#4542).
 
-use craft_theme::{Contrast, Mode, Rgba, Size};
-use craft_ui::primitives::{CheckerArea, paint_surround};
-use craft_ui::style::{SurroundLook, UiTokens};
-use craft_ui::testing::{Frames, trial};
 use egui::{CornerRadius, Rect, Shape, TextureId, pos2, vec2};
+use halopdf_theme::{Contrast, Mode, Rgba, Size};
+use halopdf_ui::primitives::{CheckerArea, paint_surround};
+use halopdf_ui::style::{SurroundLook, UiTokens};
+use halopdf_ui::testing::{Frames, trial};
 use std::sync::Arc;
 
 /// `base` with its canvas pattern set to `pattern`, or to the canvas fill for none.
@@ -17,7 +17,7 @@ fn with_pattern(base: &UiTokens, pattern: Option<Rgba>) -> UiTokens {
 
 #[trial]
 fn only_a_theme_pattern_draws_the_canvas_surround_texture() {
-    let base = craft_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
+    let base = halopdf_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
     let plain = with_pattern(&base, None);
     let dot = Rgba([200, 40, 40, 255]);
     assert_ne!(dot, base.color.surface.canvas, "the pattern differs from the fill");

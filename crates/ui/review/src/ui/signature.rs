@@ -3,29 +3,29 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use craft_behavior::{EditCommand, Input, Metrics, PartKey, PointerButton, PressPhase, Sense};
-use craft_host::{Host, PickId, PickRequest, Picked};
-use craft_theme::variant::Tone;
-use craft_ui::buttons::Button;
-use craft_ui::choice::Segmented;
-use craft_ui::contract::{
+use egui::{ColorImage, Pos2, Rect, Vec2};
+use halopdf_behavior::{EditCommand, Input, Metrics, PartKey, PointerButton, PressPhase, Sense};
+use halopdf_host::{Host, PickId, PickRequest, Picked};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Segmented;
+use halopdf_ui::contract::{
     Bind, BindMut, Common, Component, Cx, DisabledLook, Edit as _, Entry, Focus as _, MeasureCx, PaintUi, PartsCx, Pointer as _, Props as _, Role,
     RowAlign, Show as _, ShowContainer as _, Sizing, clicked,
 };
-use craft_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
-use craft_ui::display::{Shade, Text};
-use craft_ui::fonts::FontRef;
-use craft_ui::layout_components::Row;
-use craft_ui::notices::{Notice, NoticeLayout};
-use craft_ui::popover::DropVeil;
-use craft_ui::primitives::{DocRun, DocText, Draw, HAlign, PaintShape, StrokeWidth, TextureCache};
-use craft_ui::runtime::drag::OsFile;
-use craft_ui::runtime::env::Env;
-use craft_ui::runtime::focus::{ActivateKeys, EditSet, KeyUse};
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx, SurfaceKind, TypeRole};
-use craft_ui::text::TextField;
-use egui::{ColorImage, Pos2, Rect, Vec2};
+use halopdf_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::popover::DropVeil;
+use halopdf_ui::primitives::{DocRun, DocText, Draw, HAlign, PaintShape, StrokeWidth, TextureCache};
+use halopdf_ui::runtime::drag::OsFile;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::focus::{ActivateKeys, EditSet, KeyUse};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx, SurfaceKind, TypeRole};
+use halopdf_ui::text::TextField;
 
 use crate::signature::{
     MAX_SIGNATURE_CHARS, PAPER_CUTOFF, PAPER_FEATHER, PickError, SavedSignature, SignatureDraft, SignatureImage, SignatureTab, decode_fitted,
@@ -45,7 +45,7 @@ const TYPED_HEIGHT_SHARE: f32 = 0.9;
 /// The share of a box's width that typed text may take.
 const TYPED_WIDTH_SHARE: f32 = 0.95;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The pad's words, English by default.
     #[non_exhaustive]
     pub struct SignatureWords {
@@ -106,7 +106,7 @@ fn lenient_slot<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Opt
     })
 }
 
-impl craft_host::Section for SignatureSettings {
+impl halopdf_host::Section for SignatureSettings {
     const KEY: &'static str = "signatures";
 }
 
@@ -169,7 +169,7 @@ fn paint_typed(ctx: &egui::Context, draw: &Draw<'_>, rect: Rect, label: &str, co
     let width = rect.width() * TYPED_WIDTH_SHARE;
     // A name too wide at the height's size shrinks to the width, so it stays on one line.
     let wide = DocText::new(&[DocRun::new(label.to_owned(), FontRef::signature(), tall, color)])
-        .layout(ctx, &Env::of_root(ctx).tokens, craft_i18n::Direction::Ltr)
+        .layout(ctx, &Env::of_root(ctx).tokens, halopdf_i18n::Direction::Ltr)
         .size()
         .x;
     let size = if wide > width { tall * width / wide } else { tall };
@@ -207,7 +207,7 @@ fn decode_image(bytes: &[u8]) -> Decoded {
 }
 
 /// The first of the files dropped: the pad takes one image.
-fn first_file(dropped: Option<&craft_ui::contract::OsFiles>) -> Option<OsFile> {
+fn first_file(dropped: Option<&halopdf_ui::contract::OsFiles>) -> Option<OsFile> {
     dropped.and_then(|files| files.files.first().cloned())
 }
 
@@ -249,7 +249,7 @@ enum PadContent<'a> {
 /// The paper every tab of the signature pad shows its signature on, one size for all of them. The Draw tab's pad
 /// records strokes in pad units from the pointer or a pen (the Type tab makes the same signature from the keyboard);
 /// the Type and Image tabs' pads show the typed text or the picked image.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 pub struct DrawPad<'a> {
     #[common]
     common: Common,
@@ -258,17 +258,17 @@ pub struct DrawPad<'a> {
 
 impl<'a> DrawPad<'a> {
     /// A pad named `label` that edits `strokes`.
-    pub fn new(label: impl Into<craft_ui::runtime::env::Label>, strokes: Bind<'a, Vec<Vec<[f32; 2]>>>) -> Self {
+    pub fn new(label: impl Into<halopdf_ui::runtime::env::Label>, strokes: Bind<'a, Vec<Vec<[f32; 2]>>>) -> Self {
         DrawPad { common: Common::new(), content: PadContent::Strokes(strokes) }.label(label)
     }
 
     /// A pad named `label` that shows `text` as a typed signature.
-    pub fn typed(label: impl Into<craft_ui::runtime::env::Label>, text: &'a str) -> Self {
+    pub fn typed(label: impl Into<halopdf_ui::runtime::env::Label>, text: &'a str) -> Self {
         DrawPad { common: Common::new(), content: PadContent::Typed(text) }.label(label)
     }
 
     /// A pad named `label` that shows `image` fitted to it, or blank paper without one.
-    pub fn image(label: impl Into<craft_ui::runtime::env::Label>, image: Option<&'a SignatureImage>) -> Self {
+    pub fn image(label: impl Into<halopdf_ui::runtime::env::Label>, image: Option<&'a SignatureImage>) -> Self {
         DrawPad { common: Common::new(), content: PadContent::Image(image) }.label(label)
     }
 
@@ -285,7 +285,7 @@ impl Component for DrawPad<'_> {
     /// The pad is drawn with the pointer: it takes no activation key, and Undo removes the last stroke.
     const KEYS: KeyUse = KeyUse::of(Input::Pointer).with_activate(ActivateKeys::Neither).with_edits(EditSet::NONE.with(EditCommand::Undo));
     type Style = DrawPadStyle;
-    type Output = craft_ui::contract::EditResponse<Vec<Vec<[f32; 2]>>>;
+    type Output = halopdf_ui::contract::EditResponse<Vec<Vec<[f32; 2]>>>;
 
     fn style(cx: &StyleCx<'_>, _: DrawPadStyleKey) -> DrawPadStyle {
         // At least as wide as the card of the narrowest dialog: the dialog takes its height from this measure, and the pad
@@ -366,7 +366,7 @@ impl Component for DrawPad<'_> {
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
         let draw = ui.draw();
-        draw.surface(cx.rect, SurfaceKind::Well, craft_ui::style::Corners::All);
+        draw.surface(cx.rect, SurfaceKind::Well, halopdf_ui::style::Corners::All);
         let ink = cx.style.ink;
         let inner = cx.rect.shrink(cx.style.inset);
         match &self.content {
@@ -445,7 +445,7 @@ pub struct ImageImport {
 /// over a card, as a document dialog's. Browse… and a drop read and decode the file on
 /// `host.jobs()`, and the paper of the image goes transparent; a file that fails or is too large shows an error under
 /// the button.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct SignaturePadDialog {
     draft: SignatureDraft,
     scan: Option<ScanTab>,
@@ -628,7 +628,7 @@ impl StackDialog for SignaturePadDialog {
                             if import.is_none() {
                                 Text::new(words.image_hint.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
                             }
-                            if clicked(&Button::new(words.browse.clone()).icon(craft_behavior::IconId::new("folder")).loading(decoding).show(ui)) {
+                            if clicked(&Button::new(words.browse.clone()).icon(halopdf_behavior::IconId::new("folder")).loading(decoding).show(ui)) {
                                 browse = true;
                             }
                             if let Some(error) = *error {

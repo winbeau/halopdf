@@ -5,8 +5,8 @@ use crate::contract::{CollectionEvent, Entry, ReorderRule, ShowCollection as _};
 use crate::runtime::commands::{CommandRef, EditCommands};
 use crate::tabs::{Tab, TabRole};
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
 use egui::{Key, Modifiers, Ui};
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
 use std::borrow::Cow;
 
 const TITLES: [&str; 12] = [
@@ -179,9 +179,9 @@ fn tab_strip_ribbon_end_items_narrow(ui: &mut Ui, data: &mut StoryData) -> Story
 fn tab_strip_ribbon_end_buttons(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let rows = comment_rows();
     let items = [
-        StripEnd::command("Comments", IconId::new("list").into(), EditCommands::Paste).variant(craft_theme::Variant::SECONDARY),
-        StripEnd::menu("Editing", IconId::new("list").into(), &rows).variant(craft_theme::Variant::SECONDARY),
-        StripEnd::command("Share", IconId::new("link").into(), EditCommands::Copy).variant(craft_theme::Variant::PRIMARY),
+        StripEnd::command("Comments", IconId::new("list").into(), EditCommands::Paste).variant(halopdf_theme::Variant::SECONDARY),
+        StripEnd::menu("Editing", IconId::new("list").into(), &rows).variant(halopdf_theme::Variant::SECONDARY),
+        StripEnd::command("Share", IconId::new("link").into(), EditCommands::Copy).variant(halopdf_theme::Variant::PRIMARY),
     ];
     ribbon(ui, data, TabStrip::new("Ribbon").trailing(&items), &PLAIN)
 }

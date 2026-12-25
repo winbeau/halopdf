@@ -1,15 +1,15 @@
 //! The annotation tool on a canvas: the Eraser, drawing, placing, the slips and the selection rules.
 
-use craft_behavior::{CancelReason, CanvasView, EditEvent};
-use craft_keymap::Mods;
-use craft_review::annotate::{Annotation, AnnotationEdit, AnnotationId, AnnotationKind, AnnotationTool, HandleRule, SLIP_MOVE, ShiftLock};
-use craft_review::ui::annotate::{
-    DrawOptions, EmptyPress, EraseMode, HandlesWhileDrawing, InkStrokes, MarkupPress, OpenOn, SelectOptions, ToggleMods,
-};
-use craft_review::ui::{AnnotateTool, AnnotateWords};
-use craft_ui::testing::{ToolFixture, pointer, trial};
 use egui::epaint::ColorMode;
 use egui::{Color32, Event, Key, Modifiers, PointerButton, Pos2, Rect as ScreenRect, Shape, vec2};
+use halopdf_behavior::{CancelReason, CanvasView, EditEvent};
+use halopdf_keymap::Mods;
+use halopdf_review::annotate::{Annotation, AnnotationEdit, AnnotationId, AnnotationKind, AnnotationTool, HandleRule, SLIP_MOVE, ShiftLock};
+use halopdf_review::ui::annotate::{
+    DrawOptions, EmptyPress, EraseMode, HandlesWhileDrawing, InkStrokes, MarkupPress, OpenOn, SelectOptions, ToggleMods,
+};
+use halopdf_review::ui::{AnnotateTool, AnnotateWords};
+use halopdf_ui::testing::{ToolFixture, pointer, trial};
 use kurbo::{Point, Rect, Vec2};
 
 /// Frames past the double-click time (0.3 s at 1/60 s a frame), so the next press is a click of its own.
@@ -779,8 +779,8 @@ fn a_dragged_shape_preview_is_a_heavy_outline() {
 /// The overlay of a selected rectangle: round resize handles. A callout's leader is painted once, in its own colour.
 #[trial]
 fn the_overlay_draws_round_handles_and_no_second_leader() {
-    use craft_review::ui::AnnotationOverlay;
-    use craft_ui::contract::Show as _;
+    use halopdf_review::ui::AnnotationOverlay;
+    use halopdf_ui::contract::Show as _;
     let mut callout = annotation(2, AnnotationKind::Callout, Rect::new(150.0, 100.0, 250.0, 140.0));
     callout.points = vec![Point::new(60.0, 160.0), Point::new(120.0, 120.0)];
     let annotations = vec![annotation(1, AnnotationKind::Rectangle, Rect::new(20.0, 20.0, 100.0, 60.0)), callout];

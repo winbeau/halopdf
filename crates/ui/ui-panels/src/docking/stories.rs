@@ -12,9 +12,9 @@ use crate::menu::PanelRow;
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::dock::{Layout, Node, SplitSize};
-use craft_behavior::{Axis, Mixed};
 use egui::{Ui, Vec2};
+use halopdf_behavior::dock::{Layout, Node, SplitSize};
+use halopdf_behavior::{Axis, Mixed};
 
 const LAYERS: usize = 0;
 const CHANNELS: usize = 1;

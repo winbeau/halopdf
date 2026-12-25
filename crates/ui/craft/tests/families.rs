@@ -1,12 +1,12 @@
-//! No family crate's `ui` depends on another family crate (Q50: craft-color-ui is the base family).
+//! No family crate's `ui` depends on another family crate (Q50: halopdf-color-ui is the base family).
 
 use super::common;
 
 use common::{Member, members};
 
 /// Family crates from the spec's crate list (inventory/crates.md), with the ones that exist.
-/// Kernel and non-UI data crates (craft-ui, craft-theme, craft-i18n, the layer-0 crates craft-host,
-/// craft-platform, craft-keymap, craft-quit and craft-window, and the engines) are not listed: any family may use them.
+/// Kernel and non-UI data crates (halopdf-ui, halopdf-theme, craft-i18n, the layer-0 crates halopdf-host,
+/// halopdf-desktop, halopdf-keymap, halopdf-quit and halopdf-window, and the engines) are not listed: any family may use them.
 const FAMILIES: &[&str] = &[
     "audio",
     "automation",
@@ -32,7 +32,7 @@ const FAMILIES: &[&str] = &[
 /// Family crates any family's `ui` may depend on.
 const BASE: &[&str] = &["color-ui"];
 
-/// craft-menu composes the menu bar from craft-keymap and craft-quit; it is a shell over the families
+/// halopdf-menu composes the menu bar from halopdf-keymap and halopdf-quit; it is a shell over the families
 /// and not a family itself.
 const COMPOSITION: &[&str] = &["menu"];
 

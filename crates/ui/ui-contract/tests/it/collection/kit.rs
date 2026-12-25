@@ -1,13 +1,13 @@
 //! Collections for the trials, written with the derives and nothing else of the library.
 
-use craft_behavior::{DisplayOrder, ItemSource, Selection, SpanLayout};
-use craft_ui::contract::{
+use egui::{Rect, Response, Ui, Vec2};
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection, SpanLayout};
+use halopdf_ui::contract::{
     Bind, BindMut, Collection, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, DropKind, ItemOutput, ListDrag, Outcome,
     Role, SelectMode,
 };
-use craft_ui::style::StyleCx;
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Rect, Response, Ui, Vec2};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 
@@ -108,7 +108,7 @@ pub struct RowOut {
 }
 
 impl Outcome for RowOut {
-    type Value = craft_ui::contract::NoValue;
+    type Value = halopdf_ui::contract::NoValue;
 
     fn response(&self) -> &Response {
         &self.response
@@ -122,7 +122,7 @@ impl ItemOutput<Dismissed> for RowOut {
 }
 
 /// A row that records its rect.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 pub struct Row {
     #[common]
     common: Common,
@@ -156,7 +156,7 @@ impl Component for Row {
 }
 
 /// A list of rows at the control height, with the collection props and selection the trial gives.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(collection)]
 pub struct List<'a> {
     #[common]
@@ -174,7 +174,7 @@ impl<'a> List<'a> {
     pub fn new(select: SelectMode) -> Self {
         List {
             common: Common::new(),
-            props: ContainerProps::new().sizing(craft_ui::contract::Sizing::Fill),
+            props: ContainerProps::new().sizing(halopdf_ui::contract::Sizing::Fill),
             items: CollectionProps::new().select(select),
             selection: None,
             tree: false,
@@ -196,13 +196,13 @@ impl<'a> List<'a> {
     }
 
     pub fn reorder(mut self) -> Self {
-        self.items = self.items.reorder(craft_ui::contract::ReorderRule::new());
+        self.items = self.items.reorder(halopdf_ui::contract::ReorderRule::new());
         self
     }
 
     /// Reordering, where a drag with `keys` held copies.
-    pub fn reorder_copying(mut self, keys: craft_behavior::CopyKeys) -> Self {
-        self.items = self.items.reorder(craft_ui::contract::ReorderRule::new().copy_with(keys));
+    pub fn reorder_copying(mut self, keys: halopdf_behavior::CopyKeys) -> Self {
+        self.items = self.items.reorder(halopdf_ui::contract::ReorderRule::new().copy_with(keys));
         self
     }
 
@@ -235,7 +235,7 @@ impl<'a> List<'a> {
     }
 
     /// What Space does.
-    pub fn space(mut self, action: craft_ui::contract::SpaceAction) -> Self {
+    pub fn space(mut self, action: halopdf_ui::contract::SpaceAction) -> Self {
         self.items = self.items.space(action);
         self
     }
@@ -248,7 +248,7 @@ impl<'a> List<'a> {
 
     /// Reordering may land inside the groups of a tree.
     pub fn reorder_into_groups(mut self) -> Self {
-        self.items = self.items.reorder(craft_ui::contract::ReorderRule::new().into_groups());
+        self.items = self.items.reorder(halopdf_ui::contract::ReorderRule::new().into_groups());
         self
     }
 
@@ -301,7 +301,7 @@ impl Collection for List<'_> {
         &self.drops
     }
 
-    fn empty(&mut self, _ui: &mut Ui, cx: &mut craft_ui::contract::BodyCx<'_>) {
+    fn empty(&mut self, _ui: &mut Ui, cx: &mut halopdf_ui::contract::BodyCx<'_>) {
         if let Some(seen) = self.on_empty {
             seen.set(cx.rect);
         }

@@ -1,5 +1,5 @@
 //! [`Files`]: the file service of a [`Host`](crate::Host). Features pick, read and write files
-//! through it; craft-dialogs implements it over the native panels, apps on wasm over the browser.
+//! through it; halopdf-dialogs implements it over the native panels, apps on wasm over the browser.
 //!
 //! Pickers never block the frame: [`Files::pick`] returns a [`PickId`] at once and the answer
 //! arrives on a later pass through [`Files::take_answer`]. One picker shows at a time; later

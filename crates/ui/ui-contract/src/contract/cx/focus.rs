@@ -5,9 +5,9 @@ use crate::contract::Component;
 use crate::runtime::focus::{self};
 use crate::runtime::keys::{Intents, MenuKey};
 use crate::runtime::measure;
-use craft_behavior::{MoveMods, NavMove, PartRef};
-use craft_keymap::Chord;
 use egui::{Rect, Vec2};
+use halopdf_behavior::{MoveMods, NavMove, PartRef};
+use halopdf_keymap::Chord;
 
 /// Focus and keys (chapter 9).
 pub trait Focus {

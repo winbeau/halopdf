@@ -5,7 +5,7 @@ use crate::contract::cx::CxCore;
 use crate::contract::{ContainerProps, DragBand};
 use crate::runtime::commands;
 use crate::runtime::keys;
-use craft_behavior::{Axis, PartKey, ReorderKeys, keys as key_table};
+use halopdf_behavior::{Axis, PartKey, ReorderKeys, keys as key_table};
 
 #[doc(hidden)]
 pub const REORDER_BAND: PartKey = PartKey::new("reorder_band");

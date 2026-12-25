@@ -7,13 +7,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use craft_i18n::Han;
-use craft_ui::fonts::{
+use egui::FontId;
+use halopdf_i18n::Han;
+use halopdf_ui::fonts::{
     FontCandidates, FontRef, I18nScripts, MAX_SCRIPT_READS, SystemCandidates, SystemFonts, UiFonts, deflated_default_definitions, han_for_locale,
     set_weight,
 };
-use craft_ui::testing::{Frames, trial};
-use egui::FontId;
+use halopdf_ui::testing::{Frames, trial};
 
 const ARABIC: &[u8] = include_bytes!("../../fonts/NotoSansArabic-test.ttf");
 const CJK: &[u8] = include_bytes!("../../fonts/NotoSansCJKsc-test.otf");
@@ -92,7 +92,7 @@ fn draws(frames: &Frames, c: char) -> bool {
 
 /// (path, face index) of the faces the loader registered.
 fn registered(frames: &Frames) -> Vec<(PathBuf, u32)> {
-    craft_ui::fonts::on_demand_registered(&frames.ctx).into_iter().map(|(_, path, index)| (path, index)).collect()
+    halopdf_ui::fonts::on_demand_registered(&frames.ctx).into_iter().map(|(_, path, index)| (path, index)).collect()
 }
 
 #[trial]
@@ -297,7 +297,7 @@ fn an_on_demand_face_is_drawn_at_regular_weight() {
 }
 
 fn registered_names(frames: &Frames) -> Vec<(String, PathBuf, u32)> {
-    craft_ui::fonts::on_demand_registered(&frames.ctx)
+    halopdf_ui::fonts::on_demand_registered(&frames.ctx)
 }
 
 #[trial]
@@ -328,7 +328,9 @@ fn the_deflated_defaults_are_eguis_default_faces_and_draw_its_icons() {
         assert_eq!(data.tweak.scale, scale, "{name}'s scale");
     }
     // The opt-in monochrome emoji faces.
-    for (data, bytes, scale) in [(craft_ui::fonts::noto_emoji(), NOTO_EMOJI_REGULAR, 0.81), (craft_ui::fonts::emoji_icon_font(), EMOJI_ICON, 0.90)] {
+    for (data, bytes, scale) in
+        [(halopdf_ui::fonts::noto_emoji(), NOTO_EMOJI_REGULAR, 0.81), (halopdf_ui::fonts::emoji_icon_font(), EMOJI_ICON, 0.90)]
+    {
         let data = data.expect("the emoji face inflates");
         assert!(data.bytes() == bytes);
         assert_eq!(data.tweak.scale, scale);

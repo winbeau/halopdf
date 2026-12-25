@@ -2,15 +2,15 @@
 //! layer closes before the command runs, so it blocks none of them. A palette without a `recents` binding still
 //! remembers what it ran.
 
-use craft_ui::contract::{Bind, CommandSet, Overlay, Role, ShowContainer as _};
-use craft_ui::menu::search::HelpEntry;
-use craft_ui::patterns::panels::{CommandPalette, PaletteFace};
-use craft_ui::popover::Popover;
-use craft_ui::runtime::commands::{CommandRef, CommandState, EditCommands, FireSource};
-use craft_ui::runtime::env::{Label, WordTemplate};
-use craft_ui::runtime::frame::take_output;
-use craft_ui::testing::{Fixture, Registry, trial};
 use egui::{Key, Modifiers, Pos2, Ui};
+use halopdf_ui::contract::{Bind, CommandSet, Overlay, Role, ShowContainer as _};
+use halopdf_ui::menu::search::HelpEntry;
+use halopdf_ui::patterns::panels::{CommandPalette, PaletteFace};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::commands::{CommandRef, CommandState, EditCommands, FireSource};
+use halopdf_ui::runtime::env::{Label, WordTemplate};
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::testing::{Fixture, Registry, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -100,7 +100,7 @@ fn a_picked_command_runs_from_the_palette_and_comes_first_when_it_opens_again() 
 /// lists enabled.
 #[trial]
 fn the_palette_story_runs_under_its_command_states() {
-    let registry = Registry::of(&[craft_ui::testing::register]);
+    let registry = Registry::of(&[halopdf_ui::testing::register]);
     let entry = registry.stories().iter().find(|entry| entry.story.name == "command_palette").expect("the palette story");
     let mut fixture = Fixture::story(&entry.story);
     fixture.settle();

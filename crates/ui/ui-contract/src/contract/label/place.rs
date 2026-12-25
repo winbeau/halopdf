@@ -8,8 +8,8 @@ use crate::runtime::access::scope::{self};
 use crate::runtime::egui::{alloc, child};
 use crate::runtime::env::Env;
 use crate::runtime::memory::sub;
-use craft_behavior::{ColumnWidth, Flow, LabelColumn};
 use egui::{Align, Rect, Ui, UiBuilder, Vec2};
+use halopdf_behavior::{ColumnWidth, Flow, LabelColumn};
 
 /// Where the label step put the label and the control.
 pub(crate) struct Placed {
@@ -86,12 +86,12 @@ pub(super) fn decide(ctx: &egui::Context, env: &Env, input: &LabelIn<'_>, kids: 
     let rtl = env.direction.is_rtl();
     let gap = label_gap(env);
     let indent = after_indent(ctx, env, input, gap);
-    let mut natural = leaf.measure_in(kids, craft_behavior::Proposal::Ideal);
+    let mut natural = leaf.measure_in(kids, halopdf_behavior::Proposal::Ideal);
     if input.side.layout == FieldLayout::After && !input.egui_cell {
         // The label takes the room the control and the gap leave, and its detail wraps there.
         let room = (input.row.width() - indent - input.control_min - gap).max(0.0);
         if natural.x > room {
-            natural = leaf.measure_in(kids, craft_behavior::Proposal::Width(room));
+            natural = leaf.measure_in(kids, halopdf_behavior::Proposal::Width(room));
         }
     }
     let baseline = leaf.baseline.get();

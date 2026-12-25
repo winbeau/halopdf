@@ -10,9 +10,9 @@ use crate::runtime::access::{Access, Name};
 use crate::runtime::env::{Env, Label};
 use crate::runtime::words::CommonWords;
 use crate::style::{ComponentStyle, ResetMarkLook, Stateful, StyleColor, StyleCx, TextLook, TypeRole};
-use craft_behavior::{Flow, Metrics, PartKey, PressState, Sense};
-use craft_theme::States;
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::{Flow, Metrics, PartKey, PressState, Sense};
+use halopdf_theme::States;
 use std::cell::Cell;
 
 /// The part key of the reset dot.
@@ -204,7 +204,7 @@ impl Component for LabelLeaf {
             return Vec2::new(self.trailing.x + self.slot, height);
         }
         let room = match cx.proposal {
-            craft_behavior::Proposal::Width(width) => Some(width),
+            halopdf_behavior::Proposal::Width(width) => Some(width),
             _ => cx.room,
         };
         let colon = self.colon.as_deref().map_or(0.0, |colon| cx.layout(&TextRun::new(colon).role(cx.style.name.role)).size().x);

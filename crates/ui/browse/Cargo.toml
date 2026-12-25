@@ -1,5 +1,5 @@
 [package]
-name = "craft-browse"
+name = "halopdf-browse"
 description = "Folders and volumes, listed as jobs, for a file chooser."
 version.workspace = true
 edition.workspace = true
@@ -17,8 +17,8 @@ harness = false
 workspace = true
 
 [dependencies]
-craft-host = { workspace = true }
-craft-platform = { workspace = true }
+halopdf-host = { workspace = true }
+halopdf-desktop = { workspace = true }
 
 [dev-dependencies]
-craft-ui = { workspace = true, features = ["suite"] }
+halopdf-ui = { workspace = true, features = ["suite"] }

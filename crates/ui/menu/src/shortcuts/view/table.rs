@@ -6,25 +6,25 @@
 
 use std::borrow::Cow;
 
-use craft_behavior::{
+use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{
     ColumnKey, ColumnWidth, DisplayOrder, Flow, Insets, ItemSource, Metrics, PartKey, Proposal, Selection, SelectionChange, Sense, SpanLayout,
 };
-use craft_keymap::chord::Chord;
-use craft_keymap::keymap::{Binding, MAX_BINDINGS};
-use craft_ui::buttons::IconButton;
-use craft_ui::contract::{
+use halopdf_keymap::chord::Chord;
+use halopdf_keymap::keymap::{Binding, MAX_BINDINGS};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::{
     Access, Bind, BindMut, Collection, CollectionEvent, CollectionProps, CollectionResponse, ColumnSpec, Common, Component, ContainerProps, Cx,
     Focus as _, ItemOutput, MeasureCx, Meta as _, Outcome, PaintUi, PartsCx, Pointer as _, Props as _, Role, RowState, SelectMode,
     ShowCollection as _, Sizing, Styled as _, clicked,
 };
-use craft_ui::controls::disclosure::Disclosure;
-use craft_ui::display::{Elide, Icon, Kbd, Shade, Text};
-use craft_ui::list::{ListRow, ListRowStyle};
-use craft_ui::primitives::{IconSpec, Span, TextRun};
-use craft_ui::runtime::env::Label;
-use craft_ui::style::FocusLook;
-use craft_ui::style::{ComponentStyle, Ink, Stateful, StyleCx, TextLook, TypeRole};
-use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::controls::disclosure::Disclosure;
+use halopdf_ui::display::{Elide, Icon, Kbd, Shade, Text};
+use halopdf_ui::list::{ListRow, ListRowStyle};
+use halopdf_ui::primitives::{IconSpec, Span, TextRun};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::FocusLook;
+use halopdf_ui::style::{ComponentStyle, Ink, Stateful, StyleCx, TextLook, TypeRole};
 
 use crate::shortcuts::recorder::{ChordRecorder, RecorderOutput};
 use crate::shortcuts::rows::{AreaId, Chip, FixedLine, Line, Row};
@@ -126,7 +126,7 @@ fn header_row(name: &str, open: bool) -> ListRow<'static> {
 }
 
 /// A table of commands with their shortcuts.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(collection)]
 pub(crate) struct ShortcutTable<'a> {
     #[common]
@@ -279,7 +279,7 @@ pub(crate) struct RowOut {
 }
 
 impl Outcome for RowOut {
-    type Value = craft_ui::contract::NoValue;
+    type Value = halopdf_ui::contract::NoValue;
 
     fn response(&self) -> &Response {
         &self.response
@@ -304,7 +304,7 @@ pub(crate) struct RowEnv<'r> {
 }
 
 /// One row of the table: a command with its chips, or a read-only fixed row.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 pub(crate) struct CommandRow<'r> {
     #[common]
     common: Common,
@@ -456,7 +456,7 @@ impl CommandRow<'_> {
             ui.child(
                 "conflict",
                 Rect::from_center_size(slot.center(), Vec2::splat(side)),
-                Icon::new(IconSpec::svg(craft_behavior::IconId::new("warning"))),
+                Icon::new(IconSpec::svg(halopdf_behavior::IconId::new("warning"))),
             );
             area = band(&flow, area, side + cx.style.gap, (area.width() - side - cx.style.gap).max(0.0));
         }
@@ -484,7 +484,7 @@ impl CommandRow<'_> {
         ui.draw().text(keys, &run);
         if let Some(holder) = &fixed.now_used_by {
             let tip = self.env.words.now_used_by_label.fill(&[("label", holder)]);
-            ui.child("note", self.cell(SHORTCUT), Text::new(craft_ui::runtime::env::Label::Empty).tooltip(tip));
+            ui.child("note", self.cell(SHORTCUT), Text::new(halopdf_ui::runtime::env::Label::Empty).tooltip(tip));
         }
     }
 
@@ -570,7 +570,7 @@ impl CommandRow<'_> {
         if adds && at + height <= reset_at {
             let rect = band(&flow, cell, at, height);
             let name = words.add_a_shortcut_to_label.fill(&[("label", &line.label)]);
-            let add = IconButton::new(IconSpec::svg(craft_behavior::IconId::new("plus")))
+            let add = IconButton::new(IconSpec::svg(halopdf_behavior::IconId::new("plus")))
                 .id_salt(("add", line.key.as_str()))
                 .label(name.clone())
                 .tooltip(name);
@@ -581,7 +581,7 @@ impl CommandRow<'_> {
         if editable {
             let rect = band(&flow, cell, reset_at, height);
             let name = words.restore_the_default_for_label.fill(&[("label", &line.label)]);
-            let reset = IconButton::new(IconSpec::svg(craft_behavior::IconId::new("reset")))
+            let reset = IconButton::new(IconSpec::svg(halopdf_behavior::IconId::new("reset")))
                 .id_salt(("reset", line.key.as_str()))
                 .label(name.clone())
                 .tooltip(name)
@@ -717,7 +717,7 @@ pub(crate) struct ChordChipStyle {
 
 /// One shortcut of a row: its chord as keycaps, the look the framework gives a chord. A click, Enter or Space asks
 /// to record over it.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(sample = ChordChip::sample)]
 struct ChordChip {
     #[common]
@@ -782,7 +782,7 @@ struct ChipOut {
 }
 
 impl Outcome for ChipOut {
-    type Value = craft_ui::contract::NoValue;
+    type Value = halopdf_ui::contract::NoValue;
 
     fn response(&self) -> &Response {
         &self.response

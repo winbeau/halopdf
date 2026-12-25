@@ -1,7 +1,7 @@
 //! The runner the trials of every test executable go through.
 
-use craft_ui::testing::runner::{Arguments, Failed, Trial, run};
-use craft_ui::testing::trial;
+use halopdf_ui::testing::runner::{Arguments, Failed, Trial, run};
+use halopdf_ui::testing::trial;
 
 fn three() -> Vec<Trial> {
     vec![

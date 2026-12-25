@@ -1,12 +1,12 @@
 //! Cell sizes: a grid sizes content cells from what its tiles measure and keeps that measure while nothing it reads
 //! changes, and packs tiles without a caption closer than captioned ones.
 
-use craft_behavior::{IconId, keyed};
-use craft_ui::contract::ShowCollection as _;
-use craft_ui::primitives::IconSpec;
-use craft_ui::testing::{Fixture, pointer, trial, widest_runs};
-use craft_ui::tile_grid::{CaptionPlace, Tile, TileActionPlace, TileGrid};
 use egui::Vec2;
+use halopdf_behavior::{IconId, keyed};
+use halopdf_ui::contract::ShowCollection as _;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::testing::{Fixture, pointer, trial, widest_runs};
+use halopdf_ui::tile_grid::{CaptionPlace, Tile, TileActionPlace, TileGrid};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -20,11 +20,11 @@ fn band_tile_check_does_not_cover_its_picture() {
         let source = keyed(&KEYS[..1], |key: &usize| *key);
         let _ = TileGrid::new("Pages").checks(true).action_place(TileActionPlace::Band).show_items(ui, &source, &mut |_, _| {
             let painted = Rc::clone(&painted);
-            Tile::new("Page").thumb(craft_ui::list::ThumbAspect::SQUARE, move |_, rect| painted.set(rect))
+            Tile::new("Page").thumb(halopdf_ui::list::ThumbAspect::SQUARE, move |_, rect| painted.set(rect))
         });
     });
     fixture.room(Vec2::new(600.0, 400.0)).settle();
-    let check = fixture.by_role(craft_ui::contract::Role::CHECK_BOX).first().expect("page check").rect;
+    let check = fixture.by_role(halopdf_ui::contract::Role::CHECK_BOX).first().expect("page check").rect;
     assert!(check.bottom() <= picture.get().top(), "check {check:?} overlaps picture {:?}", picture.get());
 }
 

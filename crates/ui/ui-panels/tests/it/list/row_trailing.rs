@@ -1,9 +1,9 @@
 //! Trailing items: required items stay and optional text drops first.
 
-use craft_behavior::IconId;
-use craft_ui::list::{ListRow, TrailingFace, TrailingPart};
-use craft_ui::testing::internals::place_row;
-use craft_ui::testing::trial;
+use halopdf_behavior::IconId;
+use halopdf_ui::list::{ListRow, TrailingFace, TrailingPart};
+use halopdf_ui::testing::internals::place_row;
+use halopdf_ui::testing::trial;
 
 const PART: TrailingPart = TrailingPart::new(7);
 

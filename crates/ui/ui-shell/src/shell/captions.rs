@@ -3,4 +3,4 @@
 //! [`WindowHost::caption_regions`](crate::runtime::windows::WindowHost::caption_regions) reads them back.
 
 /// A caption button.
-pub use craft_window::Button as Caption;
+pub use halopdf_window::Button as Caption;

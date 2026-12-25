@@ -2,9 +2,9 @@
 
 use super::look::SurfaceKind;
 use super::tokens::UiTokens;
-use craft_theme::variant::Tone;
-use craft_theme::{Edge, Elevation, Rgba, Stroke as StrokeStep};
 use egui::{Color32, CornerRadius, Shadow, Stroke};
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{Edge, Elevation, Rgba, Stroke as StrokeStep};
 
 /// What the band behind a header paints.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,17 +59,17 @@ impl SurfaceStyle {
             SurfaceEdge::Bevel { width, .. } => SurfaceEdge::Bevel { top_left: edge, bottom_right: edge, width },
             other => other,
         };
-        SurfaceStyle { fill: craft_theme::Mix::mix(self.fill, panel, craft_theme::Opacity::DISABLED), edge, shadow: None, ..*self }
+        SurfaceStyle { fill: halopdf_theme::Mix::mix(self.fill, panel, halopdf_theme::Opacity::DISABLED), edge, shadow: None, ..*self }
     }
 }
 
-impl craft_theme::Mix for SurfaceStyle {
+impl halopdf_theme::Mix for SurfaceStyle {
     /// The fill blends; radius, edge and shadow switch to `to` from the halfway point.
     fn mix(self, to: SurfaceStyle, t: f32) -> SurfaceStyle {
         if t >= 0.5 {
-            SurfaceStyle { fill: craft_theme::Mix::mix(self.fill, to.fill, t), ..to }
+            SurfaceStyle { fill: halopdf_theme::Mix::mix(self.fill, to.fill, t), ..to }
         } else {
-            SurfaceStyle { fill: craft_theme::Mix::mix(self.fill, to.fill, t), ..self }
+            SurfaceStyle { fill: halopdf_theme::Mix::mix(self.fill, to.fill, t), ..self }
         }
     }
 }

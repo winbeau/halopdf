@@ -6,9 +6,9 @@ use crate::layout_components::{Grid, Row};
 use crate::primitives::Span;
 use crate::style::TypeRole;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::ColumnWidth;
-use craft_theme::variant::Tone;
 use egui::Ui;
+use halopdf_behavior::ColumnWidth;
+use halopdf_theme::variant::Tone;
 
 #[story(Text, covers = [Default], drive = Drive::Never)]
 fn text(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

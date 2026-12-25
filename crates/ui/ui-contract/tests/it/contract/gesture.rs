@@ -1,11 +1,11 @@
 //! The gesture record a component reads: the value its running gesture began with.
 
-use craft_behavior::Mixed;
-use craft_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Props as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::Vec2;
+use halopdf_behavior::Mixed;
+use halopdf_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Props as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 
 /// What a [`Dragger`] does in one pass.
 #[derive(Clone, Copy)]
@@ -98,11 +98,11 @@ fn a_gesture_note_is_set_by_accepted_proposals_and_ends_with_the_gesture() {
         (frames.ctx.clone(), id.unwrap())
     };
     let (ctx, id) = show(Step::ProposeNoted(5, "first"), true, &mut value);
-    assert_eq!(craft_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), Some("first"));
+    assert_eq!(halopdf_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), Some("first"));
     show(Step::ProposeNoted(6, "refused"), false, &mut value);
-    assert_eq!(craft_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), Some("first"), "a refused proposal sets no note");
+    assert_eq!(halopdf_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), Some("first"), "a refused proposal sets no note");
     show(Step::ProposeNoted(7, "second"), true, &mut value);
-    assert_eq!(craft_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), Some("second"));
+    assert_eq!(halopdf_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), Some("second"));
     show(Step::Commit, true, &mut value);
-    assert_eq!(craft_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), None, "no note after the gesture");
+    assert_eq!(halopdf_ui::runtime::edit::gesture_note::<u8, &'static str>(&ctx, id), None, "no note after the gesture");
 }

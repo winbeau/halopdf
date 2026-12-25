@@ -1,5 +1,5 @@
 use super::*;
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 
 /// The namespace of the Brother driver's own keywords.
 const BROTHER: &str = "http://schemas.brother.info/mfc/printing/2006/11/printschemakeywords";

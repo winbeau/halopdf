@@ -1,7 +1,7 @@
 //! The API map files (`migration/api-map/*.toml`) have the shape the codemods and the app scan read: known keys,
 //! a status that agrees with the paths, and `[[call]]` entries that are Rust expressions.
 
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;

@@ -1,15 +1,15 @@
 //! The reset dot of a text control: a number field with a reset value shows the dot in its field's label while its
 //! value differs, and the dot's tooltip names the default as the field words it.
 
-use craft_behavior::PartKey;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::form::Field;
-use craft_ui::runtime::memory::sub;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::NumberField;
 use egui::{Id, Pos2};
+use halopdf_behavior::PartKey;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::form::Field;
+use halopdf_ui::runtime::memory::sub;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

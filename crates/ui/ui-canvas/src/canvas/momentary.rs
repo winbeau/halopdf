@@ -13,12 +13,12 @@ use super::CanvasTool;
 use super::navigate::NavigationOptions;
 use super::tools::{HandTool, ZoomTool};
 use crate::runtime::commands::FirePhase;
-use craft_keymap::Mods;
+use halopdf_keymap::Mods;
 
 /// The commands that put a tool in effect while their key is held. They are scoped like [`ViewCommands`](super::ViewCommands): a canvas is
 /// an instance of the one `canvasView` scope, and a full-window dialog's canvas leaves it to the dialog. They fire
 /// inside a dialog, so Space pans a full-window dialog's canvas.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "canvasMomentary", scope = "canvasView")]
 #[non_exhaustive]
 pub enum MomentaryCommands {

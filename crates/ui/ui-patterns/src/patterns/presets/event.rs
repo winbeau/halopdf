@@ -2,9 +2,9 @@
 
 use super::footer::PresetFooterEvent;
 use crate::contract::{ListDrag, NoValue, OpenChange, Outcome, ReorderMove};
-use craft_behavior::EditEvent;
-use craft_keymap::Mods;
 use egui::{Pos2, Response};
+use halopdf_behavior::EditEvent;
+use halopdf_keymap::Mods;
 
 /// What a preset browser reports, in the order it happened. The host performs every command; the browser changes
 /// only its `PresetState`.

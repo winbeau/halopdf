@@ -18,9 +18,9 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::reads::{self, BindKey, Sample};
 use crate::runtime::{commands, focus, inspect, keys, memory};
 use crate::style::{Ink, StateSet, StyleCx, StyleView, UiTokens};
-use craft_behavior::{Flow, Input, KeyRole, NavMove, PartRef, PressState, Proposal, Roving, Sense};
-use craft_theme::Variant;
 use egui::{Context, Id, IdMap, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{Flow, Input, KeyRole, NavMove, PartRef, PressState, Proposal, Roving, Sense};
+use halopdf_theme::Variant;
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -134,7 +134,7 @@ pub(crate) trait ShapeHooks<C: Component> {
     /// Whether the root takes all the width the flow offers: in a content-sized column it then counts at its
     /// measured width and never sets the column's.
     fn fills_width(&self, comp: &C) -> bool {
-        comp.fills() == Some(craft_behavior::Axis::X)
+        comp.fills() == Some(halopdf_behavior::Axis::X)
     }
 
     /// How far below the root's top the centre of its first line lies, at `height` tall: a root whose first line lies
@@ -160,7 +160,7 @@ pub(crate) trait ShapeHooks<C: Component> {
     /// Whether the root fills the width alone: a root that fills both axes takes the room of a `Content` grid column
     /// and sets its width.
     fn fills_width_only(&self, comp: &C) -> bool {
-        comp.fills() == Some(craft_behavior::Axis::X)
+        comp.fills() == Some(halopdf_behavior::Axis::X)
     }
 
     /// The root's sense, from the component's own `own`.
@@ -323,7 +323,7 @@ impl<C: Component> ShapeHooks<C> for LeafHooks {
     }
 
     fn sized(&self, comp: &C, ui: &Ui, id: Id, size: Vec2) -> Vec2 {
-        use craft_behavior::Axis;
+        use halopdf_behavior::Axis;
         let room = crate::layout::leaf_fill_room(ui);
         // A leaf is given an axis its enclosing body does not size from its content: there it fills, elsewhere it keeps
         // its measured size, so it never sets that size.
@@ -503,7 +503,7 @@ pub(crate) trait Erased {
     /// Step 4 as a measure reads it: a peek. Returns whether the binding is mixed.
     fn peek_value(&mut self, ctx: &Context, id: Id, command: Option<&ResolvedCommand>) -> bool;
     fn bind_key(&mut self, id: Id) -> Option<BindKey>;
-    fn fills(&self) -> Option<craft_behavior::Axis>;
+    fn fills(&self) -> Option<halopdf_behavior::Axis>;
     fn cut_first(&self) -> bool;
     /// What `C::measure` gives for the shown value.
     fn measure_content(&mut self, input: &MeasureIn<'_>, resolved: &Resolved<'_>) -> (Vec2, Inputs);
@@ -545,12 +545,12 @@ pub(crate) trait ErasedPass<'a> {
     /// The component's own sense.
     fn comp_sense(&self) -> Sense;
     /// `Component::wheel_notch`.
-    fn wheel_notch(&self) -> craft_behavior::WheelNotch;
+    fn wheel_notch(&self) -> halopdf_behavior::WheelNotch;
     /// Whether the component is bound, and whether its binding has a reset value.
     fn bound(&mut self) -> (bool, bool);
     fn paint_outset(&self, tokens: &crate::style::UiTokens) -> f32;
     /// `Component::padding` at `rect`.
-    fn padding(&self, rect: Rect) -> craft_behavior::Insets;
+    fn padding(&self, rect: Rect) -> halopdf_behavior::Insets;
     /// Step 7: the component's parts, then the shape's.
     fn parts(&mut self, rect: Rect, flow: Flow, content_rect: Rect, parts: &mut PartsStep, input: &MeasureIn<'_>, rtl: bool);
     fn parts_value_changed(&self) -> bool;
@@ -786,7 +786,7 @@ fn activation_of(ctx: &Context, ui: &Ui, rect: Rect, resolved: &Resolved<'_>, ke
         );
     (clicked || released).then(|| Activation {
         by_key: false,
-        mods: crate::runtime::pointer::with_frame(ctx, |frame, _| frame.map_or(craft_keymap::Mods::NONE, |frame| frame.mods)),
+        mods: crate::runtime::pointer::with_frame(ctx, |frame, _| frame.map_or(halopdf_keymap::Mods::NONE, |frame| frame.mods)),
     })
 }
 
@@ -1006,7 +1006,7 @@ fn sense_steps(p: &mut Pass<'_, '_, '_>, ui: &mut Ui, host_at: Option<ShowAt>, e
         ShapeKind::Item => !own.intersects(Sense::WHEELS),
     };
     if !inert && registers {
-        let sensed = craft_behavior::WheelTaker::for_sense(id, rect, own).map(|taker| taker.notch(e.wheel_notch()));
+        let sensed = halopdf_behavior::WheelTaker::for_sense(id, rect, own).map(|taker| taker.notch(e.wheel_notch()));
         steps::register_wheel(&ctx, id, rect, sensed, e.bound().0 && !facts.binds_view, facts.text(), env.wheel);
     }
     // 8 sense
@@ -1697,10 +1697,10 @@ fn measure_step(
     // A leaf that fills the main axis of its body tells the body its least in the body's first sweep: its share never
     // cuts it below that (`layout::fill_size`). The call joins the body's transcript, which holds it while the inputs
     // hold.
-    let fills = |axis: craft_behavior::Axis| t.fills() == Some(axis) || begun.common.sizing == Some(super::Sizing::Fill);
+    let fills = |axis: halopdf_behavior::Axis| t.fills() == Some(axis) || begun.common.sizing == Some(super::Sizing::Fill);
     let tells_least = shape == ShapeKind::Leaf
         && matches!(at, ShowAt::Flow)
-        && [craft_behavior::Axis::X, craft_behavior::Axis::Y].into_iter().any(|axis| fills(axis) && crate::layout::counting_fills(ui, axis));
+        && [halopdf_behavior::Axis::X, halopdf_behavior::Axis::Y].into_iter().any(|axis| fills(axis) && crate::layout::counting_fills(ui, axis));
     let min = (in_label || tells_least).then(|| {
         let (took, inputs) = ask(&mut *t, Proposal::Min, None, Vec2::ZERO);
         Call { proposal: Proposal::Min, room: None, inputs, took }

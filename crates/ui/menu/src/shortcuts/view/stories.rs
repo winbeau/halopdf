@@ -1,7 +1,7 @@
 //! Stories of the command table and its row: the table over a small keymap, whose rows show the row component.
 
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::table::{self, CommandRow, ShortcutTable};
 use crate::shortcuts::Options;

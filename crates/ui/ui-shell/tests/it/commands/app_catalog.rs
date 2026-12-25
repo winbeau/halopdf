@@ -2,20 +2,20 @@
 //! rules every app command follows, and a frame builds a keymap only for a catalog generation it has not built.
 // The catalog is given through `Frames::commands`, which keeps it for every later frame.
 
-use craft_ui::contract::{Bind, Props as _, Show as _, Tracked};
-use craft_ui::runtime::commands::{
+use egui::{Id, Key, Modifiers, Rect, Ui};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, Tracked};
+use halopdf_ui::runtime::commands::{
     AppCatalog, Binding, CommandDef, CommandInput, CommandKind, CommandRef, CommandState, CommandStates, EditCommands, FirePhase, Scope,
     keymap_builds,
 };
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::runtime::frame::take_output;
-use craft_ui::shell::AppShell;
-use craft_ui::testing::focus::key_release;
-use craft_ui::testing::input::{key_press, text};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
-use craft_ui::text::TextField;
-use egui::{Id, Key, Modifiers, Rect, Ui};
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::shell::AppShell;
+use halopdf_ui::testing::focus::key_release;
+use halopdf_ui::testing::input::{key_press, text};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 
 const EXPORT: &str = "trialCatalog.export";
@@ -218,7 +218,7 @@ fn an_app_catalogs_alternate_key_for_a_registry_command_runs_it() {
 }
 
 /// A story's commands: only an install that shows stories loads them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui::contract::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui::contract::CommandSet)]
 #[command(prefix = "trialStory", story)]
 #[non_exhaustive]
 enum StoryCommand {
@@ -233,13 +233,13 @@ fn a_story_command_set_loads_only_in_an_install_that_shows_stories() {
     let eraser = CommandRef::from(StoryCommand::Eraser);
     let mut stories = Frames::new();
     stories.idle(2, &mut |_: &mut Ui| {});
-    assert!(!craft_ui::runtime::commands::bindings(&stories.ctx, &eraser).is_empty(), "the story fixture loads the story's set");
+    assert!(!halopdf_ui::runtime::commands::bindings(&stories.ctx, &eraser).is_empty(), "the story fixture loads the story's set");
 
     let mut app = Frames::uninstalled();
-    let spec = craft_ui::InstallSpec::new(craft_host::target::ShellInfo::default(), std::sync::Arc::new(craft_ui::testing::windows::NoWindows));
-    craft_ui::install(&app.ctx, spec).expect("the app's install");
+    let spec = halopdf_ui::InstallSpec::new(halopdf_host::target::ShellInfo::default(), std::sync::Arc::new(halopdf_ui::testing::windows::NoWindows));
+    halopdf_ui::install(&app.ctx, spec).expect("the app's install");
     app.idle(2, &mut |_: &mut Ui| {});
-    assert!(craft_ui::runtime::commands::bindings(&app.ctx, &eraser).is_empty(), "an app's install has no story's set");
+    assert!(halopdf_ui::runtime::commands::bindings(&app.ctx, &eraser).is_empty(), "an app's install has no story's set");
     let save = CommandRef::new("trial.save");
-    assert!(!craft_ui::runtime::commands::bindings(&app.ctx, &save).is_empty(), "the app's install keeps the other sets");
+    assert!(!halopdf_ui::runtime::commands::bindings(&app.ctx, &save).is_empty(), "the app's install keeps the other sets");
 }

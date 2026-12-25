@@ -19,11 +19,11 @@ use crate::runtime::drag;
 use crate::runtime::egui::areas;
 use crate::runtime::env::Label;
 use crate::runtime::toggle_sweep::{self, Segment, Travel};
-use craft_behavior::{
+use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::{
     Axis, CancelReason, ColumnKey, CopyKeys, DropOperation, EditEvent, Flow, GestureId, ItemLayout, Mixed, NavShape, Outline, PointerButton,
     PressCancel, PressPhase, ScrollPos,
 };
-use egui::{Pos2, Rect, Vec2};
 use std::any::Any;
 
 /// Maps a point to layout coordinates once for every collection type.
@@ -49,7 +49,7 @@ fn row_cells(
     layout.cells(at, offset, &mut cells);
     if let Some(steps) = sub_row() {
         let toggles: Vec<ColumnKey> = header.toggle_columns().map(|(key, _)| key).collect();
-        craft_behavior::sub_row_cells(&mut cells, |key| toggles.contains(key), steps as f32 * indent_step, false);
+        halopdf_behavior::sub_row_cells(&mut cells, |key| toggles.contains(key), steps as f32 * indent_step, false);
     }
     cells
 }
@@ -73,7 +73,7 @@ fn screen_row(layout: &dyn ItemLayout, view: Rect, at: usize, offset: ScrollPos,
 /// Resolves a row drop's geometry independently of the collection and its key type.
 fn drop_spot(
     layout: &dyn ItemLayout,
-    outline: &dyn craft_behavior::NavOutline,
+    outline: &dyn halopdf_behavior::NavOutline,
     len: &dyn Fn() -> usize,
     xf: Option<crate::runtime::egui::areas::LayerMap>,
     (rect, offset, rtl): (Rect, ScrollPos, bool),
@@ -120,7 +120,7 @@ struct Sweep<K> {
     column: ColumnKey,
     on: bool,
     /// The modifiers held at the first press, which every flip of the sweep carries.
-    mods: craft_keymap::Mods,
+    mods: halopdf_keymap::Mods,
     crossed: Vec<usize>,
     travel: Travel,
     /// Where the cell the sweep began in lies across the rows (logical): it flips the crossed rows whose cell of the
@@ -414,7 +414,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         toggle_cell_at(props, self.row_cells(layout, at, offset), point)
     }
 
-    fn emit_toggle(&mut self, cx: &mut Cx<'_, C>, at: usize, column: &ColumnKey, on: bool, mods: craft_keymap::Mods) {
+    fn emit_toggle(&mut self, cx: &mut Cx<'_, C>, at: usize, column: &ColumnKey, on: bool, mods: halopdf_keymap::Mods) {
         let key = self.source.key(at);
         let gesture = crate::runtime::edit::next_gesture_id(&cx.core.ctx);
         let before = ToggleEdit { key: key.clone(), column: column.clone(), on: !on, mods };
@@ -764,7 +764,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
     pub(super) fn key_reorder(&mut self, comp: &C, cx: &mut Cx<'_, C>, props: &CollectionProps, at: usize, mv: reorder::ItemMove) {
         let groups = props.reorder.is_some_and(|rule| rule.into_groups);
         let outline = Outline::new(&*self.source);
-        let tree = groups.then_some(&outline as &dyn craft_behavior::NavOutline);
+        let tree = groups.then_some(&outline as &dyn halopdf_behavior::NavOutline);
         let mut places = self.acted_on(at);
         places.sort_unstable();
         // A selected row inside another selected row moves with it.

@@ -1,7 +1,7 @@
-//! The tables `craft-fonts-build-consumer`'s build.rs generated from the fixture compile and hold
+//! The tables `halopdf-fonts-build-consumer`'s build.rs generated from the fixture compile and hold
 //! the selected faces' bytes.
 
-use craft_fonts_build_consumer::CRAFT_FONTS;
+use halopdf_fonts_build_consumer::CRAFT_FONTS;
 
 #[test]
 fn generated_table_embeds_the_selected_faces() {

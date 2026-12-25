@@ -8,9 +8,9 @@ use crate::form::Field;
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Grip, StoryData, StoryOutput, story};
 use crate::value_drag::TrackFace;
-use craft_behavior::Mixed;
-use craft_theme::ControlSize;
 use egui::Ui;
+use halopdf_behavior::Mixed;
+use halopdf_theme::ControlSize;
 
 const RANGE: std::ops::RangeInclusive<f64> = 0.0..=100.0;
 const CAP: f64 = 80.0;

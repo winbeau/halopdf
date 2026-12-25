@@ -3,14 +3,14 @@
 //! own, so a face change that leaves the select's size alone asks for no discard pass, and one that changes it shows in
 //! its frame.
 
-use craft_behavior::Proposal;
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::pickers::Select;
-use craft_ui::primitives::TextRun;
-use craft_ui::testing::{Frames, kept_measurement_leaves, last_pass_text_layouts, trial};
 use egui::Rect;
+use halopdf_behavior::Proposal;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::TextRun;
+use halopdf_ui::testing::{Frames, kept_measurement_leaves, last_pass_text_layouts, trial};
 
 /// The blend modes of a brush's Mode select.
 const MODES: [&str; 29] = [

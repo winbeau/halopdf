@@ -1,6 +1,6 @@
 [package]
-name = "craft-ui-test-kit"
-description = "Test kits shared by the craft-ui crates' integration binaries."
+name = "halopdf-ui-test-kit"
+description = "Test kits shared by the halopdf-ui crates' integration binaries."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,10 +16,10 @@ test = false
 doctest = false
 
 [features]
-suite = ["craft-ui-contract/suite"]
+suite = ["halopdf-ui-contract/suite"]
 
 [dependencies]
-craft-ui-contract = { workspace = true, features = ["testing"] }
+halopdf-ui-contract = { workspace = true, features = ["testing"] }
 egui = { workspace = true }
-craft-behavior = { workspace = true }
-craft-host = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-host = { workspace = true }

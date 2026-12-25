@@ -12,9 +12,9 @@ use crate::primitives::{ContentPainterCx, IconSpec, PaintShape, StrokeWidth, Tex
 use crate::runtime::focus::FocusShape;
 use crate::runtime::requests::ColorRequest;
 use crate::style::{ComponentStyle, Flags, FocusLook, State, StateMix, StateSet, StyleColor, StyleCx, UiTokens, resolve_style};
-use craft_behavior::{IconId, Metrics, Mixed, Sense, Value};
-use craft_theme::{Hsb, Rgba, Srgba, Stateful, States};
 use egui::{Color32, ColorImage, CornerRadius, Mesh, Pos2, Rect, Response, Shape, Vec2, pos2};
+use halopdf_behavior::{IconId, Metrics, Mixed, Sense, Value};
+use halopdf_theme::{Hsb, Rgba, Srgba, Stateful, States};
 use std::sync::Arc;
 
 #[cfg(feature = "suite")]

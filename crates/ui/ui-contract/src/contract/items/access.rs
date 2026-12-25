@@ -6,8 +6,8 @@ use crate::contract::cx::Pointer as _;
 use crate::contract::{Collection, Cx};
 use crate::runtime::access::{self, Role};
 use crate::runtime::focus;
-use craft_behavior::ColumnKey;
 use egui::{Context, Id, Rect};
+use halopdf_behavior::ColumnKey;
 
 impl<C: Collection> ItemsHooks<'_, '_, C> {
     /// The access sub-node of each toggle cell of row `(at, key)`, named by its cell, else by its column's header, and carrying its state,
@@ -84,14 +84,14 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         layout: &C::ItemLayout,
         place: Placement,
     ) {
-        use craft_behavior::AccessAction;
+        use halopdf_behavior::AccessAction;
         let (_, built) = self.built(layout, place.rect, place.offset);
         let rows: Vec<(u64, usize)> = built
             .into_iter()
             .filter(|&at| !self.source.section_stop(at) || cx.part_if_declared(section_part(&self.source.key(at))).is_none())
             .map(|at| (key_hash(&self.source.key(at)), at))
             .collect();
-        let wanted = |request: &craft_behavior::AccessRequest| {
+        let wanted = |request: &halopdf_behavior::AccessRequest| {
             request.target.is_some_and(|part| {
                 (part.key == ITEM_NODE || part.key == SECTION) && part.index.is_some_and(|hash| rows.iter().any(|(held, _)| *held == hash))
             })
@@ -135,8 +135,8 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
 
     /// An AccessKit click on a toggle cell's sub-node flips that cell, as a click on it does.
     pub(super) fn toggle_by_access(&mut self, cx: &mut Cx<'_, C>, layout: &C::ItemLayout, place: Placement) {
-        let wanted = |request: &craft_behavior::AccessRequest| {
-            request.action == craft_behavior::AccessAction::Click && request.target.is_some_and(|part| part.key == TOGGLE_CELL)
+        let wanted = |request: &halopdf_behavior::AccessRequest| {
+            request.action == halopdf_behavior::AccessAction::Click && request.target.is_some_and(|part| part.key == TOGGLE_CELL)
         };
         while let Some(request) = cx.core.intents.take_access_where(wanted) {
             let Some(part) = request.target else { continue };

@@ -26,7 +26,7 @@ pub use text::{Elide, Shade, Text};
 pub use words::DisplayWords;
 
 use crate::contract::Common;
-use craft_behavior::Sense;
+use halopdf_behavior::Sense;
 
 /// The sense of a display leaf: hover when the instance has a tooltip or `label_is_tip` says its label is shown
 /// as one, nothing otherwise.

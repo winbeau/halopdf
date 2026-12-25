@@ -1,16 +1,16 @@
 //! The picker's body: the Compact layout, and the parts both layouts show (the area and strip, the hex field and the
 //! screen-pick button). The Full layout is in `full.rs`.
 
-use craft_theme::ColorModel;
-use craft_ui::contract::{Bind, Entry, Gap, LabelScheme, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::form::{Field, FieldGroup};
-use craft_ui::layout::RowAlign;
-use craft_ui::layout_components::Row;
-use craft_ui::pickers::Select;
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::runtime::focus::{self, FocusTarget};
-use craft_ui::text::{HexField, TextField};
 use egui::Ui;
+use halopdf_theme::ColorModel;
+use halopdf_ui::contract::{Bind, Entry, Gap, LabelScheme, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout::RowAlign;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::text::{HexField, TextField};
 
 use super::channel::{ChannelRow, ChannelRule, ChannelUnit, channel_name};
 use super::screen_pick::ScreenPickButton;

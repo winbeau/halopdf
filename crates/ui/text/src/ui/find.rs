@@ -10,7 +10,7 @@ pub(crate) mod dialog;
 pub use bar::{FindBar, FindBarState};
 pub use dialog::FindRequest;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the find bar and the Find and Replace dialog.
     #[non_exhaustive]
     pub struct FindLabels {

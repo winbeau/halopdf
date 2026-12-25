@@ -1,6 +1,6 @@
 //! Built-in words of the table family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the table's header menu.
     pub struct TableWords {
         /// The label over the checks that show and hide columns.
@@ -10,7 +10,7 @@ craft_ui::words! {
     }
 }
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the metadata table.
     pub struct MetadataWords {
         /// The name of the filter field.

@@ -1,15 +1,15 @@
 //! `runtime::access::bounds`: the rect automation clicks hides what the access tree hides.
 
-use craft_ui::contract::{Common, Component, Container, ContainerProps, Cx, Mount, Overlay, Props as _, Role, Show as _, ShowContainer as _};
-use craft_ui::runtime::access::bounds;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Rect, Response, Ui, Vec2};
+use halopdf_ui::contract::{Common, Component, Container, ContainerProps, Cx, Mount, Overlay, Props as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::access::bounds;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 
 /// A button-like leaf with a fixed size.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Apply {
     #[common]
     common: Common,
@@ -30,7 +30,7 @@ impl Component for Apply {
 }
 
 /// A modal layer with an empty body.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Modal {
     #[common]

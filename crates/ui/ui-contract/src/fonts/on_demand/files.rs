@@ -4,10 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use craft_font_catalog::{FontEnv, font_dirs, is_font_file};
-use craft_host::Wake;
-use craft_host::target::Os;
-use craft_i18n::Han;
+use halopdf_font_catalog::{FontEnv, font_dirs, is_font_file};
+use halopdf_host::Wake;
+use halopdf_host::target::Os;
+use halopdf_i18n::Han;
 
 use super::{MAX_FONT_BYTES, covering_face, is_cjk};
 
@@ -429,7 +429,7 @@ mod fontconfig {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Mutex, OnceLock, PoisonError};
 
-    use craft_host::Wake;
+    use halopdf_host::Wake;
 
     use super::{Cjk, MAX_FONT_BYTES, covering_face};
 

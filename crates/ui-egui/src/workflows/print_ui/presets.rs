@@ -1,7 +1,7 @@
 //! Presets of the Print dialog: the settings of a job kept under a name, across restarts. Copies, the printer and the
 //! pages to print are each job's own and no preset keeps them.
 
-use craft_ui::patterns::form_dialogs::DialogFields;
+use halopdf_ui::patterns::form_dialogs::DialogFields;
 
 use super::body;
 use super::draft::{CUSTOM_SCALE, Handling, PrintDraft};

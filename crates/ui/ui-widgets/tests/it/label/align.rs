@@ -2,17 +2,17 @@
 
 use super::group::Group;
 use super::kit::{Dial, Seen};
-use craft_ui::contract::{Props as _, ShowContainer as _, SideLabel};
-use craft_ui::testing::{Frames, trial};
 use egui::Rect;
+use halopdf_ui::contract::{Props as _, ShowContainer as _, SideLabel};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 
 /// A content-sized group is as wide as its rows at the widest label: a wide control under a short label, measured
 /// before the long label of a later row, stays inside the group.
 #[trial]
 fn a_content_sized_group_holds_a_wide_control_under_a_short_label() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::ContainerProps;
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::ContainerProps;
     let mut frames = Frames::new();
     let wide = RefCell::new(Seen::default());
     let mut value = 1.0;

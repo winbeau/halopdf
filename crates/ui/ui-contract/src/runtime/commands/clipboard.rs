@@ -3,8 +3,8 @@
 use crate::runtime::egui::clipboard;
 use crate::runtime::keys;
 use crate::runtime::pending::Pending;
-use craft_platform::clipboard::{ClipboardError, Flavor, HTML, MATHML, RTF, Written};
 use egui::{ColorImage, Context, Id};
+use halopdf_desktop::clipboard::{ClipboardError, Flavor, HTML, MATHML, RTF, Written};
 use std::sync::Arc;
 
 /// One clipboard item.

@@ -9,9 +9,9 @@ use crate::primitives::ContentPainterCx;
 use crate::runtime::commands::EditCommands;
 use crate::style::DataColor;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::{Axis, IconId};
-use craft_theme::ControlSize;
 use egui::{Color32, CornerRadius, Rect, Ui};
+use halopdf_behavior::{Axis, IconId};
+use halopdf_theme::ControlSize;
 
 /// A sample that paints a colour ramp from `from` to `to` across its slot, as a style or colour preset row previews
 /// its look.

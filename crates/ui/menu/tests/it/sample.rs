@@ -1,7 +1,7 @@
 //! A small app's menus and short constructors shared by the layout and native-menu trials.
 
-use craft_keymap::Mods;
-use craft_menu::{Chord, CommandRef, Document, Gate, ItemRole, Menu, MenuBar, MenuRole, Node, Row, from_items};
+use halopdf_keymap::Mods;
+use halopdf_menu::{Chord, CommandRef, Document, Gate, ItemRole, Menu, MenuBar, MenuRole, Node, Row, from_items};
 
 pub fn chord(s: &str) -> Chord {
     Chord::parse(s).unwrap()

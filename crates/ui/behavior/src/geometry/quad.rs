@@ -8,7 +8,7 @@
 //! rotates about the reference point. [`BoxRules`] picks Edit › Transform's mode, the legacy (or
 //! DesignCraft and VectorCraft) scaling rule and what the box's content refuses.
 
-use craft_keymap::Mods;
+use halopdf_keymap::Mods;
 use kurbo::{Affine, Point, Rect, Vec2};
 
 use super::lock::{Directions, lock_direction};

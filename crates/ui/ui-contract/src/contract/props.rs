@@ -4,9 +4,9 @@ use super::{IdSource, Internal, Meta, Sizing};
 use crate::runtime::commands::{CommandRef, CommandScope};
 use crate::runtime::env::Label;
 use crate::style::GlyphRole;
-use craft_behavior::DocKey;
-use craft_theme::{ControlSize, Variant};
 use egui::{AsIdSalt, Id, IdSalt};
+use halopdf_behavior::DocKey;
+use halopdf_theme::{ControlSize, Variant};
 
 /// What every component carries: the props the pipeline reads at step 1.
 #[derive(Clone, Debug, Default)]

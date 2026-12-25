@@ -5,9 +5,9 @@ use crate::runtime::egui::access::{self as adapter, NodeAction, NodeRole, NodeSp
 use crate::runtime::env::Label;
 use crate::runtime::inspect::{self, Finding};
 use crate::runtime::{keys, memory::sub};
-use craft_behavior::{PartRef, RoleRule, is_checkable, is_selectable, role_violations};
-use craft_theme::Flags;
 use egui::{Context, Id, Rect};
+use halopdf_behavior::{PartRef, RoleRule, is_checkable, is_selectable, role_violations};
+use halopdf_theme::Flags;
 
 /// What step 16 knows about a component's own node.
 pub(crate) struct Own<'a> {
@@ -87,7 +87,7 @@ pub struct FaceFacts<'a> {
     pub numeric: Option<&'a Numeric>,
     pub expanded: Option<bool>,
     pub value: Option<&'a str>,
-    pub color: Option<craft_theme::Srgba>,
+    pub color: Option<halopdf_theme::Srgba>,
 }
 
 /// The id of the sub-node of `part` below the component `id`.

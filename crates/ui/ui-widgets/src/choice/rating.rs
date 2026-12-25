@@ -10,11 +10,11 @@ use crate::contract::{
 use crate::primitives::IconSpec;
 use crate::runtime::focus::{ActivateKeys, KeyUse};
 use crate::style::{ComponentStyle, Flags, FocusLook, IconLook, Ink, StyleCx, SurfaceKind, SurfaceLook};
-use craft_behavior::nav::{NavShape, StepResult, ValueAxes, ValueSteps, step_value};
-use craft_behavior::{Flow, IconId, Metrics, PartKey, Roving, Sense};
-use craft_keymap::{Chord, Key};
-use craft_theme::{Rgba, Stateful, States, variant::Tone};
 use egui::{Rect, Vec2};
+use halopdf_behavior::nav::{NavShape, StepResult, ValueAxes, ValueSteps, step_value};
+use halopdf_behavior::{Flow, IconId, Metrics, PartKey, Roving, Sense};
+use halopdf_keymap::{Chord, Key};
+use halopdf_theme::{Rgba, Stateful, States, variant::Tone};
 
 const STAR: PartKey = PartKey::new("star");
 
@@ -74,7 +74,7 @@ impl<'a> Rating<'a> {
         shown.copied().unwrap_or(0).min(self.max)
     }
 
-    fn star(at: u8) -> craft_behavior::PartRef {
+    fn star(at: u8) -> halopdf_behavior::PartRef {
         STAR.at(u64::from(at))
     }
 

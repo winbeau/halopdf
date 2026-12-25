@@ -26,7 +26,7 @@
 //! on the row's baseline and rows grow to fit them by themselves; emoji and symbol faces stay
 //! centred.
 //!
-//! Apps keep their font files: their `build.rs` embeds craft-fonts' faces with `craft-fonts-build`
+//! Apps keep their font files: their `build.rs` embeds craft-fonts' faces with `halopdf-fonts-build`
 //! as [`EmbeddedFace`]s or, for a web build, copies them beside the wasm and lists them as
 //! [`ServedFace`]s, which the stack orders the same way and fetches when they are needed (see
 //! [`UiFonts::served_faces`]). [`UiFonts::stack`] returns a
@@ -38,9 +38,9 @@ mod install;
 
 use std::sync::Arc;
 
-use craft_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE, ServedFace};
-use craft_theme::InterfaceFont;
 use egui::{FontData, FontDefinitions, FontFamily, FontProvider};
+use halopdf_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE, ServedFace};
+use halopdf_theme::InterfaceFont;
 
 pub(super) use chain::{EM_SQUARE_SCRIPTS, covers, is_cjk};
 pub(crate) use install::{StackFacts, stack_facts};
@@ -228,7 +228,7 @@ impl<'a> UiFonts<'a> {
         self
     }
 
-    /// The craft-fonts faces a web build serves beside its wasm (see `craft-fonts-build`'s
+    /// The craft-fonts faces a web build serves beside its wasm (see `halopdf-fonts-build`'s
     /// `Embed::serve`); may be empty. They take the places embedded faces would, and with a
     /// [`Self::fetcher`] [`Stack::install`] fetches them: the UI language's faces at once
     /// ([`Stack::ui_downloads`]), others the first time text needs a character that their files

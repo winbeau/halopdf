@@ -8,8 +8,8 @@ use crate::runtime::env::{Env, Label};
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::CommonWords;
 use crate::sections::DialogRole;
-use craft_theme::variant::Tone;
 use egui::{Context, Response, Ui};
+use halopdf_theme::variant::Tone;
 use serde_json::{Value, json};
 
 /// What an alert reports: its response and how it closed in this pass.

@@ -1,17 +1,17 @@
 //! The view tools: what a gesture asks the app's view to become, and the checks every tool owes the canvas.
 
-use craft_behavior::CanvasView;
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::Vec2 as DocVec;
-use craft_behavior::kurbo::{Point, Rect, Size};
-use craft_ui::canvas::{
+use egui::{Event, Modifiers, Pos2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::Vec2 as DocVec;
+use halopdf_behavior::kurbo::{Point, Rect, Size};
+use halopdf_ui::canvas::{
     Canvas, CanvasTool, HandTool, LayerBounds, NavigationOptions, RotateViewTool, ToolHost, ViewCommands, ViewTarget, ZoomTool, tool_pass,
 };
-use craft_ui::contract::{Bind, ShowContainer as _};
-use craft_ui::runtime::access::Role;
-use craft_ui::runtime::commands::{self, FireSource};
-use craft_ui::testing::{Fixture, ToolFixture, pointer, trial};
-use egui::{Event, Modifiers, Pos2};
+use halopdf_ui::contract::{Bind, ShowContainer as _};
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::runtime::commands::{self, FireSource};
+use halopdf_ui::testing::{Fixture, ToolFixture, pointer, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

@@ -2,18 +2,18 @@
 
 use std::sync::Arc;
 
-use craft_behavior::{IconId, Metrics, PartKey, Proposal, Sense};
-use craft_theme::variant::{Emphasis, Tone as BadgeTone, Variant};
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::contract::{Bind, Common, Component, Cx, MeasureCx, PaintUi, PartsCx, Props as _, Remember as _, Role, WordSetCx as _, clicked};
-use craft_ui::controls::disclosure::DisclosureGlyph;
-use craft_ui::display::Badge;
-use craft_ui::primitives::{HAlign, IconSpec, PaintShape, StrokeWidth, SubmitKey, TextRun, Wrap};
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::focus::{self, FocusTarget};
-use craft_ui::style::{ComponentStyle, DataColor, Ink, StyleColor, StyleCx, TypeRole};
-use craft_ui::text::TextField;
 use egui::{Color32, CornerRadius, Pos2, Rect, Vec2, vec2};
+use halopdf_behavior::{IconId, Metrics, PartKey, Proposal, Sense};
+use halopdf_theme::variant::{Emphasis, Tone as BadgeTone, Variant};
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::{Bind, Common, Component, Cx, MeasureCx, PaintUi, PartsCx, Props as _, Remember as _, Role, WordSetCx as _, clicked};
+use halopdf_ui::controls::disclosure::DisclosureGlyph;
+use halopdf_ui::display::Badge;
+use halopdf_ui::primitives::{HAlign, IconSpec, PaintShape, StrokeWidth, SubmitKey, TextRun, Wrap};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::style::{ComponentStyle, DataColor, Ink, StyleColor, StyleCx, TypeRole};
+use halopdf_ui::text::TextField;
 
 use super::list::{CardEvent, RowOut};
 use super::{CommentsWords, EDIT_LINES, Line, REPLY_LINES, age_text, status_label};
@@ -179,7 +179,7 @@ pub(crate) enum CardActions {
 struct EditShown(Option<usize>);
 
 /// A card or a heading of the card collection.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 pub(crate) struct CommentRow<'r> {
     #[common]
     common: Common,
@@ -763,22 +763,22 @@ impl Component for CommentRow<'_> {
         if self.actions == CardActions::Buttons { Sense::HOVER | Sense::CLICK } else { Sense::HOVER }
     }
 
-    fn access(&self, access: &mut craft_ui::contract::Access, cx: &Cx<'_, Self>) {
+    fn access(&self, access: &mut halopdf_ui::contract::Access, cx: &Cx<'_, Self>) {
         if let Some(words) = &self.words {
             for &index in &self.mores {
-                access.node(MORE.at(index as u64), Role::BUTTON).name = craft_ui::contract::Name::Text(words.more.as_str().to_owned());
+                access.node(MORE.at(index as u64), Role::BUTTON).name = halopdf_ui::contract::Name::Text(words.more.as_str().to_owned());
             }
         }
         if let Some(heading) = &self.heading {
             let parts = if heading.count.is_empty() { vec![heading.title.clone()] } else { vec![heading.title.clone(), heading.count.clone()] };
-            access.name(craft_ui::contract::Name::Joined(parts));
+            access.name(halopdf_ui::contract::Name::Joined(parts));
             return;
         }
         let Some(thread) = self.thread else { return };
         let Some(first) = thread.messages.first() else { return };
         let named = |name: String, message: &CommentMessage| {
             let age = age_text(&cx.env, message.modified.unwrap_or(message.created), self.now);
-            craft_ui::contract::Name::Joined(if age.is_empty() { vec![name] } else { vec![name, age] })
+            halopdf_ui::contract::Name::Joined(if age.is_empty() { vec![name] } else { vec![name, age] })
         };
         access.name(named(cx.resolved.label.to_owned(), first));
         // Each reply is a node of its own inside the card, named as the card is by its comment.

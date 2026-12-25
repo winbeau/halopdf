@@ -15,8 +15,8 @@ use crate::runtime::env::Label;
 use crate::runtime::focus::FocusPolicy;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, StyleColor, StyleCx, SurfaceKind, UiTokens};
-use craft_behavior::{Metrics, Sense};
 use egui::{CornerRadius, Id, Response, Ui};
+use halopdf_behavior::{Metrics, Sense};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

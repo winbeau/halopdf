@@ -1,13 +1,13 @@
 //! Date values and the calendar maths: parsing at a precision, and moves across month and year edges.
 
-use craft_behavior::NavMove;
-use craft_i18n::{DateFormat, Weekday};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::pickers::{CalendarPopover, CalendarView, DatePrecision, PickedDate};
-use craft_ui::runtime::env::Env;
-use craft_ui::testing::Fixture;
 use egui::Ui;
+use halopdf_behavior::NavMove;
+use halopdf_i18n::{DateFormat, Weekday};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::pickers::{CalendarPopover, CalendarView, DatePrecision, PickedDate};
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::testing::Fixture;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -23,7 +23,7 @@ const LAST_JANUARY_DAY: u8 = 31;
 const WEEK: i32 = 7;
 
 /// A value reads as its year, month or day, past a trailing time, and a date that does not exist is none.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn picked_dates_parse_at_their_precision() {
     assert_eq!(PickedDate::parse("2026"), Some(PickedDate::year(YEAR)));
     assert_eq!(PickedDate::parse("2026-08"), Some(PickedDate::month(YEAR, 8)));
@@ -36,7 +36,7 @@ fn picked_dates_parse_at_their_precision() {
 
 /// A step past the month's first or last row goes on into the neighbouring month, a day or a week from the cell; paging
 /// keeps the place in the month at most the new month's last day.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn the_calendar_crosses_months_past_the_grids_ends_and_pages() {
     let dates = DateFormat::from_tag("en-US");
     let january = PickedDate::day(YEAR, JANUARY, 1);
@@ -79,7 +79,7 @@ fn follows(fixture: &mut Fixture, value: &Cell<Option<PickedDate>>, titles: &Ref
 }
 
 /// A value set from outside while the calendar is open moves its page; the arrows' month stays otherwise.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn the_calendar_popover_follows_a_value_set_while_it_is_open() {
     let value = Rc::new(Cell::new(Some(PickedDate::day(YEAR, AUGUST, 14))));
     let titles = Rc::new(RefCell::new(Vec::new()));
@@ -100,16 +100,16 @@ fn the_calendar_popover_follows_a_value_set_while_it_is_open() {
 }
 
 /// A date format keeps the weeks starting where the app puts them, whatever the locale says.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn a_date_format_starts_its_weeks_where_the_app_says() {
-    use craft_i18n::Weekday;
+    use halopdf_i18n::Weekday;
     let europe = DateFormat::from_tag("de-DE");
     assert_eq!(europe.first_weekday(), Weekday::Monday, "the locale's own week");
     let sunday = europe.with_first_weekday(Weekday::Sunday);
     assert_eq!(sunday.first_weekday(), Weekday::Sunday, "the app's week");
     let week = CalendarView::open(Some(PickedDate::day(YEAR, FEBRUARY, 1)), None, &[DatePrecision::Day], &sunday);
     assert_eq!(
-        craft_ui::pickers::month_grid(YEAR, FEBRUARY, sunday.first_weekday()).iter().position(Option::is_some),
+        halopdf_ui::pickers::month_grid(YEAR, FEBRUARY, sunday.first_weekday()).iter().position(Option::is_some),
         Some(0),
         "{week:?}: February 2026 starts a Sunday-first week"
     );
@@ -117,9 +117,9 @@ fn a_date_format_starts_its_weeks_where_the_app_says() {
 
 /// A calendar page starts its weeks on the day it is given: February 2026 begins on a Sunday, so its 1st is in the first
 /// column of a Sunday-first week and the last of a Monday-first one.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn a_calendar_page_starts_its_weeks_on_the_day_it_is_given() {
-    use craft_ui::pickers::Calendar;
+    use halopdf_ui::pickers::Calendar;
     let first_cell = |day: Weekday| {
         let view = CalendarView::open(
             Some(PickedDate::day(YEAR, FEBRUARY, 1)),
@@ -139,7 +139,7 @@ fn a_calendar_page_starts_its_weeks_on_the_day_it_is_given() {
 
 /// Today is centred under the page, Clear is offered only while the field holds a date, and the weekday heads are the
 /// two-letter names starting with Sunday's.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn today_is_centred_and_clear_waits_for_a_value() {
     let mut picked: Option<PickedDate> = None;
     let mut open = true;

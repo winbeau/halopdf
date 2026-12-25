@@ -1,21 +1,21 @@
 //! `SyncedViews`: two page views side by side that follow each other's zoom, layout, rotation, current page and
 //! scroll, as PdfCraft's Compare Files shows the old file left and the new one right. The half the user last pressed
 //! leads (the new file at first). The pair draws the leading half first; the other takes the leader's zoom, layout
-//! and scroll before it is drawn, in the same pass. The halves and the divider are craft-ui's [`SplitViews`] with
+//! and scroll before it is drawn, in the same pass. The halves and the divider are halopdf-ui's [`SplitViews`] with
 //! [`SplitLayout::TwoUpVertical`]: pane 0 is the left half, pane 1 the right half and main view.
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
 use super::view::{PageViewOutput, PageViewState};
-use craft_behavior::Proposal;
-use craft_ui::canvas::{SplitAt, SplitLayout, SplitViews};
-use craft_ui::contract::{Bind, EditResponse, Outcome, Pad, Show as _, ShowContainer as _};
-use craft_ui::display::{Elide, Shade, Text};
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{SurfaceKind, TypeRole};
 use egui::{Rect, Response, Ui, pos2};
+use halopdf_behavior::Proposal;
+use halopdf_ui::canvas::{SplitAt, SplitLayout, SplitViews};
+use halopdf_ui::contract::{Bind, EditResponse, Outcome, Pad, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Elide, Shade, Text};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{SurfaceKind, TypeRole};
 
 /// Which half leads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -76,7 +76,7 @@ impl Outcome for SyncedViewsOutput {
 ///     Some(out)
 /// });
 /// ```
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct SyncedViews<'a> {
     label: Label,
     state: &'a mut SyncedViewsState,

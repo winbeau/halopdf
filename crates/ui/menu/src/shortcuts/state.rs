@@ -3,9 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use craft_keymap::editor::{self, DOUBLE_PRESS, EditSession, Recorded, Recorder};
-use craft_keymap::profiles::{Builtins, ProfileError, Profiles, set_name};
-use craft_keymap::{
+use halopdf_keymap::editor::{self, DOUBLE_PRESS, EditSession, Recorded, Recorder};
+use halopdf_keymap::profiles::{Builtins, ProfileError, Profiles, set_name};
+use halopdf_keymap::{
     AssignError, Assigned, Binding, BindingError, Chord, CommandRef, Holder, Key, Keymap, MAX_BINDINGS, Overrides, ParseError, Policy, Scope, Trigger,
 };
 
@@ -1003,7 +1003,7 @@ impl DialogState {
         self.outcome = Some(Outcome::ExportAs { format, name, keymap: Box::new(env.keymap.clone()) });
     }
 
-    /// A craft-keymap JSON set the app read: a new set, loaded; without sets its overrides replace
+    /// A halopdf-keymap JSON set the app read: a new set, loaded; without sets its overrides replace
     /// the keymap's as one undo step.
     pub(crate) fn import_json(&mut self, env: &mut Env, text: &str) -> Result<String, ProfileError> {
         let result = match env.sets.as_mut() {

@@ -2,8 +2,8 @@
 
 use super::value::NumberValue;
 use super::{DEFAULT_STEP, ON_GRID};
-use craft_behavior::nav::{LARGE_STEPS, snap_to_step};
-use craft_behavior::{Codec, MoveMods, NotAValue, NumberCodec, ParseNote, decimals_for_step};
+use halopdf_behavior::nav::{LARGE_STEPS, snap_to_step};
+use halopdf_behavior::{Codec, MoveMods, NotAValue, NumberCodec, ParseNote, decimals_for_step};
 use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::ops::RangeInclusive;
@@ -220,7 +220,7 @@ impl<V: NumberValue> Codec for Ruled<V> {
         }
     }
 
-    fn caret_on_focus(&self, text: &str) -> craft_behavior::Caret {
+    fn caret_on_focus(&self, text: &str) -> halopdf_behavior::Caret {
         self.inner.caret_on_focus(text)
     }
 

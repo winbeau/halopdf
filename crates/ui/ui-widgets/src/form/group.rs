@@ -3,8 +3,8 @@
 use crate::contract::{Common, Component, Container, ContainerProps, Cx, Gap, LabelScheme, Props as _, Role, Sizing};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{Metrics, Sense};
 use egui::Response;
+use halopdf_behavior::{Metrics, Sense};
 
 /// The style of a field group: no look of its own.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]

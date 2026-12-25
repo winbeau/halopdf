@@ -1,11 +1,11 @@
 //! The label scope and the merge rule.
 
-use craft_ui::contract::{FieldLabel, Props as _, Show as _, ShowContainer as _};
-use craft_ui::testing::access::{AccessTree, NodeKey, begin_label_scope};
-use craft_ui::testing::memory::global;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::{Panel, Probe, Seen};
 use egui::{Id, Rect};
+use halopdf_ui::contract::{FieldLabel, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::testing::access::{AccessTree, NodeKey, begin_label_scope};
+use halopdf_ui::testing::memory::global;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::{Panel, Probe, Seen};
 use std::cell::RefCell;
 
 fn field_label() -> FieldLabel {

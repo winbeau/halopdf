@@ -9,8 +9,8 @@ use crate::runtime::env::Message;
 use crate::sections::Panel;
 use crate::style::SurfaceKind;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::{IconId, Mixed};
 use egui::Ui;
+use halopdf_behavior::{IconId, Mixed};
 
 #[story(TitleRow<'static>, covers = [], drive = Drive::Never)]
 fn title_row(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

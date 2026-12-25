@@ -8,7 +8,7 @@ pub(crate) mod stories;
 pub use note_popup::{NOTE_POPUP_LIMITS, NoteDrafts, NotePopup, NotePopupMessage, NoteReplyLook};
 pub use popover::{CommentComposer, ComposerClose, ComposerDraft};
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The thread popover's and composer's words, English by default.
     #[non_exhaustive]
     pub struct ThreadWords {

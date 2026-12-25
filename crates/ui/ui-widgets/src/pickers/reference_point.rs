@@ -11,8 +11,8 @@ use crate::primitives::{PaintShape, StrokeWidth};
 use crate::runtime::env::Label;
 use crate::runtime::focus::{ActivateKeys, KeyUse};
 use crate::style::{ComponentStyle, Flags, FocusLook, Stateful, States, StyleColor, StyleCx, SurfaceKind, SurfaceLook, UiTokens};
-use craft_behavior::{Anchor9, Metrics, NavShape, PartKey, PartRef, Roving, Sense};
 use egui::{Pos2, Rect, Vec2, vec2};
+use halopdf_behavior::{Anchor9, Metrics, NavShape, PartKey, PartRef, Roving, Sense};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

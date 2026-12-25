@@ -1,18 +1,18 @@
 //! The ruler tick rule (`Rulers::ticks`): labelled ticks stay at least `LABEL_STEP_MIN` apart at every zoom.
 
-use craft_behavior::geometry::{SnapOptions, SnapTargets};
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use craft_behavior::{CancelReason, CanvasView, RulerUnits, Ticks};
-use craft_ui::canvas::{
+use egui::{Color32, CornerRadius, Rect, Shape, Vec2};
+use halopdf_behavior::geometry::{SnapOptions, SnapTargets};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::{CancelReason, CanvasView, RulerUnits, Ticks};
+use halopdf_ui::canvas::{
     CanvasTool, INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, PageFrame, Pasteboard, Rulers, Snap, StepLadder, TickRule, ToolAction, ToolContext,
     ToolPath, ToolPointer,
 };
-use craft_ui::contract::Show as _;
-use craft_ui::primitives::TickRank;
-use craft_ui::primitives::{Draw, PaintShape};
-use craft_ui::style::StyleColor;
-use craft_ui::testing::{ToolFixture, trial};
-use egui::{Color32, CornerRadius, Rect, Shape, Vec2};
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::primitives::TickRank;
+use halopdf_ui::primitives::{Draw, PaintShape};
+use halopdf_ui::style::StyleColor;
+use halopdf_ui::testing::{ToolFixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -62,9 +62,9 @@ fn labelled_ticks_never_touch_at_any_zoom() {
 /// least step (five characters) and its gap to the tick stay inside that step, so neighbouring labels never touch.
 #[trial]
 fn a_five_character_vertical_label_fits_the_least_label_step() {
-    for mode in [craft_theme::Mode::Light, craft_theme::Mode::Dark] {
-        let tokens = craft_ui::testing::style::tokens(mode, craft_theme::Contrast::Standard);
-        let pitch = tokens.typography.get(craft_theme::TypeRole::Caption).size;
+    for mode in [halopdf_theme::Mode::Light, halopdf_theme::Mode::Dark] {
+        let tokens = halopdf_ui::testing::style::tokens(mode, halopdf_theme::Contrast::Standard);
+        let pitch = tokens.typography.get(halopdf_theme::TypeRole::Caption).size;
         assert!(5.0 * pitch + tokens.space.gap.tight < LABEL_STEP_MIN, "{mode:?}: five characters at pitch {pitch}");
     }
 }

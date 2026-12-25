@@ -1,12 +1,12 @@
 //! The style step and what the pipeline keeps of a component's inputs: app replacements, style-affecting app
 //! values, faces, the shown value and memory eviction.
 
-use craft_behavior::Mixed;
-use craft_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Props as _, Remember as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use egui::{Context, Response, Vec2};
+use halopdf_behavior::Mixed;
+use halopdf_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Props as _, Remember as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -65,7 +65,7 @@ fn showing_and_measuring_clone_the_bound_value_only_when_it_changed() {
     assert_eq!(CLONES.load(Ordering::SeqCst) - before, 1, "three shows of one value cloned it once");
     frames.frame(vec![], |ui| {
         let mut holder = Holder { common: Common::new(), value: Bind::bound(&mut value) }.id_salt("holder");
-        holder.measure_in(ui, craft_behavior::Proposal::Ideal);
+        holder.measure_in(ui, halopdf_behavior::Proposal::Ideal);
     });
     assert_eq!(CLONES.load(Ordering::SeqCst) - before, 1, "measuring an unchanged value clones nothing");
     value.0 = 2;

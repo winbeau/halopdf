@@ -119,7 +119,7 @@ pub use value_drag::{DragWarp, ValueDrag, wrap_value};
 pub use wheel::{GESTURE_GAP, Wheel, WheelEase, WheelFocus, WheelGesture, WheelNotch, WheelPhase, WheelRoom, WheelSource, WheelTaker, WheelUnit};
 
 #[cfg(test)]
-extern crate self as craft_behavior;
+extern crate self as halopdf_behavior;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

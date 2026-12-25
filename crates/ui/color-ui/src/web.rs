@@ -9,6 +9,6 @@ pub fn web_safe(color: [f32; 3]) -> [f32; 3] {
 /// what a "not a web colour" warning offers.
 pub fn not_web_safe(color: [f32; 3]) -> Option<[f32; 3]> {
     let near = web_safe(color);
-    let hex = |c: [f32; 3]| craft_theme::Srgba::from_rgb_array(c).to_hex();
+    let hex = |c: [f32; 3]| halopdf_theme::Srgba::from_rgb_array(c).to_hex();
     (hex(near) != hex(color)).then_some(near)
 }

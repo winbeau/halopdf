@@ -4,16 +4,16 @@
 use super::{PageSource, PlacedPage};
 use crate::layout::PageSpacing;
 use crate::ui::access::{AccessDescriber, describe};
-use craft_behavior::{Input, Metrics, PixelSize, Sense};
-use craft_theme::ComponentSet;
-use craft_ui::canvas::DetailPlan;
-use craft_ui::canvas::PixelRect;
-use craft_ui::contract::{Access, Common, Component, Cx, DisabledLook, MeasureCx, NoValue, Outcome, PaintUi, Role};
-use craft_ui::primitives::textures::{
+use egui::{Context, Id, Rect, Response, Vec2, pos2};
+use halopdf_behavior::{Input, Metrics, PixelSize, Sense};
+use halopdf_theme::ComponentSet;
+use halopdf_ui::canvas::DetailPlan;
+use halopdf_ui::canvas::PixelRect;
+use halopdf_ui::contract::{Access, Common, Component, Cx, DisabledLook, MeasureCx, NoValue, Outcome, PaintUi, Role};
+use halopdf_ui::primitives::textures::{
     Priority, StateLook, TextureState, TextureStoreOptions, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side,
 };
-use craft_ui::style::{ComponentStyle, DataColor, StyleCx};
-use egui::{Context, Id, Rect, Response, Vec2, pos2};
+use halopdf_ui::style::{ComponentStyle, DataColor, StyleCx};
 
 /// The options of the page view's picture stores: textures up to the context's side, kept as pages are.
 pub(super) fn picture_options(ctx: &Context) -> ThumbnailOptions {
@@ -67,7 +67,7 @@ impl Outcome for PageMetricsOutput {
 }
 
 /// A leaf of no size that gives the page view its spacing from the resolved style, so the layout never reads tokens.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 pub(super) struct PageMetrics {
     #[common]
     common: Common,
@@ -159,7 +159,7 @@ pub struct PagePicturesStyle {
 /// (`PlacedPage::picture`, captioned while it renders or when it failed), and, for a page larger than the texture
 /// side, a second picture of the part in view. Paint only; the describer adds the text under the pages to the
 /// accessibility tree.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(canvas_control, content_painter)]
 pub(super) struct PagePictures<'a> {
     #[common]

@@ -1,8 +1,8 @@
 //! Stories of `FontPreviewBanner`.
 
-use craft_ui::contract::Show as _;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::FontPreviewBanner;
 use crate::panel::faces::Owner;

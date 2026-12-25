@@ -9,10 +9,10 @@ use crate::fonts::document::DocumentFaces;
 use crate::fonts::stack_facts;
 use crate::fonts::{FaceBytes, FaceState, FontRef};
 use crate::style::{Corners, DataColor, Ink, StyleColor, SurfaceKind, SurfaceStyle, TypeRole, UiTokens, ink_color, rule_look, surface_style};
-use craft_i18n::Direction;
-use craft_theme::Srgba;
 use egui::epaint::{CircleShape, RectShape};
 use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, TextureId, Vec2};
+use halopdf_i18n::Direction;
+use halopdf_theme::Srgba;
 use std::cell::RefCell;
 
 /// The "no colour" diagonal of a well stops this share of the well's height short of its edges.
@@ -235,7 +235,7 @@ impl DataMode {
         match self {
             _ if color == Color32::PLACEHOLDER => color,
             DataMode::Full => color,
-            DataMode::Dimmed => color.gamma_multiply(craft_theme::Opacity::DISABLED),
+            DataMode::Dimmed => color.gamma_multiply(halopdf_theme::Opacity::DISABLED),
             DataMode::Inactive => inactive,
         }
     }
@@ -282,7 +282,7 @@ impl<'a> Draw<'a> {
     /// A colour role of the scope's theme, for content that paints a state with no style of its own: a selected row in
     /// `draw.role(|c| c.state.selected)`, its text in `|c| c.text.on_selected`. It is the colour a style function
     /// gets from `cx.color(cx.tokens.color.…)` for the same role.
-    pub fn role(&self, pick: impl FnOnce(&craft_theme::ColorTokens) -> craft_theme::Rgba) -> StyleColor {
+    pub fn role(&self, pick: impl FnOnce(&halopdf_theme::ColorTokens) -> halopdf_theme::Rgba) -> StyleColor {
         StyleColor(crate::style::rgba_color(pick(&self.env.tokens.color)))
     }
 
@@ -358,7 +358,7 @@ impl<'a> Draw<'a> {
         let x = rect.left() + (rect.width() - layout.size().x).max(0.0) * share;
         // The runs' colours are data.
         if self.data == DataMode::Dimmed {
-            self.faded(craft_theme::Opacity::DISABLED, |draw| draw.galley(Pos2::new(x, rect.top()), &layout));
+            self.faded(halopdf_theme::Opacity::DISABLED, |draw| draw.galley(Pos2::new(x, rect.top()), &layout));
         } else {
             self.galley(Pos2::new(x, rect.top()), &layout);
         }
@@ -380,7 +380,7 @@ impl<'a> Draw<'a> {
         let layout = DocText::new(&runs).layout(ctx, self.env.tokens, Direction::Ltr);
         let at = Pos2::new(start.x, start.y - layout.first_baseline);
         if self.data == DataMode::Dimmed {
-            self.faded(craft_theme::Opacity::DISABLED, |draw| draw.galley(at, &layout));
+            self.faded(halopdf_theme::Opacity::DISABLED, |draw| draw.galley(at, &layout));
         } else {
             self.galley(at, &layout);
         }
@@ -520,9 +520,9 @@ impl<'a> Draw<'a> {
         &self,
         look: &crate::style::ScrollBarLook,
         track: Rect,
-        axis: craft_behavior::Axis,
+        axis: halopdf_behavior::Axis,
         rtl: bool,
-        span: &craft_behavior::ScrollSpan,
+        span: &halopdf_behavior::ScrollSpan,
         state: &crate::style::StateSet,
     ) {
         self.painter.extend(super::ScrollBar::shapes(look, track, axis, rtl, span, state));

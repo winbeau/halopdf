@@ -1,11 +1,11 @@
 //! Stories of `SwatchPalette`.
 
 use super::SwatchPalette;
-use craft_behavior::Mixed;
-use craft_theme::Srgba;
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_behavior::Mixed;
+use halopdf_theme::Srgba;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 /// The twelve colours of the palette story.
 const PALETTE: [(&str, Srgba); 12] = [

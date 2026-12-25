@@ -232,7 +232,7 @@ impl Watcher {
     /// the `gsettings` fallback has answered, and on targets without a desktop watcher.
     ///
     /// It comes over the same connection as the theme, and a change runs the same wake callback.
-    /// Only a GNOME-family window manager follows this setting; `craft_window::policy::LayoutWatch`
+    /// Only a GNOME-family window manager follows this setting; `halopdf_window::policy::LayoutWatch`
     /// decides when it applies. [`Watcher::wait_first`] does not wait for it.
     pub fn button_layout(&self) -> Option<String> {
         self.shared.layout.lock().unwrap_or_else(PoisonError::into_inner).clone()
@@ -242,7 +242,7 @@ impl Watcher {
     /// without a desktop watcher, and always off GNOME-like desktops (`XDG_CURRENT_DESKTOP` names
     /// GNOME), where the key holds the schema's default rather than the user's choice. Other
     /// desktops keep the name in their own files; read those with
-    /// `craft_window::Desktop::icon_theme`.
+    /// `halopdf_window::Desktop::icon_theme`.
     ///
     /// It comes over the same connection as the theme, a change runs the same wake callback, and
     /// [`Watcher::wait_first`] does not wait for it. A name that is empty or has no theme folder is
@@ -400,7 +400,7 @@ fn media_matches(query: &str) -> Option<bool> {
     (list.media() != "not all").then(|| list.matches())
 }
 
-/// Whether the session is GNOME, by the same rules as `kind_from_env` in craft-window's
+/// Whether the session is GNOME, by the same rules as `kind_from_env` in halopdf-window's
 /// `desktop.rs` (the crates don't depend on each other, so change both together): a compositor
 /// socket or a tiling entry means no; otherwise the first set of `XDG_CURRENT_DESKTOP`,
 /// `XDG_SESSION_DESKTOP`, `DESKTOP_SESSION` decides by containing "gnome"; with none set,

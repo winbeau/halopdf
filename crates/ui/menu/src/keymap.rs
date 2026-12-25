@@ -1,8 +1,8 @@
-//! Shortcuts and checked states from the app's craft-keymap [`Keymap`], and the per-frame
+//! Shortcuts and checked states from the app's halopdf-keymap [`Keymap`], and the per-frame
 //! enabled and checked update.
 
-use craft_keymap::CommandRef;
-use craft_ui::contract::Tracked;
+use halopdf_keymap::CommandRef;
+use halopdf_ui::contract::Tracked;
 
 use crate::model::{Builtin, Item, ItemKind, MenuBar};
 

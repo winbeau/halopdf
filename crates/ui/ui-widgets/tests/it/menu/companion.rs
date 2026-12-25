@@ -1,12 +1,12 @@
 //! A menu's companion bar: a layer above the menu in its press family.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{InBar, Role, Show as _, ShowContainer as _, Trigger};
-use craft_ui::display::Divider;
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::runtime::env::Env;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Key, Modifiers, Pos2, Ui, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{InBar, Role, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::display::Divider;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

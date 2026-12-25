@@ -15,10 +15,10 @@ use crate::menu::GroupItem;
 use crate::runtime::env::Label;
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, Corners, StyleCx, SurfaceKind};
-use craft_behavior::divider::{self as push, Segment};
-use craft_behavior::dock::{Column, DockEdge, Group};
-use craft_behavior::{Axis, DockSide, Flow, Metrics, PartKey, Sense, Value};
 use egui::{Context, Id, Pos2, Rect, Response, Ui};
+use halopdf_behavior::divider::{self as push, Segment};
+use halopdf_behavior::dock::{Column, DockEdge, Group};
+use halopdf_behavior::{Axis, DockSide, Flow, Metrics, PartKey, Sense, Value};
 use std::fmt::Debug;
 use std::hash::Hash;
 

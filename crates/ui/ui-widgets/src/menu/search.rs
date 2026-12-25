@@ -3,8 +3,8 @@
 
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
-use craft_i18n::Folder;
-use craft_i18n::matcher::Matcher;
+use halopdf_i18n::Folder;
+use halopdf_i18n::matcher::Matcher;
 
 /// The most matches the help search lists.
 pub const MAX_RESULTS: usize = 15;

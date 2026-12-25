@@ -1,19 +1,19 @@
 //! The suite's own rules: which states a type must show, and the runs a drag drive makes.
 
-use craft_behavior::Mixed;
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::testing::story::{Story, StoryData, StoryOutput};
-use craft_ui::testing::suite::{measure_pure_case, required_states, values_case};
-use craft_ui::testing::{Drive, Grip, Probe, Registration, Required, trial};
-use craft_ui::text::TextField;
-use craft_ui::value_drag::PointPicker;
 use egui::{Ui, vec2};
+use halopdf_behavior::Mixed;
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::testing::story::{Story, StoryData, StoryOutput};
+use halopdf_ui::testing::suite::{measure_pure_case, required_states, values_case};
+use halopdf_ui::testing::{Drive, Grip, Probe, Registration, Required, trial};
+use halopdf_ui::text::TextField;
+use halopdf_ui::value_drag::PointPicker;
 
 fn probe_of<T: 'static>() -> &'static Probe {
     let name = std::any::type_name::<T>();
-    static REGISTRY: std::sync::OnceLock<craft_ui::testing::Registry> = std::sync::OnceLock::new();
+    static REGISTRY: std::sync::OnceLock<halopdf_ui::testing::Registry> = std::sync::OnceLock::new();
     REGISTRY
-        .get_or_init(|| craft_ui::testing::Registry::of(&[crate::register, craft_ui::testing::register]))
+        .get_or_init(|| halopdf_ui::testing::Registry::of(&[crate::register, halopdf_ui::testing::register]))
         .registrations()
         .iter()
         .filter_map(Registration::probe)
@@ -40,12 +40,12 @@ fn a_drag_in_two_axes_also_runs_cancelled_by_escape() {
 
 fn counting_draws(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     *data.value("draws", 0u32) += 1;
-    craft_ui::buttons::Button::new("Count").show(ui).into()
+    halopdf_ui::buttons::Button::new("Count").show(ui).into()
 }
 
 #[trial]
 fn measure_pure_fails_a_story_that_counts_its_draws() {
-    let probe = probe_of::<craft_ui::buttons::Button<'static>>();
+    let probe = probe_of::<halopdf_ui::buttons::Button<'static>>();
     let failure = measure_pure_case(probe, &Story::new("draw-counter", counting_draws)).expect_err("counting draws is impure");
     assert!(failure.contains("draw-counter") && failure.contains("draws"), "{failure}");
 }

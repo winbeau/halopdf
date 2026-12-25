@@ -15,10 +15,10 @@ use crate::runtime::focus::{FocusPolicy, Initial};
 use crate::runtime::frame;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::overlay::{Align, Side};
-use craft_behavior::{Arrows, Metrics, MotionMode, NavShape, Roving, Sense, Value};
-use craft_keymap::{Chord, Key};
 use egui::{Response, Ui};
+use halopdf_behavior::overlay::{Align, Side};
+use halopdf_behavior::{Arrows, Metrics, MotionMode, NavShape, Roving, Sense, Value};
+use halopdf_keymap::{Chord, Key};
 
 /// The style of a menu: the surface comes from the container.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]

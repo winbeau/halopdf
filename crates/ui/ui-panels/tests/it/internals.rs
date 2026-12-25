@@ -1,8 +1,8 @@
 //! The submenu pointer triangle, checked without a frame.
 
-use craft_ui::testing::internals::pointer_heads_toward;
-use craft_ui::testing::trial;
 use egui::{Rect, pos2};
+use halopdf_ui::testing::internals::pointer_heads_toward;
+use halopdf_ui::testing::trial;
 
 #[trial]
 fn the_pointer_heads_for_the_submenu_inside_the_triangle_to_its_near_edge() {

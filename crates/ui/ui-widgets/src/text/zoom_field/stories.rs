@@ -4,9 +4,9 @@ use super::{ZoomField, ZoomScale};
 use crate::contract::{GlyphLabel, LabelKind, Props as _, ShowContainer as _, SideLabel, Sizing};
 use crate::form::Field;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, IconId};
 use egui::{Pos2, Rect, Ui};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, IconId};
 
 /// The document the field zooms, in document units.
 const DOCUMENT: Size = Size::new(2000.0, 1500.0);

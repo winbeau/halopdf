@@ -1,4 +1,4 @@
-craft-window
+halopdf-window
 ============
 
 Decide who draws the window frame — the desktop or the app — so every Craft app shows the same
@@ -46,8 +46,8 @@ When `<PREFIX>_TITLEBAR` is unset, `CRAFT_TITLEBAR` applies, so one variable cov
 ## Use
 
 ```rust,ignore
-use craft_window::Prefix;
-use craft_window::policy::{Backend, Frame, TitleBarPref, apply, decide_for};
+use halopdf_window::Prefix;
+use halopdf_window::policy::{Backend, Frame, TitleBarPref, apply, decide_for};
 
 // Once at startup, before the window is created:
 let pref = if settings.system_title_bar { TitleBarPref::System } else { TitleBarPref::Integrated };
@@ -60,17 +60,17 @@ if let Frame::Integrated(captions) = &decision.frame {
 }
 ```
 
-This crate decides *whether* and *where*; craft-ui's title bar draws the buttons, the drag area and the resize zones for the frame it chose.
+This crate decides *whether* and *where*; halopdf-ui's title bar draws the buttons, the drag area and the resize zones for the frame it chose.
 
 ### Live layout changes
 
 `policy::LayoutWatch` keeps the caption layout current without a restart:
 
 ```rust,ignore
-use craft_window::policy::{Frame, LayoutWatch};
+use halopdf_window::policy::{Frame, LayoutWatch};
 
 let mut layouts = LayoutWatch::new(&decision);
-// Each frame, with the app's one craft_platform::appearance::Watcher (it also supplies the theme):
+// Each frame, with the app's one halopdf_desktop::appearance::Watcher (it also supplies the theme):
 let mut changed = layouts.set_gnome(watcher.button_layout().as_deref());
 if window_gained_focus {
     changed |= layouts.on_focus();
@@ -82,13 +82,13 @@ if changed && let Frame::Integrated(captions) = &mut decision.frame {
 
 | Desktop | Live source |
 | --- | --- |
-| GNOME | `button-layout` from the settings portal, through `craft_platform::appearance` |
+| GNOME | `button-layout` from the settings portal, through `halopdf_desktop::appearance` |
 | KDE | `kwinrc`, re-read by `on_focus` |
 | Other Linux and BSD desktops | GTK's `settings.ini`, re-read by `on_focus` |
 | Windows, macOS, web | Fixed |
 
 A value with no usable button gives the desktop's default. The app passes the string from
-craft-platform, so this crate has no D-Bus dependency and the theme and layout share one
+halopdf-desktop, so this crate has no D-Bus dependency and the theme and layout share one
 connection.
 
 ## Older API
@@ -127,7 +127,7 @@ window bookkeeping. It has no egui dependency.
 
 ## Desktop and fit
 
-`craft_window::desktop` is a public module: `Backend` and the desktop detection read the environment
+`halopdf_window::desktop` is a public module: `Backend` and the desktop detection read the environment
 and, on Wayland, the compositor's registry. With the `ui` feature it adds `fits(outer, monitor)`:
 whether a window of outer size `outer` fits `monitor`, keeping `TASKBAR` clear at the monitor's
 bottom. egui does not expose the OS work area, so this is an estimate, not an OS query.
@@ -141,12 +141,12 @@ application's menu bar, `NativeBar::apply` keeps it in step (a changed `structur
 `windows` key rebuilds only the Windows menu, anything else updates in place), and the `Handler` set with
 `NativeBar::set_handler` receives each chosen item's `id`, the modifiers held and whether a key press chose it.
 `install_app_menu` installs a minimal app menu whose Quit reports to a handler. Off macOS (and without the
-feature) every call does nothing, so callers need no platform check. craft-menu lowers its menu model to
+feature) every call does nothing, so callers need no platform check. halopdf-menu lowers its menu model to
 this description.
 
 ## Window restore
 
-`craft_window::restore` (no egui).
+`halopdf_window::restore` (no egui).
 
 - `place(saved, monitors, home, &Defaults) -> Placement` is pure. First launch: the default size fitted
   to the home monitor, maximized when it does not fit. Saved sizes are points at interface zoom 1.
@@ -155,7 +155,7 @@ this description.
   are physical pixels (negative left of or above the primary). `Defaults::no_position` (Wayland)
   neither reads nor returns a position. Full screen returns only with `Defaults::restore_fullscreen`.
 - `Store::open(app_id)` keeps `window.json` beside `config.toml` (same folder rules as
-  `craft-settings`), `Store::in_memory()` keeps nothing. `get`, `set`, `save`.
+  `halopdf-settings`), `Store::in_memory()` keeps nothing. `get`, `set`, `save`.
   Format: `{ "schema_version": 1, "windows": { "main": Placement, "<key>": Placement } }`.
   Writes are atomic and private; a damaged file is moved aside as `window.broken-<ts>.json`; a newer
   `schema_version` is read-only; unknown keys are written back unchanged.

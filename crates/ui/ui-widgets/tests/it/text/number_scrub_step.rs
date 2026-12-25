@@ -1,11 +1,11 @@
 //! Numeric fields can keep fine discrete steps and a faster scrub.
 
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::form::Field;
-use craft_ui::testing::pointer::{moved, wheel_lines};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::NumberField;
 use egui::{Key, Modifiers, vec2};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::form::Field;
+use halopdf_ui::testing::pointer::{moved, wheel_lines};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::Cell;
 use std::rc::Rc;
 

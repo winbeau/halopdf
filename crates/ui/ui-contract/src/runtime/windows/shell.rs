@@ -5,10 +5,10 @@ use super::spec::chrome_of;
 use super::{Record, shared};
 use crate::runtime::egui::viewports;
 use crate::runtime::frame::PerViewport;
-#[cfg(feature = "testing")]
-use craft_host::target::{Caps, Runtime};
-use craft_host::target::{EdgeInsets, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind, WindowState};
 use egui::{Context, ViewportId};
+#[cfg(feature = "testing")]
+use halopdf_host::target::{Caps, Runtime};
+use halopdf_host::target::{EdgeInsets, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind, WindowState};
 use std::sync::Arc;
 
 pub(crate) fn base_shell(ctx: &Context) -> ShellInfo {
@@ -114,7 +114,7 @@ pub(super) fn refresh(ctx: &Context, viewport: ViewportId, facts: viewports::Fac
     let insets = lights_over_content
         .then(|| {
             let scale = scale_of(ctx, &facts)?;
-            lights.inset(scale, facts.fullscreen, craft_window::mac::os_default, craft_window::mac::measure)
+            lights.inset(scale, facts.fullscreen, halopdf_window::mac::os_default, halopdf_window::mac::measure)
         })
         .map(|inset| {
             let mut insets = EdgeInsets::all(0.0);

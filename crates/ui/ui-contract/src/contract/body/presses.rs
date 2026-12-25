@@ -7,7 +7,7 @@ use crate::contract::cx::CxCore;
 use crate::runtime::egui::areas;
 use crate::runtime::memory::sub;
 use crate::runtime::pointer;
-use craft_behavior::{PartRef, PressState};
+use halopdf_behavior::{PartRef, PressState};
 
 /// Whether the second press of a double click went down on the container's move band in this pass.
 #[derive(Clone, Default)]
@@ -55,13 +55,15 @@ impl BodyHooks<'_> {
         let ctx = core.ctx.clone();
         let surface = if sensed {
             let pass = pointer::pass_pointer(&ctx);
-            pass.frame.as_ref().and_then(|frame| frame.press).filter(|press| press.button == craft_behavior::PointerButton::Primary).filter(|press| {
-                let layer = core.response.layer_id;
-                let at = areas::layer_map(&ctx, layer).map_or(press.origin, |map| map.to_layer(press.origin));
-                areas::layer_at(&ctx, press.origin) == Some(layer)
-                    && core.rect.contains(at)
-                    && pointer::press_winner(&ctx, press.origin, pass.press_targets).is_none()
-            })
+            pass.frame.as_ref().and_then(|frame| frame.press).filter(|press| press.button == halopdf_behavior::PointerButton::Primary).filter(
+                |press| {
+                    let layer = core.response.layer_id;
+                    let at = areas::layer_map(&ctx, layer).map_or(press.origin, |map| map.to_layer(press.origin));
+                    areas::layer_at(&ctx, press.origin) == Some(layer)
+                        && core.rect.contains(at)
+                        && pointer::press_winner(&ctx, press.origin, pass.press_targets).is_none()
+                },
+            )
         } else {
             None
         };

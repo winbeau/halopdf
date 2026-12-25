@@ -7,9 +7,9 @@ use crate::contract::{MeasureCx, PaintUi, Props as _};
 use crate::primitives::{IconSpec, Span, TextRun};
 use crate::runtime::env::Label;
 use crate::style::{StyleColor, TypeRole};
-use craft_behavior::{ColumnKey, Flow, PartKey};
-use craft_theme::ControlSize;
 use egui::{Rect, Vec2, vec2};
+use halopdf_behavior::{ColumnKey, Flow, PartKey};
+use halopdf_theme::ControlSize;
 use smallvec::SmallVec;
 
 /// Something a field draws beside its text.

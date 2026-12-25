@@ -5,10 +5,10 @@ use crate::runtime::egui::areas::LayerKey;
 use crate::runtime::egui::{output, pass, viewports};
 use crate::runtime::frame::PerViewport;
 use crate::runtime::windows;
-use craft_behavior::cursor::pick_index;
-use craft_behavior::{Cursor, CursorIcon, CursorPriority, PaintedCursor};
-use craft_host::target::Os;
 use egui::{Context, Rect, ViewportId};
+use halopdf_behavior::cursor::pick_index;
+use halopdf_behavior::{Cursor, CursorIcon, CursorPriority, PaintedCursor};
+use halopdf_host::target::Os;
 use std::any::Any;
 use std::sync::Arc;
 
@@ -135,7 +135,7 @@ fn over_os_resize_area(ctx: &Context, viewport: ViewportId) -> bool {
     let Some(hover) = crate::runtime::pointer::pass_pointer(ctx).hover else { return false };
     let content = pass::content_rect(ctx);
     let at = hover - content.min;
-    craft_window::mac::in_resize_area([content.width(), content.height()], [at.x, at.y])
+    halopdf_window::mac::in_resize_area([content.width(), content.height()], [at.x, at.y])
 }
 
 /// The cursor the last pass of the running viewport settled on; `None` is the default arrow.

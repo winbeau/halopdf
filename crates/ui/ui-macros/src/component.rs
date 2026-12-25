@@ -186,7 +186,7 @@ pub(crate) fn declares_suite() -> bool {
 }
 
 /// The attributes on a registration block. The registration's types can exist only under the defining package's
-/// `suite` feature, which may be off while craft-ui's `testing` is on, so the block is gated on it (the cfg
+/// `suite` feature, which may be off while halopdf-ui's `testing` is on, so the block is gated on it (the cfg
 /// is evaluated in the defining crate) when the package's `manifest` declares that feature, and is not gated otherwise.
 pub(crate) fn declares_suite_in(manifest: &str) -> bool {
     let mut in_features = false;
@@ -678,8 +678,8 @@ mod registry_helper_tests {
     fn component_and_pattern_helpers_are_guarded_by_dependency_suite() {
         let ty: Type = syn::parse_quote!(Example);
         let declared = Declared { sample: Some(syn::parse_quote!(make_example)), ..Declared::default() };
-        let component = registrations(&quote!(craft_ui), std::slice::from_ref(&ty), &declared, Shape::Leaf).unwrap();
-        let pattern = pattern_registrations(&quote!(craft_ui), &[ty], "pattern", &quote!(probe));
+        let component = registrations(&quote!(halopdf_ui), std::slice::from_ref(&ty), &declared, Shape::Leaf).unwrap();
+        let pattern = pattern_registrations(&quote!(halopdf_ui), &[ty], "pattern", &quote!(probe));
         for tokens in [component.clone(), pattern] {
             let file: syn::File = syn::parse2(tokens).unwrap();
             let suite = file

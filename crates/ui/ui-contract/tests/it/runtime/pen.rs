@@ -1,12 +1,12 @@
 //! The pen feed: the tablet's readings pair with the pointer moves of the pass that carries them.
 
-use craft_behavior::{PointerEvent, PointerKind, PointerSample};
-use craft_ui::runtime::frame;
-use craft_ui::runtime::pen::PenSource;
-use craft_ui::runtime::pointer::with_pass_pointer;
-use craft_ui::testing::pointer::{self, moved};
-use craft_ui::testing::{Frames, install_spec, trial};
 use egui::{Event, Pos2, ViewportId};
+use halopdf_behavior::{PointerEvent, PointerKind, PointerSample};
+use halopdf_ui::runtime::frame;
+use halopdf_ui::runtime::pen::PenSource;
+use halopdf_ui::runtime::pointer::with_pass_pointer;
+use halopdf_ui::testing::pointer::{self, moved};
+use halopdf_ui::testing::{Frames, install_spec, trial};
 use std::cell::RefCell;
 
 /// The pressure each pointer move of the running pass carries.
@@ -37,7 +37,7 @@ fn two_moves() -> Vec<Event> {
 fn pen_readings_wait_for_the_pass_that_carries_the_moves() {
     let pen = PenSource::default();
     let mut frames = Frames::uninstalled();
-    craft_ui::install(&frames.ctx, install_spec().pen(pen.clone())).expect("the runtime installs once");
+    halopdf_ui::install(&frames.ctx, install_spec().pen(pen.clone())).expect("the runtime installs once");
     frames.idle(2, |_| {});
     let seen = RefCell::new(Vec::new());
     let mut record = |ui: &mut egui::Ui| seen.borrow_mut().push(move_pressures(ui.ctx()));
@@ -74,7 +74,7 @@ fn pass_pressure(ctx: &egui::Context) -> (Option<f32>, bool) {
 fn as_many_moves_as_readings_take_one_each_and_a_lifted_tap_keeps_its_contact_pressure() {
     let pen = PenSource::default();
     let mut frames = Frames::uninstalled();
-    craft_ui::install(&frames.ctx, install_spec().pen(pen.clone())).expect("the runtime installs once");
+    halopdf_ui::install(&frames.ctx, install_spec().pen(pen.clone())).expect("the runtime installs once");
     frames.idle(2, |_| {});
     let at = Pos2::new(10.0, 10.0);
     let seen = RefCell::new(Vec::new());

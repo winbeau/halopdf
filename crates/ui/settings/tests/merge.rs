@@ -2,8 +2,8 @@
 use super::common;
 
 use common::{Prefs, open_in, read_config, write_config};
-use craft_settings::document::{merge_changes, parse};
-use craft_settings::{MergeRule, Settings};
+use halopdf_settings::document::{merge_changes, parse};
+use halopdf_settings::{MergeRule, Settings};
 use serde::{Deserialize, Serialize};
 
 fn merged(base: &str, ours: &str, theirs: &str) -> String {

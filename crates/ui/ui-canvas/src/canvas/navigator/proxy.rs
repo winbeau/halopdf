@@ -2,10 +2,10 @@
 //! or a Cmd/Ctrl-drag asks for. Pure functions, for tests and for apps that draw a preview of their own (an
 //! artboards-only preview).
 
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::{Point, Rect as DocRect, Size, Vec2 as DocVec};
-use craft_behavior::{CanvasView, ZoomLadder};
 use egui::{Pos2, Rect, pos2, vec2};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Size, Vec2 as DocVec};
+use halopdf_behavior::{CanvasView, ZoomLadder};
 
 /// A zoom rectangle under this many document units on a side steps one rung in instead.
 const MIN_ZOOM_BOX: f64 = 2.0;

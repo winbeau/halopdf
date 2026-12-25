@@ -1,18 +1,18 @@
 //! `CropOverlay`: the frame's gestures, keys and look through real input.
 
-use craft_behavior::geometry::{
+use egui::{Event, Modifiers, Pos2, Vec2};
+use halopdf_behavior::geometry::{
     AspectHold, BoxPart, CropBox, CropGuide, GuideShow, SNAP_PX, SnapKind, SnapLine, SnapOptions, SnapTarget, SnapTargets, crop_view,
 };
-use craft_behavior::kurbo::{Point, Rect};
-use craft_behavior::{Axis, CancelReason, CanvasView, EditEvent};
-use craft_ui::canvas::{
+use halopdf_behavior::kurbo::{Point, Rect};
+use halopdf_behavior::{Axis, CancelReason, CanvasView, EditEvent};
+use halopdf_ui::canvas::{
     Canvas, CanvasTool, CropApply, CropOutside, CropOverlay, CropScope, Snap, ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer, tool_pass,
 };
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::primitives::Draw;
-use craft_ui::runtime::access::Role;
-use craft_ui::testing::{Fixture, Frames, focus, input, layout, pointer, trial};
-use egui::{Event, Modifiers, Pos2, Vec2};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::testing::{Fixture, Frames, focus, input, layout, pointer, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -122,14 +122,14 @@ struct Rig {
 
 #[trial]
 fn crop_body_shows_grab_and_grabbing_during_move() {
-    use craft_behavior::{Cursor, CursorIcon};
+    use halopdf_behavior::{Cursor, CursorIcon};
     let mut rig = Rig::upright();
     let at = rig.at(200.0, 150.0);
     rig.move_to(at);
-    assert_eq!(craft_ui::runtime::cursor::current(&rig.frames.ctx), Some(Cursor::System(CursorIcon::Grab)));
+    assert_eq!(halopdf_ui::runtime::cursor::current(&rig.frames.ctx), Some(Cursor::System(CursorIcon::Grab)));
     rig.press(at);
     rig.move_to(at + Vec2::new(30.0, 0.0));
-    assert_eq!(craft_ui::runtime::cursor::current(&rig.frames.ctx), Some(Cursor::System(CursorIcon::Grabbing)));
+    assert_eq!(halopdf_ui::runtime::cursor::current(&rig.frames.ctx), Some(Cursor::System(CursorIcon::Grabbing)));
     rig.release(at + Vec2::new(30.0, 0.0));
 }
 
@@ -922,9 +922,9 @@ fn a_shift_corner_follows_the_diagonal_and_snaps_along_it() {
     // far outside the reach and is ignored.
     let turned = CropBox::new(Rect::new(100.0, 60.0, 500.0, 310.0), -31.0);
     let corner = turned.corners()[2];
-    let by = craft_behavior::geometry::crop::turn(Point::new(-50.0, -25.0), Point::ZERO, -31.0);
+    let by = halopdf_behavior::geometry::crop::turn(Point::new(-50.0, -25.0), Point::ZERO, -31.0);
     let by = Vec2::new(by.x as f32, by.y as f32);
-    let at = corner - craft_behavior::kurbo::Vec2::new(100.0, 80.0);
+    let at = corner - halopdf_behavior::kurbo::Vec2::new(100.0, 80.0);
     let mut rig = Rig::new(turned, setup(None, None, None, at));
     drag(&mut rig, corner, by);
     let want = rig.crop();

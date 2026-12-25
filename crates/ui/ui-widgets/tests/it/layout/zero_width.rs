@@ -2,11 +2,11 @@
 //! their leasts in a room unbounded along x; a body there that scrolls vertically keeps that axis unbounded for what
 //! it holds, so a centred row inside it and the stack in that row never take a width from an infinite rect.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{RowAlign, Scroll, Show as _, ShowContainer as _};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{RowAlign, Scroll, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

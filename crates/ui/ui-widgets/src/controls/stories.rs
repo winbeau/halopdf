@@ -4,8 +4,8 @@ use super::disclosure::Disclosure;
 use crate::contract::{Bind, Props as _, Show as _, Validity};
 use crate::runtime::env::Message;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::Mixed;
 use egui::Ui;
+use halopdf_behavior::Mixed;
 
 #[story(Disclosure<'static>, covers = [Default])]
 fn disclosure(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {

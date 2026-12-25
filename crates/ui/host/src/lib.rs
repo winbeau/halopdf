@@ -10,7 +10,7 @@ pub mod target;
 
 use std::sync::Arc;
 
-use craft_i18n::{I18n, Lang};
+use halopdf_i18n::{I18n, Lang};
 
 pub use files::{FileError, FileFilter, Files, NoPickFiles, PickAnswer, PickId, PickKind, PickRequest, Picked, ScriptedFiles, WriteIntent};
 #[cfg(not(target_arch = "wasm32"))]
@@ -72,7 +72,7 @@ impl Host {
         self.i18n.as_deref()
     }
 
-    /// [`Host::i18n`] as the shared handle, for code that keeps the catalogs (craft-ui's `Words`).
+    /// [`Host::i18n`] as the shared handle, for code that keeps the catalogs (halopdf-ui's `Words`).
     pub fn i18n_shared(&self) -> Option<&Arc<I18n>> {
         self.i18n.as_ref()
     }
@@ -87,7 +87,7 @@ impl Host {
         &*self.commands
     }
 
-    /// The file service: pickers, reads and writes (`craft_dialogs::FileService` on native).
+    /// The file service: pickers, reads and writes (`halopdf_dialogs::FileService` on native).
     pub fn files(&self) -> &dyn Files {
         &*self.files
     }

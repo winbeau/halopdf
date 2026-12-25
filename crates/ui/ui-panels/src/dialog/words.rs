@@ -1,6 +1,6 @@
 //! Built-in words of the dialog family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the dialog family: the standard prompts, the unsaved-changes question and the recovery dialog.
     /// Cancel, OK and "Don't show again" are the common words. The unsaved-changes question asks Yes, No and Cancel
     /// on Windows and Linux and Save, Don't Save and Cancel on macOS.

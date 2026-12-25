@@ -10,12 +10,12 @@ use crate::primitives::{IconSpec, PaintShape, RuleKind};
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Corners, FocusLook, IconLook, RuleLook, RuleWidth, Stateful, StyleColor, StyleCx, SurfaceLook, TextLook};
-use craft_behavior::{Flow, HitLevel, HitPriority, Metrics, NavMove, PartKey, PressPhase, Sense, Value};
-use craft_theme::{
+use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{Flow, HitLevel, HitPriority, Metrics, NavMove, PartKey, PressPhase, Sense, Value};
+use halopdf_theme::{
     States, Variant,
     variant::{Emphasis, Tone},
 };
-use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2};
 
 const ARROW: PartKey = PartKey::new("arrow");
 
@@ -180,7 +180,7 @@ impl<T: Value + 'static> Component for SplitButton<'_, T> {
         let parts = cx.variant_look();
         let metrics = face::metrics_of(cx, &parts, key.arrangement);
         let mut surface = face::surface(cx, &parts);
-        let (fill, clear) = (parts.fill.off, cx.color(craft_theme::Rgba::TRANSPARENT));
+        let (fill, clear) = (parts.fill.off, cx.color(halopdf_theme::Rgba::TRANSPARENT));
         surface.fill = Stateful::new(fill.rest).off(States::new(fill.rest, fill.rest, fill.rest, fill.disabled));
         let divider = parts.edge.unwrap_or_else(|| Stateful::new(clear));
         let chevron = parts.muted;

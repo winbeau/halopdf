@@ -3,14 +3,14 @@
 //! The base of the craft UI library: runtime, style, fonts, primitives, the component contract, layout and the test
 //! kit (layers 2 to 4).
 //!
-//! The crates above it re-export these modules at their roots, so `crate::runtime::…` and `craft_ui::contract::…`
+//! The crates above it re-export these modules at their roots, so `crate::runtime::…` and `halopdf_ui::contract::…`
 //! name the same items in every crate of the library.
 #![warn(missing_docs)]
 
-// The derives' output names the crate as `craft_ui`, here as in every other crate.
-extern crate self as craft_ui;
+// The derives' output names the crate as `halopdf_ui`, here as in every other crate.
+extern crate self as halopdf_ui;
 
-pub use craft_ui_macros::{registry, words};
+pub use halopdf_ui_macros::{registry, words};
 
 pub mod contract;
 pub mod fonts;

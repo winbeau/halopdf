@@ -14,12 +14,12 @@ use crate::runtime::measure::Resolve;
 use crate::runtime::pass_state;
 use crate::runtime::reads::{self, BindKey};
 use crate::runtime::{focus, frame, keys, lazy, measure, overlay, replay, sampler};
-use craft_behavior::{EditCommand, KeyOwner, OwnerClass, pick_instance, resolve_flags};
-use craft_keymap::{
+use egui::{Context, Id, ViewportId};
+use halopdf_behavior::{EditCommand, KeyOwner, OwnerClass, pick_instance, resolve_flags};
+use halopdf_keymap::{
     Active, Chord, CommandDef, CommandKind, CommandRef, Hit, KeyInput, Keymap, Layout, Matcher, ModalRule, Overrides, Platform, Press, Scopes,
     Trigger, TypingRule,
 };
-use egui::{Context, Id, ViewportId};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -112,7 +112,7 @@ struct KeymapCache {
 
 /// A momentary command whose key is down: its release fires the command again.
 struct Held {
-    key: craft_keymap::Key,
+    key: halopdf_keymap::Key,
     command: CommandRef,
     target: Option<Id>,
 }
@@ -1161,7 +1161,7 @@ pub(crate) fn queued_for(ctx: &Context, instances: &[Id]) -> bool {
 }
 
 /// The bindings the window's keymap gives `command`; none before the first frame builds one.
-pub(crate) fn bindings(ctx: &Context, command: &CommandRef) -> Vec<craft_keymap::Binding> {
+pub(crate) fn bindings(ctx: &Context, command: &CommandRef) -> Vec<halopdf_keymap::Binding> {
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Keymap);
     with(ctx, |board| board.keymap.as_ref().map(|cache| cache.keymap.bindings(command)).unwrap_or_default())
 }
@@ -1645,7 +1645,7 @@ fn queue(ctx: &Context, fired: Fired) {
 /// An undo or redo a text part or editor had nothing to do for goes to the instance that declares the command or,
 /// with none, to the app command of the same id (11.3), when it is enabled there as its key would be: the gate and the
 /// modal rule hold, so an undo in a dialog's field never undoes the document under the dialog.
-pub(crate) fn fall_through(ctx: &Context, command: craft_behavior::EditCommand) {
+pub(crate) fn fall_through(ctx: &Context, command: halopdf_behavior::EditCommand) {
     let Some(command) = EditCommands::of(command) else { return };
     let command = CommandRef::from(command);
     // The focused component already declined the command: it answers for it no more.

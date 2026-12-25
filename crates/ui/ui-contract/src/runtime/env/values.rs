@@ -1,9 +1,9 @@
 //! The library values the env carries: scale, motion policy, arena id and the component set.
 
 use super::EnvValue;
-use craft_behavior::{ColumnKey, MotionMode};
-use craft_theme::MotionTokens;
 use egui::Id;
+use halopdf_behavior::{ColumnKey, MotionMode};
+use halopdf_theme::MotionTokens;
 use std::hash::Hash;
 
 /// The interface scale: pixels per point.
@@ -144,11 +144,11 @@ impl EnvValue for InBar {
 /// (`Overrides::values`); every window, layer and popup opened inside takes the scope's. A component with variants
 /// reads it in `style` (`StyleCx::set`) and maps it to one of them. It is in the style key, so a change restyles as a
 /// theme or density change does.
-impl EnvValue for craft_theme::ComponentSet {
+impl EnvValue for halopdf_theme::ComponentSet {
     const AFFECTS_STYLE: bool = true;
 
     fn root() -> Self {
-        craft_theme::ComponentSet::default()
+        halopdf_theme::ComponentSet::default()
     }
 
     fn style_hash(&self) -> Option<u64> {
@@ -159,7 +159,7 @@ impl EnvValue for craft_theme::ComponentSet {
     }
 }
 
-impl super::StyleValue for craft_theme::ComponentSet {}
+impl super::StyleValue for halopdf_theme::ComponentSet {}
 
 /// Where a shell pane sits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

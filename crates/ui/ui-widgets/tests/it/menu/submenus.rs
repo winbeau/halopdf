@@ -1,10 +1,10 @@
 //! Submenus: a row opens its submenu as soon as the pointer is on it, in one pass that runs nothing outside the menu,
 //! and an open submenu stays open while the pointer heads for it across other rows.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{MemoProps, MemoView, Show as _, ShowContainer as _, Trigger};
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::testing::{Fixture, MemoRun, last_frame_memo_runs, pointer, trial};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{MemoProps, MemoView, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::testing::{Fixture, MemoRun, last_frame_memo_runs, pointer, trial};
 use std::time::Duration;
 
 /// A menu with two submenu rows, Recent and Templates, the first with a submenu taller than the rows below it.

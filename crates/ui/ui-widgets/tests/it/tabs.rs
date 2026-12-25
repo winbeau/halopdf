@@ -1,14 +1,14 @@
 //! The tab strip's keys, drags and drops, and a tab's close button, which the tab declares as a part while it is a
 //! member of the strip's run.
 
-use craft_behavior::{SelectionChange, keyed};
-use craft_ui::contract::{CollectionEvent, Role, ShowCollection as _};
-use craft_ui::runtime::egui::access::AccessTree;
-use craft_ui::tabs::{DocumentTabLook, Tab, TabKind, TabRole, TabStrip};
-use craft_ui::testing::focus::AccessActionKind;
-use craft_ui::testing::pointer::{moved, press, release, secondary};
-use craft_ui::testing::{Fixture, Frames, trial};
 use egui::{Key, Modifiers, Pos2, Rect, Ui};
+use halopdf_behavior::{SelectionChange, keyed};
+use halopdf_ui::contract::{CollectionEvent, Role, ShowCollection as _};
+use halopdf_ui::runtime::egui::access::AccessTree;
+use halopdf_ui::tabs::{DocumentTabLook, Tab, TabKind, TabRole, TabStrip};
+use halopdf_ui::testing::focus::AccessActionKind;
+use halopdf_ui::testing::pointer::{moved, press, release, secondary};
+use halopdf_ui::testing::{Fixture, Frames, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ const TITLES: [&str; 3] = ["One", "Two", "Three"];
 
 #[trial]
 fn overflowing_document_tabs_remain_readable_and_list_every_document() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let mut reference = Fixture::new(|ui| {
         let tabs = [DocumentTab::new(0, "Document num")];
         let _ = DocumentTabs::new("Reference", &tabs).selected(0).show(ui);
@@ -53,7 +53,7 @@ fn overflowing_document_tabs_remain_readable_and_list_every_document() {
 
 #[trial]
 fn document_tabs_leave_space_between_neighbours() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let mut fixture = Fixture::new(|ui| {
         let tabs = [DocumentTab::new(1, "One"), DocumentTab::new(2, "Two")];
         let _ = DocumentTabs::new("Documents", &tabs).selected(1).show(ui);
@@ -74,10 +74,10 @@ fn document_tabs_shrink_before_overflow() {
 
 #[trial]
 fn document_tabs_with_trailing_control_fill_their_parent_row() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::{Props as _, Show as _, ShowContainer as _, Sizing};
-    use craft_ui::layout_components::Row;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _, Sizing};
+    use halopdf_ui::layout_components::Row;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let mut fixture = Fixture::new(|ui| {
         let tabs: Vec<_> = (0..5).map(|i| DocumentTab::new(i, format!("Document number {i}, scanned.pdf"))).collect();
         Row::new().sizing(Sizing::FillWidth).show(ui, |ui, _| {
@@ -98,9 +98,9 @@ fn document_tabs_with_trailing_control_fill_their_parent_row() {
 
 #[trial]
 fn document_tabs_reserve_space_for_the_trailing_control() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::Show as _;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::Show as _;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let trailing_rect = Rc::new(Cell::new(Rect::NOTHING));
     let seen = trailing_rect.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -125,9 +125,9 @@ fn document_tabs_reserve_space_for_the_trailing_control() {
 /// it is still the strip's last item (the reserve trials above).
 #[trial]
 fn the_trailing_control_follows_the_last_tab_when_they_fit() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::Show as _;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::Show as _;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let mut fixture = Fixture::new(|ui| {
         let tabs: Vec<_> = (0..2).map(|i| DocumentTab::new(i, format!("Doc {i}.pdf")).closable(true)).collect();
         let _ = DocumentTabs::new("Documents", &tabs)
@@ -147,10 +147,10 @@ fn the_trailing_control_follows_the_last_tab_when_they_fit() {
 
 #[trial]
 fn nested_document_tabs_reserve_space_for_the_trailing_control() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::{Props as _, Show as _, ShowContainer as _, Sizing};
-    use craft_ui::layout_components::Row;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _, Sizing};
+    use halopdf_ui::layout_components::Row;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let mut fixture = Fixture::new(|ui| {
         let tabs: Vec<_> = (0..5).map(|i| DocumentTab::new(i, format!("Long document number {i}, scanned.pdf")).closable(true)).collect();
         Row::new().sizing(Sizing::FillWidth).show(ui, |ui, _| {
@@ -229,7 +229,7 @@ fn the_close_button_and_its_node_close_a_tab() {
 /// Scrolling the strip exposes hidden tabs while its selection and the collection's source order stay put.
 #[trial]
 fn vertical_and_horizontal_wheels_browse_overflow_without_selecting_a_document() {
-    use craft_ui::testing::pointer;
+    use halopdf_ui::testing::pointer;
     let visible = Rc::new(RefCell::new(Vec::new()));
     let seen = visible.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -263,7 +263,7 @@ fn vertical_and_horizontal_wheels_browse_overflow_without_selecting_a_document()
 /// With just one slot, the active last tab is the initial visible anchor and browsing can reach index zero.
 #[trial]
 fn a_backward_wheel_from_the_only_visible_last_tab_reaches_the_first() {
-    use craft_ui::testing::pointer;
+    use halopdf_ui::testing::pointer;
     let visible = Rc::new(RefCell::new(Vec::new()));
     let seen = visible.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -317,7 +317,7 @@ fn wheel_rig(wheel_selects: bool) -> (Fixture, Rc<Cell<usize>>) {
 /// it the wheel shows no other tab.
 #[trial]
 fn the_wheel_steps_the_shown_tab_only_where_the_strip_asks_for_it() {
-    use craft_ui::testing::pointer;
+    use halopdf_ui::testing::pointer;
     for wheel_selects in [true, false] {
         let (mut fixture, shown) = wheel_rig(wheel_selects);
         let over = fixture.by_label("Two").expect("the tab's node").center();
@@ -335,7 +335,7 @@ fn the_wheel_steps_the_shown_tab_only_where_the_strip_asks_for_it() {
 /// activates it and asks for none.
 #[trial]
 fn a_double_click_on_the_empty_strip_asks_for_a_new_document() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -359,8 +359,8 @@ fn a_double_click_on_the_empty_strip_asks_for_a_new_document() {
 /// A middle click on a document tab asks to close it, unless the tab cannot close; it does not show the tab.
 #[trial]
 fn a_middle_click_closes_a_closable_document_tab() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
-    use craft_ui::testing::pointer::middle;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
+    use halopdf_ui::testing::pointer::middle;
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -414,8 +414,8 @@ fn drop_files_at(frames: &mut Frames, at: Pos2, show: &mut impl FnMut(&mut Ui)) 
 }
 
 /// Where the last `FilesDropped` of `events` puts the files: before a tab, or last.
-fn files_before(events: &[craft_ui::tabs::DocumentTabsEvent<usize>]) -> Option<Option<usize>> {
-    use craft_ui::tabs::DocumentTabsEvent;
+fn files_before(events: &[halopdf_ui::tabs::DocumentTabsEvent<usize>]) -> Option<Option<usize>> {
+    use halopdf_ui::tabs::DocumentTabsEvent;
     events.iter().rev().find_map(|event| match event {
         DocumentTabsEvent::FilesDropped { before, .. } => Some(*before),
         _ => None,
@@ -427,7 +427,7 @@ fn files_before(events: &[craft_ui::tabs::DocumentTabsEvent<usize>]) -> Option<O
 /// `Fixture` cannot hover files from the OS, so these trials drive `Frames`.
 #[trial]
 fn a_drag_resting_over_a_tab_selects_it_unless_it_is_the_strips_own() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
     let seen = RefCell::new(Vec::new());
     let tabs = [DocumentTab::new(0_usize, "One"), DocumentTab::new(1, "Two"), DocumentTab::new(2, "Three")];
     let mut frames = Frames::new();
@@ -476,7 +476,7 @@ fn a_drag_resting_over_a_tab_selects_it_unless_it_is_the_strips_own() {
 /// the last tab go last; a reorder drag in the same strip still reorders.
 #[trial]
 fn files_dropped_between_tabs_land_before_the_tab_after_the_gap() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
     let seen = RefCell::new(Vec::new());
     let tabs = [DocumentTab::new(0_usize, "One"), DocumentTab::new(1, "Two"), DocumentTab::new(2, "Three")];
     let mut frames = Frames::new();
@@ -527,7 +527,7 @@ fn drag(frames: &mut Frames, from: Pos2, to: Pos2, show: &mut impl FnMut(&mut Ui
 /// reorders nothing, and a drag of another tab that leaves it where it is still reorders.
 #[trial]
 fn a_tab_that_does_not_move_keeps_its_place() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
     let seen = RefCell::new(Vec::new());
     let tabs =
         [DocumentTab::new(0_usize, "One"), DocumentTab::new(1, "Two").movable(false), DocumentTab::new(2, "Three"), DocumentTab::new(3, "Four")];
@@ -565,7 +565,7 @@ fn a_tab_that_does_not_move_keeps_its_place() {
 /// tab in place still reorders.
 #[trial]
 fn a_stacking_key_does_not_move_a_tab_past_a_fixed_one() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -630,9 +630,9 @@ fn tabs_with_the_same_label_keep_their_own_selection_and_click() {
 /// none over the empty room.
 #[trial]
 fn the_strip_reports_the_tab_under_the_pointer_while_another_root_holds_the_press() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::Show as _;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::Show as _;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let seen = Rc::new(RefCell::new(None));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -645,12 +645,12 @@ fn the_strip_reports_the_tab_under_the_pointer_while_another_root_holds_the_pres
     let second = fixture.by_label("Two").expect("the tab's node").rect;
     let canvas = fixture.by_label("Canvas").expect("the button's node").center();
     let empty = egui::Pos2::new(second.right() + 60.0, second.center().y);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(canvas)]);
-    fixture.frame(vec![craft_ui::testing::pointer::press(canvas)]);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(second.center())]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(canvas)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::press(canvas)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(second.center())]);
     fixture.frame(vec![]);
     assert_eq!(*seen.borrow(), Some(1), "the second tab is under the pointer");
-    fixture.frame(vec![craft_ui::testing::pointer::moved(empty)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(empty)]);
     fixture.frame(vec![]);
     assert_eq!(*seen.borrow(), None, "the empty room has no tab");
 }
@@ -690,7 +690,7 @@ fn a_secondary_click_on_a_document_tab_asks_for_its_menu_without_showing_it() {
 /// tab is as wide as an unmodified one plus the dot's room.
 #[trial]
 fn a_modified_document_tab_shows_a_dot_and_no_asterisk() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let look = DocumentTabLook::Shrinking;
     let tab = |modified: bool| {
         let mut fixture = Fixture::new(move |ui| {
@@ -712,7 +712,7 @@ fn a_modified_document_tab_shows_a_dot_and_no_asterisk() {
 /// touching, and a `*` after a modified tab's name with no dot.
 #[trial]
 fn document_tabs_keep_whole_touching_titles_and_an_asterisk_by_default() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs, FitMode};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs, FitMode};
     assert_eq!(TabKind::Document.fit_mode(), FitMode::Whole);
     assert_eq!(TabKind::Document.fit_mode_in(DocumentTabLook::default()), FitMode::Whole);
     let mut fixture = Fixture::new(|ui| {
@@ -731,7 +731,7 @@ fn document_tabs_keep_whole_touching_titles_and_an_asterisk_by_default() {
 /// name is painted once.
 #[trial]
 fn a_dragged_document_tab_shows_no_badge() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let tabs = [DocumentTab::new(0_usize, "Quarterly"), DocumentTab::new(1, "Other")];
     let mut frames = Frames::new();
     let mut show = |ui: &mut Ui| {
@@ -755,7 +755,7 @@ fn a_dragged_document_tab_shows_no_badge() {
 /// strip: the tab stays near 22 characters wide and the next tab keeps its room.
 #[trial]
 fn a_very_long_document_name_is_cut_to_a_compact_tab() {
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let long = "a-very-long-synthetic-document-file-name-for-truncation-test-1234567890.pdf";
     let tabs = [DocumentTab::new(0_usize, long), DocumentTab::new(1, "Short")];
     let mut fixture = Fixture::new(move |ui| {
@@ -831,7 +831,7 @@ fn a_tab_strip_takes_its_measured_extents_in_its_first_frame() {
     };
     fixture.idle(1);
     assert_eq!(fixture.passes(), 1, "the first frame runs once");
-    let measures = craft_ui::testing::row_measures(fixture.ctx());
+    let measures = halopdf_ui::testing::row_measures(fixture.ctx());
     assert!(measures.len() == PANELS.len() && measures.iter().all(|(_, count)| *count <= 2), "each tab is measured at most twice: {measures:?}");
     let first = rects(&fixture);
     fixture.idle(3);
@@ -888,7 +888,7 @@ fn underline(shapes: &[egui::Shape], row: Rect) -> Option<(f32, f32)> {
 /// shows the tabs, one frame per change.
 #[trial]
 fn the_ribbon_underline_retargets_from_its_shown_position_mid_motion() {
-    use craft_ui::testing::pointer;
+    use halopdf_ui::testing::pointer;
     let shown = Rc::new(Cell::new(0_usize));
     let now = shown.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -959,10 +959,10 @@ impl EndView {
 }
 
 fn end_view(room: f32) -> EndView {
-    use craft_behavior::IconId;
-    use craft_ui::contract::Entry;
-    use craft_ui::runtime::commands::{CommandRef, EditCommands};
-    use craft_ui::tabs::StripEnd;
+    use halopdf_behavior::IconId;
+    use halopdf_ui::contract::Entry;
+    use halopdf_ui::runtime::commands::{CommandRef, EditCommands};
+    use halopdf_ui::tabs::StripEnd;
     let rows: [Entry<CommandRef>; 1] = [Entry::new(EditCommands::Paste.into(), "Show comments")];
     let items =
         [StripEnd::command("Share", IconId::new("link").into(), EditCommands::Copy), StripEnd::menu("Comments", IconId::new("list").into(), &rows)];
@@ -1038,10 +1038,10 @@ fn end_items_drop_their_labels_before_a_tab_overflows() {
 /// The width of the one end item, named "Comments", of a ribbon strip in a wide room: a menu item when `menu`, else a
 /// command item with the same label and icon.
 fn comments_width(menu: bool) -> f32 {
-    use craft_behavior::IconId;
-    use craft_ui::contract::Entry;
-    use craft_ui::runtime::commands::{CommandRef, EditCommands};
-    use craft_ui::tabs::StripEnd;
+    use halopdf_behavior::IconId;
+    use halopdf_ui::contract::Entry;
+    use halopdf_ui::runtime::commands::{CommandRef, EditCommands};
+    use halopdf_ui::tabs::StripEnd;
     let rows: [Entry<CommandRef>; 1] = [Entry::new(EditCommands::Paste.into(), "Show comments")];
     let item = if menu {
         StripEnd::menu("Comments", IconId::new("list").into(), &rows)

@@ -160,7 +160,7 @@ pub(crate) fn write_selection(ctx: &Context, id: Id, anchor: (Id, usize), focus:
 }
 
 /// The selection a `SetTextSelection` request carries.
-pub(crate) fn requested_selection(request: &craft_behavior::AccessRequest) -> Option<(NodeEnd, NodeEnd)> {
+pub(crate) fn requested_selection(request: &halopdf_behavior::AccessRequest) -> Option<(NodeEnd, NodeEnd)> {
     if request.action != accesskit::Action::SetTextSelection {
         return None;
     }
@@ -170,7 +170,7 @@ pub(crate) fn requested_selection(request: &craft_behavior::AccessRequest) -> Op
 }
 
 /// The text a `SetValue` request carries.
-pub(crate) fn requested_value(request: &craft_behavior::AccessRequest) -> Option<String> {
+pub(crate) fn requested_value(request: &halopdf_behavior::AccessRequest) -> Option<String> {
     if request.action != accesskit::Action::SetValue {
         return None;
     }
@@ -181,6 +181,6 @@ pub(crate) fn requested_value(request: &craft_behavior::AccessRequest) -> Option
 }
 
 /// Whether `request` is one the text adapter serves.
-pub(crate) fn is_text_request(request: &craft_behavior::AccessRequest) -> bool {
+pub(crate) fn is_text_request(request: &halopdf_behavior::AccessRequest) -> bool {
     requested_selection(request).is_some() || requested_value(request).is_some()
 }

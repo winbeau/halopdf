@@ -2,8 +2,8 @@
 
 use crate::runtime::egui::fixture;
 use crate::runtime::wheel;
-use craft_behavior::WheelTaker;
 use egui::{Context, Id, Vec2};
+use halopdf_behavior::WheelTaker;
 
 /// Registers `taker` for the next pass's split.
 pub fn register(ctx: &Context, taker: WheelTaker<Id>) {
@@ -16,7 +16,7 @@ pub fn take(ctx: &Context, id: Id) -> Option<Vec2> {
 }
 
 /// The whole share `id` takes this pass: scroll, zoom and the pointer a zoom is about.
-pub fn take_share(ctx: &Context, id: Id) -> Option<craft_behavior::Wheel> {
+pub fn take_share(ctx: &Context, id: Id) -> Option<halopdf_behavior::Wheel> {
     wheel::take(ctx, id)
 }
 

@@ -11,8 +11,8 @@ use crate::runtime::env::{Label, Message};
 use crate::runtime::focus::{self};
 use crate::runtime::{inspect, keys, pass_state};
 use crate::style::Flags;
-use craft_behavior::Sense;
 use egui::Id;
+use halopdf_behavior::Sense;
 
 /// What step 16 reads that the pass computed before: the part declarations, the sense and the container facts.
 pub(crate) struct ReportIn<'a> {
@@ -184,7 +184,7 @@ fn report_access(p: &dyn ErasedPass<'_>, facts: &TypeFacts, input: &ReportIn<'_>
         validity: validity.as_deref(),
         hint,
         shortcut,
-        display: facts.input == craft_behavior::Input::Display,
+        display: facts.input == halopdf_behavior::Input::Display,
         flags,
         enabled: resolved.enabled,
         read_only: resolved.read_only,

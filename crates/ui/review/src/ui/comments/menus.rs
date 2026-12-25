@@ -1,13 +1,13 @@
 //! The Sort by, Filter, Pages, More and card menus.
 
-use craft_behavior::{IconId, Value};
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::contract::{Entry, Props as _, Show as _, ShowContainer as _, Trigger};
-use craft_ui::display::Divider;
-use craft_ui::menu::{Menu, MenuItem, entry_rows};
-use craft_ui::primitives::IconSpec;
-use craft_ui::runtime::env::{Env, Label};
 use egui::{Response, Ui};
+use halopdf_behavior::{IconId, Value};
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::{Entry, Props as _, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::display::Divider;
+use halopdf_ui::menu::{Menu, MenuItem, entry_rows};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::{Env, Label};
 
 use super::{CardMenu, CommentsPanelState, CommentsWords, FilterRow, color_name, kind_name, status_label, toggle};
 use crate::annotate::AnnotationKind;
@@ -64,7 +64,7 @@ fn fold_pages(threads: &[CommentThread], state: &mut CommentsPanelState, collaps
 pub(super) fn sort_menu(ui: &mut Ui, words: &CommentsWords, state: &mut CommentsPanelState) {
     let current = sorts(words).into_iter().find(|(sort, _)| *sort == state.sort).map_or("", |(_, label)| label.as_str());
     let name = words.sort_by.fill(&[("sort", current)]);
-    let button = Button::new(name.clone()).trailing_icon(craft_ui::controls::disclosure::DisclosureGlyph::menu_button()).show(ui);
+    let button = Button::new(name.clone()).trailing_icon(halopdf_ui::controls::disclosure::DisclosureGlyph::menu_button()).show(ui);
     let mut chosen = None;
     let active = state.sort;
     Menu::new(name).opened_by(&button, Trigger::Click).show(ui, |ui, _| {

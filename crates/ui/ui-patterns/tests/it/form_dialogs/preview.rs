@@ -1,11 +1,11 @@
 //! The preview's zoom row and the picture point a click reports.
 
-use craft_behavior::CanvasTransform;
-use craft_ui::contract::Show as _;
-use craft_ui::patterns::form_dialogs::{PreviewPane, PreviewView, PreviewZoom};
-use craft_ui::testing::{Fixture, trial};
 use egui::load::SizedTexture;
 use egui::{Key, Modifiers, Pos2, TextureId, Vec2, pos2, vec2};
+use halopdf_behavior::CanvasTransform;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::patterns::form_dialogs::{PreviewPane, PreviewView, PreviewZoom};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

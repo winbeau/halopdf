@@ -1,12 +1,12 @@
 //! The pass's elapsed time: a frame's later passes share its pass clock, so time-driven work steps once a frame
 //! however many passes the frame runs.
 
-use craft_ui::contract::{ContainerProps, Props as _, Scroll, Show as _, ShowContainer as _};
-use craft_ui::runtime::frame::{discard_pass, running};
-use craft_ui::testing::layout::{Block, in_region};
-use craft_ui::testing::{Frames, pointer, trial};
-use craft_ui_test_kit::body::Slab;
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_ui::contract::{ContainerProps, Props as _, Scroll, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::frame::{discard_pass, running};
+use halopdf_ui::testing::layout::{Block, in_region};
+use halopdf_ui::testing::{Frames, pointer, trial};
+use halopdf_ui_test_kit::body::Slab;
 use std::cell::{Cell, RefCell};
 
 const VIEW: Vec2 = Vec2::new(300.0, 200.0);

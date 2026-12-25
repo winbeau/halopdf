@@ -1,8 +1,8 @@
 //! `PenSource`: the tablet's readings, which the runtime's one pointer feed pairs with each pointer move.
 
 use crate::runtime::pass_state;
-use craft_behavior::PointerSample;
 use egui::Context;
+use halopdf_behavior::PointerSample;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// The most readings kept between two passes: a stalled app drops the oldest rather than grow without bound.

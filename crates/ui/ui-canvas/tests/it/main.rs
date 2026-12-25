@@ -1,7 +1,7 @@
-//! The integration binary of craft-ui-canvas: every test is a registered trial.
+//! The integration binary of halopdf-ui-canvas: every test is a registered trial.
 
-// The test files name the library as `craft_ui`, as the crates that use it do.
-extern crate craft_ui_canvas as craft_ui;
+// The test files name the library as `halopdf_ui`, as the crates that use it do.
+extern crate halopdf_ui_canvas as halopdf_ui;
 
 pub(crate) mod canvas;
 pub(crate) mod canvas_controls;
@@ -9,12 +9,12 @@ pub(crate) mod contract;
 // full-window parts
 // end of full-window parts
 
-craft_ui::registry!();
+halopdf_ui::registry!();
 
 fn main() {
-    craft_ui::testing::run(
+    halopdf_ui::testing::run(
         module_path!(),
         env!("CARGO_PKG_NAME"),
-        &craft_ui::testing::Registry::of(&[register, craft_ui::testing::register, craft_ui_test_kit::testing::register]),
+        &halopdf_ui::testing::Registry::of(&[register, halopdf_ui::testing::register, halopdf_ui_test_kit::testing::register]),
     );
 }

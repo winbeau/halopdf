@@ -2,8 +2,8 @@
 
 use crate::fonts::{SEMIBOLD, StackFacts};
 use crate::primitives::IconSet;
-use craft_theme::{AppId, AppSizes, Appearance, Contrast, IconPackId, Size, ThemeDef, Tokens, TypeRole, resolve_sized};
 use egui::{CornerRadius, FontFamily, FontId};
+use halopdf_theme::{AppId, AppSizes, Appearance, Contrast, IconPackId, Size, ThemeDef, Tokens, TypeRole, resolve_sized};
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::Arc;
@@ -30,7 +30,7 @@ fn theme_icons(pack: Option<&IconPackId>) -> IconSet {
 /// One resolved token set with the theme's token-group values and a key of their content. Each theme scope
 /// (mode, contrast, theme, density, text size) resolves its own; equal sets share a key, so the caches keyed by
 /// it hold one entry per distinct set however often a set is rebuilt. The set remembers the contrast and density it
-/// was resolved under and the icon set its theme draws, and the key covers them. It derefs to the craft-theme tokens, which
+/// was resolved under and the icon set its theme draws, and the key covers them. It derefs to the halopdf-theme tokens, which
 /// only `style` reads.
 #[derive(Clone, Debug)]
 pub struct UiTokens {
@@ -103,11 +103,11 @@ impl UiTokens {
     /// strong span keeps its role's size.
     pub(crate) fn font_weighted(&self, facts: StackFacts, role: TypeRole, mono: bool, strong: bool) -> FontId {
         let style = if mono { self.typography.mono } else { self.typography.get(role) };
-        let slot = if strong && style.font == craft_theme::FontSlot::Ui { craft_theme::FontSlot::UiSemibold } else { style.font };
+        let slot = if strong && style.font == halopdf_theme::FontSlot::Ui { halopdf_theme::FontSlot::UiSemibold } else { style.font };
         let family = match slot {
-            craft_theme::FontSlot::Mono => FontFamily::Monospace,
-            craft_theme::FontSlot::Ui => FontFamily::Proportional,
-            craft_theme::FontSlot::UiSemibold => {
+            halopdf_theme::FontSlot::Mono => FontFamily::Monospace,
+            halopdf_theme::FontSlot::Ui => FontFamily::Proportional,
+            halopdf_theme::FontSlot::UiSemibold => {
                 if facts.semibold {
                     FontFamily::Name(SEMIBOLD.into())
                 } else {
@@ -122,7 +122,7 @@ impl UiTokens {
     /// the font stack of `facts`. `None` for mono runs and for the suite's faces, which keep their default.
     pub(crate) fn optical_size(&self, facts: StackFacts, role: TypeRole, mono: bool) -> Option<f32> {
         let style = if mono { self.typography.mono } else { self.typography.get(role) };
-        (style.font != craft_theme::FontSlot::Mono && facts.system_ui).then_some(style.size)
+        (style.font != halopdf_theme::FontSlot::Mono && facts.system_ui).then_some(style.size)
     }
 
     /// `px` as a corner radius, the same at every corner. A radius above 255 clamps; egui clamps a corner to half the shape.

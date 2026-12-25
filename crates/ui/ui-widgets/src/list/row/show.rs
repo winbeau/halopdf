@@ -20,11 +20,11 @@ use crate::primitives::{DocRun, DocText, RectSide, RuleKind, StrokeWidth, TextRu
 use crate::runtime::commands::FireSource;
 use crate::runtime::env::{Label, WordTemplate};
 use crate::style::{DataColor, Flags, IconLook, StyleColor, StyleCx, SurfaceLook, TextLook, UiTokens};
-use craft_behavior::{ColumnKey, Metrics, NavShape, PartKey, PartRef, PressPhase, Proposal, Roving, Sense};
-use craft_keymap::Mods;
-use craft_theme::variant::Tone;
-use craft_theme::{Rgba, Stateful, TypeRole, over};
 use egui::{CornerRadius, Pos2, Rect, Vec2};
+use halopdf_behavior::{ColumnKey, Metrics, NavShape, PartKey, PartRef, PressPhase, Proposal, Roving, Sense};
+use halopdf_keymap::Mods;
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{Rgba, Stateful, TypeRole, over};
 
 pub(super) const TOGGLE: PartKey = PartKey::new("toggle");
 pub(super) const TEXT_CELL: PartKey = PartKey::new("text-cell");
@@ -340,7 +340,7 @@ impl Component for ListRow<'_> {
                 .intents()
                 .take_access_where(|request| {
                     request.target == Some(disclosure)
-                        && matches!(request.action, craft_behavior::AccessAction::Expand | craft_behavior::AccessAction::Collapse)
+                        && matches!(request.action, halopdf_behavior::AccessAction::Expand | halopdf_behavior::AccessAction::Collapse)
                 })
                 .is_some();
             if by_access || cx.part_activated(DISCLOSURE).is_some() {

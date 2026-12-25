@@ -1,18 +1,18 @@
 # Craft Settings
 
-`craft-settings` stores an application's settings in `config.toml`: it picks the folder, loads
+`halopdf-settings` stores an application's settings in `config.toml`: it picks the folder, loads
 without ever failing, saves atomically while the application runs, keeps a backup, moves damaged
 files aside and runs schema migrations. Each application keeps its own settings type and
 defaults. The suite-wide policy (what belongs where) is in
 [docs/settings-storage.md](../../docs/settings-storage.md).
 
-Atomic writes come from [`craft-atomic`](../atomic/README.md).
+Atomic writes come from [`halopdf-atomic`](../atomic/README.md).
 
 ## Boundaries
 
 - Never crashes: every error comes back in a `LoadReport`, `TickResult` or `Result`; the crate
   denies `unwrap`, `expect`, `panic` and friends, and the workspace forbids `unsafe`.
-- No application code: it depends only on `craft-atomic`, `serde`, `toml_edit`, `web-time`,
+- No application code: it depends only on `halopdf-atomic`, `serde`, `toml_edit`, `web-time`,
   `log`, `dirs` (native) and `web-sys` (browser), and
   knows nothing about any app's settings, defaults, UI or file formats. Apps supply their type
   and their own parsers for older files.
@@ -21,7 +21,7 @@ Atomic writes come from [`craft-atomic`](../atomic/README.md).
 ## Defining settings
 
 ```rust
-use craft_settings::{DocumentMut, MigrateError, Settings};
+use halopdf_settings::{DocumentMut, MigrateError, Settings};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq)]
@@ -60,7 +60,7 @@ Rules for the type:
 ## Using the store
 
 ```rust,ignore
-use craft_settings::{Location, SaveStatus, SettingsStore};
+use halopdf_settings::{Location, SaveStatus, SettingsStore};
 
 // Once at startup. Never fails; look at the report for anything to show the user.
 let (mut store, report) = SettingsStore::<Prefs>::open(Location::Auto);
@@ -154,7 +154,7 @@ things that do not belong in `config.toml`.
 
 Values are merged into the document that was loaded: tables merge key by key, arrays and
 scalars are replaced whole, comments, key order, unknown keys and each replaced line's trailing
-comment stay. Each write goes through `craft-atomic`, so a failed save leaves the old file intact.
+comment stay. Each write goes through `halopdf-atomic`, so a failed save leaves the old file intact.
 
 When another process changed the file since this store last read or wrote it, only this store's
 own changes are merged into the file on disk, item by item. `Settings::merge_rule(path)` names
@@ -210,11 +210,11 @@ Before merging (from `AGENTS.md`), plus the wasm check:
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo check --target wasm32-unknown-unknown -p craft-settings
+cargo check --target wasm32-unknown-unknown -p halopdf-settings
 ```
 
 The native tests in `tests/` write only to temporary folders and never touch the real config
-folder. `tests/local_storage.rs` runs only in a browser: `cargo test -p craft-settings --target
+folder. `tests/local_storage.rs` runs only in a browser: `cargo test -p halopdf-settings --target
 wasm32-unknown-unknown` with a matching `wasm-bindgen-test-runner` as the target's runner.
 
 On `wasm32` the whole store is available: `SettingsStore`, `OpenOptions`, `SharedSettings`,

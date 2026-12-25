@@ -1,13 +1,13 @@
 //! The password dialog keeps the keyboard in its field and rates a new password as it is typed.
 
-use craft_ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
-use craft_ui::testing::{Fixture, trial};
 use egui::Modifiers;
+use halopdf_ui::patterns::form_dialogs::{PasswordDialog, PasswordPurpose};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
 fn focused_on(fixture: &Fixture, label: &str) -> bool {
-    let focused = craft_ui::testing::access::focused_key(fixture.tree());
+    let focused = halopdf_ui::testing::access::focused_key(fixture.tree());
     fixture.by_label(label).is_some_and(|target| target.node == focused)
 }
 
@@ -88,7 +88,7 @@ fn retry_starts_with_an_empty_password() {
     let seen = Rc::clone(&answers);
     let mut fixture = Fixture::new(move |ui| {
         let mut open = true;
-        let shown = PasswordDialog::new(PasswordPurpose::permissions("poster.pdf")).opened(craft_ui::contract::Bind::bound(&mut open)).show(ui);
+        let shown = PasswordDialog::new(PasswordPurpose::permissions("poster.pdf")).opened(halopdf_ui::contract::Bind::bound(&mut open)).show(ui);
         if let Some(answer) = shown.answer {
             seen.borrow_mut().push(answer.secret.expose().to_owned());
         }
@@ -184,7 +184,7 @@ fn the_title_lock_is_drawn_in_the_accent_colour() {
             _ => None,
         })
         .collect();
-    let accent = craft_ui::testing::style::tokens(craft_theme::Mode::Light, craft_theme::Contrast::Standard).color.accent.text;
+    let accent = halopdf_ui::testing::style::tokens(halopdf_theme::Mode::Light, halopdf_theme::Contrast::Standard).color.accent.text;
     assert!(!colours.is_empty(), "the lock is drawn before the title");
     let accent = egui::Color32::from_rgb(accent.0[0], accent.0[1], accent.0[2]);
     assert!(colours.contains(&accent), "the lock is {colours:?}, not the accent {accent:?}");

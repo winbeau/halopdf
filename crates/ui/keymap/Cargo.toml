@@ -1,6 +1,6 @@
 [package]
 autotests = false
-name = "craft-keymap"
+name = "halopdf-keymap"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,18 +15,18 @@ workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 egui = { workspace = true, optional = true }
-craft-i18n = { workspace = true }
-craft-host = { workspace = true }
+halopdf-i18n = { workspace = true }
+halopdf-host = { workspace = true }
 # Named by the `PlainData` derive.
-craft-tracked = { workspace = true }
-craft-ui-macros = { workspace = true }
+halopdf-tracked = { workspace = true }
+halopdf-ui-macros = { workspace = true }
 
 [dev-dependencies]
 # `serde` for setting `RawInput` fields only the suite's egui fork has.
 egui = { workspace = true }
-craft-settings = { workspace = true }
+halopdf-settings = { workspace = true }
 tempfile = "3"
 
 [features]
 # The egui key conversions.
-egui = ["dep:egui", "craft-host/ui"]
+egui = ["dep:egui", "halopdf-host/ui"]

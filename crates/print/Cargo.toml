@@ -10,7 +10,7 @@ workspace = true
 
 [dependencies]
 halopdf-cms = { workspace = true }
-craft-print = { workspace = true }
+halopdf-system-print = { workspace = true }
 log = { workspace = true }
 halopdf-cos = { workspace = true }
 halopdf-content = { workspace = true }

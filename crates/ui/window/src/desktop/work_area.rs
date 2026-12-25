@@ -6,8 +6,8 @@
 //! window's content rect then run under the taskbar: [`visible_part`] is the content rect cut to
 //! the monitor less that room.
 
-use craft_behavior::{Monitor, placement::monitor_of};
 use egui::{Rect, Vec2, ViewportInfo, pos2, vec2};
+use halopdf_behavior::{Monitor, placement::monitor_of};
 
 /// Room kept free at the monitor's bottom edge for a taskbar or Dock egui can't see (the Windows
 /// taskbar is 40–48 pt tall; a bottom Dock about as much).
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn a_staggered_monitors_window_keeps_its_visible_top_left_corner() {
-        let m = Monitor::new(craft_behavior::MonitorKey::new("secondary", [1920, 1200]), [1200, 770], [1920, 1200], 1.0)
+        let m = Monitor::new(halopdf_behavior::MonitorKey::new("secondary", [1920, 1200]), [1200, 770], [1920, 1200], 1.0)
             .with_work_px([1200, 770], [1920, 1156]);
         for scale in [1.0, 1.5] {
             let content = Rect::from_min_size(pos2(0.0, 0.0), vec2(1920.0, 1156.0) / scale);
@@ -151,8 +151,8 @@ mod tests {
 
     #[test]
     fn a_menu_keeps_its_client_anchor_on_an_offset_portrait_monitor() {
-        let laptop = Monitor::new(craft_behavior::MonitorKey::new("laptop", [1920, 1080]), [0, 0], [1920, 1080], 1.0);
-        let portrait = Monitor::new(craft_behavior::MonitorKey::new("portrait", [1080, 1920]), [1920, -240], [1080, 1920], 1.5)
+        let laptop = Monitor::new(halopdf_behavior::MonitorKey::new("laptop", [1920, 1080]), [0, 0], [1920, 1080], 1.0);
+        let portrait = Monitor::new(halopdf_behavior::MonitorKey::new("portrait", [1080, 1920]), [1920, -240], [1080, 1920], 1.5)
             .with_work_px([1920, -240], [1080, 1872]);
         let monitors = [laptop, portrait];
         for scale in [1.0, 1.5] {

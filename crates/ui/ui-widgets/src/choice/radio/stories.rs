@@ -6,8 +6,8 @@ use crate::display::{Shade, Text};
 use crate::layout_components::{Row, Stack};
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::{IconId, Mixed};
 use egui::{Response, Ui};
+use halopdf_behavior::{IconId, Mixed};
 
 /// A label too long for one line of the card: it wraps, the button on its first line.
 const LONG_LABEL: &str = "Show the transform controls on the selected layer whenever the move tool is active";

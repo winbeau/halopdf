@@ -69,7 +69,7 @@ pub enum ErrorKind {
     Json(String),
     /// The top level is not an object.
     NotObject,
-    /// A `schema` other than [`SCHEMA`], such as the pilot format's `craft-theme`.
+    /// A `schema` other than [`SCHEMA`], such as the pilot format's `halopdf-theme`.
     OtherSchema {
         /// The file's `schema`.
         schema: String,

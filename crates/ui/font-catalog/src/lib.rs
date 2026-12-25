@@ -11,7 +11,7 @@
 //! `fvar` tables, never whole files, and a rescan reads only files that changed.
 //!
 //! ```no_run
-//! use craft_font_catalog::{Catalog, Match};
+//! use halopdf_font_catalog::{Catalog, Match};
 //!
 //! let catalog = Catalog::global();
 //! catalog.scan_in_background();

@@ -1,16 +1,16 @@
 use super::kit::{AppCommand, Dock, DockCommand, PaneCommand, Silent, Tap};
-use craft_ui::contract::{Props as _, Show as _, ShowContainer as _, Tracked};
-use craft_ui::runtime::commands::{
+use egui::{Key, Modifiers, Pos2, Ui};
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _, Tracked};
+use halopdf_ui::runtime::commands::{
     CommandGate, CommandInput, CommandRef, CommandState, CommandStates, Commands as _, EditCommands, FirePhase, FireSource, Fired, chord_text_builds,
     fire, resolve,
 };
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::runtime::frame::take_output;
-use craft_ui::runtime::measure::chord_texts;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
-use egui::{Key, Modifiers, Pos2, Ui};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::runtime::measure::chord_texts;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 
 fn ids(fired: &[Fired]) -> Vec<&str> {
@@ -150,10 +150,10 @@ fn an_untaken_scoped_entry_is_dropped_with_its_instance() {
 /// that declares them: a dialog that publishes the undo state takes it, and the command resolves enabled there.
 #[trial]
 fn undo_in_a_dialog_reaches_the_dialog_and_not_the_application() {
-    use craft_ui::contract::Bind;
-    use craft_ui::dialog::Dialog;
-    use craft_ui::runtime::focus::Initial;
-    use craft_ui::sections::{DialogRole, FooterButton};
+    use halopdf_ui::contract::Bind;
+    use halopdf_ui::dialog::Dialog;
+    use halopdf_ui::runtime::focus::Initial;
+    use halopdf_ui::sections::{DialogRole, FooterButton};
 
     let undone = Cell::new(0);
     let mut show = |ui: &mut Ui| {

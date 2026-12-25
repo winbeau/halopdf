@@ -2,12 +2,12 @@
 //! reset is one `Set`, a read-only component refuses edits and a composite adopts its children's edits.
 
 use super::kit::{APP_VALUE, AT, HELD, PlainStyle, Scrub, near};
-use craft_behavior::{EditEvent, Mixed, Sense};
-use craft_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, MeasureCx, PaintUi, Props as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
 use egui::{Pos2, Ui, Vec2};
+use halopdf_behavior::{EditEvent, Mixed, Sense};
+use halopdf_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, MeasureCx, PaintUi, Props as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 
 fn start() -> Pos2 {
@@ -24,7 +24,7 @@ fn dragging(frames: &mut Frames, show: &mut impl FnMut(&mut Ui)) {
 }
 
 /// A composite whose child is a value control: it adopts the child's edit as its own gesture.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Wrapper<'a> {
     #[common]
     common: Common,

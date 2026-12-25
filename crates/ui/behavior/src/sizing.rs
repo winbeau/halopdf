@@ -1,8 +1,8 @@
 //! `Proposal`, `Metrics` and `ControlMetrics`: what a measure call is asked and what a style gives it to add.
 
 use crate::flow::Insets;
-use craft_theme::{BySize, ControlSize};
 use emath::Vec2;
+use halopdf_theme::{BySize, ControlSize};
 
 /// The question one measure call answers.
 #[derive(Clone, Copy, Debug, PartialEq)]

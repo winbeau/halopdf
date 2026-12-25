@@ -4,8 +4,8 @@ use crate::contract::{Common, Component, Resolved};
 use crate::runtime::commands::{self, ResolvedCommand};
 use crate::runtime::env::{Env, Label};
 use crate::style::{ComponentStyle, GlyphRole, accepted_variant};
-use craft_theme::{ControlSize, Variant};
 use egui::{Context, Id};
+use halopdf_theme::{ControlSize, Variant};
 use std::sync::Arc;
 
 /// What step 1 resolves.

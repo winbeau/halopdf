@@ -5,12 +5,12 @@ use crate::runtime::env::{self, SystemReader, system};
 use crate::runtime::pen::PenSource;
 use crate::runtime::{commands, frame, pen, windows};
 use crate::style::{DuplicateStyle, StyleReplacements};
-use craft_host::Jobs;
-use craft_host::target::ShellInfo;
-use craft_window::policy::Decision;
-use craft_window::restore::Store;
-use craft_window::system::WindowSystem;
 use egui::Context;
+use halopdf_host::Jobs;
+use halopdf_host::target::ShellInfo;
+use halopdf_window::policy::Decision;
+use halopdf_window::restore::Store;
+use halopdf_window::system::WindowSystem;
 
 use std::sync::{Arc, Mutex};
 
@@ -24,7 +24,7 @@ pub struct InstallSpec {
     /// Where viewport mounts keep their window placement; none keeps placement in memory only.
     pub placement: Option<Arc<Mutex<Store>>>,
     /// The end hook's ghost-layer painter, called once per pass. The runtime names no contract type, so it
-    /// holds an erased function; `craft_ui::install` fills it with the overlay host's painter.
+    /// holds an erased function; `halopdf_ui::install` fills it with the overlay host's painter.
     pub frame_layers: Option<fn(&Context)>,
     /// The app's style replacements, frozen at install.
     pub looks: StyleReplacements,
@@ -45,9 +45,9 @@ pub struct InstallSpec {
     pub stories: bool,
     /// The clipboard the host installs (system, browser event, memory); without one the runtime uses
     /// `Clipboard::new(EguiClipboard)`.
-    pub clipboard: Option<craft_platform::clipboard::Clipboard>,
+    pub clipboard: Option<halopdf_desktop::clipboard::Clipboard>,
     /// Where the context's background work (document faces, texture loads) runs while no host is installed; none
-    /// runs it on `craft_host::default_jobs()`. A host's jobs come first.
+    /// runs it on `halopdf_host::default_jobs()`. A host's jobs come first.
     pub jobs: Option<Arc<dyn Jobs>>,
 }
 
@@ -94,7 +94,7 @@ impl InstallSpec {
     }
 
     /// Installs the host's clipboard (system, browser event, memory) in place of the runtime's own.
-    pub fn clipboard(mut self, clipboard: craft_platform::clipboard::Clipboard) -> Self {
+    pub fn clipboard(mut self, clipboard: halopdf_desktop::clipboard::Clipboard) -> Self {
         self.clipboard = Some(clipboard);
         self
     }
@@ -117,7 +117,7 @@ impl InstallSpec {
         self
     }
 
-    /// Sets the root window's decided frame (`craft_window::policy::decide_for`).
+    /// Sets the root window's decided frame (`halopdf_window::policy::decide_for`).
     pub fn frame(mut self, decision: Decision) -> Self {
         self.frame = Some(decision);
         self
@@ -176,8 +176,8 @@ fn with_browser_caps(shell: ShellInfo) -> ShellInfo {
     #[cfg(target_arch = "wasm32")]
     {
         let mut shell = shell;
-        if craft_platform::screen::available() {
-            shell.caps.insert(craft_host::target::Caps::SCREEN_CAPTURE);
+        if halopdf_desktop::screen::available() {
+            shell.caps.insert(halopdf_host::target::Caps::SCREEN_CAPTURE);
         }
         shell
     }

@@ -1,6 +1,6 @@
 //! `Span`: one styled stretch of a text run.
 
-use craft_theme::variant::Tone;
+use halopdf_theme::variant::Tone;
 use std::borrow::Cow;
 
 /// One styled stretch of a run.

@@ -7,10 +7,10 @@ use crate::layout_components::Row;
 use crate::runtime::env::Env;
 use crate::text::{InvalidZoom, ZoomField};
 use crate::value_drag::{Slider, SliderScale};
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::Size;
-use craft_behavior::{CanvasView, EditEvent, EditEvents, IconId, Mixed, ZoomLadder};
 use egui::{Response, Ui};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::Size;
+use halopdf_behavior::{CanvasView, EditEvent, EditEvents, IconId, Mixed, ZoomLadder};
 
 /// What the zoom row reports.
 #[derive(Debug)]

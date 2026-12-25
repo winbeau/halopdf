@@ -2,8 +2,8 @@
 
 use super::{Node, current};
 use crate::runtime::egui::access::node_key;
-use craft_behavior::PartRef;
 use egui::{Context, Id};
+use halopdf_behavior::PartRef;
 
 /// Makes `owner` the receiver of the requests that target the node of `node` (registered by `register_node`) and names
 /// `part` as the target: the row of a collection is a node of the row's component, and the collection acts on it.

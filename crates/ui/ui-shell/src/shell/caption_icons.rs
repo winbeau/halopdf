@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft_window::desktop::Desktop;
+use halopdf_window::desktop::Desktop;
 
 use crate::primitives::svg_tree;
 
@@ -129,7 +129,7 @@ impl std::fmt::Debug for CaptionIcons {
 /// The four glyph SVGs of icon theme `theme` (with its parents and `hicolor`), in [`CaptionIcon::ALL`] order; none
 /// where the platform has no icon themes.
 fn theme_files(theme: &str) -> [Option<Arc<[u8]>>; 4] {
-    craft_window::desktop::theme_svgs(theme, CaptionIcon::ALL.map(CaptionIcon::theme_name)).map(|file| file.map(Arc::<[u8]>::from))
+    halopdf_window::desktop::theme_svgs(theme, CaptionIcon::ALL.map(CaptionIcon::theme_name)).map(|file| file.map(Arc::<[u8]>::from))
 }
 
 /// Bytes drawing one caption icon may allocate, its target included.
@@ -138,7 +138,7 @@ const MASK_DRAW_BUDGET: u64 = 64 << 20;
 /// An SVG's coverage (alpha) as a `px` x `px` mask, the drawing fitted and centred. `None` for an unreadable SVG or
 /// an absurd size.
 fn rasterize_mask(svg: &[u8], px: u32) -> Option<CaptionMask> {
-    use craft_svg::tree::draw::{self, tiny_skia};
+    use halopdf_svg::tree::draw::{self, tiny_skia};
     if !(1..=MAX_MASK_SIDE).contains(&px) {
         return None;
     }

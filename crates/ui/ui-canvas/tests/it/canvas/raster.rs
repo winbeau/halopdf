@@ -1,14 +1,14 @@
 //! `RasterDisplay` and `Thumbnails`: what is read again, the detail plan, the fit maths and the request rules.
 
-use craft_behavior::geometry::quad::Homography;
-use craft_behavior::kurbo::{Point, Rect as Rect64};
-use craft_behavior::{CanvasView, PixelSize};
-use craft_ui::canvas::{AppPaint, Canvas, Extent, PageFrame, Pasteboard, PixelRect, RasterDisplay, RasterSource};
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::primitives::{Checker, Revision};
-use craft_ui::style::DataColor;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Color32, ColorImage, Mesh, PaintCallback, Pos2, Rect, Shape, TextureId, Vec2};
+use halopdf_behavior::geometry::quad::Homography;
+use halopdf_behavior::kurbo::{Point, Rect as Rect64};
+use halopdf_behavior::{CanvasView, PixelSize};
+use halopdf_ui::canvas::{AppPaint, Canvas, Extent, PageFrame, Pasteboard, PixelRect, RasterDisplay, RasterSource};
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::primitives::{Checker, Revision};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -362,7 +362,7 @@ fn a_mapped_picture_tiles_its_area_a_whole_area_apart() {
     let frame = Homography::unit_to_quad(corners).expect("a rectangle");
     let center = Point::new(50.0, 35.0);
     let view = CanvasView::new(Rect::from_min_size(Pos2::ZERO, CANVAS), center, 0.5);
-    let at = |i: i32, j: i32| doc_rect(&view, area + craft_behavior::kurbo::Vec2::new(f64::from(i) * 140.0, f64::from(j) * 90.0));
+    let at = |i: i32, j: i32| doc_rect(&view, area + halopdf_behavior::kurbo::Vec2::new(f64::from(i) * 140.0, f64::from(j) * 90.0));
     let in_view: Vec<Rect> =
         (-40..40).flat_map(|j| (-40..40).map(move |i| (i, j))).map(|(i, j)| at(i, j)).filter(|r| r.intersects(view.rect)).collect();
     for painted in [false, true] {

@@ -1,8 +1,8 @@
 //! What a collection takes from drags that did not start in it: one drop kind per payload type and place (17.4); and
 //! the press on the line between two rows it takes (`EdgePress`).
 
-use craft_behavior::Cursor;
-use craft_keymap::Mods;
+use halopdf_behavior::Cursor;
+use halopdf_keymap::Mods;
 use std::any::{Any, TypeId};
 use std::fmt;
 use std::rc::Rc;

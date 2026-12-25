@@ -1,19 +1,19 @@
 //! Stories of the in-ribbon gallery.
 
-use craft_ui::contract::Show as _;
-use craft_ui::list::{ThumbAspect, ThumbSize};
-use craft_ui::primitives::textures::Revision;
-use craft_ui::primitives::{FakeThumbSource, ThumbnailOptions, Thumbnails};
-use craft_ui::runtime::env::{Label, with_env};
-use craft_ui::testing::pictures::sample_picture;
-use craft_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_ui::tile_grid::CaptionPlace;
 use egui::Ui;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::list::{ThumbAspect, ThumbSize};
+use halopdf_ui::primitives::textures::Revision;
+use halopdf_ui::primitives::{FakeThumbSource, ThumbnailOptions, Thumbnails};
+use halopdf_ui::runtime::env::{Label, with_env};
+use halopdf_ui::testing::pictures::sample_picture;
+use halopdf_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
+use halopdf_ui::tile_grid::CaptionPlace;
 
 use super::{Gallery, GalleryFace, GalleryItem, GalleryMore};
 use crate::ribbon::GroupLevel;
 
-type Paint = Box<dyn Fn(&craft_ui::primitives::ContentPainterCx, egui::Rect)>;
+type Paint = Box<dyn Fn(&halopdf_ui::primitives::ContentPainterCx, egui::Rect)>;
 
 /// How many tiles every story's gallery holds: more than a row at either level.
 const COUNT: usize = 10;
@@ -155,7 +155,7 @@ fn gallery_painted(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
     // Glyph tiles: a disc in the content painter's ink whose size grows with the tile's place.
     let paints: Vec<Paint> = (0..COUNT)
         .map(|at| {
-            Box::new(move |cx: &craft_ui::primitives::ContentPainterCx, rect: egui::Rect| {
+            Box::new(move |cx: &halopdf_ui::primitives::ContentPainterCx, rect: egui::Rect| {
                 let radius = rect.size().min_elem() * (at as f32 + 3.0) / (2.0 * COUNT as f32);
                 cx.data_shapes([egui::Shape::circle_filled(rect.center(), radius, cx.ink())]);
             }) as Paint

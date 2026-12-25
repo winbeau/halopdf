@@ -6,8 +6,8 @@ use crate::primitives::PartResult;
 use crate::runtime::drag::{self, DragPreview, DropTarget, DropZone, Typed, WindowDropTarget};
 use crate::runtime::egui::areas;
 use crate::runtime::{cursor, frame, pointer, wheel};
-use craft_behavior::{Cursor, CursorPriority, DropOperation, PartKey, PartRef, PressCancel, PressState, Wheel};
 use egui::{Id, Pos2, Vec2};
+use halopdf_behavior::{Cursor, CursorPriority, DropOperation, PartKey, PartRef, PressCancel, PressState, Wheel};
 use std::any::{Any, TypeId};
 use std::ops::Range;
 use std::sync::Arc;
@@ -171,7 +171,7 @@ impl Pointer for CxCore<'_> {
             return None;
         }
         let payload = drag::active::<P>(&self.ctx).filter(|_| !drag::moves_viewport(&self.ctx))?;
-        let op = drag::current_operation(&self.ctx, craft_behavior::CopyKeys::Alt);
+        let op = drag::current_operation(&self.ctx, halopdf_behavior::CopyKeys::Alt);
         let drop = target.accept(&payload, op)?;
         let ordinal = drag::next_ordinal(&self.ctx, self.id);
         drag::register(&self.ctx, self.id, self.response.layer_id, target.mark(&drop), op, self.env.shared_tokens(), true);

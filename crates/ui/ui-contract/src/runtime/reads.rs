@@ -5,8 +5,8 @@
 use crate::runtime::egui::pass;
 use crate::runtime::frame::{PerViewport, Stamped};
 use crate::runtime::layout_memory::{self, Contribution};
-use craft_behavior::Proposal;
 use egui::{Context, Id, Vec2};
+use halopdf_behavior::Proposal;
 use smallvec::SmallVec;
 use std::any::TypeId;
 use std::sync::Arc;

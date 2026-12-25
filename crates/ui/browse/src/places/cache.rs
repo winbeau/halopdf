@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft_host::queue::{JobQueue, Priority, QueueOptions};
-use craft_host::{Jobs, Wake};
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
+use halopdf_host::{Jobs, Wake};
 
 use super::{Directories, Entry, Folder, FolderEntries, StandardFolder, Volume};
 
@@ -69,7 +69,7 @@ enum Job {
 /// (`Priority::VISIBLE` for asks, `NEAR` for refreshes), and the result shows in the first pass
 /// after it lands. Lives in the app's state, one per tree.
 ///
-/// Refreshing (risk 8): `craft_platform::watch::FileWatch` watches regular files only
+/// Refreshing (risk 8): `halopdf_desktop::watch::FileWatch` watches regular files only
 /// (`FileStamp::at` filters `is_file`), so folders are not watched. Instead every listing goes
 /// stale on [`refresh`](Self::refresh), which `PlacesTree` calls when the window regains focus,
 /// and on [`refresh_folder`](Self::refresh_folder) (a row opened, the app made or moved a folder).

@@ -1,13 +1,13 @@
 //! F6 through the app shell: the pane move visits the shell's slots in their order, then the body, then wraps.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::Show as _;
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::shell::{AppShell, Slot};
-use craft_ui::testing::focus::egui_focused;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::{Frames, trial};
 use egui::{Id, Key, Modifiers, Ui};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::shell::{AppShell, Slot};
+use halopdf_ui::testing::focus::egui_focused;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 

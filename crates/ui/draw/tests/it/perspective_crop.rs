@@ -4,14 +4,14 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Rect as DocRect, Size};
-use craft_draw::ui::crop::{PerspectiveCropQuad, grid_lines, grid_steps, is_valid};
-use craft_ui::canvas::Canvas;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::runtime::access::Role;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Size};
+use halopdf_draw::ui::crop::{PerspectiveCropQuad, grid_lines, grid_steps, is_valid};
+use halopdf_ui::canvas::Canvas;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::testing::{Fixture, trial};
 
 const SIZE: Size = Size::new(400.0, 300.0);
 const SHIFT: Modifiers = Modifiers { shift: true, ..Modifiers::NONE };

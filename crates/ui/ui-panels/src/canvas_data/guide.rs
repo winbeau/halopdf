@@ -1,8 +1,8 @@
 //! Guide data: what a `Guides` control shows and reports. Data only; the control is a canvas control.
 
-use craft_behavior::{Axis, GesturePhase, PartKey, PartRef};
-use craft_keymap::Mods;
-use craft_theme::Rgba;
+use halopdf_behavior::{Axis, GesturePhase, PartKey, PartRef};
+use halopdf_keymap::Mods;
+use halopdf_theme::Rgba;
 
 /// The identity of one guide among those shown together: the host's name for it, and the index of its part
 /// (`GuideKey::part`).

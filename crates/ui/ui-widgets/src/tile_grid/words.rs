@@ -1,6 +1,6 @@
 //! Built-in words of the tile grid family: one set, ids written `tileGrid.<type><Name>`.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of a tile and of the thumbnail slider.
     pub struct TileWords {
         /// A tile's accessible name: `{name}`, then `{details}`, the parts that apply joined with a comma.

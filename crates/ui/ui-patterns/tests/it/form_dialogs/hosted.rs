@@ -1,10 +1,10 @@
 //! The hosted form dialogs on a `DialogHost`: each opens there, its Escape reaches the app, and it opens again after
 //! closing.
 
-use craft_ui::dialog::{DialogHost, DialogResult, StackDialog};
-use craft_ui::patterns::form_dialogs::{AboutInfo, AboutLink, Credits, HostedAbout};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers, Vec2};
+use halopdf_ui::dialog::{DialogHost, DialogResult, StackDialog};
+use halopdf_ui::patterns::form_dialogs::{AboutInfo, AboutLink, Credits, HostedAbout};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::rc::Rc;

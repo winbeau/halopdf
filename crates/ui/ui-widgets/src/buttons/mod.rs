@@ -70,8 +70,8 @@ pub const CATEGORY_ICON: f32 = 32.0;
 /// The style context a push or split button draws in: in a ribbon (`ControlPlace::Ribbon`) the default variant
 /// becomes the ghost one, so the button is flat at rest; any other variant, and any other place, stays as it is.
 pub(crate) fn placed<'a>(cx: &crate::style::StyleCx<'a>) -> crate::style::StyleCx<'a> {
-    if cx.variant == craft_theme::Variant::SECONDARY && cx.env::<ControlPlace>() == ControlPlace::Ribbon {
-        cx.with_variant(craft_theme::Variant::GHOST)
+    if cx.variant == halopdf_theme::Variant::SECONDARY && cx.env::<ControlPlace>() == ControlPlace::Ribbon {
+        cx.with_variant(halopdf_theme::Variant::GHOST)
     } else {
         *cx
     }
@@ -184,5 +184,5 @@ pub(crate) fn small_icon(cx: &crate::style::StyleCx<'_>, side: f32) -> f32 {
 
 /// Whether a button styled in `cx` is a ribbon's flat button: the ghost variant in a ribbon (`ControlPlace::Ribbon`).
 pub(crate) fn flat_in_ribbon(cx: &crate::style::StyleCx<'_>) -> bool {
-    cx.variant == craft_theme::Variant::GHOST && cx.env::<ControlPlace>() == ControlPlace::Ribbon
+    cx.variant == halopdf_theme::Variant::GHOST && cx.env::<ControlPlace>() == ControlPlace::Ribbon
 }

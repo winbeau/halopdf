@@ -2,14 +2,14 @@
 
 use std::borrow::Cow;
 
-use craft_behavior::{DisplayOrder, ItemSource, Metrics, Selection, SpanLayout};
-use craft_ui::contract::{
+use egui::Response;
+use halopdf_behavior::{DisplayOrder, ItemSource, Metrics, Selection, SpanLayout};
+use halopdf_ui::contract::{
     ActivateOn, Bind, BindMut, Collection, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, ItemOutput, NoValue, Outcome,
     Props as _, Role, SelectMode, Sizing,
 };
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, StyleCx};
-use egui::Response;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
 
 use super::row::CommentRow;
 use crate::comments::{CommentThread, ThreadId};
@@ -116,7 +116,7 @@ impl ItemOutput<Vec<CardEvent>> for RowOut {
 }
 
 /// The card collection: a tree whose headings fold their cards.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(collection)]
 pub(crate) struct CommentList<'a> {
     #[common]

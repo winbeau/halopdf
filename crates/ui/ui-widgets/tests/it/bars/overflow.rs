@@ -2,23 +2,23 @@
 //! region shares the members' line; a member that fills takes the room the bar leaves; a rule before a member the bar
 //! hides is not drawn, and a settled bar replays it so; a button label elides no further than its readable least.
 
-use craft_behavior::IconId;
-use craft_i18n::Direction;
-use craft_ui::bars::{Bar, BarItem, BarItems, BarKind, ItemDisplay};
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Entry, MemoProps, MemoView, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::display::{Divider, Elide, Text};
-use craft_ui::form::Field;
-use craft_ui::pickers::Select;
-use craft_ui::primitives::TextRun;
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::pointer;
-use craft_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, trial};
-use craft_ui::text::NumberField;
-use craft_ui::value_drag::Slider;
 use egui::{Pos2, Rect, Shape, Ui, Vec2};
+use halopdf_behavior::IconId;
+use halopdf_i18n::Direction;
+use halopdf_ui::bars::{Bar, BarItem, BarItems, BarKind, ItemDisplay};
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Entry, MemoProps, MemoView, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::display::{Divider, Elide, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::TextRun;
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::pointer;
+use halopdf_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, trial};
+use halopdf_ui::text::NumberField;
+use halopdf_ui::value_drag::Slider;
 use std::cell::Cell;
 use std::rc::Rc;
 

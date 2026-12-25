@@ -7,10 +7,10 @@ use crate::contract::{BodyCx, Gap, Props as _, Show as _, ShowContainer as _, cl
 use crate::layout_components::{Row, Stack};
 use crate::runtime::{frame, pointer};
 use crate::testing::{StoryData, StoryOutput, stage};
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, PointerButton, Value};
-use craft_keymap::Mods;
 use egui::{Rect, Ui};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, PointerButton, Value};
+use halopdf_keymap::Mods;
 use std::cell::RefCell;
 use std::rc::Rc;
 

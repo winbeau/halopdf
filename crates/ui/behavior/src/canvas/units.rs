@@ -1,5 +1,5 @@
 //! [`RulerUnits`]: how rulers, guide readouts and guide values measure the document along one axis. The tick maths
-//! lives here; the text of a distance or a tick is written by craft-ui over `Env::units`, so no second number
+//! lives here; the text of a distance or a tick is written by halopdf-ui over `Env::units`, so no second number
 //! formatter exists.
 
 /// How a ruler divides its unit at a zoom.

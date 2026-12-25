@@ -37,12 +37,12 @@ use crate::runtime::memory::{Facts, Remember as _};
 use crate::runtime::words::common::CommonWords;
 use crate::style::{ComponentStyle, FocusLook, IconLook, StyleCx, SurfaceLook, TextLook, TypeRole};
 use crate::text::TextField;
-use craft_behavior::fit::{FitItem, FitKeep, fit_items};
-use craft_behavior::{Arrows, Flow, Intent, Metrics, NavMove, NavShape, PartKey, PartRef, Proposal, Roving, Sense};
-use craft_host::target::MenuPlacement;
-use craft_keymap::mnemonic;
-use craft_theme::Flags;
 use egui::{Context, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::fit::{FitItem, FitKeep, fit_items};
+use halopdf_behavior::{Arrows, Flow, Intent, Metrics, NavMove, NavShape, PartKey, PartRef, Proposal, Roving, Sense};
+use halopdf_host::target::MenuPlacement;
+use halopdf_keymap::mnemonic;
+use halopdf_theme::Flags;
 
 const TITLE: PartKey = PartKey::new("title");
 const MORE: PartKey = PartKey::new("more");
@@ -101,7 +101,7 @@ impl Component for TitleFace {
         TitleFaceStyle {
             surface,
             metrics: Metrics::new()
-                .padding(craft_behavior::Insets::horizontal(tokens.space.pad.regular))
+                .padding(halopdf_behavior::Insets::horizontal(tokens.space.pad.regular))
                 .min_size(Vec2::new(0.0, control.height))
                 .gap(control.gap),
             focus: cx.focus_look(),
@@ -240,7 +240,7 @@ struct BarState {
 #[derive(Clone, Debug, Default)]
 struct Query(String, u32, bool);
 
-craft_ui_contract::stays!(BarFact);
+halopdf_ui_contract::stays!(BarFact);
 
 /// What the bar published for `is_open` and `is_focused`.
 #[derive(Clone, Copy, Debug, PartialEq)]

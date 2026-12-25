@@ -17,7 +17,7 @@ fn kbd_keycap(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
 
 #[story(Kbd, covers = [], drive = Drive::Never)]
 fn kbd_chord(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    Kbd::chord(craft_keymap::Chord::new(craft_keymap::Mods { cmd: true, shift: true, ..craft_keymap::Mods::NONE }, craft_keymap::Key::Delete))
+    Kbd::chord(halopdf_keymap::Chord::new(halopdf_keymap::Mods { cmd: true, shift: true, ..halopdf_keymap::Mods::NONE }, halopdf_keymap::Key::Delete))
         .keycap(true)
         .show(ui)
         .into()

@@ -1,5 +1,5 @@
 use super::*;
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 
 fn findings(libdbus: Option<bool>, file_chooser_portal: Option<bool>, zenity: bool) -> Findings {
     Findings { libdbus, file_chooser_portal, zenity }

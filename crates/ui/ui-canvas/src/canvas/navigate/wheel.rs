@@ -6,11 +6,11 @@
 //! with no ease.
 
 use super::{NavigationOptions, WheelScheme};
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::Size;
-use craft_behavior::{CanvasView, Wheel, WheelNotch, WheelUnit, ZoomLadder};
-use craft_keymap::{Mods, Platform};
 use egui::{Pos2, Vec2};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::Size;
+use halopdf_behavior::{CanvasView, Wheel, WheelNotch, WheelUnit, ZoomLadder};
+use halopdf_keymap::{Mods, Platform};
 
 /// What the wheel or a pinch does to the view this pass.
 #[derive(Clone, Copy, Debug, PartialEq)]

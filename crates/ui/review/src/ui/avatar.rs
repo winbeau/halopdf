@@ -1,11 +1,11 @@
 //! `Avatar`: a person's round face, the initials of their name on their colour.
 
-use craft_behavior::{Metrics, Sense};
-use craft_theme::variant::Variant;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, NoValue, Outcome, PaintUi, Props as _, Role, clicked};
-use craft_ui::primitives::{Draw, PaintShape, StrokeWidth, TextRun};
-use craft_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx, TypeRole};
 use egui::{Color32, Rect, Response, Vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_theme::variant::Variant;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, NoValue, Outcome, PaintUi, Props as _, Role, clicked};
+use halopdf_ui::primitives::{Draw, PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx, TypeRole};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -78,7 +78,7 @@ impl Outcome for AvatarOutput {
 
 /// A round well at the control height with the initials of a person's name, named by the name. `fill` gives it the
 /// person's colour, else it takes the accent; `selected` draws a ring round it. A pressable avatar is a button.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 pub struct Avatar {
     #[common]
     common: Common,
@@ -129,7 +129,7 @@ impl Component for Avatar {
         if self.pressable { Sense::CLICK | Sense::FOCUS } else { Sense::HOVER }
     }
 
-    fn access(&self, access: &mut craft_ui::contract::Access, _: &Cx<'_, Self>) {
+    fn access(&self, access: &mut halopdf_ui::contract::Access, _: &Cx<'_, Self>) {
         if !self.pressable {
             access.role(Role::IMAGE);
         }

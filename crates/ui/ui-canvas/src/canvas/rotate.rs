@@ -1,8 +1,8 @@
 //! [`ViewTurn`], the maths of a Rotate View drag.
 
-use craft_behavior::CanvasView;
-use craft_behavior::geometry::crop::{normalized_angle, snap_angle};
 use egui::Pos2;
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::geometry::crop::{normalized_angle, snap_angle};
 
 /// Degrees Shift snaps to.
 const SNAP_DEG: f64 = 15.0;

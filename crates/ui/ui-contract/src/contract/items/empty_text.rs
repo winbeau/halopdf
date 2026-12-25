@@ -7,9 +7,9 @@ use crate::primitives::TextEnv;
 use crate::primitives::{TextRun, Wrap};
 use crate::runtime::env::{Env, Label};
 use crate::style::{ComponentStyle, Insets, StyleCx, TextLook, TypeRole, UiTokens, control_metrics, ink_color};
-use craft_behavior::{Metrics, Sense};
-use craft_theme::Stateful;
 use egui::{Id, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_theme::Stateful;
 
 /// The style of the empty-state text.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]

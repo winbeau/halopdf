@@ -13,7 +13,7 @@
 //! Smart Guides and also snap the Move tool to other layers' edges and centres.
 
 use crate::flow::Axis;
-use craft_keymap::{Mods, Platform};
+use halopdf_keymap::{Mods, Platform};
 use kurbo::{Point, Rect, Vec2};
 
 /// Screen points within which a position snaps (Photoshop).
@@ -310,7 +310,7 @@ impl SnapTargets {
     /// [`snap_point`](Self::snap_point) to the targets of a kind in `kinds` only (a Distort corner snaps to guides
     /// only).
     ///
-    /// Public: craft-ui-canvas's `Snap::point` filters through it.
+    /// Public: halopdf-ui-canvas's `Snap::point` filters through it.
     pub fn snap_point_of(&self, point: Point, tolerance: f64, kinds: SnapKinds) -> (Point, Vec<SnapLine>) {
         let mut out = point;
         let mut lines = Vec::new();
@@ -334,7 +334,7 @@ impl SnapTargets {
     /// [`snap_rect`](Self::snap_rect) to the targets of a kind in `kinds` only (moving a selection skips the selection's
     /// own edges).
     ///
-    /// Public: craft-ui-canvas's `Snap::rect` filters through it.
+    /// Public: halopdf-ui-canvas's `Snap::rect` filters through it.
     pub fn snap_rect_of(&self, rect: Rect, tolerance: f64, kinds: SnapKinds) -> (Vec2, Vec<SnapLine>) {
         let mut delta = Vec2::ZERO;
         let mut lines = Vec::new();

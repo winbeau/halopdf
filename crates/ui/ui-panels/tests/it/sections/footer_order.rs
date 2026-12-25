@@ -1,8 +1,8 @@
 //! The order of a dialog footer's buttons by role.
 
-use craft_ui::sections::DialogRole;
-use craft_ui::testing::internals::footer_order;
-use craft_ui::testing::trial;
+use halopdf_ui::sections::DialogRole;
+use halopdf_ui::testing::internals::footer_order;
+use halopdf_ui::testing::trial;
 
 /// An alternative answer stands between Cancel and the accepting button off Windows ("Cancel, Save as…, Save
 /// anyway"), and a destructive one before Cancel ("Don't save, Cancel, Save"); Windows turns the row around.

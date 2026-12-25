@@ -8,7 +8,7 @@ use crate::contract::collection::{
 use crate::contract::{Collection, Cx};
 use crate::runtime::frame;
 use crate::runtime::memory::sub;
-use craft_behavior::{ColumnKey, Granularity, Intent, ItemLayout, MoveMods, NavMove, NavState, NavStep, Outline, SelectionChange, TypeAhead, nav};
+use halopdf_behavior::{ColumnKey, Granularity, Intent, ItemLayout, MoveMods, NavMove, NavState, NavStep, Outline, SelectionChange, TypeAhead, nav};
 
 impl<C: Collection> ItemsHooks<'_, '_, C> {
     /// The pass's moves: lead, selection, expand and collapse.

@@ -10,9 +10,9 @@ use crate::layout_components::Row;
 use crate::runtime::commands::{self, CommandRef};
 use crate::runtime::env::{Env, Label, Units};
 use crate::text::{InvalidZoom, ZoomField};
-use craft_behavior::kurbo::Size;
-use craft_behavior::{CanvasView, EditEvents, IconId, Mixed, PixelSize};
 use egui::{Response, Ui};
+use halopdf_behavior::kurbo::Size;
+use halopdf_behavior::{CanvasView, EditEvents, IconId, Mixed, PixelSize};
 use std::time::Duration;
 
 #[cfg(feature = "suite")]

@@ -1,14 +1,14 @@
 //! Drop kinds: a list takes a drag that started elsewhere, of its declared payload type, onto a row or into a gap.
 
 use super::kit::{Dismissed, List, Row, Words};
-use craft_ui::contract::{
+use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_ui::contract::{
     CollectionEvent, CollectionResponse, DropAt, DropKind, DropMark, DropPlace, ListDrag, PendingDrop, Props as _, SelectMode, ShowCollection as _,
 };
-use craft_ui::runtime::drag;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
-use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_ui::runtime::drag;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 
 const SIZE: Vec2 = Vec2::new(150.0, 100.0);
@@ -140,8 +140,8 @@ fn rows_from_another_list_drop_into_a_gap_only_where_a_kind_takes_them() {
 /// while they are held: off macOS Ctrl for the platform's keys, Alt for Alt; the other key moves.
 #[trial]
 fn a_lists_copy_keys_pick_the_key_that_copies_its_rows() {
-    use craft_behavior::{CopyKeys, Cursor, CursorIcon};
     use egui::Modifiers;
+    use halopdf_behavior::{CopyKeys, Cursor, CursorIcon};
     let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
     for (keys, copies, moves) in [(CopyKeys::Platform, ctrl, Modifiers::ALT), (CopyKeys::Alt, Modifiers::ALT, ctrl)] {
         for (held, copy) in [(copies, true), (moves, false)] {
@@ -149,13 +149,13 @@ fn a_lists_copy_keys_pick_the_key_that_copies_its_rows() {
             let run = Run::default();
             let mut frames = Frames::new();
             // Whatever system the test runs on.
-            craft_ui::testing::windows::set_os(&frames.ctx, craft_host::target::Os::Linux);
+            halopdf_ui::testing::windows::set_os(&frames.ctx, halopdf_host::target::Os::Linux);
             let mut show = |ui: &mut Ui| show(ui, List::new(SelectMode::Multi).reorder_copying(keys), "list", Pos2::new(10.0, 10.0), &words, &run);
             frames.idle(3, &mut show);
             let gap = run.row(2).min + Vec2::new(10.0, 2.0);
             frames.hold(held);
             drag_to(&mut frames, run.row(0).center(), gap, &mut show);
-            let pointer = craft_ui::runtime::cursor::current(&frames.ctx);
+            let pointer = halopdf_ui::runtime::cursor::current(&frames.ctx);
             assert_eq!(pointer == Some(Cursor::System(CursorIcon::Copy)), copy, "{keys:?} with {held:?}: the pointer {pointer:?}");
             release_at(&mut frames, gap, &mut show);
             let moved: Vec<bool> = run

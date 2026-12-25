@@ -29,12 +29,12 @@ use crate::primitives::{PaintShape, StrokeWidth};
 use crate::runtime::commands::FireSource;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
-use craft_behavior::fit::{FitItem, fit_items};
-use craft_behavior::{
+use egui::{Id, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::fit::{FitItem, fit_items};
+use halopdf_behavior::{
     Flow, HitLevel, HitPriority, IconId, Insets, ItemLayout, ItemSource, Metrics, NavShape, PartKey, PressPhase, ScrollPos, Selection,
     SelectionChange, Sense,
 };
-use egui::{Id, Pos2, Rect, Response, Vec2};
 use std::cell::RefCell;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -458,7 +458,7 @@ struct TearOff {
 impl<K: Send + Sync + 'static> WindowDropTarget<ListDrag<K>> for TearOff {
     type Drop = ();
 
-    fn accept(&self, payload: &ListDrag<K>, _: craft_behavior::DropOperation) -> Option<()> {
+    fn accept(&self, payload: &ListDrag<K>, _: halopdf_behavior::DropOperation) -> Option<()> {
         (payload.list == self.list).then_some(())
     }
 
@@ -594,7 +594,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + std::fmt::Debug + 'static> TabStri
                 .select(SelectMode::Single)
                 .pages(true)
                 .arrows_select(false)
-                .overflow(craft_behavior::Axis::X)
+                .overflow(halopdf_behavior::Axis::X)
                 .select_under_drag(TabKind::Document.selects_under_drag())
                 .primary_picks(TabKind::Document.primary_shows()),
             kind: TabKind::Document,
@@ -713,7 +713,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + std::fmt::Debug + 'static> TabStri
 
     /// The shown tabs' rects in screen space, mirrored under right-to-left.
     fn tab_rects(&self, cx: &Cx<'_, Self>) -> Vec<(K, Rect)> {
-        let flow = craft_behavior::Flow::new(cx.core.content_rect, cx.flow.is_rtl());
+        let flow = halopdf_behavior::Flow::new(cx.core.content_rect, cx.flow.is_rtl());
         let band = cx.core.content_rect;
         let texts = self.texts.borrow();
         self.report()

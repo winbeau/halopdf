@@ -69,10 +69,10 @@
 //! key.
 //!
 //! ```no_run
-//! # extern crate craft_ui_canvas as craft_ui;
-//! use craft_ui::canvas::{Canvas, CanvasTool, Momentary, ToolHost, tool_pass};
-//! use craft_ui::contract::ShowContainer as _;
-//! # fn demo(ui: &mut egui::Ui, canvas: Canvas, tool: &mut dyn CanvasTool, momentary: &mut Momentary, view: &mut craft_behavior::CanvasView) {
+//! # extern crate halopdf_ui_canvas as halopdf_ui;
+//! use halopdf_ui::canvas::{Canvas, CanvasTool, Momentary, ToolHost, tool_pass};
+//! use halopdf_ui::contract::ShowContainer as _;
+//! # fn demo(ui: &mut egui::Ui, canvas: Canvas, tool: &mut dyn CanvasTool, momentary: &mut Momentary, view: &mut halopdf_behavior::CanvasView) {
 //! let mut reply = None;
 //! let _ = canvas.show(ui, |ui, body| {
 //!     // The canvas controls first, then the host, then the picture.
@@ -106,15 +106,15 @@ use crate::runtime::sampler::{self, CanvasGesture};
 use crate::runtime::windows::{InjectedPointer, WindowHost};
 use crate::runtime::{cursor, frame, keys, lock_keys};
 use crate::style::{DataColor, StyleCx, resolve_style};
-use craft_behavior::geometry::SnapLine;
-use craft_behavior::kurbo;
-use craft_behavior::{
+use egui::{Context, Id, Pos2, Rect, Ui, Vec2, ViewportId};
+use halopdf_behavior::geometry::SnapLine;
+use halopdf_behavior::kurbo;
+use halopdf_behavior::{
     AccessAction, AccessRequest, CancelReason, CanvasView, Cursor, CursorPriority, GestureId, GesturePhase, Intent, PartKey, PartRef, PointerButton,
     PointerEvent, PointerSample, PressCancel, PressPhase, PressStart, PressState,
 };
-use craft_keymap::{Chord, Key, Mods};
-use craft_theme::Variant;
-use egui::{Context, Id, Pos2, Rect, Ui, Vec2, ViewportId};
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_theme::Variant;
 use std::cell::RefCell;
 
 /// A pointer event or held key from automation, handed to the window host's injected input with

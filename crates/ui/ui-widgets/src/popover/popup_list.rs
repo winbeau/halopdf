@@ -5,8 +5,8 @@ use crate::contract::{Bind, BindMut, Common, Component, Container, ContainerProp
 use crate::runtime::env::Label;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::{Metrics, Sense};
 use egui::{Id, Response};
+use halopdf_behavior::{Metrics, Sense};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

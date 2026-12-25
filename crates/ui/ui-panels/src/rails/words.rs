@@ -1,6 +1,6 @@
 //! Built-in words of the rails family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the rails family; each id is `<type>.<name>`.
     pub struct RailWords {
         tools: "toolRail.name" = "Tools";

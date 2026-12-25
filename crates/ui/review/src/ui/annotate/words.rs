@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use craft_ui::runtime::commands::CommandState;
+use halopdf_ui::runtime::commands::CommandState;
 
 use crate::annotate::{AnnotationKind, AnnotationTool};
 
@@ -21,7 +21,7 @@ pub const PALETTE: [[u8; 3]; 10] = [
     [0, 0, 0],
 ];
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The toolbar's group names, the kind names the reader sees, the palette colour names, the names of the
     /// undo steps the tool's edits make and the words of the "New Annotation..." form, English by default.
     #[non_exhaustive]
@@ -135,7 +135,7 @@ impl AnnotateWords {
 
 /// The annotation tools as commands: the toolbar's buttons and flyout rows show their labels and icons, and an app
 /// binds chords to them. `New` opens the "New Annotation..." form.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::CommandSet)]
 #[command(prefix = "annotate")]
 #[non_exhaustive]
 pub enum AnnotateCommand {

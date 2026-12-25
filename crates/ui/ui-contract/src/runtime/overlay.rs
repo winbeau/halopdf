@@ -10,10 +10,10 @@ use crate::runtime::frame::{PassStep, PerViewport, Stamped};
 use crate::runtime::pass_state;
 use crate::runtime::pointer;
 use crate::runtime::shift::Shift;
-use craft_behavior::OwnerClass;
-use craft_behavior::overlay::Side;
 use egui::emath::TSTransform;
 use egui::{Context, Id, IdMap, IdSet, Pos2, Rect, ViewportId};
+use halopdf_behavior::OwnerClass;
+use halopdf_behavior::overlay::Side;
 use smallvec::SmallVec;
 
 /// A modal's backdrop.
@@ -524,7 +524,7 @@ pub(crate) fn begin_layer(ctx: &Context, id: Id, tier: Tier, exiting: bool, side
     let viewport = pass::current_viewport(ctx);
     let first = (pass::root_frame_nr(ctx), pass::pass_nr(ctx, viewport));
     let (down, released) = pointer::with_pass_raw(ctx, |read| {
-        let released = read.frame.as_ref().filter(|frame| frame.release == Some(craft_behavior::PointerButton::Primary)).map(|frame| frame.pos);
+        let released = read.frame.as_ref().filter(|frame| frame.release == Some(halopdf_behavior::PointerButton::Primary)).map(|frame| frame.pos);
         (read.primary_down, released)
     });
     let release = with_persist(ctx, viewport, |persist| {

@@ -1,6 +1,6 @@
 //! `StateSet`: what a style resolves against.
 
-use craft_theme::{Flags, Mix, Resolve, State, StateMix, Stateful};
+use halopdf_theme::{Flags, Mix, Resolve, State, StateMix, Stateful};
 
 /// The state of a component or one of its parts at step 12: the interaction state, the value flags and the
 /// animated blend. `StateSet.flags` is the only source of AccessKit states.

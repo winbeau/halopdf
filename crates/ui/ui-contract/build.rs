@@ -234,7 +234,7 @@ fn generate(root: &str, sets: &[Set], icons: &[Entry]) -> String {
         "    /// The base set: it draws every icon, and the other sets fall back to it.\n    pub const BASE: IconSet = IconSet::{};\n",
         camel(&base.id)
     );
-    set_fn(&mut out, sets, "The folder name under `crates/ui-contract/icons/`.", "id", "&'static str", |s| format!("{:?}", s.id));
+    set_fn(&mut out, sets, "The folder name under `crates/ui/ui-contract/icons/`.", "id", "&'static str", |s| format!("{:?}", s.id));
     set_fn(&mut out, sets, "The set's name for display.", "title", "&'static str", |s| format!("{:?}", s.title));
     out.push_str("}\n\n");
 

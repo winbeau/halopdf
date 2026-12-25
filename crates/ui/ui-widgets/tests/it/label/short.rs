@@ -1,9 +1,9 @@
 //! A short caption: the field shows the short text with its colon, and the long label names the control.
 
-use craft_ui::contract::{Bind, LabelKind, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::form::Field;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::NumberField;
+use halopdf_ui::contract::{Bind, LabelKind, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::form::Field;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::NumberField;
 
 const NAME: &str = "Horizontal distortion";
 
@@ -30,9 +30,9 @@ fn a_short_caption_shows_in_place_of_the_label_and_the_label_names_the_control()
 /// label's text still names the control.
 #[trial]
 fn a_hidden_label_with_content_shows_only_the_content() {
-    use craft_ui::choice::{Radio, RadioGroup};
-    use craft_ui::contract::FieldLayout;
-    use craft_ui::display::Text;
+    use halopdf_ui::choice::{Radio, RadioGroup};
+    use halopdf_ui::contract::FieldLayout;
+    use halopdf_ui::display::Text;
     const SIZE: &str = "Small";
     let mut fixture = Fixture::new(|ui| {
         let mut picked = 0u8;

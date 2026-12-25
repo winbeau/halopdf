@@ -1,18 +1,18 @@
 //! The `Layout::CommandLists` body: Word's Customize Keyboard.
 
-use craft_behavior::{ColumnWidth, Selection, SelectionChange};
-use craft_keymap::CommandRef;
-use craft_ui::buttons::Button;
-use craft_ui::contract::{
+use egui::Ui;
+use halopdf_behavior::{ColumnWidth, Selection, SelectionChange};
+use halopdf_keymap::CommandRef;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{
     Bind, BodyCx, CollectionEvent, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
-use craft_ui::display::{Shade, Text};
-use craft_ui::form::Field;
-use craft_ui::layout_components::{Grid, Row, Stack};
-use craft_ui::list::{List, ListRow};
-use craft_ui::runtime::motion::Animate as _;
-use craft_ui::text::TextField;
-use egui::Ui;
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Grid, Row, Stack};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::runtime::motion::Animate as _;
+use halopdf_ui::text::TextField;
 
 use super::Titles;
 use super::detail::{binding_text, label_of, new_shortcut};

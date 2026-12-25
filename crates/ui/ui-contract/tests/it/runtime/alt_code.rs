@@ -1,19 +1,19 @@
 //! SG-32: Alt+numpad codes, folded into typed text by the raw-input step of every viewport, so a focused text field
 //! takes the character as typing.
 
-use craft_behavior::{EditorInput, PartKey, Sense, TextPos};
-use craft_host::target::Os;
-use craft_ui::contract::{Common, Component, Cx, Input, PaintUi, PartsCx, Props as _, Role, Show as _};
-use craft_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState};
-use craft_ui::runtime::env::{AltCodePages, RootEnv};
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::runtime::frame::take_output;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::input::{key_press, key_repeat, text};
-use craft_ui::testing::pointer::click;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Event, Key, Modifiers, Pos2, Rect, Response};
+use halopdf_behavior::{EditorInput, PartKey, Sense, TextPos};
+use halopdf_host::target::Os;
+use halopdf_ui::contract::{Common, Component, Cx, Input, PaintUi, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState};
+use halopdf_ui::runtime::env::{AltCodePages, RootEnv};
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::input::{key_press, key_repeat, text};
+use halopdf_ui::testing::pointer::click;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -24,7 +24,7 @@ const EDITOR: PartKey = PartKey::new("editor");
 /// A text field that keeps what it is typed: text joins it and a Backspace takes its last character. It holds drafts,
 /// so a lone Alt in it alerts (`FrameOutput::refused`) instead of focusing a menu bar: the trial reads that alert to
 /// tell whether the key stage took an Alt release for a lone Alt.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Probe<'a> {
     #[common]
     common: Common,
@@ -39,7 +39,7 @@ impl<'a> Probe<'a> {
 
 impl Component for Probe<'_> {
     const ROLE: Role = Role::MULTILINE_TEXT_INPUT;
-    const INPUT: craft_ui::contract::Input = craft_ui::contract::Input::Editor;
+    const INPUT: halopdf_ui::contract::Input = halopdf_ui::contract::Input::Editor;
     const KEYS: KeyUse = KeyUse::of(Input::Editor).with_holds_drafts();
     type Style = PlainStyle;
     type Output = Response;
@@ -101,7 +101,7 @@ struct Typed {
 impl Session {
     fn new(os: Os, pages: AltCodePages) -> Self {
         let mut frames = Frames::new();
-        craft_ui::testing::windows::set_os(&frames.ctx, os);
+        halopdf_ui::testing::windows::set_os(&frames.ctx, os);
         frames.root(RootEnv::default().alt_code_pages(pages));
         let mut session = Session { frames, typed: Rc::default(), rerun: Rc::default() };
         let mut show = session.show();

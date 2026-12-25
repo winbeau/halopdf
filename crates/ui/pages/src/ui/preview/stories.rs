@@ -3,10 +3,10 @@
 use super::{PagePicture, PagePreview};
 use crate::ui::fixtures::{DemoPages, PAPER};
 use crate::ui::thumbnails::PageThumbnails;
-use craft_behavior::Selection;
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_behavior::Selection;
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 /// The pages of the document behind the preview.
 const PREVIEW_PAGES: usize = 8;

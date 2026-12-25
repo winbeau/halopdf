@@ -2,8 +2,8 @@
 
 use crate::layout::flow_room;
 use crate::runtime::env::Env;
-use craft_theme::Tokens;
 use egui::{Rect, Ui};
+use halopdf_theme::Tokens;
 
 /// The stage's height, in control heights (`size.control.md`): 360 in Compact.
 const HEIGHT_IN_CONTROLS: f32 = 15.0;

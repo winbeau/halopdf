@@ -1,14 +1,14 @@
 //! Components for the label-step trials: a scrubbing value control, a field container and a control that fills its
 //! row.
 
-use craft_behavior::{Metrics, Sense, ValueDrag};
-use craft_ui::contract::{
+use egui::{Id, Rect, Response, Vec2};
+use halopdf_behavior::{Metrics, Sense, ValueDrag};
+use halopdf_ui::contract::{
     Accessible as _, Bind, BindMut, Common, Component, Container, ContainerProps, Cx, Edit as _, EditResponse, FieldLabel, MeasureCx, PaintUi,
     Props as _, Role, Scrub, SideLabel,
 };
-use craft_ui::primitives::TextRun;
-use craft_ui::style::{ComponentStyle, StyleCx};
-use egui::{Id, Rect, Response, Vec2};
+use halopdf_ui::primitives::TextRun;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
 use std::cell::RefCell;
 
 /// A style with no padding.
@@ -168,7 +168,7 @@ impl Component for Wide {
 
     fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
         match cx.proposal {
-            craft_behavior::Proposal::Min => Vec2::new(WIDE_MIN, 20.0),
+            halopdf_behavior::Proposal::Min => Vec2::new(WIDE_MIN, 20.0),
             _ => Vec2::new(cx.room.unwrap_or(WIDE_MIN), 20.0),
         }
     }

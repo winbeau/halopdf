@@ -1,12 +1,12 @@
 //! A label after its control adds the gap and its own width to the container, not the rest of the row.
 
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, FieldLayout, Show as _, ShowContainer as _};
-use craft_ui::dialog::Dialog;
-use craft_ui::form::Field;
-use craft_ui::testing::snapshot::layer_rects;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Vec2, vec2};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, FieldLayout, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::form::Field;
+use halopdf_ui::testing::snapshot::layer_rects;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// The width of a content-sized dialog holding one checkbox field laid out as `layout`, in a window of `room`.
 fn dialog_width(layout: FieldLayout, room: Vec2) -> f32 {

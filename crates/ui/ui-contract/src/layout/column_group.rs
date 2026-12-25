@@ -3,8 +3,8 @@
 use crate::runtime::layout_memory;
 use crate::runtime::memory::sub;
 use crate::runtime::pass_state;
-use craft_behavior::ColumnKey;
 use egui::{Context, Id, Ui, Vec2};
+use halopdf_behavior::ColumnKey;
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::hash::Hash;

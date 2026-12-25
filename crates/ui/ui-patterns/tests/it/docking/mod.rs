@@ -1,8 +1,8 @@
 //! Docking (20.6): panels and groups dragged through the drag session land on the group and side the pointer is over.
 
-use craft_theme::{Contrast, ControlSize, Mode, Variant};
-use craft_ui::docking::DockSizes;
-use craft_ui::testing::style::{tokens, with_cx};
+use halopdf_theme::{Contrast, ControlSize, Mode, Variant};
+use halopdf_ui::docking::DockSizes;
+use halopdf_ui::testing::style::{tokens, with_cx};
 
 pub(crate) mod render;
 
@@ -38,11 +38,11 @@ fn sizes(gap: f32, least_pane: f32, strip: f32) -> DockSizes {
 }
 
 /// Panel specs that name each panel by its number ("Panel 3"), with every permission.
-#[derive(craft_ui::contract::PlainData)]
+#[derive(halopdf_ui::contract::PlainData)]
 struct Numbered;
 
-impl<P: std::fmt::Display> craft_ui::docking::PanelSpecs<P> for Numbered {
-    fn spec(&self, panel: &P) -> craft_ui::docking::PanelSpec {
-        craft_ui::docking::PanelSpec::new(format!("Panel {panel}"))
+impl<P: std::fmt::Display> halopdf_ui::docking::PanelSpecs<P> for Numbered {
+    fn spec(&self, panel: &P) -> halopdf_ui::docking::PanelSpec {
+        halopdf_ui::docking::PanelSpec::new(format!("Panel {panel}"))
     }
 }

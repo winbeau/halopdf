@@ -9,17 +9,17 @@ pub mod testing {
     //! The registrations of this crate's stories, for the `tests/it` harness.
 
     #[cfg(feature = "suite")]
-    craft_ui::registry!();
+    halopdf_ui::registry!();
 }
 
 #[cfg(all(test, feature = "screen-testing"))]
-extern crate self as craft_draw;
+extern crate self as halopdf_draw;
 #[cfg(all(test, feature = "screen-testing"))]
 #[path = "../tests/it/main.rs"]
 pub(crate) mod integration;
 
 #[cfg(test)]
 fn main() {
-    craft_ui::registry!();
-    craft_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &craft_ui::testing::Registry::of(&[register]));
+    halopdf_ui::registry!();
+    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &halopdf_ui::testing::Registry::of(&[register]));
 }

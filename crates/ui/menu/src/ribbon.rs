@@ -11,32 +11,32 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::sync::Arc;
 
-use craft_behavior::{CanvasTransform, EditEvent, IconId, Insets, Metrics, Mixed, SelectionChange, Sense, keyed};
-use craft_keymap::CommandRef;
-use craft_ui::buttons::IconButton;
-use craft_ui::contract::overlay::Anchor;
-use craft_ui::contract::{
+use egui::{Id, Pos2, Rect, Response, Ui, Vec2, vec2};
+use halopdf_behavior::{CanvasTransform, EditEvent, IconId, Insets, Metrics, Mixed, SelectionChange, Sense, keyed};
+use halopdf_keymap::CommandRef;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::overlay::Anchor;
+use halopdf_ui::contract::{
     Access, Bind, BodyCx, CollectionEvent, Common, Component, Container, ContainerProps, Cx, MemoKey, MemoProps, MemoView, NoValue, Outbox, Outcome,
     Props as _, Role, Scroll, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked, scroll_step,
 };
-use craft_ui::layout_components::Row;
-use craft_ui::menu::Menu;
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::runtime::inspect;
-use craft_ui::runtime::memory::with_session;
-use craft_ui::runtime::motion::{Animate as _, spec};
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::tabs::{StripEnd, Tab, TabKind, TabRole, TabStrip, TabStripOutput};
-use egui::{Id, Pos2, Rect, Response, Ui, Vec2, vec2};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::menu::Menu;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::runtime::inspect;
+use halopdf_ui::runtime::memory::with_session;
+use halopdf_ui::runtime::motion::{Animate as _, spec};
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::tabs::{StripEnd, Tab, TabKind, TabRole, TabStrip, TabStripOutput};
 
-pub use craft_ui::buttons::{GroupLevel, RibbonLook};
 pub use gallery::{Gallery, GalleryFace, GalleryItem, GalleryMore};
 pub use group::{RibbonGroup, SmallRows, small_rows};
+pub use halopdf_ui::buttons::{GroupLevel, RibbonLook};
 pub use plan::{GroupWidths, plan};
 
 type ContextMenuBody<'a> = &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>);
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the ribbon's own controls.
     struct RibbonWords {
         scroll_left: "ribbon.scrollLeft" = "Scroll left";
@@ -45,7 +45,7 @@ craft_ui::words! {
     }
 }
 
-/// The ribbon: a [`TabKind::Ribbon`](craft_ui::tabs::TabKind) strip over a scrolling group row,
+/// The ribbon: a [`TabKind::Ribbon`](halopdf_ui::tabs::TabKind) strip over a scrolling group row,
 /// with minimise and a context menu. The strip and the row show inside one inspected region
 /// (`inspect::record`), whose record ([`RibbonOutput::controls`]) gives each control's rect and
 /// command, and [`RibbonOutput::tab_ids`] says which recorded element is which tab. On a tab change
@@ -58,7 +58,7 @@ craft_ui::words! {
 /// body shows for that request. The ribbon holds the request while the menu is open, and focus goes back
 /// where it was when the menu closes by key.
 #[must_use = "show the ribbon with `show`"]
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 #[pattern(probe(Ribbon<'static, usize>))]
 pub struct Ribbon<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> {
     label: Label,
@@ -161,11 +161,11 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
         self.show_with(ui, &mut |ui, room, tab| {
             let ctx = ui.ctx().clone();
             let (slot, of) = (room.base.with("row_height"), MemoKey::of(&(room, tab, state)));
-            let measuring = ui.is_sizing_pass() || craft_ui::runtime::measure::active(&ctx);
+            let measuring = ui.is_sizing_pass() || halopdf_ui::runtime::measure::active(&ctx);
             let last = with_session(&ctx, slot, |last: &mut RowHeight| last.clone());
             let width = ui.available_width();
             if measuring && width.is_finite() && last.of == Some(of) {
-                craft_ui::layout::place_in_flow(ui, Vec2::new(width, last.height));
+                halopdf_ui::layout::place_in_flow(ui, Vec2::new(width, last.height));
                 return None;
             }
             let kept = KeptRow { room, tab, state, of, events: Outbox::new(events), body };
@@ -204,7 +204,7 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
                     strip = strip.shown(key);
                 }
                 // The look reaches the strip too: its tabs' ink and underline (`RibbonLook::tabs`).
-                craft_ui::runtime::env::with_env(
+                halopdf_ui::runtime::env::with_env(
                     ui,
                     |overrides| {
                         overrides.values.set(icons);
@@ -213,7 +213,7 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
                 )
             });
             let region = match (&current, minimised) {
-                (Some(key), false) => Some(craft_ui::runtime::env::with_env(
+                (Some(key), false) => Some(halopdf_ui::runtime::env::with_env(
                     ui,
                     |overrides| {
                         overrides.values.set(icons);
@@ -386,7 +386,7 @@ struct RowHeight {
 fn groups_row(ui: &mut Ui, room: &RowRoom, of: Option<u128>, body: &mut dyn FnMut(&mut RibbonRow<'_>)) -> RowShown {
     let row = Row::new().scroll(Scroll::horizontal()).fill_width().least_height(room.least).show(ui, |ui, _| {
         // The groups start a regular pad in from the row's start edge, as the old ribbon's did.
-        craft_ui::layout::place_in_flow(ui, Vec2::new(room.start, 0.0));
+        halopdf_ui::layout::place_in_flow(ui, Vec2::new(room.start, 0.0));
         let (title_line, icons, launcher) = (room.title_line, room.icons, room.launcher.clone());
         let mut row = RibbonRow { ui, base: room.base, groups: Vec::new(), leads: true, title_line, icons, launcher, of };
         body(&mut row);
@@ -419,7 +419,7 @@ fn show_row<T: Clone + Eq + Hash + Send + Sync + Debug + 'static>(
             let chevron = cx.style::<Region>().map_or(0.0, |style| style.chevron);
             // Rows a look sets stand a tight gap apart: three of them are the body's least height. On a card they touch,
             // and the least height is a large button's, so the card is as high on a tab without one.
-            let tight = craft_ui::contract::Gap::Tight.points(ui);
+            let tight = halopdf_ui::contract::Gap::Tight.points(ui);
             let least = match icons.row {
                 0 => cx.style::<Region>().map_or(0.0, |style| style.body),
                 row if icons.card => {
@@ -582,7 +582,7 @@ struct RegionStyle {
     start: f32,
     /// The body's own fill where the look asks for one (`RibbonLook::body`): the raised surface laid thinly
     /// over the chrome (`BODY_LIFT`), a band lighter than the bars around it.
-    fill: Option<craft_ui::style::StyleColor>,
+    fill: Option<halopdf_ui::style::StyleColor>,
     /// The body's card where the look asks for one (`RibbonLook::card`).
     card: Option<CardLook>,
 }
@@ -591,8 +591,8 @@ struct RegionStyle {
 /// theme's shadow colour, `margin` in from the region's sides and foot and `top` from its top.
 #[derive(Clone, Debug, PartialEq)]
 struct CardLook {
-    fill: craft_ui::style::StyleColor,
-    shadow: craft_ui::style::StyleColor,
+    fill: halopdf_ui::style::StyleColor,
+    shadow: halopdf_ui::style::StyleColor,
     radius: f32,
     margin: f32,
     top: f32,
@@ -624,7 +624,7 @@ impl Outcome for RegionOutput {
 /// A region of the group row: the outer one takes the ribbon's width, senses secondary presses on its surface and
 /// reports the context requests of its controls (`Cx::context_requests`); the inner one (`slide`) shows the row
 /// through its offset while a tab change slides it in.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(container, unregistered)]
 struct Region {
     #[common]
@@ -694,17 +694,17 @@ impl Component for Region {
     }
 
     /// The outer region paints the body's card, or its fill and its top and bottom rules, where the look asks for them.
-    fn paint(&mut self, ui: &mut craft_ui::contract::PaintUi<'_>, cx: &Cx<'_, Self>) {
+    fn paint(&mut self, ui: &mut halopdf_ui::contract::PaintUi<'_>, cx: &Cx<'_, Self>) {
         if let Some(card) = cx.style.card.as_ref().filter(|_| self.senses) {
             let rect = Rect::from_min_max(
                 Pos2::new(cx.rect.left() + card.margin, cx.rect.top() + card.top),
                 Pos2::new(cx.rect.right() - card.margin, cx.rect.bottom() - card.margin),
             );
             let byte = |v: f32| v.round().clamp(0.0, 255.0) as u8;
-            let style = craft_ui::style::SurfaceStyle {
+            let style = halopdf_ui::style::SurfaceStyle {
                 fill: card.fill.egui(),
                 radius: egui::CornerRadius::same(byte(card.radius)),
-                edge: craft_ui::style::SurfaceEdge::None,
+                edge: halopdf_ui::style::SurfaceEdge::None,
                 shadow: Some(egui::Shadow {
                     offset: [0, byte(card.drop).min(127) as i8],
                     blur: byte(card.drop * 3.0),
@@ -717,9 +717,9 @@ impl Component for Region {
         }
         let Some(fill) = cx.style.fill.filter(|_| self.senses) else { return };
         let draw = ui.draw();
-        draw.fill(&craft_ui::primitives::PaintShape::Rect(cx.rect, egui::CornerRadius::ZERO), fill);
-        for side in [craft_ui::primitives::RectSide::Top, craft_ui::primitives::RectSide::Bottom] {
-            draw.edge_rule(craft_ui::style::RuleKind::Divider, cx.rect, side);
+        draw.fill(&halopdf_ui::primitives::PaintShape::Rect(cx.rect, egui::CornerRadius::ZERO), fill);
+        for side in [halopdf_ui::primitives::RectSide::Top, halopdf_ui::primitives::RectSide::Bottom] {
+            draw.edge_rule(halopdf_ui::style::RuleKind::Divider, cx.rect, side);
         }
     }
 

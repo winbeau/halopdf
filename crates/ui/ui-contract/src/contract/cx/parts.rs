@@ -6,9 +6,9 @@ use crate::contract::{Component, Tooltip};
 use crate::primitives::sensing::PartDecl;
 use crate::runtime::focus::FocusShape;
 use crate::runtime::memory::{MemoryStage, Slot};
-use craft_behavior::{Axis, Cursor, CursorIcon, Flow, HitLevel, HitPriority, HitShape, PartKey, PartRef, Roving, ScrollSpan, Sense};
-use craft_theme::Flags;
 use egui::{Id, Rect};
+use halopdf_behavior::{Axis, Cursor, CursorIcon, Flow, HitLevel, HitPriority, HitShape, PartKey, PartRef, Roving, ScrollSpan, Sense};
+use halopdf_theme::Flags;
 use std::fmt::Debug;
 use std::ops::Deref;
 
@@ -321,7 +321,7 @@ impl<C: crate::contract::Collection> PartsCx<'_, C> {
     }
 
     /// How far the rows are scrolled this pass.
-    pub fn offset(&self) -> craft_behavior::ScrollPos {
+    pub fn offset(&self) -> halopdf_behavior::ScrollPos {
         self.items
             .as_ref()
             .and_then(|rows| rows.downcast_ref::<crate::contract::items::Rows<C::Key>>())

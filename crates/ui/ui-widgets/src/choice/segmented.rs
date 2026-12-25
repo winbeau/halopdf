@@ -9,9 +9,9 @@ use crate::contract::{
 use crate::primitives::IconSpec;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Flags, FocusLook, IconLook, StyleCx, SurfaceKind, SurfaceLook, TextLook, TypeRole, UiTokens};
-use craft_behavior::{Flow, Metrics, NavShape, PartKey, PartRef, Roving, Sense, Value};
-use craft_theme::{Rgba, Stateful, States, variant::disabled_fill_of};
 use egui::{Rect, Vec2};
+use halopdf_behavior::{Flow, Metrics, NavShape, PartKey, PartRef, Roving, Sense, Value};
+use halopdf_theme::{Rgba, Stateful, States, variant::disabled_fill_of};
 
 const SEGMENT: PartKey = PartKey::new("segment");
 

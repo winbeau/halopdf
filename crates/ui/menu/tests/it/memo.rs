@@ -5,12 +5,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use craft_host::target::Os;
-use craft_keymap::Overrides;
-use craft_menu::{CommandRef, MenuBar, MenuBarUi, Row, Target, from_items};
-use craft_ui::contract::Tracked;
-use craft_ui::testing::{Fixture, MemoRun, audit_replays, last_frame_derived_builds, last_frame_memo_runs, last_pass_memo_key_bytes, trial};
 use egui::{Event, Key, Modifiers};
+use halopdf_host::target::Os;
+use halopdf_keymap::Overrides;
+use halopdf_menu::{CommandRef, MenuBar, MenuBarUi, Row, Target, from_items};
+use halopdf_ui::contract::Tracked;
+use halopdf_ui::testing::{Fixture, MemoRun, audit_replays, last_frame_derived_builds, last_frame_memo_runs, last_pass_memo_key_bytes, trial};
 
 fn model(title: &str) -> Tracked<MenuBar> {
     Tracked::new(from_items(

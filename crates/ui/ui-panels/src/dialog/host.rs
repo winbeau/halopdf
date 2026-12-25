@@ -130,7 +130,7 @@ pub trait StackDialog: Any + Send {
 
     /// Shows `color` live in the dialog's colour row `key` while a child picker edits it (`None` ends the preview).
     /// Hosted dialogs with colour rows override it; does nothing by default.
-    fn preview_color(&mut self, key: &str, color: Option<craft_theme::Srgba>) {
+    fn preview_color(&mut self, key: &str, color: Option<halopdf_theme::Srgba>) {
         let _ = (key, color);
     }
 }
@@ -182,9 +182,9 @@ pub const fn dialog_probe<T: StackDialog + Pattern + 'static>(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum StartupStage {
-    /// Recover unsaved documents (craft-settings recovery): before anything the user could lose.
+    /// Recover unsaved documents (halopdf-settings recovery): before anything the user could lose.
     Recovery,
-    /// A first-launch offer (craft-keymap's import of another editor's shortcuts): after the
+    /// A first-launch offer (halopdf-keymap's import of another editor's shortcuts): after the
     /// recovery of unsaved work, before any warning.
     Offer,
     /// A warning about this run (PhotoCraft's GPU fallback notice).

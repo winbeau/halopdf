@@ -4,8 +4,8 @@ use super::drive::{Plan, focus_subject, input_fixture};
 use super::{ANY, Case, Subject};
 use crate::testing::fixture::Fixture;
 use crate::testing::story::EditKind;
-use craft_behavior::Input;
 use egui::{Event, ImeEvent, Key, Modifiers};
+use halopdf_behavior::Input;
 
 pub(super) const CASES: &[Case] = &[
     Case::new("paste-once", ANY, paste_lands_once),

@@ -1,8 +1,8 @@
 //! The separator rule of every blend mode list.
 
-use craft_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut, blend_entries};
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::trial;
+use halopdf_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut, blend_entries};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::trial;
 
 /// The positions of the separators in the entries `modes` give.
 fn separators(modes: &[BlendKeyEntry<&'static str>]) -> Vec<usize> {

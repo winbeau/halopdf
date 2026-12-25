@@ -1,19 +1,19 @@
 //! The input cap: a text, paste or IME event longer than `INPUT_TEXT_LIMIT` characters is cut before any component
 //! sees it, so no component lays out or stores an unbounded paste.
 
-use craft_behavior::{EditorInput, PartKey, Sense, TextPos};
-use craft_ui::contract::{Common, Component, Cx, Input, PaintUi, PartsCx, Props as _, Role, Show as _};
-use craft_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState};
-use craft_ui::runtime::commands::Commands as _;
-use craft_ui::runtime::egui::input::INPUT_TEXT_LIMIT;
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::runtime::pending::Pending;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::click;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Event, Id, ImeEvent, Key, Modifiers, Pos2, Rect, Response};
+use halopdf_behavior::{EditorInput, PartKey, Sense, TextPos};
+use halopdf_ui::contract::{Common, Component, Cx, Input, PaintUi, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState};
+use halopdf_ui::runtime::commands::Commands as _;
+use halopdf_ui::runtime::egui::input::INPUT_TEXT_LIMIT;
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::runtime::pending::Pending;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::click;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::RefCell;
 
 const AT: Rect = Rect { min: Pos2::new(10.0, 10.0), max: Pos2::new(210.0, 90.0) };
@@ -22,7 +22,7 @@ const EDITOR: PartKey = PartKey::new("editor");
 
 /// An editor that logs the inputs it receives and the length of each paste it takes. With `held` it keeps and shows
 /// a document: the typed text joins it. A prose editor (`purpose`) lets Tab move the focus; a code editor keeps it.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Probe<'a> {
     #[common]
     common: Common,
@@ -41,7 +41,7 @@ impl<'a> Probe<'a> {
 
 impl Component for Probe<'_> {
     const ROLE: Role = Role::MULTILINE_TEXT_INPUT;
-    const INPUT: craft_ui::contract::Input = craft_ui::contract::Input::Editor;
+    const INPUT: halopdf_ui::contract::Input = halopdf_ui::contract::Input::Editor;
     const KEYS: KeyUse = KeyUse::of(Input::Editor);
     type Style = PlainStyle;
     type Output = Response;
@@ -154,7 +154,7 @@ fn oversized_text_events_are_cut_before_components_see_them() {
         }
     };
     frames.idle(2, &mut host);
-    craft_ui::testing::wheel::focus(&frames.ctx, field);
+    halopdf_ui::testing::wheel::focus(&frames.ctx, field);
     frames.idle(2, &mut host);
     frames.frame(vec![Event::Paste(long(INPUT_TEXT_LIMIT * 2))], &mut host);
     let pasted = pasted.take().map(|text| (text.chars().count(), text.len()));

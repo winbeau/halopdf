@@ -23,11 +23,11 @@ use crate::runtime::memory::sub;
 use crate::sections::FooterBar;
 use crate::style::{ComponentStyle, Corners, FocusLook, RuleKind, RuleLook, RuleWidth, StyleColor, StyleCx, SurfaceKind, TypeRole};
 use crate::tabs::{Tab, TabKind, TabStrip, TornOff};
-use craft_behavior::{
+use egui::{CornerRadius, Id, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{
     CursorIcon, CursorPriority, DockSide, Flow, HitLevel, HitPriority, IconId, Metrics, PartKey, PressPhase, Proposal, Sense, keyed,
 };
-use craft_theme::{ControlSize, GripMark, GripShape, Stateful, States, Tokens};
-use egui::{CornerRadius, Id, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_theme::{ControlSize, GripMark, GripShape, Stateful, States, Tokens};
 use std::borrow::Cow;
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -1189,7 +1189,7 @@ fn tab_row<P: Clone + PartialEq + Debug + Hash + Send + Sync + 'static>(row: &mu
         }
     });
     for event in strip.response.events {
-        if let crate::contract::CollectionEvent::Selection(craft_behavior::SelectionChange::Set(keys)) = event
+        if let crate::contract::CollectionEvent::Selection(halopdf_behavior::SelectionChange::Set(keys)) = event
             && let Some(key) = keys.last()
         {
             row.sent.send(TabEvent::Picked(*key));

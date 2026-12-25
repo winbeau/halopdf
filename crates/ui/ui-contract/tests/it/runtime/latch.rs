@@ -1,15 +1,15 @@
 //! Latched modifiers (`FrameInput::latched`): the app holds them down for every press, and only for pointer work.
 
-use craft_behavior::Sense;
-use craft_keymap::{Chord, Key as ChordKey, Mods};
-use craft_ui::contract::{Common, Component, Cx, Focus as _, Pointer as _, Props as _, Role, Show as _};
-use craft_ui::runtime::focus::{FocusTarget, KeyUse, request};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Id, Key, Modifiers, Pos2, Response, Ui};
+use halopdf_behavior::Sense;
+use halopdf_keymap::{Chord, Key as ChordKey, Mods};
+use halopdf_ui::contract::{Common, Component, Cx, Focus as _, Pointer as _, Props as _, Role, Show as _};
+use halopdf_ui::runtime::focus::{FocusTarget, KeyUse, request};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 
 /// The probe claims K plain and with Shift: which one a press of K takes tells the modifiers key routing read.
@@ -79,7 +79,7 @@ impl Rig {
     fn show(&self, ui: &mut Ui) {
         let response = LatchProbe { common: Common::new(), log: &self.log }.id_salt("latch").show(ui);
         self.shown.set(Some((response.id, response.rect)));
-        self.log.borrow_mut().pointer.push(craft_ui::runtime::pointer::frame(ui.ctx()).mods);
+        self.log.borrow_mut().pointer.push(halopdf_ui::runtime::pointer::frame(ui.ctx()).mods);
         if self.discard.take() {
             ui.ctx().request_discard("the trial reruns the pass");
         }

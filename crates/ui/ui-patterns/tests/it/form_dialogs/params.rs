@@ -1,21 +1,21 @@
 //! The parameter model: the spec-string parser, kinds, defaults and fit rules, and the rows' predicates, read-only
 //! text and tooltips.
 
-use craft_ui::choice::{Checkbox, Radio, RadioGroup};
-use craft_ui::contract::{Bind, Gap, Pages, Props as _, Role, Show as _, ShowContainer as _};
-use craft_ui::dialog::dialog_card;
-use craft_ui::display::Text;
-use craft_ui::form::{Field, FieldGroup};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut};
-use craft_ui::patterns::form_dialogs::{
+use egui::{Key, Modifiers, Rect, Vec2};
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, Gap, Pages, Props as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::dialog_card;
+use halopdf_ui::display::Text;
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut};
+use halopdf_ui::patterns::form_dialogs::{
     DialogFields, DialogLayout, FieldValue, FormDialog, NumberUnit, Param, ParamDialog, ParamKind, ParamLayout, ParamRows, set_param_field,
 };
-use craft_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
-use craft_ui::runtime::env::{Label, Scale, UnitKind};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::value_drag::SliderScale;
-use egui::{Key, Modifiers, Rect, Vec2};
+use halopdf_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
+use halopdf_ui::runtime::env::{Label, Scale, UnitKind};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::value_drag::SliderScale;
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

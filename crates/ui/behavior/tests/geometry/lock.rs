@@ -1,6 +1,6 @@
 //! The ⇧ rules for a drag from a fixed point.
 
-use craft_behavior::geometry::{axis_or_diagonal, turn_to_45};
+use halopdf_behavior::geometry::{axis_or_diagonal, turn_to_45};
 use kurbo::{Point, Vec2};
 
 #[test]

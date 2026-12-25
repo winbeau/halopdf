@@ -3,11 +3,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Area, Id, LayerId, Order, Pos2, Rect, emath::TSTransform};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 
 #[trial]
 fn a_checkbox_sweep_keeps_its_group_and_skips_disabled_boxes() {

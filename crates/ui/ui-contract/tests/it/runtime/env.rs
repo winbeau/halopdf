@@ -1,12 +1,12 @@
 //! `Env`: the root, scopes and the interface scale.
 
-use craft_behavior::MotionMode;
-use craft_theme::ControlSize;
-use craft_ui::runtime::env::{Env, EnvValue, with_env};
-use craft_ui::testing::memory::scoped;
-use craft_ui::testing::{Frames, trial};
+use halopdf_behavior::MotionMode;
+use halopdf_theme::ControlSize;
+use halopdf_ui::runtime::env::{Env, EnvValue, with_env};
+use halopdf_ui::testing::memory::scoped;
+use halopdf_ui::testing::{Frames, trial};
 
-#[derive(Clone, Debug, PartialEq, EnvValue, craft_ui::contract::MemoProps)]
+#[derive(Clone, Debug, PartialEq, EnvValue, halopdf_ui::contract::MemoProps)]
 #[env(root = Units("pt"))]
 struct Units(&'static str);
 

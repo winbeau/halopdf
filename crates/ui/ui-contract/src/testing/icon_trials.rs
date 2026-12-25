@@ -4,10 +4,10 @@
 use crate::primitives::{AppIcons, DataMode, Draw, DrawEnv, IconSpec, Layer, Mirror, PaintRecord, SvgIcon, icon_names, register_app_icons};
 use crate::style::{Ink, StyleColor, UiTokens, ink_color, rgba_color};
 use crate::testing::{Frames, style, trial};
-use craft_behavior::IconId;
-use craft_i18n::Direction;
-use craft_theme::{AppSizes, Appearance, Contrast, IconPackId, Mode, Size, TextSize, builtins};
 use egui::{Color32, ColorImage, Rect, Shape, TextureId, pos2};
+use halopdf_behavior::IconId;
+use halopdf_i18n::Direction;
+use halopdf_theme::{AppSizes, Appearance, Contrast, IconPackId, Mode, Size, TextSize, builtins};
 use std::cell::RefCell;
 
 // Built from parts so the workspace scan of icon-id literals does not read them.

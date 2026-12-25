@@ -4,9 +4,9 @@
 use super::frame::maximize;
 use super::tree::{self, FrameRules};
 use super::{ColumnBar, DockSizes, HidePanels, PanelSpec, column_cells, group_rects};
-use craft_behavior::Flow;
-use craft_behavior::dock::{Column, Layout, Node};
 use egui::Rect;
+use halopdf_behavior::Flow;
+use halopdf_behavior::dock::{Column, Layout, Node};
 use std::hash::Hash;
 
 /// How a dock lays out its panels, which its drop target reads to mark where a drop puts them

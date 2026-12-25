@@ -23,9 +23,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft_host::Wake;
+use halopdf_host::Wake;
 
-pub use craft_docpath::names::natural_cmp;
+pub use halopdf_docpath::names::natural_cmp;
 
 use crate::PlatformText;
 
@@ -174,7 +174,7 @@ fn ordered(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 /// ```ignore
 /// let (intake, sender) = FileIntake::new(Wake::new(move || ctx.request_repaint()));
 /// #[cfg(target_os = "macos")]
-/// let _events = craft_platform::open::apple_events::install(sender.clone());
+/// let _events = halopdf_desktop::open::apple_events::install(sender.clone());
 /// // each frame:
 /// intake.sender().dropped(ctx.input(|i| i.raw.dropped_files.iter().map(to_dropped).collect()), target);
 /// for request in intake.take() { app.handle(request); }

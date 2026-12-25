@@ -1,9 +1,9 @@
 //! The focus ring's thickness is a theme role (`stroke.focus`), thicker than the standard line, as production's.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::Show as _;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers, Shape};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// The widest rectangle stroke in the latest frame.
 fn widest_stroke(fixture: &mut Fixture) -> f32 {

@@ -2,8 +2,8 @@
 
 use super::rule::RectSide;
 use crate::style::{ScrollBarLook, StateSet};
-use craft_behavior::{Axis, ScrollSpan};
 use egui::{Color32, CornerRadius, Direction, Rect, Shape, Vec2, pos2};
+use halopdf_behavior::{Axis, ScrollSpan};
 
 /// The scroll bar painter.
 pub struct ScrollBar;
@@ -57,7 +57,7 @@ impl ScrollBar {
     /// on the x axis. This is the thumb a press takes; the painted one is inset by its look's `inset`.
     pub fn thumb(min_thumb: f32, track: Rect, axis: Axis, rtl: bool, span: &ScrollSpan) -> Rect {
         let length = if axis == Axis::X { track.width() } else { track.height() };
-        let (at, len) = craft_behavior::scroll::thumb(span, length, min_thumb);
+        let (at, len) = halopdf_behavior::scroll::thumb(span, length, min_thumb);
         match axis {
             Axis::X if rtl => Rect::from_min_size(pos2(track.max.x - at - len, track.min.y), Vec2::new(len, track.height())),
             Axis::X => Rect::from_min_size(pos2(track.min.x + at, track.min.y), Vec2::new(len, track.height())),

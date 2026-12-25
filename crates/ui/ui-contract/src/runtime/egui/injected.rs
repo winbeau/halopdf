@@ -15,9 +15,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use craft_behavior::{PointerButton, PointerSample};
-use craft_keymap::{Key, Mods, Platform};
 use egui::{Context, Event, Id, Modifiers, Pos2, Vec2, ViewportId};
+use halopdf_behavior::{PointerButton, PointerSample};
+use halopdf_keymap::{Key, Mods, Platform};
 
 use super::memory::Service;
 use super::{pass, repaint};
@@ -438,7 +438,7 @@ fn queue(ctx: &Context, viewport: ViewportId, request: impl FnOnce(&mut Request)
 
 /// The egui modifiers of `mods` on the running platform.
 fn platform_modifiers(ctx: &Context, mods: Mods) -> Modifiers {
-    egui_modifiers(mods, craft_keymap::egui::platform(ctx))
+    egui_modifiers(mods, halopdf_keymap::egui::platform(ctx))
 }
 
 /// `at` when it is a point a window could report: a window never delivers a NaN or infinite pointer, so injected

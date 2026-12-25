@@ -1,7 +1,7 @@
 //! The drawing of the round widget.
 
-use craft_ui::primitives::{Draw, PaintShape, StrokeWidth};
 use egui::Pos2;
+use halopdf_ui::primitives::{Draw, PaintShape, StrokeWidth};
 
 use super::style::CornerStyle;
 

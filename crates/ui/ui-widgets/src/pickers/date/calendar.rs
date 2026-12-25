@@ -18,11 +18,11 @@ use crate::runtime::access::GridPlace;
 use crate::runtime::env::EnvView;
 use crate::runtime::focus::{KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, Flags, FocusLook, Ink, StyleColor, StyleCx, TextLook, TypeRole, UiTokens};
-use craft_behavior::{Flow, IconId, Metrics, NavMove, NavShape, PartKey, PartRef, Roving, Sense};
-use craft_i18n::{CalendarDate, DateFormat, DateLength, DateStyle, DateTime, Format, LocalDate, NameLength, Weekday};
-use craft_keymap::{Chord, Key, Mods};
-use craft_theme::{Rgba, Stateful, States};
 use egui::{CornerRadius, Rect, Response, Vec2, vec2};
+use halopdf_behavior::{Flow, IconId, Metrics, NavMove, NavShape, PartKey, PartRef, Roving, Sense};
+use halopdf_i18n::{CalendarDate, DateFormat, DateLength, DateStyle, DateTime, Format, LocalDate, NameLength, Weekday};
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_theme::{Rgba, Stateful, States};
 use std::sync::Arc;
 
 /// Years on a Year page.

@@ -13,8 +13,8 @@ pub(crate) mod tile;
 mod words;
 
 use crate::runtime::env::Label;
-use craft_behavior::IconId;
-use craft_theme::variant::Tone;
+use halopdf_behavior::IconId;
+use halopdf_theme::variant::Tone;
 
 pub use grid::{GridEvent, GridZoom, RatingKeys, TileGrid};
 pub use layout::{Around, ArrangeSpacing, TailRow, TileGroup, Tiling, arrange};
@@ -49,10 +49,10 @@ pub enum CardText {
 
 impl CardText {
     /// The type role of the name.
-    pub(super) fn name_role(self) -> craft_theme::TypeRole {
+    pub(super) fn name_role(self) -> halopdf_theme::TypeRole {
         match self {
-            CardText::File => craft_theme::TypeRole::BodyStrong,
-            CardText::Preset => craft_theme::TypeRole::Body,
+            CardText::File => halopdf_theme::TypeRole::BodyStrong,
+            CardText::Preset => halopdf_theme::TypeRole::Body,
         }
     }
 

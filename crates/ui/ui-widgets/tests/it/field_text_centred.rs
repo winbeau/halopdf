@@ -1,11 +1,11 @@
 //! Vertical placement of the line in a control.
 
-use craft_theme::ControlSize;
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Entry, Props as _, Show as _};
-use craft_ui::pickers::Select;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::{NumberField, TextField};
+use halopdf_theme::ControlSize;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::{NumberField, TextField};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -44,7 +44,7 @@ fn a_single_line_is_centred_in_its_control() {
 /// while an ordinary text field keeps the default start alignment.
 #[trial]
 fn a_plain_text_field_can_centre_its_editable_value() {
-    for direction in [craft_i18n::Direction::Ltr, craft_i18n::Direction::Rtl] {
+    for direction in [halopdf_i18n::Direction::Ltr, halopdf_i18n::Direction::Rtl] {
         let fields: Rc<RefCell<Vec<egui::Rect>>> = Rc::default();
         let recorded = fields.clone();
         let mut fixture = Fixture::new(move |ui| {

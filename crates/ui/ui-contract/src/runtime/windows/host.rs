@@ -10,13 +10,13 @@ use crate::runtime::egui::injected::{self, InjectedPointer};
 use crate::runtime::egui::input_filter;
 use crate::runtime::egui::{pass, viewports};
 use crate::runtime::frame::PerViewport;
-use craft_behavior::placement::Placement;
-use craft_behavior::{Monitor, PointerButton};
-use craft_host::target::{Caps, ShellInfo, WindowState};
-use craft_keymap::{Chord, Key, Mods};
-use craft_window::desktop::Desktop;
-use craft_window::policy::{Decision, Frame, LayoutWatch};
 use egui::{Context, Id, Pos2, Rect, Vec2, ViewportId};
+use halopdf_behavior::placement::Placement;
+use halopdf_behavior::{Monitor, PointerButton};
+use halopdf_host::target::{Caps, ShellInfo, WindowState};
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_window::desktop::Desktop;
+use halopdf_window::policy::{Decision, Frame, LayoutWatch};
 
 /// What the OS tells about a window, in desktop points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -176,7 +176,7 @@ impl WindowHost {
     }
 
     /// Changes the open root window's frame to `decision`'s and returns true: the window gets the commands
-    /// [`policy::reframe`](craft_window::policy::reframe) gives, and [`frame`](Self::frame),
+    /// [`policy::reframe`](halopdf_window::policy::reframe) gives, and [`frame`](Self::frame),
     /// [`desktop`](Self::desktop) and the root shell's chrome follow at once. A change of caption buttons alone sends
     /// no command, and the decision in force changes nothing. A change to or from the inset frame cannot reach an open
     /// window: it keeps the current decision and returns false. Call it when the app's decision changes (the user's
@@ -184,7 +184,7 @@ impl WindowHost {
     pub fn set_root_frame(&self, decision: Decision) -> bool {
         let (installed, desktop) = shared(&self.ctx, |shared| (shared.root_frame.clone(), shared.desktop.clone()));
         let current = installed.unwrap_or_else(|| frame_in(&self.ctx, ViewportId::ROOT));
-        let Some(commands) = craft_window::policy::reframe(&current, &decision.frame) else { return false };
+        let Some(commands) = halopdf_window::policy::reframe(&current, &decision.frame) else { return false };
         if current == decision.frame && desktop.as_ref() == Some(&decision.desktop) {
             return true;
         }
@@ -303,7 +303,7 @@ impl WindowHost {
     }
 
     /// Who draws the running viewport's frame, and the caption buttons it shows. An inset frame whose window was
-    /// measured with the traffic lights at the right end says so ([`MacInset::lights_right`](craft_window::policy::MacInset)).
+    /// measured with the traffic lights at the right end says so ([`MacInset::lights_right`](halopdf_window::policy::MacInset)).
     pub fn frame(&self) -> Frame {
         let viewport = pass::current_viewport(&self.ctx);
         let frame = match shared(&self.ctx, |shared| shared.root_frame.clone()) {

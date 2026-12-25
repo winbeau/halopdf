@@ -1,10 +1,10 @@
 //! What a surface look shows in each state: its kind, its edges and its fill.
 
-use craft_theme::{Contrast, ControlSize, Mode, Variant};
-use craft_ui::style::{Flags, State, StateMix, StateSet, Stateful, StyleColor, SurfaceKind, SurfaceLook};
-use craft_ui::testing::style::{tokens, with_cx};
-use craft_ui::testing::trial;
 use egui::Color32;
+use halopdf_theme::{Contrast, ControlSize, Mode, Variant};
+use halopdf_ui::style::{Flags, State, StateMix, StateSet, Stateful, StyleColor, SurfaceKind, SurfaceLook};
+use halopdf_ui::testing::style::{tokens, with_cx};
+use halopdf_ui::testing::trial;
 
 #[trial]
 fn a_toggle_look_sinks_while_on_or_pressed_and_a_mixed_one_stays_raised() {

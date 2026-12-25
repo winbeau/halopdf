@@ -12,12 +12,12 @@ mod value;
 
 use std::sync::Arc;
 
-use craft_behavior::{EditEvent, EditEvents, GestureId, Mixed, Value};
-use craft_theme::{ColorModel, ModelValues, Srgba, builtin_models};
-use craft_ui::contract::{Bind, BindMut, BodyCx, EditResponse, Outcome, Props as _, Remember as _, ShowContainer};
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::env::Label;
 use egui::{Pos2, Response, Ui};
+use halopdf_behavior::{EditEvent, EditEvents, GestureId, Mixed, Value};
+use halopdf_theme::{ColorModel, ModelValues, Srgba, builtin_models};
+use halopdf_ui::contract::{Bind, BindMut, BodyCx, EditResponse, Outcome, Props as _, Remember as _, ShowContainer};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::env::Label;
 
 use super::{AreaMode, ColorWarning};
 pub use value::ColorConstraint;
@@ -113,17 +113,17 @@ impl Outcome for ColorPickerOutput {
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
-        craft_ui::testing::StoryOutput {
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
+        halopdf_ui::testing::StoryOutput {
             id: Some(self.response.id),
-            clicked: craft_ui::contract::clicked(&self.response),
-            edits: self.events.iter().filter_map(craft_ui::testing::EditKind::of).collect(),
+            clicked: halopdf_ui::contract::clicked(&self.response),
+            edits: self.events.iter().filter_map(halopdf_ui::testing::EditKind::of).collect(),
             ..Default::default()
         }
     }
 }
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The picker's words, English by default. The words of the colour models and their channels are the models'.
     #[non_exhaustive]
     pub struct ColorPickerWords {
@@ -267,7 +267,7 @@ impl Pass<'_> {
 /// AccessKit: a `Group` named by the label; channel fields and sliders are named by the channel's name ("Hue"), or
 /// `<model> <channel>` ("OKLCH hue") while another shown model has a channel of that name.
 #[must_use = "show the picker with `show`"]
-#[derive(craft_ui::contract::Pattern, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Pattern, halopdf_ui::contract::Props)]
 pub struct ColorPicker<'a> {
     label: Label,
     value: Bind<'a, PickedColor>,
@@ -314,7 +314,7 @@ pub struct ColorPicker<'a> {
 
 impl<'a> ColorPicker<'a> {
     /// A picker named `label` editing `value`.
-    pub fn new(label: impl Into<craft_ui::runtime::env::Label>, value: Bind<'a, PickedColor>) -> Self {
+    pub fn new(label: impl Into<halopdf_ui::runtime::env::Label>, value: Bind<'a, PickedColor>) -> Self {
         ColorPicker {
             label: label.into(),
             value,

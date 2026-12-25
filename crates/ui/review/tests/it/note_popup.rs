@@ -3,12 +3,12 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_review::ui::{CommentComposer, ComposerClose, ComposerDraft, NOTE_POPUP_LIMITS, NoteDrafts, NotePopup, NotePopupMessage};
-use craft_ui::buttons::Button;
-use craft_ui::contract::Show as _;
-use craft_ui::contract::overlay::PlacementKind;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Event, Rect, pos2, vec2};
+use halopdf_review::ui::{CommentComposer, ComposerClose, ComposerDraft, NOTE_POPUP_LIMITS, NoteDrafts, NotePopup, NotePopupMessage};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::contract::overlay::PlacementKind;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// How far a measured rect may sit from the expected one.
 const SLACK: f32 = 1.5;
@@ -284,9 +284,9 @@ fn the_reply_button_sits_at_the_end_edge_of_the_window() {
 /// The title band is the note's colour across the window's whole width, Close included, as production's.
 #[trial]
 fn the_title_band_runs_under_the_close_control() {
-    use craft_ui::testing::{Frames, install_spec};
+    use halopdf_ui::testing::{Frames, install_spec};
     let mut frames = Frames::uninstalled();
-    craft_ui::install(&frames.ctx, install_spec()).expect("the runtime installs");
+    halopdf_ui::install(&frames.ctx, install_spec()).expect("the runtime installs");
     frames.record_paint();
     let mut drafts = NoteDrafts::default();
     let rect = Rect::from_min_size(pos2(100.0, 100.0), vec2(320.0, 200.0));
@@ -342,14 +342,14 @@ fn an_edit_composer_opens_with_the_caret_after_the_text() {
 }
 
 /// The Reply variants a pop-up shows, with the app's `NoteReplyLook` when `look` names one.
-fn reply_variants(look: Option<craft_review::ui::NoteReplyLook>) -> (Vec<craft_theme::Variant>, craft_theme::Tokens) {
+fn reply_variants(look: Option<halopdf_review::ui::NoteReplyLook>) -> (Vec<halopdf_theme::Variant>, halopdf_theme::Tokens) {
     let mut drafts = NoteDrafts::default();
     let tokens = Rc::new(RefCell::new(None));
     let seen = Rc::clone(&tokens);
     let mut fixture = Fixture::new(move |ui| {
         let rect = Rect::from_min_size(pos2(100.0, 100.0), vec2(320.0, 200.0));
         let _ = NotePopup::new(1, "Note", rect, &NOTE, &mut drafts).show(ui);
-        *seen.borrow_mut() = Some((**craft_ui::runtime::env::Env::of(ui).tokens.tokens()).clone());
+        *seen.borrow_mut() = Some((**halopdf_ui::runtime::env::Env::of(ui).tokens.tokens()).clone());
     });
     if let Some(look) = look {
         fixture.root_value(look);
@@ -365,10 +365,10 @@ fn reply_variants(look: Option<craft_review::ui::NoteReplyLook>) -> (Vec<craft_t
 /// rectangle: a translucent white face with control corners, not a pill.
 #[trial]
 fn a_flat_reply_is_a_small_rectangle_and_the_default_an_outlined_button() {
-    use craft_theme::variant::{RadiusStep, Variant};
+    use halopdf_theme::variant::{RadiusStep, Variant};
     let (standard, _) = reply_variants(None);
     assert!(standard.iter().all(|variant| matches!(variant, Variant::Look { .. })), "the default Reply is a built-in look: {standard:?}");
-    let (flat, tokens) = reply_variants(Some(craft_review::ui::NoteReplyLook::Flat));
+    let (flat, tokens) = reply_variants(Some(halopdf_review::ui::NoteReplyLook::Flat));
     let custom = flat.iter().find_map(|variant| match variant {
         Variant::Custom(custom) => Some(*custom),
         _ => None,
@@ -395,7 +395,7 @@ fn a_composer_with_fixed_rows_keeps_post_inside_its_card_near_the_bottom() {
     });
     fixture.room(vec2(800.0, 600.0)).settle();
     fixture.type_text(&"word ".repeat(20)).settle();
-    let card = fixture.by_role(craft_ui::contract::Role::DIALOG).first().expect("the card").rect;
+    let card = fixture.by_role(halopdf_ui::contract::Role::DIALOG).first().expect("the card").rect;
     let post = fixture.by_label("Post").expect("the Post button");
     assert!(card.contains_rect(post.rect), "Post {:?} lies inside the card {card:?}", post.rect);
     fixture.click(&post).settle();
@@ -411,7 +411,7 @@ fn a_flat_reply_edge_takes_the_notes_colour() {
         let rect = Rect::from_min_size(pos2(100.0, 100.0), vec2(320.0, 200.0));
         let _ = NotePopup::new(1, "Note", rect, &NOTE, &mut drafts).color(Some([10, 20, 200])).show(ui);
     });
-    fixture.root_value(craft_review::ui::NoteReplyLook::Flat);
+    fixture.root_value(halopdf_review::ui::NoteReplyLook::Flat);
     fixture.room(vec2(1000.0, 800.0)).settle();
     let reply = fixture.by_label("Reply").expect("the pop-up shows Reply").rect;
     fn strokes(shape: &egui::Shape, out: &mut Vec<(Rect, egui::Color32)>) {

@@ -1,12 +1,12 @@
 //! Cross fill in a row: a row that takes its height from its content holds a child that fills its height at the
 //! child's measured height, and shows it across the line the row settles on, so the child never sets the line.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::display::Divider;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::testing::{Frames, last_pass_measuring_runs, trial};
 use egui::Rect;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::display::Divider;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::testing::{Frames, last_pass_measuring_runs, trial};
 use std::cell::Cell;
 
 const SNAP: f32 = 1.0;

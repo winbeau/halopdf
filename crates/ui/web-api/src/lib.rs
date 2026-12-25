@@ -22,8 +22,8 @@
 //!
 //! ```ignore
 //! use std::rc::Rc;
-//! use craft_web_api::methods::Methods;
-//! use craft_web_api::page::{PageApi, Request};
+//! use halopdf_web_api::methods::Methods;
+//! use halopdf_web_api::page::{PageApi, Request};
 //!
 //! // The control channel: send a ControlRequest, await its reply object.
 //! let request: Request = Rc::new(move |method: String, params: serde_json::Value| {
@@ -43,7 +43,7 @@ pub mod reply;
 pub mod page;
 
 #[cfg(test)]
-extern crate self as craft_web_api;
+extern crate self as halopdf_web_api;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

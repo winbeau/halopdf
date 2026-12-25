@@ -1,18 +1,18 @@
 //! A scrolling body: the wheel and the thumb move it in the frame that carries them, and its content size and
 //! scroll offset follow the content.
 
-use craft_behavior::{ColumnWidth, PartKey};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, ContainerProps, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, Trigger};
-use craft_ui::layout_components::Grid;
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::testing::layout::{Block, in_region, measured_block};
-use craft_ui::testing::text::widget_id;
-use craft_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, pointer, trial};
-use craft_ui::text::TextField;
-use craft_ui_test_kit::body::Slab;
 use egui::{Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{ColumnWidth, PartKey};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, ContainerProps, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, Trigger};
+use halopdf_ui::layout_components::Grid;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::testing::layout::{Block, in_region, measured_block};
+use halopdf_ui::testing::text::widget_id;
+use halopdf_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, pointer, trial};
+use halopdf_ui::text::TextField;
+use halopdf_ui_test_kit::body::Slab;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -62,7 +62,7 @@ fn an_out_of_view_child_does_not_run_until_it_scrolls_in() {
                 seen.body.set(Some(cx.rect));
                 seen.first_top.set(ui.next_widget_position().y);
                 for (at, count) in runs.iter().enumerate() {
-                    craft_ui::contract::Lazy::new(at, HUNDRED).show(ui, |ui| {
+                    halopdf_ui::contract::Lazy::new(at, HUNDRED).show(ui, |ui| {
                         count.set(count.get() + 1);
                         let rect = Block::new(Vec2::new(LINE.x, HUNDRED)).show(ui).rect;
                         if !ui.is_sizing_pass() {
@@ -134,7 +134,7 @@ fn a_focus_request_into_an_out_of_view_child_runs_it_and_scrolls_it_in() {
             Slab::new(ContainerProps::new().scroll(Scroll::vertical())).id_salt("panel").show(ui, |ui, cx| {
                 view.set(cx.rect);
                 for (at, (count, button)) in runs.iter().zip(&buttons).enumerate() {
-                    craft_ui::contract::Lazy::new(at, HUNDRED).show(ui, |ui| {
+                    halopdf_ui::contract::Lazy::new(at, HUNDRED).show(ui, |ui| {
                         count.set(count.get() + 1);
                         let out = Button::new(format!("Child {at}")).show(ui);
                         if !ui.is_sizing_pass() {
@@ -181,7 +181,7 @@ fn tab_reaches_the_control_of_a_child_out_of_view() {
             Slab::new(ContainerProps::new().scroll(Scroll::vertical())).id_salt("panel").show(ui, |ui, cx| {
                 view.set(cx.rect);
                 for (at, (count, button)) in runs.iter().zip(&buttons).enumerate() {
-                    craft_ui::contract::Lazy::new(at, HUNDRED).show(ui, |ui| {
+                    halopdf_ui::contract::Lazy::new(at, HUNDRED).show(ui, |ui| {
                         count.set(count.get() + 1);
                         let out = Button::new(format!("Child {at}")).show(ui);
                         if !ui.is_sizing_pass() {
@@ -206,8 +206,8 @@ fn tab_reaches_the_control_of_a_child_out_of_view() {
     assert!(runs[0].get() > 0, "the child in view runs");
     assert!(runs[1..].iter().all(|count| count.get() == 0), "no child out of view runs: {:?}", runs.iter().map(Cell::get).collect::<Vec<_>>());
     let next = buttons[1].get().0;
-    frames.frame(vec![craft_ui::testing::input::key_press(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
-    frames.frame(vec![craft_ui::testing::focus::key_release(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::input::key_press(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::focus::key_release(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
     frames.idle(2, &mut show);
     assert_eq!(frames.ctx.memory(|memory| memory.focused()), Some(next), "Tab moved focus to the next child's control");
     let (_, rect) = buttons[1].get();
@@ -272,7 +272,7 @@ fn a_column_change_of_lazy_grid_cells_runs_only_the_cells_in_view() {
                     Grid::new(if count == 1 { ONE } else { TWO }).id_salt(("row", row)).show(ui, |ui, _| {
                         for (at, runs) in chunk.iter().enumerate() {
                             let index = row * count + at;
-                            craft_ui::contract::Lazy::new(index, HUNDRED).show(ui, |ui| {
+                            halopdf_ui::contract::Lazy::new(index, HUNDRED).show(ui, |ui| {
                                 runs.set(runs.get() + 1);
                                 // Cards of one row differ in height.
                                 let rect = Block::new(Vec2::new(LINE.x, HUNDRED + GAPS * (index % 3) as f32)).show(ui).rect;
@@ -319,7 +319,7 @@ fn content_that_grows_inside_a_lazy_cell_that_fills_it_grows_its_row() {
             Slab::new(ContainerProps::new().scroll(Scroll::vertical())).id_salt("panel").show(ui, |ui, _| {
                 Grid::new(TWO).show(ui, |ui, _| {
                     for index in 0..2 {
-                        craft_ui::contract::Lazy::new(index, LINE.y).show(ui, |ui| {
+                        halopdf_ui::contract::Lazy::new(index, LINE.y).show(ui, |ui| {
                             let filled = Slab::new(ContainerProps::new().sizing(Sizing::Fill).scroll(Scroll::vertical()))
                                 .show(ui, |ui, _| Block::new(Vec2::new(LINE.x, if index == 0 { tall.get() } else { LINE.y })).show(ui).rect);
                             if let (0, false, Some(rect)) = (index, ui.is_sizing_pass(), filled.inner) {
@@ -423,10 +423,10 @@ impl LazyColumn {
             Slab::new(ContainerProps::new().scroll(Scroll::vertical())).id_salt("column").show(ui, |ui, cx| {
                 self.view.set(cx.rect);
                 for (at, count) in self.runs.iter().enumerate() {
-                    craft_ui::contract::Lazy::new(at, estimate(at)).reveal(self.reveal.get() == Some(at)).show(ui, |ui| {
+                    halopdf_ui::contract::Lazy::new(at, estimate(at)).reveal(self.reveal.get() == Some(at)).show(ui, |ui| {
                         count.set(count.get() + 1);
                         let rect = Block::new(Vec2::new(LINE.x, height(at))).show(ui).rect;
-                        if !ui.is_sizing_pass() && !craft_ui::testing::is_measuring(ui.ctx()) {
+                        if !ui.is_sizing_pass() && !halopdf_ui::testing::is_measuring(ui.ctx()) {
                             self.shown.borrow_mut().push((at, rect));
                         }
                     });
@@ -646,8 +646,8 @@ fn a_pressed_field_in_part_view_stays_put_and_tab_to_it_reveals_it() {
     assert!((fields[1].get().1.top() - second.top()).abs() < SAME, "the press moved no content: {:?} then {second:?}", fields[1].get().1);
     request(&frames.ctx, FocusTarget::Id(fields[0].get().0));
     frames.idle(2, &mut show);
-    frames.frame(vec![craft_ui::testing::input::key_press(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
-    frames.frame(vec![craft_ui::testing::focus::key_release(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::input::key_press(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::focus::key_release(egui::Key::Tab, egui::Modifiers::NONE)], &mut show);
     frames.idle(2, &mut show);
     assert_eq!(frames.ctx.memory(|memory| memory.focused()), Some(second_id), "Tab moved focus to the second field");
     let (_, rect) = fields[1].get();
@@ -709,7 +709,7 @@ fn a_focus_beside_a_scrolling_row_leaves_the_row_where_it_is() {
         });
         let row = Rect::from_min_size(Pos2::new(ORIGIN.x, bottom), ROW_VIEW);
         in_region(ui, row, |ui| {
-            craft_ui::layout_components::Row::new().scroll(Scroll::horizontal()).fill_width().id_salt("row").show(ui, |ui, _| {
+            halopdf_ui::layout_components::Row::new().scroll(Scroll::horizontal()).fill_width().id_salt("row").show(ui, |ui, _| {
                 for at in 0..10 {
                     let rect = Block::new(Vec2::new(LINE.y * 3.0, LINE.y)).id_salt(("block", at)).show(ui).rect;
                     if at == 0 && !ui.is_sizing_pass() {

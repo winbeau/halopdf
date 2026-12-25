@@ -35,12 +35,12 @@ use crate::runtime::pass_state;
 use crate::runtime::{keys, layout_memory, pointer, wheel, windows};
 use crate::style::ComponentStyle as _;
 use crate::style::{StyleCx, SurfaceKind, band_color, scroll_bar_look, surface_style};
-use craft_behavior::layout_memory::measure_tolerance;
-use craft_behavior::{CancelRule, CursorIcon, EditEvent, KeyRole, Mixed, ReorderKeys, Roving, ScrollPos, ScrollSpan, WheelRoom, WheelTaker};
-use craft_theme::variant::Tone;
 use egui::emath::GuiRounding as _;
 use egui::layers::ShapeIdx;
 use egui::{Context, CornerRadius, Id, Pos2, Rect, Shape, Ui, UiBuilder, Vec2};
+use halopdf_behavior::layout_memory::measure_tolerance;
+use halopdf_behavior::{CancelRule, CursorIcon, EditEvent, KeyRole, Mixed, ReorderKeys, Roving, ScrollPos, ScrollSpan, WheelRoom, WheelTaker};
+use halopdf_theme::variant::Tone;
 use std::any::Any;
 use std::sync::Arc;
 
@@ -244,7 +244,7 @@ impl<C: Container> ShapeHooks<C> for BodyHooks<'_> {
                 (view.x, self.last_extent.0, self.offset.x, false)
             };
             let span = ScrollSpan::new(0.0..f64::from(extent).max(f64::from(visible)), offset..offset + f64::from(visible));
-            if let Some(range) = craft_behavior::scroll::jump(&span, mv) {
+            if let Some(range) = halopdf_behavior::scroll::jump(&span, mv) {
                 if vertical {
                     self.offset.y = range.start;
                 } else {
@@ -371,7 +371,7 @@ impl<C: Container> ShapeHooks<C> for BodyHooks<'_> {
         let props = comp.props(Internal::new());
         match self.sizing(props) {
             Sizing::Fill => {
-                use craft_behavior::Axis;
+                use halopdf_behavior::Axis;
                 // The available rect, not at least it: a fill child that took the whole room in an earlier pass (a
                 // content-sized layer offers its whole room before the footer is known) must not keep its remembered
                 // size once the room is less.
@@ -391,16 +391,16 @@ impl<C: Container> ShapeHooks<C> for BodyHooks<'_> {
                 let room = if held { room.min(crate::layout::flow_room(ui).x) } else { room };
                 // Given the height of the row line it sits on, it fills that line (`given_axes`).
                 let height = if self.given.1 {
-                    crate::layout::fill_size(ui, id, craft_behavior::Axis::Y, size.y, crate::layout::flow_room(ui).y, true)
+                    crate::layout::fill_size(ui, id, halopdf_behavior::Axis::Y, size.y, crate::layout::flow_room(ui).y, true)
                 } else {
                     size.y
                 };
-                Vec2::new(crate::layout::fill_size(ui, id, craft_behavior::Axis::X, size.x, room, self.given.0 || held), height)
+                Vec2::new(crate::layout::fill_size(ui, id, halopdf_behavior::Axis::X, size.x, room, self.given.0 || held), height)
             }
             // Its content's width, and the height as `Fill` takes it.
             Sizing::FillHeight => {
                 let room = crate::layout::flow_room(ui);
-                Vec2::new(size.x, crate::layout::fill_size(ui, id, craft_behavior::Axis::Y, size.y, room.y, self.given.1))
+                Vec2::new(size.x, crate::layout::fill_size(ui, id, halopdf_behavior::Axis::Y, size.y, room.y, self.given.1))
             }
             Sizing::Content => size,
         }
@@ -517,7 +517,7 @@ impl<C: Container> ShapeHooks<C> for BodyHooks<'_> {
         // their buttons keep their clicks.
         if props.header.is_some_and(|header| header.band == DragBand::Reorder) && regions.header.height() > 0.0 {
             pcx.part(REORDER_BAND, regions.header)
-                .sense(craft_behavior::Sense::DRAG)
+                .sense(halopdf_behavior::Sense::DRAG)
                 .cursor(CursorIcon::Grab)
                 .drag_cursor(CursorIcon::Grabbing)
                 .pointer_only("Cmd+] and Cmd+[ move the section, with Shift to the ends");
@@ -571,7 +571,7 @@ impl<C: Container> ShapeHooks<C> for BodyHooks<'_> {
             self.open = !self.open;
         }
         self.band_double(cx.core);
-        self.surface_press(comp.sense().contains(craft_behavior::Sense::SURFACE), cx.core);
+        self.surface_press(comp.sense().contains(halopdf_behavior::Sense::SURFACE), cx.core);
         let band = props.header.is_some_and(|header| header.band == DragBand::Move);
         if (band || matches!(props.mount, Mount::Viewport { .. } | Mount::Window { .. }))
             && let Some(viewport) = os_window(props, cx.core.memory.ctx(), cx.core.id, &cx.core.env)
@@ -661,7 +661,7 @@ impl<C: Container> ShapeHooks<C> for BodyHooks<'_> {
             && match crate::runtime::focus::focus_in_scope(&cx.core.ctx, id) {
                 Some(true) => matches!(
                     keys::scope_escape(&cx.core.ctx, policy.cancel, pointer::press_captured(&cx.core.ctx), false),
-                    Some(craft_behavior::focus::EscapeStep::CloseScope)
+                    Some(halopdf_behavior::focus::EscapeStep::CloseScope)
                 ),
                 Some(false) => false,
                 None => policy.cancel == CancelRule::Close && keys::take_window_cancel(&cx.core.ctx),
@@ -827,7 +827,7 @@ impl BodyHooks<'_> {
 
     /// Opens the measuring run of `cx`'s container: its rect at the room's start edge, which `cx` takes, and the layer
     /// the run lays the regions out on.
-    fn begin_measure_run(&mut self, at: &Measuring<'_, '_>, core: &mut CxCore<'_>, padding: craft_behavior::Insets) -> (areas::LayerKey, Rect) {
+    fn begin_measure_run(&mut self, at: &Measuring<'_, '_>, core: &mut CxCore<'_>, padding: halopdf_behavior::Insets) -> (areas::LayerKey, Rect) {
         let (id, ctx) = (core.id, at.ui.ctx());
         #[cfg(feature = "testing")]
         crate::runtime::measure::count_body(ctx, id);
@@ -849,7 +849,7 @@ impl BodyHooks<'_> {
             Rect::from_min_size(origin, self.room)
         };
         core.rect = rect;
-        core.flow = craft_behavior::Flow::new(rect, at.env.direction.is_rtl());
+        core.flow = halopdf_behavior::Flow::new(rect, at.env.direction.is_rtl());
         core.content_rect = core.flow.inset(padding);
         (measure_layer(&self.props, id, at.ui), rect)
     }
@@ -1386,7 +1386,7 @@ impl BodyHooks<'_> {
         &mut self,
         run: &BodyRun<'_>,
         ui: &mut Ui,
-        (transform, root_sense, rect, body_rect): (craft_behavior::CanvasTransform, craft_behavior::Sense, Rect, Rect),
+        (transform, root_sense, rect, body_rect): (halopdf_behavior::CanvasTransform, halopdf_behavior::Sense, Rect, Rect),
         bcx: &mut BodyCx<'_>,
         bars: &mut Vec2,
         end: &mut dyn FnMut(&mut Ui, &mut BodyCx<'_>),
@@ -1853,7 +1853,7 @@ impl BodyHooks<'_> {
         self.egui_cell = at.env.egui_cell;
         // A body that fills the main axis of the body it sits in is measured and shown at its share of it. The first
         // sweep of that body's measuring run only counts it: its contents run in the second sweep, at the share.
-        let (x, y) = (craft_behavior::Axis::X, craft_behavior::Axis::Y);
+        let (x, y) = (halopdf_behavior::Axis::X, halopdf_behavior::Axis::Y);
         // Along an axis the flow does not bound it fills nothing (`sized`): it measures its content there. In a `Stack`
         // body that scrolls along y it shares what the view shows.
         let bounded = crate::layout::flow_room(at.ui);

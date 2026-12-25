@@ -1,6 +1,6 @@
 //! The browser save picker's refusal rule (#1246).
 
-use craft_host::Picked;
+use halopdf_host::Picked;
 use wasm_bindgen_test::{wasm_bindgen_test, wasm_bindgen_test_configure};
 
 use crate::browser_files::{page_or_download, rejected};
@@ -54,7 +54,7 @@ fn a_write_goes_to_the_embedding_page_and_downloads_only_without_one() {
             downloads += 1;
             Ok(())
         }),
-        Err(craft_host::FileError::Other("a.pdf 3".into())),
+        Err(halopdf_host::FileError::Other("a.pdf 3".into())),
         "the page's refusal is the write's"
     );
     assert_eq!(downloads, 0, "a page that answers is the only save");

@@ -25,7 +25,7 @@ fn indicator(cx: &crate::style::StyleCx<'_>, radius: egui::CornerRadius) -> crat
     use crate::style::{Flags, SurfaceKind, SurfaceLook};
     let mut look = SurfaceLook::new(well(cx).on(on_fill(cx).off)).kind(SurfaceKind::Sunken).radius(radius).border_replaces_edge();
     if matches!(cx.surface(SurfaceKind::Sunken).edge, crate::style::SurfaceEdge::Border(_)) {
-        let edge = outline(cx).on(on_fill(cx).off).when(Flags::INVALID, cx.tone(craft_theme::variant::Tone::Bad));
+        let edge = outline(cx).on(on_fill(cx).off).when(Flags::INVALID, cx.tone(halopdf_theme::variant::Tone::Bad));
         look = look.border(edge, cx.tokens.stroke.medium);
     }
     look
@@ -35,7 +35,7 @@ fn indicator(cx: &crate::style::StyleCx<'_>, radius: egui::CornerRadius) -> crat
 /// its checked state is told by the mark alone.
 fn quiet_indicator(cx: &crate::style::StyleCx<'_>, radius: egui::CornerRadius) -> crate::style::SurfaceLook {
     use crate::style::{SurfaceKind, SurfaceLook};
-    use craft_theme::{Stateful, States};
+    use halopdf_theme::{Stateful, States};
     let dark = cx.color(cx.tokens.color.surface.scrim);
     let edge = cx.color(cx.tokens.color.text.faint);
     let fill = Stateful::new(dark).off(States::new(dark, dark, dark, dark));
@@ -44,14 +44,14 @@ fn quiet_indicator(cx: &crate::style::StyleCx<'_>, radius: egui::CornerRadius) -
 
 /// The mark of a quiet check box: `text.on_strong`, white in every theme, in both states: the well under it is the
 /// scrim, dark in every theme.
-fn quiet_mark(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::StyleColor> {
-    craft_theme::Stateful::new(cx.color(cx.tokens.color.text.on_strong))
+fn quiet_mark(cx: &crate::style::StyleCx<'_>) -> halopdf_theme::Stateful<crate::style::StyleColor> {
+    halopdf_theme::Stateful::new(cx.color(cx.tokens.color.text.on_strong))
 }
 
 /// The fill of a check box, radio button or switch track while off: a field's well, the state layer's press fill while
 /// pressed, and the panel while disabled, so a disabled off control is an empty frame.
-fn well(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::StyleColor> {
-    use craft_theme::{Stateful, States};
+fn well(cx: &crate::style::StyleCx<'_>) -> halopdf_theme::Stateful<crate::style::StyleColor> {
+    use halopdf_theme::{Stateful, States};
     let colors = &cx.tokens.color;
     let (well, pressed, disabled) = (cx.color(colors.control.well), cx.color(colors.state.pressed), cx.color(colors.state.disabled_fill));
     Stateful::new(well).off(States::new(well, well, pressed, disabled))
@@ -59,8 +59,8 @@ fn well(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::S
 
 /// The fill of a check box, radio button or switch track while on: the accent, its pressed shade while pressed, and
 /// `text.disabled` while disabled.
-fn on_fill(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::StyleColor> {
-    use craft_theme::{Stateful, States};
+fn on_fill(cx: &crate::style::StyleCx<'_>) -> halopdf_theme::Stateful<crate::style::StyleColor> {
+    use halopdf_theme::{Stateful, States};
     let accent = &cx.tokens.color.accent;
     let (solid, pressed, disabled) = (cx.color(accent.solid), cx.color(accent.pressed), cx.color(cx.tokens.color.text.disabled));
     Stateful::new(solid).off(States::new(solid, solid, pressed, disabled))
@@ -68,8 +68,8 @@ fn on_fill(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style
 
 /// The mark on an on-accent fill (check, dash, dot): `text.on_accent`, and the panel while disabled, cut into the
 /// disabled box.
-fn mark(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::StyleColor> {
-    use craft_theme::{Stateful, States};
+fn mark(cx: &crate::style::StyleCx<'_>) -> halopdf_theme::Stateful<crate::style::StyleColor> {
+    use halopdf_theme::{Stateful, States};
     let colors = &cx.tokens.color;
     let (mark, disabled) = (cx.color(colors.text.on_accent), cx.color(colors.state.disabled_fill));
     Stateful::new(mark).off(States::new(mark, mark, mark, disabled))
@@ -77,12 +77,12 @@ fn mark(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::S
 
 /// The outline of a check box, radio button or switch track: `text.faint`, moved only as far as it needs to be
 /// identifiable on the well and on the panel and raised surfaces; `text.muted` under the pointer.
-fn outline(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::StyleColor> {
-    use craft_theme::{Contrast, Stateful, States};
+fn outline(cx: &crate::style::StyleCx<'_>) -> halopdf_theme::Stateful<crate::style::StyleColor> {
+    use halopdf_theme::{Contrast, Stateful, States};
     let colors = &cx.tokens.color;
     let high = cx.contrast() == Contrast::High;
     let rest =
-        cx.color(craft_theme::identifiable_outline(colors.text.faint, colors.control.well, &[colors.surface.panel, colors.surface.raised], high));
+        cx.color(halopdf_theme::identifiable_outline(colors.text.faint, colors.control.well, &[colors.surface.panel, colors.surface.raised], high));
     let (muted, disabled) = (cx.color(colors.text.muted), cx.color(colors.text.disabled));
     Stateful::new(rest).off(States::new(rest, muted, muted, disabled))
 }

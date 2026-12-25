@@ -1,6 +1,6 @@
 //! Built-in words of the canvas family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the canvas controls.
     pub struct CanvasWords {
         crop_whole: "cropOverlay.whole" = "Whole frame";
@@ -39,7 +39,7 @@ craft_ui::words! {
     }
 }
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the split views.
     pub struct SplitWords {
         /// A pane's accessible name. `{n}` stands for its number, counted from 1 in reading order.

@@ -9,9 +9,9 @@ use crate::runtime::egui::{clipboard, focus as egui_focus, input as egui_input, 
 use crate::runtime::focus::{EditSet, KeepKeys, KeyUse};
 use crate::runtime::keys::{self, Intents};
 use crate::runtime::{commands, ime, wheel};
-use craft_behavior::{EditCommand, EditorInput, Intent, PartKey, TextPos};
-use craft_keymap::Mods;
 use egui::{Context, Id, Pos2, Rect, Ui};
+use halopdf_behavior::{EditCommand, EditorInput, Intent, PartKey, TextPos};
+use halopdf_keymap::Mods;
 use std::any::Any;
 use std::sync::Arc;
 
@@ -294,12 +294,12 @@ fn scroll_after(ui: &Ui, widget: Id, view: Rect, shown: &text_edit::Shown, ran: 
         let gated = crate::runtime::env::Env::of(ui).wheel == crate::runtime::env::WheelScope::Gated;
         wheel::register(
             ctx,
-            craft_behavior::WheelTaker::new(widget, view)
+            halopdf_behavior::WheelTaker::new(widget, view)
                 .vertical(true)
                 .scrolls(true)
                 .gated(gated)
-                .notch(craft_behavior::WheelNotch::Points(line))
-                .room(craft_behavior::WheelRoom::new(egui::vec2(0.0, next), egui::vec2(0.0, max - next))),
+                .notch(halopdf_behavior::WheelNotch::Points(line))
+                .room(halopdf_behavior::WheelRoom::new(egui::vec2(0.0, next), egui::vec2(0.0, max - next))),
         );
     }
 }
@@ -559,7 +559,7 @@ pub(crate) fn run(state: &mut TextState, mut input: AdapterIn<'_>) -> AdapterOut
     };
     // A secondary press inside the selection keeps the selection for the edit menu it opens, as native fields do;
     // egui's widget moves the caret to any press, so the selection from before the press is put back.
-    let secondary = crate::runtime::pointer::frame_raw(ctx).press.is_some_and(|press| press.button == craft_behavior::PointerButton::Secondary);
+    let secondary = crate::runtime::pointer::frame_raw(ctx).press.is_some_and(|press| press.button == halopdf_behavior::PointerButton::Secondary);
     let kept = selection(ctx, widget).filter(|(caret, anchor)| secondary && caret != anchor);
     let shown = text_edit::show(input.ui, &env, edit);
     crate::runtime::pointer::record_text_widget(ctx, widget, input.id);

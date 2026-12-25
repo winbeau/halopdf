@@ -1,11 +1,11 @@
 //! `Picture`: its SVG source on hostile input, and sizing in device pixels.
 
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::display::{Picture, PictureSize};
-use craft_ui::list::ThumbAspect;
-use craft_ui::runtime::env::Scale;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Color32, ColorImage, Rect, Shape, Vec2, pos2, vec2};
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::display::{Picture, PictureSize};
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::runtime::env::Scale;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -18,7 +18,7 @@ const WIDE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80
 /// An SVG picture with no aspect is as wide as its view box says; an aspect set explicitly wins.
 #[trial]
 fn an_svg_picture_without_an_aspect_takes_its_view_box_aspect() {
-    use craft_ui::list::ThumbAspect;
+    use halopdf_ui::list::ThumbAspect;
     let mut fixture = Fixture::new(|ui| {
         Picture::svg("Wide", WIDE).show(ui);
         Picture::svg("Square", WIDE).aspect(ThumbAspect::SQUARE).show(ui);

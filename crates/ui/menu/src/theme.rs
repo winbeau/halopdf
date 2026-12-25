@@ -6,8 +6,8 @@
 //! the app stores it and installs the theme. The app passes the theme rows, so this crate needs
 //! no theme store.
 
-use craft_keymap::CommandRef;
-use craft_theme::ThemeId;
+use halopdf_keymap::CommandRef;
+use halopdf_theme::ThemeId;
 
 /// The command every Appearance row runs: `{"mode":"system"}`, `{"mode":"next"}` or
 /// `{"theme": "<id>", "dark": <bool>}`.

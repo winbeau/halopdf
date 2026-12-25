@@ -1,6 +1,6 @@
-//! Integration tests of craft-keymap: keymap.
+//! Integration tests of halopdf-keymap: keymap.
 
-use craft_keymap::{
+use halopdf_keymap::{
     Active, Binding, Chord, CommandDef, CommandRef, DropReason, Key, KeyInput, Keymap, Layout, Lookup, MAX_COMMANDS, Matcher, Mods, Overrides,
     Platform, Policy, Press, Problem, Scope, Scopes,
 };
@@ -142,7 +142,7 @@ fn overrides_write_the_map_form_unless_a_command_has_several_keys() {
 
     #[derive(serde::Serialize)]
     struct Prefs {
-        #[serde(with = "craft_keymap::keymap::overrides_list")]
+        #[serde(with = "halopdf_keymap::keymap::overrides_list")]
         shortcuts: Overrides,
     }
     let mut single = Overrides::new();
@@ -263,7 +263,7 @@ fn a_held_shift_runs_the_shift_kept_binding_before_rule_3_drops_it() {
 /// must answer as the lookup does.
 #[test]
 fn tools_sharing_a_chord_show_it_as_the_lookup_runs_them() {
-    use craft_keymap::CommandKind;
+    use halopdf_keymap::CommandKind;
     let tool = |id: &str, group: &str, keys: &[&str]| app(id, keys).with_kind(CommandKind::Tool { group: Some(group.into()) });
     let catalog = vec![
         tool("tool.marquee", "select", &["M"]),

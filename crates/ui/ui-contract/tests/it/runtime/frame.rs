@@ -1,16 +1,16 @@
 //! The frame loop: installed options, the one-press rule, the per-frame output, and the command states a settled
 //! memoized view shows.
 
-use craft_ui::contract::{
+use egui::{Event, Id, Modifiers, PointerButton, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::contract::{
     CommandSet, Common, Component, Container, ContainerProps, Cx, MemoProps, MemoView, Mount, Overlay, Props as _, Role, Show as _,
     ShowContainer as _,
 };
-use craft_ui::runtime::commands::{CommandGate, CommandInput, CommandRef};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, MemoRun, last_frame_memo_runs, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
-use egui::{Event, Id, Modifiers, PointerButton, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::runtime::commands::{CommandGate, CommandInput, CommandRef};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, MemoRun, last_frame_memo_runs, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use std::cell::{Cell, RefCell};
 
 const AT: Pos2 = Pos2::new(20.0, 12.0);
@@ -63,8 +63,8 @@ fn one_press_per_pass_and_a_discard_pass_gets_no_held_events() {
 /// forty leaves makes as many lookups as one of ten.
 #[trial]
 fn a_settled_pass_looks_up_as_many_services_for_forty_leaves_as_for_ten() {
-    use craft_ui::runtime::egui::memory::service_lookups;
-    use craft_ui_test_kit::contract::Panel;
+    use halopdf_ui::runtime::egui::memory::service_lookups;
+    use halopdf_ui_test_kit::contract::Panel;
     let settled_lookups = |leaves: usize| {
         let mut frames = Frames::new();
         let mut show = |ui: &mut egui::Ui| {
@@ -101,7 +101,7 @@ fn gate(refuses: bool) -> CommandInput {
 }
 
 /// A modal layer with an empty body.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container, unregistered)]
 struct Modal {
     #[common]
@@ -259,7 +259,7 @@ fn frames_over_a_given_context_run_on_it() {
     frames.frame(vec![], |ui| ran_on.push(ui.ctx() == &ctx));
     assert!(!ran_on.is_empty() && ran_on.iter().all(|on| *on), "every pass ran on the given context");
     assert!(
-        matches!(craft_ui::install(&ctx, craft_ui::testing::install_spec()), Err(craft_ui::runtime::InstallError::AlreadyInstalled)),
+        matches!(halopdf_ui::install(&ctx, halopdf_ui::testing::install_spec()), Err(halopdf_ui::runtime::InstallError::AlreadyInstalled)),
         "the driver installed the runtime on the given context"
     );
     let mut again = Frames::over(ctx.clone());
@@ -273,7 +273,7 @@ fn frames_over_a_given_context_run_on_it() {
 struct Routed {}
 
 fn routed(_: &mut Routed, ui: &mut Ui) {
-    INSIDE_SEEN.with(|seen| Probe::new(seen).label("Inside").sense(craft_behavior::Sense::CLICK).show(ui));
+    INSIDE_SEEN.with(|seen| Probe::new(seen).label("Inside").sense(halopdf_behavior::Sense::CLICK).show(ui));
 }
 
 /// An AccessKit request routed to a component inside a settled memoized view reaches it: the view runs once in the
@@ -281,12 +281,12 @@ fn routed(_: &mut Routed, ui: &mut Ui) {
 /// it. The probes take no focus, so no focus request runs the view in their place.
 #[trial]
 fn a_routed_access_request_runs_its_settled_view_once() {
-    use craft_ui::testing::focus::{AccessActionKind, access_request};
+    use halopdf_ui::testing::focus::{AccessActionKind, access_request};
     let outside = RefCell::new(Seen::default());
     let show = |ui: &mut Ui| {
         in_region(ui, Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(200.0, 80.0)), |ui| {
             MemoView::new("routed", Routed {}, routed).show(ui);
-            Probe::new(&outside).label("Outside").sense(craft_behavior::Sense::CLICK).show(ui);
+            Probe::new(&outside).label("Outside").sense(halopdf_behavior::Sense::CLICK).show(ui);
         });
     };
     let mut frames = Frames::new();

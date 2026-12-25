@@ -59,7 +59,7 @@ pub(crate) struct NodeSpec {
     pub description: Option<String>,
     pub placeholder: Option<String>,
     pub value: Option<String>,
-    pub color: Option<craft_theme::Srgba>,
+    pub color: Option<halopdf_theme::Srgba>,
     pub url: Option<String>,
     pub shortcut: Option<String>,
     pub access_key: Option<char>,

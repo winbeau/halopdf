@@ -5,10 +5,10 @@ use crate::contract::{Props as _, Show as _, ShowContainer as _};
 use crate::layout_components::Grid;
 use crate::primitives::IconSpec;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::{ColumnWidth, IconId};
-use craft_theme::ControlSize;
-use craft_theme::variant::Tone;
 use egui::Ui;
+use halopdf_behavior::{ColumnWidth, IconId};
+use halopdf_theme::ControlSize;
+use halopdf_theme::variant::Tone;
 
 #[story(Icon<'static>, covers = [Default], drive = Drive::Never)]
 fn icon(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

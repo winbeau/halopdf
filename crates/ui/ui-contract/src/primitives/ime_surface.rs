@@ -3,8 +3,8 @@
 //! `EditorInput` and reports `EditorState`.
 
 use crate::runtime::memory::sub;
-use craft_behavior::PartKey;
 use egui::Id;
+use halopdf_behavior::PartKey;
 
 /// The handle of an editor part's focus widget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

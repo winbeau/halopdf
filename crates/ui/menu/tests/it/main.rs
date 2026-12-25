@@ -1,4 +1,4 @@
-//! The integration binary of craft-menu: every test is a registered trial.
+//! The integration binary of halopdf-menu: every test is a registered trial.
 
 #[cfg(target_os = "macos")]
 mod appkit;
@@ -14,13 +14,13 @@ mod sample;
 pub(crate) mod shortcuts;
 pub(crate) mod title_bar;
 
-craft_ui::registry!();
+halopdf_ui::registry!();
 
 #[cfg(target_os = "macos")]
 const APPKIT_CHILD: &str = "--craft-menu-appkit-child";
 
 #[cfg(target_os = "macos")]
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn mac_appkit() {
     // AppKit must own the process main thread. The parent remains a normal filterable trial.
     let status = std::process::Command::new(std::env::current_exe().expect("menu test executable"))
@@ -36,8 +36,8 @@ fn main() {
         return appkit::run();
     }
     #[cfg(feature = "suite")]
-    let registry = craft_ui::testing::Registry::of(&[register, craft_menu::testing::register]);
+    let registry = halopdf_ui::testing::Registry::of(&[register, halopdf_menu::testing::register]);
     #[cfg(not(feature = "suite"))]
-    let registry = craft_ui::testing::Registry::of(&[register]);
-    craft_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &registry);
+    let registry = halopdf_ui::testing::Registry::of(&[register]);
+    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &registry);
 }

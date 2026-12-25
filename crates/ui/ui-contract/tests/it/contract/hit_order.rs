@@ -1,19 +1,19 @@
 //! The stacking order of a component's `over` parts and the children it shows from `paint_over` (8.3): one rule, a
 //! later child ranks above an earlier `over` part.
 
-use craft_behavior::{PartKey, PressPhase, Sense};
-use craft_ui::contract::{Common, Component, Container, ContainerProps, Cx, PaintUi, PartsCx, Pointer as _, Props as _, Role, ShowContainer as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{PartKey, PressPhase, Sense};
+use halopdf_ui::contract::{Common, Component, Container, ContainerProps, Cx, PaintUi, PartsCx, Pointer as _, Props as _, Role, ShowContainer as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use std::cell::RefCell;
 
 const OVER_PART: PartKey = PartKey::new("grip");
 
 /// An arena container with an `over` part across its rect and a child it shows from `paint_over` at the same rect.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Overlaid<'a> {
     #[common]

@@ -16,47 +16,44 @@ repository = "https://github.com/winbeau/halopdf"
 edit-session = "1.0.0"
 # The interface components (crates/ui), from craft-libs.
 craft = { path = "crates/ui/craft", version = "0.23.1" }
-craft-behavior = { path = "crates/ui/behavior", version = "0.23.1" }
-craft-browse = { path = "crates/ui/browse", version = "0.23.1" }
-craft-color-ui = { path = "crates/ui/color-ui", version = "0.23.1" }
-craft-dialogs = { path = "crates/ui/dialogs", version = "0.23.1" }
-craft-draw = { path = "crates/ui/draw", version = "0.23.1" }
-craft-font-catalog = { path = "crates/ui/font-catalog", version = "0.23.1", default-features = false }
-craft-font-manager = { path = "crates/ui/font-manager", version = "0.23.1" }
-craft-fonts-build = { path = "crates/ui/fonts-build", version = "0.23.1" }
-craft-host = { path = "crates/ui/host", version = "0.23.1" }
-craft-i18n = { path = "crates/ui/i18n", version = "0.23.1" }
-craft-imaging = { path = "crates/ui/imaging", version = "0.23.1" }
-craft-keymap = { path = "crates/ui/keymap", version = "0.23.1" }
-craft-menu = { path = "crates/ui/menu", version = "0.23.1" }
-craft-pages = { path = "crates/ui/pages", version = "0.23.1" }
-craft-platform = { path = "crates/ui/desktop", version = "0.23.1" }
-craft-print = { path = "crates/ui/system-print", version = "0.23.1" }
-craft-quit = { path = "crates/ui/quit", version = "0.23.1" }
-craft-review = { path = "crates/ui/review", version = "0.23.1" }
-craft-settings = { path = "crates/ui/settings", version = "0.23.1" }
-craft-svg = { path = "crates/ui/svg", version = "0.23.1" }
-craft-text = { path = "crates/ui/text", version = "0.23.1" }
-craft-theme = { path = "crates/ui/theme", version = "0.23.1" }
-craft-tracked = { path = "crates/ui/tracked", version = "0.23.1" }
-craft-ui = { path = "crates/ui/ui", version = "0.23.1" }
-craft-ui-canvas = { path = "crates/ui/ui-canvas", version = "0.23.1" }
-craft-ui-contract = { path = "crates/ui/ui-contract", version = "0.23.1" }
-craft-ui-macros = { path = "crates/ui/ui-macros", version = "0.23.1" }
-craft-ui-panels = { path = "crates/ui/ui-panels", version = "0.23.1" }
-craft-ui-patterns = { path = "crates/ui/ui-patterns", version = "0.23.1" }
-craft-ui-shell = { path = "crates/ui/ui-shell", version = "0.23.1" }
-craft-ui-test-kit = { path = "crates/ui/ui-test-kit", version = "0.23.1" }
-craft-ui-widgets = { path = "crates/ui/ui-widgets", version = "0.23.1" }
-craft-web-api = { path = "crates/ui/web-api", version = "0.23.1" }
-craft-web-host = { path = "crates/ui/web-host", version = "0.23.1" }
-craft-win32 = { path = "crates/ui/win32", version = "0.23.1" }
-craft-window = { path = "crates/ui/window", version = "0.23.1" }
-craft-atomic = { package = "halopdf-atomic", path = "crates/atomic", version = "0.23.1" }
-craft-codepage = { package = "halopdf-codepage", path = "crates/codepage", version = "0.23.1" }
-craft-cms = { package = "halopdf-cms", path = "crates/cms", version = "0.23.1" }
-craft-docpath = { package = "halopdf-docpath", path = "crates/docpath", version = "0.23.1" }
+halopdf-behavior = { path = "crates/ui/behavior", version = "0.23.1" }
+halopdf-browse = { path = "crates/ui/browse", version = "0.23.1" }
+halopdf-color-ui = { path = "crates/ui/color-ui", version = "0.23.1" }
+halopdf-dialogs = { path = "crates/ui/dialogs", version = "0.23.1" }
+halopdf-draw = { path = "crates/ui/draw", version = "0.23.1" }
+halopdf-font-catalog = { path = "crates/ui/font-catalog", version = "0.23.1", default-features = false }
+halopdf-font-manager = { path = "crates/ui/font-manager", version = "0.23.1" }
+halopdf-fonts-build = { path = "crates/ui/fonts-build", version = "0.23.1" }
+halopdf-host = { path = "crates/ui/host", version = "0.23.1" }
+halopdf-i18n = { path = "crates/ui/i18n", version = "0.23.1" }
+halopdf-imaging = { path = "crates/ui/imaging", version = "0.23.1" }
+halopdf-keymap = { path = "crates/ui/keymap", version = "0.23.1" }
+halopdf-menu = { path = "crates/ui/menu", version = "0.23.1" }
+halopdf-pages = { path = "crates/ui/pages", version = "0.23.1" }
+halopdf-desktop = { path = "crates/ui/desktop", version = "0.23.1" }
+halopdf-system-print = { path = "crates/ui/system-print", version = "0.23.1" }
+halopdf-quit = { path = "crates/ui/quit", version = "0.23.1" }
+halopdf-review = { path = "crates/ui/review", version = "0.23.1" }
+halopdf-settings = { path = "crates/ui/settings", version = "0.23.1" }
+halopdf-svg = { path = "crates/ui/svg", version = "0.23.1" }
+halopdf-text = { path = "crates/ui/text", version = "0.23.1" }
+halopdf-theme = { path = "crates/ui/theme", version = "0.23.1" }
+halopdf-tracked = { path = "crates/ui/tracked", version = "0.23.1" }
+halopdf-ui = { path = "crates/ui/ui", version = "0.23.1" }
+halopdf-ui-canvas = { path = "crates/ui/ui-canvas", version = "0.23.1" }
+halopdf-ui-contract = { path = "crates/ui/ui-contract", version = "0.23.1" }
+halopdf-ui-macros = { path = "crates/ui/ui-macros", version = "0.23.1" }
+halopdf-ui-panels = { path = "crates/ui/ui-panels", version = "0.23.1" }
+halopdf-ui-patterns = { path = "crates/ui/ui-patterns", version = "0.23.1" }
+halopdf-ui-shell = { path = "crates/ui/ui-shell", version = "0.23.1" }
+halopdf-ui-test-kit = { path = "crates/ui/ui-test-kit", version = "0.23.1" }
+halopdf-ui-widgets = { path = "crates/ui/ui-widgets", version = "0.23.1" }
+halopdf-web-api = { path = "crates/ui/web-api", version = "0.23.1" }
+halopdf-web-host = { path = "crates/ui/web-host", version = "0.23.1" }
+halopdf-win32 = { path = "crates/ui/win32", version = "0.23.1" }
+halopdf-window = { path = "crates/ui/window", version = "0.23.1" }
 # internal
+halopdf-atomic = { path = "crates/atomic", version = "0.23.1" }
 halopdf-docpath = { path = "crates/docpath", version = "0.23.1" }
 halopdf-jpeg = { path = "crates/jpeg", version = "0.23.1" }
 halopdf-tiff = { path = "crates/tiff", version = "0.23.1" }

@@ -1,11 +1,11 @@
 //! Roving groups, arena members and part stops: what Tab reaches and what a component reads as focused.
 
 use super::{control, focused, id, tap};
-use craft_behavior::{Input, Intent, NavShape, Roving};
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::testing::focus::{Group, Stop, activated_member, intents_of, is_focused, register_group, register_stop, widget};
-use craft_ui::testing::{Frames, trial};
 use egui::{Key, Modifiers, Ui};
+use halopdf_behavior::{Input, Intent, NavShape, Roving};
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::testing::focus::{Group, Stop, activated_member, intents_of, is_focused, register_group, register_stop, widget};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::{Cell, RefCell};
 
 /// Skeleton `r8_member_focus::member_focus_moves_with_arrows_and_reads_through_the_focus_service`: a radio

@@ -14,9 +14,9 @@ use crate::runtime::env::{Env, Label};
 use crate::runtime::layout_memory;
 use crate::runtime::memory::sub;
 use crate::style::{Flags, Ink, Stateful, StyleColor, StyleCx};
-use craft_behavior::PartRef;
-use craft_theme::{ControlSize, Variant};
 use egui::{Id, Rect, Response, Ui};
+use halopdf_behavior::PartRef;
+use halopdf_theme::{ControlSize, Variant};
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -154,8 +154,8 @@ impl PaintUi<'_> {
         layout_memory::boundary(&ctx, true, || {
             let placed = crate::layout::ColumnGroup::field(&mut *self.ui, |ui| label::leaf(ui, &env, &at, &mut child, None));
             let mut control = placed.control;
-            if child.fills() != Some(craft_behavior::Axis::Y) {
-                let ideal = run::measure_under(&mut child, &*self.ui, Some(id), craft_behavior::Proposal::Ideal, Some(&under));
+            if child.fills() != Some(halopdf_behavior::Axis::Y) {
+                let ideal = run::measure_under(&mut child, &*self.ui, Some(id), halopdf_behavior::Proposal::Ideal, Some(&under));
                 control.max.y = control.max.y.min(control.min.y + ideal.y);
             }
             let output = self.child_with(id, control, child, None, under.inside.clone());

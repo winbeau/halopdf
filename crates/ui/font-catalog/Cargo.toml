@@ -1,5 +1,5 @@
 [package]
-name = "craft-font-catalog"
+name = "halopdf-font-catalog"
 description = "Installed fonts for the Craft apps: discovery on every platform, family, style and PostScript lookup, and loading shared between threads."
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ repository.workspace = true
 [features]
 default = ["system"]
 # The platform's font service through fontique: CoreText on macOS, DirectWrite on Windows,
-# fontconfig on Linux and FreeBSD. The same version and features craft-ui's system fonts use, so
+# fontconfig on Linux and FreeBSD. The same version and features halopdf-ui's system fonts use, so
 # the apps build fontique once.
 system = ["dep:fontique"]
 

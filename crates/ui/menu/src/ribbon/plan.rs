@@ -23,11 +23,11 @@ impl GroupWidths {
 }
 
 /// The level of each group for `available` width, by the rule of a row's levelled units
-/// (`craft_ui::layout::plan_levels`), which the ribbon's row applies to its groups. Groups shrink from the end: first
+/// (`halopdf_ui::layout::plan_levels`), which the ribbon's row applies to its groups. Groups shrink from the end: first
 /// each to compact, then each to collapsed, stopping as soon as the row fits. Then, from the start, each group takes
 /// back a level while the row still fits: shrinking a wide group can free room an earlier group no longer needed to
 /// give up. A width that is not a number never fits, so it gives nothing back.
 pub fn plan(widths: &[GroupWidths], available: f32) -> Vec<GroupLevel> {
     let units: Vec<Vec<f32>> = widths.iter().map(|group| vec![group.full, group.compact, group.collapsed]).collect();
-    craft_ui::layout::plan_levels(&units, available).into_iter().map(|at| LEVELS.get(at).copied().unwrap_or(GroupLevel::Collapsed)).collect()
+    halopdf_ui::layout::plan_levels(&units, available).into_iter().map(|at| LEVELS.get(at).copied().unwrap_or(GroupLevel::Collapsed)).collect()
 }

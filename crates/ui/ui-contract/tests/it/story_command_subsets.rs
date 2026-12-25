@@ -1,8 +1,8 @@
 //! Story command selections stay with each context.
 
-use craft_ui::contract::CommandSet;
-use craft_ui::runtime::commands::resolve;
-use craft_ui::testing::{Fixture, Registry, trial};
+use halopdf_ui::contract::CommandSet;
+use halopdf_ui::runtime::commands::resolve;
+use halopdf_ui::testing::{Fixture, Registry, trial};
 use std::sync::{Arc, Barrier};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, CommandSet)]
@@ -52,10 +52,10 @@ fn separate_story_command_subsets_can_run_concurrently() {
     assert_ne!(resolve(first.ctx(), Beta::Run).label.as_ref(), "Subset Beta");
     assert_eq!(resolve(second.ctx(), Beta::Run).label.as_ref(), "Subset Beta");
     assert_ne!(resolve(second.ctx(), Alpha::Run).label.as_ref(), "Subset Alpha");
-    let builds = craft_ui::runtime::commands::keymap_builds();
+    let builds = halopdf_ui::runtime::commands::keymap_builds();
     let mut another = Fixture::new(|_| {});
     another.settle();
-    assert_eq!(craft_ui::runtime::commands::keymap_builds(), builds, "a second context reuses its registry's keymap");
+    assert_eq!(halopdf_ui::runtime::commands::keymap_builds(), builds, "a second context reuses its registry's keymap");
 
     let barrier = Arc::new(Barrier::new(2));
     let first = {

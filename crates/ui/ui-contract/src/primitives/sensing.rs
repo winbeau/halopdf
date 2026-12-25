@@ -15,13 +15,13 @@ use crate::runtime::frame::PerViewport;
 use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::pointer;
 use crate::runtime::pointer::PassPointer;
-use craft_behavior::{
+use egui::{Context, Id, IdMap, Pos2, Rect, Response, Ui, ViewportId};
+use halopdf_behavior::{
     Cursor, HitLevel, HitPriority, HitShape, PartKey, PartRef, PassInput, PointerSample, PressMachine, PressPhase, PressPick, PressState, Sense,
     Shape, Winner,
 };
-use craft_keymap::Mods;
-use craft_theme::Flags;
-use egui::{Context, Id, IdMap, Pos2, Rect, Response, Ui, ViewportId};
+use halopdf_keymap::Mods;
+use halopdf_theme::Flags;
 use smallvec::SmallVec;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -85,7 +85,7 @@ pub struct TextOutcome<V> {
     /// The draft is not a value of the codec.
     pub invalid: bool,
     /// What the parse learned in the pass the draft committed through Enter, a separator or blur; `None` otherwise.
-    pub committed: Option<craft_behavior::ParseNote>,
+    pub committed: Option<halopdf_behavior::ParseNote>,
     /// An IME composition is under way.
     pub composing: bool,
     /// The completion candidates the list shows; empty while it is closed.
@@ -957,12 +957,12 @@ fn outcome_in(ctx: &Context, read: &PassRead, arena: ArenaId, layer: Layer, enab
     let (slop, delta, pos, buttons) = pass_pointer
         .frame
         .as_ref()
-        .map_or((0.0, egui::Vec2::ZERO, None, craft_behavior::Buttons::empty()), |frame| (frame.slop, frame.delta, frame.pos, frame.buttons));
+        .map_or((0.0, egui::Vec2::ZERO, None, halopdf_behavior::Buttons::empty()), |frame| (frame.slop, frame.delta, frame.pos, frame.buttons));
     let (body_layer, host_cancel) = with_arena(ctx, arena, pass_nr, |state| (state.layer, std::mem::take(&mut state.host_cancel)));
     let cancel = if enabled {
-        pointer::cancel_of_pass(ctx).or(host_cancel.then_some(craft_behavior::PressCancel::Host))
+        pointer::cancel_of_pass(ctx).or(host_cancel.then_some(halopdf_behavior::PressCancel::Host))
     } else {
-        Some(craft_behavior::PressCancel::Disabled)
+        Some(halopdf_behavior::PressCancel::Disabled)
     };
     let xf = body_layer.and_then(|layer| areas::layer_map(ctx, layer));
     // What the viewport's one resolution of the pointer puts on this arena (`pointer::Under`): hover shows where a press
@@ -983,7 +983,7 @@ fn outcome_in(ctx: &Context, read: &PassRead, arena: ArenaId, layer: Layer, enab
             &pass_pointer.events,
             slop,
             pos,
-            pass_pointer.primary_down || buttons.intersects(craft_behavior::Buttons::MIDDLE | craft_behavior::Buttons::SECONDARY),
+            pass_pointer.primary_down || buttons.intersects(halopdf_behavior::Buttons::MIDDLE | halopdf_behavior::Buttons::SECONDARY),
         )
         .delta(delta)
         .cancel(cancel);

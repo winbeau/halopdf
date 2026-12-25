@@ -15,8 +15,8 @@ use crate::runtime::memory::{MemoryStage, SaveKey, sub};
 use crate::runtime::motion::{self, Presence};
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::windows::{self, ViewportOpen, WindowSpec};
-use craft_behavior::ScopeKind;
 use egui::{Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::ScopeKind;
 
 /// The host a mount chose, and whether it shows the container fading out.
 pub(super) struct Mounted {

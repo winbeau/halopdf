@@ -7,8 +7,8 @@ use crate::contract::{
     Sizing, WordSetCx as _,
 };
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::{Metrics, Sense};
 use egui::Ui;
+use halopdf_behavior::{Metrics, Sense};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

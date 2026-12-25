@@ -5,24 +5,24 @@
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-use craft_behavior::geometry::quad::{self, BoxAllow, BoxDrag, BoxPart, BoxRules, BoxState, ScaleRule, TransformMode};
-use craft_behavior::geometry::{SNAP_PX, SnapKind, SnapKinds, SnapLine, SnapSuspend};
-use craft_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
-use craft_behavior::{
+use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::geometry::quad::{self, BoxAllow, BoxDrag, BoxPart, BoxRules, BoxState, ScaleRule, TransformMode};
+use halopdf_behavior::geometry::{SNAP_PX, SnapKind, SnapKinds, SnapLine, SnapSuspend};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
+use halopdf_behavior::{
     Axis, CancelReason, CanvasView, Cursor, CursorIcon, CursorPriority, GesturePhase, HitLevel, HitPriority, HitShape, Intent, Metrics, NavShape,
     PaintedCursor, PartKey, PartRef, PointerButton, PressPhase, Roving, Sense, resize_cursor,
 };
-use craft_keymap::Mods;
-use craft_ui::canvas::{CanvasSpace, GestureSnap, Snap, canvas_snap, canvas_space, readout};
-use craft_ui::contract::{
+use halopdf_keymap::Mods;
+use halopdf_ui::canvas::{CanvasSpace, GestureSnap, Snap, canvas_snap, canvas_space, readout};
+use halopdf_ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Focus as _, MeasureCx, Name, Outcome, PaintUi, PartsCx, Pointer as _,
     Props as _, Remember as _, Role, Styled as _, WordSetCx as _,
 };
-use craft_ui::primitives::{Draw, Handle, PaintShape, StrokeWidth};
-use craft_ui::runtime::env::{Label, UnitKind};
-use craft_ui::runtime::focus::{FocusShape, KeyUse};
-use craft_ui::style::{ComponentStyle, HandleLook, StyleColor, StyleCx};
-use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_ui::primitives::{Draw, Handle, PaintShape, StrokeWidth};
+use halopdf_ui::runtime::env::{Label, UnitKind};
+use halopdf_ui::runtime::focus::{FocusShape, KeyUse};
+use halopdf_ui::style::{ComponentStyle, HandleLook, StyleColor, StyleCx};
 
 use crate::ui::corner::{CornerStyle, paint_widget};
 
@@ -237,7 +237,7 @@ impl LineLook {
     }
 }
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The names of the box and its parts, and the labels of its readout.
     pub struct TransformBoxWords {
         group: "transform.group" = "Free Transform";
@@ -421,7 +421,7 @@ fn slop_sense(part: BoxPart) -> Sense {
 /// - In [`RotateZone::Handle`] only the rotate handle, a knob on a stem off the middle of the top side, rotates, and
 ///   the rest of the outside is the tool's. While Alt is the canvas's snap suspend key, the drag never reads Alt.
 /// - Nothing mirrors in a right-to-left interface: the box is the document's.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(canvas_control)]
 pub struct TransformBox<'a> {
     #[common]
@@ -1114,7 +1114,7 @@ impl Component for TransformBox<'_> {
     fn same_value(&self, proposed: &BoxState, host: &BoxState) -> bool {
         let points = proposed.quad.iter().chain(&host.quad).chain([&proposed.pivot, &host.pivot]);
         let magnitude = points.fold(0.0f64, |most, point| most.max(point.x.abs()).max(point.y.abs()));
-        let same = |a: f64, b: f64| craft_behavior::same_in_f32_at(a, b, magnitude);
+        let same = |a: f64, b: f64| halopdf_behavior::same_in_f32_at(a, b, magnitude);
         let near = |a: Point, b: Point| same(a.x, b.x) && same(a.y, b.y);
         proposed.quad.iter().zip(&host.quad).all(|(a, b)| near(*a, *b)) && near(proposed.pivot, host.pivot)
     }
@@ -1337,7 +1337,7 @@ pub struct TransformBoxOutput {
     /// The part the open press holds, from the press to its release or cancel, before and during its drag.
     pub held: Option<BoxPart>,
     /// The snap lines of the point being dragged, for the host's one drawing site.
-    pub snapped: Vec<craft_behavior::geometry::SnapLine>,
+    pub snapped: Vec<halopdf_behavior::geometry::SnapLine>,
     /// The drag of a line end, in [`LineEnds::Free`].
     pub line_end: Option<LineEndDrag>,
 }

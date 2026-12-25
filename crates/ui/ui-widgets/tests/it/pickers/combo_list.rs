@@ -1,12 +1,12 @@
 //! The keys in a ComboBox's open list put the active option's text in the field at once, and the list's Escape puts
 //! back what was typed. The option under the pointer is previewed without changing the field.
 
-use craft_behavior::Preview;
-use craft_ui::contract::{Entry, Role, Show as _};
-use craft_ui::pickers::ComboBox;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 use egui::{Key, Modifiers, Pos2, Ui};
+use halopdf_behavior::Preview;
+use halopdf_ui::contract::{Entry, Role, Show as _};
+use halopdf_ui::pickers::ComboBox;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 
 const FAMILIES: [&str; 3] = ["Garamond", "Georgia", "Arial"];
 

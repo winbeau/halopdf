@@ -9,9 +9,9 @@ use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, FocusLook, IconLook, StyleCx, SurfaceLook, TextLook, TypeRole};
 use crate::text::FieldStyle;
-use craft_behavior::{Flow, IconId, Metrics, PartKey, Sense};
-use craft_theme::{Stateful, States};
 use egui::{Rect, Vec2};
+use halopdf_behavior::{Flow, IconId, Metrics, PartKey, Sense};
+use halopdf_theme::{Stateful, States};
 
 /// The part the opener shows its command's chord in.
 const CHORD: PartKey = PartKey::new("chord");

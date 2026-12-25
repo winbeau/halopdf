@@ -1,5 +1,5 @@
 [package]
-name = "craft-ui-patterns"
+name = "halopdf-ui-patterns"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,30 +15,30 @@ test = false
 workspace = true
 
 [features]
-suite = ["testing", "craft-ui-panels/suite"]
+suite = ["testing", "halopdf-ui-panels/suite"]
 default = []
-# `craft_ui::testing`.
-testing = ["craft-ui-panels/testing"]
+# `halopdf_ui::testing`.
+testing = ["halopdf-ui-panels/testing"]
 
 [dependencies]
-craft-ui-panels = { workspace = true }
-craft-behavior = { workspace = true }
-craft-keymap = { workspace = true, features = ["egui"] }
-craft-theme = { workspace = true }
-craft-ui-macros = { workspace = true }
+halopdf-ui-panels = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-keymap = { workspace = true, features = ["egui"] }
+halopdf-theme = { workspace = true }
+halopdf-ui-macros = { workspace = true }
 egui = { workspace = true }
-craft-host = { workspace = true }
-craft-i18n = { workspace = true, features = ["collate"] }
+halopdf-host = { workspace = true }
+halopdf-i18n = { workspace = true, features = ["collate"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `patterns::form_dialogs::Secret` zeroes its buffer on drop.
 zeroize = "1.9"
 
 [dev-dependencies]
-craft-ui-patterns = { path = ".", features = ["suite"] }
-craft-behavior = { workspace = true }
-craft-theme = { workspace = true }
-craft-ui-test-kit = { workspace = true, features = ["suite"] }
+halopdf-ui-patterns = { path = ".", features = ["suite"] }
+halopdf-behavior = { workspace = true }
+halopdf-theme = { workspace = true }
+halopdf-ui-test-kit = { workspace = true, features = ["suite"] }
 egui = { workspace = true }
 serde = { workspace = true }
 

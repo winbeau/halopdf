@@ -1,6 +1,6 @@
 //! Built-in words of the preferences family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the preferences window: its title, search, page list or categories and buttons that are not shared words. OK and
     /// Cancel are `CommonWords`.
     pub struct PreferencesWords {

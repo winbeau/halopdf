@@ -1,8 +1,8 @@
 //! Scroll bar parts: their declarations, thumb geometry and the moves their results ask for.
 
 use crate::primitives::sensing::PartResults;
-use craft_behavior::{Axis, PartKey, PressPhase, ScrollSpan};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::{Axis, PartKey, PressPhase, ScrollSpan};
 use std::ops::Range;
 
 /// Whether the thumb covers the track's centre, the point an AccessKit click on the track pages toward: a click there
@@ -52,13 +52,13 @@ pub(crate) fn scroll_moves(decls: &[ScrollDecl], results: &PartResults) -> Vec<S
         let sign = if decl.axis == Axis::X && decl.rtl { -1.0 } else { 1.0 };
         let along = |delta: Vec2| sign * if decl.axis == Axis::X { delta.x } else { delta.y };
         let axis_pos = |pos: Pos2| if decl.axis == Axis::X { pos.x } else { pos.y };
-        let page_toward = |at: f32| craft_behavior::scroll::page(&decl.span, sign * (at - axis_pos(decl.thumb.center())) > 0.0);
+        let page_toward = |at: f32| halopdf_behavior::scroll::page(&decl.span, sign * (at - axis_pos(decl.thumb.center())) > 0.0);
         let length = track_length(decl.track, decl.axis);
         let thumb = results.get(&(decl.key, Some(THUMB))).map(|result| result.press.phase);
         let track = results.get(&(decl.key, None)).map(|result| result.press.phase);
         let pressed = match (thumb, track) {
-            (Some(PressPhase::Drag { delta, .. }), _) => Some(craft_behavior::scroll::drag(&decl.span, length, decl.min_thumb, along(delta))),
-            (_, Some(PressPhase::Down { start, .. })) if start.button == craft_behavior::PointerButton::Primary => {
+            (Some(PressPhase::Drag { delta, .. }), _) => Some(halopdf_behavior::scroll::drag(&decl.span, length, decl.min_thumb, along(delta))),
+            (_, Some(PressPhase::Down { start, .. })) if start.button == halopdf_behavior::PointerButton::Primary => {
                 Some(page_toward(axis_pos(start.origin)))
             }
             _ => None,

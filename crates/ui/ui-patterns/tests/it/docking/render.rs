@@ -1,12 +1,12 @@
 //! Docking render maths: divider travel with the shrink chain.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Node, SplitSize};
-use craft_ui::contract::SizeLimits;
-use craft_ui::docking::DockSizes;
-use craft_ui::docking::tree::{self, FrameRules};
-use craft_ui::testing::trial;
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Node, SplitSize};
+use halopdf_ui::contract::SizeLimits;
+use halopdf_ui::docking::DockSizes;
+use halopdf_ui::docking::tree::{self, FrameRules};
+use halopdf_ui::testing::trial;
 
 const WIDTH: f32 = 400.0;
 const HEIGHT: f32 = 300.0;

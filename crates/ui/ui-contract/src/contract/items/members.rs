@@ -9,8 +9,8 @@ use crate::primitives::sensing::{self, MemberSpec};
 use crate::runtime::access::{self, SetPosition};
 use crate::runtime::env::{ArenaId, Env};
 use crate::style::Flags;
-use craft_behavior::Sense;
 use egui::{Context, Id, Rect, Ui};
+use halopdf_behavior::Sense;
 
 /// A member with its id, whether it is enabled, its sense and what its run prepared.
 type Prepared<K, I> = (Member<K, ()>, Id, bool, Sense, run::MemberPrep<I>);

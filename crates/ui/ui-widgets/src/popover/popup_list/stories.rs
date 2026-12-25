@@ -9,8 +9,8 @@ use crate::layout_components::Stack;
 use crate::list::{DocumentRows, List, ListRow};
 use crate::primitives::HAlign;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::{DisplayOrder, ItemSource};
 use egui::Ui;
+use halopdf_behavior::{DisplayOrder, ItemSource};
 
 /// A list of names keyed by position.
 struct Names<'a>(&'a [&'a str]);

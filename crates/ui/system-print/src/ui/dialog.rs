@@ -4,38 +4,38 @@
 use std::cell::Cell;
 use std::sync::mpsc::Receiver;
 
-use craft_behavior::{ColumnWidth, CursorIcon, EditEvent, EditEvents, IconId, Metrics, Mixed, PartKey, PointerButton, PressPhase, Sense};
-use craft_theme::variant::Tone;
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::contract::overlay::Trigger;
-use craft_ui::contract::{
+use egui::load::SizedTexture;
+use egui::{Color32, Mesh, Pos2, Rect, Response, Shape, TextureId, Ui, Vec2, pos2, vec2};
+use halopdf_behavior::{ColumnWidth, CursorIcon, EditEvent, EditEvents, IconId, Metrics, Mixed, PartKey, PointerButton, PressPhase, Sense};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::overlay::Trigger;
+use halopdf_ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Entry, Gap, Input, LeastWidth, MeasureCx, Name, NoValue, Outcome, Pad,
     PadEdges, PaintUi, PartsCx, Pointer as _, Props as _, Role, Show as _, ShowContainer as _, WordSetCx as _, clicked, reserve_caption,
 };
-use craft_ui::dialog::{DialogId, DialogResult, DialogStack, FieldRefusal, HeldAnswer, HeldOk, StackDialog, dialog_card, dialog_id};
-use craft_ui::display::{Divider, Elide, Shade, Text};
-use craft_ui::form::FieldGroup;
-use craft_ui::layout::{CellAlign, RowAlign};
-use craft_ui::layout_components::{Grid, Row, Stack};
-use craft_ui::menu::Menu;
-use craft_ui::notices::{Notice, NoticeLayout};
-use craft_ui::patterns::form_dialogs::{
+use halopdf_ui::dialog::{DialogId, DialogResult, DialogStack, FieldRefusal, HeldAnswer, HeldOk, StackDialog, dialog_card, dialog_id};
+use halopdf_ui::display::{Divider, Elide, Shade, Text};
+use halopdf_ui::form::FieldGroup;
+use halopdf_ui::layout::{CellAlign, RowAlign};
+use halopdf_ui::layout_components::{Grid, Row, Stack};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::notices::{Notice, NoticeLayout};
+use halopdf_ui::patterns::form_dialogs::{
     DialogFields, FieldValue, FormDialog, HostRequests, PagerStep, PanePager, Param, ParamKind, ParamRows, set_color_field,
 };
-use craft_ui::primitives::{ContentPainterCx, IconSpec, TextRun, Wrap, fill_polygon};
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
-use craft_ui::runtime::overlay::CloseReason;
-use craft_ui::runtime::requests::HostAnswer;
-use craft_ui::sections::{DialogRole, FooterButton, Section};
-use craft_ui::style::{ComponentStyle, Corners, RuleKind, StyleColor, StyleCx, SurfaceKind, TypeRole};
-use egui::load::SizedTexture;
-use egui::{Color32, Mesh, Pos2, Rect, Response, Shape, TextureId, Ui, Vec2, pos2, vec2};
+use halopdf_ui::primitives::{ContentPainterCx, IconSpec, TextRun, Wrap, fill_polygon};
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::runtime::requests::HostAnswer;
+use halopdf_ui::sections::{DialogRole, FooterButton, Section};
+use halopdf_ui::style::{ComponentStyle, Corners, RuleKind, StyleColor, StyleCx, SurfaceKind, TypeRole};
 
 use super::panel::{Destinations, DriverControls, MOST_COPIES, PanelPart, PrintPanel, PrintWords};
 use super::{Destination, Duplex, Printer, Settings, State};
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the print dialog.
     pub struct PrintDialogWords {
         title: "printDialog.title" = "Print Settings";
@@ -377,7 +377,7 @@ impl PrintSection {
             }
             section.id_salt(("group", at)).show(ui, |ui, _| body(ui, requests));
         }
-        if let (Some((action, before)), false) = (&self.fold, craft_ui::runtime::measure::active(ui.ctx()))
+        if let (Some((action, before)), false) = (&self.fold, halopdf_ui::runtime::measure::active(ui.ctx()))
             && open != *before
         {
             requests.request_action(action.clone());
@@ -486,7 +486,7 @@ fn paint_page(painter: &ContentPainterCx<'_>, style: &PrintPreviewStyle, place: 
 /// The paper, its printable area, the picture in its box and the marks. The value is where the image box's top-left
 /// corner stands on the paper, in paper points; a drag of the image box reports the positions it moves the box to as
 /// one gesture, and a host check can refuse a position.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(content_painter)]
 pub(super) struct PrintPreview<'a> {
     #[common]
@@ -582,7 +582,7 @@ impl Component for PrintPreview<'_> {
         let Some(place) = self.place(cx.rect) else { return };
         let Some(result) = cx.part_if_declared(IMAGE) else { return };
         let phase = result.press.phase;
-        let moved = |cx: &Cx<'_, Self>, start: craft_behavior::PressStart, pos: Pos2| match cx.gesture_before()? {
+        let moved = |cx: &Cx<'_, Self>, start: halopdf_behavior::PressStart, pos: Pos2| match cx.gesture_before()? {
             Mixed::Same(from) => Some(from + (pos - start.origin) / place.scale),
             Mixed::Mixed => None,
         };
@@ -777,7 +777,7 @@ impl Outcome for PrintPreviewOutput {
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
         self.edit.story_facts()
     }
 }
@@ -818,7 +818,7 @@ impl PdfAction {
 ///   ([`pdf_menu`](PrintDialog::pdf_menu)) with `HostRequests::request_action`.
 /// - A section's title buttons and its custom rows' buttons are filed with `HostRequests::request_action`.
 #[must_use = "show the dialog with `show`"]
-#[derive(craft_ui::contract::Pattern, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Pattern, halopdf_ui::contract::Props)]
 pub struct PrintDialog<'a> {
     settings: Bind<'a, Settings>,
     printers: &'a [Printer],
@@ -1010,7 +1010,7 @@ impl<'a> PrintDialog<'a> {
             preview_step = None;
             printer_chosen = None;
             // A measuring run closes nothing: the real run of the same pass makes the close.
-            if finish_held && !craft_ui::runtime::measure::active(ui.ctx()) {
+            if finish_held && !halopdf_ui::runtime::measure::active(ui.ctx()) {
                 form.request_close_as(CloseReason::Activated);
             }
             for answer in form.take_answers() {
@@ -1524,7 +1524,7 @@ impl StackDialog for HostedPrint {
     fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<PrintAnswer>> {
         self.state.poll(ui.ctx());
         let sheet = self.sheet.as_ref()?;
-        let answers = if craft_ui::runtime::measure::active(ui.ctx()) { Vec::new() } else { self.requests.take_answers() };
+        let answers = if halopdf_ui::runtime::measure::active(ui.ctx()) { Vec::new() } else { self.requests.take_answers() };
         let finish_held = self.held.is_accepted();
         // Print waits for the app's answer: a second press cannot file over the held one.
         let ready = self.state.ready() && self.settings_valid && !self.held.is_waiting();

@@ -1,11 +1,11 @@
 //! `Swatch`: the focus ring of a shaped well follows its outline.
 
-use craft_theme::Srgba;
-use craft_ui::choice::{RadioGroup, Swatch, SwatchShape};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Row;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers, Shape, vec2};
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::{RadioGroup, Swatch, SwatchShape};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// Every shape of the frame, groups opened.
 fn flat(shapes: Vec<Shape>) -> Vec<Shape> {

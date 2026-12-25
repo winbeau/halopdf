@@ -1,12 +1,12 @@
 //! A tile's badge bar never draws one part over another: at every width the stars, the flag and the colour dot it
 //! shows are apart and inside the tile, and a part that does not fit is left out.
 
-use craft_theme::Srgba;
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, trial};
-use craft_ui::tile_grid::{BadgeVisibility, CardText, Tile, TileFlag};
 use egui::{Rect, Shape, pos2, vec2};
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui::tile_grid::{BadgeVisibility, CardText, Tile, TileFlag};
 
 /// The tile's rect and the bounds of the glyphs (stars and flag) and colour dots it paints in a region `width` wide.
 fn badges(width: f32) -> (Rect, Vec<Rect>, Vec<Rect>) {
@@ -51,7 +51,7 @@ fn summary_card_paints_title_description_and_action() {
     let mut shapes = Vec::new();
     for _ in 0..3 {
         shapes = frames.frame_shapes(|ui| {
-            Tile::new("Arrange").icon(craft_behavior::IconId::new("grid")).detail("Move pages").summary_action("Use now").card().show(ui);
+            Tile::new("Arrange").icon(halopdf_behavior::IconId::new("grid")).detail("Move pages").summary_action("Use now").card().show(ui);
         });
     }
     let texts: Vec<_> = shapes
@@ -75,7 +75,7 @@ fn a_summary_cards_long_description_wraps_instead_of_eliding() {
     let mut shapes = Vec::new();
     for _ in 0..3 {
         shapes = frames.frame_shapes(|ui| {
-            Tile::new("Add comments").icon(craft_behavior::IconId::new("grid")).detail(DETAIL).summary_action("Use now").card().show(ui);
+            Tile::new("Add comments").icon(halopdf_behavior::IconId::new("grid")).detail(DETAIL).summary_action("Use now").card().show(ui);
         });
     }
     let text = |wanted: &str| {
@@ -111,11 +111,11 @@ fn the_badge_bar_leaves_out_what_does_not_fit_and_never_overlaps() {
 /// stay out of the tree.
 #[trial]
 fn a_named_action_is_exposed_by_its_own_name_while_its_tile_shows_it() {
-    use craft_behavior::IconId;
-    use craft_ui::contract::Props as _;
-    use craft_ui::runtime::commands::CommandRef;
-    use craft_ui::testing::Fixture;
-    use craft_ui::testing::pointer::moved;
+    use halopdf_behavior::IconId;
+    use halopdf_ui::contract::Props as _;
+    use halopdf_ui::runtime::commands::CommandRef;
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::testing::pointer::moved;
     const NAMES: [&str; 3] = ["Rotate page 1 clockwise", "Rotate page 2 clockwise", "Rotate page 3 clockwise"];
     const PAGES: [&str; 3] = ["Page 1", "Page 2", "Page 3"];
     let mut fixture = Fixture::new(|ui| {
@@ -143,7 +143,7 @@ fn a_selected_band_tile_is_outlined() {
         let mut shapes = Vec::new();
         for _ in 0..3 {
             shapes = frames.frame_shapes(|ui| {
-                Tile::new("Page 1").action_place(craft_ui::tile_grid::TileActionPlace::Band).selected(selected).show(ui);
+                Tile::new("Page 1").action_place(halopdf_ui::tile_grid::TileActionPlace::Band).selected(selected).show(ui);
             });
         }
         shapes.iter().filter(|shape| matches!(shape, Shape::Rect(rect) if rect.stroke.width > 0.0 && rect.stroke.color.a() > 0)).count()

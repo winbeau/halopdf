@@ -1,13 +1,13 @@
 //! What a dock area shows while the shell hides the panels and keeps the tools (Shift+Tab) or hides the dock (Tab).
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace};
-use craft_ui::contract::{Bind, BodyCx, PlainData, Tracked};
-use craft_ui::docking::{DockConfig, DockPanels, HidePanels, PanelKey, PanelSpec, PanelSpecs};
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::runtime::env::{BodyMode, ShellCx, ShellEntry, WindowKey};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace};
+use halopdf_ui::contract::{Bind, BodyCx, PlainData, Tracked};
+use halopdf_ui::docking::{DockConfig, DockPanels, HidePanels, PanelKey, PanelSpec, PanelSpecs};
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::runtime::env::{BodyMode, ShellCx, ShellEntry, WindowKey};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;

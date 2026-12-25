@@ -1,14 +1,14 @@
 //! A docked panel group.
 
-use craft_ui::buttons::Button;
-use craft_ui::buttons::IconButton;
-use craft_ui::contract::{Pad, Props as _};
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::docking::{DockGroup, DockHeaderLook, DragUnit, GroupGrip, HeaderLead, PanelKey, PanelTitle, Titles};
-use craft_ui::menu::PanelRow;
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::testing::{Fixture, Frames, pointer, trial};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::{Pad, Props as _};
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::docking::{DockGroup, DockHeaderLook, DragUnit, GroupGrip, HeaderLead, PanelKey, PanelTitle, Titles};
+use halopdf_ui::menu::PanelRow;
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::testing::{Fixture, Frames, pointer, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -90,7 +90,7 @@ fn a_titled_group_shows_the_panel_title_and_a_close_button_instead_of_tabs() {
     });
     fixture.settle();
     let title = fixture
-        .by_role(craft_ui::contract::Role::LABEL)
+        .by_role(halopdf_ui::contract::Role::LABEL)
         .into_iter()
         .find(|node| fixture.tree().name_of(node.node) == Some("Accessibility Checker"))
         .expect("the title shows whole");
@@ -112,13 +112,13 @@ fn title_row(rect: Rect, back: bool) -> Vec<(&'static str, Rect)> {
             .pad(Pad::Regular)
             .menu(|| vec![PanelRow::Command(EditCommands::Undo.into())])
             .extra(|ui, _| {
-                IconButton::new(craft_behavior::IconId::new("search")).label("Host button").show(ui);
+                IconButton::new(halopdf_behavior::IconId::new("search")).label("Host button").show(ui);
             });
         if back {
-            group = group.lead(HeaderLead::new(craft_behavior::IconId::new("chevron_left"), EditCommands::Redo, "Back"));
+            group = group.lead(HeaderLead::new(halopdf_behavior::IconId::new("chevron_left"), EditCommands::Redo, "Back"));
         }
         group.show_at(ui, rect, |ui, _| {
-            Button::new("Body").sizing(craft_ui::contract::Sizing::FillWidth).show(ui);
+            Button::new("Body").sizing(halopdf_ui::contract::Sizing::FillWidth).show(ui);
         });
     });
     fixture.root_value(DockHeaderLook::new(40, 28, 16));
@@ -127,7 +127,7 @@ fn title_row(rect: Rect, back: bool) -> Vec<(&'static str, Rect)> {
         .into_iter()
         .filter_map(|name| {
             let label = matches!(name, "Page thumbnails" | "12");
-            let role = if label { craft_ui::contract::Role::LABEL } else { craft_ui::contract::Role::BUTTON };
+            let role = if label { halopdf_ui::contract::Role::LABEL } else { halopdf_ui::contract::Role::BUTTON };
             let node = fixture.by_role(role).into_iter().find(|node| fixture.tree().name_of(node.node) == Some(name))?;
             Some((name, node.rect))
         })
@@ -206,12 +206,12 @@ fn a_title_row_drags_the_group_and_opens_its_menu() {
 // arrow, as production's floating toolbar is a rounded strip with grip dots.
 #[trial]
 fn a_grip_window_shows_a_grip_and_no_title_actions() {
-    use craft_ui::docking::{FloatingGroup, WindowColumn};
+    use halopdf_ui::docking::{FloatingGroup, WindowColumn};
     let grip = Rc::new(Cell::new(false));
     let seen = Rc::clone(&grip);
     let mut fixture = Fixture::new(move |ui| {
         let group = FloatingGroup::new("Quick tools", Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(60.0, 200.0)))
-            .column(WindowColumn::expanded(craft_behavior::dock::DockEdge::Start))
+            .column(WindowColumn::expanded(halopdf_behavior::dock::DockEdge::Start))
             .grip(seen.get());
         let _ = group.show_group(ui, |ui, _| {
             Button::new("Select").show(ui);
@@ -230,11 +230,11 @@ fn a_grip_window_shows_a_grip_and_no_title_actions() {
 // (a point or more) higher than an ordinary window's, whose rule takes a band of its own.
 #[trial]
 fn a_grip_window_keeps_no_band_for_a_title_rule() {
-    use craft_ui::docking::{FloatingGroup, WindowColumn};
+    use halopdf_ui::docking::{FloatingGroup, WindowColumn};
     let body_top = |grip: bool| {
         let mut fixture = Fixture::new(move |ui| {
             let group = FloatingGroup::new("Quick tools", Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(120.0, 200.0)))
-                .column(WindowColumn::expanded(craft_behavior::dock::DockEdge::Start))
+                .column(WindowColumn::expanded(halopdf_behavior::dock::DockEdge::Start))
                 .grip(grip);
             let _ = group.show_group(ui, |ui, _| {
                 Button::new("Select").show(ui);
@@ -276,7 +276,7 @@ fn a_marked_grip_shows_the_grab_cursor() {
 // outside the memoized tab row and join its key, so a mark that comes or goes repaints the settled row.
 #[trial]
 fn a_tab_mark_change_repaints_the_tab_row() {
-    use craft_ui::runtime::commands::{CommandRef, CommandState, EditCommands};
+    use halopdf_ui::runtime::commands::{CommandRef, CommandState, EditCommands};
     let command: CommandRef = EditCommands::Undo.into();
     let panels = vec![PanelTitle::new(PanelKey::new(1), "Brushes").command(Some(command.clone())), PanelTitle::new(PanelKey::new(2), "Swatches")];
     let mut fixture = Fixture::new(move |ui| {

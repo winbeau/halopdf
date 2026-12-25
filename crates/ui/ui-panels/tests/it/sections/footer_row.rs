@@ -1,14 +1,14 @@
 //! A footer row: a row of view modes, a thumbnail slider and a footer bar narrows its slider to leave the bar its
 //! actions; a footer bar with a start group shows it at the start edge and the rest from the end edge.
 
-use craft_behavior::IconId;
-use craft_ui::choice::Segmented;
-use craft_ui::contract::{Bind, Entry, RowAlign, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Row;
-use craft_ui::sections::{FooterAction, FooterBar};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::tile_grid::{ThumbnailSlider, TileZoom};
 use egui::{Rect, Vec2};
+use halopdf_behavior::IconId;
+use halopdf_ui::choice::Segmented;
+use halopdf_ui::contract::{Bind, Entry, RowAlign, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::sections::{FooterAction, FooterBar};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::tile_grid::{ThumbnailSlider, TileZoom};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -48,7 +48,7 @@ fn a_footer_row_narrows_its_slider_to_leave_the_footer_bar_its_actions() {
 }
 
 /// The rects of a footer bar's four actions whose first two sit at the start edge, in a bar `WIDE` points wide.
-fn split(direction: craft_ui::runtime::env::Direction) -> Vec<Rect> {
+fn split(direction: halopdf_ui::runtime::env::Direction) -> Vec<Rect> {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let out = Rc::clone(&seen);
     let mut fixture = Fixture::new(move |ui| {
@@ -66,7 +66,7 @@ const WIDE: f32 = 400.0;
 /// edge, the room left between them; right to left the groups trade sides.
 #[trial]
 fn the_start_and_end_groups_of_a_footer_bar_sit_at_their_edges() {
-    use craft_ui::runtime::env::Direction;
+    use halopdf_ui::runtime::env::Direction;
     let ltr = split(Direction::Ltr);
     assert_eq!(ltr.len(), 4);
     let (pair, between) = (ltr[1].min.x - ltr[0].max.x, ltr[3].min.x - ltr[1].max.x);

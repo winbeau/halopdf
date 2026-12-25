@@ -1,7 +1,7 @@
 //! `MarqueeSelect`: the rectangle a drag over list items sweeps and the selection it makes (8.7).
 
-use craft_keymap::Mods;
 use emath::{Pos2, Rect};
+use halopdf_keymap::Mods;
 
 /// How the swept items combine with the selection the drag started from. Items follow the list rule (Cmd or Ctrl
 /// toggles); pixels follow [`SelectionOperation`](crate::geometry::SelectionOperation) (Shift adds, Alt

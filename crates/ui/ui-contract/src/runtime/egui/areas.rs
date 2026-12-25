@@ -392,11 +392,11 @@ pub(crate) fn safe_rect_raw(ctx: &Context) -> Rect {
     let content = ctx.content_rect();
     let (size, inner, state) = ctx.input(|input| {
         let viewport = input.viewport();
-        (viewport.monitor_size, viewport.inner_rect, craft_window::desktop::WindowState::of(viewport))
+        (viewport.monitor_size, viewport.inner_rect, halopdf_window::desktop::WindowState::of(viewport))
     });
-    if state != craft_window::desktop::WindowState::FullScreen
+    if state != halopdf_window::desktop::WindowState::FullScreen
         && let Some(window) = inner
-        && let Some(visible) = craft_window::desktop::visible_part_on_monitors(
+        && let Some(visible) = halopdf_window::desktop::visible_part_on_monitors(
             content,
             window,
             ctx.pixels_per_point(),
@@ -405,7 +405,7 @@ pub(crate) fn safe_rect_raw(ctx: &Context) -> Rect {
     {
         return visible;
     }
-    craft_window::desktop::visible_part(content, size, inner, state)
+    halopdf_window::desktop::visible_part(content, size, inner, state)
 }
 
 /// Hands egui the whole layer order of the running pass, bottom first. egui consumes it by the end of the pass.

@@ -1,14 +1,14 @@
 //! The list trials: wheel chaining, keys and selection, and large sources.
 
 use super::kit::{Count, Dismissed, List, ROW_H, Row, Words};
-use craft_behavior::{Selection, SelectionChange};
-use craft_keymap::{Chord, Mods};
-use craft_ui::contract::{Bind, CollectionEvent, CollectionResponse, Props as _, SelectMode, Show as _, ShowCollection as _};
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::runtime::keys;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, input, pointer, trial};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{Selection, SelectionChange};
+use halopdf_keymap::{Chord, Mods};
+use halopdf_ui::contract::{Bind, CollectionEvent, CollectionResponse, Props as _, SelectMode, Show as _, ShowCollection as _};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::runtime::keys;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, input, pointer, trial};
 use std::cell::{Cell, RefCell};
 
 const VIEW: Vec2 = Vec2::new(300.0, 200.0);
@@ -86,7 +86,7 @@ fn show_words(ui: &mut Ui, list: List<'_>, words: &Words, seen: &Seen) {
 
 fn press(frames: &mut Frames, key: Key, mods: Modifiers, show: &mut impl FnMut(&mut Ui)) {
     frames.frame(vec![input::key_press(key, mods)], &mut *show);
-    frames.frame(vec![craft_ui::testing::focus::key_release(key, mods)], &mut *show);
+    frames.frame(vec![halopdf_ui::testing::focus::key_release(key, mods)], &mut *show);
 }
 
 fn focus_list(frames: &mut Frames, seen: &Seen, show: &mut impl FnMut(&mut Ui)) {
@@ -98,9 +98,9 @@ fn focus_list(frames: &mut Frames, seen: &Seen, show: &mut impl FnMut(&mut Ui)) 
 /// panel.
 #[trial]
 fn a_list_at_its_end_hands_the_wheel_to_the_enclosing_panel() {
-    use craft_ui::contract::{ContainerProps, Scroll, ShowContainer as _};
-    use craft_ui::testing::layout::Block;
-    use craft_ui_test_kit::body::Slab;
+    use halopdf_ui::contract::{ContainerProps, Scroll, ShowContainer as _};
+    use halopdf_ui::testing::layout::Block;
+    use halopdf_ui_test_kit::body::Slab;
     let words = Count(ROWS);
     let seen = Seen::default();
     let first_top = Cell::new(0.0f32);
@@ -130,7 +130,7 @@ fn a_list_at_its_end_hands_the_wheel_to_the_enclosing_panel() {
     }
     assert_eq!(seen.range().end, ROWS, "the list reached its last row");
     // A running gesture keeps the list; the next one starts at the list's end.
-    frames.advance(craft_behavior::GESTURE_GAP);
+    frames.advance(halopdf_behavior::GESTURE_GAP);
     frames.frame(vec![pointer::wheel(-WHEEL)], &mut show);
     assert!(top0 - first_top.get() > SAME, "at its end the list hands the wheel to the panel: {top0} -> {}", first_top.get());
 }
@@ -139,8 +139,8 @@ fn a_list_at_its_end_hands_the_wheel_to_the_enclosing_panel() {
 /// them, inside a scrolling panel too.
 #[trial]
 fn a_row_range_bounds_the_list_and_it_scrolls_past_the_cap() {
-    use craft_ui::contract::{ContainerProps, Scroll, ShowContainer as _};
-    use craft_ui_test_kit::body::Slab;
+    use halopdf_ui::contract::{ContainerProps, Scroll, ShowContainer as _};
+    use halopdf_ui_test_kit::body::Slab;
     let cases: [(usize, u16, Option<u16>); 5] = [(ROWS, 0, Some(3)), (3, 0, Some(3)), (2, 0, Some(3)), (0, 0, None), (0, 2, None)];
     let seen: Vec<Seen> = cases.iter().map(|_| Seen::default()).collect();
     let empty: Vec<Cell<Rect>> = cases.iter().map(|_| Cell::new(Rect::NOTHING)).collect();
@@ -175,7 +175,7 @@ fn a_list_with_one_tab_stop_moves_its_lead_and_selects() {
     let selection = RefCell::new(Selection::<usize>::default());
     let mut frames = Frames::new();
     // The PC keys: on a Mac, Command with an arrow goes to the first or last row.
-    craft_ui::testing::windows::set_os(&frames.ctx, craft_host::target::Os::Linux);
+    halopdf_ui::testing::windows::set_os(&frames.ctx, halopdf_host::target::Os::Linux);
     let mut show = |ui: &mut Ui| {
         let mut held = selection.borrow().clone();
         let list = List::new(SelectMode::Multi).type_ahead().selection(Bind::bound(&mut held));
@@ -189,14 +189,14 @@ fn a_list_with_one_tab_stop_moves_its_lead_and_selects() {
     press(&mut frames, Key::ArrowDown, Modifiers::NONE, &mut show);
     press(&mut frames, Key::ArrowDown, Modifiers::NONE, &mut show);
     assert_eq!(last(&seen), 1);
-    assert_eq!(craft_ui::testing::focus::egui_focused(&frames.ctx), Some(seen.id()), "the rows take no focus: the list is the one stop");
+    assert_eq!(halopdf_ui::testing::focus::egui_focused(&frames.ctx), Some(seen.id()), "the rows take no focus: the list is the one stop");
     press(&mut frames, Key::End, Modifiers::NONE, &mut show);
     assert_eq!(last(&seen), 5);
     press(&mut frames, Key::Home, Modifiers::NONE, &mut show);
     assert_eq!(last(&seen), 0);
     press(&mut frames, Key::PageDown, Modifiers::NONE, &mut show);
     assert!(last(&seen) > 1, "a page moves several rows: {:?}", seen.leads());
-    assert!(keys::focus_holds(&frames.ctx, Chord::plain(craft_keymap::Key::C)), "a letter the type-ahead takes is the list's own");
+    assert!(keys::focus_holds(&frames.ctx, Chord::plain(halopdf_keymap::Key::C)), "a letter the type-ahead takes is the list's own");
     frames.frame(vec![Event::Text("c".into())], &mut show);
     assert_eq!(last(&seen), 4, "type-ahead picks the word starting with the letter");
 
@@ -251,7 +251,7 @@ fn space_previews_and_ctrl_space_toggles_the_lead() {
     let mut frames = Frames::new();
     let mut show = |ui: &mut Ui| {
         let mut held = selection.borrow().clone();
-        let list = List::new(SelectMode::Multi).space(craft_ui::contract::SpaceAction::Preview).selection(Bind::bound(&mut held));
+        let list = List::new(SelectMode::Multi).space(halopdf_ui::contract::SpaceAction::Preview).selection(Bind::bound(&mut held));
         show_words(ui, list, &words, &seen);
         *selection.borrow_mut() = held;
     };
@@ -314,7 +314,7 @@ fn a_text_after_a_release_takes_no_press_with_it() {
     };
     frames.idle(2, &mut show);
     focus_list(&mut frames, &seen, &mut show);
-    let release = craft_ui::testing::focus::key_release(Key::F5, Modifiers::NONE);
+    let release = halopdf_ui::testing::focus::key_release(Key::F5, Modifiers::NONE);
     frames.frame(vec![input::key_press(Key::F5, Modifiers::NONE), release, Event::Text("c".into())], &mut show);
     assert_eq!(seen.leads().last(), Some(&4), "the type-ahead takes the text");
     assert!(saw.borrow().contains(&Key::F5), "and the app reads the press that typed nothing");
@@ -332,7 +332,7 @@ fn a_press_the_list_takes_is_key_input_of_its_pass() {
     focus_list(&mut frames, &seen, &mut show);
     frames.frame(vec![input::key_press(Key::ArrowDown, Modifiers::NONE)], &mut show);
     assert!(keys::keyed(&frames.ctx), "the pass of the press had key input");
-    frames.frame(vec![craft_ui::testing::focus::key_release(Key::ArrowDown, Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::focus::key_release(Key::ArrowDown, Modifiers::NONE)], &mut show);
     assert!(!keys::keyed(&frames.ctx), "the pass of the release had none");
 }
 
@@ -352,7 +352,7 @@ fn a_list_without_type_ahead_leaves_typed_letters_alone() {
     focus_list(&mut frames, &seen, &mut show);
     press(&mut frames, Key::ArrowDown, Modifiers::NONE, &mut show);
     let before = seen.leads();
-    assert!(!keys::focus_holds(&frames.ctx, Chord::plain(craft_keymap::Key::C)), "the list names no letter as its own");
+    assert!(!keys::focus_holds(&frames.ctx, Chord::plain(halopdf_keymap::Key::C)), "the list names no letter as its own");
     frames.frame(vec![input::key_press(Key::C, Modifiers::NONE), Event::Text("c".into())], &mut show);
     frames.idle(1, &mut show);
     assert_eq!(seen.leads(), before, "a typed letter moves no lead");
@@ -394,7 +394,7 @@ fn stacking_keys_move_the_selected_rows() {
 #[trial]
 fn alt_arrows_reorder_under_the_alt_arrow_scheme() {
     use super::table::Table;
-    use craft_ui::contract::{CollectionProps, ReorderKeys, ReorderRule};
+    use halopdf_ui::contract::{CollectionProps, ReorderKeys, ReorderRule};
     // The kit's `List` builds its rule itself; the trial's `Table` takes the collection props whole.
     let source = Count(labels().len());
     let seen = Seen::default();
@@ -478,8 +478,8 @@ fn keys_the_list_takes_do_not_reach_the_app() {
     frames.idle(2, &mut show);
     focus_list(&mut frames, &seen, &mut show);
     let holds = |key| keys::focus_holds(&frames.ctx, Chord::new(Mods::CMD, key));
-    assert!(holds(craft_keymap::Key::CloseBracket), "the focused list names Cmd+] as its own");
-    assert!(!holds(craft_keymap::Key::E), "and leaves Cmd+E to the app");
+    assert!(holds(halopdf_keymap::Key::CloseBracket), "the focused list names Cmd+] as its own");
+    assert!(!holds(halopdf_keymap::Key::E), "and leaves Cmd+E to the app");
     press(&mut frames, Key::ArrowDown, Modifiers::NONE, &mut show);
     press(&mut frames, Key::ArrowDown, Modifiers::NONE, &mut show);
     let reorders = |seen: &Seen| seen.events.borrow_mut().drain(..).filter(|event| matches!(event, CollectionEvent::Reorder(_))).count();

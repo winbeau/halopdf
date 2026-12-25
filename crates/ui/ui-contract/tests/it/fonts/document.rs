@@ -7,14 +7,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::thread::ThreadId;
 
-use craft_behavior::Metrics;
-use craft_host::{AppInfo, Host, ManualJobs};
-use craft_ui::contract::{Common, Component, Cx, FacesCx, MeasureCx, MemoView, Role, Show as _};
-use craft_ui::fonts::{self, FaceBytes, FaceState};
-use craft_ui::primitives::{DocRun, DocText};
-use craft_ui::style::{ComponentStyle, DataColor, StyleCx};
-use craft_ui::testing::{Frames, MemoRun, document_face_budget, last_frame_memo_runs, trial};
 use egui::{Color32, FontId, Response, Vec2};
+use halopdf_behavior::Metrics;
+use halopdf_host::{AppInfo, Host, ManualJobs};
+use halopdf_ui::contract::{Common, Component, Cx, FacesCx, MeasureCx, MemoView, Role, Show as _};
+use halopdf_ui::fonts::{self, FaceBytes, FaceState};
+use halopdf_ui::primitives::{DocRun, DocText};
+use halopdf_ui::style::{ComponentStyle, DataColor, StyleCx};
+use halopdf_ui::testing::{Frames, MemoRun, document_face_budget, last_frame_memo_runs, trial};
 
 const FONT: &[u8] = include_bytes!("../../fonts/NotoSans-test.ttf");
 const ARABIC: &[u8] = include_bytes!("../../fonts/NotoSansArabic-test.ttf");
@@ -195,7 +195,7 @@ fn faces_stay_ready_after_the_definitions_are_replaced() {
     let (mut frames, jobs, tally) = rig();
     let wanted = keys(0..3);
     shown(&mut frames, &jobs, &tally, &wanted);
-    fonts::load(&frames.ctx, craft_ui::fonts::deflated_default_definitions());
+    fonts::load(&frames.ctx, halopdf_ui::fonts::deflated_default_definitions());
     frame(&mut frames, &tally, &wanted);
     assert!(tally.all_ready(&wanted), "egui finds the served faces again");
     assert_eq!(tally.loads(), 3, "without loading them again");

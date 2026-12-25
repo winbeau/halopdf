@@ -1,9 +1,9 @@
-//! `craft_platform::watch`, inline (no worker thread).
+//! `halopdf_desktop::watch`, inline (no worker thread).
 #![allow(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 use std::path::PathBuf;
 
-use craft_host::Wake;
+use halopdf_host::Wake;
 
 use crate::temp::TempDir;
 use crate::watch::*;

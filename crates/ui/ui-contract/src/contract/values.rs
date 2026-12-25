@@ -5,15 +5,15 @@ use crate::contract::{MemoKey, MemoProps};
 use crate::runtime::env::Message;
 use crate::runtime::memory::{MemoryStage, Savable, SaveKey, StageAccess};
 use crate::runtime::reads::{self, BindKey};
-use craft_behavior::{Applied, CanvasView, EditEvent, EditEvents, EditPolicy, Mixed, Value};
 use egui::Id;
 use egui::{Response, Ui};
+use halopdf_behavior::{Applied, CanvasView, EditEvent, EditEvents, EditPolicy, Mixed, Value};
 use std::any::TypeId;
 use std::cell::Cell;
 use std::sync::Arc;
 
-/// What a check says about a value, with the message type of craft-ui.
-pub type Validity<T> = craft_behavior::Validity<T, Message>;
+/// What a check says about a value, with the message type of halopdf-ui.
+pub type Validity<T> = halopdf_behavior::Validity<T, Message>;
 
 /// The value type of a component with no value.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -633,7 +633,7 @@ pub struct EditResponse<T> {
     pub submitted: bool,
     /// The modifiers of the Enter that submitted the value (Shift+Enter, Cmd+Enter); none unless `submitted` came
     /// from a key.
-    pub submit_mods: craft_keymap::Mods,
+    pub submit_mods: halopdf_keymap::Mods,
     /// Tab (`Some(true)`) or Shift+Tab (`Some(false)`) moved focus off the text part in this pass, which ended its
     /// edit; a list's rename continues on the next or previous row.
     pub left_by_tab: Option<bool>,
@@ -680,7 +680,7 @@ impl<T> EditResponse<T> {
             response,
             events,
             submitted: false,
-            submit_mods: craft_keymap::Mods::NONE,
+            submit_mods: halopdf_keymap::Mods::NONE,
             left_by_tab: None,
             escaped: false,
             unparsed: false,
@@ -702,7 +702,7 @@ impl<T> EditResponse<T> {
             response,
             events,
             submitted: false,
-            submit_mods: craft_keymap::Mods::NONE,
+            submit_mods: halopdf_keymap::Mods::NONE,
             left_by_tab: None,
             escaped: false,
             unparsed: false,
@@ -785,8 +785,8 @@ pub(crate) enum Checked {
 /// invalidate the value's readers. Each binding borrows its own field, so the paths must not overlap.
 ///
 /// ```
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::{PlainData, Tracked, bind_tracked};
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::{PlainData, Tracked, bind_tracked};
 ///
 /// #[derive(PlainData)]
 /// struct Doc {
@@ -808,8 +808,8 @@ pub(crate) enum Checked {
 /// Overlapping paths don't compile:
 ///
 /// ```compile_fail,E0499
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::{Tracked, bind_tracked};
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::{Tracked, bind_tracked};
 /// let mut doc = Tracked::new((1_u32, 2_u32));
 /// let (a, b) = bind_tracked!(doc => 0, 0);
 /// # let _ = (a, b);
@@ -818,8 +818,8 @@ pub(crate) enum Checked {
 /// A method call is not a field path (a macro with no matching rule reports no error code):
 ///
 /// ```compile_fail
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::{Tracked, bind_tracked};
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::{Tracked, bind_tracked};
 /// let mut names = Tracked::new(vec![String::new()]);
 /// let first = bind_tracked!(names => first());
 /// # let _ = first;

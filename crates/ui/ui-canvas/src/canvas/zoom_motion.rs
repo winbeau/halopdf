@@ -9,10 +9,10 @@ use super::frame_step;
 use super::navigate::{TouchpadGlide, WheelNavigation};
 use crate::runtime::frame;
 use crate::runtime::memory::{global, with_session};
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, ZoomLadder};
 use egui::{Context, Id, Pos2, Rect};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, ZoomLadder};
 
 /// How far the app's view may differ from the zoom anchor, in document units, before the anchor is dropped.
 const ANCHOR_TOLERANCE: f64 = 0.01;

@@ -11,8 +11,8 @@
 //! width is not a distance, so no token feeds either.
 //!
 //! ```no_run
-//! use craft_behavior::geometry::{ConstrainStyle, Directions, MoveGesture};
-//! use craft_keymap::Mods;
+//! use halopdf_behavior::geometry::{ConstrainStyle, Directions, MoveGesture};
+//! use halopdf_keymap::Mods;
 //! use kurbo::Point;
 //! # fn demo(slop: f64, doc: Point, mods: Mods, zoom: f64) {
 //! // `CanvasTool::press`: the tool takes its undo mark and gesture id.
@@ -29,7 +29,7 @@
 //! `CanvasTool::cancel` drops the gesture and restores the tool's mark, which also takes back a
 //! copy.
 
-use craft_keymap::Mods;
+use halopdf_keymap::Mods;
 use kurbo::{Point, Vec2};
 
 use super::lock::{Directions, lock_direction};

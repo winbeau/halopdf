@@ -2,9 +2,9 @@
 
 use super::shared;
 use super::shell::{base_shell, os_of};
-use craft_host::target::{Os, WindowChrome, WindowKind};
-use craft_window::policy::{CaptionFamily, Captions, Frame, MacInset, tool_frame};
 use egui::{Context, ViewportId};
+use halopdf_host::target::{Os, WindowChrome, WindowKind};
+use halopdf_window::policy::{CaptionFamily, Captions, Frame, MacInset, tool_frame};
 
 /// Where a window stands in the stack of windows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -93,7 +93,7 @@ pub struct WindowSpec {
 
 impl WindowSpec {
     /// A tool window (a native dock window): its own title row in place of the OS title bar
-    /// (`craft_window::policy::tool_frame`), no caption buttons, a palette level, no taskbar entry.
+    /// (`halopdf_window::policy::tool_frame`), no caption buttons, a palette level, no taskbar entry.
     pub fn tool() -> Self {
         WindowSpec { kind: WindowKind::Tool, level: WindowLevel::Palette, taskbar: false, ..Self::dialog() }
     }
@@ -179,10 +179,12 @@ pub(super) fn chrome_of(frame: &Frame) -> WindowChrome {
 pub(super) fn frame_of(chrome: WindowChrome, captions: Option<Captions>) -> Frame {
     match chrome {
         WindowChrome::Inset => Frame::Inset(MacInset::default()),
-        WindowChrome::Integrated => Frame::Integrated(
-            captions
-                .unwrap_or_else(|| Captions { family: CaptionFamily::Generic, layout: craft_window::Layout { left: Vec::new(), right: Vec::new() } }),
-        ),
+        WindowChrome::Integrated => {
+            Frame::Integrated(captions.unwrap_or_else(|| Captions {
+                family: CaptionFamily::Generic,
+                layout: halopdf_window::Layout { left: Vec::new(), right: Vec::new() },
+            }))
+        }
         _ => Frame::Native,
     }
 }

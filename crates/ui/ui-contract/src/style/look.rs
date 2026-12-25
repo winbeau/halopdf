@@ -1,9 +1,9 @@
 //! Style parts: surface, text, icon and focus looks, the two colour types `Draw` accepts, and `ComponentStyle`.
 
-use craft_behavior::Metrics;
-use craft_i18n::Direction;
-use craft_theme::{Mix, Stateful, TypeRole, Variant};
 use egui::{Color32, CornerRadius, Stroke};
+use halopdf_behavior::Metrics;
+use halopdf_i18n::Direction;
+use halopdf_theme::{Mix, Stateful, TypeRole, Variant};
 
 /// A colour a style builder picked from tokens. `Draw` accepts only this or `DataColor`. It has no
 /// `From<Color32>`: the one constructor is `StyleCx::color`.
@@ -170,10 +170,10 @@ impl SurfaceLook {
 
     /// The surface kind in `state`: `kind_down` while pressed, `kind_on` while on, else `kind`.
     pub fn kind_in(&self, state: &super::StateSet) -> Option<SurfaceKind> {
-        use craft_theme::Flags;
+        use halopdf_theme::Flags;
         let on = state.flags.intersects(Flags::SELECTED | Flags::CHECKED) && !state.flags.contains(Flags::MIXED);
         let kind = if on { self.kind_on.or(self.kind) } else { self.kind };
-        if state.state == craft_theme::State::Pressed { self.kind_down.or(kind) } else { kind }
+        if state.state == halopdf_theme::State::Pressed { self.kind_down.or(kind) } else { kind }
     }
 
     /// Sets the surface kind.

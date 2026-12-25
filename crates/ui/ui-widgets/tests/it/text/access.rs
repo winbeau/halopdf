@@ -1,8 +1,8 @@
 //! Text AccessKit and the field's visible states: value, `SetValue`, selection, INVALID, selectable text.
 
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -24,10 +24,10 @@ fn a_masked_field_exposes_no_value() {
 /// `keeps_name` the caption names it.
 #[trial]
 fn a_number_field_that_keeps_its_name_is_described_by_its_caption() {
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::form::Field;
-    use craft_ui::testing::access::{NodeKey, name};
-    use craft_ui::text::NumberField;
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::form::Field;
+    use halopdf_ui::testing::access::{NodeKey, name};
+    use halopdf_ui::text::NumberField;
 
     for keeps in [true, false] {
         let field = Rc::new(Cell::new(egui::Id::NULL));
@@ -56,7 +56,7 @@ fn a_number_field_that_keeps_its_name_is_described_by_its_caption() {
 /// with a number it carries that number.
 #[trial]
 fn a_number_field_with_no_number_has_no_numeric_value() {
-    use craft_ui::text::NumberField;
+    use halopdf_ui::text::NumberField;
 
     for (value, read) in [(f64::NAN, None), (12.0, Some(12.0))] {
         let field = Rc::new(Cell::new(egui::Id::NULL));

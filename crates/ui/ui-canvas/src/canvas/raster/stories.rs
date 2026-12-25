@@ -7,11 +7,11 @@ use crate::canvas::{AppPaint, PageFrame, Pasteboard, PixelRect};
 use crate::contract::Show as _;
 use crate::primitives::{Checker, ContentPainterCx};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::geometry::quad::Homography;
-use craft_behavior::kurbo::{Point, Rect as Rect64};
-use craft_behavior::{CanvasView, PixelSize};
 use egui::epaint::{Mesh, Vertex};
 use egui::{Color32, Rect, Shape, Ui};
+use halopdf_behavior::geometry::quad::Homography;
+use halopdf_behavior::kurbo::{Point, Rect as Rect64};
+use halopdf_behavior::{CanvasView, PixelSize};
 
 /// The document's size in pixels.
 const DOCUMENT: PixelSize = PixelSize::new(640, 400);

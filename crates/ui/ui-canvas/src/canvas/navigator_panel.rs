@@ -4,9 +4,9 @@ use crate::canvas::{NavigationOptions, Navigator, NavigatorPreview, NavigatorZoo
 use crate::contract::{Bind, NoValue, Outcome, Props as _, Show as _, ShowContainer as _, Sizing};
 use crate::layout_components::Stack;
 use crate::runtime::env::Label;
-use craft_behavior::kurbo::Size;
-use craft_behavior::{CanvasView, EditEvents};
 use egui::{Response, Ui};
+use halopdf_behavior::kurbo::Size;
+use halopdf_behavior::{CanvasView, EditEvents};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

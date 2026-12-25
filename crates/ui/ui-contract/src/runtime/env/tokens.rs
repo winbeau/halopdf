@@ -4,8 +4,8 @@ use super::root::{ResolvedRoot, RootEnv};
 use crate::runtime::egui::pass;
 use crate::runtime::pass_state;
 use crate::style::UiTokens;
-use craft_theme::{AppId, AppSizes, Appearance, Contrast, Mode, SUITE_DEFAULT, Size, TextSize, ThemeDef, ThemeId, builtins};
 use egui::Context;
+use halopdf_theme::{AppId, AppSizes, Appearance, Contrast, Mode, SUITE_DEFAULT, Size, TextSize, ThemeDef, ThemeId, builtins};
 use std::sync::Arc;
 
 /// How many root-token inputs the cache keeps beyond those used in the current frame: the window's, a few themed

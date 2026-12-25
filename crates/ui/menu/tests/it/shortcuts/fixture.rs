@@ -3,12 +3,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use craft_host::target::Os;
-use craft_keymap::{Binding, CommandDef, CommandKind, CommandRef, Keymap, Overrides, Platform, ProfileError, Profiles, Scope, Scopes};
-use craft_menu::shortcuts::{DialogState, Options, Outcome, ShortcutsDialog};
-use craft_ui::contract::Role;
-use craft_ui::testing::{Fixture, Target};
 use egui::{Key, Modifiers, Ui};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Binding, CommandDef, CommandKind, CommandRef, Keymap, Overrides, Platform, ProfileError, Profiles, Scope, Scopes};
+use halopdf_menu::shortcuts::{DialogState, Options, Outcome, ShortcutsDialog};
+use halopdf_ui::contract::Role;
+use halopdf_ui::testing::{Fixture, Target};
 
 fn binding(text: &str) -> Binding {
     Binding::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))

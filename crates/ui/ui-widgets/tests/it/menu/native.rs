@@ -1,9 +1,9 @@
 //! The hand-off of what the platform's menu queues: it reaches the frame that is running.
 
-use craft_keymap::{Chord, Key, Mods};
-use craft_ui::runtime::windows::{KeyEquivalent, WindowHost};
-use craft_ui::testing::{Frames, trial};
 use egui::{Ui, ViewportId};
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_ui::runtime::windows::{KeyEquivalent, WindowHost};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 
 /// A key equivalent queued by a pass (the native menu's `poll` inside `App::update`) acts in that frame: the filter

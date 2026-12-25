@@ -4,7 +4,7 @@ use super::dress::{RowDress, SelectPicture};
 use crate::contract::{Entry, Props as _, TooltipSpec};
 use crate::list::{ListRow, ThumbSize};
 use crate::runtime::env::Label;
-use craft_behavior::{DisplayOrder, ItemSource};
+use halopdf_behavior::{DisplayOrder, ItemSource};
 use std::borrow::Cow;
 
 /// The entries as a collection source, keyed by entry position: the entries are fixed while the list is open, and the

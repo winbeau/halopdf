@@ -1,16 +1,16 @@
 //! The Full layout of `ColorPicker`: the Color Picker dialog's fixed arrangement.
 
-use craft_behavior::{ColumnWidth, Mixed, NavShape};
-use craft_theme::{ColorModel, HsbModel, RgbModel};
-use craft_ui::choice::{Checkbox, Radio, RadioGroup};
-use craft_ui::contract::{Bind, FieldLayout, FooterSlot, Gap, GlyphLabel, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
-use craft_ui::display::{Shade, Text};
-use craft_ui::form::Field;
-use craft_ui::layout::{CellAlign, GridFit, RowAlign, empty_cell};
-use craft_ui::layout_components::{Grid, Row, Stack};
-use craft_ui::runtime::env::{Env, Label, UnitKind};
-use craft_ui::text::{HexField, NumberField, UnitPlacement};
 use egui::Ui;
+use halopdf_behavior::{ColumnWidth, Mixed, NavShape};
+use halopdf_theme::{ColorModel, HsbModel, RgbModel};
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, FieldLayout, FooterSlot, Gap, GlyphLabel, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout::{CellAlign, GridFit, RowAlign, empty_cell};
+use halopdf_ui::layout_components::{Grid, Row, Stack};
+use halopdf_ui::runtime::env::{Env, Label, UnitKind};
+use halopdf_ui::text::{HexField, NumberField, UnitPlacement};
 
 use super::channel::{ChannelRule, ChannelUnit, channel_name};
 use super::compact::Body;

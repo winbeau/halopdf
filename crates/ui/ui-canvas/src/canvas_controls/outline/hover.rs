@@ -1,7 +1,7 @@
 //! `HoverMask`: an object's coverage, reduced for the hover tint.
 
 use crate::primitives::Serials;
-use craft_behavior::kurbo::Rect;
+use halopdf_behavior::kurbo::Rect;
 use std::sync::Arc;
 
 /// An object's coverage reduced for the hover tint: at most [`HoverMask::MAX_TEXELS`] texels on its long side,

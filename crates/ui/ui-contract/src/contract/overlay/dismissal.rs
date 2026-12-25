@@ -7,9 +7,9 @@ use crate::runtime::commands::FireSource;
 use crate::runtime::focus::{self, FocusPolicy, Initial};
 use crate::runtime::overlay::{self, CloseReason, Rank};
 use crate::runtime::{frame, keys, pointer};
-use craft_behavior::CancelRule;
-use craft_keymap::Mods;
 use egui::{Context, Rect};
+use halopdf_behavior::CancelRule;
+use halopdf_keymap::Mods;
 
 /// The dismissal rules of 15.4, decided after the body ran so a field inside still commits in the press pass.
 pub(super) fn dismissal(
@@ -54,7 +54,7 @@ pub(super) fn dismissal(
     }
     if dismiss.focus_left
         && let Some(policy) = scope
-        && policy.kind != craft_behavior::ScopeKind::Group
+        && policy.kind != halopdf_behavior::ScopeKind::Group
         && was_inside
         && inside == Some(false)
         && overlay::is_open(ctx, layer.id)
@@ -127,7 +127,7 @@ fn escape(ctx: &Context, layer: &Layer<'_>, scope: Option<FocusPolicy>, inside: 
     // The focus may be in no record of the layer's host: the Escape is read from the events of the frame.
     crate::runtime::replay::note_input(ctx, crate::runtime::inputs::Input::Sent);
     let step = keys::scope_escape(ctx, policy.cancel, pointer::press_captured(ctx), false)?;
-    matches!(step, craft_behavior::focus::EscapeStep::CloseScope).then_some(CloseReason::Escape)
+    matches!(step, halopdf_behavior::focus::EscapeStep::CloseScope).then_some(CloseReason::Escape)
 }
 
 impl<C: Component> Cx<'_, C> {

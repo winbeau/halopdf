@@ -1,4 +1,4 @@
-//! `craft_platform::clipboard`.
+//! `halopdf_desktop::clipboard`.
 #![allow(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 use crate::clipboard::*;

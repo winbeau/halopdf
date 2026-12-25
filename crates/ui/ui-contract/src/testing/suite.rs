@@ -31,9 +31,9 @@ pub use size::text_size_case;
 pub use states::required_states;
 pub use variants::rtl_case;
 
-use super::runner::{Failed, Trial};
 use super::Registry;
 use super::fixture::Fixture;
+use super::runner::{Failed, Trial};
 use super::story::Story;
 use crate::contract::{PatternProbe, Probe, Registration, ShapeKind};
 use std::cell::OnceCell;

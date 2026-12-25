@@ -76,8 +76,8 @@ use std::sync::Arc;
 /// `show` is a `fn`: a closure that captures does not build.
 ///
 /// ```compile_fail,E0308
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::MemoView;
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::MemoView;
 /// fn view(ui: &mut egui::Ui, count: u32) {
 ///     MemoView::new("count", (), move |_: &mut (), ui: &mut egui::Ui| {
 ///         ui.label(count.to_string());
@@ -87,8 +87,8 @@ use std::sync::Arc;
 /// ```
 ///
 /// ```
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::MemoView;
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::MemoView;
 /// fn view(ui: &mut egui::Ui, count: u32) -> Option<f32> {
 ///     MemoView::new("count", count, |count: &mut u32, ui: &mut egui::Ui| ui.label(count.to_string()).rect.width()).show(ui)
 /// }
@@ -169,8 +169,8 @@ impl<P: MemoProps, R: Clone + PartialEq + Shift + Send + Sync + 'static> MemoVie
 /// runs. The view cannot read what it sent, so an outbox is no input and feeds nothing into the key.
 ///
 /// ```
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::{MemoProps, MemoView, Outbox};
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::{MemoProps, MemoView, Outbox};
 /// #[derive(MemoProps)]
 /// struct Row<'a> {
 ///     title: &'a str,

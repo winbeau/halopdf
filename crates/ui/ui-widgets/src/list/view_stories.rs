@@ -15,9 +15,9 @@ use crate::primitives::{ContentPainterCx, IconSpec, Span};
 use crate::runtime::env::{Env, Label};
 use crate::style::{Corners, SurfaceKind};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::{ColumnKey, ColumnWidth, DisplayOrder, EditEvent, IconId, ItemSource, Selection};
-use craft_keymap::{Chord, Key, Mods};
 use egui::{Rect, Ui};
+use halopdf_behavior::{ColumnKey, ColumnWidth, DisplayOrder, EditEvent, IconId, ItemSource, Selection};
+use halopdf_keymap::{Chord, Key, Mods};
 use std::borrow::Cow;
 
 /// A list of names keyed by position.

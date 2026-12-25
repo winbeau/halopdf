@@ -1,10 +1,10 @@
 //! One popover at a time: opening a second closes the first.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _, clicked};
-use craft_ui::layout_components::Row;
-use craft_ui::popover::Popover;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _, clicked};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::popover::Popover;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

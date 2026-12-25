@@ -1,11 +1,11 @@
 //! Hover and press looks: a part declared `state_layer` takes the theme's hover fill under the pointer, and a check
 //! indicator shows the press.
 
-use craft_ui::choice::{Checkbox, Rating};
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, pointer, trial};
 use egui::{Rect, Shape, pos2, vec2};
+use halopdf_ui::choice::{Checkbox, Rating};
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, pointer, trial};
 use std::cell::Cell;
 
 /// The filled rects inside `within`.
@@ -65,10 +65,10 @@ fn pressing_a_check_box_changes_its_fill_whether_off_or_on() {
 /// lock cell the press is not on.
 #[trial]
 fn a_row_press_shows_on_the_check_cell_that_follows_it_and_a_cell_press_on_its_own_cell() {
-    use craft_behavior::{ColumnKey, ColumnWidth, keyed};
-    use craft_ui::contract::{ColumnSpec, ShowCollection as _, ToggleColumn};
-    use craft_ui::list::{ListRow, ToggleCell, ToggleState};
-    use craft_ui::table::Table;
+    use halopdf_behavior::{ColumnKey, ColumnWidth, keyed};
+    use halopdf_ui::contract::{ColumnSpec, ShowCollection as _, ToggleColumn};
+    use halopdf_ui::list::{ListRow, ToggleCell, ToggleState};
+    use halopdf_ui::table::Table;
     const CHECK: ColumnKey = ColumnKey::new("check");
     const NAME: ColumnKey = ColumnKey::new("name");
     const LOCK: ColumnKey = ColumnKey::new("lock");
@@ -115,9 +115,9 @@ fn a_row_press_shows_on_the_check_cell_that_follows_it_and_a_cell_press_on_its_o
 /// A highlighted row that is selected shows the selection, as a selected row does; highlighted alone it takes the tint.
 #[trial]
 fn a_selected_row_shows_its_selection_over_the_highlight() {
-    use craft_behavior::{Selection, keyed};
-    use craft_ui::contract::{SelectMode, ShowCollection as _};
-    use craft_ui::list::{List, ListRow};
+    use halopdf_behavior::{Selection, keyed};
+    use halopdf_ui::contract::{SelectMode, ShowCollection as _};
+    use halopdf_ui::list::{List, ListRow};
     let rows = Cell::new([Rect::NOTHING; 4]);
     let mut show = |ui: &mut egui::Ui| {
         let region = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 200.0));

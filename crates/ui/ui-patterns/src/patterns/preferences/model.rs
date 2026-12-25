@@ -2,9 +2,9 @@
 
 use std::ops::RangeInclusive;
 
-use craft_behavior::IconId;
-use craft_theme::{Rgba, Srgba};
 use egui::{Response, Ui};
+use halopdf_behavior::IconId;
+use halopdf_theme::{Rgba, Srgba};
 
 use crate::contract::{Entry, NoValue, Outcome};
 use crate::runtime::env::UnitKind;

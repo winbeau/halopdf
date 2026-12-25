@@ -2,14 +2,14 @@
 
 use super::{DrawPad, ScanEvent, SignaturePadDialog};
 use crate::signature::{SignatureDraft, SignatureImage, SignatureTab};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Show as _, Validity, clicked};
-use craft_ui::dialog::StackDialog as _;
-use craft_ui::display::Text;
-use craft_ui::popover::DropVeil;
-use craft_ui::runtime::env::Message;
-use craft_ui::testing::{Drive, Grip, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Show as _, Validity, clicked};
+use halopdf_ui::dialog::StackDialog as _;
+use halopdf_ui::display::Text;
+use halopdf_ui::popover::DropVeil;
+use halopdf_ui::runtime::env::Message;
+use halopdf_ui::testing::{Drive, Grip, StoryData, StoryOutput, story};
 
 #[story(DrawPad<'static>, covers = [Default], drive = Drive::Drag(Grip::new(super::PAD)))]
 fn draw_pad_with_strokes(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
@@ -70,7 +70,7 @@ fn dialog(ui: &mut Ui, data: &mut StoryData, start: &Start) -> StoryOutput {
         *data.value("open", false) = false;
         return StoryOutput::default();
     };
-    let mut stack = craft_ui::dialog::DialogStack::default();
+    let mut stack = halopdf_ui::dialog::DialogStack::default();
     let mut pad = held.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     stack.push(pad.id(), None);
     if pad.show(ui, &stack).is_some() {

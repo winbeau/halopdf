@@ -1,6 +1,6 @@
 //! The shared cell-selection rules.
 
-use craft_behavior::{CellAdvance, CellAt, CellRange, CellSelection, CellSpace, Positions, SelectionModel};
+use halopdf_behavior::{CellAdvance, CellAt, CellRange, CellSelection, CellSpace, Positions, SelectionModel};
 
 fn c(row: u32, column: u32) -> CellAt<u32> {
     CellAt::new(row, column)

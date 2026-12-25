@@ -5,22 +5,22 @@
 //! loss, non-finite injected points, a repeated injected press, the window that has the keys, a wheel with no known
 //! pointer, the placement of a minimized window, the root frame decided again, a held close, and `act`.
 
-use craft_behavior::{Cursor, CursorIcon, PointerButton};
-use craft_host::target::{Backend, Caps, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind};
-use craft_keymap::{Key, Mods};
-use craft_ui::contract::{Common, Component, Container, ContainerProps, Cx, Mount, Overlay, Props as _, Role, Show as _, ShowContainer as _};
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::focus::FocusPolicy;
-use craft_ui::runtime::windows::{WindowHost, WindowSpec};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer::{moved, press, wheel};
-use craft_ui::testing::windows::{FakeSystem, NoWindows};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
-use craft_ui_test_kit::windows::{Out, Windows};
-use craft_window::policy::{Decision, Desktop, DesktopKind, Frame, MacInset, Runtime, TitleBarPref};
-use craft_window::restore::Store;
 use egui::{Event, Pos2, Rect, Response, UserAttentionType, Vec2, ViewportBuilder, ViewportCommand, ViewportEvent, ViewportId, ViewportInfo};
+use halopdf_behavior::{Cursor, CursorIcon, PointerButton};
+use halopdf_host::target::{Backend, Caps, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind};
+use halopdf_keymap::{Key, Mods};
+use halopdf_ui::contract::{Common, Component, Container, ContainerProps, Cx, Mount, Overlay, Props as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::focus::FocusPolicy;
+use halopdf_ui::runtime::windows::{WindowHost, WindowSpec};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer::{moved, press, wheel};
+use halopdf_ui::testing::windows::{FakeSystem, NoWindows};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
+use halopdf_ui_test_kit::windows::{Out, Windows};
+use halopdf_window::policy::{Decision, Desktop, DesktopKind, Frame, MacInset, Runtime, TitleBarPref};
+use halopdf_window::restore::Store;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -30,7 +30,7 @@ fn child() -> ViewportId {
 }
 
 /// A modal layer with a fixed body.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Modal {
     #[common]
@@ -100,7 +100,7 @@ fn a_wheel_after_the_window_regains_focus_lands_under_the_system_pointer() {
         let first = Cell::new(rerun);
         windows.frame(events, vec![], |ui| {
             if first.take() {
-                craft_ui::runtime::frame::discard_pass(ui.ctx(), "test");
+                halopdf_ui::runtime::frame::discard_pass(ui.ctx(), "test");
             }
             let seen = ui.ctx().input(|input| {
                 let moves: Vec<Pos2> =
@@ -141,7 +141,7 @@ fn a_minimized_window_keeps_its_last_shown_placement() {
         native_pixels_per_point: Some(1.0),
         ..ViewportInfo::default()
     };
-    let saved = || store.lock().unwrap().get(craft_window::restore::MAIN).map(|placement| (placement.normal.size, placement.normal.pos));
+    let saved = || store.lock().unwrap().get(halopdf_window::restore::MAIN).map(|placement| (placement.normal.size, placement.normal.pos));
     let frames = |count: usize| {
         for _ in 0..count {
             windows.frame(vec![], vec![], |_| {});
@@ -166,7 +166,7 @@ fn a_minimized_window_keeps_its_last_shown_placement() {
 #[trial]
 fn the_root_frame_changes_at_once_when_the_app_decides_again() {
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
-    let decided = |pref| craft_window::policy::decide(Os::Linux, Runtime::Native, Backend::X11, &desktop, WindowKind::Main, pref, None);
+    let decided = |pref| halopdf_window::policy::decide(Os::Linux, Runtime::Native, Backend::X11, &desktop, WindowKind::Main, pref, None);
     let native = decided(TitleBarPref::System);
     let integrated = decided(TitleBarPref::Integrated);
     assert!(native.frame == Frame::Native && matches!(integrated.frame, Frame::Integrated(_)), "the trial's two decisions");
@@ -218,8 +218,8 @@ fn a_held_close_brings_the_root_window_forward() {
         let held = Cell::new(0);
         let frame = || {
             windows.frame(vec![], vec![], |ui| {
-                if craft_ui::runtime::windows::root_close_requested(ui.ctx()) {
-                    craft_ui::runtime::windows::hold_close(ui.ctx());
+                if halopdf_ui::runtime::windows::root_close_requested(ui.ctx()) {
+                    halopdf_ui::runtime::windows::hold_close(ui.ctx());
                     held.set(held.get() + 1);
                 }
             })
@@ -305,11 +305,11 @@ fn an_app_modal_in_one_window_blocks_the_cursor_and_the_close_of_the_others() {
             modal_frame(&windows);
         }
         let blocked = Some(Cursor::System(CursorIcon::NotAllowed));
-        assert_eq!(craft_ui::runtime::cursor::current(&windows.ctx), blocked, "{backend:?}: the root window is blocked");
+        assert_eq!(halopdf_ui::runtime::cursor::current(&windows.ctx), blocked, "{backend:?}: the root window is blocked");
 
         windows.root_info(ViewportInfo { events: vec![ViewportEvent::Close], ..ViewportInfo::default() });
         let out = modal_frame(&windows);
-        craft_ui::runtime::windows::logic(&windows.ctx);
+        halopdf_ui::runtime::windows::logic(&windows.ctx);
         let out_after = modal_frame(&windows);
         let sent: Vec<_> = out.commands.iter().chain(&out_after.commands).collect();
         assert!(sent.contains(&&(ViewportId::ROOT, ViewportCommand::CancelClose)), "{backend:?}: the close is refused: {sent:?}");
@@ -329,8 +329,8 @@ fn an_app_modal_in_one_window_blocks_the_cursor_and_the_close_of_the_others() {
 /// pointer there does not scroll.
 #[trial]
 fn a_window_an_app_modal_in_another_window_blocks_takes_no_wheel() {
-    use craft_behavior::WheelTaker;
-    use craft_ui::testing::wheel::{register, take};
+    use halopdf_behavior::WheelTaker;
+    use halopdf_ui::testing::wheel::{register, take};
     for open in [false, true] {
         let windows = Windows::new();
         let view = egui::Id::unique("view");
@@ -359,8 +359,8 @@ fn a_window_an_app_modal_in_another_window_blocks_takes_no_wheel() {
 
 #[trial]
 fn wheel_over_a_modal_never_reaches_a_view_under_it_during_a_drag() {
-    use craft_behavior::{Sense, WheelTaker};
-    use craft_ui::testing::wheel::{register, take};
+    use halopdf_behavior::{Sense, WheelTaker};
+    use halopdf_ui::testing::wheel::{register, take};
     let windows = Windows::new();
     let view = egui::Id::unique("dragging view");
     let modal_view = egui::Id::unique("modal view");
@@ -426,7 +426,7 @@ fn a_closed_windows_modal_no_longer_blocks_the_root_close() {
     let (listed, asked) = (Cell::new(true), Cell::new(false));
     windows.frame(vec![], vec![], |ui| {
         listed.set(ui.ctx().input(|input| input.raw.viewports.contains_key(&child())));
-        asked.set(craft_ui::runtime::windows::root_close_requested(ui.ctx()));
+        asked.set(halopdf_ui::runtime::windows::root_close_requested(ui.ctx()));
     });
     assert!(!listed.get(), "the closed window is gone from the input");
     assert!(asked.get(), "the closed window's modal refuses no close");
@@ -467,7 +467,7 @@ fn a_blocking_modal_is_raised_when_the_main_window_gains_focus() {
 }
 
 /// A container mounted in an OS viewport that opens as `spec`, with a body the trial gives it.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Palette {
     #[common]
@@ -525,7 +525,7 @@ impl Component for Palette {
 
 impl Container for Palette {}
 
-fn builder_titled<'a>(out: &'a craft_ui_test_kit::windows::Out, title: &str) -> (ViewportId, &'a ViewportBuilder) {
+fn builder_titled<'a>(out: &'a halopdf_ui_test_kit::windows::Out, title: &str) -> (ViewportId, &'a ViewportBuilder) {
     let (id, builder) = out.builders.iter().find(|(_, builder)| builder.title.as_deref() == Some(title)).expect("the window asked to open");
     (*id, builder)
 }
@@ -803,7 +803,7 @@ fn placing_a_minimized_window_below_its_minimum_restores_it_at_the_placed_size()
 /// its monitor, and, with no scale of its own from the platform, takes that monitor's scale: one rule finds both.
 #[trial]
 fn a_window_on_the_second_of_two_monitors_reports_that_monitor_and_its_scale() {
-    use craft_behavior::{Monitor, MonitorKey};
+    use halopdf_behavior::{Monitor, MonitorKey};
     let system = Arc::new(FakeSystem::new());
     let first = Monitor::new(MonitorKey::new("first", [1920, 1080]), [0, 0], [1920, 1080], 1.0);
     let second = Monitor::new(MonitorKey::new("second", [2880, 1800]), [1920, 0], [2880, 1800], 2.0);
@@ -910,7 +910,7 @@ fn a_withdrawal_keeps_the_rest_of_the_request_whose_step_ran() {
 /// point still lets the held button go.
 #[trial]
 fn non_finite_injected_points_queue_nothing_and_a_release_there_lets_go() {
-    use craft_ui::runtime::windows::InjectedPointer;
+    use halopdf_ui::runtime::windows::InjectedPointer;
 
     let windows = Windows::new();
     let host = WindowHost::of(&windows.ctx);
@@ -950,7 +950,7 @@ fn non_finite_injected_points_queue_nothing_and_a_release_there_lets_go() {
 /// drag on a canvas sees no second press, and the drag keeps its moves and its release.
 #[trial]
 fn a_press_of_a_held_injected_button_queues_nothing() {
-    use craft_ui::runtime::windows::InjectedPointer;
+    use halopdf_ui::runtime::windows::InjectedPointer;
 
     let windows = Windows::new();
     let host = WindowHost::of(&windows.ctx);
@@ -987,11 +987,11 @@ fn a_press_of_a_held_injected_button_queues_nothing() {
 /// for it reaches that field, not the main window. With no window reported focused, the main window has them.
 #[trial]
 fn the_focused_window_has_the_keys_and_its_text_field_types() {
-    use craft_behavior::{EditCommand, Input, Intent};
-    use craft_ui::runtime::focus::{FocusTarget, KeyUse};
-    use craft_ui::runtime::keys::intents_of;
-    use craft_ui::runtime::windows::KeyEquivalent;
-    use craft_ui::testing::focus::{Stop, named_id, register_stop, widget};
+    use halopdf_behavior::{EditCommand, Input, Intent};
+    use halopdf_ui::runtime::focus::{FocusTarget, KeyUse};
+    use halopdf_ui::runtime::keys::intents_of;
+    use halopdf_ui::runtime::windows::KeyEquivalent;
+    use halopdf_ui::testing::focus::{Stop, named_id, register_stop, widget};
 
     let windows = Windows::new();
     let host = WindowHost::of(&windows.ctx);
@@ -1008,7 +1008,7 @@ fn the_focused_window_has_the_keys_and_its_text_field_types() {
                 widget(cui, field);
                 register_stop(&ctx, Stop::new(field, KeyUse::of(Input::Text)));
                 if focus_field.take() {
-                    craft_ui::runtime::focus::request(&ctx, FocusTarget::Id(field));
+                    halopdf_ui::runtime::focus::request(&ctx, FocusTarget::Id(field));
                 }
                 copied.set((root_copy, intents_of(&ctx, Some(field), false).take(copy.clone())));
             });
@@ -1068,7 +1068,7 @@ fn a_floating_panel_opened_from_a_full_window_container_takes_input() {
 /// second command, and a changed title sends one.
 #[trial]
 fn a_title_with_nul_reaches_the_window_without_it() {
-    use craft_ui::runtime::windows::{WindowAction, act};
+    use halopdf_ui::runtime::windows::{WindowAction, act};
     let shell = ShellInfo::default().os(Os::Linux).backend(Backend::X11).caps(Caps::native(Os::Linux));
     let windows = Windows::with(InstallSpec::new(shell, Arc::new(NoWindows)));
     windows.frame(vec![], vec![], |_| {});

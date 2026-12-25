@@ -1,9 +1,9 @@
 //! Building `TextEdit` and its state: the one caller of egui's text editing.
 
-use craft_theme::TypeRole;
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::text_edit::TextEditState;
 use egui::{Color32, Context, EventFilter, FontId, Id, Rect, Ui};
+use halopdf_theme::TypeRole;
 use std::ops::Range;
 
 /// One text editing widget.

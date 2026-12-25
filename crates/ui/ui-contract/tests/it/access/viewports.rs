@@ -1,18 +1,18 @@
 //! A second window open while the main window's tree is checked.
 
-use craft_ui::contract::{Props as _, Show as _, ShowContainer as _};
-use craft_ui::testing::access::NodeKey;
-use craft_ui::testing::trial;
-use craft_ui_test_kit::contract::{Panel, Probe, Seen};
-use craft_ui_test_kit::windows::Windows;
 use egui::{ViewportBuilder, ViewportId};
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::testing::access::NodeKey;
+use halopdf_ui::testing::trial;
+use halopdf_ui_test_kit::contract::{Panel, Probe, Seen};
+use halopdf_ui_test_kit::windows::Windows;
 use std::cell::RefCell;
 
 const CHILD: &str = "second window";
 
 /// The nodes below `top` in tree order: a container's regions are generic containers that parent's children lists
 /// pass through, so the order of a container's children is the order of this walk.
-fn below(tree: &craft_ui::testing::access::AccessTree, top: NodeKey) -> Vec<NodeKey> {
+fn below(tree: &halopdf_ui::testing::access::AccessTree, top: NodeKey) -> Vec<NodeKey> {
     let mut walk = Vec::new();
     for child in tree.children_of(top) {
         walk.push(child);

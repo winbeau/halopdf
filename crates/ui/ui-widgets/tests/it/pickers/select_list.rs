@@ -2,17 +2,17 @@
 //! chooses it, and typing on the closed field opens the list on the first match. The keys the list takes are its own;
 //! a command or app shortcut it leaves runs and closes it.
 
-use craft_host::{AppInfo, Host};
-use craft_ui::buttons::Button;
-use craft_ui::contract::overlay::close_popups;
-use craft_ui::contract::{Bind, CommandSet, Entry, Role, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::pickers::Select;
-use craft_ui::runtime::commands::Commands as _;
-use craft_ui::testing::focus::key_release;
-use craft_ui::testing::input::{key_press, text};
-use craft_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 use egui::{Event, Key, Modifiers, Ui};
+use halopdf_host::{AppInfo, Host};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::overlay::close_popups;
+use halopdf_ui::contract::{Bind, CommandSet, Entry, Role, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::commands::Commands as _;
+use halopdf_ui::testing::focus::key_release;
+use halopdf_ui::testing::input::{key_press, text};
+use halopdf_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 use std::cell::Cell;
 use std::sync::Arc;
 
@@ -97,7 +97,7 @@ fn turkic(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 /// The value after typing `typed` on the closed, focused select holding `held`, with Azerbaijani as the host's
 /// interface language.
 fn typed_in_azerbaijani(held: u8, typed: &str) -> u8 {
-    let (i18n, _) = craft_i18n::I18n::from_owned([("az".to_owned(), String::new(), String::new())], &["az"]);
+    let (i18n, _) = halopdf_i18n::I18n::from_owned([("az".to_owned(), String::new(), String::new())], &["az"]);
     let lang = i18n.from_code("az").expect("Azerbaijani is offered");
     let host = Host::builder(AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(Arc::new(i18n)).lang(lang).build();
     let mut fixture = Fixture::story(&Story::new("select_turkic", turkic));
@@ -249,8 +249,8 @@ fn a_key_command_runs_with_the_list_open_and_closes_it() {
 }
 
 /// The name of an edit event's step.
-fn step_name<V>(event: &craft_behavior::EditEvent<V>) -> &'static str {
-    use craft_behavior::EditEvent;
+fn step_name<V>(event: &halopdf_behavior::EditEvent<V>) -> &'static str {
+    use halopdf_behavior::EditEvent;
     match event {
         EditEvent::Begin { .. } => "begin",
         EditEvent::Update { .. } => "update",
@@ -265,8 +265,8 @@ fn step_name<V>(event: &craft_behavior::EditEvent<V>) -> &'static str {
 /// the row the keys previewed: the run commits once when the wheel stops, with nothing put back.
 #[trial]
 fn the_wheel_steps_the_open_select_a_line_an_entry_and_commits_when_it_stops() {
-    use craft_behavior::GESTURE_GAP;
-    use craft_ui::testing::pointer::{moved, wheel_lines};
+    use halopdf_behavior::GESTURE_GAP;
+    use halopdf_ui::testing::pointer::{moved, wheel_lines};
     use std::cell::RefCell;
     use std::rc::Rc;
     let value = Rc::new(RefCell::new(1u8));
@@ -302,7 +302,7 @@ fn the_wheel_steps_the_open_select_a_line_an_entry_and_commits_when_it_stops() {
 /// frame, and Enter then chooses the row the pointer is on.
 #[trial]
 fn hovering_a_row_moves_the_lead_and_leaves_the_selected_option_held() {
-    use craft_ui::testing::pointer::moved;
+    use halopdf_ui::testing::pointer::moved;
     let mut fixture = focused();
     fixture.key(Key::ArrowDown, Modifiers::ALT);
     fixture.settle();

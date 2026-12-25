@@ -15,9 +15,9 @@
 
 use crate::runtime::egui::sizing;
 use crate::runtime::frame::{self, PerViewport};
-use craft_behavior::layout_memory::{measure_tolerance, measured_change_asks_for_discard};
-use craft_behavior::{Axis, Proposal};
 use egui::{Context, Id, IdMap, IdSet, Vec2};
+use halopdf_behavior::layout_memory::{measure_tolerance, measured_change_asks_for_discard};
+use halopdf_behavior::{Axis, Proposal};
 use std::any::Any;
 use std::sync::{Arc, Mutex};
 

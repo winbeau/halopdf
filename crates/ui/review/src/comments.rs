@@ -1,7 +1,7 @@
 //! Comment threads: where they are, their messages, reactions and review status, and the
 //! panel's sort, search and filter (N5.01, N5.02).
 
-use craft_i18n::Folder;
+use halopdf_i18n::Folder;
 
 use crate::annotate::AnnotationKind;
 

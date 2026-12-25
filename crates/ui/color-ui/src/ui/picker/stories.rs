@@ -1,12 +1,12 @@
 //! Stories of `ColorPicker` and `ColorPickerDialog`: Compact, Compact with opacity, Compact with Only Web Colors, Full
 //! with Photoshop's models and both warnings, Full with an InDesign-like model set, and the dialog behind its button.
 
-use craft_theme::{Channel, ColorModel, DefaultOn, HsbModel, LabModel, MAX_CHANNELS, ModelValues, OklchModel, RgbModel, Srgba};
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::dialog::stories::hosted;
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_theme::{Channel, ColorModel, DefaultOn, HsbModel, LabModel, MAX_CHANNELS, ModelValues, OklchModel, RgbModel, Srgba};
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::dialog::stories::hosted;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::channel::{ChannelRow, ChannelRule, TrackRamp};
 use super::screen_pick::ScreenPickButton;

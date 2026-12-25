@@ -1,4 +1,4 @@
-//! The OS's own interface face, for `craft_theme::InterfaceFont::System`.
+//! The OS's own interface face, for `halopdf_theme::InterfaceFont::System`.
 //!
 //! It is read from the installed fonts at run time: fontique's `system-ui` family (San Francisco
 //! on macOS, Segoe UI on Windows, fontconfig's `system-ui` match on Linux, which falls back to

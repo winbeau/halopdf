@@ -21,14 +21,14 @@ use crate::runtime::env::{Label, UnitKind};
 use crate::runtime::focus::KeyUse;
 use crate::runtime::memory::Remember as _;
 use crate::style::{ComponentStyle, RuleKind, StyleColor, StyleCx, TextLook, TypeRole, UiTokens};
-use craft_behavior::geometry::{across_axis, coordinate_across, motion_across};
-use craft_behavior::kurbo::Point;
-use craft_behavior::{
+use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::geometry::{across_axis, coordinate_across, motion_across};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{
     Axis, CanvasView, CursorIcon, GesturePhase, HitLevel, HitPriority, Metrics, PartKey, PointerButton, PressPhase, RulerUnits, Sense, resize_cursor,
 };
-use craft_keymap::Mods;
-use craft_theme::Stateful;
-use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_keymap::Mods;
+use halopdf_theme::Stateful;
 use std::ops::{Deref, Range};
 
 /// The strips: `STRIP.at(0)` along the top, `STRIP.at(1)` along the left.
@@ -57,7 +57,7 @@ pub enum RulerPart {
 }
 
 impl RulerPart {
-    fn part(self) -> craft_behavior::PartRef {
+    fn part(self) -> halopdf_behavior::PartRef {
         match self {
             RulerPart::Horizontal => STRIP.at(0),
             RulerPart::Vertical => STRIP.at(1),

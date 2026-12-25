@@ -10,8 +10,8 @@ use super::drop::{self, Arrangement};
 use crate::contract::{Common, Component, Container, ContainerProps, Cx, NoValue, Outcome, Pad, Role, Sizing};
 use crate::runtime::env::AppValues;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{Metrics, Sense};
 use egui::Response;
+use halopdf_behavior::{Metrics, Sense};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

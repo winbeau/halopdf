@@ -1,6 +1,6 @@
 //! Annotation geometry.
 
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use kurbo::{Point, Rect};
 
 use crate::annotate::{

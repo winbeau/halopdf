@@ -5,17 +5,17 @@
 //! they take neither the row's line nor the grid's cells. In an `egui::Grid`'s cell a labelled control decides its
 //! label at its own width.
 
-use craft_behavior::ColumnWidth;
-use craft_theme::ControlSize;
-use craft_ui::buttons::Button;
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, FieldLayout, LabelScheme, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::display::Text;
-use craft_ui::form::{Field, FieldGroup, Help};
-use craft_ui::layout_components::{Grid, Row, Stack};
-use craft_ui::runtime::env::{Label, with_env};
-use craft_ui::testing::{Fixture, last_pass_measuring_runs, trial};
 use egui::Rect;
+use halopdf_behavior::ColumnWidth;
+use halopdf_theme::ControlSize;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, FieldLayout, LabelScheme, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::{Field, FieldGroup, Help};
+use halopdf_ui::layout_components::{Grid, Row, Stack};
+use halopdf_ui::runtime::env::{Label, with_env};
+use halopdf_ui::testing::{Fixture, last_pass_measuring_runs, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -369,7 +369,7 @@ fn a_check_box_in_a_narrow_horizontal_wraps_its_label_at_the_rooms_end() {
 /// One row of two labelled check boxes in an `egui::Grid` shown directly in a `Stack`, or in a `Row` in it (a dialog's
 /// custom row), in a 400 pt room under `direction`; `long` lengthens the labels. Records the two boxes and the grid's
 /// rect.
-fn one_row_grid(in_row: bool, direction: craft_i18n::Direction, long: &Rc<Cell<bool>>) -> (Fixture, Rc<Cell<[Rect; 3]>>) {
+fn one_row_grid(in_row: bool, direction: halopdf_i18n::Direction, long: &Rc<Cell<bool>>) -> (Fixture, Rc<Cell<[Rect; 3]>>) {
     let seen = Rc::new(Cell::new([Rect::NOTHING; 3]));
     let (out, lengthen) = (Rc::clone(&seen), Rc::clone(long));
     let mut fixture = Fixture::new(move |ui| {
@@ -420,12 +420,12 @@ fn check_boxes_in_an_egui_grid_stay_in_their_cells_under_rtl() {
     for in_row in [false, true] {
         let ltr = {
             let long = Rc::new(Cell::new(true));
-            let (mut fixture, seen) = one_row_grid(in_row, craft_i18n::Direction::Ltr, &long);
+            let (mut fixture, seen) = one_row_grid(in_row, halopdf_i18n::Direction::Ltr, &long);
             fixture.settle();
             cells(&fixture, seen.get())
         };
         let long = Rc::new(Cell::new(false));
-        let (mut fixture, seen) = one_row_grid(in_row, craft_i18n::Direction::Rtl, &long);
+        let (mut fixture, seen) = one_row_grid(in_row, halopdf_i18n::Direction::Rtl, &long);
         let grid = seen.get()[2];
         assert!(grid.is_finite(), "in a row {in_row}: the grid's rect {grid:?} is finite");
         long.set(true);
@@ -481,7 +481,7 @@ fn a_labelled_check_box_in_a_lazy_in_a_row_sits_on_the_rows_line() {
         Row::new().show(ui, |ui, _| {
             let button = Button::new("Go").show(ui).rect;
             let mut check = Rect::NOTHING;
-            craft_ui::contract::Lazy::new("check", 0.0).show(ui, |ui| {
+            halopdf_ui::contract::Lazy::new("check", 0.0).show(ui, |ui| {
                 check = Checkbox::new(Bind::given(true)).label("Snap").size(ControlSize::Sm).show(ui).response.rect;
             });
             out.set((button, check));

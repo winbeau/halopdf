@@ -1,13 +1,13 @@
 //! Stories of the perspective crop quad.
 
 use super::{CORNER, PerspectiveCropQuad, PerspectiveQuad};
-use craft_behavior::kurbo::{BezPath, Point, Rect as DocRect};
-use craft_ui::canvas::{CropShield, RasterSource as _};
-use craft_ui::contract::{Show as _, Validity};
-use craft_ui::runtime::env::Message;
-use craft_ui::testing::canvas_story::{OUTLINE, StoryDocument, StoryPicture, StoryShape, on_picture, paint_shapes};
-use craft_ui::testing::{Drive, Grip, StoryData, StoryOutput, story};
 use egui::{Color32, Ui};
+use halopdf_behavior::kurbo::{BezPath, Point, Rect as DocRect};
+use halopdf_ui::canvas::{CropShield, RasterSource as _};
+use halopdf_ui::contract::{Show as _, Validity};
+use halopdf_ui::runtime::env::Message;
+use halopdf_ui::testing::canvas_story::{OUTLINE, StoryDocument, StoryPicture, StoryShape, on_picture, paint_shapes};
+use halopdf_ui::testing::{Drive, Grip, StoryData, StoryOutput, story};
 
 /// A skewed page marked from corner to corner: a quad that can be committed.
 const PAGE: [Point; 4] = [Point::new(250.0, 110.0), Point::new(430.0, 130.0), Point::new(400.0, 290.0), Point::new(220.0, 250.0)];

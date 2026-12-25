@@ -1,13 +1,13 @@
 //! `MenuIconRow`: a row of icons inside a vertical menu is one stop for Up and Down, Left and Right move between its
 //! icons, a disabled icon takes neither focus nor a press, and a pick closes the menu.
 
-use craft_behavior::{IconId, PartRef};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::menu::{Menu, MenuIcon, MenuIconRow, MenuItem};
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Id, Key, Modifiers};
+use halopdf_behavior::{IconId, PartRef};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::menu::{Menu, MenuIcon, MenuIconRow, MenuItem};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

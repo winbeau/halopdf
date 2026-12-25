@@ -24,9 +24,9 @@ pub use zoom_field::{InvalidZoom, ZoomField, ZoomScale};
 use crate::contract::{Bind, EditResponse};
 use crate::primitives::TextKey;
 use crate::style::{ComponentStyle, IconLook, Ink, StyleCx, SurfaceLook};
-use craft_behavior::{Insets, Metrics, PartKey};
-use craft_theme::{ControlSize, Stateful, States};
 use egui::Vec2;
+use halopdf_behavior::{Insets, Metrics, PartKey};
+use halopdf_theme::{ControlSize, Stateful, States};
 
 /// The style of a text field: padding and minimum size from the control metrics, and the sizes of the adornments
 /// a field draws beside its text (`adorn::place`).

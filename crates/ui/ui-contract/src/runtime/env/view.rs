@@ -6,12 +6,12 @@ use super::units::{PointSize, UnitWords, Units};
 use super::values::{MotionPolicy, Scale};
 use super::{Held, ItemFacts, Scoped};
 use crate::runtime::commands::CommandChain;
-use craft_host::Host;
-use craft_host::target::ShellInfo;
-use craft_i18n::{AgeStyle, Counted, Direction, WordSet};
-use craft_i18n::{CalendarDate, DateFormat, Format};
-use craft_theme::Mode;
 use egui::Id;
+use halopdf_host::Host;
+use halopdf_host::target::ShellInfo;
+use halopdf_i18n::{AgeStyle, Counted, Direction, WordSet};
+use halopdf_i18n::{CalendarDate, DateFormat, Format};
+use halopdf_theme::Mode;
 use std::sync::Arc;
 
 /// What component code sees: everything in `Env` except tokens, size, enabled, read-only, arena, transform
@@ -28,7 +28,7 @@ impl<'a> EnvView<'a> {
     }
 
     /// The height, icon side, padding, gap and field widths of a control of `size`.
-    pub(crate) fn control(&self, size: craft_theme::ControlSize) -> craft_behavior::ControlMetrics {
+    pub(crate) fn control(&self, size: halopdf_theme::ControlSize) -> halopdf_behavior::ControlMetrics {
         self.scoped.control(size)
     }
 
@@ -125,7 +125,7 @@ impl<'a> EnvView<'a> {
     }
 
     /// The keyboard layout: which character each key position types, for text that names a key.
-    pub fn keyboard_layout(&self) -> &'a craft_keymap::Layout {
+    pub fn keyboard_layout(&self) -> &'a halopdf_keymap::Layout {
         crate::runtime::replay::note_input(&self.scoped.ctx, crate::runtime::inputs::Input::Keyboard);
         &self.scoped.keyboard
     }
@@ -167,7 +167,7 @@ impl<'a> EnvView<'a> {
 
     /// How long ago `seconds` was, in the scope's language and digits: "Just now", "3 minutes ago", "Yesterday".
     pub fn relative_age(&self, seconds: u64, style: AgeStyle) -> String {
-        craft_i18n::relative_age(&self.scoped.words, &self.scoped.format, seconds, style)
+        halopdf_i18n::relative_age(&self.scoped.words, &self.scoped.format, seconds, style)
     }
 
     /// `n` things by the count word `count`, in the scope's language and digits: "1 page", "3 pages".

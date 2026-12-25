@@ -13,8 +13,8 @@ use crate::contract::{
 use crate::layout_components::Row;
 use crate::runtime::drag::OsFile;
 use crate::runtime::env::Label;
-use craft_behavior::{EditEvent, SelectionChange, keyed};
 use egui::{Pos2, Response, Ui};
+use halopdf_behavior::{EditEvent, SelectionChange, keyed};
 use std::borrow::Cow;
 use std::hash::Hash;
 

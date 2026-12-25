@@ -2,14 +2,14 @@
 //! the story's document, and Reset puts the document back while the tool stays. Play sends the story's scripted
 //! gesture to the tool as a hand would, over the script's time.
 
-use craft_behavior::kurbo::Point;
-use craft_behavior::{CancelReason, CanvasView, PointerButton};
-use craft_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft_ui::primitives::Draw;
-use craft_ui::runtime::access::Role;
-use craft_ui::testing::canvas_story::StoryDocument;
-use craft_ui::testing::{Fixture, Story, StoryData, StoryHost, StoryOutput, ToolScript, ToolStory, pointer, tool_story, trial};
 use egui::{Pos2, Vec2};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{CancelReason, CanvasView, PointerButton};
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::testing::canvas_story::StoryDocument;
+use halopdf_ui::testing::{Fixture, Story, StoryData, StoryHost, StoryOutput, ToolScript, ToolStory, pointer, tool_story, trial};
 
 /// A tool that draws a line from the press to the release and reports each line it drew.
 #[derive(Default)]
@@ -37,7 +37,7 @@ impl CanvasTool for Liner {
         self.start = None;
     }
 
-    fn takes(&self, button: PointerButton, _: craft_keymap::Mods) -> bool {
+    fn takes(&self, button: PointerButton, _: halopdf_keymap::Mods) -> bool {
         button == PointerButton::Primary
     }
 
@@ -117,7 +117,7 @@ fn a_drag_over_several_frames_edits_the_kept_document_and_reset_puts_it_back() {
 const PLAYED: (Point, Point) = (Point::new(220.0, 150.0), Point::new(420.0, 150.0));
 
 fn played(ui: &mut egui::Ui, data: &mut StoryData) -> StoryOutput {
-    let script = ToolScript::new(1.0).stroke(PointerButton::Primary, &[PLAYED.0, PLAYED.1], craft_keymap::Mods::NONE, craft_keymap::Mods::NONE);
+    let script = ToolScript::new(1.0).stroke(PointerButton::Primary, &[PLAYED.0, PLAYED.1], halopdf_keymap::Mods::NONE, halopdf_keymap::Mods::NONE);
     show_with(ui, data, |story| story.play(script))
 }
 

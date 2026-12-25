@@ -1,5 +1,5 @@
 [package]
-name = "craft-ui-canvas"
+name = "halopdf-ui-canvas"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,26 +15,26 @@ test = false
 workspace = true
 
 [features]
-suite = ["testing", "craft-ui-panels/suite"]
+suite = ["testing", "halopdf-ui-panels/suite"]
 default = []
-# `craft_ui::testing` with the canvas test helpers (`ToolFixture`, `tool_story`, `canvas_story`).
-testing = ["craft-ui-panels/testing"]
+# `halopdf_ui::testing` with the canvas test helpers (`ToolFixture`, `tool_story`, `canvas_story`).
+testing = ["halopdf-ui-panels/testing"]
 
 [dependencies]
-craft-ui-panels = { workspace = true }
-craft-behavior = { workspace = true }
-craft-keymap = { workspace = true, features = ["egui"] }
-craft-theme = { workspace = true }
-craft-ui-macros = { workspace = true }
+halopdf-ui-panels = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-keymap = { workspace = true, features = ["egui"] }
+halopdf-theme = { workspace = true }
+halopdf-ui-macros = { workspace = true }
 egui = { workspace = true }
-craft-i18n = { workspace = true, features = ["collate"] }
+halopdf-i18n = { workspace = true, features = ["collate"] }
 serde = { workspace = true }
 
 [dev-dependencies]
-craft-ui-canvas = { path = ".", features = ["suite"] }
-craft-behavior = { workspace = true }
-craft-keymap = { workspace = true, features = ["egui"] }
-craft-ui-test-kit = { workspace = true, features = ["suite"] }
+halopdf-ui-canvas = { path = ".", features = ["suite"] }
+halopdf-behavior = { workspace = true }
+halopdf-keymap = { workspace = true, features = ["egui"] }
+halopdf-ui-test-kit = { workspace = true, features = ["suite"] }
 egui = { workspace = true }
 
 [[test]]

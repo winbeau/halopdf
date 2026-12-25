@@ -13,9 +13,9 @@
 //! }
 //! ```
 
-use craft_ui::contract::{CommandSet, Entry};
-use craft_ui::runtime::commands::{CommandRef, FirePhase, Fired};
-use craft_ui::runtime::env::Label;
+use halopdf_ui::contract::{CommandSet, Entry};
+use halopdf_ui::runtime::commands::{CommandRef, FirePhase, Fired};
+use halopdf_ui::runtime::env::Label;
 
 /// Photoshop's Shift+Alt letter positions: the 26 lettered blend modes. Darker Color, Lighter Color, Subtract and
 /// Divide have no letter; list them with [`BlendKeyEntry::unlettered`].

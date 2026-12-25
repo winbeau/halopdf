@@ -20,10 +20,10 @@ use crate::runtime::egui::memory::Service;
 use crate::runtime::egui::pass;
 use crate::runtime::frame::{PerViewport, Stored};
 use crate::runtime::{overlay, pointer};
-use craft_behavior::PointerButton;
-use craft_host::target::Os;
-use craft_keymap::{KeyInput, Mods};
 use egui::{Context, Event, Id, Pos2, Rect, ViewportId};
+use halopdf_behavior::PointerButton;
+use halopdf_host::target::Os;
+use halopdf_keymap::{KeyInput, Mods};
 use smallvec::SmallVec;
 
 /// A gesture on the canvas that a dialog takes under its modal layer: a press of `button` with at least `mods` held,
@@ -339,7 +339,7 @@ pub(crate) fn hook(ctx: &Context, input: &RawInput, events: &mut Vec<Arrived>) -
     let before = events.len();
     let os = crate::runtime::windows::os_of(ctx);
     let latin = &input.latin_layout_chars;
-    let is_space = |key: &KeyInput| key.physical.or(key.typed) == Some(craft_keymap::Key::Space);
+    let is_space = |key: &KeyInput| key.physical.or(key.typed) == Some(halopdf_keymap::Key::Space);
     events.retain(|Arrived { event, .. }| {
         match event {
             Event::PointerMoved(pos) if here => over = hole.answers(*pos),

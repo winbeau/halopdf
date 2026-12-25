@@ -16,10 +16,10 @@ use crate::runtime::access::Name;
 use crate::runtime::commands::resolver_in;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, GlyphRole, StyleCx, SurfaceKind};
-use craft_behavior::overlay::Side;
-use craft_behavior::{IconId, Metrics, NavShape, Proposal, Roving, Sense, Value};
-use craft_theme::ControlSize;
 use egui::{Id, Response, Ui, Vec2};
+use halopdf_behavior::overlay::Side;
+use halopdf_behavior::{IconId, Metrics, NavShape, Proposal, Roving, Sense, Value};
+use halopdf_theme::ControlSize;
 
 mod data;
 mod drag;

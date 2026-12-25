@@ -4,15 +4,15 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use craft_ui::contract::{Common, Component, Cx, PaintUi, Role, Show as _};
-use craft_ui::fonts::{EmbeddedFace, FaceBytes, FontRef, I18nScripts, SystemFonts, UiFonts};
-use craft_ui::primitives::FaceRun;
-use craft_ui::style::{DataColor, StyleCx};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::epaint::TextShape;
 use egui::epaint::text::{Fonts, TextOptions};
 use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, Galley, Pos2, Rect, Response, Shape};
+use halopdf_ui::contract::{Common, Component, Cx, PaintUi, Role, Show as _};
+use halopdf_ui::fonts::{EmbeddedFace, FaceBytes, FontRef, I18nScripts, SystemFonts, UiFonts};
+use halopdf_ui::primitives::FaceRun;
+use halopdf_ui::style::{DataColor, StyleCx};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 
 /// The document face: Latin, no kana.
 const NOTO: &[u8] = include_bytes!("../../fonts/NotoSans-test.ttf");
@@ -26,7 +26,7 @@ const ROOM: Rect = Rect { min: Pos2::ZERO, max: Pos2::new(800.0, 600.0) };
 const FRAMES_TO_FACE: usize = 10;
 
 /// Paints one face run from `START`, counting how often its face is loaded.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Composition {
     #[common]
     common: Common,
@@ -134,7 +134,7 @@ fn an_oversized_face_run_is_drawn_smaller_than_the_atlas_cap() {
 
 /// An interface stack whose CJK face is the CJK test face, with no system fonts.
 fn interface_with_cjk(ctx: &egui::Context) {
-    let latin = (**craft_ui::fonts::deflated_default_definitions().font_data.get("Ubuntu-Light").expect("egui's face")).clone();
+    let latin = (**halopdf_ui::fonts::deflated_default_definitions().font_data.get("Ubuntu-Light").expect("egui's face")).clone();
     let cjk = EmbeddedFace { family: "Noto Sans CJK SC", style: "Regular", scripts: &["Hans", "Latn"], bytes: CJK, index: 0, role: None };
     UiFonts::new(&I18nScripts)
         .app_face("ui", latin, &[FontRef::proportional()])

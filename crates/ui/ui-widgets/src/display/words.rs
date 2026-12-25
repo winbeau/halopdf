@@ -1,6 +1,6 @@
 //! Built-in words of the display family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the display components.
     pub struct DisplayWords {
         kbd_up: "kbd.up" = "Up";
@@ -25,8 +25,8 @@ impl DisplayWords {
     /// The name of a key that is a word on `os`: Enter, Escape, Tab, Space, Backspace, Delete, Insert, Home, End,
     /// the arrows and the page keys. `None` for a key shown as its character and for a key macOS shows as a
     /// glyph.
-    pub fn key_name(&self, key: craft_keymap::Key, os: craft_host::target::Os) -> Option<&str> {
-        use craft_keymap::Key;
+    pub fn key_name(&self, key: halopdf_keymap::Key, os: halopdf_host::target::Os) -> Option<&str> {
+        use halopdf_keymap::Key;
         let word = match key {
             Key::Up if !os.is_mac() => &self.kbd_up,
             Key::Down if !os.is_mac() => &self.kbd_down,

@@ -1,14 +1,14 @@
 //! The key stage: what egui never sees, what components receive, claims and menu-bar keys.
 
 use super::{control, event_is_key, focus, focused, id, stop_with};
-use craft_behavior::{AccessRequest, EditCommand, Input, Intent, NavMove, PartKey};
-use craft_keymap::Chord;
-use craft_ui::contract::{Role, Show as _};
-use craft_ui::runtime::focus::{EditSet, KeyUse};
-use craft_ui::testing::focus::{intents_of, take_claimed};
-use craft_ui::testing::input::{key_press, key_repeat};
-use craft_ui::testing::{Frames, trial};
 use egui::{Event, Key, Modifiers};
+use halopdf_behavior::{AccessRequest, EditCommand, Input, Intent, NavMove, PartKey};
+use halopdf_keymap::Chord;
+use halopdf_ui::contract::{Role, Show as _};
+use halopdf_ui::runtime::focus::{EditSet, KeyUse};
+use halopdf_ui::testing::focus::{intents_of, take_claimed};
+use halopdf_ui::testing::input::{key_press, key_repeat};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::{Cell, RefCell};
 
 /// Spec test row "the first arrow and Escape after a focus change act as intents, never as egui focus moves".
@@ -27,10 +27,10 @@ fn the_first_arrow_and_escape_after_a_focus_change_act_as_intents() {
     frames.idle(2, &mut show);
     focus(&mut frames, "a", &mut show);
     // The arrow arrives in the pass right after the focus change, where egui's own focus would move to `b`.
-    frames.frame(vec![craft_ui::testing::input::key_press(Key::ArrowDown, Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::input::key_press(Key::ArrowDown, Modifiers::NONE)], &mut show);
     assert_eq!(*moves.borrow(), [NavMove::Down]);
     assert_eq!(focused(&frames.ctx), Some(id("a")), "the arrow moved no egui focus");
-    frames.frame(vec![craft_ui::testing::input::key_press(Key::Escape, Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::input::key_press(Key::Escape, Modifiers::NONE)], &mut show);
     assert_eq!(cancels.get(), 1, "Escape reaches the component as one Cancel");
     assert_eq!(focused(&frames.ctx), Some(id("a")), "Escape cleared no egui focus");
 }
@@ -39,7 +39,7 @@ fn the_first_arrow_and_escape_after_a_focus_change_act_as_intents() {
 /// `take_claimed`, and a claimed Escape is no `Cancel`.
 #[trial]
 fn claimed_chords_hold_after_focus_arrives_and_a_claimed_escape_is_no_cancel() {
-    const CLAIMS: &[Chord] = &[Chord::plain(craft_keymap::Key::Up), Chord::plain(craft_keymap::Key::Escape)];
+    const CLAIMS: &[Chord] = &[Chord::plain(halopdf_keymap::Key::Up), Chord::plain(halopdf_keymap::Key::Escape)];
     let mut frames = Frames::new();
     let reads = RefCell::new((Vec::new(), 0, true));
     let mut show = |ui: &mut egui::Ui| {
@@ -55,10 +55,10 @@ fn claimed_chords_hold_after_focus_arrives_and_a_claimed_escape_is_no_cancel() {
     request_and_press(&mut frames, &mut show);
     assert_eq!(reads.borrow().0.last(), Some(&(false, false)));
     reads.borrow_mut().2 = true;
-    frames.frame(vec![craft_ui::testing::input::key_press(Key::ArrowUp, Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::input::key_press(Key::ArrowUp, Modifiers::NONE)], &mut show);
     assert_eq!(reads.borrow().0.last(), Some(&(true, false)));
     assert!(reads.borrow().2, "the claimed Up never reached egui");
-    frames.frame(vec![craft_ui::testing::input::key_press(Key::Escape, Modifiers::NONE)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::input::key_press(Key::Escape, Modifiers::NONE)], &mut show);
     assert_eq!(reads.borrow().0.last(), Some(&(false, true)));
     assert_eq!(reads.borrow().1, 0, "a claimed Escape is not a Cancel");
     assert_eq!(focused(&frames.ctx), Some(id("canvas")), "the first Escape keeps focus");
@@ -67,8 +67,8 @@ fn claimed_chords_hold_after_focus_arrives_and_a_claimed_escape_is_no_cancel() {
 }
 
 fn request_and_press(frames: &mut Frames, show: &mut impl FnMut(&mut egui::Ui)) {
-    craft_ui::runtime::focus::request(&frames.ctx, craft_ui::runtime::focus::FocusTarget::Id(id("canvas")));
-    frames.frame(vec![craft_ui::testing::input::key_press(Key::ArrowUp, Modifiers::NONE)], show);
+    halopdf_ui::runtime::focus::request(&frames.ctx, halopdf_ui::runtime::focus::FocusTarget::Id(id("canvas")));
+    frames.frame(vec![halopdf_ui::testing::input::key_press(Key::ArrowUp, Modifiers::NONE)], show);
 }
 
 /// 11.3: the raw chord of a listed edit command is removed with the clipboard events, so a field's own undo keys
@@ -98,7 +98,7 @@ fn the_raw_chord_of_a_listed_edit_command_does_not_reach_egui() {
 /// `Increment` is `Forward`, `Focus` focuses a focusable node and other actions arrive as `Intent::Access`.
 #[trial]
 fn accesskit_requests_reach_the_owner_of_their_node() {
-    use craft_ui::testing::focus::{AccessActionKind as Action, access_request, is_focused, register_node};
+    use halopdf_ui::testing::focus::{AccessActionKind as Action, access_request, is_focused, register_node};
     let mut frames = Frames::new();
     let other = PartKey::new("other");
     let log = RefCell::new((false, None, None));
@@ -130,10 +130,10 @@ fn accesskit_requests_reach_the_owner_of_their_node() {
 /// opened. A fresh Enter answers it.
 #[trial]
 fn a_held_enter_that_opened_a_modal_does_not_answer_it() {
-    use craft_behavior::Input;
-    use craft_ui::contract::Bind;
-    use craft_ui::dialog::Alert;
-    use craft_ui::testing::focus::key_release;
+    use halopdf_behavior::Input;
+    use halopdf_ui::contract::Bind;
+    use halopdf_ui::dialog::Alert;
+    use halopdf_ui::testing::focus::key_release;
     let mut frames = Frames::new();
     let open = Cell::new(false);
     let mut show = |ui: &mut egui::Ui| {
@@ -175,15 +175,15 @@ fn a_held_enter_that_opened_a_modal_does_not_answer_it() {
 }
 
 /// A search field over a list it drives, inline or in a dialog, and the keys of the rows the list activated.
-fn drive_fixture(in_modal: bool) -> (craft_ui::testing::Fixture, std::rc::Rc<RefCell<Vec<usize>>>) {
-    use craft_behavior::{DisplayOrder, ItemSource};
-    use craft_ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, ShowCollection as _, ShowContainer as _};
-    use craft_ui::dialog::Dialog;
-    use craft_ui::list::{List, ListRow};
-    use craft_ui::runtime::env::Label;
-    use craft_ui::sections::{DialogRole, FooterButton};
-    use craft_ui::testing::Fixture;
-    use craft_ui::text::TextField;
+fn drive_fixture(in_modal: bool) -> (halopdf_ui::testing::Fixture, std::rc::Rc<RefCell<Vec<usize>>>) {
+    use halopdf_behavior::{DisplayOrder, ItemSource};
+    use halopdf_ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, ShowCollection as _, ShowContainer as _};
+    use halopdf_ui::dialog::Dialog;
+    use halopdf_ui::list::{List, ListRow};
+    use halopdf_ui::runtime::env::Label;
+    use halopdf_ui::sections::{DialogRole, FooterButton};
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::text::TextField;
 
     const NAMES: [&str; 4] = ["Normal", "Burn", "Blur", "Screen"];
     struct Names;

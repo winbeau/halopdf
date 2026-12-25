@@ -4,7 +4,7 @@
 //!   [`ColorStrip`], the [`CompareSwatch`] and the [`ColorWarning`]s it is made of.
 //! - The palette: [`SwatchPalette`].
 //!
-//! Colour edits are values of a colour model ([`ModelValues`](craft_theme::ModelValues)) or of [`PickedColor`], and
+//! Colour edits are values of a colour model ([`ModelValues`](halopdf_theme::ModelValues)) or of [`PickedColor`], and
 //! report through the edit lifecycle of the contract.
 
 pub(crate) mod area;

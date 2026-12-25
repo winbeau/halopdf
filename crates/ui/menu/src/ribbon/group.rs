@@ -2,24 +2,24 @@
 
 use std::hash::Hash;
 
-use craft_behavior::IconId;
-use craft_keymap::CommandRef;
-use craft_ui::buttons::{Arrangement, Button, ControlPlace, IconButton};
-use craft_ui::contract::{Bind, Gap, Props as _, Show as _, ShowContainer as _, Sizing, Trigger};
-use craft_ui::display::{Divider, Shade, Text};
-use craft_ui::layout::{RowAlign, levelled_unit};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::popover::Popover;
-use craft_ui::primitives::IconSpec;
-use craft_ui::runtime::env::{Env, Label, with_env};
-use craft_ui::runtime::measure;
-use craft_ui::runtime::memory::{key_salt, with_session};
-use craft_ui::style::TypeRole;
 use egui::{Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::IconId;
+use halopdf_keymap::CommandRef;
+use halopdf_ui::buttons::{Arrangement, Button, ControlPlace, IconButton};
+use halopdf_ui::contract::{Bind, Gap, Props as _, Show as _, ShowContainer as _, Sizing, Trigger};
+use halopdf_ui::display::{Divider, Shade, Text};
+use halopdf_ui::layout::{RowAlign, levelled_unit};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::{Env, Label, with_env};
+use halopdf_ui::runtime::measure;
+use halopdf_ui::runtime::memory::{key_salt, with_session};
+use halopdf_ui::style::TypeRole;
 
 use super::{GroupLevel, RibbonLook, RibbonRow};
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of a ribbon group.
     struct GroupWords {
         launcher: template "ribbon.launcher" = "{title} settings";
@@ -27,7 +27,7 @@ craft_ui::words! {
 }
 
 /// The arrow of a collapsed group's button where the look sets menu arrows: the small filled triangle.
-const COLLAPSED_ARROW: craft_ui::controls::disclosure::DisclosureGlyph = craft_ui::controls::disclosure::DisclosureGlyph::new(1.0);
+const COLLAPSED_ARROW: halopdf_ui::controls::disclosure::DisclosureGlyph = halopdf_ui::controls::disclosure::DisclosureGlyph::new(1.0);
 
 /// The levels a group shows at, widest first: the order the row's levelled units report their widths in.
 pub(super) const LEVELS: [GroupLevel; 3] = [GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed];
@@ -96,9 +96,9 @@ impl<'a> RibbonGroup<'a> {
                 .fill_width()
                 .align(RowAlign::Center)
                 .show(ui, |ui, _| {
-                    craft_ui::layout::place_in_flow(ui, Vec2::new(side, line));
+                    halopdf_ui::layout::place_in_flow(ui, Vec2::new(side, line));
                     Text::new(self.title.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-                    craft_ui::layout::place_in_flow(ui, Vec2::new(side, 0.0));
+                    halopdf_ui::layout::place_in_flow(ui, Vec2::new(side, 0.0));
                 })
                 .output
                 .rect;
@@ -251,7 +251,7 @@ impl RibbonRow<'_> {
     pub fn group(&mut self, group: RibbonGroup<'_>, mut add: impl FnMut(&mut Ui)) -> &mut Self {
         let id = self.base.with(("ribbon.group", group.key));
         let mut shown = None;
-        let separator_inset = craft_ui::contract::Gap::Stack.points(self.ui);
+        let separator_inset = halopdf_ui::contract::Gap::Stack.points(self.ui);
         let room = TitleRoom { line: self.title_line, icons: self.icons, launcher: self.launcher.clone(), separator_inset };
         let steps = if group.first { FIRST_STEPS } else { STEPS };
         let leads = std::mem::replace(&mut self.leads, false);

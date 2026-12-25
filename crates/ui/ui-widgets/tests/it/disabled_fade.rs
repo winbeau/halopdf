@@ -3,20 +3,20 @@
 //! settled region holding one replays the veiled paint. `DisabledLook::States`: the data colours its `Draw` paints dim
 //! and keep their hues.
 
-use craft_behavior::IconId;
-use craft_theme::variant::Tone;
-use craft_theme::{Opacity, Srgba};
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::contract::{MemoProps, MemoView, Props as _, Show as _};
-use craft_ui::list::ThumbAspect;
-use craft_ui::primitives::IconSpec;
-use craft_ui::runtime::env::Label;
-use craft_ui::style::DataColor;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, MemoRun, last_frame_memo_runs, trial};
-use craft_ui::tile_grid::{BadgeKind, BadgeSlot, Tile, TileBadge};
 use egui::epaint::ColorMode;
 use egui::{Color32, Rect, Shape, Ui, pos2};
+use halopdf_behavior::IconId;
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{Opacity, Srgba};
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::{MemoProps, MemoView, Props as _, Show as _};
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::DataColor;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, MemoRun, last_frame_memo_runs, trial};
+use halopdf_ui::tile_grid::{BadgeKind, BadgeSlot, Tile, TileBadge};
 use std::cell::Cell;
 
 const REGION: Rect = Rect { min: pos2(10.0, 10.0), max: pos2(210.0, 310.0) };

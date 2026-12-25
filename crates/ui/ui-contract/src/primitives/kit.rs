@@ -8,12 +8,12 @@ use super::rule::{Rule, RuleKind};
 use super::surface::Surface;
 use super::textures::{TextureCache, UNTINTED};
 use crate::style::{Corners, DataColor, RuleLook, RuleWidth, SurfaceKind, UiTokens, ink_color, rgba_color, rule_look, surface_style};
-use craft_behavior::{Axis, CanvasView, kurbo};
 use egui::epaint::{RectShape, Vertex};
 use egui::{
     Color32, ColorImage, Context, CornerRadius, Mesh, Pos2, Rect, Shape, Stroke, TextureFilter, TextureId, TextureOptions, TextureWrapMode, Vec2,
     pos2,
 };
+use halopdf_behavior::{Axis, CanvasView, kurbo};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// Which edge of a rect a tick row sits on, and so which way its marks point.
@@ -53,10 +53,10 @@ pub enum RulerFace {
 
 impl RulerFace {
     /// The face the component set `set` shows: the creative set the edge face, the productivity set the centred one.
-    pub const fn of(set: craft_theme::ComponentSet) -> Self {
+    pub const fn of(set: halopdf_theme::ComponentSet) -> Self {
         match set {
-            craft_theme::ComponentSet::Creative => RulerFace::Edge,
-            craft_theme::ComponentSet::Productivity => RulerFace::Centred,
+            halopdf_theme::ComponentSet::Creative => RulerFace::Edge,
+            halopdf_theme::ComponentSet::Productivity => RulerFace::Centred,
         }
     }
 

@@ -12,8 +12,8 @@ use crate::runtime::env::Label;
 use crate::runtime::focus::Initial;
 use crate::sections::{DialogRole, FooterButton};
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::ColumnWidth;
 use egui::Ui;
+use halopdf_behavior::ColumnWidth;
 
 /// What the story dialogs hold: two check boxes whose values the story keeps between passes.
 #[doc(hidden)]

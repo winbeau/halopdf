@@ -1,15 +1,15 @@
 //! Selection parts: read-only text the user focuses with a press to select and copy, which Tab passes over
 //! (`SelectableText`, a notice's title and message, a toast's text, a metadata table's values).
 
-use craft_theme::variant::Tone;
-use craft_ui::contract::{Bind, CollectionEvent, Props as _, Show as _};
-use craft_ui::notices::{Notice, NoticeAction, ToastStack};
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::runtime::toast;
-use craft_ui::table::{MetadataGroup, MetadataRow, MetadataTable};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::{SelectableText, TextField};
 use egui::{Event, Id, Key, Modifiers, Rect, Vec2};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::{Bind, CollectionEvent, Props as _, Show as _};
+use halopdf_ui::notices::{Notice, NoticeAction, ToastStack};
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::runtime::toast;
+use halopdf_ui::table::{MetadataGroup, MetadataRow, MetadataTable};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::{SelectableText, TextField};
 use std::cell::Cell;
 use std::rc::Rc;
 

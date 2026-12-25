@@ -13,7 +13,7 @@ pub(crate) type ItemTip<'r> = Box<dyn FnOnce(&mut Ui) + 'r>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ItemOpener {
     pub(crate) item: Id,
-    pub(crate) part: craft_behavior::PartRef,
+    pub(crate) part: halopdf_behavior::PartRef,
 }
 
 /// What the item closure reads for one item: a view over the pipeline's memory stage keyed by the item.
@@ -55,28 +55,28 @@ pub struct ItemCx<'a, 'r, K> {
     pub(crate) tip: Option<ItemTip<'r>>,
     pub(crate) openers: Vec<ItemOpener>,
     pub(crate) item: Id,
-    pub(crate) cells: Vec<(craft_behavior::ColumnKey, Rect)>,
+    pub(crate) cells: Vec<(halopdf_behavior::ColumnKey, Rect)>,
 }
 
 impl<'r, K> ItemCx<'_, 'r, K> {
     /// The visible columns of the row with their rects.
-    pub fn cells(&self) -> &[(craft_behavior::ColumnKey, Rect)] {
+    pub fn cells(&self) -> &[(halopdf_behavior::ColumnKey, Rect)] {
         &self.cells
     }
 
     /// The zero-based position of column `key` among the columns the row shows.
-    pub fn column_index(&self, key: &craft_behavior::ColumnKey) -> Option<usize> {
+    pub fn column_index(&self, key: &halopdf_behavior::ColumnKey) -> Option<usize> {
         self.cells.iter().position(|(column, _)| column == key)
     }
 
     /// The rect of column `key` in this row.
-    pub fn cell(&self, key: &craft_behavior::ColumnKey) -> Option<Rect> {
+    pub fn cell(&self, key: &halopdf_behavior::ColumnKey) -> Option<Rect> {
         self.cells.iter().find(|(column, _)| column == key).map(|(_, rect)| *rect)
     }
 
     /// The opener for the item's part `part`: after the collection is shown, `CollectionResponse::opener` gives the
     /// part's response (its click this pass and its rect), and a layer-5 menu opens from it with `opened_by`.
-    pub fn part_opener(&mut self, part: impl Into<craft_behavior::PartRef>) -> ItemOpener {
+    pub fn part_opener(&mut self, part: impl Into<halopdf_behavior::PartRef>) -> ItemOpener {
         let opener = ItemOpener { item: self.item, part: part.into() };
         if !self.openers.contains(&opener) {
             self.openers.push(opener);

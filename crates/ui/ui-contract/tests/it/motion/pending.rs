@@ -1,13 +1,13 @@
 //! `Remember::pending`: one submission per key, a result that lands on the next pass, one repaint.
 
-use craft_behavior::Sense;
-use craft_host::{AppInfo, Host, Jobs, ManualJobs};
-use craft_ui::contract::{Common, Component, Cx, Job, Pending, Remember as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::memory::{Stage, global};
-use craft_ui::testing::{Frames, measuring_run, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::Response;
+use halopdf_behavior::Sense;
+use halopdf_host::{AppInfo, Host, Jobs, ManualJobs};
+use halopdf_ui::contract::{Common, Component, Cx, Job, Pending, Remember as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::memory::{Stage, global};
+use halopdf_ui::testing::{Frames, measuring_run, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

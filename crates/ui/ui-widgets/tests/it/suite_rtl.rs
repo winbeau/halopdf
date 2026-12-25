@@ -2,15 +2,15 @@
 //! own width under right-to-left fails it, and so does content that does not follow the component's rect when that
 //! rect moves.
 
-use craft_ui::contract::{Bind, Common, Component, Cx, PartsCx, Props as _, Role, Show as _};
-use craft_ui::runtime::env::{Direction, Env};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::story::{Story, StoryData, StoryOutput};
-use craft_ui::testing::suite::rtl_case;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Layout, Rect, Response, Ui, UiBuilder, pos2, vec2};
+use halopdf_ui::contract::{Bind, Common, Component, Cx, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::runtime::env::{Direction, Env};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::story::{Story, StoryData, StoryOutput};
+use halopdf_ui::testing::suite::rtl_case;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -41,7 +41,7 @@ fn the_rtl_case_fails_content_that_keeps_its_ltr_offsets_while_the_rect_moves() 
 
 /// A component with a part at the start of its flow; an instance declares `ltr_axis` for a horizontal axis that keeps
 /// its left-to-right order.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct TimeAxis {
     #[common]
     common: Common,

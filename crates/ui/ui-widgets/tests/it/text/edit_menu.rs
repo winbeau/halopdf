@@ -2,11 +2,11 @@
 //! the open menu takes Escape and gives the field back its typing run; a picked row and an Edit command fired from
 //! elsewhere (a menu bar, the palette) both reach the focused field through the same command route.
 
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::runtime::commands::{EditCommands, FireSource, fire};
-use craft_ui::testing::{Fixture, pointer, trial};
-use craft_ui::text::TextField;
 use egui::{Id, Key, Modifiers};
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::runtime::commands::{EditCommands, FireSource, fire};
+use halopdf_ui::testing::{Fixture, pointer, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

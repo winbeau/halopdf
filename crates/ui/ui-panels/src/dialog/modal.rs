@@ -19,10 +19,10 @@ use crate::runtime::windows::{self, WindowHost};
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{CancelRule, Metrics, Sense};
-use craft_host::target::WindowState;
-use craft_theme::variant::Tone;
 use egui::{Align2, Context, Id, Pos2, Rangef, Rect, Response, Ui, ViewportId};
+use halopdf_behavior::{CancelRule, Metrics, Sense};
+use halopdf_host::target::WindowState;
+use halopdf_theme::variant::Tone;
 
 /// The style of a dialog: the surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
@@ -108,7 +108,7 @@ pub struct Dialog<'a> {
     title_note: Option<Label>,
     /// An icon of the catalog before the title, in the accent ink (a lock before "Password required").
     #[prop]
-    title_icon: Option<craft_behavior::IconId>,
+    title_icon: Option<halopdf_behavior::IconId>,
     /// While the body reports its fields unchanged ([`Dialog::report_changed`]), a Close button stands in place of the
     /// OK and Cancel pair.
     #[prop]

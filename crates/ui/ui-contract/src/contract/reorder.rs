@@ -3,8 +3,8 @@
 
 use crate::runtime::drag::DropMark;
 use crate::runtime::keys::Intents;
-use craft_behavior::{Axis, Intent, NavOutline, keys};
 use egui::{Pos2, Rect};
+use halopdf_behavior::{Axis, Intent, NavOutline, keys};
 
 /// The gap a drop would land in.
 #[derive(Clone, Copy, Debug, PartialEq)]

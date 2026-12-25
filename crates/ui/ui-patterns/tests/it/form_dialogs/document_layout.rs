@@ -1,11 +1,11 @@
 //! A document dialog (`ParamLayout::Document`) lays its rows out as Word for Mac's dialogs do: captions that end in one
 //! column with the controls lined up after it, option groups on cards, the buttons across the foot.
 
-use craft_ui::contract::{Bind, Role};
-use craft_ui::patterns::form_dialogs::{DialogFields, DialogLayout, Param, ParamDialog, ParamLayout};
-use craft_ui::testing::snapshot::layer_rects;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, vec2};
+use halopdf_ui::contract::{Bind, Role};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, DialogLayout, Param, ParamDialog, ParamLayout};
+use halopdf_ui::testing::snapshot::layer_rects;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// A dialog of two number rows, with a preview pane, in `layout`.
 fn dialog(layout: ParamLayout) -> Fixture {
@@ -118,7 +118,7 @@ fn an_unchanged_dialog_shows_close_until_a_field_changes() {
 /// with the pager captioned "Preview: page 2 of 3" under it.
 #[trial]
 fn a_document_dialog_shows_a_page_picture_beside_its_rows_over_its_pager() {
-    use craft_ui::patterns::form_dialogs::{PanePager, PreviewState};
+    use halopdf_ui::patterns::form_dialogs::{PanePager, PreviewState};
     let mut fixture = Fixture::new(|ui| {
         let mut fields = DialogFields::new();
         let rows = vec![Param::number("size", "Size", 1.0, 1.0, 0)];
@@ -150,7 +150,7 @@ fn a_document_dialog_shows_a_page_picture_beside_its_rows_over_its_pager() {
 /// have the length they have in any other document dialog, to one right edge.
 #[trial]
 fn a_tabbed_document_dialog_aligns_its_fields_and_keeps_their_length() {
-    use craft_ui::patterns::form_dialogs::{ParamKind, ParamTab};
+    use halopdf_ui::patterns::form_dialogs::{ParamKind, ParamTab};
     let mut fixture = Fixture::new(|ui| {
         let mut fields = DialogFields::new();
         let tabs = vec![ParamTab::new(
@@ -192,7 +192,7 @@ fn a_tabbed_document_dialog_aligns_its_fields_and_keeps_their_length() {
 /// A tabbed document dialog is as large on one tab as on another, whatever its rows are.
 #[trial]
 fn a_tabbed_document_dialog_keeps_its_size_from_tab_to_tab() {
-    use craft_ui::patterns::form_dialogs::{ParamKind, ParamTab};
+    use halopdf_ui::patterns::form_dialogs::{ParamKind, ParamTab};
     let ways = || vec![("file".to_owned(), "File name".into()), ("title".to_owned(), "Document title".into())];
     let kinds: [(&str, fn(&str) -> Param); 4] = [
         ("captioned", |key| Param::new(key, "Resize the window", ParamKind::bool(false)).captioned("Window options")),
@@ -231,7 +231,7 @@ fn a_tabbed_document_dialog_keeps_its_size_from_tab_to_tab() {
 /// field is not narrowed and no caption goes over its control. It is so on a card and on a tab, hidden or shown.
 #[trial]
 fn a_document_dialog_has_room_for_its_widest_control_beside_its_widest_caption() {
-    use craft_ui::patterns::form_dialogs::{ParamKind, ParamTab};
+    use halopdf_ui::patterns::form_dialogs::{ParamKind, ParamTab};
     let field = || Param::new("field", "Field", ParamKind::text("")).field_chars(40);
     let long = || Param::new("last", "Box", ParamKind::bool(false)).captioned("A very long caption that takes a lot of the room here");
     let shown = move |how: &'static str, with_long: bool| {

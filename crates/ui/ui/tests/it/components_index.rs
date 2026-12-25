@@ -1,10 +1,10 @@
 //! The components index (`docs/components-index.md`) is what the registrations give, and the level tables name only
 //! registered types.
 
-use craft_ui::contract::stale_table_rows;
-use craft_ui::testing::index::components_index;
-use craft_ui::testing::library_registrations;
-use craft_ui::testing::trial;
+use halopdf_ui::contract::stale_table_rows;
+use halopdf_ui::testing::index::components_index;
+use halopdf_ui::testing::library_registrations;
+use halopdf_ui::testing::trial;
 use std::path::Path;
 
 #[trial]

@@ -13,14 +13,14 @@ use crate::runtime::env::{Env, EnvValue, Label};
 use crate::runtime::focus;
 use crate::runtime::keys;
 use crate::style::{ComponentStyle, GlyphRole, RuleKind, StyleCx};
-use craft_behavior::{Insets, Metrics, OwnerClass, Sense};
-use craft_host::target::Os;
-use craft_keymap::{Chord, Key, Mods};
-use craft_theme::{
+use egui::{Context, Pos2, Rect, Response, Ui};
+use halopdf_behavior::{Insets, Metrics, OwnerClass, Sense};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_theme::{
     Variant,
     variant::{Emphasis, Tone},
 };
-use egui::{Context, Pos2, Rect, Response, Ui};
 use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
@@ -336,7 +336,7 @@ pub struct FooterOutput {
     /// The response of each action, in the order given; a caller opens a menu from one with `Menu::opened_by`.
     pub responses: Vec<Response>,
     /// The modifiers held at the pick; none when nothing was picked.
-    pub mods: craft_keymap::Mods,
+    pub mods: halopdf_keymap::Mods,
 }
 
 impl Outcome for FooterOutput {
@@ -718,7 +718,7 @@ impl FooterBar {
             }
         });
         let inner = shown.inner.unwrap_or_default();
-        let mods = if inner.picked.is_some() { crate::runtime::pointer::mods(ui.ctx()) } else { craft_keymap::Mods::NONE };
+        let mods = if inner.picked.is_some() { crate::runtime::pointer::mods(ui.ctx()) } else { halopdf_keymap::Mods::NONE };
         let output = FooterOutput {
             response: shown.output,
             picked: inner.picked,

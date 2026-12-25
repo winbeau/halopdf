@@ -7,12 +7,12 @@ use crate::runtime::egui::{clipboard, pass, scale, style};
 use crate::runtime::env::{AltCodePages, Env, RootEnv, WheelSpeed, WindowKey};
 use crate::runtime::pass_state;
 use crate::runtime::{access, cursor, drag, focus, ime, keys, layout_memory, measure, memory, motion, overlay, pointer, toast, wheel, windows};
-use craft_behavior::{DocKey, GestureId};
-use craft_host::Host;
-use craft_host::target::Os;
-use craft_keymap::Mods;
-use craft_theme::{AppSizes, Appearance, Contrast, HitSizes, Mode, SUITE_DEFAULT, Size, TextSize, ThemeDef, builtins, resolve_sized};
 use egui::{Context, Id, Ui, ViewportId};
+use halopdf_behavior::{DocKey, GestureId};
+use halopdf_host::Host;
+use halopdf_host::target::Os;
+use halopdf_keymap::Mods;
+use halopdf_theme::{AppSizes, Appearance, Contrast, HitSizes, Mode, SUITE_DEFAULT, Size, TextSize, ThemeDef, builtins, resolve_sized};
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -370,8 +370,8 @@ pub fn set_input(ctx: &Context, input: FrameInput) {
 }
 
 /// The tokens the app's `sizes` give the default density: the built-in sets and the overrides apply in
-/// `craft_theme`'s resolve, whichever theme carries them.
-fn resolved_default(sizes: &AppSizes) -> craft_theme::Tokens {
+/// `halopdf_theme`'s resolve, whichever theme carries them.
+fn resolved_default(sizes: &AppSizes) -> halopdf_theme::Tokens {
     let appearance =
         Appearance { mode: Mode::Light, contrast: Contrast::Standard, size: Size::default(), text_size: TextSize::default(), reduced_motion: false };
     resolve_sized(suite_default_theme(), appearance, None, sizes).tokens
@@ -725,8 +725,8 @@ pub(crate) fn begin_pass(ui: &mut Ui) {
     // stage took ends egui's own drag, as egui's Escape would have before any widget runs.
     let escapes = keys::begin(&ctx, pointer::press_captured(&ctx) || drag::running(&ctx));
     if escapes.cancels_press {
-        pointer::cancel_press(&ctx, craft_behavior::PressCancel::Escape);
-        drag::cancel(&ctx, craft_behavior::CancelReason::Escape);
+        pointer::cancel_press(&ctx, halopdf_behavior::PressCancel::Escape);
+        drag::cancel(&ctx, halopdf_behavior::CancelReason::Escape);
     } else if escapes.to_components > 0 {
         raw_input::stop_dragging(&ctx);
     }

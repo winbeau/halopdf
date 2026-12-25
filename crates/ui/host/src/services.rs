@@ -39,7 +39,7 @@ impl fmt::Debug for Wake {
 /// Who the app is: shown by About, the updater and recovery.
 #[derive(Clone, Debug)]
 pub struct AppInfo {
-    /// The settings folder name, as craft-settings' `APP_ID` (`"photocraft"`).
+    /// The settings folder name, as halopdf-settings' `APP_ID` (`"photocraft"`).
     pub id: &'static str,
     /// The display name (`"PhotoCraft"`).
     pub name: &'static str,
@@ -56,7 +56,7 @@ pub trait SectionStore: Send + Sync {
     fn write(&self, key: &str, table: toml::Table);
 }
 
-/// A library feature's settings: one serde struct, saved under `KEY`. Not craft-settings'
+/// A library feature's settings: one serde struct, saved under `KEY`. Not halopdf-settings'
 /// `Settings` trait, which is the app's whole settings struct.
 pub trait Section: Serialize + DeserializeOwned + Default {
     /// The table name in the settings file (`"fonts_panel"`).
@@ -77,7 +77,7 @@ impl SectionStore for MemorySections {
     }
 }
 
-/// Command words by command id (`"file.save"`). craft-keymap implements it over the app's
+/// Command words by command id (`"file.save"`). halopdf-keymap implements it over the app's
 /// catalog; [`NoCommands`] returns the English label it is given.
 pub trait Commands: Send + Sync {
     /// The label of command `id`; `english` is the library's default wording.

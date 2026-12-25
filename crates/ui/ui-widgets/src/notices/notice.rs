@@ -12,10 +12,10 @@ use crate::primitives::{HAlign, IconSpec, TextRun, Wrap};
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::{EnvView, Label};
 use crate::style::{ComponentStyle, IconLook, Insets, StyleColor, StyleCx, SurfaceKind, SurfaceLook, TextLook, TypeRole, UiTokens};
-use craft_behavior::{Flow, IconId, Metrics, NavShape, PartKey, Proposal, Roving, Sense};
-use craft_i18n::Format;
-use craft_theme::{Rgba, Stateful, States, Variant, variant::Tone};
 use egui::{Align, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::{Flow, IconId, Metrics, NavShape, PartKey, Proposal, Roving, Sense};
+use halopdf_i18n::Format;
+use halopdf_theme::{Rgba, Stateful, States, Variant, variant::Tone};
 
 /// Where a notice sits and how much room it takes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

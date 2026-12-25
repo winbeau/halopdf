@@ -130,7 +130,7 @@ impl LinkStatus {
 /// The file access the links module needs, so stories and tests use a fake and the module
 /// builds where there is no file system. [`SystemLinkFiles`] is the desktop implementation. Every
 /// call can block on a slow or network disk: call it only inside a job
-/// (`craft_host::queue::JobQueue`), except a single [`stat`](LinkFiles::stat) the user asked for.
+/// (`halopdf_host::queue::JobQueue`), except a single [`stat`](LinkFiles::stat) the user asked for.
 pub trait LinkFiles: Send + Sync {
     /// The metadata of the regular file at `path`, following symbolic links; `None` when nothing
     /// is there, it can't be read, or it is not a regular file (a folder, a device, a FIFO).

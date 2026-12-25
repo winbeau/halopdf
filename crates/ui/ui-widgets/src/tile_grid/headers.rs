@@ -3,7 +3,7 @@
 //! the rows by the same positions.
 
 use super::layout::{Slot, TailRow, TileGroup, group_spans, headers_through, outline_position, slot_at};
-use craft_behavior::{ColumnKey, DisplayOrder, ItemSource, SizeHint};
+use halopdf_behavior::{ColumnKey, DisplayOrder, ItemSource, SizeHint};
 use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
 

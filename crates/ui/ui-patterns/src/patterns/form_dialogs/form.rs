@@ -20,8 +20,8 @@ use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
 use crate::style::TypeRole;
 
-use craft_behavior::edit_history::EditHistory;
-use craft_behavior::{CancelReason, EditEvent, Mixed, Value};
+use halopdf_behavior::edit_history::EditHistory;
+use halopdf_behavior::{CancelReason, EditEvent, Mixed, Value};
 
 use egui::{Response, Ui};
 
@@ -35,7 +35,7 @@ use std::sync::Arc;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words a form dialog adds beside the common OK and Cancel.
     pub struct FormDialogWords {
         preview: "formDialog.preview" = "Preview";

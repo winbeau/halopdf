@@ -10,10 +10,10 @@ use crate::primitives::IconSpec;
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::StyleCx;
-use craft_behavior::PartRef;
-use craft_behavior::fit::{FitItem, FitKeep};
-use craft_theme::Variant;
 use egui::Ui;
+use halopdf_behavior::PartRef;
+use halopdf_behavior::fit::{FitItem, FitKeep};
+use halopdf_theme::Variant;
 
 /// What an end item does when pressed.
 #[derive(Clone)]

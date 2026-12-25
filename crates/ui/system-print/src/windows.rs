@@ -440,7 +440,7 @@ pub(crate) fn submit_with_progress(pdf: &[u8], job: &Job, progress: &mut dyn FnM
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use craft_ui::testing::trial;
+    use halopdf_ui::testing::trial;
 
     #[trial]
     fn one_thread_at_a_time_is_in_the_print_ticket_provider() {

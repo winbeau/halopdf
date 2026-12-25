@@ -6,8 +6,8 @@ use crate::runtime::env::Message;
 use crate::sections::sample::body;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 use crate::text::NumberField;
-use craft_behavior::Mixed;
 use egui::Ui;
+use halopdf_behavior::Mixed;
 
 fn toggle_gate(fixture: &mut Fixture) {
     let gate = fixture.by_role(Role::CHECK_BOX).into_iter().find(|check| fixture.tree().name_of(check.node) == Some("Enable"));

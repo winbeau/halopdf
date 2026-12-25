@@ -1,14 +1,14 @@
 //! The app shell's own rules: the reveal state machine.
 
-use craft_i18n::Direction;
-use craft_ui::canvas::Canvas;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::display::Text;
-use craft_ui::runtime::env::{RootEnv, WindowKey};
-use craft_ui::shell::{AppShell, AppShellOutput, ScreenMode, Slot};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
 use egui::{Event, Pos2, Ui, pos2};
+use halopdf_i18n::Direction;
+use halopdf_ui::canvas::Canvas;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::runtime::env::{RootEnv, WindowKey};
+use halopdf_ui::shell::{AppShell, AppShellOutput, ScreenMode, Slot};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::{Cell, RefCell};
 
 const CENTER: Pos2 = pos2(400.0, 300.0);

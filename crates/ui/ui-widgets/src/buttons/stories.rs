@@ -12,9 +12,9 @@ use crate::runtime::env::{Message, with_env};
 use crate::style::{DataColor, SurfaceKind};
 use crate::testing::pictures::sample_picture;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::{ColumnWidth, IconId, Mixed, Proposal};
-use craft_theme::{ControlSize, Variant};
 use egui::{Color32, Key, Modifiers, Ui};
+use halopdf_behavior::{ColumnWidth, IconId, Mixed, Proposal};
+use halopdf_theme::{ControlSize, Variant};
 
 const SIZES: [(&str, ControlSize); 2] = [("Sm", ControlSize::Sm), ("Md", ControlSize::Md)];
 
@@ -76,7 +76,7 @@ fn button_loading(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
 
 /// The command the search opener stories fire: an app command, so it is enabled in a story with no focused field. Its
 /// set is registered in every test binary that links the stories, so its chord keeps clear of the chords trials bind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "buttonStory", story)]
 enum SearchStoryCommand {
     #[command(label = "Search", default = "Cmd+Shift+F")]

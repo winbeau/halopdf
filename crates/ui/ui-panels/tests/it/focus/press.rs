@@ -1,12 +1,12 @@
 //! Focus on press (8.3): the kinds of a primary press and the draft that commits in the press pass.
 
 use super::{focus, focused, id};
-use craft_behavior::Input;
-use craft_behavior::Sense;
-use craft_ui::runtime::focus::{FocusPolicy, KeyUse};
-use craft_ui::testing::focus::{Stop, commit_now, pop_scope, press_shape, primary_button, push_scope, register_stop, widget};
-use craft_ui::testing::{Frames, trial};
 use egui::{Event, Pos2, Rect, Ui};
+use halopdf_behavior::Input;
+use halopdf_behavior::Sense;
+use halopdf_ui::runtime::focus::{FocusPolicy, KeyUse};
+use halopdf_ui::testing::focus::{Stop, commit_now, pop_scope, press_shape, primary_button, push_scope, register_stop, widget};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::{Cell, RefCell};
 
 struct Rects {

@@ -1,10 +1,10 @@
 //! Pages for stories and tests: a document of US Letter pages with generated pictures.
 
 use super::view::{PageSource, PlacedPage};
-use craft_behavior::CanvasView;
-use craft_ui::primitives::textures::{FakeThumbSource, Revision, TextureState, ThumbRender, ThumbRequest, ThumbSource};
-use craft_ui::style::DataColor;
 use egui::{Color32, Pos2, Rect, Vec2, pos2};
+use halopdf_behavior::CanvasView;
+use halopdf_ui::primitives::textures::{FakeThumbSource, Revision, TextureState, ThumbRender, ThumbRequest, ThumbSource};
+use halopdf_ui::style::DataColor;
 use kurbo::Size;
 
 /// The width of a US Letter page, points.
@@ -21,7 +21,7 @@ const FIT_MARGIN: f64 = 24.0;
 /// screen whatever the size of `view.rect`.
 pub fn fitted_page(view: &mut CanvasView, pixels_per_point: f32) -> PlacedPage {
     let size = Size::new(LETTER_WIDTH, LETTER_HEIGHT);
-    craft_behavior::canvas::zoom::fit(view, size, pixels_per_point, FIT_MARGIN);
+    halopdf_behavior::canvas::zoom::fit(view, size, pixels_per_point, FIT_MARGIN);
     let rect = Rect::from_min_max(view.to_screen(kurbo::Point::ZERO), view.to_screen(kurbo::Point::new(LETTER_WIDTH, LETTER_HEIGHT)));
     PlacedPage::new(0, rect, view.zoom, (0.0, rect.height()))
 }

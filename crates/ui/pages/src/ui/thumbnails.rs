@@ -1,4 +1,4 @@
-//! `PageThumbnails`: the Pages panel of Acrobat and the slide strip of PowerPoint, on craft-ui's [`TileGrid`]: page
+//! `PageThumbnails`: the Pages panel of Acrobat and the slide strip of PowerPoint, on halopdf-ui's [`TileGrid`]: page
 //! thumbnails with the current page marked, several picked with Cmd/Ctrl- and Shift-click, dragged to reorder, a
 //! context menu the app fills, and the [`ThumbnailSlider`] for their size.
 //!
@@ -24,22 +24,22 @@
 pub(crate) mod stories;
 
 use super::view::PageSource;
-use craft_behavior::{CopyKeys, EditEvent, IconId, MiddleButton, Selection, SelectionChange, SelectionModel as _, keyed};
-use craft_ui::contract::{
+use egui::{Id, Pos2, Response, Ui};
+use halopdf_behavior::{CopyKeys, EditEvent, IconId, MiddleButton, Selection, SelectionChange, SelectionModel as _, keyed};
+use halopdf_ui::contract::{
     Bind, CollectionEvent, ContextMenuRequest, DropAt, DropKind, DropPlace, IdSource, NoValue, OsFiles, Outcome, PendingDrop, Props as _,
     ReorderMove, ReorderRule, Show as _, ShowCollection as _, Sizing,
 };
-use craft_ui::list::{ThumbAspect, ToggleState};
-use craft_ui::primitives::textures::{Priority, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side};
-use craft_ui::primitives::{PaintShape, StrokeWidth};
-use craft_ui::runtime::commands::CommandRef;
-use craft_ui::runtime::drag::OsFile;
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::style::DataColor;
-use craft_ui::tile_grid::{
+use halopdf_ui::list::{ThumbAspect, ToggleState};
+use halopdf_ui::primitives::textures::{Priority, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+use halopdf_ui::runtime::commands::CommandRef;
+use halopdf_ui::runtime::drag::OsFile;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::style::DataColor;
+use halopdf_ui::tile_grid::{
     CaptionPlace, GridEvent, GridZoom, TailRow, ThumbnailSlider, Tile, TileActionPlace, TileGrid, TileGroup, TileMark, TilePartEvent, TileZoom,
 };
-use egui::{Id, Pos2, Response, Ui};
 
 /// The thumbnail zoom: 0.5 to 1.5 of the card thumbnail in steps of 0.25, 1 by default (PdfCraft's
 /// `THUMBNAIL_ZOOM_RANGE` and its minus and plus step). The size row's [`ThumbnailSlider`] and the grid's zoom keys
@@ -49,7 +49,7 @@ pub const THUMBNAIL_ZOOM: TileZoom = TileZoom::bounded(0.5, 1.5, 0.25, 1.0);
 /// The Organize grid's zoom: 0.5 to 3 of the card thumbnail in steps of 0.25, 1 by default.
 pub const ORGANIZE_ZOOM: TileZoom = TileZoom::bounded(0.5, 3.0, 0.25, 1.0);
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The panel's words, English by default (PdfCraft's and DeckCraft's strings).
     pub struct ThumbnailWords {
         pages: "pageThumbnails.title" = "Pages";
@@ -89,7 +89,7 @@ pub struct ThumbnailMarks {
     pub animated: bool,
 }
 
-/// Where page `p` (0-based) is after `mv` (craft-ui's [`ReorderMove`] over page indices: the pages `keys` go to
+/// Where page `p` (0-based) is after `mv` (halopdf-ui's [`ReorderMove`] over page indices: the pages `keys` go to
 /// position `to`, counted once they are out) in a document of `count` pages.
 // pdfcraft: crates/ui-egui/src/panels/pages.rs:283 `moved_index`.
 pub fn moved_page(mv: &ReorderMove<usize>, p: usize, count: usize) -> usize {
@@ -118,7 +118,7 @@ pub enum ThumbnailEvent {
     Selection(SelectionChange<usize>),
     /// A click, or an arrow key moving the lead: this page becomes the current page.
     Go(usize),
-    /// A drag of pages as one edit gesture, or a stacking key (Cmd/Ctrl+] and [) as a `Set`, as craft-ui's tables
+    /// A drag of pages as one edit gesture, or a stacking key (Cmd/Ctrl+] and [) as a `Set`, as halopdf-ui's tables
     /// report reorders. Only when [`editable`](PageThumbnails::editable).
     Reorder(EditEvent<ReorderMove<usize>>),
     /// Delete or Backspace with the panel focused or under the pointer: the picked pages, or the current page when
@@ -206,7 +206,7 @@ impl Outcome for PageThumbnailsOutput {
     }
 }
 
-/// The thumbnails panel body, built per pass: a [`ThumbnailSlider`] row (with [`size`](Self::size)) over a craft-ui
+/// The thumbnails panel body, built per pass: a [`ThumbnailSlider`] row (with [`size`](Self::size)) over a halopdf-ui
 /// [`TileGrid`] of the pages.
 ///
 /// - Look (Acrobat; PowerPoint with [`CaptionPlace::Start`]): cards whose picture is the grid's card thumbnail
@@ -223,7 +223,7 @@ impl Outcome for PageThumbnailsOutput {
 ///   the menu.
 /// - AccessKit: the grid's listbox named [`ThumbnailWords::pages`], one option per page named
 ///   [`ThumbnailWords::page`], selected when picked, the current page marked current.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct PageThumbnails<'a> {
     label: Label,
     source: &'a dyn PageSource,
@@ -340,7 +340,7 @@ impl<'a> PageThumbnails<'a> {
     /// Ends a press or page drag open on the grid with id `id`, as Escape does, for a host whose pages changed under
     /// the drag; nothing happens with no open press.
     pub fn cancel_press(ctx: &egui::Context, id: Id) {
-        craft_ui::primitives::cancel_press_of(ctx, id);
+        halopdf_ui::primitives::cancel_press_of(ctx, id);
     }
 
     /// Scrolls to `page` and moves the lead there in this pass: a one-shot request, not held between passes.
@@ -357,7 +357,7 @@ impl<'a> PageThumbnails<'a> {
         self
     }
 
-    /// Shows the size row above the grid: craft-ui's [`ThumbnailSlider`] over [`THUMBNAIL_ZOOM`], editing `zoom` (a
+    /// Shows the size row above the grid: halopdf-ui's [`ThumbnailSlider`] over [`THUMBNAIL_ZOOM`], editing `zoom` (a
     /// view preference, not the document). The grid's zoom keys, Ctrl/Cmd with the wheel and a pinch step it too. In
     /// Organize there is no size row (the host's bar holds the slider) and the grid steps `zoom` over
     /// [`ORGANIZE_ZOOM`].
@@ -595,7 +595,7 @@ fn editing<'g>(
         .drag_count(words.count.counted())
         .takes_drop(DropKind::new(DropPlace::Between, |_: &OsFiles, _| true))
         .deletable(true)
-        .delete_target(craft_ui::contract::DeleteTarget::FocusOrHover);
+        .delete_target(halopdf_ui::contract::DeleteTarget::FocusOrHover);
     match insert_label {
         Some(insert_label) if organize => grid.insert_gaps(insert_label),
         _ => grid,

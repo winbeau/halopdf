@@ -1,10 +1,10 @@
 //! The synced pair: the caption band over each half and the room left to its view.
 
-use craft_i18n::Direction;
-use craft_pages::ui::fixtures::{DemoPages, PAPER};
-use craft_pages::ui::{Lead, PageView, PageViewState, SyncedViews, SyncedViewsState};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, vec2};
+use halopdf_i18n::Direction;
+use halopdf_pages::ui::fixtures::{DemoPages, PAPER};
+use halopdf_pages::ui::{Lead, PageView, PageViewState, SyncedViews, SyncedViewsState};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 

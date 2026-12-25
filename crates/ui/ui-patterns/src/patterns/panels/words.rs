@@ -1,6 +1,6 @@
 //! Built-in words of the panels family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the panel patterns; each id is `<type>.<name>`.
     pub struct PanelWords {
         inspector_empty: "inspector.empty" = "No properties";

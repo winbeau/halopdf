@@ -1,18 +1,18 @@
 //! `BodyLayout` under direction: the physical layouts, measured `Row` placement and the `Grid` cursor; a content-sized
 //! column's held children, a spread row's room and the end region's line.
 
-use craft_behavior::{ColumnWidth, Insets, Metrics, Proposal, Sense};
-use craft_ui::contract::{
+use egui::{Rect, Response, Ui, Vec2};
+use halopdf_behavior::{ColumnWidth, Insets, Metrics, Proposal, Sense};
+use halopdf_ui::contract::{
     BodyCx, Common, Component, Container, ContainerProps, Cx, EndRegion, MeasureCx, MemoProps, MemoView, Props as _, Role, Show as _,
     ShowContainer as _, Sizing,
 };
-use craft_ui::layout::{BodyLayout, RowAlign};
-use craft_ui::runtime::env::{Direction, with_env};
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::testing::layout::{Block, body};
-use craft_ui::testing::{Fixture, Frames, is_measuring, trial};
-use craft_ui_test_kit::contract::{Panel, PlainStyle, Probe, Seen};
-use egui::{Rect, Response, Ui, Vec2};
+use halopdf_ui::layout::{BodyLayout, RowAlign};
+use halopdf_ui::runtime::env::{Direction, with_env};
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::testing::layout::{Block, body};
+use halopdf_ui::testing::{Fixture, Frames, is_measuring, trial};
+use halopdf_ui_test_kit::contract::{Panel, PlainStyle, Probe, Seen};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -137,7 +137,7 @@ fn a_nested_body_can_have_different_children_in_its_least_probe() {
         });
     });
     fixture.room(Vec2::new(200.0, 300.0)).settle();
-    assert!(!craft_ui::testing::shrink_least_runs(fixture.ctx()).is_empty(), "the outer row ran its least probe");
+    assert!(!halopdf_ui::testing::shrink_least_runs(fixture.ctx()).is_empty(), "the outer row ran its least probe");
     let saw = saw.borrow();
     assert!(saw.iter().any(|width| width.is_finite()) && saw.iter().any(|width| !width.is_finite()), "observed {saw:?}");
 }
@@ -499,8 +499,8 @@ fn a_memoized_view_sits_on_the_rows_line() {
 /// probe: the container, the probe inside it and the probe beside it are finite, and the container lies in the row.
 #[trial]
 fn a_scrolling_container_in_a_right_to_left_row_measures_and_shows_finite() {
-    use craft_ui::contract::Scroll;
-    use craft_ui_test_kit::body::Slab;
+    use halopdf_ui::contract::Scroll;
+    use halopdf_ui_test_kit::body::Slab;
     for (sizing, wide) in [(Sizing::Content, 40.0), (Sizing::FillHeight, 40.0), (Sizing::Content, 2000.0), (Sizing::FillHeight, 2000.0)] {
         let (inside, beside) = (RefCell::new(Seen::default()), RefCell::new(Seen::default()));
         let (region, rects) = lay_out(Some(Direction::Rtl), |ui| {

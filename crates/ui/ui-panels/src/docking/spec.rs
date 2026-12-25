@@ -5,8 +5,8 @@ use crate::contract::SizeLimits;
 use crate::primitives::IconSpec;
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
-use craft_host::target::WindowKind;
 use egui::Vec2;
+use halopdf_host::target::WindowKind;
 
 /// Body heights a panel asks for in a dock column while the user has not resized its group. Like [`SizeLimits`]
 /// they exclude the tab strip, and a group takes the largest of each among its panels. The dock picks the group that
@@ -51,7 +51,7 @@ impl DockHeights {
 }
 
 /// How a panel that lays its content in a grid of equal columns (a toolbar) sizes its dock column. The column is a
-/// whole number of content columns wide, its steps ([`Column::steps`](craft_behavior::dock::Column::steps)), and as
+/// whole number of content columns wide, its steps ([`Column::steps`](halopdf_behavior::dock::Column::steps)), and as
 /// tall as the content measures at that width: docked from the top of the dock, floating under the title row. A drag
 /// of the column's edge sets whole steps; the content lays out as many columns as fit the width it gets.
 ///

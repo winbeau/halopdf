@@ -13,8 +13,8 @@ use crate::runtime::env::Env;
 use crate::runtime::lazy;
 use crate::runtime::pass_state;
 use crate::style::{SurfaceKind, UiTokens, scroll_bar_look, surface_style};
-use craft_behavior::{Axis, PartKey, ScrollPos, ScrollSpan};
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{Axis, PartKey, ScrollPos, ScrollSpan};
 
 const SCROLL_Y: PartKey = PartKey::new("body_scroll_y");
 
@@ -249,7 +249,7 @@ impl BodyHooks<'_> {
 
     /// AccessKit scroll actions aimed at the container's node, applied to `offset`: a page along an axis, or an offset.
     fn access_scroll(&self, scroll: Scroll, offset: &mut ScrollPos, core: &mut CxCore<'_>) {
-        use craft_behavior::{AccessAction as Action, AccessData as ActionData};
+        use halopdf_behavior::{AccessAction as Action, AccessData as ActionData};
         let rtl = core.env.direction().is_rtl();
         let view = self.last.view.map_or(Vec2::ZERO, |view| self.shown_view(scroll, rect_of(view)).size());
         while let Some(request) = core.intents.take_scroll_access(false) {
@@ -267,7 +267,7 @@ impl BodyHooks<'_> {
             };
             let (visible, extent, at) = if vertical { (view.y, self.last_extent.1, offset.y) } else { (view.x, self.last_extent.0, offset.x) };
             let span = ScrollSpan::new(0.0..f64::from(extent).max(f64::from(visible)), at..at + f64::from(visible));
-            let start = craft_behavior::scroll::page(&span, toward_end).start;
+            let start = halopdf_behavior::scroll::page(&span, toward_end).start;
             if vertical {
                 offset.y = start;
             } else {

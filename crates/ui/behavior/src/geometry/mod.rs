@@ -2,7 +2,7 @@
 //! marquee's style ([`marquee`]), direction locking ([`lock`]), the move gesture ([`move_gesture`]),
 //! the crop frame ([`crop`]), and the area outside a crop frame as convex pieces
 //! ([`outside`]). Nothing here reads a `Ui`; modifier keys arrive as
-//! [`craft_keymap::Mods`].
+//! [`halopdf_keymap::Mods`].
 
 pub mod crop;
 pub mod lock;

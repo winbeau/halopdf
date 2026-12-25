@@ -1,8 +1,8 @@
 //! The help search's ranking: every word of a query, and the command id.
 
-use craft_i18n::Folder;
-use craft_ui::menu::search::{MAX_RESULTS, search_order};
-use craft_ui::testing::trial;
+use halopdf_i18n::Folder;
+use halopdf_ui::menu::search::{MAX_RESULTS, search_order};
+use halopdf_ui::testing::trial;
 
 /// Runs `query` over `texts` in English.
 fn order(query: &str, texts: &[[&str; 4]]) -> Vec<usize> {

@@ -3,22 +3,22 @@
 //! labels and shown states, reopening under the same key, the
 //! request slots and the rows an edit changed, disabled options and the remembered values a row refuses.
 
-use craft_ui::buttons::Button;
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Outcome as _, Props as _, Role, SaveKey, Show as _, clicked};
-use craft_ui::dialog::{DialogHost, DialogResult, HeldAnswer, HeldOk, dialog_id};
-use craft_ui::patterns::form_dialogs::{
+use egui::load::SizedTexture;
+use egui::{Key, Modifiers, TextureId, Vec2, vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Outcome as _, Props as _, Role, SaveKey, Show as _, clicked};
+use halopdf_ui::dialog::{DialogHost, DialogResult, HeldAnswer, HeldOk, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{
     DialogFields, FieldValue, FormButtons, FormDialog, HostedParamDialog, PagerStep, PanePager, Param, ParamDialog, ParamKind, ParamLayout,
     ParamResult, PreviewState,
 };
-use craft_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::overlay::CloseReason;
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::testing::relations::{above, left_of};
-use craft_ui::testing::{Fixture, trial};
-use egui::load::SizedTexture;
-use egui::{Key, Modifiers, TextureId, Vec2, vec2};
+use halopdf_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::testing::relations::{above, left_of};
+use halopdf_ui::testing::{Fixture, trial};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -664,7 +664,7 @@ fn enter_on_a_focused_cancel_cancels_the_form() {
     });
     fixture.settle();
     let cancel = fixture.by_label("Cancel").expect("the Cancel button");
-    let on_cancel = |fixture: &Fixture| craft_ui::testing::access::focused_key(fixture.tree()) == cancel.node;
+    let on_cancel = |fixture: &Fixture| halopdf_ui::testing::access::focused_key(fixture.tree()) == cancel.node;
     for _ in 0..16 {
         if on_cancel(&fixture) {
             break;
@@ -795,7 +795,7 @@ fn paints(shapes: &[egui::Shape], color: egui::Color32) -> bool {
 fn a_previewed_colour_shows_in_its_row_and_leaves_the_fields() {
     let (host, twice) = (Rc::new(RefCell::new(DialogHost::new())), Rc::new(Cell::new(false)));
     let mut fixture = host_fixture(&host, &twice);
-    let (red, blue) = (craft_theme::Srgba::new(1.0, 0.0, 0.0, 1.0), craft_theme::Srgba::new(0.0, 0.0, 1.0, 1.0));
+    let (red, blue) = (halopdf_theme::Srgba::new(1.0, 0.0, 0.0, 1.0), halopdf_theme::Srgba::new(0.0, 0.0, 1.0, 1.0));
     host.borrow_mut().open(HostedParamDialog::new(
         fixture.ctx(),
         "tint",
@@ -872,7 +872,7 @@ fn hosted_dialogs_of_two_commands_stay_open_together() {
 fn light(fields: &mut DialogFields) -> ParamDialog<'_> {
     let params = vec![
         Param::new("angle", "Angle", ParamKind::angle_in(-360.0, 360.0, 120.0, 0)),
-        Param::new("altitude", "Altitude", ParamKind::range(0.0, 90.0, 30.0, craft_ui::value_drag::SliderScale::Linear)).decimals(0),
+        Param::new("altitude", "Altitude", ParamKind::range(0.0, 90.0, 30.0, halopdf_ui::value_drag::SliderScale::Linear)).decimals(0),
         Param::new("size", "Size", ParamKind::int(Some(1), Some(300_000), 100)),
     ];
     ParamDialog::new("light", "Global Light", params).values(Bind::bound(fields)).alert_title("PhotoCraft")
@@ -943,10 +943,10 @@ fn escape_in_a_text_field_closes_the_form_dialog_typed_or_not() {
             let mut fixture = Fixture::new(move |ui| {
                 let mut is_open = shown.get();
                 let mut text = value.borrow_mut();
-                let out = craft_ui::patterns::form_dialogs::FormDialog::new("Protect", Bind::bound(&mut *text))
+                let out = halopdf_ui::patterns::form_dialogs::FormDialog::new("Protect", Bind::bound(&mut *text))
                     .opened(Bind::bound(&mut is_open))
                     .show(ui, |ui, _, text| {
-                        let field = craft_ui::text::TextField::new("Type Password", Bind::bound(text));
+                        let field = halopdf_ui::text::TextField::new("Type Password", Bind::bound(text));
                         let _ = if masked { field.masked() } else { field }.show(ui);
                         true
                     });
@@ -972,11 +972,11 @@ fn escape_in_a_modeless_form_restores_the_field_before_closing() {
     let mut fixture = Fixture::new(move |ui| {
         let mut is_open = shown.get();
         let mut text = text.borrow_mut();
-        craft_ui::patterns::form_dialogs::FormDialog::new("Tool", Bind::bound(&mut *text))
+        halopdf_ui::patterns::form_dialogs::FormDialog::new("Tool", Bind::bound(&mut *text))
             .opened(Bind::bound(&mut is_open))
             .shaped(|dialog| dialog.modeless())
             .show(ui, |ui, _, text| {
-                craft_ui::text::TextField::new("Name", Bind::bound(text)).show(ui);
+                halopdf_ui::text::TextField::new("Name", Bind::bound(text)).show(ui);
                 true
             });
         shown.set(is_open);

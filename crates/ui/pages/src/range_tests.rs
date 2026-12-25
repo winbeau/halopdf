@@ -1,7 +1,7 @@
 //! Page range text and From/To ranges.
 
 use super::*;
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 
 #[trial]
 fn range_text_parses_sorted_unique_and_bounded() {

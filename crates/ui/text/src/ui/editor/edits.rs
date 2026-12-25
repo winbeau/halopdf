@@ -4,8 +4,8 @@
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 
-use craft_behavior::kurbo::Point;
-use craft_behavior::{Granularity, MoveMods, NavMove, SurroundingUnit};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{Granularity, MoveMods, NavMove, SurroundingUnit};
 
 use super::{EditKind, TextEditorHost, TextSelection};
 use crate::quotes::{QuoteStyle, smart_quotes};

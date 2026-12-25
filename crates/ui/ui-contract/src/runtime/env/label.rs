@@ -3,9 +3,9 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-pub use craft_i18n::Word;
-use craft_i18n::Words;
-use craft_theme::variant::Tone;
+pub use halopdf_i18n::Word;
+use halopdf_i18n::Words;
+use halopdf_theme::variant::Tone;
 
 /// A label: a literal stays borrowed, a built string is shared. Cloning is cheap.
 #[derive(Clone, Debug, Default, PartialEq)]

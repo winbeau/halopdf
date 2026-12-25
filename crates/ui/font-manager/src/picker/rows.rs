@@ -7,20 +7,20 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use craft_behavior::{ColumnKey, ColumnWidth, DisplayOrder, IconId, ItemSource, Preview, Selection, SizeHint};
-use craft_font_catalog::Catalog;
-use craft_theme::variant::Variant;
-use craft_ui::buttons::{Button, ToggleButton};
-use craft_ui::contract::overlay::Dismiss;
-use craft_ui::contract::{
+use halopdf_behavior::{ColumnKey, ColumnWidth, DisplayOrder, IconId, ItemSource, Preview, Selection, SizeHint};
+use halopdf_font_catalog::Catalog;
+use halopdf_theme::variant::Variant;
+use halopdf_ui::buttons::{Button, ToggleButton};
+use halopdf_ui::contract::overlay::Dismiss;
+use halopdf_ui::contract::{
     Bind, CollectionEvent, ColumnSpec, Cx, Edit as _, LeadSource, Overlay, OverlayUi, Overlays as _, Props as _, Remember as _, Show as _,
     ShowCollection as _, ShowContainer as _, ToggleColumn, WordSetCx as _, clicked,
 };
-use craft_ui::display::{Divider, Text};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::list::{List, ListRow, ThumbSize, ToggleCell, ToggleFace, ToggleState, TreeLeaves};
-use craft_ui::primitives::FacesCx;
-use craft_ui::runtime::env::Label;
+use halopdf_ui::display::{Divider, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow, ThumbSize, ToggleCell, ToggleFace, ToggleState, TreeLeaves};
+use halopdf_ui::primitives::FacesCx;
+use halopdf_ui::runtime::env::Label;
 
 use super::banner::FontPreviewBanner;
 use super::rank::{FamilyInfos, Info, Language, Listing, host_rows, list, shown_name};

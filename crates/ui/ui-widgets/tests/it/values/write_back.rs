@@ -1,12 +1,12 @@
 //! A host that stores a proposal at the field's precision has not changed the document under the gesture.
 
 use crate::label::kit::Field;
-use craft_behavior::{CancelReason, EditEvent, NumberCodec, Reader};
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
-use craft_ui::text::NumberField;
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{CancelReason, EditEvent, NumberCodec, Reader};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::RefCell;
 
 const ROW: Rect = Rect { min: Pos2::new(10.0, 10.0), max: Pos2::new(310.0, 40.0) };
@@ -74,9 +74,9 @@ fn a_write_back_at_the_codecs_precision_is_the_gestures_own() {
 /// rounded to it: the drag runs on and ends with one commit, with no host-change cancel.
 #[trial]
 fn a_slider_fields_drag_survives_a_float32_write_back() {
-    use craft_ui::form::SliderField;
-    use craft_ui::runtime::access::Role;
-    use craft_ui::testing::Fixture;
+    use halopdf_ui::form::SliderField;
+    use halopdf_ui::runtime::access::Role;
+    use halopdf_ui::testing::Fixture;
     use std::rc::Rc;
     let doc = Rc::new(RefCell::new(0.5_f32));
     let events = Rc::new(RefCell::new(Vec::new()));
@@ -103,9 +103,9 @@ fn a_slider_fields_drag_survives_a_float32_write_back() {
 
 #[trial]
 fn typed_slider_value_keeps_precision_independent_of_step() {
-    use craft_ui::form::SliderField;
-    use craft_ui::testing::Fixture;
     use egui::{Key, Modifiers};
+    use halopdf_ui::form::SliderField;
+    use halopdf_ui::testing::Fixture;
     use std::cell::Cell;
     use std::rc::Rc;
     let value = Rc::new(Cell::new(20.0));

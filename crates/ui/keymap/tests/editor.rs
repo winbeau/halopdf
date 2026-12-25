@@ -1,6 +1,6 @@
-//! Integration tests of craft-keymap: editor.
+//! Integration tests of halopdf-keymap: editor.
 
-use craft_keymap::{Binding, CommandDef, CommandRef, EditSession, Keymap, Platform, Policy, Scope, Scopes};
+use halopdf_keymap::{Binding, CommandDef, CommandRef, EditSession, Keymap, Platform, Policy, Scope, Scopes};
 
 fn b(text: &str) -> Binding {
     Binding::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))

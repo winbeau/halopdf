@@ -3,7 +3,7 @@
 
 use crate::primitives::IconSpec;
 use crate::runtime::env::Label;
-use craft_theme::Srgba;
+use halopdf_theme::Srgba;
 
 /// The label of a separator, which has none.
 const NO_LABEL: Label = Label::Empty;

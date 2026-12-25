@@ -1,10 +1,10 @@
 //! Components and command sets for the command trials.
 
-use craft_behavior::{Metrics, Sense};
-use craft_ui::contract::{CommandSet, Common, Component, Container, ContainerProps, Cx, Role};
-use craft_ui::runtime::commands::CommandScope;
-use craft_ui::style::{ComponentStyle, StyleCx};
 use egui::{Response, Vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_ui::contract::{CommandSet, Common, Component, Container, ContainerProps, Cx, Role};
+use halopdf_ui::runtime::commands::CommandScope;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
 
 /// A style with a fixed size.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
@@ -73,7 +73,7 @@ impl Component for Tap<'_> {
         FixedStyle::default()
     }
 
-    fn measure(&mut self, _: &craft_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
+    fn measure(&mut self, _: &halopdf_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
         Vec2::new(40.0, 20.0)
     }
 
@@ -83,7 +83,7 @@ impl Component for Tap<'_> {
 
     fn finish(self, cx: Cx<'_, Self>) -> Response {
         if let Some(on) = self.on {
-            on.set(craft_ui::contract::Styled::state(&cx).flags.intersects(craft_ui::style::Flags::ON));
+            on.set(halopdf_ui::contract::Styled::state(&cx).flags.intersects(halopdf_ui::style::Flags::ON));
         }
         cx.response.clone()
     }
@@ -111,7 +111,7 @@ impl Component for Silent {
         FixedStyle::default()
     }
 
-    fn measure(&mut self, _: &craft_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
+    fn measure(&mut self, _: &halopdf_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
         Vec2::new(40.0, 20.0)
     }
 

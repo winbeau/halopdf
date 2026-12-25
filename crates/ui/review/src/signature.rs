@@ -187,7 +187,7 @@ impl SignatureImage {
 pub enum SavedSignature {
     /// Strokes in pad units (0…1 on both axes of the pad's box).
     Drawn(Vec<Vec<[f32; 2]>>),
-    /// Text drawn in the signature face (craft-ui's `FontRef::signature()`).
+    /// Text drawn in the signature face (halopdf-ui's `FontRef::signature()`).
     Typed(String),
     /// A signature image.
     Image(SignatureImage),

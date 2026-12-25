@@ -4,11 +4,11 @@
 //! pins, derivation with a contrast pass, Size presets, type roles and [`resolve`]), the user's selection, and
 //! [`explain`], which reports how each colour got its value and every contrast pair measured.
 //!
-//! Pure data and functions: no egui, no I/O, no threads. `craft_ui::theme` turns tokens into egui
+//! Pure data and functions: no egui, no I/O, no threads. `halopdf_ui::theme` turns tokens into egui
 //! ones.
 //!
 //! ```
-//! use craft_theme::{Appearance, Contrast, Mode, Size, TextSize, format, resolve};
+//! use halopdf_theme::{Appearance, Contrast, Mode, Size, TextSize, format, resolve};
 //!
 //! let file = br##"{"schema": "craft-design-theme", "schema_version": 1, "id": "example",
 //!     "seeds": {"neutral": "#8b8d98", "accent": "#3e63dd",
@@ -92,7 +92,7 @@ pub use values::ColorSource;
 pub use variant::{CustomVariant, Emphasis, RadiusStep, Variant, VariantLook};
 
 #[cfg(test)]
-extern crate self as craft_theme;
+extern crate self as halopdf_theme;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

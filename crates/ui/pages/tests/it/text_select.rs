@@ -5,13 +5,13 @@ use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
-use craft_behavior::kurbo::{Point, Rect};
-use craft_pages::ui::fixtures::demo_placed;
-use craft_pages::ui::{PageTextSource, PageTexts, PlacedPage, TextSelectState, TextSelectTool, TextSelection, TextSpan};
-use craft_ui::canvas::{Canvas, ToolHost, tool_pass};
-use craft_ui::contract::ShowContainer as _;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Modifiers, Pos2, vec2};
+use halopdf_behavior::kurbo::{Point, Rect};
+use halopdf_pages::ui::fixtures::demo_placed;
+use halopdf_pages::ui::{PageTextSource, PageTexts, PlacedPage, TextSelectState, TextSelectTool, TextSelection, TextSpan};
+use halopdf_ui::canvas::{Canvas, ToolHost, tool_pass};
+use halopdf_ui::contract::ShowContainer as _;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 
 const GLYPH_WIDTH: f64 = 10.0;
 const LINE_HEIGHT: f64 = 14.0;

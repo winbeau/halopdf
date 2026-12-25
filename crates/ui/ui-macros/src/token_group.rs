@@ -6,7 +6,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, LitStr};
 
-/// Theme colours, then the shape types of craft-theme.
+/// Theme colours, then the shape types of halopdf-theme.
 const COLOUR: &str = "Rgba";
 const SHAPE: [&str; 3] = ["Radius", "Stroke", "Elevation"];
 

@@ -1,19 +1,19 @@
 //! Memoized views and the framework inputs they read outside their props (`runtime::inputs`): a change of one runs
 //! only the views that read it. Count trials, as relations: how views took part in a pass (`last_pass_memo_runs`).
 
-use craft_keymap::Overrides;
-use craft_ui::buttons::Button;
-use craft_ui::contract::{ContainerProps, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
-use craft_ui::runtime::commands::{self, CommandInput, CommandRef};
-use craft_ui::runtime::env::{Env, EnvValue, with_env};
-use craft_ui::runtime::{frame, pointer};
-use craft_ui::testing::in_audit_run;
-use craft_ui::testing::input::{key_press, text};
-use craft_ui::testing::layout::{in_region, scroll_anchor, scroll_area};
-use craft_ui::testing::{Frames, MemoRun, last_pass_memo_runs, trial};
-use craft_ui_test_kit::body::Slab;
-use craft_ui_test_kit::windows::Windows;
 use egui::{Context, Key, Modifiers, Pos2, Rect, Ui, Vec2, ViewportInfo};
+use halopdf_keymap::Overrides;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{ContainerProps, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::runtime::commands::{self, CommandInput, CommandRef};
+use halopdf_ui::runtime::env::{Env, EnvValue, with_env};
+use halopdf_ui::runtime::{frame, pointer};
+use halopdf_ui::testing::in_audit_run;
+use halopdf_ui::testing::input::{key_press, text};
+use halopdf_ui::testing::layout::{in_region, scroll_anchor, scroll_area};
+use halopdf_ui::testing::{Frames, MemoRun, last_pass_memo_runs, trial};
+use halopdf_ui_test_kit::body::Slab;
+use halopdf_ui_test_kit::windows::Windows;
 use std::cell::Cell;
 use std::sync::Arc;
 
@@ -87,7 +87,7 @@ fn holding_alt_runs_only_the_views_that_read_modifiers() {
 }
 
 fn pointer_away() -> egui::Event {
-    craft_ui::testing::pointer::moved(AWAY)
+    halopdf_ui::testing::pointer::moved(AWAY)
 }
 
 /// A view that shows where the pointer is.
@@ -110,7 +110,7 @@ fn a_pointer_reader_runs_on_pointer_motion_and_the_others_replay() {
     frames.frame(vec![pointer_away()], &mut show);
     frames.idle(SETTLE, &mut show);
     assert_eq!(runs_of(&frames.ctx, "Follow"), [MemoRun::Replayed], "a still pointer replays its reader");
-    frames.frame(vec![craft_ui::testing::pointer::moved(AWAY + Vec2::new(20.0, 0.0))], &mut show);
+    frames.frame(vec![halopdf_ui::testing::pointer::moved(AWAY + Vec2::new(20.0, 0.0))], &mut show);
     assert_eq!(runs_of(&frames.ctx, "Follow"), [MemoRun::Ran], "the pointer moved: its reader runs");
     assert_eq!(runs_of(&frames.ctx, "Plain"), [MemoRun::Replayed], "a view that does not read the pointer replays");
 }
@@ -149,7 +149,7 @@ fn a_shell_change_runs_only_its_readers() {
 struct KeyCap;
 
 fn key_cap(_: &mut KeyCap, ui: &mut Ui) {
-    let typed = Env::of(ui).view().keyboard_layout().char_at(craft_keymap::Key::Q);
+    let typed = Env::of(ui).view().keyboard_layout().char_at(halopdf_keymap::Key::Q);
     Button::new(format!("{typed:?}")).show(ui);
 }
 
@@ -308,7 +308,7 @@ fn rows(_: &mut Rows, ui: &mut Ui) {
         ROWS_RUNS.with(|runs| runs.set(runs.get() + 1));
     }
     for at in 0..ROWS {
-        craft_ui::contract::Lazy::new(at, 40.0).show(ui, |ui| {
+        halopdf_ui::contract::Lazy::new(at, 40.0).show(ui, |ui| {
             Button::new(format!("Row {at}")).show(ui);
         });
     }
@@ -361,9 +361,9 @@ fn a_replayed_view_keeps_its_scroll_areas_anchor() {
     };
     let beside = Pos2::new(view.max.x - 20.0, view.center().y);
     let mut frames = Frames::new();
-    frames.frame(vec![craft_ui::testing::pointer::moved(beside)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::pointer::moved(beside)], &mut show);
     frames.idle(SETTLE, &mut show);
-    frames.frame(vec![craft_ui::testing::pointer::wheel(-200.0)], &mut show);
+    frames.frame(vec![halopdf_ui::testing::pointer::wheel(-200.0)], &mut show);
     frames.frame(vec![pointer_away()], &mut show);
     frames.idle(SETTLE, &mut show);
     let area = area.get().expect("the scrolling body lays its content out for its scroll area");

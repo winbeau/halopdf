@@ -7,7 +7,7 @@ use crate::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
 
 /// The tools of the stories.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "railStory", story)]
 #[non_exhaustive]
 pub(crate) enum StoryTools {

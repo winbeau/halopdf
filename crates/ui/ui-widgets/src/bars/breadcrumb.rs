@@ -13,9 +13,9 @@ use crate::primitives::IconSpec;
 use crate::runtime::env::Label;
 use crate::runtime::focus::{ActivateKeys, KeyUse};
 use crate::style::{ComponentStyle, FocusLook, IconLook, Stateful, StyleCx, TypeRole};
-use craft_behavior::fit::{FitItem, FitKeep, fit_items};
-use craft_behavior::{Axis, CursorIcon, Flow, IconId, Metrics, NavShape, PartKey, PartRef, Roving, Sense, Value};
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::fit::{FitItem, FitKeep, fit_items};
+use halopdf_behavior::{Axis, CursorIcon, Flow, IconId, Metrics, NavShape, PartKey, PartRef, Roving, Sense, Value};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

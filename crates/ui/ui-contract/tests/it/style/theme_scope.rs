@@ -1,22 +1,22 @@
 //! A container's `ThemeScope`: the container, everything it shows and the layers opened from inside it resolve another
 //! theme definition, mode, contrast or density, and the root token cache resolves an unchanged definition once.
 
-use craft_theme::{Appearance, ColorToken, Contrast, Mode, ModeChoice, Rgba, Size, TextSize, ThemeDef, ThemeId, builtins, resolve};
-use craft_ui::contract::{
+use egui::{Response, Ui, Vec2};
+use halopdf_theme::{Appearance, ColorToken, Contrast, Mode, ModeChoice, Rgba, Size, TextSize, ThemeDef, ThemeId, builtins, resolve};
+use halopdf_ui::contract::{
     Bind, BindMut, Common, Component, Container, ContainerProps, Cx, Mount, NoValue, Outcome, Overlay, Props as _, Role, ShowContainer as _,
     ThemeScope,
 };
-use craft_ui::runtime::env::{Env, RootEnv};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::style::root_token_resolves;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Response, Ui, Vec2};
+use halopdf_ui::runtime::env::{Env, RootEnv};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::style::root_token_resolves;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::sync::Arc;
 
 /// A container that records the mode its own `Cx` resolves in.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Themed<'a> {
     #[common]
@@ -55,7 +55,7 @@ impl Component for Themed<'_> {
 impl Container for Themed<'_> {}
 
 /// A floating layer with a bound open state.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Sheet<'a> {
     #[common]

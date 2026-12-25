@@ -2,7 +2,7 @@
 //! drawing or editing gesture reports (N5.03). Coordinates are page units (points, y down), as
 //! the canvas tool host gives them.
 
-use craft_behavior::geometry::turn_to_45;
+use halopdf_behavior::geometry::turn_to_45;
 use kurbo::{Point, Rect, Vec2};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
@@ -557,7 +557,7 @@ pub enum AnnotationEdit {
         strokes: Vec<usize>,
     },
     /// The selection changed; the tool has applied it to [`AnnotateTool::selected`](crate::ui::AnnotateTool).
-    Selection(craft_behavior::SelectionChange<AnnotationId>),
+    Selection(halopdf_behavior::SelectionChange<AnnotationId>),
     /// A double-click on a note or text box: the app opens its text for editing.
     Open(AnnotationId),
     /// A click or drag placement of a new annotation.

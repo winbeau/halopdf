@@ -2,17 +2,17 @@
 //! flag, the lead's source and the first sort order.
 
 use super::kit::{Count, Dismissed, ROW_H, Row};
-use craft_behavior::{ItemLayout, ItemSource, NavShape, ScrollPos, Selection};
-use craft_ui::contract::{
+use egui::{Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{ItemLayout, ItemSource, NavShape, ScrollPos, Selection};
+use halopdf_ui::contract::{
     Collection, CollectionEvent, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, Focus as _, LeadSource, Props as _,
     Role, SelectMode, ShowCollection as _,
 };
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, input, trial};
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, input, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 
 const ORIGIN: Pos2 = Pos2::new(10.0, 10.0);
@@ -59,7 +59,7 @@ impl Seen {
 
 fn press(frames: &mut Frames, key: Key, show: &mut impl FnMut(&mut Ui)) {
     frames.frame(vec![input::key_press(key, Modifiers::NONE)], &mut *show);
-    frames.frame(vec![craft_ui::testing::focus::key_release(key, Modifiers::NONE)], &mut *show);
+    frames.frame(vec![halopdf_ui::testing::focus::key_release(key, Modifiers::NONE)], &mut *show);
 }
 
 fn focus(frames: &mut Frames, seen: &Seen, show: &mut impl FnMut(&mut Ui)) {
@@ -129,7 +129,7 @@ impl ItemLayout for Ragged {
 }
 
 /// A collection over `Ragged`, handing the digits it receives to the trial.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(collection)]
 struct Probe<'a> {
     #[common]
@@ -143,7 +143,7 @@ struct Probe<'a> {
 
 impl<'a> Probe<'a> {
     fn new(items: CollectionProps, layout: Ragged, digits: &'a RefCell<Vec<u8>>) -> Self {
-        Probe { common: Common::new(), props: ContainerProps::new().sizing(craft_ui::contract::Sizing::Fill), items, layout, digits }
+        Probe { common: Common::new(), props: ContainerProps::new().sizing(halopdf_ui::contract::Sizing::Fill), items, layout, digits }
     }
 }
 
@@ -210,8 +210,8 @@ fn end_skips_the_items_of_a_closed_group() {
 
 #[trial]
 fn unused_moves_reach_the_regions_collection_in_either_declaration_order() {
-    use craft_ui::contract::{Show as _, ShowContainer as _};
-    use craft_ui_test_kit::{
+    use halopdf_ui::contract::{Show as _, ShowContainer as _};
+    use halopdf_ui_test_kit::{
         body::Slab,
         contract::{Probe as Button, Seen as ButtonSeen},
     };
@@ -253,7 +253,7 @@ fn unused_moves_reach_the_regions_collection_in_either_declaration_order() {
     }
 }
 
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct MoveControl<'a> {
     #[common]
     common: Common,
@@ -268,14 +268,14 @@ impl Component for MoveControl<'_> {
     fn style(_: &StyleCx<'_>, _: MoveControlStyleKey) -> PlainStyle {
         PlainStyle::default()
     }
-    fn keys(&self) -> craft_ui::runtime::focus::KeyUse {
-        craft_ui::runtime::focus::KeyUse::of(craft_behavior::Input::Pointer).with_moves()
+    fn keys(&self) -> halopdf_ui::runtime::focus::KeyUse {
+        halopdf_ui::runtime::focus::KeyUse::of(halopdf_behavior::Input::Pointer).with_moves()
     }
-    fn measure(&mut self, _: &craft_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
+    fn measure(&mut self, _: &halopdf_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
         TILE
     }
-    fn sense(&self) -> craft_behavior::Sense {
-        craft_behavior::Sense::CLICK | craft_behavior::Sense::FOCUS
+    fn sense(&self) -> halopdf_behavior::Sense {
+        halopdf_behavior::Sense::CLICK | halopdf_behavior::Sense::FOCUS
     }
     fn update(&mut self, cx: &mut Cx<'_, Self>) {
         while cx.intents().take_move().is_some() {
@@ -289,8 +289,8 @@ impl Component for MoveControl<'_> {
 
 #[trial]
 fn a_focused_control_keeps_the_moves_it_uses_before_the_fallback() {
-    use craft_ui::contract::{Show as _, ShowContainer as _};
-    use craft_ui_test_kit::body::Slab;
+    use halopdf_ui::contract::{Show as _, ShowContainer as _};
+    use halopdf_ui_test_kit::body::Slab;
     let (seen, layout) = (Seen::default(), Ragged { rows: vec![3, 2], hidden_from: 5 });
     let source = Count(5);
     let taken = Cell::new(0);

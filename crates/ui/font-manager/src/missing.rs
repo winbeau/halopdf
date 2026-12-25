@@ -1,8 +1,8 @@
 //! Whether the font a document names is installed, for the note under the picker, and its words.
 
-use craft_font_catalog::{Catalog, Match};
+use halopdf_font_catalog::{Catalog, Match};
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words, English by default.
     #[non_exhaustive]
     pub struct MissingFontsWords {

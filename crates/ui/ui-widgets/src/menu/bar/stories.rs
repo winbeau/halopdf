@@ -7,9 +7,9 @@ use crate::display::Divider;
 use crate::menu::{EditMenu, GroupItem, HelpEntry, Menu, MenuItem, PanelMenu, PanelRow};
 use crate::runtime::commands::EditCommands;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::IconId;
-use craft_theme::ControlSize;
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_theme::ControlSize;
 use std::sync::LazyLock;
 
 fn file(ui: &mut Ui) {

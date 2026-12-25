@@ -12,10 +12,10 @@ use crate::pickers::Select;
 use crate::runtime::commands::EditCommands;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 use crate::text::NumberField;
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, IconId};
-use craft_theme::variant::Tone;
 use egui::{Key, Modifiers, Pos2, Rect, Ui};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, IconId};
+use halopdf_theme::variant::Tone;
 
 /// A width that holds the first items of `items` and not the rest.
 const NARROW: f32 = 80.0;

@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! The screen tests of craft-text's interface, folded into the lib's test target.
+//! The screen tests of halopdf-text's interface, folded into the lib's test target.
 
 pub(crate) mod editor;
 #[cfg(feature = "find")]

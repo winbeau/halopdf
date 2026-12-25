@@ -6,8 +6,8 @@ use crate::layout::{BodyLayout, place_in_flow, run_body};
 use crate::runtime::layout_memory;
 use crate::runtime::memory::sub;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{Metrics, Sense};
 use egui::{Id, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{Metrics, Sense};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

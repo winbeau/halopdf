@@ -1,12 +1,12 @@
 //! A run laid out in room equal to its own width.
 
-use craft_behavior::Sense;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, Props as _, Role, Show as _};
-use craft_ui::primitives::{TextRun, Wrap};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Response, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, Props as _, Role, Show as _};
+use halopdf_ui::primitives::{TextRun, Wrap};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 

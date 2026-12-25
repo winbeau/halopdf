@@ -1,20 +1,20 @@
 //! `RootEnv::dialog_tab`: which stops Tab visits inside a dialog's trap.
 
 use super::{control, focus, focused, id, tap};
-use craft_behavior::{DocKey, Input, NavShape, Roving};
-use craft_host::target::{Os, ShellInfo};
-use craft_ui::runtime::env::RootEnv;
-use craft_ui::runtime::focus::{FocusPolicy, FocusTarget, KeyUse, TabReach, request};
-use craft_ui::testing::focus::{Group, Stop, pop_scope, push_scope, register_doc, register_group, register_stop, widget};
-use craft_ui::testing::{Frames, install_spec, trial};
 use egui::{Key, Modifiers, Ui};
+use halopdf_behavior::{DocKey, Input, NavShape, Roving};
+use halopdf_host::target::{Os, ShellInfo};
+use halopdf_ui::runtime::env::RootEnv;
+use halopdf_ui::runtime::focus::{FocusPolicy, FocusTarget, KeyUse, TabReach, request};
+use halopdf_ui::testing::focus::{Group, Stop, pop_scope, push_scope, register_doc, register_group, register_stop, widget};
+use halopdf_ui::testing::{Frames, install_spec, trial};
 
 /// Frames on `os` whose root env sets `dialog_tab`.
 fn frames_on(os: Os, dialog_tab: TabReach) -> Frames {
     let mut frames = Frames::uninstalled();
     let mut spec = install_spec();
     spec.shell_info = ShellInfo::default().os(os);
-    craft_ui::install(&frames.ctx, spec).expect("the runtime installs once");
+    halopdf_ui::install(&frames.ctx, spec).expect("the runtime installs once");
     let mut root = RootEnv::default();
     root.dialog_tab = dialog_tab;
     frames.root(root);

@@ -4,13 +4,13 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_behavior::Preview;
-use craft_theme::Srgba;
-use craft_ui::choice::{SwatchArrangement, SwatchTable};
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers, Pos2, Rect, vec2};
+use halopdf_behavior::Preview;
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::{SwatchArrangement, SwatchTable};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// Fifteen cells: the hexagon of side 3 (19 cells) cut short, rows of 3, 4, 5 and a short last row of 3 where the full
 /// row has 4.

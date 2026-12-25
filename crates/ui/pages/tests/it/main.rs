@@ -1,4 +1,4 @@
-//! The screen tests of craft-pages, folded into the lib's test target.
+//! The screen tests of halopdf-pages, folded into the lib's test target.
 
 pub(crate) mod access;
 pub(crate) mod range;

@@ -1,7 +1,7 @@
 //! The groups of the Print dialog that fold, and what a closed one says about its settings.
 
-use craft_ui::runtime::env::Label;
 use halopdf_engine::print::{Content, Orientation, SizeMode, Subset, spool::Duplex};
+use halopdf_ui::runtime::env::Label;
 
 use super::draft::{Handling, PrintDraft};
 

@@ -19,9 +19,9 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::windows::WindowHost;
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
-use craft_behavior::{EditEvent, Mixed};
-use craft_theme::variant::Tone;
 use egui::{Ui, Vec2, vec2};
+use halopdf_behavior::{EditEvent, Mixed};
+use halopdf_theme::variant::Tone;
 use std::cell::RefCell;
 use std::sync::Arc;
 

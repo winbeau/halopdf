@@ -2,12 +2,12 @@
 //! run (the content shows unbounded there), and that call leaves the replay decision of the pass to the real call and
 //! reuses the measure of the last counting call.
 
-use craft_ui::contract::{MemoProps, MemoView, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::layout::BodyLayout;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, MemoRun, last_frame_memo_runs, last_pass_memo_runs, trial};
-use craft_ui_test_kit::contract::{Panel, Probe, Seen};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_ui::contract::{MemoProps, MemoView, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::layout::BodyLayout;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, MemoRun, last_frame_memo_runs, last_pass_memo_runs, trial};
+use halopdf_ui_test_kit::contract::{Panel, Probe, Seen};
 use std::cell::{Cell, RefCell};
 
 /// A view that shows one probe `width` wide.

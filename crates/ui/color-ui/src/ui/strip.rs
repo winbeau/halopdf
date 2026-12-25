@@ -2,18 +2,18 @@
 
 use super::channels::{QUANTIZE_CELLS, channel_range, channel_step, quantized, settled, snapped};
 use crate::AreaMode;
-use craft_behavior::nav::{LARGE_STEPS, StepResult, ValueAxes, ValueSteps, step_until_changed, step_value};
-use craft_behavior::{Axis, Insets, Metrics, NavMove, PartKey, Sense, ValueDrag};
-use craft_theme::ModelValues;
-use craft_ui::contract::{
+use egui::{CornerRadius, Mesh, Pos2, Rect, Vec2, pos2};
+use halopdf_behavior::nav::{LARGE_STEPS, StepResult, ValueAxes, ValueSteps, step_until_changed, step_value};
+use halopdf_behavior::{Axis, Insets, Metrics, NavMove, PartKey, Sense, ValueDrag};
+use halopdf_theme::ModelValues;
+use halopdf_ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, DisabledLook, Edit as _, EditResponse, Focus as _, Input, MeasureCx, Numeric, PaintUi, PartsCx,
     Props as _, Role,
 };
-use craft_ui::primitives::{PaintShape, StrokeWidth};
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
-use craft_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx};
-use egui::{CornerRadius, Mesh, Pos2, Rect, Vec2, pos2};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
+use halopdf_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -56,7 +56,7 @@ pub struct ColorStripStyle {
 ///   and set-value requests.
 ///
 /// The colours are as wide as `size.icon.lg`, with a pointer triangle's room on each side.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(content_painter)]
 pub struct ColorStrip<'a> {
     #[common]
@@ -87,7 +87,7 @@ impl<'a> ColorStrip<'a> {
 
     /// The value after the key `mv` held with `mods`, from `values`; a quantising strip steps again until the colour
     /// is a different one or the component can go no further.
-    fn stepped(&self, values: &ModelValues, mv: NavMove, mods: craft_behavior::MoveMods) -> ModelValues {
+    fn stepped(&self, values: &ModelValues, mv: NavMove, mods: halopdf_behavior::MoveMods) -> ModelValues {
         let model = self.mode.model();
         let channel = self.mode.strip();
         let range = channel_range(model, channel);
@@ -110,7 +110,7 @@ impl<'a> ColorStrip<'a> {
     }
 
     /// The colour of the strip at `value` of its component.
-    fn color_at(&self, base: &ModelValues, value: f32) -> craft_theme::Srgba {
+    fn color_at(&self, base: &ModelValues, value: f32) -> halopdf_theme::Srgba {
         let model = self.mode.model();
         let mut values = *base;
         values.values[self.mode.strip()] = value;

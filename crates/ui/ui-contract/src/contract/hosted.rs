@@ -2,8 +2,8 @@
 //! leaves of different types: measured under the slot's key, then shown once at the rect the host placed it in.
 
 use super::{Component, MeasureCx, PaintUi, Show};
-use craft_behavior::Proposal;
 use egui::{Rect, Vec2};
+use halopdf_behavior::Proposal;
 
 /// The key a hosted leaf is measured and shown under: the slot's name and its index among the host's slots.
 pub type HostedKey = (&'static str, usize);

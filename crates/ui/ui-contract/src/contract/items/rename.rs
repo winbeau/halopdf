@@ -4,7 +4,7 @@ use super::request;
 use super::{ItemsHooks, Renaming};
 use crate::contract::collection::{CollectionEvent, CollectionProps, LeadSource, Rename};
 use crate::contract::{Collection, Cx};
-use craft_behavior::{EditEvent, Mixed};
+use halopdf_behavior::{EditEvent, Mixed};
 
 impl<C: Collection> ItemsHooks<'_, '_, C> {
     /// Opens the rename field of the item at `at`, with the draft the collection gives for it, else the item's text.

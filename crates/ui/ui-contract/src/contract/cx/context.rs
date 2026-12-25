@@ -12,9 +12,9 @@ use crate::runtime::focus::{self};
 use crate::runtime::keys::Intents;
 use crate::runtime::memory::{MemoryStage, StageAccess, sealed};
 use crate::style::{Ink, StateSet};
-use craft_behavior::{Cursor, CursorPriority, EditEvent, Flow, PartKey, PartRef, PressCancel, PressState, Sense};
-use craft_keymap::Chord;
 use egui::{Context, Id, Rect, Response};
+use halopdf_behavior::{Cursor, CursorPriority, EditEvent, Flow, PartKey, PartRef, PressCancel, PressState, Sense};
+use halopdf_keymap::Chord;
 use std::any::Any;
 use std::cell::RefCell;
 use std::fmt::Debug;
@@ -28,14 +28,14 @@ pub struct Activation {
     /// By `Intent::Activate` (Enter, Space or an AccessKit click) rather than a primary click.
     pub by_key: bool,
     /// The modifiers held at the activation: with the click for a pointer activation, in the pass for a key or AccessKit one.
-    pub mods: craft_keymap::Mods,
+    pub mods: halopdf_keymap::Mods,
 }
 
 /// The text part's result of a pass as the core holds it: `Cx::text` reads the typed outcome, the response reads
 /// the rest without the value type.
 pub(crate) trait TextResult {
     /// The modifiers of the Enter that submitted the part this pass; none when it did not submit.
-    fn submit_mods(&self) -> craft_keymap::Mods;
+    fn submit_mods(&self) -> halopdf_keymap::Mods;
     /// Whether Tab (`Some(true)`) or Shift+Tab (`Some(false)`) moved focus off the part this pass.
     fn left_by_tab(&self) -> Option<bool>;
     /// Whether a `TabKey::Reports` part kept focus on Tab (`Some(true)`) or Shift+Tab (`Some(false)`) this pass.
@@ -47,14 +47,14 @@ pub(crate) trait TextResult {
 
 pub(crate) struct RecordedText<V> {
     pub(crate) outcome: crate::primitives::TextOutcome<V>,
-    pub(crate) submit_mods: craft_keymap::Mods,
+    pub(crate) submit_mods: halopdf_keymap::Mods,
     pub(crate) left_by_tab: Option<bool>,
     pub(crate) tab: Option<bool>,
     pub(crate) caret: Option<usize>,
 }
 
 impl<V: 'static> TextResult for RecordedText<V> {
-    fn submit_mods(&self) -> craft_keymap::Mods {
+    fn submit_mods(&self) -> halopdf_keymap::Mods {
         self.submit_mods
     }
 
@@ -185,7 +185,7 @@ pub struct CxCore<'a> {
     /// The text part's result of this pass, from step 8b.
     pub(crate) texts: Option<(PartKey, Box<dyn TextResult>)>,
     /// The selection parts step 7 declared, which `PaintUi::selectable_text` shows.
-    pub(crate) selections: Vec<craft_behavior::PartRef>,
+    pub(crate) selections: Vec<halopdf_behavior::PartRef>,
     /// Not enabled, with `DisabledLook::Faded`: the component and its faces paint their enabled look, which step 13
     /// fades.
     pub(crate) faded: bool,
@@ -206,7 +206,7 @@ pub struct CxCore<'a> {
     /// The editor part as step 8b set it up.
     pub(crate) editor: Option<crate::contract::editor::EditorInfo>,
     /// The editor part's inputs of this pass, until `editor_input` takes them.
-    pub(crate) editor_inputs: Vec<craft_behavior::EditorInput>,
+    pub(crate) editor_inputs: Vec<halopdf_behavior::EditorInput>,
     /// The text part's draft is not a value of its codec.
     pub(crate) text_invalid: bool,
     /// The text part's `TextOptions::unparsed` while its draft does not parse: the refusal the pass reports when the
@@ -234,7 +234,7 @@ impl<C: Component> Cx<'_, C> {
     /// Lays document `text` out `text.wrap` wide: the call `ContentPainterCx::layout` and `MeasureCx::layout_doc`
     /// make, so `update` finds a character at a point in the galley that `paint` draws.
     pub fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> crate::primitives::TextLayout {
-        text.layout(&self.core.ctx, &Env::of_root(&self.core.ctx).tokens, craft_i18n::Direction::Ltr)
+        text.layout(&self.core.ctx, &Env::of_root(&self.core.ctx).tokens, halopdf_i18n::Direction::Ltr)
     }
 
     /// Asks the platform to open `url`, in a new tab where the platform has tabs and `new_tab` is set.
@@ -359,8 +359,8 @@ impl StageAccess for CxCore<'_> {
 /// What component code reads and calls. It derefs to [`CxCore`] for reading only.
 ///
 /// ```compile_fail,E0594
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::{Component, Cx};
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::{Component, Cx};
 /// fn update<C: Component>(cx: &mut Cx<'_, C>) {
 ///     cx.rect = egui::Rect::NOTHING;
 /// }
@@ -413,13 +413,13 @@ impl<C: Component> StageAccess for Cx<'_, C> {
 #[derive(Clone)]
 pub(crate) struct Under {
     pub enabled: bool,
-    pub size: craft_theme::ControlSize,
+    pub size: halopdf_theme::ControlSize,
     pub inside: Option<std::sync::Arc<crate::contract::InsideLabel>>,
 }
 
 impl Under {
     /// The composite's `enabled` and `size`, with no inside label.
-    pub(crate) fn new(enabled: bool, size: craft_theme::ControlSize) -> Self {
+    pub(crate) fn new(enabled: bool, size: halopdf_theme::ControlSize) -> Self {
         Under { enabled, size, inside: None }
     }
 }

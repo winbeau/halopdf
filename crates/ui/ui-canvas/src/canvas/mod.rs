@@ -23,8 +23,8 @@ mod tool;
 mod tool_host;
 
 pub use crate::canvas_data::{Guide, GuideColor, GuideDrag, GuideKey, GuideLine, NavigatorOptions, ProxyColor};
-pub use craft_behavior::{FRAME_STEP_MAX, frame_step};
 pub use crop::{CropApply, CropOutside, CropOverlay, CropScope, CropShield, paint_outside};
+pub use halopdf_behavior::{FRAME_STEP_MAX, frame_step};
 pub(crate) use march::{MARCH_SECONDS, MARCH_TICK, march_shift};
 pub use readout::{ShowReadouts, readout};
 pub use space::{CanvasSpace, RulerText, canvas_space, pixel_aligned, with_canvas_space};
@@ -98,13 +98,13 @@ use crate::runtime::lock_keys;
 use crate::runtime::measure;
 use crate::runtime::motion::{Animate as _, spec};
 use crate::style::{ComponentStyle, Stateful, StyleColor, StyleCx, SurfaceKind, SurfaceLook};
-use craft_behavior::geometry::crop::normalized_angle;
-use craft_behavior::kurbo::{Point, Rect as DocRect, Size};
-use craft_behavior::{
+use egui::{Context, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::geometry::crop::normalized_angle;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Size};
+use halopdf_behavior::{
     CanvasTransform, CanvasView, CursorIcon, CursorPriority, EditEvent, EditorInput, HitLevel, HitPriority, HitShape, Input, Intent, Metrics, Mixed,
     PartKey, PointerButton, PressPhase, PressState, Sense, Wheel, WheelNotch, WheelSource, WheelUnit,
 };
-use egui::{Context, Pos2, Rect, Response, Vec2};
 use navigate::MiddleAutoscroll;
 use std::sync::Arc;
 use zoom_motion::{Steer, ViewMotion};
@@ -655,7 +655,7 @@ impl<'a> Canvas<'a> {
                 // The window's blur reaches the pass as its event (`PassPointer::focus_lost`) before egui's focus flag
                 // follows it, and a pointer gone from the window as its event: either ends the run in that pass.
                 let left = crate::runtime::pointer::with_pass_pointer(&ctx, |pointer| {
-                    pointer.focus_lost || pointer.events.iter().any(|event| matches!(event, craft_behavior::PointerEvent::Gone))
+                    pointer.focus_lost || pointer.events.iter().any(|event| matches!(event, halopdf_behavior::PointerEvent::Gone))
                 });
                 let feel = self.navigation.middle_autoscroll;
                 // The reader's run lives while the canvas holds the focus: a modal over it or another control taking
@@ -749,7 +749,7 @@ impl<'a> Canvas<'a> {
     }
 
     /// The snap of this pass: the app's with the tolerance of the view on screen and the OS the pass runs on.
-    fn snapped(&self, os: craft_keymap::Platform) -> Option<Snap> {
+    fn snapped(&self, os: halopdf_keymap::Platform) -> Option<Snap> {
         let view = self.settled.map(|settled| settled.shown).or(self.given)?;
         self.snap.clone().map(|snap| snap.at(&view, os))
     }
@@ -915,7 +915,7 @@ impl ToolPass {
     /// so only the real run asks.
     pub fn hide_pointer(&self, ui: &egui::Ui) {
         if ui.ctx().pointer_hover_pos().is_some_and(|at| self.rect.contains(at)) {
-            let hidden = craft_behavior::Cursor::Painted(craft_behavior::PaintedCursor::Hidden);
+            let hidden = halopdf_behavior::Cursor::Painted(halopdf_behavior::PaintedCursor::Hidden);
             crate::runtime::cursor::request(ui.ctx(), hidden, CursorPriority::Hidden);
         }
     }
@@ -968,8 +968,8 @@ impl Component for Canvas<'_> {
     }
 
     /// The rulers' strips lie outside the view the body is clipped to.
-    fn padding(&self, _rect: Rect, style: &CanvasStyle) -> craft_behavior::Insets {
-        if self.strips_shown { craft_behavior::Insets::new(style.rulers.x, 0.0, style.rulers.y, 0.0) } else { style.metrics().padding }
+    fn padding(&self, _rect: Rect, style: &CanvasStyle) -> halopdf_behavior::Insets {
+        if self.strips_shown { halopdf_behavior::Insets::new(style.rulers.x, 0.0, style.rulers.y, 0.0) } else { style.metrics().padding }
     }
 
     /// Reserves the slot the picture paints into, under every canvas control of the body (`CanvasSpace::paint_picture`),

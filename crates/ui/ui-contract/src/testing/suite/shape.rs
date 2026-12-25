@@ -43,7 +43,7 @@ fn painted_areas(fixture: &Fixture, outset: f32) -> Vec<Rect> {
 /// rect it allocated grown by the type's declared outset (or the rect of a layer it opened) and registers finite
 /// part shapes. A shadow is no paint bound.
 fn small_rooms_paint_inside_the_shown_rect(subject: &Subject) -> Result<(), String> {
-    let tokens = crate::testing::style::tokens(craft_theme::Mode::Light, craft_theme::Contrast::Standard);
+    let tokens = crate::testing::style::tokens(halopdf_theme::Mode::Light, halopdf_theme::Contrast::Standard);
     let outset = (subject.probe.paint_outset)(&tokens);
     for story in &subject.stories {
         let settled = subject.base(story).fixture.shown().size();

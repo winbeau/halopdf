@@ -6,7 +6,7 @@
 //! Adopt it in three steps:
 //!
 //! 1. Build the `Keymap` from the catalog and keep the built-in sets (`Builtins`), as
-//!    `craft_keymap` describes.
+//!    `halopdf_keymap` describes.
 //! 2. While the dialog is open, keep a [`DialogState`] and call [`ShortcutsDialog::show`] every
 //!    pass. An app that hosts the dialog in its own preferences shows it from a [`DialogTab`] of
 //!    its own pattern.
@@ -14,7 +14,7 @@
 //!    [`DialogState::is_open`] turns false.
 //!
 //! ```rust,ignore
-//! use craft_menu::shortcuts::{DialogState, Options, Outcome, ShortcutsDialog};
+//! use halopdf_menu::shortcuts::{DialogState, Options, Outcome, ShortcutsDialog};
 //!
 //! // "Keyboard Shortcuts…" opens it; "Edit Shortcut…" also calls `state.select(&command)`.
 //! self.shortcuts = Some(DialogState::new());
@@ -46,7 +46,7 @@
 //! | `Ok` in [`Layout::CommandLists`] | Close: there is no Cancel, each edit is applied at once and reported as `Changed`, so closing keeps them. |
 //! | `Cancel` | Nothing to save: the keymap and the sets are as they were at open. When Cancel undid edits, `Changed` follows. |
 //! | `Changed` | Updates its menus, or saves at once if it saves live. It comes after each edit and after a Cancel that undid edits. When a pass also has another outcome, `Changed` comes on the next pass; `is_open()` stays true until it has. |
-//! | `Import { formats }` | Opens a file of one of the formats, then calls [`ShortcutsDialog::import_json`] (craft-keymap JSON, [`JSON_FORMAT`]). |
+//! | `Import { formats }` | Opens a file of one of the formats, then calls [`ShortcutsDialog::import_json`] (halopdf-keymap JSON, [`JSON_FORMAT`]). |
 //! | `Export { name, json }`, `ExportAs { format, name, keymap }` | Writes the set where the user chooses (a download on the web). |
 //! | `Summary { name, html, text }` | Shows, saves or prints the summary. |
 //!
@@ -73,14 +73,14 @@
 
 use std::cell::RefCell;
 
-use craft_behavior::edit_history::Step;
-use craft_keymap::{Binding, Builtins, CommandDef, Keymap, ProfileError, Profiles, Trigger};
-use craft_ui::contract::{Animate as _, Bind, NoValue, Pattern, SaveKey, ShowContainer as _};
-use craft_ui::dialog::{Dialog, DialogOutput};
-use craft_ui::runtime::commands::Commands as _;
-use craft_ui::runtime::overlay::CloseReason;
-use craft_ui::sections::{DialogRole, FooterButton};
 use egui::{Response, Ui};
+use halopdf_behavior::edit_history::Step;
+use halopdf_keymap::{Binding, Builtins, CommandDef, Keymap, ProfileError, Profiles, Trigger};
+use halopdf_ui::contract::{Animate as _, Bind, NoValue, Pattern, SaveKey, ShowContainer as _};
+use halopdf_ui::dialog::{Dialog, DialogOutput};
+use halopdf_ui::runtime::commands::Commands as _;
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::sections::{DialogRole, FooterButton};
 
 /// A plain word of the dialog as an owned string.
 macro_rules! word {
@@ -133,12 +133,12 @@ pub enum Outcome {
         /// Ids of the formats the user may pick from.
         formats: Vec<&'static str>,
     },
-    /// A set as craft-keymap JSON, for the app to write.
+    /// A set as halopdf-keymap JSON, for the app to write.
     #[non_exhaustive]
     Export {
         /// The set's name.
         name: String,
-        /// The set as craft-keymap JSON.
+        /// The set as halopdf-keymap JSON.
         json: String,
     },
     /// A set in one of [`Options::export_formats`], for the app to write.
@@ -261,7 +261,7 @@ pub struct Options {
     pub conflicts: ConflictMode,
     /// true: Keep Both is offered.
     pub allow_keep: bool,
-    /// false: a recorded chord waits [`DOUBLE_PRESS`](craft_keymap::DOUBLE_PRESS) for a second press.
+    /// false: a recorded chord waits [`DOUBLE_PRESS`](halopdf_keymap::DOUBLE_PRESS) for a second press.
     pub double_press: bool,
     /// false: Backspace or Delete without modifiers removes the binding being recorded over.
     pub backspace_clears: bool,
@@ -283,7 +283,7 @@ pub struct Options {
     pub fixed: Vec<FixedRow>,
     /// Formats the app can read, besides the built-in ones.
     pub import_formats: Vec<Format>,
-    /// Formats the app can write, besides craft-keymap JSON.
+    /// Formats the app can write, besides halopdf-keymap JSON.
     pub export_formats: Vec<Format>,
     /// true: Summarize is offered.
     pub summary: bool,
@@ -329,7 +329,7 @@ impl Options {
     }
 }
 
-/// The format id of craft-keymap's own JSON in [`Outcome::Import`].
+/// The format id of halopdf-keymap's own JSON in [`Outcome::Import`].
 pub const JSON_FORMAT: &str = "craft-keymap";
 
 /// What [`ShortcutsDialog::show`] reports for a pass.
@@ -342,7 +342,7 @@ pub struct ShortcutsOutput {
     pub outcome: Option<Outcome>,
 }
 
-impl craft_ui::contract::Outcome for ShortcutsOutput {
+impl halopdf_ui::contract::Outcome for ShortcutsOutput {
     type Value = NoValue;
 
     fn response(&self) -> &Response {
@@ -398,7 +398,7 @@ impl<'a> ShortcutsDialog<'a> {
         self.with_env(&say, |env| frame(ui, env, state))
     }
 
-    /// Reads a craft-keymap JSON set the app loaded after [`Outcome::Import`]. With sets it becomes
+    /// Reads a halopdf-keymap JSON set the app loaded after [`Outcome::Import`]. With sets it becomes
     /// a new set, which is loaded; without, its overrides replace the keymap's as one undo step.
     /// Returns the set's name.
     pub fn import_json(self, ui: &Ui, state: &mut DialogState, text: &str) -> Result<String, ProfileError> {

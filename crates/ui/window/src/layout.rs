@@ -112,7 +112,7 @@ pub(crate) fn read_layout(kind: DesktopKind, var: &dyn Fn(&str) -> Option<String
 /// without a restart.
 ///
 /// - GNOME: the live value is `org.gnome.desktop.wm.preferences` `button-layout`, which
-///   `craft_platform::appearance::Watcher::button_layout` follows on the settings portal. Pass it
+///   `halopdf_desktop::appearance::Watcher::button_layout` follows on the settings portal. Pass it
 ///   to [`LayoutWatch::set_gnome`] when the watcher wakes; until it answers, the layout read at
 ///   startup stays.
 /// - KDE: KWin's `kwinrc`; other desktops: GTK's `settings.ini`. Neither announces changes, so
@@ -124,7 +124,7 @@ pub(crate) fn read_layout(kind: DesktopKind, var: &dyn Fn(&str) -> Option<String
 ///
 /// ```ignore
 /// let mut layouts = LayoutWatch::new(&decision);
-/// // Each frame, with the app's one `craft_platform::appearance::Watcher`:
+/// // Each frame, with the app's one `halopdf_desktop::appearance::Watcher`:
 /// let mut changed = layouts.set_gnome(watcher.button_layout().as_deref());
 /// if window_gained_focus {
 ///     changed |= layouts.on_focus();
@@ -167,7 +167,7 @@ impl LayoutWatch {
         &self.current
     }
 
-    /// Take GNOME's `button-layout` from `craft_platform::appearance::Watcher::button_layout`.
+    /// Take GNOME's `button-layout` from `halopdf_desktop::appearance::Watcher::button_layout`.
     /// Only GNOME follows it; `None` keeps the startup layout. Returns whether the layout changed.
     pub fn set_gnome(&mut self, value: Option<&str>) -> bool {
         if self.gnome.as_deref() == value {

@@ -233,8 +233,8 @@ impl DragWarp {
 mod tests {
     use super::*;
     use crate::press::{PointerButton, PressStart};
-    use craft_keymap::Mods;
     use emath::{Vec2, pos2};
+    use halopdf_keymap::Mods;
 
     fn drag(from: Pos2, to: Pos2, mods: Mods) -> PressState {
         let start = PressStart::new(from, PointerButton::Primary, 0.0, 1);

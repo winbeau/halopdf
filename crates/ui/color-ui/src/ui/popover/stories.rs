@@ -2,13 +2,13 @@
 
 use super::ColorPopover;
 use crate::ui::PickedColor;
-use craft_theme::Srgba;
-use craft_ui::buttons::Button;
-use craft_ui::contract::ShowContainer as _;
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_theme::Srgba;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::ShowContainer as _;
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 fn picked() -> PickedColor {
     PickedColor { color: Srgba::rgb(0.2, 0.5, 0.8), model: None }

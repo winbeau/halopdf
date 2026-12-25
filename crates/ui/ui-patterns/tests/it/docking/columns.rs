@@ -1,13 +1,13 @@
 //! Dock columns: room sharing between groups, and a dock side's total width shared between its columns.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Action, Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace, node_at};
-use craft_ui::contract::{Bind, BodyCx, PlainData, Role, Show as _, SizeLimits, Tracked};
-use craft_ui::display::Text;
-use craft_ui::docking::{DockConfig, DockGrid, DockHeights, DockPanels, DockSizes, GroupSize, IconicMode, PanelSpec, PanelSpecs, group_heights};
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Action, Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace, node_at};
+use halopdf_ui::contract::{Bind, BodyCx, PlainData, Role, Show as _, SizeLimits, Tracked};
+use halopdf_ui::display::Text;
+use halopdf_ui::docking::{DockConfig, DockGrid, DockHeights, DockPanels, DockSizes, GroupSize, IconicMode, PanelSpec, PanelSpecs, group_heights};
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -197,7 +197,7 @@ fn a_docked_stepped_column_takes_the_docks_height_and_its_double_arrow_switches_
     let gaps: Rc<RefCell<Option<(f32, f32)>>> = Rc::default();
     let (held, seen, specs, gaps_seen) = (Rc::clone(&workspace), Rc::clone(&placed), Tracked::new(Tools), Rc::clone(&gaps));
     let mut fixture = Fixture::new(move |ui| {
-        let tight = craft_ui::runtime::env::Env::of(ui).tokens.space.gap.tight;
+        let tight = halopdf_ui::runtime::env::Env::of(ui).tokens.space.gap.tight;
         *gaps_seen.borrow_mut() = Some((DockSizes::of_scope(ui).gap, tight));
         let mut workspace = held.borrow().clone();
         let out = DockArea::new("Stepped dock", Bind::bound(&mut workspace), &specs, &mut Tools, DockConfig::default()).show(ui);
@@ -227,7 +227,7 @@ fn a_docked_stepped_column_takes_the_docks_height_and_its_double_arrow_switches_
         let arrow = fixture
             .by_role(Role::BUTTON)
             .into_iter()
-            .find(|button| craft_ui::testing::access::name(tree, button.node) == Some(name))
+            .find(|button| halopdf_ui::testing::access::name(tree, button.node) == Some(name))
             .expect("the column bar shows its double arrow, named for the steps it switches to");
         fixture.click(&arrow).settle();
         assert_eq!(steps(&workspace.borrow()), Some(expected), "the double arrow switches the steps");
@@ -395,7 +395,7 @@ fn rail_icons_stay_beside_the_expanded_column_and_the_open_panels_icon_collapses
         fixture
             .by_role(Role::BUTTON)
             .into_iter()
-            .find(|button| craft_ui::testing::access::name(tree, button.node) == Some(name))
+            .find(|button| halopdf_ui::testing::access::name(tree, button.node) == Some(name))
             .unwrap_or_else(|| panic!("the rail shows the {name} icon"))
     };
     let iconic = || end_columns(workspace.borrow().layout())[0].iconic;
@@ -431,10 +431,10 @@ impl DockPanels<u32> for RailWithMenu {
     fn body(&mut self, _: &u32, _: &mut Ui, _: &mut BodyCx<'_>) {}
 
     fn rail_footer(&mut self, _: &u32, ui: &mut Ui, _: &mut BodyCx<'_>) {
-        use craft_ui::buttons::IconButton;
-        use craft_ui::contract::{PopupKind, Props as _, ShowContainer as _, Trigger};
-        use craft_ui::menu::{Menu, MenuItem};
-        let opener = IconButton::new(craft_behavior::IconId::new("settings")).label("Rail menu").popup(PopupKind::Menu).show(ui);
+        use halopdf_ui::buttons::IconButton;
+        use halopdf_ui::contract::{PopupKind, Props as _, ShowContainer as _, Trigger};
+        use halopdf_ui::menu::{Menu, MenuItem};
+        let opener = IconButton::new(halopdf_behavior::IconId::new("settings")).label("Rail menu").popup(PopupKind::Menu).show(ui);
         Menu::new("Rail options").opened_by(&opener.response, Trigger::Press).show(ui, |ui, _| {
             MenuItem::new("Rail option").show(ui);
         });
@@ -454,14 +454,14 @@ fn a_menu_opens_from_the_rail_footer() {
     });
     fixture.room(Vec2::new(900.0, 500.0)).settle();
     let opener = fixture.by_label("Rail menu").expect("the rail menu button");
-    fixture.access(craft_ui::testing::focus::AccessActionKind::Click, &opener).settle();
+    fixture.access(halopdf_ui::testing::focus::AccessActionKind::Click, &opener).settle();
     assert!(fixture.by_label("Rail option").is_some(), "the footer button opens its menu through accessibility");
     fixture.key(egui::Key::Escape, egui::Modifiers::NONE).settle();
     assert!(fixture.by_label("Rail option").is_none(), "Escape closes the menu");
     fixture.click(&opener).settle();
     assert!(fixture.by_label("Rail option").is_some(), "a pointer press still opens it");
     fixture.key(egui::Key::Escape, egui::Modifiers::NONE).settle();
-    fixture.access(craft_ui::testing::focus::AccessActionKind::Focus, &opener).settle();
+    fixture.access(halopdf_ui::testing::focus::AccessActionKind::Focus, &opener).settle();
     fixture.key(egui::Key::Enter, egui::Modifiers::NONE).settle();
     assert!(fixture.by_label("Rail option").is_some(), "Enter opens the focused menu");
     fixture.key(egui::Key::Escape, egui::Modifiers::NONE).settle();

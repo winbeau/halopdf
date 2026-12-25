@@ -5,8 +5,8 @@ use super::AboutWords;
 use super::credits::{Contributor, ModelCredit};
 use crate::contract::ColumnSort;
 use crate::table::sort_rows;
-use craft_behavior::ColumnKey;
-use craft_i18n::{CalendarDate, DateFormat, DateStyle, DateTime, Format};
+use halopdf_behavior::ColumnKey;
+use halopdf_i18n::{CalendarDate, DateFormat, DateStyle, DateTime, Format};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 

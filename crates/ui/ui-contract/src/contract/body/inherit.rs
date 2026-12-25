@@ -6,8 +6,8 @@ use crate::contract::{Container, ContainerProps, Cx, DragBand, Mount, Scroll};
 use crate::runtime::commands::{self, CommandSet as _, WindowCommand};
 use crate::runtime::env::{AppValues, ArenaId, Scoped, ScrollOwner};
 use crate::style::{ComponentStyle as _, SurfaceKind};
-use craft_i18n::Direction;
 use egui::{Context, Id, Vec2};
+use halopdf_i18n::Direction;
 
 /// What a container's body env needs from the pass that built it.
 pub(super) struct BodyScope {

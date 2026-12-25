@@ -1,10 +1,10 @@
 //! The set row: Cancel with sets, a delete prompt that outlives its set, export and import.
 
-use craft_keymap::{Overrides, Profiles};
-use craft_menu::shortcuts::Outcome;
-use craft_ui::contract::Role;
-use craft_ui::testing::trial;
 use egui::{Key, Modifiers};
+use halopdf_keymap::{Overrides, Profiles};
+use halopdf_menu::shortcuts::Outcome;
+use halopdf_ui::contract::Role;
+use halopdf_ui::testing::trial;
 
 use super::fixture::{Rig, builtins, keymap, options};
 
@@ -87,7 +87,7 @@ fn set_export_import_round_trip() {
     let edited = rig.shared.borrow().km.overrides().clone();
     let profiles = rig.shared.borrow().sets.as_ref().map(|(p, _)| p.clone());
 
-    let mut fresh = Rig::new(keymap(craft_keymap::Platform::Mac), options(), profiles);
+    let mut fresh = Rig::new(keymap(halopdf_keymap::Platform::Mac), options(), profiles);
     assert_eq!(fresh.import_json(&json), Ok("Name 2".into()));
     assert_eq!(fresh.active_set().as_deref(), Some("Name 2"));
     assert_eq!(fresh.shared.borrow().km.overrides(), &edited);

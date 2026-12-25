@@ -8,6 +8,6 @@ pub mod places;
 
 #[cfg(test)]
 fn main() {
-    craft_ui::registry!();
-    craft_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &craft_ui::testing::Registry::of(&[register]));
+    halopdf_ui::registry!();
+    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &halopdf_ui::testing::Registry::of(&[register]));
 }

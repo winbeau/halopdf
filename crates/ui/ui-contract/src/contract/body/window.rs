@@ -14,10 +14,10 @@ use crate::runtime::memory::sub;
 use crate::runtime::windows::{self, ResizeEdge, WindowAction, WindowHit};
 use crate::runtime::{keys, pointer};
 use crate::style::{ComponentStyle as _, UiTokens};
-use craft_behavior::{CursorIcon, GesturePhase, HitLevel, HitPriority, PartKey, PointerEvent, PressPhase};
-use craft_host::target::{Caps, WindowChrome, WindowState};
-use craft_keymap::{Chord, Key, Mods};
 use egui::{Context, Id, Pos2, Rect, Vec2, ViewportId};
+use halopdf_behavior::{CursorIcon, GesturePhase, HitLevel, HitPriority, PartKey, PointerEvent, PressPhase};
+use halopdf_host::target::{Caps, WindowChrome, WindowState};
+use halopdf_keymap::{Chord, Key, Mods};
 
 pub(crate) const MOVE_BAND: PartKey = PartKey::new("move_band");
 
@@ -302,7 +302,7 @@ impl Pinned {
     const NONE: Pinned = Pinned { x: [false; 2], y: [false; 2] };
 
     fn of(overlay: &crate::contract::Overlay, ctx: &Context, id: Id, rtl: bool) -> Pinned {
-        use craft_behavior::overlay::{Align, Side};
+        use halopdf_behavior::overlay::{Align, Side};
         let crate::contract::overlay::Place::Anchored { side, align, .. } = &overlay.place else { return Pinned::NONE };
         if overlay.movable {
             return Pinned::NONE;
@@ -783,7 +783,7 @@ impl BodyHooks<'_> {
             let moved = os.or(moves_window.then(|| pass::current_viewport(&ctx)));
             let os_bar = moved.is_some_and(|viewport| windows::shell_of(&ctx, viewport).window.chrome == WindowChrome::Inset);
             let hand = pcx.env.get::<crate::contract::MoveBandCursor>() == crate::contract::MoveBandCursor::Hand;
-            let mut part = pcx.part(MOVE_BAND, band).sense(craft_behavior::Sense::DRAG).pointer_only(reason);
+            let mut part = pcx.part(MOVE_BAND, band).sense(halopdf_behavior::Sense::DRAG).pointer_only(reason);
             if !os_bar && hand {
                 part = part.cursor(CursorIcon::Grab).drag_cursor(CursorIcon::Grabbing);
             }
@@ -826,7 +826,7 @@ impl BodyHooks<'_> {
             let level = if at_corner { HitLevel::Handle } else { HitLevel::Edge };
             let part = pcx
                 .part(GRIP.at(index as u64), Rect::from_min_max(Pos2::new(x0, y0), Pos2::new(x1, y1)))
-                .sense(craft_behavior::Sense::DRAG)
+                .sense(halopdf_behavior::Sense::DRAG)
                 .priority(HitPriority::new(level, 0))
                 .cursor(cursor)
                 .pointer_only(reason)

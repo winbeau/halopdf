@@ -1,10 +1,10 @@
 //! The sensing core over probe roots: the press lifecycle, arenas, press targets, parts and the shape record.
 
-use craft_behavior::{CanvasTransform, HitLevel, PartKey, PointerButton, PressPhase, Sense};
-use craft_ui::testing::pointer::{self, drag};
-use craft_ui::testing::sensing::{ProbeMember, ProbePart, ProbeRoot, RootReport, SenseReport, egui_click_target, show};
-use craft_ui::testing::{Frames, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{CanvasTransform, HitLevel, PartKey, PointerButton, PressPhase, Sense};
+use halopdf_ui::testing::pointer::{self, drag};
+use halopdf_ui::testing::sensing::{ProbeMember, ProbePart, ProbeRoot, RootReport, SenseReport, egui_click_target, show};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -45,9 +45,9 @@ fn quick_presses_count_clicks_with_their_own_modifiers() {
     let at = Pos2::new(100.0, 100.0);
     let mut counts = Vec::new();
     let mut show = |ui: &mut Ui| {
-        craft_ui::runtime::pointer::with_pass_pointer(ui.ctx(), |pass| {
+        halopdf_ui::runtime::pointer::with_pass_pointer(ui.ctx(), |pass| {
             for event in &pass.events {
-                if let craft_behavior::PointerEvent::Pressed { clicks, .. } = event {
+                if let halopdf_behavior::PointerEvent::Pressed { clicks, .. } = event {
                     counts.push(*clicks);
                 }
             }
@@ -87,13 +87,13 @@ fn active_part_survives_a_drag_outside_its_shape() {
     frames.idle(2, &mut show_frame);
     let point = area.center();
     frames.frame(vec![pointer::moved(point)], &mut show_frame);
-    assert_eq!(craft_ui::runtime::pointer::active_part(&frames.ctx, ProbeRoot::id("active-part")), Some(BACKGROUND.into()));
+    assert_eq!(halopdf_ui::runtime::pointer::active_part(&frames.ctx, ProbeRoot::id("active-part")), Some(BACKGROUND.into()));
     frames.frame(vec![pointer::press(point)], &mut show_frame);
     frames.frame(vec![pointer::moved(point + Vec2::new(150.0, 0.0))], &mut show_frame);
-    assert_eq!(craft_ui::runtime::pointer::active_part(&frames.ctx, ProbeRoot::id("active-part")), Some(BACKGROUND.into()));
+    assert_eq!(halopdf_ui::runtime::pointer::active_part(&frames.ctx, ProbeRoot::id("active-part")), Some(BACKGROUND.into()));
     frames.frame(vec![pointer::release(point + Vec2::new(150.0, 0.0))], &mut show_frame);
     frames.idle(1, &mut show_frame);
-    assert_eq!(craft_ui::runtime::pointer::active_part(&frames.ctx, ProbeRoot::id("active-part")), None);
+    assert_eq!(halopdf_ui::runtime::pointer::active_part(&frames.ctx, ProbeRoot::id("active-part")), None);
 }
 
 fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
@@ -385,11 +385,11 @@ fn a_held_press_reads_down_once_through_a_discard_pass_and_later_frames() {
 /// has no share, its focused component has no intent and it carries no injected step.
 #[trial]
 fn a_rerun_pass_delivers_none_of_the_frames_input_again() {
-    use craft_behavior::{Input, WheelTaker};
-    use craft_ui::runtime::focus::{FocusTarget, KeyUse};
-    use craft_ui::testing::focus::{Stop, intents_of, named_id, register_stop, widget};
-    use craft_ui::testing::input::key_press;
-    use craft_ui::testing::wheel::{register, take};
+    use halopdf_behavior::{Input, WheelTaker};
+    use halopdf_ui::runtime::focus::{FocusTarget, KeyUse};
+    use halopdf_ui::testing::focus::{Stop, intents_of, named_id, register_stop, widget};
+    use halopdf_ui::testing::input::key_press;
+    use halopdf_ui::testing::wheel::{register, take};
 
     #[derive(Default)]
     struct Pass {
@@ -412,23 +412,23 @@ fn a_rerun_pass_delivers_none_of_the_frames_input_again() {
             moves += 1;
         }
         sink.borrow_mut().push(Pass {
-            stirred: craft_ui::runtime::pointer::with_pass_pointer(&ctx, |pass| pass.stirred),
+            stirred: halopdf_ui::runtime::pointer::with_pass_pointer(&ctx, |pass| pass.stirred),
             wheel: take(&ctx, field).is_some(),
             moves,
-            injected: craft_ui::runtime::windows::WindowHost::of(&ctx).injected_pass(),
+            injected: halopdf_ui::runtime::windows::WindowHost::of(&ctx).injected_pass(),
         });
     };
     let mut frames = Frames::new();
     frames.idle(2, &mut show);
-    craft_ui::runtime::focus::request(&frames.ctx, FocusTarget::Id(field));
+    halopdf_ui::runtime::focus::request(&frames.ctx, FocusTarget::Id(field));
     frames.idle(2, &mut show);
-    craft_ui::runtime::windows::WindowHost::of(&frames.ctx).inject_text(egui::ViewportId::ROOT, "x");
+    halopdf_ui::runtime::windows::WindowHost::of(&frames.ctx).inject_text(egui::ViewportId::ROOT, "x");
     log.borrow_mut().clear();
     let mut first = true;
     let events = vec![pointer::moved(Pos2::new(20.0, 20.0)), pointer::wheel(-30.0), key_press(egui::Key::ArrowRight, egui::Modifiers::NONE)];
     let passes = frames.frame(events, |ui| {
         if std::mem::take(&mut first) {
-            craft_ui::runtime::frame::discard_pass(ui.ctx(), "test");
+            halopdf_ui::runtime::frame::discard_pass(ui.ctx(), "test");
         }
         show(ui);
     });

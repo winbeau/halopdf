@@ -5,7 +5,7 @@ use super::key::{EnvKey, StyleKey};
 use super::look::ComponentStyle;
 use super::replacements::Frozen;
 use crate::runtime::pass_state;
-use craft_theme::{ControlSize, Variant};
+use halopdf_theme::{ControlSize, Variant};
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::collections::HashSet;

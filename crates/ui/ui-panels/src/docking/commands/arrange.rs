@@ -1,12 +1,12 @@
 //! The Window › Arrange commands and how they place the document windows.
 
-use craft_behavior::dock::{Arrangement, DocumentWindows, arrange_rects};
-use craft_behavior::placement::cascade_rects;
 use egui::{Rect, Vec2};
+use halopdf_behavior::dock::{Arrangement, DocumentWindows, arrange_rects};
+use halopdf_behavior::placement::cascade_rects;
 use std::hash::Hash;
 
 /// The Window › Arrange commands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "arrange")]
 #[non_exhaustive]
 pub enum ArrangeCommands {

@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use super::FileChooser;
-use craft_browse::places::{FakeDirectories, FolderCache, StandardFolder};
-use craft_host::{ManualJobs, PickRequest, Wake};
-use craft_ui::dialog::stories::hosted_with;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_browse::places::{FakeDirectories, FolderCache, StandardFolder};
+use halopdf_host::{ManualJobs, PickRequest, Wake};
+use halopdf_ui::dialog::stories::hosted_with;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 /// The folders the chooser stories browse: a home with documents, pictures, a hidden folder and an empty folder.
 fn story_tree() -> FakeDirectories {

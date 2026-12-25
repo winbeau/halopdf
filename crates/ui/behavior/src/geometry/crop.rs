@@ -4,8 +4,8 @@
 use super::marquee::Constraint;
 use super::quad::BoxPart;
 use crate::canvas::CanvasView;
-use craft_keymap::Mods;
 use emath::vec2;
+use halopdf_keymap::Mods;
 use kurbo::{Point, Rect, Size, Vec2};
 use serde::{Deserialize, Serialize};
 

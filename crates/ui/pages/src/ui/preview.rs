@@ -6,26 +6,26 @@
 pub(crate) mod stories;
 
 use super::view::PageSource;
-use craft_behavior::{Input, Metrics, PartKey, Proposal, Sense};
-use craft_ui::contract::{
+use egui::{CornerRadius, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{Input, Metrics, PartKey, Proposal, Sense};
+use halopdf_ui::contract::{
     Bind, CommandSet, Common, Component, Cx, DisabledLook, MeasureCx, NoValue, Outcome, PaintUi, PartsCx, Props as _, Role, RowAlign, Show as _,
     ShowContainer,
 };
-use craft_ui::dialog::Dialog;
-use craft_ui::layout_components::Row;
-use craft_ui::patterns::form_dialogs::{PagerStep, PanePager};
-use craft_ui::primitives::textures::{
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::patterns::form_dialogs::{PagerStep, PanePager};
+use halopdf_ui::primitives::textures::{
     MAX_TEXTURE, Priority, TextureState, TextureStoreOptions, TextureWords, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails,
 };
-use craft_ui::primitives::{PaintShape, TextRun};
-use craft_ui::runtime::commands::Commands as _;
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::style::{ComponentStyle, DataColor, StyleColor, StyleCx, TypeRole};
-use egui::{CornerRadius, Rect, Response, Ui, Vec2};
+use halopdf_ui::primitives::{PaintShape, TextRun};
+use halopdf_ui::runtime::commands::Commands as _;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::style::{ComponentStyle, DataColor, StyleColor, StyleCx, TypeRole};
 use std::cell::Cell;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The preview's words (PdfCraft's strings).
     pub struct PagePreviewWords {
         close: "pagePreview.close" = "Close";
@@ -86,7 +86,7 @@ impl Outcome for PagePreviewOutput {
 ///   back where it was when the preview closes.
 /// - Keys ([`PagePreviewCommands`], wherever the focus is in the preview): Left and Page Up previous, Right and Page
 ///   Down next (the arrows reversed in a right-to-left interface), Escape closes.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct PagePreview<'a> {
     source: &'a dyn PageSource,
     pages: &'a [usize],
@@ -198,7 +198,7 @@ impl Outcome for PagePictureOutput {
 }
 
 /// The page picture of the preview.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(content_painter)]
 struct PagePicture<'a> {
     #[common]

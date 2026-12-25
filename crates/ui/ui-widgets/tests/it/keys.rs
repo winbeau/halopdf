@@ -1,13 +1,13 @@
 //! Which key roles take Delete: a command scope gets Delete from a focused button, while a deletable list and a text
 //! field keep it, and a collection that leaves its arrows to its owner lets the owner's arrow command run.
 
-use craft_ui::contract::{Bind, CommandSet, Commands as _, Show as _, ShowContainer as _};
-use craft_ui::popover::Popover;
-use craft_ui::runtime::commands::CommandScope;
-use craft_ui::runtime::focus::Initial;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
 use egui::{Key, Modifiers};
+use halopdf_ui::contract::{Bind, CommandSet, Commands as _, Show as _, ShowContainer as _};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::commands::CommandScope;
+use halopdf_ui::runtime::focus::Initial;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

@@ -4,13 +4,13 @@ use super::app_values::AppValues;
 use super::values::{AltCodePages, Scale, WheelSpeed};
 use crate::runtime::egui::memory::Service;
 use crate::runtime::focus::TabReach;
-use craft_behavior::MotionMode;
-use craft_i18n::CalendarDate;
-use craft_i18n::Direction;
-use craft_theme::{
+use egui::Context;
+use halopdf_behavior::MotionMode;
+use halopdf_i18n::CalendarDate;
+use halopdf_i18n::Direction;
+use halopdf_theme::{
     AppSizes, Appearance, Contrast, ContrastChoice, Mode, ModeChoice, MotionChoice, Size, SystemAppearance, TextSize, ThemeDef, ThemeId,
 };
-use egui::Context;
 use std::sync::Arc;
 
 /// The app's root values each frame.

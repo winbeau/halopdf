@@ -11,25 +11,25 @@ pub(crate) mod stories;
 
 use std::sync::Arc;
 
-use craft_behavior::{Codec, EditEvent, IconId, Mixed, NotAValue, PartKey, Sense, Value};
-use craft_behavior::{HitLevel, HitPriority, NavMove, Preview};
-use craft_font_catalog::Catalog;
-use craft_host::Section;
-use craft_theme::variant::Tone;
-use craft_ui::buttons::{ControlPlace, IconButton};
-use craft_ui::contract::{
+use egui::{Rect, Response, Vec2};
+use halopdf_behavior::{Codec, EditEvent, IconId, Mixed, NotAValue, PartKey, Sense, Value};
+use halopdf_behavior::{HitLevel, HitPriority, NavMove, Preview};
+use halopdf_font_catalog::Catalog;
+use halopdf_host::Section;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{ControlPlace, IconButton};
+use halopdf_ui::contract::{
     Access, Bind, Common, Component, Cx, Edit as _, EditResponse, Focus as _, Input, MeasureCx, Outcome, OverlayUi, Overlays as _, PaintUi, PartsCx,
     Pointer as _, Props as _, Remember as _, Role, Styled as _, WordSetCx as _,
 };
-use craft_ui::controls::disclosure::{DisclosureGlyph, DropdownArrow};
-use craft_ui::fonts::FontRef;
-use craft_ui::list::{ListRow, ThumbSize};
-use craft_ui::primitives::{IconSpec, TextKey, TextOptions, TextRun};
-use craft_ui::runtime::env::{EnvView, Label};
-use craft_ui::runtime::memory::StageAccess;
-use craft_ui::style::{ComponentStyle, Metrics, Stateful, States, StyleColor, StyleCx, SurfaceLook};
-use craft_ui::text::{Adornment, FieldStyle, place, reserve};
-use egui::{Rect, Response, Vec2};
+use halopdf_ui::controls::disclosure::{DisclosureGlyph, DropdownArrow};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::list::{ListRow, ThumbSize};
+use halopdf_ui::primitives::{IconSpec, TextKey, TextOptions, TextRun};
+use halopdf_ui::runtime::env::{EnvView, Label};
+use halopdf_ui::runtime::memory::StageAccess;
+use halopdf_ui::style::{ComponentStyle, Metrics, Stateful, States, StyleColor, StyleCx, SurfaceLook};
+use halopdf_ui::text::{Adornment, FieldStyle, place, reserve};
 use serde::{Deserialize, Serialize};
 
 use crate::missing::{DocumentFont, FontStatus, MissingFontsWords, document_fonts};
@@ -39,7 +39,7 @@ use rank::{Info, shown_name};
 /// How often the open list looks whether the scan of the installed fonts has ended.
 const SCAN_POLL_SECONDS: f64 = 0.1;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The picker's words, English by default.
     #[non_exhaustive]
     pub struct FontPickerWords {
@@ -304,14 +304,14 @@ pub fn family_rows(
     current: &str,
     language: &str,
 ) -> Vec<FamilyRow> {
-    let (folder, collator) = (craft_i18n::Folder::new(language), craft_i18n::Collator::new(language));
+    let (folder, collator) = (halopdf_i18n::Folder::new(language), halopdf_i18n::Collator::new(language));
     let listing = rank::Listing { query, settings, filters, current, language, served: &[] };
     rank::list(catalog, infos, &listing, &rank::Language { folder: &folder, collator: &collator }, true).0
 }
 
 /// The family data of `catalog` for the component `cx`: kept across passes while the catalog and its generation are unchanged.
 pub(super) fn infos_of(ctx: &egui::Context, id: egui::Id, catalog: &Catalog) -> Arc<FamilyInfos> {
-    craft_ui::runtime::derived::derived(ctx, id, &(catalog.id(), catalog.generation()), || FamilyInfos::of(catalog))
+    halopdf_ui::runtime::derived::derived(ctx, id, &(catalog.id(), catalog.generation()), || FamilyInfos::of(catalog))
 }
 
 /// How a [`FontPicker`] lays out its list.
@@ -425,7 +425,7 @@ impl Outcome for FontPickerOutput {
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
         self.edit.story_facts()
     }
 }
@@ -579,7 +579,7 @@ enum Stop {
 /// or next family in list order and pick it. The list is the field's own popup: filter toggles above, the class
 /// column at the reading start and the families beside it. Host groups (`host`) list above the families: a face or
 /// action row is reported as `host_picked` and writes no family, and a notice row is disabled text.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(overlay)]
 pub struct FontPicker<'a> {
     #[common]
@@ -769,7 +769,7 @@ impl FontPickerStyle {
 impl Component for FontPicker<'_> {
     const ROLE: Role = Role::COMBO_BOX;
     const INPUT: Input = Input::Text;
-    const KEYS: craft_ui::runtime::focus::KeyUse = craft_ui::runtime::focus::KeyUse::of(Input::Text).with_moves();
+    const KEYS: halopdf_ui::runtime::focus::KeyUse = halopdf_ui::runtime::focus::KeyUse::of(Input::Text).with_moves();
     type Style = FontPickerStyle;
     type Output = FontPickerOutput;
 
@@ -789,7 +789,7 @@ impl Component for FontPicker<'_> {
             sample(ThumbSize::Large, thumb.lg),
         ];
         let warning = Stateful::new(warn).off(States::new(warn, warn, warn, off));
-        let name_column = cx.text_width(craft_theme::TypeRole::Body, NAME_SAMPLE);
+        let name_column = cx.text_width(halopdf_theme::TypeRole::Body, NAME_SAMPLE);
         FontPickerStyle { surface: cx.field(), metrics: field.metrics(), field, warning, samples, name_column }
     }
 
@@ -840,7 +840,7 @@ impl Component for FontPicker<'_> {
         if !self.catalog.is_ready() {
             // The first scan runs on a background thread; the field asks again until it ends.
             self.catalog.scan_in_background();
-            craft_ui::runtime::frame::request_repaint_after(cx.ui.ctx(), SCAN_POLL_SECONDS);
+            halopdf_ui::runtime::frame::request_repaint_after(cx.ui.ctx(), SCAN_POLL_SECONDS);
             let loading = Loading(cx.words::<FontPickerWords>().loading.clone());
             cx.text(text_key(), placed.text, &loading, &family, &options);
             return;
@@ -849,7 +849,7 @@ impl Component for FontPicker<'_> {
         cx.text(text_key(), placed.text, &codec, &family, &options);
     }
 
-    fn bind(&mut self) -> Option<craft_ui::contract::BindMut<'_, String>> {
+    fn bind(&mut self) -> Option<halopdf_ui::contract::BindMut<'_, String>> {
         Some(self.family.reborrow())
     }
 

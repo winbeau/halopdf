@@ -1,10 +1,10 @@
 //! `PresetBrowser::drop_zone`: a preset dragged from the browser and released over the zone reports `DropAt`.
 
-use craft_ui::contract::{Bind, DropZone};
-use craft_ui::patterns::presets::{PresetBrowser, PresetEvent, PresetFns, PresetRow, PresetSource, PresetState, PresetView};
-use craft_ui::runtime::drag;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Id, Key, Modifiers, Pos2, Rect, Sense, UiBuilder, pos2, vec2};
+use halopdf_ui::contract::{Bind, DropZone};
+use halopdf_ui::patterns::presets::{PresetBrowser, PresetEvent, PresetFns, PresetRow, PresetSource, PresetState, PresetView};
+use halopdf_ui::runtime::drag;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -81,7 +81,7 @@ fn footer_rig(presets: u32, room_height: Option<f32>) -> (Rect, Option<Rect>) {
         ui.scope_builder(UiBuilder::new().max_rect(ROOM), |ui| {
             let mut browser = PresetBrowser::new("Patterns", Bind::bound(&mut state), &rows)
                 .view_lock(PresetView::List)
-                .footer(craft_ui::patterns::presets::PresetFooterOptions::new().new_group(true));
+                .footer(halopdf_ui::patterns::presets::PresetFooterOptions::new().new_group(true));
             if let Some(height) = room_height {
                 browser = browser.room_height(height);
             }
@@ -136,7 +136,7 @@ fn delete_and_backspace_on_a_selected_preset_report_delete() {
 }
 
 /// What a host's view of the browser reads: its rows and its state, which the host's revision stands for.
-#[derive(craft_ui::contract::MemoProps)]
+#[derive(halopdf_ui::contract::MemoProps)]
 struct Host<'a> {
     revision: u64,
     #[memo_props(covered_by = "revision", reason = "the rows are fixed in this trial")]
@@ -156,8 +156,8 @@ fn host(props: &mut Host<'_>, ui: &mut egui::Ui) {
 /// pointer move in the window ran it.
 #[trial]
 fn a_pointer_move_beside_the_browser_replays_it() {
-    use craft_ui::contract::MemoView;
-    use craft_ui::testing::{MemoRun, last_frame_memo_runs, pointer};
+    use halopdf_ui::contract::MemoView;
+    use halopdf_ui::testing::{MemoRun, last_frame_memo_runs, pointer};
     for view in [PresetView::List, PresetView::Grid] {
         let rows = PresetSource::new(
             (),

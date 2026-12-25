@@ -130,7 +130,7 @@ pub enum EditPolicy {
     OnCommit,
 }
 
-/// What a check says about a value. `M` is the message type: craft-ui exports the alias with its own `Message`.
+/// What a check says about a value. `M` is the message type: halopdf-ui exports the alias with its own `Message`.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Validity<T, M> {

@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use craft_keymap::{Binding, Keymap, Scope};
+use halopdf_keymap::{Binding, Keymap, Scope};
 
 use super::rows::{AreaId, group};
 use super::words::Say;

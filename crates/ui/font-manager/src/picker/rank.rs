@@ -4,10 +4,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft_font_catalog::{Catalog, FaceInfo, LocalizedName, Outlines, is_private_family};
-use craft_i18n::matcher::{Matcher, Rank};
-use craft_i18n::{Collator, Folder};
-use craft_ui::fonts::FaceBytes;
+use halopdf_font_catalog::{Catalog, FaceInfo, LocalizedName, Outlines, is_private_family};
+use halopdf_i18n::matcher::{Matcher, Rank};
+use halopdf_i18n::{Collator, Folder};
+use halopdf_ui::fonts::FaceBytes;
 use skrifa::GlyphId;
 use skrifa::MetadataProvider as _;
 use skrifa::raw::{FontRef, TableProvider};

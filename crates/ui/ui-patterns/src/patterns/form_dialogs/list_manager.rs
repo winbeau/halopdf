@@ -14,9 +14,9 @@ use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
 use crate::style::{SurfaceKind, TypeRole};
 use crate::text::TextField;
-use craft_behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
-use craft_i18n::Folder;
 use egui::{Response, Ui};
+use halopdf_behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
+use halopdf_i18n::Folder;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -27,7 +27,7 @@ type UnderList<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The standard words of the list manager; the app's own actions bring their labels.
     pub struct ListManagerWords {
         run: "listManager.run" = "Run";

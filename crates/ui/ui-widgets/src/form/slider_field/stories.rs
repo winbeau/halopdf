@@ -5,8 +5,8 @@ use crate::contract::{Props as _, Show as _, Validity};
 use crate::runtime::env::{Message, UnitKind};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
 use crate::value_drag::SliderScale;
-use craft_behavior::Mixed;
 use egui::Ui;
+use halopdf_behavior::Mixed;
 
 const PERCENT: std::ops::RangeInclusive<f64> = 0.0..=100.0;
 const CAP: f64 = 80.0;

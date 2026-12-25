@@ -9,9 +9,9 @@ use crate::docking::{DockConfig, DockGrid, DockPanels, GroupAt, IconicMode, Pane
 use crate::menu::PanelRow;
 use crate::runtime::env::Label;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::dock::{Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace};
-use craft_behavior::{Axis, IconId, Proposal};
 use egui::{Pos2, Rect, Ui};
+use halopdf_behavior::dock::{Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace};
+use halopdf_behavior::{Axis, IconId, Proposal};
 use std::sync::{Arc, LazyLock};
 
 const LAYERS: usize = 0;

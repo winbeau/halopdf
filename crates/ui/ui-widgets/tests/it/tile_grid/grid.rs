@@ -2,12 +2,12 @@
 //! a bound zoom that keeps the tile under the pointer in place; a drag whose tiles leave; insert gaps by display
 //! position.
 
-use craft_behavior::keyed;
-use craft_ui::contract::{Bind, CollectionEvent, ReorderRule, ShowCollection as _};
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::{Fixture, pointer};
-use craft_ui::tile_grid::{Around, ArrangeSpacing, GridEvent, GridZoom, Tile, TileGrid, TileGroup, TileZoom, Tiling, ZoomStep, arrange};
 use egui::{Key, Modifiers, Pos2, Rect, Vec2};
+use halopdf_behavior::keyed;
+use halopdf_ui::contract::{Bind, CollectionEvent, ReorderRule, ShowCollection as _};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::{Fixture, pointer};
+use halopdf_ui::tile_grid::{Around, ArrangeSpacing, GridEvent, GridZoom, Tile, TileGrid, TileGroup, TileZoom, Tiling, ZoomStep, arrange};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -23,7 +23,7 @@ fn spacing() -> ArrangeSpacing {
     ArrangeSpacing::new(GAP, INSET, HEADER)
 }
 
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn a_justified_row_but_the_last_fills_the_width_exactly() {
     let aspects = [1.5; 9];
     let around = Around::new(6.0, 2.0, 3.0, 20.0);
@@ -40,7 +40,7 @@ fn a_justified_row_but_the_last_fills_the_width_exactly() {
     assert!((last.height - ROW - around.height()).abs() < EPS, "the last row keeps the row height");
 }
 
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn a_leading_group_header_sits_at_the_top_edge_and_ungrouped_tiles_keep_the_inset() {
     let aspects = [1.0; 4];
     let groups = [TileGroup::new(0usize, 0, 4, "Folder")];
@@ -82,7 +82,7 @@ impl Shown {
 
 /// A Ctrl/Cmd+wheel zoom and a Cmd/Ctrl+= step reflow the grid into another column count, and the tile under the
 /// pointer keeps its top through both.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn a_wheel_zoom_keeps_the_tile_under_the_pointer_in_place() {
     let zoom = Rc::new(Cell::new(TileZoom::Ladder.default_value()));
     let shown = Shown::shared();
@@ -139,7 +139,7 @@ fn a_wheel_zoom_keeps_the_tile_under_the_pointer_in_place() {
 
 /// A drag whose tiles leave the grid's source while it is held ends with no reorder; the same drag with its tiles
 /// still there reorders.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn a_drag_whose_tiles_leave_ends_without_a_reorder() {
     let keys = Rc::new(RefCell::new((0..6_usize).collect::<Vec<_>>()));
     let reorders = Rc::new(Cell::new(0_usize));
@@ -171,7 +171,7 @@ fn a_drag_whose_tiles_leave_ends_without_a_reorder() {
 
 /// With rows scrolled out of view, an insert gap is named by and reports the display position of the tile it
 /// precedes, sits on that tile's start edge, and no gap shows for a position out of view or past the tiles in view.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn insert_gaps_keep_document_positions_when_rows_are_virtualised() {
     let shown = Shown::shared();
     let held = shown.clone();
@@ -226,7 +226,7 @@ fn insert_gaps_keep_document_positions_when_rows_are_virtualised() {
 }
 
 /// An insert gap at rest is drawn muted: its circle's stroke differs from the one the pointer's gap takes.
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn an_insert_gap_at_rest_is_muted() {
     let mut fixture = Fixture::new(move |ui| {
         let keys: Vec<usize> = (0..4).collect();

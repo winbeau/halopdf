@@ -11,12 +11,12 @@ use super::tokens::UiTokens;
 use crate::fonts::stack_facts;
 use crate::runtime::env::{AppValues, MotionPolicy, Scale, StyleValue};
 use crate::runtime::motion::{MotionSpec, Presence};
-use craft_behavior::ControlMetrics;
-use craft_host::target::Os;
-use craft_i18n::Direction;
-use craft_theme::Stroke as StrokeStep;
-use craft_theme::{BySize, Contrast, ControlSize, Flags, RadiusStep, Rgba, Stateful, States, Variant, VariantLook, variant::Tone};
 use egui::{Color32, Context, CornerRadius, Id};
+use halopdf_behavior::ControlMetrics;
+use halopdf_host::target::Os;
+use halopdf_i18n::Direction;
+use halopdf_theme::Stroke as StrokeStep;
+use halopdf_theme::{BySize, Contrast, ControlSize, Flags, RadiusStep, Rgba, Stateful, States, Variant, VariantLook, variant::Tone};
 use std::hash::Hash;
 
 /// How the icon-only buttons of a scope show their glyph, set by the container that holds them
@@ -121,8 +121,8 @@ impl<'a> StyleCx<'a> {
     }
 
     /// The component set of the scope, for a component that maps it to one of its named variants.
-    pub fn set(&self) -> craft_theme::ComponentSet {
-        self.env::<craft_theme::ComponentSet>()
+    pub fn set(&self) -> halopdf_theme::ComponentSet {
+        self.env::<halopdf_theme::ComponentSet>()
     }
 
     /// A style context for the scope the pipeline or an app colour hook runs in.
@@ -250,18 +250,18 @@ impl<'a> StyleCx<'a> {
     pub fn ink_on(&self, fill: DataColor) -> StyleColor {
         let fill = Rgba::from(fill.0);
         let text = &self.tokens.color.text;
-        let start = if craft_theme::contrast_ratio(text.on_strong, fill) > craft_theme::contrast_ratio(text.normal, fill) {
+        let start = if halopdf_theme::contrast_ratio(text.on_strong, fill) > halopdf_theme::contrast_ratio(text.normal, fill) {
             text.on_strong
         } else {
             text.normal
         };
-        self.color(craft_theme::ensure_contrast(start, fill, craft_theme::text_contrast_min(self.contrast())))
+        self.color(halopdf_theme::ensure_contrast(start, fill, halopdf_theme::text_contrast_min(self.contrast())))
     }
 
     /// The ink of a glyph or label in the data colour `color` on the surface `on`, pushed to the contrast the text
     /// needs: the inverse of [`ink_on`](Self::ink_on).
     pub fn ink_of(&self, color: DataColor, on: Rgba) -> StyleColor {
-        self.color(craft_theme::ensure_contrast(Rgba::from(color.0), on, craft_theme::text_contrast_min(self.contrast())))
+        self.color(halopdf_theme::ensure_contrast(Rgba::from(color.0), on, halopdf_theme::text_contrast_min(self.contrast())))
     }
 
     /// The one builder of the focus ring: the line's focus colour at the medium stroke, on the shape's edge.
@@ -383,7 +383,7 @@ impl<'a> StyleCx<'a> {
 
     /// The width of `text` set in the face of `role`: the sizes that follow the text (a row header's digit) read it
     /// here instead of borrowing an icon or control size.
-    pub fn text_width(&self, role: craft_theme::TypeRole, text: &str) -> f32 {
+    pub fn text_width(&self, role: halopdf_theme::TypeRole, text: &str) -> f32 {
         super::text_measure::line_width(self.ctx, self.tokens, stack_facts(self.ctx), self.direction, role, text)
     }
 

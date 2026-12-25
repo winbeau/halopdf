@@ -6,7 +6,7 @@
 //! used (a flat struct, and one with a nested `normal_geometry`). Nothing is written back; old
 //! builds keep working from the old file.
 //!
-//! An old layout has no scale factor, so imports assume 1; [`place`](craft_behavior::placement::place) takes the
+//! An old layout has no scale factor, so imports assume 1; [`place`](halopdf_behavior::placement::place) takes the
 //! real one from the monitor the window lands on.
 
 // ---- RON scanning --------------------------------------------------------------------------

@@ -7,12 +7,12 @@ use crate::runtime::focus;
 use crate::runtime::frame::PerViewport;
 use crate::runtime::pointer;
 use crate::runtime::sampler;
-use craft_behavior::wheel::split;
-use craft_behavior::{
+use egui::{Context, Id, IdMap, Pos2, Vec2};
+use halopdf_behavior::wheel::split;
+use halopdf_behavior::{
     GESTURE_GAP, PointerButton, PointerEvent, Wheel, WheelEase, WheelFocus, WheelGesture, WheelPhase, WheelSource, WheelTaker, WheelUnit,
 };
-use craft_keymap::Mods;
-use egui::{Context, Id, IdMap, Pos2, Vec2};
+use halopdf_keymap::Mods;
 
 #[derive(Default)]
 pub(crate) struct State {

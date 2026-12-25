@@ -1,6 +1,6 @@
 //! The Keyboard Shortcuts dialog's words, and what it says in one pass.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The Keyboard Shortcuts dialog's words.
     pub struct ShortcutWords {
         // Window and footer.
@@ -173,11 +173,11 @@ craft_ui::words! {
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use craft_host::Host;
-use craft_i18n::Folder;
-use craft_keymap::{CommandDef, Key, Platform, Trigger};
-use craft_ui::display::{ChordWrite, DisplayWords, Kbd};
-use craft_ui::runtime::env::Env;
+use halopdf_host::Host;
+use halopdf_i18n::Folder;
+use halopdf_keymap::{CommandDef, Key, Platform, Trigger};
+use halopdf_ui::display::{ChordWrite, DisplayWords, Kbd};
+use halopdf_ui::runtime::env::Env;
 
 /// What the dialog says in one pass: its words, the Host's command labels and the interface direction.
 pub(crate) struct Say {
@@ -260,12 +260,12 @@ pub(crate) fn around_chord(rtl: bool, s: &str, chord: &str) -> String {
 
 impl Say {
     /// A command's label, or its id when the keymap does not hold it.
-    pub(crate) fn label_of(&self, keymap: &craft_keymap::Keymap, command: &craft_keymap::CommandRef) -> String {
+    pub(crate) fn label_of(&self, keymap: &halopdf_keymap::Keymap, command: &halopdf_keymap::CommandRef) -> String {
         keymap.bindable(command).map_or_else(|| command.id.clone(), |b| self.command(b))
     }
 
     /// A scope's name: Application, else the Host's row for the scope.
-    pub(crate) fn scope_name(&self, scope: &craft_keymap::Scope) -> String {
+    pub(crate) fn scope_name(&self, scope: &halopdf_keymap::Scope) -> String {
         if scope.is_app() { self.words.application.as_str().to_owned() } else { self.segment(scope.as_str()).into_owned() }
     }
 }

@@ -9,8 +9,8 @@ use crate::display::Text;
 use crate::runtime::drag;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Corners, Insets, Stateful, StyleCx, SurfaceKind, SurfaceLook, TypeRole, UiTokens};
-use craft_behavior::{Metrics, Proposal, Sense};
 use egui::{Rect, Response, Ui};
+use halopdf_behavior::{Metrics, Proposal, Sense};
 use std::sync::{Arc, Mutex, PoisonError};
 
 #[cfg(feature = "suite")]
@@ -57,7 +57,7 @@ impl Component for VeilCard {
     const PARTS: bool = false;
     const STOPS: bool = false;
     const ALT_ROLES: &'static [Role] = &[Role::None];
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const OVERLAYS: bool = false;
     type Style = VeilCardStyle;
     type Output = Response;

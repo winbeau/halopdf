@@ -1,20 +1,20 @@
 //! Drag and drop (8.4): the session, drop targets, the operation, cancel and the ghost layer's preview.
 
-use craft_behavior::{DropOperation, PartKey, PressPhase};
-use craft_host::target::ShellInfo;
-use craft_ui::contract::{
+use egui::{Pos2, Rect, Response, Shape, Ui, Vec2, ViewportBuilder, ViewportId, ViewportInfo};
+use halopdf_behavior::{DropOperation, PartKey, PressPhase};
+use halopdf_host::target::ShellInfo;
+use halopdf_ui::contract::{
     Common, Component, Cx, DragPreview, DropMark, DropTarget, MeasureCx, OsFiles, PartsCx, Pointer as _, Props as _, Role, Show as _,
     WindowDropTarget,
 };
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::drag;
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::windows::FakeSystem;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::windows::Windows;
-use egui::{Pos2, Rect, Response, Shape, Ui, Vec2, ViewportBuilder, ViewportId, ViewportInfo};
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::drag;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::windows::FakeSystem;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::windows::Windows;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -33,7 +33,7 @@ const NAME: &str = "Layers";
 #[non_exhaustive]
 pub struct PlainStyle {
     #[style(metrics)]
-    metrics: craft_behavior::Metrics,
+    metrics: halopdf_behavior::Metrics,
 }
 
 /// What the payload is: the number the source drags.
@@ -70,7 +70,7 @@ impl Component for Chip<'_> {
     }
 
     fn parts(&mut self, rect: Rect, cx: &mut PartsCx<'_, Self>) {
-        cx.part(GRIP, rect).sense(craft_behavior::Sense::DRAG).pointer_only("the grip is dragged with the pointer");
+        cx.part(GRIP, rect).sense(halopdf_behavior::Sense::DRAG).pointer_only("the grip is dragged with the pointer");
     }
 
     fn update(&mut self, cx: &mut Cx<'_, Self>) {
@@ -567,7 +567,7 @@ fn a_pathless_drop_is_delivered_once_its_bytes_are_read() {
     let mut first = true;
     let passes = frames.frame(Vec::new(), |ui| {
         if std::mem::take(&mut first) {
-            craft_ui::runtime::frame::discard_pass(ui.ctx(), "test");
+            halopdf_ui::runtime::frame::discard_pass(ui.ctx(), "test");
         }
         show(ui);
     });

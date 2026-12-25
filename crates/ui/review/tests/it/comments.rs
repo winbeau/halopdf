@@ -4,16 +4,16 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_behavior::Selection;
-use craft_review::AnnotationKind;
-use craft_review::comments::{
+use egui::{Key, Modifiers, Rect};
+use halopdf_behavior::Selection;
+use halopdf_review::AnnotationKind;
+use halopdf_review::comments::{
     CommentAnchor, CommentFilter, CommentMessage, CommentSort, CommentThread, PageOrder, ReviewStatus, ReviewerStatus, ThreadId,
 };
-use craft_review::ui::{CommentEdit, CommentsHeader, CommentsPanel, CommentsPanelState, comments_more_menu};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Entry, Role, SelectMode, Show as _};
-use craft_ui::testing::{Fixture, Room, trial};
-use egui::{Key, Modifiers, Rect};
+use halopdf_review::ui::{CommentEdit, CommentsHeader, CommentsPanel, CommentsPanelState, comments_more_menu};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Entry, Role, SelectMode, Show as _};
+use halopdf_ui::testing::{Fixture, Room, trial};
 
 fn message(author: &str, text: &str) -> CommentMessage {
     CommentMessage { author: author.into(), created: 0, modified: None, text: text.into(), reactions: Vec::new(), read: true, deletable: true }
@@ -543,7 +543,7 @@ fn a_selected_card_is_a_raised_surface_not_a_selection_fill() {
     let mut state = CommentsPanelState::default();
     state.selected = Selection::single(ThreadId(1));
     let mut fixture = panel_of(vec![thread(1, 1, "Note 1.")], state);
-    fixture.theme(craft_theme::Mode::Dark, craft_theme::Contrast::Standard).settle();
+    fixture.theme(halopdf_theme::Mode::Dark, halopdf_theme::Contrast::Standard).settle();
     let card = card(&fixture, "Note 1.").expect("the card");
     let shapes = fixture.frame_shapes();
     let fills: Vec<egui::Color32> = shapes

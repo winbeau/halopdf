@@ -7,13 +7,13 @@ use crate::controls::disclosure::DisclosureGlyph;
 use crate::primitives::{Draw, IconSpec, PaintShape, StrokeWidth};
 use crate::runtime::commands::{CommandRef, ResolvedCommand};
 use crate::style::{ComponentStyle, FocusLook, IconLook, StyleColor, StyleCx, SurfaceLook};
-use craft_behavior::{Metrics, Sense};
-use craft_i18n::Direction;
-use craft_theme::{
+use egui::{Pos2, Vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_i18n::Direction;
+use halopdf_theme::{
     Variant,
     variant::{Emphasis, Tone},
 };
-use egui::{Pos2, Vec2};
 
 /// The marker dot's look: the one reading of the tokens that `IconButton` and `Tab` paint it from.
 #[derive(Clone, Copy, Debug, PartialEq)]

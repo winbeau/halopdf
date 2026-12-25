@@ -1,6 +1,6 @@
-//! Integration tests of craft-keymap: layout.
+//! Integration tests of halopdf-keymap: layout.
 
-use craft_keymap::{Chord, Key, KeyInput, Layout, Mods, Platform};
+use halopdf_keymap::{Chord, Key, KeyInput, Layout, Mods, Platform};
 
 fn chord(text: &str) -> Chord {
     Chord::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))

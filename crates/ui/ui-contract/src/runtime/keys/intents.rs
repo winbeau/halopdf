@@ -3,10 +3,10 @@
 use super::route::push;
 use super::{Stage, current};
 use crate::runtime::focus::{self};
-use craft_behavior::focus::{EscapeFacts, EscapeStep, escape_step};
-use craft_behavior::{AccessRequest, CancelRule, EditCommand, EditorInput, Intent, MoveMods, NavMove, PartRef};
-use craft_keymap::{Chord, Key, Mods};
 use egui::{Context, Id, Vec2};
+use halopdf_behavior::focus::{EscapeFacts, EscapeStep, escape_step};
+use halopdf_behavior::{AccessRequest, CancelRule, EditCommand, EditorInput, Intent, MoveMods, NavMove, PartRef};
+use halopdf_keymap::{Chord, Key, Mods};
 use std::sync::Arc;
 
 /// An owned copy of the intents routed to one id this pass; read through `cx.intents()`.
@@ -114,7 +114,7 @@ impl Intents {
     /// Takes the next AccessKit request that asks a scroll region to scroll, or with `into_view` to show its target.
     /// A component that scrolls reads its own requests through it.
     pub fn take_scroll_access(&mut self, into_view: bool) -> Option<AccessRequest> {
-        use craft_behavior::AccessAction as Action;
+        use halopdf_behavior::AccessAction as Action;
         let at = self.items.iter().position(|(item, taken)| {
             !taken
                 && matches!(

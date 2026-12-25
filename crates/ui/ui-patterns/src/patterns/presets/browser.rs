@@ -35,17 +35,17 @@ use crate::runtime::env::{Env, Label};
 use crate::runtime::memory::Remember as _;
 use crate::text::TextField;
 use crate::tile_grid::{CaptionPlace, GridEvent, GridZoom, TailRow, Tile, TileGrid, TileGroup, TileZoom};
-use craft_behavior::{DisplayOrder, DropOperation, EditEvent, GesturePhase, IconId, ItemSource, Mixed, Selection, SelectionChange};
-use craft_i18n::matcher::Matcher;
-use craft_theme::variant::Tone;
 use egui::{Id, Pos2, Rect, Ui};
+use halopdf_behavior::{DisplayOrder, DropOperation, EditEvent, GesturePhase, IconId, ItemSource, Mixed, Selection, SelectionChange};
+use halopdf_i18n::matcher::Matcher;
+use halopdf_theme::variant::Tone;
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 /// The commands of a preset's context menu. They are app commands: the browser reports a run row as the event of the
 /// same name, and a host that binds a key to one handles it as it handles the event.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "presetItem")]
 #[non_exhaustive]
 pub enum PresetItemCommands {
@@ -933,7 +933,8 @@ fn list_view<K: Clone + Eq + Hash + Send + Sync + MemoProps + 'static>(props: &m
         // A secondary press or release selects the row it lands on so that the row's menu acts on it; that selection
         // is not a pick, and a picker would commit it.
         let frame = crate::runtime::pointer::frame(ui.ctx());
-        let secondary = frame.buttons.contains(craft_behavior::Buttons::SECONDARY) || frame.release == Some(craft_behavior::PointerButton::Secondary);
+        let secondary =
+            frame.buttons.contains(halopdf_behavior::Buttons::SECONDARY) || frame.release == Some(halopdf_behavior::PointerButton::Secondary);
         // An action row of the list is a plain row: a single press picks it, and Enter activates it. Its selection by
         // an arrow key, and the activation by the second click of a double click, are not a choice. The grid's
         // tail rows report Enter and a click as their activation.

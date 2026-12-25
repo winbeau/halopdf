@@ -46,7 +46,7 @@ mod watch_tests;
 pub use message::PlatformText;
 
 #[cfg(test)]
-extern crate self as craft_platform;
+extern crate self as halopdf_desktop;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

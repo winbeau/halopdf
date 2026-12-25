@@ -1,13 +1,13 @@
 //! A control that draws only its mark (a check box, a radio button) takes its label into its own hit target: a
 //! press on the label is a press on the control, in the same pass.
 
-use craft_ui::choice::{Checkbox, Radio, RadioGroup};
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
 use egui::{Rect, Shape, Ui, pos2, vec2};
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 
 const REGION: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(300.0, 200.0) };
@@ -118,8 +118,8 @@ fn the_pointer_over_a_check_box_or_its_label_is_a_pointing_hand_unless_it_is_dis
 
 #[trial]
 fn arrows_move_through_a_radio_group_without_picking_and_enter_picks() {
-    use craft_ui::testing::input::key_press;
     use egui::{Key, Modifiers};
+    use halopdf_ui::testing::input::key_press;
     let mut frames = Frames::new();
     let picked = Cell::new(1u8);
     let mut show = |ui: &mut Ui| {
@@ -167,13 +167,13 @@ fn a_quiet_check_box_is_smaller_than_the_standard_one() {
 /// label scope must still see the number field. Before that, the scope saw no control and the click did nothing.
 #[trial]
 fn a_click_on_a_label_focuses_its_control_inside_an_unlabelled_row() {
-    use craft_ui::display::Text;
-    use craft_ui::form::Field;
-    use craft_ui::layout_components::Row;
-    use craft_ui::testing::Fixture;
-    use craft_ui::testing::access::NodeKey;
-    use craft_ui::testing::focus::AccessActionKind;
-    use craft_ui::text::{NumberField, UnitPlacement};
+    use halopdf_ui::display::Text;
+    use halopdf_ui::form::Field;
+    use halopdf_ui::layout_components::Row;
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::testing::access::NodeKey;
+    use halopdf_ui::testing::focus::AccessActionKind;
+    use halopdf_ui::text::{NumberField, UnitPlacement};
     use std::rc::Rc;
 
     let field = Rc::new(Cell::new(egui::Id::NULL));

@@ -1,28 +1,28 @@
 //! The page view and the page preview: the scroll anchor under a zoom change, the wheel's page turns, the pictures
 //! the view asks for, the view's page and arrow keys and its zoom commands, and the preview's keys.
 
-use craft_behavior::geometry::{CropBox, SnapKind, SnapOptions, SnapTarget};
-use craft_behavior::{Axis, CancelReason, CanvasView, EditCommand};
-use craft_behavior::{GESTURE_GAP, kurbo};
-use craft_pages::layout::{Fit, LayoutOptions, PageDisplay, PagedLayout};
-use craft_pages::ui::fixtures::{DemoPages, PAPER};
-use craft_pages::ui::{
+use halopdf_behavior::geometry::{CropBox, SnapKind, SnapOptions, SnapTarget};
+use halopdf_behavior::{Axis, CancelReason, CanvasView, EditCommand};
+use halopdf_behavior::{GESTURE_GAP, kurbo};
+use halopdf_pages::layout::{Fit, LayoutOptions, PageDisplay, PagedLayout};
+use halopdf_pages::ui::fixtures::{DemoPages, PAPER};
+use halopdf_pages::ui::{
     GoTo, PageBody, PagePreview, PageRegion, PageRevision, PageSnap, PageSource, PageView, PageViewState, PageViewWords, PlacedPage,
 };
-use craft_theme::ComponentSet;
-use craft_ui::canvas::{
+use halopdf_theme::ComponentSet;
+use halopdf_ui::canvas::{
     CanvasTool, CropOverlay, HandTool, NavigationOptions, ToolAction, ToolContext, ToolHost, ToolKey, ToolPath, ToolPointer, WheelScheme,
 };
-use craft_ui::contract::{Bind, Role, Show as _};
-use craft_ui::primitives::textures::{Revision, TextureState, ThumbRender, ThumbRequest, ThumbSource};
+use halopdf_ui::contract::{Bind, Role, Show as _};
+use halopdf_ui::primitives::textures::{Revision, TextureState, ThumbRender, ThumbRequest, ThumbSource};
 
-use craft_ui::primitives::textures::TextureStoreOptions;
-use craft_ui::primitives::{Draw, EditorPurpose};
-use craft_ui::runtime::commands::{CommandState, EditCommands, resolve};
-use craft_ui::runtime::env::Env;
-use craft_ui::runtime::focus::EditSet;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Key, Modifiers, pos2, vec2};
+use halopdf_ui::primitives::textures::TextureStoreOptions;
+use halopdf_ui::primitives::{Draw, EditorPurpose};
+use halopdf_ui::runtime::commands::{CommandState, EditCommands, resolve};
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::focus::EditSet;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
@@ -211,7 +211,7 @@ fn floating_page_scrollbars_use_narrower_tracks_and_keep_the_same_page_layout() 
                 (pos2(horizontal.left() + 4.0, horizontal.center().y), vec2(35.0, 0.0)),
                 (pos2(vertical.center().x, vertical.top() + 4.0), vec2(0.0, 35.0)),
             ] {
-                fixture.frame(vec![craft_ui::testing::pointer::moved(grab)]);
+                fixture.frame(vec![halopdf_ui::testing::pointer::moved(grab)]);
                 let before = page.borrow().min;
                 fixture.drag_hold_at(grab, delta).release_at(grab + delta).idle(2);
                 let moved = before - page.borrow().min;
@@ -409,7 +409,7 @@ fn wheel_zoom_keeps_its_anchor_after_an_external_zoom_change() {
 #[trial]
 fn page_view_one_frame_middle_click_scrolls_from_the_press_position() {
     let mut navigation = NavigationOptions::default();
-    navigation.middle_button = craft_behavior::MiddleButton::AutoScroll;
+    navigation.middle_button = halopdf_behavior::MiddleButton::AutoScroll;
     let Rig { mut fixture, state, out, .. } = rig_over(SmallPages(DemoPages::new(20)), PageViewState::default(), navigation, true);
     let at = out.borrow().view.center();
     let below = at + vec2(0.0, 60.0);
@@ -844,8 +844,8 @@ fn ctrl_wheel_zoom_out(room: egui::Vec2, top: f64, least: usize, nudge: egui::Ve
     let seen = Rc::new(RefCell::new(ZoomSeen { area: egui::Rect::NOTHING, pages: Vec::new(), scale: 0.0 }));
     let (kept, shown) = (Rc::clone(&state), Rc::clone(&seen));
     let pages = DemoPages::new(200);
-    let mut navigation = craft_ui::canvas::NavigationOptions::default();
-    navigation.wheel = craft_ui::canvas::WheelScheme::Document;
+    let mut navigation = halopdf_ui::canvas::NavigationOptions::default();
+    navigation.wheel = halopdf_ui::canvas::WheelScheme::Document;
     let mut fixture = Fixture::new(move |ui| {
         let mut now = kept.borrow().clone();
         let mut area = egui::Rect::NOTHING;
@@ -1018,7 +1018,7 @@ fn the_preview_takes_page_keys_when_first_opened() {
     let pages = DemoPages::new(5);
     let mut open = false;
     let mut fixture = Fixture::new(move |ui| {
-        if craft_ui::contract::clicked(&craft_ui::buttons::Button::new("Preview").show(ui)) {
+        if halopdf_ui::contract::clicked(&halopdf_ui::buttons::Button::new("Preview").show(ui)) {
             open = true;
         }
         if open {
@@ -1034,7 +1034,7 @@ fn the_preview_takes_page_keys_when_first_opened() {
 }
 
 /// The memoized view that holds the Preview button and, once it was pressed, the preview.
-#[derive(craft_ui::contract::MemoProps)]
+#[derive(halopdf_ui::contract::MemoProps)]
 struct PreviewRegion {}
 
 thread_local! {
@@ -1043,7 +1043,7 @@ thread_local! {
 }
 
 fn preview_region(_: &mut PreviewRegion, ui: &mut egui::Ui) {
-    if craft_ui::contract::clicked(&craft_ui::buttons::Button::new("Preview").show(ui)) {
+    if halopdf_ui::contract::clicked(&halopdf_ui::buttons::Button::new("Preview").show(ui)) {
         PREVIEW_REGION.with(|region| region.borrow_mut().0 = true);
     }
     let pages = DemoPages::new(5);
@@ -1060,13 +1060,13 @@ fn preview_region(_: &mut PreviewRegion, ui: &mut egui::Ui) {
 fn the_preview_in_a_settled_view_takes_page_keys_when_opened() {
     PREVIEW_REGION.with(|region| *region.borrow_mut() = (false, 1));
     let mut fixture = Fixture::new(move |ui| {
-        craft_ui::contract::MemoView::new("region", PreviewRegion {}, preview_region).show(ui);
+        halopdf_ui::contract::MemoView::new("region", PreviewRegion {}, preview_region).show(ui);
     });
     fixture.room(vec2(900.0, 600.0)).settle();
     let button = fixture.by_label("Preview").expect("preview button");
     fixture.click(&button).settle();
     // Focus entered this modal after the command board last recorded its vantage.
-    craft_ui::runtime::commands::clear_focus_vantage(fixture.ctx());
+    halopdf_ui::runtime::commands::clear_focus_vantage(fixture.ctx());
     fixture.key(Key::PageDown, Modifiers::NONE);
     assert_eq!(PREVIEW_REGION.with(|region| region.borrow().1), 2, "Page Down steps the preview in a settled view");
 }
@@ -1738,16 +1738,16 @@ fn a_scroll_bar_drag_holds_the_sharp_renders_of_the_part_in_view_in_its_own_pass
         fixture.by_role(Role::SCROLL_BAR).into_iter().max_by(|a, b| a.rect.height().total_cmp(&b.rect.height())).expect("the view has scroll bars");
     let grab = pos2(bar.rect.center().x, bar.rect.min.y + 6.0);
     let (before, offset) = (*parts.borrow(), state.borrow().offset.1);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(grab)]);
-    fixture.frame(vec![craft_ui::testing::pointer::press(grab)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(grab)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::press(grab)]);
     let mut at = grab;
     for _ in 0..4 {
         at += vec2(0.0, 12.0);
-        fixture.frame(vec![craft_ui::testing::pointer::moved(at)]);
+        fixture.frame(vec![halopdf_ui::testing::pointer::moved(at)]);
     }
     assert!(state.borrow().offset.1 > offset, "precondition: the bar moved the view");
     assert_eq!(*parts.borrow(), before, "the part in view is not rendered while a bar is dragged");
-    fixture.frame(vec![craft_ui::testing::pointer::release(at)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::release(at)]);
     fixture.settle();
     assert!(*parts.borrow() > before, "the part in view is rendered once the drag ends");
 }
@@ -1777,9 +1777,9 @@ fn the_view_reports_the_readers_wheel_and_scroll_bar_but_not_a_go_to_or_a_zoom()
         fixture.by_role(Role::SCROLL_BAR).into_iter().max_by(|a, b| a.rect.height().total_cmp(&b.rect.height())).expect("the view has scroll bars");
     let dragged = scrolled_by(&mut fixture, &mut |fixture| {
         let grab = pos2(bar.rect.center().x, bar.rect.max.y - 4.0);
-        fixture.frame(vec![craft_ui::testing::pointer::moved(grab)]);
-        fixture.frame(vec![craft_ui::testing::pointer::press(grab)]);
-        fixture.frame(vec![craft_ui::testing::pointer::release(grab)]);
+        fixture.frame(vec![halopdf_ui::testing::pointer::moved(grab)]);
+        fixture.frame(vec![halopdf_ui::testing::pointer::press(grab)]);
+        fixture.frame(vec![halopdf_ui::testing::pointer::release(grab)]);
     });
     assert!(dragged, "a press on the scroll bar's track is the reader's scroll");
 }
@@ -1828,10 +1828,10 @@ fn hand_drag_places_pages_at_the_tools_view_in_the_same_pass() {
     fixture.room(vec2(900.0, 600.0));
     fixture.settle();
     let at = pos2(450.0, 300.0);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(at)]);
-    fixture.frame(vec![craft_ui::testing::pointer::press(at)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(at)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::press(at)]);
     *observed.borrow_mut() = None;
-    fixture.frame(vec![craft_ui::testing::pointer::moved(at + vec2(0.0, -20.0))]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(at + vec2(0.0, -20.0))]);
     let (drawn, target, page_min, point) = observed.borrow().expect("the hand reports its moved view");
     let distance = (drawn.center - target.center).hypot() * target.zoom;
     assert!(distance < 1.0, "the pages use the hand's view in the movement pass: {distance} points apart");
@@ -1848,7 +1848,7 @@ impl CanvasTool for Nudges {
 
     fn release(&mut self, _: &ToolPointer, _: &mut ToolContext<'_>) {}
 
-    fn cancel(&mut self, _: craft_behavior::CancelReason, _: &mut ToolContext<'_>) {}
+    fn cancel(&mut self, _: halopdf_behavior::CancelReason, _: &mut ToolContext<'_>) {}
 
     fn key(&mut self, key: &ToolKey, _: &mut ToolContext<'_>) -> bool {
         let take = matches!(key, ToolKey::Nudge { .. }) && self.takes.get();
@@ -1858,7 +1858,7 @@ impl CanvasTool for Nudges {
         take
     }
 
-    fn paint(&self, _: &craft_ui::primitives::Draw<'_>, _: &ToolContext<'_>) {}
+    fn paint(&self, _: &halopdf_ui::primitives::Draw<'_>, _: &ToolContext<'_>) {}
 
     fn command_form(&self) -> ToolPath {
         ToolPath::Command("the nudged object's position fields")
@@ -1931,7 +1931,7 @@ fn page_keys_a_focused_control_in_the_body_leaves_page_the_view() {
         s.fit = Fit::Page;
     });
     let Rig { mut fixture, state, .. } = rig_with(DemoPages::new(5), start, NavigationOptions::default(), true, |ui, _| {
-        let _ = craft_ui::buttons::Button::new("Mark").show(ui);
+        let _ = halopdf_ui::buttons::Button::new("Mark").show(ui);
     });
     for _ in 0..4 {
         if fixture.focused_stop().is_some() && fixture.focused_role().is_some_and(|role| !role.nudge) {
@@ -2094,7 +2094,7 @@ fn the_wheel_over_the_pages_scrolls_and_reports_it_while_a_field_beside_them_has
     let source = DemoPages::new(5);
     let mut query = String::new();
     let mut fixture = Fixture::new(move |ui| {
-        craft_ui::text::TextField::new("Find", Bind::bound(&mut query)).show(ui);
+        halopdf_ui::text::TextField::new("Find", Bind::bound(&mut query)).show(ui);
         let mut now = kept.borrow().clone();
         let shown = PageView::new("Pages", &source, &mut now, PAPER).show(ui, |_, _| ());
         seen.set(seen.get() || shown.scrolled);
@@ -2124,11 +2124,11 @@ fn the_wheel_over_the_pages_scrolls_and_reports_it_while_a_field_beside_them_has
 /// (production's 70 and 28 points at the comfortable density), not a size derived from the tool rail.
 #[trial]
 fn a_page_fitted_to_the_width_keeps_the_theme_side_margin() {
-    use craft_theme::{Contrast, Mode};
-    let tokens = craft_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
+    use halopdf_theme::{Contrast, Mode};
+    let tokens = halopdf_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
     let (side, margin) = (f64::from(tokens.space.inset.page_side), f64::from(tokens.space.inset.page_margin));
     let mut view = rig_over(DemoPages::new(3), state_with(|s| s.fit = Fit::Width), NavigationOptions::default(), false);
-    view.fixture.root_value(craft_pages::ui::PageInsets::Theme);
+    view.fixture.root_value(halopdf_pages::ui::PageInsets::Theme);
     view.fixture.settle();
     let out = view.out.borrow();
     let page = out.rects[0];
@@ -2141,7 +2141,7 @@ fn a_page_fitted_to_the_width_keeps_the_theme_side_margin() {
 /// L-309: the page view's surround takes the colour the app sets: full screen shows the pages on black, as production.
 #[trial]
 fn the_pasteboard_colour_of_a_page_view_paints_the_surround() {
-    use craft_ui::canvas::PasteboardColor;
+    use halopdf_ui::canvas::PasteboardColor;
     let paints_black = |colour: Option<PasteboardColor>| {
         let source = DemoPages::new(2);
         let mut state = state_with(|s| s.fit = Fit::Width);
@@ -2700,7 +2700,7 @@ fn page_view_forwards_inactive_edits_to_its_editor_canvas() {
 
 /// The layout of three demo pages in a 900 × 600 room of the creative set, at 100 % in one column, with the app's
 /// `PageInsets` when `insets` names one, and the tokens' roomy pad and theme page margin.
-fn creative_layout(insets: Option<craft_pages::ui::PageInsets>) -> (PagedLayout, f64, f64) {
+fn creative_layout(insets: Option<halopdf_pages::ui::PageInsets>) -> (PagedLayout, f64, f64) {
     let seen: Rc<RefCell<(PagedLayout, f64, f64)>> = Rc::default();
     let recorded = Rc::clone(&seen);
     let pages = DemoPages::new(3);
@@ -2728,7 +2728,7 @@ fn creative_layout(insets: Option<craft_pages::ui::PageInsets>) -> (PagedLayout,
 fn the_creative_page_spacing_is_upstreams_by_default_and_the_themes_insets_when_asked() {
     let (standard, roomy, _) = creative_layout(None);
     assert!((standard.rects[0].y0 - roomy).abs() < 0.5, "the first page sits the roomy pad ({roomy}) down: {}", standard.rects[0].y0);
-    let (themed, _, page_margin) = creative_layout(Some(craft_pages::ui::PageInsets::Theme));
+    let (themed, _, page_margin) = creative_layout(Some(halopdf_pages::ui::PageInsets::Theme));
     assert!(
         (themed.rects[0].y0 - page_margin).abs() < 0.5,
         "the first page sits the theme's page margin ({page_margin}) down: {}",
@@ -2738,7 +2738,7 @@ fn the_creative_page_spacing_is_upstreams_by_default_and_the_themes_insets_when_
 
 /// The view's offset after a Go To a quarter into page 2 of five, continuous at 100 %, with Go To placed as `place`
 /// says; and the page's top and the layout's page gap.
-fn go_to_quarter(place: craft_pages::ui::GoToPlace) -> (f64, f64, f64) {
+fn go_to_quarter(place: halopdf_pages::ui::GoToPlace) -> (f64, f64, f64) {
     let state = Rc::new(RefCell::new(state_with(|s| {
         s.fit = Fit::None;
         s.zoom = 1.0;
@@ -2767,9 +2767,9 @@ fn go_to_quarter(place: craft_pages::ui::GoToPlace) -> (f64, f64, f64) {
 /// the page gap stands above it.
 #[trial]
 fn go_to_puts_the_point_at_the_top_by_default_and_a_gap_above_it_when_asked() {
-    let (offset, top, _) = go_to_quarter(craft_pages::ui::GoToPlace::AfterRowAbove);
+    let (offset, top, _) = go_to_quarter(halopdf_pages::ui::GoToPlace::AfterRowAbove);
     assert!((offset - top).abs() < 0.5, "the quarter is at the view's top: offset {offset}, point {top}");
-    let (offset, top, gap) = go_to_quarter(craft_pages::ui::GoToPlace::GapAbove);
+    let (offset, top, gap) = go_to_quarter(halopdf_pages::ui::GoToPlace::GapAbove);
     assert!(gap > 0.0, "the layout keeps a page gap");
     assert!((offset - (top - gap)).abs() < 0.5, "the page gap ({gap}) stands above the quarter: offset {offset}, point {top}");
 }

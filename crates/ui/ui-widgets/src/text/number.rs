@@ -18,12 +18,12 @@ use crate::contract::{
 use crate::primitives::{TextOptions, TextRun};
 use crate::runtime::env::{Label, LengthUnits, UnitKind, Units};
 use crate::style::{ComponentStyle, StyleColor, StyleCx, SurfaceLook, TextLook, TypeRole};
-use craft_behavior::nav::{LARGE_STEPS, StepResult, ValueAxes, ValueSteps};
-use craft_behavior::{
+use egui::{CornerRadius, Rect, Vec2};
+use halopdf_behavior::nav::{LARGE_STEPS, StepResult, ValueAxes, ValueSteps};
+use halopdf_behavior::{
     Codec, ColumnKey, HitLevel, HitPriority, Metrics, NavMove, NumberCodec, PartKey, PressPhase, Sense, ValueDrag, decimals_for_step, wheel_step,
 };
-use craft_theme::{Rgba, Stateful, States};
-use egui::{CornerRadius, Rect, Vec2};
+use halopdf_theme::{Rgba, Stateful, States};
 use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::ops::RangeInclusive;

@@ -1,12 +1,12 @@
 //! The cursor service's images (8.5): a painted pointer reaches the window as its cursor image where the window takes
 //! one at its size, and is painted at the pointer otherwise.
 
-use craft_behavior::{CountMark, Cursor, CursorBadge, CursorIcon, CursorPriority, IconId, PaintedCursor, PointerGlyph};
-use craft_host::target::{Backend, Os, Runtime, ShellInfo};
-use craft_ui::runtime::cursor;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Frames, install_spec, trial};
 use egui::{CustomCursorImage, Pos2, Rect, Vec2, ViewportId};
+use halopdf_behavior::{CountMark, Cursor, CursorBadge, CursorIcon, CursorPriority, IconId, PaintedCursor, PointerGlyph};
+use halopdf_host::target::{Backend, Os, Runtime, ShellInfo};
+use halopdf_ui::runtime::cursor;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Frames, install_spec, trial};
 use std::sync::Arc;
 
 const AT: Pos2 = Pos2::new(300.0, 300.0);
@@ -16,7 +16,7 @@ fn frames(shell: ShellInfo, scale: f32) -> Frames {
     let mut frames = Frames::uninstalled();
     let mut spec = install_spec();
     spec.shell_info = shell;
-    craft_ui::install(&frames.ctx, spec).expect("the runtime installs once");
+    halopdf_ui::install(&frames.ctx, spec).expect("the runtime installs once");
     frames.pixels_per_point(scale);
     frames.record_paint();
     frames

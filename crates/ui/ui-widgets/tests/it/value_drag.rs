@@ -3,12 +3,12 @@
 
 pub(crate) mod dials;
 
-use craft_behavior::{EditEvent, MotionMode};
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::testing::pointer;
-use craft_ui::testing::{Fixture, Frames, trial};
-use craft_ui::value_drag::Slider;
 use egui::{Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{EditEvent, MotionMode};
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::testing::pointer;
+use halopdf_ui::testing::{Fixture, Frames, trial};
+use halopdf_ui::value_drag::Slider;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -149,13 +149,13 @@ fn a_leaf_at_a_degenerate_rect_neither_panics_nor_changes_its_value() {
 /// free one inside it. A trackpad steps the control only while it has focus, in a free scope too.
 #[trial]
 fn the_wheel_steps_a_value_control_when_focused_or_freed_and_otherwise_scrolls_the_panel() {
-    use craft_ui::contract::{ContainerProps, Entry, Scroll, ShowContainer as _};
-    use craft_ui::pickers::Select;
-    use craft_ui::runtime::env::{WheelScope, with_env};
-    use craft_ui::runtime::focus::{FocusTarget, request};
-    use craft_ui::testing::layout::{Block, in_region};
-    use craft_ui::text::NumberField;
-    use craft_ui_test_kit::body::Slab;
+    use halopdf_ui::contract::{ContainerProps, Entry, Scroll, ShowContainer as _};
+    use halopdf_ui::pickers::Select;
+    use halopdf_ui::runtime::env::{WheelScope, with_env};
+    use halopdf_ui::runtime::focus::{FocusTarget, request};
+    use halopdf_ui::testing::layout::{Block, in_region};
+    use halopdf_ui::text::NumberField;
+    use halopdf_ui_test_kit::body::Slab;
     use std::cell::Cell;
 
     #[derive(Clone, Copy, Debug)]
@@ -238,11 +238,11 @@ fn the_wheel_steps_a_value_control_when_focused_or_freed_and_otherwise_scrolls_t
 /// leaves, the gesture is no longer the control's, and coming back over it in the same gesture does not step it again.
 #[trial]
 fn a_wheel_gesture_that_leaves_a_free_control_does_not_step_it_on_coming_back() {
-    use craft_ui::contract::{ContainerProps, Entry, Scroll, ShowContainer as _};
-    use craft_ui::pickers::Select;
-    use craft_ui::runtime::env::{WheelScope, with_env};
-    use craft_ui::testing::layout::{Block, in_region};
-    use craft_ui_test_kit::body::Slab;
+    use halopdf_ui::contract::{ContainerProps, Entry, Scroll, ShowContainer as _};
+    use halopdf_ui::pickers::Select;
+    use halopdf_ui::runtime::env::{WheelScope, with_env};
+    use halopdf_ui::testing::layout::{Block, in_region};
+    use halopdf_ui_test_kit::body::Slab;
     use std::cell::Cell;
 
     let entries: Vec<Entry<u8>> = (40..=60).map(|n| Entry::new(n, format!("{n} pt"))).collect();
@@ -284,10 +284,10 @@ fn a_wheel_gesture_that_leaves_a_free_control_does_not_step_it_on_coming_back() 
 /// and a tab strip.
 #[trial]
 fn a_wheel_notch_down_steps_a_free_select_to_the_next_entry() {
-    use craft_ui::contract::Entry;
-    use craft_ui::pickers::Select;
-    use craft_ui::runtime::env::{WheelScope, with_env};
-    use craft_ui::testing::layout::in_region;
+    use halopdf_ui::contract::Entry;
+    use halopdf_ui::pickers::Select;
+    use halopdf_ui::runtime::env::{WheelScope, with_env};
+    use halopdf_ui::testing::layout::in_region;
     use std::cell::Cell;
 
     let entries: Vec<Entry<u8>> = (40..=60).map(|n| Entry::new(n, format!("{n} pt"))).collect();
@@ -317,11 +317,11 @@ fn a_wheel_notch_down_steps_a_free_select_to_the_next_entry() {
 
 #[trial]
 fn a_wheel_gesture_keeps_scrolling_the_panel_over_a_free_slider() {
-    use craft_behavior::GESTURE_GAP;
-    use craft_ui::contract::{ContainerProps, Scroll, ShowContainer as _};
-    use craft_ui::runtime::env::{WheelScope, with_env};
-    use craft_ui::testing::layout::{Block, in_region};
-    use craft_ui_test_kit::body::Slab;
+    use halopdf_behavior::GESTURE_GAP;
+    use halopdf_ui::contract::{ContainerProps, Scroll, ShowContainer as _};
+    use halopdf_ui::runtime::env::{WheelScope, with_env};
+    use halopdf_ui::testing::layout::{Block, in_region};
+    use halopdf_ui_test_kit::body::Slab;
     use std::cell::Cell;
 
     // The pointer stays over the panel above the slider; the panel's scroll carries the slider up under it. The panel
@@ -394,7 +394,7 @@ fn a_slider_draws_the_ticks_it_is_asked_for() {
 /// A slider drag on a value the app applies each frame runs each drag frame once.
 #[trial]
 fn a_slider_drag_on_a_given_value_runs_one_pass_a_frame() {
-    use craft_ui::contract::Role;
+    use halopdf_ui::contract::Role;
     let model = Rc::new(std::cell::Cell::new(50.0));
     let host = model.clone();
     let mut fixture = Fixture::new(move |ui| {

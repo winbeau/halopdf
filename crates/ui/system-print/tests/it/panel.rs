@@ -3,10 +3,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use craft_print::ui::{Destination, PrintPanel, Printer, Settings};
-use craft_ui::contract::{Bind, Role};
-use craft_ui::testing::{Fixture, trial};
 use egui::Vec2;
+use halopdf_system_print::ui::{Destination, PrintPanel, Printer, Settings};
+use halopdf_ui::contract::{Bind, Role};
+use halopdf_ui::testing::{Fixture, trial};
 
 /// The note of the printer whose own dialog decides the job.
 const NOTE: &str = "The browser's print dialog sets copies, collate, two-sided and colour.";
@@ -60,7 +60,7 @@ const LAST: &str = "München Satellite 119 - Engineering floor 4 (network queue)
 /// A searchable panel over a fleet of 120 queues, Save as PDF after them, the first queue the default and chosen; the
 /// settings it edits.
 fn fleet(room: Vec2) -> (Fixture, Rc<RefCell<Settings>>) {
-    use craft_print::ui::Destinations;
+    use halopdf_system_print::ui::Destinations;
     let settings = Rc::new(RefCell::new(Settings::default()));
     let first = "Office 000 - Engineering floor 4 (network queue)";
     settings.borrow_mut().destination = Destination::Printer(first.into());

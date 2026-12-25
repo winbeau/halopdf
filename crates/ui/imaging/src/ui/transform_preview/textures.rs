@@ -3,12 +3,12 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft_host::queue::Cancel;
-use craft_ui::primitives::{
+use egui::{Color32, ColorImage, Context, TextureId, TextureOptions};
+use halopdf_host::queue::Cancel;
+use halopdf_ui::primitives::{
     LoadFailure, LoadResult, LoadedPicture, LoaderOptions, Priority, Revision, Serials, TextureLoader, TextureState, TextureStatistics, TextureStore,
     TextureStoreOptions,
 };
-use egui::{Color32, ColorImage, Context, TextureId, TextureOptions};
 
 use super::PreviewQuality;
 
@@ -51,7 +51,7 @@ impl PreviewPixels {
 
 /// The monitor conversion of the displayed preview (LC27): `key` changes whenever `convert` does;
 /// `convert` takes premultiplied document texels to the monitor's. The app builds it from
-/// `craft-color-ui`'s display transform (PhotoCraft `CanvasDisplay`). Effects keep reading the raw
+/// `halopdf-color-ui`'s display transform (PhotoCraft `CanvasDisplay`). Effects keep reading the raw
 /// levels.
 #[derive(Clone)]
 #[non_exhaustive]

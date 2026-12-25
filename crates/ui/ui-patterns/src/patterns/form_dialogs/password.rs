@@ -12,10 +12,10 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
 use crate::text::TextField;
-use craft_behavior::IconId;
-use craft_theme::Variant;
-use craft_theme::variant::{Emphasis, Tone};
 use egui::{Response, Ui};
+use halopdf_behavior::IconId;
+use halopdf_theme::Variant;
+use halopdf_theme::variant::{Emphasis, Tone};
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::fmt;
@@ -23,7 +23,7 @@ use std::fmt;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the password dialog beside the common Cancel. `{name}` is the file's name, `{strength}` one of
     /// the three strength words.
     pub struct PasswordWords {

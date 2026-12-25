@@ -3,12 +3,12 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use craft_behavior::Sense;
-use craft_ui::contract::{Common, Component, Cx, DisabledLook, MeasureCx, PaintUi, Props as _, Role};
-use craft_ui::fonts::FontRef;
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx};
 use egui::{Color32, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_ui::contract::{Common, Component, Cx, DisabledLook, MeasureCx, PaintUi, Props as _, Role};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx};
 
 use crate::Catalog;
 use crate::FaceInfo;
@@ -49,7 +49,7 @@ impl SampleFace<'_> {
     /// The font that draws the sample once its face is ready; none while it loads, when it is not available, or for
     /// [`SampleFace::Missing`]. A sample is laid out and drawn only in this font, never in the interface face, which
     /// may lack the sample's characters.
-    pub(crate) fn ready(&self, at: &impl craft_ui::primitives::FacesCx) -> Option<FontRef> {
+    pub(crate) fn ready(&self, at: &impl halopdf_ui::primitives::FacesCx) -> Option<FontRef> {
         match self {
             SampleFace::Face { catalog, owner, face } => match faces::shown(at, catalog, *owner, face) {
                 Shown::Ready(font) => Some(font),
@@ -75,7 +75,7 @@ impl SampleFace<'_> {
 /// face's sample in a list of bands sits at one height, and none is clipped. Its width is the sample's layout cut with
 /// an ellipsis where the room does not fit it (`faces::sample_text`, the layout `paint` draws). Without a ready face
 /// it reserves the most that layout can take, the room's width, so the face arriving never widens it.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(content_painter)]
 pub(crate) struct FontSample<'a> {
     #[common]
@@ -100,7 +100,7 @@ impl Component for FontSample<'_> {
     const DISABLED: DisabledLook = DisabledLook::Faded;
     const ROLE: Role = Role::LABEL;
     const PARTS: bool = false;
-    const INPUT: craft_ui::contract::Input = craft_ui::contract::Input::Display;
+    const INPUT: halopdf_ui::contract::Input = halopdf_ui::contract::Input::Display;
     const OVERLAYS: bool = false;
     type Style = FontSampleStyle;
     type Output = egui::Response;

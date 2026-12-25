@@ -18,14 +18,14 @@ use crate::runtime::commands;
 use crate::runtime::env::Label;
 use crate::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, FocusLook, StyleCx, UiTokens};
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{
+use egui::{Color32, CornerRadius, Pos2, Rect, Response, Vec2, pos2};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{
     AccessAction, AccessData, CancelReason, CanvasView, CursorIcon, CursorPriority, HitLevel, HitPriority, HitShape, Metrics, NavMove, PartKey,
     PressCancel, PressPhase, Sense,
 };
-use craft_keymap::{Chord, Key, Mods};
-use egui::{Color32, CornerRadius, Pos2, Rect, Response, Vec2, pos2};
+use halopdf_keymap::{Chord, Key, Mods};
 use std::ops::Deref;
 
 pub(super) const WELL: PartKey = PartKey::new("well");
@@ -253,7 +253,7 @@ fn take_navigation(cx: &mut Cx<'_, Navigator<'_>>, next: &mut CanvasView, runnin
         next.center = Point::new(next.center.x + by.x, next.center.y + by.y);
     }
     let visible = next.visible();
-    let bars = |request: &craft_behavior::AccessRequest| {
+    let bars = |request: &halopdf_behavior::AccessRequest| {
         matches!(request.action, AccessAction::Increment | AccessAction::Decrement)
             && [HORIZONTAL, VERTICAL].into_iter().any(|key| request.target == Some(key.into()))
     };
@@ -379,7 +379,7 @@ impl Component for Navigator<'_> {
                     let mut next = view;
                     if zoom_to_document_rect(
                         &mut next,
-                        craft_behavior::kurbo::Rect::new(f64::from(x0), f64::from(y0), f64::from(x1), f64::from(y1)),
+                        halopdf_behavior::kurbo::Rect::new(f64::from(x0), f64::from(y0), f64::from(x1), f64::from(y1)),
                         document,
                         ppp,
                     ) {
@@ -413,7 +413,7 @@ impl Component for Navigator<'_> {
         {
             // The preview's plain wheel zooms under every scheme: the Document and Acrobat schemes zoom only with Ctrl or Cmd.
             let options = NavigationOptions { wheel: WheelScheme::Zoom, ..self.navigation };
-            let (line, os) = (craft_behavior::WheelNotch::DEFAULT.points(0.0), cx.env.shell().os);
+            let (line, os) = (halopdf_behavior::WheelNotch::DEFAULT.points(0.0), cx.env.shell().os);
             let action = cx.memory::<WheelNavigation>().read(&wheel, line, os, &options);
             if let Some(action @ (WheelAction::Zoom(_) | WheelAction::SnapZoom(_))) = action {
                 let before = next;

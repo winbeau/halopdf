@@ -7,7 +7,7 @@
 use super::words::ListWords;
 use crate::runtime::env::Label;
 use crate::style::DataColor;
-use craft_behavior::{ColumnKey, IconId};
+use halopdf_behavior::{ColumnKey, IconId};
 
 /// The state a toggle cell shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

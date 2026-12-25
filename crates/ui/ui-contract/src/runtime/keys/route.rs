@@ -7,12 +7,12 @@ use crate::runtime::egui::input::{Action, ActionKind};
 use crate::runtime::focus::{self, StopRec};
 use crate::runtime::frame::request_chrome_toggle;
 use crate::runtime::overlay;
-use craft_behavior::focus::{EscapeRouting, key_owner};
-use craft_behavior::keys;
-use craft_behavior::{EditCommand, Intent, KeyOwner, MoveMods, NavMove, OwnerClass};
-use craft_host::target::Os;
-use craft_keymap::{Chord, Key, Layout, Mods};
 use egui::{Context, Id, IdMap, Vec2};
+use halopdf_behavior::focus::{EscapeRouting, key_owner};
+use halopdf_behavior::keys;
+use halopdf_behavior::{EditCommand, Intent, KeyOwner, MoveMods, NavMove, OwnerClass};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Chord, Key, Layout, Mods};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -86,7 +86,7 @@ pub(crate) fn begin(ctx: &Context, press_captured: bool) -> EscapeRouting {
                 && press.mods.is_none()
                 && matches!(press.key, Key::Delete | Key::Backspace)
             {
-                push(&mut routed, Some(id), Intent::delete(press.key == Key::Delete, craft_behavior::Granularity::Unit), false);
+                push(&mut routed, Some(id), Intent::delete(press.key == Key::Delete, halopdf_behavior::Granularity::Unit), false);
                 Taken::Hover
             } else if stale_repeat(&mut stale, press) {
                 Taken::Yes
@@ -129,7 +129,7 @@ pub(crate) fn begin(ctx: &Context, press_captured: bool) -> EscapeRouting {
                 && press.mods.is_none()
                 && matches!(press.key, Key::Delete | Key::Backspace)
             {
-                push(&mut routed, Some(id), Intent::delete(press.key == Key::Delete, craft_behavior::Granularity::Unit), false);
+                push(&mut routed, Some(id), Intent::delete(press.key == Key::Delete, halopdf_behavior::Granularity::Unit), false);
                 *taken = Taken::Hover;
             } else if press.key == Key::Enter && press.mods.is_none() && !press.repeat {
                 push(&mut routed, None, Intent::Submit, false);
@@ -168,7 +168,7 @@ pub(crate) fn begin(ctx: &Context, press_captured: bool) -> EscapeRouting {
     let host = target.as_ref().or(canvas.as_ref()).is_some_and(|rec| rec.stop.host);
     withdraw_taken(ctx, host, &batch, &held, &withdrawn_texts);
     let pasted = batch.paste.clone().zip(focused).map(|(content, id)| (id, content));
-    let escapes = craft_behavior::focus::route_escapes(batch.escapes, press_captured);
+    let escapes = halopdf_behavior::focus::route_escapes(batch.escapes, press_captured);
     for _ in 0..escapes.to_components {
         // A row's child that claims Escape keeps it; any other returns focus to its row.
         let claims_escape = target.as_ref().is_some_and(|rec| {

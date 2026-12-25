@@ -3,15 +3,15 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_behavior::kurbo::{Point, Rect as DocRect, Size};
-use craft_behavior::{Axis, CanvasView};
-use craft_ui::canvas::{Canvas, CanvasScrollbars, NavigationOptions, Rulers, canvas_space};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::runtime::access::Role;
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::input::slop;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Pos2, Rect, Shape, Vec2, pos2, vec2};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Size};
+use halopdf_behavior::{Axis, CanvasView};
+use halopdf_ui::canvas::{Canvas, CanvasScrollbars, NavigationOptions, Rulers, canvas_space};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::input::slop;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 
 /// The view's rect in the fixture, in points.
 const VIEW: Rect = Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(400.0, 300.0));

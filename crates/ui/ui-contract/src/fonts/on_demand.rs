@@ -8,11 +8,11 @@ mod files;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft_host::Wake;
-#[cfg(not(target_arch = "wasm32"))]
-use craft_host::target::Runtime;
-use craft_i18n::Han;
 use egui::{Context, FontData, Shape};
+use halopdf_host::Wake;
+#[cfg(not(target_arch = "wasm32"))]
+use halopdf_host::target::Runtime;
+use halopdf_i18n::Han;
 use skrifa::MetadataProvider as _;
 use skrifa::raw::{FileRef, TableProvider as _};
 
@@ -28,7 +28,7 @@ use crate::runtime::egui::memory;
 /// list, or none ([`NoCandidates`]) so a test never depends on the machine.
 ///
 /// Scripts are ISO 15924 codes: `Hani` (ideographs, CJK punctuation and full-width forms), `Kana`,
-/// `Hang`, `Bopo`, and the other scripts of [`craft_i18n::Script`] that need a face beyond the
+/// `Hang`, `Bopo`, and the other scripts of [`halopdf_i18n::Script`] that need a face beyond the
 /// Latin, Cyrillic and Greek of the app's own (`Thai`, `Arab`, `Deva`, ...).
 pub trait FontCandidates: Send + Sync {
     /// Files that may cover `script` (ISO 15924), most preferred first. For Han the `han`
@@ -50,7 +50,7 @@ pub trait FontCandidates: Send + Sync {
 }
 
 /// The installed fonts as candidates: fontconfig on Linux, the font directories on macOS and
-/// Windows (`craft_font_catalog::font_dirs`). Not on the web.
+/// Windows (`halopdf_font_catalog::font_dirs`). Not on the web.
 #[derive(Clone, Debug, Default)]
 pub struct SystemCandidates;
 
@@ -404,5 +404,5 @@ fn regional_face(bytes: &[u8], c: char, region: Han) -> Option<u32> {
 /// else the OS locale's, else none (`Hani` falls to the manifest order). PhotoCraft's rule for
 /// which regional CJK face wins a shared code point.
 pub fn han_for_locale(ui_language: &str, os_locale: Option<&str>) -> Option<Han> {
-    craft_i18n::han(ui_language).or_else(|| os_locale.and_then(craft_i18n::han))
+    halopdf_i18n::han(ui_language).or_else(|| os_locale.and_then(halopdf_i18n::han))
 }

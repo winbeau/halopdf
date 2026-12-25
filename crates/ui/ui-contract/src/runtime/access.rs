@@ -13,9 +13,9 @@ pub(crate) mod text;
 
 use crate::runtime::egui::access::{self as adapter, NodeRole, RunLink};
 use crate::runtime::env::Label;
-use craft_behavior::PartRef;
-use craft_theme::{Flags, Srgba};
 use egui::Id;
+use halopdf_behavior::PartRef;
+use halopdf_theme::{Flags, Srgba};
 use std::ops::RangeInclusive;
 
 pub use crate::runtime::egui::access::bounds;
@@ -85,9 +85,9 @@ pub enum Role {
 impl Role {
     /// The cursor over an enabled component of this role: the pointing hand over a link and over a control that picks
     /// or flips a value on a click (a check box, radio button, switch or colour well); none for the rest.
-    pub const fn hover_cursor(self) -> Option<craft_behavior::CursorIcon> {
+    pub const fn hover_cursor(self) -> Option<halopdf_behavior::CursorIcon> {
         match self {
-            Role::LINK | Role::CHECK_BOX | Role::RADIO_BUTTON | Role::SWITCH | Role::COLOR_WELL => Some(craft_behavior::CursorIcon::PointingHand),
+            Role::LINK | Role::CHECK_BOX | Role::RADIO_BUTTON | Role::SWITCH | Role::COLOR_WELL => Some(halopdf_behavior::CursorIcon::PointingHand),
             _ => None,
         }
     }
@@ -228,8 +228,8 @@ impl GridPlace {
     }
 
     /// The facts a rule reads.
-    pub(crate) const fn facts(&self) -> craft_behavior::GridFacts {
-        craft_behavior::GridFacts::new()
+    pub(crate) const fn facts(&self) -> halopdf_behavior::GridFacts {
+        halopdf_behavior::GridFacts::new()
             .row_index(self.row_index.is_some())
             .row_count(self.row_count.is_some())
             .column_index(self.column_index.is_some())
@@ -477,7 +477,7 @@ pub struct SubNode {
     /// The column header sorts when activated: the node declares a sort direction even while the column is unsorted.
     pub(crate) sortable: bool,
     /// The column of a cell, which the item step turns into the cell's column index.
-    pub(crate) column: Option<craft_behavior::ColumnKey>,
+    pub(crate) column: Option<halopdf_behavior::ColumnKey>,
     pub(crate) access_key: Option<char>,
     pub(crate) shortcut: Option<String>,
     pub(crate) url: Option<String>,
@@ -566,7 +566,7 @@ impl SubNode {
 
     /// The column of a cell of an item row; the item step reads the cell's column index from the collection's
     /// columns.
-    pub fn column(&mut self, key: craft_behavior::ColumnKey) -> &mut Self {
+    pub fn column(&mut self, key: halopdf_behavior::ColumnKey) -> &mut Self {
         self.column = Some(key);
         self
     }

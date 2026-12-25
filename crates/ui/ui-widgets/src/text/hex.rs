@@ -7,9 +7,9 @@ pub(crate) mod stories;
 use super::TextField;
 use crate::contract::{Bind, GlyphLabel, LabelKind, SideLabel};
 use crate::runtime::env::Label;
-use craft_behavior::{Caret, Codec, NotAValue};
-use craft_i18n::Word;
-use craft_theme::Rgba;
+use halopdf_behavior::{Caret, Codec, NotAValue};
+use halopdf_i18n::Word;
+use halopdf_theme::Rgba;
 use std::borrow::Cow;
 
 /// A colour's hexadecimal digits, uppercase and without the `#`, which the field's row shows before them: `RRGGBB`, or

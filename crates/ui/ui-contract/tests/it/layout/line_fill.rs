@@ -3,12 +3,12 @@
 //! first frame and measures its content while the row measures, and a centred row in a unit of a row that scrolls
 //! centres across its own column, not in the view.
 
-use craft_ui::contract::{ContainerProps, HeaderRegion, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
-use craft_ui::layout::{BodyLayout, RowAlign, levelled_unit};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::body::Slab;
-use craft_ui_test_kit::contract::{Panel, Probe, Seen};
 use egui::{Id, Rect, Vec2};
+use halopdf_ui::contract::{ContainerProps, HeaderRegion, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::layout::{BodyLayout, RowAlign, levelled_unit};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::body::Slab;
+use halopdf_ui_test_kit::contract::{Panel, Probe, Seen};
 use std::cell::RefCell;
 
 const SNAP: f32 = 1.0;

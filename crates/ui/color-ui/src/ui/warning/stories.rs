@@ -2,10 +2,10 @@
 
 use std::sync::LazyLock;
 
-use craft_theme::Srgba;
-use craft_ui::contract::Show as _;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::{ColorWarning, ColorWarningArrangement, ColorWarningChip};
 

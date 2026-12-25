@@ -5,22 +5,22 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use craft_behavior::{PartKey, Preview};
-use craft_font_manager::craft_font_catalog::{Limits, Os, Source};
-use craft_font_manager::missing::MissingFontsWords;
-use craft_font_manager::picker::{
+use egui::{Event, Key, Modifiers};
+use halopdf_behavior::{PartKey, Preview};
+use halopdf_font_manager::halopdf_font_catalog::{Limits, Os, Source};
+use halopdf_font_manager::missing::MissingFontsWords;
+use halopdf_font_manager::picker::{
     FamilyInfos, FontClass, FontFilters, FontPicker, FontPickerKind, FontPickerSettings, FontPickerWords, FontPreviewSize, HostFontGroup,
     HostFontRow, MissingAdvice, SIMILAR_COUNT, family_rows,
 };
-use craft_font_manager::{Catalog, FontEnv};
-use craft_ui::buttons::ControlPlace;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::runtime::env::{Label, with_env};
-use craft_ui::testing::focus::AccessActionKind;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, Room, last_frame_derived_builds, trial};
-use egui::{Event, Key, Modifiers};
+use halopdf_font_manager::{Catalog, FontEnv};
+use halopdf_ui::buttons::ControlPlace;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::runtime::env::{Label, with_env};
+use halopdf_ui::testing::focus::AccessActionKind;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, Room, last_frame_derived_builds, trial};
 
 const INTER_REGULAR: &[u8] = include_bytes!("../../../ui-contract/fonts/inter/Inter-Regular.ttf");
 const INTER_SEMIBOLD: &[u8] = include_bytes!("../../../ui-contract/fonts/inter/Inter-SemiBold.ttf");
@@ -103,13 +103,13 @@ fn present(fx: &Fixture, text: &str) -> bool {
 #[trial]
 fn mixed_family_is_named_until_a_font_is_chosen() {
     let catalog = catalog_of(&[INTER_REGULAR]);
-    let mut family = craft_behavior::Mixed::<String>::Mixed;
+    let mut family = halopdf_behavior::Mixed::<String>::Mixed;
     let mut fx = Fixture::new(move |ui| {
         FontPicker::new("Font family", Bind::bound_mixed(&mut family), &catalog).show(ui);
     });
     fx.in_room(Room::Window);
     fx.settle();
-    let field = fx.by_role(craft_ui::runtime::access::Role::COMBO_BOX).into_iter().next().expect("the family field");
+    let field = fx.by_role(halopdf_ui::runtime::access::Role::COMBO_BOX).into_iter().next().expect("the family field");
     let label = fx.tree().value_of(field.node).filter(|value| !value.is_empty()).expect("the mixed family has an accessible label");
     assert!(present(&fx, label), "the accessible mixed label is also visible");
 }
@@ -436,8 +436,8 @@ fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
     let arrow = |fx: &mut Fixture| {
         let at = fx.part_rect(picker, PartKey::new("chevron")).expect("the arrow").center();
         fx.frame(vec![moved(at)]);
-        fx.frame(vec![craft_ui::testing::pointer::press(at)]);
-        fx.frame(vec![craft_ui::testing::pointer::release(at)]);
+        fx.frame(vec![halopdf_ui::testing::pointer::press(at)]);
+        fx.frame(vec![halopdf_ui::testing::pointer::release(at)]);
         fx.settle();
     };
     for closed_by_arrow in [false, true] {
@@ -529,7 +529,7 @@ fn picker_width(family: &'static str, ribbon: bool) -> f32 {
 fn a_ribbons_font_box_is_short_and_keeps_its_width() {
     let (ribbon, standard) = (picker_width("Inter", true), picker_width("Inter", false));
     assert!(ribbon < standard - 0.5, "the ribbon's font box is narrower: {ribbon} against {standard}");
-    let length = craft_ui::testing::style::tokens(craft_theme::Mode::Light, craft_theme::Contrast::Standard).size.length.field.sm;
+    let length = halopdf_ui::testing::style::tokens(halopdf_theme::Mode::Light, halopdf_theme::Contrast::Standard).size.length.field.sm;
     assert!((ribbon - length).abs() < 0.5, "the ribbon's font box is the small field length {length}: {ribbon}");
     let long = picker_width("Source Sans Pro Semibold Condensed Extra", true);
     assert!((long - ribbon).abs() < 0.5, "a long family name leaves its width: {long} against {ribbon}");
@@ -538,7 +538,7 @@ fn a_ribbons_font_box_is_short_and_keeps_its_width() {
 /// The width of a plain picker over "Inter" in a ribbon group's place, in a row beside a block that leaves it 60 pt of
 /// the window, so the row shrinks it to its least.
 fn squeezed_ribbon_picker_width() -> f32 {
-    use craft_ui::contract::ShowContainer as _;
+    use halopdf_ui::contract::ShowContainer as _;
     let catalog = catalog_of(&[INTER_REGULAR]);
     let mut fx = Fixture::new(move |ui| {
         let mut family = "Inter".to_owned();
@@ -549,9 +549,9 @@ fn squeezed_ribbon_picker_width() -> f32 {
             },
             |ui| {
                 let rest = ui.available_width() - 60.0;
-                craft_ui::layout_components::Row::new().show(ui, |ui, _| {
+                halopdf_ui::layout_components::Row::new().show(ui, |ui, _| {
                     let _ = FontPicker::new("Font family", Bind::bound(&mut family), &catalog).kind(FontPickerKind::Plain).show(ui);
-                    craft_ui::testing::layout::Block::new(egui::Vec2::new(rest, 20.0)).show(ui);
+                    halopdf_ui::testing::layout::Block::new(egui::Vec2::new(rest, 20.0)).show(ui);
                 });
             },
         );
@@ -566,7 +566,7 @@ fn squeezed_ribbon_picker_width() -> f32 {
 #[trial]
 fn a_squeezed_ribbon_font_box_keeps_a_short_fields_name() {
     let squeezed = squeezed_ribbon_picker_width();
-    let short = craft_ui::testing::style::tokens(craft_theme::Mode::Light, craft_theme::Contrast::Standard).size.length.short;
+    let short = halopdf_ui::testing::style::tokens(halopdf_theme::Mode::Light, halopdf_theme::Contrast::Standard).size.length.short;
     assert!(squeezed > short, "the squeezed font box keeps a name field {short} wide and its arrow: {squeezed}");
     assert!(squeezed <= picker_width("Inter", true) + 0.5, "and is no wider than where the room allows");
 }
@@ -626,13 +626,13 @@ fn mesh_tints(shapes: &[egui::Shape], rect: egui::Rect, out: &mut Vec<egui::Colo
 /// The painted tint colours of the missing-font warning icon in `mode`/`contrast`, enabled or disabled, together with
 /// the theme's `status.warn.fg`, `text.normal` and `text.disabled` colours.
 fn missing_warning_colors(
-    mode: craft_theme::Mode,
-    contrast: craft_theme::Contrast,
+    mode: halopdf_theme::Mode,
+    contrast: halopdf_theme::Contrast,
     enabled: bool,
 ) -> (Vec<egui::Color32>, egui::Color32, egui::Color32, egui::Color32) {
-    use craft_ui::contract::Props as _;
-    use craft_ui::runtime::env::Env;
     use egui::Color32;
+    use halopdf_ui::contract::Props as _;
+    use halopdf_ui::runtime::env::Env;
     use std::cell::Cell;
 
     let catalog = catalog_of(&[INTER_REGULAR]);
@@ -664,7 +664,7 @@ fn missing_warning_colors(
 
 #[trial]
 fn the_missing_font_warning_icon_paints_in_status_warn_fg_and_dims_when_disabled() {
-    use craft_theme::{Contrast, Mode};
+    use halopdf_theme::{Contrast, Mode};
 
     for (mode, contrast) in [(Mode::Light, Contrast::Standard), (Mode::Dark, Contrast::Standard), (Mode::Dark, Contrast::High)] {
         let (tints, warn_fg, text_normal, _) = missing_warning_colors(mode, contrast, true);
@@ -918,8 +918,8 @@ fn a_click_on_a_rows_sample_picks_its_family() {
 /// same rows loads none of them again.
 #[trial]
 fn the_list_loads_its_sample_faces_off_the_pass_and_once() {
-    let jobs = Arc::new(craft_host::ManualJobs::new());
-    let host = craft_host::Host::builder(craft_host::AppInfo { id: "trial", name: "Trial", version: "0" }).jobs(jobs.clone()).build();
+    let jobs = Arc::new(halopdf_host::ManualJobs::new());
+    let host = halopdf_host::Host::builder(halopdf_host::AppInfo { id: "trial", name: "Trial", version: "0" }).jobs(jobs.clone()).build();
     let (mut fx, _) = rig(catalog_of(&[INTER_REGULAR, epaint_default_fonts::HACK_REGULAR]), vec![]);
     fx.host(Arc::new(host));
     open(&mut fx);

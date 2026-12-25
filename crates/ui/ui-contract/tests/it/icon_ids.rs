@@ -2,9 +2,9 @@
 //! a literal in the sources of a crate that uses icon ids must name a catalog icon. Ids built in match arms,
 //! tuple tables and struct fields are not scanned.
 
-use craft_behavior::IconId;
-use craft_ui::primitives::has_icon;
-use craft_ui::testing::trial;
+use halopdf_behavior::IconId;
+use halopdf_ui::primitives::has_icon;
+use halopdf_ui::testing::trial;
 use std::path::{Path, PathBuf};
 
 /// The ways a source file writes an icon id as a string literal; a `const NAME_ICON: &str = ".."` is read by
@@ -37,13 +37,13 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Whether a crate can name catalog icons: craft-behavior, which defines `IconId`, or a crate that depends on
-/// it or on a craft-ui crate. Elsewhere `icon("..")` is the crate's own, such as a plain-egui menu's glyph.
+/// Whether a crate can name catalog icons: halopdf-behavior, which defines `IconId`, or a crate that depends on
+/// it or on a halopdf-ui crate. Elsewhere `icon("..")` is the crate's own, such as a plain-egui menu's glyph.
 fn uses_icon_ids(krate: &Path) -> bool {
     let manifest = std::fs::read_to_string(krate.join("Cargo.toml")).unwrap_or_default();
     manifest.lines().any(|line| {
         let line = line.trim_start();
-        line == "name = \"craft-behavior\"" || line.starts_with("craft-behavior") || line.starts_with("craft-ui")
+        line == "name = \"halopdf-behavior\"" || line.starts_with("halopdf-behavior") || line.starts_with("halopdf-ui")
     })
 }
 

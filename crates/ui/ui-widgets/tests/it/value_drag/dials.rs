@@ -2,11 +2,11 @@
 //! `PointPicker` sets the point under a press in the press pass, moves one axis per arrow key, pages y and takes x to
 //! its edges.
 
-use craft_behavior::Mixed;
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::testing::{EditKind, Fixture, Story, StoryData, StoryOutput, trial};
-use craft_ui::value_drag::{AngleDial, PointPicker};
 use egui::{Key, Modifiers, Ui, Vec2};
+use halopdf_behavior::Mixed;
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::testing::{EditKind, Fixture, Story, StoryData, StoryOutput, trial};
+use halopdf_ui::value_drag::{AngleDial, PointPicker};
 
 fn at_turn_end(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     AngleDial::new(data.bind("angle", 180.0)).label("Angle").show(ui).into()

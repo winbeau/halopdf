@@ -12,10 +12,10 @@ use crate::primitives::textures::{Revision, TextureStore, TextureStoreOptions, U
 use crate::primitives::{ContentPainterCx, Dashes, PaintShape, StrokeWidth};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
-use craft_behavior::kurbo::{self, BezPath, PathEl, Rect};
-use craft_behavior::{CanvasView, Input, Metrics};
 use egui::epaint::Vertex;
 use egui::{Color32, ColorImage, Mesh, Pos2, Response, Shape, Stroke, pos2};
+use halopdf_behavior::kurbo::{self, BezPath, PathEl, Rect};
+use halopdf_behavior::{CanvasView, Input, Metrics};
 
 pub use hover::HoverMask;
 

@@ -3,7 +3,7 @@
 //!
 //! Each piece is a pure rule over a [`CanvasView`]: the app (or the canvas's body) reads the pass's input from the
 //! runtime, asks the rule for the new view and copies it back into its own view. Zooms go through
-//! `craft_behavior::canvas::zoom` and clamp to the [`ZoomLadder`](craft_behavior::ZoomLadder). With Overscroll off
+//! `halopdf_behavior::canvas::zoom` and clamp to the [`ZoomLadder`](halopdf_behavior::ZoomLadder). With Overscroll off
 //! the caller clamps the result with the canvas's scroll limits.
 
 pub(crate) mod autoscroll;
@@ -19,9 +19,9 @@ pub use options::{MiddleAutoscrollFeel, MiddleButton, NavigationOptions, WheelSc
 pub use wheel::{WheelAction, WheelInput, WheelNavigation};
 
 use super::frame_step;
-use craft_behavior::kurbo::{Rect as DocRect, Size, Vec2 as DocVec};
-use craft_behavior::{CanvasView, Wheel, WheelPhase, WheelUnit};
 use egui::{Rect, Vec2};
+use halopdf_behavior::kurbo::{Rect as DocRect, Size, Vec2 as DocVec};
+use halopdf_behavior::{CanvasView, Wheel, WheelPhase, WheelUnit};
 
 /// Moves `view` by `delta` screen points (a Hand drag, a scroll): the document follows the pointer, in any rotation
 /// or mirror.

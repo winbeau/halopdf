@@ -4,7 +4,7 @@
 //! label's first letter not yet used in the level, so a translated label needs no extra work. Letters are ASCII
 //! letters and digits, the keys the keyboard reports as such, and upper case in the folder's language.
 
-use craft_i18n::Folder;
+use halopdf_i18n::Folder;
 
 /// The label without its `&` marker, and the letter the first marker names. `&&` is a literal ampersand, a
 /// marker before something other than an ASCII letter or digit names no letter, and later markers are dropped.

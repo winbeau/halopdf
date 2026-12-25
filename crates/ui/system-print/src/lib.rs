@@ -37,7 +37,7 @@ pub mod ui;
 pub mod testing {
 
     #[cfg(feature = "suite")]
-    craft_ui::registry!();
+    halopdf_ui::registry!();
 }
 
 /// A system spooler failure. Document permissions belong to the caller.
@@ -500,7 +500,7 @@ pub const HAS_DRIVER_SETTINGS_DIALOG: bool = cfg!(windows);
 /// `job.driver_settings` holds the new settings. `Ok(false)`: the user canceled, or the dialog
 /// returned the settings it opened on unchanged (some drivers return OK from Cancel), and the job
 /// is unchanged. The settings are kept in the job only; unlike [`open_printer_preferences`],
-/// craft-print does not save them as the printer's defaults.
+/// halopdf-system-print does not save them as the printer's defaults.
 ///
 /// The paper, orientation and scaling the job's ticket sets are its own, whatever the dialog
 /// shows. An error says which step failed: the printer, reading the driver's settings, or the
@@ -815,7 +815,7 @@ pub(crate) fn printer_list(queues: impl IntoIterator<Item = (String, Option<bool
         .collect()
 }
 
-/// A printer list in the text form craft-print's former PowerShell backend printed: one per line,
+/// A printer list in the text form halopdf-system-print's former PowerShell backend printed: one per line,
 /// `*` before the system default, followed by a tab and 2/1 for duplex support. The first `*`
 /// wins when a broken spooler marks more than one. [`printers`] no longer uses it; it stays for
 /// callers that parse lists in this form.
@@ -1082,13 +1082,13 @@ pub fn command_preview(job: &Job) -> Result<Vec<String>, Error> {
 }
 
 #[cfg(all(test, feature = "screen-testing"))]
-extern crate self as craft_print;
+extern crate self as halopdf_system_print;
 #[cfg(all(test, feature = "screen-testing"))]
 #[path = "../tests/it/main.rs"]
 pub(crate) mod integration;
 
 #[cfg(test)]
 fn main() {
-    craft_ui::registry!();
-    craft_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &craft_ui::testing::Registry::of(&[register]));
+    halopdf_ui::registry!();
+    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &halopdf_ui::testing::Registry::of(&[register]));
 }

@@ -1,13 +1,13 @@
 //! The app's pages share the Keyboard Shortcuts dialog's width and navigation.
 
-use craft_host::target::Os;
-use craft_keymap::{Platform, Profiles};
-use craft_menu::shortcuts::{Area, DialogState, DialogTab, ShortcutsDialog};
-use craft_theme::ThemeId;
-use craft_ui::contract::Role;
-use craft_ui::runtime::egui::access::AccessTree;
-use craft_ui::runtime::env::RootEnv;
-use craft_ui::testing::{Fixture, Frames, pointer, trial};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Platform, Profiles};
+use halopdf_menu::shortcuts::{Area, DialogState, DialogTab, ShortcutsDialog};
+use halopdf_theme::ThemeId;
+use halopdf_ui::contract::Role;
+use halopdf_ui::runtime::egui::access::AccessTree;
+use halopdf_ui::runtime::env::RootEnv;
+use halopdf_ui::testing::{Fixture, Frames, pointer, trial};
 
 use super::fixture;
 

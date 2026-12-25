@@ -7,10 +7,10 @@ use crate::runtime::focus::{FocusPolicy, Initial};
 use crate::runtime::motion::{MotionSpec, spec};
 use crate::runtime::overlay::{Backdrop, Rank};
 use crate::runtime::windows::ResizeEdge;
-use craft_behavior::overlay::{Align, MinWidth, Side};
-use craft_behavior::{GesturePhase, OwnerClass};
 use egui::emath::TSTransform;
 use egui::{Align2, Id, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::overlay::{Align, MinWidth, Side};
+use halopdf_behavior::{GesturePhase, OwnerClass};
 use std::borrow::Cow;
 
 /// What a press outside the layer and its anchor does.

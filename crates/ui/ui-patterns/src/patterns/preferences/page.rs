@@ -24,10 +24,10 @@ use crate::runtime::requests::ColorRequest;
 use crate::sections::Section;
 use crate::style::TypeRole;
 use crate::text::TextField;
-use craft_behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection, SelectionChange};
-use craft_i18n::matcher::Matcher;
-use craft_theme::variant::Tone;
 use egui::{Response, Ui};
+use halopdf_behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection, SelectionChange};
+use halopdf_i18n::matcher::Matcher;
+use halopdf_theme::variant::Tone;
 use std::sync::Arc;
 
 /// How a [`PreferencesPage`] lays out the host's pages. Both keep the same search, rows, edits and Reset Section.

@@ -35,7 +35,7 @@ mod caption_icons;
 
 pub use caption_button::{CaptionButton, CaptionPlan, CaptionSlot};
 pub use caption_icons::{CaptionIcon, CaptionIcons, CaptionMask};
-pub use craft_window::policy::{CaptionFamily, Captions, Frame, MacInset};
+pub use halopdf_window::policy::{CaptionFamily, Captions, Frame, MacInset};
 
 // A document's window: a container in its own OS viewport.
 

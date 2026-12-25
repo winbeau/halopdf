@@ -1,9 +1,9 @@
 //! Page keys: Photoshop's keyboard scrolling of a canvas, read from the intents a focused canvas takes.
 
 use super::pan;
-use craft_behavior::kurbo::{Point, Size, Vec2 as DocVec};
-use craft_behavior::{CanvasView, MoveMods, NavMove};
 use egui::Vec2;
+use halopdf_behavior::kurbo::{Point, Size, Vec2 as DocVec};
+use halopdf_behavior::{CanvasView, MoveMods, NavMove};
 
 /// What a page key does to the view.
 #[derive(Clone, Copy, Debug, PartialEq)]

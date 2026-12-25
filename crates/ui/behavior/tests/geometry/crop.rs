@@ -1,7 +1,7 @@
 //! The crop frame's geometry: resizing, fitting into the canvas, keeping a turned frame inside, the guides and the
 //! turn grid.
 
-use craft_behavior::geometry::{AspectHold, BoxPart, CropBox, CropGuide, turn_grid};
+use halopdf_behavior::geometry::{AspectHold, BoxPart, CropBox, CropGuide, turn_grid};
 use kurbo::{Point, Rect, Size, Vec2};
 
 #[test]

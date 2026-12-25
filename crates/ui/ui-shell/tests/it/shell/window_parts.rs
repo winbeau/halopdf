@@ -1,14 +1,14 @@
 //! The caption record: exclusive parts tagged with their window role read back through
 //! `WindowHost::caption_regions`.
 
-use craft_behavior::{PartKey, Sense};
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, MemoView, PartsCx, Props as _, Role, Show as _};
-use craft_ui::runtime::windows::{ResizeEdge, WindowHit, WindowHost};
-use craft_ui::shell::Caption;
-use craft_ui::testing::{MemoRun, last_pass_memo_runs, trial};
-use craft_ui_test_kit::contract::PlainStyle;
-use craft_ui_test_kit::windows::Windows;
 use egui::{Rect, Response, Vec2, ViewportId, pos2, vec2};
+use halopdf_behavior::{PartKey, Sense};
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, MemoView, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::runtime::windows::{ResizeEdge, WindowHit, WindowHost};
+use halopdf_ui::shell::Caption;
+use halopdf_ui::testing::{MemoRun, last_pass_memo_runs, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
+use halopdf_ui_test_kit::windows::Windows;
 
 const MOVE: PartKey = PartKey::new("move");
 const CLOSE: PartKey = PartKey::new("close");
@@ -19,7 +19,7 @@ const BUTTON: f32 = 32.0;
 const GRIP: f32 = 4.0;
 
 /// A title bar: a move band over the whole bar, a close button at its end and a grip along its top edge.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Bar {
     #[common]
     common: Common,
@@ -30,7 +30,7 @@ impl Component for Bar {
     type Style = PlainStyle;
     type Output = Response;
 
-    fn style(_: &craft_ui::style::StyleCx<'_>, _: BarStyleKey) -> PlainStyle {
+    fn style(_: &halopdf_ui::style::StyleCx<'_>, _: BarStyleKey) -> PlainStyle {
         PlainStyle::default()
     }
 
@@ -114,8 +114,8 @@ fn title_bar(_: &mut (), ui: &mut egui::Ui) {
 /// as it does under the app's own pointer, so a release on it is a click and a press that ends elsewhere is none.
 #[trial]
 fn caption_events_from_the_window_procedure_drive_the_maximize_button() {
-    use craft_ui::shell::{CaptionButton, CaptionFamily};
-    use craft_window::native::{CaptionEvent, Hits};
+    use halopdf_ui::shell::{CaptionButton, CaptionFamily};
+    use halopdf_window::native::{CaptionEvent, Hits};
 
     let windows = Windows::new();
     let maximize = |windows: &Windows| {
@@ -155,14 +155,14 @@ fn caption_events_from_the_window_procedure_drive_the_maximize_button() {
 /// sends no resize of the app's.
 #[trial]
 fn with_the_hit_sink_the_window_region_answers_the_platforms_hit_test() {
-    use craft_host::target::{Caps, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind};
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::runtime::InstallSpec;
-    use craft_ui::shell::{CaptionFamily, Captions, Frame, ShellRegion, Title, TitleBar};
-    use craft_ui::testing::pointer::{moved, press, release};
-    use craft_ui::testing::windows::NoWindows;
-    use craft_window::policy::{Decision, Desktop, DesktopKind};
     use egui::ViewportCommand;
+    use halopdf_host::target::{Caps, Os, ShellInfo, WindowChrome, WindowInfo, WindowKind};
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::runtime::InstallSpec;
+    use halopdf_ui::shell::{CaptionFamily, Captions, Frame, ShellRegion, Title, TitleBar};
+    use halopdf_ui::testing::pointer::{moved, press, release};
+    use halopdf_ui::testing::windows::NoWindows;
+    use halopdf_window::policy::{Decision, Desktop, DesktopKind};
     use std::cell::Cell;
     use std::sync::Arc;
 
@@ -170,7 +170,7 @@ fn with_the_hit_sink_the_window_region_answers_the_platforms_hit_test() {
         .os(Os::Windows)
         .caps(Caps::native(Os::Windows))
         .window(WindowInfo::new(WindowKind::Main).chrome(WindowChrome::Integrated));
-    let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+    let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
     let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
     let windows = Windows::with(InstallSpec::new(shell, Arc::new(NoWindows)).frame(Decision { frame, overridden: None, desktop }));

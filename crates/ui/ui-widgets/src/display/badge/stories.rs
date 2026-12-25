@@ -4,11 +4,11 @@ use super::Badge;
 use crate::contract::{Props as _, Show as _, ShowContainer as _};
 use crate::layout_components::Row;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_theme::{
+use egui::Ui;
+use halopdf_theme::{
     Variant,
     variant::{Emphasis, Tone},
 };
-use egui::Ui;
 
 /// Every tone with its name, in the order the tones' badges show.
 const TONES: [(Tone, &str); 6] =

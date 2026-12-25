@@ -5,10 +5,10 @@
 //! [`declare`] in its parts, `pointer` and [`keys`] in its update, and [`describe`] in its access, and declares `KeyUse::SPLITTER` for the arrow keys.
 
 use crate::contract::{Access, Component, Cx, Focus as _, Name, Numeric, PartBuilder, PartsCx, Pointer as _, Role};
-use craft_behavior::dock::DockEdge;
-use craft_behavior::nav::{StepResult, ValueAxes, ValueSteps, step_value};
-use craft_behavior::{Axis, CursorIcon, Flow, HitLevel, HitPriority, NavMove, PartKey, PressPhase, Sense};
 use egui::{Pos2, Rect};
+use halopdf_behavior::dock::DockEdge;
+use halopdf_behavior::nav::{StepResult, ValueAxes, ValueSteps, step_value};
+use halopdf_behavior::{Axis, CursorIcon, Flow, HitLevel, HitPriority, NavMove, PartKey, PressPhase, Sense};
 
 /// A divider as its container lays it out, in reading order.
 #[derive(Clone, Copy, Debug, PartialEq)]

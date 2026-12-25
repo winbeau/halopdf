@@ -2,26 +2,26 @@
 //! docking the whole window by dragging its title row. A context menu opened in a palette places its popup window as
 //! it places the menu in the main window.
 
-use craft_behavior::dock::{Action, Column, DockEdge, Floating, Group, Layout, Node, Permissions, Workspace};
-use craft_behavior::placement::Placement;
-use craft_host::target::{Backend, Caps, Os, ShellInfo};
-use craft_ui::buttons::Button;
-use craft_ui::contract::Role;
-use craft_ui::contract::{Bind, BodyCx, DropMark, PlainData, Show as _, ShowContainer as _, SizeLimits, Tracked};
-use craft_ui::display::Text;
-use craft_ui::docking::{DockConfig, DockGrid, DockPanels, PanelSpec, PanelSpecs};
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::popover::DropVeil;
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::drag;
-use craft_ui::testing::access::AccessTree;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::{moved, press, release, secondary};
-use craft_ui::testing::trial;
-use craft_ui::testing::windows::FakeSystem;
-use craft_ui_test_kit::windows::{AppKitWindow, Out, Windows};
 use egui::{Event, HoveredFile, Key, Modifiers, Pos2, Rect, Ui, Vec2, ViewportBuilder, ViewportCommand, ViewportEvent, ViewportId, ViewportInfo};
+use halopdf_behavior::dock::{Action, Column, DockEdge, Floating, Group, Layout, Node, Permissions, Workspace};
+use halopdf_behavior::placement::Placement;
+use halopdf_host::target::{Backend, Caps, Os, ShellInfo};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::Role;
+use halopdf_ui::contract::{Bind, BodyCx, DropMark, PlainData, Show as _, ShowContainer as _, SizeLimits, Tracked};
+use halopdf_ui::display::Text;
+use halopdf_ui::docking::{DockConfig, DockGrid, DockPanels, PanelSpec, PanelSpecs};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::popover::DropVeil;
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::drag;
+use halopdf_ui::testing::access::AccessTree;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::{moved, press, release, secondary};
+use halopdf_ui::testing::trial;
+use halopdf_ui::testing::windows::FakeSystem;
+use halopdf_ui_test_kit::windows::{AppKitWindow, Out, Windows};
 use std::sync::Arc;
 
 /// The root window and the palette overlap; the palette is the larger.
@@ -74,7 +74,7 @@ struct MoveProbe(Vec<bool>);
 impl DockPanels<u32> for MoveProbe {
     fn body(&mut self, _: &u32, ui: &mut Ui, _: &mut BodyCx<'_>) {
         let ctx = ui.ctx();
-        self.0.push(craft_ui::testing::windows::moved_by_app(ctx, ctx.viewport_id()));
+        self.0.push(halopdf_ui::testing::windows::moved_by_app(ctx, ctx.viewport_id()));
     }
 }
 
@@ -1007,7 +1007,7 @@ struct BodyProbe(Vec<ViewportId>);
 impl DockPanels<u32> for BodyProbe {
     fn body(&mut self, panel: &u32, ui: &mut Ui, _: &mut BodyCx<'_>) {
         let ctx = ui.ctx();
-        if *panel == 1 && !craft_ui::testing::is_measuring(ctx) {
+        if *panel == 1 && !halopdf_ui::testing::is_measuring(ctx) {
             self.0.push(ctx.viewport_id());
         }
     }
@@ -1147,7 +1147,7 @@ fn hovered_arrow(dock: &mut NativeDock, at: &mut Rect) -> (Out, Rect) {
     let arrow = Pos2::new(if end { at.width() - 4.0 } else { 4.0 }, 4.0);
     collapsed_frame(dock, &mut BodyProbe::default(), at, vec![], vec![moved(arrow)]);
     // The tooltip shows after its delay, at 60 frames a second.
-    let frames = (craft_ui::contract::tooltip::DELAY * 60.0).ceil() as usize + 2;
+    let frames = (halopdf_ui::contract::tooltip::DELAY * 60.0).ceil() as usize + 2;
     for _ in 0..frames {
         collapsed_frame(dock, &mut BodyProbe::default(), at, vec![], vec![]);
     }

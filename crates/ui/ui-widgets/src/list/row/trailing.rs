@@ -4,8 +4,8 @@ use super::ListRow;
 use crate::contract::Hosted as HostedLeaf;
 use crate::primitives::{IconSpec, Span, TextRun};
 use crate::runtime::env::Label;
-use craft_theme::TypeRole;
 use egui::Vec2;
+use halopdf_theme::TypeRole;
 
 /// The key of a pressable trailing item, chosen by the caller: a row's parts are told apart by it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -22,7 +22,7 @@ impl TrailingPart {
     }
 
     /// The row part this item is: a drag handle has no access node, so a test finds its place by this part.
-    pub fn part(self) -> craft_behavior::PartRef {
+    pub fn part(self) -> halopdf_behavior::PartRef {
         super::show::TRAILING.at(u64::from(self.0))
     }
 }

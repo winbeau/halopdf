@@ -1,12 +1,12 @@
 //! Focus after the focused stop goes away.
 
-use craft_ui::contract::{ContainerProps, Props as _, Scroll, Show as _, ShowContainer as _};
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::testing::layout::{Block, in_region};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::body::Slab;
-use craft_ui_test_kit::contract::{Probe, Seen};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_ui::contract::{ContainerProps, Props as _, Scroll, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::testing::layout::{Block, in_region};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::body::Slab;
+use halopdf_ui_test_kit::contract::{Probe, Seen};
 use std::cell::{Cell, RefCell};
 
 const ORIGIN: Pos2 = Pos2::new(10.0, 10.0);
@@ -38,11 +38,11 @@ fn a_stop_that_inherits_the_focus_from_a_removed_one_is_not_revealed() {
     let first_id = first.borrow().id.expect("the first stop ran");
     request(&frames.ctx, FocusTarget::Id(first_id));
     frames.idle(3, &mut show);
-    assert_eq!(craft_ui::testing::focus::egui_focused(&frames.ctx), Some(first_id), "the first stop took the focus");
+    assert_eq!(halopdf_ui::testing::focus::egui_focused(&frames.ctx), Some(first_id), "the first stop took the focus");
     let start = top.get();
     shown.set(false);
     frames.idle(6, &mut show);
     let next_id = next.borrow().id.expect("the next stop ran");
-    assert_eq!(craft_ui::testing::focus::egui_focused(&frames.ctx), Some(next_id), "the next stop inherits the focus");
+    assert_eq!(halopdf_ui::testing::focus::egui_focused(&frames.ctx), Some(next_id), "the next stop inherits the focus");
     assert!((top.get() - start).abs() < 0.5, "the body keeps its offset: content top {} from {start}", top.get());
 }

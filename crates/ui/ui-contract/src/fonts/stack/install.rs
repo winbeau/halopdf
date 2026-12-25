@@ -38,7 +38,7 @@ const LINE_PROBE_SIZE: f32 = 100.0;
 /// What text layout and control sizing read of the stack last installed in a context, read once per layout or pass.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct StackFacts {
-    /// Whether the OS's interface face draws in the proportional family ([`craft_theme::InterfaceFont::System`], once
+    /// Whether the OS's interface face draws in the proportional family ([`halopdf_theme::InterfaceFont::System`], once
     /// the face resolved).
     pub system_ui: bool,
     /// Whether the semibold family exists.
@@ -75,7 +75,7 @@ impl Stack {
     /// A stack with [`super::UiFonts::served_faces`] and a [`super::UiFonts::fetcher`] also fetches
     /// them (see there); the faces already fetched for an earlier stack are added at once.
     ///
-    /// A stack built with [`craft_theme::InterfaceFont::System`] before the system face resolved is
+    /// A stack built with [`halopdf_theme::InterfaceFont::System`] before the system face resolved is
     /// installed without it, then again with it at the start of the first pass after it resolves,
     /// unless another stack is installed in `ctx` first (see [`super::UiFonts::interface_font`]).
     pub fn install(&self, ctx: &Context) {

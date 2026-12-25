@@ -1,6 +1,6 @@
 //! The words of the workspace's crates: one id carries one text, wherever the `words!` tables sit.
 
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use std::collections::BTreeMap;
 use std::fs;

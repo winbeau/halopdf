@@ -5,16 +5,16 @@
 //! group's Close action. What is left is policy, in these functions: whether a window of the dock model gets an
 //! OS window, what kind of window it is, where it opens on the connected monitors, and what the dock model records
 //! when the OS moves or resizes it. `DockArea` and `FloatingGroup` call them. A native window keeps the
-//! [`Placement`](craft_behavior::placement::Placement) app windows keep, and opens where [`place`] puts it.
+//! [`Placement`](halopdf_behavior::placement::Placement) app windows keep, and opens where [`place`] puts it.
 
 use super::{DockConfig, FloatingGroupOutput, PanelSpec};
 use crate::runtime::drag;
 use crate::runtime::windows::{WindowAction, WindowHost, WindowSpec};
-use craft_behavior::GesturePhase;
-use craft_behavior::dock::{Action, Floating};
-use craft_behavior::placement::{Defaults, monitor_of, place};
-use craft_host::target::WindowKind;
 use egui::{Context, Pos2, Rect, Vec2, ViewportId};
+use halopdf_behavior::GesturePhase;
+use halopdf_behavior::dock::{Action, Floating};
+use halopdf_behavior::placement::{Defaults, monitor_of, place};
+use halopdf_host::target::WindowKind;
 
 /// How far the OS-reported size of a window may differ from the one the dock model keeps before the difference is a
 /// resize: the OS rounds to pixels, and a model that records its own rounding would re-send it for ever.
@@ -156,5 +156,5 @@ pub(crate) fn fade(ctx: &Context, output: &FloatingGroupOutput) {
     let host = WindowHost::of(ctx);
     let Some(viewport) = host.viewport_of(output.response.id) else { return };
     let highlighted = drag::moves(ctx, viewport) && drag::mark(ctx).is_some();
-    host.act(viewport, WindowAction::SetOpacity(if highlighted { craft_theme::Opacity::MOVING } else { 1.0 }));
+    host.act(viewport, WindowAction::SetOpacity(if highlighted { halopdf_theme::Opacity::MOVING } else { 1.0 }));
 }

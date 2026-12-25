@@ -1,4 +1,4 @@
-# craft-i18n
+# halopdf-i18n
 
 Translations for the Craft apps: lookup with fallback, plurals, language names and the system
 locale, over the catalogs of [craft-i18n](https://github.com/benandez/craft-i18n) (the data
@@ -16,16 +16,16 @@ This crate never reads files.
 use std::cell::Cell;
 use std::sync::LazyLock;
 
-include!(concat!(env!("OUT_DIR"), "/craft_i18n.rs")); // pub static CRAFT_I18N: &craft_i18n::Embedded
+include!(concat!(env!("OUT_DIR"), "/halopdf_i18n.rs")); // pub static CRAFT_I18N: &halopdf_i18n::Embedded
 
-pub static I18N: LazyLock<craft_i18n::I18n> = LazyLock::new(|| {
+pub static I18N: LazyLock<halopdf_i18n::I18n> = LazyLock::new(|| {
     let offered: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect(); // the app's own list
-    let (i18n, problems) = craft_i18n::I18n::new(CRAFT_I18N, &offered); // parses nothing yet
+    let (i18n, problems) = halopdf_i18n::I18n::new(CRAFT_I18N, &offered); // parses nothing yet
     problems.iter().for_each(|p| log::warn!("translation catalog: {p}"));
     i18n
 });
 
-thread_local! { static CURRENT: Cell<craft_i18n::Lang> = const { Cell::new(craft_i18n::Lang::EN) }; }
+thread_local! { static CURRENT: Cell<halopdf_i18n::Lang> = const { Cell::new(halopdf_i18n::Lang::EN) }; }
 
 macro_rules! tl { ($s:expr) => { $crate::I18N.t($crate::CURRENT.get(), $s) }; }
 ```
@@ -119,7 +119,7 @@ The app keeps its `tl!` macro, its language setting (`"auto"` → `I18N.system_l
   Gregorian years. The field order, names, digits and clock follow the region. CLDR 48 puts
   U+202F before AM and PM in English, so compare formatted strings after normalising it. If the
   data fails to load, `format` writes `YYYY-MM-DD hh:mm`. Relative times ("3 minutes ago") are
-  craft-ui's `localized::relative_age`.
+  halopdf-ui's `localized::relative_age`.
 - **Formatting region:** `Region` holds how numbers, times and measurements are written, apart
   from the interface language: the number and time locales (BCP 47), metric or US measurement, A4
   or Letter, and the decimal and grouping separators (or no grouping) and clock when the system

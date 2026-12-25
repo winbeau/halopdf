@@ -10,8 +10,8 @@ use crate::runtime::access::text::{self as text_access, Line, Run, TextFacts};
 use crate::runtime::egui::{editor as egui_editor, focus as egui_focus};
 use crate::runtime::focus::KeyUse;
 use crate::runtime::{commands, ime};
-use craft_behavior::{EditCommand, EditorInput, PartKey};
 use egui::{Rect, Ui};
+use halopdf_behavior::{EditCommand, EditorInput, PartKey};
 
 /// What `PartsCx::editor` leaves for step 8b.
 pub(crate) struct EditorDecl {

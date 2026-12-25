@@ -6,18 +6,18 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use craft_keymap::Mods;
-use craft_menu::{
+use egui::{Key, Modifiers};
+use halopdf_keymap::Mods;
+use halopdf_menu::{
     Alternate, Backend, Builtin, Chord, ClipboardKeys, CommandRef, Dispatch, Event, Gate, ItemState, LayoutOptions, MenuBar, NativeMenu, apply_state,
     mac_layout, structure_key,
 };
-use craft_ui::contract::{Props as _, Show as _, Tracked};
-use craft_ui::testing::focus::key_release;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::click;
-use craft_ui::testing::{Frames, trial};
-use craft_ui::text::SelectableText;
-use egui::{Key, Modifiers};
+use halopdf_ui::contract::{Props as _, Show as _, Tracked};
+use halopdf_ui::testing::focus::key_release;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::click;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui::text::SelectableText;
 
 use crate::sample::{chord, cmd, held, sample, typing};
 
@@ -260,8 +260,8 @@ fn shortcuts_the_layout_assigns_come_back_as_clicks() {
     assert!(assigned("file.exit") && assigned("prefs.general") && assigned(Builtin::Hide.id()));
     assert!(!assigned("edit.undo") && !assigned("prefs.keys"));
     let mut bar = sample(false, true);
-    bar.menus[0].children.push(craft_menu::Item::new("file.quit", "Quit").shortcut(chord("Cmd+Q")).role(craft_menu::ItemRole::Quit).into());
-    bar.tag_item(&cmd("file.exit"), craft_menu::ItemRole::About);
+    bar.menus[0].children.push(halopdf_menu::Item::new("file.quit", "Quit").shortcut(chord("Cmd+Q")).role(halopdf_menu::ItemRole::Quit).into());
+    bar.tag_item(&cmd("file.exit"), halopdf_menu::ItemRole::About);
     assert!(!mac_layout(&bar, &LayoutOptions::new("Sample")).bar.find(&cmd("file.quit")).unwrap().layout_shortcut, "the app's own ⌘Q");
 
     let cmd_q = chord("Cmd+Q");
@@ -325,7 +325,7 @@ fn sync_with_lays_the_menus_out_only_when_the_key_moves() {
         menu.sync_with(&model, || build(&model));
     }
     assert_eq!(builds.get(), 1, "a key that did not move lays the menus out once");
-    model.edit(|bar| bar.tag_menu("File", craft_menu::MenuRole::Other));
+    model.edit(|bar| bar.tag_menu("File", halopdf_menu::MenuRole::Other));
     menu.sync_with(&model, || build(&model));
     menu.sync_with(&model, || build(&model));
     assert_eq!(builds.get(), 2, "an edit moves the key once");

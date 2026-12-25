@@ -19,9 +19,9 @@ use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::reads::{self, BindKey};
 use crate::style::{Flags, StateSet, StyleCx, StyleView, UiTokens};
-use craft_behavior::{EditEvent, Flow, Gesture, ItemSource, KeyRole, PartRef, Proposal, Roving, Sense};
-use craft_theme::Variant;
 use egui::{Context, Id, Rect, Ui, Vec2};
+use halopdf_behavior::{EditEvent, Flow, Gesture, ItemSource, KeyRole, PartRef, Proposal, Roving, Sense};
+use halopdf_theme::Variant;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -163,7 +163,7 @@ impl<C: Component> Erased for Typed<'_, '_, C> {
         self.comp.get().bind().and_then(|bind| bind.key(id))
     }
 
-    fn fills(&self) -> Option<craft_behavior::Axis> {
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
         self.comp.get_ref().fills()
     }
 
@@ -293,7 +293,7 @@ impl<'a, C: Component> ErasedPass<'a> for TypedPass<'_, 'a, C> {
         self.comp.sense()
     }
 
-    fn wheel_notch(&self) -> craft_behavior::WheelNotch {
+    fn wheel_notch(&self) -> halopdf_behavior::WheelNotch {
         self.comp.wheel_notch()
     }
 
@@ -305,7 +305,7 @@ impl<'a, C: Component> ErasedPass<'a> for TypedPass<'_, 'a, C> {
         C::paint_outset(tokens)
     }
 
-    fn padding(&self, rect: Rect) -> craft_behavior::Insets {
+    fn padding(&self, rect: Rect) -> halopdf_behavior::Insets {
         self.comp.padding(rect, self.cx.style)
     }
 

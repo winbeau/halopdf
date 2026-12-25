@@ -17,7 +17,7 @@ mod language;
 mod served;
 mod stack;
 
-pub use craft_fonts_build::EmbeddedFace;
+pub use halopdf_fonts_build::EmbeddedFace;
 pub use language::I18nScripts;
 pub use served::loader::{FetchDone, FetchWake, FontFetcher};
 pub use stack::{CjkRows, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};

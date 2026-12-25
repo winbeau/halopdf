@@ -1,5 +1,5 @@
 [package]
-name = "craft-draw"
+name = "halopdf-draw"
 description = "The box that moves, resizes and turns an object on a canvas, and the quad that marks a page seen at an angle."
 version.workspace = true
 edition.workspace = true
@@ -17,20 +17,20 @@ harness = false
 workspace = true
 
 [features]
-suite = ["screen-testing", "craft-ui/suite"]
+suite = ["screen-testing", "halopdf-ui/suite"]
 default = []
-# The tool widgets (`craft_draw::ui`).
-ui = ["dep:craft-behavior", "dep:craft-keymap", "dep:craft-ui", "dep:egui"]
+# The tool widgets (`halopdf_draw::ui`).
+ui = ["dep:halopdf-behavior", "dep:halopdf-keymap", "dep:halopdf-ui", "dep:egui"]
 # The widgets' stories and trials (`tests/it`).
-screen-testing = ["ui", "craft-ui/testing"]
+screen-testing = ["ui", "halopdf-ui/testing"]
 
 [dependencies]
-craft-behavior = { workspace = true, optional = true }
-craft-keymap = { workspace = true, optional = true }
-craft-theme = { workspace = true }
-craft-ui = { workspace = true, optional = true }
+halopdf-behavior = { workspace = true, optional = true }
+halopdf-keymap = { workspace = true, optional = true }
+halopdf-theme = { workspace = true }
+halopdf-ui = { workspace = true, optional = true }
 egui = { workspace = true, optional = true }
 
 [dev-dependencies]
-craft-ui = { workspace = true, features = ["suite"] }
+halopdf-ui = { workspace = true, features = ["suite"] }
 egui = { workspace = true }

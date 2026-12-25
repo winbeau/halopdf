@@ -1,4 +1,4 @@
-//! `craft_platform::default_app`.
+//! `halopdf_desktop::default_app`.
 
 use crate::default_app::path_from_arg;
 

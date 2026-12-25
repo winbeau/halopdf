@@ -56,8 +56,8 @@ pub fn write_backup(path: &Path, text: &str) -> io::Result<()> {
         if backup.exists() {
             std::fs::set_permissions(&backup, std::fs::Permissions::from_mode(mode & 0o700))?;
         }
-        craft_atomic::WriteOptions::default()
-            .with_new_file_permissions(craft_atomic::NewFilePermissions::Private)
+        halopdf_atomic::WriteOptions::default()
+            .with_new_file_permissions(halopdf_atomic::NewFilePermissions::Private)
             .atomic_write(&backup, text.as_bytes())?;
         // The group bits were granted to the config's group; the new file may have been created
         // in another (a setgid directory, a different primary group).
@@ -66,8 +66,8 @@ pub fn write_backup(path: &Path, text: &str) -> io::Result<()> {
     }
     #[cfg(not(unix))]
     {
-        craft_atomic::WriteOptions::default()
-            .with_new_file_permissions(craft_atomic::NewFilePermissions::Private)
+        halopdf_atomic::WriteOptions::default()
+            .with_new_file_permissions(halopdf_atomic::NewFilePermissions::Private)
             .atomic_write(&backup, text.as_bytes())
     }
 }

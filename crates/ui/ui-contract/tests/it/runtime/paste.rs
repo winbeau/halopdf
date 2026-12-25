@@ -1,9 +1,9 @@
 //! A paste the platform delivers as a clipboard event while no focused component lists Paste fires the app's Paste
 //! command with the event's content, so the app pastes what the event held in the pass that runs the command.
 
-use craft_ui::runtime::frame::take_output;
-use craft_ui::testing::{Frames, trial};
 use egui::{Event, Ui};
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::testing::{Frames, trial};
 
 #[trial]
 fn requested_paste_keeps_its_point_until_clipboard_delivery() {
@@ -12,7 +12,7 @@ fn requested_paste_keeps_its_point_until_clipboard_delivery() {
     frames.idle(2, &mut show);
     take_output(&frames.ctx);
     let point = egui::pos2(120.0, 180.0);
-    craft_ui::runtime::commands::request_paste_at(&frames.ctx, point);
+    halopdf_ui::runtime::commands::request_paste_at(&frames.ctx, point);
     frames.idle(1, &mut show);
     frames.frame(vec![Event::Paste("content".into())], &mut show);
     let mut delivered = Vec::new();

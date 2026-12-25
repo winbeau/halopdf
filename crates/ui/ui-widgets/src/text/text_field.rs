@@ -11,8 +11,8 @@ use crate::contract::{
 };
 use crate::primitives::{Completer, IconSpec, SubmitKey, TabKey, TextOptions, TextRun, Wrap};
 use crate::runtime::env::{Label, Message};
-use craft_behavior::{Codec, EditEvent, IconId, Insets, Mixed, PartKey, PlainText, Proposal, Sense};
 use egui::{Id, Rect, Vec2};
+use halopdf_behavior::{Codec, EditEvent, IconId, Insets, Mixed, PartKey, PlainText, Proposal, Sense};
 use smallvec::SmallVec;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -356,7 +356,7 @@ impl<C: Codec + Clone + 'static> Component for TextField<'_, C> {
         }
         style.metrics = style.metrics.min_size(Vec2::new(0.0, style.metrics.min_size.y));
         if key.bare {
-            let clear = cx.color(craft_theme::Rgba::TRANSPARENT);
+            let clear = cx.color(halopdf_theme::Rgba::TRANSPARENT);
             style.surface.kind = None;
             style.surface.fill.off.rest = clear;
             if let Some(border) = &mut style.surface.border {

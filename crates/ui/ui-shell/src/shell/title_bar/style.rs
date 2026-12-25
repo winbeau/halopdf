@@ -6,7 +6,7 @@
 //! token: the corner size belongs to the window's grips, the gaps to the body's row gap.
 
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::Metrics;
+use halopdf_behavior::Metrics;
 
 /// The style of a title bar.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]

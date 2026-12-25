@@ -1,19 +1,19 @@
 //! A face's own access facts reach its part's sub-node in the composite that paints it.
 
-use craft_behavior::PartKey;
-use craft_theme::Srgba;
-use craft_ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, PartsCx, Props as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Id, Rect, Vec2};
+use halopdf_behavior::PartKey;
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 
 const SWATCH: PartKey = PartKey::new("swatch");
 
 /// A swatch face: it words its colour and reports the colour.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Chip {
     #[common]
     common: Common,
@@ -38,7 +38,7 @@ impl Component for Chip {
 }
 
 /// One part painted with a `Chip` face, faded to `fade` when set; its own `access` declares no node for the part.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Palette {
     #[common]
     common: Common,

@@ -1,12 +1,12 @@
 //! The accessibility bridge: what a describer adds reaches the page view's tree.
 
-use craft_pages::layout::LayoutOptions;
-use craft_pages::ui::fixtures::{DemoPages, PAPER};
-use craft_pages::ui::view::PlacedPage;
-use craft_pages::ui::{AccessBuilder, AccessDescriber, AccessPosition, BlockRole, PageView, PageViewState};
-use craft_ui::contract::Role;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, vec2};
+use halopdf_pages::layout::LayoutOptions;
+use halopdf_pages::ui::fixtures::{DemoPages, PAPER};
+use halopdf_pages::ui::view::PlacedPage;
+use halopdf_pages::ui::{AccessBuilder, AccessDescriber, AccessPosition, BlockRole, PageView, PageViewState};
+use halopdf_ui::contract::Role;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

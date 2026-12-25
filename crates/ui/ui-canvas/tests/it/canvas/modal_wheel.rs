@@ -1,18 +1,18 @@
 //! The wheel over a canvas a modal covers.
 
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Size};
-use craft_ui::canvas::{Canvas, NavigationOptions};
-use craft_ui::contract::{Common, Component, Container, ContainerProps, Cx, Mount, Overlay, Props as _, Role, ShowContainer as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, pointer, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Response, Vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_ui::canvas::{Canvas, NavigationOptions};
+use halopdf_ui::contract::{Common, Component, Container, ContainerProps, Cx, Mount, Overlay, Props as _, Role, ShowContainer as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, pointer, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 
 /// A modal layer with an empty body.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container, unregistered)]
 struct Modal {
     #[common]

@@ -12,9 +12,9 @@ use crate::contract::{
 use crate::runtime::env::Label;
 use crate::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, SurfaceStyle, TextLook, TrackLook};
-use craft_behavior::{Flow, HitLevel, HitPriority, Metrics, PartKey, PressPhase, Proposal, Sense, WheelPhase};
-use craft_theme::Stateful;
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::{Flow, HitLevel, HitPriority, Metrics, PartKey, PressPhase, Proposal, Sense, WheelPhase};
+use halopdf_theme::Stateful;
 use std::ops::RangeInclusive;
 
 #[cfg(feature = "suite")]
@@ -243,7 +243,7 @@ impl Component for Slider<'_> {
 
     /// A host that keeps the value in `f32` writes the proposal back rounded to it: that is the gesture's own value.
     fn same_value(&self, proposed: &f64, host: &f64) -> bool {
-        craft_behavior::same_in_f32(*proposed, *host)
+        halopdf_behavior::same_in_f32(*proposed, *host)
     }
 
     fn update(&mut self, cx: &mut Cx<'_, Self>) {

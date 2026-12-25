@@ -14,8 +14,8 @@ use crate::runtime::egui::{alloc, child};
 use crate::runtime::env::{Env, Label};
 use crate::runtime::keys;
 use crate::runtime::memory::sub;
-use craft_behavior::Flow;
 use egui::{Id, Rect, Ui, UiBuilder, Vec2};
+use halopdf_behavior::Flow;
 
 /// What the step needs of the row it runs for.
 pub(crate) struct LabelIn<'a> {
@@ -41,7 +41,7 @@ pub(crate) struct LabelIn<'a> {
     /// The help line the container's footer shows; it joins the control's description with the label's detail.
     pub help: Option<&'a Label>,
     pub enabled: bool,
-    pub size: craft_theme::ControlSize,
+    pub size: halopdf_theme::ControlSize,
     /// The narrowest the control can be; a row too narrow for the label column, the gap and this stacks the label above.
     /// In an egui grid's cell (`egui_cell`), the width the control takes there: a leaf's ideal width.
     pub control_min: f32,
@@ -99,7 +99,7 @@ pub(crate) struct LeafLabel<'a> {
 
 /// What the label step hands its leaf child in every measure and run: the enabled state `under` gives with the
 /// child's own (a disabled field's label does not scrub), the size, and the inside label of `side`.
-pub(crate) fn leaf_under<C: Show>(env: &Env, side: &SideLabel, child: &C, (enabled, size): (bool, craft_theme::ControlSize)) -> Under {
+pub(crate) fn leaf_under<C: Show>(env: &Env, side: &SideLabel, child: &C, (enabled, size): (bool, halopdf_theme::ControlSize)) -> Under {
     let enabled = enabled && child.common(crate::contract::Internal::new()).enabled.unwrap_or(true);
     Under { enabled, size, inside: super::props::inside(env.view(), side, enabled) }
 }
@@ -127,7 +127,7 @@ pub(crate) fn decide_leaf<C: Show>(ui: &mut Ui, env: &Env, at: &LeafLabel<'_>, c
     // Read before the child measures: nothing it does there may count as a child placed in flow.
     let in_column = in_column(ui);
     // An egui grid's cell is as wide as the row takes, and the control shows at its ideal width there.
-    let proposal = if at.egui_cell { craft_behavior::Proposal::Ideal } else { craft_behavior::Proposal::Min };
+    let proposal = if at.egui_cell { halopdf_behavior::Proposal::Ideal } else { halopdf_behavior::Proposal::Min };
     let control_min = crate::contract::run::measure_under(child, &*ui, Some(at.id), proposal, Some(at.under)).x;
     let facts = LeafFacts { control_min, in_column, claims: C::LABELLED_AFTER };
     decide_step(ui, env, &leaf_input(env, at, at.row, facts, trailing))
@@ -357,7 +357,7 @@ pub(crate) fn report_after_reach(ctx: &egui::Context, env: &Env, side: &SideLabe
 pub(crate) fn flow_leaf<C: Show>(
     ui: &mut Ui,
     (id, owner): (Id, Id),
-    under: (bool, craft_theme::ControlSize),
+    under: (bool, halopdf_theme::ControlSize),
     label: Label,
     side: SideLabel,
     child: C,
@@ -379,7 +379,7 @@ pub(crate) fn flow_leaf<C: Show>(
 fn flow_leaf_row<C: Show>(
     ui: &mut Ui,
     (id, owner): (Id, Id),
-    under: (bool, craft_theme::ControlSize),
+    under: (bool, halopdf_theme::ControlSize),
     label: Label,
     side: SideLabel,
     child: C,
@@ -389,7 +389,7 @@ fn flow_leaf_row<C: Show>(
     let env = Env::of(ui);
     let mut child = child;
     let under = leaf_under(&env, &side, &child, under);
-    let ideal = crate::contract::run::measure_under(&mut child, &*ui, Some(id), craft_behavior::Proposal::Ideal, Some(&under));
+    let ideal = crate::contract::run::measure_under(&mut child, &*ui, Some(id), halopdf_behavior::Proposal::Ideal, Some(&under));
     if !in_cell {
         wrap_before(ui, &env, (&label, &side), ideal.x);
     }
@@ -477,7 +477,7 @@ pub fn reserve_caption(ui: &mut Ui, caption: &Label) {
     if env.values.get::<super::LabelScheme>() != super::LabelScheme::Inspector && !text.ends_with([':', '\u{ff1a}']) {
         leaf.colon = Some(super::colon_of(&env.words::<crate::runtime::words::CommonWords>()));
     }
-    let width = leaf.measure_in(ui, craft_behavior::Proposal::Ideal).x;
+    let width = leaf.measure_in(ui, halopdf_behavior::Proposal::Ideal).x;
     let _ = crate::layout::ambient_width(ui.ctx(), &crate::layout::LABELS, width);
 }
 
@@ -501,7 +501,7 @@ fn wrap_before(ui: &mut Ui, env: &Env, (label, side): (&Label, &SideLabel), cont
     let text = if side.shows_no_leaf(false) {
         0.0
     } else {
-        LabelLeaf::new(side.kind.shown(label).clone(), 0.0).measure_in(ui, craft_behavior::Proposal::Ideal).x + label_gap(env)
+        LabelLeaf::new(side.kind.shown(label).clone(), 0.0).measure_in(ui, halopdf_behavior::Proposal::Ideal).x + label_gap(env)
     };
     if control + text > rest.width() {
         // The row's cursor may reach down without end (a room unbounded below), and `end_row` starts the next line

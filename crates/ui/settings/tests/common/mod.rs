@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use craft_settings::{DocumentMut, Location, MigrateError, OpenOptions, Probe, Settings, SettingsStore};
+use halopdf_settings::{DocumentMut, Location, MigrateError, OpenOptions, Probe, Settings, SettingsStore};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
@@ -83,7 +83,7 @@ impl Settings for Keyed {
     const SCHEMA_VERSION: u32 = 1;
 }
 
-pub fn open_keyed(dir: &Path) -> (SettingsStore<Keyed>, craft_settings::LoadReport) {
+pub fn open_keyed(dir: &Path) -> (SettingsStore<Keyed>, halopdf_settings::LoadReport) {
     SettingsStore::open_with(OpenOptions::new(Location::Dir(dir.to_path_buf())).probe(empty_probe()))
 }
 
@@ -92,7 +92,7 @@ pub fn empty_probe() -> Probe {
     Probe { env: Box::new(|_| None), exe_dir: None, platform_config_dir: None }
 }
 
-pub fn open_in(dir: &Path) -> (SettingsStore<Prefs>, craft_settings::LoadReport) {
+pub fn open_in(dir: &Path) -> (SettingsStore<Prefs>, halopdf_settings::LoadReport) {
     SettingsStore::open_with(OpenOptions::new(Location::Dir(dir.to_path_buf())).probe(empty_probe()).debounce(Duration::from_millis(100)))
 }
 

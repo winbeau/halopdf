@@ -3,8 +3,8 @@
 use crate::contract::{Common, Component, Cx, MeasureCx, Role};
 use crate::runtime::pass_state;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{Axis, Metrics, Sense};
 use egui::{Context, Id, IdMap, Rect, Response, Vec2};
+use halopdf_behavior::{Axis, Metrics, Sense};
 
 /// The style of a footer slot: no look of its own.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]

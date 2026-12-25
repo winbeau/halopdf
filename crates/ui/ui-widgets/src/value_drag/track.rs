@@ -5,11 +5,11 @@ use crate::contract::{PaintUi, Show};
 use crate::primitives::{Draw, PaintShape, StrokeWidth, TextRun};
 use crate::runtime::env::Label;
 use crate::style::{StyleColor, StyleCx, SurfaceEdge, SurfaceKind, SurfaceStyle, TextLook, TrackLook, TypeRole, UiTokens};
-use craft_behavior::intent::{MoveMods, NavMove};
-use craft_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
-use craft_behavior::{Flow, PartKey, PartRef, PressState, ValueDrag, Wheel, wheel_step};
-use craft_theme::{KnobShape, Rgba, Stateful, States};
 use egui::{CornerRadius, Pos2, Rangef, Rect, Vec2};
+use halopdf_behavior::intent::{MoveMods, NavMove};
+use halopdf_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
+use halopdf_behavior::{Flow, PartKey, PartRef, PressState, ValueDrag, Wheel, wheel_step};
+use halopdf_theme::{KnobShape, Rgba, Stateful, States};
 use std::ops::{Range, RangeInclusive};
 
 /// The part a track face paints as: the groove across the middle of the control.
@@ -363,7 +363,7 @@ impl Scale {
 
     /// `value` as a track's value text: in the step's decimals, or in one decimal without a step.
     pub fn text(&self, units: &crate::runtime::env::Units, value: f64) -> String {
-        let decimals = self.step.map_or(STEPLESS_DECIMALS, craft_behavior::decimals_for_step);
+        let decimals = self.step.map_or(STEPLESS_DECIMALS, halopdf_behavior::decimals_for_step);
         units.number(value, decimals..=decimals)
     }
 

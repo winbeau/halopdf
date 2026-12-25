@@ -1,6 +1,6 @@
 //! The fit rules: tab widths (`fit`) and strip items (`fit_items`).
 
-use craft_behavior::fit::{FitItem, FitKeep, TabFit, fit, fit_items};
+use halopdf_behavior::fit::{FitItem, FitKeep, TabFit, fit, fit_items};
 
 fn total(fit: &TabFit) -> f32 {
     fit.shown.iter().map(|&(_, width)| width).sum::<f32>() + fit.overflow_width

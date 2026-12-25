@@ -1,15 +1,15 @@
 //! What the derives write: registrations and probes, style keys per instantiation, setters and style accessors.
 
-use craft_behavior::{CancelReason, ItemSource, Selection, SpanLayout};
-use craft_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft_ui::contract::{
+use egui::Response;
+use halopdf_behavior::{CancelReason, ItemSource, Selection, SpanLayout};
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use halopdf_ui::contract::{
     Collection, CollectionProps, Common, Component, Container, ContainerProps, Cx, EditResponse, Pattern, Role, ShapeKind, register_contract,
 };
-use craft_ui::primitives::Draw;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Probe, trial};
-use craft_ui_test_kit::contract::{PlainStyle, RowProbe};
-use egui::Response;
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Probe, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, RowProbe};
 use std::marker::PhantomData;
 
 /// Two codecs, as type arguments of a generic component.
@@ -37,7 +37,7 @@ impl<C: 'static> Component for Tagged<C> {
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> EditResponse<u8> {
-        craft_ui::testing::contract::edit_response(cx.response.clone())
+        halopdf_ui::testing::contract::edit_response(cx.response.clone())
     }
 }
 
@@ -142,7 +142,7 @@ impl Pattern for Handwritten {}
 register_contract!(Handwritten; pattern);
 
 /// A tool that does nothing, registered as a story host of the tool kind.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 #[pattern(tool)]
 struct IdleTool;
 
@@ -166,7 +166,7 @@ impl CanvasTool for IdleTool {
 
 /// Every probe linked into this binary, the integration binary's own fixtures included.
 fn probes() -> Vec<Probe> {
-    craft_ui::testing::Registry::of(&[crate::register, craft_ui::testing::register])
+    halopdf_ui::testing::Registry::of(&[crate::register, halopdf_ui::testing::register])
         .registrations()
         .iter()
         .filter_map(|registration| registration.probe().copied())

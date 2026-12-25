@@ -10,16 +10,16 @@ use crate::runtime::env::Message;
 use crate::style::DataColor;
 use crate::testing::pictures::StoryPictures;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, story};
-use craft_behavior::{IconId, Mixed};
-use craft_theme::Srgba;
-use craft_theme::variant::Tone;
 use egui::{Color32, Ui};
+use halopdf_behavior::{IconId, Mixed};
+use halopdf_theme::Srgba;
+use halopdf_theme::variant::Tone;
 
 const CAP: f64 = 4.0;
 const ZOOM_RANGE: TileZoom = TileZoom::bounded(0.5, 4.0, 0.25, 1.0);
 
 /// The hover actions of the tile and grid action stories, in the order the tiles add them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "tileStory", story)]
 pub(super) enum TileStoryCommand {
     #[command(label = "Rotate", icon = "rotate_cw")]

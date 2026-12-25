@@ -2,21 +2,21 @@
 //! group's header controls and its tabs add none. The dock's chrome (each group's tab row, each column's bar) and the
 //! host's memoized bodies are memoized views: at rest they replay, and a change runs only the views it reaches.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Action, Floating, Layout, Node, Permissions, SplitSize, Workspace};
-use craft_behavior::dock::{Column, DockEdge, Group};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, BodyCx, MemoProps, MemoView, PlainData, Role, Show as _, Tracked};
-use craft_ui::docking::{DockConfig, DockPanels, PanelDrag, PanelSpec, PanelSpecs};
-use craft_ui::menu::PanelRow;
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::runtime::drag;
-use craft_ui::testing::in_audit_run;
-use craft_ui::testing::pointer::{moved, press};
-use craft_ui::testing::{
+use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Action, Floating, Layout, Node, Permissions, SplitSize, Workspace};
+use halopdf_behavior::dock::{Column, DockEdge, Group};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, BodyCx, MemoProps, MemoView, PlainData, Role, Show as _, Tracked};
+use halopdf_ui::docking::{DockConfig, DockPanels, PanelDrag, PanelSpec, PanelSpecs};
+use halopdf_ui::menu::PanelRow;
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::runtime::drag;
+use halopdf_ui::testing::in_audit_run;
+use halopdf_ui::testing::pointer::{moved, press};
+use halopdf_ui::testing::{
     Fixture, MemoRun, last_frame_memo_runs, last_pass_derived_builds, last_pass_memo_key_bytes, last_pass_memo_runs, last_pass_runs, trial,
 };
-use egui::{Pos2, Rect, Ui, Vec2};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;

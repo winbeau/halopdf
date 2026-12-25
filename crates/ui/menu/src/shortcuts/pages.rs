@@ -6,7 +6,7 @@
 
 use serde::Serialize;
 
-use craft_keymap::{CommandDef, CommandKind, CommandRef, Keymap};
+use halopdf_keymap::{CommandDef, CommandKind, CommandRef, Keymap};
 
 use super::state::Target;
 use super::view::area_key;
@@ -27,7 +27,7 @@ fn panel_menus(b: &CommandDef) -> bool {
 impl Area {
     /// Photoshop's Shortcuts For entries over the catalog: Application Menus (commands with a
     /// menu path in a top menu), Panel Menus (commands whose home scope is a panel) and Tools
-    /// ([`craft_keymap::CommandKind::Tool`]). With [`super::Options::area_tabs`] off they are the Show
+    /// ([`halopdf_keymap::CommandKind::Tool`]). With [`super::Options::area_tabs`] off they are the Show
     /// dropdown's entries, as Photoshop's dropdown.
     pub fn photoshop() -> Vec<Area> {
         vec![

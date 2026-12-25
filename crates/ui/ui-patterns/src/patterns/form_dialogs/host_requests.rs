@@ -5,8 +5,8 @@ use super::param::{Param, ParamKind, edited_rows};
 use super::preview::PagerStep;
 use super::rows::ParamRowsOutput;
 use crate::runtime::requests::{ColorRequest, EyedropperRequest, HostAnswer, ListingRequest, PathRequest};
-use craft_theme::Srgba;
 use egui::Pos2;
+use halopdf_theme::Srgba;
 use serde_json::Value;
 use std::path::PathBuf;
 

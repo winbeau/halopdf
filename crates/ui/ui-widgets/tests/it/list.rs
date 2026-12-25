@@ -1,10 +1,10 @@
 //! List rows: the rename draft, the row menu and the trailing parts a row reveals.
 
-use craft_behavior::{EditEvent, Mixed, keyed};
-use craft_ui::contract::{CollectionEvent, Props as _, RowHeight, ShowCollection as _, request_rename};
-use craft_ui::list::{List, ListRow, RowEvent};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Id, Vec2};
+use halopdf_behavior::{EditEvent, Mixed, keyed};
+use halopdf_ui::contract::{CollectionEvent, Props as _, RowHeight, ShowCollection as _, request_rename};
+use halopdf_ui::list::{List, ListRow, RowEvent};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -36,8 +36,8 @@ fn rig(draft: fn(&usize) -> Option<String>) -> (Fixture, Events) {
 
 #[trial]
 fn list_row_declares_and_accepts_access_click() {
-    use craft_ui::testing::access::Declared;
-    use craft_ui::testing::focus::AccessActionKind;
+    use halopdf_ui::testing::access::Declared;
+    use halopdf_ui::testing::focus::AccessActionKind;
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -56,8 +56,8 @@ fn list_row_declares_and_accepts_access_click() {
 
 #[trial]
 fn access_click_activates_a_single_click_list_row() {
-    use craft_ui::contract::ActivateOn;
-    use craft_ui::testing::focus::AccessActionKind;
+    use halopdf_ui::contract::ActivateOn;
+    use halopdf_ui::testing::focus::AccessActionKind;
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -124,8 +124,8 @@ fn drawn_at(shapes: &[egui::Shape], at: egui::Pos2) -> usize {
 /// that row's menu.
 #[trial]
 fn the_row_menu_button_shows_on_the_hovered_and_selected_rows_and_asks_for_the_row_menu() {
-    use craft_behavior::Selection;
-    use craft_ui::contract::Bind;
+    use halopdf_behavior::Selection;
+    use halopdf_ui::contract::Bind;
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -146,7 +146,7 @@ fn the_row_menu_button_shows_on_the_hovered_and_selected_rows_and_asks_for_the_r
     let rest = fixture.frame_shapes();
     assert!(drawn_at(&rest, second) > 0, "the selected row shows its button");
     assert_eq!(drawn_at(&rest, first), 0, "a row neither hovered nor selected shows none");
-    fixture.frame(vec![craft_ui::testing::pointer::moved(third)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(third)]);
     assert!(button(&fixture, 2).is_some(), "the hovered row exposes its button");
     let hovered = fixture.frame_shapes();
     assert!(drawn_at(&hovered, third) > 0, "the hovered row shows its button");
@@ -163,9 +163,9 @@ fn the_row_menu_button_shows_on_the_hovered_and_selected_rows_and_asks_for_the_r
 /// Cmd/Ctrl click on a row's label or on its thumbnail is a command on the row and leaves the selection alone.
 #[trial]
 fn pointer_commands_name_the_thumbnail_and_leave_the_selection() {
-    use craft_ui::list::{ThumbSize, ThumbTarget};
-    use craft_ui::testing::pointer;
     use egui::{Modifiers, Rect};
+    use halopdf_ui::list::{ThumbSize, ThumbTarget};
+    use halopdf_ui::testing::pointer;
     let seen = Rc::new(RefCell::new(Vec::new()));
     let thumbs = Rc::new(RefCell::new([Rect::NOTHING; 3]));
     let (held, painted) = (seen.clone(), thumbs.clone());
@@ -202,8 +202,8 @@ fn pointer_commands_name_the_thumbnail_and_leave_the_selection() {
 /// A single click on a finding activates it, so the app goes to what it is about.
 #[trial]
 fn a_click_on_a_finding_activates_it() {
-    use craft_ui::contract::WordSetCx as _;
-    use craft_ui::list::{Finding, Findings, FindingsList, FindingsWords, Severity};
+    use halopdf_ui::contract::WordSetCx as _;
+    use halopdf_ui::list::{Finding, Findings, FindingsList, FindingsWords, Severity};
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -221,8 +221,8 @@ fn a_click_on_a_finding_activates_it() {
 /// A findings list given `max_rows` is as tall as that many rows, not the room it is offered, and scrolls the rest.
 #[trial]
 fn a_findings_list_with_max_rows_is_as_tall_as_those_rows() {
-    use craft_ui::contract::WordSetCx as _;
-    use craft_ui::list::{Finding, Findings, FindingsList, FindingsWords, Severity};
+    use halopdf_ui::contract::WordSetCx as _;
+    use halopdf_ui::list::{Finding, Findings, FindingsList, FindingsWords, Severity};
     let mut fixture = Fixture::new(move |ui| {
         let findings: Vec<Finding> = (0..20).map(|at| Finding::new(at, Severity::Warning, format!("Finding {at}"))).collect();
         let source = Findings::new(&findings);
@@ -255,13 +255,13 @@ fn rows_rig(room: Vec2, row: fn(usize) -> ListRow<'static>) -> (Fixture, Events)
 /// narrows toward its least width so the row stays inside the list.
 #[trial]
 fn hosted_items_take_their_own_width_and_an_optional_one_drops_first() {
-    use craft_ui::buttons::Button;
-    use craft_ui::display::Badge;
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::display::Badge;
     let row = |key: usize| {
         ListRow::new(NAMES[key])
             .trailing_field(Button::new("Apply to every page"), |_| {})
             .trailing_field(Button::new("OK"), |_| {})
-            .trailing_field(craft_ui::text::HexField::hex("Color", craft_ui::contract::Bind::given(craft_theme::Rgba::rgb(0, 0, 0))), |_| {})
+            .trailing_field(halopdf_ui::text::HexField::hex("Color", halopdf_ui::contract::Bind::given(halopdf_theme::Rgba::rgb(0, 0, 0))), |_| {})
             .optional_field(Badge::new("Primary"), |_| {})
     };
     let (fixture, _) = rows_rig(Vec2::new(800.0, 200.0), row);
@@ -280,31 +280,31 @@ fn hosted_items_take_their_own_width_and_an_optional_one_drops_first() {
 }
 
 /// A leaf that measures far taller than any row, to show the height a row gives its hosted fields.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Tall {
     #[common]
-    common: craft_ui::contract::Common,
+    common: halopdf_ui::contract::Common,
 }
 
-impl craft_ui::contract::Component for Tall {
-    const ROLE: craft_ui::contract::Role = craft_ui::contract::Role::IMAGE;
+impl halopdf_ui::contract::Component for Tall {
+    const ROLE: halopdf_ui::contract::Role = halopdf_ui::contract::Role::IMAGE;
     const SHOWS_LABEL: bool = false;
     type Style = super::label::kit::PlainStyle;
     type Output = egui::Response;
 
-    fn style(_: &craft_ui::style::StyleCx<'_>, _: TallStyleKey) -> super::label::kit::PlainStyle {
+    fn style(_: &halopdf_ui::style::StyleCx<'_>, _: TallStyleKey) -> super::label::kit::PlainStyle {
         super::label::kit::PlainStyle::default()
     }
 
-    fn measure(&mut self, _: &craft_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
+    fn measure(&mut self, _: &halopdf_ui::contract::MeasureCx<'_, Self>) -> Vec2 {
         Vec2::new(40.0, 1000.0)
     }
 
-    fn sense(&self) -> craft_behavior::Sense {
-        craft_behavior::Sense::empty()
+    fn sense(&self) -> halopdf_behavior::Sense {
+        halopdf_behavior::Sense::empty()
     }
 
-    fn finish(self, cx: craft_ui::contract::Cx<'_, Self>) -> egui::Response {
+    fn finish(self, cx: halopdf_ui::contract::Cx<'_, Self>) -> egui::Response {
         cx.response.clone()
     }
 }
@@ -313,12 +313,12 @@ impl craft_ui::contract::Component for Tall {
 /// than the base row (a large thumbnail) it gets the whole row, centred, not one base row.
 #[trial]
 fn hosted_fields_take_their_own_height_up_to_the_row() {
-    use craft_ui::list::ThumbSize;
+    use halopdf_ui::list::ThumbSize;
     let tall = |key: usize| {
         ListRow::new(NAMES[key])
             .thumb(ThumbSize::Large, |_, _| {})
-            .trailing_field(Tall { common: craft_ui::contract::Common::new() }.label(format!("Field {key}")), |_| {})
-            .optional_field(Tall { common: craft_ui::contract::Common::new() }.label(format!("Optional {key}")), |_| {})
+            .trailing_field(Tall { common: halopdf_ui::contract::Common::new() }.label(format!("Field {key}")), |_| {})
+            .optional_field(Tall { common: halopdf_ui::contract::Common::new() }.label(format!("Optional {key}")), |_| {})
     };
     let (fixture, _) = rows_rig(Vec2::new(800.0, 600.0), tall);
     let (plain, _) = rows_rig(Vec2::new(800.0, 600.0), |key| ListRow::new(NAMES[key]));
@@ -337,7 +337,7 @@ fn hosted_fields_take_their_own_height_up_to_the_row() {
 /// is shorter or longer than its least width.
 #[trial]
 fn a_content_sized_list_makes_room_for_its_rows_optional_items() {
-    use craft_ui::contract::Sizing;
+    use halopdf_ui::contract::Sizing;
     use std::cell::Cell;
     const ROWS: [(&str, &str); 2] = [("Levels", "Image > Adjustments"), ("Gaussian Blur and Sharpen More", "Filter > Blur")];
     let shown = Rc::new(Cell::new(egui::Rect::NOTHING));
@@ -365,7 +365,7 @@ fn a_content_sized_list_makes_room_for_its_rows_optional_items() {
 /// one reaches its output.
 #[trial]
 fn components_below_the_label_stand_in_a_line_inside_a_taller_row_and_report_their_clicks() {
-    use craft_ui::buttons::Button;
+    use halopdf_ui::buttons::Button;
     use std::sync::atomic::{AtomicUsize, Ordering};
     static DELETES: AtomicUsize = AtomicUsize::new(0);
     let row = |key: usize| {
@@ -374,7 +374,7 @@ fn components_below_the_label_stand_in_a_line_inside_a_taller_row_and_report_the
             return row;
         }
         row.below(Button::new("Delete"), |out| {
-            if craft_ui::contract::clicked(&out) {
+            if halopdf_ui::contract::clicked(&out) {
                 DELETES.fetch_add(1, Ordering::SeqCst);
             }
         })
@@ -402,7 +402,7 @@ fn a_deep_rows_field_and_indent_narrow_together_and_a_row_too_narrow_for_its_lea
     let row = |key: usize| {
         ListRow::new(NAMES[key])
             .depth(8)
-            .trailing_field(craft_ui::text::HexField::hex("Color", craft_ui::contract::Bind::given(craft_theme::Rgba::rgb(0, 0, 0))), |_| {})
+            .trailing_field(halopdf_ui::text::HexField::hex("Color", halopdf_ui::contract::Bind::given(halopdf_theme::Rgba::rgb(0, 0, 0))), |_| {})
     };
     let field_at = |width: f32| {
         let (fixture, _) = rows_rig(Vec2::new(width, 200.0), row);
@@ -421,13 +421,13 @@ fn a_deep_rows_field_and_indent_narrow_together_and_a_row_too_narrow_for_its_lea
 /// trailing part reports whether its row held the lead when the press began.
 #[trial]
 fn the_leading_text_takes_its_double_click_and_a_part_click_tells_whether_its_row_was_the_lead() {
-    use craft_ui::list::{TrailingFace, TrailingPart};
-    use craft_ui::primitives::IconSpec;
+    use halopdf_ui::list::{TrailingFace, TrailingPart};
+    use halopdf_ui::primitives::IconSpec;
     const NUMBERS: [&str; 3] = ["Options 1", "Options 2", "Options 3"];
     let row = |key: usize| {
         ListRow::new(NAMES[key]).lead_text((key + 1).to_string(), "000000").trailing_part(
             TrailingPart::new(0),
-            TrailingFace::Icon(IconSpec::svg(craft_behavior::IconId::new("settings"))),
+            TrailingFace::Icon(IconSpec::svg(halopdf_behavior::IconId::new("settings"))),
             NUMBERS[key],
         )
     };
@@ -461,8 +461,8 @@ fn the_leading_text_takes_its_double_click_and_a_part_click_tells_whether_its_ro
 /// the list reports no request.
 #[trial]
 fn the_row_menu_reads_its_row_from_the_list_while_open_and_renames_it() {
-    use craft_ui::contract::{Entry, Role};
-    use craft_ui::menu::Menu;
+    use halopdf_ui::contract::{Entry, Role};
+    use halopdf_ui::menu::Menu;
     let seen = Rc::new(RefCell::new(Vec::new()));
     let reported = Rc::new(RefCell::new(None::<usize>));
     let (held, menu_of) = (seen.clone(), reported.clone());
@@ -484,13 +484,13 @@ fn the_row_menu_reads_its_row_from_the_list_while_open_and_renames_it() {
     fixture.settle();
     // The button shows, and is exposed, on the hovered row.
     let over = fixture.by_label(NAMES[0]).expect("the first row shows").rect.center();
-    fixture.frame(vec![craft_ui::testing::pointer::moved(over)]).settle();
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(over)]).settle();
     let button = fixture.by_label(&format!("More ({})", NAMES[0])).expect("the hovered row has its menu button").center();
     fixture.click_at(button).settle();
     assert!(!fixture.by_role(Role::MENU).is_empty(), "the host's menu opens from the button");
     seen.borrow_mut().clear();
     let away = fixture.by_label(NAMES[2]).expect("the last row shows").rect.center_bottom() + Vec2::new(0.0, 40.0);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(away)]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(away)]);
     let shapes = fixture.frame_shapes();
     assert!(drawn_at(&shapes, button) > 0, "the button stays shown while its menu is open");
     assert!(!seen.borrow().iter().any(|event| matches!(event, CollectionEvent::ContextMenu(_))), "no new request in the later pass");
@@ -512,11 +512,11 @@ fn the_row_menu_reads_its_row_from_the_list_while_open_and_renames_it() {
 /// with the label still the row's name; a click on it takes the focus and its edit reaches the output.
 #[trial]
 fn a_cell_field_stands_in_its_cell_takes_the_click_and_reports_its_edit() {
-    use craft_behavior::{ColumnKey, ColumnWidth};
-    use craft_ui::contract::{Bind, ColumnSpec};
-    use craft_ui::table::Table;
-    use craft_ui::text::{NumberField, TextField};
     use egui::{Key, Modifiers, Rect};
+    use halopdf_behavior::{ColumnKey, ColumnWidth};
+    use halopdf_ui::contract::{Bind, ColumnSpec};
+    use halopdf_ui::table::Table;
+    use halopdf_ui::text::{NumberField, TextField};
     const NAME: ColumnKey = ColumnKey::new("name");
     const SIZE: ColumnKey = ColumnKey::new("size");
     let typed = Rc::new(RefCell::new(None::<f64>));
@@ -551,7 +551,7 @@ fn a_cell_field_stands_in_its_cell_takes_the_click_and_reports_its_edit() {
     let cell = *size_cell.borrow();
     assert!(cell.expand(0.5).contains_rect(field.rect), "the field lies in its cell: {:?} in {cell:?}", field.rect);
     fixture.click(&field).settle();
-    assert_eq!(craft_ui::testing::access::focused_key(fixture.tree()), field.node, "a click on the cell reaches the field");
+    assert_eq!(halopdf_ui::testing::access::focused_key(fixture.tree()), field.node, "a click on the cell reaches the field");
     fixture.key(Key::A, Modifiers::COMMAND).type_text("12").key(Key::Enter, Modifiers::NONE).settle();
     assert_eq!(*typed.borrow(), Some(12.0), "the field's edit reaches the output");
 }
@@ -562,9 +562,9 @@ fn a_cell_field_stands_in_its_cell_takes_the_click_and_reports_its_edit() {
 /// starts it past them too.
 #[trial]
 fn a_rows_label_takes_the_empty_toggle_columns_next_to_it() {
-    use craft_behavior::{ColumnKey, ColumnWidth};
-    use craft_ui::contract::{ColumnSpec, ToggleColumn};
-    use craft_ui::list::{ToggleCell, ToggleState};
+    use halopdf_behavior::{ColumnKey, ColumnWidth};
+    use halopdf_ui::contract::{ColumnSpec, ToggleColumn};
+    use halopdf_ui::list::{ToggleCell, ToggleState};
     use std::cell::Cell;
     const INCLUDE: ColumnKey = ColumnKey::new("include");
     const DIALOG: ColumnKey = ColumnKey::new("dialog");
@@ -613,9 +613,9 @@ fn a_rows_label_takes_the_empty_toggle_columns_next_to_it() {
 /// it, and starts past its toggle.
 #[trial]
 fn a_label_in_a_list_of_toggle_columns_only_shows_whole_past_them() {
-    use craft_behavior::ColumnKey;
-    use craft_ui::contract::{ColumnSpec, ToggleColumn};
-    use craft_ui::list::{ToggleCell, ToggleState};
+    use halopdf_behavior::ColumnKey;
+    use halopdf_ui::contract::{ColumnSpec, ToggleColumn};
+    use halopdf_ui::list::{ToggleCell, ToggleState};
     use std::cell::Cell;
     const CHECK: ColumnKey = ColumnKey::new("check");
     const LABEL: &str = "Order date and shipping region";
@@ -648,9 +648,9 @@ fn a_label_in_a_list_of_toggle_columns_only_shows_whole_past_them() {
 /// than two toggles.
 #[trial]
 fn a_toggle_column_holds_one_toggle_with_room_on_each_side() {
-    use craft_behavior::{ColumnKey, ColumnWidth};
-    use craft_ui::contract::{ColumnSpec, ToggleColumn};
-    use craft_ui::list::ToggleCell;
+    use halopdf_behavior::{ColumnKey, ColumnWidth};
+    use halopdf_ui::contract::{ColumnSpec, ToggleColumn};
+    use halopdf_ui::list::ToggleCell;
     use std::cell::Cell;
     const EYE: ColumnKey = ColumnKey::new("eye");
     const NAME: ColumnKey = ColumnKey::new("name");
@@ -675,12 +675,12 @@ fn a_toggle_column_holds_one_toggle_with_room_on_each_side() {
 /// A toggle cell's glyph rests in `text.muted` and reads in `text.normal` under the pointer.
 #[trial]
 fn a_toggle_glyph_rests_muted_and_reads_normal_under_the_pointer() {
-    use craft_behavior::{ColumnKey, ColumnWidth};
-    use craft_ui::contract::{ColumnSpec, ToggleColumn};
-    use craft_ui::list::ToggleCell;
-    use craft_ui::runtime::env::Env;
-    use craft_ui::testing::pointer;
     use egui::Color32;
+    use halopdf_behavior::{ColumnKey, ColumnWidth};
+    use halopdf_ui::contract::{ColumnSpec, ToggleColumn};
+    use halopdf_ui::list::ToggleCell;
+    use halopdf_ui::runtime::env::Env;
+    use halopdf_ui::testing::pointer;
     use std::cell::Cell;
     const EYE: ColumnKey = ColumnKey::new("eye");
     const NAME: ColumnKey = ColumnKey::new("name");
@@ -738,9 +738,9 @@ fn fills(shapes: &[egui::Shape], out: &mut Vec<(egui::Rect, egui::Color32)>) {
 /// A list whose props name a surface paints it under its rows, over the list's rect.
 #[trial]
 fn a_list_paints_the_surface_its_props_name() {
-    use craft_ui::runtime::env::Env;
-    use craft_ui::style::SurfaceKind;
     use egui::{Color32, Rect};
+    use halopdf_ui::runtime::env::Env;
+    use halopdf_ui::style::SurfaceKind;
     use std::cell::Cell;
     let shown = Rc::new(Cell::new((Rect::NOTHING, Color32::TRANSPARENT)));
     let held = shown.clone();
@@ -765,11 +765,11 @@ fn a_list_paints_the_surface_its_props_name() {
 
 /// What a table of the three names shows with `pad`: its rect, its header cell's, its first row's and its empty
 /// text's (the text of an empty table of the same props), and the pad in points.
-fn padded(pad: craft_ui::contract::Pad) -> (egui::Rect, egui::Rect, egui::Rect, egui::Rect, f32) {
-    use craft_behavior::{ColumnKey, ColumnWidth};
-    use craft_ui::contract::{ColumnSpec, pad_of};
-    use craft_ui::runtime::env::Env;
-    use craft_ui::table::Table;
+fn padded(pad: halopdf_ui::contract::Pad) -> (egui::Rect, egui::Rect, egui::Rect, egui::Rect, f32) {
+    use halopdf_behavior::{ColumnKey, ColumnWidth};
+    use halopdf_ui::contract::{ColumnSpec, pad_of};
+    use halopdf_ui::runtime::env::Env;
+    use halopdf_ui::table::Table;
     use std::cell::Cell;
     const EMPTY: &str = "No artboards";
     let shown = Rc::new(Cell::new((egui::Rect::NOTHING, 0.0)));
@@ -805,7 +805,7 @@ fn padded(pad: craft_ui::contract::Pad) -> (egui::Rect, egui::Rect, egui::Rect, 
 /// pad further in than in an unpadded table.
 #[trial]
 fn a_padded_table_draws_its_header_rows_and_empty_text_inside_the_pad() {
-    use craft_ui::contract::Pad;
+    use halopdf_ui::contract::Pad;
     let (table, header, row, empty, pad) = padded(Pad::Control);
     let (bare, bare_header, bare_row, bare_empty, _) = padded(Pad::None);
     assert!(pad > 0.0, "the control pad is a width");
@@ -840,10 +840,10 @@ fn a_disabled_row_paints_its_text_in_the_disabled_ink() {
     let scene = |ui: &mut egui::Ui| {
         let rows = [ListRow::new("Alpha"), ListRow::new("Beta").enabled(false), ListRow::new("Gamma").option().enabled(false)];
         for (at, row) in rows.into_iter().enumerate() {
-            ui.push_id(at, |ui| craft_ui::testing::show_as_only_item(ui, row));
+            ui.push_id(at, |ui| halopdf_ui::testing::show_as_only_item(ui, row));
         }
     };
-    let mut frames = craft_ui::testing::Frames::new();
+    let mut frames = halopdf_ui::testing::Frames::new();
     frames.idle(4, scene);
     let shapes = frames.frame_shapes(scene);
     let (enabled, disabled, option) = (ink_of(&shapes, "Alpha"), ink_of(&shapes, "Beta"), ink_of(&shapes, "Gamma"));
@@ -855,7 +855,7 @@ fn a_disabled_row_paints_its_text_in_the_disabled_ink() {
 /// alone.
 #[trial]
 fn a_right_click_below_the_rows_asks_for_the_lists_own_menu() {
-    use craft_ui::testing::pointer;
+    use halopdf_ui::testing::pointer;
     let (mut fixture, seen) = rig(|_| None);
     let (list, last) = (fixture.by_label("Artboards").expect("the list").rect, fixture.by_label(NAMES[2]).expect("the last row").rect);
     assert!(list.bottom() > last.bottom() + 8.0, "the list is taller than its rows: {list:?} {last:?}");
@@ -869,8 +869,8 @@ fn a_right_click_below_the_rows_asks_for_the_lists_own_menu() {
 
 /// A list with the edge press `edge` (none without), and what it reported.
 fn edge_rig(edge: bool) -> (Fixture, Events) {
-    use craft_behavior::{Cursor, CursorIcon};
-    use craft_keymap::Mods;
+    use halopdf_behavior::{Cursor, CursorIcon};
+    use halopdf_keymap::Mods;
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -893,8 +893,8 @@ fn edge_rig(edge: bool) -> (Fixture, Events) {
 /// picked) where the test takes the rows, and the rows keep it on a line the test refuses.
 #[trial]
 fn an_edge_press_takes_the_alt_click_on_the_line_it_accepts() {
-    use craft_behavior::{Cursor, CursorIcon};
     use egui::{Modifiers, Pos2};
+    use halopdf_behavior::{Cursor, CursorIcon};
     let (mut fixture, seen) = edge_rig(true);
     let line = |fixture: &Fixture, row: &str| {
         let rect = fixture.by_label(row).expect("the row").rect;
@@ -902,8 +902,8 @@ fn an_edge_press_takes_the_alt_click_on_the_line_it_accepts() {
     };
     let first = line(&fixture, NAMES[0]);
     fixture.hold(Modifiers::ALT);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(first)]).idle(1);
-    assert_eq!(craft_ui::runtime::cursor::current(fixture.ctx()), Some(Cursor::System(CursorIcon::Crosshair)), "the line's cursor");
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(first)]).idle(1);
+    assert_eq!(halopdf_ui::runtime::cursor::current(fixture.ctx()), Some(Cursor::System(CursorIcon::Crosshair)), "the line's cursor");
     fixture.click_at(first).settle();
     {
         let events = seen.borrow();
@@ -937,7 +937,7 @@ fn a_list_without_an_edge_press_gives_the_line_to_the_rows() {
 /// frame once, and measures no row twice.
 #[trial]
 fn a_revealed_row_past_unbuilt_rows_taller_than_the_estimate_shows_wholly_in_one_pass() {
-    use craft_ui::list::ThumbSize;
+    use halopdf_ui::list::ThumbSize;
     use std::cell::Cell;
     const ROWS: usize = 40;
     let names: Vec<String> = (0..ROWS).map(|at| format!("Photo {at:02}")).collect();
@@ -962,7 +962,7 @@ fn a_revealed_row_past_unbuilt_rows_taller_than_the_estimate_shows_wholly_in_one
     fixture.idle(1);
     assert!(in_view(&fixture, "Photo 39"), "the revealed row shows wholly in the frame that reveals it");
     assert_eq!(fixture.passes(), 1, "the reveal runs the frame once");
-    let measures = craft_ui::runtime::measure::row_measures(fixture.ctx());
+    let measures = halopdf_ui::runtime::measure::row_measures(fixture.ctx());
     assert!(!measures.is_empty() && measures.iter().all(|(_, count)| *count == 1), "no row is measured twice in the pass: {measures:?}");
     fixture.idle(2);
     assert!(in_view(&fixture, "Photo 39"), "the row stays in view");
@@ -976,9 +976,9 @@ fn a_revealed_row_past_unbuilt_rows_taller_than_the_estimate_shows_wholly_in_one
 /// same size, and no stroked chevron.
 #[trial]
 fn a_sections_disclosure_and_a_rows_trailing_disclosure_paint_the_same_triangle() {
-    use craft_ui::contract::{Bind, Show as _};
-    use craft_ui::controls::disclosure::Disclosure;
-    use craft_ui::list::{TrailingFace, TrailingPart};
+    use halopdf_ui::contract::{Bind, Show as _};
+    use halopdf_ui::controls::disclosure::Disclosure;
+    use halopdf_ui::list::{TrailingFace, TrailingPart};
     let triangles = |fixture: &mut Fixture| -> Vec<Vec2> {
         let shapes = fixture.frame_shapes();
         assert!(!shapes.iter().any(|shape| matches!(shape, egui::Shape::Path(path) if !path.closed)), "no stroked chevron paints");
@@ -1013,7 +1013,7 @@ fn a_sections_disclosure_and_a_rows_trailing_disclosure_paint_the_same_triangle(
 /// fills, so nothing of the picture shows past the frame, and the row holds the frame.
 #[trial]
 fn a_thumbnails_frame_is_square_and_lies_outside_its_picture() {
-    use craft_ui::list::ThumbSize;
+    use halopdf_ui::list::ThumbSize;
     use std::cell::Cell;
     let picture = Rc::new(Cell::new(egui::Rect::NOTHING));
     let painted = picture.clone();
@@ -1047,7 +1047,7 @@ fn a_thumbnails_frame_is_square_and_lies_outside_its_picture() {
 /// joined text names the row. A row that dropped the spans would draw the label as one plain span.
 #[trial]
 fn a_row_labelled_from_spans_highlights_only_its_match_and_is_named_by_the_joined_text() {
-    use craft_ui::primitives::Span;
+    use halopdf_ui::primitives::Span;
     const JOINED: &str = "over the harbour at dusk";
     let mut fixture = Fixture::new(|ui| {
         let keys = [0_usize];
@@ -1081,11 +1081,11 @@ fn a_row_labelled_from_spans_highlights_only_its_match_and_is_named_by_the_joine
 /// What a double click on the second row of a list with `select` and `allow_empty`, nothing selected, reports, and the
 /// selection it leaves with a host that keeps every selection the list reports.
 fn double_clicked(
-    select: craft_ui::contract::SelectMode,
+    select: halopdf_ui::contract::SelectMode,
     allow_empty: bool,
-) -> (Vec<CollectionEvent<usize, RowEvent>>, craft_behavior::Selection<usize>) {
-    use craft_behavior::{Selection, SelectionModel as _};
-    use craft_ui::contract::Bind;
+) -> (Vec<CollectionEvent<usize, RowEvent>>, halopdf_behavior::Selection<usize>) {
+    use halopdf_behavior::{Selection, SelectionModel as _};
+    use halopdf_ui::contract::Bind;
     let state = Rc::new(RefCell::new((Vec::new(), Selection::default())));
     let held = state.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -1116,7 +1116,7 @@ fn double_clicked(
 /// selected; the second click does not deselect it.
 #[trial]
 fn a_double_click_selects_the_row_activates_it_once_and_changes_nothing_after() {
-    use craft_ui::contract::SelectMode;
+    use halopdf_ui::contract::SelectMode;
     for (select, allow_empty) in [(SelectMode::Multi, false), (SelectMode::Single, true)] {
         let (events, selection) = double_clicked(select, allow_empty);
         let selected: Vec<usize> = (0..NAMES.len()).filter(|key| selection.contains(key)).collect();
@@ -1132,10 +1132,10 @@ fn a_double_click_selects_the_row_activates_it_once_and_changes_nothing_after() 
 /// A collection's group header reads in the body weight; a table's section heading in the strong weight.
 #[trial]
 fn a_group_header_is_regular_and_a_section_heading_strong() {
-    use craft_theme::{Contrast, ControlSize, Mode, TypeRole, Variant};
-    use craft_ui::contract::{Component as _, Meta as _};
-    use craft_ui::style::ComponentStyle as _;
-    use craft_ui::testing::style::{tokens, with_cx};
+    use halopdf_theme::{Contrast, ControlSize, Mode, TypeRole, Variant};
+    use halopdf_ui::contract::{Component as _, Meta as _};
+    use halopdf_ui::style::ComponentStyle as _;
+    use halopdf_ui::testing::style::{tokens, with_cx};
     with_cx(&egui::Context::default(), &tokens(Mode::Light, Contrast::Standard), Variant::SECONDARY, ControlSize::Md, |cx| {
         let role = |row: ListRow<'_>| ListRow::style(cx, row.style_key()).texts()[0].role;
         assert_eq!(role(ListRow::new("Folder").heading()), TypeRole::Body, "a group header");
@@ -1148,9 +1148,9 @@ fn a_group_header_is_regular_and_a_section_heading_strong() {
 /// asked for.
 #[trial]
 fn a_row_dragged_to_the_edge_scrolls_the_list_and_rests_without_frames() {
-    use craft_ui::contract::{ReorderRule, Sizing};
-    use craft_ui::testing::pointer::moved;
     use egui::Pos2;
+    use halopdf_ui::contract::{ReorderRule, Sizing};
+    use halopdf_ui::testing::pointer::moved;
     use std::borrow::Cow;
     use std::cell::Cell;
 
@@ -1228,14 +1228,14 @@ fn a_row_dragged_to_the_edge_scrolls_the_list_and_rests_without_frames() {
 /// press the button: an attachment's Save button opens the attachment's menu.
 #[trial]
 fn a_secondary_click_on_a_trailing_part_opens_the_row_menu() {
-    use craft_ui::list::{TrailingFace, TrailingPart};
-    use craft_ui::primitives::IconSpec;
-    use craft_ui::testing::pointer;
+    use halopdf_ui::list::{TrailingFace, TrailingPart};
+    use halopdf_ui::primitives::IconSpec;
+    use halopdf_ui::testing::pointer;
     const SAVES: [&str; 3] = ["Save 1", "Save 2", "Save 3"];
     let row = |key: usize| {
         ListRow::new(NAMES[key]).trailing_part(
             TrailingPart::new(0),
-            TrailingFace::Icon(IconSpec::svg(craft_behavior::IconId::new("settings"))),
+            TrailingFace::Icon(IconSpec::svg(halopdf_behavior::IconId::new("settings"))),
             SAVES[key],
         )
     };
@@ -1255,11 +1255,11 @@ fn a_secondary_click_on_a_trailing_part_opens_the_row_menu() {
 /// the row's parts, and Enter reports the action with the cell's column.
 #[trial]
 fn a_status_cell_action_is_reached_by_keys_and_reports_its_column() {
-    use craft_behavior::{ColumnKey, ColumnWidth, Selection};
-    use craft_theme::variant::Tone;
-    use craft_ui::contract::{Bind, ColumnSpec};
-    use craft_ui::list::CellStatus;
     use egui::{Key, Modifiers};
+    use halopdf_behavior::{ColumnKey, ColumnWidth, Selection};
+    use halopdf_theme::variant::Tone;
+    use halopdf_ui::contract::{Bind, ColumnSpec};
+    use halopdf_ui::list::CellStatus;
     const NAME: ColumnKey = ColumnKey::new("name");
     const WARNINGS: ColumnKey = ColumnKey::new("warnings");
     const TIP: &str = "Its form fields are flattened.\nTwo bookmarks point to pages that are not kept.";
@@ -1282,7 +1282,7 @@ fn a_status_cell_action_is_reached_by_keys_and_reports_its_column() {
     let details = fixture.by_label("Details").expect("the action has a node");
 
     fixture.key(Key::Tab, Modifiers::NONE).key(Key::ArrowRight, Modifiers::NONE).settle();
-    assert_eq!(craft_ui::testing::access::focused_key(fixture.tree()), details.node, "the keys reach the action");
+    assert_eq!(halopdf_ui::testing::access::focused_key(fixture.tree()), details.node, "the keys reach the action");
     seen.borrow_mut().clear();
     fixture.key(Key::Enter, Modifiers::NONE).settle();
     let actions: Vec<ColumnKey> = seen
@@ -1300,9 +1300,9 @@ fn a_status_cell_action_is_reached_by_keys_and_reports_its_column() {
 /// none while a drag is held over a row.
 #[trial]
 fn a_collection_reports_the_row_under_the_pointer() {
-    use craft_ui::contract::ReorderRule;
-    use craft_ui::testing::pointer;
     use egui::Pos2;
+    use halopdf_ui::contract::ReorderRule;
+    use halopdf_ui::testing::pointer;
     use std::cell::Cell;
     let hovered = Rc::new(Cell::new(None::<usize>));
     let held = hovered.clone();
@@ -1340,9 +1340,9 @@ fn painted_at(shapes: &[egui::Shape], text: &str) -> Option<egui::Rect> {
 
 /// A list's row of a document's field name, with its labels as document text aligned `align` (`None` for UI text):
 /// the row's rect and its label's.
-fn document_row(align: Option<craft_ui::primitives::HAlign>) -> (egui::Rect, egui::Rect) {
-    use craft_ui::fonts::FontRef;
-    use craft_ui::list::DocumentRows;
+fn document_row(align: Option<halopdf_ui::primitives::HAlign>) -> (egui::Rect, egui::Rect) {
+    use halopdf_ui::fonts::FontRef;
+    use halopdf_ui::list::DocumentRows;
     let mut fixture = Fixture::new(move |ui| {
         let keys = [0_usize];
         let source = keyed(&keys, |key: &usize| *key);
@@ -1364,7 +1364,7 @@ fn document_row(align: Option<craft_ui::primitives::HAlign>) -> (egui::Rect, egu
 /// centres on the row's width, a start-aligned one starts at the row's start; a row of UI text keeps its text size.
 #[trial]
 fn document_rows_take_the_documents_size_and_alignment() {
-    use craft_ui::primitives::HAlign;
+    use halopdf_ui::primitives::HAlign;
     let (plain_row, plain) = document_row(None);
     let (start_row, start) = document_row(Some(HAlign::Start));
     let (centred_row, centred) = document_row(Some(HAlign::Center));
@@ -1391,7 +1391,7 @@ const BRANCHES: [(&str, usize); 3] = [("İSTANBUL ŞUBESİ", 0), ("Kış dönemi
 /// [`BRANCHES`] as the display order of a tree list, keyed by place.
 struct Branches;
 
-impl craft_behavior::DisplayOrder<usize> for Branches {
+impl halopdf_behavior::DisplayOrder<usize> for Branches {
     fn len(&self) -> usize {
         BRANCHES.len()
     }
@@ -1413,15 +1413,15 @@ impl craft_behavior::DisplayOrder<usize> for Branches {
     }
 }
 
-impl craft_behavior::ItemSource<usize> for Branches {}
+impl halopdf_behavior::ItemSource<usize> for Branches {}
 
 /// A filter keeps a row when any of its texts matches the query, and in a tree it keeps the ancestors of a match
 /// above it. Case and the dotted and dotless i fold the way the scope's folder folds them: `istanbul` finds
 /// `İSTANBUL`, and `KIŞ` finds `Kış`.
 #[trial]
 fn a_filter_matches_any_of_a_rows_texts_and_keeps_the_ancestors_of_a_match() {
-    use craft_behavior::DisplayOrder as _;
-    use craft_ui::runtime::env::Label;
+    use halopdf_behavior::DisplayOrder as _;
+    use halopdf_ui::runtime::env::Label;
     use std::cell::Cell;
     const NOTES: [&str; 3] = ["Cover", "Back page", "Inside"];
     let query = Rc::new(Cell::new(""));
@@ -1464,8 +1464,8 @@ fn a_filter_matches_any_of_a_rows_texts_and_keeps_the_ancestors_of_a_match() {
 /// the rename ends.
 #[trial]
 fn a_row_in_rename_stays_listed_while_the_filter_excludes_it() {
-    use craft_ui::runtime::env::Label;
     use egui::{Key, Modifiers};
+    use halopdf_ui::runtime::env::Label;
     let shown = Rc::new(RefCell::new(Vec::<usize>::new()));
     let seen = Rc::new(RefCell::new(Vec::new()));
     let (rows, held) = (shown.clone(), seen.clone());
@@ -1498,9 +1498,9 @@ fn a_row_in_rename_stays_listed_while_the_filter_excludes_it() {
 /// name; a later frame keeps the caret the user put; Escape ends the rename with no edit.
 #[trial]
 fn a_rename_editor_selects_the_name_once_keeps_the_caret_and_escape_cancels() {
-    use craft_ui::testing::focus::egui_focused;
-    use craft_ui::testing::text::caret;
     use egui::{Key, Modifiers};
+    use halopdf_ui::testing::focus::egui_focused;
+    use halopdf_ui::testing::text::caret;
     const SHEETS: [&str; 2] = ["Çalışma sayfası", "Größe"];
     let seen = Rc::new(RefCell::new(Vec::new()));
     let held = seen.clone();
@@ -1549,14 +1549,14 @@ fn a_rename_editor_selects_the_name_once_keeps_the_caret_and_escape_cancels() {
 /// the hovered row, and no part of the rows that hide theirs.
 #[trial]
 fn a_revealed_part_is_exposed_only_while_its_row_shows_it() {
-    use craft_ui::list::{TrailingFace, TrailingPart};
-    use craft_ui::primitives::IconSpec;
-    use craft_ui::testing::pointer;
+    use halopdf_ui::list::{TrailingFace, TrailingPart};
+    use halopdf_ui::primitives::IconSpec;
+    use halopdf_ui::testing::pointer;
     const MOVES: [&str; 3] = ["Move 1", "Move 2", "Move 3"];
     let row = |key: usize| {
         ListRow::new(NAMES[key]).trailing_part_revealed(
             TrailingPart::new(0),
-            TrailingFace::Icon(IconSpec::svg(craft_behavior::IconId::new("settings"))),
+            TrailingFace::Icon(IconSpec::svg(halopdf_behavior::IconId::new("settings"))),
             MOVES[key],
         )
     };
@@ -1575,10 +1575,10 @@ fn a_revealed_part_is_exposed_only_while_its_row_shows_it() {
 /// around it, at the new size.
 #[trial]
 fn auto_rows_are_measured_once_per_pass_and_a_restated_row_takes_its_new_size_in_the_same_frame() {
-    use craft_ui::contract::{ShowContainer as _, Sizing};
-    use craft_ui::layout_components::Stack;
-    use craft_ui::list::ThumbSize;
-    use craft_ui::testing::pointer::{moved, press, release};
+    use halopdf_ui::contract::{ShowContainer as _, Sizing};
+    use halopdf_ui::layout_components::Stack;
+    use halopdf_ui::list::ThumbSize;
+    use halopdf_ui::testing::pointer::{moved, press, release};
     let mut fixture = Fixture::new(move |ui| {
         Stack::new().sizing(Sizing::FillWidth).show(ui, |ui, _| {
             let keys = [0_usize, 1, 2];
@@ -1594,11 +1594,11 @@ fn auto_rows_are_measured_once_per_pass_and_a_restated_row_takes_its_new_size_in
     let row = |fixture: &Fixture, at: usize| fixture.by_label(NAMES[at]).expect("the row's node").rect;
     fixture.idle(1);
     assert_eq!(fixture.passes(), 1, "the first frame runs once");
-    let runs = craft_ui::testing::last_pass_runs(fixture.ctx());
+    let runs = halopdf_ui::testing::last_pass_runs(fixture.ctx());
     assert!(runs.iter().any(|(name, count)| name.contains("::List<") && *count >= 2), "the list has a measuring run and a real run: {runs:?}");
-    let measures = craft_ui::testing::row_measures(fixture.ctx());
+    let measures = halopdf_ui::testing::row_measures(fixture.ctx());
     assert!(measures.len() == NAMES.len() && measures.iter().all(|(_, count)| *count == 1), "each row is measured once: {measures:?}");
-    let builds = craft_ui::testing::row_builds(fixture.ctx());
+    let builds = halopdf_ui::testing::row_builds(fixture.ctx());
     assert!(builds.len() == NAMES.len() && builds.iter().all(|(_, count)| *count <= 2), "each row is built at most twice: {builds:?}");
     let first = (list(&fixture), [row(&fixture, 0), row(&fixture, 1), row(&fixture, 2)]);
     fixture.idle(3);
@@ -1626,10 +1626,10 @@ fn auto_rows_are_measured_once_per_pass_and_a_restated_row_takes_its_new_size_in
 /// list's rows: the list is the scroll owner of its rows, and the move comes to it.
 #[trial]
 fn page_down_on_a_control_in_a_row_pages_the_capped_list() {
-    use craft_ui::choice::Segmented;
-    use craft_ui::contract::{Bind, Entry, Sizing};
-    use craft_ui::testing::focus::AccessActionKind;
     use egui::{Key, Modifiers};
+    use halopdf_ui::choice::Segmented;
+    use halopdf_ui::contract::{Bind, Entry, Sizing};
+    use halopdf_ui::testing::focus::AccessActionKind;
     const ROWS: usize = 40;
     let list_id = Id::NULL.with("paged-rows");
     let mut fixture = Fixture::new(move |ui| {
@@ -1651,7 +1651,7 @@ fn page_down_on_a_control_in_a_row_pages_the_capped_list() {
     assert!(in_view(&fixture, "Layer 0") && !in_view(&fixture, "Layer 8"), "the list starts at its first rows");
     let segment = fixture.by_label("Small 0").expect("the first row's segment");
     fixture.access(AccessActionKind::Focus, &segment).settle();
-    assert_eq!(craft_ui::testing::access::focused_key(fixture.tree()), segment.node, "the first row's segment took the focus");
+    assert_eq!(halopdf_ui::testing::access::focused_key(fixture.tree()), segment.node, "the first row's segment took the focus");
     fixture.key(Key::PageDown, Modifiers::NONE).settle();
     assert!(!in_view(&fixture, "Layer 0") && in_view(&fixture, "Layer 8"), "PageDown on the row's control paged the rows");
 }

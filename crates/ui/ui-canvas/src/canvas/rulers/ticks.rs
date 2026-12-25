@@ -1,7 +1,7 @@
 //! The tick rule of a ruler: which values carry a tick and which of them are labelled.
 
 use crate::primitives::TickRank;
-use craft_behavior::RulerUnits;
+use halopdf_behavior::RulerUnits;
 use std::ops::RangeInclusive;
 
 /// Word's inch ruler: sixteenths, down to halves.

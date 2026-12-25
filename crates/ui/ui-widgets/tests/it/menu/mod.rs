@@ -23,12 +23,12 @@ pub(crate) mod search;
 
 pub(crate) mod submenus;
 
-use craft_behavior::IconId;
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::primitives::IconSpec;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_behavior::IconId;
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// Regression: an inline menu inside a content-sized container shows by the record its container's measuring run
 /// left, so its own body runs only for real; the rows before the first iconed or checked row still take the columns,

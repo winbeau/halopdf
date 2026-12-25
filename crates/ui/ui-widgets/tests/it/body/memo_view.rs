@@ -2,34 +2,34 @@
 //! took part in a pass (`last_pass_memo_runs`), as relations.
 
 use crate::values::kit::Scrub;
-use craft_ui::buttons::Button;
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{
+use egui::{Id, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{
     Bind, BodyCx, CollectionEvent, Common, Component, Container, ContainerProps, Cx, HeaderRegion, MemoProps, MemoView, Props as _, Role, Show as _,
     ShowCollection as _, ShowContainer as _, Tracked, request_rename,
 };
-use craft_ui::display::{Elide, Text};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::list::{List, ListRow};
-use craft_ui::popover::Popover;
-use craft_ui::runtime::env::{BodyMode, RevealEdge, ShellCx, WindowKey};
-use craft_ui::runtime::focus::Initial;
-use craft_ui::runtime::memory::{SaveKey, set_saved_value};
-use craft_ui::runtime::overlay::{Backdrop, Rank};
-use craft_ui::runtime::{frame, inspect};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::access::{NodeKey, layer_root};
-use craft_ui::testing::in_audit_run;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::layout::{allocate, in_region, measured_block};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{
+use halopdf_ui::display::{Elide, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::env::{BodyMode, RevealEdge, ShellCx, WindowKey};
+use halopdf_ui::runtime::focus::Initial;
+use halopdf_ui::runtime::memory::{SaveKey, set_saved_value};
+use halopdf_ui::runtime::overlay::{Backdrop, Rank};
+use halopdf_ui::runtime::{frame, inspect};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::access::{NodeKey, layer_root};
+use halopdf_ui::testing::in_audit_run;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::layout::{allocate, in_region, measured_block};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{
     Frames, MemoRun, last_frame_memo_runs, last_pass_measuring_runs, last_pass_memo_key_bytes, last_pass_memo_runs, last_pass_runs,
     last_pass_text_layouts, measuring_run, trial,
 };
-use craft_ui::text::TextField;
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Id, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::text::TextField;
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 
 thread_local! {
@@ -223,7 +223,7 @@ fn a_changed_prop_runs_its_view_once() {
 #[trial]
 fn a_pass_egui_will_discard_keeps_no_record_and_replays_settled_views() {
     let mut frames = Frames::new();
-    craft_ui::testing::audit_replays(&frames.ctx, true);
+    halopdf_ui::testing::audit_replays(&frames.ctx, true);
     let frame = |frames: &mut Frames, shown: &str, discard: bool| {
         let passes = frames.frame(vec![], |ui| {
             if discard && ui.ctx().current_pass_index() == 0 {
@@ -846,19 +846,19 @@ struct Tall {
 }
 
 fn tall(props: &mut Tall, ui: &mut Ui) -> Rect {
-    craft_ui::testing::layout::Block::new(Vec2::new(100.0, props.height as f32)).show(ui).rect
+    halopdf_ui::testing::layout::Block::new(Vec2::new(100.0, props.height as f32)).show(ui).rect
 }
 
 /// One frame of a two-column grid whose cells each hold a `Lazy` around a memoized block, the first 200 tall and the
 /// second 40. Returns the passes and the rect each cell's `Lazy` took in the last real pass.
 fn grid_frame(frames: &mut Frames) -> (usize, [Rect; 2]) {
-    const TWO: &[craft_behavior::ColumnWidth] = &[craft_behavior::ColumnWidth::fill(1.0); 2];
+    const TWO: &[halopdf_behavior::ColumnWidth] = &[halopdf_behavior::ColumnWidth::fill(1.0); 2];
     let took = [Cell::new(Rect::NOTHING), Cell::new(Rect::NOTHING)];
     let passes = frames.frame(vec![], |ui| {
         in_region(ui, Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(400.0, 400.0)), |ui| {
-            craft_ui::layout_components::Grid::new(TWO).show(ui, |ui, _| {
+            halopdf_ui::layout_components::Grid::new(TWO).show(ui, |ui, _| {
                 for (at, height) in [200, 40].into_iter().enumerate() {
-                    craft_ui::contract::Lazy::new(at, 0.0).show(ui, |ui| {
+                    halopdf_ui::contract::Lazy::new(at, 0.0).show(ui, |ui| {
                         let _ = MemoView::new(("cell", at), Tall { height }, tall).show(ui);
                         if !ui.is_sizing_pass() {
                             took[at].set(ui.min_rect());
@@ -1282,9 +1282,9 @@ struct Rows {}
 /// A renamable list of three rows; returns how many renames it began.
 fn rows(_: &mut Rows, ui: &mut Ui) -> usize {
     let keys = [0_usize, 1, 2];
-    let source = craft_behavior::keyed(&keys, |key: &usize| *key).with_text(|key| std::borrow::Cow::Owned(format!("Row {key}")));
+    let source = halopdf_behavior::keyed(&keys, |key: &usize| *key).with_text(|key| std::borrow::Cow::Owned(format!("Row {key}")));
     let out = List::new("Rows").id(rows_id()).rename(true).show_items(ui, &source, &mut |key, _| ListRow::new(format!("Row {key}")));
-    out.events.iter().filter(|event| matches!(event, CollectionEvent::Rename(craft_behavior::EditEvent::Begin { .. }))).count()
+    out.events.iter().filter(|event| matches!(event, CollectionEvent::Rename(halopdf_behavior::EditEvent::Begin { .. }))).count()
 }
 
 /// A rename request from outside runs the view whose list takes it, once; without a request the view replays.
@@ -1316,13 +1316,13 @@ struct Filling {}
 /// A button over a rule that fills its width.
 fn filling(_: &mut Filling, ui: &mut Ui) {
     Button::new("Inside").show(ui);
-    craft_ui::display::Divider::horizontal().show(ui);
+    halopdf_ui::display::Divider::horizontal().show(ui);
 }
 
 /// The width of an open popover at a point holding a stack with a button, under a header with a button over a rule
 /// that fills its width, the header's content shown plainly or in a memoized view.
 fn popover_width(memo: bool) -> f32 {
-    let mut fixture = craft_ui::testing::Fixture::new(move |ui| {
+    let mut fixture = halopdf_ui::testing::Fixture::new(move |ui| {
         Popover::new("Filling", Bind::given(true)).at_point(Pos2::new(40.0, 40.0)).collection_body().show(ui, |ui, _| {
             Stack::new()
                 .fill()
@@ -1338,7 +1338,7 @@ fn popover_width(memo: bool) -> f32 {
     });
     fixture.room(Vec2::new(600.0, 400.0));
     fixture.settle();
-    fixture.by_role(craft_ui::contract::Role::DIALOG).first().map(|target| target.rect.width()).expect("the popover shows")
+    fixture.by_role(halopdf_ui::contract::Role::DIALOG).first().map(|target| target.rect.width()).expect("the popover shows")
 }
 
 /// A popover sizes from its content: a rule that fills its width, in the header of a stack held in the popover's
@@ -1356,7 +1356,7 @@ const AWAY: Pos2 = Pos2::new(700.0, 500.0);
 /// Frames with motion off: a layer opens and closes in one frame, with no fade that runs its view.
 fn still_frames() -> Frames {
     let mut frames = Frames::new();
-    frames.root(craft_ui::runtime::env::RootEnv::default().motion(craft_behavior::MotionMode::Off));
+    frames.root(halopdf_ui::runtime::env::RootEnv::default().motion(halopdf_behavior::MotionMode::Off));
     frames
 }
 
@@ -1402,7 +1402,7 @@ impl HintScene {
 }
 
 fn any_open(frames: &Frames) -> bool {
-    craft_ui::runtime::overlay::any_open(&frames.ctx, craft_ui::runtime::overlay::OpenFilter::Any)
+    halopdf_ui::runtime::overlay::any_open(&frames.ctx, halopdf_ui::runtime::overlay::OpenFilter::Any)
 }
 
 /// A view that shows an open popover with no focus in it replays the popover while nothing reaches it: no component
@@ -1416,7 +1416,7 @@ fn an_open_popover_without_focus_replays_with_its_layer() {
     let layer = frames.ctx.layer_id_at(row.center()).expect("the popover's layer is under its row");
     let dialog = |frames: &mut Frames| {
         let tree = frames.tree();
-        let node = *tree.with_role(craft_ui::contract::Role::DIALOG).first().expect("the popover reports its node");
+        let node = *tree.with_role(halopdf_ui::contract::Role::DIALOG).first().expect("the popover reports its node");
         (node, tree.parent_of_key(node))
     };
     let ran_with = dialog(&mut frames);
@@ -1463,7 +1463,7 @@ fn closing_the_popups_closes_a_replaying_popover() {
     let mut frames = still_frames();
     let mut scene = HintScene { open: true, row: None };
     scene.settle(&mut frames);
-    craft_ui::runtime::overlay::close_popups(&frames.ctx);
+    halopdf_ui::runtime::overlay::close_popups(&frames.ctx);
     assert_eq!(scene.frame(&mut frames, vec![]), ["Hint"], "the queued close runs the view");
     assert!(!scene.open, "the close reached the popover");
 }
@@ -1513,7 +1513,7 @@ fn events_sent_to_a_replaying_focused_field_reach_it_in_their_frame() {
     assert!(frame(&mut frames, vec![], &mut text).is_empty(), "an idle frame replays the view with the focus in its field");
     assert!(last_pass_runs(&frames.ctx).is_empty(), "no component runs: {:?}", last_pass_runs(&frames.ctx));
     let sent = [
-        (craft_ui::testing::input::text("a"), "a"),
+        (halopdf_ui::testing::input::text("a"), "a"),
         (egui::Event::Paste("b".to_owned()), "ab"),
         (egui::Event::Ime(egui::ImeEvent::Commit("c".to_owned())), "abc"),
     ];
@@ -1547,7 +1547,7 @@ fn rooted(props: &mut Rooted<'_>, ui: &mut Ui) -> Option<Id> {
 }
 
 /// The nodes above `key` in `tree`, nearest first.
-fn ancestors(tree: &craft_ui::testing::access::AccessTree, key: NodeKey) -> Vec<NodeKey> {
+fn ancestors(tree: &halopdf_ui::testing::access::AccessTree, key: NodeKey) -> Vec<NodeKey> {
     let keys = tree.keys();
     let mut above = Vec::new();
     let mut at = key;
@@ -1597,7 +1597,7 @@ struct Notices {
 
 fn notices(_: &mut Notices, ui: &mut Ui) {
     let body = ui.max_rect();
-    craft_ui::notices::ToastStack::show(ui, &WindowKey::main(), body);
+    halopdf_ui::notices::ToastStack::show(ui, &WindowKey::main(), body);
 }
 
 /// A toast posted to a view that shows the toasts runs the view in the next frame, which opens the toast layer; then
@@ -1615,13 +1615,14 @@ fn a_toast_opening_runs_its_view_in_its_frame_then_replays() {
         frame(&mut frames);
     }
     assert_eq!(frame(&mut frames), 0, "an idle frame with no toast replays the view");
-    craft_ui::runtime::toast::post(&frames.ctx, &WindowKey::main(), craft_ui::runtime::toast::Toast::new("Saved").timeout(None));
+    halopdf_ui::runtime::toast::post(&frames.ctx, &WindowKey::main(), halopdf_ui::runtime::toast::Toast::new("Saved").timeout(None));
     let runs: Vec<usize> = (0..=WARM).map(|_| frame(&mut frames)).collect();
     // The run that opens the toast asks for the discard pass that places the layer by its size, which runs it again.
     assert!(runs[0] > 0, "the post runs the view in the next frame: {runs:?}");
     assert!(runs[1..].iter().all(|ran| *ran == 0), "then the view replays: {runs:?}");
     assert!(painted(&frames, "Saved"), "the replayed toast is painted");
-    let stack = |frames: &Frames| (craft_ui::runtime::overlay::top(&frames.ctx), frames.ctx.memory(|memory| memory.layer_ids().collect::<Vec<_>>()));
+    let stack =
+        |frames: &Frames| (halopdf_ui::runtime::overlay::top(&frames.ctx), frames.ctx.memory(|memory| memory.layer_ids().collect::<Vec<_>>()));
     let held = stack(&frames);
     assert!(held.0.is_some(), "the toast layer is open");
     for _ in 0..WARM {

@@ -3,10 +3,10 @@
 use crate::contract::{Access, Animate as _, Common, Component, Cx, MeasureCx, Numeric, PaintUi, Role, Styled as _, WordSetCx as _};
 use crate::primitives::{PaintShape, StrokeWidth};
 use crate::style::{ComponentStyle, Flags, StyleColor, StyleCx, TrackLook};
-use craft_behavior::{Flow, Metrics, Sense};
-use craft_theme::variant::{Emphasis, Tone};
-use craft_theme::{Stateful, Variant};
 use egui::{CornerRadius, Rect, Response, Vec2};
+use halopdf_behavior::{Flow, Metrics, Sense};
+use halopdf_theme::variant::{Emphasis, Tone};
+use halopdf_theme::{Stateful, Variant};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -106,7 +106,7 @@ fn bar_track(cx: &StyleCx<'_>) -> TrackLook {
 impl Component for Progress {
     const ROLE: Role = Role::PROGRESS_INDICATOR;
     const PARTS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     const OVERLAYS: bool = false;
     type Style = ProgressStyle;

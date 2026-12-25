@@ -1,17 +1,17 @@
 //! `SwatchPalette`: a wrapping grid of colour cells that chooses one colour. Its table of cells is
-//! `craft_ui::choice::SwatchTable`.
+//! `halopdf_ui::choice::SwatchTable`.
 
-use craft_behavior::{EditEvent, IconId, Mixed, Selection};
-use craft_theme::Srgba;
-use craft_ui::choice::SwatchTable;
-use craft_ui::contract::{ActivateOn, Bind, Held, NoValue, Outcome, Pattern, Show as _, ShowContainer as _};
-use craft_ui::display::{Shade, Text};
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::memory::StageAccess;
-use craft_ui::runtime::requests::ColorRequest;
-use craft_ui::style::TypeRole;
 use egui::{Response, Ui};
+use halopdf_behavior::{EditEvent, IconId, Mixed, Selection};
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::SwatchTable;
+use halopdf_ui::contract::{ActivateOn, Bind, Held, NoValue, Outcome, Pattern, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::memory::StageAccess;
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::style::TypeRole;
 use std::sync::Arc;
 
 #[cfg(feature = "suite")]

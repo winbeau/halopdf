@@ -1,15 +1,15 @@
 //! A dialog opened in an embedded shell is contained in that shell's region.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Role, Scroll, Show as _, ShowContainer as _};
-use craft_ui::dialog::Dialog;
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::shell::{AppShell, Slot, SlotSize};
-use craft_ui::testing::contract::clicked;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, Ui};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Role, Scroll, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::shell::{AppShell, Slot, SlotSize};
+use halopdf_ui::testing::contract::clicked;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

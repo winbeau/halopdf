@@ -3,17 +3,17 @@
 
 use std::ops::RangeInclusive;
 
-use craft_behavior::{Axis, Sense};
-use craft_theme::{Channel, ColorModel, Srgba};
-use craft_ui::contract::{
+use egui::{Color32, CornerRadius, Ui, Vec2};
+use halopdf_behavior::{Axis, Sense};
+use halopdf_theme::{Channel, ColorModel, Srgba};
+use halopdf_ui::contract::{
     Bind, Common, Component, Cx, DisabledLook, EditResponse, GlyphLabel, LabelKind, MeasureCx, Role, Show as _, ShowContainer as _, SideLabel, Sizing,
 };
-use craft_ui::form::{Field, SliderField, SliderFieldLayout};
-use craft_ui::primitives::{PaintShape, StrokeWidth};
-use craft_ui::runtime::env::{Label, UnitKind};
-use craft_ui::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
-use craft_ui::value_drag::{SliderThumb, TrackFace};
-use egui::{Color32, CornerRadius, Ui, Vec2};
+use halopdf_ui::form::{Field, SliderField, SliderFieldLayout};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+use halopdf_ui::runtime::env::{Label, UnitKind};
+use halopdf_ui::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
+use halopdf_ui::value_drag::{SliderThumb, TrackFace};
 
 /// How a channel's value steps and settles: a channel's or the alpha's.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +66,7 @@ pub(crate) fn channel_name(model: &dyn ColorModel, channel: usize, visible: &[&d
 #[non_exhaustive]
 pub struct TrackRampStyle {
     #[style(metrics)]
-    metrics: craft_behavior::Metrics,
+    metrics: halopdf_behavior::Metrics,
     edge: StyleColor,
     /// The ramp's own size when nothing sets it: a value track's length and groove.
     length: f32,
@@ -75,7 +75,7 @@ pub struct TrackRampStyle {
 
 /// The look of a slider's track that shows colours: stops spread evenly from the start to the end, over the
 /// transparency checkerboard where `checker` is set.
-#[derive(Clone, craft_ui::contract::Component)]
+#[derive(Clone, halopdf_ui::contract::Component)]
 #[component(content_painter)]
 pub(crate) struct TrackRamp {
     #[common]
@@ -101,7 +101,7 @@ impl Component for TrackRamp {
 
     fn style(cx: &StyleCx<'_>, _: TrackRampStyleKey) -> TrackRampStyle {
         TrackRampStyle {
-            metrics: craft_behavior::Metrics::new(),
+            metrics: halopdf_behavior::Metrics::new(),
             edge: cx.color(cx.tokens.color.line.control_edge),
             length: cx.tokens.size.length.track,
             thickness: cx.tokens.size.ramp.bar,
@@ -116,7 +116,7 @@ impl Component for TrackRamp {
         Vec2::new(cx.style.length, cx.style.thickness)
     }
 
-    fn paint(&mut self, ui: &mut craft_ui::contract::PaintUi<'_>, cx: &Cx<'_, Self>) {
+    fn paint(&mut self, ui: &mut halopdf_ui::contract::PaintUi<'_>, cx: &Cx<'_, Self>) {
         let rect = cx.rect;
         let painter = ui.content_painter(cx);
         if self.checker {
@@ -158,7 +158,7 @@ pub(crate) fn channel_slider<'a>(
 /// One channel on one line, as Photoshop's Color panel draws it: the label at the start (the channel's short label
 /// where one is given, "C"), which scrubs the value, the slider over the channel's colours with the pointer under its
 /// track, and the number field with its unit at the end, as wide as its widest value.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub(crate) struct ChannelRow<'a> {
     label: Label,
     /// The text shown in place of the label: the channel's short label.

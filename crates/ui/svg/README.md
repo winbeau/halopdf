@@ -1,4 +1,4 @@
-# craft-svg
+# halopdf-svg
 
 The bounded SVG parser HaloPDF draws its icons and pointer art with.
 

@@ -1,9 +1,9 @@
 //! A value component for the trials: a track that scrubs an `f32`, written with the derives.
 
-use craft_behavior::{CancelReason, EditEvent, EditEvents, GesturePhase, PartKey, PressPhase, Sense};
-use craft_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, MeasureCx, PartsCx, Pointer as _, Role, Styled as _};
-use craft_ui::style::{ComponentStyle, Flags, StyleCx};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::{CancelReason, EditEvent, EditEvents, GesturePhase, PartKey, PressPhase, Sense};
+use halopdf_ui::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, MeasureCx, PartsCx, Pointer as _, Role, Styled as _};
+use halopdf_ui::style::{ComponentStyle, Flags, StyleCx};
 use std::cell::Cell;
 
 const TRACK: PartKey = PartKey::new("track");
@@ -13,7 +13,7 @@ const TRACK: PartKey = PartKey::new("track");
 #[non_exhaustive]
 pub struct PlainStyle {
     #[style(metrics)]
-    metrics: craft_behavior::Metrics,
+    metrics: halopdf_behavior::Metrics,
 }
 
 /// Where the component sits and what a track position means: the value is the pointer's offset from the left edge.
@@ -48,7 +48,7 @@ pub struct Seen {
 }
 
 /// Scrubs a value by dragging along its track; a click without a drag does nothing.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 pub struct Scrub<'a> {
     #[common]
     common: Common,
@@ -114,7 +114,7 @@ impl Component for Scrub<'_> {
         }
     }
 
-    fn paint(&mut self, _: &mut craft_ui::contract::PaintUi<'_>, cx: &Cx<'_, Self>) {
+    fn paint(&mut self, _: &mut halopdf_ui::contract::PaintUi<'_>, cx: &Cx<'_, Self>) {
         if let Some(seen) = self.seen {
             seen.flags.set(cx.state().flags);
             seen.shown.set(cx.value().copied());

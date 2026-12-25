@@ -2,8 +2,8 @@
 //! ink text and icons read on a surface.
 
 use crate::runtime::env::Scale;
-use craft_host::target::Os;
-use craft_i18n::Direction;
+use halopdf_host::target::Os;
+use halopdf_i18n::Direction;
 use std::hash::{Hash, Hasher};
 
 /// A `'static` key of the instance inputs a style depends on: unique per component type, so two components that

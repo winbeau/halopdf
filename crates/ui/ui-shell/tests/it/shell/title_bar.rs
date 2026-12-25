@@ -1,17 +1,17 @@
 //! A title bar in an embedded shell is a picture of a window: it reports its captions and acts on no window. An action
 //! title is a button that reports its activation.
 
-use craft_host::target::ShellInfo;
-use craft_ui::contract::Role;
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::shell::{AppShell, Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::windows::NoWindows;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::windows::Windows;
-use craft_window::policy::{Decision, Desktop, DesktopKind};
 use egui::{Event, Pos2, Rect, Ui, ViewportCommand, ViewportId, ViewportInfo, vec2};
+use halopdf_host::target::ShellInfo;
+use halopdf_ui::contract::Role;
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::shell::{AppShell, Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::windows::NoWindows;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::windows::Windows;
+use halopdf_window::policy::{Decision, Desktop, DesktopKind};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -19,7 +19,7 @@ use std::sync::Arc;
 /// The window commands a title bar sends for a click on its Maximize button, a drag of its free band and a double
 /// click on the band, and the caption it reports. With `embedded` the bar is the title bar of an embedded shell.
 fn sent(embedded: bool) -> (Vec<ViewportCommand>, Option<Caption>) {
-    let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+    let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
     let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
     let windows = Windows::with(InstallSpec::new(ShellInfo::default(), Arc::new(NoWindows)).frame(Decision { frame, overridden: None, desktop }));
@@ -84,13 +84,13 @@ fn sent(embedded: bool) -> (Vec<ViewportCommand>, Option<Caption>) {
 /// The arrow policy leaves the move band and its captions interactive in both interface directions.
 #[trial]
 fn arrow_move_band_keeps_caption_click_and_window_drag_in_both_directions() {
-    use craft_ui::contract::MoveBandCursor;
-    for direction in [craft_i18n::Direction::Ltr, craft_i18n::Direction::Rtl] {
-        let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+    use halopdf_ui::contract::MoveBandCursor;
+    for direction in [halopdf_i18n::Direction::Ltr, halopdf_i18n::Direction::Rtl] {
+        let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
         let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
         let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
         let windows = Windows::with(InstallSpec::new(ShellInfo::default(), Arc::new(NoWindows)).frame(Decision { frame, overridden: None, desktop }));
-        let mut root = craft_ui::runtime::env::RootEnv::default().direction(direction);
+        let mut root = halopdf_ui::runtime::env::RootEnv::default().direction(direction);
         root.values.set(MoveBandCursor::Arrow);
         windows.root_env(root);
         let bar = Cell::new(Rect::NOTHING);
@@ -114,7 +114,7 @@ fn arrow_move_band_keeps_caption_click_and_window_drag_in_both_directions() {
         for at in [caption, band] {
             windows.frame(vec![moved(at)], vec![], show);
             windows.frame(vec![], vec![], show);
-            assert_eq!(craft_ui::runtime::cursor::current(&windows.ctx), None, "arrow over {at:?} in {direction:?}");
+            assert_eq!(halopdf_ui::runtime::cursor::current(&windows.ctx), None, "arrow over {at:?} in {direction:?}");
         }
         windows.frame(vec![moved(caption)], vec![], show);
         windows.frame(vec![press(caption)], vec![], show);
@@ -148,7 +148,7 @@ fn a_title_bar_in_an_embedded_shell_acts_on_no_window() {
 /// sends none.
 #[trial]
 fn the_window_title_is_sent_once_per_change() {
-    let titles = |out: &craft_ui_test_kit::windows::Out| -> Vec<String> {
+    let titles = |out: &halopdf_ui_test_kit::windows::Out| -> Vec<String> {
         out.commands
             .iter()
             .filter_map(|(viewport, command)| match command {
@@ -186,12 +186,12 @@ fn the_window_title_is_sent_once_per_change() {
 /// its minimum there, with no tab drawn or reachable.
 #[trial]
 fn a_document_tab_strip_in_the_bar_takes_the_free_width() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::Show as _;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
-    use craft_ui::testing::Fixture;
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::Show as _;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::testing::Fixture;
     let mut fixture = Fixture::new(|ui| {
-        let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+        let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
         let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
         let tabs = [DocumentTab::new(0_usize, "One.pdf"), DocumentTab::new(1, "Two.pdf"), DocumentTab::new(2, "Three.pdf")];
         let _ = TitleBar::new().frame(frame).show_titled(
@@ -224,12 +224,12 @@ fn a_document_tab_strip_in_the_bar_takes_the_free_width() {
 /// bar's own trailing controls (it runs under none of them).
 #[trial]
 fn a_trailing_control_of_overflowing_tabs_stays_clear_of_the_bars_controls() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::Show as _;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
-    use craft_ui::testing::Fixture;
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::Show as _;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::testing::Fixture;
     let mut fixture = Fixture::new(|ui| {
-        let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+        let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
         let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
         let tabs: Vec<_> = (0..9).map(|i| DocumentTab::new(i, format!("Statement {i} for the office records, scanned.pdf")).closable(true)).collect();
         let _ = TitleBar::new().frame(frame).show_titled(
@@ -320,10 +320,10 @@ fn an_action_title_is_a_button_and_reports_its_activation() {
 
 /// What the mirrored-title trial saw, by label: the buttons' and the tabs' rects in the settled pass.
 fn lights_right_bar(follows: bool, lights_right: bool) -> impl Fn(&str) -> Rect {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::{Show as _, ShowContainer as _};
-    use craft_ui::shell::MacInset;
-    use craft_ui::tabs::{DocumentTab, DocumentTabs};
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::{Show as _, ShowContainer as _};
+    use halopdf_ui::shell::MacInset;
+    use halopdf_ui::tabs::{DocumentTab, DocumentTabs};
     let frame = Frame::Inset(MacInset::default().with_lights_right(lights_right));
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
     let windows = Windows::with(InstallSpec::new(ShellInfo::default(), Arc::new(NoWindows)).frame(Decision { frame, overridden: None, desktop }));
@@ -373,7 +373,7 @@ fn lights_right_bar(follows: bool, lights_right: bool) -> impl Fn(&str) -> Rect 
 /// right (production 4448ee940).
 #[trial]
 fn a_title_that_follows_the_lights_mirrors_when_they_are_at_the_right() {
-    let (width, lights) = (800.0, craft_ui::shell::MacInset::default().leading);
+    let (width, lights) = (800.0, halopdf_ui::shell::MacInset::default().leading);
     let rect = lights_right_bar(true, true);
     let home = rect("Home");
     for label in ["Home", "first.pdf", "last.pdf", "Open", "Discord", "Preferences"] {
@@ -393,7 +393,7 @@ fn a_title_that_follows_the_lights_mirrors_when_they_are_at_the_right() {
 /// them; with the lights at the left the bar is as it always was.
 #[trial]
 fn the_lights_room_follows_the_lights_without_mirroring_the_bar() {
-    let (width, lights) = (800.0, craft_ui::shell::MacInset::default().leading);
+    let (width, lights) = (800.0, halopdf_ui::shell::MacInset::default().leading);
     let rect = lights_right_bar(false, true);
     assert!(rect("Home").left() < 20.0, "Home {:?} keeps the start", rect("Home"));
     assert!(rect("first.pdf").left() >= rect("Home").right() - 0.5, "the tabs read from the left");

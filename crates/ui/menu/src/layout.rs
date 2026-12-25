@@ -1,7 +1,7 @@
 //! The platform layouts of an app's menus. See the crate docs for what they do.
 
-use craft_host::target::{Os, Runtime, ShellInfo};
-use craft_keymap::{Chord, CommandRef, Key, Mods};
+use halopdf_host::target::{Os, Runtime, ShellInfo};
+use halopdf_keymap::{Chord, CommandRef, Key, Mods};
 
 use crate::model::{Builtin, Item, ItemRole, Menu, MenuBar, MenuRole, Node, Platforms, Standard, tidy};
 
@@ -17,7 +17,7 @@ const CTRL_CMD_M: Chord = Chord::new(CTRL_CMD, Key::M);
 const CMD_COMMA: Chord = Chord::new(Mods::CMD, Key::Comma);
 
 /// The platform a layout is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::MemoProps)]
 #[non_exhaustive]
 pub enum Target {
     #[allow(missing_docs)]
@@ -31,7 +31,7 @@ pub enum Target {
 }
 
 impl Target {
-    /// The platform of the shell a frame runs in, as [`Env`](craft_ui::runtime::env::Env) reports it: a test
+    /// The platform of the shell a frame runs in, as [`Env`](halopdf_ui::runtime::env::Env) reports it: a test
     /// or a browser can run on another operating system than the build's.
     pub const fn of_shell(shell: &ShellInfo) -> Target {
         Target::on(shell.runtime, shell.os)
@@ -70,7 +70,7 @@ pub struct LayoutOptions<'a> {
     /// afterwards.
     pub label: &'a dyn Fn(&'static str) -> String,
     /// The command the app's keymap gives a chord to, whatever has focus
-    /// (`craft_ui::runtime::commands::holder`): a system item gives way to it, and to an item that
+    /// (`halopdf_ui::runtime::commands::holder`): a system item gives way to it, and to an item that
     /// shows the chord.
     pub keys: &'a dyn Fn(&Chord) -> Option<CommandRef>,
 }
@@ -311,7 +311,7 @@ pub fn web_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
     Layout { bar, clashes }
 }
 
-// Browsers run these themselves and never pass them to the page. craft_keymap::reserved lists
+// Browsers run these themselves and never pass them to the page. halopdf_keymap::reserved lists
 // only the operating systems' chords.
 const BROWSER: &[(Key, bool, &str)] = &[
     (Key::W, false, "Close Tab"),

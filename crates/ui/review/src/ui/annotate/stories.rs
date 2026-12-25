@@ -2,11 +2,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use craft_behavior::CanvasView;
-use craft_ui::canvas::{Canvas, ToolHost, tool_pass};
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, story};
 use egui::Ui;
+use halopdf_behavior::CanvasView;
+use halopdf_ui::canvas::{Canvas, ToolHost, tool_pass};
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, story};
 use kurbo::{Point, Rect, Vec2};
 
 use super::{AnnotateTool, AnnotationOverlay, BodyPaint};
@@ -186,7 +186,7 @@ impl PartialEq for Shared {
 
 /// Drags the Rectangle tool from the middle of the canvas.
 fn drag_rectangle(fixture: &mut Fixture) {
-    let Some(canvas) = fixture.by_role(craft_ui::contract::Role::CANVAS).into_iter().next() else { return };
+    let Some(canvas) = fixture.by_role(halopdf_ui::contract::Role::CANVAS).into_iter().next() else { return };
     let from = canvas.center();
     // A quarter of the canvas, reached in four steps.
     let by = canvas.rect.size() / 4.0;

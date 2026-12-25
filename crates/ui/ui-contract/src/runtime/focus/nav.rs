@@ -4,10 +4,10 @@
 use super::{Act, BeginIn, FocusOrigin, FocusTarget, Initial, PickedIn, State, StopKey, StopRec, TabReach};
 use crate::runtime::egui::focus as egui_focus;
 use crate::runtime::egui::memory::FastMap;
-use craft_behavior::focus::after_removal;
-use craft_behavior::nav::step;
-use craft_behavior::{Arrows, MoveMods, NavMove, NavOutline, NavStep, ScopeKind};
 use egui::{Context, Id};
+use halopdf_behavior::focus::after_removal;
+use halopdf_behavior::nav::step;
+use halopdf_behavior::{Arrows, MoveMods, NavMove, NavOutline, NavStep, ScopeKind};
 use std::collections::HashSet;
 
 /// One Tab stop: a component or part, or a roving group entered at its arrival member.
@@ -95,7 +95,7 @@ impl Lists<'_> {
     fn group(&self, id: Id) -> Option<super::Group> {
         self.groups.get(&id).copied().or_else(|| {
             let set = self.row_sets.iter().find(|set| set.ids.binary_search_by_key(&id.value(), |row| row.value()).is_ok())?;
-            Some(super::Group::new(id, craft_behavior::Roving::new(craft_behavior::NavShape::Flat)).row(set.owner).rtl(set.rtl))
+            Some(super::Group::new(id, halopdf_behavior::Roving::new(halopdf_behavior::NavShape::Flat)).row(set.owner).rtl(set.rtl))
         })
     }
 
@@ -262,7 +262,7 @@ impl State {
         let stop = &rec.stop;
         let roving = stop.group.is_some();
         let keys = stop.keys;
-        let escape = keys.claims.iter().any(|chord| chord.key == craft_keymap::Key::Escape);
+        let escape = keys.claims.iter().any(|chord| chord.key == halopdf_keymap::Key::Escape);
         let filter = egui_focus::filter(
             keys.keep == super::KeepKeys::Tab,
             roving || matches!(keys.keep, super::KeepKeys::InlineArrows | super::KeepKeys::BlockArrows),

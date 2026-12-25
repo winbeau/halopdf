@@ -1,12 +1,12 @@
 //! A Mixed text field shows no text, whatever its codec: typing starts from empty text and the codec parses what is
 //! typed, and empty text leaves the value Mixed without an event.
 
-use craft_behavior::Mixed;
-use craft_theme::Rgba;
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::HexField;
 use egui::{Key, Modifiers};
+use halopdf_behavior::Mixed;
+use halopdf_theme::Rgba;
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::HexField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -41,7 +41,7 @@ fn enter_on_empty_text_leaves_a_mixed_field_mixed() {
 /// A mixed number field that asks for it reads "Mixed" where it otherwise shows the dash.
 #[trial]
 fn a_mixed_number_field_can_read_mixed() {
-    use craft_ui::text::NumberField;
+    use halopdf_ui::text::NumberField;
     let mut fixture = Fixture::new(|ui| {
         NumberField::new("Size", Bind::given(Mixed::<Option<f64>>::Mixed)).mixed_word(true).show(ui);
     });
@@ -56,7 +56,7 @@ fn a_mixed_number_field_can_read_mixed() {
 /// The word takes the room of the unit: a mixed field that reads "Mixed" shows no unit after it.
 #[trial]
 fn a_mixed_number_field_that_reads_mixed_shows_no_unit() {
-    use craft_ui::text::NumberField;
+    use halopdf_ui::text::NumberField;
     let mut fixture = Fixture::new(|ui| {
         NumberField::new("Size", Bind::given(Mixed::<Option<f64>>::Mixed)).unit("pt").mixed_word(true).show(ui);
     });

@@ -8,8 +8,8 @@ use crate::runtime::env::ArenaId;
 use crate::runtime::focus::{self, FocusPolicy, KeyUse, Stop};
 use crate::runtime::replay;
 use crate::testing::{Frames, pointer, trial};
-use craft_behavior::Sense;
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::Sense;
 
 // A job's thread asks for a pass (a finished job's wake, a progress report) while a pass of the same context records a
 // region on the UI thread: the request notes nothing in that pass's records and leaves its pass state alone.

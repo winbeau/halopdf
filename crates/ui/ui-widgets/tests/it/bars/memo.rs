@@ -2,17 +2,17 @@
 //! passes into a `Bar` and shows it with `MemoView`. These trials use views written that way (the code a host copies):
 //! idle frames replay them, a change to what one holds runs only that one, and an event leaves through an `Outbox`.
 
-use craft_behavior::IconId;
-use craft_ui::bars::{Bar, BarHome, BarItem, BarItems, BarKind, StatusMessage, StatusProgress};
-use craft_ui::buttons::IconButton;
-use craft_ui::contract::{Bind, CommandSet, MemoProps, MemoView, Outbox, Props as _, Show as _, ShowContainer as _};
-use craft_ui::display::Text;
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::commands::CommandScope;
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::IconId;
+use halopdf_ui::bars::{Bar, BarHome, BarItem, BarItems, BarKind, StatusMessage, StatusProgress};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::{Bind, CommandSet, MemoProps, MemoView, Outbox, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::commands::CommandScope;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -45,7 +45,7 @@ struct ToolbarProps<'a> {
 /// The toolbar: a `Bar` of tools whose members are the strip and the current tool's name.
 fn toolbar(props: &mut ToolbarProps<'_>, ui: &mut Ui) {
     Stack::new().command_scope(TOOLS).show(ui, |ui, cx| {
-        use craft_ui::runtime::commands::Commands as _;
+        use halopdf_ui::runtime::commands::Commands as _;
         while cx.take_command::<ToolCommand>().is_some() {
             props.sent.send(ToolEvent::Picked);
         }
@@ -97,7 +97,7 @@ const STATUS_AT: Rect = Rect { min: Pos2::new(10.0, 70.0), max: Pos2::new(410.0,
 
 fn scene() -> (Fixture, Rc<RefCell<Scene>>) {
     let state = Rc::new(RefCell::new(Scene {
-        items: vec![BarItem::new(ToolCommand::Pick).display(craft_ui::bars::ItemDisplay::Text)],
+        items: vec![BarItem::new(ToolCommand::Pick).display(halopdf_ui::bars::ItemDisplay::Text)],
         current: 0,
         width: "short".to_owned(),
         message: StatusMessage::new("Ready"),

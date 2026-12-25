@@ -2,8 +2,8 @@
 
 use super::data::SlotId;
 use crate::contract::{DropMark, DropTarget};
-use craft_behavior::DropOperation;
 use egui::{Pos2, Rect};
+use halopdf_behavior::DropOperation;
 
 /// The payload of the drag session between the Edit Toolbar drawer and the rail. Positions, not tools: each side
 /// resolves them against the slots it was given.

@@ -5,8 +5,8 @@ use crate::contract::{Props as _, Show as _, ShowContainer as _};
 use crate::display::Text;
 use crate::layout_components::Grid;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::ColumnWidth;
 use egui::Ui;
+use halopdf_behavior::ColumnWidth;
 
 /// The name and the spinner of each size, in two columns that fit their content.
 const COLUMNS: [ColumnWidth; 2] = [ColumnWidth::Content, ColumnWidth::Content];

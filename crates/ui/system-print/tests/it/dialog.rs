@@ -4,19 +4,19 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::mpsc::channel;
 
-use craft_behavior::EditEvent;
-use craft_print::ui::{
+use egui::load::SizedTexture;
+use egui::{Color32, ColorImage, Pos2, Rect, Shape, TextureId, Ui, Vec2, pos2, vec2};
+use halopdf_behavior::EditEvent;
+use halopdf_system_print::ui::{
     Destination, DriverControls, HostedPrint, PdfAction, PrintDialog, PrintFinish, PrintLayout, PrintSection, PrintSheet, Printer, SectionPlace,
     Settings, SheetPage, State,
 };
-use craft_ui::contract::Bind;
-use craft_ui::dialog::{DialogHost, DialogResult, HeldOk, StackDialog as _, dialog_id};
-use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, PanePager, Param, ParamKind};
-use craft_ui::primitives::TextureCache;
-use craft_ui::runtime::env::{Label, Scale};
-use craft_ui::testing::{Fixture, trial};
-use egui::load::SizedTexture;
-use egui::{Color32, ColorImage, Pos2, Rect, Shape, TextureId, Ui, Vec2, pos2, vec2};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogHost, DialogResult, HeldOk, StackDialog as _, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, PanePager, Param, ParamKind};
+use halopdf_ui::primitives::TextureCache;
+use halopdf_ui::runtime::env::{Label, Scale};
+use halopdf_ui::testing::{Fixture, trial};
 
 /// The image box's size in paper points.
 const IMAGE_SIZE: Vec2 = Vec2::new(200.0, 300.0);
@@ -353,7 +353,7 @@ fn a_sheet_of_pages_places_each_page_inside_the_paper() {
 /// dark of a dark theme.
 #[trial]
 fn the_paper_of_a_sheet_is_white_in_a_dark_theme() {
-    use craft_theme::{Contrast, Mode};
+    use halopdf_theme::{Contrast, Mode};
     let mut settings = Settings::default();
     let mut fields = DialogFields::default();
     let printers = vec![Printer::new("Office")];
@@ -390,9 +390,9 @@ fn a_document_print_preview_stays_visible_beside_tall_controls() {
     controls.insert(
         0,
         Param::custom("paper-actions", Label::default(), |ui, _, _| {
-            use craft_ui::buttons::Button;
-            use craft_ui::contract::{Show as _, ShowContainer as _};
-            craft_ui::layout_components::Row::new()
+            use halopdf_ui::buttons::Button;
+            use halopdf_ui::contract::{Show as _, ShowContainer as _};
+            halopdf_ui::layout_components::Row::new()
                 .wrap(true)
                 .show(ui, |ui, _| {
                     for word in ["Eigenes Papierformat", "Seiteneinrichtung", "Papier passend zur Seite (100 %)"] {
@@ -411,11 +411,11 @@ fn a_document_print_preview_stays_visible_beside_tall_controls() {
             .sections(&sections)
             .show(ui);
     });
-    use craft_ui::runtime::env::Direction;
+    use halopdf_ui::runtime::env::Direction;
     for direction in [Direction::Ltr, Direction::Rtl] {
         for width in [800.0, 1000.0, 1400.0] {
             fixture.direction(direction).room(Vec2::new(width, 600.0)).settle();
-            let parent = fixture.by_role(craft_ui::contract::Role::DIALOG)[0].rect;
+            let parent = fixture.by_role(halopdf_ui::contract::Role::DIALOG)[0].rect;
             let preview = fixture.by_label("Print preview image").expect("paper preview").rect;
             let copies = fixture.by_label("Copies").expect("the copies").rect;
             let options = fixture.by_label("Eigenes Papierformat").expect("the German paper control").rect;
@@ -602,7 +602,7 @@ fn a_document_print_dialog_puts_the_pages_beside_the_preview() {
 /// dialog is as wide with every group closed as with every group open.
 #[trial]
 fn the_groups_of_a_document_print_dialog_fold_at_one_width() {
-    let width = |open| document_dialog(open).0.by_role(craft_ui::contract::Role::DIALOG)[0].rect.width();
+    let width = |open| document_dialog(open).0.by_role(halopdf_ui::contract::Role::DIALOG)[0].rect.width();
     let closed = width([false; 3]);
     for open in [[true, false, false], [true, true, false], [true; 3]] {
         assert_eq!(width(open), closed, "open: {open:?}");
@@ -626,7 +626,7 @@ fn the_groups_of_a_document_print_dialog_fold_at_one_width() {
 fn a_document_print_dialog_that_scrolls_keeps_its_footer() {
     for open in [[true, false, false], [true; 3]] {
         let (fixture, _) = document_dialog_in(Vec2::new(1100.0, 600.0), open);
-        let dialog = fixture.by_role(craft_ui::contract::Role::DIALOG)[0].rect;
+        let dialog = fixture.by_role(halopdf_ui::contract::Role::DIALOG)[0].rect;
         assert!((dialog.height() - 540.0).abs() < 2.0, "as high as a dialog gets in the window: {dialog:?}");
         // The last text of that name: the dialog's title is "Print" too.
         let last =
@@ -681,7 +681,7 @@ fn the_paper_stands_inset_in_the_preview_well() {
         let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet).show(ui);
     });
     fixture.room(Vec2::new(1400.0, 1000.0));
-    fixture.theme(craft_theme::Mode::Dark, craft_theme::Contrast::Standard).settle();
+    fixture.theme(halopdf_theme::Mode::Dark, halopdf_theme::Contrast::Standard).settle();
     let room = fixture.by_label("Print preview image").expect("the preview is in the access tree").rect;
     let shapes = fixture.frame_shapes();
     let paper = shapes

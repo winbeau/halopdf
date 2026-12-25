@@ -9,9 +9,9 @@ use crate::patterns::presets::{PresetFns, PresetRow, PresetSource, PresetState};
 use crate::runtime::env::Env;
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::Mixed;
-use craft_theme::Srgba;
 use egui::Ui;
+use halopdf_behavior::Mixed;
+use halopdf_theme::Srgba;
 
 const AMBER: u32 = 11;
 const CORAL: u32 = 12;

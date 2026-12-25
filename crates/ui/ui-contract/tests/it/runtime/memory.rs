@@ -1,15 +1,15 @@
 //! Memory lifetimes, eviction by owner and the runtime sub-id derivation.
 
-use craft_host::{AppInfo, Host, MemorySections, SectionStore};
-use craft_ui::contract::{
+use egui::{Id, Response, Ui, Vec2};
+use halopdf_host::{AppInfo, Host, MemorySections, SectionStore};
+use halopdf_ui::contract::{
     Bind, BindMut, Common, Component, Container, ContainerProps, Cx, Mount, NoValue, Outcome, Overlay, Props as _, Role, ShowContainer as _,
 };
-use craft_ui::runtime::memory::{Remember, SaveKey, saved_value, set_saved_value};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::memory::{Stage, dispose_evicted, forget, forget_saved, global, records_written};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Id, Response, Ui, Vec2};
+use halopdf_ui::runtime::memory::{Remember, SaveKey, saved_value, set_saved_value};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::memory::{Stage, dispose_evicted, forget, forget_saved, global, records_written};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -248,7 +248,7 @@ fn a_settled_stage_records_no_slot_again() {
 }
 
 /// A layer with a bound open state whose output has an unshown form: closed, it runs no pipeline.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Sheet<'a> {
     #[common]

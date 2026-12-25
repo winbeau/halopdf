@@ -1,6 +1,6 @@
 //! Built-in words of the choice family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the rating's stars.
     pub struct ChoiceWords {
         unrated: "choice.ratingUnrated" = "Unrated";

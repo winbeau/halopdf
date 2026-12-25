@@ -6,10 +6,10 @@ use super::host_words::overlaid_words;
 use super::tokens::{same_def, tokens_for};
 use super::{Env, Restore, Scoped};
 use crate::runtime::egui::child;
-use craft_behavior::MotionMode;
-use craft_i18n::{Direction, WordRows, Words};
-use craft_theme::{Contrast, ControlSize, Mode, Size, ThemeDef};
 use egui::{Context, Rect, Ui, UiBuilder};
+use halopdf_behavior::MotionMode;
+use halopdf_i18n::{Direction, WordRows, Words};
+use halopdf_theme::{Contrast, ControlSize, Mode, Size, ThemeDef};
 use std::sync::Arc;
 
 /// Token-changing values for a container: the container itself (its surface, header, rules, scroll bars, pads and

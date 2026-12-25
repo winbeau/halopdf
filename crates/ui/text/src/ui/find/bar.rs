@@ -1,22 +1,22 @@
 //! The find bar: Acrobat's Cmd+F bar over a document.
 
-use craft_behavior::IconId;
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::contract::{Bind, BodyCx, Commands as _, Entry, Outcome as _, Props as _, Show as _, ShowContainer as _, Trigger, clicked};
-use craft_ui::display::Text;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::menu::Menu;
-use craft_ui::runtime::access::PopupKind;
-use craft_ui::runtime::env::{Env, Units};
-use craft_ui::runtime::focus::{self, FocusTarget};
-use craft_ui::text::TextField;
 use egui::{Response, Ui};
+use halopdf_behavior::IconId;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::{Bind, BodyCx, Commands as _, Entry, Outcome as _, Props as _, Show as _, ShowContainer as _, Trigger, clicked};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::runtime::access::PopupKind;
+use halopdf_ui::runtime::env::{Env, Units};
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::text::TextField;
 
 use super::{FindLabels, FindRequest};
 use crate::find::{FindMatches, FindOptions};
 
 /// Step through the matches. The bar reads them while it is shown; the chords are the keymap's to rebind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::CommandSet)]
 #[command(prefix = "find")]
 #[non_exhaustive]
 pub enum FindStep {
@@ -45,8 +45,8 @@ pub struct FindBarOutput {
     pub response: Response,
 }
 
-impl craft_ui::contract::Outcome for FindBarOutput {
-    type Value = craft_ui::contract::NoValue;
+impl halopdf_ui::contract::Outcome for FindBarOutput {
+    type Value = halopdf_ui::contract::NoValue;
 
     fn response(&self) -> &Response {
         &self.response
@@ -116,7 +116,7 @@ enum BarOption {
 /// - With [`replace`](Self::replace), a toggle before the options button shows a second row: the Replace with field
 ///   (Enter presses Replace), Replace (while a match is current) and Replace All (while the query has text). Either
 ///   reports a [`FindRequest`] in [`FindBarOutput::request`].
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct FindBar<'a> {
     query: &'a mut String,
     options: &'a mut FindOptions,

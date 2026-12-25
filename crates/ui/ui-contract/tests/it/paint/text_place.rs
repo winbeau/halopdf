@@ -1,17 +1,17 @@
 //! `Draw::text` places a run in its rect by the run's alignment, mirrored under right-to-left.
 
-use craft_ui::contract::{Common, Component, Cx, PaintUi, Role, Show as _};
-use craft_ui::primitives::{HAlign, TextRun};
-use craft_ui::runtime::env::Direction;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Pos2, Rect, Response};
+use halopdf_ui::contract::{Common, Component, Cx, PaintUi, Role, Show as _};
+use halopdf_ui::primitives::{HAlign, TextRun};
+use halopdf_ui::runtime::env::Direction;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 
 const AT: Rect = Rect { min: Pos2::new(10.0, 10.0), max: Pos2::new(310.0, 40.0) };
 
 /// Paints one short run across its whole rect.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Placed {
     #[common]
     common: Common,

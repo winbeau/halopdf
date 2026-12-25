@@ -7,9 +7,9 @@ use crate::runtime::egui::areas::Layer;
 use crate::runtime::egui::sizing::{Rerun, request_discard};
 use crate::runtime::reads::{self, BindKey};
 use crate::runtime::{focus, measure, pass_state, pointer};
-use craft_behavior::PartRef;
-use craft_keymap::CommandRef;
 use egui::{Context, Id, IdMap, IdSet, Rect, Ui};
+use halopdf_behavior::PartRef;
+use halopdf_keymap::CommandRef;
 use std::sync::Arc;
 
 /// A rule a component broke that the pipeline reports instead of panicking.

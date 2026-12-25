@@ -10,8 +10,8 @@ use crate::primitives::{
 };
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{Metrics, Sense};
 use egui::{Color32, ColorImage, Id, Rect, Response, Vec2};
+use halopdf_behavior::{Metrics, Sense};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
@@ -113,7 +113,7 @@ impl<'a> Picture<'a> {
         Picture::from_source(label, Source::Rendered { key, thumbnails, source })
     }
 
-    /// A picture of the SVG asset `svg`, rasterised through `craft-svg` at the picture's drawn size; a malformed or
+    /// A picture of the SVG asset `svg`, rasterised through `halopdf-svg` at the picture's drawn size; a malformed or
     /// oversized SVG draws nothing. `label` names it for a screen reader; an empty one leaves it decorative.
     pub fn svg(label: impl Into<Label>, svg: &'static [u8]) -> Self {
         Picture::from_source(label, Source::Svg(svg))
@@ -138,7 +138,7 @@ impl Component for Picture<'_> {
     const ROLE: Role = Role::IMAGE;
     const PARTS: bool = false;
     const ALT_ROLES: &'static [Role] = &[Role::None];
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     const OVERLAYS: bool = false;
     type Style = PictureStyle;
@@ -285,7 +285,7 @@ fn svg_key(svg: &'static [u8], width: u32, height: u32) -> u64 {
 /// `svg` at `width` x `height` physical pixels in its own colours, fitted by its larger side and centred; `None` for
 /// a side outside `1..=MAX_SVG_SIDE` or an SVG the bounded parser refuses or the renderer cannot draw.
 fn rasterise_svg(svg: &[u8], width: u32, height: u32) -> Option<ColorImage> {
-    use craft_svg::tree::draw::{self, tiny_skia};
+    use halopdf_svg::tree::draw::{self, tiny_skia};
     if !(1..=MAX_SVG_SIDE).contains(&width) || !(1..=MAX_SVG_SIDE).contains(&height) {
         return None;
     }

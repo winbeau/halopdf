@@ -1,11 +1,11 @@
 //! A field takes the width of its control size: a small field, as an options bar shows it, is narrower than the same
 //! field at the standard size, as a dialog shows it.
 
-use craft_theme::ControlSize;
-use craft_ui::contract::{Bind, Entry, Props as _, Show as _};
-use craft_ui::pickers::Select;
-use craft_ui::testing::{Frames, trial};
-use craft_ui::text::{NumberField, TextField};
+use halopdf_theme::ControlSize;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui::text::{NumberField, TextField};
 use std::cell::Cell;
 
 /// The widths of a text field, a select and a number field shown at `size` in a wide row.
@@ -63,12 +63,12 @@ fn a_field_takes_the_width_of_the_characters_it_asks_for() {
 /// needs: under a number cell, the chevron and a quarter cell. A field over a long range keeps one cell.
 #[trial]
 fn a_small_percent_field_shows_its_value_whole_beside_the_chevron() {
-    use craft_ui::contract::Role;
-    use craft_ui::runtime::env::UnitKind;
+    use halopdf_ui::contract::Role;
+    use halopdf_ui::runtime::env::UnitKind;
     use std::rc::Rc;
     let widths = Rc::new(Cell::new([0.0; 3]));
     let seen = widths.clone();
-    let mut fixture = craft_ui::testing::Fixture::new(move |ui| {
+    let mut fixture = halopdf_ui::testing::Fixture::new(move |ui| {
         let percent = NumberField::new("Opacity", Bind::given(Some(100.0)))
             .range(0.0..=100.0)
             .unit_kind(UnitKind::Percent)

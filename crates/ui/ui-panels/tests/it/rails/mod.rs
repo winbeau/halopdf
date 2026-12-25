@@ -3,13 +3,13 @@
 
 pub(crate) mod drawer;
 
-use craft_ui::contract::{Role, Show as _};
-use craft_ui::rails::{FlyoutButton, RailTool};
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::runtime::frame::take_output;
-use craft_ui::testing::pointer::{moved, secondary};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers};
+use halopdf_ui::contract::{Role, Show as _};
+use halopdf_ui::rails::{FlyoutButton, RailTool};
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::testing::pointer::{moved, secondary};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -69,7 +69,7 @@ fn fired(rig: &Rig) -> usize {
     take_output(rig.fixture.ctx()).fired.len()
 }
 
-fn button(rig: &Rig) -> craft_ui::testing::Target {
+fn button(rig: &Rig) -> halopdf_ui::testing::Target {
     rig.fixture.by_role(Role::BUTTON).into_iter().next().expect("the flyout button shows")
 }
 
@@ -100,7 +100,7 @@ fn dragging_a_press_away_opens_the_flyout_and_releasing_over_a_row_picks_it() {
     dragged.fixture.idle(2);
     assert!(!dragged.fixture.by_role(Role::MENU).is_empty(), "a press dragged off the button opens the flyout");
     let row = dragged.fixture.by_label("Redo").expect("the flyout lists Redo");
-    dragged.fixture.frame(vec![craft_ui::testing::pointer::moved(row.center())]);
+    dragged.fixture.frame(vec![halopdf_ui::testing::pointer::moved(row.center())]);
     dragged.fixture.release_at(row.center()).idle(2);
     assert_eq!(*dragged.selected.borrow(), [REDO], "releasing over Redo picks it and nothing else");
 }

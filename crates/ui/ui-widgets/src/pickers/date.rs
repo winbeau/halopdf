@@ -8,7 +8,7 @@ pub(crate) mod stories;
 pub use calendar::{Calendar, CalendarView, month_grid};
 pub use popover::CalendarPopover;
 
-use craft_i18n::CalendarDate;
+use halopdf_i18n::CalendarDate;
 
 /// The last year that can be picked (four digits).
 const LAST_YEAR: i32 = 9999;
@@ -129,7 +129,7 @@ impl PickedDate {
         Self::day(self.year, month, self.day.unwrap_or_else(|| CalendarDate::days_in_month(i64::from(self.year), month)))
     }
 
-    /// The calendar date of its first day, for `craft_i18n::DateFormat::format`.
+    /// The calendar date of its first day, for `halopdf_i18n::DateFormat::format`.
     pub fn calendar_date(&self) -> Option<CalendarDate> {
         let first = self.first_day();
         CalendarDate::new(i64::from(first.year), first.month?, first.day?)

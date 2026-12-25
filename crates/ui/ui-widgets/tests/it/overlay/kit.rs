@@ -1,12 +1,14 @@
 //! Components for the overlay trials: an opener with one popup and a leaf that records what reaches it.
 
-use craft_behavior::{Metrics, MotionMode, Sense};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::contract::{CommandSet, Common, Component, Cx, MeasureCx, Overlay, OverlayUi, Overlays as _, Pointer as _, Props as _, Role, Trigger};
-use craft_ui::popover::Popover;
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Id, Response, Vec2};
+use halopdf_behavior::{Metrics, MotionMode, Sense};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::contract::{
+    CommandSet, Common, Component, Cx, MeasureCx, Overlay, OverlayUi, Overlays as _, Pointer as _, Props as _, Role, Trigger,
+};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -150,7 +152,7 @@ impl Component for Opener<'_> {
         let popup = cx.popup("popup");
         let content = self.content;
         let shown = ui.show(popup, (self.make)(), |ui, _| {
-            craft_ui::contract::Show::show(Leaf::new(content, Vec2::new(80.0, 30.0)).id_salt("content"), ui);
+            halopdf_ui::contract::Show::show(Leaf::new(content, Vec2::new(80.0, 30.0)).id_salt("content"), ui);
         });
         if shown.is_some() {
             self.opened.shown.set(true);
@@ -167,7 +169,7 @@ fn popup_open_after_popover_reopens(motion: MotionMode) -> bool {
     let (outer, inner_open, inner_wanted) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(false)), Rc::new(Cell::new(false)));
     let (shown_outer, shown_inner, wanted) = (outer.clone(), inner_open.clone(), inner_wanted.clone());
     let mut fixture = Fixture::new(move |ui| {
-        let opener = craft_ui::buttons::Button::new("Brush").show(ui);
+        let opener = halopdf_ui::buttons::Button::new("Brush").show(ui);
         let mut is_open = shown_outer.get();
         Popover::new("Brush options", Bind::bound(&mut is_open)).opened_by(&opener).show(ui, |ui, _| {
             let (opened, content) = (Opened::default(), RefCell::new(Seen::default()));

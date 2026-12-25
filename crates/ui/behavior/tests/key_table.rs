@@ -1,9 +1,9 @@
 //! The key table's collection rows.
 
-use craft_behavior::Intent;
-use craft_behavior::keys::{KeyRole, intent};
-use craft_host::target::Os;
-use craft_keymap::{Key, Mods};
+use halopdf_behavior::Intent;
+use halopdf_behavior::keys::{KeyRole, intent};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Key, Mods};
 
 /// On every platform F2 renames the lead of a renamable collection and Enter is left to activation.
 #[test]
@@ -50,7 +50,8 @@ fn shift_left_and_right_are_no_moves_in_stacked_rows() {
 fn cmd_or_ctrl_page_keys_scroll_a_document_sideways_and_switch_pages_elsewhere() {
     let document = KeyRole::new().nudge(true).document(true);
     for os in [Os::Mac, Os::Windows, Os::Linux] {
-        let lead = matches!(intent(os, Key::PageDown, Mods::CMD, document), Some(Intent::Move(craft_behavior::NavMove::PageDown, mods)) if mods.lead);
+        let lead =
+            matches!(intent(os, Key::PageDown, Mods::CMD, document), Some(Intent::Move(halopdf_behavior::NavMove::PageDown, mods)) if mods.lead);
         assert!(lead, "{os:?}: a page move with lead on a document");
     }
     assert_eq!(intent(Os::Windows, Key::PageDown, Mods::CMD, KeyRole::new()), Some(Intent::switch_page(true)), "a tab strip's Ctrl+Page Down");

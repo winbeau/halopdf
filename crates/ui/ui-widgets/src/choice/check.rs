@@ -4,9 +4,9 @@
 use crate::contract::{Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, MeasureCx, PaintUi, Pointer as _, Role, Styled as _};
 use crate::primitives::{StrokeWidth, glyph};
 use crate::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, SurfaceKind, SurfaceLook};
-use craft_behavior::{Metrics, Sense};
-use craft_theme::Stateful;
 use egui::{Rect, Vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_theme::Stateful;
 
 /// The style of a check box.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]

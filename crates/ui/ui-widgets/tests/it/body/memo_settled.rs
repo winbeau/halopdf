@@ -4,18 +4,18 @@
 //! does not run it.
 
 use crate::values::kit::{AT, INITIAL, Scrub, Seen};
-use craft_theme::{Contrast, Mode, Size};
-use craft_ui::buttons::Button;
-use craft_ui::choice::{Radio, RadioGroup};
-use craft_ui::contract::{Bind, CommandSet, MemoProps, MemoView, Props as _, Show as _, ShowContainer as _, Sizing, Tracked, bind_tracked};
-use craft_ui::display::Spinner;
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::commands::{CommandInput, CommandScope, CommandState, CommandStates, Commands as _};
-use craft_ui::runtime::{frame, inspect};
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, last_pass_measuring_runs, trial};
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
+use halopdf_theme::{Contrast, Mode, Size};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, CommandSet, MemoProps, MemoView, Props as _, Show as _, ShowContainer as _, Sizing, Tracked, bind_tracked};
+use halopdf_ui::display::Spinner;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::commands::{CommandInput, CommandScope, CommandState, CommandStates, Commands as _};
+use halopdf_ui::runtime::{frame, inspect};
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, Frames, MemoRun, last_frame_memo_runs, last_pass_measuring_runs, trial};
 use std::cell::{Cell, RefCell};
 
 const ORIGIN: Pos2 = Pos2::new(10.0, 60.0);
@@ -481,9 +481,10 @@ fn a_settled_view_runs_when_the_theme_or_density_changes() {
 fn a_settled_view_runs_when_the_language_changes() {
     let mut fixture = labelled_fixture("Save");
     assert_eq!(labelled_frame(&mut fixture), 0, "the view settles");
-    let (i18n, problems) = craft_i18n::I18n::from_owned([("de".to_owned(), String::new(), "@id\ttrial.save\tSpeichern\n".to_owned())], &["de"]);
+    let (i18n, problems) = halopdf_i18n::I18n::from_owned([("de".to_owned(), String::new(), "@id\ttrial.save\tSpeichern\n".to_owned())], &["de"]);
     assert!(problems.is_empty(), "{problems:?}");
-    let host = craft_host::Host::builder(craft_host::AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(std::sync::Arc::new(i18n)).build();
+    let host =
+        halopdf_host::Host::builder(halopdf_host::AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(std::sync::Arc::new(i18n)).build();
     fixture.host(std::sync::Arc::new(host));
     assert!(labelled_frame(&mut fixture) > 0, "a new language runs it");
     assert_eq!(labelled_frame(&mut fixture), 0, "and it settles in that language, the host kept");

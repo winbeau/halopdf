@@ -1,14 +1,14 @@
 //! Hosting menus on the overlay contract: one popup per part, toggling on press (on the click with `on_click`).
 
 use super::kit::PlainStyle;
-use craft_behavior::{HitLevel, HitPriority, PartKey, Sense};
-use craft_ui::contract::overlay::{Dismiss, Outside};
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, Overlay, OverlayUi, Overlays as _, PartsCx, Props as _, Role, Show as _};
-use craft_ui::menu::MenuItem;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
 use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{HitLevel, HitPriority, PartKey, Sense};
+use halopdf_ui::contract::overlay::{Dismiss, Outside};
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, Overlay, OverlayUi, Overlays as _, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::menu::MenuItem;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 
 const TITLES: Rect = Rect { min: Pos2::new(100.0, 100.0), max: Pos2::new(230.0, 120.0) };

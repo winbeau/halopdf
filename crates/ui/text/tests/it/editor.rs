@@ -5,21 +5,21 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use craft_behavior::CancelReason;
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::Point;
-use craft_text::quotes::QuoteStyle;
-use craft_text::ui::editor::{CaretLine, EditKind, EditorEnd, EditorMode, HostCx, HostLine, StyleKey, TextEditor, TextEditorHost, TextSelection};
-use craft_ui::buttons::Button;
-use craft_ui::canvas::{Canvas, CanvasTool, ToolAction, ToolContext, ToolHost, ToolKey, ToolPath, ToolPointer, tool_pass};
-use craft_ui::contract::{Bind, FacesCx as _, Props as _, Show as _, ShowContainer as _};
-use craft_ui::fonts::{FaceBytes, FaceState};
-use craft_ui::primitives::Draw;
-use craft_ui::runtime::focus::FocusRequest;
-use craft_ui::testing::focus::key_release;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Event, FontId, ImeEvent, Key, Modifiers, Rect, pos2, vec2};
+use halopdf_behavior::CancelReason;
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::Point;
+use halopdf_text::quotes::QuoteStyle;
+use halopdf_text::ui::editor::{CaretLine, EditKind, EditorEnd, EditorMode, HostCx, HostLine, StyleKey, TextEditor, TextEditorHost, TextSelection};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::canvas::{Canvas, CanvasTool, ToolAction, ToolContext, ToolHost, ToolKey, ToolPath, ToolPointer, tool_pass};
+use halopdf_ui::contract::{Bind, FacesCx as _, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::fonts::{FaceBytes, FaceState};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::runtime::focus::FocusRequest;
+use halopdf_ui::testing::focus::key_release;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 
 #[derive(Default)]
 struct Host {
@@ -54,7 +54,7 @@ impl TextEditorHost for Host {
     fn lay_out(&mut self, cx: &HostCx<'_>) {
         if self.document_face {
             let hack =
-                || craft_ui::fonts::deflated_default_definitions().font_data.get("Hack").map(|data| FaceBytes::new(Arc::from(data.bytes()), 0));
+                || halopdf_ui::fonts::deflated_default_definitions().font_data.get("Hack").map(|data| FaceBytes::new(Arc::from(data.bytes()), 0));
             self.face = Some(cx.document_face("editor-trial-face", || hack));
         }
     }
@@ -154,9 +154,9 @@ fn session_on(host: Host, quotes: Option<QuoteStyle>, beside: bool, mode: Editor
             let editor = TextEditor::new("Text", &mut *host, Bind::bound(&mut *selection)).esc_commits(esc_commits).mode(mode);
             let editor = if masked { editor.masked() } else { editor };
             let output = if let Some(style) = quotes { editor.smart_quotes(style) } else { editor }.show_at(ui, bounds);
-            let commits = output.edit.events.iter().filter(|event| matches!(event, craft_behavior::EditEvent::Commit { .. })).count() as u32;
+            let commits = output.edit.events.iter().filter(|event| matches!(event, halopdf_behavior::EditEvent::Commit { .. })).count() as u32;
             shown_commits.set(shown_commits.get() + commits);
-            let cancels = output.edit.events.iter().filter(|event| matches!(event, craft_behavior::EditEvent::Cancel { .. })).count() as u32;
+            let cancels = output.edit.events.iter().filter(|event| matches!(event, halopdf_behavior::EditEvent::Cancel { .. })).count() as u32;
             shown_cancels.set(shown_cancels.get() + cancels);
             shown_contexts.borrow_mut().extend(output.context);
             shown_ends.borrow_mut().extend(output.ended);
@@ -196,9 +196,9 @@ fn command_enter_commits_one_session_and_a_session_without_edits_commits_nothing
 /// A calendar opened above a field editor must not commit the field when its month changes.
 #[trial]
 fn a_field_editor_keeps_its_draft_when_its_popup_is_used() {
-    use craft_ui::contract::overlay::{Anchor, Dismiss};
-    use craft_ui::pickers::{CalendarPopover, DatePrecision, PickedDate};
-    use craft_ui::runtime::focus::{FocusPolicy, Initial};
+    use halopdf_ui::contract::overlay::{Anchor, Dismiss};
+    use halopdf_ui::pickers::{CalendarPopover, DatePrecision, PickedDate};
+    use halopdf_ui::runtime::focus::{FocusPolicy, Initial};
 
     let ends = Rc::new(RefCell::new(Vec::new()));
     let shown_ends = ends.clone();
@@ -281,8 +281,8 @@ fn a_secondary_click_on_the_text_reports_a_context_click_and_starts_no_drag() {
 fn the_i_beam_shows_over_the_text_and_during_its_drag_but_not_elsewhere() {
     let mut editor = session("abc def", None);
     editor.focus();
-    let i_beam = Some(craft_behavior::Cursor::System(craft_behavior::CursorIcon::Text));
-    let cursor = |editor: &Session| craft_ui::runtime::cursor::current(editor.fixture.ctx());
+    let i_beam = Some(halopdf_behavior::Cursor::System(halopdf_behavior::CursorIcon::Text));
+    let cursor = |editor: &Session| halopdf_ui::runtime::cursor::current(editor.fixture.ctx());
     let (on_text, away) = (pos2(40.0, 10.0), pos2(300.0, 300.0));
     editor.fixture.frame(vec![pointer::moved(on_text)]).settle();
     assert_eq!(cursor(&editor), i_beam, "over the text");
@@ -368,8 +368,8 @@ fn the_input_methods_byte_counts_delete_the_characters_around_the_caret() {
 /// and a session without edits gives no `Cancel`. A press frame that runs a second pass cancels once.
 #[trial]
 fn cmd_period_cancels_the_session_but_not_while_composing() {
-    use craft_ui::testing::focus::key_release;
-    use craft_ui::testing::input::key_press;
+    use halopdf_ui::testing::focus::key_release;
+    use halopdf_ui::testing::input::key_press;
 
     let mut editor = session("abc", None);
     editor.focus();
@@ -635,11 +635,11 @@ fn after_escape_closes_a_focused_editor_in_the_canvas_body_the_next_escape_reach
 /// and the view stays where it was. Without rulers the canvas is that stop anyway.
 #[trial]
 fn an_ended_session_returns_the_focus_to_the_canvas_and_the_view_stays() {
-    const EDITOR: craft_behavior::DocKey = craft_behavior::DocKey::new("trial.type-editor");
-    use craft_ui::canvas::Rulers;
-    use craft_ui::contract::Props as _;
-    use craft_ui::runtime::focus::{FocusTarget, request};
-    use craft_ui::testing::access::{focused_key, name};
+    const EDITOR: halopdf_behavior::DocKey = halopdf_behavior::DocKey::new("trial.type-editor");
+    use halopdf_ui::canvas::Rulers;
+    use halopdf_ui::contract::Props as _;
+    use halopdf_ui::runtime::focus::{FocusTarget, request};
+    use halopdf_ui::testing::access::{focused_key, name};
 
     for rulers in [true, false] {
         let editing = Rc::new(Cell::new(false));
@@ -683,10 +683,10 @@ fn an_ended_session_returns_the_focus_to_the_canvas_and_the_view_stays() {
 /// hands it back there.
 #[trial]
 fn an_editor_that_does_not_return_focus_leaves_its_opener_alone() {
-    const EDITOR: craft_behavior::DocKey = craft_behavior::DocKey::new("trial.field-editor");
-    const OPENER: craft_behavior::DocKey = craft_behavior::DocKey::new("trial.field-opener");
-    use craft_ui::runtime::focus::{FocusTarget, request};
-    use craft_ui::testing::access::{focused_key, name};
+    const EDITOR: halopdf_behavior::DocKey = halopdf_behavior::DocKey::new("trial.field-editor");
+    const OPENER: halopdf_behavior::DocKey = halopdf_behavior::DocKey::new("trial.field-opener");
+    use halopdf_ui::runtime::focus::{FocusTarget, request};
+    use halopdf_ui::testing::access::{focused_key, name};
 
     for returns in [true, false] {
         let editing = Rc::new(Cell::new(false));

@@ -1,14 +1,14 @@
 //! A picker form dialog: a category list, a grid of tiles a few rows high and a large preview with its name and a
 //! sentence about it, side by side (WordCraft's Insert SmartArt). Opening it settles in a frame or two.
 
-use craft_behavior::{Selection, keyed};
-use craft_ui::contract::{Bind, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft_ui::display::{Picture, PictureSize, Text};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::list::{List, ListRow, ThumbAspect, ThumbSize};
-use craft_ui::patterns::form_dialogs::FormDialog;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::tile_grid::{Tile, TileGrid};
+use halopdf_behavior::{Selection, keyed};
+use halopdf_ui::contract::{Bind, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::display::{Picture, PictureSize, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow, ThumbAspect, ThumbSize};
+use halopdf_ui::patterns::form_dialogs::FormDialog;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::tile_grid::{Tile, TileGrid};
 use std::cell::RefCell;
 use std::rc::Rc;
 

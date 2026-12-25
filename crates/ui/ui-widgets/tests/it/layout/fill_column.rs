@@ -3,16 +3,16 @@
 //! column holds its fill children and shows them across the width it settles on. A collection that fills the width
 //! follows the same rule as a container.
 
-use craft_behavior::keyed;
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft_ui::display::{Divider, Text};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::list::{List, ListRow};
-use craft_ui::popover::Popover;
-use craft_ui::table::{MetadataGroup, MetadataRow, MetadataTable};
-use craft_ui::testing::{Frames, last_pass_measuring_runs, measuring_runs, trial};
 use egui::{Rect, Ui};
+use halopdf_behavior::keyed;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use halopdf_ui::display::{Divider, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::table::{MetadataGroup, MetadataRow, MetadataTable};
+use halopdf_ui::testing::{Frames, last_pass_measuring_runs, measuring_runs, trial};
 use std::cell::Cell;
 
 const SNAP: f32 = 1.0;

@@ -1,11 +1,11 @@
 //! `FileListPicker` and the Files row of `ParamRows`, against a file service that holds its picks until the test
 //! answers them.
 
-use craft_host::{AppInfo, Host, PickId, Picked, ScriptedFiles};
-use craft_ui::contract::Bind;
-use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, FileList, FileListPicker, Param, ParamRows};
-use craft_ui::runtime::requests::ListingRequest;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_host::{AppInfo, Host, PickId, Picked, ScriptedFiles};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, FileList, FileListPicker, Param, ParamRows};
+use halopdf_ui::runtime::requests::ListingRequest;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;

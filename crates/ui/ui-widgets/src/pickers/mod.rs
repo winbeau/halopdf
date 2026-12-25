@@ -18,5 +18,5 @@ pub use face::{FaceKind, SelectFace};
 pub use select::Select;
 pub use unit_select::UnitSelect;
 
-pub use craft_behavior::Anchor9;
+pub use halopdf_behavior::Anchor9;
 pub use reference_point::ReferencePoint;

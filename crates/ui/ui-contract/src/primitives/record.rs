@@ -1,8 +1,8 @@
 //! What one paint pass records for later steps: text elision, the first baseline and the faces painted.
 
 use crate::runtime::memory::sub;
-use craft_behavior::{EditEvent, PartRef};
 use egui::Id;
+use halopdf_behavior::{EditEvent, PartRef};
 
 /// What `Draw` calls record. Step 16 reads the elided text and step 17 the baseline.
 #[derive(Debug, Default)]
@@ -71,7 +71,7 @@ pub struct FaceRecord {
     /// The face's value text, from its `access`; step 16 gives it to the part's sub-node.
     pub value: Option<String>,
     /// The face's colour, from its `access`; step 16 gives it to the part's sub-node.
-    pub color: Option<craft_theme::Srgba>,
+    pub color: Option<halopdf_theme::Srgba>,
 }
 
 /// The base id of the face painted for `part` of the composite `id`: owned by the composite, so the face's hover

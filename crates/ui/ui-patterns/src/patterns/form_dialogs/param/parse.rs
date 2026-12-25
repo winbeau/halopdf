@@ -3,7 +3,7 @@
 use super::{Param, ParamKind};
 use crate::runtime::env::Label;
 use crate::value_drag::SliderScale;
-use craft_theme::Srgba;
+use halopdf_theme::Srgba;
 
 /// The parameters the spec names, in order.
 pub(super) fn list(spec: &str) -> Vec<Param> {

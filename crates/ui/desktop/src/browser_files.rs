@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use craft_host::{FileError, Files, PickId, PickKind, PickRequest, Picked, Wake, WriteIntent};
+use halopdf_host::{FileError, Files, PickId, PickKind, PickRequest, Picked, Wake, WriteIntent};
 use js_sys::{Array, Function, Object, Promise, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{JsFuture, spawn_local};

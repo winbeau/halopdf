@@ -1,13 +1,13 @@
 //! `TextureStore` and `TextureLoader`: revisions, eviction, region updates and background jobs.
 
-use craft_behavior::PixelSize;
-use craft_host::ManualJobs;
-use craft_host::queue::Cancel;
-use craft_ui::primitives::{
+use egui::{Color32, ColorImage, Context, Rect, TextureId, pos2};
+use halopdf_behavior::PixelSize;
+use halopdf_host::ManualJobs;
+use halopdf_host::queue::Cancel;
+use halopdf_ui::primitives::{
     LoadResult, LoadedPicture, LoaderOptions, Priority, Revision, TextureBudget, TextureLoader, TextureState, TextureStore, TextureStoreOptions,
 };
-use craft_ui::testing::{Frames, trial};
-use egui::{Color32, ColorImage, Context, Rect, TextureId, pos2};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

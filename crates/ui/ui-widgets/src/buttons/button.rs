@@ -10,13 +10,13 @@ use crate::primitives::{HAlign, IconSpec, PaintShape};
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, DataColor, FocusLook, IconLook, StyleColor, StyleCx, SurfaceLook, TextLook, TypeRole};
-use craft_behavior::{Insets, Metrics, PartKey, PressPhase, Sense};
-use craft_keymap::Mods;
-use craft_theme::{
+use egui::{Color32, Rect, Response, Vec2};
+use halopdf_behavior::{Insets, Metrics, PartKey, PressPhase, Sense};
+use halopdf_keymap::Mods;
+use halopdf_theme::{
     Rgba, Stateful, Variant,
     variant::{Emphasis, Tone},
 };
-use egui::{Color32, Rect, Response, Vec2};
 use std::ops::Deref;
 
 /// The part a loading button shows its spinner in.
@@ -95,7 +95,7 @@ pub struct ButtonOutput {
     /// The button's response.
     pub response: Response,
     /// The press count of the click that activated the button this pass: 1 for a single click, 2 for a double click,
-    /// and so on (`craft_behavior::press::count_clicks`). An activation by key or AccessKit counts 1; 0 when the
+    /// and so on (`halopdf_behavior::press::count_clicks`). An activation by key or AccessKit counts 1; 0 when the
     /// button was not activated.
     pub clicks: u32,
     /// The modifiers held at the activation (with the click for a pointer one); none when the button was not
@@ -280,7 +280,7 @@ impl Component for Button<'_> {
             // the page shown (`selected`) keeps its band, so the menu marks where the page is.
             let ink = cx.tokens.color.text.on_strong;
             let (rest, dim) = (cx.color(ink), cx.color(ink.with_alpha(SIDE_MENU_DISABLED_ALPHA)));
-            let text = craft_theme::Stateful::new(rest).off(craft_theme::States::new(rest, rest, rest, dim));
+            let text = halopdf_theme::Stateful::new(rest).off(halopdf_theme::States::new(rest, rest, rest, dim));
             style.text.color = text.clone();
             // A place's icon is the large icon, not a control's standard one, set off from its name by a section gap: a
             // list of places reads by its icons (WordCraft's File rail: 18 pt icons, nearest token 20 pt, 12 pt before 14 pt names).
@@ -290,9 +290,9 @@ impl Component for Button<'_> {
             style.metrics.gap = style.face.gap;
             let (clear, hover, shown) =
                 (cx.color(Rgba::TRANSPARENT), cx.color(ink.with_alpha(SIDE_MENU_HOVER_ALPHA)), cx.color(ink.with_alpha(SIDE_MENU_SHOWN_ALPHA)));
-            style.surface.fill = craft_theme::Stateful::new(clear)
-                .off(craft_theme::States::new(clear, hover, shown, clear))
-                .on(craft_theme::States::new(shown, shown, shown, shown));
+            style.surface.fill = halopdf_theme::Stateful::new(clear)
+                .off(halopdf_theme::States::new(clear, hover, shown, clear))
+                .on(halopdf_theme::States::new(shown, shown, shown, shown));
         }
         style
     }
@@ -340,7 +340,7 @@ impl Component for Button<'_> {
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
         if let Some(tint) = self.tint {
             let shape = PaintShape::Rect(cx.rect, cx.style.surface.radius);
-            ui.draw().data_fill(&shape, DataColor::new(Color32::from(craft_theme::Srgba::from(tint))));
+            ui.draw().data_fill(&shape, DataColor::new(Color32::from(halopdf_theme::Srgba::from(tint))));
             ui.draw().fill(&shape, cx.resolve(&cx.style.overlay));
         }
         face::paint(ui, cx, (&cx.style.text, &cx.style.icon), &cx.style.face, &self.spec(cx.resolved.label, cx.style), cx.content_rect);

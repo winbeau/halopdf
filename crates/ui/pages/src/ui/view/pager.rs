@@ -1,6 +1,6 @@
 //! The wheel's page turn in a single-page view.
 
-use craft_behavior::{Wheel, WheelUnit};
+use halopdf_behavior::{Wheel, WheelUnit};
 
 /// The turn this pass's wheel asks for: `Some(true)` forward, `Some(false)` back. `at_edge` is the edge the view is
 /// scrolled to (`Some(true)` the end, `Some(false)` the start, `None` neither) and `notch` the scroll a notch counts.

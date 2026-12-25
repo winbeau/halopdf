@@ -9,7 +9,7 @@ use crate::list::{List, ListRow};
 use crate::primitives::TextKey;
 use crate::runtime::env::Label;
 use crate::style::TypeRole;
-use craft_behavior::{DisplayOrder, ItemSource};
+use halopdf_behavior::{DisplayOrder, ItemSource};
 use std::borrow::Cow;
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 

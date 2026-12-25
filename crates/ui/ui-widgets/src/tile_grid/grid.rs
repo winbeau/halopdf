@@ -24,12 +24,12 @@ use crate::runtime::access::Name;
 use crate::runtime::commands::FireSource;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, RuleKind, StyleColor, StyleCx};
-use craft_behavior::{
+use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2, pos2, vec2};
+use halopdf_behavior::{
     ColumnKey, ColumnWidth, EditEvent, HitLevel, HitPriority, Intent, ItemLayout as _, ItemSource, Metrics, Mixed, NavShape, PartKey, PointerButton,
     PressPhase, Roving, Selection, Sense,
 };
-use craft_keymap::{Chord, Key, Mods};
-use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2, pos2, vec2};
+use halopdf_keymap::{Chord, Key, Mods};
 use std::cell::RefCell;
 use std::hash::Hash;
 use std::sync::Arc;
@@ -763,8 +763,8 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for TileGrid<'_, K>
             while let Some(request) = cx.intents().take_access() {
                 let Some(target) = request.target else { continue };
                 let wanted = match request.action {
-                    craft_behavior::AccessAction::Expand => true,
-                    craft_behavior::AccessAction::Collapse => false,
+                    halopdf_behavior::AccessAction::Expand => true,
+                    halopdf_behavior::AccessAction::Collapse => false,
                     _ => continue,
                 };
                 let owner = self

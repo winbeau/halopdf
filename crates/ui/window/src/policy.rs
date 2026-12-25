@@ -19,8 +19,8 @@
 //! ([`tool_frame`]): `Inset` with the traffic lights hidden on macOS, `Integrated` without caption buttons elsewhere.
 //!
 //! ```ignore
-//! let d = craft_window::policy::decide_for(Prefix::default(), Backend::Wayland, TitleBarPref::Integrated);
-//! let viewport = craft_window::policy::apply(egui::ViewportBuilder::default(), &d.frame);
+//! let d = halopdf_window::policy::decide_for(Prefix::default(), Backend::Wayland, TitleBarPref::Integrated);
+//! let viewport = halopdf_window::policy::apply(egui::ViewportBuilder::default(), &d.frame);
 //! ```
 //!
 //! [`LayoutWatch`] keeps the caption layout current while the app runs: GNOME's value from the
@@ -29,7 +29,7 @@
 pub use crate::desktop::{Backend, Desktop, DesktopKind};
 pub use crate::layout::LayoutWatch;
 use crate::{Layout, Prefix, layout};
-pub use craft_host::target::{Os, Runtime, WindowKind};
+pub use halopdf_host::target::{Os, Runtime, WindowKind};
 
 /// Whether KDE, COSMIC, Xfce, Cinnamon, MATE and X11 window managers, which draw their own frame,
 /// get the app's bar by default. Set to `false` for [`Frame::Native`] on those desktops instead;

@@ -61,9 +61,9 @@ pub use crate::runtime::measure::{
     last_pass_memo_key_bytes, last_pass_memo_runs, last_pass_runs, last_pass_text_layouts, last_pass_tip_texts, least_runs as shrink_least_runs,
     row_builds, row_measures, run as measuring_run, take_effects, widest_runs,
 };
-pub use craft_ui_macros::{story, trial};
 pub use fixture::{Fixture, Room, Target};
 pub use frames::Frames;
+pub use halopdf_ui_macros::{story, trial};
 #[cfg(feature = "suite")]
 pub use registry::{Registered, Registry};
 pub use stage::{stage, stage_fitting};
@@ -144,4 +144,4 @@ pub fn run(crate_root: &str, package: &'static str, registry: &Registry) -> ! {
 }
 
 #[cfg(feature = "suite")]
-craft_ui_macros::registry!();
+halopdf_ui_macros::registry!();

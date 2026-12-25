@@ -23,11 +23,11 @@ use crate::primitives::IconSpec;
 use crate::runtime::env::{Env, Label, Units, with_env};
 use crate::style::{SurfaceKind, TypeRole};
 use crate::text::TextField;
-use craft_behavior::{ColumnWidth, DisplayOrder, IconId, ItemSource, Selection};
-use craft_i18n::matcher::Matcher;
-use craft_theme::Variant;
-use craft_theme::variant::Tone;
 use egui::Ui;
+use halopdf_behavior::{ColumnWidth, DisplayOrder, IconId, ItemSource, Selection};
+use halopdf_i18n::matcher::Matcher;
+use halopdf_theme::Variant;
+use halopdf_theme::variant::Tone;
 
 /// The categories stand six to a line, whatever their names.
 const CATEGORIES: &[ColumnWidth] = &[ColumnWidth::fill(1.0); 6];

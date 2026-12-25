@@ -1,14 +1,14 @@
 //! Alt+numpad code entry, folded into the input events in the raw-input step.
 //!
 //! Digits typed with Alt as the only modifier held collect into a decimal code; letting go of Alt types the character
-//! the code names (`craft_codepage::alt_code_char`: `0233` is é in Windows-1252, `233` is Θ in OEM 437). The digits'
+//! the code names (`halopdf_codepage::alt_code_char`: `0233` is é in Windows-1252, `233` is Θ in OEM 437). The digits'
 //! presses and their own text (Linux sends it with Alt held) reach nothing. The step runs before the IME and key
 //! stages, so every field and the canvas read the result as typed text, and only the first pass of a frame gets the
 //! frame's events, so each one is folded once.
 
 use crate::runtime::env::AltCodePages;
-use craft_host::target::Os;
 use egui::{Event, Key, Modifiers};
+use halopdf_host::target::Os;
 
 /// A code past seven significant digits names nothing (U+10FFFF is 1114111): the entry stops growing there.
 const MAX_DIGITS: usize = 8;
@@ -115,7 +115,7 @@ pub(crate) fn fold(entry: &mut AltCodeEntry, events: &mut Vec<Event>, pages: Alt
             // A digit's own text comes with its press, before Alt is let go: text after this is the platform's
             // composed character or what is typed next. A digit that sent no text must not cost the next one.
             entry.swallow_text = false;
-            if let Some(c) = craft_codepage::alt_code_char(&code, pages.ansi, pages.oem) {
+            if let Some(c) = halopdf_codepage::alt_code_char(&code, pages.ansi, pages.oem) {
                 let byte_code = code.trim_start_matches('0').parse::<u32>().is_ok_and(|value| value <= 255);
                 entry.echo = Some(Echo { typed: c.to_string(), byte_code });
                 out.push(Event::Text(c.to_string()));

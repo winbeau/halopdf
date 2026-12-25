@@ -1,8 +1,8 @@
 //! [`CornerStyle`]: the round widget's look, from tokens. Every size is the same at every Size: the widget sits on the
 //! document.
 
-use craft_behavior::Metrics;
-use craft_ui::style::{ComponentStyle, StyleColor, StyleCx};
+use halopdf_behavior::Metrics;
+use halopdf_ui::style::{ComponentStyle, StyleColor, StyleCx};
 
 /// What [`paint_widget`](super::paint_widget) draws.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]

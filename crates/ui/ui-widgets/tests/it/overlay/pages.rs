@@ -1,11 +1,11 @@
 //! A component popover sized from its content, whose pages switch in place.
 
 use super::kit::{Leaf, PlainStyle, Seen};
-use craft_behavior::Sense;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, Overlay, OverlayUi, Overlays as _, Pages, Props as _, Role, Show as _, Sizing};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, Room, trial};
 use egui::{Response, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, Overlay, OverlayUi, Overlays as _, Pages, Props as _, Role, Show as _, Sizing};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, Room, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -57,10 +57,10 @@ impl Component for PagedOpener<'_> {
         let paged = self.paged;
         ui.show(popup, Overlay::popover(), |ui, _| {
             ui.horizontal(|ui| {
-                if craft_ui::contract::clicked(&Leaf::new(&paged.tab_a, Vec2::new(40.0, 20.0)).label("Tab A").show(ui)) {
+                if halopdf_ui::contract::clicked(&Leaf::new(&paged.tab_a, Vec2::new(40.0, 20.0)).label("Tab A").show(ui)) {
                     paged.page.set(0);
                 }
-                if craft_ui::contract::clicked(&Leaf::new(&paged.tab_b, Vec2::new(40.0, 20.0)).label("Tab B").show(ui)) {
+                if halopdf_ui::contract::clicked(&Leaf::new(&paged.tab_b, Vec2::new(40.0, 20.0)).label("Tab B").show(ui)) {
                     paged.page.set(1);
                 }
             });

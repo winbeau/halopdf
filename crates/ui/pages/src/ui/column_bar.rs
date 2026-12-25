@@ -1,22 +1,22 @@
 //! `ColumnBar`: a bar split into column shares with draggable dividers, as PdfCraft's Create Table of Fields sets its
-//! column widths. A divider moves only the two columns it divides (`craft_behavior::divider`, `Give::Pair`); each keeps
+//! column widths. A divider moves only the two columns it divides (`halopdf_behavior::divider`, `Give::Pair`); each keeps
 //! its least share, and the other columns keep theirs.
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-use craft_behavior::divider::{Give, Segment, resize, travel};
-use craft_behavior::{Axis, Metrics, PartKey};
-use craft_ui::contract::{
+use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::divider::{Give, Segment, resize, travel};
+use halopdf_behavior::{Axis, Metrics, PartKey};
+use halopdf_ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Focus as _, MeasureCx, Outcome, PaintUi, PartsCx, Pointer as _, Props,
     Role, WordSetCx as _,
 };
-use craft_ui::docking::divider::{self, Divider, Drag};
-use craft_ui::primitives::{PaintShape, StrokeWidth, TextRun};
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, TypeRole};
-use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_ui::docking::divider::{self, Divider, Drag};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, TypeRole};
 
 /// The divider after column `i`: `DIVIDER.at(i)`.
 const DIVIDER: PartKey = PartKey::new("divider");
@@ -33,7 +33,7 @@ pub const KEY_STEP: f64 = 0.01;
 /// The keys' large step as a multiple of the small one.
 const JUMP: f32 = 10.0;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The bar's words.
     pub struct ColumnBarWords {
         /// `{n}` is the number of the column the divider ends.
@@ -89,7 +89,7 @@ impl Outcome for ColumnBarOutput {
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
         self.edit.story_facts()
     }
 }
@@ -98,7 +98,7 @@ impl Outcome for ColumnBarOutput {
 ///
 /// - The bar is outlined and rounded; each divider is a line, the active one (hovered, dragged or focused) heavier.
 ///   A column paints its percentage when it is wide enough; its name (the app's, else "Column A") is the hover text.
-/// - A divider is dragged with `craft_behavior::divider::resize`; one drag is one edit gesture and Escape cancels it. A
+/// - A divider is dragged with `halopdf_behavior::divider::resize`; one drag is one edit gesture and Escape cancels it. A
 ///   double click on a divider is reported for the app's column dialog.
 /// - Each divider is a Tab stop (a splitter named "Column {n} width", valued in percent). The arrow keys move the
 ///   focused divider one [`KEY_STEP`] toward the side they point at, Shift ten steps; a screen reader's SetValue sets

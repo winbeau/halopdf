@@ -7,8 +7,8 @@ use crate::contract::{
 };
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{IconId, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
 use egui::{Rect, Vec2};
+use halopdf_behavior::{IconId, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
 use std::ops::RangeInclusive;
 
 /// A step of the tile size, from Cmd/Ctrl + / - / 0 or the slider's end buttons.
@@ -172,7 +172,7 @@ impl Component for ThumbnailSlider<'_> {
         let gap = cx.style.metrics.gap;
         let value = cx.value().copied();
         let range = self.zoom.range();
-        let flow = craft_behavior::Flow::new(rect, cx.flow.is_rtl());
+        let flow = halopdf_behavior::Flow::new(rect, cx.flow.is_rtl());
         let (smaller, rest) = flow.take_start(button.x);
         let (larger, rest) = rest.take_start(gap).1.take_end(button.x);
         let track = rest.take_end(gap).1.rect();

@@ -1,5 +1,5 @@
 use super::*;
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 
 /// A portal answer falls back to another dialog only when the portal failed: a quick code 2 is a
 /// dialog that never showed, a slow one is Esc, a queued cancel wins over a late answer, and a

@@ -12,16 +12,16 @@ use crate::style::Ink;
 use crate::style::UiTokens;
 pub(crate) use art::Art;
 use art::Mark;
-use craft_behavior::{CountMark, CursorBadge, PaintedCursor, PointerGlyph};
-use craft_i18n::Direction;
 use egui::{Color32, Pos2, Rect, Stroke, Vec2};
+use halopdf_behavior::{CountMark, CursorBadge, PaintedCursor, PointerGlyph};
+use halopdf_i18n::Direction;
 use std::cell::RefCell;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// The art of `cursor`: the hand as a fist while `closed`; with `marks_only`, a brush tip's centre cross and badge
 /// without its ring. The ghost paints it and the window's cursor image is rasterised from it, so both look the same.
 pub(crate) fn pointer_art(env: &Env, cursor: &PaintedCursor, closed: bool, marks_only: bool) -> Art {
-    use craft_behavior::PointerGlyph;
+    use halopdf_behavior::PointerGlyph;
     let overlay = &env.tokens.color.overlay;
     let pen = Pen {
         art: RefCell::new(Art::default()),

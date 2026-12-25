@@ -1,6 +1,6 @@
 //! Built-in words of the bars family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the bars family; each id is prefixed by its type.
     pub struct BarWords {
         bar_tool: "bars.barTool" = "Toolbar";

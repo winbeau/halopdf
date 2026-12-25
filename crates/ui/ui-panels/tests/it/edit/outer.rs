@@ -1,15 +1,15 @@
 //! A dialog with `outer_gesture`: the edits of its fields reach the app's undo history as one step, which OK keeps and
 //! Cancel or Escape takes back.
 
-use craft_behavior::Mixed;
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::dialog::Dialog;
-use craft_ui::edit::{GestureHost, StepName, UndoMarks};
-use craft_ui::runtime::frame::{OuterEdit, take_output};
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Context, Key, Modifiers};
+use halopdf_behavior::Mixed;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::edit::{GestureHost, StepName, UndoMarks};
+use halopdf_ui::runtime::frame::{OuterEdit, take_output};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;

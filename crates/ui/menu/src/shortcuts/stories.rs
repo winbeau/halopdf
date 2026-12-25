@@ -1,10 +1,10 @@
 //! Stories of the Keyboard Shortcuts dialog: one per state the dialog is required to show, over one keymap.
 
-use craft_keymap::{Binding, Chord, CommandDef, Key, Keymap, Overrides, Platform, Profiles, Scope, Scopes};
-use craft_ui::contract::Show as _;
-use craft_ui::display::Text;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_keymap::{Binding, Chord, CommandDef, Key, Keymap, Overrides, Platform, Profiles, Scope, Scopes};
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::display::Text;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::state::{DialogState, Env, Target};
 use super::words::Say;

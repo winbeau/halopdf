@@ -2,24 +2,24 @@
 //! bar gives way from its end, a status bar's trailing group keeps its width, and a row of labelled controls in it
 //! lays out under right-to-left.
 
-use craft_behavior::CanvasView;
-use craft_behavior::IconId;
-use craft_behavior::kurbo::{Point, Size};
-use craft_theme::variant::Tone;
-use craft_ui::bars::{Bar, BarKind, BreadcrumbBar, StatusItem, StatusMessage, StatusProgress, StatusReadout, StatusValues, path_crumbs};
-use craft_ui::buttons::{Button, IconButton, Link};
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::display::Text;
-use craft_ui::form::Field;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::pickers::Select;
-use craft_ui::style::GlyphRole;
-use craft_ui::testing::focus::AccessActionKind;
-use craft_ui::testing::layout::Block;
-use craft_ui::testing::{Fixture, shrink_least_runs, trial};
-use craft_ui::text::TextField;
 use egui::{Rect, Vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::IconId;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::bars::{Bar, BarKind, BreadcrumbBar, StatusItem, StatusMessage, StatusProgress, StatusReadout, StatusValues, path_crumbs};
+use halopdf_ui::buttons::{Button, IconButton, Link};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::style::GlyphRole;
+use halopdf_ui::testing::focus::AccessActionKind;
+use halopdf_ui::testing::layout::Block;
+use halopdf_ui::testing::{Fixture, shrink_least_runs, trial};
+use halopdf_ui::text::TextField;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -327,18 +327,18 @@ fn status_zoom(zoom: f64, comma: bool) -> Fixture {
     let mut fixture = Fixture::new(move |ui| {
         let size = Size::new(2000.0, 1500.0);
         let canvas = Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(800.0, 600.0));
-        let scale = craft_ui::runtime::env::Env::of(ui).scale.0;
+        let scale = halopdf_ui::runtime::env::Env::of(ui).scale.0;
         let view = CanvasView::new(canvas, Point::new(1000.0, 750.0), zoom / f64::from(scale));
         Bar::new("Status", BarKind::Status).show(ui, |ui, _| {
             StatusReadout::new(Bind::given(view), size, StatusItem::DocumentSizes, &StatusValues::default()).show(ui);
         });
     });
     if comma {
-        use craft_host::{AppInfo, Host};
+        use halopdf_host::{AppInfo, Host};
         use std::sync::Arc;
-        let (i18n, problems) = craft_i18n::I18n::from_owned([("de".to_owned(), String::new(), String::new())], &["de"]);
+        let (i18n, problems) = halopdf_i18n::I18n::from_owned([("de".to_owned(), String::new(), String::new())], &["de"]);
         assert!(problems.is_empty(), "{problems:?}");
-        i18n.set_format(craft_i18n::Format::from_tag("de"));
+        i18n.set_format(halopdf_i18n::Format::from_tag("de"));
         fixture.host(Arc::new(Host::builder(AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(Arc::new(i18n)).build()));
     }
     fixture.room(Vec2::new(600.0, 80.0)).settle();
@@ -361,8 +361,8 @@ fn the_status_zoom_shows_its_complete_value_and_percent() {
 
 #[trial]
 fn the_status_zoom_shows_the_complete_dash_without_a_view() {
-    use craft_behavior::Mixed;
-    use craft_ui::runtime::env::Scale;
+    use halopdf_behavior::Mixed;
+    use halopdf_ui::runtime::env::Scale;
 
     let mut fixture = Fixture::new(|ui| {
         let mut values = StatusValues::default();
@@ -440,7 +440,7 @@ fn a_labelled_check_box_in_a_row_in_a_bar_lays_out_under_rtl() {
         });
         out.set((bar.output.response.rect, alpha));
     });
-    fixture.direction(craft_i18n::Direction::Rtl).room(Vec2::new(400.0, 80.0)).settle();
+    fixture.direction(halopdf_i18n::Direction::Rtl).room(Vec2::new(400.0, 80.0)).settle();
     let (bar, alpha) = seen.get();
     let label = fixture.texts().iter().find(|text| text.text == "Delete Cropped Pixels").map(|text| text.rect).expect("the label is painted");
     let control = fixture.by_label("Delete Cropped Pixels").expect("the check box is in the tree").rect;
@@ -455,9 +455,9 @@ fn a_labelled_check_box_in_a_row_in_a_bar_lays_out_under_rtl() {
 /// bar's trailing group.
 #[trial]
 fn a_tab_strip_in_a_bar_row_takes_its_tabs_natural_length() {
-    use craft_behavior::keyed;
-    use craft_ui::contract::ShowCollection as _;
-    use craft_ui::tabs::{Tab, TabKind, TabStrip};
+    use halopdf_behavior::keyed;
+    use halopdf_ui::contract::ShowCollection as _;
+    use halopdf_ui::tabs::{Tab, TabKind, TabStrip};
     const MODES: [&str; 4] = ["All tools", "Edit", "Convert", "E-Sign"];
     let seen = Rc::new(Cell::new((Rect::NOTHING, Rect::NOTHING)));
     let out = Rc::clone(&seen);
@@ -523,7 +523,7 @@ fn a_tool_bar_is_one_roving_group_from_its_first_pass() {
             IconButton::new(IconId::new("brush")).label("Brush").show(ui);
             IconButton::new(IconId::new("eraser")).label("Eraser").show(ui);
         });
-        passes.borrow_mut().push(craft_ui::testing::focus::pass_stop_groups(ui.ctx()));
+        passes.borrow_mut().push(halopdf_ui::testing::focus::pass_stop_groups(ui.ctx()));
     });
     fixture.settle();
     let seen = seen.borrow();

@@ -2,13 +2,13 @@
 //! editing component's size follows the value.
 
 use super::kit::{AT, INITIAL, Scrub, Seen};
-use craft_behavior::Mixed;
-use craft_ui::choice::{Radio, RadioGroup};
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, Frames, StoryData, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::Mixed;
+use halopdf_ui::choice::{Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, Frames, StoryData, trial};
 use std::any::TypeId;
 use std::cell::Cell;
 

@@ -4,12 +4,12 @@ use crate::contract::{Common, Component, Cx, MeasureCx, PaintUi, Props as _, Rol
 use crate::primitives::{TextRun, Wrap};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx, SurfaceLook, TextLook, TypeRole};
-use craft_behavior::{Flow, Insets, Metrics, Sense};
-use craft_theme::{
+use egui::{Response, Vec2};
+use halopdf_behavior::{Flow, Insets, Metrics, Sense};
+use halopdf_theme::{
     Variant,
     variant::{Emphasis, Tone},
 };
-use egui::{Response, Vec2};
 use std::borrow::Cow;
 
 #[cfg(feature = "suite")]
@@ -91,7 +91,7 @@ impl Badge {
 impl Component for Badge {
     const ROLE: Role = Role::LABEL;
     const PARTS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const OVERLAYS: bool = false;
     type Style = BadgeStyle;
     type Output = Response;

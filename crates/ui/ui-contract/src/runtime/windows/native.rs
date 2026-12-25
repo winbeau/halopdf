@@ -9,10 +9,10 @@ use super::spec::{Standing, WindowLevel};
 use super::{HandOff, Record, SEARCH_EVERY, shared};
 use crate::runtime::egui::{pass, viewports};
 use crate::runtime::frame::{PerViewport, Stored};
-use craft_host::target::{Caps, DoubleClick, Os, WindowState};
-use craft_window::native::NativeWindow;
-use craft_window::policy::Frame;
 use egui::{Context, Pos2, Rect, Vec2, ViewportId};
+use halopdf_host::target::{Caps, DoubleClick, Os, WindowState};
+use halopdf_window::native::NativeWindow;
+use halopdf_window::policy::Frame;
 use std::sync::Arc;
 
 /// The last title the host set for a viewport.

@@ -1,6 +1,6 @@
 //! Built-in words of the notices family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the notices family; each id is prefixed by the type that shows it (`notice`, `settingsNotices`).
     /// The "Don't Show Again" action is `common.dontShowAgain`.
     pub struct NoticeWords {

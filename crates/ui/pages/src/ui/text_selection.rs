@@ -1,4 +1,4 @@
-//! `TextSelectTool`: selecting text on a rendered page (Acrobat's Select tool, a craft-ui canvas tool): drag across
+//! `TextSelectTool`: selecting text on a rendered page (Acrobat's Select tool, a halopdf-ui canvas tool): drag across
 //! glyphs in reading order, Alt-drag (or the app's Column Select tool) for the glyphs inside a rectangle,
 //! double-click a word, triple-click a line, four clicks the page; the selection highlighted. Find matches are painted
 //! by [`TextMarks`], a canvas control the app shows in the page body under any tool.
@@ -7,13 +7,13 @@
 
 use std::ops::{Range, RangeInclusive};
 
-use craft_behavior::kurbo::{Point, Rect};
-use craft_behavior::{CancelReason, Cursor, CursorIcon, Metrics, Sense};
-use craft_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, Role};
-use craft_ui::primitives::{Draw, PaintShape, StrokeWidth};
-use craft_ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{CornerRadius, Pos2, Response, Vec2, pos2};
+use halopdf_behavior::kurbo::{Point, Rect};
+use halopdf_behavior::{CancelReason, Cursor, CursorIcon, Metrics, Sense};
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, Role};
+use halopdf_ui::primitives::{Draw, PaintShape, StrokeWidth};
+use halopdf_ui::style::{ComponentStyle, StyleColor, StyleCx};
 
 use super::view::PlacedPage;
 
@@ -330,7 +330,7 @@ fn paint_marks(
     });
 }
 
-/// Acrobat's Select tool on the page view, a craft-ui [`CanvasTool`] the app runs in its `ToolHost` over the page
+/// Acrobat's Select tool on the page view, a halopdf-ui [`CanvasTool`] the app runs in its `ToolHost` over the page
 /// view's canvas; built per pass over the pass's placed pages and the app's [`TextSelectState`].
 ///
 /// - Press and drag with the primary button selects ([`TextSpan::Run`], anchored at the press's glyph, its head on
@@ -673,7 +673,7 @@ pub struct TextMarksStyle {
 /// accessibility tree: the find panel reports the matches.
 ///
 /// With [`selection`](Self::selection) it also paints a text selection, for a tool other than the Select tool.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(canvas_control)]
 pub struct TextMarks<'a> {
     #[common]
@@ -710,14 +710,14 @@ pub struct MarkArea {
     /// The page index, 0-based.
     pub page: usize,
     /// The area in page points.
-    pub rect: craft_behavior::kurbo::Rect,
+    pub rect: halopdf_behavior::kurbo::Rect,
     /// What it marks.
     pub kind: MarkKind,
 }
 
 impl MarkArea {
     /// The area `rect` of `page`, marking `kind`.
-    pub fn new(page: usize, rect: craft_behavior::kurbo::Rect, kind: MarkKind) -> Self {
+    pub fn new(page: usize, rect: halopdf_behavior::kurbo::Rect, kind: MarkKind) -> Self {
         MarkArea { page, rect, kind }
     }
 }
@@ -748,7 +748,7 @@ impl Component for TextMarks<'_> {
     const OVERLAYS: bool = false;
     const PARTS: bool = false;
     const STOPS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     type Style = TextMarksStyle;
     type Output = Response;

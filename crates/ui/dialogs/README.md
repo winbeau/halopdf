@@ -1,4 +1,4 @@
-craft-dialogs
+halopdf-dialogs
 =============
 
 Native file and message dialogs that never block the event loop. A request is queued, shown at the
@@ -7,13 +7,13 @@ is any `raw-window-handle` 0.6 window, and the app passes a closure that wakes i
 
 ## egui parts (feature `ui`)
 
-`craft_dialogs::ui` holds the `FileChooser` that `FilePanels::pump_with` opens on the app's `DialogHost` when no native
+`halopdf_dialogs::ui` holds the `FileChooser` that `FilePanels::pump_with` opens on the app's `DialogHost` when no native
 panel can open.
 
 ## Save flow
 
-`craft_dialogs::save` is File › Save and Save As with their guards, on the file service's pickers and
-craft-platform's `FileWatch`. It has no egui dependency: `SaveFlow::start` takes a `SaveDocument`
+`halopdf_dialogs::save` is File › Save and Save As with their guards, on the file service's pickers and
+halopdf-desktop's `FileWatch`. It has no egui dependency: `SaveFlow::start` takes a `SaveDocument`
 and a `SaveTarget` (`InPlace`, `As`, `Copy`) and answers a `SaveStep` the app acts on: `Picking`,
 `AskChangedOnDisk`, `Write`, `Cancelled` or `Busy` (one save runs at a time per flow). The app
 serializes and writes, then reports with `written` (which records the new file version unless the

@@ -12,10 +12,10 @@ use crate::runtime::env::{Env, Label};
 use crate::runtime::focus::Initial;
 use crate::runtime::overlay::CloseReason;
 use crate::sections::{DialogRole, FooterButton, Section};
-use craft_behavior::{IconId, Mixed};
-use craft_keymap::{Chord, mnemonic};
-use craft_theme::variant::Tone;
 use egui::{Response, Ui};
+use halopdf_behavior::{IconId, Mixed};
+use halopdf_keymap::{Chord, mnemonic};
+use halopdf_theme::variant::Tone;
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -58,7 +58,7 @@ impl Reply {
 }
 
 /// The buttons of `replies`, in the given order. The letters are assigned over the labels in the scope's language and
-/// compared under its text folding (`craft_keymap::mnemonic::assign` with [`Env::folder`]), so every language gets
+/// compared under its text folding (`halopdf_keymap::mnemonic::assign` with [`Env::folder`]), so every language gets
 /// letters from its own words; the footer shows them.
 pub(super) fn buttons(env: &Env, replies: Vec<Reply>) -> Vec<FooterButton> {
     let view = env.view();

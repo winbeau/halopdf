@@ -1,8 +1,8 @@
 //! [`PreviewMap`]: where a transform preview's source goes, and the mesh it is drawn with (task
 //! TR-T10).
 
-use craft_behavior::geometry::Homography;
-use craft_behavior::kurbo::{Point, Rect};
+use halopdf_behavior::geometry::Homography;
+use halopdf_behavior::kurbo::{Point, Rect};
 
 use super::PreviewQuality;
 

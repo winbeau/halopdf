@@ -8,10 +8,10 @@ use crate::contract::{Bind, NoValue, Outcome, Props as _, Show as _, ShowContain
 use crate::layout_components::Row;
 use crate::runtime::env::{Env, Label};
 use crate::text::TextField;
-use craft_behavior::EditEvents;
 use egui::{Response, Ui};
+use halopdf_behavior::EditEvents;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the path row.
     pub struct PathRowWords {
         browse: "pathRow.browse" = "Browse…";

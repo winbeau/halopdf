@@ -13,9 +13,9 @@ use crate::list::words::ListWords;
 use crate::primitives::{HAlign, TextRun, Wrap};
 use crate::runtime::env::{EnvView, Label};
 use crate::style::{StyleCx, TextLook};
-use craft_behavior::{ColumnKey, Flow};
-use craft_theme::{ControlSize, TypeRole};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::{ColumnKey, Flow};
+use halopdf_theme::{ControlSize, TypeRole};
 
 /// The label's least width, in control heights, before the indent and the optional items give way.
 const MIN_LABEL_HEIGHTS: f32 = 3.0;
@@ -443,7 +443,7 @@ impl ListRow<'_> {
         let cells_of = if self.sub_row {
             let toggle = |key: &ColumnKey| self.toggle_columns.contains(key) || self.toggles.iter().any(|toggle| toggle.column == *key);
             let mut cells = columns.to_vec();
-            craft_behavior::sub_row_cells(&mut cells, toggle, self.sub_steps as f32 * sizes.icon, rtl);
+            halopdf_behavior::sub_row_cells(&mut cells, toggle, self.sub_steps as f32 * sizes.icon, rtl);
             moved = cells;
             &moved[..]
         } else {

@@ -3,12 +3,12 @@
 
 pub(crate) mod palette;
 
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::patterns::panels::Inspector;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::NumberField;
 use egui::{Id, Key, Modifiers};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::patterns::panels::Inspector;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

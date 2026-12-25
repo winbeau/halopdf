@@ -1,8 +1,8 @@
 //! A select's width: the field width by default, its widest entry when it is sized to its content.
 
-use craft_ui::contract::{Bind, Entry, Props as _, Show as _, Sizing};
-use craft_ui::pickers::Select;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_ui::contract::{Bind, Entry, Props as _, Show as _, Sizing};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

@@ -9,9 +9,9 @@ use crate::contract::{
 use crate::list::RowTest;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{DisplayOrder, IconId, ItemLayout, ItemSource, Metrics, NavShape, Preview, ScrollPos, Selection, TileLayout};
-use craft_theme::Srgba;
 use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{DisplayOrder, IconId, ItemLayout, ItemSource, Metrics, NavShape, Preview, ScrollPos, Selection, TileLayout};
+use halopdf_theme::Srgba;
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -447,7 +447,7 @@ impl<'a> SwatchTable<'a> {
                 (Some((name, color)), _) => (name.clone(), Swatch::new(name.clone(), *color)),
                 (None, Some((name, icon))) => (name.clone(), Swatch::icon(name.clone(), icon.clone())),
                 // The rows name no key past the trailing cell; a mixed well keeps the closure total without a panic.
-                (None, None) => (Label::Empty, Swatch::new(Label::Empty, craft_behavior::Mixed::<Srgba>::Mixed)),
+                (None, None) => (Label::Empty, Swatch::new(Label::Empty, halopdf_behavior::Mixed::<Srgba>::Mixed)),
             };
             let cell = cell.cell().shape(shape);
             let cell = if wells { cell.well() } else { cell };

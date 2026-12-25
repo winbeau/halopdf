@@ -4,8 +4,8 @@ use crate::contract::{Outcome, Props, Show, measure_under};
 use crate::runtime::egui::{alloc, response};
 use crate::runtime::env::Env;
 use crate::runtime::memory::sub;
-use craft_behavior::{Arrangement, Flow, Proposal};
 use egui::{Id, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{Arrangement, Flow, Proposal};
 use std::fmt::Debug;
 use std::hash::Hash;
 

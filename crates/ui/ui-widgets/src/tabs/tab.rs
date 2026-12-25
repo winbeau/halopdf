@@ -20,9 +20,9 @@ use crate::display::Progress;
 use crate::primitives::{IconSpec, PaintShape, RectSide, StrokeWidth, TextRun, Wrap};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Flags, IconLook, RuleKind, StyleColor, StyleCx, SurfaceLook, TextLook, UiTokens};
-use craft_behavior::{Flow, IconId, Insets, Metrics, PartKey, Proposal, Sense};
-use craft_theme::{Contrast, Rgba, Stateful, States, TypeRole};
 use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_behavior::{Flow, IconId, Insets, Metrics, PartKey, Proposal, Sense};
+use halopdf_theme::{Contrast, Rgba, Stateful, States, TypeRole};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

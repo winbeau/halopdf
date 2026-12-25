@@ -1,4 +1,4 @@
-//! The built-in themes: ten `craft-design-theme` files in `crates/theme/themes/`, embedded in
+//! The built-in themes: ten `craft-design-theme` files in `crates/ui/theme/themes/`, embedded in
 //! the binary and parsed once.
 
 use std::sync::LazyLock;

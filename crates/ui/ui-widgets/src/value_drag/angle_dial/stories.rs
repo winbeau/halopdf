@@ -4,9 +4,9 @@ use super::{AngleDial, AngleOrientation, FACE};
 use crate::contract::{Props as _, Show as _, Validity};
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Grip, StoryData, StoryOutput, story};
-use craft_behavior::Mixed;
-use craft_theme::ControlSize;
 use egui::Ui;
+use halopdf_behavior::Mixed;
+use halopdf_theme::ControlSize;
 
 const ANGLE: f64 = 120.0;
 const CAP: f64 = 90.0;

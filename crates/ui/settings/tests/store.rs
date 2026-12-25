@@ -1,4 +1,4 @@
-//! Integration tests of craft-settings: store.
+//! Integration tests of halopdf-settings: store.
 
 use super::common;
 
@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{Prefs, Theme, config_path, empty_probe, open_in, open_keyed, read_config, write_config};
-use craft_settings::store::{FIRST_RETRY_DELAY, MAX_RETRY_DELAY};
-use craft_settings::testing::MemoryFiles;
-use craft_settings::{Location, OpenOptions, SaveStatus, SettingsFiles, SettingsStore};
+use halopdf_settings::store::{FIRST_RETRY_DELAY, MAX_RETRY_DELAY};
+use halopdf_settings::testing::MemoryFiles;
+use halopdf_settings::{Location, OpenOptions, SaveStatus, SettingsFiles, SettingsStore};
 
 #[test]
 fn comments_unknown_keys_and_order_survive_a_save() {
@@ -174,12 +174,12 @@ fn a_loaded_change_is_not_saved_over_another_instances_edit() {
 /// Options for a `Prefs` store in `dir`, importing `legacy.txt` (its text is the language) when there is no
 /// `config.toml`.
 fn read_options(dir: &Path) -> OpenOptions<Prefs> {
-    fn parse(bytes: &[u8]) -> Result<(Prefs, Vec<craft_settings::SectionError>), String> {
+    fn parse(bytes: &[u8]) -> Result<(Prefs, Vec<halopdf_settings::SectionError>), String> {
         let mut prefs = Prefs::default();
         prefs.general.language = String::from_utf8(bytes.to_vec()).map_err(|e| e.to_string())?;
         Ok((prefs, Vec::new()))
     }
-    let legacy = craft_settings::LegacyFile { path: dir.join("legacy.txt"), parse };
+    let legacy = halopdf_settings::LegacyFile { path: dir.join("legacy.txt"), parse };
     OpenOptions::new(Location::Dir(dir.to_path_buf())).probe(empty_probe()).legacy(vec![legacy])
 }
 
@@ -234,7 +234,7 @@ fn a_read_falls_back_to_the_platform_folder_like_an_open() {
     write_config(&portable, "schema_version = 2\n[general]\nlanguage = \"portable\"\n");
     write_config(&platform.join("testcraft"), "schema_version = 2\n[general]\nlanguage = \"platform\"\n");
     let options = || {
-        let probe = craft_settings::Probe { env: Box::new(|_| None), exe_dir: Some(exe.clone()), platform_config_dir: Some(platform.clone()) };
+        let probe = halopdf_settings::Probe { env: Box::new(|_| None), exe_dir: Some(exe.clone()), platform_config_dir: Some(platform.clone()) };
         OpenOptions::<Prefs>::new(Location::Auto).probe(probe)
     };
     let (prefs, _) = SettingsStore::<Prefs>::read(&options());

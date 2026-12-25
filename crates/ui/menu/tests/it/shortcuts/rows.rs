@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use craft_host::{AppInfo, Host};
-use craft_keymap::{Binding, CommandDef, CommandRef, Keymap, Platform, Policy, Scope, Scopes};
-use craft_ui::contract::Role;
-use craft_ui::testing::trial;
+use halopdf_host::{AppInfo, Host};
+use halopdf_keymap::{Binding, CommandDef, CommandRef, Keymap, Platform, Policy, Scope, Scopes};
+use halopdf_ui::contract::Role;
+use halopdf_ui::testing::trial;
 
 use super::fixture::{self, Rig};
 
@@ -30,7 +30,7 @@ fn every_row_that_can_take_a_shortcut_has_its_add_button() {
     rig.fixture.settle();
     for label in ["Save", "Save As…", "Export…", "Bring to Front", "Loop"] {
         let add = format!("Add a shortcut to {label}");
-        assert!(rig.has(&add), "{label:?} has no add button; buttons {:?}", rig.names_with(craft_ui::contract::Role::BUTTON, "Add a shortcut"));
+        assert!(rig.has(&add), "{label:?} has no add button; buttons {:?}", rig.names_with(halopdf_ui::contract::Role::BUTTON, "Add a shortcut"));
     }
 }
 
@@ -38,7 +38,7 @@ fn every_row_that_can_take_a_shortcut_has_its_add_button() {
 /// gives `i` plus a combining dot and finds nothing. The English alias finds it too.
 #[trial]
 fn the_search_folds_dotted_capitals() {
-    let (i18n, _) = craft_i18n::I18n::from_owned([("az".to_owned(), String::new(), String::new())], &["az"]);
+    let (i18n, _) = halopdf_i18n::I18n::from_owned([("az".to_owned(), String::new(), String::new())], &["az"]);
     let lang = i18n.from_code("az").expect("az is offered");
     let host = Arc::new(Host::builder(AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(Arc::new(i18n)).lang(lang).build());
     let path: Vec<String> = ["Image", "Image Size…"].iter().map(|s| (*s).to_owned()).collect();

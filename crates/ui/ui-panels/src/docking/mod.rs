@@ -1,6 +1,6 @@
 //! `SplitArea`, `Splitter` and `DockGroup`.
 //!
-//! `SplitArea` shows the docked tree of a `Layout` (craft-behavior's dock model): its body shows one `DockGroup`
+//! `SplitArea` shows the docked tree of a `Layout` (halopdf-behavior's dock model): its body shows one `DockGroup`
 //! per group at the rects `tree::frames` gives, and its handles resize the splits. A panel dragged from a group's
 //! tab carries a `PanelDrag`; `SplitArea` is the drop target that says which group and side it lands on.
 
@@ -68,10 +68,10 @@ use crate::runtime::env::Label;
 use crate::runtime::focus::KeyUse;
 use crate::runtime::memory::sub;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::dock::{DockEdge, Layout, Node, SplitSize};
-use craft_behavior::{Axis, EditEvents, Flow, Metrics, PartKey, Sense};
 use divider::{Divider, Drag};
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::dock::{DockEdge, Layout, Node, SplitSize};
+use halopdf_behavior::{Axis, EditEvents, Flow, Metrics, PartKey, Sense};
 use std::fmt::Debug;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;

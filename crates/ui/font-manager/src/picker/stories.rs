@@ -6,17 +6,17 @@
 
 use std::sync::{Arc, OnceLock};
 
-use craft_behavior::Mixed;
-use craft_ui::contract::{Bind, Show as _, Validity};
-use craft_ui::fonts::{EmbeddedFace, FontRef};
-use craft_ui::runtime::env::{Label, Message};
-use craft_ui::testing::focus::AccessActionKind;
-use craft_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 use egui::{Key, Modifiers, Ui};
+use halopdf_behavior::Mixed;
+use halopdf_ui::contract::{Bind, Show as _, Validity};
+use halopdf_ui::fonts::{EmbeddedFace, FontRef};
+use halopdf_ui::runtime::env::{Label, Message};
+use halopdf_ui::testing::focus::AccessActionKind;
+use halopdf_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 
 use super::{FontFilters, FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow, MissingAdvice};
 use crate::Catalog;
-use crate::craft_font_catalog::{Limits, Source};
+use crate::halopdf_font_catalog::{Limits, Source};
 use crate::panel::fixtures::story_catalog;
 
 /// The catalog every story shares, so its families are read once.
@@ -119,10 +119,10 @@ fn font_picker(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 #[story(FontPicker<'static>, covers = [], title = "In a ribbon")]
 fn font_picker_in_ribbon(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let extras = Extras { kind: FontPickerKind::Plain, ..Extras::default() };
-    craft_ui::runtime::env::with_env(
+    halopdf_ui::runtime::env::with_env(
         ui,
         |overrides| {
-            overrides.values.set(craft_ui::buttons::ControlPlace::Ribbon);
+            overrides.values.set(halopdf_ui::buttons::ControlPlace::Ribbon);
         },
         |ui| show_with(ui, data, demo("Ubuntu", FontPickerSettings::default(), FontFilters::default()), &catalog(), &extras),
     )

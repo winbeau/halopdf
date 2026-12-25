@@ -1,6 +1,6 @@
 [package]
 autotests = false
-name = "craft-fonts-build"
+name = "halopdf-fonts-build"
 description = "Embeds the optional craft-fonts faces from an app's build.rs, plus the EmbeddedFace type the generated table uses."
 version.workspace = true
 edition.workspace = true
@@ -11,7 +11,7 @@ repository.workspace = true
 [dependencies]
 
 [dev-dependencies]
-craft-fonts-build-consumer = { path = "tests/consumer" }
+halopdf-fonts-build-consumer = { path = "tests/consumer" }
 
 [lints]
 workspace = true

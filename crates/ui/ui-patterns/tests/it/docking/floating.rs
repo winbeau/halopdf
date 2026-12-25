@@ -1,13 +1,15 @@
 //! `FloatingGroup`: a window unit drag sees the drop targets under its own group.
 
-use craft_ui::contract::SizeLimits;
-use craft_ui::contract::{Common, Component, Cx, DropMark, DropOperation, DropTarget, MeasureCx, Pointer as _, Props as _, Role, Show as _, Sizing};
-use craft_ui::docking::{FloatingGroup, FloatingGroupOutput, GroupDrag};
-use craft_ui::runtime::drag;
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::testing::layout::allocate;
-use craft_ui::testing::{Frames, pointer, trial};
 use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::contract::SizeLimits;
+use halopdf_ui::contract::{
+    Common, Component, Cx, DropMark, DropOperation, DropTarget, MeasureCx, Pointer as _, Props as _, Role, Show as _, Sizing,
+};
+use halopdf_ui::docking::{FloatingGroup, FloatingGroupOutput, GroupDrag};
+use halopdf_ui::runtime::drag;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::testing::layout::allocate;
+use halopdf_ui::testing::{Frames, pointer, trial};
 use std::cell::{Cell, RefCell};
 
 const START: Rect = Rect { min: Pos2::new(60.0, 70.0), max: Pos2::new(300.0, 250.0) };
@@ -65,7 +67,7 @@ fn title_of(rect: Rect) -> Pos2 {
 #[non_exhaustive]
 struct PadStyle {
     #[style(metrics)]
-    metrics: craft_behavior::Metrics,
+    metrics: halopdf_behavior::Metrics,
 }
 
 /// The rect of the pad, under the window group's start rect and the pointer of the window drag.

@@ -1,7 +1,7 @@
-//! Integration tests of craft-platform: browser downloads.
+//! Integration tests of halopdf-desktop: browser downloads.
 
 #![cfg(all(target_arch = "wasm32", feature = "browser"))]
-use craft_platform::browser::{DownloadOptions, download_bytes};
+use halopdf_desktop::browser::{DownloadOptions, download_bytes};
 use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
 use wasm_bindgen_test::{wasm_bindgen_test, wasm_bindgen_test_configure};
 wasm_bindgen_test_configure!(run_in_browser);

@@ -10,10 +10,10 @@ use crate::runtime::env::{Env, Message};
 use crate::sections::Panel;
 use crate::testing::memory::global;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, stage, story};
-use craft_behavior::Mixed;
-use craft_behavior::dock::{Column, DockEdge, Group};
-use craft_behavior::overlay::Side;
 use egui::{Rect, Ui};
+use halopdf_behavior::Mixed;
+use halopdf_behavior::dock::{Column, DockEdge, Group};
+use halopdf_behavior::overlay::Side;
 
 /// Panels without icons, so each cell shows the first letter of its panel's name.
 fn spec(panel: &u8) -> PanelSpec {
@@ -21,7 +21,7 @@ fn spec(panel: &u8) -> PanelSpec {
 }
 
 /// The toggle commands of the story panels.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "iconicStory", story)]
 #[non_exhaustive]
 pub(crate) enum PanelToggles {

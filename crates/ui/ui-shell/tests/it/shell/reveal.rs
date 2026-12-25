@@ -1,12 +1,12 @@
 //! Tab in a window shell: it hides and shows the chrome, and a screen-mode change clears what it did.
 
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::display::Text;
-use craft_ui::runtime::env::{RootEnv, WindowKey};
-use craft_ui::runtime::focus::{KeyUse, host_canvas};
-use craft_ui::shell::{AppShell, ScreenMode, Slot};
-use craft_ui::testing::{Frames, trial};
 use egui::{Event, Key, Modifiers, Sense};
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::runtime::env::{RootEnv, WindowKey};
+use halopdf_ui::runtime::focus::{KeyUse, host_canvas};
+use halopdf_ui::shell::{AppShell, ScreenMode, Slot};
+use halopdf_ui::testing::{Frames, trial};
 
 /// A window whose root lets a bare Tab toggle the chrome, as an app with a document canvas sets it.
 fn window() -> Frames {

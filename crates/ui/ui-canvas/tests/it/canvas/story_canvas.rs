@@ -1,12 +1,12 @@
 //! The story canvas: the story document's ground is document pixels under the story's picture, so its squares scale
 //! with the view.
 
-use craft_behavior::PixelSize;
-use craft_ui::canvas::{PixelRect, RasterSource};
-use craft_ui::primitives::Revision;
-use craft_ui::testing::canvas_story::{StoryDocument, on_canvas_view, on_ground};
-use craft_ui::testing::{Fixture, StoryOutput, trial};
 use egui::{Color32, ColorImage, Rect, Vec2};
+use halopdf_behavior::PixelSize;
+use halopdf_ui::canvas::{PixelRect, RasterSource};
+use halopdf_ui::primitives::Revision;
+use halopdf_ui::testing::canvas_story::{StoryDocument, on_canvas_view, on_ground};
+use halopdf_ui::testing::{Fixture, StoryOutput, trial};
 
 /// The picture's colour where it is not transparent.
 const INK: Color32 = Color32::from_rgb(200, 30, 30);

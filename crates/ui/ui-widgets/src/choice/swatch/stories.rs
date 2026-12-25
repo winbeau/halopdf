@@ -6,9 +6,9 @@ use crate::contract::{Gap, Props as _, Show as _, ShowContainer as _};
 use crate::layout_components::{Row, Stack};
 use crate::testing::pictures::sample_picture;
 use crate::testing::{Drive, StoryData, StoryOutput, show_as_only_item, story};
-use craft_behavior::Mixed;
-use craft_theme::Srgba;
 use egui::Ui;
+use halopdf_behavior::Mixed;
+use halopdf_theme::Srgba;
 
 const BLUE: Srgba = Srgba::rgb(0.24, 0.39, 0.87);
 

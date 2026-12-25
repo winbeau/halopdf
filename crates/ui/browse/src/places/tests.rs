@@ -1,10 +1,10 @@
 //! `Places::resolve`, folder equality and `FolderCache` over a fake `Directories` and `ManualJobs`.
 
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use std::path::Path;
 use std::sync::Arc;
 
-use craft_host::{ManualJobs, Wake};
+use halopdf_host::{ManualJobs, Wake};
 
 use super::*;
 

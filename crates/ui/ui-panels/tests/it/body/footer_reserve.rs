@@ -1,15 +1,15 @@
 //! A content-sized layer reserves its footer under a body that fills.
 
-use craft_behavior::{DisplayOrder, ItemSource};
-use craft_ui::contract::{Bind, ShowCollection as _, ShowContainer as _};
-use craft_ui::contract::{Scroll, Show as _};
-use craft_ui::dialog::Dialog;
-use craft_ui::display::Text;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::list::{List, ListRow};
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::testing::{Fixture, trial};
 use egui::Rect;
+use halopdf_behavior::{DisplayOrder, ItemSource};
+use halopdf_ui::contract::{Bind, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::contract::{Scroll, Show as _};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -52,7 +52,7 @@ fn a_dialog_with_a_filling_body_keeps_its_footer_below_the_body_and_inside_the_s
     for label in ["Apply", "Cancel"] {
         let button = fixture.by_label(label).expect("the footer button is shown");
         assert!(screen.contains_rect(button.rect), "{label} is inside the screen: {:?} in {screen:?}", button.rect);
-        assert!(craft_ui::testing::relations::above(body, button.rect), "{label} is below the body: {:?} under {body:?}", button.rect);
+        assert!(halopdf_ui::testing::relations::above(body, button.rect), "{label} is below the body: {:?} under {body:?}", button.rect);
     }
 }
 
@@ -74,7 +74,7 @@ fn a_dialog_with_a_filling_scroll_body_keeps_to_its_room_with_the_footer_last() 
     });
     fixture.room(egui::Vec2::new(1200.0, 700.0)).settle();
     let screen = fixture.ctx().content_rect();
-    let dialog = fixture.by_role(craft_ui::contract::Role::DIALOG).first().expect("the dialog shows").rect;
+    let dialog = fixture.by_role(halopdf_ui::contract::Role::DIALOG).first().expect("the dialog shows").rect;
     let ok = fixture.by_label("OK").expect("the footer's OK").rect;
     assert!(screen.contains_rect(dialog), "the dialog is inside the screen: {dialog:?} in {screen:?}");
     assert!(dialog.height() <= 0.9 * screen.height() + 1.0, "the dialog keeps to its share of the screen: {dialog:?} in {screen:?}");

@@ -2,8 +2,8 @@
 
 use super::ItemsHooks;
 use crate::contract::{Collection, Cx};
-use craft_behavior::{Flow, ItemLayout, ScrollPos, SelectionModel};
 use egui::{Pos2, Rect};
+use halopdf_behavior::{Flow, ItemLayout, ScrollPos, SelectionModel};
 
 impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
     /// The rect of the rows: the content rect below the header row.

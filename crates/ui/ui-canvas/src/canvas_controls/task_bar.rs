@@ -19,10 +19,10 @@ use crate::primitives::IconSpec;
 use crate::runtime::env::{Env, Label};
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::kurbo::Point;
-use craft_behavior::overlay::{Align, Side};
-use craft_behavior::{EditEvent, GesturePhase, IconId, Metrics, Mixed, Sense};
 use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::overlay::{Align, Side};
+use halopdf_behavior::{EditEvent, GesturePhase, IconId, Metrics, Mixed, Sense};
 use std::sync::Arc;
 
 /// Where the task bar sits: pinned or following its anchor, and where the user moved it. The one owner of the bar's
@@ -465,7 +465,7 @@ impl Component for TaskBarLayer {
 
     /// The bar in it casts a shadow.
     fn paint_outset(tokens: &crate::style::UiTokens) -> f32 {
-        let reach = |shadow: craft_theme::Elevation| shadow.offset[0].abs().max(shadow.offset[1].abs()) + shadow.blur + shadow.spread;
+        let reach = |shadow: halopdf_theme::Elevation| shadow.offset[0].abs().max(shadow.offset[1].abs()) + shadow.blur + shadow.spread;
         reach(tokens.elevation.popup).max(reach(tokens.elevation.floating))
     }
 

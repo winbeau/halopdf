@@ -1,12 +1,12 @@
 //! A picture that failed to load is asked for again only when its revision changes.
 
-use craft_host::ManualJobs;
-use craft_host::queue::Cancel;
-use craft_ui::primitives::{
+use egui::Context;
+use halopdf_host::ManualJobs;
+use halopdf_host::queue::Cancel;
+use halopdf_ui::primitives::{
     LoadFailure, LoadResult, LoaderOptions, Priority, Revision, TextureBudget, TextureLoader, TextureState, TextureStoreOptions,
 };
-use craft_ui::testing::{Frames, trial};
-use egui::Context;
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

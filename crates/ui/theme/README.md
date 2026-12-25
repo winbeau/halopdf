@@ -1,14 +1,14 @@
-# craft-theme
+# halopdf-theme
 
 The Craft design system's theme model. A theme is a few seeds and optional pins; `resolve` turns
 it, with an appearance (mode, contrast, size, text size), into tokens that apps map onto their
 own styles.
 
-Pure data and functions: no egui, no I/O, no threads, and it builds for wasm. `craft_ui::style` converts
+Pure data and functions: no egui, no I/O, no threads, and it builds for wasm. `halopdf_ui::style` converts
 tokens for egui.
 
 ```rust
-use craft_theme::{Appearance, Contrast, Mode, Size, TextSize, builtins, resolve};
+use halopdf_theme::{Appearance, Contrast, Mode, Size, TextSize, builtins, resolve};
 
 let theme = builtins().iter().find(|t| t.id.as_str() == "craft.graphite").unwrap();
 let appearance = Appearance { mode: Mode::Dark, contrast: Contrast::Standard, size: Size::Compact, text_size: TextSize::Small, reduced_motion: false };

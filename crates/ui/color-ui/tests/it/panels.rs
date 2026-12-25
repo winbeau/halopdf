@@ -3,18 +3,18 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_behavior::{EditEvent, Mixed, Selection};
-use craft_color_ui::ui::{SwatchPalette, SwatchPaletteOutput};
-use craft_theme::Srgba;
-use craft_ui::choice::SwatchTable;
-use craft_ui::contract::Role;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::requests::ColorRequest;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers, Vec2};
+use halopdf_behavior::{EditEvent, Mixed, Selection};
+use halopdf_color_ui::ui::{SwatchPalette, SwatchPaletteOutput};
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::SwatchTable;
+use halopdf_ui::contract::Role;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::requests::ColorRequest;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, trial};
 
 const RED: Srgba = Srgba::rgb(1.0, 0.0, 0.0);
 const BLUE: Srgba = Srgba::rgb(0.0, 0.0, 1.0);
@@ -45,7 +45,7 @@ impl PaletteRig {
             let mut current = c.get();
             let shown = SwatchPalette::new("Swatches", Bind::bound(&mut current), &swatches).show(ui);
             // A second Tab stop for the Tab that leaves the palette to land on.
-            let _ = craft_ui::buttons::Button::new("After").show(ui);
+            let _ = halopdf_ui::buttons::Button::new("After").show(ui);
             c.set(current);
             e.set(e.get() + usize::from(shown.edit.is_some()));
         });
@@ -56,7 +56,7 @@ impl PaletteRig {
 
     fn focused(&self) -> Option<String> {
         let tree = self.fixture.tree();
-        tree.name_of(craft_ui::testing::access::focused_key(tree)).map(str::to_owned)
+        tree.name_of(halopdf_ui::testing::access::focused_key(tree)).map(str::to_owned)
     }
 }
 
@@ -186,7 +186,7 @@ fn an_optional_palette_bound_to_no_colour_selects_nothing_and_a_pick_writes_a_co
     let mut fixture = Fixture::new(move |ui| {
         let mut current = c.get();
         let shown = SwatchPalette::optional("Swatches", Bind::bound_mixed(&mut current), &swatches).show(ui);
-        let _ = craft_ui::buttons::Button::new("After").show(ui);
+        let _ = halopdf_ui::buttons::Button::new("After").show(ui);
         c.set(current);
         collect(&r, shown);
     });
@@ -197,7 +197,7 @@ fn an_optional_palette_bound_to_no_colour_selects_nothing_and_a_pick_writes_a_co
     }
     fixture.key(Key::Tab, Modifiers::NONE);
     let tree = fixture.tree();
-    assert_eq!(tree.name_of(craft_ui::testing::access::focused_key(tree)), Some("Red"), "Tab enters on the first swatch");
+    assert_eq!(tree.name_of(halopdf_ui::testing::access::focused_key(tree)), Some("Red"), "Tab enters on the first swatch");
 
     let blue = fixture.by_label("Blue").expect("blue");
     fixture.click(&blue).settle();
@@ -226,7 +226,7 @@ fn settled_table_runs(count: usize) -> u32 {
         let _ = SwatchTable::new("Color Table", &entries).per_row(8).show_all(ui);
     });
     fixture.room(Vec2::new(400.0, 400.0)).settle().idle(1);
-    craft_ui::testing::last_pass_runs(fixture.ctx()).iter().map(|(_, runs)| runs).sum()
+    halopdf_ui::testing::last_pass_runs(fixture.ctx()).iter().map(|(_, runs)| runs).sum()
 }
 
 /// A table's cells are members of its run: a settled pass runs as many components for 64 cells as for 4.

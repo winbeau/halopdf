@@ -1,11 +1,11 @@
 //! The colour area: a key reaches another colour.
 
-use craft_color_ui::AreaMode;
-use craft_color_ui::ui::ColorArea;
-use craft_theme::{ColorModel, HsbModel, ModelValues, Srgba};
-use craft_ui::contract::Show as _;
-use craft_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 use egui::{Key, Modifiers, Ui};
+use halopdf_color_ui::AreaMode;
+use halopdf_color_ui::ui::ColorArea;
+use halopdf_theme::{ColorModel, HsbModel, ModelValues, Srgba};
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 
 fn web_safe_area(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let (values, values_at) = data.value_at("values", HsbModel.from_srgb(Srgba::rgb(0.4, 0.6, 0.8)));

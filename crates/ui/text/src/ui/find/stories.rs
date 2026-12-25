@@ -1,7 +1,7 @@
 //! Stories of the find bar.
 
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::FindBar;
 use crate::find::{FindMatches, FindOptions};

@@ -5,11 +5,11 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::BitOr;
 
-use craft_keymap::{Chord, CommandRef, Mods};
-use craft_theme::Srgba;
+use halopdf_keymap::{Chord, CommandRef, Mods};
+use halopdf_theme::Srgba;
 
 /// The app's menus, in order, and its open documents.
-#[derive(Clone, Debug, Default, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Debug, Default, PartialEq, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub struct MenuBar {
     /// The top-level menus, left to right.
@@ -19,7 +19,7 @@ pub struct MenuBar {
 }
 
 /// An open document, listed in the Window menu.
-#[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Debug, PartialEq, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub struct Document {
     /// What choosing it runs (bring the document to the front).
@@ -46,7 +46,7 @@ impl Document {
 }
 
 /// A top-level menu.
-#[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Debug, PartialEq, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub struct Menu {
     /// The title in the bar.
@@ -62,7 +62,7 @@ pub struct Menu {
 
 /// What a top-level menu is for, set by the app. macOS treats the app, Window and Help menus
 /// specially; File is where the system Close Window item goes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub enum MenuRole {
     /// Any menu without a fixed place.
@@ -83,7 +83,7 @@ pub enum MenuRole {
 }
 
 /// The platforms an item or submenu is shown on. All of them by default.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 pub struct Platforms(u8);
 
 impl Platforms {
@@ -118,7 +118,7 @@ impl BitOr for Platforms {
 }
 
 /// One entry of a menu.
-#[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Debug, PartialEq, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub enum Node {
     /// An item the user can choose.
@@ -153,7 +153,7 @@ pub enum Node {
 }
 
 /// One menu item: a command with its label, shortcut and state.
-#[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Debug, PartialEq, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub struct Item {
     /// What the item runs: the app's command (`file.open`), with its parameters
@@ -192,7 +192,7 @@ pub struct Item {
 
 /// The command a row runs while `mods` are held as it is chosen (Alt on Merge Visible runs Stamp
 /// Visible).
-#[derive(Clone, Debug, PartialEq, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Debug, PartialEq, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub struct Alternate {
     /// The modifiers that select the alternate.
@@ -216,7 +216,7 @@ impl Alternate {
 }
 
 /// A plain item, or one with a checked state.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub enum ItemKind {
     /// An ordinary item.
@@ -231,7 +231,7 @@ pub enum ItemKind {
 
 /// Items the layouts put in fixed places. The app tags its own About, Settings, Quit, Appearance
 /// and Language items; the Mac layout adds Hide and Minimize.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub enum ItemRole {
     /// The About item.
@@ -252,7 +252,7 @@ pub enum ItemRole {
 }
 
 /// The items AppKit provides.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub enum Standard {
     #[allow(missing_docs)]
@@ -291,7 +291,7 @@ pub(crate) fn label_or_system(label: &str, english: &str, system: impl FnOnce(&s
 
 /// The commands of the items the crate adds itself. The crate runs them; an app sees them only
 /// in a layout's result.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps, craft_ui::contract::PlainData)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::MemoProps, halopdf_ui::contract::PlainData)]
 #[non_exhaustive]
 pub enum Builtin {
     /// Hide the app: a custom item, because AppKit's own always takes ⌘H, which apps often bind.
@@ -302,7 +302,7 @@ pub enum Builtin {
     /// [`crate::NativeMenu::take_clicks`] runs it.
     Minimize,
     /// Quit for an app without its own quit item: asks the window to close, through
-    /// [`craft_quit::on_menu_event`], so the app's unsaved-changes check runs.
+    /// [`halopdf_quit::on_menu_event`], so the app's unsaved-changes check runs.
     Quit,
 }
 
@@ -313,7 +313,7 @@ impl Builtin {
             Builtin::Hide => "craft-menu.hide",
             Builtin::HideOthers => "craft-menu.hide-others",
             Builtin::Minimize => "craft-menu.minimize",
-            Builtin::Quit => craft_quit::QUIT_MENU_ID,
+            Builtin::Quit => halopdf_quit::QUIT_MENU_ID,
         }
     }
 

@@ -9,10 +9,10 @@ use crate::runtime::focus::{self, EndKey, KeyUse};
 use crate::runtime::frame::{ChromeToggle, request_chrome_toggle};
 use crate::runtime::overlay;
 use crate::runtime::sampler;
-use craft_behavior::{EditCommand, OwnerClass};
-use craft_host::target::Os;
-use craft_keymap::{Chord, Key, KeyInput, Layout, Mods};
 use egui::{Context, Id, ViewportId};
+use halopdf_behavior::{EditCommand, OwnerClass};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Chord, Key, KeyInput, Layout, Mods};
 use std::sync::Arc;
 
 /// What the strip of one event decided.

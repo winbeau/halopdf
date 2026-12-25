@@ -2,17 +2,17 @@
 //! role, a role picked from alternatives), and its tooltip text only for a tooltip the pointer or keyboard wants or
 //! one still shown.
 
-use craft_behavior::{IconId, keyed};
-use craft_ui::buttons::IconButton;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
-use craft_ui::form::Field;
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::tabs::{Tab, TabStrip};
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Frames, last_pass_access_builds, last_pass_tip_texts, trial};
-use craft_ui::text::NumberField;
 use egui::{Rect, Ui, Vec2, pos2, vec2};
+use halopdf_behavior::{IconId, keyed};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::form::Field;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::tabs::{Tab, TabStrip};
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Frames, last_pass_access_builds, last_pass_tip_texts, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::RefCell;
 
 /// The rows of each scene.

@@ -1,10 +1,10 @@
 //! An open menu runs a constant number of components per row: 80 rows run 40 rows' worth more than 40 rows, in the room the
 //! `menu-80-rows` scenario of ui-bench gives its menu.
 
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::testing::{Fixture, last_pass_runs, trial};
 use egui::vec2;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::testing::{Fixture, last_pass_runs, trial};
 
 /// The room of ui-bench's `MenuScene`.
 const ROOM: egui::Vec2 = vec2(800.0, 1400.0);

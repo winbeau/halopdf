@@ -1,15 +1,15 @@
 //! A group's panel menu: its button is the group's own part, its menu a popup of the group, and its command rows reach
 //! that group's command scope.
 
-use craft_behavior::Axis;
-use craft_behavior::PartKey;
-use craft_behavior::dock::{Column, DockEdge, Group, Layout, Node, SplitSize, Workspace};
-use craft_ui::contract::{Bind, BodyCx, PlainData, Role, Tracked};
-use craft_ui::docking::{DockConfig, DockPanels, PanelSpec, PanelSpecs};
-use craft_ui::menu::PanelRow;
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::testing::{Fixture, Target, trial};
 use egui::{Key, Modifiers, Ui, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::PartKey;
+use halopdf_behavior::dock::{Column, DockEdge, Group, Layout, Node, SplitSize, Workspace};
+use halopdf_ui::contract::{Bind, BodyCx, PlainData, Role, Tracked};
+use halopdf_ui::docking::{DockConfig, DockPanels, PanelSpec, PanelSpecs};
+use halopdf_ui::menu::PanelRow;
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::testing::{Fixture, Target, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -143,7 +143,7 @@ fn sides(workspace: &Rc<RefCell<Arc<Workspace<usize>>>>) -> [Vec<usize>; 2] {
     let held = workspace.borrow();
     let layout = held.layout();
     [DockEdge::Start, DockEdge::End].map(|edge| {
-        let node = layout.dock_path(edge).and_then(|path| craft_behavior::dock::node_at(layout.root.as_ref()?, &path));
+        let node = layout.dock_path(edge).and_then(|path| halopdf_behavior::dock::node_at(layout.root.as_ref()?, &path));
         match node {
             Some(Node::Dock { columns, .. }) => columns.iter().flat_map(|column| column.panels().copied()).collect(),
             _ => Vec::new(),

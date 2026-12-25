@@ -14,20 +14,20 @@ pub(crate) mod table;
 
 use std::borrow::Cow;
 
-use craft_behavior::IconId;
-use craft_behavior::{ColumnWidth, DisplayOrder, ItemSource, SelectionChange};
-use craft_keymap::chord::Platform;
-use craft_theme::variant::Tone;
-use craft_ui::buttons::Link;
-use craft_ui::contract::{BodyCx, CollectionEvent, Pad, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _, clicked};
-use craft_ui::dialog::dialog_card;
-use craft_ui::display::Icon;
-use craft_ui::layout_components::{Grid, Row, Stack};
-use craft_ui::primitives::IconSpec;
-use craft_ui::runtime::motion::Animate as _;
-use craft_ui::style::SurfaceKind;
-use craft_ui::tabs::{Tab, TabKind, TabStrip};
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_behavior::{ColumnWidth, DisplayOrder, ItemSource, SelectionChange};
+use halopdf_keymap::chord::Platform;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Link;
+use halopdf_ui::contract::{BodyCx, CollectionEvent, Pad, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _, clicked};
+use halopdf_ui::dialog::dialog_card;
+use halopdf_ui::display::Icon;
+use halopdf_ui::layout_components::{Grid, Row, Stack};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::motion::Animate as _;
+use halopdf_ui::style::SurfaceKind;
+use halopdf_ui::tabs::{Tab, TabKind, TabStrip};
 
 use crate::shortcuts::rows::AreaId;
 use crate::shortcuts::state::{DialogState, Env};

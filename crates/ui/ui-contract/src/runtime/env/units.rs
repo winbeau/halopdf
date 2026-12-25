@@ -2,14 +2,14 @@
 //! unit spellings of a number's kind in the user's language, and the file sizes and durations written with them.
 
 use super::EnvValue;
-use craft_behavior::NumberCodec;
-use craft_behavior::quantity::{Reader, is_unit_spelling};
-use craft_i18n::{FileSize, Format, WordSet as _, Words};
+use halopdf_behavior::NumberCodec;
+use halopdf_behavior::quantity::{Reader, is_unit_spelling};
+use halopdf_i18n::{FileSize, Format, WordSet as _, Words};
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 use std::sync::{Arc, OnceLock};
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The unit words: `{n}` is where the number goes. The `_name` words name a unit in a list of units (a unit
     /// select), without a number.
     pub struct UnitWords {
@@ -99,7 +99,7 @@ pub enum UnitKind {
 }
 
 impl UnitKind {
-    /// The kind a [`Reader`](craft_behavior::Reader) tag names: the tags `reader_over` registers are indexes of `ALL`.
+    /// The kind a [`Reader`](halopdf_behavior::Reader) tag names: the tags `reader_over` registers are indexes of `ALL`.
     #[doc(hidden)]
     pub fn from_tag(tag: u32) -> Option<UnitKind> {
         Self::ALL.get(tag as usize).copied()
@@ -320,7 +320,7 @@ impl Units {
     /// language and digits.
     pub fn text(&self, kind: UnitKind, n: f64, decimals: RangeInclusive<usize>) -> String {
         let number = self.format.number_ungrouped(n, Self::digits(n, &decimals));
-        craft_i18n::fmt(self.template(kind), &[("n", &number)])
+        halopdf_i18n::fmt(self.template(kind), &[("n", &number)])
     }
 
     /// `n` of `kind` with its default digits ([`UnitKind::decimals`]).
@@ -357,7 +357,7 @@ impl Units {
     /// `seconds` as a duration: `0.35 s`, `12 s`, with at most two digits after the decimal mark.
     pub fn duration(&self, seconds: f64) -> String {
         let number = self.format.number_ungrouped(seconds, Self::digits(seconds, &(0..=2)));
-        craft_i18n::fmt(self.words.seconds.as_str(), &[("n", &number)])
+        halopdf_i18n::fmt(self.words.seconds.as_str(), &[("n", &number)])
     }
 
     /// `bytes` as a file size in steps of 1024 with one decimal (`1.5 KB`, `12.0 MB`, `512 bytes`), the unit

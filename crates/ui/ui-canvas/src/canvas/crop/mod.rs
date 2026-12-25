@@ -18,15 +18,15 @@ use crate::runtime::env::EnvView;
 use crate::runtime::env::Label;
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
-use craft_behavior::geometry::{BoxPart, CropBox, CropGuide, GuideShow, SnapLine};
-use craft_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
-use craft_behavior::{
+use egui::{Pos2, Rect, Response, Vec2};
+use gesture::{Drag, Kind, Rules};
+use halopdf_behavior::geometry::{BoxPart, CropBox, CropGuide, GuideShow, SnapLine};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
+use halopdf_behavior::{
     Axis, CancelReason, CanvasView, CursorIcon, CursorPriority, HitLevel, HitPriority, HitShape, Intent, Metrics, NavShape, PaintedCursor, PartKey,
     PointerButton, PressPhase, Roving, Sense, resize_cursor,
 };
-use craft_keymap::{Chord, Key, Mods};
-use egui::{Pos2, Rect, Response, Vec2};
-use gesture::{Drag, Kind, Rules};
+use halopdf_keymap::{Chord, Key, Mods};
 
 pub use shield::{CropShield, paint_outside};
 
@@ -514,7 +514,7 @@ impl CropOverlay<'_> {
         } else if cx.take_claimed(SWAP) {
             let swapped = frame.swapped();
             if self.image_mode && self.auto_center {
-                let mut view = craft_behavior::geometry::crop_view(&swapped, &space.view);
+                let mut view = halopdf_behavior::geometry::crop_view(&swapped, &space.view);
                 view.center = swapped.center();
                 self.report.view = Some(view);
             }
@@ -614,9 +614,9 @@ impl Component for CropOverlay<'_> {
             line,
             straighten: cx.color(overlay.stroke),
             halo: cx.color(overlay.halo),
-            guide: craft_theme::Mix::mix(line, canvas, GUIDE_FADE),
+            guide: halopdf_theme::Mix::mix(line, canvas, GUIDE_FADE),
             canvas,
-            invalid: cx.tone(craft_theme::variant::Tone::Bad),
+            invalid: cx.tone(halopdf_theme::variant::Tone::Bad),
             focus: cx.color(tokens.color.line.focus),
             reach,
             arm: tokens.size.icon.sm,
@@ -745,8 +745,8 @@ impl Component for CropOverlay<'_> {
         for grab in grabs {
             let (key, index) = grab.key();
             let part = match index {
-                Some(index) => craft_behavior::PartRef { key, index: Some(index) },
-                None => craft_behavior::PartRef { key, index: None },
+                Some(index) => halopdf_behavior::PartRef { key, index: Some(index) },
+                None => halopdf_behavior::PartRef { key, index: None },
             };
             let Some(result) = cx.part_if_declared(part) else { continue };
             let (press, hover) = (result.press, result.hover_pos);
@@ -801,7 +801,7 @@ impl Component for CropOverlay<'_> {
         }
         self.report.hovered = (0..=8)
             .filter_map(frame_part)
-            .find(|part| cx.hover_pos(craft_behavior::PartRef { key: FRAME, index: Some(part.index()) }).is_some())
+            .find(|part| cx.hover_pos(halopdf_behavior::PartRef { key: FRAME, index: Some(part.index()) }).is_some())
             .or_else(|| [TURN, OUTSIDE].into_iter().find_map(|key| cx.hover_pos(key)).map(|_| BoxPart::Outside));
         self.run_keys(cx, &space, &frame, live.drag.is_some());
         if live.drag.as_ref().is_some_and(|drag| matches!(drag.kind, Kind::Move)) {

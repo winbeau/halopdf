@@ -1,13 +1,13 @@
 //! `SplitViews`: the panes of the arrangements in reading order, the divider lists that do not fit, the dividers'
 //! bounds and spans as the pointer drags them, and the document tabs dropped on the views.
 
-use craft_behavior::PartKey;
-use craft_ui::canvas::{PanePress, SplitAt, SplitLayout, SplitViews, TabDrop, TabDropTarget};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::runtime::env::Direction;
-use craft_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
-use craft_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::PartKey;
+use halopdf_ui::canvas::{PanePress, SplitAt, SplitLayout, SplitViews, TabDrop, TabDropTarget};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::env::Direction;
+use halopdf_ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
+use halopdf_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -26,7 +26,7 @@ const DIVIDER: PartKey = PartKey::new("divider");
 
 #[trial]
 fn clicking_a_control_in_an_inactive_pane_activates_both() {
-    use craft_ui::buttons::Button;
+    use halopdf_ui::buttons::Button;
     let seen = Rc::new(RefCell::new((Vec::new(), 0)));
     let held = seen.clone();
     let mut at = SplitAt::default();
@@ -186,7 +186,7 @@ fn a_tab_dropped_on_the_views_splits_or_moves_to_the_other_pane() {
 /// drag gives in that same pass puts the panes, pane 0 at the start edge under either direction.
 #[trial]
 fn each_pane_body_shows_at_its_pane_in_the_pass_a_divider_moves() {
-    use craft_ui::testing::pointer;
+    use halopdf_ui::testing::pointer;
     for rtl in [false, true] {
         let seen = Rc::new(RefCell::new((Vec::<(usize, Rect)>::new(), Rect::NOTHING, SplitAt::default(), None::<egui::Id>)));
         let held = seen.clone();
@@ -227,7 +227,7 @@ fn each_pane_body_shows_at_its_pane_in_the_pass_a_divider_moves() {
 /// room's full height pass after pass, not the height of content shorter than it.
 #[trial]
 fn bodies_shorter_than_the_room_keep_the_full_height_pass_after_pass() {
-    use craft_ui::display::Text;
+    use halopdf_ui::display::Text;
     let seen = Rc::new(RefCell::new((Vec::<Rect>::new(), Rect::NOTHING)));
     let held = seen.clone();
     let mut at = SplitAt::default();

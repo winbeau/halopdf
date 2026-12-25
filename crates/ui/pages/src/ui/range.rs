@@ -5,26 +5,26 @@
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-use craft_behavior::{Codec, NotAValue, NumberCodec};
-use craft_ui::buttons::IconButton;
-use craft_ui::choice::{Radio, RadioGroup};
-use craft_ui::contract::{
+use egui::{Response, Ui};
+use halopdf_behavior::{Codec, NotAValue, NumberCodec};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::choice::{Radio, RadioGroup};
+use halopdf_ui::contract::{
     Bind, EditResponse, Entry, FieldLayout, LabelKind, NoValue, Outcome, Pattern, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing,
     Trigger, Validity,
 };
-use craft_ui::display::Text;
-use craft_ui::form::Field;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::menu::Menu;
-use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, Param};
-use craft_ui::pickers::Select;
-use craft_ui::runtime::env::{Env, Label, Message, Units};
-use craft_ui::text::{NumberField, TextField};
-use egui::{Response, Ui};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, Param};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::{Env, Label, Message, Units};
+use halopdf_ui::text::{NumberField, TextField};
 
 use crate::range::{PageRange, PageRangeError, PageScope, Subset, format_pages, parse_pages};
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the page range field.
     pub struct PageRangeFieldWords {
         selected_pages: "pageRangeField.selectedPages" = "Selected pages";
@@ -37,7 +37,7 @@ craft_ui::words! {
     }
 }
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the page range options.
     pub struct PageRangeOptionsWords {
         page_range: "pageRangeOptions.pageRange" = "Page range";
@@ -200,7 +200,7 @@ impl<'a> PageRangeField<'a> {
                     return;
                 }
                 let button =
-                    IconButton::new(craft_ui::controls::disclosure::DisclosureGlyph::menu_button()).label(words.select_pages.clone()).show(ui);
+                    IconButton::new(halopdf_ui::controls::disclosure::DisclosureGlyph::menu_button()).label(words.select_pages.clone()).show(ui);
                 let menu = Menu::new(words.select_pages.clone()).opened_by(&button, Trigger::Press).pick(ui, menu);
                 if let Some(pages) = menu.picked {
                     picked = Some(pages);

@@ -1,20 +1,20 @@
 //! A request for a part lands on that part: one declared in the pass its owner asks for it (from `update`, before the
 //! stops register) waits for its stop instead of landing on another of the owner's parts.
 
-use craft_behavior::{Input, PartKey, PartRef};
-use craft_ui::contract::{Common, Component, Cx, Focus as _, MeasureCx, PartsCx, Props as _, Role, Show as _};
-use craft_ui::runtime::focus::{FocusTarget, KeyUse, request};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Id, Rect, Vec2, pos2};
+use halopdf_behavior::{Input, PartKey, PartRef};
+use halopdf_ui::contract::{Common, Component, Cx, Focus as _, MeasureCx, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::runtime::focus::{FocusTarget, KeyUse, request};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 
 const CELL: PartKey = PartKey::new("cell");
 
 /// Cells 0 and 2 always, cell 1 once `late` is set; a focused row asks for cell 1 from `update` in the pass it shows.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Row {
     #[common]
     common: Common,

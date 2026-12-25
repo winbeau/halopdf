@@ -10,7 +10,7 @@ use serde_json::Value;
 pub const MAX_KEY: usize = 256;
 
 /// A command id with the parameters a binding runs it with.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, craft_ui_macros::PlainData)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halopdf_ui_macros::PlainData)]
 #[serde(rename_all = "camelCase")]
 pub struct CommandRef {
     /// The command's id.

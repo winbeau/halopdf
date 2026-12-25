@@ -2,8 +2,8 @@
 
 use crate::contract::{EditResponse, Outcome};
 use crate::runtime::env::{Label, UnitKind};
-use craft_behavior::Value;
 use egui::Response;
+use halopdf_behavior::Value;
 use std::ops::{Deref, RangeInclusive};
 
 /// What a presets row picks: a number the field takes, or a choice that is not a number (Auto, Metrics) and

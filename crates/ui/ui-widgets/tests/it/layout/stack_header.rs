@@ -1,10 +1,10 @@
 //! A stack's header and footer are its first and last rows: the stack's gap separates them from the body.
 
-use craft_ui::contract::{Gap, Show as _, ShowContainer as _};
-use craft_ui::display::Text;
-use craft_ui::layout_components::Stack;
-use craft_ui::testing::{Fixture, trial};
 use egui::Rect;
+use halopdf_ui::contract::{Gap, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// Half a pixel at the scales the box runs.
 const ROUNDING: f32 = 0.5;

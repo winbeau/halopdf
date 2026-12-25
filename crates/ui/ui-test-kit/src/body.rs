@@ -2,13 +2,13 @@
 //! the size given.
 
 use crate::contract::PlainStyle;
-use craft_ui::contract::{BodyCx, Common, Component, Container, ContainerProps, Cx, Role};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::allocate;
 use egui::{Response, Ui, Vec2};
+use halopdf_ui::contract::{BodyCx, Common, Component, Container, ContainerProps, Cx, Role};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::allocate;
 
 /// A container whose header and footer are blocks of a fixed size around its body.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 pub struct Slab {
     #[common]

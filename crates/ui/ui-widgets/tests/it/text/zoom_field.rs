@@ -1,21 +1,21 @@
 //! The zoom field's own text format and its refusal signal, the presses that keep its typed zoom unapplied, and the
 //! edit commands it keeps from the app with only a caret.
 
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, PartKey, Sense};
-use craft_host::{AppInfo, Host};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, PartsCx, Props as _, Role, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Row;
-use craft_ui::runtime::commands::{CommandRef, CommandState, EditCommands, FireSource, fire};
-use craft_ui::runtime::env::Env;
-use craft_ui::runtime::frame;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, pointer, trial};
-use craft_ui::text::{InvalidZoom, ZoomField};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Event, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, PartKey, Sense};
+use halopdf_host::{AppInfo, Host};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, PartsCx, Props as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::runtime::commands::{CommandRef, CommandState, EditCommands, FireSource, fire};
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::frame;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, pointer, trial};
+use halopdf_ui::text::{InvalidZoom, ZoomField};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -30,7 +30,7 @@ const ZOOM: &str = "Zoom";
 const PAD: PartKey = PartKey::new("pad");
 
 /// A component with one inert part that declares `holds_drafts`, as the pasteboard and the title bar do.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Pad {
     #[common]
     common: Common,
@@ -128,9 +128,9 @@ impl Kept {
 
 /// A host whose locale writes the decimal separator as a comma.
 fn decimal_comma() -> Arc<Host> {
-    let (i18n, problems) = craft_i18n::I18n::from_owned([("de".to_owned(), String::new(), "@id\ttrial.save\tSpeichern\n".to_owned())], &["de"]);
+    let (i18n, problems) = halopdf_i18n::I18n::from_owned([("de".to_owned(), String::new(), "@id\ttrial.save\tSpeichern\n".to_owned())], &["de"]);
     assert!(problems.is_empty(), "{problems:?}");
-    i18n.set_format(craft_i18n::Format::from_tag("de"));
+    i18n.set_format(halopdf_i18n::Format::from_tag("de"));
     Arc::new(Host::builder(AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(Arc::new(i18n)).build())
 }
 

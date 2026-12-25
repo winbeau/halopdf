@@ -4,8 +4,8 @@ use super::BodyHooks;
 use super::placement::opener_of;
 use crate::contract::{BindMut, Container, ContainerProps, Cx, Internal, Mount};
 use crate::runtime::memory::{MemoryStage, SaveKey, open_slot as session_open_slot, sub};
-use craft_behavior::{EditEvent, Mixed};
 use egui::{Context, Id};
+use halopdf_behavior::{EditEvent, Mixed};
 use serde::{Deserialize, Serialize};
 
 /// The open state a container with no `Container::open` binding keeps: for the session, or saved under `save`.

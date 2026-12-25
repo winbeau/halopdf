@@ -1,20 +1,20 @@
 //! A container in an OS window: its placement reports follow the window's facts, and a modal's strips over the title
 //! bar stand for the platform's hit test.
 
-use craft_host::target::{Caps, ShellInfo};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::dialog::Dialog;
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::windows::{WindowHit, WindowHost};
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::shell::{Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
-use craft_ui::testing::layout::Block;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::trial;
-use craft_ui::testing::windows::NoWindows;
-use craft_ui_test_kit::windows::Windows;
-use craft_window::policy::{Decision, Desktop, DesktopKind};
 use egui::{Align2, Pos2, Rect, Vec2, ViewportCommand, ViewportId, vec2};
+use halopdf_host::target::{Caps, ShellInfo};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::windows::{WindowHit, WindowHost};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::shell::{Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
+use halopdf_ui::testing::layout::Block;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::trial;
+use halopdf_ui::testing::windows::NoWindows;
+use halopdf_ui_test_kit::windows::Windows;
+use halopdf_window::policy::{Decision, Desktop, DesktopKind};
 use std::cell::Cell;
 use std::sync::Arc;
 
@@ -25,7 +25,7 @@ use std::sync::Arc;
 fn a_modals_strip_stands_for_the_hit_sink() {
     let shell = ShellInfo::default();
     let shell = shell.clone().caps(shell.caps.union(Caps::OS_RESIZES_UNDECORATED));
-    let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+    let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
     let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
     let desktop = Desktop { kind: DesktopKind::Other, ssd: None, gtk_theme: None, icon_theme: None };
     let windows = Windows::with(InstallSpec::new(shell, Arc::new(NoWindows)).frame(Decision { frame, overridden: None, desktop }));

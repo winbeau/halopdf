@@ -3,7 +3,7 @@
 use crate::buttons::ToggleButton;
 use crate::contract::Bind;
 use crate::runtime::env::Label;
-use craft_behavior::IconId;
+use halopdf_behavior::IconId;
 
 /// What the link keeps.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

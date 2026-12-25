@@ -14,11 +14,11 @@ use crate::runtime::focus::{EditSet, KeepKeys, KeyUse};
 use crate::runtime::keys;
 use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::motion::Animate as _;
-use craft_behavior::{
+use egui::{Rect, Ui};
+use halopdf_behavior::{
     CancelReason, Caret, Codec, EditCommand, EditRun, Ended, EscapeRule, Escaped, Gesture, NotAValue, PartKey, PartRef, Typed, TypingRun,
 };
-use craft_keymap::Mods;
-use egui::{Rect, Ui};
+use halopdf_keymap::Mods;
 use std::any::Any;
 use std::sync::Arc;
 
@@ -413,7 +413,7 @@ fn prepare(core: &mut CxCore<'_>, ui: &mut Ui, decl: &TextPart, state: &mut Text
     // A component that senses a drag on its root scrubs its value by it: the field takes the pointer only once it is
     // in edit, a press that begins in edit stays the text's (a drag selects), and a click that enters it selects as
     // focus does (`decl.caret`).
-    let scrubs = core.root_sense.contains(craft_behavior::Sense::DRAG);
+    let scrubs = core.root_sense.contains(halopdf_behavior::Sense::DRAG);
     let mut in_edit_before = false;
     if scrubs {
         let before = core.memory.shown::<InEditBeforePress>(sub(id, "in_edit_before_press"));
@@ -584,7 +584,7 @@ pub(crate) fn run<C: Component>(
     cx.core.submitted |= resolved.submitted;
     // A read-only multi-line part makes no line break, so its Enter goes on to the default button.
     if keys.submits && !(read_only && part.options.multiline()) {
-        cx.core.intents.take(craft_behavior::Intent::Submit);
+        cx.core.intents.take(halopdf_behavior::Intent::Submit);
     }
     cx.core.escaped |= resolved.escaped;
 }

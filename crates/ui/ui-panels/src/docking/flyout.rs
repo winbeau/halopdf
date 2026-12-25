@@ -5,9 +5,9 @@ use crate::contract::{
     BodyCx, Common, Component, Container, ContainerProps, Cx, Mount, NoValue, Outcome, Overlay, OverlayUi, Pad, PopupHandle, Role, SizeLimits, Sizing,
 };
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::overlay::Side;
-use craft_behavior::{Metrics, Sense};
 use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::overlay::Side;
+use halopdf_behavior::{Metrics, Sense};
 
 /// Where a group view puts the group it is given: measured at a width, or shown in a rect.
 #[derive(Clone, Copy, Debug, PartialEq)]

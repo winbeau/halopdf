@@ -10,11 +10,11 @@ use crate::primitives::{PaintShape, StrokeWidth};
 use crate::runtime::env::UnitKind;
 use crate::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, SurfaceLook};
-use craft_behavior::geometry::crop::snap_angle;
-use craft_behavior::nav::{LARGE_STEPS, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
-use craft_behavior::{HitShape, Metrics, MoveMods, NavMove, PartKey, PressPhase, Sense, Wheel, decimals_for_step, wheel_step, wrap_value};
-use craft_theme::{Stateful, States};
 use egui::{CornerRadius, Pos2, Rect, Vec2};
+use halopdf_behavior::geometry::crop::snap_angle;
+use halopdf_behavior::nav::{LARGE_STEPS, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
+use halopdf_behavior::{HitShape, Metrics, MoveMods, NavMove, PartKey, PressPhase, Sense, Wheel, decimals_for_step, wheel_step, wrap_value};
+use halopdf_theme::{Stateful, States};
 use std::ops::RangeInclusive;
 
 #[cfg(feature = "suite")]
@@ -291,7 +291,7 @@ impl Component for AngleDial<'_> {
 
     /// A host that keeps the value in `f32` writes the proposal back rounded to it: that is the gesture's own value.
     fn same_value(&self, proposed: &f64, host: &f64) -> bool {
-        craft_behavior::same_in_f32(*proposed, *host)
+        halopdf_behavior::same_in_f32(*proposed, *host)
     }
 
     fn update(&mut self, cx: &mut Cx<'_, Self>) {

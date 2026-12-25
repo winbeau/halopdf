@@ -10,10 +10,10 @@ use crate::runtime::egui::fixture::{self, AccessActionKind};
 use crate::runtime::egui::injected;
 use crate::runtime::egui::sizing::HELD_UPDATE_RERUN;
 use crate::runtime::env::{Direction, Overrides, RootEnv, Scale, with_env};
-use craft_behavior::{MotionMode, PartRef};
-use craft_host::target::Os;
-use craft_theme::{Contrast, Mode, Size, TextSize};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{MotionMode, PartRef};
+use halopdf_host::target::Os;
+use halopdf_theme::{Contrast, Mode, Size, TextSize};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -286,7 +286,7 @@ impl Fixture {
 
     /// Sets the user's binding overrides for every following pass, as an app's `FrameInput.commands` does: the keymap is
     /// rebuilt when the `Arc` is another one.
-    pub fn overrides(&mut self, overrides: std::sync::Arc<craft_keymap::Overrides>) -> &mut Self {
+    pub fn overrides(&mut self, overrides: std::sync::Arc<halopdf_keymap::Overrides>) -> &mut Self {
         self.commands = self.commands.clone().overrides(overrides);
         self.frames.commands(self.commands.clone());
         self
@@ -318,7 +318,7 @@ impl Fixture {
     }
 
     /// The theme: one of the built-ins (`craft.adwaita`) or one a test registered.
-    pub fn theme_id(&mut self, theme: craft_theme::ThemeId) -> &mut Self {
+    pub fn theme_id(&mut self, theme: halopdf_theme::ThemeId) -> &mut Self {
         self.set_root(|root| root.set_theme(theme))
     }
 
@@ -338,7 +338,7 @@ impl Fixture {
     }
 
     /// The component set.
-    pub fn set(&mut self, set: craft_theme::ComponentSet) -> &mut Self {
+    pub fn set(&mut self, set: halopdf_theme::ComponentSet) -> &mut Self {
         self.root_value(set)
     }
 
@@ -355,7 +355,7 @@ impl Fixture {
     }
 
     /// The host every following frame is given: its language, catalogs and services.
-    pub fn host(&mut self, host: std::sync::Arc<craft_host::Host>) -> &mut Self {
+    pub fn host(&mut self, host: std::sync::Arc<halopdf_host::Host>) -> &mut Self {
         self.frames.host(host);
         self
     }
@@ -369,7 +369,7 @@ impl Fixture {
 
     /// Who draws the root window's frame. A native shell puts its menu bar in the window when the app draws the frame
     /// (`WindowChrome::Integrated`), as the app's shell does.
-    pub fn chrome(&mut self, chrome: craft_host::target::WindowChrome) -> &mut Self {
+    pub fn chrome(&mut self, chrome: halopdf_host::target::WindowChrome) -> &mut Self {
         crate::runtime::windows::set_chrome(&self.frames.ctx, chrome);
         self
     }
@@ -402,13 +402,13 @@ impl Fixture {
 
     /// The first part of the shown component that senses a drag.
     pub fn drag_part(&self) -> Option<PartRef> {
-        crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::DRAG).into_iter().next()
+        crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, halopdf_behavior::Sense::DRAG).into_iter().next()
     }
 
     /// The first part of the shown component that senses a click: what a click activates when the component has
     /// parts of its own.
     pub fn click_part(&self) -> Option<PartRef> {
-        crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::CLICK).into_iter().next()
+        crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, halopdf_behavior::Sense::CLICK).into_iter().next()
     }
 
     /// The styles the pipeline resolved for the component type `type_name` in this fixture.
@@ -770,7 +770,7 @@ impl Fixture {
     }
 
     /// The key role of the stop that holds focus: which key rows it takes (type-ahead, rename, reorder).
-    pub fn focused_role(&self) -> Option<craft_behavior::KeyRole> {
+    pub fn focused_role(&self) -> Option<halopdf_behavior::KeyRole> {
         crate::runtime::focus::focused_rec(&self.frames.ctx).map(|rec| rec.stop.role)
     }
 

@@ -1,14 +1,14 @@
 //! The Navigator's preview keys: Home centres the document. A zoom typed in the Navigator lands exactly on the canvas.
 
-use craft_behavior::CanvasView;
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::{Point, Size};
-use craft_ui::canvas::navigator_panel::NavigatorPanel;
-use craft_ui::canvas::{AppPaint, Canvas, CanvasSpace, NavigationOptions, Navigator, NavigatorPreview};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::runtime::env::Env;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Key, Modifiers, Rect, pos2, vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_ui::canvas::navigator_panel::NavigatorPanel;
+use halopdf_ui::canvas::{AppPaint, Canvas, CanvasSpace, NavigationOptions, Navigator, NavigatorPreview};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

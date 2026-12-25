@@ -3,25 +3,25 @@
 //! word processor's Alt+F7 (next misspelling) against the framework's `window.move` default, pressed inside a
 //! floating window.
 
-use craft_behavior::Input;
-use craft_behavior::{GesturePhase, Sense};
-use craft_ui::contract::overlay::{PlacementChange, PlacementKind};
-use craft_ui::contract::{
+use egui::{Event, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::Input;
+use halopdf_behavior::{GesturePhase, Sense};
+use halopdf_ui::contract::overlay::{PlacementChange, PlacementKind};
+use halopdf_ui::contract::{
     BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, HeaderRegion, Mount, Overlay, Props as _, Role, Show as _,
     ShowContainer as _, Sizing,
 };
-use craft_ui::runtime::commands::{
+use halopdf_ui::runtime::commands::{
     AppCatalog, Binding, CommandDef, CommandInput, CommandSet, CommandState, Commands as _, Scope, TypingRule, WindowCommand,
 };
-use craft_ui::runtime::focus::{FocusTarget, KeyUse, request};
-use craft_ui::runtime::frame::take_output;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::focus::{Stop, named_id, register_stop, widget};
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::layout::allocate;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
-use egui::{Event, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::runtime::focus::{FocusTarget, KeyUse, request};
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::focus::{Stop, named_id, register_stop, widget};
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::layout::allocate;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use std::cell::RefCell;
 
 /// The app's command on Alt+F7.
@@ -31,7 +31,7 @@ const BODY: Vec2 = Vec2::new(120.0, 60.0);
 const START: Rect = Rect { min: Pos2::new(60.0, 70.0), max: Pos2::new(280.0, 210.0) };
 
 /// A floating window that can say its Move command is disabled, and logs the placement changes it is given.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Floating<'a> {
     #[common]

@@ -3,9 +3,9 @@
 use super::Fixture;
 use crate::contract::{CollectionEvent, Inner, Outcome, TooltipSpec};
 use crate::runtime::commands::{CommandRef, CommandStates};
-use craft_behavior::{EditEvent, EditEvents, Mixed, PartKey, PartRef, Value};
-use craft_tracked::{Revision, Tracked};
 use egui::{Id, Response, Ui, Vec2};
+use halopdf_behavior::{EditEvent, EditEvents, Mixed, PartKey, PartRef, Value};
+use halopdf_tracked::{Revision, Tracked};
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::ops::{Range, RangeInclusive};
@@ -790,7 +790,7 @@ where
     C: crate::contract::Component + crate::contract::Props + crate::contract::Show,
 {
     let at = crate::runtime::access::SetPosition::new(0).of(1);
-    let height = crate::contract::measure_item(ui, &mut row, at, craft_behavior::Proposal::Width(span.span())).y;
+    let height = crate::contract::measure_item(ui, &mut row, at, halopdf_behavior::Proposal::Width(span.span())).y;
     let top = ui.cursor().min.y;
     let rect = egui::Rect::from_x_y_ranges(span, top..=top + height);
     let shown = crate::contract::show_item(ui, rect, row, at);

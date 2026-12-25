@@ -21,11 +21,11 @@ use crate::primitives::{ContentPainterCx, IconSpec, PaintShape, StrokeWidth, Tex
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::{Label, Units};
 use crate::style::{ComponentStyle, Corners, DataColor, Flags, IconLook, StyleColor, StyleCx, SurfaceKind, SurfaceLook, TextLook, UiTokens};
-use craft_behavior::{AccessAction, AccessData, Flow, IconId, Insets, Metrics, Mixed, NavShape, PartKey, PressPhase, Proposal, Roving, Sense};
-use craft_keymap::Mods;
-use craft_theme::variant::{Emphasis, Tone};
-use craft_theme::{Rgba, Srgba, Stateful, States, TypeRole, Variant, over};
 use egui::{Color32, CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::{AccessAction, AccessData, Flow, IconId, Insets, Metrics, Mixed, NavShape, PartKey, PressPhase, Proposal, Roving, Sense};
+use halopdf_keymap::Mods;
+use halopdf_theme::variant::{Emphasis, Tone};
+use halopdf_theme::{Rgba, Srgba, Stateful, States, TypeRole, Variant, over};
 
 /// Stars a rating has.
 const STARS: u8 = 5;

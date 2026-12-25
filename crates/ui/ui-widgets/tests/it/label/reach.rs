@@ -4,15 +4,15 @@
 
 use super::group::Group;
 use super::kit::{Dial, Seen};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, ContainerProps, Entry, LabelScheme, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
-use craft_ui::form::{Field, FieldGroup};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::pickers::UnitSelect;
-use craft_ui::runtime::env::UnitKind;
-use craft_ui::testing::{Fixture, Frames, last_pass_measuring_runs, trial};
-use craft_ui::text::{NumberField, NumberPick, link_toggle};
 use egui::{Rect, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, ContainerProps, Entry, LabelScheme, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::pickers::UnitSelect;
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::testing::{Fixture, Frames, last_pass_measuring_runs, trial};
+use halopdf_ui::text::{NumberField, NumberPick, link_toggle};
 use std::cell::RefCell;
 
 /// How far two edges may differ and still line up, in points.

@@ -6,13 +6,13 @@
 
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use craft_behavior::kurbo::{Point, Rect};
-use craft_ui::canvas::{PixelRect, RasterSource};
-use craft_ui::contract::Show as _;
-use craft_ui::primitives::Serials;
-use craft_ui::testing::canvas_story::StoryDocument;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::{Color32, ColorImage, Ui};
+use halopdf_behavior::kurbo::{Point, Rect};
+use halopdf_ui::canvas::{PixelRect, RasterSource};
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::primitives::Serials;
+use halopdf_ui::testing::canvas_story::StoryDocument;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::{PreviewMap, PreviewTextures, TransformPreview};
 use crate::ui::mock_image::{MockImage, StoryView, story_canvas};

@@ -2,8 +2,8 @@
 
 use std::ops::Range;
 
-use craft_text::find::FindMatches;
-use craft_ui::testing::trial;
+use halopdf_text::find::FindMatches;
+use halopdf_ui::testing::trial;
 
 /// Ranges from `(start, end)` pairs.
 fn ranges(pairs: &[(usize, usize)]) -> Vec<Range<usize>> {

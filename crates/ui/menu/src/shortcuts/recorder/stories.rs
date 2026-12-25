@@ -1,8 +1,8 @@
 //! Stories of the chord recorder.
 
 use super::{ChordRecorder, Recorder};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 #[story(Recorder, covers = [Default], drive = Drive::Never)]
 fn chord_recorder(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

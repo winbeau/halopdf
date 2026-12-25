@@ -1,5 +1,5 @@
-//! Macros of craft-ui: `#[derive(Component, Pattern, Props, ComponentStyle, TokenGroup, CommandSet, EnvValue, PlainData, MemoProps)]`,
-//! `words!`, `#[story]`, `#[craft_ui::testing::trial]` and `register_contract!`.
+//! Macros of halopdf-ui: `#[derive(Component, Pattern, Props, ComponentStyle, TokenGroup, CommandSet, EnvValue, PlainData, MemoProps)]`,
+//! `words!`, `#[story]`, `#[halopdf_ui::testing::trial]` and `register_contract!`.
 #![warn(missing_docs)]
 
 mod command_set;
@@ -85,7 +85,7 @@ pub fn derive_props(input: TokenStream) -> TokenStream {
     expanded(props::derive(input.into()))
 }
 
-/// Writes craft-tracked's `PlainData` marker and requires it of every field, so a field whose type can change behind
+/// Writes halopdf-tracked's `PlainData` marker and requires it of every field, so a field whose type can change behind
 /// a shared reference (interior mutability, raw pointers, `dyn` objects, closures) does not compile; the error names
 /// the field. Works on structs, tuple structs and enums. A field of a foreign plain type without an implementation
 /// carries `#[plain_data(assume = "why the type is plain")]`, which skips the check for that field; the reason is

@@ -1,12 +1,12 @@
 //! The page thumbnails: the New Slide row is a row of the grid and asks for a new page; the current page follows a
 //! move; an Organize check toggles its page.
 
-use craft_behavior::{Selection, SelectionChange};
-use craft_pages::ui::fixtures::{DemoPages, PAPER};
-use craft_pages::ui::{PageThumbnails, ThumbnailArrangement, ThumbnailEvent, moved_page};
-use craft_ui::contract::{ReorderMove, Role, Show as _};
-use craft_ui::testing::{Fixture, trial};
 use egui::vec2;
+use halopdf_behavior::{Selection, SelectionChange};
+use halopdf_pages::ui::fixtures::{DemoPages, PAPER};
+use halopdf_pages::ui::{PageThumbnails, ThumbnailArrangement, ThumbnailEvent, moved_page};
+use halopdf_ui::contract::{ReorderMove, Role, Show as _};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -15,23 +15,23 @@ struct RecordedPages {
     sides: Rc<RefCell<Vec<u32>>>,
 }
 
-impl craft_ui::primitives::textures::ThumbSource<usize> for RecordedPages {
-    fn revision(&self, key: &usize, request: &craft_ui::primitives::textures::ThumbRequest) -> craft_ui::primitives::textures::Revision {
+impl halopdf_ui::primitives::textures::ThumbSource<usize> for RecordedPages {
+    fn revision(&self, key: &usize, request: &halopdf_ui::primitives::textures::ThumbRequest) -> halopdf_ui::primitives::textures::Revision {
         self.pages.revision(key, request)
     }
 
-    fn render(&self, key: &usize, request: &craft_ui::primitives::textures::ThumbRequest) -> craft_ui::primitives::textures::ThumbRender {
+    fn render(&self, key: &usize, request: &halopdf_ui::primitives::textures::ThumbRequest) -> halopdf_ui::primitives::textures::ThumbRender {
         self.sides.borrow_mut().push(request.side);
         self.pages.render(key, request)
     }
 }
 
-impl craft_pages::ui::PageSource for RecordedPages {
+impl halopdf_pages::ui::PageSource for RecordedPages {
     fn page_count(&self) -> usize {
         self.pages.page_count()
     }
 
-    fn page_size(&self, page: usize) -> craft_behavior::kurbo::Size {
+    fn page_size(&self, page: usize) -> halopdf_behavior::kurbo::Size {
         self.pages.page_size(page)
     }
 }
@@ -49,7 +49,7 @@ fn zoomed_grid_requests_a_picture_at_the_drawn_size() {
     fixture.ctx().set_pixels_per_point(16.0);
     fixture.settle();
     let side = sides.borrow().iter().copied().max().expect("render requested") as f32;
-    assert!(side > craft_ui::primitives::textures::ThumbnailOptions::new().max_side as f32, "the zoomed page requested only {side} pixels");
+    assert!(side > halopdf_ui::primitives::textures::ThumbnailOptions::new().max_side as f32, "the zoomed page requested only {side} pixels");
 }
 
 /// A wide side panel keeps its page strip in one vertical column.
@@ -69,20 +69,20 @@ fn a_wide_thumbnail_strip_keeps_pages_in_one_column() {
 #[trial]
 fn organize_keeps_room_above_and_below_landscape_pages() {
     struct Landscape(DemoPages);
-    impl craft_ui::primitives::textures::ThumbSource<usize> for Landscape {
-        fn revision(&self, key: &usize, request: &craft_ui::primitives::textures::ThumbRequest) -> craft_ui::primitives::textures::Revision {
+    impl halopdf_ui::primitives::textures::ThumbSource<usize> for Landscape {
+        fn revision(&self, key: &usize, request: &halopdf_ui::primitives::textures::ThumbRequest) -> halopdf_ui::primitives::textures::Revision {
             self.0.revision(key, request)
         }
-        fn render(&self, key: &usize, request: &craft_ui::primitives::textures::ThumbRequest) -> craft_ui::primitives::textures::ThumbRender {
+        fn render(&self, key: &usize, request: &halopdf_ui::primitives::textures::ThumbRequest) -> halopdf_ui::primitives::textures::ThumbRender {
             self.0.render(key, request)
         }
     }
-    impl craft_pages::ui::PageSource for Landscape {
+    impl halopdf_pages::ui::PageSource for Landscape {
         fn page_count(&self) -> usize {
             1
         }
-        fn page_size(&self, _: usize) -> craft_behavior::kurbo::Size {
-            craft_behavior::kurbo::Size::new(792.0, 612.0)
+        fn page_size(&self, _: usize) -> halopdf_behavior::kurbo::Size {
+            halopdf_behavior::kurbo::Size::new(792.0, 612.0)
         }
     }
     let pages = Landscape(DemoPages::new(1));
@@ -171,8 +171,8 @@ fn delete_over_unfocused_thumbnails_acts_on_the_pick() {
     let mut picked = Selection::default();
     let mut text = String::from("draft");
     let mut fixture = Fixture::new(move |ui| {
-        craft_ui::buttons::Button::new("Other").show(ui);
-        craft_ui::text::TextField::new("Draft", craft_ui::contract::Bind::bound(&mut text)).show(ui);
+        halopdf_ui::buttons::Button::new("Other").show(ui);
+        halopdf_ui::text::TextField::new("Draft", halopdf_ui::contract::Bind::bound(&mut text)).show(ui);
         let out = PageThumbnails::new("Pages", &pages, &mut picked, 0, PAPER).show(ui);
         seen.borrow_mut().extend(out.events);
     });
@@ -180,14 +180,14 @@ fn delete_over_unfocused_thumbnails_acts_on_the_pick() {
     fixture.click_at(tile(&fixture, 2)).settle();
     let other = fixture.by_label("Other").expect("other control");
     for _ in 0..3 {
-        if craft_ui::testing::access::focused_key(fixture.tree()) == other.node {
+        if halopdf_ui::testing::access::focused_key(fixture.tree()) == other.node {
             break;
         }
         fixture.key(egui::Key::Tab, egui::Modifiers::NONE).settle();
     }
-    assert_eq!(craft_ui::testing::access::focused_key(fixture.tree()), other.node, "the other control owns focus");
+    assert_eq!(halopdf_ui::testing::access::focused_key(fixture.tree()), other.node, "the other control owns focus");
     let at = tile(&fixture, 2);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(at)]).key(egui::Key::Delete, egui::Modifiers::NONE).settle();
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(at)]).key(egui::Key::Delete, egui::Modifiers::NONE).settle();
     assert!(
         events.borrow().iter().any(|event| matches!(event, ThumbnailEvent::Delete(pages) if pages.as_slice() == [1])),
         "Delete reaches the picked page"
@@ -195,7 +195,7 @@ fn delete_over_unfocused_thumbnails_acts_on_the_pick() {
     let deletes = events.borrow().iter().filter(|event| matches!(event, ThumbnailEvent::Delete(_))).count();
     let field = fixture.by_label("Draft").expect("text field");
     fixture.click(&field).settle();
-    fixture.frame(vec![craft_ui::testing::pointer::moved(at)]).key(egui::Key::Backspace, egui::Modifiers::NONE).settle();
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(at)]).key(egui::Key::Backspace, egui::Modifiers::NONE).settle();
     assert_eq!(
         events.borrow().iter().filter(|event| matches!(event, ThumbnailEvent::Delete(_))).count(),
         deletes,
@@ -210,21 +210,21 @@ fn delete_over_unfocused_thumbnails_uses_the_current_page_when_unpicked() {
     let pages = DemoPages::new(4);
     let mut picked = Selection::default();
     let mut fixture = Fixture::new(move |ui| {
-        craft_ui::buttons::Button::new("Other").show(ui);
+        halopdf_ui::buttons::Button::new("Other").show(ui);
         let out = PageThumbnails::new("Pages", &pages, &mut picked, 1, PAPER).show(ui);
         seen.borrow_mut().extend(out.events);
     });
     fixture.room(vec2(600.0, 600.0)).settle();
     let other = fixture.by_label("Other").expect("other control");
     for _ in 0..3 {
-        if craft_ui::testing::access::focused_key(fixture.tree()) == other.node {
+        if halopdf_ui::testing::access::focused_key(fixture.tree()) == other.node {
             break;
         }
         fixture.key(egui::Key::Tab, egui::Modifiers::NONE).settle();
     }
-    assert_eq!(craft_ui::testing::access::focused_key(fixture.tree()), other.node);
+    assert_eq!(halopdf_ui::testing::access::focused_key(fixture.tree()), other.node);
     let at = tile(&fixture, 2);
-    fixture.frame(vec![craft_ui::testing::pointer::moved(at)]).key(egui::Key::Delete, egui::Modifiers::NONE).settle();
+    fixture.frame(vec![halopdf_ui::testing::pointer::moved(at)]).key(egui::Key::Delete, egui::Modifiers::NONE).settle();
     assert!(
         events.borrow().iter().any(|event| matches!(event, ThumbnailEvent::Delete(pages) if pages.as_slice() == [1])),
         "Delete reaches the current page"
@@ -248,7 +248,7 @@ fn strip_drag_inserts_after_the_lower_half_of_a_page() {
     let to = egui::pos2(rect.left() + rect.width() * 0.25, rect.top() + rect.height() * 0.75);
     fixture.drag_at(from, to - from).settle();
     let events = events.borrow();
-    assert!(events.iter().any(|event| matches!(event, ThumbnailEvent::Reorder(craft_behavior::EditEvent::Set { after, .. } | craft_behavior::EditEvent::Commit { after, .. }) if after.to == 2)), "{events:?}");
+    assert!(events.iter().any(|event| matches!(event, ThumbnailEvent::Reorder(halopdf_behavior::EditEvent::Set { after, .. } | halopdf_behavior::EditEvent::Commit { after, .. }) if after.to == 2)), "{events:?}");
 }
 
 /// A drag the host ends with `cancel_press` (its pages changed under it) lands nothing on its release, and the next
@@ -372,7 +372,7 @@ fn the_grid_reports_its_latched_auto_scroll() {
     let mut fixture = Fixture::new(move |ui| {
         let out = PageThumbnails::new("Pages", &pages, &mut picked, 0, PAPER)
             .arrangement(ThumbnailArrangement::Organize)
-            .middle_button(craft_behavior::MiddleButton::AutoScroll)
+            .middle_button(halopdf_behavior::MiddleButton::AutoScroll)
             .show(ui);
         seen.set(out.auto_scrolling);
     });

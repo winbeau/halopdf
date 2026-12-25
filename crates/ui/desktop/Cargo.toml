@@ -1,6 +1,6 @@
 [package]
 autotests = false
-name = "craft-platform"
+name = "halopdf-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,7 +19,7 @@ appearance = ["dep:zbus", "dep:futures-lite", "dep:async-channel", "dep:async-io
 browser = ["dep:wasm-bindgen", "dep:js-sys", "dep:web-sys", "dep:rfd", "dep:wasm-bindgen-futures"]
 # `SystemReader::report_contrast` and `report_reduced_motion`: preferences a test sets in place of an OS source.
 testing = ["appearance"]
-# Screen capture for the screen colour picker (`craft_platform::screen`).
+# Screen capture for the screen colour picker (`halopdf_desktop::screen`).
 screen = ["dep:zbus", "zbus?/blocking-api", "dep:futures-lite", "dep:async-io", "dep:x11rb", "dep:core-graphics2", "dep:xcap"]
 # `clipboard`: the clipboard handle with size limits, the synthetic-input fence, the paste probe, `EventClipboard` and `MemoryClipboard`; no system crates.
 clipboard = []
@@ -27,12 +27,12 @@ clipboard = []
 clipboard-system = ["clipboard", "dep:arboard", "dep:clipboard-win", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:wl-clipboard-rs", "dep:x11rb"]
 
 [dependencies]
-craft-theme = { workspace = true }
+halopdf-theme = { workspace = true }
 log = "0.4"
 web-time = "1.1"
-craft-atomic = { workspace = true }
-craft-docpath = { workspace = true }
-craft-host = { workspace = true }
+halopdf-atomic = { workspace = true }
+halopdf-docpath = { workspace = true }
+halopdf-host = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

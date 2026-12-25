@@ -1,4 +1,4 @@
-# craft-review
+# halopdf-review
 
 The core is egui-free:
 
@@ -8,6 +8,6 @@ The core is egui-free:
   editing gesture reports.
 - `signature`: saved signatures and initials (drawn, typed, image) and the signature pad's draft.
 
-With the `ui` feature, `craft_review::ui` has the `CommentsPanel`, the `CommentComposer` and the `NotePopup`, the
+With the `ui` feature, `halopdf_review::ui` has the `CommentsPanel`, the `CommentComposer` and the `NotePopup`, the
 `AnnotateTool` (a canvas tool) with its `AnnotationOverlay`, and the `SignaturePadDialog`. Live sessions, votes, chat,
 version history and tracked changes of the original crate are gone; HaloPDF never showed them.

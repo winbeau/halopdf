@@ -7,9 +7,9 @@ use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, PartsCx
 use crate::primitives::{Span, TextRun, Wrap};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx, TextLook, TypeRole};
-use craft_behavior::{Insets, Metrics, PartKey, Sense};
-use craft_theme::{Stateful, States};
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::{Insets, Metrics, PartKey, Sense};
+use halopdf_theme::{Stateful, States};
 
 /// The selection part that shows the text.
 const TEXT: PartKey = PartKey::new("text");

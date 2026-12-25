@@ -8,7 +8,7 @@
 //!
 //! The editor is its own root with one editor part over the rect it is shown at (the text's screen bounds): a press
 //! inside it is the editor's, a press outside it is not. A primary press on the canvas background (one no canvas
-//! control claims, [`CanvasSpace::background`](craft_ui::canvas::CanvasSpace::background)) commits the session
+//! control claims, [`CanvasSpace::background`](halopdf_ui::canvas::CanvasSpace::background)) commits the session
 //! (Photoshop); the press still reaches the canvas's tool. A secondary press leaves the session open for the canvas
 //! menu, which acts on the live edit.
 //!
@@ -28,30 +28,30 @@ pub(crate) mod stories;
 
 use std::ops::Range;
 
-use craft_behavior::kurbo::Point;
-use craft_behavior::{
+use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{
     CancelReason, CanvasView, CursorIcon, CursorPriority, EditCommand, EditorInput, GesturePhase, Metrics, PressPhase, Sense, TextPos,
 };
-use craft_ui::canvas::{canvas_space, context_click};
-use craft_ui::contract::{
+use halopdf_ui::canvas::{canvas_space, context_click};
+use halopdf_ui::contract::{
     Animate as _, Bind, BindMut, CommandSet as _, Commands as _, Common, Component, Cx, Edit as _, EditResponse, FacesCx, Focus as _, MeasureCx,
     Outcome, PaintUi, PartsCx, Pointer as _, Props as _, Remember as _, Role,
 };
-use craft_ui::fonts::{FaceBytes, FaceState};
-use craft_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState, PaintShape, StrokeWidth};
-use craft_ui::runtime::commands::ClipItem;
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::focus::{FocusPolicy, KeyUse};
-use craft_ui::runtime::pending::Pending;
-use craft_ui::style::{ComponentStyle, StyleColor, StyleCx};
-use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_ui::fonts::{FaceBytes, FaceState};
+use halopdf_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState, PaintShape, StrokeWidth};
+use halopdf_ui::runtime::commands::ClipItem;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::{FocusPolicy, KeyUse};
+use halopdf_ui::runtime::pending::Pending;
+use halopdf_ui::style::{ComponentStyle, StyleColor, StyleCx};
 
 pub use commands::TextEditorCommand;
 pub use edits::{click_selection, paragraph_of};
 
 use crate::quotes::QuoteStyle;
-use craft_keymap::{Chord, Key, Mods};
 use edits::{Edits, Session, char_slice, fingerprint};
+use halopdf_keymap::{Chord, Key, Mods};
 
 const ESCAPE: Chord = Chord::plain(Key::Escape);
 const ENTER: Chord = Chord::plain(Key::Enter);
@@ -414,7 +414,7 @@ impl Outcome for TextEditorOutput {
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
         self.edit.story_facts()
     }
 }
@@ -443,7 +443,7 @@ impl Outcome for TextEditorOutput {
 ///   text is kept as it is. Pasted line endings become `\n`, in a one-line field a space.
 /// - A [`masked`](Self::masked) editor is a password field: the host draws its text as bullets, and Copy and Cut
 ///   put nothing on the clipboard.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 pub struct TextEditor<'a> {
     #[common]
     common: Common,
@@ -503,7 +503,7 @@ impl<'a> TextEditor<'a> {
 struct Space(Option<CanvasView>);
 
 impl Space {
-    fn of(env: &craft_ui::runtime::env::EnvView<'_>) -> Self {
+    fn of(env: &halopdf_ui::runtime::env::EnvView<'_>) -> Self {
         Space(canvas_space(env).map(|space| space.view))
     }
 
@@ -648,7 +648,7 @@ fn pasted_text(cx: &mut Cx<'_, TextEditor<'_>>, inputs: &[EditorInput]) -> Optio
 
 impl Component for TextEditor<'_> {
     const ROLE: Role = Role::MULTILINE_TEXT_INPUT;
-    const INPUT: craft_ui::contract::Input = craft_ui::contract::Input::Editor;
+    const INPUT: halopdf_ui::contract::Input = halopdf_ui::contract::Input::Editor;
     /// Escape always ends the session, so the editor keeps it from its row and from the shortcuts while focused.
     const KEYS: KeyUse = KeyUse::CODE.with_claims(&[ESCAPE]).with_holds_drafts();
     /// When the session ends, focus goes back to the stop it came from (the canvas), not to the stop before the editor.
@@ -719,7 +719,7 @@ impl Component for TextEditor<'_> {
         let copied = apply_inputs(&mut edits, inputs, mode, masked, pasted.as_deref(), fallback);
         // A press is the pass's last pointer event (H0), so the pass's editor input came before it.
         match press.phase {
-            PressPhase::Down { start, .. } if start.button == craft_behavior::PointerButton::Primary => {
+            PressPhase::Down { start, .. } if start.button == halopdf_behavior::PointerButton::Primary => {
                 edits.press(space.doc(start.origin), press.mods.shift, start.clicks, now);
             }
             PressPhase::DragStart { pos, .. } | PressPhase::Drag { pos, .. } => edits.drag(space.doc(pos)),
@@ -728,7 +728,7 @@ impl Component for TextEditor<'_> {
         }
         // A primary press elsewhere on the canvas keeps the marked text as typed, as a press on the text does. A
         // secondary press leaves the session open: the canvas menu it opens acts on the live edit.
-        if canvas_space(&cx.env).is_some_and(|space| space.background().pressed == Some(craft_behavior::PointerButton::Primary)) {
+        if canvas_space(&cx.env).is_some_and(|space| space.background().pressed == Some(halopdf_behavior::PointerButton::Primary)) {
             edits.end_composition();
             edits.session.dragging = None;
             edits.done.commit = true;
@@ -913,7 +913,7 @@ impl Component for TextEditor<'_> {
 }
 
 /// The part key of the editor part.
-const EDITOR: craft_behavior::PartKey = craft_behavior::PartKey::new("editor");
+const EDITOR: halopdf_behavior::PartKey = halopdf_behavior::PartKey::new("editor");
 
 /// A byte range of `text` as a char range.
 fn byte_range_to_chars(text: &str, bytes: Range<usize>) -> Range<usize> {

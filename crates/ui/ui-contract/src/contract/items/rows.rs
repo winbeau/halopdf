@@ -7,10 +7,10 @@ use crate::runtime::egui::memory as store;
 use crate::runtime::memory::sub;
 use crate::runtime::{focus, lazy};
 use crate::style::Flags;
-use craft_behavior::{
+use egui::{Context, Id, Vec2};
+use halopdf_behavior::{
     CellAt, CellDirection, CellSpace, Granularity, ItemLayout, MoveMods, NavMove, NavShape, PlacedSelection, RowAt, SelectionChange, SelectionModel,
 };
-use egui::{Context, Id, Vec2};
 use std::sync::Arc;
 
 /// The roving group of the children and parts of the item `item`'s row.
@@ -265,9 +265,9 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
     /// not of cells, so Left and Right only open and close.
     pub(super) fn stacked(&self, comp: &C) -> bool {
         let cells = Self::selects_cells(comp) && self.layout.as_ref().is_some_and(|layout| layout.column_count() > 0);
-        comp.items().overflow != craft_behavior::Axis::X
+        comp.items().overflow != halopdf_behavior::Axis::X
             && !cells
-            && self.layout.as_ref().is_some_and(|layout| matches!(layout.nav(), craft_behavior::NavShape::Flat | craft_behavior::NavShape::Tree))
+            && self.layout.as_ref().is_some_and(|layout| matches!(layout.nav(), halopdf_behavior::NavShape::Flat | halopdf_behavior::NavShape::Tree))
     }
 }
 

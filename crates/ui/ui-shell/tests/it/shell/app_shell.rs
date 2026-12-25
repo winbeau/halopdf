@@ -2,27 +2,27 @@
 //! slot whose content is a memoized view runs only when its props change. A full-window page hides the slots and the
 //! body, and its band keeps the window's ends and moves the window.
 
-use craft_host::target::ShellInfo;
-use craft_theme::Size;
-use craft_ui::bars::{Bar, BarKind};
-use craft_ui::buttons::Button;
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, CommandSet, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
-use craft_ui::dialog::Dialog;
-use craft_ui::display::Text;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::commands::{CommandScope, Commands as _};
-use craft_ui::runtime::env::{Env, PageBandRoom, RevealEdge, ShellEntry, WindowKey};
-use craft_ui::runtime::windows::{WindowHit, WindowHost};
-use craft_ui::shell::{AppShell, Caption, CaptionFamily, Captions, Frame, MacInset, Slot, SlotSize, Title, TitleBar};
-use craft_ui::testing::in_audit_run;
-use craft_ui::testing::pointer::{press, release};
-use craft_ui::testing::windows::NoWindows;
-use craft_ui::testing::{Fixture, Frames, MemoRun, last_pass_memo_runs, trial};
-use craft_ui_test_kit::windows::Windows;
-use craft_window::policy::{Decision, Desktop, DesktopKind};
 use egui::{Event, Key, Modifiers, Rect, Ui, Vec2, ViewportId};
+use halopdf_host::target::ShellInfo;
+use halopdf_theme::Size;
+use halopdf_ui::bars::{Bar, BarKind};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, CommandSet, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::commands::{CommandScope, Commands as _};
+use halopdf_ui::runtime::env::{Env, PageBandRoom, RevealEdge, ShellEntry, WindowKey};
+use halopdf_ui::runtime::windows::{WindowHit, WindowHost};
+use halopdf_ui::shell::{AppShell, Caption, CaptionFamily, Captions, Frame, MacInset, Slot, SlotSize, Title, TitleBar};
+use halopdf_ui::testing::in_audit_run;
+use halopdf_ui::testing::pointer::{press, release};
+use halopdf_ui::testing::windows::NoWindows;
+use halopdf_ui::testing::{Fixture, Frames, MemoRun, last_pass_memo_runs, trial};
+use halopdf_ui_test_kit::windows::Windows;
+use halopdf_window::policy::{Decision, Desktop, DesktopKind};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -245,7 +245,7 @@ fn a_content_slot_runs_its_content_once_per_settled_frame_and_grows_in_one_frame
 fn content_rails_sit_at_their_sides_and_settle_in_one_pass() {
     const RAIL: [&str; 3] = ["Move", "Brush", "Eraser"];
     for rtl in [false, true] {
-        let direction = if rtl { craft_i18n::Direction::Rtl } else { craft_i18n::Direction::Ltr };
+        let direction = if rtl { halopdf_i18n::Direction::Rtl } else { halopdf_i18n::Direction::Ltr };
         let (start, end) = (column(), column());
         let (start_runs, end_runs) = (Rc::new(Cell::new(0_u32)), Rc::new(Cell::new(0_u32)));
         let regions = Rc::new(RefCell::new(None));
@@ -590,7 +590,7 @@ fn caption_widths(windows: &Windows, runs: &mut PageRuns, names: &[&str]) -> Vec
             .show(ui, &mut *runs);
     });
     let tree = &out.trees.iter().rev().find(|(viewport, _)| *viewport == ViewportId::ROOT).expect("the root pass ran").1;
-    let buttons = tree.with_role(craft_ui::contract::Role::BUTTON);
+    let buttons = tree.with_role(halopdf_ui::contract::Role::BUTTON);
     names
         .iter()
         .map(|name| {
@@ -617,7 +617,7 @@ fn a_page_hides_the_slots_and_its_band_keeps_the_window_ends_and_moves_the_windo
     assert_eq!(band.rect.top(), 0.0, "the band lies at the window's top: {band:?}");
     assert_eq!((band.start, band.end), (inset.leading, 0.0), "under an Inset frame the start room is the lights' inset");
 
-    let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+    let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
     let windows = framed(Frame::Integrated(Captions { family: CaptionFamily::Windows, layout }));
     for _ in 0..3 {
         page_frame(&windows, &mut runs, false, vec![]);
@@ -640,7 +640,9 @@ fn a_page_hides_the_slots_and_its_band_keeps_the_window_ends_and_moves_the_windo
     let bands = regions.moves.iter().filter(|area| band.rect.contains_rect(**area)).count();
     let to = free + egui::vec2(40.0, 0.0);
     let mut sent = Vec::new();
-    for events in [vec![craft_ui::testing::pointer::moved(free)], vec![press(free)], vec![craft_ui::testing::pointer::moved(to)], vec![release(to)]] {
+    for events in
+        [vec![halopdf_ui::testing::pointer::moved(free)], vec![press(free)], vec![halopdf_ui::testing::pointer::moved(to)], vec![release(to)]]
+    {
         sent.extend(page_frame(&windows, &mut runs, false, events));
     }
     assert!(sent.contains(&egui::ViewportCommand::StartDrag), "a drag of the free band moves the window: {sent:?}");

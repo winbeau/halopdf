@@ -1,18 +1,18 @@
 //! Floating windows of a `DockArea`: a drop over a window lands on it.
 
 use super::Numbered;
-use craft_behavior::Axis;
-use craft_behavior::dock::{Action, Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace};
-use craft_ui::contract::{Bind, BodyCx, Role, Show as _, ShowContainer as _, Tracked};
-use craft_ui::display::Text;
-use craft_ui::docking::{DockConfig, DockPanels, GroupDrag, IconicSizes, request_actions};
-use craft_ui::layout_components::Stack;
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::runtime::drag::{self, DropMark};
-use craft_ui::testing::pointer::{moved, press, release, secondary};
-use craft_ui::testing::snapshot::layer_rects;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Action, Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize, Workspace};
+use halopdf_ui::contract::{Bind, BodyCx, Role, Show as _, ShowContainer as _, Tracked};
+use halopdf_ui::display::Text;
+use halopdf_ui::docking::{DockConfig, DockPanels, GroupDrag, IconicSizes, request_actions};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::runtime::drag::{self, DropMark};
+use halopdf_ui::testing::pointer::{moved, press, release, secondary};
+use halopdf_ui::testing::snapshot::layer_rects;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -402,7 +402,7 @@ fn a_floating_windows_double_arrow_collapses_its_column_to_icons_and_expands_it(
         bed.fixture
             .by_role(Role::BUTTON)
             .into_iter()
-            .find(|button| WINDOW_AT.expand(SLACK).contains_rect(button.rect) && craft_ui::testing::access::name(tree, button.node) == Some(name))
+            .find(|button| WINDOW_AT.expand(SLACK).contains_rect(button.rect) && halopdf_ui::testing::access::name(tree, button.node) == Some(name))
     };
     let in_window =
         |bed: &Bed| bed.fixture.by_role(Role::TAB_PANEL).into_iter().filter(|panel| WINDOW_AT.expand(SLACK).contains_rect(panel.rect)).count();
@@ -437,7 +437,7 @@ fn button_rect(bed: &Bed, name: &str) -> Option<Rect> {
     bed.fixture
         .by_role(Role::BUTTON)
         .into_iter()
-        .find(|button| craft_ui::testing::access::name(tree, button.node) == Some(name))
+        .find(|button| halopdf_ui::testing::access::name(tree, button.node) == Some(name))
         .map(|button| button.rect)
 }
 
@@ -648,7 +648,7 @@ fn a_context_request_on_a_windows_band_opens_its_menu_and_close_closes_it() {
         bed.fixture.settle();
         let tree = bed.fixture.tree();
         let items: Vec<_> =
-            bed.fixture.by_role(Role::MENU_ITEM).into_iter().map(|item| (craft_ui::testing::access::name(tree, item.node), item)).collect();
+            bed.fixture.by_role(Role::MENU_ITEM).into_iter().map(|item| (halopdf_ui::testing::access::name(tree, item.node), item)).collect();
         let names: Vec<_> = items.iter().map(|(name, _)| *name).collect();
         let close = items.iter().find(|(name, _)| name.is_some_and(|name| name.starts_with("Close"))).map(|(_, item)| *item);
         let close = close.unwrap_or_else(|| panic!("collapsed {collapsed}: the band's context request opens the window's menu: {names:?}"));

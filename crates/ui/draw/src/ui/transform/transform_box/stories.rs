@@ -3,14 +3,14 @@
 //! corner-only and side-only handle sets, sides grabbed along an edge band, and the rotate knob.
 
 use super::{BOX, EDGE, LINE_END, LineEnd, LineEnds, LineLook, ROTATE_HANDLE, RotateZone, TransformBox, TransformBoxOutput};
-use craft_behavior::GesturePhase;
-use craft_behavior::geometry::quad::{BoxHandles, BoxPart, BoxRules, BoxState, ScaleRule, TransformMode};
-use craft_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
-use craft_ui::canvas::Canvas;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::testing::canvas_story::{OUTLINE, StoryDocument, StoryPicture, StoryShape, paint_shapes, show_document, show_quad};
-use craft_ui::testing::{Drive, Grip, StoryData, StoryOutput, story};
 use egui::{Color32, Ui, vec2};
+use halopdf_behavior::GesturePhase;
+use halopdf_behavior::geometry::quad::{BoxHandles, BoxPart, BoxRules, BoxState, ScaleRule, TransformMode};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
+use halopdf_ui::canvas::Canvas;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::testing::canvas_story::{OUTLINE, StoryDocument, StoryPicture, StoryShape, paint_shapes, show_document, show_quad};
+use halopdf_ui::testing::{Drive, Grip, StoryData, StoryOutput, story};
 
 /// The picture before any transform, in document units.
 const PICTURE: DocRect = DocRect::new(200.0, 120.0, 440.0, 280.0);
@@ -46,12 +46,12 @@ fn shown_on_canvas(
     make: impl for<'a> Fn(Bind<'a, BoxState>) -> TransformBox<'a>,
 ) -> Option<TransformBoxOutput> {
     let (state, state_at) = data.value_at("box", BoxState::from_rect(PICTURE));
-    let room = craft_ui::testing::stage(ui);
+    let room = halopdf_ui::testing::stage(ui);
     let ppp = ui.pixels_per_point();
-    let mut view = craft_ui::testing::canvas_story::story_view(room, ppp, PICTURE.center(), 100.0);
+    let mut view = halopdf_ui::testing::canvas_story::story_view(room, ppp, PICTURE.center(), 100.0);
     if at_top {
         let top = view.to_doc(room.center_top());
-        view = craft_ui::testing::canvas_story::story_view(room, ppp, PICTURE.center() + DocVec::new(0.0, PICTURE.y0 - top.y), 100.0);
+        view = halopdf_ui::testing::canvas_story::story_view(room, ppp, PICTURE.center() + DocVec::new(0.0, PICTURE.y0 - top.y), 100.0);
     }
     let layer = layer();
     let shown = Canvas::new("Document").view(view).show_at(ui, room, |ui, body| {

@@ -6,10 +6,10 @@ use crate::canvas::testing::canvas_story::{self, StoryDocument, StoryPicture, St
 use crate::contract::{Show as _, Validity};
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::Mixed;
-use craft_behavior::geometry::{BoxPart, CropBox, CropGuide, GuideShow};
-use craft_behavior::kurbo::{BezPath, Circle, Point, Rect as DocRect};
 use egui::{Color32, Rect, Ui, Vec2};
+use halopdf_behavior::Mixed;
+use halopdf_behavior::geometry::{BoxPart, CropBox, CropGuide, GuideShow};
+use halopdf_behavior::kurbo::{BezPath, Circle, Point, Rect as DocRect};
 
 /// How far the straighten story's horizon leans, in degrees.
 const STRAIGHTEN_TILT: f64 = 6.0;

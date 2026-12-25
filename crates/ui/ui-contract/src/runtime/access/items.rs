@@ -4,8 +4,8 @@
 use super::emit::{SubDecl, report_sub};
 use super::{Name, Role, SubNode, sub_node_id};
 use crate::runtime::focus::StopKey;
-use craft_behavior::{PartKey, PartRef};
 use egui::{Context, Id, Rect};
+use halopdf_behavior::{PartKey, PartRef};
 
 /// A header cell as step 16 reports it.
 pub(crate) struct HeaderCell<'a> {

@@ -5,9 +5,9 @@ use crate::buttons::IconButton;
 use crate::contract::{PopupKind, Props as _, Show as _, ShowContainer as _};
 use crate::story_kit::sample::words;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::IconId;
-use craft_theme::variant::Tone;
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_theme::variant::Tone;
 
 #[story(FooterBar, covers = [Default])]
 fn footer_bar(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

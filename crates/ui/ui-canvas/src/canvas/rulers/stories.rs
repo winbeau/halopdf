@@ -8,9 +8,9 @@ use crate::primitives::RulerFace;
 use crate::runtime::env::{Message, UnitKind};
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 use crate::testing::{pointer, stage};
-use craft_behavior::kurbo::Point;
-use craft_behavior::{Mixed, RulerUnits};
 use egui::{Rect, Ui, Vec2};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{Mixed, RulerUnits};
 
 /// How far the corner is dragged, in drag thresholds: out of the corner and onto the document.
 const DRAG_THRESHOLDS: f32 = 12.0;

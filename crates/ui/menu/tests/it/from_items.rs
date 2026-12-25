@@ -1,8 +1,8 @@
 //! `from_items` groups flat rows by menu path in one pass; the tree is the one the row-by-row walk made: submenus where their
 //! first row is, separators tidied at every depth.
 
-use craft_menu::{CommandRef, MenuBar, Node, Row, from_items, tidy};
-use craft_ui::testing::trial;
+use halopdf_menu::{CommandRef, MenuBar, Node, Row, from_items, tidy};
+use halopdf_ui::testing::trial;
 
 /// The row-by-row walk `from_items` replaced: every submenu filters all rows of its level again.
 fn reference(tops: &[&str], rows: &[Row]) -> MenuBar {
@@ -11,7 +11,7 @@ fn reference(tops: &[&str], rows: &[Row]) -> MenuBar {
         let mut shown: Vec<&str> = Vec::new();
         for it in rows {
             if it.path.len() == depth {
-                out.push(if it.label == "---" { Node::Separator } else { Node::Item(craft_menu::Item::new(it.command.clone(), it.label.clone())) });
+                out.push(if it.label == "---" { Node::Separator } else { Node::Item(halopdf_menu::Item::new(it.command.clone(), it.label.clone())) });
             } else if let Some(name) = it.path.get(depth) {
                 let name = name.as_str();
                 if shown.contains(&name) {
@@ -28,7 +28,7 @@ fn reference(tops: &[&str], rows: &[Row]) -> MenuBar {
         .iter()
         .map(|top| {
             let rows: Vec<&Row> = rows.iter().filter(|r| r.path.first().map(String::as_str) == Some(*top)).collect();
-            craft_menu::Menu::new(*top, level(&rows, 1))
+            halopdf_menu::Menu::new(*top, level(&rows, 1))
         })
         .collect();
     MenuBar::new(menus)
@@ -93,11 +93,11 @@ fn tidy_drops_edge_and_repeated_separators_and_empty_submenus_in_place() {
     let mut nodes = vec![
         Node::Separator,
         Node::Separator,
-        Node::Item(craft_menu::Item::new("a", "A")),
+        Node::Item(halopdf_menu::Item::new("a", "A")),
         Node::submenu("Empty", vec![Node::Separator]),
         Node::Separator,
         Node::Separator,
-        Node::submenu("Kept", vec![Node::Separator, Node::Item(craft_menu::Item::new("b", "B")), Node::Separator]),
+        Node::submenu("Kept", vec![Node::Separator, Node::Item(halopdf_menu::Item::new("b", "B")), Node::Separator]),
         Node::Separator,
     ];
     tidy(&mut nodes);

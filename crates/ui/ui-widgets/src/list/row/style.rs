@@ -3,8 +3,8 @@
 use super::placement::Sizes;
 use crate::display::divider::SeparatorRule;
 use crate::style::{ComponentStyle, DataColor, Flags, IconLook, StyleColor, StyleCx, SurfaceLook, TextLook};
-use craft_behavior::Metrics;
-use craft_theme::{Contrast, Rgba, Stateful, States, contrast_ratio, identifiable_outline, over};
+use halopdf_behavior::Metrics;
+use halopdf_theme::{Contrast, Rgba, Stateful, States, contrast_ratio, identifiable_outline, over};
 
 /// Least contrast ratio of a selected fill on the panel for it to identify the row alone: standard, high.
 const OUTLINE_MIN: (f64, f64) = (3.0, 4.5);

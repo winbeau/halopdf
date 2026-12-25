@@ -1,10 +1,10 @@
 //! Window restore: the file that remembers where each window was. The core has no egui.
 //!
-//! - [`place`](craft_behavior::placement::place) (in craft-behavior, which floating dock windows share): saved
-//!   [`Placement`](craft_behavior::placement::Placement) + connected [`Monitor`](craft_behavior::Monitor)s + app
-//!   [`Defaults`](craft_behavior::placement::Defaults) → the geometry to open with.
+//! - [`place`](halopdf_behavior::placement::place) (in halopdf-behavior, which floating dock windows share): saved
+//!   [`Placement`](halopdf_behavior::placement::Placement) + connected [`Monitor`](halopdf_behavior::Monitor)s + app
+//!   [`Defaults`](halopdf_behavior::placement::Defaults) → the geometry to open with.
 //! - [`Store`]: `window.json` beside the app's `config.toml` on desktop, memory on the web (the
-//!   browser owns the tab's size, so nothing is written), one [`Placement`](craft_behavior::placement::Placement) per window key
+//!   browser owns the tab's size, so nothing is written), one [`Placement`](halopdf_behavior::placement::Placement) per window key
 //!   (`"main"` for the first window).
 //! - `legacy` (desktop only): readers for what apps stored before, such as eframe's `"window"`
 //!   entry in `app.ron`.
@@ -14,9 +14,9 @@
 //! overwrite each other.
 //!
 //! ```
-//! use craft_behavior::placement::{Defaults, place};
-//! use craft_behavior::{Monitor, MonitorKey};
-//! use craft_window::restore::Store;
+//! use halopdf_behavior::placement::{Defaults, place};
+//! use halopdf_behavior::{Monitor, MonitorKey};
+//! use halopdf_window::restore::Store;
 //!
 //! let mut store = Store::in_memory();
 //! let monitors = [Monitor::new(MonitorKey::new("DP-1", [1920, 1080]), [0, 0], [1920, 1080], 1.0)];

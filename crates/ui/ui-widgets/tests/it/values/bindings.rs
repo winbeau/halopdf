@@ -2,13 +2,13 @@
 //! check fixes or refuses.
 
 use super::kit::{AT, CAP, DRAGGED, Ev, INITIAL, Scrub, Seen, ev_of, near};
-use craft_behavior::CancelReason;
-use craft_ui::contract::{Bind, Props as _, Show as _, Validity};
-use craft_ui::runtime::env::Message;
-use craft_ui::style::Flags;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
 use egui::{Pos2, Ui, Vec2};
+use halopdf_behavior::CancelReason;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, Validity};
+use halopdf_ui::runtime::env::Message;
+use halopdf_ui::style::Flags;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 
 /// Hover, press and release a drag along the track: the first move passes the drag slop in one step, so the drag

@@ -1,20 +1,20 @@
 //! Collections with columns and reordering, and the trials of the header's sideways reveal and its bound layout.
 
 use super::kit::{Count, Dismissed, ROW_H, Row};
-use craft_behavior::{CanvasTransform, ColumnKey, ColumnWidth, ItemSource, Selection, SpanLayout};
-use craft_ui::contract::{
+use egui::{Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{CanvasTransform, ColumnKey, ColumnWidth, ItemSource, Selection, SpanLayout};
+use halopdf_ui::contract::{
     Bind, BindMut, Collection, CollectionEvent, CollectionProps, CollectionResponse, ColumnEvent, ColumnLayout, ColumnSpec, Common, Component,
     ContainerProps, Cx, Props as _, Role, ShowCollection as _,
 };
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, input, pointer, trial};
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, input, pointer, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::RefCell;
 
 /// A list of rows at `ROW_H` with the collection props the trial gives, and the column layout it binds.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(collection)]
 pub struct Table<'a> {
     #[common]
@@ -27,7 +27,7 @@ pub struct Table<'a> {
 
 impl<'a> Table<'a> {
     pub fn new(items: CollectionProps) -> Self {
-        Table { common: Common::new(), props: ContainerProps::new().sizing(craft_ui::contract::Sizing::Fill), items, column_layout: None }
+        Table { common: Common::new(), props: ContainerProps::new().sizing(halopdf_ui::contract::Sizing::Fill), items, column_layout: None }
     }
 
     /// The column arrangement the trial owns.
@@ -112,7 +112,7 @@ fn sorts(events: &[CollectionEvent<usize, Dismissed>]) -> Vec<ColumnKey> {
 
 fn press(frames: &mut Frames, key: Key, mods: Modifiers, show: &mut impl FnMut(&mut Ui)) {
     frames.frame(vec![input::key_press(key, mods)], &mut *show);
-    frames.frame(vec![craft_ui::testing::focus::key_release(key, mods)], &mut *show);
+    frames.frame(vec![halopdf_ui::testing::focus::key_release(key, mods)], &mut *show);
 }
 
 /// Six columns wider together than the table: focus on the first header cell and Forward until the last holds focus

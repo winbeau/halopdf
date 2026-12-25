@@ -8,9 +8,9 @@ use crate::contract::{
 };
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::divider::{self as push, Segment};
-use craft_behavior::{Axis, Metrics, PartKey, Sense};
 use egui::{Rect, Response};
+use halopdf_behavior::divider::{self as push, Segment};
+use halopdf_behavior::{Axis, Metrics, PartKey, Sense};
 
 const DIVIDER: PartKey = PartKey::new("divider");
 

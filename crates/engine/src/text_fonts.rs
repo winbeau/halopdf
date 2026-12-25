@@ -13,7 +13,7 @@ pub struct FontFile {
 /// The font folders of this platform, the user's first and then the system's, so user-installed
 /// fonts (e.g. `~/Library/Fonts`) are discovered first.
 pub fn installed_directories() -> Vec<PathBuf> {
-    let mut dirs = craft_font_catalog::font_dirs(&craft_font_catalog::FontEnv::from_process());
+    let mut dirs = halopdf_font_catalog::font_dirs(&halopdf_font_catalog::FontEnv::from_process());
     #[cfg(target_os = "macos")]
     {
         // Put user fonts and /Library/Fonts first so personal CJK/Founder fonts are never starved,

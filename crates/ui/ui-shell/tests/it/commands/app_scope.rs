@@ -2,18 +2,18 @@
 //! output.
 
 use super::kit::{AppCommand, Tap};
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::runtime::commands::Commands as _;
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::runtime::frame::take_output;
-use craft_ui::shell::AppShell;
-use craft_ui::testing::Frames;
-use craft_ui::testing::input::key_press;
 use egui::{Id, Key, Modifiers, Ui};
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::runtime::commands::Commands as _;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::shell::AppShell;
+use halopdf_ui::testing::Frames;
+use halopdf_ui::testing::input::key_press;
 use std::cell::{Cell, RefCell};
 
-#[craft_ui::testing::trial]
+#[halopdf_ui::testing::trial]
 fn an_app_command_pressed_with_the_focus_in_a_shell_body_is_taken_by_the_body_and_not_left_in_the_output() {
     let tap = Cell::new(Id::NULL);
     let taken = RefCell::new(Vec::new());

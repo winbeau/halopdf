@@ -7,10 +7,10 @@ use crate::contract::{Show as _, ShowContainer as _};
 use crate::primitives::Revision;
 use crate::runtime::env::Env;
 use crate::testing::{StoryOutput, stage};
-use craft_behavior::geometry::quad::Homography;
-use craft_behavior::kurbo::{Line, ParamCurveNearest as _, PathEl, Point, Rect as DocRect, Shape as KurboShape, flatten};
-use craft_behavior::{CanvasView, PixelSize};
 use egui::{Color32, ColorImage, Rect, Ui};
+use halopdf_behavior::geometry::quad::Homography;
+use halopdf_behavior::kurbo::{Line, ParamCurveNearest as _, PathEl, Point, Rect as DocRect, Shape as KurboShape, flatten};
+use halopdf_behavior::{CanvasView, PixelSize};
 
 /// A document with no picture: the ground shows over all of it. [`StoryDocument::STANDARD`] is the document of a
 /// story that shows no picture.

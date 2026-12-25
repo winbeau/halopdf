@@ -1,4 +1,4 @@
-# craft-draw
+# halopdf-draw
 
 Two canvas controls, behind the `ui` feature:
 
@@ -8,5 +8,5 @@ Two canvas controls, behind the `ui` feature:
 - `ui::crop::PerspectiveCropQuad`: the four corners of a page seen at an angle, with a perspective grid and the dimmed
   outside.
 
-Both sense through `craft_ui::canvas`. The rest of the drawing tools of the original crate are gone; HaloPDF never
+Both sense through `halopdf_ui::canvas`. The rest of the drawing tools of the original crate are gone; HaloPDF never
 showed them.

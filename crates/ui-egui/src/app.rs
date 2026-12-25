@@ -607,7 +607,7 @@ impl HaloPdfApp {
     /// interface language's direction. The one place the app's `RootEnv` is built.
     pub(crate) fn root_env(&self, ctx: &egui::Context) -> RootEnv {
         let lang = i18n::Lang::from_pref(&self.language);
-        let direction = if lang.rtl() { craft_i18n::Direction::Rtl } else { craft_i18n::Direction::Ltr };
+        let direction = if lang.rtl() { halopdf_i18n::Direction::Rtl } else { halopdf_i18n::Direction::Ltr };
         let system = craft::ui::runtime::env::system_text_scale(ctx).unwrap_or(1.0);
         let native = ctx.native_pixels_per_point().unwrap_or(1.0);
         let mut root = crate::theme::app_root_env(self.theme_preference)
@@ -622,7 +622,7 @@ impl HaloPdfApp {
         // Today is the session's day, the one its date formats and Fill & Sign's Date tool use: the calendars ring it
         // and pick it.
         let (year, month, day) = self.session.today();
-        match craft_i18n::CalendarDate::new(year, u8::try_from(month).unwrap_or(0), u8::try_from(day).unwrap_or(0)) {
+        match halopdf_i18n::CalendarDate::new(year, u8::try_from(month).unwrap_or(0), u8::try_from(day).unwrap_or(0)) {
             Some(today) => root.today(today),
             None => root,
         }

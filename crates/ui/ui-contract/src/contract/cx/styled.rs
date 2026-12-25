@@ -6,8 +6,8 @@ use crate::contract::Component;
 use crate::primitives::PartResult;
 use crate::runtime::focus::{self};
 use crate::style::{Ink, Mix, StateSet, Stateful};
-use craft_behavior::{PartKey, PartRef};
-use craft_theme::Flags;
+use halopdf_behavior::{PartKey, PartRef};
+use halopdf_theme::Flags;
 
 /// The resolved look (chapter 4); every method reads step 12's output.
 pub trait Styled {
@@ -83,18 +83,18 @@ impl CxCore<'_> {
         }
         let pressed = result.pressed();
         let state = if !self.looks_enabled() || result.inactive {
-            craft_theme::State::Disabled
+            halopdf_theme::State::Disabled
         } else if !self.resolved.enabled {
-            craft_theme::State::Rest
+            halopdf_theme::State::Rest
         } else if pressed {
-            craft_theme::State::Pressed
+            halopdf_theme::State::Pressed
         } else if hovered {
-            craft_theme::State::Hover
+            halopdf_theme::State::Hover
         } else {
-            craft_theme::State::Rest
+            halopdf_theme::State::Rest
         };
         let on = flags.intersects(Flags::ON);
-        let t = craft_theme::StateMix::new(f32::from(u8::from(hovered)), f32::from(u8::from(pressed)), f32::from(u8::from(on)));
+        let t = halopdf_theme::StateMix::new(f32::from(u8::from(hovered)), f32::from(u8::from(pressed)), f32::from(u8::from(on)));
         StateSet::new(state, flags, t)
     }
 }
@@ -110,20 +110,20 @@ impl Styled for CxCore<'_> {
         let hovered = self.response.hovered() && !self.results.values().any(|result| result.hovered);
         let pressed = self.press.phase.is_press();
         let state = if !self.looks_enabled() {
-            craft_theme::State::Disabled
+            halopdf_theme::State::Disabled
         } else if !self.resolved.enabled {
-            craft_theme::State::Rest
+            halopdf_theme::State::Rest
         } else if pressed {
-            craft_theme::State::Pressed
+            halopdf_theme::State::Pressed
         } else if hovered {
-            craft_theme::State::Hover
+            halopdf_theme::State::Hover
         } else {
-            craft_theme::State::Rest
+            halopdf_theme::State::Rest
         };
         StateSet::new(
             state,
             self.state.flags,
-            craft_theme::StateMix::new(f32::from(u8::from(hovered)), f32::from(u8::from(pressed)), self.state.t.on),
+            halopdf_theme::StateMix::new(f32::from(u8::from(hovered)), f32::from(u8::from(pressed)), self.state.t.on),
         )
     }
 

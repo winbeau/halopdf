@@ -1,6 +1,6 @@
 //! Built-in words of the menu family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the menu family: the menu bar's, then the dock rows the dock commands do not label.
     pub struct MenuWords {
         bar_more: "menu.barMore" = "…";

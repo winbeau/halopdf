@@ -7,9 +7,9 @@ use crate::runtime::env::Label;
 use std::borrow::Cow;
 
 use crate::style::{ComponentStyle, StyleCx, TextLook, TypeRole};
-use craft_behavior::{Metrics, Proposal, Sense};
-use craft_theme::{Stateful, States, variant::Tone};
 use egui::{Response, Vec2};
+use halopdf_behavior::{Metrics, Proposal, Sense};
+use halopdf_theme::{Stateful, States, variant::Tone};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -174,7 +174,7 @@ impl Text {
 impl Component for Text {
     const ROLE: Role = Role::LABEL;
     const PARTS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const OVERLAYS: bool = false;
     type Style = TextStyle;
     type Output = Response;

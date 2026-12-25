@@ -1,11 +1,11 @@
 //! Pointer and focus rules the pipeline keeps between the services: one press cancel path, parts and their focus.
 
-use craft_behavior::{PressPhase, Sense};
-use craft_ui::contract::{Props as _, Show as _, ShowContainer as _};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::{Panel, Probe, Seen};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{PressPhase, Sense};
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::{Panel, Probe, Seen};
 use std::cell::{Cell, RefCell};
 
 fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {

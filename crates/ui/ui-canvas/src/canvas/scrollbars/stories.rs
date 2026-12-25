@@ -7,9 +7,9 @@ use crate::contract::{Show as _, Validity};
 use crate::runtime::env::{Label, Message};
 use crate::testing::stage;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, Target, story};
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use craft_behavior::{CanvasView, Mixed};
 use egui::{Rect, Ui, Vec2, vec2};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::{CanvasView, Mixed};
 
 /// How far the thumb is dragged, in drag thresholds.
 const DRAG_THRESHOLDS: f32 = 3.0;

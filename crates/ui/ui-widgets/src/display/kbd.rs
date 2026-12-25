@@ -6,11 +6,11 @@ use crate::primitives::ChordText;
 use crate::runtime::commands::{CommandRef, ResolvedCommand};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleColor, StyleCx, SurfaceKind, SurfaceLook, TextLook, TypeRole};
-use craft_behavior::{Insets, Metrics, Sense};
-use craft_host::target::Os;
-use craft_keymap::{Chord, Layout, ReturnGlyph, Trigger};
-use craft_theme::Stateful;
 use egui::{Rect, Response, Vec2, pos2};
+use halopdf_behavior::{Insets, Metrics, Sense};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Chord, Layout, ReturnGlyph, Trigger};
+use halopdf_theme::Stateful;
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -123,7 +123,7 @@ impl Kbd {
 
     /// The name of `key` alone for `os`, in the language of `words`: its word when it has one, else the key as the
     /// platform writes it.
-    pub fn key_name(key: craft_keymap::Key, os: Os, words: &DisplayWords) -> String {
+    pub fn key_name(key: halopdf_keymap::Key, os: Os, words: &DisplayWords) -> String {
         match words.key_name(key, os) {
             Some(name) => name.to_owned(),
             None => Chord::plain(key).display(os),
@@ -177,7 +177,7 @@ impl Component for Kbd {
     const ROLE: Role = Role::LABEL;
     const PARTS: bool = false;
     const ALT_ROLES: &'static [Role] = &[Role::None];
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const OVERLAYS: bool = false;
     type Style = KbdStyle;
     type Output = Response;

@@ -12,9 +12,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use craft_behavior::{PartKey, PartRef};
-use craft_ui::contract::{Access, GridPlace, Name, Role};
 use egui::{Pos2, Rect};
+use halopdf_behavior::{PartKey, PartRef};
+use halopdf_ui::contract::{Access, GridPlace, Name, Role};
 
 use super::view::PlacedPage;
 
@@ -369,7 +369,7 @@ fn emit(access: &mut Access, built: &AccessBuilder, at: AccessNode) {
 }
 
 /// Nests `sub` below its parent.
-fn finish_nested(sub: &mut craft_ui::contract::SubNode, node: &Built) {
+fn finish_nested(sub: &mut halopdf_ui::contract::SubNode, node: &Built) {
     if let Some(parent) = node.parent {
         sub.under(AccessBuilder::part(parent));
     }

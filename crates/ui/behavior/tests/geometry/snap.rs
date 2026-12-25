@@ -1,7 +1,7 @@
 //! Snapping to targets within a tolerance.
 
-use craft_behavior::Axis;
-use craft_behavior::geometry::{SnapKind, SnapKinds, SnapTarget, SnapTargets};
+use halopdf_behavior::Axis;
+use halopdf_behavior::geometry::{SnapKind, SnapKinds, SnapTarget, SnapTargets};
 use kurbo::{Point, Rect, Vec2};
 
 fn guide(along: Axis, position: f64) -> SnapTarget {

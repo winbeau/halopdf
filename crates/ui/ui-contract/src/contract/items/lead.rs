@@ -3,8 +3,8 @@
 use super::{ItemsHooks, Placement};
 use crate::contract::collection::{CollectionEvent, HoverLead, LeadOnOpen, LeadSource, ListDrag, SelectMode};
 use crate::contract::{Collection, Cx};
-use craft_behavior::{Flow, ItemLayout, PointerEvent, SelectionChange, SelectionModel};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::{Flow, ItemLayout, PointerEvent, SelectionChange, SelectionModel};
 use std::any::TypeId;
 
 impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {

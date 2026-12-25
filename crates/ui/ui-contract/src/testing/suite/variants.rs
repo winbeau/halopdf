@@ -10,8 +10,8 @@ use crate::testing::access::{is_interactive, violations};
 use crate::testing::fixture::Fixture;
 use crate::testing::relations::mirrored;
 use crate::testing::story::Story;
-use craft_behavior::{Input, MotionMode};
 use egui::{Key, Modifiers};
+use halopdf_behavior::{Input, MotionMode};
 use std::sync::Arc;
 
 pub(super) const CASES: &[Case] = &[
@@ -220,9 +220,9 @@ fn motion_modes_settle(subject: &Subject) -> Result<(), String> {
 }
 
 /// A host whose catalogs offer `ja`, in English.
-fn hosts() -> Option<(Arc<craft_host::Host>, Arc<craft_host::Host>)> {
-    use craft_host::{AppInfo, Host, InlineJobs};
-    let (i18n, problems) = craft_i18n::I18n::from_owned([("ja".to_owned(), String::new(), String::new())], &["ja"]);
+fn hosts() -> Option<(Arc<halopdf_host::Host>, Arc<halopdf_host::Host>)> {
+    use halopdf_host::{AppInfo, Host, InlineJobs};
+    let (i18n, problems) = halopdf_i18n::I18n::from_owned([("ja".to_owned(), String::new(), String::new())], &["ja"]);
     if !problems.is_empty() {
         return None;
     }

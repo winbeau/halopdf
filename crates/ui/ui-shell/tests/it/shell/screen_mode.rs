@@ -2,18 +2,18 @@
 //! its keys reach it with nothing focused and give way to a held key's scope. Focus shows the screen bar and a
 //! drop-down slot, and the F key cycles within the shell's mode set.
 
-use craft_host::target::{Os, ShellInfo};
-use craft_ui::contract::{Bind, CommandSet, Show as _};
-use craft_ui::display::Text;
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::runtime::frame::take_output;
-use craft_ui::shell::{AppShell, ScreenMode, ScreenModeSet, Slot};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::windows::FakeSystem;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::windows::{Out, Windows};
 use egui::{Event, Key, Modifiers, Pos2, Rect, ViewportCommand, ViewportId, ViewportInfo};
+use halopdf_host::target::{Os, ShellInfo};
+use halopdf_ui::contract::{Bind, CommandSet, Show as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::shell::{AppShell, ScreenMode, ScreenModeSet, Slot};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::windows::FakeSystem;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::windows::{Out, Windows};
 use std::sync::Arc;
 
 const WINDOW: Rect = Rect { min: Pos2::ZERO, max: Pos2::new(800.0, 600.0) };

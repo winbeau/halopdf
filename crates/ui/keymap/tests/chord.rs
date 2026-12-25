@@ -1,6 +1,6 @@
-//! Integration tests of craft-keymap: chord.
+//! Integration tests of halopdf-keymap: chord.
 
-use craft_keymap::{Chord, Key, Mods, Platform, Trigger};
+use halopdf_keymap::{Chord, Key, Mods, Platform, Trigger};
 
 fn chord(text: &str) -> Chord {
     Chord::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))

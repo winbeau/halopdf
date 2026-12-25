@@ -4,9 +4,9 @@ use super::Checkbox;
 use crate::contract::{Props as _, Show as _, Validity};
 use crate::runtime::env::Message;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::Mixed;
-use craft_theme::ControlSize;
 use egui::Ui;
+use halopdf_behavior::Mixed;
+use halopdf_theme::ControlSize;
 
 /// A label too long for one line of the card: it wraps, the box on its first line.
 const LONG_LABEL: &str = "Show the transform controls on the selected layer whenever the move tool is active";

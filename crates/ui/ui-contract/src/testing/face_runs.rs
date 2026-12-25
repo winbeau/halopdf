@@ -8,8 +8,8 @@ use crate::fonts::{FaceBytes, deflated_default_definitions};
 use crate::primitives::{FaceRun, PaintShape, StrokeWidth};
 use crate::runtime::access::{Access, Name};
 use crate::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
-use craft_behavior::Metrics;
 use egui::{Color32, Context, Pos2, Response, Vec2};
+use halopdf_behavior::Metrics;
 
 /// The face the runs are set in, standing in for a document's font: egui's Hack, which has no kana.
 const FACE: &str = "Hack";

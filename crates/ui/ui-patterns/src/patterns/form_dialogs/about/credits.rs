@@ -13,7 +13,7 @@ pub struct AboutLink {
     /// The target URL, reported in the output for the app to open.
     pub url: String,
     /// An icon to show beside the link text.
-    pub icon: Option<craft_behavior::IconId>,
+    pub icon: Option<halopdf_behavior::IconId>,
 }
 
 impl AboutLink {
@@ -24,7 +24,7 @@ impl AboutLink {
 
     /// Shows this link with an icon beside its label.
     #[must_use]
-    pub fn icon(mut self, icon: craft_behavior::IconId) -> Self {
+    pub fn icon(mut self, icon: halopdf_behavior::IconId) -> Self {
         self.icon = Some(icon);
         self
     }

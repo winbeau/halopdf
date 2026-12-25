@@ -1,13 +1,13 @@
 //! Animated values: state easing at step 12, the motion table, and the one repaint request.
 
-use craft_behavior::{MotionMode, Sense};
-use craft_ui::contract::{Animate as _, Common, Component, Cx, PaintUi, Role, Show as _, Styled as _, spec};
-use craft_ui::runtime::env::RootEnv;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Pos2, Response};
+use halopdf_behavior::{MotionMode, Sense};
+use halopdf_ui::contract::{Animate as _, Common, Component, Cx, PaintUi, Role, Show as _, Styled as _, spec};
+use halopdf_ui::runtime::env::RootEnv;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::time::Duration;
 

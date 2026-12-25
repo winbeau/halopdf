@@ -6,8 +6,8 @@ use crate::runtime::env::{Label, WindowKey, WordSet};
 use crate::runtime::memory::{unique, with_session};
 use crate::runtime::toast::{self, Toast, ToastAction, ToastEnd, ToastId};
 use crate::runtime::words::CommonWords;
-use craft_theme::variant::Tone;
 use egui::{Context, Response, Ui};
+use halopdf_theme::variant::Tone;
 
 /// The id of the "Don't Show Again" word, which the toast card resolves in the viewport's language.
 const DONT_SHOW_AGAIN: &str = "common.dontShowAgain";

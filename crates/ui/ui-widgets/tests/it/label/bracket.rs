@@ -1,16 +1,16 @@
 //! A bracketed row and the row a check box starts: the chain halfway between its fields with the bracket drawn to
 //! their controls, and a check box that starts a row of a form in the form's control column.
 
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Bracket, Entry, Props as _, Show as _, ShowContainer as _};
-use craft_ui::display::Text;
-use craft_ui::form::{Field, FieldGroup};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::pickers::{Select, UnitSelect};
-use craft_ui::runtime::env::UnitKind;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::{NumberField, link_toggle};
 use egui::{Rect, Shape, Vec2};
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Bracket, Entry, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::pickers::{Select, UnitSelect};
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::{NumberField, link_toggle};
 
 /// How far two edges may differ and still line up, in points.
 const SLACK: f32 = 0.5;

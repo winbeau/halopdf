@@ -3,7 +3,7 @@
 //! paused test printer (Windows).
 
 use crate::Error;
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 
 /// One page of a test PDF: its MediaBox (`None` = inherited from the page tree's root, which is
 /// Letter), CropBox and `/Rotate`.

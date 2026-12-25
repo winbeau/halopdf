@@ -1,4 +1,4 @@
-//! [`MockImage`]: the generated picture of craft-imaging's stories.
+//! [`MockImage`]: the generated picture of halopdf-imaging's stories.
 //!
 //! Original art drawn by code, so the stories show a photo-like image without a file: a gradient
 //! sky, a sun with a glow, two hills, a lake, a tree, a fence and a house. 1600 × 1067 by default
@@ -22,12 +22,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use egui::{Color32, ColorImage, Ui};
 
-use craft_behavior::kurbo::Point;
-use craft_behavior::{CanvasView, PixelSize};
-use craft_ui::canvas::{PixelRect, RasterSource};
-use craft_ui::primitives::Revision;
-use craft_ui::testing::StoryOutput;
-use craft_ui::testing::canvas_story::{on_canvas_view, story_view};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{CanvasView, PixelSize};
+use halopdf_ui::canvas::{PixelRect, RasterSource};
+use halopdf_ui::primitives::Revision;
+use halopdf_ui::testing::StoryOutput;
+use halopdf_ui::testing::canvas_story::{on_canvas_view, story_view};
 
 /// The generated picture as a `RasterSource`. Pixels are computed on read (no buffer), so any
 /// size costs nothing until shown.

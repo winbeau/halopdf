@@ -3,23 +3,23 @@
 //! The craft UI library: runtime, style, fonts, primitives, the component contract, layout, components, patterns and
 //! the shell (layers 2 to 7).
 //!
-//! The library is built as crates along its layers: craft-ui-contract (runtime to contract, and the test kit),
-//! craft-ui-widgets, craft-ui-panels, then craft-ui-canvas, craft-ui-patterns and craft-ui-shell side by side. This
-//! crate re-exports all of them under one root, so every `craft_ui::…` path names the same item as in the crate that
+//! The library is built as crates along its layers: halopdf-ui-contract (runtime to contract, and the test kit),
+//! halopdf-ui-widgets, halopdf-ui-panels, then halopdf-ui-canvas, halopdf-ui-patterns and halopdf-ui-shell side by side. This
+//! crate re-exports all of them under one root, so every `halopdf_ui::…` path names the same item as in the crate that
 //! defines it.
 #![warn(missing_docs)]
 
-extern crate self as craft_ui;
+extern crate self as halopdf_ui;
 
-pub use craft_ui_canvas::{canvas, canvas_controls, dialog};
+pub use halopdf_ui_canvas::{canvas, canvas_controls, dialog};
 #[cfg(feature = "testing")]
-pub use craft_ui_contract::registry;
+pub use halopdf_ui_contract::registry;
 #[doc(hidden)]
-pub use craft_ui_contract::{__private, __register_command_set, __register_contract, __register_pattern};
-pub use craft_ui_contract::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
-pub use craft_ui_panels::{docking, rails, sections};
-pub use craft_ui_shell::shell;
-pub use craft_ui_widgets::{
+pub use halopdf_ui_contract::{__private, __register_command_set, __register_contract, __register_pattern};
+pub use halopdf_ui_contract::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
+pub use halopdf_ui_panels::{docking, rails, sections};
+pub use halopdf_ui_shell::shell;
+pub use halopdf_ui_widgets::{
     bars, buttons, choice, controls, display, edit, form, layout_components, list, menu, notices, pickers, popover, table, tabs, text, tile_grid,
     value_drag,
 };
@@ -27,18 +27,18 @@ pub use craft_ui_widgets::{
 /// `Inspector`, `CommandPalette`, `PreferencesWindow`, `DockArea`, `DockPanels`, `PanelSpec`,
 /// `NavigatorPanel` and the other patterns.
 pub mod patterns {
-    pub use craft_ui_patterns::patterns::*;
+    pub use halopdf_ui_patterns::patterns::*;
 
     /// Canvas panel patterns: `NavigatorPanel`.
     pub mod canvas {
-        pub use craft_ui_canvas::canvas::navigator_panel::{NavigatorPanel, NavigatorPanelOutput};
+        pub use halopdf_ui_canvas::canvas::navigator_panel::{NavigatorPanel, NavigatorPanelOutput};
     }
 }
 
 /// The fixture, the suite runner and the story helpers of every crate of the library.
 #[cfg(feature = "testing")]
 pub mod testing {
-    pub use craft_ui_canvas::testing::*;
+    pub use halopdf_ui_canvas::testing::*;
 
     #[cfg(feature = "suite")]
     crate::registry!();
@@ -47,12 +47,12 @@ pub mod testing {
     #[cfg(feature = "suite")]
     const LIBRARY: [fn(&mut Registry); 7] = [
         register,
-        craft_ui_contract::testing::register,
-        craft_ui_widgets::testing::register,
-        craft_ui_panels::testing::register,
-        craft_ui_canvas::testing::register,
-        craft_ui_patterns::testing::register,
-        craft_ui_shell::testing::register,
+        halopdf_ui_contract::testing::register,
+        halopdf_ui_widgets::testing::register,
+        halopdf_ui_panels::testing::register,
+        halopdf_ui_canvas::testing::register,
+        halopdf_ui_patterns::testing::register,
+        halopdf_ui_shell::testing::register,
     ];
 
     /// Adds the framework library crates to a registry.

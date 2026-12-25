@@ -1,8 +1,8 @@
 //! Recording through the dialog: the recorder takes every key, the state decides what a chord means.
 
-use craft_keymap::Platform;
-use craft_ui::testing::trial;
 use egui::{Key, Modifiers};
+use halopdf_keymap::Platform;
+use halopdf_ui::testing::trial;
 
 use super::fixture::Rig;
 

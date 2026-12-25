@@ -14,9 +14,9 @@ use crate::list::toggle::{ToggleFace, ToggleState};
 use crate::notices::tone_icon;
 use crate::primitives::{DocText, Draw, IconSpec, PaintShape, Span, StrokeWidth, TextRun, Wrap};
 use crate::style::{Flags, GlyphRole, Ink, StateMix, StateSet, StyleColor};
-use craft_behavior::{Flow, IconId, Mixed, PartRef};
-use craft_theme::ControlSize;
 use egui::{CornerRadius, Pos2, Rect, Vec2};
+use halopdf_behavior::{Flow, IconId, Mixed, PartRef};
+use halopdf_theme::ControlSize;
 
 impl ListRow<'_> {
     /// Whether the trailing part `key` shows: a `revealed` one only on a hovered or `selected` row, while it has focus

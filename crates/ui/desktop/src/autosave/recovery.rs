@@ -177,10 +177,10 @@ impl RecoveryStore {
         let mut meta = meta.clone();
         meta.extension = sanitize_extension(&meta.extension);
         let copy = self.dir.join(format!("{key}.{}", meta.extension));
-        craft_atomic::atomic_write(&copy, bytes)?;
+        halopdf_atomic::atomic_write(&copy, bytes)?;
         let sidecar = Sidecar { meta, instance: Some(self.instance.clone()) };
         let json = serde_json::to_vec(&sidecar).map_err(std::io::Error::other)?;
-        craft_atomic::atomic_write(&self.dir.join(format!("{key}.json")), &json)
+        halopdf_atomic::atomic_write(&self.dir.join(format!("{key}.json")), &json)
     }
 
     /// Removes document `id`'s copy (saved or closed).

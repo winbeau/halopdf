@@ -1,15 +1,15 @@
 //! The bars under the table: the question being asked, the conflict bar, the message after an action, and the
 //! counts and problems of the keymap as a whole.
 
-use craft_keymap::keymap::Problem;
-use craft_theme::variant::Tone;
-use craft_ui::contract::{BodyCx, Props as _, Show as _, ShowContainer as _};
-use craft_ui::display::{Shade, Text};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::notices::{Notice, NoticeAction, NoticeLayout};
-use craft_ui::runtime::access::Politeness;
-use craft_ui::sections::Section;
 use egui::Ui;
+use halopdf_keymap::keymap::Problem;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::contract::{BodyCx, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::notices::{Notice, NoticeAction, NoticeLayout};
+use halopdf_ui::runtime::access::Politeness;
+use halopdf_ui::sections::Section;
 
 use crate::shortcuts::rows::Filter;
 use crate::shortcuts::state::{Answer, DialogState, Env, Prompt, binding_error};

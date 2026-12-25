@@ -1,10 +1,10 @@
 //! The words, number format and dates of the installed Host.
 
 use crate::runtime::egui::memory::Service;
-use craft_host::Host;
-use craft_i18n::{DateFormat, Format};
-use craft_i18n::{WordRows, Words};
 use egui::Context;
+use halopdf_host::Host;
+use halopdf_i18n::{DateFormat, Format};
+use halopdf_i18n::{WordRows, Words};
 use std::sync::Arc;
 
 /// The words of the installed `Host`, kept until another host is installed (`Host::generation`; `None` without a
@@ -39,8 +39,9 @@ pub(super) fn host_format(ctx: &Context, host: Option<&Arc<Host>>) -> Arc<Format
     }
     #[derive(Default)]
     struct System(Option<Arc<Format>>);
-    Service::<System>::of(ctx)
-        .with(|system| Arc::clone(system.0.get_or_insert_with(|| Arc::new(Format::new(&craft_i18n::Region::system(), craft_i18n::Digits::Locale)))))
+    Service::<System>::of(ctx).with(|system| {
+        Arc::clone(system.0.get_or_insert_with(|| Arc::new(Format::new(&halopdf_i18n::Region::system(), halopdf_i18n::Digits::Locale))))
+    })
 }
 
 /// The date format of `host`'s catalogs, else the system region's, built once.
@@ -50,7 +51,7 @@ pub(super) fn host_dates(ctx: &Context, host: Option<&Arc<Host>>) -> Arc<DateFor
     }
     #[derive(Default)]
     struct System(Option<Arc<DateFormat>>);
-    Service::<System>::of(ctx).with(|system| Arc::clone(system.0.get_or_insert_with(|| Arc::new(DateFormat::new(&craft_i18n::Region::system())))))
+    Service::<System>::of(ctx).with(|system| Arc::clone(system.0.get_or_insert_with(|| Arc::new(DateFormat::new(&halopdf_i18n::Region::system())))))
 }
 
 /// `words` with `rows` over them, built once per (inherited words, rows): a clone of a `Words` starts with an

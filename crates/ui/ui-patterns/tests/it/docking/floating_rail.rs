@@ -1,18 +1,18 @@
 //! A floating tool rail window: the window and every surface its content paints keep the window's rounded corners.
 
-use craft_behavior::dock::{Column, Floating, Group, Layout, Workspace};
-use craft_ui::contract::{Bind, BodyCx, Tracked};
-use craft_ui::docking::{DockConfig, DockGrid, DockPanels, GroupAt, PanelSpec, PanelSpecs};
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::rails::{LastUsed, RailTool, ToolRail, ToolSlot};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::dock::{Column, Floating, Group, Layout, Workspace};
+use halopdf_ui::contract::{Bind, BodyCx, Tracked};
+use halopdf_ui::docking::{DockConfig, DockGrid, DockPanels, GroupAt, PanelSpec, PanelSpecs};
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::rails::{LastUsed, RailTool, ToolRail, ToolSlot};
+use halopdf_ui::testing::{Fixture, trial};
 use std::sync::Arc;
 
 const RAIL: usize = 1;
 const WINDOW_AT: Rect = Rect { min: Pos2::new(100.0, 40.0), max: Pos2::new(148.0, 440.0) };
 
-#[derive(craft_ui::contract::PlainData)]
+#[derive(halopdf_ui::contract::PlainData)]
 struct Specs;
 
 impl PanelSpecs<usize> for Specs {
@@ -42,7 +42,7 @@ impl DockPanels<usize> for Panels {
 }
 
 fn panels() -> Panels {
-    let slots = (0..4u8).map(|id| ToolSlot::new(u32::from(id), vec![RailTool::new(id, craft_ui::runtime::commands::EditCommands::Undo)])).collect();
+    let slots = (0..4u8).map(|id| ToolSlot::new(u32::from(id), vec![RailTool::new(id, halopdf_ui::runtime::commands::EditCommands::Undo)])).collect();
     Panels { slots: Tracked::new(slots), last: Tracked::new(LastUsed::default()) }
 }
 

@@ -3,18 +3,18 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use craft_color_ui::ui::{
+use egui::{Key, Modifiers, Rect, vec2};
+use halopdf_color_ui::ui::{
     ColorPicker, ColorPickerDialog, ColorPickerDialogLayout, ColorPickerLayout, ColorPickerTab, ColorPopover, ColorWarning, PickedColor,
 };
-use craft_host::{AppInfo, Host};
-use craft_theme::{ColorModel, HsbModel, LabModel, ModelValues, OklchModel, RgbModel, Size, Srgba, ThemeId};
-use craft_ui::contract::{Bind, Role, ShowContainer as _};
-use craft_ui::dialog::{DialogHost, DialogResult, StackDialog, dialog_id};
-use craft_ui::layout::RowAlign;
-use craft_ui::layout_components::Row;
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::{Fixture, trial};
-use egui::{Key, Modifiers, Rect, vec2};
+use halopdf_host::{AppInfo, Host};
+use halopdf_theme::{ColorModel, HsbModel, LabModel, ModelValues, OklchModel, RgbModel, Size, Srgba, ThemeId};
+use halopdf_ui::contract::{Bind, Role, ShowContainer as _};
+use halopdf_ui::dialog::{DialogHost, DialogResult, StackDialog, dialog_id};
+use halopdf_ui::layout::RowAlign;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::{Fixture, trial};
 
 fn type_into(fixture: &mut Fixture, label: &str, text: &str) {
     let field = fixture.by_label(label).unwrap_or_else(|| panic!("the picker shows a {label} field"));

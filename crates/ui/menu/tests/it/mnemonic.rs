@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
-use craft_host::target::Os;
-use craft_host::{AppInfo, Host};
-use craft_menu::{CommandRef, LayoutOptions, MenuBarUi, Row, Target, from_items};
-use craft_ui::contract::Tracked;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers};
+use halopdf_host::target::Os;
+use halopdf_host::{AppInfo, Host};
+use halopdf_menu::{CommandRef, LayoutOptions, MenuBarUi, Row, Target, from_items};
+use halopdf_ui::contract::Tracked;
+use halopdf_ui::testing::{Fixture, trial};
 
 #[trial]
 fn a_cjk_title_shows_its_english_letter_and_alt_with_the_letter_opens_it() {
@@ -37,7 +37,7 @@ fn help_search_lists_an_item_by_its_english_name_in_a_translated_model() {
 
 /// A host whose interface language is Turkish, with an empty catalog.
 pub(crate) fn turkish() -> Arc<Host> {
-    let (i18n, _) = craft_i18n::I18n::from_owned([("tr".to_owned(), String::new(), String::new())], &["tr"]);
+    let (i18n, _) = halopdf_i18n::I18n::from_owned([("tr".to_owned(), String::new(), String::new())], &["tr"]);
     let tr = i18n.from_code("tr").unwrap_or_else(|| panic!("tr is offered"));
     Arc::new(Host::builder(AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(Arc::new(i18n)).lang(tr).build())
 }

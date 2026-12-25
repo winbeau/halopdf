@@ -3,18 +3,18 @@
 //! The components of the craft UI library: buttons, choices, display, forms, lists, menus, notices, text fields, value
 //! drags, pickers, tabs, tables, graphs and bars (layer 5).
 //!
-//! The root re-exports craft-ui-contract's modules, so components name them as `crate::runtime::…` and derive output
-//! as `craft_ui::…`.
+//! The root re-exports halopdf-ui-contract's modules, so components name them as `crate::runtime::…` and derive output
+//! as `halopdf_ui::…`.
 #![warn(missing_docs)]
 
-// The derives' output names the crate as `craft_ui`, here as in every other crate.
-extern crate self as craft_ui;
+// The derives' output names the crate as `halopdf_ui`, here as in every other crate.
+extern crate self as halopdf_ui;
 
 #[cfg(feature = "testing")]
-pub use craft_ui_contract::registry;
+pub use halopdf_ui_contract::registry;
 #[doc(hidden)]
-pub use craft_ui_contract::{__private, __register_command_set, __register_contract, __register_pattern};
-pub use craft_ui_contract::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
+pub use halopdf_ui_contract::{__private, __register_command_set, __register_contract, __register_pattern};
+pub use halopdf_ui_contract::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
 
 pub mod bars;
 pub mod buttons;
@@ -41,7 +41,7 @@ pub mod value_drag;
 /// The fixture, the suite runner and the story helpers.
 #[cfg(feature = "testing")]
 pub mod testing {
-    pub use craft_ui_contract::testing::*;
+    pub use halopdf_ui_contract::testing::*;
 
     #[cfg(feature = "suite")]
     crate::registry!();

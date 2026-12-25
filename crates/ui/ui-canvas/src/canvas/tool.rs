@@ -10,12 +10,12 @@ use crate::primitives::{ContentPainterCx, Draw};
 use crate::runtime::env::{Direction, Env, Label, MotionPolicy, PointSize, UnitWords, Units, WordSet, Words};
 use crate::runtime::motion::loop_phase;
 use crate::style::StyleCx;
-use craft_behavior::geometry::{SnapKinds, SnapLine};
-use craft_behavior::kurbo::{self, Point};
-use craft_behavior::{Axis, CancelReason, CanvasView, Cursor, CursorIcon, GestureId, PointerButton, PointerSample};
-use craft_i18n::{Digits, Format, Region};
-use craft_keymap::{Chord, Key, Mods};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::geometry::{SnapKinds, SnapLine};
+use halopdf_behavior::kurbo::{self, Point};
+use halopdf_behavior::{Axis, CancelReason, CanvasView, Cursor, CursorIcon, GestureId, PointerButton, PointerSample};
+use halopdf_i18n::{Digits, Format, Region};
+use halopdf_keymap::{Chord, Key, Mods};
 use std::sync::{Arc, OnceLock};
 
 /// A pointer sample delivered to a tool, in screen points, with the pen's reading. A mouse reports pressure 1, no
@@ -137,7 +137,7 @@ pub struct ToolAccess {
     /// The object's current value, such as the live size a drag reads out (`120 x 80 px`).
     pub value: Option<String>,
     /// The drawing's bounds in document units. `None` gives a node of no size at the canvas centre.
-    pub bounds: Option<craft_behavior::kurbo::Rect>,
+    pub bounds: Option<halopdf_behavior::kurbo::Rect>,
     /// The points of the drawing the user can grab or reach, in reading order.
     pub anchors: Vec<ToolAnchor>,
 }
@@ -164,7 +164,7 @@ impl ToolAccess {
 
     /// The drawing's bounds in document units.
     #[must_use]
-    pub fn bounds(mut self, bounds: craft_behavior::kurbo::Rect) -> Self {
+    pub fn bounds(mut self, bounds: halopdf_behavior::kurbo::Rect) -> Self {
         self.bounds = Some(bounds);
         self
     }
@@ -448,7 +448,7 @@ impl<'a> ToolContext<'a> {
     pub fn icon_side(&self) -> f32 {
         match self.env {
             Some(env) => env.tokens.size.icon.md,
-            None => crate::runtime::frame::resolved_icon_side(&craft_theme::AppSizes::default()),
+            None => crate::runtime::frame::resolved_icon_side(&halopdf_theme::AppSizes::default()),
         }
     }
 
@@ -675,7 +675,7 @@ pub trait CanvasTool {
     /// gesture that moves content (a selection drag, a layer move), so a move of a pixel or two moves. The host's click
     /// distance does not apply to such a gesture and the tool never reads the release's click: it decides its click
     /// itself, and only there. A brush has none (it paints from where it went down); a content move is a click while
-    /// its pointer never left the press ([`MoveGesture::left_press`](craft_behavior::geometry::MoveGesture::left_press)).
+    /// its pointer never left the press ([`MoveGesture::left_press`](halopdf_behavior::geometry::MoveGesture::left_press)).
     /// `each_pass` runs before the pass's `drag` calls, so a tool that takes every move updates its live stroke once
     /// per pass after `run` returns, never per `drag` call. Default: `false`.
     fn takes_every_move(&self) -> bool {

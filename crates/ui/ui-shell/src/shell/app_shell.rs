@@ -31,8 +31,8 @@ use crate::runtime::pointer;
 use crate::runtime::windows::{WindowAction, WindowHost};
 use crate::shell::Slot;
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind, UiTokens};
-use craft_behavior::{EditEvent, Metrics, Mixed, Sense};
 use egui::{Rect, Response, Ui};
+use halopdf_behavior::{EditEvent, Metrics, Mixed, Sense};
 use std::sync::Arc;
 
 /// The closure that fills a region.
@@ -845,7 +845,7 @@ fn in_lights_flow<R>(ui: &mut Ui, mirrored: bool, body: impl FnOnce(&mut Ui) -> 
     let room = ui.max_rect();
     crate::runtime::env::with_env(
         ui,
-        |overrides| overrides.flow = Some(craft_i18n::Direction::Rtl),
+        |overrides| overrides.flow = Some(halopdf_i18n::Direction::Rtl),
         |ui| crate::runtime::env::in_room(ui, room, body),
     )
 }

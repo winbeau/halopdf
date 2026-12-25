@@ -3,7 +3,7 @@
 use emath::{Pos2, Vec2};
 use std::borrow::Cow;
 
-/// A system cursor: craft-behavior's copy of egui's set, converted by `runtime::egui::output`.
+/// A system cursor: halopdf-behavior's copy of egui's set, converted by `runtime::egui::output`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 #[expect(missing_docs, reason = "the names are the system cursor names")]
@@ -46,7 +46,7 @@ pub enum CursorIcon {
 }
 
 /// An icon's egui-free key (5.2), so plain data such as [`PaintedCursor::Tool`] names icons without egui.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, craft_ui_macros::PlainData)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, halopdf_ui_macros::PlainData)]
 pub struct IconId(Cow<'static, str>);
 
 impl IconId {

@@ -9,22 +9,22 @@
 //! claims the nudges declares Increment and Decrement on its node, and an AccessKit step moves what it holds as the
 //! arrow toward or away from the reading end does.
 
-use craft_behavior::geometry::CropBox;
-use craft_behavior::kurbo::{Point, Rect};
-use craft_behavior::{CancelReason, CanvasView};
-use craft_keymap::{Chord, Key as ChordKey, Mods};
-use craft_ui::buttons::Button;
-use craft_ui::canvas::{CanvasTool, CropOverlay, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::popover::Popover;
-use craft_ui::primitives::Draw;
-use craft_ui::runtime::commands::{self, EditCommands, FireSource};
-use craft_ui::runtime::frame::take_output;
-use craft_ui::testing::access::Declared;
-use craft_ui::testing::focus::{AccessActionKind, key_release};
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::{ToolFixture, pointer, trial};
 use egui::{Key, Modifiers};
+use halopdf_behavior::geometry::CropBox;
+use halopdf_behavior::kurbo::{Point, Rect};
+use halopdf_behavior::{CancelReason, CanvasView};
+use halopdf_keymap::{Chord, Key as ChordKey, Mods};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::canvas::{CanvasTool, CropOverlay, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::runtime::commands::{self, EditCommands, FireSource};
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::testing::access::Declared;
+use halopdf_ui::testing::focus::{AccessActionKind, key_release};
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::{ToolFixture, pointer, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -188,14 +188,14 @@ fn a_crop_frame_takes_the_arrows_enter_and_escape_before_the_tool() {
     let start = crop.borrow().rect;
     // Nothing focused: the window's arrows and Escape reach the frame.
     canvas.fixture().key(Key::ArrowRight, Modifiers::NONE).settle();
-    assert_eq!(crop.borrow().rect, start + craft_behavior::kurbo::Vec2::new(1.0, 0.0), "the arrow moves the whole frame");
+    assert_eq!(crop.borrow().rect, start + halopdf_behavior::kurbo::Vec2::new(1.0, 0.0), "the arrow moves the whole frame");
     canvas.fixture().key(Key::Escape, Modifiers::NONE).settle();
     assert_eq!(reports.get(), (false, true), "Escape discards");
     // The canvas focused: it is the first Tab stop, the frame the next.
     canvas.fixture().key(Key::Tab, Modifiers::NONE).settle();
     assert_eq!(canvas.fixture().focused(), Some(canvas.canvas_id()), "Tab focuses the canvas");
     canvas.fixture().key(Key::ArrowDown, Modifiers::SHIFT).settle();
-    assert_eq!(crop.borrow().rect, start + craft_behavior::kurbo::Vec2::new(1.0, 10.0), "Shift moves the frame by ten");
+    assert_eq!(crop.borrow().rect, start + halopdf_behavior::kurbo::Vec2::new(1.0, 10.0), "Shift moves the frame by ten");
     canvas.fixture().key(Key::Enter, Modifiers::NONE).settle();
     assert_eq!(reports.get(), (true, true), "Enter applies");
     assert!(canvas.tool().seen.is_empty(), "the tool gets none of the frame's keys: {:?}", canvas.tool().seen);

@@ -1,10 +1,10 @@
 //! The arrow of a select: the stroked chevron by default, the filled down triangle under `DropdownArrow::Triangle`.
 
-use craft_ui::contract::{Bind, Entry, Show as _};
-use craft_ui::controls::disclosure::DropdownArrow;
-use craft_ui::pickers::Select;
-use craft_ui::testing::{Fixture, trial};
 use egui::Shape;
+use halopdf_ui::contract::{Bind, Entry, Show as _};
+use halopdf_ui::controls::disclosure::DropdownArrow;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// Whether a select shown under `arrow` (`None`: the app sets none) paints a filled triangle, and whether it paints a
 /// stroked chevron (an open three-point line), inside its rect.

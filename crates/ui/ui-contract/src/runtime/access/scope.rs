@@ -10,9 +10,9 @@ use crate::runtime::inspect::Finding;
 use crate::runtime::layout_memory;
 use crate::runtime::memory::{self, sub};
 use crate::runtime::pass_state;
-use craft_behavior::PressState;
-use craft_theme::{Flags, variant::Tone};
 use egui::{Context, Id, Rect, Vec2};
+use halopdf_behavior::PressState;
+use halopdf_theme::{Flags, variant::Tone};
 
 /// Whether a field label names its control or describes it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

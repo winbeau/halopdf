@@ -21,9 +21,9 @@ use crate::primitives::{TextKey, TextOptions, TextRun};
 use crate::runtime::env::Label;
 use crate::runtime::overlay::CloseReason;
 use crate::text::{Adornment, place, reserve};
-use craft_behavior::{HitLevel, HitPriority, NavMove, PartKey, PlainText, Preview, Selection, Sense};
-use craft_i18n::matcher::Matcher;
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::{HitLevel, HitPriority, NavMove, PartKey, PlainText, Preview, Selection, Sense};
+use halopdf_i18n::matcher::Matcher;
 
 /// The text part.
 const TEXT: PartKey = PartKey::new("text");

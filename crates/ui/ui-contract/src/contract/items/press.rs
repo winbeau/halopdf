@@ -10,8 +10,8 @@ use crate::runtime::focus;
 use crate::runtime::frame;
 use crate::runtime::memory::sub;
 use crate::runtime::motion::Animate as _;
-use craft_behavior::{Flow, ItemLayout, MiddleButton, PointerButton, PressPhase, SelectionChange, Sense};
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{Flow, ItemLayout, MiddleButton, PointerButton, PressPhase, SelectionChange, Sense};
 
 impl<C: Collection> ItemsHooks<'_, '_, C> {
     /// What a press on an enabled row does besides selecting it: it activates the row at once, or on release, or opens
@@ -70,7 +70,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         }
         self.pressed = match cx.core.press.phase {
             PressPhase::Down { start, .. } | PressPhase::Held { start, .. }
-                if start.button == craft_behavior::PointerButton::Primary && local(start.origin).y >= 0.0 =>
+                if start.button == halopdf_behavior::PointerButton::Primary && local(start.origin).y >= 0.0 =>
             {
                 let origin = local(start.origin);
                 layout.hit(origin, offset).filter(|&at| self.source.enabled(at) && layout.shown(at)).and_then(|at| {
@@ -90,7 +90,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         {
             // A second press, slow or not, ends the wait of the first.
             self.drags.slow = None;
-            let primary = start.button == craft_behavior::PointerButton::Primary;
+            let primary = start.button == halopdf_behavior::PointerButton::Primary;
             if let Some(at) = layout.hit(local(start.origin), offset).filter(|&at| self.source.enabled(at) && layout.shown(at)) {
                 let on_toggle = self.toggle_cell(props, layout, at, offset, local(start.origin));
                 // A secondary press on a toggle cell asks for the cell's menu and neither toggles nor picks.
@@ -120,7 +120,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
                     let again = plain && self.keeps_pick(at, start.clicks);
                     let slow = primary
                         && start.clicks == 1
-                        && mods == craft_keymap::Mods::NONE
+                        && mods == halopdf_keymap::Mods::NONE
                         && props.slow_click_rename
                         && props.rename
                         && !self.source.section_stop(at)
@@ -206,7 +206,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         // A click on a row's thumbnail is also a click on the row: the item reports the thumbnail's click and an unmodified click picks
         // in the same pass.
         if let (Some(PressPhase::Release { click: true, start, .. }), Some(target)) = (outcome.phase, outcome.target)
-            && start.button == craft_behavior::PointerButton::Primary
+            && start.button == halopdf_behavior::PointerButton::Primary
             && target.part.is_some()
             && target.sense.contains(Sense::PICKS_ITEM)
             && local(start.origin).y >= 0.0
@@ -226,7 +226,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
             PressPhase::Release { click, start, pos, .. } => {
                 if click
                     && props.menu_on_click
-                    && start.button == craft_behavior::PointerButton::Primary
+                    && start.button == halopdf_behavior::PointerButton::Primary
                     && crate::primitives::sensing::read_outcome(&ctx, ArenaId::new(cx.core.id))
                         .hover
                         .find(|hit| hit.part.is_some() && hit.sense.takes_press())
@@ -295,7 +295,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         // it.
         let released = crate::runtime::pointer::frame_raw(&ctx);
         let hover = crate::primitives::sensing::read_outcome(&ctx, ArenaId::new(cx.core.id)).hover;
-        let menu_at = if released.release == Some(craft_behavior::PointerButton::Secondary)
+        let menu_at = if released.release == Some(halopdf_behavior::PointerButton::Secondary)
             && cx.core.response.hovered()
             && hover.find(|hit| hit.part.is_some() && hit.sense.contains(Sense::CONTEXT_CLICK) && !hit.sense.contains(Sense::PICKS_ITEM)).is_none()
         {
@@ -336,7 +336,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
             self.drags.slow = None;
             return;
         };
-        let due = released + craft_behavior::press::MULTI_CLICK_TIME;
+        let due = released + halopdf_behavior::press::MULTI_CLICK_TIME;
         if cx.now() >= due {
             self.drags.slow = None;
             self.begin_rename(comp, cx, at);
@@ -402,12 +402,12 @@ fn item_openers(ui: &Ui, ctx: &Context, id: Id, enabled: bool, openers: Vec<Item
 }
 
 /// The id of the response `CollectionResponse::opener` gives for the part `part` of the item `item`.
-fn opener_id(item: Id, part: craft_behavior::PartRef) -> Id {
+fn opener_id(item: Id, part: halopdf_behavior::PartRef) -> Id {
     sub(item, ("opener", part))
 }
 
 /// Whether a menu or popover hung from the part `part` of the item `item` (`ItemCx::part_opener`) is open: an item
 /// keeps such a part shown while its menu is.
-pub fn item_part_open(ctx: &Context, item: Id, part: impl Into<craft_behavior::PartRef>) -> bool {
+pub fn item_part_open(ctx: &Context, item: Id, part: impl Into<halopdf_behavior::PartRef>) -> bool {
     crate::contract::overlay::container_open::opened_from(ctx, opener_id(item, part.into()))
 }

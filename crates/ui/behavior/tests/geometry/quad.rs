@@ -1,7 +1,7 @@
 //! The transform box: corner, edge, turn and distort drags.
 
-use craft_behavior::geometry::{BoxPart, BoxRules, BoxState, ScaleRule, drag};
-use craft_keymap::Mods;
+use halopdf_behavior::geometry::{BoxPart, BoxRules, BoxState, ScaleRule, drag};
+use halopdf_keymap::Mods;
 use kurbo::{Point, Rect, Vec2};
 
 fn p(x: f64, y: f64) -> Point {

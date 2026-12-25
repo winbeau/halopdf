@@ -1,10 +1,10 @@
 //! `path_runs`: the screen polylines a path outline is stroked from.
 
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{BezPath, Point};
-use craft_ui::canvas_controls::path_runs;
-use craft_ui::testing::trial;
 use egui::{Pos2, Rect, vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{BezPath, Point};
+use halopdf_ui::canvas_controls::path_runs;
+use halopdf_ui::testing::trial;
 
 fn view() -> CanvasView {
     CanvasView::new(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)), Point::new(200.0, 150.0), 1.0)

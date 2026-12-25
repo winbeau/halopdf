@@ -1,11 +1,11 @@
 [package]
-name = "craft-ui-macros"
+name = "halopdf-ui-macros"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Derives and function-like macros of craft-ui: components, props, styles, words, stories and trials"
+description = "Derives and function-like macros of halopdf-ui: components, props, styles, words, stories and trials"
 
 [lib]
 proc-macro = true

@@ -1,14 +1,14 @@
 //! The menu bar: what the help search finds.
 
-use craft_host::target::Os;
-use craft_i18n::Direction;
-use craft_ui::contract::Show as _;
-use craft_ui::menu::MenuItem;
-use craft_ui::menu::bar::{MenuBar, MenuHelp, MenuTitle};
-use craft_ui::menu::search::HelpEntry;
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers};
+use halopdf_host::target::Os;
+use halopdf_i18n::Direction;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::menu::MenuItem;
+use halopdf_ui::menu::bar::{MenuBar, MenuHelp, MenuTitle};
+use halopdf_ui::menu::search::HelpEntry;
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// A menu bar with File, Edit and Help.
 struct Rig {
@@ -102,9 +102,9 @@ fn a_letter_runs_the_row_it_marks_in_a_menu_a_title_click_opened() {
 /// nothing, and then the menu asks for none.
 #[trial]
 fn a_pointer_move_over_menu_rows_lights_the_row_under_it_in_that_frame() {
-    use craft_behavior::MotionMode;
-    use craft_ui::runtime::env::Scale;
-    use craft_ui::testing::pointer;
+    use halopdf_behavior::MotionMode;
+    use halopdf_ui::runtime::env::Scale;
+    use halopdf_ui::testing::pointer;
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::rc::Rc;
@@ -240,7 +240,7 @@ fn a_row_whose_label_changed_since_the_menu_last_opened_takes_its_new_letter() {
 }
 
 /// A view of a menu bar with a File menu.
-#[derive(craft_ui::contract::MemoProps)]
+#[derive(halopdf_ui::contract::MemoProps)]
 struct MainMenu {}
 
 fn main_menu(_: &mut MainMenu, ui: &mut egui::Ui) {
@@ -254,8 +254,8 @@ fn main_menu(_: &mut MainMenu, ui: &mut egui::Ui) {
 /// bar, and Alt with a title's marked letter opens that menu.
 #[trial]
 fn a_settled_menu_bar_takes_its_mnemonics_and_f10() {
-    use craft_ui::contract::MemoView;
-    use craft_ui::testing::{MemoRun, last_frame_memo_runs};
+    use halopdf_ui::contract::MemoView;
+    use halopdf_ui::testing::{MemoRun, last_frame_memo_runs};
     let mut fixture = Fixture::new(|ui| {
         MemoView::new("title", MainMenu {}, main_menu).show(ui);
     });
@@ -275,21 +275,21 @@ fn a_settled_menu_bar_takes_its_mnemonics_and_f10() {
 }
 
 /// A view beside the menu bar that reads nothing the menu changes.
-#[derive(craft_ui::contract::MemoProps)]
+#[derive(halopdf_ui::contract::MemoProps)]
 struct Status {}
 
 fn status(_: &mut Status, ui: &mut egui::Ui) {
-    craft_ui::display::Text::new("Ready").show(ui);
+    halopdf_ui::display::Text::new("Ready").show(ui);
 }
 
 #[trial]
 fn switching_sibling_submenus_paints_only_the_new_submenu() {
-    use craft_behavior::MotionMode;
-    use craft_ui::contract::MemoView;
-    use craft_ui::menu::Menu;
-    use craft_ui::runtime::env::Scale;
-    use craft_ui::testing::{MemoRun, last_frame_memo_runs, pointer};
     use egui::Shape;
+    use halopdf_behavior::MotionMode;
+    use halopdf_ui::contract::MemoView;
+    use halopdf_ui::menu::Menu;
+    use halopdf_ui::runtime::env::Scale;
+    use halopdf_ui::testing::{MemoRun, last_frame_memo_runs, pointer};
 
     for motion in [MotionMode::Full, MotionMode::Off] {
         let mut fixture = Fixture::new(move |ui| {
@@ -357,8 +357,8 @@ fn switching_sibling_submenus_paints_only_the_new_submenu() {
 /// In between the view replays again.
 #[trial]
 fn holding_alt_runs_the_memoized_view_of_a_menu_bar() {
-    use craft_ui::contract::MemoView;
-    use craft_ui::testing::{MemoRun, last_frame_memo_runs};
+    use halopdf_ui::contract::MemoView;
+    use halopdf_ui::testing::{MemoRun, last_frame_memo_runs};
     let mut fixture = Fixture::new(|ui| {
         MemoView::new("title", MainMenu {}, main_menu).show(ui);
     });
@@ -377,7 +377,7 @@ fn holding_alt_runs_the_memoized_view_of_a_menu_bar() {
 }
 
 /// What a window's own Space does: the canvas's momentary Hand, say.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui::contract::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui::contract::CommandSet)]
 #[command(prefix = "trialHand", scope = "trial.hand")]
 #[non_exhaustive]
 pub enum HandCommand {
@@ -390,11 +390,11 @@ pub enum HandCommand {
 /// the keyboard back to the stop the bar took it from. Enter and Down still open the focused title's menu.
 #[trial]
 fn space_on_the_focused_bar_opens_no_menu_and_reaches_the_window() {
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::layout_components::Stack;
-    use craft_ui::runtime::commands::Commands as _;
-    use craft_ui::runtime::focus::{FocusTarget, request};
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::layout_components::Stack;
+    use halopdf_ui::runtime::commands::Commands as _;
+    use halopdf_ui::runtime::focus::{FocusTarget, request};
     use std::cell::Cell;
     use std::rc::Rc;
     let (hands, clicks, button) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)), Rc::new(Cell::new(None)));
@@ -404,7 +404,7 @@ fn space_on_the_focused_bar_opens_no_menu_and_reaches_the_window() {
             MenuItem::new("&New").show(ui);
         })];
         MenuBar::new("Main menu", titles).show(ui);
-        Stack::new().command_scope(<HandCommand as craft_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
+        Stack::new().command_scope(<HandCommand as halopdf_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
             while cx.take_command::<HandCommand>().is_some() {
                 seen_hands.set(seen_hands.get() + 1);
             }
@@ -453,10 +453,10 @@ fn space_on_the_focused_bar_opens_no_menu_and_reaches_the_window() {
 /// gives the keyboard back to the canvas, so Space, the canvas's Hand, matches there and leaves the bar in one press.
 #[trial]
 fn space_on_a_bar_focused_from_nothing_goes_to_the_document_canvas() {
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::layout_components::Stack;
-    use craft_ui::runtime::commands::Commands as _;
-    use craft_ui::runtime::focus::{KeyUse, host_canvas};
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::layout_components::Stack;
+    use halopdf_ui::runtime::commands::Commands as _;
+    use halopdf_ui::runtime::focus::{KeyUse, host_canvas};
     use std::cell::Cell;
     use std::rc::Rc;
     let canvas = egui::Id::unique("document canvas");
@@ -467,7 +467,7 @@ fn space_on_a_bar_focused_from_nothing_goes_to_the_document_canvas() {
             MenuItem::new("&New").show(ui);
         })];
         MenuBar::new("Main menu", titles).show(ui);
-        Stack::new().command_scope(<HandCommand as craft_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
+        Stack::new().command_scope(<HandCommand as halopdf_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
             while cx.take_command::<HandCommand>().is_some() {
                 seen_hands.set(seen_hands.get() + 1);
             }

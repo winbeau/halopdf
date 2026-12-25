@@ -1,11 +1,11 @@
 //! `Surface`: the pure shapes of a surface kind.
 
 use crate::style::{Corners, SurfaceEdge, SurfaceKind, SurfaceStyle, UiTokens, surface_style};
-use craft_i18n::Direction;
 use egui::emath::GuiRounding as _;
 use egui::epaint::{Mesh, RectShape};
 use egui::layers::ShapeIdx;
 use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Shape, StrokeKind, Ui, Vec2, vec2};
+use halopdf_i18n::Direction;
 
 /// The surface painter: shadow, fill, then edge.
 pub struct Surface;

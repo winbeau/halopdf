@@ -1,12 +1,12 @@
 //! A step that cannot move a value is not offered: a value at the end of its range declares no step past it, and a
 //! value that wraps declares both steps at either end.
 
-use craft_ui::choice::Rating;
-use craft_ui::contract::{Props as _, Role, Show as _};
-use craft_ui::testing::access::Declared;
-use craft_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
-use craft_ui::value_drag::AngleDial;
 use egui::Ui;
+use halopdf_ui::choice::Rating;
+use halopdf_ui::contract::{Props as _, Role, Show as _};
+use halopdf_ui::testing::access::Declared;
+use halopdf_ui::testing::{Fixture, Story, StoryData, StoryOutput, trial};
+use halopdf_ui::value_drag::AngleDial;
 
 fn top_rating(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     Rating::new(data.bind("stars", 5u8), 5).label("Rating").show(ui).into()

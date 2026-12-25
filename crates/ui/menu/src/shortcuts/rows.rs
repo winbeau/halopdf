@@ -3,10 +3,10 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use craft_i18n::Folder;
-use craft_keymap::chord::{Platform, Trigger};
-use craft_keymap::command::CommandRef;
-use craft_keymap::keymap::{Binding, CommandDef, CommandKind, ConflictKind, Keymap, Overrides};
+use halopdf_i18n::Folder;
+use halopdf_keymap::chord::{Platform, Trigger};
+use halopdf_keymap::command::CommandRef;
+use halopdf_keymap::keymap::{Binding, CommandDef, CommandKind, ConflictKind, Keymap, Overrides};
 
 use crate::shortcuts::Options;
 use crate::shortcuts::words::{Say, around_chord};
@@ -285,13 +285,13 @@ pub(crate) fn group(area: &AreaId, b: &CommandDef, submenus: bool, text: &Say) -
 
 /// What a query asks for: the text folded by the env's `Folder`, and the trigger it spells, if any.
 struct Query {
-    matcher: craft_i18n::matcher::Matcher,
+    matcher: halopdf_i18n::matcher::Matcher,
     trigger: Option<Trigger>,
 }
 
 impl Query {
     fn new(q: &str, platform: Platform, folder: &Folder) -> Query {
-        let matcher = craft_i18n::matcher::Matcher::new(folder, q.trim());
+        let matcher = halopdf_i18n::matcher::Matcher::new(folder, q.trim());
         let trigger = Trigger::parse(q.trim()).ok().map(|t| t.effective(platform));
         Query { matcher, trigger }
     }

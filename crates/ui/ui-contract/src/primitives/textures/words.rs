@@ -1,6 +1,6 @@
 //! The words of a picture that could not be made.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words a painter shows for a failed texture (`LoadFailure::text`).
     pub struct TextureWords {
         missing: "textures.missing" = "The file is missing";

@@ -7,9 +7,9 @@ use crate::form::{Field, FieldGroup};
 use crate::primitives::IconSpec;
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::{IconId, Mixed};
-use craft_theme::ControlSize;
 use egui::Ui;
+use halopdf_behavior::{IconId, Mixed};
+use halopdf_theme::ControlSize;
 
 fn modes() -> [Entry<u8>; 3] {
     [Entry::new(0, "Normal"), Entry::new(1, "Multiply"), Entry::new(2, "Screen")]

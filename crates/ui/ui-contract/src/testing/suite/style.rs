@@ -10,8 +10,8 @@ use crate::style::UiTokens;
 use crate::style::{StyleColor, SurfaceKind, SurfaceLook};
 use crate::testing::fixture::Fixture;
 use crate::testing::style::{StyleLooks, StyleSeen, themes_at, tokens, with_cx};
-use craft_behavior::Input;
-use craft_theme::{
+use halopdf_behavior::Input;
+use halopdf_theme::{
     Appearance, ColorToken, Contrast, ControlSize, Flags, Mode, Resolve, Rgba, Size, State, StateMix, Stateful, TextSize, builtins, explain,
 };
 use std::sync::Arc;
@@ -77,7 +77,7 @@ fn measuring_ctx<'a>(subject: &'a Subject<'_>) -> &'a egui::Context {
 }
 
 /// The resolved looks of `source` under `variant` and `tokens`.
-fn looks_in(subject: &Subject, source: &Source, tokens: &UiTokens, variant: craft_theme::Variant) -> Option<StyleLooks> {
+fn looks_in(subject: &Subject, source: &Source, tokens: &UiTokens, variant: halopdf_theme::Variant) -> Option<StyleLooks> {
     let ctx = measuring_ctx(subject);
     match source {
         Source::Seen(seen) => Some(with_cx(ctx, tokens, variant, seen.size, |cx| seen.resolve_in(cx))),
@@ -89,13 +89,13 @@ fn looks_in(subject: &Subject, source: &Source, tokens: &UiTokens, variant: craf
     }
 }
 
-fn looks_under(subject: &Subject, source: &Source, variant: craft_theme::Variant) -> Option<StyleLooks> {
+fn looks_under(subject: &Subject, source: &Source, variant: halopdf_theme::Variant) -> Option<StyleLooks> {
     looks_in(subject, source, &tokens(Mode::Light, Contrast::Standard), variant)
 }
 
 fn listed_variants_differ_from_the_default(subject: &Subject) -> Result<(), String> {
     for source in sources(subject)? {
-        let Some(listed) = looks_under(subject, source, craft_theme::Variant::SECONDARY) else {
+        let Some(listed) = looks_under(subject, source, halopdf_theme::Variant::SECONDARY) else {
             continue;
         };
         let Some((&default, others)) = listed.variants.split_first() else {
@@ -154,7 +154,7 @@ fn unreachable_in(look: &Stateful<StyleColor>, reachable: Flags) -> Option<Strin
 fn every_flag_look_is_reachable(subject: &Subject) -> Result<(), String> {
     let reachable = reachable(subject);
     for source in sources(subject)? {
-        let Some(looks) = looks_under(subject, source, craft_theme::Variant::SECONDARY) else {
+        let Some(looks) = looks_under(subject, source, halopdf_theme::Variant::SECONDARY) else {
             continue;
         };
         if let Some(SurfaceLook { fill, border, .. }) = &looks.surface {
@@ -210,10 +210,10 @@ fn measure_contrast(subject: &Subject, source: &Source, reachable: Flags) -> Res
     for contrast in [Contrast::Standard, Contrast::High] {
         for (theme, tokens) in themes_at(contrast) {
             let table = PairTable::of(&theme, contrast);
-            let Some(first) = looks_in(subject, source, &tokens, craft_theme::Variant::SECONDARY) else {
+            let Some(first) = looks_in(subject, source, &tokens, halopdf_theme::Variant::SECONDARY) else {
                 continue;
             };
-            let variants = if first.variants.is_empty() { &[craft_theme::Variant::SECONDARY][..] } else { first.variants };
+            let variants = if first.variants.is_empty() { &[halopdf_theme::Variant::SECONDARY][..] } else { first.variants };
             for &variant in variants {
                 let Some(looks) = looks_in(subject, source, &tokens, variant) else {
                     continue;

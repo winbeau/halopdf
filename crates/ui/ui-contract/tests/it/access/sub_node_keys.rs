@@ -1,15 +1,15 @@
 //! A sub-node declares its own keys and numbers: the access tree lists its shortcut, and the owner serves the
 //! Increment, Decrement and SetValue requests aimed at it.
 
-use craft_behavior::{Input, PartKey, Sense};
-use craft_ui::contract::{Access, Common, Component, Cx, Focus as _, MeasureCx, Numeric, PartsCx, Props as _, Role, Show as _};
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::access::Declared;
-use craft_ui::testing::focus::AccessActionKind;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Id, Rect, Vec2, pos2};
+use halopdf_behavior::{Input, PartKey, Sense};
+use halopdf_ui::contract::{Access, Common, Component, Cx, Focus as _, MeasureCx, Numeric, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::access::Declared;
+use halopdf_ui::testing::focus::AccessActionKind;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -28,7 +28,7 @@ struct Seen {
 }
 
 /// A header part that declares Alt+Down and two numeric knobs, each a focus stop with a sub-node.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Pair {
     #[common]
     common: Common,
@@ -70,15 +70,15 @@ impl Component for Pair {
     }
 
     fn update(&mut self, cx: &mut Cx<'_, Self>) {
-        if cx.intents().take(craft_behavior::Intent::Open) {
+        if cx.intents().take(halopdf_behavior::Intent::Open) {
             self.seen.opened.set(self.seen.opened.get() + 1);
         }
         let active = cx.active_part().filter(|part| part.key == KNOB).and_then(|part| part.index);
         while let Some((mv, _)) = cx.intents().take_move() {
             let Some(at) = active else { continue };
             let by = match mv {
-                craft_behavior::NavMove::Forward => STEP,
-                craft_behavior::NavMove::Back => -STEP,
+                halopdf_behavior::NavMove::Forward => STEP,
+                halopdf_behavior::NavMove::Back => -STEP,
                 _ => continue,
             };
             self.seen.knobs.borrow_mut()[at as usize] += by;

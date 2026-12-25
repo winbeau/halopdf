@@ -1,8 +1,8 @@
 //! The installed clipboard, its egui backend, and the once-per-frame late paste flag.
 
 use crate::runtime::pass_state;
-use craft_platform::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, Flavor, RGBA8, TEXT};
 use egui::{ColorImage, Context};
+use halopdf_desktop::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, Flavor, RGBA8, TEXT};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 

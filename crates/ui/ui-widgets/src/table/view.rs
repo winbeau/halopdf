@@ -14,8 +14,8 @@ use crate::list::{DropTest, ListRow, RowEvent, RowTest, RowText};
 use crate::menu::{Menu, MenuItem};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{ColumnKey, ItemSource, Metrics, Selection, SpanLayout};
 use egui::{Rect, Ui};
+use halopdf_behavior::{ColumnKey, ItemSource, Metrics, Selection, SpanLayout};
 use std::hash::Hash;
 
 /// The header menu's popup.

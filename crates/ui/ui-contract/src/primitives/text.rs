@@ -6,10 +6,10 @@ use crate::runtime::egui::text_layout;
 pub use crate::style::Span;
 use crate::style::text_measure::{paragraph_job, span_format};
 use crate::style::{LetterCase, StyleColor, TypeRole, UiTokens};
-use craft_i18n::Direction;
 use egui::epaint::text::FontCacheRevision;
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{Color32, Context, Galley};
+use halopdf_i18n::Direction;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -547,7 +547,7 @@ impl TextRun<'_> {
         if ends.len() - 1 <= Self::READABLE_CHARACTERS + 1 {
             return whole;
         }
-        let rtl_text = !self.is_rtl(env) && craft_i18n::base_direction(&full) == Some(Direction::Rtl);
+        let rtl_text = !self.is_rtl(env) && halopdf_i18n::base_direction(&full) == Some(Direction::Rtl);
         let width = |pieces: &[Piece]| text_layout::layout(ctx, self.job_cut(env, &full, pieces, rtl_text)).size().x;
         // The least is measured on the cut `layout_cut` shows at that width: for a path, its last name cut, or the
         // name whole after the ellipsis when the name is too short to cut.
@@ -588,7 +588,7 @@ impl TextRun<'_> {
         let mut job = paragraph_job(env.direction, self.ltr, wrap);
         let base = self.color.map_or(env.ink, StyleColor::egui);
         let text = &env.tokens.color.text;
-        let to_color = |c: craft_theme::Rgba| Color32::from_rgba_unmultiplied(c.0[0], c.0[1], c.0[2], c.0[3]);
+        let to_color = |c: halopdf_theme::Rgba| Color32::from_rgba_unmultiplied(c.0[0], c.0[1], c.0[2], c.0[3]);
         for (span, text_part) in parts {
             let color = if span.muted {
                 to_color(text.muted)
@@ -621,7 +621,7 @@ impl TextRun<'_> {
             return whole;
         }
         // Right-to-left text in a left-to-right paragraph keeps its ellipsis at its own end, the left.
-        let rtl_text = !self.is_rtl(env) && craft_i18n::base_direction(full) == Some(Direction::Rtl);
+        let rtl_text = !self.is_rtl(env) && halopdf_i18n::base_direction(full) == Some(Direction::Rtl);
         let layout = |pieces: &[Piece]| text_layout::layout(ctx, self.job_cut(env, full, pieces, rtl_text));
         if self.wrap == Wrap::ElidePath {
             // Leading folders go first, up to the separator before the last name, then the name itself is cut.
@@ -860,7 +860,7 @@ pub struct ChordText {
 }
 
 impl ChordText {
-    /// A chord already formatted by craft-keymap's pure function over `craft_keymap::layout`.
+    /// A chord already formatted by halopdf-keymap's pure function over `halopdf_keymap::layout`.
     pub fn new(formatted: impl Into<String>) -> Self {
         ChordText { text: formatted.into() }
     }
@@ -880,7 +880,7 @@ pub(crate) mod memo_tests {
         with_memo,
     };
     use crate::testing::trial;
-    use craft_theme::{Appearance, Contrast, Mode, Size, TextSize, builtins, resolve};
+    use halopdf_theme::{Appearance, Contrast, Mode, Size, TextSize, builtins, resolve};
 
     fn tokens() -> UiTokens {
         let appearance =
@@ -980,7 +980,7 @@ pub(crate) mod memo_tests {
             changed.spans[0].strong = true;
             variants.push(changed);
             let mut changed = run.clone();
-            changed.spans[0].flag = Some(craft_theme::variant::Tone::Bad);
+            changed.spans[0].flag = Some(halopdf_theme::variant::Tone::Bad);
             variants.push(changed);
             let mut changed = run.clone();
             changed.color = Some(StyleColor(crate::style::rgba_color(tokens.tokens().color.text.muted)));
@@ -1022,7 +1022,7 @@ pub(crate) mod memo_tests {
             let equal_env = TextEnv { tokens: &equal_tokens, ..env };
             let equal_key = run.layout_key(ctx, &equal_env, 80.0);
             with_memo(ctx, |memo| assert!(memo.get(&equal_key).is_some(), "equal token values from distinct Arcs may reuse the entry"));
-            changed_tokens.color.text.muted = craft_theme::Rgba([12, 34, 56, 255]);
+            changed_tokens.color.text.muted = halopdf_theme::Rgba([12, 34, 56, 255]);
             let changed_tokens = UiTokens::new(Arc::new(changed_tokens), Contrast::Standard, Size::Compact);
             let styled = TextEnv { tokens: &changed_tokens, ..env };
             let mut collision = run.layout_key(ctx, &styled, 80.0);

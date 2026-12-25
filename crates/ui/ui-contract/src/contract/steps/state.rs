@@ -6,8 +6,8 @@ use crate::contract::{Component, Cx, Hover, Validity};
 use crate::runtime::access::scope;
 use crate::runtime::motion::{Drives as _, spec};
 use crate::style::{Flags, Ink, StateSet, StyleView};
-use craft_behavior::Input;
-use craft_theme::{State, StateMix};
+use halopdf_behavior::Input;
+use halopdf_theme::{State, StateMix};
 
 /// Step 12: a control with a reset value tells its label scope whether its value differs from it, and the reset value
 /// as the control words it (10.2).

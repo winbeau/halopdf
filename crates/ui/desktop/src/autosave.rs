@@ -4,7 +4,7 @@
 //! The app serializes its documents; this module decides when, writes the bytes with a small
 //! JSON sidecar, removes a copy when its document is saved or closed, and lists the copies an
 //! earlier run left behind. The recover-on-launch question is
-//! `craft_ui::dialog::RecoveryDialog` (or none: PhotoCraft reopens them without asking).
+//! `halopdf_ui::dialog::RecoveryDialog` (or none: PhotoCraft reopens them without asking).
 
 mod recovery;
 mod timer;

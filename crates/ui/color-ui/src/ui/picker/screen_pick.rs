@@ -1,12 +1,12 @@
 //! The screen-pick button: an icon button that also reports the press and drag that follow it, for Photoshop's
 //! press-and-drag sampling.
 
-use craft_behavior::{IconId, Metrics, PressPhase, Sense};
-use craft_theme::{Stateful, States, variant::Tone};
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, NoValue, Outcome, PaintUi, Pointer as _, Role, Styled as _};
-use craft_ui::primitives::IconSpec;
-use craft_ui::style::{ComponentStyle, FocusLook, IconLook, Ink, StyleCx};
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::{IconId, Metrics, PressPhase, Sense};
+use halopdf_theme::{Stateful, States, variant::Tone};
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, NoValue, Outcome, PaintUi, Pointer as _, Role, Styled as _};
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::style::{ComponentStyle, FocusLook, IconLook, Ink, StyleCx};
 
 use super::ScreenPickGesture;
 
@@ -41,7 +41,7 @@ impl Outcome for ScreenPickOutput {
 }
 
 /// The eyedropper button; its label is its accessible name.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 pub(super) struct ScreenPickButton {
     #[common]
     common: Common,

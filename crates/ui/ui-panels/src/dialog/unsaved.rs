@@ -10,12 +10,12 @@ use crate::runtime::env::{Env, Label};
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::CommonWords;
 use crate::sections::DialogRole;
-use craft_behavior::IconId;
-use craft_host::target::Os;
-use craft_keymap::{Chord, Key, Mods};
-use craft_quit::{CloseAnswer, CloseScope};
-use craft_theme::variant::Tone;
 use egui::{Context, Response, Ui};
+use halopdf_behavior::IconId;
+use halopdf_host::target::Os;
+use halopdf_keymap::{Chord, Key, Mods};
+use halopdf_quit::{CloseAnswer, CloseScope};
+use halopdf_theme::variant::Tone;
 use serde_json::{Value, json};
 
 /// The answer for one document, with whether it applies to the rest.

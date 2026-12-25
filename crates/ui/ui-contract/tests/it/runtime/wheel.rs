@@ -1,16 +1,16 @@
 //! The wheel service: the begin hook splits the pass's wheel input among last pass's takers.
 
-use craft_behavior::{GESTURE_GAP, Sense, Wheel, WheelNotch, WheelPhase, WheelTaker, WheelUnit};
-use craft_host::target::Os;
-use craft_ui::contract::{Common, Component, Cx, Pointer as _, Props as _, Role, Show as _};
-use craft_ui::runtime::env::{RootEnv, WheelSpeed};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer;
-use craft_ui::testing::sensing::{ProbeRoot, show};
-use craft_ui::testing::wheel::{register, take, take_share};
-use craft_ui::testing::{Fixture, Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Event, Id, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, Response, TouchPhase, Vec2, ViewportId};
+use halopdf_behavior::{GESTURE_GAP, Sense, Wheel, WheelNotch, WheelPhase, WheelTaker, WheelUnit};
+use halopdf_host::target::Os;
+use halopdf_ui::contract::{Common, Component, Cx, Pointer as _, Props as _, Role, Show as _};
+use halopdf_ui::runtime::env::{RootEnv, WheelSpeed};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer;
+use halopdf_ui::testing::sensing::{ProbeRoot, show};
+use halopdf_ui::testing::wheel::{register, take, take_share};
+use halopdf_ui::testing::{Fixture, Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -238,7 +238,7 @@ fn speed_steps(os: Os, speed: WheelSpeed) -> [Took; 4] {
     };
     let at = Pos2::new(200.0, 150.0);
     let mut frames = Frames::new();
-    craft_ui::testing::windows::set_os(&frames.ctx, os);
+    halopdf_ui::testing::windows::set_os(&frames.ctx, os);
     frames.root(RootEnv::default().wheel_speed(speed));
     frames.idle(2, &mut show);
     frames.frame(vec![pointer::moved(at)], &mut show);
@@ -301,7 +301,7 @@ const NOTCH: f32 = 25.0;
 /// A wheel taker that reads its share each pass, eases the share's line scroll as a canvas eases its line pan, and
 /// marks its gesture moved when asked: the `Pointer` methods, called as a component calls them. Each pass logs the
 /// share it took and the step its ease paid.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Easer<'a> {
     #[common]
     common: Common,

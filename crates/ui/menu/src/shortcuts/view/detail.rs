@@ -1,20 +1,20 @@
 //! The detail pane: the selected command's name and place, its current shortcuts with Remove, the New Shortcut
 //! field (recording, or typed entry), Context, the holders of the new chord, and Assign, Use Default and Clear.
 
-use craft_keymap::command::CommandRef;
-use craft_keymap::keymap::Binding;
-use craft_keymap::scope::Scope;
-use craft_ui::buttons::{Button, IconButton, Link};
-use craft_ui::contract::{Bind, BodyCx, Entry, Props as _, Scroll, Show as _, ShowContainer as _, clicked};
-use craft_ui::display::{Elide, Shade, Text};
-use craft_ui::form::Field;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::pickers::Select;
-use craft_ui::primitives::IconSpec;
-use craft_ui::runtime::focus::{self, FocusTarget};
-use craft_ui::style::TypeRole;
-use craft_ui::text::TextField;
 use egui::Ui;
+use halopdf_keymap::command::CommandRef;
+use halopdf_keymap::keymap::Binding;
+use halopdf_keymap::scope::Scope;
+use halopdf_ui::buttons::{Button, IconButton, Link};
+use halopdf_ui::contract::{Bind, BodyCx, Entry, Props as _, Scroll, Show as _, ShowContainer as _, clicked};
+use halopdf_ui::display::{Elide, Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::style::TypeRole;
+use halopdf_ui::text::TextField;
 
 use crate::shortcuts::recorder::ChordRecorder;
 use crate::shortcuts::state::{DialogState, Env, Target};
@@ -119,7 +119,7 @@ fn of_command(ui: &mut Ui, now: f64, env: &mut Env<'_>, state: &mut DialogState,
             Text::new(around_chord(env.text.rtl(), &shown, &chord)).show(ui);
             if editable {
                 let name = words.remove_chord_from_label.fill(&[("chord", &text), ("label", &label)]);
-                let button = IconButton::new(IconSpec::svg(craft_behavior::IconId::new("close")))
+                let button = IconButton::new(IconSpec::svg(halopdf_behavior::IconId::new("close")))
                     .id_salt(("remove", n))
                     .label(name.clone())
                     .tooltip(name)
@@ -203,7 +203,7 @@ pub(super) fn new_shortcut(ui: &mut Ui, now: f64, env: &mut Env<'_>, state: &mut
             }
         }
         if let Some(error) = state.type_error.clone() {
-            Text::new(error).tone(craft_theme::variant::Tone::Warn).show(ui);
+            Text::new(error).tone(halopdf_theme::variant::Tone::Warn).show(ui);
         }
         return;
     }

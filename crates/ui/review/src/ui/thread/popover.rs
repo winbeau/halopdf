@@ -1,16 +1,16 @@
 //! The thread popover and the comment composer.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::overlay::{Dismiss, Outside};
-use craft_ui::contract::{Bind, Pattern, Props as _, Show as _, ShowContainer as _, clicked};
-use craft_ui::display::{Shade, Text};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::popover::Popover;
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::runtime::focus::Initial;
-use craft_ui::style::TypeRole;
-use craft_ui::text::TextField;
 use egui::{Pos2, Ui};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::overlay::{Dismiss, Outside};
+use halopdf_ui::contract::{Bind, Pattern, Props as _, Show as _, ShowContainer as _, clicked};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::runtime::focus::Initial;
+use halopdf_ui::style::TypeRole;
+use halopdf_ui::text::TextField;
 
 use crate::ui::avatar::Avatar;
 

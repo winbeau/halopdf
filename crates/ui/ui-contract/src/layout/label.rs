@@ -2,8 +2,8 @@
 
 use crate::runtime::layout_memory;
 use crate::runtime::memory::sub;
-use craft_behavior::{Flow, LabelColumn, LabelPlacement};
 use egui::{Id, Ui, Vec2};
+use halopdf_behavior::{Flow, LabelColumn, LabelPlacement};
 
 /// Places a label of `label` size with baseline `label_baseline` and the control of the row `id` in `flow`'s
 /// rect. The label's baseline follows the control baseline `record_control_baseline` stored last pass; on the

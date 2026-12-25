@@ -2,7 +2,7 @@
 
 use crate::contract::collection::{CollectionResponse, ColumnRequest, HeaderMenuRequest, ItemsOut};
 use crate::contract::{Collection, ColumnCommands, Cx};
-use craft_behavior::ColumnKey;
+use halopdf_behavior::ColumnKey;
 
 impl<C: Collection> Cx<'_, C> {
     /// The selection the item step holds this pass: the app's binding when it has one, else the one the item step

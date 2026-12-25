@@ -1,12 +1,12 @@
 //! A tabbed `ParamDialog` hosted in a `DialogHost`: every tab's values open, validate and answer together, the hosted
 //! dialog opens on its tab and the host moves it, and a read-only tab shows its values without a control.
 
-use craft_ui::contract::Bind;
-use craft_ui::dialog::{DialogHost, DialogResult, dialog_id};
-use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamTab};
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::{Fixture, trial};
 use egui::Vec2;
+use halopdf_ui::contract::Bind;
+use halopdf_ui::dialog::{DialogHost, DialogResult, dialog_id};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamTab};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::{Fixture, trial};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

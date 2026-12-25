@@ -60,7 +60,7 @@ pub fn logic(ctx: &Context, close_requested: impl FnOnce() -> CloseDecision) {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn before_ui(ctx: &Context, window: &impl raw_window_handle::HasWindowHandle) {
     #[cfg(windows)]
-    windows::route_root(ctx, || craft_window::native::NativeWindow::of_handle(window));
+    windows::route_root(ctx, || halopdf_window::native::NativeWindow::of_handle(window));
     #[cfg(not(windows))]
     let _ = window;
     fit_once(ctx);
@@ -89,9 +89,9 @@ fn fit_once(ctx: &Context) {
 #[cfg(not(target_arch = "wasm32"))]
 fn fit_first(ctx: &Context) -> bool {
     use crate::runtime::windows::{WindowAction, WindowHost};
-    use craft_host::target::{Os, WindowState};
-    use craft_window::desktop::fits;
     use egui::ViewportId;
+    use halopdf_host::target::{Os, WindowState};
+    use halopdf_window::desktop::fits;
     let host = WindowHost::of(ctx);
     let monitor = ctx.input(|input| input.viewport().monitor_size);
     let (Some(facts), Some(monitor)) = (host.facts(ViewportId::ROOT), monitor) else { return false };

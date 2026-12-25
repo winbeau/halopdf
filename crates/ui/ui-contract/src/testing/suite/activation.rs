@@ -9,8 +9,8 @@ use crate::runtime::egui::fixture::AccessActionKind;
 use crate::testing::fixture::Fixture;
 use crate::testing::pointer;
 use crate::testing::story::{EditKind, Required, StoryData, StoryOutput};
-use craft_behavior::Input;
 use egui::{Id, Key, Modifiers};
+use halopdf_behavior::Input;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -64,7 +64,7 @@ fn each_part_activates_once(subject: &Subject) -> Result<(), String> {
     for story in &subject.stories {
         let fixture = &subject.base(story).fixture;
         let Some(id) = fixture.root_id() else { continue };
-        let mut parts = crate::runtime::pointer::sensing_parts(fixture.ctx(), id, craft_behavior::Sense::CLICK);
+        let mut parts = crate::runtime::pointer::sensing_parts(fixture.ctx(), id, halopdf_behavior::Sense::CLICK);
         parts.dedup();
         for part in parts {
             // Paths: 0 click, 1 AccessKit Click, 2 and 3 the activation keys.

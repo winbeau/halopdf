@@ -4,14 +4,14 @@ use super::pictures::{PageMetrics, PagePictures};
 use super::{PageSnap, PageSource as _, PageView, PageViewState};
 use crate::layout::{LayoutOptions, PageDisplay};
 use crate::ui::fixtures::{DemoPages, PAPER, demo_placed};
-use craft_behavior::geometry::{SnapKind, SnapOptions, SnapTarget};
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use craft_behavior::{Axis, CancelReason, CanvasView};
-use craft_ui::canvas::{Canvas, CanvasTool, ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer};
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::primitives::Draw;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::{Pos2, Ui};
+use halopdf_behavior::geometry::{SnapKind, SnapOptions, SnapTarget};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::{Axis, CancelReason, CanvasView};
+use halopdf_ui::canvas::{Canvas, CanvasTool, ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer};
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 /// Pages in the story document: enough to scroll.
 const PAGES: usize = 6;
@@ -129,7 +129,7 @@ fn snapped_margins(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 
 #[story(PageMetrics, covers = [Default], drive = Drive::Never)]
 fn page_metrics(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let room = craft_ui::testing::stage(ui);
+    let room = halopdf_ui::testing::stage(ui);
     let view = CanvasView::new(room, Point::new(f64::from(room.width()) / 2.0, f64::from(room.height()) / 2.0), 1.0);
     let shown = Canvas::new("Document").view(view).show_at(ui, room, |ui, body| PageMetrics::new().show_at(ui, body.rect));
     shown.inner.map(StoryOutput::from).unwrap_or_default()
@@ -137,7 +137,7 @@ fn page_metrics(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
 
 #[story(PagePictures<'static>, covers = [Default], drive = Drive::Never)]
 fn page_pictures(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let room = craft_ui::testing::stage(ui);
+    let room = halopdf_ui::testing::stage(ui);
     let pages = DemoPages::new(1);
     let placed = demo_placed(1, Pos2::new(room.min.x + 20.0, room.min.y + 10.0));
     let view = CanvasView::new(room, Point::new(f64::from(room.width()) / 2.0, f64::from(room.height()) / 2.0), 1.0);

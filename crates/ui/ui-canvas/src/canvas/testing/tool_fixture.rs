@@ -5,9 +5,9 @@ use crate::canvas::{Canvas, CanvasTool, Rulers, Snap, ToolHost, ToolPath, tool_p
 use crate::contract::{Bind, BodyCx, Props as _, ShowContainer as _};
 use crate::runtime::access::Role;
 use crate::testing::{Fixture, Target, pointer};
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, GesturePhase};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, GesturePhase};
 use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::Rc;
 

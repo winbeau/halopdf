@@ -14,10 +14,10 @@ use crate::primitives::{Draw, EditorPurpose, EditorState};
 use crate::runtime::access::Role;
 use crate::runtime::env::Env;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, stage, story};
-use craft_behavior::geometry::CropBox;
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use craft_behavior::{CancelReason, EditorInput, TextPos};
 use egui::{Key, Modifiers, Rect, Ui, vec2};
+use halopdf_behavior::geometry::CropBox;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::{CancelReason, EditorInput, TextPos};
 
 /// The zoomed story's zoom, in percent of one device pixel per document pixel.
 const ZOOMED: f64 = 200.0;
@@ -131,7 +131,7 @@ fn document_wheel(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 }
 
 /// The standard document zoomed in and scrolled off its origin, so a story that scrolls opens away from the start.
-fn scrolled_view(room: Rect, pixels_per_point: f32) -> craft_behavior::CanvasView {
+fn scrolled_view(room: Rect, pixels_per_point: f32) -> halopdf_behavior::CanvasView {
     let mut view = StoryDocument::STANDARD.view(room, pixels_per_point, ZOOMED);
     view.center = Point::new(view.center.x + 60.0, view.center.y + 40.0);
     view

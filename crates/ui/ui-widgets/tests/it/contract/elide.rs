@@ -1,10 +1,10 @@
 //! One-line cuts: each keeps the part of the text its place names and is no wider than its room.
 
-use craft_i18n::Direction;
-use craft_ui::contract::Show as _;
-use craft_ui::display::{Elide, Text};
-use craft_ui::testing::{Fixture, trial};
 use egui::Shape;
+use halopdf_i18n::Direction;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::display::{Elide, Text};
+use halopdf_ui::testing::{Fixture, trial};
 
 /// The text `elide` shows of `text` in a room `width` wide in `direction`, and the width it takes.
 fn shown(text: &str, elide: Elide, width: f32, direction: Direction) -> (String, f32) {

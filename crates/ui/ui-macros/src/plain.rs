@@ -233,16 +233,16 @@ pub(crate) fn escaped(field: &syn::Field, escape: &Escape) -> syn::Result<bool> 
     Ok(found)
 }
 
-/// The path of craft-tracked as the crate being compiled reaches it: a direct dependency (`::craft_tracked` in
-/// craft-tracked itself, which declares that name), else the framework's re-export in `contract`. Through the
+/// The path of halopdf-tracked as the crate being compiled reaches it: a direct dependency (`::halopdf_tracked` in
+/// halopdf-tracked itself, which declares that name), else the framework's re-export in `contract`. Through the
 /// facade that is `craft::ui::contract`, which every `ui` build has without the facade's `tracked` feature.
 fn tracked_crate() -> TokenStream {
-    match crate_name("craft-tracked") {
+    match crate_name("halopdf-tracked") {
         Ok(FoundCrate::Name(name)) => {
             let name = format_ident!("{name}");
             quote!(::#name)
         }
-        Ok(FoundCrate::Itself) => quote!(::craft_tracked),
+        Ok(FoundCrate::Itself) => quote!(::halopdf_tracked),
         Err(_) => {
             let k = ui_crate();
             quote!(#k::contract)

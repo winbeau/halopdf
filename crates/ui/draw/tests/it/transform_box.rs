@@ -1,17 +1,17 @@
 //! `TransformBox`: the parts the pointer takes, what each drag does, the
 //! keys, the readout and the overlay's edits.
 
-use craft_behavior::geometry::quad::{BoxAllow, BoxHandles, BoxPart, BoxRules, BoxState, ScaleRule, TransformMode};
-use craft_behavior::geometry::{SnapKind, SnapOptions, SnapSuspend, SnapTarget, SnapTargets};
-use craft_behavior::kurbo::{Affine, Point, Rect};
-use craft_behavior::{CanvasView, EditEvent, GesturePhase, RulerUnits, Ticks};
-use craft_draw::ui::transform::{LineEnd, LineEndDrag, LineEnds, LineLook, RotateZone, TransformBox};
-use craft_keymap::{Mods, Platform};
-use craft_ui::canvas::{Canvas, RulerText, Snap};
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::runtime::env::UnitKind;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Pos2, Vec2};
+use halopdf_behavior::geometry::quad::{BoxAllow, BoxHandles, BoxPart, BoxRules, BoxState, ScaleRule, TransformMode};
+use halopdf_behavior::geometry::{SnapKind, SnapOptions, SnapSuspend, SnapTarget, SnapTargets};
+use halopdf_behavior::kurbo::{Affine, Point, Rect};
+use halopdf_behavior::{CanvasView, EditEvent, GesturePhase, RulerUnits, Ticks};
+use halopdf_draw::ui::transform::{LineEnd, LineEndDrag, LineEnds, LineLook, RotateZone, TransformBox};
+use halopdf_keymap::{Mods, Platform};
+use halopdf_ui::canvas::{Canvas, RulerText, Snap};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -139,7 +139,7 @@ fn harness(state: BoxState, setup: impl FnOnce(&mut Config)) -> Harness {
     let shown_host = Rc::clone(&host);
     let mut targets = SnapTargets::new();
     for x in SNAP_XS {
-        targets.add(SnapTarget::new(craft_behavior::Axis::Y, x, SnapKind::Guide));
+        targets.add(SnapTarget::new(halopdf_behavior::Axis::Y, x, SnapKind::Guide));
     }
     for target in &shown_config.borrow().targets {
         targets.add(*target);
@@ -173,7 +173,7 @@ fn harness(state: BoxState, setup: impl FnOnce(&mut Config)) -> Harness {
             let frame_id = egui::Id::unique("hover frame");
             let frame_rect = egui::Rect::from_two_pos(view.to_screen(RECT.origin()), view.to_screen(Point::new(RECT.x1, RECT.y1))).expand(8.0);
             let hovered = ui.ctx().pointer_hover_pos().is_some_and(|pos| frame_rect.contains(pos));
-            if config.hover_frame && !hovered && craft_ui::runtime::pointer::active_part(ui.ctx(), frame_id).is_none() {
+            if config.hover_frame && !hovered && halopdf_ui::runtime::pointer::active_part(ui.ctx(), frame_id).is_none() {
                 return None;
             }
             let mut control = if config.text_frame {
@@ -780,8 +780,8 @@ fn a_level_live_lines_ends_stand_for_the_sides() {
     assert_eq!(h.host.borrow().hovered, Some(BoxPart::Edge(3)));
 }
 
-fn kurbo_vec(x: f64, y: f64) -> craft_behavior::kurbo::Vec2 {
-    craft_behavior::kurbo::Vec2::new(x, y)
+fn kurbo_vec(x: f64, y: f64) -> halopdf_behavior::kurbo::Vec2 {
+    halopdf_behavior::kurbo::Vec2::new(x, y)
 }
 
 /// How far the box's first corner moved from where `RECT` puts it, in screen points (the view is upright at scale 1).
@@ -793,7 +793,7 @@ fn moved_by(h: &Harness) -> Vec2 {
 #[trial]
 fn the_box_moves_from_the_first_pointer_move_after_the_press_and_keeps_up_with_no_jump() {
     let mut h = upright();
-    let slop = craft_ui::testing::input::slop(h.fixture.ctx());
+    let slop = halopdf_ui::testing::input::slop(h.fixture.ctx());
     // Inside, away from the reference point at the box's centre.
     let from = h.screen(Point::new(150.0, 120.0));
     frame(&mut h, vec![pointer::moved(from)]);
@@ -828,7 +828,7 @@ fn the_box_moves_from_the_first_pointer_move_after_the_press_and_keeps_up_with_n
 #[trial]
 fn a_click_on_the_box_moves_nothing_and_a_jittery_click_outside_applies_the_box_as_it_was() {
     let mut h = upright();
-    let slop = craft_ui::testing::input::slop(h.fixture.ctx());
+    let slop = halopdf_ui::testing::input::slop(h.fixture.ctx());
     let inside = h.screen(Point::new(150.0, 120.0));
     frame(&mut h, vec![pointer::moved(inside)]);
     frame(&mut h, vec![pointer::press(inside)]);
@@ -863,7 +863,7 @@ fn inside_click_reports_press_point_but_drag_does_not() {
     assert_eq!(h.host.borrow().clicks, vec![(BoxPart::Inside, point)], "a drag reports no click");
     let mut jitter = upright();
     let at = jitter.screen(point);
-    let slop = craft_ui::testing::input::slop(jitter.fixture.ctx());
+    let slop = halopdf_ui::testing::input::slop(jitter.fixture.ctx());
     frame(&mut jitter, vec![pointer::moved(at)]);
     frame(&mut jitter, vec![pointer::press(at)]);
     frame(&mut jitter, vec![pointer::moved(at + by(slop / 3.0, 0.0))]);
@@ -893,7 +893,7 @@ fn a_grip_click_reports_its_press_point() {
 #[trial]
 fn a_jittery_double_click_inside_applies_with_no_move_committed() {
     let mut h = upright();
-    let slop = craft_ui::testing::input::slop(h.fixture.ctx());
+    let slop = halopdf_ui::testing::input::slop(h.fixture.ctx());
     let inside = h.screen(Point::new(150.0, 120.0));
     frame(&mut h, vec![pointer::moved(inside)]);
     for _ in 0..2 {
@@ -930,7 +930,7 @@ fn a_box_moved_from_inside_snaps_its_edges() {
 /// and a corner the folding rule stops short of a guide crossing claims no line.
 #[trial]
 fn a_distort_corner_snaps_to_guides_only_and_claims_no_line_it_stops_short_of() {
-    let layer_edge = SnapTarget::new(craft_behavior::Axis::X, 230.0, SnapKind::LayerEdge);
+    let layer_edge = SnapTarget::new(halopdf_behavior::Axis::X, 230.0, SnapKind::LayerEdge);
     for (mode, expected, lines) in [(TransformMode::Free, Point::new(310.0, 230.0), 2), (TransformMode::Distort, Point::new(310.0, 227.0), 1)] {
         let mut h = harness(BoxState::from_rect(RECT), |config| {
             config.snap = true;
@@ -951,8 +951,10 @@ fn a_distort_corner_snaps_to_guides_only_and_claims_no_line_it_stops_short_of() 
     let mut h = harness(BoxState::from_rect(RECT), |config| {
         config.snap = true;
         config.rules = BoxRules::in_mode(TransformMode::Distort);
-        config.targets =
-            vec![SnapTarget::new(craft_behavior::Axis::Y, 250.0, SnapKind::Guide), SnapTarget::new(craft_behavior::Axis::X, 180.0, SnapKind::Guide)];
+        config.targets = vec![
+            SnapTarget::new(halopdf_behavior::Axis::Y, 250.0, SnapKind::Guide),
+            SnapTarget::new(halopdf_behavior::Axis::X, 180.0, SnapKind::Guide),
+        ];
     });
     let from = h.screen(Point::new(100.0, 80.0));
     frame(&mut h, vec![pointer::moved(from)]);
@@ -1095,10 +1097,10 @@ fn with_alt_as_the_snap_key_alt_suspends_snapping_and_no_alt_press_moves_the_ref
 /// axis, so a box turned by 30° shows other arrows than a level one.
 #[trial]
 fn a_turned_box_shows_resize_arrows_along_its_own_axes() {
-    use craft_behavior::{Cursor, CursorIcon};
+    use halopdf_behavior::{Cursor, CursorIcon};
     let cursor_over = |h: &mut Harness, at: Point| {
         hover(h, at);
-        craft_ui::runtime::cursor::current(h.fixture.ctx())
+        halopdf_ui::runtime::cursor::current(h.fixture.ctx())
     };
     let level = BoxState::from_rect(RECT);
     let turned = level.turned_about_pivot(30f64.to_radians());

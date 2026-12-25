@@ -5,15 +5,15 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use craft_host::target::{Os, WindowChrome};
-use craft_menu::{CommandRef, MenuBar, MenuBarUi, Row, Target, from_items};
-use craft_ui::contract::{Role, Show as _, ShowContainer as _, Tracked};
-use craft_ui::display::Picture;
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::env::WindowKey;
-use craft_ui::shell::{AppShell, Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
-use craft_ui::testing::{Fixture, trial};
 use egui::vec2;
+use halopdf_host::target::{Os, WindowChrome};
+use halopdf_menu::{CommandRef, MenuBar, MenuBarUi, Row, Target, from_items};
+use halopdf_ui::contract::{Role, Show as _, ShowContainer as _, Tracked};
+use halopdf_ui::display::Picture;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::env::WindowKey;
+use halopdf_ui::shell::{AppShell, Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
+use halopdf_ui::testing::{Fixture, trial};
 
 const MENUS: [&str; 10] = ["File", "Edit", "Image", "Layer", "Type", "Select", "Filter", "View", "Window", "Help"];
 const PREFERRED: [(&str, char); 10] = [
@@ -48,7 +48,7 @@ fn window(width: f32, pixels_per_point: f32) -> Fixture {
         AppShell::new(WindowKey::main())
             .title_bar(move |ui, _, _: &mut ()| {
                 let bar = Rc::clone(&bar);
-                let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+                let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
                 TitleBar::new().frame(Frame::Integrated(Captions { family: CaptionFamily::Windows, layout })).show_titled(
                     ui,
                     Title::new(DOCUMENT),

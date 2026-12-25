@@ -3,23 +3,23 @@
 //! metadata table's name column follows its widest name up to a third of the table. A header menu too tall for either
 //! side of its point covers the point instead of scrolling.
 
-use craft_behavior::{ColumnKey, ColumnWidth, keyed};
-use craft_host::target::Os;
-use craft_ui::contract::{Bind, CollectionEvent, ColumnEvent, ColumnSort, ColumnSpec, Role, ShowCollection as _};
-use craft_ui::list::ListRow;
-use craft_ui::table::{MetadataGroup, MetadataRow, MetadataTable, Table};
-use craft_ui::testing::{Fixture, Room, pointer, trial};
-use craft_ui::text::TextField;
 use egui::{Key, Modifiers, Pos2, Rect};
+use halopdf_behavior::{ColumnKey, ColumnWidth, keyed};
+use halopdf_host::target::Os;
+use halopdf_ui::contract::{Bind, CollectionEvent, ColumnEvent, ColumnSort, ColumnSpec, Role, ShowCollection as _};
+use halopdf_ui::list::ListRow;
+use halopdf_ui::table::{MetadataGroup, MetadataRow, MetadataTable, Table};
+use halopdf_ui::testing::{Fixture, Room, pointer, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// A text field in a table cell receives typing and reports its edit to the row's owner.
 #[trial]
 fn a_table_cell_text_field_reports_edits() {
-    use craft_behavior::{EditEvent, Selection};
-    use craft_ui::contract::{ReorderRule, SpaceAction};
-    use craft_ui::text::TextField;
+    use halopdf_behavior::{EditEvent, Selection};
+    use halopdf_ui::contract::{ReorderRule, SpaceAction};
+    use halopdf_ui::text::TextField;
     let edited = Rc::new(RefCell::new(None::<String>));
     let seen = edited.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -51,13 +51,13 @@ fn a_table_cell_text_field_reports_edits() {
 
 #[trial]
 fn a_table_cell_can_show_a_field_followed_by_text() {
-    use craft_ui::contract::Bind;
-    use craft_ui::text::TextField;
+    use halopdf_ui::contract::Bind;
+    use halopdf_ui::text::TextField;
     for (direction, column) in [
-        (craft_i18n::Direction::Ltr, NAME),
-        (craft_i18n::Direction::Rtl, NAME),
-        (craft_i18n::Direction::Ltr, SIZE),
-        (craft_i18n::Direction::Rtl, SIZE),
+        (halopdf_i18n::Direction::Ltr, NAME),
+        (halopdf_i18n::Direction::Rtl, NAME),
+        (halopdf_i18n::Direction::Ltr, SIZE),
+        (halopdf_i18n::Direction::Rtl, SIZE),
     ] {
         let mut fixture = Fixture::new(move |ui| {
             let columns = vec![ColumnSpec::new(NAME, "Name", ColumnWidth::fill(1.0)), ColumnSpec::new(SIZE, "Pages", ColumnWidth::Content)];
@@ -75,7 +75,7 @@ fn a_table_cell_can_show_a_field_followed_by_text() {
         let field = fixture.by_label("Page range").expect("the range field");
         let count = fixture.texts().iter().find(|text| text.text == "2 of 3").expect("the count is painted").rect;
         assert!(
-            if direction == craft_i18n::Direction::Ltr { field.rect.right() <= count.left() } else { count.right() <= field.rect.left() },
+            if direction == halopdf_i18n::Direction::Ltr { field.rect.right() <= count.left() } else { count.right() <= field.rect.left() },
             "field {:?} and count {count:?} follow reading order",
             field.rect
         );
@@ -85,10 +85,10 @@ fn a_table_cell_can_show_a_field_followed_by_text() {
 
 #[trial]
 fn an_accessibility_focused_table_cell_field_reports_typing() {
-    use craft_behavior::EditEvent;
-    use craft_ui::contract::Bind;
-    use craft_ui::testing::focus::AccessActionKind;
-    use craft_ui::text::TextField;
+    use halopdf_behavior::EditEvent;
+    use halopdf_ui::contract::Bind;
+    use halopdf_ui::testing::focus::AccessActionKind;
+    use halopdf_ui::text::TextField;
     let edited = Rc::new(RefCell::new(None::<String>));
     let seen = edited.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -217,7 +217,7 @@ fn the_metadata_name_column_fits_its_widest_name_up_to_a_third_of_the_table() {
     let padding = short_value - name_end;
     assert!(short_value - table.left() < table.width() / 3.0, "short names leave the values more than two thirds");
     short.idle(2);
-    assert!(craft_ui::runtime::measure::widest_runs(short.ctx()).is_empty(), "an idle table keeps its rows' measure");
+    assert!(halopdf_ui::runtime::measure::widest_runs(short.ctx()).is_empty(), "an idle table keeps its rows' measure");
 
     let (long, _) = metadata(&["ISO", LONG]);
     assert!(elided(&long, LONG), "a name wider than a third of the table is cut");
@@ -288,7 +288,7 @@ fn secondary_click(fixture: &mut Fixture, at: Pos2) {
 }
 
 /// The menu row named `label` of `role`.
-fn menu_row(fixture: &Fixture, role: Role, label: &str) -> Option<craft_ui::testing::Target> {
+fn menu_row(fixture: &Fixture, role: Role, label: &str) -> Option<halopdf_ui::testing::Target> {
     fixture.by_role(role).into_iter().find(|target| fixture.tree().name_of(target.node) == Some(label))
 }
 

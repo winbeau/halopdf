@@ -1,9 +1,9 @@
 //! The clipboard handle: a write is one offer of every flavour, and a late paste reads only in the frame it arrived in.
 
-use craft_platform::clipboard::{Clipboard, EventClipboard, Flavor, HTML, MemoryClipboard, RTF, TEXT};
-use craft_ui::runtime::commands::{ClipItem, ClipboardHandle};
-use craft_ui::runtime::frame;
-use craft_ui::testing::{Frames, install_spec, trial};
+use halopdf_desktop::clipboard::{Clipboard, EventClipboard, Flavor, HTML, MemoryClipboard, RTF, TEXT};
+use halopdf_ui::runtime::commands::{ClipItem, ClipboardHandle};
+use halopdf_ui::runtime::frame;
+use halopdf_ui::testing::{Frames, install_spec, trial};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -46,7 +46,7 @@ fn paste_frame(frames: &mut Frames, frame_nr: &AtomicU64, rerun: bool) -> Vec<(b
 #[trial]
 fn a_clipboard_handle_writes_one_offer_and_a_late_paste_reads_only_in_its_frame() {
     let mut frames = Frames::uninstalled();
-    craft_ui::install(&frames.ctx, install_spec().clipboard(Clipboard::new(MemoryClipboard::default()))).expect("the runtime installs once");
+    halopdf_ui::install(&frames.ctx, install_spec().clipboard(Clipboard::new(MemoryClipboard::default()))).expect("the runtime installs once");
     let rich = [ClipItem::Text("plain".into()), ClipItem::Html("<b>rich</b>".into()), ClipItem::Rtf("{\\rtf1 rich}".into())];
     let seen = put_frame(&mut frames, rich.to_vec());
     let all = [Some("plain".to_owned()), Some("<b>rich</b>".to_owned()), Some("{\\rtf1 rich}".to_owned())];
@@ -63,7 +63,7 @@ fn a_clipboard_handle_writes_one_offer_and_a_late_paste_reads_only_in_its_frame(
     let event = EventClipboard::new(move || counter.load(Ordering::SeqCst), |_: &[Flavor]| Ok(0));
     let late = event.late_offers();
     let mut frames = Frames::uninstalled();
-    craft_ui::install(&frames.ctx, install_spec().clipboard(Clipboard::new(event))).expect("the runtime installs once");
+    halopdf_ui::install(&frames.ctx, install_spec().clipboard(Clipboard::new(event))).expect("the runtime installs once");
     assert_eq!(paste_frame(&mut frames, &frame_nr, false), [(false, None)], "nothing arrived before the offer");
 
     late.offer(vec![Flavor::text("late"), Flavor::new(HTML, b"<i>late</i>".to_vec())]);

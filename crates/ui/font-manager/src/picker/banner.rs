@@ -1,13 +1,13 @@
 //! `FontPreviewBanner`: the family the picker previews, named and set in its own face, on a well at the top of the
 //! list.
 
-use craft_behavior::Sense;
-use craft_theme::TypeRole;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
-use craft_ui::primitives::TextRun;
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, Corners, DataColor, Metrics, StyleColor, StyleCx, SurfaceKind};
 use egui::{Color32, Pos2, Rect, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_theme::TypeRole;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
+use halopdf_ui::primitives::TextRun;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, Corners, DataColor, Metrics, StyleColor, StyleCx, SurfaceKind};
 
 use crate::panel::faces;
 use crate::panel::specimen::SampleFace;
@@ -40,7 +40,7 @@ pub(crate) struct FontPreviewBannerStyle {
 /// The preview at the top of the font list: a well (`SurfaceKind::Sunken`) as wide as the list, the family's name in
 /// the caption role and under it `text` in the family's face, one line cut at the end. Until the face is ready the band
 /// stays empty. The label names it for a screen reader.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(content_painter)]
 pub(crate) struct FontPreviewBanner<'a> {
     #[common]
@@ -60,7 +60,7 @@ impl<'a> FontPreviewBanner<'a> {
 impl Component for FontPreviewBanner<'_> {
     const ROLE: Role = Role::LABEL;
     const PARTS: bool = false;
-    const INPUT: craft_ui::contract::Input = craft_ui::contract::Input::Display;
+    const INPUT: halopdf_ui::contract::Input = halopdf_ui::contract::Input::Display;
     const OVERLAYS: bool = false;
     type Style = FontPreviewBannerStyle;
     type Output = egui::Response;
@@ -96,8 +96,8 @@ impl Component for FontPreviewBanner<'_> {
         Vec2::new(2.0 * style.pad + sample.max(name), 2.0 * style.pad + style.name_line + style.gap + style.band)
     }
 
-    fn fills(&self) -> Option<craft_behavior::Axis> {
-        Some(craft_behavior::Axis::X)
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
+        Some(halopdf_behavior::Axis::X)
     }
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {

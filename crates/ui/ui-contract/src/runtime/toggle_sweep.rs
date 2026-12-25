@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use craft_behavior::{PointerButton, PointerEvent, PressPhase, PressStart};
 use egui::{Context, Id, IdSet, Pos2, Rect};
+use halopdf_behavior::{PointerButton, PointerEvent, PressPhase, PressStart};
 
 use crate::runtime::egui::{areas, pass};
 use crate::runtime::frame::{PerViewport, Stored};

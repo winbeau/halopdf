@@ -1,11 +1,11 @@
 //! Dock transactions and workspaces.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{
+use emath::{Rect, pos2, vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{
     Action, Column, DockEdge, DockError, DockPlacement, DockSide, Floating, Group, Layout, Node, PanelPlace, PanelState, Permissions, SplitSize,
     Target, Workspace, node_at,
 };
-use emath::{Rect, pos2, vec2};
 
 fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::from_min_size(pos2(x, y), vec2(w, h))

@@ -3,10 +3,10 @@
 use super::popup::MenuStep;
 use crate::contract::{Component, Cx, Remember as _};
 use crate::runtime::env::{AppValues, EnvValue};
-use craft_behavior::NavMove;
-use craft_i18n::Folder;
-use craft_keymap::mnemonic;
 use egui::{Id, Pos2, Rect, pos2};
+use halopdf_behavior::NavMove;
+use halopdf_i18n::Folder;
+use halopdf_keymap::mnemonic;
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// Whether the pointer at `now`, having come from `from`, heads for `submenu`: it lies inside the triangle from

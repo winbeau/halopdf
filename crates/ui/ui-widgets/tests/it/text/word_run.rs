@@ -1,11 +1,11 @@
 //! The word run's keys and picks.
 
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::testing::focus::key_release;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::{RunWord, WordRun, WordState};
 use egui::{Key, Modifiers, Vec2};
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::testing::focus::key_release;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::{RunWord, WordRun, WordState};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

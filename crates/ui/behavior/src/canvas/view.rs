@@ -12,7 +12,7 @@ use kurbo::{Affine, Point, Rect, Vec2};
 /// [`aspect`](Self::aspect) stretches it along its x axis and before
 /// [`flip_x`](Self::flip_x) mirrors the result, PhotoCraft's `ViewXform`. DesignCraft's quarter
 /// turns are `rotation = 90 × q`; VectorCraft's radians are converted to degrees.
-#[derive(Clone, Copy, Debug, PartialEq, craft_ui_macros::PlainData)]
+#[derive(Clone, Copy, Debug, PartialEq, halopdf_ui_macros::PlainData)]
 #[non_exhaustive]
 pub struct CanvasView {
     /// The canvas on screen, inside the rulers.

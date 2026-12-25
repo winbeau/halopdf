@@ -1,9 +1,9 @@
 //! Stories of `Avatar`.
 
 use super::Avatar;
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 #[story(Avatar, covers = [Default], drive = Drive::Never)]
 fn avatar_accent(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

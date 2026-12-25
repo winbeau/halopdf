@@ -1,12 +1,12 @@
 //! The undo adapter: one undo step per gesture, named by the component's label.
 
 use super::kit::{AT, DRAGGED, INITIAL, Scrub, near};
-use craft_behavior::DocKey;
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::edit::{GestureHost, StepName, UndoMarks};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
 use egui::{Pos2, Ui, Vec2};
+use halopdf_behavior::DocKey;
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::edit::{GestureHost, StepName, UndoMarks};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 
 /// A document with the history of an app: every applied edit records a step, and the history can fold or take back steps.
 #[derive(Default)]

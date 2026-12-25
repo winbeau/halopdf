@@ -1,5 +1,5 @@
 [package]
-name = "craft-ui"
+name = "halopdf-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,32 +16,32 @@ test = false
 workspace = true
 
 [features]
-suite = ["testing", "craft-ui-contract/suite", "craft-ui-widgets/suite", "craft-ui-panels/suite", "craft-ui-canvas/suite", "craft-ui-patterns/suite", "craft-ui-shell/suite"]
+suite = ["testing", "halopdf-ui-contract/suite", "halopdf-ui-widgets/suite", "halopdf-ui-panels/suite", "halopdf-ui-canvas/suite", "halopdf-ui-patterns/suite", "halopdf-ui-shell/suite"]
 default = []
 # `shell::app`: the eframe entry point.
-app = ["craft-ui-shell/app"]
-# `craft_ui::testing`: the fixture and suite runner, with every crate's test helpers.
+app = ["halopdf-ui-shell/app"]
+# `halopdf_ui::testing`: the fixture and suite runner, with every crate's test helpers.
 testing = [
-    "craft-ui-contract/testing",
-    "craft-ui-widgets/testing",
-    "craft-ui-panels/testing",
-    "craft-ui-canvas/testing",
-    "craft-ui-patterns/testing",
-    "craft-ui-shell/testing",
+    "halopdf-ui-contract/testing",
+    "halopdf-ui-widgets/testing",
+    "halopdf-ui-panels/testing",
+    "halopdf-ui-canvas/testing",
+    "halopdf-ui-patterns/testing",
+    "halopdf-ui-shell/testing",
 ]
 
 [dependencies]
-craft-ui-contract = { workspace = true }
-craft-ui-widgets = { workspace = true }
-craft-ui-panels = { workspace = true }
-craft-ui-canvas = { workspace = true }
-craft-ui-patterns = { workspace = true }
-craft-ui-shell = { workspace = true }
+halopdf-ui-contract = { workspace = true }
+halopdf-ui-widgets = { workspace = true }
+halopdf-ui-panels = { workspace = true }
+halopdf-ui-canvas = { workspace = true }
+halopdf-ui-patterns = { workspace = true }
+halopdf-ui-shell = { workspace = true }
 
 [dev-dependencies]
-craft-ui = { path = ".", features = ["suite"] }
-craft-behavior = { workspace = true }
-craft-i18n = { workspace = true, features = ["collate"] }
+halopdf-ui = { path = ".", features = ["suite"] }
+halopdf-behavior = { workspace = true }
+halopdf-i18n = { workspace = true, features = ["collate"] }
 egui = { workspace = true }
 syn = { version = "2", features = ["full"] }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }

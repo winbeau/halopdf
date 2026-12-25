@@ -4,20 +4,20 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use craft_behavior::nav::NavShape;
-use craft_behavior::{Metrics, PartKey, Roving, Sense};
-use craft_keymap::{Binding, Chord, CommandRef, Holder, Key, Keymap, Mods, Overrides, Platform, Scope, Trigger};
-use craft_theme::variant::Tone;
-use craft_ui::buttons::{Button, ToggleButton};
-use craft_ui::contract::{
+use egui::{CornerRadius, Rect, Response, Ui, Vec2, vec2};
+use halopdf_behavior::nav::NavShape;
+use halopdf_behavior::{Metrics, PartKey, Roving, Sense};
+use halopdf_keymap::{Binding, Chord, CommandRef, Holder, Key, Keymap, Mods, Overrides, Platform, Scope, Trigger};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::{Button, ToggleButton};
+use halopdf_ui::contract::{
     Access, Bind, BodyCx, Component, Cx, Input, MeasureCx, Name, NoValue, Outcome, PaintUi, PartsCx, Pointer as _, Props as _, Role, Show as _,
     ShowContainer as _, clicked,
 };
-use craft_ui::display::Text;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::primitives::{PaintShape, StrokeWidth, TextRun, Wrap};
-use craft_ui::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, TextLook, TypeRole};
-use egui::{CornerRadius, Rect, Response, Ui, Vec2, vec2};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth, TextRun, Wrap};
+use halopdf_ui::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, TextLook, TypeRole};
 
 use super::state::{DialogState, Env};
 use super::words::Say;
@@ -333,11 +333,11 @@ pub(crate) struct PaneStyle {
 }
 
 /// The keycaps, one part each, over the layout table.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(sample = KeyCaps::sample)]
 struct KeyCaps {
     #[common]
-    common: craft_ui::contract::Common,
+    common: halopdf_ui::contract::Common,
     caps: Vec<CapView>,
     key: Option<Key>,
     toggled: Option<Mod>,
@@ -346,7 +346,7 @@ struct KeyCaps {
 impl KeyCaps {
     /// The keycaps of an empty layout, for the registry's style measurements.
     fn sample() -> Self {
-        KeyCaps { common: craft_ui::contract::Common::new(), caps: Vec::new(), key: None, toggled: None }
+        KeyCaps { common: halopdf_ui::contract::Common::new(), caps: Vec::new(), key: None, toggled: None }
     }
 
     fn unit(rect: Rect) -> f32 {
@@ -357,7 +357,7 @@ impl KeyCaps {
         Rect::from_min_size(rect.min + view.at * unit, vec2(view.width * unit, unit))
     }
 
-    fn part(index: usize, view: &CapView) -> craft_behavior::PartRef {
+    fn part(index: usize, view: &CapView) -> halopdf_behavior::PartRef {
         match view.cap {
             Cap::Key(_) => KEY.at(index as u64),
             _ => MODIFIER.at(index as u64),
@@ -372,7 +372,7 @@ impl KeyCaps {
 impl Component for KeyCaps {
     const ROLE: Role = Role::GROUP;
     const OVERLAYS: bool = false;
-    const KEYS: craft_ui::runtime::focus::KeyUse = craft_ui::runtime::focus::KeyUse::of(Input::Pointer).with_moves();
+    const KEYS: halopdf_ui::runtime::focus::KeyUse = halopdf_ui::runtime::focus::KeyUse::of(Input::Pointer).with_moves();
     type Style = PaneStyle;
     type Output = PaneOutput;
 
@@ -381,11 +381,11 @@ impl Component for KeyCaps {
         PaneStyle {
             metrics: Metrics::new(),
             focus: cx.focus_look(),
-            text: TextLook::new(TypeRole::Caption, craft_theme::Stateful::new(cx.ink(craft_ui::style::Ink::OnPanel))),
+            text: TextLook::new(TypeRole::Caption, halopdf_theme::Stateful::new(cx.ink(halopdf_ui::style::Ink::OnPanel))),
             step: cx.control().height,
-            radius: cx.surface(craft_ui::style::SurfaceKind::Raised).radius,
+            radius: cx.surface(halopdf_ui::style::SurfaceKind::Raised).radius,
             fills: classes.map(|c| cx.tone_fill(c.tone())),
-            inks: classes.map(|c| if c == Class::Free { cx.ink(craft_ui::style::Ink::OnPanel) } else { cx.tone(c.tone()) }),
+            inks: classes.map(|c| if c == Class::Free { cx.ink(halopdf_ui::style::Ink::OnPanel) } else { cx.tone(c.tone()) }),
             on_fill: cx.tone_fill(Tone::Info),
             on_ink: cx.tone(Tone::Info),
         }
@@ -642,7 +642,7 @@ pub(crate) fn show(ui: &mut Ui, _cx: &mut BodyCx<'_>, env: &mut Env<'_>, state: 
         });
         Row::new().show(ui, |ui, _| {
             let caps = KeyCaps {
-                common: craft_ui::contract::Common::new(),
+                common: halopdf_ui::contract::Common::new(),
                 caps: cap_views(env, &state.keyboard, &index.1, mods),
                 key: None,
                 toggled: None,
@@ -679,7 +679,7 @@ fn key_list(ui: &mut Ui, env: &Env<'_>, state: &DialogState, index: &Index, mods
     let words = say.words();
     let platform = env.keymap.platform();
     let Some(key) = state.keyboard.key else {
-        Text::new(words.click_a_key_to_see_its.clone()).shade(craft_ui::display::Shade::Muted).show(ui);
+        Text::new(words.click_a_key_to_see_its.clone()).shade(halopdf_ui::display::Shade::Muted).show(ui);
         return;
     };
     Text::new(words.key_key.fill(&[("key", say.key_word(key, platform).as_str())])).show(ui);
@@ -703,16 +703,16 @@ fn key_list(ui: &mut Ui, env: &Env<'_>, state: &DialogState, index: &Index, mods
         index.iter().filter(|(c, _)| c.key == key).flat_map(|(c, hs)| hs.iter().map(move |h| (*c, h))).collect();
     entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.holder.command.id.cmp(&b.1.holder.command.id)));
     if entries.is_empty() {
-        Text::new(words.nothing_uses_this_key.clone()).shade(craft_ui::display::Shade::Muted).show(ui);
+        Text::new(words.nothing_uses_this_key.clone()).shade(halopdf_ui::display::Shade::Muted).show(ui);
         return;
     }
     let current = Chord { mods, key }.effective(platform);
     for (at, (chord, holder)) in entries.iter().enumerate() {
         Row::new().show(ui, |ui, _| {
             let text = say.trigger(&holder.holder.binding.trigger, platform);
-            let shade = if *chord == current { craft_ui::display::Shade::Normal } else { craft_ui::display::Shade::Muted };
+            let shade = if *chord == current { halopdf_ui::display::Shade::Normal } else { halopdf_ui::display::Shade::Muted };
             Text::new(text).shade(shade).id_salt(("shortcuts.keyChord", at)).show(ui);
-            if clicked(&craft_ui::buttons::Link::new(holder_text(say, env.keymap, holder)).id_salt(("shortcuts.keyHolder", at)).show(ui)) {
+            if clicked(&halopdf_ui::buttons::Link::new(holder_text(say, env.keymap, holder)).id_salt(("shortcuts.keyHolder", at)).show(ui)) {
                 *go = Some(holder.holder.command.clone());
             }
         });

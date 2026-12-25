@@ -4,9 +4,9 @@
 use super::{EDGE, ItemsHooks, ScrollPos};
 use crate::contract::collection::CollectionEvent;
 use crate::contract::{Collection, Cx, PartsCx};
-use craft_behavior::hit::LINE_REACH;
-use craft_behavior::{HitLevel, HitPriority, ItemLayout as _, Sense};
 use egui::Rect;
+use halopdf_behavior::hit::LINE_REACH;
+use halopdf_behavior::{HitLevel, HitPriority, ItemLayout as _, Sense};
 
 impl<C: Collection> ItemsHooks<'_, '_, C> {
     /// Declares the band of the line under the pointer, while the edge press's modifiers are held and its test takes

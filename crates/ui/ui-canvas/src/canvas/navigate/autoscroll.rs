@@ -4,8 +4,8 @@ use super::{Autoscroll, MiddleAutoscrollFeel};
 use crate::canvas::frame_step;
 use crate::primitives::{Draw, PaintShape, StrokeWidth};
 use crate::style::StyleColor;
-use craft_behavior::CursorIcon;
 use egui::{Pos2, Vec2, vec2};
+use halopdf_behavior::CursorIcon;
 
 /// The mark's art in points around its centre, drawn like an OS cursor bitmap, so these are data, not layout sizes:
 /// the ring's radius, the dot's, and the up and down arrows' corners.

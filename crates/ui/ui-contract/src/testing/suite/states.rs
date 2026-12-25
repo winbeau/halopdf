@@ -7,8 +7,8 @@ use crate::testing::access::{Declared, is_interactive, violations};
 use crate::testing::bypass;
 use crate::testing::fixture::Fixture;
 use crate::testing::story::Required;
-use craft_behavior::Input;
-use craft_host::target::Os;
+use halopdf_behavior::Input;
+use halopdf_host::target::Os;
 
 pub(super) const CASES: &[Case] = &[
     Case::new("required-states", ANY, every_required_state_has_a_story),

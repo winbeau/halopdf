@@ -1,24 +1,24 @@
 //! Rules of the pipeline's steps: the order the hooks run in, sizing passes, `measure_in`, activation, ids, focus
 //! on a part that goes away, the body size and the ink and app values a body hands down.
 
-use craft_behavior::Sense;
-use craft_ui::contract::{
+use egui::{Rect, Response, UiBuilder, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_ui::contract::{
     Common, Component, Container, ContainerProps, Cx, MeasureCx, OverlayUi, PaintUi, PartsCx, Props as _, Role, Show as _, ShowContainer as _, Sizing,
 };
-use craft_ui::runtime::env::{AppValues, EnvValue};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::contract::{findings, steps};
-use craft_ui::testing::focus::named_id;
-use craft_ui::testing::memory::scoped;
-use craft_ui::testing::{Frames, is_measuring, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
-use egui::{Rect, Response, UiBuilder, Vec2};
+use halopdf_ui::runtime::env::{AppValues, EnvValue};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::contract::{findings, steps};
+use halopdf_ui::testing::focus::named_id;
+use halopdf_ui::testing::memory::scoped;
+use halopdf_ui::testing::{Frames, is_measuring, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use std::cell::RefCell;
 
 type Log = RefCell<Vec<&'static str>>;
 
 /// A style-affecting app value the body hands to its children.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnvValue, craft_ui::contract::MemoProps)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, EnvValue, halopdf_ui::contract::MemoProps)]
 #[env(style, root = Tone(1))]
 struct Tone(u8);
 
@@ -91,9 +91,9 @@ impl Component for Hooked<'_> {
         self.mark("overlay");
     }
 
-    fn flags(&self) -> craft_ui::style::Flags {
+    fn flags(&self) -> halopdf_ui::style::Flags {
         self.mark("flags");
-        craft_ui::style::Flags::empty()
+        halopdf_ui::style::Flags::empty()
     }
 
     fn activated(&self, _: &Cx<'_, Self>) -> bool {
@@ -227,13 +227,13 @@ fn the_step_log_is_kept_only_for_an_inspected_region() {
     let id = seen.borrow().id.expect("the probe ran");
     assert!(steps(&fixture.ctx, id).is_empty(), "an ordinary fixture frame has no step log");
     fixture.frame(Vec::new(), |ui| {
-        craft_ui::runtime::inspect::record(ui, egui::Id::unique("inspect probe"), |ui| Probe::new(&seen).show(ui));
+        halopdf_ui::runtime::inspect::record(ui, egui::Id::unique("inspect probe"), |ui| Probe::new(&seen).show(ui));
     });
     assert!(!steps(&fixture.ctx, seen.borrow().id.expect("the inspected probe ran")).is_empty());
 
     let app = Frames::new();
     let seen = RefCell::new(Seen::default());
-    let mut output = app.ctx.run_ui(craft_ui::testing::windows::RawInput::default(), |ui| {
+    let mut output = app.ctx.run_ui(halopdf_ui::testing::windows::RawInput::default(), |ui| {
         Probe::new(&seen).show(ui);
     });
     output.textures_delta.clear();
@@ -263,7 +263,7 @@ impl Component for NoParts<'_> {
     fn parts(&mut self, rect: Rect, cx: &mut PartsCx<'_, Self>) {
         self.calls.set(self.calls.get() + 1);
         if self.declare {
-            cx.part(craft_behavior::PartKey::new("unexpected"), rect);
+            cx.part(halopdf_behavior::PartKey::new("unexpected"), rect);
         }
     }
 
@@ -286,7 +286,7 @@ fn a_component_declaring_no_parts_skips_the_parts_hook() {
 
 #[trial]
 fn parts_declaration_checks_report_bad_components_and_restore_nested_checks() {
-    use craft_ui::testing::contract::check_parts_declarations;
+    use halopdf_ui::testing::contract::check_parts_declarations;
     let calls = std::cell::Cell::new(0);
     let show = || {
         Frames::new().frame(vec![], |ui| {
@@ -328,8 +328,8 @@ impl Component for FocusParts {
     }
 
     fn parts(&mut self, rect: Rect, cx: &mut PartsCx<'_, Self>) {
-        cx.part(craft_behavior::PartKey::new("first"), rect).focusable();
-        cx.part(craft_behavior::PartKey::new("second"), rect).focusable();
+        cx.part(halopdf_behavior::PartKey::new("first"), rect).focusable();
+        cx.part(halopdf_behavior::PartKey::new("second"), rect).focusable();
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> Response {
@@ -343,7 +343,7 @@ fn inspector_places_synthetic_focus_parts_after_each_owner() {
     let mut recorded = None;
     let mut ids = Vec::new();
     frames.frame(vec![], |ui| {
-        let (shown, record) = craft_ui::runtime::inspect::record(ui, named_id("focus-region"), |ui| {
+        let (shown, record) = halopdf_ui::runtime::inspect::record(ui, named_id("focus-region"), |ui| {
             ["one", "two"].map(|salt| FocusParts { common: Common::new() }.id_salt(salt).show(ui).id)
         });
         ids = shown.to_vec();

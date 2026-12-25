@@ -9,9 +9,9 @@ use crate::runtime::layout_memory;
 use crate::runtime::measure;
 use crate::runtime::memory::sub;
 use crate::runtime::pass_state;
-use craft_behavior::layout_memory::measure_tolerance;
-use craft_behavior::{Axis, ColumnWidth, Flow, GridCursor, GridMeasure};
 use egui::{Id, IdMap, Rect, Ui, Vec2};
+use halopdf_behavior::layout_memory::measure_tolerance;
+use halopdf_behavior::{Axis, ColumnWidth, Flow, GridCursor, GridMeasure};
 use std::borrow::Cow;
 
 /// How a body lays out its children, in reading order: mirrored under a right-to-left direction.

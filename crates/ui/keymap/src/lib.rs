@@ -13,7 +13,7 @@
 //! converts to and from egui keys and matches key presses against bindings.
 //!
 //! ```
-//! use craft_keymap::{Chord, Platform};
+//! use halopdf_keymap::{Chord, Platform};
 //!
 //! let chord = Chord::parse("⇧⌘Z").unwrap();
 //! assert_eq!(chord.to_string(), "Cmd+Shift+Z");
@@ -28,7 +28,7 @@
 //! cycle. A binding can name a scope other than the command's home scope.
 //!
 //! ```
-//! use craft_keymap::{Active, CommandDef, Binding, Chord, CommandRef, Keymap, CommandKind, Lookup, Platform, Scope, Scopes};
+//! use halopdf_keymap::{Active, CommandDef, Binding, Chord, CommandRef, Keymap, CommandKind, Lookup, Platform, Scope, Scopes};
 //! use serde_json::json;
 //!
 //! let key = |text: &str| Binding::parse(text).unwrap();
@@ -61,21 +61,21 @@
 //!
 //! # Storing overrides
 //!
-//! [`Overrides`] is a field of the app's craft-settings type, marked
-//! `#[serde(with = "craft_keymap::keymap::overrides_list")]` so that it is stored as an array of
-//! `{ command, keys }` tables. craft-settings merges tables key by key with what the file holds,
+//! [`Overrides`] is a field of the app's halopdf-settings type, marked
+//! `#[serde(with = "halopdf_keymap::keymap::overrides_list")]` so that it is stored as an array of
+//! `{ command, keys }` tables. halopdf-settings merges tables key by key with what the file holds,
 //! but replaces an array whole, so a reset command (an entry removed) stays removed after saving.
 //! Without the attribute, overrides with at most one text per command are written as a table.
 //!
 //! ```no_run
-//! use craft_keymap::{Binding, Keymap, Overrides, Platform, Policy, Scopes};
-//! use craft_settings::{Location, Settings, SettingsStore};
+//! use halopdf_keymap::{Binding, Keymap, Overrides, Platform, Policy, Scopes};
+//! use halopdf_settings::{Location, Settings, SettingsStore};
 //! use serde::{Deserialize, Serialize};
 //!
 //! #[derive(Serialize, Deserialize, Default, Clone, PartialEq)]
 //! #[serde(default)]
 //! struct Prefs {
-//!     #[serde(with = "craft_keymap::keymap::overrides_list")]
+//!     #[serde(with = "halopdf_keymap::keymap::overrides_list")]
 //!     shortcuts: Overrides,
 //! }
 //!
@@ -127,7 +127,7 @@ pub use profiles::{Builtins, ProfileError, Profiles};
 pub use scope::{Active, CommandScope, Scope, Scopes};
 
 #[cfg(test)]
-extern crate self as craft_keymap;
+extern crate self as halopdf_keymap;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

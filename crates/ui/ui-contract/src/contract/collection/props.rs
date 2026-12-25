@@ -6,7 +6,7 @@ use crate::contract::Notch;
 pub use crate::runtime::env::RowPressed;
 use crate::runtime::env::{Counted, Label};
 use crate::style::StyleCx;
-use craft_behavior::{Axis, ColumnKey, CopyKeys, MiddleButton, ReorderKeys};
+use halopdf_behavior::{Axis, ColumnKey, CopyKeys, MiddleButton, ReorderKeys};
 use std::any::Any;
 use std::sync::Arc;
 
@@ -180,7 +180,7 @@ impl RowHeight {
 }
 
 /// What a collection reads from the app: plain data. A new builder's name is added to the forwarder list in
-/// `crates/ui-macros/src/props.rs`, so the components that embed these props forward it.
+/// `crates/ui/ui-macros/src/props.rs`, so the components that embed these props forward it.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct CollectionProps {
@@ -660,8 +660,8 @@ impl CollectionProps {
     }
 
     /// The wheel distance of one notch, with a text line `line` points high: the set notch, else the default.
-    pub fn wheel_notch(&self, line: f32) -> craft_behavior::WheelNotch {
-        self.notch.map_or(craft_behavior::WheelNotch::DEFAULT, |notch| notch.wheel(line))
+    pub fn wheel_notch(&self, line: f32) -> halopdf_behavior::WheelNotch {
+        self.notch.map_or(halopdf_behavior::WheelNotch::DEFAULT, |notch| notch.wheel(line))
     }
 
     /// The axis the rows overflow along (see [`CollectionProps::overflow`]).

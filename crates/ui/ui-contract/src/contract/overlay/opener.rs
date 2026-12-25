@@ -6,8 +6,8 @@ use super::props::Overlay;
 use crate::runtime::egui::areas::{self};
 use crate::runtime::egui::response;
 use crate::runtime::{keys, pointer};
-use craft_behavior::PointerButton;
 use egui::{Context, Id, Rect, Response};
+use halopdf_behavior::PointerButton;
 
 /// How a free-standing popup's trigger fires.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

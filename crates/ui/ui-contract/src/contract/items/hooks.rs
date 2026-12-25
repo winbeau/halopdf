@@ -24,12 +24,12 @@ use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::{focus, keys, layout_memory, lazy, overlay, wheel};
 use crate::style::auto_scroll_mark_look;
 use crate::style::{ComponentStyle as _, SurfaceKind, UiTokens, scroll_bar_look, surface_style};
-use craft_behavior::{
+use egui::{Context, Id, Pos2, Rect, Ui, UiBuilder, Vec2};
+use halopdf_behavior::{
     Axis, Buttons, CancelReason, EditEvent, Intent, ItemLayout, MiddleButton, MiddleScroll, Mixed, MoveMods, NavMove, PointerButton, PressPhase,
     Proposal, ScrollPos, ScrollSpan, SelectionModel, Sense, WheelRoom, WheelTaker,
 };
-use craft_keymap::Chord;
-use egui::{Context, Id, Pos2, Rect, Ui, UiBuilder, Vec2};
+use halopdf_keymap::Chord;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -56,9 +56,9 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
         if comp.items().focus_on_press { own } else { own.difference(Sense::TAKE_FOCUS).union(Sense::KEEP_FOCUS) }
     }
 
-    fn key_role(&self, comp: &C) -> craft_behavior::KeyRole {
+    fn key_role(&self, comp: &C) -> halopdf_behavior::KeyRole {
         let props = comp.items();
-        craft_behavior::KeyRole::new()
+        halopdf_behavior::KeyRole::new()
             .reorderable(props.reorder.map(|rule| rule.keys))
             .reorder_axis(props.overflow)
             .pages(props.pages)
@@ -310,7 +310,7 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
         // The moves a control in the rows left that do not page them (an arrow a region's fallback collection takes)
         // navigate the rows as the collection's own keys do.
         for (mv, mods) in unpaged {
-            cx.core.intents.push(craft_behavior::Intent::Move(mv, mods));
+            cx.core.intents.push(halopdf_behavior::Intent::Move(mv, mods));
         }
         self.navigate(comp, cx, &layout, view, header_held);
         self.switch_page(comp, cx, &props, &layout);
@@ -322,7 +322,7 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
             && !self.placed().rows().is_empty()
             && cx.core.intents.take(Intent::Cancel)
         {
-            self.change(craft_behavior::SelectionChange::Clear);
+            self.change(halopdf_behavior::SelectionChange::Clear);
         }
         self.intent_actions(comp, cx, &props, lead_at, header_held);
         self.context_key(cx, &layout, at, lead_at);
@@ -392,7 +392,7 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
         }
         self.header.paint(ui, cx, comp, env, id, rtl);
         let len = self.source.len();
-        let tree = matches!(layout.nav(), craft_behavior::NavShape::Tree);
+        let tree = matches!(layout.nav(), halopdf_behavior::NavShape::Tree);
         focus::registration::record_tree(&ctx, id, tree);
         let focused = focus::is_focused(&ctx, id);
         let lead = self.lead.key.clone();
@@ -403,7 +403,7 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
         let (parent, clip) = (ui.layer_id(), rect.intersect(ui.clip_rect()));
         let forward = areas::Forward { root: id, sense: response::to_egui(cx.core.root_sense), rect: cx.core.rect.intersect(ui.clip_rect()) };
         let placed = known.placed.clone();
-        let tolerance = craft_behavior::layout_memory::measure_tolerance(crate::runtime::egui::scale::pixels_per_point(&ctx));
+        let tolerance = halopdf_behavior::layout_memory::measure_tolerance(crate::runtime::egui::scale::pixels_per_point(&ctx));
         // What this pass measured of the rows it builds, before any of them is built: (width and height, widths).
         let fresh: Vec<(Option<Vec2>, Option<Vec2>)> = rows::measured_this_pass(&ctx, id, |fresh| {
             order
@@ -491,9 +491,9 @@ impl<C: Collection> ShapeHooks<C> for ItemsHooks<'_, '_, C> {
                 if sheet {
                     rows::put_cell_flags(&ctx, item_id, self.cell_flag_list(&placed, at, &columns, focused));
                 }
-                let column_keys: Vec<craft_behavior::ColumnKey> = cells.iter().map(|(key, _)| key.clone()).collect();
+                let column_keys: Vec<halopdf_behavior::ColumnKey> = cells.iter().map(|(key, _)| key.clone()).collect();
                 let shown_cells = cells.clone();
-                let toggle_keys: Vec<craft_behavior::ColumnKey> = self.header.toggle_columns().map(|(key, _)| key).collect();
+                let toggle_keys: Vec<halopdf_behavior::ColumnKey> = self.header.toggle_columns().map(|(key, _)| key).collect();
                 let mut icx = ItemCx {
                     key: &key,
                     at,
@@ -867,10 +867,10 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         };
         // A middle press moves no focus, so a claim of the collection's own would miss Escape: the latch captures it
         // as a mode does (`keys::capture`), whichever component has focus.
-        let escape = Chord::plain(craft_keymap::Key::Escape);
+        let escape = Chord::plain(halopdf_keymap::Key::Escape);
         let escaped = keys::take_claimed(&ctx, id, escape);
         let blurred = crate::runtime::pointer::with_pass_pointer(&ctx, |pointer| {
-            pointer.focus_lost || pointer.events.iter().any(|event| matches!(event, craft_behavior::PointerEvent::Gone))
+            pointer.focus_lost || pointer.events.iter().any(|event| matches!(event, halopdf_behavior::PointerEvent::Gone))
         });
         let wheeled = frame.scroll != Vec2::ZERO || frame.zoom != 1.0;
         let scroll = cx.core.memory.session::<MiddleScroll>(sub(id, "middle"));
@@ -982,7 +982,7 @@ fn scroll_rows(core: &mut CxCore<'_>, rect: Rect, scrolls: bool, mut offset: f64
     let (scrolled, mut unpaged) = crate::contract::steps::scroll_and_fallback_moves(&ctx, id, quiet);
     for (mv, mods) in scrolled {
         let span = ScrollSpan::new(0.0..maximum + view, offset..offset + view);
-        match craft_behavior::scroll::jump(&span, mv).filter(|_| scrolls) {
+        match halopdf_behavior::scroll::jump(&span, mv).filter(|_| scrolls) {
             Some(range) => offset = range.start,
             None => unpaged.push((mv, mods)),
         }

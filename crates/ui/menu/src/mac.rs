@@ -1,8 +1,8 @@
 //! The macOS menu bar. This module lowers the platform-free menu model to the plain description
-//! [`craft_window::native_menu`] shows, and turns the platform's events into the driver's
-//! [`Event`]s. AppKit itself is in craft-window; off macOS [`install`] returns `None`.
+//! [`halopdf_window::native_menu`] shows, and turns the platform's events into the driver's
+//! [`Event`]s. AppKit itself is in halopdf-window; off macOS [`install`] returns `None`.
 //!
-//! - An item's native id is its command's [`craft_keymap::CommandRef::key`]. Native ids must be
+//! - An item's native id is its command's [`halopdf_keymap::CommandRef::key`]. Native ids must be
 //!   unique: a command shown twice (Keyboard Shortcuts in Edit and Window) has `key` for its first
 //!   item and `key#2` for its second, and both report the command.
 //! - A radio item is a check item: AppKit menus have no radio look.
@@ -31,8 +31,8 @@ use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use craft_keymap::{Chord, CommandRef, Key, Mods};
-use craft_window::native_menu as native;
+use halopdf_keymap::{Chord, CommandRef, Key, Mods};
+use halopdf_window::native_menu as native;
 
 use crate::driver::{Backend, Dispatch, Event, NativeMenu, native_ok};
 use crate::model::{
@@ -45,7 +45,7 @@ use crate::model::{
 /// the main thread, when a menu bar is already installed, and on platforms without an application
 /// menu bar. It replaces an app menu from [`install_app_menu`].
 ///
-/// craft-menu owns the process's menu event handler.
+/// halopdf-menu owns the process's menu event handler.
 pub fn install(ctx: &egui::Context, bar: &MenuBar) -> Option<NativeMenu> {
     install_with(ctx, bar, MacOptions::default())
 }
@@ -125,7 +125,7 @@ impl Native {
     /// Nothing else may wake egui when the menu closes (Escape goes to the menu), so look again.
     fn retry_later(&mut self, bar: MenuBar) {
         self.pending = Some(bar);
-        craft_ui::runtime::frame::request_repaint_after(&self.ctx, 0.25);
+        halopdf_ui::runtime::frame::request_repaint_after(&self.ctx, 0.25);
     }
 }
 

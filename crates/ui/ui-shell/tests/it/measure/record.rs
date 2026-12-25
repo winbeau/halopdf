@@ -3,14 +3,14 @@
 //! kept measurement; the trials that count the runs of a measuring pass drop the kept measurements first
 //! (`forget_measurements`).
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::display::Text;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::sections::Section;
-use craft_ui::testing::{Frames, forget_measurements, last_pass_measuring_runs, measuring_runs, trial};
-use craft_ui::text::TextField;
 use egui::{Rect, Ui, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::sections::Section;
+use halopdf_ui::testing::{Frames, forget_measurements, last_pass_measuring_runs, measuring_runs, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 
 const SLACK: f32 = 0.5;
@@ -113,8 +113,8 @@ fn a_room_change_measures_again_in_its_frame() {
 /// The check asks each cell at the room its measuring run gave it, not at the track width the kept records give.
 #[trial]
 fn a_grid_narrows_in_the_frame_its_widest_cell_shrinks() {
-    use craft_behavior::ColumnWidth;
-    use craft_ui::layout_components::Grid;
+    use halopdf_behavior::ColumnWidth;
+    use halopdf_ui::layout_components::Grid;
     static COLUMNS: [ColumnWidth; 2] = [ColumnWidth::Content, ColumnWidth::Content];
     let first = Cell::new("A much longer first column label");
     let second = Cell::new(Rect::NOTHING);
@@ -145,9 +145,9 @@ fn a_grid_narrows_in_the_frame_its_widest_cell_shrinks() {
 /// arranged, read its column at the room the measuring run gave the bar's gap.
 #[trial]
 fn a_settled_leaf_that_read_an_input_besides_its_room_runs_one_pass() {
-    use craft_ui::contract::Trigger;
-    use craft_ui::menu::{Menu, MenuItem};
-    use craft_ui::shell::{Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
+    use halopdf_ui::contract::Trigger;
+    use halopdf_ui::menu::{Menu, MenuItem};
+    use halopdf_ui::shell::{Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
     let menu = |ui: &mut Ui| {
         let opener = Button::new("File").show(ui);
         let mut open = true;
@@ -157,7 +157,7 @@ fn a_settled_leaf_that_read_an_input_besides_its_room_runs_one_pass() {
         });
     };
     let bar = |ui: &mut Ui| {
-        let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+        let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
         let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
         let _ = TitleBar::new().frame(frame).show_titled(
             ui,

@@ -1,4 +1,4 @@
-//! Wheel gesture values, as craft-behavior's copy of egui's types so the wheel split is egui-free.
+//! Wheel gesture values, as halopdf-behavior's copy of egui's types so the wheel split is egui-free.
 
 /// How far one wheel event reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -51,8 +51,8 @@ impl WheelSource {
 }
 
 use crate::Sense;
-use craft_keymap::Mods;
 use emath::{Pos2, Rect, Vec2};
+use halopdf_keymap::Mods;
 
 /// One wheel event, or the sum of one pass's, as a taker reads it with `take_wheel`.
 #[derive(Clone, Copy, Debug, PartialEq)]

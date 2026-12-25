@@ -2,7 +2,7 @@
 
 use super::Bind;
 use crate::runtime::memory::StageAccess;
-use craft_behavior::{EditEvent, Mixed, Value};
+use halopdf_behavior::{EditEvent, Mixed, Value};
 use std::sync::Arc;
 
 /// The caller's binding of a value a pattern edits: the body reads the value at the start of its pass and returns

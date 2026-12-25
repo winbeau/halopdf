@@ -96,7 +96,7 @@ macro_rules! stays {
 
 // A scalar is a length, a fraction, a zoom, a time or a count, which a replay at another place never changes, so the
 // audit compares it exactly; a coordinate is a `Pos2` or a `Rect`.
-stays!(craft_behavior::PartRef, craft_behavior::Sense);
+stays!(halopdf_behavior::PartRef, halopdf_behavior::Sense);
 stays!((), bool, f32, f64, u8, u16, u32, u64, usize, i32, i64, String, Arc<str>, &'static str, egui::Id, egui::LayerId, egui::TextureId);
 
 impl<T: Shift> Shift for Option<T> {
@@ -165,7 +165,7 @@ macro_rules! tuples {
     };
 }
 
-impl Shift for craft_behavior::HitShape {
+impl Shift for halopdf_behavior::HitShape {
     fn shifted(&self, by: &RecordShift) -> Self {
         self.translated(by.offset)
     }
@@ -177,7 +177,7 @@ impl Shift for craft_behavior::HitShape {
 
 /// A hit shape in a body layer's space (`local`) moves too: a record holding a transformed body never moves, as the
 /// body's own layer blocks it.
-impl<O: Clone> Shift for craft_behavior::Shape<O> {
+impl<O: Clone> Shift for halopdf_behavior::Shape<O> {
     fn shifted(&self, by: &RecordShift) -> Self {
         self.translated(by.offset)
     }
@@ -188,9 +188,9 @@ impl<O: Clone> Shift for craft_behavior::Shape<O> {
 }
 
 /// A wheel taker's rect is its view; how far it can still scroll is a distance.
-impl<O: Clone> Shift for craft_behavior::WheelTaker<O>
+impl<O: Clone> Shift for halopdf_behavior::WheelTaker<O>
 where
-    craft_behavior::WheelTaker<O>: Clone,
+    halopdf_behavior::WheelTaker<O>: Clone,
 {
     fn shifted(&self, by: &RecordShift) -> Self {
         let mut taker = self.clone();

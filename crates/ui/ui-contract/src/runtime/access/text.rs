@@ -7,8 +7,8 @@ use crate::runtime::egui::access::{self as adapter, NodeEnd, RunNode, TextNode};
 use crate::runtime::egui::memory::Service;
 use crate::runtime::keys;
 use crate::runtime::memory::sub;
-use craft_behavior::{AccessRequest, PartKey, PartRef, TextPos};
 use egui::{Context, Id, IdMap, Rect};
+use halopdf_behavior::{AccessRequest, PartKey, PartRef, TextPos};
 use std::ops::Range;
 
 /// The part key of a run node, indexed in document order.

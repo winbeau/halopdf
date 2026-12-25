@@ -1,15 +1,15 @@
 //! A footer bar's buttons are Tab stops of their own: Tab moves between them and the arrows leave the focus where it is.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::sections::{DialogRole, FooterBar, FooterButton};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::sections::{DialogRole, FooterBar, FooterButton};
+use halopdf_ui::testing::{Fixture, trial};
 
 /// Which of `labels` holds the focus.
 fn focused<'a>(fixture: &Fixture, labels: &[&'a str]) -> Option<&'a str> {
-    let focused = craft_ui::testing::access::focused_key(fixture.tree());
+    let focused = halopdf_ui::testing::access::focused_key(fixture.tree());
     labels.iter().copied().find(|label| fixture.by_label(label).is_some_and(|target| target.node == focused))
 }
 

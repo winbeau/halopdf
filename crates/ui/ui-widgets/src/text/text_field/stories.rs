@@ -9,9 +9,9 @@ use crate::layout_components::Stack;
 use crate::primitives::{Completer, Completion, IconSpec, SubmitKey};
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::{IconId, Mixed, PlainText};
-use craft_theme::ControlSize;
 use egui::{Key, Modifiers, Ui};
+use halopdf_behavior::{IconId, Mixed, PlainText};
+use halopdf_theme::ControlSize;
 use std::ops::Range;
 
 const SIZES: [(&str, ControlSize); 2] = [("Sm", ControlSize::Sm), ("Md", ControlSize::Md)];

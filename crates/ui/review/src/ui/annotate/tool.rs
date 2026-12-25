@@ -1,11 +1,11 @@
 //! The canvas tool: presses, drags, the "New Annotation..." form and the [`CanvasTool`] implementation.
 
-use craft_behavior::{CancelReason, CanvasView, Cursor, CursorIcon, EditEvent, GestureId, Mixed, PointerButton, SelectionChange};
-use craft_keymap::Mods;
-use craft_ui::canvas::{CanvasTool, NUDGE, NUDGE_FAR, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft_ui::primitives::{DataWidth, Draw, PaintShape, StrokeWidth};
-use craft_ui::style::DataColor;
 use egui::{Color32, Pos2};
+use halopdf_behavior::{CancelReason, CanvasView, Cursor, CursorIcon, EditEvent, GestureId, Mixed, PointerButton, SelectionChange};
+use halopdf_keymap::Mods;
+use halopdf_ui::canvas::{CanvasTool, NUDGE, NUDGE_FAR, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::primitives::{DataWidth, Draw, PaintShape, StrokeWidth};
+use halopdf_ui::style::DataColor;
 use kurbo::{Point, Rect, Vec2};
 use std::sync::Arc;
 
@@ -169,7 +169,7 @@ fn segments_cross(a: Point, b: Point, c: Point, d: Point, reach: f64) -> bool {
     proper || near(a, c, d) || near(b, c, d) || near(c, a, b) || near(d, a, b)
 }
 
-/// Acrobat's annotation tools as one canvas tool on craft-ui's tool host.
+/// Acrobat's annotation tools as one canvas tool on halopdf-ui's tool host.
 ///
 /// - Select: a press on an annotation selects it (Shift adds), a drag moves the selection, a
 ///   drag on a handle of the primary (last) selected annotation resizes (box kinds; an annotation's own

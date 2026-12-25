@@ -8,7 +8,7 @@ use crate::contract::{
 use crate::list::{List, ListRow};
 use crate::runtime::env::Label;
 use crate::value_drag::Slider;
-use craft_behavior::{DisplayOrder, ItemSource, Selection};
+use halopdf_behavior::{DisplayOrder, ItemSource, Selection};
 use std::borrow::Cow;
 use std::ops::RangeInclusive;
 

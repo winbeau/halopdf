@@ -11,12 +11,12 @@ use crate::primitives::{ContentPainterCx, Marker, PaintShape};
 use crate::runtime::access::Name;
 use crate::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, FocusLook, MarkerLook, StyleCx};
-use craft_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_until_changed, step_value};
-use craft_behavior::{
+use egui::{Pos2, Rect, Vec2, pos2};
+use halopdf_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_until_changed, step_value};
+use halopdf_behavior::{
     AccessAction, Axis, CursorIcon, HitLevel, HitPriority, Metrics, Mixed, MoveMods, NavMove, PartKey, Sense, ValueDrag, Wheel, decimals_for_step,
     wheel_step,
 };
-use egui::{Pos2, Rect, Vec2, pos2};
 use std::ops::RangeInclusive;
 
 #[cfg(feature = "suite")]
@@ -34,7 +34,7 @@ const AXES: [PartKey; 2] = [AXIS_X, AXIS_Y];
 /// The value of a picker whose point is not shown: every axis mixed.
 const ALL_MIXED: [Mixed<f64>; 2] = [Mixed::Mixed, Mixed::Mixed];
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of point pickers.
     pub struct PointPickerWords {
         axis_x: "pointPicker.axisX" = "X";
@@ -356,8 +356,8 @@ impl Component for PointPicker<'_> {
     }
 
     /// The well takes the width its row leaves after the fields beside it, and all the room where it is alone.
-    fn fills(&self) -> Option<craft_behavior::Axis> {
-        Some(craft_behavior::Axis::X)
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
+        Some(halopdf_behavior::Axis::X)
     }
 
     fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {

@@ -5,10 +5,10 @@ use crate::primitives::{Draw, DrawEnv, PaintRecord};
 use crate::runtime::env::{AppValues, Scale};
 use crate::runtime::pass_state;
 use crate::style::{ComponentStyle, EnvKey, Ink, StyleCx, StyleKey, UiTokens, resolve_style};
-use craft_host::target::Os;
-use craft_i18n::Direction;
-use craft_theme::{Appearance, Contrast, ControlSize, Mode, Size, TextSize, Variant, Variants, builtins, resolve};
 use egui::{Context, Shape};
+use halopdf_host::target::Os;
+use halopdf_i18n::Direction;
+use halopdf_theme::{Appearance, Contrast, ControlSize, Mode, Size, TextSize, Variant, Variants, builtins, resolve};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -109,7 +109,7 @@ pub fn style_of<K: StyleKey, S: ComponentStyle>(ctx: &Context, cx: &StyleCx<'_>,
 }
 
 /// The base id of the face painted for `part` of the composite `id`.
-pub fn face_id(composite: &str, part: craft_behavior::PartRef) -> egui::Id {
+pub fn face_id(composite: &str, part: halopdf_behavior::PartRef) -> egui::Id {
     crate::primitives::face_id(crate::runtime::egui::memory::unique(composite), part)
 }
 
@@ -147,7 +147,7 @@ pub fn root_token_resolves(ctx: &Context) -> usize {
 }
 
 /// Reports `contrast` as the OS's contrast preference on `ctx`, as a desktop source would.
-pub fn report_os_contrast(ctx: &Context, contrast: craft_theme::Contrast) {
+pub fn report_os_contrast(ctx: &Context, contrast: halopdf_theme::Contrast) {
     crate::runtime::env::system::report_contrast(ctx, contrast);
 }
 
@@ -163,7 +163,7 @@ pub fn report_os_text_scale(ctx: &Context, scale: Option<f32>) {
 #[non_exhaustive]
 pub struct StyleLooks {
     /// The variants the style type accepts; the first is the default.
-    pub variants: &'static [craft_theme::Variant],
+    pub variants: &'static [halopdf_theme::Variant],
     /// The surface, when the style has one.
     pub surface: Option<crate::style::SurfaceLook>,
     /// The focus ring, when the style has one.
@@ -210,7 +210,7 @@ pub struct StyleSeen {
     /// The component type's `std::any::type_name`.
     pub type_name: &'static str,
     /// The variant the style was resolved under.
-    pub variant: craft_theme::Variant,
+    pub variant: halopdf_theme::Variant,
     /// The control size it was resolved under.
     pub size: ControlSize,
     /// The resolved style.

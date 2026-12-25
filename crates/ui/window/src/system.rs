@@ -2,7 +2,7 @@
 //! pointer warp, monitors). egui-free. `SystemWindows` is the running platform's, `FakeSystem` the scripted
 //! implementation for tests.
 
-use craft_behavior::Monitor;
+use halopdf_behavior::Monitor;
 use std::sync::Mutex;
 
 /// OS services the multi-window driver reads. Every method runs in the UI's `set_input`, outside every egui lock.

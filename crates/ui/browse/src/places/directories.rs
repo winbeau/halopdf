@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use craft_host::queue::Cancel;
+use halopdf_host::queue::Cancel;
 
 /// A standard folder of the user.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -83,7 +83,7 @@ pub trait Directories: Send + Sync {
 
     /// The subfolders of `folder`: folders only (a link to a folder counts), hidden ones left
     /// out (a leading `.`; the hidden attribute on Windows; `UF_HIDDEN` on macOS), sorted by
-    /// `craft_platform::open::natural_cmp` of their names. Checks `cancel` between entries and
+    /// `halopdf_desktop::open::natural_cmp` of their names. Checks `cancel` between entries and
     /// returns what it has when it is set.
     fn subfolders(&self, folder: &Path, cancel: &Cancel) -> io::Result<Vec<Folder>>;
 
@@ -151,7 +151,7 @@ impl Directories for SystemDirectories {
                 .filter(|e| e.path().is_dir())
                 .map(|e| Volume { path: e.path(), name: e.file_name().to_string_lossy().into_owned(), network: false, removable: false })
                 .collect();
-            found.sort_by(|a, b| craft_platform::open::natural_cmp(&a.name, &b.name));
+            found.sort_by(|a, b| halopdf_desktop::open::natural_cmp(&a.name, &b.name));
             out.extend(found);
         }
         if cfg!(windows) {
@@ -183,7 +183,7 @@ impl Directories for SystemDirectories {
                 out.push(Folder { name: entry.file_name().to_string_lossy().into_owned(), path });
             }
         }
-        out.sort_by(|a, b| craft_platform::open::natural_cmp(&a.name, &b.name));
+        out.sort_by(|a, b| halopdf_desktop::open::natural_cmp(&a.name, &b.name));
         Ok(out)
     }
 
@@ -210,7 +210,7 @@ impl Directories for SystemDirectories {
                 out.entries.push(Entry { name: entry.file_name().to_string_lossy().into_owned(), path, folder });
             }
         }
-        out.entries.sort_by(|a, b| craft_platform::open::natural_cmp(&a.name, &b.name));
+        out.entries.sort_by(|a, b| halopdf_desktop::open::natural_cmp(&a.name, &b.name));
         Ok(out)
     }
 
@@ -385,7 +385,7 @@ impl Directories for FakeDirectories {
         let children = self.children.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut out: Vec<Folder> =
             children.get(folder).map(|names| names.iter().map(|n| Folder { path: folder.join(n), name: n.clone() }).collect()).unwrap_or_default();
-        out.sort_by(|a, b| craft_platform::open::natural_cmp(&a.name, &b.name));
+        out.sort_by(|a, b| halopdf_desktop::open::natural_cmp(&a.name, &b.name));
         Ok(out)
     }
 
@@ -418,7 +418,7 @@ impl Directories for FakeDirectories {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             out.entries.push(Entry { path, name, folder: is_dir });
         }
-        out.entries.sort_by(|a, b| craft_platform::open::natural_cmp(&a.name, &b.name));
+        out.entries.sort_by(|a, b| halopdf_desktop::open::natural_cmp(&a.name, &b.name));
         Ok(out)
     }
 

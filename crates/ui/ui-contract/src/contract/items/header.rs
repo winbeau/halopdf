@@ -22,12 +22,12 @@ use crate::runtime::layout_memory;
 use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::words::HeaderWords;
 use crate::style::{ComponentStyle, ResizeLineLook, StateSet, StyleColor, StyleCx, TypeRole, resize_line_look, scroll_bar_look};
-use craft_behavior::grid::resolve_columns;
-use craft_behavior::{
+use egui::{Align, Context, Id, Pos2, Rect, Response, Ui, UiBuilder, Vec2};
+use halopdf_behavior::grid::resolve_columns;
+use halopdf_behavior::{
     Axis, ColumnKey, ColumnWidth, CursorIcon, DropOperation, Flow, HitLevel, HitPriority, IconId, Insets, Intent, Metrics, NavMove, NavShape,
     PartKey, PartRef, PointerButton, PressPhase, Proposal, Roving, Sense,
 };
-use egui::{Align, Context, Id, Pos2, Rect, Response, Ui, UiBuilder, Vec2};
 
 /// The type role of a header label.
 const HEADER_ROLE: TypeRole = TypeRole::Label;
@@ -42,7 +42,7 @@ const MIN_COLUMN: f32 = 2.0;
 
 /// The commands of a column header (17.1): resize works from the keyboard through them, and the header menu lists
 /// them for the column it was opened from. `commands::fire` routes them to the collection.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "column", scope = "column")]
 #[non_exhaustive]
 pub enum ColumnCommands {
@@ -345,7 +345,7 @@ impl Header {
     }
 
     /// The toggle columns that have a key, with the key.
-    pub(super) fn toggle_keys(&self) -> Vec<(ColumnKey, craft_keymap::Chord)> {
+    pub(super) fn toggle_keys(&self) -> Vec<(ColumnKey, halopdf_keymap::Chord)> {
         self.toggle_columns().filter_map(|(column, toggle)| Some((column, toggle.key?))).collect()
     }
 
@@ -670,9 +670,9 @@ impl Header {
     /// Ctrl or Cmd with Left or Right on the focused header at `at` moves its column one place that way, as the move
     /// commands do.
     fn lead_moves<C: Collection>(&mut self, cx: &mut Cx<'_, C>, at: usize, rtl: bool) {
-        while let Some((mv, mods)) = cx.core.intents.take_move_where(|mv, mods| craft_behavior::lead_step(mv, mods).is_some()) {
+        while let Some((mv, mods)) = cx.core.intents.take_move_where(|mv, mods| halopdf_behavior::lead_step(mv, mods).is_some()) {
             let command =
-                if craft_behavior::lead_step(mv, mods) == Some(NavMove::Back) { ColumnCommands::MoveLeft } else { ColumnCommands::MoveRight };
+                if halopdf_behavior::lead_step(mv, mods) == Some(NavMove::Back) { ColumnCommands::MoveLeft } else { ColumnCommands::MoveRight };
             if self.allowed(command, at, rtl) {
                 self.run(command, at, rtl);
             }

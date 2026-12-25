@@ -6,9 +6,9 @@ use crate::primitives::{IconSpec, Span};
 use crate::runtime::env::Env;
 use crate::style::DataColor;
 use crate::testing::{Drive, StoryData, StoryOutput, show_as_only_item, show_as_only_item_across, story};
-use craft_behavior::{ColumnKey, IconId};
-use craft_theme::variant::Tone;
 use egui::{Pos2, Rangef, Rect, Ui};
+use halopdf_behavior::{ColumnKey, IconId};
+use halopdf_theme::variant::Tone;
 
 #[story(ListRow<'static>, covers = [Default], drive = Drive::Activate)]
 fn list_row(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
@@ -23,7 +23,7 @@ fn list_row_long_text(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
 
 #[story(ListRow<'static>, covers = [], drive = Drive::Never)]
 fn list_row_tree_group(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    show_as_only_item(ui, ListRow::new("Group 1").depth(1).group(true).icon(IconSpec::svg(craft_behavior::IconId::new("eye")))).into()
+    show_as_only_item(ui, ListRow::new("Group 1").depth(1).group(true).icon(IconSpec::svg(halopdf_behavior::IconId::new("eye")))).into()
 }
 
 #[story(ListRow<'static>, covers = [], drive = Drive::Never)]

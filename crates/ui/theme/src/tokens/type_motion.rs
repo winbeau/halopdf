@@ -2,7 +2,7 @@
 
 use crate::scale::{Easing, Elevation};
 
-/// The font a type role uses. `craft_ui::fonts` maps each slot to a face.
+/// The font a type role uses. `halopdf_ui::fonts` maps each slot to a face.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FontSlot {
     /// The interface face, regular weight.

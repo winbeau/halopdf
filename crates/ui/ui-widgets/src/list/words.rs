@@ -1,6 +1,6 @@
 //! Built-in words of the list family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the list family's built-in states and parts.
     pub struct ListWords {
         clipped: "listRow.clipped" = "Clipped to the layer below";

@@ -4,8 +4,8 @@
 //!   ([`Thumbnails`]) and a [`FakeThumbSource`] whose pictures are opaque.
 //! - [`sample_picture`]: the same photo as an image, for a component that takes pixels rather than a source.
 
-use craft_behavior::PixelSize;
 use egui::{ColorImage, Context, Rect};
+use halopdf_behavior::PixelSize;
 
 use crate::primitives::ContentPainterCx;
 use crate::primitives::textures::{FakeThumbSource, Priority, ThumbFit, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, fake_thumb_image};

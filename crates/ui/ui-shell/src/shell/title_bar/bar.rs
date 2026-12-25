@@ -19,10 +19,10 @@ use crate::runtime::windows::{self, WindowAction, WindowHost};
 use crate::shell::app_shell::RegionBody;
 use crate::shell::{Caption, CaptionButton, CaptionIcons, Frame, ShellWords, SlotSize};
 use crate::style::{StyleCx, SurfaceKind};
-use craft_behavior::{PartKey, Sense};
-use craft_host::target::{DoubleClick, WindowState};
-use craft_window::desktop::Desktop;
 use egui::{Rect, Response, Ui};
+use halopdf_behavior::{PartKey, Sense};
+use halopdf_host::target::{DoubleClick, WindowState};
+use halopdf_window::desktop::Desktop;
 use std::sync::Arc;
 
 /// What a title bar reports: the caption clicked and whether the window was asked to close.

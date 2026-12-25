@@ -1,9 +1,9 @@
 //! The font discard hook.
 
-use craft_ui::contract::Show as _;
-use craft_ui::display::Text;
-use craft_ui::runtime::env::Scale;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::display::Text;
+use halopdf_ui::runtime::env::Scale;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// 6.3: a text's width in points does not depend on the interface scale: glyph advances are measured unscaled, so hinting
 /// the outlines does not change them.

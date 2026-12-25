@@ -30,15 +30,15 @@ use crate::style::TypeRole;
 use crate::table::Table;
 use crate::tabs::{Tab, TabKind, TabStrip};
 use contributors::{Writer, sorted_indices};
-use craft_behavior::{ColumnKey, ColumnWidth, EditEvent, IconId, Mixed, SelectionChange, keyed};
-use craft_theme::{Mode, Variant};
 use egui::{Response, Ui};
+use halopdf_behavior::{ColumnKey, ColumnWidth, EditEvent, IconId, Mixed, SelectionChange, keyed};
+use halopdf_theme::{Mode, Variant};
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::Arc;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the About dialog. `{app}` is the application's name. The counted words give "1 PR" and "3 PRs".
     pub struct AboutWords {
         title: template "aboutDialog.title" = "About {app}";

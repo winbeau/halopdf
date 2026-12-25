@@ -1,12 +1,12 @@
-//! `craft_dialogs::save`, with a scripted `Files` and an inline `FileWatch`.
+//! `halopdf_dialogs::save`, with a scripted `Files` and an inline `FileWatch`.
 
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use craft_host::{FileError, FileFilter, Files, PickId, PickRequest, Picked, WriteIntent};
-use craft_platform::watch::FileWatch;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{FileError, FileFilter, Files, PickId, PickRequest, Picked, WriteIntent};
 
 use crate::save::{SaveDocument, SaveFlow, SaveStep, SaveTarget, save_dialog_folder};
 
@@ -89,7 +89,7 @@ fn document(path: Option<&Path>, name: &str) -> SaveDocument<u32> {
 }
 
 fn watch() -> FileWatch<u32> {
-    FileWatch::new(craft_host::Wake::none())
+    FileWatch::new(halopdf_host::Wake::none())
 }
 
 fn scratch(name: &str) -> PathBuf {

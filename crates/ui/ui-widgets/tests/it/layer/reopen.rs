@@ -1,11 +1,11 @@
 //! A popover closed from inside its body, by Escape or by a click outside opens again on the next click on its
 //! opener, also while its close fade still runs.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::popover::Popover;
-use craft_ui::testing::contract::clicked;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::testing::contract::clicked;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

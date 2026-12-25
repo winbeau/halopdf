@@ -2,21 +2,21 @@
 
 use std::path::{Path, PathBuf};
 
-use craft_host::{FileError, Files, PickId, PickRequest, Picked, Wake, WriteIntent};
-use craft_platform::browser_files::{BrowserFiles as PlatformFiles, PickLimits};
+use halopdf_desktop::browser_files::{BrowserFiles as PlatformFiles, PickLimits};
+use halopdf_host::{FileError, Files, PickId, PickRequest, Picked, Wake, WriteIntent};
 
 /// The hosting page's save, for [`PlatformFiles::page_saves`]: posts `bytes` to the page `Host::connect` connected
-/// (`None` when no page hosts the app). `craft_platform::browser_files::BrowserFiles::new(wake).page_saves(page_save)`
+/// (`None` when no page hosts the app). `halopdf_desktop::browser_files::BrowserFiles::new(wake).page_saves(page_save)`
 /// is a web build's file service whose writes go back to the embedding page.
 pub fn page_save(name: &str, bytes: &[u8], save_as: bool) -> Option<Result<(), String>> {
     crate::web::connected().map(|host| host.post_save(name, bytes, None, save_as))
 }
 
 /// The [`Files`] service of a web build, kept for apps written against it: a thin wrapper over
-/// [`craft_platform::browser_files::BrowserFiles`], which holds the picks and saves (one store).
+/// [`halopdf_desktop::browser_files::BrowserFiles`], which holds the picks and saves (one store).
 /// Its writes go to the hosting page when one is connected ([`PlatformFiles::page_saves`]), and
 /// download otherwise.
-#[deprecated(note = "use craft_platform::browser_files::BrowserFiles; host-page saves go through Files::save")]
+#[deprecated(note = "use halopdf_desktop::browser_files::BrowserFiles; host-page saves go through Files::save")]
 pub struct BrowserFiles {
     inner: PlatformFiles,
 }

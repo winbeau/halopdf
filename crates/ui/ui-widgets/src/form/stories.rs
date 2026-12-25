@@ -8,10 +8,10 @@ use crate::layout_components::Row;
 use crate::runtime::env::Message;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
 use crate::text::NumberField;
-use craft_behavior::IconId;
-use craft_theme::Srgba;
-use craft_theme::variant::Tone;
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_theme::Srgba;
+use halopdf_theme::variant::Tone;
 
 const SIZE: f64 = 12.0;
 

@@ -1,14 +1,14 @@
 //! Nested content-sized blocks record their size in the pass that first shows them.
 
-use craft_behavior::{ColumnWidth, Sense};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Common, Component, Container, ContainerProps, Cx, Role, Show as _, ShowContainer as _};
-use craft_ui::layout::BodyLayout;
-use craft_ui::popover::Popover;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::Response;
+use halopdf_behavior::{ColumnWidth, Sense};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Common, Component, Container, ContainerProps, Cx, Role, Show as _, ShowContainer as _};
+use halopdf_ui::layout::BodyLayout;
+use halopdf_ui::popover::Popover;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -79,11 +79,11 @@ fn a_popover_with_nested_blocks_opens_at_its_final_size_within_one_discard_pass(
     let mut passes = Vec::new();
     for _ in 0..4 {
         fixture.frame(Vec::new());
-        widths.push(craft_ui::testing::frames::widest_layer(fixture.ctx()));
+        widths.push(halopdf_ui::testing::frames::widest_layer(fixture.ctx()));
         passes.push(fixture.passes());
     }
     fixture.idle(8);
-    let settled = craft_ui::testing::frames::widest_layer(fixture.ctx());
+    let settled = halopdf_ui::testing::frames::widest_layer(fixture.ctx());
     let tolerance = 0.5;
     assert!(widths[0] > 0.0, "the layer shows on the first frame: {widths:?} {passes:?}");
     assert!(

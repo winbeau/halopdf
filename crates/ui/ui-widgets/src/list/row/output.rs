@@ -7,9 +7,9 @@ use super::thumb::ThumbTarget;
 use super::trailing::TrailingPart;
 use crate::contract::{ItemOutput, NoValue, OpenChange, Outcome};
 use crate::runtime::commands::FireSource;
-use craft_behavior::ColumnKey;
-use craft_keymap::Mods;
 use egui::{Rect, Response};
+use halopdf_behavior::ColumnKey;
+use halopdf_keymap::Mods;
 
 /// What a row reports besides what the collection reads from its pointer input.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,7 +30,7 @@ pub enum RowEvent {
         target: ThumbTarget,
         /// The modifiers held at the click; none for a key activation.
         mods: Mods,
-        /// The press count of the click (`craft_behavior::press::count_clicks`): 1 for a single click, 2 for a double
+        /// The press count of the click (`halopdf_behavior::press::count_clicks`): 1 for a single click, 2 for a double
         /// click, reported after the single click's own report. An activation by key or AccessKit counts 1.
         clicks: u32,
     },

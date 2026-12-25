@@ -17,13 +17,13 @@ pub(crate) use registration::{Group, Stop};
 use crate::runtime::egui::focus as egui_focus;
 use crate::runtime::egui::memory::FastMap;
 use crate::runtime::frame::PerViewport;
-use craft_behavior::{DocKey, OwnerClass, PartRef};
 use egui::{Context, Id, IdSet, ViewportId};
+use halopdf_behavior::{DocKey, OwnerClass, PartRef};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub use craft_behavior::{Letters, Roving};
+pub use halopdf_behavior::{Letters, Roving};
 pub use policy::{ActivateKeys, EditSet, EndKey, EnterRule, FocusPolicy, FocusRequest, FocusTarget, Initial, KeepKeys, KeyUse, NudgeMods, TabReach};
 
 /// The shape the focus ring takes around a part.
@@ -72,7 +72,7 @@ pub(crate) struct ScopeRec {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct FocusedRecord {
     pub(crate) keys: Option<KeyUse>,
-    pub(crate) claims: Vec<craft_keymap::Chord>,
+    pub(crate) claims: Vec<halopdf_keymap::Chord>,
     /// The component of the focused stop: only its state-dependent claims hold.
     pub(crate) focused: Option<Id>,
     /// The arena root of the focused stop when the stop is a non-text member of an arena (a part of a canvas's frame
@@ -1077,9 +1077,9 @@ fn escaping_dialog(ctx: &Context) -> Option<FocusPolicy> {
         while let Some(id) = at {
             let scope = state.scopes.get(&id).or_else(|| state.last_scopes.get(&id))?;
             match scope.policy.kind {
-                craft_behavior::ScopeKind::Group | craft_behavior::ScopeKind::Pane => at = scope.parent,
-                craft_behavior::ScopeKind::Dialog => {
-                    return (scope.policy.cancel == craft_behavior::CancelRule::Close).then_some((id, scope.policy));
+                halopdf_behavior::ScopeKind::Group | halopdf_behavior::ScopeKind::Pane => at = scope.parent,
+                halopdf_behavior::ScopeKind::Dialog => {
+                    return (scope.policy.cancel == halopdf_behavior::CancelRule::Close).then_some((id, scope.policy));
                 }
                 _ => return None,
             }

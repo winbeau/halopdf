@@ -25,9 +25,9 @@ use crate::primitives::{PaintShape, StrokeWidth};
 use crate::runtime::env::{AppValues, EnvValue, Label, in_room};
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
-use craft_behavior::dock::arrange_rects;
-use craft_behavior::{Axis, Flow, HitLevel, HitPriority, Metrics, PartKey, Sense};
 use egui::{CornerRadius, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::dock::arrange_rects;
+use halopdf_behavior::{Axis, Flow, HitLevel, HitPriority, Metrics, PartKey, Sense};
 use std::sync::Arc;
 
 const DIVIDER: PartKey = PartKey::new("divider");
@@ -36,7 +36,7 @@ const PANE: PartKey = PartKey::new("pane");
 /// How the canvas area divides: the Window › Arrange arrangements. The n-up and tile arrangements divide it into panes
 /// in the reading order [`arrange_rects`] gives (pane 0 at the top start corner); any other entry, or fewer than two
 /// panes, shows one pane over the whole area.
-pub use craft_behavior::dock::Arrangement as SplitLayout;
+pub use halopdf_behavior::dock::Arrangement as SplitLayout;
 
 /// How a pointer press in an inactive pane activates it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -516,7 +516,7 @@ impl<D: Clone + Send + Sync + 'static> Component for SplitViews<'_, D> {
         let active = self.active_pane();
         // A press chooses the pane, as in Photoshop; Enter, Space and assistive technology activate it too.
         let pointer_pane = if self.pane_press == PanePress::Interact {
-            let press = crate::runtime::pointer::frame(&cx.ctx).press.filter(|press| press.button == craft_behavior::PointerButton::Primary);
+            let press = crate::runtime::pointer::frame(&cx.ctx).press.filter(|press| press.button == halopdf_behavior::PointerButton::Primary);
             press.and_then(|press| {
                 let shapes = crate::runtime::pointer::shapes_at(&cx.ctx, press.origin);
                 // A divider spans both panes; resizing it must not select either one.
@@ -530,7 +530,7 @@ impl<D: Clone + Send + Sync + 'static> Component for SplitViews<'_, D> {
         };
         let chosen = |pane: &usize| {
             let part = PANE.at(*pane as u64);
-            cx.part_if_declared(part).is_some_and(|result| matches!(result.press.phase, craft_behavior::PressPhase::Down { .. }))
+            cx.part_if_declared(part).is_some_and(|result| matches!(result.press.phase, halopdf_behavior::PressPhase::Down { .. }))
                 || cx.part_activated(part).is_some()
                 || pointer_pane == Some(*pane)
         };

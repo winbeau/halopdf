@@ -3,10 +3,10 @@
 pub(crate) mod scroll_into_view;
 pub(crate) mod step_ends;
 
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::form::{Field, Help};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::form::{Field, Help};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
 
 /// A field's help line describes its control, as the label scope's help line does: a screen reader reads the hint
 /// that sighted users see under the control.

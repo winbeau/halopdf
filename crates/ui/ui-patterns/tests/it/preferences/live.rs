@@ -1,11 +1,11 @@
 //! Live preferences apply an edit without waiting for the window to close.
 
-use craft_ui::contract::Bind;
-use craft_ui::patterns::preferences::{
+use egui::Ui;
+use halopdf_ui::contract::Bind;
+use halopdf_ui::patterns::preferences::{
     PageSpec, PrefValue, PreferencesDraft, PreferencesMode, PreferencesModel, PreferencesState, PreferencesWindow, RowKind, RowSpec,
 };
-use craft_ui::testing::{Fixture, trial};
-use egui::Ui;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 

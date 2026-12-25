@@ -1,6 +1,6 @@
 //! `WindowHost`: the one multi-window driver. It owns `ShellInfo`, refreshes each viewport's `WindowInfo`, releases
 //! a press after an OS resize (H4), raises a modal's window for a blocked press (H5), opens viewport mounts, keeps
-//! window placement in `craft_window::restore::Store`, routes a root close through the platform quit from the app's
+//! window placement in `halopdf_window::restore::Store`, routes a root close through the platform quit from the app's
 //! `logic`, and maps pointers to desktop space for drags that cross windows.
 
 use crate::runtime::cursor;
@@ -9,14 +9,14 @@ use crate::runtime::egui::{pass, viewports};
 use crate::runtime::frame::PerViewport;
 use crate::runtime::overlay;
 use crate::runtime::pass_state;
-use craft_behavior::{Cursor, CursorIcon, CursorPriority};
-use craft_host::target::{Backend, Caps, EdgeInsets, Os, ShellInfo, WindowChrome, WindowKind, WindowState};
-use craft_window::desktop::Desktop;
-use craft_window::native::NativeWindow;
-use craft_window::policy::{Captions, Decision, Frame, LayoutWatch};
-use craft_window::restore::Store;
-use craft_window::system::WindowSystem;
 use egui::{Context, Id, Pos2, Rect, Vec2, ViewportId};
+use halopdf_behavior::{Cursor, CursorIcon, CursorPriority};
+use halopdf_host::target::{Backend, Caps, EdgeInsets, Os, ShellInfo, WindowChrome, WindowKind, WindowState};
+use halopdf_window::desktop::Desktop;
+use halopdf_window::native::NativeWindow;
+use halopdf_window::policy::{Captions, Decision, Frame, LayoutWatch};
+use halopdf_window::restore::Store;
+use halopdf_window::system::WindowSystem;
 use std::sync::{Arc, Mutex};
 
 pub use crate::runtime::egui::injected::InjectedPointer;
@@ -103,7 +103,7 @@ pub(crate) struct Shared {
 pub(crate) struct Record {
     facts: Option<viewports::Facts>,
     /// The measured traffic-lights inset, kept until the scale changes or full screen ends.
-    lights: craft_window::mac::Cache,
+    lights: halopdf_window::mac::Cache,
     /// What the OS reserves at the window's edges, once measured.
     insets: Option<EdgeInsets>,
     kind: Option<WindowKind>,
@@ -523,7 +523,7 @@ pub(crate) fn end(ctx: &Context) {
     follow_layout(ctx, viewports::current(ctx).focused);
     // The root window's placement is the app's `main` entry.
     if shared(ctx, |shared| shared.store.is_some()) {
-        record_placement(ctx, ViewportId::ROOT, craft_window::restore::MAIN, &viewports::current(ctx));
+        record_placement(ctx, ViewportId::ROOT, halopdf_window::restore::MAIN, &viewports::current(ctx));
     }
     flush_store(ctx);
 }
@@ -552,9 +552,9 @@ pub fn hold_close(ctx: &Context) {
 /// platform has one (the window stays for the quit to close); otherwise egui goes on as it would. Call it last in
 /// `logic`, after the app's own close decision, so it sees the decision's `CancelClose`. It belongs in `logic`
 /// because eframe runs no UI pass for a minimized or hidden window and closes it itself; on macOS that close is the
-/// Touch Bar crash `craft_quit` exists to avoid. `app::run` calls it; apps that call `install` themselves do too.
+/// Touch Bar crash `halopdf_quit` exists to avoid. `app::run` calls it; apps that call `install` themselves do too.
 pub fn logic(ctx: &Context) {
-    if root_close_asked(ctx) && !refuse_close_under_modal(ctx) && craft_quit::quit() {
+    if root_close_asked(ctx) && !refuse_close_under_modal(ctx) && halopdf_quit::quit() {
         viewports::cancel_close(ctx);
     }
 }
@@ -573,7 +573,7 @@ fn sync_movable(ctx: &Context) {
     let viewport = pass::current_viewport(ctx);
     PerViewport::<Record>::with(ctx, viewport, |record| {
         if !record.moved_by_app && record.movable_applied != Some(movable) {
-            craft_window::mac::set_movable(movable, &mut record.movable_applied);
+            halopdf_window::mac::set_movable(movable, &mut record.movable_applied);
         }
     });
 }

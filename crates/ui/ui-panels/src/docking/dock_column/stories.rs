@@ -5,8 +5,8 @@ use crate::docking::{ColumnBar, DockColumn, PanelSpec};
 use crate::sections::Panel;
 use crate::testing::memory::global;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::dock::{Column, Group};
 use egui::Ui;
+use halopdf_behavior::dock::{Column, Group};
 
 fn spec(panel: &u8) -> PanelSpec {
     PanelSpec::new(format!("Panel {panel}"))

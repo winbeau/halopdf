@@ -1,15 +1,15 @@
 //! The regions of a body: a filling body placed from this pass's header and footer.
 
-use craft_behavior::Sense;
-use craft_ui::contract::{
+use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_ui::contract::{
     BodyCx, Common, Component, Container, ContainerProps, Cx, FooterRegion, Gap, HeaderRegion, Role, ShowContainer as _, Sizing,
 };
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::allocate;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::body::Slab;
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::allocate;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::body::Slab;
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::RefCell;
 
 const AREA: Rect = Rect { min: Pos2::new(10.0, 10.0), max: Pos2::new(410.0, 210.0) };
@@ -24,7 +24,7 @@ struct Took {
 }
 
 /// A container whose header, end region and footer each fill a block of the size given (nothing for `None`).
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Regioned<'a> {
     #[common]
@@ -116,7 +116,7 @@ fn a_filling_body_lies_between_its_header_and_its_footer_in_the_first_pass() {
 /// full-window dialog's buttons), under the body.
 #[trial]
 fn a_footer_inset_keeps_the_footer_off_the_sides_and_the_foot() {
-    use craft_ui::contract::Pad;
+    use halopdf_ui::contract::Pad;
     let footer_of = |footer: FooterRegion| {
         let took = first_pass(ContainerProps::new().sizing(Sizing::Fill).footer(footer), None);
         (took.body.unwrap(), took.footer.unwrap())
@@ -133,9 +133,9 @@ fn a_footer_inset_keeps_the_footer_off_the_sides_and_the_foot() {
 /// a wrapping text there shows on one line while the line has room for it, between the header and the end region.
 #[trial]
 fn a_row_body_between_an_inline_header_and_an_end_region_measures_in_the_line_they_leave() {
-    use craft_ui::contract::{BodyLayout, EndRegion, Show as _};
-    use craft_ui::display::Text;
     use egui::UiBuilder;
+    use halopdf_ui::contract::{BodyLayout, EndRegion, Show as _};
+    use halopdf_ui::display::Text;
     const WORDS: &str = "File  Edit  Image";
     let props =
         ContainerProps::new().sizing(Sizing::FillWidth).layout(BodyLayout::row()).header(HeaderRegion::new().inline(true)).end(EndRegion::new());
@@ -173,16 +173,16 @@ fn a_row_body_between_an_inline_header_and_an_end_region_measures_in_the_line_th
 /// caption buttons, and a bulk-edit row's check box and field share one.
 #[trial]
 fn a_body_on_a_line_it_shares_sits_on_the_lines_centre() {
-    use craft_ui::contract::Role;
-    use craft_ui::contract::{Bind, Show as _};
-    use craft_ui::display::Text;
-    use craft_ui::sections::GroupBox;
-    use craft_ui::shell::{Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
-    use craft_ui::testing::Fixture;
-    use craft_ui::text::NumberField;
+    use halopdf_ui::contract::Role;
+    use halopdf_ui::contract::{Bind, Show as _};
+    use halopdf_ui::display::Text;
+    use halopdf_ui::sections::GroupBox;
+    use halopdf_ui::shell::{Caption, CaptionFamily, Captions, Frame, Title, TitleBar};
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::text::NumberField;
     let centre = |fixture: &Fixture, label: &str| fixture.by_label(label).unwrap_or_else(|| panic!("{label} is shown")).rect.center().y;
     let mut bar = Fixture::new(|ui| {
-        let layout = craft_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
+        let layout = halopdf_window::Layout { left: vec![], right: vec![Caption::Minimize, Caption::Maximize, Caption::Close] };
         let frame = Frame::Integrated(Captions { family: CaptionFamily::Windows, layout });
         let _ = TitleBar::new().frame(frame).show_titled(
             ui,
@@ -267,7 +267,7 @@ fn a_header_of_several_rows_lies_above_the_body_whatever_the_parent_spacing() {
 /// height; without one nothing marks that edge.
 #[trial]
 fn an_end_region_with_a_rule_has_a_line_along_its_edge_toward_the_body() {
-    use craft_ui::contract::EndRegion;
+    use halopdf_ui::contract::EndRegion;
     let edge_lines = |rule: bool| {
         let props = ContainerProps::new().sizing(Sizing::Fill).end(EndRegion::new().full_height(true).rule(rule));
         let took = RefCell::new(Took::default());
@@ -301,8 +301,8 @@ fn an_end_region_with_a_rule_has_a_line_along_its_edge_toward_the_body() {
 /// and a rule is as wide in points at 2x as at 1x.
 #[trial]
 fn region_rules_take_their_own_band_at_every_scale() {
-    use craft_ui::contract::EndRegion;
     use egui::Shape;
+    use halopdf_ui::contract::EndRegion;
     let rules_at = |pixels_per_point: f32| {
         let props = ContainerProps::new()
             .sizing(Sizing::Fill)

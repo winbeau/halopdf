@@ -1,14 +1,14 @@
 //! The number field's own logic: stepping, the range on typed values, presets and the label scrub across a pointer warp.
 
-use craft_host::{AppInfo, Host};
-use craft_ui::contract::{Bind, Entry, FieldLayout, GlyphLabel, InsideLabel, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::form::Field;
-use craft_ui::runtime::env::UnitKind;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::{click, drag};
-use craft_ui::testing::{Frames, trial};
-use craft_ui::text::{NumberField, NumberPick};
 use egui::{Event, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_host::{AppInfo, Host};
+use halopdf_ui::contract::{Bind, Entry, FieldLayout, GlyphLabel, InsideLabel, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::form::Field;
+use halopdf_ui::runtime::env::UnitKind;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::{click, drag};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui::text::{NumberField, NumberPick};
 use std::cell::{Cell, RefCell};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -203,23 +203,23 @@ fn typed_with(host: Option<Arc<Host>>, text: &str, configure: impl for<'a> Fn(Nu
 /// Under a decimal-comma locale the comma is the decimal separator.
 #[trial]
 fn a_localised_decimal_types_in() {
-    let (i18n, problems) = craft_i18n::I18n::from_owned([("de".to_owned(), String::new(), "@id\ttrial.save\tSpeichern\n".to_owned())], &["de"]);
+    let (i18n, problems) = halopdf_i18n::I18n::from_owned([("de".to_owned(), String::new(), "@id\ttrial.save\tSpeichern\n".to_owned())], &["de"]);
     assert!(problems.is_empty(), "{problems:?}");
-    i18n.set_format(craft_i18n::Format::from_tag("de"));
+    i18n.set_format(halopdf_i18n::Format::from_tag("de"));
     let host = Arc::new(Host::builder(AppInfo { id: "trial", name: "Trial", version: "0" }).i18n(Arc::new(i18n)).build());
     assert_eq!(typed(Some(host), None, "12,5"), Some(12.5));
 }
 
 /// A field over 0 to 100 with a popup slider.
-fn with_slider(ui: &mut Ui, data: &mut craft_ui::testing::StoryData) -> craft_ui::testing::StoryOutput {
+fn with_slider(ui: &mut Ui, data: &mut halopdf_ui::testing::StoryData) -> halopdf_ui::testing::StoryOutput {
     NumberField::new("Opacity", data.bind("value", Some(50.0))).range(0.0..=100.0).popup_slider(0.0..=100.0).show(ui).into()
 }
 
 /// Pressing the popup slider's chevron and dragging moves the value at once, and the release closes the slider.
 #[trial]
 fn a_drag_from_the_slider_chevron_moves_the_value_and_its_release_closes_the_slider() {
-    use craft_ui::contract::Role;
-    let mut fixture = craft_ui::testing::Fixture::story(&craft_ui::testing::Story::new("number_slider", with_slider));
+    use halopdf_ui::contract::Role;
+    let mut fixture = halopdf_ui::testing::Fixture::story(&halopdf_ui::testing::Story::new("number_slider", with_slider));
     fixture.settle();
     let chevron = fixture.by_role(Role::BUTTON).first().expect("the chevron").center();
     fixture.drag_hold_at(chevron, Vec2::new(30.0, 0.0));
@@ -238,7 +238,7 @@ fn an_inside_glyph_label_scrubs_the_field_in_edit_too() {
     let value = std::rc::Rc::new(Cell::new(Some(START)));
     let id = std::rc::Rc::new(Cell::new(None));
     let (shown, seen) = (value.clone(), id.clone());
-    let mut fixture = craft_ui::testing::Fixture::new(move |ui| {
+    let mut fixture = halopdf_ui::testing::Fixture::new(move |ui| {
         let side = SideLabel::new().kind(LabelKind::Glyph(GlyphLabel::text("W"))).layout(FieldLayout::Inside).scrub(true);
         Field::new("Width").side(side).show(ui, |ui, _| {
             let mut now = shown.get();
@@ -267,14 +267,14 @@ fn an_inside_glyph_label_scrubs_the_field_in_edit_too() {
 /// the message.
 #[trial]
 fn a_value_the_check_calls_an_error_commits_and_shows_invalid_with_its_message() {
-    use craft_ui::contract::{ShowContainer as _, Validity};
-    use craft_ui::form::Field;
-    use craft_ui::runtime::env::Message;
+    use halopdf_ui::contract::{ShowContainer as _, Validity};
+    use halopdf_ui::form::Field;
+    use halopdf_ui::runtime::env::Message;
     const TOO_MANY: &str = "Enter a number from 1 to 10";
     let value = std::rc::Rc::new(RefCell::new(Some(START)));
     let (held, id) = (value.clone(), std::rc::Rc::new(Cell::new(egui::Id::NULL)));
     let shown_id = id.clone();
-    let mut fixture = craft_ui::testing::Fixture::new(move |ui| {
+    let mut fixture = halopdf_ui::testing::Fixture::new(move |ui| {
         let check = |count: &Option<f64>| match count {
             Some(n) if *n > 10.0 => Validity::Error(Message::new(TOO_MANY)),
             _ => Validity::Ok,
@@ -303,7 +303,7 @@ fn a_value_the_check_calls_an_error_commits_and_shows_invalid_with_its_message()
 /// of fields lines its units up. Guards against the unit following the number's end.
 #[trial]
 fn the_unit_keeps_its_place_at_the_end_of_the_field() {
-    use craft_ui::testing::Fixture;
+    use halopdf_ui::testing::Fixture;
     let boxes: std::rc::Rc<RefCell<Vec<Rect>>> = std::rc::Rc::default();
     let b = boxes.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -339,8 +339,8 @@ fn the_unit_keeps_its_place_at_the_end_of_the_field() {
 /// this keeps it level too.
 #[trial]
 fn the_digits_sit_on_the_field_centre_line() {
-    use craft_theme::ControlSize;
-    use craft_ui::testing::Fixture;
+    use halopdf_theme::ControlSize;
+    use halopdf_ui::testing::Fixture;
     let boxes: std::rc::Rc<RefCell<Vec<Rect>>> = std::rc::Rc::default();
     let b = boxes.clone();
     let mut fixture = Fixture::new(move |ui| {
@@ -364,9 +364,9 @@ fn the_digits_sit_on_the_field_centre_line() {
 /// loss to another control's press; arrows, the wheel and a scrub that run into the end never report it.
 #[trial]
 fn a_typed_value_past_the_range_commits_the_end_and_reports_it_once() {
-    use craft_ui::testing::Fixture;
-    use craft_ui::testing::pointer::{moved, wheel_lines};
-    use craft_ui::text::RangeAlert;
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::testing::pointer::{moved, wheel_lines};
+    use halopdf_ui::text::RangeAlert;
     use std::rc::Rc;
     let value = Rc::new(Cell::new(Some(50.0)));
     let alerts: Rc<RefCell<Vec<RangeAlert>>> = Rc::default();
@@ -435,9 +435,9 @@ fn a_typed_value_past_the_range_commits_the_end_and_reports_it_once() {
 /// every case the field holds a value in its range.
 #[trial]
 fn a_draft_that_is_no_number_owes_no_range_alert() {
-    use craft_ui::testing::Fixture;
-    use craft_ui::testing::input::text;
-    use craft_ui::text::RangeAlert;
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::testing::input::text;
+    use halopdf_ui::text::RangeAlert;
     use std::rc::Rc;
 
     /// A step run after the typing: it gets the fixture and a way to type text.
@@ -513,8 +513,8 @@ fn a_draft_that_is_no_number_owes_no_range_alert() {
 }
 
 /// The name of an edit event's step.
-fn step_name<V>(event: &craft_behavior::EditEvent<V>) -> &'static str {
-    use craft_behavior::EditEvent;
+fn step_name<V>(event: &halopdf_behavior::EditEvent<V>) -> &'static str {
+    use halopdf_behavior::EditEvent;
     match event {
         EditEvent::Begin { .. } => "begin",
         EditEvent::Update { .. } => "update",
@@ -530,9 +530,9 @@ fn step_name<V>(event: &craft_behavior::EditEvent<V>) -> &'static str {
 /// nothing. A notch in the pass whose gap ends a run begins the next run.
 #[trial]
 fn a_wheel_run_on_a_field_is_one_edit_gesture() {
-    use craft_behavior::GESTURE_GAP;
-    use craft_ui::testing::Fixture;
-    use craft_ui::testing::pointer::{moved, wheel_lines};
+    use halopdf_behavior::GESTURE_GAP;
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::testing::pointer::{moved, wheel_lines};
     use std::rc::Rc;
     let value = Rc::new(RefCell::new(Some(START)));
     let steps: Rc<RefCell<Vec<&'static str>>> = Rc::default();
@@ -593,7 +593,7 @@ fn a_wheel_run_on_a_field_is_one_edit_gesture() {
 /// An arrow over a typed sum applies the sum first and steps from it, and the field keeps focus.
 #[trial]
 fn arrow_keys_step_from_a_typed_sum() {
-    use craft_ui::testing::Fixture;
+    use halopdf_ui::testing::Fixture;
     use std::rc::Rc;
     let value = Rc::new(Cell::new(Some(100.0)));
     let id = Rc::new(Cell::new(egui::Id::NULL));
@@ -619,11 +619,11 @@ fn arrow_keys_step_from_a_typed_sum() {
 /// drag frame once: an edit of a given value reruns the frame only when something read it earlier in the frame.
 #[trial]
 fn a_popup_slider_drag_on_a_given_value_runs_one_pass_a_frame() {
-    use craft_ui::contract::Role;
-    use craft_ui::testing::pointer::moved;
+    use halopdf_ui::contract::Role;
+    use halopdf_ui::testing::pointer::moved;
     let model = std::rc::Rc::new(Cell::new(50.0));
     let host = model.clone();
-    let mut fixture = craft_ui::testing::Fixture::new(move |ui| {
+    let mut fixture = halopdf_ui::testing::Fixture::new(move |ui| {
         let out = NumberField::new("Opacity", Bind::given(Some(host.get()))).range(0.0..=100.0).popup_slider(0.0..=100.0).show(ui);
         if let Some(value) = out.edit.events.value().copied().flatten() {
             host.set(value);
@@ -647,9 +647,9 @@ fn a_popup_slider_drag_on_a_given_value_runs_one_pass_a_frame() {
 /// field's share of the wheel stops at a popup opened above it.
 #[trial]
 fn the_wheel_over_an_open_presets_list_scrolls_the_list_while_the_field_keeps_focus() {
-    use craft_ui::contract::Role;
-    use craft_ui::testing::Fixture;
-    use craft_ui::testing::pointer::{moved, wheel_lines};
+    use halopdf_ui::contract::Role;
+    use halopdf_ui::testing::Fixture;
+    use halopdf_ui::testing::pointer::{moved, wheel_lines};
     let value = std::rc::Rc::new(Cell::new(Some(START)));
     let held = value.clone();
     let presets: Vec<Entry<NumberPick>> = (1..=60).map(|n| Entry::new(NumberPick::Number(f64::from(n)), format!("{n} px"))).collect();
@@ -683,7 +683,7 @@ fn the_wheel_over_an_open_presets_list_scrolls_the_list_while_the_field_keeps_fo
 /// the field.
 #[trial]
 fn a_percent_field_reads_one_decimal_then_the_sign() {
-    let mut fixture = craft_ui::testing::Fixture::new(|ui| {
+    let mut fixture = halopdf_ui::testing::Fixture::new(|ui| {
         NumberField::new("Scale", Bind::bound(&mut Some(100.0f64))).unit_kind(UnitKind::Percent).range(1.0..=1000.0).show(ui);
     });
     fixture.settle();

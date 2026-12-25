@@ -26,10 +26,10 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::windows::WindowSpec;
 use crate::sections::{HeaderAction, HeaderStrength, MenuRows, TitleRow};
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind, UiTokens};
-use craft_behavior::dock::DockEdge;
-use craft_behavior::{GesturePhase, IconId, Metrics, Sense};
-use craft_ui_widgets::popover::WholeWindow;
 use egui::{Id, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::dock::DockEdge;
+use halopdf_behavior::{GesturePhase, IconId, Metrics, Sense};
+use halopdf_ui_widgets::popover::WholeWindow;
 use std::cell::RefCell;
 use std::hash::Hash;
 

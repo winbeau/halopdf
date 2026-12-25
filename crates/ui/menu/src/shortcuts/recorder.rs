@@ -5,17 +5,17 @@
 //! recording). Recording, its key use is `KeyUse::RECORDER` (every key is a chord; bare Tab stays a chord because
 //! the field keeps Tab). The recording field takes key focus on every run it lacks it.
 
-use craft_behavior::{Metrics, Proposal, Sense};
-use craft_keymap::{Chord, Key};
-use craft_theme::Stateful;
-use craft_ui::contract::{
+use egui::{Rect, Response, Ui, Vec2};
+use halopdf_behavior::{Metrics, Proposal, Sense};
+use halopdf_keymap::{Chord, Key};
+use halopdf_theme::Stateful;
+use halopdf_ui::contract::{
     Access, Common, Component, Cx, Focus as _, MeasureCx, Name, NoValue, Outcome, PaintUi, Pointer as _, Props as _, Role, Show as _, Styled as _,
 };
-use craft_ui::primitives::{TextRun, Wrap};
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::focus::{self, FocusTarget, KeepKeys, KeyUse};
-use craft_ui::style::{ComponentStyle, FocusLook, Ink, StyleCx, SurfaceKind, SurfaceLook, TextLook, TypeRole};
-use egui::{Rect, Response, Ui, Vec2};
+use halopdf_ui::primitives::{TextRun, Wrap};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::{self, FocusTarget, KeepKeys, KeyUse};
+use halopdf_ui::style::{ComponentStyle, FocusLook, Ink, StyleCx, SurfaceKind, SurfaceLook, TextLook, TypeRole};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -62,10 +62,10 @@ pub(crate) struct FieldStyle {
 
 fn field_style(cx: &StyleCx<'_>, recording: bool) -> FieldStyle {
     let well = cx.surface(SurfaceKind::Well);
-    let fill = if recording { cx.tone_fill(craft_theme::variant::Tone::Accent) } else { cx.color(cx.tokens.color.surface.sunken) };
+    let fill = if recording { cx.tone_fill(halopdf_theme::variant::Tone::Accent) } else { cx.color(cx.tokens.color.surface.sunken) };
     let control = cx.control();
     // The accent well reads in the accent ink, the pair the theme tables for it.
-    let ink = if recording { cx.tone(craft_theme::variant::Tone::Accent) } else { cx.ink(Ink::OnPanel) };
+    let ink = if recording { cx.tone(halopdf_theme::variant::Tone::Accent) } else { cx.ink(Ink::OnPanel) };
     FieldStyle {
         metrics: Metrics::new().min_size(Vec2::splat(control.height)),
         surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Well).radius(well.radius),
@@ -76,7 +76,7 @@ fn field_style(cx: &StyleCx<'_>, recording: bool) -> FieldStyle {
 }
 
 /// The field that records. `shown` is the recording prompt or the chord.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Recorder {
     #[common]
     common: Common,
@@ -90,7 +90,7 @@ struct Recorder {
 impl Component for Recorder {
     const ROLE: Role = Role::BUTTON;
     const OVERLAYS: bool = false;
-    const KEYS: KeyUse = KeyUse::of(craft_behavior::Input::Pointer);
+    const KEYS: KeyUse = KeyUse::of(halopdf_behavior::Input::Pointer);
     type Style = FieldStyle;
     type Output = RecorderOutput;
 

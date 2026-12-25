@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use craft_theme::{ColorModel, ModelValues, Rgba, Srgba};
+use halopdf_theme::{ColorModel, ModelValues, Rgba, Srgba};
 
 use super::PickedColor;
 use crate::ui::channels::{WEB_LEVELS, snapped};

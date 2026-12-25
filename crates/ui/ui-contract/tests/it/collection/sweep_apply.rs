@@ -3,13 +3,13 @@
 
 use super::kit::Row;
 use super::table::Table;
-use craft_behavior::{ColumnKey, ColumnWidth, DisplayOrder, ItemSource};
-use craft_ui::contract::{
+use egui::{Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{ColumnKey, ColumnWidth, DisplayOrder, ItemSource};
+use halopdf_ui::contract::{
     CollectionEvent, CollectionProps, ColumnKind, ColumnSpec, Props as _, ShowCollection as _, SweepApply, SweepStep, ToggleColumn,
 };
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, input, pointer, trial};
-use egui::{Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, input, pointer, trial};
 use std::cell::RefCell;
 
 const ORIGIN: Pos2 = Pos2::new(10.0, 10.0);

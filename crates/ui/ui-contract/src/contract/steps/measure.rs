@@ -6,8 +6,8 @@ use crate::contract::{Component, Resolved, Sizing, ValueOf};
 use crate::runtime::env::Env;
 use crate::runtime::layout_memory::{self, Inputs};
 use crate::style::{ComponentStyle, StyleView};
-use craft_behavior::{Insets, Proposal};
 use egui::{Ui, Vec2};
+use halopdf_behavior::{Insets, Proposal};
 
 /// What step 5 reads besides the component.
 pub(crate) struct MeasureIn<'a> {

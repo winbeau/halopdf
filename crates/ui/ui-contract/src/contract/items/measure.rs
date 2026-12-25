@@ -14,9 +14,9 @@ use crate::runtime::layout_memory;
 use crate::runtime::memory::{MemoryStage, sub};
 use crate::style::{Flags, SurfaceKind};
 use crate::style::{StyleCx, UiTokens};
-use craft_behavior::layout_memory::measure_tolerance;
-use craft_behavior::{ItemLayout as _, Proposal, ScrollPos, SelectionModel as _};
 use egui::{Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::layout_memory::measure_tolerance;
+use halopdf_behavior::{ItemLayout as _, Proposal, ScrollPos, SelectionModel as _};
 
 impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
     /// Whether the collection takes its width from its widest row: `Sizing::Content`. A row's width holds its
@@ -48,7 +48,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
     /// The largest ideal size of the rows in this pass, the sum of their ideal widths, and the widest cell each column's
     /// items reported: each row is built as `content` builds it, with its column cells at the widths the header
     /// resolves with no room to share (a fixed or toggle column at its own width), and measured without allocating.
-    fn largest_row(&mut self, comp: &C, ui: &Ui, id: Id) -> (Vec2, f32, Vec<(craft_behavior::ColumnKey, f32)>) {
+    fn largest_row(&mut self, comp: &C, ui: &Ui, id: Id) -> (Vec2, f32, Vec<(halopdf_behavior::ColumnKey, f32)>) {
         let ctx = ui.ctx().clone();
         crate::contract::steps::measuring(&ctx, || self.largest_row_in(comp, ui, id))
     }
@@ -102,7 +102,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
             layout_memory::emit_record(&ctx, key, layout_memory::Measured::new(room, largest));
             layout_memory::emit_record(&ctx, run_id(id), layout_memory::Measured::new(room, Vec2::new(run, 0.0)));
             let env = Env::of(ui);
-            let content: Vec<(usize, craft_behavior::ColumnKey)> = self.header.content_columns().map(|(at, key)| (at, key.clone())).collect();
+            let content: Vec<(usize, halopdf_behavior::ColumnKey)> = self.header.content_columns().map(|(at, key)| (at, key.clone())).collect();
             for (at, column) in content {
                 let widest = cells.iter().find(|(held, _)| *held == column).map_or(0.0, |(_, width)| *width);
                 let wide = widest.max(self.header.label_width(ui, &env.view(), at));
@@ -138,15 +138,15 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
             .map_or(0.0, |found| found.took.x)
     }
 
-    fn largest_row_in(&mut self, comp: &C, ui: &Ui, id: Id) -> (Vec2, f32, Vec<(craft_behavior::ColumnKey, f32)>) {
+    fn largest_row_in(&mut self, comp: &C, ui: &Ui, id: Id) -> (Vec2, f32, Vec<(halopdf_behavior::ColumnKey, f32)>) {
         let ctx = ui.ctx().clone();
         let env = Env::of(ui);
         let mut memory = MemoryStage::open_peek(&ctx, id);
-        let cells: Vec<(craft_behavior::ColumnKey, Rect)> =
+        let cells: Vec<(halopdf_behavior::ColumnKey, Rect)> =
             self.header.columns(0.0).into_iter().map(|(key, width)| (key, Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 0.0)))).collect();
         let mut largest = Vec2::ZERO;
         let mut run = 0.0;
-        let mut widest: Vec<(craft_behavior::ColumnKey, f32)> = Vec::new();
+        let mut widest: Vec<(halopdf_behavior::ColumnKey, f32)> = Vec::new();
         for at in 0..self.source.len() {
             if self.source.section_stop(at) {
                 continue;
@@ -176,7 +176,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
         (id, view, installed): (Id, EnvView<'_>, &Env),
         memory: &mut MemoryStage,
         row: RowMeasure,
-        measure: impl FnOnce(&mut dyn FnMut(Proposal) -> (Vec2, Vec<(craft_behavior::ColumnKey, f32)>)) -> R,
+        measure: impl FnOnce(&mut dyn FnMut(Proposal) -> (Vec2, Vec<(halopdf_behavior::ColumnKey, f32)>)) -> R,
     ) -> R {
         let ctx = ui.ctx().clone();
         let RowMeasure { at, rect, cells, state, flags, tree } = row;
@@ -184,7 +184,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
         let key = self.source.key(at);
         let item_id = sub(id, ("key", key_hash(&key)));
         let position = self.row_position(at, cells.len(), tree);
-        let columns: Vec<craft_behavior::ColumnKey> = cells.iter().map(|(key, _)| key.clone()).collect();
+        let columns: Vec<halopdf_behavior::ColumnKey> = cells.iter().map(|(key, _)| key.clone()).collect();
         let column_count = cells.len();
         let mut icx = ItemCx {
             key: &key,
@@ -247,7 +247,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
         let tolerance = measure_tolerance(crate::runtime::egui::scale::pixels_per_point(&ctx));
         let props = comp.items();
         let (row, max_rows, striped) = (props.row_height.of(measuring.scx), props.max_rows, props.striped);
-        let tree = matches!(layout.nav(), craft_behavior::NavShape::Tree);
+        let tree = matches!(layout.nav(), halopdf_behavior::NavShape::Tree);
         let known = self.known(comp, true);
         let env = Self::rows_env(comp, measuring.env, id, measuring.resolved.size, comp.props(Internal::new()).surface);
         let widths = layout.auto_widths();
@@ -343,7 +343,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
     /// collection sits on). The rows lay out their own content: no line or first line of the body around reaches them.
     /// A collection that scrolls its rows is their scroll owner: a reveal in a row comes to it. The content step adds
     /// the app values its body gives (the row-hook contract on `ItemCx`).
-    pub(super) fn rows_env(comp: &C, env: &Env, id: Id, size: craft_theme::ControlSize, own: Option<SurfaceKind>) -> Env {
+    pub(super) fn rows_env(comp: &C, env: &Env, id: Id, size: halopdf_theme::ControlSize, own: Option<SurfaceKind>) -> Env {
         let (child_size, child_glyphs) = (comp.props(Internal::new()).child_size, comp.props(Internal::new()).child_glyphs);
         let owns = super::hooks::scrolls_rows(comp.items(), env);
         env.derive(|scoped| {
@@ -411,7 +411,7 @@ fn run_id(id: Id) -> Id {
 
 /// What the state of a row known before the pass senses input comes from (`ItemsHooks::known_row`).
 pub(super) struct Known<K> {
-    pub(super) placed: craft_behavior::PlacedSelection,
+    pub(super) placed: halopdf_behavior::PlacedSelection,
     pub(super) lead: Option<K>,
     pub(super) renaming: Option<K>,
     pub(super) current: Option<K>,
@@ -422,7 +422,7 @@ pub(super) struct Known<K> {
 pub(super) struct RowMeasure {
     pub(super) at: usize,
     pub(super) rect: Rect,
-    pub(super) cells: Vec<(craft_behavior::ColumnKey, Rect)>,
+    pub(super) cells: Vec<(halopdf_behavior::ColumnKey, Rect)>,
     pub(super) state: RowState,
     pub(super) flags: Flags,
     pub(super) tree: bool,
@@ -430,7 +430,7 @@ pub(super) struct RowMeasure {
 
 impl RowMeasure {
     /// The row `at` at `rect` with `cells`, in the default state.
-    pub(super) fn new(at: usize, rect: Rect, cells: Vec<(craft_behavior::ColumnKey, Rect)>) -> Self {
+    pub(super) fn new(at: usize, rect: Rect, cells: Vec<(halopdf_behavior::ColumnKey, Rect)>) -> Self {
         RowMeasure { at, rect, cells, state: RowState::default(), flags: Flags::empty(), tree: false }
     }
 }

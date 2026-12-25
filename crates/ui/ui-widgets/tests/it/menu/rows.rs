@@ -1,17 +1,17 @@
 //! Menu rows: the detail line under the label, the row's own tooltip, the sample slot and which shortcut a row shows.
 
-use craft_behavior::MotionMode;
-use craft_host::target::Os;
-use craft_i18n::Direction;
-use craft_ui::buttons::Button;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{CommandSet, Props as _, Show as _, ShowContainer as _, Trigger};
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::primitives::ContentPainterCx;
-use craft_ui::runtime::commands::CommandState;
-use craft_ui::runtime::env::Scale;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::Rect;
+use halopdf_behavior::MotionMode;
+use halopdf_host::target::Os;
+use halopdf_i18n::Direction;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{CommandSet, Props as _, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::primitives::ContentPainterCx;
+use halopdf_ui::runtime::commands::CommandState;
+use halopdf_ui::runtime::env::Scale;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -172,7 +172,7 @@ fn a_letter_no_row_takes_while_a_menu_is_open_does_not_reach_the_text_field_unde
     let held = text.clone();
     let mut fixture = Fixture::new(move |ui| {
         let mut value = held.borrow_mut();
-        let field = craft_ui::text::TextField::new("Name", craft_ui::contract::Bind::bound(&mut *value)).own_context_menu().show(ui);
+        let field = halopdf_ui::text::TextField::new("Name", halopdf_ui::contract::Bind::bound(&mut *value)).own_context_menu().show(ui);
         Menu::context("Field menu", &field.response).show(ui, |ui, _| {
             MenuItem::new("Copy").show(ui);
             MenuItem::new("Paste").show(ui);

@@ -1,7 +1,7 @@
 //! The middle button's auto-scroll latch.
 
-use craft_behavior::{MiddleScroll, PointerButton, PressCancel, PressPhase, PressStart};
 use emath::{Vec2, pos2};
+use halopdf_behavior::{MiddleScroll, PointerButton, PressCancel, PressPhase, PressStart};
 
 /// One frame's elapsed time.
 const FRAME: f64 = 1.0 / 60.0;

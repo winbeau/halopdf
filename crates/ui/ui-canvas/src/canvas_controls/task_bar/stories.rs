@@ -5,10 +5,10 @@ use crate::buttons::{Button, IconButton};
 use crate::canvas::testing::canvas_story::{StoryDocument, on_canvas};
 use crate::contract::{Props as _, Show as _};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::IconId;
-use craft_behavior::kurbo::{Point, Vec2};
-use craft_behavior::overlay::{Align, Side};
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_behavior::kurbo::{Point, Vec2};
+use halopdf_behavior::overlay::{Align, Side};
 
 /// The corners of a crop frame turned by a few degrees about the document's middle: the Crop tool hangs its bar from
 /// them, so the bar sits under the frame's lowest corner.

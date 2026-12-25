@@ -3,7 +3,7 @@
 
 use crate::canvas::PixelRect;
 use crate::primitives::texture_factor;
-use craft_behavior::CanvasView;
+use halopdf_behavior::CanvasView;
 
 /// The detail region snaps outward to multiples of this many texels.
 const DETAIL_QUANTUM: i32 = 256;

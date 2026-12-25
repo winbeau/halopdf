@@ -1,9 +1,9 @@
 //! Stories of the Comments panel and its card list.
 
-use craft_behavior::Selection;
-use craft_ui::contract::{Entry, SelectMode, ShowCollection as _};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, show_as_only_item, story};
 use egui::Ui;
+use halopdf_behavior::Selection;
+use halopdf_ui::contract::{Entry, SelectMode, ShowCollection as _};
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, show_as_only_item, story};
 
 use super::list::{CardKey, CommentList, RowEntry, Rows};
 use super::row::{CardActions, CommentRow};

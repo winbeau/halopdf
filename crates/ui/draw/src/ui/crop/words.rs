@@ -1,6 +1,6 @@
 //! The words of the perspective crop.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The names of the perspective quad's parts.
     pub struct CropWords {
         perspective_whole: "crop.perspectiveWhole" = "Whole perspective crop";

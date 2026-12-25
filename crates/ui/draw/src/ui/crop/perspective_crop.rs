@@ -1,24 +1,24 @@
 //! [`PerspectiveCropQuad`]: the Perspective Crop tool's quad, a canvas control. Its corners and its inside are parts in
 //! the canvas's arena; the perspective grid shows while the quad can be committed.
 
-use craft_behavior::geometry::{Homography, screen_step};
-use craft_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
-use craft_behavior::{
+use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::geometry::{Homography, screen_step};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
+use halopdf_behavior::{
     CanvasView, CursorIcon, HitLevel, HitPriority, HitShape, Intent, Metrics, NavShape, PaintedCursor, PartKey, PartRef, PointerButton, PressPhase,
     Roving, Sense,
 };
-use craft_keymap::Mods;
-use craft_theme::variant::Tone;
-use craft_ui::canvas::{CanvasSpace, CropShield, NUDGE, NUDGE_FAR, canvas_space, paint_outside};
-use craft_ui::contract::{
+use halopdf_keymap::Mods;
+use halopdf_theme::variant::Tone;
+use halopdf_ui::canvas::{CanvasSpace, CropShield, NUDGE, NUDGE_FAR, canvas_space, paint_outside};
+use halopdf_ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Focus as _, MeasureCx, Name, Outcome, PaintUi, PartsCx, Pointer as _,
     Props as _, Remember as _, Role, Styled as _, WordSetCx as _,
 };
-use craft_ui::primitives::{PaintShape, StrokeWidth};
-use craft_ui::runtime::env::{EnvView, Label};
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::style::{ComponentStyle, DataColor, HandleLook, StyleColor, StyleCx};
-use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth};
+use halopdf_ui::runtime::env::{EnvView, Label};
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::style::{ComponentStyle, DataColor, HandleLook, StyleColor, StyleCx};
 
 use super::words::CropWords;
 
@@ -72,7 +72,7 @@ pub(super) fn grid_step(cx: &StyleCx<'_>) -> f32 {
 /// A perspective grid line: the white of the handles on the document, faded towards the canvas.
 pub(super) fn grid_color(cx: &StyleCx<'_>) -> StyleColor {
     let tokens = cx.tokens;
-    craft_theme::Mix::mix(cx.color(tokens.color.overlay.handle_fill), cx.color(tokens.color.surface.canvas), GRID_FADE)
+    halopdf_theme::Mix::mix(cx.color(tokens.color.overlay.handle_fill), cx.color(tokens.color.surface.canvas), GRID_FADE)
 }
 
 /// What a drag does to the quad.
@@ -131,7 +131,7 @@ struct Report {
 /// - The quad holds the canvas's session (`KeyUse::session`): with the canvas focused or nothing focused, Enter, Esc
 ///   and the arrows reach it before the tool, and the arrows move the whole quad.
 /// - Nothing mirrors in a right-to-left interface: the quad is the document's.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(canvas_control)]
 pub struct PerspectiveCropQuad<'a> {
     #[common]
@@ -179,7 +179,7 @@ impl Outcome for PerspectiveCropOutput {
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
         self.edit.story_facts()
     }
 }

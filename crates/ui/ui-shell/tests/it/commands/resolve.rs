@@ -1,26 +1,26 @@
 //! Command resolution runs only when an input of it changed: count trials over fifty shown commands.
 
 use super::kit::{AppCommand, DOCK, Dock, PANE, Pane, PaneCommand, Tap};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, MemoProps, MemoView, Trigger};
-use craft_ui::contract::{Props as _, Show as _, ShowContainer as _, Tracked};
-use craft_ui::dialog::Dialog;
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::runtime::commands::{
-    AppCatalog, Binding, CommandDef, CommandGate, CommandInput, CommandRef, CommandSet as _, CommandState, CommandStates, Commands as _, Scope,
-};
-use craft_ui::runtime::commands::{EditCommands, declare_child, resolve, resolve_beneath};
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::runtime::measure::last_pass_wake_walks;
-use craft_ui::runtime::measure::{Resolve, last_pass_resolves};
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::pointer::{press, release};
-use craft_ui::testing::{Frames, MemoRun, last_frame_memo_runs, trial};
-use craft_ui::text::TextField;
 use egui::{Id, Pos2, Ui};
 use egui::{Key, Modifiers, ViewportId};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, MemoProps, MemoView, Trigger};
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _, Tracked};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::runtime::commands::{
+    AppCatalog, Binding, CommandDef, CommandGate, CommandInput, CommandRef, CommandSet as _, CommandState, CommandStates, Commands as _, Scope,
+};
+use halopdf_ui::runtime::commands::{EditCommands, declare_child, resolve, resolve_beneath};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::runtime::measure::last_pass_wake_walks;
+use halopdf_ui::runtime::measure::{Resolve, last_pass_resolves};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::pointer::{press, release};
+use halopdf_ui::testing::{Frames, MemoRun, last_frame_memo_runs, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 
 /// The panes: each is an instance of the pane scope, so each is its own reader of the commands its taps show.

@@ -2,15 +2,15 @@
 //! like eframe's runs each child's pass nested inside its parent's UI closure, with events and window facts the trial
 //! gives it. As an integration does, the window gets what changed in its builder as commands before the pass.
 
-use craft_host::target::ShellInfo;
-use craft_ui::runtime::InstallSpec;
-use craft_ui::runtime::env::RootEnv;
-use craft_ui::runtime::frame::{FrameInput, set_input};
-use craft_ui::testing::Frames;
-use craft_ui::testing::access::{AccessTree, tree_of};
-use craft_ui::testing::windows::FakeSystem;
-use craft_ui::testing::windows::{FullOutput, RawInput};
 use egui::{Context, Event, HoveredFile, Pos2, Rect, Ui, Vec2, ViewportBuilder, ViewportCommand, ViewportId, ViewportInfo};
+use halopdf_host::target::ShellInfo;
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::runtime::env::RootEnv;
+use halopdf_ui::runtime::frame::{FrameInput, set_input};
+use halopdf_ui::testing::Frames;
+use halopdf_ui::testing::access::{AccessTree, tree_of};
+use halopdf_ui::testing::windows::FakeSystem;
+use halopdf_ui::testing::windows::{FullOutput, RawInput};
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
@@ -275,7 +275,7 @@ impl Windows {
     pub fn with(spec: InstallSpec) -> Self {
         let ctx = Frames::uninstalled().ctx;
         ctx.set_embed_viewports(false);
-        assert!(craft_ui::install(&ctx, spec).is_ok(), "the context takes the runtime once");
+        assert!(halopdf_ui::install(&ctx, spec).is_ok(), "the context takes the runtime once");
         Context::set_immediate_viewport_renderer(render_child);
         CHILD_EVENTS.with(|events| events.borrow_mut().clear());
         CHILD_FILES.with(|files| *files.borrow_mut() = Default::default());

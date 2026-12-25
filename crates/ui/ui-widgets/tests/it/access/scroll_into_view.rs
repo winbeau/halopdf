@@ -1,10 +1,10 @@
 //! A screen reader's Scroll Into View shows its node and leaves keyboard focus where it was; a Focus request moves it.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::Show as _;
-use craft_ui::testing::focus::AccessActionKind;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::testing::focus::AccessActionKind;
+use halopdf_ui::testing::{Fixture, trial};
 
 #[trial]
 fn scroll_into_view_moves_no_focus() {

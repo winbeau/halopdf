@@ -9,12 +9,12 @@ use crate::contract::{Common, Component, Cx, MeasureCx, PaintUi, Role};
 use crate::primitives::{ContentPainterCx, Dashes, PaintShape, Rule, StrokeWidth, TextRun};
 use crate::runtime::env::Units;
 use crate::style::{ComponentStyle, DataColor, RuleLook, RuleWidth, StyleColor, StyleCx, TypeRole, UiTokens};
-use craft_behavior::geometry::SnapLine;
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use craft_behavior::{Axis, CanvasView, Metrics, Sense};
-use craft_theme::{Rgba, contrast_ratio};
 use egui::emath::GuiRounding as _;
 use egui::{Color32, CornerRadius, Pos2, Response, Vec2};
+use halopdf_behavior::geometry::SnapLine;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::{Axis, CanvasView, Metrics, Sense};
+use halopdf_theme::{Rgba, contrast_ratio};
 
 /// An alignment line of [`SmartGuides`], in document coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -167,7 +167,7 @@ impl Component for SmartGuides<'_> {
     const ROLE: Role = Role::None;
     const PARTS: bool = false;
     const STOPS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     const OVERLAYS: bool = false;
     type Style = SmartGuidesStyle;

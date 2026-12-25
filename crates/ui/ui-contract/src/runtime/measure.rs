@@ -10,11 +10,11 @@ use egui::Id;
 
 /// The widths per column the items measured inside `cell_widths` report, innermost call last.
 #[derive(Default)]
-struct CellWidths(Vec<Vec<(craft_behavior::ColumnKey, f32)>>);
+struct CellWidths(Vec<Vec<(halopdf_behavior::ColumnKey, f32)>>);
 
 /// Runs `measure` (one item's measure) and returns what it returned with the widest content it reported for each
 /// column (`MeasureCx::cell_width`).
-pub(crate) fn cell_widths<R>(ctx: &Context, measure: impl FnOnce() -> R) -> (R, Vec<(craft_behavior::ColumnKey, f32)>) {
+pub(crate) fn cell_widths<R>(ctx: &Context, measure: impl FnOnce() -> R) -> (R, Vec<(halopdf_behavior::ColumnKey, f32)>) {
     store::with::<CellWidths, _>(ctx, |open| open.0.push(Vec::new()));
     let out = measure();
     let widths = store::with::<CellWidths, _>(ctx, |open| open.0.pop()).unwrap_or_default();
@@ -22,7 +22,7 @@ pub(crate) fn cell_widths<R>(ctx: &Context, measure: impl FnOnce() -> R) -> (R, 
 }
 
 /// Records `width` for `column` in the innermost open `cell_widths`; outside one it does nothing.
-pub(crate) fn report_cell_width(ctx: &Context, column: &craft_behavior::ColumnKey, width: f32) {
+pub(crate) fn report_cell_width(ctx: &Context, column: &halopdf_behavior::ColumnKey, width: f32) {
     store::with::<CellWidths, _>(ctx, |open| {
         let Some(widths) = open.0.last_mut() else { return };
         match widths.iter_mut().find(|(held, _)| held == column) {

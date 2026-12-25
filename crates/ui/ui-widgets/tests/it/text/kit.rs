@@ -1,12 +1,12 @@
 //! A text field driven frame by frame.
 
-use craft_behavior::PartKey;
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::testing::Frames;
-use craft_ui::testing::pointer::click;
-use craft_ui::testing::text::widget_id;
-use craft_ui::text::TextField;
 use egui::{Event, Id, Rect};
+use halopdf_behavior::PartKey;
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::testing::Frames;
+use halopdf_ui::testing::pointer::click;
+use halopdf_ui::testing::text::widget_id;
+use halopdf_ui::text::TextField;
 
 pub const TEXT: PartKey = PartKey::new("text");
 

@@ -1,19 +1,19 @@
 //! The editor contract: a component with an editor part receives one ordered input stream, a read-only editor
 //! receives only inputs that change no text, and its visible lines become AccessKit run nodes.
 
-use craft_behavior::{EditorInput, Granularity, PartKey, Sense, SurroundingUnit, TextPos};
-use craft_ui::contract::{Common, Component, Cx, EditorHandle, PaintUi, PartsCx, Props as _, Role, Show as _};
-use craft_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState, EditorSurrounding, ImeStamp};
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::runtime::frame::discard_pass;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::{click, moved, press, release};
-use craft_ui::testing::text::ImeSeen;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe as Button, Seen};
 use egui::output::{IMESurroundingText, ImeChangeCause};
 use egui::{Event, Id, ImeEvent, Key, Modifiers, Pos2, Rect, Response};
+use halopdf_behavior::{EditorInput, Granularity, PartKey, Sense, SurroundingUnit, TextPos};
+use halopdf_ui::contract::{Common, Component, Cx, EditorHandle, PaintUi, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::primitives::{EditorLine, EditorPurpose, EditorRun, EditorState, EditorSurrounding, ImeStamp};
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::runtime::frame::discard_pass;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::{click, moved, press, release};
+use halopdf_ui::testing::text::ImeSeen;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe as Button, Seen};
 use std::cell::{Cell, RefCell};
 
 const AT: Rect = Rect { min: Pos2::new(10.0, 10.0), max: Pos2::new(210.0, 90.0) };
@@ -24,7 +24,7 @@ const EDITOR: PartKey = PartKey::new("editor");
 
 /// An editor that logs the inputs it receives and, while `report` is set, reports its one line: `TEXT`, or the text
 /// of its `doc` when it keeps one.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Probe<'a> {
     #[common]
     common: Common,
@@ -45,7 +45,7 @@ impl<'a> Probe<'a> {
 
 impl Component for Probe<'_> {
     const ROLE: Role = Role::MULTILINE_TEXT_INPUT;
-    const INPUT: craft_ui::contract::Input = craft_ui::contract::Input::Editor;
+    const INPUT: halopdf_ui::contract::Input = halopdf_ui::contract::Input::Editor;
     const KEYS: KeyUse = KeyUse::CODE;
     type Style = PlainStyle;
     type Output = Response;
@@ -61,7 +61,7 @@ impl Component for Probe<'_> {
         } else if self.purpose == EditorPurpose::Code {
             KeyUse::CODE
         } else {
-            KeyUse::of(craft_ui::contract::Input::Editor)
+            KeyUse::of(halopdf_ui::contract::Input::Editor)
         }
     }
 

@@ -6,10 +6,10 @@ use crate::runtime::egui::ime as os;
 use crate::runtime::egui::input::Arrived;
 use crate::runtime::egui::pass;
 use crate::runtime::frame::{PerViewport, Stored};
-use craft_behavior::EditorInput;
 use egui::ime_context::{CommittedText, ImeContextTracker, ImeContextUpdate, ImeMutationStamp, ImeObservation, ImeTarget};
 use egui::output::{IMESurroundingText, ImeChangeCause};
 use egui::{Context, Event, IMEPurpose, Id, Key, Rect, ViewportId};
+use halopdf_behavior::EditorInput;
 
 /// Frames after a commit in which the keys that end a composition stay guarded.
 const GUARD_FRAMES: u8 = 1;

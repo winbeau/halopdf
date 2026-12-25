@@ -5,15 +5,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use craft_host::{AppInfo, Host, InlineJobs, Jobs, ManualJobs, MemorySections, Picked, ScriptedFiles, Section};
-use craft_review::signature::{MAX_IMAGE_BYTES, SavedSignature, SignatureDraft, SignatureImage, SignatureTab};
-use craft_review::ui::{ScanEvent, SignaturePadDialog, SignatureSettings};
-use craft_ui::contract::Role;
-use craft_ui::dialog::{DialogStack, StackDialog as _};
-use craft_ui::popover::DropVeil;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, Frames, trial};
 use egui::{Key, Modifiers, Pos2, Rect, Ui, vec2};
+use halopdf_host::{AppInfo, Host, InlineJobs, Jobs, ManualJobs, MemorySections, Picked, ScriptedFiles, Section};
+use halopdf_review::signature::{MAX_IMAGE_BYTES, SavedSignature, SignatureDraft, SignatureImage, SignatureTab};
+use halopdf_review::ui::{ScanEvent, SignaturePadDialog, SignatureSettings};
+use halopdf_ui::contract::Role;
+use halopdf_ui::dialog::{DialogStack, StackDialog as _};
+use halopdf_ui::popover::DropVeil;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, Frames, trial};
 
 /// Five pixels of a photographed signature, straight RGBA: white paper, off-white paper, ink, a grey edge and
 /// half-transparent ink.

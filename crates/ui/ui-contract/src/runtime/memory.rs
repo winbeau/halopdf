@@ -6,10 +6,10 @@ use crate::runtime::env::Env;
 use crate::runtime::frame::{self, PassStep, PerViewport, Stamped, Stored};
 use crate::runtime::pass_state;
 use crate::runtime::pending::{self, Job, Pending};
-use craft_behavior::eviction::owner_due;
-use craft_host::Host;
-use craft_settings::Remembered;
 use egui::{Context, Id, IdSet, ViewportId};
+use halopdf_behavior::eviction::owner_due;
+use halopdf_host::Host;
+use halopdf_settings::Remembered;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::any::{Any, TypeId};
@@ -29,7 +29,7 @@ impl<T: Clone + Default + Send + Sync + 'static> Slot for T {}
 pub trait Savable: Slot + Serialize + DeserializeOwned {}
 impl<T: Slot + Serialize + DeserializeOwned> Savable for T {}
 
-/// The key of a saved slot, such as `"craft_dialogs.export.place"`. The crate prefix is checked, and the key
+/// The key of a saved slot, such as `"halopdf_dialogs.export.place"`. The crate prefix is checked, and the key
 /// is never derived from an `Id`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SaveKey(Cow<'static, str>);

@@ -1,12 +1,12 @@
 //! The label scheme a container sets: a form's rows and an inspector's rows, and the captions of a bar.
 
-use craft_ui::bars::{Bar, BarKind};
-use craft_ui::choice::{Checkbox, Radio, RadioGroup};
-use craft_ui::contract::{Bind, FieldLayout, GlyphLabel, LabelKind, LabelScheme, Props as _, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::form::{Field, FieldGroup};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::NumberField;
 use egui::{Rect, Ui};
+use halopdf_ui::bars::{Bar, BarKind};
+use halopdf_ui::choice::{Checkbox, Radio, RadioGroup};
+use halopdf_ui::contract::{Bind, FieldLayout, GlyphLabel, LabelKind, LabelScheme, Props as _, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::NumberField;
 
 const SHORT: &str = "Size";
 const LONG: &str = "Corner radius";

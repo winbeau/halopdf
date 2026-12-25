@@ -1,8 +1,8 @@
 //! The device texture limit in one place: the largest side a texture may have, how much a large image is reduced
 //! to fit it, and `fit_image` for any image past the limit.
 
-use craft_behavior::PixelSize;
 use egui::{Color32, ColorImage, Context};
+use halopdf_behavior::PixelSize;
 
 /// The largest texture side the library uploads.
 pub const MAX_TEXTURE: u32 = 4096;

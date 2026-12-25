@@ -1,12 +1,12 @@
-# craft-menu
+# halopdf-menu
 
 A Craft app's menus, laid out for macOS, Windows, Linux and the web. The app supplies its menu
 tree and runs its commands; this crate lays the menus out the way each platform's apps do, takes
-shortcuts from craft-keymap, drives a platform `Backend`, and turns the menu's key
+shortcuts from halopdf-keymap, drives a platform `Backend`, and turns the menu's key
 equivalents back into the input egui would have had without it. It depends on egui,
-[`craft-keymap`](../keymap/src/lib.rs) (commands and chords), [`craft-quit`](../quit/src/lib.rs) and
-[`craft-window`](../window/src/lib.rs) (`native_menu`, the AppKit menu bar), and on no app. The whole crate is
-platform-free: `craft_menu::mac` installs nothing off macOS. The in-window bar (`MenuBarUi`) shows the menus as `craft_ui::menu::MenuBar` command rows.
+[`halopdf-keymap`](../keymap/src/lib.rs) (commands and chords), [`halopdf-quit`](../quit/src/lib.rs) and
+[`halopdf-window`](../window/src/lib.rs) (`native_menu`, the AppKit menu bar), and on no app. The whole crate is
+platform-free: `halopdf_menu::mac` installs nothing off macOS. The in-window bar (`MenuBarUi`) shows the menus as `halopdf_ui::menu::MenuBar` command rows.
 
 ## The menus
 
@@ -16,7 +16,7 @@ its role (`MenuRole::{App, File, Edit, View, Window, Help, Other}`), then tag wh
 fixed places:
 
 ```rust
-let mut bar = craft_menu::from_items(&["File", "Edit", "View", "Window", "Help"], &rows);
+let mut bar = halopdf_menu::from_items(&["File", "Edit", "View", "Window", "Help"], &rows);
 bar.tag_menu("File", MenuRole::File);
 bar.tag_menu("Edit", MenuRole::Edit);
 bar.tag_menu("View", MenuRole::View);
@@ -28,14 +28,14 @@ bar.tag_submenu(MenuRole::Edit, "Preferences", ItemRole::Settings);
 bar.tag_submenu(MenuRole::View, "Theme", ItemRole::Appearance);
 ```
 
-Each item runs a `craft_keymap::CommandRef`, and a click reports it. A command that takes a
+Each item runs a `halopdf_keymap::CommandRef`, and a click reports it. A command that takes a
 parameter carries it in the `CommandRef`:
 `CommandRef::with_params("file.open_recent", json!({"index": 3}))`. Items built directly use
 `Item::new(command, label)` with `.shortcut(chord)`, `.enabled(..)`, `.check(..)` or
 `.radio(..)` (the item's `ItemKind`), `.role(..)`, `.platforms(..)`, `.tint(colour)` and
 `.tooltip(text)` (both for the in-window bar only; the native macOS menu ignores them); submenus use
 `Node::submenu(label, children)`, with `.role(..)` for a tagged one. A shortcut is a
-`craft_keymap::Chord`: `cmd` is ⌘ and `ctrl` the Control key. macOS shows radio items as check
+`halopdf_keymap::Chord`: `cmd` is ⌘ and `ctrl` the Control key. macOS shows radio items as check
 items. The app's open documents go in `MenuBar::documents` (`Document::new(command, name)`,
 `.active(..)` for the one in front, `hidden` for one kept open but not listed), and the layouts
 list them in the Window menu. The items the
@@ -69,7 +69,7 @@ it resolved:
 
 - **App menu:** About, Settings (⌘,), Language, Appearance, Services, Hide (⌘H), Hide Others
   (⌥⌘H), Show All, Quit (⌘Q). The tagged items leave their old menus. Without a tagged Quit item
-  the layout adds one with `craft_quit::QUIT_MENU_ID`. A menu the app tagged `MenuRole::App` is
+  the layout adds one with `halopdf_quit::QUIT_MENU_ID`. A menu the app tagged `MenuRole::App` is
   merged in: its other items follow Appearance.
 - **Window:** Minimize, Zoom, the app's own Window items, Bring All to Front, then the open
   documents. A Window menu is added if the app has none. **File** gets Close Window (⌘W).
@@ -94,13 +94,13 @@ its revision (the key of the in-window bar's kept labels and of `sync_with`) mov
 
 ## Keyboard Shortcuts dialog
 
-`craft_menu::shortcuts` holds the Keyboard Shortcuts dialog: a table of the command catalog with
-recording, conflicts, undo, named sets, import review and a summary, over a `craft_keymap::Keymap`
+`halopdf_menu::shortcuts` holds the Keyboard Shortcuts dialog: a table of the command catalog with
+recording, conflicts, undo, named sets, import review and a summary, over a `halopdf_keymap::Keymap`
 and optionally `Profiles`. It edits the keymap in place, so the menus show new keys at once, and
 Cancel restores the keymap as it was when the dialog opened.
 
 ```rust,ignore
-use craft_menu::shortcuts::{DialogState, Outcome, ShortcutsDialog};
+use halopdf_menu::shortcuts::{DialogState, Outcome, ShortcutsDialog};
 
 // "Keyboard Shortcuts…" opens it.
 self.shortcuts = Some(DialogState::new());
@@ -134,7 +134,7 @@ frame's output. `.help_search(true)` starts the Help menu with a search field ov
 (`MenuBar::help_entries`):
 
 ```rust
-let laid_out = craft_menu::layout(&menu_bar, Target::current(), &LayoutOptions::new("Sample")).bar;
+let laid_out = halopdf_menu::layout(&menu_bar, Target::current(), &LayoutOptions::new("Sample")).bar;
 egui::Panel::top("menu-bar").show(ui, |ui| {
     Stack::new().show(ui, |ui, _| {
         MenuBarUi::new(&laid_out).keyboard(!dialog_open).help_search(true).show(ui);
@@ -143,8 +143,8 @@ egui::Panel::top("menu-bar").show(ui, |ui| {
 // The commands chosen arrive in `FrameOutput.fired`.
 ```
 
-- **Mouse and keys inside the menus** are `craft_ui::menu::MenuBar`'s. `craft_ui::menu::any_open(ctx)`
-  is true while any menu is open; `craft_ui::menu::bar::is_open(ctx)` and `is_focused(ctx)` answer
+- **Mouse and keys inside the menus** are `halopdf_ui::menu::MenuBar`'s. `halopdf_ui::menu::any_open(ctx)`
+  is true while any menu is open; `halopdf_ui::menu::bar::is_open(ctx)` and `is_focused(ctx)` answer
   for the bar alone.
 - **Keyboard access (Windows, Linux, web):** F10 or a tap on Alt puts the keyboard on the bar, and
   Alt with a letter opens the menu with that mnemonic. A Mac, also in a browser, has no mnemonics
@@ -159,10 +159,10 @@ egui::Panel::top("menu-bar").show(ui, |ui| {
   chord, else the item's own shortcut, in the shell's names (⌘ glyphs on a Mac). `.target(..)`
   chooses the platform that names the keys of a web build.
 - **Tint and tooltip:** an item's tint is the swatch icon of its row, its tooltip the row's tooltip.
-- **Context menus:** `Menu::context(label, &response).show(ui, |ui, _| craft_menu::context::rows(ui, &nodes))`
+- **Context menus:** `Menu::context(label, &response).show(ui, |ui, _| halopdf_menu::context::rows(ui, &nodes))`
   shows model rows as command rows.
 - **Quit and Minimize:** without an app Quit item, the Windows and Linux layouts add
-  `Builtin::Quit` (`craft_quit::QUIT_MENU_ID`). The bar runs it itself as a close request of the
+  `Builtin::Quit` (`halopdf_quit::QUIT_MENU_ID`). The bar runs it itself as a close request of the
   root window through the runtime, so the app's close decision runs, and fires nothing; the same
   goes for `Builtin::Minimize`.
 
@@ -173,7 +173,7 @@ menu doesn't stay up). `None` means AppKit refused the menus: keep the in-window
 
 ```rust
 #[cfg(target_os = "macos")]
-let native_menu = craft_menu::mac::install(&cc.egui_ctx, &craft_menu::mac_layout(&menu_bar, &LayoutOptions::new("PhotoCraft")).bar);
+let native_menu = halopdf_menu::mac::install(&cc.egui_ctx, &halopdf_menu::mac_layout(&menu_bar, &LayoutOptions::new("PhotoCraft")).bar);
 ```
 
 An app without a `MenuBar` yet installs the minimal app menu instead: About, Services, Hide,
@@ -181,14 +181,14 @@ Hide Others, Show All and Quit, where Quit asks the app first.
 
 ```rust
 #[cfg(target_os = "macos")]
-craft_menu::mac::install_app_menu(&cc.egui_ctx, "WordCraft")?;
+halopdf_menu::mac::install_app_menu(&cc.egui_ctx, "WordCraft")?;
 ```
 
-craft-menu owns the process's menu event handler (muda keeps the first one set, in craft-window), so the
+halopdf-menu owns the process's menu event handler (muda keeps the first one set, in halopdf-window), so the
 crate sets it once and both `mac::install` and `mac::install_app_menu` use it; a later
 `mac::install` replaces the minimal app menu, and a second `mac::install` returns `None`.
 Quit is never AppKit's predefined Quit: it is the app's item tagged `ItemRole::Quit`, or the item with
-`craft_quit::QUIT_MENU_ID`, which runs `craft_quit::on_menu_event` (the window is asked to close,
+`halopdf_quit::QUIT_MENU_ID`, which runs `halopdf_quit::on_menu_event` (the window is asked to close,
 so the app's unsaved-changes prompt runs). Each menu event wakes egui, so a chosen item runs at
 once rather than with the next input event.
 
@@ -230,7 +230,7 @@ The app tells the menu what may run with a `Gate`, every frame (`set_gate`):
 | --- | --- |
 | `modal` | The app's items are greyed (updated in place) and their clicks dropped, also clicks that arrived before the dialog opened. Hide, Hide Others, Minimize and Quit stay, and so do the items whose shortcut a text field handles (Undo, Copy, Select All): AppKit doesn't pass a disabled item's key equivalent on, so ⌘C and ⌘Z would die in the dialog's fields. |
 | `recording_shortcut` | As `modal`, and every key equivalent reaches egui as the plain key press (⌘Q, ⌘H, ⌘C included), so the recorder sees it. |
-| `text_editing` | A key equivalent comes back as a click (⌘S saves while typing), except the keys the field handles itself: ⌘C, ⌘X and ⌘V (as `ClipboardKeys` says) and `craft_keymap::text_editing_chords` (⌘A, ⌘Z, ⇧⌘Z, ⌘←, …). A mouse click on one of those items (Edit › Copy, Undo) is a press and release of its shortcut, so it acts on the field. |
+| `text_editing` | A key equivalent comes back as a click (⌘S saves while typing), except the keys the field handles itself: ⌘C, ⌘X and ⌘V (as `ClipboardKeys` says) and `halopdf_keymap::text_editing_chords` (⌘A, ⌘Z, ⇧⌘Z, ⌘←, …). A mouse click on one of those items (Edit › Copy, Undo) is a press and release of its shortcut, so it acts on the field. |
 
 Each frame, in this order:
 
@@ -254,7 +254,7 @@ if let Some(menu) = &mut self.native_menu {
     for command in menu.take_clicks(ctx) {
         self.run_command(ctx, &command);
     }
-    for c in menu.sync_with(&(&self.menu_bar, &self.workspace), || craft_menu::mac_layout(&self.menu_bar(), &LayoutOptions::new("PhotoCraft"))) {
+    for c in menu.sync_with(&(&self.menu_bar, &self.workspace), || halopdf_menu::mac_layout(&self.menu_bar(), &LayoutOptions::new("PhotoCraft"))) {
         log::info!("menu: {} is {} on macOS and {} in the app; {}", c.shortcut, c.system, c.command, c.resolution);
     }
 }

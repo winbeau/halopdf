@@ -6,8 +6,8 @@ use crate::runtime::commands::{self, CommandRef, ResolvedCommand};
 use crate::runtime::env::{EnvView, Label};
 use crate::runtime::layout_memory;
 use crate::style::{ComponentStyle as _, Ink, UiTokens};
-use craft_behavior::Proposal;
 use egui::{Id, Ui, Vec2};
+use halopdf_behavior::Proposal;
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -33,7 +33,7 @@ pub struct MeasureCx<'a, C: Component> {
     pub(crate) ink: Ink,
     #[doc(hidden)]
     pub id: Id,
-    pub(crate) enabled_size: (bool, craft_theme::ControlSize),
+    pub(crate) enabled_size: (bool, halopdf_theme::ControlSize),
 }
 
 impl<'a, C: Component> MeasureCx<'a, C> {
@@ -120,7 +120,7 @@ impl<C: Component> MeasureCx<'_, C> {
     /// Reports, from the `Ideal` measure of a collection's item, the width its content in `column` takes unclipped,
     /// its padding included. The collection sizes its `Content` columns by the widest it hears and fits a column to it
     /// on a double click on the column's edge. Outside such a measure it does nothing.
-    pub fn cell_width(&self, column: &craft_behavior::ColumnKey, width: f32) {
+    pub fn cell_width(&self, column: &halopdf_behavior::ColumnKey, width: f32) {
         crate::runtime::measure::report_cell_width(self.ui.ctx(), column, width);
     }
 
@@ -159,7 +159,7 @@ impl<C: Component> MeasureCx<'_, C> {
     /// Lays document `text` out `text.wrap` wide, as `ContentPainterCx::layout` will paint it: the galley a content
     /// painter's measure sizes its band by is the one its paint draws.
     pub fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> TextLayout {
-        text.layout(self.ui.ctx(), self.tokens, craft_i18n::Direction::Ltr)
+        text.layout(self.ui.ctx(), self.tokens, halopdf_i18n::Direction::Ltr)
     }
 
     /// Measures a child under the composite's resolved `enabled` and `size`, as `PaintUi::child` will show it.

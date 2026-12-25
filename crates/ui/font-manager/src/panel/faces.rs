@@ -1,13 +1,13 @@
-//! Drawing text in a font face itself: each face shown is a document face of craft-ui's registry, which loads them
+//! Drawing text in a font face itself: each face shown is a document face of halopdf-ui's registry, which loads them
 //! in the background, keeps the ones drawn lately and wakes the UI when one lands.
 
 use std::sync::Arc;
 
-use craft_i18n::{Direction, base_direction};
-use craft_ui::fonts::{FaceBytes, FontRef};
-use craft_ui::primitives::{ContentPainterCx, DocRun, DocText, FacesCx, TextLayout};
-use craft_ui::style::DataColor;
 use egui::{Color32, Pos2, Rect};
+use halopdf_i18n::{Direction, base_direction};
+use halopdf_ui::fonts::{FaceBytes, FontRef};
+use halopdf_ui::primitives::{ContentPainterCx, DocRun, DocText, FacesCx, TextLayout};
+use halopdf_ui::style::DataColor;
 
 use crate::{Catalog, FaceInfo};
 
@@ -25,7 +25,7 @@ pub enum Owner {
 }
 
 /// A face as the registry has it: ready to draw, still loading, or not drawable.
-pub(crate) use craft_ui::fonts::FaceState as Shown;
+pub(crate) use halopdf_ui::fonts::FaceState as Shown;
 
 /// The registry key of `face`: one family per file, index and variation setting.
 fn key(owner: Owner, face: &FaceInfo) -> String {

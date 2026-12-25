@@ -1,12 +1,12 @@
 //! A glyph label inside its control: every measure of the control sees the label, so the control keeps its
 //! measurement from frame to frame.
 
-use craft_ui::contract::{Bind, FieldLayout, GlyphLabel, LabelKind, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::form::Field;
-use craft_ui::layout_components::Stack;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, last_pass_measuring_runs, trial};
-use craft_ui::text::NumberField;
+use halopdf_ui::contract::{Bind, FieldLayout, GlyphLabel, LabelKind, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, last_pass_measuring_runs, trial};
+use halopdf_ui::text::NumberField;
 
 /// A glyph wider than a number cell's room, so the slot widens the field and a measure without it differs.
 const WIDE: &str = "Width scale";

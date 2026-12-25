@@ -1,4 +1,4 @@
-//! The Keyboard Shortcuts dialog, driven pass by pass through `craft_ui::testing::Fixture`.
+//! The Keyboard Shortcuts dialog, driven pass by pass through `halopdf_ui::testing::Fixture`.
 mod fixture;
 pub(crate) mod lists;
 pub(crate) mod recorder;
@@ -6,8 +6,8 @@ pub(crate) mod rows;
 pub(crate) mod sets;
 pub(crate) mod tabs;
 
-use craft_keymap::Platform;
-use craft_ui::testing::trial;
+use halopdf_keymap::Platform;
+use halopdf_ui::testing::trial;
 
 use fixture::Rig;
 

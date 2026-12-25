@@ -29,7 +29,7 @@ pub struct BodyCx<'a> {
     gate_mixed: bool,
     close: Option<CloseReason>,
     exiting: bool,
-    field_message: Option<(Message, craft_theme::variant::Tone)>,
+    field_message: Option<(Message, halopdf_theme::variant::Tone)>,
     owner: Option<BodyOwner<'a>>,
 }
 
@@ -53,7 +53,7 @@ impl<'a> BodyCx<'a> {
 
     /// The host file service's answer to the picker `ticket`, taken once. A measuring run gets none and leaves
     /// the answer in the service, so the real run of the body finds it.
-    pub fn take_pick_answer(&self, ticket: craft_host::PickId) -> Option<craft_host::Picked> {
+    pub fn take_pick_answer(&self, ticket: halopdf_host::PickId) -> Option<halopdf_host::Picked> {
         if crate::runtime::measure::active(self.memory.ctx()) {
             return None;
         }
@@ -74,7 +74,7 @@ impl<'a> BodyCx<'a> {
     /// The validity message of the first control in the container's label scope, recorded last frame, with the
     /// tone it shows in: a container whose footer declares `FooterRegion::status` shows it as its status text. `None`
     /// when the container has no label or no control reported one.
-    pub fn field_message(&self) -> Option<(Message, craft_theme::variant::Tone)> {
+    pub fn field_message(&self) -> Option<(Message, halopdf_theme::variant::Tone)> {
         self.field_message.clone()
     }
 
@@ -138,7 +138,7 @@ impl<'a> BodyCx<'a> {
             &mut content,
             &*ui,
             Some(content_id),
-            craft_behavior::Proposal::Ideal,
+            halopdf_behavior::Proposal::Ideal,
             Some(&super::Under::new(under.0, under.1)),
         );
         let show = Box::new(move |ui: &mut Ui, rect: Rect| {
@@ -157,7 +157,7 @@ impl<'a> BodyCx<'a> {
 /// message and the container that owns them.
 pub(crate) struct RegionShare<'a> {
     pub gate_mixed: bool,
-    pub field_message: Option<(Message, craft_theme::variant::Tone)>,
+    pub field_message: Option<(Message, halopdf_theme::variant::Tone)>,
     pub owner: BodyOwner<'a>,
 }
 

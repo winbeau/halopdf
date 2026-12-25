@@ -6,12 +6,12 @@
 use super::embed::{self, CloseDecision};
 use crate::runtime::InstallSpec;
 use crate::runtime::frame::{FrameInput, FrameOutput, request_repaint_after};
-use craft_behavior::placement::Defaults;
-use craft_host::target::{Backend, ShellInfo};
-use craft_window::policy::Decision;
-use craft_window::restore::Store;
-use craft_window::system::{SystemWindows, WindowSystem};
 use egui::{Context, Ui};
+use halopdf_behavior::placement::Defaults;
+use halopdf_host::target::{Backend, ShellInfo};
+use halopdf_window::policy::Decision;
+use halopdf_window::restore::Store;
+use halopdf_window::system::{SystemWindows, WindowSystem};
 use std::sync::{Arc, Mutex};
 use web_time::Instant;
 
@@ -30,7 +30,7 @@ pub struct AppSpec {
     pub placement: Arc<Mutex<Store>>,
     /// The OS services the window host reads: the system pointer, button and modifier state, and the pointer's warp.
     pub window_system: Arc<dyn WindowSystem>,
-    /// Who draws the root window's frame (`craft_window::policy::decide_for`). Unset: the OS draws it.
+    /// Who draws the root window's frame (`halopdf_window::policy::decide_for`). Unset: the OS draws it.
     pub frame: Option<Decision>,
     /// Whether the stories' command sets load ([`InstallSpec::stories`]): the gallery's spec sets it.
     pub stories: bool,
@@ -146,10 +146,10 @@ impl<A: ShellApp> eframe::App for Driver<A> {
 /// The native options for the root window: its saved placement, else the defaults.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
-    use craft_behavior::placement::place;
-    use craft_window::policy::apply;
-    use craft_window::restore::MAIN;
     use egui::{Pos2, ViewportBuilder};
+    use halopdf_behavior::placement::place;
+    use halopdf_window::policy::apply;
+    use halopdf_window::restore::MAIN;
     let saved = spec.placement.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(MAIN);
     // The monitors are not known before the window exists, so the saved geometry is kept as it is.
     let placed = place(saved.as_ref(), &[], None, &spec.defaults);

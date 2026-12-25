@@ -5,14 +5,14 @@ use crate::contract::{Component, Cx};
 use crate::runtime::access::scope;
 use crate::runtime::memory::sub;
 use crate::runtime::windows::WindowHost;
-use craft_behavior::{CancelReason, Cursor, CursorPriority, DragWarp, GesturePhase, PaintedCursor, ValueDrag};
 use egui::{Pos2, Vec2};
+use halopdf_behavior::{CancelReason, Cursor, CursorPriority, DragWarp, GesturePhase, PaintedCursor, ValueDrag};
 
 /// The press that carries a scrub and the drag it scrubs by: a scrub part's, the side label's, or the field's own
 /// while its text part leaves it the pointer.
-pub(super) fn scrub_press<C: Component>(comp: &C, cx: &Cx<'_, C>) -> Option<(craft_behavior::PressState, ValueDrag)> {
+pub(super) fn scrub_press<C: Component>(comp: &C, cx: &Cx<'_, C>) -> Option<(halopdf_behavior::PressState, ValueDrag)> {
     let scrub = comp.scrub()?;
-    let pressed = |press: &craft_behavior::PressState| press.phase.is_press();
+    let pressed = |press: &halopdf_behavior::PressState| press.phase.is_press();
     let part = scrub.parts.iter().find_map(|(part, drag)| {
         let press = cx.core.results.get(&(part.key, part.index)).map(|result| result.press)?;
         pressed(&press).then(|| (press, drag.clone()))
@@ -24,7 +24,7 @@ pub(super) fn scrub_press<C: Component>(comp: &C, cx: &Cx<'_, C>) -> Option<(cra
 
 /// The press and hover of the side label a `by_label` scrub reads: the inside label's part when the control declared
 /// one (`PartsCx::label_part`), else the label scope's label.
-fn side_label(core: &CxCore<'_>) -> Option<(craft_behavior::PressState, bool)> {
+fn side_label(core: &CxCore<'_>) -> Option<(halopdf_behavior::PressState, bool)> {
     match core.results.get(&(crate::contract::InsideLabel::PART, None)) {
         Some(part) => Some((part.press, part.hovered)),
         None => scope::field_label(&core.ctx).map(|label| (label.press, label.hovered)),
@@ -68,7 +68,7 @@ fn scrub_warp(core: &mut CxCore<'_>, drag: &ValueDrag, pos: Pos2) -> Vec2 {
 /// from the next pass on.
 pub(crate) fn scrub_by_label<C: Component>(comp: &C, cx: &mut Cx<'_, C>) {
     use crate::contract::cx::Edit as _;
-    use craft_behavior::{PressCancel, PressPhase};
+    use halopdf_behavior::{PressCancel, PressPhase};
     let Some(scrub) = comp.scrub() else { return };
     let running = cx.gesture().is_some_and(|phase| matches!(phase, GesturePhase::Begin | GesturePhase::Update));
     if cx.core.resolved.read_only || !cx.core.resolved.enabled {
@@ -85,7 +85,7 @@ pub(crate) fn scrub_by_label<C: Component>(comp: &C, cx: &mut Cx<'_, C>) {
     let part_hovered = scrub.parts.iter().any(|(part, _)| cx.core.results.get(&(part.key, part.index)).is_some_and(|result| result.hovered));
     let field_hovered = scrub.on_field && !cx.core.text_takes_pointer && cx.core.response.hovered();
     if part_hovered || field_hovered || label.is_some_and(|(_, hovered)| hovered) {
-        crate::runtime::cursor::request(&cx.core.ctx, Cursor::System(craft_behavior::CursorIcon::ResizeHorizontal), CursorPriority::Part);
+        crate::runtime::cursor::request(&cx.core.ctx, Cursor::System(halopdf_behavior::CursorIcon::ResizeHorizontal), CursorPriority::Part);
     }
     let Some((press, drag)) = scrub_press(comp, cx) else { return };
     let start_id = sub(cx.core.id, "scrub_start");

@@ -1,10 +1,10 @@
 //! `BarItems`: a strip too short for its items moves whole groups into "More"; the every-item menu lists them all.
 
-use craft_ui::bars::{BarItem, BarItems, MoreMenu};
-use craft_ui::contract::{Role, Show as _};
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::testing::{Fixture, trial};
 use egui::Vec2;
+use halopdf_ui::bars::{BarItem, BarItems, MoreMenu};
+use halopdf_ui::contract::{Role, Show as _};
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::testing::{Fixture, trial};
 
 fn strip(width: f32, more: MoreMenu) -> Fixture {
     let mut fixture = Fixture::new(move |ui| {

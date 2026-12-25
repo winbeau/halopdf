@@ -1,4 +1,4 @@
-# craft-text
+# halopdf-text
 
 - `ui::editor` (feature `ui`): `TextEditor`, the text editor on a canvas over a `TextEditorHost` the app implements;
   input methods write their marked text into the app's text, so it lays out like typed text.

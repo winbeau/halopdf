@@ -1,30 +1,30 @@
 //! `CanvasTool`, `ToolHost` and `tool_pick` (8.3): a drag is one `Begin`...`Commit`, Escape cancels it once, a press
 //! on a canvas control never reaches the tool, and a group's letter picks and cycles its tools.
 
-use craft_behavior::geometry::{SnapKind, SnapLine, SnapOptions, SnapTarget, SnapTargets};
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{Axis, CancelReason, CanvasView, Cursor, CursorIcon, GesturePhase, PointerButton, PointerSample};
-use craft_keymap::Mods;
-use craft_ui::canvas::{
+use egui::{Color32, Id, Key, Modifiers, Pos2, Rect, Shape, Vec2};
+use halopdf_behavior::geometry::{SnapKind, SnapLine, SnapOptions, SnapTarget, SnapTargets};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{Axis, CancelReason, CanvasView, Cursor, CursorIcon, GesturePhase, PointerButton, PointerSample};
+use halopdf_keymap::Mods;
+use halopdf_ui::canvas::{
     Autoscroll, Canvas, CanvasScrollbars, CanvasTool, ContextRequest, CropOverlay, HandTool, Momentary, MomentaryCommands, MomentaryTool,
     NavigationOptions, Snap, StandInKey, ToolAction, ToolClaims, ToolContext, ToolHost, ToolInput, ToolKey, ToolPath, ToolPointer, ToolRegion,
     canvas_space, tool_pass,
 };
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, MemoProps, MemoView, Sampler as _, Show as _, ShowContainer as _};
-use craft_ui::dialog::Dialog;
-use craft_ui::display::Text;
-use craft_ui::primitives::Draw;
-use craft_ui::runtime::access::Role;
-use craft_ui::runtime::commands::{CommandGate, CommandSet as _};
-use craft_ui::runtime::frame;
-use craft_ui::runtime::windows::WindowHost;
-use craft_ui::style::DataColor;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Fixture, MemoRun, ToolFixture, last_frame_memo_runs, pointer, trial};
-use craft_ui::text::NumberField;
-use egui::{Color32, Id, Key, Modifiers, Pos2, Rect, Shape, Vec2};
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{Bind, MemoProps, MemoView, Sampler as _, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::display::Text;
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::runtime::commands::{CommandGate, CommandSet as _};
+use halopdf_ui::runtime::frame;
+use halopdf_ui::runtime::windows::WindowHost;
+use halopdf_ui::style::DataColor;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Fixture, MemoRun, ToolFixture, last_frame_memo_runs, pointer, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -150,7 +150,7 @@ fn escape_before_a_release_in_one_frame_cancels_the_drag() {
 
 #[trial]
 fn a_press_on_a_canvas_control_never_reaches_the_tool_and_one_away_from_it_does() {
-    let crop = Rc::new(RefCell::new(craft_behavior::geometry::CropBox::upright(craft_behavior::kurbo::Rect::new(20.0, 20.0, 100.0, 80.0))));
+    let crop = Rc::new(RefCell::new(halopdf_behavior::geometry::CropBox::upright(halopdf_behavior::kurbo::Rect::new(20.0, 20.0, 100.0, 80.0))));
     let shown = Rc::clone(&crop);
     let mut fixture = ToolFixture::with_body("Document", Recorder::default(), move |ui, body| {
         // The overlay takes the canvas's top left only: its whole-frame and turn parts cover nothing past it, where the
@@ -169,7 +169,7 @@ fn a_press_on_a_canvas_control_never_reaches_the_tool_and_one_away_from_it_does(
 
 #[trial]
 fn controls_pressing_reads_a_canvas_control_drag_not_the_tool() {
-    let crop = Rc::new(RefCell::new(craft_behavior::geometry::CropBox::upright(craft_behavior::kurbo::Rect::new(20.0, 20.0, 100.0, 80.0))));
+    let crop = Rc::new(RefCell::new(halopdf_behavior::geometry::CropBox::upright(halopdf_behavior::kurbo::Rect::new(20.0, 20.0, 100.0, 80.0))));
     let shown = Rc::clone(&crop);
     let mut fixture = ToolFixture::with_body("Document", Recorder::default(), move |ui, body| {
         let room = Rect::from_min_size(body.rect.min, Vec2::new(160.0, 120.0));
@@ -225,8 +225,8 @@ impl CanvasTool for Claimer {
 
 #[trial]
 fn a_region_the_tool_claims_takes_a_press_over_a_canvas_control_and_the_control_keeps_the_rest() {
-    let start = craft_behavior::kurbo::Rect::new(100.0, 80.0, 300.0, 220.0);
-    let crop = Rc::new(RefCell::new(craft_behavior::geometry::CropBox::upright(start)));
+    let start = halopdf_behavior::kurbo::Rect::new(100.0, 80.0, 300.0, 220.0);
+    let crop = Rc::new(RefCell::new(halopdf_behavior::geometry::CropBox::upright(start)));
     let shown = Rc::clone(&crop);
     // The region covers the frame's top left corner, in document units.
     let corner = vec![Point::new(85.0, 65.0), Point::new(115.0, 65.0), Point::new(115.0, 95.0), Point::new(85.0, 95.0)];
@@ -285,7 +285,7 @@ fn a_body_hides_the_pointer_over_the_canvas_over_the_tools_cursor_while_it_asks(
     });
     fixture.settle();
     let hidden =
-        |fixture: &Fixture| craft_ui::runtime::cursor::current(fixture.ctx()) == Some(Cursor::Painted(craft_behavior::PaintedCursor::Hidden));
+        |fixture: &Fixture| halopdf_ui::runtime::cursor::current(fixture.ctx()) == Some(Cursor::Painted(halopdf_behavior::PaintedCursor::Hidden));
     let (over, beside) = (room.get().center(), room.get().min + Vec2::splat(10.0));
     fixture.frame(vec![pointer::moved(over)]);
     fixture.frame(Vec::new());
@@ -610,7 +610,7 @@ impl CanvasTool for Probe {
     fn each_pass(&mut self, cx: &mut ToolContext<'_>) {
         self.pass_time = cx.time;
         if self.snaps {
-            let _ = cx.snap_rect(craft_behavior::kurbo::Rect::new(98.0, 40.0, 198.0, 90.0));
+            let _ = cx.snap_rect(halopdf_behavior::kurbo::Rect::new(98.0, 40.0, 198.0, 90.0));
         }
     }
 
@@ -622,7 +622,7 @@ impl CanvasTool for Probe {
     fn drag(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) {
         self.note("drag");
         self.drags.push((pointer.pos, pointer.time));
-        self.space_drags.push(cx.held(craft_keymap::Key::Space));
+        self.space_drags.push(cx.held(halopdf_keymap::Key::Space));
     }
 
     fn release(&mut self, _: &ToolPointer, _: &mut ToolContext<'_>) {
@@ -867,7 +867,7 @@ fn a_queued_space_covers_the_moves_queued_after_it_and_not_those_after_its_relea
     let mut rig = Rig::new(Probe::new("main", &log), &log, None);
     let at = rig.centre();
     let (ctx, canvas) = (rig.fixture.ctx().clone(), rig.canvas.get());
-    let space = craft_keymap::Key::Space;
+    let space = halopdf_keymap::Key::Space;
     for input in [
         ToolInput::down(PointerButton::Primary, at),
         ToolInput::moved(at + BY),
@@ -892,7 +892,7 @@ fn a_held_space_ends_when_the_injected_input_is_cancelled() {
     let mut rig = Rig::new(Probe::new("main", &log), &log, None);
     let at = rig.centre();
     let (ctx, canvas) = (rig.fixture.ctx().clone(), rig.canvas.get());
-    for input in [ToolInput::hold(craft_keymap::Key::Space), ToolInput::down(PointerButton::Primary, at), ToolInput::moved(at + BY)] {
+    for input in [ToolInput::hold(halopdf_keymap::Key::Space), ToolInput::down(PointerButton::Primary, at), ToolInput::moved(at + BY)] {
         ToolHost::inject(&ctx, canvas, input);
     }
     rig.fixture.run_injected();
@@ -1054,7 +1054,7 @@ fn momentary_canvas(main: Probe) -> CanvasRig<Id> {
 }
 
 /// `momentary_canvas` with `body` as the canvas's body.
-fn momentary_canvas_with(main: Probe, mut body: impl FnMut(&mut egui::Ui, &mut craft_ui::contract::BodyCx<'_>) + 'static) -> CanvasRig<Id> {
+fn momentary_canvas_with(main: Probe, mut body: impl FnMut(&mut egui::Ui, &mut halopdf_ui::contract::BodyCx<'_>) + 'static) -> CanvasRig<Id> {
     let main = RefCell::new(main);
     let (view, canvas) = (Rc::new(Cell::new(None::<CanvasView>)), Rc::new(Cell::new(Id::NULL)));
     let (shown_view, shown_canvas) = (Rc::clone(&view), Rc::clone(&canvas));
@@ -1083,7 +1083,7 @@ fn a_queued_space_held_over_a_press_pans_with_the_hand_and_the_press_after_its_r
     let (mut fixture, view, canvas) = momentary_canvas(Probe::new("main", &log));
     let at = fixture.by_role(Role::CANVAS)[0].rect.center();
     let before = view.get().expect("the canvas ran").center;
-    let space = craft_keymap::Key::Space;
+    let space = halopdf_keymap::Key::Space;
     for input in [
         ToolInput::hold(space),
         ToolInput::down(PointerButton::Primary, at),
@@ -1110,7 +1110,7 @@ fn a_click_under_alt_space_zooms_out() {
     let (mut fixture, view, canvas) = momentary_canvas(Probe::new("main", &log));
     let at = fixture.by_role(Role::CANVAS)[0].rect.center();
     let before = view.get().expect("the canvas ran").zoom;
-    let space = craft_keymap::Key::Space;
+    let space = halopdf_keymap::Key::Space;
     for input in [
         ToolInput::hold(space),
         ToolInput::down(PointerButton::Primary, at).mods(Mods::ALT),
@@ -1130,7 +1130,7 @@ fn a_click_under_alt_space_zooms_out() {
 #[trial]
 fn a_held_space_pans_over_a_canvas_control_and_leaves_it_unchanged() {
     // Around the document's centre, which the zoomed-in view shows.
-    let start = craft_behavior::geometry::CropBox::upright(craft_behavior::kurbo::Rect::new(580.0, 430.0, 620.0, 470.0));
+    let start = halopdf_behavior::geometry::CropBox::upright(halopdf_behavior::kurbo::Rect::new(580.0, 430.0, 620.0, 470.0));
     let crop = Rc::new(RefCell::new(start));
     let shown = Rc::clone(&crop);
     let log = Log::default();
@@ -1139,7 +1139,7 @@ fn a_held_space_pans_over_a_canvas_control_and_leaves_it_unchanged() {
     });
     let corner = fixture.by_label("Crop corner, top left").expect("the crop shows its corners").rect.center();
     let before = view.get().expect("the canvas ran").center;
-    let space = craft_keymap::Key::Space;
+    let space = halopdf_keymap::Key::Space;
     for input in [
         ToolInput::hold(space),
         ToolInput::down(PointerButton::Primary, corner),
@@ -1174,7 +1174,7 @@ fn a_queued_space_whose_hand_the_gate_refuses_leaves_the_press_to_the_selected_t
     fixture.gate(CommandGate::new((), |_: &(), command| !matches!(MomentaryCommands::from_ref(command), Some(MomentaryCommands::Hand)))).settle();
     let at = fixture.by_role(Role::CANVAS)[0].rect.center();
     let before = view.get().expect("the canvas ran").center;
-    let space = craft_keymap::Key::Space;
+    let space = halopdf_keymap::Key::Space;
     for input in [
         ToolInput::hold(space),
         ToolInput::down(PointerButton::Primary, at),
@@ -1472,7 +1472,7 @@ fn menu_canvas(momentary: bool, bars: bool) -> MenuRig {
                 CanvasScrollbars::new(
                     "Scroll bars",
                     Bind::bound(&mut bar_view),
-                    craft_behavior::kurbo::Rect::from_origin_size(Point::ZERO, DOCUMENT),
+                    halopdf_behavior::kurbo::Rect::from_origin_size(Point::ZERO, DOCUMENT),
                 )
                 .show_at(ui, body.rect);
             }
@@ -1526,8 +1526,8 @@ fn window_reading_canvas(tool: impl CanvasTool + 'static) -> (Fixture, Rc<Cell<u
                 let _ = ToolHost::new().run(ui, &pass, &mut *tool.borrow_mut());
             }
         });
-        craft_ui::runtime::keys::with_window_intents(ui.ctx(), false, |window| {
-            let took = window.take(craft_behavior::Intent::Cancel);
+        halopdf_ui::runtime::keys::with_window_intents(ui.ctx(), false, |window| {
+            let took = window.take(halopdf_behavior::Intent::Cancel);
             seen.set(seen.get() + u32::from(took));
             took
         });
@@ -1615,7 +1615,7 @@ impl CanvasTool for Measuring {
     }
 
     fn drag(&mut self, _: &ToolPointer, cx: &mut ToolContext<'_>) {
-        let rows = vec![(craft_ui::runtime::env::Label::from("W"), "123 px".to_owned())];
+        let rows = vec![(halopdf_ui::runtime::env::Label::from("W"), "123 px".to_owned())];
         if self.hud { cx.hud(rows) } else { cx.readout(rows) }
     }
 
@@ -1648,7 +1648,7 @@ fn readout_during_a_drag(hud: bool, shown: Option<bool>) -> (bool, bool) {
         seen.set(reply.readout.is_some_and(|readout| readout.rows.iter().any(|(_, value)| value == "123 px")));
     });
     if let Some(shown) = shown {
-        fixture.root_value(craft_ui::canvas::ShowReadouts(shown));
+        fixture.root_value(halopdf_ui::canvas::ShowReadouts(shown));
     }
     fixture.settle();
     let centre = fixture.by_role(Role::CANVAS).into_iter().next().expect("a canvas").center();

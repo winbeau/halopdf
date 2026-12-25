@@ -2,8 +2,8 @@
 //! read from tokens.
 
 use super::tokens::UiTokens;
-use craft_theme::{Rgba, Stateful};
 use egui::Color32;
+use halopdf_theme::{Rgba, Stateful};
 
 use super::look::StyleColor;
 
@@ -101,9 +101,9 @@ pub fn resize_line_look(tokens: &UiTokens) -> ResizeLineLook {
     let (rest, accent, clear) = (style_color(c.line.border), style_color(c.accent.solid), style_color(Rgba::TRANSPARENT));
     let (thin, thick) = (tokens.stroke.thin, tokens.stroke.thick);
     ResizeLineLook {
-        line: Stateful::new(rest).off(craft_theme::States::new(rest, accent, accent, rest)),
-        edge: Stateful::new(clear).off(craft_theme::States::new(clear, accent, accent, clear)),
-        width: Stateful::new(thin).off(craft_theme::States::new(thin, thick, thick, thin)),
+        line: Stateful::new(rest).off(halopdf_theme::States::new(rest, accent, accent, rest)),
+        edge: Stateful::new(clear).off(halopdf_theme::States::new(clear, accent, accent, clear)),
+        width: Stateful::new(thin).off(halopdf_theme::States::new(thin, thick, thick, thin)),
         focus: style_color(c.line.focus),
         focus_width: thick,
     }
@@ -125,7 +125,7 @@ pub struct HandleLook {
 
 pub(crate) fn handle_look(tokens: &UiTokens) -> HandleLook {
     let c = &tokens.color;
-    let fill = Stateful::new(style_color(c.overlay.handle_fill)).off(craft_theme::States::new(
+    let fill = Stateful::new(style_color(c.overlay.handle_fill)).off(halopdf_theme::States::new(
         style_color(c.overlay.handle_fill),
         style_color(c.accent.hover),
         style_color(c.accent.pressed),
@@ -216,13 +216,13 @@ pub(crate) fn scroll_bar_look_of(tokens: &UiTokens, kind: ScrollBarKind) -> Scro
     let clear = style_color(Rgba::TRANSPARENT);
     let disabled = style_color(c.state.disabled_fill);
     let thumb = match kind {
-        ScrollBarKind::Floating => Stateful::new(style_color(c.text.faint)).off(craft_theme::States::new(
+        ScrollBarKind::Floating => Stateful::new(style_color(c.text.faint)).off(halopdf_theme::States::new(
             style_color(c.text.faint),
             style_color(c.text.muted),
             style_color(c.text.normal),
             disabled,
         )),
-        ScrollBarKind::Docked => Stateful::new(style_color(c.line.control_edge)).off(craft_theme::States::new(
+        ScrollBarKind::Docked => Stateful::new(style_color(c.line.control_edge)).off(halopdf_theme::States::new(
             style_color(c.line.control_edge),
             style_color(c.text.faint),
             style_color(c.text.muted),
@@ -235,17 +235,17 @@ pub(crate) fn scroll_bar_look_of(tokens: &UiTokens, kind: ScrollBarKind) -> Scro
         ScrollBarKind::Docked => (tokens.size.icon.md, tokens.size.icon.md),
     };
     let (track, rest) = match kind {
-        ScrollBarKind::Floating => (Stateful::new(clear).off(craft_theme::States::new(clear, hover, hover, clear)), thin),
+        ScrollBarKind::Floating => (Stateful::new(clear).off(halopdf_theme::States::new(clear, hover, hover, clear)), thin),
         ScrollBarKind::Docked => {
             let chrome = style_color(c.surface.chrome);
-            (Stateful::new(chrome).off(craft_theme::States::new(chrome, hover, hover, chrome)), thickness)
+            (Stateful::new(chrome).off(halopdf_theme::States::new(chrome, hover, hover, chrome)), thickness)
         }
     };
     ScrollBarLook {
         track,
         thumb,
         thickness,
-        thumb_width: Stateful::new(rest).off(craft_theme::States::new(rest, thickness, thickness, rest)),
+        thumb_width: Stateful::new(rest).off(halopdf_theme::States::new(rest, thickness, thickness, rest)),
         min_thumb: min_thumb(tokens),
     }
 }
@@ -284,7 +284,7 @@ pub struct AutoScrollMarkLook {
 /// the place of the rest fill of a part without a surface of its own.
 pub(crate) fn state_layer_look(tokens: &UiTokens) -> Stateful<StyleColor> {
     let (clear, state) = (style_color(Rgba::TRANSPARENT), &tokens.color.state);
-    Stateful::new(clear).off(craft_theme::States::new(clear, style_color(state.hover), style_color(state.pressed), clear))
+    Stateful::new(clear).off(halopdf_theme::States::new(clear, style_color(state.hover), style_color(state.pressed), clear))
 }
 
 pub(crate) fn reset_mark_look(tokens: &UiTokens) -> ResetMarkLook {

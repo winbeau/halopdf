@@ -1,7 +1,7 @@
 //! Chord claims and captures, and the held Escape of an edit run.
 
 use super::current;
-use craft_keymap::Chord;
+use halopdf_keymap::Chord;
 
 crate::stays!(Chord);
 use egui::{Context, Id};

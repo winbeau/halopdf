@@ -1,8 +1,8 @@
 //! Reading text parts in trials: the widget id, the caret and the text a frame painted.
 
 use crate::primitives::text_adapter;
-use craft_behavior::PartKey;
 use egui::{Context, Id, Shape};
+use halopdf_behavior::PartKey;
 
 pub use crate::runtime::egui::fixture::ImeSeen;
 

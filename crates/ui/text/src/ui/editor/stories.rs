@@ -3,16 +3,16 @@
 
 use std::ops::Range;
 
-use craft_behavior::kurbo::Point;
-use craft_behavior::{CanvasView, Metrics, Mixed, Sense};
-use craft_ui::canvas::{Canvas, canvas_space};
-use craft_ui::contract::{Bind, Common, Component, Cx, MeasureCx, PaintUi, Role, Show as _, ShowContainer as _, Validity};
-use craft_ui::fonts::FontRef;
-use craft_ui::primitives::{DocRun, DocText};
-use craft_ui::runtime::env::Message;
-use craft_ui::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, stage_fitting, story};
 use egui::{Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{CanvasView, Metrics, Mixed, Sense};
+use halopdf_ui::canvas::{Canvas, canvas_space};
+use halopdf_ui::contract::{Bind, Common, Component, Cx, MeasureCx, PaintUi, Role, Show as _, ShowContainer as _, Validity};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::primitives::{DocRun, DocText};
+use halopdf_ui::runtime::env::Message;
+use halopdf_ui::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, stage_fitting, story};
 
 use super::{CaretLine, EditKind, EditorMode, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
 
@@ -194,7 +194,7 @@ struct MonoTextStyle {
 }
 
 /// The app's paint of the host's text: each char centred in its cell, through the canvas view.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(unregistered)]
 struct MonoText {
     #[common]
@@ -208,7 +208,7 @@ impl Component for MonoText {
     const ROLE: Role = Role::None;
     const PARTS: bool = false;
     const STOPS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     const OVERLAYS: bool = false;
     type Style = MonoTextStyle;

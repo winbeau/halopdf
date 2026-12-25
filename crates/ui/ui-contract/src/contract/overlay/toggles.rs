@@ -4,9 +4,9 @@ use super::popups::{OpenOp, PopupHandle, queue};
 use crate::contract::PartBuilder;
 use crate::contract::cx::CxCore;
 use crate::runtime::focus::{self};
-use craft_behavior::Intent;
-use craft_behavior::PartRef;
 use egui::Id;
+use halopdf_behavior::Intent;
+use halopdf_behavior::PartRef;
 
 /// What a part declared with `PartBuilder::toggles_at`: the popup it opens and whether it acts on press.
 #[derive(Clone, Copy, Debug)]
@@ -75,12 +75,12 @@ pub(crate) fn drive_toggles(core: &mut CxCore<'_>, overlays: bool, name: &str) {
         let part = toggle.part;
         // The root takes Expand and Collapse for a sole toggling part that has no node of its own.
         let sole = toggles.len() == 1;
-        let named = |request: &craft_behavior::AccessRequest| {
+        let named = |request: &halopdf_behavior::AccessRequest| {
             (request.target == Some(part) || (sole && request.target.is_none()))
-                && matches!(request.action, craft_behavior::AccessAction::Expand | craft_behavior::AccessAction::Collapse)
+                && matches!(request.action, halopdf_behavior::AccessAction::Expand | halopdf_behavior::AccessAction::Collapse)
         };
         while let Some(request) = core.intents.take_access_where(named) {
-            if request.action == craft_behavior::AccessAction::Expand {
+            if request.action == halopdf_behavior::AccessAction::Expand {
                 popup.open_in(core);
                 opened = Some(at);
             } else {
@@ -91,11 +91,12 @@ pub(crate) fn drive_toggles(core: &mut CxCore<'_>, overlays: bool, name: &str) {
         let phase = core.results.get(&(part.key, part.index)).map(|result| result.press.phase);
         let on_press = toggle.decl.on_press;
         let by_pointer = match phase {
-            Some(phase) if on_press => matches!(phase, craft_behavior::PressPhase::Down { .. }),
+            Some(phase) if on_press => matches!(phase, halopdf_behavior::PressPhase::Down { .. }),
             Some(phase) => phase.is_click(),
             None => false,
         };
-        let clicked = |request: &craft_behavior::AccessRequest| request.target == Some(part) && request.action == craft_behavior::AccessAction::Click;
+        let clicked =
+            |request: &halopdf_behavior::AccessRequest| request.target == Some(part) && request.action == halopdf_behavior::AccessAction::Click;
         let by_access = core.intents.take_access_where(clicked).is_some();
         let toggled = by_pointer || by_access || key_activated(core, active, part);
         if toggled {

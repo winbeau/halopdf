@@ -3,9 +3,9 @@
 use crate::canvas::CanvasSpace;
 use crate::primitives::Draw;
 use crate::style::DataColor;
-use craft_behavior::geometry::outside_pieces;
-use craft_behavior::kurbo::Point;
 use egui::{Color32, Pos2};
+use halopdf_behavior::geometry::outside_pieces;
+use halopdf_behavior::kurbo::Point;
 
 /// Default shield opacity, in percent.
 const SHIELD_OPACITY: f32 = 75.0;

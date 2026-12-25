@@ -1,7 +1,7 @@
 //! The pure rules of a tab strip: what each kind of strip does, and which side a tab's close button is on.
 
-use craft_behavior::fit::{TabFit, fit, fit_whole};
-use craft_host::target::Os;
+use halopdf_behavior::fit::{TabFit, fit, fit_whole};
+use halopdf_host::target::Os;
 
 /// The look of document tabs ([`TabKind::Document`]) app-wide. An app sets it once at its root (`RootEnv::values`);
 /// the strip and its tabs read it from the env.

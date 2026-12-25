@@ -1,6 +1,6 @@
 [package]
 autotests = false
-name = "craft-settings"
+name = "halopdf-settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,12 +12,12 @@ description = "Shared settings storage for the Craft suite: platform folders, co
 workspace = true
 
 [features]
-# The in-memory `SettingsFiles` for tests in other crates (`craft_settings::testing`).
+# The in-memory `SettingsFiles` for tests in other crates (`halopdf_settings::testing`).
 testing = []
 
 [dependencies]
-craft-atomic = { workspace = true }
-craft-host = { workspace = true }
+halopdf-atomic = { workspace = true }
+halopdf-host = { workspace = true }
 log = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
@@ -32,7 +32,7 @@ dirs = "7"
 web-sys = { version = "0.3", features = ["Storage", "Window"] }
 
 [dev-dependencies]
-craft-settings = { path = ".", features = ["testing"] }
+halopdf-settings = { path = ".", features = ["testing"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3"

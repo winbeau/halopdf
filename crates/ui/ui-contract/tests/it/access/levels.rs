@@ -1,11 +1,11 @@
 //! The levels and link addresses that sub-nodes state reach the tree, where the kit's readers find them.
 
-use craft_behavior::PartKey;
-use craft_ui::contract::{Access, Common, Component, Cx, MeasureCx, Name, PaintUi, Props as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_behavior::PartKey;
+use halopdf_ui::contract::{Access, Common, Component, Cx, MeasureCx, Name, PaintUi, Props as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 
 const HEADING: PartKey = PartKey::new("heading");
 const ITEM: PartKey = PartKey::new("item");
@@ -13,7 +13,7 @@ const LINK: PartKey = PartKey::new("link");
 const URL: &str = "https://example.org/harbour";
 
 /// A content painter's page: a heading at level 2, a list item at level 3 and a link, each a sub-node with bounds.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Page {
     #[common]
     common: Common,

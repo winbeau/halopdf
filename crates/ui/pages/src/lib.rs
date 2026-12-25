@@ -6,7 +6,7 @@
 //!   fit, continuous or one row at a time; fit width, fit page and fit height; the view defaults a document opens with.
 //! - [`range`]: page ranges typed as "1-3, 5", and Acrobat's From/To/Subset ranges.
 //!
-//! With `ui` (on craft-ui), [`ui`] has the widgets: the page view, the thumbnails, the page range field, the text
+//! With `ui` (on halopdf-ui), [`ui`] has the widgets: the page view, the thumbnails, the page range field, the text
 //! selection layer, the page preview, the column bar, synced views and the accessibility bridge.
 //!
 //! Lengths are PDF points (1/72 inch) throughout; screen lengths are egui points.
@@ -32,17 +32,17 @@ pub use range::{PageRange, PageRangeError, PageScope, Subset, format_pages, pars
 pub mod testing {
 
     #[cfg(feature = "suite")]
-    craft_ui::registry!();
+    halopdf_ui::registry!();
 }
 
 #[cfg(all(test, feature = "screen-testing"))]
-extern crate self as craft_pages;
+extern crate self as halopdf_pages;
 #[cfg(all(test, feature = "screen-testing"))]
 #[path = "../tests/it/main.rs"]
 pub(crate) mod integration;
 
 #[cfg(test)]
 fn main() {
-    craft_ui::registry!();
-    craft_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &craft_ui::testing::Registry::of(&[register]));
+    halopdf_ui::registry!();
+    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &halopdf_ui::testing::Registry::of(&[register]));
 }

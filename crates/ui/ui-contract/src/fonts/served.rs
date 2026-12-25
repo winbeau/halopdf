@@ -4,9 +4,9 @@ pub(in crate::fonts) mod loader;
 
 use std::sync::Arc;
 
-use craft_fonts_build::ServedFace;
 use egui::FontFamily;
 use egui::epaint::text::Blob;
+use halopdf_fonts_build::ServedFace;
 
 use super::faces::baseline_fallback;
 use super::faces::set_weight;

@@ -4,7 +4,7 @@ use crate::contract::Tooltip;
 use crate::primitives::IconSpec;
 use crate::runtime::access::scope::FieldLabelRole;
 use crate::runtime::env::{EnvView, Label};
-use craft_behavior::{ColumnWidth, PartKey, PartRef, ValueDrag};
+use halopdf_behavior::{ColumnWidth, PartKey, PartRef, ValueDrag};
 use std::sync::Arc;
 
 /// How a side label is shown.

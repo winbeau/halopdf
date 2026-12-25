@@ -9,9 +9,9 @@ use crate::contract::{
 use crate::primitives::glyph;
 use crate::runtime::env::EnvValue;
 use crate::style::{ComponentStyle, Flags, FocusLook, StyleColor, StyleCx, SurfaceLook};
-use craft_behavior::{Metrics, NavShape, Roving, Value};
-use craft_theme::Stateful;
 use egui::{CornerRadius, Rect, Vec2};
+use halopdf_behavior::{Metrics, NavShape, Roving, Value};
+use halopdf_theme::Stateful;
 use std::marker::PhantomData;
 use std::sync::{Arc, Mutex};
 
@@ -93,8 +93,8 @@ impl<T: Value + 'static> Component for RadioGroup<'_, T> {
         GroupStyle::default()
     }
 
-    fn sense(&self) -> craft_behavior::Sense {
-        craft_behavior::Sense::empty()
+    fn sense(&self) -> halopdf_behavior::Sense {
+        halopdf_behavior::Sense::empty()
     }
 
     fn bind(&mut self) -> Option<BindMut<'_, T>> {

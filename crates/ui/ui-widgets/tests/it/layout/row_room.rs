@@ -2,13 +2,13 @@
 //! takes that room only where the container is given the axis; on an axis the container sizes from its content,
 //! the child takes its measured size. A child of a wrapping row measures in a whole line.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::form::Field;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
 use egui::{Rect, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -43,7 +43,7 @@ fn a_row_too_wide_for_the_rest_of_a_wrapping_row_moves_to_the_next_line_whole() 
 }
 
 /// The rects of a wrapping row's buttons in a room `width` wide, in `direction`.
-fn wrapped_buttons(width: f32, direction: craft_i18n::Direction) -> Vec<Rect> {
+fn wrapped_buttons(width: f32, direction: halopdf_i18n::Direction) -> Vec<Rect> {
     const LABELS: [&str; 5] = ["Promote", "Delete", "Slice Options…", "Divide…", "Hide Auto Slices"];
     let mut fixture = Fixture::new(|ui| {
         Row::new().fill_width().wrap(true).show(ui, |ui, _| {
@@ -60,7 +60,7 @@ fn wrapped_buttons(width: f32, direction: craft_i18n::Direction) -> Vec<Rect> {
 /// rest, and under right-to-left every child lies at the reflection of its left-to-right place.
 #[trial]
 fn a_button_too_wide_for_the_rest_of_a_wrapping_row_wraps_whole_in_either_direction() {
-    use craft_i18n::Direction;
+    use halopdf_i18n::Direction;
     let wide = wrapped_buttons(ROOM.x, Direction::Ltr);
     let width = wide[4].right() - 1.0;
     let ltr = wrapped_buttons(width, Direction::Ltr);

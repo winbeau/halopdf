@@ -6,12 +6,12 @@
 //! data. The revision is complete because the compiler sees every write:
 //!
 //! - Every way to change the data goes through `&mut Tracked<T>`: [`DerefMut`] and [`Tracked::edit`] move the
-//!   revision, and craft-ui's `bind_tracked!` binds fields that move it when an edit changes them.
+//!   revision, and halopdf-ui's `bind_tracked!` binds fields that move it when an edit changes them.
 //! - `T` is [`PlainData`], so a shared reference can't change it: interior mutability, raw pointers, `dyn` objects
 //!   and closures have no implementation, and a `Tracked` holding one does not compile.
 //!
 //! ```
-//! use craft_tracked::Tracked;
+//! use halopdf_tracked::Tracked;
 //! let mut names = Tracked::new(vec!["a".to_owned()]);
 //! let before = names.revision();
 //! assert_eq!(names.len(), 1);
@@ -22,12 +22,12 @@
 //!
 //! # App types
 //!
-//! App types derive the marker with `#[derive(PlainData)]` (craft-ui-macros, re-exported by craft-ui and the
+//! App types derive the marker with `#[derive(PlainData)]` (halopdf-ui-macros, re-exported by halopdf-ui and the
 //! `craft` facade), which requires it of every field and names the field whose type has none:
 //!
 //! ```
-//! use craft_tracked::Tracked;
-//! use craft_ui_macros::PlainData;
+//! use halopdf_tracked::Tracked;
+//! use halopdf_ui_macros::PlainData;
 //!
 //! #[derive(PlainData)]
 //! enum Node {
@@ -43,8 +43,8 @@
 //! holds a parameter only in `PhantomData` (a typed id) needs nothing more:
 //!
 //! ```
-//! use craft_tracked::Tracked;
-//! use craft_ui_macros::PlainData;
+//! use halopdf_tracked::Tracked;
+//! use halopdf_ui_macros::PlainData;
 //! use std::marker::PhantomData;
 //!
 //! #[derive(PlainData)]
@@ -85,8 +85,8 @@
 //!   implementation there.
 //!
 //! ```
-//! use craft_tracked::Tracked;
-//! use craft_ui_macros::PlainData;
+//! use halopdf_tracked::Tracked;
+//! use halopdf_ui_macros::PlainData;
 //!
 //! # mod egui { pub struct Rect; }
 //! #[derive(PlainData)]
@@ -108,45 +108,45 @@
 //! # Rejected types
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::cell::Cell::new(1));
+//! let _ = halopdf_tracked::Tracked::new(std::cell::Cell::new(1));
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::cell::RefCell::new(1));
+//! let _ = halopdf_tracked::Tracked::new(std::cell::RefCell::new(1));
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::sync::Mutex::new(1));
+//! let _ = halopdf_tracked::Tracked::new(std::sync::Mutex::new(1));
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::sync::RwLock::new(1));
+//! let _ = halopdf_tracked::Tracked::new(std::sync::RwLock::new(1));
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::sync::atomic::AtomicU32::new(1));
+//! let _ = halopdf_tracked::Tracked::new(std::sync::atomic::AtomicU32::new(1));
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::sync::OnceLock::<u32>::new());
+//! let _ = halopdf_tracked::Tracked::new(std::sync::OnceLock::<u32>::new());
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::ptr::null::<u8>());
+//! let _ = halopdf_tracked::Tracked::new(std::ptr::null::<u8>());
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(Box::new(|| 1) as Box<dyn Fn() -> i32>);
+//! let _ = halopdf_tracked::Tracked::new(Box::new(|| 1) as Box<dyn Fn() -> i32>);
 //! ```
 //!
 //! ```compile_fail,E0277
-//! let _ = craft_tracked::Tracked::new(std::sync::Arc::new(std::sync::Mutex::new(1)));
+//! let _ = halopdf_tracked::Tracked::new(std::sync::Arc::new(std::sync::Mutex::new(1)));
 //! ```
 //!
 //! A derived type with a rejected field:
 //!
 //! ```compile_fail,E0277
-//! #[derive(craft_ui_macros::PlainData)]
+//! #[derive(halopdf_ui_macros::PlainData)]
 //! struct Counter {
 //!     hits: std::cell::Cell<u32>,
 //! }
@@ -155,7 +155,7 @@
 //! A generic derived type whose field is rejected for every parameter fails at the derive:
 //!
 //! ```compile_fail,E0277
-//! #[derive(craft_ui_macros::PlainData)]
+//! #[derive(halopdf_ui_macros::PlainData)]
 //! struct Counter<T> {
 //!     hits: std::cell::Cell<T>,
 //! }
@@ -164,23 +164,23 @@
 //! A generic derived type used with a rejected parameter:
 //!
 //! ```compile_fail,E0277
-//! #[derive(craft_ui_macros::PlainData)]
+//! #[derive(halopdf_ui_macros::PlainData)]
 //! struct Wrap<T>(T);
-//! let _ = craft_tracked::Tracked::new(Wrap(std::cell::Cell::new(1)));
+//! let _ = halopdf_tracked::Tracked::new(Wrap(std::cell::Cell::new(1)));
 //! ```
 //!
 //! An `assume` without a reason (the derive reports it with `compile_error!`, which has no error code):
 //!
 //! ```compile_fail
-//! #[derive(craft_ui_macros::PlainData)]
+//! #[derive(halopdf_ui_macros::PlainData)]
 //! struct Panel {
 //!     #[plain_data(assume = "")]
 //!     rect: std::cell::Cell<u32>,
 //! }
 //! ```
 
-// The derive reaches this crate as `::craft_tracked`, here too.
-extern crate self as craft_tracked;
+// The derive reaches this crate as `::halopdf_tracked`, here too.
+extern crate self as halopdf_tracked;
 
 use std::cell::Cell;
 use std::ops::{Deref, DerefMut};
@@ -305,7 +305,7 @@ impl<T: PlainData> Tracked<T> {
         f(&mut **self)
     }
 
-    /// Called by craft-ui's `bind_tracked!` only: the value without moving the revision, the write count and the
+    /// Called by halopdf-ui's `bind_tracked!` only: the value without moving the revision, the write count and the
     /// source id. The macro borrows each bound field from the value through a field path and gives the binding the
     /// count, which it moves on every write that changes the field, and the source, which names the field's reads. A direct call can write any part of the value without moving the
     /// revision, so readers keyed by it would miss the write; design-lint rejects direct calls in UI crates.

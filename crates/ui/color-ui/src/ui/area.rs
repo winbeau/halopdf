@@ -2,16 +2,16 @@
 
 use super::channels::{QUANTIZE_CELLS, channel_range, channel_step, quantized, settled, snapped, spoken};
 use crate::AreaMode;
-use craft_behavior::{Metrics, Mixed, Proposal, Sense};
-use craft_theme::ModelValues;
-use craft_ui::contract::{
+use egui::{Mesh, Rect, Vec2, pos2};
+use halopdf_behavior::{Metrics, Mixed, Proposal, Sense};
+use halopdf_theme::ModelValues;
+use halopdf_ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, DisabledLook, Edit as _, EditResponse, MeasureCx, PaintUi, Props as _, Role, Sizing, WordSetCx as _,
 };
-use craft_ui::primitives::ContentPainterCx;
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::value_drag::{PointMark, PointPicker};
-use egui::{Mesh, Rect, Vec2, pos2};
+use halopdf_ui::primitives::ContentPainterCx;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::value_drag::{PointMark, PointPicker};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -42,7 +42,7 @@ pub struct ColorAreaStyle {
 /// Its size comes from its [`shape`](ColorArea::shape), never from the room: the compact pickers' field at plot
 /// proportions, or the Color Picker dialog's square. With `Props::sizing(Sizing::Fill)` it takes the room on both axes
 /// instead, however small (the Color panel's field, as tall as its dock group leaves it).
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 pub struct ColorArea<'a> {
     #[common]
     common: Common,
@@ -215,7 +215,7 @@ fn paint_field(painter: &ContentPainterCx, plot: Rect, mode: AreaMode, base: &Mo
 
 /// The colours as a mesh of `steps` by `steps` vertices over `plot`, blending between them; `at` gives the colour at a
 /// fraction across and down.
-pub fn smooth_mesh(mesh: &mut Mesh, plot: Rect, steps: usize, at: &dyn Fn(f32, f32) -> craft_theme::Srgba) {
+pub fn smooth_mesh(mesh: &mut Mesh, plot: Rect, steps: usize, at: &dyn Fn(f32, f32) -> halopdf_theme::Srgba) {
     let last = (steps - 1) as f32;
     for row in 0..steps {
         for col in 0..steps {
@@ -234,7 +234,7 @@ pub fn smooth_mesh(mesh: &mut Mesh, plot: Rect, steps: usize, at: &dyn Fn(f32, f
 }
 
 /// The colours as `QUANTIZE_CELLS` by `QUANTIZE_CELLS` flat cells, each the snapped colour at its centre.
-fn flat_cells(mesh: &mut Mesh, plot: Rect, at: &dyn Fn(f32, f32) -> craft_theme::Srgba, levels: usize) {
+fn flat_cells(mesh: &mut Mesh, plot: Rect, at: &dyn Fn(f32, f32) -> halopdf_theme::Srgba, levels: usize) {
     let n = QUANTIZE_CELLS;
     let (w, h) = (plot.width() / n as f32, plot.height() / n as f32);
     for row in 0..n {

@@ -2,21 +2,21 @@
 //! group level, under which an inline button drops its label and keeps it as its name and tooltip, the room a button
 //! keeps for its widest text, and a picture in the leading icon's place.
 
-use craft_behavior::{IconId, PartKey};
-use craft_theme::ControlSize;
-use craft_theme::Variant;
-use craft_ui::buttons::{Arrangement, Button, ControlPlace, GroupLevel, SplitButton, SplitMenu, ToggleButton};
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, CommandSet, Entry, Hover, Props as _, Role, Show as _, ShowContainer as _};
-use craft_ui::display::Picture;
-use craft_ui::list::ThumbAspect;
-use craft_ui::pickers::ComboBox;
-use craft_ui::runtime::commands::CommandState;
-use craft_ui::runtime::env::with_env;
-use craft_ui::testing::pictures::sample_picture;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Event, Id, Pos2, Rect, Response, Ui};
+use halopdf_behavior::{IconId, PartKey};
+use halopdf_theme::ControlSize;
+use halopdf_theme::Variant;
+use halopdf_ui::buttons::{Arrangement, Button, ControlPlace, GroupLevel, SplitButton, SplitMenu, ToggleButton};
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{Bind, CommandSet, Entry, Hover, Props as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::display::Picture;
+use halopdf_ui::list::ThumbAspect;
+use halopdf_ui::pickers::ComboBox;
+use halopdf_ui::runtime::commands::CommandState;
+use halopdf_ui::runtime::env::with_env;
+use halopdf_ui::testing::pictures::sample_picture;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -112,7 +112,7 @@ fn a_ribbons_stacked_buttons_share_one_height_and_one_first_line() {
     let ids = Rc::new(RefCell::new(Vec::<Id>::new()));
     let seen = Rc::clone(&ids);
     let mut fixture = Fixture::new(move |ui| {
-        let look = craft_ui::buttons::RibbonLook::new(26, 16).card(2);
+        let look = halopdf_ui::buttons::RibbonLook::new(26, 16).card(2);
         in_ribbon_with(ui, look, |ui| {
             let one = Button::new("Pictures").icon(IconId::new("copy")).arrangement(Arrangement::Stacked).show(ui).response.id;
             let two = Button::new("Page\nNumber").icon(IconId::new("copy")).arrangement(Arrangement::Stacked).show(ui).response.id;
@@ -380,7 +380,7 @@ fn a_click_on_a_buttons_picture_activates_the_button_which_stays_one_access_node
 
 /// The surface of the first style of `type_name` resolved when `show` runs alone, and the width of the control
 /// named `name`.
-fn seen(type_name: &str, name: &str, show: impl Fn(&mut Ui) + 'static) -> (Option<craft_ui::style::SurfaceLook>, f32) {
+fn seen(type_name: &str, name: &str, show: impl Fn(&mut Ui) + 'static) -> (Option<halopdf_ui::style::SurfaceLook>, f32) {
     let mut fixture = Fixture::new(move |ui| show(ui));
     fixture.settle();
     let style = fixture.styles_of(type_name).into_iter().next().expect("the control resolved its style");
@@ -389,10 +389,10 @@ fn seen(type_name: &str, name: &str, show: impl Fn(&mut Ui) + 'static) -> (Optio
 
 /// Shows `show` where a ribbon group shows its content.
 fn in_ribbon(ui: &mut Ui, show: impl FnOnce(&mut Ui)) {
-    in_ribbon_with(ui, craft_ui::buttons::RibbonLook::default(), show);
+    in_ribbon_with(ui, halopdf_ui::buttons::RibbonLook::default(), show);
 }
 
-fn in_ribbon_with(ui: &mut Ui, look: craft_ui::buttons::RibbonLook, show: impl FnOnce(&mut Ui)) {
+fn in_ribbon_with(ui: &mut Ui, look: halopdf_ui::buttons::RibbonLook, show: impl FnOnce(&mut Ui)) {
     with_env(
         ui,
         |overrides| {
@@ -427,7 +427,7 @@ fn a_ribbons_buttons_are_flat_at_rest_unless_they_ask_for_a_variant() {
     });
     assert!(ghost.is_some(), "a button has a surface");
     // Off, that is: a ribbon's has a look for the tool in hand besides.
-    let off = |look: &Option<craft_ui::style::SurfaceLook>| {
+    let off = |look: &Option<halopdf_ui::style::SurfaceLook>| {
         look.as_ref().map(|look| (look.kind, look.fill.off, look.border.as_ref().map(|border| border.off), look.radius))
     };
     assert_eq!(off(&ribbon), off(&ghost), "a ribbon button draws the ghost surface");
@@ -609,7 +609,7 @@ fn a_split_bodys_request_close_closes_the_menu_layer_and_it_opens_again_with_its
     let mut fixture = Fixture::new(move |ui| {
         let count = Rc::clone(&count);
         let _ = SplitButton::<u8>::body("Shading", move |ui, cx| {
-            if craft_ui::contract::clicked(&Button::new("Red").show(ui).response) {
+            if halopdf_ui::contract::clicked(&Button::new("Red").show(ui).response) {
                 count.set(count.get() + 1);
                 cx.request_close();
             }
@@ -636,7 +636,7 @@ fn a_split_bodys_request_close_closes_the_menu_layer_and_it_opens_again_with_its
 
 /// An app icon with an accent part, named for this test.
 const ACCENT_ICON_NAME: &str = "zz_item4_accent_icon";
-static ACCENT_ICONS: craft_ui::primitives::AppIcons = craft_ui::primitives::AppIcons::new(
+static ACCENT_ICONS: halopdf_ui::primitives::AppIcons = halopdf_ui::primitives::AppIcons::new(
     "buttons-test-accent",
     None,
     &[(
@@ -646,22 +646,22 @@ static ACCENT_ICONS: craft_ui::primitives::AppIcons = craft_ui::primitives::AppI
 );
 
 /// The tints of the textured quads a button with the accent icon paints, in paint order, inside a stack of `surface`.
-fn accent_icon_tints(surface: craft_ui::style::SurfaceKind) -> Vec<egui::Color32> {
+fn accent_icon_tints(surface: halopdf_ui::style::SurfaceKind) -> Vec<egui::Color32> {
     accent_icon_tints_in(None, surface)
 }
 
 /// As `accent_icon_tints`, with the stack of `surface` nested inside a stack of `outer`.
-fn accent_icon_tints_in(outer: Option<craft_ui::style::SurfaceKind>, surface: craft_ui::style::SurfaceKind) -> Vec<egui::Color32> {
-    craft_ui::primitives::register_app_icons(&ACCENT_ICONS);
+fn accent_icon_tints_in(outer: Option<halopdf_ui::style::SurfaceKind>, surface: halopdf_ui::style::SurfaceKind) -> Vec<egui::Color32> {
+    halopdf_ui::primitives::register_app_icons(&ACCENT_ICONS);
     let mut fixture = Fixture::new(move |ui| {
         let inner = |ui: &mut egui::Ui| {
-            let _ = craft_ui::layout_components::Stack::new().surface(surface).show(ui, |ui, _| {
+            let _ = halopdf_ui::layout_components::Stack::new().surface(surface).show(ui, |ui, _| {
                 let _ = Button::new("Pen").icon(IconId::new(ACCENT_ICON_NAME)).variant(Variant::GHOST).show(ui);
             });
         };
         match outer {
             Some(outer) => {
-                let _ = craft_ui::layout_components::Stack::new().surface(outer).show(ui, |ui, _| inner(ui));
+                let _ = halopdf_ui::layout_components::Stack::new().surface(outer).show(ui, |ui, _| inner(ui));
             }
             None => inner(ui),
         }
@@ -682,8 +682,8 @@ fn accent_icon_tints_in(outer: Option<craft_ui::style::SurfaceKind>, surface: cr
 /// the accent colour would vanish on the brand fill. On a panel the accent parts keep their own colour.
 #[trial]
 fn an_icons_accent_parts_on_a_brand_surface_paint_in_the_icons_ink() {
-    let brand = accent_icon_tints(craft_ui::style::SurfaceKind::Brand);
-    let panel = accent_icon_tints(craft_ui::style::SurfaceKind::Panel);
+    let brand = accent_icon_tints(halopdf_ui::style::SurfaceKind::Brand);
+    let panel = accent_icon_tints(halopdf_ui::style::SurfaceKind::Panel);
     assert!(brand.len() >= 2 && panel.len() >= 2, "the icon paints an ink and an accent layer: {brand:?} {panel:?}");
     let (ink, accent) = (brand.len() - 2, brand.len() - 1);
     assert_eq!(brand[ink], brand[accent], "on the brand fill the accent parts read in the icon's ink: {brand:?}");
@@ -695,7 +695,7 @@ fn an_icons_accent_parts_on_a_brand_surface_paint_in_the_icons_ink() {
 /// strong-fill ink of the rail around it.
 #[trial]
 fn an_icons_accent_parts_on_a_panel_inside_a_brand_surface_keep_the_accent_colour() {
-    let tints = accent_icon_tints_in(Some(craft_ui::style::SurfaceKind::Brand), craft_ui::style::SurfaceKind::Panel);
+    let tints = accent_icon_tints_in(Some(halopdf_ui::style::SurfaceKind::Brand), halopdf_ui::style::SurfaceKind::Panel);
     assert!(tints.len() >= 2, "the icon paints an ink and an accent layer: {tints:?}");
     let (ink, accent) = (tints.len() - 2, tints.len() - 1);
     assert_ne!(tints[ink], tints[accent], "on a panel inside a brand stack the accent parts keep the accent colour: {tints:?}");

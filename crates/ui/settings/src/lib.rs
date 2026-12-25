@@ -10,7 +10,7 @@
 //! merge values into it, so comments and keys the application does not know stay in place.
 //!
 //! ```no_run
-//! use craft_settings::{Location, Settings, SettingsStore};
+//! use halopdf_settings::{Location, Settings, SettingsStore};
 //! use serde::{Deserialize, Serialize};
 //!
 //! #[derive(Serialize, Deserialize, Default, Clone, PartialEq)]
@@ -114,7 +114,7 @@ pub trait Settings: Serialize + DeserializeOwned + Default + Clone + PartialEq {
 }
 
 #[cfg(test)]
-extern crate self as craft_settings;
+extern crate self as halopdf_settings;
 
 #[cfg(test)]
 #[path = "../tests/main.rs"]

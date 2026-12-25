@@ -1,10 +1,10 @@
 //! A horizontally scrolling row under right-to-left: its content-sized children keep their own extents.
 
-use craft_i18n::Direction;
-use craft_ui::contract::{Scroll, Show as _, ShowContainer as _};
-use craft_ui::display::Text;
-use craft_ui::layout_components::Row;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_i18n::Direction;
+use halopdf_ui::contract::{Scroll, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// Two content-sized rows in a horizontally scrolling row do not overlap under right-to-left and follow the
 /// left-to-right order mirrored. Guards against the first row taking no width in the unbounded axis, which put the

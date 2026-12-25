@@ -5,9 +5,9 @@
 //! through the session's [quad](PreviewMap::quad) under the guides and the box. The preview never changes the document.
 //!
 //! ```no_run
-//! use craft_imaging::ui::transform_preview::{PreviewMap, PreviewPixels, PreviewTextures, TransformPreview};
-//! use craft_ui::contract::Show as _;
-//! use craft_ui::primitives::Serials;
+//! use halopdf_imaging::ui::transform_preview::{PreviewMap, PreviewPixels, PreviewTextures, TransformPreview};
+//! use halopdf_ui::contract::Show as _;
+//! use halopdf_ui::primitives::Serials;
 //! # fn demo(ui: &mut egui::Ui, canvas_rect: egui::Rect, image: egui::ColorImage, quad: [kurbo::Point; 4]) {
 //! // Once per session, with the `Serials` the owner of the previews holds:
 //! let mut serials = Serials::default();
@@ -22,15 +22,15 @@ mod maps;
 pub(crate) mod stories;
 mod textures;
 
-use craft_behavior::kurbo::Point;
-use craft_behavior::{CanvasView, Input, Metrics};
-use craft_ui::canvas::canvas_space;
-use craft_ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
-use craft_ui::primitives::{ContentPainterCx, PaintSlot};
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, StyleCx};
 use egui::epaint::Vertex;
 use egui::{Color32, Mesh, Response, Shape, TextureId};
+use halopdf_behavior::kurbo::Point;
+use halopdf_behavior::{CanvasView, Input, Metrics};
+use halopdf_ui::canvas::canvas_space;
+use halopdf_ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
+use halopdf_ui::primitives::{ContentPainterCx, PaintSlot};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
 
 use maps::clip_to_canvas;
 pub use maps::{PreviewMap, PreviewMesh};
@@ -77,7 +77,7 @@ pub struct PreviewStyle {
 ///   are left out.
 /// - [`opacity`](Self::opacity) tints every vertex white with that alpha (layer opacity × fill).
 /// - No pointer, key or accessibility node: image content.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(canvas_control, content_painter)]
 pub struct TransformPreview<'a> {
     #[common]

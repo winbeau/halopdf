@@ -6,9 +6,9 @@ use crate::contract::{Show as _, ShowContainer as _};
 use crate::form::Field;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
 use crate::text::TextField;
-use craft_behavior::PlainText;
-use craft_theme::Rgba;
 use egui::Ui;
+use halopdf_behavior::PlainText;
+use halopdf_theme::Rgba;
 
 const BLUE: Rgba = Rgba([0x33, 0x66, 0x99, 0xff]);
 

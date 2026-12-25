@@ -2,18 +2,18 @@
 //! and Summarize… as scoped commands in a bar that overflows into a menu. New Set… and Rename…
 //! open an inline form under the row.
 
-use craft_keymap::profiles::{Profiles, set_name};
-use craft_ui::bars::{BarItem, BarItems, ItemDisplay};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, BodyCx, CommandSet, Entry, Props as _, Show as _, ShowContainer as _, Trigger, clicked};
-use craft_ui::display::Text;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::menu::Menu;
-use craft_ui::pickers::Select;
-use craft_ui::runtime::commands::{CommandState, Commands as _};
-use craft_ui::runtime::focus::{self, FocusTarget};
-use craft_ui::text::TextField;
 use egui::Ui;
+use halopdf_keymap::profiles::{Profiles, set_name};
+use halopdf_ui::bars::{BarItem, BarItems, ItemDisplay};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, BodyCx, CommandSet, Entry, Props as _, Show as _, ShowContainer as _, Trigger, clicked};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::menu::Menu;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::commands::{CommandState, Commands as _};
+use halopdf_ui::runtime::focus::{self, FocusTarget};
+use halopdf_ui::text::TextField;
 
 use super::state::{DialogState, Env, SetForm, SetFormKind};
 
@@ -37,7 +37,7 @@ pub(crate) enum SetCommand {
     /// Puts the active set's stored shortcuts back.
     #[command(label = "Revert Set", modal = "in_dialogs")]
     Revert,
-    /// Exports the active set as craft-keymap JSON.
+    /// Exports the active set as halopdf-keymap JSON.
     #[command(label = "Export", modal = "in_dialogs")]
     Export,
     /// Asks the app for a set file.
@@ -141,7 +141,7 @@ fn items(env: &Env<'_>, formats: bool) -> Vec<BarItem> {
     items
 }
 
-/// The Export menu of an app that writes other formats: craft-keymap JSON first, then the app's. The pick is 0 for
+/// The Export menu of an app that writes other formats: halopdf-keymap JSON first, then the app's. The pick is 0 for
 /// the JSON and the format's position plus one for the others.
 fn export_menu(ui: &mut Ui, env: &Env<'_>) -> Option<usize> {
     let words = env.text.words();

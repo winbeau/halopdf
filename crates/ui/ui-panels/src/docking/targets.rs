@@ -8,9 +8,9 @@ use super::{DragUnit, PanelKey, PanelSpec, scale_widths, width_bounds};
 use crate::contract::DropMark;
 use crate::runtime::frame::{self, PassStep, PerViewport, Stamped, Stored};
 use crate::style::{RuleKind, RuleWidth, StyleCx};
-use craft_behavior::DockSide;
-use craft_behavior::dock::{Action, Column, DockEdge, Layout, Node, ZoneSize, node_at, zones};
 use egui::{Context, Id, Pos2, Rect, Vec2};
+use halopdf_behavior::DockSide;
+use halopdf_behavior::dock::{Action, Column, DockEdge, Layout, Node, ZoneSize, node_at, zones};
 use std::fmt::Debug;
 
 /// The sizes of a dock's drop bands and zones and of the windows it floats, resolved from the theme's tokens.
@@ -210,7 +210,7 @@ impl DockSizes {
     /// their [`shown_bounds`](Self::shown_bounds) ([`scale_widths`]): [`Action::ResizeColumn`] for an expanded column,
     /// [`Action::ResizeIconic`] for an iconic one, which keeps its expanded width. A stepped column keeps its width,
     /// which only its steps set. Apply them together
-    /// ([`Workspace::apply_all`](craft_behavior::dock::Workspace::apply_all)). Empty when the side has no dock or the
+    /// ([`Workspace::apply_all`](halopdf_behavior::dock::Workspace::apply_all)). Empty when the side has no dock or the
     /// columns already add up to the width; a column without panels keeps its width.
     pub fn resize_side<P: Clone + Eq + std::hash::Hash>(
         &self,
@@ -394,7 +394,7 @@ pub enum ZoneRule {
 }
 
 impl ZoneRule {
-    /// The zones of `body`, the part of a group below its tab strip, by [`craft_behavior::dock::zones`]: `Start` is
+    /// The zones of `body`, the part of a group below its tab strip, by [`halopdf_behavior::dock::zones`]: `Start` is
     /// on the right when `rtl`.
     pub fn zones(self, body: Rect, sizes: &DockSizes, rtl: bool) -> [(DockSide, Rect); 5] {
         let size = match self {

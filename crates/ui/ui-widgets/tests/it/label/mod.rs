@@ -15,13 +15,13 @@ pub(crate) mod short;
 pub(crate) mod tooltip;
 
 use self::kit::{Dial, Field, Seen, Wide};
-use craft_host::target::ShellInfo;
-use craft_ui::contract::{Props as _, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::runtime::InstallSpec;
-use craft_ui::testing::pointer::{moved, press};
-use craft_ui::testing::windows::FakeSystem;
-use craft_ui::testing::{Frames, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_host::target::ShellInfo;
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::testing::pointer::{moved, press};
+use halopdf_ui::testing::windows::FakeSystem;
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -45,7 +45,7 @@ const SAME: f64 = 0.01;
 fn a_wrapped_scrub_keeps_its_value_continuous() {
     let system = Arc::new(FakeSystem::new());
     let mut frames = Frames::uninstalled();
-    let installed = craft_ui::install(&frames.ctx, InstallSpec::new(ShellInfo::default(), system.clone()));
+    let installed = halopdf_ui::install(&frames.ctx, InstallSpec::new(ShellInfo::default(), system.clone()));
     assert!(installed.is_ok(), "the context takes the runtime once");
     let side = SideLabel::new().scrub(true);
     let seen = RefCell::new(Seen::default());

@@ -1,6 +1,6 @@
 //! Built-in words of the tabs family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of a tab. `{tab}` stands for the tab's label.
     pub struct TabWords {
         /// The name of a tab's close button.
@@ -10,7 +10,7 @@ craft_ui::words! {
     }
 }
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of a tab strip.
     pub struct StripWords {
         /// The name of the button that opens the menu of tabs.

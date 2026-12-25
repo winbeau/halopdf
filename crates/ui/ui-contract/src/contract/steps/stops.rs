@@ -4,8 +4,8 @@ use super::parts::PartsStep;
 use crate::contract::Resolved;
 use crate::runtime::focus::{self, Group, Stop};
 use crate::runtime::memory::sub;
-use craft_behavior::{Arrows, DocKey, KeyRole, PartRef};
 use egui::{Context, Id};
+use halopdf_behavior::{Arrows, DocKey, KeyRole, PartRef};
 
 /// The focus stops, registered after `update`: the root's interest when the component or any part is focusable, its
 /// `(id, part)` stops, and its roving groups.

@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use craft_fonts_build::EmbeddedFace;
-use craft_ui::fonts::{FaceList, FontRef, I18nScripts, RegularWeight, Stack, SystemFonts, UiFonts, set_weight};
-use craft_ui::testing::trial;
 use egui::{FallbackRequest, FontData, FontFamily, FontInsert, FontPriority, FontProvider, InsertFontFamily};
+use halopdf_fonts_build::EmbeddedFace;
+use halopdf_ui::fonts::{FaceList, FontRef, I18nScripts, RegularWeight, Stack, SystemFonts, UiFonts, set_weight};
+use halopdf_ui::testing::trial;
 
 const ARABIC: &[u8] = include_bytes!("../../fonts/NotoSansArabic-test.ttf");
 const CJK: &[u8] = include_bytes!("../../fonts/NotoSansCJKsc-test.otf");
@@ -46,7 +46,7 @@ fn head(stack: &Stack, family: &FontRef, n: usize) -> Vec<String> {
 }
 
 fn egui_face(name: &str) -> FontData {
-    (**craft_ui::fonts::deflated_default_definitions().font_data.get(name).expect("an egui default face")).clone()
+    (**halopdf_ui::fonts::deflated_default_definitions().font_data.get(name).expect("an egui default face")).clone()
 }
 
 #[trial]
@@ -114,12 +114,12 @@ fn a_craft_face_with_the_mono_role_leads_the_monospace_family() {
         scripts: &["Latn"],
         bytes: &[],
         index: 0,
-        role: Some(craft_fonts_build::MONO_ROLE),
+        role: Some(halopdf_fonts_build::MONO_ROLE),
     };
     let build = |faces: &[EmbeddedFace]| {
         UiFonts::new(&I18nScripts).craft_faces(faces).languages(&["en"]).ui_language("en").system_fonts(SystemFonts::Off).stack()
     };
-    let defaults = craft_ui::fonts::deflated_default_definitions();
+    let defaults = halopdf_ui::fonts::deflated_default_definitions();
     let default_head = defaults.families.get(&FontFamily::Monospace).and_then(|chain| chain.first()).cloned();
     assert!(default_head.is_some(), "egui has a default monospace face");
 
@@ -148,7 +148,7 @@ fn a_craft_face_with_the_signature_role_leads_only_the_signature_family() {
         scripts: &["Latn"],
         bytes: &[],
         index: 0,
-        role: Some(craft_fonts_build::SIGNATURE_ROLE),
+        role: Some(halopdf_fonts_build::SIGNATURE_ROLE),
     };
     const MONO: EmbeddedFace = EmbeddedFace {
         family: "JetBrains Mono",
@@ -156,7 +156,7 @@ fn a_craft_face_with_the_signature_role_leads_only_the_signature_family() {
         scripts: &["Latn"],
         bytes: &[],
         index: 0,
-        role: Some(craft_fonts_build::MONO_ROLE),
+        role: Some(halopdf_fonts_build::MONO_ROLE),
     };
     let build = |faces: &[EmbeddedFace]| {
         UiFonts::new(&I18nScripts).craft_faces(faces).languages(&["en", "vi"]).ui_language("vi").system_fonts(SystemFonts::Off).stack()

@@ -1,6 +1,6 @@
 //! Built-in words of the shell family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the shell family: the names of the window's regions (`appShell`), the opening card
     /// (`openingCard`), the caption buttons (`captionButton`) and the title bar (`titleBar`).
     pub struct ShellWords {

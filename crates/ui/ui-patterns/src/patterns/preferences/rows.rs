@@ -11,9 +11,9 @@ use crate::pickers::Select;
 use crate::runtime::env::{Label, UnitKind, Units};
 use crate::runtime::requests::ColorRequest;
 use crate::text::{HexField, NumberField, TextField};
-use craft_behavior::NumberCodec;
-use craft_theme::{Rgba, Srgba};
 use egui::Ui;
+use halopdf_behavior::NumberCodec;
+use halopdf_theme::{Rgba, Srgba};
 use std::ops::RangeInclusive;
 
 /// A row's strings and value, copied from the host's borrowed model so that the host can be borrowed again to draw

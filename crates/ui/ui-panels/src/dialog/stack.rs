@@ -17,8 +17,8 @@ pub fn dialog_id(key: impl std::hash::Hash + std::fmt::Debug) -> DialogId {
 /// parent closes the dialogs it opened.
 ///
 /// ```
-/// # extern crate craft_ui_panels as craft_ui;
-/// # use craft_ui::dialog::{DialogStack, dialog_id};
+/// # extern crate halopdf_ui_panels as halopdf_ui;
+/// # use halopdf_ui::dialog::{DialogStack, dialog_id};
 /// let (style, contour) = (dialog_id("layer-style"), dialog_id("contour"));
 /// let mut stack = DialogStack::default();
 /// stack.push(style, None);

@@ -1,15 +1,15 @@
 //! A dock drop's mark is the region the dragged panel takes once dropped: the rect the area then gives its group.
 
 use super::Numbered;
-use craft_behavior::Axis;
-use craft_behavior::dock::{Layout, Node, SplitSize, Workspace};
-use craft_ui::contract::{Bind, BodyCx, Role, Tracked};
-use craft_ui::docking::{DockConfig, DockPanels, DragUnit, FloatSpace, GroupAt, float_drop};
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::runtime::drag::{self, DropMark};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Layout, Node, SplitSize, Workspace};
+use halopdf_ui::contract::{Bind, BodyCx, Role, Tracked};
+use halopdf_ui::docking::{DockConfig, DockPanels, DragUnit, FloatSpace, GroupAt, float_drop};
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::runtime::drag::{self, DropMark};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -73,7 +73,7 @@ fn tab(bed: &Bed, panel: usize) -> Rect {
     bed.fixture
         .by_role(Role::TAB)
         .into_iter()
-        .find(|tab| craft_ui::testing::access::name(tree, tab.node) == Some(name.as_str()))
+        .find(|tab| halopdf_ui::testing::access::name(tree, tab.node) == Some(name.as_str()))
         .map(|tab| tab.rect)
         .unwrap_or_else(|| panic!("the tab of panel {panel} shows"))
 }

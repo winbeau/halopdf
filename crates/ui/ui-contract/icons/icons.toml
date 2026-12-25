@@ -1,6 +1,6 @@
 # The suite's icons by meaning, and each candidate set's file for them (without `.svg`).
 #
-# `build.rs` turns this into `craft_ui::icons::Icon` and `IconSet`. The `base` set (Phosphor) has a
+# `build.rs` turns this into `halopdf_ui::icons::Icon` and `IconSet`. The `base` set (Phosphor) has a
 # file for every name; a name without one fails the build. Every other set is a pack: it lists the
 # names it has and may omit the rest, and `Icon::svg` returns the base set's file for an omitted
 # name. A file a set folder holds but no icon lists fails the build. Sources and licences:

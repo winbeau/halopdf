@@ -5,9 +5,9 @@
 use crate::contract::{Access, Animate as _, Common, Component, Cx, MeasureCx, PaintUi, Role, Styled as _};
 use crate::primitives::{PaintShape, StrokeWidth};
 use crate::style::{ComponentStyle, Flags, IconLook, StyleCx};
-use craft_behavior::{Metrics, Sense};
-use craft_theme::Stateful;
 use egui::{Pos2, Response, Vec2, vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_theme::Stateful;
 use std::f32::consts::{PI, TAU};
 
 #[cfg(feature = "suite")]
@@ -81,7 +81,7 @@ impl Component for Spinner {
     const ROLE: Role = Role::PROGRESS_INDICATOR;
     const PARTS: bool = false;
     const ALT_ROLES: &'static [Role] = &[Role::None];
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     const OVERLAYS: bool = false;
     type Style = SpinnerStyle;

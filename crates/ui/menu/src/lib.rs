@@ -5,11 +5,11 @@
 //! The app supplies its menus as a tree ([`MenuBar`]), built directly or from the flat rows of
 //! its in-window bar ([`from_items`]), gives each top-level menu its role ([`MenuRole`]), and
 //! tags the items the layouts put in fixed places ([`MenuBar::tag_item`], [`MenuBar::tag_submenu`]).
-//! Each item runs a [`craft_keymap::CommandRef`], its shortcut is a [`craft_keymap::Chord`], and
+//! Each item runs a [`halopdf_keymap::CommandRef`], its shortcut is a [`halopdf_keymap::Chord`], and
 //! its [`ItemKind`] makes it plain, a check item or a radio item. [`layout`]
 //! arranges them the way the platform's apps do, and [`NativeMenu`] hands the result to a platform
 //! [`Backend`] and brings its events back. This part is pure and platform-free, so it is tested
-//! everywhere and builds for the web; only the backend touches AppKit, in `craft_window::native_menu`.
+//! everywhere and builds for the web; only the backend touches AppKit, in `halopdf_window::native_menu`.
 //! `mac::install` builds the menu bar through it and returns the [`NativeMenu`] (`None` off macOS).
 //!
 //! **Layouts.** [`layout`] takes a [`Target`] ([`Target::current`] for this build) and calls
@@ -65,7 +65,7 @@
 //! to run like an in-window menu click; so is a key equivalent the layout assigned (⌘Q on the
 //! app's Quit item, ⌘, on Settings), which the app's key handling doesn't know, and, while a text
 //! field has the keys ([`Gate::text_editing`]), every key equivalent but the field's own
-//! (⌘C, ⌘X, ⌘V and [`craft_keymap::text_editing_chords`]): an app's key handling skips shortcuts
+//! (⌘C, ⌘X, ⌘V and [`halopdf_keymap::text_editing_chords`]): an app's key handling skips shortcuts
 //! while text has the keys, and a Mac app's menu commands (⌘S, ⌘N) run while typing. Only
 //! shortcuts with ⌘ or ⌃ become key equivalents; tool keys (`B`, `⇧B`, `F5`) stay with the app.
 //!
@@ -75,7 +75,7 @@
 //! the gate closed. While a shortcut is
 //! recorded, key equivalents reach egui as plain key presses.
 //!
-//! craft-menu owns the process's one menu event handler: `mac::install` (a full menu bar) and
+//! halopdf-menu owns the process's one menu event handler: `mac::install` (a full menu bar) and
 //! `mac::install_app_menu` (a minimal app menu, for apps without a [`MenuBar`]) both use it.
 //! [`NativeMenu::on_command`] sees each allowed click as it arrives, also while egui is idle.
 //!
@@ -102,8 +102,8 @@ pub mod ribbon;
 pub mod shortcuts;
 
 pub use bar::MenuBarUi;
-pub use craft_keymap::{Chord, CommandRef};
 pub use driver::{Backend, ClipboardKeys, Dispatch, Event, Gate, NativeMenu};
+pub use halopdf_keymap::{Chord, CommandRef};
 pub use keymap::{ItemState, apply_state};
 pub use layout::{Layout, LayoutOptions, Target, layout, mac_layout};
 pub use model::{
@@ -117,5 +117,5 @@ pub use theme::ThemeChoice;
 pub mod testing {
 
     #[cfg(feature = "suite")]
-    craft_ui::registry!();
+    halopdf_ui::registry!();
 }

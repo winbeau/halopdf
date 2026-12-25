@@ -13,10 +13,10 @@ use crate::runtime::env::Label;
 use crate::style::{
     ComponentStyle, DataColor, RuleLook, RuleWidth, StyleColor, StyleCx, SurfaceEdge, SurfaceKind, SurfaceStyle, SurroundLook, TypeRole,
 };
-use craft_behavior::kurbo::{Point, Rect as DocRect};
-use craft_behavior::{CanvasView, HitLevel, HitPriority, HitShape, Metrics, PartKey, Sense};
-use craft_theme::Rgba;
 use egui::{Color32, CornerRadius, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
+use halopdf_behavior::{CanvasView, HitLevel, HitPriority, HitShape, Metrics, PartKey, Sense};
+use halopdf_theme::Rgba;
 
 /// A page name: `NAME.at(i)` for page `i`, in the order of the frames given.
 const NAME: PartKey = PartKey::new("name");

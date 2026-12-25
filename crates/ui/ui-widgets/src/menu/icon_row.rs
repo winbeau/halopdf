@@ -10,8 +10,8 @@ use crate::runtime::env::Label;
 use crate::runtime::focus::FocusTarget;
 use crate::runtime::frame;
 use crate::style::{ComponentStyle, FocusLook, IconLook, StyleCx, SurfaceLook};
-use craft_behavior::{Arrows, Flow, Insets, Metrics, NavShape, PartKey, PartRef, Roving, Sense};
 use egui::{Context, Id, Rect, Response, Vec2};
+use halopdf_behavior::{Arrows, Flow, Insets, Metrics, NavShape, PartKey, PartRef, Roving, Sense};
 
 /// The part of each icon cell, indexed by the icon's place in the row.
 const ICON: PartKey = PartKey::new("icon");
@@ -127,8 +127,8 @@ impl Component for MenuIconRow<'_> {
         Vec2::new(cx.room.map_or(width, |room| width.min(room)), cx.style.cell)
     }
 
-    fn fills(&self) -> Option<craft_behavior::Axis> {
-        Some(craft_behavior::Axis::X)
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
+        Some(halopdf_behavior::Axis::X)
     }
 
     fn sense(&self) -> Sense {

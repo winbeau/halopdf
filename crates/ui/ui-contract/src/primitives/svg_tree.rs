@@ -1,15 +1,15 @@
-//! The one SVG parser, craft-svg's bounded entry point. Icon files come from the build and from icon themes on the
+//! The one SVG parser, halopdf-svg's bounded entry point. Icon files come from the build and from icon themes on the
 //! user's disk, so parsing is bounded: no gzip, no DTD (entity expansion), a node limit, a nesting limit, and no
 //! `<image>` loaded, which keeps a document from making the renderer read another file or nest an SVG.
 
-use craft_svg::tree::{self, Limits, usvg};
+use halopdf_svg::tree::{self, Limits, usvg};
 
 /// Elements and text nodes an icon SVG may have; a glyph has a handful.
 const MAX_NODES: u32 = 10_000;
 /// The first bytes of a gzip stream.
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 
-/// What an icon may use. Icons parse on the UI thread, whose stack may be 1 MB (Windows' main thread): craft-svg
+/// What an icon may use. Icons parse on the UI thread, whose stack may be 1 MB (Windows' main thread): halopdf-svg
 /// gives about 34 levels for that, so nesting stops at 32.
 fn icon_limits() -> Limits {
     Limits {

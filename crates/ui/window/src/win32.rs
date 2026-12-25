@@ -2,7 +2,7 @@
 //! reports the maximize button's pointer events, finding an app window among the thread's windows, and layered-window
 //! opacity.
 //!
-//! No `unsafe` here: craft-win32 holds the subclassing and handle calls, and winsafe wraps the rest.
+//! No `unsafe` here: halopdf-win32 holds the subclassing and handle calls, and winsafe wraps the rest.
 
 use crate::Button;
 use crate::native::{CaptionEvent, Hits, hit_code};
@@ -33,7 +33,7 @@ impl Hwnd {
     }
 
     fn handle(self) -> w::HWND {
-        craft_win32::handle(self.0)
+        halopdf_win32::handle(self.0)
     }
 }
 
@@ -116,7 +116,7 @@ pub(crate) fn route(hwnd: Hwnd, hits: Arc<dyn Hits>) -> bool {
     if routed(|routed| routed.contains_key(&hwnd.0)) {
         return true;
     }
-    if !craft_win32::subclass(hwnd.0, handler) {
+    if !halopdf_win32::subclass(hwnd.0, handler) {
         return false;
     }
     routed(|routed| routed.insert(hwnd.0, Routed { hits, tracking: false, over: false, pressed: false }));

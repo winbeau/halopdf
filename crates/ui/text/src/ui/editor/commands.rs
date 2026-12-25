@@ -4,7 +4,7 @@
 //! chords with a text field's text, lets them through (Alt+arrows kern and step leading, baseline and tracking). The
 //! editor reads them with `take_command`, so the keymap rebinds them like any command; the editor reads no raw keys.
 
-use craft_behavior::{Granularity, MoveMods, NavMove};
+use halopdf_behavior::{Granularity, MoveMods, NavMove};
 
 use super::{CharToggle, StyleKey};
 
@@ -17,7 +17,7 @@ const FAR: f32 = 5.0;
 
 /// The commands of a type session. Each runs on the editor that holds the keyboard; the host decides what a
 /// formatting command means for its text.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, halopdf_ui::contract::CommandSet)]
 #[command(prefix = "textEditor", scope = "textEditor", typing)]
 #[non_exhaustive]
 pub enum TextEditorCommand {

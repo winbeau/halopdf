@@ -1,6 +1,6 @@
 //! Built-in words of the form dialogs family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the parameter rows: the buttons and names a row adds beside its control. Each id is prefixed by
     /// its module. `{name}` stands for the row's label, `{row}` and `{column}` for a grid cell's place.
     pub struct ParamWords {

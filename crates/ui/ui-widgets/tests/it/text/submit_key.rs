@@ -1,10 +1,10 @@
 //! `TextOptions::submit_key`: which Enter chord submits a multi-line field and which one breaks the line.
 
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::primitives::SubmitKey;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
 use egui::{Key, Modifiers};
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::primitives::SubmitKey;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

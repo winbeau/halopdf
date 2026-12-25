@@ -3,18 +3,18 @@
 //! that fills a bounded room never takes less than its least; in an unbounded one it keeps its ideal.
 
 use crate::collection::kit::{Count, List, Row as ListRow};
-use craft_behavior::{Proposal, Sense};
-use craft_ui::contract::{
+use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_behavior::{Proposal, Sense};
+use halopdf_ui::contract::{
     Common, Component, ContainerProps, Cx, MeasureCx, Props as _, Role, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _,
     Sizing,
 };
-use craft_ui::layout::BodyLayout;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::Block;
-use craft_ui::testing::{Fixture, Frames, is_measuring, pointer, trial};
-use craft_ui_test_kit::body::Slab;
-use craft_ui_test_kit::contract::{Panel, PlainStyle, Probe, Seen};
-use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_ui::layout::BodyLayout;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::Block;
+use halopdf_ui::testing::{Fixture, Frames, is_measuring, pointer, trial};
+use halopdf_ui_test_kit::body::Slab;
+use halopdf_ui_test_kit::contract::{Panel, PlainStyle, Probe, Seen};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -378,7 +378,7 @@ fn a_reveal_of_a_rect_in_a_scroll_bodys_view_runs_no_second_pass() {
     frames.idle(4, &mut show);
     let idle = frames.frame(vec![], &mut show);
     for _ in 0..3 {
-        craft_ui::testing::contract::queue_reveal(&frames.ctx, owner, Rect::from_min_size(Pos2::new(0.0, 0.0), Vec2::new(20.0, 20.0)));
+        halopdf_ui::testing::contract::queue_reveal(&frames.ctx, owner, Rect::from_min_size(Pos2::new(0.0, 0.0), Vec2::new(20.0, 20.0)));
         assert_eq!(frames.frame(vec![], &mut show), idle, "a reveal of a rect in view runs no extra pass");
     }
 }

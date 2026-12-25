@@ -10,7 +10,7 @@
 //!
 //! What the app does with a [`Changed`] is its rule: PdfCraft reloads a clean document in place
 //! and shows [`FILE_CHANGED_UNSAVED`] over one with unsaved changes; PhotoCraft does not watch
-//! and asks at Save time instead ([`FileWatch::disk_differs`], `craft_dialogs::save`).
+//! and asks at Save time instead ([`FileWatch::disk_differs`], `halopdf_dialogs::save`).
 //!
 //! No egui: the worker calls the app's [`Wake`] when it finds a change, so the app runs a frame
 //! that reads it with [`FileWatch::take_changes`].
@@ -24,7 +24,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use craft_host::Wake;
+use halopdf_host::Wake;
 
 /// How often an unchanged file is looked at: 250 ms.
 pub const IDLE: Duration = Duration::from_millis(250);

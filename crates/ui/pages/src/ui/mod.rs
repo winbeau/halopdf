@@ -1,4 +1,4 @@
-//! The page widgets, on craft-ui (feature `ui`). Every one reads the document through a small trait or plain values
+//! The page widgets, on halopdf-ui (feature `ui`). Every one reads the document through a small trait or plain values
 //! the app passes, and reports what the user did; none owns pages.
 //!
 //! - `view`: [`PageView`] over the app's [`PageSource`]; overlays draw on its [`PlacedPage`]s.

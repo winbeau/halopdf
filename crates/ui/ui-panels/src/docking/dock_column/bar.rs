@@ -9,11 +9,11 @@ use crate::docking::group::GroupGrip;
 use crate::docking::{ColumnArrow, DockWords, DragUnit, GroupDrag, PanelKey, PanelSpec};
 use crate::menu::{GroupItem, Menu, MenuWords, PanelMenu, PanelRow};
 use crate::runtime::env::Label;
-use craft_behavior::PartKey;
-use craft_behavior::dock::{Column, DockEdge};
-use craft_theme::variant::Tone;
-use craft_theme::{ControlSize, CustomVariant, Emphasis, States, Tokens, Variant, VariantLook};
 use egui::{Rect, Ui, UiBuilder, Vec2};
+use halopdf_behavior::PartKey;
+use halopdf_behavior::dock::{Column, DockEdge};
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{ControlSize, CustomVariant, Emphasis, States, Tokens, Variant, VariantLook};
 use std::hash::Hash;
 
 /// The chevron of a column's bar: a click collapses an expanded column to icons and expands an iconic one.

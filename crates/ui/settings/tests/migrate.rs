@@ -1,4 +1,4 @@
-//! Integration tests of craft-settings: migrate.
+//! Integration tests of halopdf-settings: migrate.
 
 use super::common;
 

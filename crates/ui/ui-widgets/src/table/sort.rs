@@ -1,7 +1,7 @@
 //! Ordering rows by the table's sort state.
 
 use crate::contract::ColumnSort;
-use craft_behavior::ColumnKey;
+use halopdf_behavior::ColumnKey;
 use std::cmp::Ordering;
 
 /// Sorts `rows` in place by `sort`: `compare` orders two rows by one column, ascending, and a descending sort

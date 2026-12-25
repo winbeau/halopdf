@@ -14,10 +14,10 @@ use crate::sections::Panel;
 use crate::style::StyleCx;
 use crate::testing::memory::global;
 use crate::testing::{Fixture, trial};
-use craft_behavior::DockSide;
-use craft_behavior::dock::{Action, Column, DockEdge, Group, Layout, Node};
-use craft_behavior::overlay::Side;
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::DockSide;
+use halopdf_behavior::dock::{Action, Column, DockEdge, Group, Layout, Node};
+use halopdf_behavior::overlay::Side;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -451,12 +451,12 @@ pub(crate) fn assert_grip_ticks(
     ticks: &[Rect],
     ink: egui::Color32,
     strip: Rect,
-    panel: craft_theme::Rgba,
-    grip: craft_theme::Rgba,
-    shape: craft_theme::GripShape,
+    panel: halopdf_theme::Rgba,
+    grip: halopdf_theme::Rgba,
+    shape: halopdf_theme::GripShape,
     what: &str,
 ) {
-    let height = if shape.mark == craft_theme::GripMark::Ticks { shape.length } else { shape.width };
+    let height = if shape.mark == halopdf_theme::GripMark::Ticks { shape.length } else { shape.width };
     assert_eq!(ticks.len(), usize::from(shape.count), "{what}: {} marks: {ticks:?}", shape.count);
     for tick in ticks {
         assert!(
@@ -496,7 +496,7 @@ fn a_groups_grip_is_a_row_of_upright_ticks_in_the_grip_ink() {
     let (panel, grip, shape, tight) = StyleCx::with_root(fixture.ctx(), |cx| {
         (cx.tokens.color.surface.panel, cx.tokens.color.line.grip, cx.tokens.shape.grip, cx.tokens.space.gap.tight)
     });
-    assert_eq!(shape, craft_theme::GripShape::DEFAULT, "the fixture's theme sets no grip shape");
+    assert_eq!(shape, halopdf_theme::GripShape::DEFAULT, "the fixture's theme sets no grip shape");
     for group in [0, 1] {
         let strip = fixture.part_rect(id, GRIP.at(group)).expect("each group has its grip");
         let shapes = fixture.frame_shapes();
@@ -518,9 +518,9 @@ fn a_groups_grip_is_a_row_of_upright_ticks_in_the_grip_ink() {
 /// theme's grip ink.
 #[trial]
 fn a_themes_grip_shape_reaches_the_grips() {
-    let shape = craft_theme::GripShape { mark: craft_theme::GripMark::Dots, count: 6, length: 5.0, width: 2.0, gap: 3.0 };
-    let mut def = craft_theme::builtins().first().expect("a built-in theme").clone();
-    let mut seed = def.shape.unwrap_or(craft_theme::ShapeSeed {
+    let shape = halopdf_theme::GripShape { mark: halopdf_theme::GripMark::Dots, count: 6, length: 5.0, width: 2.0, gap: 3.0 };
+    let mut def = halopdf_theme::builtins().first().expect("a built-in theme").clone();
+    let mut seed = def.shape.unwrap_or(halopdf_theme::ShapeSeed {
         radius: None,
         radius_offset: None,
         button_radius: None,
@@ -529,7 +529,7 @@ fn a_themes_grip_shape_reaches_the_grips() {
         wells: None,
         grip: None,
     });
-    seed.grip = Some(craft_theme::GripSeed {
+    seed.grip = Some(halopdf_theme::GripSeed {
         mark: Some(shape.mark),
         count: Some(shape.count),
         length: None,

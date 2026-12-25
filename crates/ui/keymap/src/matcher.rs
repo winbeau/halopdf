@@ -1,5 +1,5 @@
 //! Matching one key press against a keymap: the chord candidates of the layout, the double-press pair and the
-//! Alt variant. It reads no toolkit's events; craft-ui's key stage runs it.
+//! Alt variant. It reads no toolkit's events; halopdf-ui's key stage runs it.
 
 use crate::DOUBLE_PRESS;
 use crate::chord::{Chord, Key, Mods, Trigger};

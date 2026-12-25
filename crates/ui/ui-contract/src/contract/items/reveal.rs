@@ -5,8 +5,8 @@ use super::{ItemsHooks, rows};
 use crate::contract::Collection;
 use crate::runtime::env::{Env, EnvView};
 use crate::runtime::memory::MemoryStage;
-use craft_behavior::{ItemLayout, Proposal, ScrollPos};
 use egui::{Id, Rect, Ui, Vec2};
+use halopdf_behavior::{ItemLayout, Proposal, ScrollPos};
 use std::sync::Arc;
 
 impl<C: Collection> ItemsHooks<'_, '_, C> {
@@ -54,7 +54,7 @@ impl<C: Collection> ItemsHooks<'_, '_, C> {
         let mut measured = Vec::new();
         let Some(at) = self.revealing.take().filter(|&at| layout.shown(at)) else { return measured };
         let ctx = ui.ctx().clone();
-        let (striped, tree) = (comp.items().striped, matches!(layout.nav(), craft_behavior::NavShape::Tree));
+        let (striped, tree) = (comp.items().striped, matches!(layout.nav(), halopdf_behavior::NavShape::Tree));
         loop {
             self.aim_reveal(layout, at, view.height());
             let mut in_view = Vec::new();

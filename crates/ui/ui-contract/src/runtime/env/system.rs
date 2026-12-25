@@ -2,9 +2,9 @@
 //! resolve from.
 
 use crate::runtime::egui::memory::Service;
-use craft_platform::appearance::{SystemReader, Theme};
-use craft_theme::SystemAppearance;
 use egui::{Context, Event};
+use halopdf_desktop::appearance::{SystemReader, Theme};
+use halopdf_theme::SystemAppearance;
 
 /// The context's reader, from install on; a context without the runtime reads no answers.
 pub(crate) struct Source(SystemReader);
@@ -73,8 +73,8 @@ pub(crate) fn report_text_scale(ctx: &Context, scale: Option<f32>) {
 
 /// Reports `contrast` as the OS's, as a desktop source would.
 #[cfg(feature = "testing")]
-pub(crate) fn report_contrast(ctx: &Context, contrast: craft_theme::Contrast) {
-    use craft_platform::appearance::Contrast;
-    let contrast = if contrast == craft_theme::Contrast::High { Contrast::High } else { Contrast::Standard };
+pub(crate) fn report_contrast(ctx: &Context, contrast: halopdf_theme::Contrast) {
+    use halopdf_desktop::appearance::Contrast;
+    let contrast = if contrast == halopdf_theme::Contrast::High { Contrast::High } else { Contrast::Standard };
     Service::<Source>::run(ctx, |source| source.0.report_contrast(contrast));
 }

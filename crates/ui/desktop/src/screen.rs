@@ -1,5 +1,5 @@
 //! Screen capture for the screen colour picker (F04.01): every monitor's pixels and ICC profile,
-//! taken once when the picker opens. The UI side is `craft_color_ui::ui::screen_picker`.
+//! taken once when the picker opens. The UI side is `halopdf_color_ui::ui::screen_picker`.
 //!
 //! Backends: X11 (`GetImage` per RandR monitor, `_ICC_PROFILE` properties), Wayland (the
 //! Screenshot portal's `PickColor`, where the compositor's own picker returns one colour), macOS (CoreGraphics window-list image per display, the
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use craft_host::Wake;
+use halopdf_host::Wake;
 
 /// One monitor's capture.
 #[derive(Clone, Debug, PartialEq)]
@@ -572,7 +572,7 @@ mod backend {
 #[cfg(all(target_arch = "wasm32", feature = "browser"))]
 mod web {
     use super::{Arc, AtomicBool, Capture, CaptureHandle, Ordering, ScreenError, Wake};
-    use craft_theme::Srgba;
+    use halopdf_theme::Srgba;
     use js_sys::{Array, Function, Object, Promise, Reflect};
     use std::sync::mpsc::Sender;
     use wasm_bindgen::{JsCast, JsValue, closure::Closure};

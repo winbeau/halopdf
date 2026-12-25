@@ -1,11 +1,11 @@
 //! A link opens its URL in the same tab on a plain click and in a new tab on a click with a modifier held, as a
 //! middle click does.
 
-use craft_ui::buttons::Link;
-use craft_ui::contract::Show as _;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, pointer, trial};
 use egui::{Modifiers, Rect, pos2, vec2};
+use halopdf_ui::buttons::Link;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, pointer, trial};
 use std::cell::Cell;
 
 #[trial]

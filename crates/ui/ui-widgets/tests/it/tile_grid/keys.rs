@@ -1,10 +1,10 @@
 //! The tile grid's own keys and gestures: Bridge's rating and zoom keys, and the slow click that renames.
 
-use craft_behavior::{EditEvent, Selection, keyed};
-use craft_ui::contract::{Bind, CollectionEvent, ShowCollection as _};
-use craft_ui::testing::{Fixture, pointer, trial};
-use craft_ui::tile_grid::{GridEvent, GridZoom, RatingKeys, Tile, TileGrid, TileGroup, TileZoom};
 use egui::{Key, Modifiers, Vec2};
+use halopdf_behavior::{EditEvent, Selection, keyed};
+use halopdf_ui::contract::{Bind, CollectionEvent, ShowCollection as _};
+use halopdf_ui::testing::{Fixture, pointer, trial};
+use halopdf_ui::tile_grid::{GridEvent, GridZoom, RatingKeys, Tile, TileGrid, TileGroup, TileZoom};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -57,7 +57,7 @@ fn keyboard_lead_on_a_group_header_is_reported() {
 #[derive(Default)]
 struct Seen {
     grid: Vec<GridEvent<usize>>,
-    collection: Vec<CollectionEvent<usize, craft_ui::tile_grid::TilePartEvent>>,
+    collection: Vec<CollectionEvent<usize, halopdf_ui::tile_grid::TilePartEvent>>,
     zoom: f64,
 }
 
@@ -158,7 +158,7 @@ fn a_double_click_on_the_background_activates_the_empty_space() {
     let (mut fixture, seen) = rig(|_| TileGrid::new("Library"));
     let tile = fixture.by_label("Tile 2").expect("the tile has a node").rect;
     let empty_space = egui::pos2(tile.center().x, tile.max.y + 80.0);
-    let count = |seen: &Rc<RefCell<Seen>>, of: fn(&CollectionEvent<usize, craft_ui::tile_grid::TilePartEvent>) -> bool| {
+    let count = |seen: &Rc<RefCell<Seen>>, of: fn(&CollectionEvent<usize, halopdf_ui::tile_grid::TilePartEvent>) -> bool| {
         seen.borrow().collection.iter().filter(|event| of(event)).count()
     };
     fixture.click_at(empty_space).click_at(empty_space).idle(1);

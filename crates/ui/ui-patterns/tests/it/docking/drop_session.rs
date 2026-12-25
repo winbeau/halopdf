@@ -1,17 +1,17 @@
 //! Drops through the drag session: a dock's `DockDropTarget` takes a tab or a group grip drag, shows the mark
 //! and the released drop applies to the layout.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Layout, Node, Permissions, SplitSize};
-use craft_ui::contract::SizeLimits;
-use craft_ui::contract::{Bind, Common, Component, Cx, MeasureCx, Pointer as _, Role, Show as _, ShowContainer as _};
-use craft_ui::docking::tree::{self, FrameRules};
-use craft_ui::docking::{DockDropTarget, DockDropped, DockGroup, DockSizes, GroupDrag, PanelDrag, PanelKey, PanelTitle, SplitArea, Titles};
-use craft_ui::runtime::drag;
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Id, Pos2, Rect, Response, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Layout, Node, Permissions, SplitSize};
+use halopdf_ui::contract::SizeLimits;
+use halopdf_ui::contract::{Bind, Common, Component, Cx, MeasureCx, Pointer as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::docking::tree::{self, FrameRules};
+use halopdf_ui::docking::{DockDropTarget, DockDropped, DockGroup, DockSizes, GroupDrag, PanelDrag, PanelKey, PanelTitle, SplitArea, Titles};
+use halopdf_ui::runtime::drag;
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -25,7 +25,7 @@ const AREA: Vec2 = Vec2::new(400.0, 300.0);
 #[non_exhaustive]
 pub struct HostStyle {
     #[style(metrics)]
-    metrics: craft_behavior::Metrics,
+    metrics: halopdf_behavior::Metrics,
 }
 
 /// The dock area: it registers the dock's drop target over the whole area, as a `DockArea` does.

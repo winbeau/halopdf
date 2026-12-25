@@ -92,7 +92,7 @@ pub(super) fn layer_closes_on_escape(subject: &Subject) -> Result<(), String> {
         let Some(id) = fixture.root_id() else { continue };
         let takes_keys = overlay::entry(fixture.ctx(), id).is_some_and(|entry| entry.takes_keys());
         let ignores = crate::runtime::focus::with(fixture.ctx(), |state| {
-            state.last_scopes.get(&id).is_some_and(|scope| scope.policy.cancel == craft_behavior::focus::CancelRule::Ignore)
+            state.last_scopes.get(&id).is_some_and(|scope| scope.policy.cancel == halopdf_behavior::focus::CancelRule::Ignore)
         });
         if !takes_keys || ignores {
             continue;

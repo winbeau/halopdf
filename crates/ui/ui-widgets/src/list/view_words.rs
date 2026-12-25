@@ -1,6 +1,6 @@
 //! Built-in words of `FindingsList`.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the findings summary.
     pub struct FindingsWords {
         no_errors: "findings.noErrors" = "No errors";

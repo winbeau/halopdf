@@ -1,9 +1,9 @@
 //! Memo keys: equal props key alike, and every input feeds the key.
 
-use craft_keymap::CommandRef;
-use craft_ui::contract::{MemoKey, MemoProps, Stateless, Tracked};
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::trial;
+use halopdf_keymap::CommandRef;
+use halopdf_ui::contract::{MemoKey, MemoProps, Stateless, Tracked};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::trial;
 
 #[derive(Clone, MemoProps)]
 struct Inner {

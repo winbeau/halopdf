@@ -11,10 +11,10 @@ use crate::contract::{
 use crate::primitives::{IconSpec, TextRun, glyph};
 use crate::runtime::env::{Label, WordSet as _};
 use crate::style::{ComponentStyle, IconLook, Stateful, StyleCx, SurfaceKind, TextLook, TypeRole};
-use craft_behavior::{DisplayOrder, Flow, IconId, Insets, ItemSource, Metrics, Selection, Sense, SpanLayout};
-use craft_i18n::Format;
-use craft_theme::variant::Tone;
 use egui::{Response, Vec2};
+use halopdf_behavior::{DisplayOrder, Flow, IconId, Insets, ItemSource, Metrics, Selection, Sense, SpanLayout};
+use halopdf_i18n::Format;
+use halopdf_theme::variant::Tone;
 use std::borrow::Cow;
 
 /// How serious a finding is. The glyph's shape differs per severity as well as its colour.
@@ -103,7 +103,7 @@ pub fn summary_text(words: &FindingsWords, format: &Format, findings: &[Finding]
     }
     let errors = findings.iter().filter(|finding| finding.severity == Severity::Error).count();
     let warnings = findings.iter().filter(|finding| finding.severity == Severity::Warning).count();
-    let count = |text: &craft_i18n::Count, n: usize| text.text(n as u64, &format.integer(n as u64));
+    let count = |text: &halopdf_i18n::Count, n: usize| text.text(n as u64, &format.integer(n as u64));
     words.counts.fill(&[("errors", &count(&words.errors, errors)), ("warnings", &count(&words.warnings, warnings))])
 }
 

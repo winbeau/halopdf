@@ -2,19 +2,19 @@
 //! [`PreferencesLayout::Categories`] the pages are categories, one shows at a time, short choices are radio buttons and
 //! the search leads to the setting it found.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Entry, Role, Show as _, ShowContainer as _};
-use craft_ui::display::Text;
-use craft_ui::form::Field;
-use craft_ui::patterns::preferences::{
+use egui::Ui;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Entry, Role, Show as _, ShowContainer as _};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::Field;
+use halopdf_ui::patterns::preferences::{
     GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesMode, PreferencesModel, PreferencesPage, PreferencesState,
     PreferencesWindow, PreferencesWords, RowKind, RowSpec,
 };
-use craft_ui::runtime::env::Env;
-use craft_ui::runtime::words::CommonWords;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, trial};
-use egui::Ui;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::words::CommonWords;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -202,7 +202,7 @@ struct Model {
 impl PreferencesModel for Model {
     fn pages(&self) -> Vec<PageSpec<'_>> {
         let sides = vec![Entry::new("left", "Left"), Entry::new("right", "Right")];
-        let icon = || craft_behavior::IconId::new("settings");
+        let icon = || halopdf_behavior::IconId::new("settings");
         vec![
             PageSpec::new("general", "General", vec![RowSpec::new("side", "Tools side", RowKind::choice(&self.side, sides))])
                 .category("Personal", icon()),
@@ -320,7 +320,7 @@ fn a_search_lists_the_settings_and_leads_to_the_one_picked() {
     fixture.click(&search).type_text("snap").settle();
     assert!(shows(&fixture, "1 match") && shows(&fixture, "Snap") && shows(&fixture, "Canvas"), "the setting with its page");
     // The mark is a layer of its own over the window.
-    let layers = |fixture: &Fixture| craft_ui::testing::snapshot::layer_rects(fixture.ctx()).len();
+    let layers = |fixture: &Fixture| halopdf_ui::testing::snapshot::layer_rects(fixture.ctx()).len();
     let unmarked = layers(&fixture);
     press_label(&mut fixture, "Snap");
     assert!(fixture.by_role(Role::CHECK_BOX).len() == 1 && !shows(&fixture, "1 match"), "its page shows");

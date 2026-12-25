@@ -6,8 +6,8 @@ use crate::runtime::edit::{RemovalWatch, next_gesture_id};
 use crate::runtime::frame::{OuterEdit, note_outer_edit};
 use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::overlay;
-use craft_behavior::GestureId;
 use egui::{Context, Id};
+use halopdf_behavior::GestureId;
 use std::sync::Arc;
 
 /// How a container's close ends its outer gesture.

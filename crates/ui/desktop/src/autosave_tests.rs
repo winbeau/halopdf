@@ -1,4 +1,4 @@
-//! `craft_platform::autosave`.
+//! `halopdf_desktop::autosave`.
 #![allow(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 use std::path::PathBuf;

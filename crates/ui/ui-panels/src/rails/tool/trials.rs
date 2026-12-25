@@ -136,7 +136,7 @@ fn in_a_short_room_the_rows_scroll_above_the_footer_that_stays_in_view() {
 #[trial]
 fn the_tool_rail_shows_its_buttons_icons_in_its_glyph_role() {
     use crate::buttons::IconButton;
-    use craft_behavior::IconId;
+    use halopdf_behavior::IconId;
     let glyphs = |rail: bool| {
         let (slots, last) = (Tracked::new(vec![ToolSlot::new(0, tools(&[0, 1]))]), Tracked::new(LastUsed::default()));
         let mut fixture = Fixture::new(move |ui| {
@@ -303,13 +303,13 @@ fn near(a: f32, b: f32) -> bool {
 fn a_rail_in_another_density_counts_its_columns_in_that_density() {
     let scoped: Rc<Cell<Option<DockGrid>>> = Rc::default();
     let seen = Rc::clone(&scoped);
-    let compact = || ThemeScope::new().density(craft_theme::Size::Compact);
+    let compact = || ThemeScope::new().density(halopdf_theme::Size::Compact);
     let mut probe = Fixture::new(move |ui| {
         Stack::new().theme(compact()).show(ui, |ui, _| {
             seen.set(Some(DockGrid::rail(LABELS.len()).resolved(&DockSizes::of_scope(ui))));
         });
     });
-    probe.density(craft_theme::Size::Comfortable).settle();
+    probe.density(halopdf_theme::Size::Comfortable).settle();
     let grid = scoped.get().expect("the scope ran");
     let root = DockGrid::rail(LABELS.len()).resolved(&DockSizes::of(probe.ctx()));
     let width = grid.width(2);
@@ -324,7 +324,7 @@ fn a_rail_in_another_density_counts_its_columns_in_that_density() {
         });
     });
     let tall = 800.0;
-    fixture.density(craft_theme::Size::Comfortable).room(Vec2::new(width, tall)).settle();
+    fixture.density(halopdf_theme::Size::Comfortable).room(Vec2::new(width, tall)).settle();
     assert_eq!(columns_of(&fixture), 2, "two rail steps of the scope's style show two columns");
 }
 

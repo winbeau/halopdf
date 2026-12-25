@@ -1,5 +1,5 @@
 //! The macOS menu bar end to end, on the main thread (`harness = false`): install the sample bar through
-//! `craft_menu::mac::install`, read AppKit's menu bar back, update it in place, then choose items the ways AppKit
+//! `halopdf_menu::mac::install`, read AppKit's menu bar back, update it in place, then choose items the ways AppKit
 //! can: a key equivalent (a real ⌘R key-down through `-[NSMenu performKeyEquivalent:]`) must reach egui as the key
 //! press it was, a click (`-[NSMenu performActionForItemAtIndex:]`) must come back from `take_clicks`, also when the
 //! click is ↩ inside the open menu, and a click made with ⌥ held on a row with an alternate runs the alternate.
@@ -7,9 +7,9 @@
 use super::sample;
 
 pub(super) fn run() {
-    use craft_keymap::Mods;
-    use craft_menu::{Alternate, CommandRef, Document, Gate, Item, LayoutOptions, MenuRole, Node, mac, mac_layout};
-    use craft_ui::testing::Frames;
+    use halopdf_keymap::Mods;
+    use halopdf_menu::{Alternate, CommandRef, Document, Gate, Item, LayoutOptions, MenuRole, Node, mac, mac_layout};
+    use halopdf_ui::testing::Frames;
     use objc2::MainThreadMarker;
     use objc2::rc::Retained;
     use objc2_app_kit::{NSApplication, NSEvent, NSEventMask, NSEventModifierFlags, NSEventSubtype, NSEventType, NSMenu};
@@ -102,7 +102,7 @@ pub(super) fn run() {
     };
     // One frame, as an app runs it: poll before and after, run the clicks. Returns what egui saw of the input and
     // the commands the menu returned.
-    let pass = |menu: &mut craft_menu::NativeMenu, frames: &mut Frames| -> (Vec<egui::Event>, Vec<CommandRef>) {
+    let pass = |menu: &mut halopdf_menu::NativeMenu, frames: &mut Frames| -> (Vec<egui::Event>, Vec<CommandRef>) {
         menu.poll(&frames.ctx);
         let mut seen = Vec::new();
         let mut clicks = Vec::new();

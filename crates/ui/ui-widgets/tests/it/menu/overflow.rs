@@ -3,15 +3,17 @@
 //! low row opens upward. A context menu that fits on neither side of the pointer, or of the control a key asked it
 //! for, but fits the window covers its anchor instead of scrolling; a tooltip at the pointer never covers the pointer.
 
-use craft_host::target::Os;
-use craft_ui::buttons::Button;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, Entry, Props as _, Role, STRIP_BACK, STRIP_FORWARD, Show as _, ShowContainer as _, TooltipAt, TooltipSpec, Trigger};
-use craft_ui::menu::bar::{MenuBar, MenuTitle};
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::pickers::Select;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Id, Key, Modifiers, Rect, Vec2};
+use halopdf_host::target::Os;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{
+    Bind, Entry, Props as _, Role, STRIP_BACK, STRIP_FORWARD, Show as _, ShowContainer as _, TooltipAt, TooltipSpec, Trigger,
+};
+use halopdf_ui::menu::bar::{MenuBar, MenuTitle};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

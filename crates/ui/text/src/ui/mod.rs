@@ -1,4 +1,4 @@
-//! The text interface on craft-ui (feature `ui`):
+//! The text interface on halopdf-ui (feature `ui`):
 //!
 //! - [`editor`]: [`TextEditor`](editor::TextEditor), the text editor on a canvas, over a
 //!   [`TextEditorHost`](editor::TextEditorHost) the app implements for its text and layout.

@@ -1,6 +1,6 @@
 //! Tests of the egui APIs, behaviours and fork patches the runtime relies on; run on every egui or fork bump.
 
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use std::path::Path;
 
 fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {

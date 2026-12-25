@@ -1,19 +1,19 @@
 //! A group the host takes with `group_view` lays out in the group's rect, not in the room the dock area has left; a
 //! tool rail the host takes has the dock's grip strip on top.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Column, DockEdge, Group, Layout, Node, SplitSize, Workspace};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, BodyCx, PlainData, Scroll, Show as _, ShowContainer as _, Tracked};
-use craft_ui::display::Text;
-use craft_ui::docking::{DockConfig, DockGrid, DockPanels, DockSizes, DragUnit, GroupAt, GroupDrag, PanelSpec, PanelSpecs};
-use craft_ui::layout_components::Stack;
-use craft_ui::patterns::dock::DockArea;
-use craft_ui::rails::{LastUsed, RailTool, ToolRail, ToolSlot};
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::runtime::drag;
-use craft_ui::testing::{Fixture, last_pass_runs, pointer, trial};
 use egui::{Rect, Shape, Ui, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Column, DockEdge, Group, Layout, Node, SplitSize, Workspace};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, BodyCx, PlainData, Scroll, Show as _, ShowContainer as _, Tracked};
+use halopdf_ui::display::Text;
+use halopdf_ui::docking::{DockConfig, DockGrid, DockPanels, DockSizes, DragUnit, GroupAt, GroupDrag, PanelSpec, PanelSpecs};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::patterns::dock::DockArea;
+use halopdf_ui::rails::{LastUsed, RailTool, ToolRail, ToolSlot};
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::runtime::drag;
+use halopdf_ui::testing::{Fixture, last_pass_runs, pointer, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -142,7 +142,7 @@ fn a_tool_rail_shown_by_its_host_has_a_grip_strip_that_drags_it() {
             (!quads.is_empty() && quads.iter().all(|quad| strip.expand(0.01).contains_rect(*quad))).then_some(quads)
         })
         .expect("the strip paints its ticks");
-    assert_eq!(ticks.len(), usize::from(craft_theme::GripShape::DEFAULT.count), "the theme's number of ticks: {ticks:?}");
+    assert_eq!(ticks.len(), usize::from(halopdf_theme::GripShape::DEFAULT.count), "the theme's number of ticks: {ticks:?}");
     assert!(ticks.iter().all(|tick| tick.height() > tick.width()), "the ticks stand upright: {ticks:?}");
     let run = ticks.iter().fold(Rect::NOTHING, |run, tick| run.union(*tick));
     assert!((run.center().x - strip.center().x).abs() <= 0.5, "the ticks are centred across the rail: {run:?} in {strip:?}");
@@ -182,7 +182,7 @@ fn a_tool_rails_grip_strip_replays_while_the_pointer_moves_elsewhere() {
 fn a_floating_tool_rails_grip_moves_its_window() {
     let seen = Rc::new(Cell::new(None));
     let at = Rect::from_min_size(egui::pos2(300.0, 100.0), Vec2::new(60.0, RAIL_HEIGHT + 60.0));
-    let window = craft_behavior::dock::Floating::new(100, Column::new(vec![Group::new(vec![RAIL], 0)]).with_steps(1), at);
+    let window = halopdf_behavior::dock::Floating::new(100, Column::new(vec![Group::new(vec![RAIL], 0)]).with_steps(1), at);
     let mut workspace = Arc::new(Workspace::new(Layout::new(None, vec![window])));
     let (mut panels, specs) = (RailPanels { seen: seen.clone() }, Tracked::new(RailSpecs));
     let layout: Rc<RefCell<Option<Layout<usize>>>> = Rc::default();
@@ -282,7 +282,7 @@ impl DockPanels<usize> for ToolRailPanels {
             GroupAt::Show(rect) => {
                 let out = rail.show_rail(ui, |_, _| {});
                 self.reported.borrow_mut().push(out.edit_toolbar.is_some());
-                self.clicked.set(self.clicked.get() || out.edit_toolbar.as_ref().is_some_and(craft_ui::contract::clicked));
+                self.clicked.set(self.clicked.get() || out.edit_toolbar.as_ref().is_some_and(halopdf_ui::contract::clicked));
                 Some(rect.height())
             }
         }

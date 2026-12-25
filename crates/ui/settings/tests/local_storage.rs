@@ -1,11 +1,11 @@
-//! Integration tests of craft-settings: the store over the browser's localStorage.
+//! Integration tests of halopdf-settings: the store over the browser's localStorage.
 
 #![cfg(target_arch = "wasm32")]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft_settings::{LegacyFile, LocalStorageFiles, Location, OpenOptions, SectionError, Settings, SettingsFiles, SettingsStore, Source};
+use halopdf_settings::{LegacyFile, LocalStorageFiles, Location, OpenOptions, SectionError, Settings, SettingsFiles, SettingsStore, Source};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen_test::{wasm_bindgen_test, wasm_bindgen_test_configure};
 

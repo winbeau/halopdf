@@ -1,6 +1,6 @@
 //! The registrations `#[derive(Component)]` writes, so the suite finds every type with no hand-kept list.
-//! Each registration is one `macro_rules!` of craft-ui, expanded in the user's crate and backed by `linkme`;
-//! the macro's body depends on craft-ui's own `testing` feature, so a derive carries no `cfg`.
+//! Each registration is one `macro_rules!` of halopdf-ui, expanded in the user's crate and backed by `linkme`;
+//! the macro's body depends on halopdf-ui's own `testing` feature, so a derive carries no `cfg`.
 
 use super::{
     BodyCx, Collection, Component, Container, ItemFn, Meta, Outcome, Pattern, ShapeKind, Show as _, ShowCollection as _, ShowContainer as _,
@@ -8,8 +8,8 @@ use super::{
 };
 use crate::runtime::access::Role;
 use crate::runtime::focus::KeyUse;
-use craft_behavior::{Input, ItemSource};
 use egui::{Rect, Response, Ui};
+use halopdf_behavior::{Input, ItemSource};
 use std::any::{Any, TypeId};
 
 /// Shows a leaf at a rect: the component, boxed. `None` when the box holds another type.
@@ -216,7 +216,7 @@ impl Probe {
     /// by its host (a header cell, a thumbnail slot), so the story gives it a cell of the interact size.
     #[cfg(feature = "testing")]
     pub fn show_sample<T: Component + Meta<Shape = shape::Leaf> + 'static>(ui: &mut Ui, mut sample: T) -> crate::testing::StoryOutput {
-        let ideal = sample.measure_in(ui, craft_behavior::Proposal::Ideal);
+        let ideal = sample.measure_in(ui, halopdf_behavior::Proposal::Ideal);
         if ideal.x > 0.0 && ideal.y > 0.0 {
             return sample.show(ui).response().clone().into();
         }

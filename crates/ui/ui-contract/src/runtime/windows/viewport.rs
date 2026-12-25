@@ -8,9 +8,9 @@ use super::spec::{WindowSpec, frame_of_spec};
 use super::{Record, refuse_close_under_modal, shared};
 use crate::runtime::egui::viewports;
 use crate::runtime::frame::PerViewport;
-use craft_behavior::placement::{Defaults, place};
-use craft_host::target::{Os, WindowChrome, WindowKind};
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2, ViewportId};
+use halopdf_behavior::placement::{Defaults, place};
+use halopdf_host::target::{Os, WindowChrome, WindowKind};
 
 /// What a viewport mount asks for.
 pub(crate) struct ViewportOpen<'a> {

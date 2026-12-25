@@ -1,12 +1,12 @@
 //! What a pointer drag does to the crop frame: the kinds of drag, the frame each step gives, and how image mode moves
 //! the view with it.
 
-use craft_behavior::geometry::crop::{direction, drawn, image_turn, normalized_angle};
-use craft_behavior::geometry::{AspectHold, BoxPart, CropBox, SnapLine, crop_view_about, screen_step};
-use craft_behavior::kurbo::{Point, Rect, Vec2};
-use craft_behavior::{Axis, CanvasView};
-use craft_keymap::{Mods, Platform};
 use egui::Pos2;
+use halopdf_behavior::geometry::crop::{direction, drawn, image_turn, normalized_angle};
+use halopdf_behavior::geometry::{AspectHold, BoxPart, CropBox, SnapLine, crop_view_about, screen_step};
+use halopdf_behavior::kurbo::{Point, Rect, Vec2};
+use halopdf_behavior::{Axis, CanvasView};
+use halopdf_keymap::{Mods, Platform};
 
 use crate::canvas::{GestureSnap, Snap, snap_tolerance};
 
@@ -279,7 +279,7 @@ pub(super) fn centred(drag: &Drag, auto_center: bool, view: &CanvasView, shown: 
     if !matches!(drag.kind, Kind::Draw { .. }) || drag.press_view.is_none() {
         return None;
     }
-    let mut upright = craft_behavior::geometry::crop_view(shown, view);
+    let mut upright = halopdf_behavior::geometry::crop_view(shown, view);
     if auto_center {
         upright.center = shown.center();
     }

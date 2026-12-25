@@ -9,8 +9,8 @@ use crate::runtime::frame;
 use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::overlay::{self, CloseReason};
 use crate::runtime::pass_state;
-use craft_behavior::Intent;
 use egui::{Context, Id, IdMap};
+use halopdf_behavior::Intent;
 
 /// An id and a name; `Copy`, never a snapshot of the open state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -215,7 +215,7 @@ impl PopupHandle {
         let toggled = match trigger {
             Trigger::Click => core.activation.is_some(),
             Trigger::Press => {
-                matches!(core.press.phase, craft_behavior::PressPhase::Down { start, .. } if start.button == craft_behavior::PointerButton::Primary)
+                matches!(core.press.phase, halopdf_behavior::PressPhase::Down { start, .. } if start.button == halopdf_behavior::PointerButton::Primary)
                     || (core.response.enabled() && secondary_release_in(&core.response))
             }
             Trigger::Context => core.intents.take(Intent::ContextMenu) || (core.response.enabled() && crate::contract::steps::secondary_click(core)),

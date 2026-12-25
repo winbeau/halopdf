@@ -34,7 +34,7 @@ use crate::tabs::{Tab, TabKind, TabStrip};
 use crate::primitives::ContentPainterCx;
 use crate::runtime::env::{Env, Label};
 use crate::text::RangeAlert;
-use craft_behavior::{CanvasTransform, DisplayOrder, EditEvent, ItemSource, Mixed, SelectionChange};
+use halopdf_behavior::{CanvasTransform, DisplayOrder, EditEvent, ItemSource, Mixed, SelectionChange};
 
 use crate::runtime::memory::MemoryStage;
 
@@ -42,9 +42,9 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
 
-use craft_theme::Srgba;
-use craft_theme::variant::Tone;
 use egui::{Context, Pos2, Rect, Response, Ui};
+use halopdf_theme::Srgba;
+use halopdf_theme::variant::Tone;
 use serde_json::Value;
 
 use std::borrow::Cow;
@@ -53,7 +53,7 @@ use std::sync::Arc;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the parameter dialog beside the common OK and Cancel.
     pub struct ParamDialogWords {
         reset: "paramDialog.reset" = "Reset";
@@ -1424,7 +1424,7 @@ impl HostedParamDialog {
     }
 
     /// Answers the colour request `key`: the dialog writes the colour into its values in its next pass.
-    pub fn answer_color(&mut self, key: impl Into<String>, color: craft_theme::Srgba) {
+    pub fn answer_color(&mut self, key: impl Into<String>, color: halopdf_theme::Srgba) {
         self.requests.answer_color(key, color);
     }
 
@@ -1582,7 +1582,7 @@ impl HostedParamDialog {
 
     /// Shows `color` as the live preview of the colour row `key` from the next pass on; `None` ends it. The dialog's
     /// values are left as they are.
-    pub fn preview_color(&mut self, key: &str, color: Option<craft_theme::Srgba>) {
+    pub fn preview_color(&mut self, key: &str, color: Option<halopdf_theme::Srgba>) {
         self.requests.preview_color(key, color);
     }
 
@@ -1794,7 +1794,7 @@ impl StackDialog for HostedParamDialog {
     }
 
     /// Shows a child picker's live colour in the colour row `key`, as [`HostedParamDialog::preview_color`] does.
-    fn preview_color(&mut self, key: &str, color: Option<craft_theme::Srgba>) {
+    fn preview_color(&mut self, key: &str, color: Option<halopdf_theme::Srgba>) {
         self.requests.preview_color(key, color);
     }
 }

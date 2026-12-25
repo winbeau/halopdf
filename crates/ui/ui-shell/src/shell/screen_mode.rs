@@ -5,9 +5,9 @@ use crate::runtime::commands::Commands as _;
 use crate::runtime::egui::pass;
 use crate::runtime::windows::{WindowAction, WindowHost, os_of};
 use crate::style::SurfaceKind;
-use craft_behavior::{EditEvent, Mixed};
-use craft_host::target::{Os, WindowState};
 use egui::Context;
+use halopdf_behavior::{EditEvent, Mixed};
+use halopdf_host::target::{Os, WindowState};
 use std::sync::Arc;
 
 /// The screen modes. The shell keeps the current one in its `screen_mode` binding and maps it to the body mode,
@@ -31,7 +31,7 @@ pub enum ScreenMode {
 }
 
 /// Which screen modes the F key cycles through. The shell publishes its set to its regions as an env value.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui_macros::EnvValue, crate::contract::MemoProps)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, halopdf_ui_macros::EnvValue, crate::contract::MemoProps)]
 #[env(style)]
 #[non_exhaustive]
 pub enum ScreenModeSet {
@@ -103,7 +103,7 @@ impl ScreenMode {
 
 /// The screen-mode commands of a window. The modes are radio rows of View > Screen Mode; the cycle commands are
 /// the F key and Shift+F. The window's shell takes them and writes its `screen_mode` binding.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "screenMode", scope = "window")]
 #[non_exhaustive]
 pub enum ScreenModeCommands {

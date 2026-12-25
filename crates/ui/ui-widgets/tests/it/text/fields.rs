@@ -1,13 +1,13 @@
 //! Typing runs, submit and escape, undo, completion, the number field and the caret blink.
 
 use super::kit::Rig;
-use craft_ui::contract::{Bind, Props as _, Show as _};
-use craft_ui::primitives::{Completer, Completion};
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::text::{caret, painted};
-use craft_ui::testing::trial;
-use craft_ui::text::{NumberField, TextField};
 use egui::{Event, Key, Modifiers};
+use halopdf_ui::contract::{Bind, Props as _, Show as _};
+use halopdf_ui::primitives::{Completer, Completion};
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::text::{caret, painted};
+use halopdf_ui::testing::trial;
+use halopdf_ui::text::{NumberField, TextField};
 use std::ops::Range;
 
 struct Prefixes;
@@ -54,12 +54,12 @@ fn completion_list_takes_arrows_and_tab_while_open_and_the_caret_does_not_move()
         frame(&mut rig, vec![]);
     }
     assert_eq!(caret(&rig.frames.ctx, widget), before, "Up and Down go to the list and do not also move the caret");
-    let focus = craft_ui::testing::focus::egui_focused(&rig.frames.ctx);
+    let focus = halopdf_ui::testing::focus::egui_focused(&rig.frames.ctx);
     frame(&mut rig, vec![key_press(Key::Tab, Modifiers::NONE)]);
     for _ in 0..4 {
         frame(&mut rig, vec![]);
     }
-    assert_eq!(craft_ui::testing::focus::egui_focused(&rig.frames.ctx), focus, "Tab went to the list, not to the next stop");
+    assert_eq!(halopdf_ui::testing::focus::egui_focused(&rig.frames.ctx), focus, "Tab went to the list, not to the next stop");
     assert_eq!(rig.text, "alps", "Tab accepted the highlighted candidate");
 }
 
@@ -69,7 +69,7 @@ fn completion_list_takes_arrows_and_tab_while_open_and_the_caret_does_not_move()
 fn a_value_set_outside_ends_the_typing_run() {
     let value = std::rc::Rc::new(std::cell::RefCell::new(Some(1.0f64)));
     let shown = value.clone();
-    let mut fixture = craft_ui::testing::Fixture::new(move |ui| {
+    let mut fixture = halopdf_ui::testing::Fixture::new(move |ui| {
         NumberField::new("Size", Bind::bound(&mut *shown.borrow_mut())).show(ui);
     });
     fixture.settle();

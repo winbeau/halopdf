@@ -1,14 +1,14 @@
 //! A panel shows no header unless it is titled: in a dock the tab names it, and its title only names the group for
 //! assistive technology.
 
-use craft_ui::contract::{Role, ShowContainer as _};
-use craft_ui::sections::Panel;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_ui::contract::{Role, ShowContainer as _};
+use halopdf_ui::sections::Panel;
+use halopdf_ui::testing::{Fixture, trial};
 
 #[trial]
 fn title_note_remains_accessible_when_the_row_is_narrow() {
-    use craft_ui::contract::Show as _;
-    use craft_ui::sections::TitleRow;
+    use halopdf_ui::contract::Show as _;
+    use halopdf_ui::sections::TitleRow;
     let mut fixture = Fixture::new(|ui| {
         ui.set_max_width(100.0);
         TitleRow::new("Properties").note("A long description of the selection").show(ui);
@@ -43,12 +43,12 @@ fn a_panel_paints_its_title_only_when_titled_and_is_named_by_it_either_way() {
 
 #[trial]
 fn panel_routes_unused_arrow_from_button_to_its_collection() {
-    use craft_behavior::keyed;
-    use craft_ui::buttons::Button;
-    use craft_ui::contract::{CollectionEvent, Props as _, Show as _, ShowCollection as _};
-    use craft_ui::list::{List, ListRow};
-    use craft_ui::runtime::focus::{FocusTarget, request};
     use egui::{Id, Key, Modifiers};
+    use halopdf_behavior::keyed;
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::contract::{CollectionEvent, Props as _, Show as _, ShowCollection as _};
+    use halopdf_ui::list::{List, ListRow};
+    use halopdf_ui::runtime::focus::{FocusTarget, request};
     use std::cell::RefCell;
     use std::rc::Rc;
     let events = Rc::new(RefCell::new(Vec::new()));

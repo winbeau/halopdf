@@ -15,10 +15,10 @@ use crate::primitives::{IconSpec, Span, TextRun};
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, IconLook, Ink, StyleCx, TextLook, TypeRole};
-use craft_behavior::{CursorIcon, Flow, IconId, Insets, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
-use craft_theme::variant::Tone;
-use craft_theme::{ControlSize, Stateful, States};
 use egui::{Id, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{CursorIcon, Flow, IconId, Insets, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{ControlSize, Stateful, States};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

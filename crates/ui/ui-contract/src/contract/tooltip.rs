@@ -28,11 +28,11 @@ use crate::runtime::motion;
 use crate::runtime::pass_state;
 use crate::runtime::{drag, frame, pointer};
 use crate::style::{ComponentStyle, Flags, Span, StyleColor, StyleCx, SurfaceKind, SurfaceLook};
-use craft_behavior::PartRef;
-use craft_behavior::overlay::{Align, Side};
-use craft_behavior::{Metrics, OwnerClass};
-use craft_theme::Stateful;
 use egui::{Rect, Ui, Vec2};
+use halopdf_behavior::PartRef;
+use halopdf_behavior::overlay::{Align, Side};
+use halopdf_behavior::{Metrics, OwnerClass};
+use halopdf_theme::Stateful;
 
 /// Seconds the pointer rests on a component before its tooltip shows.
 pub const DELAY: f64 = 0.6;
@@ -203,7 +203,7 @@ fn text_of(core: &super::CxCore<'_>, shows_label: bool, canvas_control: bool, me
 
 /// A tooltip's text with the chord that does the same, as every tooltip shows a key: "Hide Layers (⌘,)". In a text of
 /// several lines the first is the name, and the chord follows it.
-pub fn with_chord(base: &str, chord: &craft_keymap::Chord, os: craft_keymap::Platform) -> String {
+pub fn with_chord(base: &str, chord: &halopdf_keymap::Chord, os: halopdf_keymap::Platform) -> String {
     let (name, more) = base.split_at(base.find('\n').unwrap_or(base.len()));
     format!("{name} ({}){more}", chord.display(os))
 }
@@ -462,7 +462,7 @@ impl TipText {
 impl Component for TipText {
     const ROLE: super::Role = super::Role::TOOLTIP;
     const PARTS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     type Style = TipStyle;
     type Output = egui::Response;
 
@@ -483,8 +483,8 @@ impl Component for TipText {
         Vec2::new(width, TipWords::tops(&parts, cx.style.pitch).1)
     }
 
-    fn sense(&self) -> craft_behavior::Sense {
-        craft_behavior::Sense::empty()
+    fn sense(&self) -> halopdf_behavior::Sense {
+        halopdf_behavior::Sense::empty()
     }
 
     fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {

@@ -2,10 +2,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use craft_fonts_build::ServedFace;
-use craft_ui::fonts::{Family, FetchDone, FetchWake, FontFetcher, FontRef, I18nScripts, SystemFonts, UiFonts};
-use craft_ui::testing::{Frames, trial};
 use egui::{FontFamily, FontId};
+use halopdf_fonts_build::ServedFace;
+use halopdf_ui::fonts::{Family, FetchDone, FetchWake, FontFetcher, FontRef, I18nScripts, SystemFonts, UiFonts};
+use halopdf_ui::testing::{Frames, trial};
 
 const ARABIC: &[u8] = include_bytes!("../../fonts/NotoSansArabic-test.ttf");
 /// Noto Sans with Vietnamese ổ but not ẫ.
@@ -24,11 +24,11 @@ const fn served(family: &'static str, style: &'static str, scripts: &'static [&'
 }
 
 fn coverage_of(font: &[u8]) -> &'static [u8] {
-    Box::leak(craft_fonts_build::coverage::of_face(font, 0).expect("a font").into_boxed_slice())
+    Box::leak(halopdf_fonts_build::coverage::of_face(font, 0).expect("a font").into_boxed_slice())
 }
 
 fn egui_face(name: &str) -> egui::FontData {
-    (**craft_ui::fonts::deflated_default_definitions().font_data.get(name).expect("an egui default face")).clone()
+    (**halopdf_ui::fonts::deflated_default_definitions().font_data.get(name).expect("an egui default face")).clone()
 }
 
 fn web_fonts(ui_language: &str, served: &[ServedFace]) -> UiFonts<'static> {
@@ -128,7 +128,7 @@ fn web_context(fetch: &Arc<FakeFetch>) -> (egui::Context, impl FnMut(char) -> bo
     faces[2].coverage = coverage_of(SYMBOLS);
     faces[3].coverage = coverage_of(SYMBOLS_2);
     // Arrows and technical symbols, ⌥ and ⇥ among them; never served.
-    faces[4].coverage = craft_fonts_build::coverage::encode(&[(0x2190, 0x21FF), (0x2300, 0x23FF)]).leak();
+    faces[4].coverage = halopdf_fonts_build::coverage::encode(&[(0x2190, 0x21FF), (0x2300, 0x23FF)]).leak();
     web_context_with("en", &faces, fetch)
 }
 
@@ -273,10 +273,10 @@ fn the_interface_languages_served_face_leads() {
     let han = (0x4E00, 0x9FFF);
     let faces = [
         ServedFace {
-            coverage: craft_fonts_build::coverage::encode(&[(0x3040, 0x30FF), han]).leak(),
+            coverage: halopdf_fonts_build::coverage::encode(&[(0x3040, 0x30FF), han]).leak(),
             ..served("Noto Sans CJK JP", "Regular", &["Jpan"], JP_URL, 0)
         },
-        ServedFace { coverage: craft_fonts_build::coverage::encode(&[han]).leak(), ..served("Noto Sans CJK SC", "Regular", &["Hans"], SC_URL, 0) },
+        ServedFace { coverage: halopdf_fonts_build::coverage::encode(&[han]).leak(), ..served("Noto Sans CJK SC", "Regular", &["Hans"], SC_URL, 0) },
     ];
     let fetch = Arc::new(FakeFetch::default());
     let (ctx, mut draws) = web_context_with("zh-CN", &faces, &fetch);

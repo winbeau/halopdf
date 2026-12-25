@@ -13,11 +13,11 @@ use crate::contract::{Common, OpenChange, RowHeight, RowPressed, RowState, Show}
 use crate::primitives::{ContentPainterCx, HAlign, IconSpec, Span, TextRun};
 use crate::runtime::env::Label;
 use crate::style::DataColor;
-use craft_behavior::{ColumnKey, Cursor};
-use craft_i18n::Word;
-use craft_theme::TypeRole;
-use craft_theme::variant::Tone;
 use egui::Rect;
+use halopdf_behavior::{ColumnKey, Cursor};
+use halopdf_i18n::Word;
+use halopdf_theme::TypeRole;
+use halopdf_theme::variant::Tone;
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -332,7 +332,7 @@ pub struct ListRow<'a> {
     /// label, whether or not this row has a cell in it.
     pub(super) toggle_columns: Vec<ColumnKey>,
     /// The keys of those toggle columns that have one, from the same facts: their cells show the key in the tooltip.
-    pub(super) toggle_keys: Vec<(ColumnKey, craft_keymap::Chord)>,
+    pub(super) toggle_keys: Vec<(ColumnKey, halopdf_keymap::Chord)>,
     pub(super) toggles: Vec<ToggleCell>,
     pub(super) texts: Vec<TextCell>,
     /// The status cells (`cell_status`), in the order added.
@@ -720,7 +720,7 @@ impl<'a> ListRow<'a> {
     /// asks for the row's menu, which the collection reports as `CollectionEvent::ContextMenu` hung from the button.
     #[must_use]
     pub fn row_menu(self) -> Self {
-        self.trailing_part_revealed(TrailingPart::MENU, TrailingFace::Icon(IconSpec::svg(craft_behavior::IconId::new("more"))), Label::Empty)
+        self.trailing_part_revealed(TrailingPart::MENU, TrailingFace::Icon(IconSpec::svg(halopdf_behavior::IconId::new("more"))), Label::Empty)
     }
 
     /// A component at the trailing end, as wide as it measures and at its own height up to the row's, that always

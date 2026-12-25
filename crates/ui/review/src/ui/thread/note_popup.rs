@@ -2,24 +2,24 @@
 
 use std::collections::HashMap;
 
-use craft_behavior::{GesturePhase, IconId, Metrics, Sense};
-use craft_theme::variant::{RadiusStep, Variant};
-use craft_theme::{ControlSize, CustomVariant, Mode, Rgba, States, Tokens, VariantLook};
-use craft_ui::buttons::{Button, IconButton, PressFocus};
-use craft_ui::contract::overlay::{PlacementChange, PlacementKind, ResizeEdges};
-use craft_ui::contract::{
+use egui::{Color32, CornerRadius, Pos2, Rect, Response, Ui, Vec2, pos2, vec2};
+use halopdf_behavior::{GesturePhase, IconId, Metrics, Sense};
+use halopdf_theme::variant::{RadiusStep, Variant};
+use halopdf_theme::{ControlSize, CustomVariant, Mode, Rgba, States, Tokens, VariantLook};
+use halopdf_ui::buttons::{Button, IconButton, PressFocus};
+use halopdf_ui::contract::overlay::{PlacementChange, PlacementKind, ResizeEdges};
+use halopdf_ui::contract::{
     Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, Gap, HeaderRegion, MeasureCx, Mount, NoValue, Outcome,
     Overlay, Pad, PaintUi, Pattern, Props as _, Role, Show as _, ShowContainer as _, SizeLimits, Sizing, ThemeScope, clicked,
 };
-use craft_ui::display::{Shade, Text};
-use craft_ui::layout::RowAlign;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::primitives::{IconSpec, PaintShape, TextRun, Wrap};
-use craft_ui::runtime::env::{Env, EnvView, Label};
-use craft_ui::runtime::overlay::CloseReason;
-use craft_ui::style::{ComponentStyle, DataColor, StyleCx, SurfaceKind, TypeRole, UiTokens};
-use craft_ui::text::TextField;
-use egui::{Color32, CornerRadius, Pos2, Rect, Response, Ui, Vec2, pos2, vec2};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout::RowAlign;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::primitives::{IconSpec, PaintShape, TextRun, Wrap};
+use halopdf_ui::runtime::env::{Env, EnvView, Label};
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::style::{ComponentStyle, DataColor, StyleCx, SurfaceKind, TypeRole, UiTokens};
+use halopdf_ui::text::TextField;
 
 use crate::ui::annotate::DEFAULT_COLOR;
 use crate::ui::avatar::Avatar;
@@ -401,7 +401,7 @@ impl<'a> NotePopup<'a> {
 }
 
 /// How a note pop-up draws its Reply button. An app sets it once at its root (`RootEnv::values`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui::runtime::env::EnvValue, craft_ui::contract::MemoProps)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, halopdf_ui::runtime::env::EnvValue, halopdf_ui::contract::MemoProps)]
 #[env(style)]
 #[non_exhaustive]
 pub enum NoteReplyLook {
@@ -414,7 +414,7 @@ pub enum NoteReplyLook {
 }
 
 /// The flat Reply face ([`NoteReplyLook::Flat`]).
-const FLAT_REPLY: CustomVariant = CustomVariant::new::<craft_ui::buttons::button::ButtonStyleKey>("craft_review.flat-reply", flat_reply_look);
+const FLAT_REPLY: CustomVariant = CustomVariant::new::<halopdf_ui::buttons::button::ButtonStyleKey>("craft_review.flat-reply", flat_reply_look);
 
 /// White at 60% over the note's tint, an edge in the note's colour (drawn by the pop-up) and control corners; the
 /// theme's state fills under the pointer and the press.
@@ -549,7 +549,7 @@ impl Outcome for NoteWindowOutput {
 
 /// The note pop-up's layer: a floating surface tinted with the note's colour, whose header is the title band (it
 /// moves the layer) with Close at its end, under which it paints the connector wedge.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container, unregistered)]
 struct NoteWindow {
     #[common]
@@ -672,7 +672,7 @@ struct NoteTitleStyle {
 
 /// The title band of a note pop-up: the title (cut short to fit) at the start and the age at the end, in the ink that
 /// reads on the note's colour.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(unregistered)]
 struct NoteTitle {
     #[common]

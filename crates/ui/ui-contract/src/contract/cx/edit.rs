@@ -3,10 +3,10 @@
 use super::context::{Cx, CxCore};
 use crate::contract::{Component, EditResponse, Pointer as _, Validity, ValueOf};
 use crate::primitives::Adopted;
-use craft_behavior::{
+use egui::Pos2;
+use halopdf_behavior::{
     CancelReason, EditEvent, Gesture, GestureNote, GesturePhase, Mixed, PartRef, PointerButton, PressCancel, PressPhase, Sense, Value, WheelPhase,
 };
-use egui::Pos2;
 use std::sync::Arc;
 
 impl CxCore<'_> {
@@ -239,7 +239,7 @@ impl<C: Component> Edit for Cx<'_, C> {
         let mut response = EditResponse::new(self.core.response.clone(), self.events.iter().cloned().collect(), self.validity.clone());
         response.escaped = self.core.escaped || matches!(self.events.last(), Some(EditEvent::Cancel { reason: CancelReason::Escape, .. }));
         response.submitted = self.core.submitted;
-        response.submit_mods = self.core.texts.as_ref().map_or(craft_keymap::Mods::NONE, |(_, text)| text.submit_mods());
+        response.submit_mods = self.core.texts.as_ref().map_or(halopdf_keymap::Mods::NONE, |(_, text)| text.submit_mods());
         response.left_by_tab = self.core.texts.as_ref().and_then(|(_, text)| text.left_by_tab());
         response.tab = self.core.texts.as_ref().and_then(|(_, text)| text.tab());
         response.caret = self.core.texts.as_ref().and_then(|(_, text)| text.caret());

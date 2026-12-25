@@ -8,10 +8,10 @@ use crate::testing::pictures::StoryPictures;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, story};
 use crate::tile_grid::stories::{ACTIONS, TileStoryCommand};
 use crate::tile_grid::{BadgeKind, BadgeSlot, Tile, TileActionPlace, TileBadge, TileFlag, TilePartEvent, TileZoom};
-use craft_behavior::{DisplayOrder, IconId, ItemSource, SizeHint};
-use craft_theme::Srgba;
-use craft_theme::variant::Tone;
 use egui::{Key, Modifiers, Ui, Vec2};
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource, SizeHint};
+use halopdf_theme::Srgba;
+use halopdf_theme::variant::Tone;
 
 /// The keys of the group header rows, apart from the tiles' own.
 const GROUP_KEYS: [usize; 3] = [1000, 1001, 1002];

@@ -3,8 +3,8 @@
 use crate::contract::cx::CxCore;
 use crate::runtime::egui::repaint;
 use crate::runtime::pass_state;
-use craft_behavior::{MoveMods, NavMove};
 use egui::{Context, Id, Rect, Vec2};
+use halopdf_behavior::{MoveMods, NavMove};
 
 /// What the component left untaken that a scroll region serves: page and end moves go to the innermost scroll
 /// owner around the component, and an AccessKit request to show the component reveals its rect there. Both are

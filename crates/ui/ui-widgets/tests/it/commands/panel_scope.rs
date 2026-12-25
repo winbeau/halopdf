@@ -1,12 +1,12 @@
 //! Command scopes of a layout panel and of a focused leaf, and the defaults of a command that differ by platform.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{CommandSet, Props as _, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::runtime::commands::{CommandScope, Commands as _};
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{CommandSet, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::runtime::commands::{CommandScope, Commands as _};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

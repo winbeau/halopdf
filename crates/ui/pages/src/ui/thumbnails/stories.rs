@@ -2,11 +2,11 @@
 
 use super::{PageThumbnails, ThumbnailArrangement, ThumbnailMarks, ThumbnailSection};
 use crate::ui::fixtures::{DemoPages, PAPER};
-use craft_behavior::{IconId, Selection};
-use craft_ui::runtime::commands::CommandRef;
-use craft_ui::runtime::env::Label;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_behavior::{IconId, Selection};
+use halopdf_ui::runtime::commands::CommandRef;
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 /// Pages in the strip.
 const PAGES: usize = 8;

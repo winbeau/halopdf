@@ -1,11 +1,11 @@
 //! Drop resolution: a spot under the pointer becomes the model action that moves the dragged panel or group.
 
-use craft_behavior::dock::{Action, Column, DockEdge, DockPlacement, Floating, Group, Layout, Node, Permissions, SplitSize};
-use craft_behavior::{Axis, DockSide};
-use craft_ui::docking::{DockDrag, DockSpot, DockTargets, DragUnit, resolve_drop};
-use craft_ui::testing::memory::global;
-use craft_ui::testing::{Frames, trial};
 use egui::{Context, Id, Pos2, Rect, Vec2};
+use halopdf_behavior::dock::{Action, Column, DockEdge, DockPlacement, Floating, Group, Layout, Node, Permissions, SplitSize};
+use halopdf_behavior::{Axis, DockSide};
+use halopdf_ui::docking::{DockDrag, DockSpot, DockTargets, DragUnit, resolve_drop};
+use halopdf_ui::testing::memory::global;
+use halopdf_ui::testing::{Frames, trial};
 
 const TOP_GROUP: u32 = 1;
 const TOP_SECOND_TAB: u32 = 2;

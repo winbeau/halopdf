@@ -1,8 +1,8 @@
 //! Focus scopes: initial focus, restore, trapping, panes, programmatic requests and focus after removal.
 
 use super::{control, focus, focused, id};
-use craft_ui::testing::{Frames, trial};
 use egui::Ui;
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 
 /// Spec test row "when the focused component is not shown, focus moves to the next stop in its scope, else

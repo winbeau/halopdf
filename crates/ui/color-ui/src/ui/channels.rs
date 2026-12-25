@@ -1,7 +1,7 @@
 //! The channel maths the colour area, strip, wheel and ramp share: a model channel's range and step, web-safe
 //! quantizing and the spoken form of a component.
 
-use craft_theme::{ColorModel, ModelValues, Srgba};
+use halopdf_theme::{ColorModel, ModelValues, Srgba};
 use std::ops::RangeInclusive;
 
 /// The levels of a web colour's channels: 0x00, 0x33 ... 0xFF.

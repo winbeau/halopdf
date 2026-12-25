@@ -1,12 +1,12 @@
 //! The text layout memo seen from a component's measure.
 
-use craft_behavior::Sense;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, Props as _, Role, Show as _};
-use craft_ui::primitives::TextRun;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, last_pass_text_layouts, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Response, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, Props as _, Role, Show as _};
+use halopdf_ui::primitives::TextRun;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, last_pass_text_layouts, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 

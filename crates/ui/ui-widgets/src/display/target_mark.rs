@@ -8,9 +8,9 @@ use crate::contract::{
 use crate::primitives::{PaintShape, StrokeWidth};
 use crate::runtime::env::Env;
 use crate::style::{ComponentStyle, StyleColor, StyleCx, UiTokens};
-use craft_behavior::{Metrics, Sense};
-use craft_theme::Mix as _;
 use egui::{CornerRadius, Rect, Response, Ui};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_theme::Mix as _;
 use std::f32::consts::TAU;
 
 #[cfg(feature = "suite")]

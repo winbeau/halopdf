@@ -1,14 +1,14 @@
 //! Stories of the column bar.
 
 use super::ColumnBar;
-use craft_ui::contract::{Show as _, Validity};
-use craft_ui::runtime::env::Message;
-use craft_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::contract::{Show as _, Validity};
+use halopdf_ui::runtime::env::Message;
+use halopdf_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 
 fn drag_first_divider(fixture: &mut Fixture) {
     let Some(divider) = fixture.by_label("Column 1 width") else { return };
-    let travel = 2.0 * craft_ui::testing::input::slop(fixture.ctx());
+    let travel = 2.0 * halopdf_ui::testing::input::slop(fixture.ctx());
     fixture.drag(&divider, egui::Vec2::new(travel, 0.0));
 }
 

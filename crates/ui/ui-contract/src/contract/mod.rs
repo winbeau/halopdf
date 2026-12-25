@@ -70,8 +70,6 @@ pub use container::{
     Bracket, Collapse, ContainerProps, DragBand, EndRegion, FooterPlace, FooterRegion, Gap, HeaderEdge, HeaderParts, HeaderRegion, LeastWidth, Mount,
     MoveBandCursor, Notch, POPUP_PAD, Pad, PadEdges, PaneEdge, Scroll, ScrollAnchor, ScrollIndicator, ShellPane, Sizing, ThemeScope, WrapWidth,
 };
-pub use craft_tracked::{PlainData, Revision, Tracked};
-pub use craft_ui_macros::{CommandSet, Component, Pattern, PlainData, Props, register_contract};
 #[doc(hidden)]
 pub use cx::THUMB;
 pub use cx::{
@@ -81,6 +79,8 @@ pub use entry::{Entry, step_stop, step_stops};
 #[doc(hidden)]
 pub use footer_slot::FooterSlot;
 pub use group::{GroupHandle, GroupKind, GroupState};
+pub use halopdf_tracked::{PlainData, Revision, Tracked};
+pub use halopdf_ui_macros::{CommandSet, Component, Pattern, PlainData, Props, register_contract};
 pub use held::Held;
 pub use hosted::{Hosted, HostedKey, Hosting};
 pub use items::lead_position;
@@ -112,9 +112,9 @@ pub use values::{Bind, BindCheck, BindMut, EditResponse, Hover, ItemOutput, NoVa
 use crate::runtime::memory::sub;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, Flags, StyleCx, StyleKey};
-pub use craft_behavior::Input;
-use craft_behavior::{CellSpace, ItemLayout, ItemSource, Proposal, ScrollPos, SelectionModel, Sense};
 use egui::{Id, IdSalt, Pos2, Rect, Ui, Vec2};
+pub use halopdf_behavior::Input;
+use halopdf_behavior::{CellSpace, ItemLayout, ItemSource, Proposal, ScrollPos, SelectionModel, Sense};
 use run::ShowAt;
 use std::hash::Hash;
 use std::ops::Deref;
@@ -122,10 +122,10 @@ use std::ops::Deref;
 pub use crate::runtime::drag::{DragPreview, DropMark, DropTarget, DropZone, OsFile, OsFiles, WindowDropTarget};
 #[cfg(feature = "suite")]
 pub(crate) use body::MOVE_BAND;
-pub use craft_behavior::ColumnKey;
-pub use craft_behavior::DropOperation;
-pub use craft_behavior::MiddleButton;
-pub use craft_behavior::ReorderKeys;
+pub use halopdf_behavior::ColumnKey;
+pub use halopdf_behavior::DropOperation;
+pub use halopdf_behavior::MiddleButton;
+pub use halopdf_behavior::ReorderKeys;
 pub(crate) use run::BarRules;
 pub(crate) use run::measure_under;
 #[cfg(feature = "testing")]
@@ -211,8 +211,8 @@ impl ShowShape for shape::Items {
     const DEFAULT_SENSE: Sense = Sense::CLICK.union(Sense::DRAG).union(Sense::FOCUS).union(Sense::TAKE_FOCUS);
 }
 
-/// A token only craft-ui can build: the private field and `pub(crate)` constructor let derive output in any
-/// crate implement the accessors below, while only craft-ui can call them.
+/// A token only halopdf-ui can build: the private field and `pub(crate)` constructor let derive output in any
+/// crate implement the accessors below, while only halopdf-ui can call them.
 #[derive(Debug)]
 pub struct Internal(());
 
@@ -417,7 +417,7 @@ pub trait Component: Meta + Sized {
     /// The insets from `rect` to the content rect where the component is shown: the style's padding. A component
     /// whose insets follow its rect computes them here (a sheet's row headers hold the digits of the last row its view
     /// shows). Measuring adds the style's padding.
-    fn padding(&self, _rect: Rect, style: &Self::Style) -> craft_behavior::Insets {
+    fn padding(&self, _rect: Rect, style: &Self::Style) -> halopdf_behavior::Insets {
         style.metrics().padding
     }
 
@@ -430,8 +430,8 @@ pub trait Component: Meta + Sized {
     /// as a container with `Sizing::Fill` does: the width when its caller set `Sizing::FillWidth` (a search field
     /// before a count) or `Sizing::Fill` (which takes the height as well). A component that fills by what it is
     /// overrides it: a vertical rule fills its row's height.
-    fn fills(&self) -> Option<craft_behavior::Axis> {
-        matches!(self.common(Internal::new()).sizing, Some(Sizing::FillWidth | Sizing::Fill)).then_some(craft_behavior::Axis::X)
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
+        matches!(self.common(Internal::new()).sizing, Some(Sizing::FillWidth | Sizing::Fill)).then_some(halopdf_behavior::Axis::X)
     }
 
     /// Whether the content is made to be cut where it does not fit: an elided line or a path. In a row too short for
@@ -447,8 +447,8 @@ pub trait Component: Meta + Sized {
 
     /// The distance one wheel line scrolls the component when it senses the wheel itself: the service converts the
     /// device's lines to points with it. A scroll region and a collection state theirs in their props.
-    fn wheel_notch(&self) -> craft_behavior::WheelNotch {
-        craft_behavior::WheelNotch::DEFAULT
+    fn wheel_notch(&self) -> halopdf_behavior::WheelNotch {
+        halopdf_behavior::WheelNotch::DEFAULT
     }
 
     /// Named sub-rects: thumbs, chevrons, handles, segments and the roving groups over them.

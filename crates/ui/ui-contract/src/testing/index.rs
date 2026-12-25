@@ -1,8 +1,8 @@
 //! The components index: every registered component type, grouped by gallery level, with its module and the purpose its derive recorded
-//! from the doc comment, and every craft-behavior module with the first sentence of its module docs.
+//! from the doc comment, and every halopdf-behavior module with the first sentence of its module docs.
 //!
 //! The generator binary writes `docs/components-index.md` from [`components_index`] over
-//! `craft_ui::testing::library_registrations()`; a trial of craft-ui compares the two.
+//! `halopdf_ui::testing::library_registrations()`; a trial of halopdf-ui compares the two.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -95,14 +95,14 @@ pub fn components_index(root: &Path, registered: &[&Registration]) -> String {
     }
 
     out.push_str("\n## Behaviours\n\n| Module | Purpose |\n|---|---|\n");
-    for file in top_level_files(&root.join("crates/behavior/src")) {
+    for file in top_level_files(&root.join("crates/ui/behavior/src")) {
         let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         if matches!(stem.as_str(), "lib" | "main") {
             continue;
         }
         let Ok(text) = fs::read_to_string(&file) else { continue };
         let docs: Vec<&str> = text.lines().take_while(|line| line.starts_with("//!")).map(|line| &line[3..]).collect();
-        out.push_str(&table_row(&[&format!("`craft_behavior::{stem}`"), &purpose(&docs)]));
+        out.push_str(&table_row(&[&format!("`halopdf_behavior::{stem}`"), &purpose(&docs)]));
     }
     out
 }

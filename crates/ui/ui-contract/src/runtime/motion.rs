@@ -4,9 +4,9 @@ use crate::runtime::egui::{memory as store, pass, repaint};
 use crate::runtime::env::MotionPolicy;
 use crate::runtime::frame::{self, PerViewport};
 use crate::runtime::memory::{self, MemoryStage};
-use craft_behavior::{MotionKind, Playback};
-use craft_theme::Motion;
 use egui::{Context, Id, Pos2, Rect, Vec2};
+use halopdf_behavior::{MotionKind, Playback};
+use halopdf_theme::Motion;
 use std::hash::Hash;
 
 /// Which token of `MotionTokens` gives a spec its duration and curve.

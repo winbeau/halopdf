@@ -1,20 +1,20 @@
 //! `Canvas::editor`: the canvas's editor part holds key focus and the input method, and hands the pass's inputs to the
 //! body through its `ToolPass`.
 
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, EditCommand, EditorInput, Proposal, TextPos};
-use craft_ui::buttons::Button;
-use craft_ui::canvas::{Canvas, tool_pass};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::primitives::{EditorPurpose, EditorState};
-use craft_ui::runtime::access::Role;
-use craft_ui::runtime::commands::{CommandRef, CommandState, EditCommands, resolve};
-use craft_ui::runtime::focus::{self, EditSet};
-use craft_ui::runtime::frame;
-use craft_ui::testing::focus::egui_focused;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
 use egui::{Event, Id, ImeEvent, Key, Modifiers, Rect, Vec2};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, EditCommand, EditorInput, Proposal, TextPos};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::canvas::{Canvas, tool_pass};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::primitives::{EditorPurpose, EditorState};
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::runtime::commands::{CommandRef, CommandState, EditCommands, resolve};
+use halopdf_ui::runtime::focus::{self, EditSet};
+use halopdf_ui::runtime::frame;
+use halopdf_ui::testing::focus::egui_focused;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

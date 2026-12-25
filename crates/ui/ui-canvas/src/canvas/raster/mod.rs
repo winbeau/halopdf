@@ -30,12 +30,12 @@ use crate::primitives::{
 use crate::runtime::env::Label;
 use crate::runtime::memory::Remember as _;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::geometry::quad::Homography;
-use craft_behavior::kurbo::{Point as Point64, Rect as Rect64};
-use craft_behavior::{CanvasView, Metrics, PixelSize};
 use detail::{texel_extent, texel_origin};
 use egui::epaint::{Mesh, Vertex};
 use egui::{Color32, ColorImage, Context, Id, Pos2, Response, Shape, TextureFilter, TextureOptions, Vec2, pos2};
+use halopdf_behavior::geometry::quad::Homography;
+use halopdf_behavior::kurbo::{Point as Point64, Rect as Rect64};
+use halopdf_behavior::{CanvasView, Metrics, PixelSize};
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 
@@ -165,7 +165,7 @@ fn tile_run(lo: f64, hi: f64, len: f64) -> Option<RangeInclusive<i32>> {
 
 /// `view` looking `offset` document pixels back, so the document drawn through it lands `offset` along on screen.
 fn shifted(mut view: CanvasView, offset: Vec2) -> CanvasView {
-    view.center -= craft_behavior::kurbo::Vec2::new(f64::from(offset.x), f64::from(offset.y));
+    view.center -= halopdf_behavior::kurbo::Vec2::new(f64::from(offset.x), f64::from(offset.y));
     view
 }
 

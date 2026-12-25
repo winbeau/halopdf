@@ -1,7 +1,7 @@
 //! Printer discovery and the chosen queue.
 
-use craft_print::ui::{Destination, Discover, Feedback, Printer, State};
-use craft_ui::testing::trial;
+use halopdf_system_print::ui::{Destination, Discover, Feedback, Printer, State};
+use halopdf_ui::testing::trial;
 use std::sync::mpsc::channel;
 
 fn queue(name: &str, default: bool) -> Printer {

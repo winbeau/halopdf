@@ -2,11 +2,11 @@
 
 use std::ops::Range;
 
-use craft_behavior::kurbo::{Point, Rect};
-use craft_ui::canvas::Canvas;
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::{Pos2, Ui};
+use halopdf_behavior::kurbo::{Point, Rect};
+use halopdf_ui::canvas::Canvas;
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::{MarkArea, MarkKind, PageTextSource, PageTexts, TextMark, TextMarks, TextSelection, TextSpan};
 use crate::ui::fixtures::demo_placed;
@@ -112,7 +112,7 @@ fn on_page(ui: &mut Ui, count: usize, marks: &[TextMark], selection: Option<Text
     let pages = demo_placed(count, Pos2::new(origin.x, origin.y - rise));
     let lines = Lines;
     let mut control = Some(TextMarks::new(&pages, &lines, marks));
-    let stage = craft_ui::testing::stage(ui);
+    let stage = halopdf_ui::testing::stage(ui);
     let shown = Canvas::new("Page").show_at(ui, stage, |ui, body| {
         control.take().map(|control| match selection {
             Some(selection) => control.selection(selection).show_at(ui, body.rect),
@@ -149,7 +149,7 @@ fn areas_of_each_kind(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
         MarkArea::new(0, Rect::new(0.0, 3.0 * LINE_HEIGHT, 90.0, 4.0 * LINE_HEIGHT), MarkKind::Spoken),
     ];
     let mut control = Some(TextMarks::over(&pages).areas(&areas));
-    let stage = craft_ui::testing::stage(ui);
+    let stage = halopdf_ui::testing::stage(ui);
     let shown = Canvas::new("Page").show_at(ui, stage, |ui, body| control.take().map(|control| control.show_at(ui, body.rect)));
     shown.inner.flatten().map(StoryOutput::from).unwrap_or_default()
 }

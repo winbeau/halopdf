@@ -1,13 +1,13 @@
 //! Where `Draw` puts a stroke against a closed shape's edge, and a picture on a turned quad.
 
-use craft_theme::{Contrast, Mode};
-use craft_ui::primitives::{PaintShape, StrokePlace, StrokeWidth};
-use craft_ui::runtime::env::Direction;
-use craft_ui::style::Ink;
-use craft_ui::testing::style::{paint_frame, tokens};
-use craft_ui::testing::{Frames, trial};
 use egui::epaint::{Mesh, TessellationOptions, Tessellator};
 use egui::{CornerRadius, Pos2, Rect, Shape, pos2};
+use halopdf_theme::{Contrast, Mode};
+use halopdf_ui::primitives::{PaintShape, StrokePlace, StrokeWidth};
+use halopdf_ui::runtime::env::Direction;
+use halopdf_ui::style::Ink;
+use halopdf_ui::testing::style::{paint_frame, tokens};
+use halopdf_ui::testing::{Frames, trial};
 
 /// Slack for the polygon a tessellated circle is.
 const EPS: f32 = 0.05;

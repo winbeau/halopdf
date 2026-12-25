@@ -1,12 +1,12 @@
 //! The drawer's own logic: how an edit changes the toolbar and what a drop on the rail asks for, and which of its tools
 //! drag, where the rail leaves group gaps and which side the drawer opens on.
 
-use craft_ui::contract::Tracked;
-use craft_ui::rails::{DropAt, RailTool, ToolSlot, ToolbarEdit, apply_toolbar_edit};
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::runtime::drag;
-use craft_ui::testing::{Fixture, Registry, trial};
 use egui::Vec2;
+use halopdf_ui::contract::Tracked;
+use halopdf_ui::rails::{DropAt, RailTool, ToolSlot, ToolbarEdit, apply_toolbar_edit};
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::runtime::drag;
+use halopdf_ui::testing::{Fixture, Registry, trial};
 
 const UNDO: u8 = 1;
 const REDO: u8 = 2;
@@ -41,9 +41,9 @@ fn a_tool_moved_down_its_own_slot_lands_at_the_index_after_it_leaves() {
 // The drawer opened from the rail's Edit Toolbar button gives the focus back to that button when it closes.
 #[trial]
 fn closing_the_drawer_returns_the_focus_to_the_rails_edit_toolbar_button() {
-    use craft_ui::rails::{DrawerGroup, LastUsed, ToolRail, ToolbarDrawer};
-    use craft_ui::testing::Fixture;
     use egui::{Key, Modifiers};
+    use halopdf_ui::rails::{DrawerGroup, LastUsed, ToolRail, ToolbarDrawer};
+    use halopdf_ui::testing::Fixture;
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -55,7 +55,7 @@ fn closing_the_drawer_returns_the_focus_to_the_rails_edit_toolbar_button() {
         let groups = [DrawerGroup::new("Edit", vec![tool(UNDO), tool(REDO), tool(CUT)])];
         let rail = ToolRail::new("Tools", &slots, &UNDO, &last).edit_toolbar("Customize").show_rail(ui, |_, _| {});
         let opener = rail.edit_toolbar.expect("the rail shows its Edit Toolbar button");
-        if craft_ui::contract::clicked(&opener) {
+        if halopdf_ui::contract::clicked(&opener) {
             shown.set(true);
         }
         if shown.get() && ToolbarDrawer::new(rail.response.rect, &groups, &slots, None).opened_by(&opener).show(ui).closed {
@@ -68,13 +68,13 @@ fn closing_the_drawer_returns_the_focus_to_the_rails_edit_toolbar_button() {
     assert!(open.get(), "the button opened the drawer");
     fixture.key(Key::Escape, Modifiers::NONE).idle(6);
     assert!(!open.get(), "Escape closed the drawer");
-    let focused = craft_ui::testing::access::focused_key(fixture.tree());
+    let focused = halopdf_ui::testing::access::focused_key(fixture.tree());
     assert!(fixture.by_label("Customize").is_some_and(|button| button.node == focused), "the focus is back on Edit Toolbar");
 }
 
 /// Whether `label`'s row of the drawer `story` (opened from the rail's Edit Toolbar button) starts a drag, for each label.
 fn drawer_drags(story: &str, labels: &[&str]) -> Vec<bool> {
-    let registry = Registry::of(&[craft_ui::testing::register]);
+    let registry = Registry::of(&[halopdf_ui::testing::register]);
     let entry = registry.stories().iter().find(|entry| entry.story.name == story).expect("the drawer story");
     let mut fixture = Fixture::story(&entry.story);
     fixture.settle();
@@ -128,7 +128,7 @@ fn adding_a_grouped_tool_keeps_the_group_entry() {
 /// hold a selection.
 #[trial]
 fn a_click_on_a_tool_selects_it_and_no_row_stays_selected() {
-    use craft_ui::rails::{DrawerGroup, ToolbarDrawer};
+    use halopdf_ui::rails::{DrawerGroup, ToolbarDrawer};
     use std::cell::Cell;
     use std::rc::Rc;
     let picked = Rc::new(Cell::new(None::<u8>));
@@ -152,7 +152,7 @@ fn a_click_on_a_tool_selects_it_and_no_row_stays_selected() {
 /// A slot that ends a group leaves a wider gap before the next slot than the slots inside a group leave.
 #[trial]
 fn a_slot_that_ends_a_group_leaves_a_wider_gap_than_slots_within_a_group() {
-    use craft_ui::rails::{LastUsed, ToolRail};
+    use halopdf_ui::rails::{LastUsed, ToolRail};
     let slots = Tracked::new(vec![slot(0, &[UNDO]), ToolSlot::ending_group(1, vec![tool(REDO)]), slot(2, &[CUT])]);
     let last = Tracked::new(LastUsed::default());
     let mut fixture = Fixture::new(move |ui| {
@@ -168,9 +168,9 @@ fn a_slot_that_ends_a_group_leaves_a_wider_gap_than_slots_within_a_group() {
 /// The drawer opens on the side of the rail it is told to, for either side.
 #[trial]
 fn the_drawer_opens_on_the_side_it_is_given() {
-    use craft_behavior::overlay::Side;
-    use craft_ui::rails::{DrawerGroup, ToolbarDrawer};
     use egui::{Pos2, Rect};
+    use halopdf_behavior::overlay::Side;
+    use halopdf_ui::rails::{DrawerGroup, ToolbarDrawer};
     const ROOM: Vec2 = Vec2::new(480.0, 320.0);
     for opens in [Side::End, Side::Start] {
         let x = if opens == Side::Start { ROOM.x - 48.0 } else { 0.0 };
@@ -191,13 +191,13 @@ fn the_drawer_opens_on_the_side_it_is_given() {
 // working button.
 #[trial]
 fn the_edit_toolbar_button_takes_the_apps_icon() {
-    use craft_ui::rails::{LastUsed, ToolRail};
+    use halopdf_ui::rails::{LastUsed, ToolRail};
     let slots = Tracked::new(vec![slot(0, &[UNDO])]);
     let last = Tracked::new(LastUsed::default());
     let mut fixture = Fixture::new(move |ui| {
         let _ = ToolRail::new("Tools", &slots, &UNDO, &last)
             .edit_toolbar("Customize")
-            .edit_icon(craft_behavior::IconId::new("settings"))
+            .edit_icon(halopdf_behavior::IconId::new("settings"))
             .show_rail(ui, |_, _| {});
     });
     fixture.idle(12);

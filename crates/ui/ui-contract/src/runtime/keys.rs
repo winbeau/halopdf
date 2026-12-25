@@ -5,9 +5,9 @@
 use crate::runtime::commands::{ClipContent, FirePhase};
 use crate::runtime::egui::input::Action;
 use crate::runtime::frame::PerViewport;
-use craft_behavior::EditCommand;
-use craft_keymap::{Chord, Key, KeyInput, Layout, Mods};
 use egui::{Context, Id, IdMap, Vec2, ViewportId};
+use halopdf_behavior::EditCommand;
+use halopdf_keymap::{Chord, Key, KeyInput, Layout, Mods};
 use std::collections::HashMap;
 
 mod claims;
@@ -24,7 +24,7 @@ pub use claims::claim;
 pub use claims::take_claimed;
 pub(crate) use claims::{fire_claimed, hold_escape, take_first_claimed};
 /// The types `Intents` reads and returns, for an app that reads the window's intents (`with_window_intents`).
-pub use craft_behavior::{AccessRequest, Intent, MoveMods, NavMove, PartRef};
+pub use halopdf_behavior::{AccessRequest, Intent, MoveMods, NavMove, PartRef};
 pub(crate) use input::{claims_press, count_sent, input_hook, keys_state, queue_nav, sent, take_menu_keys, take_nav};
 #[doc(hidden)]
 pub use input::{down, keyed};

@@ -3,8 +3,8 @@
 use super::egui::repaint;
 use crate::runtime::memory::MemoryStage;
 use crate::runtime::pass_state;
-use craft_behavior::{CancelReason, Gesture, GestureId, Value};
 use egui::{Context, Id};
+use halopdf_behavior::{CancelReason, Gesture, GestureId, Value};
 
 /// The latest `cancel_all`: a serial that grows with each call, and why.
 #[derive(Clone, Copy, Default)]

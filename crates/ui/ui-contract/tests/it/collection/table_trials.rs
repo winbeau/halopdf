@@ -2,14 +2,14 @@
 
 use super::kit::{Count, Dismissed, Row};
 use super::table::Table;
-use craft_behavior::{CanvasTransform, ColumnKey, ColumnWidth, ItemSource, keyed};
-use craft_ui::contract::{
+use egui::{Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{CanvasTransform, ColumnKey, ColumnWidth, ItemSource, keyed};
+use halopdf_ui::contract::{
     CollectionEvent, CollectionProps, CollectionResponse, ColumnEvent, ColumnKind, ColumnSpec, Props as _, ShowCollection as _, ToggleColumn,
 };
-use craft_ui::runtime::drag::{self, DropMark};
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, input, pointer, trial};
-use egui::{Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_ui::runtime::drag::{self, DropMark};
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, input, pointer, trial};
 use std::cell::RefCell;
 
 const ORIGIN: Pos2 = Pos2::new(10.0, 10.0);
@@ -79,7 +79,7 @@ impl Scene {
             .filter_map(|event| {
                 if let CollectionEvent::Toggle(edit) = event {
                     edit.value()
-                        .filter(|_| matches!(edit, craft_behavior::EditEvent::Set { .. } | craft_behavior::EditEvent::Commit { .. }))
+                        .filter(|_| matches!(edit, halopdf_behavior::EditEvent::Set { .. } | halopdf_behavior::EditEvent::Commit { .. }))
                         .map(|toggle| (toggle.key, toggle.on))
                 } else {
                     None
@@ -240,11 +240,11 @@ fn a_toggle_column_key_flips_the_column_on_the_selected_rows() {
     const SOLO: ColumnKey = ColumnKey::new("solo");
     let rows: Vec<(usize, bool)> = vec![(10, false), (11, false), (12, false)];
     let props = || {
-        CollectionProps::new().select(craft_ui::contract::SelectMode::Multi).space(craft_ui::contract::SpaceAction::ToggleCell).columns(vec![
+        CollectionProps::new().select(halopdf_ui::contract::SelectMode::Multi).space(halopdf_ui::contract::SpaceAction::ToggleCell).columns(vec![
             ColumnSpec::new(NAME, "Name", ColumnWidth::Fixed(COL)),
             ColumnSpec::new(SOLO, "Solo", ColumnWidth::Fixed(COL)).kind(ColumnKind::Toggle(ToggleColumn::sweepable())),
             ColumnSpec::new(MUTE, "Mute", ColumnWidth::Fixed(COL)).kind(ColumnKind::Toggle(
-                ToggleColumn::sweepable().key(craft_keymap::Chord::new(craft_keymap::Mods::SHIFT, craft_keymap::Key::Space)),
+                ToggleColumn::sweepable().key(halopdf_keymap::Chord::new(halopdf_keymap::Mods::SHIFT, halopdf_keymap::Key::Space)),
             )),
         ])
     };
@@ -259,7 +259,7 @@ fn a_toggle_column_key_flips_the_column_on_the_selected_rows() {
     pointer::click(&mut frames, name(11), &mut show);
     let mut press = |key: Key, mods: Modifiers| {
         frames.frame(vec![input::key_press(key, mods)], &mut show);
-        frames.frame(vec![craft_ui::testing::focus::key_release(key, mods)], &mut show);
+        frames.frame(vec![halopdf_ui::testing::focus::key_release(key, mods)], &mut show);
     };
     press(Key::ArrowDown, Modifiers::SHIFT);
     scene.events.borrow_mut().clear();
@@ -286,7 +286,7 @@ fn a_toggle_column_key_flips_the_column_on_the_selected_rows() {
 /// Four rows, the third a sub-row of the second (`ItemSource::sub_row`) without indent.
 struct WithSubRow;
 
-impl craft_behavior::DisplayOrder<usize> for WithSubRow {
+impl halopdf_behavior::DisplayOrder<usize> for WithSubRow {
     fn len(&self) -> usize {
         4
     }

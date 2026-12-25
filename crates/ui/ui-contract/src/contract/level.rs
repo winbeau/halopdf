@@ -3,10 +3,10 @@
 //!
 //! The level follows the architectural kind, by the first of these rules that matches: a type of one of the
 //! [`FOUNDATION_MODULES`] (a viewer's demos of tokens and mechanisms, not components) is a Foundation; a component with
-//! `canvas_control` is a Primitive; a pattern is a Pattern, except a craft-ui `shell::*` pattern (not
-//! `shell::title_bar`), which is a Shell; a craft-ui component takes the first row of [`LIBRARY`] whose module
+//! `canvas_control` is a Primitive; a pattern is a Pattern, except a halopdf-ui `shell::*` pattern (not
+//! `shell::title_bar`), which is a Shell; a halopdf-ui component takes the first row of [`LIBRARY`] whose module
 //! prefix holds its module; a component of a family crate is a Control when it is a leaf and a Composite when it
-//! has a body or items. A craft-ui component no row matches has no level, and the
+//! has a body or items. A halopdf-ui component no row matches has no level, and the
 //! `catalog_names_are_unique_pascal_case_and_every_type_has_a_level` trial fails.
 //! The surface is declared per type in `level_table.rs` (the old gallery's `.on(Surface::..)`); a type with no row
 //! sits on the panel.
@@ -17,7 +17,7 @@ use super::{Probe, ShapeKind};
 use std::collections::BTreeMap;
 
 /// Where a type sits in the design system, in the order a viewer lists them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, craft_ui_macros::PlainData)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, halopdf_ui_macros::PlainData)]
 #[non_exhaustive]
 pub enum Level {
     /// Colours, the edit lifecycle, stock egui.
@@ -87,9 +87,9 @@ pub enum StoryLayout {
 use Level::{Composites, Controls, Foundations, Patterns, Primitives, Shells};
 
 /// Modules whose registrations are a viewer's demos of the foundations: the theme's tokens and the edit lifecycle.
-const FOUNDATION_MODULES: [&str; 1] = ["craft_ui_gallery::foundations"];
+const FOUNDATION_MODULES: [&str; 1] = ["halopdf_ui_gallery::foundations"];
 
-/// Where the craft-ui modules sit: a module prefix and its level. The first row that holds a module wins,
+/// Where the halopdf-ui modules sit: a module prefix and its level. The first row that holds a module wins,
 /// so a row for a module inside a prefix comes before the prefix.
 const LIBRARY: &[(&str, Level)] = &[
     ("bars::breadcrumb", Controls),
@@ -134,20 +134,20 @@ const LIBRARY: &[(&str, Level)] = &[
     ("value_drag", Controls),
 ];
 
-/// The crates of the craft-ui library: the facade, whose name the tables give every type of the library, and the
+/// The crates of the halopdf-ui library: the facade, whose name the tables give every type of the library, and the
 /// crates it re-exports, as `module_path!` spells them.
 const LIBRARY_CRATES: [&str; 8] = [
-    "craft_ui",
-    "craft_ui_runtime",
-    "craft_ui_contract",
-    "craft_ui_widgets",
-    "craft_ui_panels",
-    "craft_ui_canvas",
-    "craft_ui_patterns",
-    "craft_ui_shell",
+    "halopdf_ui",
+    "halopdf_ui_runtime",
+    "halopdf_ui_contract",
+    "halopdf_ui_widgets",
+    "halopdf_ui_panels",
+    "halopdf_ui_canvas",
+    "halopdf_ui_patterns",
+    "halopdf_ui_shell",
 ];
 
-/// `module`'s path inside the craft-ui library, without the crate name; `None` for a module of another crate.
+/// `module`'s path inside the halopdf-ui library, without the crate name; `None` for a module of another crate.
 fn library_path(module: &str) -> Option<&str> {
     let (krate, inside) = module.split_once("::")?;
     LIBRARY_CRATES.contains(&krate).then_some(inside)
@@ -166,7 +166,7 @@ fn parts(registration: &Registration) -> (&'static str, &'static str, Option<&Pr
     }
 }
 
-/// The level of `registration`; `None` for a craft-ui component that no row of [`LIBRARY`] holds.
+/// The level of `registration`; `None` for a halopdf-ui component that no row of [`LIBRARY`] holds.
 fn level_of(registration: &Registration) -> Option<Level> {
     let (module, _, probe) = parts(registration);
     if FOUNDATION_MODULES.iter().any(|prefix| within(module, prefix)) {
@@ -193,7 +193,7 @@ fn surface_of(registration: &Registration) -> Surface {
 }
 
 /// The crate target and short name of a registered type, as the tables name it: a type of the library under the
-/// library's own name, `craft_ui`, whichever of its crates declares it.
+/// library's own name, `halopdf_ui`, whichever of its crates declares it.
 fn table_key(registration: &Registration) -> (&'static str, &'static str) {
     let path = base_path(parts(registration).1);
     let target = registration.crate_target();
@@ -344,7 +344,7 @@ pub fn story_title(type_name: &str, story: &str) -> String {
 
 /// The rows of the surface and story layout tables whose type is not among `linked`, in every crate that has a type
 /// there, and the layout rows whose story group none of the type's linked stories has. The library's crates are
-/// linked together only above them, so the craft-ui facade's trials run it with every registration of the library.
+/// linked together only above them, so the halopdf-ui facade's trials run it with every registration of the library.
 #[cfg(feature = "testing")]
 #[doc(hidden)]
 pub fn stale_table_rows(registry: &crate::testing::Registry) -> Vec<String> {

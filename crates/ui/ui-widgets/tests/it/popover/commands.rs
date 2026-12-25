@@ -1,13 +1,13 @@
 //! A key command closes the open popovers, except the one whose content declares the command's scope.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, CommandSet, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::popover::Popover;
-use craft_ui::runtime::commands::Commands as _;
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Id, Key, Modifiers};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, CommandSet, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::commands::Commands as _;
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

@@ -3,7 +3,7 @@
 
 use super::PageKey;
 
-pub use craft_behavior::MiddleButton;
+pub use halopdf_behavior::MiddleButton;
 
 /// The navigation choices, with Photoshop's defaults.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,7 +44,7 @@ pub struct NavigationOptions {
     /// A touchpad's scroll glides on after the fingers lift. Off.
     pub touchpad_glide: bool,
     /// What the middle button does over the canvas background. `Pan`.
-    pub middle_button: craft_behavior::MiddleButton,
+    pub middle_button: halopdf_behavior::MiddleButton,
     /// The middle-button scroll runs the other way. Off.
     pub invert_middle: bool,
     /// How a middle-button autoscroll feels under [`MiddleButton::AutoScroll`]. [`MiddleAutoscrollFeel::Edge`].
@@ -105,7 +105,7 @@ impl Default for NavigationOptions {
             eased_wheel: false,
             eased_wheel_zoom: false,
             touchpad_glide: false,
-            middle_button: craft_behavior::MiddleButton::default(),
+            middle_button: halopdf_behavior::MiddleButton::default(),
             invert_middle: false,
             middle_autoscroll: MiddleAutoscrollFeel::Edge,
         }

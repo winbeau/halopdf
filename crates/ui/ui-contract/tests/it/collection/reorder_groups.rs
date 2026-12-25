@@ -2,12 +2,12 @@
 //! itself, and the drop a release would make, reported while the drag is held.
 
 use super::kit::{Dismissed, List, ROW_H, Row, Words};
-use craft_ui::contract::{CollectionEvent, CollectionResponse, PendingDrop, Props as _, SelectMode, ShowCollection as _};
-use craft_ui::runtime::drag;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Frames, trial};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_ui::contract::{CollectionEvent, CollectionResponse, PendingDrop, Props as _, SelectMode, ShowCollection as _};
+use halopdf_ui::runtime::drag;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::RefCell;
 
 const ORIGIN: Pos2 = Pos2::new(10.0, 10.0);

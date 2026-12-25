@@ -1,12 +1,12 @@
 //! The command sets the library itself declares.
 
 use crate::runtime::frame::ChromeToggle;
-use craft_behavior::EditCommand;
-use craft_keymap::CommandRef;
+use halopdf_behavior::EditCommand;
+use halopdf_keymap::CommandRef;
 
 /// The edit commands (11.3). A focused component that lists one in `KEYS.edits` takes it as
 /// `Intent::Edit`; otherwise it is an app command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "edit")]
 #[non_exhaustive]
 pub enum EditCommands {
@@ -77,7 +77,7 @@ impl EditCommands {
 
 /// The `window` commands (16.3): a floating container moves and resizes from the keyboard. macOS binds no chord to
 /// them (9.2): the title-row menu offers both.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "window", scope = "window")]
 #[non_exhaustive]
 pub enum WindowCommand {
@@ -93,7 +93,7 @@ pub enum WindowCommand {
 // was pressed in, and the window's shell hides its panels (`FrameOutput.chrome_toggles`). Rebinding a command moves its key.
 
 /// The `window` commands that hide the panels of the window they run in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "window")]
 #[non_exhaustive]
 pub enum ChromeCommand {
@@ -107,7 +107,7 @@ pub enum ChromeCommand {
 
 /// The `window` commands that move focus between the window's panes and onto its menu bar (spec 9.4, 9.7). Their keys
 /// are the window's before any component's; a chord another command binds is that command's (`WindowShortcut`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "window")]
 #[non_exhaustive]
 pub enum NavCommand {

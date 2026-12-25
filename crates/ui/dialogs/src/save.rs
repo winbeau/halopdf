@@ -11,12 +11,12 @@
 //! - **An email attachment's temporary copy** ([`is_mail_temp_copy`]): Save asks where to keep
 //!   the document, as for a new one; that folder is no place to keep work.
 //! - **The file changed on disk** since the document was opened or last saved (another app
-//!   wrote it): Save asks first ([`SaveStep::AskChangedOnDisk`]); the app opens craft-ui's
+//!   wrote it): Save asks first ([`SaveStep::AskChangedOnDisk`]); the app opens halopdf-ui's
 //!   `StandardPrompt::changed_on_disk` and answers with [`SaveFlow::replace`] (Replace),
 //!   [`SaveFlow::save_elsewhere`] (Save As, keeps both) or [`SaveFlow::cancel`]. Only when
 //!   confirming the document's own file (storytold/photocraft#6596, storytold/pdfcraft#2166).
 //!
-//! It is egui-free: the questions are steps the app answers, as with craft-quit's `CloseGuard`,
+//! It is egui-free: the questions are steps the app answers, as with halopdf-quit's `CloseGuard`,
 //! which hands its `GuardStep::Save(doc)` to [`SaveFlow::start`] and hears back through
 //! [`SaveFlow::written`] (`CloseGuard::saved`) or a cancelled step (`CloseGuard::save_failed`).
 
@@ -24,8 +24,8 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft_host::{FileFilter, Files, PickId, PickRequest};
-use craft_platform::watch::FileWatch;
+use halopdf_desktop::watch::FileWatch;
+use halopdf_host::{FileFilter, Files, PickId, PickRequest};
 
 /// Where a save writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

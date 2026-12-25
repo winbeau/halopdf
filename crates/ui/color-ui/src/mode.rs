@@ -1,8 +1,8 @@
 //! [`AreaMode`]: what a colour area and its strip show.
 
 #[cfg(feature = "ui")]
-use craft_theme::ModelValues;
-use craft_theme::{ColorModel, HsbModel, LabModel, OklchModel, RgbModel};
+use halopdf_theme::ModelValues;
+use halopdf_theme::{ColorModel, HsbModel, LabModel, OklchModel, RgbModel};
 
 /// What the area and the strip show: the strip's component and the area's two, across (growing to
 /// the right) and down (growing upwards). The nine modes of PhotoCraft's Color Picker, with

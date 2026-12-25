@@ -6,8 +6,8 @@ use crate::contract::{Common, Component, Cx, DisabledLook, PaintUi, Role};
 use crate::primitives::ContentPainterCx;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{Metrics, Sense};
 use egui::{Rect, Response};
+use halopdf_behavior::{Metrics, Sense};
 use std::any::Any;
 use std::sync::Arc;
 
@@ -73,14 +73,14 @@ pub enum ThumbTarget {
 impl ThumbTarget {
     /// The thumbnail a part of a row names, as a collection reports the part under the pointer
     /// (`ContextMenuRequest::part`); `None` for any other part.
-    pub fn of_part(part: craft_behavior::PartRef) -> Option<ThumbTarget> {
+    pub fn of_part(part: halopdf_behavior::PartRef) -> Option<ThumbTarget> {
         let at = part.index.filter(|_| part.key == super::show::THUMB)?;
         usize::try_from(at).ok().map(target_at)
     }
 
     /// The row part this thumbnail is, the inverse of [`ThumbTarget::of_part`]: a thumbnail is a pointer-only part
     /// with no access node, so a test finds its place by this part.
-    pub fn part(self) -> craft_behavior::PartRef {
+    pub fn part(self) -> halopdf_behavior::PartRef {
         let at = match self {
             ThumbTarget::First => 0,
             ThumbTarget::Extra(i) => i + 1,

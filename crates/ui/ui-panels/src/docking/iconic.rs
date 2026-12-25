@@ -18,11 +18,11 @@ use crate::primitives::{IconSpec, TextRun};
 use crate::runtime::env::Label;
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, Corners, GlyphRole, StyleColor, StyleCx, SurfaceKind};
-use craft_behavior::dock::{Column, DockEdge, Group};
-use craft_behavior::overlay::Side;
-use craft_behavior::{Axis, CursorIcon, DockSide, Metrics, PartKey, PressPhase, Sense, Value};
-use craft_theme::ControlSize;
 use egui::{Id, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::dock::{Column, DockEdge, Group};
+use halopdf_behavior::overlay::Side;
+use halopdf_behavior::{Axis, CursorIcon, DockSide, Metrics, PartKey, PressPhase, Sense, Value};
+use halopdf_theme::ControlSize;
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -534,7 +534,7 @@ impl<P: Value + Hash + Debug + 'static> Component for IconicColumn<'_, P> {
         let flat = self.flat();
         let popup = cx.popup("flyout");
         let dragging =
-            |phase: PressPhase| matches!(phase, PressPhase::DragStart { start, .. } if start.button == craft_behavior::PointerButton::Primary);
+            |phase: PressPhase| matches!(phase, PressPhase::DragStart { start, .. } if start.button == halopdf_behavior::PointerButton::Primary);
         let mut began = false;
         for (group, extent) in &plan.groups {
             if dragging(cx.part(GRIP.at(*group as u64)).press.phase)

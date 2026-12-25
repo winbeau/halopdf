@@ -3,8 +3,8 @@
 
 use crate::list::ThumbAspect;
 use crate::primitives::ContentPainterCx;
-use craft_behavior::IconId;
 use egui::Rect;
+use halopdf_behavior::IconId;
 use std::fmt;
 use std::sync::Arc;
 

@@ -1,21 +1,21 @@
 //! [`FileListPicker`]: a list of chosen files (or one folder) with Browse, Remove and the other list buttons, inside a
 //! dialog that loads several files.
 
-use craft_behavior::{DisplayOrder, EditEvent, ItemSource, Selection};
-use craft_host::{PickId, PickKind, PickRequest};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{
+use egui::{Response, Ui};
+use halopdf_behavior::{DisplayOrder, EditEvent, ItemSource, Selection};
+use halopdf_host::{PickId, PickKind, PickRequest};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{
     Bind, BodyCx, CollectionEvent, Entry, Held, NoValue, Outcome, Pad, Props as _, Remember as _, ReorderRule, SelectMode, Show as _,
     ShowCollection as _, ShowContainer as _, Sizing, clicked,
 };
-use craft_ui::display::{Shade, Text};
-use craft_ui::form::Field;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::list::{List, ListRow};
-use craft_ui::pickers::Select;
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::style::SurfaceKind;
-use egui::{Response, Ui};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::style::SurfaceKind;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ pub(crate) mod stories;
 /// The list shows this many rows, then scrolls.
 const LIST_ROWS: u16 = 6;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the file list picker.
     pub struct FileListWords {
         use_label: "fileListPicker.use" = "Use:";
@@ -118,7 +118,7 @@ impl Outcome for FileListPickerOutput {
 ///
 /// The list shows six rows and scrolls the rest.
 #[must_use = "show the picker with `show`"]
-#[derive(craft_ui::contract::Pattern, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Pattern, halopdf_ui::contract::Props)]
 pub struct FileListPicker<'a> {
     label: Label,
     list: Bind<'a, FileList>,

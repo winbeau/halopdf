@@ -6,10 +6,10 @@ use crate::contract::{
 };
 use crate::primitives::{Glyph, PaintShape, StrokeWidth};
 use crate::style::{ComponentStyle, IconLook, StyleCx, UiTokens, ink_color, rgba_color};
-use craft_behavior::{Metrics, Sense};
-use craft_i18n::Direction;
 use egui::emath::GuiRounding as _;
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_i18n::Direction;
 
 /// A quarter turn: closed points to the end, open points down.
 const QUARTER_TURN: f32 = std::f32::consts::FRAC_PI_2;

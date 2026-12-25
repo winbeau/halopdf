@@ -2,8 +2,8 @@
 
 pub use crate::runtime::env::ColumnAlign;
 use crate::runtime::env::Label;
-use craft_behavior::{ColumnKey, ColumnWidth};
-use craft_keymap::Chord;
+use halopdf_behavior::{ColumnKey, ColumnWidth};
+use halopdf_keymap::Chord;
 
 /// A toggle column: its cells flip by click, and a drag across them sweeps one value over all of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -81,7 +81,7 @@ pub struct ColumnSpec {
     /// The first press on the header sorts descending: sizes, dates and ratings, where the largest comes first.
     pub first_descending: bool,
     /// The icon the column's cells show: the name of a cell that has no header text.
-    pub icon: Option<craft_behavior::IconId>,
+    pub icon: Option<halopdf_behavior::IconId>,
     /// The header's tooltip: the column's long name where the header text abbreviates it. Without one the header shows
     /// the header row's help.
     pub tip: Option<Label>,
@@ -202,7 +202,7 @@ impl ColumnSpec {
 
     /// The icon the column's cells show. A cell of a column with no header text is named after it.
     #[must_use]
-    pub fn icon(mut self, icon: craft_behavior::IconId) -> Self {
+    pub fn icon(mut self, icon: halopdf_behavior::IconId) -> Self {
         self.icon = Some(icon);
         self
     }

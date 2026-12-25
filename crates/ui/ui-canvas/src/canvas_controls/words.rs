@@ -1,6 +1,6 @@
 //! Built-in words of the canvas controls family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the canvas controls: the guides' accessible names and position labels (`guides`), the
     /// marquee's accessible description (`marquee`) and the row labels of the brush resize readout
     /// (`brushResize`).

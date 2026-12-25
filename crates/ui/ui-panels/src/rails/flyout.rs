@@ -11,9 +11,9 @@ use crate::menu::{self, Menu, MenuItem};
 use crate::runtime::commands::{CommandRef, FireSource, ResolvedCommand};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, GlyphRole, StyleCx};
-use craft_behavior::overlay::{Align, Side};
-use craft_behavior::{HitLevel, HitPriority, IconId, Metrics, PartKey, PointerButton, PressPhase, Sense, Value};
 use egui::{Rect, Response, Vec2};
+use halopdf_behavior::overlay::{Align, Side};
+use halopdf_behavior::{HitLevel, HitPriority, IconId, Metrics, PartKey, PointerButton, PressPhase, Sense, Value};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

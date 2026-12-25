@@ -1,7 +1,7 @@
 //! `Env::folder` and `Env::collator`: the text folding and the sort order of the scope's language.
 
 use super::{Env, EnvView, Scoped};
-use craft_i18n::{Collator, Folder};
+use halopdf_i18n::{Collator, Folder};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 

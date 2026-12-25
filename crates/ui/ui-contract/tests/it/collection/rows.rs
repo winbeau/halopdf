@@ -2,20 +2,20 @@
 //! leaves the source.
 
 use super::kit::{Count, Dismissed, List, ROW_H, RowOut, Words};
-use craft_behavior::{
+use egui::{Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{
     CellAt, CellRange, CellSelection, ColumnKey, EditEvent, EditEvents, ItemSource, PartKey, ScrollPos, Selection, SelectionModel as _, Sense,
     SheetLayout, SpanLayout, keyed,
 };
-use craft_ui::contract::{
+use halopdf_ui::contract::{
     Bind, BindMut, Collection, CollectionEvent, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, EditResponse, Focus as _,
     MeasureCx, PartsCx, Props as _, Role, SelectMode, ShowCollection as _, request_rename,
 };
-use craft_ui::runtime::focus::{FocusTarget, request};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, input, pointer, trial};
-use craft_ui_test_kit::contract::PlainStyle;
-use egui::{Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
+use halopdf_ui::runtime::focus::{FocusTarget, request};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, input, pointer, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::{Cell, RefCell};
 
 /// Places that differ by less are the same place: the rounding of the layout.
@@ -63,7 +63,7 @@ impl Log {
 
 /// A row that records its rect and focus, with two focusable parts when it has children and a tall measure for
 /// the key 1 of an auto-height list.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct ProbeRow {
     #[common]
     common: Common,
@@ -123,7 +123,7 @@ impl Component for ProbeRow {
 }
 
 /// A list of `ProbeRow`s over `SpanLayout`, rows of the control height or of the heights they measure.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(collection)]
 struct Probe<'a> {
     #[common]
@@ -142,7 +142,7 @@ impl<'a> Probe<'a> {
     fn new(select: SelectMode) -> Self {
         Probe {
             common: Common::new(),
-            props: ContainerProps::new().sizing(craft_ui::contract::Sizing::Fill),
+            props: ContainerProps::new().sizing(halopdf_ui::contract::Sizing::Fill),
             items: CollectionProps::new().select(select),
             selection: None,
             scroll: None,
@@ -219,7 +219,7 @@ impl Collection for Probe<'_> {
 }
 
 /// A sheet of `CELL_W` columns over `SheetLayout`, with the first column frozen.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(collection)]
 struct Sheet<'a> {
     #[common]
@@ -236,7 +236,7 @@ impl<'a> Sheet<'a> {
     fn new() -> Self {
         Sheet {
             common: Common::new(),
-            props: ContainerProps::new().sizing(craft_ui::contract::Sizing::Fill),
+            props: ContainerProps::new().sizing(halopdf_ui::contract::Sizing::Fill),
             items: CollectionProps::new().select(SelectMode::Cells),
             selection: None,
         }
@@ -285,7 +285,7 @@ impl Collection for Sheet<'_> {
 
 fn press(frames: &mut Frames, key: Key, mods: Modifiers, show: &mut impl FnMut(&mut Ui)) {
     frames.frame(vec![input::key_press(key, mods)], &mut *show);
-    frames.frame(vec![craft_ui::testing::focus::key_release(key, mods)], &mut *show);
+    frames.frame(vec![halopdf_ui::testing::focus::key_release(key, mods)], &mut *show);
 }
 
 /// A key press and release with the focus record cleared first, so it holds only what the key's frames saw.
@@ -320,7 +320,7 @@ fn forward_enters_a_rows_children_and_arrows_and_escape_leave_them() {
     assert_eq!(last_focus(), None, "the lead row alone holds focus until Forward");
     tap(&mut frames, log, Key::ArrowRight, &mut show);
     assert_eq!(last_focus(), Some((0, "a")), "Forward enters the row's first child");
-    assert_eq!(craft_ui::testing::focus::egui_focused(&frames.ctx), Some(log.id()), "the children are members of the collection's arena");
+    assert_eq!(halopdf_ui::testing::focus::egui_focused(&frames.ctx), Some(log.id()), "the children are members of the collection's arena");
     tap(&mut frames, log, Key::ArrowRight, &mut show);
     assert_eq!(last_focus(), Some((0, "b")));
     tap(&mut frames, log, Key::ArrowLeft, &mut show);
@@ -500,7 +500,7 @@ fn a_reveal_from_a_hosted_field_scrolls_its_collection_in_the_same_pass() {
     let before = scroll.get().y;
     offsets.borrow_mut().clear();
     log.rects.borrow_mut().clear();
-    craft_ui::testing::contract::queue_reveal(&frames.ctx, log.id(), row);
+    halopdf_ui::testing::contract::queue_reveal(&frames.ctx, log.id(), row);
     frames.frame(vec![], &mut show);
     let shown = log.rect(25);
     assert!(shown.min.y >= view.min.y - SAME && shown.max.y <= view.max.y + SAME, "row 25 lies in the view in the frame after the reveal: {shown:?}");
@@ -527,7 +527,7 @@ fn a_reveal_of_a_rect_in_view_runs_no_second_pass() {
     let idle = frames.frame(vec![], &mut show);
     let row = log.rect(1);
     for _ in 0..3 {
-        craft_ui::testing::contract::queue_reveal(&frames.ctx, log.id(), row);
+        halopdf_ui::testing::contract::queue_reveal(&frames.ctx, log.id(), row);
         let passes = frames.frame(vec![], &mut show);
         assert_eq!(passes, idle, "a reveal of a row in view runs no extra pass");
     }
@@ -567,7 +567,7 @@ fn enter_on_an_untyped_rename_commits_only_a_proposed_draft() {
 }
 
 /// The renaming list's view: its rows, its log and its Enter, which the trial reads.
-#[derive(craft_ui::contract::MemoProps)]
+#[derive(halopdf_ui::contract::MemoProps)]
 struct RenamingPanel {}
 
 thread_local! {
@@ -585,7 +585,7 @@ fn renaming_panel(_: &mut RenamingPanel, ui: &mut Ui) {
 /// takes the request and opens the rename field.
 #[trial]
 fn a_rename_request_runs_the_settled_view_of_its_collection() {
-    use craft_ui::contract::MemoView;
+    use halopdf_ui::contract::MemoView;
     let log = Log::new();
     let enter: &'static Cell<bool> = Box::leak(Box::new(Cell::new(false)));
     let words: &'static Words = Box::leak(Box::new(Words::flat(&["a", "b", "c"])));

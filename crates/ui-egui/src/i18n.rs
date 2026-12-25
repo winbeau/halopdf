@@ -7,7 +7,7 @@
 //! (`locales/<code>/common.tsv`, shared by the Crafting Apps, and `pdfcraft.tsv`), not in this
 //! repository, which only adds the rows of `i18n/<code>.tsv`. `build.rs` embeds them from `CRAFT_I18N_DIR` (CI and releases check out the commit
 //! in `craft-i18n.rev`); without it the build is English only. Lookup, fallback (HaloPDF's rows
-//! over shared ones), plural forms (CLDR) and language names are the `craft-i18n` crate's
+//! over shared ones), plural forms (CLDR) and language names are the `halopdf-i18n` crate's
 //! (craft-libs). Which languages are offered, how the system locale picks one, right to left and
 //! `{name}` placeholders stay here.
 //!
@@ -36,7 +36,7 @@ use std::cell::Cell;
 use std::collections::HashSet;
 use std::sync::{Arc, LazyLock, OnceLock};
 
-use craft_i18n::I18n;
+use halopdf_i18n::I18n;
 
 include!(concat!(env!("OUT_DIR"), "/craft_i18n.rs"));
 
@@ -216,7 +216,7 @@ static OWN_ROWS: [OnceLock<HashSet<(&'static str, &'static str)>>; LANGUAGE_COUN
 /// embedded.
 #[derive(Clone, Copy)]
 pub struct Lang {
-    lang: craft_i18n::Lang,
+    lang: halopdf_i18n::Lang,
     /// The catalogs it is looked up in: the embedded ones ([`I18N`]), or a test fixture's.
     catalogs: Option<&'static I18n>,
 }
@@ -236,7 +236,7 @@ impl PartialEq for Lang {
 impl Eq for Lang {}
 
 impl Lang {
-    pub const EN: Lang = Lang { lang: craft_i18n::Lang::EN, catalogs: None };
+    pub const EN: Lang = Lang { lang: halopdf_i18n::Lang::EN, catalogs: None };
 
     fn i18n(self) -> &'static I18n {
         self.catalogs.unwrap_or_else(|| &**LazyLock::force(&I18N))
@@ -817,7 +817,7 @@ fn same_shape(translated: &str, english: &str) -> bool {
 /// Fill `{name}` placeholders in one pass. Unknown placeholders are left as written, and inserted
 /// values are never read as templates again. It adds no bidi isolates: the text path orders each
 /// run for display.
-pub use craft_i18n::fmt_plain as fmt;
+pub use halopdf_i18n::fmt_plain as fmt;
 
 /// A generated history label (the action part of "Undo …") in the current language. Captured
 /// values (file and field names) are inserted as they are; unknown labels are looked up whole.
@@ -918,10 +918,10 @@ fn name_sort_key(name: &str) -> String {
 /// don't depend on the embedded catalogs' wording. `code` picks the CLDR plural rules.
 #[cfg(test)]
 pub(crate) fn fixture_lang(code: &'static str, source: &'static str) -> Lang {
-    let embedded: &'static craft_i18n::Embedded = Box::leak(Box::new([(code, "", source)]));
+    let embedded: &'static halopdf_i18n::Embedded = Box::leak(Box::new([(code, "", source)]));
     let (i18n, _) = I18n::new(embedded, &[code]);
     let i18n: &'static I18n = Box::leak(Box::new(i18n));
-    let lang = i18n.from_code(code).unwrap_or(craft_i18n::Lang::EN);
+    let lang = i18n.from_code(code).unwrap_or(halopdf_i18n::Lang::EN);
     Lang { lang, catalogs: Some(i18n) }
 }
 

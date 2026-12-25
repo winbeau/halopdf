@@ -8,9 +8,9 @@ use crate::primitives::IconSpec;
 use crate::runtime::env::{Label, WindowKey};
 use crate::runtime::toast;
 use crate::testing::{Drive, StoryData, StoryOutput, stage, story};
-use craft_behavior::IconId;
-use craft_theme::variant::Tone;
 use egui::Ui;
+use halopdf_behavior::IconId;
+use halopdf_theme::variant::Tone;
 
 #[story(Notice<'static>, covers = [Default])]
 fn notice(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

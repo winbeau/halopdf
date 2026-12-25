@@ -13,8 +13,8 @@ use crate::runtime::overlay::CloseReason;
 use crate::sections::{DialogRole, FooterBar, FooterButton, HeaderAction, HeaderStrength, TitleRow};
 use crate::style::Ink;
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::{Metrics, Sense};
 use egui::{Response, Ui};
+use halopdf_behavior::{Metrics, Sense};
 
 /// What a dialog shell returns: its response, how it closed in this pass, and the footer button that was picked.
 #[derive(Debug)]
@@ -123,7 +123,7 @@ pub struct FooterHost<'s, 'a> {
 /// muted `note` after it when there is one and, for a closable shell, the close action. The region rules it off from
 /// the body.
 #[doc(hidden)]
-pub fn header(ui: &mut Ui, cx: &mut BodyCx<'_>, actions: &[HeaderAction], note: Option<&Label>, icon: Option<&craft_behavior::IconId>) {
+pub fn header(ui: &mut Ui, cx: &mut BodyCx<'_>, actions: &[HeaderAction], note: Option<&Label>, icon: Option<&halopdf_behavior::IconId>) {
     let mut row = TitleRow::new(cx.label()).strength(HeaderStrength::Dialog).level(TITLE_LEVEL);
     if let Some(icon) = icon {
         row = row.icon(IconSpec::svg(icon.clone())).icon_ink(Ink::Accent);

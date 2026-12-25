@@ -1,11 +1,11 @@
 //! The key table (spec 9.2): the one place that maps a key press to an intent and modifiers to `MoveMods`.
-//! Pure functions over craft-keymap's `Key` and `Mods`, where `cmd` is Ctrl on Windows and Linux and Cmd on
+//! Pure functions over halopdf-keymap's `Key` and `Mods`, where `cmd` is Ctrl on Windows and Linux and Cmd on
 //! macOS and `ctrl` is the Control key on macOS only.
 
 use crate::flow::Axis;
 use crate::intent::{Granularity, Intent, MoveMods, NavMove};
-use craft_host::target::Os;
-use craft_keymap::{Chord, Key, Mods};
+use halopdf_host::target::Os;
+use halopdf_keymap::{Chord, Key, Mods};
 
 /// The named key scheme of a reorderable collection.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -406,7 +406,7 @@ fn movement(mac: bool, key: Key, mods: Mods, role: KeyRole) -> Option<Intent> {
         }
         // A canvas control takes the plain keys; with a modifier they are the app's (Photoshop fills on Alt+Backspace
         // and Cmd+Backspace and opens Fill on Shift+Backspace). A canvas tool takes no row: it claims the deletes it
-        // takes in its state (`CanvasTool::claims` in craft-ui).
+        // takes in its state (`CanvasTool::claims` in halopdf-ui).
         Key::Delete | Key::Backspace if role.deletes && role.nudge && !role.text => {
             mods.is_none().then(|| Intent::delete(key == Key::Delete, Granularity::Unit))
         }

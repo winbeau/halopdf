@@ -1,7 +1,7 @@
 //! [`CmykModel`]: a colour as the inks of one CMYK profile.
 
-use craft_cms::convert::CmykConverter;
-use craft_theme::{Channel, ColorModel, DefaultOn, MAX_CHANNELS, ModelValues, Srgba};
+use halopdf_cms::convert::CmykConverter;
+use halopdf_theme::{Channel, ColorModel, DefaultOn, MAX_CHANNELS, ModelValues, Srgba};
 
 /// CMYK through a CMYK profile, as Photoshop's and PhotoCraft's Color Picker show it: four
 /// channels C, M, Y and K, ink in percent (0 no ink, 100 full). It converts through the

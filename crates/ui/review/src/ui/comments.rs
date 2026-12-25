@@ -19,19 +19,19 @@ pub(crate) mod stories;
 
 use std::collections::BTreeMap;
 
-use craft_behavior::{IconId, Selection, Value};
-use craft_i18n::{DateStyle, DateTime, TimeZone};
-use craft_ui::contract::{
+use egui::{Pos2, Response, Ui};
+use halopdf_behavior::{IconId, Selection, Value};
+use halopdf_i18n::{DateStyle, DateTime, TimeZone};
+use halopdf_ui::contract::{
     Bind, CollectionEvent, Entry, NoValue, Outcome, Pattern, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
 };
-use craft_ui::display::{Shade, Text};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::notices::{Notice, NoticeIcon, NoticeLayout};
-use craft_ui::primitives::{IconSpec, SubmitKey};
-use craft_ui::runtime::env::{AgeStyle, Env, EnvView, Label};
-use craft_ui::style::TypeRole;
-use craft_ui::text::TextField;
-use egui::{Pos2, Response, Ui};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::notices::{Notice, NoticeIcon, NoticeLayout};
+use halopdf_ui::primitives::{IconSpec, SubmitKey};
+use halopdf_ui::runtime::env::{AgeStyle, Env, EnvView, Label};
+use halopdf_ui::style::TypeRole;
+use halopdf_ui::text::TextField;
 
 use super::annotate::{AnnotateWords, PALETTE};
 use crate::annotate::AnnotationKind;
@@ -54,7 +54,7 @@ const REPLY_LINES: usize = 1;
 /// The rows of an inline editor.
 const EDIT_LINES: usize = 3;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The panel's words, English by default.
     #[non_exhaustive]
     pub struct CommentsWords {
@@ -643,7 +643,7 @@ impl<H: Value> CommentsPanel<'_, H> {
         }
         let mut edits = Vec::new();
         let mut host = None;
-        let body = |ui: &mut Ui, _: &mut craft_ui::contract::BodyCx<'_>| -> Response {
+        let body = |ui: &mut Ui, _: &mut halopdf_ui::contract::BodyCx<'_>| -> Response {
             let digits = |n: usize| format.integer(n as u64);
             match header {
                 CommentsHeader::Own => {
@@ -679,7 +679,7 @@ impl<H: Value> CommentsPanel<'_, H> {
             }
             if threads.is_empty() {
                 // A comment icon over what is missing and what to do about it.
-                return Notice::new(craft_theme::variant::Tone::Neutral, words.empty_hint.clone())
+                return Notice::new(halopdf_theme::variant::Tone::Neutral, words.empty_hint.clone())
                     .title(words.empty.clone())
                     .icon(NoticeIcon::Custom(IconSpec::svg(IconId::new("note"))))
                     .layout(NoticeLayout::Centred)
@@ -695,7 +695,7 @@ impl<H: Value> CommentsPanel<'_, H> {
                 .filter(|thread| query.is_empty() || matches(thread, &query, &folder, kind_of))
                 .collect();
             if shown.is_empty() {
-                return Notice::new(craft_theme::variant::Tone::Neutral, words.no_match.clone()).layout(NoticeLayout::Centred).show(ui).response;
+                return Notice::new(halopdf_theme::variant::Tone::Neutral, words.no_match.clone()).layout(NoticeLayout::Centred).show(ui).response;
             }
             let by_page = state.sort == CommentSort::Page;
             let grouped = state.sort != CommentSort::Date;
@@ -871,7 +871,7 @@ fn apply_menu<H: Value>(
 pub(crate) mod tests {
     use super::{CardKey, CommentSort, CommentThread, RowEntry, ThreadId, row_entries};
     use crate::CommentAnchor;
-    use craft_ui::testing::trial;
+    use halopdf_ui::testing::trial;
 
     /// By page, the cards are under their page's heading with the count of all its threads, a folded page shows its
     /// heading alone, a thread on no page has none, and the heading of neighbours on one page is made once.

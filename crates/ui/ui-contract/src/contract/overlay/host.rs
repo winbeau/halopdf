@@ -14,8 +14,8 @@ use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::motion::{self, Driver};
 use crate::runtime::overlay::{self, Backdrop, CloseReason, OpenEntry, Rank};
 use crate::runtime::windows::{self, PopupOpen, PopupRoom, WindowSpec};
-use craft_behavior::{MotionKind, Playback};
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{MotionKind, Playback};
 
 /// What the host reads for one layer.
 pub(crate) struct Layer<'a> {

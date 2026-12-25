@@ -1,16 +1,16 @@
 //! Static text reads its words by value, as AccessKit expects of a `Label`.
 
-use craft_ui::contract::{Common, Component, Cx, PaintUi, Props as _, Role, Show as _};
-use craft_ui::primitives::TextRun;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Pos2, Rect, Response};
+use halopdf_ui::contract::{Common, Component, Cx, PaintUi, Props as _, Role, Show as _};
+use halopdf_ui::primitives::TextRun;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 
 const AT: Rect = Rect { min: Pos2::new(10.0, 10.0), max: Pos2::new(310.0, 40.0) };
 
 /// A line of static text, named by its label, as a display text is.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Words {
     #[common]
     common: Common,

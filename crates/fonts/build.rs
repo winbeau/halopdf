@@ -70,7 +70,7 @@ fn craft_fonts(dir: &std::path::Path, required: bool) -> Result<String, String> 
 fn manifest(dir: &std::path::Path, manifest: &std::path::Path, wasm: bool, strict_cap: bool) -> Result<String, String> {
     println!("cargo::rerun-if-changed={}", manifest.display());
     let text = std::fs::read_to_string(manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
-    let entries = craft_fonts_build::parse_manifest(&text).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let entries = halopdf_fonts_build::parse_manifest(&text).map_err(|e| format!("{}: {e}", manifest.display()))?;
     let mut out = String::new();
     // A required native Chinese manifest must add the Hans face itself, not merely some other
     // CJK face that happens to fit: otherwise CRAFT_FONTS_REQUIRED would pass while the promised

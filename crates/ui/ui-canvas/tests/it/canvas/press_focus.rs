@@ -1,15 +1,15 @@
 //! A press on the canvas background focuses the canvas, also while a control in its body holds the framework's focus:
 //! a tool's claimed chords then reach the tool.
 
-use craft_behavior::CancelReason;
-use craft_keymap::{Chord, Key as ChordKey, Mods};
-use craft_ui::buttons::Button;
-use craft_ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::popover::Popover;
-use craft_ui::primitives::Draw;
-use craft_ui::testing::{ToolFixture, trial};
 use egui::{Key, Modifiers, vec2};
+use halopdf_behavior::CancelReason;
+use halopdf_keymap::{Chord, Key as ChordKey, Mods};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::testing::{ToolFixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

@@ -1,6 +1,6 @@
 //! [`FileChooser`]: the in-app file chooser a pick falls back to when no native dialog can open.
 //!
-//! The folder reading is craft-browse's: the chooser asks its [`FolderCache`] for a folder's entries
+//! The folder reading is halopdf-browse's: the chooser asks its [`FolderCache`] for a folder's entries
 //! ([`FolderCache::entries`]), which lists them in a job, with the hidden rule and the natural order of the places
 //! tree, and answers `Loading` until the job lands. No folder is read in the pass.
 
@@ -11,24 +11,24 @@ pub(crate) mod tests;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft_behavior::{IconId, Selection, SelectionChange, keyed};
-use craft_browse::places::{Entries, Entry, FolderCache, StandardFolder, folder_within};
-use craft_host::{FileFilter, PickKind, PickRequest};
-use craft_ui::bars::{BreadcrumbBar, path_crumbs};
-use craft_ui::contract::{Bind, CollectionEvent, Entry as Choice, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft_ui::dialog::{
+use egui::{Context, Ui};
+use halopdf_behavior::{IconId, Selection, SelectionChange, keyed};
+use halopdf_browse::places::{Entries, Entry, FolderCache, StandardFolder, folder_within};
+use halopdf_host::{FileFilter, PickKind, PickRequest};
+use halopdf_ui::bars::{BreadcrumbBar, path_crumbs};
+use halopdf_ui::contract::{Bind, CollectionEvent, Entry as Choice, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::dialog::{
     ChildDialog, Dialog, DialogId, DialogResult, DialogStack, FieldRefusal, PromptChoice, StackDialog, StandardPrompt, dialog_id,
 };
-use craft_ui::display::Text;
-use craft_ui::form::Field;
-use craft_ui::list::{List, ListRow};
-use craft_ui::pickers::Select;
-use craft_ui::primitives::IconSpec;
-use craft_ui::runtime::env::Env;
-use craft_ui::runtime::words::CommonWords;
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::text::TextField;
-use egui::{Context, Ui};
+use halopdf_ui::display::Text;
+use halopdf_ui::form::Field;
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::runtime::words::CommonWords;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::text::TextField;
 use serde_json::{Value, json};
 
 use self::accept::{Accept, accept, needs_home, typed_path};
@@ -46,7 +46,7 @@ const LIST_ROWS: u16 = 12;
 // ui-egui: crates/ui-egui/src/file_browser.rs:20 (`MAX_LISTED`).
 const SHOWN: usize = 5_000;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the [`FileChooser`].
     pub struct ChooserWords {
         open_title: "fileChooser.openTitle" = "Open";
@@ -181,7 +181,7 @@ struct Seen {
 ///   child prompt: it is answered as every prompt is.
 /// - A second pass in a frame applies only its own input: the listing lands through the cache, and a typed name
 ///   waiting on it is accepted once, then dropped.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 #[pattern(dialog)]
 pub struct FileChooser {
     request: PickRequest,
@@ -398,7 +398,7 @@ impl FileChooser {
             PickKind::Save => (words.save_title.clone(), words.save.clone()),
             PickKind::Folder => (words.folder_title.clone(), words.choose.clone()),
         };
-        let title = self.request.title.clone().map_or_else(|| title, craft_ui::runtime::env::Label::from);
+        let title = self.request.title.clone().map_or_else(|| title, halopdf_ui::runtime::env::Label::from);
         let mut types: Vec<Choice<usize>> =
             self.request.filters.iter().enumerate().map(|(at, filter)| Choice::new(at, filter.name.clone())).collect();
         types.push(Choice::new(self.request.filters.len(), words.all_files.clone()));

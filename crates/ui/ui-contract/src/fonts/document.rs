@@ -23,10 +23,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use craft_host::Wake;
-use craft_host::queue::{JobQueue, Priority, QueueOptions};
 use egui::epaint::text::{Blob, FontTweak, VariationCoords};
 use egui::{Context, FontData};
+use halopdf_host::Wake;
+use halopdf_host::queue::{JobQueue, Priority, QueueOptions};
 
 use super::FontRef;
 use crate::runtime::egui::{fonts as egui_fonts, memory, pass, repaint};

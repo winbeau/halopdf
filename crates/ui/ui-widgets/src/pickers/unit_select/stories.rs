@@ -4,8 +4,8 @@ use super::UnitSelect;
 use crate::contract::{Bind, Entry, Props as _, Show as _, Sizing, Validity};
 use crate::runtime::env::{Message, UnitKind};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::Mixed;
 use egui::Ui;
+use halopdf_behavior::Mixed;
 
 fn units() -> [Entry<UnitKind>; 3] {
     [Entry::new(UnitKind::Millimetres, "Millimetres"), Entry::new(UnitKind::Inches, "Inches"), Entry::new(UnitKind::Points, "Points")]

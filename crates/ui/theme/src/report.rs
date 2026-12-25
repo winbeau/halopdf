@@ -1,4 +1,4 @@
-//! The contrast sweep over every appearance of a theme, shared by the `craft-theme` CLI and the
+//! The contrast sweep over every appearance of a theme, shared by the `halopdf-theme` CLI and the
 //! Theme workspace's Problems panel.
 
 use crate::{AppId, Appearance, ContrastCheck};

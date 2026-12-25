@@ -1,7 +1,7 @@
 //! Where a layer sits and how it sizes: anchors, places, viewport shares, fit, resize and size limits.
 
-use craft_behavior::overlay::{Align, Side};
 use egui::{Align2, Pos2, Rect, Vec2};
+use halopdf_behavior::overlay::{Align, Side};
 
 /// Where an overlay hangs from.
 #[derive(Clone, Debug, PartialEq)]

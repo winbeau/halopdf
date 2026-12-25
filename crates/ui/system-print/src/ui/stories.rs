@@ -4,14 +4,14 @@ use super::dialog::PrintPreview;
 use super::{
     Destination, DriverControls, Duplex, PrintDialog, PrintLayout, PrintMarks, PrintPanel, PrintSection, PrintSheet, Printer, Settings, SheetPage,
 };
-use craft_ui::contract::{Bind, Show as _, Validity};
-use craft_ui::patterns::form_dialogs::{DialogFields, PagerUnit, PanePager, Param, ParamKind};
-use craft_ui::primitives::TextureCache;
-use craft_ui::runtime::env::Message;
-use craft_ui::testing::pictures::sample_picture;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::load::SizedTexture;
 use egui::{Color32, ColorImage, Pos2, Rect, TextureId, Ui, Vec2, pos2};
+use halopdf_ui::contract::{Bind, Show as _, Validity};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, PagerUnit, PanePager, Param, ParamKind};
+use halopdf_ui::primitives::TextureCache;
+use halopdf_ui::runtime::env::Message;
+use halopdf_ui::testing::pictures::sample_picture;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 fn printers() -> Vec<Printer> {
     vec![

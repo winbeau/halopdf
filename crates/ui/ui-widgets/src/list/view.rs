@@ -13,9 +13,9 @@ use crate::fonts::FontRef;
 use crate::primitives::HAlign;
 use crate::runtime::env::{Env, Label};
 use crate::style::{ComponentStyle, StyleCx};
-use craft_behavior::{ColumnKey, DisplayOrder, ItemSource, Metrics, Selection, SizeHint, SpanLayout};
-use craft_i18n::matcher::{Matcher, Rank};
 use egui::{Rect, Ui};
+use halopdf_behavior::{ColumnKey, DisplayOrder, ItemSource, Metrics, Selection, SizeHint, SpanLayout};
+use halopdf_i18n::matcher::{Matcher, Rank};
 use std::borrow::Cow;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -188,7 +188,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> List<'a, K> {
     /// rows above and below, picking neither (Photoshop's Alt-click between two layers clips the upper one). A toggle
     /// cell under the pointer keeps its press. Without it the rows take every press.
     #[must_use]
-    pub fn edge_press(mut self, mods: craft_keymap::Mods, test: impl Fn(&K, &K) -> Option<craft_behavior::Cursor> + 'a) -> Self {
+    pub fn edge_press(mut self, mods: halopdf_keymap::Mods, test: impl Fn(&K, &K) -> Option<halopdf_behavior::Cursor> + 'a) -> Self {
         self.edge_press = Some(EdgePress::new(mods, test));
         self
     }

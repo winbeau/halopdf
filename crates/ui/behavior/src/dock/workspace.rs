@@ -6,7 +6,7 @@
 
 use std::{collections::HashSet, hash::Hash};
 
-use craft_tracked::{Revision, Tracked};
+use halopdf_tracked::{Revision, Tracked};
 
 use super::{
     DockSide,

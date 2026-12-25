@@ -1,7 +1,7 @@
 //! Named sets of overrides: the app's built-in sets (read only) and the user's own.
 //!
 //! ```
-//! use craft_keymap::{Overrides, Profiles};
+//! use halopdf_keymap::{Overrides, Profiles};
 //!
 //! let mut classic = Overrides::new();
 //! classic.insert("edit.copy", vec!["Cmd+Shift+C".into()]);
@@ -58,7 +58,7 @@ pub enum ProfileError {
     TooMany,
     /// Not a JSON export document.
     BadFile,
-    /// A `format` other than `craft-keymap`.
+    /// A `format` other than `halopdf-keymap`.
     WrongFormat,
     /// A `version` newer than this crate reads.
     NewerVersion(u64),
@@ -275,7 +275,7 @@ impl Profiles {
         self.add(&base, overrides, builtins)
     }
 
-    /// A set as a JSON document: `{"format":"craft-keymap","version":1,"name":…,"overrides":…}`,
+    /// A set as a JSON document: `{"format":"halopdf-keymap","version":1,"name":…,"overrides":…}`,
     /// overrides as [`Overrides`] serializes them.
     pub fn export(&self, name: &str, builtins: &Builtins) -> Result<String, ProfileError> {
         let overrides = self.get(name, builtins).ok_or(ProfileError::NotFound)?;
@@ -383,7 +383,7 @@ fn lenient_name<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D:
 }
 
 // An array of `{ name, overrides }` rather than a table, and each set's overrides in their array
-// form, so that craft-settings (which replaces arrays whole) drops a deleted set or entry from the
+// form, so that halopdf-settings (which replaces arrays whole) drops a deleted set or entry from the
 // file.
 struct SetList<'a>(&'a BTreeMap<String, Overrides>);
 

@@ -1,25 +1,25 @@
 //! The dialog host and stack.
 
-use craft_behavior::{Metrics, MotionMode, PartKey, Sense};
-use craft_host::target::{Os, WindowChrome};
-use craft_quit::{CloseAnswer, CloseScope};
-use craft_ui::contract::overlay::{Dismiss, Outside};
-use craft_ui::contract::{Bind, Common, Component, Cx, MeasureCx, PartsCx, Props as _, Role, Show as _, ShowContainer as _};
-use craft_ui::dialog::stories::hosted;
-use craft_ui::dialog::{
+use egui::{Modifiers, Pos2, Rect, Response, Ui, Vec2, ViewportId, vec2};
+use halopdf_behavior::{Metrics, MotionMode, PartKey, Sense};
+use halopdf_host::target::{Os, WindowChrome};
+use halopdf_quit::{CloseAnswer, CloseScope};
+use halopdf_ui::contract::overlay::{Dismiss, Outside};
+use halopdf_ui::contract::{Bind, Common, Component, Cx, MeasureCx, PartsCx, Props as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::dialog::stories::hosted;
+use halopdf_ui::dialog::{
     Alert, ChildDialog, Dialog, DialogHost, DialogId, DialogResult, DialogStack, HostedAlert, PromptKind, StackDialog, StandardPrompt, StartupStage,
     UnsavedChangesDialog, dialog_id,
 };
-use craft_ui::display::Text;
-use craft_ui::popover::Popover;
-use craft_ui::runtime::commands::{CommandSet as _, EditCommands};
-use craft_ui::runtime::frame::take_output;
-use craft_ui::runtime::windows::{WindowHit, WindowHost};
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::style::{ComponentStyle, StyleCx};
-use craft_ui::testing::{Fixture, Frames, Story, StoryData, StoryOutput, pointer, trial};
-use craft_ui::text::TextField;
-use egui::{Modifiers, Pos2, Rect, Response, Ui, Vec2, ViewportId, vec2};
+use halopdf_ui::display::Text;
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::commands::{CommandSet as _, EditCommands};
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::runtime::windows::{WindowHit, WindowHost};
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::style::{ComponentStyle, StyleCx};
+use halopdf_ui::testing::{Fixture, Frames, Story, StoryData, StoryOutput, pointer, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -180,7 +180,7 @@ fn a_story_knob_reaches_its_open_hosted_dialog() {
 fn a_hosted_alert_answers_ok_however_it_closes_and_opens_again() {
     let host = std::rc::Rc::new(std::cell::RefCell::new(DialogHost::new()));
     let shown = std::rc::Rc::clone(&host);
-    let mut fixture = craft_ui::testing::Fixture::new(move |ui| shown.borrow_mut().run(ui));
+    let mut fixture = halopdf_ui::testing::Fixture::new(move |ui| shown.borrow_mut().run(ui));
     for key in [egui::Key::Enter, egui::Key::Escape] {
         host.borrow_mut().open(HostedAlert::new(Alert::new("Could not open", "The file is damaged.")));
         fixture.idle(6);
@@ -236,7 +236,7 @@ struct PlainStyle {
 }
 
 /// An app's own title bar: one drag area of the window.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct DragBar {
     #[common]
     common: Common,
@@ -564,10 +564,10 @@ fn an_undo_a_dialogs_field_leaves_runs_no_command_under_the_dialog() {
 fn a_prompt_shows_an_icon_beside_its_message_and_a_note_under_it() {
     let mut fixture = Fixture::new(|ui| {
         let _ = StandardPrompt::custom("Open this link?")
-            .icon(craft_behavior::IconId::new("info"))
+            .icon(halopdf_behavior::IconId::new("info"))
             .note("Links can lead to unsafe sites.")
-            .button(craft_ui::dialog::PromptChoice::Proceed, "Open")
-            .button(craft_ui::dialog::PromptChoice::Cancel, "Cancel")
+            .button(halopdf_ui::dialog::PromptChoice::Proceed, "Open")
+            .button(halopdf_ui::dialog::PromptChoice::Cancel, "Cancel")
             .show(ui);
     });
     fixture.settle();
@@ -601,10 +601,10 @@ fn the_unsaved_question_can_ask_as_a_document_app_does() {
 /// puts them apart, the last at the row's end edge, not on top of each other.
 #[trial]
 fn a_space_between_row_in_a_dialog_keeps_its_children_apart_at_both_edges() {
-    use craft_ui::buttons::Button;
-    use craft_ui::display::Text;
-    use craft_ui::layout::RowAlign;
-    use craft_ui::layout_components::Row;
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::display::Text;
+    use halopdf_ui::layout::RowAlign;
+    use halopdf_ui::layout_components::Row;
     let mut fixture = Fixture::new(|ui| {
         let mut open = true;
         Dialog::new("Hidden").opened(Bind::bound(&mut open)).show(ui, |ui, _| {
@@ -620,31 +620,31 @@ fn a_space_between_row_in_a_dialog_keeps_its_children_apart_at_both_edges() {
     let remove = fixture.by_label("Remove").expect("the button is shown").rect;
     let count = fixture.texts().iter().find(|run| run.text.contains("3 hidden")).map(|run| run.rect).expect("the count is painted");
     assert!(count.max.x < remove.min.x, "the children do not overlap: {count:?} {remove:?}");
-    let dialog = fixture.by_role(craft_ui::contract::Role::DIALOG).first().map(|d| d.rect).expect("the dialog is shown");
+    let dialog = fixture.by_role(halopdf_ui::contract::Role::DIALOG).first().map(|d| d.rect).expect("the dialog is shown");
     assert!(dialog.max.x - remove.max.x < 40.0, "Remove sits at the row's end edge: {remove:?} in {dialog:?}");
 }
 
 /// The variants of the buttons a prompt's footer shows, with the app's `DialogButtonLook` when `look` names one.
-fn footer_variants(look: Option<craft_ui::sections::DialogButtonLook>) -> Vec<craft_theme::Variant> {
+fn footer_variants(look: Option<halopdf_ui::sections::DialogButtonLook>) -> Vec<halopdf_theme::Variant> {
     let mut fixture = Fixture::new(|ui| {
         let _ = StandardPrompt::custom("Close?")
-            .button(craft_ui::dialog::PromptChoice::Proceed, "Save")
-            .button(craft_ui::dialog::PromptChoice::Alternate, "Don't Save")
-            .button(craft_ui::dialog::PromptChoice::Cancel, "Cancel")
+            .button(halopdf_ui::dialog::PromptChoice::Proceed, "Save")
+            .button(halopdf_ui::dialog::PromptChoice::Alternate, "Don't Save")
+            .button(halopdf_ui::dialog::PromptChoice::Cancel, "Cancel")
             .show(ui);
     });
     if let Some(look) = look {
         fixture.root_value(look);
     }
     fixture.settle();
-    fixture.styles_of(std::any::type_name::<craft_ui::buttons::Button<'static>>()).iter().map(|style| style.variant).collect()
+    fixture.styles_of(std::any::type_name::<halopdf_ui::buttons::Button<'static>>()).iter().map(|style| style.variant).collect()
 }
 
 /// Upstream's footer by default: Cancel and the Alternate answer are outlined (secondary) buttons beside the accented
 /// answer; no button is a ghost.
 #[trial]
 fn a_footer_cancel_is_an_outlined_button_by_default() {
-    use craft_theme::Variant;
+    use halopdf_theme::Variant;
     let seen = footer_variants(None);
     assert!(seen.contains(&Variant::SECONDARY), "Cancel and Don't Save are outlined: {seen:?}");
     assert!(!seen.contains(&Variant::GHOST), "no ghost button in the footer: {seen:?}");
@@ -654,8 +654,8 @@ fn a_footer_cancel_is_an_outlined_button_by_default() {
 /// answer: ghost buttons, not outlined ones.
 #[trial]
 fn a_footer_cancel_is_a_ghost_button_beside_the_accent_answer() {
-    use craft_theme::Variant;
-    let seen = footer_variants(Some(craft_ui::sections::DialogButtonLook::Quiet));
+    use halopdf_theme::Variant;
+    let seen = footer_variants(Some(halopdf_ui::sections::DialogButtonLook::Quiet));
     assert!(seen.contains(&Variant::GHOST), "Cancel is a ghost button: {seen:?}");
     assert!(seen.contains(&Variant::PRIMARY), "Save is the accented button: {seen:?}");
     assert!(!seen.contains(&Variant::SECONDARY), "no outlined button in the footer: {seen:?}");
@@ -666,9 +666,9 @@ fn a_footer_cancel_is_a_ghost_button_beside_the_accent_answer() {
 fn alternate_edges(role: Option<DialogRole>) -> (f32, f32, f32) {
     let mut fixture = Fixture::new(move |ui| {
         let prompt = StandardPrompt::custom("Changed on disk")
-            .button(craft_ui::dialog::PromptChoice::Proceed, "Save anyway")
-            .button(craft_ui::dialog::PromptChoice::Alternate, "Save as…")
-            .button(craft_ui::dialog::PromptChoice::Cancel, "Cancel");
+            .button(halopdf_ui::dialog::PromptChoice::Proceed, "Save anyway")
+            .button(halopdf_ui::dialog::PromptChoice::Alternate, "Save as…")
+            .button(halopdf_ui::dialog::PromptChoice::Cancel, "Cancel");
         let prompt = match role {
             Some(role) => prompt.alternate_role(role),
             None => prompt,
@@ -704,7 +704,7 @@ fn an_app_can_take_the_close_x_off_every_dialog() {
     let off = Rc::new(Cell::new(false));
     let flag = Rc::clone(&off);
     let mut fixture = Fixture::new(move |ui| {
-        craft_ui::dialog::set_close_button(ui.ctx(), !flag.get());
+        halopdf_ui::dialog::set_close_button(ui.ctx(), !flag.get());
         let _ = Dialog::new("Plain").buttons([FooterButton::new("OK", DialogRole::Accept)]).show(ui, |_, _| {});
     });
     fixture.idle(4);
@@ -958,7 +958,7 @@ fn shows_modal_follows_the_open_dialogs_modality() {
 
 /// A dialog with a text field and a number field before any other control, holding `name` and `radius`.
 fn first_field_dialog(name: Rc<RefCell<String>>, radius: Rc<Cell<Option<f64>>>, number_first: bool) -> Fixture {
-    use craft_ui::text::{NumberField, TextField};
+    use halopdf_ui::text::{NumberField, TextField};
     Fixture::new(move |ui| {
         let mut open = true;
         Dialog::new("New Layer")

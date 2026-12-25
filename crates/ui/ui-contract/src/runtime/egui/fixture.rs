@@ -1,4 +1,4 @@
-//! The egui calls `craft_ui::testing` needs: frames, raw input and options that apps reach only through the runtime.
+//! The egui calls `halopdf_ui::testing` needs: frames, raw input and options that apps reach only through the runtime.
 
 use egui::{Context, Event, Key, Modifiers, Pos2, Rect, Shape, Ui, Vec2, ViewportCommand};
 use std::sync::Arc;
@@ -558,7 +558,7 @@ pub enum AccessActionKind {
 
 impl AccessActionKind {
     /// Whether `action` is this one.
-    pub fn is(self, action: &craft_behavior::AccessRequest) -> bool {
+    pub fn is(self, action: &halopdf_behavior::AccessRequest) -> bool {
         action.action == self.action()
     }
 

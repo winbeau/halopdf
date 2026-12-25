@@ -3,8 +3,8 @@
 use super::{PresetFooter, PresetFooterOptions};
 use crate::sections::FooterAction;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::IconId;
 use egui::Ui;
+use halopdf_behavior::IconId;
 
 #[story(PresetFooter<'static, u32>, covers = [], drive = Drive::Never)]
 fn preset_footer(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {

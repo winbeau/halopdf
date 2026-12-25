@@ -6,18 +6,18 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use craft_behavior::{IconId, MotionMode};
-use craft_keymap::CommandRef;
-use craft_menu::{GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab, plan};
-use craft_ui::buttons::{Arrangement, Button, SplitButton};
-use craft_ui::contract::{Bind, BodyCx, Entry, Props as _, Role, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::menu::MenuItem;
-use craft_ui::runtime::env::{Direction, Env};
-use craft_ui::runtime::inspect::{Element, Recorded};
-use craft_ui::testing::focus::AccessActionKind;
-use craft_ui::testing::{Fixture, is_measuring, last_pass_measuring_runs, trial};
 use egui::{Event, Id, Key, Modifiers, PointerButton, Pos2, Ui, vec2};
+use halopdf_behavior::{IconId, MotionMode};
+use halopdf_keymap::CommandRef;
+use halopdf_menu::{GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab, plan};
+use halopdf_ui::buttons::{Arrangement, Button, SplitButton};
+use halopdf_ui::contract::{Bind, BodyCx, Entry, Props as _, Role, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::menu::MenuItem;
+use halopdf_ui::runtime::env::{Direction, Env};
+use halopdf_ui::runtime::inspect::{Element, Recorded};
+use halopdf_ui::testing::focus::AccessActionKind;
+use halopdf_ui::testing::{Fixture, is_measuring, last_pass_measuring_runs, trial};
 
 /// How collapsed a level is: 0 full, 1 compact, 2 collapsed.
 fn rank(level: GroupLevel) -> u8 {

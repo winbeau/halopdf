@@ -1,8 +1,8 @@
 //! Write-through bindings to fields of a `Tracked` value.
 
-use craft_behavior::{EditEvent, Mixed};
-use craft_ui::contract::{PlainData, Tracked, bind_tracked};
-use craft_ui::testing::trial;
+use halopdf_behavior::{EditEvent, Mixed};
+use halopdf_ui::contract::{PlainData, Tracked, bind_tracked};
+use halopdf_ui::testing::trial;
 
 #[derive(PlainData)]
 struct Doc {

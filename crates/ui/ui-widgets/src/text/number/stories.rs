@@ -7,9 +7,9 @@ use crate::form::{Field, FieldGroup};
 use crate::layout_components::Row;
 use crate::runtime::env::{Env, Message, UnitKind};
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::{Mixed, NumberCodec, Reader};
-use craft_theme::ControlSize;
 use egui::{Key, Modifiers, Ui};
+use halopdf_behavior::{Mixed, NumberCodec, Reader};
+use halopdf_theme::ControlSize;
 
 const SIZE: f64 = 12.5;
 const HUGE: f64 = 123_456_789_012_345.0;

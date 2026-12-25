@@ -3,13 +3,15 @@
 //! instead of letting it widen the stack (a Print page's settings column, `WrapWidth::Column`), and breaks a wrapping
 //! row there too.
 
-use craft_ui::buttons::Button;
-use craft_ui::choice::{Radio, RadioGroup};
-use craft_ui::contract::{Bind, FieldLayout, Gap, LeastWidth, Pad, Props as _, Scroll, Show as _, ShowContainer as _, SideLabel, Sizing, WrapWidth};
-use craft_ui::display::Text;
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::{Radio, RadioGroup};
+use halopdf_ui::contract::{
+    Bind, FieldLayout, Gap, LeastWidth, Pad, Props as _, Scroll, Show as _, ShowContainer as _, SideLabel, Sizing, WrapWidth,
+};
+use halopdf_ui::display::Text;
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

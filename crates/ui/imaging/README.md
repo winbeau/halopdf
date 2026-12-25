@@ -1,4 +1,4 @@
-# craft-imaging
+# halopdf-imaging
 
 `ui::transform_preview`, behind the `ui` feature: the pixels of a picture while it is moved or resized, drawn through a
 quad under the guides and the box. The app reads the pixels once into `PreviewPixels` and uploads them as

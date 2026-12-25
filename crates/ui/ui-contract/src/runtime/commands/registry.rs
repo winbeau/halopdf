@@ -1,7 +1,7 @@
 //! The registry of command definitions: the sets `#[derive(CommandSet)]` registers, loaded at install.
 
-use craft_behavior::EditCommand;
-use craft_keymap::{Binding, BindingError, CommandDef, CommandScope, Platform};
+use halopdf_behavior::EditCommand;
+use halopdf_keymap::{Binding, BindingError, CommandDef, CommandScope, Platform};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 

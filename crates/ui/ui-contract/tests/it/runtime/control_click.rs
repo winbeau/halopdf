@@ -1,8 +1,8 @@
 //! macOS Control-click: the raw-input step turns a Control press into a secondary press until its release.
 
-use craft_host::target::Os;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Event, Modifiers, PointerButton, Pos2, Rect, Vec2};
+use halopdf_host::target::Os;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

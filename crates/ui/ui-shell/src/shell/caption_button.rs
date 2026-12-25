@@ -10,10 +10,10 @@ use crate::runtime::access::Name;
 use crate::runtime::env::Label;
 use crate::runtime::windows::WindowHit;
 use crate::style::{ComponentStyle, IconLook, StyleColor, StyleCx, UiTokens};
-use craft_behavior::{Metrics, PartKey, Sense};
-use craft_theme::{Stateful, States};
 use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, CornerRadius, Painter, Pos2, Rect, Response, Stroke, StrokeKind, Vec2, pos2, vec2};
+use halopdf_behavior::{Metrics, PartKey, Sense};
+use halopdf_theme::{Stateful, States};
 use std::sync::Arc;
 
 #[cfg(feature = "suite")]
@@ -292,7 +292,7 @@ impl Component for CaptionButton {
 
     fn style(cx: &StyleCx<'_>, key: CaptionButtonStyleKey) -> CaptionButtonStyle {
         let colors = &cx.tokens.color;
-        let (normal, transparent) = (cx.color(colors.text.normal), cx.color(craft_theme::Rgba::TRANSPARENT));
+        let (normal, transparent) = (cx.color(colors.text.normal), cx.color(halopdf_theme::Rgba::TRANSPARENT));
         let states = |rest, hover, pressed| Stateful::new(rest).off(States::new(rest, hover, pressed, rest));
         let metrics = CaptionMetrics::of(match key.face {
             Face::Windows => CaptionFamily::Windows,

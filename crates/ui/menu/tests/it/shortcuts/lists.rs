@@ -1,9 +1,9 @@
 //! The Customize Keyboard layout: each change is applied at once and Escape closes without rolling back.
 
-use craft_keymap::{Binding, CommandRef, Platform};
-use craft_menu::shortcuts::{Layout, Outcome};
-use craft_ui::testing::trial;
 use egui::{Key, Modifiers};
+use halopdf_keymap::{Binding, CommandRef, Platform};
+use halopdf_menu::shortcuts::{Layout, Outcome};
+use halopdf_ui::testing::trial;
 
 use super::fixture::Rig;
 

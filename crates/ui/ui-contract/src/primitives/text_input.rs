@@ -2,9 +2,9 @@
 
 use crate::runtime::env::{Label, Message};
 use crate::style::Ink;
-use craft_behavior::{PartKey, TextPos};
-use craft_theme::TypeRole;
 use egui::Rect;
+use halopdf_behavior::{PartKey, TextPos};
+use halopdf_theme::TypeRole;
 use std::marker::PhantomData;
 use std::ops::Range;
 use std::sync::Arc;

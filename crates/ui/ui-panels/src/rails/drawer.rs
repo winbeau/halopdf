@@ -21,9 +21,9 @@ use crate::runtime::windows::os_of;
 use crate::sections::DropAction;
 use crate::style::TypeRole;
 use crate::text::TextField;
-use craft_behavior::overlay::{Align, Side};
-use craft_behavior::{DisplayOrder, IconId, ItemSource, Value};
 use egui::{Rect, Response, Ui};
+use halopdf_behavior::overlay::{Align, Side};
+use halopdf_behavior::{DisplayOrder, IconId, ItemSource, Value};
 use std::borrow::Cow;
 
 #[cfg(feature = "suite")]

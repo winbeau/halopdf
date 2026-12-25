@@ -16,8 +16,8 @@ use crate::runtime::memory::sub;
 use crate::runtime::motion::{self};
 use crate::runtime::overlay::{self, CloseReason};
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::{Metrics, PartRef, Sense};
 use egui::{Context, Id, IdMap, Rect, Response, Ui};
+use halopdf_behavior::{Metrics, PartRef, Sense};
 
 /// What the `overlay` hook gets: one call per anchored popup of this component, built at step 10 with the open state
 /// of every popup `cx.popup` registered this pass.

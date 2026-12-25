@@ -3,10 +3,10 @@
 use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Role, Styled as _};
 use crate::primitives::IconSpec;
 use crate::style::{ComponentStyle, IconLook, Ink, StyleCx};
-use craft_behavior::{Metrics, Sense};
-use craft_theme::variant::Tone;
-use craft_theme::{Stateful, States};
 use egui::{Response, Vec2};
+use halopdf_behavior::{Metrics, Sense};
+use halopdf_theme::variant::Tone;
+use halopdf_theme::{Stateful, States};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -49,7 +49,7 @@ impl Component for Icon<'_> {
     const ROLE: Role = Role::IMAGE;
     const PARTS: bool = false;
     const ALT_ROLES: &'static [Role] = &[Role::None];
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     const OVERLAYS: bool = false;
     type Style = IconStyle;

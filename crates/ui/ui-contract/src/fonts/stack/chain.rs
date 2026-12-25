@@ -1,9 +1,9 @@
 //! Building the chains: for each family, which faces come in which order.
 
-use craft_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE, ServedFace};
-use craft_i18n::Han;
-use craft_theme::InterfaceFont;
 use egui::{FontData, FontDefinitions, FontFamily};
+use halopdf_fonts_build::{EmbeddedFace, MONO_ROLE, SIGNATURE_ROLE, ServedFace};
+use halopdf_i18n::Han;
+use halopdf_theme::InterfaceFont;
 
 use super::{CjkRows, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 use crate::fonts::defaults::SUITE_FACES;
@@ -16,7 +16,7 @@ use crate::fonts::{FontRef, set_weight};
 pub(super) const APP_SCRIPTS: &[&str] = &["Latn", "Cyrl", "Grek"];
 
 /// Scripts whose characters sit inside the em square, so they fit a row of a Latin face. These are the CJK scripts
-/// ([`is_cjk`]); the CJK face tags of craft-fonts-build (`CJK_SCRIPTS`) cover exactly these through [`covers`].
+/// ([`is_cjk`]); the CJK face tags of halopdf-fonts-build (`CJK_SCRIPTS`) cover exactly these through [`covers`].
 pub(in crate::fonts) const EM_SQUARE_SCRIPTS: &[&str] = &["Hani", "Hira", "Kana", "Hang", "Bopo"];
 
 /// craft-fonts' interface face for Japanese; its manifest also lists serif Japanese faces.

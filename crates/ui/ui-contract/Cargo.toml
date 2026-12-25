@@ -1,5 +1,5 @@
 [package]
-name = "craft-ui-contract"
+name = "halopdf-ui-contract"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,41 +16,41 @@ workspace = true
 
 [features]
 default = []
-# `craft_ui::testing`: the fixture and helpers used by application tests.
+# `halopdf_ui::testing`: the fixture and helpers used by application tests.
 # The suite runner, stories and registrations are opt-in.
-testing = ["craft-platform/testing"]
+testing = ["halopdf-desktop/testing"]
 suite = ["testing"]
 
 [dependencies]
-craft-behavior = { workspace = true }
+halopdf-behavior = { workspace = true }
 # `Intent::Access` and the AccessKit action requests the key stage routes.
 accesskit = "0.25"
-craft-keymap = { workspace = true, features = ["egui"] }
-craft-theme = { workspace = true }
-craft-ui-macros = { workspace = true }
+halopdf-keymap = { workspace = true, features = ["egui"] }
+halopdf-theme = { workspace = true }
+halopdf-ui-macros = { workspace = true }
 # `Tracked`: app models whose revision keys memoized views and write-through bindings.
-craft-tracked = { workspace = true }
+halopdf-tracked = { workspace = true }
 # `MemoKey`: SipHash-1-3 with a 128-bit output.
 siphasher = "1"
 # `MemoProps::identity`: the `TypeId` of a props type with its lifetimes erased.
 typeid = { workspace = true }
 # `CommandRef.params`, which a memo key walks.
 serde_json = { workspace = true }
-craft-settings = { workspace = true }
+halopdf-settings = { workspace = true }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
 egui = { workspace = true }
-craft-host = { workspace = true }
+halopdf-host = { workspace = true }
 # `WindowSystem` and `restore::Store`, which viewport mounts place windows through.
 # `ui`: the window crate's egui side builds once, the same for the runtime, the shell's `app` and the apps.
-craft-window = { workspace = true, features = ["ui"] }
+halopdf-window = { workspace = true, features = ["ui"] }
 # `quit`, which `runtime::windows::logic` routes a root close through.
-craft-quit = { workspace = true }
+halopdf-quit = { workspace = true }
 # `appearance::SystemReader`, the OS appearance the root's `System` choices resolve from.
-craft-platform = { workspace = true, features = ["appearance", "clipboard"] }
-craft-i18n = { workspace = true, features = ["collate"] }
+halopdf-desktop = { workspace = true, features = ["appearance", "clipboard"] }
+halopdf-i18n = { workspace = true, features = ["collate"] }
 # `alt_code_char`, which the raw-input step decodes Alt+numpad codes with.
 
-craft-codepage = { workspace = true }
+halopdf-codepage = { workspace = true }
 log = "0.4"
 scoped-tls = { workspace = true }
 smallvec = { workspace = true }
@@ -61,24 +61,24 @@ serde = { workspace = true }
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # The installed font folders, for the on-demand font candidates (`fonts::SystemCandidates`).
-craft-font-catalog = { workspace = true }
+halopdf-font-catalog = { workspace = true }
 # The craft-fonts faces (`fonts::EmbeddedFace`, `fonts::ServedFace`).
-craft-fonts-build = { workspace = true }
+halopdf-fonts-build = { workspace = true }
 
 # Icon parsing and rasterising: the bounded usvg/resvg stack every Craft app shares, without text or raster images.
-craft-svg = { workspace = true, features = ["draw"] }
+halopdf-svg = { workspace = true, features = ["draw"] }
 # `std::time::Instant` on native; the browser clock on wasm, where `Instant::now` panics.
 web-time = "1.1"
 
-# The window host's end hook sets `NSWindow.movable` through craft-window's AppKit code.
+# The window host's end hook sets `NSWindow.movable` through halopdf-window's AppKit code.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # `screen::available`: whether the browser has the EyeDropper, read at install for `Caps::SCREEN_CAPTURE`.
-craft-platform = { workspace = true, features = ["screen", "browser", "clipboard"] }
+halopdf-desktop = { workspace = true, features = ["screen", "browser", "clipboard"] }
 # `egui/files.rs`: a pathless dropped file's bytes, which the page reads only asynchronously.
 wasm-bindgen-futures = "0.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-craft-window = { workspace = true, features = ["ui", "appkit"] }
+halopdf-window = { workspace = true, features = ["ui", "appkit"] }
 
 # build.rs reads icons/icons.toml and deflates the suite's default fonts (Inter, egui's faces) for `fonts::deflated_default_definitions`.
 [build-dependencies]
@@ -87,15 +87,15 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 epaint_default_fonts = { version = "0.37", features = ["monochrome_emoji_fonts"] }
 
 [dev-dependencies]
-craft-ui-contract = { path = ".", features = ["suite"] }
-craft-behavior = { workspace = true }
-craft-fonts-build = { workspace = true }
-craft-host = { workspace = true }
-craft-i18n = { workspace = true }
-craft-keymap = { workspace = true, features = ["egui"] }
-craft-theme = { workspace = true }
-craft-ui-test-kit = { workspace = true, features = ["suite"] }
-craft-window = { workspace = true }
+halopdf-ui-contract = { path = ".", features = ["suite"] }
+halopdf-behavior = { workspace = true }
+halopdf-fonts-build = { workspace = true }
+halopdf-host = { workspace = true }
+halopdf-i18n = { workspace = true }
+halopdf-keymap = { workspace = true, features = ["egui"] }
+halopdf-theme = { workspace = true }
+halopdf-ui-test-kit = { workspace = true, features = ["suite"] }
+halopdf-window = { workspace = true }
 egui = { workspace = true }
 # The oracle for the deflated default faces (`tests/it/fonts/on_demand.rs`).
 epaint_default_fonts = { version = "0.37", features = ["monochrome_emoji_fonts"] }

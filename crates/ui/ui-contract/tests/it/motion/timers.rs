@@ -1,11 +1,11 @@
 //! `wake_at`: a timer fires once at its time, across discarded passes, and asks for nothing before or after.
 
-use craft_behavior::Sense;
-use craft_ui::contract::{Animate as _, Common, Component, Cx, Remember as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::Response;
+use halopdf_behavior::Sense;
+use halopdf_ui::contract::{Animate as _, Common, Component, Cx, Remember as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::time::Duration;
 

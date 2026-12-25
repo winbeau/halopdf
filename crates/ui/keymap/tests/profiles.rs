@@ -1,6 +1,6 @@
-//! Integration tests of craft-keymap: profiles.
+//! Integration tests of halopdf-keymap: profiles.
 
-use craft_keymap::{Overrides, ProfileError, Profiles};
+use halopdf_keymap::{Overrides, ProfileError, Profiles};
 
 #[test]
 fn profiles_copy_built_ins_on_edit_and_round_trip_as_json() {

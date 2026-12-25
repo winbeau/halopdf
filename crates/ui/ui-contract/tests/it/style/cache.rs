@@ -1,10 +1,10 @@
 //! The style cache, the env key and app style replacements.
 
-use craft_theme::{Contrast, ContrastChoice, ControlSize, Mode, ModeChoice, Variant};
-use craft_ui::runtime::env::{Env, RootEnv, system_appearance, system_text_scale};
-use craft_ui::style::{ComponentStyle, Metrics, StyleCx, StyleKey};
-use craft_ui::testing::style::{report_os_contrast, report_os_text_scale, root_token_resolves, style_of, tokens, with_cx};
-use craft_ui::testing::{Frames, trial};
+use halopdf_theme::{Contrast, ContrastChoice, ControlSize, Mode, ModeChoice, Variant};
+use halopdf_ui::runtime::env::{Env, RootEnv, system_appearance, system_text_scale};
+use halopdf_ui::style::{ComponentStyle, Metrics, StyleCx, StyleKey};
+use halopdf_ui::testing::style::{report_os_contrast, report_os_text_scale, root_token_resolves, style_of, tokens, with_cx};
+use halopdf_ui::testing::{Frames, trial};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]

@@ -6,9 +6,9 @@ use crate::canvas::testing::canvas_story::{StoryDocument, on_canvas_view, on_can
 use crate::contract::Show as _;
 use crate::style::DataColor;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, stage, story};
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Rect as DocRect};
 use egui::{Color32, Rect, Ui};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
 
 /// Degrees the turned story rotates the view by.
 const TURN: f64 = 15.0;

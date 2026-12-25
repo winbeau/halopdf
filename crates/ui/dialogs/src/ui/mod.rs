@@ -6,7 +6,7 @@ pub(crate) mod stories;
 
 pub use chooser::FileChooser;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// What a feature tells the user when `Picked::Unavailable` says no file dialog can open. `{cause}` stands for the
     /// technical cause the answer carries.
     pub struct UnavailableWords {

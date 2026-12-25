@@ -1,10 +1,10 @@
 //! Dock Panel with no docked place recorded: the floating unit joins the first docked group that takes it.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize};
-use craft_ui::docking::{DockScene, DockTo, DragUnit, FloatSpace, move_actions};
-use craft_ui::testing::trial;
 use egui::{Pos2, Rect};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Column, DockEdge, Floating, Group, Layout, Node, Permissions, SplitSize};
+use halopdf_ui::docking::{DockScene, DockTo, DragUnit, FloatSpace, move_actions};
+use halopdf_ui::testing::trial;
 
 const CANVAS: usize = 1;
 const TOOLBAR: usize = 2;

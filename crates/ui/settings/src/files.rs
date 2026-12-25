@@ -43,7 +43,7 @@ pub trait SettingsFiles: Send + Sync {
     }
 }
 
-/// The file system, through `craft-atomic` and [`recovery`](crate::recovery): what the store does
+/// The file system, through `halopdf-atomic` and [`recovery`](crate::recovery): what the store does
 /// today, unchanged.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default)]
@@ -61,10 +61,13 @@ impl SettingsFiles for DiskFiles {
 
     fn write(&self, path: &Path, text: &str) -> io::Result<()> {
         use std::io::Write as _;
-        craft_atomic::WriteOptions::default().with_new_file_permissions(craft_atomic::NewFilePermissions::Private).atomic_write_with(path, |file| {
-            restrict_permissions(file)?;
-            file.write_all(text.as_bytes())
-        })
+        halopdf_atomic::WriteOptions::default().with_new_file_permissions(halopdf_atomic::NewFilePermissions::Private).atomic_write_with(
+            path,
+            |file| {
+                restrict_permissions(file)?;
+                file.write_all(text.as_bytes())
+            },
+        )
     }
 
     fn create_dir(&self, dir: &Path) -> io::Result<()> {
@@ -119,7 +122,7 @@ const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 #[cfg(not(target_arch = "wasm32"))]
 const LOCK_POLL: std::time::Duration = std::time::Duration::from_millis(10);
 
-/// New files are owner-only; on a replace `craft-atomic` keeps the existing file's mode.
+/// New files are owner-only; on a replace `halopdf-atomic` keeps the existing file's mode.
 #[cfg(all(unix, not(target_arch = "wasm32")))]
 fn restrict_permissions(file: &std::fs::File) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;

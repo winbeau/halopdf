@@ -1,4 +1,4 @@
-use craft_ui::testing::trial;
+use halopdf_ui::testing::trial;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;

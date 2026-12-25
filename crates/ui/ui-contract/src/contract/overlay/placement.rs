@@ -8,9 +8,9 @@ use crate::runtime::egui::areas::{self};
 use crate::runtime::env::Env;
 use crate::runtime::memory::MemoryStage;
 use crate::runtime::overlay::{self};
-use craft_behavior::OwnerClass;
-use craft_behavior::overlay::{PlaceRequest, Side};
 use egui::{Context, Id, Pos2, Rect};
+use halopdf_behavior::OwnerClass;
+use halopdf_behavior::overlay::{PlaceRequest, Side};
 
 /// The anchor of `overlay` in screen space: the opener's rect through the opener's own layer, else `own` (the
 /// owner's rect) or the given rect or point, in the space `own_to_screen` maps.
@@ -233,7 +233,7 @@ pub(crate) fn content_room(overlay: &Overlay, covers: bool, bounds: Rect, kept: 
     let cap = cap(overlay, bounds, anchor);
     let Place::Anchored { side, .. } = &overlay.place else { return cap.min(bounds.size()) };
     let request = PlaceRequest::new(anchor, cap, kept).side(*side).rtl(rtl).min_width(overlay.min_width).covers_anchor(covers);
-    let on = |side: Side| craft_behavior::overlay::place(&request.kept(Some(side))).rect.size();
+    let on = |side: Side| halopdf_behavior::overlay::place(&request.kept(Some(side))).rect.size();
     let (vertical, other) = match side {
         Side::Below => (true, Side::Above),
         Side::Above => (true, Side::Below),
@@ -280,10 +280,10 @@ pub(super) fn placement(ctx: &Context, layer: &Layer<'_>, covers: bool, size: Op
                 .min_width(layer.overlay.min_width)
                 .flips_across(*flips_across)
                 .covers_anchor(covers);
-            let placed = craft_behavior::overlay::place(&request);
+            let placed = halopdf_behavior::overlay::place(&request);
             // The room is what the side the layer took leaves for a body as large as the cap, or for a layer that covers
             // its anchor, what the bounds leave.
-            let room = craft_behavior::overlay::place(&request.kept(Some(placed.side)).size(cap)).rect.size();
+            let room = halopdf_behavior::overlay::place(&request.kept(Some(placed.side)).size(cap)).rect.size();
             Placed { at: placed.rect.min, side: Some(placed.side), room }
         }
         Place::Float(float) => {

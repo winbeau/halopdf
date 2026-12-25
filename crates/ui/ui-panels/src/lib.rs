@@ -3,21 +3,21 @@
 //! The panels of the craft UI library: sections, dialogs, docking and rails (layer 5), and the canvas data that
 //! patterns read without the canvas.
 //!
-//! The root re-exports craft-ui-widgets' modules and the ones it re-exports.
+//! The root re-exports halopdf-ui-widgets' modules and the ones it re-exports.
 #![warn(missing_docs)]
 
-// The derives' output names the crate as `craft_ui`, here as in every other crate.
-extern crate self as craft_ui;
+// The derives' output names the crate as `halopdf_ui`, here as in every other crate.
+extern crate self as halopdf_ui;
 
 #[cfg(feature = "testing")]
-pub use craft_ui_widgets::registry;
+pub use halopdf_ui_widgets::registry;
 #[cfg(feature = "suite")]
 #[doc(hidden)]
-pub use craft_ui_widgets::story_kit;
+pub use halopdf_ui_widgets::story_kit;
 #[doc(hidden)]
-pub use craft_ui_widgets::{__private, __register_command_set, __register_contract, __register_pattern};
-pub use craft_ui_widgets::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
-pub use craft_ui_widgets::{
+pub use halopdf_ui_widgets::{__private, __register_command_set, __register_contract, __register_pattern};
+pub use halopdf_ui_widgets::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
+pub use halopdf_ui_widgets::{
     bars, buttons, choice, controls, display, edit, form, layout_components, list, menu, notices, pickers, popover, table, tabs, text, tile_grid,
     value_drag,
 };
@@ -36,7 +36,7 @@ mod testing_internals;
 /// without a frame.
 #[cfg(feature = "testing")]
 pub mod testing {
-    pub use craft_ui_widgets::testing::*;
+    pub use halopdf_ui_widgets::testing::*;
 
     pub mod internals {
         //! Crate-private logic the trials check without a frame.

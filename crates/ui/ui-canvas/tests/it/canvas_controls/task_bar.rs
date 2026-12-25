@@ -2,16 +2,16 @@
 //! moves it, reset and pinned from its More menu, and kept inside the canvas area whatever place it is given. A fixed
 //! bar neither moves nor has a menu, and an edge bar sits at the canvas view's top edge.
 
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Vec2 as DocVec};
-use craft_behavior::overlay::Align;
-use craft_ui::buttons::Button;
-use craft_ui::canvas_controls::{TaskBar, TaskBarDismiss, TaskBarPlace};
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::testing::canvas_story::{StoryDocument, on_canvas, on_canvas_view};
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, Vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Vec2 as DocVec};
+use halopdf_behavior::overlay::Align;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::canvas_controls::{TaskBar, TaskBarDismiss, TaskBarPlace};
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::testing::canvas_story::{StoryDocument, on_canvas, on_canvas_view};
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -382,9 +382,9 @@ fn a_dragged_task_bar_stands_under_the_pointer_in_each_frame_and_writes_its_plac
 /// A fixed bar of two icon buttons (production's text box Done and Discard), compact or not: its rect, and each
 /// button's rect by name.
 fn two_buttons(compact: bool) -> (Rect, Vec<Rect>) {
-    use craft_behavior::IconId;
-    use craft_ui::buttons::IconButton;
-    use craft_ui::contract::Props as _;
+    use halopdf_behavior::IconId;
+    use halopdf_ui::buttons::IconButton;
+    use halopdf_ui::contract::Props as _;
     let scene = Rc::new(RefCell::new(Rect::NOTHING));
     let shared = Rc::clone(&scene);
     let mut fixture = Fixture::new(move |ui| {

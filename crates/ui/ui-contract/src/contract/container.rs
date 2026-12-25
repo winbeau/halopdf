@@ -10,9 +10,9 @@ use crate::runtime::focus::FocusPolicy;
 use crate::runtime::memory::SaveKey;
 use crate::runtime::windows::WindowSpec;
 use crate::style::{GlyphRole, SurfaceKind};
-use craft_behavior::{CanvasTransform, Roving};
-use craft_theme::ControlSize;
 use egui::Rect;
+use halopdf_behavior::{CanvasTransform, Roving};
+use halopdf_theme::ControlSize;
 
 pub use crate::runtime::env::{InBar, PaneEdge, ThemeScope};
 pub use crate::style::BandFill;
@@ -223,7 +223,7 @@ pub enum LeastWidth {
 
 impl LeastWidth {
     /// The width the role names in `tokens`.
-    pub fn points(self, tokens: &craft_theme::Tokens) -> f32 {
+    pub fn points(self, tokens: &halopdf_theme::Tokens) -> f32 {
         match self {
             LeastWidth::Popup => tokens.size.popup_min,
             LeastWidth::Dialog => tokens.size.dialog.least,
@@ -251,7 +251,7 @@ pub enum WrapWidth {
 
 impl WrapWidth {
     /// The width the role names in `tokens`.
-    pub fn points(self, tokens: &craft_theme::Tokens) -> f32 {
+    pub fn points(self, tokens: &halopdf_theme::Tokens) -> f32 {
         match self {
             WrapWidth::Dialog => tokens.size.dialog.wrap,
             WrapWidth::Column => tokens.size.dock.column,
@@ -557,10 +557,10 @@ impl Default for Notch {
 
 impl Notch {
     /// The wheel distance of the notch, with a text line `line` points high.
-    pub fn wheel(self, line: f32) -> craft_behavior::WheelNotch {
+    pub fn wheel(self, line: f32) -> halopdf_behavior::WheelNotch {
         match self {
-            Notch::Lines(lines) => craft_behavior::WheelNotch::Points(lines * line),
-            Notch::ViewShare(share) => craft_behavior::WheelNotch::ViewShare(share),
+            Notch::Lines(lines) => halopdf_behavior::WheelNotch::Points(lines * line),
+            Notch::ViewShare(share) => halopdf_behavior::WheelNotch::ViewShare(share),
         }
     }
 }
@@ -750,7 +750,7 @@ pub enum Bracket {
 }
 
 /// What a container or collection adds to `Common`. A builder added here is added to the forwarder list in
-/// `crates/ui-macros/src/props.rs` too.
+/// `crates/ui/ui-macros/src/props.rs` too.
 ///
 /// A container body may run more than once per pass: a measuring run first, then the real run. It builds or borrows
 /// what it shows on every run and consumes nothing (no `Option::take`, no "has run" flag); it changes state and

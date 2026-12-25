@@ -2,8 +2,8 @@
 use crate::contract::{Common, Component, Cx, InBar, InMenu, MeasureCx, PaintUi, Role};
 use crate::primitives::RuleKind;
 use crate::style::{ComponentStyle, RuleWidth, StyleCx};
-use craft_behavior::{Metrics, Sense};
 use egui::{Response, Vec2};
+use halopdf_behavior::{Metrics, Sense};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -85,7 +85,7 @@ impl Component for Divider {
     const ROLE: Role = Role::None;
     const PARTS: bool = false;
     const STOPS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const SHOWS_LABEL: bool = false;
     const OVERLAYS: bool = false;
     const RULE: bool = true;
@@ -113,10 +113,10 @@ impl Component for Divider {
         }
     }
 
-    fn fills(&self) -> Option<craft_behavior::Axis> {
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
         Some(match self.axis {
-            Axis::Horizontal => craft_behavior::Axis::X,
-            Axis::Vertical => craft_behavior::Axis::Y,
+            Axis::Horizontal => halopdf_behavior::Axis::X,
+            Axis::Vertical => halopdf_behavior::Axis::Y,
         })
     }
 

@@ -9,10 +9,10 @@ use super::PasteboardColor;
 use crate::contract::{Component, Cx, Focus as _, Pointer as _};
 use crate::primitives::PaintSlot;
 use crate::runtime::env::{AppValues, EnvValue, EnvView, UnitKind, Units};
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{Axis, CanvasView, Intent, MoveMods, NavMove, PartRef, PointerButton, PressPhase, PressState, RulerUnits, Ticks};
-use craft_keymap::Mods;
 use egui::{Pos2, Vec2};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{Axis, CanvasView, Intent, MoveMods, NavMove, PartRef, PointerButton, PressPhase, PressState, RulerUnits, Ticks};
+use halopdf_keymap::Mods;
 use std::ops::RangeInclusive;
 
 /// How a canvas shows its document, as its body and its tool see it: the view, and the interface scale it is
@@ -39,7 +39,7 @@ pub struct CanvasSpace {
     /// The canvas's picture slot for this pass, which [`paint_picture`](Self::paint_picture) appends to; `None` in a
     /// measuring pass.
     picture: Option<PaintSlot>,
-    wheel: Option<craft_behavior::Wheel>,
+    wheel: Option<halopdf_behavior::Wheel>,
     zoom_anchor: Option<Pos2>,
 }
 
@@ -67,13 +67,13 @@ impl CanvasSpace {
     }
 
     /// The wheel share the canvas read this pass, for a body that pages by wheel to read once.
-    pub fn wheel(&self) -> Option<craft_behavior::Wheel> {
+    pub fn wheel(&self) -> Option<halopdf_behavior::Wheel> {
         self.wheel
     }
 
     /// This space with the wheel share the canvas read this pass.
     #[must_use]
-    pub fn with_wheel(mut self, wheel: Option<craft_behavior::Wheel>) -> Self {
+    pub fn with_wheel(mut self, wheel: Option<halopdf_behavior::Wheel>) -> Self {
         self.wheel = wheel;
         self
     }

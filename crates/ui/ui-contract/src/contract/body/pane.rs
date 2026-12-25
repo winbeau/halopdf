@@ -7,8 +7,8 @@ use crate::contract::overlay::{PlacementChange, PlacementKind};
 use crate::contract::{Container, ContainerProps, Mount, PaneEdge, PartsCx};
 use crate::runtime::layout_memory;
 use crate::runtime::windows::ResizeEdge;
-use craft_behavior::{CursorIcon, GesturePhase, HitLevel, HitPriority, PartKey, PressPhase};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::{CursorIcon, GesturePhase, HitLevel, HitPriority, PartKey, PressPhase};
 
 /// The grip on an edge pane's inner edge.
 const PANE_GRIP: PartKey = PartKey::new("pane_grip");
@@ -39,7 +39,7 @@ impl BodyHooks<'_> {
             _ => (Rect::from_min_max(Pos2::new(rect.min.x, rect.max.y - handle), rect.max), CursorIcon::ResizeVertical),
         };
         pcx.part(PANE_GRIP, grip)
-            .sense(craft_behavior::Sense::DRAG)
+            .sense(halopdf_behavior::Sense::DRAG)
             .priority(HitPriority::new(HitLevel::Edge, 0))
             .cursor(cursor)
             .exact_hit()

@@ -1,6 +1,6 @@
 //! `HeaderWords`: the words of a collection's header row.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the header row.
     pub struct HeaderWords {
         /// A header's tooltip when its column gives none (`ColumnSpec::tip`).

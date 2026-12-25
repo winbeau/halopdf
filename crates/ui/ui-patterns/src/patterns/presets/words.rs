@@ -1,6 +1,6 @@
 //! Built-in words of the presets family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the presets family: the browser, its footer, context menu, panel menu and the file entries. Each
     /// id is `<type>.<name>`. `{n}` stands for a number, `{name}` for a preset's or group's name, `{file}` for
     /// a file name and `{reason}` for one of the `reason_*` words.

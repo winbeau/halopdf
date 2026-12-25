@@ -1,8 +1,8 @@
 //! The canvas view's mapping between document and screen.
 
-use craft_behavior::CanvasView;
-use craft_behavior::canvas::zoom;
 use emath::{Rect as ScreenRect, pos2, vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::canvas::zoom;
 use kurbo::{Point, Rect, Size};
 
 fn view() -> CanvasView {

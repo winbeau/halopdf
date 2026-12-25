@@ -46,10 +46,10 @@ impl HaloPdfApp {
         let language = crate::i18n::Lang::from_pref(&self.language);
         let date_language = self.session.date_language().unwrap_or(language.code());
         if self.host_date_language.as_deref() != Some(date_language) {
-            catalogs.set_dates(craft_i18n::DateFormat::new(&craft_i18n::Region::from_tag(date_language)));
+            catalogs.set_dates(halopdf_i18n::DateFormat::new(&halopdf_i18n::Region::from_tag(date_language)));
             self.host_date_language = Some(date_language.to_string());
         }
-        let lang = catalogs.from_code(language.code()).unwrap_or(craft_i18n::Lang::EN);
+        let lang = catalogs.from_code(language.code()).unwrap_or(halopdf_i18n::Lang::EN);
         if self.host.lang() != lang {
             self.host = std::sync::Arc::new(self.host.with_lang(lang));
         }

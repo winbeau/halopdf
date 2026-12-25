@@ -8,8 +8,8 @@ use crate::runtime::memory::SaveKey;
 use crate::runtime::motion::Presence;
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::windows::ResizeEdge;
-use craft_behavior::ScrollPos;
 use egui::{Rect, Ui, Vec2};
+use halopdf_behavior::ScrollPos;
 use std::sync::Arc;
 
 mod hooks;

@@ -20,8 +20,8 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::common::CommonWords;
 use crate::style::TypeRole;
 use crate::text::TextField;
-use craft_behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
 use egui::{Id, Response, Ui};
+use halopdf_behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -383,7 +383,7 @@ fn texts_of(entries: &[HelpEntry], env: &crate::runtime::env::EnvView<'_>) -> Ve
 
 /// The entries the list shows, by position in `entries`: the matches for a query, best first, else the commands
 /// last run, newest first, else the first entries. A command appears once.
-fn listing(entries: &[HelpEntry], query: &str, folder: &craft_i18n::Folder, texts: &[[String; 4]], recent: &[CommandRef]) -> Vec<usize> {
+fn listing(entries: &[HelpEntry], query: &str, folder: &halopdf_i18n::Folder, texts: &[[String; 4]], recent: &[CommandRef]) -> Vec<usize> {
     let refs: Vec<[&str; 4]> =
         texts.iter().map(|[label, english, path, id]| [label.as_str(), english.as_str(), path.as_str(), id.as_str()]).collect();
     let candidates: Vec<usize> = if query.trim().is_empty() {
@@ -411,7 +411,7 @@ fn listing(entries: &[HelpEntry], query: &str, folder: &craft_i18n::Folder, text
 fn layout(
     entries: &[HelpEntry],
     query: &str,
-    folder: &craft_i18n::Folder,
+    folder: &halopdf_i18n::Folder,
     texts: &[[String; 4]],
     recent: &[CommandRef],
     suggested: Option<&[CommandRef]>,

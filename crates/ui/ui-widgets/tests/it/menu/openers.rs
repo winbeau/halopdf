@@ -1,15 +1,15 @@
 //! A menu with several openers: a context menu over a popover.
 
-use craft_behavior::IconId;
-use craft_ui::buttons::{Button, IconButton, PopupMark};
-use craft_ui::contract::{Bind, PopupKind, Props as _, Role, Show as _, ShowContainer as _, Trigger};
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::popover::Popover;
-use craft_ui::runtime::commands::{self, CommandSet as _, EditCommands, FireSource};
-use craft_ui::runtime::env::Direction;
-use craft_ui::runtime::frame::take_output;
-use craft_ui::testing::{Fixture, pointer, trial};
 use egui::{Rect, Shape, pos2};
+use halopdf_behavior::IconId;
+use halopdf_ui::buttons::{Button, IconButton, PopupMark};
+use halopdf_ui::contract::{Bind, PopupKind, Props as _, Role, Show as _, ShowContainer as _, Trigger};
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::commands::{self, CommandSet as _, EditCommands, FireSource};
+use halopdf_ui::runtime::env::Direction;
+use halopdf_ui::runtime::frame::take_output;
+use halopdf_ui::testing::{Fixture, pointer, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -243,11 +243,11 @@ fn a_menu_opener_accepts_accessibility_activation() {
         fixture.settle();
         fixture.key(egui::Key::Escape, egui::Modifiers::NONE).settle();
         let opener = fixture.by_label("Options").expect("the opener");
-        fixture.access(craft_ui::testing::focus::AccessActionKind::Click, &opener).settle();
+        fixture.access(halopdf_ui::testing::focus::AccessActionKind::Click, &opener).settle();
         assert!(fixture.by_label("An option").is_some(), "{trigger:?} opens through accessibility");
-        assert!(!craft_ui::runtime::focus::keyboard_in_menu(fixture.ctx()), "an accessibility activation does not inherit an earlier key");
+        assert!(!halopdf_ui::runtime::focus::keyboard_in_menu(fixture.ctx()), "an accessibility activation does not inherit an earlier key");
         fixture.key(egui::Key::ArrowDown, egui::Modifiers::NONE).settle();
-        assert!(craft_ui::runtime::focus::keyboard_in_menu(fixture.ctx()), "a later key drives the menu");
+        assert!(halopdf_ui::runtime::focus::keyboard_in_menu(fixture.ctx()), "a later key drives the menu");
     }
 }
 

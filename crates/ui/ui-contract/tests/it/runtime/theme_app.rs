@@ -1,10 +1,10 @@
 //! SG-6: a theme's `apps` table pins tokens for one app; the root env resolves them for the app the frame's host
 //! names, and for no other.
 
-use craft_host::{AppInfo, Host};
-use craft_theme::{AppId, Appearance, ColorToken, Contrast, Mode, ModeChoice, Size, TextSize, ThemeDef, format, resolve};
-use craft_ui::runtime::env::{Env, RootEnv};
-use craft_ui::testing::{Frames, trial};
+use halopdf_host::{AppInfo, Host};
+use halopdf_theme::{AppId, Appearance, ColorToken, Contrast, Mode, ModeChoice, Size, TextSize, ThemeDef, format, resolve};
+use halopdf_ui::runtime::env::{Env, RootEnv};
+use halopdf_ui::testing::{Frames, trial};
 use std::sync::Arc;
 
 /// A library theme whose `apps` table pins the canvas of the app `pinned` in both modes. The pin is a colour the
@@ -23,7 +23,7 @@ const PINNED_THEME: &str = r##"{
 
 /// The canvas colour the root env of one frame resolves from `def` in dark mode, with a host for the app `app`
 /// (`None`: no host).
-fn canvas(def: &Arc<ThemeDef>, app: Option<&'static str>) -> craft_theme::Rgba {
+fn canvas(def: &Arc<ThemeDef>, app: Option<&'static str>) -> halopdf_theme::Rgba {
     let mut frames = Frames::new();
     frames.root(RootEnv::new().library_theme(def.clone()).mode(ModeChoice::Dark));
     // The host reaches the frame as an app's `FrameInput.host` does; Fixture takes no library theme, so the trial

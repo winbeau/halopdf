@@ -1,7 +1,7 @@
 //! The direction lock of the move gesture.
 
-use craft_behavior::geometry::{ConstrainStyle, Directions, MoveGesture, lock_direction};
-use craft_keymap::Mods;
+use halopdf_behavior::geometry::{ConstrainStyle, Directions, MoveGesture, lock_direction};
+use halopdf_keymap::Mods;
 use kurbo::{Point, Vec2};
 
 fn polar(deg: f64, len: f64) -> Vec2 {

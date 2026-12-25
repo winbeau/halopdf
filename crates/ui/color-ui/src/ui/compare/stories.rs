@@ -1,9 +1,9 @@
 //! Stories of `CompareSwatch`: an opaque pair with both warnings, and a translucent pair.
 
-use craft_theme::Srgba;
-use craft_ui::contract::Show as _;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::CompareSwatch;
 use crate::ui::ColorWarning;

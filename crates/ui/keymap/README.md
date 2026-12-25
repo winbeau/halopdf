@@ -1,20 +1,20 @@
 # Craft Keymap
 
-`craft-keymap` holds the data and logic for keyboard bindings in the Craft apps: chords and their
+`halopdf-keymap` holds the data and logic for keyboard bindings in the Craft apps: chords and their
 text forms, bindings from chords to commands, scopes, conflicts, user overrides, named sets, an
 import pipeline for other applications' shortcut sets, and an editor model. Each application
 supplies its command catalog, its file-format readers and its UI.
 
 ## Boundaries
 
-- Data and logic. The Keyboard Shortcuts dialog is `craft_menu::shortcuts`. The apps keep
+- Data and logic. The Keyboard Shortcuts dialog is `halopdf_menu::shortcuts`. The apps keep
   the command catalog (ids, labels, menu paths, defaults), the readers for other applications'
   files, file dialogs and running the commands.
 - Never crashes: no panics, no `unsafe`. Loading settings never fails; what cannot be used is
   kept or reported (`Keymap::problems`).
 - Hostile input is capped: commands, bindings per command, text lengths and
   keys (the `MAX_*` constants). What is cut is counted.
-- Dependencies: `serde` and `serde_json`; `craft-i18n` and `craft-host`; `egui` with the
+- Dependencies: `serde` and `serde_json`; `halopdf-i18n` and `halopdf-host`; `egui` with the
   `egui` feature.
 
 ## A catalog and dispatch
@@ -24,7 +24,7 @@ Tools of one group share a key and cycle. A binding can name a scope other than 
 home scope.
 
 ```rust
-use craft_keymap::{Active, Binding, Chord, CommandDef, CommandKind, CommandRef, Keymap, Lookup, Platform, Scope, Scopes};
+use halopdf_keymap::{Active, Binding, Chord, CommandDef, CommandKind, CommandRef, Keymap, Lookup, Platform, Scope, Scopes};
 use serde_json::json;
 
 let key = |text: &str| Binding::parse(text).unwrap();
@@ -116,8 +116,8 @@ command has several bindings it is stored as an array of `{ command, keys }` tab
 (`[{ command = "file.save", keys = ["Cmd+Alt+S", "F12"] }]`). Both forms load, and in the map form
 a list of texts loads too.
 
-In a craft-settings type, put `#[serde(with = "craft_keymap::keymap::overrides_list")]` on the
-field, which always writes the array: craft-settings merges tables key by key with what the file
+In a halopdf-settings type, put `#[serde(with = "halopdf_keymap::keymap::overrides_list")]` on the
+field, which always writes the array: halopdf-settings merges tables key by key with what the file
 holds but replaces an array whole, so only the array lets a reset command (an entry removed) stay
 removed after saving. Hand-written `[[shortcuts]]` blocks load as the array.
 
@@ -126,14 +126,14 @@ stay in the entry when the command is edited, unless the edit leaves it without 
 `Keymap::problems` lists them.
 
 ```rust
-use craft_keymap::{Binding, Keymap, Overrides, Platform, Policy, Scopes};
-use craft_settings::{Location, Settings, SettingsStore};
+use halopdf_keymap::{Binding, Keymap, Overrides, Platform, Policy, Scopes};
+use halopdf_settings::{Location, Settings, SettingsStore};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq)]
 #[serde(default)]
 struct Prefs {
-    #[serde(with = "craft_keymap::keymap::overrides_list")]
+    #[serde(with = "halopdf_keymap::keymap::overrides_list")]
     shortcuts: Overrides,
 }
 
@@ -172,11 +172,11 @@ store.update(|p| p.shortcuts = keymap.overrides().clone());
 sets (`&[(&str, Overrides)]`, the first one the default) are passed to each call and never change.
 An app with sets stores only `Profiles`, in place of the `Overrides` field above: the keymap's
 overrides are the active set's, and the dialog's OK stores them there. The sets, and each set's
-overrides, are stored as arrays, so a deleted set or entry leaves a craft-settings file.
+overrides, are stored as arrays, so a deleted set or entry leaves a halopdf-settings file.
 
 ```rust
-use craft_keymap::{Keymap, Platform, Profiles, Scopes};
-use craft_settings::{Location, SettingsStore};
+use halopdf_keymap::{Keymap, Platform, Profiles, Scopes};
+use halopdf_settings::{Location, SettingsStore};
 
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq)]
 #[serde(default)]
@@ -203,7 +203,7 @@ store.update(|p| p.shortcut_sets = sets.clone());
 - New names are made unique (`Custom 2`, `Custom 3`) and compare without case. A user set named
   like a built-in added later is renamed by `reconcile`.
 - `export(name)` writes one set as JSON
-  (`{"format":"craft-keymap","version":1,"name":…,"overrides":…}`); `import(text)` reads it into
+  (`{"format":"halopdf-keymap","version":1,"name":…,"overrides":…}`); `import(text)` reads it into
   a new set. A file from a newer version is refused (`ProfileError::NewerVersion`).
 - Loading never fails. `problems()` lists what loading dropped: sets with a bad or repeated name,
   overrides that are neither a list nor a map, sets past `MAX_SETS`, and a `version` newer than
@@ -211,7 +211,7 @@ store.update(|p| p.shortcut_sets = sets.clone());
   Stored `Profiles` carry `version = 1`; a file without it reads as version 1.
 
 ```rust
-use craft_keymap::{Overrides, Profiles};
+use halopdf_keymap::{Overrides, Profiles};
 
 let mut classic = Overrides::new();
 classic.insert("edit.copy", vec!["Cmd+Shift+C".into()]);
@@ -243,8 +243,8 @@ assert_eq!(sets.active_overrides(&builtins), sets.get("Mine", &builtins).unwrap(
   command id and key text, canonical or as shown on `platform`.
 
 ```rust
-use craft_keymap::editor::holders;
-use craft_keymap::{AssignError, Binding, Chord, EditSession, Policy, Recorded, Recorder};
+use halopdf_keymap::editor::holders;
+use halopdf_keymap::{AssignError, Binding, Chord, EditSession, Policy, Recorded, Recorder};
 
 // `keymap` is the app's Keymap, `now` the input time in seconds.
 let mut session = EditSession::begin(&keymap);
@@ -265,7 +265,7 @@ session.cancel(&mut keymap);
 
 ## Shortcuts dialog
 
-The Keyboard Shortcuts dialog is `craft_menu::shortcuts`.
+The Keyboard Shortcuts dialog is `halopdf_menu::shortcuts`.
 
 ## Features
 

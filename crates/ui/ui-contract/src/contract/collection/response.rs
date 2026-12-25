@@ -3,8 +3,8 @@
 use super::drops::DropAt;
 use super::events::{CollectionEvent, ContextMenuRequest, ReorderMove};
 use super::props::{CollectionProps, SelectMode};
-use craft_behavior::ColumnKey;
 use egui::Response;
+use halopdf_behavior::ColumnKey;
 use std::ops::Range;
 
 /// The output of a collection.

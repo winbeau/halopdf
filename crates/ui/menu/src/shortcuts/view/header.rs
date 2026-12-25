@@ -1,14 +1,14 @@
 //! The header: Show (a select, or tabs with `Options::area_tabs`), Filter, Search with Search by key, and the
 //! keyboard pane's toggle.
 
-use craft_ui::buttons::{IconButton, ToggleButton};
-use craft_ui::contract::{Bind, BodyCx, Entry, Props as _, Show as _, ShowContainer as _, Sizing, clicked};
-use craft_ui::form::Field;
-use craft_ui::layout_components::Row;
-use craft_ui::pickers::Select;
-use craft_ui::primitives::IconSpec;
-use craft_ui::text::TextField;
 use egui::Ui;
+use halopdf_ui::buttons::{IconButton, ToggleButton};
+use halopdf_ui::contract::{Bind, BodyCx, Entry, Props as _, Show as _, ShowContainer as _, Sizing, clicked};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::IconSpec;
+use halopdf_ui::text::TextField;
 
 use crate::shortcuts::recorder::ChordRecorder;
 use crate::shortcuts::rows::{AreaId, Filter};
@@ -57,7 +57,7 @@ fn area_tabs(ui: &mut Ui, state: &mut DialogState) {
 }
 
 /// A select as wide as its choices in a read-only dialog, where the search stands on the same line.
-fn compact<'a, T: craft_behavior::Value>(env: &Env<'_>, select: Select<'a, T>) -> Select<'a, T> {
+fn compact<'a, T: halopdf_behavior::Value>(env: &Env<'_>, select: Select<'a, T>) -> Select<'a, T> {
     if env.options.editable { select } else { select.sizing(Sizing::Content) }
 }
 
@@ -98,7 +98,7 @@ fn search(ui: &mut Ui, now: f64, env: &mut Env<'_>, state: &mut DialogState) {
     }
     let searching = matches!(state.recording.as_ref().map(|recording| &recording.target), Some(Target::Search));
     let name = words.search_by_key.clone();
-    let toggle = IconButton::new(IconSpec::svg(craft_behavior::IconId::new("keyboard")))
+    let toggle = IconButton::new(IconSpec::svg(halopdf_behavior::IconId::new("keyboard")))
         .id_salt("searchKey")
         .label(name.clone())
         .tooltip(name.clone())

@@ -2,7 +2,7 @@
 //!
 //! A [`Word`] names one string: its id, its English text and its context. [`Words`] looks words up in a
 //! catalog and shows English where there is no catalog or no row, so a missing translation never fails
-//! anything. A [`WordSet`] is a table of words with its English text, written by `craft_ui::words!`.
+//! anything. A [`WordSet`] is a table of words with its English text, written by `halopdf_ui::words!`.
 
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
@@ -239,7 +239,7 @@ impl Words {
     }
 }
 
-/// A table of words with its English text: every field is one row. Written by `craft_ui::words!`.
+/// A table of words with its English text: every field is one row. Written by `halopdf_ui::words!`.
 pub trait WordSet: Sized {
     /// The words of the table, in field order.
     const WORDS: &'static [Word];

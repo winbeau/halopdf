@@ -6,11 +6,11 @@ use super::Span;
 use super::tokens::UiTokens;
 use crate::fonts::StackFacts;
 use crate::runtime::egui::text_layout;
-use craft_i18n::Direction;
-use craft_theme::TypeRole;
 use egui::epaint::text::TextDirection;
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{Align, Color32, Context};
+use halopdf_i18n::Direction;
+use halopdf_theme::TypeRole;
 
 /// The format of `span` in `role`: its font at the role's size (mono, semibold or italic as the span is), with the
 /// optical size axis where the face has one and tabular figures (`tnum`) for a tabular span. The span's text and

@@ -2,16 +2,16 @@
 //! content, content made to be cut gives way before labels, and a wrapping text keeps its words whole; a row that
 //! does not scroll drops a text it cannot show at its readable least.
 
-use craft_ui::buttons::{Button, Link};
-use craft_ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
-use craft_ui::display::{Elide, Text};
-use craft_ui::form::Field;
-use craft_ui::layout_components::Row;
-use craft_ui::pickers::Select;
-use craft_ui::primitives::Wrap;
-use craft_ui::testing::{Fixture, last_pass_measuring_runs, trial};
-use craft_ui::text::TextField;
 use egui::{Rect, Vec2};
+use halopdf_ui::buttons::{Button, Link};
+use halopdf_ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
+use halopdf_ui::display::{Elide, Text};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::primitives::Wrap;
+use halopdf_ui::testing::{Fixture, last_pass_measuring_runs, trial};
+use halopdf_ui::text::TextField;
 
 const ROOM: Vec2 = Vec2::new(800.0, 600.0);
 const SLACK: f32 = 0.5;

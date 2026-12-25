@@ -6,9 +6,9 @@ use crate::display::{Elide, Text};
 use crate::layout::{Placed, arrange};
 use crate::runtime::env::Label;
 use crate::shell::{ShellWords, slots};
-use craft_behavior::Arrangement;
-use craft_theme::Variant;
 use egui::{Rect, Response, Ui, Vec2, vec2};
+use halopdf_behavior::Arrangement;
+use halopdf_theme::Variant;
 
 /// The title of the window's document, with the mark that says it has unsaved changes.
 ///

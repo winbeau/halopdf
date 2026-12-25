@@ -6,8 +6,8 @@ use crate::canvas::testing::canvas_story::{StoryDocument, StoryPicture, StorySha
 use crate::contract::Show as _;
 use crate::primitives::Serials;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::kurbo::{self, BezPath, Circle, Point, Rect, Shape as _};
 use egui::{Color32, Ui};
+use halopdf_behavior::kurbo::{self, BezPath, Circle, Point, Rect, Shape as _};
 
 fn bounds() -> Rect {
     Rect::new(240.0, 145.0, 400.0, 255.0)

@@ -1,7 +1,7 @@
 //! What a font or paragraph control shows ([`CharacterValues`], [`ParagraphValues`]) and reports ([`FormatTextChange`]).
 //! Values are in points (sizes, leading, baseline shift, indents, spacing) and thousandths of an em (kerning, tracking).
 
-use craft_theme::Rgba;
+use halopdf_theme::Rgba;
 
 pub(crate) mod format_text;
 pub(crate) mod paragraph;

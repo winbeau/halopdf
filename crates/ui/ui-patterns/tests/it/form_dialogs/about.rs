@@ -1,13 +1,13 @@
 //! About's Contributors tab (the grab bag of name links and the Table view and its order), the hosted dialog's `tab`
 //! field and the app's own tabs.
 
-use craft_ui::contract::{Bind, Role};
-use craft_ui::dialog::{DialogHost, StackDialog as _};
-use craft_ui::patterns::form_dialogs::{
+use egui::Vec2;
+use halopdf_ui::contract::{Bind, Role};
+use halopdf_ui::dialog::{DialogHost, StackDialog as _};
+use halopdf_ui::patterns::form_dialogs::{
     AboutAppTab, AboutDialog, AboutInfo, AboutLayout, AboutLink, AboutTab, Contributor, Credits, HostedAbout, ModelCredit,
 };
-use craft_ui::testing::{Fixture, access, trial};
-use egui::Vec2;
+use halopdf_ui::testing::{Fixture, access, trial};
 use serde_json::json;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -29,8 +29,8 @@ static CREDITS: LazyLock<Credits> = LazyLock::new(|| {
 #[trial]
 fn icon_links_leave_room_for_their_visible_labels() {
     let info = AboutInfo::new("App", "An app", "1").links([
-        AboutLink::new("A much longer community link", "https://example.org").icon(craft_behavior::IconId::new("globe")),
-        AboutLink::new("Go", "https://example.org").icon(craft_behavior::IconId::new("globe")),
+        AboutLink::new("A much longer community link", "https://example.org").icon(halopdf_behavior::IconId::new("globe")),
+        AboutLink::new("Go", "https://example.org").icon(halopdf_behavior::IconId::new("globe")),
     ]);
     let mut fixture = Fixture::new(move |ui| {
         let _ = AboutDialog::new(&info, &CREDITS).show(ui);

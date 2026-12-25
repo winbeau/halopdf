@@ -36,7 +36,7 @@ pub mod ui;
 pub mod testing {
 
     #[cfg(feature = "suite")]
-    craft_ui::registry!();
+    halopdf_ui::registry!();
 }
 
 #[cfg(target_os = "macos")]
@@ -56,7 +56,7 @@ pub use filter::Filter;
 
 /// Wakes the app's event loop so it runs a frame (`ctx.request_repaint()` in an egui app). Called
 /// from any thread when a dialog has answered or stopped.
-pub use craft_host::Wake;
+pub use halopdf_host::Wake;
 
 /// Answers every request instead of a native dialog (tests and automation).
 pub type Override = Box<dyn FnMut(&Request) -> Answer>;
@@ -401,6 +401,6 @@ fn panic_text(panic: &(dyn std::any::Any + Send)) -> Option<&str> {
 
 #[cfg(test)]
 fn main() {
-    craft_ui::registry!();
-    craft_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &craft_ui::testing::Registry::of(&[register]));
+    halopdf_ui::registry!();
+    halopdf_ui::testing::run(module_path!(), env!("CARGO_PKG_NAME"), &halopdf_ui::testing::Registry::of(&[register]));
 }

@@ -17,15 +17,15 @@ use crate::runtime::egui::{pass, repaint, scale, stack, style};
 use crate::runtime::frame::PerViewport;
 use crate::runtime::windows;
 use crate::style::{EnvKey, GlyphRole, Ink, SurfaceKind, UiTokens};
-use craft_behavior::{CanvasTransform, MotionMode};
-use craft_host::target::{Os, ShellInfo};
-use craft_host::{Host, Jobs};
-pub use craft_i18n::Direction;
-pub use craft_i18n::{AgeStyle, Count, Counted, WordRows, WordSet, WordTemplate, Words};
-use craft_i18n::{CalendarDate, DateFormat, Format};
-use craft_theme::ControlSize;
-pub use craft_ui_macros::EnvValue;
 use egui::{Context, Id, Ui, ViewportId};
+use halopdf_behavior::{CanvasTransform, MotionMode};
+use halopdf_host::target::{Os, ShellInfo};
+use halopdf_host::{Host, Jobs};
+pub use halopdf_i18n::Direction;
+pub use halopdf_i18n::{AgeStyle, Count, Counted, WordRows, WordSet, WordTemplate, Words};
+use halopdf_i18n::{CalendarDate, DateFormat, Format};
+use halopdf_theme::ControlSize;
+pub use halopdf_ui_macros::EnvValue;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -42,7 +42,7 @@ mod values;
 mod view;
 
 pub use app_values::{AppValues, EnvValue, StyleValue};
-pub use craft_platform::appearance::SystemReader;
+pub use halopdf_desktop::appearance::SystemReader;
 use host_words::{host_dates, host_format, host_words};
 pub use overrides::{Overrides, ThemeScope, WheelScope, in_room, with_env};
 pub use root::RootEnv;
@@ -173,7 +173,7 @@ pub struct Scoped {
     pub(crate) footer_slot: Option<FooterSlotOf>,
     /// The `Stack` or `Row` body that encloses the scope and the axis it runs along, when a child that fills that
     /// axis shares the room its siblings leave (set only where the body is given the axis).
-    pub(crate) fill_body: Option<(Id, craft_behavior::Axis)>,
+    pub(crate) fill_body: Option<(Id, halopdf_behavior::Axis)>,
     /// What each child of `fill_body` that fills its main axis takes along it this pass: the room less the measured
     /// extents of the other children and the gaps, over the number of children that fill. `None` while the body is
     /// measured, and without a measuring run of this pass.
@@ -247,7 +247,7 @@ pub struct Inherited {
     /// The platform and the running viewport's window facts.
     pub(crate) shell: Arc<ShellInfo>,
     /// The keyboard layout as the platform reports it and typing has shown it.
-    pub(crate) keyboard: Arc<craft_keymap::Layout>,
+    pub(crate) keyboard: Arc<halopdf_keymap::Layout>,
     /// The built-in text of the scope.
     #[doc(hidden)]
     pub words: Arc<Words>,
@@ -347,17 +347,17 @@ pub struct ItemFacts {
     pub flags: crate::style::Flags,
     pub(crate) position: crate::runtime::access::SetPosition,
     /// The keys of the item's cells in display order, so a cell reports the position of its column.
-    pub(crate) columns: Vec<craft_behavior::ColumnKey>,
+    pub(crate) columns: Vec<halopdf_behavior::ColumnKey>,
     /// The collection's toggle columns, shown or not: a row's label never takes one of them.
     #[doc(hidden)]
-    pub toggles: Vec<craft_behavior::ColumnKey>,
+    pub toggles: Vec<halopdf_behavior::ColumnKey>,
     /// The keys of the toggle columns that have one (`ToggleColumn::key`), which their cells show in the tooltip.
     #[doc(hidden)]
-    pub toggle_keys: Vec<(craft_behavior::ColumnKey, craft_keymap::Chord)>,
+    pub toggle_keys: Vec<(halopdf_behavior::ColumnKey, halopdf_keymap::Chord)>,
     /// Each column's alignment and whether its figures are tabular, from its `ColumnSpec`: a row places its cells'
     /// text by them.
     #[doc(hidden)]
-    pub aligns: Vec<(craft_behavior::ColumnKey, ColumnAlign, bool)>,
+    pub aligns: Vec<(halopdf_behavior::ColumnKey, ColumnAlign, bool)>,
     /// Where the collection holds a press on the row (`RowState::pressed`).
     #[doc(hidden)]
     pub pressed: Option<RowPressed>,
@@ -389,7 +389,7 @@ impl Scoped {
     }
 
     /// The height, icon side, padding, gap and field widths of a control of `size`, with the line ratio of this scope.
-    pub(crate) fn control(&self, size: craft_theme::ControlSize) -> craft_behavior::ControlMetrics {
+    pub(crate) fn control(&self, size: halopdf_theme::ControlSize) -> halopdf_behavior::ControlMetrics {
         crate::style::control_metrics(&self.tokens, size, self.line_ratio)
     }
 
@@ -597,14 +597,14 @@ impl Env {
 
     /// How long ago `seconds` was, in the scope's language and digits: "Just now", "3 minutes ago", "Yesterday".
     pub fn relative_age(&self, seconds: u64, style: AgeStyle) -> String {
-        craft_i18n::relative_age(&self.words, &self.format, seconds, style)
+        halopdf_i18n::relative_age(&self.words, &self.format, seconds, style)
     }
 
     /// The root env of a frame: the app's values with the pixels per point read back from egui.
     pub(crate) fn from_root(ctx: &Context, root: &RootEnv, host: Option<Arc<Host>>, pixels_per_point: f32) -> Env {
         let resolved = root.resolved(ctx);
         // An id that is not a valid `AppId` names no theme pins, so it resolves as no app.
-        let app = host.as_ref().and_then(|host| craft_theme::AppId::parse(host.app().id).ok());
+        let app = host.as_ref().and_then(|host| halopdf_theme::AppId::parse(host.app().id).ok());
         let inputs = TokenInputs::of(root, resolved, app);
         let tokens = tokens_for(ctx, &inputs);
         let motion = MotionPolicy::new(motion_mode(ctx, resolved.motion), tokens.tokens().motion);
@@ -750,12 +750,12 @@ impl Env {
     }
 
     /// Where `ctx`'s background work runs: the host's jobs, else the jobs `install` was given, else
-    /// `craft_host::default_jobs()`.
+    /// `halopdf_host::default_jobs()`.
     pub(crate) fn jobs_of(ctx: &Context) -> Arc<dyn Jobs> {
         if let Some(host) = Self::host_of(ctx) {
             return Arc::clone(host.jobs_shared());
         }
-        memory::with::<InstalledJobs, _>(ctx, |installed| installed.0.clone()).unwrap_or_else(craft_host::default_jobs)
+        memory::with::<InstalledJobs, _>(ctx, |installed| installed.0.clone()).unwrap_or_else(halopdf_host::default_jobs)
     }
 
     /// A clone of the innermost app value, else `T::root()`. Large values hold an `Arc`.
@@ -909,7 +909,7 @@ fn motion_mode(ctx: &Context, motion: MotionMode) -> MotionMode {
 struct InstalledJobs(Option<Arc<dyn Jobs>>);
 
 /// Keeps `jobs` as where `ctx`'s background work runs while no host is installed; `None` leaves
-/// `craft_host::default_jobs()`.
+/// `halopdf_host::default_jobs()`.
 pub(crate) fn install_jobs(ctx: &Context, jobs: Option<Arc<dyn Jobs>>) {
     memory::with::<InstalledJobs, _>(ctx, |installed| installed.0 = jobs);
 }

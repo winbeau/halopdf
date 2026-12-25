@@ -2,8 +2,8 @@
 
 use super::drops::{DropAt, DropPayload};
 use super::props::LeadSource;
-use craft_behavior::{ColumnKey, DropOperation, EditEvent, PartRef, SelectionChange};
 use egui::{Id, Pos2, Vec2};
+use halopdf_behavior::{ColumnKey, DropOperation, EditEvent, PartRef, SelectionChange};
 
 /// A committed rename.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,7 +97,7 @@ pub struct ToggleEdit<K> {
     /// The new value.
     pub on: bool,
     /// The modifiers held at the press that flipped it (the first press of a sweep).
-    pub mods: craft_keymap::Mods,
+    pub mods: halopdf_keymap::Mods,
 }
 
 /// A tree row opened or closed.
@@ -237,7 +237,7 @@ pub enum CollectionEvent<K, E> {
         /// The row below it.
         below: K,
         /// The modifiers held.
-        mods: craft_keymap::Mods,
+        mods: halopdf_keymap::Mods,
     },
     /// A Cmd/Ctrl click on an item of a `command_click` collection: a command on the item (load it as a selection),
     /// not a pick. The selection is unchanged.
@@ -246,7 +246,7 @@ pub enum CollectionEvent<K, E> {
         /// The item.
         key: K,
         /// The modifiers held at the click.
-        mods: craft_keymap::Mods,
+        mods: halopdf_keymap::Mods,
     },
     /// A middle click on an item of a collection that senses `Sense::MIDDLE_CLICK` (a document tab strip closes the
     /// tab), unless the middle button auto-scrolls (`MiddleButton::AutoScroll`). A middle drag is no click.

@@ -2,21 +2,21 @@
 //! every other press stays blocked. The dialog's body keeps the canvas open the way a dialog does, through `BodyCx`.
 
 use super::kit::{Leaf, Opened, PlainStyle, Seen};
-use craft_behavior::{PointerButton, Sense};
-use craft_keymap::Mods;
-use craft_ui::contract::{
+use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{PointerButton, Sense};
+use halopdf_keymap::Mods;
+use halopdf_ui::contract::{
     Bind, CanvasGesture, Common, Component, Cx, MeasureCx, Overlay, OverlayUi, Overlays as _, Pointer as _, Props as _, Role, Sampler as _,
     Show as _, Trigger,
 };
-use craft_ui::runtime::focus::Initial;
-use craft_ui::runtime::sampler;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::focus::is_focused;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::pointer::{middle, moved, wheel, zoom_wheel};
-use craft_ui::testing::{Frames, trial};
-use craft_ui::text::NumberField;
-use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::runtime::focus::Initial;
+use halopdf_ui::runtime::sampler;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::focus::is_focused;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::pointer::{middle, moved, wheel, zoom_wheel};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::{Cell, RefCell};
 
 const OPENER: Rect = Rect { min: Pos2::new(600.0, 100.0), max: Pos2::new(680.0, 120.0) };

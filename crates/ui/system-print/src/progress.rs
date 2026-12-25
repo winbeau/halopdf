@@ -28,7 +28,7 @@ pub(crate) fn run<T: Send>(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use craft_ui::testing::trial;
+    use halopdf_ui::testing::trial;
 
     #[trial]
     fn callback_unwind_closes_progress_and_reaps_the_worker() {

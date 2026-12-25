@@ -11,13 +11,13 @@ use super::rotate::ViewTurn;
 use super::zoom_motion::{HoldZoom, ZoomDrag};
 use super::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
 use crate::primitives::Draw;
-use craft_behavior::PointerButton;
-use craft_behavior::canvas::zoom;
-use craft_behavior::geometry::crop::normalized_angle;
-use craft_behavior::kurbo::{Rect, Size, Vec2};
-use craft_behavior::{CancelReason, CanvasView, Cursor, PaintedCursor, ZoomLadder};
-use craft_keymap::Mods;
 use egui::Pos2;
+use halopdf_behavior::PointerButton;
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::geometry::crop::normalized_angle;
+use halopdf_behavior::kurbo::{Rect, Size, Vec2};
+use halopdf_behavior::{CancelReason, CanvasView, Cursor, PaintedCursor, ZoomLadder};
+use halopdf_keymap::Mods;
 
 /// The rotation step of the Rotate View commands, in degrees.
 const ROTATE_STEP_DEG: f64 = 15.0;
@@ -106,7 +106,7 @@ fn with_area(rect: Option<Rect>) -> Option<Rect> {
 /// Their chords are defaults: a command the canvas does not offer now leaves its chord to the next binding, and an app
 /// whose own command owns one of them (a word processor's Ctrl+= Subscript) drops or replaces it with
 /// `AppCatalog::replace_defaults`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "canvasView", scope = "canvasView")]
 #[non_exhaustive]
 pub enum ViewCommands {

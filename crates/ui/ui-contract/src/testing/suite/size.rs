@@ -7,8 +7,8 @@ use crate::runtime::env::Scale;
 use crate::testing::fixture::Fixture;
 use crate::testing::relations::{grows_with, inside};
 use crate::testing::story::Story;
-use craft_theme::{Size, TextSize};
 use egui::{Rect, Vec2};
+use halopdf_theme::{Size, TextSize};
 
 pub(super) const CASES: &[Case] = &[
     Case::new("text-size", ANY, stories_grow_with_text_density_and_scale),

@@ -1,14 +1,14 @@
 //! The hex field: uppercase digits without the `#`, which its row shows, a typed colour applies before
 //! Enter, one digit per channel reads and writes web colours, and a draft that is no colour says why.
 
-use craft_theme::Rgba;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft_ui::form::Field;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::HexField;
 use egui::{Key, Modifiers};
+use halopdf_theme::Rgba;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{Bind, Show as _, ShowContainer as _};
+use halopdf_ui::form::Field;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::HexField;
 use std::cell::RefCell;
 use std::rc::Rc;
 

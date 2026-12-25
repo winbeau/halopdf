@@ -1,8 +1,8 @@
 //! What a pass asks the platform to do through `PlatformOutput`: the cursor icon, the cursor image and opening a URL.
 
 use crate::runtime::cursor::CursorBitmap;
-use craft_behavior::CursorIcon;
 use egui::Context;
+use halopdf_behavior::CursorIcon;
 
 /// Sets the system cursor of the running pass.
 pub(crate) fn set_cursor(ctx: &Context, icon: CursorIcon) {
@@ -23,7 +23,7 @@ pub(crate) fn open_url(ctx: &Context, url: &str, new_tab: bool) {
     }
     #[cfg(target_arch = "wasm32")]
     if new_tab {
-        if let Err(error) = craft_platform::open::open_external(url) {
+        if let Err(error) = halopdf_desktop::open::open_external(url) {
             log::warn!("could not open {url:?} in a new tab: {error}");
         }
         return;

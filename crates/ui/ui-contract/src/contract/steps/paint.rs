@@ -6,8 +6,8 @@ use crate::primitives::{FocusKind, FocusRing, PaintShape, StateLayer, StateLayer
 use crate::runtime::egui::areas::Layer;
 use crate::runtime::env::{Env, EnvValue};
 use crate::style::{Ink, StateSet, StyleView, surface_style};
-use craft_theme::Opacity;
 use egui::{Color32, Shape, Ui};
+use halopdf_theme::Opacity;
 
 /// The ink the surface reads in: the surface kind of the state, else `inherited`.
 pub(crate) fn surface_ink(look: Option<&crate::style::SurfaceLook>, state: &StateSet, inherited: Ink) -> Ink {
@@ -103,7 +103,7 @@ pub(crate) fn paint_part_layers(ui: &Ui, env: &Env, core: &CxCore<'_>) {
     let look = crate::style::state_layer_look(&env.tokens);
     let radius = crate::style::UiTokens::corner(env.tokens.shape.radius.control);
     for &(key, index) in &core.state_layer_parts {
-        let part = craft_behavior::PartRef { key, index };
+        let part = halopdf_behavior::PartRef { key, index };
         let fill = core.part_state(part).resolve(&look);
         if fill.egui().a() > 0 {
             ui.painter().extend(StateLayer::shapes(StateLayerKind::Fill, fill, core.part(part).rect, radius, 0.0));
@@ -122,7 +122,7 @@ pub(crate) fn paint_focus(ui: &Ui, core: &CxCore<'_>, style: &dyn StyleView) {
     let well = style.surface().is_some_and(|surface| surface.kind == Some(crate::style::SurfaceKind::Well));
     if let Some(part) = core.active.filter(|_| FocusRing::visible(flags)) {
         let rect = core.part(part).rect;
-        let declared = core.focus_shapes.iter().find(|((key, index), _)| craft_behavior::PartRef { key: *key, index: *index } == part);
+        let declared = core.focus_shapes.iter().find(|((key, index), _)| halopdf_behavior::PartRef { key: *key, index: *index } == part);
         let outline = declared.map_or(PaintShape::Rect(rect, egui::CornerRadius::ZERO), |(_, shape)| FocusRing::outline(shape, rect));
         ui.painter().extend(FocusRing::shapes(look, FocusKind::Ring, &outline, ppp));
     } else if FocusRing::visible(flags) && !well {

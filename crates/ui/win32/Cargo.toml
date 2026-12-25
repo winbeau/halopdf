@@ -1,5 +1,5 @@
 [package]
-name = "craft-win32"
+name = "halopdf-win32"
 description = "The Win32 window-procedure subclassing and window-handle calls that need `unsafe`, behind a safe API, so no other crate allows `unsafe`."
 version.workspace = true
 edition.workspace = true
@@ -16,7 +16,6 @@ winsafe = { version = "0.0.29", default-features = false, features = ["user", "c
 [lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(craft_pdf_unicode_fixtures)"] }
 
 [lints.clippy]
 cognitive_complexity = "deny"

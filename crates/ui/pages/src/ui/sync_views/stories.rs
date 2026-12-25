@@ -3,8 +3,8 @@
 use super::{Lead, SyncedViews, SyncedViewsState};
 use crate::ui::fixtures::{DemoPages, PAPER};
 use crate::ui::view::{PageView, PageViewState};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 /// Pages in each half's document: enough to scroll.
 const PAGES: usize = 4;

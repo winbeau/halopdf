@@ -1,13 +1,13 @@
 //! [`CompareSwatch`]: the Color Picker's compare block, the colour being edited over the colour it started from.
 
-use craft_behavior::{Metrics, Mixed, PartKey, Sense};
-use craft_theme::Srgba;
-use craft_ui::contract::{Access, Common, Component, Cx, MeasureCx, Name, Outcome, PaintUi, PartsCx, Props as _, Role};
-use craft_ui::display::{Shade, Text};
-use craft_ui::primitives::{PaintShape, StrokeWidth, TextRun};
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, TypeRole};
 use egui::{CornerRadius, Rect, Response, Vec2, pos2};
+use halopdf_behavior::{Metrics, Mixed, PartKey, Sense};
+use halopdf_theme::Srgba;
+use halopdf_ui::contract::{Access, Common, Component, Cx, MeasureCx, Name, Outcome, PaintUi, PartsCx, Props as _, Role};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::primitives::{PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, FocusLook, StyleColor, StyleCx, TypeRole};
 
 use super::picker::ColorPickerWords;
 use super::warning::{ColorWarning, ColorWarningChip};
@@ -50,15 +50,15 @@ pub struct CompareSwatchOutput {
 }
 
 impl Outcome for CompareSwatchOutput {
-    type Value = craft_ui::contract::NoValue;
+    type Value = halopdf_ui::contract::NoValue;
 
     fn response(&self) -> &Response {
         &self.response
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
-        craft_ui::testing::StoryOutput { id: Some(self.response.id), clicked: self.restore || self.warning.is_some(), ..Default::default() }
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
+        halopdf_ui::testing::StoryOutput { id: Some(self.response.id), clicked: self.restore || self.warning.is_some(), ..Default::default() }
     }
 }
 
@@ -76,7 +76,7 @@ impl Outcome for CompareSwatchOutput {
 ///   tooltip: a click, Enter or Space on it reports [`restore`](CompareSwatchOutput::restore), and the host sets the
 ///   current colour again.
 #[must_use = "show the block with `show`"]
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 pub struct CompareSwatch<'a> {
     #[common]
     common: Common,
@@ -155,7 +155,7 @@ impl Component for CompareSwatch<'_> {
 
     fn parts(&mut self, rect: Rect, cx: &mut PartsCx<'_, Self>) {
         let restore = cx.env.words::<ColorPickerWords>().restore.as_str().to_owned();
-        let flow = craft_behavior::Flow::new(rect, cx.flow.is_rtl());
+        let flow = halopdf_behavior::Flow::new(rect, cx.flow.is_rtl());
         let (_, _, current) = halves(rect, cx.style, caption_of(rect.height(), cx.style));
         cx.part(CURRENT, flow.to_physical(current)).sense(Sense::CLICK | Sense::FOCUS).focusable().tooltip(restore);
     }
@@ -175,7 +175,7 @@ impl Component for CompareSwatch<'_> {
         let words = cx.env.words::<ColorPickerWords>();
         let style = cx.style;
         let caption = caption_of(cx.rect.height(), style);
-        let flow = craft_behavior::Flow::new(cx.rect, cx.flow.is_rtl());
+        let flow = halopdf_behavior::Flow::new(cx.rect, cx.flow.is_rtl());
         let (block, new, current) = halves(cx.rect, style, caption);
         let caption_text = |text: &str| Text::new(Label::from(text.to_owned())).role(TypeRole::Caption).shade(Shade::Muted);
         let above = Rect::from_min_max(pos2(block.left(), cx.rect.top()), pos2(block.right(), block.top() - style.gap));

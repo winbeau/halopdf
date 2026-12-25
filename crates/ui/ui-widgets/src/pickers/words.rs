@@ -1,6 +1,6 @@
 //! Built-in words of the pickers family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the dropdown pickers.
     pub struct PickerWords {
         /// Shown in a select or tree picker whose value is mixed.

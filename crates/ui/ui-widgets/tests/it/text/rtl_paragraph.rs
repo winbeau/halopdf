@@ -1,12 +1,12 @@
 //! Right-to-left paragraphs: a line that starts with a Latin word keeps the paragraph's direction, and wrapped lines
 //! share the right edge, where right-to-left reading starts.
 
-use craft_ui::contract::Show as _;
-use craft_ui::display::Text;
-use craft_ui::fonts::{FontRef, I18nScripts, SystemFonts, UiFonts, deflated_default_definitions};
-use craft_ui::runtime::env::Direction;
-use craft_ui::testing::{Fixture, trial};
 use egui::Vec2;
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::display::Text;
+use halopdf_ui::fonts::{FontRef, I18nScripts, SystemFonts, UiFonts, deflated_default_definitions};
+use halopdf_ui::runtime::env::Direction;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// The framework's Arabic test face, for the Arabic script these paragraphs are written in.
 const ARABIC: &[u8] = include_bytes!("../../../../ui-contract/tests/fonts/NotoSansArabic-test.ttf");

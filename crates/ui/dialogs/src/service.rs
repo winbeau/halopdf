@@ -1,4 +1,4 @@
-//! [`FileService`]: craft-host's [`Files`] over the native panels of [`Dialogs`].
+//! [`FileService`]: halopdf-host's [`Files`] over the native panels of [`Dialogs`].
 //!
 //! The app builds the pair at startup, installs the service in the Host
 //! (`Host::builder(..).files(Arc::new(service))`) and keeps the [`FilePanels`] on the main thread,
@@ -20,14 +20,14 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use craft_host::{FileError, Files, PickAnswer, PickId, PickRequest, Wake, WriteIntent};
+use halopdf_host::{FileError, Files, PickAnswer, PickId, PickRequest, Wake, WriteIntent};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 #[cfg(feature = "ui")]
-use craft_browse::places::{FolderCache, SystemDirectories};
+use halopdf_browse::places::{FolderCache, SystemDirectories};
 #[cfg(feature = "ui")]
-use craft_host::ThreadJobs;
-use craft_host::{PickKind, Picked};
+use halopdf_host::ThreadJobs;
+use halopdf_host::{PickKind, Picked};
 
 #[cfg(feature = "ui")]
 use crate::ui::FileChooser;
@@ -70,7 +70,7 @@ fn file_error(e: std::io::Error, path: &Path) -> FileError {
 /// Writes `bytes` to `path` atomically: the one write of [`Files::write`] and of a finished save.
 // pc: apps/photocraft/src/services.rs:359 write_atomic
 fn write_file(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
-    craft_atomic::atomic_write(path, bytes).map_err(|e| file_error(e, path))
+    halopdf_atomic::atomic_write(path, bytes).map_err(|e| file_error(e, path))
 }
 
 /// The folder a picker starts in: the request's own folder, else the purpose's remembered one
@@ -188,7 +188,7 @@ struct ReplaceQuestion {
 struct AskedPrompt {
     id: PickId,
     question: ReplaceQuestion,
-    dialog: Option<craft_ui::dialog::DialogId>,
+    dialog: Option<halopdf_ui::dialog::DialogId>,
 }
 
 /// A pick the fallback chooser answers on the app's `DialogHost`: the ticket, its request, why the
@@ -199,7 +199,7 @@ struct AskedChooser {
     id: PickId,
     request: PickRequest,
     cause: Option<String>,
-    dialog: Option<craft_ui::dialog::DialogId>,
+    dialog: Option<halopdf_ui::dialog::DialogId>,
 }
 
 /// The native file service: the Host's side. Requests go to the [`FilePanels`] over a channel;
@@ -327,11 +327,11 @@ impl FilePanels {
     }
 
     /// [`pump`](FilePanels::pump) with the replace question on the app's own dialog host: the
-    /// question is a [`StandardPrompt::replace_file`](craft_ui::dialog::StandardPrompt::replace_file)
+    /// question is a [`StandardPrompt::replace_file`](halopdf_ui::dialog::StandardPrompt::replace_file)
     /// the app's `DialogHost::show` draws, so `ui.dialog.confirm` and `ui.dialog.cancel` answer it
     /// like every prompt, and the answer is read on a later pump. A prompt of the app's own that is
     /// open makes the question wait its turn. The question is a prompt instance
-    /// ([`StandardPrompt::instance`](craft_ui::dialog::StandardPrompt::instance)), so the app's
+    /// ([`StandardPrompt::instance`](halopdf_ui::dialog::StandardPrompt::instance)), so the app's
     /// `take::<StandardPrompt>()` and its own prompts leave its answer alone.
     ///
     /// A request with [`PickRequest::fallback`] set, and one whose native dialog answered
@@ -339,7 +339,7 @@ impl FilePanels {
     /// one chooser at a time; its answer is settled like a native one.
     // pc: crates/ui-egui/src/dialogs/replace_prompt.rs:23 open
     #[cfg(feature = "ui")]
-    pub fn pump_with<W: HasWindowHandle + HasDisplayHandle>(&mut self, dialogs: &mut craft_ui::dialog::DialogHost, parent: Option<&W>) {
+    pub fn pump_with<W: HasWindowHandle + HasDisplayHandle>(&mut self, dialogs: &mut halopdf_ui::dialog::DialogHost, parent: Option<&W>) {
         self.collect_prompt_answers(dialogs);
         self.collect_chooser_answers(dialogs);
         while let Ok((id, request)) = self.requests.try_recv() {
@@ -389,7 +389,7 @@ impl FilePanels {
     /// Opens the next waiting chooser when none is open. Its folder source lists the file system
     /// on threads and repaints the app when a listing is in.
     #[cfg(feature = "ui")]
-    fn open_choosers(&mut self, dialogs: &mut craft_ui::dialog::DialogHost) {
+    fn open_choosers(&mut self, dialogs: &mut halopdf_ui::dialog::DialogHost) {
         if dialogs.get::<FileChooser>().is_some() {
             return;
         }
@@ -405,8 +405,8 @@ impl FilePanels {
     /// `Cancelled`, the same for a chooser closed from outside. A pick forgotten before its
     /// chooser opened is dropped; one forgotten while it is open is dropped by `finish`.
     #[cfg(feature = "ui")]
-    fn collect_chooser_answers(&mut self, dialogs: &mut craft_ui::dialog::DialogHost) {
-        use craft_ui::dialog::DialogResult;
+    fn collect_chooser_answers(&mut self, dialogs: &mut halopdf_ui::dialog::DialogHost) {
+        use halopdf_ui::dialog::DialogResult;
         for asked in std::mem::take(&mut self.choosers) {
             let answer = match asked.dialog {
                 None => {
@@ -440,8 +440,8 @@ impl FilePanels {
     /// Opens the replace questions the host has not accepted yet, one at a time: a prompt that is
     /// open (ours or the app's) keeps the input.
     #[cfg(feature = "ui")]
-    fn open_prompts(&mut self, dialogs: &mut craft_ui::dialog::DialogHost) {
-        use craft_ui::dialog::StandardPrompt;
+    fn open_prompts(&mut self, dialogs: &mut halopdf_ui::dialog::DialogHost) {
+        use halopdf_ui::dialog::StandardPrompt;
         for asked in self.prompts.iter_mut().filter(|a| a.dialog.is_none()) {
             let name = |p: &Path| p.file_name().map_or_else(|| p.to_string_lossy(), |n| n.to_string_lossy()).into_owned();
             let prompt = StandardPrompt::replace_file(name(&asked.question.settled), Some(name(&asked.question.answered)))
@@ -457,8 +457,8 @@ impl FilePanels {
     /// holding a result was closed from outside (the app cleared its dialogs): the pick ends as
     /// `Cancelled`.
     #[cfg(feature = "ui")]
-    fn collect_prompt_answers(&mut self, dialogs: &mut craft_ui::dialog::DialogHost) {
-        use craft_ui::dialog::{DialogResult, PromptChoice, StandardPrompt};
+    fn collect_prompt_answers(&mut self, dialogs: &mut halopdf_ui::dialog::DialogHost) {
+        use halopdf_ui::dialog::{DialogResult, PromptChoice, StandardPrompt};
         for asked in std::mem::take(&mut self.prompts) {
             let replace = match asked.dialog {
                 None => {
@@ -579,7 +579,7 @@ impl FilePanels {
         Message {
             level: MessageLevel::Warning,
             title: words.title.clone(),
-            description: craft_i18n::fmt(&words.question, &[("name", &name)]),
+            description: halopdf_i18n::fmt(&words.question, &[("name", &name)]),
             buttons: MessageButtons::OkCancelCustom(words.replace.clone(), words.cancel.clone()),
         }
     }
@@ -750,11 +750,11 @@ impl Files for FileService {
 pub(crate) mod service_tests {
     //! Behaviour tests with `Dialogs::set_override` standing in for the panels.
 
-    use craft_ui::testing::trial;
+    use halopdf_ui::testing::trial;
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use craft_host::Picked;
+    use halopdf_host::Picked;
     use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
 
     use super::*;
@@ -967,9 +967,9 @@ pub(crate) mod service_tests {
     #[cfg(feature = "ui")]
     #[trial]
     fn forgetting_a_pending_save_closes_its_chooser() {
-        use craft_ui::testing::Fixture;
+        use halopdf_ui::testing::Fixture;
         let (service, mut panels) = FileService::scripted(Wake::none(), []);
-        let host = Rc::new(RefCell::new(craft_ui::dialog::DialogHost::new()));
+        let host = Rc::new(RefCell::new(halopdf_ui::dialog::DialogHost::new()));
         let shown = host.clone();
         let mut fixture = Fixture::new(move |ui| shown.borrow_mut().run(ui));
         let id = service.save(PickRequest::save("export").fallback(true), b"late".to_vec());

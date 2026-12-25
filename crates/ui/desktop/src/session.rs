@@ -14,7 +14,7 @@ pub struct SessionDocument {
     /// Absolute ([`absolute`]), so a file opened from the command line by a relative path is
     /// found again.
     pub path: String,
-    /// The window it was in, by its craft-window key; `None` for the main window.
+    /// The window it was in, by its halopdf-window key; `None` for the main window.
     pub window: Option<String>,
     /// The app's view state for the document (PdfCraft's page, PhotoCraft's zoom and scroll), as
     /// the app wrote it; `Null` when it keeps none.

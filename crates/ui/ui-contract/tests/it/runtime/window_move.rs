@@ -3,22 +3,22 @@
 //! it is neither maximized nor full screen; a `Window` mount puts its grips on the window's edges; a double click on the
 //! move band is reported once.
 
-use craft_behavior::{Cursor, CursorIcon};
-use craft_host::target::{ShellInfo, WindowChrome, WindowInfo, WindowKind};
-use craft_ui::contract::overlay::Resize;
-use craft_ui::contract::{
-    BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, HeaderRegion, Mount, Props as _, Role, Show as _, ShowContainer as _, Sizing,
-};
-use craft_ui::runtime::InstallSpec;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::layout::allocate;
-use craft_ui::testing::pointer::{moved, press, release};
-use craft_ui::testing::trial;
-use craft_ui::testing::windows::FakeSystem;
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
-use craft_ui_test_kit::windows::Windows;
 use egui::viewport::ResizeDirection;
 use egui::{Event, Pos2, Rect, Response, Ui, Vec2, ViewportCommand, pos2, vec2};
+use halopdf_behavior::{Cursor, CursorIcon};
+use halopdf_host::target::{ShellInfo, WindowChrome, WindowInfo, WindowKind};
+use halopdf_ui::contract::overlay::Resize;
+use halopdf_ui::contract::{
+    BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, HeaderRegion, Mount, Props as _, Role, Show as _, ShowContainer as _, Sizing,
+};
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::layout::allocate;
+use halopdf_ui::testing::pointer::{moved, press, release};
+use halopdf_ui::testing::trial;
+use halopdf_ui::testing::windows::FakeSystem;
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
+use halopdf_ui_test_kit::windows::Windows;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ const ROOT: Vec2 = Vec2::new(800.0, 600.0);
 
 /// A container whose header is a block of a fixed size; it counts the passes in which its move band reported a
 /// double click.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Bar<'a> {
     #[common]
@@ -182,6 +182,6 @@ fn where_appkit_resizes_a_window_the_app_registers_no_grips_and_leaves_the_curso
         rig.frame(&windows, vec![], vec![]);
     }
     rig.frame(&windows, vec![moved(edge)], vec![]);
-    let cursor = craft_ui::runtime::cursor::current(&windows.ctx);
+    let cursor = halopdf_ui::runtime::cursor::current(&windows.ctx);
     assert!(matches!(cursor, None | Some(Cursor::System(CursorIcon::Default))), "over AppKit's edge the cursor is left to the OS: {cursor:?}");
 }

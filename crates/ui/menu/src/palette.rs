@@ -1,6 +1,6 @@
 //! The menu commands as help-search entries.
 
-use craft_ui::menu::HelpEntry;
+use halopdf_ui::menu::HelpEntry;
 
 use crate::model::{Builtin, MenuBar, Node};
 use crate::{LayoutOptions, Target, layout};

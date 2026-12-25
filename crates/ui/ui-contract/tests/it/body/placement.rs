@@ -2,21 +2,21 @@
 //! and resizes as `PlacementChange`s, within the overlay's bounds and size limits; a viewport mount hands the move
 //! and resize to the OS window.
 
-use craft_behavior::overlay::{Align, Side};
-use craft_behavior::{GesturePhase, Sense};
-use craft_ui::contract::overlay::{Anchor, FloatPlace, Place, PlacementChange, PlacementKind};
-use craft_ui::contract::{
+use egui::{Align2, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::overlay::{Align, Side};
+use halopdf_behavior::{GesturePhase, Sense};
+use halopdf_ui::contract::overlay::{Anchor, FloatPlace, Place, PlacementChange, PlacementKind};
+use halopdf_ui::contract::{
     BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, HeaderRegion, Mount, Overlay, Props as _, Role, Show as _,
     ShowContainer as _, Sizing,
 };
-use craft_ui::runtime::commands::{self, CommandSet, FireSource, WindowCommand};
-use craft_ui::runtime::env::{Direction, with_env};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::layout::allocate;
-use craft_ui::testing::{Frames, pointer, trial};
-use craft_ui_test_kit::contract::{PlainStyle, Probe, Seen};
-use egui::{Align2, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::runtime::commands::{self, CommandSet, FireSource, WindowCommand};
+use halopdf_ui::runtime::env::{Direction, with_env};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::layout::allocate;
+use halopdf_ui::testing::{Frames, pointer, trial};
+use halopdf_ui_test_kit::contract::{PlainStyle, Probe, Seen};
 use std::cell::{Cell, RefCell};
 
 const SLACK: f32 = 1.5;
@@ -27,7 +27,7 @@ const HEADER: Vec2 = Vec2::new(100.0, 24.0);
 const START: Rect = Rect { min: Pos2::new(60.0, 70.0), max: Pos2::new(280.0, 210.0) };
 
 /// A container that reports the placement changes it is given.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(container)]
 struct Pane<'a> {
     #[common]

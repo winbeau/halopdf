@@ -3,8 +3,8 @@
 
 use crate::sense::Sense;
 use bitflags::bitflags;
-use craft_keymap::Mods;
 use emath::{Pos2, Vec2};
+use halopdf_keymap::Mods;
 
 /// A pointer button.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

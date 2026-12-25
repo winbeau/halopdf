@@ -1,14 +1,14 @@
 //! Stories of the ribbon over a small model: three tabs of four groups each.
 
-use craft_behavior::IconId;
-use craft_keymap::CommandRef;
-use craft_ui::buttons::{Arrangement, Button};
-use craft_ui::contract::{Bind, BodyCx, Show as _};
-use craft_ui::menu::MenuItem;
-use craft_ui::runtime::env::{Direction, Env, with_env};
-use craft_ui::tabs::StripEnd;
-use craft_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 use egui::{Event, Modifiers, PointerButton, Ui};
+use halopdf_behavior::IconId;
+use halopdf_keymap::CommandRef;
+use halopdf_ui::buttons::{Arrangement, Button};
+use halopdf_ui::contract::{Bind, BodyCx, Show as _};
+use halopdf_ui::menu::MenuItem;
+use halopdf_ui::runtime::env::{Direction, Env, with_env};
+use halopdf_ui::tabs::StripEnd;
+use halopdf_ui::testing::{Drive, Fixture, StoryData, StoryOutput, story};
 
 use super::{Ribbon, RibbonGroup, RibbonLook, RibbonMenuRequest, RibbonRow, RibbonTab};
 
@@ -93,7 +93,7 @@ fn show(ui: &mut Ui, data: &mut StoryData, setup: Setup) -> StoryOutput {
             overrides.direction = Some(direction);
         },
         |ui| match setup.room {
-            Some(room) => craft_ui::testing::memory::scoped(ui, |ui| {
+            Some(room) => halopdf_ui::testing::memory::scoped(ui, |ui| {
                 ui.set_max_width(room);
                 ribbon.show(ui, groups)
             }),

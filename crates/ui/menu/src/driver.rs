@@ -4,9 +4,9 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use craft_keymap::{Chord, CommandRef, Key, Mods};
-use craft_ui::contract::{MemoKey, MemoProps};
-use craft_ui::runtime::windows::{KeyEquivalent, WindowAction, WindowHost};
+use halopdf_keymap::{Chord, CommandRef, Key, Mods};
+use halopdf_ui::contract::{MemoKey, MemoProps};
+use halopdf_ui::runtime::windows::{KeyEquivalent, WindowAction, WindowHost};
 
 use crate::layout::{Clash, Layout};
 use crate::modal::ModalRules;
@@ -245,7 +245,7 @@ impl NativeMenu {
     /// - While [`Gate::text_editing`] is on (in egui, `ctx.wants_keyboard_input()`), a key
     ///   equivalent runs its item as an [`Event::Click`], as a Mac app's menu commands run while
     ///   typing, except the keys the field handles itself: ⌘C, ⌘X and ⌘V (following
-    ///   [`ClipboardKeys`]) and [`craft_keymap::text_editing_chords`] (⌘A, ⌘Z, ⇧⌘Z, ⌘←, …) stay
+    ///   [`ClipboardKeys`]) and [`halopdf_keymap::text_editing_chords`] (⌘A, ⌘Z, ⇧⌘Z, ⌘←, …) stay
     ///   key presses.
     pub fn set_gate(&mut self, gate: Gate) {
         self.gate = gate;
@@ -323,8 +323,8 @@ impl NativeMenu {
 
     /// The commands clicked since the last call that the gate ([`NativeMenu::set_gate`]) allows
     /// now, for the app to run like in-window menu clicks; the others are dropped.
-    /// [`Builtin::Minimize`] (minimizes the window) and [`Builtin::Quit`] (craft-quit's
-    /// [`craft_quit::on_menu_event`] asks the window to close, so the app's close decision runs) are run here and left out. A ⌘V from the menu
+    /// [`Builtin::Minimize`] (minimizes the window) and [`Builtin::Quit`] (halopdf-quit's
+    /// [`halopdf_quit::on_menu_event`] asks the window to close, so the app's close decision runs) are run here and left out. A ⌘V from the menu
     /// ([`ClipboardKeys::Egui`]) is asked of eframe here too.
     pub fn take_clicks(&mut self, ctx: &egui::Context) -> Vec<CommandRef> {
         if std::mem::take(&mut self.paste) {
@@ -340,7 +340,7 @@ impl NativeMenu {
                     WindowHost::of(ctx).act(egui::ViewportId::ROOT, WindowAction::Minimize);
                 }
                 Some(Builtin::Quit) => {
-                    craft_quit::on_menu_event(ctx, craft_quit::QUIT_MENU_ID);
+                    halopdf_quit::on_menu_event(ctx, halopdf_quit::QUIT_MENU_ID);
                 }
                 _ => out.push(command),
             }
@@ -414,7 +414,7 @@ impl NativeMenu {
 /// A key-down is the item's key equivalent, reported as the key press, unless it was ↩ or Space
 /// inside the open menu: the item's shortcut is not a key equivalent at all ([`native_ok`]), or
 /// neither ⌘ nor ⌃ is held. The key is the item's (AppKit matched on it); the modifiers are the
-/// ones held, since AppKit may match ⌘R to a ⇧⌘R item. Minimize, craft-quit's Quit and shortcuts
+/// ones held, since AppKit may match ⌘R to a ⇧⌘R item. Minimize, halopdf-quit's Quit and shortcuts
 /// the layout assigned are run by the driver or the app's click handling, not by its key
 /// handling, so they stay clicks. While text editing, the app's key handling leaves shortcuts to
 /// the field, so a key equivalent is a click too, except the field's own editing keys
@@ -440,11 +440,11 @@ pub(crate) fn chosen_event(command: &CommandRef, chord: Option<&Chord>, layout_s
     }
 }
 
-/// A chord a text field handles itself: the clipboard keys and craft-keymap's text-editing
+/// A chord a text field handles itself: the clipboard keys and halopdf-keymap's text-editing
 /// chords (undo, redo, select all, moving by word and line).
 fn text_editing_key(c: &Chord) -> bool {
     const CLIPBOARD: [Chord; 3] = [Chord::new(Mods::CMD, Key::C), Chord::new(Mods::CMD, Key::X), Chord::new(Mods::CMD, Key::V)];
-    CLIPBOARD.contains(c) || craft_keymap::text_editing_chords(craft_keymap::Platform::Mac).contains(c)
+    CLIPBOARD.contains(c) || halopdf_keymap::text_editing_chords(halopdf_keymap::Platform::Mac).contains(c)
 }
 
 /// May the native menu make this a key equivalent? Only with ⌘ or ⌃. Other shortcuts (a bare

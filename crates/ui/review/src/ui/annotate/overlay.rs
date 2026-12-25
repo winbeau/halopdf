@@ -2,14 +2,14 @@
 
 use std::borrow::Cow;
 
-use craft_behavior::{IconId, Input, Metrics};
-use craft_ui::canvas::canvas_space;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
-use craft_ui::fonts::FontRef;
-use craft_ui::primitives::{DataWidth, DocRun, DocText, Draw, Handle, HandleShape, IconSpec, PaintShape, StrokeWidth};
-use craft_ui::runtime::env::Label;
-use craft_ui::style::{ComponentStyle, DataColor, HandleLook, StateSet, StyleColor, StyleCx};
 use egui::{CornerRadius, Pos2, Response};
+use halopdf_behavior::{IconId, Input, Metrics};
+use halopdf_ui::canvas::canvas_space;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
+use halopdf_ui::fonts::FontRef;
+use halopdf_ui::primitives::{DataWidth, DocRun, DocText, Draw, Handle, HandleShape, IconSpec, PaintShape, StrokeWidth};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::style::{ComponentStyle, DataColor, HandleLook, StateSet, StyleColor, StyleCx};
 use kurbo::{Point, Rect};
 
 use super::tool::{color32, corners};
@@ -208,7 +208,7 @@ pub struct AnnotationOverlayStyle {
 /// frames of the selected ones and the handles of the primary (the last selected). The in-flight edit (`live`) paints
 /// where it is going. A canvas control shown with `show_at` at the canvas's rect and mapped through its view. It takes
 /// no pointer: the tool does.
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(canvas_control, content_painter)]
 pub struct AnnotationOverlay<'a> {
     #[common]

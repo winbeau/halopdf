@@ -1,7 +1,7 @@
 //! Caption buttons: untrusted icon files are refused.
 
-use craft_ui::shell::{CaptionIcon, CaptionIcons};
-use craft_ui::testing::trial;
+use halopdf_ui::shell::{CaptionIcon, CaptionIcons};
+use halopdf_ui::testing::trial;
 use std::sync::Arc;
 
 const GLYPH_PX: u32 = 16;
@@ -9,7 +9,7 @@ const GLYPH_PX: u32 = 16;
 const SQUARE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M4 4h8v8H4z" fill="#2e3436"/></svg>"##;
 
 /// The minimize glyph's mask of `svg` at `px`, through the theme-file path the shell uses.
-fn mask_of(svg: &[u8], px: u32) -> Option<craft_ui::shell::CaptionMask> {
+fn mask_of(svg: &[u8], px: u32) -> Option<halopdf_ui::shell::CaptionMask> {
     let files = [Some(Arc::<[u8]>::from(svg)), None, None, None];
     CaptionIcons::from_files("T", 0, files).mask(CaptionIcon::Minimize, px)
 }

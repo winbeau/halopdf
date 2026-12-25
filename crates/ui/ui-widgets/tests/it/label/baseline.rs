@@ -1,13 +1,13 @@
 //! A side label beside a row of controls of different heights lines up with the text of the control it names.
 
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::form::{Field, FieldGroup};
-use craft_ui::layout_components::Row;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::NumberField;
-use craft_ui::value_drag::AngleDial;
 use egui::Ui;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::NumberField;
+use halopdf_ui::value_drag::AngleDial;
 
 /// How far two baselines may differ and still line up, in points.
 const SLACK: f32 = 1.0;
@@ -55,10 +55,10 @@ fn a_side_label_lines_up_with_the_text_of_a_piece_a_row_centres() {
 /// row of chips): the label stays level with the first line.
 #[trial]
 fn a_side_label_stays_on_the_first_line_of_its_control() {
-    use craft_theme::Srgba;
-    use craft_ui::choice::Swatch;
-    use craft_ui::display::Text;
-    use craft_ui::layout_components::Stack;
+    use halopdf_theme::Srgba;
+    use halopdf_ui::choice::Swatch;
+    use halopdf_ui::display::Text;
+    use halopdf_ui::layout_components::Stack;
     const GREY: Srgba = Srgba { r: 0.5, g: 0.5, b: 0.5, a: 1.0 };
     let fixture = settled_in(|ui| {
         Field::new("Light theme").show(ui, |ui, _| {
@@ -90,9 +90,9 @@ fn settled_in(mut body: impl FnMut(&mut Ui) + 'static) -> Fixture {
 /// role, which set it smaller and off the face's line.
 #[trial]
 fn a_check_box_label_shares_the_line_of_a_face_beside_it() {
-    use craft_ui::bars::{Bar, BarKind};
-    use craft_ui::contract::Entry;
-    use craft_ui::pickers::Select;
+    use halopdf_ui::bars::{Bar, BarKind};
+    use halopdf_ui::contract::Entry;
+    use halopdf_ui::pickers::Select;
     let mut fixture = Fixture::new(|ui| {
         Bar::new("Options", BarKind::Options).show(ui, |ui, _| {
             Checkbox::new(Bind::given(true)).label("Anti-alias").id_salt("smooth").show(ui);
@@ -110,10 +110,10 @@ fn a_check_box_label_shares_the_line_of_a_face_beside_it() {
 /// baselines elsewhere than the body face's, and the "100" and the "%" sat off the select's line.
 #[trial]
 fn a_bar_number_field_sets_its_digits_and_unit_on_the_line_of_a_select() {
-    use craft_ui::bars::{Bar, BarKind};
-    use craft_ui::contract::Entry;
-    use craft_ui::pickers::Select;
-    use craft_ui::runtime::env::UnitKind;
+    use halopdf_ui::bars::{Bar, BarKind};
+    use halopdf_ui::contract::Entry;
+    use halopdf_ui::pickers::Select;
+    use halopdf_ui::runtime::env::UnitKind;
     let mut fixture = Fixture::new(|ui| {
         Bar::new("Options", BarKind::Options).show(ui, |ui, _| {
             let entries = [Entry::new(0u8, "Normal"), Entry::new(1, "Multiply")];

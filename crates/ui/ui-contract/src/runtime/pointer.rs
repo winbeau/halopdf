@@ -8,13 +8,13 @@ use crate::runtime::egui::areas::{self, Layer};
 use crate::runtime::egui::{input, pass};
 use crate::runtime::frame::{PerViewport, Stamped};
 use crate::runtime::inputs::{self, Input};
-use craft_behavior::{
+use egui::{Context, Id, IdMap, IdSet, Pos2, Rect, Vec2, ViewportId};
+use halopdf_behavior::{
     Buttons, MultiTouch, PartRef, PointerButton, PointerEvent, PointerKind, PointerSample, PressCancel, PressStart, ResolveFor, Shape, Winner,
     count_clicks, resolve,
 };
-use craft_keymap::Mods;
-use craft_theme::HitSizes;
-use egui::{Context, Id, IdMap, IdSet, Pos2, Rect, Vec2, ViewportId};
+use halopdf_keymap::Mods;
+use halopdf_theme::HitSizes;
 use smallvec::SmallVec;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -161,7 +161,7 @@ pub(crate) struct Shapes {
 }
 
 /// The begin hook (H5): converts the pass's pointer input.
-pub(crate) fn begin(ctx: &Context, hit: HitSizes, latched: craft_keymap::Mods) {
+pub(crate) fn begin(ctx: &Context, hit: HitSizes, latched: halopdf_keymap::Mods) {
     let viewport = pass::current_viewport(ctx);
     let pass_nr = pass::pass_nr(ctx, viewport);
     let mut read = input::pointer_read(ctx);
@@ -347,7 +347,7 @@ pub fn mods(ctx: &Context) -> Mods {
 /// it, so a memoized view that shows a layer runs on a press anywhere, and a pointer move leaves it alone.
 pub(crate) fn primary_press(ctx: &Context) -> Option<Pos2> {
     crate::runtime::replay::note_input(ctx, Input::Press);
-    frame_raw(ctx).press.filter(|press| press.button == craft_behavior::PointerButton::Primary).map(|press| press.origin)
+    frame_raw(ctx).press.filter(|press| press.button == halopdf_behavior::PointerButton::Primary).map(|press| press.origin)
 }
 
 /// `frame` without noting the read: for the steps of the component under the pointer and the pass machinery.
@@ -568,7 +568,7 @@ pub(crate) fn hit_areas(ctx: &Context, of: impl Fn(Id) -> bool) -> Vec<(Id, Opti
 
 /// The parts of the root `root` that sense `sense` in last pass's shape record, in registration order.
 #[cfg(feature = "testing")]
-pub(crate) fn sensing_parts(ctx: &Context, root: Id, sense: craft_behavior::Sense) -> Vec<craft_behavior::PartRef> {
+pub(crate) fn sensing_parts(ctx: &Context, root: Id, sense: halopdf_behavior::Sense) -> Vec<halopdf_behavior::PartRef> {
     let viewport = pass::current_viewport(ctx);
     PerViewport::<Shapes>::with(ctx, viewport, |record| {
         let mut parts = Vec::new();
@@ -583,13 +583,13 @@ pub(crate) fn sensing_parts(ctx: &Context, root: Id, sense: craft_behavior::Sens
 
 /// The bounds of the part `part` of `owner` (the arena root or a member) in last pass's shape record: pointer-only
 /// parts have no access node, so this record is where their place is read.
-pub(crate) fn part_bounds(ctx: &Context, owner: Id, part: craft_behavior::PartRef) -> Option<egui::Rect> {
+pub(crate) fn part_bounds(ctx: &Context, owner: Id, part: halopdf_behavior::PartRef) -> Option<egui::Rect> {
     owned_part_bounds(ctx, |shape_owner| shape_owner == owner, part)
 }
 
 /// Whether the part `part` of `owner` (the arena root or a member) senses all of `sense` in last pass's shape record.
 #[cfg(feature = "suite")]
-pub(crate) fn part_senses(ctx: &Context, owner: Id, part: craft_behavior::PartRef, sense: craft_behavior::Sense) -> bool {
+pub(crate) fn part_senses(ctx: &Context, owner: Id, part: halopdf_behavior::PartRef, sense: halopdf_behavior::Sense) -> bool {
     let viewport = pass::current_viewport(ctx);
     PerViewport::<Shapes>::with(ctx, viewport, |record| {
         record
@@ -601,7 +601,7 @@ pub(crate) fn part_senses(ctx: &Context, owner: Id, part: craft_behavior::PartRe
     })
 }
 
-fn owned_part_bounds(ctx: &Context, owner: impl Fn(Id) -> bool, part: craft_behavior::PartRef) -> Option<egui::Rect> {
+fn owned_part_bounds(ctx: &Context, owner: impl Fn(Id) -> bool, part: halopdf_behavior::PartRef) -> Option<egui::Rect> {
     let viewport = pass::current_viewport(ctx);
     PerViewport::<Shapes>::with(ctx, viewport, |record| {
         record
@@ -618,7 +618,7 @@ fn owned_part_bounds(ctx: &Context, owner: impl Fn(Id) -> bool, part: craft_beha
 /// subject's own shapes in last pass's shape record: where a component's child keeps the part a drive acts on. When
 /// several children match, the first by top edge, then start edge, then root id.
 #[cfg(feature = "suite")]
-pub(crate) fn child_part_bounds(ctx: &Context, subject: Id, part: craft_behavior::PartRef, sense: craft_behavior::Sense) -> Option<egui::Rect> {
+pub(crate) fn child_part_bounds(ctx: &Context, subject: Id, part: halopdf_behavior::PartRef, sense: halopdf_behavior::Sense) -> Option<egui::Rect> {
     let viewport = pass::current_viewport(ctx);
     PerViewport::<Shapes>::with(ctx, viewport, |record| {
         let shapes = || record.last.values().flat_map(|roots| roots.values()).flat_map(|root| root.shapes.iter());
@@ -671,13 +671,13 @@ pub(crate) struct PressWinners {
 
 impl PressWinners {
     /// The root that starts the press for its kinds of press, with the kinds it takes.
-    pub(crate) fn senses_of(&self, root: Id) -> craft_behavior::Sense {
-        let mut sense = craft_behavior::Sense::empty();
+    pub(crate) fn senses_of(&self, root: Id) -> halopdf_behavior::Sense {
+        let mut sense = halopdf_behavior::Sense::empty();
         if self.click.is_some_and(|(_, owner)| owner == root) {
-            sense |= craft_behavior::Sense::CLICK;
+            sense |= halopdf_behavior::Sense::CLICK;
         }
         if self.drag.is_some_and(|(_, owner)| owner == root) {
-            sense |= craft_behavior::Sense::DRAG;
+            sense |= halopdf_behavior::Sense::DRAG;
         }
         sense
     }
@@ -838,8 +838,8 @@ fn find_under(ctx: &Context, viewport: ViewportId, at: Pos2, targets: PressTarge
                     // A context-only part is a click candidate for this secondary press, while
                     // its unmodified sense must still let primary presses reach what is below.
                     for shape in &mut shapes {
-                        if shape.sense.contains(craft_behavior::Sense::CONTEXT_CLICK) {
-                            shape.sense.insert(craft_behavior::Sense::CLICK);
+                        if shape.sense.contains(halopdf_behavior::Sense::CONTEXT_CLICK) {
+                            shape.sense.insert(halopdf_behavior::Sense::CLICK);
                         }
                     }
                 }
@@ -863,7 +863,7 @@ fn find_under(ctx: &Context, viewport: ViewportId, at: Pos2, targets: PressTarge
             }
             let takes_context = |index: &usize| {
                 let sense = entry.shapes[*index].sense;
-                !sense.takes_press() || sense.contains(craft_behavior::Sense::CONTEXT_CLICK)
+                !sense.takes_press() || sense.contains(halopdf_behavior::Sense::CONTEXT_CLICK)
             };
             let context_kept: Vec<usize>;
             let pressable: &[usize] = if context {
@@ -875,8 +875,8 @@ fn find_under(ctx: &Context, viewport: ViewportId, at: Pos2, targets: PressTarge
             if let Some((rank, winner)) = pick(pressable, ResolveFor::Press) {
                 // A shape that passes its drag keeps the click; the root's next shape under it that drags follows it
                 // in the ranking, at its rank: the stable sort in `winners_of` keeps it right after the winner.
-                let passes = winner.sense.contains(craft_behavior::Sense::CLICK | craft_behavior::Sense::PASSES_DRAG)
-                    && !winner.sense.contains(craft_behavior::Sense::DRAG);
+                let passes = winner.sense.contains(halopdf_behavior::Sense::CLICK | halopdf_behavior::Sense::PASSES_DRAG)
+                    && !winner.sense.contains(halopdf_behavior::Sense::DRAG);
                 let below = passes
                     .then(|| {
                         let dragging: Vec<usize> = pressable
@@ -885,7 +885,7 @@ fn find_under(ctx: &Context, viewport: ViewportId, at: Pos2, targets: PressTarge
                             .filter(|&index| {
                                 let shape = &entry.shapes[index];
                                 index != winner.index
-                                    && shape.sense.contains(craft_behavior::Sense::DRAG)
+                                    && shape.sense.contains(halopdf_behavior::Sense::DRAG)
                                     && (!winner.drag_to_root || shape.owner == root)
                             })
                             .collect();
@@ -920,7 +920,7 @@ fn winners_of(mut ranked: Vec<Ranked>) -> PressWinners {
     ranked.sort_by_key(|entry| std::cmp::Reverse(entry.0));
     let mut winners = PressWinners::default();
     for (_, winner, root, root_clicks) in ranked {
-        let (clicks, drags) = (winner.sense.contains(craft_behavior::Sense::CLICK), winner.sense.contains(craft_behavior::Sense::DRAG));
+        let (clicks, drags) = (winner.sense.contains(halopdf_behavior::Sense::CLICK), winner.sense.contains(halopdf_behavior::Sense::DRAG));
         match (winners.click.is_some(), winners.drag.is_some()) {
             // The top root takes what its shape senses; one that takes both kinds takes the whole press.
             (false, false) => {
@@ -941,7 +941,7 @@ fn winners_of(mut ranked: Vec<Ranked>) -> PressWinners {
             // root takes clicks anywhere: a drag-only root (a scroll view) is dragged from a button in it. Under a top
             // shape that passes its drag, the next shape that drags takes it, in the same root or one below.
             (true, false) => {
-                let passes = winners.click.is_some_and(|(top, _)| top.sense.contains(craft_behavior::Sense::PASSES_DRAG));
+                let passes = winners.click.is_some_and(|(top, _)| top.sense.contains(halopdf_behavior::Sense::PASSES_DRAG));
                 let root_target = winners.click.is_some_and(|(top, owner)| top.drag_to_root && root != owner);
                 if drags && !root_target && (passes || !(clicks || root_clicks)) {
                     winners.drag = Some((winner, root));
@@ -1042,7 +1042,7 @@ pub(crate) fn arena_clip(ctx: &Context, component: Id) -> Option<Rect> {
             let holds = |root: Id, entry: &RootRecord| root == component || entry.shapes.iter().any(|shape| shape.owner == component);
             let root = layers.values().find_map(|roots| roots.iter().find(|(root, entry)| holds(**root, entry)).map(|(root, _)| *root))?;
             let background =
-                |shape: &Shape<Id>| shape.owner == root && shape.part.is_none() && shape.priority.level == craft_behavior::HitLevel::Background;
+                |shape: &Shape<Id>| shape.owner == root && shape.part.is_none() && shape.priority.level == halopdf_behavior::HitLevel::Background;
             layers
                 .values()
                 .filter_map(|roots| roots.get(&root))

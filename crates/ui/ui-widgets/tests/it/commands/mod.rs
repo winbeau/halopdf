@@ -2,14 +2,14 @@
 
 pub(crate) mod panel_scope;
 
-use craft_behavior::IconId;
-use craft_ui::buttons::{Button, IconButton};
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{CommandSet, Props as _, Show as _};
-use craft_ui::runtime::commands::CommandState;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, Ui};
+use halopdf_behavior::IconId;
+use halopdf_ui::buttons::{Button, IconButton};
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{CommandSet, Props as _, Show as _};
+use halopdf_ui::runtime::commands::CommandState;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

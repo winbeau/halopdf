@@ -9,27 +9,27 @@
 //! }
 //! ```
 
-use craft_behavior::{Mixed, Selection, SelectionChange, keyed};
-use craft_cms::convert::CmykConverter;
-use craft_host::Host;
-use craft_host::target::Caps;
-use craft_settings::Remembered;
-use craft_theme::{ColorModel, Srgba, builtin_models};
-use craft_ui::choice::{SwatchArrangement, SwatchTable};
-use craft_ui::contract::{Bind, CanvasGesture, CollectionEvent, Sampler as _, ShowCollection as _, ShowContainer as _};
-use craft_ui::dialog::{
+use egui::{Context, Id, Ui};
+use halopdf_behavior::{Mixed, Selection, SelectionChange, keyed};
+use halopdf_cms::convert::CmykConverter;
+use halopdf_host::Host;
+use halopdf_host::target::Caps;
+use halopdf_settings::Remembered;
+use halopdf_theme::{ColorModel, Srgba, builtin_models};
+use halopdf_ui::choice::{SwatchArrangement, SwatchTable};
+use halopdf_ui::contract::{Bind, CanvasGesture, CollectionEvent, Sampler as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::dialog::{
     ButtonPlace, Dialog, DialogId, DialogResult, DialogStack, FieldRefusal, StackDialog, dialog_id, serde_fields, set_serde_field,
 };
-use craft_ui::layout_components::Stack;
-use craft_ui::patterns::form_dialogs::{HostRequests, ResetFooter};
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::runtime::focus::Initial;
-use craft_ui::runtime::overlay::CloseReason;
-use craft_ui::runtime::requests::{ColorRequest, EyedropperRequest, HostAnswer};
-use craft_ui::runtime::words::CommonWords;
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::tabs::{Tab, TabKind, TabStrip};
-use egui::{Context, Id, Ui};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::patterns::form_dialogs::{HostRequests, ResetFooter};
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::runtime::focus::Initial;
+use halopdf_ui::runtime::overlay::CloseReason;
+use halopdf_ui::runtime::requests::{ColorRequest, EyedropperRequest, HostAnswer};
+use halopdf_ui::runtime::words::CommonWords;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::tabs::{Tab, TabKind, TabStrip};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -39,7 +39,7 @@ use crate::{AreaMode, CmykModel, not_web_safe, web_safe};
 
 type StandardColors = (Vec<(Label, Srgba)>, Vec<(Label, Srgba)>);
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The Color Picker dialog's own words, English by default. The picker body's words are `ColorPickerWords`; OK and
     /// Cancel are the common words.
     #[non_exhaustive]
@@ -141,7 +141,7 @@ enum Title {
 ///   the app takes the colour with [`take_add_to_swatches`](Self::take_add_to_swatches).
 /// - **Preview:** [`current`](Self::current) follows every edit, so an app that previews reads it each pass through
 ///   `DialogHost::get_by_id` and shows it live; Cancel is the app's cue to put the old colour back.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct ColorPickerDialog {
     id: DialogId,
     /// Which of several pickers of the same key this is ([`instance`](Self::instance)).
@@ -341,7 +341,7 @@ impl ColorPickerDialog {
     /// The model values the colour was picked in (a CMYK fill's inks): the fields show them as they were typed, not
     /// what the sRGB colour converts to (storytold/photocraft#4196).
     #[must_use]
-    pub fn kept(mut self, values: craft_theme::ModelValues) -> ColorPickerDialog {
+    pub fn kept(mut self, values: halopdf_theme::ModelValues) -> ColorPickerDialog {
         for held in [&mut self.opening, &mut self.current].into_iter().flatten() {
             held.model = Some(values);
         }
@@ -542,7 +542,7 @@ impl StackDialog for ColorPickerDialog {
                     resolved
                 } else {
                     let args: Vec<(&str, &str)> = self.title_args.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
-                    Label::from(craft_i18n::fmt(resolved.as_str(), &args))
+                    Label::from(halopdf_i18n::fmt(resolved.as_str(), &args))
                 }
             }
         };

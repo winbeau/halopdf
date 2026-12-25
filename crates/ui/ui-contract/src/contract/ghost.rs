@@ -12,8 +12,8 @@ use crate::runtime::egui::areas;
 use crate::runtime::env::{Env, EnvView, Label};
 use crate::runtime::{cursor, pointer};
 use crate::style::{Corners, Ink, RuleWidth, SurfaceKind, UiTokens, rule_look};
-use craft_behavior::Flow;
 use egui::{Context, CornerRadius, Pos2, Rect, Vec2, vec2};
+use halopdf_behavior::Flow;
 use std::cell::RefCell;
 
 /// The end hook's painter of the ghost layer: pass it to `InstallSpec::frame_layers`. The drag preview paints in the
@@ -104,10 +104,10 @@ pub fn painter(ctx: &Context) -> egui::Painter {
 /// the region's over it. Otherwise its ring paints on the region's layer clipped to the region, under the panels,
 /// menus and dialogs above it, and the window takes its marks as a too large tip's.
 fn paint_pointer(ctx: &Context, env: &Env, painter: &egui::Painter) {
-    use craft_behavior::{Cursor, PaintedCursor};
+    use halopdf_behavior::{Cursor, PaintedCursor};
     let Some(at) = areas::pointer_pos(ctx) else { return };
     let Some(Cursor::Painted(cursor)) = cursor::current(ctx) else { return };
-    let closed = pointer::frame_raw(ctx).buttons.contains(craft_behavior::Buttons::PRIMARY);
+    let closed = pointer::frame_raw(ctx).buttons.contains(halopdf_behavior::Buttons::PRIMARY);
     let tip = matches!(cursor, PaintedCursor::Circle { .. } | PaintedCursor::Outline { .. });
     let whole = pointer_art(env, &cursor, closed, false);
     let confined = cursor::current_region(ctx).filter(|region| tip && !shows_whole(ctx, region, &whole, at));
@@ -228,7 +228,7 @@ fn paint_mark(painter: &egui::Painter, tokens: &UiTokens, mark: DropMark) {
         DropMark::Line { from, to } => vec![(from, to)],
         DropMark::Into(rect) => outline(rect).collect(),
         DropMark::Region { area, line } => {
-            painter.rect_filled(area, CornerRadius::ZERO, look.color.gamma_multiply(craft_theme::Opacity::WASH));
+            painter.rect_filled(area, CornerRadius::ZERO, look.color.gamma_multiply(halopdf_theme::Opacity::WASH));
             outline(area).chain(line.map(|[from, to]| (from, to))).collect()
         }
     };

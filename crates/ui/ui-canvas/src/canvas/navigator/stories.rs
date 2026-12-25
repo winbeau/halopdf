@@ -6,9 +6,9 @@ use crate::canvas::AppPaint;
 use crate::contract::{Show as _, Validity};
 use crate::runtime::env::Message;
 use crate::testing::{Drive, Grip, StoryData, StoryOutput, story};
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, Mixed};
 use egui::{Color32, Pos2, Rect, Ui};
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CanvasView, Mixed};
 
 /// The document the row zooms, in document units.
 const DOCUMENT: Size = Size::new(2000.0, 1500.0);

@@ -4,10 +4,10 @@ use super::NumberField;
 use super::words::TextWords;
 use crate::contract::{Bind, NoValue, Outcome, Props as _, Show as _};
 use crate::runtime::env::{Env, Label, UnitKind};
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::Size;
-use craft_behavior::{CanvasView, EditEvents, ZoomLadder};
 use egui::{Rect, Response, Ui};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::Size;
+use halopdf_behavior::{CanvasView, EditEvents, ZoomLadder};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;

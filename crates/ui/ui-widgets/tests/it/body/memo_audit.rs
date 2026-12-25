@@ -2,17 +2,17 @@
 //! is compared with the replay. A stale view fails the frame with its name; honest views pass, and the audit changes
 //! no count.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{ContainerProps, Lazy, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _};
-use craft_ui::runtime::lock_keys;
-use craft_ui::style::SurfaceKind;
-use craft_ui::testing::layout::{allocate, in_region};
-use craft_ui::testing::pointer::{moved, wheel};
-use craft_ui::testing::{
+use egui::{Color32, Pos2, Rect, Ui, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{ContainerProps, Lazy, MemoProps, MemoView, Props as _, Scroll, Show as _, ShowContainer as _};
+use halopdf_ui::runtime::lock_keys;
+use halopdf_ui::style::SurfaceKind;
+use halopdf_ui::testing::layout::{allocate, in_region};
+use halopdf_ui::testing::pointer::{moved, wheel};
+use halopdf_ui::testing::{
     Frames, MemoRun, audit_replays, in_audit_run, last_frame_memo_runs, last_pass_memo_runs, last_pass_runs, last_pass_text_layouts, trial,
 };
-use craft_ui_test_kit::body::Slab;
-use egui::{Color32, Pos2, Rect, Ui, Vec2};
+use halopdf_ui_test_kit::body::Slab;
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;

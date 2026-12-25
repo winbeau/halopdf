@@ -6,8 +6,8 @@
 
 use std::collections::HashMap;
 
-use craft_keymap::Chord;
 use egui::{Context, Event, ViewportId};
+use halopdf_keymap::Chord;
 
 use super::injected::{egui_modifiers, key_press, key_release};
 use super::memory::Service;
@@ -40,7 +40,7 @@ pub(crate) fn input_hook(ctx: &Context, input: &mut egui::RawInput) {
     dismiss_input(ctx, input);
     let queued = Service::<Pending>::run(ctx, |pending| pending.by_viewport.remove(&input.viewport_id));
     let Some(queued) = queued else { return };
-    let platform = craft_keymap::egui::platform(ctx);
+    let platform = halopdf_keymap::egui::platform(ctx);
     for equivalent in queued {
         match equivalent {
             KeyEquivalent::Copy => input.events.push(Event::Copy),
@@ -53,7 +53,7 @@ pub(crate) fn input_hook(ctx: &Context, input: &mut egui::RawInput) {
 
 /// Puts the press of `chord` ahead of its key-up when that is already in the input, else last; `tap` adds the
 /// release right after it.
-fn insert_press(input: &mut egui::RawInput, chord: Chord, platform: craft_keymap::Platform, tap: bool) {
+fn insert_press(input: &mut egui::RawInput, chord: Chord, platform: halopdf_keymap::Platform, tap: bool) {
     let (key, modifiers) = (chord.key.to_egui(), egui_modifiers(chord.mods, platform));
     let at = input.events.iter().position(|e| matches!(e, Event::Key { key: up, pressed: false, .. } if *up == key)).unwrap_or(input.events.len());
     input.events.insert(at, key_press(key, modifiers));

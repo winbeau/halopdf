@@ -3,14 +3,14 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_menu::{Gallery, GalleryFace, GalleryItem, GroupLevel};
-use craft_ui::contract::Show as _;
-use craft_ui::list::{ThumbAspect, ThumbSize};
-use craft_ui::primitives::ContentPainterCx;
-use craft_ui::runtime::env::{Label, with_env};
-use craft_ui::testing::{Fixture, pointer, trial};
-use craft_ui::tile_grid::CaptionPlace;
 use egui::Rect;
+use halopdf_menu::{Gallery, GalleryFace, GalleryItem, GroupLevel};
+use halopdf_ui::contract::Show as _;
+use halopdf_ui::list::{ThumbAspect, ThumbSize};
+use halopdf_ui::primitives::ContentPainterCx;
+use halopdf_ui::runtime::env::{Label, with_env};
+use halopdf_ui::testing::{Fixture, pointer, trial};
+use halopdf_ui::tile_grid::CaptionPlace;
 
 /// The tiles of a gallery over `items`, six at the full level and three at the compact one: which of the first
 /// `of` tiles show, by their labels.
@@ -141,7 +141,7 @@ fn a_wide_captioned_gallery_names_its_tiles_under_wide_pictures() {
 
 /// A framed gallery over ten items, the second one current: the fixture, the frame's rect and the raised surface's fill.
 fn framed() -> (Fixture, Rect, egui::Color32) {
-    use craft_ui::runtime::env::Env;
+    use halopdf_ui::runtime::env::Env;
     let seen = Rc::new(Cell::new((Rect::NOTHING, egui::Color32::TRANSPARENT)));
     let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {

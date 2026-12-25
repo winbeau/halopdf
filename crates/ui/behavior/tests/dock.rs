@@ -1,9 +1,9 @@
 //! The dock model: validation, restore to the old place, permissions and the persisted shapes.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Action, Column, DockEdge, DockError, Floating, Group, Layout, Location, Node, SplitSize};
-use craft_behavior::placement::Placement;
 use emath::{Pos2, Rect, Vec2};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Action, Column, DockEdge, DockError, Floating, Group, Layout, Location, Node, SplitSize};
+use halopdf_behavior::placement::Placement;
 use serde_json::json;
 
 const WINDOW: Rect = Rect::from_min_max(Pos2::new(100.0, 100.0), Pos2::new(400.0, 500.0));

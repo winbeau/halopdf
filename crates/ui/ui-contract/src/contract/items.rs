@@ -5,8 +5,8 @@ pub(super) mod rows;
 use super::collection::{CollectionEvent, ColumnLayout, LeadSource, ShownRow};
 use super::{Collection, ItemFn};
 use crate::runtime::egui::areas;
-use craft_behavior::{Axis, GestureId, ItemSource, ScrollPos, TypeAhead};
 use egui::{Pos2, Rect, Ui, Vec2};
+use halopdf_behavior::{Axis, GestureId, ItemSource, ScrollPos, TypeAhead};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -35,7 +35,7 @@ fn with_item_facts<R>(ui: &mut Ui, at: crate::runtime::access::SetPosition, body
 }
 
 /// Measures `item` as the item at `at` of a set, under the id and the item facts [`show_item`] shows it with.
-pub fn measure_item<C>(ui: &mut Ui, item: &mut C, at: crate::runtime::access::SetPosition, proposal: craft_behavior::Proposal) -> Vec2
+pub fn measure_item<C>(ui: &mut Ui, item: &mut C, at: crate::runtime::access::SetPosition, proposal: halopdf_behavior::Proposal) -> Vec2
 where
     C: super::Component + super::Props + super::Show,
 {
@@ -99,15 +99,15 @@ pub(super) struct Rows<K> {
     pub(super) view: Rect,
 }
 
-const SCROLL: craft_behavior::PartKey = craft_behavior::PartKey::new("items_scroll");
-const SECTION: craft_behavior::PartKey = craft_behavior::PartKey::new("section");
+const SCROLL: halopdf_behavior::PartKey = halopdf_behavior::PartKey::new("items_scroll");
+const SECTION: halopdf_behavior::PartKey = halopdf_behavior::PartKey::new("section");
 /// The band of the line between two rows that an edge press takes (`Collection::edge_press`).
-const EDGE: craft_behavior::PartKey = craft_behavior::PartKey::new("items_edge");
+const EDGE: halopdf_behavior::PartKey = halopdf_behavior::PartKey::new("items_edge");
 /// The sub-node of a toggle cell of an item row; the index is the hash of the row's key and the column.
-const TOGGLE_CELL: craft_behavior::PartKey = craft_behavior::PartKey::new("toggle_cell");
+const TOGGLE_CELL: halopdf_behavior::PartKey = halopdf_behavior::PartKey::new("toggle_cell");
 /// The part an item row's own access node stands for in the collection: AccessKit requests on the row's node reach
 /// the collection under this part, the index being the hash of the row's key.
-const ITEM_NODE: craft_behavior::PartKey = craft_behavior::PartKey::new("item_node");
+const ITEM_NODE: halopdf_behavior::PartKey = halopdf_behavior::PartKey::new("item_node");
 
 /// The part of a collection that stands for the section row `key` (`ItemSource::section_stop`): the item step builds
 /// no row for it, so the access node that AccessKit focus goes to while the section holds the lead, and the pointer
@@ -115,7 +115,7 @@ const ITEM_NODE: craft_behavior::PartKey = craft_behavior::PartKey::new("item_no
 /// declares them as this part, so the lead, the pointer and the access tree treat them as the collection's section
 /// rows. One that only paints them paints each as the face of a sense-less part of its own over `PartsCx::rect_of`,
 /// and the collection keeps their press, keys and node.
-pub fn section_part<K: std::hash::Hash>(key: &K) -> craft_behavior::PartRef {
+pub fn section_part<K: std::hash::Hash>(key: &K) -> halopdf_behavior::PartRef {
     SECTION.at(key_hash(key))
 }
 
@@ -225,7 +225,7 @@ pub(super) struct ItemsHooks<'s, 'r, C: Collection> {
     /// The collection shows at most `max_rows` rows: its height is bounded by its rows, whatever its sizing.
     capped: bool,
     /// The distance one wheel notch scrolls the rows, from `CollectionProps::notch`.
-    notch: craft_behavior::WheelNotch,
+    notch: halopdf_behavior::WheelNotch,
     /// The axis the rows overflow along.
     overflow: Axis,
     selection: C::Selection,
@@ -304,7 +304,7 @@ impl<'s, 'r, C: Collection> ItemsHooks<'s, 'r, C> {
             scrolls: true,
             own_wheel: false,
             capped: false,
-            notch: craft_behavior::WheelNotch::DEFAULT,
+            notch: halopdf_behavior::WheelNotch::DEFAULT,
             overflow: Axis::Y,
             selection: C::Selection::default(),
             selection_at_read: C::Selection::default(),
@@ -352,6 +352,6 @@ impl crate::style::StyleCx<'_> {
     /// filled, which has nothing to measure in.
     pub fn face<S: crate::contract::Show>(&self, mut face: S) -> egui::Vec2 {
         let Some(ui) = self.measuring else { return egui::Vec2::ZERO };
-        crate::contract::measure_under(&mut face, ui, None, craft_behavior::Proposal::Ideal, None)
+        crate::contract::measure_under(&mut face, ui, None, halopdf_behavior::Proposal::Ideal, None)
     }
 }

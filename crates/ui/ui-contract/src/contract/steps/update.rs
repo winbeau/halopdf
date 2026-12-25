@@ -7,7 +7,7 @@ use crate::contract::cx::gesture_key;
 use crate::contract::{Component, Cx, Resolved, ValueOf};
 use crate::runtime::focus::{self};
 use crate::runtime::keys;
-use craft_behavior::{CancelReason, Gesture, GesturePhase, Input, Intent, PartRef, PressCancel};
+use halopdf_behavior::{CancelReason, Gesture, GesturePhase, Input, Intent, PartRef, PressCancel};
 
 /// Whether the component takes activations (a click, a key, AccessKit `Click`): a disabled or read-only one drops them.
 pub(crate) fn takes_activation(resolved: &Resolved<'_>) -> bool {
@@ -23,13 +23,13 @@ pub(crate) fn key_activation(ctx: &egui::Context) -> crate::contract::Activation
 
 /// Step 9, update, the part the library writes: the keyboard activation.
 pub(crate) fn update_inputs(core: &mut CxCore<'_>) {
-    if core.intents.take(craft_behavior::Intent::Activate) && takes_activation(core.resolved) {
+    if core.intents.take(halopdf_behavior::Intent::Activate) && takes_activation(core.resolved) {
         core.activation = Some(key_activation(&core.ctx));
     }
     // An AccessKit click on a part is a click on the component as a pointer click on the part is: the response
     // reports it, and a toggling part or a part reader takes it as it takes the pointer's.
     if core.intents.any_access_click() && takes_activation(core.resolved) {
-        core.activation.get_or_insert(crate::contract::Activation { by_key: false, mods: craft_keymap::Mods::NONE });
+        core.activation.get_or_insert(crate::contract::Activation { by_key: false, mods: halopdf_keymap::Mods::NONE });
         core.part_clicked = true;
     }
 }
@@ -112,7 +112,7 @@ fn double_click(core: &CxCore<'_>) -> Option<Option<PartRef>> {
 /// Whether this pass releases the secondary button over the component, its text part included (a widget of its own
 /// over it): a right click on it.
 pub(crate) fn secondary_click(core: &CxCore<'_>) -> bool {
-    crate::runtime::pointer::frame_raw(&core.ctx).release == Some(craft_behavior::PointerButton::Secondary)
+    crate::runtime::pointer::frame_raw(&core.ctx).release == Some(halopdf_behavior::PointerButton::Secondary)
         && (core.response.hovered()
             || core.texts.as_ref().is_some_and(|(key, _)| {
                 core.ctx.read_response(crate::primitives::text_adapter::text_id(core.id, *key)).is_some_and(|text| text.hovered())

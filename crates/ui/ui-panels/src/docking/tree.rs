@@ -12,9 +12,9 @@
 
 use super::targets::DockSizes;
 use crate::contract::SizeLimits;
-use craft_behavior::dock::{Column, DockEdge, Node, SplitSize};
-use craft_behavior::{Axis, Flow};
 use egui::{Rect, Vec2, pos2, vec2};
+use halopdf_behavior::dock::{Column, DockEdge, Node, SplitSize};
+use halopdf_behavior::{Axis, Flow};
 
 type DockWidthFn<'a, P> = dyn Fn(&[Column<P>]) -> f32 + 'a;
 

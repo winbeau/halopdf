@@ -6,9 +6,9 @@ use crate::canvas::CanvasSpace;
 use crate::contract::{Cx, PaintUi};
 use crate::primitives::{Draw, PaintShape, StrokeWidth};
 use crate::style::DataColor;
-use craft_behavior::geometry::{BoxPart, CropBox, turn_grid};
-use craft_behavior::kurbo::{Point, Rect as DocRect};
 use egui::{CornerRadius, Pos2, Rect, Vec2};
+use halopdf_behavior::geometry::{BoxPart, CropBox, turn_grid};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect};
 
 /// How many Grid guide steps apart the turn grid's lines are: production's 48 points.
 const TURN_GRID_STEPS: f64 = 3.0;

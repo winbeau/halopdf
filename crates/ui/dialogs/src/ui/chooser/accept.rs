@@ -3,8 +3,8 @@
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 
-use craft_browse::places::{Entry, same_folder};
-use craft_host::{PickKind, PickRequest};
+use halopdf_browse::places::{Entry, same_folder};
+use halopdf_host::{PickKind, PickRequest};
 
 /// What accepting the typed text does.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,7 +30,7 @@ pub(crate) enum Accept {
 }
 
 /// Decides what Enter or OK does with `typed` in `folder`, given the shown `entries` and the `selected` ones. Reads
-/// no folder: listing, the hidden rule and the sort come from craft-browse.
+/// no folder: listing, the hidden rule and the sort come from halopdf-browse.
 ///
 /// - A selected folder that is still listed is entered (a folder pick answers it); a selected folder never becomes
 ///   the typed name.

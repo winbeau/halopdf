@@ -1,4 +1,4 @@
-//! Plain value types the component styles in `craft-ui` build their looks from: sizes by control
+//! Plain value types the component styles in `halopdf-ui` build their looks from: sizes by control
 //! size, colours by state, and the labelled colour sets of buttons, badges, checks and fields.
 //! They hold no theme data of their own.
 
@@ -71,7 +71,7 @@ impl<T: Copy> States<T> {
 }
 
 /// PhotoCraft's layer label colours (`LabelColor`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, craft_ui_macros::PlainData)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, halopdf_ui_macros::PlainData)]
 pub enum LabelColor {
     #[allow(missing_docs)]
     Red,

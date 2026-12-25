@@ -1,11 +1,11 @@
 //! Notices: the live region of an announced notice, a card's bullet lines and a centred notice's hosted content.
 
-use craft_theme::variant::Tone;
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Politeness, Props as _, Show as _};
-use craft_ui::notices::{Notice, NoticeAction, NoticeLayout};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Id, Rect, Vec2};
+use halopdf_theme::variant::Tone;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Politeness, Props as _, Show as _};
+use halopdf_ui::notices::{Notice, NoticeAction, NoticeLayout};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -75,8 +75,8 @@ fn escape_on_a_notice_action_reaches_the_window() {
     let mut fixture = Fixture::new(move |ui| {
         let out = Notice::new(Tone::Info, "Document repaired").dismiss().action(NoticeAction::new("Details")).show(ui);
         seen.set(seen.get() || out.dismissed);
-        craft_ui::runtime::keys::with_window_intents(ui.ctx(), false, |intents| {
-            let took = intents.take_exact(&craft_behavior::Intent::Cancel);
+        halopdf_ui::runtime::keys::with_window_intents(ui.ctx(), false, |intents| {
+            let took = intents.take_exact(&halopdf_behavior::Intent::Cancel);
             window.set(window.get() || took);
             took
         });
@@ -202,7 +202,7 @@ fn rect_fills(shapes: &[egui::Shape], out: &mut Vec<(Rect, egui::Color32)>) {
 /// A toast sits on the inverse surface: light on a dark theme and dark on a light one, with its text the other way.
 #[trial]
 fn a_toast_is_light_on_a_dark_theme_and_dark_on_a_light_one() {
-    use craft_theme::{Contrast, Mode};
+    use halopdf_theme::{Contrast, Mode};
     for (mode, light_card) in [(Mode::Dark, true), (Mode::Light, false)] {
         let mut fixture = Fixture::new(|ui| {
             Notice::new(Tone::Neutral, "No recent files").layout(NoticeLayout::Toast).show(ui);
@@ -228,7 +228,7 @@ fn a_centred_notice_draws_a_large_icon_above_its_message() {
     let mut fixture = Fixture::new(|ui| {
         let _ = Notice::new(Tone::Neutral, "This document has no bookmarks.")
             .layout(NoticeLayout::Centred)
-            .icon(craft_ui::notices::NoticeIcon::Custom(craft_ui::primitives::IconSpec::svg(craft_behavior::IconId::new("bookmark"))))
+            .icon(halopdf_ui::notices::NoticeIcon::Custom(halopdf_ui::primitives::IconSpec::svg(halopdf_behavior::IconId::new("bookmark"))))
             .show(ui);
     });
     fixture.room(Vec2::new(500.0, 300.0));

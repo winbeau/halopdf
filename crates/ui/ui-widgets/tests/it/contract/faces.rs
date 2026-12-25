@@ -1,13 +1,13 @@
 //! Faces take their ink from the composite that paints them: its text colour, or the ink it names for one face.
 
-use craft_behavior::{Metrics, PartKey, Sense};
-use craft_theme::TypeRole;
-use craft_ui::choice::Rating;
-use craft_ui::contract::{Bind, Common, Component, Cx, PaintUi, PartsCx, Props as _, Role, Show as _, Styled as _};
-use craft_ui::style::{ComponentStyle, Stateful, StyleColor, StyleCx, TextLook};
-use craft_ui::testing::layout::in_region;
-use craft_ui::testing::{Frames, trial};
 use egui::{Color32, Rect, Response, Shape, pos2, vec2};
+use halopdf_behavior::{Metrics, PartKey, Sense};
+use halopdf_theme::TypeRole;
+use halopdf_ui::choice::Rating;
+use halopdf_ui::contract::{Bind, Common, Component, Cx, PaintUi, PartsCx, Props as _, Role, Show as _, Styled as _};
+use halopdf_ui::style::{ComponentStyle, Stateful, StyleColor, StyleCx, TextLook};
+use halopdf_ui::testing::layout::in_region;
+use halopdf_ui::testing::{Frames, trial};
 use std::cell::Cell;
 
 const HOSTED: PartKey = PartKey::new("hosted");

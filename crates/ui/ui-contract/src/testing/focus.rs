@@ -5,9 +5,9 @@ use crate::runtime::egui::{fixture, focus as egui_focus};
 use crate::runtime::focus::{self, FocusPolicy};
 use crate::runtime::keys;
 use crate::runtime::pointer;
-use craft_behavior::{DocKey, HitLevel, HitPriority, PartRef, Sense, Shape};
-use craft_keymap::Chord;
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Rect, Ui};
+use halopdf_behavior::{DocKey, HitLevel, HitPriority, PartRef, Sense, Shape};
+use halopdf_keymap::Chord;
 use std::sync::Arc;
 
 pub use crate::runtime::focus::registration::{Group, Stop};

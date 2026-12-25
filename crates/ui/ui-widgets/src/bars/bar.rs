@@ -12,9 +12,9 @@ use crate::runtime::access::Name;
 use crate::runtime::commands::{CommandSet as _, Commands as _};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, GlyphRole, StyleCx, SurfaceKind};
-use craft_behavior::{IconId, Metrics, NavShape, Roving, Sense};
-use craft_theme::ControlSize;
 use egui::{Response, Ui};
+use halopdf_behavior::{IconId, Metrics, NavShape, Roving, Sense};
+use halopdf_theme::ControlSize;
 
 /// The trailing group's content.
 type TrailingFn<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
@@ -33,7 +33,7 @@ pub enum BarKind {
 
 /// The commands of a bar's end region. They belong to the bar that shows them: a chord reaches the bar that holds
 /// key focus.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui_macros::CommandSet)]
 #[command(prefix = "bar", scope = "bar")]
 #[non_exhaustive]
 pub enum BarCommands {

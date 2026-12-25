@@ -4,8 +4,8 @@
 use super::{FocusPolicy, Initial, KeyUse, Roving, StopKey, with};
 use crate::runtime::egui::memory as store;
 use crate::runtime::memory::sub;
-use craft_behavior::{KeyRole, PartRef};
 use egui::{Context, Id};
+use halopdf_behavior::{KeyRole, PartRef};
 
 /// A stop as registered at step 7 of the pipeline.
 #[derive(Clone, Debug, PartialEq, Eq)]

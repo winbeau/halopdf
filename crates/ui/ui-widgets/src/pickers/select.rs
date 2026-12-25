@@ -25,13 +25,13 @@ use crate::runtime::env::Label;
 use crate::runtime::focus::FocusMove;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, Ink, StyleCx, SurfaceLook, TextLook, TypeRole};
-use craft_behavior::nav::{StepResult, ValueAxes, ValueSteps};
-use craft_behavior::overlay::MinWidth;
-use craft_behavior::{
+use egui::{Rect, Ui, Vec2};
+use halopdf_behavior::nav::{StepResult, ValueAxes, ValueSteps};
+use halopdf_behavior::overlay::MinWidth;
+use halopdf_behavior::{
     CancelReason, GesturePhase, HitLevel, HitPriority, IconId, Metrics, NavMove, PartKey, Selection, Sense, TypeAhead, Value, WheelPhase, wheel_step,
 };
-use craft_theme::{Stateful, States};
-use egui::{Rect, Ui, Vec2};
+use halopdf_theme::{Stateful, States};
 use std::borrow::Cow;
 
 #[cfg(feature = "suite")]
@@ -374,7 +374,7 @@ impl<T: Value + 'static> Component for Select<'_, T> {
             }
             let rows = EntryRows::new(entries, &labels);
             // A query that matches none of the searched options says so above the kept ones.
-            let matcher = craft_i18n::matcher::Matcher::new(&folder, query.trim());
+            let matcher = halopdf_i18n::matcher::Matcher::new(&folder, query.trim());
             let none_match = !matcher.is_empty()
                 && !(0..entries.len()).filter(|&at| entries[at].is_item() && !kept(at)).any(|at| matcher.score(labels[at].as_str()).is_some());
             if let (true, Some(text)) = (none_match, no_matches.as_ref()) {

@@ -1,18 +1,18 @@
 //! An app that drives its own frames hosts the runtime through the `embed` hooks alone.
 
-use craft_behavior::Intent;
-use craft_ui::contract::{Bind, Role, ShowContainer as _};
-use craft_ui::dialog::Dialog;
-use craft_ui::fonts::{I18nScripts, UiFonts};
-use craft_ui::runtime::env::RootEnv;
-use craft_ui::runtime::frame::FrameInput;
-use craft_ui::runtime::keys;
-use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::shell::embed::{self, CloseDecision};
-use craft_ui::testing::focus::key_release;
-use craft_ui::testing::input::key_press;
-use craft_ui::testing::{Frames, install_spec, trial};
 use egui::{Event, Key, Modifiers};
+use halopdf_behavior::Intent;
+use halopdf_ui::contract::{Bind, Role, ShowContainer as _};
+use halopdf_ui::dialog::Dialog;
+use halopdf_ui::fonts::{I18nScripts, UiFonts};
+use halopdf_ui::runtime::env::RootEnv;
+use halopdf_ui::runtime::frame::FrameInput;
+use halopdf_ui::runtime::keys;
+use halopdf_ui::sections::{DialogRole, FooterButton};
+use halopdf_ui::shell::embed::{self, CloseDecision};
+use halopdf_ui::testing::focus::key_release;
+use halopdf_ui::testing::input::key_press;
+use halopdf_ui::testing::{Frames, install_spec, trial};
 
 /// The app's own state: its dialog's open state and the Escapes it read at window level.
 #[derive(Default)]

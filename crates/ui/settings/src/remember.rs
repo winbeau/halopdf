@@ -1,9 +1,9 @@
 //! [`Remembered`]: last-used options of a dialog, panel or tool, kept in the app's settings
-//! through the `Host` (craft-host).
+//! through the `Host` (halopdf-host).
 
 use std::marker::PhantomData;
 
-use craft_host::{Host, Section};
+use halopdf_host::{Host, Section};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

@@ -1,7 +1,7 @@
 //! Panel Options as data: `NavigatorOptions` and `ProxyColor`.
 
-use craft_theme::Srgba;
 use egui::Color32;
+use halopdf_theme::Srgba;
 
 /// The proxy rectangle's colour (Panel Options, Color).
 ///

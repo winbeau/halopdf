@@ -2,17 +2,17 @@
 //!
 //! A row is a [`MenuItem`] bound to the item's command: its enabled state, check mark and chord follow the
 //! command, the model supplies the label, mnemonic, tint and tooltip, and choosing it fires the command with
-//! [`craft_ui::runtime::commands::FireSource::Menu`]. [`Builtin::Quit`] and [`Builtin::Minimize`] are local rows
+//! [`halopdf_ui::runtime::commands::FireSource::Menu`]. [`Builtin::Quit`] and [`Builtin::Minimize`] are local rows
 //! that act on the root window through the runtime.
 
-use craft_keymap::{CommandRef, Platform, mnemonic};
-use craft_ui::contract::{Props as _, Show as _};
-use craft_ui::display::Divider;
-use craft_ui::menu::{Menu, MenuItem};
-use craft_ui::runtime::commands;
-use craft_ui::runtime::pointer;
-use craft_ui::runtime::windows::{WindowAction, WindowHost};
 use egui::{Ui, ViewportId};
+use halopdf_keymap::{CommandRef, Platform, mnemonic};
+use halopdf_ui::contract::{Props as _, Show as _};
+use halopdf_ui::display::Divider;
+use halopdf_ui::menu::{Menu, MenuItem};
+use halopdf_ui::runtime::commands;
+use halopdf_ui::runtime::pointer;
+use halopdf_ui::runtime::windows::{WindowAction, WindowHost};
 
 use crate::model::{Builtin, Item, ItemKind, Node};
 
@@ -81,7 +81,7 @@ impl<'a> Rows<'a> {
     ) -> Vec<String> {
         let english: Vec<String> = siblings.iter().map(|sibling| english(sibling).unwrap_or_default()).collect();
         let english_refs: Vec<&str> = english.iter().map(String::as_str).collect();
-        let letters = mnemonic::assign(&english_refs, &craft_i18n::Folder::new("en"));
+        let letters = mnemonic::assign(&english_refs, &halopdf_i18n::Folder::new("en"));
         siblings
             .iter()
             .zip(letters)
@@ -197,7 +197,7 @@ impl<'a> Rows<'a> {
 }
 
 /// A local row for a built-in command: the bar runs it itself.
-fn local(ui: &mut Ui, item: &Item, label: String, shortcut: Option<String>) -> craft_ui::menu::MenuItemOutput {
+fn local(ui: &mut Ui, item: &Item, label: String, shortcut: Option<String>) -> halopdf_ui::menu::MenuItemOutput {
     let mut row = MenuItem::new(label).enabled(item.enabled);
     if let Some(shortcut) = shortcut {
         row = row.shortcut(shortcut);

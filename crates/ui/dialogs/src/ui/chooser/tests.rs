@@ -8,10 +8,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use craft_browse::places::{FakeDirectories, FolderCache, StandardFolder};
-use craft_host::{Files as _, ManualJobs, PickRequest, Picked, Wake};
-use craft_ui::dialog::{DialogHost, DialogResult};
-use craft_ui::testing::{Fixture, trial};
+use halopdf_browse::places::{FakeDirectories, FolderCache, StandardFolder};
+use halopdf_host::{Files as _, ManualJobs, PickRequest, Picked, Wake};
+use halopdf_ui::dialog::{DialogHost, DialogResult};
+use halopdf_ui::testing::{Fixture, trial};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
 use serde_json::Value;
 

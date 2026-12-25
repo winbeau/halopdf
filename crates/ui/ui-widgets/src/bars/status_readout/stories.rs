@@ -4,9 +4,9 @@ use super::{StatusItem, StatusReadout, StatusValues};
 use crate::bars::{Bar, BarKind};
 use crate::contract::ShowContainer as _;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Size};
 use egui::{Pos2, Rect, Ui};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Size};
 use std::time::Duration;
 
 /// The document the readout zooms, in document units.

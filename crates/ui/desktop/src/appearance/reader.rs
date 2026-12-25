@@ -16,16 +16,16 @@ pub struct Reading {
     pub reduced_motion: Option<bool>,
 }
 
-impl From<Reading> for craft_theme::SystemAppearance {
+impl From<Reading> for halopdf_theme::SystemAppearance {
     fn from(reading: Reading) -> Self {
-        craft_theme::SystemAppearance {
+        halopdf_theme::SystemAppearance {
             mode: reading.theme.map(|t| match t {
-                Theme::Dark => craft_theme::Mode::Dark,
-                Theme::Light => craft_theme::Mode::Light,
+                Theme::Dark => halopdf_theme::Mode::Dark,
+                Theme::Light => halopdf_theme::Mode::Light,
             }),
             contrast: reading.contrast.map(|c| match c {
-                Contrast::Standard => craft_theme::Contrast::Standard,
-                Contrast::High => craft_theme::Contrast::High,
+                Contrast::Standard => halopdf_theme::Contrast::Standard,
+                Contrast::High => halopdf_theme::Contrast::High,
             }),
             reduced_motion: reading.reduced_motion,
         }

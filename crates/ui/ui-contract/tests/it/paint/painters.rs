@@ -1,7 +1,7 @@
 //! The pure painters: focus rings, scroll bars, handles and the face id.
 
-use craft_ui::testing::trial;
 use egui::{pos2, vec2};
+use halopdf_ui::testing::trial;
 
 const EPS: f32 = 1e-3;
 
@@ -10,7 +10,7 @@ fn ellipse_points_lie_on_the_ellipse_whatever_the_conjugate_axes() {
     let center = pos2(50.0, 40.0);
     // A circle of radius 30 turned by 30 degrees and squeezed to a skew: the axes are conjugate, not orthogonal.
     let axes = [vec2(30.0, 0.0), vec2(15.0, 20.0)];
-    let points = craft_ui::primitives::ellipse(center, axes);
+    let points = halopdf_ui::primitives::ellipse(center, axes);
     assert!(points.len() >= 16);
     // Solve p - center = a * axes[0] + b * axes[1]; the points are where a^2 + b^2 = 1.
     let det = axes[0].x * axes[1].y - axes[0].y * axes[1].x;
@@ -45,7 +45,7 @@ fn a_concave_polygon_fills_its_area_once_in_either_winding() {
 
     for shape in [ell, sector] {
         for ring in [shape.clone(), shape.iter().rev().copied().collect()] {
-            let mesh = craft_ui::primitives::fill_polygon(&ring, Color32::WHITE, 0.0);
+            let mesh = halopdf_ui::primitives::fill_polygon(&ring, Color32::WHITE, 0.0);
             let triangles: Vec<[Pos2; 3]> = mesh.indices.chunks(3).map(|t| [0, 1, 2].map(|k| mesh.vertices[t[k] as usize].pos)).collect();
             let turns: Vec<f32> = triangles.iter().map(|&[a, b, c]| cross(a, b, c)).collect();
             assert!(turns.iter().all(|t| *t > 0.0) || turns.iter().all(|t| *t < 0.0), "every triangle turns the same way");
@@ -62,14 +62,14 @@ fn a_concave_polygon_fills_its_area_once_in_either_winding() {
 
 #[trial]
 fn a_rounded_ramp_keeps_inside_its_corners_and_a_square_one_fills_its_rect() {
-    use craft_behavior::Axis;
-    use craft_ui::style::DataColor;
     use egui::{Color32, CornerRadius, Rect, Shape};
+    use halopdf_behavior::Axis;
+    use halopdf_ui::style::DataColor;
 
     let rect = Rect::from_min_size(pos2(10.0, 20.0), vec2(60.0, 20.0));
     let stops = [(0.0, DataColor::new(Color32::RED)), (0.5, DataColor::new(Color32::GREEN)), (1.0, DataColor::new(Color32::BLUE))];
     let points = |radius: CornerRadius, axis: Axis| -> Vec<egui::Pos2> {
-        craft_ui::primitives::ramp(rect, radius, &stops, axis)
+        halopdf_ui::primitives::ramp(rect, radius, &stops, axis)
             .into_iter()
             .flat_map(|shape| match shape {
                 Shape::Mesh(mesh) => mesh.vertices.iter().map(|v| v.pos).collect::<Vec<_>>(),
@@ -99,9 +99,9 @@ fn a_rounded_ramp_keeps_inside_its_corners_and_a_square_one_fills_its_rect() {
 
 #[trial]
 fn an_edge_rule_lies_on_the_pixels_just_inside_its_side_at_any_scale() {
-    use craft_ui::primitives::{RectSide, Rule};
-    use craft_ui::style::{RuleLook, RuleWidth};
     use egui::{Color32, Rect, Shape};
+    use halopdf_ui::primitives::{RectSide, Rule};
+    use halopdf_ui::style::{RuleLook, RuleWidth};
 
     for ppp in [1.0, 1.5, 2.0] {
         // Edges on physical pixel boundaries, as laid-out rows and cells have them.
@@ -133,12 +133,12 @@ fn an_edge_rule_lies_on_the_pixels_just_inside_its_side_at_any_scale() {
 /// A swath is painted in the theme's text-selection fill, line and dots alike.
 #[trial]
 fn a_swath_takes_the_text_selection_fill() {
-    use craft_theme::{Contrast, Mode};
     use egui::Shape;
+    use halopdf_theme::{Contrast, Mode};
 
-    let tokens = craft_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
-    let want = craft_ui::style::rgba_color(tokens.color.state.text_selection);
-    let shapes = craft_ui::primitives::swath(&tokens, &[pos2(10.0, 10.0), pos2(50.0, 20.0)], 8.0);
+    let tokens = halopdf_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
+    let want = halopdf_ui::style::rgba_color(tokens.color.state.text_selection);
+    let shapes = halopdf_ui::primitives::swath(&tokens, &[pos2(10.0, 10.0), pos2(50.0, 20.0)], 8.0);
     assert_eq!(shapes.len(), 3, "a line and a dot at each of its two points: {shapes:?}");
     for shape in &shapes {
         match shape {
@@ -151,9 +151,9 @@ fn a_swath_takes_the_text_selection_fill() {
 
 #[trial]
 fn a_dotted_rule_is_whole_pixel_dots_at_one_pitch_between_its_ends() {
-    use craft_ui::primitives::Rule;
-    use craft_ui::style::{RuleLook, RuleWidth};
     use egui::{Color32, Rect, Shape};
+    use halopdf_ui::primitives::Rule;
+    use halopdf_ui::style::{RuleLook, RuleWidth};
 
     let whole = |v: f32| (v - v.round()).abs() < EPS;
     for ppp in [1.0, 1.5, 2.0] {
@@ -190,9 +190,9 @@ fn a_dotted_rule_is_whole_pixel_dots_at_one_pitch_between_its_ends() {
 
 #[trial]
 fn ticks_stand_across_a_level_rule_and_lie_across_an_upright_one() {
-    use craft_ui::primitives::Rule;
-    use craft_ui::style::{RuleLook, RuleWidth};
     use egui::{Color32, Rect, Shape};
+    use halopdf_ui::primitives::Rule;
+    use halopdf_ui::style::{RuleLook, RuleWidth};
 
     let whole = |v: f32| (v - v.round()).abs() < EPS;
     for ppp in [1.0, 1.25, 1.5, 2.0] {
@@ -219,9 +219,9 @@ fn ticks_stand_across_a_level_rule_and_lie_across_an_upright_one() {
 
 #[trial]
 fn a_dotted_rule_is_the_ticks_as_long_as_the_line_is_wide() {
-    use craft_ui::primitives::Rule;
-    use craft_ui::style::{RuleLook, RuleWidth};
     use egui::Color32;
+    use halopdf_ui::primitives::Rule;
+    use halopdf_ui::style::{RuleLook, RuleWidth};
 
     for ppp in [1.0, 1.5, 2.0] {
         let look = RuleLook { color: Color32::WHITE, width: RuleWidth::Points(1.0) };
@@ -233,16 +233,16 @@ fn a_dotted_rule_is_the_ticks_as_long_as_the_line_is_wide() {
 
 #[trial]
 fn ant_edges_are_whole_device_pixels_at_a_fractional_scale() {
-    use craft_theme::{Contrast, Mode};
     use egui::{Rect, Shape};
+    use halopdf_theme::{Contrast, Mode};
     use std::collections::BTreeSet;
 
-    let tokens = craft_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
+    let tokens = halopdf_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
     let ppp = 1.5;
     // Corners off the device pixel grid, as a zoomed selection puts them.
     let corners = [pos2(10.3, 10.7), pos2(60.2, 10.7), pos2(60.2, 40.1), pos2(10.3, 40.1)];
     let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
-    let shapes = craft_ui::primitives::marching_ants(&tokens, &corners, true, 0.0, clip, ppp);
+    let shapes = halopdf_ui::primitives::marching_ants(&tokens, &corners, true, 0.0, clip, ppp);
     let [Shape::Mesh(mesh)] = shapes.as_slice() else { panic!("an axis-aligned outline is one mesh, got {shapes:?}") };
     // Every quad in device pixels: (x0, y0, x1, y1) and its colour; the first quad of each edge is its light band.
     let quads: Vec<([f32; 4], egui::Color32)> = mesh
@@ -290,14 +290,14 @@ fn ant_edges_are_whole_device_pixels_at_a_fractional_scale() {
 /// `surface.chrome` track.
 #[trial]
 fn a_docked_scroll_bar_keeps_its_width_at_rest_and_under_the_pointer() {
-    use craft_behavior::{Axis, ScrollSpan};
-    use craft_theme::{Contrast, ControlSize, Mode, Variant};
-    use craft_ui::primitives::ScrollBar;
-    use craft_ui::style::{Flags, ScrollBarKind, State, StateMix, StateSet};
     use egui::{Rect, Shape};
+    use halopdf_behavior::{Axis, ScrollSpan};
+    use halopdf_theme::{Contrast, ControlSize, Mode, Variant};
+    use halopdf_ui::primitives::ScrollBar;
+    use halopdf_ui::style::{Flags, ScrollBarKind, State, StateMix, StateSet};
 
-    let tokens = craft_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
-    let look = craft_ui::testing::style::with_cx(&egui::Context::default(), &tokens, Variant::SECONDARY, ControlSize::Md, |cx| {
+    let tokens = halopdf_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
+    let look = halopdf_ui::testing::style::with_cx(&egui::Context::default(), &tokens, Variant::SECONDARY, ControlSize::Md, |cx| {
         cx.scroll_bar_of(ScrollBarKind::Docked)
     });
     let span = ScrollSpan::new(0.0..400.0, 100.0..300.0);
@@ -334,14 +334,14 @@ fn a_docked_scroll_bar_keeps_its_width_at_rest_and_under_the_pointer() {
 /// the pointer, at the same place along the bar.
 #[trial]
 fn a_resting_scroll_bar_is_a_thin_line_at_its_outer_edge_that_widens_under_the_pointer() {
-    use craft_behavior::{Axis, ScrollSpan};
-    use craft_theme::{Contrast, ControlSize, Mode, Variant};
-    use craft_ui::primitives::ScrollBar;
-    use craft_ui::style::{Flags, State, StateMix, StateSet};
     use egui::{Rect, Shape};
+    use halopdf_behavior::{Axis, ScrollSpan};
+    use halopdf_theme::{Contrast, ControlSize, Mode, Variant};
+    use halopdf_ui::primitives::ScrollBar;
+    use halopdf_ui::style::{Flags, State, StateMix, StateSet};
 
-    let tokens = craft_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
-    let look = craft_ui::testing::style::with_cx(&egui::Context::default(), &tokens, Variant::SECONDARY, ControlSize::Md, |cx| cx.scroll_bar());
+    let tokens = halopdf_ui::testing::style::tokens(Mode::Dark, Contrast::Standard);
+    let look = halopdf_ui::testing::style::with_cx(&egui::Context::default(), &tokens, Variant::SECONDARY, ControlSize::Md, |cx| cx.scroll_bar());
     let span = ScrollSpan::new(0.0..400.0, 100.0..300.0);
     for (axis, rtl) in [(Axis::Y, false), (Axis::Y, true), (Axis::X, false)] {
         let track = match axis {

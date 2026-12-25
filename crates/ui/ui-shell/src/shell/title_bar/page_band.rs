@@ -14,8 +14,8 @@ use crate::runtime::env::{Env, PageBandRoom, ShellEntry};
 use crate::runtime::windows::{WindowAction, WindowHost};
 use crate::shell::{Caption, ShellWords};
 use crate::style::{ComponentStyle, StyleCx, UiTokens};
-use craft_behavior::{Metrics, Sense};
 use egui::{Rect, Response, Ui, vec2};
+use halopdf_behavior::{Metrics, Sense};
 
 /// The room of the page band of a shell whose window fills `window` in this pass: the title-bar-high strip at its top,
 /// with the room the window's ends take at either end (the traffic lights' inset or the caption buttons; none for a

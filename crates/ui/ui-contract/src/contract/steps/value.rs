@@ -6,8 +6,8 @@ use crate::contract::{BindMut, Component, ValueOf};
 use crate::runtime::commands::{CommandKind, ResolvedCommand};
 use crate::runtime::memory::MemoryStage;
 use crate::runtime::motion::StateTweens;
-use craft_behavior::{CancelReason, EditEvent, Gesture, Mixed, Value};
 use egui::{Context, Id};
+use halopdf_behavior::{CancelReason, EditEvent, Gesture, Mixed, Value};
 use std::sync::Arc;
 
 /// What a component showed last pass, in one shown slot under its id: the shown copy of its value, the

@@ -1,13 +1,13 @@
 //! `ColorPopover`: a colour well that opens a Compact colour picker in a popover.
 
-use craft_behavior::EditEvents;
-use craft_theme::Srgba;
-use craft_ui::choice::Swatch;
-use craft_ui::contract::{Bind, Outcome, Pattern, Remember as _, Show as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::popover::Popover;
-use craft_ui::runtime::env::Label;
 use egui::{Response, Ui};
+use halopdf_behavior::EditEvents;
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::Swatch;
+use halopdf_ui::contract::{Bind, Outcome, Pattern, Remember as _, Show as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::popover::Popover;
+use halopdf_ui::runtime::env::Label;
 
 use super::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PickedColor, ScreenPickGesture};
 
@@ -67,7 +67,7 @@ impl Outcome for ColorPopoverOutput {
     }
 
     #[cfg(feature = "screen-testing")]
-    fn story_facts(&self) -> craft_ui::testing::StoryOutput {
+    fn story_facts(&self) -> halopdf_ui::testing::StoryOutput {
         self.response.story_facts()
     }
 }

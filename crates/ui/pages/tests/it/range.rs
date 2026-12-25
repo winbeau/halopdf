@@ -1,11 +1,11 @@
 //! The page range field's menu of the app's page choices, and the page-range row of a parameter dialog.
 
-use craft_pages::ui::{PageRangeChoices, PageRangeField, PageRangeOptions};
-use craft_pages::{PageRange, PageScope, Subset};
-use craft_ui::contract::{Bind, Entry};
-use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamRows, set_param_field};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Key, Modifiers};
+use halopdf_pages::ui::{PageRangeChoices, PageRangeField, PageRangeOptions};
+use halopdf_pages::{PageRange, PageScope, Subset};
+use halopdf_ui::contract::{Bind, Entry};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamRows, set_param_field};
+use halopdf_ui::testing::{Fixture, trial};
 use serde_json::json;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -102,7 +102,7 @@ fn editing_to_preserves_from() {
 /// page fields ending in "of N", and no Subset where the dialog keeps it in a row of its own.
 #[trial]
 fn the_page_range_options_of_a_document_dialog_stack_under_their_heading_and_count_the_pages() {
-    use craft_ui::patterns::form_dialogs::{ParamDialog, ParamLayout};
+    use halopdf_ui::patterns::form_dialogs::{ParamDialog, ParamLayout};
     let mut fixture = Fixture::new(|ui| {
         let mut fields = DialogFields::new();
         ParamDialog::new("range", "Rotate", vec![PageRangeOptions::param("pages", "Pages", 12, 2, PageRangeChoices::SelectedFromTo)])
@@ -123,7 +123,7 @@ fn the_page_range_options_of_a_document_dialog_stack_under_their_heading_and_cou
 /// range group, not over it, and the group's options start where the Direction: list does, as the Subset list under them.
 #[trial]
 fn a_group_caption_stands_beside_its_group_and_the_controls_line_up() {
-    use craft_ui::patterns::form_dialogs::{ParamDialog, ParamKind, ParamLayout};
+    use halopdf_ui::patterns::form_dialogs::{ParamDialog, ParamKind, ParamLayout};
     let mut fixture = Fixture::new(move |ui| {
         let mut fields = DialogFields::new();
         let direction =

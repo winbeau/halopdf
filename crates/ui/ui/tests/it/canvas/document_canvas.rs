@@ -1,13 +1,13 @@
 //! A document canvas owns its view in a pass: this pass's rect inside the rulers, the first fit, the wheel, a
 //! middle-button pan, the Overscroll clamp and the zoom ease. The app only copies the view it reports.
 
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Size};
-use craft_ui::canvas::{Canvas, HandTool, NavigationOptions, Rulers, ToolHost, canvas_space, tool_pass};
-use craft_ui::contract::{Bind, ShowContainer as _};
-use craft_ui::patterns::canvas::NavigatorPanel;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Pos2, Rect, Vec2};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_ui::canvas::{Canvas, HandTool, NavigationOptions, Rulers, ToolHost, canvas_space, tool_pass};
+use halopdf_ui::contract::{Bind, ShowContainer as _};
+use halopdf_ui::patterns::canvas::NavigatorPanel;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

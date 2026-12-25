@@ -5,8 +5,8 @@ use crate::canvas::{Canvas, NavigationOptions, ViewTarget};
 use crate::contract::{Bind, ShowContainer as _};
 use crate::runtime::access::Role;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, pointer, story};
-use craft_behavior::MiddleButton;
 use egui::{Ui, Vec2};
+use halopdf_behavior::MiddleButton;
 
 /// The latched scroll story's zoom, in percent: the document is taller than the canvas, so the latch has room to
 /// scroll.

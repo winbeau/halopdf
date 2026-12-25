@@ -3,10 +3,10 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use craft_text::find::{FindMatches, FindOptions};
-use craft_text::ui::find::{FindBar, FindBarState};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Event, ImeEvent, Key, Modifiers};
+use halopdf_text::find::{FindMatches, FindOptions};
+use halopdf_text::ui::find::{FindBar, FindBarState};
+use halopdf_ui::testing::{Fixture, trial};
 
 struct Bar {
     fixture: Fixture,

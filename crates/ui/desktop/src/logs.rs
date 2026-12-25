@@ -18,7 +18,7 @@
 //!
 //! ```ignore
 //! const NAMES: LogNames = LogNames::new("photocraft");
-//! let logger = craft_platform::logs::install(NAMES);
+//! let logger = halopdf_desktop::logs::install(NAMES);
 //! // after argument parsing, once the settings directory is known:
 //! if let (Some(logger), Some(dir)) = (logger, config_dir()) {
 //!     match logger.attach_dir(&dir.join("logs")) {

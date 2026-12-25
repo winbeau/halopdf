@@ -1,6 +1,6 @@
 //! The state of the lock keys, read from the platform once per pass.
 //!
-//! The key events carry presses, not whether a lock is on. `craft_window::caps_lock` is the platform query; this
+//! The key events carry presses, not whether a lock is on. `halopdf_window::caps_lock` is the platform query; this
 //! service asks it once in a pass, so everything in the pass reads the same answer. Injected input can hold the lock
 //! on or off in place of the platform (`WindowHost::set_caps_lock`).
 
@@ -28,7 +28,7 @@ pub(crate) fn caps_on(ctx: &Context) -> bool {
     let pass = ctx.cumulative_pass_nr();
     with_session(ctx, global("craft-ui lock keys", ()), |reading: &mut Reading| {
         if reading.pass != Some(pass) {
-            *reading = Reading { pass: Some(pass), caps: craft_window::caps_lock() };
+            *reading = Reading { pass: Some(pass), caps: halopdf_window::caps_lock() };
         }
         reading.caps
     })

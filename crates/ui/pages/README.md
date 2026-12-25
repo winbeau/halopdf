@@ -1,4 +1,4 @@
-# craft-pages
+# halopdf-pages
 
 The geometry and the widgets around the pages of a document. The document, its layout and its rendering stay in the app.
 

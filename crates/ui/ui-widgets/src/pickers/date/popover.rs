@@ -14,9 +14,9 @@ use crate::popover::PopoverOutput;
 use crate::runtime::env::Label;
 use crate::runtime::overlay::CloseReason;
 use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::{EditEvent, Metrics, Mixed, Sense};
-use craft_i18n::{DateFormat, Weekday};
 use egui::{Response, Ui};
+use halopdf_behavior::{EditEvent, Metrics, Mixed, Sense};
+use halopdf_i18n::{DateFormat, Weekday};
 use std::sync::Arc;
 
 /// The style of a calendar popover: the surface comes from the container.

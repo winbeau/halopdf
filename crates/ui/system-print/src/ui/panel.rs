@@ -1,21 +1,21 @@
 //! `PrintPanel`: the destination, copies, collate, grayscale and two-sided choices of one print job.
 
 use super::{Destination, Duplex, Printer, Settings, shown_names};
-use craft_ui::buttons::Button;
-use craft_ui::choice::Checkbox;
-use craft_ui::contract::{Bind, Entry, FieldLayout, Held, NoValue, Outcome, Props as _, Show as _, ShowContainer as _, SideLabel, clicked};
-use craft_ui::display::{Shade, Text};
-use craft_ui::form::{Field, FieldGroup};
-use craft_ui::layout_components::Row;
-use craft_ui::pickers::Select;
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::text::NumberField;
 use egui::{Response, Ui};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::choice::Checkbox;
+use halopdf_ui::contract::{Bind, Entry, FieldLayout, Held, NoValue, Outcome, Props as _, Show as _, ShowContainer as _, SideLabel, clicked};
+use halopdf_ui::display::{Shade, Text};
+use halopdf_ui::form::{Field, FieldGroup};
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::pickers::Select;
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::text::NumberField;
 
 /// The most copies one job may ask for.
 pub(super) const MOST_COPIES: u32 = 999;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the print panel.
     pub struct PrintWords {
         title: "printPanel.title" = "Print settings";
@@ -122,7 +122,7 @@ impl Outcome for PrintPanelOutput {
 ///   Portrait/Landscape and the page line with `page` and `page_error`, which the caller keeps. Their presses go into
 ///   the output.
 #[must_use = "show the panel with `show`"]
-#[derive(craft_ui::contract::Pattern, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Pattern, halopdf_ui::contract::Props)]
 pub struct PrintPanel<'a> {
     settings: Bind<'a, Settings>,
     printers: &'a [Printer],

@@ -14,7 +14,7 @@ use crate::runtime::env::{Env, Label, UnitKind};
 use crate::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, DataColor, FocusLook, StyleCx};
 use crate::text::NumberField;
-use craft_behavior::{
+use halopdf_behavior::{
     AccessAction, AccessData, CanvasTransform, CursorIcon, CursorPriority, IconId, Metrics, NavMove, PartKey, PointerButton, PressPhase, Sense,
 };
 
@@ -54,7 +54,7 @@ const THUMBNAIL_HEIGHT_IN_WIDTHS: f32 = 4.0 / 3.0;
 /// The share of the well an arrow key pans the view by.
 const PAN_SHARE: f32 = 0.1;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the preview pane and its zoom row.
     pub struct PreviewWords {
         zoom_in: "preview.zoomIn" = "Zoom in";

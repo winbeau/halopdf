@@ -1,22 +1,22 @@
 //! Navigation rules (wheel, page keys, flick, autoscroll), the zoom motion and the momentary tool order.
 
-use craft_behavior::canvas::zoom;
-use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CancelReason, CanvasView, GESTURE_GAP, MotionMode, ZoomLadder};
-use craft_keymap::{Mods, Platform};
-use craft_ui::buttons::ToggleButton;
-use craft_ui::canvas::{
+use egui::{Key, Modifiers, Pos2, TouchPhase, Vec2};
+use halopdf_behavior::canvas::zoom;
+use halopdf_behavior::kurbo::{Point, Size};
+use halopdf_behavior::{CancelReason, CanvasView, GESTURE_GAP, MotionMode, ZoomLadder};
+use halopdf_keymap::{Mods, Platform};
+use halopdf_ui::buttons::ToggleButton;
+use halopdf_ui::canvas::{
     Autoscroll, Canvas, CanvasSpace, CanvasTool, MiddleAutoscrollFeel, MiddleButton, Momentary, MomentaryCommands, MomentaryTool, NavigationOptions,
     ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer, ViewCommands, ViewRequest, WheelNavigation, WheelScheme, tool_pass,
 };
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft_ui::primitives::Draw;
-use craft_ui::runtime::access::Role;
-use craft_ui::runtime::commands::{self, AppCatalog, Binding, CommandDef, CommandInput, CommandRef, CommandSet as _, FirePhase, FireSource, Scope};
-use craft_ui::runtime::frame;
-use craft_ui::testing::{Fixture, pointer, trial};
-use craft_ui::text::NumberField;
-use egui::{Key, Modifiers, Pos2, TouchPhase, Vec2};
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::runtime::access::Role;
+use halopdf_ui::runtime::commands::{self, AppCatalog, Binding, CommandDef, CommandInput, CommandRef, CommandSet as _, FirePhase, FireSource, Scope};
+use halopdf_ui::runtime::frame;
+use halopdf_ui::testing::{Fixture, pointer, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -187,7 +187,7 @@ fn cmd_or_ctrl_with_page_down_on_a_focused_canvas_control_scrolls_the_canvas_sid
 
 /// The space a canvas gives its body for a view of `device` device pixels per document unit turned `rotation`
 /// degrees, centred off the pixel grid, with the app's tool moving the view with the pointer or not.
-fn space_at(device: f64, rotation: f64, follows_pointer: bool) -> craft_ui::canvas::CanvasSpace {
+fn space_at(device: f64, rotation: f64, follows_pointer: bool) -> halopdf_ui::canvas::CanvasSpace {
     let space = Rc::new(Cell::new(None));
     let seen = Rc::clone(&space);
     let mut fixture = Fixture::new(move |ui| {
@@ -846,7 +846,7 @@ fn a_canvas_runs_the_view_commands_its_app_queues_before_the_fired_ones_and_repo
     fixture.frame(vec![]);
     let fitted = view.get();
     assert_eq!(on_screen.get().map(|shown| (shown.zoom, shown.center)), Some((fitted.zoom, fitted.center)), "a placed view jumps");
-    let extent = fitted.extent(craft_behavior::kurbo::Rect::from_origin_size(Point::ORIGIN, DOCUMENT));
+    let extent = fitted.extent(halopdf_behavior::kurbo::Rect::from_origin_size(Point::ORIGIN, DOCUMENT));
     assert!(extent.x < fitted.rect.width() && extent.y < fitted.rect.height(), "the fit leaves room on every side");
 
     // Two asked Zoom Ins and a fired Zoom Out: the queue runs first, in order, then the fired command.
@@ -1012,7 +1012,7 @@ fn fractional_shift_alt_scrolls_add_up_to_whole_rungs_per_canvas() {
     let shown = Rc::clone(&views);
     let mut fixture = Fixture::new(move |ui| {
         for (left, label, view) in [(0.0_f32, "Left", &shown[0]), (200.0, "Right", &shown[1])] {
-            craft_ui::testing::layout::in_region(ui, egui::Rect::from_min_size(Pos2::new(left, 0.0), Vec2::new(200.0, 300.0)), |ui| {
+            halopdf_ui::testing::layout::in_region(ui, egui::Rect::from_min_size(Pos2::new(left, 0.0), Vec2::new(200.0, 300.0)), |ui| {
                 let mut given = view.get();
                 given.rect = ui.available_rect_before_wrap();
                 let canvas = Canvas::new(label).document(Size::new(1000.0, 1000.0)).view(given).show(ui, |_, _| {});

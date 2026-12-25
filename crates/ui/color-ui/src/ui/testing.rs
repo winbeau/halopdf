@@ -1,2 +1,2 @@
 #[cfg(feature = "suite")]
-craft_ui::registry!();
+halopdf_ui::registry!();

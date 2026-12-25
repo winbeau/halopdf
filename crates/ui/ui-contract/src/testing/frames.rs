@@ -5,8 +5,8 @@ use crate::runtime::egui::access::AccessTree;
 use crate::runtime::egui::{areas, fixture, plugin};
 use crate::runtime::env::RootEnv;
 use crate::runtime::frame::{FrameInput, set_input};
-use craft_host::Host;
 use egui::{Context, Event, Ui, Vec2};
+use halopdf_host::Host;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,7 +29,7 @@ pub struct Frames {
     host: Option<Arc<Host>>,
     commands: CommandInput,
     /// The modifiers the app holds down for the user in every following frame.
-    latched: craft_keymap::Mods,
+    latched: halopdf_keymap::Mods,
     tree: Option<AccessTree>,
     ime: Option<fixture::ImeSeen>,
     copied: Vec<String>,
@@ -129,7 +129,7 @@ impl Frames {
             repaint_delay: Duration::MAX,
             host: None,
             commands: CommandInput::new(),
-            latched: craft_keymap::Mods::NONE,
+            latched: halopdf_keymap::Mods::NONE,
             tree: None,
             ime: None,
             copied: Vec::new(),
@@ -171,7 +171,7 @@ impl Frames {
     }
 
     /// The modifiers the app holds down for the user in every following frame.
-    pub fn latched(&mut self, mods: craft_keymap::Mods) {
+    pub fn latched(&mut self, mods: halopdf_keymap::Mods) {
         self.latched = mods;
     }
 

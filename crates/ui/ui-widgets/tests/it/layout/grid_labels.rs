@@ -1,12 +1,12 @@
 //! The glyph labels beside the fields of one grid column share a width.
 
-use craft_behavior::ColumnWidth;
-use craft_ui::contract::{Bind, GlyphLabel, LabelKind, Show as _, ShowContainer as _, SideLabel};
-use craft_ui::form::Field;
-use craft_ui::layout_components::Grid;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::NumberField;
 use egui::Rect;
+use halopdf_behavior::ColumnWidth;
+use halopdf_ui::contract::{Bind, GlyphLabel, LabelKind, Show as _, ShowContainer as _, SideLabel};
+use halopdf_ui::form::Field;
+use halopdf_ui::layout_components::Grid;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::NumberField;
 use std::cell::RefCell;
 use std::rc::Rc;
 

@@ -5,84 +5,84 @@
 //! feed completely: plain values, strings, containers of props, references to props, `Tracked<T>` (by its revision),
 //! callbacks as [`Stateless`] and the framework's value types. The types the plain-data derives reject (`Cell`,
 //! `RefCell`, `OnceCell`, `OnceLock`, `Mutex`, `RwLock`, atomics, raw pointers, `dyn` trait objects, closures; the list
-//! is on [`PlainData`](craft_tracked::PlainData)) have no implementation, so props holding one do not compile, and the
+//! is on [`PlainData`](halopdf_tracked::PlainData)) have no implementation, so props holding one do not compile, and the
 //! error points at the field:
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     count: std::cell::Cell<u32>,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props<'a> {
 //!     count: &'a std::cell::RefCell<u32>,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     name: std::cell::OnceCell<String>,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     name: std::sync::OnceLock<String>,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     count: std::sync::Mutex<u32>,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     count: std::sync::RwLock<u32>,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     count: std::sync::atomic::AtomicU32,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     at: *const u8,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props<'a> {
 //!     label: &'a dyn Fn() -> String,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     label: Box<dyn Fn() -> String>,
 //! }
@@ -91,27 +91,27 @@
 //! A closure, a field of a generic type and a field inside an enum variant are checked the same way:
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props<F> {
 //!     label: F,
 //! }
 //! let n = 3;
-//! craft_ui::contract::MemoKey::of(&Props { label: move || n });
+//! halopdf_ui::contract::MemoKey::of(&Props { label: move || n });
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props<T> {
 //!     value: T,
 //! }
-//! craft_ui::contract::MemoKey::of(&Props { value: std::cell::Cell::new(3) });
+//! halopdf_ui::contract::MemoKey::of(&Props { value: std::cell::Cell::new(3) });
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! enum Props {
 //!     Empty,
 //!     Count(std::cell::Cell<u32>),
@@ -125,8 +125,8 @@
 //! at or hold. A type without `Hash`, a raw pointer and a `NonNull` still fail:
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     #[memo_props(hash = "an address")]
 //!     at: *const u8,
@@ -134,8 +134,8 @@
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     #[memo_props(hash = "an address")]
 //!     at: std::ptr::NonNull<u8>,
@@ -143,8 +143,8 @@
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props {
 //!     #[memo_props(hash = "a plain number")]
 //!     count: std::cell::Cell<u32>,
@@ -155,8 +155,8 @@
 //! `#[memo_props(stateless)]`, which bounds it by what `Stateless` needs instead of `MemoProps`:
 //!
 //! ```
-//! # extern crate craft_ui_contract as craft_ui;
-//! use craft_ui::contract::{MemoKey, MemoProps, Stateless};
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! use halopdf_ui::contract::{MemoKey, MemoProps, Stateless};
 //! #[derive(MemoProps)]
 //! struct Props<#[memo_props(stateless)] E> {
 //!     title: String,
@@ -174,16 +174,16 @@
 //! holding a fn item is not props:
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props<#[memo_props(stateless)] E> {
 //!     english: E,
 //! }
 //! ```
 //!
 //! ```compile_fail,E0277
-//! # extern crate craft_ui_contract as craft_ui;
-//! use craft_ui::contract::{MemoKey, MemoProps, Stateless};
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! use halopdf_ui::contract::{MemoKey, MemoProps, Stateless};
 //! #[derive(MemoProps)]
 //! struct Props<E: 'static> {
 //!     english: Stateless<E>,
@@ -197,8 +197,8 @@
 //! The mark is for type parameters only:
 //!
 //! ```compile_fail
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Props<#[memo_props(stateless)] 'a> {
 //!     title: &'a str,
 //! }
@@ -209,8 +209,8 @@
 //! caller's revision covers:
 //!
 //! ```
-//! # extern crate craft_ui_contract as craft_ui;
-//! use craft_ui::contract::{MemoKey, MemoProps};
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! use halopdf_ui::contract::{MemoKey, MemoProps};
 //! use std::sync::Arc;
 //! #[derive(MemoProps)]
 //! struct Rules {
@@ -224,8 +224,8 @@
 //! ```
 //!
 //! ```compile_fail
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Rules {
 //!     #[memo_props(covered_by = "generation", reason = "no such field")]
 //!     allows: std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>,
@@ -234,8 +234,8 @@
 //! ```
 //!
 //! ```compile_fail
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Rules {
 //!     #[memo_props(covered_by = "revision")]
 //!     allows: std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>,
@@ -247,8 +247,8 @@
 //! type is an error:
 //!
 //! ```
-//! # extern crate craft_ui_contract as craft_ui;
-//! use craft_ui::contract::{MemoKey, MemoProps};
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! use halopdf_ui::contract::{MemoKey, MemoProps};
 //! struct Registration(&'static str);
 //! // Equal registrations at two places: two items.
 //! static FIRST: Registration = Registration("Button");
@@ -263,8 +263,8 @@
 //! ```
 //!
 //! ```compile_fail
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! struct Card<'a> {
 //!     #[memo_props(address = "a borrowed value")]
 //!     story: &'a u32,
@@ -276,8 +276,8 @@
 //! whose key holds it runs in every pass; outside a view's key it feeds nothing:
 //!
 //! ```
-//! # extern crate craft_ui_contract as craft_ui;
-//! use craft_ui::contract::{MemoKey, MemoProps};
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! use halopdf_ui::contract::{MemoKey, MemoProps};
 //! use std::sync::{Arc, Mutex};
 //! #[derive(MemoProps)]
 //! #[memo_props(every_pass = "its members write the shared state during the pass")]
@@ -287,15 +287,15 @@
 //! ```
 //!
 //! ```compile_fail
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! #[memo_props(every_pass = "")]
 //! struct Handle(std::sync::Arc<std::sync::Mutex<Vec<u32>>>);
 //! ```
 //!
 //! ```compile_fail
-//! # extern crate craft_ui_contract as craft_ui;
-//! #[derive(craft_ui::contract::MemoProps)]
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! #[derive(halopdf_ui::contract::MemoProps)]
 //! #[memo_props(every_pass = "rebuilt each pass")]
 //! struct Handle(#[memo_props(hash = "a number")] u32);
 //! ```
@@ -303,8 +303,8 @@
 //! Plain props derive, recursive types included:
 //!
 //! ```
-//! # extern crate craft_ui_contract as craft_ui;
-//! use craft_ui::contract::{MemoKey, MemoProps};
+//! # extern crate halopdf_ui_contract as halopdf_ui;
+//! use halopdf_ui::contract::{MemoKey, MemoProps};
 //! #[derive(MemoProps)]
 //! enum Node {
 //!     Leaf(String),
@@ -336,10 +336,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use craft_tracked::{PlainData, Revision, Tracked};
+use halopdf_tracked::{PlainData, Revision, Tracked};
 use siphasher::sip128::{Hasher128, SipHasher13};
 
-pub use craft_ui_macros::MemoProps;
+pub use halopdf_ui_macros::MemoProps;
 
 /// Every input a memoized view reads, fed into a [`MemoKey`]. Two equal keys mean equal inputs.
 ///
@@ -757,14 +757,14 @@ impl<T: PlainData> MemoProps for &mut Tracked<T> {
 /// called (not at `cargo check`: the assertion is evaluated when the call is compiled):
 ///
 /// ```compile_fail,E0080
-/// # extern crate craft_ui_contract as craft_ui;
+/// # extern crate halopdf_ui_contract as halopdf_ui;
 /// let n = 3;
-/// let _ = craft_ui::contract::Stateless::new(move || n);
+/// let _ = halopdf_ui::contract::Stateless::new(move || n);
 /// ```
 ///
 /// ```
-/// # extern crate craft_ui_contract as craft_ui;
-/// use craft_ui::contract::{MemoKey, Stateless};
+/// # extern crate halopdf_ui_contract as halopdf_ui;
+/// use halopdf_ui::contract::{MemoKey, Stateless};
 /// let three = Stateless::new(|| 3);
 /// assert_eq!(three.get()(), 3);
 /// assert_ne!(MemoKey::of(&three), MemoKey::of(&Stateless::new(|| 3)));
@@ -819,55 +819,55 @@ impl MemoProps for crate::runtime::env::Label {
 }
 
 /// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_i18n::Word {
+impl MemoProps for halopdf_i18n::Word {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
-impl<T: MemoProps> MemoProps for craft_behavior::Mixed<T> {
+impl<T: MemoProps> MemoProps for halopdf_behavior::Mixed<T> {
     fn key(&self, key: &mut MemoKey) {
         match self {
-            craft_behavior::Mixed::Same(value) => {
+            halopdf_behavior::Mixed::Same(value) => {
                 key.write_u32(0);
                 value.key(key);
             }
-            craft_behavior::Mixed::Mixed => key.write_u32(1),
+            halopdf_behavior::Mixed::Mixed => key.write_u32(1),
         }
     }
 }
 
 /// The translator (`Words::generation`): words with the same generation read every word the same.
-impl MemoProps for craft_i18n::Words {
+impl MemoProps for halopdf_i18n::Words {
     fn key(&self, key: &mut MemoKey) {
         self.generation().key(key);
     }
 }
 
 /// The format (`Format::generation`): a format writes every number the same for its whole life.
-impl MemoProps for craft_i18n::Format {
+impl MemoProps for halopdf_i18n::Format {
     fn key(&self, key: &mut MemoKey) {
         self.generation().key(key);
     }
 }
 
 /// The format (`DateFormat::generation`): a format and its clones write every date the same.
-impl MemoProps for craft_i18n::DateFormat {
+impl MemoProps for halopdf_i18n::DateFormat {
     fn key(&self, key: &mut MemoKey) {
         self.generation().key(key);
     }
 }
 
 /// The host (`Host::generation`): a host and its clones hold the same services and language.
-impl MemoProps for craft_host::Host {
+impl MemoProps for halopdf_host::Host {
     fn key(&self, key: &mut MemoKey) {
         self.generation().key(key);
     }
 }
 
-impl MemoProps for craft_keymap::CommandRef {
+impl MemoProps for halopdf_keymap::CommandRef {
     fn key(&self, key: &mut MemoKey) {
-        let craft_keymap::CommandRef { id, params } = self;
+        let halopdf_keymap::CommandRef { id, params } = self;
         id.key(key);
         params.key(key);
     }
@@ -917,71 +917,71 @@ impl MemoProps for serde_json::Value {
     }
 }
 
-impl MemoProps for craft_keymap::Mods {
+impl MemoProps for halopdf_keymap::Mods {
     fn key(&self, key: &mut MemoKey) {
-        let craft_keymap::Mods { cmd, ctrl, alt, shift } = *self;
+        let halopdf_keymap::Mods { cmd, ctrl, alt, shift } = *self;
         (cmd, ctrl, alt, shift).key(key);
     }
 }
 
 /// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_keymap::Key {
+impl MemoProps for halopdf_keymap::Key {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
-impl MemoProps for craft_keymap::Chord {
+impl MemoProps for halopdf_keymap::Chord {
     fn key(&self, key: &mut MemoKey) {
-        let craft_keymap::Chord { mods, key: pressed } = *self;
+        let halopdf_keymap::Chord { mods, key: pressed } = *self;
         mods.key(key);
         pressed.key(key);
     }
 }
 
-impl MemoProps for craft_theme::Srgba {
+impl MemoProps for halopdf_theme::Srgba {
     fn key(&self, key: &mut MemoKey) {
-        let craft_theme::Srgba { r, g, b, a } = *self;
+        let halopdf_theme::Srgba { r, g, b, a } = *self;
         (r, g, b, a).key(key);
     }
 }
 
-impl MemoProps for craft_theme::Rgba {
+impl MemoProps for halopdf_theme::Rgba {
     fn key(&self, key: &mut MemoKey) {
-        let craft_theme::Rgba(channels) = *self;
+        let halopdf_theme::Rgba(channels) = *self;
         channels.key(key);
     }
 }
 
 /// Derived `Hash` over a unit enum.
-impl MemoProps for craft_theme::TypeRole {
+impl MemoProps for halopdf_theme::TypeRole {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
 /// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_theme::variant::Tone {
+impl MemoProps for halopdf_theme::variant::Tone {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
 /// Derived `Hash` over a unit enum.
-impl MemoProps for craft_theme::LabelColor {
+impl MemoProps for halopdf_theme::LabelColor {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
 /// Derived `Hash`.
-impl MemoProps for craft_theme::ComponentSet {
+impl MemoProps for halopdf_theme::ComponentSet {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
-impl MemoProps for craft_behavior::IconId {
+impl MemoProps for halopdf_behavior::IconId {
     fn key(&self, key: &mut MemoKey) {
         // The name is the whole id.
         self.name().key(key);
@@ -991,7 +991,7 @@ impl MemoProps for craft_behavior::IconId {
 /// Derived `Hash` (`#[non_exhaustive]`).
 /// Every field (`#[non_exhaustive]`, so a field added later is listed here by hand): the screen rect, the document
 /// point at its centre, the zoom, the turn, the mirror and the pixel aspect.
-impl MemoProps for craft_behavior::canvas::CanvasView {
+impl MemoProps for halopdf_behavior::canvas::CanvasView {
     fn key(&self, key: &mut MemoKey) {
         self.rect.key(key);
         for value in [self.center.x, self.center.y, self.zoom, self.rotation, self.aspect] {
@@ -1002,7 +1002,7 @@ impl MemoProps for craft_behavior::canvas::CanvasView {
 }
 
 /// The width and the height.
-impl MemoProps for craft_behavior::kurbo::Size {
+impl MemoProps for halopdf_behavior::kurbo::Size {
     fn key(&self, key: &mut MemoKey) {
         self.width.key(key);
         self.height.key(key);
@@ -1010,41 +1010,41 @@ impl MemoProps for craft_behavior::kurbo::Size {
 }
 
 /// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_behavior::Axis {
+impl MemoProps for halopdf_behavior::Axis {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
 /// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_behavior::overlay::Side {
+impl MemoProps for halopdf_behavior::overlay::Side {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
 /// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_behavior::PixelSize {
+impl MemoProps for halopdf_behavior::PixelSize {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
-impl MemoProps for craft_behavior::fit::FitKeep {
-    fn key(&self, key: &mut MemoKey) {
-        key.feed_hash(self);
-    }
-}
-
-/// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_host::target::Os {
+impl MemoProps for halopdf_behavior::fit::FitKeep {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }
 }
 
 /// Derived `Hash` (`#[non_exhaustive]`).
-impl MemoProps for craft_host::target::WindowKind {
+impl MemoProps for halopdf_host::target::Os {
+    fn key(&self, key: &mut MemoKey) {
+        key.feed_hash(self);
+    }
+}
+
+/// Derived `Hash` (`#[non_exhaustive]`).
+impl MemoProps for halopdf_host::target::WindowKind {
     fn key(&self, key: &mut MemoKey) {
         key.feed_hash(self);
     }

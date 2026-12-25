@@ -1,8 +1,8 @@
 //! A library theme the root names resolves from its own definition.
 
-use craft_theme::{Appearance, ColorToken, Contrast, Mode, ModeChoice, Size, TextSize, ThemeId, builtins, resolve};
-use craft_ui::runtime::env::{Env, RootEnv};
-use craft_ui::testing::{Frames, trial};
+use halopdf_theme::{Appearance, ColorToken, Contrast, Mode, ModeChoice, Size, TextSize, ThemeId, builtins, resolve};
+use halopdf_ui::runtime::env::{Env, RootEnv};
+use halopdf_ui::testing::{Frames, trial};
 use std::sync::Arc;
 
 #[trial]

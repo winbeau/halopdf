@@ -9,10 +9,10 @@ use super::SettingsStore;
 use crate::Settings;
 use crate::document::{SCHEMA_VERSION_KEY, expand_inline_tables};
 
-/// A store behind the lock the app and its [`craft_host::Host`] share: the app keeps one and passes
+/// A store behind the lock the app and its [`halopdf_host::Host`] share: the app keeps one and passes
 /// `Arc::new(settings.clone())` to the Host, so both use the same lock.
 ///
-/// A local type, because the orphan rule forbids implementing a `craft-host` trait for
+/// A local type, because the orphan rule forbids implementing a `halopdf-host` trait for
 /// `Arc<Mutex<SettingsStore<T>>>`.
 pub struct SharedSettings<T: Settings>(Arc<Mutex<SettingsStore<T>>>);
 
@@ -36,7 +36,7 @@ impl<T: Settings> SharedSettings<T> {
 
 /// Sections are top-level tables of the document, so `T` keeps ignoring them on load and
 /// [`merge_into`](crate::document::merge_into) keeps them on save; a write is saved with the next save.
-impl<T: Settings + Send + 'static> craft_host::SectionStore for SharedSettings<T> {
+impl<T: Settings + Send + 'static> halopdf_host::SectionStore for SharedSettings<T> {
     fn read(&self, key: &str) -> Option<toml::Table> {
         let store = self.lock();
         let table = store.doc.get(key)?.as_table()?.clone();

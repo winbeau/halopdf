@@ -8,11 +8,11 @@ use super::words::TextureWords;
 use crate::primitives::{ContentPainterCx, HAlign, IconSpec, Surface, TextRun, Wrap};
 use crate::runtime::egui::{memory, pass, repaint, textures};
 use crate::style::{Corners, DataColor, SurfaceKind, TypeRole, surface_style};
-use craft_behavior::{IconId, PixelSize};
-use craft_host::Jobs;
-use craft_host::queue::{Cancel, QueueOptions};
 use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Context, Rect, Vec2, pos2, vec2};
+use halopdf_behavior::{IconId, PixelSize};
+use halopdf_host::Jobs;
+use halopdf_host::queue::{Cancel, QueueOptions};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

@@ -1,9 +1,9 @@
 //! Frosted backdrops: composition over paper, the blur, the limits and the upload to the texture store.
 
-use craft_ui::primitives::backdrop::{BackdropLayer, MAX_SIDE, MAX_TEXELS, Thumbnail, compose, upload};
-use craft_ui::primitives::{TextureStore, TextureStoreOptions};
-use craft_ui::testing::trial;
 use egui::{Color32, ColorImage, Context, Rect, TextureOptions};
+use halopdf_ui::primitives::backdrop::{BackdropLayer, MAX_SIDE, MAX_TEXELS, Thumbnail, compose, upload};
+use halopdf_ui::primitives::{TextureStore, TextureStoreOptions};
+use halopdf_ui::testing::trial;
 
 fn area() -> Rect {
     Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(40.0, 20.0))

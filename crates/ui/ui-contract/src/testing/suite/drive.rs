@@ -8,8 +8,8 @@ use crate::runtime::egui::access::{Declared, NodeKey};
 use crate::runtime::egui::fixture::AccessActionKind;
 use crate::testing::fixture::{Fixture, Target};
 use crate::testing::story::{Drive, EditKind, Grip, Required, Story};
-use craft_behavior::{Input, MotionMode, Sense};
 use egui::{Id, Key, Modifiers, Pos2, Vec2};
+use halopdf_behavior::{Input, MotionMode, Sense};
 
 pub(super) const CASES: &[Case] = &[
     Case::new("values", ANY, a_drive_ends_each_gesture_once),

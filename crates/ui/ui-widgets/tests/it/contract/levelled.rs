@@ -4,13 +4,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::display::{Elide, Text};
-use craft_ui::layout::levelled_unit;
-use craft_ui::layout_components::Row;
-use craft_ui::testing::{Fixture, is_measuring, trial};
 use egui::{Id, Shape};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Show as _, ShowContainer as _};
+use halopdf_ui::display::{Elide, Text};
+use halopdf_ui::layout::levelled_unit;
+use halopdf_ui::layout_components::Row;
+use halopdf_ui::testing::{Fixture, is_measuring, trial};
 
 /// The continuous unit's text: an elided line that cuts from its end.
 const LINE: &str = "Quarterly report of the northern region, second draft";

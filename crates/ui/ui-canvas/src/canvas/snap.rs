@@ -1,10 +1,10 @@
 //! `Snap`: a canvas's snapping of a coordinate the pointer sets.
 
 use crate::runtime::env::{AppValues, EnvValue, EnvView};
-use craft_behavior::geometry::{SNAP_PX, SnapLine, SnapOptions, SnapSuspend, SnapTargets};
-use craft_behavior::kurbo::{Point, Vec2};
-use craft_behavior::{Axis, CanvasView};
-use craft_keymap::{Mods, Platform};
+use halopdf_behavior::geometry::{SNAP_PX, SnapLine, SnapOptions, SnapSuspend, SnapTargets};
+use halopdf_behavior::kurbo::{Point, Vec2};
+use halopdf_behavior::{Axis, CanvasView};
+use halopdf_keymap::{Mods, Platform};
 use std::sync::Arc;
 
 /// A canvas's snapping of a coordinate the pointer sets (View > Snap To), as data over the document's [`SnapTargets`]:
@@ -30,7 +30,7 @@ pub struct GestureSnap {
     /// Whether the gesture reads the suspend key itself, so that key does not suspend snapping.
     pub reads_suspend_key: bool,
     /// The kinds of target the gesture snaps to (an explicit Distort snaps its corners to guides only).
-    pub kinds: craft_behavior::geometry::SnapKinds,
+    pub kinds: halopdf_behavior::geometry::SnapKinds,
 }
 
 impl GestureSnap {
@@ -41,7 +41,7 @@ impl GestureSnap {
     }
 
     /// These options snapping to `kinds`.
-    pub fn kinds(mut self, kinds: craft_behavior::geometry::SnapKinds) -> Self {
+    pub fn kinds(mut self, kinds: halopdf_behavior::geometry::SnapKinds) -> Self {
         self.kinds = kinds;
         self
     }
@@ -91,12 +91,12 @@ impl Snap {
     }
 
     /// The offset that moves `rect` onto a snap target, with the lines to draw; zero when snapping is off.
-    pub fn rect(&self, rect: craft_behavior::kurbo::Rect, mods: Mods) -> (Vec2, Vec<SnapLine>) {
-        self.rect_of(rect, mods, craft_behavior::geometry::SnapKinds::ALL)
+    pub fn rect(&self, rect: halopdf_behavior::kurbo::Rect, mods: Mods) -> (Vec2, Vec<SnapLine>) {
+        self.rect_of(rect, mods, halopdf_behavior::geometry::SnapKinds::ALL)
     }
 
     /// [`rect`](Self::rect) to the targets of a kind in `kinds` only.
-    pub fn rect_of(&self, rect: craft_behavior::kurbo::Rect, mods: Mods, kinds: craft_behavior::geometry::SnapKinds) -> (Vec2, Vec<SnapLine>) {
+    pub fn rect_of(&self, rect: halopdf_behavior::kurbo::Rect, mods: Mods, kinds: halopdf_behavior::geometry::SnapKinds) -> (Vec2, Vec<SnapLine>) {
         match self.reach(mods, false) {
             Some(tolerance) => self.targets.snap_rect_of(rect, tolerance, kinds),
             None => (Vec2::ZERO, Vec::new()),

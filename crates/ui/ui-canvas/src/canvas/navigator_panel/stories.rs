@@ -2,9 +2,9 @@
 
 use super::NavigatorPanel;
 use crate::testing::{Drive, StoryData, StoryOutput, story};
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::{Point, Size};
 use egui::{Pos2, Rect, Ui};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::{Point, Size};
 
 /// The document the panel shows, in document units.
 const DOCUMENT: Size = Size::new(2000.0, 1500.0);

@@ -2,11 +2,11 @@
 
 use super::{PageRangeChoices, PageRangeField, PageRangeOptions, PageRangeOptionsWords};
 use crate::range::{PageRange, PageScope, Subset};
-use craft_ui::contract::{Bind, Entry};
-use craft_ui::patterns::form_dialogs::{DialogFields, ParamRows};
-use craft_ui::runtime::env::Env;
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::Ui;
+use halopdf_ui::contract::{Bind, Entry};
+use halopdf_ui::patterns::form_dialogs::{DialogFields, ParamRows};
+use halopdf_ui::runtime::env::Env;
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 /// The pages of the document the stories show.
 const PAGES: usize = 12;

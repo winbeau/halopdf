@@ -1,13 +1,13 @@
-//! The integration binary of craft-font-manager: every test is a registered trial.
+//! The integration binary of halopdf-font-manager: every test is a registered trial.
 
 pub(crate) mod picker;
 
-craft_ui::registry!();
+halopdf_ui::registry!();
 
 fn main() {
-    craft_ui::testing::run(
+    halopdf_ui::testing::run(
         module_path!(),
         env!("CARGO_PKG_NAME"),
-        &craft_ui::testing::Registry::of(&[register, craft_font_manager::testing::register]),
+        &halopdf_ui::testing::Registry::of(&[register, halopdf_font_manager::testing::register]),
     );
 }

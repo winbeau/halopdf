@@ -1,7 +1,7 @@
 //! The search rule, shared by the window, hosts and tests. Text is matched by the shared [`Matcher`], so case and
 //! accents are ignored in the scope's language.
 
-use craft_i18n::matcher::Matcher;
+use halopdf_i18n::matcher::Matcher;
 
 use super::model::{PageSpec, RowSpec};
 

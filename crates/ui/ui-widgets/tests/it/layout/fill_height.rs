@@ -2,11 +2,11 @@
 //! menu beside a page is as tall as the page with its footer at the bottom, and the page beside it takes the rest of
 //! the width (the File page's menu, as tall as the window, About at its foot).
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::layout_components::{Row, Stack};
-use craft_ui::testing::{Fixture, trial};
 use egui::{Rect, Vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::layout_components::{Row, Stack};
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 

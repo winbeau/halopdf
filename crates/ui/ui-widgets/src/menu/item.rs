@@ -13,10 +13,10 @@ use crate::runtime::commands::{CommandRef, FireSource, ResolvedCommand};
 use crate::runtime::env::Label;
 use crate::runtime::frame;
 use crate::style::{ComponentStyle, Flags, IconLook, StyleCx, SurfaceLook, TextLook, TypeRole};
-use craft_behavior::{ColumnKey, Flow, IconId, Insets, Metrics, NavMove, PartKey, Sense};
-use craft_keymap::mnemonic;
-use craft_theme::{Contrast, MenuTint, Rgba, States};
 use egui::{Context, Id, Rect, Response, Vec2, pos2};
+use halopdf_behavior::{ColumnKey, Flow, IconId, Insets, Metrics, NavMove, PartKey, Sense};
+use halopdf_keymap::mnemonic;
+use halopdf_theme::{Contrast, MenuTint, Rgba, States};
 use std::borrow::Cow;
 
 use super::level::{MenuLevel, Row};
@@ -546,8 +546,8 @@ impl Component for MenuItem<'_> {
         Vec2::new(cx.room.map_or(width, |room| width.min(room)), label.y.max(cx.icon()) + detail.y)
     }
 
-    fn fills(&self) -> Option<craft_behavior::Axis> {
-        Some(craft_behavior::Axis::X)
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
+        Some(halopdf_behavior::Axis::X)
     }
 
     fn sense(&self) -> Sense {

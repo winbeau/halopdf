@@ -1,5 +1,5 @@
-//! `PageView`: a scrolling view of a document's pages, laid out by [`crate::layout`], drawn on a craft-ui [`Canvas`]
-//! through its [`Pasteboard`] page frames, with the page pictures the app renders through craft-ui's texture
+//! `PageView`: a scrolling view of a document's pages, laid out by [`crate::layout`], drawn on a halopdf-ui [`Canvas`]
+//! through its [`Pasteboard`] page frames, with the page pictures the app renders through halopdf-ui's texture
 //! contract ([`ThumbSource`]).
 //!
 //! The pre-draw callback registers canvas controls and runs the app's tool host. Its returned view is folded in
@@ -22,22 +22,22 @@ use super::access::AccessDescriber;
 use crate::layout::{
     Fit, LayoutOptions, PageDisplay, PageSpacing, PagedLayout, SCREEN_POINTS_PER_POINT, ViewDefaults, ZOOM_RANGE, fit_scale, place_pages, shown_row,
 };
-use craft_behavior::geometry::{SnapOptions, SnapTarget, SnapTargets};
-use craft_behavior::kurbo::{Point, Rect as DocRect, Size};
-use craft_behavior::{Axis, CanvasView, NavMove, PressPhase, ZoomLadder};
-use craft_keymap::Mods;
-use craft_ui::canvas::{
+use egui::{Rect, Ui, Vec2, pos2};
+use halopdf_behavior::geometry::{SnapOptions, SnapTarget, SnapTargets};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Size};
+use halopdf_behavior::{Axis, CanvasView, NavMove, PressPhase, ZoomLadder};
+use halopdf_keymap::Mods;
+use halopdf_ui::canvas::{
     BodyKeys, Canvas, CanvasOutput, CanvasScrollbars, CanvasSpace, NavigationOptions, PageBorder, PageFrame, Pasteboard, PasteboardColor,
     PasteboardOutput, Rulers, Snap, ToolPass, ToolRegion, canvas_space, pixel_aligned, tool_pass, with_canvas_space,
 };
-use craft_ui::contract::{Bind, BodyCx, Held, Props as _, Show as _, ShowContainer as _};
-use craft_ui::primitives::textures::{Priority, TextureState, TextureStatistics, ThumbRequest, ThumbSource};
-use craft_ui::primitives::{EditorPurpose, PaintSlot};
-use craft_ui::runtime::env::{Env, Label};
-use craft_ui::runtime::focus::{EditSet, NudgeMods};
-use craft_ui::runtime::memory::Remember as _;
-use craft_ui::style::DataColor;
-use egui::{Rect, Ui, Vec2, pos2};
+use halopdf_ui::contract::{Bind, BodyCx, Held, Props as _, Show as _, ShowContainer as _};
+use halopdf_ui::primitives::textures::{Priority, TextureState, TextureStatistics, ThumbRequest, ThumbSource};
+use halopdf_ui::primitives::{EditorPurpose, PaintSlot};
+use halopdf_ui::runtime::env::{Env, Label};
+use halopdf_ui::runtime::focus::{EditSet, NudgeMods};
+use halopdf_ui::runtime::memory::Remember as _;
+use halopdf_ui::style::DataColor;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::sync::Arc;
@@ -54,7 +54,7 @@ pub struct PageRevision {
 /// The document's pages as a page view, thumbnails and previews read them. The app implements it over its document;
 /// the view never owns pages.
 ///
-/// Pictures go through craft-ui's one texture contract, [`ThumbSource<usize>`] keyed by page index (`revision` a
+/// Pictures go through halopdf-ui's one texture contract, [`ThumbSource<usize>`] keyed by page index (`revision` a
 /// cheap stamp of the page's content, `render` the page at `request.side` pixels on its longest side, usually as a
 /// `ThumbRender::Later` job on the loader's queue). The library uploads, caches, evicts, keeps a stale picture as
 /// the stand-in until the new one lands and asks for the redraw; the app holds no texture and polls nothing.
@@ -117,10 +117,10 @@ pub struct PageViewState {
     pub turn: Option<bool>,
 }
 
-/// Where the creative set's page view ([`ComponentSet::Creative`](craft_theme::ComponentSet::Creative)) takes its
+/// Where the creative set's page view ([`ComponentSet::Creative`](halopdf_theme::ComponentSet::Creative)) takes its
 /// spacing from. An app sets it once at its root (`RootEnv::values`); the productivity set's spacing is its own either
 /// way.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, craft_ui::runtime::env::EnvValue, craft_ui::contract::MemoProps)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, halopdf_ui::runtime::env::EnvValue, halopdf_ui::contract::MemoProps)]
 #[env(style)]
 #[non_exhaustive]
 pub enum PageInsets {
@@ -247,7 +247,7 @@ impl PageViewState {
         self.turn = Some(forward);
     }
 
-    /// Zoom In / Zoom Out: the next rung of craft-ui's [`ZoomLadder`] above (or below) the shown zoom, within
+    /// Zoom In / Zoom Out: the next rung of halopdf-ui's [`ZoomLadder`] above (or below) the shown zoom, within
     /// [`ZOOM_RANGE`] (Photoshop's rungs, the suite's one zoom ladder); a fit ends. The zoom a fit showed is the
     /// start.
     pub fn zoom_step(&mut self, larger: bool) {
@@ -457,7 +457,7 @@ impl PageViewOutput {
 /// - Current page: the page whose rectangle holds the view's middle line (ties at half a point go to the earlier
 ///   page).
 /// - AccessKit: a canvas named by the app; pages-b's describer adds the text under it.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct PageView<'a> {
     label: Label,
     source: &'a dyn PageSource,
@@ -1164,7 +1164,7 @@ fn run_pass(
         if inputs.turn_per_line_event
             && !zooming
             && state.go_to.is_none()
-            && wheel.unit == craft_behavior::WheelUnit::Line
+            && wheel.unit == halopdf_behavior::WheelUnit::Line
             && wheel.scroll.y != 0.0
             && edge == Some(forward)
             && fits_vertically(&geo, vh)
@@ -1505,7 +1505,7 @@ fn row_rect(geo: &Placed, current: usize, options: &LayoutOptions) -> Option<Doc
 /// Which way the view travels this pass along the page column: `1.0` down the document, `-1.0` up, `0.0` still. The
 /// sign of the offset change against the offset the last pass ended with, or with no change and a wheel gesture
 /// running, of the gesture's gathered scroll (a negative scroll moves down). Nothing of it is kept between passes.
-fn travel_of(last: Option<(f64, f64)>, want: (f64, f64), wheel: Option<&craft_behavior::Wheel>) -> f64 {
+fn travel_of(last: Option<(f64, f64)>, want: (f64, f64), wheel: Option<&halopdf_behavior::Wheel>) -> f64 {
     match last {
         Some(last) if (want.1 - last.1).abs() > OFFSET_EPSILON => (want.1 - last.1).signum(),
         _ => match wheel.map(|wheel| wheel.gathered.y) {
@@ -1656,7 +1656,7 @@ fn centre_row(layout: &mut PagedLayout, row: Range<usize>, width: f64) {
     }
     let dx = (width - shown.width()) / 2.0 - shown.x0;
     for rect in layout.rects.get_mut(row).into_iter().flatten() {
-        *rect = *rect + craft_behavior::kurbo::Vec2::new(dx, 0.0);
+        *rect = *rect + halopdf_behavior::kurbo::Vec2::new(dx, 0.0);
     }
     layout.size.width = width;
 }
@@ -1664,7 +1664,7 @@ fn centre_row(layout: &mut PagedLayout, row: Range<usize>, width: f64) {
 /// A scroll smaller than this many screen points is the arithmetic of the view's round trip, not a scroll.
 const OFFSET_EPSILON: f64 = 1e-6;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the page view.
     pub struct PageViewWords {
         pasteboard: "pageView.pasteboard" = "Pasteboard";
@@ -2117,7 +2117,7 @@ fn near_pages(placed: &Placed, continuous: bool, visible: &Range<usize>, count: 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::clamp_between;
-    use craft_ui::testing::trial;
+    use halopdf_ui::testing::trial;
 
     #[trial]
     fn bounds_crossed_by_a_rounding_error_keep_the_value_between_them() {

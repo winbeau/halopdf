@@ -1,8 +1,8 @@
 //! `Response` construction for members and the root's `Response` flag rewrite, and the root's egui widgets.
 
-use craft_behavior::Sense;
 use egui::response::Flags;
 use egui::{Id, LayerId, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::Sense;
 
 /// Whether a component's `Response` reports a click: a primary pointer click by the press lifecycle, or a key or
 /// AccessKit activation. egui's own click options play no part.

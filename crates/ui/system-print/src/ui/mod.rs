@@ -9,9 +9,9 @@ pub(crate) mod stories;
 pub use dialog::{HostedPrint, PdfAction, PrintDialog, PrintFinish, PrintLayout, PrintMarks, PrintSection, PrintSheet, SectionPlace, SheetPage};
 pub use panel::{Destinations, DriverControls, PrintPanel, PrintPanelOutput};
 
-use craft_ui::contract::Bind;
-use craft_ui::runtime::frame::request_repaint_after;
 use egui::{Context, Ui};
+use halopdf_ui::contract::Bind;
+use halopdf_ui::runtime::frame::request_repaint_after;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 

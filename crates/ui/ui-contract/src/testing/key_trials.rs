@@ -9,9 +9,9 @@ use crate::testing::focus::{Stop, egui_focused, named_id, press_shape, register_
 use crate::testing::input::{key_press, key_repeat};
 use crate::testing::pointer::click;
 use crate::testing::{Frames, trial};
-use craft_behavior::{Input, Intent, Sense};
-use craft_keymap::{Chord, Overrides};
 use egui::{Id, Key, Modifiers, Rect, Ui, ViewportId};
+use halopdf_behavior::{Input, Intent, Sense};
+use halopdf_keymap::{Chord, Overrides};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -106,7 +106,7 @@ fn tab_toggles_from_a_pressed_component_and_moves_focus_from_a_requested_one() {
     click(&mut frames, at.get().center(), &mut show);
     take_output(&frames.ctx);
     assert_eq!(egui_focused(&frames.ctx), Some(id("button")), "the press focused the button");
-    let tab = Chord::plain(craft_keymap::Key::Tab);
+    let tab = Chord::plain(halopdf_keymap::Key::Tab);
     assert!(!focus_holds(&frames.ctx, tab), "a pressed component leaves Tab to the toggle");
     assert_eq!(press(&mut frames, &mut show, Key::Tab, Modifiers::NONE), [(ViewportId::ROOT, ChromeToggle::Panels)], "a pressed component");
     assert_eq!(egui_focused(&frames.ctx), Some(id("button")), "the toggle moved no focus");
@@ -134,7 +134,7 @@ fn tab_moves_focus_from_a_pressed_text_field() {
     click(&mut frames, at.get().center(), &mut show);
     take_output(&frames.ctx);
     assert_eq!(egui_focused(&frames.ctx), Some(id("field")), "the press focused the field");
-    assert!(focus_holds(&frames.ctx, Chord::plain(craft_keymap::Key::Tab)), "the field's Tab moves focus");
+    assert!(focus_holds(&frames.ctx, Chord::plain(halopdf_keymap::Key::Tab)), "the field's Tab moves focus");
     assert!(press(&mut frames, &mut show, Key::Tab, Modifiers::NONE).is_empty(), "a pressed text field toggles nothing");
     assert_ne!(egui_focused(&frames.ctx), Some(id("field")), "focus left the field");
 }
@@ -191,7 +191,7 @@ fn a_field_that_keeps_tab_hides_nothing_unless_the_app_lets_tab_hide() {
 
 /// What a press of Ctrl+Shift+K gave the stop `name`: the chords it took, and the shortcut events left to the
 /// application's commands.
-fn press_k(name: &str) -> (Vec<craft_keymap::Chord>, usize) {
+fn press_k(name: &str) -> (Vec<halopdf_keymap::Chord>, usize) {
     let taken = std::rc::Rc::new(std::cell::RefCell::new((Vec::new(), 0)));
     let sink = std::rc::Rc::clone(&taken);
     let stop_id = id(name);
@@ -214,7 +214,7 @@ fn press_k(name: &str) -> (Vec<craft_keymap::Chord>, usize) {
 
 #[trial]
 fn a_recorder_reads_a_press_as_one_chord_and_no_command_runs() {
-    let chord = craft_keymap::Chord { mods: craft_keymap::Mods { shift: true, ..craft_keymap::Mods::CMD }, key: craft_keymap::Key::K };
+    let chord = halopdf_keymap::Chord { mods: halopdf_keymap::Mods { shift: true, ..halopdf_keymap::Mods::CMD }, key: halopdf_keymap::Key::K };
     assert_eq!(press_k("recorder"), (vec![chord], 0), "the recorder owns the press");
     assert_eq!(press_k("button").0, Vec::new(), "no other role reads chords");
 }
@@ -233,7 +233,7 @@ fn an_unfocused_press_the_window_canvas_takes_reaches_no_app_shortcut() {
             stop(ui, "canvas", KeyUse::CANVAS);
         }
         let mut intents = intents_of(ui.ctx(), Some(id("canvas")), false);
-        if intents.take(Intent::Move(craft_behavior::NavMove::PageDown, craft_behavior::MoveMods::PLAIN)) {
+        if intents.take(Intent::Move(halopdf_behavior::NavMove::PageDown, halopdf_behavior::MoveMods::PLAIN)) {
             sink.set(sink.get() + 1);
         }
     };
@@ -268,7 +268,7 @@ fn a_recorder_holds_its_presses_from_the_app() {
     };
     let mut frames = shown(false, &mut show);
     focus_on(&mut frames, &mut show, "recorder");
-    let chord = craft_keymap::Chord { mods: craft_keymap::Mods { shift: true, ..craft_keymap::Mods::CMD }, key: craft_keymap::Key::K };
+    let chord = halopdf_keymap::Chord { mods: halopdf_keymap::Mods { shift: true, ..halopdf_keymap::Mods::CMD }, key: halopdf_keymap::Key::K };
     assert!(crate::runtime::keys::focus_holds(&frames.ctx, chord), "the recorder names the chord as its own");
     frames.frame(vec![key_press(Key::K, Modifiers::COMMAND | Modifiers::SHIFT)], &mut show);
     assert!(!saw.get(), "the app reads no press the recorder holds");

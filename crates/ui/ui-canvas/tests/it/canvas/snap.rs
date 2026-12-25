@@ -1,14 +1,14 @@
 //! `Snap` (cw.C16): the canvas's one snapping, over its targets, at the tolerance of the view it shows, gated by View >
 //! Snap and the suspend key of its options (Control of the OS by default, or Alt).
 
-use craft_behavior::geometry::{SnapKind, SnapOptions, SnapSuspend, SnapTarget, SnapTargets};
-use craft_behavior::kurbo::{Point, Rect as DocRect, Vec2};
-use craft_behavior::{Axis, CancelReason, CanvasView};
-use craft_keymap::{Mods, Platform};
-use craft_ui::canvas::{CanvasTool, GestureSnap, Snap, ToolAction, ToolContext, ToolPath, ToolPointer, canvas_snap};
-use craft_ui::primitives::Draw;
-use craft_ui::testing::{ToolFixture, trial};
 use egui::{Modifiers, Rect};
+use halopdf_behavior::geometry::{SnapKind, SnapOptions, SnapSuspend, SnapTarget, SnapTargets};
+use halopdf_behavior::kurbo::{Point, Rect as DocRect, Vec2};
+use halopdf_behavior::{Axis, CancelReason, CanvasView};
+use halopdf_keymap::{Mods, Platform};
+use halopdf_ui::canvas::{CanvasTool, GestureSnap, Snap, ToolAction, ToolContext, ToolPath, ToolPointer, canvas_snap};
+use halopdf_ui::primitives::Draw;
+use halopdf_ui::testing::{ToolFixture, trial};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;

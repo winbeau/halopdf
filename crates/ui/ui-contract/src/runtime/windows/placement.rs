@@ -4,8 +4,8 @@ use super::host::{monitors, scale_of};
 use super::{Geometry, Record, shared};
 use crate::runtime::egui::viewports;
 use crate::runtime::frame::PerViewport;
-use craft_behavior::placement::{Placement, monitor_of};
 use egui::{Context, Rect, ViewportId};
+use halopdf_behavior::placement::{Placement, monitor_of};
 
 /// The placement saved under `key`.
 pub(crate) fn saved_placement(ctx: &Context, key: &str) -> Option<Placement> {

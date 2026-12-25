@@ -1,9 +1,9 @@
 //! Stories of the pins, the thread popover and the composer.
 
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Show as _, clicked};
-use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::{Rect, Ui, Vec2, pos2, vec2};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Show as _, clicked};
+use halopdf_ui::testing::{Drive, StoryData, StoryOutput, story};
 
 use super::{CommentComposer, ComposerClose, ComposerDraft, NoteDrafts, NotePopup, NotePopupMessage};
 

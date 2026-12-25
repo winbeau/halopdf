@@ -4,15 +4,15 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use craft_behavior::CanvasView;
-use craft_behavior::kurbo::Point;
-use craft_host::{AppInfo, Host, ManualJobs};
-use craft_imaging::ui::transform_preview::{PreviewDisplay, PreviewMap, PreviewPixels, PreviewTextures, TextureChoice, TransformPreview};
-use craft_ui::canvas::Canvas;
-use craft_ui::contract::{MemoProps, MemoView, PlainData, Show as _, ShowContainer as _, Tracked};
-use craft_ui::primitives::Serials;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Color32, ColorImage, Shape};
+use halopdf_behavior::CanvasView;
+use halopdf_behavior::kurbo::Point;
+use halopdf_host::{AppInfo, Host, ManualJobs};
+use halopdf_imaging::ui::transform_preview::{PreviewDisplay, PreviewMap, PreviewPixels, PreviewTextures, TextureChoice, TransformPreview};
+use halopdf_ui::canvas::Canvas;
+use halopdf_ui::contract::{MemoProps, MemoView, PlainData, Show as _, ShowContainer as _, Tracked};
+use halopdf_ui::primitives::Serials;
+use halopdf_ui::testing::{Fixture, trial};
 
 fn pt(x: f64, y: f64) -> Point {
     Point::new(x, y)

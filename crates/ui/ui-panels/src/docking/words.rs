@@ -1,6 +1,6 @@
 //! Built-in words of the docking family.
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the dock's handles and chrome.
     pub struct DockWords {
         resize: "splitter.resize" = "Resize panels";

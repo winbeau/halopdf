@@ -31,11 +31,11 @@ use crate::text::{NumberField, RangeAlert, SelectableText, TextField, UnitPlacem
 
 use crate::value_drag::{AngleDial, PointPicker, SliderScale};
 
-use craft_behavior::{EditEvent, IconId, Mixed, NumberCodec, decimals_for_step};
-use craft_host::PickRequest;
+use halopdf_behavior::{EditEvent, IconId, Mixed, NumberCodec, decimals_for_step};
+use halopdf_host::PickRequest;
 
-use craft_theme::Srgba;
 use egui::{Id, Response, Ui};
+use halopdf_theme::Srgba;
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::path::PathBuf;

@@ -11,8 +11,8 @@ use crate::runtime::env::{Label, UnitKind};
 use crate::style::{ComponentStyle, StyleCx};
 use crate::text::{NumberField, RangeAlert};
 use crate::value_drag::{Slider, SliderScale, SliderThumb, TrackFace};
-use craft_behavior::{Flow, Metrics, Mixed, Proposal, Sense, decimals_for_step};
 use egui::{Rect, Response, Vec2, pos2};
+use halopdf_behavior::{Flow, Metrics, Mixed, Proposal, Sense, decimals_for_step};
 use std::ops::{Deref, RangeInclusive};
 
 /// The step of the number field when the field sets none: hundredths on a short range, whole numbers on a long one.
@@ -324,8 +324,8 @@ impl Component for SliderField<'_> {
 
     /// A short slider, and a line as long as a text field, keep to their own length; otherwise the line takes the width
     /// it is offered.
-    fn fills(&self) -> Option<craft_behavior::Axis> {
-        (!self.short && !self.field_length).then_some(craft_behavior::Axis::X)
+    fn fills(&self) -> Option<halopdf_behavior::Axis> {
+        (!self.short && !self.field_length).then_some(halopdf_behavior::Axis::X)
     }
 
     fn sense(&self) -> Sense {
@@ -364,7 +364,7 @@ impl Component for SliderField<'_> {
 
     /// A host that keeps the value in `f32` writes the proposal back rounded to it: that is the gesture's own value.
     fn same_value(&self, proposed: &f64, host: &f64) -> bool {
-        craft_behavior::same_in_f32(*proposed, *host)
+        halopdf_behavior::same_in_f32(*proposed, *host)
     }
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {

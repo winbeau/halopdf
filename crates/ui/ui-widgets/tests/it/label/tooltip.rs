@@ -3,24 +3,24 @@
 //! tooltip's second line, and makes a disabled control a focus stop that shows it.
 
 use super::kit::PlainStyle;
-use craft_behavior::Sense;
-use craft_ui::buttons::Button;
-use craft_ui::contract::tooltip::DELAY;
-use craft_ui::contract::{
+use egui::{Id, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_behavior::Sense;
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::tooltip::DELAY;
+use halopdf_ui::contract::{
     CommandSet, Common, Component, Cx, GlyphLabel, LabelKind, MeasureCx, Props as _, Role, Show as _, ShowContainer as _, SideLabel,
 };
-use craft_ui::form::Field;
-use craft_ui::runtime::commands::CommandState;
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer::moved;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::tile_grid::{CaptionPlace, Tile};
-use egui::{Id, Key, Modifiers, Pos2, Rect, Response, Ui, Vec2};
+use halopdf_ui::form::Field;
+use halopdf_ui::runtime::commands::CommandState;
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer::moved;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::tile_grid::{CaptionPlace, Tile};
 use std::cell::Cell;
 use std::rc::Rc;
 
 /// A mark that paints no text.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Mark {
     #[common]
     common: Common,
@@ -133,16 +133,16 @@ fn a_control_that_paints_no_label_shows_its_own_label_as_tooltip() {
     assert_eq!(glyph_label(Some("Leading (1/1000 em)")), ["Leading (1/1000 em)"], "a glyph label's tooltip replaces its name");
 }
 
-const SPOT: craft_behavior::PartKey = craft_behavior::PartKey::new("spot");
+const SPOT: halopdf_behavior::PartKey = halopdf_behavior::PartKey::new("spot");
 
 /// A layer of pointer-only spots over content it does not paint (comments over a page): it takes no room of its own,
 /// is shown at a rect, and each spot carries a tip.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Spots {
     #[common]
     common: Common,
     spot: Rect,
-    at: craft_ui::contract::TooltipAt,
+    at: halopdf_ui::contract::TooltipAt,
 }
 
 impl Component for Spots {
@@ -158,8 +158,8 @@ impl Component for Spots {
         Vec2::ZERO
     }
 
-    fn parts(&mut self, _: Rect, cx: &mut craft_ui::contract::PartsCx<'_, Self>) {
-        let tip = craft_ui::contract::TooltipSpec::new(craft_ui::runtime::env::Label::from("Alpha\nUnchecked comment")).at(self.at);
+    fn parts(&mut self, _: Rect, cx: &mut halopdf_ui::contract::PartsCx<'_, Self>) {
+        let tip = halopdf_ui::contract::TooltipSpec::new(halopdf_ui::runtime::env::Label::from("Alpha\nUnchecked comment")).at(self.at);
         let _ =
             cx.part(SPOT, self.spot).sense(Sense::CLICK | Sense::CONTEXT_CLICK | Sense::DRAG).tooltip(tip).pointer_only("a panel reaches the spots");
     }
@@ -173,7 +173,7 @@ impl Component for Spots {
 /// that takes no room of its own and is shown at a rect.
 #[trial]
 fn a_part_tip_shows_on_a_rest_on_the_part() {
-    use craft_ui::contract::TooltipAt;
+    use halopdf_ui::contract::TooltipAt;
     for at in [TooltipAt::Pointer, TooltipAt::Control] {
         let spot = Rect::from_min_size(Pos2::new(60.0, 60.0), Vec2::splat(30.0));
         let added = texts_added_by_hover(move |ui| {
@@ -226,7 +226,7 @@ fn a_command_hint_is_the_tooltips_second_line() {
 /// however the control says why: by its command's hint, by the tooltip's reason, or by its disabled text.
 #[trial]
 fn a_disabled_controls_tooltip_sets_its_name_its_use_and_its_reason_apart() {
-    use craft_ui::contract::TooltipSpec;
+    use halopdf_ui::contract::TooltipSpec;
     const USE: &str = "Bold\nMakes the letters heavier";
     const WHY: &str = "Select some text first";
     type Show = fn(&mut Ui) -> Rect;
@@ -303,7 +303,7 @@ fn a_disabled_command_with_a_hint_is_a_tab_stop_that_shows_its_reason() {
 #[trial]
 fn a_tooltip_shown_from_inside_a_body_keeps_its_rect_frame_to_frame() {
     let mut fixture = Fixture::new(|ui| {
-        craft_ui::layout_components::Stack::new().show(ui, |ui, _| {
+        halopdf_ui::layout_components::Stack::new().show(ui, |ui, _| {
             Mark { common: Common::new() }.label("Lock").show_at(ui, Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 380.0)));
         });
     });
@@ -326,9 +326,9 @@ fn a_tooltip_shown_from_inside_a_body_keeps_its_rect_frame_to_frame() {
 /// again once that is closed.
 #[trial]
 fn a_tooltip_goes_while_the_popup_of_its_control_shows() {
-    use craft_ui::contract::{Bind, Entry};
-    use craft_ui::pickers::Select;
-    use craft_ui::testing::pointer::{press, release};
+    use halopdf_ui::contract::{Bind, Entry};
+    use halopdf_ui::pickers::Select;
+    use halopdf_ui::testing::pointer::{press, release};
     const TIP: &str = "Picks a number";
     let at = Rc::new(Cell::new(Rect::NOTHING));
     let seen = Rc::clone(&at);
@@ -356,7 +356,7 @@ fn a_tooltip_goes_while_the_popup_of_its_control_shows() {
     click(&mut fixture);
     assert!(fixture.by_label("Two").is_some(), "the list is open");
     assert!(!shows(&fixture), "and has nothing over it");
-    fixture.frame(vec![craft_ui::testing::pointer::gone()]);
+    fixture.frame(vec![halopdf_ui::testing::pointer::gone()]);
     fixture.key(Key::Escape, Modifiers::NONE);
     fixture.settle();
     rest(&mut fixture);

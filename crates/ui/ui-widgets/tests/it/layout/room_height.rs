@@ -3,14 +3,14 @@
 //! taller takes the room, in the measuring run and in the real run. A filling panel whose content outgrows the room
 //! takes the room and shares it between its list and the bar under it.
 
-use craft_behavior::{DisplayOrder, ItemSource};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _};
-use craft_ui::layout_components::Stack;
-use craft_ui::list::{List, ListRow};
-use craft_ui::testing::{Fixture, forget_measurements, last_pass_measuring_runs, measured_contributions, trial};
-use craft_ui::value_drag::Slider;
 use egui::{Rect, Ui, Vec2};
+use halopdf_behavior::{DisplayOrder, ItemSource};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::list::{List, ListRow};
+use halopdf_ui::testing::{Fixture, forget_measurements, last_pass_measuring_runs, measured_contributions, trial};
+use halopdf_ui::value_drag::Slider;
 use std::cell::Cell;
 use std::rc::Rc;
 

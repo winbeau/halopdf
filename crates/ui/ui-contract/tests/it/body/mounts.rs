@@ -1,16 +1,16 @@
 //! The mount host: a viewport mount saves its window placement and drops a stale close request.
 
-use craft_host::target::ShellInfo;
-use craft_ui::contract::SaveKey;
-use craft_ui::contract::{ContainerProps, Mount, Overlay, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::runtime::InstallSpec;
-use craft_ui::testing::layout::Block;
-use craft_ui::testing::trial;
-use craft_ui::testing::windows::NoWindows;
-use craft_ui_test_kit::body::Slab;
-use craft_ui_test_kit::windows::Windows;
-use craft_window::restore::Store;
 use egui::{Pos2, Rect, Ui, Vec2, ViewportEvent, ViewportInfo};
+use halopdf_host::target::ShellInfo;
+use halopdf_ui::contract::SaveKey;
+use halopdf_ui::contract::{ContainerProps, Mount, Overlay, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::runtime::InstallSpec;
+use halopdf_ui::testing::layout::Block;
+use halopdf_ui::testing::trial;
+use halopdf_ui::testing::windows::NoWindows;
+use halopdf_ui_test_kit::body::Slab;
+use halopdf_ui_test_kit::windows::Windows;
+use halopdf_window::restore::Store;
 use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 

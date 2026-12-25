@@ -7,10 +7,10 @@ use crate::runtime::egui::input::RawInput;
 use crate::runtime::egui::{pass, scale, widgets};
 use crate::runtime::frame::{PassStep, PerViewport, Stamped, Stored};
 use crate::runtime::pointer;
-use craft_behavior::PartRef;
-use craft_window::Button;
-use craft_window::native::{CaptionEvent, Edge, Hits, Zone};
 use egui::{Context, Id, Pos2, Rect, ViewportId};
+use halopdf_behavior::PartRef;
+use halopdf_window::Button;
+use halopdf_window::native::{CaptionEvent, Edge, Hits, Zone};
 use std::sync::{Arc, Mutex};
 
 /// An edge or corner a window resize starts from.

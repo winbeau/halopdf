@@ -3,15 +3,15 @@
 //! Help search, undoes the typing in the text field that held focus. Any other activation that closes a menu returns
 //! focus the same way; Escape is no activation and leaves focus on the bar title.
 
-use craft_host::target::Os;
-use craft_ui::contract::{Bind, Show as _};
-use craft_ui::menu::MenuItem;
-use craft_ui::menu::bar::{MenuBar, MenuHelp, MenuTitle};
-use craft_ui::menu::search::HelpEntry;
-use craft_ui::runtime::commands::EditCommands;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui::text::TextField;
 use egui::Id;
+use halopdf_host::target::Os;
+use halopdf_ui::contract::{Bind, Show as _};
+use halopdf_ui::menu::MenuItem;
+use halopdf_ui::menu::bar::{MenuBar, MenuHelp, MenuTitle};
+use halopdf_ui::menu::search::HelpEntry;
+use halopdf_ui::runtime::commands::EditCommands;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -82,7 +82,7 @@ fn undo_picked_from_the_edit_menu_undoes_in_the_field_that_held_focus() {
 }
 
 /// The command of the scope around the target button in the bar-keys trial.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui::contract::CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halopdf_ui::contract::CommandSet)]
 #[command(prefix = "barKeys", scope = "trial.barKeys")]
 #[non_exhaustive]
 pub enum BarKeysCommand {
@@ -94,8 +94,8 @@ pub enum BarKeysCommand {
 
 #[trial]
 fn a_shortcut_pressed_on_the_focused_bar_runs_once_where_focus_was_and_gives_focus_back() {
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::runtime::commands::Commands as _;
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::runtime::commands::Commands as _;
     let count = Rc::new(Cell::new(0));
     let target = Rc::new(Cell::new(None));
     let (seen, stop) = (count.clone(), target.clone());
@@ -104,16 +104,16 @@ fn a_shortcut_pressed_on_the_focused_bar_runs_once_where_focus_was_and_gives_foc
             MenuItem::command(EditCommands::Undo).show(ui);
         })];
         MenuBar::new("Main menu", titles).show(ui);
-        craft_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as craft_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
+        halopdf_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as halopdf_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
             while cx.take_command::<BarKeysCommand>().is_some() {
                 seen.set(seen.get() + 1);
             }
-            stop.set(Some(craft_ui::buttons::Button::new("Target").show(ui).id));
+            stop.set(Some(halopdf_ui::buttons::Button::new("Target").show(ui).id));
         });
     });
     fixture.os(Os::Linux);
     fixture.settle();
-    craft_ui::runtime::focus::request(fixture.ctx(), craft_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
+    halopdf_ui::runtime::focus::request(fixture.ctx(), halopdf_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
     fixture.settle();
     fixture.key(egui::Key::F10, egui::Modifiers::NONE);
     fixture.settle();
@@ -129,8 +129,8 @@ fn a_shortcut_pressed_on_the_focused_bar_runs_once_where_focus_was_and_gives_foc
 /// key no row names reaches the app's shortcuts.
 #[trial]
 fn a_command_shortcut_closes_an_open_menu_and_runs() {
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::runtime::commands::Commands as _;
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::runtime::commands::Commands as _;
     let count = Rc::new(Cell::new(0));
     let tools = Rc::new(Cell::new(0));
     let target = Rc::new(Cell::new(None));
@@ -141,17 +141,17 @@ fn a_command_shortcut_closes_an_open_menu_and_runs() {
             MenuItem::new("&Zoom").show(ui);
         })];
         MenuBar::new("Main menu", titles).show(ui);
-        craft_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as craft_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
+        halopdf_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as halopdf_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
             while let Some((command, _)) = cx.take_command::<BarKeysCommand>() {
                 let counter = if command == BarKeysCommand::Tool { &seen_tools } else { &seen };
                 counter.set(counter.get() + 1);
             }
-            stop.set(Some(craft_ui::buttons::Button::new("Target").show(ui).id));
+            stop.set(Some(halopdf_ui::buttons::Button::new("Target").show(ui).id));
         });
     });
     fixture.os(Os::Linux);
     fixture.settle();
-    craft_ui::runtime::focus::request(fixture.ctx(), craft_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
+    halopdf_ui::runtime::focus::request(fixture.ctx(), halopdf_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
     fixture.settle();
     let open_edit = |fixture: &mut Fixture| {
         let edit = fixture.by_label("Edit").expect("the Edit title");
@@ -203,8 +203,8 @@ fn undo_and_copy_stay_with_the_help_search_field() {
 /// A bar whose Help searches the target scope's Toggle, then the Target button inside that scope; returns the count
 /// of Toggle runs and the button's id.
 fn scoped_rig() -> ScopedRig {
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::runtime::commands::Commands as _;
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::runtime::commands::Commands as _;
     let count = Rc::new(Cell::new(0));
     let target = Rc::new(Cell::new(None));
     let (seen, stop) = (count.clone(), target.clone());
@@ -214,16 +214,16 @@ fn scoped_rig() -> ScopedRig {
         })];
         let help = || vec![HelpEntry::new(BarKeysCommand::Toggle, "Toggle")];
         MenuBar::new("Main menu", titles).help(MenuHelp::new(0, &help)).show(ui);
-        craft_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as craft_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
+        halopdf_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as halopdf_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
             while cx.take_command::<BarKeysCommand>().is_some() {
                 seen.set(seen.get() + 1);
             }
-            stop.set(Some(craft_ui::buttons::Button::new("Target").show(ui).id));
+            stop.set(Some(halopdf_ui::buttons::Button::new("Target").show(ui).id));
         });
     });
     fixture.os(Os::Linux);
     fixture.settle();
-    craft_ui::runtime::focus::request(fixture.ctx(), craft_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
+    halopdf_ui::runtime::focus::request(fixture.ctx(), halopdf_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
     fixture.settle();
     (fixture, count, target)
 }
@@ -271,8 +271,8 @@ fn the_help_search_takes_its_editing_keys() {
 /// from and gives the focus back there, for a menu a title click opened and one F10 and Down opened.
 #[trial]
 fn a_command_shortcut_after_moving_in_an_open_menu_runs_where_focus_was() {
-    use craft_ui::contract::ShowContainer as _;
-    use craft_ui::runtime::commands::Commands as _;
+    use halopdf_ui::contract::ShowContainer as _;
+    use halopdf_ui::runtime::commands::Commands as _;
     let count = Rc::new(Cell::new(0));
     let target = Rc::new(Cell::new(None));
     let (seen, stop) = (count.clone(), target.clone());
@@ -283,16 +283,16 @@ fn a_command_shortcut_after_moving_in_an_open_menu_runs_where_focus_was() {
             MenuItem::new("T&hree").show(ui);
         })];
         MenuBar::new("Main menu", titles).show(ui);
-        craft_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as craft_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
+        halopdf_ui::layout_components::Stack::new().command_scope(<BarKeysCommand as halopdf_ui::contract::CommandSet>::SCOPE).show(ui, |ui, cx| {
             while cx.take_command::<BarKeysCommand>().is_some() {
                 seen.set(seen.get() + 1);
             }
-            stop.set(Some(craft_ui::buttons::Button::new("Target").show(ui).id));
+            stop.set(Some(halopdf_ui::buttons::Button::new("Target").show(ui).id));
         });
     });
     fixture.os(Os::Linux);
     fixture.settle();
-    craft_ui::runtime::focus::request(fixture.ctx(), craft_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
+    halopdf_ui::runtime::focus::request(fixture.ctx(), halopdf_ui::runtime::focus::FocusTarget::Id(target.get().expect("the button ran")));
     fixture.settle();
     let press = |fixture: &mut Fixture, key: egui::Key, modifiers: egui::Modifiers| {
         fixture.key(key, modifiers);
@@ -324,7 +324,7 @@ fn a_command_shortcut_after_moving_in_an_open_menu_runs_where_focus_was() {
 /// search text, not the text of the field that held focus before Help opened, and closes only the edit menu.
 #[trial]
 fn cut_from_the_help_search_fields_edit_menu_cuts_the_search_text() {
-    use craft_ui::testing::pointer;
+    use halopdf_ui::testing::pointer;
     let mut rig = rig();
     rig.click("Help");
     rig.fixture.type_text("und");

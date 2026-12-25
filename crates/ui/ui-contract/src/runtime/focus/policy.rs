@@ -1,8 +1,8 @@
 //! Focus scopes, key use and the programmatic focus target (spec 9.3, 9.4).
 
-use craft_behavior::{CancelRule, DocKey, EditCommand, Input, OwnerClass, PartRef, ScopeKind};
-use craft_keymap::{Chord, Mods};
 use egui::Id;
+use halopdf_behavior::{CancelRule, DocKey, EditCommand, Input, OwnerClass, PartRef, ScopeKind};
+use halopdf_keymap::{Chord, Mods};
 
 /// Where focus goes the first time a scope is pushed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -201,8 +201,8 @@ pub enum KeepKeys {
 impl KeepKeys {
     /// Whether a focused component with these keys keeps the arrow move `mv` for itself, so a roving group around it
     /// does not take it.
-    pub(crate) fn keeps_arrow(self, mv: craft_behavior::NavMove) -> bool {
-        use craft_behavior::NavMove;
+    pub(crate) fn keeps_arrow(self, mv: halopdf_behavior::NavMove) -> bool {
+        use halopdf_behavior::NavMove;
         match self {
             KeepKeys::BlockArrows => matches!(mv, NavMove::Up | NavMove::Down | NavMove::Back | NavMove::Forward),
             KeepKeys::InlineArrows => matches!(mv, NavMove::Back | NavMove::Forward),

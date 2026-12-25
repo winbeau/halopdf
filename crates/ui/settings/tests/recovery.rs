@@ -1,9 +1,9 @@
-//! Integration tests of craft-settings: recovery.
+//! Integration tests of halopdf-settings: recovery.
 
 use super::common;
 
 use common::{config_path, open_in, read_config, write_config};
-use craft_settings::{ReadOnlyReason, SettingsError, Source};
+use halopdf_settings::{ReadOnlyReason, SettingsError, Source};
 
 #[test]
 fn syntax_error_moves_the_file_aside_and_uses_defaults() {

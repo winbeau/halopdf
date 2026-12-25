@@ -1,30 +1,30 @@
 //! The menu bar drawn in the window, for Windows, Linux and the web (and macOS, for testing): an
 //! already laid-out [`MenuBar`] as a row of menu titles whose menus open below them.
 //!
-//! [`MenuBarUi`] shows the menu model through [`craft_ui::menu::MenuBar`], which owns the look and the
+//! [`MenuBarUi`] shows the menu model through [`halopdf_ui::menu::MenuBar`], which owns the look and the
 //! behaviour: press-drag-release, hover switching, submenus, scrolling, the keys (F10 and a lone Alt, Alt and a
 //! mnemonic letter, Left and Right between menus), overflow into "…" or one "Menu", and AccessKit. Each item is a
 //! command row ([`crate::context::rows`]): its enabled state, check mark and chord follow the command, and a
-//! choice reaches the app as a fired command with [`craft_ui::runtime::commands::FireSource::Menu`].
+//! choice reaches the app as a fired command with [`halopdf_ui::runtime::commands::FireSource::Menu`].
 //! `Builtin::Quit` and `Builtin::Minimize` act on the root window through the runtime.
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-use craft_host::target::Os;
-use craft_i18n::Words;
-use craft_keymap::Platform;
-use craft_ui::contract::{MemoProps, MemoView, Show as _, Tracked};
-use craft_ui::menu::{MenuBar as Bar, MenuHelp, MenuTitle};
-use craft_ui::runtime::env::{Env, Label};
 use egui::{Rect, Ui};
+use halopdf_host::target::Os;
+use halopdf_i18n::Words;
+use halopdf_keymap::Platform;
+use halopdf_ui::contract::{MemoProps, MemoView, Show as _, Tracked};
+use halopdf_ui::menu::{MenuBar as Bar, MenuHelp, MenuTitle};
+use halopdf_ui::runtime::env::{Env, Label};
 
 use crate::context::Rows;
 use crate::layout::Target;
 use crate::model::{MenuBar, MenuRole};
 use crate::palette::entries_of;
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the in-window bar that the menu family does not hold.
     struct BarWords {
         label: "menuBar.label" = "Main menu";
@@ -43,13 +43,13 @@ pub(crate) fn keymap_platform(target: Target, os: Platform) -> Platform {
 }
 
 /// A replay at another place moves the titles' rect with the bar.
-impl craft_ui::runtime::Shift for MenuBarOutput {
+impl halopdf_ui::runtime::Shift for MenuBarOutput {
     fn shifted(&self, by: &egui::RecordShift) -> Self {
         MenuBarOutput { titles: by.rect(self.titles) }
     }
 
     fn snapped(&self, to: &Self, within: f32) -> Self {
-        MenuBarOutput { titles: craft_ui::runtime::Shift::snapped(&self.titles, &to.titles, within) }
+        MenuBarOutput { titles: halopdf_ui::runtime::Shift::snapped(&self.titles, &to.titles, within) }
     }
 }
 
@@ -58,7 +58,7 @@ impl craft_ui::runtime::Shift for MenuBarOutput {
 #[non_exhaustive]
 pub struct MenuBarOutput {
     /// The menu titles alone, without the room the bar leaves after them
-    /// ([`craft_ui::menu::MenuBarOutput::titles`]).
+    /// ([`halopdf_ui::menu::MenuBarOutput::titles`]).
     pub titles: Rect,
 }
 
@@ -68,7 +68,7 @@ pub struct MenuBarOutput {
 ///
 /// The bar is a memoized view: while its model, options, place and environment are those of its last run and nothing
 /// reaches it (pointer, focus, keys, an open menu), it adds that run again in place of running.
-#[derive(craft_ui::contract::Pattern)]
+#[derive(halopdf_ui::contract::Pattern)]
 pub struct MenuBarUi<'a> {
     bar: &'a Tracked<MenuBar>,
     /// The platform set with [`target`](Self::target); the shell's when none is.
@@ -101,7 +101,7 @@ impl<'a> MenuBarUi<'a> {
 }
 
 impl<'a> MenuBarUi<'a> {
-    /// The platform the bar is on, for the shortcut column ([`craft_keymap::Chord::display`]): ⌘ glyphs on
+    /// The platform the bar is on, for the shortcut column ([`halopdf_keymap::Chord::display`]): ⌘ glyphs on
     /// [`Target::Mac`] and in a browser on a Mac, Ctrl names everywhere else. On [`Target::Mac`] the native bar
     /// has the keys, and this one takes none unless [`keyboard`](Self::keyboard) says so.
     pub fn target(mut self, target: Target) -> MenuBarUi<'a> {
@@ -165,7 +165,7 @@ impl<'a> MenuBarUi<'a> {
     }
 }
 
-/// The bar's view: the titles through [`craft_ui::menu::MenuBar`], each menu's rows as command rows.
+/// The bar's view: the titles through [`halopdf_ui::menu::MenuBar`], each menu's rows as command rows.
 fn show_bar(props: &mut BarProps<'_>, ui: &mut Ui) -> MenuBarOutput {
     let rows = Rows::new().preferred(props.preferred).icons(props.icons).compact(props.compact);
     let env = Env::of(ui);
@@ -177,9 +177,9 @@ fn show_bar(props: &mut BarProps<'_>, ui: &mut Ui) -> MenuBarOutput {
         os,
         preferred: props.preferred,
         words: &env.words,
-        keymap: craft_ui::runtime::commands::keymap_generation(ui.ctx()),
+        keymap: halopdf_ui::runtime::commands::keymap_generation(ui.ctx()),
     };
-    let labels = craft_ui::runtime::derived::derived(ui.ctx(), ui.scope_id().with("menu-labels"), &key, || {
+    let labels = halopdf_ui::runtime::derived::derived(ui.ctx(), ui.scope_id().with("menu-labels"), &key, || {
         rows.bar_labels(&props.bar.menus, keymap_platform(props.target, os))
     });
     let (shared, labels) = (&rows, &*labels);

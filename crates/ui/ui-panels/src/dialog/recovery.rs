@@ -9,8 +9,8 @@ use crate::contract::{Bind, NoValue, Outcome};
 use crate::runtime::env::{Env, Label};
 use crate::runtime::overlay::CloseReason;
 use crate::sections::DialogRole;
-use craft_i18n::AgeStyle;
 use egui::{Context, Response, Ui};
+use halopdf_i18n::AgeStyle;
 use std::time::Duration;
 
 /// One autosaved document, as the app's recovery folder lists it.

@@ -1,18 +1,18 @@
 //! A face paints and reports its own inputs as a component does: a face given `selected(true)` is a selected node.
 
-use craft_behavior::PartKey;
-use craft_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, PartsCx, Props as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::{Fixture, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Id, Rect, Vec2, pos2};
+use halopdf_behavior::PartKey;
+use halopdf_ui::contract::{Common, Component, Cx, MeasureCx, PaintUi, PartsCx, Props as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::{Fixture, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 use std::rc::Rc;
 
 const FACE: PartKey = PartKey::new("face");
 
 /// The face: a plain leaf.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Mark {
     #[common]
     common: Common,
@@ -33,7 +33,7 @@ impl Component for Mark {
 }
 
 /// Two parts, each painted with a `Mark` face; the first face is selected.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 struct Pair {
     #[common]
     common: Common,

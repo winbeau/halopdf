@@ -1,12 +1,12 @@
 //! `TextField`: the search form's clear part empties the text; a multi-line field grows to `max_lines` or fills its
 //! room and scrolls its text inside; a bound caret goes both ways.
 
-use craft_behavior::PartKey;
-use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::layout_components::Stack;
-use craft_ui::testing::{Fixture, pointer, trial};
-use craft_ui::text::TextField;
 use egui::{Id, Key, Modifiers, Rect, Vec2};
+use halopdf_behavior::PartKey;
+use halopdf_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::layout_components::Stack;
+use halopdf_ui::testing::{Fixture, pointer, trial};
+use halopdf_ui::text::TextField;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -97,10 +97,10 @@ fn a_letter_typed_into_a_field_is_its_own() {
     fixture.settle();
     fixture.key(Key::Tab, Modifiers::NONE);
     fixture.settle();
-    let holds = |key| craft_ui::runtime::keys::focus_holds(fixture.ctx(), craft_keymap::Chord::plain(key));
-    assert!(holds(craft_keymap::Key::T) && holds(craft_keymap::Key::Space), "the field names a letter and Space as its own");
-    fixture.frame(vec![craft_ui::testing::input::key_press(Key::T, Modifiers::NONE), craft_ui::testing::input::text("t")]);
-    fixture.frame(vec![craft_ui::testing::focus::key_release(Key::T, Modifiers::NONE)]);
+    let holds = |key| halopdf_ui::runtime::keys::focus_holds(fixture.ctx(), halopdf_keymap::Chord::plain(key));
+    assert!(holds(halopdf_keymap::Key::T) && holds(halopdf_keymap::Key::Space), "the field names a letter and Space as its own");
+    fixture.frame(vec![halopdf_ui::testing::input::key_press(Key::T, Modifiers::NONE), halopdf_ui::testing::input::text("t")]);
+    fixture.frame(vec![halopdf_ui::testing::focus::key_release(Key::T, Modifiers::NONE)]);
     fixture.idle(2);
     assert_eq!(*text.borrow(), "t", "the field gets the text");
     assert!(!app_read.borrow().contains(&Key::T), "and the app reads no press of it");
@@ -111,8 +111,8 @@ fn a_letter_typed_into_a_field_is_its_own() {
 /// where it is.
 #[trial]
 fn a_one_shot_focus_request_takes_the_keys_and_when_none_leaves_a_held_focus() {
-    use craft_ui::buttons::Button;
-    use craft_ui::runtime::focus::FocusRequest;
+    use halopdf_ui::buttons::Button;
+    use halopdf_ui::runtime::focus::FocusRequest;
     let (inline, search) = (Rc::new(RefCell::new(String::new())), Rc::new(RefCell::new(String::new())));
     let (open, show_search) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(false)));
     let (typed, found, opened, searching) = (inline.clone(), search.clone(), open.clone(), show_search.clone());
@@ -280,7 +280,7 @@ fn a_bound_caret_moves_the_caret_and_follows_it() {
 /// as an agent's click reply comes with it (the control channel answers with the pass that ran the input).
 #[trial]
 fn the_clear_part_empties_the_field_in_the_pass_of_its_click() {
-    use craft_ui::testing::focus::AccessActionKind;
+    use halopdf_ui::testing::focus::AccessActionKind;
     let id = Rc::new(Cell::new(Id::NULL));
     let field = id.clone();
     // The app's own text, as a search panel's query is.

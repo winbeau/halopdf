@@ -2,13 +2,13 @@
 //! closes; Escape closes and keeps the value; inside a popover, the picker's own popover nests in the parent, which
 //! stays open through the pick.
 
-use craft_ui::bars::{Bar, BarKind};
-use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Role, Show as _, ShowContainer as _};
-use craft_ui::patterns::presets::{PickerField, PresetFns, PresetPicker, PresetRow, PresetSource, PresetState, PresetView};
-use craft_ui::popover::Popover;
-use craft_ui::testing::{Fixture, MemoRun, last_frame_memo_runs, last_pass_runs, trial};
 use egui::{Key, Modifiers, Vec2};
+use halopdf_ui::bars::{Bar, BarKind};
+use halopdf_ui::buttons::Button;
+use halopdf_ui::contract::{Bind, Role, Show as _, ShowContainer as _};
+use halopdf_ui::patterns::presets::{PickerField, PresetFns, PresetPicker, PresetRow, PresetSource, PresetState, PresetView};
+use halopdf_ui::popover::Popover;
+use halopdf_ui::testing::{Fixture, MemoRun, last_frame_memo_runs, last_pass_runs, trial};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

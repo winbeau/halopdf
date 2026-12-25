@@ -1,14 +1,14 @@
-//! Raw input in the input hook, key events converted to craft-keymap's key types, `InputOptions`.
+//! Raw input in the input hook, key events converted to halopdf-keymap's key types, `InputOptions`.
 
 use super::control_click::ControlClick;
 use crate::runtime::commands::ClipContent;
 use crate::runtime::frame::PerViewport;
 use crate::runtime::pen::PenPass;
-use craft_behavior::one_press::split_after_first_press;
-use craft_behavior::{Buttons, PointerButton, PointerEvent, PointerKind, PointerSample, WheelPhase, WheelSource, WheelUnit};
-use craft_host::target::Os;
-use craft_keymap::{KeyInput, Mods};
 use egui::{Context, Event, Id, ImeEvent, Key, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase, Vec2, ViewportId};
+use halopdf_behavior::one_press::split_after_first_press;
+use halopdf_behavior::{Buttons, PointerButton, PointerEvent, PointerKind, PointerSample, WheelPhase, WheelSource, WheelUnit};
+use halopdf_host::target::Os;
+use halopdf_keymap::{KeyInput, Mods};
 use std::sync::Arc;
 
 pub use egui::RawInput;
@@ -144,19 +144,19 @@ pub(crate) fn stop_dragging(ctx: &Context) {
 /// One key event as the key stage reads it.
 pub(crate) enum KeyEvent {
     /// A key press, repeats included: the key as typed and everything the layout matcher reads.
-    Press { key: craft_keymap::Key, input: KeyInput, repeat: bool },
+    Press { key: halopdf_keymap::Key, input: KeyInput, repeat: bool },
     /// A key release.
     Release { input: KeyInput },
     /// Typed text.
     Text(String),
     /// egui's own clipboard events; a paste carries its text or image.
-    Clip { command: craft_behavior::EditCommand, pasted: Option<ClipContent> },
+    Clip { command: halopdf_behavior::EditCommand, pasted: Option<ClipContent> },
     /// A pointer press, which ends keyboard modality.
     PointerPress,
     /// An AccessKit action request.
     Access(Action),
     /// The held modifiers changed.
-    Modifiers(craft_keymap::Mods),
+    Modifiers(halopdf_keymap::Mods),
     /// The right Alt key (AltGr on layouts that have it) went down or up, or the window lost focus (up).
     RightAlt(bool),
     /// Anything else.
@@ -182,15 +182,15 @@ pub(crate) fn key_event(event: &Event, os: Os, latin: &[(egui::Key, char)]) -> K
         Event::Key { pressed: false, .. } => read(event).map_or(KeyEvent::Other, |input| KeyEvent::Release { input }),
         Event::Text(text) => KeyEvent::Text(text.clone()),
         Event::ModifiersChanged(modifiers) => KeyEvent::Modifiers(Mods::from_egui(modifiers, os)),
-        Event::Copy => KeyEvent::Clip { command: craft_behavior::EditCommand::Copy, pasted: None },
-        Event::Cut => KeyEvent::Clip { command: craft_behavior::EditCommand::Cut, pasted: None },
+        Event::Copy => KeyEvent::Clip { command: halopdf_behavior::EditCommand::Copy, pasted: None },
+        Event::Cut => KeyEvent::Clip { command: halopdf_behavior::EditCommand::Cut, pasted: None },
         // A pasted image is the same Paste as pasted text: the command runs, and its reader takes the image.
         Event::Paste(text) => KeyEvent::Clip {
-            command: craft_behavior::EditCommand::Paste,
+            command: halopdf_behavior::EditCommand::Paste,
             pasted: Some(ClipContent { text: Some(Arc::from(text.as_str())), ..ClipContent::default() }),
         },
         Event::PasteImage(image) => KeyEvent::Clip {
-            command: craft_behavior::EditCommand::Paste,
+            command: halopdf_behavior::EditCommand::Paste,
             pasted: Some(ClipContent { image: Some(Arc::clone(image)), ..ClipContent::default() }),
         },
         Event::PointerButton { pressed: true, .. } => KeyEvent::PointerPress,
@@ -242,8 +242,8 @@ impl Action {
     }
 
     /// The request as an `Intent::Access` payload for the sub-node `part`.
-    pub(crate) fn request(&self, part: Option<craft_behavior::PartRef>) -> craft_behavior::AccessRequest {
-        craft_behavior::AccessRequest::new(self.0.action, part, self.0.data.clone())
+    pub(crate) fn request(&self, part: Option<halopdf_behavior::PartRef>) -> halopdf_behavior::AccessRequest {
+        halopdf_behavior::AccessRequest::new(self.0.action, part, self.0.data.clone())
     }
 }
 

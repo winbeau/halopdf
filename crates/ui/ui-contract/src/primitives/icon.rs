@@ -4,11 +4,11 @@ use super::svg_set;
 use super::textures::TextureCache;
 use crate::contract::{MemoKey, MemoProps};
 use crate::style::{DataColor, Ink, StyleColor, UiTokens, ink_color, log_once};
-use craft_behavior::IconId;
-use craft_i18n::Direction;
-use craft_theme::{IconPackId, Srgba};
 use egui::emath::GuiRounding as _;
 use egui::{Color32, Painter, Rect, pos2, vec2};
+use halopdf_behavior::IconId;
+use halopdf_i18n::Direction;
+use halopdf_theme::{IconPackId, Srgba};
 use std::any::Any;
 
 pub use super::svg_set::IconSet;
@@ -57,7 +57,7 @@ pub enum IconSource<'a> {
     /// letter of its name. Painted by [`Draw::icon`](super::Draw::icon) as text, in the theme's fonts.
     Initial(char),
     /// The mark of a cursor badge, painted by the cursor-badge painter in the spec's colour or ink.
-    Mark(craft_behavior::CursorBadge),
+    Mark(halopdf_behavior::CursorBadge),
 }
 
 /// By variant, then what it draws: a glyph by its type, then by what it feeds.
@@ -280,7 +280,7 @@ impl IconSet {
     /// The built-in set a theme's `icon_pack` names: `craft.` and the set's [`id`](IconSet::id), such as
     /// `craft.tabler`; `None` for any other id.
     pub fn of_pack(id: &IconPackId) -> Option<IconSet> {
-        let name = id.as_str().strip_prefix(craft_theme::RESERVED_PREFIX)?;
+        let name = id.as_str().strip_prefix(halopdf_theme::RESERVED_PREFIX)?;
         IconSet::ALL.into_iter().find(|set| set.id() == name)
     }
 }

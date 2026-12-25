@@ -3,7 +3,7 @@
 
 use super::IconicMode;
 use super::targets::ZoneRule;
-use craft_behavior::DockSide;
+use halopdf_behavior::DockSide;
 
 /// A set of the sides of the layout's outer edge or of a group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

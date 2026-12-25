@@ -6,8 +6,8 @@ mod library;
 mod registry;
 
 pub use clipboard::{ClipContent, ClipItem, ClipboardHandle};
-pub use craft_behavior::EditCommand;
-pub use craft_keymap::{Binding, CommandDef, CommandKind, CommandRef, CommandScope, ModalRule, Platform, Scope, TypingRule};
+pub use halopdf_behavior::EditCommand;
+pub use halopdf_keymap::{Binding, CommandDef, CommandKind, CommandRef, CommandScope, ModalRule, Platform, Scope, TypingRule};
 pub use library::ChromeCommand;
 pub(crate) use library::WindowShortcut;
 pub use library::{EditCommands, NavCommand, WindowCommand};
@@ -44,10 +44,10 @@ pub(crate) use board::{fire_bound, fire_resolved, resolve_bound, resolve_scoped}
 pub(crate) use board::{keymap_built, queued_for};
 
 use crate::contract::{MemoKey, MemoProps, PlainData, Revision, Tracked};
-use craft_behavior::CommandFlags;
-use craft_behavior::edit_history::Step;
-use craft_keymap::{Chord, Overrides};
 use egui::{Context, Id, ViewportId};
+use halopdf_behavior::CommandFlags;
+use halopdf_behavior::edit_history::Step;
+use halopdf_keymap::{Chord, Overrides};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -695,6 +695,6 @@ pub(crate) fn set_modal_open(ctx: &Context, open: bool, viewport: ViewportId, ro
 }
 
 /// An undo or redo a text part or editor had nothing to do for goes to the app command of the same id (11.3).
-pub(crate) fn fall_through(ctx: &Context, command: craft_behavior::EditCommand) {
+pub(crate) fn fall_through(ctx: &Context, command: halopdf_behavior::EditCommand) {
     board::fall_through(ctx, command);
 }

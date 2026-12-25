@@ -1,15 +1,15 @@
 //! The divider every docking container shares: dragging and the layout write-back.
 
-use craft_behavior::Axis;
-use craft_behavior::dock::{Column, Group, Layout, Node, SplitSize};
-use craft_ui::contract::{Role, Tracked};
-use craft_ui::docking::frame::maximize;
-use craft_ui::docking::tree;
-use craft_ui::docking::{DockColumn, HidePanels, PanelKey, PanelSpec};
-use craft_ui::testing::memory::global;
-use craft_ui::testing::pointer;
-use craft_ui::testing::{Fixture, trial};
 use egui::{Pos2, Rect};
+use halopdf_behavior::Axis;
+use halopdf_behavior::dock::{Column, Group, Layout, Node, SplitSize};
+use halopdf_ui::contract::{Role, Tracked};
+use halopdf_ui::docking::frame::maximize;
+use halopdf_ui::docking::tree;
+use halopdf_ui::docking::{DockColumn, HidePanels, PanelKey, PanelSpec};
+use halopdf_ui::testing::memory::global;
+use halopdf_ui::testing::pointer;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -39,7 +39,7 @@ fn column() -> (Fixture, Rects) {
     (fixture, rects)
 }
 
-fn divider(fixture: &Fixture) -> craft_ui::testing::Target {
+fn divider(fixture: &Fixture) -> halopdf_ui::testing::Target {
     fixture.by_role(Role::SPLITTER).into_iter().next().expect("a divider between the two open groups")
 }
 

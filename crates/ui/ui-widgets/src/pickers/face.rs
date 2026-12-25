@@ -6,9 +6,9 @@ use crate::primitives::{ContentPainterCx, IconSpec, Span, TextRun};
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, IconLook, Ink, StyleCx, TextLook, TypeRole};
 use crate::text::{Adornment, FieldStyle, place, reserve};
-use craft_behavior::{Flow, Metrics, Proposal, Sense};
-use craft_theme::{Stateful, States};
 use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_behavior::{Flow, Metrics, Proposal, Sense};
+use halopdf_theme::{Stateful, States};
 
 /// The style of a select face: the field's metrics, the text, the faint placeholder, the thumbnail's height and its
 /// caption, and the chevron. The host owns the
@@ -143,7 +143,7 @@ impl Component for SelectFace<'_> {
     const ROLE: Role = Role::None;
     const PARTS: bool = false;
     const STOPS: bool = false;
-    const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
+    const INPUT: halopdf_behavior::Input = halopdf_behavior::Input::Display;
     const OVERLAYS: bool = false;
     type Style = SelectFaceStyle;
     type Output = Response;

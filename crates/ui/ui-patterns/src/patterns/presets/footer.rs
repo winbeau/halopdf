@@ -6,8 +6,8 @@ use crate::display::{Elide, Text};
 use crate::runtime::env::Env;
 use crate::sections::{FooterAction, FooterBar};
 use crate::tile_grid::{ThumbnailSlider, TileZoom};
-use craft_behavior::IconId;
 use egui::{Response, Ui};
+use halopdf_behavior::IconId;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -65,7 +65,7 @@ impl<K> Outcome for PresetFooterOutput<K> {
     fn story_facts(&self) -> crate::testing::StoryOutput {
         match &self.zoom {
             Some(zoom) => crate::testing::StoryOutput::of_edit(&self.response, &zoom.events),
-            None => crate::testing::StoryOutput::of_edit(&self.response, &craft_behavior::EditEvents::<f64>::new()),
+            None => crate::testing::StoryOutput::of_edit(&self.response, &halopdf_behavior::EditEvents::<f64>::new()),
         }
     }
 }

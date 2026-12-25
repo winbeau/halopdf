@@ -4,10 +4,10 @@
 use super::{Act, State, StopKey};
 use crate::runtime::egui::focus as egui_focus;
 use crate::runtime::{pointer, sampler};
-use craft_behavior::PartRef;
-use craft_behavior::Winner;
-use craft_behavior::focus::{PressFocus, classify_press};
 use egui::{Context, Id};
+use halopdf_behavior::PartRef;
+use halopdf_behavior::Winner;
+use halopdf_behavior::focus::{PressFocus, classify_press};
 
 /// What won a primary press at the begin hook.
 pub(crate) struct PressAt {

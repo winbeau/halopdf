@@ -1,11 +1,11 @@
 //! A caption above its control counts whole toward its field's least width.
 
-use craft_behavior::Proposal;
-use craft_theme::Srgba;
-use craft_ui::choice::Swatch;
-use craft_ui::contract::{FieldLayout, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft_ui::form::Field;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_behavior::Proposal;
+use halopdf_theme::Srgba;
+use halopdf_ui::choice::Swatch;
+use halopdf_ui::contract::{FieldLayout, Props as _, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::form::Field;
+use halopdf_ui::testing::{Fixture, trial};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -22,7 +22,7 @@ fn a_caption_above_a_small_control_counts_whole_toward_the_least_width() {
     let seen = least.clone();
     let field = || Field::new(CAPTION).layout(FieldLayout::Above).sizing(Sizing::Content);
     let mut fixture = Fixture::new(move |ui| {
-        let body = |ui: &mut egui::Ui, _: &mut craft_ui::contract::BodyCx<'_>| {
+        let body = |ui: &mut egui::Ui, _: &mut halopdf_ui::contract::BodyCx<'_>| {
             Swatch::new("Page", GREY).show(ui);
         };
         seen.set(field().measure_in(ui, Proposal::Min, body).x);

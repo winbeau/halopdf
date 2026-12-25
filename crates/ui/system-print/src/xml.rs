@@ -127,7 +127,7 @@ fn attribute_name(tag: &[u8]) -> &[u8] {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use craft_ui::testing::trial;
+    use halopdf_ui::testing::trial;
 
     fn with_attributes(count: usize, name: &str) -> String {
         let attributes: String = (0..count).map(|i| format!(r#" {name}{i}="v""#)).collect();

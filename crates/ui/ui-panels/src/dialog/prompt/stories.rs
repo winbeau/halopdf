@@ -10,9 +10,9 @@ use crate::runtime::env::Env;
 use crate::sections::{DialogRole, FooterButton};
 use crate::testing::{Drive, StoryData, StoryOutput, story};
 use crate::text::NumberField;
-use craft_quit::CloseScope;
-use craft_theme::variant::Tone;
 use egui::Ui;
+use halopdf_quit::CloseScope;
+use halopdf_theme::variant::Tone;
 use std::time::Duration;
 
 /// How long before the recovery folder was listed the document was autosaved, from a few seconds to days.
@@ -67,7 +67,7 @@ fn alert(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
 /// the hosted alert that says so.
 #[story(Alert<'static>, covers = [], drive = Drive::Never)]
 fn range_alert(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    // `RangeAlert` is `#[non_exhaustive]` with no constructor outside craft-ui-widgets, so the story raises one
+    // `RangeAlert` is `#[non_exhaustive]` with no constructor outside halopdf-ui-widgets, so the story raises one
     // through a real field commit instead of building it.
     let mut size = *data.value("size", Some(50.0));
     let field = NumberField::new("Size", Bind::bound(&mut size)).range(1.0..=100.0).unit("%").show(ui);

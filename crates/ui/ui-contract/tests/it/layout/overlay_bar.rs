@@ -1,12 +1,12 @@
 //! A scroll body with an overlay bar (`Scroll::overlay`): the content keeps the whole view, the bar lies in the
 //! container's end padding, and it shows only while the pointer is over the container.
 
-use craft_ui::contract::{ContainerProps, Pad, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
-use craft_ui::runtime::env::{Direction, with_env};
-use craft_ui::testing::{Frames, pointer, trial};
-use craft_ui_test_kit::body::Slab;
-use craft_ui_test_kit::contract::{Probe, Seen};
 use egui::{Pos2, Rect, Shape, Ui, Vec2};
+use halopdf_ui::contract::{ContainerProps, Pad, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
+use halopdf_ui::runtime::env::{Direction, with_env};
+use halopdf_ui::testing::{Frames, pointer, trial};
+use halopdf_ui_test_kit::body::Slab;
+use halopdf_ui_test_kit::contract::{Probe, Seen};
 use std::cell::RefCell;
 
 /// Half a pixel at the scales the box runs.

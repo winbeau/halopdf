@@ -14,8 +14,8 @@ use crate::testing::input::{key_press, key_reached, slop};
 use crate::testing::pointer::{self, moved, press, release};
 use crate::testing::sensing::{self, ProbeRoot};
 use crate::testing::{Frames, trial};
-use craft_behavior::{EditCommand, Input, Intent, Metrics, Sense};
 use egui::{Event, Id, ImeEvent, Key, Modifiers, Pos2, Rect, Response, Ui, ViewportId};
+use halopdf_behavior::{EditCommand, Input, Intent, Metrics, Sense};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -520,7 +520,7 @@ fn a_pasted_image_runs_the_paste_a_pasted_text_runs() {
 }
 
 /// What an F6 press did under `overrides`: whether it reached egui, and the ids of the commands it fired.
-fn f6_under(overrides: Option<craft_keymap::Overrides>) -> (bool, Vec<String>) {
+fn f6_under(overrides: Option<halopdf_keymap::Overrides>) -> (bool, Vec<String>) {
     let (host, mut show) = host_window();
     let mut frames = Frames::new();
     if let Some(overrides) = overrides {
@@ -537,10 +537,10 @@ fn f6_under(overrides: Option<craft_keymap::Overrides>) -> (bool, Vec<String>) {
 #[trial]
 fn an_app_binding_on_f6_beats_the_pane_move() {
     assert_eq!(f6_under(None), (false, Vec::new()), "by default F6 is the window's pane move");
-    let mut bound = craft_keymap::Overrides::default();
+    let mut bound = halopdf_keymap::Overrides::default();
     bound.insert(EditCommands::Delete.id(), vec!["F6".to_owned()]);
     assert_eq!(f6_under(Some(bound)), (true, vec![EditCommands::Delete.id().to_owned()]), "a command bound to F6 takes it");
-    let mut unbound = craft_keymap::Overrides::default();
+    let mut unbound = halopdf_keymap::Overrides::default();
     unbound.insert(NavCommand::NextPane.id(), Vec::new());
     assert_eq!(f6_under(Some(unbound)), (true, Vec::new()), "with the pane move unbound, F6 is egui's");
 }

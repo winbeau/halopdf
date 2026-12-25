@@ -6,24 +6,24 @@
 
 use std::hash::Hash;
 
-use craft_behavior::{DisplayOrder, Flow, IconId, Insets, ItemSource, Metrics, NavShape, PartKey, Roving, Selection, SelectionChange, Sense};
-use craft_keymap::{Chord, CommandRef, Key};
-use craft_theme::{Stateful, States};
-use craft_ui::buttons::IconButton;
-use craft_ui::contract::{
+use egui::{ColorImage, CornerRadius, Rect, Response, Ui, Vec2};
+use halopdf_behavior::{DisplayOrder, Flow, IconId, Insets, ItemSource, Metrics, NavShape, PartKey, Roving, Selection, SelectionChange, Sense};
+use halopdf_keymap::{Chord, CommandRef, Key};
+use halopdf_theme::{Stateful, States};
+use halopdf_ui::buttons::IconButton;
+use halopdf_ui::contract::{
     Access, Bind, CollectionEvent, Common, Component, ContextMenuRequest, Cx, DisabledLook, Focus as _, MeasureCx, Name, NoValue, Outcome, Overlay,
     OverlayUi, Overlays as _, PaintUi, PartsCx, Props as _, Remember as _, Role, SelectMode, SetPosition, Show as _, ShowCollection as _,
     Styled as _, WordSetCx as _,
 };
-use craft_ui::display::{Picture, PictureSize};
-use craft_ui::list::{ThumbAspect, ThumbSize};
-use craft_ui::primitives::textures::{Revision, ThumbSource, Thumbnails};
-use craft_ui::primitives::{ContentPainterCx, HAlign, IconSpec, PaintShape, StrokeWidth, TextRun};
-use craft_ui::runtime::env::Label;
-use craft_ui::runtime::focus::KeyUse;
-use craft_ui::style::{ComponentStyle, Flags, FocusLook, RuleKind, StyleColor, StyleCx, TypeRole};
-use craft_ui::tile_grid::{CaptionPlace, Tile, TileGrid};
-use egui::{ColorImage, CornerRadius, Rect, Response, Ui, Vec2};
+use halopdf_ui::display::{Picture, PictureSize};
+use halopdf_ui::list::{ThumbAspect, ThumbSize};
+use halopdf_ui::primitives::textures::{Revision, ThumbSource, Thumbnails};
+use halopdf_ui::primitives::{ContentPainterCx, HAlign, IconSpec, PaintShape, StrokeWidth, TextRun};
+use halopdf_ui::runtime::env::Label;
+use halopdf_ui::runtime::focus::KeyUse;
+use halopdf_ui::style::{ComponentStyle, Flags, FocusLook, RuleKind, StyleColor, StyleCx, TypeRole};
+use halopdf_ui::tile_grid::{CaptionPlace, Tile, TileGrid};
 
 use super::GroupLevel;
 
@@ -38,7 +38,7 @@ const MORE: PartKey = PartKey::new("more");
 /// The keys the strip takes while it holds focus: Up and Down step the tiles as the chevrons do.
 const STEP_KEYS: &[Chord] = &[Chord::plain(Key::Up), Chord::plain(Key::Down)];
 
-craft_ui::words! {
+halopdf_ui::words! {
     /// The words of the in-ribbon gallery.
     pub struct GalleryWords {
         up: "gallery.up" = "Previous row";
@@ -59,7 +59,7 @@ craft_ui::words! {
 /// - Each tile's picture is [`aspect`](Gallery::aspect) times as wide as the medium thumbnail is high (square unless
 ///   set), and with `CaptionPlace::Below` the tile names its item under the picture (a style gallery's 'Normal').
 #[must_use = "show the gallery with `show`"]
-#[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
+#[derive(halopdf_ui::contract::Component, halopdf_ui::contract::Props)]
 #[component(overlay, probe(Gallery<'static, usize>))]
 pub struct Gallery<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
     #[common]
@@ -404,7 +404,7 @@ impl GalleryTileStyle {
 
 /// The face a tile part wears: its picture, and in a captioned gallery the item's name under it, inside the tile's
 /// selection look.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(unregistered)]
 struct GalleryTile<'a> {
     #[common]
@@ -524,7 +524,7 @@ struct SheetStyle {
 }
 
 /// Every tile of a gallery with its name under it, in columns as wide as the longest name.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(unregistered)]
 struct Sheet<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
     #[common]
@@ -664,7 +664,7 @@ struct StepButtonStyle {
 
 /// The face of a button at the end of a framed gallery: a mark, on a fill only under the pointer that fills the
 /// button's part of the frame and follows the frame's corners.
-#[derive(craft_ui::contract::Component)]
+#[derive(halopdf_ui::contract::Component)]
 #[component(unregistered)]
 struct StepButton {
     #[common]

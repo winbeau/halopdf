@@ -2,13 +2,13 @@
 //! that shows inside the clip takes it, as a tool takes an agent's press anywhere on the document; a part the clip hides
 //! wholly (a handle past the window's edge) does not.
 
-use craft_behavior::{HitShape, PartKey, PressPhase, Sense};
-use craft_ui::contract::{Common, Component, Cx, PartsCx, Pointer as _, Role, Show as _};
-use craft_ui::style::StyleCx;
-use craft_ui::testing::pointer::{moved, press};
-use craft_ui::testing::{Frames, trial};
-use craft_ui_test_kit::contract::PlainStyle;
 use egui::{Pos2, Rect, Response, Vec2};
+use halopdf_behavior::{HitShape, PartKey, PressPhase, Sense};
+use halopdf_ui::contract::{Common, Component, Cx, PartsCx, Pointer as _, Role, Show as _};
+use halopdf_ui::style::StyleCx;
+use halopdf_ui::testing::pointer::{moved, press};
+use halopdf_ui::testing::{Frames, trial};
+use halopdf_ui_test_kit::contract::PlainStyle;
 use std::cell::Cell;
 
 const HANDLE: PartKey = PartKey::new("handle");

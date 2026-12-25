@@ -1,5 +1,5 @@
 [package]
-name = "craft-window"
+name = "halopdf-window"
 description = "Decide who draws the window frame (the desktop or the app) so every Craft app gets the same titlebar and borders per desktop, make an app-drawn strip act as the title bar, and keep the window list, cascade placement and Window menu for apps with one window per document."
 version.workspace = true
 edition.workspace = true
@@ -17,10 +17,10 @@ appkit = ["dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:muda"]
 
 [dependencies]
 egui = { workspace = true, optional = true }
-craft-atomic = { workspace = true }
-craft-behavior = { workspace = true }
-craft-host = { workspace = true }
-craft-settings = { workspace = true }
+halopdf-atomic = { workspace = true }
+halopdf-behavior = { workspace = true }
+halopdf-host = { workspace = true }
+halopdf-settings = { workspace = true }
 serde_json = { workspace = true }
 
 # Only Linux and the BSDs probe a Wayland compositor; everywhere else the frame is the OS's.
@@ -37,11 +37,11 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSBundle", "NSEnumerator", "NSGeometry", "NSLocale", "NSProcessInfo", "NSString"], optional = true }
 
 # `caps_lock`: the toggle bit of the Caps Lock key, through winsafe's safe wrapper (the workspace forbids `unsafe`).
-# `win32`: the window procedure of an app-drawn frame and layered-window opacity; craft-win32 holds the `unsafe` calls,
+# `win32`: the window procedure of an app-drawn frame and layered-window opacity; halopdf-win32 holds the `unsafe` calls,
 # `raw-window-handle` is the root window's handle from eframe.
 [target.'cfg(windows)'.dependencies]
 winsafe = { version = "0.0.29", default-features = false, features = ["user"] }
-craft-win32 = { workspace = true }
+halopdf-win32 = { workspace = true }
 raw-window-handle = "0.6"
 
 [dev-dependencies]

@@ -85,7 +85,7 @@ fn motion_reply(namespace: &str, value: &Value<'_>, legacy: bool) -> Option<bool
     decode_motion(namespace, unwrap_legacy(value, legacy)?)
 }
 // `None` means malformed. Any string is an answer, the empty one included: what the buttons
-// mean, and what an unusable layout falls back to, is craft-window's call.
+// mean, and what an unusable layout falls back to, is halopdf-window's call.
 fn decode_layout(value: &Value<'_>) -> Option<String> {
     let Value::Str(s) = value else { return None };
     Some(s.as_str().trim().to_string())

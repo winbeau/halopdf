@@ -1,9 +1,9 @@
 //! The in-window bar's own rules over the model.
 
-use craft_host::target::Os;
-use craft_menu::{Item, Menu, MenuBar, MenuBarUi, Node};
-use craft_ui::contract::Tracked;
-use craft_ui::testing::{Fixture, trial};
+use halopdf_host::target::Os;
+use halopdf_menu::{Item, Menu, MenuBar, MenuBarUi, Node};
+use halopdf_ui::contract::Tracked;
+use halopdf_ui::testing::{Fixture, trial};
 
 /// A submenu the app disables stays greyed and never opens, though its rows could be chosen
 /// (Open Recent with a placeholder row while the app keeps no recent files).

@@ -1,4 +1,4 @@
-//! `craft_platform::temp`.
+//! `halopdf_desktop::temp`.
 #![allow(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 use crate::temp::*;
