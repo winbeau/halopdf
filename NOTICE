@@ -113,7 +113,7 @@ google/fonts at a pinned commit, verified by SHA-256, all under the SIL Open Fon
 "Downloaded at build time" table in ATTRIBUTION.md.
 
 Asset licences are not visible to cargo-deny; keep this file current whenever assets or asset-bundling
-dependencies change (plan/adr/0002, 0006).
+dependencies change.
 
 Bundled egui font icons
 

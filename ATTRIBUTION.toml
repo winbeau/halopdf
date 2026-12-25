@@ -1,4 +1,4 @@
-# ATTRIBUTION.toml: one entry per asset (clean-room.md and licences.md). The source of truth for provenance and licences.
+# ATTRIBUTION.toml: one entry per asset (AGENTS.md rule 4). The source of truth for provenance and licences.
 # ATTRIBUTION.md is generated from this file: `cargo xtask assets --write`. Checked by `cargo xtask assets` (part of `xtask ci`).
 #
 # [[asset]]    a file in this repository ; `sha256` must match the file.
@@ -7,8 +7,8 @@
 # [[build_input]] an optional build input outside this repository (craft-fonts via CRAFT_FONTS_DIR, craft-i18n via CRAFT_I18N_DIR);
 #              never committed or downloaded here, its own repository attributes each file.
 #
-# licence: SPDX expression from the allowlist in licences.md. adobe_data = true marks the closed list of
-# Adobe-authored non-visual technical data allowed by clean-room.md.
+# licence: SPDX expression from the allowlist in xtask/src/assets.rs. adobe_data = true marks the closed list of
+# Adobe-authored non-visual technical data allowed by docs/development.md.
 
 [[asset]]
 path = "assets/icons/accessibility.svg"
@@ -6452,7 +6452,7 @@ licence = "BSD-3-Clause"
 licence_file = "licenses/pdf-backend/hayro-cmap/LICENSE.txt"
 kind = "data"
 adobe_data = true
-usage = "Character-code mapping tables required to read CJK PDFs. Non-visual data, allowed by AGENTS.md §1.1"
+usage = "Character-code mapping tables required to read CJK PDFs. Non-visual data, allowed by docs/development.md"
 sha256 = "ddf37af521d904d5646c2fc37b2b7e912dc1b56f0d210190b61f598154758e46"
 
 [[asset]]
@@ -6464,7 +6464,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "licenses/pdf-backend/hayro-interpret/LICENSE-MIT"
 kind = "data"
 adobe_data = true
-usage = "Glyph widths and encodings for non-embedded standard fonts. Non-visual data, allowed by AGENTS.md §1.1"
+usage = "Glyph widths and encodings for non-embedded standard fonts. Non-visual data, allowed by docs/development.md"
 sha256 = "2ec9e608573eda459de1e1d9bda3bb494315e36bee885acc88912a11fe0caa41"
 
 [[asset]]
