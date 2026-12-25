@@ -244,6 +244,22 @@ pub fn typed_signature_at(page: usize, at: [f64; 2], text: &str, height: f64, ro
     halopdf_engine::typed_signature_shape(at, text, height, rotation).map(|shape| new(page, shape, String::new(), author))
 }
 
+/// The first character of a saved signature that its fonts can't draw, if it was typed.
+pub fn undrawn(sig: &SavedSignature) -> Option<char> {
+    match sig {
+        SavedSignature::Typed(text) => halopdf_engine::script_missing(text),
+        SavedSignature::Drawn(_) | SavedSignature::Image(_) => None,
+    }
+}
+
+/// Why a signature with `c` in it can't be used.
+pub(crate) fn undrawn_message(c: char) -> String {
+    crate::i18n::fmt(
+        tl!("The signature fonts can't draw “{c}” ({code}). Type it another way, or use Draw or Image."),
+        &[("c", &c.to_string()), ("code", &format!("U+{:04X}", u32::from(c)))],
+    )
+}
+
 /// Place a saved signature or initials, upright as `info`'s page is displayed.
 pub fn place(page: usize, info: &PageInfo, at: [f64; 2], sig: &SavedSignature, initials: bool, author: &str) -> Option<Edit> {
     let rotation = i64::from(info.rotation);
@@ -362,7 +378,7 @@ pub enum FillOutcome {
     CreateSignature,
     /// No initials yet.
     CreateInitials,
-    /// Nothing placed, and why (today's date can't be written into the PDF yet).
+    /// Nothing placed, and why (today's date can't be written into the PDF yet, the signature can't be drawn).
     Refused(String),
     /// Escape with nothing left to close: the tool goes back to Select.
     Leave,
@@ -468,14 +484,18 @@ impl<'a> FillSignTool<'a> {
                 Ok(text) => FillOutcome::Edit(Box::new(typed_with(page, top, text, text_size, rotation, author, look))),
                 Err(why) => FillOutcome::Refused(why.clone()),
             }),
-            FillTool::Signature => match signature {
-                Some(s) => place(page, p, at, s, false, author).map(|e| FillOutcome::Signature { edit: Box::new(e), page }),
-                None => Some(FillOutcome::CreateSignature),
-            },
-            FillTool::Initials => match initials {
-                Some(s) => place(page, p, at, s, true, author).map(|e| FillOutcome::Signature { edit: Box::new(e), page }),
-                None => Some(FillOutcome::CreateInitials),
-            },
+            FillTool::Signature | FillTool::Initials => {
+                let short = tool == FillTool::Initials;
+                let Some(s) = (if short { initials } else { signature }) else {
+                    return Some(if short { FillOutcome::CreateInitials } else { FillOutcome::CreateSignature });
+                };
+                // A click that places nothing says why.
+                Some(match (place(page, p, at, s, short, author), undrawn(s)) {
+                    (Some(edit), _) => FillOutcome::Signature { edit: Box::new(edit), page },
+                    (None, Some(c)) => FillOutcome::Refused(undrawn_message(c)),
+                    (None, None) => FillOutcome::Refused(tl!("The saved signature has nothing to draw.").to_string()),
+                })
+            }
             mark => {
                 let mark = mark.mark()?;
                 let rect = mark.rect_at(at, rotation);

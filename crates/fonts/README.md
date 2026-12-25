@@ -80,7 +80,7 @@ needed.
 wasm32 builds embed only BIZ UDPGothic Regular and any `Arab`, `Telu`, `Hebr` or `Thai` face, to keep the web build small: the web build
 currently has no Chinese face, so Chinese there still shows the replacement glyph.
 Font files are never
-committed here (docs/development.md "Fonts and attribution").
+committed here (docs/development.md "字体和素材的来源").
 
 The full font subsystem (parsing, shaping, subsetting and embedding) arrives with M2.2/M7.
 
@@ -88,7 +88,7 @@ The full font subsystem (parsing, shaping, subsetting and embedding) arrives wit
 Document font inputs use `embedding`: bounded static TrueType/OpenType-CFF validation,
 exact program preservation, Unicode/CID/GID mapping and full-face subset completion.
 `shaping` uses the same program with harfrust and UAX #9; source UI fallback fonts are
-never exported. See [existing-text editing](../../docs/editing-existing-text.md).
+never exported. What this means for the user is in the [guide](../../docs/guide/editing-text.md).
 
 `pdf::embedded_sfnt_within` reconstructs a missing Unicode cmap for Identity-H TrueType
 subsets from the PDF's ToUnicode and CID-to-glyph maps, and completes a THSarabunPSK subset's

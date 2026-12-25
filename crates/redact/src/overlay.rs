@@ -2,6 +2,8 @@
 
 use std::borrow::Cow;
 
+use halopdf_edit::{MarkText, from_a_face, mark_line_width};
+
 use super::{Mark, RedactError};
 
 /// Shared by every selected page, including fills, text and PDF operators.
@@ -42,7 +44,12 @@ fn repeat_line(text: &str, across: f64, down: f64, remaining: usize) -> Result<(
     Ok((line, down))
 }
 
-pub(super) fn content(marks: &[&Mark], remaining: &mut usize) -> Result<Vec<u8>, RedactError> {
+/// The most bytes that show one character from a face of its own: a font, a place and a code.
+const SHAPED_CHARACTER: usize = 64;
+
+/// The boxes of a page's `marks` and their overlay text, written with the standard fonts and, for what those lack, the
+/// faces of `text`, which has every overlay's characters.
+pub(super) fn content(marks: &[&Mark], text: &MarkText, remaining: &mut usize) -> Result<Vec<u8>, RedactError> {
     let n = |v: f64| {
         let s = format!("{:.3}", v);
         s.trim_end_matches('0').trim_end_matches('.').to_string()
@@ -78,7 +85,7 @@ pub(super) fn content(marks: &[&Mark], remaining: &mut usize) -> Result<Vec<u8>,
             halopdf_annot::OverlayFont::Times => ("PCTimes", halopdf_fonts::Std14::TimesRoman),
             halopdf_annot::OverlayFont::Courier => ("PCCour", halopdf_fonts::Std14::Courier),
         };
-        let width = move |s: &str, size: f64| face.text_width(s, size);
+        let width = move |s: &str, size: f64| mark_line_width(s, size, |s, size| face.text_width(s, size));
         let [cr, cg, cb] = look.color.map(|v| v.clamp(0.0, 1.0));
         for r in &m.rects {
             let (w, h) = (r[2] - r[0], r[3] - r[1]);
@@ -99,9 +106,12 @@ pub(super) fn content(marks: &[&Mark], remaining: &mut usize) -> Result<Vec<u8>,
             } else {
                 (Cow::Borrowed(m.overlay.as_str()), 1)
             };
-            // Every row is identical: measure and encode it once, without a Vec of copies.
-            let encoded = halopdf_fonts::literal(&halopdf_fonts::win_ansi(&line));
-            if encoded.len().checked_add(4).and_then(|n| n.checked_mul(count)).is_none_or(|n| n > *c.remaining) {
+            // Every row is identical: measure and encode it once, without a Vec of copies. One with characters from a face of
+            // their own places each of them, so it is written row by row, once it is known to fit.
+            let shaped = line.chars().any(from_a_face);
+            let encoded = if shaped { Vec::new() } else { halopdf_fonts::literal(&halopdf_fonts::win_ansi(&line)) };
+            let row = if shaped { line.len().checked_mul(SHAPED_CHARACTER) } else { encoded.len().checked_add(4) };
+            if row.and_then(|n| n.checked_mul(count)).is_none_or(|n| n > *c.remaining) {
                 return Err(RedactError::OverlayLimit);
             }
             let lw = width(&line, size);
@@ -116,10 +126,17 @@ pub(super) fn content(marks: &[&Mark], remaining: &mut usize) -> Result<Vec<u8>,
                 return Err(RedactError::OverlayLimit);
             }
             c.push(format!("q {} {} {} {} re W n BT {} {} {} rg /{res} {} Tf ", n(r[0]), n(r[1]), n(w), n(h), n(cr), n(cg), n(cb), n(size)))?;
+            let mut current = None;
             for _ in 0..count {
-                c.push(format!("1 0 0 1 {} {} Tm ", n(x), n(y)))?;
-                c.push(&encoded)?;
-                c.push(b" Tj ")?;
+                if shaped {
+                    let mut row = Vec::new();
+                    text.show(&mut row, &line, x, y, size, res, |s| face.text_width(s, size), &mut current);
+                    c.push(&row)?;
+                } else {
+                    c.push(format!("1 0 0 1 {} {} Tm ", n(x), n(y)))?;
+                    c.push(&encoded)?;
+                    c.push(b" Tj ")?;
+                }
                 y -= size * 1.2;
             }
             c.push(b"ET Q\n")?;

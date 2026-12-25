@@ -1,10 +1,5 @@
-//! Where a row of rewrapped text may end besides a space: between two characters when either is
-//! written without spaces between words (Chinese and Japanese ideographs and kana), following the
-//! simple cases of Unicode line breaking (UAX #14, class ID). The row must not then begin with a
-//! character that closes or follows (closing brackets and quotes, commas and full stops, small
-//! kana, the prolonged sound mark, iteration marks) or end with one that opens (opening brackets
-//! and quotes, currency signs before an amount): the line-start and line-end prohibitions of
-//! JIS X 4051 ("kinsoku"), which UAX #14 gives as classes CL, CP, EX, IS, NS and OP, PR.
+//! Where a row of rewrapped text may end besides a space. Chinese and Japanese break between
+//! characters as [`halopdf_fonts::linebreak`] says.
 //!
 //! Thai is also written without spaces between words, but a row may not end between any two of its
 //! characters: its words need a dictionary to find. They come from ICU4X's dictionary line
@@ -18,6 +13,9 @@ use std::sync::LazyLock;
 
 use icu_segmenter::options::LineBreakOptions;
 use icu_segmenter::{LineSegmenter, LineSegmenterBorrowed};
+
+pub(crate) use halopdf_fonts::linebreak::ideographic;
+use halopdf_fonts::linebreak::{no_end, no_start};
 
 /// The dictionary segmenter, built once: its data is compiled in, so building it cannot fail.
 static SEGMENTER: LazyLock<LineSegmenterBorrowed<'static>> = LazyLock::new(|| LineSegmenter::new_dictionary(LineBreakOptions::default()));
@@ -57,78 +55,10 @@ fn thai_breaks(word: &str) -> Vec<usize> {
         .collect()
 }
 
-/// Writing with no spaces between words, where a row may end between two characters (UAX #14 ID).
-pub(crate) fn ideographic(c: char) -> bool {
-    matches!(c,
-        '\u{2e80}'..='\u{2fdf}' // CJK radicals, Kangxi radicals
-        | '\u{3000}'..='\u{303f}' // CJK symbols and punctuation
-        | '\u{3040}'..='\u{30ff}' // hiragana, katakana
-        | '\u{3190}'..='\u{31ff}' // kanbun, CJK strokes, katakana phonetic extensions
-        | '\u{3400}'..='\u{4dbf}' // CJK extension A
-        | '\u{4e00}'..='\u{9fff}' // CJK unified ideographs
-        | '\u{f900}'..='\u{faff}' // CJK compatibility ideographs
-        | '\u{fe30}'..='\u{fe4f}' // CJK compatibility forms
-        | '\u{ff00}'..='\u{ffef}' // half-width and full-width forms
-        | '\u{20000}'..='\u{3fffd}' // supplementary ideographic planes
-    )
-}
-
-/// Characters that must not begin a row: closing brackets and quotes, and the punctuation, small
-/// kana and marks that belong to the character before them (UAX #14 CL, CP, EX, IS, NS). The
-/// ideographic space breaks after itself, not before (BA): it is Japanese spacing and indentation.
-fn no_start(c: char) -> bool {
-    matches!(c,
-        ')' | ']' | '}' | '»' | '’' | '”' | '!' | '?' | ',' | '.' | ':' | ';' | '%' | '‰' | '°' | '℃'
-        | '‐' | '–' | '〜' | '‼' | '⁇' | '⁈' | '⁉' | '・' | '\u{3000}'
-        | '、' | '。' | '〃' | '〆' | '々' | '〻' | '〕' | '〉' | '》' | '」' | '』' | '】' | '〙' | '〗' | '〟' | '〞'
-        | 'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'っ' | 'ゃ' | 'ゅ' | 'ょ' | 'ゎ' | 'ゕ' | 'ゖ'
-        | 'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ッ' | 'ャ' | 'ュ' | 'ョ' | 'ヮ' | 'ヵ' | 'ヶ'
-        | '゛' | '゜' | 'ゝ' | 'ゞ' | '゠' | 'ー' | 'ヽ' | 'ヾ'
-        | '\u{31f0}'..='\u{31ff}' // small katakana for Ainu
-        | '！' | '％' | '）' | '，' | '．' | '：' | '；' | '？' | '］' | '｝' | '｠' | '～'
-        | '｡' | '｣' | '､' | '･' | 'ｰ' | 'ﾞ' | 'ﾟ'
-        | '\u{ff67}'..='\u{ff6f}' // small half-width katakana
-    )
-}
-
-/// Characters that must not end a row: opening brackets and quotes, and currency signs written
-/// before an amount (UAX #14 OP, PR).
-fn no_end(c: char) -> bool {
-    matches!(
-        c,
-        '(' | '['
-            | '{'
-            | '«'
-            | '‘'
-            | '“'
-            | '$'
-            | '£'
-            | '¥'
-            | '€'
-            | '〈'
-            | '《'
-            | '「'
-            | '『'
-            | '【'
-            | '〔'
-            | '〖'
-            | '〘'
-            | '〝'
-            | '（'
-            | '［'
-            | '｛'
-            | '｟'
-            | '｢'
-            | '＄'
-            | '￡'
-            | '￥'
-    )
-}
-
 /// Whether a row may end between `before` and `after` in Chinese or Japanese, neither of them a
 /// space. Thai needs the whole word ([`breaks`]).
 fn between(before: char, after: char) -> bool {
-    (ideographic(before) || ideographic(after)) && !no_start(after) && !no_end(before) && !thai_no_start(after) && !thai_no_end(before)
+    halopdf_fonts::linebreak::between(before, after) && !thai_no_start(after) && !thai_no_end(before)
 }
 
 /// Byte offsets inside `word` (text without spaces) where a row may end, in order: never 0 or the

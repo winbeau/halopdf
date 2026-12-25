@@ -1056,6 +1056,42 @@ impl Document {
         r
     }
 
+    /// [`Self::add`] for a stream that many objects use, such as the outline of a letter that every form field writes
+    /// again: one with the bytes and entries of a stream added so before, or named to [`Self::share`], is that stream.
+    /// Nobody may change such a stream in place.
+    pub fn add_shared(&mut self, stream: Stream) -> ObjRef {
+        let key = stream_key(&stream);
+        let known = self.shared.as_ref().and_then(|shared| shared.get(&key)).copied();
+        // An undone edit, or one from outside, may have left something else there.
+        if let Some(r) = known
+            && matches!(&*self.get(r), Object::Stream(s) if same_stream(s, &stream))
+        {
+            return r;
+        }
+        let r = self.add(Object::Stream(stream));
+        Arc::make_mut(self.shared.get_or_insert_default()).insert(key, r);
+        r
+    }
+
+    /// Lets [`Self::add_shared`] give out these streams, which the file has already.
+    pub fn share(&mut self, streams: impl IntoIterator<Item = ObjRef>) {
+        let mut found: Vec<(u64, ObjRef)> = Vec::new();
+        for r in streams {
+            if let Object::Stream(s) = &*self.get(r) {
+                found.push((stream_key(s), r));
+            }
+        }
+        let shared = Arc::make_mut(self.shared.get_or_insert_default());
+        for (key, r) in found {
+            shared.entry(key).or_insert(r);
+        }
+    }
+
+    /// Whether [`Self::share`] or [`Self::add_shared`] was called: what the file has needs to be named once.
+    pub fn shares_streams(&self) -> bool {
+        self.shared.is_some()
+    }
+
     /// Find a never-used number, retaining the high-water mark for incremental /Size.
     /// Exhausted hints fall back to gaps without replacing source or overlay objects.
     fn allocate_num(&mut self) -> u32 {
@@ -1210,6 +1246,20 @@ impl Document {
         let Some(r) = self.root() else { return false };
         matches!(self.try_get_reference(r).as_deref(), Ok(Object::Dict(d)) if d.name(b"Type") == Some(b"Catalog") || d.contains(b"Pages"))
     }
+}
+
+/// The key [`Document::add_shared`] finds a stream by.
+fn stream_key(stream: &Stream) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut key = DefaultHasher::new();
+    stream.raw.hash(&mut key);
+    key.finish()
+}
+
+/// Whether two streams say the same; only one read from a file has a `/Length`.
+fn same_stream(a: &Stream, b: &Stream) -> bool {
+    let entries = |s: &Stream| s.dict.iter().filter(|(k, _)| k.as_slice() != b"Length").count();
+    a.raw == b.raw && entries(a) == entries(b) && a.dict.iter().all(|(k, v)| k.as_slice() == b"Length" || b.dict.get(k) == Some(v))
 }
 
 /// The `/DecodeParms` entries the decoders read (ISO 32000-2 Tables 8, 11 and 13: the Flate and

@@ -1630,20 +1630,22 @@ mod revert_draft_tests {
         let fill = |app: &mut HaloPdfApp, text: &str| {
             app.apply_edit(&egui::Context::default(), Edit::SetFieldValue { name: "name".into(), value: FieldValue::Text(text.into()) })
         };
-        assert!(fill(&mut app, "张三"));
+        assert!(fill(&mut app, "\u{fdd0}三"));
         let toast = posted(&mut app);
-        assert!(toast.contains("“张” (U+5F20)") && toast.contains("other PDF viewers redraw the field"), "{toast}");
-        assert_eq!(app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "name").unwrap().value, ["张三"]);
+        assert!(toast.contains("“\u{fdd0}” (U+FDD0)") && toast.contains("other PDF viewers redraw the field"), "{toast}");
+        assert_eq!(app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "name").unwrap().value, ["\u{fdd0}三"]);
         // The shell sets the drawing language each frame; here, directly (per thread).
         let previous = crate::i18n::current();
         crate::i18n::set_current(crate::i18n::Lang::from_code("zh-hans").expect("registered"));
-        assert!(fill(&mut app, "李四"));
+        assert!(fill(&mut app, "\u{fdd1}四"));
         crate::i18n::set_current(previous);
         let toast = posted(&mut app);
-        assert!(toast.contains("此字段的字体无法显示“李”（U+674E）"), "{toast}");
-        assert!(fill(&mut app, "Ada"));
-        let silent = posted(&mut app);
-        assert!(silent.is_empty(), "{silent:?}");
+        assert!(toast.contains("此字段的字体无法显示“\u{fdd1}”（U+FDD1）"), "{toast}");
+        for drawable in ["Ada", if halopdf_fonts::cjk_has('张') { "张三" } else { "Ada" }] {
+            assert!(fill(&mut app, drawable));
+            let silent = posted(&mut app);
+            assert!(silent.is_empty(), "{silent:?}");
+        }
     }
 
     /// Text typed into a new text box is lost on close unless the save prompt appears; an empty

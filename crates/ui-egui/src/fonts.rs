@@ -58,13 +58,16 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
     let monospace = FontRef::monospace();
     let medium = FontRef::named(MEDIUM);
     let semibold = FontRef::named(SEMIBOLD);
+    // Typed signatures in the pad and the lists: in the fonts they are placed in, in the same order.
+    let signature = FontRef::signature();
     let codes: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
     let system_fonts_off = std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0");
     let mut emoji = Emoji::default();
     emoji.monochrome = noto_emoji();
     let mut fonts = UiFonts::new(&SCRIPTS)
         .app_face("JetBrainsMono", own_face(platform, "JetBrainsMono", JETBRAINS_MONO), std::slice::from_ref(&monospace))
-        .app_face("Inter", own_face(platform, "Inter", halopdf_fonts::INTER_REGULAR), &[proportional.clone(), monospace.clone()])
+        .app_face("DancingScript", FontData::from_static(halopdf_fonts::DANCING_SCRIPT), std::slice::from_ref(&signature))
+        .app_face("Inter", own_face(platform, "Inter", halopdf_fonts::INTER_REGULAR), &[proportional.clone(), monospace.clone(), signature.clone()])
         .app_face("Inter-Medium", own_face(platform, "Inter-Medium", INTER_MEDIUM), std::slice::from_ref(&medium))
         .app_face("Inter-SemiBold", own_face(platform, "Inter-SemiBold", INTER_SEMIBOLD), std::slice::from_ref(&semibold))
         .family(Family::named(MEDIUM).weight(500))
@@ -78,6 +81,11 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         .languages(&codes)
         .ui_language(lang.code())
         .cjk_rows(CjkRows::Grow);
+    if let Some(kai) = halopdf_fonts::signature_kai() {
+        let mut data = on_interface_baseline(FontData::from_static(kai.bytes));
+        data.index = kai.index;
+        fonts = fonts.app_face("SignatureKai", data, std::slice::from_ref(&signature));
+    }
     #[cfg(target_os = "macos")]
     if !system_fonts_off {
         for preload in macos_eager_ui_faces() {

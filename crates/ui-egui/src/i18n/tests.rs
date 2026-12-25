@@ -744,6 +744,18 @@ fn what_is_wrong_with_a_file_is_told_in_chinese() {
     set_current(Lang::EN);
 }
 
+/// The engine's own sentences about a character no font has are told in Chinese, whole.
+#[test]
+fn a_character_no_font_has_is_told_in_chinese() {
+    set_current(Lang::from_code("zh-hans").expect("registered"));
+    let overlay = halopdf_fonts::undrawable_message("the overlay text of a redaction mark on page 3", 'ა');
+    assert_eq!(engine_text(&overlay), "第 3 页涂黑标记的覆盖文字里的“ა”（U+10D0）哪种字体里都没有。请换一种写法");
+    let text = halopdf_engine::Session::new().create_from_text("t", "一\n\u{fdd0}").expect_err("no font has it").to_string();
+    let told = engine_text(&text);
+    assert!(told.starts_with("文字第 2 行的") && told.contains("U+FDD0"), "{told}");
+    set_current(Lang::EN);
+}
+
 /// Every error of the engine that has a translation is still worded so somewhere in the crates below the UI: a changed
 /// wording would show in English without a word.
 #[test]

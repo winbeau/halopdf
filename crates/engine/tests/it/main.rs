@@ -13,6 +13,7 @@ mod big_file_edits;
 mod bookmark_position;
 mod calculation_order;
 mod check_box_exports;
+mod chinese_everywhere;
 mod clipped_image;
 mod combo_values;
 mod comment_groups;

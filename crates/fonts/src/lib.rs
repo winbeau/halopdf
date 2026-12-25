@@ -1,9 +1,8 @@
 //! halopdf-fonts — font metrics and encodings for generated appearances (L2).
 //!
 //! Standard-14 advance widths are exact (`Std14`, ISO 32000-2 Annex D). What remains approximate
-//! is everything that needs a font *program*: this crate reads font dictionaries, never embedded
-//! programs, so it has no glyph outlines for document fonts and cannot subset or re-embed. That
-//! is phase F 4.2 in docs/plan/execution-plan.md.
+//! is what is read from font dictionaries alone. Font programs are embedded by [`embedding`] and
+//! shaped by the `shaping` module.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -16,6 +15,7 @@ pub mod embedding;
 pub mod fallback;
 pub mod installed;
 mod likeness;
+pub mod linebreak;
 pub mod pdf;
 pub mod plan;
 mod script;
@@ -31,8 +31,8 @@ pub use craft::{
 };
 pub use plan::{MAX_PLAN_GLYPHS, MAX_TYPE3_GLYPHS, PlannedType3, TextPlan};
 pub use script::{
-    GlyphError, GlyphOutline, INTER_REGULAR, MAX_SIGNATURE_CHARS, ScriptOutline, craft_glyph, face_has, glyph_at, japanese_glyph,
-    japanese_glyph_from, script_missing, script_outline,
+    DANCING_SCRIPT, GlyphError, GlyphOutline, INTER_REGULAR, MAX_SIGNATURE_CHARS, ScriptOutline, craft_glyph, face_has, glyph_at, japanese_glyph,
+    japanese_glyph_from, script_missing, script_outline, signature_kai,
 };
 pub use shaping::{
     ShapedCluster, ShapedScript, arabic_glyph, arabic_has, face_glyph, hebrew_has, latin_has, shape_arabic, shape_hebrew, shape_latin, shape_thai,
@@ -76,7 +76,7 @@ pub fn inter_width(s: &str, size: f64) -> f64 {
 }
 
 /// East Asian wide and full-width characters (Unicode UAX #11 W and F, by block).
-fn is_wide(c: char) -> bool {
+pub fn is_wide(c: char) -> bool {
     matches!(c,
         '\u{1100}'..='\u{115f}' // Hangul Jamo initials
         | '\u{2e80}'..='\u{303e}' // CJK radicals, Kangxi, ideographic description, CJK symbols
@@ -93,8 +93,9 @@ fn is_wide(c: char) -> bool {
     )
 }
 
-/// Greedy line breaking within `width` points (paragraphs split on line breaks, where CRLF counts as one; words longer
-/// than a line are broken by character).
+/// Greedy line breaking within `width` points: at spaces, and inside Chinese and Japanese where a line may end
+/// ([`linebreak::pieces`]). Paragraphs are split on line breaks, where CRLF counts as one, and words longer than a line are
+/// broken by character.
 pub fn wrap(text: &str, size: f64, width: f64) -> Vec<String> {
     wrap_with(text, size, width, helvetica_width)
 }
@@ -113,44 +114,47 @@ pub fn wrap_with(text: &str, size: f64, width: f64, measure: impl Fn(&str, f64) 
         // No word is on the line yet; an empty word (a leading space) still starts it.
         let mut fresh = true;
         for word in para.split(' ') {
-            let word_width = measure(word, size);
-            let candidate = if fresh { word_width } else { line_width + space + word_width };
-            if candidate <= width {
-                if !fresh {
-                    line.push(' ');
+            // A space goes before the word, and nothing before its other pieces.
+            for (gap, piece) in std::iter::once(true).chain(std::iter::repeat(false)).zip(linebreak::pieces(word)) {
+                let piece_width = measure(piece, size);
+                let candidate = if fresh { piece_width } else { line_width + if gap { space } else { 0.0 } + piece_width };
+                if candidate <= width {
+                    if gap && !fresh {
+                        line.push(' ');
+                    }
+                    line.push_str(piece);
+                    line_width = candidate;
+                    fresh = false;
+                    continue;
                 }
-                line.push_str(word);
-                line_width = candidate;
-                fresh = false;
-                continue;
-            }
-            // Indentation alone is not a line: drop it before an over-long word.
-            if line.trim().is_empty() {
-                line.clear();
-            } else {
-                lines.push(std::mem::take(&mut line));
-            }
-            line_width = 0.0;
-            // Broken between characters, but never before a Thai mark: it stays on its letter.
-            let mut start = 0;
-            let mut units = Vec::new();
-            for (i, ch) in word.char_indices().skip(1) {
-                if !shaped_text::joins_previous(ch) {
-                    units.extend(word.get(start..i));
-                    start = i;
-                }
-            }
-            units.extend(word.get(start..).filter(|u| !u.is_empty()));
-            for unit in units {
-                let unit_width = measure(unit, size);
-                if !line.is_empty() && line_width + unit_width > width {
+                // Indentation alone is not a line: drop it before an over-long word.
+                if line.trim().is_empty() {
+                    line.clear();
+                } else {
                     lines.push(std::mem::take(&mut line));
-                    line_width = 0.0;
                 }
-                line.push_str(unit);
-                line_width += unit_width;
+                line_width = 0.0;
+                // Broken between characters, but never before a Thai mark: it stays on its letter.
+                let mut start = 0;
+                let mut units = Vec::new();
+                for (i, ch) in piece.char_indices().skip(1) {
+                    if !shaped_text::joins_previous(ch) {
+                        units.extend(piece.get(start..i));
+                        start = i;
+                    }
+                }
+                units.extend(piece.get(start..).filter(|u| !u.is_empty()));
+                for unit in units {
+                    let unit_width = measure(unit, size);
+                    if !line.is_empty() && line_width + unit_width > width {
+                        lines.push(std::mem::take(&mut line));
+                        line_width = 0.0;
+                    }
+                    line.push_str(unit);
+                    line_width += unit_width;
+                }
+                fresh = line.is_empty();
             }
-            fresh = line.is_empty();
         }
         lines.push(line);
     }
@@ -165,15 +169,11 @@ pub fn first_undrawable(s: &str) -> Option<char> {
     s.chars().find(|c| !matches!(c, '\n' | '\r') && !win_ansi_encodable(*c))
 }
 
-/// The error for text the standard fonts can't draw ([`first_undrawable`]): which character, in
-/// what (`"the comment"`, `"the reason"`), and what can be written instead. One wording for every
-/// path that writes text in the standard fonts, so agents and users can act on it the same way.
+/// The error for text no font here can draw ([`shaped_text::first_undrawable`]): which character, in
+/// what (`"the comment"`, `"the reason"`). One wording for every
+/// path that writes text, so agents and users can act on it the same way.
 pub fn undrawable_message(what: &str, c: char) -> String {
-    format!(
-        "the standard fonts can't draw \"{}\" (U+{:04X}) in {what}; only Western European characters can be written there for now",
-        c.escape_debug(),
-        u32::from(c)
-    )
+    format!("HaloPDF's fonts can't draw \"{}\" (U+{:04X}) in {what}; write it another way", c.escape_debug(), u32::from(c))
 }
 
 /// The private key on an annotation (a comment or a form field's widget) whose appearance HaloPDF
@@ -241,6 +241,19 @@ mod tests {
         assert!(lines.iter().all(|l| l.chars().next().is_some_and(|c| !shaped_text::joins_previous(c))), "{lines:?}");
     }
 
+    /// Chinese fills the line that Latin began, breaks between any two characters and keeps its punctuation off the start
+    /// of a line.
+    #[test]
+    fn chinese_wraps_between_characters() {
+        let wrap = |text: &str, width: f64| wrap_with(text, 1.0, width, |s, _| s.chars().count() as f64);
+        assert_eq!(wrap("Name 合同编号甲方", 7.0), ["Name 合同", "编号甲方"]);
+        assert_eq!(wrap("合同编号，甲方（张三）", 4.0), ["合同编", "号，甲方", "（张三）"]);
+        assert_eq!(wrap("甲方 乙方", 3.0), ["甲方", "乙方"]);
+        assert_eq!(wrap("甲方 乙方", 4.0), ["甲方 乙", "方"]);
+        // A box narrower than a character with its punctuation still holds every character.
+        assert_eq!(wrap("张，三", 1.0), ["张", "，", "三"]);
+    }
+
     #[test]
     fn crlf_is_one_line_break() {
         assert_eq!(wrap("a\r\nb", 12.0, 100.0), ["a", "b"]);
@@ -266,7 +279,7 @@ mod tests {
         assert_eq!(first_undrawable("a\u{7}b"), Some('\u{7}'));
         assert_eq!(first_undrawable("𠀋"), Some('𠀋'));
         let m = undrawable_message("the comment", '签');
-        assert_eq!(m, "the standard fonts can't draw \"签\" (U+7B7E) in the comment; only Western European characters can be written there for now");
+        assert_eq!(m, "HaloPDF's fonts can't draw \"签\" (U+7B7E) in the comment; write it another way");
         assert!(undrawable_message("the reason", '\u{7}').contains("\"\\u{7}\" (U+0007)"));
         assert!(undrawable_message("x", '𠀋').contains("(U+2000B)"));
     }

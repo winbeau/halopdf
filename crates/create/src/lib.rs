@@ -7,6 +7,7 @@ use halopdf_cos::{Dict, Document, ObjRef, Object, PdfString, Stream, serialize};
 mod bmp;
 mod extract;
 mod heic;
+mod text_beside;
 mod text_font;
 mod upright_image;
 pub use extract::{ExtractedImage, ImageExport, extract_images, image_file, image_file_within};
@@ -856,17 +857,65 @@ pub fn from_images_with(images: &[(String, Vec<u8>)], resolution: ImageResolutio
 // ── text ────────────────────────────────────────────────────────────────────────────────────
 
 /// The text of a plain-text file. A byte order mark picks UTF-8 or UTF-16 (little or big
-/// endian) and is dropped; without one the bytes are UTF-8 when they are valid UTF-8, and
+/// endian) and is dropped; without one the bytes are UTF-8 when they are valid UTF-8, UTF-16 when they have the zero
+/// bytes that has, GB18030 (which GBK and GB2312 are part of) when they read as Chinese in it, and
 /// otherwise the Windows code page they most likely are: 1254 (Turkish) or 1252 (Western).
 pub fn decode_text(bytes: &[u8]) -> String {
     if let Some((encoding, bom)) = encoding_rs::Encoding::for_bom(bytes) {
         return encoding.decode_without_bom_handling(bytes.get(bom..).unwrap_or_default()).0.into_owned();
     }
+    if let Some(text) = utf16_without_mark(bytes) {
+        return text;
+    }
     if let Ok(text) = std::str::from_utf8(bytes) {
         return text.to_string();
     }
+    if reads_as_chinese(bytes)
+        && let Some(text) = encoding_rs::GB18030.decode_without_bom_handling_and_without_replacement(bytes)
+    {
+        return text.into_owned();
+    }
     let encoding = if turkish_code_page(bytes) { encoding_rs::WINDOWS_1254 } else { encoding_rs::WINDOWS_1252 };
     encoding.decode_without_bom_handling(bytes).0.into_owned()
+}
+
+/// UTF-16 whose byte order mark is missing: plain text has no zero bytes, and in UTF-16 the line breaks, spaces and digits
+/// of any language have one each, before or after the other byte.
+fn utf16_without_mark(bytes: &[u8]) -> Option<String> {
+    if !bytes.len().is_multiple_of(2) {
+        return None;
+    }
+    let zeros = |odd: usize| bytes.iter().skip(odd).step_by(2).filter(|b| **b == 0).count();
+    let (even, odd) = (zeros(0), zeros(1));
+    // A stray zero byte in UTF-8; English in UTF-16 is every other byte zero.
+    if (even + odd) * 4 < bytes.len() && std::str::from_utf8(bytes).is_ok() {
+        return None;
+    }
+    let encoding = match (even, odd) {
+        (0, 1..) => encoding_rs::UTF_16LE,
+        (1.., 0) => encoding_rs::UTF_16BE,
+        _ => return None,
+    };
+    encoding.decode_without_bom_handling_and_without_replacement(bytes).map(std::borrow::Cow::into_owned)
+}
+
+/// Whether the bytes outside ASCII pair up as GB18030's common characters do. In a Western file a byte above 0x7F stands
+/// between letters, which GB18030 would read as a rare character with the letter after it, or as one of its less common ones.
+fn reads_as_chinese(bytes: &[u8]) -> bool {
+    let (mut pairs, mut common, mut at) = (0usize, 0usize, 0);
+    while let Some(&lead) = bytes.get(at) {
+        at += 1;
+        if lead < 0x80 {
+            continue;
+        }
+        let Some(&trail) = bytes.get(at) else { break };
+        pairs += 1;
+        // GB2312's punctuation and its first level, the 3755 most used characters.
+        common += usize::from(matches!(lead, 0xA1..=0xA3 | 0xB0..=0xD7) && trail >= 0xA1);
+        // Four bytes where the second is a digit.
+        at += if trail.is_ascii_digit() { 3 } else { 1 };
+    }
+    pairs > 0 && common * 10 >= pairs * 7
 }
 
 /// Windows-1254 and 1252 differ only in six bytes: Ğ İ Ş ğ ı ş in 1254 are Ð Ý Þ ð ý þ in 1252.
@@ -879,19 +928,41 @@ fn turkish_code_page(bytes: &[u8]) -> bool {
 
 /// Plain text set in Helvetica on pages of `page` size with 1-inch margins. Text Helvetica can't
 /// draw (outside Western European) is set in the bundled Inter face instead, whole, when Inter
-/// draws all of it (Latin, Greek and Cyrillic letters); anything else is refused with
-/// [`CreateError::Invalid`] naming the line and the first character neither face draws. Text
+/// draws all of it (Latin, Greek and Cyrillic letters), and otherwise in Helvetica with the faces beside it that Add
+/// text writes Chinese, Japanese, Korean and Thai in. Text with a character none of them has is refused with
+/// [`CreateError::Invalid`] naming it and its line. Text
 /// HaloPDF generates goes through [`from_text_escaped`] instead.
 pub fn from_text(title: &str, text: &str, page: (f64, f64), font_size: f64) -> Result<Document, CreateError> {
     // Helvetica in WinAnsiEncoding draws it: set as it always was.
     if first_undrawable_line(text).is_none() {
-        return set_text(title, text, page, font_size, false);
+        return set_text(title, text, page, font_size, Setting::Helvetica);
     }
-    // Otherwise the bundled face, or a refusal with where it is, never `?`.
-    if let Some((line, c)) = text_font::first_missing(text) {
-        return Err(CreateError::Invalid(text_font::undrawable_message(line, c)));
+    if text_font::first_missing(text).is_none() {
+        return set_text(title, &text.chars().map(text_font::drawn_as).collect::<String>(), page, font_size, Setting::Inter);
     }
-    set_text(title, &text.chars().map(text_font::drawn_as).collect::<String>(), page, font_size, true)
+    // Marks that show nothing, which text copied from a web page has between its characters.
+    let text: String = text.chars().filter(|c| !matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')).collect();
+    // Otherwise several faces, or a refusal with where it is, never `?`.
+    match first_undrawable_anywhere(&text) {
+        Some((line, c)) => Err(CreateError::Invalid(text_font::undrawable_message(line, c))),
+        None => set_text(title, &text, page, font_size, Setting::Beside),
+    }
+}
+
+/// What a text document is set in.
+#[derive(Clone, Copy, PartialEq)]
+enum Setting {
+    Helvetica,
+    /// The bundled Inter face.
+    Inter,
+    /// Helvetica with other faces beside it ([`text_beside`]).
+    Beside,
+}
+
+/// The line (1-based) and character of the first one that no font here can draw.
+fn first_undrawable_anywhere(text: &str) -> Option<(usize, char)> {
+    let of_line = |l: &str| halopdf_fonts::shaped_text::first_undrawable(&l.replace('\u{c}', ""));
+    text.split('\n').enumerate().find_map(|(i, l)| of_line(l).map(|c| (i + 1, c)))
 }
 
 /// The line (1-based) and character of the first one Helvetica can't draw. Line breaks, tabs and
@@ -902,22 +973,18 @@ fn first_undrawable_line(text: &str) -> Option<(usize, char)> {
 
 /// What a PDF made from text HaloPDF generated says, in its first line, about characters it
 /// wrote as `[U+XXXX]`.
-pub const ESCAPED_NOTE: &str = "Characters Helvetica can't draw are written as [U+XXXX] code points.";
+pub const ESCAPED_NOTE: &str = "Characters HaloPDF's fonts can't draw are written as [U+XXXX] code points.";
 
 /// [`from_text`] for text HaloPDF generates from documents (a comment summary, a compare
-/// report), which may quote any language. Text the bundled Inter face draws all of is set as
-/// [`from_text`] sets it, nothing escaped. Otherwise each character Helvetica can't draw is
+/// report), which may quote any language. It is set as [`from_text`] sets it, but each character no font here can draw is
 /// written as `[U+XXXX]` instead of being refused or set as `?`, so nothing is lost, and the first
 /// line says so ([`ESCAPED_NOTE`]). Returns the document and how many characters were written
 /// that way.
 pub fn from_text_escaped(title: &str, text: &str, page: (f64, f64), font_size: f64) -> Result<(Document, usize), CreateError> {
-    if first_undrawable_line(text).is_some() && text_font::first_missing(text).is_none() {
-        return Ok((set_text(title, &text.chars().map(text_font::drawn_as).collect::<String>(), page, font_size, true)?, 0));
-    }
     let mut escaped = 0usize;
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
-        if matches!(c, '\n' | '\r' | '\u{c}') || halopdf_fonts::first_undrawable(c.encode_utf8(&mut [0; 4])).is_none() {
+        if c == '\u{c}' || halopdf_fonts::shaped_text::first_undrawable(c.encode_utf8(&mut [0; 4])).is_none() {
             out.push(c);
         } else {
             escaped = escaped.saturating_add(1);
@@ -928,18 +995,25 @@ pub fn from_text_escaped(title: &str, text: &str, page: (f64, f64), font_size: f
         out = format!("{ESCAPED_NOTE}\n\n{out}");
     }
     // The title is a text string in /Info, which holds any character.
-    Ok((set_text(title, &out, page, font_size, false)?, escaped))
+    Ok((from_text(title, &out, page, font_size)?, escaped))
 }
 
-/// `text` set on pages of `page` size, in Helvetica or, with `inter`, the bundled Inter face.
-fn set_text(title: &str, text: &str, page: (f64, f64), font_size: f64, inter: bool) -> Result<Document, CreateError> {
+/// `text` set on pages of `page` size.
+fn set_text(title: &str, text: &str, page: (f64, f64), font_size: f64, setting: Setting) -> Result<Document, CreateError> {
     let size = if font_size.is_finite() && font_size > 0.0 { font_size.clamp(4.0, 72.0) } else { 11.0 };
     let (w, h) = page;
     let margin = 72.0;
     let line_h = size * 1.25;
     let width = (w - 2.0 * margin).max(36.0);
     let mut doc = Document::new_empty();
-    let font = if inter { TextFont::inter(&mut doc)? } else { TextFont::helvetica(&mut doc) };
+    if setting == Setting::Beside {
+        let mut tree = Pages::of(&doc)?;
+        text_beside::set(&mut doc, &mut tree, text, page, margin, size)?;
+        tree.finish(&mut doc)?;
+        set_title(&mut doc, title);
+        return Ok(doc);
+    }
+    let font = if setting == Setting::Inter { TextFont::inter(&mut doc)? } else { TextFont::helvetica(&mut doc) };
     let lines: Vec<String> = text
         .replace("\r\n", "\n")
         .replace('\t', "    ")

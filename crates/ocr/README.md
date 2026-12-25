@@ -91,16 +91,11 @@ screen first, and Scan & OCR ▸ Correct recognized text reviews any recognition
 is applied (confidence-coloured boxes, corrections, a per-language user dictionary — a
 plain-text file in the preferences folder, so words added from a document persist on disk
 outside it until removed — Re-OCR of a region or a page, Accept/Reject), a
-multiple-file run writes searchable copies as it goes, and the automation tools `ocr_recognize`,
-`ocr_words`, `ocr_status` and `ocr_recognize_files` expose recognition headlessly.
-`ocr_words` with `retain_review` returns a bounded session-local handle; `ocr_review_apply`
-applies text corrections at the stored original boxes through its stale-document guard,
-or discards the result. Empty corrections remove words. Searchable acceptance is one undo
-step; editable acceptance writes a separate file. `ocr_dictionary` reads or atomically
-updates the UI's per-language dictionary format through an explicitly root-confined path.
+multiple-file run writes searchable copies as it goes. Searchable acceptance is one undo
+step; editable acceptance writes a separate file.
 
 Not yet: languages beyond the tested set (the built-in models read Chinese, Japanese and
 Latin; the Tesseract side is bounded by its allow-list and whatever its installed language packs cover),
-OCR in the browser (the tesseract module is compiled out for wasm32), the deep scan-cleanup
-options (descreen, background removal, edge-shadow removal), and editable glyph coverage
-beyond the available attributed faces.
+tesseract in the browser (its module is compiled out for wasm32), descreening, and editable glyph
+coverage beyond the available attributed faces. Background and edge-shadow removal are not options
+here: Enhance scanned file does them (`halopdf_engine::scan_clean`).
