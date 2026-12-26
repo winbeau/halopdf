@@ -574,24 +574,30 @@ fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
     let firm = |i: usize| inks.get(whose[i] as usize).filter(|ink| f32::from(much[i].1) >= ink.firm);
     let near = |light: bool| {
         let mut near: Vec<u8> = (0..whose.len()).map(|i| if firm(i).is_some_and(|ink| light || !ink.light) { whose[i] } else { NONE }).collect();
-        near.chunks_exact_mut(w).for_each(|row| {
-            let from = row.to_vec();
-            for (x, own) in row.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
-                *own = darkest(from[x.saturating_sub(EDGE)..(x + EDGE + 1).min(w)].iter().copied(), inks);
-            }
-        });
-        let from = near.clone();
-        for (i, own) in near.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
-            let beside = (1..=EDGE).flat_map(|k| [i.checked_sub(k * w), Some(i + k * w)]).flatten();
-            *own = darkest(beside.filter_map(|k| from.get(k)).copied(), inks);
-        }
+        spread(&mut near, w, EDGE, inks);
         near
     };
     let (dark, any) = (near(false), near(true));
+    // Light print goes on up to the dark print that crosses it: what is as light, and beside more of it, is no edge.
+    let mut open: Vec<u8> = (0..whose.len()).map(|i| if dark[i] == NONE && firm(i).is_some_and(|ink| ink.light) { whose[i] } else { NONE }).collect();
+    // Of a piece large enough to be a part of a letter: thin strokes of the dark print are as light.
+    let pieces = Pieces::of(&open.iter().map(|v| u8::from(*v != NONE)).collect::<Vec<_>>(), w, 0);
+    let mut sizes = vec![0u32; pieces.boxes.len()];
+    for piece in &pieces.of {
+        if let Some(n) = sizes.get_mut(*piece as usize) {
+            *n += 1;
+        }
+    }
+    for (own, piece) in open.iter_mut().zip(&pieces.of) {
+        if sizes.get(*piece as usize).is_none_or(|n| *n < 80) {
+            *own = NONE;
+        }
+    }
+    spread(&mut open, w, EDGE + 1, inks);
     let own: Vec<u8> = (0..whose.len())
         .map(|i| match (whose[i], firm(i)) {
             (NONE, _) => NONE,
-            (own, Some(ink)) if !ink.light || dark[i] == NONE => own,
+            (own, Some(ink)) if !ink.light || dark[i] == NONE || open[i] == own => own,
             (own, None) if dark[i] == NONE => {
                 if any[i] == NONE {
                     own
@@ -603,6 +609,22 @@ fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
         })
         .collect();
     whose.copy_from_slice(&own);
+}
+
+/// Let each ink in `near` reach `by` pixels further, along the rows and then down the columns; the darkest goes first.
+fn spread(near: &mut [u8], w: usize, by: usize, inks: &[Ink]) {
+    let mut from = vec![NONE; w];
+    for row in near.chunks_exact_mut(w) {
+        from.copy_from_slice(row);
+        for (x, own) in row.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
+            *own = darkest(from[x.saturating_sub(by)..(x + by + 1).min(w)].iter().copied(), inks);
+        }
+    }
+    let from = near.to_vec();
+    for (i, own) in near.iter_mut().enumerate().filter(|(_, own)| **own == NONE) {
+        let beside = (1..=by).flat_map(|k| [i.checked_sub(k * w), Some(i + k * w)]).flatten();
+        *own = darkest(beside.filter_map(|k| from.get(k)).copied(), inks);
+    }
 }
 
 /// The darkest of `some`.

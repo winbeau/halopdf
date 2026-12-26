@@ -180,14 +180,31 @@ impl PpOcr {
 
     /// The characters of the line in `at`, and its picture.
     fn read(&self, image: &OcrImage, at: &RotatedRect) -> Result<(Vec<Read>, Strip), OcrError> {
+        self.read_in(&[image], at)
+    }
+
+    /// The characters of the line in `at`, which each of `images` shows in its own way: at each step what they say together. And
+    /// its picture in the first.
+    fn read_in(&self, images: &[&OcrImage], at: &RotatedRect) -> Result<(Vec<Read>, Strip), OcrError> {
         let wide = (at.width() / at.height().max(1.0) * HEIGHT as f32).ceil() as usize;
         let wide = wide.clamp(8, MAX_WIDTH);
         let padded = wide.max(MIN_WIDTH).next_multiple_of(8);
-        let input = sample(image, at, (wide, HEIGHT), padded, &READER, false);
-        let strip = Strip::of(input.view(), wide);
-        let out = run(&self.recognition, input)?;
-        let &[_, steps, classes] = out.shape() else { return Err(OcrError::Recognize("unexpected recogniser output".into())) };
-        let out = out.into_shape([steps, classes]);
+        let mut all: Option<(NdTensor<f32, 2>, Strip)> = None;
+        for image in images {
+            let input = sample(image, at, (wide, HEIGHT), padded, &READER, false);
+            let strip = Strip::of(input.view(), wide);
+            let out = run(&self.recognition, input)?;
+            let &[_, steps, classes] = out.shape() else { return Err(OcrError::Recognize("unexpected recogniser output".into())) };
+            let out = out.into_shape([steps, classes]);
+            match &mut all {
+                Some((sum, _)) => sum.iter_mut().zip(out.iter()).for_each(|(sum, p)| *sum += p),
+                None => all = Some((out, strip)),
+            }
+        }
+        let Some((mut out, strip)) = all else { return Err(OcrError::EmptyImage) };
+        if images.len() > 1 {
+            out.iter_mut().for_each(|p| *p /= images.len() as f32);
+        }
         let stretch = padded as f32 / wide as f32;
         let mut read = self.decode(out.view(), stretch);
         self.fill(&mut read, out.view(), stretch, &strip);
@@ -385,7 +402,11 @@ impl PpOcr {
     }
 
     fn reading(&self, image: &OcrImage, at: RotatedRect, slanted: bool) -> Result<ReadLine, OcrError> {
-        let (read, strip) = self.read(image, &at)?;
+        self.reading_in(&[image], at, slanted)
+    }
+
+    fn reading_in(&self, images: &[&OcrImage], at: RotatedRect, slanted: bool) -> Result<ReadLine, OcrError> {
+        let (read, strip) = self.read_in(images, &at)?;
         let sure = 100.0 * read.iter().map(|r| r.sure).sum::<f32>() / read.len().max(1) as f32;
         let read = strip.spaced(read);
         let places = spans(&read).into_iter().zip(&read).filter(|(_, r)| !r.char.is_whitespace());

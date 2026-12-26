@@ -391,7 +391,11 @@ impl Mark {
                 (Seen::Off, _) => None,
                 (Seen::Hidden, _) => Some((char, sure.min(0.7))),
                 // A number that counts the copies is another in each.
-                (Seen::Share(v), Some((other, clear))) if other != char && (v < SAME || v < 0.9 && clear > v) => Some((other, clear)),
+                (Seen::Share(v), Some((other, clear)))
+                    if other != char && (v < SAME || v < 0.9 && clear > v && char.is_ascii_alphanumeric() && other.is_ascii_alphanumeric()) =>
+                {
+                    Some((other, clear))
+                }
                 (Seen::Share(v), Some(_)) => Some((char, sure.min(v.max(0.7)))),
                 (Seen::Share(v), None) => (v >= 0.4).then_some((char, sure.min(v.max(0.5)))),
             }
