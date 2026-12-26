@@ -9,7 +9,8 @@ use crate::page_damage::{rewritten_in_full, working_file};
 use crate::{EditNotice, MarkKind, print_preview_layers, scan_text};
 
 /// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft. Text of a scan that runs
-/// along a slant or turned is changed as the scan shows it or not at all: a cover and level letters would only spoil it.
+/// along a slant or turned, or that other ink crosses, is changed as the scan shows it or not at all: a cover with new letters
+/// would spoil it, and what crosses it.
 fn prepare_ocr_text_edit(
     editor: &mut crate::history::Editor,
     info: &halopdf_render::DocInfo,
@@ -36,13 +37,11 @@ fn prepare_ocr_text_edit(
                     if let Some(set) = scan.as_ref().and_then(|scan| scan.compose(&text)) {
                         return Ok(Some(Edit::RedrawScannedText { page, block, words: set.words, patch: set.patch }));
                     }
-                    let level = b.frame.mapped(|[x, y]| info.user_to_view_f64(x, y)).along;
-                    if level[1].abs() > scan_text::MAX_SLOPE * level[0] {
-                        let kept = scans.lock().unwrap_or_else(|e| e.into_inner());
-                        let why = match scan {
-                            Some(_) => scan_text::Unread::NoLetter,
-                            None => scan_text::refusal(&kept, generation, page, block).unwrap_or(scan_text::Unread::Unclear),
-                        };
+                    let refused = match scan {
+                        Some(scan) => (!scan.is_plain()).then_some(scan_text::Unread::NoLetter),
+                        None => scan_text::refusal(&scans.lock().unwrap_or_else(|e| e.into_inner()), generation, page, block),
+                    };
+                    if let Some(why) = refused {
                         return Err(EditError::Invalid(why.message().into()));
                     }
                 }
