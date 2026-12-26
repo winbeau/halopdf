@@ -50,6 +50,7 @@ const KNOWN: &[(&str, Known)] = &[
     ("askew by 2 degrees", Known { level: [4, 87, 70], turned: [3, 20, 13], errors: &[1.000, 1.000, 0.107, 1.000] }),
     ("compressed and enlarged", Known { level: [7, 154, 139], turned: [4, 26, 24], errors: &[1.000, 0.414, 0.264, 1.000] }),
     ("several directions", Known { level: [2, 22, 22], turned: [3, 35, 35], errors: &[0.050, 0.935, 1.352, 0.881, 1.000, 1.000] }),
+    ("no marks", Known { level: [8, 193, 193], turned: [0; 3], errors: &[] }),
     ("seal", Known { level: [4, 44, 44], turned: [0, 0, 0], errors: &[0.038, 1.937, 1.068, 0.114] }),
     ("typed, marks as text", Known { level: [8, 288, 288], turned: [10, 65, 32], errors: &[0.0, 0.0, 0.0, 0.0, 0.0] }),
     ("typed, marks beneath", Known { level: [8, 288, 288], turned: [10, 65, 32], errors: &[0.0; 6] }),
