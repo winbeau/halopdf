@@ -507,7 +507,7 @@ fn whose(centres: &[[f32; 3]], own: Option<Ink>, others: &[Ink]) -> Vec<Option<b
     let Some(Ink { taken: own, .. }) = own else { return vec![None; centres.len()] };
     let others: Vec<Ink> = others.iter().copied().filter(|other| another(own, other.taken)).collect();
     let of = |c: &[f32; 3]| {
-        let Ink { taken: theirs, most } = others.iter().copied().min_by(|a, b| apart(a.taken, *c).total_cmp(&apart(b.taken, *c)))?;
+        let Ink { taken: theirs, most, .. } = others.iter().copied().min_by(|a, b| apart(a.taken, *c).total_cmp(&apart(b.taken, *c)))?;
         if length(*c) > FAR_DARKER * length(own) && length(theirs) > length(own) {
             return Some(false);
         }
@@ -772,6 +772,8 @@ pub(super) struct Layers<'a> {
     away: Vec<[f32; 3]>,
     /// How the inks look alone doesn't tell them apart ([`mixed_up`]).
     pub(super) mixed: bool,
+    /// A worn mark is why.
+    pub(super) worn: bool,
     /// Which pixels aren't bare paper, which are the line's own ink, and which are ink that lies over it.
     inked: Vec<bool>,
     own: Vec<bool>,
@@ -1054,6 +1056,7 @@ impl<'a> Layers<'a> {
             paper,
             away,
             mixed: mixed_up(ink, &others_inks(rows, line)),
+            worn: super::kinds::worn(ink, &others_inks(rows, line)),
             inked,
             own,
             over,
@@ -1232,7 +1235,7 @@ impl<'a> Layers<'a> {
         if given.is_some() {
             let guessed: Vec<usize> = (0..left.len()).filter(|i| covers[*i] && lit[*i] && self.seen[*i].is_none()).filter(&wanted).collect();
             smooth(&mut under, w, &guessed);
-            if self.mixed && hue(light, self.strong) < HUE {
+            if hue(light, self.strong) < HUE {
                 self.only_joined(&mut under, &covers, light);
             }
         }

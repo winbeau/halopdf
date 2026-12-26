@@ -953,11 +953,11 @@ impl ScanText {
         // What each row is printed in tells their inks apart where they cross.
         let inks = sight.map_or(&[][..], |sight| sight.row_inks());
         let ink = own.and_then(|own| inks.get(own).copied().flatten());
-        let mixed = kinds::mixed_up(ink, &inks.iter().copied().flatten().collect::<Vec<_>>());
+        let worn = kinds::worn(ink, &inks.iter().copied().flatten().collect::<Vec<_>>());
         let same = |other: &[Vec<halopdf_edit::text::OcrWord>]| other.len() == 1 && said(other) == said(rows);
         let kind = |other: &[Vec<halopdf_edit::text::OcrWord>]| {
             let first = |rows: &[Vec<halopdf_edit::text::OcrWord>]| Some(rows.first()?.first()?.at);
-            mixed && other.len() == 1 && rows.len() == 1 && first(other).zip(first(rows)).is_some_and(|(a, b)| kinds::alike(&a, &b))
+            worn && other.len() == 1 && rows.len() == 1 && first(other).zip(first(rows)).is_some_and(|(a, b)| kinds::alike(&a, &b))
         };
         let known_face = || sight.and_then(|sight| sight.prints.face_of(same, 0.7).or_else(|| sight.prints.face_of(kind, KIND)));
         let face = face.or_else(|| known_face().filter(|_| !level));
@@ -2048,15 +2048,14 @@ impl Found {
         } else {
             Among::Usual
         };
-        let mut found = self.fitted(row, like, (faces, among), layers.mixed).told_better(layers, row);
+        let mut found = self.fitted(row, like, (faces, among), layers.worn).told_better(layers, row);
         let score = |found: &Found| found.print.fit.as_ref().map_or(0.0, |fit| fit.score);
         // On a page with worn marks there are many rows whose typeface isn't here: the usual ones aren't gone through once more.
-        let (again, least) =
-            if layers.mixed { (Among::Rest { all: score(&found) >= LIKELY, dressed: mark }, 0.012) } else { (Among::Dressed, 0.004) };
+        let (again, least) = if layers.worn { (Among::Rest { all: score(&found) >= LIKELY, dressed: mark }, 0.012) } else { (Among::Dressed, 0.004) };
         if among == Among::Usual && score(&found) < CLOSE && again != (Among::Rest { all: false, dressed: false }) {
             // It may be a face that is seldom used, or made to look otherwise.
             let like = found.print.fit.as_ref().map(|fit| &fit.face);
-            let fit = fit::fit(&found.line(), like, (faces, again), layers.mixed);
+            let fit = fit::fit(&found.line(), like, (faces, again), layers.worn);
             if fit.as_ref().is_some_and(|fit| fit.score > score(&found) + least) {
                 found = Found { print: RowPrint { fit, ..found.print }, ..found }.told_better(layers, row);
             }
@@ -2087,7 +2086,7 @@ impl Found {
     /// that is merely like it leave a rim of the old letters.
     fn told_better(self, layers: &Layers, row: &BoxedRow) -> Found {
         // Worn marks are what most of the rows of a page are where there are any, and hardly ever is their typeface here.
-        let (nearly, least) = if layers.mixed { (GOOD, CROSSED) } else { (NEARLY, GOOD) };
+        let (nearly, least) = (if layers.worn { GOOD } else { NEARLY }, if layers.mixed { CROSSED } else { GOOD });
         let mut better: Option<Found> = None;
         let mut lens: Option<Lens> = None;
         for _ in 0..2 {
