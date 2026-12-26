@@ -69,9 +69,8 @@ fn recognized_words_have_boxes_along_their_row() {
 /// The words of an invisible row, each drawn by itself, along a line that climbs by `degrees`.
 fn words(degrees: f64) -> Vec<halopdf_edit::text::OcrWord> {
     let (sin, cos) = degrees.to_radians().sin_cos();
-    let word = |(text, x): (&str, f64)| {
-        format!("{cos:.6} {sin:.6} {:.6} {cos:.6} {:.4} {:.4} Tm ({text}) Tj\n", -sin, 300.0 + x * cos, 300.0 + x * sin)
-    };
+    let word =
+        |(text, x): (&str, f64)| format!("{cos:.6} {sin:.6} {:.6} {cos:.6} {:.4} {:.4} Tm ({text}) Tj\n", -sin, 300.0 + x * cos, 300.0 + x * sin);
     let content = format!("BT 3 Tr /F1 12 Tf\n{}ET", [("Along", 0.0), ("the", 35.0), ("slant", 55.0)].map(word).concat());
     let bytes = Pdf::new()
         .obj("<< /Type /Catalog /Pages 2 0 R >>")

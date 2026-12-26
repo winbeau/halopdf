@@ -140,10 +140,8 @@ fn split(line: &TextLine) -> Vec<OcrWord> {
                 (rect, Tilted::level_up(rect))
             } else {
                 let whole = line.tilted();
-                let at = own.map_or_else(
-                    || whole.part([before * whole.size[0], 0.0, after * whole.size[0], whole.size[1]]),
-                    |around| line.boxed(around),
-                );
+                let at =
+                    own.map_or_else(|| whole.part([before * whole.size[0], 0.0, after * whole.size[0], whole.size[1]]), |around| line.boxed(around));
                 (at.bounds(), at)
             };
             OcrWord { text: (*text).to_owned(), rect, at, direction: [x, y], joined: false }

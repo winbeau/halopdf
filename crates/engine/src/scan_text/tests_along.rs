@@ -455,8 +455,20 @@ fn a_line_changed_five_times_is_as_good_as_one_changed_once() {
     let mut crossed = marked([0.72, 0.72, 0.74], Ink::Hides(1.0));
     crossed.truncate(14);
     let cases = [
-        ("level", vec![row("group meeting notes", [150.0, 300.0], 0.0), row("Regional", [150.0, 400.0], 0.0)], 0, ["notes", "minutes", "agenda"], "plans"),
-        ("climbs 35", vec![row("group meeting notes", [150.0, 600.0], -35.0), row("Regional", [600.0, 700.0], 0.0)], 0, ["notes", "minutes", "agenda"], "plans"),
+        (
+            "level",
+            vec![row("group meeting notes", [150.0, 300.0], 0.0), row("Regional", [150.0, 400.0], 0.0)],
+            0,
+            ["notes", "minutes", "agenda"],
+            "plans",
+        ),
+        (
+            "climbs 35",
+            vec![row("group meeting notes", [150.0, 600.0], -35.0), row("Regional", [600.0, 700.0], 0.0)],
+            0,
+            ["notes", "minutes", "agenda"],
+            "plans",
+        ),
         ("under a mark", crossed.clone(), 13, ["选择", "报读", "参加"], "旁听"),
         ("a mark", crossed, 5, ["内部", "外部", "测试"], "会议"),
     ];
@@ -467,7 +479,9 @@ fn a_line_changed_five_times_is_as_good_as_one_changed_once() {
         let wanted = shown(&once, once_id);
         let (mut s, mut id) = opened(&rows, 0.01, 0.0);
         let before = shown(&s, id);
-        for (k, (from, to)) in [(words[0], words[1]), (words[1], words[2]), (words[2], words[0]), (words[0], words[1]), (words[1], last)].into_iter().enumerate() {
+        for (k, (from, to)) in
+            [(words[0], words[1]), (words[1], words[2]), (words[2], words[0]), (words[0], words[1]), (words[1], last)].into_iter().enumerate()
+        {
             retype(&mut s, id, &own, from, to);
             if k == 1 {
                 // Taken back, and done again.

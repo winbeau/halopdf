@@ -367,7 +367,12 @@ fn climb(pair: &Pair, s: Setting, steps: [f64; 4], rounds: usize) -> (Setting, f
 /// Go through `count` ways to change what is there, each forth and then back, and take each that is better: `make` gives the
 /// changed one from what there is, `score` how good several are, and `take` whether one is better and is there now. As many are
 /// tried side by side as there are threads; which are taken is what one after the other would give.
-fn go_through<T: Clone, S>(count: usize, mut make: impl FnMut(usize, f64) -> Option<T>, mut score: impl FnMut(&[T]) -> Vec<Option<S>>, mut take: impl FnMut(T, S) -> bool) {
+fn go_through<T: Clone, S>(
+    count: usize,
+    mut make: impl FnMut(usize, f64) -> Option<T>,
+    mut score: impl FnMut(&[T]) -> Vec<Option<S>>,
+    mut take: impl FnMut(T, S) -> bool,
+) {
     let ahead = super::crew::threads();
     let mut at = 0;
     while at < 2 * count {
@@ -636,15 +641,19 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
                         let Some((face, s, score)) = &best else { break };
                         let (dress, by) = (face.dress(), [by.leans, by.hollow].map(|v| v * share));
                         let step = |way: f64| Dress { leans: dress.leans + way * by[0], hollow: dress.hollow + way * by[1], ..dress };
-                        let within = |d: &Dress| d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004);
-                        let tries: Vec<(Arc<Face>, Setting)> = [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
+                        let within = |d: &Dress| {
+                            d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004)
+                        };
+                        let tries: Vec<(Arc<Face>, Setting)> =
+                            [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
                         let better = spread(&tries, |(face, s)| close(&few, face, *s)).into_iter().min_by(best_first);
                         match better.filter(|(_, _, other)| other > score) {
                             Some(better) => best = Some(better),
                             None => share *= 0.5,
                         }
                     }
-                    let clearly = |new: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(new.1, new.2) > standing(f.1, f.2) + 0.015);
+                    let clearly =
+                        |new: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(new.1, new.2) > standing(f.1, f.2) + 0.015);
                     found = best.filter(clearly).or(found);
                 }
                 found?
@@ -663,7 +672,8 @@ fn outlined(line: &Line, fit: Fit) -> Fit {
     let samples = cut(&Line { ink: &ink, words: &words, top: line.top / n, bottom: line.bottom / n }, 1);
     let s = fit.setting;
     let em = Em { across: s.em.across / n, down: s.em.down / n };
-    let s = Setting { dx: s.dx / n, base: s.base / n, em, sigma: s.sigma.map(|v| (v * v / n / n + if n > 1.0 { 1.0 / 12.0 } else { 0.0 }).sqrt()), ..s };
+    let s =
+        Setting { dx: s.dx / n, base: s.base / n, em, sigma: s.sigma.map(|v| (v * v / n / n + if n > 1.0 { 1.0 / 12.0 } else { 0.0 }).sqrt()), ..s };
     let drawn = |hollow: f64| {
         let face = fit.face.dressed(Dress { hollow, ..fit.face.dress() });
         let shapes: Vec<Shape> = shapes(&face, line.words)?.iter().map(|shape| shape.thickened(fit.weight)).collect();
@@ -769,7 +779,8 @@ fn settle(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), near: Opt
         let found = settle(&small, face, (s, shrink_small), near, crossed)?;
         let sigma = found.sigma.map(|v| ((v * v - 1.0 / 12.0).max(0.0) * n * n).max(0.04).sqrt());
         let em = Em { across: found.em.across * n, down: found.em.down * n };
-        let setting = Setting { dx: found.setting.dx * n, base: found.setting.base * n, em, sigma: found.setting.sigma.map(|v| v * n), ..found.setting };
+        let setting =
+            Setting { dx: found.setting.dx * n, base: found.setting.base * n, em, sigma: found.setting.sigma.map(|v| v * n), ..found.setting };
         let pens = found.pens.iter().map(|word| word.iter().map(|pen| pen.map(|v| v * n)).collect()).collect();
         let found = Fit { em, sigma, pens, setting, ..found };
         // Then once more on all of the ink, close to that.
@@ -795,7 +806,8 @@ fn settle_whole(line: &Line, face: Arc<Face>, (s, shrink): (Setting, usize), nea
         full.sigma = [0.5 * (full.sigma[0] + full.sigma[1]); 2];
     }
     let (steps, rounds) = if near.is_some() { ([0.2, 0.2, 0.002, 0.1], 2) } else { ([0.4, 0.4, 0.004, 0.3 * n], if shrink > 1 { 3 } else { 2 }) };
-    let mut pair = Pair::new(&samples, shapes.iter().map(|shape| near.map_or_else(|| shape.clone(), |weight| shape.thickened(weight))).collect(), crossed);
+    let mut pair =
+        Pair::new(&samples, shapes.iter().map(|shape| near.map_or_else(|| shape.clone(), |weight| shape.thickened(weight))).collect(), crossed);
     let (mut s, mut score) = climb(&pair, full, steps, rounds);
     if score < GOOD
         && let Some((kept, em)) = agreeing(&samples, &pair.shapes)
