@@ -62,6 +62,7 @@ mod rename;
 mod rich_copy;
 pub mod scan_clean;
 mod scan_colours;
+mod scan_cover;
 mod scan_fields;
 pub mod scan_text;
 pub mod seal;
@@ -97,7 +98,7 @@ pub use rich_copy::RichCopy;
 pub use signature_image::{ImageSignaturePreview, SignatureImage};
 pub use signature_scan::{PhotoRect, ScanError, SignaturePhoto, Turn};
 pub use stamp_preview::{CommentLayer, StampPreview};
-pub use text_preview::{DraftPreview, TextEditPreview, UnmarkedPages};
+pub use text_preview::{DraftPreview, ScanDrawer, TextDrafter, TextEditPreview, UnmarkedPages};
 
 pub use halopdf_organize::{
     BoxSpec, FieldConflicts, MAX_IMPORT_BOOKMARKS, OutlineNode, OutlineTree, PageBox, SplitBy, Transition, TransitionSpec, mime_for_name,

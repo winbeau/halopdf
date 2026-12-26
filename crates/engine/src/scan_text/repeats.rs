@@ -42,7 +42,10 @@ pub(super) fn rows(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, bl
     let mut found: Vec<(&str, bool, Vec<Tilted>)> = Vec::new();
     for (i, b) in blocks.iter().enumerate().filter(|(_, b)| b.invisible && b.rows.len() == 1 && b.editor_text.chars().count() >= LEAST_CHARS) {
         let at = place(b);
-        let same = |other: &Tilted| (other.along[0] * at.along[1] - other.along[1] * at.along[0]).abs() < 0.01 && other.along[0] * at.along[0] + other.along[1] * at.along[1] > 0.0;
+        let same = |other: &Tilted| {
+            (other.along[0] * at.along[1] - other.along[1] * at.along[0]).abs() < 0.01
+                && other.along[0] * at.along[0] + other.along[1] * at.along[1] > 0.0
+        };
         match found.iter_mut().find(|(text, _, all)| *text == b.editor_text && all.first().is_some_and(same)) {
             Some((_, ours, all)) => {
                 *ours |= i == block;
