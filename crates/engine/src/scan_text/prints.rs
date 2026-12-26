@@ -26,6 +26,8 @@ pub(super) struct Print {
 /// How a row is printed.
 #[derive(Clone, Debug, Default)]
 pub(super) struct RowPrint {
+    /// How far outside their boxes its words' ink is looked for (heights of the row).
+    pub off: f64,
     /// The row as it was drawn when its ink was last told from the others', and how the inks went together.
     pub told: Option<(Sketch, Colours)>,
     pub fit: Option<Fit>,
