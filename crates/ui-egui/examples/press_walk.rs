@@ -94,7 +94,10 @@ fn letters(text: &str) -> Vec<char> {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
-fn presses(list: &str) -> Result<Vec<((f32, f32), &str)>, String> {
+/// Where to click, in points from the page's top left, and what the row there says.
+type Press<'a> = ((f32, f32), &'a str);
+
+fn presses(list: &str) -> Result<Vec<Press<'_>>, String> {
     let line = |line| {
         let mut parts = str::splitn(line, 3, '\t');
         let mut number = || parts.next().and_then(|v| v.parse::<f32>().ok()).ok_or("a line without a place");
@@ -147,7 +150,7 @@ fn typed(h: &mut App, old: &str, new: &str, (typing, applied): (&Path, &Path)) -
 }
 
 /// Change `words`, the first for the second and that for the third, where one of `presses` opens it.
-fn change(h: &mut App, presses: &[((f32, f32), &str)], words: &[&str], out: &Path) -> Result<(), String> {
+fn change(h: &mut App, presses: &[Press<'_>], words: &[&str], out: &Path) -> Result<(), String> {
     let [old, new, third] = words else { return Err("--change old=new=another".into()) };
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let mut found = None;
