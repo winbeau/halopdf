@@ -424,12 +424,17 @@ pub(super) struct Crossed<'a> {
     pub faint: f32,
     /// Which pixels are the line's for sure.
     pub sure: Option<Vec<bool>>,
+    /// Which go with the strokes they are beside, however little ink is on them.
+    pub soft: Option<&'a [bool]>,
 }
+
+/// How far beside a stroke what goes with it may be (pixels).
+const SOFT: usize = 6;
 
 /// [`lift`], when the ink of the line at `line` was told from what crosses it.
 pub(super) fn lift_crossed(picture: &Picture, line: Box4, crossed: Crossed) -> Option<Lifted> {
     let (w, h) = (picture.w, picture.h);
-    let Crossed { taken: all, under, hidden, without, bare, faint, sure } = crossed;
+    let Crossed { taken: all, under, hidden, without, bare, faint, sure, soft } = crossed;
     let [x0, y0, x1, y1] = grown(line, 0.0, 0.0, w, h);
     let mut strongest: Vec<[f32; 3]> = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * w + x)).filter(|i| !hidden[*i]).map(|i| all[i]).collect();
     let contrast = percentile(strongest.iter().map(|c| length(*c)).collect(), 0.97);
@@ -444,6 +449,20 @@ pub(super) fn lift_crossed(picture: &Picture, line: Box4, crossed: Crossed) -> O
     let faint = faint.max(0.12 * contrast);
     let mut owner = ownership(&strength, (faint, (0.4 * contrast).max(faint)), line, (w, h));
     owner.iter_mut().zip(sure.iter().flatten()).filter(|(_, sure)| **sure).for_each(|(owner, _)| *owner = 1);
+    if let Some(soft) = soft {
+        let weak = |i: usize| soft[i] && strength[i] <= faint;
+        let mut edge: Vec<usize> = (0..owner.len()).filter(|i| owner[*i] == 1).collect();
+        for _ in 0..SOFT {
+            let mut next = Vec::new();
+            for n in edge.iter().flat_map(|i| [i.checked_sub(1), Some(i + 1), i.checked_sub(w), Some(i + w)]).flatten() {
+                if n < owner.len() && owner[n] != 1 && weak(n) {
+                    owner[n] = 1;
+                    next.push(n);
+                }
+            }
+            edge = next;
+        }
+    }
     let (mut ink, mut taken, mut clean) = (Field::new(w, h), vec![[0.0; 3]; w * h], picture.px.clone());
     for i in (0..owner.len()).filter(|i| owner[*i] == 1) {
         let gone = all[i];

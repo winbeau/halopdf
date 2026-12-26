@@ -21,6 +21,8 @@ mod crew;
 mod faces;
 #[path = "scan_text/fit.rs"]
 mod fit;
+#[path = "scan_text/kinds.rs"]
+mod kinds;
 #[path = "scan_text/layers.rs"]
 mod layers;
 #[path = "scan_text/lent.rs"]
@@ -42,7 +44,7 @@ mod widths;
 
 use faces::{Em, Face, Lens, is_cjk, stamp};
 use fit::{Among, CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
-use layers::{Colours, Layers, Mix};
+use layers::{Beside, Colours, Layers, Mix};
 use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, grown, lift};
 use prints::{Print, RowPrint, Sketch};
 use repeats::Repeats;
@@ -933,12 +935,16 @@ impl ScanText {
         let face = face.or_else(|| sight?.prints.face_of(|other| other.len() == 1 && said(other) == said(rows)).filter(|_| !level));
         let repeated = own.is_some_and(|own| marks.iter().flatten().any(|at| *at == all_rows[own].at));
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
-        let rows_around: Vec<Tilted> = all_rows.iter().filter(|row| row.block != block).map(|row| row.at).collect();
+        // What each row is printed in tells their inks apart where they cross.
+        let inks = sight.map_or(&[][..], |sight| sight.row_inks());
+        let ink = own.and_then(|own| inks.get(own).copied().flatten());
+        let beside = |(i, row): (usize, &sight::SeenRow)| Beside { at: row.at, ink: inks.get(i).copied().flatten() };
+        let rows_around: Vec<Beside> = all_rows.iter().enumerate().filter(|(_, row)| row.block != block).map(beside).collect();
         let crosses = |at: &Tilted| (at.along[0] * along[1] - at.along[1] * along[0]).abs() > 0.08;
-        if rows_around.iter().filter(|at| crosses(at)).any(|at| placed.iter().flatten().any(|w| at.overlaps(&w.1))) {
+        if rows_around.iter().map(|row| row.at).filter(|at| crosses(at)).any(|at| placed.iter().flatten().any(|w| at.overlaps(&w.1))) {
             plain.set(false);
         }
-        let marks = Marks { on, all: marks, rows: rows_around, face, stacked, plain, known, found };
+        let marks = Marks { on, all: marks, rows: rows_around, ink, face, stacked, plain, known, found };
         let read = if level { Self::read_level(&marks, rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
         // Copies of a mark are beside each other as rows of a text are, but no text is set by them.
@@ -1017,7 +1023,7 @@ impl ScanText {
         let mut picture = turn.strip(&scan, own.size);
         // The ink says more exactly how the line runs than its text layer does.
         let rows_on = |own: &Strip| Lies { corner, turn: Some(own.turn(corner)), wide: own.size.0, scale }.rows(&marks.rows);
-        let falls = if marks.known.is_some() { 0.0 } else { fall(&picture, &own.rows, SLOPE_STEP, &rows_on(&own), false) };
+        let falls = if marks.known.is_some() { 0.0 } else { fall(&picture, &own.rows, SLOPE_STEP, (&rows_on(&own), marks.ink), false) };
         let quarter = along[0] == 0.0 || along[1] == 0.0;
         if marks.known.is_none() && (falls.abs() > MAX_SLOPE || !quarter) {
             along = strip::turned(along, falls);
@@ -1025,7 +1031,7 @@ impl ScanText {
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
                 picture = own.turn(corner).strip(&scan, own.size);
             }
-            let falls = fall(&picture, &own.rows, FINE_STEP, &rows_on(&own), true);
+            let falls = fall(&picture, &own.rows, FINE_STEP, (&rows_on(&own), marks.ink), true);
             if falls != 0.0 {
                 along = strip::turned(along, falls);
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
@@ -1038,7 +1044,8 @@ impl ScanText {
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
         let (face, faces) = (marks.face.clone(), marks.faces());
-        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: marks.stacked, plain: Some(marks.plain) };
+        let around =
+            Around { rows: lies.rows(&marks.rows), ink: marks.ink, elsewhere, face, faces, stacked: marks.stacked, plain: Some(marks.plain) };
         let mut made = Self::rows_of(&picture, &own.rows, None, &around, marks.known.map(|print| &print.rows[..]));
         // Its letters say best how it runs, once they are known. The better one of both is taken.
         let falls = made.as_ref().map_or(0.0, |(made, _)| made.falls);
@@ -1050,8 +1057,15 @@ impl ScanText {
                 let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
                 let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
                 let face = marks.face.clone().or_else(|| made.as_ref()?.0.rows.first()?.face.clone());
-                let around =
-                    Around { rows: lies.rows(&marks.rows), elsewhere, face, faces: marks.faces(), stacked: marks.stacked, plain: Some(marks.plain) };
+                let around = Around {
+                    rows: lies.rows(&marks.rows),
+                    ink: marks.ink,
+                    elsewhere,
+                    face,
+                    faces: marks.faces(),
+                    stacked: marks.stacked,
+                    plain: Some(marks.plain),
+                };
                 let again = Self::rows_of(&level, &exact.rows, None, &around, None);
                 let score = |made: &Option<(Made, Vec<RowPrint>)>| {
                     made.as_ref().map_or(0.0, |(_, rows)| rows.iter().filter_map(|row| row.fit.as_ref()).map(|fit| fit.score).sum::<f64>())
@@ -1111,7 +1125,7 @@ impl ScanText {
         let mut exact = slope;
         if around.1.known.is_none() {
             let others = Lies { corner, turn: Some(turn), wide: page.w, scale }.rows(&around.1.rows);
-            exact = slope + fall(&page, &rows, FINE_STEP, &others, false);
+            exact = slope + fall(&page, &rows, FINE_STEP, (&others, around.1.ink), false);
             (turn, rows, page) = level(exact);
         }
         around.1.found.replace(Print { slope: Some(exact), ..Print::default() });
@@ -1133,7 +1147,7 @@ impl ScanText {
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats, at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
         let (face, faces) = (marks.face.clone(), marks.faces());
-        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: false, plain: Some(marks.plain) };
+        let around = Around { rows: lies.rows(&marks.rows), ink: marks.ink, elsewhere, face, faces, stacked: false, plain: Some(marks.plain) };
         let read = Self::rows_of(&page, boxed, Some(&mut slopes), &around, marks.known.map(|print| &print.rows[..]));
         // The longest line that is askew says how much.
         if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
@@ -1725,8 +1739,9 @@ fn short(row: &BoxedRow) -> bool {
 
 /// What is known of the page around a phrase besides its picture.
 struct Around<'a> {
-    /// Where its other rows are on that.
-    rows: Vec<Tilted>,
+    /// Where its other rows are on that, and what the phrase itself takes from the paper, when that is known.
+    rows: Vec<Beside>,
+    ink: Option<[f32; 3]>,
     /// What a mark is like where other ink is over it here.
     elsewhere: Option<layers::Elsewhere<'a>>,
     /// The typeface the phrase is thought to be set in, when it is only read to lend its letters to another.
@@ -1742,7 +1757,8 @@ struct Around<'a> {
 /// The page a phrase is on, its other rows, and the marks that cross the phrase and are there more than once.
 struct Marks<'a> {
     on: &'a On<'a>,
-    rows: Vec<Tilted>,
+    rows: Vec<Beside>,
+    ink: Option<[f32; 3]>,
     all: Vec<Vec<Tilted>>,
     face: Option<Arc<Face>>,
     stacked: bool,
@@ -1776,12 +1792,12 @@ struct Lies {
 
 impl Lies {
     /// Where `rows`, places on the page as it is seen, are on the picture.
-    fn rows(&self, rows: &[Tilted]) -> Vec<Tilted> {
+    fn rows(&self, rows: &[Beside]) -> Vec<Beside> {
         let place = |[x, y]: [f64; 2]| {
             let p = [x * self.scale - self.corner[0] as f64, y * self.scale - self.corner[1] as f64];
             self.turn.map_or(p, |turn| turn.level(p))
         };
-        rows.iter().map(|at| at.mapped(place)).collect()
+        rows.iter().map(|row| Beside { at: row.at.mapped(place), ..*row }).collect()
     }
 
     /// What `repeats` shows of a mark at the pixels `at` of the picture ([`layers::Elsewhere`]).
@@ -1840,8 +1856,9 @@ impl Area {
     fn near<'a>(&'a self, around: &'a Around) -> Near<'a> {
         let [x, y] = self.corner().map(|v| v as f64);
         let all = Tilted::level(self.0.map(|v| v as f64));
-        let rows = around.rows.iter().filter(|at| at.overlaps(&all)).map(|at| at.mapped(|p| [p[0] - x, p[1] - y])).collect();
-        Near { rows, elsewhere: around.elsewhere, area: self }
+        let moved = |row: &Beside| Beside { at: row.at.mapped(|p| [p[0] - x, p[1] - y]), ..*row };
+        let rows = around.rows.iter().filter(|row| row.at.overlaps(&all)).map(moved).collect();
+        Near { rows, ink: around.ink, elsewhere: around.elsewhere, area: self }
     }
 
     /// Give each pixel of `page` on the part what is `part`'s there.
@@ -1857,7 +1874,8 @@ impl Area {
 
 /// The other rows around a row, and what other copies of a mark show, on the part of the page around it.
 struct Near<'a> {
-    rows: Vec<Tilted>,
+    rows: Vec<Beside>,
+    ink: Option<[f32; 3]>,
     elsewhere: Option<layers::Elsewhere<'a>>,
     area: &'a Area,
 }
@@ -1870,7 +1888,7 @@ fn inks_of<'a>(part: &'a Picture, row: &BoxedRow, near: &Near) -> Option<Layers<
         let wide = (at[2] - at[0]) / n as f64;
         (0..n).map(move |k| [at[0] + wide * k as f64, at[0] + wide * (k + 1) as f64].map(|v| v as f32))
     });
-    let mut layers = Layers::of(part, line, &cells.collect::<Vec<_>>(), &near.rows)?;
+    let mut layers = Layers::of(part, line, &cells.collect::<Vec<_>>(), (&near.rows, near.ink))?;
     if let Some(elsewhere) = near.elsewhere {
         let ([x0, y0], (w, _), (wide, _)) = (near.area.corner(), near.area.size(), near.area.1);
         let on_page = |at: &[usize], light: [f32; 3]| elsewhere(&at.iter().map(|i| (y0 + i / w) * wide + x0 + i % w).collect::<Vec<_>>(), light);
@@ -2002,8 +2020,8 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 }
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
-fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted], between: bool) -> f64 {
-    let around = Around { rows: others.to_vec(), elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
+fn fall(page: &Picture, rows: &[BoxedRow], step: f64, (others, ink): (&[Beside], Option<[f32; 3]>), between: bool) -> f64 {
+    let around = Around { rows: others.to_vec(), ink, elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
     let long = long.filter(|row| !short(row));
