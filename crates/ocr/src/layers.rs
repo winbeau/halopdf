@@ -280,7 +280,7 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
         .map(|(family, much)| index.get(*family as usize).map_or(NONE, |(own, cut)| own[usize::from(*much <= *cut && own[1] != NONE)]))
         .collect();
     if index[0].0[0] != NONE {
-        strokes_in_colour(&mut whose, &inks, w, index[0].0[0]);
+        strokes_in_colour(&mut whose, &much, &inks, w, index[0].0[0]);
     }
     thin_strokes(&mut whose, &much, &inks, w);
     edges(&mut whose, &much, &inks, w);
@@ -341,8 +341,8 @@ fn go_on(much: &mut [(u8, u8)], under: &mut [f32], w: usize, depth: f32) {
 }
 
 /// Black strokes across light print of a colour look like dark print of that colour where they are thin: a scan has its colours
-/// blurred. Give such ink, little of it and all beside black, to `black`.
-fn strokes_in_colour(whose: &mut [u8], inks: &[Ink], w: usize, black: u8) {
+/// blurred. Where there is little such ink, give the pieces of it that lie beside black to `black`.
+fn strokes_in_colour(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize, black: u8) {
     const REACH: usize = 3;
     let mut count = vec![0usize; inks.len()];
     for own in whose.iter() {
@@ -355,14 +355,21 @@ fn strokes_in_colour(whose: &mut [u8], inks: &[Ink], w: usize, black: u8) {
         if light.is_none_or(|light| 4 * count[own] > count[light]) {
             continue;
         }
-        let of: Vec<usize> = (0..whose.len()).filter(|i| usize::from(whose[*i]) == own).collect();
-        let beside = |i: &&usize| {
-            let (x, up, down) = (**i % w, (**i).checked_sub(REACH * w), **i + REACH * w);
-            let row = **i - x.min(REACH)..=**i + REACH.min(w - 1 - x);
-            row.chain(up).chain([down]).any(|k| whose.get(k) == Some(&black))
-        };
-        if 2 * of.iter().filter(beside).count() > of.len() {
-            of.iter().for_each(|i| whose[*i] = black);
+        // Piece by piece: other text may well be printed in the dark of that colour. Its faint edges are grey, which is no black.
+        let solid: Vec<bool> = (0..whose.len()).map(|i| whose[i] == black && f32::from(much[i].1) >= inks[usize::from(black)].firm).collect();
+        let pieces = Pieces::of(&whose.iter().map(|v| u8::from(usize::from(*v) == own)).collect::<Vec<_>>(), w, 0);
+        let mut beside = vec![(0usize, 0usize); pieces.boxes.len()];
+        for (i, piece) in pieces.of.iter().enumerate() {
+            let Some((near, all)) = beside.get_mut(*piece as usize) else { continue };
+            let x = i % w;
+            let mut around = (i - x.min(REACH)..=i + REACH.min(w - 1 - x)).chain(i.checked_sub(REACH * w)).chain([i + REACH * w]);
+            *near += usize::from(around.any(|k| solid.get(k) == Some(&true)));
+            *all += 1;
+        }
+        for (own, piece) in whose.iter_mut().zip(&pieces.of) {
+            if beside.get(*piece as usize).is_some_and(|(near, all)| 2 * near > *all) {
+                *own = black;
+            }
         }
     }
 }
@@ -915,6 +922,28 @@ mod tests {
             assert!(ink(&rows, [480, 0], [690, 40]) < 1.0 && ink(&bar, [60, 40], [110, 120]) < 1.0, "{colour:?}");
             assert!(ink(&bar, [60, 0], [690, 300]) > 5.0, "{colour:?}");
         }
+    }
+
+    /// A row in dark red stays whole beside black ones that a watermark in light red crosses.
+    #[test]
+    fn a_row_in_the_dark_of_a_watermarks_colour_stays_whole() {
+        let page = |rows: bool| {
+            let mut page = Page::new(700, 300);
+            for (y, ink) in [(80.0, BLACK), (150.0, [150, 40, 50]), (220.0, BLACK)] {
+                if rows || ink != BLACK {
+                    page.set("Rows of plain text", [60.0, y], 0.0, 40.0, ink, 1.0);
+                }
+            }
+            if rows {
+                page.set("————", [100.0, 290.0], -30.0, 110.0, [255, 182, 182], 1.0);
+            }
+            with_blurred_colours(&page.image(), 2)
+        };
+        let inks = layers(&page(true)).unwrap();
+        let row = |image: &OcrImage| ink(image, [60, 118], [150, 162]);
+        let wanted = row(&page(false)) * 255.0 / 200.0;
+        let most = (0..inks.light.len()).map(|own| row(&inks.image(own).unwrap())).fold(0.0, f64::max);
+        assert!(most > 0.8 * wanted, "{most:.1} of {wanted:.1}");
     }
 
     /// `page` as a scan has it: its colours in squares of `side` pixels, how dark it is in each pixel.

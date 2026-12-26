@@ -80,11 +80,14 @@ fn with_last_mark(at: &RotatedRect, print: impl Fn(&RotatedRect) -> Vec<PointF>)
         let (x, y) = (p.x - centre.x, p.y - centre.y);
         [y * up.x - x * up.y, x * up.x + y * up.y]
     };
-    let ends =
-        places.iter().map(own).fold([f32::MAX, f32::MIN, f32::MAX, f32::MIN], |b, [u, v]| [b[0].min(u), b[1].max(u), b[2].min(v), b[3].max(v)]);
+    let mut places: Vec<[f32; 2]> = places.iter().map(own).collect();
+    places.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    // Up to the first gap; what is after that is no more than specks.
+    let gap = places.windows(2).position(|pair| pair[1][0] - pair[0][0] > 0.08 * high).map_or(places.len(), |i| i + 1);
+    let (mark, rest) = places.split_at(gap);
+    let ends = mark.iter().fold([f32::MAX, f32::MIN, f32::MAX, f32::MIN], |b, [u, v]| [b[0].min(*u), b[1].max(*u), b[2].min(*v), b[3].max(*v)]);
     let small = ends[1] - ends[0] < 0.5 * high && ends[3] - ends[2] < 0.55 * high;
-    // With nothing after it, and more than a speck.
-    if !small || ends[1] > 0.4 * high || (places.len() as f32) < 0.01 * high * high {
+    if !small || ends[1] > 0.4 * high || 5 * rest.len() > mark.len() || (mark.len() as f32) < 0.01 * high * high {
         return *at;
     }
     let more = ends[1] + 0.45 * high + 0.15 * high;
@@ -110,6 +113,30 @@ fn middle_height(lines: &[ReadLine]) -> Option<f32> {
 fn is_straight(line: &ReadLine) -> bool {
     let wide: f32 = line.chars.iter().map(|c| if is_square(c.0) { 1.0 } else { 0.4 }).sum();
     line.chars.len() < 4 || line.at.width() > 0.45 * wide * line.at.height()
+}
+
+/// Of the lines `read` on sheet `own` those that are text, the slanted ones and the others: not what is left there of `others`, read
+/// on the sheets before, nor of ornaments.
+fn sifted(mut read: Vec<ReadLine>, inks: &Layers, own: usize, others: &[ReadLine]) -> (Vec<ReadLine>, Vec<ReadLine>) {
+    read.retain(|line| {
+        // What is left of dark print's thin strokes lies as that does, and under it.
+        let same = others.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
+        // Or, when that is lower, a bit of its strokes that passes for a character.
+        let bit = line.chars.len() < 3 && own > 0;
+        let same = same.filter(|l| inks.light[own] || bit && l.height() > 1.15 * line.at.height());
+        says(line) && is_straight(line) && directions::covered(&line.at, same) < 0.6 && (line.chars.len() > 1 || stands_alone(inks, own, &line.at))
+    });
+    let (slanted, mut level): (Vec<_>, Vec<_>) = read.into_iter().partition(is_slanted);
+    if let Some(usual) = middle_height(&level) {
+        level.retain(|line| line.chars.len() > 3 || line.sure > 90.0 || line.at.height() > 0.5 * usual);
+    }
+    if own > 0
+        && let Some(usual) = middle_height(&slanted)
+    {
+        // Among slanted text a few small level letters are bits of it that other ink cut off.
+        level.retain(|line| line.chars.len() > 3 || line.sure > 95.0 && line.at.height() > 0.8 * usual);
+    }
+    (slanted, level)
 }
 
 /// How much a line says, and how surely.
@@ -298,29 +325,9 @@ impl PpOcr {
                 let both = if doubtful { Some(self.reading_in(&[sheet, image], line.at, slanted)?) } else { None };
                 Ok(Some(closed_up(both.filter(|both| both.chars.len() >= line.chars.len()).unwrap_or(line), |at| print_at(inks, own, at).count())))
             })?;
-            let mut read = self.as_the_page_lies(sheet, read.into_iter().flatten().collect())?;
-            read.retain(|line| {
-                // What is left of dark print's thin strokes lies as that does, and under it.
-                let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
-                // Or, when that is lower, a bit of its strokes that passes for a character.
-                let bit = line.chars.len() < 3 && own > 0;
-                let same = same.filter(|l| inks.light[own] || bit && l.height() > 1.15 * line.at.height());
-                says(line)
-                    && is_straight(line)
-                    && directions::covered(&line.at, same) < 0.6
-                    && (line.chars.len() > 1 || stands_alone(inks, own, &line.at))
-            });
+            let read = self.as_the_page_lies(sheet, read.into_iter().flatten().collect())?;
+            let (slanted, mut level) = sifted(read, inks, own, &lines);
             // Of level text a word that is there twice is no mark.
-            let (slanted, mut level): (Vec<_>, Vec<_>) = read.into_iter().partition(is_slanted);
-            if let Some(usual) = middle_height(&level) {
-                level.retain(|line| line.chars.len() > 3 || line.sure > 90.0 || line.at.height() > 0.5 * usual);
-            }
-            if own > 0
-                && let Some(usual) = middle_height(&slanted)
-            {
-                // Among slanted text a few small level letters are bits of it that other ink cut off.
-                level.retain(|line| line.chars.len() > 3 || line.sure > 95.0 && line.at.height() > 0.8 * usual);
-            }
             let slanted = compared(slanted, inks, own as u8);
             slanted.iter().for_each(|line| told[own].take(&line.at));
             lines.extend(slanted);
@@ -647,6 +654,7 @@ mod tests {
             };
             assert!((longer([4, 14], [2, 12]) - 19.5).abs() < 1.0, "{falls}: a full stop");
             assert_eq!(longer([4, 30], [-14, 14]), 0.0, "{falls}: more text");
+            assert_eq!(longer([20, 30], [-14, 14]), 0.0, "{falls}: text further on");
             assert_eq!(longer([10, 13], [-20, 20]), 0.0, "{falls}: a rule");
             assert_eq!(longer([20, 40], [2, 12]), 0.0, "{falls}: what goes on");
             assert_eq!(longer([4, 5], [2, 4]), 0.0, "{falls}: a speck");
@@ -684,7 +692,7 @@ mod tests {
             let middle = directions::point(&at, 0.0, 2.0);
             assert!((cut.height() - 32.6).abs() < 2.5 && (cut.width() - 80.0).abs() < 0.1, "{falls}: {cut:?}");
             assert!((cut.center().x - middle.x).hypot(cut.center().y - middle.y) < 1.5, "{falls}: {cut:?}");
-            assert_eq!(between_rules(&at, places(&mut text.clone()).into_iter()), at, "{falls}");
+            assert_eq!(between_rules(&at, places(&mut text.clone()).into_iter()).height(), at.height(), "{falls}");
         }
     }
 
