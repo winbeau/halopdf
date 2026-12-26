@@ -80,7 +80,7 @@ cargo test -p halopdf-ui-egui --test it -- recovery
 
 `docs/refactor/tools/` 里的脚本是给几个工作树同时开工准备的。只有自己一个人在编译时，直接用 `cargo` 就行。
 
-**`quiet.py`**：在命令前面加上它，就会排队、限制占用的核心、磁盘不够时不开始。
+**`quiet.py`**：在命令前面加上它，就会排队、限制占用的核心、磁盘不够时不开始。有人在用电脑时，编译一次只跑一个，而且只用能效核心；全量测试、整轮验收和发布版编译等到 5 分钟没人动电脑才开始（`HALO_NOW=1` 立即开始）。
 
 ```bash
 docs/refactor/tools/quiet.py cargo test -p halopdf-engine

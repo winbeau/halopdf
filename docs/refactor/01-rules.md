@@ -56,6 +56,7 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 - 日志、测试结果、样张和状态放在 `dist/`（不进 git），不放 `/tmp`：重启会清空。也不放进 `target/`：`cargo clean` 会删掉它们。清理前先列出要删的东西。
 - 平时只跑改动涉及的 crate：`cargo clippy -p <crate> --all-targets --offline -- -D warnings`、`cargo test -p <crate> --offline`、`cargo fmt --all --check`。
 - 全量测试由主会话在合并时跑，同样通过 `quiet.py`。
+- 重活留到电脑空闲时：`quiet.py` 在有人用电脑时只让一个编译在能效核心上跑，整轮的测试、验收和扫描样张等人离开 5 分钟后才开始。自己写的量数字的程序，跑超过半分钟的也要经过它。
 - 不再使用的工作树运行 `cargo clean`。
 
 ## 不丢成果
