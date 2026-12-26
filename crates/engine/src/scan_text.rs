@@ -2089,7 +2089,7 @@ impl Found {
                 break;
             }
         }
-        better.filter(|better| better.print.fit.as_ref().is_some_and(|fit| fit.score >= GOOD)).unwrap_or(self)
+        better.filter(|better| better.print.fit.as_ref().is_some_and(|fit| fit.score >= CROSSED)).unwrap_or(self)
     }
 }
 

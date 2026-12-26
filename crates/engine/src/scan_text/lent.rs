@@ -186,6 +186,7 @@ impl ScanText {
         let known = self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || !self.mixes.is_empty());
         // Side by side, each on its share of the threads.
         let each = (super::crew::threads() / few.len().max(1)).max(1);
+        let on = &On { copies: false, ..*on };
         let read =
             |lender: usize| crate::guard(|| super::crew::with_threads(each, || ScanText::read_as(on, lender, known.clone()).ok())).ok().flatten();
         let read = &read;

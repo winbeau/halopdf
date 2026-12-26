@@ -584,6 +584,35 @@ fn spread(set: &[bool], w: usize, by: usize) -> Vec<bool> {
     along(&across, w, h, &|x, y| y * w + x)
 }
 
+/// How far each pixel is from one that is `set`, as long as that is less than `most`.
+fn distance(set: &[bool], w: usize, most: usize) -> Vec<f32> {
+    let (h, most) = (set.len() / w.max(1), most as f32);
+    let mut out: Vec<f32> = set.iter().map(|set| if *set { 0.0 } else { most }).collect();
+    let slant = std::f32::consts::SQRT_2;
+    for i in 0..out.len() {
+        let (x, y) = (i % w, i / w);
+        let (left, right, above) = (x > 0, x + 1 < w, y > 0);
+        let near = [left.then(|| (i - 1, 1.0)), above.then(|| (i - w, 1.0)), (left && above).then(|| (i - w - 1, slant))];
+        let near = near.into_iter().chain([(right && above).then(|| (i - w + 1, slant))]).flatten();
+        out[i] = near.map(|(n, far)| out[n] + far).fold(out[i], f32::min);
+    }
+    for i in (0..out.len()).rev() {
+        let (x, y) = (i % w, i / w);
+        let (left, right, below) = (x > 0, x + 1 < w, y + 1 < h);
+        let near = [right.then(|| (i + 1, 1.0)), below.then(|| (i + w, 1.0)), (right && below).then(|| (i + w + 1, slant))];
+        let near = near.into_iter().chain([(left && below).then(|| (i + w - 1, slant))]).flatten();
+        out[i] = near.map(|(n, far)| out[n] + far).fold(out[i], f32::min);
+    }
+    out
+}
+
+/// How much of a pixel ink covers that is `far` from where it covers [`WHOLE`] of one, when its edges are soft by `blur`.
+fn edge_at(far: f32, blur: f32) -> f32 {
+    // The logistic curve closest to a Gaussian's, with a little room for how the edge lies on the pixels.
+    let from_edge = (far - 0.7) / blur.max(0.6) - 0.84;
+    1.0 / (1.0 + (1.7 * from_edge).exp())
+}
+
 /// The pixels that are `set`, by what hangs together of them.
 fn pieces(set: &[bool], w: usize) -> Vec<Vec<usize>> {
     let h = set.len() / w.max(1);
@@ -746,6 +775,9 @@ pub(super) struct Layers<'a> {
     which: Vec<u8>,
     /// How far from its strokes the soft edge of ink reaches (pixels).
     rim: usize,
+    /// The most of each pixel that the line's ink can cover by how far it is from its strokes, where another row is. Empty when no
+    /// lighter one crosses it.
+    most: Vec<f32>,
     /// What the lighter ink takes where the darker one is over it, when that is seen elsewhere ([`Layers::look_elsewhere`]).
     seen: Vec<Option<[f32; 3]>>,
 }
@@ -956,10 +988,10 @@ impl<'a> Layers<'a> {
         // Where another row is, ink of its kind doesn't hang on the line's letters; and what isn't as dark as these, nor right beside
         // something that is, is the other row's too: a worn mark is nearly as dark as text in places.
         let mut theirs: Vec<bool> = is(&inks.theirs);
-        let in_theirs =
-            super::crew::map(w * h, |i| (own[i] || theirs[i]) && around.iter().any(|at| at.contains([(i % w) as f64 + 0.5, (i / w) as f64 + 0.5])));
+        let in_theirs = super::crew::map(w * h, |i| inked[i] && around.iter().any(|at| at.contains([(i % w) as f64 + 0.5, (i / w) as f64 + 0.5])));
         let lighter = (0..inks.centres.len()).filter(|k| inks.theirs[*k] && inks.over[*k].is_none()).map(|k| length(inks.centres[k]));
-        if lighter.fold(0.0, f32::max) > 0.0 {
+        let lighter_rows = lighter.fold(0.0, f32::max) > 0.0;
+        if lighter_rows {
             let whole: Vec<bool> = (0..w * h).map(|i| own[i] && strength[i] > WHOLE * length(strong)).collect();
             let mut firm = vec![false; w * h];
             pieces(&whole, w).into_iter().filter(|piece| piece.len() >= FIRM).flatten().for_each(|i| firm[i] = true);
@@ -988,9 +1020,35 @@ impl<'a> Layers<'a> {
         // The edge of ink is as soft as its steepest edges are.
         let whole = dark.map_or(length(strong), length);
         let soft = Field { w, h, v: strength.iter().map(|v| v / whole).collect() };
-        let rim = (1.5 + 1.6 * blur_of(&soft)).ceil().clamp(3.0, 8.0) as usize;
+        let blur = blur_of(&soft);
+        let rim = (1.5 + 1.6 * blur).ceil().clamp(3.0, 8.0) as usize;
+        // The soft edge of a stroke gets fainter as its blur has it. What is stronger, where another row is, is that one's.
+        let whole: Vec<bool> = (0..w * h).map(|i| own[i] && strength[i] > WHOLE * length(strong)).collect();
+        let far = if lighter_rows { distance(&whole, w, 2 * rim) } else { Vec::new() };
+        let most: Vec<f32> = far.iter().zip(&in_theirs).map(|(far, theirs)| if *theirs { edge_at(*far, blur as f32) } else { f32::MAX }).collect();
         let (paper, seen) = (Arc::new(paper), vec![None; w * h]);
-        Some(Layers { picture, line, near, faint, paper, away, inked, own, over, which, hued, barred, lit, any_lit, strong, light, darks, rim, seen })
+        Some(Layers {
+            picture,
+            line,
+            near,
+            faint,
+            paper,
+            away,
+            inked,
+            own,
+            over,
+            which,
+            hued,
+            barred,
+            lit,
+            any_lit,
+            strong,
+            light,
+            darks,
+            rim,
+            most,
+            seen,
+        })
     }
 
     /// Look at the other copies of a mark for what the darker ink is over here.
@@ -1139,6 +1197,11 @@ impl<'a> Layers<'a> {
         go_on(&mut under, w, &blind, &holes, length(light), (1.1 * high) as usize);
         if given.is_none() && hue(light, self.strong) < HUE {
             smooth(&mut under, w, &holes);
+            // Its strokes are wider than a hair: what is thinner was drawn from one to the next where there was paper.
+            let bare: Vec<bool> = under.iter().map(|under| length(*under) < 0.3 * length(light)).collect();
+            let inside: Vec<bool> = spread(&bare, w, 1).into_iter().map(|bare| !bare).collect();
+            let wide = spread(&inside, w, 1);
+            holes.iter().filter(|i| !bare[**i] && !wide[**i]).for_each(|i| under[*i] = [0.0; 3]);
         }
         edge.into_iter().filter(|i| length(sub(under[*i], left[*i])) < ALIKE).for_each(|i| covers[i] = false);
         for (i, (much, sure)) in half_seen {
@@ -1154,6 +1217,13 @@ impl<'a> Layers<'a> {
         }
         for i in 0..left.len() {
             under[i] = if !covers[i] { left[i] } else { [0, 1, 2].map(|c: usize| under[i][c].min(left[i][c].max(0.0) + self.faint)) };
+        }
+        if given.is_none() {
+            for (i, most) in self.most.iter().enumerate().filter(|(i, most)| covers[*i] && !hidden[*i] && **most < 1.0) {
+                if length(sub(left[i], under[i])) > most * length(self.strong) + self.faint {
+                    under[i] = [0, 1, 2].map(|c: usize| (left[i][c] - most * self.strong[c]).max(0.0));
+                }
+            }
         }
         (under, covers)
     }
@@ -1426,6 +1496,18 @@ mod tests {
         let found = merged(vec![[0.82, 0.7, 0.37], [0.72, 0.62, 0.32], [0.2, 0.17, 0.09], [0.84, 0.72, 0.38]]);
         assert_eq!(found.len(), 2, "{found:?}");
         assert!(found.iter().any(|c| (c[0] - 0.793).abs() < 0.01), "{found:?}");
+    }
+
+    #[test]
+    fn an_edge_gets_fainter_the_further_from_a_stroke_it_is() {
+        let mut set = vec![false; 21 * 21];
+        set[10 * 21 + 10] = true;
+        let far = distance(&set, 21, 8);
+        for (at, wanted) in [(10 * 21 + 14, 4.0), (6 * 21 + 10, 4.0), (13 * 21 + 13, 3.0 * std::f32::consts::SQRT_2), (0, 8.0)] {
+            assert!((far[at] - wanted).abs() < 1e-3, "{} for {wanted}", far[at]);
+        }
+        let falls: Vec<f32> = (0..7).map(|k| edge_at(k as f32, 1.2)).collect();
+        assert!(falls.windows(2).all(|pair| pair[0] > pair[1]) && falls[0] > WHOLE && falls[6] < 0.02, "{falls:?}");
     }
 
     #[test]
