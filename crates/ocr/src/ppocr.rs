@@ -3,8 +3,9 @@
 //! with its accents, and says how sure it is of each character and where along the line it saw it.
 //!
 //! The detector gives each pixel a probability of lying in the core of a text line; the cores are
-//! grown back to whole lines. Each line is cut out upright, scaled to the recogniser's height and
-//! read as a row of steps, a character (or none) at each ("CTC").
+//! grown back to whole lines. Each line is cut out along the way it lies, scaled to the recogniser's
+//! height and read as a row of steps, a character (or none) at each ("CTC"). A page where one ink
+//! crosses another, such as a watermark or a seal its text, is read ink by ink (`inks`).
 
 use std::cell::{OnceCell, RefCell};
 use std::path::{Path, PathBuf};

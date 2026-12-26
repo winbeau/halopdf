@@ -68,6 +68,37 @@ fn between_rules(at: &RotatedRect, print: impl Iterator<Item = PointF>) -> Rotat
     RotatedRect::new(directions::point(at, 0.0, 0.5 * (top + bottom - high)), up, wide, bottom - top)
 }
 
+/// `at` with the mark that stands by itself just after its end, such as a full stop: the detector may end a line at its last large
+/// character. `print` gives the places in a box that have print.
+fn with_last_mark(at: &RotatedRect, print: impl Fn(&RotatedRect) -> Vec<PointF>) -> RotatedRect {
+    let (up, wide, high) = (at.up_axis(), at.width(), at.height());
+    let after = RotatedRect::new(directions::point(at, 0.5 * wide + 0.45 * high, 0.0), up, 0.9 * high, high);
+    let places = print(&after);
+    let centre = after.center();
+    // Along the line and across it.
+    let own = |p: &PointF| {
+        let (x, y) = (p.x - centre.x, p.y - centre.y);
+        [y * up.x - x * up.y, x * up.x + y * up.y]
+    };
+    let ends =
+        places.iter().map(own).fold([f32::MAX, f32::MIN, f32::MAX, f32::MIN], |b, [u, v]| [b[0].min(u), b[1].max(u), b[2].min(v), b[3].max(v)]);
+    let small = ends[1] - ends[0] < 0.5 * high && ends[3] - ends[2] < 0.55 * high;
+    // With nothing after it, and more than a speck.
+    if !small || ends[1] > 0.4 * high || (places.len() as f32) < 0.01 * high * high {
+        return *at;
+    }
+    let more = ends[1] + 0.45 * high + 0.15 * high;
+    RotatedRect::new(directions::point(at, 0.5 * more, 0.0), up, wide + more, high)
+}
+
+/// Whether the print of sheet `own` in `at` ends there. A letter by itself has room around it, which a piece of an ornament doesn't.
+fn stands_alone(inks: &Layers, own: usize, at: &RotatedRect) -> bool {
+    let room = 0.7 * at.width().min(at.height());
+    let beyond = RotatedRect::new(at.center(), at.up_axis(), at.width() + room, at.height() + room);
+    let [within, all] = [at, &beyond].map(|at| print_at(inks, own, at).count());
+    4 * (all - within.min(all)) < within
+}
+
 /// How high most of `lines` are.
 fn middle_height(lines: &[ReadLine]) -> Option<f32> {
     let mut heights: Vec<f32> = lines.iter().map(|line| line.at.height()).collect();
@@ -257,7 +288,8 @@ impl PpOcr {
             let sheet = sheets.image(own)?;
             let seen = if own == 0 { Vec::new() } else { glance.iter().filter(|at| sheet_of(inks, at, 1) == Some(own)).copied().collect() };
             let boxes = self.closer(sheets, own, seen)?;
-            let boxes: Vec<RotatedRect> = boxes.iter().map(|at| between_rules(at, print_at(inks, own, at))).collect();
+            let print = |at: &RotatedRect| print_at(inks, own, at).collect::<Vec<_>>();
+            let boxes: Vec<RotatedRect> = boxes.iter().map(|at| with_last_mark(&between_rules(at, print(at).into_iter()), print)).collect();
             let read = self.lines_with(sheet, &boxes, |_, line| {
                 let Some(line) = line else { return Ok(None) };
                 // What crosses a line may have taken a part of it along, which the page still has.
@@ -273,7 +305,10 @@ impl PpOcr {
                 // Or, when that is lower, a bit of its strokes that passes for a character.
                 let bit = line.chars.len() < 3 && own > 0;
                 let same = same.filter(|l| inks.light[own] || bit && l.height() > 1.15 * line.at.height());
-                says(line) && is_straight(line) && directions::covered(&line.at, same) < 0.6
+                says(line)
+                    && is_straight(line)
+                    && directions::covered(&line.at, same) < 0.6
+                    && (line.chars.len() > 1 || stands_alone(inks, own, &line.at))
             });
             // Of level text a word that is there twice is no mark.
             let (slanted, mut level): (Vec<_>, Vec<_>) = read.into_iter().partition(is_slanted);
@@ -424,7 +459,7 @@ impl PpOcr {
             // Large letters are seen as well from further away.
             let half = self.rows(sheet, Some(&part), 0.5 * fitting(&part))?;
             let half = half.iter().map(|at| between_rules(at, print_at(sheets.inks, own, at)));
-            lines = half.filter(|at| at.height() * 0.5 * fitting(&part) as f32 > 22.0).collect();
+            lines = half.filter(|at| at.height() * 0.5 * fitting(&part) as f32 > 28.0).collect();
             if let Some(rest) = sheets.inks.unread(own, &lines) {
                 let near = self.rows(sheet, Some(&rest), 1.0)?;
                 lines.retain(|at| directions::covered(at, near.iter()) < 0.5);
@@ -593,6 +628,43 @@ mod tests {
         // The gap from 64 to 74.
         let printed = closed_up(line(), |at| if (at.center().x - 69.0).abs() < 0.1 && (at.width() - 10.0).abs() < 0.1 { 40 } else { 0 });
         assert_eq!(printed.line.text(), "一二三四五六");
+    }
+
+    /// A line goes on to the full stop after its box, but to no more text or rule.
+    #[test]
+    fn a_line_has_the_mark_after_its_end() {
+        for falls in [0.0, -30.0] {
+            let at = RotatedRect::new(PointF::from_yx(200.0, 300.0), rten_imageproc::Vec2::from_yx(-1.0, 0.0), 200.0, 40.0);
+            let at = directions::laid(&at, falls);
+            // Print from `from` to `to` after the end, from `top` to `bottom` below the middle.
+            let longer = |[from, to]: [i32; 2], [top, bottom]: [i32; 2]| {
+                let place = |u: i32, v: i32| directions::point(&at, 100.5 + u as f32, v as f32 + 0.5);
+                let all: Vec<PointF> = (from..to).flat_map(|u| (top..bottom).map(move |v| place(u, v))).collect();
+                let with = with_last_mark(&at, |after| all.iter().copied().filter(|p| after.contains(*p)).collect());
+                let start = |at: &RotatedRect| directions::point(at, -0.5 * at.width(), 0.0);
+                assert!((start(&with).x - start(&at).x).hypot(start(&with).y - start(&at).y) < 0.1, "{falls}: {with:?}");
+                with.width() - at.width()
+            };
+            assert!((longer([4, 14], [2, 12]) - 19.5).abs() < 1.0, "{falls}: a full stop");
+            assert_eq!(longer([4, 30], [-14, 14]), 0.0, "{falls}: more text");
+            assert_eq!(longer([10, 13], [-20, 20]), 0.0, "{falls}: a rule");
+            assert_eq!(longer([20, 40], [2, 12]), 0.0, "{falls}: what goes on");
+            assert_eq!(longer([4, 5], [2, 4]), 0.0, "{falls}: a speck");
+        }
+    }
+
+    /// A figure with room around it is a line; the same shape in a border that goes on isn't.
+    #[test]
+    fn a_piece_of_a_border_is_no_letter() {
+        let page = |border: bool| {
+            let mut page = page();
+            page.set("———", [60.0, 500.0], -30.0, 300.0, [150, 150, 154], 1.0);
+            page.set(if border { "8888" } else { "8" }, [1020.0, 200.0], 0.0, 40.0, BLACK, 1.0);
+            crate::layers::layers(&page.image()).unwrap()
+        };
+        let eight = RotatedRect::new(PointF::from_yx(185.0, 1032.0), rten_imageproc::Vec2::from_yx(-1.0, 0.0), 30.0, 40.0);
+        assert!(stands_alone(&page(false), 0, &eight));
+        assert!(!stands_alone(&page(true), 0, &eight));
     }
 
     /// The box of a cell comes to its text, whichever way it lies; one without rules stays as it is.

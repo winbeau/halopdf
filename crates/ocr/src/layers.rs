@@ -739,7 +739,7 @@ fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
         }
     }
     spread(&mut open, w, EDGE + 1, inks);
-    let own: Vec<u8> = (0..whose.len())
+    let mut own: Vec<u8> = (0..whose.len())
         .map(|i| match (whose[i], firm(i)) {
             (NONE, _) => NONE,
             (own, Some(ink)) if !ink.light || dark[i] == NONE || open[i] == own => own,
@@ -753,6 +753,16 @@ fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
             _ => dark[i],
         })
         .collect();
+    // Beside grey print, what is no darker than that is a bit of it between the letters.
+    for (grey, _) in inks.iter().enumerate().filter(|(_, ink)| ink.light && ink.family == 0) {
+        let is_grey = |i: usize| usize::from(own[i]) == grey && f32::from(much[i].1) >= inks[grey].firm;
+        let usual = share_from_top((0..own.len()).filter(|i| is_grey(*i)).map(|i| much[i].1), 0.5);
+        let mut near: Vec<u8> = (0..own.len()).map(|i| if is_grey(i) { grey as u8 } else { NONE }).collect();
+        spread(&mut near, w, EDGE + 1, inks);
+        let bit = |i: usize| near[i] != NONE && much[i].0 == 0 && f32::from(much[i].1) <= 1.1 * usual;
+        let bits: Vec<usize> = (0..own.len()).filter(|i| inks.get(usize::from(own[*i])).is_some_and(|ink| !ink.light) && bit(*i)).collect();
+        bits.into_iter().for_each(|i| own[i] = grey as u8);
+    }
     whose.copy_from_slice(&own);
 }
 
