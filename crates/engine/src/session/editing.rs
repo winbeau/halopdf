@@ -309,6 +309,11 @@ impl Session {
             return Err(e);
         }
         doc.dirty = true;
+        if let crate::Edit::RedrawScannedText { page, patch, .. } = &edit
+            && let Some(info) = doc.info.pages.get(*page)
+        {
+            scan_text::carry_over(&doc.scan_texts, (doc.generation, doc.generation + 1), info, (*page, patch));
+        }
         doc.generation += 1;
         doc.edit_notices = notices;
         Ok(cx.prepared)

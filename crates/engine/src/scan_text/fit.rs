@@ -396,7 +396,8 @@ pub(super) enum Among {
 
 /// The face, size and blur of `line`; the closest one when none is the line's own (see
 /// [`Fit::score`]). `like` is tried first, and taken when it is good: that of another line of the text.
-pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option<Fit> {
+/// `faces` are looked at before all the others, and one is taken when the line is surely set in it: those of the page.
+pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<Face>], Among)) -> Option<Fit> {
     let text: String = line.words.iter().flat_map(|w| w.chars.iter()).collect();
     if text.is_empty() || line.bottom - line.top < 3.0 {
         return None;
@@ -434,6 +435,13 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option
     let known = like.and_then(|like| {
         let shapes = shapes(like, line.words)?;
         close(&few, like, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, _, score)| *score >= GOOD || among == Among::This)
+    });
+    let known = known.or_else(|| {
+        let tried = spread(if among == Among::This { &[] } else { faces }, |face| {
+            let shapes = shapes(face, line.words)?;
+            close(&few, face, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, s, score)| standing(*s, *score) >= CLOSE)
+        });
+        tried.into_iter().max_by(|a, b| standing(a.1, a.2).total_cmp(&standing(b.1, b.2)))
     });
     let (face, setting, _) = match known {
         Some(known) => known,

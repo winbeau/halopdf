@@ -422,12 +422,14 @@ pub(super) struct Crossed<'a> {
     pub bare: Vec<[f32; 3]>,
     /// The least that is ink.
     pub faint: f32,
+    /// Which pixels are the line's for sure.
+    pub sure: Option<Vec<bool>>,
 }
 
 /// [`lift`], when the ink of the line at `line` was told from what crosses it.
 pub(super) fn lift_crossed(picture: &Picture, line: Box4, crossed: Crossed) -> Option<Lifted> {
     let (w, h) = (picture.w, picture.h);
-    let Crossed { taken: all, under, hidden, without, bare, faint } = crossed;
+    let Crossed { taken: all, under, hidden, without, bare, faint, sure } = crossed;
     let [x0, y0, x1, y1] = grown(line, 0.0, 0.0, w, h);
     let mut strongest: Vec<[f32; 3]> = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * w + x)).filter(|i| !hidden[*i]).map(|i| all[i]).collect();
     let contrast = percentile(strongest.iter().map(|c| length(*c)).collect(), 0.97);
@@ -440,7 +442,8 @@ pub(super) fn lift_crossed(picture: &Picture, line: Box4, crossed: Crossed) -> O
     let toward = sum.map(|v| v / long);
     let strength: Vec<f32> = all.iter().map(|c| length(*c)).collect();
     let faint = faint.max(0.12 * contrast);
-    let owner = ownership(&strength, (faint, (0.4 * contrast).max(faint)), line, (w, h));
+    let mut owner = ownership(&strength, (faint, (0.4 * contrast).max(faint)), line, (w, h));
+    owner.iter_mut().zip(sure.iter().flatten()).filter(|(_, sure)| **sure).for_each(|(owner, _)| *owner = 1);
     let (mut ink, mut taken, mut clean) = (Field::new(w, h), vec![[0.0; 3]; w * h], picture.px.clone());
     for i in (0..owner.len()).filter(|i| owner[*i] == 1) {
         let gone = all[i];
