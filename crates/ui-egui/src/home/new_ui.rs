@@ -6,7 +6,7 @@ use halopdf_ui::contract::overlay::Trigger;
 use halopdf_ui::contract::{Show as _, ShowContainer as _};
 use halopdf_ui::menu::{Menu, MenuItem};
 
-use super::{Asked, Page, Pick, color, focus_ring, font, icon, line, radius};
+use super::{Asked, Page, Pick, Place, color, focus_ring, font, icon, line, radius};
 use crate::HaloPdfApp;
 use crate::chrome::ribbon::{OfficePickKind, pick_office_to_pdf};
 
@@ -97,7 +97,7 @@ impl Page<'_> {
     /// The New heading, which folds the thumbnails away, the thumbnails, and the pinned tools.
     pub(super) fn new_section(&mut self, app: &HaloPdfApp, ui: &mut Ui) {
         self.new_head(ui);
-        if !self.state.new_collapsed {
+        if !self.state.new_collapsed || self.state.place == Place::New {
             self.cards(ui);
         }
         self.pinned_tools(app, ui);
@@ -109,6 +109,11 @@ impl Page<'_> {
         let c = self.tokens.color;
         let words = ui.fonts_mut(|fonts| fonts.layout_no_wrap(tl!("New").to_owned(), font(size), color(c.text.normal)));
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+        if self.state.place == Place::New {
+            // All there is on the page: nothing to fold away.
+            ui.painter().galley(pos2(row.left(), row.center().y - words.size().y / 2.0), words, color(c.text.normal));
+            return;
+        }
         let rect = Rect::from_min_size(row.min, vec2(words.size().x + 32.0, height));
         let id = Id::unique("home-new-head");
         self.stop(ui, id);
@@ -174,12 +179,15 @@ impl Page<'_> {
             self.state.selected = Some(Pick::New(card));
             response.request_focus();
         }
-        if response.double_clicked() && card != NewCard::More {
+        if super::pressed(&response) && card != NewCard::More {
             self.asked.push(Asked::Run(card));
         }
 
         let c = self.tokens.color;
         let page = Rect::from_min_size(pos2(rect.center().x - PAGE.x / 2.0, rect.top() + 2.0), PAGE);
+        if response.hovered() {
+            ui.painter().rect_filled(rect.expand2(vec2(2.0, 4.0)), radius(self.tokens.shape.radius.surface), color(c.state.hover));
+        }
         self.paint_page(ui, page);
         let side = if card == NewCard::More { 28.0 } else { 40.0 };
         let ink = (card == NewCard::More).then(|| color(c.text.muted));

@@ -1675,6 +1675,9 @@ preferences	Saving	保存
 	Shows the page alone on the whole screen.	整个屏幕只显示页面。
 	Shows two places of the document at once.	同时显示文档的两个位置。
 	Vertical text on a scan can't be edited yet. A text box can put new text over it.	扫描件里竖排的字还不能直接改。可以用文本框在上面加新的字。
+	No text was recognized here.	这里的字没有认出来。
+	Recognize this part again	重新识别这一块
+	No text was found there. A text box can put new text over it.	那里还是没有认出字。可以用文本框在上面加新的字。
 	Turn the page upright first, then edit its text. If the text is written from top to bottom, it can't be edited yet.	先把页面转正，再改字。如果文字本来就是竖排的，还不能直接改。
 	Rendering: hayro (bootstrap) · UI: egui · Icons: Fluent UI System Icons (MIT), Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)	渲染：hayro（初期实现） · 界面：egui · 图标：Fluent UI System Icons（MIT）、Lucide（ISC） · 字体：Inter、JetBrains Mono、Dancing Script（OFL）
 

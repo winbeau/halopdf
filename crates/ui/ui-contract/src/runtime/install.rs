@@ -183,7 +183,7 @@ pub fn install(ctx: &Context, spec: InstallSpec) -> Result<(), InstallError> {
     let looks = spec.looks.freeze().map_err(InstallError::DuplicateStyle)?;
     commands::install(ctx, spec.stories).map_err(InstallError::Commands)?;
     looks.store(ctx);
-    input::clear_shortcuts(ctx);
+    input::own_options(ctx);
     line_breaks::install(ctx);
     input::set_wheel_modifiers(ctx, spec.wheel.zoom, spec.wheel.sideways);
     system::install(ctx, spec.system);

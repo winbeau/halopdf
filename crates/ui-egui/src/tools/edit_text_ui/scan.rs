@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use halopdf_engine::scan_text::{FirstRead, ScanRead, ScanText, SetText};
-use halopdf_engine::{BlockStyle, DraftPreview, Edit, TextBlock, TextLine};
+use halopdf_engine::{BlockStyle, DraftPreview, Edit, TextBlock, TextLine, TextTurn, Tilted};
 use halopdf_render::Tile;
 use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
 
@@ -36,7 +36,7 @@ impl LineEditor {
     }
 }
 
-/// A row of a set draft, in view space.
+/// A row of a set draft, in the coordinates [`Placed::frame`] gives.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ScanRow {
     /// Its chars in the draft, without the line break or space it ends at.
@@ -100,7 +100,27 @@ impl Placed {
         (!rows.is_empty()).then(|| Arc::new(Placed { draft: draft.to_owned(), picture: Picture::Scan(Box::new(set)), rows }))
     }
 
-    /// The box round the rows, in view space: at least wide enough for a caret to be aimed at.
+    /// How the rows lie in the page's view space. Those of level text have its coordinates.
+    pub(super) fn frame(&self) -> Tilted {
+        match &self.picture {
+            Picture::Scan(set) => set.frame,
+            Picture::Letters(preview) => preview.frame,
+        }
+    }
+
+    /// Where a point given in the coordinates of its rows is in the page's view space.
+    pub(super) fn on_page(&self, x: f32, y: f32) -> (f32, f32) {
+        let [x, y] = self.frame().point([x, y].map(f64::from)).map(|v| v as f32);
+        (x, y)
+    }
+
+    /// The coordinates its rows are in of a point of the page's view space.
+    pub(super) fn own(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let [x, y] = self.frame().own([x, y].map(f64::from)).map(|v| v as f32);
+        (x, y)
+    }
+
+    /// The box round the rows, in their coordinates: at least wide enough for a caret to be aimed at.
     pub(super) fn bounds(&self) -> [f32; 4] {
         self.rows.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, row| {
             let (left, right) = (row.x(0), row.x(row.cells.len()).max(row.x(0) + 0.3 * (row.bottom - row.top)));
@@ -123,11 +143,21 @@ impl Placed {
     }
 
     /// Whether the draft lies over other text of the page, which the phrase `source`, one of the page's `lines`, didn't:
-    /// what [`halopdf_engine::Document::text_edit_layout`] tells of a draft that isn't over a scan.
-    pub(super) fn runs_over(&self, info: &halopdf_render::PageInfo, (source, lines): &(TextBlock, std::sync::Arc<Vec<TextLine>>)) -> bool {
+    /// what [`halopdf_engine::Document::text_edit_layout`] tells of a draft that isn't over a scan. The boxes of `source` are those
+    /// on the page as it is turned by `turn`.
+    pub(super) fn runs_over(
+        &self,
+        info: &halopdf_render::PageInfo,
+        turn: TextTurn,
+        (source, lines): &(TextBlock, std::sync::Arc<Vec<TextLine>>),
+    ) -> bool {
+        let upright = |[x0, y0, x1, y1]: [f64; 4]| [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)].map(|v| v as f32);
+        if !turn.is_none() {
+            return self.runs_over_beside(info, turn, (source, lines));
+        }
         let shown = |line: &TextLine| {
             let ([x0, y0], [x1, y1]) = (info.user_to_view_f64(line.rect[0], line.rect[1]), info.user_to_view_f64(line.rect[2], line.rect[3]));
-            [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)].map(|v| v as f32)
+            upright([x0, y0, x1, y1])
         };
         let (own, others): (Vec<_>, Vec<_>) =
             lines.iter().enumerate().filter(|(_, line)| !line.text.trim().is_empty()).partition(|(at, _)| source.lines.contains(at));
@@ -137,6 +167,24 @@ impl Placed {
             .into_iter()
             .map(|(_, line)| shown(line))
             .any(|other| rows.iter().any(|row| lies_over(*row, other)) && !own.iter().any(|row| lies_over(*row, other)))
+    }
+
+    /// [`Self::runs_over`] for text that doesn't run level. Text that lies over other text already is meant to, as a watermark is.
+    fn runs_over_beside(&self, info: &halopdf_render::PageInfo, turn: TextTurn, (source, lines): (&TextBlock, &[TextLine])) -> bool {
+        let on_page = |at: Tilted| at.mapped(|[x, y]| info.user_to_view_f64(x, y));
+        // By more than the little that rows set close do.
+        let letters = |at: Tilted| at.grown(-1.0, -0.35 * at.size[1]);
+        let line = |line: &TextLine| {
+            let [origin, along, down] = [line.tilted().origin, line.tilted().along, line.tilted().down].map(|v| turn.to_page(v));
+            letters(on_page(Tilted { origin, along, down, size: line.tilted().size }))
+        };
+        let (own, others): (Vec<_>, Vec<_>) =
+            lines.iter().enumerate().filter(|(_, line)| !line.text.trim().is_empty()).partition(|(at, _)| source.lines.contains(at));
+        let (own, others): (Vec<_>, Vec<_>) = (own.iter().map(|(_, l)| line(l)).collect(), others.iter().map(|(_, l)| line(l)).collect());
+        let over = |rows: &[Tilted]| others.iter().any(|other| rows.iter().any(|row| row.size[0] > 0.0 && row.overlaps(other)));
+        let rows: Vec<Tilted> =
+            self.rows.iter().map(|row| letters(self.frame().part([row.x(0), row.top, row.x(row.cells.len()), row.bottom].map(f64::from)))).collect();
+        over(&rows) && !over(&own)
     }
 
     /// The parts of the rows that `range` covers: left, right, top, bottom. Letters at one height are one part.
@@ -261,9 +309,12 @@ impl Patch {
         }
     }
 
-    /// Its picture on an upright view of the page at `xf`.
+    /// Its picture on the page at `xf`.
     pub(super) fn shape(&self, xf: &PageXform, pixels_per_point: f32) -> Option<egui::Shape> {
-        let (texture, xf, [left, top, right, bottom]) = self.place(xf, pixels_per_point).filter(|_| xf.rot == 0)?;
+        let (texture, xf, [left, top, right, bottom]) = self.place(xf, pixels_per_point)?;
+        if xf.rot != 0 {
+            return Some(egui::Shape::mesh(xf.image_mesh(texture, left, top, right, bottom)));
+        }
         let rect = egui::Rect::from_min_max(xf.norm_to_screen(left, top), xf.norm_to_screen(right, bottom));
         let all = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
         Some(egui::Shape::image(texture, rect, all, egui::Color32::WHITE))
@@ -870,8 +921,8 @@ mod tests {
         assert_eq!(depth(&h), before);
     }
 
-    /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; the
-    /// next one selects the picture.
+    /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; nor does
+    /// the next one select the picture, which is the page. A right-click still does.
     #[test]
     fn a_click_on_the_scan_leaves_the_phrase() {
         let mut h = scanned(files(), |words| words);
@@ -884,7 +935,37 @@ mod tests {
         let session = &h.state().views[0].session;
         assert!(session.line_editor.is_none() && session.image_selection.is_none());
         click(&mut h, at);
-        assert!(h.state().views[0].session.image_selection.is_some());
+        assert!(h.state().views[0].session.image_selection.is_none() && !says(&h, UNREAD), "there is nothing on the paper");
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() });
+            h.run_steps(2);
+        }
+        assert!(h.state().views[0].session.image_selection.is_some(), "for its menu");
+    }
+
+    const UNREAD: &str = "No text was recognized here.";
+
+    /// A click on a word that wasn't recognized says so and selects nothing; its button has that part of the page read again.
+    #[test]
+    fn a_click_on_a_word_that_was_not_recognized_says_so() {
+        use egui_kittest::kittest::Queryable;
+        let mut h = scanned(files(), |mut words| {
+            words.pop();
+            words
+        });
+        let (over, beside) = (screen(&h, 560.0, 138.0), screen(&h, 450.0, 280.0));
+        click(&mut h, over);
+        assert!(says(&h, UNREAD) && h.state().views[0].session.image_selection.is_none() && h.state().views[0].session.line_editor.is_none());
+        let unread = h.state().views[0].session.unread.expect("what was clicked");
+        let [left, top, right, bottom] = unread.part((SIZE[0] as f32, SIZE[1] as f32));
+        assert!((left, right) == (0.0, SIZE[0] as f32) && top < BASE as f32 - 40.0 && bottom > BASE as f32 + 10.0, "all of its row");
+        // A click on the paper takes the note away.
+        click(&mut h, beside);
+        assert!(!says(&h, UNREAD));
+        click(&mut h, over);
+        h.get_by_label("Recognize this part again").click();
+        h.run_steps(3);
+        assert!(!says(&h, UNREAD), "it is being read, or the reason why not is told");
     }
 
     /// Save asked for while the scan is still being read is done once it is: the file has the new text. Meanwhile

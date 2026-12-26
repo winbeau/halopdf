@@ -171,7 +171,7 @@ impl HaloPdfApp {
         }
         let Some((i, id)) = self.active_ids() else { return };
         if let Some(view) = self.views.get_mut(i) {
-            (view.session.lying, view.session.open_reread) = (None, None);
+            (view.session.lying, view.session.open_reread, view.session.unread) = (None, None, None);
         }
         if self.tool_waits_for_scan(i, was) {
             self.text_tool_up = Some(was);

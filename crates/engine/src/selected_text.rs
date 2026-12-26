@@ -307,7 +307,7 @@ impl Document {
 
 /// How paragraph `block` of `page` of `before` lies in `after`, that document after a change of it alone.
 fn layout_after(before: &halopdf_cos::Document, after: &halopdf_cos::Document, page: usize, block: usize) -> Result<TextEditLayout, EditError> {
-    Ok(guard(|| halopdf_edit::text::changed_layout(before, after, page, block)).map_err(EditError::Invalid)??)
+    Ok(guard(|| crate::level_text::changed_layout(before, after, page, block)).map_err(EditError::Invalid)??)
 }
 
 /// A change of one paragraph, to make after others on its page.

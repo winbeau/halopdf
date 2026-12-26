@@ -833,7 +833,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         Edit::DeleteObjects { page, objects } => crate::object_clip::delete(doc, *page, objects, |doc, edit| run_edit(doc, edit, cx))?,
         Edit::PasteObjects { page, clip, offset } => crate::object_clip::paste(doc, *page, clip, *offset)?,
         Edit::EditTextBlock { page, block, text, style } => {
-            halopdf_edit::rewrite_block(doc, *page, *block, Some(text), style)?;
+            crate::level_text::rewrite(doc, *page, *block, text, style)?;
         }
         Edit::RedrawScannedText { page, block, words, patch } => {
             let content = crate::ocr::layer::content(doc, *page, words)?;
@@ -841,11 +841,15 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             halopdf_edit::text::lay_scan_patch(doc, *page, (patch.width, patch.height), &patch.rgb, patch.matrix)?;
         }
         Edit::PaintText { place, paint } => {
-            let done = halopdf_edit::paint_text(doc, place.as_edit(), paint, &cx.over_scan)?;
+            let done = crate::level_text::change(doc, (place.page, place.block), |doc, block, _| {
+                Ok(halopdf_edit::paint_text(doc, halopdf_edit::Place { block, ..place.as_edit() }, paint, &cx.over_scan)?)
+            })?;
             (cx.format_notes, cx.nothing_changed) = (done.notes, !done.changed);
         }
         Edit::ClearTextFormat { place } => {
-            let done = halopdf_edit::clear_format(doc, place.as_edit())?;
+            let done = crate::level_text::change(doc, (place.page, place.block), |doc, block, _| {
+                Ok(halopdf_edit::clear_format(doc, halopdf_edit::Place { block, ..place.as_edit() })?)
+            })?;
             (cx.format_notes, cx.nothing_changed) = (done.notes, !done.changed);
         }
         Edit::MakeRoom { page, block, by, along: true, .. } => halopdf_edit::text::move_down(doc, *page, *block, *by)?,

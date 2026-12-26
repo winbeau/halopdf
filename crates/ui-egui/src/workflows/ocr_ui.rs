@@ -591,6 +591,47 @@ impl HaloPdfApp {
         Some(ScanToRead { view, doc, page, generation })
     }
 
+    /// Reads again the part of a scan where a click found something without text, when its button was pressed.
+    pub(crate) fn recognize_wanted_part(&mut self, ctx: &egui::Context) {
+        let Some((view, id)) = self.active_ids() else { return };
+        let Some(unread) = self.views[view].session.unread.filter(|unread| unread.wanted && !unread.started) else { return };
+        let mut settings = self.ocr_draft.settings();
+        // The page has text: what is found where that is already is left out.
+        (settings.skip_text_pages, settings.output_mode) = (false, OutputMode::default());
+        let job = self.session.ocr_job(id, &[unread.page], settings.clone());
+        let why = self.ocr_start_refusal(id).or_else(|| halopdf_engine::ocr::engine_unavailable_reason(settings.engine));
+        let size = self.session.get(id).and_then(|doc| doc.info.pages.get(unread.page)).map(|page| (page.width, page.height));
+        let (None, Some(job), Some(size)) = (&why, job, size) else {
+            self.views[view].session.unread = None;
+            if let Some(why) = why {
+                self.notify(why);
+            }
+            return;
+        };
+        let mut reading = unread;
+        reading.started = true;
+        self.views[view].session.unread = Some(reading);
+        settings.region = Some(unread.part(size).map(|v| v * job.render_scale(unread.page)));
+        self.start_ocr_pages(ctx, id, &[unread.page], settings, false);
+    }
+
+    /// Of what was `found` in the part of a page of `doc` that was read again, the words that are whole: its upper and lower edge
+    /// can go through a row, whose half letters read as others. `None` when that isn't what was read.
+    fn whole_words(&mut self, doc: DocId, found: &[OcrPage]) -> Option<Vec<OcrPage>> {
+        let view = self.views.iter_mut().find(|view| view.id == doc)?;
+        let unread = view.session.unread.take_if(|unread| unread.started)?;
+        let info = self.session.get(doc)?.info.pages.get(unread.page)?;
+        let [_, top, _, bottom] = unread.part((info.width, info.height)).map(f64::from);
+        let whole = |word: &halopdf_engine::ocr::PlacedWord| {
+            let corner = |x: f64, y: f64| info.user_to_view_f64(word.origin[0] + x, word.origin[1] + y)[1];
+            let (across, up) = (word.across, word.up);
+            let ends = [corner(0.0, 0.0), corner(across[0], across[1]), corner(up[0], up[1]), corner(across[0] + up[0], across[1] + up[1])];
+            ends.iter().all(|y| (*y > top + 1.0 || top <= 0.0) && (*y < bottom - 1.0 || bottom >= f64::from(info.height)))
+        };
+        let kept = |page: &OcrPage| OcrPage { words: page.words.iter().filter(|word| whole(word)).cloned().collect(), ..page.clone() };
+        Some(found.iter().map(kept).collect())
+    }
+
     /// Recognize `pages` (0-based; empty = all) of document `id` in the background.
     fn start_ocr_pages(&mut self, ctx: &egui::Context, id: DocId, pages: &[usize], settings: OcrSettings, automatic: bool) {
         // What an automatic run's result must still fit when it arrives (see `AutoOcr`).
@@ -830,13 +871,20 @@ impl HaloPdfApp {
             }
             return;
         }
-        let found = match result {
+        let mut found = match result {
             Ok(f) => f,
             Err(e) => {
                 self.notify_error(e);
                 return;
             }
         };
+        if !automatic && let Some(whole) = self.whole_words(doc, &found) {
+            if whole.iter().all(|page| page.words.is_empty()) {
+                self.notify_tr("No text was found there. A text box can put new text over it.");
+                return;
+            }
+            found = whole;
+        }
         // The dialog's "Editable text" choice is honored: the recognition is not written as an
         // invisible layer here. It opens in the OCR Verify screen, whose Accept produces the
         // editable document (a NEW file) the choice promises.

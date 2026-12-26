@@ -215,25 +215,32 @@ fn enter_after_typing_opens_the_first_file_found() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// One click opens a file, and the second click of whoever is used to two opens nothing more.
 #[test]
-fn one_click_selects_two_open_and_so_does_the_button() {
+fn one_click_opens_a_file_and_two_open_it_once() {
     let (dir, files) = on_disk("clicks", &["one.pdf", "two.pdf"]);
     let mut h = harness(move |app| app.recent = files);
-    assert!(h.get_by_role_and_label(Role::Button, "Open").accesskit_node().is_disabled(), "nothing is selected");
     assert!(h.query_by_role_and_label(Role::Button, "Cancel").is_none(), "there is no file to go back to");
     row(&h, "one.pdf").click();
-    h.run_steps(3);
-    assert!(selected(&h, "one.pdf") && h.state().views.is_empty());
-    pause(&mut h);
-    let at = row(&h, "one.pdf").rect().center();
-    double_click(&mut h, at);
-    support::wait_until(&mut h, "the double-clicked file", |app| app.views.len() == 1);
+    support::wait_until(&mut h, "the clicked file", |app| app.views.len() == 1);
     h.get_by_role_and_label(Role::Button, "Home").click();
     h.run_steps(3);
-    row(&h, "two.pdf").click();
-    h.run_steps(3);
-    h.get_by_role_and_label(Role::Button, "Open").click();
-    support::wait_until(&mut h, "the file the button opens", |app| app.views.len() == 2);
+    let at = row(&h, "two.pdf").rect().center();
+    double_click(&mut h, at);
+    support::wait_until(&mut h, "the double-clicked file", |app| app.views.len() == 2);
+    h.run_steps(10);
+    assert_eq!(h.state().views.len(), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A right click is for the menu: it opens no file.
+#[test]
+fn a_right_click_on_a_file_only_selects_it() {
+    let (dir, files) = on_disk("right-click", &["one.pdf"]);
+    let mut h = harness(move |app| app.recent = files);
+    row(&h, "one.pdf").click_secondary();
+    h.run_steps(6);
+    assert!(selected(&h, "one.pdf") && h.state().views.is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -256,8 +263,7 @@ fn cancel_goes_back_to_the_file_in_front() {
 #[test]
 fn a_recent_file_that_is_gone_says_so_and_offers_to_remove_it() {
     let mut h = harness(three);
-    let at = row(&h, "beta.pdf").rect().center();
-    double_click(&mut h, at);
+    row(&h, "beta.pdf").click();
     h.run_steps(5);
     let said = support::shown_notice(&h).unwrap_or_default();
     assert!(said.contains("Can't find this file") && said.contains("beta.pdf"), "{said}");
@@ -279,20 +285,19 @@ fn a_gone_favourite_stays_listed_at_startup() {
 }
 
 #[test]
-fn a_new_card_is_selected_by_a_click_and_started_by_two_or_the_button_or_enter() {
+fn a_new_card_is_started_by_one_click_by_two_once_and_by_enter() {
     let mut h = harness(|_| {});
-    let card = |h: &Harness<'static, HaloPdfApp>| {
-        h.get_by_role_and_label(Role::ListBox, "New").get_by_role_and_label(Role::ListItem, "Blank document").rect().center()
-    };
-    for way in ["button", "double", "enter"] {
-        let at = card(&h);
+    for way in ["click", "double", "enter"] {
+        let blank = h.get_by_role_and_label(Role::ListBox, "New").get_by_role_and_label(Role::ListItem, "Blank document");
+        let at = blank.rect().center();
         let before = h.state().views.len();
-        h.get_by_role_and_label(Role::ListBox, "New").get_by_role_and_label(Role::ListItem, "Blank document").click();
-        h.run_steps(3);
-        assert_eq!(h.state().views.len(), before, "one click at {at:?} only selects");
         match way {
-            "button" => h.get_by_role_and_label(Role::Button, "New").click(),
-            "enter" => h.key_press(egui::Key::Enter),
+            "click" => blank.click(),
+            "enter" => {
+                blank.focus();
+                h.run_steps(2);
+                h.key_press(egui::Key::Enter);
+            }
             _ => {
                 pause(&mut h);
                 double_click(&mut h, at);
@@ -303,6 +308,50 @@ fn a_new_card_is_selected_by_a_click_and_started_by_two_or_the_button_or_enter()
         h.get_by_role_and_label(Role::Button, "Home").click();
         h.run_steps(3);
     }
+}
+
+/// Every place of the rail shows something else, and which one it is.
+#[test]
+fn the_rail_shows_new_or_the_lists_alone() {
+    let mut h = harness(three);
+    let shown = |h: &Harness<'static, HaloPdfApp>| {
+        let place = ["Home", "New", "Recent"]
+            .into_iter()
+            .filter(|place| h.query_all_by_role_and_label(Role::Link, place).any(|n| n.accesskit_node().is_selected() == Some(true)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        (place, h.query_by_role_and_label(Role::ListBox, "New").is_some(), h.query_by_role_and_label(Role::Tab, "Favourites").is_some())
+    };
+    assert_eq!(shown(&h), ("Home".into(), true, true));
+    for (place, new, lists) in [("New", true, false), ("Recent", false, true), ("Home", true, true)] {
+        h.get_by_role_and_label(Role::Link, place).click();
+        h.run_steps(4);
+        assert_eq!(shown(&h), (place.into(), new, lists));
+    }
+    // Typing looks through the files, which New alone does not show.
+    h.get_by_role_and_label(Role::Link, "New").click();
+    h.run_steps(4);
+    text(&mut h, "beta");
+    h.run_steps(3);
+    assert_eq!(rows(&h), ["beta.pdf"]);
+}
+
+/// Two clicks at the pace that macOS still takes for a double click are one here too.
+#[test]
+fn an_unhurried_double_click_is_one() {
+    let mut h = harness(three);
+    let at = egui::pos2(700.0, 500.0);
+    h.hover_at(at);
+    let mut counts = Vec::new();
+    for (pressed, wait) in [(true, 0.0), (false, 0.08), (true, 0.32), (false, 0.08)] {
+        h.input_mut().time = Some(h.ctx.input(|i| i.time) + wait + 0.001);
+        support::input::one_frame(
+            &mut h,
+            [egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }],
+        );
+        counts.push(h.ctx.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary)));
+    }
+    assert_eq!(counts, [false, false, false, true]);
 }
 
 #[test]
@@ -320,6 +369,8 @@ fn the_rail_takes_the_keyboard_to_new_and_to_recent() {
     h.run_steps(6);
     let blank = h.get_by_role_and_label(Role::ListBox, "New").get_by_role_and_label(Role::ListItem, "Blank document");
     assert!(blank.accesskit_node().is_focused());
+    h.get_by_role_and_label(Role::Link, "Home").click();
+    h.run_steps(3);
     h.get_by_role_and_label(Role::Tab, "Folders").click();
     h.run_steps(3);
     assert_eq!(h.state().home.tab, HomeTab::Folders);

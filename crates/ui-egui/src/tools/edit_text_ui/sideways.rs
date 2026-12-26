@@ -1,5 +1,6 @@
-//! Text of a scan that lies on its side. Rewritten as it lies, its lines would run into each other, so a click on it doesn't
-//! open it for typing: it asks to turn the page first, with the buttons that do. The words of a page are read again once it
+//! A scan that lies on its side as a whole. A line that runs up an upright page, or along a slant, is typed in as it lies; on such
+//! a page the words were mostly recognized as if they ran across it, and rewritten that way they would run into each other. So a click
+//! on one doesn't open it for typing: it asks to turn the page first, with the buttons that do. The words of a page are read again once it
 //! is turned, since they were recognized on their side; then the text that was clicked opens. Text in columns of upright
 //! characters, as Chinese and Japanese are also written, lies no way, so turning it wouldn't help: what was typed would be
 //! set across the narrow column and could not be read. It says that this can't be edited yet.
@@ -61,7 +62,7 @@ impl Lying {
             Needs::Vertical
         } else if runs_down(shown, blocks, lines) {
             Needs::Turn
-        } else if !reads_across(shown, block) {
+        } else if !reads_across(shown, block) && lies_otherwise(blocks, lines, block) {
             Needs::Reading
         } else {
             return None;
@@ -85,11 +86,26 @@ fn runs_down(page: &PageInfo, blocks: &[TextBlock], lines: &[TextLine]) -> bool 
     down > across
 }
 
-/// Whether the lines of `block` are higher than wide, or single characters.
+/// Whether the lines of `block` are higher than long, or single characters.
 fn in_column(block: &TextBlock, lines: &[TextLine]) -> bool {
-    let of_block = block.lines.iter().filter_map(|line| lines.get(*line));
-    let (high, wide): (Vec<_>, Vec<_>) = of_block.partition(|line| line.rect[2] - line.rect[0] <= 1.2 * (line.rect[3] - line.rect[1]));
-    high.len() >= wide.len()
+    let of_block = block.lines.iter().filter_map(|line| lines.get(*line)).map(|line| line.tilted().size);
+    let (high, long): (Vec<_>, Vec<_>) = of_block.partition(|[long, high]| *long <= 1.2 * high);
+    high.len() >= long.len()
+}
+
+/// Whether the words recognized with `block` can't run the way they were placed: most of their letters are in boxes that are
+/// higher than long that way. The page was turned since they were recognized on their side.
+fn lies_otherwise(blocks: &[TextBlock], lines: &[TextLine], block: &TextBlock) -> bool {
+    let way = block.frame.along;
+    let alike = |line: &&TextLine| line.tilted().along.iter().zip(way).map(|(a, b)| a * b).sum::<f64>() > 0.99;
+    let (mut long, mut high) = (0, 0);
+    for line in blocks.iter().filter(|block| block.invisible).flat_map(|block| &block.lines).filter_map(|line| lines.get(*line)).filter(alike) {
+        let letters = line.text.chars().filter(|c| !c.is_whitespace()).count();
+        if letters >= 3 {
+            *(if line.tilted().size[1] > line.tilted().size[0] { &mut high } else { &mut long }) += letters;
+        }
+    }
+    high > long
 }
 
 /// Whether most of the recognized text is Chinese characters and kana, which are also written in columns.
@@ -124,13 +140,13 @@ pub(super) fn ask(
     let Lying { page, key, needs, unsure } = session.lying.clone()?;
     let placed = body.pages.iter().find(|placed| placed.page == page)?;
     let blocks = blocks_of(session, doc, page);
-    let Some(rect) = blocks.iter().find(|block| BlockKey::of(block) == key).map(|block| block.rect) else {
+    let Some(clicked) = blocks.iter().find(|block| BlockKey::of(block) == key) else {
         // The page is not what it was.
         session.lying = None;
         return None;
     };
+    let near = paragraph_box(&geo.xform_of(placed), &doc.info, page, clicked).bounds();
     if needs == Needs::Vertical {
-        let near = paragraph_box(&geo.xform_of(placed), &doc.info, page, rect);
         let out = beside(ui, near, geo.viewport, QUESTION, |ui| {
             Notice::new(Tone::Info, tl!("Vertical text on a scan can't be edited yet. A text box can put new text over it."))
                 .layout(NoticeLayout::Card)
@@ -144,7 +160,6 @@ pub(super) fn ask(
         return None;
     }
     let turn = if needs == Needs::Turn {
-        let near = paragraph_box(&geo.xform_of(placed), &doc.info, page, rect);
         let out = beside(ui, near, geo.viewport, QUESTION, |ui| {
             let turn = tl!("Turn the page upright first, then edit its text.");
             let unless = tl!("Turn the page upright first, then edit its text. If the text is written from top to bottom, it can't be edited yet.");
@@ -166,7 +181,7 @@ pub(super) fn ask(
     let words = blocks.iter().enumerate().filter(|(_, block)| block.invisible);
     let objects = words.map(|(index, _)| ObjectTarget { kind: ObjectKind::Text, index }).collect();
     session.lying = None;
-    session.reread = Some(Reread { page, rect });
+    session.reread = Some(Reread { page, rect: clicked.rect });
     let label = if turn.is_some() { "Rotate page" } else { "Recognize text" };
     let edits = std::iter::once(Edit::DeleteObjects { page, objects }).chain(turn).collect();
     Some(Edit::Batch { label: label.into(), edits })

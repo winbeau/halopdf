@@ -120,9 +120,15 @@ pub(crate) fn request_repaint_of(ctx: &Context, viewport: ViewportId) {
     ctx.request_repaint_of(viewport);
 }
 
-/// The options the runtime owns at install: interface scale and quit are commands, so egui's own shortcuts go.
-pub(crate) fn clear_shortcuts(ctx: &Context) {
+/// The longest the two clicks of a double click are apart, in seconds: what macOS and Windows give them unless the user changes
+/// it. egui's own 0.3 took two clicks at an ordinary pace for two single ones.
+const DOUBLE_CLICK: f64 = 0.5;
+
+/// The options the runtime owns at install: interface scale and quit are commands, so egui's own shortcuts go, and a double
+/// click is as slow as the system lets it be.
+pub(crate) fn own_options(ctx: &Context) {
     ctx.options_mut(|options| {
+        options.input_options.max_double_click_delay = DOUBLE_CLICK;
         options.zoom_with_keyboard = false;
         options.quit_shortcuts.clear();
     });

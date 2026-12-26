@@ -380,6 +380,8 @@ pub struct PageSession {
     pub(crate) reread: Option<crate::edit_text_ui::Reread>,
     /// The page is being read again: the text that was clicked opens then.
     pub(crate) open_reread: Option<crate::edit_text_ui::Reread>,
+    /// A click on something in a scan that no text was recognized for.
+    pub(crate) unread: Option<crate::edit_text_ui::Unread>,
     /// The open paragraph's edit waits for the scan under it to be read: it stays open until then
     /// (`HaloPdfApp::finish_read_paragraph`).
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
@@ -506,6 +508,7 @@ impl PageSession {
             stacked: Default::default(),
             reread: None,
             open_reread: None,
+            unread: None,
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
             format_pick: None,
@@ -1549,7 +1552,7 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
         };
         let edits = [
             crate::edit_text_ui::picture_controls(ui, body, session, cx.doc, cx.info, geo),
-            crate::object_ui::object_controls(ui, body, session, cx.info, parts_out.press.as_slice(), geo),
+            crate::object_ui::object_controls(ui, body, session, cx.doc, parts_out.press.as_slice(), geo),
             crate::content_ui::content_controls(ui, body, session, cx.doc, added_hovered, cx.view_key),
             crate::edit_text_ui::paragraph_controls(ui, body, session, cx.doc, parts_out, geo, cx.tool),
         ];
@@ -2067,7 +2070,8 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         forward: !press.mods.shift && button != Some(PointerButton::Secondary),
         clicks: start.map_or(1, |start| start.clicks),
     });
-    let delay = ui.ctx().options(|o| o.input_options.max_double_click_delay);
+    // No longer than this, however slow a double click may be: the page is to turn at once.
+    let delay = ui.ctx().options(|o| o.input_options.max_double_click_delay).min(0.3);
     // A click on a part (a link, a field, a note) is the part's (*Adobe Acrobat Help*, 2019, p. 65: the pointer stays
     // active "so that you can click links and open notes").
     let cancels = body_out.link.is_some() || has_selection || (click.is_some() && body_out.over_part);

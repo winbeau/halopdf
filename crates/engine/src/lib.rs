@@ -42,6 +42,7 @@ mod form_actions;
 mod history;
 mod image_alpha;
 mod layers;
+mod level_text;
 pub mod links;
 mod mark_picture;
 mod object_clip;
@@ -87,6 +88,7 @@ pub mod word_count;
 use std::sync::Arc;
 
 pub use halopdf_edit::{strip_subset_tag, unspaced_word};
+pub use level_text::{LevelText, TextTurn};
 pub use links::{
     MAX_REMOTE_DOCUMENT_BYTES, RemoteDocumentPathError, read_remote_document, remote_document_path_is_absolute, resolve_remote_document_path,
 };
