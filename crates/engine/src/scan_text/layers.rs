@@ -107,6 +107,8 @@ struct Inks {
     centres: Vec<[f32; 3]>,
     own: Vec<bool>,
     over: Vec<bool>,
+    /// Which are what two others look like where they cross.
+    crossed: Vec<bool>,
     /// There is one ink, but another row in it crosses the line.
     same: bool,
 }
@@ -317,7 +319,7 @@ fn inks(
     }
     // A row in the same ink that crosses the line is told from it by its letters, once these are known.
     let same = !own.contains(&false) && crossing_rows.iter().any(|at| at.overlaps(&level));
-    (best > 0.35 && (same || own.contains(&false))).then_some(Inks { own, over, centres, same })
+    (best > 0.35 && (same || own.contains(&false))).then_some(Inks { own, over, centres, same, crossed: crossings.iter().map(Option::is_some).collect() })
 }
 
 /// `core` and the soft edge around it, as far as the ink gets fainter, and no further than `reach` pixels; and what hangs
@@ -593,10 +595,12 @@ impl<'a> Layers<'a> {
         let (own, over) = (clear(&inks.own, 0.12), clear(&inks.over, 0.3));
         let hued: Vec<bool> = inks.centres.iter().zip(&inks.own).map(|(c, own)| !own && hue(*c, strong) < HUE).collect();
         let hued = is(&hued);
-        let lighter: Vec<bool> = inks.own.iter().zip(&inks.over).map(|(own, over)| inks.same || !own && !over).collect();
-        // The soft edges of the line's ink look like a lighter one.
-        let edges = if inks.same { vec![false; w * h] } else { spread(&own, w, 3) };
-        let lit: Vec<bool> = clear(&lighter, 0.4).into_iter().zip(edges).map(|(lit, edge)| lit && !edge).collect();
+        let by_colour = light.is_some_and(|light| hue(light, strong) < HUE);
+        let lighter = inks.own.iter().zip(&inks.over).zip(&inks.crossed).map(|((own, over), crossed)| inks.same || (!own && !over) || (by_colour && *crossed));
+        let lit = clear(&lighter.collect::<Vec<_>>(), 0.4);
+        // The soft edges of the line's ink look like a lighter one of its colour.
+        let edges = if inks.same || by_colour { vec![false; w * h] } else { spread(&own, w, 3) };
+        let lit: Vec<bool> = lit.into_iter().zip(edges).map(|(lit, edge)| lit && !edge).collect();
         let dark = strongest(&|k| inks.over[k]);
         // The edge of ink is as soft as its steepest edges are.
         let whole = dark.map_or(length(strong), length);
@@ -672,10 +676,11 @@ impl<'a> Layers<'a> {
         if let Some(light) = self.light {
             let mut blind = hidden.clone();
             // Where nothing of the other ink is seen near a letter, there is none under it.
-            let own = |i: usize| drawn.as_ref().is_some_and(|drawn| length(drawn.taken[i]) > 0.02);
+            let by_colour = hue(light, self.strong) < HUE;
+            let own = |i: usize| !by_colour && drawn.as_ref().is_some_and(|drawn| length(drawn.taken[i]) > 0.02);
             let clear = |i: usize| self.lit[i] && !hidden[i] && !own(i);
             let lit: Vec<bool> = (0..w * h).map(clear).collect();
-            let lit = spread(&lit, w, (0.25 * high).max(9.0) as usize);
+            let lit = spread(&lit, w, if by_colour { 4 } else { (0.5 * high).max(9.0) as usize });
             under = left.iter().map(|t| gate(*t)).collect();
             if let (Some(drawn), Some(mix)) = (&drawn, &given) {
                 let solid = length(drawn.solid).max(0.05);
