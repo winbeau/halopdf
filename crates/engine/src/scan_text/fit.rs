@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use halopdf_fonts::GlyphOutline;
 
-use super::faces::{Em, Face, Lens, Weight, candidates, curve, others, stamp, thickened};
+use super::faces::{Dress, Em, Face, Lens, Weight, candidates, curve, others, stamp, thickened};
 use super::pixels::{Blur, Field};
 
 /// A word on the page: its characters and where its ink starts and ends across (pixels).
@@ -374,9 +374,11 @@ fn spread<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Option<R> + Sync) 
     })
 }
 
-/// How far the letters of a face that has no italic are made to lean, usually, and the most they are.
-const LEANS: f64 = 0.21;
-const MOST_LEANT: f64 = 0.45;
+/// How letters are made to look otherwise: first tried so, then by so much more or less, and at most so.
+const DRESSES: [(Dress, Dress, Dress); 2] = [
+    (Dress { leans: 0.21, hollow: 0.0 }, Dress { leans: 0.05, hollow: 0.0 }, Dress { leans: 0.45, hollow: 0.0 }),
+    (Dress { leans: 0.0, hollow: 0.02 }, Dress { leans: 0.0, hollow: 0.008 }, Dress { leans: 0.0, hollow: 0.08 }),
+];
 
 /// The face, size and blur of `line`; the closest one when none is the line's own (see
 /// [`Fit::score`]). `like` is tried first, and taken when it is good: another line of the text. `leaning`: letters that a
@@ -457,26 +459,32 @@ pub(super) fn fit(line: &Line, like: Option<&Fit>, leaning: bool) -> Option<Fit>
                 // One word misread makes every face look wrong, the line's own among them.
                 let without = if found.as_ref().is_some_and(own) { None } else { search(&usual, false).filter(own) };
                 let found = without.or(found);
-                if leaning && !found.as_ref().is_some_and(own) {
-                    let leant: Vec<Arc<Face>> = usual.iter().map(|face| face.leaning(LEANS)).collect();
-                    let mut best = search(&leant, true);
-                    // How far they lean, more exactly.
-                    let mut step = 0.05;
-                    while step > 0.005 {
+                let mut found = found;
+                // Then letters that a program made to look otherwise.
+                for (first, by, most) in if leaning { &DRESSES[..] } else { &[] } {
+                    if found.as_ref().is_some_and(own) {
+                        break;
+                    }
+                    let dressed: Vec<Arc<Face>> = usual.iter().map(|face| face.dressed(*first)).collect();
+                    let mut best = search(&dressed, true);
+                    // By how much, more exactly.
+                    let mut share = 1.0;
+                    while share > 0.1 {
                         let Some((face, s, score)) = &best else { break };
-                        let tries = [face.leans() - step, face.leans() + step].into_iter().filter(|by| by.abs() < MOST_LEANT);
-                        let tries: Vec<(Arc<Face>, Setting)> = tries.map(|by| (face.leaning(by), *s)).collect();
+                        let (dress, by) = (face.dress(), [by.leans, by.hollow].map(|v| v * share));
+                        let step = |way: f64| Dress { leans: dress.leans + way * by[0], hollow: dress.hollow + way * by[1] };
+                        let within = |d: &Dress| d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004);
+                        let tries: Vec<(Arc<Face>, Setting)> = [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
                         let better = spread(&tries, |(face, s)| close(&few, face, *s)).into_iter().min_by(best_first);
                         match better.filter(|(_, _, other)| other > score) {
                             Some(better) => best = Some(better),
-                            None => step *= 0.5,
+                            None => share *= 0.5,
                         }
                     }
-                    let clearly = |leant: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(leant.1, leant.2) > standing(f.1, f.2) + 0.015);
-                    best.filter(clearly).or(found)?
-                } else {
-                    found?
+                    let clearly = |new: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(new.1, new.2) > standing(f.1, f.2) + 0.015);
+                    found = best.filter(clearly).or(found);
                 }
+                found?
             }
         }
     };
