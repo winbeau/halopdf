@@ -2,9 +2,13 @@
 """quiet.py <command...>: run cargo or a test run without taking over the machine.
 
 All worktrees share two queues: two builds at a time, and one test run at a time, each in the order of arrival. `cargo test` is split: it compiles in the build queue, then runs in the test queue.
-Builds use 4 jobs each and 2 while a cargo of another project is running; when nobody has touched the computer for five
-minutes, one per core, or half of them beside another build. A test run uses 8 threads, 6 beside one build and 3 beside two
-(one per core, 6 and 4 when nobody is there). A build does not start when it could leave less than 8 GB of free disk.
+The heavy work belongs to the time when nobody has touched the computer for five minutes: then two builds share all
+cores and a test run gets one thread per core, 6 beside one build and 4 beside two. While somebody uses the computer,
+one build runs at a time with 4 jobs, on the efficiency cores only (macOS background priority; it moves to all cores
+when they leave and back when they return), a test run gets 3 threads, and whole rounds (runtests.py, acceptance.py,
+scan-quality without --only) wait until they are away. HALO_NOW=1 starts a round at once. While dist/full-speed.txt
+exists (the user said not to wait; it counts for a day), everything but measurements runs as if they were away. With a cargo of another
+project beside it a build has 2 jobs. A build does not start when it could leave less than 8 GB of free disk.
 A worktree without build output starts from a copy-on-write clone of the main checkout's, so dependencies are not
 rebuilt.
 Before each build the working tree is saved under refs/safety/<task> (snapshot.py).
@@ -14,7 +18,7 @@ When the user says not to wait, HALO_NOW=1, or a line with the worktree's path i
 inside it take its turn like any other. Release builds need HALO_NOW=1; measurements always wait.
 A shell line (`sh -c`) that calls cargo queues as a build. Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
 """
-import fcntl, os, re, shutil, subprocess, sys, time
+import fcntl, os, re, shutil, subprocess, sys, threading, time
 
 sys.dont_write_bytecode = True
 TREE = "/Users/winbeau/Developer/tools/halopdf"
@@ -26,6 +30,7 @@ import snapshot
 OWN = ("crates/", "apps/", "xtask/")
 FULL = os.cpu_count()  # jobs while nobody uses the computer
 BUILDS = 2  # builds at a time
+SWITCH = TREE + "/dist/full-speed.txt"  # there while the user lets heavy work run although they use the computer
 FLOOR = 8e9  # bytes of free disk a build must leave
 ROOMY = 20e9  # with less free, no incremental data is kept: about 1 GB for each way ui-egui is built, in each worktree
 
@@ -37,6 +42,16 @@ def out(*a):
 def away():
     m = re.search(r'"HIDIdleTime" = (\d+)', out("ioreg", "-c", "IOHIDSystem", "-d", "4"))
     return bool(m) and int(m.group(1)) > 300e9
+
+
+def all_cores():
+    """Whether heavy work may run now: nobody uses the computer, or the user said within the last day not to wait."""
+    try:
+        if time.time() - os.path.getmtime(SWITCH) < 86400:
+            return True
+    except OSError:
+        pass
+    return away()
 
 
 def foreign_cargo():
@@ -74,7 +89,7 @@ def workers(slot, present):
         return 2
     if slot == "build":
         return 4 if present else FULL if others <= 0 else FULL // 2
-    return {0: 8 if present else FULL, 1: 6}.get(others, 3 if present else 4)
+    return 3 if present else {0: FULL, 1: 6}.get(others, 4)
 
 
 def prune():
@@ -182,7 +197,8 @@ def take(slot):
     try:
         while True:
             if (tickets(slot) + (tickets(f"{slot}-low") if low else []))[:1] == [name]:
-                for path in lock_files(slot):
+                one = slot == "build" and not all_cores()  # at a time, while somebody uses the computer
+                for path in [] if one and building() else lock_files(slot):
                     lock = open(path, "w")
                     try:
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -199,7 +215,7 @@ def take_when_away(locks):
     print("quiet: a long task; it starts when nobody has used the computer for 5 minutes and nothing else is queued",
           file=sys.stderr, flush=True)
     while True:
-        if away() and not tickets("build", "test", "build-low", "test-low"):
+        if (away() if MEASURE else all_cores()) and not tickets("build", "test", "build-low", "test-low"):
             try:
                 for lock in locks:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -208,6 +224,49 @@ def take_when_away(locks):
                 for lock in locks:
                     fcntl.flock(lock, fcntl.LOCK_UN)
         time.sleep(15)
+
+
+def take_round(slot):
+    """A place in the queue for a whole round of tests, taken only while nobody uses the computer."""
+    print("quiet: a whole round; it starts when nobody has used the computer for 5 minutes", file=sys.stderr, flush=True)
+    while True:
+        while not all_cores():
+            time.sleep(15)
+        lock = take(slot)
+        if all_cores():
+            return lock
+        lock.close()
+
+
+def whole_round(cmd):
+    """Whether the command goes through all tests, all acceptance files or all scan samples."""
+    names = {os.path.basename(a) for a in cmd}
+    return bool(names & {"runtests.py", "acceptance.py"}) or "scan-quality" in names and "--only" not in names
+
+
+def descendants(pid):
+    """The process and all that it started, parents first."""
+    children = {}
+    for line in out("ps", "-axo", "pid=,ppid=").splitlines():
+        child, parent = line.split()
+        children.setdefault(parent, []).append(child)
+    found = [str(pid)]
+    for p in found:
+        found += children.get(p, [])
+    return found
+
+
+def yield_to_user(pid, over):
+    """While somebody uses the computer, keep a build on the efficiency cores; give it all cores when they leave."""
+    behind = False
+    while True:
+        want = not all_cores()
+        if want or behind:  # again each time: what was started in between by a process not yet moved
+            for p in descendants(pid):
+                subprocess.run(["taskpolicy", "-b" if want else "-B", "-p", p], capture_output=True)
+        behind = want
+        if over.wait(10):
+            return
 
 
 MEASURE = os.environ.get("HALO_LONG") == "1"
@@ -244,10 +303,12 @@ def run(slot, cmd):
         elif long_task(slot, cmd):
             locks = [open(lock_files(slot)[0], "w")]
             take_when_away(locks)
+        elif slot == "test" and whole_round(cmd) and os.environ.get("HALO_NOW") != "1":
+            locks = [take_round(slot)]
         else:
             locks = [take(slot)]
         waited, began = time.time() - began, time.time()
-        present = not away()
+        present = not all_cores()
         if slot == "build":
             if waited > 60:
                 save_work()  # what is compiled now, after the wait
@@ -266,7 +327,15 @@ def run(slot, cmd):
         env.pop("CARGO_INCREMENTAL", None)  # Cargo.toml decides: our crates incremental, dependencies not
         if shutil.disk_usage(TREE).free < ROOMY:
             env["CARGO_INCREMENTAL"] = "0"
-        rc = subprocess.run(["nice", "-n", "10", *cmd], env=env).returncode
+        job, over = subprocess.Popen(["nice", "-n", "10", *cmd], env=env), threading.Event()
+        if slot == "build" and not MEASURE:
+            threading.Thread(target=yield_to_user, args=(job.pid, over), daemon=True).start()
+        try:
+            rc = job.wait()
+        except KeyboardInterrupt:
+            rc = job.wait()
+        finally:
+            over.set()
     finally:
         for lock in locks:
             lock.close()

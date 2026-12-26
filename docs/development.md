@@ -80,7 +80,7 @@ cargo test -p halopdf-ui-egui --test it -- recovery
 
 `docs/refactor/tools/` 里的脚本是给几个工作树同时开工准备的。只有自己一个人在编译时，直接用 `cargo` 就行。
 
-**`quiet.py`**：在命令前面加上它，就会排队、限制占用的核心、磁盘不够时不开始。
+**`quiet.py`**：在命令前面加上它，就会排队、限制占用的核心、磁盘不够时不开始。有人在用电脑时，编译一次只跑一个，而且只用能效核心；全量测试、整轮验收和发布版编译等到 5 分钟没人动电脑才开始（`HALO_NOW=1` 立即开始）。
 
 ```bash
 docs/refactor/tools/quiet.py cargo test -p halopdf-engine
@@ -88,7 +88,8 @@ docs/refactor/tools/quiet.py cargo test -p halopdf-engine
 
 - 同时最多两个编译、一个测试。编译各用 4 个作业，电脑 5 分钟没人碰才用满。
 - 剩余磁盘不到 10 GB 就拒绝编译。
-- 正式版编译、新工作树的第一次编译会等到电脑没人用。要马上开始就加 `HALO_NOW=1`。
+- 正式版编译、新工作树的第一次编译会等到电脑没人用。要马上开始就加 `HALO_NOW=1`。用户说这一段不用等时，建文件 `dist/full-speed.txt`：所有编译和测试（测速除外）都当作电脑没人用来跑，
+  一天后自动失效，做完就删。
 - 测速度加 `HALO_LONG=1`：等到没人用时独占机器。
 - 每次编译前把没提交的改动存到 `refs/safety/<分支名>`。取回一个文件：`git show refs/safety/<分支名>:<路径>`。
 - 会自动设好字体、翻译、模型的位置。
