@@ -837,7 +837,8 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         }
         Edit::RedrawScannedText { page, block, words, patch } => {
             let content = crate::ocr::layer::content(doc, *page, words)?;
-            let before = halopdf_edit::text::ocr_words(doc, *page, *block)?;
+            let whole = halopdf_edit::text::scan_origins_are_whole(doc, *page);
+            let before = if whole { halopdf_edit::text::ocr_words(doc, *page, *block)? } else { None };
             halopdf_edit::text::replace_ocr_block(doc, *page, *block, &content)?;
             halopdf_edit::text::lay_scan_patch(doc, *page, (patch.width, patch.height), &patch.rgb, patch.matrix)?;
             if let Some(before) = before {
