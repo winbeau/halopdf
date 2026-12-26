@@ -507,7 +507,7 @@ fn whose(centres: &[[f32; 3]], own: Option<Ink>, others: &[Ink]) -> Vec<Option<b
     let Some(Ink { taken: own, .. }) = own else { return vec![None; centres.len()] };
     let others: Vec<Ink> = others.iter().copied().filter(|other| another(own, other.taken)).collect();
     let of = |c: &[f32; 3]| {
-        let Ink { taken: theirs, most } = others.iter().copied().min_by(|a, b| apart(a.taken, *c).total_cmp(&apart(b.taken, *c)))?;
+        let Ink { taken: theirs, most, .. } = others.iter().copied().min_by(|a, b| apart(a.taken, *c).total_cmp(&apart(b.taken, *c)))?;
         if length(*c) > FAR_DARKER * length(own) && length(theirs) > length(own) {
             return Some(false);
         }
@@ -1235,7 +1235,7 @@ impl<'a> Layers<'a> {
         if given.is_some() {
             let guessed: Vec<usize> = (0..left.len()).filter(|i| covers[*i] && lit[*i] && self.seen[*i].is_none()).filter(&wanted).collect();
             smooth(&mut under, w, &guessed);
-            if self.mixed && hue(light, self.strong) < HUE {
+            if hue(light, self.strong) < HUE {
                 self.only_joined(&mut under, &covers, light);
             }
         }
