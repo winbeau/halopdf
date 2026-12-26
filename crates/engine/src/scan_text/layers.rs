@@ -460,7 +460,7 @@ fn inks(
         let darker = ink.is_some_and(|ink| length(centres[k]) > 1.12 * length(ink.taken));
         (own[k], over[k]) = if told { (true, None) } else { (false, over[k].or(Some(k)).filter(|_| darker)) };
     }
-    for k in 0..count {
+    for k in 0..if mixed { count } else { 0 } {
         if over[k].is_some_and(|of| over[of] != Some(of)) {
             over[k] = Some(k);
         }

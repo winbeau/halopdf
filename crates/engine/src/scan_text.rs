@@ -2050,12 +2050,14 @@ impl Found {
         };
         let mut found = self.fitted(row, like, (faces, among), layers.mixed).told_better(layers, row);
         let score = |found: &Found| found.print.fit.as_ref().map_or(0.0, |fit| fit.score);
-        let mixed = layers.mixed;
-        let rest = Among::Rest { all: score(&found) >= if mixed { LIKELY } else { NEARLY }, dressed: mark || !mixed };
-        if among == Among::Usual && score(&found) < CLOSE && rest != (Among::Rest { all: false, dressed: false }) {
+        // On a page with worn marks there are many rows whose typeface isn't here: the usual ones aren't gone through once more.
+        let (again, least) =
+            if layers.mixed { (Among::Rest { all: score(&found) >= LIKELY, dressed: mark }, 0.012) } else { (Among::Dressed, 0.004) };
+        if among == Among::Usual && score(&found) < CLOSE && again != (Among::Rest { all: false, dressed: false }) {
             // It may be a face that is seldom used, or made to look otherwise.
-            let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, rest), mixed);
-            if fit.as_ref().is_some_and(|fit| fit.score > score(&found) + 0.012) {
+            let like = found.print.fit.as_ref().map(|fit| &fit.face);
+            let fit = fit::fit(&found.line(), like, (faces, again), layers.mixed);
+            if fit.as_ref().is_some_and(|fit| fit.score > score(&found) + least) {
                 found = Found { print: RowPrint { fit, ..found.print }, ..found }.told_better(layers, row);
             }
         }
