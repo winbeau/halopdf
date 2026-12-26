@@ -346,6 +346,8 @@ struct Outcome {
     gap: f64,
     /// In how many pixels that is.
     crossed: usize,
+    /// The error and the gap of a page printed with the new word on another sheet of the same paper: no change does better.
+    least: [f64; 2],
     /// How many pixels away from the change are others, and the most one of them is off.
     elsewhere: (usize, u8),
     took: f64,
@@ -357,13 +359,15 @@ struct Pages<'a> {
     /// The page as it should be without the ink that crosses the row.
     bare: &'a Page,
     after: &'a Page,
+    /// The page as it should be, on another sheet of the paper.
+    again: &'a Page,
 }
 
 /// Compare the pages where the row in `frame`, printed `strength` strong, was changed. `crossed`: the pixels the letters are gone
 /// from where other ink crosses them.
 fn compare(pages: &Pages, frame: &Tilted, strength: f64, crossed: impl Fn(usize) -> bool) -> Result<Outcome> {
-    let Pages { was, want, bare, after } = pages;
-    same_size(&[was, want, bare, after])?;
+    let Pages { was, want, bare, after, again } = pages;
+    same_size(&[was, want, bare, after, again])?;
     let (size, [long, high]) = ((was.w, was.h), frame.size);
     let least = (25.0 * strength).max(9.0);
     let differs = |i: &usize| (grey(was.px[*i]) - grey(want.px[*i])).abs() > least;
@@ -384,13 +388,9 @@ fn compare(pages: &Pages, frame: &Tilted, strength: f64, crossed: impl Fn(usize)
     whole.iter().for_each(|i| near[*i] = true);
     let off = |i: usize| (0..3).map(|c| was.px[i][c].abs_diff(after.px[i][c])).max().unwrap_or(0);
     let elsewhere = (0..near.len()).filter(|i| !near[*i]).map(off).filter(|d| *d > 0).fold((0, 0), |(n, most), d| (n + 1, d.max(most)));
-    Ok(Outcome {
-        error: apart(after, want, &first) / apart(was, want, &first),
-        gap: apart(after, want, &gone) / ink.max(1e-9),
-        crossed: gone.len(),
-        elsewhere,
-        took: 0.0,
-    })
+    let off_by = |page: &Page| [apart(page, want, &first) / apart(was, want, &first), apart(page, want, &gone) / ink.max(1e-9)];
+    let [error, gap] = off_by(after);
+    Ok(Outcome { error, gap, least: off_by(again), crossed: gone.len(), elsewhere, took: 0.0 })
 }
 
 /// How a change was made.
@@ -552,6 +552,8 @@ impl Bench {
             let alone = Sheet { shapes: sheet.shapes.iter().filter(|(_, kind, _)| !crosses(*kind)).copied().collect(), ..sheet.clone() };
             let bare = case.page(&alone, &other.iter().filter(|r| !crosses(r.kind)).cloned().collect::<Vec<_>>())?;
             let bare = shown(&bare, *ppi)?;
+            let other_sheet = Sheet { grain: 1, ..sheet.clone() };
+            let again = shown(&case.page(&other_sheet, &other)?, *ppi)?;
             let mut plain = false;
             let recognized = block.map(|block| {
                 let text = read.blocks[block].editor_text.clone();
@@ -577,7 +579,7 @@ impl Bench {
                 Made::Set(bytes, ..) => shown(bytes, *ppi)?,
                 Made::Not(_) => was.clone(),
             };
-            let mut out = compare(&Pages { was: &was, want: &want, bare: &bare, after: &after }, &frame, own.strength, crossed)?;
+            let mut out = compare(&Pages { was: &was, want: &want, bare: &bare, after: &after, again: &again }, &frame, own.strength, crossed)?;
             let how = match made {
                 Made::Not(why) => {
                     out.gap = 1.0;
@@ -592,11 +594,16 @@ impl Bench {
             let limit = known.errors.get(k).copied().unwrap_or(f64::INFINITY);
             let fine = out.error <= limit + SLACK;
             good &= fine;
-            let gap = if out.crossed < 12 { "   –          ".into() } else { format!("{:>4.2} of {:>4} px", out.gap, out.crossed) };
+            let [least, least_gap] = out.least;
+            let gap = if out.crossed < 12 {
+                "   –                      ".into()
+            } else {
+                format!("{:>4.2} (least {least_gap:.2}) of {:>4} px", out.gap, out.crossed)
+            };
             let what = format!("{old} → {new}");
             writeln!(
                 told,
-                "  change {what:<24} error {:>6.3} {limit:>6.3} {}  gap {gap}  elsewhere {:>6} px, at most {:>3}  {:.2} s  {how}",
+                "  change {what:<24} error {:>6.3} (least {least:.3}) {limit:>6.3} {}  gap {gap}  elsewhere {:>6} px, at most {:>3}  {:.2} s  {how}",
                 out.error,
                 if fine { "ok   " } else { "WORSE" },
                 out.elsewhere.0,
@@ -796,7 +803,7 @@ const PROSE: [&str; 8] = [
 const SHEET: (usize, usize) = (1400, 1000);
 
 fn plain_sheet(rows: Vec<Row>) -> Sheet {
-    Sheet { size: SHEET, paper: SCANNED, shapes: Vec::new(), rows, over: false, turned: 0.0, blur: 0.8, quality: 88, grown: None }
+    Sheet { size: SHEET, paper: SCANNED, shapes: Vec::new(), rows, over: false, turned: 0.0, blur: 0.8, quality: 88, grown: None, grain: 0 }
 }
 
 fn certificate(set: &mut Set) -> Result<Case> {
@@ -856,7 +863,7 @@ fn certificate(set: &mut Set) -> Result<Case> {
         Change(nearest(&all, &long.text, SIZE)?, "阅读", "诗歌"),
         Change(nearest(&all, &short.text, SIZE)?, "2026", "2025"),
     ];
-    let sheet = Sheet { size: SIZE, paper: PHOTO, shapes, rows: all, over: false, turned: 0.0, blur: 0.9, quality: 85, grown: None };
+    let sheet = Sheet { size: SIZE, paper: PHOTO, shapes, rows: all, over: false, turned: 0.0, blur: 0.9, quality: 85, grown: None, grain: 0 };
     Ok(Case { name: "certificate", ppi: 205.0, sheet, changes, typed: None })
 }
 
@@ -1098,7 +1105,7 @@ mod tests {
         };
         let bar = |from: f64, to: f64| move |[u, v]: [f64; 2]| from < u && u < to && 5.0 < v && v < 15.0;
         let (was, want) = (page(&bar(20.0, 30.0)), page(&bar(24.0, 38.0)));
-        let measure = |after: &Page| compare(&Pages { was: &was, want: &want, bare: &want, after }, &frame, 1.0, |_| false).unwrap();
+        let measure = |after: &Page| compare(&Pages { was: &was, want: &want, bare: &want, after, again: &want }, &frame, 1.0, |_| false).unwrap();
         assert_eq!((measure(&want).error, measure(&want).elsewhere), (0.0, (0, 0)));
         assert_eq!(measure(&was).error, 1.0);
         let mut other = want.clone();
