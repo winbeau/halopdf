@@ -777,6 +777,8 @@ struct Beneath {
     /// Where it has to go by what is around; and where it is seen a little, how much there is and how sure that is.
     blind: Vec<bool>,
     half_seen: Vec<(usize, (f32, f32))>,
+    /// What is close to a stroke on other ink. Where nothing shows it, it isn't the stroke's.
+    edge: Vec<usize>,
 }
 
 /// Fewer pixels than this say too little of how two inks look where they cross.
@@ -854,6 +856,8 @@ const WHOLE: f32 = 0.8;
 const FIRM: usize = 12;
 /// Less than this of a pixel is no ink of the line's, but the noise of a compressed picture, where another colour is.
 const BARELY: f32 = 0.08;
+/// How far apart two colours are that look the same on a scan.
+const ALIKE: f32 = 0.08;
 /// How far the light edge around ink of a sharpened picture reaches (pixels).
 const HALO: usize = 4;
 
@@ -903,6 +907,20 @@ impl<'a> Layers<'a> {
         let near_deep = spread(&deep, w, (0.1 * high).clamp(4.0, 12.0) as usize);
         for (i, (over, own)) in over.iter_mut().zip(&mut own).enumerate().filter(|(i, (over, _))| **over && !near_deep[*i]) {
             (*over, *own) = (false, hue(away[i], strong) > HUE);
+        }
+        // The dark rims of coloured letters in a sharpened picture look like darker ink, and so do the darkest parts of a worn mark.
+        // Ink of another row is as dark as that somewhere near.
+        let darkest = |a: &[f32; 3], b: &[f32; 3]| length(*a).total_cmp(&length(*b));
+        let known = (0..inks.centres.len()).filter(|k| inks.over[*k].is_some() && inks.theirs[*k]).map(|k| inks.centres[k]).max_by(darkest);
+        if let Some(dark) = known {
+            let share = |i: usize| if hue(dark, strong) < SAME { shares(away[i], dark, strong)[0] } else { strength[i] / length(dark) };
+            let whole: Vec<bool> = (0..w * h).map(|i| over[i] && share(i) > WHOLE).collect();
+            let mut firm = vec![false; w * h];
+            pieces(&whole, w).into_iter().filter(|piece| piece.len() >= FIRM).flatten().for_each(|i| firm[i] = true);
+            let beside = spread(&firm, w, (0.1 * high).clamp(4.0, 12.0) as usize);
+            for i in (0..w * h).filter(|i| !beside[*i]) {
+                (over[i], own[i]) = (false, own[i] || over[i]);
+            }
         }
         // Where the page has no other row, and nothing that is larger than a letter of this one, it is this one's too: a pale mark
         // that was printed, photographed and sharpened has specks as dark as text.
@@ -1110,14 +1128,16 @@ impl<'a> Layers<'a> {
             covers: vec![false; left.len()],
             blind: hidden.to_vec(),
             half_seen: Vec::new(),
+            edge: Vec::new(),
         };
         match given {
             Some((drawn, mix)) => self.beneath_drawn(&mut found, hidden, &lit, (drawn, mix)),
             None => self.beneath_ink(&mut found, left, hidden, light),
         }
-        let Beneath { mut under, covers, blind, half_seen } = found;
+        let Beneath { mut under, mut covers, blind, half_seen, edge } = found;
         let holes: Vec<usize> = (0..left.len()).filter(|i| covers[*i] && blind[*i]).filter(&wanted).collect();
         go_on(&mut under, w, &blind, &holes, length(light), (1.1 * high) as usize);
+        edge.into_iter().filter(|i| length(sub(under[*i], left[*i])) < ALIKE).for_each(|i| covers[i] = false);
         for (i, (much, sure)) in half_seen {
             let there = self.gate(light.map(|v| v * much));
             under[i] = [0, 1, 2].map(|c: usize| sure * there[c] + (1.0 - sure) * under[i][c]);
@@ -1214,12 +1234,17 @@ impl<'a> Layers<'a> {
                 (Some(seen), _) => found.under[i] = self.gate(seen),
                 // What the line's ink isn't on stays as it is seen.
                 (None, Some([own, _])) if own < BARELY => found.covers[i] = false,
-                (None, Some([own, other])) if own < COVERS => {
-                    found.blind[i] = true;
-                    found.half_seen.push((i, ((other / (1.0 - own)).min(1.0), 1.0 - own / COVERS)));
-                }
                 _ => found.blind[i] = true,
             }
+        }
+        if hued {
+            // On other ink too a sharpened picture has a light edge around strokes. What goes on under them is taken from beyond that.
+            let on_it = |i: usize| !hidden[i] && shares(left[i], self.strong, light)[1] > 0.3;
+            let near = spread(&found.covers, w, HALO - 1);
+            found.edge = (0..left.len()).filter(|i| near[*i] && !found.covers[*i] && on_it(*i)).collect();
+            found.edge.iter().for_each(|i| (found.covers[*i], found.blind[*i]) = (true, true));
+            let beside = spread(&found.covers, w, 1);
+            found.blind.iter_mut().zip(beside).for_each(|(blind, beside)| *blind |= beside);
         }
         // A picture that was sharpened has a light edge around dark ink. It goes with that.
         let lighter = |i: usize| !hidden[i] && left[i].iter().sum::<f32>() < -self.faint;

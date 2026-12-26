@@ -23,6 +23,9 @@ pub(super) struct Print {
     pub rows: Vec<RowPrint>,
 }
 
+/// Characters and where each starts and ends along a row.
+pub(super) type Places = Vec<(char, [f64; 2])>;
+
 /// How a row is printed.
 #[derive(Clone, Debug, Default)]
 pub(super) struct RowPrint {
@@ -37,6 +40,8 @@ pub(super) struct RowPrint {
     pub look: Option<(Lens, Option<Guise>)>,
     /// Where its characters were read, when no typeface says it.
     pub chars: Option<super::CharBoxes>,
+    /// The same as another row of its kind can use it: from where its box starts, in heights of that.
+    pub places: Places,
 }
 
 /// A row drawn in its typeface: each letter with its origin, its em and its colour.
@@ -87,10 +92,10 @@ impl Prints {
     }
 
     /// The typeface of a phrase that is `like` another, when one was found that looks like its own.
-    pub fn face_of(&self, like: impl Fn(&[Vec<OcrWord>]) -> bool) -> Option<Arc<Face>> {
+    pub fn face_of(&self, like: impl Fn(&[Vec<OcrWord>]) -> bool, least: f64) -> Option<Arc<Face>> {
         let known = self.0.lock().unwrap_or_else(|e| e.into_inner());
         let faces = known.iter().filter(|(rows, _)| like(rows)).filter_map(|(_, print)| print.as_ref().ok()?.rows.first()?.fit.as_ref());
-        faces.max_by(|a, b| a.score.total_cmp(&b.score)).filter(|fit| fit.score >= 0.7).map(|fit| fit.face.clone())
+        faces.max_by(|a, b| a.score.total_cmp(&b.score)).filter(|fit| fit.score >= least).map(|fit| fit.face.clone())
     }
 
     /// Those of the phrases that `stay`.

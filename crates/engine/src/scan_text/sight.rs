@@ -144,7 +144,7 @@ impl Sight {
                 continue;
             }
             let around = self.like(Arc::new(picture.clone()), self.rows.clone());
-            let set = super::ScanText::again(&super::On { cos, info, page, sight: Some(&around) }, other)?;
+            let set = super::ScanText::again(&super::On { cos, info, page, sight: Some(&around), copies: true }, other)?;
             let (corner, size) = super::on_grid(&set.patch, info, self.scale)?;
             let changed = around.patched(corner, size, &set.patch.rgb);
             for i in stale.pixels(&own, w) {

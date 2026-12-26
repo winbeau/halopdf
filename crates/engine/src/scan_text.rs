@@ -46,7 +46,7 @@ use faces::{Em, Face, Lens, is_cjk, stamp};
 use fit::{Among, CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
 use layers::{Beside, Colours, Layers, Mix};
 use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, grown, lift};
-use prints::{Print, RowPrint, Sketch};
+use prints::{Places, Print, RowPrint, Sketch};
 use repeats::Repeats;
 use sight::{Sight, Stale};
 use slant::{Pixels, Scan, Turn};
@@ -333,6 +333,12 @@ pub(crate) fn refusal(shelf: &Shelf, generation: u64, page: usize, block: usize)
         .and_then(|(.., read)| read.as_ref().err().filter(|no| !no.plain).map(|no| no.why))
 }
 
+/// The score from which the typeface found for one of the marks all over a page is taken for the others.
+const KIND: f64 = 0.6;
+/// The most copies of a mark that are read for where its characters are, and the least characters both have to have.
+const COPIES: usize = 3;
+const COMMON: usize = 3;
+
 /// How many phrases a document keeps.
 const KEPT: usize = 4;
 
@@ -361,7 +367,7 @@ pub(crate) fn job(
             kept.push((key.0, key.1, read.clone()));
         };
         let sight = crate::guard(|| sight_of(&cache, generation, &cos, &info, page)).ok().flatten();
-        let on = On { cos: &cos, info: &info, page, sight: sight.as_deref() };
+        let on = On { cos: &cos, info: &info, page, sight: sight.as_deref(), copies: true };
         let opening = Opening::of(&cache);
         let failed = Err(Refused { why: Unread::Unclear, plain: false });
         let mut read = crate::guard(|| ScanText::read(&on, block)).unwrap_or(failed).map(Arc::new);
@@ -481,6 +487,8 @@ struct On<'a> {
     page: usize,
     /// `None` for a page too large to be looked at whole.
     sight: Option<&'a Sight>,
+    /// Whether the copies of a mark may be read for what can't be made out of it.
+    copies: bool,
 }
 
 impl On<'_> {
@@ -506,7 +514,7 @@ impl crate::Document {
         Some(move || {
             let Some(sight) = crate::guard(|| sight_of(&cache, generation, &cos, &info, page)).ok().flatten() else { return };
             let _ = crate::guard(|| sight.prepare());
-            read_ahead(&cache, &On { cos: &cos, info: &info, page, sight: Some(&sight) }, &sight);
+            read_ahead(&cache, &On { cos: &cos, info: &info, page, sight: Some(&sight), copies: true }, &sight);
         })
     }
 
@@ -899,7 +907,7 @@ impl ScanText {
         (face, known): (Option<Arc<Face>>, Option<&Print>),
         (plain, found): (&std::cell::Cell<bool>, &std::cell::RefCell<Print>),
     ) -> Result<ScanText, Unread> {
-        let On { cos, info, page, sight } = *on;
+        let On { cos, info, page, sight, .. } = *on;
         let chars: usize = rows.iter().flatten().map(|w| w.text.chars().count()).sum();
         if rows.is_empty() || rows.len() > MAX_ROWS || chars > MAX_CHARS {
             return Err(if rows.is_empty() { Unread::NoScan } else { Unread::TooLong });
@@ -932,7 +940,13 @@ impl ScanText {
         let mut marks = repeats::marks(&all_rows, block, along);
         // One copy of a mark is printed as the others are.
         let said = |rows: &[Vec<halopdf_edit::text::OcrWord>]| rows.iter().flatten().flat_map(|w| w.text.chars()).collect::<String>();
-        let face = face.or_else(|| sight?.prints.face_of(|other| other.len() == 1 && said(other) == said(rows)).filter(|_| !level));
+        let same = |other: &[Vec<halopdf_edit::text::OcrWord>]| other.len() == 1 && said(other) == said(rows);
+        let kind = |other: &[Vec<halopdf_edit::text::OcrWord>]| {
+            let first = |rows: &[Vec<halopdf_edit::text::OcrWord>]| Some(rows.first()?.first()?.at);
+            other.len() == 1 && rows.len() == 1 && first(other).zip(first(rows)).is_some_and(|(a, b)| !a.is_level() && kinds::alike(&a, &b))
+        };
+        let known_face = || sight.and_then(|sight| sight.prints.face_of(same, 0.7).or_else(|| sight.prints.face_of(kind, KIND)));
+        let face = face.or_else(|| known_face().filter(|_| !level));
         let repeated = own.is_some_and(|own| marks.iter().flatten().any(|at| *at == all_rows[own].at));
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
         // What each row is printed in tells their inks apart where they cross.
@@ -944,7 +958,8 @@ impl ScanText {
         if rows_around.iter().map(|row| row.at).filter(|at| crosses(at)).any(|at| placed.iter().flatten().any(|w| at.overlaps(&w.1))) {
             plain.set(false);
         }
-        let marks = Marks { on, all: marks, rows: rows_around, ink, face, stacked, plain, known, found };
+        let copied = || if own.is_some_and(|own| on.copies && !all_rows[own].at.is_level()) { Self::copied(on, block, rows) } else { None };
+        let marks = Marks { on, copied: &copied, all: marks, rows: rows_around, ink, face, stacked, plain, known, found };
         let read = if level { Self::read_level(&marks, rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
         // Copies of a mark are beside each other as rows of a text are, but no text is set by them.
@@ -955,6 +970,42 @@ impl ScanText {
             read.rows.iter().filter(|row| row.own_face).filter_map(|row| row.face.as_ref()).for_each(|face| sight.remember(face));
         }
         Ok(ScanText { held, ..read })
+    }
+
+    /// Where the characters of the mark `rows`, paragraph `block`'s, are along it, as another of its kind shows it that is easier to read.
+    fn copied(on: &On, block: usize, rows: &[Vec<halopdf_edit::text::OcrWord>]) -> Option<Places> {
+        let sight = on.sight?;
+        let text: Vec<char> = rows.iter().flatten().flat_map(|w| w.text.chars()).collect();
+        let own = sight.rows.iter().find(|row| row.block == block)?.at;
+        let kin = sight.rows.iter().filter(|row| row.block != block && row.whole && kinds::alike(&row.at, &own));
+        let like = |row: &&sight::SeenRow| {
+            let other: Vec<char> = row.text.chars().filter(|c| !c.is_whitespace()).collect();
+            let same = kept(&other, &text).iter().flatten().count();
+            same >= COMMON && 10 * same >= 7 * text.len()
+        };
+        let words = |row: &sight::SeenRow| halopdf_edit::text::ocr_words(on.cos, on.page, row.block).ok().flatten();
+        let covers = |row: &sight::SeenRow| sight.rows.iter().filter(|other| other.block != row.block && other.at.overlaps(&row.at)).count();
+        let places = |rows: &[Vec<halopdf_edit::text::OcrWord>]| {
+            let print = sight.prints.of(rows)?.ok()?;
+            print.rows.first().map(|row| row.places.clone()).filter(|places| !places.is_empty())
+        };
+        // One that was read already first, then the one the least lies on.
+        let mut found: Vec<_> = kin.filter(like).filter_map(|row| Some((row.block, words(row)?, covers(row)))).collect();
+        found.sort_by_key(|(_, rows, covers)| (places(rows).is_none(), *covers));
+        found.into_iter().take(COPIES).find_map(|(other, rows, _)| {
+            let there = places(&rows).or_else(|| {
+                let on = On { copies: false, ..*on };
+                let _ = Self::of_words(&on, Some(other), rows.clone(), None, &std::cell::Cell::new(true));
+                places(&rows)
+            })?;
+            let chars: Vec<char> = there.iter().map(|(c, _)| *c).collect();
+            let same = kept(&chars, &text);
+            let (first, at) = same.iter().enumerate().find_map(|(k, at)| Some((k, (*at)?)))?;
+            let usual = middle(there.iter().map(|(_, [from, to])| to - from).collect()).unwrap_or(1.0);
+            // Both start at their first character.
+            let start = if (first, at) == (0, 0) { 0.0 } else { there[at].1[0] - first as f64 * usual };
+            Some(same.iter().zip(&text).filter_map(|(at, c)| Some((*c, there[(*at)?].1.map(|v| v - start)))).collect())
+        })
     }
 
     /// The phrase whose rows run across the page as it is shown, or nearly so.
@@ -1044,8 +1095,16 @@ impl ScanText {
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
         let (face, faces) = (marks.face.clone(), marks.faces());
-        let around =
-            Around { rows: lies.rows(&marks.rows), ink: marks.ink, elsewhere, face, faces, stacked: marks.stacked, plain: Some(marks.plain) };
+        let around = Around {
+            rows: lies.rows(&marks.rows),
+            ink: marks.ink,
+            copied: Some(marks.copied),
+            elsewhere,
+            face,
+            faces,
+            stacked: marks.stacked,
+            plain: Some(marks.plain),
+        };
         let mut made = Self::rows_of(&picture, &own.rows, None, &around, marks.known.map(|print| &print.rows[..]));
         // Its letters say best how it runs, once they are known. The better one of both is taken.
         let falls = made.as_ref().map_or(0.0, |(made, _)| made.falls);
@@ -1060,6 +1119,7 @@ impl ScanText {
                 let around = Around {
                     rows: lies.rows(&marks.rows),
                     ink: marks.ink,
+                    copied: Some(marks.copied),
                     elsewhere,
                     face,
                     faces: marks.faces(),
@@ -1147,7 +1207,16 @@ impl ScanText {
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats, at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
         let (face, faces) = (marks.face.clone(), marks.faces());
-        let around = Around { rows: lies.rows(&marks.rows), ink: marks.ink, elsewhere, face, faces, stacked: false, plain: Some(marks.plain) };
+        let around = Around {
+            rows: lies.rows(&marks.rows),
+            ink: marks.ink,
+            copied: Some(marks.copied),
+            elsewhere,
+            face,
+            faces,
+            stacked: false,
+            plain: Some(marks.plain),
+        };
         let read = Self::rows_of(&page, boxed, Some(&mut slopes), &around, marks.known.map(|print| &print.rows[..]));
         // The longest line that is askew says how much.
         if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
@@ -1250,8 +1319,18 @@ impl ScanText {
                 // Where other ink crosses the row, only its own is read.
                 other => {
                     let alone = crossed.then(|| alone_on_white(&found.lifted.ink));
-                    let (row, chars) =
-                        by_reading(alone.as_ref().unwrap_or(&clean), &found.lifted, &ink, line, other.as_ref(), found.print.chars.as_ref())?;
+                    let high = line[3] - line[1];
+                    let picture = alone.as_ref().unwrap_or(&clean);
+                    let read = |known: Option<&CharBoxes>| by_reading(picture, &found.lifted, &ink, line, other.as_ref(), known);
+                    let as_copied = || {
+                        let place =
+                            |(c, [from, to]): (char, [f64; 2])| (c, [line[0] + from * high, line[1], line[0] + to * high, line[3]].map(|v| v as f32));
+                        let boxes: CharBoxes = around.copied?()?.into_iter().map(place).collect();
+                        read(Some(&boxes))
+                    };
+                    let (row, chars) = read(found.print.chars.as_ref()).or_else(as_copied)?;
+                    let along = |v: f32| (f64::from(v) - line[0]) / high;
+                    found.print.places = chars.iter().map(|(c, b)| (*c, [along(b[0]), along(b[2])])).collect();
                     found.print.chars = Some(chars);
                     row
                 }
@@ -1742,6 +1821,8 @@ struct Around<'a> {
     /// Where its other rows are on that, and what the phrase itself takes from the paper, when that is known.
     rows: Vec<Beside>,
     ink: Option<[f32; 3]>,
+    /// Where its characters are along it, as a copy of it shows ([`ScanText::copied`]).
+    copied: Option<&'a dyn Fn() -> Option<Places>>,
     /// What a mark is like where other ink is over it here.
     elsewhere: Option<layers::Elsewhere<'a>>,
     /// The typeface the phrase is thought to be set in, when it is only read to lend its letters to another.
@@ -1757,6 +1838,7 @@ struct Around<'a> {
 /// The page a phrase is on, its other rows, and the marks that cross the phrase and are there more than once.
 struct Marks<'a> {
     on: &'a On<'a>,
+    copied: &'a dyn Fn() -> Option<Places>,
     rows: Vec<Beside>,
     ink: Option<[f32; 3]>,
     all: Vec<Vec<Tilted>>,
@@ -2021,7 +2103,7 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
 fn fall(page: &Picture, rows: &[BoxedRow], step: f64, (others, ink): (&[Beside], Option<[f32; 3]>), between: bool) -> f64 {
-    let around = Around { rows: others.to_vec(), ink, elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
+    let around = Around { rows: others.to_vec(), ink, copied: None, elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
     let long = long.filter(|row| !short(row));
@@ -2346,7 +2428,7 @@ fn by_reading(
     let text: Vec<char> = line.words.iter().flat_map(|w| w.chars.iter().copied()).collect();
     let read: Vec<char> = boxes.iter().map(|b| b.0).collect();
     let same = kept(&read, &text);
-    if (same.iter().flatten().count() as f64) < MIN_READ * text.len() as f64 || bent(line) {
+    if (same.iter().flatten().count() as f64) < MIN_READ * text.len() as f64 || (known.is_none() && bent(line)) {
         return None;
     }
     let columns = profile(line.ink, 0..line.ink.w, 0..line.ink.h, true);
