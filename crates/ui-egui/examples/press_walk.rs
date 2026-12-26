@@ -151,8 +151,12 @@ fn change(h: &mut App, presses: &[((f32, f32), &str)], words: &[&str], out: &Pat
     let [old, new, third] = words else { return Err("--change old=new=another".into()) };
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let mut found = None;
-    for (at, _) in presses.iter().filter(|(_, row)| row.contains(old)) {
-        if press(h, *at)?.is_some_and(|text| text.contains(old)) {
+    for (at, row) in presses.iter().filter(|(_, row)| row.contains(old)) {
+        // Other text there may have the word too: it has to be the row itself.
+        let own = letters(row);
+        let is_row = |text: &String| text.contains(old) && 10 * in_both(&own, &letters(text)) >= 9 * own.len();
+        if let Some(text) = press(h, *at)?.filter(is_row) {
+            println!("  opened {text:?}");
             found = Some(*at);
             break;
         }
