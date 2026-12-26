@@ -6,10 +6,10 @@ use egui::{Pos2, Rect, Shape, Vec2, pos2, vec2};
 use halopdf_behavior::CanvasView;
 use halopdf_behavior::hit::HitShape;
 use halopdf_behavior::kurbo::BezPath;
-use halopdf_engine::{TextBlock, TextTurn, Tilted};
+use halopdf_engine::{TextBlock, TextLine, TextTurn, Tilted};
 use halopdf_render::{DocInfo, PageInfo};
 
-use super::{doc_rect, rect_path};
+use super::{ROOM, doc_rect, rect_path};
 use crate::canvas::PageXform;
 
 /// How text runs on screen: the coordinates of its own are the screen's turned about `about`.
@@ -198,6 +198,11 @@ impl TextFrame {
         path
     }
 
+    /// Whether `other` is text that runs another way: level, turned, or along a slant.
+    pub(super) fn runs_otherwise(self, other: TextFrame) -> bool {
+        self.way() != other.way()
+    }
+
     /// Which way it runs, for a press where several texts lie over each other: level text comes first, then text that is turned
     /// a quarter or upside down, and text along a slant, as watermarks run, last.
     fn way(self) -> u8 {
@@ -231,28 +236,31 @@ fn polygon(points: &[Pos2], page: Rect) -> Option<HitShape> {
     (points.len() > 2).then_some(HitShape::Polygon(points))
 }
 
-/// Which of `frames`, the boxes of the paragraphs `blocks`, a press at `at` is for: level text before what runs another way, and
-/// of the others the one whose row is the nearest, a small one before a large one.
-pub(crate) fn text_at(blocks: &[TextBlock], frames: &[TextFrame], at: Pos2) -> Option<usize> {
+/// The paragraphs of a page, their boxes on screen, and the words and runs they are made of.
+pub(crate) type PageText<'a> = (&'a [TextBlock], &'a [TextFrame], &'a [TextLine]);
+
+/// Which paragraph of `page` a press at `at` is for: one with a row there before one that only has the space between two rows, or
+/// beside a short one, in which a watermark can be seen. Then level text before what runs another way, and of the others the one
+/// whose row is the nearest, a small one before a large one.
+pub(crate) fn text_at(xf: &PageXform, info: &DocInfo, page: usize, (blocks, frames, lines): PageText<'_>, at: Pos2) -> Option<usize> {
     let over = blocks.iter().zip(frames).enumerate().filter(|(_, (_, frame))| frame.contains(at));
+    let in_row = |block: &TextBlock, frame: &TextFrame| {
+        let own = frame.slant.own(at);
+        let boxes = block.lines.iter().filter_map(|i| lines.get(*i)).map(|line| xf.line_frame(info, page, line).within(frame.slant));
+        // The space between two words of the row belongs to it.
+        let level = boxes.filter(|line| line.y_range().contains(own.y)).reduce(Rect::union);
+        level.is_some_and(|row| row.expand(ROOM).x_range().contains(own.x))
+    };
     // How far the middle of the nearest row is, where rows are as high as one another.
     let away = |block: &TextBlock, frame: &TextFrame| {
         let high = frame.rect.height() / block.rows.len().max(1) as f32;
         let down = (frame.slant.own(at).y - frame.rect.top()) / high.max(1e-3);
         (down.rem_euclid(1.0) - 0.5).abs() * high + 0.5 * high
     };
-    let first = |(i, (block, frame)): &(usize, (&TextBlock, &TextFrame))| (frame.way(), away(block, frame), *i);
+    let first = |(i, (block, frame)): (usize, (&TextBlock, &TextFrame))| ((!in_row(block, frame), frame.way()), away(block, frame), i);
     // Of two that are as near, the one drawn last.
-    let best = over.min_by(|a, b| {
-        let ((a, near_a, i), (b, near_b, j)) = (first(a), first(b));
-        a.cmp(&b).then(near_a.total_cmp(&near_b)).then(j.cmp(&i))
-    });
-    best.map(|(i, _)| i)
-}
-
-/// Whether text at `over` takes a press from text at `under`, as it runs a way that comes first.
-pub(super) fn comes_first(over: TextFrame, under: TextFrame) -> bool {
-    over.way() < under.way()
+    let best = over.map(first).min_by(|(a, near_a, i), (b, near_b, j)| a.cmp(b).then(near_a.total_cmp(near_b)).then(j.cmp(i)));
+    best.map(|(.., i)| i)
 }
 
 impl PageXform {
@@ -274,6 +282,11 @@ impl PageXform {
         let Some(shown) = info.pages.get(page) else { return TextFrame::level(Rect::NOTHING) };
         let at = at.mapped(|[x, y]| self.view_to_screen(shown.user_to_view_f64(x, y)));
         if at.is_level() { TextFrame::level(self.user_rect_f64(info, page, upright)) } else { TextFrame::of(&at) }
+    }
+
+    /// Where the word or run `line` of `page` is.
+    fn line_frame(&self, info: &DocInfo, page: usize, line: &TextLine) -> TextFrame {
+        self.text_frame(info, page, &line.tilted(), line.rect)
     }
 
     /// Where paragraph `block` of `page` is.

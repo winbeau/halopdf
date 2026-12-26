@@ -9,7 +9,7 @@ use halopdf_render::PageInfo;
 use crate::scan_text::MAX_SLOPE;
 
 /// Why the format of a line that something crosses stays: letters in another format are always typed over the scan.
-pub(crate) const FORMAT_STAYS: &str = "Other text crosses this line of the scan, and in another format it would hide that.";
+pub const SCAN_FORMAT_STAYS: &str = "Other text crosses this line of the scan, and in another format it would hide that.";
 
 /// Whether the boxes that hide paragraph `own` of the page `info` hide nothing of the other `lines` of it: it runs level as the
 /// page is shown, and none of them reaches into it by more than rows set close do.

@@ -7,13 +7,14 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use halopdf_engine::scan_text::{FirstRead, ScanRead, ScanText, SetText};
-use halopdf_engine::{BlockStyle, DraftPreview, Edit, TextBlock, TextLine, TextTurn, Tilted};
+use halopdf_engine::scan_text::{FirstRead, ScanRead, ScanText, SetText, Unread};
+use halopdf_engine::{BlockStyle, DraftPreview, Edit, ScanDrawer, TextBlock, TextLine, TextTurn, Tilted};
 use halopdf_render::Tile;
 use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
 
+use super::latest::Latest;
 use super::letters::Letters;
-use super::{LineEditor, PageXform};
+use super::{LineEditor, PageXform, Typed};
 use crate::canvas::pictures::{AskedPictures, PagePicture};
 
 /// The document generation, the page and the paragraph a scan was read for.
@@ -80,6 +81,50 @@ pub(super) enum Picture {
     Letters(Box<DraftPreview>),
 }
 
+/// Which characters of a text are those of the text it was a moment ago, by their offsets: the draft on screen can be behind what
+/// has been typed, and its letters and the caret stay together until the next one is there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Carried {
+    /// As many are the same at the start of the two, and as many at their ends.
+    start: usize,
+    end: usize,
+    was: usize,
+    now: usize,
+}
+
+impl Carried {
+    fn between(was: &str, now: &str) -> Self {
+        let lengths = (was.chars().count(), now.chars().count());
+        if was == now {
+            return Carried { start: lengths.0, end: 0, was: lengths.0, now: lengths.1 };
+        }
+        let start = was.chars().zip(now.chars()).take_while(|(a, b)| a == b).count();
+        let most = lengths.0.min(lengths.1) - start;
+        let end = was.chars().rev().zip(now.chars().rev()).take(most).take_while(|(a, b)| a == b).count();
+        Carried { start, end, was: lengths.0, now: lengths.1 }
+    }
+
+    /// Where offset `at` of the text as it is now was.
+    pub(super) fn before(self, at: usize) -> usize {
+        Self::follow(at, self.start, self.end, (self.now, self.was))
+    }
+
+    /// Where offset `at` of the text as it was is now.
+    pub(super) fn since(self, at: usize) -> usize {
+        Self::follow(at, self.start, self.end, (self.was, self.now))
+    }
+
+    fn follow(at: usize, start: usize, end: usize, (from, to): (usize, usize)) -> usize {
+        if at <= start {
+            at
+        } else if at + end >= from {
+            (at + to).saturating_sub(from).max(start)
+        } else {
+            at.min(to.saturating_sub(end)).max(start)
+        }
+    }
+}
+
 /// A draft set on its page, with its rows by char offset.
 pub(super) struct Placed {
     pub(super) draft: String,
@@ -118,6 +163,34 @@ impl Placed {
     pub(super) fn own(&self, (x, y): (f32, f32)) -> (f32, f32) {
         let [x, y] = self.frame().own([x, y].map(f64::from)).map(|v| v as f32);
         (x, y)
+    }
+
+    /// Its picture, drawn as `page`, the picture of its page, will show it once it is applied, so that nothing changes on screen
+    /// then. Where that can't be drawn, zoomed in very far, it is the scan's own pixels. `size` is the page's, in points, and
+    /// `drawer` draws over the scan of it.
+    pub(super) fn picture(&self, size: [f32; 2], drawer: Option<&ScanDrawer>, page: PagePicture) -> Option<(egui::ColorImage, Place)> {
+        let drawn = match &self.picture {
+            Picture::Scan(set) => drawer.and_then(|drawer| drawer.draw(set, page.scale, page.tile)),
+            Picture::Letters(preview) => preview.draw(page.scale, page.tile),
+        };
+        if let Some((tile, drawn)) = drawn {
+            return Some((crate::canvas::texture_image([drawn.width as usize, drawn.height as usize], drawn.rgba), Place::Picture(page, tile)));
+        }
+        let Picture::Scan(set) = &self.picture else { return None };
+        let pixels = [set.patch.width as usize, set.patch.height as usize];
+        // A patch along a slant is clear where it leaves the page as it is.
+        let image = match set.patch.rgb.len().checked_div(pixels[0] * pixels[1]) {
+            Some(3) => egui::ColorImage::from_rgb(pixels, &set.patch.rgb),
+            Some(4) => egui::ColorImage::from_rgba_unmultiplied(pixels, &set.patch.rgb),
+            _ => return None,
+        };
+        let ([left, top, right, bottom], [w, h]) = (set.rect.map(|v| v as f32), size.map(|v| v.max(1.0)));
+        Some((image, Place::Page([left / w, top / h, right / w, bottom / h])))
+    }
+
+    /// How the characters of `text`, typed since, go with those of the draft.
+    pub(super) fn carried(&self, text: &str) -> Carried {
+        Carried::between(&self.draft, text)
     }
 
     /// The box round the rows, in their coordinates: at least wide enough for a caret to be aimed at.
@@ -248,11 +321,26 @@ pub(super) struct Shown {
     revision: Revision,
     texture: CachedTexture,
     at: Place,
+    /// How the page was shown when it was drawn, and whether it was drawn like that.
+    page: PagePicture,
+    made_for_page: bool,
+}
+
+impl Shown {
+    /// Puts the picture `image`, which goes `at` a place of `page`, in the store.
+    pub(super) fn put(ctx: &egui::Context, key: ScanKey, revision: Revision, (image, at): (egui::ColorImage, Place), page: PagePicture) -> Self {
+        Shown { revision, texture: store(ctx).put(ctx, key, revision, image), at, page, made_for_page: matches!(at, Place::Picture(..)) }
+    }
+
+    /// Whether the store still has it.
+    pub(super) fn is_there(&self, ctx: &egui::Context, key: &ScanKey) -> bool {
+        matches!(store(ctx).state(ctx, key, self.revision), TextureState::Ready(_))
+    }
 }
 
 /// Where a patch's picture goes.
 #[derive(Clone, Copy)]
-enum Place {
+pub(super) enum Place {
     /// Over these pixels of the page's own picture, which it was drawn like.
     Picture(PagePicture, Tile),
     /// In the page's 0..1 coordinates: left, top, right, bottom.
@@ -264,35 +352,16 @@ impl Patch {
         Patch { key, placed, size, shown: None }
     }
 
-    /// Puts the picture in the store when it isn't there, drawn as `page`, the page's own picture, will show it: nothing
-    /// changes on screen when the draft is applied. Where that can't be drawn, zoomed in very far, the scan's own pixels
-    /// do.
+    /// Puts the picture of an applied draft in the store when it isn't there any more, or the page is shown otherwise.
     pub(super) fn upload(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, page: PagePicture) {
-        let store = store(ctx);
         let revision = Revision::of(&(&self.placed.draft, page.scale.to_bits(), page.tile));
-        if self.shown.is_some_and(|shown| shown.revision == revision) && matches!(store.state(ctx, &self.key, revision), TextureState::Ready(_)) {
+        let there = |shown: Shown| matches!(store(ctx).state(ctx, &self.key, shown.revision), TextureState::Ready(_));
+        let as_is = |shown: &Shown| shown.page.pixels() == page.pixels() || !shown.made_for_page;
+        if self.shown.is_some_and(|shown| as_is(&shown) && there(shown)) {
             return;
         }
-        let drawn = match &self.placed.picture {
-            Picture::Scan(set) => doc.draw_scan_draft(self.key.1, set, page.scale, page.tile),
-            Picture::Letters(preview) => preview.draw(page.scale, page.tile),
-        };
-        let (image, at) = if let Some((tile, drawn)) = drawn {
-            (crate::canvas::texture_image([drawn.width as usize, drawn.height as usize], drawn.rgba), Place::Picture(page, tile))
-        } else {
-            let Picture::Scan(set) = &self.placed.picture else {
-                self.shown = None;
-                return;
-            };
-            let size = [set.patch.width as usize, set.patch.height as usize];
-            if size[0] * size[1] * 3 != set.patch.rgb.len() {
-                return;
-            }
-            let [left, top, right, bottom] = set.rect.map(|v| v as f32);
-            let [w, h] = self.size.map(|v| v.max(1.0));
-            (egui::ColorImage::from_rgb(size, &set.patch.rgb), Place::Page([left / w, top / h, right / w, bottom / h]))
-        };
-        self.shown = Some(Shown { revision, texture: store.put(ctx, self.key, revision, image), at });
+        let made = self.placed.picture(self.size, doc.scan_drawer(self.key.1).as_ref(), page);
+        self.shown = made.map(|(image, at)| Shown::put(ctx, self.key, revision, (image, at), page));
     }
 
     /// Where its picture goes with the page at `xf` on screen.
@@ -337,21 +406,63 @@ enum Reading {
 /// The scan as the editor's pass sees it.
 #[derive(Default)]
 pub(super) struct OpenScan {
-    /// What sets the draft, when it can be set at all.
-    pub(super) reading: Option<Arc<ScanText>>,
-    /// The draft, set.
+    /// The draft, set, or the last one that was, while the next is on its way.
     pub(super) placed: Option<Arc<Placed>>,
-    /// The scan is still being read.
+    /// The scan is still being read, or its first draft set.
     pub(super) waiting: bool,
     /// The scan can't be redrawn with the draft: it goes over a cover instead, as the applied edit will.
     pub(super) covers: bool,
+    /// The scan can't be redrawn with the draft, and a cover would hide other text: it can't be had, and why.
+    pub(super) refused: Option<&'static str>,
 }
 
 impl OpenScan {
     /// The page itself shows the draft, or will in a moment: no cover and no text go over it.
     pub(super) fn redraws(&self) -> bool {
-        self.waiting || self.placed.is_some()
+        self.waiting || self.placed.is_some() || self.refused.is_some()
     }
+}
+
+/// Why the text of a scan stays as it is, in the user's language.
+pub(super) fn why_unread(why: Unread) -> &'static str {
+    match why {
+        Unread::NoScan => tl!("This text isn't part of a scanned picture."),
+        Unread::TooLong => tl!("This text is too long to be changed on the scan."),
+        Unread::Curved => tl!("Text that runs round a curve can't be changed."),
+        Unread::Unclear => tl!("The letters here can't be made out clearly enough to change them."),
+        Unread::NoLetter => tl!("No font on this computer has a letter of the new text."),
+    }
+}
+
+/// Why letters of a scan can't have another format.
+pub(crate) fn format_stays() -> &'static str {
+    tl!("Other text crosses this line of the scan, and in another format it would hide that.")
+}
+
+/// The engine's reason `why` for a scan to stay as it is, in the user's language.
+pub(super) fn refusal(why: &str) -> Option<&'static str> {
+    let unread = [Unread::NoScan, Unread::TooLong, Unread::Curved, Unread::Unclear, Unread::NoLetter];
+    let read = unread.into_iter().find(|unread| unread.message() == why).map(why_unread);
+    read.or_else(|| (why == halopdf_engine::SCAN_FORMAT_STAYS).then(format_stays))
+}
+
+/// A draft and its picture, set away from the interface.
+struct Drafted {
+    key: ScanKey,
+    /// Which wish it is the answer to.
+    turn: u64,
+    text: String,
+    placed: Option<Arc<Placed>>,
+    picture: Option<(egui::ColorImage, Place)>,
+    page: PagePicture,
+}
+
+/// What the page is to show: a draft, set by the reading at this address, and how the page is drawn when it is a change.
+#[derive(Clone, PartialEq)]
+struct Wish {
+    text: String,
+    reading: usize,
+    page: Option<(u32, Option<Tile>)>,
 }
 
 /// The scan under the open phrase and its draft's picture, and the pictures of applied phrases whose page is still
@@ -364,6 +475,14 @@ pub(super) struct ScanDraft {
     reading: Reading,
     /// The last draft set, and how (`None`: it can't be).
     set: Option<(String, Option<Arc<Placed>>)>,
+    /// What is asked for, and how many times something was.
+    wish: Option<Wish>,
+    turn: u64,
+    work: Latest<Drafted>,
+    /// The text as it was when the scan could last be redrawn with it, and that draft.
+    good: Option<(Typed, Arc<Placed>)>,
+    /// Why what was typed didn't stay, and the text there is instead.
+    told: Option<(&'static str, String)>,
     /// The open phrase's picture, once its text has changed.
     patch: Option<Patch>,
     settled: Vec<Patch>,
@@ -390,9 +509,14 @@ impl ScanDraft {
         self.pending() && ctx.input(|i| i.time) - self.asked >= TOLD_AFTER
     }
 
-    /// Whether applying `ed` has to wait for its scan: the engine would read it then, and hold up the interface.
+    /// Whether applying `ed` has to wait for its scan: the engine would read it then, or set the draft, and hold up the interface.
     pub(super) fn holds(&self, ed: &LineEditor) -> bool {
-        ed.over_scan() && plain(ed) && ed.text != ed.original && self.pending() && self.reads(ed)
+        ed.over_scan() && plain(ed) && ed.text != ed.original && self.reads(ed) && (self.pending() || self.is_behind(ed))
+    }
+
+    /// Whether the draft of `ed` is still being set.
+    fn is_behind(&self, ed: &LineEditor) -> bool {
+        matches!(self.reading, Reading::Ready(..)) && self.set.as_ref().is_none_or(|(text, _)| *text != ed.text)
     }
 
     /// Whether the phrase of `ed` is the one read.
@@ -429,28 +553,58 @@ impl ScanDraft {
         }
         let (Some(ed), Some(key)) = (editor, key) else { return };
         self.listen(ctx);
-        if !plain(ed) || ed.text == ed.original {
+        let Reading::Ready(reading, _) = &self.reading else { return };
+        if !plain(ed) {
             return;
         }
-        match self.placed(&ed.text) {
-            Some(placed) => {
-                let same = self.patch.as_ref().is_some_and(|patch| Arc::ptr_eq(&patch.placed, &placed));
-                if !same {
-                    // The texture on screen stays until the new picture takes its place.
-                    let shown = self.patch.take().and_then(|patch| patch.shown);
-                    self.patch = Some(Patch { shown, ..Patch::new(key, placed, self.size) });
+        let page = self.pages.of(key.1).unwrap_or_else(|| PagePicture::whole(scale));
+        let lost = self.patch.as_ref().and_then(|patch| patch.shown).is_some_and(|shown| !shown.is_there(ctx, &key));
+        let wish = Wish { text: ed.text.clone(), reading: Arc::as_ptr(reading).addr(), page: (ed.text != ed.original).then_some(page.pixels()) };
+        if self.wish.as_ref() == Some(&wish) && !lost {
+            return;
+        }
+        self.turn += 1;
+        // Only shown otherwise, it is set already.
+        let same = |known: &Wish| known.text == wish.text && known.reading == wish.reading;
+        let known = self.set.clone().filter(|(text, _)| self.wish.as_ref().is_some_and(same) && *text == wish.text).map(|(_, placed)| placed);
+        let (reading, drawer, size, turn) = (Arc::clone(reading), doc.scan_drawer(key.1), self.size, self.turn);
+        let (text, changed) = (wish.text.clone(), wish.page.is_some());
+        self.wish = Some(wish);
+        self.work.ask(ctx, move || {
+            let placed = known.unwrap_or_else(|| Placed::of(&reading, &text));
+            let picture = placed.as_ref().filter(|_| changed).and_then(|placed| placed.picture(size, drawer.as_ref(), page));
+            Drafted { key, turn, text, placed, picture, page }
+        });
+        let done = self.work.hear_soon(ctx);
+        self.take(ctx, done);
+    }
+
+    /// Takes the draft that was set since. The one before it stays on screen until then.
+    fn take(&mut self, ctx: &egui::Context, done: Option<Drafted>) {
+        if let Some(Drafted { key, turn, text, placed, picture, page }) = done.filter(|done| self.key == Some(done.key)) {
+            match (&placed, picture) {
+                (Some(placed), Some(picture)) => {
+                    let shown = Some(Shown::put(ctx, key, Revision::new(turn), picture, page));
+                    self.patch = Some(Patch { shown, ..Patch::new(key, Arc::clone(placed), self.size) });
                 }
-                if let Some(patch) = &mut self.patch {
-                    let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
-                    patch.upload(ctx, doc, page);
-                }
+                // The text is as it was again.
+                (Some(_), None) => self.spent.extend(self.patch.take().map(|patch| patch.key)),
+                (None, _) => {}
             }
-            None => self.spent.extend(self.patch.take().map(|patch| patch.key)),
+            self.set = Some((text, placed));
+        }
+        // One that broke off can't be set.
+        if let Some(wish) = self.wish.as_ref().filter(|_| !self.work.is_busy())
+            && self.set.as_ref().is_none_or(|(text, _)| *text != wish.text)
+        {
+            self.set = Some((wish.text.clone(), None));
         }
     }
 
-    /// Hears what the reading has found so far.
+    /// Hears what the reading has found so far, and which drafts have been set.
     pub(super) fn listen(&mut self, ctx: &egui::Context) {
+        let done = self.work.hear(ctx);
+        self.take(ctx, done);
         let wait = |ms: u64| ctx.request_repaint_after(std::time::Duration::from_millis(ms));
         self.reading = match std::mem::take(&mut self.reading) {
             Reading::Pending(answer) => match answer.try_recv() {
@@ -465,13 +619,8 @@ impl ScanDraft {
                 }
             },
             Reading::Ready(known, Some(answer)) => match answer.try_recv() {
-                Ok(Some(better)) => {
-                    // The draft is set anew with the letters found.
-                    if !Arc::ptr_eq(&known, &better) {
-                        self.set = None;
-                    }
-                    Reading::Ready(better, None)
-                }
+                // The draft is set anew with the letters found.
+                Ok(Some(better)) => Reading::Ready(better, None),
                 Ok(None) | Err(TryRecvError::Disconnected) => Reading::Ready(known, None),
                 Err(TryRecvError::Empty) => {
                     wait(100);
@@ -482,47 +631,91 @@ impl ScanDraft {
         };
     }
 
-    /// `text` set over the scan; `None` when it can't be, or not yet.
-    fn placed(&mut self, text: &str) -> Option<Arc<Placed>> {
-        let Reading::Ready(reading, _) = &self.reading else { return None };
-        if self.set.as_ref().is_none_or(|(known, _)| known != text) {
-            self.set = Some((text.to_owned(), Placed::of(reading, text)));
+    /// Whether anything about the open text is still being worked out.
+    pub(super) fn is_busy(&self) -> bool {
+        self.pending() || self.work.is_busy() || self.letters.is_busy()
+    }
+
+    /// Before the pass of the editor `ed`: a text that the scan can't be redrawn with doesn't stay where it can't be typed over
+    /// the scan either. The last one that it could be is there again, and the user is told why.
+    pub(super) fn settle(&mut self, doc: &halopdf_engine::Document, ed: &mut LineEditor) {
+        if !ed.over_scan() || !self.reads(ed) || !plain(ed) || self.pending() {
+            return;
         }
-        self.set.as_ref().and_then(|(_, placed)| placed.clone())
+        let known = self.set.as_ref().filter(|(text, _)| *text == ed.text).map(|(_, placed)| placed.clone());
+        let why = match (&self.reading, known) {
+            (Reading::Ready(..), None) => return,
+            (Reading::Ready(..), Some(Some(placed))) => {
+                self.good = Some((ed.typed(), placed));
+                return;
+            }
+            (Reading::Ready(..), Some(None)) => Unread::NoLetter,
+            _ => doc.scan_text_refusal(ed.page, ed.block).unwrap_or(Unread::Unclear),
+        };
+        if ed.alone {
+            // It goes over a cover, not into the picture.
+            self.spent.extend(self.patch.take().map(|patch| patch.key));
+        } else if ed.text != ed.original {
+            match self.good.clone() {
+                Some((typed, placed)) => {
+                    ed.take_back(typed);
+                    self.set = Some((ed.text.clone(), Some(placed)));
+                }
+                None => {
+                    ed.take_back_all();
+                    self.set = None;
+                }
+            }
+            self.wish = None;
+            self.refuse(why_unread(why), ed);
+        }
+    }
+
+    /// What was typed isn't in the text of `ed`, for the reason `why`.
+    pub(super) fn refuse(&mut self, why: &'static str, ed: &LineEditor) {
+        self.told = Some((why, ed.text.clone()));
+    }
+
+    /// Why what was typed last isn't there, until something is.
+    pub(super) fn refused(&self, ed: &LineEditor) -> Option<&'static str> {
+        self.told.as_ref().filter(|(_, text)| *text == ed.text).map(|(why, _)| *why)
     }
 
     /// The scan for the editor `ed` in this pass.
-    pub(super) fn open(&mut self, ed: &LineEditor) -> OpenScan {
-        if !ed.over_scan() || !plain(ed) {
+    pub(super) fn open(&self, doc: &halopdf_engine::Document, ed: &LineEditor) -> OpenScan {
+        let cannot = |why: &dyn Fn() -> &'static str| match ed.alone {
+            true => OpenScan { covers: true, ..Default::default() },
+            false => OpenScan { refused: Some(why()), ..Default::default() },
+        };
+        if !ed.over_scan() || !plain(ed) && ed.alone {
             return OpenScan::default();
+        }
+        if !plain(ed) {
+            return cannot(&format_stays);
         }
         // An editor opened after the pass's [`Self::prepare`] has its scan read from the next one on.
         if !self.reads(ed) || self.pending() {
             return OpenScan { waiting: true, ..Default::default() };
         }
-        let placed = self.placed(&ed.text);
-        let covers = placed.is_none();
-        let Reading::Ready(reading, _) = &self.reading else { return OpenScan { covers, ..Default::default() } };
-        OpenScan { reading: Some(Arc::clone(reading)), placed, waiting: false, covers }
-    }
-
-    /// The editor set `text` itself during its pass.
-    pub(super) fn keep(&mut self, text: &str, placed: Option<Arc<Placed>>) {
-        if self.set.as_ref().is_none_or(|(known, _)| known != text) {
-            self.set = Some((text.to_owned(), placed));
+        if matches!(self.reading, Reading::None) {
+            return cannot(&|| why_unread(doc.scan_text_refusal(ed.page, ed.block).unwrap_or(Unread::Unclear)));
+        }
+        match &self.set {
+            Some((text, None)) if *text == ed.text => cannot(&|| why_unread(Unread::NoLetter)),
+            Some((_, Some(placed))) => OpenScan { placed: Some(Arc::clone(placed)), ..Default::default() },
+            _ => OpenScan { waiting: true, ..Default::default() },
         }
     }
 
     /// Whether the page needs nothing under the draft of `ed`: the scan is redrawn, or about to be.
     pub(super) fn stands_in(&self, ed: &LineEditor) -> bool {
-        self.reads(ed) && plain(ed) && (self.pending() || self.patch.is_some())
+        self.reads(ed) && plain(ed) && (self.pending() || self.patch.is_some() || self.is_behind(ed))
     }
 
     /// Forgets the open phrase. Returns its picture's key when it had one.
     fn close(&mut self) -> Option<ScanKey> {
-        self.key = None;
-        self.reading = Reading::None;
-        self.set = None;
+        (self.key, self.reading, self.set, self.wish) = (None, Reading::None, None, None);
+        (self.good, self.told) = (None, None);
         self.patch.take().map(|patch| patch.key)
     }
 
@@ -536,7 +729,7 @@ impl ScanDraft {
         let settled = match edit {
             Edit::EditTextBlock { page, block, text, style } => {
                 let key = self.key.filter(|(_, p, b)| (p, b) == (page, block) && *style == BlockStyle::default());
-                key.and_then(|key| Some((key, self.placed(text)?)))
+                key.and_then(|key| Some((key, self.set.clone().filter(|(known, _)| known == text)?.1?)))
             }
             _ => {
                 self.spent.extend(self.settled.drain(..).map(|patch| patch.key));

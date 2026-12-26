@@ -18,7 +18,7 @@ use halopdf_ui::contract::Show as _;
 
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{DocView, PageGeometry, PageSession, PageXform};
-use crate::edit_text_ui::{TextFrame, blocks_of, paragraph_box, paragraph_boxes, text_at};
+use crate::edit_text_ui::{TextFrame, blocks_of, lines_of, paragraph_box, paragraph_boxes, text_at};
 
 /// The paragraphs Tab goes to, forward and back, each by its page and number, and what they were looked for from: the document's
 /// edits, the page shown and the paragraph whose box is selected.
@@ -286,13 +286,23 @@ pub(crate) fn select_all(view: &mut DocView, doc: &Document) {
     }
 }
 
-/// The object under `p` among the `objects` of `page`, whose paragraphs are `blocks`: added content over text over pictures, so a
+/// The paragraphs of a page and the words and runs they are made of.
+type Paragraphs<'a> = (&'a [TextBlock], &'a [halopdf_engine::TextLine]);
+
+/// The object under `p` among the `objects` of `page`, whose text is `text`: added content over text over pictures, so a
 /// page-sized background picture does not hide editable labels or added notes, and within each
 /// kind the last, as the single-item tools take it.
-fn object_at(xf: &PageXform, info: &DocInfo, page: usize, (objects, blocks): (&[EditableObject], &[TextBlock]), p: Pos2) -> Option<ObjectTarget> {
+fn object_at(
+    xf: &PageXform,
+    info: &DocInfo,
+    page: usize,
+    (objects, (blocks, lines)): (&[EditableObject], Paragraphs<'_>),
+    p: Pos2,
+) -> Option<ObjectTarget> {
     let last = |kind: ObjectKind| objects.iter().rev().find(|o| o.target.kind == kind && screen(xf, info, page, o).expand(2.0).contains(p));
     let text = || {
-        let target = text_at(blocks, &paragraph_boxes(xf, info, page, blocks), p).map(|index| ObjectTarget { kind: ObjectKind::Text, index })?;
+        let index = text_at(xf, info, page, (blocks, &paragraph_boxes(xf, info, page, blocks), lines), p)?;
+        let target = ObjectTarget { kind: ObjectKind::Text, index };
         objects.iter().find(|o| o.target == target)
     };
     last(ObjectKind::Added).or_else(text).or_else(|| last(ObjectKind::Image)).map(|o| o.target)
@@ -319,8 +329,8 @@ pub(crate) fn modified_press_at(session: &mut PageSession, doc: &Document, info:
         }
         ModifiedTarget::Objects(objects) => objects,
     };
-    let blocks = blocks_of(session, doc, page);
-    let Some(object) = object_at(xf, info, page, (&objects, &blocks), p).and_then(|t| objects.iter().find(|o| o.target == t)) else {
+    let (blocks, lines) = (blocks_of(session, doc, page), lines_of(session, doc, page));
+    let Some(object) = object_at(xf, info, page, (&objects, (&blocks, &lines)), p).and_then(|t| objects.iter().find(|o| o.target == t)) else {
         return false;
     };
     if session.objects.page != Some(page) {
@@ -356,7 +366,8 @@ pub(crate) fn modified_press(session: &mut PageSession, doc: &Document, info: &D
             ModifiedTarget::None => false,
             ModifiedTarget::Refused(_) => true,
             ModifiedTarget::Objects(objects) => {
-                object_at(&xf, info, press.page, (&objects, &blocks_of(session, doc, press.page)), start.origin).is_some()
+                let (blocks, lines) = (blocks_of(session, doc, press.page), lines_of(session, doc, press.page));
+                object_at(&xf, info, press.page, (&objects, (&blocks, &lines)), start.origin).is_some()
             }
         }),
     }

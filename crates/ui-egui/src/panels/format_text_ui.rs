@@ -532,6 +532,10 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, &'static str)>
     {
         out.push((FormatControl::Align, not_yet));
     }
+    // The last reason is the one that is told.
+    if target.paragraphs_of_page().iter().any(LineEditor::format_stays) {
+        out.extend(ribbon::CONTROLS.map(|control| (control, crate::edit_text_ui::format_stays())));
+    }
     out
 }
 

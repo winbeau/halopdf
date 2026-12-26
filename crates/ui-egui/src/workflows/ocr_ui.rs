@@ -798,6 +798,10 @@ impl HaloPdfApp {
     pub(crate) fn poll_ocr(&mut self, ctx: &egui::Context) {
         self.poll_ocr_batch();
         self.poll_ocr_run(ctx);
+        let run = self.ocr_run.as_ref().map(|run| (run.doc, run.automatic.map_or(0..=usize::MAX, |auto| auto.page..=auto.page)));
+        for view in &mut self.views {
+            view.session.being_read = run.as_ref().filter(|(doc, _)| *doc == view.id).map(|(_, pages)| pages.clone());
+        }
     }
 
     /// Posts progress on Recognize Text in Multiple Files while it moves, and its summary once the

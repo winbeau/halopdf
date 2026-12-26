@@ -45,7 +45,7 @@ fn prepare_ocr_text_edit(
                         return Err(EditError::Invalid(why.message().into()));
                     }
                 } else if !scan_cover::may_be_covered(editor, info, page, block) {
-                    return Err(EditError::Invalid(scan_cover::FORMAT_STAYS.into()));
+                    return Err(EditError::Invalid(scan_cover::SCAN_FORMAT_STAYS.into()));
                 }
                 if let Some((paper, ink)) = guard(|| scan_colours::sample(&editor.cos, info, page, &b)).ok().flatten() {
                     style.cover = Some(paper);
@@ -160,7 +160,7 @@ impl Session {
             && let Some(info) = doc.info.pages.get(place.page)
             && !guard(|| scan_cover::may_be_covered(editor, info, place.page, place.block)).unwrap_or(false)
         {
-            return Err(EditError::Invalid(scan_cover::FORMAT_STAYS.into()));
+            return Err(EditError::Invalid(scan_cover::SCAN_FORMAT_STAYS.into()));
         }
         // A format the text has already is no change.
         let (changes, notes) = guard(|| format_changes(editor, &edit)).unwrap_or_else(|m| Err(EditError::Invalid(m)))?;

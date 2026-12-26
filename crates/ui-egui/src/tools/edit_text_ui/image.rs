@@ -93,6 +93,11 @@ impl std::fmt::Debug for ImageSelection {
 }
 
 impl ImageSelection {
+    /// Where on its page (user space) the click was that opens the text there once that has been read.
+    pub(super) fn waits_at(&self) -> Option<[f64; 2]> {
+        self.waiting.as_ref().map(|waiting| waiting.at)
+    }
+
     /// Select a page image without an active gesture.
     pub fn at(page: usize, index: usize) -> Self {
         Self { page, index, crop: None, settled: None, settled_revision: None, preview: None, paper: None, waiting: None }
@@ -338,13 +343,20 @@ fn open_text_read_since(ui: &egui::Ui, session: &mut PageSession, doc: &halopdf_
     let blocks = super::page_blocks(session, doc, page);
     let Some(selection) = session.image_selection.as_mut() else { return };
     // A change that brought no text is one the user made.
-    if busy || pressed || (blocks.is_empty() && doc.edit_generation() != generation) {
+    let still_read = session.being_read.as_ref().is_some_and(|pages| pages.contains(&page));
+    if busy || pressed || (blocks.is_empty() && !still_read && doc.edit_generation() != generation) {
         selection.waiting = None;
         return;
     }
     let (false, Some(xf)) = (blocks.is_empty(), session.page_xform(page, geo)) else { return };
     let at = user_to_screen(&xf, &doc.info, page, at[0], at[1]);
-    let clicked = super::text_at(&blocks, &super::paragraph_boxes(&xf, &doc.info, page, &blocks), at).and_then(|block| blocks.get(block));
+    let lines = super::page_lines(session, doc, page);
+    let clicked = super::text_at(&xf, &doc.info, page, (&blocks, &super::paragraph_boxes(&xf, &doc.info, page, &blocks), &lines), at);
+    let clicked = clicked.and_then(|block| blocks.get(block));
+    // Its line may be among those that are still to come.
+    if clicked.is_none() && still_read {
+        return;
+    }
     if let Some(selection) = session.image_selection.as_mut() {
         selection.waiting = None;
     }

@@ -178,6 +178,7 @@ pub fn install_runtime_with(ctx: &egui::Context, windows: Arc<dyn halopdf_window
     let spec = InstallSpec::new(ShellInfo::default(), windows);
     embed::install(ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(i18n::Lang::EN)).expect("the runtime installs on a fresh context");
     pin_shell_os(ctx);
+    halopdf_ui_egui::wait_for_drafts(ctx);
 }
 
 /// Runs every test on the same shell whatever machine runs it: Linux's key table, chords, menu layout

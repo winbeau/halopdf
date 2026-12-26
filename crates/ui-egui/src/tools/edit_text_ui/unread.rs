@@ -55,8 +55,27 @@ pub(super) fn click(session: &mut PageSession, doc: &Document, page: usize, at: 
 /// The height of the note with its button, in points.
 const NOTE: f32 = 84.0;
 
+/// Says beside a click on a page whose text is still being recognized that what was clicked opens once it is.
+fn still_read(ui: &mut egui::Ui, session: &PageSession, doc: &Document, geo: PageGeometry<'_>) {
+    let Some(selection) = &session.image_selection else { return };
+    let page = selection.page;
+    let read = session.being_read.as_ref().is_some_and(|pages| pages.contains(&page));
+    let (Some([x, y]), Some(xf)) = (selection.waits_at().filter(|_| read), session.page_xform(page, geo)) else { return };
+    let near = Rect::from_center_size(super::user_to_screen(&xf, &doc.info, page, x, y), Vec2::splat(12.0));
+    if near.intersects(geo.viewport) {
+        super::editor_notes(
+            ui,
+            near,
+            geo.viewport,
+            &[(Tone::Info, tl!("This page is still being read. The text you clicked opens as soon as it is."))],
+            None,
+        );
+    }
+}
+
 /// Says beside the click that what is there wasn't recognized, with the button to read it again.
 pub(super) fn note(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSession, doc: &Document, geo: PageGeometry<'_>) {
+    still_read(ui, session, doc, geo);
     let Some(unread) = session.unread.filter(|unread| !unread.wanted) else { return };
     let placed = body.pages.iter().find(|placed| placed.page == unread.page);
     let Some(placed) = placed.filter(|_| unread.generation == doc.edit_generation() && session.line_editor.is_none()) else {

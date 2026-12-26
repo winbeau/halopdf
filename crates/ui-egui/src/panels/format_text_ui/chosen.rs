@@ -188,7 +188,7 @@ fn choose(session: &mut PageSession, doc: &Document, selection: &PageSelection) 
     let mut out = Vec::with_capacity(stretches.len());
     for ((block, bytes), form) in stretches.into_iter().zip(doc.paragraph_forms(page, &which)) {
         let own = blocks.get(block)?;
-        let mut ed = LineEditor::of((page, block), own, Arc::clone(&lines), doc.level_text(page, block), form);
+        let mut ed = LineEditor::of((page, block), own, Arc::clone(&lines), doc.level_text(page, block), form).on(doc);
         ed.selection = Some(char_range(&ed.text, &bytes));
         out.push(ed);
     }

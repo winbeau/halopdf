@@ -303,7 +303,7 @@ pub(super) fn no_fonts() -> &'static std::sync::Arc<halopdf_font_catalog::Catalo
 }
 
 /// Every control of the two groups.
-const CONTROLS: [FormatControl; 13] = [
+pub(super) const CONTROLS: [FormatControl; 13] = [
     FormatControl::Font,
     FormatControl::Size,
     FormatControl::Color,

@@ -43,6 +43,8 @@ pub use create_ui::office::OfficePrograms;
 pub use sign_ui::{DigitalIdEntry, SignDraft, SignGraphic, SignStep};
 mod dialogs;
 mod shown_boxes;
+#[doc(hidden)]
+pub use edit_text_ui::wait_for_drafts;
 pub use edit_text_ui::{CropMode, ImageSelection};
 mod editing;
 mod home;

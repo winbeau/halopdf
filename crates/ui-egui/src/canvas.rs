@@ -358,6 +358,10 @@ pub struct PageSession {
     /// Edit text: the lines per page (with the document generation they were read at), and the
     /// line being edited.
     pub(crate) edit_lines: HashMap<usize, (u64, Vec<halopdf_engine::TextBlock>)>,
+    /// The words and runs those paragraphs are made of, by page, with the edit generation they are of.
+    pub(crate) source_lines: HashMap<usize, (u64, std::sync::Arc<Vec<halopdf_engine::TextLine>>)>,
+    /// The pages whose text is being recognized.
+    pub(crate) being_read: Option<std::ops::RangeInclusive<usize>>,
     /// Edit text: a click on grouped artwork with text queued [`Edit::PrepareText`] for its page:
     /// the page and the point clicked (user space), whose paragraph opens once the page is
     /// prepared, so one click on grouped text starts editing it.
@@ -499,6 +503,8 @@ impl PageSession {
             redaction_refused: false,
             marks_across_pages: None,
             edit_lines: HashMap::new(),
+            source_lines: HashMap::new(),
+            being_read: None,
             grouped_text_click: None,
             stroke: None,
             line_editor: None,
