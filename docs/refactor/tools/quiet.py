@@ -6,7 +6,8 @@ The heavy work belongs to the time when nobody has touched the computer for five
 cores and a test run gets one thread per core, 6 beside one build and 4 beside two. While somebody uses the computer,
 one build runs at a time with 4 jobs, on the efficiency cores only (macOS background priority; it moves to all cores
 when they leave and back when they return), a test run gets 3 threads, and whole rounds (runtests.py, acceptance.py,
-scan-quality without --only) wait until they are away. HALO_NOW=1 starts a round at once. With a cargo of another
+scan-quality without --only) wait until they are away. HALO_NOW=1 starts a round at once. While dist/full-speed.txt
+exists (the user said not to wait; it counts for a day), everything but measurements runs as if they were away. With a cargo of another
 project beside it a build has 2 jobs. A build does not start when it could leave less than 8 GB of free disk.
 A worktree without build output starts from a copy-on-write clone of the main checkout's, so dependencies are not
 rebuilt.
@@ -29,6 +30,7 @@ import snapshot
 OWN = ("crates/", "apps/", "xtask/")
 FULL = os.cpu_count()  # jobs while nobody uses the computer
 BUILDS = 2  # builds at a time
+SWITCH = TREE + "/dist/full-speed.txt"  # there while the user lets heavy work run although they use the computer
 FLOOR = 8e9  # bytes of free disk a build must leave
 ROOMY = 20e9  # with less free, no incremental data is kept: about 1 GB for each way ui-egui is built, in each worktree
 
@@ -40,6 +42,16 @@ def out(*a):
 def away():
     m = re.search(r'"HIDIdleTime" = (\d+)', out("ioreg", "-c", "IOHIDSystem", "-d", "4"))
     return bool(m) and int(m.group(1)) > 300e9
+
+
+def all_cores():
+    """Whether heavy work may run now: nobody uses the computer, or the user said within the last day not to wait."""
+    try:
+        if time.time() - os.path.getmtime(SWITCH) < 86400:
+            return True
+    except OSError:
+        pass
+    return away()
 
 
 def foreign_cargo():
@@ -185,7 +197,7 @@ def take(slot):
     try:
         while True:
             if (tickets(slot) + (tickets(f"{slot}-low") if low else []))[:1] == [name]:
-                one = slot == "build" and not away()  # at a time, while somebody uses the computer
+                one = slot == "build" and not all_cores()  # at a time, while somebody uses the computer
                 for path in [] if one and building() else lock_files(slot):
                     lock = open(path, "w")
                     try:
@@ -203,7 +215,7 @@ def take_when_away(locks):
     print("quiet: a long task; it starts when nobody has used the computer for 5 minutes and nothing else is queued",
           file=sys.stderr, flush=True)
     while True:
-        if away() and not tickets("build", "test", "build-low", "test-low"):
+        if (away() if MEASURE else all_cores()) and not tickets("build", "test", "build-low", "test-low"):
             try:
                 for lock in locks:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -218,10 +230,10 @@ def take_round(slot):
     """A place in the queue for a whole round of tests, taken only while nobody uses the computer."""
     print("quiet: a whole round; it starts when nobody has used the computer for 5 minutes", file=sys.stderr, flush=True)
     while True:
-        while not away():
+        while not all_cores():
             time.sleep(15)
         lock = take(slot)
-        if away():
+        if all_cores():
             return lock
         lock.close()
 
@@ -248,7 +260,7 @@ def yield_to_user(pid, over):
     """While somebody uses the computer, keep a build on the efficiency cores; give it all cores when they leave."""
     behind = False
     while True:
-        want = not away()
+        want = not all_cores()
         if want or behind:  # again each time: what was started in between by a process not yet moved
             for p in descendants(pid):
                 subprocess.run(["taskpolicy", "-b" if want else "-B", "-p", p], capture_output=True)
@@ -296,7 +308,7 @@ def run(slot, cmd):
         else:
             locks = [take(slot)]
         waited, began = time.time() - began, time.time()
-        present = not away()
+        present = not all_cores()
         if slot == "build":
             if waited > 60:
                 save_work()  # what is compiled now, after the wait
