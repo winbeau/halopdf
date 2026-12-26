@@ -69,9 +69,42 @@ impl Sheet<'_> {
     }
 }
 
+/// Which ink of a sheet was read.
+pub(crate) struct Told<'a> {
+    inks: &'a Layers,
+    own: u8,
+    taken: Vec<bool>,
+}
+
+impl<'a> Told<'a> {
+    pub(crate) fn new(inks: &'a Layers, own: u8) -> Self {
+        Told { inks, own, taken: vec![false; inks.whose.len()] }
+    }
+
+    /// The ink in `at` was read.
+    pub(crate) fn take(&mut self, at: &RotatedRect) {
+        for i in self.inks.pixels(at) {
+            self.taken[i] |= self.inks.whose[i] == self.own;
+        }
+    }
+
+    /// How much of the sheet's ink in `at` was read.
+    pub(crate) fn share(&self, at: &RotatedRect) -> f32 {
+        let (taken, all) = self.count(at);
+        taken as f32 / all.max(1) as f32
+    }
+
+    /// How many pixels of the sheet's ink in `at` were read, and how many there are.
+    pub(crate) fn count(&self, at: &RotatedRect) -> (usize, usize) {
+        let own = self.inks.pixels(at).filter(|i| self.inks.whose[*i] == self.own);
+        own.fold((0, 0), |(taken, all), i| (taken + usize::from(self.taken[i]), all + 1))
+    }
+}
+
 /// Hold the lines read on sheet `own` against one another, and give the lines there are.
 pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<ReadLine> {
     let sheet = Sheet { inks, own };
+    let mut told = Told::new(inks, own);
     let mut rest = lines;
     let mut out = Vec::new();
     while let Some(clearest) = clearest(&rest, &sheet) {
@@ -79,7 +112,7 @@ pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<Read
         let alike: Vec<usize> = (0..rest.len()).filter(|i| *i == clearest || mark.is_like(&rest[*i])).collect();
         let mut copies: Vec<Found> = alike.iter().filter_map(|i| mark.found(mark.away(&rest[*i])?, 0.35, &sheet)).collect();
         mark.look_on(&mut copies, &sheet);
-        let whole: Vec<ReadLine> = copies.iter().filter_map(|found| mark.copy(found, &rest)).collect();
+        let whole: Vec<ReadLine> = copies.iter().filter_map(|found| mark.copy(found, &rest)).filter(|line| told.share(&line.at) < 0.5).collect();
         if whole.len() < 2 {
             // It is on the page once after all.
             let line = rest.swap_remove(clearest);
@@ -87,9 +120,9 @@ pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<Read
             continue;
         }
         // What the copies say was read there before.
-        let boxes: Vec<RotatedRect> = whole.iter().map(|line| line.at).collect();
+        whole.iter().for_each(|line| told.take(&line.at));
         rest.swap_remove(clearest);
-        rest.retain(|line| directions::covered(&line.at, boxes.iter()) < 0.6);
+        rest.retain(|line| told.share(&line.at) < 0.5);
         out.extend(whole);
     }
     out.extend(rest);

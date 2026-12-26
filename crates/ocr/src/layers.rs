@@ -3,6 +3,8 @@
 //!
 //! An ink is a colour, and of one colour light print is apart from dark. What an ink hides of another is filled in from around it.
 
+use rten_imageproc::{PointF, RotatedRect};
+
 use crate::OcrImage;
 
 /// The inks of a page that cross one another, those that don't on one sheet.
@@ -14,6 +16,22 @@ pub(crate) struct Layers {
     /// Of each pixel, which sheet its ink is on, or [`NONE`].
     pub(crate) whose: Vec<u8>,
     pub(crate) width: usize,
+}
+
+impl Layers {
+    /// The pixels in `at`.
+    pub(crate) fn pixels(&self, at: &RotatedRect) -> impl Iterator<Item = usize> + use<> {
+        let (w, h) = (self.width, self.whose.len() / self.width);
+        let corners = at.corners();
+        let reach = |v: fn(&PointF) -> f32, most: usize| {
+            let (a, b) = corners.iter().map(v).fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+            a.floor().clamp(0.0, most as f32) as usize..b.ceil().clamp(0.0, most as f32) as usize
+        };
+        let (columns, rows, at) = (reach(|p| p.x, w), reach(|p| p.y, h), *at);
+        rows.flat_map(move |y| columns.clone().map(move |x| (x, y)))
+            .filter(move |(x, y)| at.contains(PointF::from_yx(*y as f32 + 0.5, *x as f32 + 0.5)))
+            .map(move |(x, y)| y * w + x)
+    }
 }
 
 pub(crate) const NONE: u8 = u8::MAX;
@@ -32,12 +50,14 @@ const EDGE: usize = 2;
 /// Inks that touch in fewer places than this don't cross.
 const TOUCHES: u32 = 40;
 
-/// An ink: its colour, 0 for grey and black, whether it is the light print of that colour, and how dark it is.
+/// An ink: its colour, 0 for grey and black, whether it is the light print of that colour, how dark it is, and from what on it
+/// is more than the edge of print.
 #[derive(Clone, Copy, Debug)]
 struct Ink {
     family: u8,
     light: bool,
     level: f32,
+    firm: f32,
 }
 
 impl Ink {
@@ -96,10 +116,12 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
         for (light, level) in [(false, split.level), (true, split.light)] {
             if let Some(level) = level.filter(|_| inks.len() < MOST) {
                 index.0[usize::from(light)] = inks.len() as u8;
-                inks.push(Ink { family: family as u8, light, level });
+                let firm = if light || split.light.is_none() { 0.6 * level } else { f32::from(split.cut) };
+                inks.push(Ink { family: family as u8, light, level, firm });
             }
         }
     }
+    if std::env::var_os("HALO_LAYERS").is_some() { eprintln!("DEV faint {faint} core {} depth {depth} hues {hues:?} inks {inks:?} index {index:?}", core.len()); }
     if inks.len() < 2 {
         return None;
     }
@@ -107,8 +129,10 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
         .iter()
         .map(|(family, much)| index.get(*family as usize).map_or(NONE, |(own, cut)| own[usize::from(*much <= *cut && own[1] != NONE)]))
         .collect();
+    thin_strokes(&mut whose, &much, &inks, w);
     edges(&mut whose, &much, &inks, w);
     let touching = touching(&whose, &core, w, inks.len());
+    if std::env::var_os("HALO_LAYERS").is_some() { eprintln!("DEV touching {touching:?} tangled {}", tangled(&whose, &core, &pieces, inks.len())); }
     if !tangled(&whose, &core, &pieces, inks.len()) {
         return None;
     }
@@ -371,15 +395,17 @@ fn split(ink: &[(u8, u8)], core: &[u32], pieces: &Pieces, most: &[u8], w: usize,
     let limit = (LIGHTER * level) as u8;
     let mut darkest = vec![0u8; pieces.boxes.len()];
     let mut foreign = vec![0i32; pieces.boxes.len()];
+    let mut size = vec![0u32; pieces.boxes.len()];
     for i in core {
         let piece = pieces.of[*i as usize] as usize;
         let (whose, much) = ink[*i as usize];
         darkest[piece] = darkest[piece].max(much);
         foreign[piece] += if whose == family { -1 } else { 9 };
+        size[piece] += 1;
     }
     let letter = |piece: usize| {
         let b = pieces.boxes[piece];
-        (b[2] - b[0]).min(b[3] - b[1]) >= 6 && foreign[piece] < 0
+        (b[2] - b[0]).min(b[3] - b[1]) >= 6 && size[piece] >= 40 && foreign[piece] < 0
     };
     let mut sure = [0usize; 256];
     for i in core.iter().filter(own) {
@@ -422,9 +448,54 @@ fn even(most: &[u8], i: usize, w: usize) -> bool {
         .all(|k| most[*k].abs_diff(own) < 16)
 }
 
+/// Give the thin level strokes of dark print, which are as light as light print, back to it: straight ones that start or end at a
+/// thick stroke. A slanted watermark has few that are level.
+fn thin_strokes(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
+    /// How far off a thin stroke has faded away, and how long it is.
+    const THIN: usize = 4;
+    const LONG: std::ops::RangeInclusive<usize> = 5..=64;
+    let light = |i: usize| inks.get(whose[i] as usize).is_some_and(|ink| ink.light && ink.family == 0);
+    let dark = |i: usize| inks.get(whose[i] as usize).filter(|ink| !ink.light).map(|_| whose[i]);
+    let ridge = |i: usize| {
+        let own = much[i].1;
+        let fades = |up: bool| {
+            let beside = |k: usize| if up { i.checked_sub(k * w) } else { Some(i + k * w) }.and_then(|k| much.get(k)).map_or(0, |v| v.1);
+            beside(1) <= own && (1..=THIN).any(|k| beside(k) < own / 2)
+        };
+        fades(true) && fades(false)
+    };
+    let mut found: Vec<(usize, usize, u8)> = Vec::new();
+    for start in (0..whose.len()).step_by(w) {
+        let mut x = 0;
+        while x < w {
+            if !(light(start + x) && ridge(start + x)) {
+                x += 1;
+                continue;
+            }
+            let from = x;
+            while x < w && light(start + x) && ridge(start + x) {
+                x += 1;
+            }
+            let at = |range: std::ops::Range<usize>| range.filter_map(|x| dark(start + x)).next();
+            let ends = [at(from.saturating_sub(3)..from), at(x..(x + 3).min(w))];
+            let least = if ends.iter().all(Option::is_some) { *LONG.start() } else { 2 * LONG.start() - 2 };
+            if let Some(own) = ends[0].or(ends[1]).filter(|_| (least..=*LONG.end()).contains(&(x - from))) {
+                found.push((start + from, start + x, own));
+            }
+        }
+    }
+    for (from, to, own) in found {
+        for i in (from..to).flat_map(|i| [i.checked_sub(w), Some(i), Some(i + w)]).flatten() {
+            if inks.get(whose.get(i).copied().unwrap_or(NONE) as usize).is_some_and(|ink| ink.light) {
+                whose[i] = own;
+            }
+        }
+    }
+}
+
 /// Give the ink where print fades out to the print it is the edge of: dark print beside it, or else any.
 fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
-    let firm = |i: usize| inks.get(whose[i] as usize).filter(|ink| f32::from(much[i].1) >= 0.6 * ink.level);
+    let firm = |i: usize| inks.get(whose[i] as usize).filter(|ink| f32::from(much[i].1) >= ink.firm);
     let near = |light: bool| {
         let mut near: Vec<u8> = (0..whose.len()).map(|i| if firm(i).is_some_and(|ink| light || !ink.light) { whose[i] } else { NONE }).collect();
         near.chunks_exact_mut(w).for_each(|row| {
