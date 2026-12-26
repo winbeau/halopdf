@@ -111,7 +111,8 @@ fn drag(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `--wait` for work in the background, or `--rest` with the pointer on the first page.
+/// `--wait` for work in the background, or `--rest` with the pointer on the first page, or `--now` click there as soon as its text
+/// is to be edited, while a scan is still being read, which is the last thing done.
 fn stay(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
     if step == "wait" {
         let until = Instant::now() + Duration::from_secs_f32(what.parse().map_err(|_| "bad --wait")?);
@@ -125,6 +126,15 @@ fn stay(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
     let at = egui::vec2(x.parse().map_err(|_| "bad x")?, y.parse().map_err(|_| "bad y")?);
     let at = page_place(harness, at).ok_or("--rest: no page")?;
     harness.hover_at(at);
+    if step == "now" {
+        let ctx = harness.ctx.clone();
+        harness.state_mut().execute(&ctx, "edit.edit_text");
+        for event in [None, Some(button(at, true)), Some(button(at, false))] {
+            event.into_iter().for_each(|event| harness.event(event));
+            harness.run_steps(3);
+        }
+        harness.run_steps(6);
+    }
     Ok(())
 }
 
@@ -161,6 +171,108 @@ fn fill(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
     for _ in 0..40 {
         harness.run_steps(1);
         std::thread::sleep(Duration::from_millis(25));
+    }
+    Ok(())
+}
+
+/// Passes until the pages are drawn and nothing is being worked out any more. A scan is recognized as soon as its text is to be edited.
+fn settle(harness: &mut App, start: Instant) {
+    let busy = |harness: &App| harness.state().render_pending() || harness.state().ocr_run.is_some();
+    while start.elapsed() < Duration::from_secs(40) {
+        harness.run_steps(2);
+        if !busy(harness) {
+            harness.run_steps(3);
+            if !busy(harness) {
+                break;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+/// Does one of the steps in the open text.
+fn act(harness: &mut App, step: &str, what: &str, start: Instant) -> Result<(), String> {
+    if step == "drag" || step == "pull" {
+        drag(harness, step, what)?;
+    } else if matches!(step, "wait" | "rest" | "now") {
+        stay(harness, step, what)?;
+    } else if step == "type" {
+        harness.event(egui::Event::Text(what.to_owned()));
+    } else if step == "key" {
+        let (name, times) = what.split_once('*').map_or((what, 1), |(name, times)| (name, times.parse().unwrap_or(1)));
+        if name == "done" {
+            harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+            return Ok(());
+        }
+        let key = match name {
+            "left" => egui::Key::ArrowLeft,
+            "right" => egui::Key::ArrowRight,
+            "enter" => egui::Key::Enter,
+            "tab" => egui::Key::Tab,
+            "escape" => egui::Key::Escape,
+            _ => return Err(format!("--key {what}: no such key")),
+        };
+        for _ in 0..times {
+            harness.key_press(key);
+            harness.run_steps(2);
+        }
+    } else if step == "then" {
+        let ctx = harness.ctx.clone();
+        if !harness.state_mut().execute(&ctx, what) {
+            return Err(format!("--then {what}: the command did not run"));
+        }
+    } else if matches!(step, "fill" | "choose" | "check") {
+        fill(harness, step, what)?;
+    } else if step == "list" {
+        let boxes = [Role::ComboBox, Role::EditableComboBox];
+        let field = harness.query_all_by(|n| n.label().as_deref() == Some(what) && boxes.contains(&n.role())).next();
+        let field = field.ok_or_else(|| format!("--list {what}: no such box"))?.rect();
+        let arrow = field.right_center() - egui::vec2(8.0, 0.0);
+        // The installed fonts are looked for in the background.
+        while harness.state().installed_fonts_pending() && start.elapsed() < Duration::from_secs(60) {
+            harness.run_steps(1);
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        harness.run_steps(4);
+        harness.hover_at(arrow);
+        harness.run_steps(2);
+        for pressed in [true, false] {
+            harness.event(button(arrow, pressed));
+            harness.run_steps(2);
+        }
+        // The rows' faces are read in the background.
+        for _ in 0..60 {
+            harness.run_steps(1);
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    } else if step == "point" {
+        let row = harness.query_all_by_role(Role::TreeItem).find(|n| n.accesskit_node().label().is_some_and(|l| l == what));
+        let at = row.ok_or_else(|| format!("--point {what}: no such option"))?.rect().center();
+        harness.hover_at(at);
+        for _ in 0..60 {
+            harness.run_steps(1);
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    } else if step == "select" {
+        let editor = harness.state_mut().views.first_mut().and_then(|view| view.session.line_editor.as_mut()).ok_or("--select: no text is open")?;
+        let at = editor.text.find(what).ok_or_else(|| format!("--select {what}: not in {:?}", editor.text))?;
+        let start = editor.text.get(..at).map_or(0, |before| before.chars().count());
+        editor.selection = Some(halopdf_text::ui::editor::TextSelection::new(start, start + what.chars().count()));
+        editor.focus = true;
+    } else {
+        let named = [Role::Button, Role::RadioButton, Role::MenuItem, Role::MenuItemCheckBox, Role::ColorWell]
+            .into_iter()
+            .find_map(|role| harness.query_all_by_role_and_label(role, what).next());
+        // Of what else has a name, such as a cell of a palette, the one there is.
+        let named = named.or_else(|| harness.query_all_by_label(what).next());
+        // A button that fits no line of its own is clicked with the pointer, which a drag before may have left elsewhere.
+        let at = named.ok_or_else(|| format!("--press {what}: no such button"))?.rect().center();
+        harness.hover_at(at);
+        harness.run_steps(1);
+        for pressed in [true, false] {
+            harness.event(button(at, pressed));
+            harness.run_steps(1);
+        }
     }
     Ok(())
 }
@@ -203,7 +315,7 @@ fn main() -> Result<(), String> {
             Some("tab") => tab = args.next(),
             Some(
                 step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check" | "rest"
-                | "wait"),
+                | "wait" | "now"),
             ) => steps.push((step.to_owned(), args.next().unwrap_or_default())),
             Some("font") => fonts.push(args.next().unwrap_or_default()),
             Some("click") => {
@@ -283,21 +395,7 @@ fn main() -> Result<(), String> {
             eprintln!("shot: --run {command}: the command did not run");
         }
     }
-    // A scan is recognized as soon as its text is to be edited.
-    let busy = |harness: &App| harness.state().render_pending() || harness.state().ocr_run.is_some();
-    let settle = |harness: &mut App| {
-        while start.elapsed() < Duration::from_secs(40) {
-            harness.run_steps(2);
-            if !busy(harness) {
-                harness.run_steps(3);
-                if !busy(harness) {
-                    break;
-                }
-            }
-            std::thread::sleep(Duration::from_millis(30));
-        }
-    };
-    settle(&mut harness);
+    settle(&mut harness, start);
     if let Some(at) = click {
         let app = harness.state();
         let width = app.session.docs().first().and_then(|doc| doc.info.pages.first()).ok_or("--click: no page")?.width;
@@ -309,100 +407,19 @@ fn main() -> Result<(), String> {
             harness.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
             harness.run_steps(2);
         }
-        settle(&mut harness);
+        settle(&mut harness, start);
     }
     if let Some(name) = &tab {
         harness.query_all_by_role_and_label(Role::Tab, name).next().ok_or_else(|| format!("--tab {name}: no such tab"))?.click();
-        settle(&mut harness);
+        settle(&mut harness, start);
     }
     for (step, what) in &steps {
-        if step == "drag" || step == "pull" {
-            drag(&mut harness, step, what)?;
-        } else if step == "wait" || step == "rest" {
-            stay(&mut harness, step, what)?;
-        } else if step == "type" {
-            harness.event(egui::Event::Text(what.clone()));
-        } else if step == "key" {
-            let (name, times) = what.split_once('*').map_or((what.as_str(), 1), |(name, times)| (name, times.parse().unwrap_or(1)));
-            if name == "done" {
-                harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
-                harness.run_steps(6);
-                settle(&mut harness);
-                continue;
-            }
-            let key = match name {
-                "left" => egui::Key::ArrowLeft,
-                "right" => egui::Key::ArrowRight,
-                "enter" => egui::Key::Enter,
-                "tab" => egui::Key::Tab,
-                "escape" => egui::Key::Escape,
-                _ => return Err(format!("--key {what}: no such key")),
-            };
-            for _ in 0..times {
-                harness.key_press(key);
-                harness.run_steps(2);
-            }
-        } else if step == "then" {
-            let ctx = harness.ctx.clone();
-            if !harness.state_mut().execute(&ctx, what) {
-                return Err(format!("--then {what}: the command did not run"));
-            }
-        } else if matches!(step.as_str(), "fill" | "choose" | "check") {
-            fill(&mut harness, step, what)?;
-        } else if step == "list" {
-            let boxes = [Role::ComboBox, Role::EditableComboBox];
-            let field = harness.query_all_by(|n| n.label().as_deref() == Some(what.as_str()) && boxes.contains(&n.role())).next();
-            let field = field.ok_or_else(|| format!("--list {what}: no such box"))?.rect();
-            let arrow = field.right_center() - egui::vec2(8.0, 0.0);
-            // The installed fonts are looked for in the background.
-            while harness.state().installed_fonts_pending() && start.elapsed() < Duration::from_secs(60) {
-                harness.run_steps(1);
-                std::thread::sleep(Duration::from_millis(30));
-            }
-            harness.run_steps(4);
-            harness.hover_at(arrow);
-            harness.run_steps(2);
-            for pressed in [true, false] {
-                harness.event(button(arrow, pressed));
-                harness.run_steps(2);
-            }
-            // The rows' faces are read in the background.
-            for _ in 0..60 {
-                harness.run_steps(1);
-                std::thread::sleep(Duration::from_millis(30));
-            }
-        } else if step == "point" {
-            let row = harness.query_all_by_role(Role::TreeItem).find(|n| n.accesskit_node().label().is_some_and(|l| l == *what));
-            let at = row.ok_or_else(|| format!("--point {what}: no such option"))?.rect().center();
-            harness.hover_at(at);
-            for _ in 0..60 {
-                harness.run_steps(1);
-                std::thread::sleep(Duration::from_millis(30));
-            }
-        } else if step == "select" {
-            let editor =
-                harness.state_mut().views.first_mut().and_then(|view| view.session.line_editor.as_mut()).ok_or("--select: no text is open")?;
-            let at = editor.text.find(what.as_str()).ok_or_else(|| format!("--select {what}: not in {:?}", editor.text))?;
-            let start = editor.text.get(..at).map_or(0, |before| before.chars().count());
-            editor.selection = Some(halopdf_text::ui::editor::TextSelection::new(start, start + what.chars().count()));
-            editor.focus = true;
-        } else {
-            let named = [Role::Button, Role::RadioButton, Role::MenuItem, Role::MenuItemCheckBox, Role::ColorWell]
-                .into_iter()
-                .find_map(|role| harness.query_all_by_role_and_label(role, what).next());
-            // Of what else has a name, such as a cell of a palette, the one there is.
-            let named = named.or_else(|| harness.query_all_by_label(what).next());
-            // A button that fits no line of its own is clicked with the pointer, which a drag before may have left elsewhere.
-            let at = named.ok_or_else(|| format!("--press {what}: no such button"))?.rect().center();
-            harness.hover_at(at);
-            harness.run_steps(1);
-            for pressed in [true, false] {
-                harness.event(button(at, pressed));
-                harness.run_steps(1);
-            }
+        act(&mut harness, step, what, start)?;
+        if step == "now" {
+            break;
         }
         harness.run_steps(6);
-        settle(&mut harness);
+        settle(&mut harness, start);
     }
     if let Some(name) = &open {
         harness.query_by_role_and_label(Role::Button, name).ok_or_else(|| format!("--open {name}: no such button"))?.click();

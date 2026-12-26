@@ -881,8 +881,8 @@ fn a_change_that_would_hide_other_text_of_a_scan_is_refused() {
         }
         assert_eq!(s.get(id).unwrap().text_blocks(0)[block].text, "John", "{case}: it can still be found and copied");
     }
-    // Rows above and below it, as close as rows are set, are in nobody's way.
-    let rows = vec![john(), word("above", [40.0, 58.0], 0.0, [60.0, 20.0]), word("below", [40.0, 22.0], 0.0, [60.0, 20.0])];
+    // Rows above and below it, as close as rows are set, are in nobody's way. Nor is a copy of the word itself.
+    let rows = vec![john(), john(), word("above", [40.0, 68.0], 0.0, [60.0, 20.0]), word("below", [40.0, 12.0], 0.0, [60.0, 20.0])];
     let (mut s, id) = scanned_with(rows);
     let block = s.get(id).unwrap().text_blocks(0).iter().position(|b| b.text.contains("John")).unwrap();
     assert!(s.get(id).unwrap().may_be_typed_over(0, block));

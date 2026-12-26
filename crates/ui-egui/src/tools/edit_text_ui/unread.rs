@@ -61,7 +61,8 @@ fn still_read(ui: &mut egui::Ui, session: &PageSession, doc: &Document, geo: Pag
     let page = selection.page;
     let read = session.being_read.as_ref().is_some_and(|pages| pages.contains(&page));
     let (Some([x, y]), Some(xf)) = (selection.waits_at().filter(|_| read), session.page_xform(page, geo)) else { return };
-    let near = Rect::from_center_size(super::user_to_screen(&xf, &doc.info, page, x, y), Vec2::splat(12.0));
+    // How high the line is isn't known yet: the note stays clear of one of a usual height.
+    let near = Rect::from_center_size(super::user_to_screen(&xf, &doc.info, page, x, y), Vec2::new(12.0, 56.0));
     if near.intersects(geo.viewport) {
         super::editor_notes(
             ui,

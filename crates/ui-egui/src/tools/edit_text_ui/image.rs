@@ -1177,11 +1177,15 @@ mod waiting_click_tests {
         const READ: &str = "This page is still being read. The text you clicked opens as soon as it is.";
         let says = |h: &App| h.query_all_by_label(READ).next().is_some();
         let mut h = unread_scan();
+        let ctx = h.ctx.clone();
+        h.state_mut().set_option(&ctx, "language", "en").unwrap();
         click(&mut h, 0.3, 0.25);
         assert!(!says(&h), "nothing is reading it");
         let mut h = unread_scan();
+        let ctx = h.ctx.clone();
+        h.state_mut().set_option(&ctx, "language", "en").unwrap();
         h.state_mut().begin_reading_for_tests();
-        click(&mut h, 0.3, 0.75);
+        click(&mut h, 0.3, 0.5);
         h.run_steps(2);
         assert!(picture_is_selected(&h), "there is only the picture so far");
         assert_eq!(h.state().views[0].session.being_read, Some(0..=0));
@@ -1200,7 +1204,7 @@ mod waiting_click_tests {
         let ctx = h.ctx.clone();
         let high = f64::from(h.state().session.docs()[0].info.pages[0].height);
         let wide = f64::from(h.state().session.docs()[0].info.pages[0].width);
-        let mut last = word("Later", 0.22 * high);
+        let mut last = word("Later", 0.47 * high);
         (last.origin[0], last.across[0], last.up[1]) = (0.2 * wide, 0.4 * wide, 0.06 * high);
         assert!(h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::AddOcrText { page: 0, words: vec![last] }));
         h.run_steps(4);

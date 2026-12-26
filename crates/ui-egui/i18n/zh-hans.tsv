@@ -749,13 +749,13 @@ comment sort	Color	颜色
 # Editing text.
 	Reading the scan…	正在读取扫描件…
 	This line can't be redrawn to match the scan. The new text will be typed over it.	这一行没法按扫描件的样子重画，新字会盖在上面。
-This text isn't part of a scanned picture.	这些字不在扫描的图片里。
-This text is too long to be changed on the scan.	这段字太长，没法在扫描件上改。
-Text that runs round a curve can't be changed.	沿弧线排的字没法改。
-The letters here can't be made out clearly enough to change them.	这里的字看不清，没法改。
-No font on this computer has a letter of the new text.	这台电脑上没有字体有新输入的字。
-Other text crosses this line of the scan, and in another format it would hide that.	有别的字穿过扫描件上的这一行，换了格式会把它们盖住。
-This page is still being read. The text you clicked opens as soon as it is.	这一页还在识别，认出来以后会自动打开你点的字。
+	This text isn't part of a scanned picture.	这些字不在扫描的图片里。
+	This text is too long to be changed on the scan.	这段字太长，没法在扫描件上改。
+	Text that runs round a curve can't be changed.	沿弧线排的字没法改。
+	The letters here can't be made out clearly enough to change them.	这里的字看不清，没法改。
+	No font on this computer has a letter of the new text.	这台电脑上没有字体有新输入的字。
+	Other text crosses this line of the scan, and in another format it would hide that.	有别的字穿过扫描件上的这一行，换了格式会把它们盖住。
+	This page is still being read. The text you clicked opens as soon as it is.	这一页还在识别，认出来以后会自动打开你点的字。
 	{done}. {left}	{done}。{left}
 	scanned text	扫描件里的文字，没有改
 	Chinese	中文

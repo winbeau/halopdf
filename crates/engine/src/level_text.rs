@@ -74,6 +74,8 @@ pub struct LevelText {
     pub block: TextBlock,
     pub lines: Vec<TextLine>,
     pub turn: TextTurn,
+    /// How it is set there. Not for text over a scan.
+    pub form: Option<halopdf_edit::ParagraphForm>,
 }
 
 /// A document with a page turned for one of its paragraphs.
@@ -306,7 +308,8 @@ impl crate::Document {
         crate::guard(|| {
             let level = Level::of(&editor.cos, page, editor.text_blocks(page).ok()?.get(block)?)?;
             let block = halopdf_edit::text_blocks(&level.cos, page).ok()?.into_iter().nth(level.block)?;
-            Some(LevelText { block, lines: halopdf_edit::text_lines(&level.cos, page).ok()?, turn: level.turn })
+            let form = if block.invisible { None } else { halopdf_edit::paragraph_form(&level.cos, page, level.block).ok() };
+            Some(LevelText { block, lines: halopdf_edit::text_lines(&level.cos, page).ok()?, turn: level.turn, form })
         })
         .ok()
         .flatten()

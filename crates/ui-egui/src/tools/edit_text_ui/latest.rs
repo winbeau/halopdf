@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 type Job<T> = Box<dyn FnOnce() -> T + Send>;
 
-/// How long a pass waits for an answer at most: most are there by then, and show in the pass that asked. A frame has 16
-/// milliseconds for everything.
-const MOMENT: Duration = Duration::from_millis(5);
+/// How long a pass waits for an answer at most, where the last one took no longer: it shows in the pass that asked then. A frame
+/// has 16 milliseconds for everything.
+const MOMENT: Duration = Duration::from_millis(4);
 
 /// Where a test's wish is kept that every answer is waited for.
 fn patient_id() -> egui::Id {
@@ -28,13 +28,15 @@ fn is_patient(ctx: &egui::Context) -> bool {
 
 /// The last thing that was asked for, and the one being done.
 pub(super) struct Latest<T> {
-    running: Option<Receiver<T>>,
+    running: Option<Receiver<(T, Duration)>>,
     next: Option<Job<T>>,
+    /// How long the last one took.
+    took: Option<Duration>,
 }
 
 impl<T> Default for Latest<T> {
     fn default() -> Self {
-        Latest { running: None, next: None }
+        Latest { running: None, next: None, took: None }
     }
 }
 
@@ -51,8 +53,10 @@ impl<T: Send + 'static> Latest<T> {
         let Some(job) = self.next.take() else { return };
         let ((send, answer), wake) = (channel(), ctx.clone());
         let started = std::thread::Builder::new().name("text-draft".into()).spawn(move || {
+            let begun = Instant::now();
+            let done = job();
             // Whoever asked may have gone meanwhile.
-            let _ = send.send(job());
+            let _ = send.send((done, begun.elapsed()));
             wake.request_repaint();
         });
         self.running = started.is_ok().then_some(answer);
@@ -63,9 +67,10 @@ impl<T: Send + 'static> Latest<T> {
         self.hear_within(ctx, Duration::ZERO)
     }
 
-    /// [`Self::hear`] right after something was asked for: waits a moment for it.
+    /// [`Self::hear`] right after something was asked for: waits a moment for it when it is likely to be done by then.
     pub(super) fn hear_soon(&mut self, ctx: &egui::Context) -> Option<T> {
-        self.hear_within(ctx, MOMENT)
+        let quick = self.took.is_some_and(|took| took < MOMENT);
+        self.hear_within(ctx, if quick { MOMENT } else { Duration::ZERO })
     }
 
     fn hear_within(&mut self, ctx: &egui::Context, within: Duration) -> Option<T> {
@@ -73,7 +78,7 @@ impl<T: Send + 'static> Latest<T> {
         let mut last = None;
         while let Some(answer) = &self.running {
             match answer.recv_timeout(until.saturating_duration_since(Instant::now())) {
-                Ok(done) => last = Some(done),
+                Ok((done, took)) => (last, self.took) = (Some(done), Some(took)),
                 Err(RecvTimeoutError::Timeout) => break,
                 // It broke off without an answer.
                 Err(RecvTimeoutError::Disconnected) => {}

@@ -15,7 +15,7 @@ use halopdf_ui::primitives::textures::{CachedTexture, Revision, TextureState, Te
 use super::latest::Latest;
 use super::letters::Letters;
 use super::{LineEditor, PageXform, Typed};
-use crate::canvas::pictures::{AskedPictures, PagePicture};
+use crate::canvas::pictures::{AskedPictures, PagePicture, Pixels};
 
 /// The document generation, the page and the paragraph a scan was read for.
 pub(super) type ScanKey = (u64, usize, usize);
@@ -462,7 +462,7 @@ struct Drafted {
 struct Wish {
     text: String,
     reading: usize,
-    page: Option<(u32, Option<Tile>)>,
+    page: Option<Pixels>,
 }
 
 /// The scan under the open phrase and its draft's picture, and the pictures of applied phrases whose page is still
@@ -1363,9 +1363,9 @@ mod tests {
             let ed = h.state().views[0].session.line_editor.as_ref().unwrap();
             assert!(ed.text == text && !ed.has_changes(), "{case}: {:?}", ed.text);
             assert!(says(&h, UNCLEAR) && scan(&h).texture().is_none(), "{case}");
-            // The words themselves: the note beside them can have another tone, and the caret blinks.
+            // The words that are printed there: the note beside the line can have another tone, and a caret blinks in it.
             let (page, now) = (h.state().views[0].page_screen_rect(0).unwrap(), h.render().unwrap());
-            let letters = egui::Rect::from_min_max(screen(&h, 60.0, 100.0), screen(&h, 560.0, 290.0)).intersect(page);
+            let letters = egui::Rect::from_min_max(screen(&h, 60.0, 100.0), screen(&h, 560.0, 165.0)).intersect(page);
             let other = |x: u32, y: u32| shown.get_pixel(x, y) != now.get_pixel(x, y);
             let changed = (letters.min.y as u32..letters.max.y as u32)
                 .flat_map(|y| (letters.min.x as u32..letters.max.x as u32).map(move |x| (x, y)))

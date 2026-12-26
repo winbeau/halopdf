@@ -5,14 +5,13 @@
 use std::sync::Arc;
 
 use halopdf_engine::{BlockStyle, Document, TextDrafter};
-use halopdf_render::Tile;
 use halopdf_ui::primitives::textures::Revision;
 
 use super::background::MeasuredDraft;
 use super::latest::Latest;
 use super::scan::{Patch, Picture, Place, Placed, ScanKey, ScanRow, Shown};
 use super::{LineEditor, PageXform};
-use crate::canvas::pictures::PagePicture;
+use crate::canvas::pictures::{PagePicture, Pixels};
 
 /// A draft that took longer to set, in seconds, is the last one of its paragraph: what is seen would lag behind the keys.
 const LONGEST: f64 = 0.25;
@@ -44,7 +43,7 @@ pub(super) struct Letters {
     /// How the last draft lies.
     pub(super) measured: Option<MeasuredDraft>,
     /// What is asked for, with the pixels of the page it goes over when it is a change, and how many times something was.
-    wish: Option<(Draft, Option<(u32, Option<Tile>)>)>,
+    wish: Option<(Draft, Option<Pixels>)>,
     turn: u64,
     work: Latest<Lettered>,
     patch: Option<Patch>,

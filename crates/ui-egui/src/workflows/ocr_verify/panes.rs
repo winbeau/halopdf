@@ -237,15 +237,23 @@ impl Crop {
     }
 }
 
+/// The upright box round word `w` on the page `info` as it is seen. A word along a slant reaches as far as its four corners do.
+fn word_bounds(info: &halopdf_render::PageInfo, w: &halopdf_engine::ocr::PlacedWord) -> Rect {
+    let corner = |across: f64, up: f64| {
+        let [x, y] = [0, 1].map(|i| (w.origin[i] + across * w.across[i] + up * w.up[i]) as f32);
+        let [x, y] = info.user_to_view(x, y);
+        egui::pos2(x, y)
+    };
+    Rect::from_points(&[corner(0.0, 0.0), corner(1.0, 0.0), corner(1.0, 1.0), corner(0.0, 1.0)])
+}
+
 /// The crop of `key`'s word in the page picture (user → view through the page's rotation, plus
 /// a margin), or `None` when the word or its page is not there or the crop is empty.
 fn zoom_crop(app: &HaloPdfApp, ctx: &egui::Context, key: (usize, usize)) -> Option<Crop> {
     let w = app.ocr_verify.word(key)?;
     let doc = app.ocr_verify.doc?;
     let info = app.session.get(doc)?.info.pages.get(key.0)?.clone();
-    let a = info.user_to_view(w.origin[0] as f32, w.origin[1] as f32);
-    let b = info.user_to_view((w.origin[0] + w.across[0] + w.up[0]) as f32, (w.origin[1] + w.across[1] + w.up[1]) as f32);
-    let (x0, y0, x1, y1) = (a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1]));
+    let Rect { min: egui::Pos2 { x: x0, y: y0 }, max: egui::Pos2 { x: x1, y: y1 } } = word_bounds(&info, w);
     let (mw, mh) = ((x1 - x0).max(8.0) * 0.5, (y1 - y0).max(8.0) * 0.6);
     let page = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(info.width.max(1.0), info.height.max(1.0)));
     let crop = Rect::from_min_max(egui::pos2(x0 - mw, y0 - mh), egui::pos2(x1 + mw, y1 + mh)).intersect(page);
@@ -261,4 +269,32 @@ fn zoom_crop(app: &HaloPdfApp, ctx: &egui::Context, key: (usize, usize)) -> Opti
         _ => None,
     };
     Some(Crop { texture, uv, size: crop.size() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// All of a word along a slant is in the picture of it: two of its corners alone are nearly level with each other.
+    #[test]
+    fn the_box_round_a_slanted_word_holds_all_of_it() {
+        let mut session = halopdf_engine::Session::new();
+        let page = session.create_from_text("t", "text").unwrap();
+        let id = session.open("t.pdf", None, page, None).unwrap();
+        let info = &session.get(id).unwrap().info.pages[0];
+        for degrees in [0.0_f64, 15.0, -35.0, 90.0] {
+            let (sin, cos) = degrees.to_radians().sin_cos();
+            let word = halopdf_engine::ocr::PlacedWord {
+                text: "word".into(),
+                origin: [200.0, 300.0],
+                across: [100.0 * cos, 100.0 * sin],
+                up: [-20.0 * sin, 20.0 * cos],
+                confidence: None,
+                source: String::new(),
+            };
+            let size = word_bounds(info, &word).size();
+            let (wide, high) = (100.0 * cos.abs() + 20.0 * sin.abs(), 100.0 * sin.abs() + 20.0 * cos.abs());
+            assert!((f64::from(size.x) - wide).abs() < 0.1 && (f64::from(size.y) - high).abs() < 0.1, "{degrees}: {size:?}");
+        }
+    }
 }
