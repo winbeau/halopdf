@@ -1106,7 +1106,14 @@ mod tests {
                 halopdf_engine::scan_text::SetChar { range: at..at + 1, row: 0, rect: [x, y, x + 10.0, y + 12.0] }
             });
             let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
-            let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars: chars.collect(), rows: vec![[0.0, 12.0 + 3.0 * step, 0.0]] };
+            let set = SetText {
+                patch,
+                rect: [0.0; 4],
+                words: Vec::new(),
+                frame: Default::default(),
+                chars: chars.collect(),
+                rows: vec![[0.0, 12.0 + 3.0 * step, 0.0]],
+            };
             let rows = rows_of(&set, "abcd");
             Placed { draft: "abcd".into(), picture: Picture::Scan(Box::new(set)), rows }
         };
@@ -1124,7 +1131,14 @@ mod tests {
             |at: usize, row: usize| halopdf_engine::scan_text::SetChar { range: at..at + 1, row, rect: [at as f64, 0.0, at as f64 + 1.0, 1.0] };
         let set = |draft: &str, chars: Vec<_>, rows: usize| {
             let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
-            let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars, rows: (0..rows).map(|r| [r as f64, r as f64 + 1.0, 0.0]).collect() };
+            let set = SetText {
+                patch,
+                rect: [0.0; 4],
+                words: Vec::new(),
+                frame: Default::default(),
+                chars,
+                rows: (0..rows).map(|r| [r as f64, r as f64 + 1.0, 0.0]).collect(),
+            };
             let rows = rows_of(&set, draft);
             Placed { draft: draft.into(), picture: Picture::Scan(Box::new(set)), rows }
         };

@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 halopdf-fonts = { workspace = true }
+halopdf-geom = { workspace = true }
 rten = { version = "0.26.0", default-features = false, features = ["onnx_format"] }
 rten-imageproc = "0.26.0"
 rten-tensor = "0.26.0"

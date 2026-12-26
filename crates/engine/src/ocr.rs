@@ -1287,6 +1287,7 @@ mod tests {
             let word = |text: &str, confidence: f32, [l, t, r, b]: [f32; 4]| halopdf_ocr::Word {
                 text: text.into(),
                 rect: [l * w, t * h, r * w, b * h],
+                tilt: None,
                 confidence: Some(confidence),
                 source: String::new(),
             };

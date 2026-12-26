@@ -10,6 +10,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use halopdf_edit::text::Anchor;
+use halopdf_geom::Tilted;
 use halopdf_ocr::PlacedWord;
 use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RenderedPage, Tile};
 
@@ -70,7 +71,7 @@ pub struct SetChar {
     pub range: Range<usize>,
     /// Its row.
     pub row: usize,
-    /// Its place in view space (points from the page's top-left, y down): left, top, right, bottom.
+    /// Its place in the coordinates of [`SetText::frame`]: left, top, right, bottom.
     pub rect: [f64; 4],
 }
 
@@ -81,9 +82,12 @@ pub struct SetText {
     /// Where the patch is in view space: left, top, right, bottom.
     pub rect: [f64; 4],
     pub words: Vec<PlacedWord>,
+    /// How the text lies, in view space (points from the page's top-left, y down). Text that runs level has the view's own
+    /// coordinates.
+    pub frame: Tilted,
     /// Every character but line breaks, in order.
     pub chars: Vec<SetChar>,
-    /// Each row's top and bottom in view space, and where its text starts.
+    /// Each row's top and bottom in the coordinates of `frame`, and where its text starts.
     pub rows: Vec<[f64; 3]>,
 }
 
@@ -663,6 +667,7 @@ impl ScanText {
             patch: ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] },
             rect: [0.0; 4],
             words: Vec::new(),
+            frame: Tilted::default(),
             chars: Vec::new(),
             rows: Vec::new(),
         };
