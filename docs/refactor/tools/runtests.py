@@ -43,6 +43,9 @@ def outcomes(text):
     # What another test prints on stderr at the same moment can stand before it on the line.
     for m in re.finditer(r"(?<=\S )test (\S+) \.\.\. (ok|FAILED|ignored)$", text, re.M):
         r.setdefault(m.group(1), m.group(2))
+    # What a program that the test starts prints, as LibreOffice does, can stand before it on lines of their own.
+    for m in re.finditer(r"^test (\S+) \.\.\. (?!(?:ok|FAILED|ignored)\b).*\n(?:(?!test ).*\n)*?(ok|FAILED|ignored)$", text, re.M):
+        r.setdefault(m.group(1), m.group(2))
     failures = re.search(r"\nfailures:\n((?:    \S.*\n)+)\ntest result", text)
     for name in failures.group(1).split("\n") if failures else []:
         if name.strip():

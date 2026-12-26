@@ -135,7 +135,7 @@ fn a_folder_row_says_when_its_file_was_changed() {
 }
 
 #[test]
-fn double_clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
+fn clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
     let dir = TempFolder::new("open");
     let path = dir.file("scan.pdf", FIXTURE, Duration::from_secs(10));
     let folder = dir.path();
@@ -143,15 +143,11 @@ fn double_clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
         app.pin_folder(&folder);
     });
     s.settle();
-    // One click selects, as in every list of the page; two open.
+    // One click opens, as in every list of the page.
     s.h.get_by_label_contains("scan.pdf").click();
-    s.h.run_steps(2);
-    assert!(s.h.state().views.is_empty(), "one click only selects");
-    s.h.run_steps(30);
-    let at = s.h.get_by_label_contains("scan.pdf").rect().center();
-    crate::support::input::double_click(&mut s.h, at);
     // The file is read on a job, as every open is.
     s.settle();
+    assert_eq!(s.h.state().views.len(), 1);
     // The title bar names the open document.
     s.h.get_by_role_and_label(egui::accesskit::Role::Button, "scan.pdf");
     // The settings keep the recent files, newest first, as JSON text.
