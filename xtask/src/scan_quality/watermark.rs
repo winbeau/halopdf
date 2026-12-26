@@ -229,14 +229,30 @@ fn turn_between(a: f64, b: f64) -> f64 {
     ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
 }
 
+/// The middle of each letter of each row that a press there means. Where two rows cross, the letters of the text are meant,
+/// not those of the watermark or the seal.
+fn presses(rows: &[Truth]) -> Vec<Vec<[f64; 2]>> {
+    let body: Vec<&Letter> = rows.iter().filter(|r| r.kind == Kind::Body).flat_map(|r| &r.letters).collect();
+    let clear = |row: &Truth, l: &Letter| row.kind == Kind::Body || !body.iter().any(|b| b.holds(l.middle()));
+    rows.iter().map(|row| row.letters.iter().filter(|l| clear(row, l)).map(Letter::middle).collect()).collect()
+}
+
+/// The first, the middle and the last of the presses on each row, in points, with what the row says: for the example
+/// `press_walk` of the app, which clicks there.
+fn walk(rows: &[Truth], ppi: f64) -> String {
+    let line = |(row, presses): (&Truth, &Vec<[f64; 2]>)| {
+        let mut at = vec![0, presses.len() / 2, presses.len().saturating_sub(1)];
+        at.dedup();
+        let text: String = row.text().iter().collect();
+        at.iter().filter_map(|i| presses.get(*i)).map(|p| format!("{:.2}\t{:.2}\t{text}\n", p[0] * 72.0 / ppi, p[1] * 72.0 / ppi)).collect::<String>()
+    };
+    rows.iter().zip(&presses(rows)).filter(|(row, _)| row.falls.is_some()).map(line).collect()
+}
+
 /// Measure each of `rows` against what was read.
 fn measured(read: &Read, rows: &[Truth]) -> Vec<Tally> {
-    // Where two rows cross, the letters of the text are meant, not those of the watermark or the seal.
-    let body: Vec<&Letter> = rows.iter().filter(|r| r.kind == Kind::Body).flat_map(|r| &r.letters).collect();
-    let one = |row: &Truth| {
+    let one = |(row, presses): (&Truth, Vec<[f64; 2]>)| {
         let text = row.text();
-        let clear = |l: &&Letter| row.kind == Kind::Body || !body.iter().any(|b| b.holds(l.middle()));
-        let presses: Vec<[f64; 2]> = row.letters.iter().filter(clear).map(Letter::middle).collect();
         let all = [1, text.len(), presses.len()];
         let Some(block) = row.block else { return Tally { all, ..Tally::default() } };
         let right = presses.iter().filter(|p| read.pressed(**p) == Some(block)).count();
@@ -244,7 +260,7 @@ fn measured(read: &Read, rows: &[Truth]) -> Vec<Tally> {
         let off = row.falls.map_or(0.0, |falls| turn_between(falls, self::falls(&read.frames[block])));
         Tally { found: [1, read_right, right], all, off }
     };
-    rows.iter().map(one).collect()
+    rows.iter().zip(presses(rows)).map(one).collect()
 }
 
 /// What was measured of the level rows, of the turned ones, and of those that run round.
@@ -479,6 +495,7 @@ impl Bench {
         let tallies = tallies(&rows, &measured);
         if let Some(dir) = &self.out {
             std::fs::write(dir.join(format!("watermark-{name}.txt")), listed(&read, &rows, &measured))?;
+            std::fs::write(dir.join(format!("watermark-{name}.tsv")), walk(&rows, *ppi))?;
         }
         println!("{name}: {} paragraphs, read in {took:.2} s", read.blocks.len());
         let moved = was.px.iter().zip(&shown(&picture, *ppi)?.px).filter(|(a, b)| a != b).count();
