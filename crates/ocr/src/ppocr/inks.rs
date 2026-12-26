@@ -277,10 +277,10 @@ impl PpOcr {
         let sheets = Sheets { inks: &inks, images: (0..count).map(|_| OnceLock::new()).collect() };
         // Letters that stand askew are looked for before anything else.
         let glance = if (1..count).any(|own| inks.leans(own) && crosses(own)) { Some(self.glance(&sheets)?) } else { None };
-        if let Some(glance) = glance.as_ref().filter(|glance| glance.iter().any(|at| askew(directions::falls(at)))) {
-            if self.slanted_across(&sheets, glance)? {
-                return Ok(Some((self.each_sheet(image, found, &sheets, glance)?, true)));
-            }
+        if let Some(glance) = glance.as_ref().filter(|glance| glance.iter().any(|at| askew(directions::falls(at))))
+            && self.slanted_across(&sheets, glance)?
+        {
+            return Ok(Some((self.each_sheet(image, found, &sheets, glance)?, true)));
         }
         self.mended(image, found, &sheets, glance).map(Some)
     }
@@ -311,7 +311,7 @@ impl PpOcr {
         let inks = sheets.inks;
         let mut lines: Vec<ReadLine> = Vec::new();
         let mut told: Vec<Told> = (0..sheets.images.len()).map(|own| Told::new(inks, own as u8)).collect();
-        for own in 0..sheets.images.len() {
+        for (own, told) in told.iter_mut().enumerate() {
             let sheet = sheets.image(own)?;
             let seen = if own == 0 { Vec::new() } else { glance.iter().filter(|at| sheet_of(inks, at, 1) == Some(own)).copied().collect() };
             let boxes = self.closer(sheets, own, seen)?;
@@ -329,13 +329,13 @@ impl PpOcr {
             let (slanted, mut level) = sifted(read, inks, own, &lines);
             // Of level text a word that is there twice is no mark.
             let slanted = compared(slanted, inks, own as u8);
-            slanted.iter().for_each(|line| told[own].take(&line.at));
+            slanted.iter().for_each(|line| told.take(&line.at));
             lines.extend(slanted);
             // What says most first: a part of it may have been found by itself, too.
             level.sort_by(|a, b| said(b).total_cmp(&said(a)));
             for line in level {
-                if told[own].share(&line.at) < 0.5 {
-                    told[own].take(&line.at);
+                if told.share(&line.at) < 0.5 {
+                    told.take(&line.at);
                     lines.push(line);
                 }
             }
@@ -384,7 +384,9 @@ impl PpOcr {
             again.fetch_or(clearer.is_some(), Ordering::Relaxed);
             Ok(clearer.or(Some(line)))
         })?;
-        let mut lines: Vec<ReadLine> = lines.into_iter().flatten().collect();
+        // The letters around a seal are no line that could be changed.
+        let kept = |line: &ReadLine| is_straight(line) || sheet_of(inks, &line.at, 0) == Some(0);
+        let mut lines: Vec<ReadLine> = lines.into_iter().flatten().filter(kept).collect();
         let mut other = again.into_inner();
         // Rows that something crosses may have been no lines for the detector.
         let lost = doubtful.iter().filter(|at| at.width() > 2.5 * at.height() && at.height() > 10.0 && crossed(inks, at, 0, false));
