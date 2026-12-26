@@ -882,13 +882,20 @@ impl Strip {
                 || ",.;:!?)]}'\"，。；：！？）、".contains(b)
                 || "([{".contains(a)
         };
+        // Figures are all as wide, so that a 1 has much of its room beside it: two of them leave as much as a space does
+        // between other characters. Shares of the line's height, which a real space beside a 1 is still above.
+        let ones = |a: char, b: char| match (a, b) {
+            ('1', '1') => 0.5,
+            ('1', '0'..='9') | ('0'..='9', '1') => 0.4,
+            _ => 0.0,
+        };
         // Square characters stand evenly; a space moves the next ones on.
         let em = square_em(&read).unwrap_or(f32::INFINITY);
         let apart = |a: &Read, b: &Read| {
             if is_square(a.char) && is_square(b.char) {
                 b.middle() - a.middle() > 1.1 * em && room(a, b) as f32 > 0.22 * em * self.w as f32
             } else {
-                !close(a.char, b.char) && room(a, b) as f32 >= least
+                !close(a.char, b.char) && room(a, b) as f32 >= least.max(ones(a.char, b.char) * (bottom - top) * self.h as f32)
             }
         };
         let mut out: Vec<Read> = Vec::with_capacity(read.len());
@@ -1229,6 +1236,24 @@ mod tests {
         let strip = Strip { w, h, ink };
         let spaced = strip.spaced(read("abcd", &[0.14, 0.24, 0.44, 0.54]));
         assert_eq!(spaced.iter().map(|r| r.char).collect::<String>(), "ab cd");
+    }
+
+    /// Two characters 20 high, `apart` of their height from one another.
+    fn two_apart(text: &str, apart: f32) -> String {
+        let (w, h) = (100, 40);
+        let gap = (20.0 * apart) as usize;
+        let ink = |i: usize| (20..26).contains(&(i % w)) || (26 + gap..32 + gap).contains(&(i % w));
+        let ink = (0..w * h).map(|i| if ink(i) && (10..30).contains(&(i / w)) { 1.0 } else { 0.0 }).collect();
+        let strip = Strip { w, h, ink };
+        strip.spaced(read(text, &[0.23, 0.29 + gap as f32 / 100.0])).iter().map(|r| r.char).collect()
+    }
+
+    /// "C-11" and "16113.50": the room between two ones is the ones' own, as wide as a space between letters.
+    #[test]
+    fn two_ones_side_by_side_are_one_number() {
+        assert_eq!([two_apart("11", 0.35), two_apart("11", 0.45), two_apart("14", 0.35)], ["11", "11", "14"]);
+        assert_eq!([two_apart("ab", 0.35), two_apart("23", 0.35)], ["a b", "2 3"], "others stand closer");
+        assert_eq!([two_apart("11", 0.7), two_apart("41", 0.55)], ["1 1", "4 1"], "a space is wider");
     }
 
     #[test]
