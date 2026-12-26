@@ -142,8 +142,17 @@ const MAX_GLYPHS: usize = 4096;
 enum Source {
     Installed(Box<FaceInfo>),
     Bundled(&'static [u8]),
-    /// Another face whose letters lean, by so much across for each em up, as a program slants one that has no italic.
-    Leaning(Arc<Face>, f64),
+    /// Another face, made to look otherwise.
+    Dressed(Arc<Face>, Dress),
+}
+
+/// What a program does to the letters of a face, as marks across a page often have it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Dress {
+    /// How far they lean: so much across for each em up.
+    pub leans: f64,
+    /// How wide the lines round them are that are drawn in their place (ems); 0 when they are filled.
+    pub hollow: f64,
 }
 
 type Glyphs = HashMap<char, Option<Arc<GlyphOutline>>>;
@@ -166,18 +175,18 @@ impl Face {
         Arc::new(Face { name, source, glyphs: Mutex::default() })
     }
 
-    /// The face with its letters leaning by `by` across for each em up.
-    pub fn leaning(self: &Arc<Face>, by: f64) -> Arc<Face> {
-        let upright = match &self.source {
-            Source::Leaning(upright, _) => upright,
+    /// The face with its letters made to look as `dress` says.
+    pub fn dressed(self: &Arc<Face>, dress: Dress) -> Arc<Face> {
+        let plain = match &self.source {
+            Source::Dressed(plain, _) => plain,
             _ => self,
         };
-        Face::new(format!("{}, leaning", upright.name), Source::Leaning(upright.clone(), by))
+        Face::new(format!("{}, {dress:?}", plain.name), Source::Dressed(plain.clone(), dress))
     }
 
-    /// How far its letters are made to lean.
-    pub fn leans(&self) -> f64 {
-        if let Source::Leaning(_, by) = self.source { by } else { 0.0 }
+    /// What its letters are made to look like.
+    pub fn dress(&self) -> Dress {
+        if let Source::Dressed(_, dress) = self.source { dress } else { Dress::default() }
     }
 
     /// Read the glyphs of `chars`, opening the font once.
@@ -189,9 +198,9 @@ impl Face {
         }
         let loaded;
         let (bytes, index, variations) = match &self.source {
-            Source::Leaning(upright, by) => {
-                upright.read(missing.iter().copied());
-                glyphs.extend(missing.into_iter().map(|c| (c, upright.glyph(c).map(|glyph| Arc::new(leant(&glyph, *by))))));
+            Source::Dressed(plain, dress) => {
+                plain.read(missing.iter().copied());
+                glyphs.extend(missing.into_iter().map(|c| (c, plain.glyph(c).map(|glyph| Arc::new(dressed(&glyph, *dress))))));
                 return;
             }
             Source::Bundled(bytes) => (*bytes, 0, &[][..]),
@@ -221,10 +230,21 @@ impl Face {
     }
 }
 
-/// `glyph` leaning by `by` across for each em up.
-fn leant(glyph: &GlyphOutline, by: f64) -> GlyphOutline {
+/// `glyph` as `dress` says.
+fn dressed(glyph: &GlyphOutline, dress: Dress) -> GlyphOutline {
     let mut out = glyph.clone();
-    out.contours.iter_mut().flatten().for_each(|p| p[0] += by * p[1]);
+    if dress.hollow > 0.0 {
+        // What is inside the lines is taken out of what they reach to: it runs the other way round.
+        let half = 0.5 * dress.hollow;
+        out = thickened(glyph, [half; 2]);
+        let inside = thickened(glyph, [-half; 2]).contours;
+        out.contours.extend(inside.into_iter().map(|c| c.into_iter().rev().collect()));
+        out.bbox = [glyph.bbox[0] - half, glyph.bbox[1] - half, glyph.bbox[2] + half, glyph.bbox[3] + half];
+    }
+    if dress.leans == 0.0 {
+        return out;
+    }
+    out.contours.iter_mut().flatten().for_each(|p| p[0] += dress.leans * p[1]);
     let across = out.contours.iter().flatten().map(|p| p[0]);
     let (left, right) = across.fold((f64::MAX, f64::MIN), |(l, r), x| (l.min(x), r.max(x)));
     if left <= right {
@@ -478,13 +498,26 @@ mod tests {
     #[test]
     fn a_face_is_made_to_lean() {
         let upright = Face::new("Inter".into(), Source::Bundled(halopdf_fonts::INTER_REGULAR));
-        let leaning = upright.leaning(0.3).leaning(0.2);
-        assert_eq!((upright.leans(), leaning.leans()), (0.0, 0.2), "it leans as far as it was told last");
+        let lean = |leans| Dress { leans, ..Dress::default() };
+        let leaning = upright.dressed(lean(0.3)).dressed(lean(0.2));
+        assert_eq!((upright.dress(), leaning.dress()), (lean(0.0), lean(0.2)), "it leans as far as it was told last");
         let (a, b) = (upright.glyph('H').unwrap(), leaning.glyph('H').unwrap());
         assert_eq!(a.width, b.width);
         for (p, q) in a.contours.iter().flatten().zip(b.contours.iter().flatten()) {
             assert!((q[0] - p[0] - 0.2 * p[1]).abs() < 1e-9 && q[1] == p[1]);
         }
         assert!((b.bbox[2] - a.bbox[2] - 0.2 * a.bbox[3]).abs() < 1e-6, "{:?} for {:?}", b.bbox, a.bbox);
+    }
+
+    /// A letter drawn as lines round it has as much ink as those are long, times how wide they are, and none in its middle.
+    #[test]
+    fn a_face_is_made_hollow() {
+        let square = GlyphOutline { contours: vec![vec![[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]], width: 1.0, bbox: [0.1, 0.1, 0.9, 0.9] };
+        let hollow = dressed(&square, Dress { hollow: 0.05, ..Dress::default() });
+        let drawn = stamp(&hollow, Em { across: 100.0, down: 100.0 }, [0.0, 100.0], [0.0; 2]);
+        let ink: f32 = drawn.ink.v.iter().sum();
+        assert!((ink - 4.0 * 80.0 * 5.0).abs() < 60.0, "{ink}");
+        assert_eq!(drawn.ink.at(50 - drawn.x, 50 - drawn.y), 0.0);
+        assert!(drawn.ink.at(10 - drawn.x, 50 - drawn.y) > 0.9);
     }
 }

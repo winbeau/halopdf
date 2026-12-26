@@ -632,8 +632,9 @@ impl ScanText {
         let placed: Vec<PlacedRow> = rows.iter().map(|row| row.iter().map(place).collect()).collect();
         let along = strip::way(&placed).ok_or(Unread::Curved)?;
         let level = strip::settled(along) == [1.0, 0.0];
-        let marks = repeats::marks(cos, info, page, block, along);
-        let marks = Marks { cos, page, info, all: marks.into_iter().filter(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1)))).collect() };
+        let (rows_around, mut marks) = repeats::rows(cos, info, page, block, along);
+        marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
+        let marks = Marks { cos, page, info, all: marks, rows: rows_around };
         let read = if level { Self::read_level(&marks, &rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
         let held = halopdf_edit::text::scanned_anchor(cos, page, block, slope).ok().flatten().unwrap_or(Anchor::Left);
@@ -674,8 +675,9 @@ impl ScanText {
             })
             .collect::<Vec<BoxedRow>>();
         let repeats = marks.look(scale);
-        let level = Self::of_picture(info.clone(), scale, corner, None, picture, &boxed, repeats.as_ref());
-        level.unwrap_or_else(|askew| Self::of_askew(info, scale, corner, askew, &boxed, repeats.as_ref())).ok_or(Unread::Unclear)
+        let around = (repeats.as_ref(), &marks.rows[..]);
+        let level = Self::of_picture(info.clone(), scale, corner, None, picture, &boxed, around);
+        level.unwrap_or_else(|askew| Self::of_askew(info, scale, corner, askew, &boxed, around)).ok_or(Unread::Unclear)
     }
 
     /// The phrase whose rows run any other way: it is read, and changed, on a strip of the page turned so that they are level.
@@ -700,7 +702,8 @@ impl ScanText {
         let mut turn = own.turn(corner);
         let mut picture = turn.strip(&scan, own.size);
         // The ink says more exactly how the line runs than its text layer does.
-        let falls = fall(&picture, &own.rows, SLOPE_STEP);
+        let rows_on = |own: &Strip| Lies { corner, turn: Some(own.turn(corner)), wide: own.size.0, scale }.rows(&marks.rows);
+        let falls = fall(&picture, &own.rows, SLOPE_STEP, &rows_on(&own));
         let quarter = along[0] == 0.0 || along[1] == 0.0;
         if falls.abs() > MAX_SLOPE || !quarter {
             along = strip::turned(along, falls);
@@ -708,7 +711,7 @@ impl ScanText {
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
                 picture = own.turn(corner).strip(&scan, own.size);
             }
-            let falls = fall(&picture, &own.rows, FINE_STEP);
+            let falls = fall(&picture, &own.rows, FINE_STEP, &rows_on(&own));
             if falls != 0.0 {
                 along = strip::turned(along, falls);
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
@@ -717,9 +720,10 @@ impl ScanText {
             turn = own.turn(corner);
         }
         let repeats = marks.look(scale);
-        let lies = Lies { corner, turn: Some(turn), wide: picture.w };
+        let lies = Lies { corner, turn: Some(turn), wide: picture.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
-        let made = Self::rows_of(&picture, &own.rows, None, repeats.is_some().then_some(&elsewhere));
+        let around = Around { rows: lies.rows(&marks.rows), elsewhere: repeats.is_some().then_some(&elsewhere) };
+        let made = Self::rows_of(&picture, &own.rows, None, &around);
         let Made { rows: set, own: covered, clean, taken, mix } = made.ok_or(Unread::Unclear)?;
         let read = ScanText {
             info: info.clone(),
@@ -752,7 +756,7 @@ impl ScanText {
         corner: [i64; 2],
         (slope, scan): (f64, Picture),
         boxed: &[BoxedRow],
-        repeats: Option<&Repeats>,
+        around: (Option<&Repeats>, &[Tilted]),
     ) -> Option<ScanText> {
         // The longest line says best how the page lies.
         let longest = |rows: &[BoxedRow]| rows.iter().map(slant::around).max_by(|a, b| (a[2] - a[0]).total_cmp(&(b[2] - b[0])));
@@ -762,10 +766,11 @@ impl ScanText {
             (turn, boxed.iter().map(|row| turn.boxes(row)).collect::<Vec<BoxedRow>>(), turn.levelled(&scan))
         };
         // Nearly level, it shows more exactly how far from level it was.
-        let (_, rows, page) = level(slope);
-        let slope = slope + fall(&page, &rows, FINE_STEP);
         let (turn, rows, page) = level(slope);
-        Self::of_picture(info.clone(), scale, corner, Some(Askew { turn, scan: Scan::of(&scan) }), page, &rows, repeats).ok().flatten()
+        let others = Lies { corner, turn: Some(turn), wide: page.w, scale }.rows(around.1);
+        let slope = slope + fall(&page, &rows, FINE_STEP, &others);
+        let (turn, rows, page) = level(slope);
+        Self::of_picture(info.clone(), scale, corner, Some(Askew { turn, scan: Scan::of(&scan) }), page, &rows, around).ok().flatten()
     }
 
     /// The phrase on `page`, or how much its lines fall when it has to be made level first.
@@ -776,12 +781,13 @@ impl ScanText {
         turn: Option<Askew>,
         page: Picture,
         boxed: &[BoxedRow],
-        repeats: Option<&Repeats>,
+        (repeats, others): (Option<&Repeats>, &[Tilted]),
     ) -> Result<Option<ScanText>, (f64, Picture)> {
         let mut slopes = Vec::with_capacity(boxed.len());
-        let lies = Lies { corner, turn: turn.as_ref().map(|askew| askew.turn), wide: page.w };
+        let lies = Lies { corner, turn: turn.as_ref().map(|askew| askew.turn), wide: page.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats, at, light);
-        let read = Self::rows_of(&page, boxed, Some(&mut slopes), repeats.is_some().then_some(&elsewhere));
+        let around = Around { rows: lies.rows(others), elsewhere: repeats.is_some().then_some(&elsewhere) };
+        let read = Self::rows_of(&page, boxed, Some(&mut slopes), &around);
         // The longest line that is askew says how much.
         if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
             return if turn.is_some() { Ok(None) } else { Err((slope, page)) };
@@ -799,7 +805,7 @@ impl ScanText {
         page: &Picture,
         boxed: &[BoxedRow],
         mut slopes: Option<&mut Vec<(f64, f64)>>,
-        elsewhere: Option<layers::Elsewhere>,
+        around: &Around,
     ) -> Option<Made> {
         let mut own = vec![false; page.px.len()];
         let mut clean = page.clone();
@@ -810,10 +816,10 @@ impl ScanText {
         for row in boxed {
             let line = slant::around(row);
             // Each row comes off what the rows before it left.
-            let (layers, mut lifted, mut mix) = lifted(&clean, row, least, elsewhere)?;
+            let (layers, mut lifted, mut mix) = lifted(&clean, row, least, around)?;
             // The boxes of recognized words are level even where the page was scanned askew.
             if let Some(slopes) = &mut slopes {
-                let falls = slope(&lifted.ink, line, SLOPE_STEP);
+                let falls = if short(row) { 0.0 } else { slope(&lifted.ink, line, SLOPE_STEP) };
                 slopes.push((line[2] - line[0], falls));
                 if falls.abs() > MAX_SLOPE {
                     return None;
@@ -1279,11 +1285,25 @@ impl ScanText {
 /// A pixel whose ink takes as much from the paper as before, but for how exactly that is added up, keeps the colour it had.
 const STAYS: f32 = 1e-5;
 
-/// The marks that cross a phrase and are on its page more than once.
+/// Whether a row has too few letters for their feet to say which way it runs: their shapes would.
+fn short(row: &BoxedRow) -> bool {
+    row.iter().map(|(text, ..)| text.chars().count()).sum::<usize>() < 4
+}
+
+/// What is known of the page around a phrase besides its picture.
+struct Around<'a> {
+    /// Where its other rows are on that.
+    rows: Vec<Tilted>,
+    /// What a mark is like where other ink is over it here.
+    elsewhere: Option<layers::Elsewhere<'a>>,
+}
+
+/// The page a phrase is on, its other rows, and the marks that cross the phrase and are there more than once.
 struct Marks<'a> {
     cos: &'a halopdf_cos::Document,
     info: &'a PageInfo,
     page: usize,
+    rows: Vec<Tilted>,
     all: Vec<Vec<Tilted>>,
 }
 
@@ -1308,9 +1328,19 @@ struct Lies {
     corner: [i64; 2],
     turn: Option<Turn>,
     wide: usize,
+    scale: f64,
 }
 
 impl Lies {
+    /// Where `rows`, places on the page as it is seen, are on the picture.
+    fn rows(&self, rows: &[Tilted]) -> Vec<Tilted> {
+        let place = |[x, y]: [f64; 2]| {
+            let p = [x * self.scale - self.corner[0] as f64, y * self.scale - self.corner[1] as f64];
+            self.turn.map_or(p, |turn| turn.level(p))
+        };
+        rows.iter().map(|at| at.mapped(place)).collect()
+    }
+
     /// What `repeats` shows of a mark at the pixels `at` of the picture ([`layers::Elsewhere`]).
     fn seen(&self, repeats: Option<&Repeats>, at: &[usize], light: [f32; 3]) -> Vec<Option<[f32; 3]>> {
         let Some(repeats) = repeats else { return vec![None; at.len()] };
@@ -1334,21 +1364,15 @@ struct Made {
 }
 
 /// The ink of `row` taken off `page`; and when other ink crosses it, the inks there and how they go together.
-/// `elsewhere`: what a mark is like where other ink is over it here.
-fn lifted<'a>(
-    page: &'a Picture,
-    row: &BoxedRow,
-    least: f32,
-    elsewhere: Option<layers::Elsewhere>,
-) -> Option<(Option<Layers<'a>>, Lifted, Option<Mix>)> {
+fn lifted<'a>(page: &'a Picture, row: &BoxedRow, least: f32, around: &Around) -> Option<(Option<Layers<'a>>, Lifted, Option<Mix>)> {
     let line = slant::around(row).map(|v| v as f32);
     let cells = row.iter().flat_map(|(text, at, _)| {
         let n = text.chars().count().max(1);
         let wide = (at[2] - at[0]) / n as f64;
         (0..n).map(move |k| [at[0] + wide * k as f64, at[0] + wide * (k + 1) as f64].map(|v| v as f32))
     });
-    let mut layers = Layers::of(page, line, &cells.collect::<Vec<_>>());
-    if let (Some(layers), Some(elsewhere)) = (&mut layers, elsewhere) {
+    let mut layers = Layers::of(page, line, &cells.collect::<Vec<_>>(), &around.rows);
+    if let (Some(layers), Some(elsewhere)) = (&mut layers, around.elsewhere) {
         layers.look_elsewhere(elsewhere);
     }
     match layers.as_ref().and_then(|layers| layers.split(None)) {
@@ -1388,10 +1412,12 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 }
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
-fn fall(page: &Picture, rows: &[BoxedRow], step: f64) -> f64 {
+fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted]) -> f64 {
+    let around = Around { rows: others.to_vec(), elsewhere: None };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
-    let lifted = long.and_then(|row| Some((slant::around(row), lifted(page, row, FAINT_CONTRAST, None)?)));
+    let long = long.filter(|row| !short(row));
+    let lifted = long.and_then(|row| Some((slant::around(row), lifted(page, row, FAINT_CONTRAST, &around)?)));
     lifted.map_or(0.0, |(long, (_, lifted, _))| slope(&lifted.ink, long, step))
 }
 

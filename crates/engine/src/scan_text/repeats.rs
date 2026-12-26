@@ -12,8 +12,9 @@ const LEAST_CHARS: usize = 3;
 const COPIES: usize = 8;
 /// A cell in which the paper is taken to be of one colour (pixels).
 const CELL: usize = 32;
-/// How far a copy may be from where its text says it is (pixels).
-const ASTRAY: i32 = 4;
+/// How far a copy may be from where its text says it is: pixels, and as a share of how high it is.
+const ASTRAY: f64 = 4.0;
+const ASTRAY_SHARE: f64 = 0.12;
 /// What the grain of paper may look like it takes.
 const GRAIN: f32 = 0.05;
 /// How far two copies may be apart, as a share of their ink.
@@ -30,13 +31,16 @@ pub(super) struct Repeats {
     marks: Vec<Vec<Tilted>>,
 }
 
-/// Rows of a page that say the same as another, by where they are as the page is seen (points); those that are `ours`, or run
-/// another way than `along`.
-pub(super) fn marks(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, block: usize, along: [f64; 2]) -> Vec<Vec<Tilted>> {
+/// The recognized rows of a page beside those of paragraph `block`, by where they are as the page is seen (points): all of them,
+/// and by what they say those that say the same as another, when they are the paragraph's own or run another way than its text
+/// does, `along`.
+pub(super) fn rows(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, block: usize, along: [f64; 2]) -> (Vec<Tilted>, Vec<Vec<Tilted>>) {
     let blocks = halopdf_edit::text_blocks(cos, page).unwrap_or_default();
+    let place = |b: &halopdf_edit::TextBlock| b.frame.mapped(|[x, y]| info.user_to_view_f64(x, y));
+    let all = blocks.iter().enumerate().filter(|(i, b)| *i != block && b.invisible).map(|(_, b)| place(b)).collect();
     let mut found: Vec<(&str, bool, Vec<Tilted>)> = Vec::new();
     for (i, b) in blocks.iter().enumerate().filter(|(_, b)| b.invisible && b.rows.len() == 1 && b.editor_text.chars().count() >= LEAST_CHARS) {
-        let at = b.frame.mapped(|[x, y]| info.user_to_view_f64(x, y));
+        let at = place(b);
         let same = |other: &Tilted| (other.along[0] * at.along[1] - other.along[1] * at.along[0]).abs() < 0.01 && other.along[0] * at.along[0] + other.along[1] * at.along[1] > 0.0;
         match found.iter_mut().find(|(text, _, all)| *text == b.editor_text && all.first().is_some_and(same)) {
             Some((_, ours, all)) => {
@@ -47,7 +51,7 @@ pub(super) fn marks(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, b
         }
     }
     let crosses = |at: &Tilted| (at.along[0] * along[1] - at.along[1] * along[0]).abs() > 0.08;
-    found.into_iter().filter(|(_, ours, all)| all.len() > 1 && (*ours || all.iter().any(crosses))).map(|(.., all)| all).collect()
+    (all, found.into_iter().filter(|(_, ours, all)| all.len() > 1 && (*ours || all.iter().any(crosses))).map(|(.., all)| all).collect())
 }
 
 impl Repeats {
@@ -175,16 +179,18 @@ impl Repeats {
             if count * 3 < here.len() || all <= 0.0 { f32::MAX } else { off / all }
         };
         let mut best = ([0.0; 2], f32::MAX);
-        for x in -ASTRAY..=ASTRAY {
-            for y in -ASTRAY..=ASTRAY {
-                let by = [f64::from(x), f64::from(y)];
-                let off = apart(by);
-                if off < best.1 {
-                    best = (by, off);
-                }
+        let far = ASTRAY.max(ASTRAY_SHARE * own.size[1]);
+        let stride = (far / 6.0).max(1.0);
+        let steps = (far / stride).round() as i32;
+        for (x, y) in (-steps..=steps).flat_map(|x| (-steps..=steps).map(move |y| (x, y))) {
+            let by = [f64::from(x) * stride, f64::from(y) * stride];
+            let off = apart(by);
+            if off < best.1 {
+                best = (by, off);
             }
         }
-        for step in [0.5, 0.25] {
+        let finer = std::iter::successors(Some(0.5 * stride), |step| Some(0.5 * step)).take_while(|step| *step > 0.2);
+        for step in finer.flat_map(|step| [step, step]) {
             for by in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]] {
                 let next = [best.0[0] + step * by[0], best.0[1] + step * by[1]];
                 let off = apart(next);
