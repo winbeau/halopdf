@@ -732,3 +732,24 @@ fn a_part_of_a_mark_has_its_characters_where_a_whole_one_does() {
     assert!(part.iter().zip(0..).all(|((_, [from, to]), k)| (from - f64::from(k)).abs() < 1e-9 && (to - f64::from(k) - 0.9).abs() < 1e-9));
     assert!(super::places_in(&whole, &text("年月")).is_none());
 }
+
+/// Two slanted strokes that reach over each other's columns are each one letter's, with their soft edges.
+#[test]
+fn letters_that_reach_over_each_other_are_cut_apart_whole() {
+    let mut ink = super::Field::new(40, 20);
+    for (from, y) in [(4i64, 0i64), (14, 0)].into_iter().flat_map(|(from, _)| (2..18).map(move |y| (from, y))) {
+        // Falling back to the left on the way down, by as much as they are apart.
+        for (x, v) in [(0, 0.2), (1, 1.0), (2, 1.0), (3, 0.2)] {
+            ink.add(from + 12 - y * 3 / 4 + x, y, v);
+        }
+    }
+    let words = [super::Word { chars: vec!['1', '7'], left: 0.0, right: 40.0, joined: false }];
+    let line = super::Line { ink: &ink, words: &words, top: 2.0, bottom: 18.0 };
+    let by_column = |_: usize, x: i64| Some(usize::from(x >= 16));
+    let whose = super::undivided(&line, &by_column);
+    for (k, from) in [(0, 4i64), (1, 14)] {
+        for (x, y) in (2..18).flat_map(|y| (0..4).map(move |x| (from + 12 - y * 3 / 4 + x, y))) {
+            assert_eq!(whose[(y * 40 + x) as usize].map(|whose| whose.at), Some(k), "{x} {y}");
+        }
+    }
+}

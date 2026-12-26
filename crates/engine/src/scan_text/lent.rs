@@ -5,7 +5,7 @@
 //! lines have were compared and are the same, give or take what the scan does to one letter printed
 //! twice. Each line is compared with the one being edited, never with another lender.
 
-use super::pixels::{Field, length, sub};
+use super::pixels::Field;
 use super::{Letter, On, Row, ScanText, middle, widths};
 
 /// How far apart two pictures of a letter are (of its ink) when nothing on the line says how
@@ -176,7 +176,7 @@ impl ScanText {
         let of_its_kind = |other: usize| {
             let (Some((at, ink)), Some((there, other))) = (own, row_of(other)) else { return true };
             let same_way = if super::kinds::slanted(&at) { super::kinds::alike(&at, &there) } else { !super::kinds::slanted(&there) };
-            same_way && ink.zip(other).is_none_or(|(a, b)| length(sub(a, b)) < 0.3 * length(a).max(length(b)))
+            same_way && ink.zip(other).is_none_or(|(a, b)| !super::layers::another(a, b))
         };
         // Those with the most letters the phrase lacks first; among these, the nearest.
         let mut lenders: Vec<(usize, usize, usize)> = blocks

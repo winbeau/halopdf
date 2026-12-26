@@ -463,7 +463,9 @@ fn inks(
         }
     }
     // A row in the same ink that crosses the line is told from it by its letters, once these are known.
-    let same = !own.contains(&false) && crossing_rows.iter().any(|at| at.overlaps(&level));
+    // One that is known to be in another ink isn't that.
+    let other = |row: &Beside| row.ink.zip(ink).is_some_and(|(a, b)| another(a, b));
+    let same = !own.contains(&false) && around.iter().any(|row| row.at.along[1].abs() > 0.08 && row.at.overlaps(&level) && !other(row));
     (best > 0.35 && (same || own.contains(&false))).then_some(Inks {
         own,
         over,
@@ -476,6 +478,11 @@ fn inks(
 
 /// The rows around a line, and what the line's own ink takes from the paper, as far as that is known.
 type Rows<'a> = (&'a [Beside], Option<[f32; 3]>);
+
+/// Whether two rows, whose inks take `a` and `b` from the paper, are in different ones.
+pub(super) fn another(a: [f32; 3], b: [f32; 3]) -> bool {
+    length(sub(a, b)) > 0.3 * length(a).max(length(b))
+}
 
 /// The inks of the rows around that reach into the line at `line`.
 fn others_inks(around: &[Beside], line: Box4) -> Vec<[f32; 3]> {
@@ -495,7 +502,7 @@ const FAR_DARKER: f32 = 1.8;
 fn whose(centres: &[[f32; 3]], own: Option<[f32; 3]>, others: &[[f32; 3]]) -> Vec<Option<bool>> {
     let apart = |a: [f32; 3], b: [f32; 3]| length(sub(a, b));
     let Some(own) = own else { return vec![None; centres.len()] };
-    let others: Vec<[f32; 3]> = others.iter().copied().filter(|o| apart(own, *o) > 0.3 * length(own).max(length(*o))).collect();
+    let others: Vec<[f32; 3]> = others.iter().copied().filter(|o| another(own, *o)).collect();
     let of = |c: &[f32; 3]| {
         let theirs = others.iter().copied().min_by(|a, b| apart(*a, *c).total_cmp(&apart(*b, *c)))?;
         if length(*c) > FAR_DARKER * length(own) && length(theirs) > length(own) {
@@ -614,7 +621,7 @@ fn edge_at(far: f32, blur: f32) -> f32 {
 }
 
 /// The pixels that are `set`, by what hangs together of them.
-fn pieces(set: &[bool], w: usize) -> Vec<Vec<usize>> {
+pub(super) fn pieces(set: &[bool], w: usize) -> Vec<Vec<usize>> {
     let h = set.len() / w.max(1);
     let mut seen = vec![false; set.len()];
     let mut out = Vec::new();

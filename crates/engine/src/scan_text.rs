@@ -1326,7 +1326,7 @@ impl ScanText {
                     let alone = crossed.then(|| alone_on_white(&found.lifted.ink));
                     let high = line[3] - line[1];
                     let picture = alone.as_ref().unwrap_or(&clean);
-                    let read = |known: Option<&CharBoxes>| by_reading(picture, &found.lifted, &ink, line, other.as_ref(), known);
+                    let read = |known: Option<&CharBoxes>| by_reading(picture, &found.lifted, &ink, line, other.as_ref(), (known, crossed));
                     let as_copied = || {
                         let place =
                             |(c, [from, to]): (char, [f64; 2])| (c, [line[0] + from * high, line[1], line[0] + to * high, line[3]].map(|v| v as f32));
@@ -2449,6 +2449,69 @@ fn by_face(
     (row.spaced().measured(), look)
 }
 
+/// The character `at` of word `word`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Whose {
+    word: usize,
+    at: usize,
+}
+
+impl Whose {
+    /// Which character of `word` it is, when it is one.
+    fn of(self, word: usize) -> Option<usize> {
+        (self.word == word).then_some(self.at)
+    }
+}
+
+/// The share of a piece of ink that has to be in one character's columns for all of it to be that one's.
+const MOSTLY: f32 = 0.65;
+
+/// Which character each pixel of `line` belongs to where its ink hangs together: slanted letters reach over each other's columns, which
+/// `by_column` tells for a word and a column. `None` where a piece is in several alike.
+fn undivided(line: &Line, by_column: &dyn Fn(usize, i64) -> Option<usize>) -> Vec<Option<Whose>> {
+    let (w, ink) = (line.ink.w.max(1), line.ink);
+    let word_at = |x: usize| {
+        let ends = line.words.iter().zip(line.words.iter().skip(1)).take_while(|(a, b)| x as f64 + 0.5 > 0.5 * (a.right + b.left));
+        ends.count()
+    };
+    let columns: Vec<Option<Whose>> = (0..w).map(|x| Some(Whose { word: word_at(x), at: by_column(word_at(x), x as i64)? })).collect();
+    let mut out: Vec<Option<Whose>> = vec![None; ink.v.len()];
+    let mut edge = Vec::new();
+    let strong: Vec<bool> = ink.v.iter().map(|v| *v > 0.25).collect();
+    let mut divided = vec![false; ink.v.len()];
+    for piece in layers::pieces(&strong, w) {
+        let mut shares: Vec<(Whose, f32)> = Vec::new();
+        for (whose, v) in piece.iter().filter_map(|i| Some((columns[i % w]?, ink.v[*i]))) {
+            match shares.iter_mut().find(|(own, _)| *own == whose) {
+                Some((_, sum)) => *sum += v,
+                None => shares.push((whose, v)),
+            }
+        }
+        let all: f32 = shares.iter().map(|(_, v)| v).sum();
+        match shares.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).filter(|(_, v)| *v >= MOSTLY * all) {
+            Some((whose, _)) => piece.into_iter().for_each(|i| {
+                out[i] = Some(whose);
+                edge.push(i);
+            }),
+            None => piece.into_iter().for_each(|i| divided[i] = true),
+        }
+    }
+    // Its soft edge goes with it.
+    for _ in 0..3 {
+        let mut next = Vec::new();
+        for i in edge {
+            for n in [i.checked_sub(1), Some(i + 1), i.checked_sub(w), Some(i + w)].into_iter().flatten() {
+                if n < out.len() && out[n].is_none() && !divided[n] {
+                    out[n] = out[i];
+                    next.push(n);
+                }
+            }
+        }
+        edge = next;
+    }
+    out
+}
+
 /// How many of a row's characters the recognition model has to read alike.
 const MIN_READ: f64 = 0.7;
 
@@ -2461,7 +2524,7 @@ fn by_reading(
     line: &Line,
     at: [f64; 4],
     near: Option<&Fit>,
-    known: Option<&CharBoxes>,
+    (known, crossed): (Option<&CharBoxes>, bool),
 ) -> Option<(Row, CharBoxes)> {
     let boxes = known.cloned().or_else(|| read_chars(page, at))?;
     let text: Vec<char> = line.words.iter().flat_map(|w| w.chars.iter().copied()).collect();
@@ -2501,10 +2564,11 @@ fn by_reading(
         done += n;
         cuts.push(own);
     }
-    let share = |word: usize, x: i64, _: i64| -> Vec<(usize, f32)> {
-        let Some(cuts) = cuts.get(word) else { return Vec::new() };
-        let k = cuts.iter().skip(1).filter(|c| x as f64 + 0.5 > **c).count();
-        vec![(k, 1.0)]
+    let by_column = |word: usize, x: i64| Some(cuts.get(word)?.iter().skip(1).filter(|c| x as f64 + 0.5 > **c).count());
+    let whole = if crossed { undivided(line, &by_column) } else { Vec::new() };
+    let share = |word: usize, x: i64, y: i64| -> Vec<(usize, f32)> {
+        let piece = usize::try_from(y * line.ink.w as i64 + x).ok().and_then(|i| (*whole.get(i)?)?.of(word));
+        piece.or_else(|| by_column(word, x)).map(|k| vec![(k, 1.0)]).unwrap_or_default()
     };
     let face = near.map(|f| f.face.clone());
     // A letter's origin is left of its ink by its face's side bearing, or by a usual one.
