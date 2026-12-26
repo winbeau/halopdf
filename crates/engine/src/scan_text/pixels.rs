@@ -476,9 +476,12 @@ pub(super) fn paper_under(picture: &Picture, paper: &Paper, owner: &[u8], near: 
             sums[(y + 1) * (w + 1) + x + 1] = [0, 1, 2, 3].map(|c: usize| above[c] + row[c]);
         }
     }
-    let mut out = picture.px.clone();
-    for y in near[1]..near[3] {
-        for x in near[0]..near[2] {
+    let under = |i: usize| {
+        let (x, y) = (i % w, i / w);
+        if !(near[0]..near[2]).contains(&x) || !(near[1]..near[3]).contains(&y) {
+            return picture.px[i];
+        }
+        {
             let mut change = [0.0f32; 3];
             for reach in [0.35f32, 0.8, 1.6] {
                 let r = (reach * height).max(3.0) as usize;
@@ -493,10 +496,10 @@ pub(super) fn paper_under(picture: &Picture, paper: &Paper, owner: &[u8], near: 
                 }
             }
             let base = paper.at(x, y);
-            out[y * w + x] = [base[0] + change[0], base[1] + change[1], base[2] + change[2]];
+            [base[0] + change[0], base[1] + change[1], base[2] + change[2]]
         }
-    }
-    out
+    };
+    super::crew::map(picture.px.len(), under)
 }
 
 /// Give the paper put under the line, its pixels `own`, the grain of the paper around it: how far off that is, `around`.

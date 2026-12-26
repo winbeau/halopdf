@@ -86,14 +86,14 @@ impl Turn {
     }
 
     /// The page made level.
-    pub(super) fn levelled(&self, page: &impl Pixels) -> Picture {
+    pub(super) fn levelled(&self, page: &(impl Pixels + Sync)) -> Picture {
         self.strip(page, page.size())
     }
 
     /// The part of the level page from its corner on that is `w` wide and `h` high.
-    pub(super) fn strip(&self, page: &impl Pixels, (w, h): (usize, usize)) -> Picture {
-        let points = (0..h).flat_map(|y| (0..w).map(move |x| [x as f64 + 0.5, y as f64 + 0.5]));
-        Picture { w, h, px: points.map(|p| cubic(page, self.askew(p))).collect() }
+    pub(super) fn strip(&self, page: &(impl Pixels + Sync), (w, h): (usize, usize)) -> Picture {
+        let px = super::crew::map(w * h, |i| cubic(page, self.askew([(i % w) as f64 + 0.5, (i / w) as f64 + 0.5])));
+        Picture { w, h, px }
     }
 
     /// The box around the part `[left, top, right, bottom]` of the level page on a scan of `w` by `h` pixels, and `more` around it.

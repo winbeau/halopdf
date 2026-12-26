@@ -88,6 +88,31 @@ pub(super) fn each<T: Send + 'static, R: Send + 'static>(items: Vec<T>, work: im
     out
 }
 
+/// What `of` gives for each pixel of a picture, or for so many of anything that is as quickly made, made side by side.
+pub(super) fn map<R: Send>(count: usize, of: impl Fn(usize) -> R + Sync) -> Vec<R> {
+    /// Fewer than this are made faster than threads are started.
+    const FEW: usize = 40_000;
+    let threads = threads().min(count.div_ceil(FEW));
+    if threads < 2 {
+        return (0..count).map(of).collect();
+    }
+    let long = count.div_ceil(threads);
+    let part = |k: usize| (k * long..((k + 1) * long).min(count)).map(&of).collect::<Vec<R>>();
+    std::thread::scope(|scope| {
+        let others: Vec<_> = (1..threads).map(|k| scope.spawn(move || part(k))).collect();
+        let mut out = part(0);
+        out.reserve(count - out.len());
+        for other in others {
+            match other.join() {
+                Ok(other) => out.extend(other),
+                // As it would be without threads.
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+        out
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +123,13 @@ mod tests {
         assert_eq!(each((0..200usize).collect(), |k| k * k), wanted);
         assert_eq!(with_threads(1, || each((0..200usize).collect(), |k| k * k)), wanted);
         assert_eq!(each(Vec::<usize>::new(), |k| k), []);
+    }
+
+    #[test]
+    fn pixels_made_side_by_side_are_in_their_places() {
+        for count in [0, 1, 79_999, 80_001, 400_003] {
+            assert!(map(count, |i| i * 3).into_iter().eq((0..count).map(|i| i * 3)), "{count}");
+        }
     }
 
     #[test]
