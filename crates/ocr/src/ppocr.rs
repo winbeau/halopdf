@@ -14,7 +14,7 @@ use rten_tensor::{NdTensor, NdTensorView, Tensor};
 
 use super::{LANGUAGES, Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Tilted, Word};
 use crate::layers::{self, Layers};
-use crate::marks::{self, ReadLine};
+use crate::marks::{self, ReadLine, Told};
 use crate::{directions, stacked};
 
 /// The files, as ATTRIBUTION.toml names them, each with its SHA-256: nothing else is loaded.
@@ -272,7 +272,7 @@ impl PpOcr {
     fn recognize_inks(&self, image: &OcrImage, found: Vec<RotatedRect>, inks: &Layers) -> Result<Vec<Line>, OcrError> {
         let mut lines: Vec<ReadLine> = Vec::new();
         let mut ends = Ends::default();
-        let mut told = Told { inks, taken: vec![false; inks.whose.len()] };
+        let mut told: Vec<Told> = (0..inks.images.len()).map(|own| Told::new(inks, own as u8)).collect();
         for (own, sheet) in inks.images.iter().enumerate() {
             let boxes = self.detect_turned(sheet, inks.light[own])?;
             let mut read = Vec::new();
@@ -288,10 +288,14 @@ impl PpOcr {
                 }
             }
             let read = marks::compared(read, inks, own as u8);
-            read.iter().for_each(|line| told.take(&line.at, own as u8));
+            read.iter().for_each(|line| told[own].take(&line.at));
             lines.extend(read);
         }
-        let rest: Vec<RotatedRect> = found.into_iter().filter(|at| told.share(at) < 0.5).collect();
+        let known = |at: &RotatedRect| {
+            let (taken, all) = told.iter().map(|told| told.count(at)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+            2 * taken >= all
+        };
+        let rest: Vec<RotatedRect> = found.into_iter().filter(|at| !known(at)).collect();
         for (at, laid) in rest.iter().zip(directions::settled(&rest)) {
             lines.extend(self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > 50.0));
         }
@@ -460,45 +464,6 @@ impl Ends {
     /// What the first few agree on is so for all.
     fn agreed(&self) -> Option<End> {
         self.seen.first().copied().filter(|first| self.seen.len() >= 3 && self.seen.iter().all(|end| end == first))
-    }
-}
-
-/// Which ink of a page was read already.
-struct Told<'a> {
-    inks: &'a Layers,
-    taken: Vec<bool>,
-}
-
-impl Told<'_> {
-    /// The pixels in `at`.
-    fn pixels(&self, at: &RotatedRect) -> impl Iterator<Item = usize> + use<> {
-        let (w, h) = (self.inks.width, self.taken.len() / self.inks.width);
-        let corners = at.corners();
-        let reach = |v: fn(&PointF) -> f32, most: usize| {
-            let (a, b) = corners.iter().map(v).fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
-            a.floor().clamp(0.0, most as f32) as usize..b.ceil().clamp(0.0, most as f32) as usize
-        };
-        let (columns, rows, at) = (reach(|p| p.x, w), reach(|p| p.y, h), *at);
-        rows.flat_map(move |y| columns.clone().map(move |x| (x, y)))
-            .filter(move |(x, y)| at.contains(PointF::from_yx(*y as f32 + 0.5, *x as f32 + 0.5)))
-            .map(move |(x, y)| y * w + x)
-    }
-
-    /// The ink `own` in `at` was read.
-    fn take(&mut self, at: &RotatedRect, own: u8) {
-        for i in self.pixels(at) {
-            self.taken[i] |= self.inks.whose[i] == own;
-        }
-    }
-
-    /// How much of the ink in `at` was read.
-    fn share(&self, at: &RotatedRect) -> f32 {
-        let (mut taken, mut all) = (0, 0);
-        for i in self.pixels(at).filter(|i| self.inks.whose[*i] != layers::NONE) {
-            all += 1;
-            taken += usize::from(self.taken[i]);
-        }
-        taken as f32 / all.max(1) as f32
     }
 }
 
