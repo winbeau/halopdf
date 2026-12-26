@@ -6,13 +6,16 @@ use rten_imageproc::{PointF, RotatedRect};
 use crate::layers::{Layers, NONE};
 use crate::{Line, Word, directions};
 
+/// A character, how sure it is (0–1), and from where to where along its line's box it is (pixels).
+pub(crate) type Char = (char, f32, [f32; 2]);
+
 /// A line, the box it was read in and how sure its characters are on average, 0–100.
 #[derive(Clone)]
 pub(crate) struct ReadLine {
     pub(crate) line: Line,
     pub(crate) at: RotatedRect,
     pub(crate) sure: f32,
-    /// Its characters without the spaces, how sure each is, and from where to where along the box it is (pixels).
+    /// Its characters without the spaces.
     pub(crate) chars: Vec<Char>,
     /// It is one copy of a mark that is on the page several times.
     pub(crate) copy: bool,
@@ -103,11 +106,18 @@ impl<'a> Told<'a> {
 
 /// Hold the lines read on sheet `own` against one another, and give the lines there are.
 pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<ReadLine> {
+    /// The most lines that are compared, and the most different marks looked for: a page of more isn't one with a watermark.
+    const LINES: usize = 400;
+    const MARKS: usize = 20;
+    if lines.len() > LINES {
+        return lines;
+    }
     let sheet = Sheet { inks, own };
     let mut told = Told::new(inks, own);
     let mut rest = lines;
     let mut out = Vec::new();
-    while let Some(clearest) = clearest(&rest, &sheet) {
+    for _ in 0..MARKS {
+        let Some(clearest) = clearest(&rest, &sheet) else { break };
         let mark = Mark::of(rest[clearest].clone(), &sheet);
         let alike: Vec<usize> = (0..rest.len()).filter(|i| *i == clearest || mark.is_like(&rest[*i])).collect();
         let mut copies: Vec<Found> = alike.iter().filter_map(|i| mark.found(mark.away(&rest[*i])?, 0.35, &sheet)).collect();
@@ -177,8 +187,6 @@ fn clearest(lines: &[ReadLine], sheet: &Sheet) -> Option<usize> {
         .max_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2)))
         .map(|(i, ..)| i)
 }
-
-type Char = (char, f32, [f32; 2]);
 
 /// The characters `a` and `b` have in common, in order: which each is of the two.
 fn in_both(a: &[Char], b: &[Char]) -> Vec<(usize, usize)> {
@@ -276,7 +284,7 @@ impl Mark {
                 }
             }
             best = round;
-            (reach, step, every) = (step, if step > 2.0 { 2.0 } else { 0.5 * step }, 1);
+            (reach, step, every) = (step, if step > 2.0 { (0.25 * step).max(2.0) } else { 0.5 * step }, 1);
         }
         let shift = best.1;
         let moved = |p: &[f32; 2]| [p[0] + self.line.at.center().x + shift[0], p[1] + self.line.at.center().y + shift[1]];

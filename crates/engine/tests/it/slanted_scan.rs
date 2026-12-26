@@ -54,7 +54,6 @@ fn shown(session: &Session, id: DocId) -> Vec<(TextBlock, Tilted)> {
 
 /// That one of `blocks` is `row`, along it.
 fn is_there(blocks: &[(TextBlock, Tilted)], (text, at, falls, size): &Row, how: &str) {
-    let said: Vec<&str> = blocks.iter().map(|(block, _)| block.editor_text.as_str()).collect();
     let (sin, cos) = falls.to_radians().sin_cos();
     let line = Tilted { origin: *at, along: [cos, sin], down: [-sin, cos], size: [0.0; 2] };
     let on_it = |frame: &Tilted| {
@@ -62,7 +61,8 @@ fn is_there(blocks: &[(TextBlock, Tilted)], (text, at, falls, size): &Row, how: 
         line.degrees_to(frame).abs() < 1.0 && (middle[1] + 0.36 * size).abs() < 0.25 * size && middle[0] > 0.0
     };
     let found = blocks.iter().filter(|(block, frame)| block.editor_text == *text && on_it(frame)).count();
-    assert_eq!(found, 1, "{how}: {text:?} falling by {falls}, of {said:?}");
+    let lie: Vec<_> = blocks.iter().map(|(block, frame)| (&block.editor_text, line.degrees_to(frame), line.own(frame.centre()))).collect();
+    assert_eq!(found, 1, "{how}: {text:?} falling by {falls}, of {lie:.1?}");
 }
 
 fn reopened(session: &mut Session, id: DocId) -> (Session, DocId) {
