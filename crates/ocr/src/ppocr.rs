@@ -146,8 +146,9 @@ impl PpOcr {
     }
 
     /// The lines of text on `image`, unordered: their boxes, as they lie. With a `view`, only those in it, which it has turned so
-    /// that lines that fall as it does are level; beyond the page it is white. At `scale` at most of its size.
-    fn detect(&self, image: &OcrImage, part: Option<&RotatedRect>, scale: f64) -> Result<Vec<RotatedRect>, OcrError> {
+    /// that lines that fall as it does are level; beyond the page it is white. At `scale` at most of its size. Then the places that
+    /// have something of text, but not as a line has it.
+    fn detect(&self, image: &OcrImage, part: Option<&RotatedRect>, scale: f64) -> Result<[Vec<RotatedRect>; 2], OcrError> {
         let (w, h) = (image.width() as usize, image.height() as usize);
         let whole = RotatedRect::new(PointF::from_yx(h as f32 / 2.0, w as f32 / 2.0), Vec2::from_yx(-1.0, 0.0), w as f32, h as f32);
         let view = part.copied().unwrap_or(whole);
@@ -160,22 +161,23 @@ impl PpOcr {
         let map = map.into_shape([mh, mw]);
         let (sx, sy) = (view.width() / mw as f32, view.height() / mh as f32);
         let core = map.map(|p| *p > TEXT);
-        let mut found = Vec::new();
+        let (mut found, mut doubtful) = (Vec::new(), Vec::new());
         for outline in find_contours(core.view(), RetrievalMode::External).iter() {
             let points: Vec<PointF> = outline.iter().map(|p| p.to_f32()).collect();
             let Some(rect) = least_rect(&points) else { continue };
-            if rect.width().min(rect.height()) < 2.0 || mean_inside(map.view(), &rect) < LINE {
+            if rect.width().min(rect.height()) < 2.0 {
                 continue;
             }
+            let line = mean_inside(map.view(), &rect) >= LINE;
             let (a, b) = (rect.width() + 1.0, rect.height() + 1.0);
             let grow = 2.0 * GROW * a * b / (2.0 * (a + b));
             let at = on_page(&rect, a + grow, b + grow, sx, sy);
-            found.push(if part.is_some() { turned_back(&at, &view) } else { at });
+            if line { &mut found } else { &mut doubtful }.push(if part.is_some() { turned_back(&at, &view) } else { at });
             if found.len() == MAX_LINES {
                 break;
             }
         }
-        Ok(found)
+        Ok([found, doubtful])
     }
 
     /// The characters of the line in `at`, and its picture.
@@ -269,7 +271,10 @@ impl PpOcr {
         match self.recognize_inks(image, &found)? {
             Some(lines) => Ok(lines),
             // The page as it is.
-            None => Ok(arranged(self.as_the_page_lies(image, self.lines(image, found.lines()?)?.into_iter().flatten().collect())?)),
+            None => {
+                let lines = self.lines(image, &found.get()?.0)?;
+                Ok(arranged(self.as_the_page_lies(image, lines.into_iter().flatten().collect())?))
+            }
         }
     }
 
@@ -452,20 +457,21 @@ impl ReadLine {
     }
 }
 
-/// The lines found on a page as it is, looked for when they are first asked for.
+/// The lines found on a page as it is, and the places that may have been lines, looked for when they are first asked for.
 struct Found<'a> {
     ocr: &'a PpOcr,
     image: &'a OcrImage,
-    lines: OnceCell<Vec<RotatedRect>>,
+    lines: OnceCell<(Vec<RotatedRect>, Vec<RotatedRect>)>,
 }
 
 impl Found<'_> {
-    fn lines(&self) -> Result<&[RotatedRect], OcrError> {
+    fn get(&self) -> Result<&(Vec<RotatedRect>, Vec<RotatedRect>), OcrError> {
         if let Some(lines) = self.lines.get() {
             return Ok(lines);
         }
-        let lines = whole_rows(self.ocr.detect(self.image, None, 1.0)?.iter().map(upright).collect());
-        Ok(self.lines.get_or_init(|| lines))
+        let [found, doubtful] = self.ocr.detect(self.image, None, 1.0)?;
+        let lines = whole_rows(found.iter().map(upright).collect());
+        Ok(self.lines.get_or_init(|| (lines, doubtful.iter().map(upright).collect())))
     }
 }
 
