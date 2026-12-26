@@ -14,7 +14,7 @@ use rten_tensor::{NdTensor, NdTensorView, Tensor};
 
 use super::{LANGUAGES, Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Tilted, Word};
 use crate::marks::ReadLine;
-use crate::{directions, layers, stacked};
+use crate::{directions, stacked};
 
 mod inks;
 
@@ -249,24 +249,11 @@ impl PpOcr {
     pub fn recognize(&self, image: &OcrImage) -> Result<Vec<Line>, OcrError> {
         let t = std::time::Instant::now(); // DEV
         let found = whole_rows(self.detect(image, 0.0, 1.0)?.iter().map(upright).collect());
-        let a = t.elapsed().as_secs_f64(); // DEV
-        let inks = layers::layers(image);
-        eprintln!("detect {a:.3} layers {:.3} {:?}", t.elapsed().as_secs_f64() - a, inks.as_ref().map(|i| i.light.clone())); // DEV
-        if let Some(inks) = inks {
-            // DEV
-            if let Some(dir) = std::env::var_os("HALO_LAYERS") {
-                for (i, layer) in inks.images.iter().enumerate() {
-                    let mut raw = Vec::new();
-                    raw.extend(image.width().to_le_bytes());
-                    raw.extend(image.height().to_le_bytes());
-                    raw.extend(layer.rgba().chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
-                    std::fs::write(Path::new(&dir).join(format!("layer{i}.rgb")), raw).ok();
-                }
-            }
-            // DEV
-            return self.recognize_inks(image, found, &inks);
+        eprintln!("DEV detect {:.3}", t.elapsed().as_secs_f64()); // DEV
+        match self.recognize_inks(image, &found)? {
+            Some(lines) => Ok(lines),
+            None => self.as_it_is(image, &found),
         }
-        self.as_it_is(image, &found)
     }
 
     /// The text of the lines `found` on the page as it is.
