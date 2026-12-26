@@ -217,7 +217,7 @@ pub struct ScanText {
     clean: Picture,
     /// Which pixels the phrase's ink covered.
     own: Vec<bool>,
-    /// What the phrase's ink took from the paper.
+    /// What the phrase's letters take from the paper, put together as they were.
     taken: Vec<[f32; 3]>,
     /// How other ink and the phrase's go together where they cross, when some does.
     mix: Option<Mix>,
@@ -784,7 +784,7 @@ impl ScanText {
         let mut clean = page.clone();
         let mut rows = Vec::with_capacity(boxed.len());
         let mut like: Option<Fit> = None;
-        let (mut taken, mut mixed) = (vec![[0.0f32; 3]; page.px.len()], None);
+        let mut mixed = None;
         let least = if slopes.is_some() { MIN_CONTRAST } else { FAINT_CONTRAST };
         for row in boxed {
             let line = slant::around(row);
@@ -799,7 +799,7 @@ impl ScanText {
                 }
             }
             let (mut words, mut top, mut bottom) = measure(&lifted.ink, row)?;
-            let mut fitted = fit::fit(&Line { ink: &lifted.ink, words: &words, top, bottom }, like.as_ref());
+            let mut fitted = fit::fit(&Line { ink: &lifted.ink, words: &words, top, bottom }, like.as_ref(), mix.is_some() || slopes.is_none());
             // Drawn in its typeface, the line says how much of each pixel is its ink, and so what the other ink is there. Better
             // told from that, its ink shows the typeface better in turn.
             for _ in 0..2 {
@@ -809,7 +809,7 @@ impl ScanText {
                 let drawn = layers::Drawn { taken: set.drawn(lifted.ink.w, lifted.ink.h), solid: set.colour, mix: known };
                 let Some((better, how)) = layers.split(Some(drawn)) else { break };
                 let Some(seen) = measure(&better.ink, row) else { break };
-                let again = fit::fit(&Line { ink: &better.ink, words: &seen.0, top: seen.1, bottom: seen.2 }, Some(fit));
+                let again = fit::fit(&Line { ink: &better.ink, words: &seen.0, top: seen.1, bottom: seen.2 }, Some(fit), true);
                 if again.as_ref().is_none_or(|again| again.score < fit.score) {
                     break;
                 }
@@ -829,11 +829,19 @@ impl ScanText {
                 other if mix.is_some() => by_reading(&alone_on_white(&lifted.ink), &lifted, &ink, line, other.as_ref())?,
                 other => by_reading(&clean, &lifted, &ink, line, other.as_ref())?,
             };
-            taken.iter_mut().zip(&lifted.taken).for_each(|(all, own)| (0..3).for_each(|c| all[c] += own[c]));
             mixed = mixed.or(mix);
             own.iter_mut().zip(&lifted.own).for_each(|(a, b)| *a |= b);
             clean.px = lifted.clean;
             rows.push(set);
+        }
+        // Set again as it was, a letter gives the same sums.
+        let mut taken = vec![[0.0f32; 3]; page.px.len()];
+        for letter in rows.iter().flat_map(|row| &row.chars).filter_map(|old| old.letter.as_ref()) {
+            copy(letter, 0, 0, [1.0; 3], &mut |x, y, amount| {
+                if let Some(slot) = usize::try_from(y * page.w as i64 + x).ok().and_then(|at| taken.get_mut(at)) {
+                    *slot = [slot[0] + amount[0], slot[1] + amount[1], slot[2] + amount[2]];
+                }
+            });
         }
         Some(Made { rows, own, clean, taken, mix: mixed })
     }
@@ -1247,8 +1255,8 @@ impl ScanText {
     }
 }
 
-/// A pixel whose ink takes as much from the paper as before, but for this, keeps the colour it had.
-const STAYS: f32 = 0.004;
+/// A pixel whose ink takes as much from the paper as before, but for how exactly that is added up, keeps the colour it had.
+const STAYS: f32 = 1e-5;
 
 /// A phrase's rows made out: which pixels their ink covers, the page without it, what it took from the paper, and how it goes
 /// with other ink that crosses it.
