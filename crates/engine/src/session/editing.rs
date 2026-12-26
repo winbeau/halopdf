@@ -52,8 +52,13 @@ fn prepare_ocr_text_edit(
 /// Whether a change of format changes the page, and what it leaves out. `true` for any other edit.
 fn format_changes(editor: &crate::history::Editor, edit: &Edit) -> Result<(bool, Vec<halopdf_edit::FormatNote>), EditError> {
     Ok(match edit {
-        Edit::PaintText { place, paint } => halopdf_edit::paints(&editor.cos, place.as_edit(), paint)?,
-        Edit::ClearTextFormat { place } => (halopdf_edit::clears(&editor.cos, place.as_edit())?, Vec::new()),
+        Edit::PaintText { place, paint } => {
+            editor.look(place.page, place.block, |doc, block| halopdf_edit::paints(doc, halopdf_edit::Place { block, ..place.as_edit() }, paint))?
+        }
+        Edit::ClearTextFormat { place } => {
+            let clears = |doc: &halopdf_cos::Document, block| halopdf_edit::clears(doc, halopdf_edit::Place { block, ..place.as_edit() });
+            (editor.look(place.page, place.block, clears)?, Vec::new())
+        }
         _ => (true, Vec::new()),
     })
 }

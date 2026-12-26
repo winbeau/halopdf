@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use halopdf_cos::Object;
 use halopdf_edit::text::{DraftRow, TextEditLayout};
+use halopdf_geom::Tilted;
 use halopdf_render::{PageRenderer, RenderConfig, RenderPool, RenderRequest, RenderedPage, Tile};
 
-use crate::{Document, guard};
+use crate::{Document, TextTurn, guard};
 
 pub struct TextEditPreview {
     page: usize,
@@ -27,9 +28,13 @@ impl TextEditPreview {
 
 /// A paragraph as a draft of it will be on the page ([`Document::text_draft`]).
 pub struct DraftPreview {
+    /// How it lies: for text that doesn't run level on the page turned for it, as [`crate::LevelText`] is.
     pub layout: TextEditLayout,
-    /// Its rows from top to bottom, as the page is seen: points from its left and top, so a row's `top` is less than its
-    /// `bottom`. None on a turned page, for turned text and where the letters can't be told apart.
+    /// How its rows lie on the page as it is seen: points from its left and top. Text that runs level there has the page's own
+    /// coordinates.
+    pub frame: Tilted,
+    /// Its rows from top to bottom in the coordinates of `frame`, so a row's `top` is less than its `bottom`. None where the
+    /// letters can't be told apart.
     pub rows: Vec<DraftRow>,
     /// A page as large, with only the paragraph on it.
     bytes: Arc<Vec<u8>>,
@@ -52,7 +57,10 @@ impl DraftPreview {
         });
         // Letters reach over the box of their row a little.
         let over = 0.5 * high.min(wide).clamp(4.0, 40.0);
-        let area = [ends[0] - over, ends[1] - over, ends[2] + over, ends[3] + over];
+        let mut area = [ends[0] - over, ends[1] - over, ends[2] + over, ends[3] + over];
+        if self.frame != Tilted::default() {
+            area = self.frame.part(area.map(f64::from)).bounds().map(|v| v as f32);
+        }
         let [mut x0, mut y0, mut x1, mut y1] =
             [area[0].max(0.0), area[1].max(0.0), area[2].min(self.size[0]), area[3].min(self.size[1])].map(|v| v * scale);
         if let Some(Tile { x, y, w, h }) = within {
@@ -152,7 +160,8 @@ impl Document {
         })?
     }
 
-    /// Measure a draft without changing bytes, dirty state, or undo history.
+    /// Measure a draft without changing bytes, dirty state, or undo history. The boxes of text that doesn't run level are those
+    /// it has on the page turned for it, as [`crate::LevelText`] has.
     pub fn text_edit_layout(
         &self,
         page: usize,
@@ -162,6 +171,11 @@ impl Document {
     ) -> Result<halopdf_edit::text::TextEditLayout, String> {
         guard(|| {
             let editor = self.editor.as_ref().ok_or("the document can't be read")?;
+            if let Some(level) = editor.level(page, block)
+                && let Ok(layout) = halopdf_edit::text::text_edit_layout(&level.cos, page, level.block, text, &level.style(style))
+            {
+                return Ok(level.told(layout));
+            }
             halopdf_edit::text::text_edit_layout(&editor.cos, page, block, text, style).map_err(|e| e.to_string())
         })?
     }
@@ -172,7 +186,17 @@ impl Document {
         guard(|| {
             let editor = self.editor.as_ref().ok_or("the document can't be read")?;
             let info = self.info.pages.get(page).ok_or("there is no such page")?;
-            let draft = halopdf_edit::text::text_draft(&editor.cos, page, block, text, style).map_err(|e| e.to_string())?;
+            let turned = editor.level(page, block).and_then(|level| {
+                let mut draft = halopdf_edit::text::text_draft(&level.cos, page, level.block, text, &level.style(style)).ok()?;
+                // It is drawn on a page that isn't turned.
+                draft.content.drain(..=draft.content.windows(2).position(|op| op == b"cm")? + 1);
+                draft.layout = level.told(draft.layout);
+                Some((draft, level.turn))
+            });
+            let (draft, turn) = match turned {
+                Some(turned) => turned,
+                None => (halopdf_edit::text::text_draft(&editor.cos, page, block, text, style).map_err(|e| e.to_string())?, TextTurn::default()),
+            };
             let source = halopdf_model::page_at(&editor.cos, page).ok_or("there is no such page")?;
             // A page of the same boxes, so that the paragraph is at the same pixels.
             let mut alone = halopdf_create::blank(100.0, 100.0, 1).map_err(|e| e.to_string())?;
@@ -191,20 +215,26 @@ impl Document {
                 })
                 .map_err(|e| e.to_string())?;
             let bytes = Arc::new(halopdf_cos::write_full(&alone, &halopdf_cos::SaveOptions::default()).map_err(|e| e.to_string())?);
+            let level = turn.is_none() && info.rotation % 360 == 0;
+            let ([start, _, _, head], own) = (draft.layout.source_rect, turn.placed(draft.layout.source_rect));
+            let on_page = own.mapped(|[x, y]| info.user_to_view_f64(x, y));
+            let unit = on_page.size[0] / own.size[0].max(1e-9);
+            let point = |x: f64, y: f64| if level { info.user_to_view_f64(x, y) } else { [(x - start) * unit, (head - y) * unit] };
             let seen = |row: DraftRow| {
-                let [left, top] = info.user_to_view_f64(row.left, row.top);
-                let [_, bottom] = info.user_to_view_f64(row.left, row.bottom);
-                let cells = row.cells.iter().map(|cell| cell.map(|x| info.user_to_view_f64(x, row.bottom)[0])).collect();
+                let [left, top] = point(row.left, row.top);
+                let [_, bottom] = point(row.left, row.bottom);
+                let cells = row.cells.iter().map(|cell| cell.map(|x| point(x, row.bottom)[0])).collect();
                 DraftRow { cells, left, bottom, top, ..row }
             };
-            let rows = if info.rotation % 360 == 0 { draft.rows.into_iter().map(seen).collect() } else { Vec::new() };
+            let frame = if level { Tilted::default() } else { on_page };
+            let rows = draft.rows.into_iter().map(seen).collect();
             let config = RenderConfig {
                 reading_colors: self.config.reading_colors,
                 system_fonts: self.config.system_fonts,
                 transparent: true,
                 ..RenderConfig::default()
             };
-            Ok(DraftPreview { layout: draft.layout, rows, bytes, config, size: [info.width, info.height] })
+            Ok(DraftPreview { layout: draft.layout, frame, rows, bytes, config, size: [info.width, info.height] })
         })?
     }
 
