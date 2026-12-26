@@ -249,6 +249,8 @@ pub enum Unread {
     Curved,
     /// Its letters can't be told from what is around them, or aren't those that were recognized.
     Unclear,
+    /// The new text has a letter that neither the scan nor any typeface at hand has ([`ScanText::compose`] gave nothing).
+    NoLetter,
 }
 
 impl Unread {
@@ -259,6 +261,7 @@ impl Unread {
             Unread::TooLong => "This text is too long to be changed on the scan.",
             Unread::Curved => "Text that runs round a curve can't be changed.",
             Unread::Unclear => "The letters here can't be made out clearly enough to change them.",
+            Unread::NoLetter => "No font on this computer has a letter of the new text.",
         }
     }
 }
@@ -268,7 +271,15 @@ pub type FirstRead<'a> = &'a mut dyn FnMut(Arc<ScanText>);
 
 /// The phrases read lately, by the document's state, page and paragraph. Reading one takes a
 /// moment; the editor reads it when it opens, and applying the edit uses the same reading.
-pub(crate) type Cache = Arc<std::sync::Mutex<Vec<([usize; 2], u64, Result<Arc<ScanText>, Unread>)>>>;
+pub(crate) type Cache = Arc<std::sync::Mutex<Vec<Kept>>>;
+
+/// A phrase's paragraph, the state of the document it was read in, and what that gave.
+type Kept = ([usize; 2], u64, Result<Arc<ScanText>, Unread>);
+
+/// Why the reading of paragraph `block` of `page` that is among `kept` gave nothing.
+pub(crate) fn refusal(kept: &[Kept], generation: u64, page: usize, block: usize) -> Option<Unread> {
+    kept.iter().find(|(at, state, _)| *at == [page, block] && *state == generation).and_then(|(.., read)| read.as_ref().err().copied())
+}
 
 /// How many phrases a document keeps.
 const KEPT: usize = 4;
@@ -322,8 +333,7 @@ impl crate::Document {
 
     /// Why the last reading of paragraph `block` of `page` ([`Self::scan_text_job`]) gave nothing, once it has.
     pub fn scan_text_refusal(&self, page: usize, block: usize) -> Option<Unread> {
-        let kept = self.scan_texts.lock().unwrap_or_else(|e| e.into_inner());
-        kept.iter().find(|(at, state, _)| *at == [page, block] && *state == self.generation).and_then(|(.., read)| read.as_ref().err().copied())
+        refusal(&self.scan_texts.lock().unwrap_or_else(|e| e.into_inner()), self.generation, page, block)
     }
 
     /// The patch of the draft `set` over `page` as the page shows it at `scale` (device pixels per point) once the draft
@@ -488,7 +498,7 @@ fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f
 
 /// The steepest line that is set as it is, down to across: it still looks level where one letter is put beside
 /// another. A steeper one is made level first.
-const MAX_SLOPE: f64 = 0.015;
+pub(crate) const MAX_SLOPE: f64 = 0.015;
 
 /// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
 /// along any other. 0 for a line too short to tell.
@@ -1151,23 +1161,31 @@ impl ScanText {
     }
 
     /// The page with the ink `taken` off the paper where it is `changed`, as it was scanned.
-    fn changed(&self, taken: &[[f32; 3]], changed: Vec<bool>) -> Changed {
+    fn changed(&self, taken: &[[f32; 3]], mut changed: Vec<bool>) -> Changed {
         let mut px = self.page.px.clone();
+        let mut other = vec![false; if self.frame.is_some() { px.len() } else { 0 }];
         for (i, page) in px.iter_mut().enumerate().filter(|(i, _)| changed[*i]) {
             let (clean, taken) = (self.clean.px[i], taken[i]);
             // Ink that stays where it was looks as it did, on the grain of the paper it was on.
             if (0..3).all(|c| (self.taken[i][c] - taken[c]).abs() < STAYS) {
                 continue;
             }
+            if let Some(other) = other.get_mut(i) {
+                *other = true;
+            }
             let laid = self.mix.as_ref().map_or_else(|| [0, 1, 2].map(|c| clean[c] - taken[c]), |mix| mix.laid(i, clean, taken));
             *page = laid.map(|v| v.clamp(0.0, 1.0));
+        }
+        // Of a slanted line only the letters that change are turned back.
+        if other.contains(&true) {
+            changed = other;
         }
         let (w, h) = (self.page.w, self.page.h);
         let Some(Askew { turn, scan }) = &self.turn else { return Changed { at: [0, 0, w, h], px, touched: changed, size: (w, h) } };
         let Some(own) = around(&changed, w) else { return Changed { at: [0; 4], px: Vec::new(), touched: Vec::new(), size: (0, 0) } };
         let size = (scan.w, scan.h);
         let at = turn.reach(own, 3.0, size);
-        let (px, mut touched) = turn.turned_back(at, scan, [&self.page, &Picture { px, ..self.page }], &changed);
+        let (px, mut touched) = turn.turned_back(at, own, scan, [&self.page, &Picture { px, ..self.page }], &changed);
         if !touched.contains(&true) {
             // The words are as they were: the picture shows the scan where they are.
             for i in changed.iter().enumerate().filter(|(_, changed)| **changed).map(|(i, _)| i) {
@@ -1201,16 +1219,21 @@ impl ScanText {
             Some(askew) if !inside(x, y) => slant::Pixels::colour(&askew.scan, y * w + x),
             _ => px[place(x, y)],
         };
-        let near = |x: usize, y: usize| {
-            let (columns, rows) = (x.saturating_sub(1)..x + 2, y.saturating_sub(1)..y + 2);
-            rows.flat_map(|y| columns.clone().map(move |x| (x, y))).any(|(x, y)| inside(x, y) && touched[place(x, y)])
-        };
-        let mut rgb = Vec::with_capacity((b[2] - b[0]) * (b[3] - b[1]) * if slanted { 4 } else { 3 });
+        let channels = if slanted { 4 } else { 3 };
+        let mut rgb = Vec::with_capacity((b[2] - b[0]) * (b[3] - b[1]) * channels);
         for y in b[1]..b[3] {
             for x in b[0]..b[2] {
                 rgb.extend(colour(x, y).map(|v| (v * 255.0).round() as u8));
-                if slanted {
-                    rgb.push(if near(x, y) { 255 } else { 0 });
+                rgb.resize(rgb.len() + channels - 3, 0);
+            }
+        }
+        if slanted {
+            // It shows where something changed, and a pixel around that.
+            for (x, y) in touched.iter().enumerate().filter(|(_, t)| **t).map(|(i, _)| (i % wide + at[0], i / wide + at[1])) {
+                for y in y.saturating_sub(1).max(b[1])..(y + 2).min(b[3]) {
+                    for x in x.saturating_sub(1).max(b[0])..(x + 2).min(b[2]) {
+                        rgb[((y - b[1]) * (b[2] - b[0]) + x - b[0]) * 4 + 3] = 255;
+                    }
                 }
             }
         }
