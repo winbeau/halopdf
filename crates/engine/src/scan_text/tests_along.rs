@@ -182,7 +182,9 @@ fn changed(name: &str, rows: &[Row], index: usize, old: &'static str, new: &str)
         let says = |b: &halopdf_edit::TextBlock| (b.editor_text.split_whitespace().collect::<String>(), b.invisible);
         s.get(id).unwrap().text_blocks(0).iter().map(says).collect::<Vec<_>>()
     };
-    let texts: Vec<_> = hidden(&s).into_iter().map(|(t, i)| (t.replacen(old, new, usize::from(t == own.text.replace(' ', ""))), i)).collect();
+    let mut texts = hidden(&s);
+    let first = texts.iter().position(|(t, _)| t.contains(old)).unwrap();
+    texts[first].0 = texts[first].0.replacen(old, new, 1);
     retype(&mut s, id, old, new);
     let after = shown(&s, id);
     keep(name, &[&before, &after, &wanted]);

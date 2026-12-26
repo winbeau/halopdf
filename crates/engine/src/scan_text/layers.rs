@@ -10,6 +10,8 @@ const INKS: usize = 3;
 /// paper's own noise.
 const LEAST: f32 = 0.035;
 const OUT_OF_NOISE: f32 = 3.5;
+/// What the strokes of a line's or a mark's ink take at least.
+const CLEAR: f32 = 0.07;
 /// The directions looked along for what goes on under other ink.
 const WAYS: usize = 16;
 
@@ -72,8 +74,14 @@ impl Inks {
     }
 }
 
+/// Which ink takes `taken` from the paper: one of its colour, however much of the pixel it covers, and of two of one colour
+/// the one that would cover more of it.
 fn nearest(centres: &[[f32; 3]], taken: [f32; 3]) -> usize {
-    let far = |c: &[f32; 3]| length(sub(*c, taken));
+    let far = |c: &[f32; 3]| {
+        let square = c.iter().map(|v| v * v).sum::<f32>().max(1e-6);
+        let share = (c.iter().zip(taken).map(|(a, b)| a * b).sum::<f32>() / square).clamp(0.0, 1.1);
+        length(sub(c.map(|v| v * share), taken)) + 0.15 * (1.0 - share).max(0.0) * square.sqrt()
+    };
     centres.iter().enumerate().min_by(|a, b| far(a.1).total_cmp(&far(b.1))).map_or(0, |(k, _)| k)
 }
 
@@ -95,7 +103,8 @@ fn crests(strength: &[f32], w: usize, within: [usize; 4], least: f32) -> Vec<usi
 fn inks(away: &[[f32; 3]], strength: &[f32], (w, h): (usize, usize), line: Box4, cells: &[[f32; 2]], faint: f32) -> Option<Inks> {
     let high = line[3] - line[1];
     let zone = grown(line, 0.3 * high, 1.05 * high, w, h);
-    let marks = crests(strength, w, zone, faint);
+    // The grain of the paper is no ink, however much of it there is.
+    let marks = crests(strength, w, zone, (1.6 * faint).max(CLEAR));
     if marks.len() < 24 {
         return None;
     }
@@ -153,7 +162,8 @@ fn inks(away: &[[f32; 3]], strength: &[f32], (w, h): (usize, usize), line: Box4,
     if std::env::var_os("HALOPDF_LAYERS").is_some() {
         eprintln!("inks {centres:.2?} scores {scores:.2?} faint {faint:.3}");
     }
-    (best > 0.35).then(|| Inks { own: scores.iter().map(|s| *s >= 0.62 * best).collect(), centres })
+    let own: Vec<bool> = scores.iter().map(|s| *s >= 0.62 * best).collect();
+    (best > 0.35 && own.contains(&false)).then_some(Inks { own, centres })
 }
 
 /// `core` and the soft edge around it, as far as the ink gets fainter, and no further than `reach` pixels; and what hangs
