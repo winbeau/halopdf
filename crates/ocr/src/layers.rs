@@ -147,7 +147,13 @@ pub(crate) fn layers(image: &OcrImage) -> Option<Layers> {
             None => sheets.push(vec![own]),
         }
     }
-    if sheets.len() < 2 {
+    let sheet_of = |ink: u8| sheets.iter().position(|sheet| sheet.contains(&(ink as usize))).map_or(NONE, |at| at as u8);
+    let sheet_of: Vec<u8> = (0..=u8::MAX).map(sheet_of).collect();
+    let solid = solid(&whose.iter().map(|v| sheet_of[*v as usize]).collect::<Vec<_>>(), w, sheets.len());
+    // What text is printed on, a panel or a picture, is no print that crosses it.
+    let kept: Vec<Vec<usize>> = sheets.into_iter().zip(solid).filter(|(_, solid)| !solid).map(|(sheet, _)| sheet).collect();
+    let sheets = kept;
+    if sheets.len() < 2 || inks[sheets[0][0]].light {
         return None;
     }
     let images = sheets.iter().map(|sheet| alone(&much, &whose, &inks, sheet, image)).collect::<Option<Vec<_>>>()?;
@@ -527,6 +533,32 @@ fn edges(whose: &mut [u8], much: &[(u8, u8)], inks: &[Ink], w: usize) {
 fn darkest(some: impl Iterator<Item = u8>, inks: &[Ink]) -> u8 {
     let level = |v: u8| inks.get(v as usize).map_or(-1.0, |ink| ink.level);
     some.fold(NONE, |best, v| if v != NONE && level(v) > level(best) { v } else { best })
+}
+
+/// Whether each of `sheets` is mostly areas and not strokes: as wide as many letters, and higher than a stroke is thick.
+fn solid(sheet: &[u8], w: usize, sheets: usize) -> Vec<bool> {
+    let least = w.min(sheet.len() / w);
+    let (wide, high) = (least / 7, least / 45);
+    // How far up the same ink goes from each place of the row before.
+    let mut up = vec![0usize; w];
+    let (mut all, mut areas) = (vec![0usize; sheets], vec![0usize; sheets]);
+    let mut above: Vec<u8> = vec![NONE; w];
+    for row in sheet.chunks_exact(w) {
+        for ((up, above), own) in up.iter_mut().zip(&above).zip(row) {
+            *up = if own == above { *up + 1 } else { 1 };
+        }
+        let mut from = 0;
+        for run in row.chunk_by(|a, b| a == b) {
+            let own = run[0] as usize;
+            if own < sheets {
+                all[own] += run.len();
+                areas[own] += if run.len() > wide { up[from..from + run.len()].iter().filter(|up| **up > high).count() } else { 0 };
+            }
+            from += run.len();
+        }
+        above.copy_from_slice(row);
+    }
+    all.iter().zip(&areas).map(|(all, areas)| 5 * areas > 2 * all).collect()
 }
 
 /// In how many places the middle of one ink's print is beside another's.

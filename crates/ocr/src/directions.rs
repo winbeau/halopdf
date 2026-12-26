@@ -192,7 +192,7 @@ mod tests {
     /// The box around two letters fits their outline. Their rows say how they lie.
     #[test]
     fn a_few_letters_lie_as_their_strokes_do() {
-        let mut page = crate::tests::test_image::Page::new(900, 700);
+        let mut page = crate::test_page::Page::new(900, 700);
         let at = page.set("EFH", [300.0, 450.0], -30.0, 200.0, [20, 20, 20], 1.0);
         let [x, y] = at.centre().map(|v| v as f32);
         for off in [-2.5f32, 0.0, 1.75] {

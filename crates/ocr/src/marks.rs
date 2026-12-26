@@ -13,7 +13,7 @@ pub(crate) struct ReadLine {
     pub(crate) at: RotatedRect,
     pub(crate) sure: f32,
     /// Its characters without the spaces, how sure each is, and from where to where along the box it is (pixels).
-    pub(crate) chars: Vec<(char, f32, [f32; 2])>,
+    pub(crate) chars: Vec<Char>,
     /// It is one copy of a mark that is on the page several times.
     pub(crate) copy: bool,
 }
@@ -28,8 +28,8 @@ struct Mark {
     line: ReadLine,
     /// Places in its ink, from the middle of its box, and the character each belongs to.
     ink: Vec<([f32; 2], usize)>,
-    /// Places beside its ink, where there is none.
-    bare: Vec<[f32; 2]>,
+    /// Places beside its ink, where there is none, and the character each is in.
+    bare: Vec<([f32; 2], usize)>,
 }
 
 /// A copy of a mark: how far it is from the clearest one, and how much of each character is seen there: nothing when it is
@@ -41,7 +41,7 @@ struct Found {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Seen {
-    /// So much of its ink is there.
+    /// So much of its ink is there, less what is there besides.
     Share(f32),
     Hidden,
     Off,
@@ -137,13 +137,14 @@ pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<Read
     out
 }
 
-/// The clearest line of the text that is there most often.
+/// The clearest line of the text that is there most often, give or take a letter or a number that counts the copies.
 fn clearest(lines: &[ReadLine], sheet: &Sheet) -> Option<usize> {
-    let text = |line: &ReadLine| line.chars.iter().map(|c| c.0).collect::<String>();
     let fit = |line: &&ReadLine| line.chars.len() >= SHORTEST && line.sure > 85.0 && !line.copy;
-    let mut count = std::collections::HashMap::new();
-    lines.iter().filter(fit).for_each(|line| *count.entry(text(line)).or_insert(0usize) += 1);
-    let often = |line: &ReadLine| count.get(&text(line)).copied().unwrap_or(0);
+    let alike = |a: &ReadLine, b: &ReadLine| {
+        let (long, short) = (a.chars.len().max(b.chars.len()), a.chars.len().min(b.chars.len()));
+        3 * short >= 2 * long && 3 * in_both(&a.chars, &b.chars).len() >= 2 * long
+    };
+    let counts: Vec<usize> = lines.iter().map(|line| if fit(&line) { lines.iter().filter(fit).filter(|other| alike(line, other)).count() } else { 0 }).collect();
     let open = |line: &ReadLine| {
         let tilted = directions::tilted(&line.at);
         let within = tilted.corners().iter().all(|[x, y]| sheet.at([*x as f32, *y as f32]).is_some());
@@ -161,14 +162,38 @@ fn clearest(lines: &[ReadLine], sheet: &Sheet) -> Option<usize> {
         f32::from(u8::from(within)) + own as f32 / (own + 4 * other).max(1) as f32
     };
     // The longest that are there twice: a part of a mark is there often, too.
-    let candidates = (0..lines.len()).filter(|i| fit(&&lines[*i]) && often(&lines[*i]) >= 2);
-    let weight = |i: usize| often(&lines[i]) * lines[i].chars.len();
+    let candidates = (0..lines.len()).filter(|i| counts[*i] >= 2);
+    let weight = |i: usize| counts[i] * lines[i].chars.len();
     let best = candidates.clone().map(weight).max()?;
     candidates
         .filter(|i| 2 * weight(*i) >= best)
         .map(|i| (i, lines[i].chars.len(), open(&lines[i]) + lines[i].sure / 100.0))
         .max_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2)))
         .map(|(i, ..)| i)
+}
+
+type Char = (char, f32, [f32; 2]);
+
+/// The characters `a` and `b` have in common, in order: which each is of the two.
+fn in_both(a: &[Char], b: &[Char]) -> Vec<(usize, usize)> {
+    let mut best = vec![vec![0u16; b.len() + 1]; a.len() + 1];
+    for i in (0..a.len()).rev() {
+        for k in (0..b.len()).rev() {
+            best[i][k] = if a[i].0 == b[k].0 { best[i + 1][k + 1] + 1 } else { best[i + 1][k].max(best[i][k + 1]) };
+        }
+    }
+    let (mut i, mut k, mut out) = (0, 0, Vec::new());
+    while i < a.len() && k < b.len() {
+        if a[i].0 == b[k].0 {
+            out.push((i, k));
+            (i, k) = (i + 1, k + 1);
+        } else if best[i + 1][k] >= best[i][k + 1] {
+            i += 1;
+        } else {
+            k += 1;
+        }
+    }
+    out
 }
 
 impl Mark {
@@ -182,10 +207,11 @@ impl Mark {
             let (u, v) = (((k % columns) as f32 + 0.5) * step - 0.5 * w, ((k / columns) as f32 + 0.5) * step - 0.5 * h);
             let p = directions::point(&line.at, u, v);
             let place = [p.x - line.at.center().x, p.y - line.at.center().y];
+            let Some(char) = of(u) else { continue };
             if sheet.at([p.x, p.y]) == Some(sheet.own) {
-                ink.extend(of(u).map(|char| (place, char)));
-            } else if !sheet.near([p.x, p.y]) && of(u).is_some() {
-                bare.push(place);
+                ink.push((place, char));
+            } else if !sheet.near([p.x, p.y]) {
+                bare.push((place, char));
             }
         }
         Mark { line, ink, bare }
@@ -195,36 +221,13 @@ impl Mark {
     fn is_like(&self, other: &ReadLine) -> bool {
         let turned = ((directions::falls(&self.line.at) - directions::falls(&other.at) + 180.0).rem_euclid(360.0) - 180.0).abs();
         let high = other.at.height() / self.line.at.height();
-        turned < 2.0 && (0.6..1.6).contains(&high) && self.in_both(other).len() * 2 >= other.chars.len().max(2)
-    }
-
-    /// The characters that the mark and `other` have in common, in order: which each is of the two.
-    fn in_both(&self, other: &ReadLine) -> Vec<(usize, usize)> {
-        let (a, b) = (&self.line.chars, &other.chars);
-        let mut best = vec![vec![0u16; b.len() + 1]; a.len() + 1];
-        for i in (0..a.len()).rev() {
-            for k in (0..b.len()).rev() {
-                best[i][k] = if a[i].0 == b[k].0 { best[i + 1][k + 1] + 1 } else { best[i + 1][k].max(best[i][k + 1]) };
-            }
-        }
-        let (mut i, mut k, mut out) = (0, 0, Vec::new());
-        while i < a.len() && k < b.len() {
-            if a[i].0 == b[k].0 {
-                out.push((i, k));
-                (i, k) = (i + 1, k + 1);
-            } else if best[i + 1][k] >= best[i][k + 1] {
-                i += 1;
-            } else {
-                k += 1;
-            }
-        }
-        out
+        turned < 2.0 && (0.6..1.6).contains(&high) && in_both(&self.line.chars, &other.chars).len() * 2 >= other.chars.len().max(2)
     }
 
     /// How far `other` is from the mark, by the characters they have in common.
     fn away(&self, other: &ReadLine) -> Option<[f32; 2]> {
         let middle = |line: &ReadLine, i: usize| line.chars.get(i).map(|(_, _, [a, b])| 0.5 * (a + b) - 0.5 * line.at.width());
-        let mut along: Vec<f32> = self.in_both(other).into_iter().filter_map(|(i, k)| Some(middle(other, k)? - middle(&self.line, i)?)).collect();
+        let mut along: Vec<f32> = in_both(&self.line.chars, &other.chars).into_iter().filter_map(|(i, k)| Some(middle(other, k)? - middle(&self.line, i)?)).collect();
         along.sort_by(f32::total_cmp);
         let along = along.get(along.len() / 2)?;
         let to = directions::point(&other.at, *along, 0.0);
@@ -244,7 +247,7 @@ impl Mark {
             if all < 12 { 0.0 } else { own as f32 / all as f32 }
         };
         let ink = share(&mut self.ink.iter().step_by(every).map(|(p, _)| moved(p)));
-        ink - share(&mut self.bare.iter().step_by(every).map(moved))
+        ink - share(&mut self.bare.iter().step_by(every).map(|(p, _)| moved(p)))
     }
 
     /// The copy that is about `shift` away, within `room` of the mark's height.
@@ -269,24 +272,33 @@ impl Mark {
             (reach, step, every) = (step, if step > 2.0 { 2.0 } else { 0.5 * step }, 1);
         }
         let shift = best.1;
+        let moved = |p: &[f32; 2]| [p[0] + self.line.at.center().x + shift[0], p[1] + self.line.at.center().y + shift[1]];
         let mut counts = vec![[0usize; 4]; self.line.chars.len()];
         for (p, char) in &self.ink {
-            let p = [p[0] + self.line.at.center().x + shift[0], p[1] + self.line.at.center().y + shift[1]];
-            let seen = match sheet.at(p) {
+            let seen = match sheet.at(moved(p)) {
                 None => 3,
-                _ if sheet.near(p) => 0,
+                _ if sheet.near(moved(p)) => 0,
                 Some(NONE) => 1,
                 Some(_) => 2,
             };
             counts[*char][seen] += 1;
         }
-        let seen = counts.iter().map(|[own, none, hidden, off]| {
+        // Where a letter has none: how much ink is there, of all that is seen.
+        let mut besides = vec![[0usize; 2]; self.line.chars.len()];
+        for (p, char) in &self.bare {
+            match sheet.at(moved(p)) {
+                Some(v) if v == sheet.own => besides[*char][0] += 1,
+                Some(NONE) => besides[*char][1] += 1,
+                _ => {}
+            }
+        }
+        let seen = counts.iter().zip(&besides).map(|([own, none, hidden, off], [ink, bare])| {
             let (seen, all) = (own + none, own + none + hidden + off);
             match () {
                 // Of a letter that runs off the page most has to be there.
                 () if 10 * off > 3 * all => Seen::Off,
                 () if all == 0 || 4 * seen < all || seen < 4 => Seen::Hidden,
-                () => Seen::Share(*own as f32 / seen as f32),
+                () => Seen::Share((*own as f32 / seen as f32 - 1.5 * *ink as f32 / (ink + bare).max(1) as f32).max(0.0)),
             }
         });
         let found = Found { shift, seen: seen.collect() };
@@ -342,18 +354,40 @@ impl Mark {
     fn copy(&self, found: &Found, read: &[ReadLine]) -> Option<ReadLine> {
         let centre = self.line.at.center();
         let moved = |p: PointF| PointF::from_yx(p.y + found.shift[1], p.x + found.shift[0]);
-        let shares: Vec<f32> = found.seen.iter().map(|s| if let Seen::Share(v) = s { *v } else { 1.0 }).collect();
+        let here = read.iter().find(|line| {
+            let off = self.away(line).filter(|_| self.is_like(line)).map(|away| (away[0] - found.shift[0]).hypot(away[1] - found.shift[1]));
+            off.is_some_and(|off| off < 0.4 * self.line.at.height())
+        });
+        // What was read in the place of the mark's character `i`.
+        let own = |i: usize| {
+            let middle = 0.5 * (self.line.chars[i].2[0] + self.line.chars[i].2[1]) - 0.5 * self.line.at.width();
+            let line = here?;
+            let place = |c: &Char| {
+                let p = directions::point(&line.at, 0.5 * (c.2[0] + c.2[1]) - 0.5 * line.at.width(), 0.0);
+                let q = directions::point(&self.line.at, middle, 0.0);
+                (p.x - q.x - found.shift[0]).hypot(p.y - q.y - found.shift[1])
+            };
+            let nearest = line.chars.iter().min_by(|a, b| place(a).total_cmp(&place(b)))?;
+            (place(nearest) < 0.3 * line.at.height()).then_some((nearest.0, nearest.1))
+        };
+        let says = |i: usize| {
+            let (char, sure, _) = self.line.chars[i];
+            match (found.seen[i], own(i)) {
+                (Seen::Off, _) => None,
+                (Seen::Hidden, _) => Some((char, sure.min(0.7))),
+                // A number that counts the copies is another in each.
+                (Seen::Share(v), Some((other, clear))) if other != char && (v < SAME || v < 0.9 && clear > v) => Some((other, clear)),
+                (Seen::Share(v), Some(_)) => Some((char, sure.min(v.max(0.7)))),
+                (Seen::Share(v), None) => (v >= 0.4).then_some((char, sure.min(v.max(0.5)))),
+            }
+        };
+        let says: Vec<Option<(char, f32)>> = (0..self.line.chars.len()).map(says).collect();
         // The longest stretch of letters on the page that starts and ends with one that is there, seen or hidden. One or two in it
         // may be hard to make out.
-        let there = |i: usize| match found.seen[i] {
-            Seen::Share(v) => v >= 0.4,
-            Seen::Hidden => true,
-            Seen::Off => false,
-        };
         let mut best = 0..0;
-        for from in (0..found.seen.len()).filter(|i| there(*i)) {
+        for from in (0..says.len()).filter(|i| says[*i].is_some()) {
             let mut end = from + 1;
-            while let Some(next) = (end..(end + 3).min(found.seen.len())).take_while(|i| found.seen[*i] != Seen::Off).find(|i| there(*i)) {
+            while let Some(next) = (end..(end + 3).min(says.len())).take_while(|i| found.seen[*i] != Seen::Off).find(|i| says[*i].is_some()) {
                 end = next + 1;
             }
             if end - from > best.len() {
@@ -364,26 +398,13 @@ impl Mark {
         if clear == 0 || 3 * clear < best.len() {
             return None;
         }
-        let mut chars = self.line.chars.get(best.clone())?.to_vec();
-        // A number that counts the copies is another in each.
-        let here = read.iter().find(|line| self.is_like(line) && self.away(line).is_some_and(|away| (away[0] - found.shift[0]).hypot(away[1] - found.shift[1]) < 0.4 * self.line.at.height()));
-        let own = |i: usize| {
-            let middle = 0.5 * (self.line.chars[i].2[0] + self.line.chars[i].2[1]) - 0.5 * self.line.at.width();
-            let line = here?;
-            let place = |c: &(char, f32, [f32; 2])| {
-                let p = directions::point(&line.at, 0.5 * (c.2[0] + c.2[1]) - 0.5 * line.at.width(), 0.0);
-                let q = directions::point(&self.line.at, middle, 0.0);
-                (p.x - q.x - found.shift[0]).hypot(p.y - q.y - found.shift[1])
-            };
-            let nearest = line.chars.iter().min_by(|a, b| place(a).total_cmp(&place(b)))?;
-            (place(nearest) < 0.3 * line.at.height() && nearest.1 > 0.8).then_some((nearest.0, nearest.1))
-        };
-        for (at, i) in best.clone().enumerate() {
-            match found.seen[i] {
-                Seen::Share(v) if v < SAME => (chars[at].0, chars[at].1) = own(i).unwrap_or((chars[at].0, v)),
-                _ => chars[at].1 = chars[at].1.min(shares[i].max(0.5)),
-            }
-        }
+        let start = self.line.chars.get(best.start)?.2[0];
+        let chars = best.clone().map(|i| {
+            let (char, _, [from, to]) = self.line.chars[i];
+            let (char, sure) = says[i].unwrap_or((char, 0.3));
+            (char, sure, [from - start, to - start])
+        });
+        let chars: Vec<Char> = chars.collect();
         let mut line = Vec::new();
         let mut at = 0;
         for word in &self.line.line.words {
@@ -405,14 +426,13 @@ impl Mark {
             let sure = letters.iter().map(|c| c.1).sum::<f32>() / letters.len() as f32;
             line.push(Word::tilted(letters.iter().map(|c| c.0).collect::<String>(), part, &word.source).with_confidence(100.0 * sure));
         }
-        let (from, to) = (chars.first()?.2[0], chars.last()?.2[1]);
-        let middle = directions::point(&self.line.at, 0.5 * (from + to) - 0.5 * self.line.at.width(), 0.0);
+        let to = chars.last()?.2[1];
         let whole = best == (0..self.line.chars.len());
-        let at = if whole {
-            RotatedRect::new(moved(centre), self.line.at.up_axis(), self.line.at.width(), self.line.at.height())
-        } else {
-            RotatedRect::new(moved(middle), self.line.at.up_axis(), to - from, self.line.at.height())
-        };
+        let middle = if whole { centre } else { directions::point(&self.line.at, start + 0.5 * to - 0.5 * self.line.at.width(), 0.0) };
+        let long = if whole { self.line.at.width() } else { to };
+        // A whole one keeps the room before its first character.
+        let chars = if whole { chars.into_iter().map(|(c, sure, [a, b])| (c, sure, [a + start, b + start])).collect() } else { chars };
+        let at = RotatedRect::new(moved(middle), self.line.at.up_axis(), long, self.line.at.height());
         let sure = 100.0 * chars.iter().map(|c| c.1).sum::<f32>() / chars.len() as f32;
         Some(ReadLine { line: Line { words: line }, at, sure, chars, copy: true })
     }
