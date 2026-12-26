@@ -40,7 +40,7 @@ use fit::{Among, CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
 use layers::{Layers, Mix};
 use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, lift};
 use repeats::Repeats;
-use sight::Sight;
+use sight::{Sight, Stale};
 use slant::{Pixels, Scan, Turn};
 use strip::{PlacedRow, Strip};
 use widths::Widths;
@@ -235,6 +235,8 @@ pub struct ScanText {
     rows: Vec<Row>,
     /// What stays where it is when the one row of the phrase gets longer or shorter.
     held: Anchor,
+    /// The pixels of the page that show an earlier change of the phrase, which the pictures here don't have.
+    stale: Option<Stale>,
 }
 
 /// A page scanned askew, or a part of one with a slanted line on it.
@@ -368,7 +370,7 @@ fn sight_of(cache: &Cache, generation: u64, cos: &halopdf_cos::Document, info: &
     let known = lock().page.as_ref().filter(|kept| kept.page == page && kept.generation == generation).map(|kept| (kept.sight.clone(), kept.rows));
     let sight = match known {
         Some((sight, true)) => return Some(sight),
-        Some((sight, false)) => Arc::new(sight.with_rows(sight::rows(cos, info, page))),
+        Some((sight, false)) => Arc::new(sight.with_rows(sight::rows(cos, info, page), halopdf_edit::text::scan_origins(cos, page))),
         None => {
             let (width, height) = (f64::from(info.width), f64::from(info.height));
             let (a, b) = (info.view_to_user_f64(0.0, 0.0), info.view_to_user_f64(width, height));
@@ -385,18 +387,23 @@ fn sight_of(cache: &Cache, generation: u64, cos: &halopdf_cos::Document, info: &
 pub(crate) fn carry_over(cache: &Cache, (was, now): (u64, u64), info: &PageInfo, (page, patch): (usize, &ScanPatch)) {
     let mut shelf = cache.lock().unwrap_or_else(|e| e.into_inner());
     let Some(kept) = shelf.page.take().filter(|kept| kept.page == page && kept.generation == was) else { return };
-    let scale = kept.sight.scale;
+    if let Some((corner, size)) = on_grid(patch, info, kept.sight.scale) {
+        let sight = kept.sight.patched(corner, size, &patch.rgb);
+        shelf.page = Some(KeptPage { page, generation: now, sight: Arc::new(sight), rows: false });
+    }
+}
+
+/// The first of the page's pixels under `patch`, at `scale`, and how many there are across and down. `None` when its pixels aren't
+/// the page's.
+fn on_grid(patch: &ScanPatch, info: &PageInfo, scale: f64) -> Option<([usize; 2], [usize; 2])> {
     let [a, b, c, d, e, f] = patch.matrix;
     let [x, y] = info.user_to_view_f64(e + c, f + d);
     let (corner, size) = ([x * scale, y * scale], [patch.width as usize, patch.height as usize]);
     let end = info.user_to_view_f64(e + a, f + b);
-    // Its pixels have to be the page's.
     let near = |v: f64, whole: f64| (v - whole).abs() < 0.02;
-    let same = corner.iter().all(|v| near(*v, v.round())) && near(end[0] * scale - corner[0], size[0] as f64) && near(end[1] * scale - corner[1], size[1] as f64);
-    if same && corner.iter().all(|v| *v > -0.5) {
-        let sight = kept.sight.patched(corner.map(|v| v.round() as usize), size, &patch.rgb);
-        shelf.page = Some(KeptPage { page, generation: now, sight: Arc::new(sight), rows: false });
-    }
+    let same = corner.iter().all(|v| near(*v, v.round()) && *v > -0.5);
+    let long = near(end[0] * scale - corner[0], size[0] as f64) && near(end[1] * scale - corner[1], size[1] as f64);
+    (same && long).then(|| (corner.map(|v| v.round() as usize), size))
 }
 
 /// Where a phrase is read: a page of a document, and what is known of it as a whole.
@@ -609,7 +616,7 @@ fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f
 
 /// The steepest line that is set as it is, down to across: it still looks level where one letter is put beside
 /// another. A steeper one is made level first.
-const MAX_SLOPE: f64 = 0.015;
+pub(crate) const MAX_SLOPE: f64 = 0.015;
 
 /// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
 /// along any other. 0 for a line too short to tell.
@@ -749,9 +756,38 @@ impl ScanText {
 
     /// [`Self::read_as`]; `plain` is made false when the phrase isn't level or something crosses it.
     fn make_out(on: &On, block: usize, face: Option<Arc<Face>>, plain: &std::cell::Cell<bool>) -> Result<ScanText, Unread> {
-        let On { cos, info, page, sight } = *on;
         layers::stage("start");
-        let rows = halopdf_edit::text::ocr_words(cos, page, block).ok().flatten().ok_or(Unread::NoScan)?;
+        let rows = halopdf_edit::text::ocr_words(on.cos, on.page, block).ok().flatten().ok_or(Unread::NoScan)?;
+        // A line that was changed before is read as it was scanned.
+        let origin = on.sight.and_then(|sight| sight.origins.iter().find(|line| line.is(&rows)));
+        let before = origin.zip(on.sight).and_then(|(line, sight)| Some((line, sight.before(on.cos, on.info, on.page, line)?)));
+        if let Some((line, (sight, stale))) = before {
+            let on = On { sight: Some(&sight), ..*on };
+            let read = Self::of_words(&on, Some(block), line.was.clone(), face, plain)?;
+            return Ok(ScanText { stale: Some(stale), ..read });
+        }
+        Self::of_words(on, Some(block), rows, face, plain)
+    }
+
+    /// The changed line `line` set anew on the page `on`, as it was changed.
+    fn again(on: &On, line: &halopdf_edit::text::ScanOrigin) -> Option<SetText> {
+        let read = Self::of_words(on, None, line.was.clone(), None, &std::cell::Cell::new(true)).ok()?;
+        let row = |row: &Vec<halopdf_edit::text::OcrWord>| {
+            let words = row.iter().enumerate().map(|(i, w)| if i > 0 && !w.joined { format!(" {}", w.text) } else { w.text.clone() });
+            words.collect::<String>()
+        };
+        read.compose(&line.now.iter().map(row).collect::<Vec<_>>().join("\n"))
+    }
+
+    /// The phrase of the words `rows`, which are paragraph `block`'s.
+    fn of_words(
+        on: &On,
+        block: Option<usize>,
+        rows: Vec<Vec<halopdf_edit::text::OcrWord>>,
+        face: Option<Arc<Face>>,
+        plain: &std::cell::Cell<bool>,
+    ) -> Result<ScanText, Unread> {
+        let On { cos, info, page, sight } = *on;
         let chars: usize = rows.iter().flatten().map(|w| w.text.chars().count()).sum();
         if rows.is_empty() || rows.len() > MAX_ROWS || chars > MAX_CHARS {
             return Err(if rows.is_empty() { Unread::NoScan } else { Unread::TooLong });
@@ -772,7 +808,15 @@ impl ScanText {
         plain.set(level);
         let along = way.ok_or(Unread::Curved)?;
         let none = Vec::new;
-        let all_rows = sight.map_or_else(none, |sight| sight.rows.clone());
+        let mut all_rows = sight.map_or_else(none, |sight| sight.rows.clone());
+        // The phrase itself is there as it is read.
+        let own = all_rows.iter().position(|row| Some(row.block) == block);
+        if let Some((own, [row])) = own.zip(Some(&placed[..])) {
+            let said = row.iter().enumerate().map(|(i, (text, _, joined))| if i > 0 && !joined { format!(" {text}") } else { text.clone() });
+            all_rows[own].text = said.collect();
+            all_rows[own].at = row[0].1.with(row.iter().skip(1).map(|w| w.1));
+        }
+        let block = block.unwrap_or(usize::MAX);
         let mut marks = repeats::marks(&all_rows, block, along);
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
         let rows_around: Vec<Tilted> = all_rows.iter().filter(|row| row.block != block).map(|row| row.at).collect();
@@ -893,6 +937,7 @@ impl ScanText {
             mix,
             rows: set,
             held: Anchor::Left,
+            stale: None,
         };
         let read = ScanText { stacked: marks.stacked, ..read };
         let first = read.rows.first().ok_or(Unread::Unclear)?;
@@ -952,7 +997,7 @@ impl ScanText {
         }
         let whole = |made: Made| {
             let Made { rows, own, clean, taken, mix } = made;
-            ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mix, rows, held: Anchor::Left }
+            ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mix, rows, held: Anchor::Left, stale: None }
         };
         Ok(read.map(whole))
     }
@@ -1423,9 +1468,14 @@ impl ScanText {
     fn patch(&self, taken: &[[f32; 3]], changed: Vec<bool>) -> Option<(ScanPatch, [f64; 4])> {
         let Changed { at, px, touched, size: (w, h) } = self.changed(taken, changed);
         let wide = at[2] - at[0];
-        let own = around(&touched, wide)?;
+        let own = around(&touched, wide).map(|own| [own[0] + at[0], own[1] + at[1], own[2] + at[0], own[3] + at[1]]);
+        // What shows an earlier change shows this one, or the scan.
+        let corner = self.corner.map(|v| v.max(0) as usize);
+        let on_scan = |(x, y): (usize, usize)| Some((x.checked_sub(corner[0])?, y.checked_sub(corner[1])?)).filter(|(x, y)| *x < w && *y < h);
+        let stale: Vec<(usize, usize)> = self.stale.iter().flat_map(Stale::points).filter_map(on_scan).collect();
+        let all = stale.iter().map(|(x, y)| [*x, *y, x + 1, y + 1]).chain(own);
         // One pixel of the page around it, so nothing at its edge differs from the page.
-        let b = [own[0] + at[0], own[1] + at[1], own[2] + at[0], own[3] + at[1]];
+        let b = all.reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
         let mut b = [b[0].saturating_sub(1), b[1].saturating_sub(1), (b[2] + 1).min(w), (b[3] + 1).min(h)];
         // The box around a slanted line is mostly not the line's: the page shows there.
         let slanted = self.frame.is_some_and(|frame| frame.along[0] != 0.0 && frame.along[1] != 0.0);
@@ -1448,7 +1498,8 @@ impl ScanText {
         }
         if slanted {
             // It shows where something changed, and a pixel around that.
-            for (x, y) in touched.iter().enumerate().filter(|(_, t)| **t).map(|(i, _)| (i % wide + at[0], i / wide + at[1])) {
+            let touched = touched.iter().enumerate().filter(|(_, t)| **t).map(|(i, _)| (i % wide + at[0], i / wide + at[1]));
+            for (x, y) in touched.chain(stale) {
                 for y in y.saturating_sub(1).max(b[1])..(y + 2).min(b[3]) {
                     for x in x.saturating_sub(1).max(b[0])..(x + 2).min(b[2]) {
                         rgb[((y - b[1]) * (b[2] - b[0]) + x - b[0]) * 4 + 3] = 255;

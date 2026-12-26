@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
+use halopdf_edit::text::ScanOrigin;
 use halopdf_geom::Tilted;
 use halopdf_render::PageInfo;
 
@@ -35,6 +36,9 @@ pub(crate) struct Sight {
     pub(super) scale: f64,
     pub(super) picture: Arc<Scan>,
     pub(super) rows: Vec<SeenRow>,
+    /// The lines that were changed, and the page as it was scanned, without the pictures these changes laid over it.
+    pub(super) origins: Vec<ScanOrigin>,
+    first: OnceLock<Option<Arc<Scan>>>,
     /// The paper of each cell, and how many there are in a row; and what ink takes from it at each pixel, by strength.
     paper: OnceLock<Vec<[f32; 3]>>,
     ink: OnceLock<Vec<u8>>,
@@ -52,26 +56,72 @@ impl Sight {
         if size[0] * size[1] > MAX_PAGE {
             return None;
         }
-        let shot = super::shot(cos, page, scale, [0, 0, size[0] as u32, size[1] as u32])?;
-        let px = shot.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect();
-        let picture = Arc::new(Scan { w: shot.width as usize, h: shot.height as usize, px });
-        Some(Sight::with(scale, picture, rows(cos, info, page), Vec::new()))
+        let sight = Sight::with(scale, Arc::new(whole(cos, page, scale, size)?), rows(cos, info, page), Vec::new());
+        Some(Sight { origins: halopdf_edit::text::scan_origins(cos, page), ..sight })
     }
 
     pub(super) fn with(scale: f64, picture: Arc<Scan>, rows: Vec<SeenRow>, faces: Vec<Arc<Face>>) -> Sight {
-        Sight { scale, picture, rows, paper: OnceLock::new(), ink: OnceLock::new(), faces: Mutex::new(faces) }
+        let (paper, ink, faces) = (OnceLock::new(), OnceLock::new(), Mutex::new(faces));
+        Sight { scale, picture, rows, origins: Vec::new(), first: OnceLock::new(), paper, ink, faces }
+    }
+
+    /// The page as it was scanned.
+    fn first(&self, cos: &halopdf_cos::Document, page: usize) -> Option<&Scan> {
+        let first = self.first.get_or_init(|| {
+            let mut bare = cos.clone();
+            halopdf_edit::text::lift_scan_patches(&mut bare, page).ok().filter(|lifted| *lifted)?;
+            whole(&bare, page, self.scale, [self.picture.w as f64, self.picture.h as f64]).map(Arc::new)
+        });
+        first.as_deref().filter(|first| (first.w, first.h) == (self.picture.w, self.picture.h))
+    }
+
+    /// The page as it would be had the line `origin` not been changed yet, and which pixels that changes. `None` when there is no
+    /// telling.
+    pub(super) fn before(&self, cos: &halopdf_cos::Document, info: &PageInfo, page: usize, origin: &ScanOrigin) -> Option<(Sight, Stale)> {
+        let first = self.first(cos, page)?;
+        let mut picture = Scan::clone(&self.picture);
+        let boxes = |line: &ScanOrigin| -> Vec<Tilted> {
+            let place = |at: &Tilted| at.mapped(|[x, y]| info.user_to_view_f64(x, y).map(|v| v * self.scale));
+            line.was.iter().chain(&line.now).flatten().map(|w| place(&w.at)).map(|at| at.grown(0.45 * at.size[1], 0.45 * at.size[1])).collect()
+        };
+        let own = boxes(origin);
+        let (w, h) = (picture.w, picture.h);
+        let mut stale = Stale::around(&own, (w, h))?;
+        for i in stale.pixels(&own, w) {
+            picture.px[i] = first.px[i];
+        }
+        // Another changed line that lies over this one is changed again on what is there now.
+        for other in self.origins.iter().filter(|other| *other != origin) {
+            let theirs = boxes(other);
+            if !theirs.iter().any(|a| own.iter().any(|b| a.overlaps(b))) {
+                continue;
+            }
+            let around = Sight::with(self.scale, Arc::new(picture.clone()), self.rows.clone(), self.faces());
+            let set = super::ScanText::again(&super::On { cos, info, page, sight: Some(&around) }, other)?;
+            let (corner, size) = super::on_grid(&set.patch, info, self.scale)?;
+            let changed = around.patched(corner, size, &set.patch.rgb);
+            for i in stale.pixels(&own, w) {
+                picture.px[i] = changed.picture.px[i];
+            }
+        }
+        stale.note(|i| picture.px[i] != self.picture.px[i], w);
+        let before = Sight::with(self.scale, Arc::new(picture), self.rows.clone(), self.faces());
+        Some((before, stale))
     }
 
     /// The same page with these rows.
-    pub(super) fn with_rows(&self, rows: Vec<SeenRow>) -> Sight {
+    pub(super) fn with_rows(&self, rows: Vec<SeenRow>, origins: Vec<ScanOrigin>) -> Sight {
         let next = Sight::with(self.scale, self.picture.clone(), rows, self.faces());
+        if let Some(first) = self.first.get() {
+            next.first.get_or_init(|| first.clone());
+        }
         if let Some(paper) = self.paper.get() {
             next.paper.get_or_init(|| paper.clone());
         }
         if let Some(ink) = self.ink.get() {
             next.ink.get_or_init(|| ink.clone());
         }
-        next
+        Sight { origins, ..next }
     }
 
     /// Find what isn't yet known of its paper and ink.
@@ -189,11 +239,60 @@ impl Sight {
             }
         }
         let next = Sight::with(self.scale, Arc::new(picture), self.rows.clone(), self.faces());
+        if let Some(first) = self.first.get() {
+            next.first.get_or_init(|| first.clone());
+        }
         // Changed letters leave the paper as it was.
         if let Some(paper) = self.paper.get() {
             next.paper.get_or_init(|| paper.clone());
         }
         next
+    }
+}
+
+/// All of `page` in pixels, `size` of them across and down.
+fn whole(cos: &halopdf_cos::Document, page: usize, scale: f64, size: [f64; 2]) -> Option<Scan> {
+    let shot = super::shot(cos, page, scale, [0, 0, size[0] as u32, size[1] as u32])?;
+    let px = shot.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect();
+    Some(Scan { w: shot.width as usize, h: shot.height as usize, px })
+}
+
+/// Pixels of a page that show a line's last change and have to show something else.
+#[derive(Clone, Debug)]
+pub(super) struct Stale {
+    /// The box they are in: left, top, right, bottom.
+    pub at: [usize; 4],
+    pub set: Vec<bool>,
+}
+
+impl Stale {
+    /// None yet, in the box around `boxes`.
+    fn around(boxes: &[Tilted], (w, h): (usize, usize)) -> Option<Stale> {
+        let b = boxes.iter().map(Tilted::bounds).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+        let within = |v: f64, max: usize| v.clamp(0.0, max as f64) as usize;
+        let at = [within(b[0].floor(), w), within(b[1].floor(), h), within(b[2].ceil(), w), within(b[3].ceil(), h)];
+        (at[2] > at[0] && at[3] > at[1]).then(|| Stale { at, set: vec![false; (at[2] - at[0]) * (at[3] - at[1])] })
+    }
+
+    /// The pixels in `boxes` of a page `w` wide.
+    fn pixels(&self, boxes: &[Tilted], w: usize) -> Vec<usize> {
+        let [x0, y0, x1, y1] = self.at;
+        let inside = |x: usize, y: usize| boxes.iter().any(|at| at.contains([x as f64 + 0.5, y as f64 + 0.5]));
+        (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter(|(x, y)| inside(*x, *y)).map(|(x, y)| y * w + x).collect()
+    }
+
+    /// Set those that `differ`.
+    fn note(&mut self, differ: impl Fn(usize) -> bool, w: usize) {
+        let [x0, y0, x1, _] = self.at;
+        for (k, set) in self.set.iter_mut().enumerate() {
+            *set = differ((y0 + k / (x1 - x0)) * w + x0 + k % (x1 - x0));
+        }
+    }
+
+    /// Those that are set, by column and row.
+    pub(super) fn points(&self) -> impl Iterator<Item = (usize, usize)> {
+        let [x0, y0, x1, _] = self.at;
+        self.set.iter().enumerate().filter(|(_, set)| **set).map(move |(k, _)| (x0 + k % (x1 - x0), y0 + k / (x1 - x0)))
     }
 }
 
