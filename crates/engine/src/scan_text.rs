@@ -1235,9 +1235,6 @@ impl ScanText {
                 }
                 // Where other ink crosses the row, only its own is read.
                 other => {
-                    if layers.as_ref().is_some_and(|layers| layers.cut_off(&found.lifted) > MOST_CUT) {
-                        return None;
-                    }
                     let alone = crossed.then(|| alone_on_white(&found.lifted.ink));
                     let (row, chars) =
                         by_reading(alone.as_ref().unwrap_or(&clean), &found.lifted, &ink, line, other.as_ref(), found.print.chars.as_ref())?;
@@ -1941,26 +1938,31 @@ impl Found {
         Found { seen: tight, print: RowPrint { fit, off: HARDLY_OFF, ..found.print }, ..found }
     }
 
-    fn told_better(mut self, layers: &Layers, row: &BoxedRow) -> Found {
+    /// The row with its ink told from the others' by how it is drawn. Only a typeface that is the row's own says so: strokes of one
+    /// that is merely like it leave a rim of the old letters.
+    fn told_better(self, layers: &Layers, row: &BoxedRow) -> Found {
+        let mut better: Option<Found> = None;
         let mut lens: Option<Lens> = None;
         for _ in 0..2 {
-            let (Some(fit), Some(mix)) = (self.print.fit.as_ref().filter(|fit| fit.score >= NEARLY), &self.mix) else { break };
-            let (set, look) = by_face(&self.lifted, &self.seen.0, fit, true, None, lens.as_ref());
+            let now = better.as_ref().unwrap_or(&self);
+            let (Some(fit), Some(mix)) = (now.print.fit.as_ref().filter(|fit| fit.score >= NEARLY), &now.mix) else { break };
+            let (set, look) = by_face(&now.lifted, &now.seen.0, fit, true, None, lens.as_ref());
             let Some(sketch) = set.sketch() else { break };
             let colours = mix.colours().clone();
-            let drawn = layers::Drawn { taken: sketch.drawn(self.lifted.ink.w, self.lifted.ink.h), solid: sketch.solid, colours: &colours };
+            let drawn = layers::Drawn { taken: sketch.drawn(now.lifted.ink.w, now.lifted.ink.h), solid: sketch.solid, colours: &colours };
             let Some((lifted, mix)) = layers.split(Some(drawn)) else { break };
-            let Some(seen) = measure(&lifted.ink, row, self.print.off) else { break };
+            let Some(seen) = measure(&lifted.ink, row, now.print.off) else { break };
             let again = fit::again(&Line { ink: &lifted.ink, words: &seen.0, top: seen.1, bottom: seen.2 }, fit);
             let Some(again) = again.filter(|again| again.score >= fit.score) else { break };
             let gain = again.score - fit.score;
-            self = Found { lifted, mix: Some(mix), seen, print: RowPrint { told: Some((sketch, colours)), fit: Some(again), ..self.print } };
+            let print = RowPrint { told: Some((sketch, colours)), fit: Some(again), ..now.print.clone() };
+            better = Some(Found { lifted, mix: Some(mix), seen, print });
             lens = Some(look.0);
             if gain < 0.0005 {
                 break;
             }
         }
-        self
+        better.filter(|better| better.print.fit.as_ref().is_some_and(|fit| fit.score >= GOOD)).unwrap_or(self)
     }
 }
 
@@ -2302,10 +2304,6 @@ fn by_face(
     };
     (row.spaced().measured(), look)
 }
-
-/// The share of a row's columns in which its ink goes on above or below it, from which it is no row, but a part of something larger
-/// such as the text around a seal.
-const MOST_CUT: f32 = 0.35;
 
 /// How many of a row's characters the recognition model has to read alike.
 const MIN_READ: f64 = 0.7;

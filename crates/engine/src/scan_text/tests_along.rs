@@ -620,3 +620,26 @@ fn as_many_square_letters_take_the_places_of_the_old_ones() {
     assert_eq!(cells("共12页", "共13页"), [None; 4], "digits aren't square");
     assert_eq!(cells("证书", "文书"), [Some(0), None]);
 }
+
+/// Coloured letters of a sharpened picture have dark rims, which look like the ink of a mark that crosses them. Changed letters leave
+/// nothing of these.
+#[test]
+fn dark_rims_of_coloured_letters_go_with_them() {
+    let red = Row { em: 120.0, colour: [0.78, 0.14, 0.2], ..row("三等奖", [260.0, 420.0], 0.0) };
+    let rim = Row { colour: [0.36, 0.04, 0.06], spread: 0.022, ..red };
+    let mark = Row { colour: [0.45, 0.42, 0.44], ..row("仅供内部使用", [180.0, 520.0], -35.0) };
+    let (mut s, id) = saying(&[mark, rim, red], words(&[mark, red], 0.0), 0.0);
+    let before = shown(&s, id);
+    retype(&mut s, id, &red, "等", "大");
+    let after = shown(&s, id);
+    let changed = |row: Row| Row { text: "三大奖", ..row };
+    let wanted = printed(&[mark, changed(rim), changed(red)], 0.0);
+    keep("dark rims", &[&before, &after, &wanted]);
+    // Where the old letter was and neither the new one nor the mark is, there is paper.
+    let (was, is, other) = (cover(&rim), cover(&changed(rim)), cover(&mark));
+    let gone: Vec<usize> = (0..was.len()).filter(|i| was[*i] > 0.3 && is[*i] < 0.01 && other[*i] < 0.01).collect();
+    assert!(gone.len() > 500);
+    let dark = gone.iter().filter(|i| (0..3).any(|c| wanted[*i * 4 + c].abs_diff(after[*i * 4 + c]) > 24)).count();
+    println!("dark rims: {dark} of {} pixels left", gone.len());
+    assert!(dark * 100 < gone.len(), "{dark} of {} pixels show the old letter", gone.len());
+}
