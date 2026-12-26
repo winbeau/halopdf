@@ -51,6 +51,8 @@ pub(super) const GOOD: f64 = 0.93;
 pub(super) const CLOSE: f64 = 0.98;
 /// Text is compared at about this many pixels from the top of a capital to its baseline.
 const COMPARE_HEIGHT: f64 = 24.0;
+/// The highest a line's letters are compared at (pixels).
+const LARGEST: f64 = 200.0;
 /// The characters a first comparison looks at.
 const FIRST_CHARS: usize = 28;
 /// How many faces are fitted at all, and how many closely.
@@ -501,6 +503,23 @@ fn agreeing(samples: &[Sample], shapes: &[Shape]) -> Option<(Vec<Sample>, f64)> 
 
 /// The fit at the line's full size, with each word and character where the scan has it.
 fn settle(line: &Line, face: Arc<Face>, s: Setting, shrink: usize) -> Option<Fit> {
+    // Letters as large as a hand are compared no finer than others are.
+    let coarse = ((line.bottom - line.top) / LARGEST).ceil().max(1.0) as usize;
+    if coarse > 1 {
+        let n = coarse as f64;
+        let ink = line.ink.shrunk(coarse);
+        let words: Vec<Word> = line.words.iter().map(|w| Word { left: w.left / n, right: w.right / n, ..w.clone() }).collect();
+        let small = Line { ink: &ink, words: &words, top: line.top / n, bottom: line.bottom / n };
+        // The guess is of the line at 1/`shrink` of its size.
+        let shrink_small = (shrink / coarse).max(1);
+        let by = shrink as f64 / (coarse * shrink_small) as f64;
+        let em = Em { across: s.em.across * by, down: s.em.down * by };
+        let s = Setting { dx: s.dx * by, base: s.base * by, em, sigma: s.sigma.map(|v| v * by), track: s.track };
+        let found = settle(&small, face, s, shrink_small)?;
+        let sigma = found.sigma.map(|v| ((v * v - 1.0 / 12.0).max(0.0) * n * n).max(0.04).sqrt());
+        let pens = found.pens.iter().map(|word| word.iter().map(|pen| pen.map(|v| v * n)).collect()).collect();
+        return Some(Fit { em: Em { across: found.em.across * n, down: found.em.down * n }, sigma, pens, ..found });
+    }
     let n = shrink as f64;
     let shapes = shapes(&face, line.words)?;
     let samples = cut(line, 1);
