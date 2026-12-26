@@ -675,7 +675,9 @@ impl<'a> Layers<'a> {
         }
         let away: Vec<[f32; 3]> = picture.px.iter().zip(&paper).map(|(c, p)| sub(*p, *c)).collect();
         let strength: Vec<f32> = away.iter().enumerate().map(|(i, c)| if inside(i) { length(*c) } else { 0.0 }).collect();
+        stage("  paper");
         let inks = inks(&away, &strength, (w, h), (line, cells, rows), faint)?;
+        stage("  kinds");
         let kind: Vec<Option<usize>> = strength.iter().zip(&away).map(|(v, a)| (*v > faint).then(|| nearest(&inks.centres, *a))).collect();
         let is = |of: &[bool]| kind.iter().map(|k| k.is_some_and(|k| of[k])).collect();
         let strongest = |of: &dyn Fn(usize) -> bool| {
@@ -772,7 +774,11 @@ impl<'a> Layers<'a> {
                     left[i] = [0.0; 3];
                 }
             }
+            if drawn.is_none() {
+                self.only_seen(&mut left, &hidden);
+            }
         }
+        stage("  over");
         // Then what lies under it is put in its place.
         let mut under = vec![[0.0f32; 3]; w * h];
         let mut covers = vec![false; w * h];
@@ -846,6 +852,7 @@ impl<'a> Layers<'a> {
                 under[i] = if !covers[i] { left[i] } else { [0, 1, 2].map(|c: usize| under[i][c].min(left[i][c].max(0.0) + faint)) };
             }
         }
+        stage("  under");
         // The darker of the two inks, and how much lighter it is under the other one.
         let lighter = |i: usize| if is_over { left[i] } else { under[i] };
         let light = if is_over { self.strong } else { self.light.unwrap_or(self.strong) };
@@ -882,6 +889,7 @@ impl<'a> Layers<'a> {
                 mix.colours.dark = dark;
             }
         }
+        stage("  colours");
         // The line's ink, as it would be on bare paper.
         let beneath: Vec<[f32; 3]> = under.iter().zip(mix.paper.iter()).map(|(u, p)| sub(*p, *u)).collect();
         let bare_ink = |i: usize| {
@@ -923,6 +931,37 @@ impl<'a> Layers<'a> {
             ],
         );
         Some((lifted, mix))
+    }
+
+    /// Take from `left`, what the line's ink takes from the paper, the pieces of which nothing is seen: they are all where other
+    /// ink hides it, and there a stroke of that looks a little like one of the line's.
+    fn only_seen(&self, left: &mut [[f32; 3]], hidden: &[bool]) {
+        let (w, h) = (self.picture.w, self.picture.h);
+        let ink = |left: &[[f32; 3]], i: usize| length(left[i]) > self.faint;
+        let guessed = |i: usize| hidden[i] && self.seen[i].is_none();
+        let mut done = vec![false; w * h];
+        for start in 0..w * h {
+            if done[start] || !guessed(start) || !ink(left, start) {
+                continue;
+            }
+            let (mut piece, mut next, mut seen) = (vec![start], 0, false);
+            done[start] = true;
+            while let Some(&i) = piece.get(next) {
+                next += 1;
+                let (x, y) = (i % w, i / w);
+                for n in (y.saturating_sub(1)..(y + 2).min(h)).flat_map(|y| (x.saturating_sub(1)..(x + 2).min(w)).map(move |x| y * w + x)) {
+                    if !guessed(n) {
+                        seen |= ink(left, n);
+                    } else if !done[n] && ink(left, n) {
+                        done[n] = true;
+                        piece.push(n);
+                    }
+                }
+            }
+            if !seen {
+                piece.into_iter().for_each(|i| left[i] = [0.0; 3]);
+            }
+        }
     }
 
     /// The paper in the middle of the line.
