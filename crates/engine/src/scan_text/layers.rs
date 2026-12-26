@@ -838,3 +838,75 @@ pub(super) fn look(name: &str, w: usize, pages: &[&[[f32; 3]]]) {
         let _ = std::fs::write(std::path::Path::new(&dir).join(format!("{n:03}-{name}.png")), png);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Taken off a page and laid on it again, a line's ink gives the page as it was, over or under another ink, on paper and
+    /// where a veil makes black lighter.
+    #[test]
+    fn ink_taken_off_and_laid_again_gives_the_same_page() {
+        let paper = [0.95, 0.94, 0.9];
+        for (light, veil) in [([0.2, 0.2, 0.18], [0.0; 3]), ([0.03, 0.27, 0.26], [0.22, 0.02, 0.02]), ([0.1, 0.75, 0.72], [-0.02, -0.06, -0.06])] {
+            for own_dark in [true, false] {
+                let mix = Mix { paper: Arc::new(vec![paper]), dark: [0.1; 3], light, veil, own_dark };
+                for (own, other) in [(0.3, 0.0), (0.5, 1.0), (0.4, 0.5), (0.1, 0.2)] {
+                    let whole = mix.whole(0);
+                    let (own_takes, other_takes) = if own_dark { (whole, light) } else { (light, whole) };
+                    let taken = own_takes.map(|v| v * own);
+                    let under = [0, 1, 2].map(|c: usize| paper[c] - other * other_takes[c]);
+                    let page = mix.laid(0, under, taken);
+                    let back = mix.without(0, page, taken);
+                    let off = length(sub(back, under));
+                    assert!(off < 0.03, "{own} over {other}, {own_dark}, {light:?}: {back:?} for {under:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn what_two_inks_look_like_where_they_cross_is_no_third_ink() {
+        let (black, red) = ([0.8, 0.8, 0.76], [0.1, 0.7, 0.68]);
+        let both = [0.82, 0.92, 0.87];
+        assert_eq!(crossing(&[black, red, both], 2, &[true; 3]), Some([1, 0]));
+        assert_eq!(crossing(&[black, red, [0.7, 0.2, 0.1]], 2, &[true; 3]), None, "blue isn't made of black and red");
+        let greys = [[0.8; 3], [0.2; 3], [0.5; 3]];
+        assert_eq!(crossing(&greys, 2, &[true; 3]), None, "of one colour any shade could be");
+    }
+
+    #[test]
+    fn shades_of_one_ink_are_one_and_inks_apart_stay_so() {
+        let found = merged(vec![[0.82, 0.7, 0.37], [0.72, 0.62, 0.32], [0.2, 0.17, 0.09], [0.84, 0.72, 0.38]]);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found.iter().any(|c| (c[0] - 0.793).abs() < 0.01), "{found:?}");
+    }
+
+    #[test]
+    fn spreading_reaches_as_far_every_way() {
+        let (w, h) = (11, 9);
+        let mut set = vec![false; w * h];
+        set[4 * w + 5] = true;
+        let wide = spread(&set, w, 3);
+        for i in 0..w * h {
+            let (x, y) = (i % w, i / w);
+            assert_eq!(wide[i], x.abs_diff(5) <= 3 && y.abs_diff(4) <= 3, "{x}, {y}");
+        }
+    }
+
+    /// A stroke that goes on under a bar is joined through it, along its own way, and paper stays paper.
+    #[test]
+    fn a_stroke_goes_on_under_what_hides_it() {
+        let (w, h) = (80, 60);
+        let stroke = |x: f32, y: f32| (3.0 - (y - 12.0 - 0.6 * x).abs()).clamp(0.0, 1.0) * 0.3;
+        let at = |i: usize| ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
+        let whole: Vec<[f32; 3]> = (0..w * h).map(at).map(|(x, y)| [stroke(x, y); 3]).collect();
+        let hidden: Vec<bool> = (0..w * h).map(at).map(|(x, _)| (36.0..44.0).contains(&x)).collect();
+        let mut taken: Vec<[f32; 3]> = whole.iter().zip(&hidden).map(|(t, hidden)| if *hidden { [0.0; 3] } else { *t }).collect();
+        let wanted: Vec<usize> = (0..w * h).filter(|i| hidden[*i] && (8..h - 8).contains(&(i / w))).collect();
+        go_on(&mut taken, w, &hidden, &wanted, length([0.3; 3]), 30);
+        let off: f32 = wanted.iter().map(|i| (taken[*i][0] - whole[*i][0]).abs()).sum();
+        let all: f32 = wanted.iter().map(|i| whole[*i][0]).sum();
+        assert!(off < 0.2 * all, "{off} off of {all}");
+    }
+}
