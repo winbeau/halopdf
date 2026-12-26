@@ -31,11 +31,20 @@ const WORN: f32 = 1.25;
 /// Whether how the inks of a row, `own`, and of those that cross it, `others`, look alone doesn't tell them apart: a mark is worn and
 /// as dark as text in places, or a seal is nearly as strong as what is written over it.
 pub(super) fn mixed_up(own: Option<Ink>, others: &[Ink]) -> bool {
+    confused(own, others, true)
+}
+
+/// The same for worn marks alone, whatever the colours are.
+pub(super) fn worn(own: Option<Ink>, others: &[Ink]) -> bool {
+    confused(own, others, false)
+}
+
+fn confused(own: Option<Ink>, others: &[Ink], by_colour: bool) -> bool {
     let strong = |ink: &Ink| length(ink.taken);
     own.is_some_and(|own| {
         others.iter().filter(|other| another(own.taken, other.taken)).any(|other| {
             let (light, dark) = if strong(&own) < strong(other) { (&own, other) } else { (other, &own) };
-            let coloured = hue(light.taken, dark.taken) < SAME;
+            let coloured = by_colour && hue(light.taken, dark.taken) < SAME;
             (coloured || light.most > WORN * strong(light)) && light.most.max(strong(light)) > NEARLY_AS_DARK * strong(dark)
         })
     })
@@ -158,5 +167,6 @@ mod tests {
             assert!(!mixed_up(Some(text), &[other]), "{name}");
         }
         assert!(!mixed_up(Some(text), &[text]) && !mixed_up(None, &[text]));
+        assert!(worn(Some(text), &[ink([0.34, 0.34, 0.33], 1.05)]) && !worn(Some(text), &[ink([0.15, 0.7, 0.68], 1.05)]), "a seal isn't worn");
     }
 }

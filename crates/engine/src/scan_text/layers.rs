@@ -772,6 +772,8 @@ pub(super) struct Layers<'a> {
     away: Vec<[f32; 3]>,
     /// How the inks look alone doesn't tell them apart ([`mixed_up`]).
     pub(super) mixed: bool,
+    /// A worn mark is why.
+    pub(super) worn: bool,
     /// Which pixels aren't bare paper, which are the line's own ink, and which are ink that lies over it.
     inked: Vec<bool>,
     own: Vec<bool>,
@@ -1054,6 +1056,7 @@ impl<'a> Layers<'a> {
             paper,
             away,
             mixed: mixed_up(ink, &others_inks(rows, line)),
+            worn: super::kinds::worn(ink, &others_inks(rows, line)),
             inked,
             own,
             over,
