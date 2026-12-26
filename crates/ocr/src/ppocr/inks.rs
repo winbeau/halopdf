@@ -18,6 +18,37 @@ const TEXT: f32 = 50.0;
 /// And to take the place of what was read on the page as it is.
 const CLEAR: f32 = 85.0;
 
+/// Whether a line on a sheet is text: a letter by itself may be a stroke of something else.
+fn says(line: &ReadLine) -> bool {
+    line.sure > if line.chars.len() > 1 { TEXT } else { 90.0 } && line.chars.iter().any(|c| c.0.is_alphanumeric())
+}
+
+/// How much a line says, and how surely.
+fn said(line: &ReadLine) -> f32 {
+    line.sure * line.chars.len() as f32
+}
+
+/// `lines` with each slanted one once: print whose colour isn't even may be found on two sheets.
+fn once(mut lines: Vec<ReadLine>) -> Vec<ReadLine> {
+    lines.sort_by(|a, b| b.copy.cmp(&a.copy).then(said(b).total_cmp(&said(a))));
+    let mut out: Vec<ReadLine> = Vec::with_capacity(lines.len());
+    for line in lines {
+        let same = |other: &&ReadLine| {
+            let apart = turned(directions::falls(&line.at), directions::falls(&other.at));
+            is_slanted(&line) && apart < 3.0 && line.at.height() > 0.6 * other.at.height()
+        };
+        if directions::covered(&line.at, out.iter().filter(same).map(|other| &other.at)) < 0.6 {
+            out.push(line);
+        }
+    }
+    out
+}
+
+/// Whether a line lies askew, neither level nor turned by a quarter.
+fn is_slanted(line: &ReadLine) -> bool {
+    line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05))
+}
+
 /// The lines on a sheet as a first look finds them.
 struct Glance {
     lines: Vec<RotatedRect>,
@@ -166,15 +197,21 @@ impl PpOcr {
                 // What is left of dark print's thin strokes lies as that does, and under it.
                 let same = lines.iter().map(|l| &l.at).filter(|l| turned(directions::falls(l), directions::falls(&line.at)) < 8.0);
                 let remains = inks.light[own] && directions::covered(&line.at, same) > 0.6;
-                line.sure > TEXT && line.chars.iter().any(|c| c.0.is_alphanumeric()) && !remains
+                says(line) && !remains
             });
             // Of level text a word that is there twice is no mark.
-            let slanted =
-                |line: &ReadLine| line.line.words.first().and_then(|word| word.tilt).is_some_and(|at| at.along.iter().all(|v| v.abs() > 0.05));
-            let (slanted, level): (Vec<_>, Vec<_>) = read.into_iter().partition(slanted);
-            let read: Vec<ReadLine> = level.into_iter().chain(compared(slanted, inks, own as u8)).collect();
-            read.iter().for_each(|line| told[own].take(&line.at));
-            lines.extend(read);
+            let (slanted, mut level): (Vec<_>, Vec<_>) = read.into_iter().partition(is_slanted);
+            let slanted = compared(slanted, inks, own as u8);
+            slanted.iter().for_each(|line| told[own].take(&line.at));
+            lines.extend(slanted);
+            // What says most first: a part of it may have been found by itself, too.
+            level.sort_by(|a, b| said(b).total_cmp(&said(a)));
+            for line in level {
+                if told[own].share(&line.at) < 0.5 {
+                    told[own].take(&line.at);
+                    lines.push(line);
+                }
+            }
         }
         let known = |at: &RotatedRect| {
             let (taken, all) = told.iter().map(|told| told.count(at)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
@@ -182,9 +219,9 @@ impl PpOcr {
         };
         let rest: Vec<RotatedRect> = found.iter().filter(|at| !known(at)).copied().collect();
         for (at, laid) in rest.iter().zip(directions::settled(image, &rest)) {
-            lines.extend(self.line(image, at, laid, &mut ends)?.filter(|l| l.sure > TEXT));
+            lines.extend(self.line(image, at, laid, &mut ends)?.filter(says));
         }
-        Ok(arranged(lines))
+        Ok(arranged(once(lines)))
     }
 
     /// The text of the page as it is, but for the lines that other ink crosses: those are read on their own sheet where that is
@@ -234,7 +271,6 @@ impl PpOcr {
     /// Whether there were any.
     fn put_in(&self, lines: &mut Vec<ReadLine>, boxes: &[RotatedRect], inks: &Layers, own: usize, ends: &mut Ends) -> Result<bool, OcrError> {
         let mut any = false;
-        let said = |line: &ReadLine| line.sure * line.chars.len() as f32;
         let ink = |at: &RotatedRect| inks.pixels(at).filter(|i| usize::from(inks.whose[*i]) == own).collect::<Vec<_>>();
         for (at, laid) in boxes.iter().zip(directions::settled(&inks.images[own], boxes)) {
             if !crossed(inks, at, own, true) {
