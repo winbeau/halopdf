@@ -98,6 +98,11 @@ impl TextFrame {
         TextFrame { rect, slant: Slant::default() }
     }
 
+    /// Whether its text is level on screen.
+    pub(super) fn is_level(self) -> bool {
+        self.slant.is_level()
+    }
+
     /// The box `at`, on screen.
     fn of(at: &Tilted) -> Self {
         let pos = |[x, y]: [f64; 2]| pos2(x as f32, y as f32);

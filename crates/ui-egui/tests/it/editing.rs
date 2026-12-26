@@ -5961,14 +5961,22 @@ fn paragraph_drag_points(h: &Harness<'static, HaloPdfApp>, text: &str, offset: [
     (xf.user_rect(&doc.info, 0, b.rect.map(|v| v as f32)).center(), xf.user_rect(&doc.info, 0, moved).center())
 }
 
-/// [`paragraph_drag_points`] on the paragraph's frame, above the middle of its letters on screen, by which a drag moves it.
+/// [`paragraph_drag_points`] on the paragraph's frame, above the middle of its letters as they stand, by which a drag moves it.
 fn paragraph_frame_points(h: &Harness<'static, HaloPdfApp>, text: &str, offset: [f64; 2]) -> (egui::Pos2, egui::Pos2) {
     let (from, to) = paragraph_drag_points(h, text, offset);
     let app = h.state();
     let doc = app.session.get(app.views[0].id).unwrap();
     let b = doc.text_blocks(0).into_iter().rfind(|b| b.text == text).unwrap();
-    let up = app.views[0].page_xform(0).unwrap().user_rect(&doc.info, 0, b.rect.map(|v| v as f32)).height() / 2.0 + 4.0;
-    (from - egui::vec2(0.0, up), to - egui::vec2(0.0, up))
+    let xf = app.views[0].page_xform(0).unwrap();
+    let size = xf.user_rect(&doc.info, 0, b.rect.map(|v| v as f32)).size() / 2.0 + egui::Vec2::splat(4.0);
+    // The page is shown turned by its own turn and the view's, and its letters with it.
+    let up = match (doc.info.pages[0].rotation + xf.rot) % 360 {
+        90 => egui::vec2(size.x, 0.0),
+        180 => egui::vec2(0.0, size.y),
+        270 => egui::vec2(-size.x, 0.0),
+        _ => egui::vec2(0.0, -size.y),
+    };
+    (from + up, to + up)
 }
 
 fn drag_paragraph(h: &mut Harness<'static, HaloPdfApp>, text: &str, offset: [f64; 2]) {

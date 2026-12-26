@@ -304,7 +304,8 @@ fn recognized_words_move_with_their_picture_alone() {
     assert!(moved(&was.0, &now.0) && moved(&was.1, &now.1), "{was:?} -> {now:?}");
 }
 
-/// On a page that lies on its side the rows run down the screen: the frame moves the paragraph from any side of it.
+/// On a page that lies on its side the rows run down the screen: the frame is above and below them as they stand, and moves the
+/// paragraph from there, and their ends set its width, as on an upright page.
 #[test]
 fn the_frame_goes_round_the_text_of_a_turned_page() {
     let mut h = harness();
@@ -320,7 +321,8 @@ fn the_frame_goes_round_the_text_of_a_turned_page() {
     };
     let r = boxes(&h);
     assert!(r.height() > r.width(), "the row runs down");
-    let sides: [(Pos2, Vec2); 2] = [(r.left_center(), vec2(-5.0, 0.0)), (r.center_top(), vec2(0.0, -5.0))];
+    assert_eq!(cursor(&mut h, r.center_top() + vec2(0.0, -5.0)), CursorIcon::ResizeVertical, "where the row starts");
+    let sides: [(Pos2, Vec2); 2] = [(r.left_center(), vec2(-5.0, 0.0)), (r.right_center(), vec2(5.0, 0.0))];
     for (n, (side, out)) in sides.into_iter().enumerate() {
         let edge = side + out + (boxes(&h).min - r.min);
         assert_eq!(cursor(&mut h, edge), CursorIcon::Move);
@@ -471,7 +473,7 @@ fn a_drag_that_comes_back_selects_in_its_paragraph() {
     assert_eq!(depth(&h), 0);
 }
 
-/// On a page that lies on its side a drag selects the letters it goes along.
+/// On a page that lies on its side a drag selects the letters it goes along, in the paragraph it opens, as on an upright page.
 #[test]
 fn a_drag_along_the_rows_of_a_turned_page_selects_them() {
     let mut h = harness();
@@ -491,8 +493,11 @@ fn a_drag_along_the_rows_of_a_turned_page_selects_them() {
     h.run_steps(3);
     let (from, to) = (glyph(&h, start), glyph(&h, start + 8));
     assert!((to.y - from.y).abs() > (to.x - from.x).abs() * 4.0, "the row runs down the screen: {from:?} {to:?}");
+    // From the start of its first letter to the end of its last.
+    let half = |n: usize| h.state().views[0].glyph_screen_rect(0, n).unwrap().height() / 2.0;
+    let (from, to) = (from - vec2(0.0, half(start)), to + vec2(0.0, half(start + 8)));
     drag(&mut h, from, to);
-    assert_eq!(h.state().views[0].selected_text().as_deref(), Some("first row"));
+    assert_eq!(selected(&h), "first row");
 }
 
 /// Text in grouped artwork is made editable by the first drag along it, with those letters selected.

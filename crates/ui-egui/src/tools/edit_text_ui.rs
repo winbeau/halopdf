@@ -1784,14 +1784,7 @@ fn editor_session(
     let frame = [framed.path(&body.view)];
     let _ = SelectionOutline::solid(tl!("Text editing line").to_string(), &frame).show_at(ui, page_clip);
     ed.overflow = laid.overflow && !scan.redraws();
-    // An editor entirely outside its page has no visible or interactive area.
-    let shown = live.intersect(page_clip);
-    if !shown.is_positive() {
-        return None;
-    }
-    // Beside the frame of slanted text, in the box round it, a press is for what lies there.
-    let beside = under.is_some_and(|under| under.other || !framed.contains(under.at));
-    let editor_rect = if beside { off(shown, text) } else { shown };
+    let editor_rect = area_of(text, page_clip, under)?;
     let len = ed.text.chars().count();
     let mut selection = ed.selection.map_or_else(|| TextSelection::caret_at(len), |s| TextSelection::new(s.anchor.min(len), s.caret.min(len)));
     let origin = ed.rect.min;
@@ -1800,8 +1793,12 @@ fn editor_session(
     let fresh = std::mem::replace(&mut ed.focus, false);
     let redraws = scan.redraws();
     let typed_off = letters.as_ref().map_or(draft.is_some_and(|draft| draft.off_page), |placed| placed.leaves_page());
-    let over_text =
-        scan.placed.as_ref().zip(ed.source.as_ref()).zip(info.pages.get(page)).map(|((placed, source), info)| placed.runs_over(info, ed.turn, source));
+    let over_text = scan
+        .placed
+        .as_ref()
+        .zip(ed.source.as_ref())
+        .zip(info.pages.get(page))
+        .map(|((placed, source), info)| placed.runs_over(info, ed.turn, source));
     let over_text = over_text.or_else(|| match &letters.as_ref()?.picture {
         Picture::Letters(preview) => Some(preview.layout.over_text || ed.is_over_text(preview.layout.draft_rect)),
         Picture::Scan(_) => None,
@@ -1964,9 +1961,15 @@ fn under_pointer(
     Some(UnderPointer { at, other })
 }
 
-/// A spot of `shown`, the box round the slanted `text`, that the pointer isn't at when it is beside the text.
-fn off(shown: Rect, text: TextFrame) -> Rect {
-    Rect::from_center_size(shown.clamp(text.bounds().center()), Vec2::splat(1.0)).intersect(shown)
+/// The upright box that takes the presses for the open `text`, with the pointer over `under`. An editor entirely outside `page`,
+/// the part of its page that is in view, has no visible or interactive area.
+fn area_of(text: TextFrame, page: Rect, under: Option<UnderPointer>) -> Option<Rect> {
+    let shown = text.bounds().intersect(page);
+    // Level text fills the box round it. Beside the frame of slanted text, in the box round that, a press is for what lies
+    // there: only a spot in the middle, which the pointer isn't at, is the editor's then.
+    let beside = !text.is_level() && under.is_some_and(|under| under.other || !text.expand(ROOM).contains(under.at));
+    let spot = || Rect::from_center_size(shown.clamp(text.bounds().center()), Vec2::splat(1.0)).intersect(shown);
+    shown.is_positive().then(|| if beside { spot() } else { shown })
 }
 
 /// Follows a press that began in the open text, whose editor is at `text` of `page` and has the button (`held`): a drag can go on
