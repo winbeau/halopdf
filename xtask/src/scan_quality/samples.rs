@@ -78,15 +78,37 @@ fn mark(text: &str, set: Type, ink: [u8; 3], strength: f64, falls: f64, at: [f64
     Row { text: text.into(), set, kind: Kind::Mark, ink, strength, way: Way::Straight(falls), at, tracking: 0.0, hollow: None }
 }
 
-/// The marks that say `text`, the one nearest the middle of the page first.
-fn nearest(rows: &[Row], text: &str, (w, h): (usize, usize)) -> Result<usize> {
-    let off = |r: &Row| {
-        let (sin, cos) = r.falls().unwrap_or(0.0).to_radians().sin_cos();
-        let half = 0.5 * r.set.size * r.text.chars().count() as f64;
-        (r.at[0] + half * cos - 0.5 * w as f64).hypot(r.at[1] + half * sin - 0.5 * h as f64)
-    };
-    let found = rows.iter().enumerate().filter(|(_, r)| r.kind == Kind::Mark && r.text == text);
-    found.min_by(|a, b| off(a.1).total_cmp(&off(b.1))).map(|(i, _)| i).with_context(|| format!("no mark says {text}"))
+/// A change in a watermark that is whole on the page, and one in a watermark that the edge of the page cuts, if there is any: of all
+/// that have one of `words` whole, those where most of it is crossed by the text.
+fn marks_to_change(sheet: &Sheet, words: &[(&'static str, &'static str)]) -> Result<Vec<Change>> {
+    let body = sheet.rows.iter().filter(|r| r.kind == Kind::Body).map(|r| sheet.cover(r)).collect::<Result<Vec<_>>>()?;
+    let times = sheet.grown.unwrap_or(1.0);
+    // How much of the word's ink lies where the text has some, too.
+    let mut best: [Option<(usize, Change)>; 2] = [None, None];
+    for (k, row) in sheet.rows.iter().enumerate().filter(|(_, r)| r.kind == Kind::Mark) {
+        let (placed, own) = (sheet.placed(row)?, sheet.cover(row)?);
+        let cut = placed.iter().any(|(_, whole)| !whole);
+        if placed.iter().filter(|(_, whole)| *whole).count() < 2 {
+            continue;
+        }
+        for (old, new) in words {
+            let Some(at) = row.text.find(old).map(|at| row.text[..at].chars().count()) else { continue };
+            let word = &placed[at..at + old.chars().count()];
+            if word.iter().any(|(_, whole)| !whole) {
+                continue;
+            }
+            let points = word.iter().flat_map(|(l, _)| l.corners).map(|p| p.map(|v| v / times));
+            let b = points.fold([f64::MAX, f64::MAX, 0.0, 0.0], |b: [f64; 4], p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]);
+            let [x0, y0, x1, y1] = b.map(|v| v as usize);
+            let crossed = |(x, y): &(usize, usize)| own.at(*x, *y) > 0.5 && body.iter().any(|c| c.at(*x, *y) > 0.5);
+            let n = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter(crossed).count();
+            let slot = &mut best[usize::from(cut)];
+            if slot.as_ref().is_none_or(|(most, _)| n > *most) {
+                *slot = Some((n, Change(k, old, new)));
+            }
+        }
+    }
+    Ok(best.into_iter().flatten().map(|(_, change)| change).collect())
 }
 
 /// The rows of an ordinary Chinese page.
@@ -150,7 +172,7 @@ fn certificate(set: &mut Set) -> Result<Case> {
             shapes.push((Shape::Ring { centre: [x + dx, y + dy], radius, width: 4.0 }, Kind::Body, blue));
         }
     }
-    let changes = vec![
+    let mut changes = vec![
         Change(0, "誉", "光"),
         Change(1, "证", "文"),
         Change(2, "借阅", "交流"),
@@ -161,21 +183,21 @@ fn certificate(set: &mut Set) -> Result<Case> {
         Change(7, "0000", "5802"),
         Change(8, "组织", "评审"),
         Change(9, "25", "28"),
-        Change(nearest(&all, &long.text, SIZE)?, "阅读", "诗歌"),
-        Change(nearest(&all, &short.text, SIZE)?, "2026", "2025"),
     ];
     let sheet = Sheet { size: SIZE, paper: PHOTO, shapes, rows: all, over: false, turned: 0.0, blur: 0.9, quality: 85, grown: None, grain: 0 };
+    changes.extend(marks_to_change(&sheet, &[("阅读", "诗歌"), ("示例", "演示"), ("证书", "奖状")])?);
+    changes.extend(marks_to_change(&sheet, &[("2026", "2025")])?);
     Ok(Case { name: "certificate", ppi: 205.0, sheet, changes, typed: None })
 }
 
 /// [`PROSE`] under the marks `marks`, one of which is changed too. The words of `changes` lie under a mark, but for one that
 /// shows how a word beside them comes out.
-fn marked(name: &'static str, set: &Type, marks: Vec<Row>, changes: &[Change], (old, new): (&'static str, &'static str)) -> Result<Case> {
+fn marked(name: &'static str, set: &Type, marks: Vec<Row>, changes: &[Change], words: &[(&'static str, &'static str)]) -> Result<Case> {
     let mut all = rows(&PROSE, set, [130.0, 190.0], 92.0);
-    let text = marks.iter().find(|m| m.text.contains(old)).map(|m| m.text.clone()).with_context(|| format!("no mark has {old}"))?;
     all.extend(marks);
-    let mark = Change(nearest(&all, &text, SHEET)?, old, new);
-    Ok(Case { name, ppi: 150.0, sheet: plain_sheet(all), changes: changes.iter().copied().chain([mark]).collect(), typed: None })
+    let sheet = plain_sheet(all);
+    let changes = changes.iter().copied().chain(marks_to_change(&sheet, words)?).collect();
+    Ok(Case { name, ppi: 150.0, sheet, changes, typed: None })
 }
 
 /// The samples.
@@ -186,13 +208,31 @@ pub(super) fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
     let beside = Change(5, "三天", "五天");
     let dense = mark("内部资料请勿外传", set.face(SONGTI_BOLD, 40.0)?, [134, 134, 138], 1.0, -30.0, [500.0, 560.0]);
     let changes = [Change(1, "不能", "不得"), Change(3, "合格", "优秀"), Change(5, "参加", "出席")];
-    out.push(marked("dark and dense", &book, all_over(SHEET, &dense, 420.0, 112.0), &changes, ("请勿", "不可"))?);
+    out.push(marked(
+        "dark and dense",
+        &book,
+        all_over(SHEET, &dense, 420.0, 112.0),
+        &changes,
+        &[("请勿", "不可"), ("资料", "文件"), ("内部", "公开")],
+    )?);
     let red = mark("示例单位专用", set.face(HEITI, 62.0)?, [220, 36, 36], 0.34, -35.0, [470.0, 620.0]);
     let blue = Row { ink: [36, 76, 214], way: Way::Straight(28.0), at: [470.0, 380.0], ..red.clone() };
     let changes = [Change(1, "更换", "变动"), Change(3, "合格", "优秀"), Change(4, "操作", "动手"), beside];
-    out.push(marked("red over the text", &bold, all_over(SHEET, &red, 560.0, 210.0), &changes, ("专用", "存档"))?);
+    out.push(marked(
+        "red over the text",
+        &bold,
+        all_over(SHEET, &red, 560.0, 210.0),
+        &changes,
+        &[("专用", "存档"), ("单位", "公司"), ("示例", "演示")],
+    )?);
     let changes = [Change(1, "最多", "至少"), Change(3, "合格", "优秀"), Change(4, "实际", "动手"), beside];
-    out.push(marked("blue over the text", &bold, all_over(SHEET, &blue, 560.0, 210.0), &changes, ("单位", "公司"))?);
+    out.push(marked(
+        "blue over the text",
+        &bold,
+        all_over(SHEET, &blue, 560.0, 210.0),
+        &changes,
+        &[("单位", "公司"), ("内部", "外部"), ("使用", "参考")],
+    )?);
     for case in out.iter_mut().skip(2) {
         case.sheet.over = true;
         case.sheet.rows[3].ink = [186, 30, 36];
@@ -200,17 +240,17 @@ pub(super) fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
     let big = Row { tracking: 0.1, ..mark("机密", set.face(HEITI, 470.0)?, [206, 206, 212], 1.0, -30.0, [300.0, 875.0]) };
     let hollow = Row { hollow: Some(9.0), ink: [222, 70, 70], strength: 0.8, ..big.clone() };
     let changes = [Change(1, "随意", "自行"), Change(4, "笔试", "面谈"), Change(5, "参加", "出席"), Change(0, "学员", "居民")];
-    out.push(marked("one large word", &book, vec![big], &changes, ("机", "绝"))?);
-    out.push(marked("one large outline", &book, vec![hollow], &changes, ("机", "绝"))?);
+    out.push(marked("one large word", &book, vec![big], &changes, &[("机", "绝"), ("密", "要")])?);
+    out.push(marked("one large outline", &book, vec![hollow], &changes, &[("机", "绝"), ("密", "要")])?);
     out.push(table(set)?);
     out.push(contract(set)?);
     let faint = mark("示例单位内部使用", set.face(SONGTI_BOLD, 44.0)?, [186, 186, 190], 1.0, -35.0, [480.0, 640.0]);
     let faint = all_over(SHEET, &faint, 520.0, 170.0);
     let changes = [Change(1, "选择", "报读"), Change(3, "组织", "安排"), beside];
-    let mut askew = marked("askew by 2 degrees", &book, faint.clone(), &changes, ("单位", "公司"))?;
+    let mut askew = marked("askew by 2 degrees", &book, faint.clone(), &changes, &[("单位", "公司"), ("内部", "外部"), ("使用", "参考")])?;
     askew.sheet.turned = 2.0;
     out.push(askew);
-    let mut poor = marked("compressed and enlarged", &bold, faint, &changes, ("单位", "公司"))?;
+    let mut poor = marked("compressed and enlarged", &bold, faint, &changes, &[("单位", "公司"), ("内部", "外部"), ("使用", "参考")])?;
     // Drawn as small as it was taken from the screen, then made as large as the others.
     const LESS: f64 = 0.62;
     for row in &mut poor.sheet.rows {
@@ -221,7 +261,13 @@ pub(super) fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
     out.push(poor);
     out.push(directions(set)?);
     out.push(seal(set)?);
-    for (name, mark) in [("typed, marks as text", Mark::Text), ("typed, marks in a form", Mark::Form), ("typed, marks a picture", Mark::Picture)] {
+    let ways = [
+        ("typed, marks as text", Mark::Text),
+        ("typed, marks beneath", Mark::Beneath),
+        ("typed, marks in a form", Mark::Form),
+        ("typed, marks a picture", Mark::Picture),
+    ];
+    for (name, mark) in ways {
         out.push(typed_page(set, name, mark)?);
     }
     Ok(out)
@@ -241,10 +287,10 @@ fn typed_page(set: &mut Set, name: &'static str, mark: Mark) -> Result<Case> {
     let grey = self::mark("示例单位内部使用", set.kai(60.0)?, [90, 90, 96], 0.4, -35.0, [330.0, 640.0]);
     all.extend(all_over(SHEET, &grey, 660.0, 230.0));
     let mut changes = vec![Change(1, "学员", "居民"), Change(3, "合格", "优秀"), Change(4, "second", "fourth"), Change(6, "keys", "bags")];
+    let sheet = Sheet { over: mark != Mark::Beneath, ..plain_sheet(all) };
     if mark != Mark::Picture {
-        changes.push(Change(nearest(&all, &grey.text, SHEET)?, "单位", "公司"));
+        changes.extend(marks_to_change(&sheet, &[("单位", "公司"), ("内部", "外部"), ("示例", "演示")])?);
     }
-    let sheet = plain_sheet(all);
     let press = Press::of(&sheet, 150.0)?;
     Ok(Case { name, ppi: 150.0, sheet, changes, typed: Some((press, mark)) })
 }
@@ -282,13 +328,13 @@ fn table(set: &mut Set) -> Result<Case> {
     ];
     let grey = mark("样张仅供测试", set.face(SONGTI_BOLD, 50.0)?, [178, 178, 184], 1.0, -35.0, [480.0, 620.0]);
     all.extend(all_over(SHEET, &grey, 480.0, 170.0));
-    changes.push(Change(nearest(&all, &grey.text, SHEET)?, "测试", "练习"));
     let ink = [60, 60, 66];
     let mut sheet = plain_sheet(all);
     let (left, right, top, bottom) = (columns[0], 1300.0, 110.0, 110.0 + 96.0 * lines.len() as f64);
     let across = (0..=lines.len()).map(|j| top + 96.0 * j as f64).map(|y| Shape::Line { from: [left, y], to: [right, y], width: 2.0 });
     let down = columns.into_iter().chain([right]).map(|x| Shape::Line { from: [x, top], to: [x, bottom], width: 2.0 });
     sheet.shapes = across.chain(down).map(|s| (s, Kind::Body, ink)).collect();
+    changes.extend(marks_to_change(&sheet, &[("测试", "练习"), ("样张", "草稿"), ("仅供", "只作")])?);
     Ok(Case { name: "table", ppi: 150.0, sheet, changes, typed: None })
 }
 
@@ -311,14 +357,10 @@ fn contract(set: &mut Set) -> Result<Case> {
         mark("CONFIDENTIAL", set.face(Face("Supplemental/Arial Bold.ttf", 0, None, 0.0, 0), 124.0)?, [198, 198, 204], 1.0, -33.0, [330.0, 800.0]);
     let above = [[-0.0, -430.0], [0.0, 0.0], [330.0, 390.0]].map(|[x, y]| Row { at: [grey.at[0] + x, grey.at[1] + y], ..grey.clone() });
     all.extend(above);
-    let changes = vec![
-        Change(0, "between", "amongst"),
-        Change(3, "days", "week"),
-        Change(6, "the", "its"),
-        Change(1, "March", "April"),
-        Change(nearest(&all, &grey.text, SHEET)?, "CONFID", "CREDID"),
-    ];
-    Ok(Case { name: "contract", ppi: 150.0, sheet: plain_sheet(all), changes, typed: None })
+    let mut changes = vec![Change(0, "between", "amongst"), Change(3, "days", "week"), Change(6, "the", "its"), Change(1, "March", "April")];
+    let sheet = plain_sheet(all);
+    changes.extend(marks_to_change(&sheet, &[("CONFID", "CREDID"), ("ENT", "UND")])?);
+    Ok(Case { name: "contract", ppi: 150.0, sheet, changes, typed: None })
 }
 
 /// Rows of text in several directions on one page.

@@ -14,6 +14,7 @@
 //! names them, and they are only used here. They have to be on the machine already (`target/scan-fonts`,
 //! or the folder `--fonts` names): nothing is downloaded unless `--fetch` asks for it.
 
+mod closely;
 mod print;
 mod samples;
 mod sheet;

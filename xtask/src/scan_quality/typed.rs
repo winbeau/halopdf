@@ -15,6 +15,8 @@ use super::sheet::{Kind, Row, Sheet, Way};
 pub enum Mark {
     /// As text among the page's own, seen through.
     Text,
+    /// The same, drawn before the page's text, which lies over it.
+    Beneath,
     /// As a drawing of its own that holds the text, marked as a watermark.
     Form,
     /// As a picture that is seen through.
@@ -110,7 +112,7 @@ impl Press {
         ))
     }
 
-    /// The page with `rows` on it, those of the watermark over the others and written as `mark` says.
+    /// The page with `rows` on it, those of the watermark written as `mark` says.
     pub fn page(&self, sheet: &Sheet, rows: &[Row], mark: Mark, ppi: f64) -> Result<Arc<Vec<u8>>> {
         let mut doc = Document::open(self.bare.clone()).map_err(|e| anyhow!("{e}"))?;
         let page = first_page(&doc)?;
@@ -128,8 +130,8 @@ impl Press {
             let pale = dict([("Type", Object::name("ExtGState")), ("ca", Object::Real(first.strength)), ("CA", Object::Real(first.strength))]);
             resources.set(b"ExtGState".to_vec(), Object::Dict(dict([("Pale", Object::Dict(pale))])));
             let (w, h) = (sheet.size.0 as f64 * 72.0 / ppi, sheet.size.1 as f64 * 72.0 / ppi);
-            content += &match mark {
-                Mark::Text => format!("q\n/Pale gs\n{}Q\n", show(Kind::Mark)?),
+            let own = match mark {
+                Mark::Text | Mark::Beneath => format!("q\n/Pale gs\n{}Q\n", show(Kind::Mark)?),
                 Mark::Form => {
                     let fonts = resources.get(b"Font").cloned().context("fonts")?;
                     let form = dict([
@@ -148,6 +150,7 @@ impl Press {
                     format!("q\n{w:.4} 0 0 {h:.4} 0 0 cm\n/Mark Do\nQ\n")
                 }
             };
+            content = if mark == Mark::Beneath { own + &content } else { content + &own };
         }
         let content = doc.add(Object::Stream(Stream::flate(Dict::new(), content.as_bytes())));
         doc.update_dict(page, |d| {
