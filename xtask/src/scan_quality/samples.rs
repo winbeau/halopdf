@@ -189,6 +189,10 @@ fn certificate(set: &mut Set) -> Result<Case> {
         Change(7, "0000", "5802"),
         Change(8, "组织", "评审"),
         Change(9, "25", "28"),
+        // Letters that the row has elsewhere, under a mark: what is copied is the letter, not the mark over it.
+        Change(0, "荣", "誉"),
+        Change(2, "书房", "阅读"),
+        Change(7, "1234", "1004"),
     ];
     let sheet = Sheet { size: SIZE, paper: PHOTO, shapes, rows: all, over: false, turned: 0.0, blur: 0.9, quality: 85, grown: None, grain: 0 };
     changes.extend(marks_to_change(&sheet, &[("阅读", "诗歌"), ("示例", "演示"), ("证书", "奖状")])?);
