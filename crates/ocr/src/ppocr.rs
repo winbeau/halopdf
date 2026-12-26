@@ -13,6 +13,8 @@ use rten_tensor::prelude::*;
 use rten_tensor::{NdTensor, NdTensorView, Tensor};
 
 use super::{LANGUAGES, Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Word};
+use crate::directions;
+use crate::layers::{self, Layers};
 
 /// The files, as ATTRIBUTION.toml names them, each with its SHA-256: nothing else is loaded.
 const DETECTION: (&str, &str) = ("ppocrv6-small-det.onnx", "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e");
@@ -74,6 +76,15 @@ const HEIGHT: usize = 48;
 const MIN_WIDTH: usize = 320;
 const MAX_WIDTH: usize = 3200;
 
+/// What a model takes for each colour, blue first: less its `mean` and over its `deviation`.
+struct Scale {
+    mean: [f32; 3],
+    deviation: [f32; 3],
+}
+
+const DETECTOR: Scale = Scale { mean: [0.406, 0.456, 0.485], deviation: [0.225, 0.224, 0.229] };
+const READER: Scale = Scale { mean: [0.5; 3], deviation: [0.5; 3] };
+
 /// A character read: how sure (0–1), and where along the line (0–1) its first and last step end.
 #[derive(Clone, Copy, Debug)]
 struct Read {
@@ -129,18 +140,22 @@ impl PpOcr {
         self.classes.iter().flatten().copied()
     }
 
-    /// The lines of text on `image`, unordered: their upright boxes.
-    fn detect(&self, image: &OcrImage) -> Result<Vec<RotatedRect>, OcrError> {
+    /// The lines of text on `image`, unordered: their boxes, as they lie. With `falls`, the page is looked at turned back by so
+    /// many degrees, so that lines that fall by as much are level.
+    fn detect(&self, image: &OcrImage, falls: f32) -> Result<Vec<RotatedRect>, OcrError> {
         let (w, h) = (image.width() as usize, image.height() as usize);
-        let shrink = (DETECT_PIXELS / (w as f64 * h as f64)).sqrt().min(1.0);
-        let side = |v: usize| ((v as f64 * shrink / STRIDE as f64).round() as usize).max(1) * STRIDE;
-        let (dw, dh) = (side(w), side(h));
         let whole = RotatedRect::new(PointF::from_yx(h as f32 / 2.0, w as f32 / 2.0), Vec2::from_yx(-1.0, 0.0), w as f32, h as f32);
-        let input = sample(image, &whole, dw, dh, dw, [0.406, 0.456, 0.485], [0.225, 0.224, 0.229]);
+        let (sin, cos) = falls.to_radians().sin_cos();
+        let (wide, high) = (whole.width() * cos.abs() + whole.height() * sin.abs(), whole.width() * sin.abs() + whole.height() * cos.abs());
+        let view = if falls == 0.0 { whole } else { RotatedRect::new(whole.center(), Vec2::from_yx(-cos, sin), wide, high) };
+        let shrink = (DETECT_PIXELS / (f64::from(view.width()) * f64::from(view.height()))).sqrt().min(1.0);
+        let side = |v: f32| ((f64::from(v) * shrink / STRIDE as f64).round() as usize).max(1) * STRIDE;
+        let (dw, dh) = (side(view.width()), side(view.height()));
+        let input = sample(image, &view, (dw, dh), dw, &DETECTOR, falls != 0.0);
         let map = run(&self.detection, input)?;
         let &[_, _, mh, mw] = map.shape() else { return Err(OcrError::Recognize("unexpected detector output".into())) };
         let map = map.into_shape([mh, mw]);
-        let (sx, sy) = (w as f32 / mw as f32, h as f32 / mh as f32);
+        let (sx, sy) = (view.width() / mw as f32, view.height() / mh as f32);
         let core = map.map(|p| *p > TEXT);
         let mut found = Vec::new();
         for outline in find_contours(core.view(), RetrievalMode::External).iter() {
@@ -151,7 +166,8 @@ impl PpOcr {
             }
             let (a, b) = (rect.width() + 1.0, rect.height() + 1.0);
             let grow = 2.0 * GROW * a * b / (2.0 * (a + b));
-            found.push(on_page(&rect, a + grow, b + grow, sx, sy));
+            let at = on_page(&rect, a + grow, b + grow, sx, sy);
+            found.push(if falls == 0.0 { at } else { turned_back(&at, &view) });
             if found.len() == MAX_LINES {
                 break;
             }
@@ -164,7 +180,7 @@ impl PpOcr {
         let wide = (at.width() / at.height().max(1.0) * HEIGHT as f32).ceil() as usize;
         let wide = wide.clamp(8, MAX_WIDTH);
         let padded = wide.max(MIN_WIDTH).next_multiple_of(8);
-        let input = sample(image, at, wide, HEIGHT, padded, [0.5; 3], [0.5; 3]);
+        let input = sample(image, at, (wide, HEIGHT), padded, &READER, false);
         let strip = Strip::of(input.view(), wide);
         let out = run(&self.recognition, input)?;
         let &[_, steps, classes] = out.shape() else { return Err(OcrError::Recognize("unexpected recogniser output".into())) };
@@ -229,15 +245,62 @@ impl PpOcr {
 
     /// The text on `image`, line by line in reading order.
     pub fn recognize(&self, image: &OcrImage) -> Result<Vec<Line>, OcrError> {
+        let found = whole_rows(self.detect(image, 0.0)?.iter().map(upright).collect());
+        if let Some(inks) = layers::layers(image) {
+            return self.recognize_inks(image, found, &inks);
+        }
         let mut lines = Vec::new();
-        for at in whole_rows(self.detect(image)?.iter().map(upright).collect()) {
-            let (read, strip) = self.read(image, &at)?;
-            let words = words(&strip.spaced(read), &at, &strip);
-            if !words.is_empty() {
-                lines.push(Line { words });
+        for (at, own) in found.iter().zip(directions::settled(&found)) {
+            lines.extend(self.line(image, at, own)?);
+        }
+        Ok(in_order(lines.into_iter().map(|l| l.line).collect()))
+    }
+
+    /// The text on a page whose inks cross: that of each ink with the others taken off, and what else was `found` on the page as
+    /// it is.
+    fn recognize_inks(&self, image: &OcrImage, found: Vec<RotatedRect>, inks: &Layers) -> Result<Vec<Line>, OcrError> {
+        let mut lines: Vec<(usize, ReadLine)> = Vec::new();
+        let mut told = Told { inks, taken: vec![false; inks.whose.len()] };
+        for (own, layer) in inks.layers.iter().enumerate() {
+            let boxes = self.detect_turned(&layer.image)?;
+            for (at, laid) in boxes.iter().zip(directions::settled(&boxes)) {
+                if let Some(line) = self.line(&layer.image, at, laid)?.filter(|l| l.sure > 50.0) {
+                    told.take(&line.at, own as u8);
+                    lines.push((own, line));
+                }
             }
         }
-        Ok(in_order(lines))
+        let rest: Vec<RotatedRect> = found.into_iter().filter(|at| told.share(at) < 0.5).collect();
+        for (at, laid) in rest.iter().zip(directions::settled(&rest)) {
+            if let Some(line) = self.line(image, at, laid)?.filter(|l| l.sure > 50.0) {
+                lines.push((usize::MAX, line));
+            }
+        }
+        Ok(lines.into_iter().map(|(_, l)| l.line).collect())
+    }
+
+    /// The lines on `image`, looked for once more with the page turned as most of its slanted lines lie, which finds them whole.
+    fn detect_turned(&self, image: &OcrImage) -> Result<Vec<RotatedRect>, OcrError> {
+        let first = whole_rows(self.detect(image, 0.0)?.iter().map(upright).collect());
+        let Some(falls) = directions::directions(&first).into_iter().next().filter(|falls| falls.abs() > 5.0) else { return Ok(first) };
+        let turned = whole_rows(self.detect(image, falls)?.iter().map(upright).collect());
+        let aside = |at: &RotatedRect| ((directions::falls(at) - falls + 45.0).rem_euclid(90.0) - 45.0).abs() > 8.0;
+        let (other, alike): (Vec<_>, Vec<_>) = first.into_iter().partition(|at| at.width() >= 3.0 * at.height() && aside(at));
+        let mut out: Vec<RotatedRect> = turned.into_iter().filter(|at| directions::covered(at, other.iter()) < 0.5).collect();
+        let missed: Vec<RotatedRect> = alike.into_iter().filter(|at| directions::covered(at, out.iter()) < 0.5).collect();
+        out.extend(other);
+        out.extend(missed);
+        Ok(out)
+    }
+
+    /// Read the line found in `at`, which lies as `laid` says when it isn't level. `None` when it says nothing.
+    fn line(&self, image: &OcrImage, at: &RotatedRect, laid: Option<RotatedRect>) -> Result<Option<ReadLine>, OcrError> {
+        let at = laid.unwrap_or(*at);
+        let (read, strip) = self.read(image, &at)?;
+        let sure = |read: &[Read]| 100.0 * read.iter().map(|r| r.sure).sum::<f32>() / read.len().max(1) as f32;
+        let sure = sure(&read);
+        let words = words(&strip.spaced(read), &at, &strip, laid.is_some());
+        Ok((!words.is_empty()).then_some(ReadLine { line: Line { words }, at, sure }))
     }
 
     /// The characters of the one line inside `line`, each with its box.
@@ -252,6 +315,52 @@ impl PpOcr {
         let (read, _) = self.read(image, &at).ok()?;
         let x = |t: f32| (left - pad + t * at.width()).clamp(left, right);
         Some(spans(&read).into_iter().zip(&read).map(|((a, b), r)| (r.char, [x(a), top, x(b), bottom])).collect())
+    }
+}
+
+/// A line, the box it was read in and how sure its characters are on average, 0–100.
+struct ReadLine {
+    line: Line,
+    at: RotatedRect,
+    sure: f32,
+}
+
+/// Which ink of a page was read already.
+struct Told<'a> {
+    inks: &'a Layers,
+    taken: Vec<bool>,
+}
+
+impl Told<'_> {
+    /// The pixels in `at`.
+    fn pixels(&self, at: &RotatedRect) -> impl Iterator<Item = usize> + use<> {
+        let (w, h) = (self.inks.width, self.taken.len() / self.inks.width);
+        let corners = at.corners();
+        let reach = |v: fn(&PointF) -> f32, most: usize| {
+            let (a, b) = corners.iter().map(v).fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+            a.floor().clamp(0.0, most as f32) as usize..b.ceil().clamp(0.0, most as f32) as usize
+        };
+        let (columns, rows, at) = (reach(|p| p.x, w), reach(|p| p.y, h), *at);
+        rows.flat_map(move |y| columns.clone().map(move |x| (x, y)))
+            .filter(move |(x, y)| at.contains(PointF::from_yx(*y as f32 + 0.5, *x as f32 + 0.5)))
+            .map(move |(x, y)| y * w + x)
+    }
+
+    /// The ink `own` in `at` was read.
+    fn take(&mut self, at: &RotatedRect, own: u8) {
+        for i in self.pixels(at) {
+            self.taken[i] |= self.inks.whose[i] == own;
+        }
+    }
+
+    /// How much of the ink in `at` was read.
+    fn share(&self, at: &RotatedRect) -> f32 {
+        let (mut taken, mut all) = (0, 0);
+        for i in self.pixels(at).filter(|i| self.inks.whose[*i] != layers::NONE) {
+            all += 1;
+            taken += usize::from(self.taken[i]);
+        }
+        taken as f32 / all.max(1) as f32
     }
 }
 
@@ -275,10 +384,9 @@ fn run(model: &rten::Model, input: NdTensor<f32, 4>) -> Result<Tensor<f32>, OcrE
     out.try_into().map_err(|e| failed(&e))
 }
 
-/// The part of `image` inside `at`, turned upright and scaled to `w` × `h`, as the models take it:
-/// blue, green, red, each less its `mean` and over its `deviation`. The row is `padded` wide, the
-/// rest zero.
-fn sample(image: &OcrImage, at: &RotatedRect, w: usize, h: usize, padded: usize, mean: [f32; 3], deviation: [f32; 3]) -> NdTensor<f32, 4> {
+/// The part of `image` inside `at`, turned upright and scaled to `w` × `h`, as the models take it. The row is `padded` wide,
+/// the rest zero. Beyond the page it goes on as at its edge, or is white with `bounded`.
+fn sample(image: &OcrImage, at: &RotatedRect, (w, h): (usize, usize), padded: usize, scale: &Scale, bounded: bool) -> NdTensor<f32, 4> {
     let (iw, ih) = (image.width() as usize, image.height() as usize);
     let up = at.up_axis();
     let (down, along) = ((-up.x, -up.y), (-up.y, up.x));
@@ -296,8 +404,12 @@ fn sample(image: &OcrImage, at: &RotatedRect, w: usize, h: usize, padded: usize,
                 for i in 0..nx {
                     let u = (x as f32 + (i as f32 + 0.5) / nx as f32) * sx - at.width() / 2.0;
                     let v = (y as f32 + (j as f32 + 0.5) / ny as f32) * sy - at.height() / 2.0;
-                    let px = (centre.x + u * along.0 + v * down.0 - 0.5).clamp(0.0, (iw - 1) as f32);
-                    let py = (centre.y + u * along.1 + v * down.1 - 0.5).clamp(0.0, (ih - 1) as f32);
+                    let (px, py) = (centre.x + u * along.0 + v * down.0 - 0.5, centre.y + u * along.1 + v * down.1 - 0.5);
+                    if bounded && !((-1.0..=iw as f32).contains(&px) && (-1.0..=ih as f32).contains(&py)) {
+                        sum.iter_mut().for_each(|s| *s += 255.0);
+                        continue;
+                    }
+                    let (px, py) = (px.clamp(0.0, (iw - 1) as f32), py.clamp(0.0, (ih - 1) as f32));
                     let (x0, y0) = (px as usize, py as usize);
                     let (x1, y1) = ((x0 + 1).min(iw - 1), (y0 + 1).min(ih - 1));
                     let (fx, fy) = (px - x0 as f32, py - y0 as f32);
@@ -315,11 +427,18 @@ fn sample(image: &OcrImage, at: &RotatedRect, w: usize, h: usize, padded: usize,
                 }
             }
             for c in 0..3 {
-                out[[0, c, y, x]] = (sum[c] / (255.0 * (nx * ny) as f32) - mean[c]) / deviation[c];
+                out[[0, c, y, x]] = (sum[c] / (255.0 * (nx * ny) as f32) - scale.mean[c]) / scale.deviation[c];
             }
         }
     }
     out
+}
+
+/// `at`, given in the picture of `view` that has it level, on the page.
+fn turned_back(at: &RotatedRect, view: &RotatedRect) -> RotatedRect {
+    let (c, up, by) = (at.center(), at.up_axis(), view.up_axis());
+    let centre = directions::point(view, c.x - 0.5 * view.width(), c.y - 0.5 * view.height());
+    RotatedRect::new(centre, Vec2::from_yx(up.x * by.x - up.y * by.y, -up.x * by.y - up.y * by.x), at.width(), at.height())
 }
 
 /// The smallest rectangle around `points`: one of its sides lies along a side of their hull.
@@ -600,8 +719,9 @@ fn align(words: &mut [(String, [f32; 4])]) {
     }
 }
 
-/// The words of a line read in `at`, split at its spaces, each with the upright box of its ink.
-fn words(read: &[Read], at: &RotatedRect, strip: &Strip) -> Vec<Word> {
+/// The words of a line read in `at`, split at its spaces, each with the box of its ink: upright, or with `slanted` as the line
+/// lies.
+fn words(read: &[Read], at: &RotatedRect, strip: &Strip, slanted: bool) -> Vec<Word> {
     let spans = spans(read);
     let (up, centre) = (at.up_axis(), at.center());
     let corner = |t: f32, v: f32| {
@@ -630,7 +750,13 @@ fn words(read: &[Read], at: &RotatedRect, strip: &Strip) -> Vec<Word> {
         })
         .unzip();
     align(&mut boxed);
+    let (own, whole) = (directions::tilted(at), [at.width(), at.height(), at.width(), at.height()]);
     let placed = |((text, [l, t, r, b]), sure): ((String, [f32; 4]), f32)| {
+        if slanted {
+            let mut part = [l, t, r, b].into_iter().zip(whole).map(|(share, whole)| f64::from(share * whole));
+            let part = [(); 4].map(|()| part.next().unwrap_or(0.0));
+            return Word::tilted(text, own.part(part), ID).with_confidence(100.0 * sure);
+        }
         let corners = [corner(l, t), corner(r, t), corner(r, b), corner(l, b)];
         let least = |v: fn(&(f32, f32)) -> f32| corners.iter().map(v).fold(f32::INFINITY, f32::min);
         let most = |v: fn(&(f32, f32)) -> f32| corners.iter().map(v).fold(f32::NEG_INFINITY, f32::max);
