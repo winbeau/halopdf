@@ -16,15 +16,38 @@ use super::sheet::{Kind, Letter, Paper, Row, Shape, Sheet, Way};
 use super::{Bench, Face, Fonts, Recognized, SLACK, SONGTI, TIMES, by_colour, grey, open, pdf, same_size, shown};
 
 /// What a sample has to come up to: of the level rows and of the turned ones, how many are found, how many characters are
-/// read, how many clicks mean the row they are on; and the error of each change. Recorded on 2026-12-25, before anything was
-/// done about watermarks.
+/// read, how many clicks mean the row they are on; and the error of each change, 1 where it can't be made.
 struct Known {
     level: [usize; 3],
     turned: [usize; 3],
     errors: &'static [f64],
 }
 
+/// Recorded on 2026-12-25, before anything was done about watermarks and turned text: most of it is what doesn't work.
+const KNOWN: &[(&str, Known)] = &[
+    (
+        "certificate",
+        Known {
+            level: [5, 45, 43],
+            turned: [10, 92, 79],
+            errors: &[1.000, 1.062, 1.000, 1.000, 1.000, 0.052, 1.000, 1.000, 1.892, 1.723, 1.000, 1.810],
+        },
+    ),
+    ("dark and dense", Known { level: [0, 0, 0], turned: [16, 96, 91], errors: &[1.000, 1.000, 1.000, 1.000] }),
+    ("red over the text", Known { level: [5, 111, 102], turned: [2, 10, 10], errors: &[0.148, 0.267, 1.000, 0.068, 1.000] }),
+    ("blue over the text", Known { level: [3, 70, 69], turned: [2, 10, 10], errors: &[0.371, 1.000, 1.000, 0.080, 1.000] }),
+    ("one large word", Known { level: [8, 193, 185], turned: [0, 0, 0], errors: &[0.297, 0.833, 0.647, 0.070, 1.000] }),
+    ("one large outline", Known { level: [8, 192, 186], turned: [0, 0, 0], errors: &[1.745, 0.598, 0.789, 0.149, 1.000] }),
+    ("table", Known { level: [22, 86, 69], turned: [4, 21, 19], errors: &[1.000, 1.000, 1.000, 1.000, 1.000, 0.074, 1.000] }),
+    ("contract", Known { level: [10, 544, 544], turned: [0, 0, 0], errors: &[0.778, 0.146, 0.867, 0.062, 1.000] }),
+    ("askew by 2 degrees", Known { level: [4, 87, 70], turned: [3, 20, 13], errors: &[1.000, 1.000, 0.107, 1.000] }),
+    ("compressed and enlarged", Known { level: [7, 154, 139], turned: [4, 26, 24], errors: &[1.000, 0.414, 0.264, 1.000] }),
+    ("several directions", Known { level: [2, 22, 22], turned: [3, 35, 35], errors: &[0.050, 0.935, 1.352, 0.881, 1.000, 1.000] }),
+    ("seal", Known { level: [4, 44, 44], turned: [0, 0, 0], errors: &[0.038, 1.937, 1.068, 0.114] }),
+];
+
 /// A word changed for another: the row it is in, of the sheet's.
+#[derive(Clone, Copy)]
 struct Change(usize, &'static str, &'static str);
 
 struct Case {
@@ -32,7 +55,6 @@ struct Case {
     ppi: f64,
     sheet: Sheet,
     changes: Vec<Change>,
-    known: Known,
 }
 
 /// A row of a sheet, where its letters are in the picture, and which paragraph was found for it.
@@ -78,6 +100,14 @@ fn in_both(a: &[char], b: &[char]) -> usize {
 
 fn letters_of(text: &str) -> Vec<char> {
     text.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// The paragraph `text` with `old` changed for `new` in the line of it that says `row`. `None` when that line hasn't got it.
+fn replaced(text: &str, row: &[char], old: &str, new: &str) -> Option<String> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let own = (0..lines.len()).max_by_key(|i| (in_both(row, &letters_of(lines[*i])), std::cmp::Reverse(*i)))?;
+    let line = lines[own].contains(old).then(|| lines[own].replacen(old, new, 1))?;
+    Some(lines.iter().enumerate().map(|(i, other)| if i == own { line.as_str() } else { other }).collect::<Vec<_>>().join("\n"))
 }
 
 /// The paragraphs read on a page, their boxes in pixels of the picture.
@@ -224,7 +254,9 @@ struct Outcome {
     /// How far the page is from one printed so, as a share of the change ([`apart`]).
     error: f64,
     /// How much of the other ink the changed letters covered is missing where they are gone: 0 none, 1 all.
-    gap: Option<f64>,
+    gap: f64,
+    /// In how many pixels that is.
+    crossed: usize,
     /// How many pixels away from the change are others, and the most one of them is off.
     elsewhere: (usize, u8),
     took: f64,
@@ -265,7 +297,8 @@ fn compare(pages: &Pages, frame: &Frame, strength: f64, crossed: impl Fn(usize) 
     let elsewhere = (0..near.len()).filter(|i| !near[*i]).map(off).filter(|d| *d > 0).fold((0, 0), |(n, most), d| (n + 1, d.max(most)));
     Ok(Outcome {
         error: apart(after, want, &first) / apart(was, want, &first),
-        gap: (gone.len() >= 12).then(|| apart(after, want, &gone) / ink.max(1e-9)),
+        gap: apart(after, want, &gone) / ink.max(1e-9),
+        crossed: gone.len(),
         elsewhere,
         took: 0.0,
     })
@@ -357,16 +390,22 @@ fn around(page: &Page, letters: &[Letter]) -> Page {
 impl Bench {
     /// Measure one sample. Whether it is as good as recorded.
     fn case(&mut self, case: &Case) -> Result<bool> {
-        let Case { name, ppi, sheet, changes, known } = case;
+        let Case { name, ppi, sheet, changes } = case;
+        let known = KNOWN.iter().find(|(of, _)| of == name).map(|(_, known)| known).context("no numbers are recorded for it")?;
         let texts = sheet.rows.iter().map(|row| sheet.letters(row)).collect::<Result<Vec<_>>>()?;
         // Of a watermark that runs off the page, a letter or two say nothing.
-        let index: Vec<usize> = (0..texts.len()).filter(|i| sheet.rows[*i].kind == Kind::Body || texts[*i].len() >= 4).collect();
+        let said = |i: &usize| sheet.rows[*i].kind == Kind::Body || texts[*i].len() >= 4 || texts[*i].len() == letters_of(&sheet.rows[*i].text).len();
+        let index: Vec<usize> = (0..texts.len()).filter(said).collect();
         let truth = |i: &usize| {
             let row = &sheet.rows[*i];
             Truth { kind: row.kind, falls: row.falls().map(|falls| falls + sheet.turned), letters: texts[*i].clone(), block: None }
         };
         let mut rows: Vec<Truth> = index.iter().map(truth).collect();
         let picture = pdf(&sheet.scanned(&sheet.rows)?, *ppi)?;
+        if let Some(dir) = &self.out {
+            // The scan itself, to open in the app.
+            std::fs::write(dir.join(format!("watermark-{name}.pdf")), picture.as_slice())?;
+        }
         let start = Instant::now();
         let (mut session, id) = open(&picture)?;
         session.recognize_text(id, &[], OcrSettings { native_text_only: true, ..Default::default() }).map_err(|e| anyhow!(e))?;
@@ -394,12 +433,15 @@ impl Bench {
             let mut other = sheet.rows.clone();
             other[*row].text = own.text.replacen(old, new, 1);
             let want = shown(&pdf(&sheet.scanned(&other)?, *ppi)?, *ppi)?;
-            let crossing: Vec<Row> = other.iter().filter(|r| (r.kind == Kind::Body) == (own.kind == Kind::Body)).cloned().collect();
-            let bare = shown(&pdf(&sheet.scanned(&crossing)?, *ppi)?, *ppi)?;
+            let crosses = |kind: Kind| (kind == Kind::Body) != (own.kind == Kind::Body);
+            let alone = Sheet { shapes: sheet.shapes.iter().filter(|(_, kind, _)| !crosses(*kind)).copied().collect(), ..sheet.clone() };
+            let bare = alone.scanned(&other.iter().filter(|r| !crosses(r.kind)).cloned().collect::<Vec<_>>())?;
+            let bare = shown(&pdf(&bare, *ppi)?, *ppi)?;
             let mut plain = false;
             let recognized = block.map(|block| {
                 let text = read.blocks[block].editor_text.clone();
-                (text.contains(old), Recognized { bytes: bytes.clone(), block, draft: text.replacen(old, new, 1), text })
+                let draft = replaced(&text, &letters_of(&own.text), old, new);
+                (draft.is_some(), Recognized { bytes: bytes.clone(), block, draft: draft.unwrap_or_default(), text })
             });
             let made = match &recognized {
                 None => Made::Not("not found"),
@@ -408,7 +450,8 @@ impl Bench {
             };
             let frame = Frame::of(&texts[*row]).context("a row without letters")?;
             let (before, now) = (sheet.cover(own)?, sheet.cover(&other[*row])?);
-            let crossers = sheet.rows.iter().filter(|r| (r.kind == Kind::Body) != (own.kind == Kind::Body)).map(|r| sheet.cover(r));
+            let crossers = sheet.rows.iter().filter(|r| crosses(r.kind)).map(|r| sheet.cover(r));
+            let crossers = crossers.chain(sheet.shapes.iter().filter(|(_, kind, _)| crosses(*kind)).map(|(shape, ..)| Ok(sheet.shape(*shape))));
             let crossers = crossers.collect::<Result<Vec<_>>>()?;
             let times = sheet.grown.unwrap_or(1.0);
             let crossed = |i: usize| {
@@ -421,7 +464,10 @@ impl Bench {
             };
             let mut out = compare(&Pages { was: &was, want: &want, bare: &bare, after: &after }, &frame, own.strength, crossed)?;
             let how = match made {
-                Made::Not(why) => why.to_owned(),
+                Made::Not(why) => {
+                    out.gap = 1.0;
+                    why.to_owned()
+                }
                 Made::Set(_, took, wrong) => {
                     out.took = took;
                     let plain = if plain { "typed over the scan" } else { "" };
@@ -431,7 +477,7 @@ impl Bench {
             let limit = known.errors.get(k).copied().unwrap_or(f64::INFINITY);
             let fine = out.error <= limit + SLACK;
             good &= fine;
-            let gap = out.gap.map_or("   –".into(), |g| format!("{g:>4.2}"));
+            let gap = if out.crossed < 12 { "   –          ".into() } else { format!("{:>4.2} of {:>4} px", out.gap, out.crossed) };
             let what = format!("{old} → {new}");
             println!(
                 "  change {what:<24} error {:>6.3} {limit:>6.3} {}  gap {gap}  elsewhere {:>6} px, at most {:>3}  {:.2} s  {how}",
@@ -575,15 +621,6 @@ const PROSE: [&str; 8] = [
     "其他事项另行通知，如有疑问可以向值班人员询问。",
 ];
 
-const NONE: Known = Known { level: [0; 3], turned: [0; 3], errors: &[] };
-
-/// A page of [`PROSE`] with changes in three of its rows.
-fn prose(set: &mut Set, face: Face) -> Result<(Vec<Row>, Vec<Change>)> {
-    let set = set.face(face, 36.0)?;
-    let changes = vec![Change(0, "学员", "居民"), Change(3, "合格", "优秀"), Change(5, "三天", "五天")];
-    Ok((rows(&PROSE, &set, [130.0, 190.0], 92.0), changes))
-}
-
 const SHEET: (usize, usize) = (1400, 1000);
 
 fn plain_sheet(rows: Vec<Row>) -> Sheet {
@@ -634,58 +671,66 @@ fn certificate(set: &mut Set) -> Result<Case> {
         }
     }
     let changes = vec![
-        Change(0, "荣", "声"),
+        Change(0, "誉", "光"),
         Change(1, "证", "文"),
-        Change(2, "云上", "林间"),
-        Change(3, "校园", "城市"),
-        Change(4, "二", "一"),
+        Change(2, "借阅", "交流"),
+        Change(3, "征集", "评选"),
+        Change(4, "等", "级"),
         Change(5, "李四", "周七"),
         Change(6, "甲", "丙"),
-        Change(7, "1234", "5678"),
+        Change(7, "0000", "5802"),
         Change(8, "组织", "评审"),
-        Change(9, "25", "18"),
+        Change(9, "25", "28"),
         Change(nearest(&all, &long.text, SIZE)?, "阅读", "诗歌"),
         Change(nearest(&all, &short.text, SIZE)?, "2026", "2025"),
     ];
     let sheet = Sheet { size: SIZE, paper: PHOTO, shapes, rows: all, over: false, turned: 0.0, blur: 0.9, quality: 85, grown: None };
-    Ok(Case { name: "certificate", ppi: 205.0, sheet, changes, known: NONE })
+    Ok(Case { name: "certificate", ppi: 205.0, sheet, changes })
 }
 
-/// A page of prose under the marks `marks`, one of which is changed too.
-fn marked(name: &'static str, set: &mut Set, face: Face, marks: Vec<Row>, (old, new): (&'static str, &'static str)) -> Result<Case> {
-    let (mut all, mut changes) = prose(set, face)?;
+/// [`PROSE`] under the marks `marks`, one of which is changed too. The words of `changes` lie under a mark, but for one that
+/// shows how a word beside them comes out.
+fn marked(name: &'static str, set: &Type, marks: Vec<Row>, changes: &[Change], (old, new): (&'static str, &'static str)) -> Result<Case> {
+    let mut all = rows(&PROSE, set, [130.0, 190.0], 92.0);
     let text = marks.iter().find(|m| m.text.contains(old)).map(|m| m.text.clone()).with_context(|| format!("no mark has {old}"))?;
     all.extend(marks);
-    changes.push(Change(nearest(&all, &text, SHEET)?, old, new));
-    Ok(Case { name, ppi: 150.0, sheet: plain_sheet(all), changes, known: NONE })
+    let mark = Change(nearest(&all, &text, SHEET)?, old, new);
+    Ok(Case { name, ppi: 150.0, sheet: plain_sheet(all), changes: changes.iter().copied().chain([mark]).collect() })
 }
 
 /// The samples. Their words are made up.
 fn cases(fonts: &mut Fonts) -> Result<Vec<Case>> {
     let set = &mut Set(fonts);
     let mut out = vec![certificate(set)?];
+    let (book, bold) = (set.face(SONGTI_BOOK, 36.0)?, set.face(SONGTI_BOLD, 36.0)?);
+    let beside = Change(5, "三天", "五天");
     let dense = mark("内部资料请勿外传", set.face(SONGTI_BOLD, 40.0)?, [134, 134, 138], 1.0, -30.0, [500.0, 560.0]);
-    out.push(marked("dark and dense", set, SONGTI_BOOK, all_over(SHEET, &dense, 420.0, 112.0), ("外传", "复印"))?);
-    for (name, ink, falls) in [("red over the text", [220, 36, 36], -35.0), ("blue over the text", [36, 76, 214], 28.0)] {
-        let wide = mark("示例单位专用", set.face(HEITI, 62.0)?, ink, 0.34, falls, [470.0, if falls < 0.0 { 620.0 } else { 380.0 }]);
-        let mut case = marked(name, set, SONGTI_BOLD, all_over(SHEET, &wide, 560.0, 210.0), ("专用", "存档"))?;
+    let changes = [Change(1, "不能", "不得"), Change(3, "合格", "优秀"), Change(5, "参加", "出席")];
+    out.push(marked("dark and dense", &book, all_over(SHEET, &dense, 420.0, 112.0), &changes, ("请勿", "不可"))?);
+    let red = mark("示例单位专用", set.face(HEITI, 62.0)?, [220, 36, 36], 0.34, -35.0, [470.0, 620.0]);
+    let blue = Row { ink: [36, 76, 214], way: Way::Straight(28.0), at: [470.0, 380.0], ..red.clone() };
+    let changes = [Change(1, "更换", "变动"), Change(3, "合格", "优秀"), Change(4, "操作", "动手"), beside];
+    out.push(marked("red over the text", &bold, all_over(SHEET, &red, 560.0, 210.0), &changes, ("专用", "存档"))?);
+    let changes = [Change(1, "最多", "至少"), Change(3, "合格", "优秀"), Change(4, "实际", "动手"), beside];
+    out.push(marked("blue over the text", &bold, all_over(SHEET, &blue, 560.0, 210.0), &changes, ("单位", "公司"))?);
+    for case in out.iter_mut().skip(2) {
         case.sheet.over = true;
-        case.sheet.rows.iter_mut().skip(3).take(1).for_each(|r| r.ink = [186, 30, 36]);
-        out.push(case);
+        case.sheet.rows[3].ink = [186, 30, 36];
     }
-    let big = Row { tracking: 0.1, ..mark("机密", set.face(HEITI, 470.0)?, [206, 206, 212], 1.0, -30.0, [300.0, 850.0]) };
-    out.push(marked("one large word", set, SONGTI_BOOK, vec![big.clone()], ("机", "绝"))?);
-    let hollow = Row { hollow: Some(9.0), ink: [222, 70, 70], strength: 0.8, ..big };
-    out.push(marked("one large outline", set, SONGTI_BOOK, vec![hollow], ("机", "绝"))?);
+    let big = Row { tracking: 0.1, ..mark("机密", set.face(HEITI, 470.0)?, [206, 206, 212], 1.0, -30.0, [300.0, 875.0]) };
+    let hollow = Row { hollow: Some(9.0), ink: [222, 70, 70], strength: 0.8, ..big.clone() };
+    let changes = [Change(1, "随意", "自行"), Change(4, "笔试", "面谈"), Change(5, "参加", "出席"), Change(0, "学员", "居民")];
+    out.push(marked("one large word", &book, vec![big], &changes, ("机", "绝"))?);
+    out.push(marked("one large outline", &book, vec![hollow], &changes, ("机", "绝"))?);
     out.push(table(set)?);
     out.push(contract(set)?);
-    let pale =
-        |set: &mut Set| Ok::<_, anyhow::Error>(mark("示例单位内部使用", set.face(SONGTI_BOLD, 44.0)?, [186, 186, 190], 1.0, -35.0, [480.0, 640.0]));
-    let faint = all_over(SHEET, &pale(set)?, 520.0, 170.0);
-    let mut askew = marked("askew by 2 degrees", set, SONGTI_BOOK, faint.clone(), ("内部", "外部"))?;
+    let faint = mark("示例单位内部使用", set.face(SONGTI_BOLD, 44.0)?, [186, 186, 190], 1.0, -35.0, [480.0, 640.0]);
+    let faint = all_over(SHEET, &faint, 520.0, 170.0);
+    let changes = [Change(1, "选择", "报读"), Change(3, "组织", "安排"), beside];
+    let mut askew = marked("askew by 2 degrees", &book, faint.clone(), &changes, ("单位", "公司"))?;
     askew.sheet.turned = 2.0;
     out.push(askew);
-    let mut poor = marked("compressed and enlarged", set, SONGTI_BOLD, faint, ("内部", "外部"))?;
+    let mut poor = marked("compressed and enlarged", &bold, faint, &changes, ("单位", "公司"))?;
     // Drawn as small as it was taken from the screen, then made as large as the others.
     const LESS: f64 = 0.62;
     for row in &mut poor.sheet.rows {
@@ -723,10 +768,12 @@ fn table(set: &mut Set) -> Result<Case> {
     }
     let find = |text: &str| all.iter().position(|r| r.text == text).with_context(|| format!("no cell says {text}"));
     let mut changes = vec![
+        Change(find("36.50")?, "36", "58"),
+        Change(find("4212.00")?, "00", "75"),
+        Change(find("C-11")?, "11", "24"),
+        Change(find("3999")?, "3999", "4068"),
+        Change(find("紧固螺栓")?, "螺栓", "铆钉"),
         Change(find("128")?, "128", "175"),
-        Change(find("4212.00")?, "4212", "4836"),
-        Change(find("B-07")?, "07", "09"),
-        Change(find("紧固螺栓")?, "紧固", "普通"),
     ];
     let grey = mark("样张仅供测试", set.face(SONGTI_BOLD, 50.0)?, [178, 178, 184], 1.0, -35.0, [480.0, 620.0]);
     all.extend(all_over(SHEET, &grey, 480.0, 170.0));
@@ -737,7 +784,7 @@ fn table(set: &mut Set) -> Result<Case> {
     let across = (0..=lines.len()).map(|j| top + 96.0 * j as f64).map(|y| Shape::Line { from: [left, y], to: [right, y], width: 2.0 });
     let down = columns.into_iter().chain([right]).map(|x| Shape::Line { from: [x, top], to: [x, bottom], width: 2.0 });
     sheet.shapes = across.chain(down).map(|s| (s, Kind::Body, ink)).collect();
-    Ok(Case { name: "table", ppi: 150.0, sheet, changes, known: NONE })
+    Ok(Case { name: "table", ppi: 150.0, sheet, changes })
 }
 
 fn contract(set: &mut Set) -> Result<Case> {
@@ -760,13 +807,13 @@ fn contract(set: &mut Set) -> Result<Case> {
     let above = [[-0.0, -430.0], [0.0, 0.0], [330.0, 390.0]].map(|[x, y]| Row { at: [grey.at[0] + x, grey.at[1] + y], ..grey.clone() });
     all.extend(above);
     let changes = vec![
+        Change(0, "between", "amongst"),
+        Change(3, "days", "week"),
+        Change(6, "the", "its"),
         Change(1, "March", "April"),
-        Change(3, "sixty", "forty"),
-        Change(6, "five", "nine"),
-        Change(9, "force", "place"),
         Change(nearest(&all, &grey.text, SHEET)?, "CONFID", "CREDID"),
     ];
-    Ok(Case { name: "contract", ppi: 150.0, sheet: plain_sheet(all), changes, known: NONE })
+    Ok(Case { name: "contract", ppi: 150.0, sheet: plain_sheet(all), changes })
 }
 
 /// Rows of text in several directions on one page.
@@ -790,7 +837,7 @@ fn directions(set: &mut Set) -> Result<Case> {
         Change(4, "竖排", "直排"),
         Change(5, "text", "line"),
     ];
-    Ok(Case { name: "several directions", ppi: 150.0, sheet: plain_sheet(all), changes, known: NONE })
+    Ok(Case { name: "several directions", ppi: 150.0, sheet: plain_sheet(all), changes })
 }
 
 /// Text round a seal, which nothing is asked of yet, and rows under it.
@@ -810,8 +857,8 @@ fn seal(set: &mut Set) -> Result<Case> {
         (Shape::Ring { centre: middle, radius: 225.0, width: 9.0 }, Kind::Seal, ink),
         (Shape::Star { centre: middle, radius: 62.0 }, Kind::Seal, ink),
     ];
-    let changes = vec![Change(0, "双方", "三方"), Change(1, "贸易", "建筑"), Change(2, "12", "11"), Change(4, "专用", "备案")];
-    Ok(Case { name: "seal", ppi: 150.0, sheet, changes, known: NONE })
+    let changes = vec![Change(0, "双方", "三方"), Change(1, "贸易", "建筑"), Change(2, "25日", "26号"), Change(4, "专用", "备案")];
+    Ok(Case { name: "seal", ppi: 150.0, sheet, changes })
 }
 
 #[cfg(test)]
@@ -860,6 +907,14 @@ mod tests {
         let mut other = want.clone();
         other.px[3 * w + 3] = [200; 3];
         assert_eq!(measure(&other).elsewhere, (1, 50));
+    }
+
+    /// A word that several rows of a paragraph have is changed in the row that is meant.
+    #[test]
+    fn a_word_is_changed_in_its_own_row() {
+        let row = letters_of("the second row");
+        assert_eq!(replaced("the first row\nthe second row", &row, "the", "its").as_deref(), Some("the first row\nits second row"));
+        assert_eq!(replaced("the first row\nsecond row", &row, "the", "its"), None);
     }
 
     #[test]
