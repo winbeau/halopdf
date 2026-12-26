@@ -867,7 +867,8 @@ impl ScanText {
             }
             let set = match fitted {
                 Some(fit) if fit.score >= GOOD => {
-                    let row = by_face(&lifted, &words, &fit, false);
+                    // What crosses a line makes it look a little less like its typeface.
+                    let row = by_face(&lifted, &words, &fit, mix.is_some() && fit.score >= CROSSED);
                     like = Some(fit.face);
                     row
                 }
@@ -1499,6 +1500,8 @@ fn tone(chars: &mut [Old], ink: &[Field; 3], all: &[[f32; 3]], from: f32) {
     }
 }
 
+/// The score from which the typeface of a line that other ink crosses is taken for its own.
+const CROSSED: f64 = 0.955;
 /// The score from which a line's typeface is thought to be the one, when other ink that crosses it is in the way yet.
 const NEARLY: f64 = 0.8;
 
