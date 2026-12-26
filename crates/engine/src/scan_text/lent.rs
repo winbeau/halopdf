@@ -176,21 +176,26 @@ impl ScanText {
             .filter(|(new, _, _)| *new > 0)
             .collect();
         lenders.sort_by_key(|(new, i, _)| (std::cmp::Reverse(*new), i.abs_diff(block)));
-        let mut out = self.clone();
         let mut chars = 0;
-        for (_, lender, long) in lenders.into_iter().take(LINES) {
+        let few = lenders.into_iter().take(LINES).take_while(|(.., long)| {
             chars += long;
-            if chars > CHARS {
-                break;
-            }
-            // Among marks and slanted lines, which are many, only the letters' own likeness is asked for.
-            let known =
-                self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || !self.mixes.is_empty());
-            let Ok(other) = ScanText::read_as(on, lender, known) else { continue };
-            // Letters are lent as they are, never resized.
-            if (other.scale / self.scale - 1.0).abs() > 1e-3 {
-                continue;
-            }
+            chars <= CHARS
+        });
+        let few: Vec<usize> = few.map(|(_, lender, _)| lender).collect();
+        // Among marks and slanted lines, which are many, only the letters' own likeness is asked for.
+        let known = self.rows.iter().find(|r| r.foreign()).and_then(|r| r.face.clone()).filter(|_| self.frame.is_some() || !self.mixes.is_empty());
+        // Side by side, each on its share of the threads.
+        let each = (super::crew::threads() / few.len().max(1)).max(1);
+        let read =
+            |lender: usize| crate::guard(|| super::crew::with_threads(each, || ScanText::read_as(on, lender, known.clone()).ok())).ok().flatten();
+        let read = &read;
+        let others: Vec<ScanText> = std::thread::scope(|scope| {
+            let all: Vec<_> = few.iter().map(|lender| scope.spawn(move || read(*lender))).collect();
+            all.into_iter().filter_map(|one| one.join().ok().flatten()).collect()
+        });
+        let mut out = self.clone();
+        // Letters are lent as they are, never resized.
+        for other in others.iter().filter(|other| (other.scale / self.scale - 1.0).abs() <= 1e-3) {
             for row in out.rows.iter_mut().filter(|r| r.foreign()) {
                 other.rows.iter().for_each(|o| row.borrow(o));
             }

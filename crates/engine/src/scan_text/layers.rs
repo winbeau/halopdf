@@ -486,7 +486,7 @@ fn others_inks(around: &[Beside], line: Box4) -> Vec<[f32; 3]> {
 }
 
 /// Ink of the same colour is at least as alike as this ([`hue`]).
-const SAME: f32 = 0.975;
+pub(super) const SAME: f32 = 0.975;
 /// How much darker than a line's ink one is that can't be the line's.
 const FAR_DARKER: f32 = 1.8;
 
@@ -1020,7 +1020,7 @@ impl<'a> Layers<'a> {
     fn wanted(&self) -> impl Fn(&usize) -> bool + use<> {
         let (w, h) = (self.picture.w, self.picture.h);
         let high = self.line[3] - self.line[1];
-        let part = grown(self.line, high, 0.45 * high, w, h);
+        let part = grown(self.line, 0.6 * high, 0.4 * high, w, h);
         move |i| (part[0]..part[2]).contains(&(i % w)) && (part[1]..part[3]).contains(&(i / w))
     }
 
@@ -1137,6 +1137,9 @@ impl<'a> Layers<'a> {
         let Beneath { mut under, mut covers, blind, half_seen, edge } = found;
         let holes: Vec<usize> = (0..left.len()).filter(|i| covers[*i] && blind[*i]).filter(&wanted).collect();
         go_on(&mut under, w, &blind, &holes, length(light), (1.1 * high) as usize);
+        if given.is_none() && hue(light, self.strong) < HUE {
+            smooth(&mut under, w, &holes);
+        }
         edge.into_iter().filter(|i| length(sub(under[*i], left[*i])) < ALIKE).for_each(|i| covers[i] = false);
         for (i, (much, sure)) in half_seen {
             let there = self.gate(light.map(|v| v * much));

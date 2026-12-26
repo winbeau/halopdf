@@ -98,6 +98,14 @@ impl Prints {
         faces.max_by(|a, b| a.score.total_cmp(&b.score)).filter(|fit| fit.score >= least).map(|fit| fit.face.clone())
     }
 
+    /// Which way the longest of the phrases that are `like` another runs, when that isn't level.
+    pub fn along_of(&self, like: impl Fn(&[Vec<OcrWord>]) -> bool) -> Option<[f64; 2]> {
+        let known = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let chars = |rows: &[Vec<OcrWord>]| rows.iter().flatten().map(|w| w.text.chars().count()).sum::<usize>();
+        let ways = known.iter().filter(|(rows, _)| like(rows)).filter_map(|(rows, print)| Some((chars(rows), print.as_ref().ok()?.along?)));
+        ways.max_by_key(|(long, _)| *long).map(|(_, along)| along)
+    }
+
     /// Those of the phrases that `stay`.
     pub fn only(&self, stay: impl Fn(&[Vec<OcrWord>]) -> bool) -> Prints {
         let known = self.0.lock().unwrap_or_else(|e| e.into_inner()).clone();

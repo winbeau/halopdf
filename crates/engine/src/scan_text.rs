@@ -959,7 +959,9 @@ impl ScanText {
             plain.set(false);
         }
         let copied = || if own.is_some_and(|own| on.copies && !all_rows[own].at.is_level()) { Self::copied(on, block, rows) } else { None };
-        let marks = Marks { on, copied: &copied, all: marks, rows: rows_around, ink, face, stacked, plain, known, found };
+        // Copies of a mark run the same way.
+        let way = sight.filter(|_| !level && known.is_none()).and_then(|sight| sight.prints.along_of(kind));
+        let marks = Marks { on, way, copied: &copied, all: marks, rows: rows_around, ink, face, stacked, plain, known, found };
         let read = if level { Self::read_level(&marks, rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
         // Copies of a mark are beside each other as rows of a text are, but no text is set by them.
@@ -998,13 +1000,7 @@ impl ScanText {
                 let _ = Self::of_words(&on, Some(other), rows.clone(), None, &std::cell::Cell::new(true));
                 places(&rows)
             })?;
-            let chars: Vec<char> = there.iter().map(|(c, _)| *c).collect();
-            let same = kept(&chars, &text);
-            let (first, at) = same.iter().enumerate().find_map(|(k, at)| Some((k, (*at)?)))?;
-            let usual = middle(there.iter().map(|(_, [from, to])| to - from).collect()).unwrap_or(1.0);
-            // Both start at their first character.
-            let start = if (first, at) == (0, 0) { 0.0 } else { there[at].1[0] - first as f64 * usual };
-            Some(same.iter().zip(&text).filter_map(|(at, c)| Some((*c, there[(*at)?].1.map(|v| v - start)))).collect())
+            places_in(&there, &text)
         })
     }
 
@@ -1066,7 +1062,7 @@ impl ScanText {
         let reach = [x0 - x0 % PATCH_CELL, y0 - y0 % PATCH_CELL, x1, y1];
         let scan = marks.on.part(scale, reach.map(|v| v as u32)).ok_or(Unread::NoScan)?;
         let corner = [reach[0] as i64, reach[1] as i64];
-        if let Some(known) = marks.known.and_then(|print| print.along).filter(|known| *known != along) {
+        if let Some(known) = marks.known.and_then(|print| print.along).or(marks.way).filter(|known| *known != along) {
             along = known;
             own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
         }
@@ -1074,7 +1070,11 @@ impl ScanText {
         let mut picture = turn.strip(&scan, own.size);
         // The ink says more exactly how the line runs than its text layer does.
         let rows_on = |own: &Strip| Lies { corner, turn: Some(own.turn(corner)), wide: own.size.0, scale }.rows(&marks.rows);
-        let falls = if marks.known.is_some() { 0.0 } else { fall(&picture, &own.rows, SLOPE_STEP, (&rows_on(&own), marks.ink), false) };
+        let falls = if marks.known.is_some() || marks.way.is_some() {
+            0.0
+        } else {
+            fall(&picture, &own.rows, SLOPE_STEP, (&rows_on(&own), marks.ink), false)
+        };
         let quarter = along[0] == 0.0 || along[1] == 0.0;
         if marks.known.is_none() && (falls.abs() > MAX_SLOPE || !quarter) {
             along = strip::turned(along, falls);
@@ -1108,7 +1108,7 @@ impl ScanText {
         let mut made = Self::rows_of(&picture, &own.rows, None, &around, marks.known.map(|print| &print.rows[..]));
         // Its letters say best how it runs, once they are known. The better one of both is taken.
         let falls = made.as_ref().map_or(0.0, |(made, _)| made.falls);
-        if marks.known.is_none() && falls != 0.0 {
+        if marks.known.is_none() && marks.way.is_none() && falls != 0.0 {
             let turned = strip::turned(along, falls);
             if let Some(exact) = Strip::of(rows, turned, size, scale) {
                 let (turn_exact, level) = (exact.turn(corner), exact.turn(corner).strip(&scan, exact.size));
@@ -1282,7 +1282,12 @@ impl ScanText {
             let told = Found { lifted, mix, seen, print: known.cloned().unwrap_or(new) };
             let mut found = match (known, &layers) {
                 (Some(_), _) => told,
-                (None, Some(layers)) => told.looked_for(layers, row, like.as_ref(), around),
+                (None, Some(layers)) => {
+                    // The letters of a mark are often made to look otherwise: it runs along a slant, or is lighter than what it crosses.
+                    let lighter = |ink: [f32; 3]| around.rows.iter().filter_map(|row| row.ink).any(|o| pixels::length(o) > 1.3 * pixels::length(ink));
+                    let mark = slopes.is_none() || around.ink.is_some_and(lighter);
+                    told.looked_for(layers, row, like.as_ref(), (around, mark))
+                }
                 (None, None) => {
                     let among = match around.face {
                         Some(_) => Among::This,
@@ -1334,6 +1339,10 @@ impl ScanText {
                     found.print.chars = Some(chars);
                     row
                 }
+            };
+            let set = match around.ink.filter(|_| crossed) {
+                Some(ink) => set.in_ink(ink),
+                None => set,
             };
             let Found { lifted, mix, print, .. } = found;
             if let Some(mix) = mix {
@@ -1811,6 +1820,16 @@ impl ScanText {
 /// A pixel whose ink takes as much from the paper as before, but for how exactly that is added up, keeps the colour it had.
 const STAYS: f32 = 1e-5;
 
+/// Where the characters of a row that says `text` are along it, by those of one of its kind, `there`: both start at their first.
+fn places_in(there: &Places, text: &[char]) -> Option<Places> {
+    let chars: Vec<char> = there.iter().map(|(c, _)| *c).collect();
+    let same = kept(&chars, text);
+    let (first, at) = same.iter().enumerate().find_map(|(k, at)| Some((k, (*at)?)))?;
+    let usual = middle(there.iter().map(|(_, [from, to])| to - from).collect()).unwrap_or(1.0);
+    let start = if (first, at) == (0, 0) { 0.0 } else { there[at].1[0] - first as f64 * usual };
+    Some(same.iter().zip(text).filter_map(|(at, c)| Some((*c, there[(*at)?].1.map(|v| v - start)))).collect())
+}
+
 /// Whether a row has too few letters for their feet to say which way it runs: their shapes would.
 fn short(row: &BoxedRow) -> bool {
     row.iter().map(|(text, ..)| text.chars().count()).sum::<usize>() < 4
@@ -1838,6 +1857,8 @@ struct Around<'a> {
 /// The page a phrase is on, its other rows, and the marks that cross the phrase and are there more than once.
 struct Marks<'a> {
     on: &'a On<'a>,
+    /// Which way others of its kind run.
+    way: Option<[f64; 2]>,
     copied: &'a dyn Fn() -> Option<Places>,
     rows: Vec<Beside>,
     ink: Option<[f32; 3]>,
@@ -2001,7 +2022,7 @@ impl Found {
 
     /// The row's typeface, when other ink crosses it. Drawn in its typeface, the row says how much of each pixel is its ink, and so
     /// what the other ink is there. Better told from that, its ink shows the typeface better in turn.
-    fn looked_for(self, layers: &Layers, row: &BoxedRow, like: Option<&Arc<Face>>, around: &Around) -> Found {
+    fn looked_for(self, layers: &Layers, row: &BoxedRow, like: Option<&Arc<Face>>, (around, mark): (&Around, bool)) -> Found {
         let faces = &around.faces[..];
         let among = if around.face.is_some() {
             Among::This
@@ -2012,10 +2033,11 @@ impl Found {
         };
         let mut found = self.fitted(row, like, (faces, among)).told_better(layers, row);
         let score = |found: &Found| found.print.fit.as_ref().map_or(0.0, |fit| fit.score);
-        if among == Among::Usual && score(&found) < CLOSE {
+        let rest = Among::Rest { all: score(&found) >= NEARLY, dressed: mark };
+        if among == Among::Usual && score(&found) < CLOSE && rest != (Among::Rest { all: false, dressed: false }) {
             // It may be a face that is seldom used, or made to look otherwise.
-            let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, Among::Dressed));
-            if fit.as_ref().is_some_and(|fit| fit.score > score(&found) + 0.004) {
+            let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, rest));
+            if fit.as_ref().is_some_and(|fit| fit.score > score(&found) + 0.012) {
                 found = Found { print: RowPrint { fit, ..found.print }, ..found }.told_better(layers, row);
             }
         }
@@ -2183,6 +2205,21 @@ impl Row {
                 letter.pen = [letter.pen[0] + x, letter.pen[1] + y];
                 (letter.x, letter.y) = (letter.x + corner[0] as i64, letter.y + corner[1] as i64);
             }
+        }
+        self
+    }
+
+    /// The row, whose ink takes `ink` from the paper where nothing crosses it: what is left of another colour on its letters isn't theirs.
+    fn in_ink(mut self, ink: [f32; 3]) -> Row {
+        let other = |colour: [f32; 3]| layers::hue(colour, ink) < layers::SAME;
+        for letter in self.chars.iter_mut().filter_map(|old| old.letter.as_mut()) {
+            if letter.tone.colour().is_some_and(other) {
+                letter.tone = Tone::default();
+            }
+        }
+        if other(self.colour) {
+            let much = pixels::length(self.colour) / pixels::length(ink).max(1e-3);
+            self.colour = ink.map(|v| v * much);
         }
         self
     }

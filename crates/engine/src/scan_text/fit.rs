@@ -528,6 +528,9 @@ pub(super) enum Among {
     Usual,
     /// Those there are, and these with their letters made to look otherwise, as those of a mark across a page often are.
     Dressed,
+    /// Those that weren't among the usual ones, when the ink isn't in too poor a state (`all`) to be told from hundreds; and the usual
+    /// ones with their letters made to look otherwise (`dressed`).
+    Rest { all: bool, dressed: bool },
     /// Those there are, with their letters standing one under the other.
     Stacked,
     /// The one it is thought to be, however close that is.
@@ -616,7 +619,8 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
             if among == Among::Stacked {
                 usual = usual.iter().map(|face| face.dressed(Dress { stacked: true, ..PLAIN })).collect();
             }
-            let found = search(&usual, true);
+            let rest = matches!(among, Among::Rest { .. });
+            let found = if rest { None } else { search(&usual, true) };
             if found.as_ref().is_some_and(own) {
                 found?
             } else if among == Among::Usual {
@@ -624,15 +628,19 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
                 search(&usual, false).filter(own).or(found)?
             } else {
                 // Ink that looks like none of the usual ones is in too poor a state to be told from hundreds of others.
-                let poor = specks && found.as_ref().is_none_or(|(_, s, score)| standing(*s, *score) < 0.8);
+                let poor = match among {
+                    Among::Rest { all, .. } => !all,
+                    _ => specks && found.as_ref().is_none_or(|(_, s, score)| standing(*s, *score) < 0.8),
+                };
                 let others = if among == Among::Stacked || poor { &[][..] } else { others() };
                 let found = found.into_iter().chain(search(others, true)).min_by(best_first);
                 // One word misread makes every face look wrong, the line's own among them.
-                let without = if found.as_ref().is_some_and(own) { None } else { search(&usual, false).filter(own) };
+                let without = if rest || found.as_ref().is_some_and(own) { None } else { search(&usual, false).filter(own) };
                 let found = without.or(found);
                 let mut found = found;
                 // Then letters that a program made to look otherwise.
-                for (first, by, most) in if among == Among::Dressed { &DRESSES[..] } else { &[] } {
+                let dressed = matches!(among, Among::Dressed | Among::Rest { dressed: true, .. });
+                for (first, by, most) in if dressed { &DRESSES[..] } else { &[] } {
                     if found.as_ref().is_some_and(own) {
                         break;
                     }
