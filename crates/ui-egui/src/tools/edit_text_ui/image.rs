@@ -1185,7 +1185,7 @@ mod waiting_click_tests {
         let ctx = h.ctx.clone();
         h.state_mut().set_option(&ctx, "language", "en").unwrap();
         h.state_mut().begin_reading_for_tests();
-        click(&mut h, 0.3, 0.75);
+        click(&mut h, 0.3, 0.5);
         h.run_steps(2);
         assert!(picture_is_selected(&h), "there is only the picture so far");
         assert_eq!(h.state().views[0].session.being_read, Some(0..=0));
@@ -1204,7 +1204,7 @@ mod waiting_click_tests {
         let ctx = h.ctx.clone();
         let high = f64::from(h.state().session.docs()[0].info.pages[0].height);
         let wide = f64::from(h.state().session.docs()[0].info.pages[0].width);
-        let mut last = word("Later", 0.22 * high);
+        let mut last = word("Later", 0.47 * high);
         (last.origin[0], last.across[0], last.up[1]) = (0.2 * wide, 0.4 * wide, 0.06 * high);
         assert!(h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::AddOcrText { page: 0, words: vec![last] }));
         h.run_steps(4);

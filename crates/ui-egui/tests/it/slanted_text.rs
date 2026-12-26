@@ -336,7 +336,8 @@ fn a_watermarks_marks_are_outlined_under_the_pointer_only() {
         let mut h = whole_page(page(&content, 0));
         rest(&mut h);
         assert_eq!(slants(&h), shown, "{case}");
-        let (at, _) = letter(&h, "SAMPLE", 5);
+        // Its first letter, which is beside the row.
+        let (at, _) = letter(&h, "SAMPLE", 1);
         h.hover_at(at);
         h.run_steps(4);
         assert!(slants(&h) > shown, "{case}: under the pointer");
