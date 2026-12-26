@@ -125,20 +125,24 @@ pub(super) struct Lifted {
     pub clean: Vec<[f32; 3]>,
     /// The line's ink, as an amount.
     pub ink: Field,
+    /// Where other ink lies over the line, so that its own is a guess. Empty when none does.
+    pub hidden: Vec<bool>,
 }
 
-/// How much darker (or lighter) than the paper the ink has to be, at least.
-const MIN_CONTRAST: f32 = 0.12;
+/// How much darker (or lighter) than the paper the ink has to be, at least; and that of a line known to be one, such as one
+/// whose text layer says which way it runs.
+pub(super) const MIN_CONTRAST: f32 = 0.12;
+pub(super) const FAINT_CONTRAST: f32 = 0.05;
 
-fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+pub(super) fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-fn length(a: [f32; 3]) -> f32 {
+pub(super) fn length(a: [f32; 3]) -> f32 {
     (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
 }
 
-fn percentile(mut values: Vec<f32>, p: f32) -> f32 {
+pub(super) fn percentile(mut values: Vec<f32>, p: f32) -> f32 {
     if values.is_empty() {
         return 0.0;
     }
@@ -147,19 +151,19 @@ fn percentile(mut values: Vec<f32>, p: f32) -> f32 {
 }
 
 /// The paper as a colour that changes evenly across the picture: `[c, x, y]` for each channel.
-struct Paper {
+pub(super) struct Paper {
     plane: [[f64; 3]; 3],
     /// How far paper pixels are from the plane, usually.
-    noise: f32,
+    pub noise: f32,
 }
 
 impl Paper {
-    fn at(&self, x: usize, y: usize) -> [f32; 3] {
+    pub fn at(&self, x: usize, y: usize) -> [f32; 3] {
         self.plane.map(|p| (p[0] + p[1] * x as f64 + p[2] * y as f64) as f32)
     }
 
     /// The paper of `area` of `picture`: most of what is around a line of text.
-    fn of(picture: &Picture, area: [usize; 4]) -> Option<Paper> {
+    pub fn of(picture: &Picture, area: [usize; 4]) -> Option<Paper> {
         let [x0, y0, x1, y1] = area;
         let step = (((x1 - x0) * (y1 - y0)) as f32 / 20_000.0).sqrt().ceil().max(1.0) as usize;
         let samples: Vec<Sample> = (y0..y1)
@@ -225,7 +229,7 @@ fn fit_plane(samples: &[Sample]) -> Option<[[f64; 3]; 3]> {
 }
 
 /// `line`, clamped to the picture and grown by `x` and `y`, as whole pixels.
-fn grown(line: Box4, x: f32, y: f32, w: usize, h: usize) -> [usize; 4] {
+pub(super) fn grown(line: Box4, x: f32, y: f32, w: usize, h: usize) -> [usize; 4] {
     let to = |v: f32, max: usize| v.clamp(0.0, max as f32) as usize;
     [to((line[0] - x).floor(), w), to((line[1] - y).floor(), h), to((line[2] + x).ceil(), w), to((line[3] + y).ceil(), h)]
 }
@@ -363,8 +367,8 @@ fn ownership(strength: &[f32], (faint, strong): (f32, f32), line: Box4, (w, h): 
 }
 
 /// Take the ink of the line in `line` off `picture`. `None` when the line has no clear ink on a
-/// clear paper.
-pub(super) fn lift(picture: &Picture, line: Box4) -> Option<Lifted> {
+/// clear paper: it has to take at least `least` from it.
+pub(super) fn lift(picture: &Picture, line: Box4, least: f32) -> Option<Lifted> {
     let (w, h) = (picture.w, picture.h);
     let height = line[3] - line[1];
     if w == 0 || h == 0 || picture.px.len() != w * h || height < 4.0 || line[2] <= line[0] {
@@ -376,7 +380,7 @@ pub(super) fn lift(picture: &Picture, line: Box4) -> Option<Lifted> {
     let [lx0, ly0, lx1, ly1] = grown(line, 0.0, 0.0, w, h);
     let mut strongest: Vec<[f32; 3]> = (ly0..ly1).flat_map(|y| (lx0..lx1).map(move |x| y * w + x)).filter_map(|i| away.get(i).copied()).collect();
     let contrast = percentile(strongest.iter().map(|c| length(*c)).collect(), 0.97);
-    if contrast < MIN_CONTRAST || contrast < 5.0 * paper.noise {
+    if contrast < least || contrast < 5.0 * paper.noise {
         return None;
     }
     strongest.retain(|c| length(*c) >= 0.8 * contrast);
@@ -400,13 +404,57 @@ pub(super) fn lift(picture: &Picture, line: Box4) -> Option<Lifted> {
         clean[i] = paper;
         ink.v[i] = ((gone[0] * toward[0] + gone[1] * toward[1] + gone[2] * toward[2]) / contrast).max(0.0);
     }
-    grain(&mut clean, picture, &under, &owner, near);
-    Some(Lifted { taken, own: owner.iter().map(|o| *o == 1).collect(), clean, ink })
+    let around = (near[1]..near[3]).flat_map(|y| (near[0]..near[2]).map(move |x| y * w + x)).filter(|i| owner[*i] == 0);
+    grain(&mut clean, around.map(|i| sub(picture.px[i], under[i])), (0..owner.len()).filter(|i| owner[*i] == 1));
+    Some(Lifted { taken, own: owner.iter().map(|o| *o == 1).collect(), clean, ink, hidden: Vec::new() })
+}
+
+/// What is known of a line's ink and what lies around it, where other ink crosses the line.
+pub(super) struct Crossed<'a> {
+    /// What the line's ink takes from bare paper.
+    pub taken: &'a [[f32; 3]],
+    /// The page without the line's ink, where nothing lies over that.
+    pub under: &'a [[f32; 3]],
+    /// Where something does, and the page without the line's ink there: at a pixel, when that takes so much from the paper.
+    pub hidden: Vec<bool>,
+    pub without: &'a dyn Fn(usize, [f32; 3]) -> [f32; 3],
+    /// How far bare paper is off from what it is around it.
+    pub bare: Vec<[f32; 3]>,
+    /// The least that is ink.
+    pub faint: f32,
+}
+
+/// [`lift`], when the ink of the line at `line` was told from what crosses it.
+pub(super) fn lift_crossed(picture: &Picture, line: Box4, crossed: Crossed) -> Option<Lifted> {
+    let (w, h) = (picture.w, picture.h);
+    let Crossed { taken: all, under, hidden, without, bare, faint } = crossed;
+    let [x0, y0, x1, y1] = grown(line, 0.0, 0.0, w, h);
+    let mut strongest: Vec<[f32; 3]> = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * w + x)).filter(|i| !hidden[*i]).map(|i| all[i]).collect();
+    let contrast = percentile(strongest.iter().map(|c| length(*c)).collect(), 0.97);
+    if contrast < FAINT_CONTRAST.max(1.3 * faint) {
+        return None;
+    }
+    strongest.retain(|c| length(*c) >= 0.8 * contrast);
+    let sum = strongest.iter().fold([0.0f32; 3], |s, c| [s[0] + c[0], s[1] + c[1], s[2] + c[2]]);
+    let long = length(sum).max(1e-6);
+    let toward = sum.map(|v| v / long);
+    let strength: Vec<f32> = all.iter().map(|c| length(*c)).collect();
+    let faint = faint.max(0.12 * contrast);
+    let owner = ownership(&strength, (faint, (0.4 * contrast).max(faint)), line, (w, h));
+    let (mut ink, mut taken, mut clean) = (Field::new(w, h), vec![[0.0; 3]; w * h], picture.px.clone());
+    for i in (0..owner.len()).filter(|i| owner[*i] == 1) {
+        let gone = all[i];
+        taken[i] = gone;
+        clean[i] = if hidden[i] { without(i, gone) } else { under[i] };
+        ink.v[i] = ((gone[0] * toward[0] + gone[1] * toward[1] + gone[2] * toward[2]) / contrast).max(0.0);
+    }
+    grain(&mut clean, bare.into_iter(), (0..owner.len()).filter(|i| owner[*i] == 1 && !hidden[*i]));
+    Some(Lifted { taken, own: owner.iter().map(|o| *o == 1).collect(), clean, ink, hidden })
 }
 
 /// The paper at each pixel of `near`: the plane, corrected by the bare paper around it, so a
 /// shadow or a stain goes on under the ink.
-fn paper_under(picture: &Picture, paper: &Paper, owner: &[u8], near: [usize; 4], height: f32) -> Vec<[f32; 3]> {
+pub(super) fn paper_under(picture: &Picture, paper: &Paper, owner: &[u8], near: [usize; 4], height: f32) -> Vec<[f32; 3]> {
     let w = picture.w;
     let limit = (4.0 * paper.noise).max(0.03);
     // Running sums over rows then columns of (difference, count) on bare paper.
@@ -448,21 +496,15 @@ fn paper_under(picture: &Picture, paper: &Paper, owner: &[u8], near: [usize; 4],
     out
 }
 
-/// Give the paper put under the line the grain of the paper around it.
-fn grain(clean: &mut [[f32; 3]], picture: &Picture, under: &[[f32; 3]], owner: &[u8], near: [usize; 4]) {
-    let w = picture.w;
-    let bare: Vec<[f32; 3]> = (near[1]..near[3])
-        .flat_map(|y| (near[0]..near[2]).map(move |x| y * w + x))
-        .filter(|i| owner[*i] == 0)
-        .map(|i| sub(picture.px[i], under[i]))
-        .filter(|d| length(*d) < 0.08)
-        .collect();
+/// Give the paper put under the line, its pixels `own`, the grain of the paper around it: how far off that is, `around`.
+fn grain(clean: &mut [[f32; 3]], around: impl Iterator<Item = [f32; 3]>, own: impl Iterator<Item = usize>) {
+    let bare: Vec<[f32; 3]> = around.filter(|d| length(*d) < 0.08).collect();
     if bare.len() < 64 || percentile(bare.iter().map(|d| length(*d)).collect(), 0.5) < 0.004 {
         return;
     }
     // A fixed sequence: the same edit gives the same page.
     let mut state = 0x9e37_79b9_7f4a_7c15u64;
-    for i in (0..owner.len()).filter(|i| owner[*i] == 1) {
+    for i in own {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;

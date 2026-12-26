@@ -39,8 +39,13 @@ const fn row(text: &'static str, at: [f64; 2], falls: f64) -> Row {
     Row { text, at, falls, em: 34.0, colour: BLACK, ink: Ink::Hides(1.0) }
 }
 
-const fn mark(text: &'static str, at: [f64; 2], falls: f64) -> Row {
-    Row { em: 44.0, colour: [0.7, 0.7, 0.72], ..row(text, at, falls) }
+/// A pale mark that says "internal use only" all over the page, and lines of text over it.
+fn marked(colour: [f32; 3], ink: Ink) -> Vec<Row> {
+    let mark = |at| Row { em: 44.0, colour, ink, ..row("仅供内部使用", at, -35.0) };
+    let mut rows: Vec<Row> = (0..12).map(|k| mark([30.0 + 330.0 * f64::from(k % 4), 330.0 + 260.0 * f64::from(k / 4)])).collect();
+    let text = ["活动面向全体学员开放报名", "每位学员最多选择两门课程", "上课地点在东楼二层请准时", "课程结束后统一组织考核"];
+    rows.extend(text.into_iter().zip(0..).map(|(text, k)| row(text, [120.0, 250.0 + 90.0 * f64::from(k)], 0.0)));
+    rows
 }
 
 fn face(chinese: bool) -> &'static [u8] {
@@ -220,4 +225,33 @@ fn a_line_that_runs_any_way_is_changed_along_it() {
         println!("{name}: {error:.3}");
         assert!(error < 0.2, "{name}: {error} off");
     }
+}
+
+/// Text with a mark under it, over it, nearly as dark as it and in another colour: a word of the text is changed, then one of the mark.
+#[test]
+fn text_and_the_mark_that_crosses_it_are_changed_one_without_the_other() {
+    let cases = [
+        ("pale", marked([0.72, 0.72, 0.74], Ink::Hides(1.0)), false),
+        ("half as dark", marked([0.5, 0.5, 0.52], Ink::Hides(1.0)), false),
+        ("red over the text", marked([0.86, 0.14, 0.14], Ink::Hides(0.34)), true),
+    ];
+    for (name, mut rows, over) in cases {
+        if over {
+            rows.rotate_left(12);
+        }
+        let (text, mark) = if over { (1, 4 + 5) } else { (12 + 1, 5) };
+        let body = changed(&format!("{name}, text"), &rows, text, "选择", "报读");
+        let own = changed(&format!("{name}, mark"), &rows, mark, "内部", "外部");
+        println!("{name}: {body:.3} and {own:.3}");
+        assert!(body < 0.2 && own < 0.35, "{name}: {body} and {own} off");
+    }
+}
+
+#[test]
+fn text_under_a_seal_is_changed_and_the_seal_stays() {
+    let seal = Row { em: 60.0, colour: [0.82, 0.16, 0.16], ink: Ink::Through(0.95), ..row("专用章", [330.0, 330.0], 0.0) };
+    let rows = [row("单位名称示例贸易公司", [200.0, 310.0], 0.0), row("签署日期另行通知", [200.0, 420.0], 0.0), seal];
+    let error = changed("seal", &rows, 0, "贸易", "建筑");
+    println!("seal: {error:.3}");
+    assert!(error < 0.2, "{error} off");
 }
