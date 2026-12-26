@@ -8,16 +8,17 @@ use super::{
 use crate::page_damage::{rewritten_in_full, working_file};
 use crate::{EditNotice, MarkKind, print_preview_layers, scan_text};
 
-/// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft.
+/// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft. Text of a scan that runs
+/// along a slant or turned is changed as the scan shows it or not at all: a cover and level letters would only spoil it.
 fn prepare_ocr_text_edit(
     editor: &mut crate::history::Editor,
     info: &halopdf_render::DocInfo,
     (scans, generation): (&scan_text::Cache, u64),
     edit: Edit,
-) -> Option<Edit> {
+) -> Result<Option<Edit>, EditError> {
     // Rewriting an OCR word (invisible text over a scan) also hides the scanned word: cover it
     // in the paper's colour and draw the new text in the ink's.
-    Some(match edit {
+    Ok(Some(match edit {
         Edit::EditTextBlock { page, block, text, mut style } => {
             let plain = style == halopdf_edit::BlockStyle::default();
             // Only invisible text is sampled; the blocks are usually cached from opening it.
@@ -27,14 +28,23 @@ fn prepare_ocr_text_edit(
             {
                 // Nothing to redraw: leave undo history and the dirty flag alone.
                 if plain && b.same_words(&text) {
-                    return None;
+                    return Ok(None);
                 }
                 // With the text alone changed, the scan's own letters say it.
-                if plain
-                    && let Some(scan) = scan_text::job(scans.clone(), generation, editor.cos.clone(), info.clone(), page, block)(&mut |_| ())
-                    && let Some(set) = scan.compose(&text)
-                {
-                    return Some(Edit::RedrawScannedText { page, block, words: set.words, patch: set.patch });
+                if plain {
+                    let scan = scan_text::job(scans.clone(), generation, editor.cos.clone(), info.clone(), page, block)(&mut |_| ());
+                    if let Some(set) = scan.as_ref().and_then(|scan| scan.compose(&text)) {
+                        return Ok(Some(Edit::RedrawScannedText { page, block, words: set.words, patch: set.patch }));
+                    }
+                    let level = b.frame.mapped(|[x, y]| info.user_to_view_f64(x, y)).along;
+                    if level[1].abs() > scan_text::MAX_SLOPE * level[0] {
+                        let kept = scans.lock().unwrap_or_else(|e| e.into_inner());
+                        let why = match scan {
+                            Some(_) => scan_text::Unread::NoLetter,
+                            None => scan_text::refusal(&kept, generation, page, block).unwrap_or(scan_text::Unread::Unclear),
+                        };
+                        return Err(EditError::Invalid(why.message().into()));
+                    }
                 }
                 if let Some((paper, ink)) = guard(|| scan_colours::sample(&editor.cos, info, page, &b)).ok().flatten() {
                     style.cover = Some(paper);
@@ -46,7 +56,7 @@ fn prepare_ocr_text_edit(
             Edit::EditTextBlock { page, block, text, style }
         }
         other => other,
-    })
+    }))
 }
 
 /// Whether a change of format changes the page, and what it leaves out. `true` for any other edit.
@@ -142,7 +152,7 @@ impl Session {
         if let Some(p) = editor.cos.permissions() {
             check_permission(&edit, &p)?;
         }
-        let Some(edit) = prepare_ocr_text_edit(editor, &doc.info, (&doc.scan_texts, doc.generation), edit) else {
+        let Some(edit) = prepare_ocr_text_edit(editor, &doc.info, (&doc.scan_texts, doc.generation), edit)? else {
             return Ok(None);
         };
         // A format the text has already is no change.

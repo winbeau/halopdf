@@ -24,7 +24,7 @@ impl Page {
     }
 
     /// The page as it is after it was saved as a JPEG file.
-    fn compressed(&self, quality: u8, whole_colour: bool) -> Result<Page> {
+    pub fn compressed(&self, quality: u8, whole_colour: bool) -> Result<Page> {
         let options = EncodeOptions { jpeg_quality: quality, jpeg_chroma_subsampling: !whole_colour, ..EncodeOptions::default() };
         let file = halopdf_image_codecs::encode(&self.image()?, Format::Jpeg, &options)?;
         let image = halopdf_image_codecs::decode(&file)?;
@@ -34,7 +34,7 @@ impl Page {
         Ok(Page { px: image.data().as_chunks::<3>().0.to_vec(), ..*self })
     }
 
-    fn of(w: usize, h: usize, values: impl Iterator<Item = [f64; 3]>) -> Page {
+    pub fn of(w: usize, h: usize, values: impl Iterator<Item = [f64; 3]>) -> Page {
         Page { w, h, px: values.map(|p| p.map(|v| v.round().clamp(0.0, 255.0) as u8)).collect() }
     }
 }
@@ -166,7 +166,7 @@ fn blurred(page: &Page, sigma: f64) -> Page {
 }
 
 /// Make `page` larger by `times`, with cubic interpolation.
-fn grown(page: &Page, times: f64) -> Page {
+pub fn grown(page: &Page, times: f64) -> Page {
     let cubic = |d: f64| match d.abs() {
         d if d < 1.0 => (1.5 * d - 2.5) * d * d + 1.0,
         d if d < 2.0 => ((-0.5 * d + 2.5) * d - 4.0) * d + 2.0,

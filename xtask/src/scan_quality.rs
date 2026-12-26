@@ -15,6 +15,8 @@
 //! or the folder `--fonts` names): nothing is downloaded unless `--fetch` asks for it.
 
 mod print;
+mod sheet;
+mod watermark;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -30,7 +32,7 @@ use halopdf_render::{PageRenderer, RenderRequest};
 
 use print::{Edges, Line, Page, Scan, Screen, Type};
 
-const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
+const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [watermark] [--only <part of a watermark sample's name>] [--file <a scan to look at>] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
 
 /// How much worse than recorded a sample may come out.
 const SLACK: f64 = 0.02;
@@ -419,14 +421,17 @@ fn sample_fonts(manifest: &crate::assets::Manifest, dir: &Path, files: &[&str], 
 }
 
 pub fn run(args: &[String]) -> Result<()> {
-    const GROUPS: [&str; 7] = ["common", "rare", "colour", "screen", "chinese", "askew", "borrowed"];
+    const GROUPS: [&str; 8] = ["common", "rare", "colour", "screen", "chinese", "askew", "borrowed", "watermark"];
     let (mut groups, mut out, mut fonts, mut fetch) = (Vec::new(), None, None, false);
+    let (mut only, mut file) = (None, None);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--out" => out = Some(PathBuf::from(it.next().context(USAGE)?)),
             "--fonts" => fonts = Some(PathBuf::from(it.next().context(USAGE)?)),
             "--fetch" => fetch = true,
+            "--only" => only = Some(it.next().context(USAGE)?),
+            "--file" => file = Some(PathBuf::from(it.next().context(USAGE)?)),
             group if GROUPS.contains(&group) => groups.push(group),
             other => bail!("unexpected argument `{other}`\n{USAGE}"),
         }
@@ -439,6 +444,9 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let root = crate::assets::root();
     let samples = fonts.unwrap_or_else(|| root.join("target/scan-fonts"));
+    if let Some(file) = file {
+        return Bench { fonts: Fonts { samples, read: HashMap::new() }, out }.look_at(&file);
+    }
     if groups.contains(&"borrowed") {
         let faces = PAIRS.iter().flat_map(|p| [p.1.0, p.2.0]).filter(|file| !is_system(file));
         let files: Vec<&str> = faces.collect::<std::collections::BTreeSet<_>>().into_iter().collect();
@@ -452,6 +460,9 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     for pair in PAIRS.iter().filter(|_| groups.contains(&"borrowed")) {
         bad += usize::from(!bench.pair(pair).with_context(|| format!("borrowed {}", pair.0))?);
+    }
+    if groups.contains(&"watermark") {
+        bad += bench.watermarks(only.map(String::as_str))?;
     }
     if bad > 0 {
         bail!("{bad} samples came out worse than recorded (by more than {SLACK})");

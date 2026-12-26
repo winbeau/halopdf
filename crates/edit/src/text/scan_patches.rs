@@ -8,9 +8,28 @@ use halopdf_cos::{Dict, Document, Object};
 use super::scanned::PATCH_TAG;
 use crate::EditError;
 
-/// The most pixels a joined picture may have, and parts it may show.
+/// The most pixels a joined picture may have, and parts it may show: as they were laid, and once they are cut so that none
+/// is over another.
 const MAX_PIXELS: usize = 40_000_000;
 const MAX_PARTS: usize = 32;
+const MAX_CUT: usize = 2048;
+
+/// A picture that shows only in places is cut into squares with sides this long (pixels). When all start at whole ones on
+/// the page's grid, the parts of several go together without splinters.
+pub const PATCH_CELL: usize = 16;
+
+/// What shows of a picture `width` pixels wide and `height` high, as boxes of its pixels: left, top, right, bottom. All of it
+/// when `pixels` are RGB, and the squares with something in them that isn't transparent when they are RGBA.
+pub fn patch_parts((width, height): (usize, usize), pixels: &[u8]) -> Vec<[usize; 4]> {
+    if pixels.len() < width * height * 4 {
+        return vec![[0, 0, width, height]];
+    }
+    let shows = |x: usize, y: usize| pixels.get((y * width + x) * 4 + 3).is_some_and(|alpha| *alpha > 0);
+    let ends = |from: usize, most: usize| (from + PATCH_CELL).min(most);
+    let square = |x: usize, y: usize| (y..ends(y, height)).any(|y| (x..ends(x, width)).any(|x| shows(x, y)));
+    let squares = (0..height).step_by(PATCH_CELL).flat_map(|y| (0..width).step_by(PATCH_CELL).map(move |x| (x, y)));
+    cut(&squares.filter(|(x, y)| square(*x, *y)).map(|(x, y)| [x, y, ends(x, width), ends(y, height)]).collect::<Vec<_>>())
+}
 
 /// A picture over a part of a scan.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,12 +109,30 @@ impl Patch {
         spread(&mut rgb, &set, width);
         let mut parts = new;
         parts.extend(old);
-        let parts = apart(parts);
+        let whole = apart(&parts);
+        let parts = if whole.len() <= MAX_PARTS { whole } else { cut(&parts) };
         let (corner, w, h) = ([-(left as f64), -(top as f64)], width as f64, height as f64);
         let user = |x: f64, y: f64| self.at(corner[0] + x, corner[1] + y);
         let (origin, right, up) = (user(0.0, h), user(w, h), user(0.0, 0.0));
         let matrix = [right[0] - origin[0], right[1] - origin[1], up[0] - origin[0], up[1] - origin[1], origin[0], origin[1]];
-        (parts.len() <= MAX_PARTS).then_some(Patch { width, height, rgb, matrix, space: self.space.clone(), parts })
+        (parts.len() <= MAX_CUT).then_some(Patch { width, height, rgb, matrix, space: self.space.clone(), parts })
+    }
+
+    /// Gives what doesn't show of it the colours beside it, so that nothing of what is there is kept, and it takes little room.
+    pub(super) fn plain_where_hidden(&mut self) {
+        if self.parts == [[0, 0, self.width, self.height]] {
+            return;
+        }
+        let mut set = vec![false; self.width * self.height];
+        for [l, t, r, b] in &self.parts {
+            (*t..*b).for_each(|y| set[y * self.width + l..y * self.width + r].fill(true));
+        }
+        spread(&mut self.rgb, &set, self.width);
+        // A row in which nothing shows is as the one above it.
+        let row = self.width * 3;
+        for y in (1..self.height).filter(|y| !set[y * self.width..(y + 1) * self.width].contains(&true)) {
+            self.rgb.copy_within((y - 1) * row..y * row, y * row);
+        }
     }
 
     /// Whether it hides all of `other`.
@@ -144,15 +181,44 @@ fn spread(rgb: &mut [u8], set: &[bool], width: usize) {
 }
 
 /// `parts` without those another covers.
-fn apart(parts: Vec<[usize; 4]>) -> Vec<[usize; 4]> {
+fn apart(parts: &[[usize; 4]]) -> Vec<[usize; 4]> {
     let mut out: Vec<[usize; 4]> = Vec::new();
     let within = |a: &[usize; 4], b: &[usize; 4]| b[0] <= a[0] && b[1] <= a[1] && a[2] <= b[2] && a[3] <= b[3];
     for part in parts {
-        if !out.iter().any(|o| within(&part, o)) {
-            out.retain(|o| !within(o, &part));
-            out.push(part);
+        if !out.iter().any(|o| within(part, o)) {
+            out.retain(|o| !within(o, part));
+            out.push(*part);
         }
     }
+    out
+}
+
+/// What `parts` cover together, as few boxes that aren't over one another.
+fn cut(parts: &[[usize; 4]]) -> Vec<[usize; 4]> {
+    let mut edges: Vec<usize> = parts.iter().flat_map(|p| [p[1], p[3]]).collect();
+    edges.sort_unstable();
+    edges.dedup();
+    let mut out: Vec<[usize; 4]> = Vec::new();
+    // The boxes that reach down to the band looked at.
+    let mut open: Vec<[usize; 4]> = Vec::new();
+    for (top, bottom) in edges.iter().zip(edges.iter().skip(1)) {
+        let mut runs: Vec<[usize; 2]> = parts.iter().filter(|p| p[1] <= *top && *bottom <= p[3]).map(|p| [p[0], p[2]]).collect();
+        runs.sort_unstable();
+        runs.dedup_by(|next, last| {
+            let goes_on = next[0] <= last[1];
+            if goes_on {
+                last[1] = last[1].max(next[1]);
+            }
+            goes_on
+        });
+        let above = std::mem::take(&mut open);
+        for [left, right] in runs {
+            let from = above.iter().find(|b| b[0] == left && b[2] == right).map_or(*top, |b| b[1]);
+            open.push([left, from, right, *bottom]);
+        }
+        out.extend(above.into_iter().filter(|b| !open.iter().any(|o| o[0] == b[0] && o[2] == b[2])));
+    }
+    out.extend(open);
     out
 }
 
@@ -279,6 +345,29 @@ mod tests {
 
     #[test]
     fn a_part_another_covers_is_left_out() {
-        assert_eq!(apart(vec![[2, 2, 4, 4], [0, 0, 8, 4], [6, 0, 9, 9], [0, 0, 8, 4]]), [[0, 0, 8, 4], [6, 0, 9, 9]]);
+        assert_eq!(apart(&[[2, 2, 4, 4], [0, 0, 8, 4], [6, 0, 9, 9], [0, 0, 8, 4]]), [[0, 0, 8, 4], [6, 0, 9, 9]]);
+    }
+
+    /// Boxes over one another are cut into ones that cover the same and aren't.
+    #[test]
+    fn parts_are_cut_so_that_none_is_over_another() {
+        let parts = [[0, 0, 32, 16], [16, 16, 48, 32], [16, 32, 48, 48], [40, 0, 64, 32], [20, 20, 30, 28]];
+        let cut = cut(&parts);
+        let covers = |parts: &[[usize; 4]], x: usize, y: usize| parts.iter().filter(|p| p[0] <= x && x < p[2] && p[1] <= y && y < p[3]).count();
+        for (x, y) in (0..50).flat_map(|y| (0..70).map(move |x| (x, y))) {
+            assert_eq!(covers(&cut, x, y), covers(&parts, x, y).min(1), "{x}, {y} in {cut:?}");
+        }
+        assert!(cut.len() <= 5, "{cut:?}");
+    }
+
+    #[test]
+    fn a_picture_shows_in_the_squares_that_have_something() {
+        let mut pixels = vec![0; 40 * 20 * 4];
+        assert_eq!(patch_parts((40, 20), &pixels[..40 * 20 * 3]), [[0, 0, 40, 20]]);
+        assert!(patch_parts((40, 20), &pixels).is_empty());
+        for (x, y) in [(3, 3), (17, 2), (39, 19)] {
+            pixels[(y * 40 + x) * 4 + 3] = 255;
+        }
+        assert_eq!(patch_parts((40, 20), &pixels), [[0, 0, 32, 16], [32, 16, 40, 20]]);
     }
 }
