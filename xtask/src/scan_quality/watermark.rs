@@ -395,12 +395,12 @@ fn compare(pages: &Pages, frame: &Tilted, strength: f64, crossed: impl Fn(usize)
 
 /// How a change was made.
 enum Made {
-    /// The page, how long it took, and what a reopened file, another change and its undoing left wrong.
-    Set(Arc<Vec<u8>>, f64, Option<String>),
+    /// The page, and how long it took.
+    Set(Arc<Vec<u8>>, f64),
     Not(&'static str),
 }
 
-/// Change `old` for `new` in paragraph `block` as a user does.
+/// Change the text of a paragraph as a user does.
 fn change(read: &Recognized, plain: &mut bool) -> Result<Made> {
     let start = Instant::now();
     let (mut session, id) = open(&read.bytes)?;
@@ -410,24 +410,26 @@ fn change(read: &Recognized, plain: &mut bool) -> Result<Made> {
     let bytes = session.save_bytes(id)?;
     let took = start.elapsed().as_secs_f64();
     *plain = session.get(id).context("the sample")?.text_blocks(0).iter().any(|b| !b.invisible);
-    let again = || -> Result<()> {
-        let says = |session: &Session, id: DocId, text: &str| -> Result<usize> {
-            let blocks = session.get(id).context("the sample")?.text_blocks(0);
-            blocks.iter().position(|b| letters_of(&b.editor_text) == letters_of(text)).context("the new text can't be found")
-        };
-        let (mut session, id) = open(&bytes)?;
-        let block = says(&session, id, &read.draft)?;
-        let first = session.save_bytes(id)?;
-        session.apply(id, Edit::EditTextBlock { page: 0, block, text: read.text.clone(), style: Default::default() })?;
-        says(&session, id, &read.text)?;
-        session.undo(id)?;
-        says(&session, id, &read.draft)?;
-        if shown(&session.save_bytes(id)?, 72.0)? != shown(&first, 72.0)? {
-            bail!("undoing a second change doesn't give the first one's page");
-        }
-        Ok(())
+    Ok(Made::Set(bytes, took))
+}
+
+/// Open the page `bytes`, on which the text was changed, change it back and undo that. An error says what doesn't work.
+fn changed_again(read: &Recognized, bytes: &Arc<Vec<u8>>) -> Result<()> {
+    let says = |session: &Session, id: DocId, text: &str| -> Result<usize> {
+        let blocks = session.get(id).context("the sample")?.text_blocks(0);
+        blocks.iter().position(|b| letters_of(&b.editor_text) == letters_of(text)).context("the new text can't be found")
     };
-    Ok(Made::Set(bytes.clone(), took, again().err().map(|e| e.to_string())))
+    let (mut session, id) = open(bytes)?;
+    let block = says(&session, id, &read.draft)?;
+    let first = session.save_bytes(id)?;
+    session.apply(id, Edit::EditTextBlock { page: 0, block, text: read.text.clone(), style: Default::default() })?;
+    says(&session, id, &read.text)?;
+    session.undo(id)?;
+    says(&session, id, &read.draft)?;
+    if shown(&session.save_bytes(id)?, 72.0)? != shown(&first, 72.0)? {
+        bail!("undoing a second change doesn't give the first one's page");
+    }
+    Ok(())
 }
 
 /// Draw the outline of `corners` on `page`.
@@ -585,8 +587,9 @@ impl Bench {
                     out.gap = 1.0;
                     why.to_owned()
                 }
-                Made::Set(_, took, wrong) => {
+                Made::Set(bytes, took) => {
                     out.took = took;
+                    let wrong = recognized.as_ref().and_then(|(_, read)| changed_again(read, &bytes).err()).map(|e| e.to_string());
                     let plain = if plain && typed.is_none() { "typed over the scan" } else { "" };
                     [plain.to_owned(), wrong.unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ")
                 }
@@ -621,27 +624,22 @@ impl Bench {
     pub(super) fn watermarks(&mut self, only: Option<&str>, at_once: usize) -> Result<usize> {
         let mut cases = cases(&mut self.fonts)?;
         cases.retain(|c| only.is_none_or(|only| c.name.contains(only)));
-        let (bench, next) = (&*self, AtomicUsize::new(0));
-        let work = || -> Result<usize> {
-            let mut bad = 0;
-            while let Some(case) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
-                let mut told = String::new();
-                let good = bench.case(case, &mut told).with_context(|| case.name);
-                // What was measured until something went wrong is worth seeing too.
-                print!("{told}");
-                bad += usize::from(!good?);
-            }
-            Ok(bad)
-        };
-        std::thread::scope(|scope| {
-            let workers: Vec<_> = (0..at_once.max(1)).map(|_| scope.spawn(work)).collect();
-            workers.into_iter().map(|w| w.join().map_err(|_| anyhow!("a sample stopped short"))?).sum()
-        })
+        let (bench, bad) = (&*self, AtomicUsize::new(0));
+        at_the_same_time(&cases, at_once, |case| {
+            let mut told = String::new();
+            let good = bench.case(case, &mut told).with_context(|| case.name);
+            // What was measured until something went wrong is worth seeing too.
+            print!("{told}");
+            bad.fetch_add(usize::from(!good?), Ordering::Relaxed);
+            Ok(())
+        })?;
+        Ok(bad.into_inner())
     }
 
     /// What is found on the first page of a real scan: how many paragraphs and where, never what they say. With `change`, a
-    /// character of each row is changed as well, one at a time, and with a folder for pictures each is kept before and after.
-    pub(super) fn look_at(&self, path: &Path, change: bool) -> Result<()> {
+    /// character of each row is changed as well, each on a page of its own and `at_once` of them at a time; a folder for pictures
+    /// gets each before and after.
+    pub(super) fn look_at(&self, path: &Path, change: bool, at_once: usize) -> Result<()> {
         let bytes = Arc::new(std::fs::read(path).with_context(|| path.display().to_string())?);
         let (mut session, id) = open(&bytes)?;
         let start = Instant::now();
@@ -656,42 +654,54 @@ impl Bench {
         let bytes = session.save_bytes(id)?;
         let was = shown(&bytes, ppi)?;
         self.keep("look", &[&boxed(&was, &read, &[])])?;
+        let mut rows = Vec::new();
         for (i, (block, frame)) in read.blocks.iter().zip(&read.frames).enumerate() {
             let ([x, y], [w, h]) = (frame.origin.map(f64::round), frame.size.map(f64::round));
             let letters = letters_of(&block.text).len();
             println!("{i:>4}: {} rows, {letters:>3} characters, from {x} {y}, {w} × {h}, falls {:.1}°", block.rows.len(), falls(frame));
-            for (row, line) in block.editor_text.lines().enumerate().filter(|_| change) {
-                let Some(draft) = with_another(line) else { continue };
-                let draft = block.editor_text.lines().enumerate().map(|(k, line)| if k == row { draft.as_str() } else { line });
-                let one = Recognized { bytes: bytes.clone(), block: i, text: block.editor_text.clone(), draft: draft.collect::<Vec<_>>().join("\n") };
-                let mut plain = false;
-                let (after, took, how) = match self::change(&one, &mut plain)? {
-                    Made::Not(why) => {
-                        println!("      row {row}: {why}");
-                        continue;
-                    }
-                    Made::Set(bytes, took, wrong) => (shown(&bytes, ppi)?, took, wrong.unwrap_or_default()),
-                };
-                same_size(&[&was, &after])?;
-                let high = frame.size[1] / block.rows.len().max(1) as f64;
-                let own = pixels(frame, [-0.6 * high, -0.35 * high, frame.size[0] + 0.6 * high, frame.size[1] + 0.35 * high], (was.w, was.h));
-                let mut near = vec![false; was.px.len()];
-                own.iter().for_each(|i| near[*i] = true);
-                let off = |i: &usize| (0..3).map(|c| was.px[*i][c].abs_diff(after.px[*i][c])).max().unwrap_or(0);
-                let count = |here: bool| (0..near.len()).filter(|i| near[*i] == here).filter(|i| off(i) > 0).count();
-                let how = [if plain { "typed over the scan" } else { "" }, how.as_str()]
-                    .into_iter()
-                    .filter(|s| !s.is_empty())
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                println!("      row {row}: {} px of it changed, {} elsewhere, {took:.2} s  {how}", count(true), count(false));
-                let corners = frame.corners();
-                let cut = |page: &Page| around(page, &[Letter { c: ' ', corners }]);
-                self.keep(&format!("look-{i}-{row}"), &[&cut(&was), &cut(&after)])?;
-            }
+            rows.extend((0..block.editor_text.lines().count()).filter(|_| change).map(|row| (i, row)));
+        }
+        at_the_same_time(&rows, at_once, |(i, row)| {
+            let (block, frame) = (&read.blocks[*i], &read.frames[*i]);
+            let lines: Vec<&str> = block.editor_text.lines().collect();
+            let Some(line) = with_another(lines[*row]) else { return Ok(()) };
+            let draft: Vec<&str> = lines.iter().enumerate().map(|(k, other)| if k == *row { line.as_str() } else { other }).collect();
+            let one = Recognized { bytes: bytes.clone(), block: *i, text: block.editor_text.clone(), draft: draft.join("\n") };
+            let mut plain = false;
+            let (after, took) = match self::change(&one, &mut plain)? {
+                Made::Not(why) => {
+                    println!("{i:>4}, row {row}: {why}");
+                    return Ok(());
+                }
+                Made::Set(bytes, took) => (shown(&bytes, ppi)?, took),
+            };
+            same_size(&[&was, &after])?;
+            let high = frame.size[1] / block.rows.len().max(1) as f64;
+            let own = pixels(frame, [-0.6 * high, -0.35 * high, frame.size[0] + 0.6 * high, frame.size[1] + 0.35 * high], (was.w, was.h));
+            let mut near = vec![false; was.px.len()];
+            own.iter().for_each(|i| near[*i] = true);
+            let count = |here: bool| (0..near.len()).filter(|i| near[*i] == here && was.px[*i] != after.px[*i]).count();
+            let how = if plain { "typed over the scan" } else { "" };
+            println!("{i:>4}, row {row}: {} px of it changed, {} elsewhere, {took:.2} s  {how}", count(true), count(false));
+            let cut = |page: &Page| around(page, &[Letter { c: ' ', corners: frame.corners() }]);
+            self.keep(&format!("look-{i}-{row}"), &[&cut(&was), &cut(&after)])
+        })
+    }
+}
+
+/// Do `work` for each of `items`, `at_once` of them at a time, the first of them first.
+fn at_the_same_time<T: Sync>(items: &[T], at_once: usize, work: impl Fn(&T) -> Result<()> + Sync) -> Result<()> {
+    let next = AtomicUsize::new(0);
+    let some = || -> Result<()> {
+        while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+            work(item)?;
         }
         Ok(())
-    }
+    };
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..at_once.max(1)).map(|_| scope.spawn(some)).collect();
+        workers.into_iter().try_for_each(|w| w.join().map_err(|_| anyhow!("a sample stopped short"))?)
+    })
 }
 
 /// `line` with the character nearest its middle that can be changed for another of its kind.

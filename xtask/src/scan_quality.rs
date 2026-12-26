@@ -447,8 +447,11 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let root = crate::assets::root();
     let samples = fonts.unwrap_or_else(|| root.join("target/scan-fonts"));
+    // As many at a time as quiet.py allows tests; one by one, how long they take says something.
+    let allowed = std::env::var("RUST_TEST_THREADS").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+    let at_once = if one_by_one { 1 } else { allowed };
     if let Some(file) = file {
-        return Bench { fonts: Fonts { samples, read: HashMap::new() }, out }.look_at(&file, change);
+        return Bench { fonts: Fonts { samples, read: HashMap::new() }, out }.look_at(&file, change, at_once);
     }
     if groups.contains(&"borrowed") {
         let faces = PAIRS.iter().flat_map(|p| [p.1.0, p.2.0]).filter(|file| !is_system(file));
@@ -465,9 +468,7 @@ pub fn run(args: &[String]) -> Result<()> {
         bad += usize::from(!bench.pair(pair).with_context(|| format!("borrowed {}", pair.0))?);
     }
     if groups.contains(&"watermark") {
-        // As many at a time as quiet.py allows tests; one by one, how long they take says something.
-        let allowed = std::env::var("RUST_TEST_THREADS").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
-        bad += bench.watermarks(only.map(String::as_str), if one_by_one { 1 } else { allowed })?;
+        bad += bench.watermarks(only.map(String::as_str), at_once)?;
     }
     if bad > 0 {
         bail!("{bad} samples came out worse than recorded (by more than {SLACK})");
