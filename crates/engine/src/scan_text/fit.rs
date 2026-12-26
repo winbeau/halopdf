@@ -542,8 +542,9 @@ pub(super) enum Among {
 
 /// The face, size and blur of `line`; the closest one when none is the line's own (see
 /// [`Fit::score`]). `like` is tried first, and taken when it is good: that of another line of the text.
+/// With `roughly`, one that is far from the line's own is only fitted for about how large it is.
 /// `faces` are looked at before all the others, and one is taken when the line is surely set in it: those of the page.
-pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<Face>], Among)) -> Option<Fit> {
+pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<Face>], Among), roughly: bool) -> Option<Fit> {
     let text: String = line.words.iter().flat_map(|w| w.chars.iter()).collect();
     if text.is_empty() || line.bottom - line.top < 3.0 {
         return None;
@@ -674,7 +675,7 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<
             }
         }
     };
-    let largest = if specks && score < NOT_ITS_OWN { ROUGHLY } else { LARGEST };
+    let largest = if roughly && score < NOT_ITS_OWN { ROUGHLY } else { LARGEST };
     settle(line, face, (setting, shrink), None, (specks, largest))
 }
 

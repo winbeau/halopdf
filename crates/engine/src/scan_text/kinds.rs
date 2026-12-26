@@ -5,6 +5,7 @@
 use halopdf_geom::Tilted;
 
 use super::fit::spread;
+use super::layers::{SAME, another, hue};
 use super::pixels::{length, percentile};
 use super::sight::Sight;
 
@@ -14,8 +15,8 @@ const ROOM: f64 = 0.15;
 const INK: f32 = 0.1;
 const ENOUGH: usize = 40;
 
-/// The ink of a row: what it usually takes from the paper along the middle of its strokes, and how much the strongest of it does. In a
-/// worn mark these are far apart.
+/// The ink of a row: what it usually takes from the paper along the middle of its strokes, and how much the darkest tenth of it does at
+/// least. In a worn mark these are far apart.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Ink {
     pub taken: [f32; 3],
@@ -23,16 +24,19 @@ pub(super) struct Ink {
 }
 
 /// From this share of another ink on, what is strongest of one can be mistaken for it.
-pub(super) const NEARLY_AS_DARK: f32 = 0.6;
+pub(super) const NEARLY_AS_DARK: f32 = 0.5;
+/// How much darker than it usually is a worn mark is in places. An even one is darker by a tenth.
+const WORN: f32 = 1.4;
 
 /// Whether how the inks of a row, `own`, and of those that cross it, `others`, look alone doesn't tell them apart: a mark is worn and
 /// as dark as text in places, or a seal is nearly as strong as what is written over it.
 pub(super) fn mixed_up(own: Option<Ink>, others: &[Ink]) -> bool {
     let strong = |ink: &Ink| length(ink.taken);
     own.is_some_and(|own| {
-        others.iter().filter(|other| super::layers::another(own.taken, other.taken)).any(|other| {
+        others.iter().filter(|other| another(own.taken, other.taken)).any(|other| {
             let (light, dark) = if strong(&own) < strong(other) { (&own, other) } else { (other, &own) };
-            light.most.max(strong(light)) > NEARLY_AS_DARK * strong(dark)
+            let coloured = hue(light.taken, dark.taken) < SAME;
+            (coloured || light.most > WORN * strong(light)) && light.most.max(strong(light)) > NEARLY_AS_DARK * strong(dark)
         })
     })
 }
@@ -62,11 +66,10 @@ pub(super) fn inks(page: &Sight) -> Vec<Option<Ink>> {
             return *own;
         }
         let mut all: Vec<Ink> = boxes.iter().zip(&found).filter(|(at, _)| alike(at, &boxes[k])).filter_map(|(_, ink)| *ink).collect();
-        let middle = |of: &dyn Fn(&Ink) -> f32| {
+        let mut middle = |of: &dyn Fn(&Ink) -> f32| {
             all.sort_by(|a, b| of(a).total_cmp(&of(b)));
             all.get(all.len() / 2).copied()
         };
-        let mut middle = middle;
         Some(Ink { most: middle(&|ink| ink.most)?.most, ..middle(&|ink| length(ink.taken))? })
     };
     found.iter().enumerate().map(shared).collect()
@@ -95,7 +98,7 @@ fn by_itself(page: &Sight, boxes: &[Tilted], k: usize) -> Option<Ink> {
     }
     // Specks of a worn mark are as dark as text is.
     let strength = |share: f32| percentile(ink.iter().map(|(strong, _)| *strong).collect(), share);
-    let (usual, most) = (strength(0.6), strength(0.95));
+    let (usual, most) = (strength(0.6), strength(0.9));
     let whole: Vec<[f32; 3]> = ink.into_iter().filter(|(strong, _)| (0.75 * usual..=1.25 * usual).contains(strong)).map(|(_, c)| c).collect();
     let sum = whole.iter().fold([0.0f32; 3], |s, c| [s[0] + c[0], s[1] + c[1], s[2] + c[2]]);
     Some(Ink { taken: sum.map(|v| v / whole.len().max(1) as f32), most })
@@ -140,5 +143,20 @@ mod tests {
             let found = found.unwrap().taken;
             assert!(wanted.zip(found).all(|(a, b)| (a - b).abs() < 0.08), "{found:?} for {colour:?}");
         }
+    }
+
+    #[test]
+    fn only_a_worn_mark_or_a_strong_colour_is_mixed_up_with_text() {
+        let ink = |taken: [f32; 3], most: f32| Ink { taken, most };
+        let text = ink([0.86, 0.86, 0.84], 1.55);
+        assert!(mixed_up(Some(text), &[ink([0.34, 0.34, 0.33], 1.05)]), "a worn mark");
+        assert!(mixed_up(Some(ink([0.34, 0.34, 0.33], 1.05)), &[text]), "text over a worn mark");
+        assert!(mixed_up(Some(text), &[ink([0.15, 0.7, 0.68], 1.05)]), "a seal");
+        for (name, other) in
+            [("pale", ink([0.2, 0.2, 0.19], 0.36)), ("half as dark", ink([0.45, 0.45, 0.44], 0.85)), ("red, faint", ink([0.06, 0.27, 0.26], 0.4))]
+        {
+            assert!(!mixed_up(Some(text), &[other]), "{name}");
+        }
+        assert!(!mixed_up(Some(text), &[text]) && !mixed_up(None, &[text]));
     }
 }

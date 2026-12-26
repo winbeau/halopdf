@@ -1308,10 +1308,10 @@ impl ScanText {
                         None => Among::All,
                     };
                     if slopes.is_some() {
-                        let fit = fit::fit(&told.line(), like.as_ref(), (&around.faces, among));
+                        let fit = fit::fit(&told.line(), like.as_ref(), (&around.faces, among), false);
                         Found { print: RowPrint { fit, ..told.print }, ..told }
                     } else {
-                        told.fitted(row, like.as_ref(), (&around.faces, among))
+                        told.fitted(row, like.as_ref(), (&around.faces, among), false)
                     }
                 }
             };
@@ -2048,13 +2048,13 @@ impl Found {
         } else {
             Among::Usual
         };
-        let mut found = self.fitted(row, like, (faces, among)).told_better(layers, row);
+        let mut found = self.fitted(row, like, (faces, among), layers.mixed).told_better(layers, row);
         let score = |found: &Found| found.print.fit.as_ref().map_or(0.0, |fit| fit.score);
         let mixed = layers.mixed;
         let rest = Among::Rest { all: score(&found) >= if mixed { LIKELY } else { NEARLY }, dressed: mark || !mixed };
         if among == Among::Usual && score(&found) < CLOSE && rest != (Among::Rest { all: false, dressed: false }) {
             // It may be a face that is seldom used, or made to look otherwise.
-            let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, rest));
+            let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, rest), mixed);
             if fit.as_ref().is_some_and(|fit| fit.score > score(&found) + 0.012) {
                 found = Found { print: RowPrint { fit, ..found.print }, ..found }.told_better(layers, row);
             }
@@ -2064,8 +2064,8 @@ impl Found {
 
     /// The row's typeface as its ink shows it now. A part of a letter that isn't in the text, such as one the edge of the page cuts
     /// off, can be right beside the row: then its first or last word isn't as wide as its ink.
-    fn fitted(self, row: &BoxedRow, like: Option<&Arc<Face>>, faces: (&[Arc<Face>], Among)) -> Found {
-        let fit = fit::fit(&self.line(), like, faces);
+    fn fitted(self, row: &BoxedRow, like: Option<&Arc<Face>>, faces: (&[Arc<Face>], Among), roughly: bool) -> Found {
+        let fit = fit::fit(&self.line(), like, faces, roughly);
         let found = Found { print: RowPrint { fit, ..self.print }, ..self };
         let Some(tight) = measure(&found.lifted.ink, row, HARDLY_OFF) else { return found };
         let ends = |seen: &(Vec<Word>, f64, f64)| Some([seen.0.first()?.left, seen.0.last()?.right]);
@@ -2073,7 +2073,7 @@ impl Found {
         if ends(&found.seen).zip(ends(&tight)).is_none_or(|(a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.12 * high)) {
             return found;
         }
-        let fit = fit::fit(&Line { ink: &found.lifted.ink, words: &tight.0, top: tight.1, bottom: tight.2 }, like, faces);
+        let fit = fit::fit(&Line { ink: &found.lifted.ink, words: &tight.0, top: tight.1, bottom: tight.2 }, like, faces, roughly);
         let score = |fit: &Option<Fit>| fit.as_ref().map_or(0.0, |fit| fit.score);
         if score(&fit) <= score(&found.print.fit) + 0.004 {
             return found;
