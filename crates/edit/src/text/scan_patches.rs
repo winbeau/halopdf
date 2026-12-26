@@ -226,6 +226,19 @@ fn overlap(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
+/// Take the pictures that changes laid over the scan off `page`, so that it shows the scan as it was. Whether there were any.
+pub fn lift_scan_patches(doc: &mut Document, page: usize) -> Result<bool, EditError> {
+    let p = super::lines::page_dict(doc, page)?;
+    let mut list = crate::place::contents(doc, &p)?;
+    let all = list.len();
+    list.retain(|entry| crate::place::stream_tag(doc, entry).as_deref() != Some(PATCH_TAG));
+    if list.len() == all {
+        return Ok(false);
+    }
+    doc.update_dict(p.obj, |d| d.set(b"Contents".to_vec(), Object::Array(list)))?;
+    Ok(true)
+}
+
 /// The patch the content stream `entry` shows, and the name of its image: only one written here, by
 /// itself in its stream.
 fn read(doc: &Document, images: &Dict, entry: &Object) -> Option<(Vec<u8>, Patch)> {

@@ -473,6 +473,8 @@ pub(super) struct ScanDraft {
     pub(super) pages: AskedPictures,
     key: Option<ScanKey>,
     reading: Reading,
+    /// What draws over the page of the open phrase.
+    drawer: Option<Arc<ScanDrawer>>,
     /// The last draft set, and how (`None`: it can't be).
     set: Option<(String, Option<Arc<Placed>>)>,
     /// What is asked for, and how many times something was.
@@ -549,6 +551,7 @@ impl ScanDraft {
                 self.size = [info.width, info.height];
                 self.asked = ctx.input(|i| i.time);
                 self.reading = doc.scan_text_job(page, block).map_or(Reading::None, read);
+                self.drawer = doc.scan_drawer(page).map(Arc::new);
             }
         }
         let (Some(ed), Some(key)) = (editor, key) else { return };
@@ -567,12 +570,12 @@ impl ScanDraft {
         // Only shown otherwise, it is set already.
         let same = |known: &Wish| known.text == wish.text && known.reading == wish.reading;
         let known = self.set.clone().filter(|(text, _)| self.wish.as_ref().is_some_and(same) && *text == wish.text).map(|(_, placed)| placed);
-        let (reading, drawer, size, turn) = (Arc::clone(reading), doc.scan_drawer(key.1), self.size, self.turn);
+        let (reading, drawer, size, turn) = (Arc::clone(reading), self.drawer.clone(), self.size, self.turn);
         let (text, changed) = (wish.text.clone(), wish.page.is_some());
         self.wish = Some(wish);
         self.work.ask(ctx, move || {
             let placed = known.unwrap_or_else(|| Placed::of(&reading, &text));
-            let picture = placed.as_ref().filter(|_| changed).and_then(|placed| placed.picture(size, drawer.as_ref(), page));
+            let picture = placed.as_ref().filter(|_| changed).and_then(|placed| placed.picture(size, drawer.as_deref(), page));
             Drafted { key, turn, text, placed, picture, page }
         });
         let done = self.work.hear_soon(ctx);
@@ -652,7 +655,7 @@ impl ScanDraft {
             (Reading::Ready(..), Some(None)) => Unread::NoLetter,
             _ => doc.scan_text_refusal(ed.page, ed.block).unwrap_or(Unread::Unclear),
         };
-        if ed.alone {
+        if self.may_cover(doc, ed) {
             // It goes over a cover, not into the picture.
             self.spent.extend(self.patch.take().map(|patch| patch.key));
         } else if ed.text != ed.original {
@@ -671,6 +674,16 @@ impl ScanDraft {
         }
     }
 
+    /// Whether `ed`, which the scan can't be redrawn with, goes over a cover: nothing crosses it, neither by the words that were
+    /// recognized nor by the ink.
+    fn may_cover(&self, doc: &halopdf_engine::Document, ed: &LineEditor) -> bool {
+        let by_ink = match &self.reading {
+            Reading::Ready(reading, _) => reading.is_plain(),
+            _ => doc.scan_text_refusal(ed.page, ed.block).is_none(),
+        };
+        ed.alone && by_ink
+    }
+
     /// What was typed isn't in the text of `ed`, for the reason `why`.
     pub(super) fn refuse(&mut self, why: &'static str, ed: &LineEditor) {
         self.told = Some((why, ed.text.clone()));
@@ -683,7 +696,7 @@ impl ScanDraft {
 
     /// The scan for the editor `ed` in this pass.
     pub(super) fn open(&self, doc: &halopdf_engine::Document, ed: &LineEditor) -> OpenScan {
-        let cannot = |why: &dyn Fn() -> &'static str| match ed.alone {
+        let cannot = |why: &dyn Fn() -> &'static str| match self.may_cover(doc, ed) {
             true => OpenScan { covers: true, ..Default::default() },
             false => OpenScan { refused: Some(why()), ..Default::default() },
         };
@@ -691,7 +704,7 @@ impl ScanDraft {
             return OpenScan::default();
         }
         if !plain(ed) {
-            return cannot(&format_stays);
+            return OpenScan { refused: Some(format_stays()), ..Default::default() };
         }
         // An editor opened after the pass's [`Self::prepare`] has its scan read from the next one on.
         if !self.reads(ed) || self.pending() {
@@ -714,7 +727,7 @@ impl ScanDraft {
 
     /// Forgets the open phrase. Returns its picture's key when it had one.
     fn close(&mut self) -> Option<ScanKey> {
-        (self.key, self.reading, self.set, self.wish) = (None, Reading::None, None, None);
+        (self.key, self.reading, self.drawer, self.set, self.wish) = (None, Reading::None, None, None, None);
         (self.good, self.told) = (None, None);
         self.patch.take().map(|patch| patch.key)
     }

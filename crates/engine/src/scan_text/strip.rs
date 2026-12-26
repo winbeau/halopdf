@@ -24,8 +24,7 @@ pub(super) fn way(rows: &[PlacedRow]) -> Option<[f64; 2]> {
     // Nor do single letters say that they stand on a curve, but where they stand does.
     let bent = |row: &PlacedRow| {
         let down = |at: &Tilted| at.centre()[1] * along[0] - at.centre()[0] * along[1];
-        let (from, to, high) =
-            row.iter().fold((f64::MAX, f64::MIN, 0.0f64), |(a, z, h), (_, at, _)| (a.min(down(at)), z.max(down(at)), h.max(at.size[1])));
+        let (from, to, high) = row.iter().fold((f64::MAX, f64::MIN, 0.0f64), |(a, z, h), (_, at, _)| (a.min(down(at)), z.max(down(at)), h.max(at.size[1])));
         to - from > 0.8 * high
     };
     (along.iter().all(|v| v.is_finite()) && !words().any(|at| off(at) || mirrored(at)) && !rows.iter().any(bent)).then_some(along)

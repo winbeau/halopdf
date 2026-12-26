@@ -26,6 +26,8 @@ mod lent;
 mod pixels;
 #[path = "scan_text/repeats.rs"]
 mod repeats;
+#[path = "scan_text/sight.rs"]
+mod sight;
 #[path = "scan_text/slant.rs"]
 mod slant;
 #[path = "scan_text/strip.rs"]
@@ -36,9 +38,10 @@ mod widths;
 use faces::{Em, Face, Lens, is_cjk, stamp};
 use fit::{Among, CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
 use layers::{Layers, Mix};
-use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, lift};
 use repeats::Repeats;
-use slant::{Scan, Turn};
+use pixels::{FAINT_CONTRAST, Field, Lifted, MIN_CONTRAST, Picture, lift};
+use sight::{Sight, Stale};
+use slant::{Pixels, Scan, Turn};
 use strip::{PlacedRow, Strip};
 use widths::Widths;
 
@@ -56,6 +59,8 @@ const SPACE: f64 = 0.25;
 /// A copied letter may be this far (pixels) from where the new text wants it; a drawn one is
 /// exactly there.
 const MAX_SLIP: f64 = 0.35;
+/// The same where a drawn one is as good.
+const EXACT_SLIP: f64 = 0.12;
 
 /// A picture that goes over part of a page: its pixels, and where on the page (user space) its
 /// bottom-left corner and its bottom and left edges are, as a transformation matrix.
@@ -166,8 +171,9 @@ struct Row {
     /// The closest typeface, and the colour its ink takes from the paper.
     face: Option<Arc<Face>>,
     colour: [f32; 3],
-    /// The face is the one the row is set in, as far as can be told.
+    /// The face is the one the row is set in, as far as can be told; and surely so.
     sure: bool,
+    own_face: bool,
     base: f64,
     /// How far a space moves the pen.
     space: f64,
@@ -229,6 +235,8 @@ pub struct ScanText {
     rows: Vec<Row>,
     /// What stays where it is when the one row of the phrase gets longer or shorter.
     held: Anchor,
+    /// The pixels of the page that show an earlier change of the phrase, which the pictures here don't have.
+    stale: Option<Stale>,
 }
 
 /// A page scanned askew, or a part of one with a slanted line on it.
@@ -274,16 +282,41 @@ impl Unread {
 /// Told of a phrase as soon as drafts can be set with it, while its reading goes on.
 pub type FirstRead<'a> = &'a mut dyn FnMut(Arc<ScanText>);
 
-/// The phrases read lately, by the document's state, page and paragraph. Reading one takes a
-/// moment; the editor reads it when it opens, and applying the edit uses the same reading.
-pub(crate) type Cache = Arc<std::sync::Mutex<Vec<Kept>>>;
+/// What was read lately. Reading a phrase takes a moment; the editor reads it when it opens, and applying the edit uses the
+/// same reading.
+pub(crate) type Cache = Arc<std::sync::Mutex<Shelf>>;
+
+/// The phrases read lately, by the document's state, page and paragraph, and the page they are on.
+#[derive(Debug, Default)]
+pub(crate) struct Shelf {
+    phrases: Vec<Kept>,
+    page: Option<KeptPage>,
+}
+
+/// One page as its phrases are read on it: which, the state of the document, and whether its rows are of that state too.
+#[derive(Debug)]
+struct KeptPage {
+    page: usize,
+    generation: u64,
+    sight: Arc<Sight>,
+    rows: bool,
+}
 
 /// A phrase's paragraph, the state of the document it was read in, and what that gave.
-type Kept = ([usize; 2], u64, Result<Arc<ScanText>, Unread>);
+type Kept = ([usize; 2], u64, Result<Arc<ScanText>, Refused>);
 
-/// Why the reading of paragraph `block` of `page` that is among `kept` gave nothing.
-pub(crate) fn refusal(kept: &[Kept], generation: u64, page: usize, block: usize) -> Option<Unread> {
-    kept.iter().find(|(at, state, _)| *at == [page, block] && *state == generation).and_then(|(.., read)| read.as_ref().err().copied())
+/// Why a phrase wasn't read, and whether it is a plain level one that nothing crosses: such text can be written over a cover
+/// instead, which would spoil any other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Refused {
+    why: Unread,
+    plain: bool,
+}
+
+/// Why paragraph `block` of `page`, which was read lately, can't be changed at all. `None` when it can be, on the scan or over a
+/// cover.
+pub(crate) fn refusal(shelf: &Shelf, generation: u64, page: usize, block: usize) -> Option<Unread> {
+    shelf.phrases.iter().find(|(at, state, _)| *at == [page, block] && *state == generation).and_then(|(.., read)| read.as_ref().err().filter(|no| !no.plain).map(|no| no.why))
 }
 
 /// How many phrases a document keeps.
@@ -302,23 +335,28 @@ pub(crate) fn job(
     move |first| {
         let key = ([page, block], generation);
         let lock = || cache.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(known) = lock().iter().find(|(at, state, _)| (*at, *state) == key) {
+        if let Some(known) = lock().phrases.iter().find(|(at, state, _)| (*at, *state) == key) {
             return known.2.clone().ok();
         }
-        let keep = |read: &Result<Arc<ScanText>, Unread>| {
-            let mut kept = lock();
+        let keep = |read: &Result<Arc<ScanText>, Refused>| {
+            let kept = &mut lock().phrases;
             kept.retain(|(at, state, _)| *state == generation && *at != key.0);
             if kept.len() >= KEPT {
                 drop(kept.remove(0));
             }
             kept.push((key.0, key.1, read.clone()));
         };
-        let mut read = crate::guard(|| ScanText::read(&cos, &info, page, block)).unwrap_or(Err(Unread::Unclear)).map(Arc::new);
+        layers::stage("job");
+        let sight = crate::guard(|| sight_of(&cache, generation, &cos, &info, page)).ok().flatten();
+        layers::stage("sight");
+        let on = On { cos: &cos, info: &info, page, sight: sight.as_deref() };
+        let failed = Err(Refused { why: Unread::Unclear, plain: false });
+        let mut read = crate::guard(|| ScanText::read(&on, block)).unwrap_or(failed).map(Arc::new);
         if let Some(alone) = read.clone().ok().filter(|r| r.borrows()) {
             // An edit applied meanwhile looks as it did while it was typed.
             keep(&read);
             first(alone.clone());
-            let more = crate::guard(|| alone.with_lent(&cos, &info, page, block)).ok().flatten();
+            let more = crate::guard(|| alone.with_lent(&on, block)).ok().flatten();
             read = more.map(Arc::new).map_or(read, Ok);
         }
         keep(&read);
@@ -326,7 +364,80 @@ pub(crate) fn job(
     }
 }
 
+/// `page` as its phrases are read on it, from `cache` when it was looked at in this state of the document already.
+fn sight_of(cache: &Cache, generation: u64, cos: &halopdf_cos::Document, info: &PageInfo, page: usize) -> Option<Arc<Sight>> {
+    let lock = || cache.lock().unwrap_or_else(|e| e.into_inner());
+    let known = lock().page.as_ref().filter(|kept| kept.page == page && kept.generation == generation).map(|kept| (kept.sight.clone(), kept.rows));
+    let sight = match known {
+        Some((sight, true)) => return Some(sight),
+        Some((sight, false)) => Arc::new(sight.with_rows(sight::rows(cos, info, page), halopdf_edit::text::scan_origins(cos, page))),
+        None => {
+            let (width, height) = (f64::from(info.width), f64::from(info.height));
+            let (a, b) = (info.view_to_user_f64(0.0, 0.0), info.view_to_user_f64(width, height));
+            let scale = scan_scale(cos, page, [a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])]);
+            Arc::new(Sight::of(cos, info, page, scale)?)
+        }
+    };
+    lock().page = Some(KeptPage { page, generation, sight: sight.clone(), rows: true });
+    Some(sight)
+}
+
+/// After a phrase of `page` was changed, which took the document from state `was` to `now` and laid `patch` over the page: that is
+/// as it was but for this picture, so it needn't be looked at anew.
+pub(crate) fn carry_over(cache: &Cache, (was, now): (u64, u64), info: &PageInfo, (page, patch): (usize, &ScanPatch)) {
+    let mut shelf = cache.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(kept) = shelf.page.take().filter(|kept| kept.page == page && kept.generation == was) else { return };
+    if let Some((corner, size)) = on_grid(patch, info, kept.sight.scale) {
+        let sight = kept.sight.patched(corner, size, &patch.rgb);
+        shelf.page = Some(KeptPage { page, generation: now, sight: Arc::new(sight), rows: false });
+    }
+}
+
+/// The first of the page's pixels under `patch`, at `scale`, and how many there are across and down. `None` when its pixels aren't
+/// the page's.
+fn on_grid(patch: &ScanPatch, info: &PageInfo, scale: f64) -> Option<([usize; 2], [usize; 2])> {
+    let [a, b, c, d, e, f] = patch.matrix;
+    let [x, y] = info.user_to_view_f64(e + c, f + d);
+    let (corner, size) = ([x * scale, y * scale], [patch.width as usize, patch.height as usize]);
+    let end = info.user_to_view_f64(e + a, f + b);
+    let near = |v: f64, whole: f64| (v - whole).abs() < 0.02;
+    let same = corner.iter().all(|v| near(*v, v.round()) && *v > -0.5);
+    let long = near(end[0] * scale - corner[0], size[0] as f64) && near(end[1] * scale - corner[1], size[1] as f64);
+    (same && long).then(|| (corner.map(|v| v.round() as usize), size))
+}
+
+/// Where a phrase is read: a page of a document, and what is known of it as a whole.
+struct On<'a> {
+    cos: &'a halopdf_cos::Document,
+    info: &'a PageInfo,
+    page: usize,
+    /// `None` for a page too large to be looked at whole.
+    sight: Option<&'a Sight>,
+}
+
+impl On<'_> {
+    /// The part `[left, top, right, bottom]` of the page at `scale`, in pixels.
+    fn part(&self, scale: f64, at: [u32; 4]) -> Option<Scan> {
+        if let Some(sight) = self.sight.filter(|sight| sight.scale == scale) {
+            return sight.part(at.map(|v| v as usize));
+        }
+        let shot = shot(self.cos, self.page, scale, at)?;
+        let px = shot.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect();
+        Some(Scan { w: shot.width as usize, h: shot.height as usize, px })
+    }
+}
+
 impl crate::Document {
+    /// Look at `page` as a whole, before any phrase of a scan on it is opened: what only has to be found once for all of them is
+    /// found then. The work is the returned job's, to run away from the interface.
+    pub fn scan_page_job(&self, page: usize) -> Option<impl FnOnce() + Send + 'static> {
+        let (cache, generation, cos) = (self.scan_texts.clone(), self.generation, self.editor.as_ref()?.cos.clone());
+        let info = self.info.pages.get(page)?.clone();
+        Some(move || {
+            let _ = crate::guard(|| sight_of(&cache, generation, &cos, &info, page).inspect(|sight| sight.prepare()));
+        })
+    }
+
     /// Read the scan under paragraph `block` of `page`, for setting drafts over it while they are
     /// typed. The work is the returned job's, to run away from the interface; it gives `None` when
     /// the paragraph isn't text over a scan or its letters can't be made out. It may first tell what
@@ -336,7 +447,9 @@ impl crate::Document {
         Some(job(self.scan_texts.clone(), self.generation, cos, self.info.pages.get(page)?.clone(), page, block))
     }
 
-    /// Why the last reading of paragraph `block` of `page` ([`Self::scan_text_job`]) gave nothing, once it has.
+    /// Why paragraph `block` of `page` can't be changed at all, once its reading ([`Self::scan_text_job`]) gave nothing: it runs
+    /// along a slant or turned, or other ink crosses it, so that a cover with new letters would spoil the page. `None` when it can
+    /// be: as the scan shows it, or over a cover. Applying a change to such a paragraph is refused for the same reason.
     pub fn scan_text_refusal(&self, page: usize, block: usize) -> Option<Unread> {
         refusal(&self.scan_texts.lock().unwrap_or_else(|e| e.into_inner()), self.generation, page, block)
     }
@@ -357,7 +470,7 @@ const MAX_DRAWN: f64 = 4096.0;
 
 /// [`crate::Document::draw_scan_draft`], for the page `info`: the patch alone, drawn by the page's own renderer at the
 /// same place of a page as large, so its pixels are scaled as they will be.
-pub(crate) fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
+fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
     let [left, top, right, bottom] = set.rect;
     let at = |v: f64| v * f64::from(scale);
     let [mut x0, mut y0, mut x1, mut y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];
@@ -503,11 +616,16 @@ fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f
 
 /// The steepest line that is set as it is, down to across: it still looks level where one letter is put beside
 /// another. A steeper one is made level first.
-pub(crate) const MAX_SLOPE: f64 = 0.015;
+const MAX_SLOPE: f64 = 0.015;
 
 /// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
 /// along any other. 0 for a line too short to tell.
 fn slope(ink: &Field, line: [f64; 4], step: f64) -> f64 {
+    slope_between(ink, line, step, false)
+}
+
+/// [`slope`]; with `between`, to a part of a step.
+fn slope_between(ink: &Field, line: [f64; 4], step: f64, between: bool) -> f64 {
     let pixels = |from: f64, to: f64, max: usize| from.floor().clamp(0.0, max as f64) as usize..to.ceil().clamp(0.0, max as f64) as usize;
     let (x, y) = (pixels(line[0], line[2], ink.w), pixels(line[1], line[3], ink.h));
     let (wide, high) = (x.len() as f64, y.len() as f64);
@@ -535,7 +653,15 @@ fn slope(ink: &Field, line: [f64; 4], step: f64) -> f64 {
     let steps = (-STEEPEST as i32..=STEEPEST as i32).map(f64::from);
     let best = steps.map(|steps| (steps, gathered(steps))).max_by(|a, b| a.1.total_cmp(&b.1));
     let Some((steps, sharp)) = best else { return 0.0 };
-    let slope = steps * step;
+    let mut slope = steps * step;
+    if between {
+        // The top of the curve through it and the ones beside it.
+        let (before, after) = (gathered(steps - 1.0), gathered(steps + 1.0));
+        let bend = before - 2.0 * sharp + after;
+        if bend < 0.0 {
+            slope += step * (0.5 * (before - after) / bend).clamp(-0.5, 0.5);
+        }
+    }
     // The box is as much higher than the line as this climbs. In a few letters their shapes alone may seem to climb.
     let own = high - slope.abs() * wide;
     let clearly = match () {
@@ -618,13 +744,50 @@ fn shot(cos: &halopdf_cos::Document, page: usize, scale: f64, [x0, y0, x1, y1]: 
 
 impl ScanText {
     /// Read the scan under invisible paragraph `block` of `page`, or say why it can't be.
-    pub fn read(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, block: usize) -> Result<ScanText, Unread> {
-        Self::read_as(cos, info, page, block, None)
+    fn read(on: &On, block: usize) -> Result<ScanText, Refused> {
+        Self::read_as(on, block, None)
     }
 
     /// [`Self::read`]; when `face` is given the phrase is thought to be set in it, and no other is looked for.
-    fn read_as(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, block: usize, face: Option<Arc<Face>>) -> Result<ScanText, Unread> {
-        let rows = halopdf_edit::text::ocr_words(cos, page, block).ok().flatten().ok_or(Unread::NoScan)?;
+    fn read_as(on: &On, block: usize, face: Option<Arc<Face>>) -> Result<ScanText, Refused> {
+        let plain = std::cell::Cell::new(true);
+        Self::make_out(on, block, face, &plain).map_err(|why| Refused { why, plain: plain.get() })
+    }
+
+    /// [`Self::read_as`]; `plain` is made false when the phrase isn't level or something crosses it.
+    fn make_out(on: &On, block: usize, face: Option<Arc<Face>>, plain: &std::cell::Cell<bool>) -> Result<ScanText, Unread> {
+        layers::stage("start");
+        let rows = halopdf_edit::text::ocr_words(on.cos, on.page, block).ok().flatten().ok_or(Unread::NoScan)?;
+        // A line that was changed before is read as it was scanned.
+        let origin = on.sight.and_then(|sight| sight.origins.iter().find(|line| line.is(&rows)));
+        let before = origin.zip(on.sight).and_then(|(line, sight)| Some((line, sight.before(on.cos, on.info, on.page, line)?)));
+        if let Some((line, (sight, stale))) = before {
+            let on = On { sight: Some(&sight), ..*on };
+            let read = Self::of_words(&on, Some(block), line.was.clone(), face, plain)?;
+            return Ok(ScanText { stale: Some(stale), ..read });
+        }
+        Self::of_words(on, Some(block), rows, face, plain)
+    }
+
+    /// The changed line `line` set anew on the page `on`, as it was changed.
+    fn again(on: &On, line: &halopdf_edit::text::ScanOrigin) -> Option<SetText> {
+        let read = Self::of_words(on, None, line.was.clone(), None, &std::cell::Cell::new(true)).ok()?;
+        let row = |row: &Vec<halopdf_edit::text::OcrWord>| {
+            let words = row.iter().enumerate().map(|(i, w)| if i > 0 && !w.joined { format!(" {}", w.text) } else { w.text.clone() });
+            words.collect::<String>()
+        };
+        read.compose(&line.now.iter().map(row).collect::<Vec<_>>().join("\n"))
+    }
+
+    /// The phrase of the words `rows`, which are paragraph `block`'s.
+    fn of_words(
+        on: &On,
+        block: Option<usize>,
+        rows: Vec<Vec<halopdf_edit::text::OcrWord>>,
+        face: Option<Arc<Face>>,
+        plain: &std::cell::Cell<bool>,
+    ) -> Result<ScanText, Unread> {
+        let On { cos, info, page, sight } = *on;
         let chars: usize = rows.iter().flatten().map(|w| w.text.chars().count()).sum();
         if rows.is_empty() || rows.len() > MAX_ROWS || chars > MAX_CHARS {
             return Err(if rows.is_empty() { Unread::NoScan } else { Unread::TooLong });
@@ -640,20 +803,43 @@ impl ScanText {
         let column = strip::column(&placed);
         let stacked = column.is_some();
         let placed = column.unwrap_or(placed);
-        let along = strip::way(&placed).ok_or(Unread::Curved)?;
-        let level = strip::settled(along) == [1.0, 0.0];
-        let (rows_around, mut marks) = repeats::rows(cos, info, page, block, along);
+        let way = strip::way(&placed);
+        let level = way.is_some_and(|along| strip::settled(along) == [1.0, 0.0]);
+        plain.set(level);
+        let along = way.ok_or(Unread::Curved)?;
+        let none = Vec::new;
+        let mut all_rows = sight.map_or_else(none, |sight| sight.rows.clone());
+        // The phrase itself is there as it is read.
+        let own = all_rows.iter().position(|row| Some(row.block) == block);
+        if let Some((own, [row])) = own.zip(Some(&placed[..])) {
+            let said = row.iter().enumerate().map(|(i, (text, _, joined))| if i > 0 && !joined { format!(" {text}") } else { text.clone() });
+            all_rows[own].text = said.collect();
+            all_rows[own].at = row[0].1.with(row.iter().skip(1).map(|w| w.1));
+        }
+        let block = block.unwrap_or(usize::MAX);
+        let mut marks = repeats::marks(&all_rows, block, along);
         marks.retain(|all| placed.iter().flatten().any(|w| all.iter().any(|at| at.overlaps(&w.1))));
-        let marks = Marks { cos, page, info, all: marks, rows: rows_around, face, stacked };
+        let rows_around: Vec<Tilted> = all_rows.iter().filter(|row| row.block != block).map(|row| row.at).collect();
+        let crosses = |at: &Tilted| (at.along[0] * along[1] - at.along[1] * along[0]).abs() > 0.08;
+        if rows_around.iter().filter(|at| crosses(at)).any(|at| placed.iter().flatten().any(|w| at.overlaps(&w.1))) {
+            plain.set(false);
+        }
+        let marks = Marks { on, all: marks, rows: rows_around, face, stacked, plain };
         let read = if level { Self::read_level(&marks, &rows, scale) } else { Self::read_along(&marks, &placed, scale) }?;
+        layers::stage("rows");
         let slope = read.turn.as_ref().filter(|_| level).map_or(0.0, |askew| askew.turn.slope());
         let held = halopdf_edit::text::scanned_anchor(cos, page, block, slope).ok().flatten().unwrap_or(Anchor::Left);
+        if let Some(sight) = sight {
+            // The next line of the page is likely set in it too.
+            read.rows.iter().filter(|row| row.own_face).filter_map(|row| row.face.as_ref()).for_each(|face| sight.remember(face));
+        }
         Ok(ScanText { held, ..read })
     }
 
     /// The phrase whose rows run across the page as it is shown, or nearly so.
     fn read_level(marks: &Marks, rows: &[Vec<halopdf_edit::text::OcrWord>], mut scale: f64) -> Result<ScanText, Unread> {
-        let Marks { cos, info, page, .. } = *marks;
+        let info = marks.on.info;
+        layers::stage("words");
         let boxes = || rows.iter().flatten().map(|w| view_box(info, w.rect));
         let view = boxes().reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).ok_or(Unread::NoScan)?;
         let line = boxes().map(|b| b[3] - b[1]).fold(0.0, f64::max);
@@ -669,9 +855,8 @@ impl ScanText {
         let (page_w, page_h) = ((width * scale).round(), (height * scale).round());
         let (x0, y0) = (whole((left * scale).floor(), page_w), whole((top * scale).floor(), page_h));
         let (x1, y1) = (whole(page_w, page_w), whole((bottom * scale).ceil(), page_h));
-        let shot = shot(cos, page, scale, [x0, y0, x1, y1]).ok_or(Unread::NoScan)?;
-        let px = shot.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]].map(|c| f32::from(c) / 255.0)).collect();
-        let picture = Picture { w: shot.width as usize, h: shot.height as usize, px };
+        let part = marks.on.part(scale, [x0, y0, x1, y1]).ok_or(Unread::NoScan)?;
+        let picture = Picture { w: part.w, h: part.h, px: (0..part.px.len()).map(|i| part.colour(i)).collect() };
         let corner = [i64::from(x0), i64::from(y0)];
         let boxed = rows
             .iter()
@@ -684,15 +869,17 @@ impl ScanText {
                 row.iter().map(place).collect()
             })
             .collect::<Vec<BoxedRow>>();
+        layers::stage("picture");
         let repeats = marks.look(scale);
-        let around = (repeats.as_ref(), &marks.rows[..], marks.face.as_ref());
+        let around = (repeats.as_ref(), marks);
         let level = Self::of_picture(info.clone(), scale, corner, None, picture, &boxed, around);
         level.unwrap_or_else(|askew| Self::of_askew(info, scale, corner, askew, &boxed, around)).ok_or(Unread::Unclear)
     }
 
     /// The phrase whose rows run any other way: it is read, and changed, on a strip of the page turned so that they are level.
     fn read_along(marks: &Marks, rows: &[PlacedRow], mut scale: f64) -> Result<ScanText, Unread> {
-        let Marks { cos, info, page, .. } = *marks;
+        let info = marks.on.info;
+        layers::stage("words");
         let size = [f64::from(info.width), f64::from(info.height)];
         let mut along = strip::settled(strip::way(rows).ok_or(Unread::Curved)?);
         let mut own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
@@ -705,15 +892,13 @@ impl ScanText {
         let [x0, y0, x1, y1] = own.reach((whole[0], whole[1]));
         // From a whole square on, so that the pictures laid over the page are cut along the same lines.
         let reach = [x0 - x0 % PATCH_CELL, y0 - y0 % PATCH_CELL, x1, y1];
-        let shot = shot(cos, page, scale, reach.map(|v| v as u32)).ok_or(Unread::NoScan)?;
-        let px = shot.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect();
-        let scan = Scan { w: shot.width as usize, h: shot.height as usize, px };
+        let scan = marks.on.part(scale, reach.map(|v| v as u32)).ok_or(Unread::NoScan)?;
         let corner = [reach[0] as i64, reach[1] as i64];
         let mut turn = own.turn(corner);
         let mut picture = turn.strip(&scan, own.size);
         // The ink says more exactly how the line runs than its text layer does.
         let rows_on = |own: &Strip| Lies { corner, turn: Some(own.turn(corner)), wide: own.size.0, scale }.rows(&marks.rows);
-        let falls = fall(&picture, &own.rows, SLOPE_STEP, &rows_on(&own));
+        let falls = fall(&picture, &own.rows, SLOPE_STEP, &rows_on(&own), false);
         let quarter = along[0] == 0.0 || along[1] == 0.0;
         if falls.abs() > MAX_SLOPE || !quarter {
             along = strip::turned(along, falls);
@@ -721,7 +906,7 @@ impl ScanText {
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
                 picture = own.turn(corner).strip(&scan, own.size);
             }
-            let falls = fall(&picture, &own.rows, FINE_STEP, &rows_on(&own));
+            let falls = fall(&picture, &own.rows, FINE_STEP, &rows_on(&own), true);
             if falls != 0.0 {
                 along = strip::turned(along, falls);
                 own = Strip::of(rows, along, size, scale).ok_or(Unread::NoScan)?;
@@ -729,11 +914,13 @@ impl ScanText {
             }
             turn = own.turn(corner);
         }
+        layers::stage("turned level");
         let repeats = marks.look(scale);
         let lies = Lies { corner, turn: Some(turn), wide: picture.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats.as_ref(), at, light);
         let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
-        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face: marks.face.clone(), stacked: marks.stacked };
+        let (face, faces) = (marks.face.clone(), marks.faces());
+        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: marks.stacked, plain: Some(marks.plain) };
         let made = Self::rows_of(&picture, &own.rows, None, &around);
         let Made { rows: set, own: covered, clean, taken, mix } = made.ok_or(Unread::Unclear)?;
         let read = ScanText {
@@ -750,6 +937,7 @@ impl ScanText {
             mix,
             rows: set,
             held: Anchor::Left,
+            stale: None,
         };
         let read = ScanText { stacked: marks.stacked, ..read };
         let first = read.rows.first().ok_or(Unread::Unclear)?;
@@ -769,7 +957,7 @@ impl ScanText {
         corner: [i64; 2],
         (slope, scan): (f64, Picture),
         boxed: &[BoxedRow],
-        around: (Option<&Repeats>, &[Tilted], Option<&Arc<Face>>),
+        around: (Option<&Repeats>, &Marks),
     ) -> Option<ScanText> {
         // The longest line says best how the page lies.
         let longest = |rows: &[BoxedRow]| rows.iter().map(slant::around).max_by(|a, b| (a[2] - a[0]).total_cmp(&(b[2] - b[0])));
@@ -780,8 +968,8 @@ impl ScanText {
         };
         // Nearly level, it shows more exactly how far from level it was.
         let (turn, rows, page) = level(slope);
-        let others = Lies { corner, turn: Some(turn), wide: page.w, scale }.rows(around.1);
-        let slope = slope + fall(&page, &rows, FINE_STEP, &others);
+        let others = Lies { corner, turn: Some(turn), wide: page.w, scale }.rows(&around.1.rows);
+        let slope = slope + fall(&page, &rows, FINE_STEP, &others, false);
         let (turn, rows, page) = level(slope);
         Self::of_picture(info.clone(), scale, corner, Some(Askew { turn, scan: Scan::of(&scan) }), page, &rows, around).ok().flatten()
     }
@@ -794,12 +982,14 @@ impl ScanText {
         turn: Option<Askew>,
         page: Picture,
         boxed: &[BoxedRow],
-        (repeats, others, face): (Option<&Repeats>, &[Tilted], Option<&Arc<Face>>),
+        (repeats, marks): (Option<&Repeats>, &Marks),
     ) -> Result<Option<ScanText>, (f64, Picture)> {
         let mut slopes = Vec::with_capacity(boxed.len());
         let lies = Lies { corner, turn: turn.as_ref().map(|askew| askew.turn), wide: page.w, scale };
         let elsewhere = |at: &[usize], light: [f32; 3]| lies.seen(repeats, at, light);
-        let around = Around { rows: lies.rows(others), elsewhere: repeats.is_some().then_some(&elsewhere), face: face.cloned(), stacked: false };
+        let elsewhere: Option<layers::Elsewhere> = if repeats.is_some() { Some(&elsewhere) } else { None };
+        let (face, faces) = (marks.face.clone(), marks.faces());
+        let around = Around { rows: lies.rows(&marks.rows), elsewhere, face, faces, stacked: false, plain: Some(marks.plain) };
         let read = Self::rows_of(&page, boxed, Some(&mut slopes), &around);
         // The longest line that is askew says how much.
         if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
@@ -807,14 +997,19 @@ impl ScanText {
         }
         let whole = |made: Made| {
             let Made { rows, own, clean, taken, mix } = made;
-            ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mix, rows, held: Anchor::Left }
+            ScanText { info, scale, corner, turn, frame: None, stacked: false, page, clean, own, taken, mix, rows, held: Anchor::Left, stale: None }
         };
         Ok(read.map(whole))
     }
 
     /// The rows of a phrase. `slopes`: how wide each row looked at is and how much it falls; one that is askew is the last that
     /// is. Without it they are known to be level.
-    fn rows_of(page: &Picture, boxed: &[BoxedRow], mut slopes: Option<&mut Vec<(f64, f64)>>, around: &Around) -> Option<Made> {
+    fn rows_of(
+        page: &Picture,
+        boxed: &[BoxedRow],
+        mut slopes: Option<&mut Vec<(f64, f64)>>,
+        around: &Around,
+    ) -> Option<Made> {
         let mut own = vec![false; page.px.len()];
         let mut clean = page.clone();
         let mut rows = Vec::with_capacity(boxed.len());
@@ -825,6 +1020,10 @@ impl ScanText {
             let line = slant::around(row);
             // Each row comes off what the rows before it left.
             let (layers, mut lifted, mut mix) = lifted(&clean, row, least, around)?;
+            layers::stage("lifted");
+            if let Some(plain) = around.plain.filter(|_| layers.is_some()) {
+                plain.set(false);
+            }
             // The boxes of recognized words are level even where the page was scanned askew.
             if let Some(slopes) = &mut slopes {
                 let falls = if short(row) { 0.0 } else { slope(&lifted.ink, line, SLOPE_STEP) };
@@ -840,7 +1039,8 @@ impl ScanText {
                 None if mix.is_some() || slopes.is_none() => Among::Dressed,
                 None => Among::All,
             };
-            let mut fitted = fit::fit(&Line { ink: &lifted.ink, words: &words, top, bottom }, like.as_ref(), among);
+            let mut fitted = fit::fit(&Line { ink: &lifted.ink, words: &words, top, bottom }, like.as_ref(), (&around.faces, among));
+            layers::stage("fitted");
             // Drawn in its typeface, the line says how much of each pixel is its ink, and so what the other ink is there. Better
             // told from that, its ink shows the typeface better in turn.
             for _ in 0..2 {
@@ -850,12 +1050,13 @@ impl ScanText {
                 let drawn = layers::Drawn { taken: set.drawn(lifted.ink.w, lifted.ink.h), solid: set.colour, mix: known };
                 let Some((better, how)) = layers.split(Some(drawn)) else { break };
                 let Some(seen) = measure(&better.ink, row) else { break };
-                let again = fit::fit(&Line { ink: &better.ink, words: &seen.0, top: seen.1, bottom: seen.2 }, Some(&fit.face), among);
+                let again = fit::fit(&Line { ink: &better.ink, words: &seen.0, top: seen.1, bottom: seen.2 }, Some(&fit.face), (&around.faces, among));
                 if again.as_ref().is_none_or(|again| again.score < fit.score) {
                     break;
                 }
                 (lifted, mix, fitted, (words, top, bottom)) = (better, Some(how), again, seen);
             }
+            layers::stage("refined");
             let ink = Line { ink: &lifted.ink, words: &words, top, bottom };
             if std::env::var_os("HALOPDF_LAYERS").is_some() {
                 eprintln!("fit {:?}", fitted.as_ref().map(|f| (f.face.name.clone(), f.score, f.em, f.sigma, f.weight, f.odd.clone())));
@@ -886,6 +1087,12 @@ impl ScanText {
             });
         }
         Some(Made { rows, own, clean, taken, mix: mixed })
+    }
+
+    /// Whether the phrase is a plain level one that nothing crosses: a draft that can't be set on the scan can go over a cover then.
+    /// Any other has to be refused ([`Unread::NoLetter`]).
+    pub fn is_plain(&self) -> bool {
+        self.frame.is_none() && self.mix.is_none()
     }
 
     /// Set `draft` over the scan. `None` when a letter in it is neither in the scan nor in any
@@ -1112,8 +1319,11 @@ impl ScanText {
             .filter_map(|o| o.letter.as_ref())
             .filter(|l| l.c == c && (l.clean || glyph.is_none()));
         let best = copies.min_by(|a, b| slip(a).total_cmp(&slip(b)));
+        // Among other ink, and on a line turned level, a letter in the line's own typeface is drawn as well as it is copied, and
+        // just where it belongs.
+        let most = if self.is_plain() || !row.own_face { MAX_SLIP.max(0.02 * row.em.across) } else { EXACT_SLIP };
         if let Some(letter) = best
-            && (slip(letter) <= MAX_SLIP.max(0.02 * row.em.across) || glyph.is_none() || row.foreign())
+            && (slip(letter) <= most || glyph.is_none() || row.foreign())
         {
             place(letter, put);
             return Some(());
@@ -1263,9 +1473,14 @@ impl ScanText {
     fn patch(&self, taken: &[[f32; 3]], changed: Vec<bool>) -> Option<(ScanPatch, [f64; 4])> {
         let Changed { at, px, touched, size: (w, h) } = self.changed(taken, changed);
         let wide = at[2] - at[0];
-        let own = around(&touched, wide)?;
+        let own = around(&touched, wide).map(|own| [own[0] + at[0], own[1] + at[1], own[2] + at[0], own[3] + at[1]]);
+        // What shows an earlier change shows this one, or the scan.
+        let corner = self.corner.map(|v| v.max(0) as usize);
+        let on_scan = |(x, y): (usize, usize)| Some((x.checked_sub(corner[0])?, y.checked_sub(corner[1])?)).filter(|(x, y)| *x < w && *y < h);
+        let stale: Vec<(usize, usize)> = self.stale.iter().flat_map(Stale::points).filter_map(on_scan).collect();
+        let all = stale.iter().map(|(x, y)| [*x, *y, x + 1, y + 1]).chain(own);
         // One pixel of the page around it, so nothing at its edge differs from the page.
-        let b = [own[0] + at[0], own[1] + at[1], own[2] + at[0], own[3] + at[1]];
+        let b = all.reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
         let mut b = [b[0].saturating_sub(1), b[1].saturating_sub(1), (b[2] + 1).min(w), (b[3] + 1).min(h)];
         // The box around a slanted line is mostly not the line's: the page shows there.
         let slanted = self.frame.is_some_and(|frame| frame.along[0] != 0.0 && frame.along[1] != 0.0);
@@ -1288,7 +1503,8 @@ impl ScanText {
         }
         if slanted {
             // It shows where something changed, and a pixel around that.
-            for (x, y) in touched.iter().enumerate().filter(|(_, t)| **t).map(|(i, _)| (i % wide + at[0], i / wide + at[1])) {
+            let touched = touched.iter().enumerate().filter(|(_, t)| **t).map(|(i, _)| (i % wide + at[0], i / wide + at[1]));
+            for (x, y) in touched.chain(stale) {
                 for y in y.saturating_sub(1).max(b[1])..(y + 2).min(b[3]) {
                     for x in x.saturating_sub(1).max(b[0])..(x + 2).min(b[2]) {
                         rgb[((y - b[1]) * (b[2] - b[0]) + x - b[0]) * 4 + 3] = 255;
@@ -1322,34 +1538,35 @@ struct Around<'a> {
     elsewhere: Option<layers::Elsewhere<'a>>,
     /// The typeface the phrase is thought to be set in, when it is only read to lend its letters to another.
     face: Option<Arc<Face>>,
+    /// Those other lines of the page are set in.
+    faces: Vec<Arc<Face>>,
     /// Its letters stand one under the other.
     stacked: bool,
+    /// Made false when something crosses it.
+    plain: Option<&'a std::cell::Cell<bool>>,
 }
 
 /// The page a phrase is on, its other rows, and the marks that cross the phrase and are there more than once.
 struct Marks<'a> {
-    cos: &'a halopdf_cos::Document,
-    info: &'a PageInfo,
-    page: usize,
+    on: &'a On<'a>,
     rows: Vec<Tilted>,
     all: Vec<Vec<Tilted>>,
     face: Option<Arc<Face>>,
     stacked: bool,
+    /// Whether nothing crosses the phrase, as far as is known yet.
+    plain: &'a std::cell::Cell<bool>,
 }
 
-/// The most pixels of a page that is looked at whole.
-const MAX_PAGE: f64 = 60_000_000.0;
+impl<'a> Marks<'a> {
+    /// The marks as they are at `scale`, when there are any.
+    fn look(&self, scale: f64) -> Option<Repeats<'a>> {
+        let sight = self.on.sight.filter(|sight| sight.scale == scale && !self.all.is_empty())?;
+        Some(Repeats::new(sight, &self.all))
+    }
 
-impl Marks<'_> {
-    /// The page they are on at `scale`, when there are any.
-    fn look(&self, scale: f64) -> Option<Repeats> {
-        let size = [self.info.width, self.info.height].map(|v| (f64::from(v) * scale).round());
-        if self.all.is_empty() || size[0] * size[1] > MAX_PAGE {
-            return None;
-        }
-        let shot = shot(self.cos, self.page, scale, [0, 0, size[0] as u32, size[1] as u32])?;
-        let px = shot.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect();
-        Some(Repeats::new(Scan { w: shot.width as usize, h: shot.height as usize, px }, self.all.clone(), scale))
+    /// The typefaces lines of the page are set in, as far as they are known.
+    fn faces(&self) -> Vec<Arc<Face>> {
+        self.on.sight.map(Sight::faces).unwrap_or_default()
     }
 }
 
@@ -1442,13 +1659,13 @@ fn around(set: &[bool], w: usize) -> Option<[usize; 4]> {
 }
 
 /// How much the longest of `rows` falls on `page`, which is nearly level.
-fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted]) -> f64 {
-    let around = Around { rows: others.to_vec(), elsewhere: None, face: None, stacked: false };
+fn fall(page: &Picture, rows: &[BoxedRow], step: f64, others: &[Tilted], between: bool) -> f64 {
+    let around = Around { rows: others.to_vec(), elsewhere: None, face: None, faces: Vec::new(), stacked: false, plain: None };
     let wide = |row: &BoxedRow| slant::around(row)[2] - slant::around(row)[0];
     let long = rows.iter().max_by(|a, b| wide(a).total_cmp(&wide(b)));
     let long = long.filter(|row| !short(row));
     let lifted = long.and_then(|row| Some((slant::around(row), lifted(page, row, FAINT_CONTRAST, &around)?)));
-    lifted.map_or(0.0, |(long, (_, lifted, _))| slope(&lifted.ink, long, step))
+    lifted.map_or(0.0, |(long, (_, lifted, _))| slope_between(&lifted.ink, long, step, between))
 }
 
 /// Where a row's characters start and end across.
@@ -1713,6 +1930,7 @@ fn by_face(lifted: &pixels::Lifted, words: &[Word], fit: &Fit, own: bool) -> Row
         face: Some(fit.face.clone()),
         colour,
         sure: true,
+        own_face: fit.score >= CLOSE,
         base,
         space,
         tracking: 0.0,
@@ -1817,6 +2035,7 @@ fn by_reading(page: &Picture, lifted: &pixels::Lifted, line: &Line, at: [f64; 4]
             face,
             colour,
             sure: false,
+            own_face: false,
             base,
             space,
             tracking: 0.0,

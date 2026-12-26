@@ -1,7 +1,7 @@
 //! The page beneath an inline text editor, with the source glyphs removed on a COS clone; and,
 //! the same way, the page beneath a dragged added item or the marks an Update replaces.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use halopdf_cos::Object;
 use halopdf_edit::text::{DraftRow, TextEditLayout};
@@ -79,16 +79,35 @@ impl DraftPreview {
     }
 }
 
-/// Draws a draft of a scan's text as [`Document::draw_scan_draft`] does. It can go to another thread.
+/// Draws drafts of a scan's text as [`Document::draw_scan_draft`] does, away from the document. It can go to another thread.
 pub struct ScanDrawer {
-    info: PageInfo,
+    size: [f32; 2],
     reading_colors: halopdf_render::ReadingColors,
+    /// A blank page as large, opened for the first draft: such drafts are drawn over that, which is all there is to know of the page.
+    blank: Mutex<Option<(crate::Session, crate::DocId)>>,
 }
 
 impl ScanDrawer {
+    fn open(&self) -> Option<(crate::Session, crate::DocId)> {
+        let page = halopdf_create::blank(f64::from(self.size[0]), f64::from(self.size[1]), 1).ok()?;
+        let bytes = halopdf_cos::write_full(&page, &halopdf_cos::SaveOptions::default()).ok()?;
+        let mut session = crate::Session::new();
+        let id = session.open("", None, Arc::new(bytes), None).ok()?;
+        session.set_reading_colors(id, self.reading_colors);
+        Some((session, id))
+    }
+
     pub fn draw(&self, set: &crate::scan_text::SetText, scale: f32, within: Option<Tile>) -> Option<(Tile, RenderedPage)> {
-        let config = RenderConfig { reading_colors: self.reading_colors, ..RenderConfig::default() };
-        guard(|| crate::scan_text::draw(&self.info, set, scale, within, config)).ok().flatten()
+        guard(|| {
+            let mut blank = self.blank.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if blank.is_none() {
+                *blank = self.open();
+            }
+            let (session, id) = blank.as_ref()?;
+            session.get(*id)?.draw_scan_draft(0, set, scale, within)
+        })
+        .ok()
+        .flatten()
     }
 }
 
@@ -300,7 +319,8 @@ impl Document {
 
     /// What draws drafts over the scan of `page`, away from the document.
     pub fn scan_drawer(&self, page: usize) -> Option<ScanDrawer> {
-        Some(ScanDrawer { info: self.info.pages.get(page)?.clone(), reading_colors: self.config.reading_colors })
+        let size = self.info.pages.get(page).map(|page| [page.width, page.height])?;
+        Some(ScanDrawer { size, reading_colors: self.config.reading_colors, blank: Mutex::new(None) })
     }
 
     /// Whether something is drawn close to `at`, a point of `page` as it is seen (points from its left and top), that is darker

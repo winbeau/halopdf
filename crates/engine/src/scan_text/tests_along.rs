@@ -332,7 +332,7 @@ fn a_slanted_line_is_changed_again_and_again() {
     let changed = apart(&states[2], &states[1]);
     keep("again", &states.iter().map(|s| &s[..]).collect::<Vec<_>>());
     let left = apart(&states[4], &states[1]) / changed;
-    assert!(left < 0.2, "changed back, the line is as it was: {left}");
+    assert_eq!(left, 0.0, "changed back, the line is the scan's own again");
     let mut wanted = rows.to_vec();
     wanted[1].text = "National";
     let left = apart(&states[4], &printed(&wanted, 0.0)) / changed;
@@ -441,4 +441,69 @@ fn a_column_of_upright_letters_is_changed_in_place() {
     let back = change(&mut s, "直", "竖");
     let left = apart(&back, &before) / apart(&after, &before);
     assert!(left < 0.25, "{left} left when it is changed back");
+}
+
+/// However often a line is changed, saved and opened between, it comes out as if it was changed once: each change starts from the
+/// scan. What another line was changed to stays.
+#[test]
+fn a_line_changed_five_times_is_as_good_as_one_changed_once() {
+    let mut crossed = marked([0.72, 0.72, 0.74], Ink::Hides(1.0));
+    crossed.truncate(14);
+    let cases = [
+        ("level", vec![row("group meeting notes", [150.0, 300.0], 0.0), row("Regional", [150.0, 400.0], 0.0)], 0, ["notes", "minutes", "agenda"], "plans"),
+        ("climbs 35", vec![row("group meeting notes", [150.0, 600.0], -35.0), row("Regional", [600.0, 700.0], 0.0)], 0, ["notes", "minutes", "agenda"], "plans"),
+        ("under a mark", crossed.clone(), 13, ["选择", "报读", "参加"], "旁听"),
+        ("a mark", crossed, 5, ["内部", "外部", "测试"], "会议"),
+    ];
+    for (name, rows, index, words, last) in cases {
+        let own = rows[index];
+        let (mut once, once_id) = opened(&rows, 0.01, 0.0);
+        retype(&mut once, once_id, &own, words[0], last);
+        let wanted = shown(&once, once_id);
+        let (mut s, mut id) = opened(&rows, 0.01, 0.0);
+        let before = shown(&s, id);
+        for (k, (from, to)) in [(words[0], words[1]), (words[1], words[2]), (words[2], words[0]), (words[0], words[1]), (words[1], last)].into_iter().enumerate() {
+            retype(&mut s, id, &own, from, to);
+            if k == 1 {
+                // Taken back, and done again.
+                let now = shown(&s, id);
+                s.undo(id).unwrap();
+                s.redo(id).unwrap();
+                assert!(shown(&s, id) == now, "{name}: done again");
+            }
+            if k == 2 {
+                assert!(shown(&s, id) == before, "{name}: changed back it is the scan's own");
+                let mut again = Session::new();
+                id = again.open("again.pdf", None, s.save_bytes(id).unwrap(), None).unwrap();
+                s = again;
+            }
+        }
+        let now = shown(&s, id);
+        keep(&format!("five times, {name}"), &[&before, &now, &wanted]);
+        let off = now.iter().zip(&wanted).filter(|(a, b)| a.abs_diff(**b) > 1).count();
+        assert_eq!(off, 0, "{name}: {} at most", now.iter().zip(&wanted).map(|(a, b)| a.abs_diff(*b)).max().unwrap());
+    }
+}
+
+/// What a changed line said before is kept with the page for that, and goes when something is redacted.
+#[test]
+fn what_a_line_said_before_goes_with_a_redaction() {
+    let own = row("group meeting notes", [150.0, 300.0], 0.0);
+    let (mut s, id) = opened(&[own], 0.0, 0.0);
+    retype(&mut s, id, &own, "notes", "minutes");
+    let kept = |s: &Session| {
+        let doc = halopdf_cos::Document::open(s.save_bytes(id).unwrap()).unwrap();
+        halopdf_edit::text::scan_origins(&doc, 0)
+    };
+    let lines = kept(&s);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].was.concat().iter().map(|w| w.text.as_str()).collect::<Vec<_>>(), ["group", "meeting", "notes"]);
+    assert_eq!(lines[0].now.concat().last().unwrap().text, "minutes");
+    let quads = vec![[10.0, 60.0, 60.0, 60.0, 10.0, 10.0, 60.0, 10.0]];
+    let shape = halopdf_annot::Shape::Redact { quads, overlay: String::new(), look: Default::default() };
+    let style = halopdf_annot::Style::default_for(&shape);
+    let mark = halopdf_annot::NewAnnotation { page: 0, shape, style, contents: String::new(), author: "Reviewer".into() };
+    s.apply(id, Edit::AddAnnotation(mark)).unwrap();
+    s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+    assert_eq!(kept(&s), []);
 }

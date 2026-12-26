@@ -9,7 +9,8 @@ use crate::page_damage::{rewritten_in_full, working_file};
 use crate::{EditNotice, MarkKind, print_preview_layers, scan_cover, scan_text};
 
 /// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft. Text of a scan that runs
-/// along a slant or turned is changed as the scan shows it or not at all: a cover and level letters would only spoil it.
+/// along a slant or turned, or that other ink crosses, is changed as the scan shows it or not at all: a cover with new letters
+/// would spoil it, and what crosses it.
 fn prepare_ocr_text_edit(
     editor: &mut crate::history::Editor,
     info: &halopdf_render::DocInfo,
@@ -36,12 +37,13 @@ fn prepare_ocr_text_edit(
                     if let Some(set) = scan.as_ref().and_then(|scan| scan.compose(&text)) {
                         return Ok(Some(Edit::RedrawScannedText { page, block, words: set.words, patch: set.patch }));
                     }
-                    if !scan_cover::may_be_covered(editor, info, page, block) {
-                        let kept = scans.lock().unwrap_or_else(|e| e.into_inner());
-                        let why = match scan {
-                            Some(_) => scan_text::Unread::NoLetter,
-                            None => scan_text::refusal(&kept, generation, page, block).unwrap_or(scan_text::Unread::Unclear),
-                        };
+                    let hides = !scan_cover::may_be_covered(editor, info, page, block);
+                    let refused = match scan {
+                        Some(scan) => (hides || !scan.is_plain()).then_some(scan_text::Unread::NoLetter),
+                        None => scan_text::refusal(&scans.lock().unwrap_or_else(|e| e.into_inner()), generation, page, block)
+                            .or_else(|| hides.then_some(scan_text::Unread::Unclear)),
+                    };
+                    if let Some(why) = refused {
                         return Err(EditError::Invalid(why.message().into()));
                     }
                 } else if !scan_cover::may_be_covered(editor, info, page, block) {
@@ -316,6 +318,11 @@ impl Session {
             return Err(e);
         }
         doc.dirty = true;
+        if let crate::Edit::RedrawScannedText { page, patch, .. } = &edit
+            && let Some(info) = doc.info.pages.get(*page)
+        {
+            scan_text::carry_over(&doc.scan_texts, (doc.generation, doc.generation + 1), info, (*page, patch));
+        }
         doc.generation += 1;
         doc.edit_notices = notices;
         Ok(cx.prepared)

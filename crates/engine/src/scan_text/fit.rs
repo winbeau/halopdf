@@ -396,7 +396,8 @@ pub(super) enum Among {
 
 /// The face, size and blur of `line`; the closest one when none is the line's own (see
 /// [`Fit::score`]). `like` is tried first, and taken when it is good: that of another line of the text.
-pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option<Fit> {
+/// `faces` are looked at before all the others, and one is taken when the line is surely set in it: those of the page.
+pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, (faces, among): (&[Arc<Face>], Among)) -> Option<Fit> {
     let text: String = line.words.iter().flat_map(|w| w.chars.iter()).collect();
     if text.is_empty() || line.bottom - line.top < 3.0 {
         return None;
@@ -434,6 +435,13 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option
     let known = like.and_then(|like| {
         let shapes = shapes(like, line.words)?;
         close(&few, like, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, _, score)| *score >= GOOD || among == Among::This)
+    });
+    let known = known.or_else(|| {
+        let tried = spread(if among == Among::This { &[] } else { faces }, |face| {
+            let shapes = shapes(face, line.words)?;
+            close(&few, face, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, s, score)| standing(*s, *score) >= CLOSE)
+        });
+        tried.into_iter().max_by(|a, b| standing(a.1, a.2).total_cmp(&standing(b.1, b.2)))
     });
     let (face, setting, _) = match known {
         Some(known) => known,
@@ -491,19 +499,15 @@ pub(super) fn fit(line: &Line, like: Option<&Arc<Face>>, among: Among) -> Option
                         let Some((face, s, score)) = &best else { break };
                         let (dress, by) = (face.dress(), [by.leans, by.hollow].map(|v| v * share));
                         let step = |way: f64| Dress { leans: dress.leans + way * by[0], hollow: dress.hollow + way * by[1], ..dress };
-                        let within = |d: &Dress| {
-                            d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004)
-                        };
-                        let tries: Vec<(Arc<Face>, Setting)> =
-                            [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
+                        let within = |d: &Dress| d.leans.abs() <= most.leans && (0.0..=most.hollow).contains(&d.hollow) && (first.hollow == 0.0 || d.hollow > 0.004);
+                        let tries: Vec<(Arc<Face>, Setting)> = [step(-1.0), step(1.0)].into_iter().filter(within).map(|d| (face.dressed(d), *s)).collect();
                         let better = spread(&tries, |(face, s)| close(&few, face, *s)).into_iter().min_by(best_first);
                         match better.filter(|(_, _, other)| other > score) {
                             Some(better) => best = Some(better),
                             None => share *= 0.5,
                         }
                     }
-                    let clearly =
-                        |new: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(new.1, new.2) > standing(f.1, f.2) + 0.015);
+                    let clearly = |new: &(Arc<Face>, Setting, f64)| found.as_ref().is_none_or(|f| standing(new.1, new.2) > standing(f.1, f.2) + 0.015);
                     found = best.filter(clearly).or(found);
                 }
                 found?

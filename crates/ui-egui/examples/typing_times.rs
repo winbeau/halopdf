@@ -41,7 +41,7 @@ fn until_done(h: &mut App) -> (Duration, Duration) {
     let mut quiet = 0;
     while quiet < 3 && start.elapsed() < PATIENCE {
         longest = longest.max(pass(h));
-        if h.state().render_pending() {
+        if h.state().render_pending() || h.state().ocr_run.is_some() {
             quiet = 0;
         } else {
             quiet += 1;
