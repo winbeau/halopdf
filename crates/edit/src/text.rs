@@ -51,6 +51,7 @@ mod lines;
 mod restyle;
 mod rewrite;
 mod room;
+mod scan_origins;
 mod scan_patches;
 mod scanned;
 
@@ -98,7 +99,8 @@ pub(crate) use rewrite::{laid_out, replace_line_with_limit, rewrite_block_with_l
 pub(crate) use rewrite::{paragraph_marks, paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
 pub use room::{make_room, move_down, space_below};
 pub(crate) use scanned::PATCH_TAG;
-pub use scan_patches::{PATCH_CELL, patch_parts};
+pub use scan_origins::{ScanOrigin, forget_scan_origins, keep_scan_origin, scan_origins};
+pub use scan_patches::{PATCH_CELL, lift_scan_patches, patch_parts};
 pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block, scanned_anchor};
 
 /// One line of existing text.
