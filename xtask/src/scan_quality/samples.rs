@@ -79,10 +79,16 @@ fn mark(text: &str, set: Type, ink: [u8; 3], strength: f64, falls: f64, at: [f64
 }
 
 /// A change in a watermark that is whole on the page, and one in a watermark that the edge of the page cuts, if there is any: of all
-/// that have one of `words` whole, those where most of it is crossed by the text.
+/// that have one of `words` whole, those where most of it is crossed by the text. A mark that stands alone has all of them changed,
+/// one at a time.
 fn marks_to_change(sheet: &Sheet, words: &[(&'static str, &'static str)]) -> Result<Vec<Change>> {
     let body = sheet.rows.iter().filter(|r| r.kind == Kind::Body).map(|r| sheet.cover(r)).collect::<Result<Vec<_>>>()?;
     let times = sheet.grown.unwrap_or(1.0);
+    let marks: Vec<usize> = (0..sheet.rows.len()).filter(|k| sheet.rows[*k].kind == Kind::Mark).collect();
+    if let [only] = marks[..] {
+        // One mark over the page: each of its words.
+        return Ok(words.iter().map(|(old, new)| Change(only, old, new)).collect());
+    }
     // How much of the word's ink lies where the text has some, too.
     let mut best: [Option<(usize, Change)>; 2] = [None, None];
     for (k, row) in sheet.rows.iter().enumerate().filter(|(_, r)| r.kind == Kind::Mark) {

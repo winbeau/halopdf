@@ -157,6 +157,7 @@ fn replaced(text: &str, row: &[char], old: &str, new: &str) -> Option<String> {
 struct Read {
     blocks: Vec<TextBlock>,
     frames: Vec<Tilted>,
+    texts: Vec<Pressable>,
     /// Pixels to the point.
     scale: f64,
 }
@@ -171,10 +172,18 @@ fn falls(frame: &Tilted) -> f64 {
     frame.along[1].atan2(frame.along[0]).to_degrees()
 }
 
-/// Which of `texts`, the box of each paragraph and how many rows it has, a press at `p` means. This is what
-/// `edit_text_ui::slant::text_at` does in the app, which the samples can't reach: level text comes before turned text, and
-/// slanted text last; of two that run alike the one whose row is nearer, a small one before a large one, and then the later.
-fn meant(texts: &[(Tilted, usize)], room: f64, p: [f64; 2]) -> Option<usize> {
+/// A paragraph a press can mean: its box, how many rows it has, and the boxes of its lines.
+#[derive(Clone)]
+struct Pressable {
+    frame: Tilted,
+    rows: usize,
+    lines: Vec<Tilted>,
+}
+
+/// Which of `texts` a press at `p` means. This is what `edit_text_ui::slant::text_at` does in the app, which the samples can't
+/// reach: text with a row there comes before text that only has the space between two rows; then level text before turned text,
+/// and slanted text last; of two that run alike the one whose row is nearer, a small one before a large one, and then the later.
+fn meant(texts: &[Pressable], room: f64, p: [f64; 2]) -> Option<usize> {
     let way = |frame: &Tilted| {
         let [x, y] = frame.along;
         match (x > 0.0, x.abs().min(y.abs()) < 0.17) {
@@ -183,17 +192,24 @@ fn meant(texts: &[(Tilted, usize)], room: f64, p: [f64; 2]) -> Option<usize> {
             _ => 2,
         }
     };
-    let away = |frame: &Tilted, rows: usize| {
-        let high = frame.size[1] / rows.max(1) as f64;
-        ((frame.own(p)[1] / high.max(1e-3)).rem_euclid(1.0) - 0.5).abs() * high + 0.5 * high
+    let in_row = |text: &Pressable| {
+        let [x, y] = text.frame.own(p);
+        let own = text.lines.iter().map(|line| {
+            let corners = line.corners().map(|c| text.frame.own(c));
+            corners.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, c| [b[0].min(c[0]), b[1].min(c[1]), b[2].max(c[0]), b[3].max(c[1])])
+        });
+        // The space between two words of the row belongs to it.
+        let row = own.filter(|b| b[1] <= y && y <= b[3]).reduce(|a, b| [a[0].min(b[0]), a[1], a[2].max(b[2]), a[3]]);
+        row.is_some_and(|b| b[0] - room <= x && x <= b[2] + room)
     };
-    let over = texts.iter().map(|(frame, rows)| (frame.grown(room, room), *rows)).enumerate().filter(|(_, (frame, _))| frame.contains(p));
-    let rank = |(i, (frame, rows)): &(usize, (Tilted, usize))| (way(frame), away(frame, *rows), std::cmp::Reverse(*i));
-    let best = over.min_by(|a, b| {
-        let (a, b) = (rank(a), rank(b));
-        a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2))
-    });
-    best.map(|(i, _)| i)
+    let away = |text: &Pressable| {
+        let high = (text.frame.size[1] + 2.0 * room) / text.rows.max(1) as f64;
+        (((text.frame.own(p)[1] + room) / high.max(1e-3)).rem_euclid(1.0) - 0.5).abs() * high + 0.5 * high
+    };
+    let over = texts.iter().enumerate().filter(|(_, text)| text.frame.grown(room, room).contains(p));
+    let rank = |(i, text): (usize, &Pressable)| ((!in_row(text), way(&text.frame)), away(text), i);
+    let best = over.map(rank).min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(b.2.cmp(&a.2)));
+    best.map(|(.., i)| i)
 }
 
 impl Read {
@@ -201,15 +217,21 @@ impl Read {
         let doc = session.get(id).context("the sample")?;
         let (blocks, info) = (doc.text_blocks(0), doc.info.pages.first().context("a page")?);
         let scale = ppi / 72.0;
-        let frames = blocks.iter().map(|b| b.frame.mapped(|[x, y]| info.user_to_view_f64(x, y).map(|v| v * scale))).collect();
-        Ok(Read { blocks, frames, scale })
+        let shown = |at: &Tilted| at.mapped(|[x, y]| info.user_to_view_f64(x, y).map(|v| v * scale));
+        let lines = doc.text_lines(0);
+        let text = |b: &TextBlock| {
+            let own = b.lines.iter().filter_map(|i| lines.get(*i)).map(|line| shown(&line.tilted())).collect();
+            Pressable { frame: shown(&b.frame), rows: b.rows.len(), lines: own }
+        };
+        let texts: Vec<Pressable> = blocks.iter().map(text).collect();
+        Ok(Read { frames: texts.iter().map(|t| t.frame).collect(), texts, blocks, scale })
     }
 
     /// The paragraph a press at `p` means. Beside its first and its last letter a box is caught from further away.
     fn pressed(&self, p: [f64; 2]) -> Option<usize> {
-        let texts =
-            |more: f64| self.frames.iter().map(|f| f.grown(more * self.scale, 0.0)).zip(self.blocks.iter().map(|b| b.rows.len())).collect::<Vec<_>>();
-        meant(&texts(0.0), ROOM * self.scale, p).or_else(|| meant(&texts(EDGE_REACH), ROOM * self.scale, p))
+        let wider = |text: &Pressable| Pressable { frame: text.frame.grown(EDGE_REACH * self.scale, 0.0), ..text.clone() };
+        let room = ROOM * self.scale;
+        meant(&self.texts, room, p).or_else(|| meant(&self.texts.iter().map(wider).collect::<Vec<_>>(), room, p))
     }
 
     /// Give each row the paragraph that is it, the surest first. One paragraph can be as many rows as it has.
@@ -484,9 +506,9 @@ fn says(session: &Session, id: DocId, text: &str, near: [f64; 2]) -> Result<usiz
 }
 
 /// Change the row again and again, saving and opening the file in between, until it says the new text for the third time, and undo
-/// and redo the last changes. How many pixels are others than when it was changed once, and the most one of them is off.
-fn over_and_over(read: &Recognized, once: &Arc<Vec<u8>>, near: [f64; 2], ppi: f64) -> Result<(usize, u8)> {
-    let (mut bytes, single) = (read.bytes.clone(), shown(once, ppi)?);
+/// and redo the last changes. The page then.
+fn over_and_over(read: &Recognized, near: [f64; 2], ppi: f64) -> Result<Page> {
+    let mut bytes = read.bytes.clone();
     let texts = [&read.text, &read.draft, &read.text, &read.draft, &read.text, &read.draft];
     let steps: Vec<(&String, &String)> = texts.iter().copied().zip(texts.iter().copied().skip(1)).collect();
     for steps in steps.chunks(2) {
@@ -510,10 +532,7 @@ fn over_and_over(read: &Recognized, once: &Arc<Vec<u8>>, near: [f64; 2], ppi: f6
             bail!("redoing doesn't give the page there was");
         }
     }
-    let last = shown(&bytes, ppi)?;
-    same_size(&[&last, &single])?;
-    let off = last.px.iter().zip(&single.px).map(|(a, b)| (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0));
-    Ok(off.filter(|d| *d > 0).fold((0, 0), |(n, most), d| (n + 1, d.max(most))))
+    shown(&bytes, ppi)
 }
 
 /// Draw the outline of `corners` on `page`.
@@ -736,22 +755,26 @@ impl Bench {
                 out.gap = 1.0;
                 how.push((*why).to_owned());
             }
-            Made::Set(once, times) => {
+            Made::Set(_, times) => {
                 if plain && typed.is_none() {
                     how.push("typed over the scan".into());
                 }
                 let near = read.blocks[block.unwrap_or_default()].frame.centre();
-                let repeated = recognized.as_ref().map(|(_, read)| over_and_over(read, once, near, *ppi));
+                let repeated = recognized.as_ref().map(|(_, read)| over_and_over(read, near, *ppi));
                 let close = scene.look(&Views { was, after: &after, want: &want, again: &again, under: &under }, &whole);
-                let same = match repeated {
-                    Some(Ok((0, _))) | None => "the same after five".to_owned(),
-                    Some(Ok((n, most))) => format!("{n} px others after five, at most {most}"),
+                let (as_good, five) = match repeated {
+                    Some(Ok(last)) => {
+                        let (five, _) =
+                            compare(&Pages { was, want: &want, bare: &bare, after: &last, again: &again }, &frame, own.strength, crossed)?;
+                        (five.error <= out.error + 0.01 && five.elsewhere.0 == 0, format!("{:.3} after five", five.error))
+                    }
                     Some(Err(e)) => {
                         how.push(format!("{e}"));
-                        "not five times".into()
+                        (false, "not five times".into())
                     }
+                    None => (true, String::new()),
                 };
-                more = Some((close, same, *times));
+                more = Some((close, (as_good, five), *times));
             }
         }
         let fine = out.error <= limit + SLACK;
@@ -771,15 +794,15 @@ impl Bench {
             how.join("; ")
         )?;
         let mut perfect = out.is_unseen() && how.is_empty();
-        if let Some((close, same, times)) = &more {
+        if let Some((close, (as_good, five), times)) = &more {
             let Closely { left, pale, tint, above, tone, .. } = close;
-            perfect &= [left, pale, tint, above].iter().all(|(n, _)| *n == 0) && same == "the same after five";
+            perfect &= [left, pale, tint, above].iter().all(|(n, _)| *n == 0) && *as_good;
             perfect &= tone.is_none_or(|(dark, colour)| (dark - 1.0).abs() < 0.08 && colour < 6.0);
             let off = |(n, most): &(usize, u32)| if *n == 0 { "0".to_owned() } else { format!("{n} px ({most})") };
             let tone = tone.map_or("–".into(), |(dark, colour)| format!("{dark:.2} as dark, colour {colour:.1} off"));
             writeln!(
                 told,
-                "      {} leftover {}, lighter {}, tinted {}, other ink {}, {tone}, {same}; open {:.2} s, key {:.0} ms, apply {:.2} s",
+                "      {} leftover {}, lighter {}, tinted {}, other ink {}, {tone}, {five}; open {:.2} s, key {:.0} ms, apply {:.2} s",
                 if perfect { "  " } else { "!!" },
                 off(left),
                 off(pale),
@@ -991,16 +1014,22 @@ mod tests {
     /// all of the text.
     #[test]
     fn a_press_means_the_text_under_it_before_the_watermark_across_it() {
-        let row = |y: f64| (Tilted::level([100.0, y, 500.0, y + 20.0]), 1);
+        let one = |frame: Tilted| Pressable { frame, rows: 1, lines: vec![frame] };
+        let row = |y: f64| one(Tilted::level([100.0, y, 500.0, y + 20.0]));
         let (sin, cos) = (-35.0f64).to_radians().sin_cos();
-        let mark = (Tilted { origin: [100.0, 300.0], along: [cos, sin], down: [-sin, cos], size: [400.0, 30.0] }, 1);
-        let texts = [row(100.0), row(160.0), mark];
-        let on = mark.0.point([240.0, 15.0]);
+        let mark = Tilted { origin: [100.0, 300.0], along: [cos, sin], down: [-sin, cos], size: [400.0, 30.0] };
+        let texts = [row(100.0), row(160.0), one(mark)];
+        let on = mark.point([240.0, 15.0]);
         assert_eq!(meant(&texts, 2.0, on), Some(1), "{on:?} is on both");
-        assert_eq!(meant(&texts, 2.0, mark.0.point([120.0, 15.0])), Some(2));
+        assert_eq!(meant(&texts, 2.0, mark.point([120.0, 15.0])), Some(2));
         assert_eq!(meant(&texts, 2.0, [450.0, 240.0]), None, "in the upright box around the mark, but not on it");
-        // Two rows of one paragraph and a line on its own between them: the nearer middle.
-        assert_eq!(meant(&[(Tilted::level([0.0, 0.0, 100.0, 40.0]), 2), (Tilted::level([0.0, 12.0, 100.0, 24.0]), 1)], 0.0, [50.0, 18.0]), Some(1));
+        // One paragraph of both rows: what shows between them is the watermark's.
+        let both = Pressable { frame: Tilted::level([100.0, 100.0, 500.0, 180.0]), rows: 2, lines: vec![row(100.0).frame, row(160.0).frame] };
+        let texts = [both, one(mark)];
+        let between = mark.point([280.0, 15.0]);
+        assert!((122.0..158.0).contains(&between[1]), "{between:?}");
+        assert_eq!((meant(&texts, 2.0, between), meant(&texts, 2.0, on)), (Some(1), Some(0)));
+        assert_eq!(meant(&texts, 2.0, [130.0, 140.0]), Some(0), "nothing else is there");
     }
 
     /// A word that several rows of a paragraph have is changed in the row that is meant.
