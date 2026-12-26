@@ -294,37 +294,47 @@ fn inks(
         enum Place {
             Ours,
             Theirs,
+            Both,
             Neither,
         }
         let place = |x: f32, y: f32| {
             let p = [f64::from(x), f64::from(y)];
             let crossed = crossing_rows.iter().any(|at| at.contains(p));
             if level.contains(p) {
-                return if crossed { Place::Neither } else { Place::Ours };
+                return if crossed { Place::Both } else { Place::Ours };
             }
             let ours = (y - middle).abs() < 0.55 * high || others.iter().any(|at| at.grown(0.0, 0.2 * at.size[1]).contains(p));
             if crossed && !ours { Place::Theirs } else { Place::Neither }
         };
         let step = 4usize;
-        let mut areas = [0.0f32; 2];
+        let mut areas = [0.0f32; 3];
         for (x, y) in (zone[1]..zone[3]).step_by(step).flat_map(|y| (zone[0]..zone[2]).step_by(step).map(move |x| (x, y))) {
             match place(x as f32 + 0.5, y as f32 + 0.5) {
                 Place::Ours => areas[0] += (step * step) as f32,
                 Place::Theirs => areas[1] += (step * step) as f32,
+                Place::Both => areas[2] += (step * step) as f32,
                 Place::Neither => {}
             }
         }
-        if areas.iter().all(|a| *a > 1.0 * high * high) {
+        // Around letters far larger than what crosses them there is little of that alone. The line's own ink is found where the
+        // others cross it as much as beside them.
+        let enough = |area: f32| area > high * high;
+        let (inside, most) = if enough(areas[1]) { (false, 0.9) } else { (true, 2.5) };
+        if inside {
+            areas[1] += areas[2];
+        }
+        if areas[..2].iter().all(|a| enough(*a)) {
             let mut dense = vec![[0.0f32; 2]; count];
             for i in &marks {
                 match place((i % w) as f32 + 0.5, (i / w) as f32 + 0.5) {
                     Place::Ours => dense[nearest(&centres, away[*i])][0] += 1.0 / areas[0],
                     Place::Theirs => dense[nearest(&centres, away[*i])][1] += 1.0 / areas[1],
-                    Place::Neither => {}
+                    Place::Both if inside => dense[nearest(&centres, away[*i])][1] += 1.0 / areas[1],
+                    Place::Both | Place::Neither => {}
                 }
             }
             // Rows in one ink that cross say nothing: there has to be another that is the line's.
-            let theirs: Vec<bool> = dense.iter().map(|[ours, theirs]| *theirs > 0.9 * ours).collect();
+            let theirs: Vec<bool> = dense.iter().map(|[ours, theirs]| *theirs > most * ours).collect();
             if scores.iter().zip(&theirs).any(|(score, theirs)| !theirs && *score > 0.5) {
                 scores.iter_mut().zip(theirs).filter(|(_, theirs)| *theirs).for_each(|(score, _)| *score = 0.0);
             }
@@ -849,10 +859,28 @@ impl<'a> Layers<'a> {
                 self.darker(&mix, &of, &lighter).unwrap_or(([0, 1, 2].map(|c: usize| (middle[c] - dark[c]).max(0.0)), [0.0; 3]))
             };
             mix.colours.others = self.darks.iter().enumerate().map(known).collect();
-        } else if let Some((dark, veil)) = self.darker(&mix, &self.own, &lighter) {
-            (mix.colours.dark, mix.colours.veil) = (given.as_ref().map_or(dark, |given| given.colours.dark), veil);
-        } else if let Some(given) = &given {
-            mix.colours.dark = given.colours.dark;
+        } else {
+            if let Some((dark, veil)) = self.darker(&mix, &self.own, &lighter) {
+                (mix.colours.dark, mix.colours.veil) = (dark, veil);
+            }
+            if let (Some(given), Some(drawn)) = (&given, &drawn) {
+                // Thin strokes cover no pixel whole: what they look like on the lighter ink follows from how much they cover.
+                let dark = given.colours.dark;
+                let solid = length(drawn.solid).max(0.05);
+                let on_it = |i: usize| {
+                    let much = length(drawn.taken[i]) / solid;
+                    if !(0.55..1.1).contains(&much) || !wanted(&i) || mix.covered(under[i]) < 0.8 {
+                        return None;
+                    }
+                    let much = much.min(1.0);
+                    Some([0, 1, 2].map(|c: usize| (picture.px[i][c] - (1.0 - much) * (paper[i][c] - under[i][c])) / much - dark[c]))
+                };
+                let seen: Vec<[f32; 3]> = (0..w * h).filter_map(on_it).collect();
+                if seen.len() >= 24 {
+                    mix.colours.veil = [0, 1, 2].map(|c: usize| percentile(seen.iter().map(|v| v[c]).collect(), 0.5));
+                }
+                mix.colours.dark = dark;
+            }
         }
         // The line's ink, as it would be on bare paper.
         let beneath: Vec<[f32; 3]> = under.iter().zip(mix.paper.iter()).map(|(u, p)| sub(*p, *u)).collect();

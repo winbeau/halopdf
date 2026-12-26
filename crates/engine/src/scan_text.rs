@@ -763,8 +763,13 @@ fn filled(ink: &Field, at: [f64; 4]) -> f64 {
     inked as f64 / area as f64
 }
 
-/// Measure the ink of a row's words. `None` when a word has none, or is nothing but ink.
-fn measure(ink: &Field, row: &BoxedRow) -> Option<(Vec<Word>, f64, f64)> {
+/// How far outside its box a word's ink is looked for (heights of the row): as far as recognized boxes are off, or hardly.
+const OFF: f64 = 0.6;
+const HARDLY_OFF: f64 = 0.1;
+
+/// Measure the ink of a row's words, which is looked for as far as `off` outside their boxes. `None` when a word has none, or is
+/// nothing but ink.
+fn measure(ink: &Field, row: &BoxedRow, off: f64) -> Option<(Vec<Word>, f64, f64)> {
     let clamp = |v: f64, max: usize| v.clamp(0.0, max as f64) as usize;
     let top = row.iter().map(|w| w.1[1]).fold(f64::MAX, f64::min);
     let bottom = row.iter().map(|w| w.1[3]).fold(f64::MIN, f64::max);
@@ -772,8 +777,8 @@ fn measure(ink: &Field, row: &BoxedRow) -> Option<(Vec<Word>, f64, f64)> {
     let rows = clamp((top - 0.5 * height).floor(), ink.h)..clamp((bottom + 0.5 * height).ceil(), ink.h);
     let mut words = Vec::with_capacity(row.len());
     for (i, (text, at, joined)) in row.iter().enumerate() {
-        let before = i.checked_sub(1).and_then(|i| row.get(i)).map_or(at[0] - 0.6 * height, |w| 0.5 * (w.1[2] + at[0]).min(2.0 * at[0]));
-        let after = row.get(i + 1).map_or(at[2] + 0.6 * height, |w| 0.5 * (w.1[0] + at[2]).max(2.0 * at[2]));
+        let before = i.checked_sub(1).and_then(|i| row.get(i)).map_or(at[0] - off * height, |w| 0.5 * (w.1[2] + at[0]).min(2.0 * at[0]));
+        let after = row.get(i + 1).map_or(at[2] + off * height, |w| 0.5 * (w.1[0] + at[2]).max(2.0 * at[2]));
         let columns = clamp(before.floor(), ink.w)..clamp(after.ceil(), ink.w);
         if columns.is_empty() {
             return None;
@@ -1140,8 +1145,8 @@ impl ScanText {
                     return None;
                 }
             }
-            let seen = measure(&lifted.ink, row)?;
-            let told = Found { lifted, mix, seen, print: known.cloned().unwrap_or_default() };
+            let seen = measure(&lifted.ink, row, known.map_or(OFF, |print| print.off))?;
+            let told = Found { lifted, mix, seen, print: known.cloned().unwrap_or(RowPrint { off: OFF, ..RowPrint::default() }) };
             let mut found = match (known, &layers) {
                 (Some(_), _) => told,
                 (None, Some(layers)) => told.looked_for(layers, row, like.as_ref(), around),
@@ -1152,8 +1157,12 @@ impl ScanText {
                         None if slopes.is_none() => Among::Dressed,
                         None => Among::All,
                     };
-                    let fit = fit::fit(&told.line(), like.as_ref(), (&around.faces, among));
-                    Found { print: RowPrint { fit, ..told.print }, ..told }
+                    if slopes.is_some() {
+                        let fit = fit::fit(&told.line(), like.as_ref(), (&around.faces, among));
+                        Found { print: RowPrint { fit, ..told.print }, ..told }
+                    } else {
+                        told.fitted(row, like.as_ref(), (&around.faces, among))
+                    }
                 }
             };
             layers::stage("fitted");
@@ -1771,17 +1780,35 @@ impl Found {
     fn looked_for(self, layers: &Layers, row: &BoxedRow, like: Option<&Arc<Face>>, around: &Around) -> Found {
         let faces = &around.faces[..];
         let among = if around.face.is_some() { Among::This } else if around.stacked { Among::Stacked } else { Among::Usual };
-        let fit = fit::fit(&self.line(), like, (faces, among));
-        let mut found = Found { print: RowPrint { fit, ..self.print }, ..self }.told_better(layers, row);
+        let mut found = self.fitted(row, like, (faces, among)).told_better(layers, row);
         let score = |found: &Found| found.print.fit.as_ref().map_or(0.0, |fit| fit.score);
         if among == Among::Usual && score(&found) < CLOSE {
             // It may be a face that is seldom used, or made to look otherwise.
-            let fit = fit::fit(&found.line(), None, (faces, Among::Dressed));
+            let fit = fit::fit(&found.line(), found.print.fit.as_ref().map(|fit| &fit.face), (faces, Among::Dressed));
             if fit.as_ref().is_some_and(|fit| fit.score > score(&found) + 0.004) {
                 found = Found { print: RowPrint { fit, ..found.print }, ..found }.told_better(layers, row);
             }
         }
         found
+    }
+
+    /// The row's typeface as its ink shows it now. A part of a letter that isn't in the text, such as one the edge of the page cuts
+    /// off, can be right beside the row: then its first or last word isn't as wide as its ink.
+    fn fitted(self, row: &BoxedRow, like: Option<&Arc<Face>>, faces: (&[Arc<Face>], Among)) -> Found {
+        let fit = fit::fit(&self.line(), like, faces);
+        let found = Found { print: RowPrint { fit, ..self.print }, ..self };
+        let Some(tight) = measure(&found.lifted.ink, row, HARDLY_OFF) else { return found };
+        let ends = |seen: &(Vec<Word>, f64, f64)| Some([seen.0.first()?.left, seen.0.last()?.right]);
+        let high = found.seen.2 - found.seen.1;
+        if ends(&found.seen).zip(ends(&tight)).is_none_or(|(a, b)| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.12 * high)) {
+            return found;
+        }
+        let fit = fit::fit(&Line { ink: &found.lifted.ink, words: &tight.0, top: tight.1, bottom: tight.2 }, like, faces);
+        let score = |fit: &Option<Fit>| fit.as_ref().map_or(0.0, |fit| fit.score);
+        if score(&fit) <= score(&found.print.fit) + 0.004 {
+            return found;
+        }
+        Found { seen: tight, print: RowPrint { fit, off: HARDLY_OFF, ..found.print }, ..found }
     }
 
     fn told_better(mut self, layers: &Layers, row: &BoxedRow) -> Found {
@@ -1793,7 +1820,7 @@ impl Found {
             let colours = mix.colours().clone();
             let drawn = layers::Drawn { taken: sketch.drawn(self.lifted.ink.w, self.lifted.ink.h), solid: sketch.solid, colours: &colours };
             let Some((lifted, mix)) = layers.split(Some(drawn)) else { break };
-            let Some(seen) = measure(&lifted.ink, row) else { break };
+            let Some(seen) = measure(&lifted.ink, row, self.print.off) else { break };
             let again = fit::again(&Line { ink: &lifted.ink, words: &seen.0, top: seen.1, bottom: seen.2 }, fit);
             let Some(again) = again.filter(|again| again.score >= fit.score) else { break };
             let gain = again.score - fit.score;
@@ -2134,7 +2161,7 @@ fn by_reading(
     let text: Vec<char> = line.words.iter().flat_map(|w| w.chars.iter().copied()).collect();
     let read: Vec<char> = boxes.iter().map(|b| b.0).collect();
     let same = kept(&read, &text);
-    if (same.iter().flatten().count() as f64) < MIN_READ * text.len() as f64 {
+    if (same.iter().flatten().count() as f64) < MIN_READ * text.len() as f64 || bent(line) {
         return None;
     }
     let columns = profile(line.ink, 0..line.ink.w, 0..line.ink.h, true);
@@ -2225,6 +2252,36 @@ fn by_reading(
             widths: Widths::default(),
     };
     Some((row.spaced().measured(), boxes))
+}
+
+/// How far the middle of a row may be off the line between its ends (heights of the row).
+const MAX_BENT: f64 = 0.3;
+
+/// Whether the ink of `line` runs round a curve, as the text around a seal does, which was taken for a level row.
+fn bent(line: &Line) -> bool {
+    let (Some(first), Some(last)) = (line.words.first(), line.words.last()) else { return false };
+    let (from, to, high) = (first.left.max(0.0), last.right.min(line.ink.w as f64), line.bottom - line.top);
+    let parts = (((to - from) / high.max(1.0)) as usize).min(40);
+    if parts < 5 {
+        return false;
+    }
+    // Where the ink of each stretch as long as the row is high is down the page.
+    let at = |k: usize| {
+        let x = |k: usize| (from + (to - from) * k as f64 / parts as f64) as usize;
+        let rows = (line.top - high).max(0.0) as usize..((line.bottom + high) as usize).min(line.ink.h);
+        let ink = rows.map(|y| (y as f64, (x(k)..x(k + 1)).map(|x| f64::from(line.ink.at(x as i64, y as i64))).sum::<f64>()));
+        let (sum, all) = ink.fold((0.0, 0.0), |(sum, all), (y, v)| (sum + y * v, all + v));
+        (all > 0.0).then(|| (2.0 * (k as f64 + 0.5) / parts as f64 - 1.0, sum / all))
+    };
+    let points: Vec<(f64, f64)> = (0..parts).filter_map(at).collect();
+    // The share of x² - 1/3, which is even over the whole row, in where they are.
+    let (both, own) = points.iter().fold((0.0, 0.0), |(both, own), (x, y)| {
+        let bow = x * x - 1.0 / 3.0;
+        (both + bow * y, own + bow * bow)
+    });
+    let middle = points.iter().map(|(_, y)| y).sum::<f64>() / points.len().max(1) as f64;
+    let mean = points.iter().map(|(x, _)| x * x - 1.0 / 3.0).sum::<f64>() * middle;
+    ((both - mean) / own.max(1e-6)).abs() > MAX_BENT * high
 }
 
 /// What the strongest of a line's ink takes from the paper.

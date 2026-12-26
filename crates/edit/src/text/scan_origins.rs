@@ -164,8 +164,9 @@ pub fn keep_scan_origin(
             found = Some((off, rows));
         }
     }
-    // What was taken away altogether can't be opened again; as it was, it needs no note.
-    if let Some((_, now)) = found.filter(|(_, now)| says(now) != says(&was)) {
+    // What was taken away altogether can't be opened again. One that says what it did at first keeps its note: its words were
+    // where they are in that, not where they were put back.
+    if let Some((_, now)) = found {
         lines.push(ScanOrigin { was, now });
         if lines.len() > MOST {
             lines.remove(0);
