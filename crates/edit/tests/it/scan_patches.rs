@@ -151,3 +151,54 @@ fn a_picture_under_something_else_stays_under_it() {
     assert!(was.iter().zip(&is).enumerate().all(|(i, (a, b))| a == b || inside(i)));
     assert_ne!(was, is);
 }
+
+/// A picture along a slanted line covers only what is on the line: the page shows everywhere else, also after the line was
+/// changed again and again, and what is under the rest of the picture isn't kept in the file.
+#[test]
+fn a_picture_that_shows_in_places_leaves_the_rest_of_the_page_alone() {
+    let (w, h) = (160usize, 128usize);
+    let matrix = [80.0, 0.0, 0.0, 64.0, 16.0, 32.0];
+    // A band that falls from the top left to the bottom right, `wide` pixels across.
+    let on = |x: usize, y: usize, from: usize, to: usize, wide: f64| {
+        (from..to).contains(&x) && (y as f64 - 0.7 * x as f64 - 6.0).abs() < 0.5 * wide
+    };
+    let band = |from: usize, to: usize, wide: f64, shade: u8| -> Vec<u8> {
+        let pixel = |i: usize| {
+            let (x, y) = (i % w, i / w);
+            if on(x, y, from, to, wide) { [shade, 40, 90, 255] } else { [1, 2, 3, 0] }
+        };
+        (0..w * h).flat_map(pixel).collect()
+    };
+    let mut doc = Document::open(Arc::new(page(&[], ""))).unwrap();
+    let bare = shown(&Arc::new(write_full(&doc, &SaveOptions::default()).unwrap()), 2.0);
+    let mut count = 0;
+    for (from, to, wide, shade) in [(0, 160, 20.0, 200), (30, 90, 16.0, 120), (0, 160, 20.0, 60), (70, 130, 24.0, 220)] {
+        lay_scan_patch(&mut doc, 0, (w as u32, h as u32), &band(from, to, wide, shade), matrix).unwrap();
+        let now = shown(&Arc::new(write_full(&doc, &SaveOptions::default()).unwrap()), 2.0);
+        for i in 0..w * h {
+            let (x, y) = (i % w, i / w);
+            // The picture starts at 16 points across and ends 96 up: 120 - 96 = 24 down.
+            let at = ((y + 48) * 240 + x + 32) * 4;
+            if on(x, y, from, to, wide) {
+                assert_eq!(now[at..at + 3], [shade, 40, 90], "{x}, {y}");
+            } else if (y as f64 - 0.7 * x as f64 - 6.0).abs() > 40.0 {
+                assert_eq!(now[at..at + 3], bare[at..at + 3], "{x}, {y} is far from the line");
+            }
+        }
+        let page = halopdf_model::pages(&doc).swap_remove(0);
+        let images = page.dict.get(b"Resources").and_then(|r| doc.dict(r)).and_then(|r| doc.dict(r.get(b"XObject")?)).unwrap();
+        count = images.iter().count();
+        let Some((_, Object::Ref(at))) = images.iter().next() else { panic!("a picture") };
+        let Object::Stream(image) = &*doc.get(*at) else { panic!("a picture") };
+        let pixels = image.decoded().unwrap();
+        assert!(!pixels.as_chunks::<3>().0.contains(&[0, 0, 0]), "nothing is left empty");
+    }
+    assert_eq!(count, 1, "each takes the place of the last");
+    let now = shown(&Arc::new(write_full(&doc, &SaveOptions::default()).unwrap()), 2.0);
+    let beside = (0..240 * 240).filter(|i| i % 240 < 30 || i % 240 > 196).map(|i| i * 4);
+    assert!(beside.into_iter().all(|at| now[at..at + 3] == bare[at..at + 3]), "beside the picture the page is as it was");
+    // Nothing to show is no picture.
+    let none = vec![0; w * h * 4];
+    lay_scan_patch(&mut doc, 0, (w as u32, h as u32), &none, matrix).unwrap();
+    assert!(lay_scan_patch(&mut doc, 0, (w as u32, h as u32), &none[1..], matrix).is_err());
+}

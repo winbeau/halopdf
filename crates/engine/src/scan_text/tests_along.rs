@@ -305,3 +305,94 @@ fn letters_that_stay_keep_every_pixel_on_grainy_paper() {
         assert!(out.error < 0.3, "{name}: {out:?}");
     }
 }
+
+/// How many pictures lie over the scan.
+fn pictures(s: &Session, id: DocId) -> usize {
+    let doc = halopdf_cos::Document::open(s.save_bytes(id).unwrap()).unwrap();
+    let page = halopdf_model::pages(&doc).swap_remove(0);
+    let images = page.dict.get(b"Resources").and_then(|r| doc.dict(r)).and_then(|r| doc.dict(r.get(b"XObject")?)).unwrap();
+    images.iter().filter(|(name, _)| name.starts_with(b"PCScan")).count()
+}
+
+/// Changed three times, a slanted line has one picture over it; changed back it looks as it did; and each change is undone to
+/// the pixel. A row that crosses it keeps what it was changed to.
+#[test]
+fn a_slanted_line_is_changed_again_and_again() {
+    let rows = [row("group meeting notes", [180.0, 560.0], -35.0), row("Regional programming", [120.0, 420.0], 0.0)];
+    let (mut s, id) = opened(&rows, 0.0, 0.0);
+    let mut states = vec![shown(&s, id)];
+    retype(&mut s, id, &rows[1], "Regional", "National");
+    states.push(shown(&s, id));
+    let words = ["notes", "minutes", "agenda", "notes"];
+    for pair in words.windows(2) {
+        retype(&mut s, id, &rows[0], pair[0], pair[1]);
+        states.push(shown(&s, id));
+        assert!(pictures(&s, id) <= 2, "{pair:?}: {} pictures", pictures(&s, id));
+    }
+    let changed = apart(&states[2], &states[1]);
+    assert!(apart(&states[4], &states[1]) * 5.0 < changed, "changed back, the line is as it was");
+    let mut wanted = rows.to_vec();
+    wanted[1].text = "National programming";
+    let left = apart(&states[4], &printed(&wanted, 0.0)) / changed;
+    assert!(left < 0.3, "the row that crosses it says what it was changed to: {left}");
+    for state in states.iter().rev().skip(1) {
+        s.undo(id).unwrap();
+        assert!(shown(&s, id) == *state, "undone");
+    }
+}
+
+/// What is shown while a slanted draft is typed is what the page shows once it is applied; where the draft leaves the page alone
+/// nothing is drawn. The characters lie in a frame that runs as the row does.
+#[test]
+fn a_slanted_draft_is_drawn_as_the_page_shows_it_once_applied() {
+    for falls in [15.0, -35.0, 90.0] {
+        let own = row("group meeting notes", [480.0, 300.0], falls);
+        let (mut s, id) = opened(&[own], 0.0, 0.0);
+        let (at, text) = block(&s, id, "notes", &own);
+        let doc = s.get(id).unwrap();
+        let read = doc.scan_text_job(0, at).unwrap()(&mut |_| ()).unwrap();
+        let set = read.compose(&text.replace("notes", "minutes")).unwrap();
+        // The first letter's origin and the last one's end, from the frame.
+        let (first, last, line) = (set.chars.first().unwrap().rect, set.chars.last().unwrap().rect, set.rows[0]);
+        let start = set.frame.point([first[0], line[0] + 0.93 / 1.17 * (line[1] - line[0])]);
+        let wide: f64 = "group meeting minutes".chars().map(|c| glyph(c).width).sum::<f64>() * own.em * POINT;
+        assert!((start[0] - own.at[0] * POINT).hypot(start[1] - own.at[1] * POINT) < 0.5, "{falls}: {start:?} for {:?}", own.at.map(|v| v * POINT));
+        assert!((last[2] - first[0] - wide).abs() < 1.0, "{falls}: {} long for {wide}", last[2] - first[0]);
+        let degrees = set.frame.along[1].atan2(set.frame.along[0]).to_degrees();
+        assert!((degrees - falls).abs() < 0.2, "{degrees} for {falls}");
+        let drawn: Vec<_> = [1.0f32, 1.6, 2.083_333_3, 4.0].map(|scale| (scale, doc.draw_scan_draft(0, &set, scale, None).unwrap())).into();
+        s.apply(id, Edit::EditTextBlock { page: 0, block: at, text: text.replace("notes", "minutes"), style: Default::default() }).unwrap();
+        let mut page = PageRenderer::new(s.get(id).unwrap().bytes.clone(), Default::default());
+        for (scale, (tile, picture)) in drawn {
+            let there = page.render(RenderRequest { page: 0, tile: Some(tile), scale, ..Default::default() });
+            let pixels = picture.rgba.as_chunks::<4>().0.iter().zip(there.rgba.as_chunks::<4>().0);
+            let (shown, clear): (Vec<_>, Vec<_>) = pixels.partition(|(p, _)| p[3] == 255);
+            assert!(clear.iter().all(|(p, _)| **p == [0; 4]), "all or nothing of a pixel is the draft's");
+            let most = shown.iter().flat_map(|(a, b)| a.iter().zip(b.iter()).map(|(a, b)| a.abs_diff(*b))).max();
+            assert!(most.is_some_and(|most| most <= 1), "{falls}, at {scale}: {most:?} off");
+            assert!(falls == 90.0 || clear.len() > shown.len(), "{falls}: most of the box around a slanted row isn't the draft's");
+        }
+    }
+}
+
+/// Letters round a curve, and a slanted word that isn't there, are told apart, and neither is covered with level letters.
+#[test]
+fn slanted_text_that_cannot_be_made_out_is_left_alone_and_says_why() {
+    let own = row("group meeting notes", [150.0, 600.0], -35.0);
+    let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, &printed(&[own], 0.0)).unwrap();
+    let mut s = Session::new();
+    let bytes = s.create_from_images_with_resolution(&[("scan.png".into(), png)], crate::ImageResolution::Dpi(150.0)).unwrap();
+    let id = s.open("scan.pdf", None, bytes, None).unwrap();
+    // The text layer has the words where there is only paper.
+    let mut lost = words(&[own], 0.0);
+    lost.iter_mut().for_each(|w| w.origin[1] -= 90.0);
+    s.apply(id, Edit::AddOcrText { page: 0, words: lost }).unwrap();
+    let before = shown(&s, id);
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    let text = blocks[0].editor_text.replace("notes", "minutes");
+    assert!(s.get(id).unwrap().scan_text_job(0, 0).unwrap()(&mut |_| ()).is_none());
+    assert_eq!(s.get(id).unwrap().scan_text_refusal(0, 0), Some(super::Unread::Unclear));
+    let refused = s.apply(id, Edit::EditTextBlock { page: 0, block: 0, text, style: Default::default() });
+    assert_eq!(refused.unwrap_err().to_string(), super::Unread::Unclear.message());
+    assert!(shown(&s, id) == before, "the page is as it was");
+}
