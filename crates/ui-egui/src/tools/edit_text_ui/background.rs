@@ -103,7 +103,8 @@ impl TextBackground {
         pos: Pos2,
         color: Color32,
     ) {
-        self.look = Some(EditorLook { page, block, galley, angle, lines, at: xf.screen_to_norm(pos), color, page_width: xf.rect.width(), rot: xf.rot });
+        self.look =
+            Some(EditorLook { page, block, galley, angle, lines, at: xf.screen_to_norm(pos), color, page_width: xf.rect.width(), rot: xf.rot });
     }
 
     /// An edit was applied. When it is the open paragraph's, its last look stays up over the

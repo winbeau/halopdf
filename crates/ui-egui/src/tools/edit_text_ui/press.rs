@@ -185,7 +185,7 @@ pub(crate) fn page_parts(
 /// The shape of a paragraph that has no frame: its box `bounds`, and at its sides all of `reach`, but none of it above and
 /// below the rest. What is beside the page at `page` isn't part of it.
 fn beside_corners(bounds: TextFrame, reach: TextFrame, page: Rect) -> Option<HitShape> {
-    let reach = if reach.bounds() == reach.rect { reach.with(reach.rect.intersect(page)) } else { reach };
+    let reach = if reach.is_level() { reach.with(reach.rect.intersect(page)) } else { reach };
     let (b, r) = (bounds.rect, reach.rect);
     let inner = (b.width() / 4.0).min(EDGE_REACH);
     let left = (b.left() + inner).clamp(r.left(), r.right());
@@ -219,7 +219,13 @@ fn movable(session: &PageSession, page: usize) -> bool {
 /// paragraph's number belongs to the document where the press began: after an edit it may name another one, which the press
 /// isn't on. Recognized text has no frame: it lies unseen over the picture of its words, and moved alone it would be found and
 /// copied elsewhere.
-fn frame_at(doc: &Document, xf: &PageXform, page: usize, block: Option<&halopdf_engine::TextBlock>, (inside, start): (f32, Pos2)) -> Option<TextFrame> {
+fn frame_at(
+    doc: &Document,
+    xf: &PageXform,
+    page: usize,
+    block: Option<&halopdf_engine::TextBlock>,
+    (inside, start): (f32, Pos2),
+) -> Option<TextFrame> {
     let b = paragraph_box(xf, &doc.info, page, block.filter(|block| !block.invisible)?);
     (b.expand(EDGE_REACH).contains(start) && on_frame(b, inside, start)).then_some(b)
 }

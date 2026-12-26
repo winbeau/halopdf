@@ -12,8 +12,8 @@ use halopdf_ui::fonts::FontRef;
 use halopdf_ui::primitives::FacesCx;
 use halopdf_ui::style::{ComponentStyle, Metrics, StyleCx};
 
-use super::{LineEditor, TextFrame};
 use super::layout::{color32, editor_fill, editor_galley, editor_job, source_faces, typed_faces};
+use super::{LineEditor, TextFrame};
 
 /// The style of the paragraph's paint: it paints the document's own colours and nothing of the theme.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
@@ -141,7 +141,7 @@ impl Component for ParagraphCover<'_> {
         // shrinking the text never exposes a copy.
         let fill = editor_fill(color32(self.ed.look.color));
         let cover = TextFrame { rect: self.ed.rect.expand(1.0).union(live), slant: self.ed.slant };
-        let shape = if cover.bounds() == cover.rect {
+        let shape = if cover.is_level() {
             Shape::rect_filled(cover.rect, CornerRadius::ZERO, fill)
         } else {
             Shape::convex_polygon(cover.corners().to_vec(), fill, Stroke::NONE)

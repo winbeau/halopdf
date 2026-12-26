@@ -289,13 +289,7 @@ pub(crate) fn select_all(view: &mut DocView, doc: &Document) {
 /// The object under `p` among the `objects` of `page`, whose paragraphs are `blocks`: added content over text over pictures, so a
 /// page-sized background picture does not hide editable labels or added notes, and within each
 /// kind the last, as the single-item tools take it.
-fn object_at(
-    xf: &PageXform,
-    info: &DocInfo,
-    page: usize,
-    (objects, blocks): (&[EditableObject], &[TextBlock]),
-    p: Pos2,
-) -> Option<ObjectTarget> {
+fn object_at(xf: &PageXform, info: &DocInfo, page: usize, (objects, blocks): (&[EditableObject], &[TextBlock]), p: Pos2) -> Option<ObjectTarget> {
     let last = |kind: ObjectKind| objects.iter().rev().find(|o| o.target.kind == kind && screen(xf, info, page, o).expand(2.0).contains(p));
     let text = || {
         let target = text_at(blocks, &paragraph_boxes(xf, info, page, blocks), p).map(|index| ObjectTarget { kind: ObjectKind::Text, index })?;

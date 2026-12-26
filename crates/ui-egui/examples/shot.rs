@@ -184,9 +184,9 @@ fn main() -> Result<(), String> {
             Some("open") => open = args.next(),
             Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
-            Some(step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check" | "rest")) => {
-                steps.push((step.to_owned(), args.next().unwrap_or_default()))
-            }
+            Some(
+                step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check" | "rest"),
+            ) => steps.push((step.to_owned(), args.next().unwrap_or_default())),
             Some("font") => fonts.push(args.next().unwrap_or_default()),
             Some("click") => {
                 let v = args.next().unwrap_or_default();
