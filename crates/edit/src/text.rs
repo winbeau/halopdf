@@ -273,6 +273,7 @@ mod tests {
             italic: false,
             color: [0.0; 3],
             rotation: 0.0,
+            frame: halopdf_geom::Tilted::level_up(rect),
             lines: Vec::new(),
             rows: Vec::new(),
             editor_text: text.into(),

@@ -130,6 +130,7 @@ pub use halopdf_forms::{
     appearance::auto_text_size_by as field_auto_text_size_by, appearance::comb_auto_text_size as field_comb_auto_text_size,
     appearance::comb_text_size as field_comb_text_size, calculations_changed as form_calculations_changed, flags as field_flags,
 };
+pub use halopdf_geom::Tilted;
 pub use halopdf_model::view_matrix_for;
 
 pub use halopdf_a11y as a11y;

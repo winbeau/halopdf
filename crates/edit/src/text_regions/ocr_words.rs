@@ -140,6 +140,7 @@ fn stretch(phrase: &TextBlock, lines: &[TextLine], indices: &[usize]) -> Result<
         italic: first.italic,
         color: first.color,
         rotation: first.rotation(),
+        frame: first.tilted().with(indices.iter().filter_map(|i| lines.get(*i)).map(TextLine::tilted)),
         lines: indices.to_vec(),
         rows: vec![indices.to_vec()],
         invisible: true,

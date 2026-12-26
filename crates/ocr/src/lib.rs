@@ -36,6 +36,7 @@ pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("zh", "Chinese"), (
 
 pub use halopdf_fonts::TextPlan;
 pub use halopdf_fonts::helvetica_width;
+pub use halopdf_geom::Tilted;
 
 /// Hard cap on either side of an image any code in this crate will touch, in pixels; larger
 /// images are rejected with [`OcrError::ImageTooLarge`] instead of being processed.
@@ -146,11 +147,13 @@ impl OcrImage {
     }
 }
 
-/// A recognised word: its text and its box in image pixels `[left, top, right, bottom]`.
+/// A recognised word: its text and its box in image pixels `[left, top, right, bottom]`, upright around it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Word {
     pub text: String,
     pub rect: [f32; 4],
+    /// Its own box, when its text doesn't run level: the way it lies, which is kept to the page and back.
+    pub tilt: Option<Tilted>,
     /// How sure the engine is, 0–100, when it reports a confidence at all.
     pub confidence: Option<f32>,
     /// Which engine read this word: the recogniser's [`Recognizer::id`], or `"ROVER"` when two
@@ -160,7 +163,17 @@ pub struct Word {
 
 impl Word {
     pub fn new(text: impl Into<String>, rect: [f32; 4], source: &str) -> Word {
-        Word { text: text.into(), rect, confidence: None, source: source.into() }
+        Word { text: text.into(), rect, tilt: None, confidence: None, source: source.into() }
+    }
+
+    /// A word that lies in `at`, along a slant or turned.
+    pub fn tilted(text: impl Into<String>, at: Tilted, source: &str) -> Word {
+        Word { tilt: (!at.is_level()).then_some(at), ..Word::new(text, at.bounds().map(|v| v as f32), source) }
+    }
+
+    /// Its own box, whichever way it lies.
+    pub fn at(&self) -> Tilted {
+        self.tilt.unwrap_or_else(|| Tilted::level(self.rect.map(f64::from)))
     }
 
     /// Set the confidence (builder style), clamped to the documented 0–100 scale (a negative
@@ -239,9 +252,10 @@ impl PlacedWord {
     /// user space.
     pub fn place(word: &Word, to_user: impl Fn(f32, f32) -> [f64; 2]) -> PlacedWord {
         let [l, t, r, b] = word.rect;
-        let o = to_user(l, b);
-        let br = to_user(r, b);
-        let tl = to_user(l, t);
+        let (o, br, tl) = match word.tilt.map(|at| at.corners().map(|[x, y]| to_user(x as f32, y as f32))) {
+            Some([tl, _, br, o]) => (o, br, tl),
+            None => (to_user(l, b), to_user(r, b), to_user(l, t)),
+        };
         PlacedWord {
             text: word.text.clone(),
             origin: o,
@@ -542,6 +556,22 @@ pub(crate) mod tests {
         assert_eq!(w.up, [0.0, 20.0]);
         assert_eq!(w.source, "ocrs");
         assert_eq!(w.confidence, None);
+    }
+
+    /// A word along a slant is placed along it, not in the upright box around it.
+    #[test]
+    fn a_slanted_word_is_placed_along_its_slant() {
+        let to_user = |x: f32, y: f32| [x as f64 / 2.0, 792.0 - y as f64 / 2.0];
+        let (sin, cos) = (-35.0f64).to_radians().sin_cos();
+        let at = Tilted { origin: [100.0, 400.0], along: [cos, sin], down: [-sin, cos], size: [200.0, 40.0] };
+        let word = Word::tilted("Hello", at, "ppocr");
+        assert_eq!(word.at(), at);
+        assert!((f64::from(word.rect[2] - word.rect[0]) - (200.0 * cos - 40.0 * sin)).abs() < 1e-3, "the upright box is around it: {word:?}");
+        let placed = PlacedWord::place(&word, to_user);
+        let long = |v: [f64; 2]| v[0].hypot(v[1]);
+        assert!((long(placed.across) - 100.0).abs() < 1e-3 && (long(placed.up) - 20.0).abs() < 1e-3, "{placed:?}");
+        assert!((placed.across[1] / placed.across[0] - 35.0f64.to_radians().tan()).abs() < 1e-4, "it climbs: {placed:?}");
+        assert_eq!(Word::tilted("Hello", Tilted::level([1.0, 2.0, 3.0, 4.0]), "").tilt, None);
     }
 
     /// Confidence and source survive placement.
