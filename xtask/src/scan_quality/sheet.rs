@@ -78,6 +78,8 @@ pub struct Sheet {
     pub quality: u8,
     /// How much larger the picture was made after it was compressed.
     pub grown: Option<f64>,
+    /// Which of the ways the grain of the paper may fall it has.
+    pub grain: u64,
 }
 
 /// A letter on the page: its corners, from its top left clockwise as it is read.
@@ -155,11 +157,11 @@ impl Row {
         Ok(out)
     }
 
-    /// How much the row falls: degrees, clockwise. `None` for one that runs round.
+    /// How much the row's letters are turned: degrees, clockwise. `None` for one that runs round.
     pub fn falls(&self) -> Option<f64> {
         match self.way {
             Way::Straight(falls) => Some(falls),
-            Way::Stacked => Some(90.0),
+            Way::Stacked => Some(0.0),
             Way::Round(_) => None,
         }
     }
@@ -345,7 +347,7 @@ impl Sheet {
         };
         let order = if self.over { [Kind::Body, Kind::Seal, Kind::Mark] } else { [Kind::Mark, Kind::Body, Kind::Seal] };
         order.into_iter().try_for_each(|kind| print(&mut px, kind))?;
-        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        let mut state = 0x9e37_79b9_7f4a_7c15u64 ^ self.grain.wrapping_mul(0x2545_f491_4f6c_dd1d);
         let mut speck = || {
             state ^= state << 13;
             state ^= state >> 7;
@@ -417,7 +419,18 @@ mod tests {
 
     fn sheet() -> Sheet {
         let paper = Paper { colour: [240.0; 3], shade: 0.0, web: 0.0, grain: 0.0 };
-        Sheet { size: (400, 300), paper, shapes: Vec::new(), rows: Vec::new(), over: false, turned: 0.0, blur: 0.0, quality: 100, grown: None }
+        Sheet {
+            size: (400, 300),
+            paper,
+            shapes: Vec::new(),
+            rows: Vec::new(),
+            over: false,
+            turned: 0.0,
+            blur: 0.0,
+            quality: 100,
+            grown: None,
+            grain: 0,
+        }
     }
 
     fn row(way: Way, at: [f64; 2]) -> Row {

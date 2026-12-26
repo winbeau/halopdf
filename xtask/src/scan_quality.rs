@@ -16,6 +16,7 @@
 
 mod print;
 mod sheet;
+mod typed;
 mod watermark;
 
 use std::collections::HashMap;
@@ -32,7 +33,7 @@ use halopdf_render::{PageRenderer, RenderRequest};
 
 use print::{Edges, Line, Page, Scan, Screen, Type};
 
-const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [watermark] [--only <part of a watermark sample's name>] [--file <a scan to look at>] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
+const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [watermark] [--only <part of a watermark sample's name>] [--one-by-one] [--file <a scan to look at> [--change]] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
 
 /// How much worse than recorded a sample may come out.
 const SLACK: f64 = 0.02;
@@ -423,7 +424,7 @@ fn sample_fonts(manifest: &crate::assets::Manifest, dir: &Path, files: &[&str], 
 pub fn run(args: &[String]) -> Result<()> {
     const GROUPS: [&str; 8] = ["common", "rare", "colour", "screen", "chinese", "askew", "borrowed", "watermark"];
     let (mut groups, mut out, mut fonts, mut fetch) = (Vec::new(), None, None, false);
-    let (mut only, mut file) = (None, None);
+    let (mut only, mut file, mut change, mut one_by_one) = (None, None, false, false);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -431,6 +432,8 @@ pub fn run(args: &[String]) -> Result<()> {
             "--fonts" => fonts = Some(PathBuf::from(it.next().context(USAGE)?)),
             "--fetch" => fetch = true,
             "--only" => only = Some(it.next().context(USAGE)?),
+            "--change" => change = true,
+            "--one-by-one" => one_by_one = true,
             "--file" => file = Some(PathBuf::from(it.next().context(USAGE)?)),
             group if GROUPS.contains(&group) => groups.push(group),
             other => bail!("unexpected argument `{other}`\n{USAGE}"),
@@ -444,8 +447,11 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let root = crate::assets::root();
     let samples = fonts.unwrap_or_else(|| root.join("target/scan-fonts"));
+    // As many at a time as quiet.py allows tests; one by one, how long they take says something.
+    let allowed = std::env::var("RUST_TEST_THREADS").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+    let at_once = if one_by_one { 1 } else { allowed };
     if let Some(file) = file {
-        return Bench { fonts: Fonts { samples, read: HashMap::new() }, out }.look_at(&file);
+        return Bench { fonts: Fonts { samples, read: HashMap::new() }, out }.look_at(&file, change, at_once);
     }
     if groups.contains(&"borrowed") {
         let faces = PAIRS.iter().flat_map(|p| [p.1.0, p.2.0]).filter(|file| !is_system(file));
@@ -462,7 +468,7 @@ pub fn run(args: &[String]) -> Result<()> {
         bad += usize::from(!bench.pair(pair).with_context(|| format!("borrowed {}", pair.0))?);
     }
     if groups.contains(&"watermark") {
-        bad += bench.watermarks(only.map(String::as_str))?;
+        bad += bench.watermarks(only.map(String::as_str), at_once)?;
     }
     if bad > 0 {
         bail!("{bad} samples came out worse than recorded (by more than {SLACK})");
