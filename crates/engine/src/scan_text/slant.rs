@@ -124,11 +124,12 @@ impl Turn {
             .collect()
     }
 
-    /// The part `within` of `page` with what the level page `now` has that `was` hasn't, among the pixels `changed`; and which of
-    /// its pixels that changes.
+    /// The part `within` of `page` with what the level page `now` has that `was` hasn't, among the pixels `changed`, all of them
+    /// in its part `own`; and which of its pixels that changes.
     pub(super) fn turned_back(
         &self,
         within: [usize; 4],
+        own: [usize; 4],
         page: &impl Pixels,
         [was, now]: [&Picture; 2],
         changed: &[bool],
@@ -136,7 +137,8 @@ impl Turn {
         let differs = |i: usize| changed[i] && (0..3).any(|c| (was.px[i][c] - now.px[i][c]).abs() > SHOWS);
         // A pixel more on every side: ink that goes left some of itself between the pixels.
         let mut shows = vec![0.0f32; changed.len()];
-        for i in (0..changed.len()).filter(|i| differs(*i)) {
+        let looked_at = (own[1]..own[3]).flat_map(|y| (own[0]..own[2]).map(move |x| y * now.w + x));
+        for i in looked_at.filter(|i| differs(*i)) {
             let (x, y) = (i % now.w, i / now.w);
             for y in y.saturating_sub(1)..(y + 2).min(now.h) {
                 shows[y * now.w + x.saturating_sub(1)..y * now.w + (x + 2).min(now.w)].fill(1.0);
@@ -153,18 +155,32 @@ impl Turn {
             row(iy) * (1.0 - fy) + row(iy + 1.0) * fy
         };
         let wide = page.size().0;
-        let points = (within[1]..within[3]).flat_map(|y| (within[0]..within[2]).map(move |x| (x, y)));
-        let turned = points.map(|(x, y)| {
-            let own = page.colour(y * wide + x);
-            let level = self.level([x as f64 + 0.5, y as f64 + 0.5]);
-            let share = share(level);
-            if share <= 0.0 {
-                return (own, false);
+        let count = (within[2] - within[0]) * (within[3] - within[1]);
+        let (mut px, mut touched) = (Vec::with_capacity(count), vec![false; count]);
+        for y in within[1]..within[3] {
+            px.extend((within[0]..within[2]).map(|x| page.colour(y * wide + x)));
+            // Where this row of the page goes through the part of the level page.
+            let start = self.level([0.5, y as f64 + 0.5]);
+            let reach = |at: f64, by: f64, from: usize, to: usize| {
+                let (from, to) = (from as f64 - 2.0 - at, to as f64 + 2.0 - at);
+                if by.abs() < 1e-9 {
+                    return if from <= 0.0 && 0.0 <= to { (f64::MIN, f64::MAX) } else { (f64::MAX, f64::MIN) };
+                }
+                ((from / by).min(to / by), (from / by).max(to / by))
+            };
+            let (a, b) = (reach(start[0], self.cos, own[0], own[2]), reach(start[1], -self.sin, own[1], own[3]));
+            let (from, to) = (a.0.max(b.0).floor().max(within[0] as f64), a.1.min(b.1).ceil().min(within[2] as f64));
+            for x in from as usize..to.max(from) as usize {
+                let level = self.level([x as f64 + 0.5, y as f64 + 0.5]);
+                let share = share(level);
+                if share > 0.0 {
+                    let (at, new) = ((y - within[1]) * (within[2] - within[0]) + x - within[0], cubic(now, level));
+                    px[at] = [0, 1, 2].map(|c| px[at][c] * (1.0 - share) + new[c] * share);
+                    touched[at] = true;
+                }
             }
-            let new = cubic(now, level);
-            ([0, 1, 2].map(|c| own[c] * (1.0 - share) + new[c] * share), true)
-        });
-        turned.unzip()
+        }
+        (px, touched)
     }
 }
 
@@ -231,7 +247,7 @@ mod tests {
         let mut now = level.clone();
         let changed: Vec<bool> = (0..200 * 80).map(|i| ((i % 200) as f64 + 0.5 - at[0]).hypot((i / 200) as f64 + 0.5 - at[1]) < 9.0).collect();
         now.px.iter_mut().zip(&changed).filter(|(_, c)| **c).for_each(|(p, _)| *p = [0.9; 3]);
-        let (back, touched) = turn.turned_back([0, 0, 200, 80], &scan, [&level, &now], &changed);
+        let (back, touched) = turn.turned_back([0, 0, 200, 80], [0, 0, 200, 80], &scan, [&level, &now], &changed);
         let clean = page(false);
         for (i, ((back, touched), (scan, clean))) in back.iter().zip(&touched).zip(scan.px.iter().zip(&clean.px)).enumerate() {
             assert!(*touched || back == scan, "{i}");
