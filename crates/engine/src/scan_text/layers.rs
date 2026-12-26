@@ -1149,21 +1149,6 @@ impl<'a> Layers<'a> {
         mix
     }
 
-    /// In how many of the columns with the line's ink, as a share, that goes on above or below what was `lifted` as the line.
-    pub(super) fn cut_off(&self, lifted: &Lifted) -> f32 {
-        let (w, h) = (self.picture.w, self.picture.h);
-        let (mut inked, mut cut) = (0, 0);
-        for x in 0..w {
-            let column = |y: usize| self.own[y * w + x];
-            let ours = |y: usize| column(y) && lifted.own[y * w + x];
-            if (0..h).any(ours) {
-                inked += 1;
-                cut += usize::from((1..h).any(|y| (ours(y - 1) && column(y) && !ours(y)) || (ours(y) && column(y - 1) && !ours(y - 1))));
-            }
-        }
-        cut as f32 / inked.max(1) as f32
-    }
-
     /// Take from `left`, what the line's ink takes from the paper, the pieces of which nothing is seen: they are all where other
     /// ink hides it, and there a stroke of that looks a little like one of the line's.
     fn only_seen(&self, left: &mut [[f32; 3]], hidden: &[bool]) {
