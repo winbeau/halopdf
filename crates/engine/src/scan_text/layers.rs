@@ -360,9 +360,11 @@ fn inks(
             }
         }
         // Around letters far larger than what crosses them there is little of that alone. The line's own ink is found where the
-        // others cross it as much as beside them.
-        let enough = |area: f32| area > 0.3 * high * high;
-        let (inside, most) = if enough(areas[1]) { (false, 0.9) } else { (true, 2.5) };
+        // others cross it as much as beside them. Around others that says nothing: the dark rims a sharpened picture has around
+        // large coloured letters look like the ink of what crosses them.
+        let far_larger = crossing_rows.iter().all(|at| at.size[1] < 0.15 * f64::from(high));
+        let enough = |area: f32| area > if far_larger { 0.3 } else { 1.0 } * high * high;
+        let (inside, most) = if enough(areas[1]) || !far_larger { (false, 0.9) } else { (true, 2.5) };
         if inside {
             areas[1] += areas[2];
         }
