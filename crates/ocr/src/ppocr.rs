@@ -247,8 +247,12 @@ impl PpOcr {
 
     /// The text on `image`, line by line in reading order.
     pub fn recognize(&self, image: &OcrImage) -> Result<Vec<Line>, OcrError> {
+        let t = std::time::Instant::now(); // DEV
         let found = whole_rows(self.detect(image, 0.0, 1.0)?.iter().map(upright).collect());
-        if let Some(inks) = layers::layers(image) {
+        let a = t.elapsed().as_secs_f64(); // DEV
+        let inks = layers::layers(image);
+        eprintln!("detect {a:.3} layers {:.3} {:?}", t.elapsed().as_secs_f64() - a, inks.as_ref().map(|i| i.light.clone())); // DEV
+        if let Some(inks) = inks {
             // DEV
             if let Some(dir) = std::env::var_os("HALO_LAYERS") {
                 for (i, layer) in inks.images.iter().enumerate() {
@@ -262,11 +266,16 @@ impl PpOcr {
             // DEV
             return self.recognize_inks(image, found, &inks);
         }
+        self.as_it_is(image, &found)
+    }
+
+    /// The text of the lines `found` on the page as it is.
+    fn as_it_is(&self, image: &OcrImage, found: &[RotatedRect]) -> Result<Vec<Line>, OcrError> {
         let (mut lines, mut ends) = (Vec::new(), Ends::default());
-        for (at, own) in found.iter().zip(directions::settled(image, &found)) {
+        for (at, own) in found.iter().zip(directions::settled(image, found)) {
             lines.extend(self.line(image, at, own, &mut ends)?);
         }
-        Ok(arranged(lines))
+        Ok(arranged(self.as_the_page_lies(image, lines)?))
     }
 
     /// Read the line found in `at`, which lies as `laid` says when it isn't level. `None` when it says nothing.
@@ -274,22 +283,18 @@ impl PpOcr {
         let as_found = || self.reading(image, *at, false);
         let Some(laid) = laid else {
             let first = as_found()?;
-            // Nothing that reads well is tried the other way up.
-            if first.sure >= UNSURE || first.letters() < SHORT {
-                return Ok(first.said());
-            }
-            let over = self.reading(image, directions::laid(at, 180.0 + directions::falls(at)), true)?;
-            return Ok(if over.sure > SURE && over.letters() >= SHORT { over } else { first }.said());
+            return Ok(self.right_way_up(image, first)?.said());
         };
         let falls = directions::falls(&laid);
         let turned = |end: End| directions::laid(&laid, if end == End::Under { falls + 180.0 } else { falls });
         if falls.abs() <= 45.0 {
             let first = self.reading(image, laid, true)?;
-            if first.sure >= UNSURE || first.letters() < SHORT {
-                return Ok(first.said());
+            // Of a mark or two the box says little.
+            let said = first.chars.iter().filter(|c| c.0.is_alphanumeric()).count();
+            if said < SHORT && !(said + 1 == SHORT && first.sure > 95.0) {
+                return Ok(as_found()?.said());
             }
-            let over = self.reading(image, turned(End::Under), true)?;
-            return Ok(if over.sure > SURE && over.letters() >= SHORT { over } else { first }.said());
+            return Ok(self.right_way_up(image, first)?.said());
         }
         // One that runs up or down the page is turned either way, or is a column of upright characters.
         match ends.agreed() {
@@ -309,12 +314,47 @@ impl PpOcr {
             return Ok(as_found()?.said());
         }
         let found = as_found()?;
-        if self.stands(image, &found)? {
+        if self.stands(image, &found, best.sure)? {
             ends.seen.push(End::Neither);
             return Ok(found.said());
         }
         ends.seen.push(end);
         Ok(best.said())
+    }
+
+    /// `line`, or what is read there the other way up when that is clearly it. What reads well isn't tried.
+    fn right_way_up(&self, image: &OcrImage, line: ReadLine) -> Result<ReadLine, OcrError> {
+        if line.sure >= 90.0 || line.letters() < SHORT {
+            return Ok(line);
+        }
+        let over = self.reading(image, directions::laid(&line.at, 180.0 + directions::falls(&line.at)), true)?;
+        Ok(if over.sure > SURE.max(line.sure + 8.0) && over.letters() >= SHORT { over } else { line })
+    }
+
+    /// `lines` of a page that lies on its side or upside down, as many of them say, with those that were too short to tell read
+    /// the same way.
+    fn as_the_page_lies(&self, image: &OcrImage, mut lines: Vec<ReadLine>) -> Result<Vec<ReadLine>, OcrError> {
+        let quarter = |line: &ReadLine| {
+            let along = line.line.words.first().and_then(|w| w.tilt).map_or([1.0, 0.0], |at| at.along);
+            (along[1].atan2(along[0]).to_degrees() / 90.0).round().rem_euclid(4.0) as usize
+        };
+        let mut letters = [0; 4];
+        lines.iter().filter(|line| line.letters() >= SHORT).for_each(|line| letters[quarter(line)] += line.letters());
+        let Some(page) = (1..4).max_by_key(|k| letters[*k]).filter(|k| 10 * letters[*k] > 3 * letters.iter().sum::<usize>()) else { return Ok(lines) };
+        for line in lines.iter_mut().filter(|line| quarter(line) != page) {
+            let by = page + 4 - quarter(line);
+            let (w, h) = if by % 2 == 0 { (line.at.width(), line.at.height()) } else { (line.at.height(), line.at.width()) };
+            let falls = directions::falls(&line.at) + 90.0 * by as f32;
+            let at = directions::laid(&RotatedRect::new(line.at.center(), line.at.up_axis(), w, h), falls);
+            // One found as if level is off by as little as a level one is.
+            let at = if line.line.words.iter().all(|w| w.tilt.is_none()) { directions::laid(&at, 90.0 * page as f32) } else { at };
+            let again = self.reading(image, at, true)?;
+            let room = if line.letters() < SHORT { 10.0 } else { 0.0 };
+            if again.letters() > 0 && again.sure > line.sure - room {
+                *line = again;
+            }
+        }
+        Ok(lines)
     }
 
     fn reading(&self, image: &OcrImage, at: RotatedRect, slanted: bool) -> Result<ReadLine, OcrError> {
@@ -326,18 +366,17 @@ impl PpOcr {
         Ok(ReadLine { line: Line { words: words(&read, &at, &strip, slanted) }, at, sure, chars, copy: false })
     }
 
-    /// Whether the characters of the column `line` stand upright, one under the other: side by side they say the same.
-    fn stands(&self, image: &OcrImage, line: &ReadLine) -> Result<bool, OcrError> {
+    /// Whether the characters of the column `line` stand upright, one under the other: side by side they say the same, or are
+    /// surer than `sure`, which they are lying.
+    fn stands(&self, image: &OcrImage, line: &ReadLine, sure: f32) -> Result<bool, OcrError> {
         let text = stacked::characters(std::slice::from_ref(&line.line));
-        if text.iter().filter(|c| is_square(**c)).count() * 2 <= text.len() {
-            return Ok(false);
-        }
         let row = stacked::bounds(&line.line).and_then(|rect| stacked::side_by_side(image, rect, text.len()));
         let Some(row) = row else { return Ok(false) };
         let (w, h) = (row.width() as f32, row.height() as f32);
-        let (read, _) = self.read(&row, &RotatedRect::new(PointF::from_yx(0.5 * h, 0.5 * w), Vec2::from_yx(-1.0, 0.0), w, h))?;
-        let read: Vec<char> = read.iter().map(|r| r.char).collect();
-        Ok(stacked::in_both(&text, &read) as f32 >= stacked::SAME * text.len() as f32)
+        let side = self.reading(&row, RotatedRect::new(PointF::from_yx(0.5 * h, 0.5 * w), Vec2::from_yx(-1.0, 0.0), w, h), false)?;
+        let read = stacked::characters(std::slice::from_ref(&side.line));
+        let same = stacked::in_both(&text, &read) as f32 >= stacked::SAME * text.len() as f32;
+        Ok(same || side.sure > sure && read.len() + 1 >= text.len())
     }
 
     /// The characters of the one line inside `line`, each with its box.
@@ -365,8 +404,8 @@ impl ReadLine {
     }
 }
 
-/// A line whose characters are less sure than this on average (0–100) may be the wrong way up, and is when they are surer than
-/// [`SURE`] the other way. One of fewer characters than [`SHORT`] doesn't tell.
+/// How sure the characters of a line have to be on average (0–100) to say which way it lies: at least, and to leave no doubt.
+/// One of fewer characters than [`SHORT`] doesn't tell.
 const UNSURE: f32 = 70.0;
 const SURE: f32 = 85.0;
 const SHORT: usize = 3;

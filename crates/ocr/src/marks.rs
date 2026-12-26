@@ -116,6 +116,7 @@ pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<Read
         if whole.len() < 2 {
             // It is on the page once after all.
             let line = rest.swap_remove(clearest);
+            told.take(&line.at);
             out.push(line);
             continue;
         }
@@ -125,7 +126,14 @@ pub(crate) fn compared(lines: Vec<ReadLine>, inks: &Layers, own: u8) -> Vec<Read
         rest.retain(|line| told.share(&line.at) < 0.5);
         out.extend(whole);
     }
-    out.extend(rest);
+    // What was found twice is there once.
+    rest.sort_by(|a, b| (b.sure * b.chars.len() as f32).total_cmp(&(a.sure * a.chars.len() as f32)));
+    for line in rest {
+        if told.share(&line.at) < 0.5 {
+            told.take(&line.at);
+            out.push(line);
+        }
+    }
     out
 }
 
@@ -335,19 +343,21 @@ impl Mark {
         let centre = self.line.at.center();
         let moved = |p: PointF| PointF::from_yx(p.y + found.shift[1], p.x + found.shift[0]);
         let shares: Vec<f32> = found.seen.iter().map(|s| if let Seen::Share(v) = s { *v } else { 1.0 }).collect();
-        // The longest stretch of letters that are there, seen or hidden, and starts and ends on the page.
+        // The longest stretch of letters on the page that starts and ends with one that is there, seen or hidden. One or two in it
+        // may be hard to make out.
         let there = |i: usize| match found.seen[i] {
             Seen::Share(v) => v >= 0.4,
             Seen::Hidden => true,
             Seen::Off => false,
         };
-        let (mut from, mut best) = (0, 0..0);
-        for i in 0..=found.seen.len() {
-            if i == found.seen.len() || !there(i) {
-                if i - from > best.len() {
-                    best = from..i;
-                }
-                from = i + 1;
+        let mut best = 0..0;
+        for from in (0..found.seen.len()).filter(|i| there(*i)) {
+            let mut end = from + 1;
+            while let Some(next) = (end..(end + 3).min(found.seen.len())).take_while(|i| found.seen[*i] != Seen::Off).find(|i| there(*i)) {
+                end = next + 1;
+            }
+            if end - from > best.len() {
+                best = from..end;
             }
         }
         let clear = best.clone().filter(|i| matches!(found.seen[*i], Seen::Share(v) if v >= SAME)).count();
